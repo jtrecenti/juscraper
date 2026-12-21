@@ -316,10 +316,11 @@ def test_aviso_do_bloqueio_tem_o_processo_que_o_encerramento_deixou_sem_pedido(m
 @pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
 @responses.activate
 def test_401_leva_na_nota_o_numero_que_o_laco_recusou_antes(metodo):
-    """O número recusado pelo laço comum (``recusa_anotada``) entra na nota no lugar dele; o de depois, não.
+    """O número recusado pelo laço comum entra na nota no lugar dele; o de depois, não.
 
-    A conferência saiu da consulta para o ``valido=`` do laço: sem a lista
-    anotada no laço, a nota perderia os números inválidos de antes do 401.
+    A conferência saiu da consulta para o ``valido=`` do laço, que chama o
+    ``sem_consulta`` na ordem da entrada: é ele que anota o recusado na
+    lista; sem isso, a nota perderia os números inválidos de antes do 401.
     """
     sufixo, _sample = METODOS_DE_LISTA[metodo]
     _mock(f"/processos/{PROC}{sufixo}", status=401)
@@ -667,6 +668,29 @@ def test_texto_falho_com_binario_bom_guarda_o_motivo_do_texto():
     assert out.iloc[0]["texto"] is None
     assert out.iloc[0]["binario"] == b"%PDF"
     assert out.iloc[0]["motivo_falha"] == "http_403"
+
+
+@responses.activate
+def test_aviso_do_download_sem_retomada_tem_o_documento_que_o_bloqueio_deixou_sem_pedido():
+    """O documento do processo sem pedido entra no aviso, como no da pasta.
+
+    Antes, sem ``retomada``, o aviso saía só da lista montada nos pedidos, e
+    o processo seguinte ao bloqueio ficava de fora; a linha dele já trazia o motivo.
+    """
+    _mock(
+        f"/processos/{PROC}/documentos/doc-a/texto",
+        body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{PROC}/documentos/doc-a/texto"),
+    )
+    docs = pd.concat([_docs_df(), _docs_df().assign(processo=OUTRO, numero_processo=OUTRO, id_documento="doc-b")])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        out = _mk_scraper().download_documents(docs)
+
+    assert out["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot"]
+    texto = " ".join(avisos_de_falha(avisos))
+    assert "2 download(s) de documento falharam" in texto
+    assert "doc-a, texto: bloqueio_anti_bot" in texto  # o detalhe do pedido que falhou continua
+    assert f"processo {OUTRO}, documento doc-b: bloqueio_anti_bot" in texto
 
 
 @responses.activate

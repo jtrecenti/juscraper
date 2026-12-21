@@ -249,145 +249,145 @@ def test_docstrings_do_pacote_sao_lidas_como_pretendido():
 @pytest.mark.parametrize(
     "codigo",
     [
-        'def f() -> int:\n'
+        ('def f() -> int:\n'
         '    """Resumo.\n\n'
         '    Raises:\n'
         '        ValueError, TypeError,\n'
         '            KeyError: Quando falha.\n'
-        '    """\n',
-        'def f(a=None, b=None, c=None):\n'
+        '    """\n'),
+        ('def f(a=None, b=None, c=None):\n'
         '    """Resumo.\n\n'
         '    Args:\n'
         '        a, b,\n'
         '        c (str | None): Datas.\n'
-        '    """\n',
-        'def f() -> "pd.DataFrame":\n'
+        '    """\n'),
+        ('def f() -> "pd.DataFrame":\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        pd.DataFrame: Uma linha por processo, com\n'
         '        as colunas do schema.\n'
-        '    """\n',
-        'class A:\n'
+        '    """\n'),
+        ('class A:\n'
         '    def f(self):\n'
         '        """Resumo.\n\n'
         '        Returns:\n'
         '            DataFrame com uma linha por processo.\n'
         '            Vazio quando nada casa.\n'
-        '        """\n',
-        'def f():\n'
+        '        """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Warns:\n'
         '        UserWarning: Quando a busca volta vazia.\n'
-        '    """\n',
-        'def f():\n'
+        '    """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Raises:\n'
         '        ValueError, TypeError: Quando falha.\n'
-        '    """\n',
-        'def f() -> "pd.DataFrame":\n'
+        '    """\n'),
+        ('def f() -> "pd.DataFrame":\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        pd.DataFrame: Uma linha por processo.\n'
-        '    """\n',
-        'def f() -> str:\n'
+        '    """\n'),
+        ('def f() -> str:\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        str: Caminho do diretório.\n'
-        '    """\n',
-        'def f():\n'
+        '    """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        dict[str, str]: Motivo de cada falha.\n'
-        '    """\n',
-        'def f() -> tuple[int, str]:\n'
+        '    """\n'),
+        ('def f() -> tuple[int, str]:\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        Primeiro.\n'
         '        Segundo, com\n'
         '        continuação sem recuo.\n'
-        '    """\n',
-        'def f() -> tuple[int, str]:\n'
+        '    """\n'),
+        ('def f() -> tuple[int, str]:\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        int: Primeiro.\n'
         '        str: Segundo.\n'
-        '    """\n',
-        'def f() -> "pd.DataFrame":\n'
+        '    """\n'),
+        ('def f() -> "pd.DataFrame":\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        DataFrame: Uma linha por processo.\n'
-        '    """\n',
-        'def f():\n'
+        '    """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        str: Caminho do diretório.\n'
-        '    """\n',
-        'def f() -> "pd.DataFrame":\n'
+        '    """\n'),
+        ('def f() -> "pd.DataFrame":\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        (pd.DataFrame | int): Uma linha por processo.\n'
-        '    """\n',
-        'def f():\n'
+        '    """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Returns:\n'
         '        DataFrame com uma linha por processo.\n'
-        '    """\n',
-        'def f(a: int | None = None):\n'
+        '    """\n'),
+        ('def f(a: int | None = None):\n'
         '    """Resumo.\n\n'
         '    Args:\n'
         '        a (int | None): Número.\n'
-        '    """\n',
-        'class A:\n'
+        '    """\n'),
+        ('class A:\n'
         '    """Resumo.\n\n'
         '    Args:\n'
         '        a (str): Texto.\n'
         '    """\n\n'
         '    def __init__(self, a: str):\n'
-        '        self.a = a\n',
-        'def f(a: int, b: int):\n'
+        '        self.a = a\n'),
+        ('def f(a: int, b: int):\n'
         '    """Resumo.\n\n'
         '    Args:\n'
         '        a, b: Limites.\n'
-        '    """\n',
-        'def f(**kwargs: int):\n'
+        '    """\n'),
+        ('def f(**kwargs: int):\n'
         '    """Resumo.\n\n'
         '    Args:\n'
         '        **kwargs (int): Filtros.\n'
-        '    """\n',
-        'def f(a: int):\n'
+        '    """\n'),
+        ('def f(a: int):\n'
         '    """Resumo.\n\n'
         '    Parameters\n'
         '    ----------\n'
         '    a : int\n'
         '        Número.\n'
-        '    """\n',
-        'def f() -> int:\n'
+        '    """\n'),
+        ('def f() -> int:\n'
         '    """Resumo.\n\n'
         '    Returns\n'
         '    -------\n'
         '    int\n'
         '        Número.\n'
-        '    """\n',
-        '"""Módulo.\n\n'
+        '    """\n'),
+        ('"""Módulo.\n\n'
         'Notes\n'
         '-----\n'
         'Texto.\n'
-        '"""\n',
-        'def f():\n'
+        '"""\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Aliases deprecados (popados antes do pydantic):\n'
         '        * ``query`` -> ``pesquisa``\n'
-        '    """\n',
-        'def f():\n'
+        '    """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    A implementação fica em:\n'
         '    - ``juscraper.courts``\n'
-        '    """\n',
-        'def f():\n'
+        '    """\n'),
+        ('def f():\n'
         '    """Resumo.\n\n'
         '    Aliases deprecados:\n\n'
         '        * ``query`` -> ``pesquisa``\n'
-        '    """\n',
+        '    """\n'),
     ],
     ids=[
         "raises-com-virgula",

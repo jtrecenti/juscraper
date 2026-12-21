@@ -12,16 +12,16 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
-from ...core.celula import rotulo_da_celula, texto_da_celula
+from ...core.celula import texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
     avisar_falhas,
+    falhas_de_processos,
     motivo_de_varios_pedidos,
     motivo_do_item,
-    recusa_anotada,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -148,17 +148,6 @@ def _tabela_cpopg(linhas: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
     if 'processo_pesquisado' in df.columns:
         df = df[['processo_pesquisado', *(col for col in df.columns if col != 'processo_pesquisado')]]
     return df
-
-
-def _falhas_da_tabela(df: pd.DataFrame, coluna: str) -> list[str]:
-    """As entradas do aviso lidas da tabela da pasta da retomada: a ``coluna`` do processo e o motivo."""
-    if df.empty:
-        return []
-    return [
-        f"processo {rotulo_da_celula(processo)}: {motivo}"
-        for processo, motivo in zip(df[coluna], df[COLUNA_MOTIVO_FALHA], strict=True)
-        if isinstance(motivo, str)
-    ]
 
 
 def _build_documents_dataframe(rows: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
@@ -454,13 +443,15 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 tribunal="JusBR",
                 metodo="cpopg",
                 ordenar=_tabela_cpopg,
-                valido=recusa_anotada(numero_de_processo_valido, falhas),
+                valido=numero_de_processo_valido,
+                # O CNJ sem pedido entra no aviso sem a pasta e na nota do 401, como a pasta o escreve.
+                anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_CPOPG)
             raise
         if inp.retomada is not None:
-            falhas = _falhas_da_tabela(df, "processo")
+            falhas = falhas_de_processos(df, "processo")
         avisar_falhas(falhas, "JusbrScraper.cpopg", _DESCRICAO_FALHAS_CPOPG)
         return df
 
@@ -801,11 +792,12 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 metodo="download_documents",
                 identidade={"processos": impressao_das_linhas(base_df, ("processo", "numeroProcesso"))},
                 ordenar=_build_documents_dataframe,
+                anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "numero_processo")),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_DOCUMENTOS)
             raise
         if inp.retomada is not None:
-            falhas = _falhas_da_tabela(df, "numero_processo")
+            falhas = falhas_de_processos(df, "numero_processo")
         avisar_falhas(falhas, "JusbrScraper.download_documents", _DESCRICAO_FALHAS_DOCUMENTOS)
         return df

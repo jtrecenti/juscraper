@@ -1,16 +1,14 @@
-"""Parse raw results from the TJPB jurisprudence search."""
+"""Lê as respostas da pesquisa de jurisprudência do TJPB."""
 import pandas as pd
 
 from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Extract relevant data from the raw TJPB API responses.
-
-    Returns a DataFrame with the decisions.
+    """O DataFrame do ``cjsg``, uma linha por decisão das respostas da API.
 
     Args:
-        resultados_brutos: List of raw JSON responses from the TJPB API.
+        resultados_brutos: As respostas JSON da API, uma por página.
     """
     registros: list[dict] = []
     for response in resultados_brutos:

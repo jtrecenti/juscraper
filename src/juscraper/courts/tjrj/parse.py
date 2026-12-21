@@ -1,4 +1,4 @@
-"""Parsing helpers for the TJRJ jurisprudence search."""
+"""Lê as respostas da pesquisa de jurisprudência do TJRJ."""
 from __future__ import annotations
 
 import re
@@ -34,7 +34,7 @@ _COLUNAS = [
 
 
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
-    """Transform raw JSON pages into a tidy DataFrame."""
+    """O DataFrame do ``cjsg``, uma linha por documento das páginas JSON."""
     rows: list = []
     for page in raw_pages:
         if not page:

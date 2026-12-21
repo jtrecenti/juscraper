@@ -142,7 +142,7 @@ class TRF6Scraper(BaseScraper):
         return consultar_em_lote(
             tqdm(cnjs, desc="TRF6 cpopg"),
             self._consultar,
-            lambda motivo: _Consulta(None, motivo),
+            lambda _cnj, motivo: _Consulta(None, motivo),
             sleep_time=self.sleep_time,
             encerrar=self._captcha_errando_sempre,
             retomada=retomada,

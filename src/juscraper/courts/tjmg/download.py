@@ -318,26 +318,14 @@ def cjsg_download(
     """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
     Args:
-        inp: Entrada validada de ``cjsg``, com as datas já em
-            ``DD/MM/AAAA``. ``inp.paginas_normalizadas`` são as páginas a
-            baixar (1-based) em cada lista da busca (``None`` baixa todas), e
-            ``inp.tamanho_pagina``, os resultados por página.
-            ``inp.auto_chunk``: com ``paginas=None``, a busca que o portal
-            recusa por passar de :data:`MAX_RESULTS` ("muitos resultados") é
-            dividida por data de julgamento (:func:`_baixar`). Sem
-            ele, ou com ``paginas`` explícito, ela levanta ``ValueError``.
+        inp: Entrada validada de ``cjsg``, com as datas em ``DD/MM/AAAA``; a
+            divisão por data fica em :func:`_baixar`.
         sleep_time: Pausa, em segundos, entre as páginas.
-        request_fn: Função HTTP que cuida do retry e do ``raise_for_status``; em
-            uso normal, ``TJMGScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), chamada com o perfil
-            :data:`PERFIL_CJSG`, que centraliza o backoff exponencial para
-            403/429/500/502/503/504, timeout e conexão derrubada.
-        session: Compartilhada com ``request_fn`` (mesma session do
-            :class:`HTTPScraper`). Precisamos do handle direto para ler o
-            ``JSESSIONID`` do cookie jar e montá-lo no body DWR do captcha.
-        retomada: A pasta da coleta retomável, repassada a
-            :func:`~juscraper.utils.divisao_por_data.baixar_com_teto`; com
-            ela, as páginas vão para a pasta, e o retorno é vazio.
+        request_fn: Função HTTP com retry e ``raise_for_status``, chamada com o
+            perfil :data:`PERFIL_CJSG`.
+        session: A sessão de ``request_fn``, de onde sai o ``JSESSIONID`` que
+            vai no corpo DWR do captcha.
+        retomada: A pasta da coleta retomável; com ela, o retorno é vazio.
 
     Returns:
         HTML bruto de cada página baixada.
@@ -519,17 +507,12 @@ def _baixar(
 ) -> list[str]:
     """Baixa a busca pelo ponto de entrada comum (:func:`~juscraper.utils.divisao_por_data.baixar_com_teto`).
 
-    A busca que passa de :data:`MAX_RESULTS` vem recusada ("muitos
-    resultados"): com ``paginas=None`` e ``inp.auto_chunk``, ela é dividida
-    por data de julgamento até caber. O portal não lista nada acima do teto,
-    só a contagem (``lista_acima_do_teto=False``), e a busca ou janela que
-    cabe nele pode vir como a busca categorizada, baixada lista a lista
-    (``listas_da_janela``); ``paginas`` vale para cada lista.
+    O portal não lista nada acima de :data:`MAX_RESULTS`, só a contagem
+    (``lista_acima_do_teto=False``), e a busca ou janela que cabe pode vir
+    categorizada, baixada lista a lista (``listas_da_janela``).
 
     Args:
-        inp: Entrada validada de ``cjsg``: o intervalo de julgamento pedido
-            (``DD/MM/AAAA``, ou ``None``), as páginas e os resultados por
-            página (``tamanho_pagina``).
+        inp: Entrada validada de ``cjsg``.
         primeira: A página 1 da busca, já baixada, que não é pedida de novo.
         consulta: Os pedidos da busca (:class:`_Consulta`).
         sleep_time: Pausa, em segundos, entre as requisições.

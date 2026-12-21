@@ -74,7 +74,7 @@ def _repetir(consulta: _ComMotivo) -> bool:
 def consultar_em_duas_rodadas(  # noqa: PLR0913 - o lote, os três ganchos, a pausa, a pasta e o rótulo
     itens: Sequence[_Item],
     consultar: Callable[[_Item, _Consulta | None], _Consulta],
-    falha: Callable[[str | None], _Consulta],
+    falha: Callable[[_Item, str | None], _Consulta],
     *,
     sleep_time: float,
     retomada: Retomada | None,
@@ -92,9 +92,9 @@ def consultar_em_duas_rodadas(  # noqa: PLR0913 - o lote, os três ganchos, a pa
     rodada e, na segunda, a consulta da primeira, para decidir com as duas
     respostas (o modal sem corpo nas duas sai ``nao_encontrado``; o que veio
     com corpo numa delas existe). O bloqueio do WAF
-    encerra o lote (os itens seguintes saem com ``falha(motivo)``, sem
+    encerra o lote (os itens seguintes saem com ``falha(item, motivo)``, sem
     pedido) e dispensa a segunda rodada. O item que ``valido`` recusa sai
-    ``falha("entrada_invalida")``, sem pedido nem espera, e não volta na
+    ``falha(item, "entrada_invalida")``, sem pedido nem espera, e não volta na
     segunda rodada (o motivo é definitivo).
 
     Com ``retomada`` (unidade ``item``), cada item vai para a pasta como
@@ -120,7 +120,7 @@ def consultar_em_duas_rodadas(  # noqa: PLR0913 - o lote, os três ganchos, a pa
         return consultar_em_lote(
             tqdm(posicoes, desc=f"{descricao} ({rodada}ª rodada)" if rodada > 1 else descricao),
             consultar_um,
-            falha,
+            lambda i, motivo: falha(itens[i], motivo),
             sleep_time=sleep_time,
             retomada=retomada,
             tabela_do_item=lambda i, consulta: tabela_do_item(itens[i], consulta),

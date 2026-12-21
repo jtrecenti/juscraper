@@ -28,7 +28,7 @@ from juscraper.aggregators.jusbr.client import JusbrScraper
 from juscraper.core.exceptions import WafChallengeError
 from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RETRYABLE_STATUSES
-from tests._helpers import chamadas_para, load_sample, relogio_do_intervalo
+from tests._helpers import avisos_de_falha, chamadas_para, load_sample, relogio_do_intervalo
 
 LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
 BASE_TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
@@ -691,3 +691,52 @@ def test_cpopg_sem_pedido_leva_o_cnj_limpo_e_o_invalido_como_consultado():
     assert linhas.loc[CNJ_2, "motivo_falha"] == "bloqueio_anti_bot"
     assert linhas.loc["sem número", "status_consulta"] == STATUS_CONSULTA_FALHA
     assert linhas.loc["sem número", "motivo_falha"] == "entrada_invalida"
+
+
+@responses.activate
+def test_aviso_do_cpopg_sem_retomada_tem_o_processo_sem_pedido():
+    """O CNJ que o bloqueio deixou sem pedido e a célula vazia entram no aviso da lista, como no da pasta.
+
+    Antes, sem ``retomada``, o aviso saía só da lista montada nos pedidos, e o
+    CNJ seguinte ao bloqueio ficava de fora; a linha dele já trazia o motivo.
+    """
+    _add_lista(CNJ_1, body=WafChallengeError("JusBR", LIST_URL))
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        _scraper().cpopg([CNJ_1, CNJ_2, None])  # type: ignore[list-item]  # a célula vazia da tabela
+
+    texto = " ".join(avisos_de_falha(avisos))
+    assert "3 consulta(s) de processo falharam" in texto
+    assert f"processo {CNJ_1}, listagem: bloqueio_anti_bot" in texto  # o detalhe do pedido que falhou continua
+    assert f"processo {CNJ_2}: bloqueio_anti_bot" in texto
+    assert "processo (vazio): entrada_invalida" in texto
+
+
+@responses.activate
+def test_aviso_do_download_documents_sem_retomada_tem_o_processo_sem_pedido():
+    """Os documentos do processo que o bloqueio deixou sem pedido entram no aviso, como no da pasta."""
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), body=WafChallengeError("JusBR", _texto_url(UUID_TEXT_1)))
+    base = pd.concat([_base_df([_doc(UUID_TEXT_1)]), _base_df([_doc(UUID_TEXT_2, cnj=CNJ_2)], cnj=CNJ_2)])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        df = _scraper().download_documents(base)
+
+    assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot"]
+    texto = " ".join(avisos_de_falha(avisos))
+    assert "2 download(s) de documento falharam" in texto
+    assert f"documento {UUID_TEXT_1}, texto: bloqueio_anti_bot" in texto
+    assert f"processo {CNJ_2}: bloqueio_anti_bot" in texto
+
+
+@responses.activate
+def test_401_do_cpopg_leva_na_nota_o_numero_que_o_laco_recusou_antes():
+    """O número recusado entra na nota no lugar dele (o laço chama ``sem_consulta`` na ordem); o de depois, não."""
+    _add_lista(CNJ_1, status=401, json={"erro": "token"})
+
+    with pytest.raises(requests.HTTPError) as erro:
+        _scraper().cpopg([None, "123", CNJ_1, "456"])  # type: ignore[list-item]  # a célula vazia
+
+    notas = _notas(erro.value)
+    assert "Antes do 401, 2 consulta(s) de processo falharam" in notas
+    assert "processo (vazio): entrada_invalida; processo 123: entrada_invalida" in notas
+    assert "456" not in notas

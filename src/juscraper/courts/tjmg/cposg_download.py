@@ -192,14 +192,13 @@ class _Consulta(NamedTuple):
         return motivo or motivo_que_encerra(self.item["motivo_falha_partes"].values())
 
 
-def _sem_pedido(motivo: str | None) -> _Consulta:
-    """O numero sem pedido, com o motivo: o que o laco recusa ou o que o encerramento do lote deixou para tras.
+def _sem_pedido(numero: object, motivo: str | None) -> _Consulta:
+    """O numero sem pedido, como veio, com o motivo: o que o laco recusa ou o que o encerramento deixou para tras.
 
-    O laco de itens nao passa o numero: :func:`baixar_numeros` o preenche
-    pela posicao. A parada do captcha e outra, do :class:`_Lote`.
+    A parada do captcha e outra, do :class:`_Lote`.
     """
     return _Consulta({
-        "id_cnj": None,
+        "id_cnj": numero,
         "resultado": None,
         "partes": {},
         "motivo_falha": motivo,
@@ -238,8 +237,8 @@ def avisar_falhas_do_lote(falhas: list[tuple[str, str]], sem_consulta: int, meto
     """
     motivos = {motivo for _, motivo in falhas}
     frases = [
-        f"Cada uma sai com o motivo em {COLUNA_MOTIVO_FALHA}: o numero numa linha so com id_cnj, a pagina "
-        "de partes no recurso, com partes=None."
+        (f"Cada uma sai com o motivo em {COLUNA_MOTIVO_FALHA}: o numero numa linha so com id_cnj, a pagina "
+        "de partes no recurso, com partes=None.")
     ]
     if sem_consulta:
         frases.append(
@@ -265,32 +264,12 @@ def cposg_download(
     sleep_time: float = 1.0,
     metodo: str,
 ) -> list[dict]:
-    """Baixa resultado + partes de cada numero.
+    """Baixa resultado e partes de cada número, no formato de :meth:`TJMGScraper.cposg_download`.
 
-    A falha de uma pagina que vira linha (:meth:`_Lote.pagina`) deixa o numero, ou o
-    recurso, sem dados, e o lote segue. Com o captcha falhando em
-    :data:`MAX_FALHAS_DE_CAPTCHA_SEGUIDAS` paginas seguidas, o lote para: as
-    paginas que faltam, do numero corrente e dos seguintes, saem
-    ``captcha_esgotado`` sem requisicao. Um unico ``UserWarning`` no fim
-    resume as falhas, inclusive o numero que o portal diz nao ter
-    (``nao_encontrado``), com ``metodo`` na abertura.
-
-    Retorna uma lista alinhada com ``numeros``; cada item e::
-
-        {
-            "id_cnj": numero,
-            "resultado": html | None,
-            "partes": {numero_tjmg: html | None},
-            "motivo_falha": motivo | None,
-            "motivo_falha_partes": {numero_tjmg: motivo | None},
-        }
-
-    ``motivo_falha`` e o da pagina de resultado (vocabulario de
-    :data:`juscraper.core.failures.MOTIVOS_FALHA`), tambem com HTML:
-    ``nao_encontrado`` para "Nenhum processo encontrado" e
-    ``resposta_inesperada`` para a pagina sem recurso que nao e esse aviso
-    (:func:`~.cposg_parse.motivo_do_resultado`). ``motivo_falha_partes`` tem
-    as chaves de ``partes``.
+    A falha de uma página deixa o número, ou o recurso, sem dados, e o lote
+    segue; com o captcha falhando em :data:`MAX_FALHAS_DE_CAPTCHA_SEGUIDAS`
+    páginas seguidas, o lote para, e o que falta sai ``captcha_esgotado``. Um
+    único ``UserWarning`` no fim, aberto por ``metodo``, resume as falhas.
     """
     out, sem_consulta = baixar_numeros(numeros, request_fn, sleep_time=sleep_time)
     falhas: list[tuple[str, str]] = []
@@ -326,16 +305,7 @@ def baixar_numeros(
         _sem_pedido,
         sleep_time=0,  # o intervalo e por pagina, no _Lote
         retomada=retomada,
-        # O numero recusado sai de ``_sem_pedido``, sem ``id_cnj``: a pasta o recebe com o da entrada.
-        tabela_do_item=(
-            None if tabela_do_item is None
-            else lambda numero, consulta: tabela_do_item({**consulta.item, "id_cnj": numero})
-        ),
+        tabela_do_item=None if tabela_do_item is None else lambda _numero, consulta: tabela_do_item(consulta.item),
         valido=partial(numero_de_processo_valido, digitos=DIGITOS_TJMG),
     )
-    itens = [consulta.item for consulta in consultas]
-    # Sem retomada, os itens seguem a entrada; com ela, o lote encerrado levanta antes, e os sem pedido nao voltam.
-    for item, numero in zip(itens, numeros, strict=False):
-        if item["id_cnj"] is None:
-            item["id_cnj"] = numero
-    return itens, lote.sem_consulta
+    return [consulta.item for consulta in consultas], lote.sem_consulta

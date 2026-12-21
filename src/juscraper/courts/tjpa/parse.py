@@ -1,4 +1,4 @@
-"""Parse raw results from the TJPA jurisprudence search."""
+"""Lê as respostas da pesquisa de jurisprudência do TJPA."""
 from datetime import date
 
 import pandas as pd
@@ -16,14 +16,14 @@ _COLUNAS = [
 
 
 def _extract_nested(value: object, key: str = "nome") -> object:
-    """Extract a value from a nested dict, or return the value as-is."""
+    """O ``key`` do dicionário aninhado, ou o valor como veio."""
     if isinstance(value, dict):
         return value.get(key)
     return value
 
 
 def _extract_assuntos(assuntos: object) -> object:
-    """Extract assunto names from the list of assunto dicts."""
+    """Os nomes dos assuntos, separados por ``"; "``."""
     if not assuntos:
         return None
     if isinstance(assuntos, list):
@@ -46,16 +46,14 @@ def _ementa(item: dict) -> str | None:
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Extracts relevant data from the raw TJPA API responses.
+    """O DataFrame do ``cjsg``, uma linha por decisão das respostas do BFF.
 
-    Returns a DataFrame with the decisions. ``data_julgamento`` e
-    ``data_publicacao`` vêm vazias (``NaT``) quando o índice não tem a data,
-    gravada por ele como 01/01/1970 ou ``null`` (:data:`DATA_AUSENTE`);
-    ``data_documento``, que nas 1.000 decisões de 01/01/1970 sondadas em
-    18/12/2026 nunca veio assim, passa como vem.
+    ``data_julgamento`` e ``data_publicacao`` saem vazias (``NaT``) quando vêm
+    :data:`DATA_AUSENTE` ou ``null``; ``data_documento``, que nunca veio em
+    1970 nas sondagens (``docs/_dev/tjpa.md``), passa como vem.
 
     Args:
-        resultados_brutos: List of raw JSON responses from the TJPA API.
+        resultados_brutos: As respostas JSON do BFF, uma por página.
     """
     registros = []
     for response in resultados_brutos:

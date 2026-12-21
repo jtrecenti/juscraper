@@ -606,7 +606,7 @@ _Item = TypeVar("_Item")
 def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a pasta da retomada
     cnjs: Collection[_Item],
     consultar: Callable[[_Item], _Consulta],
-    falha: Callable[[str | None], _Consulta],
+    falha: Callable[[_Item, str | None], _Consulta],
     *,
     sleep_time: float,
     encerrar: Callable[[list[_Consulta]], bool] | None = None,
@@ -620,12 +620,15 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
     O bloqueio anti-bot e o erro de disco valem para os itens seguintes: a
     consulta que sai com um motivo de :data:`MOTIVOS_QUE_ENCERRAM` encerra o
     lote. ``encerrar`` acrescenta outra condição. No encerramento, cada CNJ seguinte recebe
-    ``falha(motivo)``, com o motivo da última consulta, sem novo pedido.
+    ``falha(cnj, motivo)``, com o motivo da última consulta, sem novo pedido.
     Entre duas consultas, ``sleep_time`` segundos do fim de uma ao começo da
     seguinte (:class:`~juscraper.core.intervalo.IntervaloEntrePedidos`): o
     processamento no meio, como a gravação na pasta, abate da espera. O
     item que ``valido`` recusa (a célula vazia, o número fora da forma) sai
-    ``falha(MOTIVO_ENTRADA_INVALIDA)``, sem consulta nem espera.
+    ``falha(item, MOTIVO_ENTRADA_INVALIDA)``, sem consulta nem espera. O
+    laço chama ``falha`` na ordem da entrada, no lugar do item: quem monta
+    a lista de falhas durante o laço (a da nota do 401) anota nela o item
+    sem pedido.
 
     Com ``retomada`` (unidade ``item``), cada item vai para a pasta, na
     posição dele na entrada (1-based), como a tabela ``tabela_do_item(item,
@@ -646,7 +649,9 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
             vem no ``motivo`` do resultado: uma exceção, inclusive de
             bloqueio, propaga e descarta o lote (com ``retomada``, os itens
             gravados ficam na pasta).
-        falha: Resultado de um CNJ que o encerramento deixou sem consulta.
+        falha: Resultado do CNJ sem consulta, com o motivo: o que ``valido``
+            recusa e o que o encerramento deixou para trás. Recebe o item
+            como veio, para a linha e a tabela da pasta o levarem.
         sleep_time: Intervalo mínimo entre consultas, em segundos.
         encerrar: Recebe as consultas feitas até aqui e diz se o lote acaba.
         retomada: A pasta da coleta retomável (``baixar_com_retomada``).
@@ -687,35 +692,16 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
     return consultas
 
 
-def recusa_anotada(valido: Callable[[_Item], bool], falhas: list[str]) -> Callable[[_Item], bool]:
-    """``valido`` que acrescenta a ``falhas`` o número que recusa, ``processo <número>: entrada_invalida``.
-
-    Para o ``valido=`` do laço comum (:func:`consultar_em_lote`) no lote que
-    monta a lista de falhas durante o laço, a da nota de
-    :func:`anotar_falhas_anteriores`, que sai antes de haver tabela (PDPJ,
-    JusBR): o laço confere cada item na ordem da entrada, e o recusado entra
-    na lista no lugar dele, sem passar pela consulta.
-    """
-
-    def conferir(item: _Item) -> bool:
-        if valido(item):
-            return True
-        falhas.append(f"processo {rotulo_da_celula(item)}: {MOTIVO_ENTRADA_INVALIDA}")
-        return False
-
-    return conferir
-
-
 def _consulta_do_item(
     item: _Item,
     consultar: Callable[[_Item], _Consulta],
-    falha: Callable[[str | None], _Consulta],
+    falha: Callable[[_Item, str | None], _Consulta],
     valido: Callable[[_Item], bool] | None,
     espera: Callable[[], contextlib.AbstractContextManager[object]],
 ) -> _Consulta:
-    """A consulta do item, dentro da ``espera``; o que ``valido`` recusa sai ``falha(MOTIVO_ENTRADA_INVALIDA)``."""
+    """A consulta do item, dentro da ``espera``; o que ``valido`` recusa sai ``falha(item, "entrada_invalida")``."""
     if valido is not None and not valido(item):
-        return falha(MOTIVO_ENTRADA_INVALIDA)
+        return falha(item, MOTIVO_ENTRADA_INVALIDA)
     with espera():
         return consultar(item)
 
@@ -723,7 +709,7 @@ def _consulta_do_item(
 def _completar_lote(
     consultas: list[_Consulta],
     pendentes: Iterator[tuple[int, _Item]],
-    falha: Callable[[str | None], _Consulta],
+    falha: Callable[[_Item, str | None], _Consulta],
     valido: Callable[[_Item], bool] | None,
     retomada: Retomada | None,
 ) -> None:
@@ -735,7 +721,8 @@ def _completar_lote(
     logger.warning("O lote para (%s): os itens seguintes saem sem pedido.", motivo)
     feitas = len(consultas)
     consultas.extend(
-        falha(MOTIVO_ENTRADA_INVALIDA if valido is not None and not valido(item) else motivo) for _, item in pendentes
+        falha(item, MOTIVO_ENTRADA_INVALIDA if valido is not None and not valido(item) else motivo)
+        for _, item in pendentes
     )
     if retomada is not None and len(consultas) > feitas:
         retomada.levantar_parcial(LoteEncerradoError(motivo, len(consultas) - feitas))
@@ -822,7 +809,33 @@ def linha_com_colunas(linha: Mapping[str, Any], colunas: Iterable[str]) -> dict[
     return {**dict.fromkeys(colunas), **linha}
 
 
+def falha_de_processo(processo: object, motivo: str) -> str:
+    """A entrada do aviso e da nota do 401 para o processo que falhou: ``processo <rótulo>: <motivo>``.
+
+    O processo sai por :func:`~juscraper.core.celula.rotulo_da_celula`: a
+    célula vazia, ``(vazio)``.
+    """
+    return f"processo {rotulo_da_celula(processo)}: {motivo}"
+
+
+def falhas_de_processos(linhas: pd.DataFrame | Sequence[Mapping[str, Any]], coluna: str) -> list[str]:
+    """As entradas do aviso, uma por linha com motivo: o processo da ``coluna`` e o motivo.
+
+    ``linhas`` é a tabela (a da pasta da retomada, a do laço do PDPJ) ou as
+    linhas de um item, as do item sem pedido que entra na lista montada
+    durante o laço (``anotar`` de :func:`~juscraper.core.lote.coletar_linhas_por_item`).
+    """
+    pares: Iterable[tuple[object, object]]
+    if isinstance(linhas, Sequence):  # as linhas de um item; o DataFrame não é Sequence
+        pares = ((linha.get(coluna), linha.get(COLUNA_MOTIVO_FALHA)) for linha in linhas)
+    elif linhas.empty:
+        return []
+    else:
+        pares = zip(linhas[coluna], linhas[COLUNA_MOTIVO_FALHA], strict=True)
+    return [falha_de_processo(processo, motivo) for processo, motivo in pares if isinstance(motivo, str)]
+
+
 def avisar_falhas_de_processos(cnjs: list[str], motivos: list[str | None], metodo: str) -> None:
-    """:func:`avisar_falhas` dos CNJs com motivo, como ``processo <cnj>: <motivo>``; a célula vazia, ``(vazio)``."""
-    falhas = [f"processo {rotulo_da_celula(c)}: {m}" for c, m in zip(cnjs, motivos, strict=True) if m]
+    """:func:`avisar_falhas` dos CNJs com motivo, como ``processo <cnj>: <motivo>`` (:func:`falha_de_processo`)."""
+    falhas = [falha_de_processo(c, m) for c, m in zip(cnjs, motivos, strict=True) if m]
     avisar_falhas(falhas, metodo, "consulta(s) de processo")

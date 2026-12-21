@@ -138,3 +138,8 @@ def test_cjsg_valores_antigos_de_campo_em_buscar_em_levantam(valor_antigo):
     """
     with pytest.raises(ValidationError, match="buscar_em"):
         jus.scraper("tjsc").cjsg("dano moral", 1, buscar_em=valor_antigo)
+
+
+def test_buscar_em_none_usa_o_padrao():
+    """``buscar_em=None`` vale como o padrão, ``"ementa"``, e não como erro."""
+    assert InputCJSGTJSC.model_validate({"pesquisa": "x", "buscar_em": None}).buscar_em == "ementa"

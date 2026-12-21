@@ -1,14 +1,9 @@
-"""Pydantic schemas for TJBA scraper endpoints.
-
-Wired em :mod:`juscraper.courts.tjba.client` desde o lote L2 do #165 —
-:meth:`TJBAScraper.cjsg_download` valida kwargs via :class:`InputCJSGTJBA`
-com ``extra="forbid"`` herdado de :class:`SearchBase`.
-"""
+"""Schemas do ``cjsg`` do TJBA, na API GraphQL."""
 from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 
 from ...schemas import (
     AutoChunkMixin,
@@ -28,32 +23,32 @@ OrdenadoPor = Literal["dataPublicacao", "relevancia"]
 
 
 class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Accepted input for TJBA ``cjsg`` / ``cjsg_download``.
-
-    Endpoint GraphQL. Kwargs desconhecidos sao rejeitados por
-    ``extra="forbid"`` herdado de :class:`SearchBase`. Filtro de data de publicacao vem de
-    :class:`DataPublicacaoMixin`.
-
-    ``BACKEND_DATE_FORMAT="%Y-%m-%d"`` (ISO) — o backend GraphQL aceita
-    datas em ``YYYY-MM-DD``, entao :func:`apply_input_pipeline_search`
-    coage as datas para esse formato antes de validar (refs #173).
-    """
+    """Filtros do ``cjsg`` do TJBA."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    numero_recurso: str | None = None
-    orgaos: Annotated[list | None, SemItemVazio] = None
-    # O GraphQL tipa ``relatores`` como ``[String]`` e compara com o nome do
-    # relator, como a coluna ``relator`` o traz; o id do relator devolve 0
-    # resultados sem erro (17/12/2026). O download leva cada nome ao da lista
-    # de relatores do portal (``download.conferir_relatores``).
-    relatores: NomeOuLista = None
-    classe: Annotated[list | None, SemItemVazio] = None
+    numero_recurso: str | None = Field(default=None, description="Número do processo ou do recurso.")
+    orgaos: Annotated[list | None, SemItemVazio] = Field(
+        default=None, description="Ids de órgão julgador, como na coluna ``orgao_julgador_id``."
+    )
+    # O GraphQL compara ``relatores`` com o nome exato; o id devolve 0 resultados sem erro (17/12/2026). O
+    # download leva cada nome ao da lista de relatores do portal (``download.conferir_relatores``).
+    relatores: NomeOuLista = Field(
+        default=None,
+        description="Nome do relator, como na coluna ``relator``. Casa com a lista de relatores do portal sem "
+        "diferença de acento, de caixa e de espaços e vai à busca como a lista o escreve; nome fora da lista "
+        "levanta ``ValueError`` com os mais parecidos, antes da busca, e o id levanta ``ValidationError``.",
+    )
+    classe: Annotated[list | None, SemItemVazio] = Field(
+        default=None, description="Ids de classe, como na coluna ``classe_id``."
+    )
     segundo_grau: bool = True
     turmas_recursais: bool = True
-    tipo_acordaos: bool = True
-    # Valores do seletor "Ordenar por" do portal; o GraphQL tipa ``ordenadoPor``
-    # como ``String`` e responde erro interno para qualquer outro valor.
+    tipo_acordaos: bool = Field(
+        default=True,
+        description="``False`` traz só as decisões monocráticas, que o portal não mistura aos acórdãos.",
+    )
+    # Valores do seletor "Ordenar por" do portal; outro valor dá erro interno no GraphQL.
     ordenado_por: OrdenadoPor = "dataPublicacao"
     tamanho_pagina: TamanhoPagina = 10
 
@@ -70,11 +65,7 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
 
 
 class OutputCJSGTJBA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJBAScraper.cjsg`.
-
-    Reflete ``tjba.parse.cjsg_parse`` — API GraphQL entrega ids separados
-    (``relator_id``, ``orgao_julgador_id``, ``classe_id``).
-    """
+    """Colunas de :meth:`TJBAScraper.cjsg`, com os ids que a API dá ao lado dos nomes."""
 
     relator_id: str | int | None = None
     orgao_julgador_id: str | int | None = None

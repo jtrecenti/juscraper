@@ -1,4 +1,4 @@
-"""Scraper for the TJPA.
+"""Raspador do TJPA.
 
 ``TJPAScraper`` é importado só quando pedido: o ``filterwarnings`` do
 ``pyproject.toml`` importa ``juscraper.courts.tjpa.exceptions`` antes de a
