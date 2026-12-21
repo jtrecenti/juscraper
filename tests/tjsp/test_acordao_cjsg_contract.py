@@ -5,7 +5,7 @@ também usam; validação dos códigos, erros de rede e colunas exigidas estão 
 ``tests/tjce/test_acordao_contract.py``. Aqui ficam a URL do TJSP, as linhas
 reais do cjsg dele e a recusa da página de desvio ao login do CAS
 (``samples/acordao/getarquivo_sem_caschecked.html``, cuja premissa está em
-``tests/_esaj/test_capture_getarquivo_cas.py``). O corpo do PDF é
+``tests/_esaj/test_capture_getarquivo_nao_pdf.py``). O corpo do PDF é
 :data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF``.
 
 A rota pela movimentação do processo, ``baixar_acordao_por_processo``, está em
