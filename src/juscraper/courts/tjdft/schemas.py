@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Annotated, ClassVar
 
-from pydantic import BeforeValidator, Field
+from pydantic import BeforeValidator, Field, field_validator
 from pydantic_core import PydanticUseDefault
 
 from ...schemas import (
@@ -40,17 +40,22 @@ class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retom
         default="ementa",
         description="``inteiro_teor`` soma o inteiro teor ao espelho e amplia o resultado; ``None`` usa o padrão.",
     )
-    tamanho_pagina: Annotated[
-        TamanhoPagina,
-        BeforeValidator(
-            _none_usa_o_padrao,
-            json_schema_input_type=Annotated[int, Field(ge=1, le=MAX_TAMANHO_PAGINA)] | None,
-        ),
-    ] = Field(
+    tamanho_pagina: TamanhoPagina = Field(
         default=10,
         le=MAX_TAMANHO_PAGINA,
         description="De 1 a 40; acima, a API responde HTTP 400. ``None`` usa o padrão.",
     )
+
+    # Validador de campo, e não ``BeforeValidator`` no ``Annotated`` como em ``buscar_em``: no
+    # pydantic 2.9 (o piso), o segundo ``BeforeValidator`` desliga a recusa de ``bool`` do ``TamanhoPagina``.
+    @field_validator(
+        "tamanho_pagina",
+        mode="before",
+        json_schema_input_type=Annotated[int, Field(ge=1, le=MAX_TAMANHO_PAGINA)] | None,
+    )
+    @classmethod
+    def _tamanho_none_usa_o_padrao(cls, valor: object) -> object:
+        return _none_usa_o_padrao(valor)
 
 
 class OutputCJSGTJDFT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
