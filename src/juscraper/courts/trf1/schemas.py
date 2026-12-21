@@ -14,11 +14,8 @@ class InputCposgTRF1(CnjInputPJe):
 
 
 class OutputCpopgTRF1(OutputCnjConsultaBase, CamposProcessoPJe):
-    """Uma linha do DataFrame de :meth:`TRF1Scraper.cpopg`; a linha só com ``id_cnj`` fica fora."""
+    """Colunas de :meth:`TRF1Scraper.cpopg`; a linha só com ``id_cnj`` fica fora."""
 
 
 class OutputCposgTRF1(OutputCnjConsultaBase, CamposProcessoPJe):
-    """Uma linha do DataFrame de :meth:`TRF1Scraper.cposg`; a linha só com ``id_cnj`` fica fora.
-
-    ``orgao_julgador_colegiado`` traz a turma e ``orgao_julgador``, o gabinete do relator.
-    """
+    """Colunas de :meth:`TRF1Scraper.cposg`; a linha só com ``id_cnj`` fica fora."""

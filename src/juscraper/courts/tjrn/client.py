@@ -66,8 +66,9 @@ class TJRNScraper(CjsgComDiretorioScraper[InputCJSGTJRN]):
                 ``orgao_julgador``, ``relator`` ou ``colegiado``.
 
         Returns:
-            Uma linha por decisão. ``relator`` é o juiz na sentença, e
-                ``tipo_decisao`` diz se é acórdão, decisão monocrática ou sentença.
+            Uma linha por decisão. ``relator`` é o ``magistrado`` do portal (o juiz,
+                na sentença), e ``tipo_decisao`` é ``"Acórdão"``, ``"Decisão"``
+                (monocrática) ou ``"Sentença"``.
                 As datas saem vazias quando o índice grava 30/12/1899 no lugar da
                 que falta, nas decisões do SAJ.
 

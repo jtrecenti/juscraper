@@ -6,7 +6,7 @@ aliases:
   - filtros-pdpj.html
 ---
 
-Cada seção lista os filtros que um método recebe por `**kwargs`, lidos do schema pydantic que os valida: o nome, o tipo aceito, o padrão e, quando o tipo não basta, o formato, um exemplo ou o limite. Passe os filtros pelo nome, como em `tjsp.cjsg("dano moral", data_julgamento_inicio="01/01/2024")`. Os parâmetros da assinatura, como `pesquisa` e `paginas`, ficam na [referência](reference/index.qmd) do método, que também diz o que é próprio da chamada. Filtro que o método não conhece levanta `TypeError`, e valor fora do tipo, `ValidationError`.
+Cada seção lista os filtros que um método recebe por `**kwargs`, lidos do schema pydantic que os valida: o nome, o tipo aceito, o padrão, o limite e, quando o tipo não basta, o formato ou um exemplo. As regras comuns a todos os raspadores, como as datas inclusivas e os formatos aceitos e os filtros pelo nome da opção, estão nas [convenções da API](api-conventions.qmd). Passe os filtros pelo nome, como em `tjsp.cjsg("dano moral", data_julgamento_inicio="01/01/2024")`. Os parâmetros da assinatura, como `pesquisa` e `paginas`, ficam na [referência](reference/index.qmd) do método, que também diz o que é próprio da chamada. Filtro que o método não conhece levanta `TypeError`, e valor fora do tipo, `ValidationError`.
 
 No Python, os mesmos dados estão em `model_fields` do schema, como em `jus.scraper("tjsp").INPUT_CJSG.model_fields`.
 

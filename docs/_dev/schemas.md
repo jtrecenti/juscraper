@@ -63,7 +63,7 @@ Exceção cuja coluna sumiu dos samples reprova `test_excecoes_ainda_sao_necessa
 
 A busca sem resultados traz as colunas da busca com resultados, na mesma ordem, para que `df["processo"]` não levante `KeyError`. Parser de colunas fixas monta o DataFrame com a lista delas (`pd.DataFrame(linhas, columns=_COLUNAS)`); o que monta as colunas pelos rótulos do portal devolve essa lista só quando não há linha; o que repassa as chaves do backend devolve, sem linha, as colunas canônicas que garante (`core.parse_utils.tabela`). `tests/test_contrato_colunas_busca_vazia.py` confere sobre os samples de `LEITURAS`: todo sample lido sem linhas é uma busca vazia. Endpoint sem sample assim vai em `SEM_BUSCA_VAZIA` com o motivo; quando o `*_parse` devolve lista de dicts, `Leitura.parser` aponta a função que monta o DataFrame do método público.
 
-A data que o backend grava no lugar da que falta (01/01/1970, 30/12/1899, 01/01/1900, 01/01/0001) sai vazia, e o `Output*` do endpoint diz qual é e de onde vem: a regra, a guarda sobre os samples de `LEITURAS` e os marcadores medidos estão em `datas.md` > **Data ausente na saída**.
+A data que o backend grava no lugar da que falta (01/01/1970, 30/12/1899, 01/01/1900, 01/01/0001) sai vazia, e o `Returns:` do método diz qual é e de onde vem: a regra, a guarda sobre os samples de `LEITURAS` e os marcadores medidos estão em `datas.md` > **Data ausente na saída**.
 
 ## Modelos são irmãos de `SearchBase`
 

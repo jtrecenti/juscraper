@@ -78,8 +78,11 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
 
         Returns:
             Uma linha por decisão. O texto sai em ``ementa`` e ``acordao`` no
-                ``pje2g`` e em ``inteiro_teor`` no ``pje2g_mono``; nos cores
-                legados, a data vem em ``data_julgamento``, sem ``dt_juntada``.
+                ``pje2g`` e em ``inteiro_teor`` no ``pje2g_mono``. ``dt_juntada``
+                é a juntada do documento, distinta de ``data_julgamento``; nos
+                cores legados, a data vem só em ``data_julgamento`` (e em
+                ``data_publicacao``, no ``legado``). As colunas de nome saem sem
+                o espaço nas pontas que o índice guarda em parte dos nomes.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -181,8 +184,9 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
                 dentro do total sem ``docs``, vazia ou com os de outra.
 
         Returns:
-            Uma linha por sentença, com o texto em ``inteiro_teor`` e a comarca
-                em ``comarca`` e ``id_comarca``.
+            Uma linha por sentença, com o texto em ``inteiro_teor``, a comarca
+                em ``comarca`` e ``id_comarca`` e as colunas de nome sem o espaço
+                nas pontas que o índice guarda em parte dos nomes.
 
         Examples: Exemplo
             >>> import juscraper as jus

@@ -46,12 +46,7 @@ class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retomad
 
 
 class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
-    """Colunas de uma linha do DataFrame de ``STMScraper.cjsg``.
-
-    Reflete ``stm.parse.cjsg_parse_manager``. Só ``processo``, ``classe``,
-    ``relator`` e ``data_julgamento`` vêm em todo documento; os demais campos
-    ficam vazios quando o portal não os publica.
-    """
+    """Colunas de :meth:`STMScraper.cjsg`."""
 
     id_documento: str | None = None
     classe: str | None = None
@@ -66,10 +61,7 @@ class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
 
 
 class InputBaixarInteirosTeoresSTM(DiretorioMixin, RetomadaMixin):
-    """Assinatura pública de ``STMScraper.baixar_inteiros_teores``.
-
-    O método valida a entrada por este schema antes do primeiro pedido.
-    """
+    """Entrada de :meth:`STMScraper.baixar_inteiros_teores`."""
 
     cjsg: pd.DataFrame
 
@@ -77,13 +69,9 @@ class InputBaixarInteirosTeoresSTM(DiretorioMixin, RetomadaMixin):
 
 
 class OutputBaixarInteirosTeoresSTM(OutputCJSGSTM):
-    """Colunas de ``STMScraper.baixar_inteiros_teores``: as do :class:`OutputCJSGSTM`, o caminho do PDF e o motivo.
+    """Colunas de :meth:`STMScraper.baixar_inteiros_teores`: as do :class:`OutputCJSGSTM`, o PDF e o motivo."""
 
-    Descreve o retorno quando a entrada é o DataFrame do ``cjsg``; com outra
-    tabela, as colunas dela seguem por ``extra='allow'``, e as obrigatórias do
-    ``cjsg`` podem faltar.
-    """
-
+    # Com outra tabela na entrada, as colunas dela seguem (extra="allow") e as obrigatórias do cjsg podem faltar.
     caminho_inteiro_teor: str | None = None
     motivo_falha: str | None = None
 
@@ -155,17 +143,7 @@ def _acordaos_da_tabela(tabela: pd.DataFrame) -> list[Any]:
 
 
 class InputBaixarModaisSTM(RetomadaMixin):
-    """Assinatura pública de ``STMScraper.baixar_modais``.
-
-    ``acordaos`` aceita o DataFrame do ``cjsg`` (colunas ``id_documento`` e,
-    se houver, ``modais``), uma lista de ``id_documento`` ou um só, e é
-    guardado como lista de :class:`AcordaoComModais`; o que não é DataFrame,
-    id nem coleção (como um dicionário ou bytes) levanta ``ValidationError``.
-    ``tipos`` ``None`` pede os três modais; a lista é guardada na ordem de
-    ``TIPOS_MODAL``, sem repetição, e a dos três vira ``None``, para a mesma
-    coleta ter a mesma identidade na pasta de ``retomada``. A lista vazia é
-    recusada.
-    """
+    """Entrada de :meth:`STMScraper.baixar_modais`."""
 
     # O que não é DataFrame, id nem coleção (também o dicionário e os bytes) levanta ValidationError.
     acordaos: Annotated[
@@ -183,20 +161,13 @@ class InputBaixarModaisSTM(RetomadaMixin):
             return None
         if not valor:
             raise ValueError("tipos vazio não pede modal nenhum; use None para os três.")
+        # Na ordem de TIPOS_MODAL, sem repetição, e os três como None: mesma coleta, mesma identidade na retomada.
         tipos = [tipo for tipo in TIPOS_MODAL if tipo in valor]
         return None if len(tipos) == len(TIPOS_MODAL) else tipos
 
 
 class OutputBaixarModaisSTM(BaseModel):
-    """Colunas de ``STMScraper.baixar_modais``, uma linha por acórdão × modal.
-
-    Reflete ``stm.modais.tabela_de_modais``. ``texto`` é o modal sem HTML, um
-    item por linha; ``html`` é o fragmento bruto. ``vazio`` é ``True`` no modal
-    que o portal serve sem texto, também na segunda tentativa, e ``None`` na
-    falha, que tem o motivo em ``motivo_falha``. ``tipo`` é um de
-    :data:`TIPOS_MODAL`. ``id_documento`` vem como na entrada: o id fora
-    da forma do portal sai com ``motivo_falha`` ``entrada_invalida``.
-    """
+    """Colunas de :meth:`STMScraper.baixar_modais`."""
 
     id_documento: Any
     tipo: str
@@ -226,14 +197,7 @@ class InputListarProcessosSTM(SearchBase, RetomadaMixin):
 
 
 class OutputListarProcessosSTM(BaseModel):
-    """Colunas de uma linha do DataFrame de ``STMScraper.listar_processos``.
-
-    Reflete ``stm.listar_processos_parse.processos_parse_manager``. ``processo``,
-    ``classe``, ``orgao``, ``meio`` e ``situacao`` vêm em todo processo; os
-    demais campos da capa só quando o portal os publica (``relator`` e
-    ``revisor`` nos do STM, ``juiz`` e ``conselho`` nos das Auditorias,
-    ``data_autuacao`` nos eletrônicos e em parte dos em papel).
-    """
+    """Colunas de :meth:`STMScraper.listar_processos`."""
 
     processo: str
     classe: str | None = None
@@ -268,16 +232,7 @@ class OutputListarProcessosSTM(BaseModel):
 
 
 class InputMovimentacoesSTM(RetomadaMixin):
-    """Entrada de ``STMScraper.movimentacoes`` / ``movimentacoes_download``.
-
-    ``id_processo`` é um id ou qualquer coleção deles (lista, a coluna
-    ``id_processo`` de ``listar_processos``), guardada como lista. Os itens não
-    são conferidos aqui: o id fora da forma do portal, como a célula vazia de
-    um processo eletrônico, vira linha ``entrada_invalida``, sem pedido. A
-    tabela inteira, um dicionário ou bytes, que se percorreriam pelos nomes
-    das colunas, pelas chaves ou byte a byte, e o valor que não é id nem
-    coleção levantam ``TypeError``.
-    """
+    """Entrada de :meth:`STMScraper.movimentacoes`."""
 
     id_processo: Annotated[list[Any], _ids_do_portal("id_processo", "listar_processos"), ImpressaoNaIdentidade()]
 
@@ -285,16 +240,7 @@ class InputMovimentacoesSTM(RetomadaMixin):
 
 
 class OutputMovimentacoesSTM(BaseModel):
-    """Colunas de ``STMScraper.movimentacoes``, uma linha por movimentação.
-
-    Reflete ``stm.movimentacoes_parse.movimentacoes_parse_manager``. O
-    processo sem movimentação (ou cuja resposta continuou vazia na segunda
-    rodada) sai numa linha com ``vazio`` ``True``; o que falhou, numa linha
-    com ``motivo_falha``. Nessas linhas, ``ordem`` e ``data`` saem nulos.
-    ``ordem`` conta de 1 a partir da movimentação mais recente, a primeira do
-    portal; ``complemento`` traz as quebras de linha do portal como fim de linha, e
-    ``url_documento`` o PDF anexado à movimentação, quando há.
-    """
+    """Colunas de :meth:`STMScraper.movimentacoes`."""
 
     id_processo: Any
     ordem: int | None = None
@@ -309,12 +255,7 @@ class OutputMovimentacoesSTM(BaseModel):
 
 
 class InputListarSessoesSTM(PaginasMixin, DataJulgamentoMixin, RetomadaMixin):
-    """Filtros aceitos por ``STMScraper.listar_sessoes`` / ``listar_sessoes_download``.
-
-    ``data_julgamento_inicio`` / ``data_julgamento_fim`` recortam a data da
-    sessão. O eproc aceita o intervalo aberto de um lado ou dos dois (sem
-    data, todas as sessões); o lado que falta não é preenchido.
-    """
+    """Filtros de :meth:`STMScraper.listar_sessoes`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = FORMATO_DATA_BR
 
@@ -338,13 +279,7 @@ class InputListarSessoesSTM(PaginasMixin, DataJulgamentoMixin, RetomadaMixin):
 
 
 class OutputListarSessoesSTM(BaseModel):
-    """Colunas de ``STMScraper.listar_sessoes``, uma linha por sessão de julgamento.
-
-    Reflete ``stm.listar_sessoes_parse.sessoes_parse_manager``. ``hora_inicio``
-    fica nula na sessão que não começou; ``url_pauta`` e ``url_ata`` são os
-    relatórios do eproc, nulos quando ele não os publica. As chaves do eproc
-    sem coluna própria vão para ``outros_campos``.
-    """
+    """Colunas de :meth:`STMScraper.listar_sessoes`."""
 
     id_sessao: str
     data_sessao: date | None = None
@@ -368,14 +303,7 @@ class OutputListarSessoesSTM(BaseModel):
 
 
 class InputPautasSTM(RetomadaMixin):
-    """Entrada de ``STMScraper.pautas`` / ``pautas_download``.
-
-    ``id_sessao`` é um id ou qualquer coleção deles (a coluna ``id_sessao`` de
-    ``listar_sessoes``), guardada como lista. O id fora da forma do eproc (30
-    dígitos) vira linha ``entrada_invalida``, sem pedido. A tabela inteira,
-    um dicionário ou bytes e o valor que não é id nem coleção levantam
-    ``TypeError``, como em :class:`InputMovimentacoesSTM`.
-    """
+    """Entrada de :meth:`STMScraper.pautas`."""
 
     id_sessao: Annotated[list[Any], _ids_do_portal("id_sessao", "listar_sessoes"), ImpressaoNaIdentidade()]
 
@@ -383,14 +311,7 @@ class InputPautasSTM(RetomadaMixin):
 
 
 class OutputPautasSTM(BaseModel):
-    """Colunas de ``STMScraper.pautas``, uma linha por processo pautado.
-
-    Reflete ``stm.pautas_parse.pautas_parse_manager``. ``processo`` sai no
-    formato CNJ com máscara; ``ordem`` é a posição na pauta; ``sigilo``, o
-    nível de sigilo do processo no eproc (``0`` sem sigilo). A sessão cuja
-    consulta falhou sai numa linha com ``motivo_falha`` e os demais campos
-    nulos.
-    """
+    """Colunas de :meth:`STMScraper.pautas`."""
 
     id_sessao: Any
     ordem: int | None = None
