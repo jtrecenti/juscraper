@@ -207,7 +207,8 @@ class TSEScraper(HTTPScraper):
 
         Raises:
             CodigoInvalidoError: Código que não é inteiro nem texto só de
-                dígitos, antes do pedido.
+                dígitos, antes do pedido; subclasse de ``ValueError``. As três
+                exceções ficam em :mod:`juscraper.courts.tse.download`.
             LimiteDeRequisicoesError: O serviço recusou o pedido por excesso
                 de requisições; espere e peça de novo.
             InteiroTeorIndisponivelError: Resposta sem PDF, como a de código

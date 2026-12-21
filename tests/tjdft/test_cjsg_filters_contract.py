@@ -6,6 +6,7 @@ from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
+from juscraper.courts.tjdft.schemas import InputCJSGTJDFT
 from tests._helpers import load_sample
 from tests.tjdft.test_cjsg_contract import BASE, _add_page, _payload
 
@@ -49,8 +50,8 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
 @responses.activate
 @pytest.mark.parametrize(
     ("kwargs", "tamanho"),
-    [({}, 10), ({"tamanho_pagina": 10}, 10), ({"tamanho_pagina": 25}, 25)],
-    ids=["nenhum", "so_canonico_default", "so_canonico"],
+    [({}, 10), ({"tamanho_pagina": 10}, 10), ({"tamanho_pagina": 25}, 25), ({"tamanho_pagina": None}, 10)],
+    ids=["nenhum", "so_canonico_default", "so_canonico", "none_usa_o_padrao"],
 )
 def test_cjsg_tamanho_pagina_vai_ao_payload(mocker, kwargs, tamanho):
     """``tamanho_pagina`` (ou o default 10) vai direto ao payload."""
@@ -153,3 +154,8 @@ def test_cjsg_buscar_em_fora_do_portal_levanta_validation_error(valor):
     """O ``bool`` do antigo ``inteiro_teor`` também é recusado desde a 0.7.0."""
     with pytest.raises(ValidationError, match="buscar_em"):
         jus.scraper("tjdft").cjsg("dano moral", paginas=1, buscar_em=valor)
+
+
+def test_buscar_em_none_usa_o_padrao():
+    """``buscar_em=None`` vale como o padrão, ``"ementa"``, e não como erro."""
+    assert InputCJSGTJDFT.model_validate({"pesquisa": "x", "buscar_em": None}).buscar_em == "ementa"

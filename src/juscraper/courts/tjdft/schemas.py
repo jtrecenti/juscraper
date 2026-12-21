@@ -1,7 +1,7 @@
 """Schemas do ``cjsg`` do TJDFT, na API REST do ``jurisdf``."""
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
 from pydantic import Field, field_validator
 from pydantic_core import PydanticUseDefault
@@ -31,13 +31,15 @@ class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retom
     espelho: bool = Field(default=True, description="Busca no espelho do acórdão, que traz a ementa.")
     # O portal recebe ``inteiroTeor``: ``True`` soma o inteiro teor ao espelho.
     buscar_em: BuscarEm = Field(
-        default="ementa", description="``inteiro_teor`` soma o inteiro teor ao espelho e amplia o resultado."
+        default="ementa",
+        description="``inteiro_teor`` soma o inteiro teor ao espelho e amplia o resultado; ``None`` usa o padrão.",
     )
     tamanho_pagina: TamanhoPagina = Field(
-        default=10, le=MAX_TAMANHO_PAGINA, description="De 1 a 40; acima, a API responde HTTP 400."
+        default=10,
+        le=MAX_TAMANHO_PAGINA,
+        description="De 1 a 40; acima, a API responde HTTP 400. ``None`` usa o padrão.",
     )
 
-    # ``None`` vale como o padrão, como no ``cjsg`` sem o filtro.
     @field_validator("buscar_em", mode="before", json_schema_input_type=BuscarEm | None)
     @classmethod
     def _buscar_em_none_usa_o_padrao(cls, valor: object) -> object:
@@ -45,7 +47,11 @@ class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retom
             raise PydanticUseDefault
         return valor
 
-    @field_validator("tamanho_pagina", mode="before", json_schema_input_type=int | None)
+    @field_validator(
+        "tamanho_pagina",
+        mode="before",
+        json_schema_input_type=Annotated[int, Field(ge=1, le=MAX_TAMANHO_PAGINA)] | None,
+    )
     @classmethod
     def _tamanho_none_usa_o_padrao(cls, valor: object) -> object:
         if valor is None:

@@ -25,7 +25,9 @@ class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
 
     # O portal recebe "E" (ementa) ou "I" (inteiro teor) em ``rdoCampo``.
-    buscar_em: BuscarEm = Field(default="ementa", description="``inteiro_teor`` inclui a ementa.")
+    buscar_em: BuscarEm = Field(
+        default="ementa", description="``inteiro_teor`` inclui a ementa; ``None`` usa o padrão."
+    )
     processo: str | None = None
 
     @field_validator("buscar_em", mode="before", json_schema_input_type=BuscarEm | None)
