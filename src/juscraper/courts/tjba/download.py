@@ -86,7 +86,8 @@ def conferir_relatores(inp: InputCJSGTJBA, request_fn: RequestFn) -> InputCJSGTJ
     relatores = (resposta.get("data") or {}).get("findAllRelatores")
     relatores = relatores if isinstance(relatores, list) else []
     lista = [r["nome"] for r in relatores if isinstance(r, dict) and isinstance(r.get("nome"), str)]
-    if not lista or len(lista) != len(relatores):
+    # O item sem nome não tem o que casar e fica de fora; a lista sem nome nenhum é outra resposta.
+    if not lista:
         raise PaginaInesperadaError(
             f"TJBA cjsg: a lista de relatores do portal ({GRAPHQL_URL}, findAllRelatores) não veio: "
             f"{str(resposta)[:300]}",

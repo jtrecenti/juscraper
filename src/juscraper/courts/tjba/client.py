@@ -136,6 +136,9 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
             ValueError: Quando uma página pedida passa do teto de 10.000 resultados
                 do portal, quando um nome de ``relatores`` não está na lista de
                 relatores do portal, ou quando a API GraphQL responde com erros.
+            PaginaInesperadaError: Quando a lista de relatores do portal, lida
+                antes da busca com ``relatores``, não vem, ou quando a primeira
+                página não traz a contagem de resultados.
             ColetaParcialError: Quando uma requisição falha depois de outra
                 página baixada, com a busca dividida por data ou não;
                 ``.resultado`` traz o que foi baixado.

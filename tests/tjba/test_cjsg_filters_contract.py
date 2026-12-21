@@ -163,6 +163,20 @@ def test_relatores_de_mesmo_nome_na_lista_vao_juntos(mocker):
 
 
 @responses.activate
+def test_relator_sem_nome_na_lista_fica_de_fora_sem_derrubar_o_filtro(mocker):
+    """Um item da lista sem nome não tem o que casar; os outros nomes continuam filtrando."""
+    mocker.patch("time.sleep")
+    lista = {"data": {"findAllRelatores": [{"nome": None}, {"nome": "VERA LUCIA FREIRE DE CARVALHO"}]}}
+    _add_relatores(json.dumps(lista))
+    _add_busca()
+
+    jus.scraper("tjba").cjsg("dano moral", paginas=1, relatores="vera lucia freire de carvalho")
+
+    filtro = corpo_json_enviado(responses.calls[1].request)["variables"]["decisaoFilter"]
+    assert filtro["relatores"] == ["VERA LUCIA FREIRE DE CARVALHO"]
+
+
+@responses.activate
 def test_busca_sem_relatores_nao_pede_a_lista(mocker):
     mocker.patch("time.sleep")
     _add_busca()
