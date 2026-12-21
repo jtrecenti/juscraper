@@ -2,7 +2,6 @@
 import datetime
 import json
 
-import pandas as pd
 import pytest
 import responses
 from pydantic import ValidationError
@@ -13,7 +12,11 @@ from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
 
 BASE = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api/search"
-CJSG_MIN_COLUMNS = {"processo", "ementa", "relator", "orgao_julgador", "classe", "assunto", "dt_juntada"}
+
+
+def _clausula(campo: str, nome: str) -> str:
+    """O filtro na ``q``: o nome com e sem espaço nas pontas, fora da nota de relevância."""
+    return f'{campo}:("{nome}" OR "{nome} " OR " {nome}" OR " {nome} ")^=0'
 
 
 def _params(
@@ -33,9 +36,26 @@ def _params(
     assunto: str | None = None,
     ordenacao: str | None = None,
 ) -> dict:
+    # Ver ``tjes.download._q``.
+    filtros = {
+        "magistrado": relator,
+        "orgao_julgador": orgao_julgador,
+        "classe_judicial": classe,
+        "lista_assunto": assunto,
+        "jurisdicao": jurisdicao,
+        "comarca": comarca,
+    }
+    clausulas = [_clausula(campo, v) for campo, v in filtros.items() if v]
+    if not pesquisa:
+        q = " AND ".join(clausulas) or "*"
+    else:
+        termo = f'"{pesquisa}"' if busca_exata else pesquisa
+        if clausulas or data_inicio or data_fim:
+            termo = f"({termo})"
+        q = " AND ".join([termo, *clausulas])
     params = {
         "core": core,
-        "q": f'"{pesquisa}"' if busca_exata else pesquisa,
+        "q": q,
         "page": str(pagina),
         "per_page": str(tamanho_pagina),
     }
@@ -43,18 +63,6 @@ def _params(
         params["dataIni"] = data_inicio
     if data_fim:
         params["dataFim"] = data_fim
-    if relator:
-        params["magistrado"] = relator
-    if orgao_julgador:
-        params["orgao_julgador"] = orgao_julgador
-    if classe:
-        params["classe_judicial"] = classe
-    if jurisdicao:
-        params["jurisdicao"] = jurisdicao
-    if comarca:
-        params["comarca"] = comarca
-    if assunto:
-        params["lista_assunto"] = assunto
     if ordenacao:
         params["sort"] = ordenacao
     return params
@@ -69,45 +77,6 @@ def _add_page(pesquisa: str, pagina: int, sample_path: str, **kwargs) -> None:
         content_type="application/json",
         match=[query_param_matcher(_params(pesquisa, pagina, **kwargs))],
     )
-
-
-@responses.activate
-def test_cjsg_typical_com_paginacao(mocker):
-    """Typical multi-page query returns a DataFrame with the minimum schema."""
-    mocker.patch("time.sleep")
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
-
-    df = jus.scraper("tjes").cjsg("dano moral", paginas=range(1, 3))
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-
-
-@responses.activate
-def test_cjsg_single_page(mocker):
-    """Single requested page returns parsed records."""
-    mocker.patch("time.sleep")
-    _add_page("mandado de seguranca", 1, "cjsg/single_page.json")
-
-    df = jus.scraper("tjes").cjsg("mandado de seguranca", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-
-
-@responses.activate
-def test_cjsg_no_results(mocker):
-    """Zero-result query returns an empty DataFrame instead of raising."""
-    mocker.patch("time.sleep")
-    _add_page("juscraper_probe_zero_hits_xyzqwe", 1, "cjsg/no_results.json")
-
-    df = jus.scraper("tjes").cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
 
 
 def test_cjsg_rejects_pje1g_core(mocker):
@@ -207,3 +176,79 @@ def test_cjsg_nao_traz_comarca(mocker, core, sample_path):
     df = jus.scraper("tjes").cjsg("dano moral", paginas=1, core=core)
 
     assert not {"comarca", "id_comarca"} & set(df.columns)
+
+
+# As colunas de nome do ``cjsg``, escritas à mão: saem sem espaço nas pontas.
+_COLUNAS_DE_NOME = (
+    "relator",
+    "orgao_julgador",
+    "classe",
+    "classe_judicial_sigla",
+    "assunto",
+    "lista_assunto",
+    "jurisdicao",
+    "competencia",
+    "localizacao",
+    "cargo_julgador",
+)
+
+
+@pytest.mark.parametrize(
+    ("core", "sample_path", "pesquisa", "tamanho_pagina", "filtro", "campo", "valor"),
+    [
+        # "TERCEIRA CÂMARA CÍVEL " tem o espaço no fim em toda decisão.
+        (
+            "legado",
+            "cjsg/results_legado_orgao_com_espaco.json",
+            "dano moral",
+            5,
+            "orgao_julgador",
+            "orgao_julgador",
+            "TERCEIRA CÂMARA CÍVEL",
+        ),
+        # 16 decisões com a classe sem espaço e 12 com um espaço no começo.
+        (
+            "pje2g",
+            "cjsg/results_pje2g_classe_com_espaco.json",
+            "",
+            30,
+            "classe",
+            "classe_judicial",
+            "INCIDENTE DE SUSPEIÇÃO CÍVEL",
+        ),
+    ],
+    ids=["legado-orgao_julgador", "pje2g-classe"],
+)
+@responses.activate
+def test_cjsg_colunas_de_nome_saem_sem_espaco_nas_pontas(
+    mocker, core, sample_path, pesquisa, tamanho_pagina, filtro, campo, valor
+):
+    """O nome guardado com e sem espaço nas pontas sai numa grafia só, e nenhuma coluna de nome traz o espaço."""
+    mocker.patch("time.sleep")
+    _add_page(pesquisa, 1, sample_path, core=core, tamanho_pagina=tamanho_pagina, **{filtro: valor})
+    documentos = json.loads(load_sample("tjes", sample_path))["docs"]
+    # O sample traz o nome com espaço, senão o teste não confere nada.
+    assert any(doc[campo] != doc[campo].strip() for doc in documentos)
+
+    df = jus.scraper("tjes").cjsg(pesquisa, paginas=1, core=core, tamanho_pagina=tamanho_pagina, **{filtro: valor})
+
+    assert len(df) == len(documentos)
+    assert set(df[filtro]) == {valor}
+    for coluna in set(_COLUNAS_DE_NOME) & set(df.columns):
+        valores = df[coluna].dropna()
+        assert (valores == valores.str.strip()).all(), coluna
+
+
+@responses.activate
+def test_cjsg_lista_assunto_apara_cada_item(mocker):
+    """Cada assunto da lista sai aparado antes da junção com "; " (``single_page.json`` traz um com espaço)."""
+    mocker.patch("time.sleep")
+    _add_page("mandado de seguranca", 1, "cjsg/single_page.json")
+    documentos = json.loads(load_sample("tjes", "cjsg/single_page.json"))["docs"]
+    listas = [doc.get("lista_assunto") or [] for doc in documentos]
+    assert any(item != item.strip() for lista in listas for item in lista)
+
+    df = jus.scraper("tjes").cjsg("mandado de seguranca", paginas=1)
+
+    esperado = ["; ".join(item.strip() for item in lista) if lista else None for lista in listas]
+    assert df["lista_assunto"].tolist() == esperado

@@ -38,10 +38,10 @@ def test_id_cnj_vira_lista(schema, entrada, esperado):
 
 @TODOS
 def test_id_cnj_nao_confere_os_itens(schema):
-    """O item inválido vira linha ``entrada_invalida`` no download; o schema não recusa o lote."""
-    itens = ["123", None, float("nan"), np.int64(123)]
+    """O item inválido vira linha ``entrada_invalida`` no download; o schema guarda a célula vazia como ``None``."""
+    itens = ["123", None, float("nan"), "", np.int64(123)]
 
-    assert schema.model_validate({"id_cnj": itens}).id_cnj == itens
+    assert schema.model_validate({"id_cnj": itens}).id_cnj == ["123", None, None, None, np.int64(123)]
 
 
 @pytest.mark.parametrize(

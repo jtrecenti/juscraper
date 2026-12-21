@@ -15,7 +15,9 @@ from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.busca_com_teto import descrever_contagem
 from juscraper.utils.divisao_por_data import (
     BuscaComTeto,
+    JanelaDaColeta,
     ListaDoIndice,
+    ListasDaJanela,
     RespostaInesperadaDaDivisaoError,
     baixar_com_teto,
     baixar_dividindo_por_data,
@@ -140,10 +142,10 @@ def test_busca_acima_do_teto_e_dividida_ate_caber_e_devolve_tudo():
 
     # Um aviso só, na primeira divisão, com o tamanho da coleta e a dica de retomada, sem nota do portal.
     assert [str(aviso.message) for aviso in avisos] == [
-        "TJXX: a busca tem 25 resultados, e o portal só entrega os 6 primeiros. Ela será dividida por "
+        ("TJXX: a busca tem 25 resultados, e o portal só entrega os 6 primeiros. Ela será dividida por "
         "data_julgamento e baixada inteira, em cerca de 13 requisições. Para baixar só até o teto, passe "
         "auto_chunk=False. Com retomada=<pasta>, a coleta interrompida continua na chamada repetida com a mesma "
-        "pasta, sem pedir de novo as páginas recebidas."
+        "pasta, sem pedir de novo as páginas recebidas.")
     ]
 
     # Da janela mais recente para a mais antiga, e dentro de cada uma na ordem do portal.
@@ -193,11 +195,11 @@ def test_contagem_que_para_acima_do_teto_divide_e_diz_pelo_menos_so_quando_parou
         paginas = baixar_dividindo_por_data(_busca(portal, nota_da_divisao=nota), None, None)
 
     assert [str(aviso.message) for aviso in avisos] == [
-        "TJXX: a busca tem pelo menos 20 resultados, e o portal só entrega os 6 primeiros. Ela será dividida por "
+        ("TJXX: a busca tem pelo menos 20 resultados, e o portal só entrega os 6 primeiros. Ela será dividida por "
         "data_julgamento e baixada inteira, em pelo menos 10 requisições. A contagem parou e não diz o total: um "
         "termo amplo pode render o teto em cada dia do intervalo, numa coleta muito longa. Para baixar só até o "
         "teto, passe auto_chunk=False. O portal bloqueia o IP. Com retomada=<pasta>, a coleta interrompida continua "
-        "na chamada repetida com a mesma pasta, sem pedir de novo as páginas recebidas."
+        "na chamada repetida com a mesma pasta, sem pedir de novo as páginas recebidas.")
     ]
     assert _ids(paginas) == list(reversed(range(25)))
 
@@ -348,16 +350,16 @@ def test_sem_lista_acima_do_teto_o_dia_cheio_fica_de_fora_com_avisos():
         paginas = baixar_dividindo_por_data(replace(_busca(portal), lista_acima_do_teto=False), None, None)
 
     assert [str(aviso.message) for aviso in avisos] == [
-        "TJXX: a busca tem 13 resultados, e o portal não lista a busca com mais de 6. Ela será dividida por "
+        ("TJXX: a busca tem 13 resultados, e o portal não lista a busca com mais de 6. Ela será dividida por "
         "data_julgamento e baixada inteira, em cerca de 7 requisições. Para não dividir, restrinja a busca; com "
         "auto_chunk=False, a busca acima do teto levanta. Com retomada=<pasta>, a coleta interrompida continua na "
-        "chamada repetida com a mesma pasta, sem pedir de novo as páginas recebidas.",
-        f"TJXX: em 1 dia, os resultados passam de 6, o máximo com que o portal lista uma busca: {cheio} (9). "
+        "chamada repetida com a mesma pasta, sem pedir de novo as páginas recebidas."),
+        (f"TJXX: em 1 dia, os resultados passam de 6, o máximo com que o portal lista uma busca: {cheio} (9). "
         "Nenhum resultado desse dia foi baixado: ficaram de fora 9 resultados. Restrinja a busca por outro filtro "
-        "para alcançá-los.",
-        "TJXX: a busca informou 13 resultados, e as janelas de data_julgamento somaram 4. A diferença não foi "
+        "para alcançá-los."),
+        ("TJXX: a busca informou 13 resultados, e as janelas de data_julgamento somaram 4. A diferença não foi "
         "baixada: é registro sem essa data, com data fora do intervalo dividido, ou que saiu do índice do portal "
-        "durante a coleta.",
+        "durante a coleta."),
     ]
     assert _ids(paginas) == [3, 2, 1, 0]
     assert [pedido for pedido in portal.pedidos if pedido[:2] == (cheio, cheio)] == [(cheio, cheio, 1)]
@@ -387,10 +389,10 @@ def test_janela_com_indice_de_listas_baixa_cada_lista_sem_a_pagina_do_indice(tmp
     itens = [{**item, "lista": "b" if item["id"] == 2 else "a"} for item in _um_por_dia(10)]
     portal = _Misto(itens, teto=6)
 
-    def listas_da_janela(pagina: dict) -> list | None:
+    def listas_da_janela(pagina: dict, _janela: JanelaDaColeta[dict]) -> ListasDaJanela[dict] | None:
         if "janela" not in pagina:
             return None
-        return [functools.partial(portal.lista, pagina["janela"], lista) for lista in ("a", "b")]
+        return ListasDaJanela([functools.partial(portal.lista, pagina["janela"], lista) for lista in ("a", "b")])
 
     busca = replace(portal.busca(), listas_da_janela=listas_da_janela)
     paginas = baixar_dividindo_por_data(busca, None, None)
@@ -511,7 +513,7 @@ def test_parse_que_falha_no_parcial_deixa_subir_a_falha_da_pagina_com_nota(divid
     ("falha", "faltam", "n_linhas"), [(("b", 1), "a lista inteira", 6), (("b", 2), "as páginas [2]", 8)]
 )
 def test_falha_numa_lista_do_dia_unico_acima_do_alcance_tem_a_mensagem_do_laco_comum(falha, faltam, n_linhas):
-    """O dia único acima do alcance vai à divisão, que não o parte e baixa cada lista do índice (o TJPE em "todos").
+    """O dia único acima do alcance vai à divisão, que não o parte e baixa cada lista do índice (como no TJMG).
 
     Antes, a falha na lista "b" dizia só "a busca parou numa lista do índice"; agora a falha numa lista tem um
     texto só, o do laço comum.
@@ -1095,13 +1097,13 @@ class _PortalComIndice(_Portal):
         corte = (pagina - 1) * POR_PAGINA
         return {"total": len(selecionados), "itens": selecionados[corte:corte + POR_PAGINA]}
 
-    def listas_da_janela(self, pagina: dict) -> list:
+    def listas_da_janela(self, pagina: dict, _janela: JanelaDaColeta[dict]) -> ListasDaJanela[dict]:
         janela = pagina["janela"]
-        return [
+        return ListasDaJanela([
             ListaDoIndice(nome, functools.partial(self.lista, janela, nome))
             for nome in self.pedidas
             if self._na_janela(janela, nome)
-        ]
+        ])
 
     def busca(self, sleep_time: float = 0.0) -> BuscaComTeto[dict]:
         return replace(
@@ -1576,9 +1578,11 @@ def test_janela_incompleta_com_indice_que_mudou_recomeca_todas_as_listas_dela(tm
 class _PortalComListasVazias(_PortalComIndice):
     """O índice oferece todas as listas, também a que não tem item na janela (total 0)."""
 
-    def listas_da_janela(self, pagina: dict) -> list:
+    def listas_da_janela(self, pagina: dict, _janela: JanelaDaColeta[dict]) -> ListasDaJanela[dict]:
         janela = pagina["janela"]
-        return [ListaDoIndice(nome, functools.partial(self.lista, janela, nome)) for nome in self.pedidas]
+        return ListasDaJanela([
+            ListaDoIndice(nome, functools.partial(self.lista, janela, nome)) for nome in self.pedidas
+        ])
 
 
 def _interrompida_na_lista(portal: _PortalComIndice, pasta, lista: str) -> tuple[date, date]:
@@ -1623,3 +1627,26 @@ def test_lista_incompleta_cujo_total_mudou_recomeca_com_aviso(tmp_path):
 
     assert any(f"da lista a da janela de {inicio} a {fim} mudou de" in aviso for aviso in avisos)
     assert df["id"].tolist() == esperado
+
+
+def test_dia_acima_do_alcance_cujas_listas_cabem_nao_vai_para_o_aviso_de_dias_cortados(recwarn):
+    """O dia de 10 resultados, acima do alcance de 6, vem em duas listas de 6 e 4: nada fica de fora, e não há aviso.
+
+    Antes, o aviso dos dias cortados era registrado com a contagem do índice, antes de as listas serem baixadas, e
+    dizia que o dia tinha perdido resultados que vieram todos.
+    """
+    dia = PISO.isoformat()
+    portal = _PortalComIndice([{**item, "data": PISO} for item in _itens_em_listas(10, em_b=4)], teto=6)
+
+    paginas = baixar_dividindo_por_data(portal.busca(), dia, dia)
+
+    assert sorted(_ids(paginas)) == list(range(10))
+    assert not [aviso for aviso in recwarn.list if "não foram baixados" in str(aviso.message)]
+
+
+def test_lista_do_dia_que_ainda_passa_do_alcance_vai_para_o_aviso_com_o_nome():
+    dia = PISO.isoformat()
+    portal = _PortalComIndice([{**item, "data": PISO} for item in _itens_em_listas(12, em_b=4)], teto=6)
+
+    with pytest.warns(UserWarning, match=rf"{dia}, na lista 'a' \(8\)"):
+        baixar_dividindo_por_data(portal.busca(), dia, dia)

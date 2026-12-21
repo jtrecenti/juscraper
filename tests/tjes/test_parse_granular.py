@@ -200,3 +200,56 @@ def test_parse_so_completa_os_zeros_na_turma_recursal():
     pagina = {"core_used": "pje2g", "docs": [{"nr_processo": "145275020158080545"}]}
 
     assert cjsg_parse([pagina]).loc[0, "processo"] == "145275020158080545"
+
+
+# Campo de origem -> coluna de nome, por core, escritos à mão (ver ``parse._CAMPOS_POR_CORE``).
+_NOMES_PJE = {
+    "magistrado": "relator",
+    "orgao_julgador": "orgao_julgador",
+    "classe_judicial": "classe",
+    "classe_judicial_sigla": "classe_judicial_sigla",
+    "assunto_principal": "assunto",
+    "competencia": "competencia",
+    "localizacao": "localizacao",
+}
+_NOMES_PJE2G = _NOMES_PJE | {"jurisdicao": "jurisdicao", "cargo_julgador": "cargo_julgador"}
+
+
+@pytest.mark.parametrize(
+    ("core", "nomes"),
+    [
+        ("pje2g", _NOMES_PJE2G),
+        ("pje2g_mono", _NOMES_PJE2G),
+        ("pje1g", _NOMES_PJE | {"comarca": "comarca"}),
+        ("legado", {"nome_desembargador": "relator", "orgao_julgador": "orgao_julgador"}),
+        (
+            "turma_recursal_legado",
+            {"nome_juiz": "relator", "orgao_julgador": "orgao_julgador", "classe_processo": "classe"},
+        ),
+    ],
+)
+def test_parse_apara_as_colunas_de_nome_de_cada_core(core, nomes):
+    """O nome guardado com espaço nas pontas sai aparado em todo core."""
+    documento = {campo: f" Nome {campo} " for campo in nomes}
+
+    linha = cjsg_parse([{"core_used": core, "docs": [documento]}]).iloc[0]
+
+    assert {coluna: linha[coluna] for coluna in nomes.values()} == {
+        coluna: f"Nome {campo}" for campo, coluna in nomes.items()
+    }
+
+
+def test_parse_apara_cada_assunto_e_nao_mexe_no_texto_longo_nem_nos_ids():
+    """``lista_assunto`` apara cada item antes da junção; ``ementa`` e os ``id_*`` seguem como vieram."""
+    documento = {
+        "lista_assunto": [" Furto", "Roubo "],
+        "ementa": "Ementa com espaço no fim ",
+        "id": " 7 ",
+        "id_classe_judicial": " 198 ",
+    }
+
+    linha = cjsg_parse([{"core_used": "pje2g", "docs": [documento]}]).iloc[0]
+
+    assert linha["lista_assunto"] == "Furto; Roubo"
+    assert linha["ementa"] == "Ementa com espaço no fim "
+    assert (linha["id"], linha["id_classe_judicial"]) == (" 7 ", " 198 ")

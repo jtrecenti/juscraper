@@ -1,5 +1,6 @@
-"""Parse raw HTML results from the TJSC jurisprudence search (eproc)."""
+"""Lê o HTML da pesquisa de jurisprudência do TJSC."""
 from collections.abc import Iterator
+from datetime import date
 
 import pandas as pd
 
@@ -13,7 +14,7 @@ from juscraper.core.html import (
     inner_html,
     parse_html,
 )
-from juscraper.core.parse_utils import coerce_br_date_columns, html_para_texto
+from juscraper.core.parse_utils import coerce_br_date_columns, esvaziar_data_ausente, html_para_texto
 from juscraper.utils.cnj import format_cnj
 from juscraper.utils.texto import sem_acento
 
@@ -39,8 +40,7 @@ def _valor_do_rotulo(rotulo: HtmlElement) -> HtmlElement | None:
 
     A DECISÃO vem em dois: o ``limitado``, que o portal recorta na tela, e o
     ``completo``, com o mesmo texto; vale o ``completo``. Parear rótulos e
-    valores pela posição deslocava os campos seguintes, e a ``ementa`` recebia
-    a decisão.
+    valores pela posição deslocaria os campos seguintes.
     """
     valores: list[HtmlElement] = []
     for irmao in rotulo.itersiblings("div"):
@@ -54,7 +54,7 @@ def _valor_do_rotulo(rotulo: HtmlElement) -> HtmlElement | None:
 
 
 def _resolve_field(label: str) -> str | None:
-    """Resolve exact and partial labels after removing accents."""
+    """O campo do rótulo, sem acento, pelo nome exato ou por parte dele."""
     normalized_label = sem_acento(label)
     direct_match = _FIELD_MAP.get(normalized_label)
     if direct_match:
@@ -84,13 +84,11 @@ def _extract_class(value: HtmlElement) -> str | None:
 
 
 def _raw_process_number(value: HtmlElement) -> str | None:
-    """Return the process number without the ``/TJSC`` or ``/SC`` suffix, or ``None``.
+    """O número do processo sem o sufixo ``/TJSC`` ou ``/SC``; ``None`` sem ele.
 
-    O número costuma vir no link ``a.numero-processo``, com o sufixo ``/TJSC``
-    ou ``/SC``. Alguns registros (acórdãos do Conselho da Magistratura, por
-    exemplo) trazem só o texto ``<número>/TJSC``, sem link; ``/SC`` sem link não
-    foi observado no portal. Tirar o sufixo antes de formatar vale também para
-    números antigos fora do padrão CNJ, que format_cnj devolve crus.
+    O número costuma vir no link ``a.numero-processo``; alguns registros (do
+    Conselho da Magistratura, por exemplo) trazem só o texto ``<número>/TJSC``.
+    O sufixo sai antes de formatar, também nos números fora do padrão CNJ.
     """
     link = css_first(value, "a.numero-processo")
     if link is not None:
@@ -103,7 +101,7 @@ def _raw_process_number(value: HtmlElement) -> str | None:
 
 
 def _extract_process_fields(value: HtmlElement) -> dict[str, str]:
-    """Extract the linked process number and the adjacent class description."""
+    """O número do processo e a classe do campo PROCESSO."""
     fields = {}
     raw_process = _raw_process_number(value)
     if raw_process:
@@ -115,7 +113,7 @@ def _extract_process_fields(value: HtmlElement) -> dict[str, str]:
 
 
 def _parse_result_item(item: HtmlElement) -> dict:
-    """Parse a single resultadoItem div from the TJSC search page."""
+    """Os campos de um ``div.resultadoItem``."""
     result = {}
     for label in css_select(item, "div.resLabel"):
         key = _resolve_field(element_text(label, strip=True).upper())
@@ -138,7 +136,7 @@ def _parse_result_item(item: HtmlElement) -> dict:
 
 
 def _iter_result_items(resultados_brutos: list) -> Iterator[HtmlElement]:
-    """Yield result items from every downloaded page."""
+    """Os resultados de todas as páginas."""
     for html in resultados_brutos:
         doc = parse_html(html)
         yield from css_select(doc, "div.resultadoItem")
@@ -158,6 +156,12 @@ def _avisar_campos_vazios(registros: list[dict]) -> None:
             )
 
 
+#: Como o portal grava a data de julgamento que falta: 01/01/1900, o "zero" de data do SQL Server.
+#: Em 20/12/2026, sem termo, 29 decisões tinham esse dia, de turmas recursais (criadas nos anos
+#: 1990) e de processos de 2009 a 2013; nenhuma tinha 30/12/1899, 01/01/1970 ou 01/01/0001, e a
+#: publicação dessas decisões vinha vazia.
+DATA_AUSENTE = date(1900, 1, 1)
+
 # Colunas da busca sem resultado, as mesmas da busca com resultados. Com
 # resultados, as colunas saem dos rótulos que cada decisão traz.
 _COLUNAS = [
@@ -167,12 +171,12 @@ _COLUNAS = [
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Extract relevant data from the raw TJSC HTML responses.
+    """Uma linha por decisão das páginas HTML.
 
-    Returns a DataFrame with the decisions.
+    As datas vêm vazias quando o portal grava 01/01/1900 (:data:`DATA_AUSENTE`).
 
     Args:
-        resultados_brutos: List of raw HTML strings from the TJSC search.
+        resultados_brutos: Páginas HTML, uma string por página.
     """
     registros = []
     for item in _iter_result_items(resultados_brutos):
@@ -186,6 +190,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         return pd.DataFrame(columns=_COLUNAS)
     df = pd.DataFrame(registros)
 
+    esvaziar_data_ausente(df, ["data_julgamento", "data_publicacao"], DATA_AUSENTE)
     coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])
 
     principais = [

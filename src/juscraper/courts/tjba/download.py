@@ -1,4 +1,4 @@
-"""Downloads raw results from the TJBA jurisprudence search (GraphQL API)."""
+"""Baixa a pesquisa de jurisprudência do TJBA na API GraphQL."""
 
 from datetime import date
 
@@ -56,17 +56,10 @@ query filter(
 
 
 def _build_filter(inp: InputCJSGTJBA, inicio: str | None, fim: str | None) -> dict:
-    """Monta o ``DecisaoFilter`` da consulta GraphQL com os filtros de ``inp`` e a janela de publicação.
+    """O ``DecisaoFilter`` da consulta, com os filtros de ``inp`` e a janela de publicação em ``AAAA-MM-DD``.
 
-    Args:
-        inp: Filtros já validados por :class:`InputCJSGTJBA`.
-        inicio: Data inicial de publicação da janela, em ``AAAA-MM-DD``;
-            ``None`` usa :data:`PISO_DATA_PUBLICACAO`.
-        fim: Data final de publicação da janela, no mesmo formato; ``None``
-            não manda ``dataFinal``.
-
-    Returns:
-        O dicionário de ``variables.decisaoFilter``.
+    Sem ``inicio``, a janela começa em :data:`PISO_DATA_PUBLICACAO`; sem ``fim``,
+    não vai ``dataFinal``.
     """
     filtro = {
         "assunto": inp.pesquisa or "",
@@ -126,33 +119,17 @@ _RESPOSTA = RespostaJson(("data", "filter", "itemCount"), ("data", "filter", "de
 def cjsg_download(
     inp: InputCJSGTJBA, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
 ) -> list:
-    """Baixa os resultados brutos da pesquisa de jurisprudência do TJBA (várias páginas).
+    """Baixa as páginas da pesquisa, divididas por data de publicação quando a busca passa do teto.
 
     Args:
-        inp: Filtros já validados por :class:`InputCJSGTJBA`. As páginas
-            saem de ``inp.paginas_normalizadas`` (``None`` baixa todas); as
-            datas de publicação, em ``AAAA-MM-DD`` (o ``BACKEND_DATE_FORMAT``
-            do schema), limitam a busca; ``inp.tamanho_pagina`` é o número de
-            resultados por página; e ``inp.auto_chunk``, com ``paginas=None``,
-            divide por data de publicação a busca que passa de
-            ``MAX_RESULTS`` (ver
-            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
-        request_fn: Função HTTP que cuida do retry e do ``raise_for_status``; em
-            uso normal, ``TJBAScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), que centraliza o backoff exponencial para
-            429/5xx.
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
+        inp: Filtros validados da busca.
+        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
 
     Returns:
-        Lista dos dicionários brutos da resposta GraphQL, um por página.
-
-    Raises:
-        PaginaInesperadaError: Quando a primeira página pedida não traz o
-            ``itemCount``, ou quando uma página dentro do total vem sem a
-            lista de decisões, sem decisão ou com as decisões de outra.
+        As respostas GraphQL, uma por página.
     """
     def _fetch_page(page_number: int, inicio: str | None, fim: str | None) -> dict:
         payload = {

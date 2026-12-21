@@ -1,7 +1,9 @@
 """Casos de TJMG no gate de comportamento da conferência de páginas (``tests/_conferencia.py``)."""
 from __future__ import annotations
 
-from juscraper.courts.tjmg.download import _baixar, _build_params, _Consulta
+from collections.abc import Mapping
+
+from juscraper.courts.tjmg.download import Parametro, _baixar, _build_params, _Consulta
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._conferencia import CasoDeConferencia, bytes_do_sample, trocar, trocar_o_ultimo
 
@@ -9,7 +11,7 @@ from tests._conferencia import CasoDeConferencia, bytes_do_sample, trocar, troca
 def _baixar_pagina_1(html: bytes, paginas: list[int] | None = None) -> list:
     """A busca a partir da página 1 já baixada, sem pedir outra: a busca de página única ou ``paginas=[1]``."""
 
-    def pedir(pagina: int, _total: int, _extra: dict[str, str]) -> str:
+    def pedir(pagina: int, _total: int, _extra: Mapping[str, Parametro]) -> str:
         raise AssertionError(f"a busca de página única pediu a página {pagina}")
 
     inp = InputCJSGTJMG(pesquisa="dano moral", paginas=paginas)

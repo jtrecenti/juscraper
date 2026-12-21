@@ -1,11 +1,8 @@
-"""HTML parser for TRF6 eproc ``Detalhes do Processo`` pages.
+"""Parser do detalhe (``Detalhes do Processo``) do eproc do TRF6.
 
-The detail page uses the SEI/Infra component framework: the cover panel is
-a ``<fieldset>`` with ``<dt id="lblXXX">label</dt><dd id="txtXXX">value</dd>``
-pairs, and the variable-length sections (assuntos, partes, eventos) are
-``<table class="infraTable">``. Two of those tables share ``summary="Assuntos"``
-because the eventos table inherits the same summary via copy/paste in the
-source — they're disambiguated by the header row text.
+A capa é um ``<fieldset>`` de pares ``<dt>``/``<dd id="txtXXX">``; assuntos,
+partes e eventos são tabelas ``infraTable``. A de eventos repete o
+``summary="Assuntos"``, então as duas se separam pelo cabeçalho.
 """
 from __future__ import annotations
 
@@ -52,7 +49,7 @@ def _fieldset_capa(doc: HtmlElement) -> HtmlElement | None:
 
 
 def _parse_capa(doc: HtmlElement) -> dict[str, str | None]:
-    """Pull dt/dd pairs from the ``Capa do Processo`` fieldset."""
+    """Pares ``<dt>``/``<dd>`` do fieldset ``Capa do Processo``."""
     out: dict[str, str | None] = dict.fromkeys(_CAPA_FIELD_IDS.values())
     out["orgao_julgador"] = None
     fieldset = _fieldset_capa(doc)
@@ -75,7 +72,7 @@ def _parse_capa(doc: HtmlElement) -> dict[str, str | None]:
 
 
 def _parse_assuntos(doc: HtmlElement) -> list[dict[str, str | None]]:
-    """Parse the assuntos table (``Código | Descrição | Principal``)."""
+    """Lê a tabela de assuntos (``Código | Descrição | Principal``)."""
     for tbl in doc.iter("table"):
         if tbl.get("summary") != "Assuntos":
             continue
@@ -121,12 +118,9 @@ def _anexar_celulas_partes(
 def _parse_partes(
     doc: HtmlElement,
 ) -> dict[str, list[dict[str, str | None]]]:
-    """Parse the ``Partes e Representantes`` table.
+    """Lê a tabela ``Partes e Representantes`` como ``{rótulo do polo: [{descricao}, ...]}``.
 
-    The table is laid out as alternating ``<tr><th>POLE</th>...</tr>``
-    header rows and ``<tr><td>...</td>...</tr>`` data rows. The header row
-    can carry one or two ``<th>`` (see :func:`_par_de_polos` for the band
-    with two). Returns the parties by label.
+    Faixas de um ou dois ``<th>`` (ver :func:`_par_de_polos`) alternam com as linhas das partes.
     """
     poles: dict[str, list[dict[str, str | None]]] = {}
     tbl = next((t for t in doc.iter("table") if t.get("summary") == "Partes e Representantes"), None)
@@ -149,14 +143,10 @@ _POLOS_DE_TERCEIROS = frozenset({"MPF", "PERITO"})
 
 
 def _par_de_polos(doc: HtmlElement) -> tuple[str, str] | None:
-    """Rótulos do polo ativo e do polo passivo na tabela de partes.
+    """Rótulos (ativo, passivo) da faixa de dois ``<th>`` da tabela de partes, ou ``None`` sem ela.
 
-    A faixa dos polos tem dois ``<th>`` lado a lado: o ativo à esquerda e o
-    passivo à direita, com o rótulo da classe (``AUTOR``/``RÉU`` no
-    procedimento comum, ``EXEQUENTE``/``EXECUTADO`` no cumprimento de
-    sentença). ``MPF`` e ``PERITO`` vêm em faixas de um ``<th>`` que ocupa as
-    duas colunas, e uma faixa dupla com eles não é a dos polos. ``None``
-    quando não há a faixa.
+    O rótulo muda com a classe (``AUTOR``/``RÉU``, ``EXEQUENTE``/``EXECUTADO``);
+    faixa dupla com ``MPF`` ou ``PERITO`` não é a dos polos.
     """
     tbl = next((t for t in doc.iter("table") if t.get("summary") == "Partes e Representantes"), None)
     for tr in tbl.iter("tr") if tbl is not None else ():
@@ -169,13 +159,9 @@ def _par_de_polos(doc: HtmlElement) -> tuple[str, str] | None:
 
 
 def _parse_eventos(doc: HtmlElement) -> list[dict[str, str | None]]:
-    """Parse the eventos (movements) table.
+    """Lê a tabela de eventos (``Evento | Data/Hora | Descrição | Usuário | Documentos``).
 
-    Header row: ``Evento | Data/Hora | Descrição | Usuário | Documentos``.
-    Documents column carries either the placeholder
-    ``"Evento não gerou documento(s)"`` or a list of document descriptors —
-    we keep the raw text either way so the caller can post-process if
-    needed.
+    A coluna de documentos fica com o texto como vem, seja a lista ou o aviso de que não há documento.
     """
     for tbl in doc.iter("table"):
         if tbl.get("summary") != "Assuntos":
@@ -214,33 +200,21 @@ COLUNAS_DETALHE: tuple[str, ...] = (
     "perito",
     "movimentacoes",
 )
-"""Colunas de :func:`parse_detail`, na ordem do registro.
-
-O DataFrame do ``cpopg`` as traz mesmo quando nenhum CNJ do lote foi lido,
-em vez de sair só com ``id_cnj`` e ``motivo_falha``.
-"""
+"""Colunas de :func:`parse_detail`, que o DataFrame do ``cpopg`` traz mesmo sem nenhum CNJ lido."""
 
 
 def parse_detail(html: str) -> dict[str, Any]:
-    """Parse a TRF6 detail page into a flat record.
+    """Lê o detalhe como um registro plano, com as colunas de ``COLUNAS_DETALHE``.
 
-    Keys: ``processo``, ``data_autuacao``, ``situacao``, ``relator``,
-    ``classe``, ``orgao_julgador``, ``assuntos`` (list), ``polo_ativo``,
-    ``polo_passivo``, ``mpf``, ``perito`` (each a list), ``movimentacoes``
-    (list). Any pole the table doesn't have comes back as an empty list.
-
-    ``polo_ativo`` e ``polo_passivo`` vêm da posição na faixa de duas
-    colunas da tabela de partes, qualquer que seja o rótulo (ver
-    :func:`_par_de_polos`). Sem essa faixa, valem os rótulos ``AUTOR`` e
-    ``RÉU``.
+    Polo ausente sai como lista vazia. ``polo_ativo`` e ``polo_passivo`` vêm da
+    posição na faixa de dois ``<th>`` (:func:`_par_de_polos`), qualquer que seja
+    o rótulo; sem ela, dos rótulos ``AUTOR`` e ``RÉU``.
     """
     doc = parse_html(html)
     record: dict[str, Any] = _parse_capa(doc)
     record["assuntos"] = _parse_assuntos(doc)
     poles = _parse_partes(doc)
     ativo, passivo = _par_de_polos(doc) or ("AUTOR", "RÉU")
-    # Keys not present default to empty lists rather than omission so the
-    # DataFrame schema is stable.
     record["polo_ativo"] = poles.get(ativo, [])
     record["polo_passivo"] = poles.get(passivo, [])
     record["mpf"] = poles.get("MPF", [])

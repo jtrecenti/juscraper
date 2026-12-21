@@ -2,6 +2,7 @@
 
 import importlib.util
 import subprocess
+import sys
 from pathlib import Path
 from types import ModuleType
 
@@ -12,6 +13,9 @@ def carregar_script(nome: str, caminho: Path) -> ModuleType:
     assert spec is not None
     assert spec.loader is not None
     modulo = importlib.util.module_from_spec(spec)
+    # Registrado antes de executar, como no import normal: o ``@dataclass`` com
+    # anotações em texto procura o módulo em ``sys.modules`` (até o Python 3.13).
+    sys.modules[nome] = modulo
     spec.loader.exec_module(modulo)
     return modulo
 

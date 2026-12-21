@@ -163,8 +163,8 @@ _INCIDENTE = '<input id="processoSelecionado" value="{}"/>'
             r"listou processos, mas sem o código \(processo\.codigo\) do link '/cposg/show\.do\?outro=1'",
         ),
         (
-            '<html><body><div id="modalIncidentes">'
-            f'{_INCIDENTE.format(APELACAO)}<input id="processoSelecionado"/></div></body></html>',
+            ('<html><body><div id="modalIncidentes">'
+            f'{_INCIDENTE.format(APELACAO)}<input id="processoSelecionado"/></div></body></html>'),
             r"listou processos, mas sem o código \(value\) do 2º incidente do modal",
         ),
         (_listagem(), r"abriu a listagem sem nenhum processo \(nenhum a\.linkProcesso\)"),

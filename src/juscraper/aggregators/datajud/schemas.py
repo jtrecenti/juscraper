@@ -10,12 +10,31 @@ from __future__ import annotations
 
 from typing import Annotated, Any, ClassVar, Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+import numpy as np
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
+from ...schemas import (
+    DataConvertida,
+    NomeOuLista,
+    NumeroDeProcessoConferido,
+    PaginasMixin,
+    RetomadaMixin,
+    SemItemVazio,
+    TamanhoPagina,
+)
+from ...utils.opcoes import Opcao, Opcoes
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import converter_intervalo_usuario
-from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS
+from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS, alias_do_cnj
+
+#: As categorias de ``tipos_movimentacao``, pelo nome (``"transito_julgado"`` também como ``"transito julgado"``).
+_CATEGORIAS = Opcoes(
+    [Opcao(nome, nome, apelidos=(nome.replace("_", " "),)) for nome in TIPOS_MOVIMENTACAO],
+    rotulo="DataJud",
+    filtro="tipos_movimentacao",
+    onde="nas categorias mapeadas",
+    dica="Para códigos TPU fora delas, use movimentos_codigo (lista de inteiros).",
+)
 
 
 def _coerce_to_str_list(v: object) -> object:
@@ -31,12 +50,18 @@ def _coerce_to_str_list(v: object) -> object:
 def _coerce_to_int_list(v: object) -> object:
     # Simetrico a _coerce_to_str_list para ``movimentos_codigo``: aceitamos
     # str (ex.: vinda de planilha/CSV) antes da validacao de tipo. Strings
-    # nao-numericas viram ValueError com mensagem nomeando o campo.
+    # nao-numericas e ``bool`` (que ``int(x)`` aceitaria como 0 e 1) viram
+    # ValueError com mensagem nomeando o campo, como no ``list[int]`` estrito.
     if v is None or not isinstance(v, list):
         return v
     out: list[int] = []
     for x in v:
-        if isinstance(x, int) and not isinstance(x, bool):
+        if isinstance(x, (bool, np.bool_)):
+            # O pydantic só converte ValueError em ValidationError.
+            raise ValueError(  # noqa: TRY004 - ver acima
+                f"'movimentos_codigo' deve ser uma lista de codigos TPU (inteiros), nao bool: {x!r}"
+            )
+        if isinstance(x, int):
             out.append(x)
             continue
         try:
@@ -56,7 +81,10 @@ class _InputFiltrosDataJud(BaseModel):
     acontece automaticamente a partir de ``tribunal`` (sigla) ou dos
     digitos identificadores do ``numero_processo`` (CNJ). O schema recusa
     a sigla sem alias mapeado e a busca sem nenhum dos dois, que
-    consultaria tudo.
+    consultaria tudo. ``numero_processo`` e conferido no schema, solto e em
+    cada item da lista, porque o resultado nao tem uma linha por numero: o
+    numero sem 20 digitos, com letras ou em branco levanta, e, sem
+    ``tribunal``, tambem o numero cujo segmento e tribunal nao tem alias.
 
     **Filtros de data**: o DataJud filtra por ``dataAjuizamento``, nao por
     julgamento. Por isso o nome canonico aqui e ``data_ajuizamento_inicio``/
@@ -80,15 +108,25 @@ class _InputFiltrosDataJud(BaseModel):
     # Formato em que ``data_ajuizamento_*`` saem do schema e vão ao ``range`` de ``dataAjuizamento``.
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    numero_processo: Annotated[str | list[str] | None, ImpressaoNaIdentidade()] = None
+    numero_processo: Annotated[
+        str | list[str] | None, NumeroDeProcessoConferido(na_lista=True), ImpressaoNaIdentidade()
+    ] = None
     tribunal: str | None = None
     ano_ajuizamento: int | None = None
     classe: str | None = None
-    assunto: list[str] | None = None
-    data_ajuizamento_inicio: str | None = None
-    data_ajuizamento_fim: str | None = None
-    tipos_movimentacao: list[str] | None = None
-    movimentos_codigo: list[int] | None = None
+    assunto: Annotated[
+        list[str] | None,
+        BeforeValidator(_coerce_to_str_list, json_schema_input_type=list[str | int] | None),
+        SemItemVazio,
+    ] = None
+    data_ajuizamento_inicio: DataConvertida = None
+    data_ajuizamento_fim: DataConvertida = None
+    tipos_movimentacao: NomeOuLista = None
+    movimentos_codigo: Annotated[
+        list[int] | None,
+        BeforeValidator(_coerce_to_int_list, json_schema_input_type=list[int | str] | None),
+        SemItemVazio,
+    ] = None
     orgao_julgador: str | None = None
     query: dict[str, Any] | None = None
 
@@ -96,16 +134,6 @@ class _InputFiltrosDataJud(BaseModel):
         extra="forbid",
         arbitrary_types_allowed=True,
     )
-
-    @field_validator("assunto", mode="before")
-    @classmethod
-    def _normalize_assunto(cls, v: object) -> object:
-        return _coerce_to_str_list(v)
-
-    @field_validator("movimentos_codigo", mode="before")
-    @classmethod
-    def _normalize_movimentos_codigo(cls, v: object) -> object:
-        return _coerce_to_int_list(v)
 
     @model_validator(mode="before")
     @classmethod
@@ -135,17 +163,11 @@ class _InputFiltrosDataJud(BaseModel):
             )
         return self
 
-    @model_validator(mode="after")
-    def _validar_tipos_movimentacao_conhecidos(self) -> Self:
-        desconhecidos = [t for t in self.tipos_movimentacao or () if t not in TIPOS_MOVIMENTACAO]
-        if desconhecidos:
-            validos = sorted(TIPOS_MOVIMENTACAO.keys())
-            raise ValueError(
-                f"'tipos_movimentacao' contem nomes nao mapeados: {desconhecidos}. "
-                f"Validos: {validos}. Para codigos TPU fora do mapping, use "
-                f"'movimentos_codigo' (lista de inteiros) diretamente."
-            )
-        return self
+    @field_validator("tipos_movimentacao")
+    @classmethod
+    def _categorias_mapeadas(cls, valor: list[str] | None) -> list[str] | None:
+        # Sem diferença de acento, caixa e espaços; o campo guarda o nome de ``TIPOS_MOVIMENTACAO``.
+        return None if valor is None else _CATEGORIAS.valores(valor)
 
     @field_validator("tribunal")
     @classmethod
@@ -187,6 +209,20 @@ class _InputFiltrosDataJud(BaseModel):
             raise ValueError(
                 "'query' deve ser um dict nao-vazio com a query Elasticsearch (ex.: "
                 "{'bool': {'must_not': [...]}}). Para 'sem filtro', omita o parametro."
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _numero_com_alias(self) -> Self:
+        """Sem ``tribunal``, o alias sai do número: o número cujo segmento e tribunal não têm alias levanta."""
+        if self.tribunal:
+            return self
+        numeros = [self.numero_processo] if isinstance(self.numero_processo, str) else self.numero_processo or []
+        sem_alias = [numero for numero in numeros if alias_do_cnj(numero) is None]
+        if sem_alias:
+            raise ValueError(
+                f"numero_processo sem tribunal mapeado no DataJud (segmento e tribunal do CNJ): {sem_alias!r}. "
+                "Confira o número, ou passe 'tribunal' (sigla) para escolher o índice."
             )
         return self
 

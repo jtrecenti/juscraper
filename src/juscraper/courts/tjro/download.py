@@ -1,4 +1,4 @@
-"""Downloads raw results from the TJRO jurisprudence search (Elasticsearch API)."""
+"""Baixa a pesquisa de jurisprudência do TJRO, no backend do JURIS sobre Elasticsearch."""
 import re
 
 import requests
@@ -106,41 +106,48 @@ def conferir_bloqueio(resp: requests.Response) -> None:
 
 
 def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
-    """Build the JSON payload for the TJRO CJSG search API.
+    """Monta o corpo JSON da busca.
 
-    Public parameters use canonical names (``relator``, ``classe``); the
-    backend Elasticsearch field names (``ds_nome``, ``ds_classe_judicial``)
-    are an internal detail of the JURIS API and stay unchanged. Filtro vazio
-    (``None``, ``""`` ou lista vazia) fica fora de ``fields``.
+    ``tipo=None`` vira ``["EMENTA"]``; os demais filtros vazios ficam fora de
+    ``fields``.
 
     Args:
-        inp: Entrada validada da busca; as datas de julgamento já no
-            ``BACKEND_DATE_FORMAT`` do schema (``AAAA-MM-DD``).
+        inp: Entrada validada, com as datas já em ``AAAA-MM-DD``.
         offset: Posição do primeiro resultado (``from`` do Elasticsearch).
     """
     tipo = inp.tipo if inp.tipo is not None else ["EMENTA"]
+    pesquisa = inp.pesquisa
+    # A busca exata é o termo entre aspas. O campo ``termoExato`` que o juscraper mandava zerava qualquer busca
+    # (19/12/2026: "dano moral" em março de 2025, 2.029 ementas sem ele, 0 com ele e 1.198 entre aspas).
+    # Termo que já traz aspas segue como veio: o usuário escreveu a frase.
+    if inp.termo_exato and (termo := pesquisa.strip()) and '"' not in termo:
+        pesquisa = f'"{termo}"'
 
-    fields: dict = {"tipo.raw": tipo, "query": inp.pesquisa}
+    fields: dict = {"tipo.raw": tipo, "query": pesquisa}
     if inp.numero_processo:
         # O índice guarda o número só com os dígitos: com a máscara, 0 resultados
         # sem erro (17/12/2026).
         fields["nr_processo"] = clean_cnj(inp.numero_processo)
     if inp.relator:
-        fields["ds_nome"] = inp.relator
-    if inp.orgao_julgador:
-        fields["id_orgao_julgador"] = str(inp.orgao_julgador)
-    if inp.orgao_julgador_colegiado:
-        fields["id_orgao_julgador_colegiado"] = str(inp.orgao_julgador_colegiado)
+        # O campo exato: em ``ds_nome`` a busca casava cada palavra do nome
+        # (19/12/2026: "ROBERTO GIL DE OLIVEIRA" trazia 221 resultados, com
+        # outro "OLIVEIRA", contra 207 no ``.raw``). O schema já o deixou como
+        # o índice o guarda.
+        fields["ds_nome.raw"] = inp.relator
+    if inp.orgao_julgador is not None and (orgao := str(inp.orgao_julgador).strip()):
+        fields["id_orgao_julgador"] = orgao
+    if inp.orgao_julgador_colegiado is not None and (colegiado := str(inp.orgao_julgador_colegiado).strip()):
+        fields["id_orgao_julgador_colegiado"] = colegiado
     if inp.classe:
-        fields["ds_classe_judicial"] = inp.classe
+        # O campo exato: em ``ds_classe_judicial`` a busca casava cada palavra da classe.
+        # O schema já a deixou como o índice a guarda.
+        fields["ds_classe_judicial.raw"] = inp.classe
     if inp.data_julgamento_inicio:
         fields["dtjulgamento_inicio"] = inp.data_julgamento_inicio
     if inp.data_julgamento_fim:
         fields["dtjulgamento_fim"] = inp.data_julgamento_fim
     if inp.instancia:
         fields["grau_jurisdicao"] = inp.instancia
-    if inp.termo_exato:
-        fields["termoExato"] = True
 
     return {
         "from": offset,
@@ -178,31 +185,21 @@ def cjsg_download_manager(
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
-    """Download raw results from the TJRO jurisprudence search.
-
-    Returns a list of raw JSON responses (one per page).
+    """Baixa as páginas, divididas por data de julgamento quando a busca passa de :data:`MAX_RESULTS`.
 
     Args:
-        inp: Entrada validada da busca: termo, filtros, ``paginas`` (1-based)
-            e ``auto_chunk``, que com ``paginas=None`` divide por data de
-            julgamento a busca que passa de ``MAX_RESULTS`` (ver
-            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
-        request_fn: HTTP callable que faz retry + raise_for_status — em uso
-            normal e ``TJROScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), centralizando backoff para 429/5xx.
-        sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
-            normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        inp: Entrada validada, com as páginas e ``auto_chunk``.
+        request_fn: Função HTTP com retentativa e ``raise_for_status``.
+        sleep_time: Pausa, em segundos, entre páginas.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
 
     Raises:
-        BotChallengeBlockedError: O firewall do portal serviu a página
-            "Página Bloqueada" ou o desafio em JavaScript do F5
+        BotChallengeBlockedError: A "Página Bloqueada" ou o desafio do F5
             (``DesafioF5Error``) no lugar do JSON; sem nova tentativa.
-        PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
-            janela de data) não traz ``hits.total``, ou quando uma página
-            dentro do total vem sem a lista ``hits.hits``, sem decisão ou com
-            as decisões de outra.
+        PaginaInesperadaError: Primeira página (da busca ou da janela) sem
+            ``hits.total``, ou página dentro do total sem ``hits.hits``, vazia
+            ou repetida.
     """
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
         janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})

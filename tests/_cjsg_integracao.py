@@ -5,10 +5,12 @@ classe ``TestCJSG<SIGLA>``, declara ``raspador`` e ``colunas_minimas`` e
 escreve só os testes próprios. A classe do tribunal leva o marker
 ``integration`` (e o ``xfail``, quando houver).
 
-As buscas que os testes só leem são feitas uma vez por classe, nas fixtures:
-a página 1 de ``TERMO`` pelo ``cjsg`` e as páginas 1 e 2 pelo
-``cjsg_download`` + ``cjsg_parse``. Os testes próprios do tribunal pedem as
-mesmas fixtures; os que têm filtro ou ``paginas`` próprio fazem a sua busca.
+As buscas que os testes só leem são feitas uma vez por classe, na fixture
+``brutos`` (páginas 1 e 2 de ``TERMO`` pelo ``cjsg_download``): ``pagina_1``
+lê a página 1 já baixada em ``brutos`` e ``paginas_1_e_2`` lê as duas, sem
+repetir o pedido HTTP. Os testes próprios do tribunal pedem as mesmas
+fixtures; os que têm filtro, ``paginas`` próprio ou exercitam o ``cjsg``
+público fazem a sua busca.
 
 O mypy confere ``raspador`` contra :class:`RaspadorCJSG` (no eSAJ, contra
 ``EsajSearchScraper``), isto é, que a classe do tribunal aceita as chamadas
@@ -33,8 +35,6 @@ TERMO = "direito"
 class RaspadorCJSG(Protocol):
     """Chamadas que os testes comuns fazem ao raspador."""
 
-    def cjsg(self, pesquisa: str, /, *, paginas: int) -> pd.DataFrame: ...
-
     def cjsg_download(self, pesquisa: str, /, *, paginas: range) -> Any: ...
 
     def cjsg_parse(self, brutos: Any, /) -> pd.DataFrame: ...
@@ -53,15 +53,15 @@ class CJSGComum:
 
     @pytest.fixture(scope="class")
     @classmethod
-    def pagina_1(cls, scraper: RaspadorCJSG) -> pd.DataFrame:
-        """Primeira página de ``TERMO`` pelo ``cjsg``."""
-        return scraper.cjsg(TERMO, paginas=1)
-
-    @pytest.fixture(scope="class")
-    @classmethod
     def brutos(cls, scraper: RaspadorCJSG) -> Any:
         """Páginas 1 e 2 de ``TERMO`` pelo ``cjsg_download``."""
         return scraper.cjsg_download(TERMO, paginas=range(1, 3))
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def pagina_1(cls, scraper: RaspadorCJSG, brutos: Any) -> pd.DataFrame:
+        """Primeira página de ``TERMO``, lida da página 1 já baixada em ``brutos``."""
+        return scraper.cjsg_parse(brutos[:1])
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -86,11 +86,6 @@ class CJSGComum:
         """cjsg_download + cjsg_parse returns a DataFrame with results."""
         assert isinstance(paginas_1_e_2, pd.DataFrame)
         assert len(paginas_1_e_2) > 0
-
-    def test_paginas_int(self, scraper: RaspadorCJSG, paginas_1_e_2: pd.DataFrame) -> None:
-        """paginas=2 is equivalent to range(1, 3) (here, from cjsg_download)."""
-        df_int = scraper.cjsg(TERMO, paginas=2)
-        assert len(df_int) == len(paginas_1_e_2)
 
 
 INICIO_DE_PESSOAS, FIM_DE_PESSOAS = "01/01/2025", "30/06/2025"
@@ -177,6 +172,13 @@ def conferir_relator_do_cjpg(
     assert magistrados.loc[magistrados["id"] == id_1, "nome"].tolist() == [nome_1]
 
 
+def conferir_lista_de_comarcas(scraper: EsajSearchScraper, comarcas: tuple[tuple[int, str], ...]) -> None:
+    """Cada (id, nome) de ``comarcas`` está em ``listar_comarcas()``, onde o id pode repetir (ver o docstring dela)."""
+    lista = scraper.listar_comarcas()
+    for id_, nome in comarcas:
+        assert nome in lista.loc[lista["id"] == str(id_), "nome"].tolist()
+
+
 class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj):
     """Testes comuns do ``cjsg`` de um tribunal eSAJ.
 
@@ -194,6 +196,13 @@ class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj):
         """Páginas 1 e 2 de ``TERMO`` pelo ``cjsg_download``, num diretório temporário."""
         diretorio = str(tmp_path_factory.mktemp(cls.raspador.__name__))
         return scraper.cjsg_download(TERMO, paginas=range(1, 3), diretorio=diretorio)
+
+    @pytest.fixture(scope="class")
+    @classmethod
+    def pagina_1(cls, scraper: EsajSearchScraper, brutos: Any) -> pd.DataFrame:
+        """Primeira página de ``TERMO``, lida do primeiro HTML já baixado em ``brutos``."""
+        primeiro = sorted(Path(brutos).rglob("*.html"))[0]
+        return scraper.cjsg_parse(primeiro)
 
     def test_filtro_data(self, scraper: EsajSearchScraper) -> None:
         """Date filter works."""
@@ -213,6 +222,10 @@ class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj):
             "comarca",
             self.comarcas,
         )
+
+    def test_lista_de_comarcas(self, scraper: EsajSearchScraper) -> None:
+        """Os ids de :attr:`comarcas`, que :meth:`test_filtro_comarca` confere, saem de ``listar_comarcas()``."""
+        conferir_lista_de_comarcas(scraper, self.comarcas)
 
 
 class AcordaoPorCodigoEsaj:

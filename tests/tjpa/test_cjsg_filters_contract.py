@@ -140,17 +140,19 @@ def _responder_vazio() -> None:
     ("campo", "valor", "com_acento"),
     [
         ("tipo", ["acordao"], "acórdão"),
-        ("tipo", ["decisao monocratica"], "decisão monocrática"),
+        ("tipo", "decisao monocratica", "decisão monocrática"),
         ("origem", ["tribunal de justica do estado do para"], "tribunal de justiça do estado do pará"),
     ],
 )
 @responses.activate
-def test_cjsg_tipo_e_origem_sem_acento_levantam_com_o_valor_do_portal(campo, valor, com_acento):
-    """O portal não reconhece o valor sem acento (0 resultados, 18/12/2026), que a docstring indicava como padrão."""
-    with pytest.raises(ValidationError, match=f'com acento: "{com_acento}"'):
-        jus.scraper("tjpa").cjsg("dano moral", paginas=1, **{campo: valor})
+def test_cjsg_tipo_e_origem_sem_acento_vao_com_o_valor_do_catalogo(mocker, campo, valor, com_acento):
+    """O portal não reconhece o valor sem acento (0 resultados, 18/12/2026): ele vai como o catálogo o escreve."""
+    mocker.patch("time.sleep")
+    _responder_vazio()
 
-    assert not responses.calls
+    jus.scraper("tjpa").cjsg("dano moral", paginas=1, **{campo: valor})
+
+    assert corpo_json_enviado(responses.calls[0].request)[campo] == [com_acento]
 
 
 @responses.activate
@@ -171,8 +173,8 @@ def test_cjsg_tipo_e_origem_com_maiusculas_passam_sem_aviso(mocker):
 @pytest.mark.parametrize(("campo", "valor"), [("tipo", ["sentença"]), ("origem", ["turmas recursais"])])
 @responses.activate
 def test_cjsg_tipo_e_origem_fora_do_catalogo_levantam(campo, valor):
-    """Valor fora do catálogo dá 0 resultados sem erro no portal: levanta antes do pedido."""
-    with pytest.raises(ValidationError, match="Valores aceitos"):
+    """Valor fora do catálogo dá 0 resultados sem erro no portal: levanta antes do pedido, com os mais parecidos."""
+    with pytest.raises(ValidationError, match=f"TJPA cjsg: {campo} '{valor[0]}' não está no catálogo do portal"):
         jus.scraper("tjpa").cjsg("dano moral", paginas=1, **{campo: valor})
 
     assert not responses.calls
@@ -211,3 +213,22 @@ def test_filtro_de_julgamento_so_de_acordaos_nao_avisa(recwarn):
     InputCJSGTJPA(pesquisa="dano moral", tipo=["acórdão"], data_julgamento_inicio="2024-03-01")
 
     assert not [aviso for aviso in recwarn.list if issubclass(aviso.category, FiltroDeDataIncompletoWarning)]
+
+
+@pytest.mark.parametrize("campo", ["origem", "tipo"])
+def test_origem_e_tipo_vazios_viram_none(campo):
+    assert getattr(InputCJSGTJPA.model_validate({"pesquisa": "dano moral", campo: []}), campo) is None
+
+
+@pytest.mark.parametrize(
+    ("campo", "valor"),
+    [
+        ("origem", ["2º grau", " "]),
+        ("origem", ["2º grau", None]),
+        ("tipo", ["acórdão", " "]),
+        ("tipo", ["acórdão", None]),
+    ],
+)
+def test_origem_e_tipo_recusam_item_vazio(campo, valor):
+    with pytest.raises(ValidationError, match=f"{campo} não aceita item vazio"):
+        InputCJSGTJPA(pesquisa="dano moral", **{campo: valor})

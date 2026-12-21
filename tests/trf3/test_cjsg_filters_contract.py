@@ -14,6 +14,7 @@ GET.
 from __future__ import annotations
 
 import logging
+import re
 from typing import Any
 
 import pandas as pd
@@ -24,6 +25,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
+from juscraper.schemas.mixins import MENSAGEM_UMA_DATA_SO
 from tests._helpers import assert_unknown_kwarg_raises, params_enviados, url_enviada
 from tests.trf3._cjsg_mock import add_page, add_search, sample
 from tests.trf3._cjsg_mock import corpo_busca as _body
@@ -40,14 +42,14 @@ def test_cjsg_all_filters_land_in_post_body(mocker):
         _body(
             txtPesquisaLivre="medicamento",
             opcaoQtdePagina="50",
-            numero="5001743-27.2026.4.03.0000",
+            numero="5007975-05.2023.4.03.6000",
             data_inicial="01/01/2026",
             data_final="30/06/2026",
             data_tipo="1",
             ementa="fornecimento",
-            indexacao="saude",
+            indexacao="SAÚDE",
             hdnMagistrado="((NERY JUNIOR)).rel.",
-            hdnClasse="(AI - AGRAVO DE INSTRUMENTO).dclas.",
+            hdnClasse="(ApCiv - APELAÇÃO CÍVEL).dclas.",
             hdnOrgao="(3ª Turma).org.",
             hdnOrgaoJef="(TERCEIRA TURMA).org.",
             numclasse="1708075",
@@ -61,12 +63,12 @@ def test_cjsg_all_filters_land_in_post_body(mocker):
         "medicamento",
         paginas=1,
         base="acordaos",
-        numero_processo="5001743-27.2026.4.03.0000",
+        numero_processo="5007975-05.2023.4.03.6000",
         relator="NERY JUNIOR",
-        classe="AI - AGRAVO DE INSTRUMENTO",
+        classe="ApCiv - APELAÇÃO CÍVEL",
         orgao_julgador="3ª Turma",
         ementa="fornecimento",
-        indexacao="saude",
+        indexacao="SAÚDE",
         numero_classe="1708075",
         sistema_interamericano=1,
         legislacao="LEI-8080",
@@ -184,13 +186,21 @@ def test_cjsg_sistema_interamericano_nome_completo_contido_em_outra_opcao(mocker
 @pytest.mark.parametrize(
     ("nome", "mensagem", "candidatas"),
     [
-        ("Peru", "ambíguo", ["10:", "12:", "13:"]),
-        ("caso que não existe", "não aparece em nenhuma", ["1:", "2:", "13:"]),
+        (
+            "Peru",
+            "casa com mais de uma opção",
+            ["'10: CORTE IDH  - CASO LA CATUNTA VS PERU'", "'13: CORTE IDH - CASO BARRIOS ALTOS VS. PERU'", "o valor"],
+        ),
+        (
+            "Cantuta vs Peru",
+            "não está no dropdown",
+            ["'12: CORTE IDH - CASO LA CANTUTA VS. PERU'", "Passe o ID", "3: 'CORTE  IDH - CASO HERZOG"],
+        ),
     ],
 )
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_sistema_interamericano_nome_sem_opcao_unica_levanta_sem_buscar(mocker, nome, mensagem, candidatas):
-    """A name in no option, or in several, raises before the POST, listing the options with their IDs."""
+    """A name in no option (with the closest ones), or in several (with them), raises before the POST."""
     mocker.patch("time.sleep")
     add_search(_body(), "no_results.html")
 
@@ -260,7 +270,7 @@ def test_cjsg_base_escolhe_aba_e_caixas(mocker, base, indice, caixas):
 
 
 def test_cjsg_datas_de_julgamento_e_publicacao_juntas_levanta():
-    with pytest.raises(ValueError, match="um só tipo de data"):
+    with pytest.raises(ValueError, match=re.escape(MENSAGEM_UMA_DATA_SO)):
         jus.scraper("trf3").cjsg(
             "medicamento",
             data_julgamento_inicio="2026-01-01", data_julgamento_fim="2026-06-30",
@@ -403,7 +413,7 @@ def test_cjsg_orgao_rotulo_ambiguo_levanta_sem_buscar(mocker):
     mocker.patch("time.sleep")
     add_search(_body(txtPesquisaLivre="medicamento"), "no_results.html")
 
-    with pytest.raises(ValueError, match="ambíguo") as exc_info:
+    with pytest.raises(ValueError, match="casa com mais de uma opção") as exc_info:
         jus.scraper("trf3").cjsg("medicamento", paginas=1, orgao_julgador="5ª Turma")
 
     mensagem = str(exc_info.value)
