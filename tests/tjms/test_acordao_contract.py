@@ -6,10 +6,11 @@ usa; validação dos códigos, erros de rede e colunas exigidas estão em
 tribunal e as linhas reais do cjsg dele (``samples/cjsg/single_page.html``).
 
 O pedido leva ``casChecked=true`` (ver o módulo; a página que o TJMS serve sem
-ele está em ``tests/_esaj/test_capture_getarquivo_cas.py``). O corpo do PDF é
+ele está em ``tests/_esaj/test_capture_getarquivo_nao_pdf.py``). O corpo do PDF é
 :data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF-``. A resposta
 que não é PDF é a página real de reCAPTCHA que a mesma rota devolve no TJAC
-(``tests/tjac/samples/acordao/getarquivo_recaptcha.html``).
+(``tests/tjac/samples/acordao/getarquivo_recaptcha.html``) e a de desvio ao login
+do CAS que o próprio TJMS serve sem ``casChecked`` (``samples/acordao/getarquivo_sem_caschecked.html``).
 """
 
 from pathlib import Path
@@ -22,6 +23,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
+from juscraper.core.download import PAGINAS_NO_LUGAR_DO_PDF
 from juscraper.courts._esaj.parse import cjsg_parse_single_page
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
 from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
@@ -29,6 +31,9 @@ from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
 GET_ARQUIVO = "https://esaj.tjms.jus.br/cjsg/getArquivo.do"
 CD_ACORDAO, CD_FORO = "122903", "0"
 RECAPTCHA = ("tjac", "acordao/getarquivo_recaptcha.html")
+SEM_CASCHECKED = ("tjms", "acordao/getarquivo_sem_caschecked.html")
+DIAGNOSTICO_RECAPTCHA = PAGINAS_NO_LUGAR_DO_PDF[b'class="g-recaptcha"']
+DIAGNOSTICO_CAS = PAGINAS_NO_LUGAR_DO_PDF[b"casChecked=true"]
 
 
 def _cjsg():
@@ -80,6 +85,24 @@ def test_baixar_acordao_recusa_pagina_de_captcha(tjms, tmp_path):
         tjms.baixar_acordao(CD_ACORDAO, CD_FORO)
 
     assert erro.value.motivo == "nao_pdf"
+    assert DIAGNOSTICO_RECAPTCHA in str(erro.value)
+    assert "Consulta de Jurisprudência" not in str(erro.value)  # o título da página engana
+    assert not list(tmp_path.rglob("*.pdf"))
+
+
+@responses.activate
+def test_baixar_acordao_diz_que_o_esaj_desviou_para_o_login_do_cas(tjms, tmp_path):
+    """A página do CAS não tem ``<title>``; antes a mensagem mostrava só o ``<!-- Nodo 3 -->`` do servidor."""
+    _registrar(body=load_sample_bytes(*SEM_CASCHECKED), content_type="text/html;charset=UTF-8")
+
+    with pytest.raises(DocumentoNaoPdfError, match="nada foi gravado") as erro:
+        tjms.baixar_acordao(CD_ACORDAO, CD_FORO)
+
+    assert erro.value.motivo == "nao_pdf"
+    assert str(erro.value) == (
+        f"Documento {CD_ACORDAO}: getArquivo.do respondeu 'text/html;charset=UTF-8' sem PDF: "
+        f"{DIAGNOSTICO_CAS}; nada foi gravado."
+    )
     assert not list(tmp_path.rglob("*.pdf"))
 
 

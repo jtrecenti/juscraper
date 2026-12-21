@@ -18,7 +18,7 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
-from ...core.celula import celula_vazia, rotulo_da_celula, texto_da_celula
+from ...core.celula import celula_vazia, texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -31,6 +31,7 @@ from ...core.failures import (
     falhas_de_processos,
     motivo_de_varios_pedidos,
     motivo_do_item,
+    rotulo_do_documento,
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -67,7 +68,8 @@ from .linhas import (
     Conteudos,
     colunas_download,
     documentos_da_base,
-    falhas_de_documentos,
+    documentos_sem_pedido,
+    falhas_do_download,
     linha_cpopg_vazia,
     linha_documentos,
     linha_processo,
@@ -236,12 +238,14 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
     def auth(self, token: str) -> bool:
         """Define o JWT usado em todas as chamadas autenticadas.
 
-        O token passa por :func:`juscraper.core.auth.validar_jwt`, que recusa
-        token malformado ou vencido antes do primeiro uso. O conteúdo do JWT
-        não é logado.
+        O token passa por :func:`juscraper.core.auth.validar_jwt`, que, sem
+        conferir a assinatura, recusa token malformado ou vencido antes do
+        primeiro uso. O conteúdo do JWT não é logado.
 
         Args:
-            token: JWT da PDPJ, sem o prefixo ``Bearer``.
+            token: JWT da PDPJ, sem o prefixo ``Bearer``, como o que
+                ``auth_govbr()`` obtém, o copiado do devtools do PDPJ logado ou o
+                de um fluxo OAuth próprio.
 
         Returns:
             Sempre ``True``; token recusado levanta ``ValueError``.
@@ -418,7 +422,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             DataFrame com uma linha por tramitação do processo. Colunas
-                principais: ``processo`` (CNJ pesquisado, dignos de dígito),
+                principais: ``processo`` (CNJ pesquisado, só os dígitos),
                 ``numero_processo`` (formatado pela API), ``sigla_tribunal``,
                 ``segmento_justica``, ``data_atualizacao``, ``detalhes``
                 (dict com a resposta completa) e ``motivo_falha``. A API que
@@ -484,8 +488,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Uma linha por documento, com ``processo`` (CNJ pesquisado),
-                ``numero_processo`` e os metadados do documento. Sem
-                documento, sai vazio com as mesmas colunas.
+                ``numero_processo``, os metadados do documento e ``_raw``, com o
+                item completo da resposta. Sem documento, sai vazio com as
+                mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -519,8 +524,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Returns:
             Uma linha por movimento, com ``processo`` (CNJ pesquisado),
                 ``numero_processo``, ``sequencia``, ``data_hora``,
-                ``descricao`` e o tipo do movimento. Sem movimento, sai vazio
-                com as mesmas colunas.
+                ``descricao``, o tipo do movimento e ``_raw``, com o item
+                completo da resposta. Sem movimento, sai vazio com as mesmas
+                colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -553,9 +559,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Uma linha por parte, com ``processo`` (CNJ pesquisado),
-                ``numero_processo``, ``polo``, ``tipo_parte``, ``nome`` e o
-                documento principal da parte. Sem parte, sai vazio com as
-                mesmas colunas.
+                ``numero_processo``, ``polo``, ``tipo_parte``, ``nome``, o
+                documento principal da parte e ``_raw``, com o item completo da
+                resposta. Sem parte, sai vazio com as mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -599,7 +605,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         ``ColetaParcialError.resultado`` incluem a pasta inteira.
 
         Returns:
-            Uma linha por processo. O 404 com "Não foram encontrados registros"
+            Uma linha por processo, com ``_raw`` guardando o item completo da
+                resposta. O 404 com "Não foram encontrados registros"
                 encerra a busca. Sem resultados, o DataFrame mantém as colunas.
 
         Raises:
@@ -757,8 +764,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 ``docs/api-conventions.qmd`` > "Resumable collection".
 
         Returns:
-            DataFrame com uma linha por documento. Inclui colunas
-                ``texto`` e ``binario`` (quando solicitados), ``None`` nos
+            DataFrame com uma linha por documento. Inclui ``processo``, que
+                liga a linha à tabela de origem, ``texto`` e ``binario``
+                (quando solicitados), ``None`` nos
                 documentos cujo download falhou, e ``motivo_falha``. Sem
                 documento a baixar, sai vazio com as mesmas colunas.
 
@@ -820,19 +828,6 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             # O motivo fica em cada linha; o do bloqueio vai também para o item e encerra o lote.
             return LinhasDoItem.das_linhas(linhas)
 
-        def sem_consulta(grupo: tuple[object, pd.DataFrame], motivo: str | None) -> list[dict[str, Any]]:
-            """Os documentos do processo que o encerramento do lote deixou sem pedido, com o motivo.
-
-            Como em :meth:`_download_process_documents`, o documento sem id não
-            sai nem ocupa uma vaga do limite.
-            """
-            linhas = [
-                {**{str(coluna): valor for coluna, valor in linha.items()}, COLUNA_MOTIVO_FALHA: motivo}
-                for linha in grupo[1].to_dict("records")
-                if texto_da_celula(linha.get("id_documento"))
-            ]
-            return linhas if max_docs_per_process is None else linhas[:max_docs_per_process]
-
         try:
             df = coletar_linhas_por_item(
                 # O processo lido como na identidade (impressao_das_linhas): a tabela de CSV, com ``NaN`` no
@@ -841,19 +836,21 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 baixar,
                 lambda linhas: tabela(linhas, colunas),
                 sleep_time=0,  # o intervalo é por documento, em _download_document
-                sem_consulta=sem_consulta,
+                sem_consulta=partial(
+                    documentos_sem_pedido, max_docs_per_process=max_docs_per_process, conteudos=conteudos
+                ),
                 inp=inp,
                 tribunal="PDPJ",
                 metodo="download_documents",
                 identidade={"documentos": impressao_das_linhas(docs_df, ("processo", "id_documento"))},
                 # O documento sem pedido entra no aviso sem a pasta, como a pasta o escreve.
-                anotar=lambda linhas: falhas.extend(falhas_de_documentos(linhas)),
+                anotar=lambda linhas: falhas.extend(falhas_do_download(linhas)),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_DOWNLOAD)
             raise
         if inp.retomada is not None:
-            falhas = falhas_de_documentos(df)
+            falhas = falhas_do_download(df)
         avisar_falhas(falhas, "PdpjScraper.download_documents", _ITEM_DOWNLOAD)
         return df
 
@@ -900,7 +897,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         if sem_arquivo(row):
             return linha_sem_conteudo(row, conteudos)
         cnj_clean = clean_cnj(str(numero_processo))
-        descricao = f"processo {rotulo_da_celula(numero_processo)}, documento {id_documento}"
+        descricao = rotulo_do_documento(numero_processo, id_documento)
         motivo_texto = motivo_binario = None
         # O texto e o binário juntos, a ``sleep_time`` ou mais dos pedidos do documento anterior.
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):

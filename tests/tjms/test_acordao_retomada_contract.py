@@ -5,6 +5,7 @@ do eSAJ e ao ``baixar_inteiros_teores`` do TSE; o TJMS fica como o caso
 representativo, com as linhas reais do cjsg dele.
 """
 
+import logging
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -17,7 +18,7 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from tests._amostras_de_falha import levantar
 from tests._helpers import PDF_FALSO, LoteRetomavel, load_sample_bytes
-from tests.tjms.test_acordao_contract import CD_FORO, GET_ARQUIVO, RECAPTCHA, _cjsg
+from tests.tjms.test_acordao_contract import CD_FORO, DIAGNOSTICO_RECAPTCHA, GET_ARQUIVO, RECAPTCHA, _cjsg
 
 
 def _registrar(cd_acordao, body=PDF_FALSO, content_type="application/pdf;charset=UTF-8"):
@@ -71,7 +72,7 @@ def lote_retomavel(tmp_path: Path, _mocker) -> LoteRetomavel:
 
 
 @responses.activate
-def test_falha_definitiva_fica_e_a_passageira_e_pedida_de_novo(tjms, cjsg, tmp_path):
+def test_falha_definitiva_fica_e_a_passageira_e_pedida_de_novo(tjms, cjsg, tmp_path, caplog):
     """``entrada_invalida`` é definitiva; ``conexao`` e ``nao_pdf`` (o captcha passa), passageiras."""
     cjsg = cjsg.assign(cd_acordao=[cjsg.cd_acordao[0], "abc", *cjsg.cd_acordao[2:]])
     codigos = cjsg.cd_acordao.tolist()
@@ -79,9 +80,11 @@ def test_falha_definitiva_fica_e_a_passageira_e_pedida_de_novo(tjms, cjsg, tmp_p
     _registrar(codigos[2], body=requests.ConnectionError("caiu"))
     _registrar(codigos[3], body=load_sample_bytes(*RECAPTCHA), content_type="text/html;charset=UTF-8")
     pasta = tmp_path / "retomada"
+    caplog.set_level(logging.INFO)
     with pytest.warns(UserWarning, match="entrada_invalida"):
         primeira = tjms.baixar_acordaos(cjsg, retomada=pasta)
     assert primeira["motivo_falha"].tolist() == [None, "entrada_invalida", "conexao", "nao_pdf"]
+    assert DIAGNOSTICO_RECAPTCHA in caplog.text  # o aviso traz só o motivo; o log, a mensagem
 
     responses.reset()
     _registrar(codigos[2])

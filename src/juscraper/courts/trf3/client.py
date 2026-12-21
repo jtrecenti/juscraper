@@ -120,7 +120,7 @@ class TRF3Scraper(PJeAPIScraper):
 
         Returns:
             Uma linha por documento, com ``processo``, ``classe``,
-                ``orgao_julgador``, ``relator``, ``relator_acordao``,
+                ``orgao_julgador`` (vazio nas monocráticas), ``relator``, ``relator_acordao``,
                 ``data_julgamento``, ``data_publicacao``, ``meio_publicacao``,
                 ``ementa`` (nas monocráticas, o texto da decisão), ``base``,
                 ``url_inteiro_teor`` (vazio nas monocráticas) e

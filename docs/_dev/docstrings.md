@@ -32,7 +32,7 @@ As docstrings fora da API publicada (módulos internos, funções de `parse.py` 
 
 ## Filtros e aliases
 
-O schema pydantic é a fonte única dos filtros de `**kwargs`. A página [Filtros](../filtros.qmd) tem uma seção por schema `Input*` de método com `**kwargs`, com os campos fora da assinatura do método, o tipo aceito, o padrão e a descrição. Quem a gera é `docs/_filtros.py`, que tira os pares (raspador, método, schema) do registro dos testes (`EXPECTED_COURT_SCHEMAS` e `EXPECTED_AGGREGATOR_SCHEMAS` de `tests/schemas/_registro.py`): schema novo no registro já ganha a seção. A âncora é o nome do schema (`filtros.qmd#InputCJSGTJSP`), e não o raspador, porque o método herdado, como o `cjsg` dos cinco eSAJ-puros, tem uma docstring só.
+O schema pydantic é a fonte única dos filtros de `**kwargs`. A página [Filtros](../filtros.qmd) tem uma seção por schema `Input*` de método com `**kwargs`, com os campos fora da assinatura do método, o tipo aceito, o padrão, o limite (`ge`/`le`) e a descrição. Quem a gera é `docs/_filtros.py`, que tira os pares (raspador, método, schema) do registro dos testes (`EXPECTED_COURT_SCHEMAS` e `EXPECTED_AGGREGATOR_SCHEMAS` de `tests/schemas/_registro.py`): schema novo no registro já ganha a seção. A âncora é o nome do schema (`filtros.qmd#InputCJSGTJSP`), e não o raspador, porque o método herdado, como o `cjsg` dos cinco eSAJ-puros, tem uma docstring só.
 
 Na docstring, a entrada `**kwargs` remete à seção e cita o schema, e o método fica com o que é próprio da chamada (combinação recusada, o que o portal faz com o filtro, efeito no download):
 
@@ -40,10 +40,7 @@ Na docstring, a entrada `**kwargs` remete à seção e cita o schema, e o métod
 **kwargs: [Filtros](../filtros.qmd#InputCJSGTJSP) de :class:`InputCJSGTJSP`.
 ```
 
-No schema:
-- `Field(description=...)` só onde o tipo não explica o formato, um exemplo ou o limite, e sem repetir o nome nem o tipo do campo. Indicar o nome do campo no backend quando isso explicar por que o filtro exige ids internos.
-- Default não óbvio e o significado de `None` vão na descrição quando o padrão, que a página mostra, não basta.
-- Campo, tipo e descrição mudam juntos no schema; a página se refaz no build.
+No schema valem os itens 2, 3 e 6 de "Estado-alvo e definição de pronto", abaixo. A descrição indica o nome do campo no backend quando isso explica por que o filtro exige ids internos, e o significado de `None` quando o padrão, que a página mostra, não basta.
 
 Enquanto um endpoint aceitar alias deprecado, listá-lo na docstring, em seção própria (`Aliases deprecados:`), informando o `DeprecationWarning`.
 
@@ -115,3 +112,21 @@ O `*_download` remete ao principal com `` :meth:`cjsg` ``, por exemplo, e docume
 `test_metodo_cita_o_irmao` confere a remissão de cada download ao principal com `**kwargs` e de cada parse ao download correspondente. Os pares saem do próprio pacote.
 
 Executar `uv run pytest tests/schemas/test_docstring_parity.py` após alterar esses contratos.
+
+## Estado-alvo e definição de pronto
+
+O schema é a fonte única do filtro e da coluna; o método documenta a chamada e o resultado. A área está pronta quando cada item abaixo vale no pacote inteiro (tribunais, eSAJ, TRFs e agregadores), e cada item diz quem o confere.
+
+1. **Docstring de `Input*` e `Output*` numa linha.** Vale para todo modelo de um módulo de schemas cujo nome, sem o `_` do começo, começa com `Input` ou `Output`, inclusive bases e mixins. A linha diz de que método são os filtros ou as colunas, como em `"""Filtros de :meth:`TJMTScraper.cjsg`."""` e `"""Colunas de :meth:`TJMTScraper.cjsg`."""`. O resto tem lugar próprio: o que vale para um filtro vai na `Field(description=...)` dele, que a página de filtros publica; o que vale para uma coluna vai no `Returns:` do método, que a referência publica (a docstring do schema não sai no site); o que explica a implementação vai num comentário junto ao código. Guarda: `tests/schemas/test_docstring_schemas.py::test_docstring_de_schema_tem_uma_linha`.
+2. **Field description só sobre a entrada.** Diz o formato, um exemplo, o que o portal faz com o valor ou a combinação que ele recusa. Não repete o nome, o tipo (`date` ou `datetime`, "sempre como texto"), o padrão nem os limites, que a página mostra ao lado, nem a regra comum que já tem fonte única: a descrição do tipo compartilhado, como a de `DataConvertida` para as datas, e as seções de `docs/api-conventions.qmd`, como a de filtro pelo nome da opção (item 4). Guarda: o limite numérico, no item 3; o resto fica com a revisão.
+3. **Limites vindos do schema.** O limite numérico é restrição do campo, `Field(ge=1, le=MAX_TAMANHO_PAGINA)`, com a constante e a medição ao lado. `docs/_filtros.py` escreve o limite na página a partir da restrição (`de 1 a 250`, `mínimo 1`), e a descrição não repete o número: se a constante muda, a página muda junto. Guarda: `test_descricao_nao_repete_limite` reprova descrição com "de N a M", "mínimo N" ou "máximo N", e `test_pagina_escreve_o_limite` confere a linha da página.
+4. **Regra comum por remissão.** O filtro que segue a regra inteira de **Filtros pelo nome da opção** (os nomes resolvidos por `utils/opcoes.py::Opcoes`, com a recusa que sugere os nomes parecidos) remete à seção em vez de repeti-la. Na docstring do método, `[pelo nome da opção](../api-conventions.qmd#filtros-pelo-nome-da-opcao)`; na `Field(description=...)`, que sai em `docs/filtros.qmd`, na raiz do site, a constante `PELO_NOME_DA_OPCAO` de `utils/opcoes.py`, com o link sem `../`. O título da seção leva o id explícito (`{#filtros-pelo-nome-da-opcao}`), para a remissão não quebrar se o título mudar. O filtro que só normaliza o nome, sem a recusa (o `relator` do TJMT, a `secao` do TJRS, o `orgao_julgador` do TRF3, cujo texto sem opção vai como está), descreve o que faz. Guarda: `test_remissao_as_convencoes_aponta_para_secao_que_existe` confere que o id citado existe, explícito ou gerado do título; escolher entre remissão e descrição fica com a revisão.
+5. **Linha `**kwargs`.** `**kwargs: [Filtros](../filtros.qmd#<Schema>) de :class:`<Schema>`.`, seguida só das particularidades da chamada, sem bullet por filtro (ver "Filtros e aliases"). Guarda: `tests/schemas/test_docstring_parity.py`.
+6. **A descrição que depende de uma tabela do código sai dela.** Quando o filtro vale em parte dos casos e o código guarda os casos numa tabela (os campos e as ordenações por core do TJES, `CAMPOS_POR_CORE` e `ORDENACOES_POR_CORE`; as coleções, ordenações e tamanhos do Falcão; as categorias de `TIPOS_MOVIMENTACAO` do DataJud; o catálogo do TJPA), a `Field(description=...)` é montada da tabela, e não escrita à mão.
+
+Limites conhecidos:
+
+- **`pesquisa` do STF.** `InputListarDecisoesSTF` e `InputContarDecisoesSTF` declaram `pesquisa: str`, mas `listar_decisoes` e `contar_decisoes` aceitam `None` e o trocam por `"*"` antes do pydantic; a assinatura do método mostra o `None`, e o schema não. Alinhar os dois é mudança de schema, fora desta área.
+- **Item 2 sem guarda completa.** Repetir o tipo ou uma regra comum não tem padrão de texto que um teste reconheça sem falso positivo; fica com a revisão.
+- **O texto da linha do item 1 não tem guarda.** O teste conta as linhas, mas não confere o começo `Filtros de :meth:` ou `Colunas de :meth:`: dezenas de schemas-folha ainda dizem `Filtros do ``cjsg`` do TJRR.`, `Entrada aceita por ...` (TRFs) ou `Parâmetros de ...` (PDPJ, JusBR).
+- **`DataConvertida`** (`schemas/types.py`) descreve as datas com "``date`` ou ``datetime``", que repete o tipo da página (item 2).

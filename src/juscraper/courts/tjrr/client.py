@@ -52,13 +52,14 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
                 ``None`` vai até o fim da mais longa.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJRR) de :class:`InputCJSGTJRR`.
 
-        ``relator`` e ``classe`` casam com o formulário sem diferença de
-        acento, caixa e espaços; o portal tem um intervalo de datas só.
+        ``relator`` e ``classe`` seguem a regra dos [filtros pelo nome da
+        opção](../api-conventions.qmd#filtros-pelo-nome-da-opcao), nas opções
+        do formulário; o portal tem um intervalo de datas só.
 
         Raises:
             TypeError: Filtro desconhecido.
-            ValueError: ``relator`` ou ``classe`` fora do formulário, com os mais
-                parecidos na mensagem, ou ``classe`` que casa com mais de uma opção.
+            ValueError: ``relator`` ou ``classe`` fora do formulário, ou ``classe``
+                que casa com mais de uma opção.
             PaginaInesperadaError: O servidor não confirma os relatores, a busca
                 não volta a página de resultados, ou, além da página 1, a tabela
                 ou o paginador faltam, a sessão JSF expirou ou a página vem

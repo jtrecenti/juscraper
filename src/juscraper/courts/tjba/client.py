@@ -1,5 +1,6 @@
 """Raspador do Tribunal de Justiça do Estado da Bahia (TJBA)."""
 
+import functools
 from collections.abc import Mapping
 from typing import Any, ClassVar, NoReturn
 
@@ -8,6 +9,7 @@ import pandas as pd
 
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cposg
+from juscraper.utils.opcoes import CatalogosLidos
 
 from .download import cjsg_download
 from .parse import cjsg_parse
@@ -39,6 +41,8 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
         """
         super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
+        # As listas de opções lidas do portal ficam nesta instância (``CatalogosLidos``).
+        self._cjsg_download = functools.partial(cjsg_download, catalogos=CatalogosLidos())
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJBA, porque o portal exige captcha.
@@ -77,15 +81,22 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
         porque o portal segue indexando. O dia que sozinho passa do teto vem até
         10.000 resultados, com ``UserWarning``.
 
+        ``relatores`` é conferido na lista de relatores do portal, lida na
+        primeira busca que a usa e guardada na instância do raspador, sem
+        validade: para a lista nova, crie outro raspador.
+
         Raises:
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido.
             ValueError: Página além do teto de 10.000 resultados, antes da
-                requisição, ou erro na resposta da API GraphQL.
+                requisição; nome de ``relatores`` fora da lista de relatores do
+                portal, antes da busca; ou erro na resposta da API GraphQL.
             InvalidJSONResponseError: Resposta sem JSON (corpo vazio ou HTML)
                 depois das tentativas do perfil ``"cjsg"``, ou JSON que não é objeto.
-            PaginaInesperadaError: Primeira página sem ``itemCount``, ou página
-                dentro do total vazia ou com as decisões de outra.
+            PaginaInesperadaError: Lista de relatores do portal que não vem,
+                lida antes da busca com ``relatores``; primeira página sem
+                ``itemCount``; ou página dentro do total vazia ou com as
+                decisões de outra.
             ColetaParcialError: Falha depois de outra página baixada, também na
                 divisão por data; ``.resultado`` traz o que foi baixado, e a
                 mensagem, o intervalo ou as páginas que faltam.

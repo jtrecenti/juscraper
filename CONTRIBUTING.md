@@ -84,7 +84,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Raspador novo: checklist do PR, script de captura, contratos, tabela de cobertura, página e notebook | [docs/_dev/novo-raspador.md](docs/_dev/novo-raspador.md) |
 | Família eSAJ: tribunal eSAJ novo, hooks, busca `cjsg` e `cjpg` (páginas, passadas e janelas), filtros de seleção múltipla do formulário (comarca, relator, juiz prolator) e download do `cpopg` e do `cposg` (áreas fechadas) | [docs/_dev/esaj.md](docs/_dev/esaj.md) |
 | Parâmetros, aliases, datas e paginação, como quem usa a biblioteca os vê | `docs/api-conventions.qmd` e [Política de deprecação](#política-de-deprecação) |
-| Schemas pydantic: modelos, registro, paridade, wiring, colunas entregues, validação de entrada | [docs/_dev/schemas.md](docs/_dev/schemas.md) |
+| Schemas pydantic: modelos, registro, paridade, wiring, tipos comuns (`InteiroSemBool`, `NoneUsaOPadrao`), colunas entregues, validação de entrada | [docs/_dev/schemas.md](docs/_dev/schemas.md) |
 | Item vazio e texto em branco nos filtros que aceitam lista (`IdFiltro`, `SemItemVazio`) (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Item vazio e texto em branco nos filtros de lista** |
 | Filtro pelo nome da opção do formulário ou de um catálogo (`Opcoes`), filtro de nomes que aceita um nome ou uma lista (`NomeOuLista`), portal com um intervalo de datas só (`UmaDataSoMixin`) (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Filtros pelo nome da opção** |
 | Números de processo nas consultas (`id_cnj` dos `cpopg`/`cposg`, `numero_processo` do DataJud): número vazio ou inválido, tipo comum `IdCnjDoLote` (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Números de processo nas consultas** |

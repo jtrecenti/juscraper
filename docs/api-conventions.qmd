@@ -180,11 +180,12 @@ e os números de processo a consultar, com regra própria:
   número inválido levanta `ValidationError`, solto ou na lista, e, sem
   `tribunal`, também o número cujo tribunal não tem índice no DataJud.
 
-### Filtros pelo nome da opção
+### Filtros pelo nome da opção {#filtros-pelo-nome-da-opcao}
 
 O filtro que recebe o nome de uma opção do formulário do portal ou de um
-catálogo (o relator do TJMG e do TJRR, a classe do TJPE, o `tipo` do TJPA, as
-categorias de `tipos_movimentacao` do DataJud) segue uma regra só:
+catálogo (o relator do TJMG e do TJRR, os `relatores` do TJBA, a classe do
+TJPE, o `tipo` do TJPA, as categorias de `tipos_movimentacao` do DataJud)
+segue uma regra só:
 
 - O nome casa sem diferença de acento, caixa e espaços: `"cristovao suter"`
   acha `"CRISTÓVÃO SUTER"`.
@@ -200,6 +201,12 @@ categorias de `tipos_movimentacao` do DataJud) segue uma regra só:
   `ValidationError`, quando o catálogo é fixo) antes da busca, com os nomes
   mais parecidos; o nome que casa com mais de uma opção diferente levanta
   com elas.
+- A lista de opções que o portal publica à parte (os relatores do TJBA, as
+  listas do formulário do TJPE) é lida na primeira busca que a usa e fica
+  guardada no raspador, sem validade: as buscas seguintes da mesma instância
+  não a pedem de novo. Para a lista nova, crie outro raspador
+  (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
+  ler lista nenhuma.
 
 Onde o portal filtra um intervalo de datas só e um seletor diz a que data
 ele vale (TJRR, TRF3), `data_julgamento_*` e `data_publicacao_*` juntos

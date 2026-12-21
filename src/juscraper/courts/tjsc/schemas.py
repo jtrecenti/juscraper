@@ -1,27 +1,21 @@
 """Schemas do ``cjsg`` do TJSC."""
 from __future__ import annotations
 
-from typing import Annotated, ClassVar
+from typing import ClassVar
 
-from pydantic import BeforeValidator, Field
-from pydantic_core import PydanticUseDefault
+from pydantic import Field
 
 from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    NoneUsaOPadrao,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
 )
-
-
-def _none_usa_o_padrao(valor: object) -> object:
-    if valor is None:
-        raise PydanticUseDefault
-    return valor
 
 
 class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
@@ -31,20 +25,14 @@ class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
 
     # O portal recebe "E" (ementa) ou "I" (inteiro teor) em ``rdoCampo``.
-    buscar_em: Annotated[BuscarEm, BeforeValidator(_none_usa_o_padrao, json_schema_input_type=BuscarEm | None)] = Field(
+    buscar_em: NoneUsaOPadrao[BuscarEm] = Field(
         default="ementa", description="``inteiro_teor`` inclui a ementa; ``None`` usa o padrão."
     )
     processo: str | None = None
 
 
 class OutputCJSGTJSC(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas de :meth:`TJSCScraper.cjsg`.
-
-    O item só com a ``decisao`` a repete em ``ementa``. ``classe`` sai sem o
-    código do portal (``ApCiv - Apelação`` vira ``Apelação``). As datas vêm
-    vazias quando o portal grava 01/01/1900 (``tjsc.parse.DATA_AUSENTE``), no
-    lugar da que falta.
-    """
+    """Colunas de :meth:`TJSCScraper.cjsg`."""
 
     classe: str | None = None
     uf: str | None = None

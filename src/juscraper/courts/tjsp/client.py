@@ -267,8 +267,12 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``id_jurisprudencia``, ``classe``, ``tipo_documento``,
                 ``relator_para_acordao`` e ``decisao`` nas do eproc), com
                 ``fonte`` dizendo de onde veio cada linha; ``int`` com o
-                total de resultados quando ``count_only=True``. A data que o
-                eSAJ grava como 30/12/1899, no lugar da que falta, sai vazia.
+                total de resultados quando ``count_only=True``. Nas linhas do
+                eproc, ``processo`` é o CNJ sem o sufixo ``/TJSP``,
+                ``classe``, o nome da classe sem a sigla, e
+                ``tipo_documento``, ``"Acórdão"`` ou ``"Decisão monocrática"``.
+                A data que o eSAJ grava como 30/12/1899, no lugar da que falta,
+                sai vazia.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -436,9 +440,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``id_jurisprudencia``, ``tipo_documento``,
                 ``data_julgamento`` e ``data_publicacao`` nas do eproc), com
                 ``fonte`` dizendo de onde veio cada linha; ``int`` com o
-                total de resultados quando ``count_only=True``. A
-                ``data_disponibilizacao`` que o eSAJ grava como 30/12/1899,
-                no lugar da que falta, sai vazia.
+                total de resultados quando ``count_only=True``. Nas linhas do
+                eproc, ``vara`` é o órgão julgador e ``relator``, o
+                magistrado, como no eSAJ. A ``data_disponibilizacao`` que o
+                eSAJ grava como 30/12/1899, no lugar da que falta, sai vazia.
 
         Examples: Exemplo
             >>> import juscraper as jus

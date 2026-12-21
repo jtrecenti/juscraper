@@ -51,11 +51,18 @@ class TestCJSGTJBA(CJSGComum):
 
         O nome sai de uma busca ao vivo, porque o relator pode deixar o tribunal. Com o id do
         relator, que a docstring pedia até dezembro de 2026, o portal devolvia 0 resultados.
+        Vai em minúsculas: o portal compara o nome exato (minúsculas davam 0 em 20/12/2026),
+        e o juscraper o leva ao nome da lista de relatores.
         """
         relator = pagina_1["relator"].dropna().iloc[0]
-        df = scraper.cjsg("direito", relatores=[relator], paginas=1)
+        df = scraper.cjsg("direito", relatores=relator.lower(), paginas=1)
         assert len(df) > 0
         assert set(df["relator"]) == {relator}
+
+    def test_relator_fora_da_lista_levanta(self, scraper: TJBAScraper):
+        """O nome fora da lista de relatores do portal levanta com os parecidos, em vez de dar 0 resultados."""
+        with pytest.raises(ValueError, match="não está na lista de relatores do portal"):
+            scraper.cjsg("direito", relatores="juscraper relator inexistente", paginas=1)
 
     # Filtros conferidos na auditoria de 17/12/2026 (#1127): o total cai em relação à página 1 crua de ``TERMO``
     # (fixture ``brutos``), e a página 1 com o filtro só traz o valor na coluna. O ``cjsg_download`` dá o total e

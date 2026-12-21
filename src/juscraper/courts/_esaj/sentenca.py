@@ -158,7 +158,9 @@ class EsajSentencaScraper(EsajSearchScraper):
                 ``bloqueio_anti_bot`` encerra o lote: as linhas seguintes saem
                 com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
                 o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
-                gravado (disco cheio, pasta sem permissão).
+                gravado (disco cheio, pasta sem permissão). No TJSP, a linha
+                que veio do eproc, sem os códigos do eSAJ, sai com
+                ``entrada_invalida``, sem pedido.
 
         Examples: Exemplo
             >>> import juscraper as jus

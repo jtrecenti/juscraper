@@ -17,6 +17,7 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
+from ...utils.opcoes import PELO_NOME_DA_OPCAO
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJBAScraper``.
 OrdenadoPor = Literal["dataPublicacao", "relevancia"]
@@ -31,11 +32,12 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     orgaos: Annotated[list | None, SemItemVazio] = Field(
         default=None, description="Ids de órgão julgador, como na coluna ``orgao_julgador_id``."
     )
-    # O GraphQL compara ``relatores`` com o nome; o id devolve 0 resultados sem erro (17/12/2026).
+    # O GraphQL compara ``relatores`` com o nome exato; o id devolve 0 resultados sem erro (17/12/2026). O
+    # download leva cada nome ao da lista de relatores do portal (``download.conferir_relatores``).
     relatores: NomeOuLista = Field(
         default=None,
-        description="Nome completo, em maiúsculas, como na coluna ``relator``; o nome parcial não filtra, e o id "
-        "levanta ``ValidationError``.",
+        description=f"Nome do relator, como na coluna ``relator``, {PELO_NOME_DA_OPCAO} na lista de relatores do "
+        "portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta ``ValidationError``.",
     )
     classe: Annotated[list | None, SemItemVazio] = Field(
         default=None, description="Ids de classe, como na coluna ``classe_id``."

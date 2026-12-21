@@ -125,12 +125,7 @@ class _FonteDaBusca(BaseModel):
 
 # pylint: disable-next=too-many-ancestors - filtros por mixins, das duas fontes
 class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _FonteDaBusca):
-    """Entrada aceita pelo ``cjsg`` do TJSP: a do eSAJ e a do eproc, sem ``data_publicacao_*``.
-
-    ``numero_recurso`` vai em ``dados.nuProcOrigem``, como no resto da
-    família eSAJ, e filtra pelo número do recurso (a coluna ``processo``),
-    não pelo de 1º grau (conferido ao vivo em 27/11/2026).
-    """
+    """Filtros de :meth:`TJSPScraper.cjsg`: os do eSAJ e os do eproc, sem ``data_publicacao_*``."""
 
     ENDPOINT_TJSP: ClassVar[str] = "CJSG"
     FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = (
@@ -138,6 +133,7 @@ class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _Fon
     )
     NUMERO_NO_EPROC: ClassVar[str] = "numero_recurso"
 
+    # No eSAJ, vai em ``dados.nuProcOrigem`` e filtra pelo recurso, não pelo 1º grau (ao vivo, 27/11/2026).
     numero_recurso: str | None = Field(
         default=None,
         description="Número do recurso (a coluna ``processo``), com ou sem máscara. No eproc, vai em "
@@ -146,29 +142,18 @@ class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _Fon
 
 
 class OutputCJSGTJSP(OutputCJSGEsajBase, OutputCJSGEprocTJSP):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJSPScraper.cjsg`.
-
-    As do eSAJ (:class:`OutputCJSGEsajBase`, em que as paginas do TJSP trazem
-    ``"Classe/Assunto:"`` num rotulo so) e as do eproc
-    (:class:`~juscraper.courts.tjsp.eproc.schemas.OutputCJSGEprocTJSP`), mais
-    ``fonte``, que diz de qual das duas a linha veio. A coluna que uma fonte
-    nao tem fica vazia nas linhas dela.
-    """
+    """Colunas de :meth:`TJSPScraper.cjsg`: as do eSAJ e as do eproc, mais ``fonte``."""
 
     fonte: Literal["esaj", "eproc"] = "esaj"
 
 
 class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
-    """Colunas de :meth:`TJSPScraper.baixar_acordaos` e :meth:`TJSPScraper.baixar_acordaos_por_processo`.
-
-    As do :class:`OutputCJSGTJSP`, mais as da base. O acórdão sai pelo ``cd_acordao`` do
-    eSAJ; a linha do eproc, que não o tem, volta com ``motivo_falha``.
-    """
+    """Colunas de :meth:`TJSPScraper.baixar_acordaos` e :meth:`TJSPScraper.baixar_acordaos_por_processo`."""
 
 
 # pylint: disable-next=too-many-ancestors - filtros por mixins, das duas fontes
 class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDaBusca):
-    """Entrada do ``cjpg`` do TJSP: o :class:`InputCJPGEsaj`, com ``pesquisa`` até 120 caracteres e ``fonte``."""
+    """Filtros de :meth:`TJSPScraper.cjpg`: os do eSAJ e os do eproc."""
 
     ENDPOINT_TJSP: ClassVar[str] = "CJPG"
     FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ("classe", "assunto", "vara", "relator")
@@ -187,23 +172,13 @@ class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDa
 
 
 class OutputCJPGTJSP(OutputCJPGEsaj, OutputCJPGEprocTJSP):
-    """Colunas de uma linha do DataFrame de :meth:`TJSPScraper.cjpg`.
-
-    As do eSAJ (:class:`OutputCJPGEsaj`) e as do eproc
-    (:class:`~juscraper.courts.tjsp.eproc.schemas.OutputCJPGEprocTJSP`), mais
-    ``fonte``, que diz de qual das duas a linha veio. A coluna que uma fonte
-    nao tem fica vazia nas linhas dela.
-    """
+    """Colunas de :meth:`TJSPScraper.cjpg`: as do eSAJ e as do eproc, mais ``fonte``."""
 
     fonte: Literal["esaj", "eproc"] = "esaj"
 
 
 class OutputBaixarSentencasTJSP(OutputBaixarSentencasEsaj, OutputCJPGTJSP):
-    """Colunas de :meth:`TJSPScraper.baixar_sentencas`: as do :class:`OutputCJPGTJSP`, mais as da base.
-
-    A sentença sai pelo ``cd_processo`` e pelo ``cd_documento`` do eSAJ; a linha do
-    eproc, que não os tem, volta com ``motivo_falha``.
-    """
+    """Colunas de :meth:`TJSPScraper.baixar_sentencas`."""
 
 
 #: Mensagem de ``method="api"``, recusado pelos schemas do ``cpopg``/``cposg`` e por :meth:`TJSPScraper.set_method`.
@@ -227,28 +202,20 @@ class _MethodHtml(BaseModel):
 
 
 class InputCPOPGDownloadTJSP(InputCPOPGDownloadEsaj, _MethodHtml):
-    """Accepted input for :meth:`TJSPScraper.cpopg_download`: o :class:`InputCPOPGDownloadEsaj`, mais ``method``."""
+    """Entrada de :meth:`TJSPScraper.cpopg_download`: a do eSAJ, mais ``method``."""
 
 
 class InputCPOPGTJSP(InputCPOPGEsaj, InputCPOPGDownloadTJSP):  # pylint: disable=too-many-ancestors - regras por mixins
-    """Accepted input for :meth:`TJSPScraper.cpopg`: o :class:`InputCPOPGEsaj`, mais ``method``."""
+    """Entrada de :meth:`TJSPScraper.cpopg`: a do eSAJ, mais ``method``."""
 
 
 class OutputCPOPGTJSP(OutputCPOPGEsaj):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJSPScraper.cpopg`, as do :class:`OutputCPOPGEsaj`."""
+    """Colunas de :meth:`TJSPScraper.cpopg`, as do eSAJ."""
 
 
 class InputCPOSGTJSP(ConsultaPorCnjEsaj, _MethodHtml):
-    """Accepted input for :meth:`TJSPScraper.cposg` e :meth:`TJSPScraper.cposg_download`.
-
-    ``id_cnj`` e ``method`` como em :class:`InputCPOPGTJSP`.
-    """
+    """Entrada de :meth:`TJSPScraper.cposg` e :meth:`TJSPScraper.cposg_download`."""
 
 
 class OutputCPOSGTJSP(OutputCnjConsultaBase):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJSPScraper.cposg`.
-
-    Como em :class:`OutputCPOPGTJSP`, retorna uma composicao de 4 frames;
-    a coluna pivot ``id_cnj`` e herdada e os demais campos fluem via
-    ``extra='allow'``.
-    """
+    """Colunas de :meth:`TJSPScraper.cposg`."""

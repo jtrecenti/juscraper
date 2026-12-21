@@ -694,6 +694,26 @@ def test_aviso_do_download_sem_retomada_tem_o_documento_que_o_bloqueio_deixou_se
 
 
 @responses.activate
+def test_documento_sem_arquivo_deixado_sem_pedido_sai_sem_motivo_e_fora_do_aviso():
+    """Como no processo consultado, o documento sem arquivo, que não seria pedido, não leva o motivo do bloqueio."""
+    _mock(
+        f"/processos/{PROC}/documentos/doc-a/texto",
+        body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{PROC}/documentos/doc-a/texto"),
+    )
+    outro = _docs_df().assign(processo=OUTRO, numero_processo=OUTRO, arquivo_id="arq-b")
+    outro = pd.concat([outro.assign(id_documento="doc-b"), outro.assign(id_documento="doc-c", arquivo_id=None)])
+    docs = pd.concat([_docs_df().assign(arquivo_id="arq-a"), outro])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        out = _mk_scraper().download_documents(docs)
+
+    assert out["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot", None]
+    texto = " ".join(avisos_de_falha(avisos))
+    assert f"processo {OUTRO}, documento doc-b: bloqueio_anti_bot" in texto
+    assert "doc-c" not in texto
+
+
+@responses.activate
 def test_download_json_invalido_nao_se_aplica_ao_texto():
     """Texto e binário não são JSON: um 200 qualquer é conteúdo."""
     _mock(f"/processos/{PROC}/documentos/doc-a/texto", body="[]", content_type="text/plain")

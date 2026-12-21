@@ -19,7 +19,7 @@ from typing import Any
 import requests
 
 from juscraper.core.celula import texto_da_celula
-from juscraper.core.download import RespostaSemPdfError, tem_cabecalho_pdf
+from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import _RecriaSemInit
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalidaError, ErroComMotivo
 
@@ -177,7 +177,4 @@ def pdf_da_resposta(resposta: requests.Response, codigo_decisao: str) -> bytes:
             f"o TSE recusou o pedido por excesso de requisições ({inicio!r}). "
             f"Espere ao menos {INTERVALO_INTEIRO_TEOR:.0f} s e peça de novo.",
         )
-    raise InteiroTeorIndisponivelError(
-        codigo_decisao,
-        f"o TSE respondeu {resposta.headers.get('Content-Type')!r} sem PDF ({inicio!r}); nada foi gravado.",
-    )
+    raise InteiroTeorIndisponivelError(codigo_decisao, mensagem_sem_pdf("o TSE", resposta))

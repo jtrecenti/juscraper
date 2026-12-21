@@ -333,24 +333,13 @@ class CountOnlyMixin(BaseModel):
 
 
 class OutputRelatoriaMixin(BaseModel):
-    """Colunas de relatoria observaveis em parsers cjsg concretos.
-
-    Presente em >= 10 parsers (eSAJ, TJBA, TJRN, TJRS, TJMG, TJPR, TJPA,
-    TJRJ, TJMT, TJTO). ``extra='allow'`` da classe concreta cobre colunas
-    auxiliares (``relator_id``, ``orgao_julgador_id``, etc.).
-    """
+    """Colunas de relatoria comuns a vários ``cjsg``."""
 
     relator: str | None = None
     orgao_julgador: str | None = None
 
 
 class OutputDataPublicacaoMixin(BaseModel):
-    """Coluna de saida ``data_publicacao`` (parsers cjsg).
+    """Coluna ``data_publicacao`` dos ``cjsg``."""
 
-    Aceita ``date`` (parsers que convertem via ``pd.to_datetime(...).dt.date``)
-    ou ``str`` (parsers que entregam ainda nao parseado). Convergir para
-    ``date`` e meta de cada refactor individual do #84; ate la, ``date | str``
-    reflete o estado real sem forcar conversao.
-    """
-
-    data_publicacao: date | str | None = None
+    data_publicacao: date | str | None = None  # str no parser que não converte a data (#84)
