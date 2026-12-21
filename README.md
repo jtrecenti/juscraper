@@ -138,7 +138,7 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 Status observado no cenário informado, sem garantia de disponibilidade atual. Sem evidência ou após 30 dias, o estado passa a não verificado na próxima geração. A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.
 
-Tabelas geradas em 2026-12-16.
+Tabelas geradas em 2026-12-19.
 
 [Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/docs/_dev/status-dos-raspadores.md)
 
@@ -209,6 +209,7 @@ Tabelas geradas em 2026-12-16.
 | TJSP | `baixar_sentencas` | Não verificado | - | - |
 | TJTO | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJTO | `cjpg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
+| TJTO | `cjsg_ementa` | Não verificado | - | - |
 | TRF1 | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TRF1 | `cposg` | Não verificado | - | - |
 | TRF3 | `cpopg` | Não verificado | 2026-10-14 | - |

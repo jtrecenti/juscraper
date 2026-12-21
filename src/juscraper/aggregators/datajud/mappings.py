@@ -5,6 +5,8 @@ Ao adicionar/alterar um alias, conferir contra a wiki — em particular notar qu
 o DF nao segue o padrao "tre-df": o alias oficial e `api_publica_tre-dft`.
 """
 
+from ...utils.cnj import clean_cnj
+
 ID_JUSTICA_TRIBUNAL_TO_ALIAS = {
     # Justiça Estadual (id_justica="8")
     # O código do tribunal segue a ordem alfabética do nome da UF, não da
@@ -117,6 +119,20 @@ ID_JUSTICA_TRIBUNAL_TO_ALIAS = {
     ("1", "00"): "api_publica_stf",  # STF
     ("2", "00"): "api_publica_stj",  # STJ
 }
+
+
+def alias_do_cnj(numero: str) -> str | None:
+    """O alias do índice do CNJ ``numero`` (20 dígitos, com ou sem máscara), pelo segmento e tribunal (``J.TR``).
+
+    ``None`` quando o par não tem alias ou ``numero`` não tem 20 dígitos. O schema recusa o número sem alias
+    (:class:`~juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud`),
+    e o client agrupa os números pelo alias.
+    """
+    digitos = clean_cnj(numero)
+    if len(digitos) != 20:
+        return None
+    return ID_JUSTICA_TRIBUNAL_TO_ALIAS.get((digitos[13], digitos[14:16]))
+
 
 # Maps Tribunal Acronym to Datajud API alias
 TRIBUNAL_TO_ALIAS = {

@@ -6,9 +6,10 @@ from pathlib import Path
 import pandas as pd
 
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...core.parse_utils import juntar_tabelas, normalizar_texto
+from ...core.parse_utils import esvaziar_data_ausente, juntar_tabelas, normalizar_texto
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
 from .parse import (
+    DATA_AUSENTE,
     _levantar_sem_contagem,
     _raise_page_error,
     contar_pelo_texto,
@@ -180,7 +181,8 @@ def _parse_html(texto: str) -> pd.DataFrame:
             # erro, que o download também levanta.
             _levantar_sem_contagem(doc, tribunal="eSAJ")
         return pd.DataFrame(columns=_COLUNAS)
-    return pd.DataFrame(processos)
+    # A disponibilização que falta vem como a data do cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`).
+    return esvaziar_data_ausente(pd.DataFrame(processos), ["data_disponibilizacao"], DATA_AUSENTE)
 
 
 def cjpg_parse_manager(path: str | Path) -> pd.DataFrame:

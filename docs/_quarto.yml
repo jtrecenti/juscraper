@@ -43,6 +43,7 @@ website:
         # pelo quartodoc, é o `quartodoc.title`.
         - href: reference/index.qmd
         - href: api-conventions.qmd
+        - href: filtros.qmd
         - href: setup.qmd
         - href: stf.qmd
         - href: condutas-dos-sistemas.qmd

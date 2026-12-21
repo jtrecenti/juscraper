@@ -8,8 +8,8 @@ de onde estes nomes também se importam.
 from __future__ import annotations
 
 import math
-from collections.abc import Callable, Hashable, Iterable
-from dataclasses import dataclass
+from collections.abc import Callable, Hashable, Iterable, Sequence
+from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
@@ -21,6 +21,8 @@ if TYPE_CHECKING:
     import pandas as pd
 
 _Pagina = TypeVar("_Pagina")
+#: ``pedir(buscar, pagina)``: a página de ``buscar`` pedida com a pausa da coleta (:class:`JanelaDaColeta`).
+PedirDaColeta = Callable[[Callable[[int], _Pagina], int], _Pagina]
 # O corte proporcional (:func:`partes_do_corte`): cada parte mira 80% do alcance, e um corte faz no máximo 8 partes.
 _OCUPACAO_DO_CORTE = 0.8
 _MAXIMO_DE_PARTES = 8
@@ -37,6 +39,61 @@ def partes_do_corte(total: int, alcance: int) -> int:
     :class:`BuscaComTeto` e à coleta do eproc do TJSP.
     """
     return min(_MAXIMO_DE_PARTES, max(2, math.ceil(total / (_OCUPACAO_DO_CORTE * alcance))))
+
+
+@dataclass(frozen=True)
+class ForaDasListas:
+    """Resultados do dia subdividido que nenhuma lista alcança (:class:`ListasDaJanela`).
+
+    ``nome`` diz o pedaço de onde eles faltam, e ``n``, quantos são (``None`` quando o portal não diz).
+    """
+
+    nome: str
+    n: int | None
+
+
+@dataclass(frozen=True)
+class ListasDaJanela(Generic[_Pagina]):
+    """O que ``BuscaComTeto.listas_da_janela`` devolve: as listas da janela e o que nenhuma delas alcança.
+
+    ``fora`` só no dia subdividido (``JanelaDaColeta.dia``).
+    """
+
+    listas: Sequence[Callable[[int], _Pagina]]
+    fora: list[ForaDasListas] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class SubdivisaoAnotada:
+    """A subdivisão do dia como a sessão anterior a gravou na pasta da retomada.
+
+    ``descricoes`` traz a :attr:`ListaDoIndice.descricao` de cada lista, na
+    ordem, e ``fora``, o que ficou fora delas.
+    """
+
+    descricoes: list[str]
+    fora: list[ForaDasListas]
+
+
+@dataclass(frozen=True)
+class JanelaDaColeta(Generic[_Pagina]):
+    """A janela cuja página 1 ``BuscaComTeto.listas_da_janela`` lê.
+
+    Attributes:
+        dia: O dia que sozinho passa do alcance na divisão, e que só se baixa
+            inteiro restrito por outros filtros; ``None`` nas outras janelas e
+            na busca sem divisão.
+        pedir: ``pedir(buscar, pagina)`` faz, com a pausa da coleta, o pedido
+            de que a subdivisão precisa para contar um pedaço.
+        anotada: No ``dia`` que a sessão anterior já subdividiu, com o mesmo
+            total, as listas que ela gravou (:class:`SubdivisaoAnotada`): o
+            gancho que as remonta pelas descrições não conta o dia de novo.
+            ``None`` quando não há o que remontar.
+    """
+
+    dia: date | None
+    pedir: PedirDaColeta[_Pagina]
+    anotada: SubdivisaoAnotada | None = None
 
 
 @dataclass(frozen=True)
@@ -97,23 +154,39 @@ class BuscaComTeto(Generic[_Pagina]):
             nenhuma (TJMG, "muitos resultados (N)"): o dia que sozinho passa do
             teto não é baixado, com ``UserWarning``, e os avisos não falam em
             baixar até o teto.
-        listas_da_janela: Para o portal que responde à busca, ou à janela,
-            com um índice de listas em vez da lista: lê na primeira página as
-            listas a baixar, cada uma uma função que pede a página (1-based)
-            dela; :class:`ListaDoIndice` dá nome à lista, para as mensagens.
-            ``None`` quando a página já é a lista; ``[]`` quando o índice não
-            tem lista a pedir, e a janela não pede mais nada. Levanta quando a
-            página não é índice nem lista (a recusa do portal, no laço comum).
-            A página do índice não entra no resultado: ``contar_resultados``
-            lê nela o total que decide a divisão, e cada lista é contada e
-            conferida na página 1 dela, como uma janela, inclusive pela
-            ``data_do_item`` nas janelas que a divisão criou. As listas somam
-            o total do índice, ou menos quando só parte do que ele conta é
-            pedida. No laço comum
-            (:func:`~juscraper.utils.divisao_por_data.baixar_com_teto`), ``paginas`` vale
-            para cada lista. Com ``retomada``, cada lista grava na sua parte
-            da pasta, pelo nome da :class:`ListaDoIndice` (ou pela posição no
-            índice), e a lista completa não é pedida de novo.
+        listas_da_janela: Para a janela que vira listas:
+            ``listas_da_janela(primeira, janela)`` lê a página 1 da janela (ou
+            da busca) e devolve as listas que a cobrem
+            (:class:`ListasDaJanela`), cada uma uma função que pede a página
+            (1-based) dela, com nome (:class:`ListaDoIndice`) para as
+            mensagens; ``None`` quando a página já é a lista. Serve aos dois
+            casos, com o mesmo download e a mesma retomada: o portal que
+            responde com um índice de listas (a busca categorizada do TJMG,
+            em qualquer janela e no laço comum), e o dia que sozinho passa do
+            alcance na divisão (:attr:`JanelaDaColeta.dia`), restrito por
+            outros filtros (TJPA: origem, relator, órgão julgador e classe,
+            pelas contagens das facetas, com o que nenhuma lista alcança em
+            ``fora``). ``ListasDaJanela([])`` quando não há lista a pedir, e a
+            janela não pede mais nada. Levanta quando a página não é índice
+            nem lista (a recusa do portal, no laço comum). A página 1 não
+            entra no resultado quando há listas: ``contar_resultados`` lê nela
+            o total que decide a divisão, e cada lista é contada e conferida
+            na página 1 dela, como uma janela, inclusive pela ``data_do_item``
+            nas janelas que a divisão criou. As listas somam o total da
+            janela, ou menos quando só parte do que ele conta é pedida. Na
+            divisão, o item que reaparece numa lista seguinte da mesma janela
+            sai dela, e a lista que ainda passa do alcance é baixada até ele e
+            vai, com o nome, para o aviso dos dias cortados; ``fora`` sai
+            noutro aviso ao fim da coleta, também na retomada. No laço comum
+            (:func:`~juscraper.utils.divisao_por_data.baixar_com_teto`), o
+            gancho lê a página 1 que quem chamou abriu (``primeira=``), que a
+            decisão da divisão pediu ou que a seleção pede, e ``paginas`` vale
+            para cada lista: o portal de índice passa ``primeira=``, para a
+            seleção sem a página 1. Com ``retomada``, cada lista
+            grava na sua parte da pasta, pelo nome da :class:`ListaDoIndice`
+            (ou pela posição no índice), a lista completa não é pedida de
+            novo, e a :attr:`ListaDoIndice.descricao` volta em
+            :attr:`JanelaDaColeta.anotada`.
         recusas: As exceções com que o portal recusa a busca, que no laço
             comum sobem como vieram da página 1 de uma lista, sem virar
             ``ColetaParcialError`` com as listas anteriores: como na página 1
@@ -138,7 +211,7 @@ class BuscaComTeto(Generic[_Pagina]):
     anunciar_divisao: bool = True
     nota_da_divisao: str = ""
     lista_acima_do_teto: bool = True
-    listas_da_janela: Callable[[_Pagina], list[Callable[[int], _Pagina]] | None] | None = None
+    listas_da_janela: Callable[[_Pagina, JanelaDaColeta[_Pagina]], ListasDaJanela[_Pagina] | None] | None = None
     recusas: tuple[type[Exception], ...] = ()
 
     def __post_init__(self) -> None:
@@ -182,7 +255,7 @@ class BuscaComTeto(Generic[_Pagina]):
 
     @property
     def ultima_pagina(self) -> int:
-        """A última página que o portal entrega de uma busca (200 no TJPE, com 5 por página)."""
+        """A última página que o portal entrega de uma busca (100 no TJPE, com 100 por página)."""
         return self.paginas_ao_alcance(self.teto)
 
     def avisar_contagem_no_teto(self, paginas: Paginas | None, n_resultados: int, n_pags: int) -> bool:
@@ -266,13 +339,17 @@ def _parou(total: int, teto_da_contagem: int | None) -> bool:
 
 @dataclass(frozen=True)
 class ListaDoIndice(Generic[_Pagina]):
-    """Uma lista do índice (``BuscaComTeto.listas_da_janela``) com nome, para as mensagens da coleta parcial.
+    """Uma lista da janela (``BuscaComTeto.listas_da_janela``) com nome, para as mensagens da coleta parcial.
 
     Chamada como a função que embrulha: ``lista(pagina)`` pede a página (1-based) dela.
+    ``descricao`` (texto, em geral JSON) é o que o gancho precisa para remontar
+    a lista sem contar de novo: a retomada a grava e a devolve em
+    :attr:`JanelaDaColeta.anotada`.
     """
 
     nome: str
     pedir: Callable[[int], _Pagina]
+    descricao: str | None = None
 
     def __call__(self, pagina: int) -> _Pagina:
         """A página (1-based) da lista."""

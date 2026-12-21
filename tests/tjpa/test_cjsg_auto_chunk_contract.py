@@ -17,11 +17,11 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpa import download
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
 from juscraper.utils.janelas_de_data import partir_ao_meio
-from tests._helpers import PortalComTeto, load_sample
+from tests._helpers import CasoAutoChunk, PortalComTeto, load_sample
 
 TETO = 10
 HOJE = "2026-12-01"
@@ -56,9 +56,8 @@ def _corpo(payload: dict) -> dict:
     }
 
 
-@pytest.fixture
-def portal(mocker):
-    """Registra o portal de mentira e devolve o estado com os payloads recebidos."""
+def _portal(mocker):
+    """Registra o portal de mentira e entrega o estado com os payloads recebidos."""
     estado = PortalComTeto(mocker, download, TETO, HOJE)
 
     def responder(request):
@@ -69,6 +68,23 @@ def portal(mocker):
     with responses.RequestsMock() as rsps:
         rsps.add_callback(responses.POST, download.BASE_URL, callback=responder)
         yield estado
+
+
+portal = pytest.fixture(_portal, name="portal")
+AUTO_CHUNK = CasoAutoChunk(
+    "tjpa", _portal, "data_julgamento",
+    datas=lambda payload: (
+        date.fromisoformat(payload["dataJulgamentoInicio"]), date.fromisoformat(payload["dataJulgamentoFim"])
+    ),
+    # 43 decisões de 01/10 a 31/12/2024, acima do teto.
+    janela=({"data_julgamento_inicio": "01/10/2024", "data_julgamento_fim": "31/12/2024"}, 43),
+    teto=({}, "TJPA: a contagem parou no teto de 10 resultados", 10, 1),
+    falha=(
+        lambda payload: payload.get("dataJulgamentoFim", "9999") < "2024-09-01",
+        {"data_julgamento_inicio": "01/01/2024", "data_julgamento_fim": "31/12/2024"},
+        50,
+    ),
+)
 
 
 def test_busca_no_teto_e_dividida_por_data_de_julgamento_e_vem_inteira(portal):
@@ -83,41 +99,6 @@ def test_busca_no_teto_e_dividida_por_data_de_julgamento_e_vem_inteira(portal):
     assert portal.pedidos[1]["dataJulgamentoFim"] == HOJE
     assert min(pedido["dataJulgamentoInicio"] for pedido in portal.pedidos[1:]) == "0001-01-01"
     assert all(pedido["query"] == "dano moral" for pedido in portal.pedidos)
-
-
-def test_datas_de_quem_chamou_limitam_a_divisao(portal):
-    df = jus.scraper("tjpa").cjsg(
-        "dano moral", data_julgamento_inicio="01/10/2024", data_julgamento_fim="31/12/2024"
-    )
-
-    esperadas = [item for item in _decisoes() if "2024-10-01" <= item["datajulgamento"] <= "2024-12-31"]
-    assert len(esperadas) > TETO
-    assert len(df) == len(esperadas)
-    assert all(
-        pedido["dataJulgamentoInicio"] >= "2024-10-01" and pedido["dataJulgamentoFim"] <= "2024-12-31"
-        for pedido in portal.pedidos
-    )
-
-
-def test_auto_chunk_false_para_no_teto_com_aviso(portal):
-    with pytest.warns(UserWarning, match="TJPA: a contagem parou no teto de 10 resultados"):
-        df = jus.scraper("tjpa").cjsg("dano moral", auto_chunk=False)
-
-    assert len(df) == 10
-    assert len(portal.pedidos) == 1
-
-
-def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(portal):
-    """As janelas mais recentes são baixadas; uma mais antiga cai, e o erro leva as primeiras."""
-    portal.falhar = lambda payload: payload.get("dataJulgamentoFim", "9999") < "2024-09-01"
-
-    with pytest.raises(ColetaParcialError, match="dividida por data_julgamento") as erro:
-        jus.scraper("tjpa").cjsg_download(
-            "dano moral", data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/12/2024"
-        )
-
-    assert 0 < len(erro.value.resultado) < 50
-    assert {"processo", "data_julgamento", "ementa"} <= set(erro.value.resultado.columns)
 
 
 @responses.activate

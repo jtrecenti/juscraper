@@ -1,25 +1,20 @@
-"""Pydantic schemas for TJRR scraper endpoints.
-
-Wired em :mod:`juscraper.courts.tjrr.client` via
-:func:`juscraper.utils.params.apply_input_pipeline_search` (refs #93/#165).
-A lista de campos bate byte-a-byte com a assinatura publica de
-:meth:`TJRRScraper.cjsg` / :meth:`TJRRScraper.cjsg_download`.
-"""
+"""Schemas do ``cjsg`` do TJRR."""
 from __future__ import annotations
 
 import re
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator
 
 from ...schemas import (
-    DataJulgamentoMixin,
-    DataPublicacaoMixin,
+    NomeOuLista,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
+    SemItemVazio,
+    UmaDataSoMixin,
 )
 from ...utils.cnj import clean_cnj
 
@@ -27,19 +22,25 @@ from ...utils.cnj import clean_cnj
 _NUMERO_COM_MASCARA = re.compile(r"[\d.\-\s]+")
 
 
-class InputCJSGTJRR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
-    """Accepted input for TJRR ``cjsg`` / ``cjsg_download``.
+class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin):
+    """Filtros do ``cjsg`` do TJRR."""
 
-    Endpoint JSF/PrimeFaces com ViewState (jurisprudencia.tjrr.jus.br).
-    Os kwargs que sobram caem aqui e sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
-    O portal tem um intervalo de datas so, e o campo "Procedimento" diz se ele vale para a data
-    de julgamento ou para a de publicacao: ``data_julgamento_*`` e ``data_publicacao_*`` nao vao juntos.
-    """
-
-    relator: list | None = None
-    orgao_julgador: list | None = None
-    classe: str | None = None
-    numero_processo: str | None = None
+    relator: NomeOuLista = Field(
+        default=None,
+        description='Nome regimental, como na coluna ``relator`` (``"ALMIRO PADILHA"``); vale para as listas '
+        "de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.",
+    )
+    orgao_julgador: Annotated[list | None, SemItemVazio] = Field(
+        default=None, description='Códigos do órgão, como ``["PRIMEIRA_TURMA_CIVEL"]``.'
+    )
+    classe: str | None = Field(
+        default=None,
+        description="Espécie de recurso como no formulário, como ``Apelação Cível``, que a coluna ``classe`` "
+        "traz como ``AC - Apelação Cível``.",
+    )
+    numero_processo: str | None = Field(
+        default=None, description="CNJ (20 dígitos) ou SISCOM (13), com ou sem máscara."
+    )
 
     @field_validator("numero_processo")
     @classmethod
@@ -52,22 +53,9 @@ class InputCJSGTJRR(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
             )
         return valor
 
-    @model_validator(mode="after")
-    def _um_intervalo_de_datas(self) -> InputCJSGTJRR:
-        julgamento = self.data_julgamento_inicio or self.data_julgamento_fim
-        publicacao = self.data_publicacao_inicio or self.data_publicacao_fim
-        if julgamento and publicacao:
-            raise ValueError(
-                "O TJRR tem um intervalo de datas so: passe data_julgamento_* ou data_publicacao_*, nao os dois."
-            )
-        return self
-
 
 class OutputCJSGTJRR(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJRRScraper.cjsg`.
-
-    Reflete ``tjrr.parse.cjsg_parse_manager`` — parser HTML JSF/PrimeFaces.
-    """
+    """Colunas de :meth:`TJRRScraper.cjsg`; ``tipo_decisao`` diz de que tabela do portal veio a linha."""
 
     classe: str | None = None
     tipo_decisao: Literal["acordao", "monocratica"] | None = None

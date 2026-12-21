@@ -318,9 +318,6 @@ ENGOLE_JUSTIFICADO: dict[str, str] = {
     "aggregators/_pdpj_sso/cache.py:carregar_credencial_cache": (
         "lê o JSON do cache de credencial; o código chamado só monta o caminho"
     ),
-    "courts/_esaj/cjpg_download.py:_conferida": (
-        "a página recusada, PaginaInesperadaError inclusive, vira a marca que o parse leva ao ColetaParcialError"
-    ),
     "courts/_esaj/cjpg_passadas.py:PassadasDoCjpg._abrir": (
         "a página 1 de uma nova passada que não é lida faz a passada não contar; a seguinte tenta de novo, "
         "a primeira já está na pasta, e o aviso das decisões que faltam cobra a diferença"
@@ -469,7 +466,7 @@ def leituras_de_cause(arvores: Mapping[str, ast.Module]) -> set[str]:
 def test_cadeia_do_parcial_so_por_causa_original():
     """A falha original de um ``ColetaParcialError`` sai de ``causa_original``, nunca de ``erro.__cause__``.
 
-    O parcial de uma etapa que vira o de outra (o meio do TJPE, o alias do
+    O parcial de uma etapa que vira o de outra (o alias do
     DataJud, a pasta do Falcão, a janela do auto-chunk) tem outro parcial no
     ``__cause__``, e o parcial sem ``__cause__`` guarda a falha em
     ``falhas[0]``: a leitura de um nível só não acha o bloqueio nem a página

@@ -3,9 +3,9 @@
 Os candidatos saem das proprias classes: todo metodo publico implementado de um
 raspador (:func:`~tests.schemas._registro.endpoints_publicos`) precisa de uma
 classe ``Input*`` mapeada em ``EXPECTED_COURT_SCHEMAS`` ou
-``EXPECTED_AGGREGATOR_SCHEMAS``, salvo os de ``FORA_DO_REGISTRO``, com o motivo,
-e os ``<endpoint>_download``/``_parse``. Na direcao oposta, reprova entrada do
-mapa cujo endpoint virou stub ou cujo raspador sumiu.
+``EXPECTED_AGGREGATOR_SCHEMAS``, salvo os de ``FORA_DO_REGISTRO`` (pelo nome do
+metodo, com o motivo) e os ``<endpoint>_download``/``_parse``. Na direcao oposta,
+reprova entrada do mapa cujo endpoint virou stub ou cujo raspador sumiu.
 
 Metodo publico novo, tribunal novo ou endpoint que deixou de ser stub reprova o
 teste ate o mapa ser atualizado. Stubs (``raise NotImplementedError``) sao
@@ -16,7 +16,7 @@ from __future__ import annotations
 from functools import cache
 
 from tests.schemas._registro import (
-    FORA_DO_REGISTRO,
+    DOCUMENTOS,
     INPUT_SCHEMAS,
     OUTPUT_SCHEMAS,
     endpoints_publicos,
@@ -47,8 +47,13 @@ def test_mapa_sem_entradas_orfas():
 
 
 def test_fora_do_registro_ainda_existe():
-    existentes = {chave for cls in raspadores().values() for chave in metodos_publicos(cls).values()}
-    sobram = sorted(FORA_DO_REGISTRO.keys() - existentes)
+    """Nome que nenhum raspador implementa sai da lista.
+
+    So os :data:`DOCUMENTOS`: os demais nomes vem da lista de auxiliares de
+    ``scripts/tabela_cobertura.py``, que ``tests/test_tabela_cobertura.py`` confere.
+    """
+    existentes = {nome for cls in raspadores().values() for nome in metodos_publicos(cls)}
+    sobram = sorted(set(DOCUMENTOS) - existentes)
     assert not sobram, f"Entradas de FORA_DO_REGISTRO sem metodo publico (remover): {sobram}"
 
 

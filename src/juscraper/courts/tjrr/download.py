@@ -1,15 +1,15 @@
-"""Downloads raw results from the TJRR jurisprudence search (JSF/PrimeFaces)."""
+"""Baixa a pesquisa de jurisprudência do TJRR, um formulário JSF/PrimeFaces."""
 import re
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from functools import partial
-from typing import TypeVar
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.cnj import clean_cnj
+from juscraper.utils.opcoes import Opcao, Opcoes
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
@@ -19,7 +19,6 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
     maior_pagina,
 )
-from juscraper.utils.texto import chave_de_comparacao
 
 from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
 from .schemas import InputCJSGTJRR
@@ -28,7 +27,6 @@ BASE_URL = "https://jurisprudencia.tjrr.jus.br/index.xhtml"
 RESULTS_PER_PAGE = 10
 
 _CDATA_RE = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
-_V = TypeVar("_V")
 
 _FORMULARIO = PaginaEsperada(
     "TJRR",
@@ -67,10 +65,7 @@ def _extract_cdata(xml_text: str, datatable_id: str, pagina: int | None = None) 
     """O HTML da tabela ``datatable_id`` numa resposta parcial do PrimeFaces.
 
     O HTML vem no ``<update id="<datatable_id>">``, em um ou mais blocos
-    ``CDATA`` (o PrimeFaces parte o bloco que contém ``]]>``). Antes, a
-    resposta que não era XML passava inteira e, sem o ``update`` da tabela,
-    valia o maior bloco ``CDATA``: a página de sessão expirada ou o
-    ``update`` de outro componente viravam página de resultados.
+    ``CDATA`` (o PrimeFaces parte o bloco que contém ``]]>``).
 
     Raises:
         PaginaInesperadaError: A resposta não traz o ``update`` da tabela.
@@ -96,19 +91,11 @@ def _valor_campo_form(tag: HtmlElement) -> str | None:
 
 
 def _collect_form_defaults(doc: HtmlElement, form_id: str = "menuinicial") -> dict:
-    """Collect every default field on a JSF form (selected by ``form_id``).
+    """Os campos do formulário JSF ``form_id`` com o valor padrão, como o navegador os manda.
 
-    A browser submit includes every form input (with its default value),
-    including hidden panel-collapsed flags like
-    ``menuinicial:j_idt44_collapsed=true`` and ``menuinicial:tipoClasseList=0``.
-    Dropping them makes the backend return zero results when searching
-    with an empty ``pesquisa`` — the empty-term path only works when the
-    full form context is preserved.
-
-    Used for two forms: ``menuinicial`` (the initial search POST) and
-    ``formPesquisa`` (the results page, whose full context the AJAX
-    pagination POST must echo back — see :func:`_paginate`). Fields are
-    matched by name prefix, which equals ``form_id`` for both forms.
+    Sem os campos ocultos (como ``menuinicial:j_idt44_collapsed=true``), a
+    busca com ``pesquisa`` vazia volta sem resultados. Serve ao ``menuinicial``
+    (a busca) e ao ``formPesquisa`` (que a paginação ecoa, :func:`_paginate`).
     """
     defaults: dict[str, list] = {}
     form = css_first(doc, f"form#{form_id}")
@@ -120,8 +107,7 @@ def _collect_form_defaults(doc: HtmlElement, form_id: str = "menuinicial") -> di
         value = _valor_campo_form(tag)
         if value is not None:
             defaults.setdefault(name, []).append(value)
-    # Collapse single-value lists to scalars so urlencode emits one
-    # entry per field (matches what a browser POST produces).
+    # Valor único vira escalar, para o urlencode mandar uma entrada por campo, como o navegador.
     return {k: (v[0] if len(v) == 1 else v) for k, v in defaults.items()}
 
 
@@ -131,51 +117,42 @@ _RELATOR_NOME_RE = re.compile(r"nomeRegimental:(.+?)\)\s*$")
 _LISTAS_DE_RELATORES = ("relatorList", "relatorList2", "relatorList3")
 
 
-def _collect_relator_map(doc: HtmlElement) -> dict[str, tuple[str, str]]:
-    """Map each magistrado's ``nomeRegimental`` to its list and opaque form value.
+def _relatores(doc: HtmlElement) -> Opcoes[tuple[str, str]]:
+    """Os magistrados do formulário pelo ``nomeRegimental``, com a lista e o valor opaco de cada um.
 
-    O backend TJRR expoe o filtro de relator em três PrimeFaces
-    ``SelectManyCheckbox`` (:data:`_LISTAS_DE_RELATORES`). Cada option
-    tem como ``value`` um entity bean Java serializado, por exemplo::
-
-        br.jus.tjrr.bpu.domain.model.MagistradoBPU(matricula:3010559, nomeRegimental:ALMIRO PADILHA)
-
-    Para a API publica aceitar o nome regimental ("ALMIRO PADILHA") em
-    vez do bean opaco, parseamos o GET inicial (ja baixado para
-    descoberta de ViewState) e entregamos o mapa para ``_search`` via
-    ``form_fields["relator_map"]``. O nome que aparecesse em duas listas
-    (nenhum em 18/12/2026) fica com a primeira.
+    O ``value`` das opções das três listas (:data:`_LISTAS_DE_RELATORES`) é um
+    bean Java serializado, como
+    ``MagistradoBPU(matricula:3010559, nomeRegimental:ALMIRO PADILHA)``; as
+    opções deixam o usuário passar só o nome. O nome que aparecesse em duas
+    listas (nenhum em 18/12/2026) marca as duas, pela regra de :class:`Opcoes`.
     """
-    mapping: dict[str, tuple[str, str]] = {}
+    opcoes = []
     for lista in _LISTAS_DE_RELATORES:
         for tag in css_select(doc, f'input[name="menuinicial:{lista}"]'):
             value = tag.get("value") or ""
-            match = _RELATOR_NOME_RE.search(value)
-            if match:
-                mapping.setdefault(match.group(1).strip(), (lista, value))
-    return mapping
+            if match := _RELATOR_NOME_RE.search(value):
+                opcoes.append(Opcao(match.group(1).strip(), (lista, value)))
+    return Opcoes(opcoes, rotulo="TJRR cjsg", filtro="relator", onde="no formulário")
 
 
-def _collect_classe_map(doc: HtmlElement) -> dict[str, str]:
-    """O nome de cada "Espécie de Recurso" (``menuinicial:tipoClasseList``) ao seu código.
+def _classes(doc: HtmlElement) -> Opcoes[str]:
+    """As "Espécies de Recurso" do formulário (``menuinicial:tipoClasseList``) pelo nome, com o código.
 
     A opção ``0``, em branco, é a do formulário sem classe e fica de fora.
     """
-    return {
-        element_text(opt, " ", strip=True): opt.get("value", "")
+    opcoes = [
+        Opcao(element_text(opt, " ", strip=True), opt.get("value", ""))
         for opt in css_select(doc, 'select[name="menuinicial:tipoClasseList"] option')
         if opt.get("value") not in (None, "", "0")
-    }
+    ]
+    return Opcoes(opcoes, rotulo="TJRR cjsg", filtro="classe", onde="no formulário")
 
 
 def _get_form_fields(request_fn: RequestFn) -> dict:
-    """Fetch the initial page and discover JSF field names and defaults.
+    """Baixa o formulário e lê o ViewState, os nomes dos campos e os valores padrão.
 
-    JSF auto-generates component IDs like ``menuinicial:j_idt28`` that
-    shift whenever components are added or reordered server-side. We
-    look dynamic fields up by their stable attributes
-    (``id=consultaAtual`` for the search input) and snapshot every form
-    default so the POST matches what a browser would send.
+    O JSF gera ids como ``menuinicial:j_idt28``, que mudam com a página; os
+    campos são achados por atributos estáveis (``id=consultaAtual``).
     """
     resp = request_fn("GET", BASE_URL, perfil="formulario")
     doc = exigir_pagina(parse_html(resp.text), _FORMULARIO, url=BASE_URL)
@@ -196,52 +173,9 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
         "pesquisa_name": pesq.get("name"),
         "submit_name": submit_name,
         "defaults": _collect_form_defaults(doc),
-        "relator_map": _collect_relator_map(doc),
-        "classe_map": _collect_classe_map(doc),
+        "relatores": _relatores(doc),
+        "classes": _classes(doc),
     }
-
-
-def _resolver_nomes(nomes: list[str], mapa: dict[str, _V], rotulo: str) -> list[_V]:
-    """Resolve os nomes digitados pelo usuário nos valores que o formulário espera.
-
-    Serve ao relator (nome regimental -> lista e bean serializado) e à classe
-    (nome da espécie de recurso -> código da opção). ``rotulo`` nomeia o
-    filtro nas mensagens.
-
-    Match e exato entre as chaves de
-    :func:`~juscraper.utils.texto.chave_de_comparacao` — o usuario pode
-    digitar ``"cristovao suter"``, ``"Cristóvão  Suter "`` ou
-    ``"CRISTÓVÃO SUTER"`` e bate com o mesmo magistrado. Continua sendo
-    igualdade (nao fuzzy/substring), entao nao ha risco de bater dois
-    nomes pelo primeiro componente. ``ValueError`` lista os nomes
-    **canonicos** (como no formulário) para o usuario corrigir.
-
-    Se dois nomes do form chegarem a mesma chave, o nome digitado exatamente
-    como no form escolhe o seu; fora disso, ``ValueError`` lista os dois, em
-    vez de escolher um em silencio.
-    """
-    por_chave: dict[str, list[str]] = {}
-    for nome in mapa:
-        por_chave.setdefault(chave_de_comparacao(nome), []).append(nome)
-    resolvidos: list[_V] = []
-    desconhecidos: list[str] = []
-    for nome in nomes:
-        candidatos = [nome] if nome in mapa else por_chave.get(chave_de_comparacao(nome), [])
-        if len(candidatos) > 1:
-            raise ValueError(
-                f"{rotulo} {nome!r} ambiguo no TJRR: corresponde a {candidatos}. "
-                "Passe o nome exatamente como no form."
-            )
-        if candidatos:
-            resolvidos.append(mapa[candidatos[0]])
-        else:
-            desconhecidos.append(nome)
-    if desconhecidos:
-        disponiveis = ", ".join(sorted(mapa)) or "(nenhum encontrado no form)"
-        raise ValueError(
-            f"{rotulo} desconhecido(s) no TJRR: {desconhecidos}. Nomes disponiveis: {disponiveis}."
-        )
-    return resolvidos
 
 
 _VIEWSTATE_RE = re.compile(r'<update id="[^"]*javax\.faces\.ViewState[^"]*"><!\[CDATA\[(.*?)\]\]>', re.DOTALL)
@@ -303,7 +237,7 @@ def _campos_de_data(inp: InputCJSGTJRR) -> dict[str, str]:
     ``data_julgamento_*`` perdia o que foi julgado no intervalo e publicado
     depois. O schema não deixa as duas datas juntas.
     """
-    publicacao = bool(inp.data_publicacao_inicio or inp.data_publicacao_fim)
+    publicacao = inp.por_publicacao
     inicio = (inp.data_publicacao_inicio if publicacao else inp.data_julgamento_inicio) or ""
     fim = (inp.data_publicacao_fim if publicacao else inp.data_julgamento_fim) or ""
     campos = {"menuinicial:datainicial_input": inicio, "menuinicial:datafinal_input": fim}
@@ -312,12 +246,14 @@ def _campos_de_data(inp: InputCJSGTJRR) -> dict[str, str]:
     return campos
 
 
-def _marcar_relatores(request_fn: RequestFn, viewstate: str, relator: list[str], relator_map: dict) -> tuple[str, dict]:
+def _marcar_relatores(
+    request_fn: RequestFn, viewstate: str, relator: list[str], relatores: Opcoes[tuple[str, str]]
+) -> tuple[str, dict]:
     """Marca os relatores no servidor, lista por lista, e devolve o ViewState e os campos da busca.
 
     O navegador manda também os checkboxes marcados; o servidor vale-se da seleção do AJAX.
     """
-    resolvidos = _resolver_nomes(relator, relator_map, "Relator")
+    resolvidos = relatores.valores(relator)
     campos: dict[str, list[str]] = {}
     for lista in _LISTAS_DE_RELATORES:
         valores = [valor for lista_do_nome, valor in resolvidos if lista_do_nome == lista]
@@ -328,12 +264,12 @@ def _marcar_relatores(request_fn: RequestFn, viewstate: str, relator: list[str],
 
 
 def _search(request_fn: RequestFn, form_fields: dict, inp: InputCJSGTJRR) -> str:
-    """Submit the search form and return the HTML response.
+    """Manda o formulário da busca e devolve o HTML da página 1.
 
     Args:
-        request_fn: HTTP callable que faz retry + raise_for_status.
-        form_fields: Campos descobertos por :func:`_get_form_fields`.
-        inp: Entrada validada da busca; as datas já no formato do backend.
+        request_fn: Função HTTP com retentativa e ``raise_for_status``.
+        form_fields: Campos de :func:`_get_form_fields`.
+        inp: Entrada validada da busca.
     """
     data: dict = dict(form_fields.get("defaults", {}))
     data["menuinicial"] = "menuinicial"
@@ -349,9 +285,9 @@ def _search(request_fn: RequestFn, form_fields: dict, inp: InputCJSGTJRR) -> str
     if inp.classe:
         # A "Espécie de Recurso" vai pelo código da opção, sem AJAX: "Apelação Cível" (44)
         # levou o 1º semestre de 2025 de 307 a 83 páginas, 20 de 20 linhas da classe (18/12/2026).
-        data["menuinicial:tipoClasseList"] = _resolver_nomes([inp.classe], form_fields["classe_map"], "Classe")[0]
+        data["menuinicial:tipoClasseList"] = form_fields["classes"].valor(inp.classe)
     if inp.relator:
-        viewstate, campos = _marcar_relatores(request_fn, viewstate, list(inp.relator), form_fields["relator_map"])
+        viewstate, campos = _marcar_relatores(request_fn, viewstate, inp.relator, form_fields["relatores"])
         data.update(campos)
     data["javax.faces.ViewState"] = viewstate
 
@@ -374,9 +310,8 @@ def _get_total_pages(html: str | HtmlElement) -> int:
     O paginador aparece também na busca vazia, com "(1 of 1)".
 
     Raises:
-        PaginaInesperadaError: Quando o paginador não aparece (markup novo), em
-            vez de assumir uma página só e parar o download na primeira. Herda
-            de ``ValueError``, o erro levantado antes dela.
+        PaginaInesperadaError: O paginador não aparece; assumir uma página só
+            pararia o download na primeira.
     """
     n = extract_count_with_cascade(
         html,
@@ -393,19 +328,12 @@ def _get_total_pages(html: str | HtmlElement) -> int:
     return n
 
 
-# JSF auto-generates the numeric segment of the results datatable id
-# (``formPesquisa:j_idtNNN:dataTablePesquisa``) and it shifts whenever the
-# page's component tree changes server-side (observed drift j_idt159 -> j_idt158
-# in 2026-06). Hardcoding it silently breaks pagination: the AJAX POST targets a
-# component that no longer exists and the backend replies with an opaque,
-# unparseable partial-response, so every page past the first yields zero rows.
-# Discover it from the rendered results page instead, in cascade, as
-# ``docs/_dev/contagem-e-conferencia.md`` asks for
-# counts. The ``(?!\w)``
-# lookahead stops the match before ``dataTablePesquisa2`` (the second, distinct
-# results table) and ``dataTablePesquisa_data`` (the tbody), pinning the base id.
-# ``{nome}`` é o nome da tabela: ``dataTablePesquisa`` (acórdãos) ou
-# ``dataTablePesquisa2`` (decisões monocráticas, issue #319).
+# O JSF gera o trecho numérico do id da tabela (``formPesquisa:j_idtNNN:dataTablePesquisa``),
+# que muda com a página (j_idt159 virou j_idt158 em 2026-06). Fixo, a paginação
+# miraria um componente que não existe e toda página além da 1 viria vazia; por
+# isso o id é lido da página 1, em cascata. O ``(?!\w)`` para antes de
+# ``dataTablePesquisa2`` (a outra tabela) e de ``dataTablePesquisa_data`` (o tbody).
+# ``{nome}`` é ``dataTablePesquisa`` (acórdãos) ou ``dataTablePesquisa2`` (monocráticas).
 _DATATABLE_ID_SELECTORS: tuple[str, ...] = (
     r'id="(formPesquisa:j_idt\d+:{nome})(?!\w)',
     r"(formPesquisa:j_idt\d+:{nome})(?!\w)",
@@ -414,12 +342,7 @@ _DATATABLE_ID_SELECTORS: tuple[str, ...] = (
 
 
 def _extract_datatable_id(html: str, nome: str = _ACORDAOS) -> str:
-    """Discover the JSF id of a results datatable from the rendered page.
-
-    Cascade of selectors (most specific first) so a change in how the id is
-    surfaced does not silently fall back to a stale hardcoded value. ``nome``
-    escolhe a tabela; o id de cada uma é procurado por conta própria.
-    """
+    """O id JSF da tabela ``nome`` na página de resultados, pela cascata de :data:`_DATATABLE_ID_SELECTORS`."""
     dtid = _achar_datatable_id(html, nome)
     if dtid is None:
         raise RuntimeError(
@@ -459,32 +382,19 @@ def _paginate(
     page: int,
     datatable_id: str,
 ) -> str:
-    """Navigate to a specific page via PrimeFaces AJAX pagination.
+    """Pede a página ``page`` da tabela ``datatable_id`` pelo AJAX de paginação do PrimeFaces.
 
-    Replicates a browser's "next page" POST faithfully. A minimal payload
-    (datatable params + ViewState only) is silently ignored by the TJRR
-    backend, which keeps returning page 1 — verified live (issue #287,
-    layer 2). The backend honours the ``_first`` offset only when the POST
-    carries the *full* ``formPesquisa`` form context (notably
-    ``consultaAtual``, the search term), the PrimeFaces ``page`` behavior
-    event, the datatable feature flags (``_skipChildren``/``_encodeFeature``)
-    and the ``Faces-Request: partial/ajax`` header — exactly what the
-    browser sends.
-
-    ``_first`` is an absolute offset and the TJRR ViewState is reusable, so
-    each page is fetched independently from the page-1 ``form`` (see
-    :func:`_pagination_form`) — no need to thread the ViewState returned by
-    each partial-response.
-
-    A página de resultados mostra duas tabelas, cada uma com paginador
-    próprio: ``dataTablePesquisa`` (acórdãos) e ``dataTablePesquisa2``
-    (decisões monocráticas). ``datatable_id`` escolhe qual paginar; a
-    segunda aceita o mesmo payload, conferido ao vivo (#319).
+    O POST copia o do navegador: só com os parâmetros da tabela e o ViewState,
+    o portal devolve sempre a página 1 (#287). O ``_first`` só vale com o
+    ``formPesquisa`` inteiro (inclusive ``consultaAtual``), o evento ``page``,
+    ``_skipChildren``/``_encodeFeature`` e o cabeçalho ``Faces-Request``.
+    ``_first`` é absoluto e o ViewState é reaproveitável, então cada página
+    sai do ``form`` da página 1 (:func:`_pagination_form`).
     """
     rows = RESULTS_PER_PAGE
     first = (page - 1) * rows
 
-    # Echo the whole results form, then overlay the AJAX pagination params.
+    # O formulário inteiro, com os parâmetros da paginação por cima.
     data = {
         **form,
         "javax.faces.partial.ajax": "true",
@@ -515,10 +425,8 @@ def _div_da_tabela(doc: HtmlElement, dtid: str, nome: str) -> HtmlElement:
 
     Raises:
         PaginaInesperadaError: A página cita a tabela, mas não traz o ``div``
-            dela, onde fica o paginador. Antes, a contagem lia o primeiro
-            paginador da página inteira, que pode ser o da outra tabela: com
-            "(1 of 41)" das monocráticas no lugar de 65 acórdãos, as páginas
-            42 a 65 se perdiam sem erro.
+            dela, onde fica o paginador; o da página inteira pode ser o da
+            outra tabela.
     """
     div = css_first(doc, f'[id="{dtid}"]')
     if div is None:
@@ -535,14 +443,11 @@ def _div_da_tabela(doc: HtmlElement, dtid: str, nome: str) -> HtmlElement:
 
 
 def _datatables_with_pages(html: str, doc: HtmlElement) -> list[tuple[str, int]]:
-    """Lista as tabelas de resultados da página 1 com o número de páginas de cada.
+    """As tabelas de resultados da página 1, acórdãos antes, com o número de páginas de cada.
 
-    A de acórdãos (``dataTablePesquisa``) vem primeiro; a de decisões
-    monocráticas (``dataTablePesquisa2``), quando a página a mostra. Cada
-    tabela tem paginador próprio, lido dentro do elemento dela
-    (:func:`_div_da_tabela`), e o id devolvido é o desse elemento. Página sem
-    tabela de resultados devolve ``[]``. ``doc`` é o próprio ``html`` já
-    parseado.
+    O paginador de cada uma é lido dentro do elemento dela
+    (:func:`_div_da_tabela`), e o id devolvido é o desse elemento. ``doc`` é o
+    próprio ``html`` já lido.
 
     Raises:
         PaginaInesperadaError: A tabela é citada sem o elemento dela, ou o
@@ -602,38 +507,19 @@ def cjsg_download_manager(
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
-    """Download raw HTML results from the TJRR jurisprudence search.
-
-    Returns a list of raw HTML strings (one per page).
-
-    Cada página traz até ``RESULTS_PER_PAGE`` acórdãos e até
-    ``RESULTS_PER_PAGE`` decisões monocráticas: as duas tabelas de
-    resultados são paginadas juntas, a página ``n`` de uma com a página
-    ``n`` da outra. Com ``paginas=None``, o download vai até o fim da
-    tabela mais longa.
+    """Baixa as páginas, uma string HTML por página, com a página ``n`` das duas tabelas.
 
     Args:
-        inp: Entrada validada da busca: termo, filtros e ``paginas``
-            (1-based). A página além do fim da tabela mais longa vai para o
-            log ``juscraper.tjrr``, sem requisição.
-        request_fn: HTTP callable que faz retry + raise_for_status — em uso
-            normal e ``TJRRScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), centralizando backoff para 429/5xx.
-        sleep_time: Intervalo mínimo (em segundos) do fim de uma requisição
-            ao começo de cada requisição de paginação. Default 1.0; o client
-            normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        inp: Entrada validada da busca. A página além do fim da tabela mais
+            longa vai para o log ``juscraper.tjrr``, sem requisição.
+        request_fn: Função HTTP com retentativa e ``raise_for_status``.
+        sleep_time: Intervalo mínimo, em segundos, entre as requisições de
+            paginação.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
             as tabelas ficam na pasta, também quando só a página 1 é pedida.
 
     Raises:
-        PaginaInesperadaError: O servidor não confirma os relatores
-            escolhidos, ou a resposta da busca não é a página de resultados
-            (formulário, página de erro). Com páginas além da 1:
-            a página de resultados não traz tabela, uma tabela vem sem o
-            elemento dela ou sem o paginador (markup novo), a resposta
-            parcial de uma página não traz a tabela pedida, ou uma página
-            dentro do total vem sem resultados ou repete outra. Herda de
-            ``ValueError`` e ``RuntimeError``, os erros levantados antes dela.
+        PaginaInesperadaError: Os casos listados no ``cjsg`` do raspador.
     """
     form_fields = _get_form_fields(request_fn)
     first_html = _search(request_fn, form_fields, inp)

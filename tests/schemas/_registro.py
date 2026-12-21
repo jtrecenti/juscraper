@@ -17,6 +17,7 @@ import pkgutil
 from collections.abc import Callable, Iterator
 from datetime import date
 from functools import cache
+from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple, get_args, get_origin
 
@@ -27,6 +28,11 @@ import juscraper
 import juscraper.aggregators
 import juscraper.courts
 from juscraper.core.lote import DownloadEmLote
+from tests._tooling import carregar_script
+
+_TABELA_COBERTURA = carregar_script(
+    "tabela_cobertura", Path(__file__).resolve().parents[2] / "scripts" / "tabela_cobertura.py"
+)
 
 _LOOKUP = (
     "devolve a tabela de codigos do formulario do portal; so recebe um literal "
@@ -35,28 +41,21 @@ _LOOKUP = (
 _DOCUMENTO = "baixa o documento de uma linha ja coletada; os argumentos sao os codigos dessa linha, sem filtros"
 _CONFIGURACAO = "configura o raspador, nao consulta o portal"
 
-#: Metodos publicos que nao pedem schema, por ``Classe.metodo`` da classe que os
-#: define, com o motivo. Os demais metodos publicos implementados
-#: (:func:`endpoints_publicos`) precisam de entrada em ``EXPECTED_*_SCHEMAS``.
+#: Downloads do documento de uma linha ja coletada: os unicos nomes de
+#: :data:`FORA_DO_REGISTRO` que nao vem de ``scripts/tabela_cobertura.py``.
+DOCUMENTOS = ("baixar_acordao", "baixar_acordao_por_processo", "baixar_inteiro_teor", "baixar_sentenca")
+
+#: Metodos publicos que nao pedem schema, pelo nome, com o motivo. A chave e o nome
+#: e nao a classe que define o metodo: o nome tem o mesmo papel em toda a
+#: biblioteca, e mover o metodo de classe (para um mixin, por exemplo) nao muda
+#: nada aqui. As listas de valores e a configuracao vem da lista unica de
+#: auxiliares de ``scripts/tabela_cobertura.py``; a autenticacao, auxiliar la, tem
+#: schema. Os demais metodos publicos implementados (:func:`endpoints_publicos`)
+#: precisam de entrada em ``EXPECTED_*_SCHEMAS``.
 FORA_DO_REGISTRO: dict[str, str] = {
-    "EsajSearchScraper.listar_classes": _LOOKUP,
-    "EsajSearchScraper.listar_assuntos": _LOOKUP,
-    "EsajSearchScraper.listar_orgaos": _LOOKUP,
-    "EsajCjpgScraper.listar_varas": _LOOKUP,
-    "EsajSearchScraper.listar_relatores": _LOOKUP,
-    "EsajSearchScraper.listar_juizes_prolatores": _LOOKUP,
-    "TSEScraper.listar_classes": _LOOKUP,
-    "TSEScraper.listar_eleicoes": _LOOKUP,
-    "TSEScraper.listar_normas": _LOOKUP,
-    "TSEScraper.listar_relatores": _LOOKUP,
-    "EsajAcordaoScraper.baixar_acordao_por_processo": _DOCUMENTO,
-    "EsajAcordaoCjsgScraper.baixar_acordao": _DOCUMENTO,
-    "EsajSentencaScraper.baixar_sentenca": _DOCUMENTO,
-    "TSEScraper.baixar_inteiro_teor": _DOCUMENTO,
-    "STMScraper.baixar_inteiro_teor": _DOCUMENTO,
-    "TJSPScraper.set_method": _CONFIGURACAO,
-    "TJSPScraper.set_download_path": _CONFIGURACAO,
-    "TJPEScraper.set_download_path": _CONFIGURACAO,
+    **dict.fromkeys(_TABELA_COBERTURA.LISTAS_DE_VALORES, _LOOKUP),
+    **dict.fromkeys(_TABELA_COBERTURA.CONFIGURACAO, _CONFIGURACAO),
+    **dict.fromkeys(DOCUMENTOS, _DOCUMENTO),
 }
 
 #: Tribunais com download em lote (``juscraper.core.lote.baixar_em_lote``), nos mapas de Input e de Output.
@@ -392,8 +391,8 @@ def endpoints_publicos(cls: type) -> list[str]:
     metodos = metodos_publicos(cls)
     return sorted(
         nome
-        for nome, chave in metodos.items()
-        if chave not in FORA_DO_REGISTRO
+        for nome in metodos
+        if nome not in FORA_DO_REGISTRO
         and not (nome.endswith(("_download", "_parse")) and nome.rsplit("_", 1)[0] in metodos)
     )
 

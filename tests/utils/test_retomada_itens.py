@@ -49,7 +49,7 @@ class _Fonte:
     def __call__(self, processo: str) -> LinhasDoItem:
         self.pedidos.append(processo)
         if processo in self.falhar:
-            return LinhasDoItem(None, MOTIVO_CONEXAO)
+            return LinhasDoItem([{"processo": processo, "doc": None, "motivo_falha": MOTIVO_CONEXAO}], MOTIVO_CONEXAO)
         return LinhasDoItem([{"processo": processo, "doc": i} for i in range(2)], None)
 
 
@@ -85,11 +85,11 @@ def test_item_que_falhou_fica_com_a_linha_de_falha_e_e_pedido_de_novo(tmp_path):
 
 
 def _sem_linhas(_processo: str) -> LinhasDoItem:
-    return LinhasDoItem(None, None)
+    return LinhasDoItem([], None)
 
 
-def _falha(motivo: str | None) -> LinhasDoItem:
-    return LinhasDoItem(None, motivo)
+def _falha(_processo: str, motivo: str | None) -> LinhasDoItem:
+    return LinhasDoItem([], motivo)
 
 
 def test_o_motivo_gravado_e_o_da_tabela_do_item(tmp_path):
@@ -99,7 +99,7 @@ def test_o_motivo_gravado_e_o_da_tabela_do_item(tmp_path):
 
     def consultar(processo: str) -> LinhasDoItem:
         pedidos.append(processo)
-        return LinhasDoItem(None, None)
+        return LinhasDoItem([], None)
 
     def baixar(retomada):
         return consultar_em_lote(
@@ -122,7 +122,7 @@ def test_tabela_sem_motivo_nao_apaga_o_da_consulta(tmp_path):
 
     def consultar(processo: str) -> LinhasDoItem:
         pedidos.append(processo)
-        return LinhasDoItem(None, MOTIVO_CONEXAO if processo == "b" else None)
+        return LinhasDoItem([], MOTIVO_CONEXAO if processo == "b" else None)
 
     def baixar(retomada):
         return consultar_em_lote(
@@ -217,7 +217,7 @@ def _coletar_tabelas(processos: list[str], falhar: tuple[str, ...], pasta) -> tu
 
     def consultar(processo: str) -> LinhasDoItem:
         pedidos.append(processo)
-        return LinhasDoItem(None, MOTIVO_CONEXAO if processo in falhar else None)
+        return LinhasDoItem([], MOTIVO_CONEXAO if processo in falhar else None)
 
     coletada = baixar_com_retomada(
         inp, tribunal="TESTE", metodo="cpopg", unidade="item",

@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from responses.matchers import query_param_matcher, urlencoded_params_matcher
 
 import juscraper as jus
+from tests._esaj.cjsg import BASES
 from tests._helpers import (
     ALIASES_REMOVIDOS,
     assert_unknown_kwarg_raises,
@@ -17,13 +18,7 @@ from tests._helpers import (
 )
 from tests.fixtures.capture._util import make_esaj_body
 
-PORTAIS = {
-    "tjac": "https://esaj.tjac.jus.br/cjsg",
-    "tjal": "https://www2.tjal.jus.br/cjsg",
-    "tjam": "https://consultasaj.tjam.jus.br/cjsg",
-    "tjce": "https://esaj.tjce.jus.br/cjsg",
-    "tjms": "https://esaj.tjms.jus.br/cjsg",
-}
+PORTAIS = {sigla: base for sigla, base in BASES.items() if sigla != "tjsp"}  # os cinco eSAJ puros
 
 _ALL_FILTERS = {
     "ementa": "responsabilidade",
@@ -120,7 +115,7 @@ def test_comarca_vai_no_campo_indexado_que_o_portal_filtra(sigla, n_comarcas, tm
     comarcas. Ao vivo, duas comarcas somaram os dois totais no TJSP, no TJAC,
     no TJAM, no TJCE e no TJMS.
     """
-    base = PORTAIS.get(sigla, "https://esaj.tjsp.jus.br/cjsg")
+    base = BASES[sigla]
     vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
     responses.add(responses.POST, f"{base}/resultadoCompleta.do", body=vazio)
     responses.add(responses.GET, f"{base}/trocaDePagina.do", body=vazio)
@@ -147,7 +142,7 @@ def test_relator_e_juiz_prolator_vao_nos_campos_indexados_que_o_portal_filtra(si
     17/12/2026, no TJSP: o relator em ``dados.agentes[0].codigoTr`` levou a
     busca de 19.168 a 12 acórdãos, e dois relatores somaram os dois totais.
     """
-    base = PORTAIS.get(sigla, "https://esaj.tjsp.jus.br/cjsg")
+    base = BASES[sigla]
     vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
     responses.add(responses.POST, f"{base}/resultadoCompleta.do", body=vazio)
     responses.add(responses.GET, f"{base}/trocaDePagina.do", body=vazio)
@@ -178,7 +173,7 @@ def test_relator_e_juiz_prolator_vao_nos_campos_indexados_que_o_portal_filtra(si
 @pytest.mark.parametrize("sigla", [*PORTAIS, "tjsp"])
 @responses.activate
 def test_sem_pessoa_nenhum_campo_indexado_de_pessoa(sigla, tmp_path):
-    base = PORTAIS.get(sigla, "https://esaj.tjsp.jus.br/cjsg")
+    base = BASES[sigla]
     vazio = load_sample_bytes(sigla, "cjsg/no_results.html")
     responses.add(responses.POST, f"{base}/resultadoCompleta.do", body=vazio)
     responses.add(responses.GET, f"{base}/trocaDePagina.do", body=vazio)

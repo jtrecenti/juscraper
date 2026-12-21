@@ -6,7 +6,6 @@ schema and the offset-based wire payload, page-by-page.
 """
 import json
 
-import pandas as pd
 import pytest
 import responses
 from responses.matchers import json_params_matcher
@@ -16,11 +15,6 @@ from juscraper.core.exceptions import BotChallengeBlockedError, DesafioF5Error
 from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from tests._helpers import corpo_json_enviado, load_sample, load_sample_bytes
-
-CJSG_MIN_COLUMNS = {
-    "processo", "tipo", "classe", "orgao_julgador", "orgao_julgador_colegiado",
-    "relator", "assunto", "data_julgamento", "data_publicacao", "ementa",
-}
 
 
 def _add_page(pesquisa: str, pagina_1based: int, sample_path: str) -> None:
@@ -33,20 +27,6 @@ def _add_page(pesquisa: str, pagina_1based: int, sample_path: str) -> None:
         content_type="application/json",
         match=[json_params_matcher(build_cjsg_payload(InputCJSGTJRO(pesquisa=pesquisa), offset=offset))],
     )
-
-
-@responses.activate
-def test_cjsg_typical_com_paginacao(mocker):
-    """Two-page query exercises offset 0 and offset ``RESULTS_PER_PAGE``."""
-    mocker.patch("time.sleep")
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
-
-    df = jus.scraper("tjro").cjsg("dano moral", paginas=range(1, 3))
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
 
 
 def test_cjsg_parse_traz_a_chave_do_documento_sem_deduplicar():
@@ -63,16 +43,12 @@ def test_cjsg_parse_traz_a_chave_do_documento_sem_deduplicar():
 
 
 @responses.activate
-def test_cjsg_single_page(mocker):
-    """Single page: the request goes out with ``from=0`` and the default filter in ``tipo.raw``."""
+def test_cjsg_filtro_padrao_vai_em_tipo_raw(mocker):
+    """A página 1 sai com ``from=0`` e o filtro padrão em ``tipo.raw``."""
     mocker.patch("time.sleep")
     _add_page("mandado de seguranca", 1, "cjsg/single_page.json")
 
-    df = jus.scraper("tjro").cjsg("mandado de seguranca", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
+    jus.scraper("tjro").cjsg("mandado de seguranca", paginas=1)
 
     # O matcher deriva o esperado de ``build_cjsg_payload``; a chave do filtro
     # se confere no corpo enviado, para não depender do próprio builder.
@@ -101,18 +77,6 @@ def test_cjsg_manda_os_cabecalhos_da_pagina_do_juris(mocker):
         assert "juscraper/" in cabecalhos["User-Agent"]
         assert cabecalhos["Referer"] == "https://juris.tjro.jus.br/"
         assert cabecalhos["Origin"] == "https://juris.tjro.jus.br"
-
-
-@responses.activate
-def test_cjsg_no_results(mocker):
-    """Zero-hit query returns an empty DataFrame."""
-    mocker.patch("time.sleep")
-    _add_page("juscraper_probe_zero_hits_xyzqwe", 1, "cjsg/no_results.json")
-
-    df = jus.scraper("tjro").cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
 
 
 @responses.activate

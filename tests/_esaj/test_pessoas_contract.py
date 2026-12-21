@@ -1,4 +1,4 @@
-"""``listar_relatores`` e ``listar_juizes_prolatores`` do eSAJ: a lista do popup de pessoas do formulário.
+"""``listar_relatores``, ``listar_juizes_prolatores`` e ``listar_comarcas`` do eSAJ: a lista do popup do formulário.
 
 O popup busca em dois pedidos, como no navegador: o ``AjaxServlet.ajax``
 registra a busca na sessão, e o ``spjGenericSearch.do`` com o nome vazio
@@ -23,17 +23,22 @@ HOSTS = {
     "tjsp": "https://esaj.tjsp.jus.br",
 }
 
-# (chamada, contexto, tag do popup, property, códigos, nome)
+# (chamada, contexto, tag do popup, property, códigos, nome, entityPKClass)
 LISTAS = {
     "relatores_2": (
         lambda s: s.listar_relatores(), "cjsg", "agente", "dados.agentes", ("codigoCr", "codigoTr"), "nmAgente",
+        "agentePK",
     ),
     "juizes_prolatores_2": (
         lambda s: s.listar_juizes_prolatores(), "cjsg", "juizProlator", "dados.juizesProlatores",
-        ("codigoJuizCr", "codigoJuizTr"), "nmJuiz",
+        ("codigoJuizCr", "codigoJuizTr"), "nmJuiz", "agentePK",
     ),
     "relatores_1": (
         lambda s: s.listar_relatores(grau="1"), "cjpg", "agente", "dadosConsulta.agentes", ("cdAgente",), "nmAgente",
+        "agentePK",
+    ),
+    "comarcas_2": (
+        lambda s: s.listar_comarcas(), "cjsg", "comarca", "dados.comarcas", ("cdComarca",), "nmComarca", "comarcaPK",
     ),
 }
 
@@ -51,11 +56,16 @@ PRIMEIRA = {
     ("tjsp", "relatores_2"): ("10521", "A Santini Teodoro"),
     ("tjsp", "juizes_prolatores_2"): ("30713", "Abelardo de Azevedo Silveira"),
     ("tjsp", "relatores_1"): ("47163", "."),
+    ("tjac", "comarcas_2"): ("6", "Acrelândia"),
+    ("tjam", "comarcas_2"): ("104", "Águas Lindas de Goiás"),
+    ("tjce", "comarcas_2"): ("189", "--"),
+    ("tjms", "comarcas_2"): ("49", "Agua Clara"),
+    ("tjsp", "comarcas_2"): ("863", "1. TRIBUNAL DE ALÇADA CIVIL"),
 }
 
 
 def _registrar(sigla: str, lista: str, body: bytes | None = None) -> None:
-    _, contexto, tag, propriedade, codigos, nome = LISTAS[lista]
+    _, contexto, tag, propriedade, codigos, nome, classe_pk = LISTAS[lista]
     base = f"{HOSTS[sigla]}/{contexto}"
     binds = {f"bind_{campo}": campo for campo in (*codigos, nome)}
     responses.add(
@@ -74,7 +84,7 @@ def _registrar(sigla: str, lista: str, body: bytes | None = None) -> None:
                 {
                     "idObjRetorno": tag,
                     "multSelecaoProperty": propriedade,
-                    "nomeClassePK": "agentePK",
+                    "nomeClassePK": classe_pk,
                     "SpwInputSelectRequestOrigin": "InputSelectSearchGrid",
                     f"entity.{nome}": "",
                     "filterNames": f"entity.{nome}={nome};",

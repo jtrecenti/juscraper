@@ -56,17 +56,20 @@ FIM = "<!-- tabela-cobertura:fim -->"
 # Os quatro endpoints dos tribunais saem nesta ordem; os demais, em ordem alfabética depois deles.
 ORDEM_CANONICA = ("cpopg", "cposg", "cjsg", "cjpg")
 
-# Métodos públicos que não são consulta: configuração, autenticação e as
-# listas de valores aceitos nos filtros da família eSAJ e os catálogos do TSE.
-AUXILIARES = frozenset(
+# Métodos públicos que não são consulta, pelo nome, que tem o mesmo papel em toda a
+# biblioteca. São a lista única: a tabela de cobertura, a guarda de integração
+# (``tests/test_integracao_por_endpoint.py``), o inventário de ``status.toml``
+# (``tests/test_status_documentacao.py``) e o registro de schemas
+# (``tests/schemas/_registro.py``) leem daqui; ``tests/test_tabela_cobertura.py``
+# reprova o nome que nenhum raspador tem mais.
+CONFIGURACAO = frozenset({"set_download_path", "set_method", "set_verbose"})
+AUTENTICACAO = frozenset({"auth", "auth_govbr"})
+# As listas de valores aceitos nos filtros (família eSAJ) e os catálogos do TSE.
+LISTAS_DE_VALORES = frozenset(
     {
-        "auth",
-        "auth_govbr",
-        "set_download_path",
-        "set_method",
-        "set_verbose",
         "listar_assuntos",
         "listar_classes",
+        "listar_comarcas",
         "listar_eleicoes",
         "listar_juizes_prolatores",
         "listar_normas",
@@ -75,6 +78,7 @@ AUXILIARES = frozenset(
         "listar_varas",
     }
 )
+AUXILIARES = CONFIGURACAO | AUTENTICACAO | LISTAS_DE_VALORES
 # ``*_download`` e ``*_parse`` são as etapas separadas de um endpoint que já aparece na linha.
 SUFIXOS_DE_ETAPA = ("_download", "_parse")
 

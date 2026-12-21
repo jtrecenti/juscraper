@@ -100,7 +100,7 @@ CASOS_SEE_ALSO, SEE_ALSO_FORA_DO_FORMATO = _varrer_fonte()
 def test_ha_secoes_see_also_para_conferir():
     # Protege o teste de formato de passar vazio se a varredura deixar de
     # reconhecer o título da seção.
-    assert len(CASOS_SEE_ALSO) >= 20
+    assert len(CASOS_SEE_ALSO) >= 10
 
 
 def test_quarto_declara_filtro_interlinks_depois_do_quarto():

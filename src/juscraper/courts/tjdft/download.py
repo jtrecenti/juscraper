@@ -1,4 +1,4 @@
-"""Functions for downloading specific to TJDFT."""
+"""Baixa a pesquisa de jurisprudência do TJDFT na API REST do ``jurisdf``."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -13,8 +13,6 @@ if TYPE_CHECKING:
     from .schemas import InputCJSGTJDFT
 
 BASE_URL = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
-# Maior ``tamanho`` que a API aceita; acima disso ela responde HTTP 400.
-MAX_TAMANHO_PAGINA = 40
 
 
 # Onde a resposta traz a contagem, os itens e o id de cada item.
@@ -22,12 +20,7 @@ _RESPOSTA = RespostaJson(("hits", "value"), ("registros",), "uuid")
 
 
 def _termos_acessorios(inp: InputCJSGTJDFT) -> list[dict]:
-    """Os filtros de data de ``inp`` como entradas de ``termosAcessorios``.
-
-    As datas chegam já em ``BACKEND_DATE_FORMAT`` (``%Y-%m-%d``), convertidas
-    por ``apply_input_pipeline_search`` no client. Cada intervalo só vale com
-    as duas pontas.
-    """
+    """Os intervalos de data de ``inp``, já em ``%Y-%m-%d``, como ``termosAcessorios``; só os com as duas pontas."""
     termos: list[dict] = []
     if inp.data_julgamento_inicio and inp.data_julgamento_fim:
         termos.append(
@@ -41,25 +34,11 @@ def _termos_acessorios(inp: InputCJSGTJDFT) -> list[dict]:
 
 
 def build_cjsg_payload(inp: InputCJSGTJDFT, pagina: int) -> dict:
-    """Monta o corpo JSON enviado à API de pesquisa de jurisprudência do TJDFT.
+    """O corpo JSON da pesquisa, com ``pagina`` 0-based como a API a recebe.
 
-    ``pagina`` vai como está no campo ``pagina`` da API, que conta a partir de
-    0: a primeira página de resultados é ``pagina=0``. ``cjsg_download`` recebe
-    páginas 1-based e subtrai 1.
-
-    ``buscar_em="inteiro_teor"`` liga ``inteiroTeor``, que soma o inteiro
-    teor aos campos buscados. Os intervalos de data de ``inp`` viram
-    ``termosAcessorios`` (:func:`_termos_acessorios`).
-
-    Compartilhado entre o scraper e o script de captura offline, para que os
-    dois sigam o mesmo contrato da API.
-
-    Args:
-        inp: Entrada validada de ``cjsg``, com as datas já no formato do backend.
-        pagina: Página 0-based, como a API a recebe.
-
-    Returns:
-        O corpo JSON da requisição.
+    A API conta as páginas a partir de 0, e ``cjsg_download`` subtrai 1 da
+    página 1-based. Compartilhado com o script de captura offline, para que os
+    dois sigam o mesmo contrato.
     """
     return {
         "query": inp.pesquisa,
@@ -82,31 +61,18 @@ def cjsg_download(
     base_url: str = BASE_URL,
     retomada: Retomada | None = None,
 ) -> list[dict]:
-    """Baixa os registros brutos da pesquisa de jurisprudência do TJDFT.
+    """Baixa os registros da pesquisa de jurisprudência do TJDFT.
 
     Args:
-        inp: Entrada validada de ``cjsg``: termo, ``paginas`` (1-based;
-            ``None`` baixa todas), ``sinonimos``, ``espelho``, ``buscar_em``,
-            ``tamanho_pagina`` (campo ``tamanho``, até
-            :data:`MAX_TAMANHO_PAGINA`) e as datas, já em ``%Y-%m-%d``. Cada
-            intervalo de data só vale com as duas pontas: o par vira o termo
-            acessório ``dataJulgamento`` ou ``dataPublicacao``.
+        inp: Entrada validada de ``cjsg``, com as datas já em ``%Y-%m-%d``.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
-            Em uso normal e ``TJDFTScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``).
-        sleep_time: Pausa, em segundos, antes de cada página depois da
-            primeira; o client passa ``self.sleep_time``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         base_url: URL do endpoint de pesquisa.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
 
     Returns:
         Os registros do JSON da API, na ordem das páginas.
-
-    Raises:
-        PaginaInesperadaError: Quando a primeira página pedida não traz
-            ``hits.value``, ou quando uma página dentro do total vem sem a
-            lista ``registros``, sem registro ou com os registros de outra.
     """
     headers = {"Content-Type": "application/json"}
 

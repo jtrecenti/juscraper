@@ -1,4 +1,4 @@
-"""Parse raw HTML results from the TJPI jurisprudence search."""
+"""Lê o HTML da pesquisa de jurisprudência do TJPI."""
 import re
 
 import pandas as pd
@@ -29,7 +29,7 @@ def _texto_direto(div: HtmlElement) -> str | None:
 
 
 def _parse_item(item_div: HtmlElement) -> dict:
-    """Parse a single result item from the TJPI search page."""
+    """Os campos de um resultado da página de busca."""
     result = {}
 
     badge = next((s for s in item_div.iter("span") if "badge" in (s.get("class") or "")), None)
@@ -61,12 +61,10 @@ _COLUNAS = [
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Extract relevant data from the raw TJPI HTML responses.
-
-    Returns a DataFrame with the decisions.
+    """O DataFrame do ``cjsg``, uma linha por decisão das páginas HTML.
 
     Args:
-        resultados_brutos: List of raw HTML strings from the TJPI search.
+        resultados_brutos: O HTML de cada página da busca.
     """
     registros = []
     for html in resultados_brutos:

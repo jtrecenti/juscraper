@@ -159,8 +159,8 @@ def renderizar(registro: Registro, hoje: date) -> str:
                     detalhes.extend([
                         f"#### {escapar(fonte.nome)}: `{endpoint}`", "",
                         escapar(observacao.motivo), "",
-                        f"{TEXTOS['contexto']}: {escapar(observacao.cenario)}. "
-                        f"{TEXTOS['versao']}: {escapar(observacao.versao)}.", "",
+                        (f"{TEXTOS['contexto']}: {escapar(observacao.cenario)}. "
+                        f"{TEXTOS['versao']}: {escapar(observacao.versao)}."), "",
                         " · ".join(
                             f"[{TEXTOS['evidencia']} {indice}]({url})"
                             for indice, url in enumerate(observacao.evidencias, 1)

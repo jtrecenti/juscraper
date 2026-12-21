@@ -24,6 +24,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import falha_propaga
 from juscraper.core.html import css_first, parse_html
+from juscraper.core.http import CompressaoNaoSuportadaError
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts._esaj import cjpg_download, cpopg_parse, tentativas
 from juscraper.courts._esaj import cpopg_download as tjsp_cpopg
@@ -43,8 +44,6 @@ from juscraper.courts._esaj.prazos import falha_de_transporte_passageira
 from juscraper.courts._esaj.tentativas import com_novas_tentativas
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
-from juscraper.courts.tjpe import download as tjpe_download
-from juscraper.courts.tjpe.download import MEIOS_DE_TRAMITACAO, cjsg_download_dos_meios
 from juscraper.courts.tjpr.parse import _extract_ementa
 from juscraper.courts.tjsp import cposg_parse
 from juscraper.courts.tjsp.cposg_parse import _linhas
@@ -55,10 +54,8 @@ from juscraper.courts.tjsp.eproc.parse import PaginaDoEproc
 from juscraper.courts.tjsp.eproc.parse import ler_tabela as eproc_ler_tabela
 from tests._amostras_de_falha import (
     ENCERRA,
-    JUNTA,
     LINHA,
     NOVA_TENTATIVA,
-    PARCIAL,
     SOBE,
     UMA_TENTATIVA,
     Ponto,
@@ -74,18 +71,17 @@ from tests._amostras_de_falha import (
 LOG = logging.getLogger("juscraper.testes.matriz")
 
 
-def esperado_nos_meios(exc: BaseException) -> str:
-    """Os meios do TJPE: o ``ColetaParcialError`` de um meio é juntado ao do laço (linha da tabela); o resto, página."""
-    return JUNTA if isinstance(exc, ColetaParcialError) else esperado_na_pagina(exc)
+_CAPTURADAS_NA_PAGINA_DO_CJPG = (requests.RequestException, CompressaoNaoSuportadaError)
+"""O que o pedido de uma página do ``cjpg`` captura: a falha de transporte e a compressão que não descomprime."""
 
 
 def esperado_na_pagina_do_cjpg(exc: BaseException) -> str | frozenset[str]:
-    """O pedido de uma página do ``cjpg``: só ``requests.RequestException`` é capturada, e a que propaga sobe.
+    """O pedido de uma página do ``cjpg``: só o que :data:`_CAPTURADAS_NA_PAGINA_DO_CJPG` lista é capturado.
 
-    A capturada que não propaga é tentada de novo pela regra própria (D5),
+    A capturada que propaga sobe; a que não propaga é tentada de novo pela regra própria (D5),
     subconjunto de :func:`repetir_resolve`.
     """
-    if falha_propaga(exc) or not isinstance(exc, requests.RequestException):
+    if falha_propaga(exc) or not isinstance(exc, _CAPTURADAS_NA_PAGINA_DO_CJPG):
         return SOBE
     return esperado_na_tentativa_imediata(exc)
 
@@ -162,7 +158,7 @@ def _pagina_do_cjpg(exc: BaseException, _request: pytest.FixtureRequest, _monkey
     try:
         _pedir_pagina(sessao, "https://esaj.exemplo/cjpg", 1, IntervaloEntrePedidos(), 0.0)
     except BaseException as erro:
-        if erro is exc and sessao.get.call_count == 1 and not isinstance(exc, requests.RequestException):
+        if erro is exc and sessao.get.call_count == 1 and not isinstance(exc, _CAPTURADAS_NA_PAGINA_DO_CJPG):
             return SOBE
         if erro is exc and falha_propaga(exc):
             return SOBE
@@ -245,57 +241,24 @@ def _recurso_paginado(exc: BaseException, _request: pytest.FixtureRequest, monke
 
 
 # ---------------------------------------------------------------------------
-# TJMG, TJPE, TJPR
+# TJMG, TJPR
 # ---------------------------------------------------------------------------
 
 
 def _cposg_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """Dois números; a página do 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
     pedidos: list[str] = []
+    numeros = ["00003597920208130205", "10000264083767001"]
 
     def get(_request_fn: object, _url: str, numero: str) -> str:
         pedidos.append(numero)
-        if numero == "1":
+        if numero == numeros[0]:
             raise exc
         return "<html></html>"
 
     monkeypatch.setattr(tjmg_cposg, "_get", get)
-    subiu = sobe_ou(exc, lambda: tjmg_cposg.baixar_numeros(["1", "2"], Mock(), sleep_time=0))
-    return subiu or (LINHA if pedidos == ["1", "2"] else ENCERRA)
-
-
-class _InputDosMeios:
-    meio_tramitacao = None
-    tipo_decisao = "acordaos"
-    pesquisa = "dano"
-
-    def model_copy(self, update: dict[str, Any]) -> SimpleNamespace:
-        return SimpleNamespace(**{"tipo_decisao": self.tipo_decisao, "pesquisa": self.pesquisa, **update})
-
-
-def _meios_do_tjpe(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
-    """A busca do 1º meio traz uma página; a do 2º levanta ``exc``."""
-    primeiro = MEIOS_DE_TRAMITACAO[0]
-
-    def cjsg_download(inp: Any, **_kwargs: object) -> list[str]:
-        if inp.meio_tramitacao == primeiro:
-            return ["<html>pagina</html>"]
-        raise exc
-
-    monkeypatch.setattr(tjpe_download, "cjsg_download", cjsg_download)
-    monkeypatch.setattr(tjpe_download, "cjsg_parse", lambda *_args, **_kwargs: pd.DataFrame({"x": [1]}))
-    try:
-        cjsg_download_dos_meios(_InputDosMeios(), request_fn=Mock(), sleep_time=0)  # type: ignore[arg-type]
-    except BaseException as erro:
-        if erro is exc:
-            return SOBE
-        # Antes do PARCIAL: o de dentro também é a causa do novo, e o JUNTA diz mais.
-        if isinstance(exc, ColetaParcialError) and isinstance(erro, ColetaParcialError):
-            return JUNTA
-        if isinstance(erro, ColetaParcialError) and erro.__cause__ is exc:
-            return PARCIAL
-        raise
-    return "voltou sem erro"
+    subiu = sobe_ou(exc, lambda: tjmg_cposg.baixar_numeros(numeros, Mock(), sleep_time=0))
+    return subiu or (LINHA if pedidos == numeros else ENCERRA)
 
 
 def _ementa_do_tjpr(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
@@ -409,7 +372,9 @@ def _ambos_no_tjsp(exc: BaseException, request: pytest.FixtureRequest, monkeypat
     """``fonte="ambos"``: o eSAJ volta com uma linha, e a busca no eproc levanta ``exc``."""
     tmp_path: Path = request.getfixturevalue("tmp_path")
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    monkeypatch.setattr(EsajSearchScraper, "cjsg", lambda *_args, **_kwargs: pd.DataFrame({"cd_acordao": ["1"]}))
+    monkeypatch.setattr(
+        EsajSearchScraper, "_executar_busca", lambda *_args, **_kwargs: pd.DataFrame({"cd_acordao": ["1"]})
+    )
     monkeypatch.setattr(type(scraper), "_buscar_no_eproc", levantar(exc))
     return sobe_ou(exc, lambda: scraper.cjsg(
         "dano moral", fonte="ambos", data_julgamento_inicio="01/12/2026", data_julgamento_fim="01/12/2026",
@@ -431,7 +396,6 @@ PONTOS: dict[str, Ponto] = {
     ),
     "courts/_pje_api/download.py:baixar_processo": Ponto(esperado_sem_encerramento, _recurso_paginado),
     "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote, _cposg_do_tjmg),
-    "courts/tjpe/download.py:cjsg_download_dos_meios": Ponto(esperado_nos_meios, _meios_do_tjpe),
     "courts/tjpr/parse.py:_extract_ementa": Ponto(esperado_sem_encerramento, _ementa_do_tjpr),
     "courts/_esaj/falhas_processo.py:_baixar_um": Ponto(esperado_no_lote, _baixar_um_do_tjsp),
     "courts/_esaj/tentativas.py:com_novas_tentativas": Ponto(esperado_na_tentativa_imediata, _novas_tentativas_do_tjsp),

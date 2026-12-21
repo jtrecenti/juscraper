@@ -13,6 +13,11 @@ Parte do guia de desenvolvimento. O índice das áreas está em `CONTRIBUTING.md
 - Contratos verificam colunas obrigatórias do DataFrame por subset e o payload enviado por matchers. Marcar testes que acessam rede com `integration`; registrar novos markers em `pyproject.toml`, pois `--strict-markers` está ativo.
 - Gate de AST (teste que lê `src/juscraper` pela árvore) usa os helpers de `tests/_ast_do_pacote.py`: as árvores vêm de `arvores_do_pacote()`, e os nós de um módulo, de `nos_da_arvore(arvore)` ou, com o escopo, de `nos_com_escopo(arvore)`, que caminham cada árvore uma vez por processo. `ast.walk` fica para subárvore (o corpo de um `except`, uma função). O nome solto ou de atributo (`OSError`, `download.ErroDeGravacaoError`) se lê por `nome_de`, `nomes_em` (os da subárvore) ou `nome_chamado` (o da função chamada), sem cópia local. Em 05/12/2026, os gates que caminhavam o pacote (~155 mil nós) de novo somavam 3,5 s; com o cache, 1,4 s.
 
+**Limites conhecidos da tabela do `cjsg`.** O #1168 juntou os cenários comuns do `cjsg` em `PORTAIS`, de `tests/test_cjsg_samples_contract.py`, e deixou dois pontos sem corrigir, porque a correção custa mais do que vale:
+
+- A tabela e `tests/test_sleep_time_configuravel.py` importam helpers privados (`_add_page`, `_add_post`, `_add_search` e outros `_add_*`) do `test_cjsg_contract.py` de cada tribunal. Mudar a assinatura de um deles quebra também a tabela, e não só o contrato do tribunal.
+- Os samples do `cjsg` do TJRJ têm o prefixo `xhr_` (`xhr_page_01.json`), e não os nomes comuns da tabela (`results_normal_page_01.json`). Por isso a linha do TJRJ passa pelo adaptador `_pagina_tjrj`. Renomear os samples mexeria no script de captura e em outros testes que os leem.
+
 `uv run pytest` exclui integração por padrão. Para executar todas as camadas, inclusive rede, usar `uv run pytest -m ""`.
 
 Para achar processo do PJe que sirva de sample, tentar o DataJud uma vez só. Se ele recusar, gerar CNJs vizinhos de um processo conhecido (mesma vara e ano, dígito verificador `98 - int(f"{seq:07d}{ano}{j}{tr}{orig}00") % 97`) e consultar direto no PJe com o `_fetch_one` do raspador (`TJPEConsultaPublicaScraper`, por exemplo), em 3 ou 4 threads com uma sessão cada, parando no primeiro que atende. Em série, cada processo leva cerca de 5 s; em 26/11/2026, 250 processos levaram cerca de 5 minutos em paralelo.
@@ -84,8 +89,24 @@ Por fim, o helper confere que o extrator não acha mais nenhum nome real no resu
 - **`responses`** (getsentry) — padrao para mockar `requests.Session` em testes de contrato. Usar `@responses.activate` ou context manager. Validar payload enviado com matchers (`urlencoded_params_matcher`, `json_params_matcher`).
 - **`pytest-mock`** — para mockar `time.sleep`, file I/O, `datetime` etc. via fixture `mocker`. Em testes novos, prefira `mocker.patch(...)` em vez de `from unittest.mock import patch`.
 - **Espera de verdade.** O teste offline que pede `time.sleep` de 5 s ou mais falha na hora (`tests/conftest.py::_sem_espera_longa`): as pausas do código, como as de `tentativas_no_zero` do cjpg (10 a 90 s), passariam no `timeout` de 300 s e deixariam a suíte lenta sem erro. Troque a espera por `mocker.patch("time.sleep")` ou `relogio_do_intervalo(mocker)`.
+- **TMP do sistema.** O TMP é o do `tempfile` e o das variáveis `TMPDIR`, `TEMP` e `TMP`, que os subprocessos herdam. Na suíte, ele nunca é o TMP do sistema. Dentro de um teste, é uma pasta vazia dele, criada pelo fixture `autouse` `raiz_temporaria` de `tests/conftest.py`. O teste que confere o que o raspador grava no TMP pede essa pasta pelo nome; é o caso do eSAJ e do Falcão sem `download_path` e do `download_path` criado sob demanda. Nos fixtures de módulo, de classe e de sessão, como o `brutos` de classe da integração, o TMP é a pasta `_tmp_da_sessao` do worker. No resto da rodada (coleta, hooks, controlador do xdist), é a pasta `tmp_do_sistema` da base do pytest. Se ela não acabar vazia, a suíte reprova e lista o que sobrou em "sobras no TMP do sistema"; o caso típico é código no nível do módulo de teste que grava no TMP. Em 19/12/2026, antes disso, cada rodada da suíte deixava 14 pastas no TMP do sistema (11 `tmp*` do eSAJ e do TJSP e 3 `falcao_*`). O teste é `tests/test_tmp_do_sistema.py`.
 - **`pytest-recording`** (vcr.py): para fluxos com estado (ViewState, JWT, sessão crypto). Adotar caso a caso e medir o peso agregado antes de generalizar; limite indicativo de 20 MB de cassetes no repositório.
 - **`unittest.mock`** — continua disponivel para o que o `responses` e o `mocker` não cobrem.
+
+## Ids de parametrização estáveis
+
+Cada worker do `pytest-xdist` coleta a suíte por conta própria e compara os ids com os dos outros; se um id mudar de uma coleta para outra, a suíte inteira cai com "Different tests were collected between gw0 and gw1". No CI do #1163, um `parametrize` com `gzip.compress(CORPO)` em `tests/core/test_compressao.py` pôs no id o cabeçalho do gzip, que grava a hora da coleta (até o Python 3.13), e o job do piso das dependências caiu quando dois workers coletaram em segundos diferentes.
+
+- Valor de `parametrize` gerado na coleta (bytes comprimidos, data de hoje, número aleatório, `uuid`) leva id legível e fixo, por `ids=` ou `pytest.param(id=...)`.
+- A guarda é o `pytest_make_parametrize_id` do `tests/conftest.py`: o id que sairia de bytes binários (fora do UTF-8 ou com caractere de controle) reprova a coleta do módulo, em qualquer versão do Python. Bytes de texto (`b"2972172"`, HTML em UTF-8) ficam com o id do pytest. O teste da guarda é `tests/test_ids_de_parametrizacao.py`.
+- Limite conhecido: a guarda não vê id de texto ou número tirado da hora, do acaso ou de bytes gerados na coleta (`str(date.today())`, `random.randint`, `gzip.compress(...).decode("latin-1")`). Se o xdist acusar "Different tests were collected", coletar a suíte duas vezes, com intervalo e `PYTHONHASHSEED` diferente, num Python 3.13 ou anterior (do 3.14 em diante o `gzip.compress` grava hora zero) e num ambiente à parte, para não trocar o `.venv` da worktree, e comparar. A comparação pede duas coletas inteiras noutro Python, por isso não entra na suíte.
+
+  ```console
+  $ export UV_PROJECT_ENVIRONMENT=<pasta fora da worktree>
+  $ uv run --python 3.11 --extra dev pytest --collect-only -m "" -p no:randomly > a.txt
+  $ sleep 2; PYTHONHASHSEED=1 uv run --python 3.11 --extra dev pytest --collect-only -m "" -p no:randomly > b.txt
+  $ diff a.txt b.txt
+  ```
 
 ## Convergência com a refatoração #84
 

@@ -1,4 +1,4 @@
-"""Parse raw HTML results from the TJRR jurisprudence search (JSF/PrimeFaces)."""
+"""Lê o HTML da pesquisa de jurisprudência do TJRR."""
 import re
 
 import pandas as pd
@@ -30,7 +30,7 @@ def _tipo_decisao(div: HtmlElement) -> str | None:
 
 
 def _parse_result_div(div: HtmlElement) -> dict:
-    """Parse a single result div from the TJRR search page."""
+    """Os campos de um resultado da página."""
     result = {}
     for field in css_select(div, "div.docParagrafo"):
         title_div = css_first(field, "div.docTitulo")
@@ -72,14 +72,13 @@ _COLUNAS = [
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Extract relevant data from the raw TJRR HTML responses.
+    """Uma linha por decisão das páginas HTML.
 
-    Returns a DataFrame with the decisions. ``tipo_decisao`` diz a tabela de
-    origem de cada linha: ``"acordao"`` ou ``"monocratica"``; ``None``, com
-    ``UserWarning``, quando a linha não a indica.
+    ``tipo_decisao`` sai ``None``, com ``UserWarning``, quando a linha não diz
+    a tabela de origem.
 
     Args:
-        resultados_brutos: List of raw HTML strings from the TJRR search.
+        resultados_brutos: Páginas HTML, uma string por página.
     """
     registros = []
     for html in resultados_brutos:

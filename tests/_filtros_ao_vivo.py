@@ -9,16 +9,25 @@ janelas contam os mesmos resultados.
 """
 import contextlib
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
-from juscraper.utils.pagination import RespostaJson
+from juscraper.utils.pagination import Contagem, RespostaJson
 from juscraper.utils.pagination.retomada import BANCO
 
 
-def total_da_pagina_1(resposta: RespostaJson, brutos: list | str) -> int:
-    """O total que a página 1 crua de ``brutos`` traz, no caminho que o ``_RESPOSTA`` do tribunal declara."""
+def total_da_pagina_1(
+    ler: RespostaJson | Callable[[Any], Contagem[Any] | int | None], brutos: list | str
+) -> int:
+    """O total que a página 1 crua de ``brutos`` traz, lido como o raspador o lê.
+
+    ``ler`` é o ``_RESPOSTA`` do tribunal (o caminho do total na resposta JSON) ou, na resposta HTML, a função
+    do download que tira o total da página (devolve a ``Contagem`` ou o número).
+    """
     assert isinstance(brutos, list)
-    total = resposta.n_resultados(brutos[0])
+    lido = ler.n_resultados(brutos[0]) if isinstance(ler, RespostaJson) else ler(brutos[0])
+    total = lido.n_resultados if isinstance(lido, Contagem) else lido
     assert total is not None
     return total
 

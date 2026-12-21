@@ -2,7 +2,7 @@
 
 Contrato comum dos portais JSON (TJRN e TJRO, Elasticsearch, total em
 ``hits.total``; TJRS, Solr, ``numFound``; TJPA, ``data.totalPages``; TJBA, GraphQL, ``pageCount``; TJES,
-``total_pages``; TJPB, ``total``) e dos HTML (TJSC, total no cabeçalho de toda
+``total_pages``; TJPB, ``total``; TJPE, cabeçalho ``X-Total-Count``) e dos HTML (TJSC, total no cabeçalho de toda
 página; TJPI, contagem "de um total de N"), como já valia para
 TJMG, TJRJ, TJTO e o eSAJ. A menor página pedida sai primeiro, porque é dela
 que vem o total (como no TJTO); as demais saem na ordem pedida. Os samples são
@@ -32,11 +32,12 @@ from juscraper.courts.tjba import download as tjba_download
 from juscraper.courts.tjes import download as tjes_download
 from juscraper.courts.tjpa import download as tjpa_download
 from juscraper.courts.tjpb import download as tjpb_download
+from juscraper.courts.tjpe import download as tjpe_download
 from juscraper.courts.tjpi import download as tjpi_download
 from juscraper.courts.tjro import download as tjro_download
 from juscraper.courts.tjrs import download as tjrs_download
 from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL
-from tests._helpers import corpo_da_pagina, load_sample, load_sample_bytes, pasta_da_retomada, relogio_do_intervalo
+from tests._helpers import corpo_da_pagina, load_sample, load_sample_bytes, pasta_da_retomada
 from tests.tjpb._helpers import add_get_classes
 
 
@@ -53,6 +54,26 @@ def _registrar_tjrn() -> None:
 
 def _pagina_tjrn(request) -> int:
     return cast("int", json.loads(request.body)["page"])
+
+
+def _registrar_tjpe() -> None:
+    """A página 1 do sample (100 decisões) em toda página, com ``X-Total-Count`` de 10 páginas.
+
+    A contagem do TJPE vem no cabeçalho; a página 2 do sample, de 30
+    decisões, levantaria pela conferência numa página que não é a última.
+    """
+    corpo = json.dumps(json.loads(load_sample("tjpe", "cjsg/results_normal_page_01.json"))["corpo"])
+    responses.add_callback(
+        responses.GET,
+        tjpe_download.SEARCH_URL,
+        callback=lambda request: (200, {"X-Total-Count": "1000"}, corpo_da_pagina(corpo, _pagina_tjpe(request))),
+        content_type="application/json",
+    )
+
+
+def _pagina_tjpe(request) -> int:
+    """``page`` é 0-based na API do TJPE."""
+    return int(parse_qs(urlparse(request.url).query)["page"][0]) + 1
 
 
 def _registrar_tjsc() -> None:
@@ -158,6 +179,7 @@ PORTAIS: dict[str, tuple[Callable[[], None], Callable[..., int | None], int]] = 
     "tjes": (partial(_registrar_busca, "tjes"), _pagina_da_query, 10**6),
     "tjpa": (partial(_registrar_busca, "tjpa", "janela_abaixo_do_teto"), _pagina_tjpa, 8),
     "tjpb": (partial(_registrar_alem_do_total, "tjpb"), _pagina_tjpb, 901),
+    "tjpe": (_registrar_tjpe, _pagina_tjpe, 11),
     "tjpi": (partial(_registrar_busca, "tjpi"), _pagina_da_query, 10**6),
     "tjrn": (_registrar_tjrn, _pagina_tjrn, 10**6),
     "tjro": (partial(_registrar_alem_do_total, "tjro"), _pagina_tjro, 501),
@@ -218,18 +240,6 @@ def test_menor_pagina_volta_na_posicao_pedida(tribunal, mocker):
     assert brutos == (esperado if BUSCAS[tribunal][2] == "html" else [json.loads(corpo) for corpo in esperado])
 
 
-@pytest.mark.parametrize("tribunal", ["tjba", "tjes", "tjpa", "tjpb", "tjrs"])
-@responses.activate
-def test_pausa_entre_as_paginas_e_o_sleep_time_do_construtor(tribunal, mocker):
-    """Antes, 1 s fixo no download (TJRS: nenhuma pausa) (refs #801)."""
-    pausas = relogio_do_intervalo(mocker)
-    _registrar_busca(tribunal)
-
-    jus.scraper(tribunal, sleep_time=0.25).cjsg_download("dano moral", paginas=[2, 3])
-
-    assert pausas == [0.25]
-
-
 # Por portal: o registro das respostas normais, com várias páginas (TJBA, TJPB e
 # TJRO registram em ``PORTAIS`` a resposta além do total).
 REGISTRO_NORMAL: dict[str, Callable[[], None]] = {
@@ -277,7 +287,7 @@ def test_falha_no_meio_levanta_coleta_parcial_com_o_que_o_cjsg_devolveria(tribun
     pd.testing.assert_frame_equal(erro.value.resultado, so_a_2)
 
 
-@pytest.mark.parametrize("tribunal", ["tjba", "tjpa", "tjpb", "tjro"])
+@pytest.mark.parametrize("tribunal", ["tjba", "tjpa", "tjpb", "tjpe", "tjro"])
 @responses.activate
 def test_busca_abaixo_do_teto_com_auto_chunk_guarda_as_paginas_como_o_laco_comum(tribunal, mocker):
     """Com ``paginas=None`` e ``auto_chunk``, a busca que cabe no teto não é dividida e segue a mesma regra.
@@ -298,13 +308,13 @@ def test_busca_abaixo_do_teto_com_auto_chunk_guarda_as_paginas_como_o_laco_comum
     pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1, 2]))
 
 
-@pytest.mark.parametrize("tribunal", ["tjba", "tjpa", "tjpb", "tjro"])
+@pytest.mark.parametrize("tribunal", ["tjba", "tjpa", "tjpb", "tjpe", "tjro"])
 @responses.activate
 def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(tribunal, mocker, tmp_path):
     """A página 1 decide: com ``auto_chunk``, a busca que cabe no teto faz os pedidos e grava a pasta de ``False``.
 
     Antes, ela ia inteira à divisão, que a gravava por janela e fixava o fim
-    da divisão no manifesto; só o portal com índice (TJMG, TJPE) decidia pela
+    da divisão no manifesto; só o portal com índice (TJMG e a consulta antiga do TJPE) decidia pela
     página 1 (docs/_dev/paginacao.md > Definição de pronto da paginação, item 8).
     """
     mocker.patch("time.sleep")
