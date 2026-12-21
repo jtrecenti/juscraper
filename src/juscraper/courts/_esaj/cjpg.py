@@ -178,13 +178,14 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 termo nem filtro: o eSAJ recusa a busca com "Preencha ao menos
                 um campo de pesquisa.".
             ValueError: Quando o intervalo de julgamento passa de 1 ano com
-                ``paginas`` ou com ``auto_chunk=False``.
+                ``paginas`` (fora de ``count_only``) ou com ``auto_chunk=False``.
             BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
                 mensagem do portal vai no erro.
             QueryTooLongError: No TJSP, quando ``pesquisa`` passa de 120
                 caracteres.
             ColetaParcialError: Quando a coleta para depois de baixar parte
-                do resultado, que vai em ``.resultado``.
+                do resultado, ou parte das páginas baixadas não pode ser lida;
+                o que foi lido vai em ``.resultado``.
 
         Returns:
             Uma linha por decisão, com as colunas de :class:`OutputCJPGEsaj`

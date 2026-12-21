@@ -163,7 +163,7 @@ class EsajCpopgScraper(EsajSearchScraper):
                 traz o caminho dela.
             PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
                 corrompida, tem arquivos alheios ou é usada por outra
-                execução, antes de qualquer pedido.
+                execução, antes de qualquer pedido. Subclasse de ``ValueError``.
             ColetaParcialError: Com ``retomada``, quando a coleta para com
                 processo gravado; ``.resultado`` traz ``basicos`` da pasta.
 
@@ -180,7 +180,8 @@ class EsajCpopgScraper(EsajSearchScraper):
                 ``resposta_inesperada``, este também para o arquivo que não
                 pode ser lido), e as falhas saem num único ``UserWarning``. O
                 processo em segredo de justiça (a página pede a senha) fica
-                fora das tabelas, num ``UserWarning`` à parte. Em ``basicos``,
+                fora das tabelas, num ``UserWarning`` à parte, só na chamada que fez a
+                consulta. Em ``basicos``,
                 ``situacao`` é a do cabeçalho ("Extinto", "Suspenso" etc.), e
                 ``tipo_distribuicao``, o texto depois de " - " em
                 ``data_distribuicao`` ("Livre", "Prevenção", "Dependência

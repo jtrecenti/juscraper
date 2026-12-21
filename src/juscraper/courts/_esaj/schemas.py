@@ -94,7 +94,7 @@ class InputCJSGEsajBase(
         str | None, Field(description="Termo exigido na ementa; ``pesquisa`` procura no texto todo.")
     ] = None
     numero_recurso: Annotated[
-        str | None, Field(description="Número do recurso (a coluna ``processo``), com ou sem máscara.")
+        str | None, Field(description="Número do recurso, enviado ao portal em ``dados.nuProcOrigem``.")
     ] = None
     comarca: Annotated[
         IdFiltro, Field(description="A coluna ``id`` de ``listar_comarcas()``; com lista, as de qualquer uma.")

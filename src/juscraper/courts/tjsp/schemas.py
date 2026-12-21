@@ -144,6 +144,11 @@ class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _Fon
     )
     NUMERO_NO_EPROC: ClassVar[str] = "numero_recurso"
 
+    numero_recurso: str | None = Field(
+        default=None,
+        description="Número do recurso (a coluna ``processo``), com ou sem máscara. No eproc, vai em "
+        "``txtProcesso``, em que o recurso guarda o número do processo de origem.",
+    )
     baixar_sg: bool = Field(default=True, description="``True`` busca no segundo grau; ``False``, no colégio recursal.")
 
 

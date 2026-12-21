@@ -296,9 +296,9 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
         download depois de gravar alguma página, o diretório fica, e o erro
         diz o caminho dele.
 
-        O eSAJ aceita até 1 ano entre ``data_julgamento_inicio`` e
-        ``data_julgamento_fim``. Com ``auto_chunk`` (o default), o intervalo
-        maior é dividido em janelas, e o acórdão (``cd_acordao``) que aparece
+        O eSAJ aceita até 1 ano entre o início e o fim de cada data. Com
+        ``auto_chunk`` (o default), o intervalo de julgamento maior é dividido
+        em janelas (o de publicação, não), e o acórdão (``cd_acordao``) que aparece
         em duas sai uma vez; com ``count_only=True``, o total é a soma das
         janelas, com os repetidos.
 
@@ -325,10 +325,12 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido.
-            ValueError: Quando o intervalo de julgamento passa de 1 ano com
-                ``paginas`` ou com ``auto_chunk=False``.
+            ValueError: Quando o intervalo de publicação passa de 1 ano, ou o
+                de julgamento, com ``paginas`` (fora de ``count_only``) ou com
+                ``auto_chunk=False``.
             ColetaParcialError: Quando a coleta para depois de baixar parte
-                do resultado, que vai em ``.resultado``.
+                do resultado, ou parte das páginas baixadas não pode ser lida;
+                o que foi lido vai em ``.resultado``.
 
         Returns:
             Uma linha por acórdão, com as colunas de :class:`OutputCJSGEsaj`;

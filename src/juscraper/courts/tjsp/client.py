@@ -206,7 +206,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
         :meth:`EsajSearchScraper.cjsg`, mas ``pesquisa`` aceita string vazia,
-        para buscar só por filtros.
+        para buscar só por filtros. O eSAJ aceita até 1 ano entre
+        ``data_julgamento_inicio`` e ``data_julgamento_fim``; com
+        ``auto_chunk`` (o default), o intervalo maior é dividido em janelas, e
+        o acórdão (``cd_acordao``) que aparece em duas sai uma vez.
 
         Parte do TJSP já decide no eproc, e essas decisões não aparecem no
         eSAJ: no Colégio Recursal, as turmas cíveis desde 31/03/2025 e as da
@@ -246,14 +249,17 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido, ou um
                 filtro só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``.
-            ValueError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
-                ``paginas`` passa da página 1.
+            ValueError: No eSAJ, quando o intervalo de julgamento passa de 1
+                ano com ``paginas`` (fora de ``count_only``) ou com
+                ``auto_chunk=False``; com ``fonte="eproc"`` ou ``"ambos"``,
+                quando ``paginas`` passa da página 1.
             QueryTooLongError: Quando ``pesquisa`` passa de 120 caracteres.
             PastaRecusadaError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
                 ``retomada`` é a pasta de uma coleta só do eSAJ.
             ColetaParcialError: Quando a coleta para depois de baixar parte
-                do resultado, que vai em ``.resultado``; com ``"ambos"``,
-                também quando o eproc falha depois do eSAJ.
+                do resultado, ou parte das páginas baixadas não pode ser lida;
+                o que foi lido vai em ``.resultado``. Com ``"ambos"``, também
+                quando o eproc falha depois do eSAJ.
 
         Returns:
             Uma linha por decisão (colunas de
@@ -373,7 +379,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).
 
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
-        :meth:`EsajCjpgScraper.cjpg`.
+        :meth:`EsajCjpgScraper.cjpg`. O eSAJ aceita até 1 ano entre
+        ``data_julgamento_inicio`` e ``data_julgamento_fim``; com
+        ``auto_chunk`` (o default), o intervalo maior é dividido em janelas.
 
         Parte do primeiro grau já decide no eproc, e essas decisões não aparecem
         no eSAJ: o Juizado Especial Cível desde 31/03/2025, o cível desde
@@ -410,16 +418,19 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``, ou sem
                 termo nem filtro: o eSAJ recusa a busca com "Preencha ao
                 menos um campo de pesquisa.".
-            ValueError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
-                ``paginas`` passa da página 1.
+            ValueError: No eSAJ, quando o intervalo de julgamento passa de 1
+                ano com ``paginas`` (fora de ``count_only``) ou com
+                ``auto_chunk=False``; com ``fonte="eproc"`` ou ``"ambos"``,
+                quando ``paginas`` passa da página 1.
             BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
                 mensagem do portal vai no erro.
             QueryTooLongError: Quando ``pesquisa`` passa de 120 caracteres.
             PastaRecusadaError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
                 ``retomada`` é a pasta de uma coleta só do eSAJ.
             ColetaParcialError: Quando a coleta para depois de baixar parte
-                do resultado, que vai em ``.resultado``; com ``"ambos"``,
-                também quando o eproc falha depois do eSAJ.
+                do resultado, ou parte das páginas baixadas não pode ser lida;
+                o que foi lido vai em ``.resultado``. Com ``"ambos"``, também
+                quando o eproc falha depois do eSAJ.
 
         Returns:
             Uma linha por decisão (colunas de :class:`OutputCJPGTJSP` —
@@ -544,7 +555,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 traz o caminho dela.
             PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
                 corrompida, tem arquivos alheios ou é usada por outra
-                execução, antes de qualquer pedido.
+                execução, antes de qualquer pedido. Subclasse de ``ValueError``.
             ColetaParcialError: Com ``retomada``, quando a coleta para com
                 processo gravado; ``.resultado`` traz ``basicos`` da pasta.
 
@@ -561,7 +572,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``resposta_inesperada``, este também para o arquivo que não
                 pode ser lido), e as falhas saem num único ``UserWarning``. O
                 processo em segredo de justiça (a página pede a senha) fica
-                fora das tabelas, num ``UserWarning`` à parte. Em ``basicos``,
+                fora das tabelas, num ``UserWarning`` à parte, só na chamada que fez a
+                consulta. Em ``basicos``,
                 ``situacao`` é a do cabeçalho ("Extinto", "Suspenso" etc.), e
                 ``tipo_distribuicao``, o texto depois de " - " em
                 ``data_distribuicao`` ("Livre", "Prevenção", "Dependência
@@ -667,7 +679,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 tabela inteira, um dicionário ou ``bytes``.
             PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
                 corrompida, tem arquivos alheios ou é usada por outra
-                execução, antes de qualquer pedido.
+                execução, antes de qualquer pedido. Subclasse de ``ValueError``.
             ColetaParcialError: Com ``retomada``, quando a coleta para com
                 processo gravado; ``.resultado`` traz a tabela da pasta.
 
