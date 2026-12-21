@@ -4,7 +4,7 @@ Run from repo root::
 
     python -m tests.fixtures.capture.tjes              # todos os cenários
     python -m tests.fixtures.capture.tjes monocratica  # só o do core pje2g_mono
-    python -m tests.fixtures.capture.tjes turma_recursal  # só os do core turma_recursal_legado
+    python -m tests.fixtures.capture.tjes turma_recursal  # só o de números curtos do core turma_recursal_legado
     python -m tests.fixtures.capture.tjes nomes        # só os de nomes com espaço nas pontas
 """
 import json

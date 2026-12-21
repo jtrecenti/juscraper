@@ -3,13 +3,13 @@
 import copy
 import datetime
 import json
-import re
 from functools import cache
 
 import pytest
 
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.courts.tjes.parse import cjsg_parse
+from juscraper.utils.cnj import CNJ_FORMATADO_RE, clean_cnj
 from tests._helpers import load_sample
 
 # Páginas mínimas com as bordas do parser que as respostas reais gravadas não
@@ -142,9 +142,6 @@ def test_parse_normaliza_listas_sem_descartar_escalares(valor, esperado):
     assert resultado.loc[0, "ementa"] == esperado
 
 
-_CNJ_FORMATADO = r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}"
-
-
 @pytest.mark.parametrize(
     ("sample", "fora_do_cnj"),
     [
@@ -165,8 +162,8 @@ def test_parse_turma_recursal_completa_os_zeros_do_cnj(sample, fora_do_cnj):
         if bruto in fora_do_cnj:
             assert processo == bruto
         else:
-            assert re.fullmatch(_CNJ_FORMATADO, processo), processo
-            assert re.sub(r"\D", "", processo) == bruto.zfill(20)
+            assert CNJ_FORMATADO_RE.fullmatch(processo), processo
+            assert clean_cnj(processo) == bruto.zfill(20)
 
 
 @pytest.mark.parametrize(
@@ -180,10 +177,11 @@ def test_parse_turma_recursal_completa_os_zeros_do_cnj(sample, fora_do_cnj):
         ("00145275020158080545", "0014527-50.2015.8.08.0545"),  # 20 dígitos
         ("17320118831275", "17320118831275"),  # antigo: o dígito confere, mas o J.TR seria 8.83
         ("145275120158080545", "145275120158080545"),  # dígito verificador errado
-        ("145275020158260545", "145275020158260545"),  # outro tribunal (8.26)
+        ("145274920158260545", "145274920158260545"),  # outro tribunal (8.26), com o dígito certo
         ("1452750201580805450", "1452750201580805450"),  # 19 dígitos que não são CNJ do TJES
         ("001452750201580805450", "001452750201580805450"),  # mais de 20 dígitos
         ("0014527-50.2015.8.08.0545", "0014527-50.2015.8.08.0545"),  # já formatado
+        ("14527502015808054²", "14527502015808054²"),  # dígito fora do ASCII
         ("", ""),
         (None, None),
     ],

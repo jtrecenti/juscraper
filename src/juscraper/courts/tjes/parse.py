@@ -143,18 +143,12 @@ def _cnj_sem_zeros_a_esquerda(numero: object) -> object:
     completado passa no dígito, mas cai no ``J.TR`` ``8.83``. Fora disso, e no
     número com o dígito errado na própria fonte, o valor segue como veio.
     """
-    if not isinstance(numero, str) or not numero.isdigit() or len(numero) > 20:
+    if not isinstance(numero, str) or not (numero.isascii() and numero.isdigit()) or len(numero) > 20:
         return numero
     completo = numero.zfill(20)
     if completo[13:16] != _SEGMENTO_TJES or not _digito_verificador_confere(completo):
         return numero
     return format_cnj(completo)
-
-
-# Coluna -> normalização do valor, nos cores cujo campo não vem no formato das outras bases.
-_NORMALIZACAO_POR_CORE = {
-    "turma_recursal_legado": {"processo": _cnj_sem_zeros_a_esquerda},
-}
 
 
 def _campos_do_core(core: str) -> dict[str, str]:
@@ -167,9 +161,7 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
 
     Nos cores legados, as colunas canônicas vêm dos campos do core
     (:data:`_CAMPOS_POR_CORE`). Sem página, saem as colunas de ``core_sem_pagina``.
-    No ``turma_recursal_legado``, ``processo`` sai no formato CNJ, completado com os
-    zeros à esquerda que o portal tira, quando o número completado é do TJES e o
-    dígito verificador confere; os demais números saem como vieram.
+    No ``turma_recursal_legado``, ``processo`` passa por :func:`_cnj_sem_zeros_a_esquerda`.
     """
     linhas: list[dict] = []
     # As colunas saem dos campos do core de cada página, e não das linhas, para
@@ -179,11 +171,10 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
         core = pagina.get("core_used")
         campos = _campos_do_core(core)
         colunas |= dict.fromkeys(campos.values())
-        normalizacoes = _NORMALIZACAO_POR_CORE.get(core, {})
         for documento in pagina.get("docs", []):
             linha = _normalizar_documento(documento, campos)
-            for coluna, normalizar in normalizacoes.items():
-                linha[coluna] = normalizar(linha.get(coluna))
+            if core == "turma_recursal_legado":
+                linha["processo"] = _cnj_sem_zeros_a_esquerda(linha["processo"])
             linhas.append(linha)
     colunas = colunas or dict.fromkeys(_campos_do_core(core_sem_pagina).values())
 
