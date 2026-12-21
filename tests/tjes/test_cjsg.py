@@ -74,8 +74,8 @@ def _conferir_filtro(total_sem_filtro: int, com_filtro: list | str, parse, colun
     assert 0 < com_filtro[0]["total"] < total_sem_filtro
     df = parse(com_filtro)
     assert len(df) > 0
-    # O índice guarda parte dos nomes com espaço nas pontas ("TERCEIRA CÂMARA CÍVEL ").
-    assert set(df[coluna].str.strip()) == {valor}
+    # O índice guarda parte dos nomes com espaço nas pontas ("TERCEIRA CÂMARA CÍVEL "), e a coluna sai aparada.
+    assert set(df[coluna]) == {valor}
 
 
 @pytest.mark.integration
