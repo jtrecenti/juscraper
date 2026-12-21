@@ -1,4 +1,4 @@
-"""``TamanhoPagina`` e ``NoneUsaOPadrao`` embrulhados em outro ``Annotated``.
+"""``TamanhoPagina`` e ``NoneUsaOPadrao`` embrulhados em outro ``Annotated``, e o JSON schema dos schemas.
 
 Reprova no piso do pydantic se a classe própria dos validadores sumir. Ver
 ``docs/_dev/schemas.md`` > **Tipos comuns embrulhados**.
@@ -11,6 +11,7 @@ from typing import Annotated
 import numpy as np
 import pytest
 from pydantic import BaseModel, BeforeValidator, Field, ValidationError
+from pydantic.errors import PydanticInvalidForJsonSchema
 
 from juscraper.schemas import BuscarEm, NoneUsaOPadrao, TamanhoPagina
 from juscraper.schemas import types as tipos_comuns
@@ -78,8 +79,8 @@ class _TamanhoComLimiteProprio(BaseModel):
     tamanho: TamanhoPagina = Field(default=10, ge=5)
 
 
-def test_limite_proprio_do_campo_prevalece_sobre_o_ge_1() -> None:
-    """O ``ge`` do campo (``ge=5`` do ComunicaCNJ, ``ge=10`` do DataJud) não cede ao ``ge=1`` do tipo."""
+def test_limite_proprio_do_campo_prevalece_sobre_o_piso_do_tipo() -> None:
+    """O ``ge`` do campo (``ge=5`` do ComunicaCNJ, ``ge=10`` do DataJud) não cede ao piso do tipo."""
     with pytest.raises(ValidationError):
         _TamanhoComLimiteProprio(tamanho=3)
 
@@ -106,3 +107,30 @@ def test_campo_none_usa_o_padrao_tem_default() -> None:
         if marca in campo.metadata and campo.is_required()
     ]
     assert not sem_default
+
+
+def _chaves_cruas(no: object) -> list[str]:
+    """Chaves de restrição do pydantic (``ge``, ``gt``...) que vazaram para o JSON schema, que não as conhece."""
+    if isinstance(no, dict):
+        return [chave for chave in no if chave in {"ge", "gt", "le", "lt"}] + [
+            cru for valor in no.values() for cru in _chaves_cruas(valor)
+        ]
+    if isinstance(no, list):
+        return [cru for valor in no for cru in _chaves_cruas(valor)]
+    return []
+
+
+def test_json_schema_sem_restricao_crua() -> None:
+    """Restrição que fica depois de um validador sai crua (``"ge": 1``), e não como ``minimum``.
+
+    Os schemas com campo ``DataFrame`` não geram JSON schema e ficam de fora.
+    """
+    crus = []
+    for par in schemas_mapeados():
+        for modo in ("validation", "serialization"):
+            try:
+                propriedades = par.schema.model_json_schema(mode=modo)["properties"]
+            except PydanticInvalidForJsonSchema:
+                continue
+            crus += [(par.schema.__name__, modo, nome) for nome, js in propriedades.items() if _chaves_cruas(js)]
+    assert not crus
