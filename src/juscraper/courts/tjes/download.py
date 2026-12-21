@@ -1,4 +1,4 @@
-"""Downloads raw results from the TJES jurisprudence search."""
+"""Baixa a pesquisa de jurisprudência do TJES no Solr da consulta pública."""
 from functools import partial
 from typing import Any
 
@@ -70,17 +70,9 @@ def _q(inp: InputCJSGTJES | InputCJPGTJES, core: str) -> str:
 
 
 def _build_params(inp: InputCJSGTJES | InputCJPGTJES, pagina: int, core: str) -> dict[str, Any]:
-    """Monta os parâmetros da query string do endpoint de busca.
+    """A query string da busca, na ordem da URL, com a ``pagina`` 1-based e o ``core`` consultado.
 
-    Args:
-        inp: Filtros já validados, do cjsg ou do cjpg. As datas de
-            julgamento já vêm no formato do backend.
-        pagina: Página pedida, 1-based.
-        core: Core do Solr consultado (``inp.core`` no cjsg,
-            :data:`~juscraper.courts.tjes.parse.CJPG_CORE` no cjpg).
-
-    Returns:
-        Os parâmetros, na ordem em que vão para a URL.
+    As datas de julgamento já vêm no formato do backend.
     """
     params = {
         "core": core,
@@ -106,32 +98,19 @@ def cjsg_download(
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
-    """Download raw JSON results from the TJES jurisprudence search.
-
-    Returns a list of raw page responses (each containing ``docs``, ``total``,
-    ``page``, ``per_page``, ``total_pages``). HTTP via ``request_fn`` (tipicamente
-    ``TJESScraper._request_with_retry`` de ``core.http.HTTPScraper``), que
-    centraliza retry exponencial para 429/5xx.
+    """Baixa as respostas JSON da pesquisa, do ``cjsg`` ou do ``cjpg``.
 
     Args:
-        inp: Filtros já validados, do cjsg ou do cjpg. As páginas saem de
-            ``inp.paginas_normalizadas`` (``None`` baixa todas), e
-            ``inp.tamanho_pagina`` é o número de resultados por página.
-        core: Core do Solr consultado (``inp.core`` no cjsg,
-            :data:`~juscraper.courts.tjes.parse.CJPG_CORE` no cjpg).
-        request_fn: Função HTTP que cuida do retry e do ``raise_for_status``.
-        sleep_time: Pausa, em segundos, antes de cada página depois da
-            primeira; o client passa ``self.sleep_time``.
+        inp: Filtros validados da busca.
+        core: Core do Solr: ``inp.core`` no cjsg,
+            :data:`~juscraper.courts.tjes.parse.CJPG_CORE` no cjpg.
+        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
 
     Returns:
-        As respostas JSON brutas, uma por página.
-
-    Raises:
-        PaginaInesperadaError: Quando a primeira página pedida não traz
-            ``total``, ou quando uma página dentro do total vem sem a lista
-            ``docs``, sem documento ou com os documentos de outra.
+        As respostas JSON, uma por página.
     """
     url = f"{BASE_URL}/search"
 

@@ -1,4 +1,4 @@
-"""HTTP-level helpers for the TJRJ jurisprudence search."""
+"""Baixa as respostas da pesquisa de jurisprudência do TJRJ."""
 from __future__ import annotations
 
 import re
@@ -64,10 +64,10 @@ def _select_block(html: str, campo: str) -> str | None:
 
 
 def extract_select_options(html: str, campo: str) -> list[str]:
-    """Valores nao vazios das ``<option>`` do ``<select>`` ``campo``, na ordem da pagina.
+    """Valores não vazios das ``<option>`` do ``<select>`` ``campo``, na ordem da página.
 
-    Devolve ``[]`` quando o ``<select>`` nao aparece, e o chamador nao valida
-    contra uma lista que nao conseguiu ler.
+    Devolve ``[]`` quando o ``<select>`` não aparece, e o chamador não valida
+    contra uma lista que não conseguiu ler.
     """
     block = _select_block(html, campo)
     if block is None:
@@ -83,17 +83,11 @@ def _selected_option(html: str, campo: str) -> str | None:
 
 
 def extract_viewstate_fields(html: str) -> dict:
-    """Extrai os quatro hidden fields exigidos pelo POST ASP.NET do TJRJ.
+    """Os campos ocultos do formulário que o ``POST`` ASP.NET exige; os ausentes ficam fora.
 
-    Retorna ``__VIEWSTATE``, ``__VIEWSTATEGENERATOR``, ``__EVENTVALIDATION`` e
-    ``ctl00$ContentPlaceHolder1$hfListaPalavrasBloqueadas``. Campos ausentes
-    sao omitidos do dict — o caller substitui defaults explicitamente.
-
-    O hidden de palavras bloqueadas carrega a stopword list do backend
-    (``"A;ACIMA;COM;..."``); o servidor le esse valor de volta para validar o
-    termo de busca, e um POST que omite o campo pode disparar 500 Runtime
-    Error em janelas onde o backend espera o roundtrip (refs #143, exposto
-    em 2026-04-30).
+    São ``__VIEWSTATE``, ``__VIEWSTATEGENERATOR``, ``__EVENTVALIDATION`` e
+    ``hfListaPalavrasBloqueadas``, a lista de palavras bloqueadas que o servidor
+    lê de volta para validar o termo: sem ela, o ``POST`` pode dar HTTP 500 (#143).
     """
     fields: dict = {}
     for match in _HIDDEN_RE.finditer(html):
@@ -102,20 +96,12 @@ def extract_viewstate_fields(html: str) -> dict:
 
 
 def extract_default_year(html: str) -> str:
-    r"""Devolve o ano-padrao do form — a primeira ``<option>`` de ``cmbAnoInicio``.
+    r"""O ano padrão do formulário: a primeira ``<option>`` de ``cmbAnoInicio``, a mais nova.
 
-    O backend do TJRJ passou a exigir ``cmbAnoInicio``/``cmbAnoFim`` nao-vazios:
-    um POST com ano em branco dispara ``HTTP 500`` ja na submissao do form
-    (refs #278). Nenhuma ``<option>`` do dropdown vem marcada com ``selected``,
-    entao o ``<select>`` do navegador submete a primeira opcao (a mais nova) —
-    o ano corrente. Replicamos esse default em vez de usar ``date.today().year``
-    porque o valor parseado e garantidamente uma opcao que o backend aceita
-    (``date.today()`` poderia enviar um ano ainda ausente do dropdown na virada
-    do ano e cair em erro de validacao).
-
-    Fallback: se o ``<select>`` nao parsear (formato mudou), devolve o maior
-    ``\\d{4}`` encontrado no bloco; em ultimo caso, o maior do HTML inteiro.
-    Nunca devolve ``""`` — string vazia e exatamente o que provoca o 500.
+    O servidor responde HTTP 500 ao ano vazio (#278). O ano vem do formulário, e
+    não de ``date.today()``, que na virada do ano poderia não estar entre as
+    opções. Se o ``<select>`` não parsear, devolve o maior ``\\d{4}`` do bloco
+    ou, em último caso, do HTML inteiro.
     """
     values = extract_select_options(html, "cmbAnoInicio")
     if values:
@@ -133,18 +119,16 @@ def build_cjsg_payload(
     ano_fim: str = "",
     competencia: str = "1",
 ) -> dict:
-    """Monta o body URL-encoded para o POST ASPX do TJRJ.
+    """Monta o corpo do ``POST`` ASPX do TJRJ.
 
-    ``g-recaptcha-response`` fica vazio propositalmente — o widget e
-    decorativo, o backend nao valida o token.
+    ``g-recaptcha-response`` vai vazio: o servidor não valida o token.
 
     Args:
-        hidden: Os quatro hidden fields devolvidos por
-            :func:`extract_viewstate_fields`.
+        hidden: Os campos ocultos de :func:`extract_viewstate_fields`.
         inp: Busca validada; dela saem o termo, a origem, os tipos de
-            decisao e os codigos de magistrado e orgao.
+            decisão e os códigos de magistrado e órgão.
         ano_inicio: Valor de ``cmbAnoInicio``. Fica fora de ``inp`` porque o
-            form vai primeiro com o ano padrao e so depois recebe o ano
+            form vai primeiro com o ano padrão e só depois recebe o ano
             conferido contra o combo da origem (ver :func:`_init_session`).
         ano_fim: Valor de ``cmbAnoFim``, como ``ano_inicio``.
         competencia: Valor de ``cmbCompetencia``, como ``ano_inicio``.
@@ -191,10 +175,10 @@ def _valor_do_form(  # noqa: PLR0913 - campo do form, valor pedido, origem e pad
 ) -> str:
     """Devolve o valor de ``campo`` para a busca, conferido contra o ``<select>`` do form.
 
-    Vazio vira o padrao do navegador: a opcao marcada ou, sem ela, a primeira
-    (``fallback`` se o ``<select>`` nao parsear). O servidor responde HTTP 500
-    a um valor que o combo da origem nao oferece; o erro sai aqui, antes da
-    busca, com as opcoes da origem.
+    Vazio vira o padrão do navegador: a opção marcada ou, sem ela, a primeira
+    (``fallback`` se o ``<select>`` não parsear). O servidor responde HTTP 500
+    a um valor que o combo da origem não oferece; o erro sai aqui, antes da
+    busca, com as opções da origem.
     """
     opcoes = extract_select_options(html, campo)
     if not valor:
@@ -210,14 +194,14 @@ def _valor_do_form(  # noqa: PLR0913 - campo do form, valor pedido, origem e pad
 def _init_session(request_fn: RequestFn, inp: InputCJSGTJRJ) -> str:
     """Submete o form de busca e devolve o ``PageSeq`` que o servidor deu a ela.
 
-    O servidor numera as buscas de uma mesma sessao ASP.NET (0, 1, 2...) e
-    guarda os parametros de cada uma em separado; o XHR de resultados escolhe
-    a busca pelo ``pageSeq``. O numero vem na URL do redirect do POST.
+    O servidor numera as buscas de uma mesma sessão ASP.NET (0, 1, 2...) e
+    guarda os parâmetros de cada uma em separado; o XHR de resultados escolhe
+    a busca pelo ``pageSeq``. O número vem na URL do redirect do POST.
 
-    ``ano_inicio``, ``ano_fim`` e ``competencia`` vazios ficam com o padrao do
-    form da origem, como no navegador: a opcao marcada do combo ou, sem ela, a
-    primeira. A excecao e ``ano_inicio`` vazio com ``ano_fim`` preenchido, que
-    vira o ano mais antigo da origem. Valor que o combo da origem nao oferece
+    ``ano_inicio``, ``ano_fim`` e ``competencia`` vazios ficam com o padrão do
+    form da origem, como no navegador: a opção marcada do combo ou, sem ela, a
+    primeira. A exceção é ``ano_inicio`` vazio com ``ano_fim`` preenchido, que
+    vira o ano mais antigo da origem. Valor que o combo da origem não oferece
     levanta ``ValueError``.
     """
     origem = inp.origem
@@ -297,21 +281,12 @@ def cjsg_download(
     sleep_time: float,
     retomada: Retomada | None = None,
 ) -> list:
-    """Run a TJRJ search and return the raw JSON page payloads.
+    """Faz a busca e devolve o objeto ``d`` do JSON de cada página.
 
     Args:
-        inp: Busca validada. ``pesquisa`` vai em ``txtTextoPesq``, ``origem``
-            em ``cmbOrigem``, ``tipo_acordao``/``tipo_monocratica`` marcam
-            ``chkAcordao``/``chkDecMon``, ``magistrado_codigo`` e
-            ``orgao_codigo`` vao em ``hfCodMags``/``hfCodOrgs``.
-            ``ano_inicio``, ``ano_fim`` e ``competencia`` vazios ficam com o
-            padrao do form da origem (ver :func:`_init_session`).
-            ``paginas`` sao as paginas pedidas; ``None`` busca todas.
-        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
-            Em uso normal e ``TJRJScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``).
-        sleep_time: Pausa, em segundos, antes de cada pagina depois da
-            primeira.
+        inp: Busca validada (:func:`build_cjsg_payload`, :func:`_init_session`).
+        request_fn: Função HTTP com retry e ``raise_for_status``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
             as tabelas ficam na pasta.
     """

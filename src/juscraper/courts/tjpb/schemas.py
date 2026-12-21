@@ -1,7 +1,9 @@
-"""Pydantic schemas for TJPB scraper endpoints."""
+"""Schemas do ``cjsg`` do TJPB."""
 from __future__ import annotations
 
 from typing import ClassVar, Literal
+
+from pydantic import Field
 
 from ...schemas import AutoChunkMixin, DataJulgamentoMixin, OutputCJSGBase, RetomadaMixin, SearchBase
 
@@ -10,41 +12,32 @@ IdOrigem = Literal["8", "2", "8,2"]
 
 
 class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
-    """Accepted input for TJPB ``cjsg`` / ``cjsg_download``.
+    """Filtros do ``cjsg`` do TJPB.
 
-    Wired em :meth:`juscraper.courts.tjpb.client.TJPBScraper.cjsg_download`
-    — kwargs desconhecidos viram :class:`TypeError` em ambos ``cjsg`` e
-    ``cjsg_download``. ``cjsg`` e wrapper que adiciona post-filter local
-    sobre ``data_julgamento`` (refs #195: o backend filtra por
-    disponibilizacao, nao por ``dt_ementa``).
-
-    Endpoint PJe-jurisprudencia (Laravel + Elasticsearch).
-    ``data_publicacao_*`` nao e suportado pelo backend e fica fora do
-    schema. Filtro de data
-    de julgamento herdado de :class:`DataJulgamentoMixin`. As datas ficam em
-    ``YYYY-MM-DD``; ``build_cjsg_payload`` as envia em ``DD/MM/YYYY``, o
-    formato que o backend aceita. ``auto_chunk`` (de :class:`AutoChunkMixin`)
-    divide por data a busca acima do teto de 10.000 resultados.
+    O backend não filtra por data de publicação, e ``data_julgamento_*`` age
+    sobre uma data interna de disponibilização; :meth:`TJPBScraper.cjsg` refiltra
+    pela data de julgamento.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    numero_processo: str | None = None
-    id_classe: str | None = None
-    id_orgao_julgador: str | None = None
-    id_relator: str | None = None
-    # Valores de ``ids_jurisdicoes`` em ``/api/pje/origens/list``: ``"8"`` Turmas
-    # Recursais, ``"2"`` Tribunal Pleno/Camaras/Secoes e ``"8,2"`` todas. A lista
-    # separada por virgula e o formato do proprio backend, nao uma lista do usuario.
-    id_origem: IdOrigem = "8,2"
-    decisoes: bool = False
+    numero_processo: str | None = Field(default=None, description="Número CNJ do processo.")
+    id_classe: str | None = Field(default=None, description="ID interno da classe judicial no PJe.")
+    id_orgao_julgador: str | None = Field(default=None, description="ID interno do órgão julgador no PJe.")
+    id_relator: str | None = Field(default=None, description="ID interno do relator no PJe.")
+    # Valores de ``ids_jurisdicoes`` em ``/api/pje/origens/list``. A lista separada
+    # por vírgula é o formato do próprio backend, não uma lista do usuário.
+    id_origem: IdOrigem = Field(
+        default="8,2",
+        description="``8`` turmas recursais, ``2`` Tribunal Pleno e câmaras, ``8,2`` as duas. O índice "
+        "quase não marca a origem das turmas (13 decisões com ``8`` em 17/12/2026): para elas, use "
+        "``id_orgao_julgador``.",
+    )
+    decisoes: bool = Field(
+        default=False,
+        description="Só as decisões monocráticas, sem os acórdãos (o seletor ``Decisões Monocráticas`` do portal).",
+    )
 
 
 class OutputCJSGTJPB(OutputCJSGBase):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJPBScraper.cjsg`.
-
-    Reflete ``tjpb.parse.cjsg_parse_manager`` — o endpoint hoje entrega
-    apenas ``processo``, ``ementa`` e ``data_julgamento`` (demais filtros
-    nao viram colunas na resposta). Todos herdados de
-    :class:`OutputCJSGBase`.
-    """
+    """Colunas de :meth:`TJPBScraper.cjsg`: o portal entrega só ``processo``, ``ementa`` e ``data_julgamento``."""

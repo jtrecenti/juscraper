@@ -1,9 +1,4 @@
-"""Pydantic schemas for STF scraper endpoints.
-
-Wired em :mod:`juscraper.courts.stf.client`: :meth:`STFScraper.listar_decisoes` e
-:meth:`STFScraper.contar_decisoes` validam kwargs com ``extra="forbid"``. So a
-listagem tem ``paginas`` (:class:`PaginasMixin`); a contagem e uma requisicao so.
-"""
+"""Schemas de ``listar_decisoes`` e ``contar_decisoes`` do STF."""
 from __future__ import annotations
 
 from typing import Annotated, ClassVar, Literal
@@ -25,47 +20,40 @@ from .download import MAX_TAMANHO_PAGINA
 
 
 class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
-    """Filtros comuns a ``listar_decisoes`` e ``contar_decisoes``, sem ``paginas``.
-
-    Datas saem para o backend em ``ddMMyyyy``, formato dos filtros ``range`` do portal.
-    """
+    """Filtros comuns a ``listar_decisoes`` e ``contar_decisoes``; as datas vão em ``ddMMyyyy``."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d%m%Y"
 
     pesquisa: str
-    base: Literal["decisoes", "acordaos"] = "decisoes"
-    classe: Annotated[str | list[str] | None, SemItemVazio] = None
-    buscar_em: BuscarEm = "ementa"
+    base: Literal["decisoes", "acordaos"] = Field(default="decisoes", description="``decisoes`` são as monocráticas.")
+    classe: Annotated[str | list[str] | None, SemItemVazio] = Field(
+        default=None, description="Sigla da classe, como ``Rcl``, ou lista de siglas."
+    )
+    buscar_em: BuscarEm = Field(
+        default="ementa",
+        description="``ementa`` busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), "
+        "sem o inteiro teor; ``inteiro_teor`` soma o inteiro teor.",
+    )
 
     model_config = ConfigDict(extra="forbid")
 
 
 class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputFiltrosSTF):
-    """Accepted input for :meth:`STFScraper.listar_decisoes`.
+    """Filtros de :meth:`STFScraper.listar_decisoes`; sem termo, o client manda ``pesquisa="*"``."""
 
-    Filtros de :class:`_InputFiltrosSTF`, mais o tamanho da pagina e a pasta
-    de ``retomada``. O client passa ``pesquisa="*"`` quando o usuario nao informa
-    termo, e a busca devolve tudo o que os filtros selecionam.
-    """
-
-    tamanho_pagina: TamanhoPagina = Field(default=MAX_TAMANHO_PAGINA, le=MAX_TAMANHO_PAGINA)
+    tamanho_pagina: TamanhoPagina = Field(
+        default=MAX_TAMANHO_PAGINA, le=MAX_TAMANHO_PAGINA, description="De 1 a 250, o limite da API."
+    )
 
 
 class InputContarDecisoesSTF(_InputFiltrosSTF):
-    """Accepted input for :meth:`STFScraper.contar_decisoes`.
-
-    Filtros de :class:`_InputFiltrosSTF`, os mesmos de
-    :class:`InputListarDecisoesSTF`, sem ``paginas``, ``tamanho_pagina`` nem
-    checkpoint: a contagem e uma requisicao so.
-    """
+    """Filtros de :meth:`STFScraper.contar_decisoes`: os da listagem, sem paginação nem ``retomada``."""
 
 
 class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`STFScraper.listar_decisoes`.
+    """Colunas de :meth:`STFScraper.listar_decisoes`, mais o resto do ``_source`` da API (``extra="allow"``).
 
-    O parser renomeia as chaves canonicas e repassa o resto do ``_source`` da API
-    via ``extra="allow"``. ``ementa`` so vem preenchida em acordaos; o texto das
-    monocraticas vem em ``decisao_texto``.
+    ``ementa`` só vem nos acórdãos; o texto das monocráticas sai em ``decisao_texto``.
     """
 
     classe: str | None = None
@@ -75,10 +63,9 @@ class OutputListarDecisoesSTF(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPu
 
 
 class OutputContarDecisoesSTF(BaseModel):
-    """Uma linha do DataFrame de :meth:`STFScraper.contar_decisoes`.
+    """Uma linha de :meth:`STFScraper.contar_decisoes`.
 
-    ``faceta="total"`` traz o total da busca com ``valor=None``; as demais linhas sao
-    buckets das agregacoes do portal.
+    ``faceta="total"`` traz o total, com ``valor=None``; as demais, os baldes das agregações do portal.
     """
 
     faceta: str

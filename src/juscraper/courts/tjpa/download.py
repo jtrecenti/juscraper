@@ -1,4 +1,4 @@
-"""Downloads raw results from the TJPA jurisprudence search."""
+"""Baixa as respostas da pesquisa de jurisprudência do TJPA."""
 import json
 from datetime import date
 
@@ -36,14 +36,14 @@ CJSG_HEADERS = {
 
 
 def build_cjsg_payload(inp: InputCJSGTJPA, pagina_0based: int) -> dict:
-    """Monta o corpo JSON da busca de jurisprudencia do TJPA.
+    """Monta o corpo JSON da busca de jurisprudência do TJPA.
 
-    As datas vao ao corpo como recebidas: o BFF, que em 15/11/2026 deslocava
-    o filtro de julgamento em um dia (#508), ja nao desloca em 26/11/2026.
+    As datas vão ao corpo como recebidas: o BFF, que em 15/11/2026 deslocava
+    o filtro de julgamento em um dia (#508), já não desloca em 26/11/2026.
 
     Args:
         inp: Filtros validados da busca; os vazios ficam fora do corpo.
-        pagina_0based: Pagina pedida ao BFF, contada a partir de 0.
+        pagina_0based: Página pedida ao BFF, contada a partir de 0.
 
     Returns:
         O corpo JSON do ``POST`` de :data:`BASE_URL`.
@@ -87,12 +87,10 @@ def build_cjsg_payload(inp: InputCJSGTJPA, pagina_0based: int) -> dict:
 
 
 def post_cjsg(request_fn: RequestFn, payload: dict) -> requests.Response:
-    """Send the TJPA CJSG search request via ``request_fn``.
+    """Faz o ``POST`` da busca, com o corpo em UTF-8 (``ensure_ascii=False``).
 
-    Single source of truth for the request shape (URL + body serialization
-    with ``ensure_ascii=False`` + headers). Both ``cjsg_download_manager``
-    and the capture script in ``tests/fixtures/capture/tjpa.py`` call this
-    helper so a change to body/headers can't drift silently.
+    O download e o script de captura (``tests/fixtures/capture/tjpa.py``) usam
+    este helper, para que o formato do pedido não divirja entre os dois.
     """
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     return request_fn("POST", BASE_URL, data=body, headers=CJSG_HEADERS, perfil="cjsg")
@@ -132,32 +130,22 @@ def cjsg_download_manager(
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
-    """Downloads raw results from the TJPA jurisprudence search (multiple pages).
+    """Baixa as respostas JSON da busca, uma por página.
 
-    Returns a list of raw JSON responses.
+    O dia que sozinho chega a ``MAX_RESULTS``, como 01/01/1970, é baixado
+    pelas listas de :func:`.subdivisao.subdivisor`.
 
     Args:
         inp: Filtros validados da busca, repassados a :func:`build_cjsg_payload`.
-            ``inp.paginas_normalizadas`` diz as páginas (1-based; ``None``
-            baixa todas). Com ``inp.auto_chunk`` e ``paginas=None``, divide por
-            data de julgamento a busca cuja contagem chega a ``MAX_RESULTS``
-            (ver :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`),
-            e o dia que sozinho chega a ela, como 01/01/1970, por origem,
-            relator, órgão julgador e classe (:func:`.subdivisao.subdivisor`).
-        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
-            Em uso normal e ``TJPAScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``).
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
+        request_fn: Função HTTP com retry e ``raise_for_status``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
 
     Raises:
-        PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
-            janela de data) não traz ``data.totalElements``, quando o portal
-            sinaliza um teto diferente de ``MAX_RESULTS``, ou quando uma página
-            dentro do total vem sem a lista ``data.content``, sem decisão ou
-            com as decisões de outra.
+        PaginaInesperadaError: Página sem ``data.totalElements`` ou sem a lista
+            ``data.content``, teto diferente de ``MAX_RESULTS``, ou página dentro
+            do total vazia ou com as decisões de outra.
     """
     def _pedir_filtrada(filtros: InputCJSGTJPA, pagina_1based: int) -> dict:
         payload = build_cjsg_payload(filtros, pagina_0based=pagina_1based - 1)

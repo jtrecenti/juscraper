@@ -1,4 +1,4 @@
-"""Functions for downloading specific to TJPR."""
+"""Baixa o HTML da pesquisa de jurisprudência do TJPR."""
 import functools
 import re
 from collections.abc import Callable
@@ -79,18 +79,10 @@ def _linhas(html: str) -> tuple[int, list[tuple[str, str]]]:
 
 
 def populate_session(request_fn: RequestFn, home_url: str) -> None:
-    """Hit the TJPR home so ``JSESSIONID`` lands in the session cookie jar.
+    """Abre a home do TJPR para o ``JSESSIONID`` ficar nos cookies da sessão.
 
-    Side-effect only — the cookie is read implicitly by subsequent requests
-    that share the same ``requests.Session`` (via ``request_fn`` bound to
-    :class:`HTTPScraper.session`). The portal also embeds a
-    ``tjpr.url.crypto`` token in the home HTML, but it is not consumed by
-    any current code path; keeping it would be dead state.
-
-    ``request_fn`` (em uso normal ``HTTPScraper._request_with_retry``) ja
-    chama ``raise_for_status()`` para 4xx nao-retryable e levanta
-    ``RetryExhaustedError`` em 5xx esgotado, entao a falha do GET inicial
-    se propaga sem precisar de checagem extra.
+    O token ``tjpr.url.crypto`` que a home traz não é usado. A falha do ``GET``
+    sobe de ``request_fn``, que já chama ``raise_for_status``.
     """
     request_fn("GET", home_url, perfil="cjsg")
 
@@ -146,11 +138,10 @@ def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: st
 
 
 def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
-    """Build the form-encoded body for the TJPR CJSG search endpoint.
+    """Monta o corpo do formulário da busca do TJPR, só com strings.
 
-    All values are returned as strings so that
-    :func:`responses.matchers.urlencoded_params_matcher` can be used with
-    ``allow_blank=True`` to assert the full payload in contract tests.
+    Strings, para que os testes de contrato confiram o corpo inteiro com
+    ``urlencoded_params_matcher(..., allow_blank=True)``.
 
     Args:
         inp: Busca validada: o termo vai em ``criterioPesquisa`` e as datas,
@@ -256,16 +247,11 @@ def cjsg_download(
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
-    """Downloads raw results from the TJPR 'jurisprudence search' (multiple pages).
-
-    Returns a list of HTMLs (one per page). A sessão abre com o GET de
-    :data:`BASE_URL` (:func:`populate_session`).
+    """Baixa o HTML da busca, um por página, depois de abrir a sessão (:func:`populate_session`).
 
     Args:
-        inp: Busca validada, com o termo, as datas
-            (ver :func:`build_cjsg_form_body`) e as páginas pedidas
-            (``None`` busca todas).
-        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
+        inp: Busca validada, repassada a :func:`build_cjsg_form_body`.
+        request_fn: Função HTTP com retry e ``raise_for_status``.
         ler_parcial: Lê as páginas já baixadas quando uma falha depois delas.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: Pasta da coleta retomável, aberta pelo client; com ela, cada

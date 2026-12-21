@@ -1,4 +1,4 @@
-"""Parse raw HTML results from the TJTO jurisprudence search."""
+"""Lê o HTML da pesquisa de jurisprudência do TJTO."""
 import re
 
 import pandas as pd
@@ -9,13 +9,13 @@ from juscraper.core.parse_utils import coerce_br_date_columns
 
 
 def _extract_uuid(container: HtmlElement) -> str:
-    """Extract the document UUID from a result container."""
+    """O UUID do documento."""
     btn = css_first(container, "[data-id]")
     return str(btn.get("data-id") or "") if btn is not None else ""
 
 
 def _extract_processo(container: HtmlElement) -> str:
-    """Extract the formatted process number."""
+    """O número do processo, como o portal o formata."""
     btn = css_first(container, ".label-processo")
     if btn is not None:
         text: str = element_text(btn, strip=True)
@@ -25,13 +25,13 @@ def _extract_processo(container: HtmlElement) -> str:
 
 
 def _extract_processo_link(container: HtmlElement) -> str:
-    """Extract the link to the process page."""
+    """O link para a página do processo no eproc."""
     link = css_first(container, 'a[href*="eproc"]')
     return str(link.get("href") or "") if link is not None else ""
 
 
 def _extract_table_fields(container: HtmlElement) -> dict:
-    """Extract key-value pairs from the result table."""
+    """Os pares rótulo e valor da tabela do resultado."""
     fields: dict = {}
     table = next(container.iter("table"), None)
     if table is None:
@@ -88,7 +88,7 @@ _ROTULOS = {
 
 
 def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
-    """Parse a single page of TJTO results into a list of dicts.
+    """Os resultados de uma página, um dicionário por documento.
 
     Acrescenta a ``desconhecidos`` os rótulos da tabela fora de :data:`_ROTULOS`,
     cujo valor não vai para nenhuma coluna.
@@ -113,17 +113,14 @@ def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Parse raw HTML pages into a DataFrame.
+    """Uma linha por documento das páginas HTML.
 
     Args:
-        resultados_brutos: List of raw HTML strings from cjsg_download_manager.
-
-    Returns:
-        DataFrame with the parsed results.
+        resultados_brutos: Páginas HTML, uma string por página.
 
     Avisos:
-        ``UserWarning``: Quando a tabela de um documento traz rótulo fora de
-        :data:`_ROTULOS` (o portal renomeou ou acrescentou um campo).
+        ``UserWarning``: Rótulo fora de :data:`_ROTULOS` na tabela de um
+        documento (o portal renomeou ou acrescentou um campo).
     """
     all_results = []
     desconhecidos: set[str] = set()

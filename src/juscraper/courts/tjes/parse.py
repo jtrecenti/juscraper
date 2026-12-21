@@ -1,4 +1,4 @@
-"""Parse raw results from the TJES jurisprudence search."""
+"""Lê as respostas da pesquisa de jurisprudência do TJES."""
 from typing import Final
 
 import pandas as pd
@@ -98,18 +98,10 @@ def _campos_do_core(core: str) -> dict[str, str]:
 
 
 def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) -> pd.DataFrame:
-    """Extrai os dados estruturados dos resultados brutos da pesquisa do TJES.
+    """Uma linha por decisão das respostas de ``cjsg_download``, com as colunas do core de cada página.
 
-    Args:
-        resultados_brutos: Lista das respostas JSON brutas de ``cjsg_download``.
-        core_sem_pagina: Core cujas colunas a lista sem nenhuma página traz.
-
-    Returns:
-        Uma linha por decisão. Nos cores ``legado`` e ``turma_recursal_legado``,
-            as colunas canônicas vêm dos campos próprios do core (ver
-            ``_CAMPOS_POR_CORE``), e a data é ``data_julgamento`` (mais
-            ``data_publicacao`` no ``legado``), em vez de ``dt_juntada``. A
-            busca sem resultado traz as colunas do core consultado.
+    Nos cores legados, as colunas canônicas vêm dos campos do core
+    (:data:`_CAMPOS_POR_CORE`). Sem página, saem as colunas de ``core_sem_pagina``.
     """
     linhas: list[dict] = []
     # As colunas saem dos campos do core de cada página, e não das linhas, para
@@ -132,12 +124,5 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
 
 
 def cjpg_parse(resultados_brutos: list) -> pd.DataFrame:
-    """Como :func:`cjsg_parse`, com as colunas do ``pje1g`` na lista sem página.
-
-    Args:
-        resultados_brutos: Lista das respostas JSON brutas de ``cjpg_download``.
-
-    Returns:
-        Uma linha por sentença, com ``comarca`` e ``id_comarca``.
-    """
+    """Como :func:`cjsg_parse`, com as colunas do ``pje1g`` na lista sem página."""
     return cjsg_parse(resultados_brutos, core_sem_pagina=CJPG_CORE)

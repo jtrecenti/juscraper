@@ -1,10 +1,10 @@
-"""Pydantic schemas for TJPA scraper endpoints."""
+"""Schemas do ``cjsg`` do TJPA."""
 from __future__ import annotations
 
 from datetime import date
 from typing import ClassVar, Literal
 
-from pydantic import ValidationInfo, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from ...core.avisos import avisar
 from ...schemas import (
@@ -60,16 +60,12 @@ _COMO_BUSCAR_MONOCRATICAS = (
 
 
 class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Accepted input for TJPA ``cjsg`` / ``cjsg_download``.
+    """Filtros do ``cjsg`` do TJPA.
 
-    Wired em :meth:`juscraper.courts.tjpa.client.TJPAScraper.cjsg_download`
-    desde o #183 (eliminada duplicacao do pipeline em ``cjsg``) — kwargs
-    desconhecidos viram :class:`TypeError` em ambos ``cjsg`` e
-    ``cjsg_download``. ``cjsg`` e wrapper trivial (``download → parse``).
-
-    Endpoint REST JSON (BFF). Filtros de data herdados dos mixins. Backend espera ``YYYY-MM-DD``.
-    ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de julgamento
-    a busca cuja contagem chega ao teto de 10.000 resultados.
+    Com ``data_julgamento_*`` e decisões monocráticas no ``tipo``, ou com
+    ``data_publicacao_*``, emite ``FiltroDeDataIncompletoWarning``; só
+    monocráticas com ``data_julgamento_inicio`` de 2023 em diante levanta
+    ``ValidationError``, porque a busca volta vazia.
     """
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
@@ -79,10 +75,23 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     classe: str | None = None
     assunto: str | None = None
     # Valores de ``ORIGENS`` e ``TIPOS``; ver ``CATALOGOS``.
-    origem: NomeOuLista = None
-    tipo: NomeOuLista = None
+    origem: NomeOuLista = Field(
+        default=None,
+        description="``tribunal de justiça do estado do pará`` (sem valor, só ela) e ``turmas recursais dos "
+        "juizados especiais``, ou lista delas. Acento, caixa e espaços não importam; o valor fora da lista "
+        "levanta ``ValidationError``.",
+    )
+    tipo: NomeOuLista = Field(
+        default=None,
+        description="``acórdão`` e ``decisão monocrática`` (sem valor, os dois), ou lista deles, com a regra "
+        "de ``origem``.",
+    )
     sort_order: Literal["asc", "desc"] = "desc"
-    sort_by: SortBy = "datajulgamento"
+    sort_by: SortBy = Field(
+        default="datajulgamento",
+        description="O índice tem datas de julgamento impossíveis, como o ano 8201, que vêm primeiro "
+        "em ``datajulgamento`` decrescente; ``data_julgamento_fim`` as exclui.",
+    )
 
     @field_validator("origem", "tipo")
     @classmethod
@@ -136,17 +145,11 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
 
 
 class OutputCJSGTJPA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJPAScraper.cjsg`.
-
-    Reflete ``tjpa.parse.cjsg_parse_manager``. ``assunto`` vem como string
-    com multiplas entradas separadas por ``"; "`` (parser concatena dicts).
+    """Colunas de :meth:`TJPAScraper.cjsg`; ``assunto`` junta os assuntos com ``"; "``.
 
     ``data_julgamento`` e ``data_publicacao`` vêm vazias (``NaT``) quando o
-    índice não tem a data: ele a grava como 01/01/1970 ou ``null``, e as duas
-    formas saem iguais (``tjpa.parse.DATA_AUSENTE``). Em 18/12/2026, quase
-    todas as decisões monocráticas julgadas desde 2022 estavam assim no
-    julgamento, e a maior parte das decisões, na publicação. ``data_documento``
-    passa como vem: nas 1.000 decisões de 01/01/1970 sondadas, nunca veio em 1970.
+    índice não tem a data, que ele grava como 01/01/1970 ou ``null``
+    (``tjpa.parse.DATA_AUSENTE``). ``data_documento`` passa como vem.
     """
 
     id: int | str | None = None

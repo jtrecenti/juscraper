@@ -1,4 +1,4 @@
-"""Downloads raw pages from the TJTO jurisprudence search."""
+"""Baixa a pesquisa de jurisprudência do TJTO, de 1º e de 2º grau."""
 import re
 from typing import Any
 
@@ -90,25 +90,17 @@ def _type_minuta(inp: InputCJSGTJTO | InputCJPGTJTO) -> str:
 
 
 def build_cjsg_payload(inp: InputCJSGTJTO | InputCJPGTJTO, start: int = 0, *, instancia: str) -> dict:
-    """Build the form-encoded body for the TJTO jurisprudence search.
+    """Monta o corpo do formulário da busca, comum ao ``cjsg`` e ao ``cjpg``.
 
-    Shared by ``cjsg`` and ``cjpg``: only ``tip_criterio_inst`` differs
-    (``'2'`` for the 2nd-instance shortcut, ``'1'`` for the 1st-instance
-    shortcut). ``start`` is a 0-based Solr offset
-    (page = ``start // RESULTS_PER_PAGE + 1``). The backend only applies
-    ``dat_jul_ini``/``dat_jul_fim`` when ``tempo_julgados="pers"`` (the
-    "Intervalo personalizado" option in the UI); an empty value silently
-    falls back to "all dates". As datas vão como chegam, em ``DD/MM/AAAA``,
-    o ``BACKEND_DATE_FORMAT`` em que ``apply_input_pipeline_search`` as deixa.
+    O portal só aplica ``dat_jul_ini``/``dat_jul_fim`` com
+    ``tempo_julgados="pers"`` ("Intervalo personalizado"); sem ele, ignora as
+    datas sem erro.
 
     Args:
-        inp: Entrada validada da busca: ``tipo_documento`` vira
-            ``type_minuta_selected`` (:data:`TYPE_MINUTA_MAP`), ``ordenacao``
-            vai em ``tip_criterio_data`` e ``soementa`` vira ``soementa=on``.
+        inp: Entrada validada, com as datas já em ``DD/MM/AAAA``.
         start: Offset 0-based do Solr.
         instancia: ``tip_criterio_inst``: ``'2'`` no ``cjsg``, ``'1'`` no
-            ``cjpg``; vazio não filtra. Não está no schema porque vem do
-            método chamado, e não do usuário.
+            ``cjpg``; vazio não filtra. Vem do método, e não do usuário.
     """
     dat_jul_ini = inp.data_julgamento_inicio or ""
     dat_jul_fim = inp.data_julgamento_fim or ""
@@ -131,11 +123,10 @@ def build_cjsg_payload(inp: InputCJSGTJTO | InputCJPGTJTO, start: int = 0, *, in
 
 
 def _fetch_ementa(request_fn: RequestFn, uuid: str) -> dict[Any, Any]:
-    """Fetch ementa JSON for a given document UUID.
+    """O documento da ementa de ``uuid``; ``{}`` quando o Solr não o acha.
 
-    O Solr devolve ``response.docs`` também quando não acha o documento
-    (lista vazia); o objeto sem eles, como o envelope de erro do Solr, é forma
-    errada, e não ementa vazia.
+    O objeto sem ``response.docs``, como o envelope de erro do Solr, levanta,
+    em vez de virar ementa vazia.
     """
     resp = request_fn("GET", EMENTA_URL, params={"id": uuid}, perfil="ementa")
     resposta = exigir_json(resp, dict).get("response")
@@ -154,32 +145,19 @@ def cjsg_download_manager(
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
-    """Download raw HTML pages from TJTO jurisprudence search.
+    """Baixa as páginas pedidas, uma string HTML por página.
 
     Args:
-        inp: Entrada validada da busca: termo, filtros (montados por
-            :func:`build_cjsg_payload`) e ``paginas`` (1-based; ``None`` baixa
-            todas). A menor página pedida sai antes, e o total dela descarta,
-            sem requisição e com aviso no logger ``juscraper.tjto``, as
-            páginas além do fim da busca.
-        instancia: ``tip_criterio_inst``: ``'2'`` no ``cjsg``, ``'1'`` no
-            ``cjpg``; vazio não filtra.
-        request_fn: HTTP callable that handles retry + raise_for_status — em
-            uso normal e ``TJTOScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), centralizando backoff exponencial
-            para 429/5xx.
-        sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
-            normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        inp: Entrada validada da busca, com as páginas pedidas.
+        instancia: ``tip_criterio_inst``, como em :func:`build_cjsg_payload`.
+        request_fn: Função HTTP com retentativa e ``raise_for_status``.
+        sleep_time: Pausa, em segundos, entre páginas.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
             as tabelas ficam na pasta.
 
-    Returns:
-        List of raw HTML strings, one per page.
-
     Raises:
-        ValueError: Quando a primeira página não traz a contagem da aba do
-            ``tipo_documento`` pedido nem o "(N resultados)"; ver
-            :func:`~juscraper.utils.pagination.resolve_total_pages`.
+        ValueError: A primeira página não traz a contagem da aba pedida nem
+            o "(N resultados)".
     """
     type_minuta = _type_minuta(inp)
 

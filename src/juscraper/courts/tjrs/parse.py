@@ -1,4 +1,4 @@
-"""Parse de resultados brutos da pesquisa de jurisprudência do TJRS."""
+"""Lê as respostas da pesquisa de jurisprudência do TJRS."""
 import json
 
 import pandas as pd
@@ -10,10 +10,9 @@ from juscraper.core.parse_utils import coerce_date_columns, normalizar_colunas_t
 class TJRSBuscaError(_RecriaSemInit, HTTPSemanticError):
     """O portal respondeu HTTP 200 sem ``response``: o Solr recusou a consulta.
 
-    Observado ao vivo com aspas sem fechar e operador solto em ``pesquisa``
-    (código 400 do Solr) e com página absurda (código 500): o corpo vem como
-    ``{"error": "<JSON do Solr em texto>", ...}``. Sem este erro, a busca
-    voltava vazia, como se não houvesse acórdãos.
+    Acontece com aspas sem fechar e operador solto em ``pesquisa`` (código 400
+    do Solr) e com página absurda (código 500): o corpo vem como
+    ``{"error": "<JSON do Solr em texto>", ...}``, e a busca pareceria vazia.
 
     ``codigo`` é o código do Solr (``None`` se o envelope não o trouxer) e
     ``mensagem``, o texto do erro.
@@ -78,9 +77,7 @@ _COLUNAS = [
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Extrai os dados relevantes dos resultados brutos retornados pelo TJRS.
-
-    Retorna um DataFrame com as decisões.
+    """Uma linha por decisão das respostas JSON da busca.
 
     Raises:
         TJRSBuscaError: Um item é o envelope de erro do Solr, e não uma página

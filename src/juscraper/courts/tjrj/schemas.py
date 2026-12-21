@@ -1,9 +1,9 @@
-"""Pydantic schemas for TJRJ scraper endpoints."""
+"""Schemas do ``cjsg`` do TJRJ."""
 from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BeforeValidator, field_validator, model_validator
+from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from ...schemas import OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, RetomadaMixin, SearchBase
 from ...utils.params import exigir_algum_criterio, validate_intervalo_datas
@@ -27,20 +27,27 @@ def _int_vira_texto(value: object) -> object:
 
 
 class InputCJSGTJRJ(SearchBase, RetomadaMixin):
-    """Accepted input for TJRJ ``cjsg`` / ``cjsg_download``.
+    """Filtros do ``cjsg`` do TJRJ.
 
-    Endpoint ASPX (ejuris). O TJRJ so expoe filtro por ano
-    (``ano_inicio``/``ano_fim``); ``data_julgamento_*`` e
-    ``data_publicacao_*`` nao sao aceitos — o backend ASPX nao expoe esses
-    filtros, e este schema rejeita via ``extra="forbid"``.
-
-    ``pesquisa`` vazia, ou so com espacos, levanta ``ValidationError`` antes
-    da requisicao: o formulario exige "Pesquisa Livre" ou o numero do
-    processo, que a biblioteca nao envia.
+    Sem ``pesquisa``, levanta ``ValidationError``: o formulário exige o termo.
+    Não há filtro por data, só por ano.
     """
 
-    ano_inicio: str | int | None = None
-    ano_fim: str | int | None = None
+    ano_inicio: str | int | None = Field(
+        default=None,
+        description=(
+            "Ano de julgamento, o único filtro de data do portal. Sem valor, o mais recente que o formulário da "
+            "origem oferece (o corrente, ou 1998 nos Tribunais de Alçada, que vão de 1975 a 1998); só com "
+            "``ano_fim``, o mais antigo da origem."
+        ),
+    )
+    ano_fim: str | int | None = Field(
+        default=None,
+        description=(
+            "Ano de julgamento; sem valor, o mais recente da origem. Antes de ``ano_inicio``, levanta "
+            "``ValidationError``."
+        ),
+    )
     # Opcoes de ``cmbCompetencia`` e ``cmbOrigem`` no formulario do ejuris. A
     # lista de competencias muda com a origem (``"3"`` Fazendaria so aparece na
     # Turma Recursal; o Conselho da Magistratura so tem ``"0"``, "Selecione...").
@@ -49,14 +56,32 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
     competencia: Annotated[
         Competencia | None,
         BeforeValidator(_int_vira_texto, json_schema_input_type=Competencia | CompetenciaInt | None),
-    ] = None
-    origem: Annotated[
-        Origem, BeforeValidator(_int_vira_texto, json_schema_input_type=Origem | OrigemInt)
-    ] = "1"
-    tipo_acordao: bool = True
-    tipo_monocratica: bool = True
-    magistrado_codigo: str | None = None
-    orgao_codigo: str | None = None
+    ] = Field(
+        default=None,
+        description=(
+            "``1`` cível, ``2`` criminal, ``3`` fazendária (só na Turma Recursal). Sem valor, a primeira do "
+            "formulário da origem (``2`` no Alçada Criminal); o Conselho da Magistratura não tem competência."
+        ),
+    )
+    origem: Annotated[Origem, BeforeValidator(_int_vira_texto, json_schema_input_type=Origem | OrigemInt)] = Field(
+        default="1",
+        description=(
+            "``1`` 2ª instância, ``2`` Tribunal de Alçada Cível, ``3`` Tribunal de Alçada Criminal, ``4`` Turma "
+            "Recursal, ``5`` Conselho da Magistratura."
+        ),
+    )
+    tipo_acordao: bool = Field(default=True, description="Inclui os acórdãos.")
+    tipo_monocratica: bool = Field(default=True, description="Inclui as decisões monocráticas.")
+    magistrado_codigo: str | None = Field(
+        default=None,
+        description=(
+            "IDs internos do magistrado no formulário, separados por ``;``; com vírgula, levanta "
+            "``ValidationError``."
+        ),
+    )
+    orgao_codigo: str | None = Field(
+        default=None, description="IDs internos do órgão julgador, separados por ``;``, como ``magistrado_codigo``."
+    )
 
     @field_validator("magistrado_codigo", "orgao_codigo")
     @classmethod
@@ -93,11 +118,7 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
 
 
 class OutputCJSGTJRJ(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJRJScraper.cjsg`.
-
-    Reflete ``tjrj.parse.cjsg_parse`` — backend ASPX (ejuris) com datas no
-    formato ``/Date(millis)/`` ja convertidas.
-    """
+    """Colunas de :meth:`TJRJScraper.cjsg`."""
 
     cod_documento: str | int | None = None
     numero_antigo: str | None = None

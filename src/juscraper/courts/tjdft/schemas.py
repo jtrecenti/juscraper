@@ -1,14 +1,10 @@
-"""Pydantic schemas for TJDFT scraper endpoints.
-
-Wired em :mod:`juscraper.courts.tjdft.client` desde o lote L1 do #165 —
-:meth:`TJDFTScraper.cjsg_download` valida kwargs via :class:`InputCJSGTJDFT`
-com ``extra="forbid"`` herdado de :class:`SearchBase`.
-"""
+"""Schemas do ``cjsg`` do TJDFT, na API REST do ``jurisdf``."""
 from __future__ import annotations
 
 from typing import ClassVar
 
-from pydantic import Field
+from pydantic import Field, field_validator
+from pydantic_core import PydanticUseDefault
 
 from ...schemas import (
     BuscarEm,
@@ -27,25 +23,35 @@ MAX_TAMANHO_PAGINA = 40
 
 
 class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
-    """Accepted input for TJDFT ``cjsg`` / ``cjsg_download``.
-
-    Endpoint REST JSON. Os filtros de data (``data_julgamento_*`` / ``data_publicacao_*``)
-    sao traduzidos pelo download para entradas do array ``termosAcessorios``
-    no payload JSON da API.
-    """
+    """Filtros do ``cjsg`` do TJDFT; as datas viram ``termosAcessorios`` no corpo enviado à API."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    sinonimos: bool = True
-    espelho: bool = True
+    sinonimos: bool = Field(default=True, description="Inclui sinônimos do termo na busca.")
+    espelho: bool = Field(default=True, description="Busca no espelho do acórdão, que traz a ementa.")
     # O portal recebe ``inteiroTeor``: ``True`` soma o inteiro teor ao espelho.
-    buscar_em: BuscarEm = "ementa"
-    tamanho_pagina: TamanhoPagina = Field(default=10, le=MAX_TAMANHO_PAGINA)
+    buscar_em: BuscarEm = Field(
+        default="ementa", description="``inteiro_teor`` soma o inteiro teor ao espelho e amplia o resultado."
+    )
+    tamanho_pagina: TamanhoPagina = Field(
+        default=10, le=MAX_TAMANHO_PAGINA, description="De 1 a 40; acima, a API responde HTTP 400."
+    )
+
+    # ``None`` vale como o padrão, como no ``cjsg`` sem o filtro.
+    @field_validator("buscar_em", mode="before", json_schema_input_type=BuscarEm | None)
+    @classmethod
+    def _buscar_em_none_usa_o_padrao(cls, valor: object) -> object:
+        if valor is None:
+            raise PydanticUseDefault
+        return valor
+
+    @field_validator("tamanho_pagina", mode="before", json_schema_input_type=int | None)
+    @classmethod
+    def _tamanho_none_usa_o_padrao(cls, valor: object) -> object:
+        if valor is None:
+            raise PydanticUseDefault
+        return valor
 
 
 class OutputCJSGTJDFT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJDFTScraper.cjsg`.
-
-    O parser (``tjdft.parse.cjsg_parse``) dá nome canônico a relator, órgão
-    julgador e datas, e repassa as demais chaves da API via ``extra='allow'``.
-    """
+    """Colunas de :meth:`TJDFTScraper.cjsg`; as chaves da API sem nome canônico saem como vêm (``extra="allow"``)."""
