@@ -428,8 +428,8 @@ def test_so_quem_pede_para_reescrever_a_issue_divide_a_trava_do_relatorio():
     integracao = linhas("integration.yml")
     grupos = [linha for linha in integracao if linha.startswith("group:")]
     assert grupos == [
-        "group: ${{ inputs.atualizar_issue && 'integracao-issue' "
-        "|| format('integracao-relatorio-{0}', github.run_id) }}",
+        ("group: ${{ inputs.atualizar_issue && 'integracao-issue' "
+        "|| format('integracao-relatorio-{0}', github.run_id) }}"),
     ]
     assert (
         "ATUALIZAR_ISSUE: ${{ inputs.atualizar_issue && inputs.tribunal == '' && github.ref == 'refs/heads/main' }}"
