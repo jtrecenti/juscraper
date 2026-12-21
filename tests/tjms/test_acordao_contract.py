@@ -6,7 +6,7 @@ usa; validação dos códigos, erros de rede e colunas exigidas estão em
 tribunal e as linhas reais do cjsg dele (``samples/cjsg/single_page.html``).
 
 O pedido leva ``casChecked=true`` (ver o módulo; a página que o TJMS serve sem
-ele está em ``tests/_esaj/test_capture_getarquivo_cas.py``). O corpo do PDF é
+ele está em ``tests/_esaj/test_capture_getarquivo_nao_pdf.py``). O corpo do PDF é
 :data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF-``. A resposta
 que não é PDF é a página real de reCAPTCHA que a mesma rota devolve no TJAC
 (``tests/tjac/samples/acordao/getarquivo_recaptcha.html``).
