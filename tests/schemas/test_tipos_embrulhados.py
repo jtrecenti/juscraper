@@ -110,14 +110,19 @@ def test_campo_none_usa_o_padrao_tem_default() -> None:
 
 
 def _chaves_cruas(no: object) -> list[str]:
-    """Chaves de restrição do pydantic (``ge``, ``gt``...) que vazaram para o JSON schema, que não as conhece."""
-    if isinstance(no, dict):
-        return [chave for chave in no if chave in {"ge", "gt", "le", "lt"}] + [
-            cru for valor in no.values() for cru in _chaves_cruas(valor)
-        ]
+    """Chaves de restrição do pydantic (``ge``, ``gt``...) que vazaram para o JSON schema, que não as conhece.
+
+    Os filhos de ``properties`` e ``$defs`` são nomes de campo e de modelo, e não chaves de restrição.
+    """
     if isinstance(no, list):
         return [cru for valor in no for cru in _chaves_cruas(valor)]
-    return []
+    if not isinstance(no, dict):
+        return []
+    crus = [chave for chave in no if chave in {"ge", "gt", "le", "lt"}]
+    for chave, valor in no.items():
+        filhos = valor.values() if chave in {"properties", "$defs"} and isinstance(valor, dict) else [valor]
+        crus += [cru for filho in filhos for cru in _chaves_cruas(filho)]
+    return crus
 
 
 def test_json_schema_sem_restricao_crua() -> None:
@@ -129,8 +134,8 @@ def test_json_schema_sem_restricao_crua() -> None:
     for par in schemas_mapeados():
         for modo in ("validation", "serialization"):
             try:
-                propriedades = par.schema.model_json_schema(mode=modo)["properties"]
+                js = par.schema.model_json_schema(mode=modo)
             except PydanticInvalidForJsonSchema:
                 continue
-            crus += [(par.schema.__name__, modo, nome) for nome, js in propriedades.items() if _chaves_cruas(js)]
+            crus += [(par.schema.__name__, modo, cru) for cru in _chaves_cruas(js)]
     assert not crus

@@ -145,7 +145,7 @@ class InputCJSGTRF3(SearchBase, UmaDataSoMixin, RetomadaMixin):
     )
     sistema_interamericano: Annotated[
         InteiroPositivo | str | None,
-        BeforeValidator(_id_numerico_como_int, json_schema_input_type=int | str | None),
+        BeforeValidator(_id_numerico_como_int, json_schema_input_type=InteiroPositivo | str | None),
         AfterValidator(_caso_com_letra_ou_numero),
         Field(
             description=(
