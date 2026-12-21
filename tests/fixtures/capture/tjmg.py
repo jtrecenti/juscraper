@@ -19,7 +19,7 @@ Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
 - ``no_results.html`` — zero-hit scenario.
 - ``erro_ora.html`` — search without a date filter answered with
   ``ORA-20000 ... DRG-10599`` instead of results (seen on 15/11/2026); only
-  saved when the portal answers with that error and HTTP 200 (:func:`eh_erro_ora`).
+  saved when the portal answers with that error and HTTP 200 (:func:`gancho_de_gravacao`).
 - ``muitos_resultados.html`` — a common search with too many hits (11,170;
   1,905 are still listed): the portal answers "Sua pesquisa encontrou muitos
   resultados (N) e não pode ser exibida" instead of results.
@@ -49,6 +49,8 @@ from __future__ import annotations
 
 import logging
 import sys
+from collections.abc import Callable
+from pathlib import Path
 
 import requests
 
@@ -94,13 +96,32 @@ def _classify_search(url: str, scenario: str, counters: dict[str, int]) -> str:
     return f"{scenario}.html"
 
 
-def eh_erro_ora(resposta: requests.Response) -> bool:
-    """Se ``resposta`` é a página que ``erro_ora.html`` guarda: HTTP 200 com o erro do banco (``ORA-20000``).
+def gancho_de_gravacao(
+    dest: Path, state: dict, seen_files: set[str], counters: dict[str, int]
+) -> Callable[..., requests.Response]:
+    """O gancho de resposta da sessão: grava em ``dest`` cada arquivo do cenário em ``state["scenario"]`` uma vez.
 
-    O erro veio com HTTP 200 em 15/11/2026. Em 21/12/2026, a mesma busca sem
-    data respondeu "muitos resultados", com HTTP 200, e o erro não se repetiu.
+    ``erro_ora.html`` só é gravado com HTTP 200 e o erro do banco
+    (``ORA-20000``): o erro veio com HTTP 200 em 15/11/2026; em 21/12/2026, a
+    mesma busca sem data respondeu "muitos resultados", com HTTP 200, e o erro
+    não se repetiu.
     """
-    return resposta.status_code == 200 and b"ORA-20000" in resposta.content
+
+    def hook(resp: requests.Response, *_args: object, **_kwargs: object) -> requests.Response:
+        scenario = state.get("scenario")
+        if scenario is None:
+            return resp
+        method = (resp.request.method or "GET").upper()
+        filename = _classify(resp.url, method, scenario, counters)
+        if filename == "erro_ora.html" and (resp.status_code != 200 or b"ORA-20000" not in resp.content):
+            return resp
+        if filename and filename not in seen_files:
+            dump(dest / filename, resp.content)
+            logger.info("[tjmg/%s] -> %s", scenario, filename)
+            seen_files.add(filename)
+        return resp
+
+    return hook
 
 
 def main() -> None:
@@ -111,22 +132,7 @@ def main() -> None:
     state: dict = {"scenario": None}
     seen_files: set[str] = set()
     counters: dict[str, int] = {}
-
-    def hook(resp, *args, **kwargs):
-        scenario = state.get("scenario")
-        if scenario is None:
-            return resp
-        method = (resp.request.method or "GET").upper()
-        filename = _classify(resp.url, method, scenario, counters)
-        if filename == "erro_ora.html" and not eh_erro_ora(resp):
-            return resp
-        if filename and filename not in seen_files:
-            dump(dest / filename, resp.content)
-            logger.info("[tjmg/%s] -> %s", scenario, filename)
-            seen_files.add(filename)
-        return resp
-
-    scraper.session.hooks["response"].append(hook)
+    scraper.session.hooks["response"].append(gancho_de_gravacao(dest, state, seen_files, counters))
 
     if sys.argv[1:] == ["teto"]:
         # Only the two search pages: the session samples (form, captcha, DWR) stay as they are.

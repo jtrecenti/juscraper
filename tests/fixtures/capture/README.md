@@ -29,7 +29,9 @@ captura levanta e nada é gravado; se vier a outra resposta aceitável (o PDF, a
 pasta, o resultado da busca), avisa e o sample gravado fica como está. O teste
 da captura cobre os quatro casos: grava a página, não grava a outra resposta
 aceitável e para sem gravar sem o marcador ou com status errado
-(`tests/_esaj/test_capture_getarquivo_nao_pdf.py`, `tests/tjsp/test_capture_recusas.py`).
+(`tests/_esaj/test_capture_getarquivo_nao_pdf.py`, `tests/tjsp/test_capture_recusas.py`,
+`tests/comunica_cnj/test_capture_erro_api.py` e, para o `erro_ora.html` do
+gancho de `tjmg.py`, `tests/tjmg/test_capture_erro_ora.py`).
 
 A captura que confere a página com o parser do raspador (a exceção que ele
 levanta, como em `capture_cjpg_sem_campo` ou `tjro.capture_bloqueio`) segue o

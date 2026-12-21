@@ -101,17 +101,19 @@ def capture_erro_api(session: requests.Session, dest: Path) -> None:
     resposta precisa recusar.
 
     Raises:
-        SystemExit: Status diferente de 500, ou HTTP 500 com outro JSON;
-            nada e gravado.
-        ValueError: HTTP 500 sem JSON; nada e gravado.
+        SystemExit: Status diferente de 500, ou HTTP 500 sem o corpo de erro;
+            ``erro_api.json`` nao e gravado.
     """
     params_erro = build_params(pesquisa="resolucao", pagina=150, itens_por_pagina=100)
     response = session.get(BASE_URL, params=params_erro, timeout=60)
-    body = response.json() if response.status_code == 500 else {}
-    if body.get("status") != "error":
+    try:
+        body = response.json() if response.status_code == 500 else None
+    except ValueError:
+        body = None
+    if not isinstance(body, dict) or body.get("status") != "error":
         raise SystemExit(
             f"[comunica_cnj] esperava o corpo de erro com HTTP 500, veio HTTP {response.status_code}: "
-            f"{response.text[:200]!r}; nada foi gravado"
+            f"{response.text[:200]!r}; erro_api.json nao foi gravado"
         )
     dump(dest / "erro_api.json", json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8"))
     logger.info("[comunica_cnj] wrote erro_api.json (HTTP %s)", response.status_code)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -37,20 +38,19 @@ def test_corpo_de_erro_grava_o_sample(dump: MagicMock) -> None:
 
 
 @pytest.mark.parametrize(
-    ("body", "status", "erro"),
+    ("body", "status"),
     [
-        (load_sample_bytes("comunica_cnj", "listar_comunicacoes/no_results.json"), 500, SystemExit),
-        (ERRO, 200, SystemExit),
-        (ERRO, 403, SystemExit),
-        (b"<html>manutencao</html>", 500, json.JSONDecodeError),
+        (load_sample_bytes("comunica_cnj", "listar_comunicacoes/no_results.json"), 500),
+        (b"[]", 500),
+        (b"<html>manutencao</html>", 500),
+        (ERRO, 200),
+        (ERRO, 403),
     ],
-    ids=["sem-marcador", "http-200", "http-403", "nao-json"],
+    ids=["sem-marcador", "json-sem-objeto", "nao-json", "http-200", "http-403"],
 )
 @responses.activate
-def test_outra_resposta_interrompe_sem_gravar(
-    dump: MagicMock, body: bytes, status: int, erro: type[BaseException]
-) -> None:
+def test_outra_resposta_interrompe_sem_gravar(dump: MagicMock, body: bytes, status: int) -> None:
     responses.get(BASE_URL, body=body, status=status, content_type=TIPO)
-    with pytest.raises(erro):
+    with pytest.raises(SystemExit, match=re.escape("erro_api.json nao foi gravado")):
         comunica_cnj.capture_erro_api(requests.Session(), DEST)
     dump.assert_not_called()
