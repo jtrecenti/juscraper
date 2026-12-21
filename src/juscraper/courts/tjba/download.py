@@ -1,12 +1,13 @@
 """Baixa a pesquisa de jurisprudência do TJBA na API GraphQL."""
 
+import functools
 from datetime import date
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.opcoes import Opcao, Opcoes
+from juscraper.utils.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
 from .parse import cjsg_parse
@@ -76,25 +77,13 @@ def _post_graphql(request_fn: RequestFn, payload: dict) -> dict:
     return data
 
 
-def conferir_relatores(inp: InputCJSGTJBA, request_fn: RequestFn) -> InputCJSGTJBA:
-    """Leva cada nome de ``relatores`` ao nome da lista de relatores do portal, antes da busca.
-
-    O GraphQL compara o nome exato: em 20/12/2026, o nome em minúsculas, com
-    acento, com espaço no fim ou cortado devolvia 0 resultados, sem erro. O nome
-    casa com a lista pela regra de :class:`~juscraper.utils.opcoes.Opcoes` (sem
-    diferença de acento, de caixa e de espaços) e vai à busca como a lista o
-    escreve. Custa um pedido, só quando ``relatores`` vem.
-
-    Returns:
-        ``inp`` com ``relatores`` trocado pelos nomes da lista.
+def _ler_relatores(request_fn: RequestFn) -> Opcoes[str]:
+    """A lista de relatores do portal (``findAllRelatores``), com o nome como a lista o escreve em cada opção.
 
     Raises:
-        ValueError: Um nome fora da lista, com os mais parecidos, ou a API
-            responde com ``errors``.
+        ValueError: A API responde com ``errors``.
         PaginaInesperadaError: Uma resposta que não traz a lista dos nomes.
     """
-    if not inp.relatores:
-        return inp
     resposta = _post_graphql(request_fn, {"query": RELATORES_QUERY})
     relatores = (resposta.get("data") or {}).get("findAllRelatores")
     relatores = relatores if isinstance(relatores, list) else []
@@ -107,13 +96,36 @@ def conferir_relatores(inp: InputCJSGTJBA, request_fn: RequestFn) -> InputCJSGTJ
             tribunal="TJBA",
             etapa="lista de relatores",
         )
-    nomes = Opcoes(
+    return Opcoes(
         [Opcao(nome, nome) for nome in dict.fromkeys(lista)],
         rotulo="TJBA cjsg",
         filtro="relatores",
         onde="na lista de relatores do portal",
         dica="O portal compara o nome exato e devolve 0 resultados, sem erro, para nome fora dela.",
-    ).valores(inp.relatores)
+    )
+
+
+def conferir_relatores(inp: InputCJSGTJBA, request_fn: RequestFn, catalogos: CatalogosLidos) -> InputCJSGTJBA:
+    """Leva cada nome de ``relatores`` ao nome da lista de relatores do portal, antes da busca.
+
+    O GraphQL compara o nome exato: em 20/12/2026, o nome em minúsculas, com
+    acento, com espaço no fim ou cortado devolvia 0 resultados, sem erro. O nome
+    casa com a lista pela regra de :class:`~juscraper.utils.opcoes.Opcoes` (sem
+    diferença de acento, de caixa e de espaços) e vai à busca como a lista o
+    escreve. A lista custa um pedido, só quando ``relatores`` vem, e só na
+    primeira busca que a usa: ela fica em ``catalogos``, da instância do raspador.
+
+    Returns:
+        ``inp`` com ``relatores`` trocado pelos nomes da lista.
+
+    Raises:
+        ValueError: Um nome fora da lista, com os mais parecidos, ou a API
+            responde com ``errors``.
+        PaginaInesperadaError: Uma resposta que não traz a lista dos nomes.
+    """
+    if not inp.relatores:
+        return inp
+    nomes = catalogos.ler("relatores", lambda: _ler_relatores(request_fn)).valores(inp.relatores)
     return inp.model_copy(update={"relatores": nomes})
 
 
@@ -179,7 +191,12 @@ _RESPOSTA = RespostaJson(("data", "filter", "itemCount"), ("data", "filter", "de
 
 
 def cjsg_download(
-    inp: InputCJSGTJBA, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
+    inp: InputCJSGTJBA,
+    *,
+    request_fn: RequestFn,
+    sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
+    catalogos: CatalogosLidos | None = None,
 ) -> list:
     """Baixa as páginas da pesquisa, divididas por data de publicação quando a busca passa do teto.
 
@@ -189,6 +206,8 @@ def cjsg_download(
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
+        catalogos: A lista de relatores já lida pela instância do raspador;
+            com ``None``, a lista é lida nesta busca.
 
     Returns:
         As respostas GraphQL, uma por página.
@@ -201,13 +220,14 @@ def cjsg_download(
             página dentro do total vem sem a lista de decisões, sem decisão ou
             com as decisões de outra.
     """
-    inp = conferir_relatores(inp, request_fn)
+    # A lista é lida antes do primeiro pedido da busca, e não antes: a retomada completa não pede nada.
+    conferido = functools.cache(lambda: conferir_relatores(inp, request_fn, catalogos or CatalogosLidos()))
 
     def _fetch_page(page_number: int, inicio: str | None, fim: str | None) -> dict:
         payload = {
             "operationName": "filter",
             "variables": {
-                "decisaoFilter": _build_filter(inp, inicio, fim),
+                "decisaoFilter": _build_filter(conferido(), inicio, fim),
                 "pageNumber": page_number,
                 "itemsPerPage": inp.tamanho_pagina,
             },

@@ -1,6 +1,7 @@
 """Raspador do Tribunal de Justiça de Pernambuco (TJPE)."""
 
 
+import functools
 from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, ClassVar
@@ -11,6 +12,7 @@ import pandas as pd
 from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cposg
+from juscraper.utils.opcoes import CatalogosLidos
 from juscraper.utils.pagination import PastaDeRetomada, tabela_da_retomada
 
 from .._trf.schemas import InputCpopgTRF
@@ -72,6 +74,8 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
             max_renovacoes_falhas_seguidas=max_renovacoes_falhas_seguidas,
         )
         super().__init__("TJPE", sleep_time=sleep_time, download_path=download_path, politica=politica)
+        # As listas de opções lidas do portal ficam nesta instância (``CatalogosLidos``).
+        self._cjsg_download = functools.partial(cjsg_download, catalogos=CatalogosLidos())
 
     # ``sleep_time`` e a pasta de download ficam só na consulta pública: mudados
     # depois da construção (``tjpe.sleep_time = 0``, ``set_download_path``),
@@ -239,7 +243,9 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
         ``relator``, ``classe`` e ``assunto`` seguem a regra dos [filtros pelo
         nome da opção](../api-conventions.qmd#filtros-pelo-nome-da-opcao), na
         lista do formulário, conferida antes da busca: fora dela, a API
-        responderia zero decisões sem erro. Com ``paginas=None`` e
+        responderia zero decisões sem erro. Cada lista é lida na primeira busca
+        que a usa e guardada na instância do raspador, sem validade: para a
+        lista nova, crie outro raspador. Com ``paginas=None`` e
         ``auto_chunk``, a busca que chega ao teto é dividida por data de
         julgamento, a partir de 01/01/1979 sem data inicial; o dia que sozinho
         chega ao teto vem até 10.000 decisões.
