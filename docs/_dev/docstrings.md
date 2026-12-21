@@ -98,7 +98,7 @@ O tipo de cada filtro, na página e na lista manual, é o que o schema aceita, l
 
 Campo que aceita mais do que a anotação declara o tipo aceito no próprio schema, com `json_schema_input_type`, e não numa tabela dos testes: o validador que converte (o `int` que o TJRJ converte em `str`, a lista de códigos do DataJud) declara o tipo de entrada nele mesmo, e a data que o raspador converte de `date`/`datetime` antes do pydantic usa `DataConvertida` (`juscraper.schemas`), que declara `str | date | None`. É o mesmo tipo que o `model_json_schema()` do schema publica.
 
-Na lista manual, `Literal` curto vai por extenso, em aspas duplas: `Literal["ementa", "inteiro_teor"]`. Quando ele não cabe na linha do bullet, escrever o nome do alias definido no módulo do schema ou do scraper, como `BaseCJSGTRF3` no TRF3, e listar os valores na descrição. Valores deprecados não entram no tipo.
+Na lista manual, `Literal` curto vai por extenso, em aspas duplas: `Literal["ementa", "inteiro_teor"]`. Quando ele não cabe na linha do bullet, escrever o nome do alias definido no módulo do schema ou do scraper e listar os valores na descrição. Valores deprecados não entram no tipo.
 
 ## Métodos de download
 
