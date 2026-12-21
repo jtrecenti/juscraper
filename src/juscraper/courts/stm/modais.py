@@ -215,7 +215,7 @@ def baixar_modais(
     consultas, _ = consultar_em_duas_rodadas(
         pedidos,
         consultar,
-        lambda motivo: ConsultaDeModal(None, motivo),
+        lambda _pedido, motivo: ConsultaDeModal(None, motivo),
         sleep_time=sleep_time,
         retomada=retomada,
         tabela_do_item=lambda pedido, consulta: tabela_de_modais([pedido], [consulta]),

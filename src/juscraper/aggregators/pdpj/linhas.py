@@ -118,17 +118,6 @@ def falhas_de_documentos(df: pd.DataFrame) -> list[str]:
     ]
 
 
-def falhas_de_processos(df: pd.DataFrame) -> list[str]:
-    """As entradas do aviso das consultas por processo lidas da tabela, com ou sem a pasta da retomada."""
-    if df.empty:
-        return []
-    return [
-        f"processo {rotulo_da_celula(processo)}: {motivo}"
-        for processo, motivo in zip(df["processo"], df[COLUNA_MOTIVO_FALHA], strict=True)
-        if isinstance(motivo, str)
-    ]
-
-
 def documentos_da_base(base_df: pd.DataFrame) -> pd.DataFrame:
     """Aceita tanto o DataFrame de ``PdpjScraper.documentos`` quanto o de ``PdpjScraper.cpopg``.
 

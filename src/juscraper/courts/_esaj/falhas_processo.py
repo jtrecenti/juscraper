@@ -102,9 +102,8 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
     falhas: dict[str, str] = {}
     tentados: list = []
 
-    def anotar(processo: _Processo) -> _Processo:
-        """Registra o CNJ da vez, consultado, recusado ou pulado pelo encerramento: o laço os percorre na ordem."""
-        id_cnj = ids[len(tentados)]
+    def anotar(id_cnj: object, processo: _Processo) -> _Processo:
+        """Registra o CNJ consultado, recusado ou pulado pelo encerramento."""
         tentados.append(id_cnj)
         if processo.motivo is not None:
             falhas[chave_do_registro(id_cnj)] = processo.motivo
@@ -114,8 +113,8 @@ def baixar_processos(  # noqa: PLR0913 - o lote, o download de um CNJ e a pasta 
         # O laço de itens comum: depois do bloqueio ou do erro de disco, os CNJs seguintes saem sem pedido.
         consultar_em_lote(
             tqdm(ids, desc="Baixando processos"),
-            lambda id_cnj: anotar(_Processo(_baixar_um(id_cnj, baixar, logger))),
-            lambda motivo: anotar(_Processo(motivo)),
+            lambda id_cnj: anotar(id_cnj, _Processo(_baixar_um(id_cnj, baixar, logger))),
+            lambda id_cnj, motivo: anotar(id_cnj, _Processo(motivo)),
             sleep_time=0,
             valido=numero_de_processo_valido,
         )
@@ -207,7 +206,7 @@ def _baixar_na_retomada(  # noqa: PLR0913 - o lote, o download de um CNJ e a pas
         # Sem retomada, o CNJ repetido é baixado e lido uma vez (os arquivos e o registro são por CNJ); aqui também.
         tqdm(_cnjs_unicos(ids), desc="Baixando processos"),
         consultar,
-        _Processo,
+        lambda _id_cnj, motivo: _Processo(motivo),
         # A pausa entre os processos fica no download de cada grau, como sem retomada.
         sleep_time=0,
         retomada=retomada,

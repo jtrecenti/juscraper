@@ -137,7 +137,9 @@ def _consultar_processo(exc: BaseException, _request: pytest.FixtureRequest, _mo
     def consultar(cnj: str) -> _Consulta:
         return _Consulta(*consultar_processo(buscar, cnj, tribunal="TJXX", logger=LOG))
 
-    subiu = sobe_ou(exc, lambda: consultar_em_lote(["1", "2"], consultar, lambda m: _Consulta(None, m), sleep_time=0))
+    subiu = sobe_ou(
+        exc, lambda: consultar_em_lote(["1", "2"], consultar, lambda _cnj, m: _Consulta(None, m), sleep_time=0)
+    )
     return subiu or (LINHA if pedidos == ["1", "2"] else ENCERRA)
 
 

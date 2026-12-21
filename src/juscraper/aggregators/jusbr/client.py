@@ -12,16 +12,16 @@ import requests
 from pydantic import ValidationError
 
 from ...core.auth import validar_jwt
-from ...core.celula import rotulo_da_celula, texto_da_celula
+from ...core.celula import texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
     avisar_falhas,
+    falhas_de_processos,
     motivo_de_varios_pedidos,
     motivo_do_item,
-    recusa_anotada,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -150,15 +150,15 @@ def _tabela_cpopg(linhas: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def _falhas_da_tabela(df: pd.DataFrame, coluna: str) -> list[str]:
-    """As entradas do aviso lidas da tabela da pasta da retomada: a ``coluna`` do processo e o motivo."""
-    if df.empty:
-        return []
-    return [
-        f"processo {rotulo_da_celula(processo)}: {motivo}"
-        for processo, motivo in zip(df[coluna], df[COLUNA_MOTIVO_FALHA], strict=True)
-        if isinstance(motivo, str)
-    ]
+def _anotadas(linhas: list[dict[str, Any]], coluna: str, falhas: list[str]) -> list[dict[str, Any]]:
+    """As ``linhas`` do item sem pedido, que entram também em ``falhas`` como a pasta da retomada as escreve.
+
+    O item sem pedido (o recusado e o que o encerramento deixou) entra no
+    aviso sem a pasta, e na nota do 401 o que veio antes dele: o laço chama
+    ``sem_consulta`` na ordem da entrada.
+    """
+    falhas.extend(falhas_de_processos(pd.DataFrame(linhas), coluna))
+    return linhas
 
 
 def _build_documents_dataframe(rows: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
@@ -449,18 +449,18 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 lambda cnj: LinhasDoItem.das_linhas(self._consultar_cnj(cnj, falhas)),
                 _tabela_cpopg,
                 sleep_time=0,  # o intervalo é por CNJ, em _consultar_cnj
-                sem_consulta=_cnj_sem_pedido,
+                sem_consulta=lambda cnj, motivo: _anotadas(_cnj_sem_pedido(cnj, motivo), "processo", falhas),
                 inp=inp,
                 tribunal="JusBR",
                 metodo="cpopg",
                 ordenar=_tabela_cpopg,
-                valido=recusa_anotada(numero_de_processo_valido, falhas),
+                valido=numero_de_processo_valido,
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_CPOPG)
             raise
         if inp.retomada is not None:
-            falhas = _falhas_da_tabela(df, "processo")
+            falhas = falhas_de_processos(df, "processo")
         avisar_falhas(falhas, "JusbrScraper.cpopg", _DESCRICAO_FALHAS_CPOPG)
         return df
 
@@ -795,7 +795,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 baixar,
                 _build_documents_dataframe,
                 sleep_time=0,  # o intervalo é por documento, em _process_single_document
-                sem_consulta=lambda grupo, motivo: _documentos_sem_pedido(grupo, motivo, max_docs_per_process),
+                sem_consulta=lambda grupo, motivo: _anotadas(
+                    _documentos_sem_pedido(grupo, motivo, max_docs_per_process), "numero_processo", falhas
+                ),
                 inp=inp,
                 tribunal="JusBR",
                 metodo="download_documents",
@@ -806,6 +808,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_DOCUMENTOS)
             raise
         if inp.retomada is not None:
-            falhas = _falhas_da_tabela(df, "numero_processo")
+            falhas = falhas_de_processos(df, "numero_processo")
         avisar_falhas(falhas, "JusbrScraper.download_documents", _DESCRICAO_FALHAS_DOCUMENTOS)
         return df

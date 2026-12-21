@@ -331,7 +331,7 @@ class TRFConsultaScraper(HTTPScraper):
             tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} cpopg"),
             lambda cnj: self._consultar(cnj, pecas_dir),
             # A renovação que falha nas peças encerra o lote numa linha lida, sem motivo.
-            lambda motivo: _Consulta(None, motivo or MOTIVO_RESPOSTA_INESPERADA, [], []),
+            lambda _cnj, motivo: _Consulta(None, motivo or MOTIVO_RESPOSTA_INESPERADA, [], []),
             sleep_time=self.sleep_time,
             encerrar=self._sessao_recusada_sempre,
             retomada=retomada,

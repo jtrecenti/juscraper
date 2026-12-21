@@ -147,7 +147,7 @@ class PJeAPIScraper(HTTPScraper):
         return consultar_em_lote(
             tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} {endpoint}"),
             lambda cnj: self._consultar(cnj, app, pecas_dir),
-            lambda motivo: _Consulta(None, motivo, [], []),
+            lambda _cnj, motivo: _Consulta(None, motivo, [], []),
             sleep_time=self.sleep_time,
             retomada=retomada,
             tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),

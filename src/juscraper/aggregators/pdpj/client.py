@@ -27,9 +27,10 @@ from ...core.failures import (
     anotar_falhas_anteriores,
     avisar_falhas,
     e_status,
+    falha_de_processo,
+    falhas_de_processos,
     motivo_de_varios_pedidos,
     motivo_do_item,
-    recusa_anotada,
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -67,7 +68,6 @@ from .linhas import (
     colunas_download,
     documentos_da_base,
     falhas_de_documentos,
-    falhas_de_processos,
     linha_cpopg_vazia,
     linha_documentos,
     linha_processo,
@@ -290,27 +290,35 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Com ``inp.retomada``, as linhas de cada processo vão para a pasta, e
         o aviso sai das linhas, com ou sem a pasta. O número inválido sai
         ``entrada_invalida`` no laço comum, sem pedido nem espera, e entra na
-        nota no lugar dele (``recusa_anotada``).
+        nota no lugar dele: o laço chama ``sem_consulta`` na ordem da entrada.
         """
         cnjs = [cnj_da_entrada(c) for c in inp.id_cnj]
         falhas: list[str] = []
+
+        def sem_consulta(cnj: str, motivo: str | None) -> list[dict[str, Any]]:
+            if motivo is not None:
+                falhas.append(falha_de_processo(cnj, motivo))
+            return [{**linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}]
+
         try:
             df = coletar_linhas_por_item(
                 cnjs,
                 lambda cnj: self._consultar_processo(cnj, buscar, montar, linha_falha, falhas),
                 lambda linhas: ordenar_colunas(linhas, colunas),
                 sleep_time=self.sleep_time,
-                sem_consulta=lambda cnj, motivo: [{**linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}],
+                sem_consulta=sem_consulta,
                 inp=inp,
                 tribunal="PDPJ",
                 metodo=origem.rsplit(".", 1)[-1],
                 ordenar=lambda lida: na_ordem_das_colunas(lida, colunas),
-                valido=recusa_anotada(numero_de_processo_valido, falhas),
+                valido=numero_de_processo_valido,
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_CONSULTA)
             raise
-        avisar_falhas(falhas_de_processos(df), origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO)
+        avisar_falhas(
+            falhas_de_processos(df, "processo"), origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO
+        )
         return df
 
     @staticmethod
@@ -346,7 +354,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             motivo = motivo_do_item(exc)
             if e_status(exc, STATUS_SEM_REGISTRO):
                 motivo = MOTIVO_NAO_ENCONTRADO
-        falhas.append(f"processo {cnj}: {motivo}")
+        falhas.append(falha_de_processo(cnj, motivo))
         # O motivo do bloqueio no item encerra o lote (MOTIVOS_QUE_ENCERRAM).
         return LinhasDoItem([{**linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo)
 
@@ -819,14 +827,17 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             """Os documentos do processo que o encerramento do lote deixou sem pedido, com o motivo.
 
             Como em :meth:`_download_process_documents`, o documento sem id não
-            sai nem ocupa uma vaga do limite.
+            sai nem ocupa uma vaga do limite. Eles entram no aviso como a pasta
+            da retomada os escreve (:func:`falhas_de_documentos`).
             """
             linhas = [
                 {**{str(coluna): valor for coluna, valor in linha.items()}, COLUNA_MOTIVO_FALHA: motivo}
                 for linha in grupo[1].to_dict("records")
                 if texto_da_celula(linha.get("id_documento"))
             ]
-            return linhas if max_docs_per_process is None else linhas[:max_docs_per_process]
+            linhas = linhas if max_docs_per_process is None else linhas[:max_docs_per_process]
+            falhas.extend(falhas_de_documentos(pd.DataFrame(linhas)))
+            return linhas
 
         try:
             df = coletar_linhas_por_item(
