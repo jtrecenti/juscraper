@@ -72,7 +72,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -186,7 +186,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Raspador do TRF1: consulta pública do PJe (1º e 2º grau).</p>
-<p><code>cpopg</code> consulta o 1º grau com o <code>requests</code>. <code>cposg</code> consulta o 2º grau com TLS de navegador e exige o extra <code>juscraper[tls]</code>.</p>
+<p>Só o <code>cposg</code> exige o extra <code>juscraper[tls]</code>.</p>
 <p>Perfis HTTP ajustáveis com <code>politica=</code>: <code>"api"</code> (busca e detalhe, timeout de leitura de 60 s) e <code>"documento"</code> (PDF das peças, timeout de leitura de 120 s), sem nova tentativa em timeout ou erro de conexão.</p>
 <section id="attributes" class="level2">
 <h2 class="anchored" data-anchor-id="attributes">Attributes</h2>
@@ -241,7 +241,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.courts.trf1.client.TRF1Scraper.cposg_parse">cposg_parse</a></td>
-<td>Transforma a saída de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg_download"><code>cposg_download</code></a> num DataFrame, uma linha por CNJ.</td>
+<td>Transforma a saída de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg_download"><code>cposg_download</code></a> num DataFrame, como <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_parse"><code>cpopg_parse</code></a>.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.courts.trf1.client.TRF1Scraper.set_download_path">set_download_path</a></td>
@@ -284,19 +284,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>download_pecas</td>
 <td><code>bool</code></td>
-<td>Se <code>True</code>, baixa o PDF de cada documento listado no processo, logo depois dos dados do processo; o PDF que já está em <code>diretorio</code> não é pedido de novo. Só por nome. Default <code>False</code>.</td>
+<td>Baixa o PDF de cada documento do processo, logo depois dos dados; o PDF que já está em <code>diretorio</code> não é pedido de novo.</td>
 <td><code>False</code></td>
 </tr>
 <tr class="odd">
 <td>diretorio</td>
 <td><code>str</code> | <code>Path</code> | None</td>
-<td>Onde gravar as peças, em <code>&lt;diretorio&gt;/&lt;cnj&gt;/&lt;id&gt;.pdf</code>. Quando omitido, usa <code>download_path</code> do construtor. Só tem efeito com <code>download_pecas=True</code>.</td>
+<td>Onde gravar as peças, em <code>&lt;diretorio&gt;/&lt;cnj&gt;/&lt;id&gt;.pdf</code>; omitido, usa <code>download_path</code> do construtor.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Só o argumento abaixo; nome desconhecido levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada CNJ vai para ela assim que consultado, e repetir a chamada com os mesmos CNJs e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro, também numa peça (e aí só as peças que faltam); a tabela devolvida é a da pasta. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td>Filtros de <code>InputCpopgTRF1</code> (<a href="../filtros.html#InputCpopgTRF1">TRF1</a>) e de <code>InputCpopgTRF3</code> (<a href="../filtros.html#InputCpopgTRF3">TRF3</a>).</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -316,7 +316,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com uma linha por CNJ e as colunas <code>id_cnj</code>, <code>processo</code>, <code>classe</code>, <code>assunto</code>, <code>data_distribuicao</code> (<code>DD/MM/AAAA</code>), <code>orgao_julgador</code>, <code>orgao_julgador_colegiado</code>, <code>jurisdicao</code>, <code>endereco_orgao</code>, <code>polo_ativo</code>, <code>polo_passivo</code>, <code>outros_interessados</code>, <code>movimentacoes</code>, <code>documentos</code> e <code>motivo_falha</code>. Com <code>download_pecas=True</code>, ganha <code>pecas</code>, a lista de caminhos gravados, e <code>pecas_falhas</code>, as peças que não puderam ser baixadas, cada uma como <code>{"id": &lt;id da peça&gt;, "motivo_falha": &lt;motivo&gt;}</code>; as falhas de peça saem num <code>UserWarning</code> próprio ao fim e não mudam <code>motivo_falha</code> do processo, salvo o bloqueio anti-bot (abaixo). <code>motivo_falha</code> é <code>None</code> quando a consulta respondeu, inclusive para o CNJ que a consulta pública não devolve (inexistente ou em segredo de justiça), que sai como linha só com <code>id_cnj</code>. Quando a consulta de um CNJ falha, a linha sai só com <code>id_cnj</code> e o motivo, no vocabulário de <code>juscraper.core.failures.MOTIVOS_FALHA</code> (erro HTTP ou de rede na busca ou em <code>/dados</code> depois das tentativas; <code>resposta_inesperada</code> para resposta fora do formato esperado), e o lote segue. As falhas entram num único <code>UserWarning</code> ao fim (<code>BloqueioAntiBotWarning</code> quando há bloqueio anti-bot). Um bloqueio anti-bot vale para a sessão inteira: o lote para no CNJ bloqueado, sem novos pedidos, e ele e os seguintes saem com <code>bloqueio_anti_bot</code>. As linhas anteriores são preservadas, com as peças já gravadas. O processo bloqueado nas peças sai com os dados lidos, as peças já gravadas e <code>bloqueio_anti_bot</code>; a bloqueada e as seguintes entram em <code>pecas_falhas</code>. Aguarde alguns minutos ou troque de IP e peça de novo só as linhas com <code>motivo_falha</code>. Um erro ao gravar uma peça (disco cheio, sem permissão) para as peças daquele processo do mesmo jeito, com <code>erro_de_gravacao</code>, e o lote segue.</td>
+<td>Uma linha por CNJ, com <code>id_cnj</code>, <code>processo</code>, <code>classe</code>, <code>assunto</code>, <code>data_distribuicao</code> (<code>DD/MM/AAAA</code>), <code>orgao_julgador</code>, <code>orgao_julgador_colegiado</code>, <code>jurisdicao</code>, <code>endereco_orgao</code>, <code>polo_ativo</code>, <code>polo_passivo</code>, <code>outros_interessados</code>, <code>movimentacoes</code>, <code>documentos</code> e <code>motivo_falha</code>; com <code>download_pecas=True</code>, também <code>pecas</code> (caminhos gravados) e <code>pecas_falhas</code> (<code>{"id", "motivo_falha"}</code> das que faltam). <code>motivo_falha</code> é <code>None</code> quando a consulta respondeu, mesmo para o CNJ ausente ou em segredo de justiça (linha só com <code>id_cnj</code>). As falhas saem num <code>UserWarning</code> ao fim. O bloqueio anti-bot e o erro ao gravar uma peça encerram o lote, sem novos pedidos.</td>
 </tr>
 </tbody>
 </table>
@@ -334,29 +334,28 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>TypeError</code></td>
-<td>Kwarg desconhecido.</td>
+<td><code>ExtraAusenteError</code></td>
+<td>A instalação exige TLS de navegador e o extra <code>juscraper[tls]</code> não está instalado.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="avisos" class="level4 doc-section doc-section-avisos">
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
-<p><code>UserWarning</code>: <code>diretorio</code> sem <code>download_pecas=True</code>. A consulta segue, sem as peças.</p>
+<p><code>UserWarning</code>: <code>diretorio</code> sem <code>download_pecas=True</code>.</p>
 </section>
 <section id="exemplo" class="level4 doc-section doc-section-exemplo">
 <h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo">Exemplo</h4>
 <div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> trf1 <span class="op">=</span> jus.scraper(<span class="st">"trf1"</span>)</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> trf1.cpopg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> trf <span class="op">=</span> jus.scraper(<span class="st">"trf1"</span>)  <span class="co"># ou "trf3"</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> trf.cpopg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 </section>
 <section id="juscraper.courts.trf1.client.TRF1Scraper.cpopg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf1.client.TRF1Scraper.cpopg_download">cpopg_download</h3>
 <div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.cpopg_download(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa os envelopes JSON de 1º grau de cada CNJ, sem parsear.</p>
-<p>Aceita os argumentos de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a>, mas não baixa peças: <code>download_pecas=True</code> ou um <code>diretorio</code> levantam <code>TypeError</code>. Devolve uma lista alinhada à entrada: um dicionário por processo (chaves <code>busca</code>, <code>dados</code> e uma por recurso paginado) ou <code>None</code> para o CNJ que a consulta pública não devolveu ou cuja consulta falhou. As falhas entram num único <code>UserWarning</code> ao fim; <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a> traz o motivo de cada uma em <code>motivo_falha</code>. Um bloqueio anti-bot encerra o lote, e os CNJs restantes saem <code>None</code>.</p>
-<p>Com <code>retomada</code>, cada CNJ vai para a pasta como a linha de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a> (com <code>motivo_falha</code>), e o retorno é a pasta, que <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_parse"><code>cpopg_parse</code></a> lê.</p>
+<p>Aceita os argumentos de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a>, menos <code>download_pecas</code> e <code>diretorio</code>, que levantam <code>TypeError</code>.</p>
 <section id="returns-1" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-1">Returns</h4>
 <table class="caption-top table">
@@ -371,7 +370,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None] | <code>str</code></td>
-<td>Lista alinhada à entrada, com o dicionário de envelopes JSON de cada processo ou <code>None</code>; com <code>retomada</code>, a pasta.</td>
+<td>Lista alinhada à entrada, com um dicionário por processo (chaves <code>busca</code>, <code>dados</code> e uma por recurso paginado) ou <code>None</code> para o CNJ ausente ou cuja consulta falhou; com <code>retomada</code>, a pasta.</td>
 </tr>
 </tbody>
 </table>
@@ -381,7 +380,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf1.client.TRF1Scraper.cpopg_parse">cpopg_parse</h3>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.cpopg_parse(brutos, id_cnj_list<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Transforma a saída de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download"><code>cpopg_download</code></a> num DataFrame, uma linha por CNJ.</p>
-<p>Sem a coluna <code>motivo_falha</code>: um <code>None</code> vindo de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download"><code>cpopg_download</code></a> pode ser processo ausente ou consulta que falhou, e só <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a> sabe qual. O bruto que o parser recusa vira linha só com <code>id_cnj</code> e entra num <code>UserWarning</code>. A pasta de <code>retomada</code> sai como em <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a>, com <code>motivo_falha</code>.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -397,38 +395,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>brutos</td>
 <td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None] | <code>PastaDeRetomada</code></td>
-<td>Lista devolvida por <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download"><code>cpopg_download</code></a>, com um dicionário de envelopes JSON ou <code>None</code> por CNJ (entradas <code>None</code> viram linha só com <code>id_cnj</code>), ou a pasta de <code>retomada</code>.</td>
+<td>Lista devolvida por <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download"><code>cpopg_download</code></a> ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>id_cnj_list</td>
 <td><code>list</code>[<code>str</code>] | None</td>
-<td>CNJs na mesma ordem de <code>brutos</code>; obrigatório com a lista, dispensado com a pasta.</td>
+<td>CNJs na mesma ordem de <code>brutos</code>; dispensado com a pasta.</td>
 <td><code>None</code></td>
-</tr>
-</tbody>
-</table>
-</section>
-<section id="raises-1" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th>Name</th>
-<th>Type</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td></td>
-<td><code>TypeError</code></td>
-<td>Item de <code>brutos</code> que não é dicionário nem <code>None</code> (o HTML do portal antigo, por exemplo), ou lista sem <code>id_cnj_list</code>.</td>
-</tr>
-<tr class="even">
-<td></td>
-<td><code>ValueError</code></td>
-<td><code>brutos</code> e <code>id_cnj_list</code> de tamanhos diferentes.</td>
 </tr>
 </tbody>
 </table>
@@ -447,7 +421,31 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por CNJ, com as colunas de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a>, exceto <code>motivo_falha</code> (que vem com a pasta).</td>
+<td>As colunas de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a>; <code>motivo_falha</code> só com a pasta, porque um <code>None</code> da lista pode ser processo ausente ou consulta que falhou.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-1" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Item que não é dicionário nem <code>None</code>, ou lista sem <code>id_cnj_list</code>.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ValueError</code></td>
+<td><code>brutos</code> e <code>id_cnj_list</code> de tamanhos diferentes.</td>
 </tr>
 </tbody>
 </table>
@@ -463,8 +461,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Consulta processos de 2º grau na consulta pública do PJe.</p>
-<p>O CNJ do recurso costuma ser o mesmo do processo de origem; a consulta de 2º grau devolve o recurso (apelação, agravo, remessa) que tramita no tribunal com esse número. Se a busca devolver mais de um processo com o número pedido, só o primeiro é consultado, e o logger <code>juscraper.&lt;sigla&gt;</code> (<code>juscraper.trf1</code>, <code>juscraper.trf3</code>) avisa quantos a busca devolveu; nas consultas observadas a busca devolveu no máximo um.</p>
-<p>No TRF1 e no TRF3, exige o extra <code>juscraper[tls]</code>: a API de 2º grau só responde a clientes com TLS de navegador (Cloudflare no TRF1, Akamai no TRF3).</p>
+<p>O CNJ do recurso costuma ser o do processo de origem. Se a busca devolver mais de um processo com o número, só o primeiro é consultado, com aviso no logger <code>juscraper.&lt;sigla&gt;</code>.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
 <table class="caption-top table">
@@ -486,19 +483,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>download_pecas</td>
 <td><code>bool</code></td>
-<td>Se <code>True</code>, baixa o PDF de cada documento listado no processo, logo depois dos dados do processo; o PDF que já está em <code>diretorio</code> não é pedido de novo. Só por nome. Default <code>False</code>.</td>
+<td>Como em <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a>.</td>
 <td><code>False</code></td>
 </tr>
 <tr class="odd">
 <td>diretorio</td>
 <td><code>str</code> | <code>Path</code> | None</td>
-<td>Onde gravar as peças, em <code>&lt;diretorio&gt;/&lt;cnj&gt;/&lt;id&gt;.pdf</code>. Quando omitido, usa <code>download_path</code> do construtor. Só tem efeito com <code>download_pecas=True</code>.</td>
+<td>Como em <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Só o argumento abaixo; nome desconhecido levanta <code>TypeError</code>. * <code>retomada</code> (str | Path | None): Pasta da coleta retomável. Cada CNJ vai para ela assim que consultado, e repetir a chamada com os mesmos CNJs e a mesma pasta consulta só os que faltam ou que falharam por motivo passageiro, também numa peça (e aí só as peças que faltam); a tabela devolvida é a da pasta. Detalhes em <code>docs/api-conventions.qmd</code>, “Resumable collection”.</td>
+<td>Filtros de <code>InputCposgTRF1</code> (<a href="../filtros.html#InputCposgTRF1">TRF1</a>) e de <code>InputCposgTRF3</code> (<a href="../filtros.html#InputCposgTRF3">TRF3</a>).</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -518,7 +515,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com as mesmas colunas e o mesmo tratamento de falhas de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a>. No 2º grau, <code>orgao_julgador_colegiado</code> traz a turma, e o CNJ sem recurso no 2º grau sai como linha só com <code>id_cnj</code> e <code>motivo_falha</code> <code>None</code>.</td>
+<td>As colunas de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code>cpopg</code></a>, com a turma em <code>orgao_julgador_colegiado</code>. O CNJ sem recurso no 2º grau sai como linha só com <code>id_cnj</code>, com <code>motivo_falha</code> <code>None</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -536,33 +533,28 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>TypeError</code></td>
-<td>Kwarg desconhecido.</td>
-</tr>
-<tr class="even">
-<td></td>
 <td><code>ExtraAusenteError</code></td>
-<td>O extra <code>juscraper[tls]</code> (<code>curl_cffi</code>) não está instalado (subclasse de <code>ImportError</code>).</td>
+<td>A instalação exige TLS de navegador e o extra <code>juscraper[tls]</code> não está instalado.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="avisos-1" class="level4 doc-section doc-section-avisos">
 <h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos-1">Avisos</h4>
-<p><code>UserWarning</code>: <code>diretorio</code> sem <code>download_pecas=True</code>. A consulta segue, sem as peças.</p>
+<p><code>UserWarning</code>: <code>diretorio</code> sem <code>download_pecas=True</code>.</p>
 </section>
 <section id="exemplo-1" class="level4 doc-section doc-section-exemplo">
 <h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-1">Exemplo</h4>
 <div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> trf1 <span class="op">=</span> jus.scraper(<span class="st">"trf1"</span>)</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> trf1.cposg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> trf <span class="op">=</span> jus.scraper(<span class="st">"trf1"</span>)  <span class="co"># ou "trf3"</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> trf.cposg(<span class="st">"0000000-00.0000.0.00.0000"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 </section>
 <section id="juscraper.courts.trf1.client.TRF1Scraper.cposg_download" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf1.client.TRF1Scraper.cposg_download">cposg_download</h3>
 <div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.cposg_download(id_cnj, <span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.</p>
-<p>Mesmo retorno e mesmos avisos de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download"><code>cpopg_download</code></a>, consultando a aplicação de 2º grau. Os argumentos são os de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg"><code>cposg</code></a>, mas não baixa peças: <code>download_pecas=True</code> ou um <code>diretorio</code> levantam <code>TypeError</code>.</p>
+<p>Como <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download"><code>cpopg_download</code></a>, com os argumentos de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg"><code>cposg</code></a>.</p>
 <section id="returns-4" class="level4 doc-section doc-section-returns">
 <h4 class="doc-section doc-section-returns anchored" data-anchor-id="returns-4">Returns</h4>
 <table class="caption-top table">
@@ -586,8 +578,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.courts.trf1.client.TRF1Scraper.cposg_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.courts.trf1.client.TRF1Scraper.cposg_parse">cposg_parse</h3>
 <div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>courts.trf1.client.TRF1Scraper.cposg_parse(brutos, id_cnj_list<span class="op">=</span><span class="va">None</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Transforma a saída de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg_download"><code>cposg_download</code></a> num DataFrame, uma linha por CNJ.</p>
-<p>Como <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_parse"><code>cpopg_parse</code></a>, sem a coluna <code>motivo_falha</code> (que vem com a pasta).</p>
+<p>Transforma a saída de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg_download"><code>cposg_download</code></a> num DataFrame, como <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg_parse"><code>cpopg_parse</code></a>.</p>
 <section id="parameters-3" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
 <table class="caption-top table">
@@ -603,13 +594,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>brutos</td>
 <td><code>list</code>[<code>dict</code>[<code>str</code>, <code>Any</code>] | None] | <code>PastaDeRetomada</code></td>
-<td>Lista devolvida por <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg_download"><code>cposg_download</code></a>, com um dicionário de envelopes JSON ou <code>None</code> por CNJ, ou a pasta de <code>retomada</code>.</td>
+<td>Lista devolvida por <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg_download"><code>cposg_download</code></a> ou a pasta de <code>retomada</code>.</td>
 <td><em>required</em></td>
 </tr>
 <tr class="even">
 <td>id_cnj_list</td>
 <td><code>list</code>[<code>str</code>] | None</td>
-<td>CNJs na mesma ordem de <code>brutos</code>; obrigatório com a lista, dispensado com a pasta.</td>
+<td>CNJs na mesma ordem de <code>brutos</code>; dispensado com a pasta.</td>
 <td><code>None</code></td>
 </tr>
 </tbody>
@@ -629,31 +620,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por CNJ, com as colunas de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg"><code>cposg</code></a>, exceto <code>motivo_falha</code>.</td>
-</tr>
-</tbody>
-</table>
-</section>
-<section id="raises-3" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-3">Raises</h4>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th>Name</th>
-<th>Type</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td></td>
-<td><code>TypeError</code></td>
-<td>Item de <code>brutos</code> que não é dicionário nem <code>None</code>, ou lista sem <code>id_cnj_list</code>.</td>
-</tr>
-<tr class="even">
-<td></td>
-<td><code>ValueError</code></td>
-<td><code>brutos</code> e <code>id_cnj_list</code> de tamanhos diferentes.</td>
+<td>As colunas de <a href="../reference/courts.trf1.client.TRF1Scraper.html#juscraper.courts.trf1.client.TRF1Scraper.cposg"><code>cposg</code></a>; <code>motivo_falha</code> só com a pasta.</td>
 </tr>
 </tbody>
 </table>

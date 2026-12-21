@@ -40,7 +40,7 @@ ul.task-list li input[type="checkbox"] {
 <link href="site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="site_libs/bootstrap/bootstrap-8fa9f3d7cc066d1ca1a785931619bc1a.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -966,16 +966,16 @@ ul.task-list li input[type="checkbox"] {
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
 <li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>base</code> (<code>Literal["acordaos", "turmas_recursais", "monocraticas", "monocraticas_turmas_recursais"]</code>, padrão <code>'acordaos'</code>).</li>
-<li><code>numero_processo</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>orgao_julgador</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>ementa</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>indexacao</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>numero_classe</code> (<code>str | None</code>, padrão <code>None</code>).</li>
-<li><code>sistema_interamericano</code> (<code>int | str | None</code>, padrão <code>None</code>).</li>
-<li><code>legislacao</code> (<code>str | None</code>, padrão <code>None</code>).</li>
+<li><code>base</code> (<code>Literal["acordaos", "turmas_recursais", "monocraticas", "monocraticas_turmas_recursais"]</code>, padrão <code>'acordaos'</code>). <code>acordaos</code> (acórdãos do TRF3), <code>turmas_recursais</code> (acórdãos das Turmas Recursais dos JEFs), <code>monocraticas</code> (decisões monocráticas do TRF3) ou <code>monocraticas_turmas_recursais</code> (decisões monocráticas das Turmas Recursais).</li>
+<li><code>numero_processo</code> (<code>str | None</code>, padrão <code>None</code>). Com ou sem máscara.</li>
+<li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>). Nome do relator ou do relator para o acórdão, como no formulário (<code>NERY JUNIOR</code>); o portal casa nomes parciais.</li>
+<li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>). Classe como no formulário, com a sigla (<code>AI - AGRAVO DE INSTRUMENTO</code>).</li>
+<li><code>orgao_julgador</code> (<code>str | None</code>, padrão <code>None</code>). Rótulo da opção (<code>3ª Turma</code>) ou nome indexado (<code>TERCEIRA TURMA</code>), sem diferença de acento, caixa e espaços; o valor da coluna <code>orgao_julgador</code> do resultado também serve. A busca manda o rótulo e o nome indexado, como o navegador, e traz os documentos gravados com qualquer dos dois. Rótulo de mais de uma opção (<code>5ª Turma</code> nos acórdãos) levanta <code>ValueError</code>; texto que não casa com nenhuma opção vai como está. Não existe nas bases de monocráticas.</li>
+<li><code>ementa</code> (<code>str | None</code>, padrão <code>None</code>). Texto pesquisado só na ementa. Não existe nas bases de monocráticas.</li>
+<li><code>indexacao</code> (<code>str | None</code>, padrão <code>None</code>). Texto pesquisado na indexação (“Objeto do Processo” nas Turmas Recursais). Não existe nas bases de monocráticas.</li>
+<li><code>numero_classe</code> (<code>str | None</code>, padrão <code>None</code>). Número do processo dentro da classe (<code>1708075</code> em <code>Ap - APELAÇÃO CÍVEL - 1708075</code>, nos acórdãos antigos). Só na base <code>acordaos</code>.</li>
+<li><code>sistema_interamericano</code> (<code>int | str | None</code>, padrão <code>None</code>). Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (<code>Gomes Lund</code>), que tem de casar com uma só opção, senão <code>ValueError</code> com as opções. Nome sem letra nem dígito levanta <code>ValidationError</code> antes de qualquer pedido. Só na base <code>acordaos</code>.</li>
+<li><code>legislacao</code> (<code>str | None</code>, padrão <code>None</code>). Texto pesquisado nas referências legislativas (<code>LEI-8080</code>, <code>LEI PELÉ FED LEI 9615 1998</code>). Só na base <code>acordaos</code>.</li>
 <li><code>tamanho_pagina</code> (<code>Literal[10, 30, 50]</code>, padrão <code>10</code>).</li>
 </ul>
 </section>
