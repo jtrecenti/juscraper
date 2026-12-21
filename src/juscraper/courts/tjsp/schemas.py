@@ -90,7 +90,14 @@ class _FonteDaBusca(BaseModel):
     NUMERO_NO_EPROC: ClassVar[str]
     """O campo do número do processo, que basta ao eproc como critério."""
 
-    fonte: Fonte = Field(default="esaj", exclude=True)
+    fonte: Fonte = Field(
+        default="esaj",
+        exclude=True,
+        description="Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que "
+        'estiver nos dois. Com ``"eproc"`` ou ``"ambos"``, o filtro que só o eSAJ entende (os ids de '
+        "``listar_*`` e ``ementa``) levanta ``ValidationError`` antes de qualquer pedido, e também a busca sem "
+        "``pesquisa``, número nem data de julgamento.",
+    )
 
     @model_validator(mode="after")
     def _filtros_da_fonte(self) -> Self:
@@ -118,17 +125,11 @@ class _FonteDaBusca(BaseModel):
 
 # pylint: disable-next=too-many-ancestors - filtros por mixins, das duas fontes
 class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _FonteDaBusca):
-    """Accepted input for TJSP ``cjsg``. Unknown kwargs raise via ``extra='forbid'``.
-
-    Herda filtro de data de julgamento via :class:`InputCJSGEsajBase`.
-    TJSP **nao** suporta ``data_publicacao_*``.
+    """Entrada aceita pelo ``cjsg`` do TJSP: a do eSAJ e a do eproc, sem ``data_publicacao_*``.
 
     ``numero_recurso`` vai em ``dados.nuProcOrigem``, como no resto da
-    familia eSAJ, e filtra pelo numero do recurso (a coluna ``processo``),
-    nao pelo de 1o grau (conferido ao vivo em 27/11/2026).
-
-    ``classe``/``assunto``/``comarca``/``orgao_julgador`` e os demais
-    filtros do formulario vem de :class:`InputCJSGEsajBase`.
+    família eSAJ, e filtra pelo número do recurso (a coluna ``processo``),
+    não pelo de 1º grau (conferido ao vivo em 27/11/2026).
     """
 
     ENDPOINT_TJSP: ClassVar[str] = "CJSG"
@@ -137,7 +138,11 @@ class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _Fon
     )
     NUMERO_NO_EPROC: ClassVar[str] = "numero_recurso"
 
-    baixar_sg: bool = True
+    numero_recurso: str | None = Field(
+        default=None,
+        description="Número do recurso (a coluna ``processo``), com ou sem máscara. No eproc, vai em "
+        "``txtProcesso``, em que o recurso guarda o número do processo de origem.",
+    )
 
 
 class OutputCJSGTJSP(OutputCJSGEsajBase, OutputCJSGEprocTJSP):
@@ -163,12 +168,17 @@ class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
 
 # pylint: disable-next=too-many-ancestors - filtros por mixins, das duas fontes
 class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDaBusca):
-    """Accepted input for TJSP ``cjpg``: o :class:`InputCJPGEsaj`, com ``pesquisa`` até 120 caracteres e ``fonte``."""
+    """Entrada do ``cjpg`` do TJSP: o :class:`InputCJPGEsaj`, com ``pesquisa`` até 120 caracteres e ``fonte``."""
 
     ENDPOINT_TJSP: ClassVar[str] = "CJPG"
     FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ("classe", "assunto", "vara", "relator")
 
     NUMERO_NO_EPROC: ClassVar[str] = "id_processo"
+
+    id_processo: str | None = Field(
+        default=None,
+        description="Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em ``txtProcesso``.",
+    )
 
     def _exigir_criterio(self) -> None:
         """A recusa do portal do eSAJ sem campo; só no eproc, a de :class:`_FonteDaBusca`."""
