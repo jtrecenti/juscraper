@@ -68,6 +68,7 @@ from .linhas import (
     Conteudos,
     colunas_download,
     documentos_da_base,
+    documentos_sem_pedido,
     falhas_do_download,
     linha_cpopg_vazia,
     linha_documentos,
@@ -821,19 +822,6 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             # O motivo fica em cada linha; o do bloqueio vai também para o item e encerra o lote.
             return LinhasDoItem.das_linhas(linhas)
 
-        def sem_consulta(grupo: tuple[object, pd.DataFrame], motivo: str | None) -> list[dict[str, Any]]:
-            """Os documentos do processo que o encerramento do lote deixou sem pedido, com o motivo.
-
-            Como em :meth:`_download_process_documents`, o documento sem id não
-            sai nem ocupa uma vaga do limite.
-            """
-            linhas = [
-                {**{str(coluna): valor for coluna, valor in linha.items()}, COLUNA_MOTIVO_FALHA: motivo}
-                for linha in grupo[1].to_dict("records")
-                if texto_da_celula(linha.get("id_documento"))
-            ]
-            return linhas if max_docs_per_process is None else linhas[:max_docs_per_process]
-
         try:
             df = coletar_linhas_por_item(
                 # O processo lido como na identidade (impressao_das_linhas): a tabela de CSV, com ``NaN`` no
@@ -842,7 +830,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 baixar,
                 lambda linhas: tabela(linhas, colunas),
                 sleep_time=0,  # o intervalo é por documento, em _download_document
-                sem_consulta=sem_consulta,
+                sem_consulta=partial(
+                    documentos_sem_pedido, max_docs_per_process=max_docs_per_process, conteudos=conteudos
+                ),
                 inp=inp,
                 tribunal="PDPJ",
                 metodo="download_documents",

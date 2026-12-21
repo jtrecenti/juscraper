@@ -110,6 +110,24 @@ def falhas_do_download(linhas: pd.DataFrame | Sequence[Mapping[str, Any]]) -> li
     return falhas_de_documentos(linhas, _processo_do_documento, lambda linha: linha.get("id_documento"))
 
 
+def documentos_sem_pedido(
+    grupo: tuple[object, pd.DataFrame], motivo: str | None, *, max_docs_per_process: int | None, conteudos: Conteudos,
+) -> list[dict[str, Any]]:
+    """Os documentos do processo que o encerramento do lote deixou sem pedido, com o motivo.
+
+    Como em ``PdpjScraper._download_process_documents``, o documento sem id
+    não sai nem ocupa uma vaga do limite, e o sem arquivo, que não seria
+    pedido, sai sem motivo.
+    """
+    registros = [{str(c): valor for c, valor in linha.items()} for linha in grupo[1].to_dict("records")]
+    linhas = [
+        linha_sem_conteudo(linha, conteudos) if sem_arquivo(linha) else {**linha, COLUNA_MOTIVO_FALHA: motivo}
+        for linha in registros
+        if texto_da_celula(linha.get("id_documento"))
+    ]
+    return linhas if max_docs_per_process is None else linhas[:max_docs_per_process]
+
+
 def documentos_da_base(base_df: pd.DataFrame) -> pd.DataFrame:
     """Aceita tanto o DataFrame de ``PdpjScraper.documentos`` quanto o de ``PdpjScraper.cpopg``.
 

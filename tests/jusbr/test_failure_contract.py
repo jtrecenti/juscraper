@@ -756,6 +756,42 @@ def test_documento_sem_uuid_nao_sai_do_processo_sem_pedido_nem_ocupa_o_limite():
 
 
 @responses.activate
+def test_limite_do_processo_sem_pedido_conta_os_documentos_baixados_antes_na_tabela():
+    """O processo que volta depois do bloqueio, em outra linha, não passa do limite que já usou antes dele."""
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), body="texto")
+    responses.add(responses.GET, _texto_url(UUID_TEXT_2, cnj=CNJ_2), body=WafChallengeError("JusBR", LIST_URL))
+    uuid_3 = "44444444-4444-4444-4444-444444444444"
+    base = pd.concat([
+        _base_df([_doc(UUID_TEXT_1)]),
+        _base_df([_doc(UUID_TEXT_2, cnj=CNJ_2)], cnj=CNJ_2),
+        _base_df([_doc(uuid_3)]),
+    ])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        df = _scraper().download_documents(base, max_docs_per_process=1)
+
+    assert df["idDocumento"].tolist() == [UUID_TEXT_1, UUID_TEXT_2]
+    assert uuid_3 not in " ".join(avisos_de_falha(avisos))
+
+
+@responses.activate
+def test_peca_sem_arquivo_deixada_sem_pedido_sai_sem_motivo_e_fora_do_aviso():
+    """Como no processo consultado, a peça sem ``arquivo``, que não seria pedida, não leva o motivo do bloqueio."""
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), body=WafChallengeError("JusBR", _texto_url(UUID_TEXT_1)))
+    sem_arquivo = _doc(UUID_BIN_1, cnj=CNJ_2)
+    del sem_arquivo["arquivo"]
+    base = pd.concat([_base_df([_doc(UUID_TEXT_1)]), _base_df([_doc(UUID_TEXT_2, cnj=CNJ_2), sem_arquivo], cnj=CNJ_2)])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        df = _scraper().download_documents(base)
+
+    assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot", None]
+    texto = " ".join(avisos_de_falha(avisos))
+    assert f"processo {CNJ_2}, documento {UUID_TEXT_2}: bloqueio_anti_bot" in texto
+    assert UUID_BIN_1 not in texto
+
+
+@responses.activate
 def test_aviso_do_download_documents_com_retomada_tem_o_documento_lido_da_pasta(tmp_path):
     """O documento que falhou, lido da pasta da retomada, entra no aviso com o uuid do pedido que falhou."""
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404)

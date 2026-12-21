@@ -155,7 +155,7 @@ def _falhas_do_download(linhas: pd.DataFrame | Sequence[Mapping[str, Any]]) -> l
 
 
 def _processo_da_linha(row: pd.Series) -> str | None:
-    """O ``numeroProcesso`` limpo de uma linha de ``download_documents``, a chave do limite por processo."""
+    """O ``numeroProcesso`` limpo de uma linha de ``download_documents``, que junta as linhas seguidas do processo."""
     numero_processo = texto_da_celula(row.get('numeroProcesso'))
     return clean_cnj(numero_processo) if numero_processo else None
 
@@ -212,26 +212,66 @@ def _linha_documento(document_metadata: dict[str, Any], numero_processo: str, co
     }
 
 
+def _documentos_da_linha(
+    index: Hashable, row: pd.Series, max_docs_per_process: int | None, baixados: dict[str, int],
+) -> tuple[str, list[dict[str, Any]]]:
+    """O ``numeroProcesso`` e os documentos que o download tira da linha, somados em ``baixados``.
+
+    É a escolha do processo consultado e do que o encerramento do lote deixou
+    sem pedido, para as linhas dos dois serem as mesmas: a linha sem
+    ``numeroProcesso`` ou sem ``detalhes`` não dá documento; o documento sem
+    uuid é pulado e não ocupa vaga; ``max_docs_per_process`` vale para o
+    processo em toda a tabela (``baixados``, pelo número limpo).
+    """
+    numero_processo = texto_da_celula(row.get('numeroProcesso'))
+    if not numero_processo:
+        logger.warning(
+            "Linha %s (CNJ: %s) sem 'numeroProcesso' para download de documentos", index, row.get('processo'),
+        )
+        return '', []
+    detalhes = row.get('detalhes')
+    if not isinstance(detalhes, dict):
+        logger.warning(
+            "Campo 'detalhes' não é um dicionário para o processo %s (linha %s). Tipo: %s. Pulando documentos.",
+            numero_processo, index, type(detalhes).__name__,
+        )
+        return numero_processo, []
+    documentos: list[dict[str, Any]] = []
+    for metadado in _iter_document_metadata(detalhes, numero_processo):
+        if _uuid_do_documento(metadado):
+            documentos.append(metadado)
+        else:
+            logger.warning(
+                "Documento sem UUID extraível em hrefTexto nem hrefBinario para o processo %s. Metadados: %s",
+                numero_processo, str(metadado)[:200],
+            )
+    chave = clean_cnj(numero_processo)
+    if max_docs_per_process is not None and len(documentos) > max_docs_per_process - baixados.get(chave, 0):
+        logger.info("Limite de %d documentos atingido para o processo %s.", max_docs_per_process, numero_processo)
+        documentos = documentos[:max(0, max_docs_per_process - baixados.get(chave, 0))]
+    baixados[chave] = baixados.get(chave, 0) + len(documentos)
+    return numero_processo, documentos
+
+
 def _documentos_sem_pedido(
-    grupo: list[tuple[Hashable, pd.Series]], motivo: str | None, max_docs_per_process: int | None,
+    grupo: list[tuple[Hashable, pd.Series]],
+    motivo: str | None,
+    max_docs_per_process: int | None,
+    baixados: dict[str, int],
 ) -> list[dict[str, Any]]:
     """As linhas dos documentos do processo que o encerramento do lote deixou sem pedido, com o motivo.
 
-    Como em :meth:`JusbrScraper._download_process_documents`, o documento sem
-    uuid não sai nem ocupa uma vaga do limite, que vale para o processo.
+    Os documentos são os do processo consultado (:func:`_documentos_da_linha`);
+    a peça sem ``arquivo``, que não seria pedida, sai sem motivo, como nele.
     """
     linhas: list[dict[str, Any]] = []
-    for _, row in grupo:
-        numero_processo = texto_da_celula(row.get('numeroProcesso'))
-        detalhes = row.get('detalhes')
-        if not numero_processo or not isinstance(detalhes, dict):
-            continue
+    for index, row in grupo:
+        numero_processo, documentos = _documentos_da_linha(index, row, max_docs_per_process, baixados)
         linhas += [
-            _linha_documento(meta, numero_processo, (*_SEM_CONTEUDO[:3], motivo))
-            for meta in _iter_document_metadata(detalhes, numero_processo)
-            if _uuid_do_documento(meta)
+            _linha_documento(meta, numero_processo, (*_SEM_CONTEUDO[:3], motivo if meta.get('arquivo') else None))
+            for meta in documentos
         ]
-    return linhas[:max_docs_per_process]
+    return linhas
 
 
 def _tentar(buscar: Callable[[], Any], descricao: str, falhas: list[str]) -> tuple[Any, str | None]:
@@ -598,18 +638,10 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         document_metadata: dict[str, Any],
         numero_processo: str,
         falhas: list[str],
-    ) -> dict[str, Any] | None:
-        """Processa uma metadata já validada e produz no máximo uma linha."""
+    ) -> dict[str, Any]:
+        """A linha de um documento com uuid (:func:`_documentos_da_linha`), com os conteúdos baixados."""
         text_uuid = _extract_document_uuid(document_metadata.get('hrefTexto'))
         binary_uuid = _extract_document_uuid(document_metadata.get('hrefBinario'))
-        if not text_uuid and not binary_uuid:
-            logger.warning(
-                "Documento sem UUID extraível em hrefTexto nem hrefBinario "
-                "para o processo %s. Metadados: %s",
-                numero_processo, str(document_metadata)[:200]
-            )
-            return None
-
         logger.debug(
             "[JUSBR DEBUG] doc_meta para processo %s: %r",
             numero_processo, document_metadata,
@@ -647,57 +679,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             )
 
         return _linha_documento(document_metadata, numero_processo, conteudos)
-
-    def _download_process_documents(
-        self,
-        index: Hashable,
-        row: pd.Series,
-        max_docs_per_process: int | None,
-        already_downloaded: int,
-        falhas: list[str],
-    ) -> list[dict[str, Any]]:
-        """Baixa as linhas válidas de um único processo do DataFrame de entrada."""
-        numero_processo = texto_da_celula(row.get('numeroProcesso'))
-        processo_pesquisado = row.get('processo')
-        if not numero_processo:
-            logger.warning(
-                "Linha %s (CNJ: %s) sem 'numeroProcesso' para download de documentos",
-                index, processo_pesquisado,
-            )
-            return []
-
-        if max_docs_per_process is not None and already_downloaded >= max_docs_per_process:
-            logger.info(
-                "Limite de %d documentos atingido para o processo %s.",
-                max_docs_per_process, numero_processo,
-            )
-            return []
-
-        detalhes = row.get('detalhes')
-        if not isinstance(detalhes, dict):
-            logger.warning(
-                "Campo 'detalhes' não é um dicionário para o processo %s "
-                "(linha %s). Tipo: %s. Pulando documentos.",
-                numero_processo, index, type(detalhes).__name__,
-            )
-            return []
-
-        document_rows: list[dict[str, Any]] = []
-        for document_metadata in _iter_document_metadata(detalhes, numero_processo):
-            if (
-                max_docs_per_process is not None
-                and already_downloaded + len(document_rows) >= max_docs_per_process
-            ):
-                logger.info(
-                    "Limite de %d documentos atingido para o processo %s.",
-                    max_docs_per_process, numero_processo,
-                )
-                break
-            document_row = self._process_single_document(document_metadata, numero_processo, falhas)
-            if document_row is None:
-                continue
-            document_rows.append(document_row)
-        return document_rows
 
     def download_documents(
         self,
@@ -784,7 +765,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         if not self.token:
             raise RuntimeError(_MENSAGEM_SEM_AUTH)
 
-        downloaded_by_process: dict[str, int] = {}
+        baixados: dict[str, int] = {}
         logger.info("Iniciando download de documentos para %d processos...", len(base_df))
 
         falhas: list[str] = []
@@ -793,18 +774,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             """As linhas seguidas de um processo: o item da retomada, com o limite somado entre elas."""
             linhas: list[dict[str, Any]] = []
             for index, row in grupo:
-                process_key = _processo_da_linha(row)
-                already_downloaded = downloaded_by_process.get(process_key, 0) if process_key else 0
-                document_rows = self._download_process_documents(
-                    index,
-                    row,
-                    max_docs_per_process,
-                    already_downloaded,
-                    falhas,
-                )
-                linhas.extend(document_rows)
-                if process_key:
-                    downloaded_by_process[process_key] = already_downloaded + len(document_rows)
+                numero_processo, documentos = _documentos_da_linha(index, row, max_docs_per_process, baixados)
+                linhas += [self._process_single_document(meta, numero_processo, falhas) for meta in documentos]
             return LinhasDoItem.das_linhas(linhas)
 
         try:
@@ -813,7 +784,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 baixar,
                 _build_documents_dataframe,
                 sleep_time=0,  # o intervalo é por documento, em _process_single_document
-                sem_consulta=lambda grupo, motivo: _documentos_sem_pedido(grupo, motivo, max_docs_per_process),
+                sem_consulta=lambda grupo, motivo: _documentos_sem_pedido(
+                    grupo, motivo, max_docs_per_process, baixados
+                ),
                 inp=inp,
                 tribunal="JusBR",
                 metodo="download_documents",
