@@ -173,7 +173,8 @@ class STMScraper(HTTPScraper):
             Uma linha por documento, do julgamento mais recente ao mais antigo.
                 ``url_inteiro_teor`` vai para :meth:`baixar_inteiro_teor`, e
                 ``modais`` lista os modais do acórdão, que :meth:`baixar_modais`
-                baixa.
+                baixa. Busca sem resultados devolve o DataFrame vazio com as
+                mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -345,7 +346,8 @@ class STMScraper(HTTPScraper):
         :meth:`cjsg`, só os modais da coluna ``modais``; com ids, todos os
         ``tipos``, e os que o acórdão não tem saem ``nao_encontrado``. A
         resposta sem texto é pedida de novo numa segunda rodada; o modal que
-        continua sem texto sai com ``vazio=True``, num aviso à parte. O bloqueio
+        continua só com espaços ou tags sai com ``vazio=True``, num aviso à
+        parte, e o que continua sem corpo, ``nao_encontrado``. O bloqueio
         do WAF encerra o lote, e os modais seguintes saem ``bloqueio_anti_bot``.
 
         Args:
@@ -368,7 +370,10 @@ class STMScraper(HTTPScraper):
         Returns:
             Uma linha por acórdão e modal, na ordem da entrada, com ``texto``
                 (sem HTML, um item por linha), ``html``, ``vazio`` e
-                ``motivo_falha``. As falhas saem num ``UserWarning`` ao fim.
+                ``motivo_falha``: ``nao_encontrado``, ``entrada_invalida``,
+                ``resposta_inesperada``, ``bloqueio_anti_bot`` ou um motivo de rede
+                de :data:`~juscraper.core.failures.MOTIVOS_FALHA`. As falhas saem
+                num ``UserWarning`` ao fim.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -430,7 +435,8 @@ class STMScraper(HTTPScraper):
                 ``feitos_relacionados`` em listas, e o rótulo novo da capa em
                 ``outros_campos``. ``id_processo`` (processos em papel) vai para
                 :meth:`movimentacoes`. O mesmo número aparece em classes e
-                órgãos diferentes: a chave é ``processo``, ``classe`` e ``orgao``.
+                órgãos diferentes: a chave é ``processo``, ``classe`` e ``orgao``. Busca
+                sem resultados devolve o DataFrame vazio com as mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -597,7 +603,8 @@ class STMScraper(HTTPScraper):
         Returns:
             Uma linha por sessão; ``id_sessao`` vai para :meth:`pautas`,
                 ``hora_inicio`` é nula na sessão que não começou, e as chaves do
-                eproc sem coluna própria vão para ``outros_campos``.
+                eproc sem coluna própria vão para ``outros_campos``. Busca sem
+                resultados devolve o DataFrame vazio com as mesmas colunas.
 
         Examples: Exemplo
             >>> import juscraper as jus

@@ -114,8 +114,9 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
-            **kwargs: Os de :meth:`cpopg`, menos ``download_pecas`` e
-                ``diretorio``, que levantam ``TypeError``.
+            **kwargs: Só ``retomada``, como em :meth:`cpopg`;
+                ``download_pecas=True``, ``diretorio`` ou nome desconhecido
+                levantam ``TypeError``.
 
         Returns:
             O HTML de cada CNJ, na ordem da entrada; ``None`` quando a consulta
@@ -242,13 +243,15 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
         sem erro. Com ``paginas=None`` e ``auto_chunk``, a busca que chega ao
         teto é dividida por data de julgamento, a partir de 01/01/1979 sem
         data inicial; o dia que sozinho chega ao teto vem até 10.000 decisões.
+        Com ``auto_chunk=False``, a coleta para no teto, com aviso.
 
         Raises:
             TypeError: Filtro desconhecido.
             ValueError: Página além da 100, ou ``relator``, ``classe`` ou
                 ``assunto`` fora da lista do formulário ou ambíguo nela.
             ValidationError: Filtro inválido, ``pesquisa`` com mais de 100
-                caracteres, ou busca sem ``pesquisa`` nem filtro.
+                caracteres, ou busca sem ``pesquisa``, ``relator``, ``classe``,
+                ``assunto`` nem data de julgamento.
             PaginaInesperadaError: Página sem ``X-Total-Count`` ou, dentro do
                 total, vazia, incompleta ou repetida.
             ColetaParcialError: Falha depois de outra página baixada, também na

@@ -103,6 +103,7 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         Raises:
             ValueError: Página "muitos resultados".
             TJMGBuscaSemListaError: Página com erro de busca ou com a busca categorizada.
+            BuscaRecusadaError: Página com a recusa do formulário ("Informe o(a) ...").
         """
         return tabela_da_retomada(raw_pages, _cjsg_parse, tribunal="TJMG", metodo="cjsg")
 
@@ -259,7 +260,9 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
             página de resultado fora do formato, com a contagem e os três
             primeiros números. Com o captcha falhando em 3 páginas seguidas, o
             lote para, as páginas seguintes saem ``captcha_esgotado`` e o aviso
-            diz quantas ficaram sem consulta.
+            diz quantas ficaram sem consulta. O HTTP 401 que persiste depois do
+            captcha aceito conta como falha de captcha; a falha de rede na imagem
+            ou na validação do captcha conta como falha de rede e não para o lote.
 
         Examples: Exemplo
             >>> import juscraper as jus
