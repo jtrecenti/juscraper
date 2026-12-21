@@ -629,8 +629,8 @@ class TestColetaParcial:
         with pytest.raises(ConnectionError, match="página 3") as erro:
             _baixar_com([1, 2, 3], 3, falhas={3}, ler_parcial=ler_quebrado)
         assert erro.value.__notes__ == [
-            "As 2 página(s) baixadas antes não puderam ser lidas (TypeError('item inesperado')); "
-            "essas 2 página(s) não entram no resultado."
+            ("As 2 página(s) baixadas antes não puderam ser lidas (TypeError('item inesperado')); "
+            "essas 2 página(s) não entram no resultado.")
         ]
 
     def test_nota_do_erro_da_pagina_entra_na_mensagem(self):

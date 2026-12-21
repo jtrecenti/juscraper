@@ -35,9 +35,9 @@ URL = "https://example.test/consulta"
 def test_mensagem_padrao_descreve_o_403():
     erro = BotChallengeBlockedError("TRF3", URL, reference="18.abc")
     assert erro.args == (
-        f"TRF3 bloqueou a requisição (HTTP 403) em {URL}. Provavelmente foi o bot manager (Akamai) "
+        (f"TRF3 bloqueou a requisição (HTTP 403) em {URL}. Provavelmente foi o bot manager (Akamai) "
         "limitando o seu IP — aguarde alguns minutos antes de tentar de novo ou troque de IP "
-        "(VPN, hotspot). Reference: 18.abc.",
+        "(VPN, hotspot). Reference: 18.abc."),
     )
 
 

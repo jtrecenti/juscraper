@@ -142,10 +142,10 @@ def test_busca_acima_do_teto_e_dividida_ate_caber_e_devolve_tudo():
 
     # Um aviso só, na primeira divisão, com o tamanho da coleta e a dica de retomada, sem nota do portal.
     assert [str(aviso.message) for aviso in avisos] == [
-        "TJXX: a busca tem 25 resultados, e o portal só entrega os 6 primeiros. Ela será dividida por "
+        ("TJXX: a busca tem 25 resultados, e o portal só entrega os 6 primeiros. Ela será dividida por "
         "data_julgamento e baixada inteira, em cerca de 13 requisições. Para baixar só até o teto, passe "
         "auto_chunk=False. Com retomada=<pasta>, a coleta interrompida continua na chamada repetida com a mesma "
-        "pasta, sem pedir de novo as páginas recebidas."
+        "pasta, sem pedir de novo as páginas recebidas.")
     ]
 
     # Da janela mais recente para a mais antiga, e dentro de cada uma na ordem do portal.
@@ -195,11 +195,11 @@ def test_contagem_que_para_acima_do_teto_divide_e_diz_pelo_menos_so_quando_parou
         paginas = baixar_dividindo_por_data(_busca(portal, nota_da_divisao=nota), None, None)
 
     assert [str(aviso.message) for aviso in avisos] == [
-        "TJXX: a busca tem pelo menos 20 resultados, e o portal só entrega os 6 primeiros. Ela será dividida por "
+        ("TJXX: a busca tem pelo menos 20 resultados, e o portal só entrega os 6 primeiros. Ela será dividida por "
         "data_julgamento e baixada inteira, em pelo menos 10 requisições. A contagem parou e não diz o total: um "
         "termo amplo pode render o teto em cada dia do intervalo, numa coleta muito longa. Para baixar só até o "
         "teto, passe auto_chunk=False. O portal bloqueia o IP. Com retomada=<pasta>, a coleta interrompida continua "
-        "na chamada repetida com a mesma pasta, sem pedir de novo as páginas recebidas."
+        "na chamada repetida com a mesma pasta, sem pedir de novo as páginas recebidas.")
     ]
     assert _ids(paginas) == list(reversed(range(25)))
 
@@ -350,16 +350,16 @@ def test_sem_lista_acima_do_teto_o_dia_cheio_fica_de_fora_com_avisos():
         paginas = baixar_dividindo_por_data(replace(_busca(portal), lista_acima_do_teto=False), None, None)
 
     assert [str(aviso.message) for aviso in avisos] == [
-        "TJXX: a busca tem 13 resultados, e o portal não lista a busca com mais de 6. Ela será dividida por "
+        ("TJXX: a busca tem 13 resultados, e o portal não lista a busca com mais de 6. Ela será dividida por "
         "data_julgamento e baixada inteira, em cerca de 7 requisições. Para não dividir, restrinja a busca; com "
         "auto_chunk=False, a busca acima do teto levanta. Com retomada=<pasta>, a coleta interrompida continua na "
-        "chamada repetida com a mesma pasta, sem pedir de novo as páginas recebidas.",
-        f"TJXX: em 1 dia, os resultados passam de 6, o máximo com que o portal lista uma busca: {cheio} (9). "
+        "chamada repetida com a mesma pasta, sem pedir de novo as páginas recebidas."),
+        (f"TJXX: em 1 dia, os resultados passam de 6, o máximo com que o portal lista uma busca: {cheio} (9). "
         "Nenhum resultado desse dia foi baixado: ficaram de fora 9 resultados. Restrinja a busca por outro filtro "
-        "para alcançá-los.",
-        "TJXX: a busca informou 13 resultados, e as janelas de data_julgamento somaram 4. A diferença não foi "
+        "para alcançá-los."),
+        ("TJXX: a busca informou 13 resultados, e as janelas de data_julgamento somaram 4. A diferença não foi "
         "baixada: é registro sem essa data, com data fora do intervalo dividido, ou que saiu do índice do portal "
-        "durante a coleta.",
+        "durante a coleta."),
     ]
     assert _ids(paginas) == [3, 2, 1, 0]
     assert [pedido for pedido in portal.pedidos if pedido[:2] == (cheio, cheio)] == [(cheio, cheio, 1)]
