@@ -81,11 +81,15 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido.
             ValueError: Página além do teto de 10.000 resultados, antes da
-                requisição, ou erro na resposta da API GraphQL.
+                requisição; nome de ``relatores`` fora da lista de relatores do
+                portal, com os mais parecidos, antes da busca; ou erro na
+                resposta da API GraphQL.
             InvalidJSONResponseError: Resposta sem JSON (corpo vazio ou HTML)
                 depois das tentativas do perfil ``"cjsg"``, ou JSON que não é objeto.
-            PaginaInesperadaError: Primeira página sem ``itemCount``, ou página
-                dentro do total vazia ou com as decisões de outra.
+            PaginaInesperadaError: Lista de relatores do portal que não vem,
+                lida antes da busca com ``relatores``; primeira página sem
+                ``itemCount``; ou página dentro do total vazia ou com as
+                decisões de outra.
             ColetaParcialError: Falha depois de outra página baixada, também na
                 divisão por data; ``.resultado`` traz o que foi baixado, e a
                 mensagem, o intervalo ou as páginas que faltam.
