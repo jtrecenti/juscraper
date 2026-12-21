@@ -114,9 +114,7 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
-            **kwargs: Só ``retomada``, como em :meth:`cpopg`;
-                ``download_pecas=True``, ``diretorio`` ou nome desconhecido
-                levantam ``TypeError``.
+            **kwargs: Só ``retomada``, como em :meth:`cpopg`.
 
         Returns:
             O HTML de cada CNJ, na ordem da entrada; ``None`` quando a consulta
@@ -172,7 +170,7 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
             download_pecas: Se ``True``, baixa também as peças públicas (HTML
                 do visualizador do PJe).
             diretorio: Pasta das peças, em ``<diretorio>/<cnj>/<id>.html``;
-                ``None`` usa ``download_path``. Só vale com ``download_pecas=True``.
+                ``None`` usa ``download_path``.
             **kwargs: [Filtros](../filtros.qmd#InputCpopgTRF) de :class:`InputCpopgTRF`.
 
         Returns:
@@ -239,8 +237,8 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJPE) de :class:`InputCJSGTJPE`.
 
         ``relator``, ``classe`` e ``assunto`` são conferidos na lista do
-        formulário antes da busca: fora dela, a API responderia zero decisões
-        sem erro. Com ``paginas=None`` e ``auto_chunk``, a busca que chega ao
+        formulário antes da busca, sem diferença de caixa, acento e espaços:
+        fora dela, a API responderia zero decisões sem erro. Com ``paginas=None`` e ``auto_chunk``, a busca que chega ao
         teto é dividida por data de julgamento, a partir de 01/01/1979 sem
         data inicial; o dia que sozinho chega ao teto vem até 10.000 decisões.
         Com ``auto_chunk=False``, a coleta para no teto, com aviso.

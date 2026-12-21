@@ -147,10 +147,9 @@ class STMScraper(HTTPScraper):
                 exata e os curingas ``*`` e ``?``.
             paginas: Páginas 1-based, de 100 documentos; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGSTM) de :class:`InputCJSGSTM`.
-
-        ``classe``, ``relator``, ``relator_acordao``, ``revisor`` e ``assunto``
-        são os filtros "Filtrar por" do portal e casam com o valor exato que ele
-        exibe, em maiúsculas.
+                Os de "Filtrar por" (``classe``, ``relator``, ``relator_acordao``,
+                ``revisor`` e ``assunto``) casam com o valor exato que o portal
+                exibe, em maiúsculas.
 
         Com filtro de data, a busca vai pela pesquisa avançada, a única que
         filtra por intervalo: ela procura ``pesquisa`` como expressão exata no
@@ -161,7 +160,7 @@ class STMScraper(HTTPScraper):
 
         Raises:
             TypeError: Filtro desconhecido.
-            ValidationError: Filtro inválido, como ``buscar_em`` fora das três opções.
+            ValidationError: Filtro inválido.
             ValueError: Data inválida ou início depois do fim; com filtro de data,
                 ``pesquisa`` com aspas no meio ou barra invertida; em
                 ``buscar_em="numero"``, algo além do número; página sem o
@@ -255,8 +254,7 @@ class STMScraper(HTTPScraper):
         Args:
             url_inteiro_teor: A coluna ``url_inteiro_teor`` do :meth:`cjsg`: o
                 visualizador do eproc, nos acórdãos recentes, ou o PDF em
-                ``www2.stm.jus.br``, nos antigos (o endereço que o portal
-                publica sem a barra antes do arquivo é pedido com ela).
+                ``www2.stm.jus.br``, nos antigos.
             diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
                 PDF vai para ``<diretorio>/inteiro_teor/<nome>.pdf``, com o
                 ``uuid`` do eproc ou, em ``www2``, ano, classe e arquivo
@@ -303,12 +301,12 @@ class STMScraper(HTTPScraper):
             diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
                 que baixada, e repetir a chamada pede só as que faltam ou que
-                falharam por motivo passageiro. A pasta de outra tabela levanta
-                ``PastaRecusadaError``.
+                falharam por motivo passageiro.
 
         Raises:
             pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
                 ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
 
         Returns:
             As linhas da entrada com ``caminho_inteiro_teor`` (``None`` na
@@ -423,7 +421,7 @@ class STMScraper(HTTPScraper):
 
         Raises:
             TypeError: Filtro desconhecido.
-            ValidationError: Filtro inválido, como ``meio`` fora das duas opções.
+            ValidationError: Filtro inválido.
             ValueError: Página sem o contador nem o aviso de busca vazia, vazia
                 dentro do total, incompleta ou repetida
                 (:class:`~juscraper.core.exceptions.PaginaInesperadaError`).
@@ -505,7 +503,8 @@ class STMScraper(HTTPScraper):
         O portal responde vazio ao processo sem movimentação e à falha
         passageira. Por isso o lote dá uma segunda rodada, depois de uma pausa,
         com o que veio vazio ou falhou por motivo passageiro; o que continua
-        vazio sai com ``vazio=True``, num aviso à parte.
+        vazio vai para um aviso à parte. O bloqueio do WAF encerra o lote, e os
+        processos seguintes saem ``bloqueio_anti_bot``.
 
         Args:
             id_processo: Um id ou uma coleção deles, como a coluna
@@ -518,8 +517,7 @@ class STMScraper(HTTPScraper):
             TypeError: Argumento desconhecido, ou ``id_processo`` que não é id
                 nem coleção (a tabela inteira, um dicionário, bytes).
             ColetaParcialError: Com ``retomada``, bloqueio do WAF; repetir a
-                chamada pede os processos que faltam. Sem ``retomada``, os
-                processos seguintes saem ``bloqueio_anti_bot``.
+                chamada pede os processos que faltam.
 
         Returns:
             Uma linha por movimentação; ``ordem`` 1 é a mais recente. O processo

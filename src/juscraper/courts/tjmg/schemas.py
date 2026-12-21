@@ -28,13 +28,7 @@ DIGITOS_TJMG = (17, 20)
 
 
 class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJMG.
-
-    Sem ``pesquisa``, ``orgao_julgador`` nem ``relator``, levanta ``ValidationError``
-    antes do captcha: o formulário exige um deles, e as datas não bastam. Os
-    nomes de ``orgao_julgador``, ``relator``, ``classe`` e ``assunto`` viram os
-    códigos das opções do formulário no download.
-    """
+    """Filtros do ``cjsg`` do TJMG; o download troca os nomes pelos códigos do formulário."""
 
     pesquisar_por: Literal["ementa", "acordao"] = Field(
         default="ementa", description="``acordao`` busca no inteiro teor."
@@ -45,13 +39,12 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     tamanho_pagina: Literal[10, 20, 50] = 10
     orgao_julgador: NomeOuLista = Field(
         default=None,
-        description="Nome como no formulário, como ``1ª CÂMARA CÍVEL``; a lista traz os de qualquer um. "
-        "Basta sem ``pesquisa``. A tabela não traz o órgão.",
+        description="Nome como no formulário, como ``1ª CÂMARA CÍVEL``; a lista traz os de qualquer um.",
     )
     relator: NomeOuLista = Field(
         default=None,
         description="Nome como no formulário ou na coluna ``relator``, com ou sem ``Des.(a)``, como "
-        "``Newton Teixeira Carvalho``; sem ``(JD Convocado)``, traz também a opção com ele. Basta sem ``pesquisa``.",
+        "``Newton Teixeira Carvalho``; sem ``(JD Convocado)``, traz também a opção com ele.",
     )
     classe: NomeOuLista = Field(
         default=None, description="Nome como no formulário e na coluna ``tipo_ato``, como ``Apelação Cível``."
@@ -59,7 +52,7 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     assunto: NomeOuLista = Field(
         default=None,
         description="Caminho como no formulário, como ``CIVIL > Responsabilidade Civil > Indenização por Dano "
-        "Moral``, ou só o último nível, se ele não se repete. A tabela não traz o assunto.",
+        "Moral``, ou só o último nível, se ele não se repete.",
     )
 
     @model_validator(mode="after")
@@ -94,11 +87,7 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
 
 
 class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):
-    """Entrada do ``cposg`` do TJMG: CNJ ou número TJMG (17 dígitos), solto ou numa coleção.
-
-    O número solto inválido levanta ``ValidationError``; na coleção, vira a
-    linha ``entrada_invalida``, sem pedido.
-    """
+    """Entrada de :meth:`TJMGScraper.cposg`."""
 
     id_cnj: Annotated[
         list[Any],

@@ -30,17 +30,7 @@ TIPOS_MODAL: tuple[TipoModal, ...] = ("referencia_legislativa", "notas", "thesau
 
 
 class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
-    """Filtros aceitos por ``STMScraper.cjsg`` / ``cjsg_download``.
-
-    ``buscar_em`` é o seletor da caixa de busca do portal. Os demais filtros são
-    os da coluna "Filtrar por" e casam com o valor exato que o portal exibe,
-    em maiúsculas (``"APELAÇÃO"``, ``"CARLOS VUYK DE AQUINO"``).
-
-    O portal filtra datas por intervalo só na pesquisa avançada. Com
-    ``data_julgamento_*`` ou ``data_publicacao_*``, a busca vai por ela, que
-    procura ``pesquisa`` como expressão exata, sem os operadores da busca
-    simples, e aceita ``pesquisa`` vazia.
-    """
+    """Filtros de :meth:`STMScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
@@ -219,14 +209,7 @@ class OutputBaixarModaisSTM(BaseModel):
 
 
 class InputListarProcessosSTM(SearchBase, RetomadaMixin):
-    """Filtros aceitos por ``STMScraper.listar_processos`` / ``listar_processos_download``.
-
-    ``pesquisa`` é o número do processo, completo ou parcial; vazia, lista o
-    que os filtros selecionam (sem filtro, o portal inteiro). Os filtros são
-    os da coluna "Filtrar por" da aba de processos e casam com o valor exato
-    que o portal exibe, em maiúsculas (``"AUDITORIA DA 5ª CJM"``,
-    ``"ARQUIVADO"``).
-    """
+    """Filtros de :meth:`STMScraper.listar_processos`."""
 
     meio: Literal["ELETRÔNICO", "FÍSICO"] | None = None
     cjm: str | None = Field(

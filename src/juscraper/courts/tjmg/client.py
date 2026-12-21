@@ -117,12 +117,9 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Páginas 1-based; ``None`` baixa todas. O portal não lista a
-                busca com mais de 5.000 resultados ("muitos resultados"): com
-                ``None``, ela é dividida por data de julgamento; com ``paginas``
-                explícito, levanta ``ValueError``. Com acórdãos de repetitivos,
-                o portal responde com a busca categorizada, uma lista por
-                categoria, sem esse limite, e ``paginas`` vale para cada lista.
+            paginas: Páginas 1-based; ``None`` baixa todas. Na busca
+                categorizada (acórdãos de repetitivos), uma lista por categoria,
+                vale para cada lista.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJMG) de :class:`InputCJSGTJMG`.
 
         Em ``orgao_julgador``, ``relator``, ``classe`` e ``assunto``, o nome casa
@@ -130,10 +127,12 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         nível de assunto ambíguo, levanta ``ValueError`` com os nomes mais
         parecidos, antes do captcha.
 
-        Com ``auto_chunk``, a busca recusada vira janelas de data de julgamento
-        de até 5.000 resultados, da mais recente para a mais antiga (sem data,
-        de 01/01/1990 até hoje), com ``UserWarning`` na primeira divisão; a
-        ordem de ``order_by`` vale dentro de cada janela. O dia que sozinho
+        O portal recusa a busca com mais de 5.000 resultados ("muitos
+        resultados"), salvo a categorizada. Com ``paginas=None`` e
+        ``auto_chunk``, ela vira janelas de data de julgamento de até 5.000
+        resultados, da mais recente para a mais antiga (sem data, de 01/01/1990
+        até hoje), com ``UserWarning`` na primeira divisão; a ordem de
+        ``order_by`` vale dentro de cada janela. O dia que sozinho
         passa de 5.000 não é baixado, também com aviso. Cada ``retomada`` abre
         a sessão do captcha e pede a página 1.
 
@@ -229,9 +228,8 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
         """Consulta processos de 2º grau do TJMG, com partes e advogados; uma linha por recurso.
 
         Usa a consulta pública de 2ª instância (``www4.tjmg.jus.br/juridico/sf``).
-        Em parte do dia, o portal pede o captcha do :meth:`cjsg` e responde
-        HTTP 401 até validá-lo; o raspador o resolve com o ``txtcaptcha`` (extra
-        ``[captcha]``) e repete a página.
+        Em parte do dia, o portal pede o captcha do :meth:`cjsg`, que o
+        raspador resolve com o ``txtcaptcha`` (extra ``[captcha]``).
 
         Args:
             id_cnj: CNJ (20 dígitos), que traz todos os recursos vinculados, ou
