@@ -4,7 +4,7 @@ from typing import Final
 import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns, normalizar_colunas_texto
-from juscraper.utils.cnj import format_cnj
+from juscraper.utils.cnj import CNJ_FORMATADO_RE, format_cnj
 
 DEFAULT_CORE: Final = "pje2g"
 CJPG_CORE: Final = "pje1g"
@@ -30,8 +30,8 @@ _MAIN_FIELDS = [
     "dt_juntada",
 ]
 
-# Ordem das colunas: as principais primeiro, com as datas dos cores legados.
-_ORDEM_COLUNAS = [*_MAIN_FIELDS, "data_julgamento", "data_publicacao"]
+# Ordem das colunas: as principais primeiro, com o número antigo e as datas dos cores legados.
+_ORDEM_COLUNAS = ["processo", "processo_antigo", *_MAIN_FIELDS[1:], "data_julgamento", "data_publicacao"]
 
 _EXTRA_FIELDS = [
     "id",
@@ -151,6 +151,35 @@ def _cnj_sem_zeros_a_esquerda(numero: object) -> object:
     return format_cnj(completo)
 
 
+def _processo_do_legado(numero: object) -> dict[str, object]:
+    """Separa o CNJ dos outros números que o ``legado`` junta com ``" | "``.
+
+    ``"024.08.040308-2 | 0040308-32.2008.8.08.0024"`` dá ``processo``
+    ``"0040308-32.2008.8.08.0024"`` e ``processo_antigo`` ``"024.08.040308-2"``.
+    O primeiro número no formato CNJ vai para ``processo``; os demais, como
+    vieram e na ordem da fonte, para ``processo_antigo`` (o número anterior ao
+    CNJ e, em parte das decisões, outro número do processo, como o do
+    inquérito ou o de origem). Sem CNJ, ``processo`` fica como veio.
+    """
+    if not isinstance(numero, str):
+        return {"processo": numero, "processo_antigo": None}
+    partes = [parte.strip() for parte in numero.split("|")]
+    cnj = next((parte for parte in partes if CNJ_FORMATADO_RE.fullmatch(parte)), None)
+    if cnj is None:
+        return {"processo": numero, "processo_antigo": None}
+    partes.remove(cnj)
+    return {"processo": cnj, "processo_antigo": " | ".join(partes) or None}
+
+
+# Colunas que o parse deriva dos campos do core, além das de ``_CAMPOS_POR_CORE``.
+_COLUNAS_DERIVADAS = {"legado": ("processo_antigo",)}
+
+
+def _colunas_do_core(core: str) -> dict[str, None]:
+    """As colunas das páginas do ``core``, inclusive as derivadas, sem ordem."""
+    return dict.fromkeys([*_campos_do_core(core).values(), *_COLUNAS_DERIVADAS.get(core, ())])
+
+
 def _campos_do_core(core: str) -> dict[str, str]:
     """Campo de origem -> coluna canônica nas páginas do ``core``."""
     return _CAMPOS_POR_CORE.get(core, _CAMPOS_PADRAO)
@@ -161,7 +190,8 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
 
     Nos cores legados, as colunas canônicas vêm dos campos do core
     (:data:`_CAMPOS_POR_CORE`). Sem página, saem as colunas de ``core_sem_pagina``.
-    No ``turma_recursal_legado``, ``processo`` passa por :func:`_cnj_sem_zeros_a_esquerda`.
+    No ``turma_recursal_legado``, ``processo`` passa por :func:`_cnj_sem_zeros_a_esquerda`;
+    no ``legado``, por :func:`_processo_do_legado`, que dá também ``processo_antigo``.
     """
     linhas: list[dict] = []
     # As colunas saem dos campos do core de cada página, e não das linhas, para
@@ -170,13 +200,15 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
     for pagina in resultados_brutos:
         core = pagina.get("core_used")
         campos = _campos_do_core(core)
-        colunas |= dict.fromkeys(campos.values())
+        colunas |= _colunas_do_core(core)
         for documento in pagina.get("docs", []):
             linha = _normalizar_documento(documento, campos)
             if core == "turma_recursal_legado":
                 linha["processo"] = _cnj_sem_zeros_a_esquerda(linha["processo"])
+            elif core == "legado":
+                linha |= _processo_do_legado(linha["processo"])
             linhas.append(linha)
-    colunas = colunas or dict.fromkeys(_campos_do_core(core_sem_pagina).values())
+    colunas = colunas or _colunas_do_core(core_sem_pagina)
 
     principais = [coluna for coluna in _ORDEM_COLUNAS if coluna in colunas]
     extras = [coluna for coluna in colunas if coluna not in _ORDEM_COLUNAS]

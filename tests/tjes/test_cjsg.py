@@ -199,6 +199,16 @@ class TestCJSGTJES(CJSGComum):
         assert formatados.any(), processos.tolist()
         assert processos[~formatados].str.fullmatch(r"\d+").all(), processos[~formatados].tolist()
 
+    def test_processo_do_legado_no_formato_cnj(self, scraper: TJESScraper):
+        """O core junta o número antigo ao CNJ com " | "; ``processo`` sai só com o CNJ.
+
+        Em 21/12/2026, todo número do core trazia um CNJ, e a página 1 de "dano
+        moral" trazia números com e sem o antigo.
+        """
+        df = scraper.cjsg("dano moral", core="legado", paginas=1)
+        assert df["processo"].str.fullmatch(CNJ_FORMATADO).all(), df["processo"].tolist()
+        assert df["processo_antigo"].notna().any(), df["processo_antigo"].tolist()
+
     def test_core_pje2g_mono(self, scraper: TJESScraper):
         """Querying the pje2g_mono core works."""
         df = scraper.cjsg("direito", core="pje2g_mono", paginas=1)

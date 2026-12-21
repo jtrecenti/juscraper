@@ -1044,11 +1044,17 @@ def preparar_eproc(texto: str) -> str:
 
 
 def neutro_json(texto: str) -> list[str]:
-    """Órgão julgador, jurisdição, endereço do órgão e meio de publicação nos JSON (PJe, Comunica CNJ)."""
+    """Órgão julgador, jurisdição, endereço do órgão, magistrado e meio de publicação nos JSON (PJe, Comunica CNJ).
+
+    A lista de textos sob a chave também conta: as ``facets`` do Solr do TJES
+    trazem os juízes e desembargadores como ``["NOME", 5, "OUTRO", 3]``.
+    """
     return [
-        valor
+        item
         for chave, valor in _andar(_json(texto))
-        if isinstance(valor, str) and re.search(r"orgao|jurisdicao|endereco|magistrad|relator|meio", chave, re.I)
+        if re.search(r"orgao|jurisdicao|endereco|magistrad|relator|juiz|desembargador|meio", chave, re.I)
+        for item in (valor if isinstance(valor, list) else [valor])
+        if isinstance(item, str)
     ]
 
 

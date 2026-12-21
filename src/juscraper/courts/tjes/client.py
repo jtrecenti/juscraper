@@ -84,7 +84,11 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
                 ``data_publicacao``, no ``legado``). No ``turma_recursal_legado``,
                 ``processo`` sai no formato CNJ, completado com os zeros à
                 esquerda que o portal tira, quando o número completado é do TJES
-                e o dígito verificador confere. As colunas de nome saem sem o
+                e o dígito verificador confere. No ``legado``, ``processo`` traz
+                só o CNJ, e ``processo_antigo``, os outros números que o portal
+                junta a ele (o anterior ao CNJ e, em parte das decisões, o do
+                inquérito ou o de origem), separados por ``" | "``; sem outro
+                número, ``None``. As colunas de nome saem sem o
                 espaço nas pontas que o índice guarda em parte dos nomes.
 
         Examples: Exemplo

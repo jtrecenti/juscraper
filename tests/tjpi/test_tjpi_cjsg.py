@@ -4,6 +4,7 @@ import pytest
 
 from juscraper.courts.tjpi.client import TJPIScraper
 from juscraper.courts.tjpi.download import _contagem
+from juscraper.utils.cnj import CNJ_FORMATADO
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
@@ -14,6 +15,10 @@ class TestCJSGTJPI(CJSGComum):
 
     raspador = TJPIScraper
     colunas_minimas = ("processo", "ementa")
+
+    def test_processo_no_formato_cnj(self, pagina_1: pd.DataFrame) -> None:
+        """O CNJ vem do título de cada resultado; o texto da decisão nem sempre o traz com rótulo."""
+        assert pagina_1["processo"].str.fullmatch(CNJ_FORMATADO).all(), pagina_1["processo"].tolist()
 
     def test_filtro_tipo(self, scraper: TJPIScraper) -> None:
         """``tipo`` com o valor do formulário traz só esse tipo ("Decisao Terminativa", sem acento, dava 0)."""

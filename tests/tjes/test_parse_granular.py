@@ -193,6 +193,74 @@ def test_parse_turma_recursal_so_formata_o_cnj_do_tjes(num_processo, esperado):
     assert cjsg_parse([pagina]).loc[0, "processo"] == esperado
 
 
+@pytest.mark.parametrize(
+    "sample", ["cjsg/results_legado_page_01.json", "cjsg/results_legado_orgao_com_espaco.json"]
+)
+def test_parse_legado_separa_o_cnj_do_numero_antigo(sample):
+    """O ``legado`` junta o número antigo ao CNJ com " | "; ``processo`` sai só com o CNJ."""
+    pagina = json.loads(load_sample("tjes", sample))
+    brutos = [documento["numero_processo_legado"] for documento in pagina["docs"]]
+    assert any(" | " in bruto for bruto in brutos)
+    assert any(" | " not in bruto for bruto in brutos)
+
+    df = _texto_ausente_como_none(cjsg_parse([pagina]))
+
+    for bruto, processo, antigo in zip(brutos, df["processo"], df["processo_antigo"], strict=True):
+        assert CNJ_FORMATADO_RE.fullmatch(processo), processo
+        if " | " in bruto:
+            assert bruto == f"{antigo} | {processo}"
+        else:
+            assert (processo, antigo) == (bruto, None)
+
+
+def test_parse_legado_com_outros_numeros_juntos_ao_cnj():
+    """Dois CNJ, ou o CNJ seguido de outro número: o primeiro CNJ é o ``processo``, e o resto vai como veio."""
+    pagina = json.loads(load_sample("tjes", "cjsg/results_legado_numeros_juntos.json"))
+
+    df = cjsg_parse([pagina])
+
+    assert list(zip(df["processo"], df["processo_antigo"], strict=True)) == [
+        ("1121376-36.1998.8.08.0024", "024.90.015091-3 | 0000277-20.1998.8.08.0347"),
+        ("0989398-33.1998.8.08.0024", "024.97.000697-9 | 0000419-24.1998.8.08.0347"),
+        ("0012474-06.2013.8.08.0048", "00029810520138080048"),
+        ("0001125-74.2016.8.08.0056", "0561600000008"),
+        ("0000862-51.2002.8.08.0050", "050.03.000862-2 | 1726/02"),
+        ("0000864-21.2002.8.08.0050", "050.03.000864-8 | 1577/02"),
+        ("0018278-86.2016.8.08.0035", "0"),
+        ("0008914-90.2016.8.08.0035", "2333"),
+        ("0010623-08.2016.8.08.0021", "00219707720128080021"),
+        ("0012332-70.2015.8.08.0035", "6812"),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("numero", "processo", "antigo"),
+    [
+        ("024.08.040308-2 | 0040308-32.2008.8.08.0024", "0040308-32.2008.8.08.0024", "024.08.040308-2"),
+        ("0040308-32.2008.8.08.0024", "0040308-32.2008.8.08.0024", None),
+        (" 024.08.040308-2|0040308-32.2008.8.08.0024 ", "0040308-32.2008.8.08.0024", "024.08.040308-2"),
+        # Sem CNJ (nenhum no core em 21/12/2026), o número segue como veio.
+        ("024.08.040308-2", "024.08.040308-2", None),
+        ("024.08.040308-2 | 1726/02", "024.08.040308-2 | 1726/02", None),
+        ("", "", None),
+        (None, None, None),
+    ],
+)
+def test_parse_legado_processo_e_processo_antigo(numero, processo, antigo):
+    pagina = {"core_used": "legado", "docs": [{"numero_processo_legado": numero}]}
+
+    linha = _texto_ausente_como_none(cjsg_parse([pagina])).iloc[0]
+
+    assert (linha["processo"], linha["processo_antigo"]) == (processo, antigo)
+
+
+@pytest.mark.parametrize("core", ["pje2g", "pje2g_mono", "turma_recursal_legado"])
+def test_parse_processo_antigo_so_no_legado(core):
+    """``processo_antigo`` é coluna só do ``legado``, também na busca vazia."""
+    assert "processo_antigo" not in cjsg_parse([{"core_used": core, "docs": []}]).columns
+    assert "processo_antigo" in cjsg_parse([{"core_used": "legado", "docs": []}]).columns
+
+
 def test_parse_so_completa_os_zeros_na_turma_recursal():
     """Nos outros cores, ``processo`` segue como o portal o manda."""
     pagina = {"core_used": "pje2g", "docs": [{"nr_processo": "145275020158080545"}]}
