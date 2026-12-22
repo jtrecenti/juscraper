@@ -942,7 +942,7 @@ ul.task-list li input[type="checkbox"] {
 <h3 class="anchored" data-anchor-id="identificador-que-não-identifica">Identificador que não identifica</h3>
 <p><strong>O que os sistemas fazem.</strong> No TJBA, o código de cada decisão é calculado a partir do texto, e não do documento: 444 de 11.361 decisões repetem o código de outra, e 3 vêm sem código. Na nova API do TJMT, as decisões monocráticas antigas vêm com o identificador zero: as 20 primeiras de uma busca por “dano moral”, todas iguais.</p>
 <p><strong>O efeito na pesquisa.</strong> Ao remover duplicatas pelo código, decisões diferentes são apagadas. No TJBA, 2 decisões distintas sumiram assim.</p>
-<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/694">#694</a> (TJBA), <a href="https://github.com/jtrecenti/juscraper/issues/490">#490</a> (TJMT).</p>
+<p><em>Fontes:</em> <a href="https://github.com/jtrecenti/juscraper/pull/694">#694</a> (TJBA), <a href="https://github.com/jtrecenti/juscraper/issues/490">#490</a> (TJMT). No TJBA, o juscraper identifica a decisão pelo código, pelo processo, pela data de publicação e pelo órgão julgador; na que vem sem código, acrescenta o relator, a classe, o tipo, a ementa e o conteúdo, para não tomar por repetida uma decisão diferente do mesmo processo, dia e órgão.</p>
 </section>
 <section id="o-que-é-público-no-processo-não-é-aleatório" class="level3">
 <h3 class="anchored" data-anchor-id="o-que-é-público-no-processo-não-é-aleatório">O que é público no processo não é aleatório</h3>
