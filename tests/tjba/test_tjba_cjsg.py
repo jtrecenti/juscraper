@@ -9,9 +9,14 @@ import requests
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjba import download
 from juscraper.courts.tjba.client import TJBAScraper
-from juscraper.courts.tjba.download import _RESPOSTA
+from juscraper.courts.tjba.download import _RESPOSTA, COLUNAS_DA_DECISAO
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
+
+
+def _por_decisao(df: pd.DataFrame) -> pd.DataFrame:
+    """As linhas na ordem da chave da decisão."""
+    return df.sort_values(COLUNAS_DA_DECISAO, kind="stable").reset_index(drop=True)
 
 
 @pytest.mark.integration
@@ -108,7 +113,14 @@ class TestCJSGTJBA(CJSGComum):
         O teto real (10.000) pediria mil páginas para dividir; com 60, a busca de dois dias (82 decisões em
         09/12/2026) se parte num dia por janela, cerca de 11 pedidos. A queda cai na primeira página 2 (a
         terceira) de uma janela, qualquer que seja ela. A retomada conta de novo a janela
-        interrompida (a página 0 dela) e não pede de novo nenhuma outra página gravada.
+        interrompida (a página 0 dela) e segue da página que caiu.
+
+        O portal ordena as decisões da mesma data de publicação de um jeito diferente a cada pedido (em 16/12/2026,
+        três processos trocaram de lugar entre duas coletas iguais, e a paginação perdia decisões: ver
+        ``docs/condutas-dos-sistemas.qmd``). O raspador repassa as páginas até somar o total de cada janela, então
+        as duas coletas trazem as mesmas decisões, sem repetir nenhuma, e se comparam pela chave da decisão, e não
+        pela ordem. O repasse pede de novo páginas que a janela já pediu, por isso o teste confere só a contagem e a
+        página que caiu, e não que nenhuma página se repete.
         """
         monkeypatch.setattr(download, "MAX_RESULTS", 60)
         busca: dict[str, Any] = {
@@ -141,10 +153,12 @@ class TestCJSGTJBA(CJSGComum):
 
         df = scraper.cjsg("dano moral", retomada=tmp_path, **busca)
 
-        pd.testing.assert_frame_equal(df, sem_retomada)
         contagem = (*interrompida[:2], 0)
         assert pedidos[:2] == [contagem, interrompida]
-        assert set(pedidos) & gravados == {contagem}
+        assert gravados  # a queda deixou páginas gravadas, que a retomada não conta de novo
         pedidos.clear()
         assert scraper.cjsg_download("dano moral", retomada=tmp_path, **busca) == str(tmp_path)
         assert pedidos == []  # a coleta completa não pede nada
+        assert not df.duplicated(COLUNAS_DA_DECISAO).any()
+        assert not sem_retomada.duplicated(COLUNAS_DA_DECISAO).any()
+        pd.testing.assert_frame_equal(_por_decisao(df), _por_decisao(sem_retomada))
