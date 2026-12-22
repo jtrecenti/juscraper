@@ -189,14 +189,12 @@ O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
 
-#### cjsg_parse(raw_pages, tipo_decisao=None)
+#### cjsg_parse(raw_pages)
 
 Lê as páginas de [`cjsg_download()`](#juscraper.courts.tjpe.client.TJPEScraper.cjsg_download).
 
 * **Parâmetros:**
-  * **raw_pages** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista de [`cjsg_download()`](#juscraper.courts.tjpe.client.TJPEScraper.cjsg_download), ou a pasta de `retomada`.
-  * **tipo_decisao** ([*Literal*](https://docs.python.org/3/library/typing.html#typing.Literal) *[* *'acordaos'* *,*  *'monocraticas'* *,*  *'todos'* *]*  *|* *None*) – Deprecado e sem efeito, com `DeprecationWarning`: o
-    tipo sai na coluna `tipo_decisao`.
+  **raw_pages** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista de [`cjsg_download()`](#juscraper.courts.tjpe.client.TJPEScraper.cjsg_download), ou a pasta de `retomada`.
 * **Retorna:**
   Uma linha por decisão, como em [`cjsg()`](#juscraper.courts.tjpe.client.TJPEScraper.cjsg).
 * **Levanta:**

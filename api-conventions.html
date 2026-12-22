@@ -973,6 +973,52 @@ saiu na 0.7.0 e levanta <code class="docutils literal notranslate"><span class="
 <h2>Guia de migração<a class="headerlink" href="#guia-de-migracao" title="Link para este cabeçalho">¶</a></h2>
 <p>Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.</p>
+<section id="modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">
+<h3>Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)<a class="headerlink" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só
+reexportavam nomes de outro lugar e nomes sem uso no pacote. O uso público
+continua pelos métodos do raspador (<code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjsp&quot;).cjsg_parse(...)</span></code> e os
+demais). Quem importava os nomes direto encontra o código nos módulos abaixo;
+os de <code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj</span></code> são de pacote interno, que pode mudar sem aviso.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Caminho removido</p></th>
+<th class="head"><p>Onde está o código</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.cjsg_parse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.parse</span></code> (<code class="docutils literal notranslate"><span class="pre">cjsg_parse_single_page</span></code>, sem o <code class="docutils literal notranslate"><span class="pre">_</span></code> do nome antigo)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.cjpg_download</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.cjpg_download</span></code>; <code class="docutils literal notranslate"><span class="pre">QueryTooLongError</span></code> em <code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.exceptions</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.cjpg_parse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.cjpg_parse</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.cpopg_download</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.cpopg_download</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.cpopg_parse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.cpopg_parse</span></code>, cujo <code class="docutils literal notranslate"><span class="pre">cpopg_parse_manager</span></code> exige o <code class="docutils literal notranslate"><span class="pre">metodo</span></code> (o do TJSP era <code class="docutils literal notranslate"><span class="pre">&quot;TJSPScraper.cpopg_parse&quot;</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjce.cjsg_download</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjce._tls</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.schemas.OutputCPOPGTJSP</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.schemas.OutputCPOPGEsaj</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.cposg_download.cposg_download_html</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.cposg_download.baixar_cposg</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">juscraper.utils.params.run_chunked_search</span></code> e <code class="docutils literal notranslate"><span class="pre">OpcoesDaDivisao</span></code> saíram sem
+substituto direto: <code class="docutils literal notranslate"><span class="pre">iter_date_windows</span></code> divide o intervalo, e <code class="docutils literal notranslate"><span class="pre">juntar_janelas</span></code>
+baixa as janelas e tira as linhas repetidas.</p>
+</section>
 <section id="construtores-verbose-e-download-path-sem-efeito-removidos">
 <h3>Construtores: <code class="docutils literal notranslate"><span class="pre">verbose</span></code> e <code class="docutils literal notranslate"><span class="pre">download_path</span></code> sem efeito removidos<a class="headerlink" href="#construtores-verbose-e-download-path-sem-efeito-removidos" title="Link para este cabeçalho">¶</a></h3>
 <p>Os argumentos de construtor que eram aceitos sem mudar nada saíram sem ciclo
@@ -1010,7 +1056,8 @@ podendo ir por posição. A lista está no CHANGELOG.</p></li>
 <p>O desafio em JavaScript do bot manager F5 (o sistema que filtra robôs)
 aparece no TRF6 e no TJRO, e a exceção passou do TRF6 para o core. Importe-a
 de <code class="docutils literal notranslate"><span class="pre">juscraper.core.exceptions</span></code>. O import por
-<code class="docutils literal notranslate"><span class="pre">juscraper.courts.trf6.download</span></code> emite <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> e sai na 0.8.0.
+<code class="docutils literal notranslate"><span class="pre">juscraper.courts.trf6.download</span></code> emitia <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> na 0.7.0 e saiu
+na versão seguinte.
 O construtor passou de <code class="docutils literal notranslate"><span class="pre">DesafioF5Error(url)</span></code> a
 <code class="docutils literal notranslate"><span class="pre">DesafioF5Error(tribunal,</span> <span class="pre">url,</span> <span class="pre">dica)</span></code>. O <code class="docutils literal notranslate"><span class="pre">except</span> <span class="pre">DesafioF5Error</span></code> e o
 <code class="docutils literal notranslate"><span class="pre">except</span> <span class="pre">BotChallengeBlockedError</span></code> continuam valendo sem mudança.</p>
@@ -1304,8 +1351,9 @@ de cada ano de 2015 a 2026, entre 2 e 100 tinham a ementa, conforme o
 ano.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">cjsg_download</span></code> devolve um dicionário por página
 (<code class="docutils literal notranslate"><span class="pre">{&quot;total&quot;:</span> <span class="pre">...,</span> <span class="pre">&quot;jurisprudencias&quot;:</span> <span class="pre">[...]}</span></code>), e não HTML.
-<code class="docutils literal notranslate"><span class="pre">cjsg_parse(tipo_decisao=...)</span></code> não tem mais efeito e emite
-<code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code> não aceita mais <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, que na 0.7.0 não tinha
+efeito e emitia <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>: o tipo de cada decisão vem na coluna
+<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, e passar o parâmetro levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p></li>
 </ul>
 </section>
 <section id="tjes-tjpb-tjpe-tjrn-e-tjro-filtros-renomeados-removidos">
@@ -2071,7 +2119,7 @@ página 1). Um <code class="docutils literal notranslate"><span class="pre">User
 </ul>
 <p>As funções auxiliares <code class="docutils literal notranslate"><span class="pre">cjsg_n_results(html)</span></code> e <code class="docutils literal notranslate"><span class="pre">cjpg_n_results(html)</span></code>
 ficam expostas em <code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.parse</span></code> e
-<code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.cjpg_parse</span></code>, para quem já tem o HTML bruto.</p>
+<code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.cjpg_parse</span></code>, para quem já tem o HTML bruto.</p>
 </section>
 <section id="inteiro-teor-dos-acordaos-esaj">
 <h2>Inteiro teor dos acórdãos (eSAJ)<a class="headerlink" href="#inteiro-teor-dos-acordaos-esaj" title="Link para este cabeçalho">¶</a></h2>
@@ -2300,10 +2348,6 @@ validação do intervalo → schema pydantic) dos endpoints <code class="docutil
 <li><p><code class="docutils literal notranslate"><span class="pre">iter_date_windows(data_inicio,</span> <span class="pre">data_fim,</span> <span class="pre">*,</span> <span class="pre">max_dias=366,</span> <span class="pre">max_anos=None)</span></code>:
 divide um intervalo de datas em janelas sem sobreposição para a divisão
 automática; <code class="docutils literal notranslate"><span class="pre">max_anos</span></code> troca para janelas de anos do calendário.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code>
-(<code class="docutils literal notranslate"><span class="pre">run_chunked_search(fetch_window,</span> <span class="pre">*,</span> <span class="pre">data_inicio,</span> <span class="pre">data_fim,</span> <span class="pre">dedup_key,</span> <span class="pre">...)</span></code>):
-conduz uma busca pelas janelas, junta os resultados e tira as
-repetições.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">warn_unsupported</span></code> saiu na 0.7.0: um parâmetro não aceito levanta
 <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> pelo <code class="docutils literal notranslate"><span class="pre">extra=&quot;forbid&quot;</span></code> do schema.</p>
@@ -2873,6 +2917,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 </li>
 <li><a class="reference internal" href="#parametros-aceitos-por-tribunal">Parâmetros aceitos por tribunal</a></li>
 <li><a class="reference internal" href="#guia-de-migracao">Guia de migração</a><ul>
+<li><a class="reference internal" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#construtores-verbose-e-download-path-sem-efeito-removidos">Construtores: <code class="docutils literal notranslate"><span class="pre">verbose</span></code> e <code class="docutils literal notranslate"><span class="pre">download_path</span></code> sem efeito removidos</a></li>
 <li><a class="reference internal" href="#desafiof5error-em-juscraper-core-exceptions-0-7-0"><code class="docutils literal notranslate"><span class="pre">DesafioF5Error</span></code> em <code class="docutils literal notranslate"><span class="pre">juscraper.core.exceptions</span></code> (0.7.0)</a></li>
 <li><a class="reference internal" href="#remocao-de-juscraper-utils-sanitize-filename-na-0-7-0">Remoção de <code class="docutils literal notranslate"><span class="pre">juscraper.utils.sanitize_filename</span></code> na 0.7.0</a></li>

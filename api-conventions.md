@@ -404,6 +404,29 @@ saiu na 0.7.0 e levanta `TypeError`:
 Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.
 
+### Módulos de reexportação, `run_chunked_search` e outros nomes removidos (depois da 0.7.0)
+
+Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só
+reexportavam nomes de outro lugar e nomes sem uso no pacote. O uso público
+continua pelos métodos do raspador (`jus.scraper("tjsp").cjsg_parse(...)` e os
+demais). Quem importava os nomes direto encontra o código nos módulos abaixo;
+os de `juscraper.courts._esaj` são de pacote interno, que pode mudar sem aviso.
+
+| Caminho removido                                           | Onde está o código                                                                                                            |
+|------------------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------------|
+| `juscraper.courts.tjsp.cjsg_parse`                         | `juscraper.courts._esaj.parse` (`cjsg_parse_single_page`, sem o `_` do nome antigo)                                           |
+| `juscraper.courts.tjsp.cjpg_download`                      | `juscraper.courts._esaj.cjpg_download`; `QueryTooLongError` em `juscraper.courts.tjsp.exceptions`                             |
+| `juscraper.courts.tjsp.cjpg_parse`                         | `juscraper.courts._esaj.cjpg_parse`                                                                                           |
+| `juscraper.courts.tjsp.cpopg_download`                     | `juscraper.courts._esaj.cpopg_download`                                                                                       |
+| `juscraper.courts.tjsp.cpopg_parse`                        | `juscraper.courts._esaj.cpopg_parse`, cujo `cpopg_parse_manager` exige o `metodo` (o do TJSP era `"TJSPScraper.cpopg_parse"`) |
+| `juscraper.courts.tjce.cjsg_download`                      | `juscraper.courts.tjce._tls`                                                                                                  |
+| `juscraper.courts.tjsp.schemas.OutputCPOPGTJSP`            | `juscraper.courts._esaj.schemas.OutputCPOPGEsaj`                                                                              |
+| `juscraper.courts.tjsp.cposg_download.cposg_download_html` | `juscraper.courts.tjsp.cposg_download.baixar_cposg`                                                                           |
+
+`juscraper.utils.params.run_chunked_search` e `OpcoesDaDivisao` saíram sem
+substituto direto: `iter_date_windows` divide o intervalo, e `juntar_janelas`
+baixa as janelas e tira as linhas repetidas.
+
 ### Construtores: `verbose` e `download_path` sem efeito removidos
 
 Os argumentos de construtor que eram aceitos sem mudar nada saíram sem ciclo
@@ -441,7 +464,8 @@ datajud = jus.scraper("datajud")
 O desafio em JavaScript do bot manager F5 (o sistema que filtra robôs)
 aparece no TRF6 e no TJRO, e a exceção passou do TRF6 para o core. Importe-a
 de `juscraper.core.exceptions`. O import por
-`juscraper.courts.trf6.download` emite `DeprecationWarning` e sai na 0.8.0.
+`juscraper.courts.trf6.download` emitia `DeprecationWarning` na 0.7.0 e saiu
+na versão seguinte.
 O construtor passou de `DesafioF5Error(url)` a
 `DesafioF5Error(tribunal, url, dica)`. O `except DesafioF5Error` e o
 `except BotChallengeBlockedError` continuam valendo sem mudança.
@@ -705,8 +729,9 @@ nomes e os valores (`relator` pelo nome, como na lista do formulário;
   ano.
 - `cjsg_download` devolve um dicionário por página
   (`{"total": ..., "jurisprudencias": [...]}`), e não HTML.
-  `cjsg_parse(tipo_decisao=...)` não tem mais efeito e emite
-  `DeprecationWarning`.
+  `cjsg_parse` não aceita mais `tipo_decisao`, que na 0.7.0 não tinha
+  efeito e emitia `DeprecationWarning`: o tipo de cada decisão vem na coluna
+  `tipo_decisao`, e passar o parâmetro levanta `TypeError`.
 
 ### TJES, TJPB, TJPE, TJRN e TJRO: filtros renomeados removidos
 
@@ -1406,7 +1431,7 @@ Outros casos:
 
 As funções auxiliares `cjsg_n_results(html)` e `cjpg_n_results(html)`
 ficam expostas em `juscraper.courts._esaj.parse` e
-`juscraper.courts.tjsp.cjpg_parse`, para quem já tem o HTML bruto.
+`juscraper.courts._esaj.cjpg_parse`, para quem já tem o HTML bruto.
 
 ## Inteiro teor dos acórdãos (eSAJ)
 
@@ -1643,10 +1668,6 @@ dentro de todos os raspadores:
 - `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)`:
   divide um intervalo de datas em janelas sem sobreposição para a divisão
   automática; `max_anos` troca para janelas de anos do calendário.
-- `run_chunked_search`
-  (`run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)`):
-  conduz uma busca pelas janelas, junta os resultados e tira as
-  repetições.
 
 `warn_unsupported` saiu na 0.7.0: um parâmetro não aceito levanta
 `TypeError` pelo `extra="forbid"` do schema.
