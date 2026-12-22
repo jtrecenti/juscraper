@@ -1,15 +1,6 @@
-"""Client publico do agregador Falcao (Jurisprudencia Nacional da JT).
+"""Raspador da Jurisprudência Nacional da Justiça do Trabalho (``jurisprudencia.jt.jus.br``, backend ``falcao``).
 
-Wrapper sobre a busca publica do sistema "Jurisprudencia Nacional" da Justica
-do Trabalho (``https://jurisprudencia.jt.jus.br``, backend interno ``falcao``,
-mantido pelo CSJT). O endpoint ``/no-auth/pesquisa`` cobre TST e os 24 TRTs
-sobre cinco colecoes de documentos (:data:`.schemas.COLECOES`).
-
-O metodo :meth:`FalcaoScraper.listar_decisoes` aceita um termo de busca obrigatorio
-(``pesquisa``), a colecao alvo e filtros opcionais, pagina o resultado e
-devolve um ``pandas.DataFrame``. O par :meth:`listar_decisoes_download` /
-:meth:`listar_decisoes_parse` separa a coleta (as páginas JSON em disco ou, com
-``retomada``, a pasta do formato comum da retomada) do parsing.
+A busca pública (``/no-auth/pesquisa``) cobre o TST e os 24 TRTs em cinco coleções de documentos.
 """
 from __future__ import annotations
 
@@ -160,222 +151,88 @@ class FalcaoScraper(HTTPScraper):
     ) -> pd.DataFrame:
         """Consulta a Jurisprudência Nacional da Justiça do Trabalho.
 
-        Baixa as páginas para um diretório próprio no temporário do sistema
-        (``tempfile.gettempdir()``), sem usar ``download_path``, e o remove
-        após devolver o resultado parseado.
-        Se a coleta ou o parsing falhar, preserva as páginas recebidas nesse
-        diretório e informa o caminho em uma nota da exceção. Recupere
-        esse resultado parcial com :meth:`listar_decisoes_parse`. Para guardar
-        também coletas completas, use :meth:`listar_decisoes_download`.
+        O backend entrega ao usuário não autenticado só os 200 primeiros
+        documentos de uma busca (20 páginas de 10, ou 40 de 5) e para a
+        contagem em 10000. Com ``paginas=None`` e mais de 200 documentos,
+        ``auto_chunk`` divide a busca por data de juntada até cada janela
+        caber nos 200; sem a divisão, ``None`` baixa os 200 primeiros e emite
+        ``UserWarning``. A coleta dividida de um termo amplo faz milhares de
+        requisições, e o bloqueio de IP do backend dura horas: use ``retomada``.
 
-        Com ``retomada``, as páginas vão para essa pasta, no banco SQLite
-        comum da retomada (``retomada.sqlite``), que não é removido, e repetir
-        a chamada com a mesma pasta continua uma coleta interrompida (pela cota
-        diária do backend, por exemplo) requisitando só as páginas que faltam.
-        O DataFrame traz todas as páginas presentes na pasta.
+        As páginas vão para um diretório temporário, removido após o parse.
+        Se a coleta ou o parse falhar, as páginas recebidas ficam lá e o
+        caminho vem em uma nota da exceção; recupere-as com
+        :meth:`listar_decisoes_parse`. Para guardar também coletas completas,
+        use :meth:`listar_decisoes_download`.
 
-        A ordem de relevância do backend (``mais_relevante``) varia entre
-        chamadas da mesma busca (medido em 16/11/2026: três versões da mesma
-        página em três minutos), e páginas requisitadas em momentos
-        diferentes podem repetir ou omitir documentos. Por isso, sem
-        ``ordenacao``, a coleta de todas as páginas (``paginas=None``) e a
-        coleta com ``retomada`` usam ``menos_recente``, em que
-        documento novo entra no fim e não desloca as páginas já lidas, e cuja
-        página veio igual em chamadas seguidas (medido em 29/11/2026,
-        inclusive com documentos juntados no mesmo dia). A exceção é a
-        coleção ``precedentes``, que não tem data de juntada e segue na
-        relevância: nela, a página de ``menos_recente`` também variou entre
-        chamadas (medido em 05/12/2026). Com ``paginas`` explícitas e sem ``retomada``,
-        vale a relevância. Nela, a coleta de mais de uma página emite
-        ``UserWarning``, e a coleta com ``retomada`` e
-        ``ordenacao="mais_relevante"`` (ou em ``precedentes``) também.
-        ``mais_recente`` não foi medida; nela, cada documento novo desloca
-        as páginas seguintes.
+        A relevância do backend (``mais_relevante``) varia entre chamadas, e
+        páginas pedidas em momentos diferentes podem repetir ou omitir
+        documentos. Sem ``ordenacao``, a coleta de todas as páginas e a com
+        ``retomada`` usam ``menos_recente``, em que documento novo entra no
+        fim; a exceção é ``precedentes``, que não tem data de juntada e segue
+        na relevância. Com ``paginas`` explícitas e sem ``retomada`` vale a
+        relevância. Pedir mais de uma página nela emite ``UserWarning``,
+        assim como ``retomada`` com ``mais_relevante`` (ou em ``precedentes``).
 
-        Limites da retomada:
-
-        * Entre sessões o índice pode mudar. Com ``paginas`` explícito,
-          ``auto_chunk=False`` ou em ``precedentes``, a retomada pede de
-          novo a menor página pedida, só para ler o total de agora; se ele
-          mudou, as páginas já gravadas saem do resultado (os arquivos
-          ficam), um ``UserWarning`` avisa, e as pedidas são baixadas de
-          novo. Mudança que conserva o total (inclusive a contagem parada
-          em 10000) não é detectada.
-        * Com ``paginas=None`` e ``auto_chunk=True`` (o default), a página 1
-          decide na primeira sessão: a busca que cabe nos 200 documentos vai
-          para a pasta como com ``auto_chunk=False``; se ainda estiver
-          incompleta, a retomada relê a página 1 e, se agora passar de 200,
-          recomeça dividida com ``UserWarning``. Na busca dividida por data,
-          a janela completa segue pelo total gravado, sem contá-lo de novo. A
-          janela interrompida é contada de novo e, com outro total, baixada de
-          novo, com ``UserWarning``.
-        * A pasta completa não é reaberta para documentos novos e a retomada
-          volta sem fazer requisições. Para os documentos juntados depois, faça
-          outra coleta, em outra pasta, com ``data_juntada_inicio``.
-        * A pasta guarda a busca inteira, inclusive ``paginas`` e
-          ``auto_chunk``: outra seleção é outra busca, e a pasta a recusa.
-        * Na busca dividida por data (``auto_chunk``), a primeira sessão fixa
-          no banco da pasta o fim das janelas (``data_juntada_fim`` ou a
-          data de hoje), e a retomada em outro dia refaz as mesmas janelas,
-          sem contar de novo as já visitadas: o que foi juntado depois desse
-          fim fica de fora. O ``UserWarning`` da divisão sai só nessa
-          primeira sessão. O documento repetido entre janelas sai antes de a
-          página ir para a pasta.
+        Com ``retomada``, repetir a chamada com a mesma pasta continua uma
+        coleta interrompida (pela cota diária, por exemplo), requisitando só
+        as páginas que faltam; o DataFrame traz todas as da pasta. A pasta
+        guarda a busca inteira, inclusive ``paginas`` e ``auto_chunk``: outra
+        busca é recusada, e a pasta completa não é reaberta para documentos
+        novos (use outra pasta com ``data_juntada_inicio``). Entre sessões o
+        índice pode mudar: se o total mudou, as páginas gravadas saem do
+        resultado e as pedidas são baixadas de novo, com ``UserWarning``. Na
+        busca dividida, a primeira sessão fixa o fim das janelas
+        (``data_juntada_fim`` ou a data de hoje), e o que for juntado depois
+        fica de fora.
 
         Args:
-            pesquisa: Termo de busca livre (parâmetro ``texto``).
-                Obrigatório.
-            paginas: Páginas 1-based; ``None``
-                baixa todas. O backend só entrega ao usuário não
-                autenticado os 200 primeiros documentos de uma busca (desde
-                05/12/2026; as 20 primeiras páginas de 10, ou as 40 de 5), e
-                para a contagem (``quantidadeTotal``) em 10000. Quando a
-                busca passa de 200, ``None`` a divide por data de juntada
-                (ver ``auto_chunk``). Sem a divisão, ``None`` baixa os 200
-                primeiros e emite ``UserWarning``. Default ``None``. Página
-                selecionada além do 200º documento levanta ``ValueError``
-                antes de qualquer requisição.
-            **kwargs: Filtros aceitos pelo schema :class:`InputListarDecisoesFalcao`.
-                Listados abaixo (todos opcionais salvo indicação):
-
-                * ``colecao`` (str): Coleção alvo. Uma de
-                  ``acordaos``, ``sentencas``, ``decisoesmonocraticas``,
-                  ``precedentes``, ``recursorevista``. Default ``"acordaos"``.
-                  ``precedentes`` devolve enunciados (sumulas, OJs), não
-                  decisões.
-                * ``tamanho_pagina`` (int): Documentos por página. Só ``5`` ou
-                  ``10`` (limite do backend para usuário não autenticado).
-                  Default ``10``.
-                * ``tribunais`` (str | list[str] | None): Sigla(s) de tribunal
-                  (``"TST"``, ``"TRT3"``, ...). Backend: ``tribunais``.
-                * ``relator`` (str | list[str] | None): Nome(s) de relator. Backend:
-                  ``nomeRelator``.
-                * ``orgao_julgador`` (str | list[str] | None): Backend: ``orgaoJulgador``.
-                * ``classe`` (str | list[str] | None): Sigla(s) da classe processual
-                  (``"ROT"``, ``"ATOrd"``), a mesma da coluna de saída
-                  ``classe_sigla``. O nome por extenso devolve zero
-                  resultados sem erro. Backend: ``classeProcesso``.
-                * ``fase_processual`` (str | list[str] | None): Backend: ``faseProcessual``.
-                * ``prioridade`` (str | list[str] | None): Backend: ``prioridade``.
-                * ``tem_ementa`` (bool | None): Restringe a documentos com (``True``) ou sem (``False``) ementa.
-                * ``somente_ementa`` (bool | None): Busca ``texto`` só nas ementas, e então só nos documentos
-                  com ementa; ``True`` com ``tem_ementa=False`` levanta ``ValidationError``.
-                * ``ordenacao`` (str | None): ``mais_relevante``, ``mais_recente``
-                  ou ``menos_recente``. Sem ela, vale ``menos_recente`` na
-                  coleta de todas as páginas (``paginas=None``) e com
-                  ``retomada``, salvo em ``precedentes``, e a
-                  relevância do backend nos demais casos.
-                * ``data_juntada_inicio`` / ``data_juntada_fim`` (str | date | None):
-                  Intervalo de data de juntada. Aceita ``DD/MM/AAAA``,
-                  ``AAAA-MM-DD`` ou ``date``; convertido para ISO antes do
-                  backend (``dataInicio`` / ``dataFim``). Cada limite pode
-                  ser usado sozinho; só com o limite superior, a busca
-                  envia ``dataInicio=1900-01-01``, porque o backend
-                  rejeita ``dataFim`` sozinho; limite superior anterior a
-                  essa data levanta ``ValidationError``.
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável, no formato comum (cada página já lida). A
-                  pasta com a coleta da mesma busca (mesmo termo, coleção,
-                  filtros, ``tamanho_pagina``, ``paginas`` e ``auto_chunk``)
-                  é retomada sem requisitar as páginas já gravadas; a ordem
-                  dos valores de um filtro em lista não importa. A pasta
-                  vazia ou ausente começa uma coleta nova (um caminho
-                  errado não falha, começa do zero); a de outra busca,
-                  corrompida, em uso por outra execução ou com outros
-                  arquivos levanta ``PastaRecusadaError`` antes de
-                  requisitar e nunca é sobrescrita.
-                * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``
-                  e mais de 200 documentos na contagem, a busca é dividida ao
-                  meio por data de juntada até cada janela ter no máximo 200,
-                  e todas são baixadas, da mais recente para a mais antiga;
-                  a busca sem data começa em 01/01/1900, o mesmo início que
-                  ela envia só com ``data_juntada_fim``. Sem ``ordenacao``,
-                  as janelas, como a busca, pedem ``menos_recente``. A
-                  primeira divisão emite ``UserWarning`` com o número de
-                  requisições (o mínimo, quando a contagem parou em 10000) e
-                  o bloqueio de IP de horas do backend: a coleta dividida de
-                  um termo amplo faz milhares de requisições, e só a
-                  ``retomada`` continua depois do bloqueio sem pedir de novo o
-                  que chegou. O dia que sozinho passa de 200 vem até 200,
-                  com ``UserWarning``, e o documento que
-                  reaparece em outra janela sai uma vez só. A coleta para
-                  com erro se uma janela trouxer documento juntado fora
-                  dela. A falha depois de outra página baixada, também no
-                  dia único acima de 200, levanta ``ColetaParcialError``
-                  com o que veio em ``.resultado`` e o que falta na
-                  mensagem; com ``retomada``, o ``.resultado`` traz o que
-                  está na pasta, e repetir a chamada continua a divisão sem
-                  requisitar as páginas já recebidas (ver os limites da
-                  retomada, acima). Sem efeito com ``paginas`` explícito
-                  e na coleção ``precedentes``, que não tem data de
-                  juntada.
+            pesquisa: Termo de busca livre (parâmetro ``texto``). Obrigatório.
+            paginas: Páginas 1-based; ``None`` baixa todas. Página além do
+                200º documento levanta ``ValueError`` antes de qualquer
+                requisição.
+            **kwargs: [Filtros](../filtros.qmd#InputListarDecisoesFalcao) de
+                :class:`InputListarDecisoesFalcao`. ``None`` omite o filtro.
 
         Returns:
-            Uma linha por documento. Colunas canônicas
-                garantidas: ``processo``, ``colecao``, ``tribunal``, ``relator``,
-                ``classe``, ``classe_sigla`` e, quando a coleção os expõe,
-                ``ementa`` (texto sem HTML), ``data_julgamento`` e
-                ``data_juntada``. Os demais campos brutos da coleção são
-                preservados, exceto os ``highlight*`` (ver
-                :class:`OutputListarDecisoesFalcao`).
+            Uma linha por documento. Colunas garantidas: ``processo``,
+                ``colecao``, ``tribunal``, ``relator``, ``classe``,
+                ``classe_sigla`` e, quando a coleção os expõe, ``ementa``
+                (texto sem HTML), ``data_julgamento`` e ``data_juntada``. Os
+                demais campos brutos são preservados, exceto os
+                ``highlight*`` (ver :class:`OutputListarDecisoesFalcao`).
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado (inclusive
-                ``diretorio``, que só :meth:`listar_decisoes_download` aceita).
-            ValidationError: Quando ``pesquisa`` falta, um filtro tem valor
-                inválido (``colecao``/``tamanho_pagina``/``ordenacao`` fora do
-                domínio), ``data_juntada_fim`` sozinho é anterior a
-                1900-01-01.
-            ValueError: Quando uma data é inválida, o intervalo está
-                invertido ou uma página pedida passa do 200º documento. A
-                subclasse ``PastaRecusadaError`` sai quando a pasta de
-                ``retomada`` guarda outra busca, está corrompida, em uso por
-                outra execução ou tem arquivos que não são de uma coleta.
-            PaginaInesperadaError: Quando uma resposta não traz a lista
-                ``documentos``, a primeira não traz ``quantidadeTotal``, ou
-                uma página dentro do total vem sem documentos ou repete os
-                de outra página da coleta. A página reprovada não fica
-                gravada: a retomada a requisita de novo.
-                Herda de ``ValueError``. Com ``retomada`` e página gravada,
-                vem como causa do ``ColetaParcialError``.
-            BuscaRecusadaError: Quando o backend recusa a busca e diz por
-                quê (403 ou 400 com ``userMessage``; é assim que ele recusa a
-                página além do 200º documento, que a coleta não pede, se o
-                limite baixar). A mensagem traz a do backend. No 400, sai a subclasse
+            TypeError: Argumento desconhecido (``diretorio`` só
+                :meth:`listar_decisoes_download` aceita).
+            ValidationError: ``pesquisa`` ausente ou filtro fora do domínio.
+            ValueError: Data inválida, intervalo invertido ou página além do
+                200º documento. ``PastaRecusadaError`` (subclasse) quando a
+                pasta de ``retomada`` guarda outra busca, está corrompida, em
+                uso ou tem arquivos alheios.
+            PaginaInesperadaError: Resposta sem ``documentos`` ou
+                ``quantidadeTotal``, página vazia ou repetida. Herda de
+                ``ValueError``; a página reprovada não é gravada.
+            BuscaRecusadaError: O backend recusou a busca e disse por quê
+                (403 ou 400 com ``userMessage``). Subclasse de
+                ``PaginaInesperadaError``; no 400 sai
                 :class:`~juscraper.aggregators.falcao.BuscaRecusadaPeloBackendError`,
-                que também é ``requests.HTTPError``, com a resposta em
-                ``.response``. Subclasse de ``PaginaInesperadaError``.
-            InvalidJSONResponseError: Quando uma resposta 200 continua sem
-                corpo JSON (página do CloudFront, manutenção) depois das
-                tentativas do perfil ``listagem``. Com ``politica`` que
-                desliga ``expect_json``, o mesmo corpo levanta
-                ``PaginaInesperadaError``, com a página e a URL.
-            BotChallengeBlockedError: Quando o WAF (CloudFront) bloqueia a
-                requisição.
-            ColetaParcialError: Quando uma requisição falha depois de outra
-                página baixada, com a busca dividida por data ou não;
-                ``.resultado`` traz o que foi baixado, e a causa pode ser
-                :class:`~juscraper.utils.divisao_por_data.RespostaInesperadaDaDivisaoError`
-                (documento de fora da janela). Com ``retomada``, quando a
-                coleta para (por qualquer dos erros daqui) com alguma página
-                gravada, desta sessão ou de outra: ``.resultado`` traz o que
-                está na pasta, e o erro original fica na cadeia de
-                ``__cause__`` (``causa_original(erro)`` chega a ele).
-            RespostaInesperadaDaDivisaoError: Documento de fora da janela
-                na primeira janela da divisão, antes de qualquer outra
-                baixada: levanta sem o ``ColetaParcialError``.
-            requests.HTTPError: Quando o backend bloqueia o IP por excesso
-                de requisições (429 com espera de horas) ou recusa a busca
-                com HTTP 400 (``BuscaRecusadaPeloBackendError``, acima). O 400
-                passageiro ``Request execution cancelled``, que o backend
-                devolve ao acaso a qualquer busca, é repetido até 20 vezes
-                por página, com espera crescente de 1 a 5 s (ou
-                ``sleep_time``, se maior) entre os pedidos; persistindo,
-                levanta ``FalhaPassageiraDoBackendError``, subclasse de
-                ``requests.HTTPError``.
-            BaseException: Falhas de coleta, parsing ou interrupção manual
-                são propagadas com nota sobre as páginas preservadas, se
-                houver, ou sobre a pasta de ``retomada``.
+                também ``requests.HTTPError``.
+            InvalidJSONResponseError: Resposta 200 sem corpo JSON depois das
+                tentativas do perfil ``listagem``.
+            BotChallengeBlockedError: O WAF (CloudFront) bloqueou a requisição.
+            ColetaParcialError: A requisição falhou depois de outra página
+                baixada; ``.resultado`` traz o que veio (com ``retomada``, o
+                que está na pasta) e ``causa_original(erro)`` chega ao erro de
+                origem.
+            RespostaInesperadaDaDivisaoError: Documento fora da janela na
+                primeira janela da divisão, antes de qualquer outra página.
+            requests.HTTPError: IP bloqueado por excesso de requisições (429
+                com espera de horas) ou recusa HTTP 400. O 400 passageiro
+                ``Request execution cancelled`` é repetido até 20 vezes por
+                página; persistindo, sai ``FalhaPassageiraDoBackendError``.
+            BaseException: Falha de coleta, parse ou interrupção manual, com
+                nota sobre as páginas preservadas ou a pasta de ``retomada``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -384,10 +241,6 @@ class FalcaoScraper(HTTPScraper):
             ...                  tribunais=["TST", "TRT3"],
             ...                  ordenacao="menos_recente",
             ...                  data_juntada_fim="2024-12-31")
-
-        See Also:
-            :class:`InputListarDecisoesFalcao` -- schema pydantic e a fonte da verdade
-            dos filtros aceitos.
         """
         metodo = "FalcaoScraper.listar_decisoes()"
         if "diretorio" in kwargs:
@@ -425,48 +278,24 @@ class FalcaoScraper(HTTPScraper):
         diretorio: str | Path | None = None,
         **kwargs: Any,
     ) -> str:
-        """Baixa as páginas cruas (JSON) da busca para um diretório.
+        """Baixa as páginas cruas (JSON) da busca de :meth:`listar_decisoes` para um diretório.
 
-        Aceita os mesmos parâmetros de :meth:`listar_decisoes`; veja lá a
-        lista completa. Cada chamada cria um subdiretório próprio
-        ``falcao_{colecao}_<sufixo aleatorio>``, então buscas diferentes
-        no mesmo ``diretorio`` nunca se misturam. Cada página vira um arquivo
-        ``{colecao}_{pagina:04d}.json``; na busca dividida por data
-        (``auto_chunk``), as páginas de todas as janelas são numeradas em
-        sequência, com mais dígitos se passarem de 9999.
-
-        Com ``retomada``, nada vai para ``diretorio``: as páginas vão para
-        essa pasta, no banco SQLite comum da retomada (``retomada.sqlite``),
-        sem o JSON bruto, e repetir a chamada com a mesma pasta continua a
-        coleta interrompida sem requisitar as páginas já gravadas.
+        Cada chamada cria o subdiretório ``falcao_{colecao}_<sufixo aleatório>``, com um arquivo
+        ``{colecao}_{pagina:04d}.json`` por página, então buscas no mesmo ``diretorio`` não se
+        misturam. Com ``retomada``, as páginas vão só para o banco SQLite dessa pasta, sem o JSON bruto.
 
         Args:
-            pesquisa: Termo de busca. Obrigatório.
-            paginas: Páginas 1-based; ``None`` =
-                todas. Default ``None``.
-            diretorio: Sobrescreve ``download_path`` para esta
-                chamada. Default ``None`` (usa o ``download_path`` do scraper,
-                que sem configuração é um diretório temporário criado no
-                primeiro uso). Cria a pasta e seus pais quando não existem.
+            pesquisa: Termo de busca; obrigatório.
+            paginas: Páginas 1-based; ``None`` baixa todas.
+            diretorio: Pasta desta chamada, no lugar de ``download_path``; criada se não existir.
                 Não combina com ``retomada``.
-            **kwargs: Filtros e opções aceitos por :meth:`listar_decisoes`
-                (inclusive ``retomada``); veja lá.
+            **kwargs: Filtros e opções de :meth:`listar_decisoes`, inclusive ``retomada``.
 
         Returns:
-            Caminho do subdiretório com os arquivos JSON baixados; com
-                ``retomada``, a própria pasta, que
-                :meth:`listar_decisoes_parse` lê.
+            Caminho do subdiretório criado ou, com ``retomada``, da própria pasta.
 
         Raises:
             ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos.
-
-        Avisos:
-            ``UserWarning``: na ordem de relevância (``mais_relevante``),
-            que varia entre chamadas, ao coletar mais de uma página ou com
-            ``retomada``; veja :meth:`listar_decisoes`.
-
-        See Also:
-            :meth:`listar_decisoes` -- lista completa de filtros aceitos.
         """
         inp = self._validar_input(pesquisa, paginas, kwargs, "FalcaoScraper.listar_decisoes_download()")
         if inp.retomada is None:
@@ -476,22 +305,16 @@ class FalcaoScraper(HTTPScraper):
         return self._baixar(inp, None)
 
     def listar_decisoes_parse(self, diretorio: str | Path) -> pd.DataFrame:
-        """Le as páginas baixadas por :meth:`listar_decisoes_download`.
+        """Lê as páginas baixadas por :meth:`listar_decisoes_download`.
 
-        Com a pasta de ``retomada`` no formato comum, junta as tabelas
-        gravadas nela, na ordem da coleta. Senão, percorre ``diretorio``
-        recursivamente, então aceita tanto o caminho devolvido por
-        :meth:`listar_decisoes_download` quanto a pasta-mae que junta várias
-        buscas em JSON (a pasta de ``retomada`` dentro dela não entra). A
-        coleção de cada arquivo é inferida do prefixo do nome
-        (``{colecao}_{pagina}.json``).
+        Aceita a pasta de ``retomada`` ou uma pasta de JSON, lida recursivamente: o caminho devolvido
+        pelo download ou uma pasta-mãe com várias buscas (sem a pasta de ``retomada`` dentro dela).
 
         Args:
             diretorio: Pasta com os arquivos JSON, ou a pasta de ``retomada``.
 
         Returns:
-            Resultados concatenados (veja :meth:`listar_decisoes` para as
-                colunas canônicas).
+            As linhas de todas as páginas, com as colunas de :meth:`listar_decisoes`.
         """
         pasta = Path(diretorio)
         if e_pasta_de_retomada(pasta):
@@ -531,13 +354,8 @@ class FalcaoScraper(HTTPScraper):
         return self._baixar_paginas(inp, retomada)
 
     def _baixar_paginas(self, inp: InputListarDecisoesFalcao, retomada: Retomada | None) -> list[dict]:
-        """As páginas pedidas, ou as que o backend entrega com ``paginas=None``, pelo laço de páginas comum.
-
-        O aviso de alcance sai depois do laço: na contagem, ele viria antes de
-        a página 1 ir para a pasta, e o aviso convertido em erro a perderia. Na
-        coleta que para, ele sai antes do erro, salvo se convertido em erro,
-        que não toma o lugar do erro da coleta.
-        """
+        """As páginas pedidas, ou as que o backend entrega com ``paginas=None``, pelo laço de páginas comum."""
+        # O aviso de alcance sai depois do laço: na contagem, viria antes de a página 1 ir para a pasta.
         lidos: list[tuple[int, int]] = []
 
         def contagem(dados: dict) -> Contagem[int]:
@@ -619,11 +437,9 @@ class FalcaoScraper(HTTPScraper):
         self, inp: InputListarDecisoesFalcao, *, retomada: Retomada | None = None,
         destino: Path | None = None, primeira: dict | None = None,
     ) -> list[dict]:
-        """Divide por data com a mesma busca nos dois destinos.
+        """Divide a busca por data, na pasta de ``retomada`` ou em ``destino``, que já tem a página inicial.
 
-        Sem retomada, a página inicial já está no disco. As seguintes são
-        preservadas na chegada, inclusive em interrupção manual. No sucesso
-        ou na coleta parcial ficam só as páginas deduplicadas, na ordem final.
+        Em ``destino``, cada página é gravada na chegada e, ao fim ou na coleta parcial, regravada sem repetidos.
         """
         if destino is not None:
             # A ordem alfabética é a de chegada, também na pasta interrompida.
@@ -670,16 +486,7 @@ class FalcaoScraper(HTTPScraper):
         return cast(dict, exigir_pagina(corpo_json(resp), _PESQUISA, pagina=pagina, url=resp.url))
 
     def _pedir_repetindo_a_falha_passageira(self, params: dict, pagina: int) -> requests.Response:
-        """O pedido da página, repetido enquanto o backend responde o 400 passageiro.
-
-        Todo pedido da busca passa por aqui (página única, coleta integral,
-        divisão por data, retomada e download). O primeiro espera ``sleep_time``,
-        como qualquer pedido; a repetição ``n`` espera
-        ``min(n, _ESPERA_MAXIMA_NA_FALHA_PASSAGEIRA)`` segundos, ou ``sleep_time``
-        se maior. As demais falhas seguem o perfil ``listagem``.
-        Persistindo em :data:`_TENTATIVAS_NA_FALHA_PASSAGEIRA` pedidos, levanta
-        :class:`FalhaPassageiraDoBackendError`.
-        """
+        """Pede a página, repetindo no 400 passageiro; levanta ``FalhaPassageiraDoBackendError`` se ele persistir."""
         intervalo, resposta = self.sleep_time, None
         for tentativa in range(1, _TENTATIVAS_NA_FALHA_PASSAGEIRA + 1):
             try:
@@ -727,12 +534,7 @@ class FalcaoScraper(HTTPScraper):
 
     @staticmethod
     def _total_da_resposta(dados: dict, tamanho_pagina: int) -> tuple[int, int]:
-        """``quantidadeTotal`` e as páginas que o backend entrega; a contagem ausente levanta.
-
-        A contagem que falta ou não é inteiro vai como ``None`` para
-        :func:`~juscraper.utils.pagination.contagem_pelos_resultados` (por ``RESPOSTA.contagem``), que levanta
-        ``PaginaInesperadaError``.
-        """
+        """``quantidadeTotal`` e as páginas que o backend entrega; sem a contagem, ``PaginaInesperadaError``."""
         contagem = RESPOSTA.contagem(dados, resultados_por_pagina=tamanho_pagina, tribunal="Falcao")
         total = contagem.n_resultados
         # As páginas da contagem não valem: o backend só entrega os ``_ALCANCE`` primeiros documentos.
@@ -761,12 +563,7 @@ def _tabela(paginas: Iterable[tuple[dict, str]]) -> pd.DataFrame:
 
 
 def _gravar_paginas(destino: Path, colecao: str, paginas: list[dict]) -> None:
-    """Grava as páginas em ordem, ``{colecao}_0001.json`` em diante.
-
-    A busca dividida pode passar de 9999 páginas: os números ganham dígitos para
-    a ordem dos nomes, que :meth:`FalcaoScraper.listar_decisoes_parse` segue,
-    continuar a das páginas.
-    """
+    """Regrava as páginas em ordem, de ``{colecao}_0001.json`` em diante (com mais dígitos acima de 9999)."""
     # ``destino`` é da coleta: saem as páginas gravadas na chegada, ainda com os repetidos entre janelas.
     apagar_paginas(destino, colecao)
     largura = max(4, len(str(len(paginas))))

@@ -1,8 +1,4 @@
-"""Os avisos da busca do Falcao: a ordem instável da relevância e o alcance de 200 documentos.
-
-Os limites do backend (o alcance e o teto da contagem) ficam em ``client.py``,
-que os passa a cada chamada: os contratos os reduzem lá.
-"""
+"""Os avisos da busca do Falcao: a ordem instável da relevância e o alcance de 200 documentos."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, NamedTuple
@@ -39,10 +35,7 @@ def avisar_ordem_instavel(inp: InputListarDecisoesFalcao) -> None:
 
 
 def avisar_alcance(inp: InputListarDecisoesFalcao, total: int, total_paginas: int, limites: Limites) -> None:
-    """Com ``paginas=None``, avisa que a coleta sem divisão para no alcance e diz o que fazer.
-
-    Chega aqui ``precedentes`` e ``auto_chunk=False``.
-    """
+    """Com ``paginas=None``, avisa que a coleta sem divisão (``precedentes``, ``auto_chunk=False``) parou no alcance."""
     alcance = limites.alcance
     if inp.paginas_normalizadas is not None or total <= alcance:
         return

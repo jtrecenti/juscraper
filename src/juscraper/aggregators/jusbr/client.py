@@ -218,10 +218,9 @@ def _documentos_sem_pedido(
 
 
 def _tentar(buscar: Callable[[], Any], descricao: str, falhas: list[str]) -> tuple[Any, str | None]:
-    """Executa ``buscar``; na falha, devolve ``(None, motivo)`` com o motivo de ``motivo_do_item``.
+    """Executa ``buscar``; na falha, anota o motivo em ``falhas`` e devolve ``(None, motivo)``.
 
-    O motivo entra em ``falhas`` com ``descricao``. O destino da falha é o de
-    ``destino_da_falha`` (``juscraper.core.failures``).
+    A falha que ``motivo_do_item`` manda propagar sobe.
     """
     try:
         return buscar(), None
@@ -241,10 +240,7 @@ def _linha_de_falha(cnj: object, motivo: str | None) -> dict[str, Any]:
 
 
 def _cnj_sem_pedido(cnj_input: object, motivo: str | None) -> list[dict[str, Any]]:
-    """A linha do CNJ que o encerramento do lote deixou sem pedido, como a de :meth:`JusbrScraper._consultar_cnj`.
-
-    O CNJ vai limpo, e o inválido sai como sairia consultado: ``entrada_invalida``.
-    """
+    """A linha do CNJ que o encerramento do lote deixou sem pedido; o inválido sai ``entrada_invalida``."""
     if not numero_de_processo_valido(cnj_input):
         return [_linha_de_falha(cnj_input, MOTIVO_ENTRADA_INVALIDA)]
     return [_linha_de_falha(clean_cnj(cnj_input), motivo)]
@@ -344,8 +340,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             Sempre ``True``; token recusado levanta ``ValueError``.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado (schema
-                :class:`InputAuthJusBR`, ``extra="forbid"``).
+            TypeError: Argumento desconhecido.
             ValueError: Quando o token é inválido ou está expirado (ver
                 :func:`juscraper.core.auth.validar_jwt`).
 
@@ -392,15 +387,11 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Args:
             id_cnj: Número CNJ, com ou sem máscara, ou uma coleção deles
                 (lista, tupla, a coluna de um DataFrame).
-            **kwargs: Só o argumento abaixo; nome desconhecido levanta
-                ``TypeError``.
-
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada CNJ vai para ela assim que consultado, e repetir a
-                  chamada com os mesmos CNJs e a mesma pasta consulta só o que falta
-                  ou falhou por motivo passageiro; a tabela devolvida é a da
-                  pasta. Detalhes em ``docs/api-conventions.qmd``,
-                  "Resumable collection".
+            **kwargs: [Filtros](../filtros.qmd#InputCPOPGJusBR) de
+                :class:`InputCPOPGJusBR`: só ``retomada``, a pasta da coleta
+                retomável. Cada CNJ vai para ela assim que consultado, e repetir a
+                chamada com os mesmos CNJs e a mesma pasta consulta só o que falta
+                ou falhou por motivo passageiro; a tabela devolvida é a da pasta.
 
         Returns:
             Uma linha por processo encontrado (ou por CNJ, quando a consulta
@@ -410,12 +401,10 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 ``processo`` e ``motivo_falha``, as colunas que toda linha traz.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado (schema
-                :class:`InputCPOPGJusBR`, ``extra="forbid"``).
-            ValidationError: Quando ``id_cnj`` é um número solto inválido (sem
-                20 dígitos, com letras, em branco).
-            TypeError: Quando ``id_cnj`` não é número nem coleção (a tabela
-                inteira, um dicionário).
+            TypeError: Argumento desconhecido, ou ``id_cnj`` que não é número nem
+                coleção (a tabela inteira, um dicionário).
+            ValidationError: ``id_cnj`` solto inválido (sem 20 dígitos, com
+                letras, em branco).
             RuntimeError: Quando ``auth(token)`` não foi chamado antes.
             requests.HTTPError: Quando a API responde 401 (token ausente,
                 expirado ou inválido). As linhas já obtidas se perdem, e as
@@ -468,11 +457,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     def _consultar_cnj(self, cnj_input: object, falhas: list[str]) -> list[dict[str, Any]]:
         """Consulta um CNJ: listagem e, para cada processo listado, os detalhes.
 
-        Toda linha sai com ``motivo_falha``: ``None`` quando a consulta respondeu
-        (inclusive "Nao encontrado na lista inicial", o 404 da listagem), e o
-        motivo quando a requisição falhou, com ``status_consulta`` igual a
-        ``STATUS_CONSULTA_FALHA``; o número inválido da coleção sai
-        ``entrada_invalida``, sem pedido. O 401 propaga.
+        Toda linha sai com ``motivo_falha``: ``None`` quando a consulta respondeu (inclusive
+        o 404 da listagem), o motivo quando a requisição falhou e ``entrada_invalida`` para
+        número inválido, sem pedido. O 401 propaga.
         """
         if not numero_de_processo_valido(cnj_input):
             falhas.append(f"processo {cnj_input}: {MOTIVO_ENTRADA_INVALIDA}")
@@ -535,13 +522,10 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         binary_uuid: str | None,
         falhas: list[str],
     ) -> _Conteudos:
-        """Baixa texto e binário de forma independente para um documento.
+        """Baixa texto e binário de um documento, de forma independente; as falhas entram em ``falhas``.
 
         Returns:
-            Texto bruto, texto limpo, binário e motivo de falha. O motivo é o do
-                bloqueio anti-bot, se um dos dois o teve; senão, o do texto quando
-                o texto falha, senão o do binário. As duas falhas entram em
-                ``falhas``, e o ``None`` de cada conteúdo diz qual faltou.
+            Texto bruto, texto limpo, binário e o motivo combinado por ``motivo_de_varios_pedidos``.
         """
         numero_processo_clean = clean_cnj(numero_processo)
         descricao = f"processo {numero_processo}"
@@ -710,20 +694,15 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 e ``detalhes``, como retornados por :meth:`cpopg`.
             max_docs_per_process: Limite de documentos por processo.
                 ``None`` baixa todos; ``0`` não faz downloads. Default ``None``.
-            **kwargs: Só o argumento abaixo; nome desconhecido levanta
-                ``TypeError``.
-
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada processo, com os documentos dele, vai para ela assim que baixado, e repetir a
-                  chamada com a mesma tabela e a mesma pasta baixa só o que falta
-                  ou falhou por motivo passageiro; a tabela devolvida é a da
-                  pasta. Outra tabela levanta
-                  ``PastaRecusadaError``. Detalhes em ``docs/api-conventions.qmd``,
-                  "Resumable collection".
+            **kwargs: [Filtros](../filtros.qmd#InputDownloadDocumentsJusBR) de
+                :class:`InputDownloadDocumentsJusBR`: só ``retomada``, a pasta da
+                coleta retomável. Cada processo, com os documentos, vai para ela
+                assim que baixado, e repetir a chamada com a mesma tabela e a mesma
+                pasta baixa só o que falta ou falhou por motivo passageiro; outra
+                tabela levanta ``PastaRecusadaError``.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado (schema
-                :class:`InputDownloadDocumentsJusBR`, ``extra="forbid"``).
+            TypeError: Argumento desconhecido.
             ValidationError: Quando ``base_df`` não é um DataFrame ou
                 ``max_docs_per_process`` é negativo.
             RuntimeError: Quando ``auth(token)`` não foi chamado antes.
@@ -751,10 +730,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             >>> jusbr.auth_govbr()
             >>> processos = jusbr.cpopg("0000000-00.0000.0.00.0000")
             >>> docs = jusbr.download_documents(processos, max_docs_per_process=5)
-
-        See Also:
-            :class:`InputDownloadDocumentsJusBR` — schema pydantic e fonte da
-            verdade dos parâmetros aceitos.
         """
         try:
             inp = self.INPUT_DOWNLOAD_DOCUMENTS(

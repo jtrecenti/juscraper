@@ -1,17 +1,10 @@
-"""Login no gov.br no Chrome da maquina, para capturar o token do PDPJ.
+"""Login no gov.br no Chrome da máquina, para capturar o token do PDPJ.
 
-O login do SSO do PJe passa pelo gov.br, que pede captcha e segundo fator,
-entao a pessoa faz o login na janela e o codigo so observa o trafego. Duas
-escutas capturam o token: a resposta do endpoint de token do SSO, que traz
-access e refresh token, e, como reserva, o cabecalho ``Authorization`` das
-chamadas do portal a ``*.pdpj.jus.br``, que traz so o access token.
-
-O navegador nao e lancado pelo Playwright. O ``launch()`` dele liga
-``--enable-automation`` e deixa ``navigator.webdriver`` verdadeiro, e o
-captcha do gov.br recusa a resposta de um navegador marcado como automatizado
-mesmo quando ela esta certa. Por isso o Chrome (ou Chromium, ou Edge)
-instalado abre como processo comum, com perfil temporario e porta de
-depuracao, e o Playwright so se conecta por CDP para escutar a rede.
+A pessoa faz o login na janela e o código só observa o tráfego: a resposta do
+endpoint de token do SSO (access e refresh) e, como reserva, o ``Authorization``
+das chamadas a ``*.pdpj.jus.br`` (só access). O navegador abre como processo
+comum e o Playwright só se conecta por CDP, porque o captcha do gov.br recusa
+navegador lançado pelo ``launch()`` do Playwright, marcado como automatizado.
 """
 from __future__ import annotations
 
@@ -80,15 +73,11 @@ _SUFIXOS_WINDOWS = (
 
 def caminhos_navegador(sistema: str = sys.platform, ambiente: Mapping[str, str] | None = None,
                        casa: str | None = None) -> list[str]:
-    """Lista os caminhos de instalacao do Chrome, Chromium e Edge fora do PATH.
+    """Lista os caminhos de instalação do Chrome, Chromium e Edge fora do PATH.
 
-    No Windows, as raizes sao as mesmas que o Playwright usa para achar o
-    Chrome: ``LOCALAPPDATA`` vem primeiro, porque o Chrome se instala ali
-    quando o usuario nao e administrador; as variaveis de ``Program Files``
-    no lugar de ``C:`` fixo cobrem o sistema instalado em outra unidade; e
-    as de ``HOMEDRIVE`` vem depois delas, para quando nao estao definidas.
-    Variavel vazia e ignorada, porque viraria caminho relativo ao diretorio
-    corrente. No macOS, o app pode estar tambem em ``~/Applications``.
+    No Windows, usa as raízes do Playwright (``LOCALAPPDATA``, ``PROGRAMFILES``,
+    ``PROGRAMFILES(X86)`` e, por último, ``HOMEDRIVE``), ignorando variável vazia;
+    no macOS, ``/Applications`` e ``~/Applications``.
     """
     if sistema == "darwin":
         pastas = [PurePosixPath("/Applications"), PurePosixPath(casa or Path.home()) / "Applications"]
@@ -100,7 +89,7 @@ def caminhos_navegador(sistema: str = sys.platform, ambiente: Mapping[str, str] 
 
 
 def _raizes_windows(ambiente: Mapping[str, str]) -> list[str]:
-    """Raizes de instalacao do Windows, na ordem descrita em :func:`caminhos_navegador`."""
+    """Raízes de instalação do Windows, na ordem descrita em :func:`caminhos_navegador`."""
     variaveis = ("LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)")
     raizes = [ambiente[nome] for nome in variaveis if ambiente.get(nome)]
     unidade = ambiente.get("HOMEDRIVE")
@@ -110,21 +99,18 @@ def _raizes_windows(ambiente: Mapping[str, str]) -> list[str]:
 
 
 def obter_credencial_govbr(timeout: float = 300.0, navegador: str | None = None) -> CredencialPdpj:
-    """Abre o portal de servicos do PDPJ, espera o login e devolve a credencial.
+    """Abre o portal de serviços do PDPJ, espera o login e devolve a credencial.
 
     Args:
-        timeout: Segundos para a pessoa concluir o login. Default ``300``.
-        navegador: Executavel do Chrome, Chromium ou Edge. ``None``
-            procura um instalado. Default ``None``.
+        timeout: Segundos para a pessoa concluir o login.
+        navegador: Executável do Chrome, Chromium ou Edge; ``None`` procura um instalado.
 
     Returns:
-        Access token e, quando o SSO o entrega ao navegador,
-            refresh token.
+        Access token e, quando o SSO o entrega ao navegador, refresh token.
 
     Raises:
-        ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[navegador]``).
-        RuntimeError: Quando nao ha navegador, a janela e fechada ou o prazo
-            acaba sem token.
+        ExtraAusenteError: Quando o Playwright não está instalado (extra ``juscraper[navegador]``).
+        RuntimeError: Quando não há navegador, a janela é fechada ou o prazo acaba sem token.
     """
     # O Playwright sincrono exige uma thread sem o loop ativo do Jupyter. No
     # Ctrl-C, o navegador e encerrado daqui mesmo: o worker pode estar preso num ``goto``.
@@ -153,10 +139,10 @@ class _SessaoLogin:
 
 
 def localizar_navegador(navegador: str | None = None) -> str:
-    """Devolve o executavel do navegador: o informado ou o primeiro instalado.
+    """Devolve o executável do navegador: o informado ou o primeiro instalado.
 
     Raises:
-        RuntimeError: Quando nenhum Chrome, Chromium ou Edge e encontrado.
+        RuntimeError: Quando nenhum Chrome, Chromium ou Edge é encontrado.
     """
     if navegador is not None:
         encontrado = shutil.which(navegador) or (navegador if Path(navegador).is_file() else None)
@@ -181,16 +167,10 @@ def abrir_navegador(
     perfil: Path,
     sessao: _SessaoLogin | None = None,
 ) -> tuple[subprocess.Popen[bytes], int]:
-    """Abre o navegador como processo comum e devolve o processo e a porta CDP.
-
-    ``--remote-debugging-port=0`` deixa o navegador escolher uma porta livre e
-    grava-la em ``DevToolsActivePort``, no diretorio do perfil. O perfil
-    temporario e obrigatorio: o Chrome recusa a porta de depuracao no perfil
-    padrao da pessoa, e o login nao deve se misturar com ele.
+    """Abre o navegador como processo comum, no perfil temporário ``perfil``, e devolve o processo e a porta CDP.
 
     Raises:
-        RuntimeError: Quando o navegador fecha, nao publica a porta no prazo
-            ou o login e cancelado.
+        RuntimeError: Quando o navegador fecha, não publica a porta no prazo ou o login é cancelado.
     """
     # Sem ``with``: o processo sobrevive a esta funcao e e encerrado por ``_encerrar``.
     # O executavel vem de ``localizar_navegador`` e a lista vai sem shell.
@@ -275,20 +255,12 @@ def _obter_credencial(timeout: float, navegador: str | None, sessao: _SessaoLogi
 class _Captura:
     """Guarda o que as escutas do navegador veem.
 
-    Os handlers so enfileiram: ler o corpo de uma resposta dentro do handler
-    bloquearia o despacho de eventos do Playwright sincrono. O corpo e lido em
-    :meth:`processar`, chamado pelo laco de espera.
+    Os handlers só enfileiram, para não bloquear o despacho de eventos do Playwright
+    síncrono; o corpo é lido em :meth:`processar`, chamado pelo laço de espera.
     """
 
     def __init__(self, erros_de_leitura: tuple[type[Exception], ...] = ()) -> None:
-        """Cria a captura vazia.
-
-        Args:
-            erros_de_leitura: Erros, alem do ``ValueError`` do JSON invalido,
-                que a leitura do corpo de uma resposta pode levantar sem que a
-                captura deva parar; no login, o ``Error`` do Playwright, para o
-                corpo que o navegador ja descartou.
-        """
+        """Cria a captura vazia; ``erros_de_leitura`` soma ao ``ValueError`` os erros de leitura do corpo ignorados."""
         self.bearer: str | None = None
         self.credencial: CredencialPdpj | None = None
         self._respostas_token: list[Response] = []
@@ -329,7 +301,7 @@ class _Captura:
 
 
 def _corpo_json(response: Response, erros: tuple[type[Exception], ...]) -> dict[str, Any]:
-    """Corpo JSON de uma resposta bem-sucedida; resposta de erro, corpo ilegivel ou nao objeto vira ``{}``."""
+    """Corpo JSON de uma resposta bem-sucedida; resposta de erro, corpo ilegível ou não objeto vira ``{}``."""
     if not response.ok:
         return {}
     try:
@@ -340,15 +312,11 @@ def _corpo_json(response: Response, erros: tuple[type[Exception], ...]) -> dict[
 
 
 def _navegar(page: Page, timeout_ms: float, tolerado: type[BaseException]) -> None:
-    """Abre a consulta do portal, tolerando so os erros da classe ``tolerado``.
+    """Abre a consulta do portal, tolerando só os erros da classe ``tolerado``.
 
-    Na abertura, ``tolerado`` e o timeout do Playwright: portal lento nao e erro,
-    e o laco espera o token ate o prazo, mas sem rede, DNS ou proxy a falha sobe
-    na hora, em vez de virar uma espera do prazo inteiro. No reload, e o
-    ``Error`` base do Playwright: a rede acabou de funcionar no caminho ate o
-    SSO, e um clique do usuario antes do commit aborta o ``goto`` ("interrupted
-    by another navigation", ``net::ERR_ABORTED``) sem que o login tenha falhado;
-    a captura continua ouvindo as navegacoes do proprio usuario.
+    Na abertura, ``tolerado`` é o timeout do Playwright, para que falha de rede suba
+    na hora; no reload, é o ``Error`` base, porque um clique da pessoa aborta o ``goto``
+    sem que o login tenha falhado.
     """
     try:
         page.goto(PORTAL_CONSULTA, wait_until="domcontentloaded", timeout=timeout_ms)
@@ -363,17 +331,13 @@ def _navegar(page: Page, timeout_ms: float, tolerado: type[BaseException]) -> No
 
 
 def _timeout_de_navegacao(prazo: float, agora: float) -> float:
-    """Timeout de um ``goto`` em ms: no maximo 30 s, e nunca alem do prazo do login.
-
-    Enquanto o ``goto`` espera, o laco nao confere cancelamento nem devolve um
-    token ja capturado; uma navegacao travada nao pode segurar o laco por minutos.
-    """
+    """Timeout de um ``goto`` em ms: no máximo 30 s, e nunca além do prazo do login."""
     return max(min(prazo - agora, TIMEOUT_NAVEGACAO), 1.0) * 1000
 
 
 @dataclass
 class _Espera:
-    """Estado do laco de :func:`_esperar_credencial` entre um passo e o seguinte."""
+    """Estado do laço de :func:`_esperar_credencial` entre um passo e o seguinte."""
 
     page: Page
     captura: _Captura
@@ -387,9 +351,7 @@ class _Espera:
     def credencial_pronta(self, agora: float) -> CredencialPdpj | None:
         """A credencial a devolver neste passo, ou ``None`` para seguir esperando.
 
-        Com refresh token, devolve na hora. So com o access token, espera
-        ``ESPERA_PELO_REFRESH`` pela resposta do endpoint de token, que traz
-        tambem o refresh. Sem token nenhum, acompanha a navegacao do portal.
+        Só com o access token, espera ``ESPERA_PELO_REFRESH`` pelo refresh antes de devolver.
         """
         credencial = self.captura.credencial
         if credencial is not None and credencial.refresh_token is not None:

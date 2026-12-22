@@ -1,11 +1,4 @@
-"""Pydantic schemas for the DataJud aggregator.
-
-Wired em :mod:`juscraper.aggregators.datajud.client` via o atributo de
-classe ``DatajudScraper.INPUT_LISTAR_PROCESSOS``. Kwargs desconhecidos
-em :meth:`DatajudScraper.listar_processos` viram ``TypeError`` traduzido
-por :func:`juscraper.utils.params.raise_on_extra_kwargs`. A lista de
-campos bate byte-a-byte com a assinatura publica do metodo.
-"""
+"""Schemas pydantic do DataJud: os filtros de ``listar_processos`` e ``contar_processos`` e as linhas devolvidas."""
 from __future__ import annotations
 
 from typing import Annotated, Any, ClassVar, Self
@@ -18,22 +11,19 @@ from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import converter_intervalo_usuario
 from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS, alias_do_cnj
 
+_DATA = "``DD/MM/AAAA``, ``AAAA-MM-DD`` ou ``date``. O DataJud filtra pela data de ajuizamento."
+
 
 def _coerce_to_str_list(v: object) -> object:
-    # Codigos CNJ de assunto sao inteiros por natureza (TPU); o backend
-    # Elasticsearch coage int -> str em campos keyword transparentemente.
-    # Rodamos em ``mode="before"`` para que o tipo final do campo continue
-    # sendo ``list[str]`` (pydantic valida o tipo apos a coercao).
+    # Códigos TPU são inteiros; o campo ``keyword`` do Elasticsearch os compara como texto.
     if v is None or not isinstance(v, list):
         return v
     return [str(x) if isinstance(x, int) and not isinstance(x, bool) else x for x in v]
 
 
 def _coerce_to_int_list(v: object) -> object:
-    # Simetrico a _coerce_to_str_list para ``movimentos_codigo``: aceitamos
-    # str (ex.: vinda de planilha/CSV) antes da validacao de tipo. Strings
-    # nao-numericas e ``bool`` (que ``int(x)`` aceitaria como 0 e 1) viram
-    # ValueError com mensagem nomeando o campo, como no ``list[int]`` estrito.
+    # Aceita o código em texto (de planilha, por exemplo). ``bool``, que ``int(x)``
+    # aceitaria como 0 e 1, e texto não numérico levantam, como no ``list[int]`` estrito.
     if v is None or not isinstance(v, list):
         return v
     out: list[int] = []
@@ -57,34 +47,12 @@ def _coerce_to_int_list(v: object) -> object:
 
 
 class _InputFiltrosDataJud(BaseModel):
-    """Filtros e validacoes comuns a ``listar_processos`` e ``contar_processos``.
+    """Filtros comuns a ``listar_processos`` e ``contar_processos``.
 
-    A API do DataJud e baseada em Elasticsearch. A escolha do alias-indice
-    acontece automaticamente a partir de ``tribunal`` (sigla) ou dos
-    digitos identificadores do ``numero_processo`` (CNJ). O schema recusa
-    a sigla sem alias mapeado e a busca sem nenhum dos dois, que
-    consultaria tudo. ``numero_processo`` e conferido no schema, solto e em
-    cada item da lista, porque o resultado nao tem uma linha por numero: o
-    numero sem 20 digitos, com letras ou em branco levanta, e, sem
-    ``tribunal``, tambem o numero cujo segmento e tribunal nao tem alias.
-
-    **Filtros de data**: o DataJud filtra por ``dataAjuizamento``, nao por
-    julgamento. Por isso o nome canonico aqui e ``data_ajuizamento_inicio``/
-    ``_fim``, e nao um nome generico como ``data_inicio``/``_fim``.
-    ``extra='forbid'`` faz quem usar um nome generico receber um erro
-    explicito.
-
-    **Override Elasticsearch**: ``query`` recebe um ``dict`` literal que
-    vira a chave ``query`` do payload. Mutuamente exclusivo com todos os
-    filtros amigaveis (refs #49). Em troca, oferece paridade com requisicao
-    direta para ``/<alias>/_search``: o usuario consegue ``must_not``,
-    ``should``, ``range`` em campos arbitrarios, ``wildcard``, ``nested``,
-    etc., usando o shape oficial documentado em
-    https://datajud-wiki.cnj.jus.br/api-publica/.
-
-    Os validators de coercao ``mode="before"`` aceitam ``int`` em
-    ``assunto`` e ``str`` em ``movimentos_codigo`` (vindos de planilha/CSV)
-    antes da validacao de tipo (refs #217).
+    O índice Elasticsearch sai de ``tribunal`` ou dos dígitos de cada
+    ``numero_processo``; o schema recusa a busca sem nenhum dos dois, que
+    consultaria tudo. O número é conferido aqui, solto e na lista, porque o
+    resultado não tem uma linha por número.
     """
 
     # Formato em que ``data_ajuizamento_*`` saem do schema e vão ao ``range`` de ``dataAjuizamento``.
@@ -92,17 +60,40 @@ class _InputFiltrosDataJud(BaseModel):
 
     numero_processo: Annotated[
         str | list[str] | None, NumeroDeProcessoConferido(na_lista=True), ImpressaoNaIdentidade()
-    ] = None
-    tribunal: str | None = None
-    ano_ajuizamento: int | None = None
-    classe: str | None = None
-    assunto: Annotated[list[str] | None, BeforeValidator(_coerce_to_str_list), SemItemVazio] = None
-    data_ajuizamento_inicio: str | None = None
-    data_ajuizamento_fim: str | None = None
-    tipos_movimentacao: Annotated[list[str] | None, SemItemVazio] = None
-    movimentos_codigo: Annotated[list[int] | None, BeforeValidator(_coerce_to_int_list), SemItemVazio] = None
-    orgao_julgador: str | None = None
-    query: dict[str, Any] | None = None
+    ] = Field(
+        default=None,
+        description="CNJ ou lista de CNJs. Sem ``tribunal``, o índice sai do segmento e do tribunal de cada número.",
+    )
+    tribunal: str | None = Field(default=None, description="Sigla, como ``TJSP``, ``TRT2`` ou ``TRE-SP``.")
+    ano_ajuizamento: int | None = Field(default=None, description="Não combina com ``data_ajuizamento_*``.")
+    classe: str | None = Field(default=None, description="Código da classe na TPU do CNJ.")
+    assunto: Annotated[
+        list[str] | None,
+        BeforeValidator(_coerce_to_str_list, json_schema_input_type=list[str | int] | None),
+        SemItemVazio,
+    ] = Field(default=None, description="Códigos de assunto na TPU do CNJ.")
+    data_ajuizamento_inicio: str | None = Field(default=None, description=_DATA)
+    data_ajuizamento_fim: str | None = Field(default=None, description=_DATA)
+    tipos_movimentacao: Annotated[list[str] | None, SemItemVazio] = Field(
+        default=None,
+        description=f"Categorias de movimento: {', '.join(f'``{nome}``' for nome in TIPOS_MOVIMENTACAO)}. "
+        "Os códigos delas somam-se aos de ``movimentos_codigo``.",
+    )
+    movimentos_codigo: Annotated[
+        list[int] | None,
+        BeforeValidator(_coerce_to_int_list, json_schema_input_type=list[int | str] | None),
+        SemItemVazio,
+    ] = Field(default=None, description="Códigos de movimento na TPU do CNJ.")
+    orgao_julgador: str | None = Field(
+        default=None, description="Nome buscado como expressão: as palavras na ordem dada, sem distinguir maiúsculas.",
+    )
+    query: dict[str, Any] | None = Field(
+        default=None,
+        description="Query Elasticsearch que vai como a chave ``query`` do pedido, para o que os filtros não "
+        "expressam (``must_not``, ``wildcard``, ``range`` em outro campo). Não combina com os demais filtros e "
+        "exige ``tribunal``; ``size``, ``sort``, ``_source`` e ``search_after`` seguem com a biblioteca. "
+        "Formato em https://datajud-wiki.cnj.jus.br/api-publica/.",
+    )
 
     model_config = ConfigDict(
         extra="forbid",
@@ -214,47 +205,30 @@ class _InputFiltrosDataJud(BaseModel):
         return self
 
 
-# Filtros amigaveis constroem partes da query Elasticsearch. Quando ``query``
-# (override total) e fornecido, nenhum deles pode coexistir — o validator gera
-# ``ValidationError`` listando quais foram passados junto. ``tribunal`` fica
-# de fora porque nao entra na query, e sim no path do alias-indice. Derivado
-# dos campos da base para que um filtro novo entre na regra sem outra edicao.
-# O list() e para o pylint, que nao infere ``model_fields`` como iteravel.
+# Os filtros que não combinam com ``query``. ``tribunal`` escolhe o índice e fica de
+# fora. O list() é para o pylint, que não infere ``model_fields`` como iterável.
 _FILTROS_AMIGAVEIS = tuple(
     campo for campo in list(_InputFiltrosDataJud.model_fields) if campo not in {"tribunal", "query"}
 )
 
 
 class InputListarProcessosDataJud(_InputFiltrosDataJud, PaginasMixin, RetomadaMixin):
-    """Accepted input for :meth:`DatajudScraper.listar_processos`.
+    """Entrada de :meth:`DatajudScraper.listar_processos`: os filtros comuns, a paginação e a retomada."""
 
-    Filtros de :class:`_InputFiltrosDataJud` mais a paginacao. ``paginas`` herda o contrato de :class:`PaginasMixin`
-    (``int | list[int] | range | None``). O cursor ``search_after`` da API
-    e forwards-only, entao o metodo publico converte ``list`` esparsa em
-    ``range(min, max+1)`` antes da iteracao — ``paginas=[3, 5]`` baixa as
-    paginas 3, 4 e 5 e o usuario recebe o DataFrame agregado.
-    """
-
-    mostrar_movs: bool = False
-    # Limites do parametro ``size`` da API publica do DataJud
-    # (datajud-wiki.cnj.jus.br/api-publica/exemplos/exemplo3/): a doc
-    # oficial documenta 10 a 10000 hits por requisicao. Default 5000 —
-    # testes empiricos mostraram que 10000 estoura ``HTTP 504`` no
-    # gateway intermitentemente; 5000 e ~2.5x mais rapido que 1000 com
-    # margem confortavel sob o timeout. Em caso de ``HTTP 504``/
-    # ``Timeout``, ``call_datajud_api`` faz fallback automatico para
-    # ``size // 4`` (minimo ``FALLBACK_MIN_SIZE``).
-    tamanho_pagina: TamanhoPagina = Field(default=5000, ge=10, le=10000)
+    mostrar_movs: bool = Field(default=False, description="Inclui os movimentos de cada processo.")
+    # A wiki do DataJud (api-publica/exemplos/exemplo3/) aceita 10 a 10000. Com
+    # 10000 o gateway devolveu 504 de vez em quando; 5000 é ~2,5x mais rápido que 1000.
+    tamanho_pagina: TamanhoPagina = Field(
+        default=5000,
+        ge=10,
+        le=10000,
+        description="Processos por pedido, de 10 a 10000. Em 504 ou timeout, o pedido é refeito uma vez com "
+        "um quarto do tamanho, com ``UserWarning``; ``paginas`` segue contando páginas deste tamanho.",
+    )
 
 
 class InputContarProcessosDataJud(_InputFiltrosDataJud):
-    """Accepted input for :meth:`DatajudScraper.contar_processos`.
-
-    Conta processos sem baixar nenhum documento — usado em analise de
-    viabilidade. Aceita os filtros de :class:`_InputFiltrosDataJud`, sem a
-    paginacao (``paginas``, ``tamanho_pagina``, ``mostrar_movs``), que nao
-    se aplica a uma contagem (``size=0`` no Elasticsearch, sem cursor).
-    """
+    """Entrada de :meth:`DatajudScraper.contar_processos`: os filtros comuns, sem paginação."""
 
 
 class OutputContarProcessosDataJud(BaseModel):
@@ -274,15 +248,7 @@ class OutputContarProcessosDataJud(BaseModel):
 
 
 class OutputListarProcessosDataJud(BaseModel):
-    """Colunas observáveis em uma linha do DataFrame de :meth:`DatajudScraper.listar_processos`.
-
-    O DataJud devolve documentos do Elasticsearch com muitos campos
-    aninhados (``classe``, ``assuntos``, ``movimentos``, ...); a coluna
-    minima garantida e ``numeroProcesso``. ``extra='allow'`` mantem o
-    resto do payload sem precisar enumerar campo a campo — as chaves
-    do Elasticsearch do CNJ sao camelCase e estaveis, entao o proprio
-    ``_source`` vira o DataFrame.
-    """
+    """Uma linha de :meth:`DatajudScraper.listar_processos`: o ``_source`` do Elasticsearch, em camelCase."""
 
     numeroProcesso: str
 
