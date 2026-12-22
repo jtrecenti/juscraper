@@ -416,9 +416,11 @@ de deprecação. Passá-los levanta `TypeError`.
 - `verbose` e `set_verbose()` saíram de todos os raspadores, menos o Falcão.
   As mensagens informativas saem sempre pelo `logging`, no logger
   `juscraper`, e o Python só as mostra se o `logging` estiver configurado
-  para isso. No Falcão, `verbose=0` continua escondendo a barra de progresso.
-- Os construtores passam a aceitar só argumentos nomeados, fora o primeiro
-  do DataJud (`api_key`) e do STF (`waf_token`).
+  para isso. No Falcão, `verbose=0` (ou `set_verbose(0)`) continua escondendo a barra
+  de progresso.
+- Os construtores que aceitavam `verbose` ou `download_path` por posição
+  passam a aceitar só argumentos nomeados; no DataJud, `api_key` continua
+  podendo ir por posição. A lista está no CHANGELOG.
 
 ```python
 # Antes

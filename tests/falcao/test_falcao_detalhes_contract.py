@@ -53,6 +53,17 @@ def test_verbose_liga_a_barra_de_progresso_das_paginas(capsys, verbose, com_barr
 
 
 @responses.activate
+def test_set_verbose_desliga_a_barra_de_progresso(capsys):
+    _register("acordaos", total=20)
+    falcao = jus.scraper("falcao", sleep_time=0)
+
+    falcao.set_verbose(0)
+    falcao.listar_decisoes("dano moral", paginas=[1, 2], **_MENOS_RECENTE)
+
+    assert "Falcao/acordaos" not in capsys.readouterr().err
+
+
+@responses.activate
 def test_sleep_time_default_espera_um_segundo_entre_as_requisicoes(mocker):
     dormir = mocker.patch("time.sleep")
     _register("acordaos", total=20)

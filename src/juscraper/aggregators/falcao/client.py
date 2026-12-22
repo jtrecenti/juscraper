@@ -137,6 +137,19 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
         self.session_id = gerar_session_id()
         logger.info("FalcaoScraper initialized (sessionId=%s).", self.session_id)
 
+    def set_verbose(self, verbose: int) -> None:
+        """Liga (``1``) ou desliga (``0``) a barra de progresso das páginas.
+
+        Args:
+            verbose: O mesmo valor aceito no construtor.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> falcao = jus.scraper("falcao")
+            >>> falcao.set_verbose(0)
+        """
+        self.verbose = verbose
+
     def _configure_session(self, session: requests.Session) -> None:
         # O WAF do site checa Origin/Referer; o backend exige Accept JSON.
         session.headers.update(DEFAULT_HEADERS)
