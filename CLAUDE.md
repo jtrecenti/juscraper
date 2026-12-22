@@ -11,5 +11,5 @@ Comandos de desenvolvimento e regras de todo PR: `CONTRIBUTING.md`. Este arquivo
 
 ## Camadas de arquitetura
 
-- O grafo de dependências de `src/juscraper` é um DAG estrito (L0 fundações → L1 infraestrutura → L2 schemas → L3 orquestração → L4 famílias → L5 raspadores → L6 fachada), com L2 isolado de L1 e raspadores/famílias irmãos isolados entre si. A fonte única das regras e do mapa de módulos é `tests/test_grafo_de_camadas.py`.
+- O grafo de dependências de `src/juscraper` é um DAG estrito (L0 fundações → L1 infraestrutura → L2 schemas → L3 orquestração → L4 famílias → L5 raspadores → L6 fachada), com L2 isolado de L1 e raspadores/famílias irmãos isolados entre si. A fonte única das regras e do mapa de módulos é `tests/test_grafo_de_camadas.py`, que importa a lista L0 de `tests/_grafo_de_camadas.py`.
 - Antes de criar módulo novo ou mover lógica, declare `módulo → camada → de quem depende`. Se uma dependência parecer precisar subir de camada ou cruzar entre raspadores irmãos, trate como sinal de design (extrair contrato/helper para L0/L2, inverter com `Protocol` ou promover para família compartilhada), nunca como exceção conveniente.

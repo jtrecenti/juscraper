@@ -29,6 +29,7 @@ from collections import defaultdict
 from pathlib import Path
 
 from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
+from tests._grafo_de_camadas import MODULOS_L0
 
 CAMADA_FUNDACOES = 0
 CAMADA_INFRA = 1
@@ -47,26 +48,6 @@ NOMES_DAS_CAMADAS: dict[int, str] = {
     CAMADA_RASPADORES: "L5 (raspadores)",
     CAMADA_FACHADA: "L6 (fachada)",
 }
-
-MODULOS_L0: frozenset[str] = frozenset(
-    {
-        "core/__init__.py",
-        "core/avisos.py",
-        "core/celula.py",
-        "core/exceptions.py",
-        "core/intervalo.py",
-        "core/thread_interrompivel.py",
-        "utils/__init__.py",
-        "utils/cnj.py",
-        "utils/janelas_de_data.py",
-        "utils/logging_cfg.py",
-        "utils/opcoes.py",
-        "utils/pagination/_identidade.py",
-        "utils/pagination/chamada.py",
-        "utils/pagination/selecao.py",
-        "utils/texto.py",
-    }
-)
 
 MODULOS_L3_EM_CORE: frozenset[str] = frozenset({"core/lote.py"})
 
