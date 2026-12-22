@@ -43,6 +43,9 @@ def test_parse_html_reaproveita_elemento_e_tolera_casos_limite(mocker):
 
     assert parse_html("").tag == "html"
     assert parse_html("   \n\t ").tag == "html"
+    assert parse_html("   \x00   ").tag == "html"
+    assert parse_html(b"\xc2\xa0").tag == "html"
+    assert element_text(css_first(parse_html("Ação".encode("latin1")), "body")) == "Ação"
 
     com_nulo = parse_html("<div>a\x00b</div>")
     assert element_text(css_first(com_nulo, "div")) == "ab"
@@ -257,11 +260,23 @@ def test_so_core_html_chama_o_parser_do_lxml():
 
 
 def test_css_select_e_css_first():
-    doc = parse_html('<div class="a"><span class="x">1</span><span class="x">2</span></div>')
+    doc = parse_html('<div class="a"><div class="b"><span class="x">1</span><a href="#">2</a></div></div>')
+    div_a = css_first(doc, "div.a")
+    div_b = css_first(doc, "div.b")
+    assert div_a is not None
+    assert div_b is not None
+    # ``css_first`` busca só descendentes (nunca o próprio nó), também no caminho rápido de tag simples.
+    assert css_first(div_a, "div") is div_b
+    assert css_first(div_a, "DIV") is div_b
+    assert css_first(div_b, "div") is None
+    assert element_text(css_first(doc, "a, span")) == "1"
+
     spans = css_select(doc, "div.a span.x")
-    assert [element_text(s) for s in spans] == ["1", "2"]
+    assert [element_text(s) for s in spans] == ["1"]
     assert element_text(css_first(doc, "span.x")) == "1"
     assert css_first(doc, "span.inexistente") is None
+    assert modulo_html._compilar_css.cache_info().maxsize is not None  # noqa: SLF001 - garante cache limitado
+    assert modulo_html._compilar_css_primeiro.cache_info().maxsize is not None  # noqa: SLF001 - garante cache limitado
 
 
 def test_element_text_opcoes():

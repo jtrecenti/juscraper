@@ -86,9 +86,10 @@ def test_ler_data_br_com_hora(texto, esperado):
 def test_coerce_br_date_columns_estrito_e_nat_na_celula_vazia():
     df = pd.DataFrame({"data": ["24/09/2025", "1/2/2024", None, "31/02/2024", " 01/02/2024 "], "outra": [1] * 5})
     coerce_br_date_columns(df, ["data", "ausente"])
+    assert df["data"].dtype == object
     assert df["data"].iloc[0] == date(2025, 9, 24)
     assert df["data"].iloc[4] == date(2024, 2, 1)
-    assert all(pd.isna(v) for v in df["data"].iloc[1:4])
+    assert all(v is pd.NaT for v in df["data"].iloc[1:4])
     assert df["outra"].tolist() == [1] * 5
 
 
