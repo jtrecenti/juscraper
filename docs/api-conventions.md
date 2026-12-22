@@ -1258,6 +1258,9 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   `cjsg_download` (e `cjpg_download`) devolve a pasta, e `cjsg_parse` a lê;
   por isso, a anotação de retorno desses métodos `*_download` é
   `list | str`.
+  Para guardar as páginas brutas, use o `diretorio` do `cjsg_download` e
+  do `cjpg_download` da família eSAJ, sem `retomada`; nos demais
+  tribunais, `diretorio` levanta `TypeError` com a dica de usar `retomada`.
 - **Total que mudou.** A sessão retomada pede de novo a primeira página
   pedida, só para ler o total atual. É um pedido a mais por sessão, e assim
   um total que diminuiu nunca faz a retomada pedir uma página além do fim.

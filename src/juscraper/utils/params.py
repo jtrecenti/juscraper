@@ -670,6 +670,9 @@ def raise_on_extra_kwargs(
             close = difflib.get_close_matches(name, valid_fields, n=1, cutoff=0.7)
             if close:
                 parts.append(f"'{name}' (você quis dizer '{close[0]}'?)")
+            elif name == "diretorio" and "retomada" in valid_fields:
+                # Quem aprendeu ``diretorio=`` no eSAJ tenta o mesmo nos outros tribunais (#134).
+                parts.append(f"'{name}' (para gravar a coleta numa pasta, use 'retomada')")
             else:
                 parts.append(repr(name))
         raise TypeError(mensagem_de_kwargs_inesperados(method, parts)) from exc
