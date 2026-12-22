@@ -1,27 +1,16 @@
 """Gate da docstring copiada entre a classe da família e a do tribunal.
 
-A sobrescrita que só acrescenta um parâmetro ao método da família precisa da docstring inteira na
-referência do tribunal (a página da família não está na referência, então uma remissão deixaria o
-leitor sem a descrição dos parâmetros e do retorno). Copiar é a saída; o que este gate impede é a cópia
-divergir sem ninguém ver: quando a família muda uma entrada de ``Args:``, o retorno ou a descrição, o
-teste reprova até a cópia acompanhar. Hoje não há cópia: a última, o ``cpopg`` do TJSP com ``method``,
-saiu com o parâmetro.
-
-Toda sobrescrita de método publicado cuja docstring seja quase a da base (``LIMIAR`` de semelhança, linha
-a linha) precisa estar em ``COPIAS``, com o que ela acrescenta. Cópia nova, ou entrada que deixou de ser
-cópia, reprova.
+Uma sobrescrita de método publicado com a docstring quase igual à da base (``LIMIAR`` de semelhança,
+linha a linha) é uma cópia que diverge sem ninguém ver quando a família muda uma entrada de ``Args:``, o
+retorno ou a descrição. A última, o ``cpopg`` do TJSP, que só acrescentava ``method``, saiu com o
+parâmetro: hoje o tribunal herda o método da família, com a docstring dela. O gate que comparava a cópia
+com a base, entrada por entrada, está no histórico deste arquivo, para quando uma cópia voltar a ser
+necessária.
 """
 
 import difflib
 import inspect
-import logging
-from functools import cache
-from typing import NamedTuple
 
-import griffe
-import pytest
-
-from tests._api_publicada import pacote
 from tests._helpers import classes_publicadas, modulos
 
 #: Semelhança, de 0 a 1, a partir da qual a docstring da sobrescrita conta como cópia da base. As cópias que
@@ -31,23 +20,10 @@ LIMIAR = 0.8
 LINHAS_MINIMAS = 10
 
 
-class Acrescimo(NamedTuple):
-    """O que a cópia tem a mais ou diferente da base, e que o gate deixa de comparar."""
-
-    parametros: tuple[str, ...]
-    excecoes: tuple[str, ...]
-
-
-#: ``(classe, método)`` da cópia -> o que ela acrescenta à docstring da base. O ``Examples:`` nunca é comparado:
-#: cada tribunal escreve o dele.
-COPIAS: dict[tuple[str, str], Acrescimo] = {}
-
-
-@cache
-def _par_de_copias() -> dict[tuple[str, str], tuple[type, type]]:
-    """Sobrescritas publicadas quase iguais à docstring que sobrescrevem -> ``(classe, base)``."""
+def _copias() -> list[str]:
+    """``"<Classe>.<método>"`` das sobrescritas publicadas quase iguais à docstring que sobrescrevem."""
     list(modulos())  # importa o pacote inteiro, para a MRO ver todas as bases
-    achadas = {}
+    achadas = []
     for classe in classes_publicadas():
         for nome, membro in vars(classe).items():
             doc = inspect.getdoc(membro) if callable(membro) and not nome.startswith("_") else None
@@ -59,67 +35,14 @@ def _par_de_copias() -> dict[tuple[str, str], tuple[type, type]]:
             doc_da_base = inspect.getdoc(vars(base)[nome]) or ""
             semelhanca = difflib.SequenceMatcher(None, doc.splitlines(), doc_da_base.splitlines()).ratio()
             if semelhanca >= LIMIAR:
-                achadas[(classe.__name__, nome)] = (classe, base)
-    return achadas
+                achadas.append(f"{classe.__name__}.{nome}")
+    return sorted(achadas)
 
 
-def _secoes(classe: type, nome: str) -> list[griffe.DocstringSection]:
-    doc = inspect.getdoc(vars(classe)[nome]) or ""
-    registro = logging.getLogger("griffe")
-    nivel = registro.level
-    registro.setLevel(logging.ERROR)  # o ``**kwargs`` sem anotação gera um aviso a cada leitura
-    try:
-        return griffe.Docstring(doc, parent=pacote()).parse("google")
-    finally:
-        registro.setLevel(nivel)
-
-
-def _conteudo(classe: type, nome: str, acrescimo: Acrescimo) -> dict[str, object]:
-    """O que a referência publica da docstring, menos o ``Examples:`` e o que a cópia acrescenta."""
-    conteudo: dict[str, object] = {"texto": [], "Args": {}, "Returns": [], "Raises": {}}
-    for secao in _secoes(classe, nome):
-        if secao.kind == griffe.DocstringSectionKind.text:
-            conteudo["texto"].append(secao.value)  # type: ignore[attr-defined]
-        elif secao.kind == griffe.DocstringSectionKind.parameters:
-            conteudo["Args"] = {
-                p.name: p.description for p in secao.value if p.name not in acrescimo.parametros
-            }
-        elif secao.kind == griffe.DocstringSectionKind.returns:
-            conteudo["Returns"] = [r.description for r in secao.value]
-        elif secao.kind == griffe.DocstringSectionKind.raises:
-            conteudo["Raises"] = {
-                str(e.annotation): e.description for e in secao.value if str(e.annotation) not in acrescimo.excecoes
-            }
-    return conteudo
-
-
-def test_cada_copia_de_docstring_esta_registrada():
-    achadas = _par_de_copias()
-    assert achadas.keys() == COPIAS.keys(), (
+def test_nenhuma_sobrescrita_copia_a_docstring_da_base():
+    achadas = _copias()
+    assert not achadas, (
         "Sobrescrita publicada com a docstring quase igual à da base (semelhança ≥ "
-        f"{LIMIAR}): a cópia entra em COPIAS, com o que acrescenta, ou perde a docstring repetida. "
-        f"Achadas: {sorted(achadas)}; registradas: {sorted(COPIAS)}."
-    )
-
-
-@pytest.mark.parametrize(("classe_nome", "metodo"), sorted(COPIAS), ids=str)
-def test_copia_acompanha_a_docstring_da_base(classe_nome, metodo):
-    classe, base = _par_de_copias()[(classe_nome, metodo)]
-    acrescimo = COPIAS[(classe_nome, metodo)]
-    copia, original = _conteudo(classe, metodo, acrescimo), _conteudo(base, metodo, acrescimo)
-    divergencias = []
-    for secao, valor in copia.items():
-        if isinstance(valor, dict):  # Args e Raises: uma entrada por nome
-            entradas = valor.keys() | original[secao].keys()  # type: ignore[attr-defined]
-            divergencias += [
-                f"{secao}.{entrada}: {valor.get(entrada)!r} != {original[secao].get(entrada)!r}"  # type: ignore[attr-defined]
-                for entrada in sorted(entradas)
-                if valor.get(entrada) != original[secao].get(entrada)  # type: ignore[attr-defined]
-            ]
-        elif valor != original[secao]:
-            divergencias.append(f"{secao}: {valor!r} != {original[secao]!r}")
-    assert not divergencias, (
-        f"A docstring de {classe_nome}.{metodo} copia a de {base.__name__}.{metodo} e divergiu dela. "
-        "Atualize a cópia (ou, se a diferença é nova e própria do tribunal, registre-a em COPIAS):\n"
-        + "\n".join(divergencias)
+        f"{LIMIAR}): herde o método da família ou escreva uma docstring própria. Se a cópia for necessária, "
+        f"recupere do histórico deste arquivo o gate que a compara com a base. Achadas: {achadas}."
     )

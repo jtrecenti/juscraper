@@ -749,8 +749,8 @@ tjrn.cjsg("dano moral", relator="NOME DO RELATOR")
 A consulta por `api.tjsp.jus.br` parou de devolver processos (ela responde
 `[]` mesmo para processos que existem). Por isso, `method="api"` saiu sem
 ciclo de deprecação na 0.6.0, e depois da 0.7.0 saiu o próprio `method`, que
-só aceitava `"html"`, junto com `set_method()`. Passar `method`, com qualquer
-valor, levanta `TypeError` de argumento desconhecido antes de qualquer
+só aceitava `"html"`, junto com `set_method()`. Passar `method`, por nome
+(com qualquer valor) ou na 2ª posição, levanta `TypeError` antes de qualquer
 pedido. Basta tirá-lo da chamada: as páginas HTML, as únicas consultadas,
 trazem os mesmos dados e mais. No `cpopg_download` e no `cposg_download`,
 `diretorio` vai só por nome.
@@ -766,7 +766,7 @@ tjsp.cposg_download("1000149-71.2024.8.26.0346", diretorio="pasta")
 ```
 
 A pasta de `retomada` gravada pela 0.7.0, quando a chamada ainda tinha
-`method`, continua retomando.
+`method`, continua retomando, e a pasta nova já não o guarda.
 
 `cpopg_parse` e `cposg_parse` não leem mais os arquivos `.json` que o
 download pela API gravava.

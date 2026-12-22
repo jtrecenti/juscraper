@@ -451,15 +451,26 @@ def test_cpopg_download_pula_o_processo_ja_salvo(tmp_path, mocker, primeiro, seg
 
 # ---------- method: removido ----------------------------------------------
 
-@pytest.mark.parametrize("method", ["html", "api"])
+@pytest.mark.parametrize(
+    ("args", "kwargs", "mensagem"),
+    [
+        ((), {"method": "html"}, "unexpected keyword argument 'method'"),
+        ((), {"method": "api"}, "unexpected keyword argument 'method'"),
+        (("html",), {}, "positional argument"),
+    ],
+    ids=["html", "api", "posicional"],
+)
 @pytest.mark.parametrize("metodo", ["cpopg", "cpopg_download", "cposg", "cposg_download"])
 @responses.activate
-def test_method_removido_levanta_type_error_sem_rede(tmp_path, metodo, method):
-    """``method``, removido depois da 0.7.0, é argumento desconhecido, antes de qualquer requisição."""
+def test_method_removido_levanta_type_error_sem_rede(tmp_path, metodo, args, kwargs, mensagem):
+    """``method``, removido depois da 0.7.0, levanta ``TypeError``, por nome ou na 2ª posição, sem requisição.
+
+    Na posição, o ``"html"`` não vira ``diretorio`` do ``*_download``, que vai só por nome.
+    """
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    with pytest.raises(TypeError, match="unexpected keyword argument 'method'"):
-        getattr(scraper, metodo)(CNJ, method=method)
+    with pytest.raises(TypeError, match=mensagem):
+        getattr(scraper, metodo)(CNJ, *args, **kwargs)
 
     assert not responses.calls
     assert not list(tmp_path.iterdir())

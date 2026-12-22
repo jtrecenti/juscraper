@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import PurePath
 from typing import TYPE_CHECKING, Any, get_args
 
@@ -65,8 +65,31 @@ def normalizar_caminhos(identidade: dict[str, Any], campos: Iterable[str]) -> di
     return {**identidade, "busca": {**busca, **normalizados}} if normalizados else identidade
 
 
+#: ``(tribunal, método)`` -> parâmetros que saíram da API, com o único valor que as pastas gravadas antes
+#: da saída podem trazer na busca. A busca gravada perde esses campos antes da comparação, e a pasta
+#: antiga segue retomando; a busca nova já não os grava.
+CAMPOS_RETIRADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
+    # ``method`` do TJSP, que só aceitava ``"html"``, saiu depois da 0.7.0.
+    ("TJSP", "cpopg"): {"method": "html"},
+    ("TJSP", "cposg"): {"method": "html"},
+}
+
+
+def _sem_campos_retirados(gravada: dict[str, Any]) -> dict[str, Any]:
+    retirados = CAMPOS_RETIRADOS.get((str(gravada.get("tribunal")), str(gravada.get("metodo"))), {})
+    busca = gravada.get("busca")
+    if not retirados or not isinstance(busca, dict):
+        return gravada
+    busca = {chave: valor for chave, valor in busca.items() if chave not in retirados or valor != retirados[chave]}
+    return {**gravada, "busca": busca}
+
+
 def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str | None:
-    """``None`` se ``gravada == atual``; senão, os parâmetros que diferem para a mensagem."""
+    """``None`` se ``gravada == atual``; senão, os parâmetros que diferem para a mensagem.
+
+    Da ``gravada`` saem antes os :data:`CAMPOS_RETIRADOS` com o valor de antes.
+    """
+    gravada = _sem_campos_retirados(gravada)
     if gravada == atual:
         return None
     campos = [chave for chave in ("tribunal", "metodo") if gravada.get(chave) != atual.get(chave)]

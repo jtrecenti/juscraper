@@ -69,9 +69,6 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     FONTES_FORA_DO_ESAJ = frozenset({"eproc"})
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
-    # O ``cpopg`` e o ``cposg`` tinham ``method``, removido depois da 0.7.0: as pastas de ``retomada``
-    # gravadas até lá o trazem na identidade da busca, e ele fica nela para que essas pastas sigam retomando.
-    IDENTIDADE_DA_RETOMADA = MappingProxyType({"method": "html"})
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         **EsajSearchScraper.perfis_http,

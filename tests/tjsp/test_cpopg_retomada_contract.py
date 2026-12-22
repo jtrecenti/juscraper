@@ -85,21 +85,26 @@ BUSCA_DA_0_7_0: dict[str, dict[str, object]] = {
 
 @pytest.mark.parametrize("metodo", ["cpopg", "cposg"])
 def test_pasta_gravada_com_method_pela_0_7_0_continua_retomando(tjsp, tmp_path, metodo):
-    """``method`` saiu da API, mas continua na identidade: a pasta da 0.7.0 retoma, e a busca sem ele é outra."""
+    """``method`` saiu da API e da identidade nova, e a pasta da 0.7.0, com ``method="html"``, segue retomando."""
     pasta = tmp_path / metodo
+    banco = pasta / "retomada.sqlite"
     with pytest.warns(UserWarning, match="entrada_invalida"):
         getattr(tjsp, metodo)(["123"], retomada=pasta)
+    with contextlib.closing(sqlite3.connect(banco)) as con:
+        gravada = json.loads(con.execute("SELECT valor FROM meta WHERE chave = 'identidade'").fetchone()[0])
+    assert gravada["busca"] == {chave: valor for chave, valor in BUSCA_DA_0_7_0[metodo].items() if chave != "method"}
 
     def gravar_busca(busca: dict[str, object]) -> None:
         identidade = {"tribunal": "TJSP", "metodo": metodo, "busca": busca}
-        with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con, con:
+        with contextlib.closing(sqlite3.connect(banco)) as con, con:
             con.execute("UPDATE meta SET valor = ? WHERE chave = 'identidade'", (json.dumps(identidade),))
 
     gravar_busca(BUSCA_DA_0_7_0[metodo])
     with pytest.warns(UserWarning, match="entrada_invalida"):
         getattr(tjsp, metodo)(["123"], retomada=pasta)
 
-    gravar_busca({chave: valor for chave, valor in BUSCA_DA_0_7_0[metodo].items() if chave != "method"})
+    # Só o valor que a 0.7.0 aceitava sai da busca gravada.
+    gravar_busca({**BUSCA_DA_0_7_0[metodo], "method": "api"})
     with pytest.raises(PastaRecusadaError, match="parâmetros que diferem: method"):
         getattr(tjsp, metodo)(["123"], retomada=pasta)
 
