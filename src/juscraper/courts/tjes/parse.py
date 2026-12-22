@@ -30,7 +30,8 @@ _MAIN_FIELDS = [
     "dt_juntada",
 ]
 
-# Ordem das colunas: as principais primeiro, com o número antigo e as datas dos cores legados.
+# Ordem das colunas: as principais primeiro, com o número antigo (logo depois de ``processo``,
+# o primeiro de ``_MAIN_FIELDS``) e as datas dos cores legados.
 _ORDEM_COLUNAS = ["processo", "processo_antigo", *_MAIN_FIELDS[1:], "data_julgamento", "data_publicacao"]
 
 _EXTRA_FIELDS = [
@@ -161,9 +162,7 @@ def _processo_do_legado(numero: object) -> dict[str, object]:
     CNJ e, em parte das decisões, outro número do processo, como o do
     inquérito ou o de origem). Sem CNJ, ``processo`` fica como veio.
     """
-    if not isinstance(numero, str):
-        return {"processo": numero, "processo_antigo": None}
-    partes = [parte.strip() for parte in numero.split("|")]
+    partes = [parte.strip() for parte in numero.split("|")] if isinstance(numero, str) else []
     cnj = next((parte for parte in partes if CNJ_FORMATADO_RE.fullmatch(parte)), None)
     if cnj is None:
         return {"processo": numero, "processo_antigo": None}
@@ -171,13 +170,12 @@ def _processo_do_legado(numero: object) -> dict[str, object]:
     return {"processo": cnj, "processo_antigo": " | ".join(partes) or None}
 
 
-# Colunas que o parse deriva dos campos do core, além das de ``_CAMPOS_POR_CORE``.
-_COLUNAS_DERIVADAS = {"legado": ("processo_antigo",)}
-
-
 def _colunas_do_core(core: str) -> dict[str, None]:
-    """As colunas das páginas do ``core``, inclusive as derivadas, sem ordem."""
-    return dict.fromkeys([*_campos_do_core(core).values(), *_COLUNAS_DERIVADAS.get(core, ())])
+    """As colunas das páginas do ``core``, sem ordem: as dos campos e, no ``legado``, ``processo_antigo``."""
+    colunas = dict.fromkeys(_campos_do_core(core).values())
+    if core == "legado":
+        colunas["processo_antigo"] = None
+    return colunas
 
 
 def _campos_do_core(core: str) -> dict[str, str]:

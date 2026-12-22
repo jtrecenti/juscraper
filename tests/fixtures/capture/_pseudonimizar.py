@@ -534,6 +534,10 @@ def nomes_antes_da_oab(texto: str) -> list[str]:
 
 # ---------- texto livre: o nome depois do papel processual (jurisprudência, documentos) ----------
 
+# Abreviações (STF e outros): "RECTE.(S)", "AGTE.", "Apte", "BENEF.(A/S)".
+_ABREVIACAO_DE_PARTE = (
+    r"recte|recdo|reclte|recldo|agte|agdo|agrte|agrdo|apte|apdo|apda|pacte|impte|intdo|embte|embdo|reqte|reqdo|benef"
+)
 # Papel de parte seguido de dois-pontos: "APELANTE:", "Requerido(a):", "AGDO.(A/S) :", "APELADO 2:".
 _ROTULO_DE_PARTE = (
     r"apelantes?|apelad[oa]s?|agravantes?|agravad[oa]s?|autor(?:a|es|as)?|r[ée]us?|ré|requerentes?|requerid[oa]s?"
@@ -541,9 +545,7 @@ _ROTULO_DE_PARTE = (
     r"|executad[oa]s?|reclamantes?|reclamad[oa]s?|interessad[oa]s?|v[íi]timas?|querelantes?|querelad[oa]s?"
     r"|indiciad[oa]s?|denunciad[oa]s?|acusad[oa]s?|investigad[oa]s?|representad[oa]s?|partes?|demandantes?"
     r"|demandad[oa]s?|litisconsortes?|assistentes?|suscitantes?|suscitad[oa]s?|polo (?:ativo|passivo)"
-    r"|sucedid[oa]s?|sucessor(?:a|es|as)?"
-    # Abreviações (STF e outros): "RECTE.(S)", "AGTE.", "Apte", "BENEF.(A/S)".
-    r"|recte|recdo|reclte|recldo|agte|agdo|agrte|agrdo|apte|apdo|apda|pacte|impte|intdo|embte|embdo|reqte|reqdo|benef"
+    r"|sucedid[oa]s?|sucessor(?:a|es|as)?|" + _ABREVIACAO_DE_PARTE
 )
 # Papel de representante: "Advogado do(a) APELANTE:", "ADV.(A/S) :", "REPRESENTANTE(S) POLO ATIVO:".
 _ROTULO_DE_REPRESENTANTE = (
@@ -553,6 +555,8 @@ _ROTULO_DE_REPRESENTANTE = (
 _ROTULO = re.compile(
     rf"(?<![\w.])(?:(?P<representante>{_ROTULO_DE_REPRESENTANTE})|(?:{_ROTULO_DE_PARTE}))\.?"
     r"(?:\s*\([^()\n]{0,8}\))*(?:\s+d[oa]s?(?:\([oa]s?\))?\s+[^\W\d_]+)?(?:\s*\d{1,2})?[ \t\xa0]*:"
+    # A abreviação no começo da linha também sem dois-pontos: "\n RECTE FULANA" (cabeçalho do ``legado`` do TJES).
+    rf"|(?m:^)[ \t\xa0]*(?:{_ABREVIACAO_DE_PARTE})(?=[ \t\xa0]+[^\W\d_])"
     # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO".
     r"|\b(?:requerid|ajuizad|propost|movid|interpost|impetrad|oferecid|apresentad|formulad|promovid|manejad"
     r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])\b|\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b",
@@ -1052,10 +1056,13 @@ def neutro_json(texto: str) -> list[str]:
     return [
         item
         for chave, valor in _andar(_json(texto))
-        if re.search(r"orgao|jurisdicao|endereco|magistrad|relator|juiz|desembargador|meio", chave, re.I)
+        if isinstance(valor, (str, list)) and _CHAVE_NEUTRA.search(chave)
         for item in (valor if isinstance(valor, list) else [valor])
         if isinstance(item, str)
     ]
+
+
+_CHAVE_NEUTRA = re.compile(r"orgao|jurisdicao|endereco|magistrad|relator|juiz|desembargador|meio", re.I)
 
 
 @dataclass(frozen=True)

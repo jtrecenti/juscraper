@@ -61,11 +61,13 @@ def _capture(
 
 
 def _capture_com_textos_cortados(session: requests.Session, inp: InputCJSGTJES, filename: str) -> None:
-    """Grava a página 1 em ``cjsg/`` com os textos longos cortados (``_TRUNCAR``)."""
+    """Grava a página 1 em ``cjsg/`` com os textos longos cortados (``_TRUNCAR``), num lote só."""
     dados = json.loads(_baixar(session, inp, 1))
     for documento in dados["docs"]:
         truncar_campos(documento, _TRUNCAR)
-    dump(samples_dir_for("tjes", "cjsg") / filename, json.dumps(dados, ensure_ascii=False).encode("utf-8"))
+    # "VITÓRIA" é a comarca de origem; o "da Vitoria" do nome da parte sai trocado.
+    with lote_pseudonimizado(ignorar=("VITORIA",)):
+        dump(samples_dir_for("tjes", "cjsg") / filename, json.dumps(dados, ensure_ascii=False).encode("utf-8"))
     logger.info("[tjes] wrote cjsg/%s", filename)
 
 
@@ -84,9 +86,7 @@ def _capture_nomes_com_espaco(session: requests.Session) -> None:
     legado = InputCJSGTJES(
         pesquisa="dano moral", core="legado", orgao_julgador="TERCEIRA CÂMARA CÍVEL", tamanho_pagina=5
     )
-    # "VITÓRIA" é a comarca de origem; o "da Vitoria" do nome da parte sai trocado.
-    with lote_pseudonimizado(ignorar=("VITORIA",)):
-        _capture_com_textos_cortados(session, legado, "results_legado_orgao_com_espaco.json")
+    _capture_com_textos_cortados(session, legado, "results_legado_orgao_com_espaco.json")
     pje2g = InputCJSGTJES(pesquisa="", classe="INCIDENTE DE SUSPEIÇÃO CÍVEL", tamanho_pagina=30)
     _capture_com_textos_cortados(session, pje2g, "results_pje2g_classe_com_espaco.json")
 
@@ -110,10 +110,8 @@ def _capture_legados(session: requests.Session) -> None:
     (o nome com outra grafia no dispositivo), e a gravação era recusada.
     """
     for core in ("turma_recursal_legado", "legado"):
-        # "VITÓRIA" é a comarca de origem; o "da Vitoria" do nome da parte sai trocado.
-        with lote_pseudonimizado(ignorar=("VITORIA",)):
-            inp = InputCJSGTJES(pesquisa="dano moral", core=core)
-            _capture_com_textos_cortados(session, inp, f"results_{core}_page_01.json")
+        inp = InputCJSGTJES(pesquisa="dano moral", core=core)
+        _capture_com_textos_cortados(session, inp, f"results_{core}_page_01.json")
 
 
 # ``numero_processo_legado`` junta ao CNJ, com " | ", o número anterior a ele e,

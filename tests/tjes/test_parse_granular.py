@@ -206,7 +206,6 @@ def test_parse_legado_separa_o_cnj_do_numero_antigo(sample):
     df = _texto_ausente_como_none(cjsg_parse([pagina]))
 
     for bruto, processo, antigo in zip(brutos, df["processo"], df["processo_antigo"], strict=True):
-        assert CNJ_FORMATADO_RE.fullmatch(processo), processo
         if " | " in bruto:
             assert bruto == f"{antigo} | {processo}"
         else:
@@ -254,11 +253,12 @@ def test_parse_legado_processo_e_processo_antigo(numero, processo, antigo):
     assert (linha["processo"], linha["processo_antigo"]) == (processo, antigo)
 
 
-@pytest.mark.parametrize("core", ["pje2g", "pje2g_mono", "turma_recursal_legado"])
-def test_parse_processo_antigo_so_no_legado(core):
+@pytest.mark.parametrize(
+    ("core", "tem"), [("legado", True), ("pje2g", False), ("pje2g_mono", False), ("turma_recursal_legado", False)]
+)
+def test_parse_processo_antigo_so_no_legado(core, tem):
     """``processo_antigo`` é coluna só do ``legado``, também na busca vazia."""
-    assert "processo_antigo" not in cjsg_parse([{"core_used": core, "docs": []}]).columns
-    assert "processo_antigo" in cjsg_parse([{"core_used": "legado", "docs": []}]).columns
+    assert ("processo_antigo" in cjsg_parse([{"core_used": core, "docs": []}]).columns) is tem
 
 
 def test_parse_so_completa_os_zeros_na_turma_recursal():

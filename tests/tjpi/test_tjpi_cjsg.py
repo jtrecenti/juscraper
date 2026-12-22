@@ -18,7 +18,7 @@ class TestCJSGTJPI(CJSGComum):
 
     def test_processo_no_formato_cnj(self, pagina_1: pd.DataFrame) -> None:
         """O CNJ vem do título de cada resultado; o texto da decisão nem sempre o traz com rótulo."""
-        assert pagina_1["processo"].str.fullmatch(CNJ_FORMATADO).all(), pagina_1["processo"].tolist()
+        assert pagina_1["processo"].str.fullmatch(CNJ_FORMATADO, na=False).all(), pagina_1["processo"].tolist()
 
     def test_filtro_tipo(self, scraper: TJPIScraper) -> None:
         """``tipo`` com o valor do formulário traz só esse tipo ("Decisao Terminativa", sem acento, dava 0)."""

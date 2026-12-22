@@ -206,7 +206,7 @@ class TestCJSGTJES(CJSGComum):
         moral" trazia números com e sem o antigo.
         """
         df = scraper.cjsg("dano moral", core="legado", paginas=1)
-        assert df["processo"].str.fullmatch(CNJ_FORMATADO).all(), df["processo"].tolist()
+        assert df["processo"].str.fullmatch(CNJ_FORMATADO, na=False).all(), df["processo"].tolist()
         assert df["processo_antigo"].notna().any(), df["processo_antigo"].tolist()
 
     def test_core_pje2g_mono(self, scraper: TJESScraper):
