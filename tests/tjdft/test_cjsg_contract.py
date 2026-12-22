@@ -236,6 +236,7 @@ def test_cjsg_manda_o_corpo_como_json(mocker):
     jus.scraper("tjdft").cjsg("dano moral", paginas=1)
 
     assert responses.calls[0].request.headers["Content-Type"] == "application/json"
+    assert corpo_json_enviado(responses.calls[0].request) == _payload("dano moral", 1)
 
 
 @responses.activate

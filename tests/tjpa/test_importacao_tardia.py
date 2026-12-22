@@ -15,6 +15,6 @@ def test_pacote_entrega_o_raspador_quando_pedido():
 def test_pacote_recusa_outro_nome_como_o_python():
     pacote = importlib.import_module("juscraper.courts.tjpa")
 
-    with pytest.raises(AttributeError, match=r"^module 'juscraper.courts.tjpa' has no attribute 'TJPAscraper'$"):
+    with pytest.raises(AttributeError, match=r"^module 'juscraper\.courts\.tjpa' has no attribute 'TJPAscraper'$"):
         pacote.TJPAscraper  # noqa: B018 -- o acesso é o que se testa
     assert not hasattr(pacote, "tjpascraper")

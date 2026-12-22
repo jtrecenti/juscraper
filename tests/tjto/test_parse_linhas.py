@@ -8,7 +8,6 @@ do botão da ementa, o link do eproc e as datas convertidas.
 
 import re
 from datetime import date
-from pathlib import Path
 
 import pytest
 
@@ -65,11 +64,16 @@ def test_primeira_linha_inteira_do_sample(sample):
 
 
 _CNJ = re.compile(r"\d{7}-\d{2}\.\d{4}\.8\.27\.\d{4}")
-_SAMPLES_COM_RESULTADOS = sorted(
-    f"{caminho.parent.name}/{caminho.name}"
-    for caminho in (Path(__file__).parent / "samples").glob("*/*.html")
-    if "no_results" not in caminho.name and "alem_do_total" not in caminho.name
-)
+_SAMPLES_COM_RESULTADOS = [
+    "cjpg/results_normal_page_01.html",
+    "cjpg/results_normal_page_02.html",
+    "cjpg/sentencas_page_01.html",
+    "cjpg/single_page.html",
+    "cjsg/decisoes_single_page.html",
+    "cjsg/results_normal_page_01.html",
+    "cjsg/results_normal_page_02.html",
+    "cjsg/single_page.html",
+]
 
 
 @pytest.mark.parametrize("sample", _SAMPLES_COM_RESULTADOS)

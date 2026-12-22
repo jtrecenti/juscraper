@@ -404,23 +404,17 @@ def test_busca_de_uma_pagina_nao_le_o_formulario_da_paginacao(mocker):
     assert len(responses.calls) == 2
 
 
-@pytest.mark.parametrize(("sleep_time", "espera"), [(0, False), (2.5, True)])
+@pytest.mark.parametrize(("sleep_time", "esperadas"), [(0, []), (2.5, [2.5, 2.5])])
 @responses.activate(registry=OrderedRegistry)
-def test_intervalo_entre_os_pedidos_de_tabela(mocker, sleep_time, espera):
+def test_intervalo_entre_os_pedidos_de_tabela(pausas, sleep_time, esperadas):
     """O ``sleep_time`` separa os pedidos de tabela da página 2; com 0, nenhum pedido espera."""
-    sleep = mocker.patch("time.sleep")
     _registrar_formulario()
     _registrar(load_sample("tjrr", "cjsg/step_02_search.html"))
     _registrar_pagina_2()
 
     jus.scraper("tjrr", sleep_time=sleep_time).cjsg("dano moral", paginas=range(1, 3))
 
-    esperas = [chamada.args[0] for chamada in sleep.call_args_list]
-    if espera:
-        assert len(esperas) == 2
-        assert all(0 < s <= sleep_time for s in esperas)
-    else:
-        assert esperas == []
+    assert pausas == esperadas
 
 
 @responses.activate(registry=OrderedRegistry)

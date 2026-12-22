@@ -115,12 +115,14 @@ def test_dataframe_publico_converte_as_datas_e_esvazia_01_01_0001():
 
     O pandas 3 lê 01/01/0001 como data válida: sem o esvaziamento, ela sairia como ``date(1, 1, 1)``.
     """
-    tabela = TJMTScraper().cjsg_parse([_pagina("janela_publicacao.json"), _pagina("monocraticas_publicacao_0001.json")])
+    janela = _pagina("janela_publicacao.json")
+    tabela = TJMTScraper().cjsg_parse([janela, _pagina("monocraticas_publicacao_0001.json")])
+    primeira_monocratica = len(cjsg_parse([janela]))
 
     assert list(tabela.columns) == list(CJSG_COLUMNS)
     assert tabela.iloc[5].to_dict() == {**LINHA_JANELA, "data_julgamento": date(2025, 3, 10),
                                         "data_publicacao": date(2025, 3, 14)}
-    assert tabela.iloc[20].to_dict() == {**LINHA_MONOCRATICA, "data_julgamento": date(2021, 4, 26),
+    assert tabela.iloc[primeira_monocratica].to_dict() == {**LINHA_MONOCRATICA, "data_julgamento": date(2021, 4, 26),
                                          "data_publicacao": None}
 
 
