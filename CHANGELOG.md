@@ -14,6 +14,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - TJAL `cjsg`: `relator`, `juiz_prolator`, `comarca` em lista, `listar_relatores()`, `listar_juizes_prolatores()` e `listar_comarcas()`, que o 0.7.0 publicou sem conferência ao vivo no TJAL (o portal estava fora do ar), foram conferidos em 22/12/2026 e funcionam como nos demais eSAJ, sem mudança no código. Com "dano moral" julgado de janeiro a junho de 2025, `relator="11430"` deu 463 acórdãos, `relator="88"`, 413, e os dois juntos, 876 (#1130).
 - `diretorio` num método que aceita `retomada`, mas não `diretorio` (os `cjsg`/`cjpg` fora do eSAJ, com os `*_download`, o STM, o `listar_decisoes` do STF e do Falcão e o `cpopg` do TRF6), levanta o mesmo `TypeError`, agora com a dica "para gravar a coleta numa pasta, use 'retomada'" (#134).
 
+### Removed
+
+- **BREAKING:** TJSP `cpopg`, `cpopg_download`, `cposg` e `cposg_download`: sai o parâmetro `method`, que desde a retirada de `method="api"` (0.6.0) só aceitava `"html"`, o default, e com ele `TJSPScraper.set_method()` e o atributo `TJSPScraper.method`, que nada lia. Passar `method`, por nome (com qualquer valor) ou na 2ª posição, levanta `TypeError` antes de qualquer pedido, em vez de `ValidationError`; basta tirá-lo da chamada, porque o comportamento é o do `"html"`. No `cpopg_download` e no `cposg_download`, `diretorio` passa a ser só por nome, como nos demais eSAJ (antes era o 3º posicional, depois de `method`). O `cpopg` do TJSP usa os schemas da família, `InputCPOPGEsaj` e `InputCPOPGDownloadEsaj`, e saem `InputCPOPGTJSP` e `InputCPOPGDownloadTJSP`. A pasta de `retomada` gravada pela 0.7.0 continua retomando. Exceção à Política de deprecação, decidida pelo mantenedor antes da 1.0: um parâmetro de valor único não muda o resultado, e o `DeprecationWarning` só adiaria a retirada (#134).
+
 ## [0.7.0] - 2026-12-22
 
 ### Added

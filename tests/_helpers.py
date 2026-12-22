@@ -42,6 +42,7 @@ from juscraper import _SCRAPERS
 from juscraper.core.tls_navegador import tls_navegador_disponivel
 from juscraper.courts._esaj.processo import parse_cursor
 from juscraper.schemas import UmaDataSoMixin
+from juscraper.utils.pagination.retomada import BANCO
 from tests.schemas._registro import INPUT_SCHEMAS, modulos, raspadores, resolve
 
 _SAMPLES_ROOT = Path(__file__).parent
@@ -648,6 +649,19 @@ class CasoAutoChunk(NamedTuple):
     janela: tuple[dict[str, Any], int] | None
     teto: tuple[dict[str, Any], str, int, int] | None
     falha: tuple[Callable[[Any], bool], dict[str, Any], int]
+
+
+def meta_da_retomada(pasta: Path, chave: str) -> Any:
+    """O valor de ``chave`` na tabela ``meta`` do banco da pasta de ``retomada``; ``None`` sem ela."""
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
+        linha = con.execute("SELECT valor FROM meta WHERE chave = ?", (chave,)).fetchone()
+    return None if linha is None else json.loads(linha[0])
+
+
+def gravar_meta_da_retomada(pasta: Path, chave: str, valor: Any) -> None:
+    """Grava ``valor`` em ``chave`` na tabela ``meta`` do banco da pasta, como uma versão anterior gravaria."""
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con, con:
+        con.execute("INSERT OR REPLACE INTO meta (chave, valor) VALUES (?, ?)", (chave, json.dumps(valor)))
 
 
 def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
