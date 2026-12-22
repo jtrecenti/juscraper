@@ -95,7 +95,6 @@ EXCECOES_DE_CAMADA: dict[tuple[str, str], str] = {
 
 # Exceções transitórias da Fase 3B (aguardando merge dos PRs #1249, #1250 e #1234, que tocam `_esaj/` e `tjsp/`):
 EXCECOES_PARSER_COM_IO: dict[tuple[str, str], str] = {
-    ("courts/_esaj/cpopg_parse.py", "requests"): "Fase 3B: remover requests após #1249/#1250/#1234",
     ("courts/_esaj/cpopg_parse.py", "core/download.py"): "Fase 3B: mover pdf_ja_baixado para download",
     ("courts/_esaj/cpopg_parse.py", "courts/_esaj/cpopg_download.py"): "Fase 3B: desacoplar links_da_busca",
 }
