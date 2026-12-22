@@ -90,7 +90,7 @@ class TestReleaseFiltroDataUnica:
     """Date-window filter must work on every tribunal."""
 
     def test_filtro_data_unica(self, tribunal):
-        """cjsg com janela de datas retorna apenas resultados dentro do intervalo."""
+        """O cjsg com janela de datas retorna apenas resultados dentro do intervalo."""
         scraper = jus.scraper(tribunal)
         run_filtro_data_unica(scraper)
 

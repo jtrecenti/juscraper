@@ -21,7 +21,7 @@ import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
 from juscraper.core.waf import USER_AGENT, WAF_COOKIE
 from juscraper.courts._trf.base import _Consulta
-from juscraper.courts._trf.download import extract_documento_urls
+from juscraper.courts._trf.download import extract_documento_urls, extract_form_field_ids
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 from tests._helpers import (
     assert_unknown_kwarg_raises,
@@ -175,7 +175,7 @@ def test_pagina_2_com_sessao_expirada_renova_a_sessao_sem_perder_o_cookie_do_waf
 
 
 @responses.activate
-def test_processo_ausente_ou_em_segredo_vira_linha_so_com_id_cnj(tjpe, obter):
+def test_processo_ausente_ou_em_segredo_vira_linha_so_com_id_cnj(tjpe):
     _form()
     _busca("cpopg/search_no_results.html")
 
@@ -318,15 +318,16 @@ def test_falha_do_navegador_interrompe_o_lote_sem_relancar(tjpe, mocker):
     obter.assert_called_once()
 
 
+@pytest.mark.usefixtures("obter")
 @responses.activate
-def test_cookie_fica_restrito_ao_host_do_pje(tjpe, obter):
+def test_cookie_fica_restrito_ao_host_do_pje(tjpe):
     _desafio()
     _form()
     _busca("cpopg/search_no_results.html")
 
     tjpe.cpopg(CNJ)
 
-    (cookie,) = [c for c in tjpe._consulta_publica.session.cookies if c.name == WAF_COOKIE]
+    (cookie,) = [c for c in tjpe._consulta_publica.session.cookies if c.name == WAF_COOKIE]  # noqa: SLF001 - o cookie fica na sessão da consulta pública delegada
     assert cookie.domain == "pje.cloud.tjpe.jus.br"
 
 
@@ -336,7 +337,7 @@ def test_sessao_usa_o_user_agent_do_navegador_que_resolve_o_desafio():
 
 
 def test_cjsg_continua_em_sessao_propria(tjpe):
-    consulta = tjpe._consulta_publica
+    consulta = tjpe._consulta_publica  # noqa: SLF001 - o teste confere a consulta pública delegada
     assert isinstance(consulta, TJPEConsultaPublicaScraper)
     assert tjpe.session is not consulta.session
     assert tjpe.session.headers["User-Agent"] != USER_AGENT
@@ -349,7 +350,6 @@ def test_cjsg_continua_em_sessao_propria(tjpe):
         pytest.param(2, id="2a_peca-a-anterior-fica"),
     ],
 )
-@pytest.mark.usefixtures("obter")
 @responses.activate
 def test_erro_ao_gravar_peca_encerra_o_lote(tjpe, mocker, tmp_path, caplog, falha):
     """Disco cheio na peça ``falha`` do 1º CNJ: ele sai com o detalhe, as peças já gravadas e o motivo.
@@ -475,7 +475,7 @@ def test_cpopg_download_recusa_os_parametros_das_pecas(tjpe):
 
 def test_cpopg_avisa_diretorio_sem_download_pecas(tjpe, mocker, tmp_path):
     """``diretorio`` sem ``download_pecas=True`` vira aviso que cita o ``TJPEScraper``, sem baixar peças."""
-    consultar = mocker.patch.object(tjpe._consulta_publica, "_consultar", return_value=_Consulta(None, None, [], []))
+    consultar = mocker.patch.object(tjpe._consulta_publica, "_consultar", return_value=_Consulta(None, None, [], []))  # noqa: SLF001 - substitui a consulta na consulta pública delegada
     diretorio = tmp_path / "pecas"
     with pytest.warns(UserWarning, match=r"^TJPEScraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
         df = tjpe.cpopg(CNJ, diretorio=str(diretorio))
@@ -493,8 +493,6 @@ def test_cpopg_parse_recusa_listas_de_tamanhos_diferentes(tjpe):
 
 
 def test_mensagem_de_formulario_inesperado_cita_o_tribunal():
-    from juscraper.courts._trf.download import extract_form_field_ids
-
     with pytest.raises(RuntimeError, match=r"^TJPE: could not locate"):
         extract_form_field_ids("<html></html>", tribunal="TJPE")
 
@@ -515,7 +513,7 @@ def test_teto_de_renovacoes_da_sessao_chega_a_consulta_publica(mocker):
 
 
 @responses.activate
-def test_sleep_time_do_construtor_chega_ao_cpopg(mocker, obter):
+def test_sleep_time_do_construtor_chega_ao_cpopg(mocker):
     """Antes, o ``cpopg`` pausava 1 s entre os CNJs, o default da consulta pública, qualquer que fosse o ``sleep_time``.
 
     O mesmo valor vale entre as peças; a consulta pública é a dos TRFs.
@@ -532,7 +530,7 @@ def test_sleep_time_do_construtor_chega_ao_cpopg(mocker, obter):
 
 
 @responses.activate
-def test_download_path_do_construtor_recebe_as_pecas(obter, tmp_path):
+def test_download_path_do_construtor_recebe_as_pecas(tmp_path):
     """Sem ``diretorio``, as peças vão para o ``download_path`` do construtor, como nos TRFs."""
     detalhe = load_sample_bytes("tjpe", "cpopg/detail_normal.html").decode("latin-1")
     ids = [d for _, d in extract_documento_urls(detalhe)]
@@ -554,8 +552,8 @@ def test_sleep_time_e_pasta_mudados_depois_da_construcao_valem_no_cpopg(tmp_path
     tjpe.sleep_time = 0.25
     tjpe.set_download_path(str(tmp_path))
 
-    assert tjpe._consulta_publica.sleep_time == 0.25
-    assert tjpe._consulta_publica.download_path == str(tmp_path)
+    assert tjpe._consulta_publica.sleep_time == 0.25  # noqa: SLF001 - o ponto é chegar à consulta pública delegada
+    assert tjpe._consulta_publica.download_path == str(tmp_path)  # noqa: SLF001 - o ponto é chegar à consulta pública delegada
 
 
 def test_teto_invalido_levanta_antes_de_criar_a_pasta(tmp_path):

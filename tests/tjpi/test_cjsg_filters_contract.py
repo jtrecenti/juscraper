@@ -78,7 +78,8 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     e convertendo via ``coerce_brazilian_date``. Se o schema esquecer de
     declarar o ``BACKEND_DATE_FORMAT``, o backend recebe
     ``data_min=01/01/2024`` em vez de ``2024-01-01`` e o matcher dispara
-    ``ConnectionError`` (refs #182, #173, #167)."""
+    ``ConnectionError`` (refs #182, #173, #167).
+    """
     mocker.patch("time.sleep")
     responses.add(
         responses.GET,

@@ -57,8 +57,8 @@ def test_coerce_brazilian_date_aceita_date_object():
 
 def test_coerce_brazilian_date_aceita_datetime_object():
     """``datetime.datetime`` é tratado como ``date`` (componente time descartado no strftime)."""
-    assert coerce_brazilian_date(datetime(2024, 3, 1, 10, 30), "%d/%m/%Y") == "01/03/2024"
-    assert coerce_brazilian_date(datetime(2024, 3, 1, 23, 59, 59), "%Y-%m-%d") == "2024-03-01"
+    assert coerce_brazilian_date(datetime(2024, 3, 1, 10, 30), "%d/%m/%Y") == "01/03/2024"  # noqa: DTZ001 - entrada ingênua de propósito, como o usuário passa
+    assert coerce_brazilian_date(datetime(2024, 3, 1, 23, 59, 59), "%Y-%m-%d") == "2024-03-01"  # noqa: DTZ001 - entrada ingênua de propósito, como o usuário passa
 
 
 @pytest.mark.parametrize("entrada", [None, ""])
@@ -94,7 +94,7 @@ def test_coerce_brazilian_date_tipo_inesperado_passthrough():
 
 def test_fill_open_ended_only_inicio_brazilian():
     """Só ``_inicio`` em BR → ``_fim`` vira data atual em ``DD/MM/AAAA``."""
-    hoje = date.today().strftime("%d/%m/%Y")
+    hoje = date.today().strftime("%d/%m/%Y")  # noqa: DTZ011 - o auto-fill preenche com a data local
     datas = {"data_julgamento_inicio": "01/01/2024", "data_julgamento_fim": None}
     with pytest.warns(UserWarning, match=r"data_julgamento_fim"):
         fill_open_ended_dates(datas, OpcoesDeDatasAbertas(formato="%d/%m/%Y", rotulo="data_julgamento"))
@@ -103,9 +103,9 @@ def test_fill_open_ended_only_inicio_brazilian():
 
 def test_fill_open_ended_only_inicio_iso():
     """Só ``_inicio`` em ISO → ``_fim`` vira data atual em ``AAAA-MM-DD``."""
-    hoje = date.today().strftime("%Y-%m-%d")
+    hoje = date.today().strftime("%Y-%m-%d")  # noqa: DTZ011 - o auto-fill preenche com a data local
     datas = {"data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": None}
-    with pytest.warns(UserWarning):
+    with pytest.warns(UserWarning, match=r"data_julgamento_fim"):
         fill_open_ended_dates(datas, OpcoesDeDatasAbertas(formato="%Y-%m-%d", rotulo="data_julgamento"))
     assert datas["data_julgamento_fim"] == hoje
 
@@ -145,7 +145,7 @@ def test_fill_open_ended_both_none_passthrough():
 
 def test_fill_open_ended_publicacao_rotulo():
     """``rotulo="data_publicacao"`` opera no par certo, sem tocar julgamento."""
-    hoje = date.today().strftime("%d/%m/%Y")
+    hoje = date.today().strftime("%d/%m/%Y")  # noqa: DTZ011 - o auto-fill preenche com a data local
     datas = {
         "data_julgamento_inicio": None,
         "data_julgamento_fim": None,
@@ -171,7 +171,7 @@ def test_open_ended_date_floor_constant():
     "2024/03/01",
     " 01/03/2024 ",
     date(2024, 3, 1),
-    datetime(2024, 3, 1, 15, 30),
+    datetime(2024, 3, 1, 15, 30),  # noqa: DTZ001 - entrada ingênua de propósito, como o usuário passa
 ])
 def test_ler_data_usuario_aceita_os_formatos_da_entrada(entrada):
     """Os mesmos formatos de ``coerce_brazilian_date``, lidos como ``date`` (a hora sai)."""
