@@ -83,7 +83,7 @@ class LoteEmDuasRodadas(Generic[_Item, _Consulta]):
         lote: O laço de itens. ``consultar`` é a consulta da primeira rodada;
             ``falha``, o resultado do item sem pedido, com o motivo (o que
             ``valido`` recusa e o que o bloqueio deixou para trás);
-            ``tabela_do_item`` é obrigatória, para a pasta da retomada.
+            ``valido`` e ``tabela_do_item`` são obrigatórios.
         descricao: O que o lote pede, para a barra de progresso.
         de_novo: ``de_novo(item, anterior)``, a consulta da segunda rodada, que
             recebe a da primeira para decidir com as duas respostas (o modal
@@ -95,6 +95,11 @@ class LoteEmDuasRodadas(Generic[_Item, _Consulta]):
     descricao: str
     _: KW_ONLY
     de_novo: Callable[[_Item, _Consulta], _Consulta] | None = None
+
+    def __post_init__(self) -> None:
+        """``valido`` e ``tabela_do_item`` são obrigatórios: o item recusado e a pasta da retomada dependem deles."""
+        if self.lote.valido is None or self.lote.tabela_do_item is None:
+            raise ValueError("O lote em duas rodadas exige valido e tabela_do_item no LoteDeItens.")
 
 
 def _lote_da_rodada(
@@ -144,10 +149,10 @@ def consultar_em_duas_rodadas(
     :data:`PAUSA_ANTES_DA_SEGUNDA_RODADA` segundos, pede de novo os que vieram
     vazios (:data:`MOTIVO_RESPOSTA_VAZIA`)
     ou falharam por motivo passageiro, e a consulta nova substitui a da
-    primeira. ``lote.consultar(item, anterior)`` recebe ``None`` na primeira
-    rodada e, na segunda, a consulta da primeira, para decidir com as duas
-    respostas (o modal sem corpo nas duas sai ``nao_encontrado``; o que veio
-    com corpo numa delas existe). O bloqueio do WAF
+    primeira. A primeira rodada usa ``lote.lote.consultar(item)``; a segunda, ``lote.de_novo(item, anterior)``
+    com a consulta da primeira, para decidir com as duas respostas (o modal sem corpo nas duas sai
+    ``nao_encontrado``; o que veio com corpo numa delas existe), ou, sem ``de_novo``, repete ``consultar``.
+    O bloqueio do WAF
     encerra o lote (os itens seguintes saem com ``falha(item, motivo)``, sem
     pedido) e dispensa a segunda rodada. O item que ``valido`` recusa sai
     ``falha(item, "entrada_invalida")``, sem pedido nem espera, e não volta na

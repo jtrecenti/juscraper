@@ -6,11 +6,7 @@ from typing import NamedTuple
 
 
 class Chamada(NamedTuple):
-    """O método público que roda o lote e o tribunal dele.
-
-    O ``metodo`` abre o aviso das falhas (:func:`~juscraper.core.lote.baixar_em_lote`) e, no
-    :attr:`endpoint`, a pasta da retomada o grava com o ``tribunal``
-    (:func:`~juscraper.utils.pagination.baixar_com_retomada`).
+    """O método público que roda o lote, para o aviso e a pasta da retomada, e o tribunal dele.
 
     Attributes:
         tribunal: Sigla, para a pasta e as mensagens da retomada.

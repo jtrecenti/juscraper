@@ -34,7 +34,7 @@ from tests.tjmt.test_cjsg_contract import API_URL as TJMT_API_URL
 from tests.tjpr._helpers import add_ementa_completa as tjpr_add_ementa_completa
 from tests.tjpr._helpers import add_home as tjpr_add_home
 from tests.tjpr._helpers import add_search_page as tjpr_add_search_page
-from tests.tjrj import test_cjsg_contract as tjrj
+from tests.tjrj import _cjsg as tjrj
 from tests.tjrr import test_cjsg_contract as tjrr
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
 from tests.tjto.test_cjsg_contract import _add_post as tjto_add_post
@@ -67,10 +67,10 @@ def _tjrr(_mocker) -> Chamada:
 
 def _tjrj(_mocker) -> Chamada:
     filtros = {"ano_inicio": "2024", "ano_fim": "2024"}
-    tjrj._add_form_get()  # noqa: SLF001 - o portal de mentira do contrato do TJRJ
-    tjrj._add_form_post("dano moral", page_seq=1, **filtros)  # noqa: SLF001
-    tjrj._add_xhr(0, "xhr_page_01.json", page_seq=1)  # noqa: SLF001
-    tjrj._add_xhr(1, "xhr_page_02.json", page_seq=1)  # noqa: SLF001
+    tjrj.add_form_get()
+    tjrj.add_form_post("dano moral", page_seq=1, **filtros)
+    tjrj.add_xhr(0, "xhr_page_01.json", page_seq=1)
+    tjrj.add_xhr(1, "xhr_page_02.json", page_seq=1)
     return lambda pasta: jus.scraper("tjrj", sleep_time=0).cjsg(
         "dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3), retomada=pasta
     )
