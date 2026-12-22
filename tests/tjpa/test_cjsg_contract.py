@@ -51,3 +51,39 @@ def test_cjsg_decisao_sem_ementa_sai_ausente(mocker, sample, sem_ementa):
             assert pd.isna(ementa)
             assert item["tipo"] == "Decisão Monocrática"
     assert df["ementa"].isna().sum() == sem_ementa
+
+
+@responses.activate
+def test_cjsg_download_manda_o_corpo_em_utf8_com_os_cabecalhos_do_front(mocker):
+    """O corpo vai em UTF-8 sem escapes (``"acórdão"``, do ``tipo`` padrão), com o ``Content-Type`` do JSON."""
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 1, "cjsg/single_page.json")
+
+    jus.scraper("tjpa").cjsg_download("dano moral", paginas=1)
+
+    pedido = responses.calls[0].request
+    assert pedido.method == "POST"
+    assert pedido.headers["Content-Type"] == "application/json"
+    assert pedido.headers["Accept"] == "application/json, text/plain, */*"
+    assert pedido.headers["Referer"] == "https://jurisprudencia.tjpa.jus.br/"
+    assert pedido.headers["Origin"] == "https://jurisprudencia.tjpa.jus.br"
+    corpo = pedido.body
+    assert isinstance(corpo, bytes)
+    assert '"acórdão"'.encode() in corpo
+    assert b"\\u" not in corpo
+
+
+@responses.activate
+def test_sleep_time_do_construtor_chega_a_pausa_entre_paginas(mocker):
+    pausas = relogio_do_intervalo(mocker)
+    for pagina, sample in enumerate(("results_normal_page_01", "results_normal_page_02"), start=1):
+        _add_page("dano moral", pagina, f"cjsg/{sample}.json")
+
+    jus.scraper("tjpa", sleep_time=0.25).cjsg_download("dano moral", paginas=[1, 2])
+
+    assert pausas == [0.25]
+
+
+def test_consulta_de_processo_nao_implementada_diz_o_tribunal():
+    with pytest.raises(NotImplementedError, match=r"não implementada para TJPA\.$"):
+        jus.scraper("tjpa").cpopg("0000128-75.1997.8.14.0061")

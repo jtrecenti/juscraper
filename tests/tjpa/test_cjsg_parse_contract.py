@@ -1,0 +1,148 @@
+"""Contrato do parser do ``cjsg`` do TJPA: linhas inteiras contra os samples reais do BFF.
+
+Cada coluna é comparada com o valor literal do sample, para que trocar a chave
+lida (``numeroprocesso``, ``orgaojulgadorcolegiado``) ou a coluna escrita
+reprove o teste, e não só a presença da coluna.
+"""
+import json
+from datetime import date
+
+import pandas as pd
+import pytest
+
+from juscraper.courts.tjpa.parse import _COLUNAS, cjsg_parse_manager
+from tests._helpers import load_sample
+
+
+def _pagina(nome: str) -> dict:
+    pagina: dict = json.loads(load_sample("tjpa", f"cjsg/{nome}"))
+    return pagina
+
+
+def _linha(df: pd.DataFrame, i: int) -> dict:
+    """A linha ``i`` como dicionário, com os vazios do pandas (``NaN``, ``NaT``) como ``None``."""
+    return {coluna: (None if pd.isna(valor) else valor) for coluna, valor in df.iloc[i].to_dict().items()}
+
+
+# Monocrática do Libra, sem ementa, com a data de julgamento impossível que o índice traz (ano 8201).
+_MONOCRATICA_LIBRA = {
+    "processo": "0008207-65.2016.8.14.0000",
+    "tipo": "Decisão Monocrática",
+    "classe": "Agravo de Instrumento",
+    "assunto": "Dissolução",
+    "relator": "MARIA FILOMENA DE ALMEIDA BUARQUE",
+    "orgao_julgador_colegiado": "1ª Turma de Direito Privado",
+    "data_julgamento": date(8201, 5, 9),
+    "data_publicacao": None,
+    "ementa": None,
+    "id": 20170107834038,
+    "area": "Cível",
+    "origem": "Tribunal de Justiça do Estado do Pará",
+    "id_classe": "202",
+    "id_assunto": 7664,
+    "orgao_julgador": "MARIA FILOMENA DE ALMEIDA BUARQUE",
+    "competencia": "1ª Turma de Direito Privado",
+    "data_documento": date(2017, 3, 27),
+    "sentido_decisao": None,
+    "especie": "JUDICIAL",
+    "sistema_origem": "Libra",
+    "hash_storage": None,
+}
+
+# Acórdão do PJe com todos os campos: o órgão julgador traz o título, o relator (``pessoas``) não.
+_ACORDAO_PJE = {
+    "processo": "0000128-75.1997.8.14.0061",
+    "tipo": "Acórdão",
+    "classe": "APELAÇÃO / REMESSA NECESSÁRIA",
+    "assunto": "Esbulho / Turbação / Ameaça",
+    "relator": "ROSILEIDE MARIA DA COSTA CUNHA",
+    "orgao_julgador_colegiado": "3ª Turma de Direito Público",
+    "data_julgamento": date(2026, 3, 26),
+    "data_publicacao": date(2026, 3, 27),
+    "id": 34985580,
+    "area": "Cível",
+    "origem": "Tribunal de Justiça do Estado do Pará",
+    "id_classe": "1728",
+    "id_assunto": 10445,
+    "orgao_julgador": "Desembargadora ROSILEIDE MARIA DA COSTA CUNHA",
+    "competencia": "Turma de Direito Público",
+    "data_documento": date(2026, 3, 26),
+    "sentido_decisao": "Conhecido o recurso e provido em parte",
+    "especie": "JUDICIAL",
+    "sistema_origem": "Processo Judicial Eletrônico - 2º Grau",
+    "hash_storage": "cb5761122bfdbfbeacb0fd8e6ef5c4f726272e34",
+}
+
+# Monocrática de 01/01/1970 com o julgamento ``null``: a data de julgamento sai vazia; publicação e documento ficam.
+_MONOCRATICA_SEM_JULGAMENTO = {
+    "processo": "0826169-19.2026.8.14.0000",
+    "tipo": "Decisão Monocrática",
+    "classe": "INCIDENTE DE SUSPEIÇÃO CÍVEL",
+    "assunto": "Suspeição ",
+    "relator": "ROBERTO GONCALVES DE MOURA",
+    "orgao_julgador_colegiado": "Tribunal Pleno",
+    "data_julgamento": None,
+    "data_publicacao": date(2026, 11, 24),
+    "ementa": None,
+    "id": 41740620,
+    "area": "Cível",
+    "origem": "Tribunal de Justiça do Estado do Pará",
+    "id_classe": "12081",
+    "id_assunto": 13304,
+    "orgao_julgador": "Presidência do TJPA",
+    "competencia": "Tribunal Pleno de Direito Público",
+    "data_documento": date(2026, 11, 23),
+    "sentido_decisao": "Julgado improcedente o pedido",
+    "especie": "JUDICIAL",
+    "sistema_origem": "Processo Judicial Eletronico - 2o Grau",
+    "hash_storage": "e5559fb373f5b4bbd33c9ff89535b87cad882362",
+}
+
+
+@pytest.mark.parametrize(
+    ("sample", "indice", "esperada"),
+    [
+        ("results_normal_page_01.json", 0, _MONOCRATICA_LIBRA),
+        ("dia_1970_julgamento_nulo.json", 0, _MONOCRATICA_SEM_JULGAMENTO),
+    ],
+)
+def test_linha_inteira_da_decisao_monocratica(sample, indice, esperada):
+    df = cjsg_parse_manager([_pagina(sample)])
+
+    assert list(df.columns) == _COLUNAS
+    assert _linha(df, indice) == esperada
+
+
+def test_linha_inteira_do_acordao_com_ementa():
+    pagina = _pagina("results_normal_page_01.json")
+
+    linha = _linha(cjsg_parse_manager([pagina]), 13)
+
+    ementa = linha.pop("ementa")
+    assert linha == _ACORDAO_PJE
+    assert ementa.startswith("Ementa: DIREITO ADMINISTRATIVO E PROCESSUAL CIVIL. APELAÇÃO CÍVEL. DESAPROPRIAÇÃO")
+    assert ementa == pagina["data"]["content"][13]["ementatextopuro"]
+
+
+def test_paginas_juntas_na_ordem_e_cada_coluna_com_o_valor_do_seu_campo():
+    """As duas páginas viram uma tabela só, na ordem; cada coluna vem do campo dela no item do BFF."""
+    paginas = [_pagina("results_normal_page_01.json"), _pagina("results_normal_page_02.json")]
+    itens = [item for pagina in paginas for item in pagina["data"]["content"]]
+
+    df = cjsg_parse_manager(paginas)
+
+    assert len(df) == 50
+    assert list(df["id"]) == [item["id"] for item in itens]
+    assert list(df["processo"]) == [item["numeroprocesso"] for item in itens]
+    assert list(df["classe"]) == [item["classe"]["nome"] for item in itens]
+    assert list(df["id_classe"]) == [item["classe"]["codigo"] for item in itens]
+    assert list(df["assunto"]) == [item["assuntos"][0]["nome"] for item in itens]
+    assert list(df["orgao_julgador_colegiado"]) == [item["orgaojulgadorcolegiado"]["nome"] for item in itens]
+    assert list(df["relator"]) == [item["pessoas"][0] for item in itens]
+
+
+def test_pagina_sem_resultados_da_tabela_vazia_com_as_colunas():
+    df = cjsg_parse_manager([_pagina("no_results.json")])
+
+    assert df.empty
+    assert list(df.columns) == _COLUNAS
