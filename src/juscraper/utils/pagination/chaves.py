@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 from collections.abc import Hashable
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -63,3 +64,27 @@ def chaves_das_listas(nomes: list[str]) -> list[str]:
         usadas.add(chave)
         chaves.append(chave)
     return chaves
+
+
+@dataclass
+class ChavesDaDivisao:
+    """As chaves das janelas e das listas anteriores eliminam itens; as da lista em curso, não."""
+
+    anteriores: set[Hashable] = field(default_factory=set)
+    atuais: set[Hashable] = field(default_factory=set)
+
+    def filtrar(self, itens: list, chaves: list[Hashable], manter: list[bool] | None = None) -> None:
+        """Retira de ``itens`` os de janela anterior e os que ``manter`` marca como repetidos na janela."""
+        self.atuais.update(chaves)
+        if not self.anteriores and manter is None:
+            return
+        manter = manter or [True] * len(chaves)
+        itens[:] = [
+            item for item, chave, ok in zip(itens, chaves, manter, strict=True) if ok and chave not in self.anteriores
+        ]
+
+    def fechar_janela(self) -> None:
+        """Passa as chaves da janela em curso para as anteriores, sem as vazias."""
+        self.atuais.difference_update((None, ""))
+        self.anteriores.update(self.atuais)
+        self.atuais.clear()
