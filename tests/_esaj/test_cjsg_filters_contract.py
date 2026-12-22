@@ -36,11 +36,10 @@ _ALL_FILTERS = {
 
 # Ids reais de comarca (dois), do popup de comarca do cjsg, os mesmos dos testes
 # ao vivo (`comarcas` das classes de integração do cjsg; TJSP: Brodowski e
-# Adamantina), conferidos em 17 e 18/12/2026 (#1098). A segunda do TJAL é
-# provisória, como os relatores dele (#1130).
+# Adamantina), conferidos em 17 e 18/12/2026 (#1098); no TJAL, em 22/12/2026 (#1130).
 COMARCAS = {
     "tjac": ("2", "14"),
-    "tjal": ("3", "TJAL4"),  # a conferir, como os relatores
+    "tjal": ("3", "58"),
     "tjam": ("1", "30"),
     "tjce": ("2", "1"),
     "tjms": ("2", "8"),
@@ -49,11 +48,12 @@ COMARCAS = {
 
 # Ids reais de relator (dois) e de juiz prolator (um), de listar_relatores() e
 # listar_juizes_prolatores(), os mesmos dos testes ao vivo (`relatores` e
-# `juiz_prolator` das classes de integração do cjsg), conferidos em 17/12/2026.
+# `juiz_prolator` das classes de integração do cjsg), conferidos em 17/12/2026 (no
+# TJAL, em 22/12/2026).
 # Os compostos ("880-1070") são listas de cdAgente que o servidor lê como OU.
 RELATORES = {
     "tjac": ("2218", "2132"),
-    "tjal": ("TJAL1", "TJAL2"),  # a conferir: o portal do TJAL ficou fora do ar em 17 e 18/12/2026
+    "tjal": ("11430", "88"),
     "tjam": ("21348", "131"),
     "tjce": ("880-1070", "39-1473"),
     "tjms": ("72", "21292-213"),
@@ -61,7 +61,7 @@ RELATORES = {
 }
 JUIZES_PROLATORES = {
     "tjac": "1052",
-    "tjal": "TJAL3",  # a conferir, como os relatores
+    "tjal": "3194",
     "tjam": "10718",
     "tjce": "1182",
     "tjms": "10672",

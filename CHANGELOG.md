@@ -10,6 +10,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Changed
 
 - **BREAKING:** Falcão `listar_decisoes` e `listar_decisoes_parse`, coleção `precedentes`: a chave `processo` da orientação jurisprudencial transitória do TST passa a levar a sigla do órgão, como a da OJ (#350). `TST-ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA-50` vira `TST-OJT-SBDI1-50`; a OJ transitória de órgão fora do mapa, como as dos TRTs, leva o `id` do backend (`TRT2-OJT-5-id<id>`), e a sem `id` fica sem chave (`None`), em vez de `...-idNone`. Quem guardou a chave antiga precisa trocá-la: em 22/12/2026, as 75 OJs transitórias do TST vistas eram todas da SBDI-1, então a troca é um para um.
+- TJAL `cjsg`: `relator`, `juiz_prolator`, `comarca` em lista, `listar_relatores()`, `listar_juizes_prolatores()` e `listar_comarcas()`, que o 0.7.0 publicou sem conferência ao vivo no TJAL (o portal estava fora do ar), foram conferidos em 22/12/2026 e funcionam como nos demais eSAJ, sem mudança no código. Com "dano moral" julgado de janeiro a junho de 2025, `relator="11430"` deu 463 acórdãos, `relator="88"`, 413, e os dois juntos, 876 (#1130).
 
 ## [0.7.0] - 2026-12-22
 
