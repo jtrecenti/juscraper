@@ -537,7 +537,7 @@
 não deixa escolher o campo. Palavras soltas trazem as decisões com
 qualquer uma delas; para exigir todas, ligue-as com <code class="docutils literal notranslate"><span class="pre">E</span></code>
 (<code class="docutils literal notranslate"><span class="pre">&quot;furto</span> <span class="pre">E</span> <span class="pre">roubo&quot;</span></code>).</p></li>
-<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 25 decisões; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. O
+<li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based, de 100 decisões; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas. O
 portal entrega só os 10.000 primeiros resultados.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcjsgtjpa"><span class="std std-ref">Filtros</span></a> de <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTJPA</span></code>.</p></li>
 </ul>
@@ -568,7 +568,7 @@ depois de hoje fica fora de toda janela, sem aviso.</p>
 <li><p><strong>ValidationError</strong> – Filtro inválido, <code class="docutils literal notranslate"><span class="pre">tipo</span></code> ou <code class="docutils literal notranslate"><span class="pre">origem</span></code> fora do
     catálogo do portal, ou só monocráticas com
     <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> de 2023 em diante.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Página além da 400, antes da requisição.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Página além da 100, antes da requisição.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – Resposta sem a contagem ou a lista, ou teto
     diferente de 10.000.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ColetaParcialError" title="juscraper.core.exceptions.ColetaParcialError"><strong>ColetaParcialError</strong></a> – Falha depois de outra página baixada;
@@ -770,7 +770,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f495b67d4e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd2e6b6d4e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -784,7 +784,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f495b67d4e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd2e6b6d4e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
