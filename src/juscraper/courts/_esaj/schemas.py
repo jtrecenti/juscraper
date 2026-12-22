@@ -95,8 +95,8 @@ class InputCJSGEsajBase(
         default="acordao", description='``"acordao"``, os acórdãos; ``"monocratica"``, as decisões monocráticas.'
     )
     ementa: str | None = Field(default=None, description="Termo exigido na ementa.")
-    # Vai em ``dados.nuProcOrigem``. Ao vivo em 22/12/2026, no TJAC, TJAL, TJCE e TJMS, com a máscara e sem ela, a busca
-    # traz só o processo da coluna ``processo`` (inclusive o número de um agravo, de 2º grau); número inexistente, zero.
+    # Vai em ``dados.nuProcOrigem``. Conferido ao vivo em 22/12/2026 no TJAC, TJAL, TJCE e TJMS, inclusive com o
+    # número de um agravo (2º grau).
     numero_recurso: str | None = Field(
         default=None, description="Número do recurso (a coluna ``processo``), com ou sem máscara."
     )
