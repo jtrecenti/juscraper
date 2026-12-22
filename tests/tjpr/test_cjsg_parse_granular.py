@@ -326,5 +326,5 @@ def test_cjsg_parse_nao_compila_seletor_css_por_decisao():
     )
 
     assert len(df) == 80
-    assert modulo_html._compilar_css.cache_info().currsize <= 10  # noqa: SLF001
-    assert modulo_html._compilar_css_primeiro.cache_info().currsize <= 10  # noqa: SLF001
+    assert modulo_html._compilar_css.cache_info().currsize <= 10  # noqa: SLF001 - mede o cache sob teste
+    assert modulo_html._compilar_css_primeiro.cache_info().currsize <= 10  # noqa: SLF001 - mede o cache sob teste
