@@ -37,7 +37,9 @@ from pathlib import Path
 
 import pytest
 import yaml
+from pydantic import BaseModel
 
+from tests._api_publicada import objetos_publicados
 from tests._ast_do_pacote import arvores_do_pacote
 from tests._helpers import classes_publicadas
 from tests.test_docs_interlinks import _docstrings
@@ -343,6 +345,47 @@ def test_meth_curto_cita_metodo_publico_da_propria_classe():
         "`include_inherited`); senão sai como "
         "código. Use o caminho completo de onde o método é documentado:\n" + "\n".join(sem_metodo)
     )
+
+
+#: Papel Sphinx e o nome que ele cita, sem o ``~``. Com ponto e sem começar pelo caminho completo
+#: (``juscraper.``), como ``Classe.metodo``, ``modulo.funcao`` e ``.modulo.nome``, não vira link.
+_PAPEL_COM_NOME = re.compile(r":(?:py:)?\w+:`~?([^`]*)`")
+
+
+def _nomes_pontuados_sem_caminho() -> tuple[int, list[str]]:
+    """Papéis com nome pontuado sem caminho completo nas docstrings que a referência publica."""
+    total = 0
+    achados = []
+    for objeto in objetos_publicados():
+        docstring = objeto.docstring.value if objeto.docstring else ""
+        total += len(_PAPEL_COM_NOME.findall(docstring))
+        achados += [
+            f"{objeto.path}: {papel.group(0)}"
+            for papel in _PAPEL_COM_NOME.finditer(docstring)
+            if "." in papel.group(1) and not papel.group(1).startswith("juscraper.")
+        ]
+    return total, achados
+
+
+def test_docstring_publicada_nao_tem_papel_com_nome_pontuado_sem_caminho():
+    total, achados = _nomes_pontuados_sem_caminho()
+    assert total >= 50  # protege o gate de passar vazio
+    assert not achados, (
+        "Na referência, o papel com nome pontuado sem o caminho completo, como `:meth:`EsajSearchScraper.cjsg``, "
+        "nunca vira link: o filtro só qualifica o nome sem ponto, e o `interlinks` só acha o caminho completo "
+        "(`juscraper.courts.tjsp.client.TJSPScraper.cjsg`) de um objeto que a referência publica. Se o alvo "
+        "está na referência, escreva o caminho completo; senão, escreva o nome como literal (``Classe.metodo``). "
+        "A docstring de schema, que não sai no site, usa o nome curto de propósito (item 1 da definição de pronto):\n"
+        + "\n".join(achados)
+    )
+
+
+def test_docstring_de_schema_nao_sai_no_site():
+    # É por isso que a linha do schema pode citar ``:meth:`TJMTScraper.cjsg``` com o nome curto (item 1 da
+    # definição de pronto, docs/_dev/docstrings.md): ninguém a lê na referência, onde esse papel não viraria
+    # link. Se um modelo entrar na referência, a linha dele passa pelo gate acima e precisa do caminho completo.
+    publicados = [classe for classe in classes_publicadas() if issubclass(classe, BaseModel)]
+    assert not publicados, f"Modelo pydantic na referência: {publicados}"
 
 
 def test_docstrings_de_atributo_entram_na_varredura():

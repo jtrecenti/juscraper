@@ -27,6 +27,7 @@ import pytest
 from juscraper.courts._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts._esaj.cjpg import EsajCjpgScraper
+from juscraper.utils.cnj import clean_cnj
 
 TERMO = "direito"
 """Termo das buscas que os testes comuns só leem."""
@@ -222,6 +223,13 @@ class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj):
             "comarca",
             self.comarcas,
         )
+
+    def test_filtro_numero_recurso(self, scraper: EsajSearchScraper, pagina_1: pd.DataFrame) -> None:
+        """``numero_recurso`` traz só o recurso pedido, com ou sem máscara; número inexistente não traz nada."""
+        numero = pagina_1["processo"].iloc[0]
+        for pedido in (numero, clean_cnj(numero)):
+            assert set(scraper.cjsg("", numero_recurso=pedido, paginas=1)["processo"]) == {numero}
+        assert scraper.cjsg("", numero_recurso="0000000-00.1999.8.00.0000", paginas=1).empty
 
     def test_lista_de_comarcas(self, scraper: EsajSearchScraper) -> None:
         """Os ids de :attr:`comarcas`, que :meth:`test_filtro_comarca` confere, saem de ``listar_comarcas()``."""

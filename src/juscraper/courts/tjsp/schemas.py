@@ -129,7 +129,6 @@ class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _Fon
     )
     NUMERO_NO_EPROC: ClassVar[str] = "numero_recurso"
 
-    # No eSAJ, vai em ``dados.nuProcOrigem`` e filtra pelo recurso, não pelo 1º grau (ao vivo, 27/11/2026).
     numero_recurso: str | None = Field(
         default=None,
         description="Número do recurso (a coluna ``processo``), com ou sem máscara. No eproc, vai em "

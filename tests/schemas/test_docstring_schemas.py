@@ -4,13 +4,26 @@ from __future__ import annotations
 
 import inspect
 import re
+from collections.abc import Collection
 from functools import cache
 
+import pytest
 from pydantic import BaseModel, Field
 
+from juscraper.aggregators.datajud.mappings import TIPOS_MOVIMENTACAO
+from juscraper.aggregators.datajud.schemas import InputListarProcessosDataJud
+from juscraper.aggregators.falcao.schemas import (
+    COLECOES,
+    ORDENACOES,
+    TAMANHOS_PERMITIDOS,
+    InputListarDecisoesFalcao,
+)
 from juscraper.courts.stf.download import MAX_TAMANHO_PAGINA
 from juscraper.courts.stf.schemas import InputListarDecisoesSTF
+from juscraper.courts.tjes.schemas import CAMPOS_POR_CORE, ORDENACOES_POR_CORE, InputCJSGTJES
+from juscraper.courts.tjpa.schemas import ORIGENS, TIPOS, InputCJSGTJPA
 from juscraper.schemas import TamanhoPagina
+from juscraper.utils.opcoes import PELO_NOME_DA_OPCAO
 from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
 from tests.schemas._registro import (
     INPUT_SCHEMAS,
@@ -173,3 +186,95 @@ def test_remissao_as_convencoes_aponta_para_secao_que_existe() -> None:
     assert citados, "a varredura não achou nenhuma remissão às convenções"
     quebrados = [citado for citado in citados if citado.rsplit("#", 1)[1] not in ids]
     assert not quebrados, "Remissão a uma seção que não existe em docs/api-conventions.qmd:\n" + "\n".join(quebrados)
+
+
+#: A regra comum de **Filtros pelo nome da opção**, contada com palavras próprias na descrição: o nome da
+#: opção, os nomes parecidos que a recusa sugere. Quem a descreve remete à seção (item 4).
+_REGRA_DO_NOME_DA_OPCAO = re.compile(r"nomes? da[s]? opç|nomes? parecid|sugere (?:o|os) nomes?", re.IGNORECASE)
+
+
+def _repete_a_regra_do_nome_da_opcao(descricao: str) -> bool:
+    return bool(_REGRA_DO_NOME_DA_OPCAO.search(descricao)) and PELO_NOME_DA_OPCAO not in descricao
+
+
+def _abre_com_o_nome_do_campo(nome: str, descricao: str) -> bool:
+    return re.match(rf"``{re.escape(nome)}``(?!\s*(?:[=(]|e\b|ou\b|,))|{re.escape(nome)}\b[:,]", descricao) is not None
+
+
+@pytest.mark.parametrize(
+    ("descricao", "repete"),
+    [
+        ("Nome do relator, pelo nome da opção do formulário; nomes parecidos são sugeridos.", True),
+        (f"Categorias de movimentação, {PELO_NOME_DA_OPCAO}: ``a``.", False),
+        ("Nome exato, em maiúsculas, como na coluna ``relator``.", False),
+    ],
+)
+def test_predicado_da_regra_do_nome_da_opcao(descricao: str, *, repete: bool) -> None:
+    assert _repete_a_regra_do_nome_da_opcao(descricao) is repete
+
+
+@pytest.mark.parametrize(
+    ("nome", "descricao", "repete"),
+    [
+        ("comarca", "``comarca``: o foro.", True),
+        ("comarca", "comarca: o foro.", True),
+        ("comarca", "Com acento, como na coluna ``comarca``.", False),
+        ("tipo", "``tipo`` ou ``classe``, o que o portal aceita.", False),
+    ],
+)
+def test_predicado_do_nome_na_descricao(nome: str, descricao: str, *, repete: bool) -> None:
+    assert _abre_com_o_nome_do_campo(nome, descricao) is repete
+
+
+def test_descricao_cita_a_regra_comum_por_remissao() -> None:
+    repetem = sorted(
+        {
+            f"{schema.__name__}.{nome}: {info.description!r}"
+            for schema in schemas_definidos()
+            for nome, info in schema.model_fields.items()
+            if info.description and _repete_a_regra_do_nome_da_opcao(info.description)
+        }
+    )
+    assert not repetem, (
+        "O filtro que segue a regra de 'Filtros pelo nome da opção' remete a ela com PELO_NOME_DA_OPCAO "
+        "(utils/opcoes.py), em vez de repeti-la:\n" + "\n".join(repetem)
+    )
+
+
+def test_descricao_nao_abre_com_o_nome_do_campo() -> None:
+    repetem = sorted(
+        {
+            f"{schema.__name__}.{nome}: {info.description!r}"
+            for schema in schemas_definidos()
+            for nome, info in schema.model_fields.items()
+            if info.description and _abre_com_o_nome_do_campo(nome, info.description)
+        }
+    )
+    assert not repetem, (
+        "A página de filtros mostra o nome ao lado da descrição, que não o repete:\n" + "\n".join(repetem)
+    )
+
+
+#: Campo cuja ``Field(description=...)`` sai de uma tabela do código (item 6): schema, campo e as chaves da tabela
+#: que a descrição lista. O que a tabela ganha aparece na página sem mexer na descrição; uma descrição
+#: escrita à mão deixaria de acompanhá-la, e este teste reprova.
+_DESCRICOES_DE_TABELA: list[tuple[type[BaseModel], str, Collection[str]]] = [
+    (InputCJSGTJES, "core", tuple(CAMPOS_POR_CORE.keys() - {"pje1g"})),
+    (InputCJSGTJES, "ordenacao", tuple(ORDENACOES_POR_CORE.keys() - {"pje1g"})),
+    (InputListarDecisoesFalcao, "colecao", COLECOES),
+    (InputListarDecisoesFalcao, "tamanho_pagina", tuple(map(str, TAMANHOS_PERMITIDOS))),
+    (InputListarDecisoesFalcao, "ordenacao", ORDENACOES),
+    (InputListarProcessosDataJud, "tipos_movimentacao", TIPOS_MOVIMENTACAO),
+    (InputCJSGTJPA, "origem", ORIGENS),
+    (InputCJSGTJPA, "tipo", TIPOS),
+]
+
+
+@pytest.mark.parametrize(
+    ("schema", "campo", "chaves"),
+    [pytest.param(*caso, id=f"{caso[0].__name__}.{caso[1]}") for caso in _DESCRICOES_DE_TABELA],
+)
+def test_descricao_lista_a_tabela_do_codigo(schema: type[BaseModel], campo: str, chaves: Collection[str]) -> None:
+    descricao = schema.model_fields[campo].description or ""
+    faltam = sorted(chave for chave in chaves if f"``{chave}``" not in descricao)
+    assert not faltam, f"{schema.__name__}.{campo}: a descrição não lista {faltam} da tabela do código: {descricao!r}"
