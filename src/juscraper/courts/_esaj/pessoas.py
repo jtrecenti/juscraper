@@ -226,8 +226,9 @@ class ListasDosPopupsMixin(HTTPScraper):
 
         Returns:
             Uma linha por comarca, colunas ``id`` (o ``cdComarca``) e ``nome``.
-                O id pode repetir: no TJCE, em 19/12/2026, o ``1`` era de
-                Acopiara e de "Conversão".
+                O id pode repetir: o ``1`` era de Acopiara e de "Conversão" no
+                TJCE, em 19/12/2026, e de Maceió e de "Conversão" no TJAL, em
+                22/12/2026.
 
         Examples: Exemplo
             >>> import juscraper as jus

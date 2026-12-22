@@ -17,6 +17,7 @@ from tests._helpers import load_sample_bytes, url_enviada
 
 HOSTS = {
     "tjac": "https://esaj.tjac.jus.br",
+    "tjal": "https://www2.tjal.jus.br",
     "tjam": "https://consultasaj.tjam.jus.br",
     "tjce": "https://esaj.tjce.jus.br",
     "tjms": "https://esaj.tjms.jus.br",
@@ -46,6 +47,8 @@ LISTAS = {
 PRIMEIRA = {
     ("tjac", "relatores_2"): ("2227", "Anderson Siqueira"),
     ("tjac", "juizes_prolatores_2"): ("1015", "Juiz de Direito Adair Jose Longuini"),
+    ("tjal", "relatores_2"): ("2152", "Adalberto Calheiros"),
+    ("tjal", "juizes_prolatores_2"): ("2145", "Adalberto Correia de Lima"),
     ("tjam", "relatores_2"): ("10063-21416", "Abraham Peixoto Campos Filho"),
     ("tjam", "juizes_prolatores_2"): ("10063", "Abraham Peixoto Campos Filho"),
     ("tjce", "relatores_2"): ("822", "ABELMAR RIBEIRO DA CUNHA"),
@@ -57,6 +60,7 @@ PRIMEIRA = {
     ("tjsp", "juizes_prolatores_2"): ("30713", "Abelardo de Azevedo Silveira"),
     ("tjsp", "relatores_1"): ("47163", "."),
     ("tjac", "comarcas_2"): ("6", "Acrelândia"),
+    ("tjal", "comarcas_2"): ("2", "Agua Branca"),
     ("tjam", "comarcas_2"): ("104", "Águas Lindas de Goiás"),
     ("tjce", "comarcas_2"): ("189", "--"),
     ("tjms", "comarcas_2"): ("49", "Agua Clara"),
