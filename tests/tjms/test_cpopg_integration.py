@@ -24,20 +24,21 @@ def laco_que_abre_subprocessos() -> Iterator[None]:
     levanta ``NotImplementedError``. Fora do pytest, o padrão é o
     ``ProactorEventLoop``, que abre.
     """
-    if sys.platform != "win32":
-        yield
-        return
-    with warnings.catch_warnings():
-        # A troca de política do asyncio é obsoleta no Python 3.14, mas é a do nbmake.
-        warnings.simplefilter("ignore", DeprecationWarning)
-        anterior = asyncio.get_event_loop_policy()
-        asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
-    try:
-        yield
-    finally:
+    # Um bloco por plataforma: o mypy de cada uma pula o bloco da outra sem acusar código inalcançável.
+    if sys.platform == "win32":
         with warnings.catch_warnings():
+            # A troca de política do asyncio é obsoleta no Python 3.14, mas é a do nbmake.
             warnings.simplefilter("ignore", DeprecationWarning)
-            asyncio.set_event_loop_policy(anterior)
+            anterior = asyncio.get_event_loop_policy()
+            asyncio.set_event_loop_policy(asyncio.WindowsProactorEventLoopPolicy())
+        try:
+            yield
+        finally:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", DeprecationWarning)
+                asyncio.set_event_loop_policy(anterior)
+    else:
+        yield
 
 
 class TestCpopgTJMS(CpopgComumEsaj):
