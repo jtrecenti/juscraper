@@ -15,6 +15,7 @@ from tqdm.auto import tqdm
 
 from ...core.exceptions import ColetaParcialError, CredencialRecusadaError, RetryExhaustedError
 from ...core.failures import (
+    LoteDeItens,
     capturar_falha_do_item,
     descrever_erro,
     e_token_invalido,
@@ -427,12 +428,15 @@ class DatajudScraper(HTTPScraper):
             return coletar_linhas_por_item(
                 target_aliases,
                 ColetaPorItem(
-                    lambda selecao: self._contar_alias(inp, selecao, falhas),
+                    LoteDeItens(
+                        lambda selecao: self._contar_alias(inp, selecao, falhas),
+                        lambda selecao, motivo: LinhasDoItem(
+                            [linha_de_falha(ALIAS_TO_TRIBUNAL.get(selecao[0], ""), selecao[0], motivo, "sem pedido")],
+                            motivo,
+                        ),
+                        sleep_time=self.sleep_time,
+                    ),
                     lambda linhas: pd.DataFrame(linhas, columns=colunas).astype({"count": "Int64"}),
-                    lambda selecao, motivo: [
-                        linha_de_falha(ALIAS_TO_TRIBUNAL.get(selecao[0], ""), selecao[0], motivo, "sem pedido")
-                    ],
-                    sleep_time=self.sleep_time,
                 ),
             )
         except CredencialRecusadaError as exc:

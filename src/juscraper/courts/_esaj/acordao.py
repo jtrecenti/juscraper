@@ -59,10 +59,11 @@ from ...core.failures import (
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
 from ...core.html import HtmlElement, css_first, element_text
-from ...core.lote import Chamada, DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...core.parse_utils import ler_data_br
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.pagination import Chamada
 from ...utils.params import ler_data_usuario
 from .base import EsajSearchScraper
 from .pasta import conteudo_pdf, parse_parametros_pasta, tipo_documento

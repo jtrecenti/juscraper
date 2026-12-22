@@ -14,8 +14,9 @@ from juscraper.core.download import baixar_pdf
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.lote import Chamada, DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.pagination import Chamada
 
 from .download import (
     CATALOGO_BODY,

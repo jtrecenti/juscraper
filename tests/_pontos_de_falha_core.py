@@ -31,11 +31,11 @@ from juscraper.core.failures import (
     linhas_de_processos,
     notas_do_erro,
 )
-from juscraper.core.lote import Chamada, DownloadEmLote, baixar_em_lote
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
-from juscraper.core.waf import requisitar_com_renovacao
+from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
 from juscraper.utils.divisao_por_data import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
-from juscraper.utils.pagination import Retomada, baixar_com_retomada, baixar_paginas_pedidas
+from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
 from juscraper.utils.pagination.laco import levantar_coleta_parcial
 from juscraper.utils.params import OpcoesDaDivisao, run_chunked_search
 from tests._amostras_de_falha import (
@@ -221,7 +221,7 @@ def _requisitar_com_renovacao(
 
     def chamar() -> None:
         try:
-            requisitar_com_renovacao(enviar, "GET", "https://portal", renovar=levantar(exc), tribunal="TJXX")
+            requisitar_com_renovacao(enviar, "GET", "https://portal", WafDoPortal(levantar(exc), "TJXX"))
         except WafChallengeError as traduzida:
             traduzidas.append(traduzida)
 

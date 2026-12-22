@@ -17,6 +17,7 @@ from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     STATUS_CONSULTA_FALHA,
+    LoteDeItens,
     anotar_falhas_anteriores,
     avisar_falhas,
     capturar_falha_do_item,
@@ -26,9 +27,10 @@ from ...core.failures import (
     rotulo_do_documento,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
-from ...core.lote import Chamada, ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
+from ...core.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text
 from ...utils.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
+from ...utils.pagination import Chamada
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .._pdpj_sso.renovacao import ErroSsoPdpj
@@ -502,13 +504,15 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             df = coletar_linhas_por_item(
                 inp.id_cnj,
                 ColetaPorItem(
-                    lambda cnj: LinhasDoItem.das_linhas(self._consultar_cnj(cnj, falhas)),
+                    LoteDeItens(
+                        lambda cnj: LinhasDoItem.das_linhas(self._consultar_cnj(cnj, falhas)),
+                        lambda cnj, motivo: LinhasDoItem(_cnj_sem_pedido(cnj, motivo), motivo),
+                        sleep_time=0,  # o intervalo é por CNJ, em _consultar_cnj
+                        valido=numero_de_processo_valido,
+                    ),
                     _tabela_cpopg,
-                    _cnj_sem_pedido,
-                    sleep_time=0,  # o intervalo é por CNJ, em _consultar_cnj
                     chamada=Chamada("JusBR", "cpopg"),
                     ordenar=_tabela_cpopg,
-                    valido=numero_de_processo_valido,
                     # O CNJ sem pedido entra no aviso sem a pasta e na nota do 401, como a pasta o escreve.
                     anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
                 ),
@@ -775,10 +779,14 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             df = coletar_linhas_por_item(
                 [list(grupo) for _, grupo in groupby(base_df.iterrows(), key=lambda par: _processo_da_linha(par[1]))],
                 ColetaPorItem(
-                    baixar,
+                    LoteDeItens(
+                        baixar,
+                        lambda grupo, motivo: LinhasDoItem(
+                            _documentos_sem_pedido(grupo, motivo, max_docs_per_process, baixados), motivo
+                        ),
+                        sleep_time=0,  # o intervalo é por documento, em _process_single_document
+                    ),
                     _build_documents_dataframe,
-                    lambda grupo, motivo: _documentos_sem_pedido(grupo, motivo, max_docs_per_process, baixados),
-                    sleep_time=0,  # o intervalo é por documento, em _process_single_document
                     chamada=Chamada("JusBR", "download_documents"),
                     identidade={"processos": impressao_das_linhas(base_df, ("processo", "numeroProcesso"))},
                     ordenar=_build_documents_dataframe,
