@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Generic, Required, TypedDict, TypeVar, Unpack
 from tqdm import tqdm
 
 from ...core.avisos import avisar
+from ...core.base import conferir_opcoes
 from ...core.exceptions import ColetaParcialError
 from ...core.failures import descrever_erro, falha_propaga, repetir_resolve
 from ...core.intervalo import IntervaloEntrePedidos
@@ -193,6 +194,7 @@ def baixar_paginas_pedidas(
     ``sleep_time`` (obrigatórias), e ``teto``, ``pagina_1``, ``mensagem_parcial``, ``itens_da_pagina``, ``itens``
     (``"resultados"``), ``retomada`` e ``intervalo``.
     """
+    conferir_opcoes("baixar_paginas_pedidas", opcoes, OpcoesDoLaco)
     tribunal = opcoes["tribunal"]
     ler_parcial = opcoes["ler_parcial"]
     teto = opcoes.get("teto")

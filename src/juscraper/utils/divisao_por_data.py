@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Generic, TypedDict, TypeVar, Unpack
 from tqdm import tqdm
 
 from juscraper.core.avisos import avisar
+from juscraper.core.base import conferir_opcoes
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -132,6 +133,7 @@ def baixar_com_teto(
     Returns:
         As páginas baixadas, na ordem de :func:`baixar_dividindo_por_data` ou na ordem pedida.
     """
+    conferir_opcoes("baixar_com_teto", opcoes, OpcoesDaColeta)
     primeira = opcoes.get("primeira")
     retomada = opcoes.get("retomada")
     if retomada is not None and retomada.tem_divisao:

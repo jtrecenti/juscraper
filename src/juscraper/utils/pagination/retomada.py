@@ -37,6 +37,7 @@ else:
     import fcntl
 
 from ...core.avisos import avisar, listar_com_resto
+from ...core.base import conferir_opcoes
 from ...core.download import ErroDeGravacaoError
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro, repetir_resolve
@@ -452,6 +453,7 @@ class Retomada:
         Os ``extras`` vão por palavra-chave, os de :class:`ExtrasDaUnidade` (todos opcionais): a ``janela`` da
         unidade, o ``motivo`` da falha e o ``cursor`` da unidade seguinte.
         """
+        conferir_opcoes("Retomada.gravar", extras, ExtrasDaUnidade)
         chave = self._chave(extras.get("janela"))
         motivo = extras.get("motivo")
         cursor = extras.get("cursor")

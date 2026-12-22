@@ -152,6 +152,22 @@ def recusar_argumentos_desconhecidos(classe: type, kwargs: Mapping[str, Any], di
         raise TypeError(f"{classe.__name__}() não aceita o(s) argumento(s) {nomes}.{dica}")
 
 
+def conferir_opcoes(funcao: str, opcoes: Mapping[str, object], tipo: type[Mapping[str, object]]) -> None:
+    """Levanta ``TypeError`` para a opção que o ``TypedDict`` ``tipo`` não declara ou que falta e é obrigatória.
+
+    Para a função que recebe as opções por ``**opcoes: Unpack[tipo]``: o mypy confere os nomes na chamada, mas
+    em execução um nome errado (``sleep_tme=``) cairia no padrão, e a opção obrigatória ausente daria
+    ``KeyError``. Os dois erros saem como o Python os escreveria com a assinatura explícita.
+    """
+    declaradas = tipo.__annotations__
+    for nome in opcoes:
+        if nome not in declaradas:
+            raise TypeError(f"{funcao}() got an unexpected keyword argument {nome!r}")
+    faltam = sorted(tipo.__required_keys__ - opcoes.keys())  # type: ignore[attr-defined]  # atributo do TypedDict, que o typeshed não dá a type[Mapping]
+    if faltam:
+        raise TypeError(f"{funcao}() missing required keyword-only argument(s): {', '.join(map(repr, faltam))}")
+
+
 def exigir_inteiro_positivo(nome: str, valor: object, *, aceita_none: bool = False) -> None:
     """Levanta ``TypeError`` se ``valor`` não é inteiro (``bool`` não conta) e ``ValueError`` se é menor que 1.
 

@@ -10,7 +10,7 @@ import pandas as pd
 from pydantic import BaseModel, ValidationError
 
 from ..core.avisos import avisar
-from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
+from ..core.base import conferir_opcoes, mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError, causa_original
 from ..core.failures import Destino, descrever_erro, destino_da_falha, falha_propaga, resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
@@ -276,6 +276,7 @@ def validate_intervalo_datas(
             ``formato``, se ``data_inicio > data_fim`` ou se o intervalo
             passa de ``max_dias``.
     """
+    conferir_opcoes("validate_intervalo_datas", opcoes, OpcoesDoIntervalo)
     max_dias = opcoes.get("max_dias", 366)
     max_anos = opcoes.get("max_anos")
     formato = opcoes.get("formato", "%d/%m/%Y")
@@ -401,6 +402,7 @@ def fill_open_ended_dates(datas: dict, **opcoes: Unpack[OpcoesDeDatasAbertas]) -
                 O ``_fim`` anterior a ele fica sem ``_inicio``, para o schema o
                 recusar pela data mínima, e não pelo início que ninguém passou.
     """
+    conferir_opcoes("fill_open_ended_dates", opcoes, OpcoesDeDatasAbertas)
     formato = opcoes.get("formato", "%d/%m/%Y")
     rotulo = opcoes.get("rotulo", "data_julgamento")
     fim_da_retomada = opcoes.get("fim_da_retomada")
@@ -577,6 +579,7 @@ def run_chunked_search(
         ValueError: Datas inválidas ou ``paginas`` em busca com várias janelas.
         ColetaParcialError: Falha em uma ou mais janelas, com as linhas já lidas.
     """
+    conferir_opcoes("run_chunked_search", opcoes, OpcoesDaDivisao)
     max_dias = opcoes.get("max_dias", 366)
     max_anos = opcoes.get("max_anos")
     formato = opcoes.get("formato", "%d/%m/%Y")
