@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import date
 
+import pandas as pd
 import pytest
 from bs4 import BeautifulSoup
 
@@ -45,6 +46,11 @@ def test_tipo_decisao_ausente_avisa():
     assert df["tipo_decisao"].isna().all()
 
 
+@pytest.fixture(scope="module")
+def single_page() -> pd.DataFrame:
+    return cjsg_parse_manager([load_sample("tjrr", "cjsg/single_page.html")])
+
+
 @pytest.mark.parametrize(
     "esperado",
     [
@@ -71,8 +77,7 @@ def test_tipo_decisao_ausente_avisa():
     ],
     ids=["0831287", "0842011"],
 )
-def test_processo_em_segredo_de_justica_fica_com_a_classe(esperado):
+def test_processo_em_segredo_de_justica_fica_com_a_classe(single_page, esperado):
     """No processo em segredo, a linha "Segredo de justiça" vem depois da classe e não a substitui."""
-    df = cjsg_parse_manager([load_sample("tjrr", "cjsg/single_page.html")])
-    linha = df[df["processo"] == esperado["processo"]].iloc[0]
+    linha = single_page[single_page["processo"] == esperado["processo"]].iloc[0]
     assert linha.where(linha.notna(), None).to_dict() == esperado

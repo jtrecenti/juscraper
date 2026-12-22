@@ -45,7 +45,8 @@ VERSAO_MUTMUT = "3.9.0"
 # segunda coleta no mesmo processo, escapa de novo (`p\\xe1gina`). O mutmut
 # coleta mais de uma vez no mesmo processo e devolve ao pytest o id da primeira
 # coleta, que ele não acha mais: o mutante vira "suspicious". Sem o escape, o id
-# não muda entre coletas.
+# não muda entre coletas; o id de `bytes`, que o pytest devolveria sem converter
+# para texto, sai escapado do `pytest_make_parametrize_id` de tests/conftest.py.
 SEM_ESCAPE_NOS_IDS = ["-o", "disable_test_id_escaping_and_forfeit_all_rights_to_community_support=true"]
 
 # Testes de `tests/schemas` que leem o fonte ou listam os métodos das classes,
@@ -153,12 +154,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
             "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
         ],
-        "fora": [
-            # Lê o fonte do pacote.
-            "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
-            # Lista os métodos das classes, e o mutmut põe nelas os métodos-mutante.
-            "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
-        ],
+        "fora": _FORA_SCHEMAS,
     },
     "trf": {
         # TRF1, TRF5 e o cpopg do TJPE herdam do `_trf` (PJe JSF); TRF3 (API JSON e cjsg) e TRF6 (eproc) são próprios.
@@ -185,9 +181,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/test_filtros_so_nomeados.py::test_filtro_so_nomeado_por_posicao_levanta_typeerror",
         ],
         "fora": [
-            # Leem o fonte ou listam as funções do pacote.
-            "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
-            "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
+            *_FORA_SCHEMAS,
             # Conferem o arquivo apontado pelo aviso (stacklevel).
             "tests/trf1/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
             "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
@@ -322,19 +316,6 @@ def main() -> None:
     tqdm = importlib.import_module("tqdm").tqdm
     tqdm.monitor_interval = 0
     tqdm.set_lock(threading.RLock())
-
-    # Sem o escape, o pytest devolve como id o próprio `bytes` do parâmetro, e a coleta quebra ao juntar os ids
-    # (`expected str instance, bytes found`). Escapado à mão, o `bytes` vira o mesmo texto em toda coleta.
-    pytest_python = importlib.import_module("_pytest.python")
-    nome = "_ascii_escaped_by_config"
-    escapar = getattr(pytest_python, nome)
-
-    def escapar_bytes(valor: str | bytes, config: object) -> str:
-        if isinstance(valor, bytes):
-            valor = valor.decode("ascii", "backslashreplace")
-        return str(escapar(valor, config))
-
-    setattr(pytest_python, nome, escapar_bytes)
 
     if sys.argv[2] == "sobreviventes":
         listar_sobreviventes()
