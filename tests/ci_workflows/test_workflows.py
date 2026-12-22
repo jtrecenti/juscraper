@@ -47,7 +47,7 @@ def extras_de_usuario():
 
 # A única instalação fora do lock: a perna dos pisos troca as dependências da
 # instalação padrão e dos extras de usuário pelo piso declarado no
-# pyproject.toml (docs/_dev/ci.md > Pisos das dependências).
+# pyproject.toml (receita local no comentário do job `pytest-pisos`, em tests.yml).
 INSTALACAO_DOS_PISOS = (
     "uv pip install --upgrade --resolution lowest-direct -r pyproject.toml "
     + "".join(f"--extra {extra} " for extra in extras_de_usuario())
@@ -195,8 +195,8 @@ def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     assert passos[-1].get("env") == {EXIGE_EXTRAS: "1"}
     assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto", "pytest-windows"}
     # A receita para rodar a perna localmente é o mesmo comando.
-    guia_do_ci = RAIZ / "docs" / "_dev" / "ci.md"
-    assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in guia_do_ci.read_text(encoding="utf-8")
+    texto_do_workflow = (RAIZ / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in texto_do_workflow
 
 
 def test_perna_do_quarto_roda_o_filtro_lua_sem_pular():
@@ -217,7 +217,8 @@ def test_perna_do_quarto_roda_o_filtro_lua_sem_pular():
 def test_teste_preso_estoura_o_prazo_antes_do_limite_do_job():
     """O teste preso reprova pelo ``pytest-timeout`` e diz qual é, sem esperar o ``timeout-minutes`` do job.
 
-    Ver docs/_dev/ci.md > CI da suíte offline.
+    Fica o método ``signal`` do ``pytest-timeout``: o ``thread`` encerra o worker do xdist e a pilha que ele imprime
+    se perde.
     """
     opcoes = pyproject()["tool"]["pytest"]["ini_options"]
     prazo = opcoes["timeout"]
@@ -398,7 +399,9 @@ def test_pylint_do_hook_tem_as_bibliotecas_do_projeto():
 
 
 def test_todo_subpacote_do_codigo_tem_init():
-    # Razão em docs/_dev/lint-e-tipos.md > Gate de tipos (supressão inútil do pylint).
+    # Sem __init__.py, o pylint dá ao módulo que recebe sozinho o nome do arquivo (core/http.py virava o `http` da
+    # biblioteca padrão), e a supressão passa a ser necessária ou inútil conforme os arquivos que caem no mesmo
+    # processo.
     sem_init = sorted({
         arquivo.parent.relative_to(RAIZ_PACOTE).as_posix()
         for arquivo, _ in arquivos_do_pacote()
@@ -531,7 +534,7 @@ def test_documentacao_publica_so_da_main_e_um_run_de_cada_vez():
 
 
 def test_perna_do_windows_mostra_a_libxml2():
-    # Motivo no tests.yml e em docs/_dev/ci.md > CI da suíte offline.
+    # Motivo no tests.yml.
     job = workflow("tests.yml")["jobs"]["pytest-windows"]
     assert job["runs-on"] == "windows-latest"
     runs = [passo.get("run", "") for passo in job["steps"]]

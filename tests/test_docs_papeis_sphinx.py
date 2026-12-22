@@ -480,7 +480,7 @@ def test_filtro_lua_converte_como_o_espelho(alvos_pelo_filtro, texto, esperado):
 @requer_quarto
 def test_falha_do_quarto_mostra_codigo_e_stderr(tmp_path):
     # Uma falha do ``quarto pandoc`` sob carga ficou só com o nome do teste,
-    # sem o stderr (docs/_dev/testes.md > Rodar os testes localmente).
+    # sem o stderr: a chamada tem prazo e, ao falhar, o teste reprova com código de saída, stderr e comando.
     quebrado = tmp_path / "quebrado.lua"
     quebrado.write_text('error("filtro quebrado de propósito")\n', encoding="utf-8")
     with pytest.raises(pytest.fail.Exception) as falha:
