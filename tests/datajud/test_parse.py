@@ -5,7 +5,6 @@ import pytest
 
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
 from tests._helpers import load_sample
-from tests.datajud._parse import MOVIMENTO
 
 
 def _single_page() -> dict:
@@ -69,28 +68,34 @@ def test_cada_hit_vira_uma_linha_com_o_source_como_veio():
     assert df.to_dict("records") == [hit["_source"] for hit in resposta["hits"]["hits"]]
 
 
-def _com_movimentos() -> dict:
-    """``single_page.json`` real com as duas chaves de movimentação que o ``_source`` pode trazer."""
-    resposta = _single_page()
-    for hit in resposta["hits"]["hits"]:
-        hit["_source"]["movimentos"] = [MOVIMENTO]
-        hit["_source"]["movimentacoes"] = [MOVIMENTO]
+def _com_movs() -> dict:
+    """``single_page_com_movs.json``: o processo do ``single_page.json`` capturado com ``mostrar_movs=True``."""
+    resposta: dict = json.loads(load_sample("datajud", "listar_processos/single_page_com_movs.json"))
     return resposta
+
+
+def _movimentos_do_sample() -> list[list[dict]]:
+    movimentos = [hit["_source"]["movimentos"] for hit in _com_movs()["hits"]["hits"]]
+    assert movimentos, "o sample precisa trazer hits"
+    assert all(movimentos), "o sample precisa trazer movimentos em cada hit"
+    return movimentos
 
 
 @pytest.mark.parametrize("kwargs", [pytest.param({}, id="default"), pytest.param({"mostrar_movs": True}, id="true")])
 def test_mostrar_movs_mantem_as_movimentacoes(kwargs):
-    df = parse_datajud_api_response(_com_movimentos(), **kwargs)
+    df = parse_datajud_api_response(_com_movs(), **kwargs)
 
-    assert df["movimentos"].tolist() == [[MOVIMENTO]]
-    assert df["movimentacoes"].tolist() == [[MOVIMENTO]]
+    assert df["movimentos"].tolist() == _movimentos_do_sample()
 
 
 def test_sem_mostrar_movs_tira_as_duas_chaves_de_movimentacao():
-    resposta = _com_movimentos()
+    resposta = _com_movs()
+    source = resposta["hits"]["hits"][0]["_source"]
+    # A API pública atual só devolve ``movimentos``; ``movimentacoes`` é o nome
+    # antigo, que o parser também tira. Ele recebe a mesma lista real.
+    source["movimentacoes"] = source["movimentos"]
 
     df = parse_datajud_api_response(resposta, mostrar_movs=False)
 
-    source = resposta["hits"]["hits"][0]["_source"]
     assert df.columns.tolist() == [c for c in source if c not in {"movimentos", "movimentacoes"}]
-    assert source["movimentos"] == [MOVIMENTO]  # o original fica intacto
+    assert [source["movimentos"]] == _movimentos_do_sample()  # o original fica intacto
