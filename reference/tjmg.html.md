@@ -232,51 +232,12 @@ Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjmg.client.TJMGScr
 >>> paginas = tjba.cjsg_download("dano moral", paginas=1)
 ```
 
-#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
-
-Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
-
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
-#### set_download_path(path)
-
-Define a pasta dos downloads.
-
-* **Parâmetros:**
-  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
-  uma pasta temporária é criada no primeiro uso.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_download_path("dados/tjrs")
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
-```
 
 ## Schemas de entrada
 
@@ -303,7 +264,7 @@ Filtros de `TJMGScraper.cjsg()`; o download troca os nomes pelos códigos do for
 Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f82dc816a20>
+  - **func** = <function \_sem_item_vazio at 0x7f3836c2a840>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: NomeOuLista* *= None*
@@ -311,7 +272,7 @@ Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer
 Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `Newton Teixeira Carvalho`; sem `(JD Convocado)`, traz também a opção com ele.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f82dc816a20>
+  - **func** = <function \_sem_item_vazio at 0x7f3836c2a840>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: NomeOuLista* *= None*
@@ -319,7 +280,7 @@ Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `New
 Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f82dc816a20>
+  - **func** = <function \_sem_item_vazio at 0x7f3836c2a840>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* assunto *: NomeOuLista* *= None*
@@ -327,7 +288,7 @@ Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
 Caminho como no formulário, como `CIVIL > Responsabilidade Civil > Indenização por Dano Moral`, ou só o último nível, se ele não se repete.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f82dc816a20>
+  - **func** = <function \_sem_item_vazio at 0x7f3836c2a840>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -354,7 +315,7 @@ Filtros de `TJMGScraper.cposg()`.
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f82dc63c180>
+  - **item** = <function \_sem_celula_vazia at 0x7f3836c4c040>
   - **digitos** = (17, 20)
   - **na_lista** = False
 

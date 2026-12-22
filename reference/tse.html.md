@@ -4,7 +4,7 @@ Referência completa do raspador do TSE. Para uma visão geral, com exemplos e i
 
 ### *class* juscraper.courts.tse.client.TSEScraper
 
-Base: `HTTPScraper`
+Base: `PastaDeDownloadMixin`, `HTTPScraper`
 
 Raspador do Tribunal Superior Eleitoral.
 
@@ -22,18 +22,16 @@ ver [`cjsg()`](#juscraper.courts.tse.client.TSEScraper.cjsg).
     serviço não distingue uma da outra; cada pedido espera o
     `sleep_time` da instância que o faz.
   * **download_path** – Pasta padrão dos PDFs. `None` usa um diretório temporário.
-  * **verbose** – Nível de detalhe do log.
   * **politica** – Ajustes dos perfis HTTP `catalogo` e `inteiro_teor`, por
     campo de `RequestPolicy`.
 
-#### \_\_init_\_(`*`, sleep_time=10.0, download_path=None, verbose=0, politica=None)
+#### \_\_init_\_(`*`, sleep_time=10.0, download_path=None, politica=None)
 
 Cria o raspador; os argumentos estão na docstring da classe.
 
 * **Parâmetros:**
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float))
   * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
-  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int))
   * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*)
 * **Tipo de retorno:**
   None
@@ -244,25 +242,8 @@ Define a pasta dos downloads.
 
 ```pycon
 >>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_download_path("dados/tjrs")
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
 ```
 
 ## Schemas de entrada
@@ -279,7 +260,7 @@ Filtros de `TSEScraper.baixar_inteiros_teores()`.
 
 * **Constraints:**
   - **tipo_do_item** = int | numpy.integer | float | str
-  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f82dbfc8c20>)
+  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f38365cd260>)
   - **id_solto** = False
 
 #### model_post_init(context, `/`)

@@ -4,7 +4,7 @@ Referência completa do raspador do TJRR. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjrr.client.TJRRScraper
 
-Base: `CjsgComDiretorioScraper`[[`InputCJSGTJRR`](#juscraper.courts.tjrr.schemas.InputCJSGTJRR)]
+Base: `CjsgScraper`[[`InputCJSGTJRR`](#juscraper.courts.tjrr.schemas.InputCJSGTJRR)]
 
 Raspador do Tribunal de Justiça de Roraima (TJRR).
 
@@ -37,6 +37,17 @@ Consulta processual de segundo grau não implementada.
 #### INPUT_CJSG
 
 apelido de [`InputCJSGTJRR`](#juscraper.courts.tjrr.schemas.InputCJSGTJRR)
+
+#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+
+Configura o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira. Default 1.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes dos perfis HTTP `formulario` e `cjsg`.
+* **Tipo de retorno:**
+  None
 
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -87,21 +98,6 @@ do formulário; o portal tem um intervalo de datas só.
 ...                data_julgamento_inicio="2024-01-01")
 ```
 
-#### \_\_init_\_(verbose=0, download_path=None, sleep_time=1.0, \*\*kwargs)
-
-Cria o raspador.
-
-* **Parâmetros:**
-  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de log; `0` silencia as mensagens informativas.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta dos arquivos baixados; com `None`, uma pasta
-    temporária é criada no primeiro uso.
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Demais opções de `HTTPScraper`,
-    como `politica`; nome desconhecido levanta `TypeError`.
-* **Tipo de retorno:**
-  None
-
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
 Baixa os resultados brutos da pesquisa de jurisprudência.
@@ -141,51 +137,12 @@ Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjrr.client.TJRR
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
-
-Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
-
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
-#### set_download_path(path)
-
-Define a pasta dos downloads.
-
-* **Parâmetros:**
-  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
-  uma pasta temporária é criada no primeiro uso.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_download_path("dados/tjrs")
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
-```
 
 ## Schemas de entrada
 
@@ -204,7 +161,7 @@ Filtros de `TJRRScraper.cjsg()`.
 Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f82dc816a20>
+  - **func** = <function \_sem_item_vazio at 0x7f3836c2a840>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -212,7 +169,7 @@ Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as lis
 Códigos do órgão, como `["PRIMEIRA_TURMA_CIVEL"]`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f82dc816a20>
+  - **func** = <function \_sem_item_vazio at 0x7f3836c2a840>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*

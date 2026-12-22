@@ -19,20 +19,18 @@ O inteiro teor do acórdão sai direto do `cd_acordao` do cjsg
 
 apelido de [`InputCJSGEsajPuro`](tjac.html.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
 
-#### \_\_init_\_(verbose=0, download_path=None, sleep_time=1.0, \*\*kwargs)
+#### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 
 Cria a sessão HTTP e resolve os perfis de requisição.
 
 * **Parâmetros:**
   * **tribunal_name** – Sigla do tribunal; vazio usa o nome da classe.
-  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de log; `0` silencia as mensagens informativas.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta dos arquivos baixados; com `None`, uma pasta
-    temporária é criada no primeiro uso.
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, entre requisições sucessivas.
   * **politica** – Ajustes por campo dos perfis de `perfis_http`, como
     `{"cjsg": {"timeout": 60}}`.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Não aceita outros nomes; qualquer um levanta `TypeError`,
     que orienta a usar `politica` quando o nome é de tentativa ou prazo.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
 * **Tipo de retorno:**
   None
 
@@ -537,25 +535,8 @@ Define a pasta dos downloads.
 
 ```pycon
 >>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_download_path("dados/tjrs")
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
 ```
 
 ## Schemas de entrada
@@ -593,7 +574,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f82dc816de0>
+  - **func** = <function \_ja_convertida at 0x7f3836c2ac00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -601,7 +582,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f82dc816de0>
+  - **func** = <function \_ja_convertida at 0x7f3836c2ac00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -621,7 +602,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f82dc816de0>
+  - **func** = <function \_ja_convertida at 0x7f3836c2ac00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -629,7 +610,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f82dc816de0>
+  - **func** = <function \_ja_convertida at 0x7f3836c2ac00>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj

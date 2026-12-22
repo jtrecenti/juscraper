@@ -4,7 +4,7 @@ Referência completa do raspador do TJPE. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjpe.client.TJPEScraper
 
-Base: `CjsgDownloadScraper`[[`InputCJSGTJPE`](#juscraper.courts.tjpe.schemas.InputCJSGTJPE)]
+Base: `PastaDeDownloadMixin`, `CjsgDownloadScraper`[[`InputCJSGTJPE`](#juscraper.courts.tjpe.schemas.InputCJSGTJPE)]
 
 Raspador do Tribunal de Justiça de Pernambuco.
 
@@ -188,23 +188,6 @@ O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
-```
 
 #### cjsg_parse(raw_pages, tipo_decisao=None)
 

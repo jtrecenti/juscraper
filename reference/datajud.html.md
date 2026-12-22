@@ -15,7 +15,7 @@ refeita uma vez com `size` menor.
 
 apelido de [`InputListarProcessosDataJud`](#juscraper.aggregators.datajud.schemas.InputListarProcessosDataJud)
 
-#### \_\_init_\_(api_key=None, verbose=1, download_path=None, sleep_time=0.5, politica=None)
+#### \_\_init_\_(api_key=None, `*`, sleep_time=0.5, politica=None)
 
 Cria o raspador do DataJud.
 
@@ -24,9 +24,6 @@ Cria o raspador do DataJud.
     a chave pública do CNJ. O CNJ troca essa chave de tempos em
     tempos e publica a vigente em `WIKI_DA_CHAVE`; com a
     chave padrão recusada (HTTP 401), passe a vigente aqui.
-  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de log; acima de 1, loga cada requisição.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Diretório temporário. Default: `mkdtemp`, criado
-    só se `download_path` for lido; o DataJud não grava nele.
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, do fim de uma busca ao
     começo da seguinte: entre as páginas e, em
     [`contar_processos()`](#juscraper.aggregators.datajud.client.DatajudScraper.contar_processos), entre os tribunais.
@@ -151,51 +148,12 @@ onde parou, e o retorno traz a pasta inteira.
 ... )
 ```
 
-#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
-
-Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
-
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
-#### set_download_path(path)
-
-Define a pasta dos downloads.
-
-* **Parâmetros:**
-  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
-  uma pasta temporária é criada no primeiro uso.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_download_path("dados/tjrs")
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
-```
 
 ## Schemas de entrada
 
@@ -219,7 +177,7 @@ Processos por requisição (`size`). No `HTTP 504` ou no timeout, o cliente repe
   - **ge** = 10
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f82dc816b60>
+  - **func** = <function \_reject_bool at 0x7f3836c2a980>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

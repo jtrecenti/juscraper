@@ -681,58 +681,11 @@ procure a ementa dentro dele se a análise precisar só dela.</p>
 </dd></dl>
 
 <dl class="py property">
-<dt class="sig sig-object py" id="juscraper.courts.tjba.client.TJBAScraper.download_path">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">download_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#juscraper.courts.tjba.client.TJBAScraper.download_path" title="Link para esta definição">¶</a></dt>
-<dd><p>Diretório de download; sem caminho informado, um temporário criado na primeira leitura.</p>
-</dd></dl>
-
-<dl class="py property">
 <dt class="sig sig-object py" id="juscraper.courts.tjba.client.TJBAScraper.intervalo_entre_pedidos">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">intervalo_entre_pedidos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IntervaloEntrePedidos</span></span><a class="headerlink" href="#juscraper.courts.tjba.client.TJBAScraper.intervalo_entre_pedidos" title="Link para esta definição">¶</a></dt>
 <dd><p>O intervalo que separa a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> ou mais os pedidos da instância ao portal.</p>
 <p>Um por instância, compartilhado entre threads; usado em
 <code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">....pedido(self.sleep_time):</span></code>; a subclasse não cria o seu.</p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjba.client.TJBAScraper.set_download_path">
-<span class="sig-name descname"><span class="pre">set_download_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjba.client.TJBAScraper.set_download_path" title="Link para esta definição">¶</a></dt>
-<dd><p>Define a pasta dos downloads.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta onde os <code class="docutils literal notranslate"><span class="pre">*_download</span></code> gravam os arquivos; com <code class="docutils literal notranslate"><span class="pre">None</span></code>,
-uma pasta temporária é criada no primeiro uso.</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjrs"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span><span class="o">.</span><span class="n">set_download_path</span><span class="p">(</span><span class="s2">"dados/tjrs"</span><span class="p">)</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.tjba.client.TJBAScraper.set_verbose">
-<span class="sig-name descname"><span class="pre">set_verbose</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verbose</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjba.client.TJBAScraper.set_verbose" title="Link para esta definição">¶</a></dt>
-<dd><p>Define o nível de detalhe das mensagens do raspador.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>verbose</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a>) – Nível de detalhe; <code class="docutils literal notranslate"><span class="pre">0</span></code> não registra nada.</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjrs"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span><span class="o">.</span><span class="n">set_verbose</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-</pre></div>
-</div>
 </dd></dl>
 
 </dd></dl>
@@ -763,7 +716,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f0dd1e55800&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f84c965d620&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -777,7 +730,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f0dd1e55800&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f84c965d620&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -791,7 +744,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f0dd1e55800&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f84c965d620&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -826,7 +779,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f0dd1e55940&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f84c965d760&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -923,10 +876,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.cpopg"><code class="docutils literal notranslate"><span class="pre">TJBAScraper.cpopg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TJBAScraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TJBAScraper.cjsg_download()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.download_path"><code class="docutils literal notranslate"><span class="pre">TJBAScraper.download_path</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">TJBAScraper.intervalo_entre_pedidos</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">TJBAScraper.set_download_path()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjba.client.TJBAScraper.set_verbose"><code class="docutils literal notranslate"><span class="pre">TJBAScraper.set_verbose()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>

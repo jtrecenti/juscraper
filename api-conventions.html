@@ -973,6 +973,38 @@ saiu na 0.7.0 e levanta <code class="docutils literal notranslate"><span class="
 <h2>Guia de migração<a class="headerlink" href="#guia-de-migracao" title="Link para este cabeçalho">¶</a></h2>
 <p>Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.</p>
+<section id="construtores-verbose-e-download-path-sem-efeito-removidos">
+<h3>Construtores: <code class="docutils literal notranslate"><span class="pre">verbose</span></code> e <code class="docutils literal notranslate"><span class="pre">download_path</span></code> sem efeito removidos<a class="headerlink" href="#construtores-verbose-e-download-path-sem-efeito-removidos" title="Link para este cabeçalho">¶</a></h3>
+<p>Os argumentos de construtor que eram aceitos sem mudar nada saíram sem ciclo
+de deprecação. Passá-los levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">download_path</span></code> e <code class="docutils literal notranslate"><span class="pre">set_download_path()</span></code> ficam só nos raspadores que gravam
+nessa pasta: TJSP, TJAC, TJAL, TJAM, TJCE, TJMS, TJPE, TRF1, TRF3, TRF5,
+TSE, STM e Falcão. Nos demais, tire o argumento; para guardar uma coleta
+numa pasta, use <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">verbose</span></code> e <code class="docutils literal notranslate"><span class="pre">set_verbose()</span></code> saíram de todos os raspadores, menos o Falcão.
+As mensagens informativas saem sempre pelo <code class="docutils literal notranslate"><span class="pre">logging</span></code>, no logger
+<code class="docutils literal notranslate"><span class="pre">juscraper</span></code>, e o Python só as mostra se o <code class="docutils literal notranslate"><span class="pre">logging</span></code> estiver configurado
+para isso. No Falcão, <code class="docutils literal notranslate"><span class="pre">verbose=0</span></code> (ou <code class="docutils literal notranslate"><span class="pre">set_verbose(0)</span></code>) continua escondendo a barra
+de progresso.</p></li>
+<li><p>Os construtores que aceitavam <code class="docutils literal notranslate"><span class="pre">verbose</span></code> ou <code class="docutils literal notranslate"><span class="pre">download_path</span></code> por posição
+passam a aceitar só argumentos nomeados; no DataJud, <code class="docutils literal notranslate"><span class="pre">api_key</span></code> continua
+podendo ir por posição. A lista está no CHANGELOG.</p></li>
+</ul>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes</span>
+<span class="n">tjpi</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjpi"</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">download_path</span><span class="o">=</span><span class="s2">"dados"</span><span class="p">)</span>
+<span class="n">datajud</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"datajud"</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+
+<span class="c1"># Depois</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+
+<span class="n">logging</span><span class="o">.</span><span class="n">basicConfig</span><span class="p">()</span>
+<span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"juscraper"</span><span class="p">)</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">INFO</span><span class="p">)</span>  <span class="c1"># DEBUG mostra cada pedido ao DataJud</span>
+<span class="n">tjpi</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjpi"</span><span class="p">)</span>
+<span class="n">datajud</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"datajud"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
 <section id="desafiof5error-em-juscraper-core-exceptions-0-7-0">
 <h3><code class="docutils literal notranslate"><span class="pre">DesafioF5Error</span></code> em <code class="docutils literal notranslate"><span class="pre">juscraper.core.exceptions</span></code> (0.7.0)<a class="headerlink" href="#desafiof5error-em-juscraper-core-exceptions-0-7-0" title="Link para este cabeçalho">¶</a></h3>
 <p>O desafio em JavaScript do bot manager F5 (o sistema que filtra robôs)
@@ -2841,6 +2873,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 </li>
 <li><a class="reference internal" href="#parametros-aceitos-por-tribunal">Parâmetros aceitos por tribunal</a></li>
 <li><a class="reference internal" href="#guia-de-migracao">Guia de migração</a><ul>
+<li><a class="reference internal" href="#construtores-verbose-e-download-path-sem-efeito-removidos">Construtores: <code class="docutils literal notranslate"><span class="pre">verbose</span></code> e <code class="docutils literal notranslate"><span class="pre">download_path</span></code> sem efeito removidos</a></li>
 <li><a class="reference internal" href="#desafiof5error-em-juscraper-core-exceptions-0-7-0"><code class="docutils literal notranslate"><span class="pre">DesafioF5Error</span></code> em <code class="docutils literal notranslate"><span class="pre">juscraper.core.exceptions</span></code> (0.7.0)</a></li>
 <li><a class="reference internal" href="#remocao-de-juscraper-utils-sanitize-filename-na-0-7-0">Remoção de <code class="docutils literal notranslate"><span class="pre">juscraper.utils.sanitize_filename</span></code> na 0.7.0</a></li>
 <li><a class="reference internal" href="#extras-opcionais-renomeados-na-0-7-0">Extras opcionais renomeados na 0.7.0</a></li>

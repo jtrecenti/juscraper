@@ -8,7 +8,7 @@ Para usar o juscraper, crie o raspador assim:
 import juscraper as jus
 
 # cria um objeto datajud
-datajud = jus.scraper('datajud', verbose=False)
+datajud = jus.scraper('datajud')
 ```
 
 Quando o servidor do DataJud está sobrecarregado, a fila de buscas enche e a API pública responde devagar ou não responde. Em novembro de 2026, a consulta de um único número CNJ levou de 30 a 60 s; o índice do TJSP devolveu HTTP 429 (código de “muitas requisições”) com `es_rejected_execution_exception`; e o índice do TJRJ contou 1 processo, mas devolveu uma página vazia, porque uma parte do índice (um *shard*) recusou a busca. São falhas da fonte, não da consulta. `listar_processos` tenta de novo quando recebe 429, 502 e 503, e levanta `ColetaParcialError` com a causa (tempo esgotado, código HTTP ou shards que falharam) e com os registros já recebidos em `erro.resultado`. Se as células abaixo falharem assim, rode de novo mais tarde, ou aumente o tempo limite com `jus.scraper('datajud', politica={'busca': {'timeout': 180}})`.

@@ -8,7 +8,7 @@ Base: `HTTPScraper`
 
 Raspador da busca de jurisprudência do STF (acórdãos e decisões monocráticas).
 
-#### \_\_init_\_(waf_token=None, `*`, verbose=0, sleep_time=1.0, \*\*kwargs)
+#### \_\_init_\_(waf_token=None, `*`, sleep_time=1.0, \*\*kwargs)
 
 Cria o raspador.
 
@@ -16,12 +16,10 @@ Cria o raspador.
   * **waf_token** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Cookie `aws-waf-token` já obtido. Sem ele, as buscas vão
     sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
     (extra `juscraper[navegador]`) e o renova a cada novo desafio.
-  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de log.
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre o fim de uma busca
     e o começo da seguinte.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Repassados a `HTTPScraper`
-    (`download_path` e `politica`); nome desconhecido levanta
-    `TypeError`.
+    (`politica`); nome desconhecido levanta `TypeError`.
 * **Tipo de retorno:**
   None
 
@@ -128,51 +126,12 @@ Conta os resultados de uma busca e devolve as facetas do portal, numa requisiç�
 >>> df = stf.contar_decisoes("pejotização", base="acordaos")
 ```
 
-#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
-
-Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
-
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
-#### set_download_path(path)
-
-Define a pasta dos downloads.
-
-* **Parâmetros:**
-  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
-  uma pasta temporária é criada no primeiro uso.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_download_path("dados/tjrs")
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
-```
 
 ## Schemas de entrada
 
@@ -191,7 +150,7 @@ O máximo é o limite da API.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f82dc816b60>
+  - **func** = <function \_reject_bool at 0x7f3836c2a980>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

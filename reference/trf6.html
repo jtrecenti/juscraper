@@ -463,13 +463,11 @@
 <p>Raspador do TRF6: consulta pública do eproc (1º grau).</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.trf6.client.TRF6Scraper.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_captcha_attempts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_captcha_esgotado_seguidos</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf6.client.TRF6Scraper.__init__" title="Link para esta definição">¶</a></dt>
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_captcha_attempts</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_captcha_esgotado_seguidos</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">3</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">30.0</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf6.client.TRF6Scraper.__init__" title="Link para esta definição">¶</a></dt>
 <dd><p>Configura a sessão da consulta pública.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>verbose</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a>) – Nível de log.</p></li>
-<li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Diretório de downloads.</p></li>
 <li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Pausa entre CNJs, em segundos.</p></li>
 <li><p><strong>max_captcha_attempts</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em>) – Captchas tentados por CNJ antes de ele sair
 com <code class="docutils literal notranslate"><span class="pre">captcha_esgotado</span></code>.</p></li>
@@ -597,53 +595,6 @@ o captcha esgotado encerram o lote, sem novas consultas.</p>
 </div>
 </dd></dl>
 
-<dl class="py property">
-<dt class="sig sig-object py" id="juscraper.courts.trf6.client.TRF6Scraper.download_path">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">download_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#juscraper.courts.trf6.client.TRF6Scraper.download_path" title="Link para esta definição">¶</a></dt>
-<dd><p>Diretório de download; sem caminho informado, um temporário criado na primeira leitura.</p>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.trf6.client.TRF6Scraper.set_download_path">
-<span class="sig-name descname"><span class="pre">set_download_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf6.client.TRF6Scraper.set_download_path" title="Link para esta definição">¶</a></dt>
-<dd><p>Define a pasta dos downloads.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta onde os <code class="docutils literal notranslate"><span class="pre">*_download</span></code> gravam os arquivos; com <code class="docutils literal notranslate"><span class="pre">None</span></code>,
-uma pasta temporária é criada no primeiro uso.</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjrs"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span><span class="o">.</span><span class="n">set_download_path</span><span class="p">(</span><span class="s2">"dados/tjrs"</span><span class="p">)</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.trf6.client.TRF6Scraper.set_verbose">
-<span class="sig-name descname"><span class="pre">set_verbose</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verbose</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.trf6.client.TRF6Scraper.set_verbose" title="Link para esta definição">¶</a></dt>
-<dd><p>Define o nível de detalhe das mensagens do raspador.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>verbose</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a>) – Nível de detalhe; <code class="docutils literal notranslate"><span class="pre">0</span></code> não registra nada.</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjrs"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span><span class="o">.</span><span class="n">set_verbose</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
-</pre></div>
-</div>
-</dd></dl>
-
 </dd></dl>
 
 <section id="schemas-de-entrada">
@@ -741,9 +692,6 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.cpopg_download"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper.cpopg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.cpopg_parse"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper.cpopg_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.cpopg"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper.cpopg()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.download_path"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper.download_path</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper.set_download_path()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.trf6.client.TRF6Scraper.set_verbose"><code class="docutils literal notranslate"><span class="pre">TRF6Scraper.set_verbose()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>

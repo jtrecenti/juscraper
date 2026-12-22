@@ -459,7 +459,7 @@
 <dl class="py class">
 <dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.stm.client.</span></span><span class="sig-name descname"><span class="pre">STMScraper</span></span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">HTTPScraper</span></code></p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PastaDeDownloadMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">HTTPScraper</span></code></p>
 <p>Raspador do Superior Tribunal Militar.</p>
 <p>Usa a Consulta Judicial Unificada da Justiça Militar da União
 (<code class="docutils literal notranslate"><span class="pre">jurisprudencia.stm.jus.br</span></code>): a aba de jurisprudência, que reúne os
@@ -481,7 +481,6 @@ nesse caso a busca levanta
 <li><p><strong>sleep_time</strong> – Segundos entre duas páginas de resultados e entre dois
 pedidos de inteiro teor (default 1).</p></li>
 <li><p><strong>download_path</strong> – Pasta de downloads. <code class="docutils literal notranslate"><span class="pre">None</span></code> usa um diretório temporário.</p></li>
-<li><p><strong>verbose</strong> – Nível de detalhe do log.</p></li>
 <li><p><strong>politica</strong> – Ajustes dos perfis HTTP <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">modais</span></code>, <code class="docutils literal notranslate"><span class="pre">processos</span></code>, <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code>,
 <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> e <code class="docutils literal notranslate"><span class="pre">sessoes</span></code>, por campo de
 <code class="xref py py-class docutils literal notranslate"><span class="pre">RequestPolicy</span></code>.</p></li>
@@ -490,14 +489,13 @@ pedidos de inteiro teor (default 1).</p></li>
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.__init__" title="Link para esta definição">¶</a></dt>
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.__init__" title="Link para esta definição">¶</a></dt>
 <dd><p>Cria o raspador; os argumentos estão na docstring da classe.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>)</p></li>
 <li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>)</p></li>
-<li><p><strong>verbose</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a>)</p></li>
 <li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>)</p></li>
 </ul>
 </dd>
@@ -1180,28 +1178,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 </dl>
 <p class="rubric">Exemplo</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjrs"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span><span class="o">.</span><span class="n">set_download_path</span><span class="p">(</span><span class="s2">"dados/tjrs"</span><span class="p">)</span>
-</pre></div>
-</div>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.set_verbose">
-<span class="sig-name descname"><span class="pre">set_verbose</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verbose</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.set_verbose" title="Link para esta definição">¶</a></dt>
-<dd><p>Define o nível de detalhe das mensagens do raspador.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>verbose</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a>) – Nível de detalhe; <code class="docutils literal notranslate"><span class="pre">0</span></code> não registra nada.</p>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p>None</p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjrs"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span><span class="o">.</span><span class="n">set_verbose</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tse</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tse"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tse</span><span class="o">.</span><span class="n">set_download_path</span><span class="p">(</span><span class="s2">"dados/tse"</span><span class="p">)</span>
 </pre></div>
 </div>
 </dd></dl>
@@ -1318,8 +1296,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _acordao at 0x7f0dd16ab600&gt;</p></li>
-<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7f0dd16ab6a0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _acordao at 0x7f84c8e8fba0&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7f84c8e8fc40&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1429,7 +1407,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7f0dd16ab560&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7f84c8e8fb00&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1499,7 +1477,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7f0dd16ab560&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7f84c8e8fb00&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1610,7 +1588,6 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">STMScraper.intervalo_entre_pedidos</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.pautas_parse"><code class="docutils literal notranslate"><span class="pre">STMScraper.pautas_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">STMScraper.set_download_path()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.set_verbose"><code class="docutils literal notranslate"><span class="pre">STMScraper.set_verbose()</span></code></a></li>
 </ul>
 </li>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>

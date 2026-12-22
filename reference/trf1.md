@@ -37,12 +37,11 @@ apelido de [`InputCpopgTRF1`](#juscraper.courts.trf1.schemas.InputCpopgTRF1)
 
 apelido de [`InputCposgTRF1`](#juscraper.courts.trf1.schemas.InputCposgTRF1)
 
-#### \_\_init_\_(verbose=0, download_path=None, sleep_time=1.0, \*\*kwargs)
+#### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 
 Cria o raspador; `kwargs` seguem para `HTTPScraper` (`politica=`, por exemplo).
 
 * **Parâmetros:**
-  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int))
   * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float))
   * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
@@ -217,25 +216,8 @@ Define a pasta dos downloads.
 
 ```pycon
 >>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_download_path("dados/tjrs")
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
 ```
 
 ## Schemas de entrada

@@ -28,7 +28,7 @@ from getpass import getpass
 
 import juscraper as jus
 
-pdpj = jus.scraper("pdpj", sleep_time=0.2, verbose=1)
+pdpj = jus.scraper("pdpj", sleep_time=0.2)
 
 token = os.environ.get("JUSCRAPER_PDPJ_TOKEN") or getpass("Cole o JWT do PDPJ: ")
 pdpj.auth(token=token)

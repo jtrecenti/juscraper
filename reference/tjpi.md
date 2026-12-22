@@ -4,7 +4,7 @@ Referência completa do raspador do TJPI. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjpi.client.TJPIScraper
 
-Base: `CjsgComDiretorioScraper`[[`InputCJSGTJPI`](#juscraper.courts.tjpi.schemas.InputCJSGTJPI)]
+Base: `CjsgScraper`[[`InputCJSGTJPI`](#juscraper.courts.tjpi.schemas.InputCJSGTJPI)]
 
 Raspador do Tribunal de Justiça do Piauí (TJPI).
 
@@ -39,6 +39,17 @@ Consulta processual de segundo grau não implementada.
 
 apelido de [`InputCJSGTJPI`](#juscraper.courts.tjpi.schemas.InputCJSGTJPI)
 
+#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+
+Configura o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
+    primeira. Default 1.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes do perfil HTTP `cjsg`.
+* **Tipo de retorno:**
+  None
+
 #### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
 Busca jurisprudência no TJPI.
@@ -67,21 +78,6 @@ Busca jurisprudência no TJPI.
 >>> df = tjpi.cjsg("dano moral", paginas=1,
 ...                data_julgamento_inicio="2024-01-01")
 ```
-
-#### \_\_init_\_(verbose=0, download_path=None, sleep_time=1.0, \*\*kwargs)
-
-Cria o raspador.
-
-* **Parâmetros:**
-  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de log; `0` silencia as mensagens informativas.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta dos arquivos baixados; com `None`, uma pasta
-    temporária é criada no primeiro uso.
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
-    primeira. Default 1.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Demais opções de `HTTPScraper`,
-    como `politica`; nome desconhecido levanta `TypeError`.
-* **Tipo de retorno:**
-  None
 
 #### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -122,51 +118,12 @@ Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjpi.client.TJPI
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
-
-Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
-
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
-#### set_download_path(path)
-
-Define a pasta dos downloads.
-
-* **Parâmetros:**
-  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
-  uma pasta temporária é criada no primeiro uso.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_download_path("dados/tjrs")
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
-```
 
 ## Schemas de entrada
 

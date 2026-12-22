@@ -27,13 +27,13 @@ Campo de classe do formulário (o autocomplete `classeJudicial`).
 
 apelido de [`InputCpopgTRF`](tjpe.html.md#juscraper.courts._trf.schemas.InputCpopgTRF)
 
-#### \_\_init_\_(verbose=0, download_path=None, sleep_time=1.0, max_renovacoes_falhas_seguidas=2, \*\*kwargs)
+#### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, max_renovacoes_falhas_seguidas=2, \*\*kwargs)
 
 Configura a sessão da consulta pública.
 
 * **Parâmetros:**
-  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de log.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Diretório de downloads.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta das peças do [`cpopg()`](#juscraper.courts.trf5.client.TRF5Scraper.cpopg) quando `diretorio`
+    é omitido; com `None`, uma pasta temporária é criada no primeiro uso.
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre o fim de um
     pedido e o começo do seguinte.
   * **max_renovacoes_falhas_seguidas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* *None*) – Renovações seguidas da sessão que
@@ -148,25 +148,8 @@ Define a pasta dos downloads.
 
 ```pycon
 >>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_download_path("dados/tjrs")
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
 ```
 
 ## Schemas de entrada

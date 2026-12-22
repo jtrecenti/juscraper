@@ -4,7 +4,7 @@ Referência completa do raspador do Falcao. Para uma visão geral, com exemplos 
 
 ### *class* juscraper.aggregators.falcao.client.FalcaoScraper
 
-Base: `HTTPScraper`
+Base: `PastaDeDownloadMixin`, `HTTPScraper`
 
 Raspador da Jurisprudência Nacional da Justiça do Trabalho (CSJT).
 
@@ -12,12 +12,15 @@ Raspador da Jurisprudência Nacional da Justiça do Trabalho (CSJT).
 
 apelido de [`InputListarDecisoesFalcao`](#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao)
 
-#### \_\_init_\_(verbose=1, download_path=None, sleep_time=1.0, `*`, politica=None)
+#### \_\_init_\_(`*`, verbose=1, download_path=None, sleep_time=1.0, politica=None)
 
 Cria o raspador, com um `sessionId` próprio para todas as páginas.
 
 * **Parâmetros:**
-  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de log; `0` silencia as mensagens informativas.
+  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Com `0`, [`listar_decisoes()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes) e
+    [`listar_decisoes_download()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download) não mostram a barra de
+    progresso das páginas. As mensagens informativas saem pelo
+    `logging`, no logger `juscraper`, qualquer que seja o valor.
   * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta dos arquivos baixados; com `None`, uma pasta
     temporária é criada no primeiro uso.
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, entre as requisições da busca. Default 1.
@@ -26,6 +29,23 @@ Cria o raspador, com um `sessionId` próprio para todas as páginas.
     `{"listagem": {"timeout": 60, "max_retries": 5}}`.
 * **Tipo de retorno:**
   None
+
+#### set_verbose(verbose)
+
+Liga (`1`) ou desliga (`0`) a barra de progresso das páginas.
+
+* **Parâmetros:**
+  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – O mesmo valor aceito no construtor.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> falcao = jus.scraper("falcao")
+>>> falcao.set_verbose(0)
+```
 
 #### listar_decisoes(pesquisa=None, paginas=None, \*\*kwargs)
 
@@ -196,25 +216,8 @@ Define a pasta dos downloads.
 
 ```pycon
 >>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_download_path("dados/tjrs")
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
 ```
 
 ## Schemas de entrada
@@ -238,7 +241,7 @@ Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursor
 Só `5` ou `10`, os tamanhos que o backend libera sem login.
 
 * **Constraints:**
-  - **func** = <function \_reject_bool at 0x7f82dc816b60>
+  - **func** = <function \_reject_bool at 0x7f3836c2a980>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tribunais *: FiltroCsv* *= None*
@@ -246,7 +249,7 @@ Só `5` ou `10`, os tamanhos que o backend libera sem login.
 Siglas, como `TST` ou `TRT3`. Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f82dc816a20>
+  - **func** = <function \_sem_item_vazio at 0x7f3836c2a840>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: FiltroCsv* *= None*
@@ -254,7 +257,7 @@ Siglas, como `TST` ou `TRT3`. Um valor, uma lista ou valores separados por vírg
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f82dc816a20>
+  - **func** = <function \_sem_item_vazio at 0x7f3836c2a840>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: FiltroCsv* *= None*
@@ -262,7 +265,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f82dc816a20>
+  - **func** = <function \_sem_item_vazio at 0x7f3836c2a840>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: FiltroCsv* *= None*
@@ -270,7 +273,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por extenso não acha nada, sem erro. Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f82dc816a20>
+  - **func** = <function \_sem_item_vazio at 0x7f3836c2a840>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* fase_processual *: FiltroCsv* *= None*
@@ -278,7 +281,7 @@ Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f82dc816a20>
+  - **func** = <function \_sem_item_vazio at 0x7f3836c2a840>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* prioridade *: FiltroCsv* *= None*
@@ -286,7 +289,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f82dc816a20>
+  - **func** = <function \_sem_item_vazio at 0x7f3836c2a840>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tem_ementa *: [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -306,7 +309,7 @@ Uma de `mais_relevante`, `mais_recente`, `menos_recente`. Sem ela, `menos_recent
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f82dc816de0>
+  - **func** = <function \_ja_convertida at 0x7f3836c2ac00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_juntada_fim *: DataConvertida* *= None*
@@ -314,7 +317,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Sem o início, a busca envia `dataInicio=1900-01-01`, porque o backend recusa `dataFim` sozinho; fim anterior a essa data é recusado.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f82dc816de0>
+  - **func** = <function \_ja_convertida at 0x7f3836c2ac00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### model_post_init(context, `/`)

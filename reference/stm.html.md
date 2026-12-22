@@ -4,7 +4,7 @@ Referência completa do raspador do STM. Para uma visão geral, com exemplos e i
 
 ### *class* juscraper.courts.stm.client.STMScraper
 
-Base: `HTTPScraper`
+Base: `PastaDeDownloadMixin`, `HTTPScraper`
 
 Raspador do Superior Tribunal Militar.
 
@@ -28,19 +28,17 @@ nesse caso a busca levanta
   * **sleep_time** – Segundos entre duas páginas de resultados e entre dois
     pedidos de inteiro teor (default 1).
   * **download_path** – Pasta de downloads. `None` usa um diretório temporário.
-  * **verbose** – Nível de detalhe do log.
   * **politica** – Ajustes dos perfis HTTP `cjsg`, `modais`, `processos`, `movimentacoes`,
     `inteiro_teor` e `sessoes`, por campo de
     `RequestPolicy`.
 
-#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, verbose=0, politica=None)
+#### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None)
 
 Cria o raspador; os argumentos estão na docstring da classe.
 
 * **Parâmetros:**
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float))
   * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
-  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int))
   * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*)
 * **Tipo de retorno:**
   None
@@ -535,25 +533,8 @@ Define a pasta dos downloads.
 
 ```pycon
 >>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_download_path("dados/tjrs")
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
 ```
 
 ## Schemas de entrada
@@ -631,8 +612,8 @@ Filtros de `STMScraper.baixar_modais()`.
 * **Constraints:**
   - **tipo_do_item** = <class ‘str’>
   - **id_solto** = True
-  - **item** = <function \_acordao at 0x7f82dc015620>
-  - **tabela** = <function \_acordaos_da_tabela at 0x7f82dc0156c0>
+  - **item** = <function \_acordao at 0x7f383660dbc0>
+  - **tabela** = <function \_acordaos_da_tabela at 0x7f383660dc60>
 
 #### *field* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[TipoModal] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -702,7 +683,7 @@ Filtros de `STMScraper.movimentacoes()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7f82dc015580>
+  - **item** = <function \_celula at 0x7f383660db20>
 
 #### model_post_init(context, `/`)
 
@@ -748,7 +729,7 @@ Filtros de `STMScraper.pautas()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7f82dc015580>
+  - **item** = <function \_celula at 0x7f383660db20>
 
 #### model_post_init(context, `/`)
 

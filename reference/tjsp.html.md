@@ -23,12 +23,11 @@ apelido de [`InputCJSGTJSP`](#juscraper.courts.tjsp.schemas.InputCJSGTJSP)
 
 apelido de [`InputCJPGTJSP`](#juscraper.courts.tjsp.schemas.InputCJPGTJSP)
 
-#### \_\_init_\_(verbose=0, download_path=None, sleep_time=0.5, \*\*kwargs)
+#### \_\_init_\_(`*`, download_path=None, sleep_time=0.5, \*\*kwargs)
 
 Cria o raspador.
 
 * **Parâmetros:**
-  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de log; `0` silencia as mensagens informativas.
   * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta dos arquivos baixados; com `None`, uma pasta
     temporária é criada no primeiro uso.
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da
@@ -857,23 +856,6 @@ comarca/foro, então `id_pai`/`caminho` carregam essa hierarquia.
 >>> import juscraper as jus
 >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
 >>> varas = tjsp.listar_varas()
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
 ```
 
 #### cjpg_download(pesquisa='', paginas=None, diretorio=None, \*\*kwargs)

@@ -26,13 +26,11 @@ apelido de [`InputCPOPGJusBR`](#juscraper.aggregators.jusbr.schemas.InputCPOPGJu
 
 apelido de [`InputDownloadDocumentsJusBR`](#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR)
 
-#### \_\_init_\_(verbose=0, download_path=None, sleep_time=0.5, token=None, politica=None)
+#### \_\_init_\_(`*`, sleep_time=0.5, token=None, politica=None)
 
 Cria o raspador; com `token=`, valida-o por [`auth()`](#juscraper.aggregators.jusbr.client.JusbrScraper.auth).
 
 * **Parâmetros:**
-  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de log.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Diretório de download.
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre os pedidos de um
     processo e os do seguinte, e entre os de um documento e os do
     seguinte (o documento sem arquivo não faz pedido nem espera).
@@ -259,51 +257,12 @@ requisição e fora do aviso: o metadado já diz por que não há texto.
 >>> docs = jusbr.download_documents(processos, max_docs_per_process=5)
 ```
 
-#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
-
-Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
-
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
-#### set_download_path(path)
-
-Define a pasta dos downloads.
-
-* **Parâmetros:**
-  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
-  uma pasta temporária é criada no primeiro uso.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_download_path("dados/tjrs")
-```
-
-#### set_verbose(verbose)
-
-Define o nível de detalhe das mensagens do raspador.
-
-* **Parâmetros:**
-  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
-* **Tipo de retorno:**
-  None
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> tjrs = jus.scraper("tjrs")
->>> tjrs.set_verbose(1)
-```
 
 ## Schemas de entrada
 
