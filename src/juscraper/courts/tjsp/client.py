@@ -73,6 +73,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     TRIBUNAL_NAME = "TJSP"
     CPOSG_PATH = "cposg/"
     MOVIMENTACOES_AJAX = True
+    FONTES_FORA_DO_ESAJ = frozenset({"eproc"})
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
     INPUT_CPOPG = InputCPOPGTJSP

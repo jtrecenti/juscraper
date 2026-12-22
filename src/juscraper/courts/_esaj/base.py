@@ -103,6 +103,9 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
             (medido em 28/11/2026). A primeira página de
             uma busca de várias páginas que não vem com esse número de linhas
             levanta ``PaginaInesperadaError`` (:func:`~juscraper.courts._esaj.parse.paginas_da_busca`).
+        FONTES_FORA_DO_ESAJ: Valores da coluna ``fonte`` da linha que não
+            veio do eSAJ (``"eproc"`` no TJSP), que os downloads em lote
+            recusam sem pedido (:func:`~juscraper.courts._esaj.acordao.so_do_esaj`).
 
     A sessão vem de :class:`HTTPScraper`, que chama :meth:`_configure_session`
     (o TJCE o sobrepõe para o TLS).
@@ -112,6 +115,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
     TRIBUNAL_NAME: str = ""
     INPUT_CJSG: type[InputCJSGEsajBase] = InputCJSGEsajPuro
     CJSG_RESULTADOS_POR_PAGINA: int = CJSG_RESULTADOS_POR_PAGINA
+    FONTES_FORA_DO_ESAJ: ClassVar[frozenset[str]] = frozenset()
 
     # Arvores de selecao do eSAJ (classes/assuntos/orgaos), uma por chave
     # ``<arvore>_<grau>``, relativas a BASE_URL. O sufixo de grau permite a
@@ -552,15 +556,19 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
         """
         return self._listar_arvore(f"orgaos_{grau}")
 
-    @staticmethod
-    def _tabela_do_lote(tabela: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
+    @classmethod
+    def _tabela_do_lote(cls, tabela: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
         """A tabela que o download em lote (``baixar_acordaos``, ``baixar_sentencas``) recebe, com as ``colunas`` dele.
 
-        Aqui, como veio; o TJSP completa a do eproc, que não tem os códigos do eSAJ
-        (:class:`~juscraper.courts.tjsp.eproc.raspador.EprocTJSPMixin`).
+        A tabela só com linhas de :attr:`FONTES_FORA_DO_ESAJ` (a do eproc do
+        TJSP, sem os códigos do eSAJ) ganha as ``colunas`` que faltam, vazias:
+        sem elas, o lote a recusaria inteira; com elas, cada linha volta com
+        ``motivo_falha``, sem pedido, como em ``fonte="ambos"``. As demais
+        passam como vieram, e a coluna que falta nelas continua recusada.
         """
-        del colunas  # o gancho do TJSP as usa
-        return tabela
+        if "fonte" not in tabela.columns or not tabela["fonte"].isin(cls.FONTES_FORA_DO_ESAJ).all():
+            return tabela
+        return tabela.assign(**{coluna: None for coluna in colunas if coluna not in tabela.columns})
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         """Convert the validated pydantic input into the eSAJ form body.

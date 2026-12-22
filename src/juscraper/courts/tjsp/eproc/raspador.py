@@ -14,7 +14,7 @@ import contextlib
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING
 
 import pandas as pd
 
@@ -86,9 +86,6 @@ _MARCA_DO_EPROC = b'id="frmJurisprudenciaResultado"'
 
 class EprocTJSPMixin(EsajSearchScraper):
     """A busca de jurisprudência no eproc do TJSP, para o ``fonte`` do ``cjpg`` e do ``cjsg``."""
-
-    #: Recusada sem pedido no ``baixar_acordaos_por_processo``, como no ``EsajAcordaoScraper``.
-    FONTES_FORA_DO_ESAJ: ClassVar[frozenset[str]] = frozenset({"eproc"})
 
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
         """O ``POST`` da busca, espaçado do pedido anterior por ``sleep_time``."""
@@ -248,19 +245,6 @@ class EprocTJSPMixin(EsajSearchScraper):
             levantar_coleta_parcial(lambda _: esaj, [esaj], exc, lambda: mensagem)
             raise
         return juntar_fontes([esaj, eproc])
-
-    @staticmethod
-    def _tabela_do_lote(tabela: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
-        """A tabela só do eproc (toda linha com ``fonte="eproc"``) com os códigos do eSAJ que faltam, vazios.
-
-        Sem eles, o download em lote do eSAJ a recusaria inteira; com eles
-        vazios, cada linha do eproc volta com ``motivo_falha``, sem pedido, como
-        em ``fonte="ambos"``. A tabela com linha do eSAJ passa como veio, e a
-        coluna que falta nela continua recusada.
-        """
-        if "fonte" not in tabela.columns or not tabela["fonte"].eq("eproc").all():
-            return tabela
-        return tabela.assign(**{coluna: None for coluna in colunas if coluna not in tabela.columns})
 
     def _schema_da_busca(self, endpoint: Endpoint) -> type[InputCJPGTJSP | InputCJSGTJSP]:
         """O schema público do ``endpoint`` (o ``INPUT_CJPG`` ou o ``INPUT_CJSG`` do raspador)."""
