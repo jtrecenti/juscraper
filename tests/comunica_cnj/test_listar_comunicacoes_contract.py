@@ -262,7 +262,7 @@ def test_listar_comunicacoes_legacy_itens_key_fallback(mocker):
     assert df.iloc[0]["numero_processo"] == "0000001-23.2024.8.26.0000"
 
 
-# --- Conferência de cada resposta (docs/_dev/contagem-e-conferencia.md) ---
+# --- Conferência de cada resposta ---
 
 
 def _add_corpo(body: str, **builder_kwargs) -> None:

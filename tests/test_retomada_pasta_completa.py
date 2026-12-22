@@ -1,8 +1,12 @@
-"""Pasta completa volta sem requisição: a trava do contrato de ``docs/_dev/retomada.md``.
+"""Pasta completa volta sem requisição: a coleta já completa de ``retomada=`` só lê a pasta.
 
-A seção **Pasta completa sem requisição** dele explica as três listas, ``CENARIOS``, ``COBERTOS`` e ``SEM_CENARIO``.
-Para cada método de ``METODOS``, uma coleta pequena num portal de mentira grava a pasta, a mesma chamada é repetida
-e não pode pedir nada ao portal: nem a página, nem a sessão, nem o formulário, nem a lista de opções.
+Todo método público com ``retomada`` está em uma de três listas: ``CENARIOS`` (um portal simulado grava a pasta, a
+chamada se repete e ``responses.calls`` tem de ficar vazio), ``COBERTOS`` (outro teste já confere a repetição sem
+requisição, com o nome dele) ou ``SEM_CENARIO`` (o motivo de não haver portal simulado: dívida declarada, e não
+isenção). Para cada método de ``METODOS``, uma coleta pequena grava a pasta, a mesma chamada é repetida e não pode pedir
+nada ao portal: nem a página, nem a sessão, nem o formulário, nem a lista de opções, nem o token. O raspador que pede
+algo antes do laço (``coleta_completa`` antes de abrir a busca, ou o pedido de preparo dentro do primeiro pedido de
+página) só o pede quando há página a pedir.
 """
 from __future__ import annotations
 
@@ -217,13 +221,22 @@ def _stm_listar_sessoes(_mocker) -> Chamada:
 
 
 def _stm_pautas(_mocker) -> Chamada:
-    stm_sessoes._add_pauta(stm_sessoes.SESSAO_GRANDE, 0, stm_sessoes._json("pautas/pauta_38_processos.json"))  # noqa: SLF001
-    return lambda pasta: jus.scraper("stm", sleep_time=0).pautas([stm_sessoes.SESSAO_GRANDE], retomada=pasta)
+    """Dois itens por lote (aqui, a mesma pauta nas duas sessões): a pasta completa não repete nenhum."""
+    sessoes = [stm_sessoes.SESSAO_GRANDE, stm_sessoes.OUTRA_SESSAO]
+    pauta = stm_sessoes._json("pautas/pauta_38_processos.json")  # noqa: SLF001
+    for id_sessao in sessoes:
+        stm_sessoes._add_pauta(id_sessao, 0, pauta)  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).pautas(sessoes, retomada=pasta)
 
 
 def _stm_movimentacoes(_mocker) -> Chamada:
-    stm_movs._add(stm_movs.COM_DOCUMENTO, "com_documento.html")  # noqa: SLF001
-    return lambda pasta: jus.scraper("stm", sleep_time=0).movimentacoes([stm_movs.COM_DOCUMENTO], retomada=pasta)
+    amostras = {
+        stm_movs.COM_DOCUMENTO: "com_documento.html",
+        stm_movs.COMPLEMENTO_E_DOCUMENTO: "complemento_e_documento.html",
+    }
+    for id_processo, amostra in amostras.items():
+        stm_movs._add(id_processo, amostra)  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).movimentacoes(list(amostras), retomada=pasta)
 
 
 def _stm_baixar_modais(_mocker) -> Chamada:
@@ -461,8 +474,8 @@ COBERTOS: dict[tuple[str, str], str] = {
     ("pdpj", "pesquisa"): "pdpj/test_pesquisa_retomada_contract.py::test_busca_concluida_nao_e_pedida_de_novo",
 }
 
-# Dívida de cenário, por família: cada uma vira uma sessão que monta o portal simulado e fecha o furo que ele mostrar.
-# Vazia: todo método com `retomada` tem cenário ou teste em COBERTOS.
+# Dívida de cenário: método com `retomada` ainda sem portal simulado de pasta completa, com o motivo. Está vazia de
+# propósito (todo método tem cenário ou teste em COBERTOS); dívida nova entra aqui, com o motivo real.
 SEM_CENARIO: dict[tuple[str, str], str] = {}
 
 
@@ -477,7 +490,8 @@ def test_todo_metodo_com_retomada_tem_cenario_cobertura_ou_motivo():
     assert not repetidos, f"Método em mais de uma lista de tests/test_retomada_pasta_completa.py: {repetidos}"
     faltam = sorted(set(METODOS) - set(listados))
     assert not faltam, (
-        "Método com retomada= sem a trava de pasta completa (docs/_dev/retomada.md): monte o cenário em CENARIOS, "
+        "Método com retomada= sem a trava de pasta completa (a coleta completa volta da pasta sem requisição): "
+        "monte o cenário em CENARIOS, "
         f"aponte o teste que a confere em COBERTOS ou registre o motivo em SEM_CENARIO. {faltam}"
     )
     fora = sorted(set(listados) - set(METODOS))
