@@ -1,4 +1,4 @@
-"""Orchestrates the flow for DATAJUD (user entry point) - API BASED."""
+"""Raspador da API pública do DataJud (CNJ)."""
 from __future__ import annotations
 
 import functools
@@ -236,13 +236,10 @@ def _juntar_frames(frames: list[pd.DataFrame]) -> pd.DataFrame:
 
 
 class DatajudScraper(HTTPScraper):
-    """Scraper for CNJ's Datajud API.
+    """Raspador da API pública do DataJud (CNJ).
 
-    Note:
-        Cada busca passa pelo ``self._request_with_retry`` com o perfil
-        ``"busca"``, que repete 429, 502 e 503 com espera. Por cima dele,
-        ``download.call_datajud_api`` trata 504 e timeout refazendo a
-        busca **uma vez** com ``size`` reduzido por ``FALLBACK_DIVISOR``.
+    As buscas repetem 429, 502 e 503 com espera; em 504 ou timeout, a busca é
+    refeita uma vez com ``size`` menor.
     """
 
     # Chave pública oficial da API Pública do Datajud (CNJ): documentada e
@@ -372,57 +369,34 @@ class DatajudScraper(HTTPScraper):
                     )
 
     def contar_processos(self, **kwargs: Any) -> pd.DataFrame:
-        """Conta processos no DataJud sem baixar nenhum documento.
+        """Conta processos no DataJud, por tribunal, sem baixar nenhum.
 
-        Útil para análise de viabilidade — antes de uma raspagem grande,
-        descobrir o volume estimado por tribunal. Usa ``track_total_hits=True``
-        com ``size=0`` (cap do Elasticsearch é 10000 quando ``track_total_hits``
-        é ``True`` apenas via flag boolean — aqui exigimos a contagem exata,
-        então o backend devolve ``relation="eq"`` quando o total é conhecido).
-
-        Aceita os filtros de :meth:`listar_processos`, sem os de paginação
-        (``paginas``, ``tamanho_pagina``, ``mostrar_movs``): não há paginação
-        numa contagem.
+        Útil para medir uma coleta antes de fazê-la. Pede a contagem exata
+        (``size=0`` e ``track_total_hits``).
 
         Args:
             **kwargs: [Filtros](../filtros.qmd#InputContarProcessosDataJud) de
-                :class:`InputContarProcessosDataJud`.
+                :class:`InputContarProcessosDataJud`: os de :meth:`listar_processos`,
+                sem a paginação. ``None`` omite o filtro.
 
         Returns:
-            Uma linha por tribunal consultado, com colunas
-                ``tribunal`` (sigla), ``alias`` (índice ES), ``count``
-                (inteiro anulável ``Int64``) e ``relation`` (``"eq"`` exato ou
-                ``"gte"`` truncado pelo cap interno do Elasticsearch). Quando a
-                chamada falha para um tribunal, ``count`` e ``relation`` saem nulos e a coluna
-                ``error`` traz o motivo no vocabulário de
-                ``juscraper.core.failures.motivo_falha_ou_inesperada`` (``"http_500"``,
-                ``"retry_esgotado_429"``, ``"timeout"``, ``"conexao"``,
-                ``"json_invalido"``, e ``"resposta_inesperada"`` fora do vocabulário). A resposta
-                200 sem a contagem em ``hits.total`` (uma lista, por exemplo) sai
-                ``"json_invalido"``. A resposta 200 parcial do Elasticsearch
-                (``_shards.failed > 0`` ou ``timed_out: true``), cuja contagem pode
-                sair menor, sai ``"resposta_parcial"``; os motivos dos shards ficam
-                no log. O motivo que encerra (o bloqueio) deixa os tribunais
-                seguintes sem pedido, com o mesmo motivo.
+            Uma linha por tribunal, com ``tribunal``, ``alias`` (índice),
+                ``count`` (``Int64``) e ``relation`` (``"eq"`` exato ou ``"gte"``
+                truncado). Na consulta que falha, ``count`` sai ``<NA>`` e ``error``
+                traz o motivo (``"http_500"``, ``"timeout"``, ``"json_invalido"``,
+                ``"retry_esgotado_429"``, ``"conexao"``, ``"resposta_inesperada"``,
+                ``"resposta_parcial"``...); o motivo que encerra, como o bloqueio,
+                deixa os tribunais seguintes sem pedido. Interrupção manual e
+                ``ImportError`` propagam como vieram.
 
         Raises:
-            requests.HTTPError: No 401 (chave inválida), que interrompe a
-                contagem; as falhas anteriores vão numa nota do erro, e outra
-                nota diz que a chave foi recusada, com o motivo do CNJ, onde
-                está a chave vigente e como passá-la em ``api_key=``.
-            Exception: A outra falha que a matriz de falhas manda propagar
-                (``ImportError``, interrupção), como veio.
-            TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido (ex.:
-                ``data_ajuizamento_*`` ilegível, mesmo sozinho, ou com o
-                início depois do fim), quando
-                ``ano_ajuizamento`` coexiste com ``data_ajuizamento_*``,
-                quando ``query`` coexiste com filtros amigáveis, ou
-                quando um nome em ``tipos_movimentacao`` não está mapeado,
-                quando nem ``tribunal`` nem ``numero_processo`` são
-                informados, quando a sigla não tem alias mapeado, ou quando
-                ``numero_processo`` tem número inválido ou, sem ``tribunal``,
-                número sem alias.
+            TypeError: Filtro desconhecido.
+            ValidationError: Filtro inválido, combinação recusada
+                (``ano_ajuizamento`` com ``data_ajuizamento_*``, ``query`` com outro
+                filtro) ou busca sem ``tribunal`` e sem ``numero_processo``.
+            requests.HTTPError: No 401 (chave recusada), que interrompe a
+                contagem; as notas trazem as falhas anteriores e onde está a chave
+                vigente, a passar em ``api_key=``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -430,18 +404,6 @@ class DatajudScraper(HTTPScraper):
             >>> dj.contar_processos(tribunal="TJSP", ano_ajuizamento=2023, classe="436")
               tribunal             alias  count relation error
             0     TJSP  api_publica_tjsp  12345       eq   None
-
-            >>> # Range de data ajuizamento + categoria de movimentacao
-            >>> dj.contar_processos(
-            ...     tribunal="TRF1",
-            ...     data_ajuizamento_inicio="2024-01-01",
-            ...     data_ajuizamento_fim="2024-03-31",
-            ...     tipos_movimentacao=["decisao"],
-            ... )
-
-        See Also:
-            :meth:`listar_processos` — usa o mesmo conjunto de filtros mas
-            baixa os processos.
         """
         try:
             inp = InputContarProcessosDataJud(**kwargs)
@@ -519,80 +481,44 @@ class DatajudScraper(HTTPScraper):
     ) -> pd.DataFrame:
         """Lista processos do DataJud via API pública do CNJ.
 
-        Filtros são validados pelo schema :class:`InputListarProcessosDataJud`
-        (``extra="forbid"``); kwargs desconhecidos viram ``TypeError`` com a
-        mensagem ``DatajudScraper.listar_processos() got unexpected keyword
-        argument(s): '<nome>'`` em vez de serem silenciosamente ignorados.
+        O índice sai de ``tribunal`` ou dos dígitos de ``numero_processo``, que
+        pode cruzar tribunais. As datas vão a ``dataAjuizamento`` nas duas formas
+        que os tribunais gravam (ISO e ``AAAAMMDDhhmmss``).
+
+        Com ``retomada``, cada busca vai para a pasta com o cursor da seguinte;
+        repetir a chamada com os mesmos parâmetros e a mesma pasta continua de
+        onde parou, e o retorno traz a pasta inteira.
 
         Args:
-            paginas: Páginas 1-based. Aceita as 4 formas do contrato
-                único (refs #118): ``int`` (``3`` -> ``range(1, 4)``),
-                ``list`` (``[3, 5]`` devolve só as páginas 3 e 5), ``range``
-                (respeita ``start``/``stop``/``step``) e ``None`` (default,
-                todas). Como o cursor ``search_after`` só avança, a coleta
-                percorre as páginas de 1 até a maior pedida e descarta as que
-                não foram pedidas; o resultado vem na ordem do cursor.
+            paginas: Páginas 1-based: ``int`` (``3`` são as três primeiras),
+                ``list``, ``range`` ou ``None`` (todas). O cursor ``search_after``
+                só avança: a coleta percorre da página 1 até a maior pedida e
+                descarta as demais.
             **kwargs: [Filtros](../filtros.qmd#InputListarProcessosDataJud) de
-                :class:`InputListarProcessosDataJud`. Com ``retomada``, cada
-                busca vai para a pasta com o cursor ``search_after`` da
-                seguinte, cada alias na sua parte, e repetir a chamada com os
-                mesmos parâmetros e a mesma pasta continua de onde parou: o
-                alias concluído não é pedido de novo, e o incompleto segue do
-                cursor da última busca gravada. O retorno e o ``resultado`` do
-                ``ColetaParcialError`` trazem a pasta inteira.
-
-        Raises:
-            TypeError: Quando um kwarg desconhecido é passado (traduzido de
-                ``ValidationError`` por ``raise_on_extra_kwargs``).
-            ValidationError: Quando um filtro tem formato inválido (ex.:
-                ``ano_ajuizamento`` não-int, ``data_ajuizamento_*`` ilegível,
-                mesmo sozinho, ou com o início depois do fim), quando ``ano_ajuizamento`` coexiste com
-                ``data_ajuizamento_*``, quando ``query`` coexiste com
-                filtros amigáveis, quando um nome em ``tipos_movimentacao``
-                não está mapeado, quando nem ``tribunal`` nem
-                ``numero_processo`` são informados, quando a sigla não tem
-                alias mapeado, ou quando ``numero_processo`` tem número
-                inválido ou, sem ``tribunal``, número sem alias.
-            ColetaParcialError: Se uma falha HTTP, de parsing ou de paginação
-                impedir a conclusão da coleta. ``erro.resultado`` contém os
-                registros preservados e ``erro.falhas`` contém as causas. O
-                ``__cause__`` é o erro do alias, e o dele, a exceção original
-                (``causa_original(erro)`` chega a ela). Na falha HTTP, a causa
-                é a exceção original: ``requests.HTTPError``
-                (status em ``.response.status_code``), ``RetryExhaustedError``
-                (429, 502 ou 503 em todas as tentativas, status em
-                ``.status_code``), ``requests.Timeout``, erro de conexão ou
-                ``InvalidJSONResponseError`` (resposta 200 que não é JSON, com
-                URL, status e o começo do corpo em ``.url``, ``.status_code`` e
-                ``.snippet``).
-                Resposta 200 parcial do Elasticsearch (``_shards.failed > 0``
-                ou ``timed_out: true``) também levanta, com os motivos dos
-                shards na mensagem e os hits válidos da página em
-                ``erro.resultado``. Na página 1, ``hits.total`` fora do
-                formato que :meth:`contar_processos` exige (objeto com
-                ``value`` inteiro e ``relation`` ``"eq"``/``"gte"``) também.
-                A busca cujo último ``sort`` não vem depois do
-                ``search_after`` enviado (o cursor não avançou, e a página
-                repetiria uma anterior) levanta, com causa
-                ``PaginaInesperadaError``.
-            requests.HTTPError: No 401 (chave inválida), que interrompe a
-                coleta no alias em que ocorre e sobe como veio, também com
-                ``retomada=`` (o que foi gravado fica na pasta): os aliases
-                seguintes não são consultados, e as notas do erro trazem as
-                falhas dos aliases anteriores, os aliases não consultados, que
-                a chave foi recusada, com o motivo do CNJ, onde está a chave
-                vigente e como passá-la em ``api_key=``.
+                :class:`InputListarProcessosDataJud`. ``None`` omite o filtro.
 
         Returns:
-            Um DataFrame com uma linha por processo: o ``_source`` do
-                Elasticsearch como veio, com as chaves camelCase do CNJ
-                (``numeroProcesso``, sempre presente, e campos aninhados como
-                ``classe`` e ``assuntos``).
+            Uma linha por processo, com o ``_source`` do Elasticsearch em camelCase.
+
+        Raises:
+            TypeError: Filtro desconhecido.
+            ValidationError: Filtro inválido, combinação recusada
+                (``ano_ajuizamento`` com ``data_ajuizamento_*``, ``query`` com outro
+                filtro) ou busca sem ``tribunal`` e sem ``numero_processo``.
+            ColetaParcialError: Falha depois de começar a coleta: HTTP, timeout,
+                JSON inválido, resposta parcial do Elasticsearch ou cursor que não
+                avançou. ``resultado`` traz o que veio (inclusive os ``hits`` válidos
+                de uma resposta parcial), ``falhas`` as falhas e
+                ``causa_original(erro)`` chega à causa, como ``RetryExhaustedError``
+                (``.status_code``) ou ``InvalidJSONResponseError`` (``.url``,
+                ``.status_code``, ``.snippet``).
+            requests.HTTPError: No 401 (chave recusada), que interrompe a coleta
+                sem consultar os aliases seguintes; as notas trazem as falhas
+                anteriores e onde está a chave vigente, a passar em ``api_key=``.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> dj = jus.scraper("datajud")
-            >>> # Caminho amigavel: range de data + categoria de movimentacao
             >>> df = dj.listar_processos(
             ...     tribunal="TRF1",
             ...     data_ajuizamento_inicio="2024-01-01",
@@ -600,16 +526,10 @@ class DatajudScraper(HTTPScraper):
             ...     tipos_movimentacao=["decisao", "sentenca"],
             ...     paginas=range(1, 3),
             ... )
-            >>> # Caminho query-override: paridade com requisicao direta
+            >>> # query Elasticsearch, para o que os filtros não expressam
             >>> df = dj.listar_processos(
             ...     tribunal="TRF1",
-            ...     query={
-            ...         "bool": {
-            ...             "must_not": [{"exists": {"field": "orgaoJulgador.nome"}}],
-            ...             "should": [{"match": {"classe.nome": "tutela"}}],
-            ...             "minimum_should_match": 1,
-            ...         }
-            ...     },
+            ...     query={"bool": {"must_not": [{"exists": {"field": "orgaoJulgador.nome"}}]}},
             ...     paginas=1,
             ... )
         """
@@ -693,15 +613,10 @@ class DatajudScraper(HTTPScraper):
         paginas: Paginas | None,
         retomada: Retomada | None = None,
     ) -> pd.DataFrame:
-        """Percorre o cursor físico e agrega somente as páginas solicitadas.
+        """Percorre o cursor do alias e junta só as páginas pedidas.
 
         Com ``retomada`` (a parte do alias), cada busca vai para a pasta com o
-        estado do cursor depois dela, e a não pedida, sem linhas, só pelo
-        estado; o iterador confere a busca (resposta parcial, fim do cursor
-        antes do total) antes de entregá-la, e a que levanta ali não fica na
-        pasta: a retomada a pede de novo.
-        O fim do cursor conclui a parte. As linhas ficam na pasta, e o
-        retorno, vazio.
+        estado do cursor depois dela; as linhas ficam na pasta, e o retorno, vazio.
         """
         coleta: ColetaPorCursor[pd.DataFrame] = ColetaPorCursor(
             retomada, lambda frame: _tabela_vazia() if frame is None else frame,
@@ -778,28 +693,15 @@ class DatajudScraper(HTTPScraper):
         paginas: Paginas | None,
         coleta: ColetaPorCursor[pd.DataFrame],
     ) -> Iterator[tuple[int, dict[str, Any], TotalDaConsulta | None, int, dict[str, Any] | None]]:
-        """Percorre o cursor físico até a última página necessária.
+        """Percorre o cursor até a última página necessária, conferindo cada busca.
 
-        Entrega cada busca com o número da página de ``tamanho_pagina`` a que
-        ela pertence, o ``hits.total`` da página 1 já validado e quantos hits
-        das páginas pedidas vieram antes desta busca (depois do fallback,
-        inclusive os pedaços anteriores da mesma página). Depois do
-        fallback de 504/timeout, uma página chega em vários pedaços do
-        ``size`` reduzido, cortados na fronteira dela, para que ``paginas``
-        continue contando páginas do tamanho pedido (#513).
-
-        Entrega também o estado do cursor depois da busca (``search_after``,
-        ``percorridos``, ``recebidos``; ``None`` no fim), que ``coleta``
-        guarda com ela (a unidade da retomada é a busca, e conta os pedaços)
-        e de onde a sessão seguinte continua. A retomada volta ao ``size`` de
-        ``tamanho_pagina``, e o primeiro pedaço corta na fronteira da página
-        em que parou: o fallback é da sessão que o sofreu. O total lido na
-        primeira busca de cada sessão vai para :meth:`ColetaPorCursor.observar`,
-        que avisa quando mudou; o total da sessão que começou a percorrer o
-        cursor vai com ele, para a folga do término prematuro
-        (``_FimPagina.folga``). Com a pasta, a busca passa pelas conferências
-        antes de entregue: a que falha não vai para a pasta, e a retomada a
-        pede de novo.
+        Entrega ``(página, resposta, total da página 1, hits pedidos antes desta
+        busca, estado do cursor depois dela)``. Depois do fallback de
+        504/timeout, a página chega em pedaços do ``size`` reduzido, cortados na
+        fronteira dela, para que ``paginas`` siga contando páginas de
+        ``tamanho_pagina`` (a retomada volta ao tamanho cheio). Com a pasta, a
+        busca é conferida antes de entregue: a que falha não vai para a pasta e
+        é pedida de novo.
         """
         if coleta.concluida:  # parte concluída numa sessão anterior
             return
