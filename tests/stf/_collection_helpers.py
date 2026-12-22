@@ -50,6 +50,25 @@ def assert_filtros_no_corpo(corpo, pesquisa, classes):
     ]
 
 
+#: Os filtros que :func:`assert_filtros_no_corpo` confere, como quem chama o raspador os passa.
+TODOS_OS_FILTROS = {
+    "base": "acordaos",
+    "classe": ["Rcl", "ARE"],
+    "buscar_em": "inteiro_teor",
+    "data_julgamento_inicio": "01/01/2024",
+    "data_julgamento_fim": "31/12/2024",
+    "data_publicacao_inicio": "01/02/2024",
+    "data_publicacao_fim": "30/11/2024",
+}
+#: As datas de ``TODOS_OS_FILTROS`` como chegam a ``build_payload``, em ``ddMMyyyy``.
+DATAS_NO_PAYLOAD = {
+    "data_julgamento_inicio": "01012024",
+    "data_julgamento_fim": "31122024",
+    "data_publicacao_inicio": "01022024",
+    "data_publicacao_fim": "30112024",
+}
+
+
 def sample_rows():
     return json.loads(load_sample("stf", "listar_decisoes/single_page.json"))["result"]["hits"]["hits"]
 

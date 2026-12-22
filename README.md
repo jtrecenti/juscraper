@@ -138,7 +138,7 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 Status observado no cenário informado, sem garantia de disponibilidade atual. Sem evidência ou após 30 dias, o estado passa a não verificado na próxima geração. A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.
 
-Tabelas geradas em 2026-12-16.
+Tabelas geradas em 2026-12-19.
 
 [Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/docs/_dev/status-dos-raspadores.md)
 
@@ -174,8 +174,8 @@ Tabelas geradas em 2026-12-16.
 | TJCE | `baixar_acordao` | Não verificado | - | - |
 | TJCE | `baixar_acordaos` | Não verificado | - | - |
 | TJDFT | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
-| TJES | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
-| TJES | `cjpg` | Não verificado (último: Degradado) | 2026-10-03 | 2026-11-02 |
+| TJES | `cjsg` | Funcionando | 2026-12-16 | 2027-01-15 |
+| TJES | `cjpg` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJMG | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMG | `cposg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
@@ -209,6 +209,7 @@ Tabelas geradas em 2026-12-16.
 | TJSP | `baixar_sentencas` | Não verificado | - | - |
 | TJTO | `cjsg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TJTO | `cjpg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
+| TJTO | `cjsg_ementa` | Não verificado | - | - |
 | TRF1 | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TRF1 | `cposg` | Não verificado | - | - |
 | TRF3 | `cpopg` | Não verificado | 2026-10-14 | - |
@@ -370,19 +371,19 @@ Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjdft').cjsg(p
 
 #### TJES: `cjsg`
 
-Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.
+Retornou 40 acórdãos em 2 páginas no core padrão (pje2g), com processo, relator, ementa e acordao preenchidos, e 40 decisões monocráticas em 2 páginas no core pje2g_mono, com processo, relator e inteiro_teor preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.
 
-Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjes').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+Ambiente/cenário: Linux local, rede residencial; jus.scraper('tjes').cjsg(pesquisa='dano moral', paginas=range(1, 3)) e o mesmo com core='pje2g_mono'. Duas páginas, sem outros filtros. Versão ou commit testado: 0.7.0; código 2652a6b44c028e51a6c3a098ff54f4d1d0da6b21.
 
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L962)
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/7e6d083e8673ed82c658e9b415faf0a4927e3911/docs/status/2026-12-16-tjes.json#L20)
 
 #### TJES: `cjpg`
 
-Retornou 20 registros com processo e classe preenchidos, mas ementa e acordao estavam vazios nos 20. A coleta de metadados funcionou; o conteúdo textual não foi confirmado.
+Retornou 40 sentenças em 2 páginas, com processo, relator, inteiro_teor, comarca e id_comarca preenchidos. O texto da sentença, que faltava na verificação de 03/10/2026, vem em inteiro_teor. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.
 
-Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjes').cjpg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.
+Ambiente/cenário: Linux local, rede residencial; jus.scraper('tjes').cjpg(pesquisa='dano moral', paginas=range(1, 3)). Duas páginas, sem outros filtros. Versão ou commit testado: 0.7.0; código 2652a6b44c028e51a6c3a098ff54f4d1d0da6b21.
 
-[Evidência 1](https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1036)
+[Evidência 1](https://github.com/jtrecenti/juscraper/blob/7e6d083e8673ed82c658e9b415faf0a4927e3911/docs/status/2026-12-16-tjes.json#L187)
 
 #### TJMG: `cjsg`
 

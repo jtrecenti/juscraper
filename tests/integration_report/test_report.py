@@ -257,8 +257,8 @@ MENSAGEM_NBMAKE = (
         (MENSAGEM_NBMAKE, "ValueError: portal fora"),
         ("-" * 75 + "\n\nRuntimeError: kernel morreu", "RuntimeError: kernel morreu"),
         (
-            "A cell timed out while it was being executed, after 300 seconds.\n"
-            "The message was: Cell execution timed out.",
+            ("A cell timed out while it was being executed, after 300 seconds.\n"
+            "The message was: Cell execution timed out."),
             "A cell timed out while it was being executed, after 300 seconds.",
         ),
     ],

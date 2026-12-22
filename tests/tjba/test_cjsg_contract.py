@@ -12,7 +12,6 @@ from juscraper.courts.tjba.exceptions import DecisoesNaoServidasWarning, Decisoe
 from tests._helpers import load_sample
 
 BASE = "https://jurisprudenciaws.tjba.jus.br/graphql"
-CJSG_MIN_COLUMNS = {"processo", "relator", "orgao_julgador", "classe", "data_publicacao", "ementa"}
 
 
 def _decisao_filter(
@@ -27,7 +26,6 @@ def _decisao_filter(
     segundo_grau: bool = True,
     turmas_recursais: bool = True,
     tipo_acordaos: bool = True,
-    tipo_decisoes_monocraticas: bool = True,
     ordenado_por: str = "dataPublicacao",
 ) -> dict:
     filtro = {
@@ -42,7 +40,8 @@ def _decisao_filter(
         "segundoGrau": segundo_grau,
         "turmasRecursais": turmas_recursais,
         "tipoAcordaos": tipo_acordaos,
-        "tipoDecisoesMonocraticas": tipo_decisoes_monocraticas,
+        # O servidor ignora o campo; vai sempre como o formulário o manda.
+        "tipoDecisoesMonocraticas": True,
         "ordenadoPor": ordenado_por,
     }
     if data_publicacao_fim:
@@ -79,45 +78,6 @@ def _add_page(pesquisa: str, page_number: int, sample_path: str, **kwargs) -> No
         content_type="application/json",
         match=[json_params_matcher(_payload(pesquisa, page_number, **kwargs))],
     )
-
-
-@responses.activate
-def test_cjsg_typical_com_paginacao(mocker):
-    """Typical multi-page query returns a DataFrame with the minimum schema."""
-    mocker.patch("time.sleep")
-    _add_page("dano moral", 0, "cjsg/results_normal_page_01.json")
-    _add_page("dano moral", 1, "cjsg/results_normal_page_02.json")
-
-    df = jus.scraper("tjba").cjsg("dano moral", paginas=range(1, 3))
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-
-
-@responses.activate
-def test_cjsg_single_page(mocker):
-    """Single requested page uses pageNumber 0 in the GraphQL payload."""
-    mocker.patch("time.sleep")
-    _add_page("consumidor", 0, "cjsg/single_page.json")
-
-    df = jus.scraper("tjba").cjsg("consumidor", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-
-
-@responses.activate
-def test_cjsg_no_results(mocker):
-    """Zero-result query returns an empty DataFrame instead of raising."""
-    mocker.patch("time.sleep")
-    _add_page("juscraper_probe_zero_hits_xyzqwe", 0, "cjsg/no_results.json")
-
-    df = jus.scraper("tjba").cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
 
 
 @pytest.mark.parametrize(

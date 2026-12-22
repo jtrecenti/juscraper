@@ -26,7 +26,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
                 InputCJSGTJSC(
                     pesquisa="dano moral",
                     buscar_em="inteiro_teor",
-                    processo="00000000000000000000",
+                    processo="5020554-95.2023.8.24.0008",
                     data_julgamento_inicio="01/01/2024",
                     data_julgamento_fim="31/03/2024",
                     data_publicacao_inicio="01/02/2024",
@@ -42,7 +42,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         "dano moral",
         paginas=1,
         buscar_em="inteiro_teor",
-        processo="00000000000000000000",
+        processo="5020554-95.2023.8.24.0008",
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
         data_publicacao_inicio="2024-02-01",
@@ -54,7 +54,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     assert corpo_form_enviado(responses.calls[0].request) == {
         "txtPesquisa": "dano moral",
         "rdoCampo": "I",
-        "txtProcesso": "00000000000000000000",
+        "txtProcesso": "5020554-95.2023.8.24.0008",
         "dtDecisaoInicio": "01/01/2024",
         "dtDecisaoFim": "31/03/2024",
         "dtPublicacaoInicio": "01/02/2024",
@@ -138,3 +138,8 @@ def test_cjsg_valores_antigos_de_campo_em_buscar_em_levantam(valor_antigo):
     """
     with pytest.raises(ValidationError, match="buscar_em"):
         jus.scraper("tjsc").cjsg("dano moral", 1, buscar_em=valor_antigo)
+
+
+def test_buscar_em_none_usa_o_padrao():
+    """``buscar_em=None`` vale como o padrão, ``"ementa"``, e não como erro."""
+    assert InputCJSGTJSC.model_validate({"pesquisa": "x", "buscar_em": None}).buscar_em == "ementa"

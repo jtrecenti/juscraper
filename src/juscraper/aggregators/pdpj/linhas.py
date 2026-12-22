@@ -6,14 +6,14 @@ caber no limite de linhas do pylint.
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 import pandas as pd
 
 from ...core.celula import celula_vazia, texto_da_celula
-from ...core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas
+from ...core.failures import COLUNA_MOTIVO_FALHA, falhas_de_documentos, linha_com_colunas
 from ...core.parse_utils import tabela
 from .parse import COLUNAS_DOCUMENTO, COLUNAS_PROCESSO, _document_to_row, _iter_documents
 
@@ -95,38 +95,37 @@ def na_ordem_das_colunas(df: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataF
     return df[ordem]
 
 
-def falhas_de_documentos(df: pd.DataFrame) -> list[str]:
-    """As entradas do aviso de ``download_documents`` lidas da tabela (a da pasta da retomada).
+def _processo_do_documento(linha: Mapping[str, Any]) -> object:
+    """O processo do documento no aviso: o ``numero_processo``, senão o ``processo``, como em ``_download_document``."""
+    return texto_da_celula(linha.get("numero_processo")) or linha.get("processo")
 
-    A tabela guarda um motivo por documento (o do texto, se ele falhou), e
-    não o de cada conteúdo: a entrada sai sem o conteúdo que falhou.
+
+def falhas_do_download(linhas: pd.DataFrame | Sequence[Mapping[str, Any]]) -> list[str]:
+    """As entradas do aviso de ``download_documents`` lidas da tabela (a da pasta da retomada) ou das linhas.
+
+    As linhas são as do processo sem pedido, que entram na lista montada
+    durante o laço. O documento sai como na entrada do documento consultado
+    (:func:`~juscraper.core.failures.falhas_de_documentos`).
     """
-    if df.empty:
-        return []
-    # O processo lido como em ``_download_document``, para o aviso da pasta ser o da chamada sem ela.
-    numeros = df["numero_processo"] if "numero_processo" in df.columns else [None] * len(df)
-    processos = [texto_da_celula(numero) or processo for numero, processo in zip(numeros, df["processo"], strict=True)]
-    return [
-        f"processo {processo}, documento {documento}: {motivo}"
-        for processo, documento, motivo in zip(
-            processos,
-            df["id_documento"] if "id_documento" in df.columns else [None] * len(df),
-            df[COLUNA_MOTIVO_FALHA],
-            strict=True,
-        )
-        if isinstance(motivo, str)
-    ]
+    return falhas_de_documentos(linhas, _processo_do_documento, lambda linha: linha.get("id_documento"))
 
 
-def falhas_de_processos(df: pd.DataFrame) -> list[str]:
-    """As entradas do aviso das consultas por processo lidas da tabela (a da pasta da retomada)."""
-    if df.empty:
-        return []
-    return [
-        f"processo {processo}: {motivo}"
-        for processo, motivo in zip(df["processo"], df[COLUNA_MOTIVO_FALHA], strict=True)
-        if isinstance(motivo, str)
+def documentos_sem_pedido(
+    grupo: tuple[object, pd.DataFrame], motivo: str | None, *, max_docs_per_process: int | None, conteudos: Conteudos,
+) -> list[dict[str, Any]]:
+    """Os documentos do processo que o encerramento do lote deixou sem pedido, com o motivo.
+
+    Como em ``PdpjScraper._download_process_documents``, o documento sem id
+    não sai nem ocupa uma vaga do limite, e o sem arquivo, que não seria
+    pedido, sai sem motivo.
+    """
+    registros = [{str(c): valor for c, valor in linha.items()} for linha in grupo[1].to_dict("records")]
+    linhas = [
+        linha_sem_conteudo(linha, conteudos) if sem_arquivo(linha) else {**linha, COLUNA_MOTIVO_FALHA: motivo}
+        for linha in registros
+        if texto_da_celula(linha.get("id_documento"))
     ]
+    return linhas if max_docs_per_process is None else linhas[:max_docs_per_process]
 
 
 def documentos_da_base(base_df: pd.DataFrame) -> pd.DataFrame:

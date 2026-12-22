@@ -143,6 +143,31 @@ def repasse_pendente(gravadas: dict[int, PaginaGravada], n_pags: int, total: int
     return False
 
 
+def repassar(passadas: PassadasDoRepasse, total: int, maximo: int, passar: Callable[[int], None]) -> int:
+    """Faz as passadas extras, ``passar(k)``, até ``total`` chaves, duas sem ganho ou ``maximo``; devolve quantas."""
+    feitas = 0
+    for passada in range(1, maximo + 1):
+        completa = passadas.distintas_ate(passada - 1) >= total
+        if completa or esgotou_o_repasse(passadas.ganhos(passada - 1)):
+            break
+        passar(passada)
+        feitas = passada
+    return feitas
+
+
+def avisar_o_que_faltou(  # noqa: PLR0913 - o onde, os totais e a classe do aviso
+    tribunal: str, onde: str, total: int, distintas: int, feitas: int, aviso: type[Warning]
+) -> None:
+    """Avisa, se faltam itens depois de ``feitas`` passadas extras, quantos distintos vieram do ``total`` informado."""
+    if distintas < total:
+        avisar(
+            f"{tribunal}: {onde} informou {total} resultados, e {feitas + 1} passada(s) pelas páginas trouxeram "
+            f"{distintas} distintos. O portal não tem ordem estável, e o que faltou não veio em nenhuma passada: "
+            "ficou de fora.",
+            aviso,
+        )
+
+
 class PassadasDoRepasse:
     """As chaves já vistas numa busca e quantas cada passada pelas páginas (0 é a primeira) trouxe de novas."""
 
@@ -497,13 +522,9 @@ class _PlanoDeRepasse(Generic[_Pagina]):
             for pagina in barra:
                 self.em_curso = (passada, pagina)
                 yield pagina, passada, conferencia
-        if (distintas := self.vistas.distintas_ate(self.passadas)) < self.total:
-            avisar(
-                f"{tribunal}: a busca informou {self.total} resultados, e {self.feitas + 1} passada(s) pelas "
-                f"páginas trouxeram {distintas} distintos. O portal não tem ordem estável, e o que "
-                "faltou não veio em nenhuma passada: ficou de fora.",
-                self.aviso,
-            )
+        avisar_o_que_faltou(
+            tribunal, "a busca", self.total, self.vistas.distintas_ate(self.feitas), self.feitas, self.aviso
+        )
 
     def mensagem_da_falha(self, n_baixadas: int, exc: Exception) -> str:
         """O texto da coleta parcial quando a falha é numa passada extra: a primeira passada está inteira."""

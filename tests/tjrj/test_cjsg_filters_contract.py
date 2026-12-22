@@ -6,80 +6,28 @@ The TJRJ ASPX backend exposes only year-level granularity (``cmbAnoInicio``
 ``extra="forbid"`` (refs #93, #143). Code that previously relied on the
 silent ``warn_unsupported`` behaviour now receives a :class:`TypeError`.
 """
-import json
-
 import pandas as pd
 import responses
-from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from juscraper.courts.tjrj.download import FORM_URL, RESULT_URL, build_cjsg_payload, extract_viewstate_fields
-from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
-from tests._helpers import (
-    corpo_form_enviado,
-    load_sample,
-    urlencoded_body_subset_matcher,
-)
-
-RESULTS_PAGE_URL = "https://www3.tjrj.jus.br/EJURIS/ProcessarConsJurisES.aspx"
-
-
-def _form_html() -> str:
-    return load_sample("tjrj", "cjsg/post_initial.html")
-
-
-def _xhr_no_results() -> dict:
-    payload: dict = json.loads(load_sample("tjrj", "cjsg/xhr_no_results.json"))
-    return payload
-
-
-def _expected_body_subset(pesquisa: str, **overrides) -> dict:
-    hidden = extract_viewstate_fields(_form_html())
-    anos = {campo: overrides.pop(campo) for campo in ("ano_inicio", "ano_fim", "competencia") if campo in overrides}
-    body: dict = build_cjsg_payload(hidden, InputCJSGTJRJ(pesquisa=pesquisa, **overrides), **anos)
-    body.pop("__VIEWSTATE", None)
-    body.pop("__VIEWSTATEGENERATOR", None)
-    body.pop("__EVENTVALIDATION", None)
-    return body
-
-
-def _add_form_get() -> None:
-    responses.add(responses.GET, FORM_URL, body=_form_html(), status=200,
-                  content_type="text/html; charset=utf-8")
-
-
-def _add_form_post(pesquisa: str, page_seq: int = 0, **overrides) -> None:
-    """Form POST answered like the backend: 302 to the results page with ``PageSeq``."""
-    responses.add(
-        responses.POST, FORM_URL, status=302,
-        headers={"Location": f"/EJURIS/ProcessarConsJurisES.aspx?PageSeq={page_seq}&Version=1.2.2.3"},
-        match=[urlencoded_body_subset_matcher(_expected_body_subset(pesquisa, **overrides))],
-    )
-    responses.add(responses.GET, RESULTS_PAGE_URL, body=b"", status=200)
-
-
-def _add_xhr_zero() -> None:
-    responses.add(
-        responses.POST, RESULT_URL,
-        json=_xhr_no_results(), status=200,
-        match=[json_params_matcher({"numPagina": 0, "pageSeq": "0"})],
-    )
+from tests._helpers import corpo_form_enviado
+from tests.tjrj._cjsg import add_form_get, add_form_post, add_xhr
 
 
 @responses.activate
 def test_cjsg_all_filters_land_in_form_body(mocker):
     """Every TJRJ public filter must reach the ASPX form body."""
     mocker.patch("time.sleep")
-    _add_form_get()
-    _add_form_post(
+    add_form_get()
+    add_form_post(
         "dano moral",
         ano_inicio="2023", ano_fim="2024",
         competencia="2", origem="1",
         tipo_acordao=False, tipo_monocratica=True,
-        magistrado_codigo="123,456",
-        orgao_codigo="789",
+        magistrado_codigo="13772;16602",
+        orgao_codigo="12290",
     )
-    _add_xhr_zero()
+    add_xhr(0, "xhr_no_results.json")
 
     df = jus.scraper("tjrj").cjsg(
         "dano moral",
@@ -87,8 +35,8 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         ano_inicio=2023, ano_fim=2024,
         competencia="2", origem="1",
         tipo_acordao=False, tipo_monocratica=True,
-        magistrado_codigo="123,456",
-        orgao_codigo="789",
+        magistrado_codigo="13772;16602",
+        orgao_codigo="12290",
     )
 
     assert isinstance(df, pd.DataFrame)
@@ -96,3 +44,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     busca = corpo_form_enviado(responses.calls[1].request)
     assert "ctl00$ContentPlaceHolder1$chkAcordao" not in busca
     assert "ctl00$ContentPlaceHolder1$chkEmentario" not in busca
+    # Os campos dos filtros conferidos ao vivo (#1127), com os valores dos testes de integração.
+    assert busca["ctl00$ContentPlaceHolder1$chkDecMon"] == "on"
+    assert busca["ctl00$ContentPlaceHolder1$cmbCompetencia"] == "2"
+    assert busca["ctl00$ContentPlaceHolder1$hfCodOrgs"] == "12290"

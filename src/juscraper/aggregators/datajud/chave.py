@@ -29,13 +29,16 @@ def _motivo_do_cnj(exc: Exception) -> str | None:
 
 
 def explicar_chave_recusada(exc: Exception, *, chave_padrao: bool) -> str:
-    """O que fazer depois do 401: o CNJ troca a chave pública, e a vigente se passa em ``api_key=``."""
+    """O que fazer depois do 401: passar a chave vigente em ``api_key=`` ou, com a padrão, atualizar o juscraper."""
     motivo = _motivo_do_cnj(exc)
     origem = "A chave padrão do juscraper" if chave_padrao else "A chave passada em api_key="
+    atualizar = (
+        " Ou atualize o juscraper, cuja versão mais recente pode já trazer a chave vigente." if chave_padrao else ""
+    )
     return (
         f"{origem} foi recusada pelo CNJ (HTTP 401{f': {motivo}' if motivo else ''}). O CNJ troca a chave "
         f"pública da API de tempos em tempos e publica a vigente em {WIKI_DA_CHAVE}; passe-a em "
-        "jus.scraper('datajud', api_key='<chave>')."
+        f"jus.scraper('datajud', api_key='<chave>').{atualizar}"
     )
 
 

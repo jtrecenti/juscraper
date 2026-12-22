@@ -40,14 +40,14 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Sequence
-from typing import TYPE_CHECKING, Any, Literal, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 from urllib.parse import urlencode
 
 import pandas as pd
 
 from juscraper.core.avisos import avisar
+from juscraper.core.celula import rotulo_da_celula
 from juscraper.core.failures import (
-    MOTIVO_ENTRADA_INVALIDA,
     MOTIVO_NAO_ENCONTRADO,
     ErroComMotivo,
     avisar_falhas,
@@ -61,6 +61,7 @@ from juscraper.utils.pagination.conferencia import PaginaEsperada, exigir_pagina
 
 from .download import BASE_URL, baixar_pagina, build_modal_params
 from .lote import MOTIVO_RESPOSTA_VAZIA, SEGUNDA_RODADA_JA_PEDIU, consultar_em_duas_rodadas, id_do_portal_valido
+from .schemas import TIPOS_MODAL, TipoModal
 
 if TYPE_CHECKING:
     from .schemas import AcordaoComModais
@@ -68,10 +69,6 @@ if TYPE_CHECKING:
 logger = logging.getLogger("juscraper.stm")
 
 MODAL_URL = BASE_URL.replace("consulta.php", "modal_jurisprudencia.php")
-
-TipoModal = Literal["referencia_legislativa", "notas", "thesaurus"]
-TIPOS_MODAL: tuple[TipoModal, ...] = ("referencia_legislativa", "notas", "thesaurus")
-"""Os modais do acórdão, na ordem dos botões do portal: referência legislativa, notas e indexação (tesauro)."""
 
 COLUNAS_MODAIS = ["id_documento", "tipo", "texto", "html", "vazio", "motivo_falha"]
 
@@ -195,8 +192,8 @@ def baixar_modais(
 ) -> list[ConsultaDeModal]:
     """A consulta de cada pedido, em duas rodadas (:func:`~juscraper.courts.stm.lote.consultar_em_duas_rodadas`).
 
-    O ``id_documento`` fora da forma do portal sai ``entrada_invalida``, sem
-    pedido. O modal sem texto sai com o motivo interno
+    O ``id_documento`` fora da forma do portal sai ``entrada_invalida`` no
+    laço comum, sem pedido nem espera. O modal sem texto sai com o motivo interno
     :data:`~juscraper.courts.stm.lote.MOTIVO_RESPOSTA_VAZIA`, e a segunda
     rodada o pede de novo; sem corpo nas duas rodadas, sai
     ``nao_encontrado``. A
@@ -207,8 +204,6 @@ def baixar_modais(
     """
 
     def consultar(pedido: PedidoDeModal, anterior: ConsultaDeModal | None) -> ConsultaDeModal:
-        if not id_do_portal_valido(pedido.id_documento):
-            return ConsultaDeModal(None, MOTIVO_ENTRADA_INVALIDA)
         rotulo = f"modal {pedido.tipo} de {pedido.id_documento}"
         html, motivo = consultar_processo(
             lambda _: baixar_modal(request_fn, pedido, anterior), rotulo, tribunal="STM", logger=logger
@@ -220,11 +215,12 @@ def baixar_modais(
     consultas, _ = consultar_em_duas_rodadas(
         pedidos,
         consultar,
-        lambda motivo: ConsultaDeModal(None, motivo),
+        lambda _pedido, motivo: ConsultaDeModal(None, motivo),
         sleep_time=sleep_time,
         retomada=retomada,
         tabela_do_item=lambda pedido, consulta: tabela_de_modais([pedido], [consulta]),
         descricao="STM modais",
+        valido=lambda pedido: id_do_portal_valido(pedido.id_documento),
     )
     return consultas
 
@@ -232,7 +228,7 @@ def baixar_modais(
 def avisar_falhas_de_modais(tabela: pd.DataFrame) -> None:
     """Um ``UserWarning`` com os modais cuja consulta falhou e outro com os que continuaram vazios."""
     falhas = [
-        f"{linha.tipo} de {linha.id_documento}: {linha.motivo_falha}"
+        f"{linha.tipo} de {rotulo_da_celula(linha.id_documento)}: {linha.motivo_falha}"
         for linha in tabela.itertuples()
         if isinstance(linha.motivo_falha, str)
     ]

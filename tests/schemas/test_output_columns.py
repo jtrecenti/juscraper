@@ -12,7 +12,7 @@ conferência por substring de ``test_output_parity``.
 Aqui, o parser público de cada endpoint de
 :data:`tests.schemas._registro.OUTPUT_SCHEMAS` roda sobre os arquivos de
 ``tests/<sigla>/samples/<pasta>/``, e as colunas **efetivamente entregues**
-passam por duas conferências:
+passam por três conferências:
 
 1. Nenhuma coluna tem nome de :data:`DEPRECATED_SYNONYMS` (todos os endpoints).
 2. Toda coluna está declarada no ``Output*`` do endpoint, ou em
@@ -22,6 +22,10 @@ passam por duas conferências:
    :data:`SO_NOMES_DEPRECADOS`, que repassam o JSON do backend, ficam só com a
    conferência 1: lá ``extra="allow"`` é o contrato e declarar cada chave da API
    não traria garantia.
+3. Todo campo obrigatório do ``Output*`` sai em algum sample (todos os
+   endpoints). Nos de :data:`SO_NOMES_DEPRECADOS`, é a conferência do pivot:
+   o ``Output`` do ``cpopg`` do eSAJ e do ``cposg`` do TJSP declarava
+   ``id_cnj``, que nenhum dos dois entrega.
 
 A conferência 2 pega o sinônimo que ainda não está na lista: um rótulo novo
 do portal que vira coluna nova falha o teste até alguém declará-la ou
@@ -81,6 +85,7 @@ from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
+from tests import _pje_api
 from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
 from tests.schemas.test_canonical_types import DEPRECATED_SYNONYMS
 from tests.tjpr._helpers import add_ementa_completa
@@ -128,6 +133,15 @@ def _detalhe_com_cnj(arquivo: Path) -> tuple:
     return ([_texto(arquivo)], [CNJ_FICTICIO])
 
 
+def _processo_pje_api(arquivo: Path) -> tuple:
+    """``([bruto], [cnj])`` do ``cpopg_parse``/``cposg_parse`` da API do PJe (TRF1, TRF3).
+
+    O bruto é o que o download junta para o cenário do ``<cenario>_dados.json``:
+    a busca, o ``/dados`` e as páginas de cada recurso.
+    """
+    return ([_pje_api.bruto_do_cenario(arquivo.parent, arquivo.name.removesuffix("_dados.json"))], [CNJ_FICTICIO])
+
+
 def _movimentacoes_stm(arquivo: Path) -> tuple:
     """A consulta de um processo, como o ``movimentacoes_download`` a entrega ao parse."""
     return ([ConsultaDeMovimentacoes("0" * 32, _texto(arquivo), None)],)
@@ -142,6 +156,11 @@ def _pauta_stm(arquivo: Path) -> tuple:
     """A pauta de uma sessão, como o ``pautas_download`` a entrega ao parse."""
     pagina = _json(arquivo)
     return ([ConsultaDePauta("0" * 30, [pagina] if pagina["data"] else [], None)],)
+
+
+def _busca_tjpe(arquivo: Path) -> tuple:
+    """A página como o download do TJPE a monta: a lista de decisões do corpo, sob ``jurisprudencias``."""
+    return ([{"jurisprudencias": _json(arquivo)["corpo"]}],)
 
 
 def _registros_tjdft(arquivo: Path) -> tuple:
@@ -250,6 +269,17 @@ _PJE_CPOPG = Leitura(
     },
 )
 
+_PJE_API_BRUTO = {
+    "*_busca.json": "busca do cenário, juntada ao bruto do <cenario>_dados.json",
+    "*_page_*.json": "página de um recurso do cenário, juntada ao bruto do <cenario>_dados.json",
+}
+
+
+def _leitura_pje_api(ignorar: Mapping[str, str] | None = None) -> Leitura:
+    """O ``cpopg``/``cposg`` da API do PJe, com os arquivos do bruto e ``ignorar`` de fora."""
+    return Leitura(_processo_pje_api, ignorar={**_PJE_API_BRUTO, **(ignorar or {})})
+
+
 LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjac", "cjsg"): _ESAJ_CJSG,
     ("tjal", "cjsg"): _ESAJ_CJSG,
@@ -330,11 +360,11 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjpa", "cjsg"): _PAGINAS,
     ("tjpb", "cjsg"): _PAGINAS,
     ("tjpe", "cjsg"): Leitura(
-        ignorar={
-            "step_01_consulta.html": "formulário de busca, não chega ao parser",
-            "step_02_escolha.html": "escolha de tipo de decisão, não chega ao parser",
-            "relator_invalido.html": f"formulário com a recusa do portal, {PARSER_LEVANTA}",
-        },
+        _busca_tjpe,
+        ignorar=dict.fromkeys(
+            ("relatores.json", "classes.json", "assuntos.json"),
+            "lista de opções do formulário, lida no download para conferir o filtro",
+        ),
     ),
     ("tjpi", "cjsg"): _PAGINAS,
     ("stm", "cjsg"): Leitura(
@@ -381,6 +411,10 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
                 "página de bloqueio do WAF em HTML, que não chega ao parser: o download a levanta "
                 "antes de decodificar o JSON, a única entrada do parser"
             ),
+            "desafio_f5.html": (
+                "desafio em JavaScript do F5 em HTML, que não chega ao parser: o download o levanta "
+                "antes de decodificar o JSON, a única entrada do parser"
+            ),
         },
     ),
     ("tjrr", "cjsg"): Leitura(
@@ -415,6 +449,14 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("trf3", "cjsg"): Leitura(
         ignorar={"index_*.html": "página inicial da pesquisa, não chega ao parser"},
     ),
+    ("trf1", "cpopg"): _leitura_pje_api(
+        {"*.html": "página do portal JSF antigo, que a consulta pela API não pede, não chega ao parser"},
+    ),
+    ("trf1", "cposg"): _leitura_pje_api(),
+    ("trf3", "cpopg"): _leitura_pje_api(
+        {"akamai_403.html": "bloqueio do Akamai lido pelos testes do cjsg, não chega ao parser"},
+    ),
+    ("trf3", "cposg"): _leitura_pje_api(),
     ("stf", "listar_decisoes"): Leitura(
         _json_solto, _decisoes_stf,
         ignorar={"recusa_limite_por_consulta.json": "corpo do HTTP 403 com que a API recusa a busca; levanta "
@@ -497,11 +539,6 @@ LEITURAS |= {
 
 # Endpoints sem sample que o parser leia sozinho. Motivo obrigatório.
 SEM_LEITURA: dict[tuple[str, str], str] = {
-    **dict.fromkeys(
-        [("trf1", "cpopg"), ("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg")],
-        "o bruto do parser junta várias respostas JSON por processo (dados, partes, "
-        "movimentações, documentos); colunas fixas em _pje_api/parse.py, conferidas por test_output_parity",
-    ),
     ("jusbr", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
     ("pdpj", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
     ("pdpj", "existe"): "a linha sai do client com o booleano da resposta, sem parser; colunas fixas em pdpj/client.py",
@@ -515,7 +552,7 @@ SEM_LEITURA: dict[tuple[str, str], str] = {
     ),
 }
 
-# Só a conferência 1 (nomes deprecados). Motivo obrigatório.
+# Sem a conferência 2 (toda coluna declarada). Motivo obrigatório.
 SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("tjdft", "cjsg"): "repassa cada registro do JSON da API com 4 chaves renomeadas; extra='allow' é o contrato",
     ("stf", "listar_decisoes"): "repassa o _source da API com 6 chaves renomeadas; extra='allow' é o contrato",
@@ -523,15 +560,14 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("comunica_cnj", "listar_comunicacoes"): "repassa os itens do JSON da API; extra='allow' é o contrato",
     ("jusbr", "cpopg"): "repassa os detalhes do PDPJ-CNJ; extra='allow' é o contrato",
     ("falcao", "listar_decisoes"): "garante as colunas canônicas e repassa os campos brutos de cada coleção",
-    ("tjsp", "cpopg"): "devolve 4 DataFrames; o Output cobre só o pivot (id_cnj)",
     **dict.fromkeys(
-        [("tjac", "cpopg"), ("tjal", "cpopg"), ("tjam", "cpopg"), ("tjce", "cpopg")],
-        "devolve 4 DataFrames, como o do TJSP; o Output cobre só o pivot (id_cnj)",
+        [("tjsp", "cpopg"), ("tjac", "cpopg"), ("tjal", "cpopg"), ("tjam", "cpopg"), ("tjce", "cpopg")],
+        "devolve 8 tabelas; o Output cobre só o pivot (id_processo, em basicos)",
     ),
-    ("tjsp", "cposg"): "devolve as tabelas do processo em colunas aninhadas; o Output cobre só o pivot",
+    ("tjsp", "cposg"): "devolve as tabelas do processo em colunas aninhadas; o Output cobre só o pivot (processo)",
     ("trf5", "cpopg"): _MOTIVO_PJE_PIVOT,
     ("tjpe", "cpopg"): _MOTIVO_PJE_PIVOT,
-    ("trf6", "cpopg"): "o Output cobre só o pivot (id_cnj); o detalhe do eproc vem descrito no docstring",
+    ("trf6", "cpopg"): "o Output cobre só o pivot (id_cnj); o detalhe do eproc vem descrito no Returns: do cpopg",
 }
 
 # Colunas entregues e deliberadamente fora do Output, por endpoint. Motivo obrigatório.
@@ -547,7 +583,7 @@ _COLUNAS_CODIGO_TJRS = (
 )
 AUXILIARES_NAO_DECLARADAS: dict[tuple[str, str], dict[str, str]] = {
     ("tjes", "cjsg"): dict.fromkeys(_COLUNAS_CODIGO_TJES, _CODIGOS_TJES),
-    ("tjes", "cjpg"): dict.fromkeys(_COLUNAS_CODIGO_TJES, _CODIGOS_TJES),
+    ("tjes", "cjpg"): dict.fromkeys((*_COLUNAS_CODIGO_TJES, "id_comarca"), _CODIGOS_TJES),
     ("tjrs", "cjsg"): dict.fromkeys(_COLUNAS_CODIGO_TJRS, _CODIGOS_TJRS),
 }
 
@@ -690,6 +726,20 @@ def test_colunas_entregues_estao_declaradas(tribunal, endpoint):
         + "\nSe o nome é canônico, declare o campo no Output; se é sinônimo de um "
         "nome canônico, renomeie no parser; se é auxiliar do backend, registre em "
         "AUXILIARES_NAO_DECLARADAS com o motivo. docs/_dev/schemas.md > "
+        "Colunas entregues."
+    )
+
+
+@pytest.mark.parametrize(("tribunal", "endpoint"), CASOS)
+def test_campos_obrigatorios_do_output_sao_entregues(tribunal, endpoint):
+    """Conferência 3: o campo obrigatório do Output sai em algum sample, também nos de SO_NOMES_DEPRECADOS."""
+    output = resolve(*OUTPUT_SCHEMAS[(tribunal, endpoint)])
+    entregues = colunas_entregues(tribunal, endpoint)
+    faltam = [nome for nome, campo in output.model_fields.items() if campo.is_required() and nome not in entregues]
+    assert not faltam, (
+        f"{tribunal}.{endpoint}: {output.__name__} declara {faltam}, que nenhum sample entrega. "
+        "Declare a coluna com o nome que o parser entrega ou, se o nome do Output é o certo, "
+        "renomeie no parser (breaking change, com entrada no CHANGELOG). docs/_dev/schemas.md > "
         "Colunas entregues."
     )
 

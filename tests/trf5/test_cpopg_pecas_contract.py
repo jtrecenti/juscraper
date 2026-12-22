@@ -17,10 +17,12 @@ import juscraper as jus
 from juscraper.courts._trf.download import extract_documento_urls
 from tests._helpers import chamadas_para, load_sample_bytes, params_enviados
 from tests.trf5._cpopg import (
+    CNJ,
     CNJ_PAGINADO,
     DOC_URL,
     DOCUMENTO,
     LIST_URL,
+    PROCESSO,
     _busca,
     _detalhe_paginado,
     _formulario,
@@ -45,12 +47,12 @@ def test_peca_redirecionada_ao_formulario_nao_vira_arquivo(tmp_path) -> None:
 
     with pytest.warns(UserWarning, match="pecas_falhas"):
         df = jus.scraper("trf5", sleep_time=0).cpopg(
-            "00584573120254058000", download_pecas=True, diretorio=str(tmp_path)
+            CNJ, download_pecas=True, diretorio=str(tmp_path)
         )
 
     row = df.iloc[0]
     assert row["motivo_falha"] is None
-    assert row["processo"] == "0058457-31.2025.4.05.8000"
+    assert row["processo"] == PROCESSO
     assert row["pecas"] == []
     assert row["pecas_falhas"] == [{"id": id_peca, "motivo_falha": "resposta_inesperada"}]
     assert not any(tmp_path.rglob("*.html"))

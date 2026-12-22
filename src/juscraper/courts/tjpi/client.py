@@ -1,4 +1,4 @@
-"""Scraper for the Tribunal de Justica do Piaui (TJPI)."""
+"""Raspador do Tribunal de Justiça do Piauí (TJPI)."""
 
 from collections.abc import Mapping
 from typing import Any, ClassVar
@@ -43,49 +43,25 @@ class TJPIScraper(CjsgComDiretorioScraper[InputCJSGTJPI]):
         """Busca jurisprudência no TJPI.
 
         Args:
-            pesquisa: Termo de busca livre.
-            paginas: Páginas 1-based; ``None`` baixa
-                todas. Default ``None``.
-            **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
-
-                * ``tipo`` (str | None): Tipo de decisão. Opções: ``"Acordao"``,
-                  ``"Decisao Terminativa"``, ``"Sumula"``.
-                * ``relator`` (str | None): Nome do relator (deve bater com o valor do dropdown).
-                * ``classe`` (str | None): Classe processual (deve bater com o valor do dropdown).
-                * ``orgao`` (str | None): Órgão julgador (deve bater com o valor do dropdown).
-                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
-                  (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
-                  ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
-                  Mapeado para ``data_min``/``data_max`` no
-                  GET (refs #94).
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada página lida vai para ela, e repetir a
-                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
-                  páginas que faltam. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
+            pesquisa: Termo de busca livre; obrigatório.
+            paginas: Páginas 1-based; ``None`` baixa todas.
+            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJPI) de :class:`InputCJSGTJPI`.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado (inclusive
-                ``data_publicacao_*``, que o backend não expõe).
-            ValidationError: Quando um filtro tem formato inválido, ou
-                ``pesquisa`` está vazia: sem termo, o portal devolve só a
-                moldura da página, também com os filtros.
-            ValueError: Quando a menor página pedida (a 1, com
-                ``paginas=None``) não permite fixar o total de páginas; os casos estão em
-                :func:`juscraper.utils.pagination.resolve_total_pages`. O
-                scraper levanta em vez de estimar.
+            TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``.
+            ValidationError: Filtro inválido, ou ``pesquisa`` vazia: sem termo,
+                o portal devolve só a moldura da página, também com os filtros.
+            ValueError: A menor página pedida não permite fixar o total de
+                páginas (casos em :func:`juscraper.utils.pagination.resolve_total_pages`).
 
         Returns:
-            DataFrame com as decisões.
+            Uma linha por decisão, com ``data_publicacao``; o portal não mostra a
+                data de julgamento.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjpi = jus.scraper("tjpi")
             >>> df = tjpi.cjsg("dano moral", paginas=1,
             ...                data_julgamento_inicio="2024-01-01")
-
-        See Also:
-            :class:`InputCJSGTJPI` — schema pydantic é a fonte da verdade dos
-            filtros aceitos.
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))

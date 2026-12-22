@@ -32,7 +32,7 @@ Critérios por regra:
 - **`PLR0913`:** função interna agrupa argumentos em estrutura que já existe (o `inp` pydantic do endpoint, uma dataclass do pacote, o próprio raspador para URL base, pausa e cabeçalhos) em vez de repassar filtros soltos, como `campos_comuns_cjsg(inp)` e `download_cjsg_pages(scraper=..., inp=...)` no eSAJ. Método público cujos filtros nomeados são a assinatura da API leva `# noqa: PLR0913 - filtros da API pública`. As exceções aceitas em função interna, sem estrutura existente que sirva, são estas:
   - helper que espelha `requests.Session.request` (`_request_with_retry` e `_send_once` em `core/http.py`);
   - helper de `utils/params.py` chamado por todos os raspadores, cujas opções vão por palavra-chave com default (`validate_intervalo_datas`, `run_chunked_search`, `apply_input_pipeline_search`): mudar a assinatura obrigaria a mexer em todos os chamadores;
-  - template da busca eSAJ (`_run_search` e `run_auto_chunk` em `_esaj/base.py`), que recebe a chamada antes do schema, quando ainda não há `inp`;
+  - divisão da busca eSAJ em janelas (`dividir_em_janelas` em `_esaj/janelas.py`), que recebe a chamada antes do schema, quando ainda não há `inp`;
   - download do cpopg do TJSP (`cpopg_download.py`). Em `cpopg_download_html` e `cpopg_download_html_single`, o raspador agruparia sessão, URL base e pausa, mas os testes de caracterização (`test_cpopg_download_single_granular.py`, `test_path_traversal_contract.py`) injetam sessão e extrator de links como `Mock` e conferem as chamadas; passar o raspador exigiria reescrevê-los. Em `_baixar_documentos` e `_completar_documento`, mesmo com o raspador sobram mais de cinco argumentos (a busca lida, a pasta, o processo e o estado da tentativa), e agrupá-los pediria estrutura nova.
 - **Demais regras** (`DTZ`, `TRY`, `ERA001`, `PLC0415`, `SLF001` e avulsas): corrigir no código. `# noqa` só quando a correção mudaria o comportamento em execução, com o motivo na justificativa. Data lida sem hora leva `.replace(tzinfo=UTC)`, que não muda o dia nem as comparações; hora local sai de `datetime.now().astimezone()`. As exceções aceitas são estas:
   - `SLF001` na chamada de `scraper._request_with_retry` por código do pacote, que é API interna (#201);
@@ -44,6 +44,39 @@ Critérios por regra:
 ### Limites conhecidos
 
 Nenhum até aqui.
+
+## Concatenação implícita de strings
+
+O Python junta duas strings vizinhas sem operador (`"a" "b"` vale `"ab"`). Numa lista, a vírgula esquecida entre dois itens junta os dois sem erro nenhum. No [#1173](https://github.com/jtrecenti/juscraper/pull/1173), a simplificação de `tests/test_isolamento_git.py` levou a vírgula junto com um argumento:
+
+```python
+[sys.executable, "-m", "pytest", "-p", "no:cacheprovider"
+ "tests/lint_policy/test_policy.py::test_codigo_antigo_passa_com_a_dispensa_existente"],
+```
+
+O `-p` recebeu `no:cacheprovidertests/...`, o pytest do subprocesso rodou a suíte inteira e estourou o prazo de 300 s.
+
+As regras `ISC` (flake8-implicit-str-concat) estão no `select` e pegam isto:
+
+- `ISC001`: duas strings vizinhas na mesma linha (`["a" "b", "c"]`);
+- `ISC002`: strings vizinhas em linhas unidas por barra invertida;
+- `ISC003`: `+` explícito entre strings literais em linhas diferentes, onde bastaria a concatenação entre parênteses;
+- `ISC004`: concatenação implícita sem parênteses dentro de lista, tupla ou conjunto, numa linha só ou em várias. É a regra que pega o caso do #1173.
+
+O `ISC004` é preview no Ruff 0.15 e, com `explicit-preview-rules`, o `"ISC"` do `select` não o liga: ele entra pelo código exato, como as regras de espaço do pycodestyle (**Gate de tipos**, item 3). Sem `preview = true`, ele para de rodar sem aviso. Ao subir o Ruff, se ele sair do preview, o código exato fica redundante e pode sair.
+
+O `ISC` está em `unfixable`. O conserto do `ISC001` é seguro e cola as duas strings numa só, e o hook do Ruff no pre-commit roda com `--fix`: a vírgula esquecida na mesma linha sumiria no commit em vez de ser acusada. O conserto do `ISC004` (inseguro) põe as strings entre parênteses, o que marca a vírgula esquecida como junção intencional. Cada caso se decide à mão: vírgula, se eram dois itens; parênteses, se é uma string só. Confere: `test_concatenacao_implicita_em_lista_falha_sem_conserto` (`tests/lint_policy/test_policy.py`).
+
+A string longa partida de propósito dentro de uma coleção vai entre parênteses, o que diz ao leitor e ao Ruff que a junção é intencional:
+
+```python
+frases = [
+    ("Cada uma sai com o motivo em coluna_motivo: o número numa linha só, "
+    "a página de partes no recurso, com partes=None."),
+]
+```
+
+Limites conhecidos: o `ISC004` não olha valor de dicionário (`{"a": "x"\n "y"}`) nem argumento de chamada (`f("a", "b"\n "c")`), em que a vírgula esquecida continua passando.
 
 ## Comandos locais e pre-commit
 
@@ -90,7 +123,7 @@ O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run m
    - hook de ferramenta sem args de régua (tamanho de linha, `ignore`, `select`) e com `args` declarados, mesmo vazios (o Ruff leva só `--fix`), para os args padrão do manifesto do repo não valerem;
    - o hook do Ruff não filtra arquivos, como o `uv run ruff check` sem caminhos; o que fica de fora sai pelo `extend-exclude`;
    - o hook do pylint instala a mesma lista do mypy (âncora YAML `bibliotecas_do_projeto`), porque a inferência do pylint muda sem as bibliotecas do projeto (campos de modelo pydantic, por exemplo); a lista fixa também as dependências do próprio pylint no `uv.lock` (`astroid`, `isort`...), que o hook instalaria na versão mais nova (em 01/12/2026, com o astroid 4.4.0 no hook e o 4.3.4 no lock, a mesma supressão era necessária num e inútil no outro); o par é `uv run pylint src scripts`;
-   - as regras de espaço e linha em branco do pycodestyle (`E1`, `E2`, `E3`, `E502` e `W391`) ainda são preview no Ruff e entram pelo código exato, com `explicit-preview-rules`. O preview liga também o comportamento preview das regras estáveis; no Ruff 0.15.12 a contagem por regra é a mesma com e sem ele, e ao subir o Ruff essa conta se refaz. Ficam de fora as que o flake8 também não conferia: `E203`, que briga com a formatação de fatias, e `E226`, `E241` e `E242`, fora por padrão no pycodestyle. O `E231`, que o flake8 dispensava pelos falsos positivos em f-string no Python 3.12, entra.
+   - as regras de espaço e linha em branco do pycodestyle (`E1`, `E2`, `E3`, `E502` e `W391`) ainda são preview no Ruff e entram pelo código exato, com `explicit-preview-rules`, como o `ISC004` (**Concatenação implícita de strings**). O preview liga também o comportamento preview das regras estáveis; no Ruff 0.15.12 a contagem por regra é a mesma com e sem ele, e ao subir o Ruff essa conta se refaz. Ficam de fora as que o flake8 também não conferia: `E203`, que briga com a formatação de fatias, e `E226`, `E241` e `E242`, fora por padrão no pycodestyle. O `E231`, que o flake8 dispensava pelos falsos positivos em f-string no Python 3.12, entra.
 
    Limites conhecidos:
    - a versão do Python: o `uv run` usa o Python do `.venv`, o hook usa o do pre-commit, e o job `pre-commit` do CI usa o 3.12; mensagem que depende da versão (como `redefined-builtin` para um nome que vira builtin numa versão nova, caso do `sentinel` no 3.15) pode divergir entre máquinas; a saída é mudar o código (renomear), não suprimir;

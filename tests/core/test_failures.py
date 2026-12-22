@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 from typing import NamedTuple
 
+import pandas as pd
 import pytest
 import requests
 
@@ -25,6 +26,7 @@ from juscraper.core.exceptions import (
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     EXEMPLOS_NO_AVISO,
+    MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVOS_FALHA,
     STATUS_CONSULTA_FALHA,
@@ -39,11 +41,14 @@ from juscraper.core.failures import (
     destino_da_falha,
     e_status,
     e_token_invalido,
+    falhas_de_documentos,
+    falhas_de_processos,
     linha_com_colunas,
     linhas_de_processos,
     motivo_falha,
     motivo_falha_ou_inesperada,
     resumir_falhas,
+    rotulo_do_documento,
     status_http,
     texto_do_erro,
 )
@@ -105,6 +110,7 @@ def test_vocabulario_publicado():
         "http_<status>", "retry_esgotado_<status>", "timeout", "conexao", "json_invalido", "nao_encontrado",
         "sem_acordao", "nao_pdf", "resposta_inesperada", "entrada_invalida", "bloqueio_anti_bot",
         "captcha_esgotado", "limite_de_requisicoes", "erro_de_gravacao", "resposta_parcial",
+        "compressao_nao_suportada",
     }
 
 
@@ -351,6 +357,10 @@ class _Consulta(NamedTuple):
     pecas: list[str]
 
 
+def _falha(_cnj: str, motivo: str | None) -> _Consulta:
+    return _Consulta(None, motivo, [])
+
+
 def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(mocker):
     """O CNJ bloqueado encerra o lote; os seguintes não são consultados e recebem cada um o seu resultado."""
     pausas = relogio_do_intervalo(mocker)
@@ -364,7 +374,7 @@ def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(mocker):
     consultas = consultar_em_lote(
         ["a", "b", "c", "d", "e"],
         consultar,
-        lambda motivo: _Consulta(None, motivo, []),
+        _falha,
         sleep_time=0.5,
     )
 
@@ -377,10 +387,104 @@ def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(mocker):
 def test_consultar_em_lote_sem_pausa_depois_do_ultimo(mocker):
     pausas = relogio_do_intervalo(mocker)
     consultas = consultar_em_lote(
-        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), lambda motivo: _Consulta(None, motivo, []), sleep_time=1
+        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), _falha, sleep_time=1
     )
     assert [c.html for c in consultas] == ["a", "b"]
     assert pausas == [1]
+
+
+def test_consultar_em_lote_item_que_valido_recusa_sai_entrada_invalida_sem_consulta_nem_espera(mocker):
+    """Antes, o item inválido passava pelo intervalo: sem pedido, esperava ``sleep_time`` mesmo assim."""
+    pausas = relogio_do_intervalo(mocker)
+    consultados: list[str] = []
+
+    def consultar(cnj: str) -> _Consulta:
+        consultados.append(cnj)
+        return _Consulta(cnj, None, [])
+
+    consultas = consultar_em_lote(
+        ["a", "x", "y", "b"],
+        consultar,
+        _falha,
+        sleep_time=1,
+        valido=lambda cnj: cnj in {"a", "b"},
+    )
+
+    assert consultados == ["a", "b"]
+    assert [c.motivo for c in consultas] == [None, "entrada_invalida", "entrada_invalida", None]
+    assert pausas == [1]  # só entre a e b
+
+
+def test_consultar_em_lote_item_que_valido_recusa_depois_do_encerramento_sai_entrada_invalida():
+    """O encerramento preenche os itens seguintes com o motivo dele, menos o inválido, que sai ``entrada_invalida``.
+
+    Repetir a chamada não muda o inválido: o motivo do bloqueio diria o contrário.
+    """
+    consultas = consultar_em_lote(
+        ["a", "x", "b"],
+        lambda cnj: _Consulta(cnj, MOTIVO_BLOQUEIO_ANTI_BOT, []),
+        _falha,
+        sleep_time=0,
+        valido=lambda cnj: cnj != "x",
+    )
+
+    assert [c.motivo for c in consultas] == [MOTIVO_BLOQUEIO_ANTI_BOT, "entrada_invalida", MOTIVO_BLOQUEIO_ANTI_BOT]
+
+
+def test_consultar_em_lote_passa_a_falha_o_item_recusado_e_o_deixado_pelo_encerramento_na_ordem():
+    """``falha`` recebe o item sem consulta, no lugar dele: a lista de falhas montada durante o laço o anota.
+
+    Antes, ``falha`` recebia só o motivo, e cada raspador recolocava o item
+    pela posição (o STM, o TJMG) ou o anotava no ``valido`` (o PDPJ, o JusBR).
+    """
+    chamadas: list[tuple[str, str]] = []
+
+    def falha(cnj: str, motivo: str | None) -> _Consulta:
+        chamadas.append((f"falha {cnj}", motivo or ""))
+        return _Consulta(cnj, motivo, [])
+
+    def consultar(cnj: str) -> _Consulta:
+        chamadas.append((f"consulta {cnj}", ""))
+        return _Consulta(cnj, MOTIVO_BLOQUEIO_ANTI_BOT if cnj == "b" else None, [])
+
+    consultas = consultar_em_lote(
+        ["x", "a", "y", "b", "c", "z"], consultar, falha, sleep_time=0, valido=lambda cnj: cnj not in {"x", "y", "z"}
+    )
+
+    assert chamadas == [
+        ("falha x", "entrada_invalida"),
+        ("consulta a", ""),
+        ("falha y", "entrada_invalida"),
+        ("consulta b", ""),
+        ("falha c", MOTIVO_BLOQUEIO_ANTI_BOT),
+        ("falha z", "entrada_invalida"),
+    ]
+    assert [c.html for c in consultas] == ["x", "a", "y", "b", "c", "z"]
+
+
+def test_falhas_de_processos_le_a_coluna_e_escreve_a_celula_vazia_como_vazio():
+    tabela = pd.DataFrame({"numero": ["1", None, "3"], "motivo_falha": ["timeout", "entrada_invalida", None]})
+
+    assert falhas_de_processos(tabela, "numero") == ["processo 1: timeout", "processo (vazio): entrada_invalida"]
+    assert falhas_de_processos(pd.DataFrame(), "numero") == []
+
+
+def test_falhas_de_documentos_dao_o_processo_e_o_documento_da_tabela_e_das_linhas():
+    """A tabela (a da pasta) e as linhas do item sem pedido dão a mesma entrada, com o rótulo do consultado."""
+    linhas: list[dict[str, object]] = [
+        {"numero": "1", "doc": "a", "motivo_falha": "timeout"},
+        {"numero": "1", "doc": "b", "motivo_falha": None},
+        {"numero": None, "doc": 7.0, "motivo_falha": "bloqueio_anti_bot"},  # o id ``float`` de CSV, sem o ``.0``
+    ]
+    esperadas = ["processo 1, documento a: timeout", "processo (vazio), documento 7: bloqueio_anti_bot"]
+
+    def ler(coluna):
+        return lambda linha: linha.get(coluna)
+
+    assert falhas_de_documentos(linhas, ler("numero"), ler("doc")) == esperadas
+    assert falhas_de_documentos(pd.DataFrame(linhas), ler("numero"), ler("doc")) == esperadas
+    assert falhas_de_documentos(pd.DataFrame(), ler("numero"), ler("doc")) == []
+    assert esperadas[0].startswith(rotulo_do_documento("1", "a"))
 
 
 def test_consultar_em_lote_desconta_da_pausa_o_tempo_entre_as_consultas(mocker):
@@ -391,7 +495,7 @@ def test_consultar_em_lote_desconta_da_pausa_o_tempo_entre_as_consultas(mocker):
     # fim de "a" em 10.0; antes de "b", 10.4 (0,4 s gravando a pasta); fim de "b" em 11.4.
     pausas = relogio_do_intervalo(mocker, 10.0, 10.4, 11.4)
     consultar_em_lote(
-        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), lambda motivo: _Consulta(None, motivo, []), sleep_time=1
+        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), _falha, sleep_time=1
     )
     assert pausas == [pytest.approx(0.6)]
 
@@ -407,7 +511,7 @@ def test_consultar_em_lote_encerrar_preenche_com_o_motivo_da_ultima():
     consultas = consultar_em_lote(
         ["a", "b", "c", "d"],
         lambda _cnj: _Consulta(None, "captcha_esgotado", []),
-        lambda motivo: _Consulta(None, motivo, []),
+        _falha,
         sleep_time=0,
         encerrar=encerrar,
     )

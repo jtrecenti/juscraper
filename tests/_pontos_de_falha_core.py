@@ -137,7 +137,9 @@ def _consultar_processo(exc: BaseException, _request: pytest.FixtureRequest, _mo
     def consultar(cnj: str) -> _Consulta:
         return _Consulta(*consultar_processo(buscar, cnj, tribunal="TJXX", logger=LOG))
 
-    subiu = sobe_ou(exc, lambda: consultar_em_lote(["1", "2"], consultar, lambda m: _Consulta(None, m), sleep_time=0))
+    subiu = sobe_ou(
+        exc, lambda: consultar_em_lote(["1", "2"], consultar, lambda _cnj, m: _Consulta(None, m), sleep_time=0)
+    )
     return subiu or (LINHA if pedidos == ["1", "2"] else ENCERRA)
 
 
@@ -390,6 +392,21 @@ def _baixar_do_indice(exc: BaseException, _request: pytest.FixtureRequest, monke
     return sobe_ou(exc, lambda: baixar_com_teto(busca, None, None, None, auto_chunk=False)) or LINHA
 
 
+@sem_avisos
+def _abrir_busca(exc: BaseException, request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
+    """Sem divisão, a página 1 aberta para o gancho de listas levanta ``exc``, com a 2 gravada na pasta antes."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
+    portal = _Portal(_um_por_dia(5), teto=20)
+
+    def baixar(pedido: int, falha: BaseException) -> Callable[[Retomada], object]:
+        busca = replace(_busca_que_falha_em(portal, (None, None, pedido), falha), listas_da_janela=lambda _p, _j: None)
+        return lambda retomada: baixar_com_teto(busca, None, None, None, auto_chunk=False, retomada=retomada)
+
+    with pytest.raises(ColetaParcialError):
+        _com_retomada(tmp_path, baixar(2, requests.ConnectionError("portal caiu")))
+    return sobe_ou(exc, lambda: _com_retomada(tmp_path, baixar(1, exc))) or LINHA
+
+
 def _run_chunked_search(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """Três janelas; a 1ª levanta ``exc``. O pedido das seguintes diz se o auto-chunk seguiu."""
     janelas: list[tuple[str | None, str | None]] = []
@@ -433,5 +450,6 @@ PONTOS: dict[str, Ponto] = {
     "utils/divisao_por_data.py:baixar_dividindo_por_data": Ponto(esperado_na_pagina, _baixar_dividindo_por_data),
     "utils/divisao_por_data.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
     "utils/divisao_por_data.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
+    "utils/divisao_por_data.py:_abrir_busca": Ponto(esperado_na_pagina, _abrir_busca),
     "utils/params.py:_pedir_janela": Ponto(esperado_nas_janelas, _run_chunked_search),
 }

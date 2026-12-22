@@ -27,6 +27,7 @@ from tests._helpers import (
     params_enviados,
     relogio_do_intervalo,
     timeout_enviado,
+    trocar,
 )
 
 BASE = "https://esaj.tjac.jus.br/"
@@ -148,12 +149,12 @@ def test_pagina_seguinte_sem_linhas_dentro_do_total_levanta(tmp_path, mocker):
     [
         (
             lambda: _sem_linhas(load_sample_bytes("tjac", "cjsg/results_normal_page_01.html")),
-            r"^TJAC: a página 1 da busca veio sem resultados, mas deveria trazer resultados, "
-            r"porque a busca tem 13929 resultados\.$",
+            (r"^TJAC: a página 1 da busca veio sem resultados, mas deveria trazer resultados, "
+            r"porque a busca tem 13929 resultados\.$"),
         ),
         (
             lambda: sem_input_de_total(
-                load_sample("tjac", "cjsg/results_normal_page_01.html").replace("Resultados", "Itens")
+                trocar(load_sample("tjac", "cjsg/results_normal_page_01.html"), "Resultados", "Itens")
             ),
             r"^TJAC\b.*não traz a contagem",
         ),

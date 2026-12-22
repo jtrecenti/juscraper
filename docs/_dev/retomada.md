@@ -23,6 +23,7 @@ O motor é único e mora em `utils/pagination/retomada.py`. Ele grava tudo num �
 - campos de lista longa de ids (`id_cnj`, `id_processo`, `numero_processo`) levam `ImpressaoNaIdentidade` (`Annotated[str | list[str], ImpressaoNaIdentidade()]`): `identidade_da_busca` grava no banco o sha256 da lista em vez dos ids (`tests/schemas/test_retomada_identidade.py`);
 - o `*_parse` devolve `tabela_da_retomada(brutos, <parse>, tribunal=..., metodo=...)` (ou `tabelas_da_retomada` para unidades com várias tabelas nomeadas, como `cpopg` do TJSP);
 - coletas feitas de várias buscas ou janelas usam `retomada.parte(nome)`: cada parte tem seus próprios totais, filhas, conclusão e unidades, e a leitura junta todas na ordem de aparição.
+- a janela da divisão que vira listas (`BuscaComTeto.listas_da_janela`) registra as listas como filhas e anota (`Retomada.anotar`) o rótulo, a descrição de cada uma e o que ficou fora delas; a retomada repete os avisos pela anotação e devolve as descrições ao gancho, que remonta o dia subdividido sem contá-lo de novo (`paginacao.md` > **Subdivisão do dia em listas**).
 
 ## Garantias e modelo de dados
 
@@ -40,9 +41,10 @@ O motor é único e mora em `utils/pagination/retomada.py`. Ele grava tudo num �
 - **Fora da regra (`SEM_RETOMADA`):** endpoints de uma requisição (`contar_decisoes`, `cjsg_ementa`, `contar`), contagem agregada sem tabela (`contar_processos`) e login (`auth*`).
 - **Limites conhecidos:**
   - **Coleta completa e janelas completas:** uma pasta completa (ou janela/parte concluída) volta sem consultar o portal, mantendo o retrato da sessão que a concluiu; para uma foto nova, use outra pasta.
+  - **Download que abre a busca antes do laço:** o `cjsg` do TJMG (formulário, captcha e página 1), do TJRR e do TRF3 (formulário e `POST` da busca) faz esses pedidos também com a pasta completa, porque o laço de páginas, que sabe que ela está completa, vem depois deles; com o portal fora, a chamada que só leria a pasta falha. Por que não há uma marca de pasta concluída que pule o download: `schemas.md` > **Filtros pelo nome da opção** > **Limites conhecidos**. O TJBA e o TJPE leem a lista de opções só antes do primeiro pedido de página, e a pasta completa não pede nada.
   - **Busca viva sem divisão:** buscas sem data final ou com datas recentes que mudam de total entre sessões recomeçam a cada retomada; feche o intervalo ou use `auto_chunk=True`.
   - **STF:** a janela concluída não é recontada; a janela incompleta com mesmo total continua (e recomeça uma vez com `UserWarning` se os IDs não fecharem); IDs duplicados entre janelas levantam `ValueError` (ou `PastaRecusadaError` nas sessões seguintes).
-  - **eSAJ com `retomada`:** páginas são gravadas como tabelas no SQLite em vez de HTMLs; o auto-chunk para na primeira janela que falha e deduplica entre janelas na leitura do `cjsg`/`cjpg` (`cjsg_parse` devolve todas as linhas).
+  - **eSAJ com `retomada`:** páginas são gravadas como tabelas no SQLite em vez de HTMLs; o auto-chunk para na primeira janela que falha e deduplica entre janelas na leitura do `cjsg`/`cjpg` (`cjsg_parse` devolve todas as linhas); o `cjpg` não faz as novas passadas (`esaj.md` > **Limites conhecidos da busca `cjsg` e `cjpg`**). No TJSP com `fonte="ambos"`, o fim aberto é um só para as duas subpastas, o da `esaj` ou, sem ela, o da `eproc`.
   - **Cursor (DataJud e PDPJ):** mudança de total só avisa e segue do cursor gravado; no DataJud, o término prematuro tolera a diferença de crescimento do total desde a sessão inicial do cursor.
   - **Avisos lidos da pasta em lotes:** o aviso agregado de falhas é reconstruído das colunas da tabela gravada (`motivo_falha`/`pecas_falhas`), podendo ter menos detalhe que a sessão em memória.
   - **Falcão sem `retomada`:** mantém gravação de JSON bruto em `diretorio`.

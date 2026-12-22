@@ -1,5 +1,6 @@
-"""Scraper for the Tribunal de Justica do Estado da Bahia (TJBA)."""
+"""Raspador do Tribunal de Justiça do Estado da Bahia (TJBA)."""
 
+import functools
 from collections.abc import Mapping
 from typing import Any, ClassVar, NoReturn
 
@@ -9,6 +10,7 @@ import pandas as pd
 from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cposg
+from juscraper.utils.opcoes import CatalogosLidos
 from juscraper.utils.pagination import PastaDeRetomada
 
 from . import parse
@@ -42,6 +44,8 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
         """
         super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
+        # As listas de opções lidas do portal ficam nesta instância (``CatalogosLidos``).
+        self._cjsg_download = functools.partial(cjsg_download, catalogos=CatalogosLidos())
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
         """Converte os resultados de :meth:`cjsg_download` em tabela e avisa da decisão que veio repetida.
@@ -98,16 +102,7 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Pesquisa jurisprudência do TJBA (download + parse).
-
-        Devolve um DataFrame pronto para análise.
-
-        A coluna ``ementa`` traz o campo que a API chama de ementa, sem
-        alteração, e ele costuma ser a decisão inteira: em 30/11/2026, nos 12
-        acórdãos de ``cjsg('"apostas online"')``, a mediana foi de cerca de
-        8.300 caracteres, começando pelo cabeçalho do tribunal e pelas partes,
-        e metade trazia o relatório. Trate a coluna como o texto da decisão e
-        procure a ementa dentro dele se a análise precisar só dela.
+        """Busca jurisprudência no TJBA.
 
         O portal desempata de um jeito diferente a cada pedido as decisões da
         mesma data de publicação, e a paginação repete umas e perde outras com o
@@ -121,66 +116,46 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
 
         Args:
             pesquisa: Termo de busca.
-            paginas: Páginas a baixar (1-based). ``int``: ``paginas=3`` baixa as
-                páginas 1 a 3. ``range``: ``range(1, 4)`` baixa as páginas 1 a 3.
-                ``None``: baixa todas.
-                O portal só entrega os 10.000 primeiros resultados de uma busca
-                (1000 páginas de 10): página pedida além desse teto levanta
-                ``ValueError`` antes de qualquer requisição, e ``None`` numa busca
-                maior divide a busca por data de publicação (ver ``auto_chunk``).
-            **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
+            paginas: Páginas 1-based; ``None`` baixa todas. O portal entrega só
+                os 10.000 primeiros resultados.
+            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJBA) de :class:`InputCJSGTJBA`.
 
-                * ``numero_recurso`` (str | None): Número do processo/recurso.
-                * ``orgaos`` (list | None): Lista de IDs de órgão julgador.
-                * ``relatores`` (list | None): Lista de IDs de relator.
-                * ``classe`` (list | None): Lista de IDs de classe.
-                * ``data_publicacao_inicio`` (str | date | None): Data inicial de publicação: ``DD/MM/AAAA``,
-                  ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou
-                  ``datetime``.
-                * ``data_publicacao_fim`` (str | date | None): Data final de publicação (mesmos formatos).
-                * ``segundo_grau`` (bool): Inclui resultados do segundo grau (default ``True``).
-                * ``turmas_recursais`` (bool): Inclui resultados das turmas recursais (default
-                  ``True``).
-                * ``tipo_acordaos`` (bool): Inclui acórdãos (default ``True``).
-                * ``tipo_decisoes_monocraticas`` (bool): Inclui decisões monocráticas (default
-                  ``True``).
-                * ``ordenado_por`` (Literal["dataPublicacao", "relevancia"]):
-                  ``"dataPublicacao"`` (default) ou ``"relevancia"``.
-                * ``tamanho_pagina`` (int): Resultados por página (default 10).
-                * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``, a busca com mais de
-                  10.000 resultados é dividida em janelas de data de publicação que
-                  cabem no teto do portal, da mais recente para a mais antiga, e todas
-                  são baixadas; a soma pode diferir do total inicial, porque o portal
-                  segue indexando. A primeira divisão emite ``UserWarning`` com o
-                  total e o número aproximado de requisições (~1 s cada). O dia que
-                  sozinho passa do teto vem até o teto, com ``UserWarning``. Se uma
-                  requisição falha depois de outra página baixada, levanta
-                  ``ColetaParcialError``, com a busca dividida ou não:
-                  ``.resultado`` traz o DataFrame do que foi baixado (também em
-                  ``cjsg_download``), e a mensagem diz o intervalo de datas ou as
-                  páginas que faltam. Com ``False``, ``None`` baixa as páginas até
-                  o teto e emite ``UserWarning``. Sem efeito com ``paginas``
-                  explícito.
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada página lida vai para ela, e repetir a
-                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
-                  páginas que faltam. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
+        Com ``paginas=None`` e ``auto_chunk``, a busca acima do teto é dividida
+        por data de publicação, da mais recente para a mais antiga, a partir de
+        01/02/1980 sem data inicial; a soma pode diferir do total inicial,
+        porque o portal segue indexando. O dia que sozinho passa do teto vem até
+        10.000 resultados, com ``UserWarning``.
+
+        ``relatores`` é conferido na lista de relatores do portal, lida na
+        primeira busca que a usa e guardada na instância do raspador, sem
+        validade: para a lista nova, crie outro raspador.
 
         Raises:
-            InvalidJSONResponseError: Quando a resposta continua sem JSON (corpo
-                vazio ou HTML) depois das tentativas do perfil ``"cjsg"``, ou
-                traz JSON que não é objeto. Subclasse de ``ValueError``.
-            TypeError: Quando todos os erros são kwargs desconhecidos.
-            ValidationError: Para os demais erros de validação do schema.
-            ValueError: Quando uma página pedida passa do teto de 10.000 resultados
-                do portal, ou quando a API GraphQL responde com erros.
-            ColetaParcialError: Quando uma requisição falha depois de outra
-                página baixada, com a busca dividida por data ou não;
-                ``.resultado`` traz o que foi baixado.
+            TypeError: Filtro desconhecido.
+            ValidationError: Filtro inválido.
+            ValueError: Página além do teto de 10.000 resultados, antes da
+                requisição; nome de ``relatores`` fora da lista de relatores do
+                portal, antes da busca; ou erro na resposta da API GraphQL.
+            InvalidJSONResponseError: Resposta sem JSON (corpo vazio ou HTML)
+                depois das tentativas do perfil ``"cjsg"``, ou JSON que não é objeto.
+            PaginaInesperadaError: Lista de relatores do portal que não vem,
+                lida antes da busca com ``relatores``; primeira página sem
+                ``itemCount``; ou página dentro do total vazia ou com as
+                decisões de outra.
+            ColetaParcialError: Falha depois de outra página baixada, também na
+                divisão por data; ``.resultado`` traz o que foi baixado, e a
+                mensagem, o intervalo ou as páginas que faltam.
+
+        Avisos:
+            ``UserWarning``: Na primeira divisão por data, com o total e o número
+            aproximado de requisições, e, com ``auto_chunk=False``, quando a
+            coleta para no teto.
 
         Returns:
-            Resultados de jurisprudência, uma linha por decisão.
+            Uma linha por decisão. A ``ementa`` é o campo que a API chama assim,
+                e costuma ser a decisão inteira, com cabeçalho, partes e às vezes
+                o relatório (mediana de cerca de 8.300 caracteres em 30/11/2026);
+                procure a ementa dentro dele se a análise precisar só dela.
 
         Examples: Exemplo
             >>> import juscraper as jus

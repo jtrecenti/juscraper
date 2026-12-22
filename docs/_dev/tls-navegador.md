@@ -30,7 +30,7 @@ A medição de 15/12/2026 que fixou os itens 5 e 6 e os limites de HTTP/2 abaixo
 
 O que fica fora da definição de pronto por decisão, com o motivo. A revisão não o reabre sem fato novo.
 
-- **Timeout da transferência inteira.** No `curl_cffi`, a soma do `timeout` `(conexão, leitura)` limita a transferência inteira, e não o intervalo entre leituras, como no `requests`. Uma peça grande que demore mais que essa soma sai `ReadTimeout`; `politica={"documento": {"timeout": ...}}` aumenta o limite.
+- **Timeout da transferência inteira.** No `curl_cffi`, a soma do `timeout` `(conexão, leitura)` limita a transferência inteira, e não o intervalo entre leituras, como no `requests`. Por isso o adapter declara `limita_o_pedido_inteiro`, e a `SessaoComPrazo` não lhe aplica o prazo total, que é maior (`falhas.md` > **Prazo total do pedido**). Uma peça grande que demore mais que essa soma sai `ReadTimeout`; `politica={"documento": {"timeout": ...}}` aumenta o limite.
 - **Proxy HTTP sem túnel.** Com proxy HTTP, o que fecha sem responder ao pedido de URL `http://` (sem túnel) e o que fecha durante o `CONNECT` ficam trocados entre `ConnectionError` e `ProxyError`: o curl não diz se a falha foi no proxy ou no destino. As duas exceções têm a mesma repetição e o mesmo motivo de falha.
 - **SOCKS.** Com proxy SOCKS, a falha de conectar ao proxy é conexão comum (`ConnectionError`, sem `ProxyError`), como no `requests`, e o timeout depois de conectar ao proxy sai `ReadTimeout`.
 - **O 56 antes do status cobre outras falhas de leitura.** Erro de TLS ou linha de status cortada também saem 56 sem status, e ganham a repetição única do GET, que o urllib3 não daria. Separá-los exigiria ler a mensagem do curl.

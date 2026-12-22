@@ -1,30 +1,31 @@
-"""Mixins compartilhados extraidos por evidencia (refs #93).
+"""Mixins compartilhados, extraídos por evidência (refs #93).
 
-A promocao para este modulo obedece a regra de generalizacao sob demanda do
-#84: so mixin quando a evidencia concreta mostra que >= 2 tribunais usam o
-mesmo conjunto de campos com o mesmo significado.
+A promoção para este módulo obedece à regra de generalização sob demanda do
+#84: só vira mixin o conjunto de campos que dois ou mais tribunais usam com o
+mesmo significado.
 
 Atual:
 
-- :class:`PaginasMixin` — contrato unico de ``paginas``
-  (``int | list[int] | range | None``) usado por :class:`SearchBase` (cjsg/cjpg
-  de todos os tribunais) e por :class:`InputListarProcessosDataJud`. DataJud
-  nao tem ``pesquisa``, entao herda direto o mixin em vez de :class:`SearchBase`.
-- :class:`DataJulgamentoMixin` — filtro de Input (~13 tribunais).
-- :class:`DataPublicacaoMixin` — filtro de Input (~11 tribunais).
-- :class:`AutoChunkMixin` — flag de Input (familia eSAJ; cjsg + cjpg).
-- :class:`CountOnlyMixin` — flag de Input que muda o tipo de retorno para
-  ``int`` (familia eSAJ cjsg + TJSP cjpg). Refs #92.
-- :class:`RetomadaMixin` — pasta ``retomada`` da coleta retomavel (metodos
-  cujo download passa pelo laco de paginas comum ou pela divisao por data).
+- :class:`PaginasMixin` — contrato único de ``paginas``
+  (``int | list[int] | range | None``), usado por :class:`SearchBase` (``cjsg``
+  e ``cjpg`` de todos os tribunais) e por :class:`InputListarProcessosDataJud`.
+  O DataJud não tem ``pesquisa``, então herda direto o mixin, em vez de
+  :class:`SearchBase`.
+- :class:`DataJulgamentoMixin` — filtro de entrada (~13 tribunais).
+- :class:`DataPublicacaoMixin` — filtro de entrada (~11 tribunais).
+- :class:`AutoChunkMixin` — opção de entrada (família eSAJ, ``cjsg`` e ``cjpg``).
+- :class:`CountOnlyMixin` — opção de entrada que muda o tipo de retorno para
+  ``int`` (``cjsg`` da família eSAJ e ``cjpg`` do TJSP). Refs #92.
+- :class:`RetomadaMixin` — pasta ``retomada`` da coleta retomável (métodos
+  cujo download passa pelo laço de páginas comum ou pela divisão por data).
 - :class:`DiretorioMixin` — pasta ``diretorio`` dos downloads em lote (eSAJ,
   STM, TSE).
-- :class:`DownloadPecasMixin` — ``download_pecas`` e ``diretorio`` dos metodos
-  compostos que baixam pecas (``cpopg``/``cposg`` do PJe, TRF5, TJPE e o
+- :class:`DownloadPecasMixin` — ``download_pecas`` e ``diretorio`` dos métodos
+  compostos que baixam peças (``cpopg``/``cposg`` do PJe, TRF5, TJPE e o
   ``cpopg`` do TJSP), com a regra entre os dois.
-- :class:`OutputRelatoriaMixin` — colunas de Output (>= 10 parsers cjsg
-  concretos).
-- :class:`OutputDataPublicacaoMixin` — coluna de Output (>= 9 parsers).
+- :class:`OutputRelatoriaMixin` — colunas de saída (10 ou mais parsers de
+  ``cjsg``).
+- :class:`OutputDataPublicacaoMixin` — coluna de saída (9 ou mais parsers).
 """
 
 from __future__ import annotations
@@ -33,35 +34,30 @@ from collections.abc import Mapping
 from datetime import date
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, PrivateAttr, ValidationInfo, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationInfo, field_validator, model_validator
 
 from ..core.avisos import avisar
 from ..utils.pagination import selecao_de_paginas
-from .types import InteiroSemBool, PaginasNormalizadas
+from .types import DataConvertida, InteiroSemBool, PaginasNormalizadas
 
 
 class PaginasMixin(BaseModel):
-    """Contrato unico de ``paginas`` (refs #118).
+    """Filtro ``paginas``, com o contrato único de todos os raspadores (refs #118)."""
 
-    ``paginas`` e **1-based em todos os raspadores** — ``paginas=3`` equivale
-    a ``range(1, 4)`` e baixa as paginas 1, 2 e 3. ``paginas=0`` e invalido.
-    ``None`` (default) significa "todas as paginas disponiveis" — o scraper
-    consulta o backend para descobrir o total. O schema aceita as 4 formas
-    para refletir a API publica; o raspador le
-    :attr:`paginas_normalizadas`, que ja vem sem o ``int``.
-
-    Schemas concretos **nao devem redeclarar** ``paginas`` — qualquer
-    divergencia por tribunal vira bug a ser corrigido, nao particularidade
-    a ser documentada. ``arbitrary_types_allowed=True`` e necessario porque
-    ``range`` nao e um tipo nativo do pydantic.
-    """
-
+    # ``paginas`` é 1-based em todos os raspadores: ``paginas=3`` equivale a
+    # ``range(1, 4)`` e baixa as páginas 1, 2 e 3; ``paginas=0`` é inválido.
+    # ``None`` (o padrão) é "todas as páginas": o raspador consulta o backend
+    # para descobrir o total. O schema aceita as quatro formas da API pública;
+    # o raspador lê :attr:`paginas_normalizadas`, que já vem sem o ``int``.
+    #
+    # Schema concreto não redeclara ``paginas``: a divergência por tribunal é
+    # bug a corrigir, e não particularidade a documentar.
     # ``range`` precisa preceder ``list``: o pydantic tenta as variantes da
     # union em ordem e percorreria todo o range ao testa-lo como ``list[int]``.
     # ``InteiroSemBool``: sem ele o pydantic coage ``True`` para a pagina 1.
     paginas: InteiroSemBool | range | list[InteiroSemBool] | None = None
 
-    model_config = ConfigDict(arbitrary_types_allowed=True)
+    model_config = ConfigDict(arbitrary_types_allowed=True)  # ``range`` não é tipo nativo do pydantic
 
     @property
     def paginas_normalizadas(self) -> PaginasNormalizadas:
@@ -104,92 +100,114 @@ class PaginasMixin(BaseModel):
 
 
 class DataJulgamentoMixin(BaseModel):
-    """Filtro opcional por intervalo de data de julgamento.
+    """Filtro do intervalo de data de julgamento."""
 
-    Tribunais que nao suportam este filtro **nao devem herdar** deste mixin
-    — ``extra="forbid"`` da classe concreta vai rejeitar
-    ``data_julgamento_*`` corretamente, sinalizando ao usuario que a busca
-    nao aceita o filtro.
-
-    O campo guarda a data ja convertida para ``BACKEND_DATE_FORMAT``, por isso
-    a anotacao e ``str | None``. O metodo publico aceita tambem
-    ``datetime.date``/``datetime.datetime`` (anotado ``str | date | None``), e
-    o pipeline de input do raspador converte antes do pydantic, com
-    :func:`~juscraper.utils.params.coerce_brazilian_date` (via
-    :func:`~juscraper.utils.params.apply_input_pipeline_search` na maioria
-    dos tribunais).
-    """
-
-    data_julgamento_inicio: str | None = None
-    data_julgamento_fim: str | None = None
+    # O tribunal que não filtra pela data de julgamento não herda este mixin:
+    # o ``extra="forbid"`` da classe concreta recusa ``data_julgamento_*`` e
+    # diz a quem usa que a busca não aceita o filtro.
+    #
+    # O campo guarda a data já convertida para ``BACKEND_DATE_FORMAT``
+    # (:data:`DataConvertida`), e o método público aceita também ``date`` e
+    # ``datetime``: o pipeline de entrada do raspador converte antes do
+    # pydantic, com :func:`~juscraper.utils.params.coerce_brazilian_date` (via
+    # :func:`~juscraper.utils.params.apply_input_pipeline_search` na maioria
+    # dos tribunais).
+    data_julgamento_inicio: DataConvertida = None
+    data_julgamento_fim: DataConvertida = None
 
 
 class DataPublicacaoMixin(BaseModel):
-    """Filtro opcional por intervalo de data de publicacao.
+    """Filtro do intervalo de data de publicação."""
 
-    Tribunais que nao suportam este filtro **nao devem herdar** deste mixin
-    — ``extra="forbid"`` da classe concreta vai rejeitar ``data_publicacao_*``
-    corretamente, sinalizando ao usuario que a busca nao aceita o filtro.
+    # Como em :class:`DataJulgamentoMixin`: o tribunal que não filtra pela data
+    # de publicação não herda este mixin, e o campo é :data:`DataConvertida`.
+    data_publicacao_inicio: DataConvertida = None
+    data_publicacao_fim: DataConvertida = None
 
-    Anotacao ``str | None`` pelo mesmo motivo de :class:`DataJulgamentoMixin`.
-    """
 
-    data_publicacao_inicio: str | None = None
-    data_publicacao_fim: str | None = None
+class UmaDataSoMixin(DataJulgamentoMixin, DataPublicacaoMixin):
+    """Filtros de data do portal que tem um intervalo só e um seletor de qual data ele filtra."""
+
+    # O formulário do TJRR ("Procedimento") e o do TRF3 (``data_tipo``) mandam um
+    # par de datas e dizem se ele vale para o julgamento ou para a publicação;
+    # ``data_julgamento_*`` e ``data_publicacao_*`` juntos levantam
+    # ``ValidationError``, com a mensagem :data:`MENSAGEM_UMA_DATA_SO`, antes de
+    # qualquer pedido. O download manda o par informado (:meth:`por_publicacao`).
+    # ``tests/test_filtros_pelo_nome_gates.py`` reprova cópia desta regra fora
+    # daqui, e o teste de release (``tests/_helpers.py``) lê a herança para não
+    # pedir as duas datas juntas.
+    @model_validator(mode="after")
+    def _uma_data_so(self) -> UmaDataSoMixin:
+        if self.por_publicacao and (self.data_julgamento_inicio or self.data_julgamento_fim):
+            raise ValueError(MENSAGEM_UMA_DATA_SO)
+        return self
+
+    @property
+    def por_publicacao(self) -> bool:
+        """Se o intervalo informado é o da publicação (``data_publicacao_*``)."""
+        return bool(self.data_publicacao_inicio or self.data_publicacao_fim)
+
+
+#: A recusa de :class:`UmaDataSoMixin`, a mesma em todo tribunal.
+MENSAGEM_UMA_DATA_SO = (
+    "o portal filtra um intervalo de datas só, do julgamento ou da publicação: "
+    "passe data_julgamento_* ou data_publicacao_*, não os dois."
+)
 
 
 class AutoChunkMixin(BaseModel):
-    """Flag opcional ``auto_chunk`` para endpoints com teto de janela (issue #130).
+    """Filtro ``auto_chunk``, do método com teto de janela ou de resultados (issue #130)."""
 
-    Default ``True``: quando o intervalo ``data_julgamento_*`` excede o teto
-    do tribunal (eSAJ: 1 ano), o scraper divide internamente em janelas,
-    baixa cada uma, concatena e deduplica. ``auto_chunk=False`` mantem o
-    comportamento estrito (``ValueError`` em janelas longas) — util para
-    validar input antes de submeter um job pesado.
-
-    Tribunais que aceitam intervalos arbitrarios **nao devem herdar** deste
-    mixin — ``extra='forbid'`` da classe concreta rejeita o flag e o usuario
-    entende que a busca nao tem teto a contornar. Usam a familia eSAJ
-    (cjsg em TJSP/TJAC/TJAL/TJAM/TJCE/TJMS, cjpg em TJSP e TJMS) e, com outro
-    teto, o cjsg do TJBA, TJMT, TJPA, TJPB e TJRO, o listar_comunicacoes do
-    ComunicaCNJ e o listar_decisoes do Falcao: la o
-    portal corta a busca (ou a contagem) em 10.000
-    resultados, e ``auto_chunk=True`` com ``paginas=None`` divide por data a
-    busca que passa disso (``juscraper.utils.divisao_por_data``);
-    ``auto_chunk=False`` baixa ate o teto e avisa. O cjsg do TJPE tambem,
-    com o teto de 1.000 documentos, somados acordaos e monocraticas. O cjsg
-    do TJMG tambem: o
-    portal recusa a busca com mais de cerca de 5.000 resultados ("muitos
-    resultados"), que e dividida por data de julgamento; com
-    ``auto_chunk=False``, ela levanta ``ValueError``.
-
-    Nota: na familia eSAJ o flag ``auto_chunk`` e popado pelos metodos
-    publicos (``cjsg``/``cjpg``) **antes** da validacao do schema, entao em
-    runtime o mixin nao bloqueia nada — ele serve como **documentacao
-    executavel** (cobertura via
-    ``tests/schemas/test_cjsg_schemas.py::TestAutoChunkMixin``) e como rede de
-    seguranca caso algum chamador interno bypassem o pop. No TJBA, TJMG,
-    TJMT, TJPA, TJPB, TJRO, ComunicaCNJ e Falcao o flag passa pelo schema e e
-    lido dele.
-    """
-
-    auto_chunk: bool = True
+    # Com ``True`` (o padrão), o intervalo ``data_julgamento_*`` acima do teto
+    # do tribunal (eSAJ: 1 ano) vira janelas, que o raspador baixa, concatena e
+    # deduplica. ``auto_chunk=False`` mantém o comportamento estrito
+    # (``ValueError`` na janela longa), útil para validar a entrada antes de
+    # submeter um job pesado.
+    #
+    # O tribunal que aceita qualquer intervalo não herda este mixin: o
+    # ``extra='forbid'`` da classe concreta recusa o filtro, e quem usa entende
+    # que a busca não tem teto a contornar. Herdam a família eSAJ (``cjsg`` no
+    # TJSP, TJAC, TJAL, TJAM, TJCE e TJMS, ``cjpg`` no TJSP e no TJMS) e, com
+    # outro teto, o ``cjsg`` do TJBA, TJMT, TJPA, TJPB e TJRO, o
+    # ``listar_comunicacoes`` do ComunicaCNJ e o ``listar_decisoes`` do Falcão:
+    # lá o portal corta a busca (ou a contagem) em 10.000 resultados, e
+    # ``auto_chunk=True`` com ``paginas=None`` divide por data a busca que passa
+    # disso (``juscraper.utils.divisao_por_data``); ``auto_chunk=False`` baixa
+    # até o teto e avisa. O ``cjsg`` do TJPE também, com a contagem parada em
+    # 10.000. O ``cjsg`` do TJMG também: o portal recusa a busca com mais de
+    # cerca de 5.000 resultados ("muitos resultados"), que é dividida por data
+    # de julgamento; com ``auto_chunk=False``, ela levanta ``ValueError``.
+    #
+    # Na família eSAJ, ``dividir_em_janelas`` (``courts/_esaj/janelas.py``)
+    # tira ``auto_chunk`` dos kwargs antes da validação do schema, e a entrada
+    # fica com o padrão (a identidade da pasta de ``retomada`` não muda com
+    # ele); só o TJSP com ``fonte="eproc"`` ou ``"ambos"`` o lê do schema. Na
+    # busca do eSAJ, o mixin não bloqueia nada: é documentação executável
+    # (``tests/schemas/test_cjsg_schemas.py::TestAutoChunkMixin``) e rede de
+    # segurança para o chamador interno que pule essa retirada. No TJBA, TJMG,
+    # TJMT, TJPA, TJPB, TJRO, ComunicaCNJ e Falcão, o filtro passa pelo schema
+    # e é lido dele.
+    auto_chunk: bool = Field(
+        default=True,
+        description="Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; "
+        "``False`` mantém a busca inteira, e o teto vale.",
+    )
 
 
 class RetomadaMixin(BaseModel):
-    """Pasta opcional ``retomada`` da coleta retomável.
+    """Filtro ``retomada``, a pasta da coleta retomável."""
 
-    Com ela, cada página lida vai para a pasta, e repetir a chamada com os
-    mesmos parâmetros e a mesma pasta baixa só o que falta
-    (:mod:`juscraper.utils.pagination.retomada`). A herdam os métodos cujo
-    download passa pelo laço de páginas comum ou pela divisão por data, o
-    ``cjsg`` e o ``cjpg`` do eSAJ, que gravam pelo mesmo motor, as buscas
-    por cursor (o ``listar_processos`` do DataJud e a ``pesquisa`` do
-    PDPJ), o ``listar_decisoes`` do Falcão e o do STF — todos gravando no
-    mesmo banco SQLite (``retomada.sqlite``).
-    """
-
-    retomada: str | Path | None = None
+    # Cada página lida vai para a pasta (:mod:`juscraper.utils.pagination.retomada`).
+    # Herdam este mixin os métodos cujo download passa pelo laço de páginas
+    # comum ou pela divisão por data, o ``cjsg`` e o ``cjpg`` do eSAJ, que
+    # gravam pelo mesmo motor, as buscas por cursor (o ``listar_processos`` do
+    # DataJud e a ``pesquisa`` do PDPJ), o ``listar_decisoes`` do Falcão e o do
+    # STF, todos no mesmo banco SQLite (``retomada.sqlite``).
+    retomada: str | Path | None = Field(
+        default=None,
+        description="Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, "
+        "a chamada baixa só o que falta.",
+    )
     _fins_abertos: dict[str, str] = PrivateAttr(default_factory=dict)
 
     @property
@@ -208,34 +226,30 @@ class RetomadaMixin(BaseModel):
 
 
 class DiretorioMixin(BaseModel):
-    """Pasta ``diretorio`` onde o método grava o que baixa (PDFs, peças).
+    """Filtro ``diretorio``, a pasta onde o método grava o que baixa (PDFs, peças)."""
 
-    Aceita texto ou :class:`~pathlib.Path`, como ``retomada``. Os schemas com
-    o campo o herdam daqui, e ``tests/schemas/test_diretorio_aceita_path.py``
-    confere que nenhum schema nem método público volta a declarar
-    ``diretorio`` sem ``Path``.
-    """
-
+    # Texto ou :class:`~pathlib.Path`, como ``retomada``. Os schemas com o campo
+    # o herdam daqui, e ``tests/schemas/test_diretorio_aceita_path.py`` confere
+    # que nenhum schema nem método público volta a declarar ``diretorio`` sem
+    # ``Path``.
     diretorio: str | Path | None = None
 
 
 class DownloadPecasMixin(DiretorioMixin):
-    """``download_pecas`` e ``diretorio`` dos métodos compostos que baixam as peças do processo.
-
-    ``diretorio`` sem ``download_pecas=True`` não baixa nada, e o pedido
-    sumiria em silêncio: o validador emite um ``UserWarning``. É aviso, e não
-    erro, porque a consulta segue e o resultado (os dados do processo)
-    continua usável. A mensagem começa pelo método público quando quem valida
-    o informa em ``context={"metodo": ...}``
-    (``schema.model_validate(..., context=...)``).
-
-    O schema com regra mais estrita sobrescreve
-    :meth:`_diretorio_com_download_pecas` com o mesmo nome (o ``cpopg`` do
-    TJSP, que apaga a pasta em que baixou, recusa as duas metades soltas).
-    """
+    """Filtros ``download_pecas`` e ``diretorio`` dos métodos compostos que baixam as peças do processo."""
 
     download_pecas: bool = False
 
+    # ``diretorio`` sem ``download_pecas=True`` não baixa nada, e o pedido
+    # sumiria em silêncio: o validador emite um ``UserWarning``. É aviso, e não
+    # erro, porque a consulta segue e o resultado (os dados do processo)
+    # continua usável. A mensagem começa pelo método público quando quem valida
+    # o informa em ``context={"metodo": ...}``
+    # (``schema.model_validate(..., context=...)``).
+    #
+    # O schema com regra mais estrita sobrescreve este validador com o mesmo
+    # nome (o ``cpopg`` do TJSP, que apaga a pasta em que baixou, recusa as duas
+    # metades soltas).
     @model_validator(mode="after")
     def _diretorio_com_download_pecas(self, info: ValidationInfo) -> DownloadPecasMixin:
         if self.diretorio is not None and not self.download_pecas:
@@ -249,66 +263,54 @@ class DownloadPecasMixin(DiretorioMixin):
 
 
 class CountOnlyMixin(BaseModel):
-    """Flag opcional ``count_only`` para probe pre-scraping (issue #92).
+    """Filtro ``count_only``, que conta os resultados antes de baixar (issue #92)."""
 
-    Default ``False``. Quando ``True``, o metodo publico (``cjsg``/``cjpg``):
-
-    - Faz **uma unica** chamada de rede por janela (POST inicial + 1 GET no
-      caso eSAJ; 1 GET no caso CJPG).
-    - Extrai ``n_results`` do HTML via ``cjsg_n_results``/``cjpg_n_results``.
-    - Retorna ``int`` em vez de ``pd.DataFrame``.
-    - **Nao** salva HTML em disco, **nao** parseia conteudo.
-
-    Multi-janela: se ``auto_chunk=True`` e o intervalo ``data_julgamento_*``
-    excede o teto do tribunal (eSAJ: 1 ano), o metodo itera as janelas
-    disjuntas (:func:`juscraper.utils.params.iter_date_windows`) e **soma
-    as contagens**. Soma bruta — sem dedup por ``cd_acordao``/``id_processo``.
-    Util para estimativa de wall-clock; pode divergir de ``len(cjsg(...))``
-    no caminho normal quando ha documentos republicados (mesma chave em
-    janelas distintas).
-
-    **Fail-fast no auto-chunk** (divergencia deliberada do caminho normal):
-    o caminho normal (:func:`juscraper.courts._esaj.base.run_auto_chunk`)
-    tenta todas as janelas e levanta ``ColetaParcialError`` com o parcial.
-    ``count_only`` para na primeira janela que falha e propaga o erro com
-    uma nota que diz qual janela foi. Contagem parcial nao tem uso, entao
-    nao vale carrega-la.
-
-    Tribunais que ainda nao implementam ``count_only`` **nao devem herdar**
-    deste mixin — ``extra='forbid'`` da classe concreta rejeita o flag com
-    :class:`TypeError`, sinalizando ao usuario que o endpoint nao expoe a
-    feature ainda. Hoje (refs #92): familia eSAJ cjsg (TJAC/TJAL/TJAM/TJCE/
-    TJMS/TJSP) + TJSP cjpg.
-
-    Nota: como :class:`AutoChunkMixin`, o flag ``count_only`` e consumido
-    no metodo publico **antes** da validacao completa do schema — o caminho
-    count_only chama o probe diretamente e nao passa por ``cjsg_download``/
-    ``cjpg_download``. O mixin documenta a API publica e da rede de seguranca
-    via paridade de assinatura/docstring.
-    """
-
-    count_only: bool = False
+    # Com ``True``, o método público (``cjsg``/``cjpg``):
+    #
+    # - faz uma chamada de rede só por janela (o POST inicial e um GET no
+    #   ``cjsg`` do eSAJ; um GET no ``cjpg``);
+    # - lê ``n_results`` do HTML com ``cjsg_n_results``/``cjpg_n_results``;
+    # - devolve ``int`` em vez de ``pd.DataFrame``;
+    # - não grava HTML em disco nem lê o conteúdo.
+    #
+    # Várias janelas: com ``auto_chunk=True`` e o intervalo ``data_julgamento_*``
+    # acima do teto do tribunal (eSAJ: 1 ano), o método percorre as janelas
+    # disjuntas (:func:`juscraper.utils.params.iter_date_windows`) e soma as
+    # contagens, sem deduplicar por ``cd_acordao``/``cd_documento``. Serve para
+    # estimar o tempo da coleta; pode divergir de ``len(cjsg(...))`` no caminho
+    # normal quando há documentos republicados (a mesma chave em janelas
+    # distintas).
+    #
+    # Para na primeira falha, de propósito, ao contrário do caminho normal
+    # (:func:`juscraper.courts._esaj.janelas.baixar_janelas`), que tenta todas
+    # as janelas e levanta ``ColetaParcialError`` com o parcial: ``count_only``
+    # propaga o erro com uma nota que diz qual janela foi, porque a contagem
+    # parcial não tem uso.
+    #
+    # O tribunal que ainda não implementa ``count_only`` não herda este mixin: o
+    # ``extra='forbid'`` da classe concreta recusa o filtro com
+    # :class:`TypeError`, e quem usa entende que o endpoint ainda não o tem.
+    # Hoje (refs #92): ``cjsg`` da família eSAJ (TJAC, TJAL, TJAM, TJCE, TJMS e
+    # TJSP) e ``cjpg`` do TJSP.
+    #
+    # Como em :class:`AutoChunkMixin`, o método público consome ``count_only``
+    # antes da validação completa do schema: o caminho de contagem chama a
+    # sondagem direto, sem passar por ``cjsg_download``/``cjpg_download``. O
+    # mixin documenta a API pública e serve de rede de segurança pela paridade
+    # de assinatura e docstring.
+    count_only: bool = Field(
+        default=False, description="Devolve só o total de resultados (``int``), sem baixar as páginas."
+    )
 
 
 class OutputRelatoriaMixin(BaseModel):
-    """Colunas de relatoria observaveis em parsers cjsg concretos.
-
-    Presente em >= 10 parsers (eSAJ, TJBA, TJRN, TJRS, TJMG, TJPR, TJPA,
-    TJRJ, TJMT, TJTO). ``extra='allow'`` da classe concreta cobre colunas
-    auxiliares (``relator_id``, ``orgao_julgador_id``, etc.).
-    """
+    """Colunas de relatoria comuns a vários ``cjsg``."""
 
     relator: str | None = None
     orgao_julgador: str | None = None
 
 
 class OutputDataPublicacaoMixin(BaseModel):
-    """Coluna de saida ``data_publicacao`` (parsers cjsg).
+    """Coluna ``data_publicacao`` dos ``cjsg``."""
 
-    Aceita ``date`` (parsers que convertem via ``pd.to_datetime(...).dt.date``)
-    ou ``str`` (parsers que entregam ainda nao parseado). Convergir para
-    ``date`` e meta de cada refactor individual do #84; ate la, ``date | str``
-    reflete o estado real sem forcar conversao.
-    """
-
-    data_publicacao: date | str | None = None
+    data_publicacao: date | str | None = None  # str no parser que não converte a data (#84)

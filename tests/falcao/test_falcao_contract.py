@@ -178,7 +178,7 @@ def test_listar_decisoes_resultado_vazio(falcao):
 @relevancia_avisa
 @responses.activate
 @pytest.mark.parametrize("falha", ["cota", "conexao", "interrupcao"])
-def test_listar_decisoes_preserva_paginas_apos_falha(temporarios, falha):
+def test_listar_decisoes_preserva_paginas_apos_falha(raiz_temporaria, falha):
     falcao = jus.scraper("falcao", verbose=0, sleep_time=0)
     _register("acordaos", total=20, pagina=1)
     tipo_erro: type[BaseException]
@@ -195,7 +195,7 @@ def test_listar_decisoes_preserva_paginas_apos_falha(temporarios, falha):
         responses.add_callback(responses.GET, SEARCH_URL, callback=interromper)
     with pytest.raises(tipo_erro) as captura:
         falcao.listar_decisoes("dano moral", paginas=2)
-    arquivos = list(temporarios.rglob("*.json"))
+    arquivos = list(raiz_temporaria.rglob("*.json"))
     assert len(arquivos) == 1
     assert arquivos[0].name == "acordaos_0001.json"
     assert str(arquivos[0].parent.parent) in captura.value.__notes__[0]
@@ -204,15 +204,15 @@ def test_listar_decisoes_preserva_paginas_apos_falha(temporarios, falha):
 
 
 @responses.activate
-def test_listar_decisoes_limpa_temporarios_apos_sucesso(tmp_path, temporarios):
+def test_listar_decisoes_limpa_temporarios_apos_sucesso(tmp_path, raiz_temporaria):
     falcao = jus.scraper("falcao", verbose=0, sleep_time=0, download_path=str(tmp_path / "downloads"))
     _register("acordaos")
     assert not falcao.listar_decisoes("dano moral", paginas=1).empty
-    assert not list(temporarios.iterdir())
+    assert not list(raiz_temporaria.iterdir())
 
 
 @responses.activate
-def test_listar_decisoes_preserva_paginas_se_parser_falha(temporarios, monkeypatch):
+def test_listar_decisoes_preserva_paginas_se_parser_falha(raiz_temporaria, monkeypatch):
     falcao = jus.scraper("falcao", verbose=0, sleep_time=0)
     _register("acordaos")
 
@@ -222,14 +222,14 @@ def test_listar_decisoes_preserva_paginas_se_parser_falha(temporarios, monkeypat
     monkeypatch.setattr(falcao, "listar_decisoes_parse", falhar)
     with pytest.raises(ValueError, match="Falha de parsing") as captura:
         falcao.listar_decisoes("dano moral", paginas=1)
-    arquivo, = temporarios.rglob("*.json")
+    arquivo, = raiz_temporaria.rglob("*.json")
     assert json.loads(arquivo.read_text(encoding="utf-8"))["documentos"] == _sample("acordaos")["documentos"]
     assert str(arquivo.parent.parent) in captura.value.__notes__[0]
 
 
 @responses.activate
 @pytest.mark.parametrize("total,tipo_erro", [("inválido", ValueError), (10000, UserWarning)])
-def test_primeira_resposta_preservada_se_planejamento_falha(temporarios, total, tipo_erro):
+def test_primeira_resposta_preservada_se_planejamento_falha(raiz_temporaria, total, tipo_erro):
     falcao = jus.scraper("falcao", verbose=0, sleep_time=0)
     _register("acordaos", total=total)
     with warnings.catch_warnings():
@@ -237,7 +237,7 @@ def test_primeira_resposta_preservada_se_planejamento_falha(temporarios, total, 
         with pytest.raises(tipo_erro) as captura:
             # Sem a divisão, o aviso do teto vem logo depois da página 1 (a divisão: ``test_falcao_divisao_contract``).
             falcao.listar_decisoes("dano moral", auto_chunk=False)
-    arquivo, = temporarios.rglob("*.json")
+    arquivo, = raiz_temporaria.rglob("*.json")
     assert len(responses.calls) == 1
     assert str(arquivo.parent.parent) in captura.value.__notes__[0]
     esperado = _n_do_portal(total, TAMANHO_PADRAO, 1) or len(_sample("acordaos")["documentos"])
@@ -271,17 +271,16 @@ def test_download_nao_guarda_pagina_alem_do_total_real(falcao, tmp_path):
 
 
 @responses.activate
-def test_listar_decisoes_falha_sem_paginas_nao_deixa_pasta_vazia(tmp_path, temporarios):
+def test_listar_decisoes_falha_sem_paginas_nao_deixa_pasta_vazia(tmp_path, raiz_temporaria):
     falcao = jus.scraper("falcao", verbose=0, sleep_time=0, download_path=str(tmp_path / "downloads"))
     responses.add(responses.GET, SEARCH_URL, status=429,
                   headers={"x-rate-limit-retry-after-seconds": "20880"})
     with pytest.raises(requests.HTTPError):
         falcao.listar_decisoes("dano moral", paginas=1)
-    assert not list(temporarios.iterdir())
+    assert not list(raiz_temporaria.iterdir())
 
 
 @responses.activate
-@pytest.mark.usefixtures("temporarios")
 def test_falha_ao_apagar_a_pasta_vazia_nao_troca_o_erro_da_coleta(tmp_path, monkeypatch):
     """O ``rmtree`` que falha no ``except`` não mascara o erro da coleta."""
     falcao = jus.scraper("falcao", verbose=0, sleep_time=0, download_path=str(tmp_path / "downloads"))
@@ -301,7 +300,7 @@ def test_falha_ao_apagar_a_pasta_vazia_nao_troca_o_erro_da_coleta(tmp_path, monk
 
 @relevancia_avisa
 @responses.activate
-def test_coleta_falhada_nao_entra_no_parse_do_download_path(tmp_path, temporarios):
+def test_coleta_falhada_nao_entra_no_parse_do_download_path(tmp_path, raiz_temporaria):
     downloads = tmp_path / "downloads"
     falcao = jus.scraper("falcao", verbose=0, sleep_time=0, download_path=str(downloads))
     _register("acordaos")
@@ -314,7 +313,7 @@ def test_coleta_falhada_nao_entra_no_parse_do_download_path(tmp_path, temporario
     with pytest.raises(requests.HTTPError):
         falcao.listar_decisoes("dano moral", paginas=2)
     # A página 1 da coleta falhada foi preservada, mas fora de download_path.
-    assert list(temporarios.rglob("*.json"))
+    assert list(raiz_temporaria.rglob("*.json"))
     assert len(falcao.listar_decisoes_parse(downloads)) == guardadas
 
 
@@ -323,12 +322,12 @@ def test_listar_decisoes_todos_os_filtros_viram_querystring(falcao):
     _register(
         "acordaos",
         tribunais="TST,TRT3",
-        nomeRelator="FULANO",
+        nomeRelator="DULCE MARIA SOLER GOMES RIJO",
         orgaoJulgador="1ª Turma,2ª Turma",
         classeProcesso="ROT",
-        faseProcessual="CONHECIMENTO",
-        prioridade="IDOSO",
-        temEmenta="true",
+        faseProcessual="EX",
+        prioridade="Acidente de Trabalho",
+        temEmenta="S",
         pesquisaSomenteNasEmentas="false",
         ordenacao="mais_recente",
         dataInicio="2024-01-01",
@@ -342,11 +341,11 @@ def test_listar_decisoes_todos_os_filtros_viram_querystring(falcao):
         colecao="acordaos",
         tamanho_pagina=10,
         tribunais=["TST", "TRT3"],
-        relator="FULANO",
+        relator="DULCE MARIA SOLER GOMES RIJO",
         orgao_julgador=["1ª Turma", "2ª Turma"],
         classe=["ROT"],
-        fase_processual="CONHECIMENTO",
-        prioridade=["IDOSO"],
+        fase_processual="EX",
+        prioridade=["Acidente de Trabalho"],
         tem_ementa=True,
         somente_ementa=False,
         ordenacao="mais_recente",
@@ -354,6 +353,28 @@ def test_listar_decisoes_todos_os_filtros_viram_querystring(falcao):
         data_juntada_fim="2024-06-30",
     )
     assert len(responses.calls) == 1
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("filtros", "esperado"),
+    [
+        ({"tem_ementa": True}, {"temEmenta": "S"}),
+        ({"tem_ementa": False}, {"temEmenta": "N"}),
+        ({"somente_ementa": True}, {"temEmenta": "S", "pesquisaSomenteNasEmentas": "true"}),
+    ],
+    ids=["com-ementa", "sem-ementa", "so-nas-ementas"],
+)
+def test_filtros_de_ementa_vao_como_o_site_os_manda(falcao, filtros, esperado):
+    """``temEmenta`` leva ``S``/``N``; com ``true``, e na busca só nas ementas sem ele, o backend dava 0."""
+    _register("acordaos", **esperado)
+    falcao.listar_decisoes("dano moral", paginas=1, **filtros)
+    assert len(responses.calls) == 1
+
+
+def test_somente_ementa_nao_combina_com_tem_ementa_false(falcao):
+    with pytest.raises(ValidationError, match="somente_ementa=True"):
+        falcao.listar_decisoes("dano moral", paginas=1, somente_ementa=True, tem_ementa=False)
 
 
 @responses.activate
@@ -432,7 +453,7 @@ def test_mais_de_uma_pagina_por_relevancia_avisa_que_ela_varia(falcao, tmp_path,
 
 
 @responses.activate
-def test_aviso_de_ordem_convertido_em_erro_preserva_so_as_paginas_pedidas(falcao, temporarios):
+def test_aviso_de_ordem_convertido_em_erro_preserva_so_as_paginas_pedidas(falcao, raiz_temporaria):
     """A página 1, requisitada para ler o total, sobra no resultado parcial; a 9, além dele, nem é requisitada."""
     _register("acordaos", total=20, pagina=1)
     with warnings.catch_warnings():
@@ -441,7 +462,7 @@ def test_aviso_de_ordem_convertido_em_erro_preserva_so_as_paginas_pedidas(falcao
             falcao.listar_decisoes("dano moral", paginas=[9, 2, 1])
 
     assert _paginas_pedidas() == [1]
-    assert [a.name for a in temporarios.rglob("*.json")] == ["acordaos_0001.json"]
+    assert [a.name for a in raiz_temporaria.rglob("*.json")] == ["acordaos_0001.json"]
 
 
 @responses.activate
@@ -797,7 +818,7 @@ _ENVELOPE_DE_ERRO = {"userMessage": "Tentativa inválida de acesso ao sistema"}
 
 
 @responses.activate
-def test_envelope_sem_documentos_levanta(falcao, temporarios):
+def test_envelope_sem_documentos_levanta(falcao, raiz_temporaria):
     """O 200 sem a lista ``documentos`` não vira busca vazia nem página gravada."""
     responses.add(responses.GET, SEARCH_URL, json=_ENVELOPE_DE_ERRO, status=200)
 
@@ -805,11 +826,11 @@ def test_envelope_sem_documentos_levanta(falcao, temporarios):
         falcao.listar_decisoes("dano moral")
 
     assert captura.value.pagina == 1
-    assert not list(temporarios.rglob("*.json"))
+    assert not list(raiz_temporaria.rglob("*.json"))
 
 
 @responses.activate
-def test_contagem_ausente_levanta_e_preserva_a_resposta(temporarios):
+def test_contagem_ausente_levanta_e_preserva_a_resposta(raiz_temporaria):
     """Sem ``quantidadeTotal``, o total não é estimado; a resposta recebida continua preservada."""
     body = _sample("acordaos")
     del body["quantidadeTotal"]
@@ -818,19 +839,19 @@ def test_contagem_ausente_levanta_e_preserva_a_resposta(temporarios):
     with pytest.raises(PaginaInesperadaError, match="não traz a contagem") as captura:
         jus.scraper("falcao", verbose=0, sleep_time=0).listar_decisoes("dano moral")
 
-    arquivo, = temporarios.rglob("*.json")
+    arquivo, = raiz_temporaria.rglob("*.json")
     assert str(arquivo.parent.parent) in captura.value.__notes__[0]
 
 
 @responses.activate
-def test_pagina_1_sem_documentos_com_total_levanta(falcao, temporarios):
+def test_pagina_1_sem_documentos_com_total_levanta(falcao, raiz_temporaria):
     """A página 1 vazia (sample real) numa busca com resultados não é busca vazia."""
     _register("acordaos", "vazio", total=25, pagina=1)
 
     with pytest.raises(PaginaInesperadaError, match="deveria trazer documentos"):
         falcao.listar_decisoes("dano moral", paginas=[1])
 
-    assert not list(temporarios.rglob("*.json"))
+    assert not list(raiz_temporaria.rglob("*.json"))
 
 
 @relevancia_avisa

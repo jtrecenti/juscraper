@@ -1,20 +1,21 @@
-"""Parse raw HTML results from the TJTO jurisprudence search."""
+"""Lê o HTML da pesquisa de jurisprudência do TJTO."""
 import re
 
 import pandas as pd
 
+from juscraper.core.avisos import avisar
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.parse_utils import coerce_br_date_columns
 
 
 def _extract_uuid(container: HtmlElement) -> str:
-    """Extract the document UUID from a result container."""
+    """O UUID do documento."""
     btn = css_first(container, "[data-id]")
     return str(btn.get("data-id") or "") if btn is not None else ""
 
 
 def _extract_processo(container: HtmlElement) -> str:
-    """Extract the formatted process number."""
+    """O número do processo, como o portal o formata."""
     btn = css_first(container, ".label-processo")
     if btn is not None:
         text: str = element_text(btn, strip=True)
@@ -24,13 +25,13 @@ def _extract_processo(container: HtmlElement) -> str:
 
 
 def _extract_processo_link(container: HtmlElement) -> str:
-    """Extract the link to the process page."""
+    """O link para a página do processo no eproc."""
     link = css_first(container, 'a[href*="eproc"]')
     return str(link.get("href") or "") if link is not None else ""
 
 
 def _extract_table_fields(container: HtmlElement) -> dict:
-    """Extract key-value pairs from the result table."""
+    """Os pares rótulo e valor da tabela do resultado."""
     fields: dict = {}
     table = next(container.iter("table"), None)
     if table is None:
@@ -72,44 +73,65 @@ _COLUNAS = [
     "relator", "data_autuacao", "data_julgamento", "processo_link",
 ]
 
+#: Rótulo da tabela de cada documento -> coluna. No 2º grau o magistrado vem
+#: como "Relator"; no 1º grau (``cjpg``), como "Juiz" (17/12/2026).
+_ROTULOS = {
+    "Classe": "classe",
+    "Tipo Julgamento": "tipo_julgamento",
+    "Assunto(s)": "assunto",
+    "Competência": "competencia",
+    "Relator": "relator",
+    "Juiz": "relator",
+    "Data Autuação": "data_autuacao",
+    "Data Julgamento": "data_julgamento",
+}
 
-def _parse_single_page(html: str) -> list[dict]:
-    """Parse a single page of TJTO results into a list of dicts."""
+
+def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
+    """Os resultados de uma página, um dicionário por documento.
+
+    Acrescenta a ``desconhecidos`` os rótulos da tabela fora de :data:`_ROTULOS`,
+    cujo valor não vai para nenhuma coluna.
+    """
     containers = _documentos(parse_html(html)) or []
     results = []
     for container in containers:
-        fields = _extract_table_fields(container)
-        processo = _extract_processo(container)
-        uuid = _extract_uuid(container)
-
-        resultado = {
-            "processo": processo,
-            "uuid": uuid,
-            "classe": fields.get("Classe", ""),
-            "tipo_julgamento": fields.get("Tipo Julgamento", ""),
-            "assunto": fields.get("Assunto(s)", ""),
-            "competencia": fields.get("Competência", ""),
-            "relator": fields.get("Relator", "").strip(),
-            "data_autuacao": fields.get("Data Autuação", ""),
-            "data_julgamento": fields.get("Data Julgamento", ""),
-            "processo_link": _extract_processo_link(container),
-        }
+        resultado = dict.fromkeys(_ROTULOS.values(), "")
+        for rotulo, valor in _extract_table_fields(container).items():
+            coluna = _ROTULOS.get(rotulo)
+            if coluna is None:
+                desconhecidos.add(rotulo)
+            else:
+                resultado[coluna] = valor
+        resultado.update(
+            processo=_extract_processo(container),
+            uuid=_extract_uuid(container),
+            processo_link=_extract_processo_link(container),
+        )
         results.append(resultado)
     return results
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Parse raw HTML pages into a DataFrame.
+    """Uma linha por documento das páginas HTML.
 
     Args:
-        resultados_brutos: List of raw HTML strings from cjsg_download_manager.
+        resultados_brutos: Páginas HTML, uma string por página.
 
-    Returns:
-        DataFrame with the parsed results.
+    Avisos:
+        ``UserWarning``: Rótulo fora de :data:`_ROTULOS` na tabela de um
+        documento (o portal renomeou ou acrescentou um campo).
     """
     all_results = []
+    desconhecidos: set[str] = set()
     for html in resultados_brutos:
-        all_results.extend(_parse_single_page(html))
+        all_results.extend(_parse_single_page(html, desconhecidos))
+    if desconhecidos:
+        avisar(
+            f"TJTO: rótulo(s) da tabela de resultados que o juscraper não reconhece: "
+            f"{', '.join(sorted(desconhecidos))}. O valor deles fica fora do DataFrame, "
+            "e a coluna correspondente pode ter vindo vazia."
+        )
 
     df = pd.DataFrame(all_results, columns=_COLUNAS)
     return coerce_br_date_columns(df, ["data_julgamento", "data_autuacao"])

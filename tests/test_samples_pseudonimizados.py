@@ -2,8 +2,10 @@
 
 A regra está em ``docs/_dev/testes.md`` > **Dados pessoais nos
 samples**; o helper que pseudonimiza é ``tests/fixtures/capture/_pseudonimizar.py``.
-Os samples das famílias de consulta processual passam por ele de novo sem
-mudar nada; o CPF completo e o PDF de processo não voltam a nenhum sample.
+Os samples das famílias (consulta processual, API do PDPJ e jurisprudência)
+passam por ele de novo sem mudar nada; o sample fora delas está em
+``SEM_PESSOAS``, com o motivo; o CPF completo e o PDF de processo não voltam a
+nenhum sample.
 """
 
 from __future__ import annotations
@@ -13,19 +15,27 @@ from pathlib import Path
 
 import pytest
 
-from juscraper.core.download import tem_cabecalho_pdf
+from juscraper.courts.tse.download import extrair_pdf
 from tests.fixtures.capture._pseudonimizar import (
     FAMILIAS,
     MARCA_DO_PDF_FICTICIO,
+    NOMES_FREQUENTES,
     Pseudonimizador,
+    casa_com,
     familias_de,
     fica_no_sample,
     nomes_antes_da_oab,
+    nomes_antes_do_cpf,
+    nomes_pje_html,
+    nomes_por_rotulo,
     nomes_reais,
     pdf_de_processo,
     pdf_ficticio,
+    preparar_jurisprudencia,
     pseudonimizar_lote,
+    trocar_pdf,
     zerar_documentos,
+    zerar_oab_sem_rotulo,
 )
 
 TESTS = Path(__file__).parent
@@ -35,14 +45,24 @@ PDFS = [caminho for caminho in SAMPLES if pdf_de_processo(caminho)]
 
 # CPF completo (11 dígitos), fora as máscaras e os já zerados.
 CPF_COMPLETO = re.compile(rb"(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)")
-# Pendente: os samples de jurisprudência ainda não passam pelo helper
-# (docs/_dev/testes.md > Dados pessoais nos samples > Pendente). A lista só
-# encolhe: sample novo com CPF reprova.
-CPF_EM_JURISPRUDENCIA = {
-    "tjms/samples/cjpg/single_page.html",
-    "tjmt/samples/cjsg/filtro_classe.json",
-    "tjsp/samples/cjpg/results_normal_page_01.html",
-    "tjto/samples/cjpg/sentencas_page_01.html",
+
+# Samples fora das famílias, que não citam pessoa física (ou só magistrados, que ficam).
+SEM_PESSOAS = {
+    "tests/datajud/samples/listar_processos/*.json": "o DataJud não publica as partes",
+    "tests/stf/samples/collection/*.json": "só contagens",
+    "tests/stf/samples/contar_decisoes/*.json": "só contagens",
+    "tests/*/samples/*/README.md": "descrição dos samples",
+    "tests/stm/samples/inteiro_teor/*.html": "página de documento não encontrado",
+    "tests/stm/samples/modais/*.html": "notas, legislação e tesauro: magistrados e autores de doutrina",
+    "tests/stm/samples/pautas/*.json": "processos da pauta, sem partes",
+    "tests/stm/samples/sessoes/*": "sessões, com os ministros do quórum",
+    "tests/tj[a-z][a-z]/samples/documentos/redirecionamentos.json": "endereços da pasta digital",
+    "tests/tjmg/samples/*/*.png": "imagem do captcha",
+    "tests/tjmg/samples/*/dwr_validate.txt": "resposta do captcha",
+    "tests/tj[a-z][a-z]/samples/arvore/*.html": "árvores de classes, assuntos e varas",
+    "tests/tj[a-z][a-z]/samples/pessoas/*.html": "listas de relatores e juízes do eSAJ, agentes públicos",
+    "tests/tse/samples/catalogos*/*.json": "catálogos de classes, normas e relatores",
+    "tests/tse/samples/inteiro_teor/*.txt": "mensagens de erro do serviço",
 }
 
 NOME_REAL = "Joana Exemplar Teixeira"
@@ -58,11 +78,27 @@ def test_cada_familia_cobre_samples(familia) -> None:
     assert any(familia.cobre(caminho) for caminho in SAMPLES)
 
 
+def test_todo_sample_tem_familia_ou_motivo() -> None:
+    """Sample novo fora das famílias, dos PDFs de processo e de ``SEM_PESSOAS`` reprova: não teria guarda."""
+    sem_guarda = [
+        _id(caminho)
+        for caminho in SAMPLES
+        if not familias_de(caminho)
+        and not pdf_de_processo(caminho)
+        and not casa_com(caminho, SEM_PESSOAS)
+    ]
+    assert sem_guarda == []
+
+
+@pytest.mark.parametrize("padrao", SEM_PESSOAS)
+def test_cada_padrao_sem_pessoas_casa_com_samples(padrao: str) -> None:
+    assert any(casa_com(caminho, [padrao]) for caminho in SAMPLES)
+
+
 @pytest.mark.parametrize("caminho", COBERTOS, ids=_id)
-def test_sample_de_consulta_processual_esta_pseudonimizado(caminho: Path) -> None:
+def test_sample_das_familias_esta_pseudonimizado(caminho: Path) -> None:
     conteudo = caminho.read_bytes()
-    assert nomes_reais(caminho, conteudo) == []
-    # Passar de novo pelo helper não muda nada: CPF e OAB zerados, texto livre cortado.
+    # Passar de novo pelo helper não muda nada (o lote reprova o nome real que o extrator acha).
     assert pseudonimizar_lote({caminho: conteudo})[caminho] == conteudo, (
         f"rode: python -m tests.fixtures.capture._pseudonimizar {_id(caminho)}"
     )
@@ -74,15 +110,15 @@ def test_nenhum_sample_traz_cpf_completo() -> None:
         cpfs = {cpf for cpf in CPF_COMPLETO.findall(caminho.read_bytes()) if set(cpf) - set(b"09.-")}
         if cpfs:
             com_cpf.add(_id(caminho))
-    assert com_cpf <= CPF_EM_JURISPRUDENCIA, sorted(com_cpf - CPF_EM_JURISPRUDENCIA)
-    assert com_cpf >= CPF_EM_JURISPRUDENCIA, "tire de CPF_EM_JURISPRUDENCIA o sample que já não traz CPF"
+    assert sorted(com_cpf) == []
 
 
 @pytest.mark.parametrize("caminho", PDFS, ids=_id)
 def test_pdf_de_processo_e_o_ficticio(caminho: Path) -> None:
     conteudo = caminho.read_bytes()
     assert MARCA_DO_PDF_FICTICIO in conteudo
-    assert tem_cabecalho_pdf(conteudo)
+    # O inteiro teor do TSE vem dentro de um envelope multipart.
+    assert extrair_pdf(conteudo) is not None
 
 
 # O único módulo que grava o arquivo: o próprio helper.
@@ -103,11 +139,16 @@ def test_scripts_de_captura_gravam_pelo_dump() -> None:
     assert diretos == []
 
 
+# O nome já protegido que o nome real substitui na prova: o fictício e, nos samples do PDPJ,
+# a marca que a fonte (ou a captura antiga do JusBR) pôs no campo do nome.
+PROTEGIDOS = ("Parte Ficticia 1", "Advogado Ficticio 1", '"nome": "[REDIGIDO]"', '"nome":"REDACTED"')
+
+
 def _sample_com_ficticio(familia) -> tuple[Path, bytes, str]:
     for caminho in COBERTOS:
         if familia.cobre(caminho):
             conteudo = caminho.read_bytes()
-            for ficticio in ("Parte Ficticia 1", "Advogado Ficticio 1"):
+            for ficticio in PROTEGIDOS:
                 if ficticio.encode() in conteudo:
                     return caminho, conteudo, ficticio
     pytest.fail(f"nenhum sample da família {familia.nome} traz um nome fictício")
@@ -117,7 +158,8 @@ def _sample_com_ficticio(familia) -> tuple[Path, bytes, str]:
 def test_nome_real_de_volta_reprova(familia) -> None:
     """A guarda acima reprova o sample em que um nome real volta ao campo da parte."""
     caminho, conteudo, ficticio = _sample_com_ficticio(familia)
-    mutado = conteudo.replace(ficticio.encode(), NOME_REAL.encode())
+    real = re.sub(r"\[REDIGIDO\]|REDACTED|(?:Parte|Advogado) Ficticio?a? 1", NOME_REAL, ficticio)
+    mutado = conteudo.replace(ficticio.encode(), real.encode())
 
     assert NOME_REAL in nomes_reais(caminho, mutado)
     assert pseudonimizar_lote({caminho: mutado})[caminho] != mutado
@@ -212,8 +254,10 @@ def test_ente_empresa_e_ficticio_ficam(nome: str) -> None:
 
 
 # A firma individual leva o nome do dono e sai como a pessoa; "Sa" sem ponto é sobrenome,
-# e "Edes" não é uma sequência de papéis ("e", "des").
-@pytest.mark.parametrize("nome", ["Joana Exemplar Teixeira", "Joana Exemplar Teixeira ME", "JOAO DE SA", "Edes Prado"])
+# "SA" só marca empresa no nome de duas palavras; e "Edes" não é uma sequência de papéis ("e", "des").
+@pytest.mark.parametrize(
+    "nome", ["Joana Exemplar Teixeira", "Joana Exemplar Teixeira ME", "JOAO DE SA", "Joana Teixeira Sa", "Edes Prado"]
+)
 def test_pessoa_fisica_e_firma_individual_saem(nome: str) -> None:
     assert not fica_no_sample(nome)
 
@@ -231,3 +275,136 @@ def test_pdf_ficticio_guarda_o_cabecalho_do_original() -> None:
 def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
     assert pdf_ficticio(b"%PDF-1.4\r%\xe2\xe3\xcf\xd3\r1 0 obj").startswith(b"%PDF-1.4\r%\xe2\xe3\xcf\xd3\r1 0 obj\n<<")
     assert pdf_ficticio(b"%PDF-1.4\n1 0 obj\n(Joana)").startswith(b"%PDF-1.4\n1 0 obj\n<<")
+
+
+@pytest.mark.parametrize(
+    ("texto", "partes", "representantes"),
+    [
+        (
+            ("APELANTE: JOANA EXEMPLAR TEIXEIRA ADVOGADO: OTAVIO ZANETTI QUINTELA, RUI PRETO MOREIRA E EDES PRADO "
+            "RELATOR: DES. FULANO"),
+            ["JOANA EXEMPLAR TEIXEIRA"],
+            ["OTAVIO ZANETTI QUINTELA", "RUI PRETO MOREIRA", "EDES PRADO"],
+        ),
+        ("Requerente: Joana Exemplar Teixeira Requerido: Banco do Brasil S/A", ["Joana Exemplar Teixeira"], []),
+        (
+            "RECTE.(S) : JOANA EXEMPLAR TEIXEIRA\nADV.(A/S) : OTAVIO QUINTELA - SP123456",
+            ["JOANA EXEMPLAR TEIXEIRA"],
+            ["OTAVIO QUINTELA"],
+        ),
+        ("Advogado do(a) APELANTE: OTAVIO QUINTELA - GO11125-A", [], ["OTAVIO QUINTELA"]),
+        (
+            "ação de cobrança proposta por Joana Exemplar Teixeira em face de Banco Exemplo S.A.",
+            ["Joana Exemplar Teixeira"],
+            [],
+        ),
+        # Rótulo colado no nome, como o TJPI manda.
+        ("APELANTE: JOANA EXEMPLAR TEIXEIRAAPELADO: BANCO EXEMPLO S.A", ["JOANA EXEMPLAR TEIXEIRA"], []),
+        # A ementa em maiúsculas depois do rótulo e a empresa não são nome.
+        ("REQUERIDO: ALEGAÇÃO DE AUSÊNCIA DE RESPONSABILIDADE CIVIL", [], []),
+        ("RECORRIDO: TELEFONICA BRASIL S/A, ITAU UNIBANCO S A", [], []),
+        ("RECORRIDO: QUANTUM INDENIZATÓRIO - TERMO INICIAL DOS JUROS", [], []),
+        # Sobrenome com fim de palavra de texto ("-MENTO") continua nome.
+        ("AUTOR: JOANA EXEMPLAR DO NASCIMENTO RÉU: BANCO EXEMPLO S.A.", ["JOANA EXEMPLAR DO NASCIMENTO"], []),
+        ("AUTOR: JOANA EXEMPLAR FALCAO RÉU: BANCO EXEMPLO S.A.", ["JOANA EXEMPLAR FALCAO"], []),
+        ("REQUERENTE: JOANA EXEMPLAR DA CONCEIÇÃO RÉU: BANCO EXEMPLO S.A.", ["JOANA EXEMPLAR DA CONCEIÇÃO"], []),
+        # A abreviação no começo da linha, sem dois-pontos (cabeçalho do ``legado`` do TJES); a empresa não é nome.
+        ("1ª VARA CRIMINAL\n RECTE JOANA EXEMPLAR TEIXEIRA \n  Advogado", ["JOANA EXEMPLAR TEIXEIRA"], []),
+        ("\n APTE DEPARTAMENTO ESTADUAL DE TRANSITO DETRAN \n", [], []),
+        # No meio da linha, sem dois-pontos, a abreviação não é rótulo.
+        ("o apte JOANA EXEMPLAR TEIXEIRA alega", [], []),
+        # O "Des." abreviado encerra o trecho da parte.
+        ("APELANTE: JOANA EXEMPLAR TEIXEIRA Des. Rui Preto Moreira", ["JOANA EXEMPLAR TEIXEIRA"], []),
+        # Vários nomes, um por linha, depois do mesmo rótulo.
+        (
+            "Agravado(s): JOANA EXEMPLAR TEIXEIRA\nRUI PRETO MOREIRA\nVistos. 1. Recurso",
+            ["JOANA EXEMPLAR TEIXEIRA", "RUI PRETO MOREIRA"],
+            [],
+        ),
+        # A parte antes do verbo, na prosa.
+        (
+            "Vistos. JOANA EXEMPLAR TEIXEIRA e Rui Preto Moreira ajuizaram ação. Inconformado, o réu interpôs recurso.",
+            ["JOANA EXEMPLAR TEIXEIRA", "Rui Preto Moreira"],
+            [],
+        ),
+    ],
+)
+def test_nomes_por_rotulo(texto: str, partes: list[str], representantes: list[str]) -> None:
+    assert nomes_por_rotulo(texto) == (partes, representantes)
+
+
+def test_nomes_por_rotulo_le_o_json_e_o_html() -> None:
+    json_com_html = '{"ementa": "<p><b>APELANTE:</b> JOS\\u00c9 EXEMPLAR&nbsp;TEIXEIRA</p>"}'
+
+    assert nomes_por_rotulo(json_com_html) == (["JOSÉ EXEMPLAR TEIXEIRA"], [])
+
+
+def test_troca_o_nome_depois_da_quebra_escapada_no_json() -> None:
+    assert Pseudonimizador(["Joana Teixeira"])('{"documento": "APELANTE:\\nJOANA TEIXEIRA"}') == (
+        '{"documento": "APELANTE:\\nParte Ficticia 1"}'
+    )
+
+
+def test_troca_o_nome_partido_pelo_word_e_o_destacado_pela_busca() -> None:
+    trocar = Pseudonimizador([], ["José Exemplar Teixeira", "Joana Exemplar Moreira"])
+
+    assert trocar("<span>JOSÉ E</span><span class=\"x\">XEMPLAR TEIXEIRA</span>") == "<span>Advogado Ficticio 1</span>"
+    assert trocar("por Joana <em>Exemplar</em> Moreira e") == "por Advogado Ficticio 2 e"
+
+
+def test_descola_o_nome_grudado_na_palavra_vizinha() -> None:
+    assert preparar_jurisprudencia("absolverJOANA EXEMPLAR TEIXEIRAda prática") == (
+        "absolver JOANA EXEMPLAR TEIXEIRA da prática"
+    )
+
+
+def test_nome_antes_do_cpf_ignora_o_que_nao_e_nome() -> None:
+    assert nomes_antes_do_cpf("DUPLICIDADE DE CPF. Joana Exemplar Teixeira, CPF 000.000.000-00") == [
+        "Joana Exemplar Teixeira"
+    ]
+
+
+def test_zera_a_oab_sem_rotulo_depois_do_nome() -> None:
+    assert (
+        zerar_oab_sem_rotulo("OTAVIO QUINTELA - SP246553-A; RE 1280954 SP")
+        == "OTAVIO QUINTELA - SP000000-A; RE 1280954 SP"
+    )
+
+
+def test_nome_frequente_sozinho_nao_e_sobra_na_pagina_com_muitas_pessoas() -> None:
+    trocar = Pseudonimizador(["Joana Silva Quintela"])
+    trocado = trocar("Apelante: Joana Silva Quintela. Relator: Des. Rui Silva. Citada a Sra. Quintela.")
+
+    assert trocar.sobras(trocado, ignorar=NOMES_FREQUENTES) == ["Quintela"]
+
+
+def test_pdf_do_envelope_multipart_vira_o_ficticio_dentro_do_envelope() -> None:
+    envelope = b"--L\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.7\n(Joana)\n%%EOF\n\r\n--L--\r\n"
+
+    trocado = trocar_pdf(envelope)
+
+    assert trocado.startswith(b"--L\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.7\n")
+    assert trocado.endswith(b"%%EOF\n\r\n--L--\r\n")
+    assert MARCA_DO_PDF_FICTICIO in trocado
+    assert b"Joana" not in trocado
+    assert trocar_pdf(trocado) == trocado
+
+
+def test_pdf_do_envelope_sem_eof_vira_o_ficticio_ate_a_fronteira() -> None:
+    envelope = b"--L\r\nContent-Type: application/pdf\r\n\r\n%PDF-1.7\n(Joana)\r\n--L--\r\n"
+
+    trocado = trocar_pdf(envelope)
+
+    assert trocado.endswith(b"%%EOF\n\r\n--L--\r\n")
+    assert b"Joana" not in trocado
+    assert trocar_pdf(trocado) == trocado
+
+
+def test_nomes_pje_le_a_tabela_de_outros_interessados() -> None:
+    pagina = (
+        '<table id="f:processoPartesPoloOutrosInteressadosResumidoList"><tbody><tr><td></td>'
+        "<td><span>JOANA EXEMPLAR TEIXEIRA - CPF: 000.000.000-00 (TERCEIRO INTERESSADO)</span></td>"
+        "<td>Ativo</td></tr></tbody></table>"
+    )
+
+    assert nomes_pje_html(pagina) == (["JOANA EXEMPLAR TEIXEIRA"], [])

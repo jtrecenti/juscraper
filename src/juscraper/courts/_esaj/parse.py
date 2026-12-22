@@ -15,6 +15,7 @@ import functools
 import logging
 import re
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 from typing import NoReturn
 
@@ -24,7 +25,7 @@ from tqdm import tqdm
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
-from ...core.parse_utils import juntar_tabelas, normalizar_texto, traduzir_c1_cp1252
+from ...core.parse_utils import esvaziar_data_ausente, juntar_tabelas, normalizar_texto, traduzir_c1_cp1252
 from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
 from ...utils.texto import para_ascii
 from .processo import mensagem_do_esaj
@@ -367,10 +368,20 @@ _COLUNAS_CJSG = [
 ]
 
 
+#: Como o eSAJ grava a data que falta: 30/12/1899, o "zero" de data do Delphi e do OLE. Em
+#: 19/12/2026, sem termo, o cjsg do TJMS tinha 61 decisões "julgadas" (e 7 "publicadas") nesse dia,
+#: de processos de 2009 em diante e publicadas de 2010 a 2026 (o tribunal é de 1979), e o cjpg do
+#: TJSP 65 sentenças "disponibilizadas", de processos de 2007 a 2015. TJSP (cjsg), TJAC, TJAM, TJCE
+#: e o cjpg do TJMS tinham 0. As datas do cjsg e do cjpg saem como o portal as mostra, em texto.
+#: Na consulta de processo, em 21/12/2026, o cpopg do TJSP trazia nesse dia a condenação e o trânsito
+#: em julgado de dois processos de 2011 e 2015, no fim das movimentações (``cpopg_parse``).
+DATA_AUSENTE = date(1899, 12, 30)
+
+
 def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
     if not processes:
         return pd.DataFrame(columns=_COLUNAS_CJSG)
-    dataframe = pd.DataFrame(processes)
+    dataframe = esvaziar_data_ausente(pd.DataFrame(processes), ["data_julgamento", "data_publicacao"], DATA_AUSENTE)
     if "ementa" not in dataframe.columns:
         return dataframe
     columns = [column for column in dataframe.columns if column != "ementa"]

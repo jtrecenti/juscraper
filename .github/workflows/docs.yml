@@ -4,6 +4,10 @@ on:
       - main
     paths:
       - "docs/**/*"
+      # A referência e a página de filtros saem das docstrings, dos schemas e
+      # do registro dos pares (raspador, método, schema).
+      - src/juscraper/**
+      - tests/schemas/_registro.py
       - status.toml
       - scripts/gerar_status.py
       - .github/workflows/docs.yml
