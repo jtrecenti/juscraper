@@ -677,7 +677,8 @@ numa nota.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>pesquisa</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Termo livre buscado.</p></li>
 <li><p><strong>paginas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>integer</em><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#range" title="(em Python v3.15)"><em>range</em></a><em> | </em><em>None</em>) – Páginas 1-based; <code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todas.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta desta chamada, no lugar de <a class="reference internal" href="#juscraper.courts.tjce.client.TJCEScraper.download_path" title="juscraper.courts.tjce.client.TJCEScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta desta chamada, no lugar de <a class="reference internal" href="#juscraper.courts.tjce.client.TJCEScraper.download_path" title="juscraper.courts.tjce.client.TJCEScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.
+Não combina com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>.</p></li>
 <li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – Os filtros de <a class="reference internal" href="#juscraper.courts.tjce.client.TJCEScraper.cjsg" title="juscraper.courts.tjce.client.TJCEScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p></li>
 </ul>
 </dd>
@@ -688,8 +689,12 @@ numa nota.</p>
 </dl>
 </p>
 </dd>
-<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> e <code class="docutils literal notranslate"><span class="pre">retomada</span></code> vêm juntos, antes de
+    qualquer pedido.</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a></p>
 </dd>
 </dl>
 </dd></dl>
@@ -837,7 +842,8 @@ tabelas são as da pasta, na ordem de <code class="docutils literal notranslate"
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>id_cnj</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(em Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Número CNJ ou coleção deles, como no <a class="reference internal" href="#juscraper.courts.tjce.client.TJCEScraper.cpopg" title="juscraper.courts.tjce.client.TJCEScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>.</p></li>
-<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta desta chamada, no lugar de <a class="reference internal" href="#juscraper.courts.tjce.client.TJCEScraper.download_path" title="juscraper.courts.tjce.client.TJCEScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
+<li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta desta chamada, no lugar de <a class="reference internal" href="#juscraper.courts.tjce.client.TJCEScraper.download_path" title="juscraper.courts.tjce.client.TJCEScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.
+Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, só junto de <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code>.</p></li>
 <li><p><strong>baixar_movimentacoes</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><em>bool</em></a>) – Como no <a class="reference internal" href="#juscraper.courts.tjce.client.TJCEScraper.cpopg" title="juscraper.courts.tjce.client.TJCEScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>. Com <code class="docutils literal notranslate"><span class="pre">True</span></code>, baixa de
 novo o processo que a pasta guarda sem as movimentações.</p></li>
 <li><p><strong>download_pecas</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><em>bool</em></a>) – Com <code class="docutils literal notranslate"><span class="pre">True</span></code>, grava também o PDF de cada documento
@@ -867,6 +873,8 @@ na pasta, e <a class="reference internal" href="#juscraper.courts.tjce.client.TJ
     <code class="docutils literal notranslate"><span class="pre">baixar_movimentacoes=False</span></code>, antes de qualquer pedido.</p></li>
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> não é texto nem coleção, ou é a
     tabela inteira, um dicionário ou <code class="docutils literal notranslate"><span class="pre">bytes</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> e <code class="docutils literal notranslate"><span class="pre">retomada</span></code> vêm juntos sem
+    <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code>, antes de qualquer pedido.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
@@ -1191,7 +1199,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f12d4b61bc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f0dd1e55bc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1205,7 +1213,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f12d4b61bc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f0dd1e55bc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1237,7 +1245,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f12d4b61bc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f0dd1e55bc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1251,7 +1259,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f12d4b61bc0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f0dd1e55bc0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>

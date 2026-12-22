@@ -1851,8 +1851,11 @@ retomada é igual ao de uma coleta sem interrupção. Com <code class="docutils 
 por isso, a anotação de retorno desses métodos <code class="docutils literal notranslate"><span class="pre">*_download</span></code> é
 <code class="docutils literal notranslate"><span class="pre">list</span> <span class="pre">|</span> <span class="pre">str</span></code>.
 Para guardar as páginas brutas, use o <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg_download</span></code> e
-do <code class="docutils literal notranslate"><span class="pre">cjpg_download</span></code> da família eSAJ, sem <code class="docutils literal notranslate"><span class="pre">retomada</span></code>; nos demais
-tribunais, <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> com a dica de usar <code class="docutils literal notranslate"><span class="pre">retomada</span></code>.</p></li>
+do <code class="docutils literal notranslate"><span class="pre">cjpg_download</span></code> da família eSAJ (no TJSP, com qualquer <code class="docutils literal notranslate"><span class="pre">fonte</span></code>) ou do
+<code class="docutils literal notranslate"><span class="pre">listar_decisoes_download</span></code> do Falcão, sem <code class="docutils literal notranslate"><span class="pre">retomada</span></code>: com os dois, eles
+levantam <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> antes de qualquer pedido, porque a <code class="docutils literal notranslate"><span class="pre">retomada</span></code> já
+define onde gravar. Nos demais tribunais, <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>
+com a dica de usar <code class="docutils literal notranslate"><span class="pre">retomada</span></code>.</p></li>
 <li><p><strong>Total que mudou.</strong> A sessão retomada pede de novo a primeira página
 pedida, só para ler o total atual. É um pedido a mais por sessão, e assim
 um total que diminuiu nunca faz a retomada pedir uma página além do fim.</p>
@@ -1964,6 +1967,10 @@ falha de cada processo vai para o índice da pasta, e não para
 <code class="docutils literal notranslate"><span class="pre">delegacia</span></code>) são gravadas à parte para cada processo, e <code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code> na
 pasta devolve todas elas. <code class="docutils literal notranslate"><span class="pre">ColetaParcialError.resultado</span></code> guarda só
 <code class="docutils literal notranslate"><span class="pre">basicos</span></code>, porque ele é sempre um DataFrame.</p></li>
+<li><p>O <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> do <code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code> e do <code class="docutils literal notranslate"><span class="pre">cposg_download</span></code> é a pasta dos
+HTMLs, que a <code class="docutils literal notranslate"><span class="pre">retomada</span></code> substitui: com ela, ele levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>
+antes de qualquer pedido, salvo no <code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code> com
+<code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code>, em que guarda os PDFs.</p></li>
 <li><p>Com <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code>, os PDFs vão direto para <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> (no
 <code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code>, para <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> ou <code class="docutils literal notranslate"><span class="pre">download_path</span></code>). O <code class="docutils literal notranslate"><span class="pre">diretorio</span></code>
 que você passa faz parte da busca, resolvido para um caminho absoluto:
