@@ -10,7 +10,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Changed
 
 - TJAL `cjsg`: `relator`, `juiz_prolator`, `comarca` em lista, `listar_relatores()`, `listar_juizes_prolatores()` e `listar_comarcas()`, que o 0.7.0 publicou sem conferência ao vivo no TJAL (o portal estava fora do ar), foram conferidos em 22/12/2026 e funcionam como nos demais eSAJ, sem mudança no código. Com "dano moral" julgado de janeiro a junho de 2025, `relator="11430"` deu 463 acórdãos, `relator="88"`, 413, e os dois juntos, 876 (#1130).
-- `diretorio` passado a um método que não o aceita, mas aceita `retomada` (o `cjsg` e o `cjpg`, com os `*_download`, fora da família eSAJ; os métodos do STM; o `listar_decisoes` do STF e do Falcão; o `cpopg` do TRF6), levanta o mesmo `TypeError` de antes, agora com a dica "para gravar a coleta numa pasta, use 'retomada'". O `retomada=` grava a coleta em disco e retoma de onde parou, guardando a tabela lida de cada página, e não a página bruta; as páginas HTML brutas continuam só no `cjsg_download` e no `cjpg_download` da família eSAJ, com `diretorio` (#134).
+- `diretorio` num método que aceita `retomada`, mas não `diretorio` (os `cjsg`/`cjpg` fora do eSAJ, com os `*_download`, o STM, o `listar_decisoes` do STF e do Falcão e o `cpopg` do TRF6), levanta o mesmo `TypeError`, agora com a dica "para gravar a coleta numa pasta, use 'retomada'" (#134).
 
 ## [0.7.0] - 2026-12-22
 
