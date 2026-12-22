@@ -15,7 +15,7 @@ from __future__ import annotations
 import logging
 import tempfile
 import warnings
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, NamedTuple, Protocol
@@ -657,7 +657,7 @@ def request_fn_da_sessao(session: requests.Session, timeout: float = 60) -> Call
 
 
 @contextmanager
-def respostas_da_sessao(session: requests.Session) -> Iterator[list[requests.Response]]:
+def respostas_da_sessao(session: requests.Session) -> Generator[list[requests.Response], None, None]:
     """Guarda, por um hook na sessão, cada resposta que ela receber dentro do bloco."""
     respostas: list[requests.Response] = []
 

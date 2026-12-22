@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
@@ -217,7 +217,7 @@ def parse_movimentacoes(
 
 
 @contextmanager
-def _resposta_inesperada(cnj: str) -> Iterator[None]:
+def _resposta_inesperada(cnj: str) -> Generator[None, None, None]:
     """Troca o ``PaginaInesperadaError`` pelo erro do acórdão por processo, :class:`RespostaInesperadaError`.
 
     É o erro que :meth:`EsajAcordaoScraper.baixar_acordao_por_processo`

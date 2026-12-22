@@ -15,7 +15,7 @@ from __future__ import annotations
 import errno
 import functools
 import warnings
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from typing import Any, NamedTuple
 
@@ -220,7 +220,7 @@ def sem_avisos(harness: Harness) -> Harness:
 
 
 @contextmanager
-def sem_espera_nem_aviso(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def sem_espera_nem_aviso(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
     """Sem as pausas (``time.sleep``) e com os avisos ignorados, no trecho do harness que chama o raspador."""
     monkeypatch.setattr("time.sleep", lambda *_: None)
     with warnings.catch_warnings():
