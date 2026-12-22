@@ -56,7 +56,8 @@ class TestCJSGTJRO(CJSGComum):
         assert {clean_cnj(p) for p in df["processo"]} == {"70038406720248220001"}
 
     # Filtros conferidos ao vivo contra a busca da auditoria (``marco_2025``). A classe toda faz 14 pedidos:
-    # passa de um IP parado havia horas, numa rodada só; depois de um bloqueio, esperar (``docs/_dev/integracao.md``).
+    # passa de um IP parado havia horas, numa rodada só; o firewall do TJRO bloqueia o IP por horas depois de poucos
+    # pedidos, e depois de um bloqueio o limite cai: esperar horas antes de rodar de novo, e sondar com poucos pedidos.
 
     @pytest.fixture(scope="class")
     @classmethod

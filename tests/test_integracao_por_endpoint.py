@@ -5,12 +5,18 @@ Endpoint público é o que a tabela de cobertura lista para o raspador
 registrado em ``jus.scraper()``, sem os auxiliares (``auth``, ``listar_classes``
 e afins), sem as etapas ``*_download``/``*_parse`` e sem stub. Cada um precisa
 ser chamado por algum teste ``integration`` de ``tests/<nome>/`` ou estar em
-:data:`SEM_INTEGRACAO`, com o motivo. A regra está em ``docs/_dev/integracao.md`` >
-**Estado-alvo da integração e definição de pronto**.
+:data:`SEM_INTEGRACAO`, com o motivo (a chave vale para um método, ``"tjto.cjsg_ementa"``, ou para o raspador
+inteiro, ``"jusbr"``). O teste ao vivo faz poucas requisições: uma página, filtro estreito e ``paginas`` explícito.
+As etapas ``cjsg_download`` + ``cjsg_parse`` não contam pelo método público, que tem validação e embrulho próprios.
 
 Cada filtro de seleção dos endpoints de busca também precisa de um teste ``integration`` que o passe por nome
 (``scraper.cjsg(relator=...)``) ou estar em :data:`FILTROS_SEM_INTEGRACAO`, com o motivo: o filtro que o portal
-ignora sem erro só aparece ao vivo (#1127). A regra está em ``docs/_dev/integracao.md`` > **Filtros de seleção**.
+ignora sem erro só aparece ao vivo (#1127). Filtro de seleção é o campo próprio do schema ``Input*`` de um endpoint de
+busca, fora os campos das classes compartilhadas (termo, datas, páginas, retomada) e os que não escolhem resultados
+(``_NAO_SELECAO``). Aqui conta também a etapa ``*_download``. O teste ao vivo deve contar a busca sem o filtro e com
+ele e conferir a página 1 contra a coluna do filtro, com um valor real lido do portal; a chave de
+:data:`FILTROS_SEM_INTEGRACAO` é ``"<nome>.<método>.<filtro>"`` (``"<nome>.<método>"`` vale para todos os
+filtros do endpoint).
 
 A leitura é pela árvore sintática, como em ``tests/test_codigo_morto.py``: conta
 a chamada do método por atributo (``scraper.cjsg(...)``) dentro de um teste
@@ -27,6 +33,12 @@ vale como nome de filtro em ``**{filtro: ...}`` e o ``**filtros`` que ela recolh
 conta onde ela o repassa. Não contam o nome numa docstring, a referência sem
 chamada, o teste offline e o teste desligado por ``xfail`` ou ``skip`` (na marca
 direta ou num apelido do módulo), que roda sem dar sinal de regressão.
+
+Limites: a guarda imita o pytest pela árvore, sem coletar os testes. Ficam de fora a fixture do ``tests/conftest.py`` da
+raiz, a classe-base e a função importadas de módulo que não seja ``tests/_*.py``, o método ligado guardado numa
+variável antes de passar à função, a marca dada por ``pytest.param(..., marks=...)`` ou por hook, e o filtro que vem de
+um dicionário (``**FILTROS``); o teste ao vivo escrito assim não conta, e a guarda pede a exceção. Ela confere que o
+endpoint é chamado ao vivo, não o que o teste afirma do resultado.
 """
 
 from __future__ import annotations
@@ -367,7 +379,7 @@ def test_todo_endpoint_publico_tem_integracao_ou_esta_nas_excecoes():
     assert not faltando, (
         f"endpoints sem teste `integration` em tests/<nome>/: {faltando}. Escreva o teste ao vivo "
         "(uma página, filtro estreito, `paginas` explícito) ou ponha o endpoint em SEM_INTEGRACAO, com o motivo; "
-        "ver docs/_dev/integracao.md > Estado-alvo da integração e definição de pronto."
+        "o teste ao vivo precisa chamar o método por atributo num teste `integration`."
     )
 
 
@@ -471,7 +483,7 @@ def test_todo_filtro_de_selecao_tem_integracao_ou_esta_nas_excecoes():
     assert not faltando, (
         f"filtros de seleção sem teste `integration` que os passe em tests/<nome>/: {faltando}. Escreva o teste "
         "ao vivo (conte sem e com o filtro, confira a página 1 contra a coluna) ou ponha o filtro em "
-        "FILTROS_SEM_INTEGRACAO, com o motivo; ver docs/_dev/integracao.md > Filtros de seleção."
+        "FILTROS_SEM_INTEGRACAO, com o motivo."
     )
 
 

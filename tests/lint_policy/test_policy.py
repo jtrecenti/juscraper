@@ -336,7 +336,7 @@ def test_docstring_existente_em_teste_continua_sujeita_ao_formato(repositorio):
     ('"-p", ("no:cacheprovider"\n    "tests/x.py::test_y")', False),
 ], ids=["virgula-em-duas-linhas", "virgula-na-mesma-linha", "entre-parenteses"])
 def test_concatenacao_implicita_em_lista_falha_sem_conserto(repositorio, itens, falha):
-    # O caso do #1173 (docs/_dev/lint-e-tipos.md > Concatenação implícita de strings).
+    # O caso do #1173: a vírgula esquecida entre dois argumentos juntou os dois sem erro.
     arquivo = repositorio / "tests/test_novo.py"
     codigo = f"ARGUMENTOS = [\n    {itens},\n]\n"
     arquivo.write_text(codigo, encoding="utf-8")

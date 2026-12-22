@@ -256,7 +256,7 @@ def test_o_gate_reprova_so_a_citacao_quebrada(guia: Documentos, texto: str, espe
 
 
 def test_citacao_entre_documentos_leva_so_o_nome_do_arquivo(guia: Documentos) -> None:
-    origem = guia.dev / "ci.md"
+    origem = guia.dev / "falhas.md"
     assert not problemas_do_texto("Ver `falhas.md` > **Matriz de falhas**.", origem, guia)
     assert problemas_do_texto("Ver `falhas.md` > **Outra**.", origem, guia)
     assert problemas_do_texto("Ver `sumiu.md` > **Matriz de falhas**.", origem, guia)
