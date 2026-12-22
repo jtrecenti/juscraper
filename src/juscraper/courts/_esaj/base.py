@@ -401,11 +401,16 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
             pesquisa: Termo livre buscado.
             paginas: Páginas 1-based; ``None`` baixa todas.
             diretorio: Pasta desta chamada, no lugar de :attr:`download_path`.
+                Não combina com ``retomada``.
             **kwargs: Os filtros de :meth:`cjsg`.
 
         Returns:
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjsg_parse` lê.
+
+        Raises:
+            ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos, antes de
+                qualquer pedido.
         """
         return self._cjsg_download(pesquisa, paginas, diretorio, **kwargs)
 

@@ -239,11 +239,16 @@ class EsajCjpgScraper(EsajSentencaScraper):
             pesquisa: Termo livre. Default ``""``.
             paginas: Páginas 1-based; ``None`` baixa todas.
             diretorio: Pasta desta chamada, no lugar de :attr:`download_path`.
+                Não combina com ``retomada``.
             **kwargs: Os filtros de :meth:`cjpg`.
 
         Returns:
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
+
+        Raises:
+            ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos, antes de
+                qualquer pedido.
         """
         return self._cjpg_download(pesquisa, paginas, diretorio, **kwargs)
 

@@ -42,6 +42,7 @@ from .retomada import (
     Retomada,
     baixar_com_retomada,
     e_pasta_de_retomada,
+    recusar_diretorio_com_retomada,
     tabela_da_retomada,
     tabelas_da_retomada,
 )
@@ -101,6 +102,7 @@ __all__ = [
     "paginas_unicas",
     "parse_page_number",
     "recusar_alem_do_teto",
+    "recusar_diretorio_com_retomada",
     "resolve_total_pages",
     "selecao_de_paginas",
     "tabela_da_retomada",

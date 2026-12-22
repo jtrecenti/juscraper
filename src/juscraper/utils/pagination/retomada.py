@@ -799,6 +799,16 @@ def _anotar_pasta(erro: BaseException, retomada: Retomada) -> None:
         )
 
 
+def recusar_diretorio_com_retomada(diretorio: str | Path | None, retomada: str | Path | None) -> None:
+    """Levanta ``ValueError`` quando ``diretorio`` vem com ``retomada``, que já define onde gravar.
+
+    Vale nos ``*_download`` em que ``diretorio`` é só a pasta da chamada (os HTMLs ou o JSON bruto): com
+    ``retomada``, o resultado vai para a pasta dela, e o ``diretorio`` ficaria sem nada.
+    """
+    if diretorio is not None and retomada is not None:
+        raise ValueError("Use retomada ou diretorio, não os dois: a retomada já define onde gravar.")
+
+
 def baixar_com_retomada(
     inp: BaseModel,
     *,

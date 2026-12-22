@@ -38,6 +38,7 @@ from ...utils.pagination import (
     paginas_no_intervalo,
     paginas_restantes,
     recusar_alem_do_teto,
+    recusar_diretorio_com_retomada,
     tabela_da_retomada,
 )
 from ...utils.pagination.laco import OpcoesDoLaco
@@ -305,11 +306,8 @@ class FalcaoScraper(HTTPScraper):
         Os avisos (``UserWarning``) e os demais erros são os de :meth:`listar_decisoes`.
         """
         inp = self._validar_input(pesquisa, paginas, kwargs, "FalcaoScraper.listar_decisoes_download()")
-        if inp.retomada is None:
-            return self._baixar(inp, diretorio)
-        if diretorio is not None:
-            raise ValueError("Use retomada ou diretorio, não os dois: a retomada já define onde gravar.")
-        return self._baixar(inp, None)
+        recusar_diretorio_com_retomada(diretorio, inp.retomada)
+        return self._baixar(inp, diretorio)
 
     def listar_decisoes_parse(self, diretorio: str | Path) -> pd.DataFrame:
         """Lê as páginas baixadas por :meth:`listar_decisoes_download`.

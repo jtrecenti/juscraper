@@ -1259,8 +1259,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   por isso, a anotação de retorno desses métodos `*_download` é
   `list | str`.
   Para guardar as páginas brutas, use o `diretorio` do `cjsg_download` e
-  do `cjpg_download` da família eSAJ, sem `retomada`; nos demais
-  tribunais, `diretorio` levanta `TypeError` com a dica de usar `retomada`.
+  do `cjpg_download` da família eSAJ (no TJSP, com qualquer `fonte`) ou do
+  `listar_decisoes_download` do Falcão, sem `retomada`: com os dois, eles
+  levantam `ValueError` antes de qualquer pedido, porque a `retomada` já
+  define onde gravar. Nos demais tribunais, `diretorio` levanta `TypeError`
+  com a dica de usar `retomada`.
 - **Total que mudou.** A sessão retomada pede de novo a primeira página
   pedida, só para ler o total atual. É um pedido a mais por sessão, e assim
   um total que diminuiu nunca faz a retomada pedir uma página além do fim.
@@ -1368,6 +1371,10 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `delegacia`) são gravadas à parte para cada processo, e `cpopg_parse` na
     pasta devolve todas elas. `ColetaParcialError.resultado` guarda só
     `basicos`, porque ele é sempre um DataFrame.
+  - O `diretorio` do `cpopg_download` e do `cposg_download` é a pasta dos
+    HTMLs, que a `retomada` substitui: com ela, ele levanta `ValueError`
+    antes de qualquer pedido, salvo no `cpopg_download` com
+    `download_pecas=True`, em que guarda os PDFs.
   - Com `download_pecas=True`, os PDFs vão direto para `diretorio` (no
     `cpopg_download`, para `diretorio` ou `download_path`). O `diretorio`
     que você passa faz parte da busca, resolvido para um caminho absoluto:

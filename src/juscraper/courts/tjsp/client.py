@@ -13,6 +13,7 @@ import pandas as pd
 from ...core.http import USER_AGENT_DO_JUSCRAPER, RequestPolicy
 from ...utils.pagination.retomada import (
     Retomada,
+    recusar_diretorio_com_retomada,
 )
 from .._esaj.acordao import EsajAcordaoScraper
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
@@ -307,11 +308,16 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             pesquisa: Termo livre. Default ``""``. Até 120 caracteres.
             paginas: Páginas 1-based; ``None`` baixa todas.
             diretorio: Pasta desta chamada, no lugar de :attr:`download_path`.
+                Não combina com ``retomada``.
             **kwargs: Os filtros de :meth:`cjsg`.
 
         Returns:
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjsg_parse` lê.
+
+        Raises:
+            ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos, antes de
+                qualquer pedido.
         """
         chamada = ChamadaPublica(pesquisa, paginas, diretorio, kwargs)
         return self._baixar_por_fonte(self._busca_cjsg(), chamada, self._cjsg_download)
@@ -478,11 +484,16 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             pesquisa: Termo livre. Default ``""``. Até 120 caracteres.
             paginas: Páginas 1-based; ``None`` baixa todas.
             diretorio: Pasta desta chamada, no lugar de :attr:`download_path`.
+                Não combina com ``retomada``.
             **kwargs: Os filtros de :meth:`cjpg`.
 
         Returns:
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
+
+        Raises:
+            ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos, antes de
+                qualquer pedido.
         """
         chamada = ChamadaPublica(pesquisa, paginas, diretorio, kwargs)
         return self._baixar_por_fonte(self._busca_cjpg(), chamada, self._cjpg_download)
@@ -629,6 +640,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
             method: Só ``"html"``, o default, como no :meth:`cpopg`.
             diretorio: Pasta desta chamada, no lugar de :attr:`download_path`.
+                Com ``retomada``, só junto de ``download_pecas=True``.
             baixar_movimentacoes: Como no :meth:`cpopg`. Com ``True``, baixa de
                 novo o processo que a pasta guarda sem as movimentações.
             download_pecas: Com ``True``, grava também o PDF de cada documento
@@ -654,6 +666,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 antes de qualquer pedido.
             TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
                 tabela inteira, um dicionário ou ``bytes``.
+            ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos sem
+                ``download_pecas=True``, antes de qualquer pedido.
         """
         inp = InputCPOPGDownloadTJSP.model_validate({
             "id_cnj": id_cnj, "method": method, "baixar_movimentacoes": baixar_movimentacoes,
@@ -732,6 +746,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
             method: Só ``"html"``, o default, como no :meth:`cposg`.
             diretorio: Pasta desta chamada, no lugar de :attr:`download_path`.
+                Não combina com ``retomada``.
             retomada: Como no :meth:`cposg`; cada processo vai para a pasta
                 com as linhas do :meth:`cposg`, e não em HTML.
 
@@ -748,13 +763,16 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 antes de qualquer pedido.
             TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
                 tabela inteira, um dicionário ou ``bytes``.
+            ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos, antes de
+                qualquer pedido.
         """
         inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "method": method, "retomada": retomada})
         self.method = inp.method
         if inp.retomada is not None:
+            recusar_diretorio_com_retomada(diretorio, inp.retomada)
             # Os motivos saem do índice, sem ler a tabela: no cposg, são os das linhas dela.
             motivos: dict[str, str] = {}
-            pasta = self._cposg_na_retomada(inp, str(diretorio or self.download_path), motivos)
+            pasta = self._cposg_na_retomada(inp, self.download_path, motivos)
             avisar_falhas_de_processo(
                 motivos, [], "TJSPScraper.cposg_download", "Eles saem no DataFrame de cposg_parse",
             )
