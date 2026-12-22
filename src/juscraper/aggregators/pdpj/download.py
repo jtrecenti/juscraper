@@ -18,10 +18,10 @@ import requests
 
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
 from ...core.failures import (
+    capturar_falha_do_item,
     descrever_erro,
     e_status,
     falha_vira_linha,
-    motivo_do_item,
     repetir_resolve,
 )
 from ...core.http import RequestFn
@@ -377,7 +377,6 @@ def buscar_conteudo(
     ``destino_da_falha`` (``juscraper.core.failures``). Uma resposta 200 com
     corpo vazio chega como ``""`` ou ``b""`` e não é falha.
     """
-    try:
+    with capturar_falha_do_item() as falha:
         return buscar(request_fn, cnj_limpo, id_documento, base_url=base_url), None
-    except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
-        return None, motivo_do_item(exc)
+    return None, falha.motivo

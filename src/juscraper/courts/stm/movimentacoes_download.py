@@ -28,6 +28,7 @@ from .download import BASE_URL, baixar_pagina, build_modal_params
 from .lote import (
     MOTIVO_RESPOSTA_VAZIA,
     SEGUNDA_RODADA_JA_PEDIU,
+    LoteEmDuasRodadas,
     consultar_em_duas_rodadas,
     id_do_portal_valido,
     separar_falhas_e_vazios,
@@ -96,13 +97,15 @@ def movimentacoes_download_manager(
     """
     consultas, motivos = consultar_em_duas_rodadas(
         ids,
-        lambda id_processo, _anterior: _consultar(request_fn, id_processo),
-        lambda id_processo, motivo: ConsultaDeMovimentacoes(id_processo, None, motivo),
-        sleep_time=sleep_time,
+        LoteEmDuasRodadas(
+            lambda id_processo, _anterior: _consultar(request_fn, id_processo),
+            lambda id_processo, motivo: ConsultaDeMovimentacoes(id_processo, None, motivo),
+            sleep_time=sleep_time,
+            tabela_do_item=lambda _id_processo, consulta: movimentacoes_parse_manager([consulta]),
+            descricao="STM movimentações",
+            valido=id_do_portal_valido,
+        ),
         retomada=retomada,
-        tabela_do_item=lambda _id_processo, consulta: movimentacoes_parse_manager([consulta]),
-        descricao="STM movimentações",
-        valido=id_do_portal_valido,
     )
     _avisar(ids, motivos, metodo)
     return consultas

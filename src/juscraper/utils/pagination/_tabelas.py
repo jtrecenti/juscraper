@@ -10,19 +10,18 @@ import gzip
 import json
 from collections.abc import Callable, Iterable
 from datetime import date, datetime
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-if TYPE_CHECKING:
-    import pandas as pd
+import numpy as np
+import pandas as pd
+
+from ...core.parse_utils import juntar_tabelas
 
 _MARCA = "__juscraper__"
 
 
 def _marcar(valor: object) -> object:
     """Converte um valor fora do JSON em ``{_MARCA: tipo, "v": texto}``."""
-    import numpy as np  # noqa: PLC0415 - o pacote de paginação adia o import do numpy
-    import pandas as pd  # noqa: PLC0415 - idem
-
     if valor is pd.NaT or valor is pd.NA:
         return {_MARCA: str(valor)}
     if isinstance(valor, date):
@@ -41,7 +40,6 @@ def _desmarcar(objeto: dict[str, Any]) -> object:
     tipo = objeto.get(_MARCA)
     if tipo is None:
         return objeto
-    import pandas as pd  # noqa: PLC0415 - o pacote de paginação adia o import do pandas
 
     if tipo in ("NaT", "<NA>"):
         return pd.NaT if tipo == "NaT" else pd.NA
@@ -70,8 +68,6 @@ def _ler(conteudo: bytes) -> dict[str, Any]:
 
 
 def _para_pandas(colunas: list[str], tipos: list[str], valores: list[list[Any]]) -> pd.DataFrame:
-    import pandas as pd  # noqa: PLC0415 - o pacote de paginação adia o import do pandas
-
     series = [pd.Series(coluna, dtype=tipo) for coluna, tipo in zip(valores, tipos, strict=True)]
     tabela = pd.concat(series, axis=1, ignore_index=True) if series else pd.DataFrame()
     tabela.columns = pd.Index(colunas)
@@ -100,10 +96,6 @@ def _coluna_de_datas(coluna: pd.Series) -> bool:
 
 def juntar(blocos: Iterable[bytes], vazia: Callable[[], pd.DataFrame]) -> pd.DataFrame:
     """Concatena as tabelas serializadas em ``blocos`` na ordem; devolve ``vazia()`` sem blocos."""
-    import pandas as pd  # noqa: PLC0415 - o pacote de paginação adia o import do pandas
-
-    from ...core.parse_utils import juntar_tabelas  # noqa: PLC0415 - carrega o pandas sob demanda
-
     tabelas = _grupos(blocos)
     if not tabelas:
         return vazia()

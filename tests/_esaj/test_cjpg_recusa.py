@@ -9,7 +9,6 @@ do ``cjpg``, gravados por ``capture_cjpg_sem_campo`` dos scripts de captura.
 from __future__ import annotations
 
 import pytest
-import requests
 import responses
 
 import juscraper as jus
@@ -36,6 +35,7 @@ def test_contagem_da_recusa_traz_a_mensagem_do_portal(tribunal):
 @responses.activate
 def test_download_mantem_a_recusa_sem_html_de_depuracao(tribunal, tmp_path):
     """O download não troca a recusa por ``PaginaInesperadaError`` genérico nem grava a página de depuração."""
+    raspador = jus.scraper(tribunal, download_path=str(tmp_path), sleep_time=0)
     responses.add(
         responses.GET,
         f"{BASES[tribunal]}cjpg/pesquisar.do",
@@ -44,7 +44,7 @@ def test_download_mantem_a_recusa_sem_html_de_depuracao(tribunal, tmp_path):
     )
 
     with pytest.raises(BuscaRecusadaError, match=MENSAGEM):
-        cjpg_download("", requests.Session(), BASES[tribunal], str(tmp_path), sleep_time=0, tribunal=tribunal.upper())
+        cjpg_download(raspador, raspador.INPUT_CJPG.model_construct(pesquisa=""))
 
     assert len(responses.calls) == 1
     assert not (tmp_path / "cjpg_debug").exists()

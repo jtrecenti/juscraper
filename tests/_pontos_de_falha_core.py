@@ -24,13 +24,14 @@ import requests
 from juscraper.core.exceptions import ColetaParcialError, WafChallengeError
 from juscraper.core.failures import (
     Destino,
+    LoteDeItens,
     consultar_em_lote,
     consultar_processo,
     destino_da_falha,
     linhas_de_processos,
     notas_do_erro,
 )
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote
+from juscraper.core.lote import Chamada, DownloadEmLote, baixar_em_lote
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
 from juscraper.core.waf import requisitar_com_renovacao
 from juscraper.utils.divisao_por_data import baixar_com_teto, baixar_dividindo_por_data
@@ -137,9 +138,8 @@ def _consultar_processo(exc: BaseException, _request: pytest.FixtureRequest, _mo
     def consultar(cnj: str) -> _Consulta:
         return _Consulta(*consultar_processo(buscar, cnj, tribunal="TJXX", logger=LOG))
 
-    subiu = sobe_ou(
-        exc, lambda: consultar_em_lote(["1", "2"], consultar, lambda _cnj, m: _Consulta(None, m), sleep_time=0)
-    )
+    lote = LoteDeItens(consultar, lambda _cnj, m: _Consulta(None, m), sleep_time=0)
+    subiu = sobe_ou(exc, lambda: consultar_em_lote(["1", "2"], lote))
     return subiu or (LINHA if pedidos == ["1", "2"] else ENCERRA)
 
 
@@ -188,7 +188,8 @@ def _baixar_linha(exc: BaseException, _request: pytest.FixtureRequest, _monkeypa
             raise exc
         return f"/pasta/{linha.codigo}.pdf"
 
-    subiu = sobe_ou(exc, lambda: baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), baixar, _LOTE, "Raspador.baixar"))
+    tabela = pd.DataFrame({"codigo": [1, 2]})
+    subiu = sobe_ou(exc, lambda: baixar_em_lote(tabela, baixar, _LOTE, Chamada("TJXX", "Raspador.baixar")))
     return subiu or (LINHA if pedidos == [1, 2] else ENCERRA)
 
 

@@ -12,15 +12,14 @@ import requests
 
 from ...core.download import gravar_textos
 from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
-from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj, format_cnj
-from .._esaj.falhas_processo import TabelaDoProcesso, baixar_processos
+from .._esaj.falhas_processo import NaRetomada, baixar_processos
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from .._esaj.processo import paginas_movimentacoes, processos_da_busca
 from .._esaj.tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
-    from ...utils.pagination.retomada import Retomada
+    from .client import TJSPScraper
 
 logger = logging.getLogger('juscraper.cposg_download')
 
@@ -32,24 +31,21 @@ _CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoesAjax"[^>]*>\s*</d
 _LINK_EXIBIR = re.compile(r'<div id="divExibirMovimentacoes".*?</div>', re.DOTALL)
 
 
-def cposg_download_html(  # noqa: PLR0913 - os testes de caracterização injetam a sessão (Mock), sem raspador
+def cposg_download_html(
+    raspador: TJSPScraper,
     id_cnj_list: str | list,
-    session: requests.Session,
-    u_base: str,
     download_path: str,
-    sleep_time: float = 0.5,
     *,
-    retomada: Retomada | None = None,
-    tabela_do_processo: TabelaDoProcesso | None = None,
-    intervalo: IntervaloEntrePedidos | None = None,
+    na_retomada: NaRetomada | None = None,
 ) -> dict[str, str]:
     """Downloads the HTML of one or more processes from the CPOSG.
 
-    Com ``retomada``, cada processo vai para a pasta como
-    ``tabela_do_processo``, obrigatória com ela (:func:`~juscraper.courts._esaj.falhas_processo.baixar_processos`).
+    A sessão, a raiz do eSAJ e a pausa são as de ``raspador``. Com
+    ``na_retomada``, cada processo vai para a pasta como
+    ``na_retomada.tabela_do_processo`` (:func:`~juscraper.courts._esaj.falhas_processo.baixar_processos`).
     Cada processo começa a ``sleep_time`` ou mais do fim do anterior pelo
-    ``intervalo``: o raspador passa o da instância, que separa também as
-    chamadas seguidas; ``None``, um novo, e o primeiro processo não espera.
+    ``intervalo_entre_pedidos`` do raspador, que separa também as chamadas
+    seguidas.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -68,16 +64,17 @@ def cposg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
     # leria o download_path inteiro, inclusive os arquivos do cpopg.
     Path(download_path, 'cposg').mkdir(parents=True, exist_ok=True)
 
-    # Entre um processo e o seguinte, também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
-    intervalo = intervalo or IntervaloEntrePedidos()
+    sleep_time = raspador.sleep_time
 
     def baixar(id_cnj: str) -> bool:
-        with intervalo.pedido(sleep_time):
-            return _cposg_download_html_single(id_cnj, session, u_base, download_path, sleep_time) is not None
+        # Entre um processo e o seguinte, também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
+        with raspador.intervalo_entre_pedidos.pedido(sleep_time):
+            return _cposg_download_html_single(
+                id_cnj, raspador.session, raspador.u_base, download_path, sleep_time,
+            ) is not None
 
     return baixar_processos(
-        id_cnj_list, Path(download_path, 'cposg'), baixar, logger,
-        retomada=retomada, tabela_do_processo=tabela_do_processo,
+        id_cnj_list, Path(download_path, 'cposg'), baixar, logger, na_retomada=na_retomada,
     )
 
 

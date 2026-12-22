@@ -306,8 +306,11 @@ def test_cjpg_download_usa_pasta_propria_por_chamada(tmp_path, mocker):
     congelado = mocker.patch("juscraper.courts._esaj.download.datetime")
     congelado.now.return_value.astimezone.return_value.strftime.return_value = "20261201120000"
 
-    primeira = cjpg_download("x", mocker.Mock(), f"{ESAJ}/", str(tmp_path), tribunal="TJMS")
-    segunda = cjpg_download("x", mocker.Mock(), f"{ESAJ}/", str(tmp_path), tribunal="TJMS")
+    raspador = jus.scraper("tjms", download_path=str(tmp_path))
+    raspador.session = mocker.Mock()
+    inp = raspador.INPUT_CJPG(pesquisa="x")
+    primeira = cjpg_download(raspador, inp)
+    segunda = cjpg_download(raspador, inp)
 
     assert primeira != segunda
     assert Path(primeira).parent == Path(segunda).parent == tmp_path / "cjpg"

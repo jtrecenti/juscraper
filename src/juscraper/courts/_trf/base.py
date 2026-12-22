@@ -25,6 +25,7 @@ from ...core.base import exigir_inteiro_positivo, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_RESPOSTA_INESPERADA,
+    LoteDeItens,
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
@@ -257,15 +258,17 @@ class TRFConsultaScraper(HTTPScraper):
         self._renovacoes_falhas = 0
         return consultar_em_lote(
             tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} cpopg"),
-            lambda cnj: self._consultar(cnj, pecas_dir),
-            # A renovação que falha nas peças encerra o lote numa linha lida, sem motivo.
-            lambda _cnj, motivo: _Consulta(None, motivo or MOTIVO_RESPOSTA_INESPERADA, [], []),
-            sleep_time=self.sleep_time,
-            encerrar=self._sessao_recusada_sempre,
+            LoteDeItens[str, _Consulta](
+                lambda cnj: self._consultar(cnj, pecas_dir),
+                # A renovação que falha nas peças encerra o lote numa linha lida, sem motivo.
+                lambda _cnj, motivo: _Consulta(None, motivo or MOTIVO_RESPOSTA_INESPERADA, [], []),
+                sleep_time=self.sleep_time,
+                encerrar=self._sessao_recusada_sempre,
+                tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
+                motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
+                valido=numero_de_processo_valido,
+            ),
             retomada=retomada,
-            tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
-            motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
-            valido=numero_de_processo_valido,
         )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF, cnjs: list[str], pecas_dir: str | None) -> str:

@@ -11,7 +11,8 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable, Sequence
-from typing import TypeGuard
+from dataclasses import dataclass
+from typing import Generic, TypeGuard
 
 import pandas as pd
 from tqdm.auto import tqdm
@@ -20,6 +21,7 @@ from ...core.celula import rotulo_da_celula
 from ...core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVOS_DEFINITIVOS,
+    LoteDeItens,
     _ComMotivo,
     _Consulta,
     _Item,
@@ -71,16 +73,66 @@ def _repetir(consulta: _ComMotivo) -> bool:
     return consulta.motivo is not None and consulta.motivo not in MOTIVOS_DEFINITIVOS
 
 
-def consultar_em_duas_rodadas(  # noqa: PLR0913 - o lote, os três ganchos, a pausa, a pasta e o rótulo
+@dataclass(frozen=True)
+class LoteEmDuasRodadas(Generic[_Item, _Consulta]):
+    """O que muda entre os lotes de :func:`consultar_em_duas_rodadas`: a consulta de um item e os ganchos do laço.
+
+    Attributes:
+        consultar: ``consultar(item, anterior)`` recebe ``None`` na primeira
+            rodada e, na segunda, a consulta da primeira, para decidir com as
+            duas respostas (o modal sem corpo nas duas sai ``nao_encontrado``;
+            o que veio com corpo numa delas existe).
+        falha: O resultado do item sem pedido, com o motivo: o que ``valido``
+            recusa e o que o bloqueio deixou para trás
+            (``falha`` de :class:`~juscraper.core.failures.LoteDeItens`).
+        sleep_time: Intervalo mínimo entre consultas, em segundos.
+        tabela_do_item: A tabela do item com a consulta dele, para a pasta da retomada.
+        descricao: O que o lote pede, para a barra de progresso.
+        valido: Diz se o item pode ser pedido; o recusado sai
+            ``falha(item, "entrada_invalida")``.
+    """
+
+    consultar: Callable[[_Item, _Consulta | None], _Consulta]
+    falha: Callable[[_Item, str | None], _Consulta]
+    sleep_time: float
+    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame]
+    descricao: str
+    valido: Callable[[_Item], bool]
+
+
+def _lote_da_rodada(
     itens: Sequence[_Item],
-    consultar: Callable[[_Item, _Consulta | None], _Consulta],
-    falha: Callable[[_Item, str | None], _Consulta],
+    lote: LoteEmDuasRodadas[_Item, _Consulta],
+    primeira: dict[int, _Consulta],
     *,
-    sleep_time: float,
+    guardar: bool,
+) -> LoteDeItens[int, _Consulta]:
+    """O laço comum de uma rodada, sobre as posições de ``itens``.
+
+    Na segunda rodada, ``consultar`` recebe a consulta da primeira, de ``primeira``; na primeira
+    (``guardar``), as que a segunda pede de novo (:func:`_repetir`) entram em ``primeira``.
+    """
+
+    def consultar_um(i: int) -> _Consulta:
+        consulta = lote.consultar(itens[i], primeira.get(i))
+        if guardar and _repetir(consulta):
+            primeira[i] = consulta
+        return consulta
+
+    return LoteDeItens(
+        consultar_um,
+        lambda i, motivo: lote.falha(itens[i], motivo),
+        sleep_time=lote.sleep_time,
+        valido=lambda i: lote.valido(itens[i]),
+        tabela_do_item=lambda i, consulta: lote.tabela_do_item(itens[i], consulta),
+    )
+
+
+def consultar_em_duas_rodadas(
+    itens: Sequence[_Item],
+    lote: LoteEmDuasRodadas[_Item, _Consulta],
+    *,
     retomada: Retomada | None,
-    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame],
-    descricao: str,
-    valido: Callable[[_Item], bool],
 ) -> tuple[list[_Consulta], list[str | None]]:
     """A consulta de cada item, em duas rodadas, e o motivo final de cada um, na ordem de ``itens``.
 
@@ -88,7 +140,7 @@ def consultar_em_duas_rodadas(  # noqa: PLR0913 - o lote, os três ganchos, a pa
     :data:`PAUSA_ANTES_DA_SEGUNDA_RODADA` segundos, pede de novo os que vieram
     vazios (:data:`MOTIVO_RESPOSTA_VAZIA`)
     ou falharam por motivo passageiro, e a consulta nova substitui a da
-    primeira. ``consultar(item, anterior)`` recebe ``None`` na primeira
+    primeira. ``lote.consultar(item, anterior)`` recebe ``None`` na primeira
     rodada e, na segunda, a consulta da primeira, para decidir com as duas
     respostas (o modal sem corpo nas duas sai ``nao_encontrado``; o que veio
     com corpo numa delas existe). O bloqueio do WAF
@@ -110,33 +162,21 @@ def consultar_em_duas_rodadas(  # noqa: PLR0913 - o lote, os três ganchos, a pa
     # A consulta da primeira rodada, só a dos itens que a segunda pede de novo (no lote grande, uma fração).
     primeira: dict[int, _Consulta] = {}
 
-    def lote(posicoes: Sequence[int], rodada: int) -> list[_Consulta]:
-        def consultar_um(i: int) -> _Consulta:
-            consulta = consultar(itens[i], primeira.get(i))
-            if rodada == 1 and _repetir(consulta):
-                primeira[i] = consulta
-            return consulta
-
-        return consultar_em_lote(
-            tqdm(posicoes, desc=f"{descricao} ({rodada}ª rodada)" if rodada > 1 else descricao),
-            consultar_um,
-            lambda i, motivo: falha(itens[i], motivo),
-            sleep_time=sleep_time,
-            retomada=retomada,
-            tabela_do_item=lambda i, consulta: tabela_do_item(itens[i], consulta),
-            valido=lambda i: valido(itens[i]),
-        )
+    def rodada_de(posicoes: Sequence[int], rodada: int) -> list[_Consulta]:
+        descricao = f"{lote.descricao} ({rodada}ª rodada)" if rodada > 1 else lote.descricao
+        do_laco = _lote_da_rodada(itens, lote, primeira, guardar=rodada == 1)
+        return consultar_em_lote(tqdm(posicoes, desc=descricao), do_laco, retomada=retomada)
 
     todas = range(len(itens))
-    consultas = lote(todas, 1)
+    consultas = rodada_de(todas, 1)
     if retomada is not None:
         # A pasta conta a posição na sequência pedida: a segunda rodada passa todas, e as concluídas ficam de fora.
-        return consultas, _segunda_rodada_na_pasta(consultas, len(itens), retomada, lambda: lote(todas, 2))
+        return consultas, _segunda_rodada_na_pasta(consultas, len(itens), retomada, lambda: rodada_de(todas, 2))
     bloqueado = any(c.motivo == MOTIVO_BLOQUEIO_ANTI_BOT for c in consultas)
     repetir = [] if bloqueado else [i for i, consulta in enumerate(consultas) if _repetir(consulta)]
     if repetir:
         time.sleep(PAUSA_ANTES_DA_SEGUNDA_RODADA)
-        for i, consulta in zip(repetir, lote(repetir, 2), strict=True):
+        for i, consulta in zip(repetir, rodada_de(repetir, 2), strict=True):
             consultas[i] = consulta
     return consultas, [c.motivo for c in consultas]
 

@@ -323,7 +323,7 @@ class InputCPOPGEsaj(InputCPOPGDownloadEsaj, DownloadPecasMixin):
     # Sobrescreve o validador de ``DownloadPecasMixin``, que só avisaria do ``diretorio`` sem ``download_pecas``:
     # aqui os dois andam juntos, porque o ``cpopg`` apaga ao terminar a pasta em que baixou.
     @model_validator(mode="after")
-    def _diretorio_com_download_pecas(self, info: ValidationInfo) -> Self:  # noqa: ARG002 - assinatura do validador sobrescrito
+    def _diretorio_com_download_pecas(self, _info: ValidationInfo) -> Self:
         if self.download_pecas != (self.diretorio is not None):
             raise ValueError(
                 "download_pecas=True exige diretorio, e diretorio so vale com download_pecas=True: "

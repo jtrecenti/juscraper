@@ -12,9 +12,9 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Callable
-from datetime import date
+from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 import pandas as pd
 
@@ -46,9 +46,10 @@ from .busca import (
     TIPO_MONOCRATICA,
     URL,
     BuscaNoEproc,
+    Periodo,
     corpo_da_busca,
 )
-from .coleta import ColetaNoEproc, baixar_paginas_do_eproc, dia_da_pasta
+from .coleta import ColetaNoEproc, baixar_paginas_do_eproc, dia_da_pasta, pagina_do_eproc
 from .parse import COLUNAS, TRIBUNAL, Endpoint, com_fonte, ler_pagina, tabela_do_eproc
 from .parse import ler_tabela as _ler_tabela
 from .schemas import InputCJPGEprocTJSP, InputCJSGEprocTJSP
@@ -58,6 +59,15 @@ if TYPE_CHECKING:
 
     from ....utils.pagination import Retomada
     from ..schemas import InputCJPGTJSP, InputCJSGTJSP
+
+
+class ChamadaPublica(NamedTuple):
+    """Os argumentos do ``cjpg_download`` ou do ``cjsg_download`` públicos, como chegaram."""
+
+    pesquisa: str
+    paginas: object
+    diretorio: str | Path | None
+    kwargs: dict
 
 
 SUBPASTAS = ("esaj", "eproc")
@@ -114,18 +124,18 @@ class EprocTJSPMixin(EsajSearchScraper):
         )
 
     @staticmethod
-    def _julgamento_no_eproc(inp: InputCJPGEprocTJSP | InputCJSGEprocTJSP) -> tuple[date | None, date | None]:
+    def _julgamento_no_eproc(inp: InputCJPGEprocTJSP | InputCJSGEprocTJSP) -> Periodo:
         """O intervalo pedido, com o início levado ao :data:`~.busca.PISO`: antes dele, o eproc não tem decisão."""
         inicio, fim = ler_data_usuario(inp.data_julgamento_inicio), ler_data_usuario(inp.data_julgamento_fim)
-        return (None if inicio is None else max(inicio, PISO)), fim
+        return Periodo(None if inicio is None else max(inicio, PISO), fim)
 
     def _contar_no_eproc(self, endpoint: Endpoint, inp: BaseModel) -> int:
         """O total da busca no eproc, num pedido só (o ``count_only``)."""
         entrada = self._entrada_do_eproc(endpoint, inp)
-        inicio, fim = self._julgamento_no_eproc(entrada)
-        if inicio is not None and fim is not None and fim < inicio:
+        periodo = self._julgamento_no_eproc(entrada)
+        if periodo.inicio is not None and periodo.fim is not None and periodo.fim < periodo.inicio:
             return 0
-        corpo = corpo_da_busca(self._busca_no_eproc(entrada), inicio, fim, tamanho=10)
+        corpo = corpo_da_busca(self._busca_no_eproc(entrada), periodo, tamanho=10)
         return ler_pagina(self._pedir_ao_eproc(corpo), url=URL).total
 
     def _baixar_no_eproc(
@@ -141,22 +151,24 @@ class EprocTJSPMixin(EsajSearchScraper):
         """
         entrada = self._entrada_do_eproc(endpoint, inp)
         busca = self._busca_no_eproc(entrada)
-        inicio, fim = self._julgamento_no_eproc(entrada)
+        periodo = self._julgamento_no_eproc(entrada)
         integral = entrada.paginas_normalizadas is None and entrada.auto_chunk
 
         def baixar(retomada: Retomada | None) -> list[dict]:
             if not integral:
-                if inicio is not None and fim is not None and fim < inicio:
+                if periodo.inicio is not None and periodo.fim is not None and periodo.fim < periodo.inicio:
                     return []  # o fim antes do piso: o eproc não tem decisão no intervalo
-                return baixar_paginas_do_eproc(
-                    self._pedir_ao_eproc, busca, inicio, fim, entrada.paginas_normalizadas,
-                    ler=_ler_tabela, retomada=retomada, pasta_bruta=pasta_bruta,
+                buscar = partial(
+                    pagina_do_eproc, self._pedir_ao_eproc, busca, periodo, pasta_bruta=pasta_bruta,
                 )
-            ultimo = fim or hoje()
-            if retomada is not None and fim is None:
+                return baixar_paginas_do_eproc(
+                    buscar, entrada.paginas_normalizadas, ler=_ler_tabela, retomada=retomada,
+                )
+            ultimo = periodo.fim or hoje()
+            if retomada is not None and periodo.fim is None:
                 # Sem fim, a busca vai até o dia da primeira sessão da pasta, e não até hoje.
                 ultimo = dia_da_pasta(retomada.fixar_fim(ultimo.isoformat()))
-            primeiro = inicio or PISO
+            primeiro = periodo.inicio or PISO
             if ultimo < primeiro:
                 return []
             coleta = ColetaNoEproc(self._pedir_ao_eproc, busca, primeiro, ultimo, pasta_bruta=pasta_bruta)
@@ -336,13 +348,10 @@ class EprocTJSPMixin(EsajSearchScraper):
             ),
         )
 
-    def _baixar_por_fonte(  # noqa: PLR0913 - a chamada pública e o download do eSAJ
+    def _baixar_por_fonte(
         self,
         busca: BuscaDoEsaj,
-        pesquisa: str,
-        paginas: object,
-        diretorio: str | Path | None,
-        kwargs: dict,
+        chamada: ChamadaPublica,
         do_esaj: Callable[..., str],
     ) -> str:
         """O ``*_download`` público: com ``fonte="eproc"`` ou ``"ambos"``, cada fonte na sua subpasta.
@@ -352,6 +361,7 @@ class EprocTJSPMixin(EsajSearchScraper):
         do eSAJ direto por :func:`~juscraper.courts._esaj.janelas.baixar_entrada`,
         sem passar outra vez pelo pipeline.
         """
+        pesquisa, paginas, diretorio, kwargs = chamada
         if kwargs.get("fonte", "esaj") == "esaj":
             return do_esaj(pesquisa=pesquisa, paginas=paginas, diretorio=diretorio, **kwargs)
         inp = self._entrada_por_fonte(busca.endpoint, pesquisa, paginas, kwargs)

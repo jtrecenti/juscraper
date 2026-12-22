@@ -4,11 +4,12 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Generic, TypeVar
+from typing import TYPE_CHECKING, Generic, Required, TypedDict, TypeVar, Unpack
 
 from tqdm import tqdm
 
 from ...core.avisos import avisar
+from ...core.base import conferir_opcoes
 from ...core.exceptions import ColetaParcialError
 from ...core.failures import descrever_erro, falha_propaga, repetir_resolve
 from ...core.intervalo import IntervaloEntrePedidos
@@ -165,30 +166,49 @@ def _conferir_pagina_1_fora_das_pedidas(
     conferencia.conferir_itens(1, chaves_canonicas(lidos) if retomada is not None else lidos)
 
 
-def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum com ganchos de página fixa, teto, parcial e retomada
+class OpcoesDoLaco(TypedDict, Generic[_Pagina], total=False):
+    """As opções por palavra-chave de :func:`baixar_paginas_pedidas`.
+
+    ``tribunal``, ``ler_parcial`` e ``sleep_time`` são obrigatórios; as demais têm o padrão indicado.
+    """
+
+    tribunal: Required[str]
+    ler_parcial: Required[Callable[[list[_Pagina]], pd.DataFrame]]
+    sleep_time: Required[float]
+    teto: int | None
+    pagina_1: _Pagina | None
+    mensagem_parcial: Callable[[list[int], int, Exception], str] | None
+    itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None
+    itens: str
+    retomada: Retomada | None
+    intervalo: IntervaloEntrePedidos | None
+
+
+def baixar_paginas_pedidas(
     paginas: Paginas | None,
     buscar: Callable[[int], _Pagina],
     contagem: Contagem | Callable[[_Pagina], Contagem],
-    *,
-    tribunal: str,
-    ler_parcial: Callable[[list[_Pagina]], pd.DataFrame],
-    sleep_time: float,
-    teto: int | None = None,
-    pagina_1: _Pagina | None = None,
-    mensagem_parcial: Callable[[list[int], int, Exception], str] | None = None,
-    itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None = None,
-    itens: str = "resultados",
-    retomada: Retomada | None = None,
-    intervalo: IntervaloEntrePedidos | None = None,
+    **opcoes: Unpack[OpcoesDoLaco[_Pagina]],
 ) -> list[_Pagina]:
     """Baixa as ``paginas`` (1-based) de uma busca: o laço de páginas comum dos raspadores.
 
     Com ``retomada``, grava cada página conferida no banco da pasta (como
     ``ler_parcial([pagina])``), pula as já gravadas e devolve ``[]``; sem ela,
     devolve as páginas na ordem pedida.
+
+    As opções vão por palavra-chave, as de :class:`OpcoesDoLaco`: ``tribunal``, ``ler_parcial`` e
+    ``sleep_time`` (obrigatórias), e ``teto``, ``pagina_1``, ``mensagem_parcial``, ``itens_da_pagina``, ``itens``
+    (``"resultados"``), ``retomada`` e ``intervalo``.
     """
+    conferir_opcoes("baixar_paginas_pedidas", opcoes, OpcoesDoLaco)
+    tribunal = opcoes["tribunal"]
+    ler_parcial = opcoes["ler_parcial"]
+    teto = opcoes.get("teto")
+    pagina_1 = opcoes.get("pagina_1")
+    itens_da_pagina = opcoes.get("itens_da_pagina")
+    retomada = opcoes.get("retomada")
     _recusar_argumentos(paginas, contagem, pagina_1, teto, tribunal=tribunal)
-    pedir = _espacado(buscar, _preparar_intervalo(intervalo, pagina_1), sleep_time)
+    pedir = _espacado(buscar, _preparar_intervalo(opcoes.get("intervalo"), pagina_1), opcoes["sleep_time"])
 
     gravadas: dict[int, PaginaGravada] = {} if retomada is None else retomada.gravadas()
     previstas = None if retomada is None else _previstas(retomada, paginas, teto, tribunal=tribunal)
@@ -209,16 +229,14 @@ def baixar_paginas_pedidas(  # noqa: PLR0913 - laço comum com ganchos de págin
 
     n_pags = lida.n_pags if teto is None else limitar_ao_teto(paginas, lida.n_pags, teto, tribunal=tribunal)
     validas = _paginas_validas(paginas, n_pags, previstas, tribunal=tribunal, retomada=retomada)
-    conferencia = _nova_conferencia(tribunal, lida, n_pags, itens)
+    conferencia = _nova_conferencia(tribunal, lida, n_pags, opcoes.get("itens", "resultados"))
     _registrar_gravadas(conferencia, validas, gravadas)
     _conferir_pagina_1_fora_das_pedidas(conferencia, pagina_1, validas, itens_da_pagina, retomada)
+    laco = _Laco(validas, inicial, first, pedir, conferencia, itens_da_pagina, tribunal)
     if retomada is None:
-        msg = mensagem_parcial or partial(mensagem_de_coleta_parcial, tribunal)
-        parcial = _Parcial(msg, ler_parcial, inicial, first)
-        return _executar_em_memoria(validas, inicial, first, pedir, conferencia, itens_da_pagina, parcial, tribunal)
-    _executar_na_retomada(
-        validas, gravadas, inicial, first, pedir, conferencia, itens_da_pagina, retomada, ler_parcial, tribunal
-    )
+        msg = opcoes.get("mensagem_parcial") or partial(mensagem_de_coleta_parcial, tribunal)
+        return _executar_em_memoria(laco, _Parcial(msg, ler_parcial, inicial, first))
+    _executar_na_retomada(laco, gravadas, retomada, ler_parcial)
     return []
 
 
@@ -237,28 +255,33 @@ def paginas_restantes(
     yield from tqdm(restantes, desc=descricao, total=len(validas), initial=feitas, disable=descricao is None)
 
 
-def _executar_em_memoria(  # noqa: PLR0913 - núcleo do laço em memória
-    validas: list[int],
-    inicial: int,
-    first: _Pagina,
-    pedir: Callable[[int], _Pagina],
-    conferencia: ConferenciaDePaginas,
-    itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None,
-    parcial: _Parcial[_Pagina],
-    tribunal: str,
-) -> list[_Pagina]:
+@dataclass(frozen=True)
+class _Laco(Generic[_Pagina]):
+    """O que o laço de :func:`baixar_paginas_pedidas` percorre: as páginas válidas e como pedir e conferir cada uma."""
+
+    validas: list[int]
+    inicial: int
+    first: _Pagina
+    pedir: Callable[[int], _Pagina]
+    conferencia: ConferenciaDePaginas
+    itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None
+    tribunal: str
+
+
+def _executar_em_memoria(laco: _Laco[_Pagina], parcial: _Parcial[_Pagina]) -> list[_Pagina]:
+    validas, inicial, itens_da_pagina = laco.validas, laco.inicial, laco.itens_da_pagina
     if inicial in validas and itens_da_pagina is not None:
-        conferencia.conferir_itens(inicial, itens_da_pagina(first))
+        laco.conferencia.conferir_itens(inicial, itens_da_pagina(laco.first))
     resultados: list[_Pagina] = []
-    barra = tqdm(validas, desc=f"Baixando páginas {tribunal}", disable=len(validas) <= 1)
+    barra = tqdm(validas, desc=f"Baixando páginas {laco.tribunal}", disable=len(validas) <= 1)
     for posicao, pagina in enumerate(barra):
         if pagina == inicial:
-            resultados.append(first)
+            resultados.append(laco.first)
             continue
         try:
-            conteudo = pedir(pagina)
+            conteudo = laco.pedir(pagina)
             if itens_da_pagina is not None:
-                conferencia.conferir_itens(pagina, itens_da_pagina(conteudo))
+                laco.conferencia.conferir_itens(pagina, itens_da_pagina(conteudo))
         except Exception as exc:
             parcial.levantar(resultados, validas[posicao:], exc)
             raise
@@ -266,25 +289,23 @@ def _executar_em_memoria(  # noqa: PLR0913 - núcleo do laço em memória
     return resultados
 
 
-def _executar_na_retomada(  # noqa: PLR0913 - núcleo do laço na retomada
-    validas: list[int],
+def _executar_na_retomada(
+    laco: _Laco[_Pagina],
     gravadas: dict[int, PaginaGravada],
-    inicial: int,
-    first: _Pagina,
-    pedir: Callable[[int], _Pagina],
-    conferencia: ConferenciaDePaginas,
-    itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None,
     retomada: Retomada,
     ler_parcial: Callable[[list[_Pagina]], pd.DataFrame],
-    tribunal: str,
 ) -> None:
-    faltam = [pagina for pagina in validas if pagina not in gravadas]
-    for pagina in tqdm(faltam, desc=f"Baixando páginas {tribunal}", disable=len(faltam) <= 1):
-        conteudo = first if pagina == inicial else _pedir_com_retomada(pedir, pagina, retomada, ler_parcial)
+    itens_da_pagina = laco.itens_da_pagina
+    faltam = [pagina for pagina in laco.validas if pagina not in gravadas]
+    for pagina in tqdm(faltam, desc=f"Baixando páginas {laco.tribunal}", disable=len(faltam) <= 1):
+        if pagina == laco.inicial:
+            conteudo = laco.first
+        else:
+            conteudo = _pedir_com_retomada(laco.pedir, pagina, retomada, ler_parcial)
         try:
             lidos = None if itens_da_pagina is None else chaves_canonicas(itens_da_pagina(conteudo))
             if itens_da_pagina is not None:
-                conferencia.conferir_itens(pagina, lidos)
+                laco.conferencia.conferir_itens(pagina, lidos)
             retomada.gravar(pagina, ler_parcial([conteudo]), lidos)
         except Exception as exc:
             retomada.levantar_parcial(exc, lambda: ler_parcial([]))
