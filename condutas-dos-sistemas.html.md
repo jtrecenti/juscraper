@@ -188,7 +188,7 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 **O que os sistemas fazem.**
 
-- **TJGO.** Desde 12/11/2026, a busca sem a verificação anti-robô devolve o formulário sem resultados. A página é idêntica à de uma busca que de fato não encontrou nada. A verificação pede o clique de uma pessoa, e por isso o juscraper deixou de cobrir o TJGO em dezembro de 2026.
+- **TJGO.** Desde 12/11/2026, a busca sem a verificação anti-robô devolve o formulário sem resultados. A página é idêntica à de uma busca que de fato não encontrou nada. Num navegador controlado por programa, a verificação pede o clique de uma pessoa, e por isso o juscraper deixou de cobrir o TJGO em dezembro de 2026. Em 22/12/2026, a verificação passou sem clique num Chrome comum, mas cada termo novo pede uma verificação nova (só as páginas seguintes do mesmo termo vêm sem ela).
 - **TJAP.** Responde com sucesso e o texto “A verificação de segurança falhou”, sem a lista de decisões. A verificação pede o clique de uma pessoa, e por isso o juscraper deixou de cobrir o TJAP em dezembro de 2026.
 - **TJTO.** Depois de cerca de 7 buscas seguidas, o firewall (o filtro de acesso que protege o site) responde com uma página vazia.
 - **STM e TJSC.** Servem a página de bloqueio (“Request Rejected” no STM; “Verificação de segurança”, com CAPTCHA, no TJSC) com sinal de sucesso. O caso do TJSC é de 30/11/2026, numa consulta sem identificação de navegador.

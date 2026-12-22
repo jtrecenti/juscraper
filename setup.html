@@ -558,11 +558,199 @@ a data da verificação. Os bloqueios entregues como resposta de sucesso, que
 parecem uma busca sem resultados, estão explicados para quem não programa em
 <a class="reference internal" href="condutas-dos-sistemas.html#bloqueio-captcha-e-erro-com-cara-de-nenhum-resultado"><span class="std std-ref">O que os sistemas dos tribunais fazem sem avisar</span></a>.</p>
 <p>Muitos desses portais usam o <a class="reference external" href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a>,
-um tipo de CAPTCHA. Nesses portais, ele mostra a caixa “Confirme que é humano”
-e espera o clique de uma pessoa; só depois gera o token (um código de
-liberação) que o servidor do tribunal confere antes de fazer a busca. O
-juscraper não resolve CAPTCHAs interativos (os que pedem a ação de uma pessoa)
-nem usa serviços pagos que resolvem CAPTCHAs.</p>
+um tipo de CAPTCHA. Antes de gerar o token (um código de liberação que o
+servidor do tribunal confere antes de fazer a busca), ele examina o navegador.
+Se confia nele, entrega o token sem pedir nada; se não confia, mostra a caixa
+“Confirme que é humano” e espera o clique de uma pessoa. O juscraper não
+resolve CAPTCHAs interativos (os que pedem a ação de uma pessoa) nem usa
+serviços pagos que resolvem CAPTCHAs.</p>
+<section id="captchas-por-fonte">
+<h3>CAPTCHAs por fonte<a class="headerlink" href="#captchas-por-fonte" title="Link para este cabeçalho">¶</a></h3>
+<p>A tabela resume o CAPTCHA de cada fonte, em dezembro de 2026. “Conferido”
+quer dizer que o servidor do tribunal recusa a busca sem um token válido; um
+CAPTCHA que o servidor não confere é só enfeite, e o juscraper o ignora. A
+última coluna traz o teste de 22 de dezembro de 2026 num Chrome comum, que a
+seção seguinte explica.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Fonte</p></th>
+<th class="head"><p>Onde</p></th>
+<th class="head"><p>CAPTCHA</p></th>
+<th class="head"><p>O que o portal pede</p></th>
+<th class="head"><p>Situação no juscraper</p></th>
+<th class="head"><p>Chrome comum (22/12/2026)</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TSE e TREs</p></td>
+<td><p>busca de jurisprudência</p></td>
+<td><p>hCaptcha invisível, conferido</p></td>
+<td><p>um token novo a cada busca</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> não implementado; inteiro teor e listas funcionam</p></td>
+<td><p>token sem desafio em 0,3 s</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJGO</p></td>
+<td><p>busca de jurisprudência</p></td>
+<td><p>Cloudflare Turnstile, conferido</p></td>
+<td><p>um token a cada termo buscado; as páginas seguintes do mesmo termo vêm sem token</p></td>
+<td><p>raspador retirado</p></td>
+<td><p>token sem clique em uns 2 s</p></td>
+</tr>
+<tr class="row-even"><td><p>TJMA</p></td>
+<td><p>busca de jurisprudência</p></td>
+<td><p>CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos</p></td>
+<td><p>os dois a cada busca</p></td>
+<td><p>raspador retirado</p></td>
+<td><p>reCAPTCHA sem desafio em 1,1 s; o <code class="docutils literal notranslate"><span class="pre">txtcaptcha</span></code> errou as 9 leituras do de texto</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido</p></td>
+<td><p>um token a cada busca</p></td>
+<td><p>sem <code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada</p></td>
+</tr>
+<tr class="row-even"><td><p>TJAP</p></td>
+<td><p>busca de jurisprudência</p></td>
+<td><p>Cloudflare Turnstile, conferido</p></td>
+<td><p>um token a cada busca</p></td>
+<td><p>raspador retirado</p></td>
+<td><p>pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSE</p></td>
+<td><p>busca de jurisprudência</p></td>
+<td><p>Cloudflare Turnstile, conferido</p></td>
+<td><p>um token a cada busca</p></td>
+<td><p>raspador retirado</p></td>
+<td><p>como no TJAP</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF2</p></td>
+<td><p>consulta processual (eproc)</p></td>
+<td><p>Cloudflare Turnstile, conferido</p></td>
+<td><p>um token a cada busca</p></td>
+<td><p>raspador retirado</p></td>
+<td><p>como no TJAP</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRF4</p></td>
+<td><p>consulta processual unificada</p></td>
+<td><p>Cloudflare Turnstile, conferido</p></td>
+<td><p>um token a cada busca</p></td>
+<td><p>raspador retirado</p></td>
+<td><p>não testado: o portal respondia erro do servidor (HTTP 500)</p></td>
+</tr>
+<tr class="row-even"><td><p>TJBA</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code> (PJe de 1º grau)</p></td>
+<td><p>Tencent Captcha, de arrastar a peça de um quebra-cabeça, conferido</p></td>
+<td><p>um arrasto a cada busca</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code> não implementado</p></td>
+<td><p>o quebra-cabeça aparece; o arrasto de uma pessoa passa e vale para aquela busca só</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJAC e TJAM</p></td>
+<td><p>acórdão pelo código (<code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code>)</p></td>
+<td><p>Google reCAPTCHA v2 com a caixa “Não sou um robô”</p></td>
+<td><p>uma validação libera 20 documentos no TJAC e 10 no TJAM</p></td>
+<td><p>contornado: o acórdão vem pela movimentação do processo</p></td>
+<td><p>a caixa aparece</p></td>
+</tr>
+<tr class="row-even"><td><p>TJMG</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e, em parte do dia, <code class="docutils literal notranslate"><span class="pre">cposg</span></code></p></td>
+<td><p>imagem com 5 dígitos</p></td>
+<td><p>a cada sessão</p></td>
+<td><p>resolvido pelo extra <code class="docutils literal notranslate"><span class="pre">captcha</span></code></p></td>
+<td><p>não se aplica</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRF6</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>imagem com texto</p></td>
+<td><p>a cada consulta</p></td>
+<td><p>resolvido pelo extra <code class="docutils literal notranslate"><span class="pre">captcha</span></code></p></td>
+<td><p>não se aplica</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRJ e TRF5</p></td>
+<td><p>busca</p></td>
+<td><p>Google reCAPTCHA que o servidor não confere</p></td>
+<td><p>nada</p></td>
+<td><p>funciona</p></td>
+<td><p>não se aplica</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Google reCAPTCHA desligado no servidor</p></td>
+<td><p>nada</p></td>
+<td><p>funciona</p></td>
+<td><p>não se aplica</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Alguns portais bloqueiam o acesso automatizado sem CAPTCHA, com filtros que
+examinam o pedido. O juscraper passa por eles assim:</p>
+<ul class="simple">
+<li><p><strong>AWS WAF (STF e TJPE):</strong> o extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> abre um navegador que resolve o
+desafio em JavaScript sem a ação de uma pessoa. No TJTO, o bloqueio some
+sozinho depois de uns 10 minutos.</p></li>
+<li><p><strong>Akamai (TRF3) e Cloudflare (<code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TRF1):</strong> o extra <code class="docutils literal notranslate"><span class="pre">tls</span></code> faz a conexão
+se apresentar como a de um navegador.</p></li>
+<li><p><strong>F5 (TJRO e TRF6):</strong> passam com os cabeçalhos que um navegador manda.</p></li>
+<li><p><strong>STM:</strong> o filtro só barra endereços IP de fora do Brasil (ver abaixo).</p></li>
+</ul>
+</section>
+<section id="captcha-num-chrome-comum">
+<h3>CAPTCHA num Chrome comum<a class="headerlink" href="#captcha-num-chrome-comum" title="Link para este cabeçalho">¶</a></h3>
+<p>Em 10 de dezembro de 2026, todos os CAPTCHAs conferidos da tabela desafiaram um
+navegador aberto pelo Playwright (a biblioteca que controla navegadores por
+programa). Em 22 de dezembro de 2026, o teste foi repetido num Chrome aberto
+como o <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code> do JusBR e do PDPJ o abre: o Chrome instalado no
+computador, com janela, com um perfil temporário e sem as marcas que denunciam
+a automação. O programa só se liga a ele para ler a página. Em todos os casos
+abaixo, o token obtido no Chrome funcionou também num pedido feito fora do
+navegador, e nenhum token serviu para uma segunda busca.</p>
+<p>Quatro CAPTCHAs entregaram o token sem desafio nenhum:</p>
+<ul class="simple">
+<li><p><strong>TSE:</strong> o token chegou em 0,3 s. Foram 30 buscas seguidas, uma por segundo,
+todas com resultado. A busca nos TREs funcionou do mesmo jeito, também com o
+filtro de um TRE só.</p></li>
+<li><p><strong>TJGO:</strong> o token chegou em uns 2 s, e um novo, em 2,6 s. Cada termo novo
+pede um token novo, mas as páginas seguintes do mesmo termo vêm sem token.
+Foram 10 buscas seguidas, todas com resultado.</p></li>
+<li><p><strong>TJMS:</strong> o reCAPTCHA v3 da consulta de processos de 1º grau entrega o
+token sozinho. Seis buscas com 8 s entre elas deram certo; dez buscas em
+rajada foram todas recusadas, porque a nota que o reCAPTCHA dá ao navegador
+cai com a pressa.</p></li>
+<li><p><strong>TJMA:</strong> o reCAPTCHA entregou o token em 1,1 s, sem o desafio de imagens
+que mostrou em 10 de dezembro. Mas o portal também confere um CAPTCHA de
+texto, e o leitor de imagens do extra <code class="docutils literal notranslate"><span class="pre">captcha</span></code> (o <code class="docutils literal notranslate"><span class="pre">txtcaptcha</span></code>) errou as 9
+leituras que fez. Logo depois do primeiro teste, o portal respondeu “Acesso
+Negado” ao endereço IP por menos de uma hora.</p></li>
+</ul>
+<p>Em três portais com o Turnstile (TJAP, TJSE e TRF2), a caixa “Confirme que é
+humano” apareceu mesmo nesse Chrome. Quando o programa já estava ligado ao
+Chrome, a Cloudflare recusou o clique de uma pessoa (“Falha na verificação”).
+Quando o programa só se ligou depois do clique, a verificação passou, e o token
+trouxe resultados. Nos três, cada busca nova pediu outro clique. No TJBA, o
+quebra-cabeça de arrastar também apareceu, e o arrasto de uma pessoa valeu
+para aquela busca só.</p>
+<p>Esse caminho abre a possibilidade de voltar a coletar o TSE, os TREs, o TJGO e
+o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJMS, com o navegador usado só para obter o token que o portal
+entrega sem desafio. Nos portais que pedem um clique ou um arrasto a cada
+busca, ele serviria só para poucas buscas, com uma pessoa ao lado. Os
+raspadores ainda não fazem nada disso. Antes de contar com esse caminho,
+considere que:</p>
+<ul class="simple">
+<li><p><strong>Precisa de janela.</strong> Como o <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code>, só funciona num computador
+com o Chrome (ou o Chromium, ou o Edge) instalado e uma tela. Não roda no
+Google Colab nem em CI.</p></li>
+<li><p><strong>O CAPTCHA decide a cada vez.</strong> O resultado depende do navegador, do
+endereço IP e do volume de pedidos, e pode mudar sem aviso. O teste foi feito
+numa conexão residencial no Brasil.</p></li>
+<li><p><strong>O juscraper não resolve CAPTCHA interativo.</strong> Quando o portal mostra a
+caixa de clique, o quebra-cabeça ou o desafio de imagens, a coleta para.
+Nenhum serviço pago de resolução de CAPTCHA entra no pacote.</p></li>
+<li><p><strong>Não traz dependência nova.</strong> O navegador é o Chrome da máquina, ligado
+pelo Playwright do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code>, o mesmo do <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code>.</p></li>
+</ul>
+</section>
 <section id="tjap">
 <h3>TJAP<a class="headerlink" href="#tjap" title="Link para este cabeçalho">¶</a></h3>
 <p>A <a class="reference external" href="https://tucujuris.tjap.jus.br/pages/consultar-jurisprudencia/consultar-jurisprudencia.html">busca de jurisprudência do TJAP</a>
@@ -572,7 +760,9 @@ conferido pelo servidor. Sem ele, a API responde a toda busca com
 <code class="docutils literal notranslate"><span class="pre">&quot;A</span> <span class="pre">verificação</span> <span class="pre">de</span> <span class="pre">segurança</span> <span class="pre">falhou&quot;</span></code> (HTTP 200, o código de sucesso). O desafio
 pede o clique de uma pessoa (“Confirme que é humano”), e um navegador controlado
 por programa também não recebeu o token (verificado de novo em 10 de dezembro
-de 2026). O juscraper não resolve CAPTCHAs interativos nem usa serviços pagos
+de 2026). Num Chrome comum, a caixa também aparece, e cada busca pede um clique
+novo (22 de dezembro de 2026; ver
+<a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>). O juscraper não resolve CAPTCHAs interativos nem usa serviços pagos
 de resolução de CAPTCHA, por isso o raspador do TJAP foi retirado:
 <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjap&quot;)</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com esta explicação. O diagnóstico
 completo, com um script que reproduz o problema, está em
@@ -583,15 +773,17 @@ veja também a <a class="reference external" href="https://github.com/jtrecenti/
 <h3>TJGO<a class="headerlink" href="#tjgo" title="Link para este cabeçalho">¶</a></h3>
 <p>Desde 12 de novembro de 2026 (Projudi 3.194.1), a
 <a class="reference external" href="https://projudi.tjgo.jus.br/ConsultaJurisprudencia">busca de jurisprudência do TJGO</a>
-só traz resultados numa sessão que passou por um desafio do
+exige um token do
 <a class="reference external" href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a>,
-conferido pelo servidor. Sem isso, o portal responde a toda busca com uma
+conferido pelo servidor, a cada termo buscado; as páginas seguintes do mesmo
+termo vêm sem token novo. Sem o token, o portal responde a toda busca com uma
 página vazia (HTTP 200), idêntica à de uma busca que de fato não encontrou
-nada. O desafio pede o clique de uma pessoa, e a Cloudflare recusa o clique
-feito num navegador controlado por programa (verificado de novo em 10 de
-dezembro de 2026). O juscraper não resolve CAPTCHAs interativos nem usa
-serviços pagos de resolução de CAPTCHA, por isso o raspador do TJGO foi
-retirado: <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjgo&quot;)</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com esta explicação. O
+nada. Num navegador controlado por programa, o desafio pede o clique de uma
+pessoa, e a Cloudflare recusa esse clique (verificado de novo em 10 de
+dezembro de 2026). Num Chrome comum, o token sai sem clique (ver
+<a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>), mas o raspador ainda
+não usa esse caminho: <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjgo&quot;)</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com esta
+explicação. O
 diagnóstico completo está em
 <a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md"><code class="docutils literal notranslate"><span class="pre">docs/captcha/tjgo_captcha.md</span></code></a>;
 veja também a <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/436">issue #436</a>.</p>
@@ -599,9 +791,14 @@ veja também a <a class="reference external" href="https://github.com/jtrecenti/
 <section id="tse">
 <h3>TSE<a class="headerlink" href="#tse" title="Link para este cabeçalho">¶</a></h3>
 <p>A busca do <a class="reference external" href="https://jurisprudencia.tse.jus.br/">portal de jurisprudência do TSE</a>
-exige um token de CAPTCHA conferido pelo servidor. O raspador faz pedidos HTTP
-simples, sem navegador, e não consegue gerar esse token; sem ele, a API responde
-<code class="docutils literal notranslate"><span class="pre">&quot;Falha</span> <span class="pre">na</span> <span class="pre">verificação</span> <span class="pre">antirrobô.&quot;</span></code> (verificado em 16 de novembro de 2026).</p>
+exige um token do hCaptcha (um CAPTCHA invisível) conferido pelo servidor, um
+token novo a cada busca. O raspador faz pedidos HTTP simples, sem navegador, e
+não consegue gerar esse token; sem ele, ou com um token já usado, a API
+responde <code class="docutils literal notranslate"><span class="pre">&quot;Falha</span> <span class="pre">na</span> <span class="pre">verificação</span> <span class="pre">antirrobô.&quot;</span></code> (verificado em 22 de dezembro de
+2026). Num Chrome comum, o token sai sem desafio e funciona também num pedido
+feito fora do navegador (ver
+<a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>), mas o raspador ainda
+não usa esse caminho.</p>
 <p>O raspador cobre o que o portal entrega sem CAPTCHA:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor(codigo_decisao)</span></code>, que baixa o PDF de uma decisão a partir
@@ -612,7 +809,8 @@ códigos;</p></li>
 <code class="docutils literal notranslate"><span class="pre">listar_relatores</span></code>, <code class="docutils literal notranslate"><span class="pre">listar_eleicoes</span></code> e <code class="docutils literal notranslate"><span class="pre">listar_normas</span></code>).</p></li>
 </ul>
 <p>O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA na
-busca. O inteiro teor de uma decisão de TRE também se baixa pelo código, e as
+busca, que traz os 27 TREs juntos e aceita filtrar um deles. O inteiro teor de
+uma decisão de TRE também se baixa pelo código, e as
 listas de opções aceitam <code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tre-sp&quot;</span></code> (ou <code class="docutils literal notranslate"><span class="pre">&quot;tres&quot;</span></code>, para os 27 juntos).
 O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> levanta <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> com esta explicação. Veja a
 <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/378">issue #378</a>.</p>
@@ -626,7 +824,9 @@ conferido pelo servidor. Sem ele, o portal responde a toda busca com
 <code class="docutils literal notranslate"><span class="pre">&quot;Captcha</span> <span class="pre">inválido&quot;</span></code> (HTTP 200), e não há outro caminho público de busca. O
 desafio pede o clique de uma pessoa (“Confirme que é humano”) mesmo num Chrome
 com janela controlado por programa, então um navegador também não o
-resolveria (verificado de novo em 10 de dezembro de 2026). O juscraper não usa
+resolveria (verificado de novo em 10 de dezembro de 2026). Num Chrome comum, a
+caixa também aparece, e cada busca pede um clique novo (22 de dezembro de
+2026). O juscraper não usa
 serviços pagos de resolução de CAPTCHA. <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjse&quot;)</span></code> levanta
 <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com esta explicação. O diagnóstico completo, com um script que
 reproduz o problema, está em
@@ -639,8 +839,10 @@ veja também a <a class="reference external" href="https://github.com/jtrecenti/
 (Jurisconsult, com a API em <code class="docutils literal notranslate"><span class="pre">apijuris.tjma.jus.br</span></code>) exige dois CAPTCHAs,
 ambos conferidos pelo servidor: um CAPTCHA de texto e um token do Google
 reCAPTCHA v2. Sem o token, a API responde <code class="docutils literal notranslate"><span class="pre">{&quot;error&quot;:</span> <span class="pre">&quot;captcha_not_provided&quot;}</span></code>.
-O reCAPTCHA mostra um desafio de imagens mesmo num navegador controlado por
-programa (verificado de novo em 10 de dezembro de 2026). <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjma&quot;)</span></code>
+O reCAPTCHA mostra um desafio de imagens num navegador controlado por
+programa (verificado de novo em 10 de dezembro de 2026). Num Chrome comum, ele
+entregou o token sem desafio, mas o <code class="docutils literal notranslate"><span class="pre">txtcaptcha</span></code> errou as 9 leituras que fez
+do CAPTCHA de texto (22 de dezembro de 2026). <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjma&quot;)</span></code>
 levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com esta explicação. O diagnóstico completo está em
 <a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjma_captcha.md"><code class="docutils literal notranslate"><span class="pre">docs/captcha/tjma_captcha.md</span></code></a>;
 veja também a <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/375">issue #375</a>.</p>
@@ -653,7 +855,8 @@ da JFRJ e da JFES) exige um token do
 conferido pelo servidor. Sem um token válido, o portal responde “Código da
 imagem (captcha) incorreto.”. O desafio pede o clique de uma pessoa mesmo num
 navegador controlado por programa (verificado de novo em 10 de dezembro de
-2026). <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;trf2&quot;)</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com esta explicação. O
+2026) e num Chrome comum, a cada busca (22 de dezembro de 2026).
+<code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;trf2&quot;)</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com esta explicação. O
 diagnóstico completo está em
 <a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/trf2_captcha.md"><code class="docutils literal notranslate"><span class="pre">docs/captcha/trf2_captcha.md</span></code></a>;
 veja também a <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/373">issue #373</a>.</p>
@@ -666,8 +869,9 @@ exige um token do
 <a class="reference external" href="https://www.cloudflare.com/products/turnstile/">Cloudflare Turnstile</a>,
 conferido pelo servidor. Com um token inválido, o portal responde “Captcha
 inválido.”. O desafio pede o clique de uma pessoa mesmo num navegador
-controlado por programa (verificado de novo em 10 de dezembro de 2026).
-<code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;trf4&quot;)</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com esta explicação. O diagnóstico
+controlado por programa (verificado de novo em 10 de dezembro de 2026). Em
+22 de dezembro de 2026, a consulta unificada respondia erro do servidor
+(HTTP 500) em todos os endereços. <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;trf4&quot;)</span></code> levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com esta explicação. O diagnóstico
 completo está em
 <a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/trf4_captcha.md"><code class="docutils literal notranslate"><span class="pre">docs/captcha/trf4_captcha.md</span></code></a>;
 veja também a <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/374">issue #374</a>.</p>
@@ -677,7 +881,9 @@ veja também a <a class="reference external" href="https://github.com/jtrecenti/
 <p>A consulta pública de processos de primeiro grau do PJe do TJBA
 (<code class="docutils literal notranslate"><span class="pre">pje1g-consulta.tjba.jus.br</span></code>) exige um CAPTCHA da Tencent, conferido pelo
 servidor, que pede a uma pessoa que arraste uma peça de quebra-cabeça
-(verificado de novo em 10 de dezembro de 2026). O <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJBA levanta
+(verificado de novo em 10 de dezembro de 2026). Num Chrome comum, o
+quebra-cabeça também aparece, e o arrasto de uma pessoa vale para uma busca
+só (22 de dezembro de 2026). O <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJBA levanta
 <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> com esta explicação; o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> não é afetado. Veja a
 <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/370">issue #370</a>.</p>
 </section>
@@ -765,6 +971,8 @@ segundo grau, que não fica atrás desse WAF.</p>
 <li><a class="reference internal" href="#extras-opcionais">Extras opcionais</a></li>
 <li><a class="reference internal" href="#login-no-jusbr-e-no-pdpj">Login no JusBR e no PDPJ</a></li>
 <li><a class="reference internal" href="#portais-bloqueados">Portais bloqueados</a><ul>
+<li><a class="reference internal" href="#captchas-por-fonte">CAPTCHAs por fonte</a></li>
+<li><a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a></li>
 <li><a class="reference internal" href="#tjap">TJAP</a></li>
 <li><a class="reference internal" href="#tjgo">TJGO</a></li>
 <li><a class="reference internal" href="#tse">TSE</a></li>
