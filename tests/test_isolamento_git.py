@@ -15,7 +15,7 @@ def test_gates_nao_gravam_no_repositorio_do_ambiente(tmp_path):
 
     resultado = subprocess.run(
         [sys.executable, "-m", "pytest", "-p", "no:cacheprovider",
-         "tests/lint_policy/test_policy.py::test_codigo_antigo_passa_com_a_dispensa_existente"],
+         "tests/complexity_gate/test_gate.py::test_arquivo_novo_no_indice_entra"],
         cwd=RAIZ, env=ambiente, capture_output=True, encoding="utf-8", check=False,
     )
 

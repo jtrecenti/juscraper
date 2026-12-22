@@ -25,7 +25,7 @@ def _documento(colecao: str, **campos) -> dict:
 def _resposta(status: int, corpo: bytes = b"", **headers) -> requests.Response:
     resp = requests.Response()
     resp.status_code = status
-    resp._content = corpo
+    resp._content = corpo  # noqa: SLF001 - resposta montada à mão
     resp.headers.update(headers)
     resp.url = "https://jurisprudencia.jt.jus.br/x"
     return resp
@@ -47,13 +47,15 @@ def test_parse_documentos_renomeia_processo_e_datas():
     d = docs[0]
     assert "numeroProcesso" not in d  # renomeado
     assert d["processo"]
-    assert "dataJulgamento" not in d and "data_julgamento" in d
-    assert "dataJuntada" not in d and "data_juntada" in d
+    assert "dataJulgamento" not in d
+    assert "data_julgamento" in d
+    assert "dataJuntada" not in d
+    assert "data_juntada" in d
     assert d["colecao"] == "acordaos"
 
 
 @pytest.mark.parametrize(
-    "campos,esperado",
+    ("campos", "esperado"),
     [
         ({"tribunal": "TST", "tipo": "SUMULA", "numero": "392", "id": 1}, "TST-SUM-392"),
         (
@@ -143,7 +145,7 @@ def test_relator_preenchido_nos_samples_de_juiz_singular(colecao):
 
 
 @pytest.mark.parametrize(
-    "colecao,campos,classe,sigla",
+    ("colecao", "campos", "classe", "sigla"),
     [
         ("acordaos", {"classeProcesso": "Recurso Ordinário Trabalhista", "siglaClasseProcesso": "ROT"},
          "Recurso Ordinário Trabalhista", "ROT"),
@@ -198,13 +200,13 @@ def test_campos_highlight_nao_entram_na_saida(colecao):
 
 
 @pytest.mark.parametrize(
-    "total,tamanho,esperado",
+    ("total", "tamanho", "esperado"),
     [(0, 10, 1), (5, 10, 1), (10, 10, 1), (11, 10, 2), (95, 10, 10),
      (200, 10, 20), (201, 10, 20), (999999, 10, 20), (999999, 5, 40)],
 )
 def test_total_paginas_respeita_o_alcance(total, tamanho, esperado):
     # o backend entrega os 200 primeiros documentos ao usuário não autenticado
-    assert FalcaoScraper._total_paginas(total, tamanho) == esperado
+    assert FalcaoScraper._total_paginas(total, tamanho) == esperado  # noqa: SLF001 - a matriz confere o cálculo interno do teto
 
 
 def test_verificar_resposta_waf_cloudfront_vira_bot_challenge():
@@ -285,7 +287,7 @@ def test_verificar_resposta_le_o_corpo_do_400_uma_vez_so(mocker):
 
 
 @pytest.mark.parametrize(
-    "status,headers,corpo",
+    ("status", "headers", "corpo"),
     [
         (200, {}, b""),
         # 400 sem JSON, ou JSON sem as mensagens do backend: segue para o ``raise_for_status``.
@@ -309,7 +311,7 @@ def test_verificar_resposta_deixa_passar_o_resto(status, headers, corpo):
 
 
 @pytest.mark.parametrize(
-    "campos,esperado",
+    ("campos", "esperado"),
     [
         # Sem tribunal, a chave usa "?".
         ({"tipo": "SUMULA", "numero": "1", "id": 5}, "?-SUM-1"),

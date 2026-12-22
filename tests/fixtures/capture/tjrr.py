@@ -125,7 +125,7 @@ def main() -> None:
     seen_files: set[str] = set()
     counters: dict[str, int] = {}
 
-    def hook(resp, *args, **kwargs):
+    def hook(resp, *_args, **_kwargs):
         scenario = state.get("scenario")
         if scenario is None:
             return resp

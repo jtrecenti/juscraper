@@ -58,8 +58,10 @@ def test_cjsg_all_supported_filters_land_in_query_params(mocker):
 )
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_filtros_sem_suporte_na_api_levantam_typeerror_sem_rede(metodo, filtro):
-    """A API não filtra por data de julgamento: o schema a rejeita com
-    ``TypeError`` antes de qualquer requisição."""
+    """A API não filtra por data de julgamento.
+
+    O schema a rejeita com ``TypeError`` antes de qualquer requisição.
+    """
     nome = next(iter(filtro))
     with pytest.raises(TypeError, match=nome):
         getattr(jus.scraper("tjmt"), metodo)("dano moral", paginas=1, **filtro)
@@ -69,9 +71,11 @@ def test_cjsg_filtros_sem_suporte_na_api_levantam_typeerror_sem_rede(metodo, fil
 
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_classe_vai_como_fq_tipo_processo(mocker):
-    """``classe`` chega à API em ``fqTipoProcesso``, a faceta de classe do
-    portal, sem acento e em maiúsculas; o sample é a resposta real dessa
-    busca, só com a classe pedida (#493)."""
+    """``classe`` chega à API em ``fqTipoProcesso``, a faceta de classe do portal.
+
+    Vai sem acento e em maiúsculas; o sample é a resposta real dessa
+    busca, só com a classe pedida (#493).
+    """
     mocker.patch("time.sleep")
     _add_page(
         "dano moral",
@@ -114,9 +118,11 @@ def test_cjsg_lista_de_classes_vai_separada_por_virgula(mocker, classe, enviado)
 
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_classe_com_virgula_no_nome_chega_inteira_dentro_de_lista(mocker):
-    """A vírgula de dentro do nome vai como U+FF0C: a API parte o valor na
-    vírgula ASCII e, com ela, não casaria a classe. O sample é a resposta
-    real dessa busca, só com a classe pedida."""
+    """A vírgula de dentro do nome vai como U+FF0C.
+
+    A API parte o valor na vírgula ASCII e, com ela, não casaria a classe.
+    O sample é a resposta real dessa busca, só com a classe pedida.
+    """
     mocker.patch("time.sleep")
     nome = "Exceção de Incompetência, Suspeição e Impedimento"
     _add_page(
@@ -144,8 +150,10 @@ def test_cjsg_classe_com_virgula_no_nome_chega_inteira_dentro_de_lista(mocker):
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_filtros_de_nome_ambiguos_levantam_validationerror_sem_rede(metodo, filtro, valor, mensagem):
-    """A API soma os nomes separados por vírgula: texto com vírgula filtraria
-    por outros nomes ou devolveria busca vazia. O schema recusa."""
+    """A API soma os nomes separados por vírgula, e o schema recusa nome com vírgula.
+
+    Texto com vírgula filtraria por outros nomes ou devolveria busca vazia.
+    """
     with pytest.raises(ValidationError, match=mensagem):
         getattr(jus.scraper("tjmt"), metodo)("dano moral", paginas=1, **{filtro: valor})
 
