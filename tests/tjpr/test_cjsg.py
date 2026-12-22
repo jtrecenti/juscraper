@@ -41,7 +41,7 @@ def test_cjsg_incluir_corte_idh():
 
     O filtro é aplicado no parse, sem mudar o pedido, e a conferência é pelas linhas da página 1. Na auditoria
     de 17/12/2026 (#1127), 40 linhas sem e 50 com, 10 delas "Corte IDH"; em 18/12/2026, "dano moral" deu o
-    mesmo. O lado sem o filtro é a página crua lida pelo ``cjsg_parse`` do módulo, sem ``request_fn``: o padrão
+    mesmo. O lado sem o filtro é a página crua lida pelo ``cjsg_parse`` do módulo, sem ``buscar_ementa``: o padrão
     é ``False``, e o parse não busca as ementas completas, que este teste não confere.
     """
     scraper = TJPRScraper()
