@@ -6,10 +6,11 @@ usa; validação dos códigos, erros de rede e colunas exigidas estão em
 tribunal e as linhas reais do cjsg dele (``samples/cjsg/single_page.html``).
 
 O pedido leva ``casChecked=true`` (ver o módulo; a página que o TJMS serve sem
-ele está em ``tests/_esaj/test_capture_getarquivo_cas.py``). O corpo do PDF é
+ele está em ``tests/_esaj/test_capture_getarquivo_nao_pdf.py``). O corpo do PDF é
 :data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF-``. A resposta
 que não é PDF é a página real de reCAPTCHA que a mesma rota devolve no TJAC
-(``tests/tjac/samples/acordao/getarquivo_recaptcha.html``).
+(``tests/tjac/samples/acordao/getarquivo_recaptcha.html``) e a de desvio ao login
+do CAS que o próprio TJMS serve sem ``casChecked`` (``samples/acordao/getarquivo_sem_caschecked.html``).
 """
 
 from pathlib import Path
@@ -18,11 +19,37 @@ import numpy as np
 import pandas as pd
 import pytest
 import responses
+from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.core.base import _texto_ausente_como_none
+from juscraper.core.download import MARCA_DO_CAS, MARCA_DO_RECAPTCHA, PAGINAS_NO_LUGAR_DO_PDF
+from juscraper.courts._esaj.parse import cjsg_parse_single_page
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
-from tests._helpers import PDF_FALSO, params_enviados
-from tests.tjms._acordao import CD_ACORDAO, CD_FORO, linhas_do_cjsg, registrar, registrar_recaptcha
+from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
+
+GET_ARQUIVO = "https://esaj.tjms.jus.br/cjsg/getArquivo.do"
+CD_ACORDAO, CD_FORO = "122903", "0"
+RECAPTCHA = ("tjac", "acordao/getarquivo_recaptcha.html")
+SEM_CASCHECKED = ("tjms", "acordao/getarquivo_sem_caschecked.html")
+DIAGNOSTICO_RECAPTCHA = PAGINAS_NO_LUGAR_DO_PDF[MARCA_DO_RECAPTCHA]
+DIAGNOSTICO_CAS = PAGINAS_NO_LUGAR_DO_PDF[MARCA_DO_CAS]
+
+
+def _cjsg():
+    """A tabela como ``cjsg()`` a devolve: o embrulho público troca o ausente por ``None``."""
+    caminho = Path(__file__).parent / "samples/cjsg/single_page.html"
+    return _texto_ausente_como_none(cjsg_parse_single_page(str(caminho)))
+
+
+def _registrar(cd_acordao=CD_ACORDAO, body=PDF_FALSO, content_type="application/pdf;charset=UTF-8"):
+    responses.add(
+        responses.GET,
+        GET_ARQUIVO,
+        body=body,
+        content_type=content_type,
+        match=[query_param_matcher({"cdAcordao": cd_acordao, "cdForo": CD_FORO, "casChecked": "true"})],
+    )
 
 
 @pytest.fixture
@@ -32,15 +59,15 @@ def tjms(tmp_path, mocker):
 
 
 def test_cjsg_traz_cd_acordao_e_cd_foro():
-    linha = linhas_do_cjsg().iloc[0]
+    linha = _cjsg().iloc[0]
 
     assert (linha.cd_acordao, linha.cd_foro) == (CD_ACORDAO, CD_FORO)
 
 
 @responses.activate
 def test_baixar_acordao_grava_o_pdf_de_get_arquivo(tjms, tmp_path):
-    registrar()
-    linha = linhas_do_cjsg().iloc[0]
+    _registrar()
+    linha = _cjsg().iloc[0]
 
     caminho = tjms.baixar_acordao(linha.cd_acordao, linha.cd_foro, diretorio=str(tmp_path / "destino"))
 
@@ -52,20 +79,38 @@ def test_baixar_acordao_grava_o_pdf_de_get_arquivo(tjms, tmp_path):
 
 @responses.activate
 def test_baixar_acordao_recusa_pagina_de_captcha(tjms, tmp_path):
-    registrar_recaptcha()
+    _registrar(body=load_sample_bytes(*RECAPTCHA), content_type="text/html;charset=UTF-8")
 
     with pytest.raises(DocumentoNaoPdfError, match="nada foi gravado") as erro:
         tjms.baixar_acordao(CD_ACORDAO, CD_FORO)
 
     assert erro.value.motivo == "nao_pdf"
+    assert DIAGNOSTICO_RECAPTCHA in str(erro.value)
+    assert "Consulta de Jurisprudência" not in str(erro.value)  # o título da página engana
+    assert not list(tmp_path.rglob("*.pdf"))
+
+
+@responses.activate
+def test_baixar_acordao_diz_que_o_esaj_desviou_para_o_login_do_cas(tjms, tmp_path):
+    """A página do CAS não tem ``<title>``; antes a mensagem mostrava só o ``<!-- Nodo 3 -->`` do servidor."""
+    _registrar(body=load_sample_bytes(*SEM_CASCHECKED), content_type="text/html;charset=UTF-8")
+
+    with pytest.raises(DocumentoNaoPdfError, match="nada foi gravado") as erro:
+        tjms.baixar_acordao(CD_ACORDAO, CD_FORO)
+
+    assert erro.value.motivo == "nao_pdf"
+    assert str(erro.value) == (
+        f"Documento {CD_ACORDAO}: getArquivo.do respondeu 'text/html;charset=UTF-8' sem PDF: "
+        f"{DIAGNOSTICO_CAS}; nada foi gravado."
+    )
     assert not list(tmp_path.rglob("*.pdf"))
 
 
 @responses.activate
 def test_baixar_acordaos_por_linha_com_falhas_num_aviso(tjms, tmp_path):
-    cjsg = linhas_do_cjsg()
-    registrar()
-    registrar_recaptcha(cjsg.iloc[1].cd_acordao)
+    cjsg = _cjsg()
+    _registrar()
+    _registrar(cjsg.iloc[1].cd_acordao, body=load_sample_bytes(*RECAPTCHA), content_type="text/html;charset=UTF-8")
 
     with pytest.warns(UserWarning, match=f"{cjsg.iloc[1].processo}: nao_pdf"):
         resultado = tjms.baixar_acordaos(cjsg)
@@ -79,7 +124,7 @@ def test_baixar_acordaos_por_linha_com_falhas_num_aviso(tjms, tmp_path):
 @responses.activate
 def test_aviso_da_linha_sem_processo_cita_o_cd_acordao(tjms):
     """A célula ``NaN`` do processo (tabela lida de CSV) não vira "nan" no aviso; o ``float`` inteiro sai sem ``.0``."""
-    registrar_recaptcha()
+    _registrar(body=load_sample_bytes(*RECAPTCHA), content_type="text/html;charset=UTF-8")
     cjsg = pd.DataFrame({"processo": [float("nan")], "cd_acordao": [float(CD_ACORDAO)], "cd_foro": [float(CD_FORO)]})
 
     with pytest.warns(UserWarning, match=f"Falhas: {CD_ACORDAO}: nao_pdf") as avisos:
@@ -100,7 +145,7 @@ def _cjsg_de_csv(pasta: Path) -> pd.DataFrame:
 @responses.activate
 def test_baixar_acordaos_le_a_tabela_de_csv_com_celula_vazia(tjms, tmp_path):
     """A coluna de códigos com célula vazia volta de CSV como ``float``: o código sai sem ``.0``; a vazia, recusada."""
-    registrar()
+    _registrar()
     cjsg = _cjsg_de_csv(tmp_path)
     assert cjsg["cd_acordao"].dtype == "float64"
 
@@ -114,7 +159,7 @@ def test_baixar_acordaos_le_a_tabela_de_csv_com_celula_vazia(tjms, tmp_path):
 @responses.activate
 def test_baixar_acordao_aceita_o_float_inteiro_do_numpy(tjms, tmp_path):
     """A célula de uma coluna ``float32`` (de parquet, por exemplo) é ``np.float32``, que não é ``float``."""
-    registrar()
+    _registrar()
 
     caminho = tjms.baixar_acordao(np.float32(CD_ACORDAO), CD_FORO)
 
@@ -134,7 +179,7 @@ def test_acordao_ja_baixado_volta_sem_pedido(tjms, tmp_path):
 @pytest.mark.parametrize("quebrado", [b"", b"<html>erro</html>"], ids=["vazio", "html"])
 @responses.activate
 def test_acordao_vazio_ou_html_no_destino_e_baixado_de_novo(tjms, tmp_path, quebrado):
-    registrar()
+    _registrar()
     destino = tmp_path / "acordaos" / f"{CD_ACORDAO}.pdf"
     destino.parent.mkdir()
     destino.write_bytes(quebrado)
@@ -147,8 +192,8 @@ def test_acordao_vazio_ou_html_no_destino_e_baixado_de_novo(tjms, tmp_path, queb
 
 @responses.activate
 def test_baixar_acordaos_aceita_diretorio_path_com_retomada(tjms, tmp_path):
-    registrar()
+    _registrar()
 
-    resultado = tjms.baixar_acordaos(linhas_do_cjsg().head(1), tmp_path / "destino", retomada=tmp_path / "pasta")
+    resultado = tjms.baixar_acordaos(_cjsg().head(1), tmp_path / "destino", retomada=tmp_path / "pasta")
 
     assert resultado["caminho_acordao"].tolist() == [str(tmp_path / "destino" / "acordaos" / f"{CD_ACORDAO}.pdf")]

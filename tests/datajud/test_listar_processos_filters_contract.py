@@ -11,6 +11,7 @@ out-of-range ``tamanho_pagina``) surface as ``ValidationError``.
 """
 from datetime import date, datetime, timezone
 
+import numpy as np
 import pandas as pd
 import pytest
 import responses
@@ -19,6 +20,7 @@ from responses.matchers import header_matcher, json_params_matcher
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
+from juscraper.aggregators.datajud.schemas import InputListarProcessosDataJud
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
 from tests.datajud._listar_processos import QUERY_PERSONALIZADA
 from tests.fixtures.capture.datajud import build_payload as _payload
@@ -79,17 +81,14 @@ def test_listar_processos_all_filters_land_in_body(mocker):
 
 @responses.activate
 def test_listar_processos_cnj_invalido_nao_chama_api():
-    """CNJ shorter than 20 digits fails ``clean_cnj`` length check; the
-    client emits a ``UserWarning`` and returns an empty DataFrame
-    *without* ever calling the API. With no ``responses.add`` registered,
-    a hit on the API would surface as ``ConnectionError``."""
-    with pytest.warns(UserWarning):
-        df = jus.scraper("datajud").listar_processos(
-            numero_processo="123-invalido"
-        )
+    """CNJ sem 20 dígitos levanta ``ValidationError`` no schema, sem pedido.
 
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
+    Antes, o client avisava e devolvia um DataFrame vazio. Sem
+    ``responses.add``, um pedido à API sairia como ``ConnectionError``.
+    """
+    with pytest.raises(ValidationError, match="número de processo inválido"):
+        jus.scraper("datajud").listar_processos(numero_processo="123-invalido")
+
     assert len(responses.calls) == 0
 
 
@@ -336,17 +335,29 @@ def test_data_ajuizamento_range_invertido():
         )
 
 
-def test_tipo_movimentacao_desconhecido_lista_validos():
+def test_tipo_movimentacao_desconhecido_sugere_os_parecidos():
     with pytest.raises(ValidationError) as excinfo:
         jus.scraper("datajud").listar_processos(
             tribunal="TJSP",
-            tipos_movimentacao=["decisao", "inexistente_xyz"],
+            tipos_movimentacao=["decisao", "sentensa"],
         )
     msg = str(excinfo.value)
-    assert "inexistente_xyz" in msg
-    # A mensagem lista os nomes validos para guiar o usuario.
-    assert "decisao" in msg
-    assert "sentenca" in msg
+    assert "tipos_movimentacao 'sentensa' não está nas categorias mapeadas" in msg
+    # A mensagem sugere o nome parecido e aponta movimentos_codigo para o que não está mapeado.
+    assert "['sentenca']" in msg
+    assert "movimentos_codigo" in msg
+
+
+@pytest.mark.parametrize(
+    ("valor", "esperado"),
+    [
+        ("Decisão", ["decisao"]),
+        ("transito julgado", ["transito_julgado"]),
+        (["SENTENÇA", "tutela"], ["sentenca", "tutela"]),
+    ],
+)
+def test_tipo_movimentacao_aceita_nome_solto_sem_acento_nem_caixa(valor, esperado):
+    assert InputListarProcessosDataJud(tribunal="TJSP", tipos_movimentacao=valor).tipos_movimentacao == esperado
 
 
 @pytest.mark.parametrize(
@@ -512,3 +523,12 @@ def test_movimentos_codigo_str_nao_numerica_rejeita():
             tribunal="TJSP",
             movimentos_codigo=["abc"],
         )
+
+
+@responses.activate
+@pytest.mark.parametrize("valor", [True, False, np.True_])
+def test_movimentos_codigo_bool_rejeita_sem_pedido(valor):
+    """``bool`` não é código TPU: antes, ``[True]`` virava o código ``1`` pelo ``int(x)``."""
+    with pytest.raises(ValidationError, match="nao bool"):
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", movimentos_codigo=[valor])
+    assert len(responses.calls) == 0

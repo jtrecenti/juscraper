@@ -70,31 +70,32 @@ def arvores_do_pacote() -> dict[str, ast.Module]:
 _Achado = TypeVar("_Achado")
 
 
+def achados_no_pacote(regra: Callable[[ast.Module], list[_Achado]]) -> dict[str, list[_Achado]]:
+    """Aplica a regra a todo o pacote e devolve só os arquivos com ocorrências."""
+    return {caminho: achados for caminho, arvore in arvores_do_pacote().items() if (achados := regra(arvore))}
+
+
 def achados_nos_raspadores(regra: Callable[[ast.Module], list[_Achado]]) -> dict[str, list[_Achado]]:
     """Aplica a regra aos tribunais e agregadores e devolve só os arquivos com ocorrências."""
     return {
         caminho: achados
-        for caminho, arvore in arvores_do_pacote().items()
-        if caminho.startswith(("courts/", "aggregators/")) and (achados := regra(arvore))
+        for caminho, achados in achados_no_pacote(regra).items()
+        if caminho.startswith(("courts/", "aggregators/"))
     }
 
 
-_NOS_COM_DOCSTRING = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+def fora_das_excecoes(
+    achados: dict[str, list[_Achado]], excecoes: dict[str, tuple[int, str]]
+) -> dict[str, list[_Achado]]:
+    """Os arquivos cujo número de achados difere do das ``excecoes`` (caminho -> (ocorrências, motivo)).
 
-
-def docstrings_do_pacote() -> Iterator[tuple[str, int, str]]:
-    """``(caminho, linha, texto)`` da docstring de cada módulo, classe e função do pacote."""
-    for relativo, arvore in arvores_do_pacote().items():
-        for no in nos_da_arvore(arvore):
-            if not isinstance(no, _NOS_COM_DOCSTRING) or not no.body:
-                continue
-            primeiro = no.body[0]
-            if (
-                isinstance(primeiro, ast.Expr)
-                and isinstance(primeiro.value, ast.Constant)
-                and isinstance(primeiro.value.value, str)
-            ):
-                yield f"src/juscraper/{relativo}", primeiro.value.lineno, primeiro.value.value
+    Também a exceção sem achado, que não vale mais e sai da lista.
+    """
+    return {
+        caminho: achados.get(caminho, [])
+        for caminho in achados.keys() | excecoes.keys()
+        if len(achados.get(caminho, [])) != excecoes.get(caminho, (0, ""))[0]
+    }
 
 
 @functools.cache

@@ -27,17 +27,21 @@ from juscraper.aggregators.jusbr.client import JusbrScraper
 from juscraper.core.exceptions import WafChallengeError
 from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RETRYABLE_STATUSES
-from tests._helpers import chamadas_para, load_sample, relogio_do_intervalo
+from tests._helpers import avisos_de_falha, chamadas_para, jwt_de_teste, load_sample, relogio_do_intervalo
 from tests.jusbr._raspador import (
-    API_URL,
+    API_URL as BASE_BINARY_URL,
+)
+from tests.jusbr._raspador import (
     CNJ_1,
     CNJ_2,
     LIST_URL,
-    TEXT_URL,
     UUID_BIN_1,
     UUID_TEXT_1,
     UUID_TEXT_2,
     raspador_autenticado,
+)
+from tests.jusbr._raspador import (
+    TEXT_URL as BASE_TEXT_URL,
 )
 
 
@@ -45,6 +49,11 @@ from tests.jusbr._raspador import (
 def _sem_pausa(mocker):
     """Neutraliza ``sleep_time`` e o backoff do retry."""
     mocker.patch("time.sleep")
+
+
+def _scraper() -> JusbrScraper:
+    scraper: JusbrScraper = raspador_autenticado()
+    return scraper
 
 
 def _numero_oficial(sample: str) -> str:
@@ -70,11 +79,11 @@ def _add_detalhes(numero: str, **kwargs: Any) -> None:
 
 
 def _texto_url(uuid: str, cnj: str = CNJ_1) -> str:
-    return f"{TEXT_URL}/{cnj}/documentos/{uuid}/texto"
+    return f"{BASE_TEXT_URL}/{cnj}/documentos/{uuid}/texto"
 
 
 def _binario_url(uuid: str, cnj: str = CNJ_1) -> str:
-    return f"{API_URL}/{cnj}/documentos/{uuid}/binario"
+    return f"{BASE_BINARY_URL}/{cnj}/documentos/{uuid}/binario"
 
 
 def _doc(uuid_texto: str | None, uuid_binario: str | None = None, cnj: str = CNJ_1) -> dict[str, Any]:
@@ -119,7 +128,7 @@ def _sso_cai_na_chamada(scraper: JusbrScraper, chamada: int) -> None:
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_401_propaga_com_falhas_anteriores_na_nota():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     _add_lista(CNJ_1, status=500, json={"erro": "x"})
     _add_lista(CNJ_1, status=500, json={"erro": "x"})
     _add_lista(CNJ_1, status=500, json={"erro": "x"})
@@ -135,7 +144,7 @@ def test_cpopg_401_propaga_com_falhas_anteriores_na_nota():
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_401_nos_detalhes_propaga():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     numero = _add_lista_tipica(CNJ_1)
     _add_detalhes(numero, status=401, json={"erro": "token"})
 
@@ -148,7 +157,7 @@ def test_cpopg_401_nos_detalhes_propaga():
 
 @responses.activate(registry=OrderedRegistry)
 def test_download_documents_401_propaga_com_falhas_anteriores_na_nota():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404)
     responses.add(responses.GET, _texto_url(UUID_TEXT_2), status=401)
 
@@ -162,7 +171,7 @@ def test_download_documents_401_propaga_com_falhas_anteriores_na_nota():
 
 @responses.activate(registry=OrderedRegistry)
 def test_download_documents_401_no_binario_propaga():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), body="texto", status=200)
     responses.add(responses.GET, _binario_url(UUID_BIN_1), status=401)
 
@@ -177,7 +186,7 @@ def test_download_documents_401_no_binario_propaga():
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_404_da_listagem_e_ausencia_sem_motivo(recwarn):
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     _add_lista(CNJ_1, status=404, json={"erro": "Processo não encontrado"})
 
     df = scraper.cpopg(CNJ_1)
@@ -189,7 +198,7 @@ def test_cpopg_404_da_listagem_e_ausencia_sem_motivo(recwarn):
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_404_nos_detalhes_e_falha_http_404():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     numero = _add_lista_tipica(CNJ_1)
     _add_detalhes(numero, status=404, json={"erro": "x"})
 
@@ -210,7 +219,7 @@ def _lista_com_dois_processos(primeiro: dict[str, Any]) -> str:
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_item_da_listagem_sem_numero_nao_interrompe_os_seguintes():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     numero = _numero_oficial("cpopg/typical_single.json")
     _add_lista(CNJ_1, body=_lista_com_dois_processos({"numeroProcesso": None}), status=200)
     _add_detalhes(numero, body=load_sample("jusbr", "cpopg/typical_single_details.json"), status=200)
@@ -222,7 +231,7 @@ def test_cpopg_item_da_listagem_sem_numero_nao_interrompe_os_seguintes():
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_detalhes_falhos_nao_interrompem_os_processos_seguintes():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     numero = _numero_oficial("cpopg/typical_single.json")
     _add_lista(CNJ_1, body=_lista_com_dois_processos({"numeroProcesso": CNJ_2}), status=200)
     _add_detalhes(CNJ_2, status=404, json={"erro": "x"})
@@ -237,7 +246,7 @@ def test_cpopg_detalhes_falhos_nao_interrompem_os_processos_seguintes():
 
 @responses.activate(registry=OrderedRegistry)
 def test_download_documents_404_e_falha_http_404():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404)
 
     with pytest.warns(UserWarning, match="texto: http_404"):
@@ -254,7 +263,7 @@ def test_download_documents_404_e_falha_http_404():
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_listagem_forma_errada_e_json_invalido():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     _add_lista(CNJ_1, status=200, json={"content": {"numeroProcesso": CNJ_1}})
 
     with pytest.warns(UserWarning, match="listagem: json_invalido"):
@@ -266,7 +275,7 @@ def test_cpopg_listagem_forma_errada_e_json_invalido():
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_detalhes_lista_vazia_e_json_invalido():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     numero = _add_lista_tipica(CNJ_1)
     _add_detalhes(numero, status=200, json=[])
 
@@ -279,7 +288,7 @@ def test_cpopg_detalhes_lista_vazia_e_json_invalido():
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_listagem_sem_json_e_retentada_e_vira_json_invalido():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     for _ in range(3):
         _add_lista(CNJ_1, status=200, body="<html>manutenção</html>", content_type="text/html")
 
@@ -297,7 +306,7 @@ def test_cpopg_listagem_sem_json_e_retentada_e_vira_json_invalido():
 
 @responses.activate(registry=OrderedRegistry)
 def test_texto_falho_binario_bom():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404)
     responses.add(responses.GET, _binario_url(UUID_BIN_1), body=b"%PDF", status=200)
 
@@ -311,7 +320,7 @@ def test_texto_falho_binario_bom():
 
 @responses.activate(registry=OrderedRegistry)
 def test_binario_falho_texto_bom():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), body="conteúdo", status=200)
     responses.add(responses.GET, _binario_url(UUID_BIN_1), status=403)
 
@@ -325,7 +334,7 @@ def test_binario_falho_texto_bom():
 
 @responses.activate(registry=OrderedRegistry)
 def test_texto_e_binario_falhos_motivo_do_texto_e_aviso_com_os_dois():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404)
     responses.add(responses.GET, _binario_url(UUID_BIN_1), status=403)
 
@@ -342,7 +351,7 @@ def test_texto_e_binario_falhos_motivo_do_texto_e_aviso_com_os_dois():
 
 @responses.activate(registry=OrderedRegistry)
 def test_download_sem_falha_tem_motivo_none_e_nenhum_aviso(recwarn):
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), body="conteúdo", status=200)
 
     df = scraper.download_documents(_base_df([_doc(UUID_TEXT_1)]))
@@ -358,7 +367,7 @@ def test_download_sem_falha_tem_motivo_none_e_nenhum_aviso(recwarn):
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_403_nao_e_retentado():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     _add_lista(CNJ_1, status=403, json={"erro": "negado"})
 
     with pytest.warns(UserWarning, match="listagem: http_403"):
@@ -370,7 +379,7 @@ def test_cpopg_403_nao_e_retentado():
 
 @responses.activate(registry=OrderedRegistry)
 def test_documento_403_nao_e_retentado():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=403)
 
     with pytest.warns(UserWarning, match="texto: http_403"):
@@ -386,7 +395,7 @@ def test_documento_403_nao_e_retentado():
 
 @responses.activate(registry=OrderedRegistry)
 def test_documento_timeout_retentado_e_depois_motivo_timeout():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     for _ in range(3):
         responses.add(responses.GET, _texto_url(UUID_TEXT_1), body=requests.ReadTimeout("lento"))
 
@@ -399,7 +408,7 @@ def test_documento_timeout_retentado_e_depois_motivo_timeout():
 
 @responses.activate(registry=OrderedRegistry)
 def test_listagem_timeout_retentado_recupera():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, LIST_URL, body=requests.ReadTimeout("lento"))
     numero = _add_lista_tipica(CNJ_1)
     _add_detalhes(numero, status=200, body=load_sample("jusbr", "cpopg/typical_single_details.json"))
@@ -412,7 +421,7 @@ def test_listagem_timeout_retentado_recupera():
 
 @responses.activate(registry=OrderedRegistry)
 def test_conexao_nao_e_retentada_e_vira_motivo_conexao():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, LIST_URL, body=requests.ConnectionError("fora do ar"))
 
     with pytest.warns(UserWarning, match="listagem: conexao"):
@@ -425,7 +434,7 @@ def test_conexao_nao_e_retentada_e_vira_motivo_conexao():
 @responses.activate(registry=OrderedRegistry)
 def test_conexao_que_cai_no_meio_do_corpo_vira_linha_conexao():
     """Antes, o ``ChunkedEncodingError`` escapava da linha de falha e interrompia o lote."""
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, LIST_URL, body=requests.exceptions.ChunkedEncodingError("corpo cortado"))
     numero = _add_lista_tipica(CNJ_2)
     _add_detalhes(numero, status=200, body=load_sample("jusbr", "cpopg/typical_single_details.json"))
@@ -439,7 +448,7 @@ def test_conexao_que_cai_no_meio_do_corpo_vira_linha_conexao():
 @responses.activate(registry=OrderedRegistry)
 def test_corpo_comprimido_corrompido_vira_linha_resposta_inesperada():
     """Antes, o ``ContentDecodingError`` escapava da linha de falha e interrompia o lote."""
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, LIST_URL, body=requests.exceptions.ContentDecodingError("gzip inválido"))
     numero = _add_lista_tipica(CNJ_2)
     _add_detalhes(numero, status=200, body=load_sample("jusbr", "cpopg/typical_single_details.json"))
@@ -457,7 +466,7 @@ def test_corpo_comprimido_corrompido_vira_linha_resposta_inesperada():
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_excecao_fora_do_vocabulario_vira_resposta_inesperada():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, LIST_URL, body=requests.TooManyRedirects("laço"))
 
     with pytest.warns(UserWarning, match="resposta_inesperada"):
@@ -469,7 +478,7 @@ def test_cpopg_excecao_fora_do_vocabulario_vira_resposta_inesperada():
 
 @responses.activate(registry=OrderedRegistry)
 def test_download_excecao_fora_do_vocabulario_vira_resposta_inesperada():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), body=requests.TooManyRedirects("laço"))
 
     with pytest.warns(UserWarning, match="resposta_inesperada"):
@@ -509,7 +518,8 @@ def test_politica_mescla_por_campo():
 
 @responses.activate(registry=OrderedRegistry)
 def test_politica_chega_ao_documento(mocker):
-    scraper = raspador_autenticado(politica={"documento": {"timeout": 7}})
+    scraper = jus.scraper("jusbr", sleep_time=0.0, politica={"documento": {"timeout": 7}})
+    scraper.auth(jwt_de_teste())
     espiao = mocker.spy(scraper.session, "request")
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), body="x", status=200)
 
@@ -525,7 +535,7 @@ def test_politica_chega_ao_documento(mocker):
 
 @responses.activate(registry=OrderedRegistry)
 def test_aviso_agregado_aponta_para_quem_chamou():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     _add_lista(CNJ_1, status=403, json={"erro": "negado"})
 
     with pytest.warns(UserWarning, match="falharam") as avisos:
@@ -536,7 +546,8 @@ def test_aviso_agregado_aponta_para_quem_chamou():
 
 @responses.activate(registry=OrderedRegistry)
 def test_falha_da_listagem_tambem_pausa(mocker):
-    scraper = raspador_autenticado(sleep_time=0.25)
+    scraper = jus.scraper("jusbr", sleep_time=0.25)
+    scraper.auth(jwt_de_teste())
     pausas = relogio_do_intervalo(mocker)
     _add_lista(CNJ_1, status=403, json={"erro": "negado"})
     _add_lista(CNJ_2, status=403, json={"erro": "negado"})
@@ -555,7 +566,7 @@ def test_falha_da_listagem_tambem_pausa(mocker):
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_falha_do_sso_propaga_com_falhas_anteriores_na_nota():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     for _ in range(3):
         _add_lista(CNJ_1, status=500, json={"erro": "x"})
     _sso_cai_na_chamada(scraper, 4)
@@ -569,7 +580,7 @@ def test_cpopg_falha_do_sso_propaga_com_falhas_anteriores_na_nota():
 
 @responses.activate(registry=OrderedRegistry)
 def test_download_documents_falha_do_sso_propaga_com_falhas_anteriores_na_nota():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404)
     _sso_cai_na_chamada(scraper, 2)
 
@@ -582,7 +593,7 @@ def test_download_documents_falha_do_sso_propaga_com_falhas_anteriores_na_nota()
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_falha_do_sso_sem_falhas_anteriores_sai_sem_nota():
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     _sso_cai_na_chamada(scraper, 1)
 
     with pytest.raises(SsoPdpjIndisponivelError) as erro:
@@ -596,7 +607,7 @@ def test_texto_so_com_espaco_sai_none_sem_motivo():
     """Texto só com espaço não é falha: ``texto`` sai ``None``, como no PDPJ, e o bruto fica."""
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), body=" \n\t\xa0 ", status=200)
 
-    df = raspador_autenticado().download_documents(_base_df([_doc(UUID_TEXT_1)]))
+    df = _scraper().download_documents(_base_df([_doc(UUID_TEXT_1)]))
 
     assert df.iloc[0]["texto"] is None
     assert df.iloc[0]["_raw_text_api"] == " \n\t\xa0 "
@@ -620,7 +631,7 @@ def test_peca_sem_arquivo_nao_gera_requisicao_nem_falha(arquivo):
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        df = raspador_autenticado().download_documents(_base_df([sem_arquivo]))
+        df = _scraper().download_documents(_base_df([sem_arquivo]))
 
     assert len(responses.calls) == 0
     assert len(df) == 1
@@ -639,7 +650,7 @@ def test_peca_com_arquivo_no_mesmo_lote_continua_baixando():
     del sem_arquivo["arquivo"]
     responses.add(responses.GET, _texto_url(UUID_TEXT_2), body="texto da peca", status=200)
 
-    df = raspador_autenticado().download_documents(_base_df([sem_arquivo, _doc(UUID_TEXT_2)]))
+    df = _scraper().download_documents(_base_df([sem_arquivo, _doc(UUID_TEXT_2)]))
 
     # Só a peça com arquivo chega ao tribunal.
     assert len(responses.calls) == len(chamadas_para(_texto_url(UUID_TEXT_2))) == 1
@@ -650,7 +661,7 @@ def test_peca_com_arquivo_no_mesmo_lote_continua_baixando():
 @responses.activate(registry=OrderedRegistry)
 def test_bloqueio_no_binario_vence_o_erro_do_texto():
     """O texto que falha não esconde o bloqueio anti-bot do binário: a linha sai ``bloqueio_anti_bot``."""
-    scraper = raspador_autenticado()
+    scraper = _scraper()
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404)
     responses.add(
         responses.GET, _binario_url(UUID_BIN_1), body=WafChallengeError("JusBR", _binario_url(UUID_BIN_1)),
@@ -664,8 +675,8 @@ def test_bloqueio_no_binario_vence_o_erro_do_texto():
 
 @responses.activate
 def test_cpopg_sem_pedido_leva_o_cnj_limpo_e_o_invalido_como_consultado():
-    """Depois do bloqueio, o CNJ sem pedido sai limpo, e o inválido sai ``CNJ Invalido`` sem motivo."""
-    scraper = raspador_autenticado()
+    """Depois do bloqueio, o CNJ sem pedido sai limpo, e o inválido sai ``entrada_invalida``, como consultado."""
+    scraper = _scraper()
     _add_lista(CNJ_1, body=WafChallengeError("JusBR", LIST_URL))
     formatado = "1111111-11.1111.1.11.1111"
 
@@ -675,5 +686,134 @@ def test_cpopg_sem_pedido_leva_o_cnj_limpo_e_o_invalido_como_consultado():
     linhas = df.set_index("processo_pesquisado")
     assert linhas.loc[CNJ_2, "processo"] == CNJ_2
     assert linhas.loc[CNJ_2, "motivo_falha"] == "bloqueio_anti_bot"
-    assert linhas.loc["sem número", "status_consulta"] == "CNJ Invalido"
-    assert pd.isna(linhas.loc["sem número", "motivo_falha"])
+    assert linhas.loc["sem número", "status_consulta"] == STATUS_CONSULTA_FALHA
+    assert linhas.loc["sem número", "motivo_falha"] == "entrada_invalida"
+
+
+@responses.activate
+def test_aviso_do_cpopg_sem_retomada_tem_o_processo_sem_pedido():
+    """O CNJ que o bloqueio deixou sem pedido e a célula vazia entram no aviso da lista, como no da pasta.
+
+    Antes, sem ``retomada``, o aviso saía só da lista montada nos pedidos, e o
+    CNJ seguinte ao bloqueio ficava de fora; a linha dele já trazia o motivo.
+    """
+    _add_lista(CNJ_1, body=WafChallengeError("JusBR", LIST_URL))
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        _scraper().cpopg([CNJ_1, CNJ_2, None])  # type: ignore[list-item]  # a célula vazia da tabela
+
+    texto = " ".join(avisos_de_falha(avisos))
+    assert "3 consulta(s) de processo falharam" in texto
+    assert f"processo {CNJ_1}, listagem: bloqueio_anti_bot" in texto  # o detalhe do pedido que falhou continua
+    assert f"processo {CNJ_2}: bloqueio_anti_bot" in texto
+    assert "processo (vazio): entrada_invalida" in texto
+
+
+@responses.activate
+def test_aviso_do_download_documents_sem_retomada_tem_o_documento_sem_pedido():
+    """Cada documento que o bloqueio deixou sem pedido entra no aviso com o uuid, como o documento consultado.
+
+    Antes, a entrada era só ``processo <n>: <motivo>``, repetida a cada documento do processo.
+    """
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), body=WafChallengeError("JusBR", _texto_url(UUID_TEXT_1)))
+    documentos_2 = [_doc(UUID_TEXT_2, cnj=CNJ_2), _doc(None, UUID_BIN_1, cnj=CNJ_2)]
+    base = pd.concat([_base_df([_doc(UUID_TEXT_1)]), _base_df(documentos_2, cnj=CNJ_2)])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        df = _scraper().download_documents(base)
+
+    assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot"] * 3
+    texto = " ".join(avisos_de_falha(avisos))
+    assert "3 download(s) de documento falharam" in texto
+    assert f"processo {CNJ_1}, documento {UUID_TEXT_1}, texto: bloqueio_anti_bot" in texto
+    assert f"processo {CNJ_2}, documento {UUID_TEXT_2}: bloqueio_anti_bot" in texto
+    assert f"processo {CNJ_2}, documento {UUID_BIN_1}: bloqueio_anti_bot" in texto  # o uuid do binário
+
+
+@responses.activate
+def test_documento_sem_uuid_nao_sai_do_processo_sem_pedido_nem_ocupa_o_limite():
+    """Como no processo consultado, o documento sem uuid é pulado, e o limite vale para o processo, não para a linha."""
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), body=WafChallengeError("JusBR", _texto_url(UUID_TEXT_1)))
+    uuid_3 = "44444444-4444-4444-4444-444444444444"
+    documentos_2 = [_doc(None, cnj=CNJ_2), _doc(UUID_TEXT_2, cnj=CNJ_2)]
+    base = pd.concat([
+        _base_df([_doc(UUID_TEXT_1)]),
+        _base_df(documentos_2, cnj=CNJ_2),
+        _base_df([_doc(uuid_3, cnj=CNJ_2)], cnj=CNJ_2),
+    ])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        df = _scraper().download_documents(base, max_docs_per_process=1)
+
+    assert df["idDocumento"].tolist() == [UUID_TEXT_1, UUID_TEXT_2]
+    texto = " ".join(avisos_de_falha(avisos))
+    assert f"processo {CNJ_2}, documento {UUID_TEXT_2}: bloqueio_anti_bot" in texto
+    assert "(vazio)" not in texto
+    assert uuid_3 not in texto
+
+
+@responses.activate
+def test_limite_do_processo_sem_pedido_conta_os_documentos_baixados_antes_na_tabela():
+    """O processo que volta depois do bloqueio, em outra linha, não passa do limite que já usou antes dele."""
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), body="texto")
+    responses.add(responses.GET, _texto_url(UUID_TEXT_2, cnj=CNJ_2), body=WafChallengeError("JusBR", LIST_URL))
+    uuid_3 = "44444444-4444-4444-4444-444444444444"
+    base = pd.concat([
+        _base_df([_doc(UUID_TEXT_1)]),
+        _base_df([_doc(UUID_TEXT_2, cnj=CNJ_2)], cnj=CNJ_2),
+        _base_df([_doc(uuid_3)]),
+    ])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        df = _scraper().download_documents(base, max_docs_per_process=1)
+
+    assert df["idDocumento"].tolist() == [UUID_TEXT_1, UUID_TEXT_2]
+    assert uuid_3 not in " ".join(avisos_de_falha(avisos))
+
+
+@responses.activate
+def test_peca_sem_arquivo_deixada_sem_pedido_sai_sem_motivo_e_fora_do_aviso():
+    """Como no processo consultado, a peça sem ``arquivo``, que não seria pedida, não leva o motivo do bloqueio."""
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), body=WafChallengeError("JusBR", _texto_url(UUID_TEXT_1)))
+    sem_arquivo = _doc(UUID_BIN_1, cnj=CNJ_2)
+    del sem_arquivo["arquivo"]
+    base = pd.concat([_base_df([_doc(UUID_TEXT_1)]), _base_df([_doc(UUID_TEXT_2, cnj=CNJ_2), sem_arquivo], cnj=CNJ_2)])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        df = _scraper().download_documents(base)
+
+    assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot", None]
+    texto = " ".join(avisos_de_falha(avisos))
+    assert f"processo {CNJ_2}, documento {UUID_TEXT_2}: bloqueio_anti_bot" in texto
+    assert UUID_BIN_1 not in texto
+
+
+@responses.activate
+def test_aviso_do_download_documents_com_retomada_tem_o_documento_lido_da_pasta(tmp_path):
+    """O documento que falhou, lido da pasta da retomada, entra no aviso com o uuid do pedido que falhou."""
+    responses.add(responses.GET, _texto_url(UUID_TEXT_1), status=404)
+    responses.add(responses.GET, _binario_url(UUID_BIN_1), status=403)
+
+    with pytest.warns(UserWarning, match="2 download") as avisos:
+        df = _scraper().download_documents(
+            _base_df([_doc(UUID_TEXT_1), _doc(None, UUID_BIN_1)]), retomada=tmp_path / "docs",
+        )
+
+    assert df["motivo_falha"].tolist() == ["http_404", "http_403"]
+    texto = " ".join(avisos_de_falha(avisos))
+    assert f"processo {CNJ_1}, documento {UUID_TEXT_1}: http_404" in texto
+    assert f"processo {CNJ_1}, documento {UUID_BIN_1}: http_403" in texto
+
+
+@responses.activate
+def test_401_do_cpopg_leva_na_nota_o_numero_que_o_laco_recusou_antes():
+    """O número recusado entra na nota no lugar dele (o laço chama ``sem_consulta`` na ordem); o de depois, não."""
+    _add_lista(CNJ_1, status=401, json={"erro": "token"})
+
+    with pytest.raises(requests.HTTPError) as erro:
+        _scraper().cpopg([None, "123", CNJ_1, "456"])  # type: ignore[list-item]  # a célula vazia
+
+    notas = _notas(erro.value)
+    assert "Antes do 401, 2 consulta(s) de processo falharam" in notas
+    assert "processo (vazio): entrada_invalida; processo 123: entrada_invalida" in notas
+    assert "456" not in notas

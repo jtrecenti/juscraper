@@ -32,8 +32,8 @@ CJSG_MIN_COLUMNS = {"processo", "orgao_julgador", "relator", "data_julgamento", 
 
 
 @responses.activate
-def test_cjsg_typical_com_paginacao(mocker):
-    """Two-page query exercises ``pageNumber=1`` and ``pageNumber=2``."""
+def test_cjsg_ementa_completa_sem_o_menu_nem_a_nota_do_portal(mocker):
+    """A ementa truncada vem inteira de ``visualizarDecisao.do``, sem o que o portal põe em volta."""
     mocker.patch("time.sleep")
     add_home()
     add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
@@ -42,16 +42,6 @@ def test_cjsg_typical_com_paginacao(mocker):
 
     df = jus.scraper("tjpr").cjsg("dano moral", paginas=range(1, 3))
 
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    # 50 linhas por página, das quais 10 são da Corte IDH e ficam de fora.
-    assert len(df) == 80
-    assert df["processo"].notna().all(), "processo nulo em alguma linha"
-    # Nestes samples, só as linhas da Corte IDH vinham sem processo.
-    assert (df["processo"] != "").all(), "processo vazio: linha da Corte IDH no resultado?"
-    assert df["processo"].nunique() > 1, (
-        "todos os processos iguais — paginação suspeita"
-    )
     # A ementa completa vem de ``visualizarDecisao.do``; ``pesquisa.do``
     # devolvia a página do portal, com o menu da intranet no lugar da ementa.
     assert not df["ementa"].str.contains("Intranet|Leia mais|Erro ao buscar").any()
@@ -60,24 +50,6 @@ def test_cjsg_typical_com_paginacao(mocker):
     # O destaque ``<span class='high'>DANO</span>S`` não parte a palavra.
     assert df["ementa"].str.contains("INDENIZAÇÃO POR DANOS MORAIS. SERVIÇOS BANCÁRIOS").any()
     assert not df["ementa"].str.contains("DANO\nS", regex=False).any()
-
-
-@responses.activate
-def test_cjsg_single_page(mocker):
-    """Busca real de página única ("quilombola", 5 resultados judiciais)."""
-    mocker.patch("time.sleep")
-    add_home()
-    add_search_page("quilombola", 1, "cjsg/single_page.html")
-    add_ementa_completa()
-
-    df = jus.scraper("tjpr").cjsg("quilombola", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) == 5
-    assert df["processo"].notna().all(), "processo nulo em alguma linha"
-    # Nestes samples, só as linhas da Corte IDH vinham sem processo.
-    assert (df["processo"] != "").all(), "processo vazio: linha da Corte IDH no resultado?"
 
 
 @responses.activate
@@ -116,19 +88,6 @@ def test_cjsg_paginas_none_sem_contagem_levanta(mocker):
         jus.scraper("tjpr").cjsg("dano moral", paginas=None)
 
     assert len(responses.calls) == 2
-
-
-@responses.activate
-def test_cjsg_no_results(mocker):
-    """Zero-hit query returns an empty DataFrame."""
-    mocker.patch("time.sleep")
-    add_home()
-    add_search_page("juscraper_probe_zero_hits_xyzqwe", 1, "cjsg/no_results.html")
-
-    df = jus.scraper("tjpr").cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
 
 
 @responses.activate

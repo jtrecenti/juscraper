@@ -586,6 +586,13 @@ class TestTeto:
         with pytest.warns(UserWarning, match=r"TJXX: a busca tem 5 páginas, e o portal só entrega as 3 primeiras"):
             assert _baixar_com(None, 5, teto=3)[1] == [1, 2, 3]
 
+    def test_teto_1_no_singular(self):
+        """O teto de uma página (o eproc do TJSP) não sai "as 1 primeiras páginas"."""
+        with pytest.raises(ValueError, match=r"TJXX: o portal só entrega a primeira página de uma busca, e foi pedida"):
+            recusar_alem_do_teto(P([2]), 1, tribunal="TJXX")
+        with pytest.warns(UserWarning, match=r"TJXX: a busca tem 5 páginas, e o portal só entrega a primeira página;"):
+            assert _baixar_com(None, 5, teto=1)[1] == [1]
+
     def test_recusar_alem_do_teto_aceita_none(self):
         recusar_alem_do_teto(None, 3, tribunal="TJXX")
 
@@ -622,8 +629,8 @@ class TestColetaParcial:
         with pytest.raises(ConnectionError, match="página 3") as erro:
             _baixar_com([1, 2, 3], 3, falhas={3}, ler_parcial=ler_quebrado)
         assert erro.value.__notes__ == [
-            "As 2 página(s) baixadas antes não puderam ser lidas (TypeError('item inesperado')); "
-            "essas 2 página(s) não entram no resultado."
+            ("As 2 página(s) baixadas antes não puderam ser lidas (TypeError('item inesperado')); "
+            "essas 2 página(s) não entram no resultado.")
         ]
 
     def test_nota_do_erro_da_pagina_entra_na_mensagem(self):

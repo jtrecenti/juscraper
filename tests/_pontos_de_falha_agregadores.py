@@ -12,7 +12,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-import jwt
 import pandas as pd
 import pytest
 import requests
@@ -32,7 +31,7 @@ from tests._amostras_de_falha import (
     sem_espera_nem_aviso,
     sobe_ou,
 )
-from tests._helpers import load_sample
+from tests._helpers import jwt_de_teste, load_sample
 from tests.pdpj._raspador import OUTRO as _OUTRO
 from tests.pdpj._raspador import PROC as _PROC
 from tests.pdpj._raspador import _mk_scraper
@@ -105,7 +104,7 @@ _JUSBR_CNJ_2 = "11111111111111111111"
 def _jusbr_tentar(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """``cpopg`` de dois CNJs; a listagem do 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
     scraper = jus.scraper("jusbr", sleep_time=0.0)
-    scraper.auth(jwt.encode({"sub": "t", "exp": 9999999999}, "0123456789abcdef0123456789abcdef-k", algorithm="HS256"))
+    scraper.auth(jwt_de_teste())
     pedidos: list[str] = []
 
     def pedir(_metodo: str, url: str, **_kwargs: Any) -> requests.Response:

@@ -24,8 +24,8 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         ano_inicio="2023", ano_fim="2024",
         competencia="2", origem="1",
         tipo_acordao=False, tipo_monocratica=True,
-        magistrado_codigo="123,456",
-        orgao_codigo="789",
+        magistrado_codigo="13772;16602",
+        orgao_codigo="12290",
     )
     add_xhr(0, "xhr_no_results.json")
 
@@ -35,8 +35,8 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         ano_inicio=2023, ano_fim=2024,
         competencia="2", origem="1",
         tipo_acordao=False, tipo_monocratica=True,
-        magistrado_codigo="123,456",
-        orgao_codigo="789",
+        magistrado_codigo="13772;16602",
+        orgao_codigo="12290",
     )
 
     assert isinstance(df, pd.DataFrame)
@@ -44,3 +44,7 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
     busca = corpo_form_enviado(responses.calls[1].request)
     assert "ctl00$ContentPlaceHolder1$chkAcordao" not in busca
     assert "ctl00$ContentPlaceHolder1$chkEmentario" not in busca
+    # Os campos dos filtros conferidos ao vivo (#1127), com os valores dos testes de integração.
+    assert busca["ctl00$ContentPlaceHolder1$chkDecMon"] == "on"
+    assert busca["ctl00$ContentPlaceHolder1$cmbCompetencia"] == "2"
+    assert busca["ctl00$ContentPlaceHolder1$hfCodOrgs"] == "12290"

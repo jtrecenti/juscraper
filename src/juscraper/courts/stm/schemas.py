@@ -7,7 +7,7 @@ from typing import Annotated, Any, ClassVar, Literal
 
 import numpy as np
 import pandas as pd
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...core.celula import celula_vazia
 from ...core.parse_utils import FORMATO_DATA_BR
@@ -23,39 +23,30 @@ from ...schemas.mixins import (
 )
 from ...utils.pagination import ImpressaoNaIdentidade
 from ...utils.params import converter_intervalo_usuario
-from .modais import TIPOS_MODAL, TipoModal
+
+TipoModal = Literal["referencia_legislativa", "notas", "thesaurus"]
+TIPOS_MODAL: tuple[TipoModal, ...] = ("referencia_legislativa", "notas", "thesaurus")
+"""Os modais do acórdão, na ordem dos botões do portal: referência legislativa, notas e indexação (tesauro)."""
 
 
 class InputCJSGSTM(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
-    """Filtros aceitos por ``STMScraper.cjsg`` / ``cjsg_download``.
-
-    ``buscar_em`` é o seletor da caixa de busca do portal. Os demais filtros são
-    os da coluna "Filtrar por" e casam com o valor exato que o portal exibe,
-    em maiúsculas (``"APELAÇÃO"``, ``"CARLOS VUYK DE AQUINO"``).
-
-    O portal filtra datas por intervalo só na pesquisa avançada. Com
-    ``data_julgamento_*`` ou ``data_publicacao_*``, a busca vai por ela, que
-    procura ``pesquisa`` como expressão exata, sem os operadores da busca
-    simples, e aceita ``pesquisa`` vazia.
-    """
+    """Filtros de :meth:`STMScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    buscar_em: Literal["ementa", "inteiro_teor", "numero"] = "ementa"
-    classe: str | None = None
-    relator: str | None = None
+    buscar_em: Literal["ementa", "inteiro_teor", "numero"] = Field(
+        default="ementa",
+        description="``inteiro_teor`` inclui a ementa; ``numero`` busca o número do processo, completo ou parcial.",
+    )
+    classe: str | None = Field(default=None, description="Como ``APELAÇÃO``.")
+    relator: str | None = Field(default=None, description="Como ``CARLOS VUYK DE AQUINO``.")
     relator_acordao: str | None = None
     revisor: str | None = None
-    assunto: str | None = None
+    assunto: str | None = Field(default=None, description="Como ``PECULATO``.")
 
 
 class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
-    """Colunas de uma linha do DataFrame de ``STMScraper.cjsg``.
-
-    Reflete ``stm.parse.cjsg_parse_manager``. Só ``processo``, ``classe``,
-    ``relator`` e ``data_julgamento`` vêm em todo documento; os demais campos
-    ficam vazios quando o portal não os publica.
-    """
+    """Colunas de :meth:`STMScraper.cjsg`."""
 
     id_documento: str | None = None
     classe: str | None = None
@@ -70,10 +61,7 @@ class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
 
 
 class InputBaixarInteirosTeoresSTM(DiretorioMixin, RetomadaMixin):
-    """Assinatura pública de ``STMScraper.baixar_inteiros_teores``.
-
-    O método valida a entrada por este schema antes do primeiro pedido.
-    """
+    """Filtros de :meth:`STMScraper.baixar_inteiros_teores`."""
 
     cjsg: pd.DataFrame
 
@@ -81,26 +69,20 @@ class InputBaixarInteirosTeoresSTM(DiretorioMixin, RetomadaMixin):
 
 
 class OutputBaixarInteirosTeoresSTM(OutputCJSGSTM):
-    """Colunas de ``STMScraper.baixar_inteiros_teores``: as do :class:`OutputCJSGSTM`, o caminho do PDF e o motivo.
-
-    Descreve o retorno quando a entrada é o DataFrame do ``cjsg``; com outra
-    tabela, as colunas dela seguem por ``extra='allow'``, e as obrigatórias do
-    ``cjsg`` podem faltar.
-    """
+    """Colunas de :meth:`STMScraper.baixar_inteiros_teores`: as do :class:`OutputCJSGSTM`, o PDF e o motivo."""
 
     caminho_inteiro_teor: str | None = None
     motivo_falha: str | None = None
 
 
 class AcordaoComModais(BaseModel):
-    """Um acórdão da entrada de ``STMScraper.baixar_modais``.
+    """Um acórdão da entrada de :meth:`STMScraper.baixar_modais`."""
 
-    ``id_documento`` vem como na entrada, sem os espaços das pontas, e a célula
-    vazia vira ``None``; o id fora da forma do portal vira linha
-    ``entrada_invalida``, sem pedido. ``modais`` é a coluna de mesmo nome do
-    ``cjsg``; ``None`` quando a entrada não a traz (lista de ids), e então
-    todos os tipos pedidos são baixados.
-    """
+    # ``id_documento`` vem como na entrada, sem os espaços das pontas, e a célula
+    # vazia vira ``None``; o id fora da forma do portal vira linha
+    # ``entrada_invalida``, sem pedido. ``modais`` é a coluna de mesmo nome do
+    # ``cjsg``; ``None`` quando a entrada não a traz (lista de ids), e então
+    # todos os tipos pedidos são baixados.
 
     id_documento: Any
     modais: list[str] | None = None
@@ -159,17 +141,7 @@ def _acordaos_da_tabela(tabela: pd.DataFrame) -> list[Any]:
 
 
 class InputBaixarModaisSTM(RetomadaMixin):
-    """Assinatura pública de ``STMScraper.baixar_modais``.
-
-    ``acordaos`` aceita o DataFrame do ``cjsg`` (colunas ``id_documento`` e,
-    se houver, ``modais``), uma lista de ``id_documento`` ou um só, e é
-    guardado como lista de :class:`AcordaoComModais`; o que não é DataFrame,
-    id nem coleção (como um dicionário ou bytes) levanta ``ValidationError``.
-    ``tipos`` ``None`` pede os três modais; a lista é guardada na ordem de
-    ``TIPOS_MODAL``, sem repetição, e a dos três vira ``None``, para a mesma
-    coleta ter a mesma identidade na pasta de ``retomada``. A lista vazia é
-    recusada.
-    """
+    """Filtros de :meth:`STMScraper.baixar_modais`."""
 
     # O que não é DataFrame, id nem coleção (também o dicionário e os bytes) levanta ValidationError.
     acordaos: Annotated[
@@ -187,20 +159,13 @@ class InputBaixarModaisSTM(RetomadaMixin):
             return None
         if not valor:
             raise ValueError("tipos vazio não pede modal nenhum; use None para os três.")
+        # Na ordem de TIPOS_MODAL, sem repetição, e os três como None: mesma coleta, mesma identidade na retomada.
         tipos = [tipo for tipo in TIPOS_MODAL if tipo in valor]
         return None if len(tipos) == len(TIPOS_MODAL) else tipos
 
 
 class OutputBaixarModaisSTM(BaseModel):
-    """Colunas de ``STMScraper.baixar_modais``, uma linha por acórdão × modal.
-
-    Reflete ``stm.modais.tabela_de_modais``. ``texto`` é o modal sem HTML, um
-    item por linha; ``html`` é o fragmento bruto. ``vazio`` é ``True`` no modal
-    que o portal serve sem texto, também na segunda tentativa, e ``None`` na
-    falha, que tem o motivo em ``motivo_falha``. ``tipo`` é um de
-    ``stm.modais.TIPOS_MODAL``. ``id_documento`` vem como na entrada: o id fora
-    da forma do portal sai com ``motivo_falha`` ``entrada_invalida``.
-    """
+    """Colunas de :meth:`STMScraper.baixar_modais`."""
 
     id_documento: Any
     tipo: str
@@ -213,33 +178,24 @@ class OutputBaixarModaisSTM(BaseModel):
 
 
 class InputListarProcessosSTM(SearchBase, RetomadaMixin):
-    """Filtros aceitos por ``STMScraper.listar_processos`` / ``listar_processos_download``.
-
-    ``pesquisa`` é o número do processo, completo ou parcial; vazia, lista o
-    que os filtros selecionam (sem filtro, o portal inteiro). Os filtros são
-    os da coluna "Filtrar por" da aba de processos e casam com o valor exato
-    que o portal exibe, em maiúsculas (``"AUDITORIA DA 5ª CJM"``,
-    ``"ARQUIVADO"``).
-    """
+    """Filtros de :meth:`STMScraper.listar_processos`."""
 
     meio: Literal["ELETRÔNICO", "FÍSICO"] | None = None
-    cjm: str | None = None
-    orgao: str | None = None
-    conselho: str | None = None
-    classe: str | None = None
+    cjm: str | None = Field(
+        default=None, description="Nome inteiro, como ``4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - MG``."
+    )
+    orgao: str | None = Field(
+        default=None,
+        description="Como ``AUDITORIA DA 10ª CJM``, sem o `` - UF`` que a coluna ``orgao`` traz nas Auditorias.",
+    )
+    conselho: str | None = Field(default=None, description="Como ``CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO``.")
+    classe: str | None = Field(default=None, description="Como ``DESERÇÃO DE PRAÇA``.")
     assunto: str | None = None
-    situacao: str | None = None
+    situacao: str | None = Field(default=None, description="Como ``ARQUIVADO``.")
 
 
 class OutputListarProcessosSTM(BaseModel):
-    """Colunas de uma linha do DataFrame de ``STMScraper.listar_processos``.
-
-    Reflete ``stm.listar_processos_parse.processos_parse_manager``. ``processo``,
-    ``classe``, ``orgao``, ``meio`` e ``situacao`` vêm em todo processo; os
-    demais campos da capa só quando o portal os publica (``relator`` e
-    ``revisor`` nos do STM, ``juiz`` e ``conselho`` nos das Auditorias,
-    ``data_autuacao`` nos eletrônicos e em parte dos em papel).
-    """
+    """Colunas de :meth:`STMScraper.listar_processos`."""
 
     processo: str
     classe: str | None = None
@@ -274,16 +230,7 @@ class OutputListarProcessosSTM(BaseModel):
 
 
 class InputMovimentacoesSTM(RetomadaMixin):
-    """Entrada de ``STMScraper.movimentacoes`` / ``movimentacoes_download``.
-
-    ``id_processo`` é um id ou qualquer coleção deles (lista, a coluna
-    ``id_processo`` de ``listar_processos``), guardada como lista. Os itens não
-    são conferidos aqui: o id fora da forma do portal, como a célula vazia de
-    um processo eletrônico, vira linha ``entrada_invalida``, sem pedido. A
-    tabela inteira, um dicionário ou bytes, que se percorreriam pelos nomes
-    das colunas, pelas chaves ou byte a byte, e o valor que não é id nem
-    coleção levantam ``TypeError``.
-    """
+    """Filtros de :meth:`STMScraper.movimentacoes`."""
 
     id_processo: Annotated[list[Any], _ids_do_portal("id_processo", "listar_processos"), ImpressaoNaIdentidade()]
 
@@ -291,16 +238,7 @@ class InputMovimentacoesSTM(RetomadaMixin):
 
 
 class OutputMovimentacoesSTM(BaseModel):
-    """Colunas de ``STMScraper.movimentacoes``, uma linha por movimentação.
-
-    Reflete ``stm.movimentacoes_parse.movimentacoes_parse_manager``. O
-    processo sem movimentação (ou cuja resposta continuou vazia na segunda
-    rodada) sai numa linha com ``vazio`` ``True``; o que falhou, numa linha
-    com ``motivo_falha``. Nessas linhas, ``ordem`` e ``data`` saem nulos.
-    ``ordem`` conta de 1 a partir da movimentação mais recente, a primeira do
-    portal; ``complemento`` traz as quebras de linha do portal como fim de linha, e
-    ``url_documento`` o PDF anexado à movimentação, quando há.
-    """
+    """Colunas de :meth:`STMScraper.movimentacoes`."""
 
     id_processo: Any
     ordem: int | None = None
@@ -315,12 +253,7 @@ class OutputMovimentacoesSTM(BaseModel):
 
 
 class InputListarSessoesSTM(PaginasMixin, DataJulgamentoMixin, RetomadaMixin):
-    """Filtros aceitos por ``STMScraper.listar_sessoes`` / ``listar_sessoes_download``.
-
-    ``data_julgamento_inicio`` / ``data_julgamento_fim`` recortam a data da
-    sessão. O eproc aceita o intervalo aberto de um lado ou dos dois (sem
-    data, todas as sessões); o lado que falta não é preenchido.
-    """
+    """Filtros de :meth:`STMScraper.listar_sessoes`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = FORMATO_DATA_BR
 
@@ -344,13 +277,7 @@ class InputListarSessoesSTM(PaginasMixin, DataJulgamentoMixin, RetomadaMixin):
 
 
 class OutputListarSessoesSTM(BaseModel):
-    """Colunas de ``STMScraper.listar_sessoes``, uma linha por sessão de julgamento.
-
-    Reflete ``stm.listar_sessoes_parse.sessoes_parse_manager``. ``hora_inicio``
-    fica nula na sessão que não começou; ``url_pauta`` e ``url_ata`` são os
-    relatórios do eproc, nulos quando ele não os publica. As chaves do eproc
-    sem coluna própria vão para ``outros_campos``.
-    """
+    """Colunas de :meth:`STMScraper.listar_sessoes`."""
 
     id_sessao: str
     data_sessao: date | None = None
@@ -374,14 +301,7 @@ class OutputListarSessoesSTM(BaseModel):
 
 
 class InputPautasSTM(RetomadaMixin):
-    """Entrada de ``STMScraper.pautas`` / ``pautas_download``.
-
-    ``id_sessao`` é um id ou qualquer coleção deles (a coluna ``id_sessao`` de
-    ``listar_sessoes``), guardada como lista. O id fora da forma do eproc (30
-    dígitos) vira linha ``entrada_invalida``, sem pedido. A tabela inteira,
-    um dicionário ou bytes e o valor que não é id nem coleção levantam
-    ``TypeError``, como em :class:`InputMovimentacoesSTM`.
-    """
+    """Filtros de :meth:`STMScraper.pautas`."""
 
     id_sessao: Annotated[list[Any], _ids_do_portal("id_sessao", "listar_sessoes"), ImpressaoNaIdentidade()]
 
@@ -389,14 +309,7 @@ class InputPautasSTM(RetomadaMixin):
 
 
 class OutputPautasSTM(BaseModel):
-    """Colunas de ``STMScraper.pautas``, uma linha por processo pautado.
-
-    Reflete ``stm.pautas_parse.pautas_parse_manager``. ``processo`` sai no
-    formato CNJ com máscara; ``ordem`` é a posição na pauta; ``sigilo``, o
-    nível de sigilo do processo no eproc (``0`` sem sigilo). A sessão cuja
-    consulta falhou sai numa linha com ``motivo_falha`` e os demais campos
-    nulos.
-    """
+    """Colunas de :meth:`STMScraper.pautas`."""
 
     id_sessao: Any
     ordem: int | None = None

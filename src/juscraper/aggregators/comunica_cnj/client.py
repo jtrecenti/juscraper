@@ -116,53 +116,31 @@ class ComunicaCNJScraper(HTTPScraper):
                 passa da última delas. A página pedida além dessa última não é requisitada e
                 vai para o log; se nenhuma pedida fica dentro dela, a página 1
                 é requisitada só para ler a contagem.
-            **kwargs: Filtros opcionais aceitos pelo schema
-                :class:`InputListarComunicacoesComunicaCNJ`:
-
-                * ``numero_processo`` (str | None): Número CNJ, com ou sem
-                  formatação; vai a API como ``numeroProcesso``, só com os
-                  dígitos. Use este filtro para as comunicações de um
-                  processo: o termo livre não encontra o processo pelo
-                  número.
-                * ``data_disponibilizacao_inicio`` (str | None): Início do
-                  intervalo de ``dataDisponibilizacao``. Aceita ISO
-                  ``YYYY-MM-DD`` ou formato brasileiro ``DD/MM/YYYY``
-                  (convertido para ISO antes do schema).
-                * ``data_disponibilizacao_fim`` (str | None): Fim do intervalo de
-                  ``dataDisponibilizacao``. Mesmos formatos aceitos.
-                  Cada limite pode ir sozinho: a API aceita
-                  ``dataDisponibilizacaoInicio`` ou ``dataDisponibilizacaoFim``
-                  sem o outro, e o client envia só o que foi informado
-                  (salvo nas janelas da divisão por data, ver ``auto_chunk``).
-                * ``itens_por_pagina`` (int): Resultados por requisição
-                  (5-100, default 100). Abaixo de 5, a API serve 5 por
-                  página assim mesmo, e o valor é recusado.
-                * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``
-                  e a contagem no teto de 10000, a busca é dividida ao meio
-                  por data de disponibilização até cada janela ficar abaixo
-                  do teto, e todas são baixadas, da mais recente para a mais
-                  antiga; a busca sem data começa em 01/01/2000. Como a
-                  contagem não diz o total real, a primeira divisão emite
-                  ``UserWarning`` com o mínimo de requisições, e a coleta de
-                  um termo amplo pode ser muito longa. O dia que sozinho fica
-                  no teto vem até 10000, com ``UserWarning``. A comunicação
-                  que reaparece em outra janela sai uma vez só. Se uma
-                  requisição falha depois de outra página lida, levanta
-                  ``ColetaParcialError`` com o que foi baixado em
-                  ``.resultado``, com a busca dividida ou não; a mensagem
-                  diz o intervalo de datas que falta ou, sem divisão, as
-                  páginas para ``paginas=``. Sem efeito com ``paginas``
-                  explícito.
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada página lida vai para ela, e repetir a
-                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
-                  páginas que faltam. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
+            **kwargs: [Filtros](../filtros.qmd#InputListarComunicacoesComunicaCNJ) de
+                :class:`InputListarComunicacoesComunicaCNJ`. Cada limite de
+                ``data_disponibilizacao_*`` vai sozinho à API quando só ele é
+                informado, salvo nas janelas da divisão por data. Com
+                ``paginas=None`` e a contagem no teto de 10000, ``auto_chunk``
+                divide a busca ao meio por data de disponibilização até cada
+                janela ficar abaixo do teto, e baixa todas, da mais recente
+                para a mais antiga; a busca sem data começa em 01/01/2000. Como
+                a contagem não diz o total real, a primeira divisão emite
+                ``UserWarning`` com o mínimo de requisições, e a coleta de um
+                termo amplo pode ser muito longa. O dia que sozinho fica no teto
+                vem até 10000, com ``UserWarning``. A comunicação que reaparece
+                em outra janela sai uma vez só. Se uma requisição falha depois
+                de outra página lida, levanta ``ColetaParcialError`` com o que
+                foi baixado em ``.resultado``, com a busca dividida ou não; a
+                mensagem diz o intervalo de datas que falta ou, sem divisão, as
+                páginas para ``paginas=``. A divisão não age com ``paginas``
+                explícito.
 
         Returns:
-            DataFrame com uma linha por comunicação. As colunas refletem
-                o JSON ``items`` da API (campos como ``numero_processo``,
-                ``siglaTribunal``, ``texto``, ``link``, etc.).
+            DataFrame com uma linha por comunicação, com as chaves do JSON
+                ``items`` da API como vieram: ``numero_processo`` (só os
+                dígitos, sempre presente; com máscara em
+                ``numeroprocessocommascara``), ``siglaTribunal``, ``nomeOrgao``,
+                ``data_disponibilizacao``, ``texto``, ``link`` etc.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
@@ -188,10 +166,6 @@ class ComunicaCNJScraper(HTTPScraper):
             ...     data_disponibilizacao_fim="2024-01-31",
             ...     paginas=range(1, 4),
             ... )
-
-        See Also:
-            :class:`InputListarComunicacoesComunicaCNJ` -- schema pydantic
-            e a fonte da verdade dos filtros aceitos.
         """
         # Aceita ``DD/MM/YYYY`` na entrada por conveniencia, mas a API
         # espera o ``BACKEND_DATE_FORMAT`` do schema (ISO ``YYYY-MM-DD``).

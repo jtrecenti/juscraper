@@ -161,7 +161,7 @@ class TestBuildPayloadFiltrosFlexiveis:
             tamanho_pagina=10,
         )
         must = payload["query"]["bool"]["must"]
-        assert must == [{"match": {"orgaoJulgador.nome": "Vara Civel de Brasilia"}}]
+        assert must == [{"match_phrase": {"orgaoJulgador.nome": "Vara Civel de Brasilia"}}]
 
     def test_query_override_passthrough(self):
         inp = InputListarProcessosDataJud(tribunal="TJSP", query=QUERY_PERSONALIZADA)
@@ -213,4 +213,4 @@ class TestBuildPayloadFiltrosFlexiveis:
         assert must[2] == {"match": {"classe.codigo": "436"}}
         assert must[3] == {"terms": {"assuntos.codigo": ["1127"]}}
         assert must[4] == {"terms": {"movimentos.codigo": [193]}}
-        assert must[5] == {"match": {"orgaoJulgador.nome": "Vara X"}}
+        assert must[5] == {"match_phrase": {"orgaoJulgador.nome": "Vara X"}}

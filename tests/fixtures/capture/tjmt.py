@@ -3,42 +3,16 @@
 Run from repo root::
 
     python -m tests.fixtures.capture.tjmt
-
-Grava também ``tests/tjmt/samples/configuracao/``, a página do portal e o
-trecho do script com a configuração da API, lidos pela descoberta. Para gravar
-só esses, sem regravar os de ``cjsg``::
-
-    python -c "from tests.fixtures.capture._util import sessao_de_captura; \
-        from tests.fixtures.capture.tjmt import _capture_config; _capture_config(sessao_de_captura())"
 """
 import json
 import logging
-from pathlib import PurePosixPath
-from typing import cast
-from urllib.parse import urljoin, urlparse
 
 import requests
 
-from juscraper.courts.tjmt.download import (
-    _SCRIPT_SRC_RE,
-    PORTAL_URL,
-    _apply_api_config,
-    _build_params,
-    _filtros_da_api,
-    _get_api_config,
-    _janelas_de_api_url,
-    _to_end_of_day,
-)
+from juscraper.courts.tjmt.download import PRODUCTION_API_URL, _build_params, _filtros_da_api, _to_end_of_day
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT, TipoConsulta, TipoProcesso
 
-from ._util import (
-    dump,
-    request_fn_da_sessao,
-    respostas_da_sessao,
-    samples_dir_for,
-    sessao_de_captura,
-    truncar_campos,
-)
+from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
 
 logger = logging.getLogger(__name__)
 
@@ -54,46 +28,9 @@ def _minify(raw: bytes) -> bytes:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def _trecho_da_configuracao(script: str) -> str:
-    """O trecho do script que a descoberta lê em volta de ``api_url:`` (``_janelas_de_api_url``).
-
-    O script inteiro passa de 1,7 MB; a descoberta lê só a vizinhança de cada ``api_url:``.
-    """
-    janelas = _janelas_de_api_url(script)
-    assert len(janelas) == 1, f"esperado um api_url no script, achados {len(janelas)}"
-    return janelas[0][0]
-
-
-def _capture_config(session: requests.Session) -> dict:
-    """Descobre a configuração e grava a página do portal e o trecho do script que a traz.
-
-    Os demais scripts lidos na descoberta não são gravados: o teste os serve
-    vazios. Por isso o script da configuração precisa estar na página do
-    portal, e não num ``import`` de outro script.
-    """
-    with respostas_da_sessao(session) as respostas:
-        cfg = cast("dict[str, str]", _get_api_config(request_fn_da_sessao(session)))
-    lidos = [resposta for resposta in respostas if not resposta.is_redirect]
-    portal, script = lidos[0], lidos[-1]
-    na_pagina = {urljoin(PORTAL_URL, src) for src in _SCRIPT_SRC_RE.findall(portal.text)}
-    assert script.url in na_pagina, (
-        f"{script.url} não está na página do portal; o teste da descoberta não chega a ele: "
-        "grave também os scripts que o importam"
-    )
-    dest = samples_dir_for("tjmt", "configuracao")
-    for antigo in dest.rglob("*.js"):
-        antigo.unlink()
-    dump(dest / "portal.html", portal.content)
-    caminho = PurePosixPath(urlparse(script.url).path.lstrip("/"))
-    dump(dest / caminho, _trecho_da_configuracao(script.text).encode("utf-8"))
-    logger.info("[tjmt] wrote configuracao/portal.html e configuracao/%s", caminho)
-    return cfg
-
-
 def _capture(
     session: requests.Session,
     dest,
-    api_url: str,
     pesquisa: str,
     pagina: int,
     filename: str,
@@ -129,7 +66,7 @@ def _capture(
         inicio=data_publicacao_inicio,
         fim=_to_end_of_day(data_publicacao_fim),
     )
-    response = session.get(f"{api_url}/consulta", params=params, timeout=60)
+    response = session.get(f"{PRODUCTION_API_URL}/consulta", params=params, timeout=60)
     response.raise_for_status()
     dump(dest / filename, _minify(response.content) if truncar else response.content)
     logger.info("[tjmt] wrote %s", filename)
@@ -139,13 +76,10 @@ def main() -> None:
     """Capture cjsg JSON samples for TJMT."""
     dest = samples_dir_for("tjmt", "cjsg")
     session = sessao_de_captura()
-    cfg = _capture_config(session)
-    _apply_api_config(session, cfg)
 
     _capture(
         session,
         dest,
-        cfg["api_url"],
         "dano moral",
         1,
         "results_normal_page_01.json",
@@ -155,7 +89,6 @@ def main() -> None:
     _capture(
         session,
         dest,
-        cfg["api_url"],
         "dano moral",
         1,
         "single_page.json",
@@ -165,7 +98,6 @@ def main() -> None:
     _capture(
         session,
         dest,
-        cfg["api_url"],
         "habeas corpus",
         1,
         "class_sigla_unavailable.json",
@@ -175,7 +107,6 @@ def main() -> None:
     _capture(
         session,
         dest,
-        cfg["api_url"],
         "dano moral",
         1,
         "filtro_classe.json",
@@ -187,7 +118,6 @@ def main() -> None:
     _capture(
         session,
         dest,
-        cfg["api_url"],
         "suspeição",
         1,
         "filtro_classe_com_virgula.json",
@@ -199,7 +129,6 @@ def main() -> None:
     _capture(
         session,
         dest,
-        cfg["api_url"],
         "dano moral",
         1,
         "janela_publicacao.json",
@@ -211,11 +140,31 @@ def main() -> None:
     _capture(
         session,
         dest,
-        cfg["api_url"],
         "juscraper_probe_zero_hits_xyzqwe",
         1,
         "no_results.json",
         quantidade=1,
+    )
+    capturar_publicacao_sem_data(session, dest)
+
+
+def capturar_publicacao_sem_data(session: requests.Session, dest) -> None:
+    """Grava ``monocraticas_publicacao_0001.json``: monocráticas com ``dataPublicacao`` 0001-01-01.
+
+    É como a API grava a publicação que falta (2.620 monocráticas sem termo em
+    29/11/2026); o filtro de publicação no próprio dia as alcança.
+    """
+    _capture(
+        session,
+        dest,
+        "",
+        1,
+        "monocraticas_publicacao_0001.json",
+        tipo_consulta="DecisaoMonocratica",
+        quantidade=3,
+        data_publicacao_inicio="0001-01-01",
+        data_publicacao_fim="0001-01-01",
+        truncar=True,
     )
 
 

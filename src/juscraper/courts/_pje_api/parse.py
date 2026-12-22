@@ -1,23 +1,11 @@
-"""Parser dos envelopes JSON da consulta pública do PJe (API ``/v1``).
-
-Recebe o dicionário bruto montado por
-:func:`juscraper.courts._pje_api.download.baixar_processo` e devolve um registro
-plano com as colunas que o ``cpopg`` do TRF1 e do TRF3 entregava quando o
-portal era JSF (``processo``, ``classe``, ``assunto``, ``data_distribuicao``,
-``orgao_julgador``, ``jurisdicao``, ``endereco_orgao``, ``polo_ativo``,
-``polo_passivo``, ``movimentacoes``, ``documentos``), mais as que a API passou
-a expor (``orgao_julgador_colegiado``, ``outros_interessados``). O mesmo
-parser serve ao 1º e ao 2º grau.
-"""
+"""Parser dos envelopes JSON da consulta pública do PJe (API ``/v1``), do 1º e do 2º grau."""
 from __future__ import annotations
 
 import re
 from datetime import datetime
 from typing import Any
 
-# Chave da API -> chave de saída de cada parte. ``procuradoriaDomicilio`` fica
-# de fora porque só repete se a procuradoria recebe intimação no domicílio
-# eletrônico, sem uso para a consulta.
+# Chave da API -> chave de saída de cada parte; ``procuradoriaDomicilio`` fica de fora, sem uso para a consulta.
 _CAMPOS_PARTE = {
     "participante": "participante",
     "nome": "nome",
@@ -33,11 +21,7 @@ _DOC_DESCRICAO_RE = re.compile(r"^(\d{2}/\d{2}/\d{4}\s+\d{2}:\d{2}:\d{2})\s+-\s+
 
 
 def _texto(valor: object) -> str | None:
-    """Tira espaços das pontas de cada linha e troca string vazia por ``None``.
-
-    A API usa ``""`` para campo ausente. Processos com mais de um assunto
-    trazem um por linha, com espaço antes da quebra; a quebra fica.
-    """
+    """Tira espaços das pontas de cada linha (a quebra entre assuntos fica) e troca ``""`` por ``None``."""
     if valor is None:
         return None
     texto = "\n".join(linha.strip() for linha in str(valor).strip().splitlines())
@@ -45,12 +29,7 @@ def _texto(valor: object) -> str | None:
 
 
 def _data_iso_para_br(valor: object) -> str | None:
-    """Converte ``2025-09-24T15:10:17.231`` em ``24/09/2025``.
-
-    O portal JSF exibia só a data da distribuição, em ``DD/MM/AAAA``; manter o
-    formato preserva a coluna para quem já a consumia. Valor que não casa com
-    ISO volta como veio.
-    """
+    """Converte ``2025-09-24T15:10:17.231`` em ``24/09/2025``; valor fora do ISO volta como veio."""
     texto = _texto(valor)
     if texto is None:
         return None
@@ -89,12 +68,9 @@ def _parse_movimentacoes(paginas: list[dict[str, Any]] | None) -> list[dict[str,
 
 
 def _parse_documentos(paginas: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
-    """Lista ``[{id, data, descricao, binario}]``.
+    """Lista ``[{id, data, descricao, binario}]``, com a data tirada do início da descrição, se houver.
 
-    ``id`` é o token que :func:`juscraper.courts._pje_api.download.baixar_documento`
-    usa para baixar o PDF. A data vem embutida no início da descrição; quando
-    o formato não casa, a descrição inteira fica em ``descricao`` e ``data``
-    sai ``None``.
+    ``id`` é o token de :func:`juscraper.courts._pje_api.download.baixar_documento`.
     """
     if paginas is None:
         return None
@@ -132,19 +108,13 @@ COLUNAS_DETALHE: tuple[str, ...] = (
     "movimentacoes",
     "documentos",
 )
-"""Colunas de :func:`parse_processo`, na ordem do registro.
-
-O DataFrame traz todas mesmo quando nenhum CNJ do lote foi lido, em vez de
-sair só com ``id_cnj`` e ``motivo_falha`` (#442).
-"""
+"""Colunas de :func:`parse_processo`, na ordem; o DataFrame as traz mesmo sem nenhum CNJ lido."""
 
 
 def parse_processo(bruto: dict[str, Any]) -> dict[str, Any]:
-    """Transforma o dicionário bruto de um processo num registro plano.
+    """Transforma o bruto de um processo num registro plano.
 
-    Recurso sem itens vira lista vazia; recurso que não pôde ser baixado
-    (``None`` no bruto, ver :func:`juscraper.courts._pje_api.download.baixar_processo`)
-    vira ``None``, para distinguir "não há partes" de "a API falhou".
+    Recurso sem itens vira lista vazia, e recurso que falhou (``None`` no bruto) vira ``None``.
     """
     dados = (bruto.get("dados") or {}).get("result") or {}
     return {

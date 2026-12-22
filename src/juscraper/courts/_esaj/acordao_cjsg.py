@@ -15,7 +15,7 @@ isso o pedido leva ``casChecked=true`` em todo tribunal desta rota: é o
 parâmetro com que o próprio eSAJ volta ao acesso anônimo.
 
 No TJAC, TJAL e TJAM, a URL devolve a página de reCAPTCHA, com ou sem
-``casChecked`` (sondas de 2026-11-28 e 2026-12-16); o TJAC baixa o acórdão pela
+``casChecked`` (sondas de 2026-11-28 e 2026-12-16); os três baixam o acórdão pela
 movimentação do processo, em :mod:`.acordao`. Por isso a resposta só é gravada
 quando começa por ``%PDF-``.
 """
@@ -31,7 +31,7 @@ import pandas as pd
 
 from ...core.download import baixar_pdf
 from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
-from .acordao import COLUNA_CAMINHO_ACORDAO, codigo_da_linha
+from .acordao import COLUNA_CAMINHO_ACORDAO, codigo_da_linha, so_do_esaj
 from .base import EsajSearchScraper
 from .pasta import DocumentoNaoPdfError, conteudo_pdf
 from .schemas import InputBaixarAcordaosEsaj
@@ -131,7 +131,9 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
                 ``bloqueio_anti_bot`` encerra o lote: as linhas seguintes saem
                 com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
                 o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
-                gravado (disco cheio, pasta sem permissão).
+                gravado (disco cheio, pasta sem permissão). No TJSP, a linha
+                que veio do eproc (``fonte="eproc"``) sai com
+                ``entrada_invalida``, sem pedido.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -141,8 +143,11 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         """
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
-            inp.cjsg,
-            lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
+            self._tabela_do_lote(inp.cjsg, _LOTE_ACORDAO_CJSG.colunas),
+            so_do_esaj(
+                lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
+                self.FONTES_FORA_DO_ESAJ,
+            ),
             _LOTE_ACORDAO_CJSG,
             f"{type(self).__name__}.baixar_acordaos",
             inp=inp,

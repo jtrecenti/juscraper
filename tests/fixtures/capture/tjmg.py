@@ -19,7 +19,7 @@ Saves raw responses for the four endpoints TJMG hits per ``cjsg`` call:
 - ``no_results.html`` — zero-hit scenario.
 - ``erro_ora.html`` — search without a date filter answered with
   ``ORA-20000 ... DRG-10599`` instead of results (seen on 15/11/2026); only
-  saved when the portal answers with that error.
+  saved when the portal answers with that error and HTTP 200 (:func:`gancho_de_gravacao`).
 - ``muitos_resultados.html`` — a common search with too many hits (11,170;
   1,905 are still listed): the portal answers "Sua pesquisa encontrou muitos
   resultados (N) e não pode ser exibida" instead of results.
@@ -49,6 +49,10 @@ from __future__ import annotations
 
 import logging
 import sys
+from collections.abc import Callable
+from pathlib import Path
+
+import requests
 
 import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError
@@ -92,18 +96,22 @@ def _classify_search(url: str, scenario: str, counters: dict[str, int]) -> str:
     return f"{scenario}.html"
 
 
-def main() -> None:
-    """Capture cjsg samples for TJMG."""
-    dest = samples_dir_for("tjmg", "cjsg")
-    scraper = jus.scraper("tjmg")
+def gancho_de_gravacao(
+    dest: Path, state: dict, seen_files: set[str], counters: dict[str, int]
+) -> Callable[..., requests.Response]:
+    """O gancho de resposta da sessão: grava em ``dest`` cada arquivo do cenário em ``state["scenario"]`` uma vez.
 
-    state: dict = {"scenario": None}
-    seen_files: set[str] = set()
-    counters: dict[str, int] = {}
+    Só grava resposta com HTTP 200: o gancho vê também as tentativas que o
+    raspador repete (503, por exemplo), que tomariam o nome do arquivo e
+    avançariam a contagem das páginas. ``erro_ora.html`` precisa ainda do erro
+    do banco (``ORA-20000``), que veio com HTTP 200 em 15/11/2026; em
+    21/12/2026, a mesma busca sem data respondeu "muitos resultados", com HTTP
+    200, e o erro não se repetiu.
+    """
 
-    def hook(resp, *args, **kwargs):
+    def hook(resp: requests.Response, *_args: object, **_kwargs: object) -> requests.Response:
         scenario = state.get("scenario")
-        if scenario is None:
+        if scenario is None or resp.status_code != 200:
             return resp
         method = (resp.request.method or "GET").upper()
         filename = _classify(resp.url, method, scenario, counters)
@@ -115,7 +123,18 @@ def main() -> None:
             seen_files.add(filename)
         return resp
 
-    scraper.session.hooks["response"].append(hook)
+    return hook
+
+
+def main() -> None:
+    """Capture cjsg samples for TJMG."""
+    dest = samples_dir_for("tjmg", "cjsg")
+    scraper = jus.scraper("tjmg")
+
+    state: dict = {"scenario": None}
+    seen_files: set[str] = set()
+    counters: dict[str, int] = {}
+    scraper.session.hooks["response"].append(gancho_de_gravacao(dest, state, seen_files, counters))
 
     if sys.argv[1:] == ["teto"]:
         # Only the two search pages: the session samples (form, captcha, DWR) stay as they are.

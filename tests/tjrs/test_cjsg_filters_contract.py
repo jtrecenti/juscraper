@@ -16,37 +16,39 @@ from tests.tjrs.test_cjsg_contract import _add_page
 def test_cjsg_all_filters_land_in_form_body(mocker):
     """All TJRS public filters must reach the nested Solr params form body.
 
-    Entrada ISO, datas em ``DD/MM/AAAA`` no body (#496).
+    Entrada ISO, datas em ``DD/MM/AAAA`` no body (#496). Classe, assunto, órgão, relator e tipo de processo
+    são os valores conferidos ao vivo na auditoria de 17/12/2026 (#1127), os de
+    ``test_cjsg_filters_integration.py``.
     """
     mocker.patch("time.sleep")
     _add_page(
         "dano moral",
         1,
         "cjsg/no_results.json",
-        classe="460",
-        assunto="7780",
-        orgao_julgador="65",
-        relator="650",
+        classe="198",
+        assunto="10291",
+        orgao_julgador="3",
+        relator="510",
         data_julgamento_inicio="01/01/2024",
         data_julgamento_fim="31/03/2024",
         data_publicacao_inicio="01/02/2024",
         data_publicacao_fim="30/04/2024",
-        tipo_processo="Civel",
+        tipo_processo="Apelação Cível",
         secao="crime",
     )
 
     df = jus.scraper("tjrs").cjsg(
         "dano moral",
         paginas=1,
-        classe="460",
-        assunto="7780",
-        orgao_julgador="65",
-        relator="650",
+        classe="198",
+        assunto="10291",
+        orgao_julgador="3",
+        relator="510",
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
         data_publicacao_inicio="2024-02-01",
         data_publicacao_fim="2024-04-30",
-        tipo_processo="Civel",
+        tipo_processo="Apelação Cível",
         secao="crime",
     )
 

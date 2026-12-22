@@ -14,9 +14,10 @@ from __future__ import annotations
 import importlib
 import inspect
 import pkgutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import date
 from functools import cache
+from pathlib import Path
 from types import ModuleType
 from typing import Any, NamedTuple, get_args, get_origin
 
@@ -27,6 +28,11 @@ import juscraper
 import juscraper.aggregators
 import juscraper.courts
 from juscraper.core.lote import DownloadEmLote
+from tests._tooling import carregar_script
+
+_TABELA_COBERTURA = carregar_script(
+    "tabela_cobertura", Path(__file__).resolve().parents[2] / "scripts" / "tabela_cobertura.py"
+)
 
 _LOOKUP = (
     "devolve a tabela de codigos do formulario do portal; so recebe um literal "
@@ -35,31 +41,26 @@ _LOOKUP = (
 _DOCUMENTO = "baixa o documento de uma linha ja coletada; os argumentos sao os codigos dessa linha, sem filtros"
 _CONFIGURACAO = "configura o raspador, nao consulta o portal"
 
-#: Metodos publicos que nao pedem schema, por ``Classe.metodo`` da classe que os
-#: define, com o motivo. Os demais metodos publicos implementados
-#: (:func:`endpoints_publicos`) precisam de entrada em ``EXPECTED_*_SCHEMAS``.
+#: Downloads do documento de uma linha ja coletada: os unicos nomes de
+#: :data:`FORA_DO_REGISTRO` que nao vem de ``scripts/tabela_cobertura.py``.
+DOCUMENTOS = ("baixar_acordao", "baixar_acordao_por_processo", "baixar_inteiro_teor", "baixar_sentenca")
+
+#: Metodos publicos que nao pedem schema, pelo nome, com o motivo. A chave e o nome
+#: e nao a classe que define o metodo: o nome tem o mesmo papel em toda a
+#: biblioteca, e mover o metodo de classe (para um mixin, por exemplo) nao muda
+#: nada aqui. As listas de valores e a configuracao vem da lista unica de
+#: auxiliares de ``scripts/tabela_cobertura.py``; a autenticacao, auxiliar la, tem
+#: schema. Os demais metodos publicos implementados (:func:`endpoints_publicos`)
+#: precisam de entrada em ``EXPECTED_*_SCHEMAS``.
 FORA_DO_REGISTRO: dict[str, str] = {
-    "EsajSearchScraper.listar_classes": _LOOKUP,
-    "EsajSearchScraper.listar_assuntos": _LOOKUP,
-    "EsajSearchScraper.listar_orgaos": _LOOKUP,
-    "EsajCjpgScraper.listar_varas": _LOOKUP,
-    "TSEScraper.listar_classes": _LOOKUP,
-    "TSEScraper.listar_eleicoes": _LOOKUP,
-    "TSEScraper.listar_normas": _LOOKUP,
-    "TSEScraper.listar_relatores": _LOOKUP,
-    "EsajAcordaoScraper.baixar_acordao_por_processo": _DOCUMENTO,
-    "EsajAcordaoCjsgScraper.baixar_acordao": _DOCUMENTO,
-    "EsajSentencaScraper.baixar_sentenca": _DOCUMENTO,
-    "TSEScraper.baixar_inteiro_teor": _DOCUMENTO,
-    "STMScraper.baixar_inteiro_teor": _DOCUMENTO,
-    "TJSPScraper.set_method": _CONFIGURACAO,
-    "TJSPScraper.set_download_path": _CONFIGURACAO,
-    "TJPEScraper.set_download_path": _CONFIGURACAO,
+    **dict.fromkeys(_TABELA_COBERTURA.LISTAS_DE_VALORES, _LOOKUP),
+    **dict.fromkeys(_TABELA_COBERTURA.CONFIGURACAO, _CONFIGURACAO),
+    **dict.fromkeys(DOCUMENTOS, _DOCUMENTO),
 }
 
 #: Tribunais com download em lote (``juscraper.core.lote.baixar_em_lote``), nos mapas de Input e de Output.
 _COM_BAIXAR_ACORDAOS = ("tjce", "tjms", "tjsp")
-_COM_BAIXAR_ACORDAOS_POR_PROCESSO = ("tjac", "tjal", "tjsp")
+_COM_BAIXAR_ACORDAOS_POR_PROCESSO = ("tjac", "tjal", "tjam", "tjsp")
 _COM_BAIXAR_SENTENCAS = ("tjms", "tjsp")
 
 # (tribunal_code_lowercase, endpoint_name) -> (module_path, class_name)
@@ -196,7 +197,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjce", "cjsg"): ("juscraper.courts._esaj.schemas", "OutputCJSGEsaj"),
     ("tjms", "cjsg"): ("juscraper.courts._esaj.schemas", "OutputCJSGEsaj"),
     ("tjsp", "cjsg"): ("juscraper.courts.tjsp.schemas", "OutputCJSGTJSP"),
-    ("tjsp", "cjpg"): ("juscraper.courts._esaj.schemas", "OutputCJPGEsaj"),
+    ("tjsp", "cjpg"): ("juscraper.courts.tjsp.schemas", "OutputCJPGTJSP"),
     ("tjsp", "cpopg"): ("juscraper.courts.tjsp.schemas", "OutputCPOPGTJSP"),
     ("tjac", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
     ("tjal", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
@@ -254,9 +255,10 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         ("juscraper.courts.tjsp.schemas", "OutputBaixarAcordaosTJSP"),
     ),
     **dict.fromkeys(
-        [(sigla, "baixar_sentencas") for sigla in _COM_BAIXAR_SENTENCAS],
+        [(sigla, "baixar_sentencas") for sigla in _COM_BAIXAR_SENTENCAS if sigla != "tjsp"],
         ("juscraper.courts._esaj.schemas", "OutputBaixarSentencasEsaj"),
     ),
+    ("tjsp", "baixar_sentencas"): ("juscraper.courts.tjsp.schemas", "OutputBaixarSentencasTJSP"),
     ("tse", "baixar_inteiros_teores"): ("juscraper.courts.tse.schemas", "OutputBaixarInteirosTeoresTSE"),
 }
 
@@ -389,8 +391,8 @@ def endpoints_publicos(cls: type) -> list[str]:
     metodos = metodos_publicos(cls)
     return sorted(
         nome
-        for nome, chave in metodos.items()
-        if chave not in FORA_DO_REGISTRO
+        for nome in metodos
+        if nome not in FORA_DO_REGISTRO
         and not (nome.endswith(("_download", "_parse")) and nome.rsplit("_", 1)[0] in metodos)
     )
 
@@ -443,14 +445,19 @@ def modulos_de_schemas() -> Iterator[ModuleType]:
     return modulos("schemas")
 
 
-def schemas_definidos() -> list[type[BaseModel]]:
-    """Todo modelo pydantic definido (nao so importado) num modulo de schemas, em ordem estavel."""
+def modelos_definidos(mods: Iterable[ModuleType]) -> list[type[BaseModel]]:
+    """Todo modelo pydantic definido (nao so importado) nos modulos, em ordem estavel."""
     return [
         obj
-        for mod in modulos_de_schemas()
+        for mod in mods
         for obj in vars(mod).values()
         if inspect.isclass(obj) and issubclass(obj, BaseModel) and obj.__module__ == mod.__name__
     ]
+
+
+def schemas_definidos() -> list[type[BaseModel]]:
+    """Todo modelo pydantic definido (nao so importado) num modulo de schemas, em ordem estavel."""
+    return modelos_definidos(modulos_de_schemas())
 
 
 def parametros_explicitos(metodo: Callable[..., object]) -> set[str]:

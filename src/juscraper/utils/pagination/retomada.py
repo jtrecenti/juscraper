@@ -128,6 +128,21 @@ def _ler_meta(conn: sqlite3.Connection) -> dict[str, Any]:
     return {str(chave): json.loads(valor) for chave, valor in linhas}
 
 
+def metodo_da_pasta(pasta: PastaDeRetomada) -> str | None:
+    """O método que gravou a pasta (o ``metodo`` da identidade da busca); ``None`` sem banco legível."""
+    banco = Path(pasta) / BANCO
+    if not banco.is_file():
+        return None
+    try:
+        with contextlib.closing(_conectar_ro(banco)) as conn:
+            linha = conn.execute("SELECT valor FROM meta WHERE chave = 'identidade'").fetchone()
+        identidade = json.loads(linha[0]) if linha else {}
+    except (OSError, json.JSONDecodeError, sqlite3.Error):
+        return None
+    metodo = identidade.get("metodo") if isinstance(identidade, dict) else None
+    return metodo if isinstance(metodo, str) else None
+
+
 def fins_abertos_da_pasta(pasta: PastaDeRetomada | None) -> dict[str, str]:
     """Os ``*_fim`` preenchidos com hoje na primeira sessão da ``pasta``; vazio sem banco legível."""
     if pasta is None:
@@ -585,6 +600,14 @@ class Retomada:
         """Listas ou janelas filhas gravadas nesta parte (ou ``janela``); ``None`` se não registradas."""
         linha = self._ler_parte(janela)
         return None if linha is None or linha[3] is None else json.loads(linha[3])
+
+    def anotar(self, valor: object, *, janela: str | None = None) -> None:
+        """Grava ``valor`` (JSON) como a anotação desta parte (ou ``janela``), lida por :meth:`anotacao`."""
+        self._estado.gravar_meta(**{f"anotacao:{self._chave(janela)}": valor})
+
+    def anotacao(self, janela: str | None = None) -> object:
+        """A anotação gravada por :meth:`anotar` nesta parte (ou ``janela``); ``None`` sem ela."""
+        return self._estado.ler_meta(f"anotacao:{self._chave(janela)}")
 
     def registrar_filhas(self, filhas: list[str | None], *, janela: str | None = None) -> None:
         """Registra as listas do índice ou janelas filhas desta parte (ou ``janela``)."""

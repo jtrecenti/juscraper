@@ -52,7 +52,6 @@ from ...utils.pagination import (
 from ...utils.params import converter_intervalo_usuario, normalize_paginas, raise_on_extra_kwargs
 from ._avisos import SEM_DATA_DE_JUNTADA, Limites, avisar_alcance, avisar_ordem_instavel
 from .download import (
-    DATA_INICIO_PISO_DATE,
     DEFAULT_HEADERS,
     FALHA_PASSAGEIRA,
     NOTA_DO_BLOQUEIO,
@@ -67,7 +66,7 @@ from .download import (
     verificar_resposta,
 )
 from .parse import COLUNAS_GARANTIDAS, RESPOSTA, data_juntada, parse_documentos
-from .schemas import COLECOES, InputListarDecisoesFalcao
+from .schemas import COLECOES, DATA_INICIO_PISO_DATE, InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
 
@@ -236,88 +235,51 @@ class FalcaoScraper(HTTPScraper):
                 primeiros e emite ``UserWarning``. Default ``None``. Página
                 selecionada além do 200º documento levanta ``ValueError``
                 antes de qualquer requisição.
-            **kwargs: Filtros aceitos pelo schema :class:`InputListarDecisoesFalcao`.
-                Listados abaixo (todos opcionais salvo indicação):
-
-                * ``colecao`` (str): Coleção alvo. Uma de
-                  ``acordaos``, ``sentencas``, ``decisoesmonocraticas``,
-                  ``precedentes``, ``recursorevista``. Default ``"acordaos"``.
-                  ``precedentes`` devolve enunciados (sumulas, OJs), não
-                  decisões.
-                * ``tamanho_pagina`` (int): Documentos por página. Só ``5`` ou
-                  ``10`` (limite do backend para usuário não autenticado).
-                  Default ``10``.
-                * ``tribunais`` (str | list[str] | None): Sigla(s) de tribunal
-                  (``"TST"``, ``"TRT3"``, ...). Backend: ``tribunais``.
-                * ``relator`` (str | list[str] | None): Nome(s) de relator. Backend:
-                  ``nomeRelator``.
-                * ``orgao_julgador`` (str | list[str] | None): Backend: ``orgaoJulgador``.
-                * ``classe`` (str | list[str] | None): Sigla(s) da classe processual
-                  (``"ROT"``, ``"ATOrd"``), a mesma da coluna de saída
-                  ``classe_sigla``. O nome por extenso devolve zero
-                  resultados sem erro. Backend: ``classeProcesso``.
-                * ``fase_processual`` (str | list[str] | None): Backend: ``faseProcessual``.
-                * ``prioridade`` (str | list[str] | None): Backend: ``prioridade``.
-                * ``tem_ementa`` (bool | None): Restringe a documentos com/sem ementa.
-                * ``somente_ementa`` (bool | None): Busca ``texto`` só nas ementas.
-                * ``ordenacao`` (str | None): ``mais_relevante``, ``mais_recente``
-                  ou ``menos_recente``. Sem ela, vale ``menos_recente`` na
-                  coleta de todas as páginas (``paginas=None``) e com
-                  ``retomada``, salvo em ``precedentes``, e a
-                  relevância do backend nos demais casos.
-                * ``data_juntada_inicio`` / ``data_juntada_fim`` (str | date | None):
-                  Intervalo de data de juntada. Aceita ``DD/MM/AAAA``,
-                  ``AAAA-MM-DD`` ou ``date``; convertido para ISO antes do
-                  backend (``dataInicio`` / ``dataFim``). Cada limite pode
-                  ser usado sozinho; só com o limite superior, a busca
-                  envia ``dataInicio=1900-01-01``, porque o backend
-                  rejeita ``dataFim`` sozinho; limite superior anterior a
-                  essa data levanta ``ValidationError``.
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável, no formato comum (cada página já lida). A
-                  pasta com a coleta da mesma busca (mesmo termo, coleção,
-                  filtros, ``tamanho_pagina``, ``paginas`` e ``auto_chunk``)
-                  é retomada sem requisitar as páginas já gravadas; a ordem
-                  dos valores de um filtro em lista não importa. A pasta
-                  vazia ou ausente começa uma coleta nova (um caminho
-                  errado não falha, começa do zero); a de outra busca,
-                  corrompida, em uso por outra execução ou com outros
-                  arquivos levanta ``PastaRecusadaError`` antes de
-                  requisitar e nunca é sobrescrita.
-                * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``
-                  e mais de 200 documentos na contagem, a busca é dividida ao
-                  meio por data de juntada até cada janela ter no máximo 200,
-                  e todas são baixadas, da mais recente para a mais antiga;
-                  a busca sem data começa em 01/01/1900, o mesmo início que
-                  ela envia só com ``data_juntada_fim``. Sem ``ordenacao``,
-                  as janelas, como a busca, pedem ``menos_recente``. A
-                  primeira divisão emite ``UserWarning`` com o número de
-                  requisições (o mínimo, quando a contagem parou em 10000) e
-                  o bloqueio de IP de horas do backend: a coleta dividida de
-                  um termo amplo faz milhares de requisições, e só a
-                  ``retomada`` continua depois do bloqueio sem pedir de novo o
-                  que chegou. O dia que sozinho passa de 200 vem até 200,
-                  com ``UserWarning``, e o documento que
-                  reaparece em outra janela sai uma vez só. A coleta para
-                  com erro se uma janela trouxer documento juntado fora
-                  dela. A falha depois de outra página baixada, também no
-                  dia único acima de 200, levanta ``ColetaParcialError``
-                  com o que veio em ``.resultado`` e o que falta na
-                  mensagem; com ``retomada``, o ``.resultado`` traz o que
-                  está na pasta, e repetir a chamada continua a divisão sem
-                  requisitar as páginas já recebidas (ver os limites da
-                  retomada, acima). Sem efeito com ``paginas`` explícito
-                  e na coleção ``precedentes``, que não tem data de
-                  juntada.
+            **kwargs: [Filtros](../filtros.qmd#InputListarDecisoesFalcao) de
+                :class:`InputListarDecisoesFalcao`. A ``retomada`` reconhece a
+                mesma busca pelo termo, coleção, filtros, ``tamanho_pagina``,
+                ``paginas`` e ``auto_chunk``, sem importar a ordem dos valores
+                de um filtro em lista; a pasta segue as [regras da
+                retomada](../api-conventions.qmd#resumable-collection-retomada). Com ``paginas=None`` e mais de 200
+                documentos na contagem, ``auto_chunk`` divide a busca ao meio
+                por data de juntada até cada janela ter no máximo 200, e baixa
+                todas, da mais recente para a mais antiga; a busca sem data
+                começa em 01/01/1900, o mesmo início que ela envia só com
+                ``data_juntada_fim``. Sem ``ordenacao``, as janelas, como a
+                busca, pedem ``menos_recente``. A primeira divisão emite
+                ``UserWarning`` com o número de requisições (o mínimo, quando a
+                contagem parou em 10000) e o bloqueio de IP de horas do backend:
+                a coleta dividida de um termo amplo faz milhares de requisições,
+                e só a ``retomada`` continua depois do bloqueio sem pedir de
+                novo o que chegou. O dia que sozinho passa de 200 vem até 200,
+                com ``UserWarning``, e o documento que reaparece em outra janela
+                sai uma vez só. A coleta para com erro se uma janela trouxer
+                documento juntado fora dela. A falha depois de outra página
+                baixada, também no dia único acima de 200, levanta
+                ``ColetaParcialError`` com o que veio em ``.resultado`` e o que
+                falta na mensagem; com ``retomada``, o ``.resultado`` traz o que
+                está na pasta, e repetir a chamada continua a divisão sem
+                requisitar as páginas já recebidas (ver os limites da retomada,
+                acima). A divisão não age com ``paginas`` explícito nem na
+                coleção ``precedentes``, que não tem data de juntada.
 
         Returns:
-            Uma linha por documento. Colunas canônicas
-                garantidas: ``processo``, ``colecao``, ``tribunal``, ``relator``,
-                ``classe``, ``classe_sigla`` e, quando a coleção os expõe,
-                ``ementa`` (texto sem HTML), ``data_julgamento`` e
-                ``data_juntada``. Os demais campos brutos da coleção são
-                preservados, exceto os ``highlight*`` (ver
-                :class:`OutputListarDecisoesFalcao`).
+            Uma linha por documento. Colunas canônicas garantidas: ``processo``
+                (o número CNJ; em ``precedentes``, que não tem processo, a chave
+                ``{tribunal}-{tipo}-{numero}``, como ``TST-SUM-392``, com o órgão
+                na OJ do TST, ``TST-OJ-SBDI2-130``; sem ``tipo`` ou ``numero``,
+                ``{tribunal}-id{id}``, e no registro BANJUR sem ``id``,
+                ``{tribunal}-idTema{idTema}``), ``colecao``, ``tribunal``
+                (``TST``, ``TRT1`` a ``TRT24``), ``relator`` (``relator`` ou
+                ``nomeRelator`` e, vazio no juiz singular, ``nomeRedator``),
+                ``classe`` (por extenso), ``classe_sigla`` (o valor que o filtro
+                ``classe`` aceita) e, quando a coleção os expõe, ``ementa``
+                (texto sem HTML; ``None`` no documento sem ementa),
+                ``data_julgamento`` e ``data_juntada``. Os demais campos brutos
+                da coleção (``textoAcordao``, ``score``...) são preservados,
+                exceto os ``highlight*``, que trazem marcações do termo buscado
+                e variantes anonimizadas; o JSON de
+                :meth:`listar_decisoes_download` os guarda.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado (inclusive
@@ -384,10 +346,6 @@ class FalcaoScraper(HTTPScraper):
             ...                  tribunais=["TST", "TRT3"],
             ...                  ordenacao="menos_recente",
             ...                  data_juntada_fim="2024-12-31")
-
-        See Also:
-            :class:`InputListarDecisoesFalcao` -- schema pydantic e a fonte da verdade
-            dos filtros aceitos.
         """
         metodo = "FalcaoScraper.listar_decisoes()"
         if "diretorio" in kwargs:

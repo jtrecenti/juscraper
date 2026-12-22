@@ -1,30 +1,16 @@
-"""Pydantic schemas para o agregador PDPJ.
+"""Schemas do PDPJ. O módulo :mod:`.params` traduz os filtros para os nomes da API."""
 
-Documentam a API publica de :class:`PdpjScraper`. A API REST do PDPJ
-(``api-processo-integracao.data-lake.pdpj.jus.br/processo-api``) e rica
-em filtros para o endpoint de busca profunda; aqui registramos cada um
-com seu nome canonico em snake_case (mapeado para o nome camelCase da
-querystring em :mod:`.params`).
-"""
 from __future__ import annotations
-
-from typing import Annotated
 
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from ...schemas import PaginasMixin, RetomadaMixin, TamanhoPagina
-from ...utils.pagination import ImpressaoNaIdentidade
+from ...schemas import IdCnjDoLote, IdFiltro, PaginasMixin, RetomadaMixin, TamanhoPagina
 from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
 class InputAuthPdpj(BaseModel):
-    """Input aceito por :meth:`PdpjScraper.auth`.
-
-    Recebe o JWT obtido fora da biblioteca (devtools do PDPJ logado, ou
-    fluxo OAuth proprio). O client decodifica sem verificar assinatura
-    apenas para validar o formato e detectar tokens expirados.
-    """
+    """Filtros de :meth:`PdpjScraper.auth`."""
 
     token: str
 
@@ -35,19 +21,13 @@ class InputAuthPdpj(BaseModel):
 
 
 class InputAuthGovbrPdpj(InputAuthGovbrBase):
-    """Input aceito por :meth:`PdpjScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
+    """Filtros de :meth:`PdpjScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
 
 
 class InputCnjPdpj(RetomadaMixin):
-    """Input minimo de endpoints que recebem um (ou varios) numero(s) CNJ.
+    """Filtros de :meth:`PdpjScraper.existe`, :meth:`cpopg`, :meth:`documentos`, :meth:`movimentos` e :meth:`partes`."""
 
-    Usado por :meth:`PdpjScraper.existe`, :meth:`PdpjScraper.cpopg`,
-    :meth:`PdpjScraper.documentos`, :meth:`PdpjScraper.movimentos` e
-    :meth:`PdpjScraper.partes`. ``id_cnj`` aceita ``str`` ou ``list[str]``
-    — o client itera quando recebe lista. ``retomada`` só vale com a lista.
-    """
-
-    id_cnj: Annotated[str | list[str], ImpressaoNaIdentidade()]
+    id_cnj: IdCnjDoLote
 
     model_config = ConfigDict(
         extra="forbid",
@@ -55,37 +35,49 @@ class InputCnjPdpj(RetomadaMixin):
     )
 
 
-class _InputFiltrosPdpj(BaseModel):
-    """Filtros comuns a :meth:`PdpjScraper.pesquisa` e :meth:`PdpjScraper.contar`.
+_DATA_HORA = "Formato ``yyyy-MM-dd'T'HH:mm:ss.SSS``."
 
-    Cada nome canonico em snake_case vira o parametro camelCase da API
-    (``_QUERY_PARAM_MAP`` em :mod:`juscraper.aggregators.pdpj.params`).
-    """
+
+class _InputFiltrosPdpj(BaseModel):
+    """Filtros comuns a :meth:`PdpjScraper.pesquisa` e :meth:`PdpjScraper.contar`."""
 
     numero_processo: str | None = None
     numero_processo_sintetico: str | None = None
-    id: str | None = None
-    id_fonte_dados_codex: str | None = None
-    cpf_cnpj_parte: str | None = None
+    id: str | None = Field(default=None, description="Identificador interno do processo no Data Lake.")
+    id_fonte_dados_codex: str | None = Field(default=None, description="Campo ``idFonteDadosCodex`` da API.")
+    cpf_cnpj_parte: str | None = Field(default=None, description="CPF ou CNPJ da parte, com ou sem formatação.")
     nome_parte: str | None = None
     outro_nome_parte: str | None = None
-    polo_parte: str | None = None
+    polo_parte: str | None = Field(default=None, description="``ATIVO`` ou ``PASSIVO``.")
     situacao_parte: str | None = None
     nome_representante: str | None = None
-    oab_representante: str | None = None
-    cpf_representante: str | None = None
-    href: str | None = None
-    id_assunto_judicial: str | None = None
-    id_classe: str | None = None
-    id_orgao_julgador: str | list[str] | None = None
-    instancia: str | None = None
-    segmento_justica: str | None = None
-    tribunal: str | None = None
-    numero_historico: str | None = None
-    data_atualizacao_inicio: str | None = None
-    data_atualizacao_fim: str | None = None
-    data_primeiro_ajuizamento_inicio: str | None = None
-    data_primeiro_ajuizamento_fim: str | None = None
+    oab_representante: str | None = Field(
+        default=None, description="OABs separadas por vírgula, como ``GO64656,SP12345``.",
+    )
+    cpf_representante: str | None = Field(default=None, description="CPF do representante, com ou sem formatação.")
+    href: str | None = Field(
+        default=None, description="Caminho da pessoa, como ``/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09``.",
+    )
+    id_assunto_judicial: str | None = Field(
+        default=None, description="Códigos numéricos de assunto separados por vírgula.",
+    )
+    id_classe: str | None = Field(default=None, description="Códigos numéricos de classe separados por vírgula.")
+    id_orgao_julgador: IdFiltro = Field(
+        default=None,
+        description="O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.",
+    )
+    instancia: str | None = Field(default=None, description="Por exemplo, ``PRIMEIRO_GRAU`` ou ``SEGUNDO_GRAU``.")
+    segmento_justica: str | None = Field(
+        default=None, description="Por exemplo, ``JUSTICA_FEDERAL`` ou ``JUSTICA_ESTADUAL``.",
+    )
+    tribunal: str | None = Field(default=None, description="Até cinco siglas separadas por vírgula.")
+    numero_historico: str | None = Field(
+        default=None, description="Número histórico da tramitação no STF, como ``HC-244185``.",
+    )
+    data_atualizacao_inicio: str | None = Field(default=None, description=_DATA_HORA)
+    data_atualizacao_fim: str | None = Field(default=None, description=_DATA_HORA)
+    data_primeiro_ajuizamento_inicio: str | None = Field(default=None, description=_DATA_HORA)
+    data_primeiro_ajuizamento_fim: str | None = Field(default=None, description=_DATA_HORA)
     # ``apenasFiltroIdOuNumeroProcesso`` (boolean) fica de fora: a especificação
     # pública da API (``processo-api/v2/api-docs``, Swagger v1.7.36, conferida
     # em 27/11/2026) o declara em ``GET /api/v1/processos`` e em
@@ -98,25 +90,38 @@ class _InputFiltrosPdpj(BaseModel):
 
 
 class InputPesquisaPdpj(PaginasMixin, RetomadaMixin, _InputFiltrosPdpj):
-    """Filtros aceitos por :meth:`PdpjScraper.pesquisa`.
+    """Filtros de :meth:`PdpjScraper.pesquisa`, em ``GET /api/v1/processos``, com paginação e ordenação."""
 
-    Cobre os parametros documentados em ``GET /api/v1/processos`` (busca
-    profunda). ``paginas`` vem de :class:`PaginasMixin`, e ``retomada``, de
-    :class:`RetomadaMixin`.
-    """
-
-    fase: str | None = None
-    situacao_atual: str | None = None
-    tipo_operacao: str | None = None
-    campo_ordenacao: str | None = None
-    itens_por_pagina: TamanhoPagina = 100
+    fase: str | None = Field(
+        default=None,
+        description="``CONHECIMENTO``, ``EXECUÇÃO``, ``INVÁLIDO``, ``INVESTIGATÓRIA``, ``NÃO INFORMADO``, ``OUTRO`` "
+        "ou ``PRÉ-PROCESSUAL``.",
+    )
+    situacao_atual: str | None = Field(
+        default=None, description="Use os acentos e maiúsculas da API. Exemplos incluem ``Tramitando``, ``Baixado "
+        "definitivamente``, ``Arquivado provisoriamente`` e ``Suspenso/sobrestado por Recurso "
+        "Repetitivo``. Consulte a lista completa na especificação.",
+    )
+    tipo_operacao: str | None = Field(
+        default=None,
+        description="``Inserção de processo``, ``Alteração de documentos``, ``Alteração de metadados``, ``Alteração "
+        "de movimentos``, ``Alteração de partes``, ``Exclusão de processo`` ou ``Identificação de "
+        "petição inicial``.",
+    )
+    campo_ordenacao: str | None = Field(
+        default=None,
+        description="Ordem decrescente por ``dataHoraUltimoMovimento`` (padrão da API), ``dataHoraAtualizacao``, "
+        "``dataHoraPrimeiroAjuizamento`` ou ``dataHoraUltimoAjuizamento``.",
+    )
+    itens_por_pagina: TamanhoPagina = Field(
+        default=100,
+        description="A API ignora o valor enviado em ``maxElementsSize``. Use ``paginas`` para limitar a coleta.",
+    )
 
 
 class InputContarPdpj(_InputFiltrosPdpj):
-    """Filtros aceitos por :meth:`PdpjScraper.contar`.
+    """Filtros de :meth:`PdpjScraper.contar`, em ``/processos:contar``, sem paginação nem ordenação."""
 
-    Endpoint ``/processos:contar``, sem ordenacao nem paginacao.
-    """
     # ``fase``, ``situacao_atual`` e ``tipo_operacao`` ficam de fora: a
     # especificacao publica da API (``processo-api/v2/api-docs``, Swagger
     # v1.7.36, conferida em 27/11/2026) os declara em ``GET /api/v1/processos``
@@ -124,18 +129,7 @@ class InputContarPdpj(_InputFiltrosPdpj):
 
 
 class InputDownloadDocumentsPdpj(RetomadaMixin):
-    """Input aceito por :meth:`PdpjScraper.download_documents`.
-
-    ``base_df`` aceita somente :class:`pandas.DataFrame`, com a coluna
-    ``id_documento`` ou ``detalhes`` (ou vazio). ``with_text`` e
-    ``with_binary`` são coeridos para ``bool``, e ao menos um precisa ser
-    ``True``. ``max_docs_per_process`` aceita ``None`` ou inteiro não
-    negativo; valor negativo levanta ``ValidationError``.
-
-    O significado do limite (o que ocupa vaga, o que o zero faz) e o
-    tratamento das falhas de download estão em
-    :meth:`PdpjScraper.download_documents`.
-    """
+    """Filtros de :meth:`PdpjScraper.download_documents`."""
 
     base_df: pd.DataFrame
     max_docs_per_process: int | None = Field(default=None, ge=0)
@@ -169,14 +163,9 @@ class InputDownloadDocumentsPdpj(RetomadaMixin):
 
 
 class OutputCpopgPdpj(BaseModel):
-    """Colunas garantidas em :meth:`PdpjScraper.cpopg`.
+    """Colunas de :meth:`PdpjScraper.cpopg`."""
 
-    Cada CNJ pode gerar mais de uma linha quando a API retorna lista
-    com varias tramitacoes (raro mas suportado). ``detalhes`` guarda a
-    resposta completa da tramitacao.
-    """
-
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     id: str | None = None
     sigla_tribunal: str | None = None
@@ -189,25 +178,18 @@ class OutputCpopgPdpj(BaseModel):
 
 
 class OutputExistePdpj(BaseModel):
-    """Uma linha do DataFrame de :meth:`PdpjScraper.existe` com lista de CNJs.
+    """Colunas de :meth:`PdpjScraper.existe` com lista de CNJs."""
 
-    ``existe`` sai ``None`` no processo cuja consulta falhou, com o motivo em
-    ``motivo_falha``. Com um CNJ so (``str``), o metodo devolve ``bool``.
-    """
-
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     existe: bool | None = None
 
     model_config = ConfigDict(extra="allow")
 
 
 class OutputDocumentosPdpj(BaseModel):
-    """Colunas garantidas em :meth:`PdpjScraper.documentos`.
+    """Colunas de :meth:`PdpjScraper.documentos`."""
 
-    ``_raw`` guarda o item completo da resposta.
-    """
-
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     id_documento: str | None = None
     id_codex: int | None = None
@@ -228,12 +210,9 @@ class OutputDocumentosPdpj(BaseModel):
 
 
 class OutputMovimentosPdpj(BaseModel):
-    """Colunas garantidas em :meth:`PdpjScraper.movimentos`.
+    """Colunas de :meth:`PdpjScraper.movimentos`."""
 
-    ``_raw`` guarda o item completo da resposta.
-    """
-
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     sequencia: int | None = None
     data_hora: str | None = None
@@ -250,12 +229,9 @@ class OutputMovimentosPdpj(BaseModel):
 
 
 class OutputPartesPdpj(BaseModel):
-    """Colunas garantidas em :meth:`PdpjScraper.partes`.
+    """Colunas de :meth:`PdpjScraper.partes`."""
 
-    ``_raw`` guarda o item completo da resposta.
-    """
-
-    processo: str
+    processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     polo: str | None = None
     tipo_parte: str | None = None
@@ -269,10 +245,7 @@ class OutputPartesPdpj(BaseModel):
 
 
 class OutputPesquisaPdpj(BaseModel):
-    """Colunas garantidas em :meth:`PdpjScraper.pesquisa`.
-
-    ``_raw`` guarda o item completo da resposta.
-    """
+    """Colunas de :meth:`PdpjScraper.pesquisa`."""
 
     numero_processo: str | None = None
     id: str | None = None
@@ -286,12 +259,7 @@ class OutputPesquisaPdpj(BaseModel):
 
 
 class OutputDownloadDocumentsPdpj(BaseModel):
-    """Colunas garantidas em :meth:`PdpjScraper.download_documents`.
-
-    Cada linha representa um documento. ``processo`` liga de volta ao
-    DataFrame original; ``texto`` e ``binario`` carregam o conteudo
-    quando solicitado.
-    """
+    """Colunas de :meth:`PdpjScraper.download_documents`."""
 
     processo: str
     id_documento: str | None = None

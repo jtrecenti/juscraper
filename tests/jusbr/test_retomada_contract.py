@@ -7,23 +7,34 @@ No ``cpopg`` cada CNJ vai para a pasta como as suas linhas; no
 from __future__ import annotations
 
 import json
-from urllib.parse import parse_qs, urlparse
+from pathlib import Path
 
 import pandas as pd
 import pytest
 import responses
 from responses.matchers import query_param_matcher
 
+import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
-from tests._helpers import load_sample
-from tests.jusbr._raspador import CNJ_1, CNJ_2, LIST_URL, TEXT_URL, raspador_autenticado
+from tests._amostras_de_falha import levantar
+from tests._helpers import LoteRetomavel, jwt_de_teste, load_sample, params_enviados
 
+LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
+TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
+CNJ_1 = "00000000000000000000"
+CNJ_2 = "11111111111111111111"
 AMOSTRAS = {CNJ_1: "cpopg/list_two_first", CNJ_2: "cpopg/list_two_second"}
 
 
 @pytest.fixture(autouse=True)
 def _sem_espera(mocker):
     mocker.patch("time.sleep")
+
+
+def _jusbr():
+    scraper = jus.scraper("jusbr", sleep_time=0)
+    scraper.auth(jwt_de_teste())
+    return scraper
 
 
 def _registrar_processo(cnj: str) -> None:
@@ -36,34 +47,28 @@ def _registrar_processo(cnj: str) -> None:
                   body=load_sample("jusbr", f"{AMOSTRAS[cnj]}_details.json"))
 
 
-def _interromper(_request):
-    raise KeyboardInterrupt
+def _registrar(cnj: str, falha: BaseException | None = None) -> None:
+    """O processo do CNJ; com ``falha``, a lista dele levanta."""
+    if falha is None:
+        _registrar_processo(cnj)
+    else:
+        responses.add_callback(responses.GET, LIST_URL, callback=levantar(falha),
+                               match=[query_param_matcher({"numeroProcesso": cnj})])
 
 
-@responses.activate
-def test_cpopg_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tmp_path) -> None:
-    jusbr = raspador_autenticado()
-    _registrar_processo(CNJ_1)
-    responses.add_callback(responses.GET, LIST_URL, callback=_interromper,
-                           match=[query_param_matcher({"numeroProcesso": CNJ_2})])
-    pasta = tmp_path / "retomada"
-    with pytest.raises(KeyboardInterrupt):
-        jusbr.cpopg([CNJ_1, CNJ_2], retomada=pasta)
+def _buscados() -> list[str]:
+    """Os CNJs pedidos à lista, na ordem (o pedido dos detalhes não leva ``numeroProcesso``)."""
+    consultas = [params_enviados(chamada.request) for chamada in responses.calls]
+    return [str(consulta["numeroProcesso"]) for consulta in consultas if "numeroProcesso" in consulta]
 
-    responses.reset()
-    _registrar_processo(CNJ_2)
-    resultado = jusbr.cpopg([CNJ_1, CNJ_2], retomada=pasta)
-    buscados = [parse_qs(urlparse(str(chamada.request.url)).query).get("numeroProcesso") for chamada in responses.calls]
-    assert buscados == [[CNJ_2], None]
 
-    _registrar_processo(CNJ_1)
-    sem_pasta = jusbr.cpopg([CNJ_1, CNJ_2])
-    pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
-
-    responses.reset()
-    with pytest.raises(PastaRecusadaError, match="id_cnj"):
-        jusbr.cpopg([CNJ_2, CNJ_1], retomada=pasta)
-    assert not responses.calls
+def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
+    """O ``cpopg`` no contrato compartilhado da retomada por item (``tests/test_retomada_contract.py``)."""
+    jusbr = _jusbr()
+    return LoteRetomavel(
+        [CNJ_1, CNJ_2], _registrar, _buscados,
+        consultar=lambda cnjs, pasta: jusbr.cpopg(cnjs, retomada=pasta), chave="processo",
+    )
 
 
 def _base() -> pd.DataFrame:
@@ -88,9 +93,9 @@ def _registrar_texto(cnj: str, uuid: str, *, callback=None) -> None:
 @responses.activate
 def test_documentos_interrompidos_retomam_pelo_processo(tmp_path) -> None:
     """A interrupção no 2º processo deixa o 1º na pasta; a retomada pede só o documento do 2º."""
-    jusbr = raspador_autenticado()
+    jusbr = _jusbr()
     _registrar_texto(CNJ_1, "uuid-1")
-    _registrar_texto(CNJ_2, "uuid-2", callback=_interromper)
+    _registrar_texto(CNJ_2, "uuid-2", callback=levantar(KeyboardInterrupt()))
     pasta = tmp_path / "docs"
     with pytest.raises(KeyboardInterrupt):
         jusbr.download_documents(_base(), retomada=pasta)
@@ -110,7 +115,7 @@ def test_documentos_interrompidos_retomam_pelo_processo(tmp_path) -> None:
 
 @responses.activate
 def test_documentos_de_outra_base_sao_recusados(tmp_path) -> None:
-    jusbr = raspador_autenticado()
+    jusbr = _jusbr()
     _registrar_texto(CNJ_1, "uuid-1")
     _registrar_texto(CNJ_2, "uuid-2")
     pasta = tmp_path / "docs"

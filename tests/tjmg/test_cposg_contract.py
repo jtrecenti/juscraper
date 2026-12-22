@@ -258,11 +258,27 @@ def test_cposg_kwarg_desconhecido_texto_canonico(scraper):
 
 
 @pytest.mark.parametrize("metodo", ["cposg", "cposg_download"])
-def test_cposg_rejects_invalid_length(scraper, mocker, metodo):
+@pytest.mark.parametrize("numero", ["123", "", " ", "0000359-79.2020.8.13.0205x"])
+def test_cposg_numero_solto_invalido_levanta_sem_pedido(scraper, mocker, metodo, numero):
     pedido = mocker.patch.object(scraper, "_request_with_retry")
-    with pytest.raises(ValidationError, match="17 digitos"):
-        getattr(scraper, metodo)(["0000359-79.2020.8.13.0205", "123"])
+    with pytest.raises(ValidationError, match="17 ou 20 dígitos"):
+        getattr(scraper, metodo)(numero)
     pedido.assert_not_called()
+
+
+@responses.activate
+def test_cposg_item_invalido_da_lista_vira_entrada_invalida_sem_pedido(scraper):
+    """Antes, um item inválido recusava a lista inteira; agora só ele sai ``entrada_invalida``, e os demais seguem."""
+    _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    _add(PARTES_URL, "10000264083767001", "partes_single")
+
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        df = scraper.cposg(["0000359-79.2020.8.13.0205", "123", None])
+
+    assert list(df["id_cnj"]) == ["00003597920208130205", "123", None]
+    assert list(df["motivo_falha"].iloc[1:]) == ["entrada_invalida", "entrada_invalida"]
+    assert df["processo_interno"].iloc[0] == "1.0000.26.408376-7/001"
+    assert sum((c.request.url or "").startswith(RESULTADO_URL) for c in responses.calls) == 1
 
 
 @pytest.mark.parametrize("falha", FALHAS_DE_REDE)

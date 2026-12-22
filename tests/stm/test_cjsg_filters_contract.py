@@ -44,6 +44,17 @@ def test_cjsg_todos_os_filtros_chegam_na_query(mocker):
 
 
 @responses.activate
+def test_cjsg_aspas_do_valor_vao_escapadas(mocker):
+    """As aspas do valor, como a faceta as mostra, vão escapadas; cruas, a busca voltava vazia."""
+    mocker.patch("time.sleep")
+    add_page()
+
+    jus.scraper("stm").cjsg("lavagem", paginas=1, assunto='"LAVAGEM" OU OCULTAÇÃO DE BENS')
+
+    assert params_enviados(responses.calls[0].request)["fq_assunto_pesquisa"] == '\\"LAVAGEM\\" OU OCULTAÇÃO DE BENS'
+
+
+@responses.activate
 def test_cjsg_sem_filtros_manda_so_a_busca(mocker):
     mocker.patch("time.sleep")
     add_page()

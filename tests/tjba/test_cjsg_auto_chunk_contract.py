@@ -13,9 +13,8 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjba import download
-from tests._helpers import PortalComTeto, load_sample
+from tests._helpers import CasoAutoChunk, PortalComTeto, load_sample
 
 TETO = 15
 POR_PAGINA = 5
@@ -33,9 +32,8 @@ def _decisoes() -> list[dict]:
 HOJE = "2026-11-16"
 
 
-@pytest.fixture
-def portal(mocker):
-    """Registra o portal de mentira e devolve a lista das variáveis GraphQL recebidas.
+def _portal(mocker):
+    """Registra o portal de mentira e entrega o estado com as variáveis GraphQL recebidas.
 
     ``portal.falhar`` recebe um predicado do ``decisaoFilter``: o pedido que o satisfaz cai sem resposta.
     """
@@ -60,6 +58,24 @@ def portal(mocker):
     with responses.RequestsMock() as rsps:
         rsps.add_callback(responses.POST, download.GRAPHQL_URL, callback=responder)
         yield estado
+
+
+portal = pytest.fixture(_portal, name="portal")
+AUTO_CHUNK = CasoAutoChunk(
+    "tjba", _portal, "data_publicacao",
+    datas=lambda variaveis: (
+        date.fromisoformat(variaveis["decisaoFilter"]["dataInicial"][:10]),
+        date.fromisoformat(variaveis["decisaoFilter"]["dataFinal"][:10]),
+    ),
+    janela=None,
+    teto=({"tamanho_pagina": POR_PAGINA}, "o portal só entrega as 3 primeiras", 15, 3),
+    # O dia 29 sozinho passa do teto e cai; o 30 fica.
+    falha=(
+        lambda filtro: filtro["dataInicial"][:10] == filtro.get("dataFinal", "")[:10] == "2025-12-29",
+        {"tamanho_pagina": POR_PAGINA},
+        16,
+    ),
+)
 
 
 def test_busca_acima_do_teto_e_dividida_por_data_de_publicacao(portal):
@@ -106,21 +122,3 @@ def test_mesmo_hash_em_datas_diferentes_sao_duas_linhas(mocker):
     assert len(df) == 17
     assert (df["hash"] == republicada["hash"]).sum() == 2
     assert len(df[df["data_publicacao"] == date(2025, 12, 30)]) == 2
-
-
-def test_auto_chunk_false_para_no_teto_com_aviso(portal):
-    with pytest.warns(UserWarning, match="o portal só entrega as 3 primeiras"):
-        df = jus.scraper("tjba").cjsg("dano moral", tamanho_pagina=POR_PAGINA, auto_chunk=False)
-
-    assert len(df) == 15
-    assert len(portal.pedidos) == 3
-
-
-def test_falha_depois_da_divisao_levanta_coleta_parcial_com_dataframe(portal):
-    portal.falhar = lambda filtro: filtro["dataInicial"][:10] == filtro.get("dataFinal", "")[:10] == "2025-12-29"
-
-    with pytest.raises(ColetaParcialError, match="Falta o intervalo de 1980-02-01 a 2025-12-29") as erro:
-        jus.scraper("tjba").cjsg_download("dano moral", tamanho_pagina=POR_PAGINA)
-
-    assert len(erro.value.resultado) == 1
-    assert {"processo", "data_publicacao", "hash"} <= set(erro.value.resultado.columns)

@@ -15,6 +15,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
+from .celula import rotulo_da_celula
 from .download import arquivo_ja_baixado, gravar_arquivo
 from .failures import (
     COLUNA_MOTIVO_FALHA,
@@ -248,7 +249,7 @@ def avisar_falhas_de_pecas(cnjs: list[str], consultas: Sequence[ConsultaComPecas
     pelo ``motivo_falha`` da linha, e não se repetem aqui.
     """
     falhas = [
-        f"processo {cnj}, peça {f['id']}: {f[COLUNA_MOTIVO_FALHA]}"
+        f"processo {rotulo_da_celula(cnj)}, peça {f['id']}: {f[COLUNA_MOTIVO_FALHA]}"
         for cnj, c in zip(cnjs, consultas, strict=True)
         for f in c.pecas_falhas[: len(c.pecas_falhas) - c.encerradas]
     ]

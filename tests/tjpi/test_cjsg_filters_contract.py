@@ -33,10 +33,10 @@ def test_cjsg_all_filters_land_in_query_params(mocker):
         match=[query_param_matcher(build_cjsg_params(
             InputCJSGTJPI(
                 pesquisa="dano moral",
-                tipo="Acordao",
-                relator="FULANO DE TAL",
-                classe="Apelacao",
-                orgao="1a Camara Civel",
+                tipo="Acórdão",
+                relator="AGRIMAR RODRIGUES DE ARAUJO",
+                classe="AGRAVO DE INSTRUMENTO",
+                orgao="1ª Câmara Especializada Cível",
                 data_julgamento_inicio="2024-01-01",
                 data_julgamento_fim="2024-03-31",
             ),
@@ -47,10 +47,10 @@ def test_cjsg_all_filters_land_in_query_params(mocker):
     df = jus.scraper("tjpi").cjsg(
         "dano moral",
         paginas=1,
-        tipo="Acordao",
-        relator="FULANO DE TAL",
-        classe="Apelacao",
-        orgao="1a Camara Civel",
+        tipo="Acórdão",
+        relator="AGRIMAR RODRIGUES DE ARAUJO",
+        classe="AGRAVO DE INSTRUMENTO",
+        orgao="1ª Câmara Especializada Cível",
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
     )
@@ -60,10 +60,10 @@ def test_cjsg_all_filters_land_in_query_params(mocker):
     assert params_enviados(responses.calls[0].request) == {
         "q": "dano moral",
         "page": "1",
-        "tipo": "Acordao",
-        "relator": "FULANO DE TAL",
-        "classe": "Apelacao",
-        "orgao": "1a Camara Civel",
+        "tipo": "Acórdão",
+        "relator": "AGRIMAR RODRIGUES DE ARAUJO",
+        "classe": "AGRAVO DE INSTRUMENTO",
+        "orgao": "1ª Câmara Especializada Cível",
         "data_min": "2024-01-01",
         "data_max": "2024-03-31",
     }
