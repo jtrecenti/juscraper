@@ -7,9 +7,9 @@ convertidas no cliente antes de instanciar o schema.
 """
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import Annotated, ClassVar
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from ...schemas import AutoChunkMixin, DataConvertida, PaginasMixin, RetomadaMixin, TamanhoPagina
 from ...utils.cnj import clean_cnj
@@ -27,6 +27,12 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaM
         description="Com ou sem máscara; vai à API (``numeroProcesso``) só com os dígitos. Para as comunicações "
         "de um processo, use este filtro: o termo livre não acha o processo pelo número. Obrigatório sem "
         "``pesquisa``; sem dígitos, conta como ausente.",
+    )
+    sigla_tribunal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)] | None = Field(
+        default=None,
+        description='Sigla do tribunal de origem, como a coluna ``siglaTribunal`` a traz (``"TRT2"``, '
+        '``"TJSP"``); vai à API como ``siglaTribunal``. Restringe a busca e não dispensa ``pesquisa`` nem '
+        "``numero_processo``.",
     )
     # O nome diz a data: o ComunicaCNJ filtra pela disponibilização, e não pela de julgamento.
     data_disponibilizacao_inicio: DataConvertida = None

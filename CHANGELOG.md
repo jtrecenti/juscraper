@@ -7,6 +7,14 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- ComunicaCNJ `listar_comunicacoes`: filtro `sigla_tribunal`, a sigla do tribunal de origem como na coluna `siglaTribunal` (`"TRT2"`, `"TJSP"`), enviado à API como `siglaTribunal`. Restringe a busca por `pesquisa` ou `numero_processo` e não dispensa nenhum dos dois. Em 22/12/2026, "resolucao" disponibilizada em 01/12/2026 tinha mais de 10.000 comunicações; com `sigla_tribunal="TRT2"`, 3.249, todas do TRT2.
+
+### Fixed
+
+- DataJud: o TRE-DF ia ao índice `api_publica_tre-dft`, que não existe (HTTP 404), e passa a ir a `api_publica_tre-df`. Valia para `tribunal="TRE-DF"` (e `"TRE-DFT"`) e para o tribunal deduzido do número CNJ (`.6.07.`). Em 22/12/2026, o índice `api_publica_tre-df` tinha 5.546 processos.
+
 ### Changed
 
 - **BREAKING:** Falcão `listar_decisoes` e `listar_decisoes_parse`, coleção `precedentes`: a chave `processo` da orientação jurisprudencial transitória do TST passa a levar a sigla do órgão, como a da OJ (#350). `TST-ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA-50` vira `TST-OJT-SBDI1-50`; a OJ transitória de órgão fora do mapa, como as dos TRTs, leva o `id` do backend (`TRT2-OJT-5-id<id>`), e toda OJ assim sem `id` fica sem chave (`None`), em vez de `...-idNone`, como o precedente de `id` vazio, que tinha `TRT1-id`. Quem guardou a chave antiga precisa trocá-la: em 22/12/2026, as 75 OJs transitórias do TST vistas eram todas da SBDI-1, então a troca é um para um.
