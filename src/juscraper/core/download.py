@@ -28,26 +28,32 @@ INICIO_DO_PDF = b"%PDF-"
 """O cabeçalho com que todo PDF começa (``%PDF-1.4``, ``%PDF-1.7``)."""
 
 
+MARCA_DO_CAS = b"casChecked=true"
+"""Marca da página do CAS no lugar do PDF (TJSP e TJMS, ``cjsg/getArquivo.do`` sem ``casChecked``, #714, #1114).
+
+A página carrega ``sajcas/verificarLogin.js``, mas o cabeçalho de toda página
+do eSAJ também: a marca é o link de volta, que só ela traz.
+"""
+MARCA_DO_RECAPTCHA = b'class="g-recaptcha"'
+"""Marca da página do reCAPTCHA no lugar do PDF (TJAC, ``cjsg/getArquivo.do``)."""
+
 PAGINAS_NO_LUGAR_DO_PDF: dict[bytes, str] = {
-    # TJSP e TJMS, cjsg/getArquivo.do sem casChecked (#714, #1114). A página carrega
-    # sajcas/verificarLogin.js, mas o cabeçalho de toda página do eSAJ também: a marca é o
-    # link de volta, que só ela traz.
-    b"casChecked=true": (
+    MARCA_DO_CAS: (
         "o eSAJ desviou para a conferência de login do CAS (sajcas/verificarLogin.js), que manda "
         "quem não está logado de volta à mesma URL com casChecked=true. Se o pedido já levava esse "
         "parâmetro (o juscraper o manda no cjsg/getArquivo.do), ele deixou de valer; se não levava, "
         "esta rota passou a pedir a conferência. Pedir de novo traz a mesma página: atualize o "
         "juscraper ou abra uma issue com o código do documento"
     ),
-    # TJAC, cjsg/getArquivo.do (tests/fixtures/capture/tjac.py).
-    b'class="g-recaptcha"': (
+    MARCA_DO_RECAPTCHA: (
         "o portal pediu um reCAPTCHA (página com o widget g-recaptcha), que o juscraper não resolve; "
         "tente mais tarde ou abra o documento no navegador"
     ),
 }
 """Marca no corpo e diagnóstico (o que a página é e o que fazer) das páginas que um portal serve no lugar do PDF.
 
-:func:`mensagem_sem_pdf` as reconhece; cada uma tem sample real em ``tests/core/test_download.py``.
+:func:`mensagem_sem_pdf` as reconhece; cada uma tem sample real em ``tests/core/test_download.py``, gravado
+pela captura com a mesma marca (``PaginaNoLugarDoPdf`` em ``tests/fixtures/capture/_util.py``).
 """
 
 _TITULO = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
