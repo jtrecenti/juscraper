@@ -115,13 +115,19 @@ def test_document_identity_is_required_and_unique(stf, kind):
 
 
 @pytest.mark.parametrize(
-    "total",
-    [{"value": 2, "relation": "gte"}, {"value": True, "relation": "eq"}, {"value": -1, "relation": "eq"}, 2, {}],
+    ("total", "mensagem"),
+    [
+        ({"value": 2, "relation": "gte"}, "exige total exato"),
+        ({"value": True, "relation": "eq"}, "exige total exato"),
+        ({"value": -1, "relation": "eq"}, "exige total exato"),
+        (2, "sem contagem exata válida"),
+        ({}, "sem contagem exata válida"),
+    ],
 )
-def test_inexact_total_rejected(total):
+def test_inexact_total_rejected(total, mensagem):
     response = json.loads(load_sample("stf", "collection/limites.json"))
     response["result"]["hits"]["total"] = total
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=mensagem):
         exact_total(response)
 
 

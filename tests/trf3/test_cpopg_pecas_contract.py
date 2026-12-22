@@ -18,6 +18,7 @@ from responses import matchers
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
+from juscraper.courts._pje_api import base as client
 from juscraper.courts._pje_api.download import baixar_documento, documento_download_url
 from juscraper.courts.trf3.download import APLICACAO_1G, BASE_URL_1G, BASE_URL_2G
 from tests._helpers import load_sample_bytes, relogio_do_intervalo, urls_enviadas
@@ -227,8 +228,6 @@ def test_download_pecas_pula_id_de_documento_fora_do_alfabeto(tmp_path, caplog, 
     id acima do teto de comprimento seria baixado para falhar na gravação.
     A peça válida do mesmo processo continua sendo baixada.
     """
-    from juscraper.courts._pje_api import base as client
-
     valido = _doc_real()
     registrar_processo(
         BASE_URL_1G,
@@ -270,8 +269,6 @@ def test_download_pecas_pula_documento_sem_id(tmp_path, caplog) -> None:
 @responses.activate
 def test_download_pecas_confere_que_o_arquivo_fica_no_diretorio_do_processo(tmp_path, caplog, mocker) -> None:
     """Segunda barreira: mesmo que um id escape da validação, nada é gravado fora de ``<diretorio>/<cnj>``."""
-    from juscraper.courts._pje_api import base as client
-
     registrar_processo(
         BASE_URL_1G, "cpopg", "paginado", substituir={"documentos": _documentos_com({**_doc_real(), "id": "../fora"})}
     )

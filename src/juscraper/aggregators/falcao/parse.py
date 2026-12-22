@@ -47,12 +47,14 @@ _CAMPOS_TEXTO: tuple[str, ...] = (
 _TIPOS_PRECEDENTE: dict[str, str] = {
     "SUMULA": "SUM",
     "ORIENTACAO_JURISPRUDENCIAL": "OJ",
+    "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA": "OJT",
     "PRECEDENTE_NORMATIVO": "PN",
 }
 
-# No TST, cada orgao numera as proprias OJs a partir de 1, entao
-# ``TST-OJ-130`` sozinho e ambiguo. A chave de OJ leva a sigla do orgao; OJ
-# de orgao fora deste mapa leva o ``id`` do backend, que e unico.
+# No TST, cada orgao numera as proprias OJs (transitorias inclusive) a partir
+# de 1, entao ``TST-OJ-130`` sozinho e ambiguo. A chave de todo tipo
+# ``ORIENTACAO_JURISPRUDENCIAL*`` leva a sigla do orgao; OJ de orgao fora deste
+# mapa leva o ``id`` do backend, que e unico.
 _ORGAOS_OJ: dict[str, str] = {
     "Subseção I Especializada em Dissídios Individuais": "SBDI1",
     "Subseção II Especializada em Dissídios Individuais": "SBDI2",
@@ -80,24 +82,30 @@ def data_juntada(doc: dict[str, Any]) -> date | None:
 def _chave_precedente(doc: dict[str, Any]) -> str | None:
     """Monta a chave legível de um precedente, como ``TST-SUM-392``, pois o ``numero`` se repete entre tipos.
 
-    Sem ``id``, o precedente BANJUR usa ``idTema``; sem ``tipo`` ou ``numero``, a chave usa ``id`` ou é ``None``.
+    Sem ``id``, o precedente BANJUR usa ``idTema``; sem ``tipo`` ou ``numero``, a chave usa ``id`` ou é ``None``,
+    como a OJ de órgão fora do mapa, que só o ``id`` desambigua.
     """
     tribunal = doc.get("tribunal") or "?"
     tipo = doc.get("tipo")
     numero = doc.get("numero")
     ident = doc.get("id")
-    if ident in (None, "") and doc.get("idTema") not in (None, ""):
+    tem_id = ident not in (None, "")
+    if not tem_id and doc.get("idTema") not in (None, ""):
         return f"{tribunal}-idTema{doc['idTema']}"
-    if not tipo or numero in (None, ""):
-        return f"{tribunal}-id{ident}" if ident is not None else None
-    partes = [tribunal, _TIPOS_PRECEDENTE.get(tipo, tipo)]
-    if tipo == "ORIENTACAO_JURISPRUDENCIAL":
-        orgao = _ORGAOS_OJ.get(doc.get("orgaoJulgador") or "")
-        if orgao is None:
-            return f"{'-'.join(partes)}-{numero}-id{ident}"
-        partes.append(orgao)
-    partes.append(str(numero))
-    return "-".join(partes)
+    if not (isinstance(tipo, str) and tipo) or numero in (None, ""):
+        return f"{tribunal}-id{ident}" if tem_id else None
+    sufixo: str | None = str(numero)
+    if tipo.startswith("ORIENTACAO_JURISPRUDENCIAL"):
+        sufixo = _sufixo_da_oj(doc, numero, ident if tem_id else None)
+    return f"{tribunal}-{_TIPOS_PRECEDENTE.get(tipo, tipo)}-{sufixo}" if sufixo else None
+
+
+def _sufixo_da_oj(doc: dict[str, Any], numero: object, ident: object) -> str | None:
+    """Órgão e número da OJ; com órgão fora de ``_ORGAOS_OJ``, o número e o ``id``, ou ``None`` sem ``id``."""
+    orgao = _ORGAOS_OJ.get(doc.get("orgaoJulgador") or "")
+    if orgao:
+        return f"{orgao}-{numero}"
+    return f"{numero}-id{ident}" if ident is not None else None
 
 
 def _texto_limpo(html: object) -> str | None:

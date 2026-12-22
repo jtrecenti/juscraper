@@ -16,7 +16,8 @@ from responses import matchers
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning
-from juscraper.courts._pje_api.download import busca_url, recurso_url
+from juscraper.courts._pje_api import base as client
+from juscraper.courts._pje_api.download import busca_url, guarda_anti_bot, recurso_url
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.trf3.schemas import OutputCpopgTRF3
@@ -166,7 +167,8 @@ def test_cpopg_recurso_com_erro_http_vira_none_e_mantem_o_resto() -> None:
     assert row["polo_passivo"] is None
     assert row["polo_ativo"][0]["tipo"] == "IMPETRANTE"
     assert row["movimentacoes"]
-    assert "\n" in row["assunto"] and " \n" not in row["assunto"]
+    assert "\n" in row["assunto"]
+    assert " \n" not in row["assunto"]
     id_processo = id_processo_do_cenario("cpopg", "erro_recurso")
     url_polo = recurso_url(BASE_URL_1G, id_processo, "poloPassivo")
     assert sum(url.startswith(url_polo) for url in urls_enviadas()) == 4  # perfil "api": 4 tentativas antes de desistir
@@ -229,8 +231,6 @@ def test_cpopg_lote_segue_apos_erro_de_rede() -> None:
 @responses.activate
 def test_cpopg_lote_segue_apos_erro_de_parse(monkeypatch) -> None:
     """Erro no parser de um item vira linha só com ``id_cnj`` e ``resposta_inesperada``, e o lote segue."""
-    from juscraper.courts._pje_api import base as client
-
     registrar_processo(BASE_URL_1G, "cpopg", "paginado")
     registrar_processo(BASE_URL_1G, "cpopg", "normal")
     real = client.parse_processo
@@ -282,8 +282,6 @@ def test_cpopg_bloqueio_no_meio_do_lote_preserva_as_linhas_anteriores() -> None:
 
 def test_guarda_nao_trata_qualquer_403_como_bloqueio() -> None:
     """403 sem as marcas do Akamai nem do Cloudflare segue como erro HTTP, não como bloqueio."""
-    from juscraper.courts._pje_api.download import guarda_anti_bot
-
     class FakeResp:
         status_code = 403
         url = busca_url(BASE_URL_1G)

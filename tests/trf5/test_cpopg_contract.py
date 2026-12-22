@@ -13,6 +13,7 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.courts._trf import base as trf_base
 from juscraper.courts._trf.base import _Consulta
 from juscraper.courts._trf.parse import COLUNAS_DETALHE, parse_detail
 from tests._helpers import assert_unknown_kwarg_raises, corpo_form_parcial_matcher, load_sample, load_sample_bytes
@@ -83,8 +84,10 @@ def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
     assert row["orgao_julgador"] == "Ambiente do Centro de Conciliação de Maceió"
     assert row["endereco_orgao"] == "Avenida Menino Marcelo, Serraria, MACEIó - AL - CEP: 57046-000"  # grafia da fonte
     # TRF5 sample has 2 active polo (party + lawyer) and 1 passive (defendant).
-    assert isinstance(row["polo_ativo"], list) and len(row["polo_ativo"]) >= 1
-    assert isinstance(row["polo_passivo"], list) and len(row["polo_passivo"]) >= 1
+    assert isinstance(row["polo_ativo"], list)
+    assert len(row["polo_ativo"]) >= 1
+    assert isinstance(row["polo_passivo"], list)
+    assert len(row["polo_passivo"]) >= 1
 
 
 @responses.activate
@@ -207,8 +210,6 @@ def test_cpopg_batch_continues_after_parse_error(monkeypatch) -> None:
 
     # ``parse_detail`` é resolvido no namespace de ``_trf.base`` (onde
     # ``cpopg_parse`` o chama).
-    from juscraper.courts._trf import base as trf_base
-
     real_parse = trf_base.parse_detail
     calls = {"n": 0}
 
