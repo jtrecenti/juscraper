@@ -41,7 +41,7 @@ from ...core.download import ErroDeGravacaoError
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro, repetir_resolve
 from . import _tabelas
-from ._identidade import diferencas_da_busca, identidade_da_busca
+from ._identidade import diferencas_da_busca, identidade_da_busca, sem_campos_retirados
 from .chaves import chave_canonica, chave_da_parte, chaves_canonicas
 
 if TYPE_CHECKING:
@@ -323,7 +323,7 @@ def _conferir_banco_existente(estado: _Estado, fins_abertos: dict[str, str]) -> 
     unidade_gravada = meta.get("unidade")
     if not isinstance(anterior, dict) or unidade_gravada not in UNIDADES:
         raise PastaRecusadaError(f"Banco de retomada corrompido em {estado.caminho / BANCO}: metadados inválidos.")
-    diferencas = diferencas_da_busca(anterior, estado.identidade)
+    diferencas = diferencas_da_busca(sem_campos_retirados(anterior), estado.identidade)
     if diferencas is not None:
         tem_progresso = estado.n_unidades() > 0 or bool(
             conn.execute("SELECT 1 FROM partes WHERE n_resultados IS NOT NULL OR n_pags IS NOT NULL LIMIT 1").fetchone()

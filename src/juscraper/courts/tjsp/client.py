@@ -35,14 +35,7 @@ from .eproc.parse import Endpoint
 from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
 from .exceptions import QueryTooLongError
 from .forms import build_tjsp_cjsg_body
-from .schemas import (
-    METHOD_API_REMOVIDO,
-    InputCJPGTJSP,
-    InputCJSGTJSP,
-    InputCPOPGDownloadTJSP,
-    InputCPOPGTJSP,
-    InputCPOSGTJSP,
-)
+from .schemas import InputCJPGTJSP, InputCJSGTJSP, InputCPOSGTJSP
 
 HEADERS_DE_CHROME: Mapping[str, str] = MappingProxyType({
     **HEADERS_DO_ESAJ,
@@ -77,7 +70,6 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     FONTES_FORA_DO_ESAJ = frozenset({"eproc"})
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
-    INPUT_CPOPG = InputCPOPGTJSP
     # A busca do eproc só lê: repetir o POST que estourou o prazo ou perdeu a conexão não muda nada no portal.
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         **EsajSearchScraper.perfis_http,
@@ -114,7 +106,6 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             **kwargs,
         )
         self.u_base = self.BASE_URL
-        self.method: Literal["html"] | None = None
 
     def set_download_path(self, path: str | None = None) -> None:
         """Define a pasta base dos downloads.
@@ -129,27 +120,6 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             >>> tjsp.set_download_path("dados/tjsp")
         """
         self._download_path = path
-
-    def set_method(self, method: str) -> None:
-        """Valida e guarda o método de acesso do cpopg/cposg; só ``'html'`` é aceito.
-
-        Args:
-            method: Método de acesso; só ``"html"``.
-
-        Raises:
-            ValueError: Quando ``method`` é ``"api"``, que foi removido, ou
-                outro valor diferente de ``"html"``.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")
-            >>> tjsp.set_method("html")
-        """
-        if method == "api":
-            raise ValueError(METHOD_API_REMOVIDO)
-        if method != "html":
-            raise ValueError(f"Método {method} nao suportado. O único método suportado é 'html'.")
-        self.method = "html"
 
     # --- busca por fonte (cjsg e cjpg) ------------------------------------
 
@@ -514,173 +484,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """
         return self._ler_por_fonte("cjpg", path, self._cjpg_parse)
 
-    # --- cpopg ----------------------------------------------------------
-    # O fluxo é o da família (:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`);
-    # o TJSP só acrescenta ``method``, que os schemas dele validam.
-
-    def cpopg(  # noqa: PLR0913 - argumentos da API pública (InputCPOPGTJSP)
-        self,
-        id_cnj: str | Iterable[str],
-        method: Literal["html"] = "html",
-        *,
-        baixar_movimentacoes: bool = True,
-        download_pecas: bool = False,
-        diretorio: str | Path | None = None,
-        retomada: str | Path | None = None,
-    ) -> dict[str, pd.DataFrame]:
-        """Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.
-
-        Baixa numa pasta nova de :attr:`download_path`
-        (``cpopg_composto/<data>_<sufixo>``) e, ao terminar, apaga só ela: o
-        que um ``cpopg_download`` anterior ou o usuário deixou ali não é lido
-        nem apagado.
-
-        Args:
-            id_cnj: Número CNJ ou coleção deles (lista, tupla, a coluna de um
-                DataFrame). O número inválido vira a linha
-                ``entrada_invalida`` de ``basicos``, sem derrubar o lote.
-            method: Só ``"html"`` (páginas do eSAJ), o default; o ``"api"``
-                foi removido.
-            baixar_movimentacoes: Com ``False``, a tabela das movimentações
-                sai vazia (menos na página no formato antigo, que já traz a
-                lista), e cada processo deixa de custar um pedido a mais por
-                cinco movimentações, mais um.
-            download_pecas: Com ``True``, baixa também o PDF de cada documento
-                público das movimentações, sem login, com dois pedidos por
-                documento; o documento com senha fica de fora. Exige
-                ``baixar_movimentacoes=True`` e ``diretorio``.
-            diretorio: Onde ficam os PDFs de ``download_pecas``, em
-                ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``. Só
-                com ``download_pecas=True``.
-            retomada: Pasta da coleta retomável: repetida com os mesmos
-                argumentos e a mesma pasta, a chamada consulta só os processos
-                que faltam ou que falharam por motivo passageiro
-                (``nao_encontrado`` e ``entrada_invalida`` ficam). Ver
-                "Coleta retomável" em ``docs/api-conventions.md``.
-
-        Raises:
-            pydantic.ValidationError: Quando ``method`` não é ``"html"``, ou quando
-                ``download_pecas`` não combina com
-                ``baixar_movimentacoes`` ou ``diretorio``, antes de qualquer
-                pedido.
-            TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
-                tabela inteira, um dicionário ou ``bytes``.
-            ValueError: Quando nenhum arquivo baixado pode ser lido e nenhum
-                processo falhou no download; a pasta da chamada fica, e o erro
-                traz o caminho dela.
-            PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
-                corrompida, tem arquivos alheios ou é usada por outra
-                execução, antes de qualquer pedido. Subclasse de ``ValueError``.
-            ColetaParcialError: Com ``retomada``, quando a coleta para com
-                processo gravado; ``.resultado`` traz ``basicos`` da pasta.
-
-        Returns:
-            Tabelas ``basicos``, ``partes``, ``movimentacoes``,
-                ``peticoes_diversas``, ``audiencias``, ``historico_classes``,
-                ``incidentes`` e ``delegacia``, ligadas a ``basicos`` por
-                ``file_path``; o bloco que a página não tem sai como tabela
-                vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
-                ``basicos``, com o número em ``id_processo`` (``None`` na
-                célula vazia) e ``motivo_falha`` ``None`` quando lido; o que
-                falhou tem só ``id_processo`` e o motivo (``nao_encontrado``,
-                ``entrada_invalida``, ``http_<status>``, ``conexao``,
-                ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
-                ``resposta_inesperada``, este também para o arquivo que não
-                pode ser lido), e as falhas saem num único ``UserWarning``. O
-                processo em segredo de justiça (a página pede a senha) fica
-                fora das tabelas, num ``UserWarning`` à parte, só na chamada que fez a
-                consulta. Em ``basicos``,
-                ``situacao`` é a do cabeçalho ("Extinto", "Suspenso" etc.), e
-                ``tipo_distribuicao``, o texto depois de " - " em
-                ``data_distribuicao`` ("Livre", "Prevenção", "Dependência
-                (<CNJ>)" etc.). ``partes`` traz também as partes que a página
-                só mostra depois de "Mais", e ``reu_preso`` diz se a parte tem
-                a marca "Réu Preso", que indica que o réu esteve preso em
-                algum momento do processo, e não que está preso hoje.
-                ``incidentes`` traz a classe, o CNJ (``id_incidente``, ``None``
-                no incidente numerado, como "Progressão de Regime - 00001") e
-                ``cd_incidente``; ``delegacia``, os documentos da polícia
-                (comunicação de prisão em flagrante, inquérito, boletim de
-                ocorrência). ``movimentacoes`` traz a lista completa;
-                ``cd_documento`` e ``documento_publico`` dizem se a linha tem
-                documento e se ele abre sem senha, e ``caminho_documento``, o
-                PDF baixado (``None`` sem ``download_pecas``, com senha ou com
-                falha, que sai num ``UserWarning``). A coluna ``data`` das
-                tabelas e ``data_distribuicao`` saem vazias quando o eSAJ
-                grava a data que falta como 30/12/1899. Com ``retomada``, as
-                tabelas são as da pasta, na ordem de ``id_cnj``.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")
-            >>> tabelas = tjsp.cpopg("0000000-00.0000.0.00.0000")
-            >>> partes = tabelas["partes"]
-        """
-        inp = InputCPOPGTJSP.model_validate({
-            "id_cnj": id_cnj, "method": method, "baixar_movimentacoes": baixar_movimentacoes,
-            "download_pecas": download_pecas, "diretorio": diretorio, "retomada": retomada,
-        })
-        self.method = inp.method
-        return self._cpopg(inp)
-
-    # pylint: disable-next=arguments-differ  # o TJSP mantém ``method`` na 2ª posição da API pública
-    def cpopg_download(  # noqa: PLR0913 - argumentos da API pública (InputCPOPGDownloadTJSP)
-        self,
-        id_cnj: str | Iterable[str],
-        method: Literal["html"] = "html",
-        diretorio: str | Path | None = None,
-        *,
-        baixar_movimentacoes: bool = True,
-        download_pecas: bool = False,
-        retomada: str | Path | None = None,
-    ) -> dict[str, str] | str:
-        """Baixa as páginas HTML do CPOPG.
-
-        Args:
-            id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
-            method: Só ``"html"``, o default, como no :meth:`cpopg`.
-            diretorio: Pasta desta chamada, no lugar de :attr:`download_path`.
-                Com ``retomada``, só junto de ``download_pecas=True``.
-            baixar_movimentacoes: Como no :meth:`cpopg`. Com ``True``, baixa de
-                novo o processo que a pasta guarda sem as movimentações.
-            download_pecas: Com ``True``, grava também o PDF de cada documento
-                público das movimentações em
-                ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``, como
-                no :meth:`cpopg`, e baixa de novo o processo que a pasta guarda
-                com documento público sem PDF, pedindo só os PDFs que faltam.
-            retomada: Como no :meth:`cpopg`; cada processo vai para a pasta
-                com as tabelas, e não em HTML, e os PDFs de ``download_pecas``,
-                para ``diretorio``.
-
-        Returns:
-            ``{CNJ formatado: motivo_falha}`` dos processos que ficaram sem
-                arquivo, com os motivos de :meth:`cpopg`; vazio quando todos
-                foram baixados. As falhas também saem num ``UserWarning`` (o
-                processo que pede a senha, num aviso à parte) e ficam gravadas
-                na pasta, e :meth:`cpopg_parse` as devolve em ``basicos``. Com
-                ``retomada``, a pasta dela, que :meth:`cpopg_parse` lê.
-
-        Raises:
-            pydantic.ValidationError: Quando ``method`` não é ``"html"``, ou
-                com ``download_pecas=True`` e ``baixar_movimentacoes=False``,
-                antes de qualquer pedido.
-            TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
-                tabela inteira, um dicionário ou ``bytes``.
-            ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos sem
-                ``download_pecas=True``, antes de qualquer pedido.
-        """
-        inp = InputCPOPGDownloadTJSP.model_validate({
-            "id_cnj": id_cnj, "method": method, "baixar_movimentacoes": baixar_movimentacoes,
-            "download_pecas": download_pecas, "retomada": retomada,
-        })
-        self.method = inp.method
-        return self._cpopg_download(inp, diretorio)
-
     # --- cposg ----------------------------------------------------------
 
-    def cposg(
-        self, id_cnj: str | Iterable[str], method: Literal["html"] = "html", *, retomada: str | Path | None = None,
-    ) -> pd.DataFrame:
+    def cposg(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
         """Consulta processos de segundo grau pelo número CNJ.
 
         Baixa numa pasta nova de :attr:`download_path`
@@ -690,12 +496,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
         Args:
             id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
-            method: Só ``"html"``, o default; o ``"api"`` foi removido.
             retomada: Pasta da coleta retomável, como no :meth:`cpopg`.
 
         Raises:
-            pydantic.ValidationError: Quando ``method`` não é ``"html"``,
-                antes de qualquer pedido.
             TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
                 tabela inteira, um dicionário ou ``bytes``.
             PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
@@ -718,8 +521,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             >>> tjsp = jus.scraper("tjsp")
             >>> df = tjsp.cposg("0000000-00.0000.0.00.0000")
         """
-        inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "method": method, "retomada": retomada})
-        self.method = inp.method
+        inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "retomada": retomada})
         ids = inp.id_cnj
         if inp.retomada is not None:
             tabela = self.cposg_parse(self._cposg_na_retomada(inp))
@@ -735,16 +537,14 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     def cposg_download(
         self,
         id_cnj: str | Iterable[str],
-        method: Literal["html"] = "html",
-        diretorio: str | Path | None = None,
         *,
+        diretorio: str | Path | None = None,
         retomada: str | Path | None = None,
     ) -> dict[str, str] | str:
         """Baixa as páginas HTML do CPOSG.
 
         Args:
             id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
-            method: Só ``"html"``, o default, como no :meth:`cposg`.
             diretorio: Pasta desta chamada, no lugar de :attr:`download_path`.
                 Não combina com ``retomada``.
             retomada: Como no :meth:`cposg`; cada processo vai para a pasta
@@ -759,15 +559,12 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 :meth:`cposg_parse` lê.
 
         Raises:
-            pydantic.ValidationError: Quando ``method`` não é ``"html"``,
-                antes de qualquer pedido.
             TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
                 tabela inteira, um dicionário ou ``bytes``.
             ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos, antes de
                 qualquer pedido.
         """
-        inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "method": method, "retomada": retomada})
-        self.method = inp.method
+        inp = InputCPOSGTJSP.model_validate({"id_cnj": id_cnj, "retomada": retomada})
         if inp.retomada is not None:
             recusar_diretorio_com_retomada(diretorio, inp.retomada)
             # Os motivos saem do índice, sem ler a tabela: no cposg, são os das linhas dela.
