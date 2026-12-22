@@ -1,7 +1,6 @@
 """Guarda dos dados pessoais nos samples: nenhum nome real de pessoa física volta.
 
-A regra está em ``docs/_dev/testes.md`` > **Dados pessoais nos
-samples**; o helper que pseudonimiza é ``tests/fixtures/capture/_pseudonimizar.py``.
+O helper que pseudonimiza é ``tests/fixtures/capture/_pseudonimizar.py``.
 Os samples das famílias (consulta processual, API do PDPJ e jurisprudência)
 passam por ele de novo sem mudar nada; o sample fora delas está em
 ``SEM_PESSOAS``, com o motivo; o CPF completo e o PDF de processo não voltam a

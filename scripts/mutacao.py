@@ -3,7 +3,34 @@
 O mutmut só lê a configuração do ``[tool.mutmut]`` do pyproject.toml, uma para
 o repositório inteiro. Este script troca, na configuração carregada, os módulos
 mutados e os testes pelos da área pedida e repassa o resto da linha de comando
-ao mutmut. Como rodar e como ler: docs/_dev/mutacao.md.
+ao mutmut. A mutação não roda no CI: é rotina manual, por área (``AREAS``), quando uma área ganha muitos testes
+novos ou antes de uma refatoração; para uma área nova, acrescente uma entrada em ``AREAS``.
+
+Uso, da raiz, em segundo plano e com o log em arquivo (``--max-children 2`` em máquina compartilhada; uma área por
+vez, ``ps -Ao command | grep mutacao.py`)::
+
+    uv run --with mutmut==3.9.0 python -u scripts/mutacao.py utils-core run --max-children 2 > mutacao.log 2>&1
+    uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core results --all true
+    uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core sobreviventes > sobreviventes.txt
+    uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core show <nome do mutante>
+
+Notas:
+
+- Mutante morto = algum teste falhou; sobrevivente = nenhum teste reparou. Para cada sobrevivente: escrever o teste que
+  o mata (contra sample, e não contra detalhe de implementação), anotar no PR se for equivalente (texto de log) ou
+  remover o código morto. Só remover teste com evidência de que nenhum mutante depende dele; os testes de regra do
+  repositório (paridade docstring/schema, lint, complexidade, contratos) ficam.
+- Para refazer só alguns mutantes, passe o nome ou o padrão ao ``run`` (no zsh, entre aspas). Não rode ``show`` num
+  laço (um processo por mutante): leia os ``.meta`` num processo só. No ``.meta``, 0 é sobrevivente; 35, -24 e -11 são
+  ``suspicious``, ``timeout`` e ``segfault``.
+- Teste que falha com o código reescrito, antes de qualquer mutante, impede a rodada (``failed to collect stats``) e
+  vai para ``fora`` da área, com o motivo: o que lê o fonte ou lista as funções do pacote (o mutmut acrescenta cópias
+  ``x_<função>__mutmut_<n>``) e o que confere o arquivo apontado por um aviso (``stacklevel``).
+- Código que roda na importação não é conferido contra o mutante; para o teste enxergá-lo, crie a classe dentro
+  do teste.
+- Antes de confiar no número de uma área nova, aplique à mão um mutante morto e um sobrevivente (``mutmut apply``, que
+  não serve em função com ``@overload``) e rode o ``pytest`` da área: se tudo sobrevive ou tudo morre, os testes estão
+  importando o código original. Mudar ``pytest_add_cli_args`` zera todos os resultados.
 """
 
 import importlib
@@ -22,7 +49,7 @@ SEM_ESCAPE_NOS_IDS = ["-o", "disable_test_id_escaping_and_forfeit_all_rights_to_
 
 # Por área: os módulos mutados, os testes que o mutmut roda contra eles e os
 # testes deixados de fora, que falham com o código reescrito pelo mutmut antes
-# de qualquer mutante (docs/_dev/mutacao.md).
+# de qualquer mutante (ver o docstring do módulo).
 AREAS: dict[str, dict[str, list[str]]] = {
     "utils-core": {
         "mutar": [

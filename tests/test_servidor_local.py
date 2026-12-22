@@ -1,6 +1,6 @@
 """Gate: servidor de socket local em teste usa ``servidor_local`` de ``tests/_helpers.py``.
 
-A regra está em docs/_dev/testes.md > **Estrutura e samples**. Até
+O ``servidor_local`` tem prazo no ``accept`` e em cada leitura e fecha o socket ao sair. Até
 15/12/2026 a suíte tinha quatro servidores com o mesmo laço accept → recv →
 responder, escritos à mão em ``tests/core/test_http.py`` e
 ``tests/test_extras_reais.py``; dois esperavam no ``accept()`` sem prazo, e a

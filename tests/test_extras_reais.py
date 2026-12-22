@@ -12,7 +12,6 @@ conferida contra a assinatura de
 
 Sem o extra, o teste pula; com ``JUSCRAPER_EXIGE_EXTRAS=1``, como na perna
 ``pytest (py3.11, pisos das dependências)`` do ``tests.yml``, a falta reprova.
-Ver ``docs/_dev/ci.md`` > **Pisos das dependências**.
 """
 from __future__ import annotations
 

@@ -1,6 +1,7 @@
 """Gate: opções de helper vão numa dataclass, não em ``**opcoes: Unpack[TypedDict]``.
 
-Regra e critério: ``docs/_dev/lint-e-tipos.md`` > **`PLR0913`**. ``Unpack[...]`` esconde as opções de
+Opções com default vão numa ``@dataclass(frozen=True, kw_only=True)`` recebida como um parâmetro só
+(``OpcoesDoLaco``, ``OpcoesDoIntervalo``). ``Unpack[...]`` esconde as opções de
 ``inspect.signature``, repete o padrão de cada uma em três lugares e obriga a checar o nome em execução à mão.
 """
 import ast
@@ -29,7 +30,7 @@ def test_opcoes_de_helper_nao_vao_em_unpack():
     divergencias = fora_das_excecoes(achados_no_pacote(com_unpack), EXCECOES)
     assert not divergencias, (
         "Unpack[...] em src/juscraper: agrupe as opções numa @dataclass(frozen=True, kw_only=True) recebida como "
-        "um parâmetro só (docs/_dev/lint-e-tipos.md > PLR0913), ou registre a exceção em EXCECOES com o motivo. "
+        "um parâmetro só, ou registre a exceção em EXCECOES com o motivo. "
         f"Achados: {divergencias}"
     )
 

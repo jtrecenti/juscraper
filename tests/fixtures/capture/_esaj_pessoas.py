@@ -13,7 +13,7 @@ códigos no ``id``. A contagem da grade (``textQtLinhasRow``) passa a ser a
 das linhas mantidas, como a leitura confere.
 
 Os nomes são de juízes e desembargadores, que ficam como estão
-(``docs/_dev/testes.md`` > **Dados pessoais nos samples**).
+(agente público no exercício do cargo não é pseudonimizado).
 
 Run from repo root::
 
