@@ -10,7 +10,7 @@ import logging
 from collections.abc import Callable, Iterable, Mapping
 from functools import partial
 from pathlib import Path
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar, NamedTuple, cast
 
 import numpy as np
 import pandas as pd
@@ -26,15 +26,15 @@ from ...core.failures import (
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
     avisar_falhas,
+    capturar_falha_do_item,
     e_status,
     falha_de_processo,
     falhas_de_processos,
     motivo_de_varios_pedidos,
-    motivo_do_item,
     rotulo_do_documento,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
+from ...core.lote import Chamada, ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text, tabela
 from ...utils.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
 from ...utils.pagination import (
@@ -108,6 +108,23 @@ _SINAL_NAO_ENCONTRADO = (
     "a API respondeu 404 no endpoint do processo, ou 500 com 404 na pesquisa por numeroProcesso"
 )
 """Sinal do ``nao_encontrado`` no aviso dos métodos por processo; ver :class:`PdpjScraper`."""
+
+
+class _Recurso(NamedTuple):
+    """O que muda entre os métodos por processo (``existe``, ``cpopg``, ``documentos``...): a busca e as linhas.
+
+    Attributes:
+        buscar: Pede o recurso de um CNJ (``buscar(request_fn, cnj, base_url=...)``).
+        montar: Transforma a resposta nas linhas do processo.
+        linha_falha: Dá as colunas da linha de um processo cuja requisição falhou.
+        colunas: As colunas da tabela, na ordem.
+    """
+
+    buscar: Callable[..., Any]
+    montar: Callable[[Any, str], list[dict[str, Any]]]
+    linha_falha: Callable[[str], dict[str, Any]]
+    colunas: tuple[str, ...]
+
 
 # Status retentáveis dos dois perfis: os do core sem o 403. No PDPJ, com token
 # válido, o 403 nega um recurso só (um documento sigiloso, por exemplo), e
@@ -273,19 +290,11 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 "com um JWT ja obtido, ou defina a variavel de ambiente PDPJ_JWT."
             )
 
-    def _coletar_por_processo(  # noqa: PLR0913 - o lote, a pasta e os ganchos das linhas de cada processo
-        self,
-        origem: str,
-        inp: InputCnjPdpj,
-        buscar: Callable[..., Any],
-        montar: Callable[[Any, str], list[dict[str, Any]]],
-        linha_falha: Callable[[str], dict[str, Any]],
-        colunas: tuple[str, ...],
-    ) -> pd.DataFrame:
+    def _coletar_por_processo(self, origem: str, inp: InputCnjPdpj, recurso: _Recurso) -> pd.DataFrame:
         """Uma requisicao por CNJ, pelo laço de itens comum; a que falha vira linha com ``motivo_falha``.
 
-        ``montar`` transforma a resposta nas linhas do processo e
-        ``linha_falha`` da as colunas da linha de um processo cuja requisicao
+        ``recurso.montar`` transforma a resposta nas linhas do processo e
+        ``recurso.linha_falha`` da as colunas da linha de um processo cuja requisicao
         falhou. O 401 e a falha do SSO ao renovar o token (``ErroSsoPdpj``)
         interrompem, com as falhas anteriores numa nota do erro; com
         ``retomada`` e processo gravado, o SSO fora do ar, que repetir pode
@@ -301,16 +310,17 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         try:
             df = coletar_linhas_por_item(
                 cnjs,
-                lambda cnj: self._consultar_processo(cnj, buscar, montar, linha_falha, falhas),
-                lambda linhas: ordenar_colunas(linhas, colunas),
-                sleep_time=self.sleep_time,
-                sem_consulta=lambda cnj, motivo: [{**linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}],
+                ColetaPorItem[str](
+                    lambda cnj: self._consultar_processo(cnj, recurso, falhas),
+                    lambda linhas: ordenar_colunas(linhas, recurso.colunas),
+                    lambda cnj, motivo: [{**recurso.linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}],
+                    sleep_time=self.sleep_time,
+                    chamada=Chamada("PDPJ", origem),
+                    ordenar=lambda lida: na_ordem_das_colunas(lida, recurso.colunas),
+                    valido=numero_de_processo_valido,
+                    anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
+                ),
                 inp=inp,
-                tribunal="PDPJ",
-                metodo=origem.rsplit(".", 1)[-1],
-                ordenar=lambda lida: na_ordem_das_colunas(lida, colunas),
-                valido=numero_de_processo_valido,
-                anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_CONSULTA)
@@ -327,14 +337,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             raise TypeError(f"PdpjScraper.{metodo}: retomada= exige a lista de CNJs; com um CNJ só, passe [id_cnj].")
         return InputCnjPdpj.model_validate({"id_cnj": id_cnj, "retomada": retomada})
 
-    def _consultar_processo(
-        self,
-        cnj: str,
-        buscar: Callable[..., Any],
-        montar: Callable[[Any, str], list[dict[str, Any]]],
-        linha_falha: Callable[[str], dict[str, Any]],
-        falhas: list[str],
-    ) -> LinhasDoItem:
+    def _consultar_processo(self, cnj: str, recurso: _Recurso, falhas: list[str]) -> LinhasDoItem:
         """Linhas de um CNJ, ou a linha de falha com o motivo; o destino da falha sai da matriz de falhas.
 
         O 404 do endpoint e o 500 confirmado por :func:`confirmador_de_ausencia`
@@ -344,18 +347,14 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """
         confirmar = confirmador_de_ausencia(self._request_with_retry, cnj, base_url=self.BASE_URL)
         request_fn = partial(self._request_with_retry, on_response=confirmar)
-        try:
-            data = buscar(request_fn, cnj, base_url=self.BASE_URL)
-            return LinhasDoItem([{**row, COLUNA_MOTIVO_FALHA: None} for row in montar(data, cnj)], None)
-        except ProcessoAusenteError:
-            motivo = MOTIVO_NAO_ENCONTRADO
-        except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
-            motivo = motivo_do_item(exc)
-            if e_status(exc, STATUS_SEM_REGISTRO):
-                motivo = MOTIVO_NAO_ENCONTRADO
+        with capturar_falha_do_item() as falha:
+            data = recurso.buscar(request_fn, cnj, base_url=self.BASE_URL)
+            return LinhasDoItem([{**row, COLUNA_MOTIVO_FALHA: None} for row in recurso.montar(data, cnj)], None)
+        ausente = isinstance(falha.exc, ProcessoAusenteError) or e_status(falha.exc, STATUS_SEM_REGISTRO)
+        motivo = MOTIVO_NAO_ENCONTRADO if ausente else falha.motivo
         falhas.append(falha_de_processo(cnj, motivo))
         # O motivo do bloqueio no item encerra o lote (MOTIVOS_QUE_ENCERRAM).
-        return LinhasDoItem([{**linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo)
+        return LinhasDoItem([{**recurso.linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo)
 
     def existe(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> bool | pd.DataFrame:
         """Checa presenca de processo(s) no Data Lake.
@@ -403,10 +402,12 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         return self._coletar_por_processo(
             "PdpjScraper.existe",
             inp,
-            fetch_processo_existe,
-            lambda existe, cnj: [{"processo": cnj, "existe": existe}],
-            lambda cnj: {"processo": cnj, "existe": None},
-            ("processo", "existe"),
+            _Recurso(
+                fetch_processo_existe,
+                lambda existe, cnj: [{"processo": cnj, "existe": existe}],
+                lambda cnj: {"processo": cnj, "existe": None},
+                ("processo", "existe"),
+            ),
         )
 
     def cpopg(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
@@ -460,14 +461,16 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         return self._coletar_por_processo(
             "PdpjScraper.cpopg",
             self._entrada(id_cnj, retomada, "cpopg"),
-            fetch_processo_detalhes,
-            lambda detalhes, cnj: (
-                [build_processo_row(det, cnj) for det in detalhes]
-                if detalhes
-                else [linha_cpopg_vazia(cnj, "Nao encontrado")]
+            _Recurso(
+                fetch_processo_detalhes,
+                lambda detalhes, cnj: (
+                    [build_processo_row(det, cnj) for det in detalhes]
+                    if detalhes
+                    else [linha_cpopg_vazia(cnj, "Nao encontrado")]
+                ),
+                lambda cnj: linha_cpopg_vazia(cnj, STATUS_CONSULTA_FALHA),
+                COLUNAS_PROCESSO,
             ),
-            lambda cnj: linha_cpopg_vazia(cnj, STATUS_CONSULTA_FALHA),
-            COLUNAS_PROCESSO,
         )
 
     def documentos(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
@@ -502,10 +505,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         return self._coletar_por_processo(
             "PdpjScraper.documentos",
             self._entrada(id_cnj, retomada, "documentos"),
-            fetch_processo_documentos,
-            build_documento_rows,
-            linha_documentos,
-            COLUNAS_DOCUMENTO,
+            _Recurso(fetch_processo_documentos, build_documento_rows, linha_documentos, COLUNAS_DOCUMENTO),
         )
 
     def movimentos(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
@@ -538,10 +538,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         return self._coletar_por_processo(
             "PdpjScraper.movimentos",
             self._entrada(id_cnj, retomada, "movimentos"),
-            fetch_processo_movimentos,
-            build_movimento_rows,
-            linha_processo,
-            COLUNAS_MOVIMENTO,
+            _Recurso(fetch_processo_movimentos, build_movimento_rows, linha_processo, COLUNAS_MOVIMENTO),
         )
 
     def partes(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> pd.DataFrame:
@@ -573,10 +570,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         return self._coletar_por_processo(
             "PdpjScraper.partes",
             self._entrada(id_cnj, retomada, "partes"),
-            fetch_processo_partes,
-            build_parte_rows,
-            linha_processo,
-            COLUNAS_PARTE,
+            _Recurso(fetch_processo_partes, build_parte_rows, linha_processo, COLUNAS_PARTE),
         )
 
     def pesquisa(
@@ -833,18 +827,17 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 # O processo lido como na identidade (impressao_das_linhas): a tabela de CSV, com ``NaN`` no
                 # lugar de ``""`` ou do ``None``, dá os mesmos itens, e a linha sem processo não some do lote.
                 list(docs_df.groupby(docs_df["processo"].map(texto_da_celula), sort=False, dropna=False)),
-                baixar,
-                lambda linhas: tabela(linhas, colunas),
-                sleep_time=0,  # o intervalo é por documento, em _download_document
-                sem_consulta=partial(
-                    documentos_sem_pedido, max_docs_per_process=max_docs_per_process, conteudos=conteudos
+                ColetaPorItem(
+                    baixar,
+                    lambda linhas: tabela(linhas, colunas),
+                    partial(documentos_sem_pedido, max_docs_per_process=max_docs_per_process, conteudos=conteudos),
+                    sleep_time=0,  # o intervalo é por documento, em _download_document
+                    chamada=Chamada("PDPJ", "download_documents"),
+                    identidade={"documentos": impressao_das_linhas(docs_df, ("processo", "id_documento"))},
+                    # O documento sem pedido entra no aviso sem a pasta, como a pasta o escreve.
+                    anotar=lambda linhas: falhas.extend(falhas_do_download(linhas)),
                 ),
                 inp=inp,
-                tribunal="PDPJ",
-                metodo="download_documents",
-                identidade={"documentos": impressao_das_linhas(docs_df, ("processo", "id_documento"))},
-                # O documento sem pedido entra no aviso sem a pasta, como a pasta o escreve.
-                anotar=lambda linhas: falhas.extend(falhas_do_download(linhas)),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _ITEM_DOWNLOAD)

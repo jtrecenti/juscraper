@@ -4,7 +4,7 @@ import difflib
 from collections.abc import Callable, Iterator, Mapping
 from datetime import UTC, date, datetime, timedelta
 from numbers import Integral
-from typing import Any, TypeVar, cast
+from typing import Any, TypedDict, TypeVar, Unpack, cast
 
 import pandas as pd
 from pydantic import BaseModel, ValidationError
@@ -223,15 +223,23 @@ def _ler_limite(valor: object, formato: str, nome: str) -> datetime | None:
         raise ValueError(f"'{nome}' inválida: {valor!r}. Formato esperado: {formato}.") from exc
 
 
-def validate_intervalo_datas(  # noqa: PLR0913 - opções por palavra-chave, chamado por todos os raspadores
+class OpcoesDoIntervalo(TypedDict, total=False):
+    """As opções por palavra-chave de :func:`validate_intervalo_datas`, todas opcionais.
+
+    Padrões: ``max_dias=366``, ``max_anos=None``, ``formato="%d/%m/%Y"``, ``rotulo="data"``, ``origem="O eSAJ"``.
+    """
+
+    max_dias: int | None
+    max_anos: int | None
+    formato: str
+    rotulo: str
+    origem: str
+
+
+def validate_intervalo_datas(
     data_inicio: object,
     data_fim: object,
-    *,
-    max_dias: int | None = 366,
-    max_anos: int | None = None,
-    formato: str = "%d/%m/%Y",
-    rotulo: str = "data",
-    origem: str = "O eSAJ",
+    **opcoes: Unpack[OpcoesDoIntervalo],
 ) -> None:
     """Validate a date interval before firing an HTTP request.
 
@@ -247,25 +255,32 @@ def validate_intervalo_datas(  # noqa: PLR0913 - opções por palavra-chave, cha
             ``None``. O limite informado sozinho também tem o formato
             conferido; a ordem e a janela só valem com os dois.
         data_fim: End date as a string or ``None``.
-        max_dias: Maximum allowed interval in days (default: 366 to admit a
-            full calendar year even across a leap day). ``None`` disables the
-            window check while still validating ``formato`` and
-            ``data_inicio <= data_fim`` — used both by tribunals whose backend
-            has no documented limit (audited under #128) and por
-            :func:`run_chunked_search` para validar formato/ordem sem aplicar
-            cap (#130).
-        max_anos: Teto em anos de calendário (``fim < inicio + max_anos anos``); substitui ``max_dias``.
-        formato: ``strptime`` format of the input strings.
-        rotulo: Human-readable label for the parameter pair in error messages
-            (e.g. ``"data_julgamento"``).
-        origem: Subject of the over-limit error message (e.g. ``"O eSAJ"``,
-            ``"O TJRS"``). Appears as ``"{origem} aceita no máximo N dias..."``.
+        **opcoes: As de :class:`OpcoesDoIntervalo`, por palavra-chave:
+
+            max_dias: Maximum allowed interval in days (default: 366 to admit a
+                full calendar year even across a leap day). ``None`` disables the
+                window check while still validating ``formato`` and
+                ``data_inicio <= data_fim`` — used both by tribunals whose backend
+                has no documented limit (audited under #128) and por
+                :func:`run_chunked_search` para validar formato/ordem sem aplicar
+                cap (#130).
+            max_anos: Teto em anos de calendário (``fim < inicio + max_anos anos``); substitui ``max_dias``.
+            formato: ``strptime`` format of the input strings.
+            rotulo: Human-readable label for the parameter pair in error messages
+                (e.g. ``"data_julgamento"``).
+            origem: Subject of the over-limit error message (e.g. ``"O eSAJ"``,
+                ``"O TJRS"``). Appears as ``"{origem} aceita no máximo N dias..."``.
 
     Raises:
         ValueError: Se um limite informado, mesmo sozinho, não casa com
             ``formato``, se ``data_inicio > data_fim`` ou se o intervalo
             passa de ``max_dias``.
     """
+    max_dias = opcoes.get("max_dias", 366)
+    max_anos = opcoes.get("max_anos")
+    formato = opcoes.get("formato", "%d/%m/%Y")
+    rotulo = opcoes.get("rotulo", "data")
+    origem = opcoes.get("origem", "O eSAJ")
     dt_inicio = _ler_limite(data_inicio, formato, f"{rotulo}_inicio")
     dt_fim = _ler_limite(data_fim, formato, f"{rotulo}_fim")
     if dt_inicio is None or dt_fim is None:
@@ -338,15 +353,21 @@ OPEN_ENDED_DATE_FLOOR_DATE = date(1990, 1, 1)
 OPEN_ENDED_DATE_FLOOR = OPEN_ENDED_DATE_FLOOR_DATE.strftime("%d/%m/%Y")
 
 
-def fill_open_ended_dates(  # noqa: PLR0913 - opções só nomeadas: formato, rótulo, retomada, aviso e piso
-    datas: dict,
-    *,
-    formato: str = "%d/%m/%Y",
-    rotulo: str = "data_julgamento",
-    fim_da_retomada: str | None = None,
-    aviso: bool = True,
-    piso: date | None = None,
-) -> None:
+class OpcoesDeDatasAbertas(TypedDict, total=False):
+    """As opções por palavra-chave de :func:`fill_open_ended_dates`, todas opcionais.
+
+    Padrões: ``formato="%d/%m/%Y"``, ``rotulo="data_julgamento"``, ``fim_da_retomada=None``, ``aviso=True``,
+    ``piso=None``.
+    """
+
+    formato: str
+    rotulo: str
+    fim_da_retomada: str | None
+    aviso: bool
+    piso: date | None
+
+
+def fill_open_ended_dates(datas: dict, **opcoes: Unpack[OpcoesDeDatasAbertas]) -> None:
     """Preenche par ``data_<rotulo>_inicio/fim`` quando exatamente um lado é ``None``.
 
     Mutação in-place. Idempotente: noop quando ambos preenchidos ou ambos
@@ -364,20 +385,27 @@ def fill_open_ended_dates(  # noqa: PLR0913 - opções só nomeadas: formato, r�
     Args:
         datas: Dict com as chaves ``data_<rotulo>_inicio`` e
             ``data_<rotulo>_fim``. Mutado in-place.
-        formato: ``strftime`` format do backend (``"%d/%m/%Y"`` para eSAJ,
-            ``"%Y-%m-%d"`` para backends ISO). Default eSAJ.
-        rotulo: ``"data_julgamento"`` (default) ou ``"data_publicacao"``.
-        fim_da_retomada: O ``_fim`` que a primeira sessão da pasta de
-            ``retomada`` preencheu, usado no lugar de hoje: a retomada em
-            outro dia repete a mesma busca.
-        aviso: Com ``False``, preenche sem o ``UserWarning``: o auto-chunk do
-            eSAJ completa o par só para decidir as janelas, e o aviso sai de
-            quem o preenche de fato.
-        piso: A data mais antiga que o portal aceita, do ``PISO_DA_DATA`` do
-            schema (TJRR: 01/01/2006), no lugar de ``OPEN_ENDED_DATE_FLOOR``.
-            O ``_fim`` anterior a ele fica sem ``_inicio``, para o schema o
-            recusar pela data mínima, e não pelo início que ninguém passou.
+        **opcoes: As de :class:`OpcoesDeDatasAbertas`, por palavra-chave:
+
+            formato: ``strftime`` format do backend (``"%d/%m/%Y"`` para eSAJ,
+                ``"%Y-%m-%d"`` para backends ISO). Default eSAJ.
+            rotulo: ``"data_julgamento"`` (default) ou ``"data_publicacao"``.
+            fim_da_retomada: O ``_fim`` que a primeira sessão da pasta de
+                ``retomada`` preencheu, usado no lugar de hoje: a retomada em
+                outro dia repete a mesma busca.
+            aviso: Com ``False``, preenche sem o ``UserWarning``: o auto-chunk do
+                eSAJ completa o par só para decidir as janelas, e o aviso sai de
+                quem o preenche de fato.
+            piso: A data mais antiga que o portal aceita, do ``PISO_DA_DATA`` do
+                schema (TJRR: 01/01/2006), no lugar de ``OPEN_ENDED_DATE_FLOOR``.
+                O ``_fim`` anterior a ele fica sem ``_inicio``, para o schema o
+                recusar pela data mínima, e não pelo início que ninguém passou.
     """
+    formato = opcoes.get("formato", "%d/%m/%Y")
+    rotulo = opcoes.get("rotulo", "data_julgamento")
+    fim_da_retomada = opcoes.get("fim_da_retomada")
+    aviso = opcoes.get("aviso", True)
+    piso = opcoes.get("piso")
     key_inicio = f"{rotulo}_inicio"
     key_fim = f"{rotulo}_fim"
     val_inicio = datas.get(key_inicio)
@@ -515,34 +543,51 @@ def _pedir_janela(
     return None
 
 
-def run_chunked_search(  # noqa: PLR0913 - opções da API de divisão por datas
+class OpcoesDaDivisao(TypedDict, total=False):
+    """As opções por palavra-chave de :func:`run_chunked_search`, todas opcionais.
+
+    Padrões: ``max_dias=366``, ``max_anos=None``, ``paginas=None``, ``rotulo="data_julgamento"``,
+    ``origem="O servidor"``, ``formato="%d/%m/%Y"``.
+    """
+
+    max_dias: int
+    max_anos: int | None
+    paginas: object
+    rotulo: str
+    origem: str
+    formato: str
+
+
+def run_chunked_search(
     fetch_window: Callable[[str | None, str | None], pd.DataFrame],
     *,
     data_inicio: str | None,
     data_fim: str | None,
     dedup_key: str,
-    max_dias: int = 366,
-    max_anos: int | None = None,
-    paginas: object = None,
-    rotulo: str = "data_julgamento",
-    origem: str = "O servidor",
-    formato: str = "%d/%m/%Y",
+    **opcoes: Unpack[OpcoesDaDivisao],
 ) -> pd.DataFrame:
     """Divide a busca em janelas e remove repetidos pela coluna ``dedup_key``.
 
     Uma janela só devolve a tabela como veio, inclusive com repetidos.
     Os parâmetros de data são os de :func:`iter_date_windows` e os rótulos
-    de erro são os de :func:`validate_intervalo_datas`.
+    de erro são os de :func:`validate_intervalo_datas`; as ``opcoes`` são as de
+    :class:`OpcoesDaDivisao`.
 
     Raises:
         ValueError: Datas inválidas ou ``paginas`` em busca com várias janelas.
         ColetaParcialError: Falha em uma ou mais janelas, com as linhas já lidas.
     """
-    validate_intervalo_datas(data_inicio, data_fim, rotulo=rotulo, max_dias=None, origem=origem, formato=formato)
+    max_dias = opcoes.get("max_dias", 366)
+    max_anos = opcoes.get("max_anos")
+    formato = opcoes.get("formato", "%d/%m/%Y")
+    validate_intervalo_datas(
+        data_inicio, data_fim, rotulo=opcoes.get("rotulo", "data_julgamento"), max_dias=None,
+        origem=opcoes.get("origem", "O servidor"), formato=formato,
+    )
     windows = list(iter_date_windows(data_inicio, data_fim, max_dias=max_dias, max_anos=max_anos, formato=formato))
     if len(windows) == 1:
         return fetch_window(*windows[0])
-    recusar_paginas_na_divisao(paginas, max_dias=max_dias, max_anos=max_anos)
+    recusar_paginas_na_divisao(opcoes.get("paginas"), max_dias=max_dias, max_anos=max_anos)
     return juntar_janelas(fetch_window, windows, dedup_key)
 
 
@@ -882,6 +927,9 @@ __all__ = [
     "OPEN_ENDED_DATE_FLOOR",
     "OPEN_ENDED_DATE_FLOOR_DATE",
     "IntervaloDeDatas",
+    "OpcoesDaDivisao",
+    "OpcoesDeDatasAbertas",
+    "OpcoesDoIntervalo",
     "apply_input_pipeline_search",
     "coerce_brazilian_date",
     "converter_intervalo_usuario",

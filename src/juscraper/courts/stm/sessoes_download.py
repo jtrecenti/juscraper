@@ -24,6 +24,7 @@ from .listar_sessoes_parse import EPROC_URL, registros_da_pagina, sessoes_parse_
 from .lote import (
     MOTIVO_RESPOSTA_VAZIA,
     SEGUNDA_RODADA_JA_PEDIU,
+    LoteEmDuasRodadas,
     consultar_em_duas_rodadas,
     id_sessao_valido,
     separar_falhas_e_vazios,
@@ -173,13 +174,15 @@ def pautas_download_manager(
     """
     consultas, motivos = consultar_em_duas_rodadas(
         ids,
-        lambda id_sessao, _anterior: _consultar_pauta(request_fn, id_sessao, sleep_time),
-        lambda id_sessao, motivo: ConsultaDePauta(id_sessao, None, motivo),
-        sleep_time=sleep_time,
+        LoteEmDuasRodadas(
+            lambda id_sessao, _anterior: _consultar_pauta(request_fn, id_sessao, sleep_time),
+            lambda id_sessao, motivo: ConsultaDePauta(id_sessao, None, motivo),
+            sleep_time=sleep_time,
+            tabela_do_item=lambda _id_sessao, consulta: pautas_parse_manager([consulta]),
+            descricao="STM pautas",
+            valido=id_sessao_valido,
+        ),
         retomada=retomada,
-        tabela_do_item=lambda _id_sessao, consulta: pautas_parse_manager([consulta]),
-        descricao="STM pautas",
-        valido=id_sessao_valido,
     )
     falhas, vazias = separar_falhas_e_vazios(ids, motivos, "sessão")
     avisar_falhas(falhas, metodo, "consulta(s) de pauta", "Essas sessões saem numa linha com o motivo_falha.")

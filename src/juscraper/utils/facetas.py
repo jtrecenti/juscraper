@@ -14,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from functools import cached_property
+from typing import NamedTuple
 
 from juscraper.core.exceptions import PaginaInesperadaError
 
@@ -71,15 +72,27 @@ def escolher_faceta(facetas: Iterable[Faceta], usados: Collection[str]) -> Facet
     return next((faceta for faceta in candidatas if faceta.completa), candidatas[0] if candidatas else None)
 
 
-def conferir_pedaco(  # noqa: PLR0913 - o pedaço, as duas contagens, a tolerância e o contexto do erro
+class PortalDaBusca(NamedTuple):
+    """O portal que a faceta descreve, para a mensagem e o erro de :func:`conferir_pedaco`.
+
+    Attributes:
+        tribunal: Sigla, para a mensagem e o erro.
+        itens: O que a busca lista ("decisões").
+        url: Endereço da busca, para o erro.
+    """
+
+    tribunal: str
+    itens: str
+    url: str | None = None
+
+
+def conferir_pedaco(
     pedaco: str,
     esperado: int,
     total: int,
+    portal: PortalDaBusca,
     *,
-    tribunal: str,
-    itens: str,
     teto: int | None = None,
-    url: str | None = None,
 ) -> None:
     """Levanta :class:`FacetaQueNaoFechaError` se o pedaço filtrado pela faceta não trouxe o que ela contou.
 
@@ -93,15 +106,13 @@ def conferir_pedaco(  # noqa: PLR0913 - o pedaço, as duas contagens, a tolerân
         pedaco: O pedaço, como as mensagens o chamam.
         esperado: O que a faceta contou.
         total: O que a busca filtrada trouxe.
-        tribunal: Sigla, para a mensagem e o erro.
-        itens: O que a busca lista ("decisões").
+        portal: O tribunal, o que a busca lista e o endereço dela, para a mensagem e o erro.
         teto: Quantos resultados o portal entrega de uma busca; ``None`` exige a igualdade.
-        url: Endereço da busca, para o erro.
     """
     fecha = total == esperado if teto is None else total < teto and not (total == 0 and esperado > 0)
     if not fecha:
         raise FacetaQueNaoFechaError(
-            f"{tribunal}: a faceta contou {esperado} {itens} para {pedaco}, e a busca filtrada por ela trouxe "
-            f"{total}: o portal pode ter deixado de aplicar o filtro. Repita a chamada.",
-            tribunal=tribunal, etapa="divisão por faceta", pagina=1, url=url,
+            f"{portal.tribunal}: a faceta contou {esperado} {portal.itens} para {pedaco}, e a busca filtrada por ela "
+            f"trouxe {total}: o portal pode ter deixado de aplicar o filtro. Repita a chamada.",
+            tribunal=portal.tribunal, etapa="divisão por faceta", pagina=1, url=portal.url,
         )

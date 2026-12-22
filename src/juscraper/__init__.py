@@ -295,7 +295,7 @@ def scraper(sigla: Literal["falcao"], *args: Any, **kwargs: Any) -> FalcaoScrape
 # `BaseScraper` não declara `cjsg`/`cpopg`, e tipá-lo como retorno faria o mypy recusar
 # `jus.scraper(sigla).cjsg(...)` com sigla em variável.
 @overload
-def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any: ...  # noqa: ANN401
+def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any: ...  # noqa: ANN401 - fallback Any, ver acima
 
 
 def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:

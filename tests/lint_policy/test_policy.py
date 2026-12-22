@@ -51,6 +51,7 @@ def repositorio(tmp_path):
         (tmp_path / diretorio).mkdir()
     shutil.copyfile(RAIZ / "pyproject.toml", tmp_path / "pyproject.toml")
     shutil.copyfile(RAIZ / "scripts/check_lint_policy.py", tmp_path / "scripts/check_lint_policy.py")
+    (tmp_path / "scripts/noqa_aceitos.toml").write_text("", encoding="utf-8")
     (tmp_path / "tests/antigo.py").write_text(CODIGO_ANTIGO, encoding="utf-8")
     (tmp_path / "tests/__init__.py").touch()
     gravar_excecoes(tmp_path, {"tests/antigo.py": ["ARG001"]})
@@ -259,6 +260,12 @@ def test_base_sem_ruff_toml_falha_com_orientacao(repositorio):
     assert "merge ou rebase" in resultado.stderr
 
 
+def aceitar_noqa(raiz, arquivo, codigo, criterio="exceção de teste"):
+    entrada = f'[[aceito]]\narquivo = "{arquivo}"\ncodigo = "{codigo}"\ncriterio = "{criterio}"\n'
+    caminho = raiz / "scripts/noqa_aceitos.toml"
+    caminho.write_text(caminho.read_text(encoding="utf-8") + entrada, encoding="utf-8")
+
+
 def gravar_modulo_novo(raiz, linha):
     (raiz / "src/novo.py").write_text(f'"""Módulo novo."""\n\n{linha}\n', encoding="utf-8")
 
@@ -285,6 +292,8 @@ def test_noqa_obsoleto_ou_sem_codigo_falha(repositorio, linha, codigo):
 ])
 def test_noqa_com_codigo_usado_passa(repositorio, linha):
     gravar_modulo_novo(repositorio, linha)
+    codigo = linha.split("noqa: ")[1].split()[0]
+    aceitar_noqa(repositorio, "src/novo.py", codigo)
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 0, resultado.stderr
 
@@ -351,3 +360,67 @@ def test_erro_de_sintaxe_nao_pode_passar_como_codigo_limpo(repositorio):
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert "invalid-syntax" in resultado.stderr
+
+
+LINHA_COM_NOQA = 'print("diagnóstico")  # noqa: T201 - saída de diagnóstico'
+
+
+def test_noqa_de_src_fora_da_lista_falha(repositorio):
+    gravar_modulo_novo(repositorio, LINHA_COM_NOQA)
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert "src/novo.py:3: # noqa: T201 fora da lista de exceções aceitas" in resultado.stderr
+
+
+def test_noqa_de_outro_arquivo_nao_herda_a_aceitacao(repositorio):
+    aceitar_noqa(repositorio, "src/outro.py", "T201")
+    gravar_modulo_novo(repositorio, LINHA_COM_NOQA)
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert "src/novo.py:3: # noqa: T201 fora da lista" in resultado.stderr
+    assert "exceção obsoleta" in resultado.stderr
+
+
+def test_noqa_aceito_sem_justificativa_na_linha_falha(repositorio):
+    gravar_modulo_novo(repositorio, 'print("diagnóstico")  # noqa: T201')
+    aceitar_noqa(repositorio, "src/novo.py", "T201")
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert "# noqa: T201 sem justificativa" in resultado.stderr
+
+
+def test_noqa_de_varios_codigos_confere_cada_um(repositorio):
+    gravar_modulo_novo(repositorio, 'print("x")  # noqa: T201, ANN401 - motivo')
+    aceitar_noqa(repositorio, "src/novo.py", "T201")
+    resultado = executar_gate(repositorio, "--base-ref", "origin/main")
+    assert resultado.returncode == 1
+    assert "# noqa: ANN401 fora da lista" in resultado.stderr
+    assert "# noqa: T201 fora da lista" not in resultado.stderr
+
+
+def test_excecao_aceita_sem_noqa_no_arquivo_falha_como_obsoleta(repositorio):
+    gravar_modulo_novo(repositorio, "VALOR = 1")
+    aceitar_noqa(repositorio, "src/novo.py", "T201")
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert "remova a exceção obsoleta" in resultado.stderr
+    assert "src/novo.py: T201" in resultado.stderr
+
+
+def test_texto_noqa_em_string_nao_conta_como_comentario(repositorio):
+    gravar_modulo_novo(repositorio, 'TEXTO = "# noqa: T201 - só um texto"')
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 0, resultado.stderr
+
+
+@pytest.mark.parametrize("entrada", [
+    '[[aceito]]\narquivo = "tests/x.py"\ncodigo = "T201"\ncriterio = "x"\n',
+    '[[aceito]]\narquivo = "src/novo.py"\ncodigo = "T"\ncriterio = "x"\n',
+    '[[aceito]]\narquivo = "src/novo.py"\ncodigo = "T201"\ncriterio = " "\n',
+    '[[aceito]]\narquivo = "src/novo.py"\ncodigo = "T201"\n',
+])
+def test_lista_de_noqa_malformada_falha(repositorio, entrada):
+    (repositorio / "scripts/noqa_aceitos.toml").write_text(entrada, encoding="utf-8")
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert "noqa_aceitos.toml" in resultado.stderr

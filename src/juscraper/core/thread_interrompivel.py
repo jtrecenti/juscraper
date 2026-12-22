@@ -69,7 +69,7 @@ def rodar_em_thread_interrompivel(
         try:
             resultado.append(funcao())
         # Tudo, inclusive ``SystemExit``: o erro e levantado de novo na thread de quem chama.
-        except BaseException as exc:  # noqa: BLE001
+        except BaseException as exc:  # noqa: BLE001 - ver acima
             erro.append(exc)
 
     worker = threading.Thread(target=trabalhar, name=PREFIXO_WORKER + nome, daemon=True)

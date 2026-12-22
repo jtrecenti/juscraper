@@ -39,11 +39,11 @@ from ....core.exceptions import PastaRecusadaError
 from ....core.failures import descrever_erro
 from ....core.parse_utils import tabela
 from ....utils.busca_com_teto import partes_do_corte
-from ....utils.facetas import Faceta, conferir_pedaco, escolher_faceta
+from ....utils.facetas import Faceta, PortalDaBusca, conferir_pedaco, escolher_faceta
 from ....utils.janelas_de_data import partir_em
 from ....utils.pagination import baixar_paginas_pedidas, contagem_pelos_resultados, levantar_coleta_parcial
 from ....utils.pagination.chaves import chave_da_janela
-from .busca import RESULTADOS_POR_PAGINA, URL, BuscaNoEproc, corpo_da_busca
+from .busca import RESULTADOS_POR_PAGINA, URL, BuscaNoEproc, Periodo, corpo_da_busca
 from .parse import CAMPOS_DA_DIVISAO, COLUNAS, TRIBUNAL, PaginaDoEproc, PaginaDoEprocInesperadaError, ler_pagina
 
 if TYPE_CHECKING:
@@ -150,6 +150,11 @@ class Pedaco:
         return cls(dia_da_pasta(inicio), dia_da_pasta(fim), filtros, esperado)
 
     @property
+    def periodo(self) -> Periodo:
+        """Os dois dias do pedaço, como o corpo da busca os recebe."""
+        return Periodo(self.inicio, self.fim)
+
+    @property
     def chave(self) -> str:
         """A parte da pasta: as datas e, com filtros, o resumo deles."""
         datas = chave_da_janela(self.inicio.isoformat(), self.fim.isoformat())
@@ -241,7 +246,7 @@ class ColetaNoEproc:
                 pedaco, parte, _total_gravado(pedaco, parte), [Pedaco.ler(filha) for filha in filhas],
                 dividido_agora=False,
             )
-        bruto = self.pedir(corpo_da_busca(self.busca, pedaco.inicio, pedaco.fim, dict(pedaco.filtros)))
+        bruto = self.pedir(corpo_da_busca(self.busca, pedaco.periodo, dict(pedaco.filtros)))
         pagina = ler_pagina(bruto, url=URL)
         self._conferir_esperado(pedaco, pagina.total, contado_agora=contado_agora)
         if parte is not None:
@@ -268,7 +273,7 @@ class ColetaNoEproc:
             return
         if contado_agora:
             conferir_pedaco(
-                pedaco.rotulo, pedaco.esperado, total, tribunal=f"{TRIBUNAL} eproc", itens="decisões", url=URL
+                pedaco.rotulo, pedaco.esperado, total, PortalDaBusca(f"{TRIBUNAL} eproc", "decisões", URL)
             )
         elif total != pedaco.esperado:
             self._divergentes.append(f"{pedaco.rotulo}: {pedaco.esperado} na sessão anterior, {total} agora")
@@ -344,16 +349,22 @@ class ColetaNoEproc:
             )
 
 
-def baixar_paginas_do_eproc(  # noqa: PLR0913 - a busca, a seleção e os ganchos do laço comum
-    pedir: Pedir,
-    busca: BuscaNoEproc,
-    inicio: date | None,
-    fim: date | None,
+def pagina_do_eproc(
+    pedir: Pedir, busca: BuscaNoEproc, periodo: Periodo, numero: int, pasta_bruta: Path | None = None
+) -> PaginaDoEproc:
+    """A página ``numero`` da busca, pedida e lida; com ``pasta_bruta``, a resposta vai também para ela."""
+    bruto = pedir(corpo_da_busca(busca, periodo, pagina=numero))
+    if pasta_bruta is not None:
+        gravar_arquivo(bruto, pasta_bruta / f"pagina_{numero}.html")
+    return ler_pagina(bruto, pagina=numero, url=URL)
+
+
+def baixar_paginas_do_eproc(
+    buscar: Callable[[int], PaginaDoEproc],
     paginas: Paginas | None,
     *,
     ler: Callable[[list[dict]], pd.DataFrame],
     retomada: Retomada | None,
-    pasta_bruta: Path | None = None,
 ) -> list[dict]:
     """A busca sem divisão (``paginas`` explícito ou ``auto_chunk=False``), pelo laço de páginas comum.
 
@@ -362,17 +373,16 @@ def baixar_paginas_do_eproc(  # noqa: PLR0913 - a busca, a seleção e os gancho
     traz as 100 primeiras, com ``UserWarning``
     (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`).
 
-    Com ``pasta_bruta``, cada resposta vai também para ``pagina_<n>.html`` nela (o ``*_download``).
+    Args:
+        buscar: Pede e lê uma página pelo número, como :func:`pagina_do_eproc`
+            (com ``pasta_bruta``, o ``*_download`` grava cada resposta).
+        paginas: As páginas pedidas; ``None``, todas até o teto.
+        ler: Lê as linhas na tabela, para a coleta parcial.
+        retomada: A pasta da coleta retomável, ou ``None``.
 
     Returns:
         As linhas das páginas, na ordem pedida; vazio com ``retomada``, que as grava.
     """
-
-    def buscar(numero: int) -> PaginaDoEproc:
-        bruto = pedir(corpo_da_busca(busca, inicio, fim, pagina=numero))
-        if pasta_bruta is not None:
-            gravar_arquivo(bruto, pasta_bruta / f"pagina_{numero}.html")
-        return ler_pagina(bruto, pagina=numero, url=URL)
 
     def contagem(pagina: PaginaDoEproc) -> Contagem:
         return contagem_pelos_resultados(

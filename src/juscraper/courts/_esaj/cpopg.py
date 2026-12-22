@@ -36,7 +36,7 @@ from .base import EsajSearchScraper
 from .cpopg_download import caminho_do_documento, cpopg_download_html
 from .cpopg_parse import cpopg_parse_manager, ordenar_basicos, tabelas_do_processo, tabelas_vazias
 from .download import pasta_da_chamada
-from .falhas_processo import TabelaDoProcesso, avisar_falhas_da_pasta, avisar_falhas_de_processo
+from .falhas_processo import NaRetomada, avisar_falhas_da_pasta, avisar_falhas_de_processo
 from .schemas import ConsultaPorCnjEsaj, InputCPOPGDownloadEsaj, InputCPOPGEsaj
 
 
@@ -233,9 +233,7 @@ class EsajCpopgScraper(EsajSearchScraper):
         with pasta_da_chamada(self.download_path, "cpopg_composto") as pasta:
             # Sem o aviso do download: o parse lê as falhas que ele gravou na
             # pasta e avisa uma vez só, junto com as de leitura.
-            self._baixar_cpopg(
-                ids, str(pasta), baixar_movimentacoes=inp.baixar_movimentacoes, download_pecas=inp.download_pecas,
-            )
+            self._baixar_cpopg(inp, str(pasta))
             result = cpopg_parse_manager(str(pasta), metodo=self._rotulo("cpopg"), pedidos=ids)
             if inp.diretorio is not None:
                 result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), inp.diretorio)
@@ -300,42 +298,23 @@ class EsajCpopgScraper(EsajSearchScraper):
                 basicos, "id_processo", self._rotulo("cpopg_download"), "Eles saem na tabela basicos de cpopg_parse",
             )
             return pasta
-        falhas = self._baixar_cpopg(
-            inp.id_cnj, str(diretorio or self.download_path),
-            baixar_movimentacoes=inp.baixar_movimentacoes, download_pecas=inp.download_pecas,
-        )
+        falhas = self._baixar_cpopg(inp, str(diretorio or self.download_path))
         avisar_falhas_de_processo(
             falhas, [], self._rotulo("cpopg_download"),
             "Esses processos ficam sem arquivo; cpopg_parse os devolve na tabela basicos",
         )
         return falhas
 
-    def _baixar_cpopg(  # noqa: PLR0913 - o lote, a pasta, as opções do download e a pasta da retomada
+    def _baixar_cpopg(
         self,
-        ids: list,
+        inp: InputCPOPGDownloadEsaj,
         pasta: str,
         *,
-        baixar_movimentacoes: bool,
-        download_pecas: bool,
-        retomada: Retomada | None = None,
-        tabela_do_processo: TabelaDoProcesso | None = None,
+        na_retomada: NaRetomada | None = None,
         pasta_pecas: str | Path | None = None,
     ) -> dict[str, str]:
         """Download do cpopg sem o aviso, que fica com quem chama: ``cpopg_download`` ou o parse do ``cpopg``."""
-        return cpopg_download_html(
-            id_cnj_list=ids,
-            session=self.session,
-            u_base=self.BASE_URL,
-            download_path=pasta,
-            sleep_time=self.sleep_time,
-            tribunal=self.TRIBUNAL_NAME,
-            baixar_movimentacoes=baixar_movimentacoes,
-            download_pecas=download_pecas,
-            retomada=retomada,
-            tabela_do_processo=tabela_do_processo,
-            pasta_pecas=pasta_pecas,
-            intervalo=self.intervalo_entre_pedidos,
-        )
+        return cpopg_download_html(self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas)
 
     def _na_retomada(
         self,
@@ -384,11 +363,8 @@ class EsajCpopgScraper(EsajSearchScraper):
                     tabelas["movimentacoes"] = _apontar_documentos(tabelas["movimentacoes"], raiz, destino)
                 return tabelas
 
-            return self._baixar_cpopg(
-                inp.id_cnj, raiz, baixar_movimentacoes=inp.baixar_movimentacoes,
-                download_pecas=inp.download_pecas, retomada=retomada, tabela_do_processo=tabela_do_processo,
-                pasta_pecas=destino,
-            )
+            na_retomada = None if retomada is None else NaRetomada(retomada, tabela_do_processo)
+            return self._baixar_cpopg(inp, raiz, na_retomada=na_retomada, pasta_pecas=destino)
 
         return self._na_retomada(inp, base, "cpopg", baixar, {"diretorio": na_busca})
 

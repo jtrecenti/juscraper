@@ -15,7 +15,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property, partial
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 from urllib.parse import urljoin
 
 import lxml.html
@@ -35,7 +35,7 @@ from ...core.intervalo import IntervaloEntrePedidos
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj, split_cnj
 from ...utils.pagination import PaginaEsperada, exigir_pagina
-from .falhas_processo import TabelaDoProcesso, baixar_processos
+from .falhas_processo import NaRetomada, baixar_processos
 from .pasta import documentos_vinculados, pdf_pela_pasta
 from .prazos import TIMEOUT as _TIMEOUT
 from .processo import (
@@ -50,7 +50,8 @@ from .processo import (
 from .tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
-    from ...utils.pagination.retomada import Retomada
+    from .cpopg import EsajCpopgScraper
+    from .schemas import InputCPOPGDownloadEsaj
 
 logger = logging.getLogger('juscraper.cpopg_download')
 
@@ -105,6 +106,47 @@ class _Portal:
             "a primeira página das movimentações",
             "falta #tabelaPrimeiraPaginaMovimentacoes; gravada, a resposta leria como processo sem movimentações",
         )
+
+
+@dataclass
+class DownloadDoCpopg:
+    """O que vale para todos os processos de um download do cpopg: o raspador, a pasta e o que o lote acumula.
+
+    A sessão, a raiz do eSAJ, a sigla e a pausa são as de ``raspador``, e o
+    intervalo entre os pedidos, o dele (``intervalo_entre_pedidos``), que
+    separa também as chamadas seguidas.
+
+    Attributes:
+        raspador: O raspador do tribunal.
+        pasta: Pasta base onde os arquivos são gravados (``<pasta>/cpopg/<cnj>``).
+        baixar_movimentacoes: Com ``False``, não pede as movimentações.
+        pecas: Um :class:`_PecasPublicas`, quando os documentos públicos também são pedidos.
+        pedem_senha: Recebe ``"<CNJ formatado> (código <código>)"`` de cada
+            processo da busca cuja página pede a senha (:func:`_pede_senha`),
+            para o aviso do lote.
+        get_links_callback: Função que extrai os links da busca já parseada;
+            ``None`` usa :func:`links_da_busca`.
+    """
+
+    raspador: EsajCpopgScraper
+    pasta: str
+    baixar_movimentacoes: bool = True
+    pecas: _PecasPublicas | None = None
+    pedem_senha: list[str] = field(default_factory=list)
+    get_links_callback: Callable[[HtmlElement], list[str]] | None = None
+
+    @cached_property
+    def portal(self) -> _Portal:
+        return _Portal(self.raspador.session, self.raspador.BASE_URL, self.raspador.TRIBUNAL_NAME)
+
+
+class _BuscaLida(NamedTuple):
+    """A busca do CNJ já lida: a resposta, a página parseada, os links dos processos e os códigos deles."""
+
+    resposta: requests.Response
+    soup: HtmlElement
+    links: list[str]
+    codigos: list[str]
 
 
 PASTA_DOCUMENTOS = "documentos"
@@ -186,47 +228,33 @@ class _PecasPublicas:
             self.falhas.pop(chave, None)
 
 
-def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injetam sessão e extrator de links (Mock), sem raspador
-    id_cnj_list: list,
-    session: requests.Session,
-    u_base: str,
+def cpopg_download_html(
+    raspador: EsajCpopgScraper,
+    inp: InputCPOPGDownloadEsaj,
     download_path: str,
-    sleep_time: float = 0.5,
-    get_links_callback: Callable[[HtmlElement], list[str]] | None = None,
     *,
-    tribunal: str,
-    baixar_movimentacoes: bool = True,
-    download_pecas: bool = False,
-    retomada: Retomada | None = None,
-    tabela_do_processo: TabelaDoProcesso | None = None,
+    na_retomada: NaRetomada | None = None,
     pasta_pecas: str | Path | None = None,
-    intervalo: IntervaloEntrePedidos | None = None,
 ) -> dict[str, str]:
     """Baixa em HTML os processos da Consulta de Processos de Primeiro Grau (CPOPG) do eSAJ.
 
     Args:
-        id_cnj_list: Números CNJ dos processos.
-        session: Sessão ``requests.Session`` autenticada.
-        u_base: URL base do eSAJ.
+        raspador: O raspador do tribunal: dele saem a sessão, a raiz do eSAJ,
+            a sigla (nas mensagens de erro e no aviso) e a pausa, em segundos,
+            entre tentativas e o intervalo mínimo entre o fim de um processo e
+            o começo do seguinte e entre os pedidos de documento
+            (``intervalo_entre_pedidos``, que separa também as chamadas seguidas).
+        inp: A entrada validada: ``id_cnj`` (os números CNJ dos processos),
+            ``baixar_movimentacoes`` (com ``False``, não pede as movimentações)
+            e ``download_pecas`` (com ``True``, grava também o PDF de cada
+            documento público das movimentações).
         download_path: Pasta base onde os arquivos são gravados.
-        sleep_time: Pausa, em segundos, entre tentativas, e intervalo mínimo
-            entre o fim de um processo e o começo do seguinte e entre os
-            pedidos de documento.
-        get_links_callback: Função que extrai os links da busca já parseada.
-            Default ``None``, que usa :func:`links_da_busca`.
-        tribunal: Sigla do tribunal (``"TJAC"``), nas mensagens de erro e no aviso.
-        baixar_movimentacoes: Com ``False``, não pede as movimentações.
-        download_pecas: Com ``True``, grava também o PDF de cada documento público das movimentações.
-        retomada: A pasta da coleta retomável; com ela, cada processo vai para
-            a pasta como ``tabela_do_processo`` (:func:`~.falhas_processo.baixar_processos`).
-        tabela_do_processo: As tabelas de um processo, obrigatória com ``retomada``.
+        na_retomada: A pasta da coleta retomável e as tabelas de cada processo;
+            com ela, cada processo vai para a pasta (:func:`~.falhas_processo.baixar_processos`).
         pasta_pecas: Base dos PDFs de ``download_pecas``, no lugar de
-            ``download_path`` (:class:`_PecasPublicas`). Com ``retomada``, a
+            ``download_path`` (:class:`_PecasPublicas`). Com ``na_retomada``, a
             peça que falhou por motivo passageiro faz a pasta pedir o processo
             de novo.
-        intervalo: O intervalo que separa os processos e os documentos; o
-            raspador passa o da instância, que separa também as chamadas
-            seguidas. ``None``, um novo, e o primeiro processo não espera.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -238,26 +266,26 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
             ``<tribunal>Scraper.cpopg_download``. O laço e o motivo de cada falha
             são os do cposg do TJSP (:func:`~.falhas_processo.baixar_processos`).
     """
-    intervalo = intervalo or IntervaloEntrePedidos()
-    pecas = _PecasPublicas(sleep_time, intervalo, pasta=pasta_pecas) if download_pecas else None
+    pecas = (
+        _PecasPublicas(raspador.sleep_time, raspador.intervalo_entre_pedidos, pasta=pasta_pecas)
+        if inp.download_pecas else None
+    )
     pedem_senha: list[str] = []
+    lote = DownloadDoCpopg(raspador, download_path, inp.baixar_movimentacoes, pecas, pedem_senha)
+    if na_retomada is not None and pecas is not None:
+        na_retomada = na_retomada._replace(motivo_das_pecas=pecas.passageiras.get)
+    tribunal = raspador.TRIBUNAL_NAME
 
     def baixar(id_cnj: str) -> bool:
         try:
-            cpopg_download_html_single(
-                id_cnj, session, u_base, download_path, sleep_time, get_links_callback,
-                tribunal=tribunal, baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, intervalo=intervalo,
-                pedem_senha=pedem_senha,
-            )
+            cpopg_download_html_single(id_cnj, lote)
         except _ProcessoNaoEncontradoError:
             return False
         return True
 
     try:
         return baixar_processos(
-            id_cnj_list, Path(download_path, 'cpopg'), baixar, logger,
-            retomada=retomada, tabela_do_processo=tabela_do_processo,
-            motivo_das_pecas=None if pecas is None else pecas.passageiras.get,
+            inp.id_cnj, Path(download_path, 'cpopg'), baixar, logger, na_retomada=na_retomada,
         )
     finally:
         if pedem_senha:
@@ -277,20 +305,7 @@ def cpopg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
             )
 
 
-def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização injetam sessão e extrator de links (Mock), sem raspador
-    id_cnj: str,
-    session: requests.Session,
-    u_base: str,
-    download_path: str,
-    sleep_time: float = 0.5,
-    get_links_callback: Callable[[HtmlElement], list[str]] | None = None,
-    *,
-    tribunal: str,
-    baixar_movimentacoes: bool = True,
-    pecas: _PecasPublicas | None = None,
-    intervalo: IntervaloEntrePedidos | None = None,
-    pedem_senha: list[str] | None = None,
-) -> str:
+def cpopg_download_html_single(id_cnj: str, lote: DownloadDoCpopg) -> str:
     """Baixa em HTML um processo da Consulta de Processos de Primeiro Grau (CPOPG) do eSAJ.
 
     Refaz a busca só na falha passageira, como o cposg
@@ -300,51 +315,38 @@ def cpopg_download_html_single(  # noqa: PLR0913 - os testes de caracterização
 
     Args:
         id_cnj: Número CNJ do processo.
-        session: Sessão ``requests.Session`` autenticada.
-        u_base: URL base do eSAJ.
-        download_path: Pasta base onde os arquivos são gravados.
-        sleep_time: Pausa, em segundos, entre tentativas, e intervalo mínimo
-            do fim do processo anterior (``intervalo``) ao começo deste.
-        get_links_callback: Função que extrai os links da busca já parseada.
-            Default ``None``, que usa :func:`links_da_busca`.
-        tribunal: Sigla do tribunal, nas mensagens de erro.
-        baixar_movimentacoes: Com ``False``, não pede as movimentações.
-        pecas: Um ``_PecasPublicas``, quando os documentos públicos também são pedidos.
-        intervalo: O intervalo do lote; ``None``, um novo, e o processo não espera.
-        pedem_senha: Recebe ``"<CNJ formatado> (código <código>)"`` de cada
-            processo da busca cuja página pede a senha (:func:`_pede_senha`),
-            para o aviso do lote.
+        lote: O raspador, a pasta, as opções e o que o lote acumula
+            (:class:`DownloadDoCpopg`). A pausa entre tentativas, e o
+            intervalo mínimo do fim do processo anterior ao começo deste, são
+            os do raspador.
 
     Returns:
         Pasta onde os arquivos do processo foram gravados.
     """
     id_clean = clean_cnj(id_cnj)
-    pasta = Path(download_path, "cpopg", id_clean)
+    pasta = Path(lote.pasta, "cpopg", id_clean)
     path = str(pasta)
     logger.info("Salvando em %s", path)
     try:
         pasta.mkdir(parents=True, exist_ok=True)
     except OSError as erro:
         raise erro_de_gravacao(erro) from erro
-    if _ja_baixado(path, baixar_movimentacoes=baixar_movimentacoes, download_pecas=pecas is not None):
+    if _ja_baixado(path, baixar_movimentacoes=lote.baixar_movimentacoes, download_pecas=lote.pecas is not None):
         logger.info("O processo %s ja foi baixado.", id_clean)
         return path
-    extrair_links = get_links_callback or links_da_busca
-    portal = _Portal(session, u_base, tribunal)
+    extrair_links = lote.get_links_callback or links_da_busca
+    portal = lote.portal
+    sleep_time = lote.raspador.sleep_time
     # Documentos completos de uma tentativa que falhou depois deles.
     concluidos: dict[str, str] = {}
-    senha: list[str] = [] if pedem_senha is None else pedem_senha
 
     def baixar() -> dict[str, str]:
-        busca = _buscar(session, u_base, id_clean)
+        busca = _buscar(portal.sessao, portal.url_base, id_clean)
         doc = parse_html(busca.text)
         links, codigos_processo = _ler_busca(portal, doc, busca, id_clean, extrair_links)
-        return _baixar_documentos(
-            portal, busca, doc, links, codigos_processo, path, id_clean,
-            baixar_movimentacoes=baixar_movimentacoes, pecas=pecas, concluidos=concluidos, pedem_senha=senha,
-        )
+        return _baixar_documentos(lote, _BuscaLida(busca, doc, links, codigos_processo), path, id_clean, concluidos)
 
-    with (intervalo or IntervaloEntrePedidos()).pedido(sleep_time):
+    with lote.raspador.intervalo_entre_pedidos.pedido(sleep_time):
         documentos = com_novas_tentativas(baixar, id_clean, sleep_time, logger)
     _gravar_documentos(documentos, path, id_clean)
     return path
@@ -433,26 +435,19 @@ def _ja_baixado(path: str, *, baixar_movimentacoes: bool, download_pecas: bool) 
     )
 
 
-def _baixar_documentos(  # noqa: PLR0913 - a busca lida, o portal, a pasta e o estado da tentativa
-    portal: _Portal,
-    resposta: requests.Response,
-    soup: HtmlElement,
-    links: list[str],
-    codigos_processo: list[str],
+def _baixar_documentos(
+    lote: DownloadDoCpopg,
+    busca: _BuscaLida,
     caminho: str,
     id_limpo: str,
-    *,
-    baixar_movimentacoes: bool,
-    pecas: _PecasPublicas | None,
     concluidos: dict[str, str],
-    pedem_senha: list[str],
 ) -> dict[str, str]:
     """``{código: html}`` da busca que abriu o processo ou de cada ``show.do`` listado.
 
     Cada documento completo (com as movimentações e, com ``pecas``, os PDFs)
     entra em ``concluidos``, que sobrevive à tentativa: o documento que já
     está lá não é pedido de novo, nem o processo que pede a senha, que entra
-    em ``pedem_senha`` (``"<CNJ formatado> (código <código>)"``), também
+    em ``lote.pedem_senha`` (``"<CNJ formatado> (código <código>)"``), também
     persistente. Os documentos ficam em memória até o último ser baixado;
     quem chama os grava com :func:`_gravar_documentos`.
 
@@ -463,10 +458,12 @@ def _baixar_documentos(  # noqa: PLR0913 - a busca lida, o portal, a pasta e o e
     """
     # Uma lista com um único processo (e o colapso "Incidentes e recursos")
     # não é a página dele: o show.do ainda precisa ser pedido.
+    resposta, soup, links, codigos_processo = busca
+    portal = lote.portal
     busca_e_o_processo = len(links) == 1 and listagem_de_processos(soup) is None
     for link, codigo in zip(links, codigos_processo, strict=True):
         rotulo = f"{format_cnj(id_limpo)} (código {codigo})"
-        if codigo in concluidos or rotulo in pedem_senha:
+        if codigo in concluidos or rotulo in lote.pedem_senha:
             continue
         if busca_e_o_processo:
             html = exigir_pagina(resposta.text, portal.pagina_do_processo, url=resposta.url)
@@ -474,13 +471,11 @@ def _baixar_documentos(  # noqa: PLR0913 - a busca lida, o portal, a pasta e o e
             html = _show_do(portal, urljoin(portal.url_base, link), id_limpo, codigo)
         if _pede_senha(html):
             logger.info("Processo %s, código %s: a consulta pública pede a senha do processo.", id_limpo, codigo)
-            pedem_senha.append(rotulo)
+            lote.pedem_senha.append(rotulo)
             continue
         # As movimentações de cada documento saem logo depois do show.do
         # dele, enquanto a sessão está nesse processo.
-        concluidos[codigo] = _completar_documento(
-            portal, html, codigo, caminho, id_limpo, baixar_movimentacoes=baixar_movimentacoes, pecas=pecas,
-        )
+        concluidos[codigo] = _completar_documento(lote, html, codigo, caminho, id_limpo)
     documentos = {codigo: concluidos[codigo] for codigo in codigos_processo if codigo in concluidos}
     if not documentos:
         raise _ProcessoNaoEncontradoError(id_limpo)
@@ -523,23 +518,15 @@ def _gravar_documentos(documentos: dict[str, str], caminho: str, id_limpo: str) 
     gravar_textos(destinos)
 
 
-def _completar_documento(  # noqa: PLR0913 - portal e pasta do processo e as opções do download
-    portal: _Portal,
-    html: str,
-    codigo_processo: str,
-    caminho: str,
-    id_limpo: str,
-    *,
-    baixar_movimentacoes: bool,
-    pecas: _PecasPublicas | None,
-) -> str:
+def _completar_documento(lote: DownloadDoCpopg, html: str, codigo_processo: str, caminho: str, id_limpo: str) -> str:
     """Movimentações do documento e, com ``pecas``, os PDFs delas, antes do show.do seguinte.
 
     Os PDFs saem na sessão que acabou de listar as movimentações: ver :class:`_PecasPublicas`.
     """
-    html = _incluir_movimentacoes(portal, html, codigo_processo, baixar_movimentacoes=baixar_movimentacoes)
-    if pecas is not None:
-        pecas.baixar(html, portal.sessao, portal.url_base, caminho, id_limpo)
+    portal = lote.portal
+    html = _incluir_movimentacoes(portal, html, codigo_processo, baixar_movimentacoes=lote.baixar_movimentacoes)
+    if lote.pecas is not None:
+        lote.pecas.baixar(html, portal.sessao, portal.url_base, caminho, id_limpo)
     return html
 
 

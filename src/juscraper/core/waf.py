@@ -60,14 +60,13 @@ class _DesafioWAF(Exception):
     """Sinal interno do gancho de :func:`requisitar_com_renovacao`."""
 
 
-def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, mais renovar e tribunal
+def requisitar_com_renovacao(
     enviar: Callable[..., requests.Response],
     method: str,
     url: str,
     *,
     renovar: Callable[[], None],
     tribunal: str,
-    on_response: Callable[[requests.Response], None] | None = None,
     **kwargs: Any,
 ) -> requests.Response:
     """Faz a requisicao e, se o WAF desafiar, renova o cookie uma vez e a repete.
@@ -85,9 +84,9 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
         url: Endereco pedido, tambem citado em :class:`WafChallengeError`.
         renovar: Obtem o cookie ``aws-waf-token`` e o grava na sessao do raspador.
         tribunal: Sigla usada em :class:`WafChallengeError`.
-        on_response: Gancho do proprio raspador, chamado depois da conferencia
-            do desafio em cada resposta. Default ``None``.
-        **kwargs: Repassados a ``enviar``.
+        **kwargs: Repassados a ``enviar``. O ``on_response`` e o gancho do
+            proprio raspador, chamado depois da conferencia do desafio em cada
+            resposta; sem ele, so o desafio e conferido.
 
     Returns:
         A resposta da primeira requisicao sem desafio.
@@ -102,6 +101,7 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
         Exception: A outra falha de ``renovar`` que a matriz de falhas manda
             propagar (``destino_da_falha``), como veio.
     """
+    on_response: Callable[[requests.Response], None] | None = kwargs.pop("on_response", None)
 
     def gancho(resp: requests.Response) -> None:
         if eh_desafio_waf(resp):
