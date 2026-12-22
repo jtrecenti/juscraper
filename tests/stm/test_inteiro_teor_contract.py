@@ -20,11 +20,8 @@ from juscraper.core.failures import (
 )
 from juscraper.courts.stm.inteiro_teor import EnderecoInvalidoError, InteiroTeorIndisponivelError, url_corrigida
 from tests._helpers import load_sample_bytes, relogio_do_intervalo
+from tests.stm._inteiro_teor_contract import PDF, URL_EPROC, UUID, _cjsg, _pdf
 
-PDF = b"%PDF-1.4\n%\xc7\xec\x8f\xa2\n1 0 obj\nendobj\n%%EOF\n"
-UUID = "cbb3c68a2a6c472eef9576d05988cef88459cc90295cd7a818e1b04802c93d21"
-# Os formatos da coluna ``url_inteiro_teor`` do cjsg.
-URL_EPROC = f"https://eproc2g.stm.jus.br/eproc_2g_prod/externo_controlador.php?acao=visualizar_acordao&uuid={UUID}"
 URL_WWW2 = "https://www2.stm.jus.br/pesquisa/acordao/2015/50/10022722/10022722.pdf"
 # Um dos 45 endereços que o portal publicou sem a barra entre a pasta e o arquivo (404 em 06/12/2026).
 URL_SEM_BARRA = "https://www2.stm.jus.br/pesquisa/acordao/2005/510/01.000014501.0000145.pdf"
@@ -37,10 +34,6 @@ def _arquivos(pasta: Path) -> list[Path]:
 
 def _stm(**kwargs):
     return jus.scraper("stm", sleep_time=0, **kwargs)
-
-
-def _pdf(url: str) -> None:
-    responses.add(responses.GET, url, body=PDF, content_type="application/pdf")
 
 
 def _no_destino(pasta: Path, conteudo: bytes, nome: str = f"{UUID}.pdf") -> Path:
@@ -191,10 +184,6 @@ def test_bloqueio_do_waf_levanta_e_nao_grava(tmp_path):
         _stm().baixar_inteiro_teor(URL_WWW2, diretorio=str(tmp_path))
 
     assert _arquivos(tmp_path) == []
-
-
-def _cjsg(*urls: object) -> pd.DataFrame:
-    return pd.DataFrame({"processo": [f"p{i}" for i in range(len(urls))], "url_inteiro_teor": list(urls)})
 
 
 @responses.activate

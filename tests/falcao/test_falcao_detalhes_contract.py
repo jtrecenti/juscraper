@@ -16,8 +16,8 @@ from juscraper.aggregators.falcao.client import FalcaoScraper
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import PaginaInesperadaError
 from tests._helpers import assert_unknown_kwarg_raises, timeout_enviado
-from tests.falcao.test_falcao_contract import _ENVELOPE_DE_ERRO, _register, _sample
-from tests.falcao.test_falcao_divisao_contract import _JANELA, _metades, _registrar, reduzir_tetos
+from tests.falcao._falcao_contract import _ENVELOPE_DE_ERRO, _register, _sample
+from tests.falcao._falcao_divisao_contract import _JANELA, _metades, _registrar, reduzir_tetos
 
 _MENOS_RECENTE = {"ordenacao": "menos_recente"}
 

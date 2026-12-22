@@ -19,42 +19,22 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single
 from juscraper.courts._esaj.pasta import documentos_vinculados, parse_parametros_pasta
+from tests._esaj._cpopg_familia_contract import _HTML, CNJS, base_url, registrar_busca
 from tests._helpers import (
     PDF_FALSO,
     caminho_do_sample,
     chamadas_para,
-    classe_da_sigla,
     load_sample,
     load_sample_bytes,
     params_enviados,
     rotas_enviadas,
 )
-from tests.fixtures.capture import tjac, tjal, tjam, tjce
-from tests.fixtures.capture._esaj_cpopg import cnj_ficticio, parametros_da_busca
+from tests.fixtures.capture._esaj_cpopg import cnj_ficticio
 
-CNJS = {modulo.__name__.rsplit(".", 1)[1]: modulo.CPOPG_CNJ for modulo in (tjac, tjal, tjam, tjce)}
 TRIBUNAIS = pytest.mark.parametrize("sigla", sorted(CNJS))
 ROTA_DOCUMENTO = "abrirDocumentoVinculadoMovimentacao.do"
-_HTML = "text/html;charset=UTF-8"
-
-
-def base_url(sigla: str) -> str:
-    classe: type[EsajSearchScraper] = classe_da_sigla(sigla)
-    return classe.BASE_URL
-
-
-def registrar_busca(sigla: str, cnj: str, sample: str = "cpopg/search.html") -> None:
-    """``search.do`` de ``cnj`` respondendo com ``sample``, com os parâmetros que o raspador manda."""
-    responses.add(
-        responses.GET,
-        f"{base_url(sigla)}cpopg/search.do",
-        body=load_sample_bytes(sigla, sample),
-        content_type=_HTML,
-        match=[query_param_matcher(parametros_da_busca(cnj))],
-    )
 
 
 def publicos(sigla: str) -> list[str]:

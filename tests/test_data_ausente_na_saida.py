@@ -9,7 +9,7 @@ real.
   dele, e o parser o entrega vazio. Antes da regra, as colunas traziam o
   marcador (``"30/12/1899"``, ``date(1, 1, 1)``) e o teste reprovava.
 - :func:`test_nenhum_sample_entrega_data_marcador`: guarda. O parser de todo
-  endpoint de :data:`tests.schemas.test_output_columns.LEITURAS` roda sobre
+  endpoint de :data:`tests.schemas._output_columns.LEITURAS` roda sobre
   todos os samples, e nenhuma célula, em qualquer coluna, é uma das datas de
   :data:`MARCADORES`. Sample novo com o marcador num tribunal sem a regra
   reprova: medir ao vivo e aplicar ``esvaziar_data_ausente`` no parser, ou,
@@ -36,8 +36,8 @@ import pytest
 from juscraper.core.parse_utils import ler_data_br
 from juscraper.courts.tjrn.parse import cjsg_parse_manager as cjsg_tjrn
 from tests._helpers import load_sample
-from tests.schemas.test_output_columns import CASOS as LEITURAS_DE_SAMPLES
-from tests.schemas.test_output_columns import LEITURAS, _pasta, resultados_lidos
+from tests.schemas._output_columns import CASOS as LEITURAS_DE_SAMPLES
+from tests.schemas._output_columns import LEITURAS, _pasta, resultados_lidos
 
 #: Os "zeros" de data conhecidos. 31/12/1969 é a época Unix lida no fuso de Brasília.
 MARCADORES = frozenset({date(1970, 1, 1), date(1969, 12, 31), date(1899, 12, 30), date(1900, 1, 1), date(1, 1, 1)})

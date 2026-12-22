@@ -4,7 +4,7 @@ Quem cruza tabelas pelo número do processo perde linhas sem erro quando um
 tribunal entrega o número fora do formato CNJ (``0000000-00.0000.0.00.0000``):
 só os dígitos (TJRS, até #1145), o CNJ junto com o número antigo (TJES
 ``legado``) ou nada, quando o parser não acha o número (TJPI). Aqui, os samples
-de todo ``cjsg`` e ``cjpg`` de :data:`~tests.schemas.test_output_columns.LEITURAS`
+de todo ``cjsg`` e ``cjpg`` de :data:`~tests.schemas._output_columns.LEITURAS`
 passam pelo parser público, e a coluna do número (``processo``; no ``cjpg`` do
 eSAJ, ``id_processo``) tem de estar no formato CNJ em toda linha.
 
@@ -25,7 +25,7 @@ import pandas as pd
 import pytest
 
 from juscraper.utils.cnj import CNJ_FORMATADO_RE
-from tests.schemas.test_output_columns import LEITURAS, resultados_lidos
+from tests.schemas._output_columns import LEITURAS, resultados_lidos
 
 #: A coluna do número do processo, na ordem em que é procurada.
 COLUNAS_DO_NUMERO = ("processo", "id_processo")

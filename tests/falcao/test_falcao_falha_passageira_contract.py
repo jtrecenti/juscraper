@@ -23,8 +23,8 @@ from juscraper.aggregators.falcao import BuscaRecusadaPeloBackendError, FalhaPas
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.aggregators.falcao.schemas import ORDENACOES
 from tests._helpers import load_sample, urls_enviadas
-from tests.falcao.test_falcao_contract import _register, _sample
-from tests.falcao.test_falcao_divisao_contract import _JANELA, _metades, _registrar, reduzir_tetos
+from tests.falcao._falcao_contract import _register, _sample
+from tests.falcao._falcao_divisao_contract import _JANELA, _metades, _registrar, reduzir_tetos
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 

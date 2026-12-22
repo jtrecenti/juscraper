@@ -25,50 +25,51 @@ import responses
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.courts.tjmg import download as tjmg_download
+from juscraper.courts.trf1.client import APLICACAO_2G as TRF1_APLICACAO_2G
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.tse.download import INTEIRO_TEOR_URL
+from tests import _contrato_paginas_explicitas as portais
 from tests import _pje_api
-from tests import test_contrato_paginas_explicitas as portais
+from tests._esaj._cpopg_familia_contract import CNJS as CNJ_DO_CPOPG
+from tests._esaj._cpopg_familia_contract import registrar_busca as esaj_registrar_busca
 from tests._esaj._portal_cjpg import PortalFalso as PortalCjpgEsaj
 from tests._esaj.cjsg import add_get as esaj_add_get
 from tests._esaj.cjsg import add_post as esaj_add_post
-from tests._esaj.test_cpopg_familia_contract import CNJS as CNJ_DO_CPOPG
-from tests._esaj.test_cpopg_familia_contract import registrar_busca as esaj_registrar_busca
 from tests._helpers import PDF_FALSO, corpo_da_pagina, load_sample, load_sample_bytes, registrar_rota_acordao
-from tests.datajud.test_listar_processos_retomada_contract import CNJ_TJMG, CNJ_TJSP
-from tests.datajud.test_listar_processos_retomada_contract import TAMANHO as DATAJUD_TAMANHO
-from tests.datajud.test_listar_processos_retomada_contract import _Indice as _IndiceDataJud
-from tests.jusbr import test_retomada_contract as jusbr
-from tests.pdpj import test_pdpj_retomada_contract as pdpj
+from tests.datajud._listar_processos_retomada_contract import CNJ_TJMG, CNJ_TJSP
+from tests.datajud._listar_processos_retomada_contract import TAMANHO as DATAJUD_TAMANHO
+from tests.datajud._listar_processos_retomada_contract import _Indice as _IndiceDataJud
+from tests.jusbr import _retomada_contract as jusbr
+from tests.pdpj import _pdpj_retomada_contract as pdpj
 from tests.pdpj._raspador import METODOS_DE_LISTA
 from tests.schemas._registro import INPUT_SCHEMAS, resolve
-from tests.stm import test_inteiro_teor_contract as stm_inteiro_teor
-from tests.stm import test_modais_contract as stm_modais
-from tests.stm import test_movimentacoes_contract as stm_movs
-from tests.stm import test_processos_contract as stm_processos
-from tests.stm import test_sessoes_contract as stm_sessoes
-from tests.tjac.test_acordao_contract import CNJ as TJAC_PROCESSO
-from tests.tjal.test_acordao_contract import APELACAO as TJAL_PROCESSO
-from tests.tjal.test_acordao_contract import JULGAMENTO as TJAL_JULGAMENTO
-from tests.tjam.test_acordao_contract import APELACAO as TJAM_PROCESSO
-from tests.tjam.test_acordao_contract import JULGAMENTO as TJAM_JULGAMENTO
+from tests.stm import _inteiro_teor_contract as stm_inteiro_teor
+from tests.stm import _modais_contract as stm_modais
+from tests.stm import _movimentacoes_contract as stm_movs
+from tests.stm import _processos_contract as stm_processos
+from tests.stm import _sessoes_contract as stm_sessoes
+from tests.tjac._acordao_contract import CNJ as TJAC_PROCESSO
+from tests.tjal._acordao_contract import APELACAO as TJAL_PROCESSO
+from tests.tjal._acordao_contract import JULGAMENTO as TJAL_JULGAMENTO
+from tests.tjam._acordao_contract import APELACAO as TJAM_PROCESSO
+from tests.tjam._acordao_contract import JULGAMENTO as TJAM_JULGAMENTO
+from tests.tjmg._cjsg_auto_chunk_contract import HOJE, TETO
+from tests.tjmg._cjsg_auto_chunk_contract import _Portal as _PortalTJMG
 from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
 from tests.tjmg._helpers import add_captcha, add_dwr, add_form
-from tests.tjmg.test_cjsg_auto_chunk_contract import HOJE, TETO
-from tests.tjmg.test_cjsg_auto_chunk_contract import _Portal as _PortalTJMG
-from tests.tjms import test_cjpg_contract as tjms_cjpg
-from tests.tjmt.test_cjsg_contract import API_URL as TJMT_API_URL
-from tests.tjpe import test_cpopg_contract as tjpe
+from tests.tjms import _cjpg_contract as tjms_cjpg
+from tests.tjmt._cjsg_contract import API_URL as TJMT_API_URL
+from tests.tjpe import _cpopg_contract as tjpe
 from tests.tjpr._helpers import add_ementa_completa as tjpr_add_ementa_completa
 from tests.tjpr._helpers import add_home as tjpr_add_home
 from tests.tjpr._helpers import add_search_page as tjpr_add_search_page
 from tests.tjrj import _cjsg as tjrj
-from tests.tjrr import test_cjsg_contract as tjrr
+from tests.tjrr import _cjsg_contract as tjrr
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
-from tests.tjsp import test_acordao_contract as tjsp_acordao
-from tests.tjsp import test_sentenca_contract as tjsp_sentenca
-from tests.tjto.test_cjsg_contract import _add_post as tjto_add_post
-from tests.trf1 import test_cposg_contract as trf1_cposg
+from tests.tjsp import _acordao_contract as tjsp_acordao
+from tests.tjsp import _sentenca_contract as tjsp_sentenca
+from tests.tjto._cjsg_contract import _add_post as tjto_add_post
+from tests.trf1 import _cposg_contract as trf1_cposg
 from tests.trf3 import _api as trf3_api
 from tests.trf3._cjsg_mock import add_page as trf3_add_page
 from tests.trf3._cjsg_mock import add_search as trf3_add_search
@@ -82,7 +83,7 @@ Chamada = Callable[[Path], Any]
 def _trf3(mocker) -> Chamada:
     """Como ``tests/trf3/conftest.py``: o ``cjsg`` não monta o adapter de TLS e o ``responses`` intercepta."""
     mocker.patch("juscraper.courts.trf3.cjsg_download.montar_tls_navegador", return_value=None)
-    from tests.trf3.test_cjsg_contract import SEMESTRE, _semestre  # noqa: PLC0415 - o módulo importa o conftest do TRF3
+    from tests.trf3._cjsg_contract import SEMESTRE, _semestre  # noqa: PLC0415 - o módulo importa o conftest do TRF3
 
     trf3_add_search(_semestre("medicamento"), "results_normal_page_01.html")
     trf3_add_page(2, "results_normal_page_02.html")
@@ -257,7 +258,7 @@ def _stm_baixar_inteiros_teores(_mocker) -> Chamada:
 
 def _trf1_cposg(_mocker) -> Chamada:
     """O ``cposg`` do TRF1: a API do 2º grau (a TLS de navegador fica desligada nos testes offline)."""
-    _pje_api.registrar_processo(trf1_cposg.APLICACAO_2G, trf1_cposg.SAMPLES, "normal")
+    _pje_api.registrar_processo(TRF1_APLICACAO_2G, trf1_cposg.SAMPLES, "normal")
     return lambda pasta: jus.scraper("trf1", sleep_time=0).cposg([trf1_cposg.CNJ_APELACAO], retomada=pasta)
 
 

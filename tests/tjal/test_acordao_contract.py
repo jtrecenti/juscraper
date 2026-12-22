@@ -37,14 +37,13 @@ from tests._helpers import (
     registrar_rotas_acordao_por_numero,
     url_enviada,
 )
+from tests.tjal._acordao_contract import APELACAO, JULGAMENTO
 
 BASE = "https://www2.tjal.jus.br/"
 CPOSG = "cposg5/"
-APELACAO = "0724125-83.2025.8.02.0001"
 EMBARGOS = "0741201-23.2025.8.02.0001"
 COM_SENHA = "0001339-08.2008.8.02.0058"
 SEM_INFORMACOES = "0700000-00.2026.8.02.0001"
-JULGAMENTO = "23/09/2026"
 
 
 @pytest.fixture

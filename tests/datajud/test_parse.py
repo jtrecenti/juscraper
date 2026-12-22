@@ -5,6 +5,7 @@ import pytest
 
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
 from tests._helpers import load_sample
+from tests.datajud._parse import MOVIMENTO
 
 
 def _single_page() -> dict:
@@ -66,15 +67,6 @@ def test_cada_hit_vira_uma_linha_com_o_source_como_veio():
     df = parse_datajud_api_response(resposta)
 
     assert df.to_dict("records") == [hit["_source"] for hit in resposta["hits"]["hits"]]
-
-
-# Formato do item de ``movimentos`` da API pública do DataJud (código e nome TPU, data e complementos).
-MOVIMENTO = {
-    "codigo": 26,
-    "nome": "Distribuição",
-    "dataHora": "2017-03-02T10:52:26.000Z",
-    "complementosTabelados": [{"codigo": 2, "valor": 1, "nome": "sorteio", "descricao": "tipo_de_distribuicao"}],
-}
 
 
 def _com_movimentos() -> dict:

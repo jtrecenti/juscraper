@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
-from tests.tjsp.test_cjsg_auto_chunk_contract import _patch_pipeline
+from tests.tjsp._cjsg_auto_chunk_contract import _patch_pipeline
 
 
 def test_auto_chunk_mantem_as_decisoes_do_mesmo_processo_em_janelas_diferentes(tmp_path, mocker):

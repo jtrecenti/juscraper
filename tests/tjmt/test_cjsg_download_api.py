@@ -20,7 +20,7 @@ from juscraper.courts.tjmt.download import (
 )
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 from tests._helpers import urls_enviadas
-from tests.tjmt.test_cjsg_contract import API_URL
+from tests.tjmt._cjsg_contract import API_URL
 
 
 def _inp(pesquisa: str, **campos: Any) -> InputCJSGTJMT:

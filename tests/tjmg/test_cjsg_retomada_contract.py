@@ -20,7 +20,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjmg import download
 from juscraper.courts.tjmg.client import TJMGScraper
-from tests.tjmg import test_cjsg_auto_chunk_contract as auto_chunk
+from tests.tjmg import _cjsg_auto_chunk_contract as auto_chunk
 from tests.tjmg._helpers import SEARCH_URL
 
 pytestmark = [

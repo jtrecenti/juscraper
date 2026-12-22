@@ -10,7 +10,7 @@ import juscraper as jus
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
-from tests.tjes.test_cjsg_contract import BASE, _add_page, _params
+from tests.tjes._cjsg_contract import BASE, _add_page, _params
 
 CJPG_MIN_COLUMNS = {"processo", "ementa", "relator", "orgao_julgador", "classe", "assunto", "dt_juntada"}
 

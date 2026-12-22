@@ -12,7 +12,7 @@ import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjba.download import RELATORES_QUERY
 from tests._helpers import corpo_json_enviado, load_sample
-from tests.tjba.test_cjsg_contract import BASE, _payload
+from tests.tjba._cjsg_contract import BASE, _payload
 
 
 def _add_relatores(body: str | None = None) -> None:

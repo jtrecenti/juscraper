@@ -31,6 +31,7 @@ from tests._helpers import (
     leituras_do_corpo,
     load_sample_bytes,
 )
+from tests.trf3._cjsg_contract import SEMESTRE, _semestre
 from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, add_page, add_search, sample
 
 CJSG_MIN_COLUMNS = {
@@ -38,15 +39,6 @@ CJSG_MIN_COLUMNS = {
     "data_julgamento", "data_publicacao", "meio_publicacao", "ementa",
     "base", "url_inteiro_teor", "inteiro_teor",
 }
-SEMESTRE = {"data_julgamento_inicio": "2026-01-01", "data_julgamento_fim": "2026-06-30"}
-
-
-def _semestre(pesquisa: str, base: str = "acordaos") -> dict[str, str]:
-    """POST body for ``SEMESTRE``: julgamento between 01/01/2026 and 30/06/2026."""
-    filtros = InputCJSGTRF3.model_validate({
-        "pesquisa": pesquisa, "base": base, "data_julgamento_inicio": "01/01/2026", "data_julgamento_fim": "30/06/2026",
-    })
-    return build_cjsg_payload(filtros)
 
 
 def _numero(numero_processo: str) -> dict[str, str]:

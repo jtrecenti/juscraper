@@ -26,9 +26,8 @@ from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjpr.download import VISUALIZAR_URL, build_cjsg_form_body
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import chamadas_para, load_sample, query_param_subset_matcher, trocar, url_enviada
+from tests.tjpr._cjsg_contract import CJSG_MIN_COLUMNS
 from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home, add_search_page
-
-CJSG_MIN_COLUMNS = {"processo", "orgao_julgador", "relator", "data_julgamento", "ementa"}
 
 
 @responses.activate

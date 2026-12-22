@@ -28,7 +28,7 @@ from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
 from juscraper.courts.stm.movimentacoes_download import MODAL_URL as MODAL_DAS_MOVIMENTACOES_URL
 from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo, nos_da_arvore
 from tests._helpers import avisos_de_falha, queda_do_keep_alive
-from tests.schemas.test_output_columns import LEITURAS, resultados_lidos
+from tests.schemas._output_columns import LEITURAS, resultados_lidos
 
 _PACOTE_STM = "courts/stm/"
 

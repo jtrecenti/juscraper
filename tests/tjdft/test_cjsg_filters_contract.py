@@ -8,7 +8,7 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.courts.tjdft.schemas import InputCJSGTJDFT
 from tests._helpers import load_sample
-from tests.tjdft.test_cjsg_contract import BASE, _add_page, _payload
+from tests.tjdft._cjsg_contract import BASE, _add_page, _payload
 
 
 @responses.activate

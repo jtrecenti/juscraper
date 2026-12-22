@@ -25,6 +25,8 @@ from juscraper.courts.tjpa.schemas import ORIGENS, TIPOS, InputCJSGTJPA
 from juscraper.schemas import TamanhoPagina
 from juscraper.utils.opcoes import PELO_NOME_DA_OPCAO
 from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
+from tests._docs_readme_index import ancora
+from tests.schemas._filtros_docs import filtros
 from tests.schemas._registro import (
     INPUT_SCHEMAS,
     OUTPUT_SCHEMAS,
@@ -34,8 +36,6 @@ from tests.schemas._registro import (
     schemas_definidos,
     schemas_mapeados,
 )
-from tests.schemas.test_docstring_parity import filtros  # o gerador da página, carregado uma vez só
-from tests.test_docs_readme_index import ancora
 
 #: O limite escrito à mão no começo de uma frase da descrição: "De 1 a 250", "Mínimo 1", "máximo 10.000".
 #: No meio da frase, "de N a M" é dado do acervo, como os anos dos Tribunais de Alçada do TJRJ.

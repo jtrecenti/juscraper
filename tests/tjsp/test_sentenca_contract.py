@@ -7,7 +7,6 @@ redireciona (302) para a pasta gravada em
 ``parametros`` dela.
 """
 
-import json
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
@@ -21,50 +20,15 @@ from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
 from juscraper.courts._esaj.acordao import EntradaInvalidaError
 from juscraper.courts._esaj.cjpg_parse import _codigos_inteiro_teor, cjpg_parse_single
-from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, parse_parametros_pasta
-from tests._helpers import (
-    PDF_FALSO,
-    caminho_do_sample,
-    chamadas_para,
-    load_sample,
-    load_sample_bytes,
-    relogio_do_intervalo,
-    url_enviada,
-)
-
-ESAJ = "https://esaj.tjsp.jus.br"
-CD_PROCESSO, CD_FORO, CD_DOCUMENTO = "3I0006RUY0000", "126", "167379827"
-_PASTA = json.loads(load_sample("tjsp", "documentos/redirecionamentos.json"))[f"sentenca_{CD_DOCUMENTO}"]
+from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
+from tests._helpers import PDF_FALSO, caminho_do_sample, chamadas_para, relogio_do_intervalo, url_enviada
+from tests.tjsp._sentenca_contract import CD_DOCUMENTO, CD_FORO, CD_PROCESSO, ESAJ, _registrar_sentenca
 
 
 def _cjpg():
     """A tabela como ``cjpg()`` a devolve: o embrulho público troca o ausente por ``None``."""
     return _texto_ausente_como_none(
         cjpg_parse_single(caminho_do_sample("tjsp", "cjpg/results_normal_page_01.html"))
-    )
-
-
-def _registrar_sentenca(cd_documento=CD_DOCUMENTO, pdf=PDF_FALSO):
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cjpg/obterArquivo.do",
-        status=302,
-        headers={"Location": _PASTA},
-        match=[query_param_matcher({"cdDocumento": cd_documento}, strict_match=False)],
-    )
-    responses.add(
-        responses.GET,
-        _PASTA.split("?")[0],
-        body=load_sample_bytes("tjsp", f"documentos/pasta_{CD_DOCUMENTO}.html"),
-        content_type="text/html;charset=UTF-8",
-        match=[query_param_matcher(dict(parse_qsl(urlsplit(_PASTA).query, keep_blank_values=True)))],
-    )
-    parametros = parse_parametros_pasta(load_sample("tjsp", f"documentos/pasta_{CD_DOCUMENTO}.html"))
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/pastadigital/getPDF.do",
-        body=pdf,
-        match=[query_param_matcher(dict(parse_qsl(parametros, keep_blank_values=True)))],
     )
 
 

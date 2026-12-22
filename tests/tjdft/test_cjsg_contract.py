@@ -14,46 +14,10 @@ from juscraper.courts.tjdft.parse import cjsg_parse
 from juscraper.courts.tjdft.schemas import OutputCJSGTJDFT
 from tests._helpers import corpo_json_enviado, load_sample
 from tests.fixtures.capture.tjdft import DATA_PUBLICACAO_COM_MONOCRATICAS
+from tests.tjdft._cjsg_contract import BASE, CJSG_MIN_COLUMNS, _add_page, _payload
 
-BASE = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
-CJSG_MIN_COLUMNS = {"processo", "ementa", "relator", "orgao_julgador", "data_julgamento", "data_publicacao"}
 # Nomes crus da API que o parser renomeia para os canônicos (refs #12).
 COLUNAS_CRUAS_RENOMEADAS = {"nomeRelator", "descricaoOrgaoJulgador", "dataJulgamento", "dataPublicacao"}
-
-
-def _payload(
-    pesquisa: str,
-    pagina: int,
-    *,
-    sinonimos: bool = True,
-    espelho: bool = True,
-    inteiro_teor: bool = False,
-    tamanho_pagina: int = 10,
-    termos_acessorios: list | None = None,
-) -> dict:
-    return {
-        "query": pesquisa,
-        "termosAcessorios": list(termos_acessorios) if termos_acessorios else [],
-        # ``pagina`` é a página 1-based de ``cjsg``; a API conta a partir de 0.
-        "pagina": pagina - 1,
-        "tamanho": tamanho_pagina,
-        "sinonimos": sinonimos,
-        "espelho": espelho,
-        "inteiroTeor": inteiro_teor,
-        "retornaInteiroTeor": False,
-        "retornaTotalizacao": True,
-    }
-
-
-def _add_page(pesquisa: str, pagina: int, sample_path: str, *, status: int = 200, **kwargs) -> None:
-    responses.add(
-        responses.POST,
-        BASE,
-        body=load_sample("tjdft", sample_path) if status == 200 else "",
-        status=status,
-        content_type="application/json",
-        match=[json_params_matcher(_payload(pesquisa, pagina, **kwargs))],
-    )
 
 
 @pytest.mark.parametrize(

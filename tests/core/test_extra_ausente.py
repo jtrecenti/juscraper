@@ -28,7 +28,7 @@ from tests._ast_do_pacote import (
     textos_dos_testes,
 )
 from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_ausente, simular_extra_quebrado
-from tests.test_extras_reais import MODULO_DO_EXTRA
+from tests._extras_reais import MODULO_DO_EXTRA
 
 ERROS_DE_IMPORT = frozenset({"ImportError", "ModuleNotFoundError"})
 ERROS_DE_EXTRA = frozenset({ExtraAusenteError.__name__, TxtcaptchaAusenteError.__name__})

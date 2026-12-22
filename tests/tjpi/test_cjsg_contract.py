@@ -17,19 +17,7 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpi.download import BASE_URL, _contagem, build_cjsg_params
 from juscraper.courts.tjpi.schemas import InputCJSGTJPI
 from tests._helpers import load_sample, trocar, trocar_todas
-
-CJSG_MIN_COLUMNS = {"processo", "tipo", "classe", "assunto", "data_publicacao", "ementa"}
-
-
-def _add_page(pesquisa: str, pagina: int, sample_path: str) -> None:
-    responses.add(
-        responses.GET,
-        BASE_URL,
-        body=load_sample("tjpi", sample_path),
-        status=200,
-        content_type="text/html; charset=utf-8",
-        match=[query_param_matcher(build_cjsg_params(InputCJSGTJPI(pesquisa=pesquisa), page=pagina))],
-    )
+from tests.tjpi._cjsg_contract import CJSG_MIN_COLUMNS, _add_page
 
 
 @responses.activate

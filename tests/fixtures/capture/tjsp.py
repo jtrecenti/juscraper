@@ -56,7 +56,7 @@ from juscraper.courts.tjsp.eproc.busca import URL as EPROC_URL
 from juscraper.courts.tjsp.eproc.coleta import ColetaNoEproc
 from juscraper.courts.tjsp.eproc.parse import ler_pagina as ler_pagina_do_eproc
 from juscraper.courts.tjsp.eproc.parse import ler_tabela as ler_tabela_do_eproc
-from tests.tjsp.test_arvore_contract import NO_ESPERADO
+from tests.tjsp._arvore_contract import NO_ESPERADO
 
 from ._esaj_cpopg import capture_cpopg_partes, com_reu_preso
 from ._pseudonimizar import TEXTO_OMITIDO, lote_pseudonimizado, zerar_documentos

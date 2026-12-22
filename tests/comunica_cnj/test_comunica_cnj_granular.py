@@ -33,8 +33,8 @@ from tests._helpers import (
     relogio_do_intervalo,
     timeout_enviado,
 )
-from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_corpo
-from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_page as _add_sample
+from tests.comunica_cnj._listar_comunicacoes_contract import _add_corpo
+from tests.comunica_cnj._listar_comunicacoes_contract import _add_page as _add_sample
 
 
 def _sample(nome: str) -> dict:

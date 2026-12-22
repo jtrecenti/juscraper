@@ -7,8 +7,7 @@ TJSP e de um eSAJ-puro) para nao baixar os 3-5 MB de assuntos/varas. Refs #228.
 import pytest
 
 import juscraper as jus
-
-ARVORE_COLUNAS = {"id", "nome", "id_pai", "nivel", "selecionavel", "caminho"}
+from tests.tjsp._arvore_integration import ARVORE_COLUNAS
 
 
 @pytest.mark.integration
