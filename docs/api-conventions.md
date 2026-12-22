@@ -407,10 +407,10 @@ usava os nomes ou os comportamentos antigos.
 ### Módulos de reexportação, `run_chunked_search` e outros nomes removidos (depois da 0.7.0)
 
 Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só
-reexportavam nomes de outro lugar. O uso público continua pelos métodos do
-raspador (`jus.scraper("tjsp").cjsg_parse(...)` e os demais). Quem importava
-os nomes direto encontra o código nos módulos abaixo, de `juscraper.courts._esaj`,
-pacote interno, que pode mudar sem aviso.
+reexportavam nomes de outro lugar e nomes sem uso no pacote. O uso público
+continua pelos métodos do raspador (`jus.scraper("tjsp").cjsg_parse(...)` e os
+demais). Quem importava os nomes direto encontra o código nos módulos abaixo;
+os de `juscraper.courts._esaj` são de pacote interno, que pode mudar sem aviso.
 
 | Caminho removido | Onde está o código |
 | --- | --- |
