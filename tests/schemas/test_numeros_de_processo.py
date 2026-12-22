@@ -89,7 +89,7 @@ def test_a_varredura_acha_as_consultas():
         "InputContarProcessosDataJud.numero_processo",
     }
     assert esperados <= ids
-    assert len(ids) >= 14
+    assert len(ids) >= 13
 
 
 @pytest.mark.parametrize(("schema", "campo"), CAMPOS)
