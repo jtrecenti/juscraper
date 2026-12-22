@@ -1408,66 +1408,6 @@ levanta <code class="docutils literal notranslate"><span class="pre">TypeError</
 </pre></div>
 </div>
 </section>
-<section id="tjsp-cpopg-cposg-method-api-removido">
-<h3>TJSP <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>/<code class="docutils literal notranslate"><span class="pre">cposg</span></code>: <code class="docutils literal notranslate"><span class="pre">method=&quot;api&quot;</span></code> removido<a class="headerlink" href="#tjsp-cpopg-cposg-method-api-removido" title="Link para este cabeçalho">¶</a></h3>
-<p>A consulta por <code class="docutils literal notranslate"><span class="pre">api.tjsp.jus.br</span></code> parou de devolver processos (ela responde
-<code class="docutils literal notranslate"><span class="pre">[]</span></code> mesmo para processos que existem). Por isso, <code class="docutils literal notranslate"><span class="pre">method=&quot;api&quot;</span></code> saiu sem
-ciclo de deprecação. Passá-lo levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> antes de qualquer
-pedido. Use <code class="docutils literal notranslate"><span class="pre">method=&quot;html&quot;</span></code>, o padrão: as páginas HTML trazem os mesmos
-dados e mais.</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes</span>
-<span class="n">tjsp</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"1000149-71.2024.8.26.0346"</span><span class="p">,</span> <span class="n">method</span><span class="o">=</span><span class="s2">"api"</span><span class="p">)</span>
-
-<span class="c1"># Depois</span>
-<span class="n">tjsp</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"1000149-71.2024.8.26.0346"</span><span class="p">)</span>
-</pre></div>
-</div>
-<p><code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code> e <code class="docutils literal notranslate"><span class="pre">cposg_parse</span></code> não leem mais os arquivos <code class="docutils literal notranslate"><span class="pre">.json</span></code> que o
-download pela API gravava.</p>
-</section>
-<section id="tjsp-cjpg-cpopg-cposg-as-falhas-ficam-no-resultado">
-<h3>TJSP <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>/<code class="docutils literal notranslate"><span class="pre">cpopg</span></code>/<code class="docutils literal notranslate"><span class="pre">cposg</span></code>: as falhas ficam no resultado<a class="headerlink" href="#tjsp-cjpg-cpopg-cposg-as-falhas-ficam-no-resultado" title="Link para este cabeçalho">¶</a></h3>
-<p>Um processo ou uma página que falha não some mais do resultado com só uma
-linha no log.</p>
-<ul class="simple">
-<li><p>No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> (tabela <code class="docutils literal notranslate"><span class="pre">basicos</span></code>) e no <code class="docutils literal notranslate"><span class="pre">cposg</span></code>, todo CNJ pedido tem uma
-linha, e a coluna <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> é <code class="docutils literal notranslate"><span class="pre">None</span></code> nos processos lidos.</p></li>
-<li><p>Um CNJ que não foi baixado fica com uma linha só com o número e o motivo:
-<code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> quando a consulta pública não o mostra (processo que não
-existe, ou em segredo de justiça), <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, <code class="docutils literal notranslate"><span class="pre">http_&lt;status&gt;</span></code>,
-<code class="docutils literal notranslate"><span class="pre">conexao</span></code>, <code class="docutils literal notranslate"><span class="pre">timeout</span></code> ou <code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code>.</p></li>
-<li><p>As falhas de download e de leitura vão para um único <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>, e
-<code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code>/<code class="docutils literal notranslate"><span class="pre">cposg_download</span></code> as devolvem como <code class="docutils literal notranslate"><span class="pre">{cnj:</span> <span class="pre">motivo_falha}</span></code>.</p></li>
-<li><p>O download também as registra em <code class="docutils literal notranslate"><span class="pre">falhas_download.json</span></code>, dentro da sua
-pasta <code class="docutils literal notranslate"><span class="pre">cpopg/</span></code> ou <code class="docutils literal notranslate"><span class="pre">cposg/</span></code>. Assim, <code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code>/<code class="docutils literal notranslate"><span class="pre">cposg_parse</span></code> devolvem as
-mesmas linhas de falha da chamada em uma etapa.</p></li>
-<li><p>A etapa de leitura lê a pasta <code class="docutils literal notranslate"><span class="pre">cpopg/</span></code> ou <code class="docutils literal notranslate"><span class="pre">cposg/</span></code> inteira. Já o
-<code class="docutils literal notranslate"><span class="pre">cpopg</span></code>/<code class="docutils literal notranslate"><span class="pre">cposg</span></code> em uma etapa guarda só os CNJs pedidos; assim, processos e
-falhas deixados em <code class="docutils literal notranslate"><span class="pre">download_path</span></code> por um <code class="docutils literal notranslate"><span class="pre">*_download</span></code> anterior ficam fora
-do resultado.</p></li>
-</ul>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">res</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="n">cnjs</span><span class="p">)</span>
-<span class="n">falhas</span> <span class="o">=</span> <span class="n">res</span><span class="p">[</span><span class="s2">"basicos"</span><span class="p">]</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"motivo_falha.notna()"</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>Uma página perdida do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> não tem linha que carregue o motivo. Por isso,
-uma leitura parcial levanta <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>, como na divisão automática
-do eSAJ; o DataFrame das páginas lidas fica em <code class="docutils literal notranslate"><span class="pre">.resultado</span></code>. Cada página, da
-segunda em diante, tem até cinco pedidos, e um status HTTP de erro conta
-como falha. A página que falha em todos eles se perde do mesmo jeito:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">juscraper.core.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ColetaParcialError</span>
-
-<span class="k">try</span><span class="p">:</span>
-    <span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">)</span>
-<span class="k">except</span> <span class="n">ColetaParcialError</span> <span class="k">as</span> <span class="n">erro</span><span class="p">:</span>
-    <span class="n">df</span> <span class="o">=</span> <span class="n">erro</span><span class="o">.</span><span class="n">resultado</span>
-</pre></div>
-</div>
-<p>A leitura de uma pasta de páginas do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do eSAJ já gravadas
-(<code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>) segue a mesma regra: um arquivo que não pode ser lido levanta
-<code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>, com as páginas lidas em <code class="docutils literal notranslate"><span class="pre">.resultado</span></code>, e uma pasta em
-que nenhum arquivo pode ser lido levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
-</section>
 <section id="flexibilidade-no-formato-das-datas">
 <h3>Flexibilidade no formato das datas<a class="headerlink" href="#flexibilidade-no-formato-das-datas" title="Link para este cabeçalho">¶</a></h3>
 <p>Os endpoints ligados à conversão de datas aceitam vários formatos e os
@@ -2013,10 +1953,11 @@ itens restantes sem consulta;</p></li>
 <li><p>o aviso de falhas é montado a partir da tabela lida da pasta, com menos
 detalhe do que as consultas da sessão.</p></li>
 </ul>
-<p>No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e no <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP, cada processo é baixado para uma pasta
-temporária, lido e gravado na pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> como tabelas, e não como
-arquivos HTML. O motivo de falha de cada processo vai para o índice da
-pasta, e não para <code class="docutils literal notranslate"><span class="pre">falhas_download.json</span></code>.</p>
+<p>No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do eSAJ (TJSP, TJAC, TJAL, TJAM e TJCE) e no <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP,
+cada processo é baixado para uma pasta temporária, lido e gravado na
+pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> como tabelas, e não como arquivos HTML. O motivo de
+falha de cada processo vai para o índice da pasta, e não para
+<code class="docutils literal notranslate"><span class="pre">falhas_download.json</span></code>.</p>
 <ul class="simple">
 <li><p>As tabelas do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> (<code class="docutils literal notranslate"><span class="pre">basicos</span></code>, <code class="docutils literal notranslate"><span class="pre">partes</span></code>, <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code>,
 <code class="docutils literal notranslate"><span class="pre">peticoes_diversas</span></code>, <code class="docutils literal notranslate"><span class="pre">audiencias</span></code>, <code class="docutils literal notranslate"><span class="pre">historico_classes</span></code>, <code class="docutils literal notranslate"><span class="pre">incidentes</span></code> e
@@ -2219,11 +2160,13 @@ cada documento candidato.</p></li>
 </ul>
 </section>
 </section>
-<section id="documentos-do-processo-no-primeiro-grau-tjsp">
-<h2>Documentos do processo no primeiro grau (TJSP)<a class="headerlink" href="#documentos-do-processo-no-primeiro-grau-tjsp" title="Link para este cabeçalho">¶</a></h2>
+<section id="documentos-do-processo-no-primeiro-grau-esaj">
+<h2>Documentos do processo no primeiro grau (eSAJ)<a class="headerlink" href="#documentos-do-processo-no-primeiro-grau-esaj" title="Link para este cabeçalho">¶</a></h2>
 <p>Dois métodos baixam em PDF os documentos públicos do primeiro grau, sem login
-e sem captcha. Os documentos que pedem a senha do processo ficam de fora
-(ver jtrecenti/juscraper#481).</p>
+e sem captcha: o <code class="docutils literal notranslate"><span class="pre">download_pecas</span></code> do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, no TJSP, no TJAC, no TJAL, no
+TJAM e no TJCE, e o <code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, no TJSP e no TJMS. Os
+documentos que pedem a senha do processo ficam de fora (ver
+jtrecenti/juscraper#481).</p>
 <p><strong>Documentos ligados às movimentações.</strong> <code class="docutils literal notranslate"><span class="pre">cpopg(...,</span> <span class="pre">download_pecas=True,</span> <span class="pre">diretorio=...)</span></code> baixa, na mesma sessão que lista as movimentações, o PDF de
 cada documento público ligado a uma movimentação:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
@@ -2250,8 +2193,9 @@ estão ali não são lidos nem apagados.
 do processo.</p></li>
 <li><p><strong>Custo.</strong> Dois pedidos por documento público (a página da pasta e o PDF),
 depois das páginas de movimentação do processo: o eSAJ só abre um
-documento cuja página de movimentação a sessão já carregou. A página do
-processo não é pedida de novo.</p></li>
+documento cuja página de movimentação a sessão já carregou. No TJAC, no
+TJAL, no TJAM e no TJCE, a própria página do processo já traz todas as
+movimentações. A página do processo não é pedida de novo.</p></li>
 <li><p><strong>Falhas.</strong> Um documento que falha (o eSAJ recusa o acesso, a resposta
 não é um PDF, erro de rede) não interrompe o processo: o HTML é gravado,
 o PDF falta, e um único <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> lista as falhas no fim. Um
@@ -2259,6 +2203,9 @@ o PDF falta, e um único <code class="docutils literal notranslate"><span class=
 o processo de novo só quando falta um PDF público (um arquivo vazio, ou
 que não começa com <code class="docutils literal notranslate"><span class="pre">%PDF-</span></code>, conta como faltando), e pede só os PDFs que
 faltam.</p></li>
+<li><p><strong>TJAC e TJCE.</strong> Parte dos documentos públicos responde erro 415 ao pedido
+do PDF (ver <a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">Condutas dos sistemas</span></a>), e não há
+outra rota sem login: o PDF falta, como nas outras falhas.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code> exige <code class="docutils literal notranslate"><span class="pre">baixar_movimentacoes=True</span></code>; sem isso, levanta
 <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> antes de qualquer pedido.</p></li>
 </ul>
@@ -2286,9 +2233,7 @@ assinaturas.</p>
 <p>Os caminhos são os de <code class="docutils literal notranslate"><span class="pre">tjsp_baixar_doc_movimentacao</span></code> e
 <code class="docutils literal notranslate"><span class="pre">tjsp_baixar_sentenca_cjpg</span></code> do pacote de R
 <a class="reference external" href="https://github.com/jjesusfilho/tjsp"><code class="docutils literal notranslate"><span class="pre">tjsp</span></code></a>, de José de Jesus Filho. Eles
-ficam em <code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.pasta</span></code>. O caminho das movimentações
-também responde sem login no TJAC, no TJAL, no TJAM e no TJCE, mas esses
-tribunais ainda não têm <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> no juscraper.</p>
+ficam em <code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.pasta</span></code>.</p>
 <p>O TJMS tem o mesmo <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, com os mesmos filtros e colunas, e os mesmos
 <code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>. O limite de 120 caracteres de
 <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> (<code class="docutils literal notranslate"><span class="pre">QueryTooLongError</span></code>) vale só para o TJSP, onde foi medido.
@@ -2330,15 +2275,27 @@ repetições.</p></li>
 falha, e dizem o motivo na coluna <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> quando o item foi
 lido). Isso vale para:</p>
 <ul class="simple">
-<li><p>o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> (tabela <code class="docutils literal notranslate"><span class="pre">basicos</span></code>) e o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP;</p></li>
+<li><p>o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> (tabela <code class="docutils literal notranslate"><span class="pre">basicos</span></code>) do TJSP, TJAC, TJAL, TJAM e TJCE, e o
+<code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP;</p></li>
 <li><p>o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TRF1, TRF3, TRF5, TRF6 e TJPE, e o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TRF1, TRF3 e
 TJMG;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> nos
 tribunais do eSAJ;</p></li>
 <li><p>os métodos em lote do JusBR e do PDPJ.</p></li>
 </ul>
-<p>As falhas de uma chamada vão para um único <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> no fim. O
-<code class="docutils literal notranslate"><span class="pre">contar_processos</span></code> do DataJud usa os mesmos valores na sua coluna <code class="docutils literal notranslate"><span class="pre">error</span></code>,
+<p>As falhas de uma chamada vão para um único <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> no fim:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">res</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="n">cnjs</span><span class="p">)</span>
+<span class="n">falhas</span> <span class="o">=</span> <span class="n">res</span><span class="p">[</span><span class="s2">"basicos"</span><span class="p">]</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="s2">"motivo_falha.notna()"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>No <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do eSAJ e no <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP, <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> é também o
+processo que a consulta pública não mostra (em segredo de justiça, ou que
+pede a senha), e <code class="docutils literal notranslate"><span class="pre">cpopg_download</span></code> e <code class="docutils literal notranslate"><span class="pre">cposg_download</span></code> devolvem as falhas como <code class="docutils literal notranslate"><span class="pre">{cnj:</span> <span class="pre">motivo_falha}</span></code> e as gravam em
+<code class="docutils literal notranslate"><span class="pre">falhas_download.json</span></code>, na pasta <code class="docutils literal notranslate"><span class="pre">cpopg/</span></code> ou <code class="docutils literal notranslate"><span class="pre">cposg/</span></code>; assim,
+<code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code> e <code class="docutils literal notranslate"><span class="pre">cposg_parse</span></code> devolvem as mesmas linhas de falha da chamada
+em uma etapa. O <code class="docutils literal notranslate"><span class="pre">*_parse</span></code> lê a pasta inteira, e a chamada em uma etapa
+guarda só os CNJs pedidos.</p>
+<p>O <code class="docutils literal notranslate"><span class="pre">contar_processos</span></code> do DataJud usa os mesmos valores na sua coluna <code class="docutils literal notranslate"><span class="pre">error</span></code>,
 sem o aviso; uma resposta parcial do Elasticsearch é <code class="docutils literal notranslate"><span class="pre">resposta_parcial</span></code>.</p>
 <p>Todo lote, laço de páginas e retomada segue a mesma regra para cada tipo de
 erro, qualquer que seja o método:</p>
@@ -2424,13 +2381,13 @@ continua; o traceback (o rastro do erro) fica no log.</p></li>
 <td><p>O portal recusou o captcha resolvido em todas as tentativas.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">limite_de_requisicoes</span></code></p></td>
-<td><p>O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; o eSAJ do TJSP, no <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e no <code class="docutils literal notranslate"><span class="pre">cposg</span></code>, responde “multiplas consultas simultâneas” em todas as tentativas). Espere e peça de novo as linhas que falharam.</p></td>
+<td><p>O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; o eSAJ, no <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e no <code class="docutils literal notranslate"><span class="pre">cposg</span></code>, responde “multiplas consultas simultâneas” em todas as tentativas, como medido no TJSP). Espere e peça de novo as linhas que falharam.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">resposta_parcial</span></code></p></td>
 <td><p>A fonte respondeu, mas diz que a resposta está incompleta (<code class="docutils literal notranslate"><span class="pre">contar_processos</span></code> do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code></p></td>
-<td><p>O arquivo chegou, mas a gravação no disco falhou com <code class="docutils literal notranslate"><span class="pre">OSError</span></code> (disco cheio, pasta sem permissão). Usado por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM, <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>/<code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP e os documentos de <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code> no TRF1, TRF3, TRF5 e TJPE.</p></td>
+<td><p>O arquivo chegou, mas a gravação no disco falhou com <code class="docutils literal notranslate"><span class="pre">OSError</span></code> (disco cheio, pasta sem permissão). Usado por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM, o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do eSAJ, o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP e os documentos de <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code> no TRF1, TRF3, TRF5 e TJPE.</p></td>
 </tr>
 </tbody>
 </table>
@@ -2444,8 +2401,8 @@ resultado. Em <code class="docutils literal notranslate"><span class="pre">baixa
 <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM, um
 <code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code> encerra o lote do mesmo jeito, porque um erro de disco
 tende a se repetir no arquivo seguinte: corrija a pasta e peça de novo só
-as linhas que falharam. Os métodos em lote do JusBR e do PDPJ, e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>
-e o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP, também encerram o lote nos dois motivos.</p>
+as linhas que falharam. Os métodos em lote do JusBR e do PDPJ, o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>
+do eSAJ e o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP também encerram o lote nos dois motivos.</p>
 <p>Sempre que uma linha tem <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code>, o aviso vem como
 <code class="docutils literal notranslate"><span class="pre">juscraper.core.exceptions.BloqueioAntiBotWarning</span></code>, uma subclasse de
 <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. Espere alguns minutos ou troque de rede, e peça de novo só
@@ -2513,12 +2470,20 @@ paginados dos outros tribunais (ver <a class="reference internal" href="#paginac
 <li><p><code class="docutils literal notranslate"><span class="pre">erro.resultado</span></code> tem o que foi coletado, sempre como um DataFrame das
 páginas, linhas ou janelas lidas (também quando o erro sobe de um método
 <code class="docutils literal notranslate"><span class="pre">*_download</span></code>, que devolve páginas brutas).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">erro.falhas</span></code> tem as unidades que falharam, com as suas exceções (ver o
-exemplo do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> no
-<a class="reference internal" href="#tjsp-cjpg-cpopg-cposg-as-falhas-ficam-no-resultado">guia de migração</a>,
-acima).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">erro.falhas</span></code> tem as unidades que falharam, com as suas exceções.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">erro.__cause__</span></code> é a exceção da primeira falha.</p></li>
 </ul>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">juscraper.core.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ColetaParcialError</span>
+
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">)</span>
+<span class="k">except</span> <span class="n">ColetaParcialError</span> <span class="k">as</span> <span class="n">erro</span><span class="p">:</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">erro</span><span class="o">.</span><span class="n">resultado</span>
+</pre></div>
+</div>
+<p>O <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code> do eSAJ segue a mesma regra numa pasta de páginas já
+gravadas: um arquivo que não pode ser lido levanta <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>, e
+uma pasta em que nenhum arquivo pode ser lido levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
 <p>Quando o <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code> de uma etapa vira o erro de outra (cada alias
 do <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code> do DataJud; o <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> do Falcão com uma
 pasta de <code class="docutils literal notranslate"><span class="pre">retomada=</span></code> no formato antigo), o <code class="docutils literal notranslate"><span class="pre">__cause__</span></code> do erro de fora é o
@@ -2748,8 +2713,8 @@ perfil HTTP do raspador.</p>
 captcha numa sessão própria) e não tem perfis HTTP. O prazo de pedido dele é
 o argumento <code class="docutils literal notranslate"><span class="pre">timeout</span></code> do construtor (padrão 30 s), como em
 <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;trf6&quot;,</span> <span class="pre">timeout=90)</span></code>, e <code class="docutils literal notranslate"><span class="pre">politica=</span></code> levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>.</p>
-<p>O <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP (e os seus <code class="docutils literal notranslate"><span class="pre">*_download</span></code>) também não usam
-<code class="docutils literal notranslate"><span class="pre">HTTPScraper</span></code>, e os dois seguem a mesma regra:</p>
+<p>O <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do eSAJ e o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP (e os seus <code class="docutils literal notranslate"><span class="pre">*_download</span></code>) também não
+usam <code class="docutils literal notranslate"><span class="pre">HTTPScraper</span></code>, e os dois seguem a mesma regra:</p>
 <ul class="simple">
 <li><p>Cada processo é tentado até cinco vezes, e cada tentativa roda a busca de
 novo, porque é a busca que abre o processo na sessão do eSAJ.</p></li>
@@ -2887,8 +2852,6 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#tjpe-cjsg-o-novo-sistema-de-busca-jurisprudencia">TJPE <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o novo sistema de busca (+Jurisprudência)</a></li>
 <li><a class="reference internal" href="#tjes-tjpb-tjpe-tjrn-e-tjro-filtros-renomeados-removidos">TJES, TJPB, TJPE, TJRN e TJRO: filtros renomeados removidos</a></li>
 <li><a class="reference internal" href="#tjba-tjpa-tjrr-tjes-e-tjrn-filtros-ignorados-e-nomes-id-removidos">TJBA, TJPA, TJRR, TJES e TJRN: filtros ignorados e nomes <code class="docutils literal notranslate"><span class="pre">id_*</span></code> removidos</a></li>
-<li><a class="reference internal" href="#tjsp-cpopg-cposg-method-api-removido">TJSP <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>/<code class="docutils literal notranslate"><span class="pre">cposg</span></code>: <code class="docutils literal notranslate"><span class="pre">method=&quot;api&quot;</span></code> removido</a></li>
-<li><a class="reference internal" href="#tjsp-cjpg-cpopg-cposg-as-falhas-ficam-no-resultado">TJSP <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>/<code class="docutils literal notranslate"><span class="pre">cpopg</span></code>/<code class="docutils literal notranslate"><span class="pre">cposg</span></code>: as falhas ficam no resultado</a></li>
 <li><a class="reference internal" href="#flexibilidade-no-formato-das-datas">Flexibilidade no formato das datas</a></li>
 </ul>
 </li>
@@ -2903,7 +2866,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#pelas-movimentacoes-do-processo-tjac-tjal-tjam-e-tjsp">Pelas movimentações do processo (TJAC, TJAL, TJAM e TJSP)</a></li>
 </ul>
 </li>
-<li><a class="reference internal" href="#documentos-do-processo-no-primeiro-grau-tjsp">Documentos do processo no primeiro grau (TJSP)</a></li>
+<li><a class="reference internal" href="#documentos-do-processo-no-primeiro-grau-esaj">Documentos do processo no primeiro grau (eSAJ)</a></li>
 <li><a class="reference internal" href="#funcoes-de-normalizacao">Funções de normalização</a></li>
 <li><a class="reference internal" href="#falhas-por-linha">Falhas por linha</a></li>
 <li><a class="reference internal" href="#comportamentos-do-portal-que-parecem-erros">Comportamentos do portal que parecem erros</a><ul>

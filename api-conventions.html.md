@@ -740,71 +740,6 @@ tjpa.cjsg("furto E roubo")
 tjrn.cjsg("dano moral", relator="NOME DO RELATOR")
 ```
 
-### TJSP `cpopg`/`cposg`: `method="api"` removido
-
-A consulta por `api.tjsp.jus.br` parou de devolver processos (ela responde
-`[]` mesmo para processos que existem). Por isso, `method="api"` saiu sem
-ciclo de deprecação. Passá-lo levanta `ValueError` antes de qualquer
-pedido. Use `method="html"`, o padrão: as páginas HTML trazem os mesmos
-dados e mais.
-
-```python
-# Antes
-tjsp.cpopg("1000149-71.2024.8.26.0346", method="api")
-
-# Depois
-tjsp.cpopg("1000149-71.2024.8.26.0346")
-```
-
-`cpopg_parse` e `cposg_parse` não leem mais os arquivos `.json` que o
-download pela API gravava.
-
-### TJSP `cjpg`/`cpopg`/`cposg`: as falhas ficam no resultado
-
-Um processo ou uma página que falha não some mais do resultado com só uma
-linha no log.
-
-- No `cpopg` (tabela `basicos`) e no `cposg`, todo CNJ pedido tem uma
-  linha, e a coluna `motivo_falha` é `None` nos processos lidos.
-- Um CNJ que não foi baixado fica com uma linha só com o número e o motivo:
-  `nao_encontrado` quando a consulta pública não o mostra (processo que não
-  existe, ou em segredo de justiça), `entrada_invalida`, `http_<status>`,
-  `conexao`, `timeout` ou `resposta_inesperada`.
-- As falhas de download e de leitura vão para um único `UserWarning`, e
-  `cpopg_download`/`cposg_download` as devolvem como `{cnj: motivo_falha}`.
-- O download também as registra em `falhas_download.json`, dentro da sua
-  pasta `cpopg/` ou `cposg/`. Assim, `cpopg_parse`/`cposg_parse` devolvem as
-  mesmas linhas de falha da chamada em uma etapa.
-- A etapa de leitura lê a pasta `cpopg/` ou `cposg/` inteira. Já o
-  `cpopg`/`cposg` em uma etapa guarda só os CNJs pedidos; assim, processos e
-  falhas deixados em `download_path` por um `*_download` anterior ficam fora
-  do resultado.
-
-```python
-res = tjsp.cpopg(cnjs)
-falhas = res["basicos"].query("motivo_falha.notna()")
-```
-
-Uma página perdida do `cjpg` não tem linha que carregue o motivo. Por isso,
-uma leitura parcial levanta `ColetaParcialError`, como na divisão automática
-do eSAJ; o DataFrame das páginas lidas fica em `.resultado`. Cada página, da
-segunda em diante, tem até cinco pedidos, e um status HTTP de erro conta
-como falha. A página que falha em todos eles se perde do mesmo jeito:
-
-```python
-from juscraper.core.exceptions import ColetaParcialError
-
-try:
-    df = tjsp.cjpg("dano moral")
-except ColetaParcialError as erro:
-    df = erro.resultado
-```
-
-A leitura de uma pasta de páginas do `cjsg` do eSAJ já gravadas
-(`cjsg_parse`) segue a mesma regra: um arquivo que não pode ser lido levanta
-`ColetaParcialError`, com as páginas lidas em `.resultado`, e uma pasta em
-que nenhum arquivo pode ser lido levanta `ValueError`.
-
 ### Flexibilidade no formato das datas
 
 Os endpoints ligados à conversão de datas aceitam vários formatos e os
@@ -1353,10 +1288,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - o aviso de falhas é montado a partir da tabela lida da pasta, com menos
     detalhe do que as consultas da sessão.
 
-  No `cpopg` e no `cposg` do TJSP, cada processo é baixado para uma pasta
-  temporária, lido e gravado na pasta de `retomada` como tabelas, e não como
-  arquivos HTML. O motivo de falha de cada processo vai para o índice da
-  pasta, e não para `falhas_download.json`.
+  No `cpopg` do eSAJ (TJSP, TJAC, TJAL, TJAM e TJCE) e no `cposg` do TJSP,
+  cada processo é baixado para uma pasta temporária, lido e gravado na
+  pasta de `retomada` como tabelas, e não como arquivos HTML. O motivo de
+  falha de cada processo vai para o índice da pasta, e não para
+  `falhas_download.json`.
   - As tabelas do `cpopg` (`basicos`, `partes`, `movimentacoes`,
     `peticoes_diversas`, `audiencias`, `historico_classes`, `incidentes` e
     `delegacia`) são gravadas à parte para cada processo, e `cpopg_parse` na
@@ -1561,11 +1497,13 @@ df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
   busca, uma página por incidente, as páginas de movimentação e a pasta de
   cada documento candidato.
 
-## Documentos do processo no primeiro grau (TJSP)
+## Documentos do processo no primeiro grau (eSAJ)
 
 Dois métodos baixam em PDF os documentos públicos do primeiro grau, sem login
-e sem captcha. Os documentos que pedem a senha do processo ficam de fora
-(ver jtrecenti/juscraper#481).
+e sem captcha: o `download_pecas` do `cpopg`, no TJSP, no TJAC, no TJAL, no
+TJAM e no TJCE, e o `baixar_sentenca` do `cjpg`, no TJSP e no TJMS. Os
+documentos que pedem a senha do processo ficam de fora (ver
+jtrecenti/juscraper#481).
 
 **Documentos ligados às movimentações.** `cpopg(..., download_pecas=True, diretorio=...)` baixa, na mesma sessão que lista as movimentações, o PDF de
 cada documento público ligado a uma movimentação:
@@ -1594,8 +1532,9 @@ resultado["movimentacoes"][["data", "movimento", "cd_documento", "documento_publ
   do processo.
 - **Custo.** Dois pedidos por documento público (a página da pasta e o PDF),
   depois das páginas de movimentação do processo: o eSAJ só abre um
-  documento cuja página de movimentação a sessão já carregou. A página do
-  processo não é pedida de novo.
+  documento cuja página de movimentação a sessão já carregou. No TJAC, no
+  TJAL, no TJAM e no TJCE, a própria página do processo já traz todas as
+  movimentações. A página do processo não é pedida de novo.
 - **Falhas.** Um documento que falha (o eSAJ recusa o acesso, a resposta
   não é um PDF, erro de rede) não interrompe o processo: o HTML é gravado,
   o PDF falta, e um único `UserWarning` lista as falhas no fim. Um
@@ -1603,6 +1542,9 @@ resultado["movimentacoes"][["data", "movimento", "cd_documento", "documento_publ
   o processo de novo só quando falta um PDF público (um arquivo vazio, ou
   que não começa com `%PDF-`, conta como faltando), e pede só os PDFs que
   faltam.
+- **TJAC e TJCE.** Parte dos documentos públicos responde erro 415 ao pedido
+  do PDF (ver [Condutas dos sistemas](condutas-dos-sistemas.html.md)), e não há
+  outra rota sem login: o PDF falta, como nas outras falhas.
 - `download_pecas=True` exige `baixar_movimentacoes=True`; sem isso, levanta
   `ValueError` antes de qualquer pedido.
 
@@ -1633,9 +1575,7 @@ assinaturas.
 Os caminhos são os de `tjsp_baixar_doc_movimentacao` e
 `tjsp_baixar_sentenca_cjpg` do pacote de R
 [`tjsp`](https://github.com/jjesusfilho/tjsp), de José de Jesus Filho. Eles
-ficam em `juscraper.courts._esaj.pasta`. O caminho das movimentações
-também responde sem login no TJAC, no TJAL, no TJAM e no TJCE, mas esses
-tribunais ainda não têm `cpopg` no juscraper.
+ficam em `juscraper.courts._esaj.pasta`.
 
 O TJMS tem o mesmo `cjpg`, com os mesmos filtros e colunas, e os mesmos
 `baixar_sentenca` e `baixar_sentencas`. O limite de 120 caracteres de
@@ -1678,15 +1618,30 @@ Os métodos em lote mantêm uma linha por item pedido, mesmo quando o item
 falha, e dizem o motivo na coluna `motivo_falha` (`None` quando o item foi
 lido). Isso vale para:
 
-- o `cpopg` (tabela `basicos`) e o `cposg` do TJSP;
+- o `cpopg` (tabela `basicos`) do TJSP, TJAC, TJAL, TJAM e TJCE, e o
+  `cposg` do TJSP;
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
   tribunais do eSAJ;
 - os métodos em lote do JusBR e do PDPJ.
 
-As falhas de uma chamada vão para um único `UserWarning` no fim. O
-`contar_processos` do DataJud usa os mesmos valores na sua coluna `error`,
+As falhas de uma chamada vão para um único `UserWarning` no fim:
+
+```python
+res = tjsp.cpopg(cnjs)
+falhas = res["basicos"].query("motivo_falha.notna()")
+```
+
+No `cpopg` do eSAJ e no `cposg` do TJSP, `nao_encontrado` é também o
+processo que a consulta pública não mostra (em segredo de justiça, ou que
+pede a senha), e `cpopg_download` e `cposg_download` devolvem as falhas como `{cnj: motivo_falha}` e as gravam em
+`falhas_download.json`, na pasta `cpopg/` ou `cposg/`; assim,
+`cpopg_parse` e `cposg_parse` devolvem as mesmas linhas de falha da chamada
+em uma etapa. O `*_parse` lê a pasta inteira, e a chamada em uma etapa
+guarda só os CNJs pedidos.
+
+O `contar_processos` do DataJud usa os mesmos valores na sua coluna `error`,
 sem o aviso; uma resposta parcial do Elasticsearch é `resposta_parcial`.
 
 Todo lote, laço de páginas e retomada segue a mesma regra para cada tipo de
@@ -1723,24 +1678,24 @@ erro, qualquer que seja o método:
   `KeyError` ao ler uma página) vira `resposta_inesperada`, e o lote
   continua; o traceback (o rastro do erro) fica no log.
 
-| `motivo_falha`             | Significado                                                                                                                                                                                                                                                                                                                         |
-|----------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `nao_encontrado`           | A fonte diz que o item não existe (cada raspador documenta o sinal que lê).                                                                                                                                                                                                                                                         |
-| `entrada_invalida`         | A linha de entrada não tem um valor utilizável (CNJ, data, código); nada foi pedido.                                                                                                                                                                                                                                                |
-| `http_<status>`            | O pedido falhou com esse status HTTP.                                                                                                                                                                                                                                                                                               |
-| `retry_esgotado_<status>`  | O servidor respondeu um status que permite nova tentativa até as tentativas acabarem.                                                                                                                                                                                                                                               |
-| `timeout`                  | A resposta não chegou a tempo; o tempo limite do perfil pode ser curto demais.                                                                                                                                                                                                                                                      |
-| `conexao`                  | A conexão falhou ou caiu, também no meio da resposta.                                                                                                                                                                                                                                                                               |
-| `json_invalido`            | A resposta não é o JSON esperado.                                                                                                                                                                                                                                                                                                   |
-| `compressao_nao_suportada` | A resposta veio comprimida numa codificação que o `urllib3` instalado não consegue descomprimir (`br` sem o pacote `brotli`, `zstd` sem suporte a zstd); a resposta não foi lida. Instale o que a mensagem de erro diz (`pip install 'urllib3[brotli]'` para `br`) e peça de novo as linhas que falharam.                           |
-| `resposta_inesperada`      | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio.                                                                                                                                                                                                                |
-| `nao_pdf`                  | O endereço do PDF respondeu com outra coisa; nada foi gravado.                                                                                                                                                                                                                                                                      |
-| `sem_acordao`              | O processo foi achado, mas sem acórdão acessível naquela data.                                                                                                                                                                                                                                                                      |
-| `bloqueio_anti_bot`        | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido.                                                                                                                                                                                                                                |
-| `captcha_esgotado`         | O portal recusou o captcha resolvido em todas as tentativas.                                                                                                                                                                                                                                                                        |
-| `limite_de_requisicoes`    | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; o eSAJ do TJSP, no `cpopg` e no `cposg`, responde “multiplas consultas simultâneas” em todas as tentativas). Espere e peça de novo as linhas que falharam. |
-| `resposta_parcial`         | A fonte respondeu, mas diz que a resposta está incompleta (`contar_processos` do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log.                                                      |
-| `erro_de_gravacao`         | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, `cpopg`/`cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE.          |
+| `motivo_falha`             | Significado                                                                                                                                                                                                                                                                                                                                      |
+|----------------------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `nao_encontrado`           | A fonte diz que o item não existe (cada raspador documenta o sinal que lê).                                                                                                                                                                                                                                                                      |
+| `entrada_invalida`         | A linha de entrada não tem um valor utilizável (CNJ, data, código); nada foi pedido.                                                                                                                                                                                                                                                             |
+| `http_<status>`            | O pedido falhou com esse status HTTP.                                                                                                                                                                                                                                                                                                            |
+| `retry_esgotado_<status>`  | O servidor respondeu um status que permite nova tentativa até as tentativas acabarem.                                                                                                                                                                                                                                                            |
+| `timeout`                  | A resposta não chegou a tempo; o tempo limite do perfil pode ser curto demais.                                                                                                                                                                                                                                                                   |
+| `conexao`                  | A conexão falhou ou caiu, também no meio da resposta.                                                                                                                                                                                                                                                                                            |
+| `json_invalido`            | A resposta não é o JSON esperado.                                                                                                                                                                                                                                                                                                                |
+| `compressao_nao_suportada` | A resposta veio comprimida numa codificação que o `urllib3` instalado não consegue descomprimir (`br` sem o pacote `brotli`, `zstd` sem suporte a zstd); a resposta não foi lida. Instale o que a mensagem de erro diz (`pip install 'urllib3[brotli]'` para `br`) e peça de novo as linhas que falharam.                                        |
+| `resposta_inesperada`      | Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio.                                                                                                                                                                                                                             |
+| `nao_pdf`                  | O endereço do PDF respondeu com outra coisa; nada foi gravado.                                                                                                                                                                                                                                                                                   |
+| `sem_acordao`              | O processo foi achado, mas sem acórdão acessível naquela data.                                                                                                                                                                                                                                                                                   |
+| `bloqueio_anti_bot`        | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido.                                                                                                                                                                                                                                             |
+| `captcha_esgotado`         | O portal recusou o captcha resolvido em todas as tentativas.                                                                                                                                                                                                                                                                                     |
+| `limite_de_requisicoes`    | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; o eSAJ, no `cpopg` e no `cposg`, responde “multiplas consultas simultâneas” em todas as tentativas, como medido no TJSP). Espere e peça de novo as linhas que falharam. |
+| `resposta_parcial`         | A fonte respondeu, mas diz que a resposta está incompleta (`contar_processos` do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log.                                                                   |
+| `erro_de_gravacao`         | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, o `cpopg` do eSAJ, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE.          |
 
 **Bloqueio e erro de disco.** Um bloqueio anti-robô vale para a sessão
 inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE) e em
@@ -1751,8 +1706,8 @@ resultado. Em `baixar_acordaos`, `baixar_acordaos_por_processo`,
 `baixar_sentencas` e `baixar_inteiros_teores` do TSE e do STM, um
 `erro_de_gravacao` encerra o lote do mesmo jeito, porque um erro de disco
 tende a se repetir no arquivo seguinte: corrija a pasta e peça de novo só
-as linhas que falharam. Os métodos em lote do JusBR e do PDPJ, e o `cpopg`
-e o `cposg` do TJSP, também encerram o lote nos dois motivos.
+as linhas que falharam. Os métodos em lote do JusBR e do PDPJ, o `cpopg`
+do eSAJ e o `cposg` do TJSP também encerram o lote nos dois motivos.
 
 Sempre que uma linha tem `bloqueio_anti_bot`, o aviso vem como
 `juscraper.core.exceptions.BloqueioAntiBotWarning`, uma subclasse de
@@ -1824,11 +1779,21 @@ paginados dos outros tribunais (ver [Paginação]()), o
 - `erro.resultado` tem o que foi coletado, sempre como um DataFrame das
   páginas, linhas ou janelas lidas (também quando o erro sobe de um método
   `*_download`, que devolve páginas brutas).
-- `erro.falhas` tem as unidades que falharam, com as suas exceções (ver o
-  exemplo do `cjpg` no
-  [guia de migração](),
-  acima).
+- `erro.falhas` tem as unidades que falharam, com as suas exceções.
 - `erro.__cause__` é a exceção da primeira falha.
+
+```python
+from juscraper.core.exceptions import ColetaParcialError
+
+try:
+    df = tjsp.cjpg("dano moral")
+except ColetaParcialError as erro:
+    df = erro.resultado
+```
+
+O `cjsg_parse` do eSAJ segue a mesma regra numa pasta de páginas já
+gravadas: um arquivo que não pode ser lido levanta `ColetaParcialError`, e
+uma pasta em que nenhum arquivo pode ser lido levanta `ValueError`.
 
 Quando o `ColetaParcialError` de uma etapa vira o erro de outra (cada alias
 do `listar_processos` do DataJud; o `listar_decisoes` do Falcão com uma
@@ -2005,8 +1970,8 @@ captcha numa sessão própria) e não tem perfis HTTP. O prazo de pedido dele é
 o argumento `timeout` do construtor (padrão 30 s), como em
 `jus.scraper("trf6", timeout=90)`, e `politica=` levanta `TypeError`.
 
-O `cpopg` e o `cposg` do TJSP (e os seus `*_download`) também não usam
-`HTTPScraper`, e os dois seguem a mesma regra:
+O `cpopg` do eSAJ e o `cposg` do TJSP (e os seus `*_download`) também não
+usam `HTTPScraper`, e os dois seguem a mesma regra:
 
 - Cada processo é tentado até cinco vezes, e cada tentativa roda a busca de
   novo, porque é a busca que abre o processo na sessão do eSAJ.
