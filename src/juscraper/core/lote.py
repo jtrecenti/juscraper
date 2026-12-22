@@ -41,7 +41,13 @@ from juscraper.core.failures import (
     motivo_que_encerra,
 )
 from juscraper.schemas.mixins import RetomadaMixin
-from juscraper.utils.pagination import baixar_com_retomada, impressao_dos_itens, tabela_da_retomada
+from juscraper.utils.pagination import (
+    SEM_CHAMADA,
+    Chamada,
+    baixar_com_retomada,
+    impressao_dos_itens,
+    tabela_da_retomada,
+)
 
 _Item = TypeVar("_Item")
 
@@ -74,32 +80,6 @@ class DownloadEmLote:
     rotulo: Callable[[Any], str]
     encerrar: Callable[[list[str | None]], bool] | None = None
     sinal_nao_encontrado: str | None = None
-
-
-class Chamada(NamedTuple):
-    """O método público que roda o lote e o tribunal dele.
-
-    O ``metodo`` abre o aviso das falhas (:func:`baixar_em_lote`) e, no
-    :attr:`endpoint`, a pasta da retomada o grava com o ``tribunal``
-    (:func:`~juscraper.utils.pagination.baixar_com_retomada`).
-
-    Attributes:
-        tribunal: Sigla, para a pasta e as mensagens da retomada.
-        metodo: Nome qualificado do método público (``"Raspador.baixar"``),
-            ou só o endpoint (``"baixar"``).
-    """
-
-    tribunal: str
-    metodo: str
-
-    @property
-    def endpoint(self) -> str:
-        """O nome do método sem a classe: ``"Raspador.baixar"`` vira ``"baixar"``."""
-        return self.metodo.rsplit(".", 1)[-1]
-
-
-SEM_CHAMADA = Chamada("", "")
-"""A :class:`Chamada` da coleta sem pasta de retomada, que não precisa dizer tribunal nem método."""
 
 
 def rotulo_da_linha(linha: object, *colunas: str) -> str:
@@ -304,40 +284,38 @@ class LinhasDoItem(NamedTuple):
 
 @dataclass(frozen=True)
 class ColetaPorItem(Generic[_Item]):
-    """O que muda entre as coletas de :func:`coletar_linhas_por_item`: a consulta de um item e a tabela das linhas.
+    """O que :func:`coletar_linhas_por_item` acrescenta ao laço de itens: a tabela das linhas, a pasta e a nota.
+
+    O laço (a consulta, o item sem consulta, a pausa e o item recusado) é o
+    :class:`~juscraper.core.failures.LoteDeItens` de ``lote``; aqui entra só o
+    que é da coleta de linhas.
 
     Attributes:
-        consultar: Consulta de um item e as linhas dele.
+        lote: O laço de itens. ``consultar`` dá as linhas de um item, e
+            ``falha``, as do item sem consulta, com o motivo: o recusado por
+            ``valido`` (``"entrada_invalida"``) e o que o encerramento do lote
+            deixou para trás. Não leva ``tabela_do_item``, que a coleta monta
+            de ``tabela``.
         tabela: Monta o DataFrame de uma lista de linhas, a do lote inteiro
             ou a de um item; é a mesma nos dois casos.
-        sem_consulta: As linhas do item sem consulta, com o motivo: o
-            recusado por ``valido`` (``"entrada_invalida"``) e o que o
-            encerramento do lote deixou para trás.
-        sleep_time: Intervalo mínimo entre consultas, em segundos.
         chamada: O método público e o tribunal, para a pasta da retomada.
         identidade: O que a busca da pasta acrescenta ao schema (as chaves das
             linhas de uma tabela de entrada).
         ordenar: Põe as colunas da pasta lida na ordem que ``tabela`` daria ao
             lote inteiro: a tabela de cada item tem só as colunas das linhas
             dele, e a junção as põe na ordem em que aparecem.
-        valido: O de :class:`~juscraper.core.failures.LoteDeItens`: o item que
-            ele recusa não é consultado nem espera ``sleep_time``, e as linhas
-            dele saem de ``sem_consulta(item, "entrada_invalida")``.
         anotar: Recebe as linhas de cada item sem consulta (o recusado e o que
             o encerramento deixou), na ordem da entrada e no lugar do item: é
             como quem monta a lista de falhas durante o laço (a da nota do
             401, a do aviso sem a pasta) a completa.
     """
 
-    consultar: Callable[[_Item], LinhasDoItem]
+    lote: LoteDeItens[_Item, LinhasDoItem]
     tabela: Callable[[list[dict[str, Any]]], pd.DataFrame]
-    sem_consulta: Callable[[_Item, str | None], list[dict[str, Any]]]
     _: KW_ONLY
-    sleep_time: float
     chamada: Chamada = SEM_CHAMADA
     identidade: dict[str, Any] | None = None
     ordenar: Callable[[pd.DataFrame], pd.DataFrame] | None = None
-    valido: Callable[[_Item], bool] | None = None
     anotar: Callable[[list[dict[str, Any]]], object] | None = None
 
 
@@ -357,7 +335,7 @@ def coletar_linhas_por_item(
     (:func:`~juscraper.utils.pagination.retomada.tabela_da_retomada`).
     ``coleta.identidade`` acrescenta à busca o que não está no schema, e
     ``coleta.ordenar`` põe as colunas da pasta lida na ordem do lote inteiro.
-    O item que ``coleta.valido`` recusa não é consultado nem espera
+    O item que ``coleta.lote.valido`` recusa não é consultado nem espera
     ``sleep_time`` (o ``valido`` de :func:`~juscraper.core.failures.consultar_em_lote`).
     ``coleta.anotar`` recebe as linhas de cada item sem consulta.
 
@@ -373,14 +351,16 @@ def coletar_linhas_por_item(
     """
     tabela = coleta.tabela
     anotar = coleta.anotar
+    lote = coleta.lote
+    if anotar is not None:
+        falha = lote.falha
 
-    def falha(item: _Item, motivo: str | None) -> LinhasDoItem:
-        linhas = coleta.sem_consulta(item, motivo)
-        if anotar is not None:
-            anotar(linhas)
-        return LinhasDoItem(linhas, motivo)
+        def falha_anotada(item: _Item, motivo: str | None) -> LinhasDoItem:
+            sem_consulta = falha(item, motivo)
+            anotar(sem_consulta.linhas)
+            return sem_consulta
 
-    lote = LoteDeItens(coleta.consultar, falha, sleep_time=coleta.sleep_time, valido=coleta.valido)
+        lote = replace(lote, falha=falha_anotada)
     if inp is None or inp.retomada is None:
         consultas = consultar_em_lote(itens, lote)
         return tabela([linha for consulta in consultas for linha in consulta.linhas])

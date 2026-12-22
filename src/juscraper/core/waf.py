@@ -19,7 +19,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, NamedTuple
 
 import requests
 
@@ -60,13 +60,25 @@ class _DesafioWAF(Exception):
     """Sinal interno do gancho de :func:`requisitar_com_renovacao`."""
 
 
+class WafDoPortal(NamedTuple):
+    """Como o raspador renova o cookie do WAF, e o tribunal que o erro de bloqueio cita.
+
+    Attributes:
+        renovar: Obtem o cookie ``aws-waf-token`` e o grava na sessao do raspador.
+        tribunal: Sigla usada em :class:`WafChallengeError`.
+    """
+
+    renovar: Callable[[], None]
+    tribunal: str
+
+
 def requisitar_com_renovacao(
     enviar: Callable[..., requests.Response],
     method: str,
     url: str,
+    waf: WafDoPortal,
     *,
-    renovar: Callable[[], None],
-    tribunal: str,
+    on_response: Callable[[requests.Response], None] | None = None,
     **kwargs: Any,
 ) -> requests.Response:
     """Faz a requisicao e, se o WAF desafiar, renova o cookie uma vez e a repete.
@@ -82,11 +94,10 @@ def requisitar_com_renovacao(
             ``enviar(method, url, on_response=..., **kwargs)``.
         method: Verbo HTTP.
         url: Endereco pedido, tambem citado em :class:`WafChallengeError`.
-        renovar: Obtem o cookie ``aws-waf-token`` e o grava na sessao do raspador.
-        tribunal: Sigla usada em :class:`WafChallengeError`.
-        **kwargs: Repassados a ``enviar``. O ``on_response`` e o gancho do
-            proprio raspador, chamado depois da conferencia do desafio em cada
-            resposta; sem ele, so o desafio e conferido.
+        waf: Como renovar o cookie e o tribunal do erro; ver :class:`WafDoPortal`.
+        on_response: O gancho do proprio raspador, chamado depois da
+            conferencia do desafio em cada resposta; sem ele, so o desafio e conferido.
+        **kwargs: Repassados a ``enviar``.
 
     Returns:
         A resposta da primeira requisicao sem desafio.
@@ -101,8 +112,6 @@ def requisitar_com_renovacao(
         Exception: A outra falha de ``renovar`` que a matriz de falhas manda
             propagar (``destino_da_falha``), como veio.
     """
-    on_response: Callable[[requests.Response], None] | None = kwargs.pop("on_response", None)
-
     def gancho(resp: requests.Response) -> None:
         if eh_desafio_waf(resp):
             raise _DesafioWAF
@@ -114,7 +123,7 @@ def requisitar_com_renovacao(
     except _DesafioWAF:
         pass
     try:
-        renovar()
+        waf.renovar()
     except Exception as exc:
         # O extra ausente e a instalacao quebrada (``ImportError``) nao sao
         # bloqueio do portal: propagam, pela matriz de falhas.
@@ -122,11 +131,11 @@ def requisitar_com_renovacao(
             raise
         # Navegador ausente ou cookie nao emitido valem para a sessao inteira;
         # por item, viraria "nao encontrado" e relancaria o navegador.
-        raise WafChallengeError(tribunal, url, motivo=str(exc)) from exc
+        raise WafChallengeError(waf.tribunal, url, motivo=str(exc)) from exc
     try:
         return enviar(method, url, on_response=gancho, **kwargs)
     except _DesafioWAF:
-        raise WafChallengeError(tribunal, url) from None
+        raise WafChallengeError(waf.tribunal, url) from None
 
 
 def obter_waf_token(

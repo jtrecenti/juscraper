@@ -15,7 +15,7 @@ from typing import Any
 
 from ...core.avisos import avisar
 from ...core.exceptions import PaginaInesperadaError
-from ...core.failures import avisar_falhas, consultar_processo, exemplos_do_aviso
+from ...core.failures import LoteDeItens, avisar_falhas, consultar_processo, exemplos_do_aviso
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import exigir_json
@@ -175,12 +175,14 @@ def pautas_download_manager(
     consultas, motivos = consultar_em_duas_rodadas(
         ids,
         LoteEmDuasRodadas(
-            lambda id_sessao, _anterior: _consultar_pauta(request_fn, id_sessao, sleep_time),
-            lambda id_sessao, motivo: ConsultaDePauta(id_sessao, None, motivo),
-            sleep_time=sleep_time,
-            tabela_do_item=lambda _id_sessao, consulta: pautas_parse_manager([consulta]),
-            descricao="STM pautas",
-            valido=id_sessao_valido,
+            LoteDeItens(
+                lambda id_sessao: _consultar_pauta(request_fn, id_sessao, sleep_time),
+                lambda id_sessao, motivo: ConsultaDePauta(id_sessao, None, motivo),
+                sleep_time=sleep_time,
+                valido=id_sessao_valido,
+                tabela_do_item=lambda _id_sessao, consulta: pautas_parse_manager([consulta]),
+            ),
+            "STM pautas",
         ),
         retomada=retomada,
     )
