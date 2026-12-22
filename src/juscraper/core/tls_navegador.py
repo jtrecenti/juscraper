@@ -1,26 +1,11 @@
 """Transporte com TLS de navegador (``curl_cffi``) para portais cujo anti-bot filtra pela impressão digital TLS.
 
-Alguns portais só respondem a clientes com a impressão digital TLS/HTTP2 de um
-navegador. O Akamai na frente da consulta pública do PJe do TRF3
-(``pje1g-consultapublica`` e ``pje2g-consultapublica``) deixa a requisição do
-``requests`` sem resposta até o timeout, inclusive de IP residencial
-(diagnóstico no PR #398). O Cloudflare na frente da consulta pública de 2º
-grau do TRF1 (``pje2g-consultapublica.trf1.jus.br``) responde 403 com o
-desafio ``cf-mitigated: challenge`` ao ``requests`` e 200 à mesma requisição
-com a impressão digital do Chrome (medido em 02/12/2026).
 :class:`TLSNavegadorAdapter` é um adapter do ``requests`` que entrega a
-requisição ao ``curl_cffi`` imitando o Chrome. A sessão do raspador continua
-sendo uma ``requests.Session``, e o retry e os motivos de falha de
-:class:`~juscraper.core.http.HTTPScraper` não mudam.
-
-O ``curl_cffi`` é o extra opcional ``juscraper[tls]``. Ele só é importado na
-primeira requisição: sem o extra, o raspador é criado, e a primeira
-requisição que passa pelo adapter levanta ``ExtraAusenteError`` com a
-instrução de instalação. O ``cjsg`` do TRF3 usa o adapter quando o extra está instalado
-(:func:`tls_navegador_disponivel`) e, sem ele, segue com o ``requests``, que o
-Akamai do portal de jurisprudência deixou sem resposta de IP de datacenter
-(15/11/2026) e também de IP residencial (09/12/2026); o timeout da
-abertura da busca sem o extra leva uma nota com a instalação.
+requisição ao ``curl_cffi`` imitando o Chrome; a sessão do raspador continua
+sendo uma ``requests.Session``, com o retry e os motivos de falha de
+:class:`~juscraper.core.http.HTTPScraper`. O ``curl_cffi`` é o extra opcional
+``juscraper[tls]``, importado só na primeira requisição. Garantias, usos e
+limites em ``docs/_dev/tls-navegador.md``.
 """
 from __future__ import annotations
 
@@ -81,16 +66,10 @@ _CURLOPT_NOPROXY = 10177
 class TLSNavegadorAdapter(HTTPAdapter):
     """Adapter do ``requests`` que faz a requisição pelo ``curl_cffi`` com TLS do Chrome.
 
-    Os cookies ficam na sessão do ``curl_cffi``, que vive enquanto o adapter
-    estiver montado, e não aparecem em ``session.cookies``. Erros de transporte
-    do ``curl_cffi`` viram as exceções equivalentes do ``requests``, que a
-    política de retry já trata; erros de configuração (URL inválida, navegador
-    a imitar desconhecido) sobem como vieram. ``stream`` e ``cert`` são
-    ignorados.
-
-    O que o adapter garante, com o teste que confere cada item, e os limites
-    conhecidos (timeout da transferência inteira, proxy, HTTP/2, sessão entre
-    threads) estão em ``docs/_dev/tls-navegador.md``.
+    Os cookies ficam na sessão do ``curl_cffi`` e não aparecem em
+    ``session.cookies``. Erros de transporte viram as exceções equivalentes do
+    ``requests``; erros de configuração sobem como vieram. ``stream`` e
+    ``cert`` são ignorados. Garantias e limites em ``docs/_dev/tls-navegador.md``.
     """
 
     #: O ``curl_cffi`` já limita a transferência inteira pela soma do ``timeout`` (conexão mais
@@ -99,41 +78,18 @@ class TLSNavegadorAdapter(HTTPAdapter):
     limita_o_pedido_inteiro: ClassVar[bool] = True
 
     def __init__(self, tribunal: str | None = None) -> None:
-        """Cria o adapter sem importar o ``curl_cffi``; a sessão nasce na primeira requisição.
-
-        Args:
-            tribunal: Sigla que abre a mensagem do ``ExtraAusenteError`` quando
-                o extra falta.
-        """
+        """Cria o adapter sem importar o ``curl_cffi``; ``tribunal`` abre a mensagem do ``ExtraAusenteError``."""
         super().__init__()
         self._tribunal = tribunal
         self._sessao_curl: CurlSession | None = None
 
     def send(self, request: requests.PreparedRequest, *_args: object, **kwargs: object) -> requests.Response:
-        """Envia ``request`` pelo ``curl_cffi``.
-
-        ``requests.Session`` chama ``send`` com ``stream``, ``timeout``,
-        ``verify``, ``cert`` e ``proxies`` por nome; só ``timeout``, ``verify``
-        e ``proxies`` seguem para o ``curl_cffi``. O proxy é o que o
-        ``requests`` escolheu: o do ambiente só entra quando a sessão tem
-        ``trust_env``, e ele já vem em ``proxies``.
+        """Envia ``request`` pelo ``curl_cffi`` com o ``timeout``, o ``verify`` e o proxy que o ``requests`` escolheu.
 
         Raises:
-            ExtraAusenteError: Quando o ``curl_cffi`` (extra ``juscraper[tls]``) não está instalado.
-            requests.ConnectTimeout: Timeout antes de a conexão se abrir.
-            requests.ReadTimeout: Timeout com a conexão aberta.
-            requests.exceptions.ProxyError: Falha ao conectar ao proxy, inclusive por timeout.
-            requests.exceptions.SSLError: Falha no TLS.
-            requests.exceptions.ChunkedEncodingError: Corpo incompleto, inclusive o
-                stream HTTP/2 reiniciado depois dos cabeçalhos.
-            requests.exceptions.ContentDecodingError: Corpo comprimido que não descomprime.
-            requests.ConnectionError: Outro erro de transporte (conexão recusada,
-                servidor que fecha sem responder, stream HTTP/2 reiniciado antes
-                dos cabeçalhos). A
-                conexão que o servidor fecha antes de responder leva a causa
-                em ``args[0]``, como no urllib3, e
-                :func:`~juscraper.core.http.conexao_fechada_pelo_servidor` a reconhece.
-                Os casos e os limites estão em ``docs/_dev/tls-navegador.md``.
+            ExtraAusenteError: Quando o extra ``juscraper[tls]`` não está instalado.
+            requests.RequestException: A exceção que o ``HTTPAdapter`` padrão levantaria
+                (ver :func:`_erro_do_requests`).
         """
         curl = _importar_curl_cffi(self._tribunal)
         if self._sessao_curl is None:
@@ -179,22 +135,11 @@ def _erro_do_requests(
 ) -> type[requests.RequestException] | None:
     """A exceção do ``requests`` que o ``HTTPAdapter`` padrão levantaria no lugar de ``exc``, do ``curl_cffi``.
 
-    O ``curl_cffi`` (0.7.3 a 0.17) levanta ``Timeout`` puro para o código 28 do
-    curl, na conexão e na leitura, e nunca as subclasses ``ConnectTimeout`` e
-    ``ReadTimeout``. A fase sai da resposta parcial presa ao erro: o curl só
-    preenche ``primary_ip`` depois de abrir a conexão. Com proxy HTTP, a
-    conexão é com o proxy, e a falha antes de abri-la, ou o túnel recusado
-    (código 7, como o ``CONNECT`` respondido com 407), é ``ProxyError``, como
-    no ``requests``. Ficam trocados entre ``ConnectionError`` e
-    ``ProxyError``, que têm a mesma repetição e o mesmo motivo de falha, o
-    proxy HTTP sem túnel que fecha sem responder e o que fecha durante o
-    ``CONNECT``; com proxy SOCKS, o timeout depois de conectar ao proxy sai
-    ``ReadTimeout`` (limites em ``docs/_dev/tls-navegador.md``).
-    O reset depois dos cabeçalhos (código 56 com status recebido) e, em
-    HTTP/2, o stream reiniciado depois deles (92 com status) são
-    ``ChunkedEncodingError``, como a queda no meio do corpo no urllib3.
-    Devolve ``None`` para erro de configuração (URL inválida, navegador a
-    imitar desconhecido), que sobe como veio.
+    O ``curl_cffi`` levanta ``Timeout`` puro na conexão e na leitura; a fase sai
+    do ``primary_ip`` da resposta parcial, que o curl só preenche depois de
+    abrir a conexão. Devolve ``None`` para erro de configuração (URL inválida,
+    navegador a imitar desconhecido), que sobe como veio. A tabela de casos
+    está em ``docs/_dev/tls-navegador.md``.
     """
     # A resposta parcial presa ao erro: ``primary_ip`` diz se a conexão se abriu, e
     # ``status_code``, ``0`` antes dos cabeçalhos, se eles chegaram.
@@ -231,18 +176,9 @@ def _erro_do_requests(
 def _queda_antes_da_resposta(exc: Exception) -> OSError | None:
     """A causa que o urllib3 daria à conexão que o servidor fechou antes de responder, ou ``None``.
 
-    É o ``args[0]`` que :func:`~juscraper.core.http.conexao_fechada_pelo_servidor`
-    lê para repetir o GET uma vez. O servidor que aceita e fecha sem responder
-    sai do curl como 52 e, no urllib3, ``RemoteDisconnected``; o reset antes
-    dos cabeçalhos, 56 e ``ConnectionResetError``; o reset que pega o pedido
-    ainda saindo, 55 e ``ConnectionResetError`` ou ``BrokenPipeError`` (medido
-    em 15/12/2026 em HTTP/1.1, com o ``curl_cffi`` 0.7.3 e 0.17 contra
-    ``127.0.0.1``; em HTTP/2, o reset TCP antes da resposta também sai 56).
-    O 56 também cobre outra falha de leitura antes do status, que ganha a
-    mesma repetição, e o fechamento de HTTP/2 que sai 16 ou 92 fica sem causa:
-    ver os limites em ``docs/_dev/tls-navegador.md``. Só recebe o que
-    :func:`_erro_do_requests` traduziu em ``requests.ConnectionError``: o 56
-    depois dos cabeçalhos já saiu ``ChunkedEncodingError``.
+    Vai em ``args[0]``, onde :func:`~juscraper.core.http.conexao_fechada_pelo_servidor`
+    a lê para repetir o GET uma vez. Só recebe o que :func:`_erro_do_requests`
+    traduziu em ``requests.ConnectionError``.
     """
     causa = _CAUSA_DA_QUEDA.get(getattr(exc, "code", 0))
     return causa(str(exc)) if causa else None
@@ -251,9 +187,8 @@ def _queda_antes_da_resposta(exc: Exception) -> OSError | None:
 def _como_urllib3(resposta: CurlResponse) -> HTTPResponse:
     """A resposta do ``curl_cffi`` como a ``HTTPResponse`` que ``HTTPAdapter.build_response`` consome.
 
-    O ``curl_cffi`` já descomprimiu o corpo: sem ``Content-Encoding``, o
-    ``urllib3`` não tenta descomprimir de novo, e sem ``Content-Length``, que
-    mede o corpo comprimido, não acusa leitura incompleta.
+    Tira ``Content-Encoding`` e ``Content-Length``: o corpo já vem descomprimido,
+    e o ``urllib3`` o descomprimiria de novo ou acusaria leitura incompleta.
     """
     cabecalhos = HTTPHeaderDict()
     for chave, valor in resposta.headers.multi_items():
@@ -283,9 +218,8 @@ def _importar_curl_cffi(tribunal: str | None = None) -> ModuleType:
 def tls_navegador_disponivel() -> bool:
     """Diz se o ``curl_cffi`` (extra ``juscraper[tls]``) pode ser importado.
 
-    O ``curl_cffi`` instalado que não carrega (uma dependência quebrada) também
-    dá ``False``, com um aviso que nomeia o erro: quem pergunta segue com o
-    ``requests``, como sem o extra.
+    O ``curl_cffi`` instalado que não carrega também dá ``False``, com um aviso
+    que nomeia o erro.
     """
     try:
         importlib.import_module("curl_cffi.requests")
@@ -297,10 +231,7 @@ def tls_navegador_disponivel() -> bool:
 
 
 def montar_tls_navegador(session: requests.Session, bases: list[str], tribunal: str | None = None) -> None:
-    """Monta :class:`TLSNavegadorAdapter` em ``session`` para as URLs que começam com cada base.
-
-    ``tribunal`` abre a mensagem do ``ExtraAusenteError`` quando o extra falta.
-    """
+    """Monta :class:`TLSNavegadorAdapter` em ``session`` para as URLs que começam com cada base."""
     adapter = TLSNavegadorAdapter(tribunal)
     for base in bases:
         session.mount(base.rstrip("/") + "/", adapter)
