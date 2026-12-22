@@ -17,7 +17,7 @@ from juscraper.courts.stm.download import build_modal_params
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.modais import MODAL_URL
 from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES
-from tests._helpers import corpo_form_enviado, load_sample, load_sample_bytes, timeout_enviado
+from tests._helpers import corpo_form_enviado, load_sample, load_sample_bytes, params_enviados, timeout_enviado
 from tests.stm._cjsg import add_page
 from tests.stm._inteiro_teor_contract import URL_EPROC, _pdf
 from tests.stm._modais_contract import ID, _modal
@@ -157,3 +157,32 @@ def test_trechos_da_pauta_esperam_o_sleep_time(pausas):
     assert len(df) == 38
     assert [corpo_form_enviado(chamada.request)["start"] for chamada in responses.calls] == ["0", "20"]
     assert pausas == [3]
+
+
+def test_cjsg_sem_pesquisa_e_recusado_antes_do_pedido():
+    with pytest.raises(TypeError, match="pesquisa"):
+        jus.scraper("stm").cjsg()
+
+
+@responses.activate
+def test_listar_processos_pede_so_as_paginas_pedidas():
+    _add_aer(1)
+
+    df = jus.scraper("stm", sleep_time=0).listar_processos(**AER_FISICO, paginas=1)
+
+    assert [params_enviados(chamada.request)["start"] for chamada in responses.calls] == ["0"]
+    assert len(df) == 200
+
+
+@responses.activate
+def test_cjsg_com_retomada_completa_volta_da_pasta_sem_pedido(tmp_path):
+    _cjsg()
+    stm = jus.scraper("stm", sleep_time=0)
+    primeira = stm.cjsg('"corrupção ativa"', paginas=1, retomada=tmp_path)
+    responses.reset()
+
+    segunda = stm.cjsg('"corrupção ativa"', paginas=1, retomada=tmp_path)
+
+    assert len(responses.calls) == 0
+    assert len(segunda) == len(primeira) == 100
+    assert segunda["id_documento"].tolist() == primeira["id_documento"].tolist()
