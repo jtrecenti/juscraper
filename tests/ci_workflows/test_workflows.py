@@ -17,6 +17,7 @@ from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
 from tests._docs_readme_index import EXTRAS_INTERNOS
 from tests._docs_referencia import EXIGE_SITE
 from tests._extras_reais import EXIGE_EXTRAS, MODULO_DO_EXTRA
+from tests._tooling import git_saida
 
 RAIZ = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))
@@ -395,8 +396,7 @@ def hooks_de_ferramenta():
 
 
 def test_hooks_de_ferramenta_leem_a_regua_so_da_configuracao():
-    # O `uv run <ferramenta>` só lê o pyproject.toml (e o ruff.toml, que o
-    # estende); régua nos args do hook (tamanho de linha, ignore, select) faz o
+    # O `uv run <ferramenta>` só lê o pyproject.toml; régua nos args do hook (tamanho de linha, ignore, select) faz o
     # hook e o uv run divergirem. Os args ficam declarados mesmo vazios, para os
     # padrão do manifesto do repo não valerem (o mirrors-mypy traz
     # --ignore-missing-imports).
@@ -411,10 +411,14 @@ def test_hooks_de_ferramenta_leem_a_regua_so_da_configuracao():
     # O `uv run ruff check` não recebe caminhos: o hook também não filtra
     # arquivos, e o que fica de fora sai pelo extend-exclude do pyproject.toml.
     assert not {"files", "exclude"} & set(hooks["ruff-check"])
-    raiz = {caminho.name for caminho in RAIZ.iterdir()}
+    # Nem na raiz nem em subpasta (a do Ruff, scripts/check_lint_policy.py também recusa).
     outras_fontes = {"setup.cfg", "tox.ini", ".flake8", ".isort.cfg", ".pylintrc", "pylintrc", "mypy.ini",
-                     ".mypy.ini", ".ruff.toml", ".bandit"}
-    assert raiz & outras_fontes == set()
+                     ".mypy.ini", ".bandit", ".coveragerc", "pytest.ini"}
+    # -z: sem ele, o Git põe entre aspas o caminho com acento, e o nome do arquivo não casaria.
+    saida = git_saida(RAIZ, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    arquivos = [Path(caminho) for caminho in saida.split("\0") if caminho]
+    assert [caminho for caminho in arquivos if caminho.name in outras_fontes] == []
+    assert [caminho for caminho in arquivos if caminho.name == "pyproject.toml"] == [Path("pyproject.toml")]
 
 
 def test_ruff_substitui_isort_e_flake8():

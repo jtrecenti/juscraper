@@ -339,7 +339,7 @@ convention = "google"
 allow-star-arg-any = true
 
 [tool.ruff.lint.per-file-ignores]
-# Política permanente dos testes; as dispensas temporárias ficam em ruff.toml.
+# Política permanente dos testes. Outra exceção vai na linha, com `# noqa: CÓDIGO - motivo`.
 "tests/**" = ["S", "ANN", "D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107"]
 # Os scripts de manutenção são CLIs: o print é a saída deles, e o subprocess
 # chama git, uv e o próprio Python com argumentos montados no script (o bandit
