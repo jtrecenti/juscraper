@@ -1909,7 +1909,10 @@ página já gravada não é pedida de novo, e o resultado de uma coleta
 retomada é igual ao de uma coleta sem interrupção. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>,
 <code class="docutils literal notranslate"><span class="pre">cjsg_download</span></code> (e <code class="docutils literal notranslate"><span class="pre">cjpg_download</span></code>) devolve a pasta, e <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code> a lê;
 por isso, a anotação de retorno desses métodos <code class="docutils literal notranslate"><span class="pre">*_download</span></code> é
-<code class="docutils literal notranslate"><span class="pre">list</span> <span class="pre">|</span> <span class="pre">str</span></code>.</p></li>
+<code class="docutils literal notranslate"><span class="pre">list</span> <span class="pre">|</span> <span class="pre">str</span></code>.
+Para guardar as páginas brutas, use o <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg_download</span></code> e
+do <code class="docutils literal notranslate"><span class="pre">cjpg_download</span></code> da família eSAJ, sem <code class="docutils literal notranslate"><span class="pre">retomada</span></code>; nos demais
+tribunais, <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> com a dica de usar <code class="docutils literal notranslate"><span class="pre">retomada</span></code>.</p></li>
 <li><p><strong>Total que mudou.</strong> A sessão retomada pede de novo a primeira página
 pedida, só para ler o total atual. É um pedido a mais por sessão, e assim
 um total que diminuiu nunca faz a retomada pedir uma página além do fim.</p>
