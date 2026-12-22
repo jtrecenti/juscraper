@@ -15,6 +15,7 @@ from juscraper.core.html import parse_html
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html, ordenar_basicos
 from juscraper.courts._esaj.secoes import linhas_da_tabela, tabela_da_secao, tabela_das_audiencias
 from tests._esaj._cpopg import SEM_MOVIMENTACOES, ler, sample
+from tests._helpers import ler_html
 
 pytestmark = SEM_MOVIMENTACOES
 
@@ -132,7 +133,7 @@ _FAMILIA = pytest.mark.parametrize(
 @_FAMILIA
 def test_audiencias_sem_linha_nao_viram_audiencia(sigla, nome):
     """"Não há Audiências futuras" (uma célula com ``colspan``) não vira linha, e a âncora acha a tabela."""
-    doc = parse_html(sample(sigla, nome).read_text(encoding='utf-8'))
+    doc = parse_html(ler_html(sigla, f"cpopg/{nome}"))
     tabela = tabela_das_audiencias(doc)
 
     assert tabela is not None

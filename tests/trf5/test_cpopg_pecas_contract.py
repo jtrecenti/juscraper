@@ -15,7 +15,7 @@ import responses
 
 import juscraper as jus
 from juscraper.courts._trf.download import extract_documento_urls
-from tests._helpers import chamadas_para, load_sample_bytes, params_enviados
+from tests._helpers import chamadas_para, load_sample_bytes, params_enviados, trocar_todas
 from tests.trf5._cpopg import (
     CNJ,
     CNJ_PAGINADO,
@@ -152,8 +152,7 @@ def test_peca_fora_do_detalhe_refeito_vai_para_pecas_falhas_sem_pedido(tmp_path)
     ca_novo = "f" * len(ca_2)
     # O detalhe da sessão nova não tem o link da 1ª peça e dá outro ``ca`` à 2ª.
     link_1 = f"documentoSemLoginHTML.seam?ca={ca_1}&amp;idProcessoDoc={id_1}".encode()
-    assert link_1 in detalhe
-    detalhe_novo = detalhe.replace(link_1, b"").replace(ca_2.encode(), ca_novo.encode())
+    detalhe_novo = trocar_todas(detalhe, link_1, b"").replace(ca_2.encode(), ca_novo.encode())
     assert extract_documento_urls(detalhe_novo.decode("latin-1")) == [(ca_novo, id_2)]
     _formulario()
     _busca()
@@ -188,8 +187,7 @@ def test_pecas_sem_ca_na_sessao_renovada_avisam_uma_vez_no_log(tmp_path, caplog)
     detalhe_novo = detalhe
     for ca, doc_id in documentos:
         link = f"documentoSemLoginHTML.seam?ca={ca}&amp;idProcessoDoc={doc_id}".encode()
-        assert link in detalhe
-        detalhe_novo = detalhe_novo.replace(link, b"")
+        detalhe_novo = trocar_todas(detalhe_novo, link, b"")
     assert extract_documento_urls(detalhe_novo.decode("latin-1")) == []
     _formulario()
     _busca()

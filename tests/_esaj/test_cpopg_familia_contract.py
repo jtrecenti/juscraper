@@ -24,6 +24,7 @@ from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single
 from juscraper.courts._esaj.pasta import documentos_vinculados, parse_parametros_pasta
 from tests._helpers import (
     PDF_FALSO,
+    caminho_do_sample,
     chamadas_para,
     classe_da_sigla,
     load_sample,
@@ -101,7 +102,7 @@ def test_cpopg_le_o_processo_com_todas_as_movimentacoes_da_pagina(sigla, tmp_pat
 
     tabelas = jus.scraper(sigla, download_path=str(tmp_path)).cpopg(cnj)
 
-    esperado = cpopg_parse_single(str(Path(__file__).parents[1] / sigla / "samples" / "cpopg" / "search.html"))
+    esperado = cpopg_parse_single(str(caminho_do_sample(sigla, "cpopg/search.html")))
     basicos = tabelas["basicos"]
     assert basicos["id_processo"].tolist() == [cnj]
     assert basicos["motivo_falha"].tolist() == [None]
