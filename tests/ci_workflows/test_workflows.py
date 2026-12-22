@@ -255,22 +255,14 @@ def test_workflows_bloqueantes_nao_silenciam_falha():
     assert achados == []
 
 
-def test_perna_de_cobertura_existe_e_roda_o_piso():
-    testes = linhas("tests.yml")
-    assert "cobertura: true" in testes
-    passo = testes.index("run: uv run pytest -n auto --cov --cov-report=")
-    assert testes[passo - 1] == "if: ${{ matrix.cobertura }}"
-
-
 def test_gates_rodam_so_na_perna_de_cobertura():
-    """Os testes ``gate`` rodam só na perna de cobertura; as demais pernas da suíte os deixam de fora.
+    """Os testes ``gate`` rodam só na perna de cobertura, que roda o piso; as demais pernas da suíte os deixam de fora.
 
-    O ``-m`` da linha de comando substitui o do ``addopts``: sem repetir o ``not integration``, as pernas rodariam a
-    integração ao vivo.
+    O ``-m`` da linha de comando substitui o do ``addopts``: as pernas sem os gates repetem o filtro dele, senão
+    rodariam o que ele deixa de fora (a integração ao vivo).
     """
-    opcoes = pyproject()["tool"]["pytest"]["ini_options"]
-    assert "-m 'not integration'" in opcoes["addopts"]
-    assert any(marcador.startswith("gate:") for marcador in opcoes["markers"])
+    (filtro,) = re.findall(r"-m '([^']*)'", pyproject()["tool"]["pytest"]["ini_options"]["addopts"])
+    assert f'pytest -n auto -m "{filtro} and not gate"' == SUITE_SEM_GATES
     suites = sorted(
         (nome, passo.get("if", ""), passo["run"])
         for nome, job in workflow("tests.yml")["jobs"].items()
@@ -285,26 +277,21 @@ def test_gates_rodam_so_na_perna_de_cobertura():
     ]
 
 
-def versoes_da_matriz():
-    """As versões de Python da matriz ``pytest`` em push na main e em PR, nessa ordem."""
-    expressao = workflow("tests.yml")["jobs"]["pytest"]["strategy"]["matrix"]["python"]
-    padrao = r"\$\{\{ github\.event_name == 'push' && fromJSON\('(\[.*?\])'\) \|\| fromJSON\('(\[.*?\])'\) \}\}"
-    casou = re.fullmatch(padrao, expressao)
-    assert casou, expressao
-    return json.loads(casou.group(1)), json.loads(casou.group(2))
-
-
 def test_pr_roda_as_pontas_e_a_cobertura_e_a_main_todas_as_versoes():
     # Motivo no tests.yml: nenhuma falha de 13/10 a 22/12/2026 foi só da 3.12 ou da 3.14.
-    na_main, no_pr = versoes_da_matriz()
-    classificadores = [
+    matriz = workflow("tests.yml")["jobs"]["pytest"]["strategy"]["matrix"]
+    na_main = [
         classificador.removeprefix("Programming Language :: Python :: ")
         for classificador in pyproject()["project"]["classifiers"]
         if re.fullmatch(r"Programming Language :: Python :: 3\.\d+", classificador)
     ]
-    assert na_main == classificadores
-    cobertura = workflow("tests.yml")["jobs"]["pytest"]["strategy"]["matrix"]["include"]
-    assert no_pr == [na_main[0], cobertura[0]["python"], na_main[-1]]
+    (cobertura,) = matriz["include"]
+    assert cobertura["cobertura"] is True
+    no_pr = [na_main[0], cobertura["python"], na_main[-1]]
+    assert matriz["python"] == (
+        f"${{{{ github.event_name == 'push' && fromJSON('{json.dumps(na_main)}') "
+        f"|| fromJSON('{json.dumps(no_pr)}') }}}}"
+    )
 
 
 def test_windows_no_pr_so_quando_o_job_caminhos_pede():
@@ -314,7 +301,7 @@ def test_windows_no_pr_so_quando_o_job_caminhos_pede():
     assert jobs["pytest-windows"]["if"] == "needs.caminhos.outputs.windows == 'true'"
     assert jobs["caminhos"]["outputs"] == {"windows": "${{ steps.decidir.outputs.windows }}"}
     # O diff contra o primeiro pai do commit de merge precisa dele no checkout.
-    (checkout,) = [passo for passo in jobs["caminhos"]["steps"] if passo.get("uses", "").startswith("actions/checkout")]
+    (checkout,) = [passo for passo in jobs["caminhos"]["steps"] if "actions/checkout@" in passo.get("uses", "")]
     assert checkout["with"]["fetch-depth"] == 2
 
 
@@ -608,7 +595,8 @@ def test_perna_do_windows_mostra_a_libxml2():
     assert job["runs-on"] == "windows-latest"
     runs = [passo.get("run", "") for passo in job["steps"]]
     assert any("etree.LIBXML_VERSION" in run for run in runs)
-    assert runs[-1] == f"uv run {SUITE_SEM_GATES}"
+    # O último passo roda a suíte (o comando em test_gates_rodam_so_na_perna_de_cobertura).
+    assert "pytest" in runs[-1]
 
 
 def test_suite_inteira_com_historico_completo():

@@ -174,19 +174,16 @@ jobs:
         id: decidir
         env:
           EVENTO: ${{ github.event_name }}
-        # O diff fica numa variável antes do grep: se o git falhasse dentro do
-        # if, o passo seguiria como PR que não pede o Windows.
+        # Sem --no-renames, mover um arquivo para fora de src/ aparece só no
+        # caminho novo. Se o git falhar, o passo reprova (bash -e) em vez de
+        # concluir que o PR não pede o Windows.
         run: |
-          if [ "$EVENTO" != pull_request ]; then
-            echo "Push na main: o Windows roda sempre."
-            windows=true
-          else
-            # Sem --no-renames, mover um arquivo para fora de src/ aparece só
-            # no caminho novo.
-            arquivos="$(git diff --no-renames --name-only HEAD^1 HEAD)"
-            if grep -E '^(src/|tests/(.+/)?samples/|pyproject\.toml$|uv\.lock$|\.gitattributes$|\.github/workflows/tests\.yml$)' <<< "$arquivos"; then
-              echo "O PR muda o que roda no Windows (arquivos acima)."
-              windows=true
+          windows=true
+          if [ "$EVENTO" = pull_request ]; then
+            arquivos="$(git diff --no-renames --name-only HEAD^1 HEAD -- \
+              src 'tests/*/samples/*' pyproject.toml uv.lock .gitattributes .github/workflows/tests.yml)"
+            if [ -n "$arquivos" ]; then
+              printf 'O PR muda o que roda no Windows:\n%s\n' "$arquivos"
             else
               echo "O PR não muda src/, samples, dependências, .gitattributes nem este workflow: o Windows fica para o push na main."
               windows=false
@@ -232,29 +229,24 @@ jobs:
     needs: [pytest, pytest-pisos, site, caminhos, pytest-windows]
     runs-on: ubuntu-latest
     steps:
-      # O Windows pulado só passa quando o job `caminhos` terminou e disse que
-      # o PR não pede o Windows; pulado por outro motivo (o `caminhos` falhou)
+      # O Windows pulado só passa quando o job `caminhos` disse que o PR não o
+      # pede; pulado por outro motivo (o `caminhos` falhou e não disse nada)
       # reprova.
       - name: Conferir o resultado de todas as pernas
         env:
           RESULTADO: ${{ needs.pytest.result }}
           RESULTADO_PISO: ${{ needs.pytest-pisos.result }}
           RESULTADO_SITE: ${{ needs.site.result }}
-          RESULTADO_CAMINHOS: ${{ needs.caminhos.result }}
           PEDE_WINDOWS: ${{ needs.caminhos.outputs.windows }}
           RESULTADO_WINDOWS: ${{ needs.pytest-windows.result }}
         run: |
           echo "pytest: $RESULTADO"
           echo "pytest com os pisos das dependências: $RESULTADO_PISO"
           echo "site no Sphinx: $RESULTADO_SITE"
-          echo "caminhos que pedem o Windows: $RESULTADO_CAMINHOS (windows=$PEDE_WINDOWS)"
-          echo "pytest no Windows: $RESULTADO_WINDOWS"
+          echo "pytest no Windows: $RESULTADO_WINDOWS (pedido pelo PR: $PEDE_WINDOWS)"
           test "$RESULTADO" = "success"
           test "$RESULTADO_PISO" = "success"
           test "$RESULTADO_SITE" = "success"
-          test "$RESULTADO_CAMINHOS" = "success"
-          if [ "$PEDE_WINDOWS" = false ]; then
-            test "$RESULTADO_WINDOWS" = "skipped"
-          else
-            test "$RESULTADO_WINDOWS" = "success"
-          fi
+          esperado_windows=success
+          [ "$PEDE_WINDOWS" = false ] && esperado_windows=skipped
+          test "$RESULTADO_WINDOWS" = "$esperado_windows"

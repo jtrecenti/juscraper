@@ -329,7 +329,7 @@ def test_relatorio_traz_as_suites_e_quem_ficou_fora(tmp_path, tribunal, suite, f
         # O Windows pulado passa só quando o job `caminhos` decidiu que o PR não o pede.
         ({"PEDE_WINDOWS": "false", "RESULTADO_WINDOWS": "skipped"}, 0),
         ({"RESULTADO_WINDOWS": "skipped"}, 1),
-        ({"RESULTADO_CAMINHOS": "failure", "PEDE_WINDOWS": "", "RESULTADO_WINDOWS": "skipped"}, 1),
+        ({"PEDE_WINDOWS": "", "RESULTADO_WINDOWS": "skipped"}, 1),
         ({"PEDE_WINDOWS": "false", "RESULTADO_WINDOWS": "failure"}, 1),
     ],
     ids=["tudo-verde", "piso-falhou", "matriz-falhou", "site-falhou", "site-pulado", "windows-falhou",
@@ -339,7 +339,7 @@ def test_relatorio_traz_as_suites_e_quem_ficou_fora(tmp_path, tribunal, suite, f
 def test_testes_obrigatorios_exigem_todas_as_pernas(tmp_path, diferentes, esperado):
     resultados = {
         **dict.fromkeys(
-            ("RESULTADO", "RESULTADO_PISO", "RESULTADO_SITE", "RESULTADO_CAMINHOS", "RESULTADO_WINDOWS"), "success",
+            ("RESULTADO", "RESULTADO_PISO", "RESULTADO_SITE", "RESULTADO_WINDOWS"), "success",
         ),
         "PEDE_WINDOWS": "true",
     }
@@ -379,9 +379,8 @@ def test_windows_roda_no_pr_so_quando_muda_o_que_roda_nele(tmp_path, mudanca, wi
 
 
 def test_windows_roda_sempre_no_push(tmp_path):
-    pasta = checkout_de_pr(tmp_path / "repo", acrescentar("README.md"))
-
-    codigo, saidas, log = rodar(bloco_run("tests.yml", "Decidir se o Windows roda"), pasta, EVENTO="push")
+    # Sem repositório: em push o passo nem consulta o git.
+    codigo, saidas, log = rodar(bloco_run("tests.yml", "Decidir se o Windows roda"), tmp_path, EVENTO="push")
 
     assert codigo == 0, log
     assert saidas == {"windows": "true"}
