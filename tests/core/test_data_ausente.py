@@ -1,8 +1,7 @@
 """``e_data_ausente`` e ``esvaziar_data_ausente``: a data que o backend grava no lugar da que falta.
 
-A regra e os marcadores medidos estão em ``docs/_dev/datas.md`` > **Data
-ausente na saída**; o contrato de cada tribunal, em
-``tests/test_data_ausente_na_saida.py``.
+Os marcadores medidos ficam em ``DATA_AUSENTE`` do ``parse.py`` de cada
+tribunal; o contrato de cada um, em ``tests/test_data_ausente_na_saida.py``.
 """
 from __future__ import annotations
 

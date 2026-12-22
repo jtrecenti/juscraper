@@ -1,8 +1,12 @@
-"""Pasta completa volta sem requisição: a trava do contrato de ``docs/_dev/retomada.md``.
+"""Pasta completa volta sem requisição: a coleta já completa de ``retomada=`` só lê a pasta.
 
-A seção **Pasta completa sem requisição** dele explica as três listas, ``CENARIOS``, ``COBERTOS`` e ``SEM_CENARIO``.
-Para cada método de ``METODOS``, uma coleta pequena num portal de mentira grava a pasta, a mesma chamada é repetida
-e não pode pedir nada ao portal: nem a página, nem a sessão, nem o formulário, nem a lista de opções.
+Todo método público com ``retomada`` está em uma de três listas: ``CENARIOS`` (um portal simulado grava a pasta, a
+chamada se repete e ``responses.calls`` tem de ficar vazio), ``COBERTOS`` (outro teste já confere a repetição sem
+requisição, com o nome dele) ou ``SEM_CENARIO`` (o motivo de não haver portal simulado: dívida declarada, e não
+isenção). Para cada método de ``METODOS``, uma coleta pequena grava a pasta, a mesma chamada é repetida e não pode pedir
+nada ao portal: nem a página, nem a sessão, nem o formulário, nem a lista de opções, nem o token. O raspador que pede
+algo antes do laço (``coleta_completa`` antes de abrir a busca, ou o pedido de preparo dentro do primeiro pedido de
+página) só o pede quando há página a pedir.
 """
 from __future__ import annotations
 
@@ -477,7 +481,8 @@ def test_todo_metodo_com_retomada_tem_cenario_cobertura_ou_motivo():
     assert not repetidos, f"Método em mais de uma lista de tests/test_retomada_pasta_completa.py: {repetidos}"
     faltam = sorted(set(METODOS) - set(listados))
     assert not faltam, (
-        "Método com retomada= sem a trava de pasta completa (docs/_dev/retomada.md): monte o cenário em CENARIOS, "
+        "Método com retomada= sem a trava de pasta completa (a coleta completa volta da pasta sem requisição): "
+        "monte o cenário em CENARIOS, "
         f"aponte o teste que a confere em COBERTOS ou registre o motivo em SEM_CENARIO. {faltam}"
     )
     fora = sorted(set(listados) - set(METODOS))

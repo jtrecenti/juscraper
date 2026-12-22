@@ -7,7 +7,16 @@ UTC (#865). Quem monta no código a hora de um limite (``T23:59:59``,
 ``235959``) ou o ``lte`` de um ``range`` do Elasticsearch decide a cobertura
 do dia sem que o portal decida por ele. Cada um desses pontos precisa da
 medição ao vivo num comentário ao lado e entra em ``PERMITIDOS`` com a
-referência dela (``docs/_dev/datas.md``).
+referência dela.
+
+O intervalo pedido em dias (``data_*_inicio``/``data_*_fim``) é fechado e cobre os dias inteiros no backend: o início
+vale desde a meia-noite do primeiro dia e o fim inclui o último instante do último dia, na precisão (segundo,
+milissegundo, 100 ns) e no fuso em que o backend guarda e compara a data; a busca dividida por data depende disso, e
+duas janelas vizinhas não podem perder nem repetir um dia. Data sem hora (``DD/MM/AAAA`` ou ``AAAA-MM-DD``): quem
+fecha o dia é o backend, e o raspador só a repassa. A medição do limite montado no código registra a soma dos dias
+(com um dia útil movimentado ``D``, o total de ``D..D`` mais o de ``D+1..D+1`` é igual ao de ``D..D+1``, e nenhum é
+zero), a precisão do instante guardado (há documento no último segundo, ou na última fração, do dia?) e o fuso (UTC
+ou hora de Brasília, e se o dia em que o documento cai bate com a data que o portal mostra).
 """
 from __future__ import annotations
 
@@ -73,8 +82,8 @@ def test_limite_de_data_montado_no_codigo_tem_medicao_registrada():
     assert novos == [], (
         "Limite de intervalo de data montado no código sem medição registrada. Meça ao vivo se o fim cobre "
         "o dia inteiro e se o início começa no início do dia, na precisão e no fuso do backend; registre a "
-        "medição num comentário ao lado e inclua o ponto em PERMITIDOS (docs/_dev/datas.md > Intervalo de datas "
-        "enviado ao backend):\n" + "\n".join(f"{caminho}: {escopo}" for caminho, escopo in novos)
+        "medição num comentário ao lado e inclua o ponto em PERMITIDOS (soma dos dias, precisão e fuso; "
+        "ver a docstring deste arquivo):\n" + "\n".join(f"{caminho}: {escopo}" for caminho, escopo in novos)
     )
     # Ponto que deixou de montar limite sai da lista, para ela não guardar medição de código que não existe.
     assert sorted(PERMITIDOS.keys() - achados) == []
