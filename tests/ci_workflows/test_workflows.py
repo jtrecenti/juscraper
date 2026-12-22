@@ -7,6 +7,7 @@ import tomllib
 from collections import defaultdict
 from pathlib import Path
 
+import pytest
 import yaml
 from packaging.markers import Marker
 from packaging.requirements import Requirement
@@ -578,6 +579,17 @@ def test_python_vem_do_setup_uv_em_todos_os_workflows():
 def test_dependabot_sobe_as_actions():
     atualizacoes = yaml.safe_load((RAIZ / ".github/dependabot.yml").read_text(encoding="utf-8"))["updates"]
     assert "github-actions" in [atualizacao["package-ecosystem"] for atualizacao in atualizacoes]
+
+
+@pytest.mark.parametrize(
+    ("nome", "prefixo"), [("tests.yml", "testes"), ("lint.yml", "lint"), ("quality.yml", "qualidade")],
+)
+def test_push_novo_no_pr_cancela_a_execucao_anterior(nome, prefixo):
+    # O grupo é o número do PR; em push na main, o commit, e nada se cancela.
+    assert workflow(nome)["concurrency"] == {
+        "group": f"{prefixo}-${{{{ github.event.pull_request.number || github.sha }}}}",
+        "cancel-in-progress": True,
+    }
 
 
 def test_documentacao_publica_so_da_main_e_um_run_de_cada_vez():
