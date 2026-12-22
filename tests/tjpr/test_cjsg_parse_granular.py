@@ -1,6 +1,7 @@
 """Granular characterization tests for the TJPR CJSG parser."""
 from __future__ import annotations
 
+import warnings
 from datetime import date
 from types import SimpleNamespace
 
@@ -10,7 +11,9 @@ import requests
 from bs4 import BeautifulSoup
 
 from juscraper.core.base import _texto_ausente_como_none
+from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.courts.tjpr.download import VISUALIZAR_URL
+from juscraper.courts.tjpr.exceptions import EmentaPendenteWarning
 from juscraper.courts.tjpr.parse import EMENTA_PENDENTE, _ementa_pendente, cjsg_parse
 from tests._helpers import load_sample
 
@@ -222,10 +225,30 @@ def test_cjsg_parse_keeps_truncated_ementa_after_row_request_error(mocker):
     request_fn.assert_called_once()
 
 
-def test_cjsg_parse_propagates_programming_errors_from_full_ementa_fetch(mocker):
+def test_cjsg_parse_erro_do_raspador_na_ementa_completa_fica_na_linha(mocker):
+    """Pela matriz de falhas, o erro do raspador é falha da linha: a ementa fica truncada, com o aviso."""
     request_fn = mocker.Mock(side_effect=AttributeError("contrato inválido"))
 
-    with pytest.raises(AttributeError, match="contrato inválido"):
+    result = cjsg_parse(
+        [PAGINA_COM_BORDAS],
+        criterio="dano moral",
+        request_fn=request_fn,
+    )
+
+    assert result.loc[1, "ementa"] == f"{TRUNCATED_WITH_ID}\n[Erro ao buscar ementa completa: contrato inválido]"
+
+
+@pytest.mark.parametrize(
+    "erro",
+    [
+        pytest.param(ImportError("extra"), id="propaga"),
+        pytest.param(BotChallengeBlockedError("TJPR", "https://portal"), id="encerra"),
+    ],
+)
+def test_cjsg_parse_falha_que_nao_e_da_linha_sobe(mocker, erro):
+    request_fn = mocker.Mock(side_effect=erro)
+
+    with pytest.raises(type(erro)):
         cjsg_parse(
             [PAGINA_COM_BORDAS],
             criterio="dano moral",
@@ -238,7 +261,7 @@ def test_decisao_sem_ementa_sai_ausente():
 
     Sample real da busca sem termo: 33 das 40 linhas do TJ vêm sem ementa, e
     uma traz o aviso do portal de ementa ainda não liberada, que também sai
-    ausente, com ``UserWarning``.
+    ausente, com ``EmentaPendenteWarning``.
     """
     html = load_sample("tjpr", "cjsg/results_sem_termo.html")
     tabela = BeautifulSoup(html, "html.parser").select_one("table.resultTable.jurisprudencia")
@@ -249,7 +272,7 @@ def test_decisao_sem_ementa_sai_ausente():
         if not linha.find("input", {"name": "idsSelecionadosCidh"})
     ]
 
-    with pytest.warns(UserWarning, match=r"1 de 40 decisão\(ões\) sem ementa liberada"):
+    with pytest.warns(EmentaPendenteWarning, match=r"1 de 40 decisão\(ões\) sem ementa liberada"):
         df = cjsg_parse([html])
 
     assert len(df) == len(celulas)
@@ -265,6 +288,15 @@ def test_decisao_sem_ementa_sai_ausente():
             assert "Decisão monocrática" in dados_td.get_text()
     assert df["ementa"].isna().sum() == 34
     assert not df["ementa"].str.contains("pendente de análise", na=False).any()
+
+
+def test_pagina_sem_ementa_pendente_nao_avisa():
+    """Página sem o aviso do portal não emite ``EmentaPendenteWarning``, que a suíte ignora."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", EmentaPendenteWarning)
+        df = cjsg_parse([load_sample("tjpr", "cjsg/results_normal_page_01.html")])
+
+    assert not df.empty
 
 
 @pytest.mark.parametrize(

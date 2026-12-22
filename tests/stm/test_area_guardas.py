@@ -1,4 +1,4 @@
-"""Guardas da área STM: as regras de ``CONTRIBUTING.md`` > **STM** que valem para todos os métodos.
+"""Guardas da área STM: as regras que valem para todos os métodos.
 
 Cada teste cobre uma regra inteira, e não um método: o caminho único dos
 pedidos, o motivo comum da resposta vazia, o id inválido como linha
@@ -9,7 +9,9 @@ segunda rodada.
 from __future__ import annotations
 
 import ast
+import contextlib
 import re
+import sqlite3
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -26,7 +28,7 @@ from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
 from juscraper.courts.stm.movimentacoes_download import MODAL_URL as MODAL_DAS_MOVIMENTACOES_URL
 from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo, nos_da_arvore
 from tests._helpers import avisos_de_falha, queda_do_keep_alive
-from tests.schemas.test_output_columns import LEITURAS, resultados_lidos
+from tests.schemas._output_columns import LEITURAS, resultados_lidos
 
 _PACOTE_STM = "courts/stm/"
 
@@ -95,7 +97,10 @@ def test_todo_pedido_do_stm_passa_pelas_funcoes_de_pedido():
         for escopo, linha in _chamadas_http(arvore)
         if (nome, escopo) not in _QUEM_PEDE
     ]
-    assert not fora, f"Pedido HTTP fora das funções de pedido do STM: {fora}"
+    assert not fora, (
+        "Pedido HTTP fora das funções de pedido do STM (``baixar_pagina``, ``pedir_datatables`` e o ``pedir`` de "
+        f"``baixar_inteiro_teor``): {fora}"
+    )
 
 
 def test_resposta_vazia_so_tem_o_motivo_comum():
@@ -152,9 +157,10 @@ def test_retomada_guarda_a_impressao_dos_ids_e_nao_a_lista(metodo, tmp_path):
         _LOTES[metodo](jus.scraper("stm", sleep_time=0), ids, retomada=tmp_path)
 
     assert not rsps.calls
-    manifesto = (tmp_path / "manifest.json").read_text(encoding="utf-8")
-    assert "nao-e-id-de-teste" not in manifesto
-    assert re.search(r'"[0-9a-f]{64}"', manifesto)
+    with contextlib.closing(sqlite3.connect(tmp_path / "retomada.sqlite")) as con:
+        identidade = con.execute("SELECT valor FROM meta WHERE chave = 'identidade'").fetchone()[0]
+    assert "nao-e-id-de-teste" not in identidade
+    assert re.search(r'"[0-9a-f]{64}"', identidade)
 
 
 _ID_DO_PORTAL = "00a29c68e4e2bb49470a658c15b12c02"

@@ -19,12 +19,9 @@ from juscraper.core.failures import (
     MOTIVO_NAO_PDF,
 )
 from juscraper.courts.stm.inteiro_teor import EnderecoInvalidoError, InteiroTeorIndisponivelError, url_corrigida
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, relogio_do_intervalo
+from tests.stm._inteiro_teor_contract import PDF, URL_EPROC, UUID, _cjsg, _pdf
 
-PDF = b"%PDF-1.4\n%\xc7\xec\x8f\xa2\n1 0 obj\nendobj\n%%EOF\n"
-UUID = "cbb3c68a2a6c472eef9576d05988cef88459cc90295cd7a818e1b04802c93d21"
-# Os formatos da coluna ``url_inteiro_teor`` do cjsg.
-URL_EPROC = f"https://eproc2g.stm.jus.br/eproc_2g_prod/externo_controlador.php?acao=visualizar_acordao&uuid={UUID}"
 URL_WWW2 = "https://www2.stm.jus.br/pesquisa/acordao/2015/50/10022722/10022722.pdf"
 # Um dos 45 endereços que o portal publicou sem a barra entre a pasta e o arquivo (404 em 06/12/2026).
 URL_SEM_BARRA = "https://www2.stm.jus.br/pesquisa/acordao/2005/510/01.000014501.0000145.pdf"
@@ -37,10 +34,6 @@ def _arquivos(pasta: Path) -> list[Path]:
 
 def _stm(**kwargs):
     return jus.scraper("stm", sleep_time=0, **kwargs)
-
-
-def _pdf(url: str) -> None:
-    responses.add(responses.GET, url, body=PDF, content_type="application/pdf")
 
 
 def _no_destino(pasta: Path, conteudo: bytes, nome: str = f"{UUID}.pdf") -> Path:
@@ -193,10 +186,6 @@ def test_bloqueio_do_waf_levanta_e_nao_grava(tmp_path):
     assert _arquivos(tmp_path) == []
 
 
-def _cjsg(*urls: object) -> pd.DataFrame:
-    return pd.DataFrame({"processo": [f"p{i}" for i in range(len(urls))], "url_inteiro_teor": list(urls)})
-
-
 @responses.activate
 def test_lote_uma_linha_por_acordao_com_o_motivo_da_falha(tmp_path):
     """A célula vazia sai ``entrada_invalida`` sem pedido; a resposta sem PDF, ``nao_pdf``; o 404, ``http_404``."""
@@ -230,15 +219,31 @@ def test_aviso_da_linha_sem_processo_cita_o_endereco(tmp_path):
 
 
 @responses.activate
+def test_lote_le_a_tabela_de_csv_com_celulas_vazias(tmp_path):
+    """As células vazias voltam de CSV como ``NaN``: a linha é citada pela coluna preenchida, sem "nan"."""
+    responses.add(responses.GET, URL_WWW2, status=404)
+    arquivo = tmp_path / "cjsg.csv"
+    pd.DataFrame({"processo": [None, None], "url_inteiro_teor": [URL_WWW2, None]}).to_csv(arquivo, index=False)
+
+    with pytest.warns(UserWarning, match=r"2 download") as avisos:
+        df = _stm().baixar_inteiros_teores(pd.read_csv(arquivo), diretorio=str(tmp_path))
+
+    mensagem = str(avisos[0].message)
+    assert f"{URL_WWW2}: http_404" in mensagem
+    assert f"(sem processo nem url_inteiro_teor): {MOTIVO_ENTRADA_INVALIDA}" in mensagem
+    assert "nan" not in mensagem
+    assert list(df["motivo_falha"]) == ["http_404", MOTIVO_ENTRADA_INVALIDA]
+
+
+@responses.activate
 def test_lote_espera_sleep_time_entre_os_pedidos(mocker, tmp_path):
-    sleep = mocker.patch("juscraper.core.intervalo.time.sleep")
+    pausas = relogio_do_intervalo(mocker)
     _pdf(URL_EPROC)
     _pdf(URL_WWW2)
 
     jus.scraper("stm", sleep_time=3).baixar_inteiros_teores(_cjsg(URL_EPROC, URL_WWW2), diretorio=str(tmp_path))
 
-    assert len(sleep.call_args_list) == 1
-    assert 0 < sleep.call_args.args[0] <= 3
+    assert pausas == [3]
 
 
 @responses.activate

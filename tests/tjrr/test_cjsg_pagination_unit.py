@@ -1,12 +1,13 @@
 """Testes unitarios da extracao de contagem TJRR via util compartilhado (refs #87)."""
 from __future__ import annotations
 
+import contextlib
 import re
 
 import pytest
-from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.html import HtmlElement, parse_html
 from juscraper.courts.tjrr import download
 from juscraper.courts.tjrr.download import (
     _datatables_with_pages,
@@ -18,7 +19,7 @@ from juscraper.courts.tjrr.download import (
     _pagination_form,
 )
 from juscraper.courts.tjrr.schemas import InputCJSGTJRR
-from tests._helpers import load_sample
+from tests._helpers import load_sample, trocar, trocar_todas
 from tests.tjrr._helpers import get_datatable_id
 
 
@@ -26,8 +27,8 @@ def _sample(name: str) -> str:
     return load_sample("tjrr", f"cjsg/{name}")
 
 
-def _soup(html: str) -> BeautifulSoup:
-    return BeautifulSoup(html, "html.parser")
+def _soup(html: str) -> HtmlElement:
+    return parse_html(html)
 
 
 def test_get_total_pages_results_normal():
@@ -228,10 +229,8 @@ def test_datatables_with_pages_sem_o_div_de_acordaos_levanta():
     """
     div = '<div id="formPesquisa:j_idt155:dataTablePesquisa" class="ui-datatable ui-widget">'
     html = _sample("single_page.html")
-    assert html.count(div) == 1
-    html = html.replace(div, '<div class="ui-datatable ui-widget">').replace(
-        '<span class="ui-paginator-current">(1 of 65)</span>', ""
-    )
+    html = trocar(html, div, '<div class="ui-datatable ui-widget">')
+    html = trocar_todas(html, '<span class="ui-paginator-current">(1 of 65)</span>', "")
     assert _get_total_pages(html) == 41
     with pytest.raises(PaginaInesperadaError, match="não traz o elemento dela"):
         _datatables_with_pages(html, _soup(html))
@@ -282,13 +281,13 @@ def paginate_calls(mocker) -> list:
 
 
 def test_download_page_pages_both_tables_and_joins(paginate_calls):
-    out = _download_page(_no_request, {}, 2, [("a", 5), ("a2", 3)], 0.5)
+    out = _download_page(_no_request, {}, 2, [("a", 5), ("a2", 3)], contextlib.nullcontext)
     assert paginate_calls == [(2, "a"), (2, "a2")]
     assert out == _pagina_falsa("a", 2) + _pagina_falsa("a2", 2)
 
 
 def test_download_page_skips_table_past_its_end(paginate_calls):
-    _download_page(_no_request, {}, 4, [("a", 5), ("a2", 3)], 0)
+    _download_page(_no_request, {}, 4, [("a", 5), ("a2", 3)], contextlib.nullcontext)
     assert paginate_calls == [(4, "a")]
 
 
@@ -333,7 +332,7 @@ def test_manager_paginas_1_nao_conta_paginas(mocker, paginate_calls):
     mocker.patch.object(download, "_search", return_value=_P1)
     contagem = mocker.patch.object(download, "_datatables_with_pages")
     form = mocker.patch.object(download, "_pagination_form")
-    parse = mocker.spy(download, "BeautifulSoup")
+    parse = mocker.spy(download, "parse_html")
     assert _baixar([1]) == [_P1]
     parse.assert_not_called()
     contagem.assert_not_called()
@@ -376,7 +375,7 @@ def test_manager_parseia_o_html_da_pagina_1_uma_vez(mocker, paginas):
     mocker.patch.object(download, "_get_total_pages", return_value=3)
     mocker.patch("time.sleep")
     mocker.patch.object(download, "_paginate", side_effect=lambda _r, _f, page, dtid: _pagina_falsa(dtid, page))
-    parse = mocker.spy(download, "BeautifulSoup")
+    parse = mocker.spy(download, "parse_html")
     form = mocker.spy(download, "_pagination_form")
     out = _baixar(paginas)
     assert len(out) == 3

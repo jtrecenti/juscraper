@@ -16,7 +16,8 @@ Samples capturados de ``www4.tjmg.jus.br/juridico/sf`` em 26/09/2026:
 * ``captcha.png`` e ``dwr_validate.txt`` — imagem do captcha e resposta DWR 3
   que aceita o codigo, capturadas em 01/12/2026 pelo script abaixo. O 401 da
   pagina sem sessao validada e simulado so pelo status, que e o que o
-  raspador le (ver ``CONTRIBUTING.md`` > **Sessão validada por captcha ou token**).
+  raspador le: o portal so pede o captcha em parte do dia (o 401 foi as 10h40 de 01/12/2026, e as 20h30 a
+  consulta respondia sem captcha).
 
 Recaptura: ``python -m tests.fixtures.capture.tjmg_cposg``. Os processos
 evoluem no tribunal (baixa, novos recursos, anonimizacao de nomes), entao
@@ -32,6 +33,7 @@ from pydantic import ValidationError
 from responses import matchers
 
 import juscraper as jus
+from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.failures import EXEMPLOS_NO_AVISO
 from juscraper.courts.tjmg.client import TJMGScraper
 from juscraper.courts.tjmg.cposg_parse import cposg_parse, parse_partes
@@ -42,7 +44,9 @@ from tests._helpers import (
     corpo_enviado,
     load_sample,
     load_sample_bytes,
+    relogio_do_intervalo,
     timeout_enviado,
+    trocar,
     urls_enviadas,
 )
 from tests.tjmg._helpers import FALHAS_DE_REDE, add_captcha, add_dwr
@@ -109,9 +113,9 @@ def test_cposg_single_returns_partes_and_advogados(scraper):
     assert str(row["data_distribuicao"]) == "2026-06-09"
     assert row["partes"][0] == {
         "tipo": "Apelante",
-        "nome": "LEANDRO SERGIO DIAS",
+        "nome": "Parte Ficticia 3",
         "baixa": None,
-        "advogados": [{"oab": "165085N/MG", "nome": "LUIS FERNANDO BATISTA"}],
+        "advogados": [{"oab": "000000N/MG", "nome": "Advogado Ficticio 12"}],
     }
     assert [p["tipo"] for p in row["partes"]] == ["Apelante", "Apelado", "Vítima"]
     assert row["motivo_falha"] is None
@@ -130,9 +134,29 @@ def test_cposg_multi_recursos_one_row_each(scraper):
     assert list(df["processo_interno"]) == ["1.0000.26.149284-7/001", "1.0000.26.149284-7/002"]
     assert list(df["classe"]) == ["Apelação Cível", "Embargos de Declaração-Cv"]
     apelante = df.iloc[0]["partes"][0]
-    assert apelante["nome"] == "RAFAELA LUCIA MARCELINO"
-    assert [a["oab"] for a in apelante["advogados"]] == ["159502N/MG", "164867N/MG", "182853N/MG"]
+    assert apelante["nome"] == "Parte Ficticia 2"
+    assert [a["oab"] for a in apelante["advogados"]] == ["000000N/MG", "000000N/MG", "000000N/MG"]
     assert df.iloc[1]["partes"][1]["tipo"] == "Embargado"
+
+
+@responses.activate
+def test_cposg_pausa_de_sleep_time_entre_as_paginas_do_lote(mocker):
+    """Cada página do lote, de resultado ou de partes, sai a ``sleep_time`` da anterior; a primeira não espera.
+
+    Dois números, um com um recurso e outro com dois: cinco páginas, quatro pausas.
+    """
+    pausas = relogio_do_intervalo(mocker)
+    _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    _add(PARTES_URL, "10000264083767001", "partes_single")
+    _add(RESULTADO_URL, "50003445720258130461", "resultado_multi")
+    _add(PARTES_URL, "10000261492847001", "partes_multi_1")
+    _add(PARTES_URL, "10000261492847002", "partes_multi_2")
+
+    df = jus.scraper("tjmg", sleep_time=0.25).cposg(["0000359-79.2020.8.13.0205", "5000344-57.2025.8.13.0461"])
+
+    assert len(df) == 3
+    assert len(responses.calls) == 5
+    assert pausas == [0.25] * 4
 
 
 @responses.activate
@@ -204,7 +228,7 @@ def test_cposg_not_found_keeps_id_cnj_row(scraper):
     "corpo",
     [
         pytest.param(
-            load_sample_bytes("tjmg", "cposg/resultado_single.html").replace(b"0000359-79.2020.8.13.0205", b""),
+            trocar(load_sample_bytes("tjmg", "cposg/resultado_single.html"), b"0000359-79.2020.8.13.0205", b""),
             id="bloco-sem-numeracao-unica",
         ),
         pytest.param(load_sample_bytes("tjmg", "cjsg/form_acordao.html"), id="formulario-do-cjsg"),
@@ -235,11 +259,27 @@ def test_cposg_kwarg_desconhecido_texto_canonico(scraper):
 
 
 @pytest.mark.parametrize("metodo", ["cposg", "cposg_download"])
-def test_cposg_rejects_invalid_length(scraper, mocker, metodo):
+@pytest.mark.parametrize("numero", ["123", "", " ", "0000359-79.2020.8.13.0205x"])
+def test_cposg_numero_solto_invalido_levanta_sem_pedido(scraper, mocker, metodo, numero):
     pedido = mocker.patch.object(scraper, "_request_with_retry")
-    with pytest.raises(ValidationError, match="17 digitos"):
-        getattr(scraper, metodo)(["0000359-79.2020.8.13.0205", "123"])
+    with pytest.raises(ValidationError, match="17 ou 20 dígitos"):
+        getattr(scraper, metodo)(numero)
     pedido.assert_not_called()
+
+
+@responses.activate
+def test_cposg_item_invalido_da_lista_vira_entrada_invalida_sem_pedido(scraper):
+    """Antes, um item inválido recusava a lista inteira; agora só ele sai ``entrada_invalida``, e os demais seguem."""
+    _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    _add(PARTES_URL, "10000264083767001", "partes_single")
+
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        df = scraper.cposg(["0000359-79.2020.8.13.0205", "123", None])
+
+    assert list(df["id_cnj"]) == ["00003597920208130205", "123", None]
+    assert list(df["motivo_falha"].iloc[1:]) == ["entrada_invalida", "entrada_invalida"]
+    assert df["processo_interno"].iloc[0] == "1.0000.26.408376-7/001"
+    assert sum((c.request.url or "").startswith(RESULTADO_URL) for c in responses.calls) == 1
 
 
 @pytest.mark.parametrize("falha", FALHAS_DE_REDE)
@@ -342,7 +382,7 @@ def test_cposg_politica_ajusta_tentativas(mocker):
 @responses.activate
 def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
     """Advogado e identificado pela estrutura da tabela, nao pelo formato da OAB."""
-    partes = load_sample_bytes("tjmg", "cposg/partes_single.html").replace(b"165085N/MG", b"12.345-A/MG")
+    partes = trocar(load_sample_bytes("tjmg", "cposg/partes_single.html"), b"000000N/MG", b"12.345-A/MG")
     _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
     responses.add(
         responses.GET,
@@ -354,7 +394,7 @@ def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
 
     df = scraper.cposg("0000359-79.2020.8.13.0205")
 
-    assert df.iloc[0]["partes"][0]["advogados"] == [{"oab": "12.345-A/MG", "nome": "LUIS FERNANDO BATISTA"}]
+    assert df.iloc[0]["partes"][0]["advogados"] == [{"oab": "12.345-A/MG", "nome": "Advogado Ficticio 12"}]
 
 
 @pytest.mark.parametrize(
@@ -365,9 +405,9 @@ def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
             [
                 {
                     "tipo": "Apelante",
-                    "nome": "LEANDRO SERGIO DIAS",
+                    "nome": "Parte Ficticia 3",
                     "baixa": None,
-                    "advogados": [{"oab": "165085N/MG", "nome": "LUIS FERNANDO BATISTA"}],
+                    "advogados": [{"oab": "000000N/MG", "nome": "Advogado Ficticio 12"}],
                 },
                 {"tipo": "Apelado", "nome": "MINISTÉRIO PÚBLICO - MPMG", "baixa": None, "advogados": []},
                 {"tipo": "Vítima", "nome": "M.F.S.", "baixa": None, "advogados": []},
@@ -379,19 +419,19 @@ def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
             [
                 {
                     "tipo": "Apelante",
-                    "nome": "RAFAELA LUCIA MARCELINO",
+                    "nome": "Parte Ficticia 2",
                     "baixa": None,
                     "advogados": [
-                        {"oab": "159502N/MG", "nome": "VICTOR SANTANA LINS CERQUEIRA"},
-                        {"oab": "164867N/MG", "nome": "GABRIEL SANTOS DURAES"},
-                        {"oab": "182853N/MG", "nome": "WELLINGTON VICENTE DE BARROS"},
+                        {"oab": "000000N/MG", "nome": "Advogado Ficticio 8"},
+                        {"oab": "000000N/MG", "nome": "Advogado Ficticio 9"},
+                        {"oab": "000000N/MG", "nome": "Advogado Ficticio 10"},
                     ],
                 },
                 {
                     "tipo": "Apelado",
                     "nome": "VALE S/A",
                     "baixa": None,
-                    "advogados": [{"oab": "74175N/MG", "nome": "DANILO FERNANDEZ MIRANDA"}],
+                    "advogados": [{"oab": "00000N/MG", "nome": "Advogado Ficticio 11"}],
                 },
             ],
             id="multi-1",
@@ -401,15 +441,15 @@ def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
             [
                 {
                     "tipo": "Embargante",
-                    "nome": "RAFAELA LUCIA MARCELINO",
+                    "nome": "Parte Ficticia 2",
                     "baixa": None,
-                    "advogados": [{"oab": "164867N/MG", "nome": "GABRIEL SANTOS DURAES"}],
+                    "advogados": [{"oab": "000000N/MG", "nome": "Advogado Ficticio 9"}],
                 },
                 {
                     "tipo": "Embargado",
                     "nome": "VALE S/A",
                     "baixa": None,
-                    "advogados": [{"oab": "74175N/MG", "nome": "DANILO FERNANDEZ MIRANDA"}],
+                    "advogados": [{"oab": "00000N/MG", "nome": "Advogado Ficticio 11"}],
                 },
             ],
             id="multi-2",
@@ -421,15 +461,15 @@ def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
                     "tipo": "Apelante",
                     "nome": "DEFENSORIA PÚBLICA ESTADO MINAS GERAIS",
                     "baixa": "04/05/2012 - REMETIDOS à COMARCA DE ORIGEM",
-                    "advogados": [{"oab": "606D/MG", "nome": "MARCUS TARCÍSIO SILVA DE CASTRO"}],
+                    "advogados": [{"oab": "000D/MG", "nome": "Advogado Ficticio 1"}],
                 },
                 {
                     "tipo": "Apelado",
                     "nome": "MUNICIPIO DE MURIAE",
                     "baixa": "04/05/2012 - REMETIDOS à COMARCA DE ORIGEM",
                     "advogados": [
-                        {"oab": "63583N/MG", "nome": "GRACE QUELE DA SILVA TOLEDO LINARES"},
-                        {"oab": "79267N/MG", "nome": "FILIPE DE ALMEIDA CASTRO"},
+                        {"oab": "00000N/MG", "nome": "Advogado Ficticio 2"},
+                        {"oab": "00000N/MG", "nome": "Advogado Ficticio 3"},
                     ],
                 },
             ],
@@ -462,24 +502,21 @@ def test_cposg_aviso_de_falha_aponta_para_quem_chamou(scraper, mocker, metodo):
     ("substituto", "esperado"),
     [
         pytest.param(
-            b"<td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>165085N/MG</td>",
-            [{"oab": "165085N/MG", "nome": "LUIS FERNANDO BATISTA"}],
+            b"<td>&nbsp;</td><td>&nbsp;</td></tr><tr><td>000000N/MG</td>",
+            [{"oab": "000000N/MG", "nome": "Advogado Ficticio 12"}],
             id="linha-vazia-ignorada",
         ),
         pytest.param(
             b"<td></td>",
-            [{"oab": None, "nome": "LUIS FERNANDO BATISTA"}],
+            [{"oab": None, "nome": "Advogado Ficticio 12"}],
             id="sem-oab-mantido",
         ),
     ],
 )
 def test_parse_partes_linhas_de_advogado_incompletas(substituto, esperado):
     """Linha com as duas celulas vazias nao vira advogado; OAB vazia com nome vira."""
-    html = (
-        load_sample_bytes("tjmg", "cposg/partes_single.html")
-        .replace(b"<td>165085N/MG</td>", substituto)
-        .decode("iso-8859-1")
-    )
+    html = trocar(load_sample_bytes("tjmg", "cposg/partes_single.html"), b"<td>000000N/MG</td>", substituto)
+    html = html.decode("iso-8859-1")
 
     assert parse_partes(html)[0]["advogados"] == esperado
 
@@ -488,8 +525,7 @@ def test_parse_partes_baixa_dentro_de_tag():
     """Data de baixa numa tag depois do rótulo sai em ``baixa``, e não colada ao nome."""
     original = load_sample_bytes("tjmg", "cposg/partes_baixado.html")
     baixa = b"04/05/2012 - REMETIDOS \xe0 COMARCA DE ORIGEM"
-    com_tag = original.replace(b"<b>Baixa: </b>" + baixa, b"<b>Baixa: </b><span>" + baixa + b"</span>")
-    assert com_tag != original
+    com_tag = trocar(original, b"<b>Baixa: </b>" + baixa, b"<b>Baixa: </b><span>" + baixa + b"</span>", vezes=2)
 
     assert parse_partes(com_tag.decode("iso-8859-1")) == parse_partes(original.decode("iso-8859-1"))
 
@@ -513,7 +549,7 @@ def _add_captcha(*, recusado: bool = False) -> None:
     """Imagem e resposta DWR 3 reais do ``www4``; ``recusado`` troca o ``true`` da resposta por ``false``."""
     add_captcha(BASE, "cposg")
     dwr = load_sample_bytes("tjmg", "cposg/dwr_validate.txt")
-    add_dwr(BASE, "cposg", dwr.replace(b'"0","0",true', b'"0","0",false') if recusado else dwr)
+    add_dwr(BASE, "cposg", trocar(dwr, b'"0","0",true', b'"0","0",false') if recusado else dwr)
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -778,3 +814,16 @@ def test_cposg_parse_le_item_sem_motivo_pela_pagina():
 
     assert df["motivo_falha"].iloc[0] == "nao_encontrado"
     assert df["motivo_falha"].iloc[1:].isna().all()
+
+
+@responses.activate
+def test_cposg_bloqueio_na_pagina_de_partes_encerra_o_lote(scraper):
+    """O bloqueio anti-bot na página de partes encerra o lote como na de resultado: o número seguinte não é pedido."""
+    _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    responses.add(responses.GET, PARTES_URL, body=BotChallengeBlockedError("TJMG", PARTES_URL))
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        df = scraper.cposg(["0000359-79.2020.8.13.0205", "5000344-57.2025.8.13.0461"])
+
+    assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot"]
+    assert not any("50003445720258130461" in url for url in urls_enviadas())

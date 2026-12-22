@@ -18,7 +18,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, causa_original
 
 URL = f"{datajud_client.DatajudScraper.BASE_API_URL}/api_publica_tjsp/_search"
 TOTAL = 2000
@@ -178,7 +178,8 @@ def test_pedaco_que_repete_outro_da_mesma_pagina_levanta(scraper, tamanho_pagina
     with pytest.warns(UserWarning, match="504/timeout"), pytest.raises(ColetaParcialError, match=mensagem) as erro:
         scraper.listar_processos(tribunal="TJSP", paginas=1, tamanho_pagina=tamanho_pagina)
 
-    assert isinstance(erro.value.__cause__, PaginaInesperadaError)
-    assert erro.value.__cause__.pagina == 1
+    recusada = causa_original(erro.value)
+    assert isinstance(recusada, PaginaInesperadaError)
+    assert recusada.pagina == 1
     primeiro_pedaco = tamanho_pagina // 4
     assert erro.value.resultado["numeroProcesso"].tolist() == _numeros(1, primeiro_pedaco)

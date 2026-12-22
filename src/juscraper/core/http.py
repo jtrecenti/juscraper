@@ -1,26 +1,21 @@
 """HTTPScraper — base com session compartilhada e retry exponencial.
 
-Camada inserida entre :class:`BaseScraper` e os scrapers concretos. Centraliza:
+Camada entre :class:`BaseScraper` e os scrapers concretos. Centraliza:
 
-* Criação de ``requests.Session`` com User-Agent padrão.
-* Hook ``_configure_session(session)`` (mesmo nome/contrato de
-  ``courts/_esaj/base.py``).
-* ``_request_with_retry`` com backoff exponencial ``base_backoff ** attempt``
-  para 429/5xx e respeito a ``Retry-After`` numérico.
-* Validação ``isinstance(session, requests.Session)`` no override por chamada
-  (resolve #185 — ``session`` fica fora do schema pydantic por design).
-* :class:`RequestPolicy` — timeout, tentativas, backoff, status retentáveis e
-  retry opcional em timeout/erro de conexão, agrupados em perfis nomeados que
-  cada scraper declara em ``perfis_http`` e o usuário ajusta com ``politica=``.
+* :func:`nova_sessao`, a sessão de todo pedido do pacote (:class:`SessaoComPrazo`,
+  com prazo total e recusa da compressão que o urllib3 não descomprime).
+* ``_request_with_retry``, com backoff exponencial e ``Retry-After`` numérico.
+* :class:`RequestPolicy`, em perfis nomeados que cada scraper declara em
+  ``perfis_http`` e o usuário ajusta com ``politica=``.
 
-Não exportado em ``juscraper.__init__`` — uso interno (ainda em rollout pelas
-Fases 1-4 do refactor #194).
+Uso interno; não exportado em ``juscraper.__init__``.
 """
 from __future__ import annotations
 
 import logging
 import math
 import numbers
+import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
@@ -28,38 +23,36 @@ from typing import Any, ClassVar, TypeAlias, TypeVar
 
 import numpy as np
 import requests
+from requests.adapters import BaseAdapter
+from requests.structures import CaseInsensitiveDict
 from urllib3.exceptions import ProtocolError
+from urllib3.response import HTTPResponse
 
 from juscraper import __version__
 from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
-from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
+from juscraper.core.exceptions import (
+    CredencialRecusadaError,
+    InvalidJSONResponseError,
+    PrazoTotalEsgotadoError,
+    RetryExhaustedError,
+    _RecriaSemInit,
+)
+from juscraper.core.failures import MOTIVO_COMPRESSAO_NAO_SUPORTADA, STATUS_TOKEN_INVALIDO, ErroComMotivo
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.core.thread_interrompivel import PrazoDoWorkerEsgotadoError, rodar_em_thread_interrompivel
 
 logger = logging.getLogger("juscraper.core.http")
 
 RETRYABLE_STATUSES: frozenset[int] = frozenset({403, 429, 500, 502, 503, 504})
 """Status codes que disparam retry com backoff exponencial.
 
-``403`` foi incluído por causa do TJSP eSAJ (#233): o WAF do eSAJ retorna 403
-intermitente em raspagens longas, mesmo sem o cliente bater em rate limit
-clássico (que daria 429). Como o 403 é produzido pelo WAF e não por
-autenticação/autorização do recurso, retentar com backoff resolve a maioria
-dos casos transitórios. 403 ``permanente`` (ex.: credenciais inválidas) ainda
-acaba caindo em ``RetryExhaustedError`` após ``max_retries`` tentativas, o que
-é o sintoma certo — o WAF não distingue os dois casos pelo status code.
-
-A decisão aplica-se globalmente: todos os scrapers que delegam ao
-``_request_with_retry`` herdam o comportamento. Consumidores que distinguem
-403-de-auth de 403-de-WAF (ex.: PDPJ, onde 403 nega o recurso) declaram
-perfis de :class:`RequestPolicy` com ``retryable_statuses`` sem o 403, como
-``PdpjScraper.perfis_http``."""
+O ``403`` entra porque WAFs (como o do eSAJ) o devolvem de forma intermitente;
+o 403 permanente acaba em ``RetryExhaustedError``. O raspador em que 403 nega o
+recurso (ex.: PDPJ) declara perfis com ``retryable_statuses`` sem ele."""
 
 
 def numero_positivo(valor: object) -> bool:
-    """Diz se ``valor`` é número real positivo e finito; ``bool`` fica de fora.
-
-    ``numbers.Real`` aceita também os escalares do numpy, comuns em política
-    lida de uma planilha ou de um DataFrame.
-    """
+    """Diz se ``valor`` é número real positivo e finito (numpy incluso); ``bool`` fica de fora."""
     if isinstance(valor, bool) or not isinstance(valor, numbers.Real):
         return False
     # ``isfinite`` barra ``inf``, que passaria em ``> 0`` e faria o ``requests``
@@ -91,14 +84,158 @@ def timeout_valido(valor: object, *, aceita_none: bool = True) -> bool:
 
 _T = TypeVar("_T")
 
+USER_AGENT_DO_JUSCRAPER = f"juscraper/{__version__} (https://github.com/jtrecenti/juscraper)"
+"""O ``User-Agent`` da sessão de todo raspador (:class:`HTTPScraper`); o de navegador é o de :mod:`.waf`."""
+
 
 def timeout_em_tupla(valor: _T | list[float]) -> _T | tuple[float, float]:
-    """``valor`` com o par ``(conexão, leitura)`` em tupla, a forma que o ``requests`` aceita.
-
-    A lista chega de ``politica=`` ou de opção lida de JSON, já conferida por
-    :func:`timeout_valido`; o que não é lista volta como veio.
-    """
+    """``valor`` com o par ``(conexão, leitura)`` em lista convertido em tupla; o resto volta como veio."""
     return (valor[0], valor[1]) if isinstance(valor, list) else valor
+
+
+LEITURAS_NO_PRAZO_TOTAL = 4
+"""Quantos prazos de leitura do ``timeout`` cabem no prazo total do pedido, depois do de conexão."""
+
+
+def prazo_total(timeout: object) -> float | None:
+    """O prazo de relógio do pedido inteiro com ``timeout``: a conexão mais quatro leituras.
+
+    O ``timeout`` do ``requests`` limita cada leitura do socket, e não o
+    pedido, que o servidor a conta-gotas prende o quanto quiser.
+    ``timeout=30`` dá 150 s, e ``(10, 120)`` dá 490 s. ``None`` (sozinho ou
+    num lado do par) e valor inválido não têm prazo total.
+    """
+    if not timeout_valido(timeout, aceita_none=False):
+        return None
+    conexao, leitura = timeout if isinstance(timeout, (tuple, list)) else (timeout, timeout)
+    return float(conexao) + LEITURAS_NO_PRAZO_TOTAL * float(leitura)
+
+
+VAZAO_MINIMA_DO_CORPO = 32 * 1024
+"""Bytes por segundo do corpo que mantêm o pedido vivo além do prazo total (cada pedaço o estende)."""
+
+_PEDACO_DO_CORPO = 64 * 1024
+
+
+class _PrazoDoPedido:
+    """O prazo total de um pedido em curso: o instante-limite (``time.monotonic``), que o corpo estende."""
+
+    def __init__(self, prazo: float) -> None:
+        self.prazo = prazo
+        self.limite = time.monotonic() + prazo
+
+    def estender(self, recebidos: int) -> None:
+        self.limite += recebidos / VAZAO_MINIMA_DO_CORPO
+
+
+class _PedidosEmCurso(threading.local):
+    """O :class:`_PrazoDoPedido` em curso na thread, por ``id`` da :class:`SessaoComPrazo`."""
+
+    def __init__(self) -> None:
+        self.por_sessao: dict[int, _PrazoDoPedido] = {}
+
+
+_PEDIDOS_EM_CURSO = _PedidosEmCurso()
+
+
+class SessaoComPrazo(requests.Session):
+    """``requests.Session`` cujo pedido com ``timeout`` tem também o prazo total de :func:`prazo_total`.
+
+    Criada por :func:`nova_sessao`. O prazo cobre o pedido inteiro, com os
+    redirecionamentos; o corpo que chega a :data:`VAZAO_MINIMA_DO_CORPO` ou
+    mais o estende. Esgotado, levanta
+    :class:`~juscraper.core.exceptions.PrazoTotalEsgotadoError`, um
+    ``requests.Timeout``. Sem ``timeout``, não há prazo.
+
+    O adapter roda numa thread (:func:`rodar_em_thread_interrompivel`); o
+    adapter que já limita o pedido inteiro declara ``limita_o_pedido_inteiro``
+    e pede na thread de quem chama.
+    """
+
+    def send(self, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
+        """Envia ``request``; o redirecionamento, que volta aqui, usa o prazo que sobrou do primeiro pedido."""
+        prazos = _PEDIDOS_EM_CURSO.por_sessao
+        prazo = prazo_total(kwargs.get("timeout"))
+        if prazo is None or id(self) in prazos:
+            return super().send(request, **kwargs)
+        prazos[id(self)] = _PrazoDoPedido(prazo)
+        try:
+            return super().send(request, **kwargs)
+        finally:
+            del prazos[id(self)]
+
+    def get_adapter(self, url: str) -> BaseAdapter:
+        """O adapter de ``url``; durante um pedido com prazo, embrulhado em :class:`_AdapterNoPrazo`."""
+        adapter = super().get_adapter(url)
+        prazo = _PEDIDOS_EM_CURSO.por_sessao.get(id(self))
+        if prazo is None or getattr(adapter, "limita_o_pedido_inteiro", False):
+            return adapter
+        return _AdapterNoPrazo(adapter, prazo)
+
+
+class _AdapterNoPrazo(BaseAdapter):
+    """O adapter de um pedido de :class:`SessaoComPrazo`, rodado numa thread até o fim do prazo."""
+
+    def __init__(self, adapter: BaseAdapter, prazo: _PrazoDoPedido) -> None:
+        super().__init__()
+        self._adapter = adapter
+        self._prazo = prazo
+
+    def send(self, request: requests.PreparedRequest, *_args: object, **kwargs: Any) -> requests.Response:
+        """O ``send`` do adapter com o corpo lido, ou :class:`PrazoTotalEsgotadoError` no fim do prazo."""
+        abandonado = threading.Event()
+
+        def pedir() -> requests.Response:
+            resposta = self._adapter.send(request, **kwargs)
+            try:
+                if not kwargs.get("stream"):
+                    # O gancho de nova_sessao roda no Session.send, depois do corpo lido aqui: a compressão que o
+                    # urllib3 não descomprime sairia ContentDecodingError na leitura, e não o erro que diz o que
+                    # instalar. O gancho, que roda de novo depois, não acha mais nada.
+                    conferir_compressao(resposta)
+                    self._ler_o_corpo(resposta, abandonado)
+            finally:
+                if abandonado.is_set():
+                    resposta.close()
+            return resposta
+
+        # O redirecionamento que chega com o prazo já esgotado nem abre a thread.
+        if self._prazo.limite <= time.monotonic():
+            raise self._esgotado(request, kwargs.get("timeout"))
+        try:
+            return rodar_em_thread_interrompivel(
+                pedir, nome="pedido", ao_interromper=abandonado.set, ate=lambda: self._prazo.limite
+            )
+        except PrazoDoWorkerEsgotadoError:
+            raise self._esgotado(request, kwargs.get("timeout")) from None
+
+    def _esgotado(self, request: requests.PreparedRequest, timeout: object) -> PrazoTotalEsgotadoError:
+        return PrazoTotalEsgotadoError(
+            f"O pedido {request.method} {request.url} passou do prazo total de {self._prazo.prazo:g} s, "
+            f"a conexão mais {LEITURAS_NO_PRAZO_TOTAL} leituras do timeout {timeout!r}, "
+            f"sem o corpo chegar a {VAZAO_MINIMA_DO_CORPO // 1024} KB/s; "
+            "o servidor mandava a resposta aos poucos ou a segurava.",
+            request=request,
+        )
+
+    def _ler_o_corpo(self, resposta: requests.Response, abandonado: threading.Event) -> None:
+        """Lê o corpo em pedaços, cada um estendendo o prazo, e o guarda onde o ``.content`` o lê.
+
+        O corpo já guardado fica como está; o pedido abandonado para no pedaço seguinte.
+        """
+        # pylint: disable=protected-access
+        if isinstance(resposta._content, bytes):  # noqa: SLF001 - o corpo guardado do requests
+            return
+        pedacos = []
+        for pedaco in resposta.iter_content(_PEDACO_DO_CORPO):
+            if abandonado.is_set():
+                return
+            pedacos.append(pedaco)
+            self._prazo.estender(len(pedaco))
+        resposta._content = b"".join(pedacos)  # noqa: SLF001 - o requests não tem API para gravá-lo
+
+    def close(self) -> None:
+        """Não fecha nada: o adapter embrulhado é o da sessão, que o fecha com ela."""
 
 
 def _max_retries_valido(valor: object) -> bool:
@@ -119,15 +256,10 @@ ERROS_DE_REDE: tuple[type[requests.RequestException], ...] = (*_ERROS_DE_CONEXAO
 def conexao_fechada_pelo_servidor(exc: requests.RequestException) -> bool:
     """Diz se ``exc`` é a conexão que o servidor fechou antes de responder ao pedido.
 
-    É a corrida do keep-alive: o servidor fecha a conexão ociosa no instante em
-    que o pedido sai por ela, reaproveitada do pool. O urllib3 a entrega como
-    ``ProtocolError("Connection aborted.", RemoteDisconnected(...))`` (ou com
-    ``ConnectionResetError``/``BrokenPipeError``), e o ``requests``, como
-    ``requests.ConnectionError``. Host fora do ar, conexão recusada e prazo de
-    conexão chegam como ``MaxRetryError`` e ficam de fora, assim como a queda
-    no meio do corpo (``ChunkedEncodingError``). A exceção não diz se a
-    conexão veio do pool: o reset numa conexão nova também conta, e ganha a
-    mesma repetição única.
+    É a corrida do keep-alive: a causa é ``ConnectionResetError`` ou
+    ``BrokenPipeError``, direta ou dentro do ``ProtocolError`` do urllib3.
+    Host fora do ar, conexão recusada, prazo de conexão (``MaxRetryError``) e
+    queda no meio do corpo (``ChunkedEncodingError``) ficam de fora.
     """
     if not isinstance(exc, requests.ConnectionError) or not exc.args:
         return False
@@ -143,9 +275,7 @@ def _pedir_de_novo_se_a_conexao_caiu(
 ) -> requests.Response:
     """``sess.request``, repetido uma vez, na hora, se o GET ou HEAD caiu com a conexão fechada pelo servidor.
 
-    O urllib3 descarta a conexão que caiu, e a repetição sai por um socket
-    novo. POST fica de fora (#440). Não gasta tentativa da política: a segunda
-    queda seguida sobe ao ``_send_once``, que a submete a ``retry_on_connection_error``.
+    Não gasta tentativa da política: a segunda queda seguida sobe ao ``_send_once``.
     """
     try:
         return sess.request(method, url, **kwargs)
@@ -156,53 +286,132 @@ def _pedir_de_novo_se_a_conexao_caiu(
     return sess.request(method, url, **kwargs)
 
 
+_COMO_DESCOMPRIMIR: dict[str, str] = {
+    "br": "pip install 'urllib3[brotli]'",
+    "zstd": "pip install -U 'urllib3[zstd]'",
+}
+"""O comando que faz o urllib3 descomprimir cada codificação (o urllib3 1.x não descomprime ``zstd``)."""
+
+_COMPRESSOES: frozenset[str] = frozenset({
+    "aes128gcm", "br", "compress", "dcb", "dcz", "deflate", "exi", "gzip", "pack200-gzip", "x-compress", "x-gzip",
+    "zstd",
+})
+"""As *content codings* da IANA, menos ``identity``; valor fora delas (``UTF-8``, ``none``) não é recusado."""
+
+
+class CompressaoNaoSuportadaError(_RecriaSemInit, ErroComMotivo):
+    """A resposta veio comprimida numa codificação que o urllib3 instalado não descomprime.
+
+    Sem ela, o urllib3 entregaria o corpo comprimido cru (``br`` sem o
+    brotli, ``zstd`` sem suporte) e o parser falharia sem dizer a causa.
+    Medição de 18/12/2026: nenhum portal que recebia ``br`` respondia com ele, mas o servidor pode
+    mandá-lo só em parte dos pedidos (a consulta pública do ``cpopg`` do TJPE respondia sem compressão).
+    Levantada por :func:`conferir_compressao`; vira a linha
+    :data:`~juscraper.core.failures.MOTIVO_COMPRESSAO_NAO_SUPORTADA`. Não é
+    ``requests.RequestException``, e não é repetida.
+
+    Attributes:
+        url: Endereço da resposta.
+        content_encoding: O cabeçalho ``Content-Encoding`` como veio.
+        nao_suportadas: As codificações do cabeçalho que o urllib3 instalado
+            não descomprime, em minúsculas.
+    """
+
+    motivo = MOTIVO_COMPRESSAO_NAO_SUPORTADA
+
+    def __init__(self, url: str, content_encoding: str, nao_suportadas: tuple[str, ...]) -> None:
+        """Guarda a resposta recusada e diz, na mensagem, o que instalar; argumentos em ``Attributes``."""
+        self.url = url
+        self.content_encoding = content_encoding
+        self.nao_suportadas = nao_suportadas
+        como = [
+            f"{codificacao}: {_COMO_DESCOMPRIMIR.get(codificacao, 'nenhum pacote do urllib3 a descomprime')}"
+            for codificacao in nao_suportadas
+        ]
+        super().__init__(
+            f"A resposta de {url} veio comprimida (Content-Encoding {content_encoding!r}) numa codificação que "
+            f"o urllib3 instalado não descomprime; o corpo não foi lido. {'; '.join(como)}."
+        )
+
+
+def conferir_compressao(resp: requests.Response, *_args: object, **_kwargs: object) -> None:
+    """Gancho ``response`` da sessão: recusa a resposta cuja compressão o urllib3 instalado não descomprime.
+
+    Compara cada compressão do ``Content-Encoding`` com
+    ``HTTPResponse.CONTENT_DECODERS`` do urllib3. Só confere a resposta 2xx
+    com corpo (não ``HEAD`` nem 204); o status de erro fica com quem o trata.
+
+    Raises:
+        CompressaoNaoSuportadaError: Alguma codificação do cabeçalho não é
+            descomprimida; a resposta é fechada sem ler o corpo.
+    """
+    content_encoding = resp.headers.get("Content-Encoding")
+    if not content_encoding:
+        return
+    if resp.request.method == "HEAD" or resp.status_code == 204 or not 200 <= resp.status_code < 300:
+        return
+    codificacoes = (parte.strip() for parte in content_encoding.lower().split(","))
+    nao_suportadas = tuple(
+        codificacao for codificacao in codificacoes
+        if codificacao in _COMPRESSOES and codificacao not in HTTPResponse.CONTENT_DECODERS
+    )
+    if nao_suportadas:
+        resp.close()
+        raise CompressaoNaoSuportadaError(resp.url, content_encoding, nao_suportadas)
+
+
+def nova_sessao() -> requests.Session:
+    """Uma :class:`SessaoComPrazo` com o gancho :func:`conferir_compressao`: toda sessão do pacote nasce aqui.
+
+    O gancho e o prazo total valem para todo pedido da sessão, também os que
+    não passam por ``HTTPScraper._request_with_retry``.
+    """
+    sessao = SessaoComPrazo()
+    sessao.hooks["response"].append(conferir_compressao)
+    return sessao
+
+
+def requisitar_pelo_raspador(scraper: HTTPScraper) -> Callable[..., requests.Response]:
+    """O ``_request_with_retry`` de ``scraper``, para o módulo do pacote que baixa por um raspador recebido.
+
+    O código dos raspadores chama ``self._request_with_retry``; um ``download.py``
+    que recebe o raspador por argumento passa por aqui, e a exceção ao acesso a
+    membro privado fica neste ponto só. O método é lido a cada chamada, então
+    quem troca ``_request_with_retry`` no raspador (``patch.object``) continua
+    valendo.
+    """
+    return scraper._request_with_retry  # noqa: SLF001 - único acesso (#201)  # pylint: disable=protected-access
+
+
 @dataclass(frozen=True)
 class RequestPolicy:
     """Política de requisição usada por ``HTTPScraper._request_with_retry``.
 
-    Os defaults reproduzem o comportamento anterior à política: sem ``timeout``
-    injetado, 3 tentativas, backoff ``2.0 ** tentativa``, :data:`RETRYABLE_STATUSES`
-    e nenhuma nova tentativa em timeout ou erro de conexão. O teto
-    ``max_backoff`` só age com mais tentativas ou base maior que os defaults.
-
     ``retry_on_timeout`` e ``retry_on_connection_error`` ficam desligados no
-    padrão e se ligam por perfil (``perfis_http``) no raspador cujo portal
-    derruba conexões: o pedido que estourou o prazo pode ter chegado ao
-    servidor, e repetir às cegas um POST de captcha ou de formulário que
-    guarda estado na sessão pode duplicar o efeito (decisão sobre #440).
-
-    Os nomes dos campos são os mesmos dos kwargs aceitos por chamada
-    (``timeout=``, ``max_retries=``, ``base_backoff=``, ``expect_json=``), e
-    o kwarg explícito vence o campo da política.
+    padrão: o pedido que estourou o prazo pode ter chegado ao servidor, e
+    repetir um POST que guarda estado na sessão pode duplicar o efeito. O
+    kwarg de mesmo nome passado na chamada vence o campo da política.
 
     Attributes:
         timeout: Repassado a ``session.request`` quando a chamada não traz
-            ``timeout=``. ``None`` não injeta nada. Número positivo e finito
-            de segundos ou o par ``(conexão, leitura)``; ver :func:`timeout_valido`.
-        max_retries: Número máximo de tentativas, inclusive a primeira.
-        base_backoff: Base do backoff exponencial entre tentativas.
-        max_backoff: Teto, em segundos, da espera do backoff exponencial
-            (default 300). Sem ele, ``base_backoff`` alto ou muitas tentativas
-            esperariam horas, ou estourariam o ``float`` no primeiro recuo. Não
-            limita o ``Retry-After`` que o servidor manda; ver ``max_retry_after``.
+            ``timeout=`` (default 60 s). Segundos ou o par ``(conexão,
+            leitura)``, por leitura do socket; o pedido inteiro tem o prazo de
+            :func:`prazo_total`. ``None`` deixa o pedido sem prazo.
+        max_retries: Número máximo de tentativas, inclusive a primeira (default 3).
+        base_backoff: Base do backoff ``base_backoff ** tentativa`` (default 2.0).
+        max_backoff: Teto, em segundos, da espera do backoff (default 300).
         max_retry_after: Teto, em segundos, da espera pedida pelo
-            ``Retry-After`` numérico do servidor (default 300). Acima dele, a
-            nova tentativa sai depois do teto: um ``Retry-After: 86400``
-            prenderia a coleta por um dia.
-        retryable_statuses: Status HTTP que disparam nova tentativa.
+            ``Retry-After`` numérico do servidor (default 300).
+        retryable_statuses: Status HTTP que disparam nova tentativa
+            (default :data:`RETRYABLE_STATUSES`).
         retry_on_timeout: Retenta ``requests.Timeout`` de leitura.
         retry_on_connection_error: Retenta ``requests.ConnectionError`` e
-            ``requests.exceptions.ChunkedEncodingError`` (conexão que cai no
-            meio do corpo). Inclui ``requests.ConnectTimeout``, que herda das
-            duas classes e é tratado como falha de conexão: estourar o prazo de
-            conexão indica host inalcançável, não resposta lenta.
-        expect_json: Exige corpo JSON nas respostas com status < 400; ver o
-            argumento de mesmo nome de ``HTTPScraper._request_with_retry``.
-            Declarado no perfil cujas respostas são todas JSON, em vez de
-            repetido em cada chamada.
+            ``ChunkedEncodingError``; inclui ``ConnectTimeout``.
+        expect_json: Exige corpo JSON nas respostas com status < 400; ver
+            ``HTTPScraper._request_with_retry``.
     """
 
-    timeout: float | tuple[float, float] | None = None
+    timeout: float | tuple[float, float] | None = 60.0
     max_retries: int | np.integer = 3
     base_backoff: float = 2.0
     max_backoff: float = 300.0
@@ -213,15 +422,7 @@ class RequestPolicy:
     expect_json: bool = False
 
     def __post_init__(self) -> None:
-        """Valida os campos numéricos e congela ``retryable_statuses`` e ``timeout``.
-
-        A validação vale para os perfis, para o ajuste por ``politica=`` e para
-        os kwargs ``max_retries=`` e ``base_backoff=`` por chamada, que passam
-        por ``replace``: sem ela, ``max_retries=2.5``, ``base_backoff="2"`` ou
-        ``timeout=-1`` só estourariam na primeira requisição ou no primeiro
-        status retentável, no meio da coleta. O ``timeout=`` por chamada vai
-        direto ao ``requests``.
-        """
+        """Valida os campos (``ValueError``) e congela ``retryable_statuses`` e ``timeout``."""
         if not _max_retries_valido(self.max_retries):
             raise ValueError(f"max_retries deve ser um inteiro >= 1, recebido {self.max_retries!r}")
         for campo in ("base_backoff", "max_backoff", "max_retry_after"):
@@ -242,11 +443,7 @@ class RequestPolicy:
         object.__setattr__(self, "retryable_statuses", frozenset(self.retryable_statuses))
 
     def espera(self, tentativa: int) -> float:
-        """Segundos de backoff depois da ``tentativa``: ``base_backoff ** tentativa``, até ``max_backoff``.
-
-        A potência de ``float`` levanta ``OverflowError`` com base enorme
-        (``1e200 ** 2``); o ``except`` a trata como ``inf``, que cai no teto.
-        """
+        """Segundos de backoff depois da ``tentativa``: ``base_backoff ** tentativa``, até ``max_backoff``."""
         try:
             exponencial = float(self.base_backoff) ** tentativa
         except OverflowError:
@@ -254,52 +451,24 @@ class RequestPolicy:
         return min(exponencial, float(self.max_backoff))
 
     def retries_network_error(self, exc: requests.RequestException) -> bool:
-        """Diz se ``exc`` (timeout ou erro de conexão) merece nova tentativa.
-
-        A conexão é testada antes de ``Timeout`` porque ``ConnectTimeout``
-        herda dos dois e deve seguir a opção de conexão, na mesma ordem de
-        ``juscraper.core.failures.motivo_falha``.
-        """
+        """Diz se ``exc`` (timeout ou erro de conexão) merece nova tentativa; ``ConnectTimeout`` conta como conexão."""
         if isinstance(exc, _ERROS_DE_CONEXAO):
             return self.retry_on_connection_error
         return self.retry_on_timeout
 
 
 DEFAULT_POLICY = RequestPolicy()
-"""Política das chamadas sem ``perfil=``; idêntica ao comportamento anterior."""
+"""Política das chamadas sem ``perfil=``: os defaults de :class:`RequestPolicy`, com ``timeout`` de 60 s."""
 
 _POLICY_FIELDS: frozenset[str] = frozenset(f.name for f in fields(RequestPolicy))
 
 RequestFn: TypeAlias = Callable[..., requests.Response]
-"""Tipo do callable bound do ``HTTPScraper._request_with_retry``.
+"""Tipo do callable bound do ``HTTPScraper._request_with_retry``, repassado aos módulos de download.
 
-Repassado a ``courts/<xx>/download.py::cjsg_download_manager`` (Fase 1 do
-refactor #194) para centralizar retry + ``raise_for_status`` sem expor a
-``session`` do client. Contrato esperado em runtime:
-
-* ``method`` (1o positional) — verbo HTTP (``"GET"``, ``"POST"``, ...).
-* ``url`` (2o positional) — URL alvo.
-* kwargs livres — encaminhados a ``requests.Session.request`` (``json=``,
-  ``data=``, ``headers=``, ``timeout=``, ...). ``max_retries``,
-  ``base_backoff`` e ``expect_json`` tambem sao aceitos para sobrepor o default.
-* ``perfil=`` — nome de um perfil de :class:`RequestPolicy` declarado pelo
-  scraper em ``perfis_http``. Consumido antes de ``session.request``.
-
-A response retornada e garantida com ``status_code < 400`` (4xx ja foi
-via ``raise_for_status``; 5xx/429 ja esgotou ``max_retries`` ->
-``RetryExhaustedError``). O caller le o corpo JSON com ``exigir_json`` ou
-``corpo_json`` (``juscraper.core.parse_utils``), ou le ``.text``, sem se
-preocupar com retry de transitorios.
-
-Com ``expect_json=True``, na chamada ou no perfil, a response retornada tem ainda corpo JSON valido
-garantido: 200 com corpo vazio/nao-JSON e tratado como transitorio (retry com
-backoff) e, persistindo, levanta ``InvalidJSONResponseError`` em vez do
-``json.JSONDecodeError`` opaco. Ver #275.
-
-Implementado como ``Callable[..., Response]`` (e nao ``Protocol``) por
-compatibilidade com mypy: o ``__call__`` do bound method tem keyword
-args nomeados (``session``/``max_retries``/``base_backoff``) que nao
-casam estritamente com ``**kwargs: Any`` em ``Protocol`` matching."""
+Centraliza retry e ``raise_for_status`` sem expor a ``session`` do client;
+argumentos e garantias da resposta em ``HTTPScraper._request_with_retry``.
+``Callable`` e não ``Protocol`` porque o mypy não casa os keyword args
+nomeados do bound method com ``**kwargs: Any``."""
 
 
 class HTTPScraper(BaseScraper):
@@ -308,10 +477,19 @@ class HTTPScraper(BaseScraper):
     Subclasses declaram perfis de requisição em ``perfis_http`` (por exemplo,
     ``{"listagem": RequestPolicy(...), "documento": RequestPolicy(...)}``) e
     escolhem o perfil por chamada com ``_request_with_retry(..., perfil=...)``.
-    O usuário ajusta campos de um perfil no construtor com ``politica=``.
+    O usuário ajusta campos de um perfil no construtor com ``politica=``. Os
+    headers de cada perfil vão em ``headers_por_perfil``, que o core põe em todo pedido do
+    perfil por cima dos da sessão; o ``headers=`` da chamada, só daquele pedido, vence o do perfil.
+
+    O raspador que pede com a credencial de quem usa (DataJud, PDPJ, JusBR)
+    liga ``credencial_de_quem_usa``: o HTTP 401 dele sai
+    :class:`~juscraper.core.exceptions.CredencialRecusadaError`, que propaga
+    em todo laço. Nos demais, o 401 sai ``requests.HTTPError``.
     """
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {}
+    headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]] = {}
+    credencial_de_quem_usa: ClassVar[bool] = False
 
     def __init__(
         self,
@@ -342,14 +520,24 @@ class HTTPScraper(BaseScraper):
         )
         super().__init__(tribunal_name or type(self).__name__)
         self._perfis_http = self._merge_politica(politica)
-        self.session = requests.Session()
+        self.session = nova_sessao()
         self.session.headers.update({
-            "User-Agent": f"juscraper/{__version__} (https://github.com/jtrecenti/juscraper)",
+            "User-Agent": USER_AGENT_DO_JUSCRAPER,
         })
         self._configure_session(self.session)
         self.set_verbose(verbose)
         self.set_download_path(download_path)
         self.sleep_time = sleep_time
+        self._intervalo = IntervaloEntrePedidos()
+
+    @property
+    def intervalo_entre_pedidos(self) -> IntervaloEntrePedidos:
+        """O intervalo que separa a ``sleep_time`` ou mais os pedidos da instância ao portal.
+
+        Um por instância, compartilhado entre threads; usado em
+        ``with ....pedido(self.sleep_time):``; a subclasse não cria o seu.
+        """
+        return self._intervalo
 
     @classmethod
     def _merge_politica(
@@ -357,16 +545,12 @@ class HTTPScraper(BaseScraper):
     ) -> dict[str, RequestPolicy]:
         """Aplica os ajustes de ``politica=`` sobre os perfis declarados.
 
-        A mescla é por campo: um perfil ajustado mantém tudo o que o scraper
-        declarou e não foi passado. Substituir o perfil inteiro devolveria, em
-        silêncio, os defaults do core (403 retentável, sem retry em timeout)
-        ao scraper que os tinha mudado.
+        A mescla é por campo: o perfil ajustado mantém o que o scraper declarou
+        e não foi passado.
 
         Raises:
-            ValueError: Se o scraper não declara perfis, se um perfil ou campo
-                é desconhecido. Sem perfis declarados, o scraper ainda passa
-                ``timeout=`` literal na chamada, que venceria o ajuste; o erro
-                evita que ``politica=`` seja ignorada sem aviso.
+            ValueError: Se o scraper não declara perfis ou se um perfil ou
+                campo é desconhecido.
         """
         perfis = dict(cls.perfis_http)
         if politica is None:
@@ -427,17 +611,9 @@ class HTTPScraper(BaseScraper):
     ) -> requests.Response | None:
         """Faz uma tentativa; devolve ``None`` quando um erro de rede será retentado.
 
-        O ``timeout`` da política entra só quando a chamada não traz
-        ``timeout=``: o argumento explícito vence.
-
-        Timeout e erro de conexão retentáveis gastam uma tentativa do mesmo
-        ``max_retries`` dos status. Na última tentativa a exceção original é
-        relançada, e não trocada por ``RetryExhaustedError``: o motivo de falha
-        continua sendo ``timeout`` ou ``conexao``, que não têm status HTTP.
-
-        Antes da política, o GET ou HEAD que cai com a conexão fechada pelo
-        servidor (ver :func:`conexao_fechada_pelo_servidor`) é repetido uma
-        vez, na hora, em todo perfil, sem gastar tentativa.
+        Erro de rede retentável gasta tentativa do mesmo ``max_retries`` dos
+        status; na última, a exceção original é relançada (o motivo continua
+        ``timeout`` ou ``conexao``).
         """
         if policy.timeout is not None and "timeout" not in kwargs:
             kwargs = {**kwargs, "timeout": policy.timeout}
@@ -455,12 +631,7 @@ class HTTPScraper(BaseScraper):
             return None
 
     def _configure_session(self, session: requests.Session) -> None:
-        """Hook para subclasses montarem adapters customizados (TLS, cookies, etc.).
-
-        Default: no-op. Mesma assinatura/semântica de ``EsajSearchScraper._configure_session``
-        em ``courts/_esaj/base.py`` — quando a Fase 2 (#203) trocar a herança,
-        o override existente do TJCE continua funcionando sem mudança.
-        """
+        """Hook para subclasses montarem adapters customizados (TLS, cookies, etc.); default no-op."""
 
     def _request_with_retry(  # noqa: PLR0913 - espelha requests.Session.request, mais as opções da política
         self,
@@ -480,51 +651,31 @@ class HTTPScraper(BaseScraper):
         Args:
             method: Verbo HTTP (``"GET"``, ``"POST"``, ...).
             url: URL alvo.
-            session: ``requests.Session`` para sobrepor ``self.session`` nesta
-                chamada. Default ``None``.
-            perfil: Nome de um perfil declarado em ``perfis_http``. ``None``
-                usa :data:`DEFAULT_POLICY`. O perfil fornece ``timeout`` (só
-                quando a chamada não traz ``timeout=``), tentativas, backoff,
-                status retentáveis e retry em timeout/erro de conexão.
-            max_retries: Número máximo de tentativas (inclusive a primeira).
-                ``None`` usa o valor da política; valor explícito vence.
-            base_backoff: Base do backoff exponencial (``base_backoff ** attempt``
-                segundos entre tentativas, até o ``max_backoff`` da política).
-                ``None`` usa o valor da política.
-            expect_json: Se ``True``, valida que o corpo de uma resposta com
-                status < 400 é JSON. Corpo vazio/não-JSON é tratado como
-                transitório (retry com backoff); persistindo, levanta
-                ``InvalidJSONResponseError``. ``None`` usa o valor da política,
-                ``False`` no default: o caller lê o corpo com ``exigir_json``,
-                e um corpo inválido levanta ``InvalidJSONResponseError`` na
-                primeira ocorrência, sem nova tentativa (#275).
-            on_response: Callback opcional invocado em cada resposta crua, antes
-                de qualquer decisão de retry/``raise_for_status``. Use para
-                inspeção que precisa curto-circuitar o retry — se o callback
-                levantar, a exceção propaga imediatamente, sem novas tentativas.
-                Caso de uso: detectar o 403 de bot-challenge (Akamai) e levantar
-                ``BotChallengeBlockedError`` em vez de retentar um bloqueio
-                session-wide (403 está em ``RETRYABLE_STATUSES``). Default
-                ``None`` — sem inspeção, comportamento idêntico ao anterior.
+            session: ``requests.Session`` que sobrepõe ``self.session`` nesta chamada.
+            perfil: Nome de um perfil de ``perfis_http``; ``None`` usa
+                :data:`DEFAULT_POLICY`. Fornece timeout (se a chamada não traz
+                ``timeout=``), tentativas, backoff, status retentáveis e headers.
+            max_retries: Tentativas, inclusive a primeira; ``None`` usa a política.
+            base_backoff: Base do backoff exponencial; ``None`` usa a política.
+            expect_json: Com ``True``, corpo vazio/não-JSON numa resposta < 400
+                é retentado com backoff. ``None`` usa a política.
+            on_response: Callback chamado em cada resposta crua, antes da
+                decisão de retry; se levantar, a exceção propaga sem novas
+                tentativas (ex.: o 403 de bot-challenge).
             **kwargs: Encaminhados para ``session.request``.
 
         Returns:
-            ``requests.Response`` na primeira resposta com status < 400 (e, se
-                ``expect_json=True``, com corpo JSON válido).
+            A primeira resposta com status < 400 (e corpo JSON, com ``expect_json``).
 
         Raises:
-            TypeError: Se ``session`` não for ``None`` nem ``requests.Session``.
-            ValueError: Se ``max_retries`` não for inteiro >= 1, se
-                ``base_backoff`` não for número positivo e finito ou se
-                ``perfil`` não estiver declarado.
-            RetryExhaustedError: Quando esgota ``max_retries`` em status retryable.
-            requests.Timeout: Na primeira ocorrência, ou na última tentativa se a política o retenta.
-            requests.ConnectionError: Na primeira ocorrência, ou na última tentativa se a política o retenta.
-            requests.exceptions.ChunkedEncodingError: Na primeira ocorrência, ou na última tentativa
-                se a política o retenta.
-            InvalidJSONResponseError: Quando ``expect_json`` vale (na chamada ou no perfil) e o corpo permanece
-                vazio/não-JSON após ``max_retries``.
-            requests.HTTPError: Para 4xx não-retryable (via ``raise_for_status``).
+            TypeError: ``session`` não é ``None`` nem ``requests.Session``.
+            ValueError: Política inválida ou ``perfil`` não declarado.
+            RetryExhaustedError: Status retentável até esgotar ``max_retries``.
+            requests.RequestException: Timeout ou erro de conexão, na primeira
+                ocorrência ou na última tentativa se a política o retenta.
+            InvalidJSONResponseError: Corpo não-JSON após ``max_retries`` com ``expect_json``.
+            requests.HTTPError: 4xx não retentável; no 401 com
+                ``credencial_de_quem_usa``, ``CredencialRecusadaError``.
         """
         if session is not None and not isinstance(session, requests.Session):
             raise TypeError(
@@ -532,6 +683,7 @@ class HTTPScraper(BaseScraper):
             )
         policy = self._resolve_policy(perfil, max_retries, base_backoff, expect_json=expect_json)
         max_retries = policy.max_retries
+        kwargs = self._com_headers_do_perfil(perfil, kwargs)
 
         sess = session if session is not None else self.session
 
@@ -565,23 +717,32 @@ class HTTPScraper(BaseScraper):
                 time.sleep(wait)
                 continue
 
-            resp.raise_for_status()
+            self._levantar_status(resp)
 
         # Inalcançável: o loop sai sempre via return, RetryExhaustedError ou raise_for_status.
         raise RuntimeError("loop de retry terminou sem decisão")  # pragma: no cover
 
+    def _com_headers_do_perfil(self, perfil: str | None, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """Os ``kwargs`` com os headers do perfil por baixo dos da chamada (``None`` na chamada tira o header)."""
+        do_perfil = self.headers_por_perfil.get(perfil) if perfil is not None else None
+        if not do_perfil:
+            return kwargs
+        headers: CaseInsensitiveDict[str | None] = CaseInsensitiveDict(do_perfil)
+        headers.update(kwargs.get("headers") or {})
+        return {**kwargs, "headers": headers}
+
+    def _levantar_status(self, resp: requests.Response) -> None:
+        """O ``raise_for_status`` da resposta; o 401 da credencial de quem usa sai ``CredencialRecusadaError``."""
+        try:
+            resp.raise_for_status()
+        except requests.HTTPError as exc:
+            if self.credencial_de_quem_usa and resp.status_code == STATUS_TOKEN_INVALIDO:
+                raise CredencialRecusadaError(*exc.args, request=exc.request, response=resp) from None
+            raise
+
     @staticmethod
     def _response_is_json(resp: requests.Response) -> bool:
-        """Retorna ``True`` se o corpo da resposta for JSON válido.
-
-        Usado por ``_request_with_retry(expect_json=True)`` para distinguir um
-        200 legítimo de um 200 com corpo vazio/não-JSON (transitório do backend).
-
-        O caller lê o corpo de novo (``exigir_json``) após esta validação; isso é
-        intencional e barato: ``resp.content`` fica em cache no objeto
-        ``Response``, então não há requisição extra, apenas um reparse do corpo
-        já em memória.
-        """
+        """Retorna ``True`` se o corpo da resposta for JSON válido."""
         try:
             resp.json()
         except ValueError:  # json.JSONDecodeError é subclasse de ValueError
@@ -590,11 +751,7 @@ class HTTPScraper(BaseScraper):
 
     @classmethod
     def _status_wait(cls, resp: requests.Response, attempt: int, policy: RequestPolicy) -> float:
-        """Espera antes de retentar um status: ``Retry-After`` numérico ou :meth:`RequestPolicy.espera`.
-
-        O ``Retry-After`` vai de 0 (o negativo de servidores mal-comportados)
-        até ``max_retry_after`` da política.
-        """
+        """Espera antes de retentar: ``Retry-After`` entre 0 e ``max_retry_after``, ou :meth:`RequestPolicy.espera`."""
         wait = cls._parse_retry_after(resp.headers.get("Retry-After"))
         if wait is None:
             return policy.espera(attempt)
@@ -602,13 +759,7 @@ class HTTPScraper(BaseScraper):
 
     @staticmethod
     def _parse_retry_after(header: str | None) -> float | None:
-        """Parseia ``Retry-After`` apenas como segundos numéricos.
-
-        Decisão da issue #201: backends brasileiros não usam HTTP-date; suporte
-        a esse formato fica fora do escopo. Header inválido/ausente → ``None``
-        (caller cai no backoff exponencial), inclusive ``inf`` e ``nan``, que o
-        ``float`` aceita e o ``time.sleep`` recusa.
-        """
+        """Parseia ``Retry-After`` só como segundos finitos (sem HTTP-date); inválido ou ausente dá ``None``."""
         if header is None:
             return None
         try:

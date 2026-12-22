@@ -19,20 +19,14 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
+from juscraper.core.exceptions import CredencialRecusadaError, InvalidJSONResponseError, RetryExhaustedError
+
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
 CNJ_TJSP = "0000001-02.2024.8.26.0100"
 CNJ_TJRS = "0000001-02.2024.8.21.0001"
 CNJ_TJRJ = "0000001-02.2024.8.19.0001"
 URL_API = "https://api-publica.datajud.cnj.jus.br"
-
-
-@pytest.fixture(autouse=True)
-def pausas(monkeypatch) -> list[float]:
-    """Registra o ``sleep_time`` entre tribunais, sem dormir."""
-    registradas: list[float] = []
-    monkeypatch.setattr(datajud_client.time, "sleep", registradas.append)
-    return registradas
 
 
 @pytest.fixture
@@ -144,7 +138,7 @@ class TestReturnShape:
             # Um 200 que não é JSON; antes saía ``"JSONDecodeError: Expecting value: ..."``.
             (InvalidJSONResponseError("https://api/_search", 200, 1, "text/html", "<html>"), "json_invalido"),
             # Fora do vocabulário de ``motivo_falha``: classe e mensagem.
-            (requests.TooManyRedirects("laço"), "TooManyRedirects: laço"),
+            (requests.TooManyRedirects("laço"), "resposta_inesperada"),
         ],
     )
     def test_coluna_error_usa_o_vocabulario_de_motivo_falha(self, monkeypatch, erro, esperado):
@@ -179,14 +173,6 @@ class TestReturnShape:
         assert df["count"].tolist() == [12345, pd.NA]
         assert df["error"].tolist() == [None, "timeout"]
 
-    def test_sem_tribunal_valido_devolve_as_colunas(self):
-        with pytest.warns(UserWarning, match="CNJ inválido"):
-            df = jus.scraper("datajud").contar_processos(numero_processo=["123"])
-
-        assert df.empty
-        assert list(df.columns) == ["tribunal", "alias", "count", "relation", "error"]
-        assert df["count"].dtype == "Int64"
-
     def test_401_interrompe_a_contagem_com_as_falhas_anteriores(self, monkeypatch, pausas):
         """Chave inválida vale para todos os tribunais: propaga, como no JusBR e na PDPJ.
 
@@ -195,7 +181,9 @@ class TestReturnShape:
         """
         resposta_401 = requests.Response()
         resposta_401.status_code = 401
-        erros = iter([requests.ReadTimeout("lento"), requests.HTTPError("401", response=resposta_401)])
+        lento = requests.ReadTimeout("lento")
+        lento.add_note("Nota do timeout.")
+        erros = iter([lento, CredencialRecusadaError("401", response=resposta_401)])
         consultados: list[str] = []
 
         def fake_call(*, scraper, alias, query_payload):
@@ -209,9 +197,12 @@ class TestReturnShape:
 
         assert info.value.response.status_code == 401
         assert consultados == ["api_publica_tjsp", "api_publica_tjrs"]
-        assert info.value.__notes__ == [
-            "Antes do 401, 1 contagem(ns) de tribunal falharam. Falhas: api_publica_tjsp: timeout."
-        ]
+        # A falha anterior entra pela exceção (descrever_erro, com as notas), e não pelo motivo da coluna error.
+        assert info.value.__notes__[0] == (
+            "Antes do 401, 1 contagem(ns) de tribunal falharam. "
+            "Falhas: api_publica_tjsp: ReadTimeout('lento') Nota do timeout."
+        )
+        assert len(info.value.__notes__) == 2  # a segunda, sobre a chave, em test_falhas_http.py
         assert len(pausas) == 1
 
     @responses.activate
@@ -300,10 +291,11 @@ class TestFiltrosNovos176:
 
     def test_orgao_julgador_propaga(self, captured_payloads):
         scraper = jus.scraper("datajud")
-        scraper.contar_processos(tribunal="TJSP", orgao_julgador="Vara X")
+        # Órgão real do índice do TJRR (sonda de 18/12/2026).
+        scraper.contar_processos(tribunal="TJRR", orgao_julgador="VARA DA FAZENDA PÚBLICA")
 
         must = captured_payloads[0]["payload"]["query"]["bool"]["must"]
-        assert {"match": {"orgaoJulgador.nome": "Vara X"}} in must
+        assert {"match_phrase": {"orgaoJulgador.nome": "VARA DA FAZENDA PÚBLICA"}} in must
 
     def test_query_override_propaga(self, captured_payloads):
         custom = {
@@ -422,9 +414,7 @@ class TestMultiplosTribunais:
         # 1 CNJ TJAC + 1 CNJ TJSP — devem virar 2 chamadas, 2 linhas no df
         cnj_tjac = "00033258820148010001"  # id_justica=8, id_tribunal=01 → TJAC
         cnj_tjsp = "01234567820238260001"  # id_justica=8, id_tribunal=26 → TJSP
-        # Um CNJ inválido no meio não interrompe os seguintes.
-        with pytest.warns(UserWarning, match="CNJ inválido"):
-            df = scraper.contar_processos(numero_processo=[cnj_tjac, "123", cnj_tjsp])
+        df = scraper.contar_processos(numero_processo=[cnj_tjac, cnj_tjsp])
 
         # Cada tribunal conta só os seus CNJs.
         assert chamadas == [
@@ -434,17 +424,16 @@ class TestMultiplosTribunais:
         assert df["tribunal"].tolist() == ["TJAC", "TJSP"]
         assert df["alias"].tolist() == ["api_publica_tjac", "api_publica_tjsp"]
 
-    def test_pausa_entre_tribunais_inclusive_depois_de_falha(self, monkeypatch):
-        eventos: list[str] = []
+    def test_pausa_entre_tribunais_inclusive_depois_de_falha(self, monkeypatch, pausas):
+        eventos: list[tuple[str, list[float]]] = []  # cada tribunal, com as pausas feitas antes dele
 
         def fake_call(*, scraper, alias, query_payload):
-            eventos.append(alias)
+            eventos.append((alias, list(pausas)))
             if alias == "api_publica_tjac":
                 raise requests.ConnectionError("recusada")
             return {"hits": {"total": {"value": 1, "relation": "eq"}, "hits": []}}
 
         monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
-        monkeypatch.setattr(datajud_client.time, "sleep", lambda segundos: eventos.append(f"pausa {segundos}"))
 
         jus.scraper("datajud", sleep_time=0.7).contar_processos(
             numero_processo=["00033258820148010001", "01234567820238260001"],
@@ -452,4 +441,5 @@ class TestMultiplosTribunais:
 
         # A pausa vem antes do tribunal seguinte, também depois do que falhou,
         # e não há pausa depois do último.
-        assert eventos == ["api_publica_tjac", "pausa 0.7", "api_publica_tjsp"]
+        assert eventos == [("api_publica_tjac", []), ("api_publica_tjsp", [0.7])]
+        assert pausas == [0.7]

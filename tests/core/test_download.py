@@ -7,27 +7,46 @@ visualizador do eproc). As peças do TRF1 e do TRF3 entram como PDF real de
 outro gerador.
 """
 import ast
+import functools
+import pickle
 from pathlib import Path
+from typing import TypeGuard
+from unittest.mock import Mock
 
 import pytest
+import requests
 
 from juscraper.core.download import (
     INICIO_DO_PDF,
+    MARCA_DO_CAS,
+    MARCA_DO_RECAPTCHA,
+    PAGINAS_NO_LUGAR_DO_PDF,
     RespostaSemPdfError,
     baixar_pdf,
     gravar_arquivo,
     gravar_textos,
+    mensagem_sem_pdf,
     pdf_ja_baixado,
     tem_cabecalho_pdf,
     temporario,
 )
+from juscraper.core.exceptions import TRECHO_DO_CORPO
 from juscraper.core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_PDF, EntradaInvalidaError
 from juscraper.courts._esaj import acordao as esaj_acordao
 from juscraper.courts._esaj import pasta as esaj_pasta
 from juscraper.courts._pje_api import download as pje_api
 from juscraper.courts.stm import inteiro_teor as stm
+from juscraper.courts.trf3.download import APLICACAO_1G
 from juscraper.courts.tse import download as tse
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
+from tests._ast_do_pacote import (
+    argumento_nomeado,
+    arvores_do_pacote,
+    nome_chamado,
+    nome_de,
+    nomes_em,
+    nos_com_escopo,
+    nos_da_arvore,
+)
 from tests._helpers import PDF_FALSO, load_sample_bytes
 
 PDFS_REAIS = [
@@ -40,6 +59,7 @@ PDFS_REAIS = [
 RESPOSTAS_SEM_PDF = [
     ("tjac", "acordao/getarquivo_recaptcha.html"),
     ("tjsp", "acordao/getarquivo_sem_caschecked.html"),
+    ("tjms", "acordao/getarquivo_sem_caschecked.html"),
     ("stm", "inteiro_teor/documento_nao_encontrado.html"),
     ("tse", "inteiro_teor/codigo_inexistente.txt"),
     ("tse", "inteiro_teor/excesso_requisicoes.txt"),
@@ -62,6 +82,69 @@ def test_pdf_real_dentro_do_envelope_do_tse_tem_o_cabecalho():
 @pytest.mark.parametrize(("sigla", "sample"), RESPOSTAS_SEM_PDF)
 def test_resposta_real_sem_pdf_nao_tem_o_cabecalho(sigla, sample):
     assert not tem_cabecalho_pdf(load_sample_bytes(sigla, sample))
+
+
+# As respostas reais de cada página de :data:`PAGINAS_NO_LUGAR_DO_PDF`, pela marca.
+PAGINAS_CONHECIDAS = [
+    (("tjsp", "acordao/getarquivo_sem_caschecked.html"), MARCA_DO_CAS),
+    (("tjms", "acordao/getarquivo_sem_caschecked.html"), MARCA_DO_CAS),
+    (("tjac", "acordao/getarquivo_recaptcha.html"), MARCA_DO_RECAPTCHA),
+]
+
+
+def _resposta(corpo: bytes, tipo: str = "text/html;charset=UTF-8") -> requests.Response:
+    return Mock(spec=requests.Response, content=corpo, headers={"Content-Type": tipo})
+
+
+@pytest.mark.parametrize(
+    ("sample", "marca"), PAGINAS_CONHECIDAS, ids=["/".join(sample) for sample, _ in PAGINAS_CONHECIDAS]
+)
+def test_mensagem_sem_pdf_diz_o_que_a_pagina_real_e(sample, marca):
+    """A página do CAS não tem ``<title>`` e a do reCAPTCHA tem o título da busca: só a marca diz o que são."""
+    assert mensagem_sem_pdf("getArquivo.do", _resposta(load_sample_bytes(*sample))) == (
+        f"getArquivo.do respondeu 'text/html;charset=UTF-8' sem PDF: {PAGINAS_NO_LUGAR_DO_PDF[marca]}; "
+        "nada foi gravado."
+    )
+
+
+def test_marca_de_pagina_conhecida_so_aparece_nela_entre_os_samples():
+    """A marca está nas respostas reais da página e em nenhum outro sample (cabeçalho comum, página de processo).
+
+    ``sajcas/verificarLogin.js``, que a página do CAS carrega, está no cabeçalho de
+    toda página do eSAJ e não serve de marca.
+    """
+    raiz = Path(__file__).parents[1]
+    achadas: set[tuple[tuple[str, str], bytes]] = set()
+    for caminho in raiz.glob("*/samples/**/*"):
+        if caminho.is_file():
+            corpo = caminho.read_bytes()
+            sigla, sample = caminho.relative_to(raiz).as_posix().split("/samples/", 1)
+            achadas |= {((sigla, sample), marca) for marca in PAGINAS_NO_LUGAR_DO_PDF if marca in corpo}
+
+    assert achadas == set(PAGINAS_CONHECIDAS)
+    assert {marca for _, marca in PAGINAS_CONHECIDAS} == set(PAGINAS_NO_LUGAR_DO_PDF)
+
+
+@pytest.mark.parametrize(
+    ("corpo", "descricao"),
+    [
+        (b"<!-- Nodo 5 -->\n\n\n<html>\n<head>\n<meta charset=x>", "<html> <head> <meta charset=x>"),
+        (b"<!-- a -->  <!-- b -->\n<html><body>Erro</body></html>", "<html><body>Erro</body></html>"),
+        (b"<!-- Nodo 1 --><html><title>\n Arquivo  n\xc3\xa3o localizado </title>", "Arquivo não localizado"),
+        (b"<title>Processo Judicial Eletr&ocirc;nico</title>", "Processo Judicial Eletrônico"),
+        (
+            b"<html><title> </title><body>Arquivo removido</body></html>",
+            "<html><title> </title><body>Arquivo removido</body></html>",
+        ),
+        (b"Documento n\xe3o encontrado", "Documento não encontrado"),
+        (b"x" * 500, "x" * TRECHO_DO_CORPO),
+    ],
+    ids=["comentario-sem-titulo", "dois-comentarios", "titulo", "entidade", "titulo-vazio", "latin1", "corte"],
+)
+def test_mensagem_sem_pdf_da_pagina_desconhecida_pula_os_comentarios_iniciais(corpo, descricao):
+    assert mensagem_sem_pdf("getPDF.do", _resposta(corpo)) == (
+        f"getPDF.do respondeu 'text/html;charset=UTF-8' sem PDF ({descricao!r}); nada foi gravado."
+    )
 
 
 @pytest.mark.parametrize("corpo", [b"", b"%PDF", b"%PD", b" %PDF-1.4", b"%pdf-1.4"])
@@ -119,6 +202,30 @@ def test_gravar_arquivo_nao_deixa_temporario_quando_a_troca_falha(tmp_path, mock
     assert list(destino.parent.iterdir()) == []
 
 
+@pytest.mark.parametrize(
+    ("escrita", "gravar"),
+    [
+        ("write_bytes", lambda destino: gravar_arquivo(b"<html>", destino)),
+        ("write_text", lambda destino: gravar_textos({destino: "<html>"})),
+    ],
+    ids=["gravar_arquivo", "gravar_textos"],
+)
+def test_interrupcao_no_meio_da_gravacao_apaga_o_temporario(tmp_path, mocker, escrita, gravar):
+    """O Ctrl+C no meio da escrita não deixa o ``<nome>.tmp``, que a pasta da chamada do eSAJ contaria como página."""
+    escrever = getattr(Path, escrita)
+
+    def escrever_e_interromper(self, *args, **kwargs):
+        escrever(self, *args, **kwargs)
+        raise KeyboardInterrupt
+
+    mocker.patch.object(Path, escrita, escrever_e_interromper)
+
+    with pytest.raises(KeyboardInterrupt):
+        gravar(tmp_path / "cjsg_00001.html")
+
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_gravar_arquivo_substitui_o_destino(tmp_path):
     destino = tmp_path / "1.pdf"
     destino.write_bytes(b"velho")
@@ -146,7 +253,6 @@ def test_gravar_textos_com_destinos_de_mesmo_radical(tmp_path):
 #: Temporários fora de ``core/download.py`` que não são o do destino renomeado, com o motivo.
 TEMPORARIOS_PROPRIOS = {
     "aggregators/_pdpj_sso/cache.py": "o token vai por mkstemp, que cria o temporário com permissão 0o600",
-    "courts/stf/_checkpoint.py": "pasta antiga do STF (sai na 0.8.0): nome único por uuid, com fsync",
 }
 
 
@@ -168,6 +274,123 @@ def test_temporario_so_pelo_helper():
     assert achados == [], "use juscraper.core.download.gravar_arquivo / gravar_textos (ou temporario)"
 
 
+#: Gravações em disco fora de ``core/download.py`` que não passam pelo helper, por ``módulo::função``, com o motivo.
+GRAVACOES_PROPRIAS = {
+    "core/captcha.py::decifrar_captcha": "a imagem do captcha para o txtcaptcha, apagada depois; não é saída",
+    "aggregators/_pdpj_sso/cache.py::salvar_credencial": "o token vai por mkstemp (0o600) e replace, atômico",
+    "utils/pagination/retomada.py::travar_pasta": "a trava da pasta, aberta para o flock, em que nada se escreve",
+}
+
+#: ``modo`` de ``open`` que escreve: ``w`` (trunca), ``a`` (acrescenta), ``x`` (cria) e ``+`` (lê e escreve).
+_LETRAS_DE_ESCRITA = frozenset("wax+")
+_FLAGS_DE_ESCRITA = frozenset({"O_WRONLY", "O_RDWR", "O_CREAT", "O_APPEND", "O_TRUNC"})
+#: Chamadas que sempre gravam: as do ``Path`` e o temporário com nome.
+_GRAVAM_SEMPRE = frozenset({"write_text", "write_bytes", "NamedTemporaryFile"})
+#: As do pandas, que gravam quando recebem o caminho (``to_csv()`` sem argumento devolve o texto).
+_GRAVAM_COM_CAMINHO = frozenset({"to_csv", "to_parquet", "to_json", "to_excel", "to_pickle", "to_feather"})
+#: As do ``shutil`` que copiam ou mudam arquivo; contam só como ``shutil.<nome>``, porque ``copy`` é também o do pandas.
+_COPIAS_DO_SHUTIL = frozenset({"copy", "copy2", "copyfile", "copytree", "move"})
+
+
+def _modo_de_open(chamada: ast.Call) -> ast.expr | None:
+    """O modo de ``open(arq, modo)``, ``os.fdopen(fd, modo)`` ou ``Path.open(modo)``; ``None`` sem modo (leitura)."""
+    if (modo := argumento_nomeado(chamada, "mode")) is not None:
+        return modo
+    posicao = 0 if isinstance(chamada.func, ast.Attribute) and chamada.func.attr == "open" else 1
+    return chamada.args[posicao] if len(chamada.args) > posicao else None
+
+
+def _escreve_em_disco(no: ast.AST) -> TypeGuard[ast.Call]:
+    """Chamada que grava: de :data:`_GRAVAM_SEMPRE`, :data:`_GRAVAM_COM_CAMINHO` ou :data:`_COPIAS_DO_SHUTIL`.
+
+    Ou ``open``/``fdopen``/``os.open`` com modo de escrita, ou com modo que a
+    AST não lê; o ``os.open`` só é leitura com ``O_RDONLY`` escrito e sem
+    flag de :data:`_FLAGS_DE_ESCRITA`.
+    """
+    if not isinstance(no, ast.Call):
+        return False
+    nome = nome_chamado(no)
+    if nome in _GRAVAM_SEMPRE or (nome in _GRAVAM_COM_CAMINHO and (no.args or no.keywords)):
+        return True
+    modulo = nome_de(no.func.value) if isinstance(no.func, ast.Attribute) else None
+    if modulo == "shutil":
+        return nome in _COPIAS_DO_SHUTIL
+    if modulo == "os" and nome == "open":
+        flags = nomes_em(no.args[1]) if len(no.args) > 1 else set()
+        return "O_RDONLY" not in flags or bool(flags & _FLAGS_DE_ESCRITA)
+    modo = _modo_de_open(no) if nome in {"open", "fdopen"} else None
+    if isinstance(modo, ast.Constant) and isinstance(modo.value, str):
+        return bool(set(modo.value) & _LETRAS_DE_ESCRITA)
+    return modo is not None
+
+
+@functools.cache
+def _gravacoes_do_pacote() -> dict[str, list[int]]:
+    """``{"módulo::função": linhas}`` de cada chamada de :func:`_escreve_em_disco` no pacote."""
+    gravacoes: dict[str, list[int]] = {}
+    for rel, arvore in arvores_do_pacote().items():
+        for escopo, no, _ in nos_com_escopo(arvore):
+            if _escreve_em_disco(no):
+                gravacoes.setdefault(f"{rel}::{escopo}", []).append(no.lineno)
+    return gravacoes
+
+
+def test_gravacao_em_disco_so_pelo_helper():
+    """Todo arquivo que o pacote grava passa por ``gravar_arquivo`` ou ``gravar_textos`` (temporário renomeado).
+
+    O ``write_text`` ou o ``open(..., "w")`` direto no destino deixa, numa
+    queda no meio da escrita, o arquivo cortado com o nome final, que o
+    parse lê como completo e a retomada toma por baixado (eram as páginas do
+    ``cjsg`` e do ``cjpg`` do eSAJ, e o ``shutil.move`` entre discos dos PDFs
+    do ``cpopg`` do TJSP). Reprova as chamadas de :func:`_escreve_em_disco`
+    em qualquer função fora de ``core/download.py``, salvo as de
+    :data:`GRAVACOES_PROPRIAS`.
+    """
+    achados = [
+        f"{onde}:{linha}"
+        for onde, linhas in _gravacoes_do_pacote().items()
+        if not onde.startswith("core/download.py::") and onde not in GRAVACOES_PROPRIAS
+        for linha in linhas
+    ]
+    assert achados == [], "grave por juscraper.core.download.gravar_arquivo / gravar_textos"
+
+
+def test_gravacoes_proprias_ainda_gravam():
+    """Cada exceção de :data:`GRAVACOES_PROPRIAS` ainda grava por conta própria; a que mudou sai da lista."""
+    assert set(GRAVACOES_PROPRIAS) <= set(_gravacoes_do_pacote())
+
+
+@pytest.mark.parametrize(
+    ("trecho", "escreve"),
+    [
+        ('p.write_text("x")', True),
+        ('p.write_bytes(b"x")', True),
+        ('open(p, "w")', True),
+        ('open(p, mode="ab")', True),
+        ('p.open("x")', True),
+        ('p.open("r+")', True),
+        ("open(p, modo)", True),
+        ('os.fdopen(fd, "w")', True),
+        ("os.open(p, os.O_WRONLY | os.O_CREAT)", True),
+        ("open(p)", False),
+        ('open(p, "rb")', False),
+        ('p.open(encoding="utf-8")', False),
+        ("os.open(p, flags)", True),
+        ("df.to_parquet(p)", True),
+        ("shutil.move(a, b)", True),
+        ('tempfile.NamedTemporaryFile(mode="wb")', True),
+        ("os.open(p, os.O_RDONLY)", False),
+        ("df.to_csv()", False),
+        ("p.read_text()", False),
+        ("tabela.copy()", False),
+        ("copy.copy(self)", False),
+        ("shutil.rmtree(p)", False),
+    ],
+)
+def test_escreve_em_disco_le_o_modo(trecho, escreve):
+    assert _escreve_em_disco(ast.parse(trecho, mode="eval").body) is escreve
+
+
 @pytest.mark.parametrize(
     "erro",
     [
@@ -187,9 +410,14 @@ def test_resposta_sem_pdf_de_cada_raspador_tem_a_base_comum_e_o_mesmo_motivo(err
     assert pelo_nome_antigo.value.motivo == MOTIVO_NAO_PDF
 
 
-def test_limite_de_requisicoes_do_tse_mantem_o_motivo_proprio():
-    assert issubclass(tse.LimiteDeRequisicoesError, RespostaSemPdfError)
-    assert tse.LimiteDeRequisicoesError.motivo == "limite_de_requisicoes"
+def test_limite_de_requisicoes_do_tse_fica_fora_da_base_sem_pdf():
+    """A recusa passageira não é resposta sem PDF: ``except RespostaSemPdfError`` não a pega."""
+    erro = tse.LimiteDeRequisicoesError("1", "x")
+    assert not isinstance(erro, RespostaSemPdfError)
+    assert not isinstance(erro, tse.InteiroTeorIndisponivelError)
+    assert erro.motivo == "limite_de_requisicoes"
+    copia = pickle.loads(pickle.dumps(erro))
+    assert (type(copia), copia.codigo_decisao, str(copia)) == (type(erro), "1", "Decisão 1: x")
 
 
 @pytest.mark.parametrize(
@@ -206,19 +434,35 @@ def test_entrada_invalida_de_cada_raspador_tem_a_base_comum_e_o_mesmo_motivo(err
     assert pelo_nome_antigo.value.motivo == MOTIVO_ENTRADA_INVALIDA
 
 
-def test_tse_e_stm_levantam_a_base_comum_na_resposta_real_sem_pdf(mocker):
-    resposta = mocker.Mock(content=load_sample_bytes("stm", "inteiro_teor/documento_nao_encontrado.html"), headers={})
-    with pytest.raises(RespostaSemPdfError, match="Documento n"):
+def test_tse_e_stm_levantam_a_base_comum_na_resposta_real_sem_pdf():
+    resposta = _resposta(load_sample_bytes("stm", "inteiro_teor/documento_nao_encontrado.html"))
+    with pytest.raises(RespostaSemPdfError, match="Documento não encontrado"):
         stm.pdf_da_resposta(resposta, "https://eproc2g.stm.jus.br/x")
-    resposta.content = load_sample_bytes("tse", "inteiro_teor/codigo_inexistente.txt")
     with pytest.raises(RespostaSemPdfError):
-        tse.pdf_da_resposta(resposta, "1")
+        tse.pdf_da_resposta(_resposta(load_sample_bytes("tse", "inteiro_teor/codigo_inexistente.txt")), "1")
+
+
+@pytest.mark.parametrize(
+    "rota",
+    [
+        lambda r: esaj_pasta.conteudo_pdf(r, "getPDF.do", functools.partial(esaj_pasta.DocumentoNaoPdfError, "1")),
+        lambda r: stm.pdf_da_resposta(r, "https://eproc2g.stm.jus.br/x"),
+        lambda r: tse.pdf_da_resposta(r, "1"),
+        lambda r: pje_api.baixar_documento(lambda *_, **__: r, APLICACAO_1G, "123", "456"),
+    ],
+    ids=["esaj", "stm", "tse", "pje_api"],
+)
+def test_toda_rota_de_pdf_diz_o_que_a_pagina_conhecida_e(rota):
+    """O diagnóstico de :data:`PAGINAS_NO_LUGAR_DO_PDF` vale para toda resposta sem PDF, não só a do eSAJ."""
+    with pytest.raises(RespostaSemPdfError) as erro:
+        rota(_resposta(load_sample_bytes("tjac", "acordao/getarquivo_recaptcha.html")))
+    assert PAGINAS_NO_LUGAR_DO_PDF[MARCA_DO_RECAPTCHA] in str(erro.value)
 
 
 def test_nenhum_raspador_confere_o_pdf_por_conta_propria():
     """Só ``tem_cabecalho_pdf`` lê o cabeçalho do PDF; uma constante ``b"%PDF..."`` em outro módulo é checagem própria.
 
-    Ver ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta parcial** > **Download de PDF**.
+    Sem a checagem única, cada raspador tinha o seu prefixo (``%PDF`` ou ``%PDF-``) e os seus erros.
     """
     achados = [
         f"{rel}:{no.lineno}"
@@ -236,6 +480,11 @@ GRAVACOES_DE_ARQUIVO = {
     "courts/_esaj/acordao.py": "o destino só se conhece no meio do fluxo, e pdf_ja_baixado vem antes dos pedidos",
     "utils/pagination/retomada.py": "a pasta da retomada (manifesto e tabelas), não um download",
     "aggregators/falcao/download.py": "as páginas JSON da coleta, conferidas pela retomada do Falcão",
+    "courts/_esaj/download.py": "as páginas do cjsg, em pasta nova a cada chamada (pasta_da_chamada)",
+    "courts/_esaj/cjpg_download.py": "o HTML de depuração da contagem que falha, na pasta do download",
+    "courts/_esaj/cjpg_passadas.py": "as páginas de todas as passadas do cjpg, na pasta nova da chamada",
+    "courts/_esaj/cpopg.py": "o PDF já baixado na pasta da chamada, levado para diretorio (_mover_documentos)",
+    "courts/tjsp/eproc/coleta.py": "as respostas da busca do eproc, em pasta nova a cada chamada (pasta_da_chamada)",
 }
 
 
@@ -246,7 +495,7 @@ def test_gravar_arquivo_so_onde_o_destino_e_conferido():
     cada retomada, o que já está no disco (era o caso das peças do
     ``_pje_api`` e do ``_trf``). Documento novo passa por ``baixar_pdf`` ou
     por ``core/pecas.py``; outro módulo entra em :data:`GRAVACOES_DE_ARQUIVO`
-    com o motivo. Ver ``CONTRIBUTING.md`` > **Download de PDF**.
+    com o motivo.
     """
     achados = [
         f"{rel}:{no.lineno}"

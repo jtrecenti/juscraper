@@ -20,7 +20,7 @@ def test_polos_pela_posicao(sample, passivo):
     record = parse_detail(detalhe(sample))
 
     assert [p["descricao"] for p in record["polo_ativo"]] == [
-        "- SANDRA MARCIA TOSTES (017.**********) | ALESSANDRA APARECIDA ESTEVAO SOARES MG142599"
+        "- Parte Ficticia 1 (000.**********) | Advogado Ficticio 1 MG000000"
     ]
     (polo_passivo,) = record["polo_passivo"]
     assert polo_passivo["descricao"].startswith("- INSTITUTO NACIONAL DO SEGURO SOCIAL")
@@ -40,7 +40,7 @@ def test_sem_faixa_dupla_vale_o_rotulo(sample: str, rotulo: str, polo_lido: str,
     """Sem a faixa de dois rótulos, a faixa ``AUTOR`` dá o polo ativo e a ``RÉU``, o passivo."""
     record = parse_detail(sem_faixa_dupla(rotulo, sample))
 
-    assert [p["descricao"].split(" (")[0] for p in record[polo_lido]] == ["- SANDRA MARCIA TOSTES"]
+    assert [p["descricao"].split(" (")[0] for p in record[polo_lido]] == ["- Parte Ficticia 1"]
     assert record[polo_vazio] == []
 
 

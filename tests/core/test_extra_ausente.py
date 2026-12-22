@@ -4,8 +4,7 @@ Antes, cada import de extra opcional (Playwright no WAF e no login gov.br,
 ``curl_cffi`` no TRF3, ``txtcaptcha``) escrevia a própria mensagem num
 ``ImportError`` sem tipo próprio, e os lotes deixavam propagar qualquer
 ``ImportError``. O pacote instalado e quebrado não é extra ausente nem, no
-WAF, bloqueio. Regra em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha e coleta
-parcial** > **Extra opcional ausente**.
+WAF, bloqueio. O extra ausente sai ``ExtraAusenteError``, com uma mensagem só.
 """
 from __future__ import annotations
 
@@ -19,18 +18,23 @@ from juscraper.aggregators._pdpj_sso.login import obter_credencial_govbr
 from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError, importando_extra
 from juscraper.core.tls_navegador import _importar_curl_cffi
-from juscraper.core.waf import obter_waf_token, requisitar_com_renovacao
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nome_levantado, nos_com_escopo
+from juscraper.core.waf import WafDoPortal, obter_waf_token, requisitar_com_renovacao
+from tests._ast_do_pacote import (
+    arvore_do_teste,
+    arvores_do_pacote,
+    nome_chamado,
+    nome_levantado,
+    nos_com_escopo,
+    textos_dos_testes,
+)
 from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_ausente, simular_extra_quebrado
+from tests._extras_reais import MODULO_DO_EXTRA
 
 ERROS_DE_IMPORT = frozenset({"ImportError", "ModuleNotFoundError"})
 ERROS_DE_EXTRA = frozenset({ExtraAusenteError.__name__, TxtcaptchaAusenteError.__name__})
 
 #: O ``except ImportError`` que decide entre extra ausente e instalação quebrada.
 REGRA = ("core/exceptions.py", "importando_extra")
-
-#: O ``auth_firefox`` do JusBR fica fora do gate até o PR #386, que o reescreve.
-PENDENTE_DO_386 = ("aggregators/jusbr/client.py", "auth_firefox")
 
 
 def test_mensagem_com_tribunal():
@@ -45,11 +49,11 @@ def test_mensagem_com_tribunal():
 
 
 def test_mensagem_sem_tribunal_comeca_pelo_uso():
-    erro = ExtraAusenteError("playwright", "govbr", uso="o login pelo gov.br")
+    erro = ExtraAusenteError("playwright", "navegador", uso="o login pelo gov.br")
 
     assert str(erro) == (
         "O login pelo gov.br precisa do pacote opcional `playwright`. "
-        "Instale o extra que o traz: `pip install 'juscraper[govbr]'`."
+        "Instale o extra que o traz: `pip install 'juscraper[navegador]'`."
     )
     assert erro.tribunal is None
 
@@ -88,6 +92,22 @@ def _erros_de_import_a_mao(no: ast.AST) -> list[str]:
     ]
 
 
+def test_testes_nao_importam_o_extra_na_coleta():
+    """``pytest.importorskip`` fora de um teste importa o pacote na coleta, em todo worker do xdist.
+
+    O ``txtcaptcha`` puxa o torch no import: a decisão de pular usa
+    ``importlib.util.find_spec`` num ``skipif``, ou o import fica dentro do teste.
+    """
+    achados = [
+        f"{rel}:{no.lineno}"
+        for rel, texto in textos_dos_testes().items()
+        if "importorskip" in texto
+        for _, no, funcao in nos_com_escopo(arvore_do_teste(rel))
+        if funcao is None and isinstance(no, ast.Call) and nome_chamado(no) == "importorskip"
+    ]
+    assert achados == []
+
+
 def test_extra_ausente_so_por_extra_ausente_error():
     """``raise ImportError(...)`` à mão não passa: o extra ausente sai ``ExtraAusenteError``.
 
@@ -101,7 +121,7 @@ def test_extra_ausente_so_por_extra_ausente_error():
         f"{modulo}:{achado}"
         for modulo, arvore in arvores_do_pacote().items()
         for _, no, funcao in nos_com_escopo(arvore)
-        if (modulo, getattr(funcao, "name", None)) not in (PENDENTE_DO_386, REGRA)
+        if (modulo, getattr(funcao, "name", None)) != REGRA
         for achado in _erros_de_import_a_mao(no)
     ]
     assert achados == []
@@ -141,7 +161,7 @@ def _pelo_waf() -> None:
         on_response(resp)
         return resp
 
-    requisitar_com_renovacao(enviar, "GET", "https://example.test", renovar=renovar, tribunal="TJX")
+    requisitar_com_renovacao(enviar, "GET", "https://example.test", WafDoPortal(renovar, "TJX"))
 
 
 #: Cada ponto de import de extra em ``src/``, pela função que contém o ``with importando_extra``:
@@ -200,3 +220,6 @@ def test_pacote_ausente_vira_extra_ausente(monkeypatch, ponto):
         chamar()
 
     assert info.value.pacote == pacote
+    # O extra da mensagem existe e traz o pacote: um extra renomeado sem trocar o nome aqui reprova.
+    # MODULO_DO_EXTRA é a lista dos extras do pyproject.toml (gate em tests/ci_workflows/).
+    assert MODULO_DO_EXTRA[info.value.extra].split(".")[0] == pacote

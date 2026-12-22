@@ -2,7 +2,7 @@
 
 Marcado ``integration`` e fora do default; rode com ``pytest -m integration``.
 O AWS WAF do TJPE desafia de forma intermitente: sem o Playwright instalado
-(extra ``juscraper[waf]``), o teste passa enquanto o WAF deixa a sessão
+(extra ``juscraper[navegador]``), o teste passa enquanto o WAF deixa a sessão
 passar e levanta ``ExtraAusenteError`` quando desafia. Desafio repetido depois da
 renovação do cookie vira linha ``bloqueio_anti_bot`` com ``UserWarning``,
 que o marker ``anti_bot`` converte em xfail.

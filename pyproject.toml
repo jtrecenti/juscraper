@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "juscraper"
-version = "0.6.0"
+version = "0.7.0"
 description = "Raspador de tribunais e outros sistemas relacionados ao poder judiciário."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -40,7 +40,6 @@ classifiers = [
     "Topic :: Text Processing :: Markup :: HTML",
 ]
 dependencies = [
-    "beautifulsoup4>=4.13.4",
     # pandas 2 ou 3, sem marcador por versão do Python. O piso 2.0.0 deixa o pip
     # do Google Colab manter o pandas 2.2 pré-instalado, que o cudf exige (issue
     # #25): o pip só atualiza dependência que não satisfaz o requisito, e o
@@ -53,18 +52,14 @@ dependencies = [
     # aberto e pandas<3 fixado, porque o uv resolve também para o 3.15. Em toda
     # versão, texto ausente sai como None nos métodos públicos, por
     # BaseScraper.__init_subclass__ (core/base.py).
+    "cssselect>=1.2",
+    # Piso medido na perna dos pisos (14/12/2026, Python 3.11): é o primeiro lxml com a libxml2 2.14. Com a 2.12 (lxml 5.0 a
+    # 5.3), a libxml2 registra um ERR_NO_MEMORY falso no HTML que acaba no meio de um atributo e juscraper.core.html recusa
+    # a página (34 testes do STM); com a 2.13 (lxml 5.4), só a 2.14 decodifica o `&nbsp` sem ponto e vírgula do cposg do TJSP.
+    "lxml>=6.0",
     "pandas>=2.0.0,<4.0.0",
     "pyjwt>=2.10.1",
     "pydantic>=2.9",
-    # `retomada=` grava a tabela de cada unidade da coleta em Parquet. Piso 23.0.1:
-    # fora da faixa do PYSEC-2026-113 (#342). Da 23.0.1 à 25 o pyarrow carrega com
-    # o numpy 1 do piso do pandas (2.0); a 26, a primeira com wheel para o Python
-    # 3.15, exige o numpy 2 sem declará-lo, e quem fica no numpy 1 precisa de
-    # pyarrow<26 (a perna do piso do pandas no CI instala assim). Até a 0.6.0 o
-    # pyarrow ficava fora das dependências para não arrastar a versão dele para
-    # quem instala o juscraper (o conflito com o cudf no Colab, #25); a retomada
-    # uniforme em todos os métodos o tornou obrigatório (#9).
-    "pyarrow>=23.0.1",
     "requests>=2.32.3",
     "tqdm>=4.67.1",
 ]
@@ -83,6 +78,7 @@ dev = [
     "ruff==0.15.12",
     "bandit>=1.9.4",
     "types-requests>=2.32.0",
+    "types-lxml>=2025.0",
     # Dependências adicionais dos hooks do pre-commit, aqui para entrar no
     # uv.lock, contra o qual tests/ci_workflows/test_workflows.py confere as
     # versões dos hooks. O pandas-stubs segue a série do pandas do lock.
@@ -95,51 +91,51 @@ dev = [
     "pytest-timeout>=2.3.0",
     "lizard==1.23.0",
     "complexipy==6.0.1",
-    # Parser de docstring do quartodoc; aqui para os testes de docstring que
-    # conferem o parser real rodarem no CI, que instala só este extra.
+    # Parser Google de docstring; os testes de docstring (tests/_api_publicada.py)
+    # leem as seções por ele e rodam no CI, que instala só este extra.
     "griffe>=2.3.2",
     "hypothesis>=6.100",
+    # Apenas para testes-oráculo (test_ementa_paragrafos) e scripts de captura.
+    "beautifulsoup4>=4.13.4",
+    # Servidor HTTP/2 em 127.0.0.1 para os testes do TLS de navegador (tests/test_extras_reais.py).
+    "h2>=4.1",
 ]
-waf = [
-    # Obtem o cookie aws-waf-token dos portais atras do desafio JavaScript do AWS WAF (STF, TJPE).
+navegador = [
+    # Playwright: obtém o cookie aws-waf-token dos portais atrás do desafio JavaScript do AWS WAF
+    # (STF, TJPE) e conecta por CDP ao Chrome da máquina no login gov.br do JusBR e do PDPJ (`auth_govbr()`).
     "playwright>=1.49",
 ]
 tls = [
     # TLS de navegador (curl_cffi) na consulta processual do TRF3 (Akamai) e no cposg do TRF1 (Cloudflare),
-    # que não respondem ao `requests`.
-    "curl_cffi>=0.7",
-]
-stf = [
-    # Alias de `waf`, mantido para quem ja instala `juscraper[stf]` desde a 0.4.0.
-    "juscraper[waf]",
-]
-firefox = [
-    # Lê os cookies do SSO da PDPJ no perfil do Firefox (`auth_firefox()` do JusBR).
-    "browser-cookie3>=0.20.1",
-]
-govbr = [
-    # Conexão por CDP ao Chrome da máquina no login gov.br do JusBR e do PDPJ (`auth_govbr()`).
-    "playwright>=1.49",
+    # que não respondem ao `requests`. Piso medido na perna dos pisos: a 0.7.2 é a primeira com
+    # `curl_cffi.requests.exceptions` (de onde o TLSNavegadorAdapter tira os erros que traduz), mas foi retirada do PyPI
+    # (yanked); a suíte offline passava até com a 0.5, que nem conhece `impersonate="chrome"`, e só o teste com o
+    # pacote real (tests/test_extras_reais.py) pegou o piso falso.
+    "curl_cffi>=0.7.3",
 ]
 docs = [
-    "quartodoc>=0.11.1",
-    "jupyter>=1.0.0",
+    # Site da documentação (docs/conf.py): Sphinx com o tema furo, páginas em MyST,
+    # notebooks publicados com as saídas gravadas e diagramas Mermaid desenhados no navegador.
+    "sphinx>=8.1",
+    "furo>=2024.8.6",
+    "myst-parser>=4.0",
+    "myst-nb>=1.1",
+    "autodoc-pydantic>=2.2",
+    "sphinx-copybutton>=0.5.2",
+    "sphinx-design>=0.6",
+    "sphinxcontrib-mermaid>=1.0",
+    "sphinx-autobuild>=2024.10.3",
     "ipykernel>=6.29.5",
-    "ipywidgets>=8.1.7",
-]
-web = [
-    "flask>=3.1.1",
-    "joblib>=1.5.0",
+    "sphinx-llm>=1.2",
+    "sphinx-sitemap>=2.9",
+    "sphinxext-opengraph>=0.13",
 ]
 captcha = [
-    # Leitura de captcha de imagem (`core/captcha.py`) no TJMG e no TRF6.
+    # Leitura de captcha de imagem (`core/captcha.py`) no TJMG e no TRF6. Não instala no Python 3.15: o txtcaptcha
+    # depende do torch, que ainda não publica wheel para essa versão (para rodar TJMG ou TRF6 localmente, recriar o
+    # .venv com `uv sync --python 3.14 --extra dev --extra docs --extra captcha`).
     "txtcaptcha>=0.1.0",
 ]
-tjmg = [
-    # Alias de `captcha`, mantido para quem ja instala `juscraper[tjmg]`.
-    "juscraper[captcha]",
-]
-
 [project.urls]
 Homepage = "https://github.com/jtrecenti/juscraper"
 Documentation = "https://jtrecenti.github.io/juscraper/"
@@ -181,7 +177,6 @@ exclude = [
     "/issues",
     "/scripts",
     "/tests",
-    "/docs",
     "/uv.lock",
     "/AGENTS.md",
     "/PUBLISHING.md",
@@ -207,8 +202,10 @@ max-branches = 15
 max-statements = 50
 max-parents = 7
 # A herança do BaseModel vem do pydantic, não do projeto: ele não conta no
-# max-parents dos schemas, que já somam vários mixins do projeto.
-ignored-parents = ["pydantic.main.BaseModel"]
+# max-parents dos schemas, que já somam vários mixins do projeto. O mixin das
+# listagens dos popups do eSAJ só divide o arquivo da base da família, sem
+# aprofundar a hierarquia, e também não conta.
+ignored-parents = ["pydantic.main.BaseModel", "juscraper.courts._esaj.pessoas.ListasDosPopupsMixin"]
 max-attributes = 10
 min-public-methods = 1
 max-public-methods = 25
@@ -228,7 +225,7 @@ valid-classmethod-first-arg = "cls"
 valid-metaclass-classmethod-first-arg = "mcs"
 
 [tool.pylint.imports]
-known-third-party = ["pandas", "requests", "beautifulsoup4", "tqdm"]
+known-third-party = ["pandas", "requests", "lxml", "cssselect", "tqdm"]
 
 [tool.pylint.messages_control]
 disable = [
@@ -284,8 +281,9 @@ extend-exclude = ["tests/*/samples", "*.ipynb"]
 force-exclude = true
 
 [tool.ruff.lint]
-# Preview só para as regras de espaço do pycodestyle, pelo código exato no select
-# (CONTRIBUTING.md > Gate de tipos, item 3).
+# Preview só para as regras de espaço do pycodestyle e o ISC004, pelo código
+# exato no select. Sem `preview = true` o ISC004 e as regras de espaço param de rodar sem aviso; se o Ruff as estabilizar,
+# o código exato fica redundante e pode sair.
 preview = true
 explicit-preview-rules = true
 select = [
@@ -313,7 +311,11 @@ select = [
     "PTH",    # flake8-use-pathlib: os.path/open/glob -> pathlib
     "BLE", "TRY", "ARG", "ERA", "T20", "DTZ", "SLF", "S", "ANN", "D", "FBT", "PL", "PT",
     "PGH004", # `# noqa` sem codigo silenciaria todas as regras da linha
+    "ISC", "ISC004",  # concatenação implícita de strings (vírgula esquecida, #1173); ISC004 é preview
 ]
+# O --fix do pre-commit esconderia a vírgula esquecida: o conserto do ISC001 cola as duas strings numa só, e o do ISC004
+# as põe entre parênteses. Cada caso se decide à mão (vírgula, se eram dois itens; parênteses, se é uma string só).
+unfixable = ["ISC"]
 ignore = [
     # Caracteres "ambiguos" em texto pt-BR sao legitimos. Docstrings e
     # comentarios usam EN DASH (travessao) e afins de proposito; nao
@@ -344,6 +346,15 @@ allow-star-arg-any = true
 # também só confere src/).
 "scripts/**" = ["T201", "S603", "S607"]
 
+[tool.uv]
+# O lock cobre só Python >= 3.11.5. O beautifulsoup4 dos extras dev e docs
+# (direto, e pelo types-lxml e pelo nbconvert) puxa a soupsieve, cuja 4.0, que
+# corrige os alertas GHSA-mmhr-3c5m-f64f, GHSA-6655-6qjp-jx7x e
+# GHSA-7g44-g9rc-x53w, não instala em 3.11.0 a 3.11.4; sem este recorte o lock
+# voltaria a ter a soupsieve 2.10 para essa faixa. A instalação padrão não tem
+# BeautifulSoup e continua aceitando qualquer 3.11.
+environments = ["python_full_version >= '3.11.5' and sys_platform != 'emscripten'"]
+
 [tool.mypy]
 python_version = "3.11"
 # O hook do pre-commit roda num ambiente sem o juscraper instalado e, num commit
@@ -362,14 +373,13 @@ warn_unused_ignores = true
 warn_no_return = true
 warn_unreachable = true
 strict_equality = true
-# `# type: ignore` sem código reprova (CONTRIBUTING.md > Gate de tipos).
+# `# type: ignore` sem código reprova; `warn_unused_ignores` reprova o ignore que sobrou.
 enable_error_code = ["ignore-without-code"]
 
 # Sem ignore_missing_imports global: import de biblioteca que o hook mypy não
-# instala reprova. Ficam aqui só as que não têm tipos (nem py.typed nem stubs),
-# e o pyarrow (sem py.typed e pesado para o hook).
+# instala reprova. Ficam aqui só as que não têm tipos (nem py.typed nem stubs).
 [[tool.mypy.overrides]]
-module = ["browser_cookie3", "nbconvert.*", "pyarrow", "pyarrow.*", "txtcaptcha.*"]
+module = ["nbconvert.*", "txtcaptcha.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -387,7 +397,29 @@ markers = [
     "vcr: uses pytest-recording cassettes",
     "anti_bot: integration test prone to anti-bot blocking (e.g. Akamai on TRF PJe); a BotChallengeBlockedError is reported as xfail (env-dependent on the client IP), so a real regression still fails loudly",
 ]
-filterwarnings = ["error"]
+filterwarnings = [
+    "error",
+    # Toda busca do TJSP que chega a 2025 avisa que parte das decisões está no eproc; o teste do aviso o captura.
+    "ignore::juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning",
+    # Busca do TJPR traz ementas que o portal ainda não liberou; o teste do aviso o captura.
+    "ignore::juscraper.courts.tjpr.exceptions.EmentaPendenteWarning",
+    # O cjsg do TJBA avisa da decisão repetida entre páginas, conforme a ordem do portal no momento; o teste do aviso
+    # o captura. Pelo texto, e não pela classe: o pacote do TJBA importa o raspador, e importá-lo aqui, antes de a
+    # cobertura começar, tira dela as linhas de nível de módulo (em 17/12/2026, o filtro pela classe derrubou a
+    # cobertura de 98% para 91%, #1116). tests/test_filtros_de_aviso_sem_import_pesado.py reprova a classe cujo import
+    # puxa um raspador.
+    "ignore:TJBA. .*repetida:UserWarning",
+    # O cjsg do TJBA avisa das decisões que o portal informa e não serve (1.020 informadas e 1.016 servidas em
+    # 14/03/2024); o teste do aviso o captura. Também pelo texto, pelo mesmo motivo.
+    "ignore:TJBA. .*passada.*pelas páginas trouxeram:UserWarning",
+    # Busca do TJPA com filtro de data deixa de fora decisões sem a data no índice; o teste do aviso o captura.
+    "ignore::juscraper.courts.tjpa.exceptions.FiltroDeDataIncompletoWarning",
+]
+# Prazo por teste (pytest-timeout), local e no CI. Os `integration` ficam com PRAZO_INTEGRACAO (tests/conftest.py); os
+# notebooks rodam com --timeout=0 (o prazo é o --nbmake-timeout, por célula). Teste que precisa de mais tempo de propósito
+# leva @pytest.mark.timeout(N), com o motivo num comentário. O método padrão (signal) fica: o `thread` encerra o worker
+# do xdist, e a pilha que ele imprime se perde. Teste preso em código C escapa do signal e para no timeout-minutes do job.
+timeout = 300
 
 [tool.coverage.run]
 source = ["src"]

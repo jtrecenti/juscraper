@@ -9,45 +9,46 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.tjrs.schemas import InputCJSGTJRS
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
-from tests.tjrs.test_cjsg_contract import _add_page
+from tests.tjrs._cjsg_contract import _add_page
 
 
 @responses.activate
 def test_cjsg_all_filters_land_in_form_body(mocker):
     """All TJRS public filters must reach the nested Solr params form body.
 
-    Entrada ISO, datas em ``DD/MM/AAAA`` no body (#496).
+    Entrada ISO, datas em ``DD/MM/AAAA`` no body (#496). Classe, assunto, órgão, relator e tipo de processo
+    são os valores conferidos ao vivo na auditoria de 17/12/2026 (#1127), os de
+    ``test_cjsg_filters_integration.py``.
     """
     mocker.patch("time.sleep")
     _add_page(
         "dano moral",
         1,
         "cjsg/no_results.json",
-        classe="460",
-        assunto="7780",
-        orgao_julgador="65",
-        relator="650",
+        classe="198",
+        assunto="10291",
+        orgao_julgador="3",
+        relator="510",
         data_julgamento_inicio="01/01/2024",
         data_julgamento_fim="31/03/2024",
         data_publicacao_inicio="01/02/2024",
         data_publicacao_fim="30/04/2024",
-        tipo_processo="Civel",
+        tipo_processo="Apelação Cível",
         secao="crime",
     )
 
     df = jus.scraper("tjrs").cjsg(
         "dano moral",
         paginas=1,
-        classe="460",
-        assunto="7780",
-        orgao_julgador="65",
-        relator="650",
+        classe="198",
+        assunto="10291",
+        orgao_julgador="3",
+        relator="510",
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
         data_publicacao_inicio="2024-02-01",
         data_publicacao_fim="2024-04-30",
-        tipo_processo="Civel",
+        tipo_processo="Apelação Cível",
         secao="crime",
     )
 
@@ -137,26 +138,3 @@ def test_cjsg_filtro_por_nome_levanta_antes_da_busca(metodo, filtro, nome, colun
         getattr(jus.scraper("tjrs"), metodo)("dano moral", paginas=1, **{filtro: nome})
 
     assert not responses.calls
-
-
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJRS` raise ``TypeError`` with
-    the field name, instead of being silently dropped (refs #84, #93, #165)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjrs").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjrs"), metodo),
-        ALIASES_REMOVIDOS,
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJRSScraper.{metodo}()",
-    )

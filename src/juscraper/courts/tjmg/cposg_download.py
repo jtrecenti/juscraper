@@ -19,30 +19,35 @@ captcha na mesma sessao e repetir a pagina (:mod:`.captcha`), como no ``cjsg``.
 from __future__ import annotations
 
 import logging
-import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import partial
 from typing import Any, NamedTuple
 
 import pandas as pd
 from tqdm.auto import tqdm
 
+from juscraper.core.celula import rotulo_da_celula
 from juscraper.core.exceptions import CaptchaEsgotadoError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
-    FALHAS_DE_TRANSPORTE,
     MOTIVO_CAPTCHA_ESGOTADO,
-    MOTIVO_NAO_ENCONTRADO,
+    MOTIVOS_DEFINITIVOS,
+    LoteDeItens,
     avisar_falhas,
+    capturar_falha_do_item,
     consultar_em_lote,
     e_status,
-    motivo_falha_ou_inesperada,
+    motivo_que_encerra,
 )
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.cnj import numero_de_processo_valido
 from juscraper.utils.pagination.retomada import Retomada
 
 from .captcha import STATUS_SESSAO_EXPIRADA, PortalCaptcha, exigir_captcha, repetir_revalidando
 from .cposg_parse import extract_partes_ids, motivo_do_resultado
+from .schemas import DIGITOS_TJMG
 
 logger = logging.getLogger("juscraper.tjmg")
 
@@ -86,9 +91,6 @@ def _corpo_dwr_cposg(code: str, _jsessionid: str) -> str:
 CAPTCHA_CPOSG = PortalCaptcha(BASE, _corpo_dwr_cposg, PERFIL_CPOSG)
 """Captcha da consulta de 2a instancia (``www4``), validado por DWR 3."""
 
-FALHAS_DA_CONSULTA: tuple[type[Exception], ...] = (*FALHAS_DE_TRANSPORTE, CaptchaEsgotadoError)
-"""Falhas de uma pagina que viram "sem dados" para o numero, sem abortar o lote."""
-
 MAX_FALHAS_DE_CAPTCHA_SEGUIDAS = 3
 """Paginas seguidas com falha de captcha que param o lote, como o ``max_captcha_esgotado_seguidos`` do TRF6."""
 
@@ -127,21 +129,21 @@ class _Lote:
     sleep_time: float
     falhas_de_captcha_seguidas: int = 0
     sem_consulta: int = 0
-    consultou: bool = False
+    intervalo: IntervaloEntrePedidos = field(default_factory=IntervaloEntrePedidos)
 
     def numero(self, numero: str) -> _Consulta:
         """O resultado e as partes de um numero, como o item de :func:`cposg_download`.
 
-        Espera ``sleep_time`` antes de cada pagina, salvo a primeira do lote.
+        Cada pagina sai a ``sleep_time`` ou mais do fim da anterior do lote; a primeira, sem espera.
+        O numero invalido da colecao nao chega aqui: o laco comum o recusa (:func:`baixar_numeros`).
         """
-        resultado, motivo = self.pagina(RESULTADO_URL, numero, pausar=self.consultou)
-        self.consultou = True
         partes: dict[str, str | None] = {}
         motivos_partes: dict[str, str | None] = {}
+        resultado, motivo = self.pagina(RESULTADO_URL, numero)
         if resultado is not None:
             motivo = motivo_do_resultado(resultado)
             for n in extract_partes_ids(resultado):
-                partes[n], motivos_partes[n] = self.pagina(PARTES_URL, n, pausar=True)
+                partes[n], motivos_partes[n] = self.pagina(PARTES_URL, n)
         return _Consulta({
             "id_cnj": numero,
             "resultado": resultado,
@@ -150,31 +152,32 @@ class _Lote:
             "motivo_falha_partes": motivos_partes,
         })
 
-    def pagina(self, url: str, numero: str, *, pausar: bool) -> tuple[str | None, str | None]:
+    def pagina(self, url: str, numero: str) -> tuple[str | None, str | None]:
         """``(html, None)`` da pagina, ou ``(None, motivo)`` quando a consulta falha ou o lote ja parou.
 
-        Falha de transporte e captcha recusado (:data:`FALHAS_DA_CONSULTA`)
-        saem com o motivo de :func:`motivo_falha_ou_inesperada`, sem abortar
-        o lote. Efeito colateral: um bloqueio de IP via 403/429 nao
-        interrompe o lote, que so avisa no fim. A falha de captcha soma na
-        contagem; qualquer outro resultado a zera, inclusive a falha de
-        transporte da imagem do captcha ou da validacao DWR, que sai como a
-        falha de transporte que e (``CONTRIBUTING.md`` > **Consulta cposg do
-        TJMG**). ``pausar`` espera ``sleep_time`` antes da requisicao.
+        A falha sai com o motivo de :func:`~juscraper.core.failures.motivo_do_item`,
+        e o destino dela e o de :func:`~juscraper.core.failures.destino_da_falha`.
+        Proprio daqui: o HTTP 401 e o captcha recusado depois de aceito, e o
+        403/429 de um bloqueio de IP nao interrompe o lote, que so avisa no
+        fim. A falha de captcha soma na contagem; qualquer outro resultado a
+        zera, inclusive a falha de transporte da imagem do captcha ou da
+        validacao DWR, que sai como a
+        falha de transporte que e (o disjuntor e para o captcha que o portal
+        recusa; o portal fora do ar ja cobra as tentativas do perfil
+        ``"cposg"`` em cada pagina). A requisicao sai a ``sleep_time`` ou mais do fim da anterior
+        do lote (:attr:`intervalo`).
         """
         if self.falhas_de_captcha_seguidas >= MAX_FALHAS_DE_CAPTCHA_SEGUIDAS:
             self.sem_consulta += 1
             return None, MOTIVO_CAPTCHA_ESGOTADO
-        if pausar and self.sleep_time:
-            time.sleep(self.sleep_time)
-        try:
-            html = _get(self.request_fn, url, numero)
-        except FALHAS_DA_CONSULTA as exc:
-            logger.warning("TJMG cposg: falha ao consultar %s: %s", numero, exc)
-            self.falhas_de_captcha_seguidas = self.falhas_de_captcha_seguidas + 1 if _falha_de_captcha(exc) else 0
-            return None, motivo_falha_ou_inesperada(exc)
-        self.falhas_de_captcha_seguidas = 0
-        return html, None
+        with capturar_falha_do_item() as falha:
+            with self.intervalo.pedido(self.sleep_time):
+                html = _get(self.request_fn, url, numero)
+            self.falhas_de_captcha_seguidas = 0
+            return html, None
+        logger.warning("TJMG cposg: falha ao consultar %s: %s", numero, falha.exc)
+        self.falhas_de_captcha_seguidas = self.falhas_de_captcha_seguidas + 1 if _falha_de_captcha(falha.exc) else 0
+        return None, falha.motivo
 
 
 class _Consulta(NamedTuple):
@@ -184,14 +187,23 @@ class _Consulta(NamedTuple):
 
     @property
     def motivo(self) -> str | None:
-        """O ``motivo_falha`` do item."""
+        """O ``motivo_falha`` do item; sem ele, o bloqueio numa pagina de partes, para o lote encerrar nele."""
         motivo: str | None = self.item["motivo_falha"]
-        return motivo
+        return motivo or motivo_que_encerra(self.item["motivo_falha_partes"].values())
 
 
-def _sem_encerramento(motivo: str | None) -> _Consulta:
-    """O laco de itens so encerra no bloqueio anti-bot, que o ``cposg`` nao detecta; a parada do captcha e do _Lote."""
-    raise AssertionError(f"TJMG cposg: o lote de itens nao encerra ({motivo})")
+def _sem_pedido(numero: object, motivo: str | None) -> _Consulta:
+    """O numero sem pedido, como veio, com o motivo: o que o laco recusa ou o que o encerramento deixou para tras.
+
+    A parada do captcha e outra, do :class:`_Lote`.
+    """
+    return _Consulta({
+        "id_cnj": numero,
+        "resultado": None,
+        "partes": {},
+        "motivo_falha": motivo,
+        "motivo_falha_partes": {},
+    })
 
 
 def falhas_da_tabela(tabela: pd.DataFrame) -> list[tuple[str, str]]:
@@ -210,7 +222,7 @@ def falhas_da_tabela(tabela: pd.DataFrame) -> list[tuple[str, str]]:
     # A linha do recurso tem ``processo``; ``processo_interno`` pode faltar nela, quando o bloco não traz o número.
     return [
         (f"partes do recurso {interno if isinstance(interno, str) else processo}", motivo)
-        if isinstance(processo, str) else (f"processo {cnj}", motivo)
+        if isinstance(processo, str) else (f"processo {rotulo_da_celula(cnj)}", motivo)
         for cnj, processo, interno, motivo in zip(
             tabela["id_cnj"], coluna("processo"), coluna("processo_interno"), tabela[COLUNA_MOTIVO_FALHA], strict=True
         )
@@ -225,8 +237,8 @@ def avisar_falhas_do_lote(falhas: list[tuple[str, str]], sem_consulta: int, meto
     """
     motivos = {motivo for _, motivo in falhas}
     frases = [
-        f"Cada uma sai com o motivo em {COLUNA_MOTIVO_FALHA}: o numero numa linha so com id_cnj, a pagina "
-        "de partes no recurso, com partes=None."
+        (f"Cada uma sai com o motivo em {COLUNA_MOTIVO_FALHA}: o numero numa linha so com id_cnj, a pagina "
+        "de partes no recurso, com partes=None.")
     ]
     if sem_consulta:
         frases.append(
@@ -234,7 +246,7 @@ def avisar_falhas_do_lote(falhas: list[tuple[str, str]], sem_consulta: int, meto
             "tentativas, ou HTTP 401 mesmo depois de aceito), e o lote parou: "
             f"{sem_consulta} pagina(s) ficaram sem consulta, com {MOTIVO_CAPTCHA_ESGOTADO}."
         )
-    if motivos - {MOTIVO_NAO_ENCONTRADO}:
+    if motivos - MOTIVOS_DEFINITIVOS:
         frases.append("Rode o cposg de novo mais tarde para os que falharam.")
     avisar_falhas(
         [f"{pagina}: {motivo}" for pagina, motivo in falhas],
@@ -252,38 +264,18 @@ def cposg_download(
     sleep_time: float = 1.0,
     metodo: str,
 ) -> list[dict]:
-    """Baixa resultado + partes de cada numero.
+    """Baixa resultado e partes de cada número, no formato de :meth:`TJMGScraper.cposg_download`.
 
-    A falha de uma pagina (:data:`FALHAS_DA_CONSULTA`) deixa o numero, ou o
-    recurso, sem dados, e o lote segue. Com o captcha falhando em
-    :data:`MAX_FALHAS_DE_CAPTCHA_SEGUIDAS` paginas seguidas, o lote para: as
-    paginas que faltam, do numero corrente e dos seguintes, saem
-    ``captcha_esgotado`` sem requisicao. Um unico ``UserWarning`` no fim
-    resume as falhas, inclusive o numero que o portal diz nao ter
-    (``nao_encontrado``), com ``metodo`` na abertura.
-
-    Retorna uma lista alinhada com ``numeros``; cada item e::
-
-        {
-            "id_cnj": numero,
-            "resultado": html | None,
-            "partes": {numero_tjmg: html | None},
-            "motivo_falha": motivo | None,
-            "motivo_falha_partes": {numero_tjmg: motivo | None},
-        }
-
-    ``motivo_falha`` e o da pagina de resultado (vocabulario de
-    :data:`juscraper.core.failures.MOTIVOS_FALHA`), tambem com HTML:
-    ``nao_encontrado`` para "Nenhum processo encontrado" e
-    ``resposta_inesperada`` para a pagina sem recurso que nao e esse aviso
-    (:func:`~.cposg_parse.motivo_do_resultado`). ``motivo_falha_partes`` tem
-    as chaves de ``partes``.
+    A falha de uma página deixa o número, ou o recurso, sem dados, e o lote
+    segue; com o captcha falhando em :data:`MAX_FALHAS_DE_CAPTCHA_SEGUIDAS`
+    páginas seguidas, o lote para, e o que falta sai ``captcha_esgotado``. Um
+    único ``UserWarning`` no fim, aberto por ``metodo``, resume as falhas.
     """
     out, sem_consulta = baixar_numeros(numeros, request_fn, sleep_time=sleep_time)
     falhas: list[tuple[str, str]] = []
     for item in out:
         if item["motivo_falha"]:
-            falhas.append((f"processo {item['id_cnj']}", item["motivo_falha"]))
+            falhas.append((f"processo {rotulo_da_celula(item['id_cnj'])}", item["motivo_falha"]))
         falhas += [(f"partes do recurso {n}", m) for n, m in item["motivo_falha_partes"].items() if m]
     avisar_falhas_do_lote(falhas, sem_consulta, metodo)
     return out
@@ -302,15 +294,20 @@ def baixar_numeros(
     O laco e o de itens comum (:func:`~juscraper.core.failures.consultar_em_lote`).
     Com ``retomada``, cada numero vai para a pasta como
     ``tabela_do_item(item)`` (unidade ``item``), e o retorno traz so os
-    numeros consultados nesta sessao.
+    numeros consultados nesta sessao. O numero invalido da colecao
+    (:data:`~.schemas.DIGITOS_TJMG`) sai ``entrada_invalida`` no laco, sem
+    pedido nem espera.
     """
     lote = _Lote(request_fn, sleep_time)
     consultas = consultar_em_lote(
         tqdm(numeros, desc="TJMG cposg"),
-        lote.numero,
-        _sem_encerramento,
-        sleep_time=0,  # a pausa e por pagina, no _Lote
+        LoteDeItens(
+            lote.numero,
+            _sem_pedido,
+            sleep_time=0,  # o intervalo e por pagina, no _Lote
+            tabela_do_item=None if tabela_do_item is None else lambda _numero, consulta: tabela_do_item(consulta.item),
+            valido=partial(numero_de_processo_valido, digitos=DIGITOS_TJMG),
+        ),
         retomada=retomada,
-        tabela_do_item=None if tabela_do_item is None else lambda _numero, consulta: tabela_do_item(consulta.item),
     )
     return [consulta.item for consulta in consultas], lote.sem_consulta

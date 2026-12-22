@@ -2,8 +2,7 @@
 
 Ementas e sentenças citam as frases do aviso ("nenhum documento encontrado
 nos autos"). Um check que procura a frase no HTML inteiro lê a página de
-resultados como busca vazia, e o download para na primeira página sem aviso
-(CONTRIBUTING > Contagem de páginas e resultados em HTML). ``AvisoVazio``
+resultados como busca vazia, e o download para na primeira página sem aviso. ``AvisoVazio``
 restringe a frase ao contêiner do aviso; :meth:`AvisoVazio.presente` faz a
 checagem fora da contagem.
 
@@ -39,13 +38,8 @@ _MODULOS_DE_MENSAGEM = frozenset({"logger", "logging", "warnings"})
 # Caminho relativo a ``src/juscraper`` -> motivo. Cada entrada precisa
 # continuar com achado; a que fica sem sai da lista.
 EXCECOES = {
-    "courts/tjap/download.py": "compara a mensagem do envelope JSON da API, não HTML",
     "courts/tjmg/cposg_parse.py": (
         "consulta por número de processo; a página não traz ementas que citem a frase"
-    ),
-    "courts/trf3/cjsg_download.py": (
-        "_check_lista procura o aviso no texto da página inteira; "
-        "pendente em outra sessão (AvisoVazio.presente)"
     ),
 }
 

@@ -9,12 +9,13 @@ digital gravada em ``samples/documentos/``, e por ``getPDF.do`` com os
 ``parametros`` daquela pasta.
 """
 
-import json
+import errno
 import re
 import warnings
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
+import pandas as pd
 import pytest
 import requests
 import responses
@@ -22,6 +23,7 @@ from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.courts._esaj.cpopg import _mover_documentos
 from juscraper.courts._esaj.pasta import parse_parametros_pasta
 from tests._helpers import (
     PDF_FALSO,
@@ -33,56 +35,21 @@ from tests._helpers import (
     timeout_enviado,
     url_enviada,
 )
-from tests.tjsp._pasta_do_composto import pastas_da_chamada
-from tests.tjsp.test_cpopg_contract import (
+from tests.tjsp._cpopg_contract import (
     CNJ,
     CNJ_INCIDENTE,
-    CURSOR_PAGINA_2,
-    CURSOR_PAGINA_3,
     ESAJ,
-    _registrar_busca_incidente,
-    _registrar_pagina_movimentacoes,
 )
+from tests.tjsp._cpopg_documentos_contract import (
+    _HTML,
+    PUBLICOS,
+    ROTA_DOCUMENTO,
+    _registrar_documento,
+    _registrar_processo,
+)
+from tests.tjsp._pasta_do_composto import pastas_da_chamada
 
-PUBLICOS = ("186579563", "175634201")
 SOB_SENHA = "190277046"
-ROTA_DOCUMENTO = "abrirDocumentoVinculadoMovimentacao.do"
-_REDIRECIONAMENTOS = json.loads(load_sample("tjsp", "documentos/redirecionamentos.json"))
-_HTML = "text/html;charset=UTF-8"
-
-
-def _registrar_processo():
-    _registrar_busca_incidente()
-    _registrar_pagina_movimentacoes(1)
-    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
-    _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
-
-
-def _registrar_documento(cd_documento, pasta=None, pdf=PDF_FALSO):
-    """302 do eSAJ para a pasta gravada, a pasta (ou ``pasta``) e o ``getPDF.do`` dela."""
-    destino = _REDIRECIONAMENTOS[f"movimentacao_{cd_documento}"]
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cpopg/{ROTA_DOCUMENTO}",
-        status=302,
-        headers={"Location": destino},
-        match=[query_param_matcher({"cdDocumento": cd_documento}, strict_match=False)],
-    )
-    corpo = pasta if pasta is not None else load_sample_bytes("tjsp", f"documentos/pasta_{cd_documento}.html")
-    responses.add(
-        responses.GET,
-        destino.split("?")[0],
-        body=corpo,
-        content_type=_HTML,
-        match=[query_param_matcher(dict(parse_qsl(urlsplit(destino).query, keep_blank_values=True)))],
-    )
-    parametros = parse_parametros_pasta(load_sample("tjsp", f"documentos/pasta_{cd_documento}.html"))
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/pastadigital/getPDF.do",
-        body=pdf,
-        match=[query_param_matcher(dict(parse_qsl(parametros, keep_blank_values=True)))],
-    )
 
 
 def _documentos_pedidos():
@@ -469,3 +436,27 @@ def test_processo_refeito_nao_pede_de_novo_o_documento_do_incidente_ja_baixado(t
     assert len(mensagens) == 1
     assert mensagens[0].count(f"{PUBLICOS[1]}: timeout") == 1
     assert "1 download(s) de documento público falharam" in mensagens[0]
+
+
+def test_mover_documentos_que_falha_nao_deixa_pdf_cortado_no_diretorio(tmp_path, mocker):
+    """Com ``diretorio`` em outro disco, a gravação que cai no meio não deixa o PDF com o nome final.
+
+    O PDF da pasta da chamada fica. Antes, o ``shutil.move`` entre discos
+    copiava direto no destino, e o PDF cortado ficava lá, tomado por baixado
+    na chamada seguinte.
+    """
+    origem = tmp_path / "chamada"
+    documento = origem / "cpopg" / "1" / "documentos" / "10.pdf"
+    documento.parent.mkdir(parents=True)
+    documento.write_bytes(PDF_FALSO)
+    movimentacoes = pd.DataFrame({"caminho_documento": [str(documento)]})
+    # A primeira troca é a do PDF entre discos; a segunda, a do temporário no destino.
+    mocker.patch.object(
+        Path, "replace", side_effect=[OSError(errno.EXDEV, "outro disco"), OSError(errno.ENOSPC, "disco cheio")]
+    )
+
+    with pytest.raises(OSError, match="disco cheio"):
+        _mover_documentos(movimentacoes, str(origem), tmp_path / "destino")
+
+    assert not any(p.is_file() for p in (tmp_path / "destino").rglob("*"))
+    assert documento.read_bytes() == PDF_FALSO

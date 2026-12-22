@@ -1,4 +1,6 @@
 """Offline contract tests for TJES cjpg."""
+import json
+
 import pandas as pd
 import pytest
 import responses
@@ -6,7 +8,9 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import InvalidJSONResponseError
-from tests.tjes.test_cjsg_contract import BASE, _add_page, _params
+from juscraper.core.parse_utils import normalizar_texto
+from tests._helpers import load_sample
+from tests.tjes._cjsg_contract import BASE, _add_page, _params
 
 CJPG_MIN_COLUMNS = {"processo", "ementa", "relator", "orgao_julgador", "classe", "assunto", "dt_juntada"}
 
@@ -66,7 +70,7 @@ def test_cjpg_single_page(mocker):
 
 @responses.activate
 def test_cjpg_no_results(mocker):
-    """Zero-result first-instance query returns an empty DataFrame."""
+    """Zero-result first-instance query returns an empty DataFrame, com as colunas do ``pje1g`` (#1111)."""
     mocker.patch("time.sleep")
     _add_page(
         "juscraper_probe_zero_hits_xyzqwe",
@@ -79,6 +83,7 @@ def test_cjpg_no_results(mocker):
 
     assert isinstance(df, pd.DataFrame)
     assert df.empty
+    assert {"comarca", "id_comarca"} <= set(df.columns)
 
 
 @responses.activate
@@ -106,3 +111,30 @@ def test_cjpg_empty_body_persistent_raises_invalid_json(mocker):
 
     with pytest.raises(InvalidJSONResponseError):
         jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=1)
+
+
+@responses.activate
+def test_cjpg_traz_o_inteiro_teor_e_a_comarca_da_sentenca(mocker):
+    """O core ``pje1g`` entrega o texto da sentença em ``inteiro_teor``, sem ementa nem acórdão, e a comarca (#1111)."""
+    mocker.patch("time.sleep")
+    _add_page("obrigacao de fazer", 1, "cjpg/results_normal_page_01.json", core="pje1g")
+    documentos = json.loads(load_sample("tjes", "cjpg/results_normal_page_01.json"))["docs"]
+
+    df = jus.scraper("tjes").cjpg("obrigacao de fazer", paginas=1)
+
+    assert df["inteiro_teor"].tolist() == [normalizar_texto(doc["inteiro_teor"]) for doc in documentos]
+    assert df["inteiro_teor"].notna().all()
+    assert df["ementa"].isna().all()
+    assert df["acordao"].isna().all()
+    assert df["comarca"].tolist() == [doc["comarca"] for doc in documentos]
+    assert df["id_comarca"].tolist() == [doc["id_comarca"] for doc in documentos]
+
+
+def test_cjpg_download_le_a_coleta_parcial_com_as_colunas_do_pje1g(mocker):
+    """A tabela vazia da coleta parcial do ``cjpg`` traz ``comarca`` e ``id_comarca``, como o ``cjpg_parse`` (#1111)."""
+    baixar = mocker.patch("juscraper.courts.tjes.download.baixar_paginas_pedidas", return_value=[])
+
+    jus.scraper("tjes").cjpg_download("obrigacao de fazer", paginas=1)
+
+    ler_parcial = baixar.call_args.args[3].ler_parcial
+    assert {"comarca", "id_comarca"} <= set(ler_parcial([]).columns)

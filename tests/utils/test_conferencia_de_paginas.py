@@ -7,6 +7,7 @@ página que falha no meio vira coleta menor, sem erro.
 """
 from __future__ import annotations
 
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pandas as pd
@@ -27,6 +28,7 @@ from juscraper.utils.pagination import (
     resolve_total_pages,
     selecao_de_paginas,
 )
+from juscraper.utils.pagination.laco import OpcoesDoLaco
 
 # ---------------------------------------------------------------------------
 # contagem_json
@@ -259,14 +261,8 @@ def _portal(paginas: dict[int, list[str] | None], n_pags: int, n_resultados: int
 
 def _baixar(buscar, contar, paginas=None, **kwargs):
     """O laço sobre o portal falso; ``ler_parcial`` faz de cada página baixada uma linha do ``DataFrame``."""
-    return baixar_paginas_pedidas(
-        paginas,
-        buscar,
-        contar,
-        tribunal="TJXX",
-        ler_parcial=pd.DataFrame,
-        **{"sleep_time": 0, **kwargs},
-    )
+    opcoes = replace(OpcoesDoLaco(tribunal="TJXX", ler_parcial=pd.DataFrame, sleep_time=0), **kwargs)
+    return baixar_paginas_pedidas(paginas, buscar, contar, opcoes)
 
 
 def test_baixar_paginas_pedidas_sem_itens_da_pagina_nao_confere():

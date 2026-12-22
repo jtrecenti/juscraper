@@ -1,9 +1,20 @@
 """Scraper for the Tribunal de Justiça de Alagoas (TJAL)."""
-from .._esaj.base import EsajSearchScraper
+from .._esaj.acordao import EsajAcordaoScraper
+from .._esaj.cpopg import EsajCpopgScraper
 
 
-class TJALScraper(EsajSearchScraper):
-    """Raspador do Tribunal de Justiça de Alagoas, na plataforma eSAJ; só o ``cjsg`` está implementado."""
+class TJALScraper(EsajCpopgScraper, EsajAcordaoScraper):
+    """Raspador do Tribunal de Justiça de Alagoas, na plataforma eSAJ.
+
+    Oferece o ``cjsg``, o ``cpopg`` (com os documentos públicos das
+    movimentações por ``download_pecas``; ver :mod:`juscraper.courts._esaj.cpopg`)
+    e o PDF do acórdão pela movimentação do processo
+    (``baixar_acordao_por_processo``). A consulta de 2º grau fica em
+    ``cposg5/``: ``cposg/open.do`` serve o "Portal de Serviços", sem a
+    consulta, e a rota direta do ``cd_acordao`` do cjsg pede reCAPTCHA (sonda
+    de 2026-12-11); ver :mod:`juscraper.courts._esaj.acordao`.
+    """
 
     BASE_URL = "https://www2.tjal.jus.br/"
     TRIBUNAL_NAME = "TJAL"
+    CPOSG_PATH = "cposg5/"

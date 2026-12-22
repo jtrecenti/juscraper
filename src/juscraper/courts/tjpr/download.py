@@ -1,12 +1,14 @@
-"""Functions for downloading specific to TJPR."""
+"""Baixa o HTML da pesquisa de jurisprudência do TJPR."""
 import functools
 import re
+import unicodedata
 from collections.abc import Callable
+from urllib.parse import urlencode
 
 import pandas as pd
-from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import HTTPSemanticError
+from juscraper.core.html import HtmlElement, css_first, css_select, element_text, fragmentos_html, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
@@ -21,6 +23,7 @@ from juscraper.utils.pagination import (
     parse_page_number,
 )
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .schemas import InputCJSGTJPR
 
 BASE_URL = "https://portal.tjpr.jus.br/jurisprudencia/"
@@ -79,18 +82,10 @@ def _linhas(html: str) -> tuple[int, list[tuple[str, str]]]:
 
 
 def populate_session(request_fn: RequestFn, home_url: str) -> None:
-    """Hit the TJPR home so ``JSESSIONID`` lands in the session cookie jar.
+    """Abre a home do TJPR para o ``JSESSIONID`` ficar nos cookies da sessão.
 
-    Side-effect only — the cookie is read implicitly by subsequent requests
-    that share the same ``requests.Session`` (via ``request_fn`` bound to
-    :class:`HTTPScraper.session`). The portal also embeds a
-    ``tjpr.url.crypto`` token in the home HTML, but it is not consumed by
-    any current code path; keeping it would be dead state.
-
-    ``request_fn`` (em uso normal ``HTTPScraper._request_with_retry``) ja
-    chama ``raise_for_status()`` para 4xx nao-retryable e levanta
-    ``RetryExhaustedError`` em 5xx esgotado, entao a falha do GET inicial
-    se propaga sem precisar de checagem extra.
+    O token ``tjpr.url.crypto`` que a home traz não é usado. A falha do ``GET``
+    sobe de ``request_fn``, que já chama ``raise_for_status``.
     """
     request_fn("GET", home_url, perfil="cjsg")
 
@@ -132,19 +127,43 @@ def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: st
     # ``params`` codifica o termo: "&" ou "#" num f-string cortariam o ``criterio``.
     params = {"actionType": action_type, "idProcesso": id_registro, "criterio": criterio}
     resp = request_fn("GET", VISUALIZAR_URL, params=params, headers=_XHR_HEADERS, perfil="ementa")
-    soup = BeautifulSoup(resp.text, "html.parser")
-    texto = str(soup.get_text()).strip()
-    if not texto or soup.find(_TAGS_DE_PAGINA) is not None:
+    fragmentos = fragmentos_html(resp.text)
+    tem_tag_pagina = any(
+        isinstance(frag, HtmlElement) and any(el.tag in _TAGS_DE_PAGINA for el in frag.iter())
+        for frag in fragmentos
+    )
+    texto = "".join(
+        frag if isinstance(frag, str) else f"{element_text(frag)}{frag.tail or ''}" for frag in fragmentos
+    ).strip()
+    if not texto or tem_tag_pagina:
         raise TJPREmentaIndisponivelError(f"TJPR: {action_type} de {id_registro!r} não trouxe o texto da ementa.")
     return texto
 
 
-def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
-    """Build the form-encoded body for the TJPR CJSG search endpoint.
+# Aspas curvas e travessão estão fora do ISO-8859-1: iriam como "?", que o portal ignora, e a busca entre
+# aspas curvas virava a das palavras soltas (#1153). Retos, buscam a expressão; o hífen solto não muda a busca.
+_TIPOGRAFICOS = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'", "–": "-", "—": "-"})
 
-    All values are returned as strings so that
-    :func:`responses.matchers.urlencoded_params_matcher` can be used with
-    ``allow_blank=True`` to assert the full payload in contract tests.
+
+def corpo_latin1(data: dict[str, str]) -> bytes:
+    """Codifica o formulário em ISO-8859-1, que é o que o portal lê.
+
+    O portal decodifica o corpo do POST como ISO-8859-1 e não declara charset
+    no ``content-type``. Com o ``requests`` (UTF-8), "homicídio" chega como
+    "homicÃ­dio" e a busca volta vazia, sem erro. Os valores vão em NFC, para
+    que o acento decomposto (NFD) saia como o "í" composto; aspas curvas e
+    travessão vão como aspas retas e hífen; outro caractere fora do latin-1
+    vira ``?``.
+    """
+    normalizado = {chave: unicodedata.normalize("NFC", valor).translate(_TIPOGRAFICOS) for chave, valor in data.items()}
+    return urlencode(normalizado, encoding="latin-1", errors="replace").encode("ascii")
+
+
+def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
+    """Monta o corpo do formulário da busca do TJPR, só com strings.
+
+    Strings, para que os testes de contrato confiram o corpo inteiro; o
+    envio passa por :func:`corpo_latin1`.
 
     Args:
         inp: Busca validada: o termo vai em ``criterioPesquisa`` e as datas,
@@ -189,7 +208,7 @@ def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
     }
 
 
-def _last_page_links(soup: BeautifulSoup, pagina: int) -> set[int]:
+def _last_page_links(doc: HtmlElement, pagina: int) -> set[int]:
     """Lê os totais dos links "Última Página" da ``pagina`` inteira.
 
     Ativo, o link é ``a.arrowLastOn`` e o href em JavaScript carrega
@@ -201,15 +220,15 @@ def _last_page_links(soup: BeautifulSoup, pagina: int) -> set[int]:
     renomeado não esconda o link da conferência.
     """
     totais = set()
-    for link in soup.select("a.arrowLastOn"):
-        href = str(link.get("href", ""))
+    for link in css_select(doc, "a.arrowLastOn"):
+        href = link.get("href") or ""
         encontrado = _PAGE_NUMBER_RE.search(href)
         totais.add(parse_page_number(
             encontrado.group(1) if encontrado else "",
             tribunal="TJPR",
             origem=f"link de última página {href!r}",
         ))
-    if pagina == 1 and soup.select_one("a.arrowLastOff") is not None:
+    if pagina == 1 and css_first(doc, "a.arrowLastOff") is not None:
         totais.add(1)
     return totais
 
@@ -229,14 +248,14 @@ def _contagem(html: str, pagina: int = 1) -> Contagem:
         ValueError: Nos casos de :func:`~juscraper.utils.pagination.resolve_total_pages`
             e de :func:`~juscraper.utils.pagination.parse_page_number`.
     """
-    soup = BeautifulSoup(html, "html.parser")
+    doc = parse_html(html)
     n_registros = extract_count_with_cascade(
-        soup, css_selectors=_COUNT_SELECTORS, regex_patterns=_COUNT_PATTERNS, fallback_html=True
+        doc, css_selectors=_COUNT_SELECTORS, regex_patterns=_COUNT_PATTERNS, fallback_html=True
     )
     return contagem_pelos_resultados(
         n_registros,
         resultados_por_pagina=RESULTS_PER_PAGE,
-        totais_links=_last_page_links(soup, pagina),
+        totais_links=_last_page_links(doc, pagina),
         tribunal="TJPR",
         n_linhas=_linhas(html)[0],
     )
@@ -250,16 +269,11 @@ def cjsg_download(
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
-    """Downloads raw results from the TJPR 'jurisprudence search' (multiple pages).
-
-    Returns a list of HTMLs (one per page). A sessão abre com o GET de
-    :data:`BASE_URL` (:func:`populate_session`).
+    """Baixa o HTML da busca, um por página, depois de abrir a sessão (:func:`populate_session`).
 
     Args:
-        inp: Busca validada, com o termo, as datas
-            (ver :func:`build_cjsg_form_body`) e as páginas pedidas
-            (``None`` busca todas).
-        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
+        inp: Busca validada, repassada a :func:`build_cjsg_form_body`.
+        request_fn: Função HTTP com retry e ``raise_for_status``.
         ler_parcial: Lê as páginas já baixadas quando uma falha depois delas.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: Pasta da coleta retomável, aberta pelo client; com ela, cada
@@ -270,7 +284,6 @@ def cjsg_download(
             ``resultado`` é ``ler_parcial`` das baixadas
             (:func:`juscraper.utils.pagination.baixar_paginas_pedidas`).
     """
-    populate_session(request_fn, BASE_URL)
     url = f"{SEARCH_URL}?actionType=pesquisar"
     headers = {
         'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6',
@@ -281,9 +294,15 @@ def cjsg_download(
         'referer': url,
     }
 
+    # A sessão abre antes do primeiro pedido de página, e não no começo do download: a pasta completa não pede nada.
+    @functools.cache
+    def abrir_a_sessao() -> None:
+        populate_session(request_fn, BASE_URL)
+
     def _fetch_page(pagina_atual: int) -> str:
+        abrir_a_sessao()
         data = build_cjsg_form_body(inp, page=pagina_atual)
-        resp = request_fn("POST", url, data=data, headers=headers, perfil="cjsg")
+        resp = request_fn("POST", url, data=corpo_latin1(data), headers=headers, perfil="cjsg")
         return exigir_pagina(resp.text, _RESULTADOS, pagina=pagina_atual, url=url)
 
     # O total vem da menor página pedida, também com ``paginas`` explícito: a
@@ -293,13 +312,15 @@ def cjsg_download(
         paginas,
         _fetch_page,
         functools.partial(_contagem, pagina=menor_pagina(paginas)),
-        tribunal="TJPR",
-        sleep_time=sleep_time,
-        ler_parcial=ler_parcial,
-        mensagem_parcial=_mensagem_parcial,
-        itens_da_pagina=_linhas,
-        itens="linhas",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJPR",
+            sleep_time=sleep_time,
+            ler_parcial=ler_parcial,
+            mensagem_parcial=_mensagem_parcial,
+            itens_da_pagina=_linhas,
+            itens="linhas",
+            retomada=retomada,
+        ),
     )
 
 

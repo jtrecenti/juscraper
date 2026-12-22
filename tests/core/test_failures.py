@@ -4,15 +4,18 @@ from __future__ import annotations
 import logging
 from typing import NamedTuple
 
+import pandas as pd
 import pytest
 import requests
 
+from juscraper.aggregators._pdpj_sso.renovacao import RenovacaoPdpjError
 from juscraper.core import failures
 from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
     CaptchaEsgotadoError,
+    CredencialRecusadaError,
     ExtraAusenteError,
     InvalidJSONResponseError,
     PaginaInesperadaError,
@@ -22,28 +25,35 @@ from juscraper.core.exceptions import (
 )
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
-    EXCECOES_DE_FALHA_POR_LINHA,
     EXEMPLOS_NO_AVISO,
+    MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVOS_FALHA,
     STATUS_CONSULTA_FALHA,
     STATUS_TOKEN_INVALIDO,
+    Destino,
+    LoteDeItens,
     anotar_falhas_anteriores,
     avisar_falhas,
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
     descrever_erro,
+    destino_da_falha,
     e_status,
     e_token_invalido,
+    falhas_de_documentos,
+    falhas_de_processos,
     linha_com_colunas,
     linhas_de_processos,
     motivo_falha,
     motivo_falha_ou_inesperada,
     resumir_falhas,
+    rotulo_do_documento,
     status_http,
     texto_do_erro,
 )
+from tests._helpers import relogio_do_intervalo
 
 
 def _http_error(status: int) -> requests.HTTPError:
@@ -100,7 +110,8 @@ def test_vocabulario_publicado():
     assert set(MOTIVOS_FALHA) == {
         "http_<status>", "retry_esgotado_<status>", "timeout", "conexao", "json_invalido", "nao_encontrado",
         "sem_acordao", "nao_pdf", "resposta_inesperada", "entrada_invalida", "bloqueio_anti_bot",
-        "captcha_esgotado", "limite_de_requisicoes", "erro_de_gravacao",
+        "captcha_esgotado", "limite_de_requisicoes", "erro_de_gravacao", "resposta_parcial",
+        "compressao_nao_suportada",
     }
 
 
@@ -216,6 +227,12 @@ def test_descrever_erro_traz_o_repr_e_as_notas():
     assert texto_do_erro(erro) == "x Primeira. Segunda."
 
 
+def test_descrever_erro_cita_o_caminho_do_windows_com_barra_simples():
+    """O ``repr`` dobra a barra invertida; o caminho citado no erro sai como o usuário o copia."""
+    erro = ValueError(r"Nenhum arquivo em C:\Users\ana\cjsg\janela_2 pôde ser lido")
+    assert descrever_erro(erro) == r"ValueError('Nenhum arquivo em C:\Users\ana\cjsg\janela_2 pôde ser lido')"
+
+
 def test_descrever_erro_aceita_nota_que_nao_e_texto():
     """A nota fora de ``str`` (que o traceback aceita) sai pelo ``str`` dela, sem derrubar a mensagem."""
     erro = ValueError("x")
@@ -225,22 +242,36 @@ def test_descrever_erro_aceita_nota_que_nao_e_texto():
     assert descrever_erro(erro) == "ValueError('x')"
 
 
+def _credencial_recusada() -> CredencialRecusadaError:
+    resp = requests.Response()
+    resp.status_code = 401
+    return CredencialRecusadaError("401", response=resp)
+
+
 def test_anotar_falhas_anteriores_so_com_falhas():
-    com_falhas = _http_error(401)
+    com_falhas = _credencial_recusada()
     anotar_falhas_anteriores(com_falhas, ["doc 1: http_404"], "download(s) de documento")
     assert com_falhas.__notes__ == [
         "Antes do 401, 1 download(s) de documento falharam. Falhas: doc 1: http_404."
     ]
 
-    sem_falhas = _http_error(401)
+    sem_falhas = _credencial_recusada()
     anotar_falhas_anteriores(sem_falhas, [], "download(s) de documento")
     assert not hasattr(sem_falhas, "__notes__")
+
+
+def test_anotar_falhas_anteriores_diz_o_que_interrompeu():
+    """A falha do SSO usa a mesma nota, com o que interrompeu (``interrupcao`` da classe) no lugar do 401."""
+    erro = RenovacaoPdpjError("sso")
+    anotar_falhas_anteriores(erro, ["1: http_500"], "consulta(s) de processo")
+    assert erro.__notes__ == ["Antes da falha do SSO, 1 consulta(s) de processo falharam. Falhas: 1: http_500."]
 
 
 @pytest.mark.parametrize(
     ("exc", "esperado"),
     [
-        (_http_error(401), True),
+        (CredencialRecusadaError("401", response=_http_error(401).response), True),
+        (_http_error(401), False),
         (_http_error(403), False),
         (requests.HTTPError("sem resposta"), False),
         (RetryExhaustedError(401, 3), False),
@@ -297,22 +328,24 @@ def test_status_http(exc, esperado):
     ],
 )
 def test_excecoes_de_falha_por_linha_tem_motivo(exc):
-    """Toda exceção capturada como linha tem motivo no vocabulário."""
-    assert isinstance(exc, EXCECOES_DE_FALHA_POR_LINHA)
+    """Toda falha de transporte e de resposta tem motivo no vocabulário e não propaga."""
     motivo_falha(exc)
+    assert destino_da_falha(exc) is not Destino.PROPAGA
 
 
 @pytest.mark.parametrize(
-    "exc",
-    # ``requests.JSONDecodeError`` tem motivo, mas fica fora da tupla para não
-    # mudar o que JusBR, PDPJ e eSAJ capturam como linha.
+    ("exc", "motivo"),
     [
-        requests.TooManyRedirects(), requests.exceptions.InvalidURL(), ValueError(),
-        requests.JSONDecodeError("Expecting value", "", 0),
+        (requests.TooManyRedirects(), MOTIVO_RESPOSTA_INESPERADA),
+        (requests.exceptions.InvalidURL(), MOTIVO_RESPOSTA_INESPERADA),
+        (ValueError(), MOTIVO_RESPOSTA_INESPERADA),
+        (requests.JSONDecodeError("Expecting value", "", 0), "json_invalido"),
     ],
 )
-def test_excecoes_fora_do_vocabulario_nao_viram_linha(exc):
-    assert not isinstance(exc, EXCECOES_DE_FALHA_POR_LINHA)
+def test_excecoes_fora_do_vocabulario_viram_linha(exc, motivo):
+    """A exceção sem motivo próprio vira linha ``resposta_inesperada``, pela matriz de falhas."""
+    assert destino_da_falha(exc) is Destino.LINHA
+    assert motivo_falha_ou_inesperada(exc) == motivo
 
 
 def test_status_consulta_falha():
@@ -325,20 +358,13 @@ class _Consulta(NamedTuple):
     pecas: list[str]
 
 
-def _relogio(mocker, *instantes: float) -> list[float]:
-    """As esperas do lote; o relógio do intervalo parado em 0 (espera = ``sleep_time``) ou nos ``instantes``."""
-    pausas: list[float] = []
-    mocker.patch("juscraper.core.intervalo.time.sleep", side_effect=pausas.append)
-    if instantes:
-        mocker.patch("juscraper.core.intervalo.time.monotonic", side_effect=instantes)
-    else:
-        mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)
-    return pausas
+def _falha(_cnj: str, motivo: str | None) -> _Consulta:
+    return _Consulta(None, motivo, [])
 
 
 def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(mocker):
     """O CNJ bloqueado encerra o lote; os seguintes não são consultados e recebem cada um o seu resultado."""
-    pausas = _relogio(mocker)
+    pausas = relogio_do_intervalo(mocker)
     motivos = {"a": None, "b": "http_500", "c": "bloqueio_anti_bot"}
     consultados: list[str] = []
 
@@ -346,12 +372,7 @@ def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(mocker):
         consultados.append(cnj)
         return _Consulta(cnj if motivos[cnj] is None else None, motivos[cnj], [])
 
-    consultas = consultar_em_lote(
-        ["a", "b", "c", "d", "e"],
-        consultar,
-        lambda motivo: _Consulta(None, motivo, []),
-        sleep_time=0.5,
-    )
+    consultas = consultar_em_lote(["a", "b", "c", "d", "e"], LoteDeItens(consultar, _falha, sleep_time=0.5))
 
     assert consultados == ["a", "b", "c"]
     assert [c.motivo for c in consultas] == [None, "http_500", *["bloqueio_anti_bot"] * 3]
@@ -360,12 +381,103 @@ def test_consultar_em_lote_para_no_bloqueio_e_preenche_os_seguintes(mocker):
 
 
 def test_consultar_em_lote_sem_pausa_depois_do_ultimo(mocker):
-    pausas = _relogio(mocker)
-    consultas = consultar_em_lote(
-        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), lambda motivo: _Consulta(None, motivo, []), sleep_time=1
-    )
+    pausas = relogio_do_intervalo(mocker)
+    consultas = consultar_em_lote(["a", "b"], LoteDeItens(lambda cnj: _Consulta(cnj, None, []), _falha, sleep_time=1))
     assert [c.html for c in consultas] == ["a", "b"]
     assert pausas == [1]
+
+
+def test_consultar_em_lote_item_que_valido_recusa_sai_entrada_invalida_sem_consulta_nem_espera(mocker):
+    """Antes, o item inválido passava pelo intervalo: sem pedido, esperava ``sleep_time`` mesmo assim."""
+    pausas = relogio_do_intervalo(mocker)
+    consultados: list[str] = []
+
+    def consultar(cnj: str) -> _Consulta:
+        consultados.append(cnj)
+        return _Consulta(cnj, None, [])
+
+    consultas = consultar_em_lote(
+        ["a", "x", "y", "b"], LoteDeItens(consultar, _falha, sleep_time=1, valido=lambda cnj: cnj in {"a", "b"})
+    )
+
+    assert consultados == ["a", "b"]
+    assert [c.motivo for c in consultas] == [None, "entrada_invalida", "entrada_invalida", None]
+    assert pausas == [1]  # só entre a e b
+
+
+def test_consultar_em_lote_item_que_valido_recusa_depois_do_encerramento_sai_entrada_invalida():
+    """O encerramento preenche os itens seguintes com o motivo dele, menos o inválido, que sai ``entrada_invalida``.
+
+    Repetir a chamada não muda o inválido: o motivo do bloqueio diria o contrário.
+    """
+    consultas = consultar_em_lote(
+        ["a", "x", "b"],
+        LoteDeItens(
+            lambda cnj: _Consulta(cnj, MOTIVO_BLOQUEIO_ANTI_BOT, []),
+            _falha,
+            sleep_time=0,
+            valido=lambda cnj: cnj != "x",
+        ),
+    )
+
+    assert [c.motivo for c in consultas] == [MOTIVO_BLOQUEIO_ANTI_BOT, "entrada_invalida", MOTIVO_BLOQUEIO_ANTI_BOT]
+
+
+def test_consultar_em_lote_passa_a_falha_o_item_recusado_e_o_deixado_pelo_encerramento_na_ordem():
+    """``falha`` recebe o item sem consulta, no lugar dele: a lista de falhas montada durante o laço o anota.
+
+    Antes, ``falha`` recebia só o motivo, e cada raspador recolocava o item
+    pela posição (o STM, o TJMG) ou o anotava no ``valido`` (o PDPJ, o JusBR).
+    """
+    chamadas: list[tuple[str, str]] = []
+
+    def falha(cnj: str, motivo: str | None) -> _Consulta:
+        chamadas.append((f"falha {cnj}", motivo or ""))
+        return _Consulta(cnj, motivo, [])
+
+    def consultar(cnj: str) -> _Consulta:
+        chamadas.append((f"consulta {cnj}", ""))
+        return _Consulta(cnj, MOTIVO_BLOQUEIO_ANTI_BOT if cnj == "b" else None, [])
+
+    consultas = consultar_em_lote(
+        ["x", "a", "y", "b", "c", "z"],
+        LoteDeItens(consultar, falha, sleep_time=0, valido=lambda cnj: cnj not in {"x", "y", "z"}),
+    )
+
+    assert chamadas == [
+        ("falha x", "entrada_invalida"),
+        ("consulta a", ""),
+        ("falha y", "entrada_invalida"),
+        ("consulta b", ""),
+        ("falha c", MOTIVO_BLOQUEIO_ANTI_BOT),
+        ("falha z", "entrada_invalida"),
+    ]
+    assert [c.html for c in consultas] == ["x", "a", "y", "b", "c", "z"]
+
+
+def test_falhas_de_processos_le_a_coluna_e_escreve_a_celula_vazia_como_vazio():
+    tabela = pd.DataFrame({"numero": ["1", None, "3"], "motivo_falha": ["timeout", "entrada_invalida", None]})
+
+    assert falhas_de_processos(tabela, "numero") == ["processo 1: timeout", "processo (vazio): entrada_invalida"]
+    assert falhas_de_processos(pd.DataFrame(), "numero") == []
+
+
+def test_falhas_de_documentos_dao_o_processo_e_o_documento_da_tabela_e_das_linhas():
+    """A tabela (a da pasta) e as linhas do item sem pedido dão a mesma entrada, com o rótulo do consultado."""
+    linhas: list[dict[str, object]] = [
+        {"numero": "1", "doc": "a", "motivo_falha": "timeout"},
+        {"numero": "1", "doc": "b", "motivo_falha": None},
+        {"numero": None, "doc": 7.0, "motivo_falha": "bloqueio_anti_bot"},  # o id ``float`` de CSV, sem o ``.0``
+    ]
+    esperadas = ["processo 1, documento a: timeout", "processo (vazio), documento 7: bloqueio_anti_bot"]
+
+    def ler(coluna):
+        return lambda linha: linha.get(coluna)
+
+    assert falhas_de_documentos(linhas, ler("numero"), ler("doc")) == esperadas
+    assert falhas_de_documentos(pd.DataFrame(linhas), ler("numero"), ler("doc")) == esperadas
+    assert falhas_de_documentos(pd.DataFrame(), ler("numero"), ler("doc")) == []
+    assert esperadas[0].startswith(rotulo_do_documento("1", "a"))
 
 
 def test_consultar_em_lote_desconta_da_pausa_o_tempo_entre_as_consultas(mocker):
@@ -374,10 +486,8 @@ def test_consultar_em_lote_desconta_da_pausa_o_tempo_entre_as_consultas(mocker):
     O laço é o de ``IntervaloEntrePedidos``, o mesmo da divisão por data e do eSAJ.
     """
     # fim de "a" em 10.0; antes de "b", 10.4 (0,4 s gravando a pasta); fim de "b" em 11.4.
-    pausas = _relogio(mocker, 10.0, 10.4, 11.4)
-    consultar_em_lote(
-        ["a", "b"], lambda cnj: _Consulta(cnj, None, []), lambda motivo: _Consulta(None, motivo, []), sleep_time=1
-    )
+    pausas = relogio_do_intervalo(mocker, 10.0, 10.4, 11.4)
+    consultar_em_lote(["a", "b"], LoteDeItens(lambda cnj: _Consulta(cnj, None, []), _falha, sleep_time=1))
     assert pausas == [pytest.approx(0.6)]
 
 
@@ -391,10 +501,7 @@ def test_consultar_em_lote_encerrar_preenche_com_o_motivo_da_ultima():
 
     consultas = consultar_em_lote(
         ["a", "b", "c", "d"],
-        lambda _cnj: _Consulta(None, "captcha_esgotado", []),
-        lambda motivo: _Consulta(None, motivo, []),
-        sleep_time=0,
-        encerrar=encerrar,
+        LoteDeItens(lambda _cnj: _Consulta(None, "captcha_esgotado", []), _falha, sleep_time=0, encerrar=encerrar),
     )
     assert vistas == [1, 2]
     assert [c.motivo for c in consultas] == ["captcha_esgotado"] * 4
@@ -457,12 +564,19 @@ def _buscar(erro: BaseException | None, html: str | None = None):
         (_buscar(requests.ReadTimeout()), (None, "timeout")),
         (_buscar(CaptchaEsgotadoError("TRF6: captcha recusado")), (None, "captcha_esgotado")),
         (_buscar(RuntimeError("formulário sem captcha")), (None, "resposta_inesperada")),
-        # Só o extra ausente propaga; outro ``ImportError`` é falha do CNJ.
-        (_buscar(ImportError("módulo interno")), (None, "resposta_inesperada")),
+        (_buscar(KeyError("resultado")), (None, "resposta_inesperada")),
     ],
 )
 def test_consultar_processo(buscar, esperado):
     assert consultar_processo(buscar, "1", tribunal="TRF6", logger=logging.getLogger("teste")) == esperado
+
+
+def test_consultar_processo_propaga_instalacao_quebrada():
+    """O ``ImportError`` que não é de extra ausente propaga também: nenhum CNJ seguinte passaria."""
+    erro = ImportError("cannot import name 'x'")
+    with pytest.raises(ImportError) as capturado:
+        consultar_processo(_buscar(erro), "1", tribunal="TRF6", logger=logging.getLogger("t"))
+    assert capturado.value is erro
 
 
 def test_consultar_processo_propaga_extra_ausente():

@@ -31,7 +31,7 @@ def falha(mensagem="AssertionError: coluna ausente"):
 
 def executar(*argumentos):
     return subprocess.run(
-        [sys.executable, str(SCRIPT), *argumentos], check=False, capture_output=True, text=True,
+        [sys.executable, str(SCRIPT), *argumentos], check=False, capture_output=True, encoding="utf-8",
     )
 
 
@@ -257,8 +257,8 @@ MENSAGEM_NBMAKE = (
         (MENSAGEM_NBMAKE, "ValueError: portal fora"),
         ("-" * 75 + "\n\nRuntimeError: kernel morreu", "RuntimeError: kernel morreu"),
         (
-            "A cell timed out while it was being executed, after 300 seconds.\n"
-            "The message was: Cell execution timed out.",
+            ("A cell timed out while it was being executed, after 300 seconds.\n"
+            "The message was: Cell execution timed out."),
             "A cell timed out while it was being executed, after 300 seconds.",
         ),
     ],

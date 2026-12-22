@@ -13,7 +13,7 @@ SCRIPT = RAIZ / "scripts" / "integration_report.py"
 def executar_alvo(raiz, *argumentos):
     return subprocess.run(
         [sys.executable, str(SCRIPT), "alvo-pr", *argumentos, "--raiz", str(raiz)],
-        check=False, capture_output=True, text=True,
+        check=False, capture_output=True, encoding="utf-8",
     )
 
 
@@ -118,7 +118,7 @@ def test_alvo_e_o_tribunal_cujo_diretorio_o_pr_tocou(arvore, arquivos, esperado)
         ["src/juscraper/core/novo.py"],
         ["src/juscraper/courts/__init__.py"],
         ["tests/core/test_x.py", "tests/utils/test_x.py"],
-        ["tests/test_release_date_filter.py", "tests/helpers.py"],
+        ["tests/test_release_date_filter.py", "tests/_helpers.py"],
         ["docs/notebooks/README.md", "CHANGELOG.md"],
         # Diretório novo sem teste não é tribunal que se saiba rodar.
         ["src/juscraper/courts/tjzz/client.py"],

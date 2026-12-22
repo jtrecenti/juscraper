@@ -8,8 +8,9 @@ import datetime
 from pathlib import Path
 
 import pytest
-from bs4 import BeautifulSoup, SoupStrainer, Tag
+from bs4 import BeautifulSoup, SoupStrainer
 
+from juscraper.core.html import HtmlElement, css_first, css_select, parse_html
 from juscraper.courts.tjsc.parse import _parse_result_item, _resolve_field, cjsg_parse_manager
 from tests._helpers import load_sample
 
@@ -62,9 +63,9 @@ ITENS_COM_VARIANTES = """\
 """
 
 
-def _sample_items() -> dict[str, Tag]:
-    soup = BeautifulSoup(ITENS_COM_VARIANTES, "html.parser")
-    return {str(item["id"]): item for item in soup.find_all("div", class_="resultadoItem")}
+def _sample_items() -> dict[str, HtmlElement]:
+    doc = parse_html(ITENS_COM_VARIANTES)
+    return {str(item.get("id")): item for item in css_select(doc, "div.resultadoItem")}
 
 
 def test_rotulos_das_paginas_gravadas_resolvem_para_o_campo_certo():
@@ -247,7 +248,7 @@ def test_parse_result_item_keeps_span_text_without_separator():
       </div>
     </div>
     """
-    item = BeautifulSoup(html, "html.parser").find("div", class_="resultadoItem")
+    item = css_first(parse_html(html), "div.resultadoItem")
     assert item is not None
 
     assert _parse_result_item(item)["classe"] == "Apelação"

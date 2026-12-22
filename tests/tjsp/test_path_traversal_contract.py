@@ -15,9 +15,10 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.courts.tjsp.cpopg_download import cpopg_download_html, cpopg_download_html_single
+from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
+from juscraper.courts.tjsp.cpopg_download import DownloadDoCpopg, cpopg_download_html, cpopg_download_html_single
 from juscraper.courts.tjsp.cposg_download import _cposg_download_html_single
-from tests._helpers import urls_enviadas
+from tests._helpers import relogio_do_intervalo, urls_enviadas
 
 ESAJ = "https://esaj.tjsp.jus.br"
 
@@ -28,25 +29,30 @@ EVIL = "../../evil"
 
 # ---------- cpopg (HTML) -----------------------------------------------
 
+def _raspador(sessao: Mock):
+    """O raspador do TJSP, sem pausa, com a sessão trocada pelo ``Mock``."""
+    raspador = jus.scraper("tjsp", sleep_time=0)
+    raspador.session = sessao
+    return raspador
+
+
+def _lote(sessao: Mock, tmp_path, extrair: Mock) -> DownloadDoCpopg:
+    """O download de um processo com a sessão e o extrator de links injetados."""
+    return DownloadDoCpopg(_raspador(sessao), str(tmp_path), get_links_callback=extrair)
+
+
 @pytest.mark.parametrize("codigo_invalido", ["..%2F..%2Fevil", "..", "a%2Fb", "a%5Cb"])
 def test_cpopg_html_rejeita_codigo_malicioso_no_link_unico(
     tmp_path, mocker, codigo_invalido,
 ):
     """``processo.codigo`` inválido deve falhar antes de gravar o HTML."""
-    mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
+    relogio_do_intervalo(mocker)
     sessao = Mock()
     sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     extrair = Mock(return_value=[f"/cpopg/show.do?processo.codigo={codigo_invalido}"])
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        cpopg_download_html_single(
-            CNJ,
-            sessao,
-            ESAJ + "/",
-            str(tmp_path),
-            0,
-            extrair,
-        )
+        cpopg_download_html_single(CNJ, _lote(sessao, tmp_path, extrair))
 
     assert sessao.get.call_count == 1
     assert not list(tmp_path.rglob("*.html"))
@@ -56,7 +62,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_antes_de_baixar_documentos(
     tmp_path, mocker,
 ):
     """Todos os códigos devem ser validados antes de qualquer GET de documento."""
-    mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
+    relogio_do_intervalo(mocker)
     sessao = Mock()
     sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     links = [
@@ -66,14 +72,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_antes_de_baixar_documentos(
     extrair = Mock(return_value=links)
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        cpopg_download_html_single(
-            CNJ,
-            sessao,
-            ESAJ + "/",
-            str(tmp_path),
-            0,
-            extrair,
-        )
+        cpopg_download_html_single(CNJ, _lote(sessao, tmp_path, extrair))
 
     assert sessao.get.call_count == 1
     assert not list(tmp_path.rglob("*.html"))
@@ -81,7 +80,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_antes_de_baixar_documentos(
 
 def test_cpopg_html_lote_continua_apos_codigo_malicioso(tmp_path, mocker):
     """Um processo inválido não interrompe o lote nem causa cinco retries."""
-    mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
+    relogio_do_intervalo(mocker)
     sessao = Mock()
     sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     extrair = Mock(side_effect=[
@@ -95,14 +94,9 @@ def test_cpopg_html_lote_continua_apos_codigo_malicioso(tmp_path, mocker):
         "1000000-00.2024.8.26.0002",
     ]
 
-    falhas = cpopg_download_html(
-        cnjs,
-        sessao,
-        ESAJ + "/",
-        str(tmp_path),
-        0,
-        extrair,
-    )
+    mocker.patch("juscraper.courts._esaj.cpopg_download.links_da_busca", extrair)
+    inp = InputCPOPGDownloadEsaj(id_cnj=cnjs)
+    falhas = cpopg_download_html(_raspador(sessao), inp, str(tmp_path))
 
     assert falhas == {"1000000-00.2024.8.26.0001": "resposta_inesperada"}
 
@@ -117,31 +111,24 @@ def test_cpopg_html_lote_continua_apos_codigo_malicioso(tmp_path, mocker):
 
 def test_cpopg_html_value_error_na_gravacao_nao_repete_a_busca(tmp_path, mocker):
     """ValueError de gravação sai na primeira tentativa: gravar de novo daria o mesmo erro."""
-    pausa = mocker.patch("juscraper.courts.tjsp.cpopg_download.time.sleep")
+    pausa = mocker.patch("time.sleep")
     sessao = Mock()
     sessao.get.return_value = Mock(text='<html><div class="unj-entity-header"></div>Busca</html>', status_code=200)
     extrair = Mock(return_value=[
         "/cpopg/show.do?processo.codigo=PROCESSO_VALIDO",
     ])
     gravar = mocker.patch(
-        "juscraper.courts.tjsp.cpopg_download._gravar_documentos",
+        "juscraper.courts._esaj.cpopg_download._gravar_documentos",
         side_effect=ValueError("erro de gravação"),
     )
 
     with pytest.raises(ValueError, match="erro de gravação"):
-        cpopg_download_html_single(
-            CNJ,
-            sessao,
-            ESAJ + "/",
-            str(tmp_path),
-            0,
-            extrair,
-        )
+        cpopg_download_html_single(CNJ, _lote(sessao, tmp_path, extrair))
 
     assert sessao.get.call_count == 1
     assert extrair.call_count == 1
     assert gravar.call_count == 1
-    assert pausa.call_count == 1
+    pausa.assert_not_called()  # nenhuma nova tentativa, e sozinho o processo não espera antes
 
 
 # ---------- cposg (HTML) ------------------------------------------------
@@ -245,7 +232,7 @@ _MOVIMENTACAO_MALICIOSA = (
 
 @responses.activate
 def test_acordao_rejeita_cd_processo_malicioso_antes_do_show(tmp_path):
-    """cdProcesso do modal com '..' levanta ValueError antes de abrir o processo."""
+    """CdProcesso do modal com '..' levanta ValueError antes de abrir o processo."""
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=_MODAL_ACORDAO_MALICIOSO, status=200)
 
@@ -258,7 +245,7 @@ def test_acordao_rejeita_cd_processo_malicioso_antes_do_show(tmp_path):
 
 @responses.activate
 def test_acordao_rejeita_cd_documento_malicioso(tmp_path):
-    """cdDocumento com '..' levanta ValueError antes de verificar o acesso."""
+    """CdDocumento com '..' levanta ValueError antes de verificar o acesso."""
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=_SIMPLES_MALICIOSO.replace(EVIL, "RI0001"), status=200)
     responses.add(responses.GET, f"{ESAJ}/cposg/carregarMovimentacoesAjax.do", body=_MOVIMENTACAO_MALICIOSA, status=200)

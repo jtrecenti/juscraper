@@ -6,9 +6,7 @@ As respostas são capturas reais do cjpg e da pasta digital do TJMS
 contra o portal está em ``tests/tjms/test_cjpg_integration.py``.
 """
 
-import json
 from typing import Any
-from urllib.parse import parse_qsl
 
 import pandas as pd
 import pytest
@@ -17,58 +15,19 @@ from responses.matchers import query_param_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.courts._esaj.pasta import parse_parametros_pasta
-from tests._helpers import PDF_FALSO, load_sample, load_sample_bytes, params_enviados, url_enviada, urls_enviadas
+from juscraper.courts._esaj.schemas import TENTATIVAS_NO_ZERO
+from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados, url_enviada, urls_enviadas
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
-
-ESAJ = "https://esaj.tjms.jus.br"
-# O primeiro resultado de cjpg/results_normal_page_01.html. No TJMS o nm_alias vem preenchido.
-CD_PROCESSO, CD_FORO, NM_ALIAS, CD_DOCUMENTO = "0I0008KCG0000", "18", "PG5MS", "158709214"
-_PASTA = json.loads(load_sample("tjms", "cjpg/redirecionamentos.json"))[f"sentenca_{CD_DOCUMENTO}"]
-
-
-def _add_pesquisar(pesquisa: str, sample: str) -> None:
-    esperado = {k: v for k, v in make_tjsp_cjpg_params(pesquisa).items() if v is not None}
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cjpg/pesquisar.do",
-        body=load_sample_bytes("tjms", sample),
-        content_type="text/html; charset=utf-8",
-        match=[query_param_matcher(esperado)],
-    )
-
-
-def _add_trocar_de_pagina(pagina: int, sample: str) -> None:
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cjpg/trocarDePagina.do",
-        body=load_sample_bytes("tjms", sample),
-        content_type="text/html; charset=utf-8",
-        match=[query_param_matcher({"pagina": str(pagina), "conversationId": ""})],
-    )
-
-
-def _registrar_sentenca() -> None:
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cjpg/obterArquivo.do",
-        status=302,
-        headers={"Location": _PASTA},
-        match=[query_param_matcher({"cdDocumento": CD_DOCUMENTO}, strict_match=False)],
-    )
-    responses.add(
-        responses.GET,
-        _PASTA.split("?")[0],
-        body=load_sample_bytes("tjms", f"cjpg/pasta_{CD_DOCUMENTO}.html"),
-        content_type="text/html;charset=UTF-8",
-    )
-    parametros = parse_parametros_pasta(load_sample("tjms", f"cjpg/pasta_{CD_DOCUMENTO}.html"))
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/pastadigital/getPDF.do",
-        body=PDF_FALSO,
-        match=[query_param_matcher(dict(parse_qsl(parametros, keep_blank_values=True)))],
-    )
+from tests.tjms._cjpg_contract import (
+    CD_DOCUMENTO,
+    CD_FORO,
+    CD_PROCESSO,
+    ESAJ,
+    NM_ALIAS,
+    _add_pesquisar,
+    _add_trocar_de_pagina,
+    _registrar_sentenca,
+)
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -167,7 +126,7 @@ def test_cjpg_filtros_chegam_a_consulta_do_tjms(tmp_path, mocker):
     df = jus.scraper("tjms", download_path=str(tmp_path)).cjpg("dano moral", paginas=1, **_FILTROS_CJPG)
 
     assert df.empty
-    assert len(responses.calls) == 1
+    assert len(responses.calls) == TENTATIVAS_NO_ZERO  # a busca vazia é repetida (#1089)
 
 
 @responses.activate
@@ -226,7 +185,7 @@ def test_cjpg_nao_aplica_ao_tjms_o_limite_de_120_caracteres_do_tjsp(tmp_path, mo
     df = jus.scraper("tjms", download_path=str(tmp_path)).cjpg(pesquisa, paginas=1)
 
     assert df.empty
-    assert len(responses.calls) == 1
+    assert len(responses.calls) == TENTATIVAS_NO_ZERO  # a busca vazia é repetida (#1089)
 
 
 @responses.activate

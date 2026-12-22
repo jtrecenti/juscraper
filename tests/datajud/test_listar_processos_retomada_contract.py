@@ -18,44 +18,8 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
-from juscraper.core.download import temporario
-from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
-from juscraper.utils.pagination.retomada import MANIFESTO
-
-TAMANHO = 400
-TOTAL = 2000
-CNJ_TJSP = "1000413-22.2017.8.26.0415"
-CNJ_TJMG = "1000413-22.2017.8.13.0415"
-
-
-class _Indice:
-    """O ``_search`` de mentira de um alias, com ``total`` processos ordenados pelo número.
-
-    ``cair_em`` derruba a conexão na busca que parte desse ``search_after``;
-    ``chamadas_com_504``, contadas a partir de 1, respondem 504 (o fallback de
-    ``size``). ``buscas`` guarda o ``(search_after, size)`` de cada pedido.
-    """
-
-    def __init__(
-        self, *, total: int = TOTAL, cair_em: int | None = None, chamadas_com_504: frozenset[int] = frozenset()
-    ) -> None:
-        self.total, self.cair_em, self.chamadas_com_504 = total, cair_em, chamadas_com_504
-        self.buscas: list[tuple[int, int]] = []
-
-    def __call__(self, request: requests.PreparedRequest) -> tuple[int, dict[str, str], str]:
-        corpo = json.loads(request.body or "{}")
-        inicio = corpo.get("search_after", [0])[0]
-        self.buscas.append((inicio, corpo["size"]))
-        if len(self.buscas) in self.chamadas_com_504:
-            return 504, {}, ""
-        if inicio == self.cair_em:
-            raise requests.ConnectionError(f"queda depois do processo {inicio}")
-        fim = min(inicio + corpo["size"], self.total)
-        hits = [
-            {"_id": f"id-{n:04d}", "_source": {"numeroProcesso": f"{n:04d}"}, "sort": [n]}
-            for n in range(inicio + 1, fim + 1)
-        ]
-        return 200, {}, json.dumps({"hits": {"total": {"value": self.total, "relation": "eq"}, "hits": hits}})
+from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError, causa_original
+from tests.datajud._listar_processos_retomada_contract import CNJ_TJMG, CNJ_TJSP, TAMANHO, TOTAL, _Indice
 
 
 def _listar(indices: dict[str, _Indice], **kwargs: Any) -> pd.DataFrame:
@@ -88,6 +52,26 @@ def test_interrompida_retoma_do_cursor_sem_repetir_e_da_o_mesmo_resultado(tmp_pa
 
     assert indice.buscas == [(800, TAMANHO), (1200, TAMANHO), (1600, TAMANHO), (2000, TAMANHO)]
     pd.testing.assert_frame_equal(df, sem_retomada)
+
+
+@pytest.mark.parametrize("com_retomada", [False, True], ids=["sem-retomada", "com-retomada"])
+def test_coleta_parcial_do_alias_entra_na_cadeia(tmp_path, com_retomada):
+    """O ``ColetaParcialError`` do alias é o ``__cause__`` do da coleta, e o dele, a queda da conexão.
+
+    Antes, o de fora apontava direto para a queda, e o do alias sumia da
+    cadeia. Com a pasta, a mensagem continua citando a queda, e não o erro
+    do alias.
+    """
+    retomada = {"retomada": tmp_path} if com_retomada else {}
+    with pytest.raises(ColetaParcialError) as erro:
+        _listar({"api_publica_tjsp": _Indice(cair_em=800)}, tribunal="TJSP", **retomada)
+
+    do_alias = erro.value.__cause__
+    assert isinstance(do_alias, ColetaParcialError)
+    assert isinstance(do_alias.__cause__, requests.ConnectionError)
+    assert causa_original(erro.value) is do_alias.__cause__ is erro.value.falhas[0][2]
+    if com_retomada:
+        assert "a coleta parou (ConnectionError('queda depois do processo 800'))" in str(erro.value)
 
 
 def test_size_reduzido_pelo_504_nao_passa_para_a_sessao_seguinte(tmp_path):
@@ -216,21 +200,6 @@ def test_sem_retomada_o_cursor_que_acaba_antes_do_total_levanta():
     """Sem pasta (e na sessão de total igual), o fim do cursor antes do total continua sendo término prematuro."""
     with pytest.raises(ColetaParcialError, match="prematuramente"):
         _listar({"api_publica_tjsp": _ComNovosAntesDoCursor(10)}, tribunal="TJSP")
-
-
-def test_pasta_alheia_e_recusada_e_o_manifesto_temporario_nao(tmp_path):
-    alheia = tmp_path / "alheia"
-    alheia.mkdir()
-    (alheia / "notas.txt").write_text("x", encoding="utf-8")
-    indice = _Indice()
-    with pytest.raises(PastaRecusadaError, match=r"notas\.txt"):
-        _listar({"api_publica_tjsp": indice}, tribunal="TJSP", retomada=alheia)
-    assert indice.buscas == []
-
-    sobra = tmp_path / "sobra"
-    sobra.mkdir()
-    temporario(sobra / MANIFESTO).write_text("{", encoding="utf-8")
-    assert len(_listar({"api_publica_tjsp": _Indice()}, tribunal="TJSP", retomada=sobra)) == TOTAL
 
 
 def test_busca_sem_linha_pedida_devolve_as_colunas_da_coleta_sem_retomada(tmp_path):

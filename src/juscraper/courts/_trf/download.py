@@ -1,56 +1,32 @@
-"""Shared HTTP layer for the TRF PJe public-process consultation (TRF5, TJPE).
+"""Camada HTTP da consulta pública do PJe (TRF5, TJPE).
 
-A single ``cpopg`` lookup is three requests:
+Um ``cpopg`` são três pedidos: ``GET`` do formulário (``listView.seam``), de
+onde saem os ids JSF gerados (``j_idNNN``); ``POST`` da busca, que devolve o
+token ``ca`` do processo; e ``GET`` do detalhe com esse token. O que muda entre
+tribunais vem de :class:`TRFConsultaScraper`, nunca de ``if tribunal == ...``.
 
-1. ``GET BASE_URL + ConsultaPublica/listView.seam`` — primes the session
-   (Akamai bot-challenge cookies, when the deployment sits behind one) and
-   returns the form HTML, from which the auto-generated JSF IDs (``j_idNNN``)
-   are extracted at runtime.
-2. ``POST <same URL>`` with the search payload — returns an Ajax fragment
-   carrying a ``ca=<token>`` link when the process is found.
-3. ``GET BASE_URL + ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam?ca=<token>``
-   — returns the full process detail page (latin-1 encoded).
-
-The PJe ConsultaPública JSF deployments share this flow byte-for-byte
-except for ``BASE_URL`` (per-tribunal) and the tribunal name; the classe form
-field (the ``classeJudicial`` autocomplete + ``dataAutuacaoDecoration`` block)
-is a hook in case a deployment diverges.
-Those vary via parameters injected by :class:`TRFConsultaScraper`, never via
-``if tribunal == ...`` here.
-
-Todas as chamadas HTTP delegam ao retry centralizado
-:meth:`juscraper.core.http.HTTPScraper._request_with_retry` (backoff
-exponencial, ``Retry-After`` numérico, retry em 403/429/5xx). A detecção de
-bot-challenge (Akamai 403) é passada via ``on_response`` para curto-circuitar
-o retry — um bloqueio session-wide não se resolve retentando (refs #281).
-
-Cada resposta é conferida como a página esperada antes de ser lida
-(``CONTRIBUTING.md`` > **Conferência de cada resposta**). O PJe responde com
-HTTP 200 também o que não é a página pedida: com a sessão expirada, a busca e
-as páginas do paginador voltam como um redirecionamento Ajax para
-``login.seam``; com o token ``ca`` vencido, o detalhe volta com "Acesso
-negado!" e a peça passa pelo ``login.seam`` e é redirecionada ao formulário
-de busca. Sem a conferência, a busca viraria processo ausente, o detalhe uma
-linha vazia e a peça um arquivo com o formulário. O redirecionamento para o
-login levanta :class:`SessaoExpiradaError`, para que o raspador renove a
-sessão e tente de novo.
+O PJe responde com HTTP 200 também o que não é a página pedida (o
+redirecionamento Ajax ao ``login.seam`` com a sessão expirada, "Acesso negado!"
+com o token ``ca`` vencido), então cada resposta é conferida antes de ser lida.
+O redirecionamento ao login levanta
+:class:`SessaoExpiradaError`, para o raspador renovar a sessão.
 """
-# pylint: disable=protected-access
 from __future__ import annotations
 
 import re
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple, TypeVar
 from urllib.parse import urlparse
 
 import requests
-from bs4 import BeautifulSoup
+
+from juscraper.core.html import css_first, element_text, parse_html
 
 from ...core.anti_bot import check_bot_challenge
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import MOTIVO_RESPOSTA_INESPERADA
+from ...core.http import requisitar_pelo_raspador
 from ...core.pecas import PecasEncerradasError
 from ...utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, resolve_total_pages
 
@@ -67,9 +43,8 @@ DOC_HTML_PATH = (
 
 _CA_TOKEN_RE = re.compile(r"ca=([0-9a-f]+)")
 
-# O que o PJe devolve com HTTP 200 no lugar da página pedida, observado no
-# TRF5 e no TJPE em 28/11/2026 (samples ``*_sessao_expirada.html`` e
-# ``detail_acesso_negado.html``).
+# O que o PJe devolve com HTTP 200 no lugar da página pedida (samples
+# ``*_sessao_expirada.html`` e ``detail_acesso_negado.html``).
 _MOTIVO_PAGINA_DE_ERRO = (
     'o PJe responde com HTTP 200 também a página "Acesso negado!" (token ca vencido) e a manutenção'
 )
@@ -80,10 +55,9 @@ _CAMPO_NUMERO = "fPP:numProcesso-inputNumeroProcessoDecoration:numProcesso-input
 _TABELA_DA_BUSCA = 'id="fPP:processosTable"'
 _TBODY_DA_BUSCA_RE = re.compile(r'<tbody[^>]*\bid="fPP:processosTable:tb"[^>]*>')
 _TBODY_CLOSE = "</tbody>"
-# O redirecionamento Ajax do PJe para o login, que a busca e as páginas do
-# paginador recebem com a sessão expirada (samples ``*_sessao_expirada.html``):
-# ``<meta name="Ajax-Response" content="redirect" />`` seguido de
-# ``<meta name="Location" content=".../login.seam;jsessionid=...?cid=..." />``.
+# O redirecionamento Ajax ao login que a busca e o paginador recebem com a
+# sessão expirada: ``<meta name="Ajax-Response" content="redirect" />`` e
+# ``<meta name="Location" content=".../login.seam;jsessionid=..." />``.
 _REDIRECIONA_AO_LOGIN_RE = re.compile(
     r'<meta\s+name="Ajax-Response"\s+content="redirect"\s*/?>\s*'
     r'<meta\s+name="Location"\s+content="[^"]*/login\.seam[;?"]'
@@ -99,57 +73,36 @@ BUSCA = PaginaEsperada(
 DETALHE = PaginaEsperada(
     "", "detalhe", lambda html: _MOVS_PANEL_MARKER in html, "o detalhe do processo", _MOTIVO_PAGINA_DE_ERRO
 )
-# O link "Gerar PDF" do visualizador da peça, que leva o id do binário do
-# documento (``idProcDocBin``): só vem com a peça carregada. Visto nas 33
-# peças de 7 processos do TRF5 e do TJPE em 09/12/2026 (samples
-# ``peca.html``), todas documentos do editor do PJe, e ausente na página de
-# erro do PJe (``peca_erro.html``), no formulário de busca e no login do SSO.
+# O link "Gerar PDF" do visualizador (``idProcDocBin``): só vem com a peça
+# carregada (sample ``peca.html``), e falta na página de erro do PJe
+# (``peca_erro.html``), no formulário de busca e no login do SSO.
 _MARCADOR_DA_PECA = b"idProcDocBin"
 PECA = PaginaEsperada(
     "",
     "peça",
-    # O endereço final separa o redirecionamento (sessão expirada, token ``ca``
-    # de outra sessão, peça inexistente, que vai para ``error.seam``); o
-    # marcador, a página de erro servida no próprio endereço da peça, que,
-    # gravada, não seria pedida de novo (``arquivo_ja_baixado``).
+    # O endereço final pega o redirecionamento; o marcador, a página de erro
+    # servida no endereço da peça, que, gravada, não seria pedida de novo.
     lambda resp: urlparse(resp.url).path.endswith(DOC_HTML_PATH) and _MARCADOR_DA_PECA in resp.content,
     "o visualizador da peça",
     "o PJe redirecionou a peça para outra página (token ca vencido ou de outra sessão) ou serviu outra página "
     "no endereço dela",
 )
-"""As páginas de cada etapa, com ``tribunal`` vazio, como as de :attr:`TabelaPaginada.pagina`.
-
-A família serve vários tribunais, então a sigla só é conhecida na
-conferência: :func:`conferir` a preenche.
-"""
+"""As páginas de cada etapa, com ``tribunal`` vazio: :func:`conferir` preenche a sigla."""
 
 
 class SessaoExpiradaError(PaginaInesperadaError):
-    """A resposta redireciona para o login: a sessão do PJe expirou.
+    """A resposta redireciona para o login: a sessão do PJe expirou (ou o token ``ca`` é de outra sessão).
 
-    A busca e as páginas do paginador voltam com HTTP 200 e o
-    redirecionamento Ajax para o ``login.seam``; a peça é redirecionada pelo
-    ``login.seam`` até o formulário de busca, o que acontece também com o
-    token ``ca`` de outra sessão (visto no TRF5 em 28/11/2026).
-    :class:`~juscraper.courts._trf.base.TRFConsultaScraper` renova a sessão
-    (novo ``GET`` do formulário) e tenta o CNJ, ou as peças que faltam, uma
-    vez mais; se voltar de novo, o CNJ sai ``resposta_inesperada`` e a peça
-    vai para ``pecas_falhas``, como toda
-    :class:`~juscraper.core.exceptions.PaginaInesperadaError`. Nas peças, a
-    2ª redirecionada desde a última baixada, depois da renovação, vira
-    :class:`SessaoRenovadaExpiradaError`, que encerra as restantes.
+    O raspador renova a sessão e tenta uma vez mais; se voltar, vale como
+    qualquer :class:`~juscraper.core.exceptions.PaginaInesperadaError`.
     """
 
 
 class SessaoRenovadaExpiradaError(PecasEncerradasError):
     """A sessão renovada nas peças de um processo expirou de novo: as peças restantes não são pedidas.
 
-    :meth:`~juscraper.courts._trf.base.TRFConsultaScraper._peca` a levanta,
-    a partir da :class:`SessaoExpiradaError` da peça (em ``__cause__``), na
-    2ª peça seguida redirecionada ao login depois de uma renovação certa;
-    como :class:`~juscraper.core.pecas.PecasEncerradasError`, essa peça e as
-    seguintes vão para ``pecas_falhas`` com ``resposta_inesperada``, sem
-    pedido (:func:`~juscraper.core.pecas.encerrar_pecas`).
+    Essa peça e as seguintes vão para ``pecas_falhas`` com ``resposta_inesperada``;
+    a :class:`SessaoExpiradaError` da peça fica em ``__cause__``.
     """
 
     motivo = MOTIVO_RESPOSTA_INESPERADA
@@ -161,8 +114,7 @@ def conferir(
     """:func:`exigir_pagina` com a sigla ``tribunal``, separando o redirecionamento ao login.
 
     Raises:
-        SessaoExpiradaError: A resposta é o redirecionamento Ajax para o
-            ``login.seam`` ou, na peça, passou por ele.
+        SessaoExpiradaError: A resposta é o redirecionamento ao ``login.seam`` ou passou por ele.
         PaginaInesperadaError: A resposta não é ``esperada`` por outro motivo.
     """
     esperada = esperada._replace(tribunal=tribunal)
@@ -183,12 +135,7 @@ def conferir(
 
 
 def _redireciona_ao_login(resposta: str | requests.Response) -> bool:
-    """Se a resposta é o redirecionamento Ajax para o ``login.seam`` ou, já seguida, passou por ele.
-
-    A peça chega como ``Response`` depois dos redirecionamentos HTTP:
-    ``documentoSemLoginHTML.seam`` → ``login.seam?cid=...`` → o formulário de
-    busca (TRF5) ou a página de login do SSO (TJPE), vistos em 28/11/2026.
-    """
+    """Se a resposta é o redirecionamento Ajax ao ``login.seam`` ou, ``Response`` já seguida, passou por ele."""
     if isinstance(resposta, str):
         return _REDIRECIONA_AO_LOGIN_RE.search(resposta) is not None
     # Cada salto é uma resposta com a URL já resolvida; ``urlparse`` separa o ``;jsessionid=``.
@@ -196,18 +143,13 @@ def _redireciona_ao_login(resposta: str | requests.Response) -> bool:
 
 
 def _bot_challenge_guard(scraper: "TRFConsultaScraper") -> Callable[[requests.Response], None]:
-    """Build the ``on_response`` callback that raises on the tribunal's Akamai 403."""
+    """O ``on_response`` que levanta no 403 do Akamai sem retentar: o bloqueio é da sessão toda."""
     return lambda resp: check_bot_challenge(resp, scraper.TRIBUNAL_NAME)
 
 
 @dataclass(frozen=True)
 class FormFieldIds:
-    """JSF auto-generated IDs needed to build a valid TRF search payload.
-
-    The ``j_idNNN`` numbers vary per deployment but are stable across
-    requests within a deployment; we re-extract them on every fresh session
-    to absorb any redeploy without code changes.
-    """
+    """Ids JSF gerados (``j_idNNN``) do corpo da busca; extraídos a cada sessão, pois mudam com a implantação."""
 
     processo_referencia: str  # ``fPP:j_idNNN:processoReferenciaInput``
     nome_advogado: str  # ``fPP:j_idNNN:nomeAdv``
@@ -221,11 +163,10 @@ def extract_form_field_ids(
     classe_field_name: str = "classeJudicial",
     tribunal: str = "TRF",
 ) -> FormFieldIds:
-    """Pull the dynamic ``j_idNNN`` IDs out of the form HTML.
+    """Extrai os ids ``j_idNNN`` do HTML do formulário; ``tribunal`` prefixa as mensagens de erro.
 
-    ``classe_field_name`` selects the classe component; every current
-    deployment ships the ``classeJudicial`` autocomplete.
-    ``tribunal`` prefixes the error messages, since the family also serves TJPE.
+    Raises:
+        RuntimeError: Algum dos ids não está no HTML.
     """
     def _find(pattern: str, label: str) -> str:
         m = re.search(pattern, form_html)
@@ -242,11 +183,8 @@ def extract_form_field_ids(
     )
     oab_deco_id = _find(r'name="fPP:Decoration:(j_id\d+)"', "Decoration:j_idNNN")
 
-    # The search button's JSF Ajax behaviour is bound to a generated
-    # ``<script id="fPP:j_idNNN">`` that defines ``executarPesquisa()``. The
-    # backend expects ``fPP:j_idNNN=fPP:j_idNNN`` in the POST payload as the
-    # event source — submitting the button name verbatim returns an empty
-    # Ajax fragment.
+    # O backend espera como origem do evento o ``fPP:j_idNNN`` do ``<script>``
+    # que define ``executarPesquisa()``; o nome do botão devolve um fragmento vazio.
     m = re.search(
         r"'parameters':\s*\{\s*'(fPP:j_id\d+)'\s*:\s*'fPP:j_id\d+'\s*\}",
         form_html,
@@ -269,17 +207,11 @@ def build_search_payload(
     field_ids: FormFieldIds,
     classe_fields: dict[str, str],
 ) -> dict[str, str]:
-    """Build the ``application/x-www-form-urlencoded`` body for a CNJ lookup.
+    """Corpo do ``POST`` da busca por CNJ.
 
-    All filter fields except the process number are submitted empty — that is
-    how PJe's own JS submits when only the process number is filled, and the
-    backend tolerates omitted optional fields only when the radio/select
-    "control" fields are present alongside.
-
-    ``classe_fields`` carries the classe component and the
-    ``dataAutuacaoDecoration`` date block — it is supplied by
-    :meth:`TRFConsultaScraper._classe_payload_fields`, the hook for a
-    deployment whose classe component differs.
+    Os outros filtros vão vazios, como o JS do PJe os envia: o backend só os
+    aceita vazios com os campos de controle (rádio/seleção) presentes.
+    ``classe_fields`` vem de :meth:`TRFConsultaScraper._classe_payload_fields`.
     """
     return {
         "AJAXREQUEST": "_viewRoot",
@@ -301,17 +233,14 @@ def build_search_payload(
         "fPP": "fPP",
         "autoScroll": "",
         "javax.faces.ViewState": "j_id1",
-        # Trigger the Ajax behaviour bound to ``executarPesquisa()`` — the
-        # generated ``j_idNNN`` is what the backend matches against the
-        # form's UIComponent registry. The button id ``fPP:searchProcessos``
-        # is decorative; submitting it instead returns an empty fragment.
+        # O gatilho de ``executarPesquisa()`` (ver ``extract_form_field_ids``).
         field_ids.search_trigger: field_ids.search_trigger,
         "AJAX:EVENTS_COUNT": "1",
     }
 
 
 def extract_ca_token(search_html: str) -> str | None:
-    """Return the ``ca=<token>`` from a search response, or ``None`` if no result."""
+    """O token ``ca=`` da resposta da busca, ou ``None`` sem resultado."""
     m = _CA_TOKEN_RE.search(search_html)
     return m.group(1) if m else None
 
@@ -319,12 +248,9 @@ def extract_ca_token(search_html: str) -> str | None:
 def ca_da_busca(search_html: str, tribunal: str) -> str | None:
     """O token ``ca`` da busca já conferida, ou ``None`` quando a tabela de processos vem sem linhas.
 
-    A linha de processo sem o token levanta: sem ela, o processo achado
-    sairia como ausente da consulta pública.
-
     Raises:
-        PaginaInesperadaError: A tabela não tem o corpo esperado, ou tem
-            linhas sem o link ``ca=`` do detalhe.
+        PaginaInesperadaError: A tabela não tem o corpo esperado, ou tem linha sem o link
+            ``ca=`` (o processo achado sairia como ausente).
     """
     linhas = _corpo(search_html, _TBODY_DA_BUSCA_RE)
     ca = extract_ca_token(linhas) if linhas else None
@@ -341,9 +267,9 @@ def fetch_form(
     scraper: "TRFConsultaScraper",
     base_url: str,
 ) -> str:
-    """``GET`` the form page and return its UTF-8 text, conferida como :data:`FORMULARIO`."""
+    """``GET`` do formulário; devolve o texto UTF-8, conferido como :data:`FORMULARIO`."""
     url = base_url + LISTVIEW_PATH
-    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+    resp = requisitar_pelo_raspador(scraper)(
         "GET", url, perfil="cpopg", on_response=_bot_challenge_guard(scraper)
     )
     return conferir(resp.text, FORMULARIO, scraper.TRIBUNAL_NAME, url=resp.url)
@@ -354,13 +280,9 @@ def submit_search(
     base_url: str,
     payload: dict[str, str],
 ) -> str:
-    """``POST`` the search payload and return the Ajax fragment text (UTF-8), conferido como :data:`BUSCA`.
-
-    Raises:
-        SessaoExpiradaError: A busca voltou como o redirecionamento para o login.
-    """
+    """``POST`` da busca; devolve o fragmento Ajax (UTF-8), conferido como :data:`BUSCA`."""
     url = base_url + LISTVIEW_PATH
-    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+    resp = requisitar_pelo_raspador(scraper)(
         "POST",
         url,
         data=payload,
@@ -380,14 +302,12 @@ def fetch_detail(
     base_url: str,
     ca_token: str,
 ) -> str:
-    """``GET`` the detail page and return its **latin-1** decoded text.
+    """``GET`` do detalhe; devolve o texto, conferido como :data:`DETALHE`.
 
-    The detail page is served without a charset declaration but contains
-    bytes that are invalid UTF-8 (e.g. ``0xe7``); decoding as latin-1 is
-    lossless for ISO-8859-1 / Windows-1252 content. Conferido como :data:`DETALHE`.
+    Decodifica como latin-1: a página não declara o charset e traz bytes inválidos em UTF-8 (``0xe7``).
     """
     url = base_url + DETAIL_PATH
-    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+    resp = requisitar_pelo_raspador(scraper)(
         "GET",
         url,
         params={"ca": ca_token},
@@ -402,24 +322,13 @@ def fetch_detail(
 # Paginação das movimentações e dos documentos
 # ---------------------------------------------------------------------------
 #
-# PJe renders the movimentações table as a 15-row dataTable paged by a
-# Richfaces 3 inslider widget. The first page comes embedded in the detail
-# HTML; pages 2..N are fetched by POSTing the slider form back to
-# ``listView.seam`` with ``AJAXREQUEST=<containerId>``. The auto-generated
-# ``j_idNNN`` IDs needed for the POST are extracted from the slider's
-# ``onchange`` script in the detail HTML.
-#
-# A tabela ``processoDocumentoGridTab`` ("Documentos juntados ao processo")
-# também é paginada (15 linhas por página, mesmo widget Richfaces dos movs).
-# A diferença é só de marcador: o slider dos docs aparece APÓS o panel
-# ``processoDocumentoGridTabPanel`` e é o último grid paginado da página,
-# então a região vai do panel até o fim do HTML (``DOCUMENTOS.fim`` é
-# ``None``). ``MovsPagination`` e :func:`fetch_movs_page` servem às duas,
-# porque o shape do POST é idêntico.
+# As duas tabelas vêm em páginas de 15 linhas num slider do Richfaces 3: a
+# página 1 vem no detalhe, e as páginas 2..N saem de um ``POST`` do slider, com
+# os ids tirados do ``onchange`` dele. O ``POST`` é o mesmo nas duas; o slider
+# dos documentos é o último do HTML (``DOCUMENTOS.fim`` é ``None``).
 
-# Stable landmark IDs that bracket the movs panel in the detail HTML —
-# we search for the slider script *between* these to avoid picking up the
-# documentos table's slider, which has the same component class.
+# Marcadores que delimitam o painel de cada tabela: o slider é procurado entre
+# eles, porque o das duas tabelas tem a mesma classe.
 _MOVS_PANEL_MARKER = "processoEventoPanel"
 _DOCS_PANEL_MARKER = "processoDocumentoGridTabPanel"
 
@@ -430,7 +339,7 @@ _VIEW_STATE_RE = re.compile(
 
 @dataclass(frozen=True)
 class MovsPagination:
-    """Coordinates needed to POST the movimentações paginator back to PJe."""
+    """Coordenadas do ``POST`` do slider de uma tabela paginada (movimentações ou documentos)."""
 
     form_id: str  # e.g. ``j_id149:j_id560``
     slider_input_name: str  # e.g. ``j_id149:j_id560:j_id561`` (carries page value)
@@ -453,22 +362,17 @@ def _paginador(regiao: str, detail_html: str, tribunal: str) -> MovsPagination |
     """O slider do Richfaces da ``regiao``; ``None`` só quando ela não tem slider.
 
     Raises:
-        PaginaInesperadaError: O slider está lá, mas sem alguma das
-            coordenadas do POST (markup novo); sem elas, as páginas 2..N se
-            perderiam sem erro.
+        PaginaInesperadaError: O slider não traz alguma das coordenadas do ``POST``.
     """
-    # The slider call has nested parens (the embedded ``A4J.AJAX.Submit(...)``
-    # JS string), so we anchor on a wide trailing window instead of trying to
-    # balance brackets.
+    # A chamada tem parênteses aninhados (o ``A4J.AJAX.Submit(...)``): uma janela
+    # larga depois do início evita balanceá-los.
     sl_start = regiao.find("new Richfaces.Slider")
     if sl_start == -1:
         return None
     block = regiao[sl_start : sl_start + 2500]
     sl = re.match(r'new Richfaces\.Slider\("([^"]+)"', block)
     max_match = re.search(r"'maxValue':'(\d+)'", block)
-    # Inside the ``onchange`` JS string every quote is escaped as ``\'``,
-    # so the keys read ``\'similarityGroupingId\'`` etc. We anchor on the key
-    # name and let the surrounding ``\'`` floats absorb the escapes.
+    # No ``onchange``, as aspas vêm escapadas (``\'similarityGroupingId\'``).
     sim_match = re.search(r"similarityGroupingId\\':\\'([^']+)\\'", block)
     cont_match = re.search(r"containerId\\':\\'([^']+)\\'", block)
     vs_match = _VIEW_STATE_RE.search(detail_html)
@@ -496,20 +400,11 @@ def fetch_movs_page(
     page: int,
     ca_token: str,
 ) -> str:
-    """Fetch a single movs page (>=2) as the UTF-8 AJAX fragment.
+    """A página ``page`` (2..N) de uma tabela paginada, como fragmento Ajax.
 
-    Page 1 already comes in the detail HTML; pages 2..``info.max_pages`` are
-    fetched by reproducing the Richfaces inslider POST. The trick is that
-    ``AJAXREQUEST`` carries the *container id* (the panel to refresh), not the
-    usual ``_viewRoot`` value used by initial form submits.
-
-    Unlike the initial detail page (latin-1, see :func:`fetch_detail`), the
-    Richfaces partial-response declares and uses UTF-8 (``Content-Type:
-    text/xml;charset=UTF-8``). Decoding it as latin-1 double-encodes the
-    accented bytes (``petição`` -> ``petiÃ§Ã£o``), so we decode as UTF-8.
-
-    Reused verbatim for the documentos juntados paginator — the POST shape is
-    identical; only the IDs in ``info`` (container/source/slider) differ.
+    Reproduz o ``POST`` do slider: ``AJAXREQUEST`` leva o id do painel a
+    atualizar, não ``_viewRoot``. Ao contrário do detalhe (latin-1), a resposta
+    declara e usa UTF-8.
     """
     url = base_url + DETAIL_PATH
     data = {
@@ -521,7 +416,7 @@ def fetch_movs_page(
         info.ajax_source_name: info.ajax_source_name,
         "AJAX:EVENTS_COUNT": "1",
     }
-    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+    resp = requisitar_pelo_raspador(scraper)(
         "POST",
         url,
         data=data,
@@ -558,18 +453,10 @@ _DOC_URL_RE = re.compile(
 
 
 def extract_documento_urls(detail_html: str) -> list[tuple[str, str]]:
-    """Extract peça download coordinates from the detail HTML.
+    """Os pares ``(ca, id_processo_doc)`` das peças do detalhe, na ordem do HTML e sem repetir peça.
 
-    Returns ``[(ca_token, id_processo_doc), ...]`` in the order they appear in
-    the ``processoDocumentoGridTab`` (documentos juntados ao processo) table.
-    De-duplicates by ``id_processo_doc`` — the same document may appear linked
-    from both the movs table and the documentos table, but we only want one
-    download per peça.
-
-    Each peça carries its own ``ca`` token; the token is bound to the Seam
-    conversation that produced the detail HTML, so the caller MUST issue the
-    download requests from the same ``requests.Session`` that fetched the
-    detail (otherwise PJe redirects to ``/login.seam``).
+    O token ``ca`` é da conversa Seam do detalhe: a peça tem de ser pedida na
+    mesma sessão, ou o PJe redireciona ao login.
     """
     seen: set[str] = set()
     out: list[tuple[str, str]] = []
@@ -588,18 +475,16 @@ def fetch_documento(
     ca_token: str,
     id_processo_doc: str,
 ) -> bytes:
-    """``GET`` a peça's HTML viewer and return the raw bytes.
+    """``GET`` do visualizador da peça; devolve os bytes, conferidos como :data:`PECA`.
 
-    The endpoint serves XHTML (ISO-8859-1) with the document content rendered
-    inline via the PJe ProseMirror viewer — images are inline as ``data:`` URLs,
-    so the returned payload is self-contained and can be persisted as a single
-    ``.html`` file. Conferida como :data:`PECA`: a resposta redirecionada para
-    outra página, ou sem o link "Gerar PDF" do visualizador, levanta
-    :class:`PaginaInesperadaError`, e :class:`SessaoExpiradaError` quando o
-    redirecionamento passou pelo login.
+    O XHTML (ISO-8859-1) traz as imagens como ``data:``, então se grava como um ``.html`` só.
+
+    Raises:
+        SessaoExpiradaError: A peça foi redirecionada pelo login.
+        PaginaInesperadaError: A resposta não é o visualizador da peça.
     """
     url = base_url + DOC_HTML_PATH
-    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+    resp = requisitar_pelo_raspador(scraper)(
         "GET",
         url,
         params={"ca": ca_token, "idProcessoDoc": id_processo_doc, "codigo": ""},
@@ -621,8 +506,7 @@ class TabelaPaginada(NamedTuple):
     Attributes:
         itens: O que a tabela lista, para as mensagens (``"movimentações"``).
         painel: Marcador do painel da tabela no detalhe.
-        fim: Marcador que encerra o painel, ou ``None`` quando ele vai até o
-            fim do HTML.
+        fim: Marcador que encerra o painel, ou ``None`` até o fim do HTML.
         tbody: O ``<tbody>`` das linhas, no detalhe e nas páginas 2..N.
     """
 
@@ -633,7 +517,7 @@ class TabelaPaginada(NamedTuple):
 
     @property
     def pagina(self) -> PaginaEsperada:
-        """A página 2..N da tabela, reconhecida pelo ``<tbody>`` dela (``tribunal`` vazio, como :data:`BUSCA`)."""
+        """A página 2..N da tabela, reconhecida pelo ``<tbody>`` dela (``tribunal`` vazio)."""
         return PaginaEsperada(
             "",
             f"página de {self.itens}",
@@ -645,9 +529,8 @@ class TabelaPaginada(NamedTuple):
     def mesclar(self, detail_html: str, extras: list[str]) -> str:
         """O detalhe com as linhas das páginas 2..N no fim do ``<tbody>`` da tabela.
 
-        Volta ``detail_html`` sem mudança quando não há páginas extras ou o
-        detalhe não tem o ``<tbody>``. Os ids das linhas se repetem entre as
-        páginas de propósito: o parser lê o conteúdo das células, não os ids.
+        Sem páginas extras ou sem o ``<tbody>``, volta ``detail_html`` como está. Os ids
+        repetidos das linhas não importam: o parser lê as células.
         """
         limites = _limites_do_corpo(detail_html, self.tbody) if extras else None
         if limites is None:
@@ -669,14 +552,16 @@ _CONTAGEM_RE = re.compile(r">\s*(\d+) resultados encontrados\s*<")
 def linhas_da_tabela(html: str, tabela: TabelaPaginada) -> list[str] | None:
     """O texto de cada linha do ``<tbody>`` da tabela, ou ``None`` quando ``html`` não o tem.
 
-    Serve ao detalhe e às páginas 2..N. O texto, e não o HTML, identifica a
-    linha: os ids das linhas recomeçam a cada página.
+    O texto, e não o HTML, identifica a linha: os ids recomeçam a cada página.
     """
     linhas = _corpo(html, tabela.tbody)
     if linhas is None:
         return None
-    corpo = BeautifulSoup(linhas, "html.parser")
-    return [" ".join(tr.get_text(" ").split()) for tr in corpo.find_all("tr", recursive=False)]
+    corpo = parse_html(f'<table><tbody id="__juscraper_tb">{linhas}</tbody></table>')
+    tbody = css_first(corpo, "tbody#__juscraper_tb")
+    if tbody is None:
+        return []
+    return [" ".join(element_text(tr, " ").split()) for tr in tbody if tr.tag == "tr"]
 
 
 def _contagem_do_painel(regiao: str | None) -> int | None:
@@ -696,26 +581,16 @@ class Paginacao(NamedTuple):
 def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str) -> Paginacao | None:
     """As páginas da tabela pela contagem do painel, conferida com o slider e com a página 1.
 
-    ``None`` quando o detalhe não traz o painel da tabela: não há o que
-    paginar, e o tipo da página já foi conferido (``DETALHE``).
-
-    A contagem (``N resultados encontrados``) é a fonte do total, e não o
-    slider: o PJe omite o slider quando a tabela cabe numa página, e o
-    detalhe do TRF1 do sample ``detail_normal.html`` veio com 106
-    movimentações e sem ele. Sem conferir, a tabela sairia só com as 15
-    linhas da página 1, sem erro. A página 1, a do detalhe, já sai conferida.
-
-    Com mais de uma página, a página 1 tem de vir com as
-    ``LINHAS_POR_PAGINA`` linhas da conta (:func:`~juscraper.utils.pagination.exigir_pagina_cheia`):
-    o slider só pega o tamanho novo quando o total dele muda, e com 41 a 45
-    linhas dá 3 páginas tanto de 15 quanto de 20.
+    ``None`` quando o detalhe não traz o painel da tabela. O total sai da
+    contagem (``N resultados encontrados``), não do slider: o sample
+    ``detail_normal.html`` (TRF1) veio sem slider com 106 movimentações, que
+    sairiam só com as 15 da página 1. Com mais de uma página, a página 1 tem de
+    vir cheia, porque outro tamanho de página pode dar o mesmo total de páginas
+    (41 a 45 linhas dão 3 páginas de 15 ou de 20).
 
     Raises:
-        PaginaInesperadaError: O painel não traz a contagem; a página 1 tem
-            mais linhas que ela, ou nenhuma linha com contagem positiva; o
-            slider falta, ou aponta outro total, quando a contagem dá mais
-            de uma página; ou a página 1 de uma tabela de várias páginas não
-            traz ``LINHAS_POR_PAGINA`` linhas.
+        PaginaInesperadaError: Contagem ausente, página 1 incoerente com ela, ou slider
+            ausente ou com outro total quando há mais de uma página.
     """
     regiao = _regiao(detail_html, tabela.painel, tabela.fim)
     if regiao is None:
@@ -754,17 +629,12 @@ def com_paginas_extras(
 ) -> str:
     """O detalhe com as linhas das páginas 2..N da tabela, cada página conferida antes de entrar.
 
-    Cada página precisa ser a página da tabela (não o redirecionamento para
-    o login), trazer ao menos uma linha e não repetir outra
-    (:class:`~juscraper.utils.pagination.ConferenciaDePaginas`). A falha
-    derruba o processo, como a falha HTTP dessas páginas: o detalhe sem
-    parte das linhas não sai como se estivesse completo.
+    A falha derruba o processo: o detalhe sem parte das linhas não sai como completo.
 
     Raises:
-        SessaoExpiradaError: A página voltou como o redirecionamento para o
-            login.
-        PaginaInesperadaError: Contagem ausente ou que não bate com o slider
-            (:func:`paginacao_da_tabela`), ou página reprovada na conferência.
+        SessaoExpiradaError: A página voltou como o redirecionamento ao login.
+        PaginaInesperadaError: Contagem ausente ou divergente do slider, ou página vazia
+            ou repetida.
     """
     tribunal = scraper.TRIBUNAL_NAME
     paginacao = paginacao_da_tabela(detail_html, tabela, tribunal)
@@ -773,10 +643,9 @@ def com_paginas_extras(
     esperada = tabela.pagina
     extras: list[str] = []
     for pagina in range(2, paginacao.n_pags + 1):
-        html = fetch_movs_page(scraper, scraper.BASE_URL, paginacao.paginador, pagina, ca_token)
+        with scraper.intervalo_entre_pedidos.pedido(scraper.sleep_time):
+            html = fetch_movs_page(scraper, scraper.BASE_URL, paginacao.paginador, pagina, ca_token)
         linhas = linhas_da_tabela(conferir(html, esperada, tribunal, pagina=pagina), tabela)
         paginacao.conferencia.conferir(pagina, None if linhas is None else len(linhas), chaves=linhas or ())
         extras.append(html)
-        if scraper.sleep_time:
-            time.sleep(scraper.sleep_time)
     return tabela.mesclar(detail_html, extras)

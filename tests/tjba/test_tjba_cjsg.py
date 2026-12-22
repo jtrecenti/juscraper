@@ -9,7 +9,18 @@ import requests
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjba import download
 from juscraper.courts.tjba.client import TJBAScraper
-from tests._cjsg_integracao import CJSGComum
+from juscraper.courts.tjba.download import _RESPOSTA, COLUNAS_DA_DECISAO
+from tests._cjsg_integracao import TERMO, CJSGComum
+from tests._filtros_ao_vivo import total_da_pagina_1
+
+# A decisão sem ``hash`` (3 de 11.361 linhas medidas em 16/11/2026) pode ter o mesmo processo, dia e órgão que outra:
+# a ementa a distingue, como o texto na chave de ``_chave_da_decisao``.
+CHAVE_DA_DECISAO = [*COLUNAS_DA_DECISAO, "ementa"]
+
+
+def _por_decisao(df: pd.DataFrame) -> pd.DataFrame:
+    """As linhas na ordem da chave da decisão."""
+    return df.sort_values(CHAVE_DA_DECISAO, kind="stable").reset_index(drop=True)
 
 
 @pytest.mark.integration
@@ -44,13 +55,76 @@ class TestCJSGTJBA(CJSGComum):
         assert len(df) >= 1
         assert (df["processo"] == processo).all()
 
+    def test_filtro_relatores(self, scraper: TJBAScraper, pagina_1):
+        """A busca por ``relatores`` traz só o relator pedido, pelo nome da coluna ``relator``.
+
+        O nome sai de uma busca ao vivo, porque o relator pode deixar o tribunal. Com o id do
+        relator, que a docstring pedia até dezembro de 2026, o portal devolvia 0 resultados.
+        Vai em minúsculas: o portal compara o nome exato (minúsculas davam 0 em 20/12/2026),
+        e o juscraper o leva ao nome da lista de relatores.
+        """
+        relator = pagina_1["relator"].dropna().iloc[0]
+        df = scraper.cjsg("direito", relatores=relator.lower(), paginas=1)
+        assert len(df) > 0
+        assert set(df["relator"]) == {relator}
+
+    def test_relator_fora_da_lista_levanta(self, scraper: TJBAScraper):
+        """O nome fora da lista de relatores do portal levanta com os parecidos, em vez de dar 0 resultados."""
+        with pytest.raises(ValueError, match="não está na lista de relatores do portal"):
+            scraper.cjsg("direito", relatores="juscraper relator inexistente", paginas=1)
+
+    # Filtros conferidos na auditoria de 17/12/2026 (#1127): o total cai em relação à página 1 crua de ``TERMO``
+    # (fixture ``brutos``), e a página 1 com o filtro só traz o valor na coluna. O ``cjsg_download`` dá o total e
+    # a página no mesmo pedido.
+
+    def test_filtro_orgaos(self, scraper: TJBAScraper, brutos: list) -> None:
+        """O órgão 5 (5ª Câmara Cível)."""
+        com = scraper.cjsg_download(TERMO, paginas=1, orgaos=[5])
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
+        assert set(scraper.cjsg_parse(com)["orgao_julgador_id"].astype(str)) == {"5"}
+
+    def test_filtro_classe(self, scraper: TJBAScraper, brutos: list) -> None:
+        """A classe 198 (Apelação)."""
+        com = scraper.cjsg_download(TERMO, paginas=1, classe=[198])
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
+        assert set(scraper.cjsg_parse(com)["classe_id"].astype(str)) == {"198"}
+
+    def test_filtro_segundo_grau(self, scraper: TJBAScraper, brutos: list) -> None:
+        """Sem o segundo grau, só as turmas recursais."""
+        com = scraper.cjsg_download(TERMO, paginas=1, segundo_grau=False)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
+        orgaos = scraper.cjsg_parse(com)["orgao_julgador"]
+        assert len(orgaos) > 0
+        assert orgaos.str.contains("TURMA RECURSAL", case=False, na=False).all()
+
+    def test_filtro_turmas_recursais(self, scraper: TJBAScraper, brutos: list) -> None:
+        """Sem as turmas recursais, só o segundo grau."""
+        com = scraper.cjsg_download(TERMO, paginas=1, turmas_recursais=False)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
+        df = scraper.cjsg_parse(com)
+        assert len(df) > 0
+        assert not df["orgao_julgador"].str.contains("TURMA RECURSAL", case=False).any()
+
+    def test_filtro_tipo_acordaos(self, scraper: TJBAScraper, brutos: list) -> None:
+        """Sem os acórdãos, só as decisões monocráticas, que o padrão exclui."""
+        com = scraper.cjsg_download(TERMO, paginas=1, tipo_acordaos=False)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos)
+        assert set(scraper.cjsg_parse(com)["tipo_decisao"]) == {"DECISAO_MONOCRATICA"}
+
     def test_retomada_da_divisao_interrompida_no_meio_de_uma_janela(self, scraper: TJBAScraper, tmp_path, monkeypatch):
         """A divisão por data com ``retomada``, interrompida no meio de uma janela e retomada.
 
         O teto real (10.000) pediria mil páginas para dividir; com 60, a busca de dois dias (82 decisões em
         09/12/2026) se parte num dia por janela, cerca de 11 pedidos. A queda cai na primeira página 2 (a
         terceira) de uma janela, qualquer que seja ela. A retomada conta de novo a janela
-        interrompida (a página 0 dela) e não pede de novo nenhuma outra página gravada.
+        interrompida (a página 0 dela) e segue da página que caiu.
+
+        O portal ordena as decisões da mesma data de publicação de um jeito diferente a cada pedido (em 16/12/2026,
+        três processos trocaram de lugar entre duas coletas iguais, e a paginação perdia decisões: ver
+        ``docs/condutas-dos-sistemas.md``). O raspador repassa as páginas até somar o total de cada janela, então
+        as duas coletas trazem as mesmas decisões, sem repetir nenhuma, e se comparam pela chave da decisão, e não
+        pela ordem. O repasse pede de novo páginas que a janela já pediu, por isso o teste confere só a contagem e a
+        página que caiu, e não que nenhuma página se repete.
         """
         monkeypatch.setattr(download, "MAX_RESULTS", 60)
         busca: dict[str, Any] = {
@@ -83,10 +157,12 @@ class TestCJSGTJBA(CJSGComum):
 
         df = scraper.cjsg("dano moral", retomada=tmp_path, **busca)
 
-        pd.testing.assert_frame_equal(df, sem_retomada)
         contagem = (*interrompida[:2], 0)
         assert pedidos[:2] == [contagem, interrompida]
-        assert set(pedidos) & gravados == {contagem}
+        assert gravados  # a queda deixou páginas gravadas, que a retomada não conta de novo
         pedidos.clear()
         assert scraper.cjsg_download("dano moral", retomada=tmp_path, **busca) == str(tmp_path)
         assert pedidos == []  # a coleta completa não pede nada
+        assert not df.duplicated(CHAVE_DA_DECISAO).any()
+        assert not sem_retomada.duplicated(CHAVE_DA_DECISAO).any()
+        pd.testing.assert_frame_equal(_por_decisao(df), _por_decisao(sem_retomada))

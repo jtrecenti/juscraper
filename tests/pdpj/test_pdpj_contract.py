@@ -11,7 +11,6 @@ import json
 import re
 from urllib.parse import parse_qs, urlparse
 
-import jwt
 import pandas as pd
 import pytest
 import responses
@@ -30,25 +29,18 @@ from juscraper.aggregators.pdpj.parse import (
 )
 from juscraper.aggregators.pdpj.schemas import InputPesquisaPdpj
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, params_enviados
+from tests._helpers import (
+    assert_unknown_kwarg_raises,
+    jwt_de_teste,
+    load_sample,
+    params_enviados,
+    relogio_do_intervalo,
+)
+from tests.pdpj._raspador import FAKE_TOKEN, _mk_scraper
 
-# Token JWT minimo (header + payload com ``exp`` futura) so para passar pelo
-# decoder do PyJWT em ``PdpjScraper.auth``. Nao bate com nenhuma chave real --
-# os testes mockam a rede e nunca enviam ele para fora.
 #: Processo dos samples, como a API o pesquisa e como ela o formata.
 CNJ = "10029886420194014100"
 NUMERO_PROCESSO = "1002988-64.2019.4.01.4100"
-
-FAKE_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
-
-
-def _mk_scraper():
-    s = jus.scraper("pdpj", sleep_time=0)
-    s.auth(FAKE_TOKEN)
-    return s
 
 
 # ---------------------------------------------------------------------
@@ -310,6 +302,28 @@ def test_range_com_passo_para_na_ultima_pedida_e_guarda_so_as_pedidas():
     assert cursores == [None, *(f"{timestamp},{id_processo}-{n}" for n in range(6))]
 
 
+@responses.activate
+def test_pesquisa_pausa_de_sleep_time_entre_as_paginas_do_cursor(mocker):
+    """Três páginas do cursor, duas pausas: a primeira não espera, e a do fim do cursor não espera depois."""
+    pausas = relogio_do_intervalo(mocker)
+    pagina = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
+    for n in range(3):
+        conteudo = [{**processo, "id": f"{processo['id']}-{n}"} for processo in pagina["content"]]
+        cursor = None if n == 2 else ["1700000000000", f"cursor-{n}"]
+        responses.add(
+            responses.GET, f"{BASE_URL}/processos", json={**pagina, "content": conteudo, "searchAfter": cursor},
+            status=200,
+        )
+    raspador = jus.scraper("pdpj", sleep_time=0.25)
+    raspador.auth(FAKE_TOKEN)
+
+    df = raspador.pesquisa(tribunal="TRF1")
+
+    assert len(responses.calls) == 3
+    assert len(df) == 3 * len(pagina["content"])
+    assert pausas == [0.25, 0.25]
+
+
 @pytest.mark.parametrize("paginas", [True, [True], [1, True]])
 def test_input_pesquisa_rejeita_paginas_bool(paginas):
     """Usado direto, o schema nao coage ``True`` para a pagina 1."""
@@ -355,6 +369,23 @@ def test_contar_aceita_resposta_json_dict():
     assert _mk_scraper().contar(tribunal="TRF1") == 7
 
 
+@responses.activate
+@pytest.mark.parametrize(("metodo", "rota"), [("pesquisa", "processos"), ("contar", "processos:contar")])
+def test_cpf_representante_vai_como_cpfRepresentante(metodo, rota):
+    """``cpf_representante`` vira ``cpfRepresentante`` na ``pesquisa`` e no ``contar``."""
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/{rota}",
+        json={"total": 0, "content": [], "searchAfter": None} if metodo == "pesquisa" else 0,
+        status=200,
+    )
+    getattr(_mk_scraper(), metodo)(cpf_representante="111.111.111-11")
+    assert len(responses.calls) == 1
+    enviados = params_enviados(responses.calls[0].request)
+    enviados.pop("maxElementsSize", None)
+    assert enviados == {"cpfRepresentante": "111.111.111-11"}
+
+
 @pytest.mark.parametrize("filtro", ["fase", "situacao_atual", "tipo_operacao"])
 def test_contar_rejeita_filtros_so_da_pesquisa(filtro):
     """Motivo no comentario de ``InputContarPdpj``."""
@@ -378,12 +409,6 @@ def test_auth_define_header_authorization():
     assert s.session.headers["Authorization"] == f"Bearer {FAKE_TOKEN}"
 
 
-# Chave HMAC de 32+ bytes: abaixo disso o PyJWT emite InsecureKeyLengthWarning,
-# que o ``filterwarnings = ["error"]`` converte em falha. A assinatura nao e
-# verificada pelo ``auth``, entao a chave nao afeta o contrato.
-_HMAC_KEY = "0123456789abcdef0123456789abcdef-test"
-
-
 def test_auth_token_expirado_raises_valueerror():
     """Token vencido e recusado no ``auth``.
 
@@ -392,7 +417,7 @@ def test_auth_token_expirado_raises_valueerror():
     chamada a API (#351).
     """
     s = jus.scraper("pdpj")
-    expirado = jwt.encode({"sub": "tester", "exp": 0}, _HMAC_KEY, algorithm="HS256")
+    expirado = jwt_de_teste(exp=0)
 
     with pytest.raises(ValueError, match="Token JWT expirado"):
         s.auth(expirado)
@@ -401,7 +426,7 @@ def test_auth_token_expirado_raises_valueerror():
 
 
 def test_construtor_com_token_expirado_raises_valueerror():
-    expirado = jwt.encode({"sub": "tester", "exp": 0}, _HMAC_KEY, algorithm="HS256")
+    expirado = jwt_de_teste(exp=0)
 
     with pytest.raises(ValueError, match="Token JWT expirado"):
         jus.scraper("pdpj", token=expirado)
@@ -410,7 +435,7 @@ def test_construtor_com_token_expirado_raises_valueerror():
 def test_auth_token_sem_exp_e_aceito():
     """Mesmo contrato do JusBR: o PyJWT so confere ``exp`` quando o claim existe."""
     s = jus.scraper("pdpj")
-    sem_exp = jwt.encode({"sub": "tester"}, _HMAC_KEY, algorithm="HS256")
+    sem_exp = jwt_de_teste(exp=None)
 
     assert s.auth(sem_exp) is True
     assert s.token == sem_exp
@@ -419,7 +444,7 @@ def test_auth_token_sem_exp_e_aceito():
 
 @pytest.mark.parametrize(
     "recusado",
-    [jwt.encode({"sub": "tester", "exp": 0}, _HMAC_KEY, algorithm="HS256"), "not-a-jwt"],
+    [jwt_de_teste(exp=0), "not-a-jwt"],
     ids=["vencido", "malformado"],
 )
 def test_auth_que_falha_mantem_o_token_anterior(recusado):

@@ -35,7 +35,7 @@ from juscraper.courts.tjpb import parse as tjpb_parse
 from juscraper.courts.tjpi import parse as tjpi_parse
 from juscraper.courts.tjrr import parse as tjrr_parse
 from juscraper.courts.tjrs import parse as tjrs_parse
-from tests.schemas.test_output_columns import LEITURAS, TESTS
+from tests.schemas._output_columns import LEITURAS, TESTS
 
 
 @dataclass(frozen=True)

@@ -1,13 +1,20 @@
 """Integration tests for the TJRJ jurisprudence scraper.
 
-A página 1 de ``"dano moral"`` (2024) pelo ``cjsg`` e as páginas 1 e 2 pelo
-``cjsg_download`` são buscadas uma vez por módulo, nas fixtures.
+A página 1 de ``"dano moral"`` (2025) pelo ``cjsg`` e as páginas 1 e 2 pelo
+``cjsg_download`` são buscadas uma vez por módulo, nas fixtures; a página 1 crua
+é também a busca sem filtro contra a qual os testes de filtro contam.
 """
+from typing import Any
+
 import pandas as pd
 import pytest
 
 import juscraper as jus
 from juscraper.courts.tjrj.client import TJRJScraper
+from juscraper.courts.tjrj.download import _RESPOSTA
+from tests._filtros_ao_vivo import total_da_pagina_1
+
+BUSCA_2025: dict[str, Any] = {"pesquisa": "dano moral", "ano_inicio": 2025, "ano_fim": 2025}
 
 
 @pytest.fixture(scope="module")
@@ -17,12 +24,12 @@ def tjrj() -> TJRJScraper:
 
 @pytest.fixture(scope="module")
 def pagina_1(tjrj: TJRJScraper) -> pd.DataFrame:
-    return tjrj.cjsg(pesquisa="dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
+    return tjrj.cjsg(**BUSCA_2025, paginas=1)
 
 
 @pytest.fixture(scope="module")
 def brutos_1_e_2(tjrj: TJRJScraper) -> list:
-    brutos = tjrj.cjsg_download(pesquisa="dano moral", ano_inicio=2024, ano_fim=2024, paginas=range(1, 3))
+    brutos = tjrj.cjsg_download(**BUSCA_2025, paginas=range(1, 3))
     assert isinstance(brutos, list)
     return brutos
 
@@ -52,3 +59,71 @@ def test_cjsg_download_parse_separados(tjrj: TJRJScraper, brutos_1_e_2):
     df = tjrj.cjsg_parse(raw)
     assert not df.empty
     assert df["ementa"].str.len().max() > 0
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_magistrado_codigo(tjrj: TJRJScraper):
+    """Dois magistrados separados por ";", como o formulário: só eles na página 1 (com vírgula, HTTP 500)."""
+    df = tjrj.cjsg(pesquisa="dano moral", ano_inicio=2025, ano_fim=2025, magistrado_codigo="13772;16602", paginas=1)
+    assert not df.empty
+    relatores = df["relator"].str.upper()
+    assert relatores.str.contains("ANA MARIA PEREIRA DE OLIVEIRA|ANTONIO MARREIROS", regex=True).all(), set(relatores)
+
+
+# Filtros conferidos na auditoria de 17/12/2026 (#1127). Cada um vai pelo ``cjsg_download``, que dá o total
+# (``TotalDocs`` da página 1 crua) e a página 1 no mesmo pedido, contra a página 1 crua da busca sem filtro
+# (fixture ``brutos_1_e_2``): em 18/12/2026, 95.065 sem filtro.
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_origem(tjrj: TJRJScraper, brutos_1_e_2: list):
+    """Origem ``"4"``, Turma Recursal: 1.985 em 18/12/2026, todos de turmas recursais na página 1."""
+    com = tjrj.cjsg_download(**BUSCA_2025, origem="4", paginas=1)
+    assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos_1_e_2)
+    orgaos = tjrj.cjsg_parse(com)["orgao_julgador"]
+    assert len(orgaos) > 0
+    assert orgaos.str.contains("TURMA RECURSAL", na=False).all(), set(orgaos)
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_competencia(tjrj: TJRJScraper, brutos_1_e_2: list):
+    """Competência ``"2"``, criminal: 3.665 em 18/12/2026, todos de câmaras criminais na página 1."""
+    com = tjrj.cjsg_download(**BUSCA_2025, competencia="2", paginas=1)
+    assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos_1_e_2)
+    orgaos = tjrj.cjsg_parse(com)["orgao_julgador"]
+    assert len(orgaos) > 0
+    assert orgaos.str.upper().str.contains("CÂMARA CRIMINAL", na=False).all(), set(orgaos)
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_tipo_acordao(tjrj: TJRJScraper):
+    """Sem os acórdãos, a busca criminal cai de 3.665 para 2 (18/12/2026), e a página 1 encolhe junto.
+
+    A coluna ``tipo_documento`` não confere este filtro. Na busca cível, a página 1 sem ele já vem só com
+    monocráticas; e os poucos documentos que sobram sem os acórdãos vêm rotulados "Acórdão" (os 2 da busca
+    criminal; em 2024, o 5371347 na página 1 da cível). A base é então a criminal, de acórdãos, e a conferência
+    é que a página traz tantas linhas quanto o total que sobra: a página que ignorasse o filtro viria cheia.
+    """
+    sem = tjrj.cjsg_download(**BUSCA_2025, competencia="2", paginas=1)
+    com = tjrj.cjsg_download(**BUSCA_2025, competencia="2", tipo_acordao=False, paginas=1)
+    total_com = total_da_pagina_1(_RESPOSTA, com)
+    assert 0 < total_com < total_da_pagina_1(_RESPOSTA, sem)
+    assert len(tjrj.cjsg_parse(com)) == min(total_com, len(tjrj.cjsg_parse(sem)))
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_tipo_monocratica(tjrj: TJRJScraper, brutos_1_e_2: list):
+    """Sem as monocráticas ficam só os acórdãos: 87.872 em 18/12/2026; a página sem o filtro é de monocráticas."""
+    com = tjrj.cjsg_download(**BUSCA_2025, tipo_monocratica=False, paginas=1)
+    assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos_1_e_2)
+    assert set(tjrj.cjsg_parse(com)["tipo_documento"]) == {"Acórdão"}
+
+
+@pytest.mark.integration
+def test_cjsg_filtro_orgao_codigo(tjrj: TJRJScraper, brutos_1_e_2: list):
+    """Órgão 12290, a 17ª Câmara de Direito Privado: 4.260 em 18/12/2026, só ela na página 1."""
+    com = tjrj.cjsg_download(**BUSCA_2025, orgao_codigo="12290", paginas=1)
+    assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, brutos_1_e_2)
+    assert set(tjrj.cjsg_parse(com)["orgao_julgador"]) == {
+        "DECIMA SETIMA CAMARA DE DIREITO PRIVADO (ANTIGA 26ª CÂMARA CÍVEL)"
+    }

@@ -1,6 +1,22 @@
-"""Barra complexidade acima do teto em src/: ciclomática absoluta, cognitiva por catraca."""
+"""Barra complexidade acima do teto em src/: ciclomática absoluta, cognitiva por catraca.
+
+Teto 15 nas duas métricas, que se complementam: o lizard (CCN) conta caminhos e pega código plano com muitos ramos; o
+complexipy (cognitiva) pesa o aninhamento e pega o código aninhado com poucos ramos. A ciclomática é absoluta e não
+tem lista de exceções (passa-se ao lizard uma lista branca vazia, e ``#lizard forgive`` reprova). A cognitiva é por
+catraca (``--diff <base> --ratchet --no-ignore``): a função nova acima de 15 e a que passa de 15 ao mudar reprovam, e a
+dívida anterior pode ficar igual ou melhorar. Diagnóstico: ``uv run lizard src`` e ``uv run complexipy -i -s desc src``.
+
+O que o gate não distingue: renomear ou mover função acima de 15 conta como função nova (traga-a para até 15 no mesmo
+PR); funções de mesmo nome no mesmo arquivo se confundem no diff (o getter e o setter de uma property, como
+``BaseScraper::download_path``, cuja linha ``REGRESSED ... 0 → 6`` não indica piora); o que está fora de função (nível
+do módulo, corpo de classe, ``lambda`` de módulo) não é medido. A base é o ancestral comum de ``HEAD`` e da referência,
+e arquivo de ``src/`` fora do Git fica fora da medição. As versões do lizard e do complexipy são fixas no extra ``dev``
+e no hook (``tests/complexity_gate`` reprova se divergirem).
+"""
 
 import argparse
+import io
+import os
 import re
 import shutil
 import subprocess
@@ -14,6 +30,19 @@ CORES_ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # O Lizard aceita dispensa no fonte (#lizard forgives, forgive global) e não
 # tem opção que a desligue; o gate reprova a diretiva antes de medir.
 DISPENSA_LIZARD = re.compile(r"#\s*lizard\s*forgive", re.IGNORECASE)
+
+
+def executar_ferramenta(raiz: Path, comando: list[str]) -> subprocess.CompletedProcess[str]:
+    """Roda o Lizard ou o Complexipy em UTF-8, também no Windows.
+
+    No Windows, a saída para um pipe usa a página de código (cp1252), que não
+    tem o ✅ nem a seta do diff do Complexipy, e a ferramenta cai com
+    ``UnicodeEncodeError``.
+    """
+    return subprocess.run(
+        comando, cwd=raiz, check=False, capture_output=True, encoding="utf-8",
+        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+    )
 
 
 def executar_git(raiz: Path, *argumentos: str) -> str:
@@ -54,11 +83,14 @@ def conferir_dispensas(raiz: Path) -> list[str]:
 def conferir_ciclomatica(raiz: Path, excluidos: list[str]) -> list[str]:
     """Nenhuma função de src/ passa do teto, sem lista de exceções."""
     # Sem -W, o Lizard lê whitelizard.txt da raiz; a lista vazia desliga essa exceção.
-    with tempfile.NamedTemporaryFile("w", suffix=".txt") as lista_vazia:
+    # Pasta temporária, e não NamedTemporaryFile: o Windows não deixa o Lizard
+    # abrir o arquivo que o gate ainda mantém aberto.
+    with tempfile.TemporaryDirectory() as pasta:
+        lista_vazia = Path(pasta, "whitelizard.txt")
+        lista_vazia.touch()
         exclusoes = [argumento for caminho in excluidos for argumento in ("-x", f"{ALVO}/{caminho}")]
-        resultado = subprocess.run(
-            [sys.executable, "-m", "lizard", "-C", str(TETO), "-W", lista_vazia.name, *exclusoes, "-w", ALVO],
-            cwd=raiz, check=False, capture_output=True, text=True,
+        resultado = executar_ferramenta(
+            raiz, [sys.executable, "-m", "lizard", "-C", str(TETO), "-W", str(lista_vazia), *exclusoes, "-w", ALVO],
         )
     if resultado.returncode == 0:
         return []
@@ -72,13 +104,12 @@ def conferir_cognitiva(raiz: Path, base: str, excluidos: list[str]) -> list[str]
     comando = [
         executavel_complexipy(), ALVO, "-mx", str(TETO), "--diff", base, "--ratchet", "--no-ignore", *exclusoes,
     ]
-    resultado = subprocess.run([*comando, "--quiet"], cwd=raiz, check=False, capture_output=True, text=True)
+    resultado = executar_ferramenta(raiz, comando)
     if resultado.returncode == 0:
         return []
-    # Com --quiet o Complexipy não diz o que falhou. Sem ele, imprime a nota de
+    # Sem --quiet, que esconderia o que falhou, o Complexipy imprime a nota de
     # todas as funções antes do diff, e só o diff interessa a quem lê o erro.
-    detalhe = subprocess.run(comando, cwd=raiz, check=False, capture_output=True, text=True)
-    saida = CORES_ANSI.sub("", detalhe.stdout + detalhe.stderr)
+    saida = CORES_ANSI.sub("", resultado.stdout + resultado.stderr)
     inicio = saida.find("Complexity diff")
     return [saida[inicio:].strip() if inicio >= 0 else saida.strip()]
 
@@ -94,6 +125,10 @@ def conferir(raiz: Path, referencia: str) -> list[str]:
 
 def main() -> int:
     """Executa o mesmo controle no pre-commit e no CI."""
+    # A mensagem repete a saída das ferramentas (✅, seta), que a página de código do Windows não tem.
+    for saida in (sys.stdout, sys.stderr):
+        if isinstance(saida, io.TextIOWrapper):
+            saida.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base-ref", default="origin/main", help="Base do PR disponível no Git local.")
     argumentos = parser.parse_args()

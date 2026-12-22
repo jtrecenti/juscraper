@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import pickle
 
+import pandas as pd
 import pytest
 import requests
 
@@ -11,18 +12,22 @@ from juscraper.aggregators.falcao.download import BuscaRecusadaPeloBackendError
 from juscraper.core.exceptions import (
     BotChallengeBlockedError,
     BuscaRecusadaError,
+    ColetaParcialError,
+    DesafioF5Error,
     ExtraAusenteError,
+    HtmlForaDosLimitesError,
     InvalidJSONResponseError,
     PaginaInesperadaError,
     RetryExhaustedError,
     TxtcaptchaAusenteError,
     WafChallengeError,
+    causa_original,
 )
+from juscraper.core.http import CompressaoNaoSuportadaError
 from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNaoEncontradoError
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, PastaInesperadaError
-from juscraper.courts.tjap.exceptions import TJAPApiError, TJAPSecurityCheckError
 from juscraper.courts.tjmt.download import TJMTJSONInvalidoError
-from juscraper.courts.trf6.download import DesafioF5Error
+from juscraper.courts.tjrs.parse import TJRSBuscaError
 
 URL = "https://example.test/consulta"
 
@@ -30,9 +35,9 @@ URL = "https://example.test/consulta"
 def test_mensagem_padrao_descreve_o_403():
     erro = BotChallengeBlockedError("TRF3", URL, reference="18.abc")
     assert erro.args == (
-        f"TRF3 bloqueou a requisição (HTTP 403) em {URL}. Provavelmente foi o bot manager (Akamai) "
+        (f"TRF3 bloqueou a requisição (HTTP 403) em {URL}. Provavelmente foi o bot manager (Akamai) "
         "limitando o seu IP — aguarde alguns minutos antes de tentar de novo ou troque de IP "
-        "(VPN, hotspot). Reference: 18.abc.",
+        "(VPN, hotspot). Reference: 18.abc."),
     )
 
 
@@ -55,9 +60,12 @@ def test_waf_challenge_passa_a_propria_mensagem():
 
 
 def test_desafio_f5_passa_a_propria_mensagem():
-    erro = DesafioF5Error(URL)
+    erro = DesafioF5Error("TRF6", URL, "Confira o User-Agent.")
     (mensagem,) = erro.args
     assert mensagem.startswith(f"O bot manager (F5) do TRF6 serviu um desafio JavaScript em {URL}")
+    assert mensagem.endswith("não resolve o desafio. Confira o User-Agent.")
+    assert "403" not in mensagem
+    assert isinstance(erro, BotChallengeBlockedError)
     assert (erro.tribunal, erro.bot_manager) == ("TRF6", "F5")
 
 
@@ -67,7 +75,7 @@ def test_desafio_f5_passa_a_propria_mensagem():
         BotChallengeBlockedError("TRF3", URL, reference="18.abc"),
         BotChallengeBlockedError("Falcao", URL, bot_manager="CloudFront", mensagem="bloqueio"),
         WafChallengeError("TJPE", URL, motivo="navegador ausente"),
-        DesafioF5Error(URL),
+        DesafioF5Error("TRF6", URL, "dica"),
         InvalidJSONResponseError(URL, 200, 3, content_type="text/html", snippet="<html>"),
         TJMTJSONInvalidoError(URL, 200, 3, content_type="text/html", snippet="<html>"),
         InvalidJSONResponseError(URL, 200, 1, "application/json", "[]", forma_errada=True),
@@ -77,16 +85,17 @@ def test_desafio_f5_passa_a_propria_mensagem():
         AcordaoNaoEncontradoError("1000000-00.2024.8.26.0001", "sem acórdão"),
         DocumentoNaoPdfError("123", "não é PDF"),
         PastaInesperadaError("123", "sem parametros"),
-        TJAPApiError("falhou", detalhe="banco fora"),
-        TJAPSecurityCheckError("A verificação de segurança falhou"),
+        TJRSBuscaError("Cannot parse", codigo=400),
         PaginaInesperadaError("não é a lista", tribunal="TRF3", etapa="cjsg", pagina=2, url=URL),
         BuscaRecusadaError("Preencha ao menos um campo.", tribunal="TJSP", etapa="cjpg", url=URL),
+        HtmlForaDosLimitesError("O HTML tem 60 MB"),
         TxtcaptchaAusenteError("TJMG"),
-        ExtraAusenteError("playwright", "govbr", uso="o login pelo gov.br", complemento="Ou passe um token."),
+        ExtraAusenteError("playwright", "navegador", uso="o login pelo gov.br", complemento="Ou passe um token."),
+        CompressaoNaoSuportadaError(URL, "gzip, br", ("br",)),
     ],
     ids=["padrao", "mensagem", "waf", "f5", "json", "tjmt-json", "json-forma", "tjmt-json-forma", "retry",
-         "esaj-processo", "esaj-acordao", "esaj-nao-pdf", "esaj-pasta", "tjap", "tjap-captcha", "pagina-inesperada",
-         "busca-recusada", "txtcaptcha-ausente", "extra-ausente"],
+         "esaj-processo", "esaj-acordao", "esaj-nao-pdf", "esaj-pasta", "tjrs", "pagina-inesperada",
+         "busca-recusada", "html-fora-dos-limites", "txtcaptcha-ausente", "extra-ausente", "compressao"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
 def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):
@@ -103,8 +112,8 @@ def test_erro_com_init_proprio_sobrevive_a_pickle_e_copy(erro, copiar):
 
 @pytest.mark.parametrize(
     "erro",
-    [ProcessoNaoEncontradoError("1000000-00.2024.8.26.0001", "não existe"), TJAPApiError("falhou")],
-    ids=["esaj", "tjap"],
+    [ProcessoNaoEncontradoError("1000000-00.2024.8.26.0001", "não existe"), TJRSBuscaError("Cannot parse")],
+    ids=["esaj", "tjrs"],
 )
 @pytest.mark.parametrize("copiar", [lambda e: pickle.loads(pickle.dumps(e)), copy.copy, copy.deepcopy])
 def test_erro_com_init_proprio_preserva_causa(erro, copiar):
@@ -210,3 +219,43 @@ def test_estado_antigo_so_com_o_dicionario_restaura_os_atributos():
 
     assert (erro.status_code, erro.attempts) == (503, 4)
     assert erro.__cause__ is None
+
+
+def _parcial(mensagem: str, falhas: list | None = None) -> ColetaParcialError:
+    return ColetaParcialError(mensagem, resultado=pd.DataFrame(), falhas=falhas or [])
+
+
+def test_causa_original_percorre_as_etapas_ate_a_falha():
+    """Do de fora ao de dentro e dele à falha, quantas etapas houver."""
+    falha = requests.ConnectionError("caiu")
+    de_dentro, do_meio, de_fora = _parcial("dentro"), _parcial("meio"), _parcial("fora")
+    de_dentro.__cause__, do_meio.__cause__, de_fora.__cause__ = falha, de_dentro, do_meio
+
+    assert causa_original(de_fora) is falha
+    assert causa_original(de_dentro) is falha
+
+
+def test_causa_original_sem_cause_segue_a_primeira_falha():
+    falha = requests.HTTPError("404")
+    de_dentro = _parcial("dentro", [(None, None, falha)])
+    de_fora = _parcial("fora", [(None, None, falha)])
+    de_fora.__cause__ = de_dentro
+
+    assert causa_original(de_fora) is falha
+    # A janela do auto-chunk que falhou em parte entra em ``.falhas`` com o próprio parcial.
+    assert causa_original(_parcial("auto_chunk", [("2024-01-01", "2024-01-31", de_dentro)])) is falha
+
+
+def test_causa_original_sem_falha_volta_o_proprio_parcial_e_outra_excecao_como_veio():
+    sem_nada = _parcial("vazio")
+    outra = ValueError("outra")
+
+    assert causa_original(sem_nada) is sem_nada
+    assert causa_original(outra) is outra
+
+
+def test_causa_original_nao_entra_em_laco_na_cadeia_circular():
+    a, b = _parcial("a"), _parcial("b")
+    a.__cause__, b.__cause__ = b, a
+
+    assert causa_original(a) in {a, b}

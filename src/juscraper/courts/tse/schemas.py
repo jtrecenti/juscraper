@@ -22,17 +22,7 @@ def _dica_do_codigo_solto(valor: object) -> str:
 
 
 class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
-    """Assinatura pública de :meth:`~juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores`.
-
-    ``codigos_decisao`` é qualquer coleção de códigos (lista, coluna de
-    DataFrame), guardada como lista. Os itens não são conferidos aqui: o
-    código inválido, como a célula vazia, vira linha ``entrada_invalida`` no
-    retorno, sem erro. Um código solto (texto, bytes ou número), a
-    tabela inteira ou um dicionário (que se percorreriam pelos nomes das
-    colunas ou pelas chaves) e outro valor que não é coleção levantam
-    ``TypeError``. O método
-    valida a entrada por este schema antes do primeiro pedido.
-    """
+    """Filtros de :meth:`TSEScraper.baixar_inteiros_teores`."""
 
     # Fora da busca da pasta de retomada: os códigos entram nela pela impressão das linhas da tabela.
     codigos_decisao: Annotated[
@@ -53,13 +43,7 @@ class InputBaixarInteirosTeoresTSE(DiretorioMixin, RetomadaMixin):
 
 
 class OutputBaixarInteirosTeoresTSE(BaseModel):
-    """Colunas de :meth:`~juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores`, uma linha por código.
-
-    ``codigo_decisao`` sai como veio na entrada (inteiro, texto, ``float``
-    inteiro de coluna lida de CSV, ou ``None``/``NaN`` da célula vazia, que sai
-    ``entrada_invalida``); ``caminho_inteiro_teor`` é ``None`` na falha, e
-    ``motivo_falha`` é ``None`` no sucesso.
-    """
+    """Colunas de :meth:`TSEScraper.baixar_inteiros_teores`."""
 
     codigo_decisao: Any
     caminho_inteiro_teor: str | None = None

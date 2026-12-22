@@ -9,14 +9,12 @@ from __future__ import annotations
 
 import copy
 import datetime
-import json
 from typing import Any
 
 import pandas as pd
 import pytest
 import requests
 import responses
-from responses.matchers import query_param_matcher, urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, InvalidJSONResponseError
@@ -25,43 +23,11 @@ from juscraper.courts.stm.listar_sessoes_parse import COLUNAS as COLUNAS_SESSOES
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.pautas_parse import COLUNAS as COLUNAS_PAUTAS
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
-from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES, build_pauta_data, build_sessoes_data
+from juscraper.courts.stm.sessoes_download import build_pauta_data
 from tests._helpers import corpo_form_enviado, load_sample
+from tests.stm._sessoes_contract import OUTRA_SESSAO, SESSAO_GRANDE, _add_pauta, _add_sessoes, _form, _json
 
-SESSAO_GRANDE = "721758561837668016358601900343"
-OUTRA_SESSAO = "721701701302627142916357521426"
-
-
-def _json(caminho: str) -> dict[str, Any]:
-    pagina: dict[str, Any] = json.loads(load_sample("stm", caminho))
-    return pagina
-
-
-def _form(dados: dict[str, Any]) -> dict[str, str]:
-    return {chave: str(valor) for chave, valor in dados.items()}
-
-
-def _add(acao: str, dados: dict[str, Any], corpo: dict | str | Exception) -> None:
-    """Registra a resposta do eproc ao formulário ``dados`` da ``acao``."""
-    responses.add(
-        responses.POST,
-        EPROC_URL,
-        body=corpo if isinstance(corpo, (str, Exception)) else json.dumps(corpo),
-        content_type="application/json" if isinstance(corpo, dict) else "application/xml; charset=iso-8859-1",
-        # O matcher do ``responses`` lê o corpo sem os campos vazios; ``_forms`` os confere.
-        match=[
-            query_param_matcher({"acao": acao}),
-            urlencoded_params_matcher({chave: valor for chave, valor in _form(dados).items() if valor}),
-        ],
-    )
-
-
-def _add_sessoes(pagina: int, corpo: dict | str | Exception, inicio: str | None = None, fim: str | None = None) -> None:
-    _add(ACAO_SESSOES, build_sessoes_data(pagina, inicio, fim), corpo)
-
-
-def _add_pauta(id_sessao: str, inicio: int, corpo: dict | str | Exception) -> None:
-    _add(ACAO_PAUTA, build_pauta_data(id_sessao, inicio), corpo)
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
 
 def _forms() -> list[dict[str, str]]:
@@ -72,16 +38,11 @@ def _stm(sleep_time: float = 0):
     return jus.scraper("stm", sleep_time=sleep_time)
 
 
-@pytest.fixture(autouse=True)
-def sem_espera(mocker):
-    return mocker.patch("time.sleep")
-
-
 # --- listar_sessoes ---------------------------------------------------------------------------------------
 
 
 @responses.activate
-def test_listar_sessoes_pede_as_paginas_pelo_start_e_le_o_total(sem_espera):
+def test_listar_sessoes_pede_as_paginas_pelo_start_e_le_o_total(pausas):
     """``recordsTotal`` 304 dá 4 páginas de 100; as pedidas saem com ``start`` 0 e 300, nesta ordem."""
     _add_sessoes(1, _json("sessoes/todas_pagina_01.json"))
     _add_sessoes(4, _json("sessoes/todas_pagina_04.json"))
@@ -92,7 +53,7 @@ def test_listar_sessoes_pede_as_paginas_pelo_start_e_le_o_total(sem_espera):
         ("0", "100", "", ""), ("300", "100", "", ""),
     ]
     assert all(call.request.headers["X-Requested-With"] == "XMLHttpRequest" for call in responses.calls)
-    assert sem_espera.call_args_list == [((2,),)]
+    assert pausas == [2]
     assert list(df.columns) == COLUNAS_SESSOES
     assert len(df) == 104
     assert df["id_sessao"].is_unique

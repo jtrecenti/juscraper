@@ -1,16 +1,9 @@
-"""Pydantic schemas for TJRS scraper endpoints.
-
-Wired em :mod:`juscraper.courts.tjrs.client` desde o lote L3 do #165 —
-:meth:`TJRSScraper.cjsg_download` valida kwargs via :class:`InputCJSGTJRS`
-com ``extra="forbid"`` herdado de :class:`SearchBase`.
-:meth:`TJRSScraper.cjsg` repassa ``**kwargs`` para ``cjsg_download``,
-ficando coberto transitivamente.
-"""
+"""Schemas do ``cjsg`` do TJRS."""
 from __future__ import annotations
 
 from typing import ClassVar, Literal
 
-from pydantic import ValidationInfo, field_validator
+from pydantic import Field, ValidationInfo, field_validator
 
 from ...schemas import (
     DataJulgamentoMixin,
@@ -33,14 +26,7 @@ _COLUNA_DO_CODIGO = {
 
 
 class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
-    """Accepted input for TJRS ``cjsg`` / ``cjsg_download``.
-
-    Endpoint GSA (Google Search Appliance) com paginacao por offset.
-    Os kwargs que sobram caem aqui e sao rejeitados por ``extra="forbid"`` herdado de :class:`SearchBase`.
-    Filtros de data herdados dos mixins. O parametro ``session`` foi
-    removido da API publica em #246; quem precisar customizar deve mutar
-    ``scraper.session`` apos ``__init__`` (dependencia de runtime, nao da API).
-    """
+    """Filtros de :meth:`TJRSScraper.cjsg`."""
 
     #: Explícito: o portal valida as datas com ``parseDate("d/m/yy")`` e as
     #: envia sem conversão; em ISO, a busca volta vazia (#496).
@@ -49,12 +35,24 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
     #: Códigos do portal, não nomes: o backend monta ``cod_classe_cnj:<valor>``,
     #: ``cod_assunto_cnj``, ``cod_org_julg`` e ``cod_relator``/``cod_redator``.
     #: Com um nome, o Solr recusa a consulta e a busca volta vazia, sem erro.
-    classe: int | str | None = None
-    assunto: int | str | None = None
-    orgao_julgador: int | str | None = None
-    relator: int | str | None = None
+    classe: int | str | None = Field(
+        default=None,
+        description=(
+            "Código do portal, como na coluna ``cod_classe_cnj``; ``460`` é Recurso Inominado. Um nome levanta erro."
+        ),
+    )
+    assunto: int | str | None = Field(default=None, description="Código do portal, como na coluna ``cod_assunto_cnj``.")
+    orgao_julgador: int | str | None = Field(
+        default=None, description="Código do portal, como na coluna ``cod_org_julg``."
+    )
+    relator: int | str | None = Field(
+        default=None,
+        description="Código do portal, como na coluna ``cod_relator``; casa com o relator ou com o redator do acórdão.",
+    )
     tipo_processo: str | None = None
-    secao: Literal["civel", "crime"] | None = None
+    secao: Literal["civel", "crime"] | None = Field(
+        default=None, description="Caixa e acento não importam (``Cível`` vale); sem valor, as duas."
+    )
 
     @field_validator("classe", "assunto", "orgao_julgador", "relator", mode="before")
     @classmethod
@@ -74,7 +72,7 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
                 )
         return valor
 
-    @field_validator("secao", mode="before")
+    @field_validator("secao", mode="before", json_schema_input_type=str | None)
     @classmethod
     def _normalizar_secao(cls, valor: object) -> object:
         # Caixa, acento ("cível") e espaços não mudam a seção; ``""`` é sem filtro.
@@ -87,13 +85,7 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
 
 
 class OutputCJSGTJRS(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJRSScraper.cjsg`.
-
-    Reflete ``tjrs.parse.cjsg_parse_manager`` apos renomeacao canonica
-    (``classe_cnj`` -> ``classe``, ``assunto_cnj`` -> ``assunto``). O
-    backend GSA (Google Search Appliance) retorna muitos campos auxiliares
-    (``cod_*``) que chegam via ``extra='allow'``.
-    """
+    """Colunas de :meth:`TJRSScraper.cjsg`; os ``cod_*`` são os códigos que os filtros recebem."""
 
     classe: str | None = None
     assunto: str | None = None

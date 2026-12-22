@@ -1,4 +1,5 @@
 """Testes do parser e do DataFrame público do TJMT."""
+import json
 from datetime import date
 
 import pandas as pd
@@ -6,6 +7,7 @@ import pytest
 
 from juscraper.courts.tjmt.client import TJMTScraper
 from juscraper.courts.tjmt.parse import CJSG_COLUMNS, cjsg_parse
+from tests._helpers import load_sample
 
 
 def _resultado(tipo: str, *, nulo: bool = False) -> dict:
@@ -102,6 +104,36 @@ def test_cjsg_converte_datas_com_fusos_mistos_sem_alterar_o_dia_civil(mocker):
     assert dataframe["data_publicacao"].tolist()[:2] == [date(2024, 1, 3), date(2024, 1, 5)]
     assert pd.isna(dataframe["data_julgamento"].loc[2])
     assert pd.isna(dataframe.loc[2, "data_publicacao"])
+
+
+@pytest.mark.parametrize(
+    ("amostra", "julgamento", "publicacao"),
+    [
+        ("results_normal_page_01.json", date(2017, 7, 19), date(2017, 7, 24)),
+        ("janela_publicacao.json", date(2025, 3, 10), date(2025, 3, 13)),
+    ],
+)
+def test_cjsg_parse_preserva_datas_dos_formatos_do_portal(amostra, julgamento, publicacao):
+    pagina = json.loads(load_sample("tjmt", f"cjsg/{amostra}"))
+    tabela = TJMTScraper().cjsg_parse([pagina])
+
+    assert tabela.loc[0, "data_julgamento"] == julgamento
+    assert tabela.loc[0, "data_publicacao"] == publicacao
+
+
+def test_cjsg_parse_valida_o_timestamp_inteiro_e_aceita_outros_formatos():
+    primeiro = _resultado("Acordao")
+    primeiro["dataJulgamento"] = "2024-02-30T00:00:00"
+    primeiro["dataPublicacao"] = "2024-02-29T25:00:00-03:00"
+    segundo = _resultado("Acordao")
+    segundo["dataJulgamento"] = "2024/02/29"
+    segundo["dataPublicacao"] = "2024-03-01T00:01:00.1234567+02:00"
+
+    tabela = TJMTScraper().cjsg_parse([_pagina(primeiro, segundo)])
+
+    assert tabela.loc[0, ["data_julgamento", "data_publicacao"]].isna().all()
+    assert tabela.loc[1, "data_julgamento"] == date(2024, 2, 29)
+    assert tabela.loc[1, "data_publicacao"] == date(2024, 3, 1)
 
 
 def test_cjsg_publico_processa_decisao_monocratica(mocker):

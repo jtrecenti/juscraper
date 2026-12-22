@@ -1,10 +1,11 @@
-"""Downloads raw files from the TJRS jurisprudence search."""
+"""Baixa a pesquisa de jurisprudência do TJRS, na busca AJAX sobre Solr."""
 from urllib.parse import urlencode
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
 from .schemas import InputCJSGTJRS
 
@@ -31,17 +32,13 @@ _RESPOSTA = RespostaJson(("response", "numFound"), ("response", "docs"), "cod_em
 
 
 def build_cjsg_inner_payload(inp: InputCJSGTJRS, pagina_1based: int) -> dict:
-    """Build the inner Solr params sent to the TJRS jurisprudence AJAX endpoint.
+    """Os parâmetros do Solr que vão em ``parametros`` da busca AJAX.
 
-    Shared between the scraper and the offline capture script so both stay
-    in sync with the API contract (including the 1-based ``pagina_atual``).
-    Filtro ausente vai com o valor de "sem filtro" do formulário: ``"-1"``
-    nos seletores e ``""`` nas datas.
+    Serve também ao script de captura. O filtro ausente vai com o valor "sem
+    filtro" do formulário: ``"-1"`` nos seletores e ``""`` nas datas.
 
     Args:
-        inp: Entrada validada da busca: ``pesquisa`` vai em
-            ``q_palavra_chave``, e as datas já no ``BACKEND_DATE_FORMAT`` do
-            schema (``DD/MM/AAAA``).
+        inp: Entrada validada da busca, com as datas já em ``DD/MM/AAAA``.
         pagina_1based: Página pedida (``pagina_atual``).
     """
     payload = {
@@ -95,32 +92,22 @@ def cjsg_download_manager(
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
-    """Downloads raw files from the TJRS jurisprudence search (multiple pages).
-
-    Returns a list of raw files (JSON).
+    """Baixa as páginas pedidas, uma resposta JSON por página.
 
     Args:
-        inp: Entrada validada da busca: termo, filtros (montados por
-            :func:`build_cjsg_inner_payload`) e ``paginas`` (1-based; ``None``
-            baixa todas as páginas).
-        request_fn: HTTP callable that handles retry + raise_for_status — em
-            uso normal e ``TJRSScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), centralizando backoff exponencial
-            para 429/5xx. Recebe ``perfil=PERFIL_CJSG`` em toda requisição.
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
+        inp: Entrada validada da busca, com as páginas pedidas.
+        request_fn: Função HTTP com retentativa e ``raise_for_status``; recebe
+            ``perfil=PERFIL_CJSG``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
 
     Raises:
         TJRSBuscaError: Erro do Solr na primeira página pedida.
-        PaginaInesperadaError: Quando a primeira página pedida não traz
-            ``response.numFound``, ou quando a primeira página dentro do total
-            vem sem a lista ``response.docs`` ou sem ementa.
-        ColetaParcialError: Falha numa página seguinte (erro do Solr, rede
-            depois das tentativas, página sem ementa ou com as ementas de
-            outra); ``.resultado`` traz as páginas anteriores, já lidas, em
-            DataFrame.
+        PaginaInesperadaError: Primeira página sem ``response.numFound``, ou sem
+            ``response.docs`` ou ementa dentro do total.
+        ColetaParcialError: Falha numa página seguinte; ``.resultado`` traz as
+            anteriores.
     """
     def _fetch_page(pagina_1based: int) -> dict:
         payload = build_cjsg_inner_payload(inp, pagina_1based)
@@ -142,10 +129,12 @@ def cjsg_download_manager(
         inp.paginas_normalizadas,
         _fetch_page,
         _contagem,
-        tribunal="TJRS",
-        sleep_time=sleep_time,
-        ler_parcial=cjsg_parse_manager,
-        itens_da_pagina=_RESPOSTA.itens_da_pagina,
-        itens="ementas",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJRS",
+            sleep_time=sleep_time,
+            ler_parcial=cjsg_parse_manager,
+            itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            itens="ementas",
+            retomada=retomada,
+        ),
     )

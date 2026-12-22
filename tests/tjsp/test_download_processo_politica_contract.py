@@ -1,8 +1,7 @@
 """Mesma política de falhas e novas tentativas no download ``cpopg`` e ``cposg`` do TJSP.
 
-Guarda da definição de pronto em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas
-por linha e coleta parcial** > **Download cpopg e cposg do TJSP**: cada caso
-roda nos dois graus, e uma diferença entre eles reprova aqui.
+Guarda da política única do download de processo do eSAJ: cada caso roda nos dois graus, e uma
+diferença entre eles reprova aqui.
 """
 import json
 from collections.abc import Callable
@@ -15,9 +14,11 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.courts.tjsp._falhas import ARQUIVO_FALHAS
+from juscraper.courts._esaj.falhas_processo import ARQUIVO_FALHAS
 from tests._helpers import chamadas_para, load_sample_bytes
-from tests.tjsp.test_cposg_contract import CNJ, _registrar_busca, _registrar_movimentacoes
+from tests.tjsp._cposg_contract import CNJ, _registrar_busca, _registrar_movimentacoes
+
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
 ESAJ = "https://esaj.tjsp.jus.br"
 _HTML = "text/html; charset=utf-8"
@@ -51,7 +52,7 @@ class Grau(NamedTuple):
 GRAUS = [
     Grau(
         "cpopg", _registrar_cpopg, "cpopg/search_mensagem_de_erro.html",
-        "juscraper.courts.tjsp.cpopg_download._completar_documento",
+        "juscraper.courts._esaj.cpopg_download._completar_documento",
     ),
     Grau(
         "cposg", _registrar_cposg, "cposg/show.html",
@@ -84,11 +85,6 @@ def _baixar(grau: Grau, tmp_path: Path, ids: str | list[str] = CNJ) -> dict[str,
     return falhas
 
 
-@pytest.fixture(autouse=True)
-def pausa(mocker):
-    return mocker.patch("time.sleep")
-
-
 # (resposta da busca, motivo quando a falha persiste).
 FALHAS_PASSAGEIRAS = pytest.mark.parametrize(
     ("resposta", "motivo"),
@@ -115,7 +111,7 @@ def test_falha_passageira_refaz_a_busca(grau, tmp_path, resposta, motivo):  # no
 
 @FALHAS_PASSAGEIRAS
 @responses.activate
-def test_falha_passageira_persistente_esgota_cinco_tentativas(grau, tmp_path, pausa, resposta, motivo):
+def test_falha_passageira_persistente_esgota_cinco_tentativas(grau, tmp_path, pausas, resposta, motivo):
     """Cinco buscas, com ``sleep_time`` entre elas, e o motivo do último erro."""
     _falhar_busca(grau, 5, **resposta)
 
@@ -124,8 +120,8 @@ def test_falha_passageira_persistente_esgota_cinco_tentativas(grau, tmp_path, pa
 
     assert falhas == {CNJ: motivo}
     assert len(chamadas_para("search.do")) == 5
-    # Quatro esperas entre as tentativas, mais a pausa de cada grau antes ou depois do processo.
-    assert [c.args for c in pausa.call_args_list] == [(SLEEP_TIME,)] * 5
+    # Só as quatro esperas entre as tentativas: um processo só não espera antes nem depois de si.
+    assert pausas == [SLEEP_TIME] * 4
     assert not _arquivos(grau, tmp_path)
 
 
@@ -182,7 +178,7 @@ def test_pagina_de_erro_persistente_sai_resposta_inesperada_com_a_mensagem(grau,
 
 
 @responses.activate
-def test_bloqueio_por_consultas_simultaneas_recua_e_sai_limite_de_requisicoes(grau, tmp_path, pausa):
+def test_bloqueio_por_consultas_simultaneas_recua_e_sai_limite_de_requisicoes(grau, tmp_path, pausas):
     """O aviso de consultas simultâneas recua 1, 2, 4 e 8 s nos dois graus e sai ``limite_de_requisicoes``.
 
     Antes, o cposg não reconhecia o aviso, e o cpopg o registrava como ``resposta_inesperada``.
@@ -195,26 +191,28 @@ def test_bloqueio_por_consultas_simultaneas_recua_e_sai_limite_de_requisicoes(gr
 
     assert falhas == {CNJ: "limite_de_requisicoes"}
     assert len(chamadas_para("search.do")) == 5
-    assert [c.args[0] for c in pausa.call_args_list if c.args[0] != SLEEP_TIME] == [1, 2, 4, 8]
+    assert [p for p in pausas if p != SLEEP_TIME] == [1, 2, 4, 8]
 
 
 @pytest.mark.parametrize("erro", [AttributeError("atributo"), KeyError("chave"), TypeError("tipo")])
 @responses.activate
-def test_erro_do_raspador_propaga_depois_de_registrar_as_falhas(grau, tmp_path, mocker, erro):
-    """Erro de programação encerra o lote nos dois graus, sem nova busca, e as falhas anteriores ficam no registro.
+def test_erro_do_raspador_vira_resposta_inesperada_e_o_lote_segue(grau, tmp_path, mocker, erro):
+    """Erro do raspador é falha da linha nos dois graus (matriz de falhas de ``core/failures.py``).
 
-    Antes, o ``AttributeError`` virava ``resposta_inesperada`` e o ``KeyError``
-    e o ``TypeError`` encerravam o lote sem gravar as falhas dos CNJs já tentados.
+    Antes, o ``AttributeError``, o ``KeyError`` e o ``TypeError`` encerravam o
+    lote; agora o CNJ sai ``resposta_inesperada`` no registro, sem nova busca,
+    e o lote chega ao id seguinte.
     """
     grau.registrar()
     mocker.patch(grau.alvo_do_erro, side_effect=erro)
 
-    with pytest.raises(type(erro)):
-        _baixar(grau, tmp_path, ["123", CNJ, "456"])
+    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
+        falhas = _baixar(grau, tmp_path, ["123", CNJ, "456"])
 
     assert len(chamadas_para("search.do")) == 1
+    assert falhas == {"123": "entrada_invalida", CNJ: "resposta_inesperada", "456": "entrada_invalida"}
     registro = json.loads((tmp_path / grau.nome / ARQUIVO_FALHAS).read_text(encoding="utf-8"))
-    assert registro == {"123": "entrada_invalida"}
+    assert registro == falhas
 
 
 @responses.activate

@@ -130,36 +130,27 @@ def test_cpopg_download_e_parse_igualam_o_cpopg() -> None:
     assert "motivo_falha" not in df.columns
     assert df.iloc[0]["processo"] == "1008828-35.2021.4.01.3502"
 
-    # O alias deprecado ``htmls`` avisa e devolve o mesmo DataFrame.
-    with pytest.warns(DeprecationWarning, match="htmls"):
-        pd.testing.assert_frame_equal(scraper.cpopg_parse(htmls=brutos, id_cnj_list=[CNJ_NORMAL]), df)
+    pd.testing.assert_frame_equal(scraper.cpopg_parse(brutos=brutos, id_cnj_list=[CNJ_NORMAL]), df)
 
 
-def test_cpopg_parse_recusa_html_do_portal_antigo() -> None:
-    """O HTML que o ``cpopg_download`` devolvia antes levanta ``TypeError``; ``htmls`` é alias deprecado."""
-    scraper = jus.scraper("trf1")
-    with pytest.warns(DeprecationWarning, match="htmls"), pytest.raises(TypeError, match="não o HTML"):
-        scraper.cpopg_parse(htmls=["<html></html>"], id_cnj_list=[CNJ_NORMAL])
-
-
-def test_cpopg_parse_recusa_kwarg_desconhecido_alias_com_canonico_e_entrada_ausente() -> None:
-    """Fora do alias ``htmls``, ``cpopg_parse`` não aceita outro nome nem fica sem ``brutos``/``id_cnj_list``."""
-    scraper = jus.scraper("trf1")
-    with pytest.raises(TypeError, match=r"^TRF1Scraper\.cpopg_parse got unexpected keyword argument\(s\): 'outro'$"):
-        scraper.cpopg_parse([None], [CNJ_NORMAL], outro=1)
-    with pytest.raises(ValueError, match="'brutos' e 'htmls'"):
-        scraper.cpopg_parse([None], [CNJ_NORMAL], htmls=[None])
+def test_cpopg_parse_recusa_entradas_do_portal_antigo_e_exige_brutos_e_cnjs() -> None:
+    parse: Any = jus.scraper("trf1").cpopg_parse  # os usos removidos também não passam no mypy
+    with pytest.raises(TypeError, match="não o HTML"):
+        parse(brutos=["<html></html>"], id_cnj_list=[CNJ_NORMAL])
+    with pytest.raises(TypeError, match="htmls"):
+        parse(htmls=[None], id_cnj_list=[CNJ_NORMAL])
+    with pytest.raises(TypeError, match="htmls"):
+        parse([None], [CNJ_NORMAL], htmls=[None])
+    with pytest.raises(TypeError, match="brutos"):
+        parse(id_cnj_list=[CNJ_NORMAL])
     with pytest.raises(TypeError, match="exige id_cnj_list"):
-        scraper.cpopg_parse([None])
+        parse([None])
 
 
-def test_max_renovacoes_falhas_seguidas_e_aceito_sem_efeito_com_aviso() -> None:
-    """O parâmetro do portal JSF (renovação da sessão) é ignorado com ``DeprecationWarning``, sem ``TypeError``."""
-    with pytest.warns(DeprecationWarning, match=r"max_renovacoes_falhas_seguidas não tem efeito .* sai na 0\.8\.0"):
-        scraper = jus.scraper("trf1", max_renovacoes_falhas_seguidas=3)
-    assert not hasattr(scraper, "max_renovacoes_falhas_seguidas")
-    # Era o 4º parâmetro posicional do construtor da família ``_trf``.
-    with pytest.warns(DeprecationWarning, match="max_renovacoes_falhas_seguidas"):
+def test_recusa_limite_de_renovacoes_do_portal_antigo() -> None:
+    with pytest.raises(TypeError, match="max_renovacoes_falhas_seguidas"):
+        jus.scraper("trf1", max_renovacoes_falhas_seguidas=3)
+    with pytest.raises(TypeError, match="positional argument"):
         jus.scraper("trf1", 0, None, 1.0, 3)
 
 
@@ -205,11 +196,12 @@ def test_cpopg_download_pecas_grava_pdf(tmp_path) -> None:
 
 
 @responses.activate
-def test_cpopg_erro_ao_gravar_peca_encerra_as_pecas_do_processo_e_o_lote_segue(tmp_path, mocker) -> None:
-    """Disco cheio na 2ª peça do 1º CNJ: ele sai com detalhe, a 1ª peça e o motivo; o 2º CNJ sai completo.
+def test_cpopg_erro_ao_gravar_peca_encerra_o_lote(tmp_path, mocker) -> None:
+    """Disco cheio na 2ª peça do 1º CNJ: ele sai com detalhe, a 1ª peça e o motivo.
 
-    A gravação que falha no meio não deixa arquivo truncado nem apaga a cópia
-    de uma coleta anterior.
+    O erro de gravação encerra o lote (matriz de falhas de ``core/failures.py``):
+    o 2º CNJ sai com o mesmo motivo, sem pedido. A gravação que falha no meio
+    não deixa arquivo truncado nem apaga a cópia de uma coleta anterior.
     """
     _registrar("paginado")
     _registrar("normal")
@@ -246,14 +238,13 @@ def test_cpopg_erro_ao_gravar_peca_encerra_as_pecas_do_processo_e_o_lote_segue(t
     assert paginado["pecas_falhas"] == [{"id": i, "motivo_falha": "erro_de_gravacao"} for i in ids[1:]]
     assert anterior.read_bytes() == b"coleta anterior"
     assert not list((tmp_path / CNJ_PAGINADO).glob("*.tmp"))
-    assert normal["motivo_falha"] is None
-    assert len(normal["pecas"]) == len(ids_normal)
+    _sem_pedido_pelo_erro_de_gravacao(normal)
     assert not any(i in url for i in ids[2:] for url in urls_enviadas())
 
 
 @responses.activate
-def test_cpopg_pasta_do_processo_que_nao_pode_ser_criada_encerra_as_pecas_e_o_lote_segue(tmp_path) -> None:
-    """Sem como criar ``<diretorio>/<cnj>``, as peças daquele processo param, e o lote segue com o DataFrame."""
+def test_cpopg_pasta_do_processo_que_nao_pode_ser_criada_encerra_o_lote(tmp_path) -> None:
+    """Sem como criar ``<diretorio>/<cnj>``, as peças daquele processo param, e o lote para ali."""
     _registrar("paginado")
     _registrar("normal")
     pdf = load_sample_bytes("trf1", "cpopg_pecas/documento.pdf")
@@ -279,5 +270,12 @@ def test_cpopg_pasta_do_processo_que_nao_pode_ser_criada_encerra_as_pecas_e_o_lo
     assert paginado["motivo_falha"] == "erro_de_gravacao"
     assert paginado["pecas"] == []
     assert paginado["pecas_falhas"] == [{"id": i, "motivo_falha": "erro_de_gravacao"} for i in ids]
-    assert normal["motivo_falha"] is None
-    assert len(normal["pecas"]) == len(ids_normal)
+    _sem_pedido_pelo_erro_de_gravacao(normal)
+
+
+def _sem_pedido_pelo_erro_de_gravacao(linha: pd.Series) -> None:
+    """O processo depois do erro de gravação não é pedido: sai sem dados, com o motivo."""
+    assert linha["processo"] is None
+    assert linha["motivo_falha"] == "erro_de_gravacao"
+    assert linha["pecas"] == []
+    assert not any(linha["id_cnj"] in url.replace("-", "").replace(".", "") for url in urls_enviadas())

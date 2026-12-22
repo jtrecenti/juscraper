@@ -6,7 +6,7 @@ validator copiado nao chega ao outro. Foi o que aconteceu com
 ``numero_recurso`` no ``cjsg`` eSAJ (#782) e com os pares ``listar``/``contar``
 do DataJud e do PDPJ.
 
-Regra (resumida em CONTRIBUTING.md > **Schemas pydantic**):
+Regra:
 
 - A familia de um schema e o pacote dele (``courts.tjes``) e, se o modulo de
   schemas importa de uma familia compartilhada (``courts._esaj``,

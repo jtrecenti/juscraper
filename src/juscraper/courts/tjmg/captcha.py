@@ -130,14 +130,18 @@ def repetir_revalidando(
 ) -> T:
     """Chama ``baixar`` e, a cada HTTP 401 (sessão sem captcha validado), revalida e repete.
 
-    Outro erro HTTP, e o 401 depois de ``max_revalidacoes`` revalidações,
-    propagam como vieram; o erro de ``revalidar`` também.
+    Outro erro HTTP propaga como veio, e o erro de ``revalidar`` também. O
+    401 depois de ``max_revalidacoes`` revalidações sobe como veio: é a
+    sessão do captcha, e não uma credencial de quem usa, e a matriz de falhas
+    o trata como falha da página ou do número (``http_401``).
     """
     for tentativa in range(max_revalidacoes + 1):
         try:
             return baixar()
         except requests.HTTPError as exc:
-            if not e_status(exc, STATUS_SESSAO_EXPIRADA) or tentativa == max_revalidacoes:
+            if not e_status(exc, STATUS_SESSAO_EXPIRADA):
+                raise
+            if tentativa == max_revalidacoes:
                 raise
             logger.info("TJMG: sessao do captcha expirou (HTTP 401); revalidando.")
             revalidar()

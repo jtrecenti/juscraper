@@ -14,9 +14,9 @@ tirada a docstring, é só ``raise NotImplementedError(...)``: os tribunais o
 mantêm para a assinatura uniforme, mas ele não faz consulta nenhuma.
 
 As tabelas ficam entre os marcadores ``INICIO`` e ``FIM`` de cada arquivo em
-``ARQUIVOS``, com títulos na língua do arquivo: o README é em português e
-``docs/`` é em inglês. O texto em volta, como a nota sobre o CAPTCHA do TJAP, continua
-editado à mão. ``tests/test_tabela_cobertura.py`` roda o modo ``--check``.
+``ARQUIVOS``, que também dá os títulos, na língua de cada arquivo. O texto em
+volta, como os avisos dos portais bloqueados, continua editado à mão.
+``tests/test_tabela_cobertura.py`` roda o modo ``--check``.
 """
 
 from __future__ import annotations
@@ -40,7 +40,9 @@ ARQUIVOS: dict[Path, tuple[str, str, str, str, str]] = {
     RAIZ / "README.md": (
         "Tribunais Disponíveis", "Agregadores Disponíveis", "Tribunal", "Nome", "Funcionalidades Disponíveis",
     ),
-    RAIZ / "docs" / "index.qmd": ("Available courts", "Available aggregators", "Court", "Name", "Available methods"),
+    RAIZ / "docs" / "tribunais.md": (
+        "Tribunais Disponíveis", "Agregadores Disponíveis", "Tribunal", "Nome", "Funcionalidades Disponíveis",
+    ),
 }
 # Só as tabelas manuais com o mesmo contrato de métodos e disponibilidade.
 # As demais incluem filtros, notas ou listas parciais e exigem regra própria.
@@ -49,40 +51,41 @@ NOTEBOOKS_MANUAIS = {
     "tjce": RAIZ / "docs" / "notebooks" / "tjce.ipynb",
 }
 _LINHA_METODO = re.compile(r"\|\s*([a-z_]+(?:\s*/\s*[a-z_]+)*)\s*\|\s*(Yes|No)\s*\|")
-# Sem prosa no marcador: ele fica igual no README, em português, e em ``docs/``, em inglês.
+# Sem prosa no marcador: ele fica igual nos dois arquivos, qualquer que seja a língua de cada um.
 INICIO = "<!-- tabela-cobertura:inicio | scripts/tabela_cobertura.py -->"
 FIM = "<!-- tabela-cobertura:fim -->"
 
 # Os quatro endpoints dos tribunais saem nesta ordem; os demais, em ordem alfabética depois deles.
 ORDEM_CANONICA = ("cpopg", "cposg", "cjsg", "cjpg")
 
-# Métodos públicos que não são consulta: configuração, autenticação e as
-# listas de valores aceitos nos filtros da família eSAJ e os catálogos do TSE.
-AUXILIARES = frozenset(
+# Métodos públicos que não são consulta, pelo nome, que tem o mesmo papel em toda a
+# biblioteca. São a lista única: a tabela de cobertura, a guarda de integração
+# (``tests/test_integracao_por_endpoint.py``), o inventário de ``status.toml``
+# (``tests/test_status_documentacao.py``) e o registro de schemas
+# (``tests/schemas/_registro.py``) leem daqui; ``tests/test_tabela_cobertura.py``
+# reprova o nome que nenhum raspador tem mais.
+CONFIGURACAO = frozenset({"set_download_path", "set_method", "set_verbose"})
+AUTENTICACAO = frozenset({"auth", "auth_govbr"})
+# As listas de valores aceitos nos filtros (família eSAJ) e os catálogos do TSE.
+LISTAS_DE_VALORES = frozenset(
     {
-        "auth",
-        "auth_firefox",
-        "auth_govbr",
-        "set_download_path",
-        "set_method",
-        "set_verbose",
         "listar_assuntos",
         "listar_classes",
+        "listar_comarcas",
         "listar_eleicoes",
+        "listar_juizes_prolatores",
         "listar_normas",
         "listar_orgaos",
         "listar_relatores",
         "listar_varas",
     }
 )
+AUXILIARES = CONFIGURACAO | AUTENTICACAO | LISTAS_DE_VALORES
 # ``*_download`` e ``*_parse`` são as etapas separadas de um endpoint que já aparece na linha.
 SUFIXOS_DE_ETAPA = ("_download", "_parse")
 
 # O registro que ``jus.scraper()`` consulta: um raspador fora dele não é público.
 REGISTRO: dict[str, str] = juscraper._SCRAPERS  # noqa: SLF001  # pylint: disable=protected-access
-
-# Marca ao lado do método, explicada em nota fora do bloco gerado.
-MARCAS = {("tjap", "cjsg"): "⚠️"}
 
 # Nome exibido dos agregadores; os tribunais usam a sigla em maiúsculas.
 NOMES_AGREGADORES = {
@@ -192,12 +195,8 @@ def _linhas(raspadores: list[dict[str, object]]) -> list[tuple[str, str]]:
         metodos = raspador["metodos"]
         if not isinstance(metodos, list):
             raise TypeError(f"metodos de {raspador['sigla']} deveria ser lista: {metodos!r}")
-        linhas.append((str(raspador["nome"]), _celula(str(raspador["sigla"]), metodos)))
+        linhas.append((str(raspador["nome"]), ", ".join(metodos)))
     return linhas
-
-
-def _celula(sigla: str, metodos: list[str]) -> str:
-    return ", ".join(f"{metodo} {MARCAS[sigla, metodo]}" if (sigla, metodo) in MARCAS else metodo for metodo in metodos)
 
 
 def bloco(grupos: dict[str, dict[str, list[str]]], titulos: tuple[str, str, str, str, str]) -> str:
@@ -285,13 +284,13 @@ def main(argumentos: list[str] | None = None) -> int:
         if divergentes:
             sys.stderr.write(
                 "Tabela de cobertura desatualizada em: "
-                + ", ".join(map(str, divergentes))
+                + ", ".join(caminho.as_posix() for caminho in divergentes)
                 + ". Rode `uv run python scripts/tabela_cobertura.py`.\n"
             )
         if notebooks:
             sys.stderr.write(
                 "Tabela manual de notebook divergente em: "
-                + ", ".join(str(caminho.relative_to(RAIZ)) for caminho in notebooks)
+                + ", ".join(caminho.relative_to(RAIZ).as_posix() for caminho in notebooks)
                 + ". Corrija só as linhas dos métodos afetados.\n"
             )
         if divergentes or notebooks:

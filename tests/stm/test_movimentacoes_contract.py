@@ -24,25 +24,12 @@ from juscraper.courts.stm.lote import PAUSA_ANTES_DA_SEGUNDA_RODADA
 from juscraper.courts.stm.movimentacoes_download import MODAL_URL
 from juscraper.courts.stm.movimentacoes_parse import COLUNAS, movimentacoes_parse_manager
 from tests._helpers import load_sample, load_sample_bytes, params_enviados
+from tests.stm._movimentacoes_contract import COM_DOCUMENTO, COMPLEMENTO_E_DOCUMENTO, _add
 
-COM_DOCUMENTO = "a7fc40acdc77117f9b4b94aad657d928"
-COMPLEMENTO_E_DOCUMENTO = "6311bbae5cc48a9c47d54d1cd860e405"
 SINAIS_SOLTOS = "d8927820fa9da84109420f51ae00df41"
 VAZIO = "711353f21c4f5720aa2e6e192358e9e8"
 MOJIBAKE = "4f10fc44959c2538eb047cd5e78f085a"
 CONTROLES_C1 = "97c7a02d8f659688f60d4955e9b12f8d"
-
-
-def _add(id_processo: str, sample: str | None = None, *, body: str | bytes | None = None, status: int = 200) -> None:
-    """Registra a resposta do modal para ``id_processo``; registrada duas vezes, sai na ordem."""
-    responses.add(
-        responses.GET,
-        MODAL_URL,
-        body=load_sample("stm", f"movimentacoes/{sample}") if sample is not None else (body or ""),
-        status=status,
-        content_type="text/html; charset=UTF-8",
-        match=[query_param_matcher(build_modal_params("feitos", id_processo, "movimentacoes"))],
-    )
 
 
 def _pedidos() -> list[str]:

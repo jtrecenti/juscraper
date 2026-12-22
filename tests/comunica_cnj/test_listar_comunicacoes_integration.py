@@ -1,7 +1,8 @@
 """Integração do ``listar_comunicacoes`` contra a API pública do ComunicaCNJ.
 
-Três requisições: as páginas 1 e 2 de um termo num dia só, com 5 itens por
-página, e a busca pelo número do processo da primeira comunicação. O dia é
+As páginas 1 e 2 de um termo num dia só, com 5 itens por página, a busca
+pelo número do processo da primeira comunicação e cada limite de data
+sozinho (a API aceita um sem o outro). O dia é
 fixo e passado, para a contagem não depender da data em que o teste roda.
 Rodar com ``uv run pytest tests/comunica_cnj -m integration``.
 """
@@ -48,3 +49,19 @@ def test_filtro_por_numero_do_processo(scraper: ComunicaCNJScraper, tutela_no_di
 
     assert len(df) > 0
     assert (df["numero_processo"] == numero).all()
+
+
+def test_so_o_limite_superior_e_respeitado(scraper: ComunicaCNJScraper):
+    """Só ``data_disponibilizacao_fim``: se a API o ignorasse, a página 1 traria comunicações recentes."""
+    df = scraper.listar_comunicacoes("embargos infringentes", paginas=1, data_disponibilizacao_fim=DIA)
+
+    assert len(df) > 0
+    assert (df["data_disponibilizacao"].astype(str) <= DIA).all()
+
+
+def test_so_o_limite_inferior_e_aceito(scraper: ComunicaCNJScraper):
+    """Só ``data_disponibilizacao_inicio``: a API aceita sem o fim (a página 1 já vem das mais recentes)."""
+    df = scraper.listar_comunicacoes("embargos infringentes", paginas=1, data_disponibilizacao_inicio=DIA)
+
+    assert len(df) > 0
+    assert (df["data_disponibilizacao"].astype(str) >= DIA).all()

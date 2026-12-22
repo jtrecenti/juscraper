@@ -7,7 +7,6 @@ redireciona (302) para a pasta gravada em
 ``parametros`` dela.
 """
 
-import json
 from pathlib import Path
 from urllib.parse import parse_qsl, urlsplit
 
@@ -21,42 +20,15 @@ from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError
 from juscraper.courts._esaj.acordao import EntradaInvalidaError
 from juscraper.courts._esaj.cjpg_parse import _codigos_inteiro_teor, cjpg_parse_single
-from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, parse_parametros_pasta
-from tests._helpers import PDF_FALSO, chamadas_para, load_sample, load_sample_bytes, url_enviada
-
-ESAJ = "https://esaj.tjsp.jus.br"
-CD_PROCESSO, CD_FORO, CD_DOCUMENTO = "3I0006RUY0000", "126", "167379827"
-_PASTA = json.loads(load_sample("tjsp", "documentos/redirecionamentos.json"))[f"sentenca_{CD_DOCUMENTO}"]
+from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
+from tests._helpers import PDF_FALSO, caminho_do_sample, chamadas_para, relogio_do_intervalo, url_enviada
+from tests.tjsp._sentenca_contract import CD_DOCUMENTO, CD_FORO, CD_PROCESSO, ESAJ, _registrar_sentenca
 
 
 def _cjpg():
     """A tabela como ``cjpg()`` a devolve: o embrulho público troca o ausente por ``None``."""
     return _texto_ausente_como_none(
-        cjpg_parse_single(Path(__file__).parent / "samples" / "cjpg" / "results_normal_page_01.html")
-    )
-
-
-def _registrar_sentenca(cd_documento=CD_DOCUMENTO, pdf=PDF_FALSO):
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cjpg/obterArquivo.do",
-        status=302,
-        headers={"Location": _PASTA},
-        match=[query_param_matcher({"cdDocumento": cd_documento}, strict_match=False)],
-    )
-    responses.add(
-        responses.GET,
-        _PASTA.split("?")[0],
-        body=load_sample_bytes("tjsp", f"documentos/pasta_{CD_DOCUMENTO}.html"),
-        content_type="text/html;charset=UTF-8",
-        match=[query_param_matcher(dict(parse_qsl(urlsplit(_PASTA).query, keep_blank_values=True)))],
-    )
-    parametros = parse_parametros_pasta(load_sample("tjsp", f"documentos/pasta_{CD_DOCUMENTO}.html"))
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/pastadigital/getPDF.do",
-        body=pdf,
-        match=[query_param_matcher(dict(parse_qsl(parametros, keep_blank_values=True)))],
+        cjpg_parse_single(caminho_do_sample("tjsp", "cjpg/results_normal_page_01.html"))
     )
 
 
@@ -125,14 +97,13 @@ def test_baixar_sentenca_usa_download_path_sem_diretorio(tmp_path, mocker):
 @responses.activate
 def test_baixar_sentenca_espaca_os_pedidos(tmp_path, mocker):
     """Os dois pedidos da sentença respeitam ``sleep_time``, como os do acórdão."""
-    sleep = mocker.patch("juscraper.core.intervalo.time.sleep")
+    pausas = relogio_do_intervalo(mocker)
     _registrar_sentenca()
     scraper = jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=3)
 
     scraper.baixar_sentenca(CD_PROCESSO, CD_FORO, CD_DOCUMENTO)
 
-    assert sleep.call_count == 1
-    assert 0 < sleep.call_args.args[0] <= 3
+    assert pausas == [3]
 
 
 @responses.activate
@@ -154,6 +125,8 @@ def test_baixar_sentenca_recusa_corpo_sem_pdf(tmp_path, mocker):
         ("cd_documento", (CD_PROCESSO, CD_FORO, "", None)),
         ("cd_documento", (CD_PROCESSO, CD_FORO, float("nan"), None)),
         ("nm_alias", (CD_PROCESSO, CD_FORO, CD_DOCUMENTO, "PG5&x=1")),
+        # O ``bool`` não é código, ainda que ``"True"`` caiba no formato do alias.
+        ("nm_alias", (CD_PROCESSO, CD_FORO, CD_DOCUMENTO, True)),
     ],
 )
 @responses.activate

@@ -23,8 +23,6 @@ from bs4 import BeautifulSoup
 
 from juscraper.aggregators.falcao import parse as falcao_parse
 from juscraper.core.parse_utils import normalizar_texto
-from juscraper.courts.tjap import parse as tjap_parse
-from juscraper.courts.tjgo import parse as tjgo_parse
 from juscraper.courts.tjmg import parse as tjmg_parse
 from juscraper.courts.tjmt import parse as tjmt_parse
 from juscraper.courts.tjrj import parse as tjrj_parse
@@ -117,13 +115,6 @@ def _brutos(paginas: list[str], seletor: str) -> list[str]:
     return [valor.decode_contents() for valor in soup.select(seletor)]
 
 
-def _tjgo() -> list[str]:
-    return _htmls(
-        "tjgo", "cjsg/results_normal_page_01.html", "cjsg/results_normal_page_02.html",
-        "cjsg/results_julgado_em_page_01.html", "cjsg/single_page.html",
-    )
-
-
 def _tjrj() -> list[Any]:
     paginas = _jsons(
         "tjrj", "cjsg/xhr_page_01.json", "cjsg/xhr_page_02.json", "cjsg/xhr_single_page.json",
@@ -156,12 +147,6 @@ CASOS = {
         lambda paginas: list(tjro_parse.cjsg_parse_manager(paginas)["ementa"]),
         lambda paginas: [oraculo(e) for e in _hits(paginas, "ds_modelo_documento")],
         com_paragrafos=5,
-    ),
-    "tjap-cjsg": Caso(
-        lambda: _jsons("tjap", *_JSON_CJSG),
-        lambda paginas: list(tjap_parse.cjsg_parse_manager(paginas)["ementa"]),
-        lambda paginas: [oraculo(i["ementa"]) for p in paginas for i in p["dados"]],
-        com_paragrafos=40,
     ),
     "tjmg-cjsg": Caso(
         lambda: _htmls(
@@ -196,13 +181,6 @@ CASOS = {
             for d in p["DocumentosConsulta"]
         ],
         com_paragrafos=19,
-    ),
-    # Coluna ``texto``: o TJGO não tem ``ementa``. O portal manda o texto numa linha só.
-    "tjgo-cjsg": Caso(
-        _tjgo,
-        lambda paginas: list(tjgo_parse.cjsg_parse(paginas)["texto"]),
-        lambda paginas: [oraculo(t) for t in _brutos(paginas, "div.search-result p.conteudoTexto")],
-        com_paragrafos=0,
     ),
     "falcao-listar_decisoes": Caso(
         lambda: [_falcao()],

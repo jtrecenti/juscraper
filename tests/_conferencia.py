@@ -26,7 +26,7 @@ from typing import Any, cast
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import RespostaJson
-from tests._helpers import load_sample, load_sample_bytes
+from tests._helpers import load_sample, load_sample_bytes, trocar_todas
 
 
 @dataclass(frozen=True)
@@ -65,12 +65,12 @@ class RespostaFalsa:
     status_code = 200
     apparent_encoding = "utf-8"
 
-    def __init__(self, corpo: str | bytes | dict | list) -> None:
+    def __init__(self, corpo: str | bytes | dict | list, headers: dict[str, str] | None = None) -> None:
         if isinstance(corpo, dict | list):
             corpo = json.dumps(corpo, ensure_ascii=False)
         self.content = corpo.encode("utf-8") if isinstance(corpo, str) else corpo
         self.encoding: str | None = "utf-8"
-        self.headers: dict[str, str] = {}
+        self.headers: dict[str, str] = dict(headers or {})
         self.cookies = {"XSRF-TOKEN": "token-falso"}
         self.url = "https://portal.invalid/busca"
 
@@ -87,14 +87,18 @@ class RespostaFalsa:
         """Sempre 200."""
 
 
-def responder(*corpos: str | bytes | dict | list) -> RequestFn:
-    """Um ``request_fn`` que devolve ``corpos`` em ordem, um por pedido; pedido a mais é erro do caso."""
+def responder(*corpos: str | bytes | dict | list | RespostaFalsa) -> RequestFn:
+    """Um ``request_fn`` que devolve ``corpos`` em ordem, um por pedido; pedido a mais é erro do caso.
+
+    A ``RespostaFalsa`` já montada (com cabeçalhos, como a contagem do TJPE) vai como está.
+    """
     fila = list(corpos)
 
     def request_fn(_metodo: str, _url: str, **_kwargs: Any) -> RespostaFalsa:
         if not fila:
             raise AssertionError("o download fez mais pedidos que as respostas do caso")
-        return RespostaFalsa(fila.pop(0))
+        corpo = fila.pop(0)
+        return corpo if isinstance(corpo, RespostaFalsa) else RespostaFalsa(corpo)
 
     return cast("RequestFn", request_fn)
 
@@ -186,11 +190,16 @@ def casos_json(
     )
 
 
-def trocar(antes: str | bytes, depois: str | bytes) -> Callable[[Any], Any]:
-    """Mutação que troca um trecho do HTML (o rótulo da contagem, a marca de cada item)."""
+def mutacao_que_troca(antes: str | bytes, depois: str | bytes) -> Callable[[Any], Any]:
+    """Mutação que troca um trecho do HTML (o rótulo da contagem, a marca de cada item).
+
+    Devolve a função que o caso aplica ao sample, e não o texto trocado como
+    :func:`tests._helpers.trocar`; a troca é a de :func:`tests._helpers.trocar_todas`,
+    que reprova se o trecho sumir do sample.
+    """
 
     def mutar(html: Any) -> Any:
-        return html.replace(antes, depois)
+        return trocar_todas(html, antes, depois)
 
     return mutar
 

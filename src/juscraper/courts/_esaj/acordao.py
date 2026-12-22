@@ -1,7 +1,7 @@
 """Inteiro teor do acórdão pela movimentação do processo no cposg do eSAJ.
 
 Serve a quem tem o número do processo e a data de julgamento, mas não o
-``cd_acordao`` do cjsg. No TJAC, é a única rota: a direta do cjsg
+``cd_acordao`` do cjsg. No TJAC, no TJAL e no TJAM, é a única rota: a direta do cjsg
 (``cjsg/getArquivo.do?cdAcordao=...``, em :mod:`.acordao_cjsg`) pede
 reCAPTCHA. No TJSP, a direta funciona e é a de ``baixar_acordao``; esta fica
 como ``baixar_acordao_por_processo``. Esta rota, a mesma de
@@ -10,9 +10,9 @@ sem login e sem captcha:
 
 1. ``<cposg>/search.do`` com o número CNJ devolve a página do processo ou o
    modal de incidentes (apelação e embargos têm ``cdProcesso``
-   próprio no TJSP);
+   próprio no TJSP e no TJAL);
 2. as movimentações trazem links ``a.linkMovVincProc`` com ``cdDocumento``;
-   no TJAC vêm na página do processo, no TJSP em
+   no TJAC, no TJAL e no TJAM vêm na página do processo, no TJSP em
    ``carregarMovimentacoesAjax.do``, paginado por ``cursor``;
 3. ``verificarAcessoMovimentacao.do`` devolve, em texto, a URL da pasta
    digital do documento, ou a janela de senha quando o documento é restrito;
@@ -35,34 +35,35 @@ acórdão seguinte do mesmo processo (embargos) vem depois deste.
 from __future__ import annotations
 
 import logging
-import math
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import pandas as pd
 import requests
-from bs4 import Tag
 
+from ...core.celula import celula_vazia, texto_da_celula
 from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
-    EXCECOES_DE_FALHA_POR_LINHA,
     MOTIVO_NAO_ENCONTRADO,
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVO_SEM_ACORDAO,
     ErroComMotivo,
+    falha_propaga,
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
+from ...core.html import HtmlElement, css_first, element_text
 from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...core.parse_utils import ler_data_br
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.pagination import Chamada
 from ...utils.params import ler_data_usuario
 from .base import EsajSearchScraper
 from .pasta import conteudo_pdf, parse_parametros_pasta, tipo_documento
@@ -165,12 +166,12 @@ def _inesperada(tribunal: str, etapa: str, problema: str) -> PaginaInesperadaErr
     return PaginaInesperadaError(f"{tribunal} {etapa}: {problema}.", tribunal=tribunal, etapa=etapa)
 
 
-def _data_da_linha(linha: Tag, tribunal: str, etapa: str) -> date:
+def _data_da_linha(linha: HtmlElement, tribunal: str, etapa: str) -> date:
     """Data de ``td.dataMovimentacaoProcesso``; célula ausente ou sem data ``DD/MM/AAAA`` válida é página inesperada."""
-    celula = linha.select_one("td.dataMovimentacaoProcesso")
+    celula = css_first(linha, "td.dataMovimentacaoProcesso")
     if celula is None:
         raise _inesperada(tribunal, etapa, "linha de movimentação sem célula de data")
-    texto = celula.get_text(strip=True)
+    texto = element_text(celula, strip=True)
     data = ler_data_br(texto)
     if data is None:
         raise _inesperada(tribunal, etapa, f"linha de movimentação com data fora de DD/MM/AAAA ({texto!r})")
@@ -197,7 +198,7 @@ def parse_movimentacoes(
         data = _data_da_linha(linha, tribunal, etapa)
         datas.append(data)
         # O TJSP põe o mesmo link no ícone e na descrição; a descrição basta.
-        link = linha.select_one("td.descricaoMovimentacaoProcesso a.linkMovVincProc")
+        link = css_first(linha, "td.descricaoMovimentacaoProcesso a.linkMovVincProc")
         if link is None:
             continue
         cd_documento = link.get("cddocumento")
@@ -208,7 +209,7 @@ def parse_movimentacoes(
                 cd_processo=cd_processo,
                 data=data,
                 cd_documento=safe_path_component(cd_documento, field="cdDocumento"),
-                descricao=link.get_text(" ", strip=True),
+                descricao=element_text(link, " ", strip=True),
                 ordem=ordem,
             )
         )
@@ -229,28 +230,19 @@ def _resposta_inesperada(cnj: str) -> Iterator[None]:
         raise RespostaInesperadaError(cnj, str(erro)) from erro
 
 
-def _ausente(valor: object) -> bool:
-    """``None``, ``NaN``, ``NaT`` ou ``pd.NA``: a célula vazia do DataFrame do cjsg.
-
-    ``NaT`` vem antes de qualquer teste de tipo porque é instância de
-    ``datetime``.
-    """
-    return valor is None or valor is pd.NaT or valor is pd.NA or (isinstance(valor, float) and math.isnan(valor))
-
-
 def codigo_da_linha(campo: str, valor: object, formato: re.Pattern[str], origem: str) -> str:
     """Código de uma coluna do cjsg ou do cjpg, validado contra o formato que o eSAJ usa.
 
-    Aceita o ``float`` inteiro (``3834193.0``), que a coluna numérica vira ao
-    voltar de CSV ou parquet com alguma célula vazia.
+    A célula é lida por :func:`~juscraper.core.celula.texto_da_celula`: aceita
+    o ``float`` inteiro (``3834193.0``, também o do numpy), que a coluna
+    numérica vira ao voltar de CSV ou parquet com alguma célula vazia, e
+    recusa o ``bool``. A célula vazia é ``""``, que ``formato`` aceita ou não.
 
     Raises:
-        EntradaInvalidaError: Valor vazio ou fora de ``formato``.
+        EntradaInvalidaError: Valor vazio, ``bool`` ou fora de ``formato``.
     """
-    if isinstance(valor, float) and valor.is_integer():
-        valor = int(valor)
-    texto = "" if _ausente(valor) else str(valor).strip()
-    if not formato.fullmatch(texto):
+    texto = texto_da_celula(valor)
+    if texto is None or not formato.fullmatch(texto):
         raise EntradaInvalidaError(f"{campo} inválido: {valor!r}. Use o valor da coluna {campo} do {origem}.")
     return texto
 
@@ -265,18 +257,32 @@ def _como_data(valor: object) -> date:
 
 def _como_cnj(valor: object) -> str:
     """Número CNJ formatado; ``str`` ou ``int``, com ou sem máscara."""
-    if _ausente(valor) or len(clean_cnj(str(valor))) != 20:
+    if celula_vazia(valor) or len(clean_cnj(str(valor))) != 20:
         raise EntradaInvalidaError(f"processo inválido: {valor!r}. Use o número CNJ de 20 dígitos.")
     return format_cnj(str(valor))
 
 
+def so_do_esaj(baixar: Callable[[Any], str], fontes: frozenset[str]) -> Callable[[Any], str]:
+    """``baixar`` da linha do download em lote, com a linha cuja ``fonte`` está em ``fontes`` recusada sem pedido.
+
+    É o ``FONTES_FORA_DO_ESAJ`` do raspador (a linha do eproc no TJSP): o
+    documento dela não está no eSAJ. A célula ``fonte`` se lê por
+    :func:`~juscraper.core.celula.texto_da_celula`; a tabela sem a coluna vai
+    toda a ``baixar``.
+
+    Raises:
+        EntradaInvalidaError: A ``fonte`` da linha está em ``fontes``.
+    """
+
+    def baixar_do_esaj(linha: object) -> str:
+        if (fonte := texto_da_celula(getattr(linha, "fonte", None))) in fontes:
+            raise EntradaInvalidaError(f"decisão do {fonte}, cujo documento não está no eSAJ.")
+        return baixar(linha)
+
+    return baixar_do_esaj
+
+
 # O que a checagem de empate entre incidentes engole: ela roda depois do PDF gravado.
-_FALHAS_DA_CHECAGEM_DE_EMPATE: tuple[type[BaseException], ...] = (
-    AcordaoIndisponivelError,
-    *EXCECOES_DE_FALHA_POR_LINHA,
-)
-
-
 _LOTE_ACORDAO = DownloadEmLote(
     origem="cjsg",
     colunas=("processo", "data_julgamento"),
@@ -293,7 +299,10 @@ class EsajAcordaoScraper(EsajSearchScraper):
 
     Atributos que o tribunal define:
         CPOSG_PATH: Caminho da consulta de 2º grau, relativo a ``BASE_URL``
-            (``"cposg5/"`` no TJAC, onde ``cposg/`` responde 503).
+            (``"cposg5/"`` no TJAC, onde ``cposg/`` responde 503, e no
+            TJAL, onde ``cposg/`` serve o "Portal de Serviços" sem a consulta;
+            ``"cposgcr/"`` no TJAM, onde ``cposg/`` responde 503 e ``cposg5/``
+            leva ao login do portal).
         MOVIMENTACOES_AJAX: ``True`` quando as movimentações vêm de
             ``carregarMovimentacoesAjax.do`` (TJSP) e não da página do processo.
         TIPOS_DOCUMENTO_ACORDAO: Valores de ``deTipoDocDigital`` aceitos como
@@ -315,7 +324,9 @@ class EsajAcordaoScraper(EsajSearchScraper):
         escolhido que já está no destino (o arquivo começa com ``%PDF-``)
         volta sem pedir a pasta nem o PDF de novo; o processo ainda é
         consultado, para achar o documento. O arquivo que não começa com
-        ``%PDF-`` (vazio, uma página HTML) é baixado outra vez.
+        ``%PDF-`` (vazio, uma página HTML) é baixado outra vez. No TJSP, a
+        decisão do eproc (``fonte="eproc"`` no cjsg) não está na consulta de
+        2º grau do eSAJ: o processo sai não encontrado ou sem acórdão.
 
         Args:
             processo: Número CNJ, como na coluna ``processo`` do cjsg.
@@ -377,11 +388,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 continue
             _avisar_com_senha_antes(cnj, restritos, mov, data)
             caminho = self._gravar_pdf(cnj, mov, parametros, destino)
-            # Depois de gravar: os pedidos do aviso não podem custar o acórdão já escolhido.
-            try:
-                self._avisar_empate_entre_incidentes(cnj, mov, candidatas[posicao + 1 :])
-            except _FALHAS_DA_CHECAGEM_DE_EMPATE as erro:
-                logger.debug("%s: checagem de empate entre incidentes falhou: %s", cnj, erro)
+            self._conferir_empate_depois_de_gravar(cnj, mov, candidatas[posicao + 1 :])
             return caminho
         mensagem = (
             f"nenhum documento de acórdão acessível nas movimentações a partir de "
@@ -393,6 +400,24 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 "justiça e em peças restritas; o acórdão pode estar entre eles."
             )
         raise AcordaoNaoEncontradoError(cnj, mensagem)
+
+    def _conferir_empate_depois_de_gravar(
+        self, cnj: str, escolhido: Movimentacao, seguintes: list[Movimentacao]
+    ) -> None:
+        """:meth:`_avisar_empate_entre_incidentes` sem custar o acórdão já gravado.
+
+        A falha dos pedidos do aviso fica no log; só a que propaga sobe. O
+        bloqueio não custa o acórdão gravado: o item seguinte o encontra.
+
+        Raises:
+            Exception: A falha que a matriz de falhas manda propagar (``falha_propaga``), como veio.
+        """
+        try:
+            self._avisar_empate_entre_incidentes(cnj, escolhido, seguintes)
+        except Exception as erro:
+            if falha_propaga(erro):
+                raise
+            logger.debug("%s: checagem de empate entre incidentes falhou: %s", cnj, erro)
 
     def baixar_acordaos_por_processo(
         self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
@@ -409,7 +434,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 passageiro (a de falha definitiva, como ``nao_encontrado``, fica); a
                 tabela devolvida é a da pasta, com índice novo. A pasta com
                 outra tabela levanta ``PastaRecusadaError`` antes de qualquer
-                pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+                pedido. Ver ``docs/api-conventions.md`` > "Coleta retomável".
 
         Raises:
             pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
@@ -425,7 +450,11 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 ``bloqueio_anti_bot`` encerra o lote: as linhas seguintes saem
                 com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
                 o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
-                gravado (disco cheio, pasta sem permissão).
+                gravado (disco cheio, pasta sem permissão). No TJSP, a linha
+                que veio do eproc (``fonte="eproc"``) sai com
+                ``entrada_invalida``, sem pedido: o acórdão dela não está no
+                eSAJ. A conferência lê a coluna ``fonte``; sem ela, a linha
+                do eproc vai ao eSAJ.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -436,11 +465,13 @@ class EsajAcordaoScraper(EsajSearchScraper):
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
             inp.cjsg,
-            lambda linha: self.baixar_acordao_por_processo(linha.processo, linha.data_julgamento, inp.diretorio),
+            so_do_esaj(
+                lambda linha: self.baixar_acordao_por_processo(linha.processo, linha.data_julgamento, inp.diretorio),
+                self.FONTES_FORA_DO_ESAJ,
+            ),
             _LOTE_ACORDAO,
-            f"{type(self).__name__}.baixar_acordaos_por_processo",
+            Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos_por_processo"),
             inp=inp,
-            tribunal=self.tribunal_name,
         )
 
     def _abrir_processo(self, cnj: str) -> list[tuple[str, str]]:

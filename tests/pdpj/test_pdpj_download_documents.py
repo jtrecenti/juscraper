@@ -16,16 +16,13 @@ import requests
 import responses
 from pydantic import ValidationError
 
-import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.download import BASE_URL
+from juscraper.core.exceptions import WafChallengeError
+from juscraper.core.failures import notas_do_erro
 from tests._helpers import load_sample, urls_enviadas
+from tests.pdpj._raspador import PROC, _mk_scraper
 
-FAKE_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
-PROC = "10029886420194014100"
 COERCED_DOCUMENT_COLUMNS = [
     "processo",
     "numero_processo",
@@ -45,12 +42,6 @@ COERCED_DOCUMENT_COLUMNS = [
     "arquivo_paginas",
     "_raw",
 ]
-
-
-def _mk_scraper():
-    s = jus.scraper("pdpj", sleep_time=0)
-    s.auth(FAKE_TOKEN)
-    return s
 
 
 def _mock_documentos_endpoint() -> None:
@@ -565,19 +556,33 @@ def test_download_documents_401_no_meio_do_lote_anota_falhas_anteriores():
         s.download_documents(_docs_df("doc-a", "doc-b"))
 
     assert erro.value.response.status_code == 401
-    notas = " ".join(getattr(erro.value, "__notes__", []))
+    notas = " ".join(notas_do_erro(erro.value))
     assert "Antes do 401" in notas
     assert "doc-a, texto: retry_esgotado_500" in notas
 
 
 @responses.activate
-def test_download_documents_id_nan_nao_ocupa_vaga_nem_vira_requisicao(caplog):
-    """``NaN`` no id (o que o pandas põe no id ausente) é pulado como ``None``."""
+def test_download_documents_le_id_e_processo_da_tabela_de_csv(tmp_path):
+    """A tabela que voltou de CSV: o id é pedido sem os espaços, e o ``numero_processo`` vazio dá lugar ao processo."""
+    _mock_text_endpoint("doc-b", "texto b\n")
+    arquivo = tmp_path / "documentos.csv"
+    _docs_df(" doc-b ").assign(numero_processo=None).to_csv(arquivo, index=False)
+
+    out = _mk_scraper().download_documents(pd.read_csv(arquivo, dtype={"processo": str}))
+
+    assert out.iloc[0]["texto"] == "texto b"
+    assert [url.rsplit("/", 2)[-2] for url in urls_enviadas()] == ["doc-b"]
+
+
+@responses.activate
+@pytest.mark.parametrize("id_ausente", [float("nan"), pd.NA, "  "])
+def test_download_documents_id_nan_nao_ocupa_vaga_nem_vira_requisicao(caplog, id_ausente):
+    """``NaN`` no id (o que o pandas põe no id ausente), ``pd.NA`` e o id em branco são pulados como ``None``."""
     _mock_text_endpoint("doc-b", "texto b\n")
     s = _mk_scraper()
 
     with caplog.at_level(logging.WARNING, logger="juscraper.aggregators.pdpj.client"):
-        out = s.download_documents(_docs_df(float("nan"), "doc-b"), max_docs_per_process=1)
+        out = s.download_documents(_docs_df(id_ausente, "doc-b"), max_docs_per_process=1)
 
     # Documento que a API listou sem id, sem falha anterior: o log avisa que foi pulado.
     assert "sem id_documento" in caplog.text
@@ -686,7 +691,7 @@ def test_download_documents_sso_fora_do_ar_no_meio_do_lote_anota_falhas_anterior
     with pytest.raises(SsoPdpjIndisponivelError) as erro:
         s.download_documents(_docs_df("doc-a", "doc-b"))
 
-    notas = " ".join(getattr(erro.value, "__notes__", []))
+    notas = " ".join(notas_do_erro(erro.value))
     assert "Antes da falha do SSO, 1 download(s) de documento" in notas
     assert "doc-a, texto: http_404" in notas
 
@@ -753,3 +758,43 @@ def test_documento_sem_arquivo_ocupa_vaga_do_limite():
 
     assert out["id_documento"].tolist() == ["doc-a"]
     assert len(responses.calls) == 0
+
+
+@responses.activate
+def test_download_documents_bloqueio_no_binario_vence_o_erro_do_texto_e_encerra_o_lote():
+    """O texto que falha não esconde o bloqueio no binário: a linha sai ``bloqueio_anti_bot`` e o lote para."""
+    _mock_text_error("doc-a", 404)
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos/{PROC}/documentos/doc-a/binario",
+        body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{PROC}/documentos/doc-a/binario"),
+    )
+    s = _mk_scraper()
+
+    outro = "00000000000000000000"
+    docs = pd.concat([_docs_df("doc-a"), _docs_df("doc-b").assign(processo=outro, numero_processo=outro)])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        out = s.download_documents(docs, with_binary=True)
+
+    assert out["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot"]
+    assert not any("doc-b" in url for url in urls_enviadas())
+
+
+@responses.activate
+def test_download_documents_sem_pedido_pula_documento_sem_id_como_o_download():
+    """O processo que o bloqueio deixou sem pedido não ganha linha de documento sem id, nem a vaga do limite."""
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos/{PROC}/documentos/doc-a/texto",
+        body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{PROC}/documentos/doc-a/texto"),
+    )
+    outro = "00000000000000000000"
+    do_outro = _docs_df(None, "doc-c", "doc-d").assign(processo=outro, numero_processo=outro)
+    docs = pd.concat([_docs_df("doc-a"), do_outro])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
+        out = _mk_scraper().download_documents(docs, max_docs_per_process=1)
+
+    assert out["id_documento"].tolist() == ["doc-a", "doc-c"]
+    assert out["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot"]

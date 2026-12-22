@@ -1,25 +1,20 @@
 """Baixa resultados brutos da pesquisa de jurisprudência do TJMT."""
-import re
-from collections import deque
-from collections.abc import Callable, Iterator
-from urllib.parse import urljoin, urlparse
-
 import requests
 
 from juscraper.core.exceptions import TRECHO_DO_CORPO, InvalidJSONResponseError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
 from .parse import cjsg_tabela
 from .schemas import CODIGOS_TIPO_PROCESSO, MAX_RESULTS, InputCJSGTJMT, normalizar_nome
 
-PORTAL_URL = "https://jurisprudencia.tjmt.jus.br/"
-PORTAL_HOST = "jurisprudencia.tjmt.jus.br"
+# A API responde sem token, sem ``Accept`` e sem ``Referer`` (medido em
+# 17/12/2026, acórdãos e decisões monocráticas). Até dezembro de 2026, o portal
+# publicava nos scripts um token que a API exigia.
 PRODUCTION_API_URL = "https://hellsgate.tjmt.jus.br/jurisprudencia"
-MAX_CONFIG_RESOURCES = 32
 # Início das janelas quando a busca dividida por data não informa
 # ``data_publicacao_inicio``: o mesmo piso que a biblioteca dá à busca que só
 # informa a data final (``OPEN_ENDED_DATE_FLOOR``). Medido em 29/11/2026: sem termo, nenhum acórdão até
@@ -34,10 +29,6 @@ _RESPOSTAS = {
 }
 
 
-class TJMTConfigError(ValueError):
-    """Indica que a configuração pública do TJMT está ausente ou inválida."""
-
-
 class TJMTResponseError(ValueError):
     """Indica que a API de jurisprudência retornou uma resposta inválida.
 
@@ -49,148 +40,9 @@ class TJMTResponseError(ValueError):
 class TJMTJSONInvalidoError(TJMTResponseError, InvalidJSONResponseError):
     """O corpo da API do TJMT não é JSON, ou é JSON que não é objeto.
 
-    É ao mesmo tempo o ``TJMTResponseError`` publicado pelo raspador e o
-    ``InvalidJSONResponseError`` dos demais portais JSON: o ``except`` de
-    qualquer um dos dois, ou de ``ValueError``, o captura, e ``motivo_falha``
-    o classifica como ``json_invalido``. Construção, atributos (``url``,
-    ``status_code``, ``attempts``, ``content_type``, ``snippet``,
-    ``forma_errada``), mensagem e pickle vêm de ``InvalidJSONResponseError``.
+    Subclasse dos dois erros, para que o ``except`` de qualquer um o capture;
+    atributos, mensagem e pickle vêm de ``InvalidJSONResponseError``.
     """
-
-
-class _TJMTConfigRejected(Exception):
-    """Sinaliza 401/403 da API para renovação local da configuração do TJMT."""
-
-
-_SCRIPT_SRC_RE = re.compile(r"<script[^>]+src=[\"']([^\"']+)", re.IGNORECASE)
-_MODULE_PRELOAD_RE = re.compile(
-    r"<link(?=[^>]+\brel=[\"']modulepreload[\"'])(?=[^>]+\bhref=[\"']([^\"']+)[\"'])[^>]*>",
-    re.IGNORECASE,
-)
-_IMPORT_RE = re.compile(
-    r"(?:from\s*|import\s*(?:\(\s*)?)[\"']([^\"']+\.js(?:\?[^\"']*)?)[\"']"
-)
-_CONFIG_PROPERTY_RE = re.compile(
-    r"(?<![\w$])(?P<name_quote>[\"']?)(?P<name>api_url|api_hellsgate_token)(?P=name_quote)\s*:\s*"
-    r"(?P<quote>[\"'])(?P<value>.*?)(?P=quote)"
-)
-
-
-def _skip_js_string(script: str, start: int) -> int:
-    """Retorna o índice após uma string JavaScript entre aspas."""
-    quote = script[start]
-    escaped = False
-    index = start + 1
-    while index < len(script):
-        char = script[index]
-        if escaped:
-            escaped = False
-        elif char == "\\":
-            escaped = True
-        elif char == quote:
-            return index + 1
-        index += 1
-    return len(script)
-
-
-def _skip_js_comment(script: str, start: int) -> int:
-    """Retorna o índice após um comentário JavaScript."""
-    if script.startswith("//", start):
-        newline = script.find("\n", start + 2)
-        return len(script) if newline == -1 else newline
-    end = script.find("*/", start + 2)
-    return len(script) if end == -1 else end + 2
-
-
-def _iter_js_object_bodies(script: str) -> Iterator[str]:
-    """Produz corpos de objetos JavaScript ignorando chaves em strings e comentários."""
-    stack: list[int] = []
-    index = 0
-    while index < len(script):
-        char = script[index]
-        if char in "\"'`":
-            index = _skip_js_string(script, index)
-            continue
-        if script.startswith("//", index) or script.startswith("/*", index):
-            index = _skip_js_comment(script, index)
-            continue
-        if char == "{":
-            stack.append(index)
-        elif char == "}" and stack:
-            start = stack.pop()
-            yield script[start + 1:index]
-        index += 1
-
-
-def _extract_top_level_config(body: str) -> dict[str, str]:
-    """Extrai propriedades de configuração pertencentes diretamente a um objeto."""
-    values: dict[str, str] = {}
-    depth = 0
-    index = 0
-    while index < len(body):
-        if body.startswith("//", index) or body.startswith("/*", index):
-            index = _skip_js_comment(body, index)
-            continue
-        if depth == 0:
-            match = _CONFIG_PROPERTY_RE.match(body, index)
-            if match is not None:
-                values[match.group("name")] = match.group("value")
-                index = match.end()
-                continue
-        char = body[index]
-        if char in "\"'`":
-            index = _skip_js_string(body, index)
-            continue
-        if char == "{":
-            depth += 1
-        elif char == "}":
-            depth -= 1
-        index += 1
-    return values
-
-
-def _extract_api_config(script: str) -> dict[str, str] | None:
-    """Extrai as duas configurações da API do mesmo objeto JavaScript."""
-    for body in _iter_js_object_bodies(script):
-        config = _extract_top_level_config(body)
-        if "api_url" in config and "api_hellsgate_token" in config:
-            return config
-    return None
-
-
-def _validate_api_config(config: dict[str, str]) -> dict[str, str]:
-    """Valida a URL descoberta sem expor o token."""
-    api_url = config.get("api_url", "").strip()
-    token = config.get("api_hellsgate_token", "").strip()
-    if api_url != PRODUCTION_API_URL:
-        raise TJMTConfigError("URL da API do TJMT ausente ou fora do endpoint de produção esperado.")
-    if not token:
-        raise TJMTConfigError("Token da API do TJMT ausente na configuração pública.")
-    return {"api_url": api_url, "token": token}
-
-
-def _get_api_config(request_fn: RequestFn) -> dict:
-    """Descobre e valida a configuração pública atual da API."""
-    home = request_fn("GET", PORTAL_URL, perfil="configuracao").text
-    initial_resources = _SCRIPT_SRC_RE.findall(home) + _MODULE_PRELOAD_RE.findall(home)
-    resources = deque(urljoin(PORTAL_URL, src) for src in initial_resources)
-    visited: set[str] = set()
-
-    while resources and len(visited) < MAX_CONFIG_RESOURCES:
-        resource = resources.popleft()
-        parsed = urlparse(resource)
-        if parsed.scheme != "https" or parsed.hostname != PORTAL_HOST or resource in visited:
-            continue
-        visited.add(resource)
-        script = request_fn("GET", resource, perfil="configuracao").text
-        config = _extract_api_config(script)
-        if config is not None:
-            return _validate_api_config(config)
-        resources.extend(urljoin(resource, imported) for imported in _IMPORT_RE.findall(script))
-
-    if len(visited) >= MAX_CONFIG_RESOURCES:
-        raise TJMTConfigError("Limite de recursos excedido ao descobrir a configuração do TJMT.")
-    raise TJMTConfigError("Configuração da API do TJMT não encontrada nos scripts públicos.")
 
 
 def _build_params(
@@ -199,14 +51,11 @@ def _build_params(
     """Monta os parâmetros da query para o endpoint de consulta.
 
     Args:
-        inp: Entrada validada; daqui saem o tamanho da página, o tipo de
-            consulta, o termo e o ``thesaurus``.
-        filtros: Os filtros de relator, órgão, tipo e classe na forma da API
-            (:func:`_filtros_da_api`).
+        inp: Entrada validada.
+        filtros: Os filtros na forma da API (:func:`_filtros_da_api`).
         pagina: Índice da página, 0-based, como a API conta.
         inicio: Data inicial de publicação em ISO, ou ``None``.
-        fim: Data final de publicação como a API a recebe
-            (:func:`_to_end_of_day`), ou ``None``.
+        fim: Data final como a API a recebe (:func:`_to_end_of_day`), ou ``None``.
 
     Returns:
         Os parâmetros, na ordem em que vão na URL.
@@ -282,8 +131,7 @@ def _classe_da_api(value: str | list[str] | None) -> str | None:
     """
     if value is None or isinstance(value, str):
         return _nome_da_api(value)
-    nomes = (_nome_da_api(nome) for nome in value)
-    return ",".join(nome.replace(",", _VIRGULA_NO_NOME) for nome in nomes if nome)
+    return ",".join(normalizar_nome(nome).replace(",", _VIRGULA_NO_NOME) for nome in value)
 
 
 def _to_end_of_day(fim: str | None) -> str | None:
@@ -306,10 +154,8 @@ def _to_end_of_day(fim: str | None) -> str | None:
 def _filtros_da_api(inp: InputCJSGTJMT) -> dict[str, str]:
     """Os parâmetros de relator, órgão julgador, tipo de processo e classe, só os informados.
 
-    ``relator``, ``orgao_julgador`` e ``classe`` normalizados
-    (:func:`_nome_da_api`, :func:`_classe_da_api`); ``tipo_processo`` no
-    código da API (:data:`~juscraper.courts.tjmt.schemas.CODIGOS_TIPO_PROCESSO`).
-    Os valores já vêm validados pelo schema.
+    ``tipo_processo`` vai no código da API
+    (:data:`~juscraper.courts.tjmt.schemas.CODIGOS_TIPO_PROCESSO`).
     """
     filtros = {
         "fqRelator": _nome_da_api(inp.relator),
@@ -323,98 +169,21 @@ def _filtros_da_api(inp: InputCJSGTJMT) -> dict[str, str]:
     return {chave: valor for chave, valor in filtros.items() if valor is not None}
 
 
-def _initial_api_config(
-    request_fn: RequestFn,
-    api_config_provider: Callable[..., dict[str, str]] | None,
-) -> dict[str, str]:
-    """Usa a configuração em cache do scraper ou descobre a atual."""
-    if api_config_provider is None:
-        return _get_api_config(request_fn)
-    return api_config_provider()
-
-
-def _apply_api_config(session: requests.Session, config: dict[str, str]) -> None:
-    """Aplica os headers da configuração pública atual da API TJMT."""
-    session.headers.update({
-        "token": config["token"],
-        "Accept": "application/json, text/plain, */*",
-        "Referer": "https://jurisprudencia.tjmt.jus.br/",
-    })
-
-
-def _raise_if_config_rejected(response: requests.Response) -> None:
-    """Interrompe o retry HTTP comum para tratar auth expirada localmente."""
-    if response.status_code in {401, 403}:
-        raise _TJMTConfigRejected
-
-
-def _request_api_page(
-    request_fn: RequestFn,
-    api_url: str,
-    params: dict,
-    session: requests.Session,
-    api_config_provider: Callable[..., dict[str, str]] | None,
-) -> requests.Response:
-    """Consulta uma página e, após 401/403, renova a configuração uma vez.
-
-    A consulta repetida usa a política de retry comum; um novo 401/403
-    propaga como ``HTTPError`` ou ``RetryExhaustedError``. ``api_url`` não
-    muda na renovação, porque ``_validate_api_config`` só aceita
-    ``PRODUCTION_API_URL``.
-    """
-    request_kwargs = {"params": params, "perfil": "busca"}
-    if api_config_provider is None:
-        return request_fn("GET", f"{api_url}/consulta", **request_kwargs)
-
-    try:
-        return request_fn(
-            "GET",
-            f"{api_url}/consulta",
-            on_response=_raise_if_config_rejected,
-            **request_kwargs,
-        )
-    except _TJMTConfigRejected:
-        _apply_api_config(session, api_config_provider(force_refresh=True))
-        return request_fn("GET", f"{api_url}/consulta", **request_kwargs)
-
-
 def montar_busca(
     inp: InputCJSGTJMT,
     *,
     request_fn: RequestFn,
-    session: requests.Session,
-    api_config_provider: Callable[..., dict[str, str]] | None = None,
     sleep_time: float = 1.0,
 ) -> BuscaComTeto[dict]:
     """A busca de ``inp`` na API de jurisprudência do TJMT, pronta para :func:`baixar_cjsg`.
 
-    Recusa antes de qualquer requisição a página pedida além do teto, lê a
-    configuração da API e a aplica à sessão.
+    Recusa antes de qualquer requisição a página pedida além do teto.
 
     Args:
-        inp: Entrada validada pelo método público (:class:`InputCJSGTJMT`).
-            ``tipo_consulta`` é ``"Acordao"`` ou ``"DecisaoMonocratica"``;
-            ``tamanho_pagina``, no máximo ``MAX_RESULTS``. As datas de
-            publicação (fim inclusivo) chegam em ISO, como
-            ``apply_input_pipeline_search`` as entrega (o
-            ``BACKEND_DATE_FORMAT`` do schema); ``relator``,
-            ``orgao_julgador``, ``tipo_processo`` e ``classe`` vão na forma da
-            API (:func:`_filtros_da_api`). A validação de entrada é toda do
-            schema: aqui não se confere de novo.
-        request_fn: Callable HTTP que trata retries e ``raise_for_status``,
-            normalmente ``TJMTScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), centralizando o backoff exponencial
-            para 429/5xx.
-        session: ``requests.Session`` compartilhada por ``HTTPScraper``;
-            recebida explicitamente para manter os headers ``Token``,
-            ``Accept`` e ``Referer`` obtidos por ``_get_api_config``. As
-            requisições subsequentes via ``request_fn`` usam essa mesma sessão.
-        api_config_provider: Provedor interno opcional de configuração em
-            cache. Quando omitido, a função descobre a configuração como antes.
-            A configuração é lida uma vez, antes da primeira página, e vale
-            para todas as janelas da busca dividida.
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
+        inp: Entrada validada, com as datas de publicação em ISO; a validação é
+            toda do schema.
+        request_fn: Função HTTP com retry e ``raise_for_status``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
 
     Returns:
         A busca, com o teto de ``MAX_RESULTS`` resultados e o piso de data de
@@ -427,17 +196,14 @@ def montar_busca(
     recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // quantidade, tribunal="TJMT")
     filtros = _filtros_da_api(inp)
     resposta = _RESPOSTAS[inp.tipo_consulta]
-    cfg = _initial_api_config(request_fn, api_config_provider)
-    api_url = cfg["api_url"]
-    _apply_api_config(session, cfg)
 
-    def _fetch_page(pagina: int, inicio: str | None, fim: str | None) -> dict:
+    def _fetch_page(inicio: str | None, fim: str | None, pagina: int) -> dict:
         """A página 1-based da consulta; a API conta as páginas a partir de 0."""
         params = _build_params(inp, filtros, pagina=pagina - 1, inicio=inicio, fim=_to_end_of_day(fim))
         try:
             # O perfil ``expect_json`` levanta o 200 sem JSON que persiste nas
             # tentativas; ``exigir_json``, o mesmo sem ele e o JSON que não é objeto.
-            resp = _request_api_page(request_fn, api_url, params, session, api_config_provider)
+            resp = request_fn("GET", f"{PRODUCTION_API_URL}/consulta", params=params, perfil="busca")
             data = exigir_json(resp, dict)
         except InvalidJSONResponseError as exc:
             raise TJMTJSONInvalidoError(
@@ -451,7 +217,7 @@ def montar_busca(
         teto=MAX_RESULTS,
         por_pagina=quantidade,
         piso=PISO_DATA_PUBLICACAO,
-        buscar=lambda inicio, fim, pagina: _fetch_page(pagina, inicio, fim),
+        buscar=_fetch_page,
         **leitores_json(resposta),
         parse=lambda baixadas: cjsg_tabela(baixadas, inp.tipo_consulta),
         sleep_time=sleep_time,
@@ -463,42 +229,24 @@ def baixar_cjsg(inp: InputCJSGTJMT, busca: BuscaComTeto[dict], *, retomada: Reto
 
     Args:
         inp: A mesma entrada de :func:`montar_busca`.
-            ``paginas_normalizadas`` diz as páginas a baixar, 1-based; ``None``
-            baixa todas, e ``auto_chunk`` divide por data de publicação a busca
-            que passa de ``MAX_RESULTS`` (ver
-            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
         busca: A busca de ``inp``, de :func:`montar_busca`.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
 
-    Avisos:
-        ``UserWarning``: sem ``paginas`` e com ``auto_chunk=False``, quando a
-        consulta passa do teto de ``MAX_RESULTS`` resultados que a API
-        devolve; baixa só as páginas que cabem no teto. Com ``auto_chunk``,
-        na primeira divisão da busca.
-
     Returns:
-        Lista de dicionários JSON brutos, um por página.
+        Um dicionário JSON bruto por página.
 
     Raises:
-        TJMTResponseError: Quando a API responde com erro no envelope
-            (``success`` diferente de ``True`` ou ``errorMessage``), ou sem
-            ``value.resultados`` ou a contagem do tipo de consulta
-            (``_validate_response``).
-        TJMTJSONInvalidoError: Quando o corpo não é JSON, também depois das
-            novas tentativas do perfil ``busca``, ou é JSON que não é objeto.
-        PaginaInesperadaError: Quando uma página dentro do total vem sem
-            resultado ou com os resultados de outra, ou quando a primeira
-            traz mais resultados que a contagem.
-        ColetaParcialError: Quando uma requisição falha depois de outra
-            página baixada, com a busca dividida por data ou não;
-            ``resultado`` traz a tabela do que foi baixado.
+        PaginaInesperadaError: Página dentro do total vazia ou com os resultados
+            de outra, ou a primeira com mais resultados que a contagem.
     """
     return baixar_com_teto(
         busca,
         inp.paginas_normalizadas,
         inp.data_publicacao_inicio,
         inp.data_publicacao_fim,
-        auto_chunk=inp.auto_chunk,
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            retomada=retomada,
+        ),
     )

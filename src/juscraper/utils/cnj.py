@@ -1,8 +1,9 @@
 """Funções utilitárias para manipulação de números CNJ (Conselho Nacional de Justiça)."""
 import re
-from typing import Literal, overload
+from typing import Literal, TypeGuard, TypeVar, overload
 
 _NON_DIGIT_RE = re.compile(r"\D")
+_Entrada = TypeVar("_Entrada")
 
 #: Número CNJ formatado (``NNNNNNN-DD.AAAA.J.TR.OOOO``), sem âncoras nem grupos,
 #: para compor regexes de parsers (ex.: com prefixo ou grupo de captura).
@@ -20,6 +21,36 @@ def clean_cnj(numero: str) -> str:
     Exemplo: ``"0000000-00.0000.0.00.0000 "`` -> ``"00000000000000000000"``
     """
     return _NON_DIGIT_RE.sub("", numero)
+
+
+#: O número de processo como entrada: dígitos ASCII e os separadores da máscara (``.``, ``-``, ``/``, espaço).
+_NUMERO_DE_PROCESSO_RE = re.compile(r"[\d.\-/\s]+", re.ASCII)
+
+
+def numero_de_processo_valido(numero: object, digitos: tuple[int, ...] = (20,)) -> TypeGuard[str]:
+    """Diz se ``numero`` serve de número de processo para uma consulta.
+
+    É texto só com dígitos e os separadores da máscara, com um dos tamanhos de
+    ``digitos`` (o CNJ tem 20; o número interno do TJMG, 17). A célula vazia
+    (``None``, ``NaN``), o texto em branco e o texto com letras não servem.
+    Uma regra só, para o schema (:class:`~juscraper.schemas.NumeroDeProcessoConferido`)
+    e para os laços que fazem do item inválido a linha ``entrada_invalida``.
+    """
+    return (
+        isinstance(numero, str)
+        and _NUMERO_DE_PROCESSO_RE.fullmatch(numero) is not None
+        and len(clean_cnj(numero)) in digitos
+    )
+
+
+def cnj_da_entrada(numero: _Entrada, digitos: tuple[int, ...] = (20,)) -> _Entrada | str:
+    """O número válido da coleção de uma consulta só com os dígitos; o inválido como veio.
+
+    O laço da consulta faz do inválido (:func:`numero_de_processo_valido`) a
+    linha ``entrada_invalida``, sem pedido, com o valor da entrada no
+    ``id_cnj`` (a célula vazia, que o schema já guardou como ``None``, inclusive).
+    """
+    return clean_cnj(numero) if numero_de_processo_valido(numero, digitos) else numero
 
 
 def split_cnj(numero: str) -> dict:

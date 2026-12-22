@@ -182,8 +182,8 @@ def test_fetch_document_text_happy_path_decodes_utf8():
     # CNJ limpo no caminho e o original, com máscara, na query string.
     assert request_fn.call_args.args == (
         "GET",
-        f"{BASE_API_URL_V1_DOCS}{CNJ}/documentos/{DOC_ID}/texto"
-        f"?numeroProcesso=1234567-89.0123.4.56.7890&idDocumento={DOC_ID}",
+        (f"{BASE_API_URL_V1_DOCS}{CNJ}/documentos/{DOC_ID}/texto"
+        f"?numeroProcesso=1234567-89.0123.4.56.7890&idDocumento={DOC_ID}"),
     )
     # Sem ``authorization``: quem o põe é o ``AuthPdpj`` em ``session.auth``.
     assert request_fn.call_args.kwargs["headers"] == {
@@ -223,31 +223,6 @@ def test_fetch_document_binary_happy_path_returns_bytes():
     assert result == b"PDF-binary-payload"
 
 
-# ---------------------------------------------------------------------------
-# Smoke: schema do request_fn esperado por todas as funcoes
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize(
-    ("fetch_fn", "extra_args"),
-    [
-        (fetch_process_list, (CNJ, BASE_API_URL_V2)),
-        (fetch_process_details, (CNJ, BASE_API_URL_V2)),
-        (fetch_document_text, (CNJ, DOC_ID, BASE_API_URL_V1_DOCS)),
-        (fetch_document_binary, (CNJ, DOC_ID, BASE_API_URL_V2)),
-    ],
-)
-def test_request_fn_is_called_with_get_and_positional_url(fetch_fn, extra_args):
-    """Todas as funcoes invocam request_fn como ``("GET", url, **kwargs)``."""
-    request_fn = MagicMock(return_value=_json_response({"content": []}))
-
-    fetch_fn(request_fn, *extra_args)
-
-    method, url = request_fn.call_args.args
-    assert method == "GET"
-    assert url.startswith("http")
-
-
 @pytest.mark.parametrize(
     ("fetch_fn", "extra_args", "perfil"),
     [
@@ -263,5 +238,8 @@ def test_fetch_usa_perfil_sem_timeout_literal(fetch_fn, extra_args, perfil):
 
     fetch_fn(request_fn, *extra_args)
 
+    method, url = request_fn.call_args.args
+    assert method == "GET"
+    assert url.startswith("http")
     assert request_fn.call_args.kwargs["perfil"] == perfil
     assert "timeout" not in request_fn.call_args.kwargs

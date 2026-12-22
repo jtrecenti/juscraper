@@ -1,39 +1,37 @@
-"""Pydantic schemas for TJPI scraper endpoints."""
+"""Schemas do ``cjsg`` do TJPI."""
 from __future__ import annotations
 
-from typing import ClassVar
+import unicodedata
+from typing import ClassVar, Literal
 
-from pydantic import model_validator
+from pydantic import Field, field_validator, model_validator
 
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.mixins import DataJulgamentoMixin, RetomadaMixin
 from ...utils.params import exigir_algum_criterio
 
+TipoTJPI = Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de Turma de Uniformização"]
+"""Opções do filtro ``tipo`` no formulário do portal; vazio (ou ``None``) busca todos os tipos."""
+
 
 class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
-    """Accepted input for TJPI ``cjsg`` / ``cjsg_download``.
-
-    Wired em :meth:`juscraper.courts.tjpi.client.TJPIScraper.cjsg_download`
-    desde o #183 — kwargs desconhecidos viram :class:`TypeError` em ambos
-    ``cjsg`` e ``cjsg_download``. ``cjsg`` e wrapper trivial
-    (``download → parse``).
-
-    Endpoint HTML (JusPI, server-rendered). ``data_julgamento_inicio``/``data_julgamento_fim``
-    (ISO ``YYYY-MM-DD``) sao mapeados para ``data_min``/``data_max`` no
-    GET por ``build_cjsg_params`` (refs #94, #125). O backend nao expoe filtro de data
-    de publicacao, entao ``DataPublicacaoMixin`` nao e herdado: passar
-    ``data_publicacao_*`` levanta ``TypeError`` via ``extra="forbid"``.
-
-    ``pesquisa`` vazia, ou só com espaços, levanta ``ValidationError`` antes
-    da requisição: o portal não busca sem termo, nem só com os filtros.
-    """
+    """Filtros de :meth:`TJPIScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    tipo: str | None = None
-    relator: str | None = None
-    classe: str | None = None
-    orgao: str | None = None
+    # O portal compara o valor exato: sem acento, devolve 0 resultados sem
+    # erro (17/12/2026). Por isso o ``Literal`` recusa os valores sem acento.
+    tipo: TipoTJPI | None = Field(
+        default=None, description="Valor do formulário, com acento; vazio ou ``None`` busca todos."
+    )
+    relator: str | None = Field(default=None, description="Nome exato, como na lista do formulário.")
+    classe: str | None = Field(default=None, description="Nome exato, como na lista do formulário.")
+    orgao: str | None = Field(default=None, description="Órgão julgador, com o nome exato da lista do formulário.")
+
+    @field_validator("tipo", mode="before")
+    @classmethod
+    def _tipo_do_formulario(cls, valor: object) -> object:
+        return unicodedata.normalize("NFC", valor) if isinstance(valor, str) else valor
 
     @model_validator(mode="after")
     def _exige_termo(self) -> InputCJSGTJPI:
@@ -50,11 +48,7 @@ class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
 
 
 class OutputCJSGTJPI(OutputCJSGBase):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJPIScraper.cjsg`.
-
-    Reflete ``tjpi.parse.cjsg_parse_manager`` — parser HTML do JusPI.
-    ``data_julgamento`` nao e extraido (apenas ``data_publicacao``).
-    """
+    """Colunas de :meth:`TJPIScraper.cjsg`, com ``data_publicacao`` e sem ``data_julgamento``."""
 
     tipo: str | None = None
     data_publicacao: str | None = None

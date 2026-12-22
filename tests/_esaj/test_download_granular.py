@@ -3,7 +3,7 @@
 Cobrem o que os contratos por tribunal não alcançam: os GETs das páginas
 seguintes na aba de decisões monocráticas, cujos samples reais cabem todos em
 uma página, a primeira página gravada em busca sem resultado, a conferência de
-cada página baixada (``CONTRIBUTING.md`` > **Conferência de cada resposta**) e
+cada página baixada e
 o tamanho de página de cada tribunal.
 """
 from __future__ import annotations
@@ -11,7 +11,6 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Literal
 
 import pytest
 import responses
@@ -20,24 +19,18 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.courts._esaj.download import download_cjsg_pages
-from juscraper.courts._esaj.schemas import InputCJSGEsajPuro
 from tests._esaj.conferencia import sem_input_de_total
-from tests._helpers import load_sample, load_sample_bytes, params_enviados, timeout_enviado
+from tests._helpers import (
+    leituras_do_corpo,
+    load_sample,
+    load_sample_bytes,
+    params_enviados,
+    relogio_do_intervalo,
+    timeout_enviado,
+    trocar,
+)
 
 BASE = "https://esaj.tjac.jus.br/"
-
-
-def _baixar(tmp_path: Path, *, tipo_decisao: Literal["acordao", "monocratica"], n_pags: int) -> Path:
-    return Path(
-        download_cjsg_pages(
-            scraper=jus.scraper("tjac", sleep_time=0),
-            inp=InputCJSGEsajPuro(pesquisa="dano moral", tipo_decisao=tipo_decisao),
-            body={},
-            download_path=str(tmp_path),
-            get_n_pags_callback=lambda _html: n_pags,
-        )
-    )
 
 
 def _add(metodo: str, caminho: str, body: bytes = b"<html></html>", **kwargs) -> None:
@@ -62,7 +55,8 @@ def test_paginas_seguintes_pedem_a_aba_do_tipo_de_decisao(tmp_path, tipo_decisao
             match=[query_param_matcher({"tipoDeDecisao": aba, "pagina": pagina})],
         )
 
-    pasta = _baixar(tmp_path, tipo_decisao=tipo_decisao, n_pags=2)
+    scraper = jus.scraper("tjac", sleep_time=0, download_path=str(tmp_path))
+    pasta = Path(scraper.cjsg_download("dano moral", tipo_decisao=tipo_decisao, paginas=2))
 
     gets = [params_enviados(chamada.request) for chamada in responses.calls if chamada.request.method == "GET"]
     assert [(params["tipoDeDecisao"], params["pagina"]) for params in gets] == [(aba, "1"), (aba, "2")]
@@ -75,7 +69,8 @@ def test_busca_sem_resultado_guarda_a_primeira_pagina_com_os_bytes_recebidos(tmp
     _add(responses.POST, "resultadoCompleta.do")
     _add(responses.GET, "trocaDePagina.do", vazia)
 
-    pasta = _baixar(tmp_path, tipo_decisao="acordao", n_pags=0)
+    scraper = jus.scraper("tjac", sleep_time=0, download_path=str(tmp_path))
+    pasta = Path(scraper.cjsg_download("dano moral"))
 
     assert [arquivo.read_bytes() for arquivo in pasta.iterdir()] == [vazia]
 
@@ -115,7 +110,7 @@ _ESAJ_CJSG = ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")
 @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
 def test_pagina_seguinte_que_repete_a_primeira_levanta(tmp_path, sigla, mocker):
     """O portal que ignora o pedido de página devolve a 1 de novo: a coleta não fica com ela duplicada."""
-    mocker.patch("juscraper.courts._esaj.download.time.sleep")
+    relogio_do_intervalo(mocker)
     with pytest.raises(PaginaInesperadaError, match="repete os itens da página 1"):
         _baixar_duas_paginas(tmp_path, sigla, load_sample_bytes(sigla, "cjsg/results_normal_page_01.html"))
 
@@ -124,7 +119,7 @@ def test_pagina_seguinte_que_repete_a_primeira_levanta(tmp_path, sigla, mocker):
 @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
 def test_pagina_pedida_que_repete_a_primeira_levanta_sem_a_2_no_pedido(tmp_path, sigla, mocker):
     """A página 1 entra na conferência mesmo quando a seguinte pedida não é a 2."""
-    mocker.patch("juscraper.courts._esaj.download.time.sleep")
+    relogio_do_intervalo(mocker)
     primeira = load_sample_bytes(sigla, "cjsg/results_normal_page_01.html")
     padrao = (
         rf"^{sigla.upper()}: a página 3 da busca \(https://\S+/cjsg/trocaDePagina\.do\?\S+\) "
@@ -136,7 +131,7 @@ def test_pagina_pedida_que_repete_a_primeira_levanta_sem_a_2_no_pedido(tmp_path,
 
 @responses.activate
 def test_pagina_seguinte_sem_linhas_dentro_do_total_levanta(tmp_path, mocker):
-    mocker.patch("juscraper.courts._esaj.download.time.sleep")
+    relogio_do_intervalo(mocker)
     segunda = _sem_linhas(load_sample_bytes("tjac", "cjsg/results_normal_page_02.html"))
     padrao = (
         r"^TJAC: a página 2 da busca veio sem acórdãos \(https://\S+\), mas deveria trazer acórdãos, "
@@ -154,12 +149,12 @@ def test_pagina_seguinte_sem_linhas_dentro_do_total_levanta(tmp_path, mocker):
     [
         (
             lambda: _sem_linhas(load_sample_bytes("tjac", "cjsg/results_normal_page_01.html")),
-            r"^TJAC: a página 1 da busca veio sem resultados, mas deveria trazer resultados, "
-            r"porque a busca tem 13929 resultados\.$",
+            (r"^TJAC: a página 1 da busca veio sem resultados, mas deveria trazer resultados, "
+            r"porque a busca tem 13929 resultados\.$"),
         ),
         (
             lambda: sem_input_de_total(
-                load_sample("tjac", "cjsg/results_normal_page_01.html").replace("Resultados", "Itens")
+                trocar(load_sample("tjac", "cjsg/results_normal_page_01.html"), "Resultados", "Itens")
             ),
             r"^TJAC\b.*não traz a contagem",
         ),
@@ -177,7 +172,7 @@ def test_grava_os_bytes_recebidos_em_pasta_com_carimbo_dentro_de_cjsg(tmp_path, 
 
     O ``download_path`` ainda não existe, nem a pasta acima dele.
     """
-    mocker.patch("juscraper.courts._esaj.download.time.sleep")
+    relogio_do_intervalo(mocker)
     destino = tmp_path / "coletas" / "tjac"
     corpos = {int(pagina): corpo for pagina, corpo in _paginas_reais().items()}
 
@@ -194,7 +189,7 @@ def test_grava_os_bytes_recebidos_em_pasta_com_carimbo_dentro_de_cjsg(tmp_path, 
 @responses.activate
 @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
 def test_pedidos_do_cjsg_usam_o_perfil_cjsg_e_mandam_accept_e_referer(tmp_path, sigla, mocker):
-    mocker.patch("juscraper.courts._esaj.download.time.sleep")
+    relogio_do_intervalo(mocker)
     corpos = {pagina: load_sample_bytes(sigla, f"cjsg/results_normal_page_0{pagina}.html") for pagina in (1, 2)}
 
     _baixar_paginas(tmp_path, sigla, corpos, politica={"cjsg": {"timeout": 7}})
@@ -211,19 +206,19 @@ def test_pedidos_do_cjsg_usam_o_perfil_cjsg_e_mandam_accept_e_referer(tmp_path, 
 @pytest.mark.parametrize(("sigla", "pausa"), [*((sigla, 1.0) for sigla in _ESAJ_CJSG[:-1]), ("tjsp", 0.5)])
 def test_pausa_antes_de_cada_get_e_o_sleep_time_padrao_do_raspador(tmp_path, sigla, pausa, mocker):
     """Uma pausa entre o POST e o GET da página 1 e outra antes da página 2, do ``sleep_time`` documentado."""
-    dormir = mocker.patch("juscraper.courts._esaj.download.time.sleep")
+    pausas = relogio_do_intervalo(mocker)
     corpos = {pagina: load_sample_bytes(sigla, f"cjsg/results_normal_page_0{pagina}.html") for pagina in (1, 2)}
 
     _baixar_paginas(tmp_path, sigla, corpos)
 
-    assert [chamada.args for chamada in dormir.call_args_list] == [(pausa,), (pausa,)]
+    assert pausas == [pausa, pausa]
 
 
 @responses.activate
 @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
 def test_pagina_seguinte_que_nao_e_de_resultados_levanta(tmp_path, sigla, mocker):
     """A resposta do formulário (sem o input de total) no lugar da página 2 não vira página vazia."""
-    mocker.patch("juscraper.courts._esaj.download.time.sleep")
+    relogio_do_intervalo(mocker)
     with pytest.raises(PaginaInesperadaError, match="não é uma página de resultados"):
         _baixar_duas_paginas(tmp_path, sigla, load_sample_bytes(sigla, "cjsg/post_initial.html"))
 
@@ -231,7 +226,7 @@ def test_pagina_seguinte_que_nao_e_de_resultados_levanta(tmp_path, sigla, mocker
 @responses.activate
 @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
 def test_paginas_1_e_2_reais_passam_na_conferencia(tmp_path, sigla, mocker):
-    mocker.patch("juscraper.courts._esaj.download.time.sleep")
+    relogio_do_intervalo(mocker)
     pasta = _baixar_duas_paginas(tmp_path, sigla, load_sample_bytes(sigla, "cjsg/results_normal_page_02.html"))
     assert sorted(arquivo.name for arquivo in pasta.iterdir()) == ["cjsg_00001.html", "cjsg_00002.html"]
 
@@ -244,7 +239,7 @@ def test_total_de_paginas_usa_o_tamanho_de_pagina_do_tribunal(tmp_path, sigla, p
     Com 20 fixo, o TJAM baixava só metade das páginas, e o TJMS pedia páginas
     além do fim, que o portal devolve vazias.
     """
-    mocker.patch("juscraper.courts._esaj.download.time.sleep")
+    relogio_do_intervalo(mocker)
     scraper = jus.scraper(sigla, download_path=str(tmp_path))
     base = scraper.BASE_URL
     primeira = load_sample_bytes(sigla, "cjsg/results_normal_page_01.html")
@@ -277,3 +272,19 @@ def _so_as_primeiras_linhas(html: bytes, quantas: int) -> bytes:
     for linha in soup.select("tr.fundocinza1")[quantas:]:
         linha.decompose()
     return str(soup).encode("latin1", "replace")
+
+
+@responses.activate
+def test_primeira_pagina_e_lida_uma_vez_para_a_contagem_e_a_conferencia(tmp_path, mocker):
+    """O total de páginas e a conferência da página 1 saem da mesma leitura do HTML."""
+    paginas = _paginas_reais()
+    leituras = leituras_do_corpo(mocker, paginas["1"], "latin1")
+    _add(responses.POST, "resultadoCompleta.do")
+    for pagina, corpo in paginas.items():
+        aba = query_param_matcher({"tipoDeDecisao": "A", "pagina": pagina})
+        _add(responses.GET, "trocaDePagina.do", corpo, match=[aba])
+
+    pasta = jus.scraper("tjac", sleep_time=0, download_path=str(tmp_path)).cjsg_download("dano moral", paginas=[1, 2])
+
+    assert len(list(Path(pasta).iterdir())) == 2
+    assert len(leituras) == 1

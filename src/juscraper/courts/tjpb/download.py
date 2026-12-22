@@ -1,9 +1,10 @@
-"""Downloads raw results from the TJPB jurisprudence search (Laravel API)."""
+"""Baixa as respostas da pesquisa de jurisprudência do TJPB (API Laravel)."""
+import functools
 from urllib.parse import unquote
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 
@@ -53,10 +54,13 @@ def fetch_csrf_token(request_fn: RequestFn) -> str:
 
 
 def build_cjsg_payload(inp: InputCJSGTJPB, *, page: int = 1) -> dict:
-    """Build the JSON payload for the TJPB search API.
+    """Monta o corpo JSON da busca do TJPB.
 
-    The ``nr_rocesso`` (sic) key matches the backend spelling — do not
-    rename it without confirming the live API still accepts it.
+    O número do processo vai em ``nr_processo``, o campo que o formulário do
+    portal liga ao input (``v-model="jurisprudencia.nr_processo"``). O
+    ``nr_rocesso`` do objeto inicial do ``index.js`` do portal o servidor
+    ignora: em 17/12/2026, a busca com ele trazia o total sem o filtro (744),
+    e com ``nr_processo``, só o processo pedido.
 
     As datas de julgamento chegam em ``AAAA-MM-DD`` e vão em ``dt_inicio`` e
     ``dt_fim`` em ``DD/MM/AAAA``. Medido em 29/11/2026: com a data em ISO, a
@@ -73,7 +77,7 @@ def build_cjsg_payload(inp: InputCJSGTJPB, *, page: int = 1) -> dict:
         "jurisprudencia": {
             "ementa": inp.pesquisa,
             "teor": "",
-            "nr_rocesso": inp.numero_processo or "",
+            "nr_processo": inp.numero_processo or "",
             "id_classe_judicial": inp.id_classe or "",
             "id_orgao_julgador": inp.id_orgao_julgador or "",
             "id_relator": inp.id_relator or "",
@@ -89,38 +93,26 @@ def build_cjsg_payload(inp: InputCJSGTJPB, *, page: int = 1) -> dict:
 def cjsg_download_manager(
     inp: InputCJSGTJPB, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
 ) -> list:
-    """Download raw results from the TJPB jurisprudence search.
-
-    Returns a list of raw JSON responses (one per page).
+    """Baixa as respostas JSON da busca, uma por página.
 
     Args:
-        inp: Filtros validados da busca, repassados a :func:`build_cjsg_payload`
-            (datas em ``AAAA-MM-DD``). ``inp.paginas_normalizadas`` diz as
-            páginas (1-based). Com ``inp.auto_chunk`` e ``paginas=None``,
-            divide pela data que o backend filtra (``dt_inicio``/``dt_fim``)
-            a busca que passa de ``MAX_RESULTS`` (ver
-            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
-        request_fn: HTTP callable that handles retry + raise_for_status — em
-            uso normal e ``TJPBScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), centralizando backoff exponencial
-            para 429/5xx.
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
+        inp: Filtros validados da busca, repassados a :func:`build_cjsg_payload`.
+        request_fn: Função HTTP com retry e ``raise_for_status``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
 
     Raises:
-        PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
-            janela de data) não traz ``total``, ou quando uma página dentro do total vem sem a lista
-            ``hits``, sem decisão ou com as decisões de outra.
+        PaginaInesperadaError: Página sem ``total`` ou sem a lista ``hits``, ou
+            página dentro do total vazia ou com as decisões de outra.
     """
     # Antes do token: a página além do teto é recusada sem nenhuma requisição.
     recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // RESULTS_PER_PAGE, tribunal="TJPB")
-    xsrf_token = fetch_csrf_token(request_fn)
-    headers = {
-        "X-Requested-With": "XMLHttpRequest",
-        "X-XSRF-TOKEN": xsrf_token,
-    }
+
+    # O token sai antes do primeiro pedido de página, e não do começo do download: a pasta completa não pede nada.
+    @functools.cache
+    def headers() -> dict[str, str]:
+        return {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": fetch_csrf_token(request_fn)}
 
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
         janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
@@ -129,7 +121,7 @@ def cjsg_download_manager(
             "POST",
             SEARCH_URL,
             json=payload,
-            headers=headers,
+            headers=headers(),
             perfil="cjsg",
         )
         return exigir_json(resp, dict)
@@ -151,6 +143,8 @@ def cjsg_download_manager(
         inp.paginas_normalizadas,
         inp.data_julgamento_inicio,
         inp.data_julgamento_fim,
-        auto_chunk=inp.auto_chunk,
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            retomada=retomada,
+        ),
     )

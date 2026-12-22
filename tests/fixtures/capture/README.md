@@ -7,6 +7,34 @@ contrato offline (`test_*_contract.py`) via `responses` + `load_sample` ou
 
 Estes scripts **não são rodados pelo pytest**. São ferramentas de manutenção.
 
+Todo script grava pelo `dump` de `_util.py`, que troca os nomes de pessoas
+físicas por fictícios e zera CPF e OAB antes de gravar (`_pseudonimizar.py`).
+Se sobrar palavra de um nome trocado, nada é gravado. A regra e o que fazer
+quando a captura recusa um sample estão no docstring de `_pseudonimizar.py`.
+As opções do CLI do `_pseudonimizar`
+(`--ignorar`, `--parte`, `--representante`) entram na captura pelo
+`lote_pseudonimizado` ou pela `gravacao_conjunta` de fora, que passam aos
+lotes de dentro, e, no acórdão do eSAJ, pelo `CasoDeAcordao` de cada caso.
+
+## Páginas de recusa e de erro
+
+A captura que grava uma página de recusa ou de erro conferindo um marcador no
+corpo (um texto, uma chave do JSON) exige também o status HTTP que o portal
+devolve para ela, conferido ao vivo, com a data na docstring ou num
+comentário. É 200 na maioria das páginas (`capture_getarquivo_nao_pdf` em
+`_util.py`); quando é outro, a captura exige o observado (500 no
+`erro_api.json` de `comunica_cnj.py`, 401 no `chave_invalidada_401.json` de
+`datajud.py`). Sem o status ou sem o marcador, a captura levanta e nada é
+gravado; se vier a outra resposta aceitável (o PDF, a pasta, o resultado da
+busca), avisa e o sample gravado fica como está. O teste da captura cobre os
+quatro casos: grava a página, não grava a outra resposta aceitável e para sem
+gravar sem o marcador ou com status errado, como em
+`tests/_esaj/test_capture_getarquivo_nao_pdf.py`.
+
+A captura que confere a página com o parser do raspador (a exceção que ele
+levanta, como em `capture_cjpg_sem_campo` ou `tjro.capture_bloqueio`) segue o
+que o raspador aceita, e não precisa desta regra.
+
 ## Quando rodar
 
 - Ao adicionar um scraper novo (gera a primeira leva de samples).
@@ -27,7 +55,6 @@ python -m tests.fixtures.capture.tjms
 python -m tests.fixtures.capture.tjdft
 python -m tests.fixtures.capture.tjba
 python -m tests.fixtures.capture.tjmt
-python -m tests.fixtures.capture.tjap
 python -m tests.fixtures.capture.tjes
 python -m tests.fixtures.capture.tjrs
 python -m tests.fixtures.capture.datajud
@@ -74,7 +101,7 @@ Ao mudar a convenção, atualizar este README e os contratos em conjunto.
 
 ## Familia 1B (APIs JSON/GraphQL)
 
-Os scripts `tjdft.py`, `tjba.py`, `tjmt.py`, `tjap.py`, `tjes.py` e `tjrs.py`
+Os scripts `tjdft.py`, `tjba.py`, `tjmt.py`, `tjes.py` e `tjrs.py`
 capturam samples JSON para os contratos da familia 1B. A mesma convencao de
 cenarios vale para os endpoints JSON:
 
@@ -98,8 +125,8 @@ samples `cposg/resultado_*.html` e `cposg/partes_*.html`; as particularidades
 ## TJPE cpopg
 
 `python -m tests.fixtures.capture.tjpe_cpopg` recaptura os samples da
-consulta pública do PJe de 1º grau. Precisa do extra `waf` (`uv sync --extra
-dev --extra waf` e `uv run playwright install chromium`): quando o AWS WAF
+consulta pública do PJe de 1º grau. Precisa do extra `navegador` (`uv sync --extra
+dev --extra navegador` e `uv run playwright install chromium`): quando o AWS WAF
 desafia, o raspador obtém o cookie pelo Playwright e repete a requisição.
 Às vezes o WAF não desafia nem o cliente de linha de comando e responde o
 formulário com HTTP 200: o script avisa (`logger.warning`), mantém o
@@ -166,31 +193,32 @@ Saida em `tests/jusbr/samples/`:
 > `content: []`. Os testes cobrem esse caminho com `status=404`, sem sample.
 ado e inofensivo.
 
-**Sanitizacao agressiva pos-captura** acontece automaticamente:
+**Saneamento pos-captura.** O script so troca os CNJs reais por neutros
+(`00...0`, `11...1`) e trunca os campos textuais longos (`ementa`, `decisao`,
+...) em 80 caracteres. Os dados pessoais saem no `dump`, pela familia
+"PDPJ (API)" do helper `_pseudonimizar.py`:
 
-- **CNJs reais** viram neutros (`00...0`, `11...1`).
-- **Campos PII por chave** (`nome`, `cpf`, `cnpj`, `email`, `telefone`,
-  `endereco`, `oab`, `login`, ...) viram `"REDACTED"`.
-- **CPF/CNPJ por valor**: qualquer string que seja um CPF/CNPJ valido (com
-  digito verificador correto) e redatada em qualquer campo — o PDPJ espalha o
-  CPF como `login` da parte, `numero` de documento, dentro de `descricao`, etc.
-- **Campos textuais longos** (`ementa`, `decisao`, ...) truncados em 80 chars.
-- **Texto/HTML de documentos**: os nomes de partes/representantes (coletados do
-  proprio JSON do processo, antes da redacao) sao removidos, alem de regex
-  defensivo para CPF, e-mail e numero de OAB. Um documento cujo binario seja
-  PDF/opaco (nao-sanitizavel como texto) faz o script pular `documents/` com
-  aviso, para nao vazar PII. Lista exata dos campos tocados vive no script.
+- nome de parte, representante e signatario vira `Parte Ficticia N` /
+  `Advogado Ficticio N`, inclusive no texto do documento;
+- campos pessoais por chave (`email`, `telefone`, `endereco`, `cep`, `login`,
+  `cpf`, `nomeMae`, ...) viram `"REDACTED"` (numero, so zeros);
+- CPF/CNPJ por valor: o `numero` ao lado de `tipo` CPF/CNPJ e qualquer valor
+  com digito verificador valido sao zerados em qualquer campo (o PDPJ manda o
+  CPF tambem como inteiro, sem o zero a esquerda);
+- e-mail e OAB sem rotulo no texto sao redigidos.
 
-`auth_firefox()` esta **fora do escopo** dos contratos offline (depende de
-cookies reais do Firefox); candidato a cassette VCR na Fase 4 da #113.
+Um documento cujo binario seja PDF/opaco (nao-sanitizavel como texto) faz o
+script pular `documents/` com aviso, para nao vazar dado pessoal.
+
 ### DataJud (CNJ)
 
 `tests/fixtures/capture/datajud.py` captura samples para o contrato de
 `DatajudScraper.listar_processos`. O DataJud expoe o indice Elasticsearch
 da CNJ via API publica (`api-publica.datajud.cnj.jus.br`). A
 `DEFAULT_API_KEY` publicada na documentacao oficial fica embutida em
-`aggregators/datajud/client.py` e o script reusa via import — nada de
-env vars.
+`aggregators/datajud/client.py` e o script reusa via import. Quando o CNJ
+a recusa (HTTP 401), `JUSCRAPER_DATAJUD_API_KEY` passa a chave vigente,
+publicada em https://datajud-wiki.cnj.jus.br/api-publica/acesso.
 
 Diferencas vs. familia 1B:
 
@@ -207,6 +235,7 @@ Saida em `tests/datajud/samples/listar_processos/`:
 | `results_normal_page_02.json` | mesma busca + `search_after` do hit final da p1. |
 | `single_page.json` | `numero_processo=<CNJ_TJSP>` + `tamanho_pagina=1000`: 1 hit (`< tamanho_pagina` forca break). |
 | `no_results.json` | `numero_processo="00000000000000000000"` (estruturalmente valido, inexistente): `hits.hits == []`. |
+| `chave_invalidada_401.json` | corpo do HTTP 401 com a `CHAVE_INVALIDADA` (chave publica que o CNJ invalidou em dezembro de 2026). Gravado primeiro, porque nao depende de chave valida. |
 | `single_page_com_movs.json` | o processo do `single_page.json` com `mostrar_movs=True`: `_source.movimentos` real, cortado nas 3 primeiras (`MOVS_NO_SAMPLE`). `python -m tests.fixtures.capture.datajud com_movs` captura so este cenario, lendo o CNJ do `single_page.json` gravado. |
 
 Saneamento pos-captura: remove `highlight` (defesa) e corta os arrays de
@@ -219,6 +248,5 @@ O body Elasticsearch e construido por
 `build_listar_processos_payload` em `aggregators/datajud/download.py` —
 a mesma funcao usada pelo client em producao. O capture e os contratos
 em `tests/datajud/test_listar_processos_*_contract.py` importam dessa
-funcao, atendendo ao item 13 ("Payload builders públicos") de
-`CONTRIBUTING.md` > **Adding a new tribunal** (capture e producao falham
-juntos quando o body real do scraper muda).
+funcao (capture e producao falham juntos quando o body real do
+scraper muda).

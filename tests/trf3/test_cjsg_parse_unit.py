@@ -6,14 +6,15 @@ The ``informacoes-basicas`` fragments copy the markup of the first item of
 from __future__ import annotations
 
 import pytest
-from bs4 import BeautifulSoup, Tag
 
 import juscraper as jus
+from juscraper.core.html import HtmlElement, css_first, parse_html
 from juscraper.courts.trf3.cjsg_parse import _informacoes_basicas
+from tests._helpers import trocar_todas
 from tests.trf3._cjsg_mock import sample
 
 
-def _item(*extras: str) -> Tag:
+def _item(*extras: str) -> HtmlElement:
     spans = "".join(f'<span class="info">{texto}</span>' for texto in extras)
     html = (
         '<li class="acordao-retorno"><div class="informacoes-basicas">'
@@ -25,7 +26,7 @@ def _item(*extras: str) -> Tag:
         '<span class="info">Julgamento: 30/06/2026</span>'
         "</div></li>"
     )
-    item = BeautifulSoup(html, "html.parser").select_one("li")
+    item = css_first(parse_html(html), "li")
     assert item is not None
     return item
 
@@ -95,8 +96,7 @@ def test_nenhum_bloco_tem_mais_de_uma_linha_em_branco_seguida(nome: str) -> None
 def test_titulo_de_base_desconhecida_deixa_base_vazia_e_le_os_documentos() -> None:
     """Uma base com título que o parser não conhece sai ``None``, sem derrubar a leitura da página."""
     html = sample("results_normal_page_01.html").decode("utf-8")
-    assert "Pesquisa de Jurisprudência - Base TRF3" in html
-    html = html.replace("Pesquisa de Jurisprudência - Base TRF3", "Pesquisa de Jurisprudência - Base Nova")
+    html = trocar_todas(html, "Pesquisa de Jurisprudência - Base TRF3", "Pesquisa de Jurisprudência - Base Nova")
 
     df = jus.scraper("trf3").cjsg_parse([html])
 

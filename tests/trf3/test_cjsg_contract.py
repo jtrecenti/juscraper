@@ -25,7 +25,13 @@ from juscraper.courts.trf3.cjsg_download import (
     build_cjsg_payload,
 )
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
-from tests._helpers import AKAMAI_ACCESS_DENIED, assert_no_mojibake, load_sample_bytes
+from tests._helpers import (
+    AKAMAI_ACCESS_DENIED,
+    assert_no_mojibake,
+    leituras_do_corpo,
+    load_sample_bytes,
+)
+from tests.trf3._cjsg_contract import SEMESTRE, _semestre
 from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, add_page, add_search, sample
 
 CJSG_MIN_COLUMNS = {
@@ -33,15 +39,6 @@ CJSG_MIN_COLUMNS = {
     "data_julgamento", "data_publicacao", "meio_publicacao", "ementa",
     "base", "url_inteiro_teor", "inteiro_teor",
 }
-SEMESTRE = {"data_julgamento_inicio": "2026-01-01", "data_julgamento_fim": "2026-06-30"}
-
-
-def _semestre(pesquisa: str, base: str = "acordaos") -> dict[str, str]:
-    """POST body for ``SEMESTRE``: julgamento between 01/01/2026 and 30/06/2026."""
-    filtros = InputCJSGTRF3.model_validate({
-        "pesquisa": pesquisa, "base": base, "data_julgamento_inicio": "01/01/2026", "data_julgamento_fim": "30/06/2026",
-    })
-    return build_cjsg_payload(filtros)
 
 
 def _numero(numero_processo: str) -> dict[str, str]:
@@ -301,25 +298,6 @@ def test_cjsg_bloqueio_akamai_levanta_bot_challenge(mocker, corpo, referencia):
     assert len(responses.calls) == 1
 
 
-SLEEP_VALUE = 0.42
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_respeita_sleep_time_do_construtor(mocker):
-    """``sleep_time`` from the constructor reaches ``time.sleep`` before page 2.
-
-    Every call must use that value: a leftover literal (``time.sleep(1)``) or a
-    missing pause both fail.
-    """
-    sleep_mock = mocker.patch("time.sleep")
-    add_search(_semestre("medicamento"), "results_normal_page_01.html")
-    add_page(2, "results_normal_page_02.html")
-
-    jus.scraper("trf3", sleep_time=SLEEP_VALUE).cjsg("medicamento", paginas=range(1, 3), **SEMESTRE)
-
-    assert sleep_mock.call_args_list == [mocker.call(SLEEP_VALUE)]
-
-
 @responses.activate
 def test_cjsg_403_comum_segue_para_o_retry(mocker):
     """A 403 without the Akamai ``Access Denied`` body is retried, not a bot block."""
@@ -353,3 +331,17 @@ def test_cjsg_envia_cabecalhos_de_navegador_e_referer(mocker):
     assert post.method == "POST"
     assert post.headers["Referer"] == INDEX_URL.format(indice=0)
     assert post.headers["Origin"] == "https://web.trf3.jus.br"
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_download_le_a_primeira_pagina_uma_vez(mocker):
+    """A checagem da lista, o total e a conferência da página 1 saem da mesma leitura do HTML."""
+    mocker.patch("time.sleep")
+    leituras = leituras_do_corpo(mocker, sample("results_normal_page_01.html"), "utf-8")
+    add_search(_semestre("medicamento"), "results_normal_page_01.html")
+    add_page(2, "results_normal_page_02.html")
+
+    paginas = jus.scraper("trf3").cjsg_download("medicamento", paginas=range(1, 3), **SEMESTRE)
+
+    assert len(paginas) == 2
+    assert len(leituras) == 1

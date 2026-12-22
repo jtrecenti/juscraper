@@ -30,21 +30,17 @@ from tests._helpers import (
     corpo_form_parcial_matcher,
     load_sample,
     load_sample_bytes,
+    relogio_do_intervalo,
     urls_enviadas,
 )
+from tests.tjpe._cpopg_contract import BASE, CNJ, DETAIL_URL, LIST_URL, _busca, _detalhe, _form
 
-BASE = "https://pje.cloud.tjpe.jus.br/1g/"
-LIST_URL = BASE + "ConsultaPublica/listView.seam"
-DETAIL_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
 DOC_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLoginHTML.seam"
 # Corpo da peça: o visualizador real (``peca.html``, gravado por
 # ``tests/fixtures/capture/tjpe_cpopg.py``), que o download confere pelo link
 # "Gerar PDF" e grava sem mudar um byte.
 DOCUMENTO = load_sample_bytes("tjpe", "cpopg/peca.html")
-SEM_PLAYWRIGHT = ExtraAusenteError("playwright", "waf", uso="a obtenção do cookie aws-waf-token", tribunal="TJPE")
-# O processo de ``search_one_result.html`` e ``detail_normal.html``
-# (``FOUND_CNJ`` do script de captura).
-CNJ = "00147006920218172370"
+SEM_PLAYWRIGHT = ExtraAusenteError("playwright", "navegador", uso="a obtenção do cookie aws-waf-token", tribunal="TJPE")
 CNJ_FORMATADO = "0014700-69.2021.8.17.2370"
 # Segundo CNJ dos lotes; a busca devolve o mesmo sample.
 OUTRO_CNJ = "00000021220248170001"
@@ -70,16 +66,6 @@ def obter(mocker):
     )
 
 
-def _form(status: int = 200):
-    responses.add(
-        responses.GET,
-        LIST_URL,
-        body=load_sample_bytes("tjpe", "cpopg/form_initial.html"),
-        status=status,
-        content_type="text/html;charset=ISO-8859-1",
-    )
-
-
 def _desafio(method: str = responses.GET, url: str = LIST_URL, head_extra: str = ""):
     responses.add(
         method,
@@ -87,24 +73,6 @@ def _desafio(method: str = responses.GET, url: str = LIST_URL, head_extra: str =
         body=load_sample("tjpe", "cpopg/waf_challenge.html").replace("<head>", "<head>" + head_extra, 1),
         status=202,
         content_type="text/html; charset=UTF-8",
-    )
-
-
-def _busca(sample: str = "cpopg/search_one_result.html"):
-    responses.add(
-        responses.POST,
-        LIST_URL,
-        body=load_sample("tjpe", sample),
-        content_type="text/xml; charset=utf-8",
-    )
-
-
-def _detalhe(sample: str = "cpopg/detail_normal.html"):
-    responses.add(
-        responses.GET,
-        DETAIL_URL,
-        body=load_sample_bytes("tjpe", sample),
-        content_type="text/html",
     )
 
 
@@ -314,7 +282,7 @@ def test_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
     _desafio()
 
     # Sem a propagação, o ExtraAusenteError viraria linha só com id_cnj, como processo ausente.
-    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
         tjpe.cpopg(CNJ)
 
 
@@ -330,7 +298,7 @@ def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mock
     _desafio(url=DOC_URL)
 
     # Sem a propagação, cada peça viraria warning e ``pecas`` sairia vazia.
-    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
         tjpe.cpopg(CNJ, download_pecas=True, diretorio=str(tmp_path))
 
 
@@ -383,20 +351,21 @@ def test_cjsg_continua_em_sessao_propria(tjpe):
 )
 @pytest.mark.usefixtures("obter")
 @responses.activate
-def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, mocker, tmp_path, caplog, falha):
+def test_erro_ao_gravar_peca_encerra_o_lote(tjpe, mocker, tmp_path, caplog, falha):
     """Disco cheio na peça ``falha`` do 1º CNJ: ele sai com o detalhe, as peças já gravadas e o motivo.
 
-    O 2º CNJ sai completo. O processo do sample tem duas peças: falhar na 1ª
-    mostra que a 2ª não é pedida; falhar na 2ª, que a 1ª continua em ``pecas``.
+    O erro de gravação encerra o lote (matriz de falhas de ``core/failures.py``):
+    o 2º CNJ sai com o mesmo motivo, sem pedido. O processo do sample tem duas
+    peças: falhar na 1ª mostra que a 2ª não é pedida; falhar na 2ª, que a 1ª
+    continua em ``pecas``.
     """
     detalhe = load_sample_bytes("tjpe", "cpopg/detail_normal.html")
     ids = [doc_id for _, doc_id in extract_documento_urls(detalhe.decode("latin-1"))]
     assert len(ids) >= 2
     _form()
-    for _ in range(2):
-        _busca()
-        _detalhe()
-    for _ in range(falha + len(ids)):
+    _busca()
+    _detalhe()
+    for _ in range(falha):
         responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
     # A peça vazia de uma coleta anterior conta como não baixada: é pedida, e a gravação que falha não a corta.
     anterior = tmp_path / CNJ / f"{ids[falha - 1]}.html"
@@ -429,11 +398,10 @@ def test_erro_ao_gravar_peca_vira_falha_do_processo_e_o_lote_segue(tjpe, mocker,
     ]
     assert anterior.read_bytes() == b""
     assert not list(anterior.parent.glob("*.tmp"))
-    assert segundo["motivo_falha"] is None
-    assert [Path(p).stem for p in segundo["pecas"]] == ids
-    assert segundo["pecas_falhas"] == []
-    # As peças seguintes do 1º CNJ não são pedidas.
-    assert sum(url.startswith(DOC_URL) for url in urls_enviadas()) == falha + len(ids)
+    assert segundo["motivo_falha"] == "erro_de_gravacao"
+    # As peças seguintes do 1º CNJ e o 2º CNJ não são pedidos.
+    assert sum(url.startswith(DOC_URL) for url in urls_enviadas()) == falha
+    assert sum(chamada.request.method == "POST" for chamada in responses.calls) == 1  # uma busca só
     assert "No space left on device" in caplog.text
     # Um aviso só, o dos processos: as peças que o erro encerrou não se repetem no das peças.
     (aviso,) = avisos
@@ -485,7 +453,7 @@ def test_cpopg_download_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
     )
     _desafio()
 
-    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
         tjpe.cpopg_download(CNJ)
 
 
@@ -534,7 +502,7 @@ def test_mensagem_de_formulario_inesperado_cita_o_tribunal():
 @responses.activate
 def test_teto_de_renovacoes_da_sessao_chega_a_consulta_publica(mocker):
     """``max_renovacoes_falhas_seguidas`` do ``TJPEScraper`` vale para a consulta pública que ele cria."""
-    mocker.patch("juscraper.courts._trf.base.time.sleep")
+    relogio_do_intervalo(mocker)
     _form()
     _busca("cpopg/search_sessao_expirada.html")
 
@@ -552,8 +520,7 @@ def test_sleep_time_do_construtor_chega_ao_cpopg(mocker, obter):
 
     O mesmo valor vale entre as peças; a consulta pública é a dos TRFs.
     """
-    sleep = mocker.patch("time.sleep")
-    mocker.patch("juscraper.core.intervalo.time.monotonic", return_value=0.0)  # a espera inteira entre os CNJs
+    pausas = relogio_do_intervalo(mocker)
     for _ in range(2):
         _form()
         _busca()
@@ -561,7 +528,7 @@ def test_sleep_time_do_construtor_chega_ao_cpopg(mocker, obter):
 
     jus.scraper("tjpe", sleep_time=0.25).cpopg([CNJ, OUTRO_CNJ])
 
-    assert sleep.call_args_list == [mocker.call(0.25)]
+    assert pausas == [0.25]
 
 
 @responses.activate

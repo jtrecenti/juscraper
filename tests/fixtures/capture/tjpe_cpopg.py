@@ -1,9 +1,9 @@
 """Captura os samples do ``cpopg`` do TJPE (PJe de 1º grau, atrás do AWS WAF).
 
-Rodar da raiz do repositório, com o extra ``waf`` (o Playwright resolve o
+Rodar da raiz do repositório, com o extra ``navegador`` (o Playwright resolve o
 desafio quando ele aparece)::
 
-    uv sync --extra dev --extra waf
+    uv sync --extra dev --extra navegador
     uv run playwright install chromium
     uv run python -m tests.fixtures.capture.tjpe_cpopg
 
@@ -43,11 +43,12 @@ from juscraper.courts._trf.download import (
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 
 from ._util import (
+    PROCESSOS_DO_CPOPG_PJE,
     capturar_busca_sem_resultado,
     capturar_paginado,
     capturar_paginas_de_erro,
     capturar_pecas,
-    dump,
+    dump_por_processo,
     respostas_do_cpopg,
     rotas,
     samples_dir_for,
@@ -154,9 +155,7 @@ def main() -> None:
     arquivos |= capturar_paginas_de_erro(scraper, busca, detail_normal, paginador, eh_desafio_waf)
     arquivos |= desafio
     dest = samples_dir_for("tjpe", "cpopg")
-    for nome, conteudo in arquivos.items():
-        dump(dest / nome, conteudo)
-        logger.info("[tjpe] cpopg/%s (%d bytes)", nome, len(conteudo))
+    dump_por_processo(dest, arquivos, PROCESSOS_DO_CPOPG_PJE)
 
 
 if __name__ == "__main__":

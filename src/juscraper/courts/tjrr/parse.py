@@ -1,10 +1,10 @@
-"""Parse raw HTML results from the TJRR jurisprudence search (JSF/PrimeFaces)."""
+"""Lê o HTML da pesquisa de jurisprudência do TJRR."""
 import re
 
 import pandas as pd
-from bs4 import BeautifulSoup, Tag
 
 from juscraper.core.avisos import avisar
+from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
 from juscraper.utils.cnj import format_cnj
 
@@ -20,30 +20,29 @@ _TIPO_POR_TABELA = {_ACORDAOS: "acordao", _MONOCRATICAS: "monocratica"}
 _TABELA_NO_ID_RE = re.compile(rf":({_MONOCRATICAS}|{_ACORDAOS}):")
 
 
-def _tipo_decisao(div: Tag) -> str | None:
+def _tipo_decisao(div: HtmlElement) -> str | None:
     """Diz se a linha veio da tabela de acórdãos ou da de monocráticas."""
-    for tag in div.find_all(id=True):
-        match = _TABELA_NO_ID_RE.search(str(tag["id"]))
+    for tag in css_select(div, "[id]"):
+        match = _TABELA_NO_ID_RE.search(tag.get("id") or "")
         if match:
             return _TIPO_POR_TABELA[match.group(1)]
     return None
 
 
-def _parse_result_div(div: Tag) -> dict:
-    """Parse a single result div from the TJRR search page."""
+def _parse_result_div(div: HtmlElement) -> dict:
+    """Os campos de um resultado da página."""
     result = {}
-    doc_fields = div.find_all("div", class_="docParagrafo")
-    for field in doc_fields:
-        title_div = field.find("div", class_="docTitulo")
-        text_div = field.find("div", class_="docTexto")
-        if not title_div or not text_div:
+    for field in css_select(div, "div.docParagrafo"):
+        title_div = css_first(field, "div.docTitulo")
+        text_div = css_first(field, "div.docTexto")
+        if title_div is None or text_div is None:
             continue
-        title = title_div.get_text(strip=True).rstrip(":")
-        text = text_div.get_text(strip=True)
+        title = element_text(title_div, strip=True).rstrip(":")
+        text = element_text(text_div, strip=True)
 
         if "PROCESSO" in title.upper():
             # Extract process number and class
-            lines = text_div.get_text(separator="\n").strip().split("\n")
+            lines = element_text(text_div, "\n").strip().split("\n")
             for linha in lines:
                 line = linha.strip()
                 if re.match(r"^\d{20}$", line):
@@ -73,20 +72,18 @@ _COLUNAS = [
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
-    """Extract relevant data from the raw TJRR HTML responses.
+    """Uma linha por decisão das páginas HTML.
 
-    Returns a DataFrame with the decisions. ``tipo_decisao`` diz a tabela de
-    origem de cada linha: ``"acordao"`` ou ``"monocratica"``; ``None``, com
-    ``UserWarning``, quando a linha não a indica.
+    ``tipo_decisao`` sai ``None``, com ``UserWarning``, quando a linha não diz
+    a tabela de origem.
 
     Args:
-        resultados_brutos: List of raw HTML strings from the TJRR search.
+        resultados_brutos: Páginas HTML, uma string por página.
     """
     registros = []
     for html in resultados_brutos:
-        soup = BeautifulSoup(html, "html.parser")
-        result_divs = soup.find_all("div", id=lambda x: x and x.startswith("resultados"))
-        for div in result_divs:
+        doc = parse_html(html)
+        for div in css_select(doc, 'div[id^="resultados"]'):
             registro = _parse_result_div(div)
             if registro:
                 registro["tipo_decisao"] = _tipo_decisao(div)

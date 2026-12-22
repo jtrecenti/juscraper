@@ -1,0 +1,280 @@
+{
+  "data": "2026-12-16",
+  "codigo_testado": "2652a6b44c028e51a6c3a098ff54f4d1d0da6b21",
+  "versao_juscraper": "0.7.0",
+  "ambiente": {
+    "sistema": "Linux",
+    "python": "3.12.3",
+    "rede": "rede residencial; tipo de conexão e VPN não inspecionados"
+  },
+  "metodo": "Verificação do texto que o PR da issue #1111 traz ao TJES (inteiro_teor no cjpg e no cjsg com core='pje2g_mono'; comarca e id_comarca no cjpg), e reverificação do cjsg no core padrão. Consultas pela API pública do pacote, importado do código testado (o ramo do PR). Duas páginas por consulta, em sequência, sem repetição, com 2 s entre as consultas. Nenhum token ou credencial usado.",
+  "validacao": "cjsg (pje2g): linhas não vazias, com processo, relator, ementa e acordao preenchidos. cjsg (pje2g_mono): processo, relator e inteiro_teor preenchidos. cjpg: processo, relator, inteiro_teor, comarca e id_comarca preenchidos. Essa checagem não prova completude, paginação além da segunda página nem o funcionamento de filtros não exercitados.",
+  "evidencia": "Inclui parâmetros, horários UTC, formato dos retornos, contagens de preenchimento, status HTTP e hashes SHA-256 das respostas. Corpos de respostas, textos judiciais, nomes de partes, credenciais, IPs, caminhos locais e nomes de redes locais não são republicados.",
+  "resumo": {
+    "funcionando": 2
+  },
+  "endpoints_publicos_consultados": 2,
+  "resultados": [
+    {
+      "fonte": "tjes",
+      "endpoint": "cjsg",
+      "estado": "funcionando",
+      "motivo": "Retornou 40 acórdãos em 2 páginas no core padrão (pje2g), com processo, relator, ementa e acordao preenchidos, e 40 decisões monocráticas em 2 páginas no core pje2g_mono, com processo, relator e inteiro_teor preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.",
+      "cenario": "Linux local, rede residencial; jus.scraper('tjes').cjsg(pesquisa='dano moral', paginas=range(1, 3)) e o mesmo com core='pje2g_mono'. Duas páginas, sem outros filtros",
+      "tentativas": [
+        {
+          "fonte": "tjes",
+          "endpoint": "cjsg",
+          "parametros": {
+            "pesquisa": "dano moral",
+            "paginas": "range(1, 3)"
+          },
+          "colunas_exigidas": [
+            "processo",
+            "relator",
+            "ementa",
+            "acordao"
+          ],
+          "preenchimento_exigido": [
+            "processo",
+            "relator",
+            "ementa",
+            "acordao"
+          ],
+          "inicio_utc": "2026-12-17T01:42:29.279090+00:00",
+          "versao": "0.7.0",
+          "http": [
+            {
+              "metodo": "GET",
+              "origem": "https://sistemas.tjes.jus.br",
+              "caminho": "/consulta-jurisprudencia/api/search",
+              "status": 200,
+              "bytes": 1368898,
+              "sha256": "923a721537e2041afbac9a52206be93f6f185237926654ed40841f6bbe0695bb"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://sistemas.tjes.jus.br",
+              "caminho": "/consulta-jurisprudencia/api/search",
+              "status": 200,
+              "bytes": 1811518,
+              "sha256": "3af7bc56d90c503721d979bb3e2b5c9df48099c7fc8e83afefb641925e84d59c"
+            }
+          ],
+          "tabelas": {
+            "cjsg": {
+              "linhas": 40,
+              "colunas": [
+                "processo",
+                "ementa",
+                "relator",
+                "orgao_julgador",
+                "classe",
+                "classe_judicial_sigla",
+                "assunto",
+                "jurisdicao",
+                "competencia",
+                "dt_juntada",
+                "id",
+                "acordao",
+                "inteiro_teor",
+                "lista_assunto",
+                "localizacao",
+                "cargo_julgador",
+                "cd_assunto_principal",
+                "cd_classe_judicial",
+                "id_assunto_principal",
+                "id_classe_judicial",
+                "id_jurisdicao",
+                "id_localizacao",
+                "id_cargo_julgador",
+                "id_bin"
+              ],
+              "preenchidos": {
+                "processo": 40,
+                "relator": 40,
+                "ementa": 40,
+                "acordao": 40
+              }
+            }
+          },
+          "checagem": "aprovada",
+          "duracao_segundos": 1.45,
+          "fim_utc": "2026-12-17T01:42:30.734243+00:00"
+        },
+        {
+          "fonte": "tjes",
+          "endpoint": "cjsg",
+          "parametros": {
+            "pesquisa": "dano moral",
+            "paginas": "range(1, 3)",
+            "core": "pje2g_mono"
+          },
+          "colunas_exigidas": [
+            "processo",
+            "relator",
+            "inteiro_teor"
+          ],
+          "preenchimento_exigido": [
+            "processo",
+            "relator",
+            "inteiro_teor"
+          ],
+          "inicio_utc": "2026-12-17T01:42:32.734428+00:00",
+          "versao": "0.7.0",
+          "http": [
+            {
+              "metodo": "GET",
+              "origem": "https://sistemas.tjes.jus.br",
+              "caminho": "/consulta-jurisprudencia/api/search",
+              "status": 200,
+              "bytes": 946690,
+              "sha256": "9a96cdc726231139228efba55d02320a208d66bee4f1602216933974cf64befa"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://sistemas.tjes.jus.br",
+              "caminho": "/consulta-jurisprudencia/api/search",
+              "status": 200,
+              "bytes": 748970,
+              "sha256": "706430732b0c6830481f01a5c0906bb523636fe0a7d9b0289cf60cbe0a41a33d"
+            }
+          ],
+          "tabelas": {
+            "cjsg": {
+              "linhas": 40,
+              "colunas": [
+                "processo",
+                "ementa",
+                "relator",
+                "orgao_julgador",
+                "classe",
+                "classe_judicial_sigla",
+                "assunto",
+                "jurisdicao",
+                "competencia",
+                "dt_juntada",
+                "id",
+                "acordao",
+                "inteiro_teor",
+                "lista_assunto",
+                "localizacao",
+                "cargo_julgador",
+                "cd_assunto_principal",
+                "cd_classe_judicial",
+                "id_assunto_principal",
+                "id_classe_judicial",
+                "id_jurisdicao",
+                "id_localizacao",
+                "id_cargo_julgador",
+                "id_bin"
+              ],
+              "preenchidos": {
+                "processo": 40,
+                "relator": 40,
+                "inteiro_teor": 40
+              }
+            }
+          },
+          "checagem": "aprovada",
+          "duracao_segundos": 1.23,
+          "fim_utc": "2026-12-17T01:42:33.962387+00:00"
+        }
+      ]
+    },
+    {
+      "fonte": "tjes",
+      "endpoint": "cjpg",
+      "estado": "funcionando",
+      "motivo": "Retornou 40 sentenças em 2 páginas, com processo, relator, inteiro_teor, comarca e id_comarca preenchidos. O texto da sentença, que faltava na verificação de 03/10/2026, vem em inteiro_teor. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.",
+      "cenario": "Linux local, rede residencial; jus.scraper('tjes').cjpg(pesquisa='dano moral', paginas=range(1, 3)). Duas páginas, sem outros filtros",
+      "tentativas": [
+        {
+          "fonte": "tjes",
+          "endpoint": "cjpg",
+          "parametros": {
+            "pesquisa": "dano moral",
+            "paginas": "range(1, 3)"
+          },
+          "colunas_exigidas": [
+            "processo",
+            "relator",
+            "inteiro_teor",
+            "comarca",
+            "id_comarca"
+          ],
+          "preenchimento_exigido": [
+            "processo",
+            "relator",
+            "inteiro_teor",
+            "comarca",
+            "id_comarca"
+          ],
+          "inicio_utc": "2026-12-17T01:42:35.963037+00:00",
+          "versao": "0.7.0",
+          "http": [
+            {
+              "metodo": "GET",
+              "origem": "https://sistemas.tjes.jus.br",
+              "caminho": "/consulta-jurisprudencia/api/search",
+              "status": 200,
+              "bytes": 938632,
+              "sha256": "071e362667d87ada797d29f578db859c39c86c3132dee898bfee51534b7e9885"
+            },
+            {
+              "metodo": "GET",
+              "origem": "https://sistemas.tjes.jus.br",
+              "caminho": "/consulta-jurisprudencia/api/search",
+              "status": 200,
+              "bytes": 839800,
+              "sha256": "408b7241916d6d5b951c9cc3aa4b0ae6008ed5d9c1763185e3505446cf986ca6"
+            }
+          ],
+          "tabelas": {
+            "cjpg": {
+              "linhas": 40,
+              "colunas": [
+                "processo",
+                "ementa",
+                "relator",
+                "orgao_julgador",
+                "classe",
+                "classe_judicial_sigla",
+                "assunto",
+                "jurisdicao",
+                "competencia",
+                "dt_juntada",
+                "id",
+                "acordao",
+                "inteiro_teor",
+                "lista_assunto",
+                "localizacao",
+                "cargo_julgador",
+                "cd_assunto_principal",
+                "cd_classe_judicial",
+                "id_assunto_principal",
+                "id_classe_judicial",
+                "id_jurisdicao",
+                "id_localizacao",
+                "id_cargo_julgador",
+                "id_bin",
+                "comarca",
+                "id_comarca"
+              ],
+              "preenchidos": {
+                "processo": 40,
+                "relator": 40,
+                "inteiro_teor": 40,
+                "comarca": 40,
+                "id_comarca": 40
+              }
+            }
+          },
+          "checagem": "aprovada",
+          "duracao_segundos": 1.54,
+          "fim_utc": "2026-12-17T01:42:37.508383+00:00"
+        }
+      ]
+    }
+  ]
+}

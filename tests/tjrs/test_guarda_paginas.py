@@ -9,7 +9,7 @@ import ast
 from pathlib import Path
 from typing import TypeGuard
 
-from tests._ast_do_pacote import argumento_nomeado
+from tests._ast_do_pacote import argumento_nomeado, arvore_do_teste, nos_da_arvore
 
 METODOS = {"cjsg", "cjsg_download"}
 
@@ -32,7 +32,7 @@ def test_testes_tjrs_sempre_limitam_paginas():
     faltando = [
         f"{arquivo.name}:{no.lineno}: {ast.unparse(no)}"
         for arquivo in sorted(Path(__file__).parent.glob("test_*.py"))
-        for no in ast.walk(ast.parse(arquivo.read_text(encoding="utf-8")))
+        for no in nos_da_arvore(arvore_do_teste(f"tjrs/{arquivo.name}"))
         if _baixa_tudo(no)
     ]
     assert faltando == []

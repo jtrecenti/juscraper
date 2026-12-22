@@ -12,7 +12,7 @@ import responses
 
 from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError
 from juscraper.core.http import HTTPScraper
-from juscraper.core.waf import WAF_COOKIE, eh_desafio_waf, obter_waf_token, requisitar_com_renovacao
+from juscraper.core.waf import WAF_COOKIE, WafDoPortal, eh_desafio_waf, obter_waf_token, requisitar_com_renovacao
 
 URL = "https://example.test/api"
 # A marca depois de um ``<head>`` de 5 KB: fora do recorte de 4096 bytes da versao anterior.
@@ -64,10 +64,10 @@ def test_sem_playwright_cita_o_tribunal_e_o_extra(extra_ausente):
     with pytest.raises(ExtraAusenteError) as caught:
         obter_waf_token("https://exemplo.invalid/", tribunal="TJPE")
 
-    assert (caught.value.pacote, caught.value.extra, caught.value.tribunal) == ("playwright", "waf", "TJPE")
+    assert (caught.value.pacote, caught.value.extra, caught.value.tribunal) == ("playwright", "navegador", "TJPE")
     assert str(caught.value) == (
         f"TJPE: a obtenção do cookie {WAF_COOKIE} precisa do pacote opcional `playwright`. "
-        "Instale o extra que o traz: `pip install 'juscraper[waf]'`. Depois, rode `playwright install chromium`."
+        "Instale o extra que o traz: `pip install 'juscraper[navegador]'`. Depois, rode `playwright install chromium`."
     )
 
 
@@ -103,8 +103,7 @@ def _buscar(probe: _Probe, on_response=None, renovar=None) -> requests.Response:
         probe._request_with_retry,
         "GET",
         URL,
-        renovar=renovar or probe.renovar,
-        tribunal="TJX",
+        WafDoPortal(renovar or probe.renovar, "TJX"),
         on_response=on_response,
         expect_json=True,
     )
@@ -171,7 +170,7 @@ def test_falha_ao_obter_o_cookie_levanta_waf_challenge_error_com_o_motivo(probe)
 @responses.activate
 def test_sem_playwright_o_extra_ausente_sobe_como_esta(probe):
     responses.add(responses.GET, URL, status=202, headers={"x-amzn-waf-action": "challenge"})
-    erro = ExtraAusenteError("playwright", "waf", uso="a obtenção do cookie", tribunal="TJX")
+    erro = ExtraAusenteError("playwright", "navegador", uso="a obtenção do cookie", tribunal="TJX")
 
     def renovar():
         raise erro

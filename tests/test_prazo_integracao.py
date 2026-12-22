@@ -31,8 +31,13 @@ def test_offline():
 
 @pytest.mark.parametrize(
     ("argumentos", "esperado"),
-    [((), [(600,), (5,), None]), (("--timeout=7",), [None, (5,), None])],
-    ids=["default", "timeout_na_linha_de_comando"],
+    [
+        ((), [(600,), (5,), None]),
+        (("--timeout=7",), [None, (5,), None]),
+        # O ``timeout`` do ini (o do ``pyproject.toml``) não tira o prazo da integração.
+        (("-o", "timeout=300"), [(600,), (5,), None]),
+    ],
+    ids=["default", "timeout_na_linha_de_comando", "timeout_no_ini"],
 )
 def test_prazo_so_nos_testes_de_integracao(pytester, argumentos, esperado):
     """Só ``integration`` sem prazo próprio ganha o prazo; ``--timeout`` o substitui."""

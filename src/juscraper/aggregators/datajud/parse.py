@@ -1,6 +1,6 @@
-"""Functions for parsing DATAJUD API responses."""
+"""Leitura das respostas da API do DataJud."""
 import logging
-from typing import Any
+from typing import Any, NamedTuple
 
 import pandas as pd
 
@@ -24,16 +24,19 @@ def _envelope_hits(api_response: object) -> dict[str, Any] | None:
     return hits if isinstance(hits, dict) else None
 
 
-def contagem_da_resposta(api_response: object) -> tuple[int, str]:
-    """``count`` e ``relation`` de ``hits.total`` na resposta de ``contar_processos``.
+class TotalDaConsulta(NamedTuple):
+    """``hits.total`` validado por :func:`contagem_da_resposta`; quem o recebe não confere de novo."""
 
-    A página 1 de ``listar_processos`` passa pela mesma regra.
+    value: int
+    relation: str
+
+
+def contagem_da_resposta(api_response: object) -> TotalDaConsulta:
+    """``hits.total`` da contagem e da página 1 de ``listar_processos``.
 
     Raises:
-        TypeError: JSON na forma errada: resposta que não é objeto, sem o
-            objeto ``hits.total``, com ``value`` que não é inteiro ou
-            ``relation`` fora de ``"eq"``/``"gte"``. A contagem a converte em
-            linha ``json_invalido``, em vez de levantar ou inventar ``count=0``.
+        TypeError: Sem o objeto ``hits.total``, com ``value`` que não é
+            inteiro ou ``relation`` fora de ``"eq"``/``"gte"``.
     """
     hits = _envelope_hits(api_response)
     total = hits.get("total") if hits is not None else None
@@ -43,7 +46,7 @@ def contagem_da_resposta(api_response: object) -> tuple[int, str]:
     # ``bool`` herda de ``int``: ``True`` não é contagem.
     if not isinstance(value, int) or isinstance(value, bool) or relation not in ("eq", "gte"):
         raise TypeError(f"Campo 'hits.total' da resposta DataJud fora do formato: {total!r}.")
-    return value, relation
+    return TotalDaConsulta(value, relation)
 
 
 def _lista_de_hits(api_response: object) -> list[Any]:
@@ -73,25 +76,10 @@ def parse_datajud_api_response(
     *,
     mostrar_movs: bool = True,
 ) -> pd.DataFrame:
-    """Converte a resposta JSON do DataJud em um DataFrame.
+    """Um processo por hit, do ``_source``; sem hits, só a coluna ``numeroProcesso``.
 
-    Respostas malformadas geram exceção de parsing, em vez de serem tratadas
-    como buscas sem resultados.
-
-    Args:
-        api_response_json: Resposta JSON da API,
-            obtida por ``call_datajud_api``.
-        mostrar_movs: Inclui movimentações no DataFrame quando verdadeiro.
-
-    Returns:
-        Processos encontrados. Retorna um DataFrame vazio, só com a coluna
-            ``numeroProcesso``, quando a resposta é ``None`` ou ``hits.hits``
-            é uma lista vazia.
-
-    Raises:
-        TypeError: Quando a resposta não for objeto, ``hits.hits`` não for uma
-            lista, ou um elemento dela ou o seu ``_source`` não for objeto.
-        ValueError: Quando um hit não contiver ``_source``.
+    A resposta fora do formato levanta ``TypeError`` (o hit sem ``_source``,
+    ``ValueError``), em vez de passar por busca sem resultado.
     """
     if api_response_json is None:
         logger.warning("Received None for API response, cannot parse.")

@@ -9,10 +9,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
+from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError, RetryExhaustedError
 from juscraper.core.parse_utils import ler_data_br
 from juscraper.utils import params
 from juscraper.utils.params import (
+    OpcoesDaDivisao,
+    OpcoesDoIntervalo,
     iter_date_windows,
     normalize_datas,
     normalize_paginas,
@@ -20,6 +22,7 @@ from juscraper.utils.params import (
     run_chunked_search,
     validate_intervalo_datas,
 )
+from tests._amostras_de_falha import parcial_aninhado
 from tests._ast_do_pacote import arvores_do_pacote, nomes_publicos
 from tests._helpers import com_nota
 
@@ -27,7 +30,7 @@ from tests._helpers import com_nota
 
 
 def test_all_de_params_lista_todo_nome_publico():
-    """Nome público novo em ``params.py`` precisa entrar no ``__all__``; os reexports, em ``test_deprecacao.py``."""
+    """Nome público novo em ``params.py`` precisa entrar no ``__all__``."""
     assert nomes_publicos(arvores_do_pacote()["utils/params.py"]) - set(params.__all__) == set()
 
 
@@ -164,7 +167,7 @@ class TestValidateIntervaloDatas:
         [("01/01/2013", "31/12/2013"), ("01/03/2015", "29/02/2016"), ("29/02/2016", "27/02/2017")],
     )
     def test_max_anos_aceita_fim_antes_do_aniversario(self, inicio, fim):
-        validate_intervalo_datas(inicio, fim, max_anos=1)
+        validate_intervalo_datas(inicio, fim, OpcoesDoIntervalo(max_anos=1))
 
     @pytest.mark.parametrize(
         ("inicio", "fim"),
@@ -173,15 +176,19 @@ class TestValidateIntervaloDatas:
     )
     def test_max_anos_rejeita_fim_no_aniversario(self, inicio, fim):
         with pytest.raises(ValueError, match="no máximo 1 ano"):
-            validate_intervalo_datas(inicio, fim, max_anos=1)
+            validate_intervalo_datas(inicio, fim, OpcoesDoIntervalo(max_anos=1))
 
     def test_max_anos_dica_de_auto_chunk_so_em_julgamento(self):
         # O auto-chunk só divide julgamento: sugeri-lo em publicação não ajudaria.
         # A dica aponta para cjsg()/cjpg(), que é onde há auto-chunk; *_download não divide.
         with pytest.raises(ValueError, match=r"use cjsg\(\)/cjpg\(\) com auto_chunk=True"):
-            validate_intervalo_datas("01/01/2013", "01/01/2014", max_anos=1, rotulo="data_julgamento")
+            validate_intervalo_datas(
+                "01/01/2013", "01/01/2014", OpcoesDoIntervalo(max_anos=1, rotulo="data_julgamento")
+            )
         with pytest.raises(ValueError, match="data_publicacao") as exc_info:
-            validate_intervalo_datas("01/01/2013", "01/01/2014", max_anos=1, rotulo="data_publicacao")
+            validate_intervalo_datas(
+                "01/01/2013", "01/01/2014", OpcoesDoIntervalo(max_anos=1, rotulo="data_publicacao")
+            )
         assert "auto_chunk" not in str(exc_info.value)
 
     def test_rotulo_in_message(self):
@@ -189,7 +196,7 @@ class TestValidateIntervaloDatas:
             validate_intervalo_datas(
                 "01/01/2020",
                 "31/12/2021",
-                rotulo="data_julgamento",
+                OpcoesDoIntervalo(rotulo="data_julgamento"),
             )
 
     def test_inicio_after_fim_raises(self):
@@ -202,16 +209,16 @@ class TestValidateIntervaloDatas:
 
     def test_invalid_fim_format_raises(self):
         with pytest.raises(ValueError, match="data_fim"):
-            validate_intervalo_datas("01/01/2020", "2020-12-31", rotulo="data")
+            validate_intervalo_datas("01/01/2020", "2020-12-31", OpcoesDoIntervalo(rotulo="data"))
 
     def test_custom_max_dias(self):
         # 31 days allowed, 32 not.
         validate_intervalo_datas(
-            "01/01/2023", "01/02/2023", max_dias=31
+            "01/01/2023", "01/02/2023", OpcoesDoIntervalo(max_dias=31)
         )
         with pytest.raises(ValueError, match="no máximo 31 dias"):
             validate_intervalo_datas(
-                "01/01/2023", "02/02/2023", max_dias=31
+                "01/01/2023", "02/02/2023", OpcoesDoIntervalo(max_dias=31)
             )
 
     def test_default_origem_esaj(self):
@@ -221,7 +228,7 @@ class TestValidateIntervaloDatas:
     def test_custom_origem(self):
         with pytest.raises(ValueError, match="O TJRS aceita no máximo"):
             validate_intervalo_datas(
-                "01/01/2020", "31/12/2021", origem="O TJRS"
+                "01/01/2020", "31/12/2021", OpcoesDoIntervalo(origem="O TJRS")
             )
 
 
@@ -387,7 +394,8 @@ class TestRunChunkedSearch:
             return pd.DataFrame({"cd_acordao": ["shared"], "janela": [i]})
 
         df = run_chunked_search(
-            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao", max_anos=1,
+            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao",
+            opcoes=OpcoesDaDivisao(max_anos=1),
         )
         assert df.to_dict("records") == [{"cd_acordao": "shared", "janela": "01/01/2022"}]
 
@@ -399,7 +407,8 @@ class TestRunChunkedSearch:
             return cheia if i == "01/01/2023" else pd.DataFrame(columns=["data", "n", "cd_acordao"])
 
         df = run_chunked_search(
-            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao", max_anos=1,
+            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao",
+            opcoes=OpcoesDaDivisao(max_anos=1),
         )
         pd.testing.assert_frame_equal(df, cheia)
 
@@ -408,7 +417,8 @@ class TestRunChunkedSearch:
             return pd.DataFrame(columns=["cd_acordao", "ementa"])
 
         df = run_chunked_search(
-            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao", max_anos=1,
+            fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao",
+            opcoes=OpcoesDaDivisao(max_anos=1),
         )
         assert df.empty
         assert list(df.columns) == ["cd_acordao", "ementa"]
@@ -425,7 +435,7 @@ class TestRunChunkedSearch:
                 data_inicio="01/01/2022",
                 data_fim="31/12/2024",
                 dedup_key="cd_acordao",
-                max_anos=1,
+                opcoes=OpcoesDaDivisao(max_anos=1),
             )
         erro = exc_info.value
         # As janelas que passaram chegam no erro, e a que falhou fica nomeada.
@@ -441,7 +451,8 @@ class TestRunChunkedSearch:
 
         with pytest.raises(ColetaParcialError) as exc_info:
             run_chunked_search(
-                fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao", max_anos=1,
+                fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao",
+                opcoes=OpcoesDaDivisao(max_anos=1),
             )
         assert "01/01/2023 a 31/12/2023: RuntimeError('boom') Os arquivos baixados ficaram em /tmp/x." in str(
             exc_info.value
@@ -456,7 +467,8 @@ class TestRunChunkedSearch:
 
         with pytest.raises(ColetaParcialError, match="1 de 2 janela") as exc_info:
             run_chunked_search(
-                fetch, data_inicio="01/01/2022", data_fim="31/12/2023", dedup_key="cd_acordao", max_anos=1,
+                fetch, data_inicio="01/01/2022", data_fim="31/12/2023", dedup_key="cd_acordao",
+                opcoes=OpcoesDaDivisao(max_anos=1),
             )
         assert exc_info.value.resultado.empty
         assert list(exc_info.value.resultado.columns) == ["cd_acordao", "ementa"]
@@ -476,7 +488,7 @@ class TestRunChunkedSearch:
                 data_inicio="01/01/2022",
                 data_fim="31/12/2024",
                 dedup_key="cd_acordao",
-                max_anos=1,
+                opcoes=OpcoesDaDivisao(max_anos=1),
             )
         erro = exc_info.value
         assert list(erro.resultado["cd_acordao"]) == ["a-01/01/2022", "lida-2023", "a-01/01/2024"]
@@ -516,6 +528,31 @@ class TestRunChunkedSearch:
         assert exc_info.value.resultado.empty
         assert "cd_acordao" in exc_info.value.resultado.columns
 
+    @pytest.mark.parametrize("cadeia", ["direta", "aninhada", "sem_cause"])
+    def test_bloqueio_dentro_da_coleta_parcial_da_janela_encerra_as_seguintes(self, cadeia):
+        """A janela que levanta coleta parcial por bloqueio anti-bot guarda o que leu e não deixa pedir as outras.
+
+        O bloqueio é achado em qualquer ponto da cadeia (``causa_original``): no
+        ``__cause__``, abaixo de outro parcial (a coleta parcial de uma etapa
+        que virou a de outra) ou, sem ``__cause__``, na primeira falha.
+        """
+        pedidas: list[tuple[str | None, str | None]] = []
+        lida = pd.DataFrame({"cd_acordao": ["a"]})
+
+        def fetch(inicio, fim):
+            pedidas.append((inicio, fim))
+            bloqueio = BotChallengeBlockedError("TJXX", "https://portal.exemplo/consulta")
+            if cadeia == "sem_cause":
+                raise ColetaParcialError("a página 2 falhou", resultado=lida, falhas=[(None, None, bloqueio)])
+            if cadeia == "aninhada":
+                raise parcial_aninhado(bloqueio, lida)
+            raise ColetaParcialError("a página 2 falhou", resultado=lida, falhas=[]) from bloqueio
+
+        with pytest.raises(ColetaParcialError, match="3 de 3 janela") as exc_info:
+            run_chunked_search(fetch, data_inicio="01/01/2022", data_fim="31/12/2024", dedup_key="cd_acordao")
+        assert len(pedidas) == 1
+        assert exc_info.value.resultado["cd_acordao"].tolist() == ["a"]
+
     def test_multi_window_with_paginas_raises(self):
         def fetch(_i, _f):
             return pd.DataFrame({"cd_acordao": ["a"]})
@@ -526,7 +563,7 @@ class TestRunChunkedSearch:
                 data_inicio="01/01/2022",
                 data_fim="31/12/2024",
                 dedup_key="cd_acordao",
-                paginas=range(1, 3),
+                opcoes=OpcoesDaDivisao(paginas=range(1, 3)),
             )
 
     def test_single_window_with_paginas_ok(self):
@@ -539,7 +576,7 @@ class TestRunChunkedSearch:
             data_inicio="01/01/2024",
             data_fim="31/12/2024",
             dedup_key="cd_acordao",
-            paginas=range(1, 3),
+            opcoes=OpcoesDaDivisao(paginas=range(1, 3)),
         )
         assert len(df) == 1
 

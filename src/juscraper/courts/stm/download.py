@@ -19,6 +19,7 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
 )
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import MARCA_DO_WAF, cjsg_parse_manager, levantar_se_bloqueio
 
 BASE_URL = "https://jurisprudencia.stm.jus.br/consulta.php"
@@ -33,6 +34,18 @@ _FILTROS = {
     "revisor": "fq_ministro_revisor",
     "assunto": "fq_assunto_pesquisa",
 }
+
+
+def valor_do_filtro(valor: str) -> str:
+    """O valor de um ``fq_*`` com as aspas escapadas, como o Solr do portal as lê.
+
+    Com as aspas cruas, como a faceta as mostra (o assunto ``"LAVAGEM" OU
+    OCULTAÇÃO DE BENS``), a busca volta vazia, também pelo link da própria
+    faceta; escapadas, traz os documentos do assunto (17/12/2026: 0 contra 3
+    no ``cjsg`` e 0 contra 10 no ``listar_processos``).
+    """
+    return valor.replace('"', '\\"')
+
 
 # Pesquisa avançada do portal, a única que filtra por intervalo de datas. O
 # formulário monta a consulta no navegador (``processAdvsearch``, em
@@ -165,7 +178,7 @@ def build_cjsg_params(
     params |= {"start": str((pagina - 1) * RESULTS_PER_PAGE), "rows": str(RESULTS_PER_PAGE)}
     for nome, valor in filtros.items():
         if valor:
-            params[_FILTROS[nome]] = valor
+            params[_FILTROS[nome]] = valor_do_filtro(valor)
     return params
 
 
@@ -202,7 +215,10 @@ def _no_trecho(html: str, ancora: str, **cascata: Any) -> int | None:
     inicio = html.find(ancora)
     if inicio < 0:
         return None
-    return extract_count_with_cascade(html[inicio:inicio + _COUNT_TRECHO], **cascata)
+    # O trecho termina no fim de uma tag: cortado dentro de um atributo, a
+    # libxml2 2.11 e 2.12 registram um erro fatal falso, e a leitura o recusa.
+    fim = html.rfind(">", inicio, inicio + _COUNT_TRECHO) + 1
+    return extract_count_with_cascade(html[inicio:fim], **cascata)
 
 
 def total_de_documentos(html: str) -> int | None:
@@ -284,10 +300,12 @@ def cjsg_download_manager(
         paginas,
         lambda pagina: baixar_pagina(request_fn, build_cjsg_params(pesquisa, pagina, **busca), "cjsg"),
         cjsg_contagem,
-        tribunal="STM",
-        ler_parcial=cjsg_parse_manager,
-        sleep_time=sleep_time,
-        itens_da_pagina=cjsg_documentos,
-        itens="documentos",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="STM",
+            ler_parcial=cjsg_parse_manager,
+            sleep_time=sleep_time,
+            itens_da_pagina=cjsg_documentos,
+            itens="documentos",
+            retomada=retomada,
+        ),
     )

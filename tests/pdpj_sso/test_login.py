@@ -2,7 +2,6 @@
 import asyncio
 import os
 import re
-import signal
 import subprocess
 import sys
 import threading
@@ -28,6 +27,7 @@ from juscraper.aggregators._pdpj_sso.login import (
     obter_credencial_govbr,
 )
 from juscraper.core.exceptions import ExtraAusenteError
+from tests._ctrl_c import ctrl_c_na_espera
 from tests.pdpj_sso._jwt import token
 
 _SSO = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/auth?client_id=x"
@@ -296,7 +296,7 @@ def test_sem_playwright_orienta_a_instalar_o_extra(extra_ausente):
 
     assert str(erro.value) == (
         "O login pelo gov.br precisa do pacote opcional `playwright`. "
-        "Instale o extra que o traz: `pip install 'juscraper[govbr]'`. "
+        "Instale o extra que o traz: `pip install 'juscraper[navegador]'`. "
         "Ou passe um token já obtido em `auth(token)` ou na variável PDPJ_JWT."
     )
     assert erro.value.tribunal is None
@@ -316,7 +316,7 @@ def test_localizar_navegador_sem_nenhum_instalado_levanta(mocker):
 
 def test_localizar_navegador_fora_do_path_usa_o_primeiro_caminho_que_existe(mocker, tmp_path):
     instalado = tmp_path / "chrome.exe"
-    instalado.write_text("")
+    instalado.write_text("", encoding="utf-8")
     mocker.patch.object(login.shutil, "which", return_value=None)
     mocker.patch.object(login, "caminhos_navegador", return_value=[str(tmp_path / "ausente.exe"), str(instalado)])
     assert login.localizar_navegador() == str(instalado)
@@ -492,45 +492,13 @@ def test_cancelamento_encerra_a_espera(mocker):
         _esperar_credencial(page, _Captura(), 5, cancelar, _ErroFalso)  # type: ignore[arg-type]  # dublê da Page
 
 
-@pytest.fixture
-def ctrl_c_ativo():
-    """Garante o tratamento padrao do Ctrl-C durante o teste, e o restaura depois.
-
-    O pytest rodado em segundo plano (job com ``&`` num shell nao interativo)
-    herda o SIGINT ignorado, e o Python nao instala o ``default_int_handler``
-    nesse caso: o SIGINT do teste se perderia e ele falharia sem relacao com
-    o login.
-    """
-    anterior = signal.signal(signal.SIGINT, signal.default_int_handler)
-    yield
-    signal.signal(signal.SIGINT, anterior)
-
-
-@pytest.fixture
-def ctrl_c_no_join(mocker):
-    """Manda o SIGINT do Ctrl-C 0,2 s depois que o chamador entra no ``join`` do worker.
-
-    O prazo conta a partir do ``join``, dentro do ``obter_credencial_govbr``: o
-    ``KeyboardInterrupt`` nao tem como sair do ``pytest.raises`` do teste.
-    """
-    join_original = threading.Thread.join
-
-    def join(self, *args, **kwargs):
-        if threading.current_thread() is threading.main_thread():
-            # SIGINT real, como o do Ctrl-C: ``interrupt_main`` so marca o sinal, sem interromper a
-            # espera, e o ``worker.join()`` bloqueado seguiria ate o worker terminar.
-            threading.Timer(0.2, os.kill, args=(os.getpid(), signal.SIGINT)).start()
-        return join_original(self, *args, **kwargs)
-
-    mocker.patch.object(threading.Thread, "join", join)
-
-
-@pytest.mark.usefixtures("ctrl_c_ativo", "ctrl_c_no_join")
-@pytest.mark.skipif(sys.platform == "win32", reason="SIGINT enviado ao proprio processo")
+@pytest.mark.usefixtures("ctrl_c_ativo")
+@pytest.mark.skipif(sys.platform == "win32", reason="signal.pthread_kill nao existe no Windows")
 def test_ctrl_c_chega_ao_chamador_sem_esperar_o_worker(mocker):
-    cancelado = threading.Event()
+    preso, cancelado = threading.Event(), threading.Event()
 
     def worker(_timeout, _navegador, sessao):
+        preso.set()
         sessao.cancelar.wait(10)
         cancelado.set()
         raise RuntimeError("Login no gov.br cancelado.")
@@ -538,11 +506,14 @@ def test_ctrl_c_chega_ao_chamador_sem_esperar_o_worker(mocker):
     mocker.patch.object(login, "_obter_credencial", side_effect=worker)
     inicio = time.monotonic()
 
-    with pytest.raises(KeyboardInterrupt):
-        obter_credencial_govbr(timeout=5)
+    with ctrl_c_na_espera(preso, login.obter_credencial_govbr) as falha_do_envio:
+        with pytest.raises(KeyboardInterrupt):
+            obter_credencial_govbr(timeout=5)
+        decorrido = time.monotonic() - inicio
 
-    assert time.monotonic() - inicio < 5
-    assert cancelado.wait(5)
+    assert not falha_do_envio, falha_do_envio
+    assert decorrido < 5
+    assert cancelado.is_set()
 
 
 def test_ctrl_c_logo_depois_de_iniciar_o_worker_cancela_o_login(mocker):
@@ -584,17 +555,29 @@ def test_abrir_navegador_sem_porta_no_prazo_encerra_o_processo(mocker, tmp_path)
     assert processo.encerrado
 
 
-@pytest.mark.usefixtures("ctrl_c_ativo", "ctrl_c_no_join")
-@pytest.mark.skipif(sys.platform == "win32", reason="SIGINT enviado ao proprio processo")
+@pytest.mark.usefixtures("ctrl_c_ativo")
+@pytest.mark.skipif(sys.platform == "win32", reason="signal.pthread_kill nao existe no Windows")
 def test_ctrl_c_nao_espera_worker_preso(mocker):
     """Worker preso num passo que nao confere o cancelamento (``goto`` longo, por exemplo)."""
-    mocker.patch.object(login, "_obter_credencial", side_effect=lambda *_a: time.sleep(3))
+    preso, liberar = threading.Event(), threading.Event()
+
+    def worker(*_args):
+        preso.set()
+        liberar.wait(10)
+
+    mocker.patch.object(login, "_obter_credencial", side_effect=worker)
     inicio = time.monotonic()
 
-    with pytest.raises(KeyboardInterrupt):
-        obter_credencial_govbr(timeout=5)
+    with ctrl_c_na_espera(preso, login.obter_credencial_govbr) as falha_do_envio:
+        try:
+            with pytest.raises(KeyboardInterrupt):
+                obter_credencial_govbr(timeout=5)
+            decorrido = time.monotonic() - inicio
+        finally:
+            liberar.set()
 
-    assert time.monotonic() - inicio < 2
+    assert not falha_do_envio, falha_do_envio
+    assert decorrido < 5
 
 
 def test_timeout_de_navegacao_tem_teto_e_respeita_o_prazo():
@@ -666,18 +649,20 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
     # interpretador. Medido do pai, o intervalo incluiria a partida do Python e
     # o import do juscraper, que sob carga passam do limite sozinhos. O
     # ``atexit`` serve de marca de saída porque o interpretador só o executa
-    # depois de esperar as threads que não são daemon. O Ctrl-C só sai quando
-    # o worker falso já está preso: com prazo fixo, um worker que demorasse a
-    # partir receberia o sinal antes de existir, e o teste passaria sem medir
-    # nada. Até o Python 3.12, o Ctrl-C que interrompe o ``join`` faz o
-    # ``threading`` liberar o lock do worker vivo e dá-lo por encerrado
-    # (tratamento do bpo-45274). O interpretador então sai sem esperar o
-    # worker, com ou sem daemon, e o tempo não denuncia um worker não daemon.
-    # Por isso o worker falso também informa se a própria thread é daemon, o
-    # que vale em toda versão. O filho reinstala o tratamento do Ctrl-C, pelo
-    # mesmo motivo da fixture ctrl_c_ativo: ele herda o SIGINT do pytest.
+    # depois de esperar as threads que não são daemon. O Ctrl-C sai pelo mesmo
+    # ``ctrl_c_na_espera`` dos outros testes (o filho o acha pelo
+    # ``PYTHONPATH`` na raiz do repositório), que dispara o cronômetro logo
+    # antes do sinal. O Ctrl-C sai do bloco, que então não espera o worker
+    # preso de propósito. Até o Python 3.12, o
+    # Ctrl-C que interrompe o ``join`` faz o ``threading`` liberar o lock do
+    # worker vivo e dá-lo por encerrado (tratamento do bpo-45274). O
+    # interpretador então sai sem esperar o worker, com ou sem daemon, e o
+    # tempo não denuncia um worker não daemon. Por isso o worker falso também
+    # informa se a própria thread é daemon, o que vale em toda versão. O filho
+    # reinstala o tratamento do Ctrl-C, pelo mesmo motivo da fixture
+    # ctrl_c_ativo (tests/conftest.py): ele herda o SIGINT do pytest.
     codigo = (
-        "import atexit, os, signal, sys, threading, time\n"
+        "import atexit, signal, sys, threading, time\n"
         "signal.signal(signal.SIGINT, signal.default_int_handler)\n"
         "from juscraper.aggregators._pdpj_sso import login\n"
         "worker_preso = threading.Event()\n"
@@ -685,19 +670,23 @@ def test_ctrl_c_com_worker_preso_nao_segura_a_saida_do_interpretador():
         "    print(f'worker_daemon={threading.current_thread().daemon}', file=sys.stderr)\n"
         "    worker_preso.set()\n"
         "    time.sleep(20)\n"
+        "from tests._ctrl_c import ctrl_c_na_espera\n"
         "login._obter_credencial = credencial_presa\n"
-        "def ctrl_c():\n"
-        "    worker_preso.wait()\n"
+        "def marcar_inicio():\n"
         "    inicio = time.monotonic()\n"
         "    atexit.register(lambda: print(f'saida_em={time.monotonic() - inicio:.3f}', file=sys.stderr))\n"
-        "    os.kill(os.getpid(), signal.SIGINT)\n"
-        "threading.Thread(target=ctrl_c, daemon=True).start()\n"
-        "login.obter_credencial_govbr(timeout=5)\n"
+        "with ctrl_c_na_espera(worker_preso, login.obter_credencial_govbr, ao_enviar=marcar_inicio) as falhas:\n"
+        "    try:\n"
+        "        login.obter_credencial_govbr(timeout=5)\n"
+        "    finally:\n"
+        "        print(f'falhas_do_envio={falhas}', file=sys.stderr)\n"
     )
     completado = subprocess.run(
-        [sys.executable, "-c", codigo], capture_output=True, text=True, timeout=120, check=False,
+        [sys.executable, "-c", codigo], capture_output=True, encoding="utf-8", timeout=120, check=False,
+        env={**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2])},
     )
 
+    assert "falhas_do_envio=[]" in completado.stderr, completado.stderr
     assert "KeyboardInterrupt" in completado.stderr
     assert "worker_daemon=True" in completado.stderr, completado.stderr
     saida = re.search(r"saida_em=([\d.]+)", completado.stderr)
@@ -796,7 +785,7 @@ def test_localizar_navegador_informado_no_path_usa_o_encontrado(mocker):
 
 def test_localizar_navegador_informado_fora_do_path_usa_o_arquivo(mocker, tmp_path):
     executavel = tmp_path / "chrome"
-    executavel.write_text("")
+    executavel.write_text("", encoding="utf-8")
     mocker.patch.object(login.shutil, "which", return_value=None)
     assert login.localizar_navegador(str(executavel)) == str(executavel)
 

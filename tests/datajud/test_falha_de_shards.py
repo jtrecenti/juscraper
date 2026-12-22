@@ -15,8 +15,10 @@ import pytest
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, causa_original
 from tests._helpers import load_sample
+
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
 
 def _shards(failed: int, total: int = 5) -> dict[str, int]:
@@ -46,7 +48,6 @@ def _instalar_paginas(monkeypatch, paginas: list[dict[str, Any]]) -> list[dict[s
         return next(respostas)
 
     monkeypatch.setattr(datajud_client, "call_datajud_api", falso)
-    monkeypatch.setattr(datajud_client.time, "sleep", lambda _: None)
     return chamadas
 
 
@@ -83,7 +84,7 @@ def test_resposta_vazia_com_falha_de_shards_levanta_coleta_parcial(monkeypatch):
     assert "1 de 5 shard(s) falharam" in mensagem
     assert erro.resultado.empty
     assert len(erro.falhas) == 1
-    assert erro.__cause__ is erro.falhas[0][2]
+    assert causa_original(erro) is erro.falhas[0][2]
 
 
 def test_falha_de_shards_com_hits_preserva_paginas_anteriores_e_a_propria(monkeypatch):
@@ -274,31 +275,29 @@ class TestContarProcessos:
             "hits": {"total": {"value": 12345, "relation": "eq"}, "hits": []},
         }
 
-    def test_shards_falhos_viram_falha_do_tribunal_com_o_motivo(self, monkeypatch):
+    def test_shards_falhos_viram_falha_do_tribunal_com_o_motivo(self, monkeypatch, caplog):
+        """A coluna ``error`` traz o motivo ``resposta_parcial``, e os motivos dos shards vão para o log."""
         parcial = self._contagem(falhos=2)
         parcial["_shards"]["failures"] = [_falha_de_shard("node_not_connected_exception", "sem nó")]
 
-        df = self._contar(monkeypatch, [self._contagem(), parcial])
+        with caplog.at_level("WARNING", logger="juscraper.aggregators.datajud"):
+            df = self._contar(monkeypatch, [self._contagem(), parcial])
 
         assert df["tribunal"].tolist() == ["TJSP", "TJRS"]
         assert df["alias"].tolist() == ["api_publica_tjsp", "api_publica_tjrs"]
         assert df["count"].tolist() == [12345, pd.NA]
         assert df["relation"].tolist() == ["eq", None]
-        assert df["error"].tolist() == [
-            None,
-            "RuntimeError: Resposta parcial do Elasticsearch: 2 de 5 shard(s) falharam "
-            "(motivo: node_not_connected_exception: sem nó); a contagem pode estar incompleta.",
-        ]
+        assert df["error"].tolist() == [None, "resposta_parcial"]
+        assert (
+            "Resposta parcial do Elasticsearch: 2 de 5 shard(s) falharam "
+            "(motivo: node_not_connected_exception: sem nó); a contagem pode estar incompleta."
+        ) in caplog.text
 
     def test_timed_out_vira_falha_do_tribunal(self, monkeypatch):
         df = self._contar(monkeypatch, [self._contagem(timed_out=True), self._contagem()])
 
         assert df["count"].tolist() == [pd.NA, 12345]
-        assert df["error"].tolist() == [
-            "RuntimeError: Resposta parcial do Elasticsearch: a busca excedeu o tempo limite "
-            "(timed_out); a contagem pode estar incompleta.",
-            None,
-        ]
+        assert df["error"].tolist() == ["resposta_parcial", None]
 
     def test_resposta_parcial_sem_total_aponta_a_resposta_parcial(self, monkeypatch):
         """A resposta parcial é a causa; ``json_invalido`` a esconderia."""
@@ -307,7 +306,7 @@ class TestContarProcessos:
 
         df = self._contar(monkeypatch, [parcial, self._contagem()])
 
-        assert df["error"].iloc[0].startswith("RuntimeError: Resposta parcial do Elasticsearch: a busca excedeu")
+        assert df["error"].iloc[0] == "resposta_parcial"
         assert df["error"].iloc[1] is None
 
     def test_resposta_completa_mantem_a_contagem(self, monkeypatch):
@@ -371,4 +370,4 @@ def test_resposta_parcial_com_total_invalido_na_pagina_1_cita_as_duas_causas(mon
     mensagem = str(exc_info.value)
     assert "timed_out" in mensagem
     assert "1 de 5 shard(s) falharam" in mensagem
-    assert "Resposta inválida: Campo 'hits.total'" in mensagem
+    assert "Resposta inválida: TypeError(\"Campo 'hits.total'" in mensagem

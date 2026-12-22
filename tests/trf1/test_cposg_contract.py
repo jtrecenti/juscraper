@@ -25,9 +25,8 @@ from juscraper.courts.trf1.client import API_URL_1G, API_URL_2G, APLICACAO_2G
 from juscraper.courts.trf1.schemas import OutputCposgTRF1
 from tests import _pje_api
 from tests._helpers import assert_unknown_kwarg_raises, urls_enviadas
+from tests.trf1._cposg_contract import CNJ_APELACAO, SAMPLES
 
-SAMPLES = Path(__file__).parent / "samples" / "cposg"
-CNJ_APELACAO = "10088283520214013502"
 CNJ_AGRAVO = "10459070520264010000"
 CNJ_SO_NO_1G = "10030632720234013304"
 

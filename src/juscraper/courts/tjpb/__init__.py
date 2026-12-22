@@ -1,4 +1,4 @@
-"""Scraper para o TJPB."""
+"""Raspador do TJPB."""
 
 from juscraper.courts.tjpb.client import TJPBScraper
 

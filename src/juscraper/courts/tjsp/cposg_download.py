@@ -3,24 +3,23 @@ from __future__ import annotations
 
 import logging
 import re
-import time
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import requests
-from bs4 import BeautifulSoup, Tag
 
 from ...core.download import gravar_textos
+from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
 from ...utils.cnj import clean_cnj, format_cnj
+from .._esaj.falhas_processo import NaRetomada, baixar_processos
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from .._esaj.processo import paginas_movimentacoes, processos_da_busca
-from ._falhas import TabelaDoProcesso, baixar_processos
-from ._tentativas import com_novas_tentativas, verificar_bloqueio
+from .._esaj.tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
-    from ...utils.pagination.retomada import Retomada
+    from .client import TJSPScraper
 
 logger = logging.getLogger('juscraper.cposg_download')
 
@@ -32,20 +31,21 @@ _CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoesAjax"[^>]*>\s*</d
 _LINK_EXIBIR = re.compile(r'<div id="divExibirMovimentacoes".*?</div>', re.DOTALL)
 
 
-def cposg_download_html(  # noqa: PLR0913 - os testes de caracterização injetam a sessão (Mock), sem raspador
+def cposg_download_html(
+    raspador: TJSPScraper,
     id_cnj_list: str | list,
-    session: requests.Session,
-    u_base: str,
     download_path: str,
-    sleep_time: float = 0.5,
     *,
-    retomada: Retomada | None = None,
-    tabela_do_processo: TabelaDoProcesso | None = None,
+    na_retomada: NaRetomada | None = None,
 ) -> dict[str, str]:
     """Downloads the HTML of one or more processes from the CPOSG.
 
-    Com ``retomada``, cada processo vai para a pasta como
-    ``tabela_do_processo``, obrigatória com ela (:func:`~._falhas.baixar_processos`).
+    A sessão, a raiz do eSAJ e a pausa são as de ``raspador``. Com
+    ``na_retomada``, cada processo vai para a pasta como
+    ``na_retomada.tabela_do_processo`` (:func:`~juscraper.courts._esaj.falhas_processo.baixar_processos`).
+    Cada processo começa a ``sleep_time`` ou mais do fim do anterior pelo
+    ``intervalo_entre_pedidos`` do raspador, que separa também as chamadas
+    seguidas.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -55,8 +55,8 @@ def cposg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
             ficam gravadas em ``<download_path>/cposg``, de onde
             ``cposg_parse_manager`` as lê; o ``UserWarning`` delas sai de
             ``TJSPScraper.cposg_download``. O laço, as novas tentativas e o
-            motivo de cada falha são os do cpopg (:func:`~._falhas.baixar_processos`
-            e :func:`~._tentativas.com_novas_tentativas`).
+            motivo de cada falha são os do cpopg (:func:`~juscraper.courts._esaj.falhas_processo.baixar_processos`
+            e :func:`~juscraper.courts._esaj.tentativas.com_novas_tentativas`).
     """
     if isinstance(id_cnj_list, str):
         id_cnj_list = [id_cnj_list]
@@ -64,16 +64,17 @@ def cposg_download_html(  # noqa: PLR0913 - os testes de caracterização injeta
     # leria o download_path inteiro, inclusive os arquivos do cpopg.
     Path(download_path, 'cposg').mkdir(parents=True, exist_ok=True)
 
+    sleep_time = raspador.sleep_time
+
     def baixar(id_cnj: str) -> bool:
-        try:
-            return _cposg_download_html_single(id_cnj, session, u_base, download_path, sleep_time) is not None
-        finally:
-            # Também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
-            time.sleep(sleep_time)
+        # Entre um processo e o seguinte, também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
+        with raspador.intervalo_entre_pedidos.pedido(sleep_time):
+            return _cposg_download_html_single(
+                id_cnj, raspador.session, raspador.u_base, download_path, sleep_time,
+            ) is not None
 
     return baixar_processos(
-        id_cnj_list, Path(download_path, 'cposg'), baixar, logger,
-        retomada=retomada, tabela_do_processo=tabela_do_processo,
+        id_cnj_list, Path(download_path, 'cposg'), baixar, logger, na_retomada=na_retomada,
     )
 
 
@@ -139,16 +140,19 @@ def _incluir_movimentacoes(
     paginas = paginas_movimentacoes(get, url_movimentacoes, cd_processo, "TJSP")
     # ``paginas_movimentacoes`` confere cada página (a primeira com a tabela,
     # as seguintes com a linha de metadados) antes de entregá-la.
-    bloco = BeautifulSoup(next(paginas), 'html.parser')
+    bloco = parse_html(next(paginas))
     # A conferência da primeira página garante a tabela.
-    tabela = cast(Tag, bloco.find('tbody', id='tabelaMovimentacoesAjax'))
+    tabela = cast(HtmlElement, css_first(bloco, 'tbody#tabelaMovimentacoesAjax'))
     for pagina in paginas:
-        linhas = BeautifulSoup(f"<table><tbody>{pagina}</tbody></table>", 'html.parser')
-        tabela.extend(linhas.find_all('tr', class_='movimentacaoProcesso'))
-    links_paginacao = bloco.find('div', id='divLinksMovimentacoesPaginadas')
+        linhas = parse_html(f"<table><tbody>{pagina}</tbody></table>")
+        for linha in css_select(linhas, 'tr.movimentacaoProcesso'):
+            tabela.append(linha)
+    links_paginacao = css_first(bloco, 'div#divLinksMovimentacoesPaginadas')
     if links_paginacao is not None:
-        links_paginacao.decompose()
+        links_paginacao.drop_tree()
     html = _LINK_EXIBIR.sub('', html, count=1)
+    corpo = bloco.find('body')
+    conteudo = inner_html(corpo) if corpo is not None else inner_html(bloco)
     return _CONTAINER_VAZIO.sub(
-        lambda _: f'<div id="containerMovimentacoesAjax">{bloco}</div>', html, count=1,
+        lambda _: f'<div id="containerMovimentacoesAjax">{conteudo}</div>', html, count=1,
     )

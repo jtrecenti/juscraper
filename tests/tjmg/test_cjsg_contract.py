@@ -27,8 +27,6 @@ robust to the URL collision.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pandas as pd
 import pytest
 import requests
@@ -37,101 +35,12 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, CredencialRecusadaError
 from juscraper.courts.tjmg.client import TJMGScraper
 from juscraper.courts.tjmg.parse import cjsg_parse
 from tests._helpers import load_sample_bytes, query_param_subset_matcher, timeout_enviado, urls_enviadas
+from tests.tjmg._cjsg_contract import _add_search
 from tests.tjmg._helpers import FALHAS_DE_REDE, FORM_URL, SEARCH_URL, add_captcha, add_dwr, add_form
-
-CJSG_MIN_COLUMNS = {
-    "processo", "relator", "data_julgamento", "data_publicacao", "ementa",
-}
-
-_SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
-pytestmark = pytest.mark.skipif(
-    not (_SAMPLES_DIR / "form_acordao.html").exists(),
-    reason=(
-        "TJMG samples ainda não capturados — rode "
-        "`uv pip install -e \".[captcha]\" && python -m tests.fixtures.capture.tjmg` "
-        "para popular tests/tjmg/samples/cjsg/."
-    ),
-)
-
-
-def _add_search(sample_path: str, expected_query_subset: dict[str, str]):
-    """Search GET; body is shipped as latin-1 bytes (the scraper sets
-    ``resp.encoding = 'iso-8859-1'`` before reading ``resp.text``)."""
-    responses.add(
-        responses.GET,
-        SEARCH_URL,
-        body=load_sample_bytes("tjmg", sample_path),
-        status=200,
-        content_type="text/html; charset=ISO-8859-1",
-        match=[query_param_subset_matcher(expected_query_subset)],
-    )
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_typical_com_paginacao(txtcaptcha_falso, mocker):
-    """Two-page query exercises ``numeroRegistro=1`` and ``numeroRegistro=11``."""
-    mocker.patch("time.sleep")
-    add_form()
-    add_captcha()
-    add_dwr()
-    _add_search("cjsg/results_normal_page_01.html", {"numeroRegistro": "1"})
-    _add_search("cjsg/results_normal_page_02.html", {"numeroRegistro": "11"})
-
-    df = jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3))
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-    assert df["processo"].notna().all(), "processo nulo em alguma linha"
-    assert (df["processo"].astype(str).str.len() > 0).mean() >= 0.5, (
-        "mais da metade dos processos vazios — parser provavelmente quebrado"
-    )
-    assert df["processo"].nunique() > 1, (
-        "todos os processos iguais — paginação suspeita"
-    )
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_single_page(txtcaptcha_falso, mocker):
-    """Single page scenario (one search GET)."""
-    mocker.patch("time.sleep")
-    add_form()
-    add_captcha()
-    add_dwr()
-    _add_search("cjsg/single_page.html", {"numeroRegistro": "1"})
-
-    df = jus.scraper("tjmg").cjsg(
-        "homicidio qualificado dolo eventual", paginas=1
-    )
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-    assert df["processo"].notna().all(), "processo nulo em alguma linha"
-    assert (df["processo"].astype(str).str.len() > 0).mean() >= 0.5, (
-        "mais da metade dos processos vazios — parser provavelmente quebrado"
-    )
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_no_results(txtcaptcha_falso, mocker):
-    """Zero-hit query returns an empty DataFrame."""
-    mocker.patch("time.sleep")
-    add_form()
-    add_captcha()
-    add_dwr()
-    _add_search("cjsg/no_results.html", {"numeroRegistro": "1"})
-
-    df = jus.scraper("tjmg").cjsg(
-        "juscraper_probe_zero_hits_xyzqwe", paginas=1
-    )
-
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -173,6 +82,36 @@ def test_cjsg_revalida_captcha_quando_sessao_expira(txtcaptcha_falso, mocker):
 
     assert df["processo"].nunique() > 10
     assert sum("isCaptchaValid" in url for url in urls_enviadas()) == 2
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_401_que_persiste_apos_revalidar_guarda_as_paginas_baixadas(txtcaptcha_falso, mocker):
+    """O 401 do TJMG é a sessão do captcha, e não uma credencial: depois das revalidações, vira coleta parcial.
+
+    Sai o ``requests.HTTPError`` 401 como veio, e não ``CredencialRecusadaError``,
+    o 401 de credencial de quem usa que propaga: a página 1 fica em ``.resultado``.
+    """
+    mocker.patch("time.sleep")
+    add_form()
+    add_captcha()
+    add_dwr()
+    _add_search("cjsg/results_normal_page_01.html", {"numeroRegistro": "1"})
+    for revalidacao in range(3):
+        if revalidacao:
+            add_form()
+            add_captcha()
+            add_dwr()
+        responses.add(
+            responses.GET, SEARCH_URL, status=401, match=[query_param_subset_matcher({"numeroRegistro": "11"})],
+        )
+
+    with pytest.raises(ColetaParcialError) as erro:
+        jus.scraper("tjmg").cjsg("dano moral", paginas=range(1, 3))
+
+    assert isinstance(erro.value.__cause__, requests.HTTPError)
+    assert not isinstance(erro.value.__cause__, CredencialRecusadaError)
+    assert erro.value.__cause__.response.status_code == 401
+    assert erro.value.resultado["processo"].nunique() > 5
 
 
 @pytest.mark.parametrize("falha", FALHAS_DE_REDE)

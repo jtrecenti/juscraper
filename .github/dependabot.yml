@@ -1,0 +1,13 @@
+# Sobe as actions dos workflows: cada action sobe em todos os workflows no
+# mesmo PR, e o grupo junta todas as do mês num PR só.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "ci"

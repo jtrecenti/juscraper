@@ -1,11 +1,10 @@
-"""Downloads raw results from the TJPI jurisprudence search (HTML scraping)."""
+"""Baixa o HTML da pesquisa de jurisprudência do TJPI."""
 import re
-import time
 from urllib.parse import parse_qs, urlparse
 
-from bs4 import BeautifulSoup
-
+from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (
     AvisoVazio,
     Contagem,
@@ -17,6 +16,7 @@ from juscraper.utils.pagination import (
     parse_page_number,
 )
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJPI
 
@@ -25,7 +25,7 @@ RESULTS_PER_PAGE = 25
 
 
 def build_cjsg_params(inp: InputCJSGTJPI, page: int = 1) -> dict:
-    """Build the query-string params dict for the TJPI CJSG search endpoint.
+    """Monta a query string da busca do TJPI.
 
     As datas de julgamento vão em ``data_min``/``data_max``, o filtro de data
     do BFF, em ``AAAA-MM-DD``, o ``BACKEND_DATE_FORMAT`` de ``InputCJSGTJPI``:
@@ -106,7 +106,7 @@ def _jurisprudencias(html: str) -> tuple[int, list[str]] | None:
     return n_itens, _ITEM_ID.findall(html)
 
 
-def _last_page_links(soup: BeautifulSoup) -> set[int]:
+def _last_page_links(doc: HtmlElement) -> set[int]:
     """Lê os totais dos links ``»`` da página inteira.
 
     O link de última página não tem classe, ``rel`` nem ``aria-label``
@@ -115,11 +115,12 @@ def _last_page_links(soup: BeautifulSoup) -> set[int]:
     para que uma troca de tema do paginador não esconda o link da conferência.
     """
     totais = set()
-    for link in soup.select("a[href]"):
-        if link.get_text(strip=True) != _LAST_PAGE_TEXT:
+    for link in css_select(doc, "a[href]"):
+        if element_text(link, strip=True) != _LAST_PAGE_TEXT:
             continue
-        pagina = parse_qs(urlparse(str(link["href"])).query).get("page", [""])[0]
-        totais.add(parse_page_number(pagina, tribunal="TJPI", origem=f"link » {link['href']!r}"))
+        href = str(link.get("href") or "")
+        pagina = parse_qs(urlparse(href).query).get("page", [""])[0]
+        totais.add(parse_page_number(pagina, tribunal="TJPI", origem=f"link » {href!r}"))
     return totais
 
 
@@ -137,9 +138,9 @@ def _contagem(html: str) -> Contagem:
         ValueError: Nos casos de :func:`~juscraper.utils.pagination.resolve_total_pages`
             e de :func:`~juscraper.utils.pagination.parse_page_number`.
     """
-    soup = BeautifulSoup(html, "html.parser")
+    doc = parse_html(html)
     n_jurisprudencias = extract_count_with_cascade(
-        soup,
+        doc,
         css_selectors=_COUNT_SELECTORS,
         regex_patterns=_COUNT_PATTERNS,
         aviso_vazio=_AVISO_VAZIO,
@@ -148,7 +149,7 @@ def _contagem(html: str) -> Contagem:
     return contagem_pelos_resultados(
         n_jurisprudencias,
         resultados_por_pagina=RESULTS_PER_PAGE,
-        totais_links=_last_page_links(soup),
+        totais_links=_last_page_links(doc),
         tribunal="TJPI",
     )
 
@@ -156,39 +157,31 @@ def _contagem(html: str) -> Contagem:
 def cjsg_download_manager(
     inp: InputCJSGTJPI, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
 ) -> list:
-    """Download raw HTML pages from the TJPI jurisprudence search.
+    """Baixa o HTML da busca, uma string por página.
 
-    Returns a list of raw HTML strings (one per page).
+    A página além do total responde com o aviso de busca vazia; quando a menor
+    página pedida passa de 1 e vem com ele, a página 1 é pedida só para ler o
+    total, que vai para o aviso das páginas fora do intervalo.
 
     Args:
-        inp: Filtros validados da busca, repassados a :func:`build_cjsg_params`;
-            ``inp.paginas_normalizadas`` diz as páginas (1-based).
-        request_fn: HTTP callable that handles retry + raise_for_status — em
-            uso normal e ``TJPIScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), centralizando backoff exponencial
-            para 429/5xx.
-        sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
-            normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        inp: Filtros validados da busca, repassados a :func:`build_cjsg_params`.
+        request_fn: Função HTTP com retry e ``raise_for_status``.
+        sleep_time: Intervalo mínimo, em segundos, entre páginas.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
 
     Raises:
-        ValueError: Quando a menor página pedida (a 1, com ``paginas=None``)
-            não permite fixar o total de páginas; os casos estão em
-            :func:`_contagem`. O download para depois da primeira
-            requisição, em vez de estimar. A página além do total responde
-            com o aviso de busca vazia ("Sem resultados para:"); quando a menor
-            página pedida passa de 1 e vem com ele, a página 1 é pedida só
-            para ler o total da busca, que vai para o aviso das páginas fora
-            do intervalo.
-        PaginaInesperadaError: Quando uma página dentro do total não traz a
-            contagem, vem sem jurisprudência ou repete as de outra (inclusive
-            a menor pedida que veio com o aviso, se a página 1 informa um
-            total que a alcança). Herda de ``ValueError``.
+        ValueError: A menor página pedida não permite fixar o total de páginas
+            (:func:`_contagem`).
+        PaginaInesperadaError: Página dentro do total sem a contagem, sem
+            jurisprudência ou repetindo as de outra.
     """
+    intervalo = IntervaloEntrePedidos()  # o do laço, que separa também a página 1 pedida só para o total
+
     def _get_page(pagina_1based: int) -> str:
         params = build_cjsg_params(inp, page=pagina_1based)
-        resp = request_fn("GET", BASE_URL, params=params, perfil="cjsg")
+        with intervalo.pedido(sleep_time):
+            resp = request_fn("GET", BASE_URL, params=params, perfil="cjsg")
         resp.encoding = "utf-8"
         return resp.text
 
@@ -200,17 +193,19 @@ def cjsg_download_manager(
         if primeira == 1 or lida.n_resultados:
             return lida
         # A página além do total traz o aviso de busca vazia, que conta 0; o total da busca sai da página 1.
-        time.sleep(sleep_time)
         return _contagem(_get_page(1))
 
     return baixar_paginas_pedidas(
         paginas,
         _get_page,
         _contagem_da_busca,
-        tribunal="TJPI",
-        ler_parcial=cjsg_parse_manager,
-        sleep_time=sleep_time,
-        itens_da_pagina=_jurisprudencias,
-        itens="jurisprudências",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJPI",
+            ler_parcial=cjsg_parse_manager,
+            sleep_time=sleep_time,
+            itens_da_pagina=_jurisprudencias,
+            itens="jurisprudências",
+            retomada=retomada,
+            intervalo=intervalo,
+        ),
     )

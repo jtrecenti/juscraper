@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import functools
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 from urllib.parse import urlparse
@@ -11,11 +11,21 @@ from urllib.parse import urlparse
 import requests
 
 from juscraper.core.exceptions import BuscaRecusadaError
+from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
-from juscraper.utils.divisao_por_data import BuscaComTeto, ListaDoIndice, baixar_com_teto
+from juscraper.utils.divisao_por_data import (
+    BuscaComTeto,
+    JanelaDaColeta,
+    ListaDoIndice,
+    ListasDaJanela,
+    OpcoesDaColeta,
+    baixar_com_teto,
+)
+from juscraper.utils.opcoes import Opcao, Opcoes
 from juscraper.utils.pagination import (
     PaginaEsperada,
     exigir_pagina,
+    pagina_pedida,
 )
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, data_usuario_iso, to_br_date
 
@@ -41,6 +51,9 @@ BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
 SEARCH_URL = f"{BASE}/pesquisaPalavrasEspelhoAcordao.do"
 _DOMINIO = urlparse(BASE).hostname
+
+Parametro = str | list[str]
+"""Valor de um parâmetro da busca: as listas de seleção vão com um valor por opção."""
 
 PERFIL_CJSG = "cjsg"
 """Perfil HTTP de todas as requisicoes do ``cjsg`` (formulario, captcha e busca)."""
@@ -125,11 +138,75 @@ def _jsessionid(session: requests.Session) -> str:
     return session.cookies.get("JSESSIONID", domain=_DOMINIO) or ""
 
 
-def _build_params(inp: InputCJSGTJMG, pagina: int, total: int) -> dict:
+# Filtro de seleção -> (lista que o formulário envia, caixa de onde a opção sai).
+# O formulário escolhe a opção na caixa e a copia para a lista, que vai na busca
+# com um código por opção; as caixas (``codigoOrgaoJulgador``, ``classe`` etc.)
+# vão vazias, como no navegador, e o servidor as ignora: em 18/12/2026, "dano
+# moral" de 01 a 15/03/2024 trazia 2.226 acórdãos com e sem cada uma delas.
+_LISTAS_DO_FORMULARIO = {
+    "orgao_julgador": ("listaOrgaoJulgador", "codigoOrgaoJulgador"),
+    "relator": ("listaRelator", "codigoCompostoRelator"),
+    "classe": ("listaClasse", "classe"),
+    "assunto": ("listaAssunto", "assunto"),
+}
+# O prefixo com que a coluna ``relator`` traz o nome ("Des.(a) Newton Teixeira Carvalho").
+_PREFIXO_DO_RELATOR = re.compile(r"^\s*des\.?\s*\(a\)\s*", re.IGNORECASE)
+# O sufixo do juiz de direito no nome do relator: "(JD)", "(JD Convocado)", "(JD 2G)".
+_SUFIXO_DO_JD = re.compile(r"\s*\(\s*jd\b[^)]*\)\s*$", re.IGNORECASE)
+
+
+def _opcoes(form: HtmlElement, filtro: str, caixa: str) -> Opcoes[str]:
+    """As opções de ``caixa`` no formulário, com o código de cada uma, pela regra de :class:`Opcoes`.
+
+    Dois códigos com o mesmo nome, a menos de caixa e acento (a classe "Arg
+    Inconstitucionalidade", sete caminhos de assunto), vão juntos: a busca
+    leva os dois, como o nome que o usuário vê. No assunto, o último nível
+    do caminho ("Indenização por Dano Moral") é atalho, que vale quando não
+    se repete em outro caminho. No relator, o nome sem o sufixo do juiz de
+    direito ("X" de "X (JD Convocado)") é apelido: ``"X"`` leva ``"X"`` e
+    ``"X (JD Convocado)"``, que têm códigos diferentes, e o nome com o
+    sufixo leva só o dele.
+    """
+    opcoes = []
+    for opt in css_select(form, f'select[name="{caixa}"] option'):
+        nome, codigo = " ".join(element_text(opt, " ").split()), opt.get("value") or ""
+        if not (codigo and nome):
+            continue
+        sem_sufixo = _SUFIXO_DO_JD.sub("", nome) if filtro == "relator" else nome
+        apelidos = (sem_sufixo,) if sem_sufixo != nome else ()
+        atalhos = (nome.rsplit(">", 1)[-1],) if filtro == "assunto" and ">" in nome else ()
+        opcoes.append(Opcao(nome, codigo, apelidos=apelidos, atalhos=atalhos))
+    return Opcoes(opcoes, rotulo="TJMG cjsg", filtro=filtro, onde="no formulário")
+
+
+def _codigos(filtro: str, nomes: list[str], opcoes: Opcoes[str]) -> list[str]:
+    """Os códigos das opções de ``nomes``; no ``relator``, o ``"Des.(a)"`` da coluna sai do nome."""
+    if filtro == "relator":
+        nomes = [_PREFIXO_DO_RELATOR.sub("", nome) for nome in nomes]
+    return opcoes.valores(nomes)
+
+
+def _selecoes_dos_filtros(inp: InputCJSGTJMG, form: str) -> dict[str, list[str]]:
+    """As listas de seleção da busca, com os códigos dos nomes de ``inp`` lidos no formulário."""
+    if not any(getattr(inp, filtro) for filtro in _LISTAS_DO_FORMULARIO):
+        return {}
+    arvore = parse_html(form)
+    return {
+        lista: _codigos(filtro, nomes, _opcoes(arvore, filtro, caixa))
+        for filtro, (lista, caixa) in _LISTAS_DO_FORMULARIO.items()
+        if (nomes := getattr(inp, filtro))
+    }
+
+
+def _build_params(
+    inp: InputCJSGTJMG, pagina: int, total: int, selecoes: dict[str, list[str]] | None = None
+) -> dict:
     """Os parâmetros da página ``pagina`` da busca, com os filtros de ``inp`` (datas em ``DD/MM/AAAA``).
 
     ``total`` é o ``totalLinhas`` que a página 1 informou (``1`` na própria
     página 1). Filtro ausente vai como ``""``: o backend exige as chaves.
+    ``selecoes`` são as listas de seleção (:func:`_selecoes_dos_filtros`),
+    cada uma com um código por opção, como o formulário as envia.
     """
     linhas_por_pagina = inp.tamanho_pagina
     offset = (pagina - 1) * linhas_por_pagina + 1
@@ -163,6 +240,7 @@ def _build_params(inp: InputCJSGTJMG, pagina: int, total: int) -> dict:
         "observacoes": "",
         "linhasPorPagina": str(linhas_por_pagina),
         "pesquisaPalavras": "Pesquisar",
+        **(selecoes or {}),
     }
 
 
@@ -179,16 +257,29 @@ def _validate_session(
 ) -> None:
     """Open the search form and validate the captcha in the current session.
 
-    Usado na abertura do ``cjsg`` e de novo quando a validacao expira no meio
-    da paginacao (HTTP 401), para que as duas entradas repitam a mesma
-    sequencia (formulario, captcha, DWR) e a mesma mensagem de erro.
+    Usado quando a validacao expira no meio da paginacao (HTTP 401). A
+    abertura do ``cjsg`` faz os mesmos dois passos (:func:`_abrir_formulario`
+    e :func:`_validar_captcha`), com os nomes dos filtros resolvidos entre eles.
+    """
+    _abrir_formulario(request_fn)
+    _validar_captcha(request_fn, session, max_attempts=max_attempts)
+
+
+def _validar_captcha(request_fn: RequestFn, session: requests.Session, max_attempts: int = 3) -> None:
+    """Valida o captcha na sessão aberta pelo formulário.
 
     Raises:
         CaptchaEsgotadoError: O portal recusou o captcha nas ``max_attempts``
             tentativas (motivo ``captcha_esgotado``).
     """
-    exigir_pagina(request_fn("GET", FORM_URL, perfil=PERFIL_CJSG), _FORMULARIO, url=FORM_URL)
     exigir_captcha(request_fn, CAPTCHA_CJSG, jsessionid=_jsessionid(session), max_attempts=max_attempts)
+
+
+def _abrir_formulario(request_fn: RequestFn) -> str:
+    """Abre o formulário de busca, que abre a sessão do captcha, e devolve o HTML dele."""
+    resp = exigir_pagina(request_fn("GET", FORM_URL, perfil=PERFIL_CJSG), _FORMULARIO, url=FORM_URL)
+    resp.encoding = "iso-8859-1"
+    return resp.text
 
 
 def _fetch_page_revalidating(
@@ -229,49 +320,68 @@ def cjsg_download(
     """Executa a busca de acórdãos no TJMG e devolve o HTML bruto de cada página.
 
     Args:
-        inp: Entrada validada de ``cjsg``, com as datas já em
-            ``DD/MM/AAAA``. ``inp.paginas_normalizadas`` são as páginas a
-            baixar (1-based) em cada lista da busca (``None`` baixa todas), e
-            ``inp.tamanho_pagina``, os resultados por página.
-            ``inp.auto_chunk``: com ``paginas=None``, a busca que o portal
-            recusa por passar de :data:`MAX_RESULTS` ("muitos resultados") é
-            dividida por data de julgamento (:func:`_baixar`). Sem
-            ele, ou com ``paginas`` explícito, ela levanta ``ValueError``.
+        inp: Entrada validada de ``cjsg``, com as datas em ``DD/MM/AAAA``; a
+            divisão por data fica em :func:`_baixar`.
         sleep_time: Pausa, em segundos, entre as páginas.
-        request_fn: Função HTTP que cuida do retry e do ``raise_for_status``; em
-            uso normal, ``TJMGScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), chamada com o perfil
-            :data:`PERFIL_CJSG`, que centraliza o backoff exponencial para
-            403/429/500/502/503/504, timeout e conexão derrubada.
-        session: Compartilhada com ``request_fn`` (mesma session do
-            :class:`HTTPScraper`). Precisamos do handle direto para ler o
-            ``JSESSIONID`` do cookie jar e montá-lo no body DWR do captcha.
-        retomada: A pasta da coleta retomável, repassada a
-            :func:`~juscraper.utils.divisao_por_data.baixar_com_teto`; com
-            ela, as páginas vão para a pasta, e o retorno é vazio.
+        request_fn: Função HTTP com retry e ``raise_for_status``, chamada com o
+            perfil :data:`PERFIL_CJSG`.
+        session: A sessão de ``request_fn``, de onde sai o ``JSESSIONID`` que
+            vai no corpo DWR do captcha.
+        retomada: A pasta da coleta retomável; com ela, o retorno é vazio.
 
     Returns:
         HTML bruto de cada página baixada.
     """
-    _validate_session(request_fn, session)
+    # Os nomes são resolvidos antes do captcha: o nome que não está no formulário não gasta a validação.
+    @functools.cache
+    def abrir_a_sessao() -> dict[str, list[str]]:
+        selecoes = _selecoes_dos_filtros(inp, _abrir_formulario(request_fn))
+        _validar_captcha(request_fn, session)
+        return selecoes
 
-    def pedir(pagina: int, total: int, extra: dict[str, str]) -> str:
-        return _fetch_page_revalidating(request_fn, session, {**_build_params(inp, pagina, total), **extra})
+    def pedir(pagina: int, total: int, extra: Mapping[str, Parametro]) -> str:
+        params = {**_build_params(inp, pagina, total, abrir_a_sessao()), **extra}
+        return _fetch_page_revalidating(request_fn, session, params)
 
-    base = _build_params(inp, 1, 1)
+    @functools.cache
+    def base() -> dict:
+        return _build_params(inp, 1, 1, abrir_a_sessao())
+
     consulta = _Consulta(pedir, base)
-    return _baixar(inp, _fetch_page(request_fn, base), consulta, sleep_time=sleep_time, retomada=retomada)
+    # Com pasta (e a página 1 na seleção), a sessão e a página 1 saem do primeiro pedido de página,
+    # para a pasta completa voltar sem requisição.
+    adiar = retomada is not None and pagina_pedida(inp.paginas_normalizadas, 1)
+    primeira = None if adiar else _fetch_page(request_fn, base())
+    return _baixar(inp, primeira, consulta, sleep_time=sleep_time, retomada=retomada)
 
 
-def _listas(first_html: str, base: dict) -> list[tuple[str | None, dict[str, str]]]:
+def _valores(valor: Parametro) -> list[str]:
+    return valor if isinstance(valor, list) else [valor]
+
+
+_LISTAS_DE_SELECAO = frozenset(lista for lista, _ in _LISTAS_DO_FORMULARIO.values())
+
+
+def _muda_a_busca(chave: str, valor: list[str], base: dict) -> bool:
+    """Se o parâmetro do link muda a busca: chave nova ou lista de seleção com outros valores.
+
+    As demais chaves da busca (as datas da janela da divisão, por exemplo) ficam como na busca.
+    """
+    return chave not in base or (chave in _LISTAS_DE_SELECAO and base[chave] != valor)
+
+
+def _listas(first_html: str, base: dict) -> list[tuple[str | None, dict[str, Parametro]]]:
     """As listas a baixar: ``[(None, {})]`` na busca comum, uma por categoria na categorizada.
 
-    Na categorizada, cada lista leva os parâmetros que o link dela acrescenta
-    à busca (``excluirRepetitivos=true``, ``listaClasse=600``). A página com o
-    erro do banco (``ORA-20000``) levanta :class:`TJMGBuscaSemListaError`.
+    Na categorizada, cada lista leva os parâmetros que o link dela muda na
+    busca (``excluirRepetitivos=true``, ``listaClasse=600``). Com a classe na
+    busca, o link dos repetitivos repete as classes e acrescenta a dele
+    (``listaClasse=8&listaClasse=600&listaClasse=600``, 18/12/2026): a lista
+    vai com os valores do link. A página com o erro do banco (``ORA-20000``)
+    levanta :class:`TJMGBuscaSemListaError`.
     """
-    listas: list[tuple[str | None, dict[str, str]]] = [
-        (nome, {chave: valor for chave, valor in link.items() if chave not in base})
+    listas: list[tuple[str | None, dict[str, Parametro]]] = [
+        (nome, {chave: valor for chave, valor in link.items() if _muda_a_busca(chave, valor, base)})
         for nome, link in listas_da_busca_categorizada(first_html)
     ]
     if listas and all(extra for _, extra in listas):
@@ -302,7 +412,7 @@ class _Pagina:
     """
 
     html: str
-    extra: dict[str, str]
+    extra: Mapping[str, Parametro]
     acordaos: list[str] | None = field(init=False)
 
     def __post_init__(self) -> None:
@@ -339,9 +449,9 @@ def _datas_da_janela(inicio: str | None, fim: str | None) -> dict[str, str]:
     return {"dataJulgamentoInicial": to_br_date(inicio) or "", "dataJulgamentoFinal": to_br_date(fim) or ""}
 
 
-def _chave_da_lista(extra: dict[str, str]) -> tuple[tuple[str, str], ...]:
+def _chave_da_lista(extra: Mapping[str, Parametro]) -> tuple[tuple[str, tuple[str, ...]], ...]:
     """A lista de uma página pelos parâmetros que ela acrescenta à busca (datas da janela e categoria)."""
-    return tuple(sorted(extra.items()))
+    return tuple(sorted((chave, tuple(_valores(valor))) for chave, valor in extra.items()))
 
 
 @dataclass
@@ -350,15 +460,16 @@ class _Consulta:
 
     ``pedir(pagina, total, extra)`` baixa uma página da busca, com ``extra``
     sobre os parâmetros dela; ``total`` é o ``totalLinhas`` que a página 1 da
-    lista informou (``1`` na própria página 1). ``base`` são os parâmetros da
-    página 1 da busca, para separar os de cada lista da busca categorizada.
+    lista informou (``1`` na própria página 1). ``base()`` são os parâmetros da
+    página 1 da busca, para separar os de cada lista da busca categorizada; ela
+    abre a sessão, se ainda não está aberta.
     """
 
-    pedir: Callable[[int, int, dict[str, str]], str]
-    base: dict
-    totais: dict[tuple[tuple[str, str], ...], int] = field(default_factory=dict)
+    pedir: Callable[[int, int, Mapping[str, Parametro]], str]
+    base: Callable[[], dict]
+    totais: dict[tuple[tuple[str, tuple[str, ...]], ...], int] = field(default_factory=dict)
 
-    def pagina(self, html: str, extra: dict[str, str], numero: int) -> _Pagina:
+    def pagina(self, html: str, extra: Mapping[str, Parametro], numero: int) -> _Pagina:
         """A página lida; a 1 de uma lista guarda o total dela, e o erro do banco (``ORA-20000``) levanta."""
         if numero == 1 and (total := _total_da_pagina(html)) is not None:
             self.totais[_chave_da_lista(extra)] = total
@@ -366,12 +477,12 @@ class _Consulta:
             levantar_se_sem_lista(html)
         return _Pagina(html, extra)
 
-    def pedir_pagina(self, extra: dict[str, str], numero: int) -> _Pagina:
+    def pedir_pagina(self, extra: Mapping[str, Parametro], numero: int) -> _Pagina:
         # As páginas seguintes mandam o total lido na página 1 da lista, pedida antes delas.
         total = self.totais[_chave_da_lista(extra)] if numero > 1 else 1
         return self.pagina(self.pedir(numero, total, extra), extra, numero)
 
-    def pedir_da_lista(self, extra: dict[str, str], numero: int) -> _Pagina:
+    def pedir_da_lista(self, extra: Mapping[str, Parametro], numero: int) -> _Pagina:
         """Uma página de uma lista da busca categorizada; a 1 tem de ser a lista (:data:`_LISTA`)."""
         pagina = self.pedir_pagina(extra, numero)
         if numero == 1:
@@ -381,26 +492,28 @@ class _Consulta:
     def buscar(self, inicio: str | None, fim: str | None, numero: int) -> _Pagina:
         return self.pedir_pagina(_datas_da_janela(inicio, fim), numero)
 
-    def listas_da_janela(self, pagina: _Pagina) -> list[Callable[[int], _Pagina]] | None:
+    def listas_da_janela(self, pagina: _Pagina, _janela: JanelaDaColeta[_Pagina]) -> ListasDaJanela[_Pagina] | None:
         """As listas da busca categorizada; ``None`` quando a página já é a lista.
 
         A página "muitos resultados" levanta ``ValueError``
         (:func:`~.parse.levantar_se_muitos_resultados`): a divisão não chega
-        aqui com ela, e o laço comum não tem o que baixar.
+        aqui com ela, e o laço comum não tem o que baixar. O dia acima do teto
+        não chega aqui (``lista_acima_do_teto=False``), e o índice não depende
+        da janela.
         """
         levantar_se_muitos_resultados(pagina.html)
         if total_da_busca_categorizada(pagina.html) is None:
             exigir_pagina(pagina.html, _LISTA, pagina=1, url=SEARCH_URL)
             return None
-        return [
+        return ListasDaJanela([
             ListaDoIndice(nome or "", functools.partial(self.pedir_da_lista, {**pagina.extra, **extra}))
-            for nome, extra in _listas(pagina.html, {**self.base, **pagina.extra})
-        ]
+            for nome, extra in _listas(pagina.html, {**self.base(), **pagina.extra})
+        ])
 
 
 def _baixar(
     inp: InputCJSGTJMG,
-    primeira: str,
+    primeira: str | None,
     consulta: _Consulta,
     *,
     sleep_time: float,
@@ -408,18 +521,14 @@ def _baixar(
 ) -> list[str]:
     """Baixa a busca pelo ponto de entrada comum (:func:`~juscraper.utils.divisao_por_data.baixar_com_teto`).
 
-    A busca que passa de :data:`MAX_RESULTS` vem recusada ("muitos
-    resultados"): com ``paginas=None`` e ``inp.auto_chunk``, ela é dividida
-    por data de julgamento até caber. O portal não lista nada acima do teto,
-    só a contagem (``lista_acima_do_teto=False``), e a busca ou janela que
-    cabe nele pode vir como a busca categorizada, baixada lista a lista
-    (``listas_da_janela``); ``paginas`` vale para cada lista.
+    O portal não lista nada acima de :data:`MAX_RESULTS`, só a contagem
+    (``lista_acima_do_teto=False``), e a busca ou janela que cabe pode vir
+    categorizada, baixada lista a lista (``listas_da_janela``).
 
     Args:
-        inp: Entrada validada de ``cjsg``: o intervalo de julgamento pedido
-            (``DD/MM/AAAA``, ou ``None``), as páginas e os resultados por
-            página (``tamanho_pagina``).
-        primeira: A página 1 da busca, já baixada, que não é pedida de novo.
+        inp: Entrada validada de ``cjsg``.
+        primeira: A página 1 da busca, já baixada, que não é pedida de novo; ``None`` com ``retomada`` e a
+            página 1 na seleção, em que ela sai do primeiro pedido de página (a pasta completa não pede nada).
         consulta: Os pedidos da busca (:class:`_Consulta`).
         sleep_time: Pausa, em segundos, entre as requisições.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio.
@@ -451,8 +560,10 @@ def _baixar(
         inp.paginas_normalizadas,
         inicio,
         fim,
-        auto_chunk=inp.auto_chunk,
-        primeira=consulta.pagina(primeira, _datas_da_janela(inicio, fim), 1),
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            primeira=None if primeira is None else consulta.pagina(primeira, _datas_da_janela(inicio, fim), 1),
+            retomada=retomada,
+        ),
     )
     return [pagina.texto() for pagina in paginas]

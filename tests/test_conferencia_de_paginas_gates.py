@@ -1,6 +1,6 @@
 """Gates da conferência de páginas em ``src/juscraper/courts/`` e ``aggregators/``.
 
-Regra (CONTRIBUTING > Contagem de páginas e resultados em HTML): toda
+Regra: toda
 resposta é conferida como a página esperada antes de se ler algo dela;
 contagem ausente levanta; página pedida dentro do total traz ao menos um item
 e não repete outra. Os gates reprovam as formas mais comuns de quebrar a
@@ -28,9 +28,8 @@ regra:
   ``baixar_paginas_pedidas`` chamados no mesmo módulo são a decisão à mão
   entre os dois caminhos, cada um com a sua conferência.
 * **Resposta JSON lida à mão.** O portal JSON declara a ``RespostaJson`` e
-  lê contagem, itens e chaves só por ela (CONTRIBUTING > Seleção de páginas >
-  **Definição de pronto da paginação**): ``contagem_json`` e ``itens_json`` chamados no
-  raspador, e o leitor em ``lambda`` passado a ``BuscaComTeto`` (``itens``,
+  lê contagem, itens e chaves só por ela: ``contagem_json`` e ``itens_json``
+  chamados no raspador, e o leitor em ``lambda`` passado a ``BuscaComTeto`` (``itens``,
   ``contar_resultados``, ``chave``) ou a ``baixar_paginas_pedidas``
   (``itens_da_pagina``), são a leitura à mão que deixa a contagem e a
   conferência lerem caminhos diferentes.
@@ -49,7 +48,7 @@ entra em ``EXCECOES``. O gate de ``itens_da_pagina`` vê só a chamada pelo nome
 literal (``itens_da_pagina=lambda _: (1, ())`` passa); laço próprio usa
 ``ConferenciaDePaginas`` e fica fora. O gate de ``n_resultados`` vê só o
 ``None`` literal na chamada pelo nome ``Contagem`` (a variável que vale
-``None`` passa, como o ``total`` do TJGO na busca vazia). O gate de leitura
+``None`` passa). O gate de leitura
 JSON vê só as duas funções e o ``lambda`` escrito na chamada: o índice à mão
 (``dados["hits"]["hits"]``) numa função com nome passa.
 O que o AST não vê é coberto pelo gate de comportamento
@@ -64,35 +63,35 @@ from collections.abc import Iterable
 
 import pytest
 
-from tests._ast_do_pacote import argumento_nomeado, arvores_do_pacote, nome_chamado, nos_da_arvore
-
-PASTAS = ("courts", "aggregators")
+from tests._ast_do_pacote import (
+    achados_nos_raspadores,
+    argumento_nomeado,
+    nome_chamado,
+    nos_da_arvore,
+)
 
 _CHAVES_DE_CONTAGEM = re.compile(
     r"total|count|numFound|TotalDocs|pageCount|itemCount|totalPages|total_pages|last|value", re.IGNORECASE
 )
 
 # Caminho relativo a src/juscraper -> (achados, motivo).
-EXCECOES_DEFAULT = {
-    "courts/stf/_checkpoint.py": (1, "soma de conferência das janelas filhas, não default de contagem"),
-    "courts/stf/_collection.py": (1, "soma de conferência das janelas filhas, não default de contagem"),
-}
+EXCECOES_DEFAULT: dict[str, tuple[int, str]] = {}
 
 EXCECOES_ITENS_DA_PAGINA = {
     "courts/trf3/cjsg_download.py": (
         1,
-        "conferência própria em buscar: com o total ilegível, o laço receberia como n_pags a maior página "
+        ("conferência própria em buscar: com o total ilegível, o laço receberia como n_pags a maior página "
         "pedida, que não é total, e reprovaria o aviso de busca vazia além do fim real; a ConferenciaDePaginas "
-        "da busca usa o total de documentos (n_resultados, None quando ilegível) e põe a URL na mensagem",
+        "da busca usa o total de documentos (n_resultados, None quando ilegível) e põe a URL na mensagem"),
     ),
 }
 
 EXCECOES_N_RESULTADOS = {
     "courts/tjrr/download.py": (
         1,
-        "o paginador de cada tabela (acórdãos e monocráticas) publica só o total de páginas, \"(1 of N)\", e não o "
+        ("o paginador de cada tabela (acórdãos e monocráticas) publica só o total de páginas, \"(1 of N)\", e não o "
         "de resultados; a busca vazia também traz \"(1 of 1)\", e por isso a página única sem linhas não se "
-        "distingue dela",
+        "distingue dela"),
     ),
 }
 
@@ -100,13 +99,13 @@ EXCECOES_N_RESULTADOS = {
 EXCECOES_LEITURA_JSON = {
     "courts/tjro/download.py": (
         2,
-        "a contagem vem em duas formas (o inteiro ou o objeto do Elasticsearch 7, hits.total.value), lidas por "
-        "_total; itens e chave saem da RespostaJson",
+        ("a contagem vem em duas formas (o inteiro ou o objeto do Elasticsearch 7, hits.total.value), lidas por "
+        "_total; itens e chave saem da RespostaJson"),
     ),
     "courts/_pje_api/download.py": (
         2,
-        "size e last do pageInfo (tamanho da página e última página, conferidos com a contagem), que não são a "
-        "contagem nem a lista de itens; essas saem da RespostaJson",
+        ("size e last do pageInfo (tamanho da página e última página, conferidos com a contagem), que não são a "
+        "contagem nem a lista de itens; essas saem da RespostaJson"),
     ),
 }
 
@@ -218,15 +217,8 @@ def leitura_json_a_mao(codigo: str | ast.AST) -> list[int]:
     return sorted(chamada.lineno for chamada in chamadas for _ in range(_leitura_a_mao(chamada)))
 
 
-def _achados(regra) -> dict[str, list]:
-    return {
-        caminho: encontrados
-        for caminho, arvore in arvores_do_pacote().items()
-        if caminho.split("/", 1)[0] in PASTAS and (encontrados := regra(arvore))
-    }
-
-
-def _divergencias(achados: dict[str, list], excecoes: dict[str, tuple[int, str]]) -> dict[str, str]:
+def _divergencias(regra, excecoes: dict[str, tuple[int, str]]) -> dict[str, str]:
+    achados = achados_nos_raspadores(regra)
     divergencias = {}
     for caminho in sorted(set(achados) | set(excecoes)):
         n_achados = len(achados.get(caminho, []))
@@ -237,7 +229,7 @@ def _divergencias(achados: dict[str, list], excecoes: dict[str, tuple[int, str]]
 
 
 def test_contagem_sem_default():
-    divergencias = _divergencias(_achados(defaults_de_contagem), EXCECOES_DEFAULT)
+    divergencias = _divergencias(defaults_de_contagem, EXCECOES_DEFAULT)
     assert not divergencias, (
         "Contagem com default (or 0/1, .get(chave, 0/1), 'if x is None' com 0/1): passe a contagem "
         "ausente como None para resolve_total_pages, que levanta (no JSON, por contagem_json). "
@@ -247,7 +239,7 @@ def test_contagem_sem_default():
 
 
 def test_baixar_paginas_pedidas_com_itens_da_pagina():
-    divergencias = _divergencias(_achados(baixar_sem_itens_da_pagina), EXCECOES_ITENS_DA_PAGINA)
+    divergencias = _divergencias(baixar_sem_itens_da_pagina, EXCECOES_ITENS_DA_PAGINA)
     assert not divergencias, (
         "baixar_paginas_pedidas sem itens_da_pagina=: passe itens_da_pagina ((n_itens, chaves) da página, "
         "numa leitura só; None para página que não é de resultados). Arquivo corrigido sai de "
@@ -256,7 +248,7 @@ def test_baixar_paginas_pedidas_com_itens_da_pagina():
 
 
 def test_contagem_com_n_resultados():
-    divergencias = _divergencias(_achados(contagem_sem_resultados), EXCECOES_N_RESULTADOS)
+    divergencias = _divergencias(contagem_sem_resultados, EXCECOES_N_RESULTADOS)
     assert not divergencias, (
         "Contagem com n_resultados=None: passe o total de resultados da busca, lido na primeira resposta "
         "(contagem_pelos_resultados), para que a página única com contagem e sem itens levante. None só para "
@@ -266,11 +258,11 @@ def test_contagem_com_n_resultados():
 
 
 def test_indice_de_listas_pelo_ponto_de_entrada_comum():
-    divergencias = _divergencias(_achados(indice_fora_do_comum), EXCECOES_INDICE_FORA_DO_COMUM)
+    divergencias = _divergencias(indice_fora_do_comum, EXCECOES_INDICE_FORA_DO_COMUM)
     assert not divergencias, (
         "Módulo com listas_da_janela na BuscaComTeto chama baixar_dividindo_por_data ou baixar_paginas_pedidas: "
-        "chame baixar_com_teto(busca, paginas, inicio, fim, auto_chunk=, primeira=), que decide entre a divisão "
-        "e o laço comum e segue o índice nos dois (CONTRIBUTING > Seleção de páginas). Arquivo corrigido sai de "
+        "chame baixar_com_teto(busca, paginas, inicio, fim, OpcoesDaColeta(auto_chunk=, primeira=)), que decide "
+        "entre a divisão e o laço comum e segue o índice nos dois. Arquivo corrigido sai de "
         f"EXCECOES_INDICE_FORA_DO_COMUM. Divergências: {divergencias}"
     )
 
@@ -280,7 +272,7 @@ def test_indice_de_listas_pelo_ponto_de_entrada_comum():
     [
         ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_dividindo_por_data(b, i, f)\n", [2]),
         ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_paginas_pedidas(p, b, c)\n", [2]),
-        ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_com_teto(b, p, i, f, auto_chunk=a)\n", []),
+        ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_com_teto(b, p, i, f, OpcoesDaColeta(auto_chunk=a))\n", []),
         ("b = BuscaComTeto(itens=f)\nbaixar_dividindo_por_data(b, i, f)\n", []),
     ],
 )
@@ -289,7 +281,7 @@ def test_indice_fora_do_comum(codigo, esperado):
 
 
 def test_portal_json_le_pela_resposta():
-    divergencias = _divergencias(_achados(leitura_json_a_mao), EXCECOES_LEITURA_JSON)
+    divergencias = _divergencias(leitura_json_a_mao, EXCECOES_LEITURA_JSON)
     assert not divergencias, (
         "Resposta JSON lida à mão: declare _RESPOSTA = RespostaJson(caminho_da_contagem, caminho_dos_itens, chave) "
         "e leia por ela (_RESPOSTA.contagem, _RESPOSTA.itens_da_pagina, BuscaComTeto(**leitores_json(_RESPOSTA)), "

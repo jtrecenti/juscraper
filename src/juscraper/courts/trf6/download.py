@@ -1,24 +1,9 @@
-"""HTTP layer for the TRF6 eproc public-process consultation.
+"""Camada HTTP da consulta pública do eproc do TRF6.
 
-A single ``cpopg`` lookup is two requests plus captcha solving:
-
-1. ``GET BASE_URL + acao=processo_consulta_publica`` — primes the session
-   (``PHPSESSID`` + ``TS01...`` cookies) and returns the form HTML, which
-   carries the captcha image embedded as ``data:image/png;base64,...``
-   inline.
-2. Solve the captcha with :func:`solve_captcha` (delegates to
-   :mod:`txtcaptcha`).
-3. ``POST <same controller URL with action params>`` with the search
-   payload — when the CNJ matches a single process, the POST answers 302
-   to ``acao=processo_seleciona_publica``, and ``requests`` follows it to
-   the detail page (``Detalhes do Processo`` in the title); when the
-   CNJ doesn't match, the response is the form again with no error; when
-   the captcha was wrong, the response is the form with a hidden
-   ``txaInfraValidacao`` textarea carrying ``"Código da imagem (captcha)
-   incorreto."`` which the caller uses to retry.
-
-Detail and form pages are both served as **latin-1** (``iso-8859-1`` per
-the meta charset).
+Um ``cpopg`` é o ``GET`` do formulário (com o captcha embutido em base64), a
+leitura do captcha e o ``POST`` da busca. O ``POST`` segue o 302 até o detalhe
+quando o CNJ tem processo; sem processo, volta o formulário; com o captcha
+errado, o formulário com o aviso em ``txaInfraValidacao``. As páginas vêm em latin-1.
 """
 from __future__ import annotations
 
@@ -29,10 +14,12 @@ import re
 import numpy as np
 import requests
 
-from juscraper import __version__
-
+from ...core.anti_bot import conferir_desafio_f5
+from ...core.avisos import avisar
 from ...core.captcha import decifrar_captcha
-from ...core.exceptions import BotChallengeBlockedError, CaptchaEsgotadoError
+from ...core.exceptions import CaptchaEsgotadoError
+from ...core.exceptions import DesafioF5Error as _DesafioF5Error  # sem o nome, que é o alias deprecado abaixo
+from ...core.http import USER_AGENT_DO_JUSCRAPER
 from ...utils.pagination import PaginaEsperada
 
 logger = logging.getLogger("juscraper.trf6.download")
@@ -44,67 +31,40 @@ POST_PATH = (
     "&acao_origem=principal&acao_retorno=processo_consulta_publica"
 )
 
-# User agent da biblioteca, não de navegador: em 15/11/2026, o bot manager F5
-# (TSPD) do portal servia um desafio JavaScript no lugar do formulário a todo
-# user agent ``Mozilla/...`` (Chrome, Firefox), e o formulário com o captcha a
-# ``juscraper/...`` e ao padrão do ``requests``.
+# User agent da biblioteca, não de navegador: o bot manager F5 do portal serve
+# um desafio JavaScript no lugar do formulário a user agents ``Mozilla/...``.
 HEADERS: dict[str, str] = {
-    "User-Agent": f"juscraper/{__version__} (https://github.com/jtrecenti/juscraper)",
+    "User-Agent": USER_AGENT_DO_JUSCRAPER,
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8",
     "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
-    "Accept-Encoding": "gzip, deflate, br",
     "Connection": "keep-alive",
     "Upgrade-Insecure-Requests": "1",
 }
 
-# The captcha image is embedded inline in the form HTML as a base64 PNG
-# under ``<label id="lblInfraCaptcha"><img src="data:image/png;base64,...">``.
-# No separate fetch needed — the bytes travel with the form.
+# O captcha vem no próprio formulário, como PNG em base64 em ``lblInfraCaptcha``.
 _CAPTCHA_RE = re.compile(
     r'id="lblInfraCaptcha"[^>]*>\s*<img\s+src="data:image/png;base64,([^"]+)"',
     re.DOTALL,
 )
 
-# Página de desafio do F5 (TSPD), servida com HTTP 200 no lugar do formulário.
-_MARCADORES_DESAFIO_F5 = (b"/TSPD/", b'window["bobcmn"]')
+_DICA_DO_DESAFIO = (
+    "No TRF6, o desafio sai para user agents de navegador: confira se a sessão não recebeu um"
+    " User-Agent desses, ou aguarde alguns minutos antes de tentar de novo."
+)
 
-
-class DesafioF5Error(BotChallengeBlockedError):
-    """O bot manager F5 do TRF6 serviu, com HTTP 200, um desafio JavaScript no lugar da página.
-
-    Tratado como os demais bloqueios em :meth:`~juscraper.courts.trf6.client.TRF6Scraper.cpopg`.
-    """
-
-    def __init__(self, url: str) -> None:
-        """Guarda ``url``, com a mensagem do desafio do F5 no lugar da do 403."""
-        super().__init__(
-            "TRF6",
-            url,
-            bot_manager="F5",
-            mensagem=(
-                f"O bot manager (F5) do TRF6 serviu um desafio JavaScript em {url} no lugar da "
-                "consulta pública. O desafio sai para user agents de navegador: confira se a sessão "
-                "não recebeu um User-Agent desses, ou aguarde alguns minutos antes de tentar de novo."
-            ),
-        )
-
-
-# eproc echoes captcha validation errors in a hidden textarea that JS would
-# normally pop as an alert. We sniff this on a 200 response to decide whether
-# to retry with a fresh captcha.
+# O captcha recusado vem num textarea oculto que o JS mostraria como alerta.
 _CAPTCHA_ERROR_RE = re.compile(r"captcha\)\s*incorreto", re.IGNORECASE)
 
 
 def _texto(resp: requests.Response) -> str:
     """Corpo latin-1 de ``resp``; levanta no status de erro e no desafio do F5."""
     resp.raise_for_status()
-    if all(marcador in resp.content for marcador in _MARCADORES_DESAFIO_F5):
-        raise DesafioF5Error(resp.url)
+    conferir_desafio_f5(resp, "TRF6", _DICA_DO_DESAFIO)
     return resp.content.decode("latin-1")
 
 
 def fetch_form(session: requests.Session, timeout: float | tuple[float, float] = 30.0) -> str:
-    """``GET`` the consulta form. Returns latin-1 text with captcha embedded.
+    """``GET`` do formulário; devolve o texto latin-1, com o captcha embutido.
 
     Raises:
         DesafioF5Error: O portal serviu o desafio do F5 no lugar do formulário.
@@ -113,7 +73,7 @@ def fetch_form(session: requests.Session, timeout: float | tuple[float, float] =
 
 
 def extract_captcha_b64(form_html: str) -> str:
-    """Pull the base64-encoded PNG of the captcha out of the form HTML."""
+    """O PNG do captcha, em base64, do HTML do formulário; ``RuntimeError`` sem ele."""
     m = _CAPTCHA_RE.search(form_html)
     if not m:
         raise RuntimeError("TRF6: could not locate captcha image in form HTML")
@@ -124,19 +84,16 @@ def solve_captcha(captcha_b64: str) -> str:
     """Decodifica o PNG do captcha e o lê com :func:`~juscraper.core.captcha.decifrar_captcha`.
 
     Raises:
-        TxtcaptchaAusenteError: O pacote opcional ``txtcaptcha`` não está
-            instalado.
+        TxtcaptchaAusenteError: O pacote opcional ``txtcaptcha`` não está instalado.
     """
     return decifrar_captcha(base64.b64decode(captcha_b64), tribunal="TRF6")
 
 
 def build_search_payload(numero_processo: str, captcha_text: str) -> dict[str, str]:
-    """Build the urlencoded body for a single-CNJ consultation.
+    """Corpo do ``POST`` da busca de um CNJ.
 
-    All filter fields except the process number and the captcha are submitted
-    empty — that's how the eproc form posts when the user fills only the
-    process number, and the backend tolerates the empty values as long as
-    the corresponding control fields (radio/select) are present.
+    Os outros filtros vão vazios, como o formulário do eproc os envia: o backend
+    os aceita vazios com os campos de controle (rádio/seleção) presentes.
     """
     return {
         "hdnInfraTipoPagina": "1",
@@ -160,7 +117,7 @@ def submit_search(
     payload: dict[str, str],
     timeout: float | tuple[float, float] = 30.0,
 ) -> str:
-    """``POST`` the search payload and return the response as latin-1 text.
+    """``POST`` da busca; devolve a resposta como texto latin-1.
 
     Raises:
         DesafioF5Error: O portal serviu o desafio do F5 no lugar da resposta.
@@ -176,15 +133,13 @@ def submit_search(
 
 
 def is_captcha_error(response_html: str) -> bool:
-    """``True`` when the response indicates the captcha was wrong."""
+    """``True`` quando a resposta diz que o captcha estava errado."""
     return bool(_CAPTCHA_ERROR_RE.search(response_html))
 
 
 def is_detail_page(response_html: str) -> bool:
-    """``True`` when the response is the process detail page (CNJ matched)."""
-    # The detail page reuses the form layout but adds the "Detalhes do
-    # Processo" title and a "Capa do Processo" fieldset; both must be
-    # present to distinguish it from the form being re-served.
+    """``True`` quando a resposta é o detalhe do processo (CNJ encontrado)."""
+    # O detalhe reaproveita o layout do formulário: só o título e a capa juntos o distinguem.
     return (
         "Detalhes do Processo" in response_html
         and "Capa do Processo" in response_html
@@ -202,10 +157,9 @@ DETALHE = PaginaEsperada(
 
 
 def is_search_form(response_html: str) -> bool:
-    """``True`` when the response is the search form re-served (CNJ not matched).
+    """``True`` quando a resposta é o formulário de novo (CNJ sem processo).
 
-    O campo de busca ``txtNumProcesso`` só existe como ``<input>`` no
-    formulário; no detalhe, ``txtNumProcesso`` é o ``id`` do ``<dd>`` da capa.
+    Só o formulário tem o ``<input name="txtNumProcesso">``; no detalhe, é o ``id`` do ``<dd>`` da capa.
     """
     return 'name="txtNumProcesso"' in response_html
 
@@ -217,18 +171,15 @@ def fetch_detail(
     max_captcha_attempts: int | np.integer = 3,
     timeout: float | tuple[float, float] = 30.0,
 ) -> str | None:
-    """Run the full captcha-solving lookup for one CNJ.
+    """Consulta um CNJ resolvendo o captcha; cada tentativa pede um captcha novo, preso ao ``PHPSESSID``.
 
-    Returns the detail HTML (latin-1 decoded text) on success, or ``None``
-    when the CNJ matches no process (the form is re-served). Levanta
-    :class:`~juscraper.core.exceptions.CaptchaEsgotadoError` quando o
-    captcha é recusado nas ``max_captcha_attempts`` tentativas,
-    :class:`RuntimeError` quando a resposta não é o detalhe nem o
-    formulário, e :class:`DesafioF5Error` quando o portal serve o desafio do
-    F5.
-    Each retry fetches a fresh captcha — the captcha is bound to the
-    session's ``PHPSESSID`` cookie, so re-using a stale image silently
-    fails server-side validation.
+    Returns:
+        O HTML do detalhe (latin-1), ou ``None`` quando o CNJ não tem processo.
+
+    Raises:
+        CaptchaEsgotadoError: O captcha foi recusado nas ``max_captcha_attempts`` tentativas.
+        RuntimeError: A resposta não é o detalhe nem o formulário.
+        DesafioF5Error: O portal serviu o desafio do F5.
     """
     last_err: str | None = None
     for attempt in range(1, max_captcha_attempts + 1):
@@ -246,8 +197,8 @@ def fetch_detail(
                 "TRF6 attempt %d for %s: %s", attempt, numero_processo, last_err
             )
             continue
-        # No captcha error and no detail, but the form → the CNJ doesn't match
-        # anything the public consultation can return (sigilo, archived, invalid).
+        # Sem erro de captcha e sem detalhe, o formulário: o CNJ não tem processo
+        # na consulta pública (sigilo, arquivado, inválido).
         if is_search_form(response):
             return None
         raise RuntimeError(
@@ -259,3 +210,15 @@ def fetch_detail(
         f"TRF6: captcha solver failed {max_captcha_attempts} times for "
         f"{numero_processo!r} (last attempt: {last_err})"
     )
+
+
+def __getattr__(nome: str) -> object:
+    """``DesafioF5Error`` importado daqui: alias deprecado, que sai na 0.8.0."""
+    if nome == "DesafioF5Error":
+        avisar(
+            "juscraper.courts.trf6.download.DesafioF5Error está deprecado e sai na 0.8.0:"
+            " importe DesafioF5Error de juscraper.core.exceptions.",
+            DeprecationWarning,
+        )
+        return _DesafioF5Error
+    raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")

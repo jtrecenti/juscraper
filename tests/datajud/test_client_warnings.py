@@ -1,12 +1,11 @@
 """Avisos visíveis e validação de input no DataJud (refs #57)."""
-import pandas as pd
 import pytest
 import requests
 from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, causa_original
 
 
 @pytest.fixture()
@@ -28,26 +27,38 @@ class TestRecusaSemRede:
         pedido.assert_not_called()
 
 
-class TestEmitsWarnings:
-    def test_invalid_cnj_emits_warning(self, datajud):
-        # CNJ com poucos dígitos depois da limpeza
-        with pytest.warns(UserWarning, match="CNJ inválido"):
-            datajud.listar_processos(numero_processo="123")
+_CNJ_TJSP = "1000413-22.2017.8.26.0415"
 
-    def test_unmapped_tribunal_cnj_emits_warning(self, datajud):
-        # CNJ com 20 dígitos válidos mas par (id_justica, id_tribunal) sem
-        # mapeamento. Aqui id_justica=9 (Militar Estadual), tribunal=99 (n/a).
-        # Layout CNJ: NNNNNNN DD AAAA J TT OOOO = 7+2+4+1+2+4 = 20.
-        cnj = "12345678920249990001"
-        assert len(cnj) == 20
-        with pytest.warns(UserWarning, match="tribunal não mapeado"):
-            datajud.listar_processos(numero_processo=cnj)
 
-    def test_no_valid_cnj_emits_warning_and_returns_empty(self, datajud):
-        with pytest.warns(UserWarning, match="CNJ inválido"):
-            df = datajud.listar_processos(numero_processo="123")
-        assert isinstance(df, pd.DataFrame)
-        assert df.empty
+class TestNumeroDeProcessoInvalidoLevantaSemPedido:
+    """Antes, o client avisava ("Processo será ignorado") e seguia sem o número; agora o schema levanta."""
+
+    @pytest.mark.parametrize("metodo", ["listar_processos", "contar_processos"])
+    @pytest.mark.parametrize(
+        ("filtros", "mensagem"),
+        [
+            ({"numero_processo": "123"}, "número de processo inválido"),
+            ({"numero_processo": " "}, "número de processo inválido"),
+            ({"numero_processo": [_CNJ_TJSP, ""]}, "número de processo inválido"),
+            ({"numero_processo": f"{_CNJ_TJSP}x"}, "número de processo inválido"),
+            ({"tribunal": "TJSP", "numero_processo": ["", "123"]}, "número de processo inválido"),
+            # 20 dígitos, mas o par (id_justica=9, id_tribunal=99) não tem alias.
+            ({"numero_processo": "12345678920249990001"}, "sem tribunal mapeado"),
+        ],
+    )
+    def test_levanta_validation_error_sem_pedido(self, datajud, mocker, metodo, filtros, mensagem):
+        pedido = mocker.patch.object(datajud, "_request_with_retry")
+        with pytest.raises(ValidationError, match=mensagem):
+            getattr(datajud, metodo)(**filtros)
+        pedido.assert_not_called()
+
+    def test_numero_sem_alias_passa_com_tribunal(self, datajud, mocker):
+        """Com ``tribunal``, quem chama escolheu o índice: o alias do número não é conferido."""
+        mocker.patch("juscraper.aggregators.datajud.client.call_datajud_api", return_value={
+            "hits": {"total": {"value": 0, "relation": "eq"}, "hits": []},
+        })
+        df = datajud.contar_processos(tribunal="TJSP", numero_processo="12345678920249990001")
+        assert df["count"].tolist() == [0]
 
 
 class TestApiFailureRaisesPartialError:
@@ -63,7 +74,7 @@ class TestApiFailureRaisesPartialError:
         assert exc_info.value.resultado.empty
         assert len(exc_info.value.falhas) == 1
         assert exc_info.value.falhas[0][2] is causa
-        assert exc_info.value.__cause__ is causa
+        assert causa_original(exc_info.value) is causa
 
 
 class TestParseErrorEmitsWarning:

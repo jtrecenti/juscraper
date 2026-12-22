@@ -4,18 +4,33 @@ on:
       - main
     paths:
       - "docs/**/*"
+      # A referência e a página de filtros saem das docstrings, dos schemas e
+      # do registro dos pares (raspador, método, schema).
+      - src/juscraper/**
+      - tests/schemas/_registro.py
+      - status.toml
+      - scripts/gerar_status.py
+      - scripts/tabela_cobertura.py
       - .github/workflows/docs.yml
   workflow_dispatch:
 
 name: Docs - Publish
 
 env:
-  UV_VERSION: "0.4.x"
-  PYTHON_VERSION: 3.11
+  # Todo uv run do workflow usa o uv.lock como está, sem refazer a resolução.
+  UV_FROZEN: "1"
 
 permissions:
     contents: write
     pages: write
+
+# Dois pushes seguidos na main disputavam o gh-pages, e o segundo a publicar
+# era recusado ("cannot lock ref"). Na fila, o pendente mais novo substitui o
+# anterior, e o que já roda termina. Um disparo de outra branch não publica e
+# fica noutra fila.
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   docs-publish:
@@ -23,43 +38,31 @@ jobs:
 
     steps:
     - name: Check out repository
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       with:
         fetch-depth: 0 # full history needed for correct versioning of py pkg
 
-    - name: 🔵 Set up Quarto
-      uses: quarto-dev/quarto-actions/setup@v2
-      with:
-        version: 1.6.26
-
     - name: 🚀 Install uv
-      uses: astral-sh/setup-uv@v3
+      uses: astral-sh/setup-uv@v10.4.2
       with:
-        version: ${{ env.UV_VERSION }}
-
-    - name: 🐍 Set up Python ${{ env.PYTHON_VERSION }}
-      run: uv python install ${{ env.PYTHON_VERSION }}
+        python-version: "3.13"
 
     - name: 📦 Install juscraper and dependencies
-      run: |
-        uv sync --frozen --python ${{ env.PYTHON_VERSION }} --all-extras
+      run: uv sync --frozen --extra dev --extra docs
 
-    - name: 🔌 Activate venv
-      run: |
-        source .venv/bin/activate
-        echo "$VIRTUAL_ENV/bin" >> $GITHUB_PATH
-        echo "VIRTUAL_ENV=$VIRTUAL_ENV" >> $GITHUB_ENV
+    - name: Verificar tabelas de status
+      run: uv run scripts/gerar_status.py --check
 
-    - name: Run quartodoc
-      run: |
-        cd docs
-        quartodoc build
-        quarto render
+    # Mesmo comando da perna `site (Sphinx)` do tests.yml, que roda em todo PR.
+    - name: Gerar o site
+      run: uv run sphinx-build -W --keep-going -b html docs docs/_build/html
 
-    - name: 🚢 Publish to GitHub Pages (and render)
-      uses: quarto-dev/quarto-actions/publish@v2
+    # O site é o da main; um disparo manual de outra branch só confere se o
+    # site é gerado.
+    - name: 🚢 Publicar no GitHub Pages
+      if: github.ref == 'refs/heads/main'
+      uses: peaceiris/actions-gh-pages@v4
       with:
-        target: gh-pages
-        path: docs/_site
-      env:
-        GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+        github_token: ${{ secrets.GH_TOKEN }}
+        publish_branch: gh-pages
+        publish_dir: docs/_build/html

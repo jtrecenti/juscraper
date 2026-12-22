@@ -13,9 +13,7 @@ import responses
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._trf.download import (
-    DETAIL_PATH,
     DOCUMENTOS,
-    LISTVIEW_PATH,
     MOVIMENTACOES,
     SessaoExpiradaError,
     ca_da_busca,
@@ -27,13 +25,11 @@ from juscraper.courts._trf.download import (
     submit_search,
 )
 from juscraper.courts.trf5.client import TRF5Scraper
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, relogio_do_intervalo
 from tests._trf._samples import cpopg_html
-from tests.trf5.test_cpopg_pecas_contract import _peca_redirecionada_ao_login
+from tests.trf5._cpopg import DETAIL_URL, LIST_URL, _peca_redirecionada_ao_login
 
 BASE = TRF5Scraper.BASE_URL
-LIST_URL = BASE + LISTVIEW_PATH
-DETAIL_URL = BASE + DETAIL_PATH
 
 
 def _contexto(exc: PaginaInesperadaError) -> tuple[str, str, int | None, str | None]:
@@ -217,12 +213,32 @@ def test_detalhe_sem_o_painel_da_tabela_sai_como_veio() -> None:
 
 
 @responses.activate
-def test_pausa_de_sleep_time_entre_as_paginas(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Cada página 2..N é seguida da pausa ``sleep_time`` do raspador."""
-    pausas: list[float] = []
-    monkeypatch.setattr("juscraper.courts._trf.download.time.sleep", pausas.append)
+def test_pausa_de_sleep_time_entre_as_paginas(mocker) -> None:
+    """Cada página 2..N sai a ``sleep_time`` ou mais do pedido anterior da instância (``intervalo_entre_pedidos``)."""
+    pausas = relogio_do_intervalo(mocker)
     responses.add(responses.POST, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"))
+    raspador = TRF5Scraper(sleep_time=0.25)
+    raspador.intervalo_entre_pedidos.marcar_pedido()  # um pedido anterior da instância, que acabou de chegar
 
-    com_paginas_extras(TRF5Scraper(sleep_time=0.25), cpopg_html("trf5", "detail_paginated.html"), MOVIMENTACOES, "ca")
+    com_paginas_extras(raspador, cpopg_html("trf5", "detail_paginated.html"), MOVIMENTACOES, "ca")
+
+    assert pausas == [0.25]
+
+
+@responses.activate
+def test_pagina_2_conta_o_intervalo_desde_o_detalhe(mocker) -> None:
+    """Sem pedido anterior no intervalo, a página 2 espera ``sleep_time`` desde o detalhe, e não sai colada nele."""
+    pausas = relogio_do_intervalo(mocker)
+    responses.add(responses.POST, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"))
+    raspador = TRF5Scraper(sleep_time=0.25)
+    mocker.patch.object(raspador, "_ensure_field_ids", return_value={})
+    mocker.patch.object(raspador, "_classe_payload_fields", return_value={})
+    mocker.patch("juscraper.courts._trf.base.build_search_payload", return_value={})
+    mocker.patch("juscraper.courts._trf.base.submit_search", return_value="busca")
+    mocker.patch("juscraper.courts._trf.base.ca_da_busca", return_value="ca")
+    detalhe = cpopg_html("trf5", "detail_paginated.html")
+    mocker.patch("juscraper.courts._trf.base.fetch_detail", return_value=detalhe)
+
+    raspador._fetch_one_na_sessao("0" * 20)  # noqa: SLF001 - o passo que pede o detalhe e as páginas extras
 
     assert pausas == [0.25]

@@ -1,28 +1,51 @@
-"""Pydantic schemas for the Falcao aggregator (Jurisprudencia Nacional da JT).
+"""Schemas pydantic do agregador Falcão (Jurisprudência Nacional da Justiça do Trabalho).
 
-O sistema "Jurisprudencia Nacional" (hospedado pelo CSJT em
-``https://jurisprudencia.jt.jus.br``, backend interno ``falcao``) expoe uma
-busca unica sobre varias colecoes de documentos da Justica do Trabalho (TST +
-os 24 TRTs). O endpoint publico ``/no-auth/pesquisa`` aceita um termo livre
-(``texto``), a colecao alvo (``colecao``) e filtros opcionais.
+O sistema "Jurisprudência Nacional" (hospedado pelo CSJT em
+``https://jurisprudencia.jt.jus.br``, backend interno ``falcao``) expõe uma
+busca única sobre várias coleções de documentos da Justiça do Trabalho (o TST e
+os 24 TRTs). O endpoint público ``/no-auth/pesquisa`` aceita um termo livre
+(``texto``), a coleção (``colecao``) e filtros opcionais.
 
 Particularidades do backend refletidas aqui:
 
-- **Colecao obrigatoria**: sem ``colecao`` o backend levanta ``NullPointerException``.
-  Default ``"acordaos"`` (jurisprudencia de 2o grau, caso mais comum).
-- **Tamanho de pagina restrito**: usuarios nao autenticados so podem pedir
-  paginas de tamanho 5 ou 10. Qualquer outro valor recebe 403 do backend.
-- **Datas em ISO** ``AAAA-MM-DD`` filtrando por data de juntada (``dataJuntada``);
-  ``DD/MM/AAAA`` e ``date`` sao convertidos antes de submeter.
+- **Coleção obrigatória**: sem ``colecao``, o backend levanta
+  ``NullPointerException``. O padrão é ``"acordaos"`` (jurisprudência de 2º
+  grau, o caso mais comum).
+- **Tamanho de página restrito**: sem autenticação, só se pedem páginas de 5 ou
+  10 resultados; outro valor recebe 403 do backend.
+- **Datas em ISO** (``AAAA-MM-DD``), pela data de juntada (``dataJuntada``);
+  ``DD/MM/AAAA`` e ``date`` são convertidos antes do envio.
 """
 from __future__ import annotations
 
-from typing import ClassVar
+from datetime import date
+from typing import Annotated, ClassVar
 
-from pydantic import ConfigDict, field_validator, model_validator
+from pydantic import ConfigDict, Field, ValidationInfo, field_validator, model_validator
 
-from ...schemas import AutoChunkMixin, InteiroSemBool, OutputCJSGBase, RetomadaMixin, SearchBase
-from .download import DATA_INICIO_PISO
+from ...schemas import (
+    AutoChunkMixin,
+    DataConvertida,
+    InteiroSemBool,
+    OutputCJSGBase,
+    RetomadaMixin,
+    SearchBase,
+    SemItemVazio,
+)
+
+# ``dataFim`` sem ``dataInicio`` devolve HTTP 400 (``For input string: ""``,
+# visto em 16/11/2026); ``dataInicio`` sozinho funciona. Quando so o limite
+# superior e pedido, este piso vai como ``dataInicio``.
+#
+# Nao usa ``fill_open_ended_dates`` (``utils/params.py``) de proposito: ele
+# tambem preenche o fim com a data de hoje, que mudaria a identidade do
+# checkpoint a cada dia, e avisa a cada chamada. 1900-01-01 e o valor
+# conferido ao vivo. Mora no schema, que o confere; o download o importa daqui.
+DATA_INICIO_PISO_DATE = date(1900, 1, 1)  # Em ``date``, o piso da divisão por data.
+DATA_INICIO_PISO = DATA_INICIO_PISO_DATE.isoformat()
+
+# Texto CSV ou lista; o download junta a lista em CSV, que o backend parte na vírgula.
+FiltroCsv = Annotated[str | list[str] | None, SemItemVazio]
 
 COLECOES: tuple[str, ...] = (
     "acordaos",
@@ -43,77 +66,62 @@ ORDENACOES: tuple[str, ...] = (
 TAMANHOS_PERMITIDOS: tuple[int, ...] = (5, 10)
 """Tamanhos de pagina que o backend libera para usuario nao autenticado."""
 
+_LISTA_OU_CSV = "Um valor, uma lista ou valores separados por vírgula."
+
 
 class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
-    """Filtros aceitos por :meth:`FalcaoScraper.listar_decisoes`.
-
-    Herda ``pesquisa`` (obrigatorio) e ``paginas`` de :class:`SearchBase`
-    (``extra="forbid"``). Cada filtro corresponde a um parametro da
-    querystring do endpoint ``/no-auth/pesquisa`` — o nome canonico do
-    juscraper (``relator``, ``classe``, ...) e traduzido para o nome do
-    backend (``nomeRelator``, ``classeProcesso``, ...) em
-    :func:`juscraper.aggregators.falcao.download.build_pesquisa_params`.
-
-    Campos:
-        colecao: Colecao alvo. Um de :data:`COLECOES`. Default ``"acordaos"``.
-        tamanho_pagina: Documentos por pagina. So ``5`` ou ``10`` para
-            usuario nao autenticado (:data:`TAMANHOS_PERMITIDOS`). Default 10.
-        tribunais: Sigla(s) de tribunal (``"TST"``, ``"TRT3"``, ...). Backend:
-            ``tribunais`` (CSV).
-        relator: Nome(s) de relator. Backend: ``nomeRelator`` (CSV).
-        orgao_julgador: Orgao(s) julgador(es). Backend: ``orgaoJulgador`` (CSV).
-        classe: Sigla(s) da classe processual (``"ROT"``, ``"ATOrd"``), a
-            mesma da coluna de saida ``classe_sigla``. Backend:
-            ``classeProcesso`` (CSV). O nome por extenso (coluna ``classe``)
-            devolve zero resultados sem erro.
-        fase_processual: Fase(s) processual(is). Backend: ``faseProcessual`` (CSV).
-        prioridade: Marcador(es) de prioridade. Backend: ``prioridade`` (CSV).
-        tem_ementa: Restringe a documentos com/sem ementa. Backend: ``temEmenta``.
-        somente_ementa: Busca ``texto`` apenas nas ementas. Backend:
-            ``pesquisaSomenteNasEmentas``.
-        ordenacao: Ordem dos resultados. Um de :data:`ORDENACOES`. Backend:
-            ``ordenacao``. Default ``None``, que o client resolve: ``menos_recente``
-            na coleta de todas as paginas e com ``retomada``, salvo em
-            ``precedentes``; relevancia do backend nos demais casos.
-        data_juntada_inicio: Limite inferior de ``dataJuntada`` (ISO
-            ``AAAA-MM-DD``). Backend: ``dataInicio``. Opcional.
-        data_juntada_fim: Limite superior de ``dataJuntada`` (ISO
-            ``AAAA-MM-DD``). Backend: ``dataFim``. Opcional; sem
-            ``data_juntada_inicio``, ``dataInicio`` vai como ``1900-01-01``.
-        retomada: Pasta de paginas e manifesto da coleta retomavel
-            (:class:`RetomadaMixin`); a pasta com a coleta da mesma busca e
-            retomada sem requisitar as paginas ja gravadas. Nao vai ao
-            backend. Default ``None``. Os nomes antigos ``checkpoint_dir`` e
-            ``resume`` sao resolvidos no client, antes do schema.
-        auto_chunk: Com ``paginas=None``, divide por ``data_juntada`` a busca
-            com mais de 200 documentos, que o backend não entrega inteira
-            (:class:`AutoChunkMixin`).
-            Nao vai ao backend. Default ``True``.
-
-    Os nomes ``data_juntada_*`` sao explicitos de proposito: o backend filtra
-    por data de juntada do documento (nao julgamento nem publicacao), entao
-    reusar ``data_julgamento_*``/``data_publicacao_*`` induziria o usuario a
-    erro. Mesmo racional da excecao do
-    ``DatajudScraper`` (``data_ajuizamento_*``).
-    """
+    """Filtros de :meth:`FalcaoScraper.listar_decisoes`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    colecao: str = "acordaos"
-    # Sem o ``ge=1`` de ``TamanhoPagina``: ``0`` cairia no "≥ 1" generico antes
+    colecao: str = Field(
+        default="acordaos",
+        description="Uma de "
+        + ", ".join(f"``{colecao}``" for colecao in COLECOES)
+        + "; ``precedentes`` traz enunciados (súmulas, OJs), e não decisões.",
+    )
+    # Sem o piso de ``TamanhoPagina``: ``0`` cairia no "> 0" generico antes
     # de ``_validar_tamanho``, que lista os valores aceitos.
-    tamanho_pagina: InteiroSemBool = 10
-    tribunais: str | list[str] | None = None
-    relator: str | list[str] | None = None
-    orgao_julgador: str | list[str] | None = None
-    classe: str | list[str] | None = None
-    fase_processual: str | list[str] | None = None
-    prioridade: str | list[str] | None = None
-    tem_ementa: bool | None = None
-    somente_ementa: bool | None = None
-    ordenacao: str | None = None
-    data_juntada_inicio: str | None = None
-    data_juntada_fim: str | None = None
+    tamanho_pagina: InteiroSemBool = Field(
+        default=10,
+        description="Só "
+        + " ou ".join(f"``{tamanho}``" for tamanho in TAMANHOS_PERMITIDOS)
+        + ", os tamanhos que o backend libera sem login.",
+    )
+    tribunais: FiltroCsv = Field(
+        default=None, description=f"Siglas, como ``TST`` ou ``TRT3``. {_LISTA_OU_CSV}"
+    )
+    relator: FiltroCsv = Field(default=None, description=_LISTA_OU_CSV)
+    orgao_julgador: FiltroCsv = Field(default=None, description=_LISTA_OU_CSV)
+    classe: FiltroCsv = Field(
+        default=None,
+        description="Siglas da classe, como ``ROT`` ou ``ATOrd``, as da coluna ``classe_sigla``; o nome por extenso "
+        f"não acha nada, sem erro. {_LISTA_OU_CSV}",
+    )
+    fase_processual: FiltroCsv = Field(default=None, description=_LISTA_OU_CSV)
+    prioridade: FiltroCsv = Field(default=None, description=_LISTA_OU_CSV)
+    tem_ementa: bool | None = Field(
+        default=None, description="``True``, só os documentos com ementa; ``False``, só os sem ementa."
+    )
+    somente_ementa: bool | None = Field(
+        default=None,
+        description="Busca o termo só nas ementas, e então só nos documentos com ementa; não combina com "
+        "``tem_ementa=False``.",
+    )
+    ordenacao: str | None = Field(
+        default=None,
+        description="Uma de "
+        + ", ".join(f"``{ordem}``" for ordem in ORDENACOES)
+        + ". Sem ela, ``menos_recente`` na coleta de todas as páginas e com ``retomada``, salvo em "
+        "``precedentes``; nos demais casos, a relevância do backend.",
+    )
+    # O nome diz a data: o backend filtra pela juntada do documento, e não pelo julgamento nem pela publicação.
+    data_juntada_inicio: DataConvertida = None
+    data_juntada_fim: DataConvertida = Field(
+        default=None,
+        description=f"Sem o início, a busca envia ``dataInicio={DATA_INICIO_PISO}``, porque o backend recusa "
+        "``dataFim`` sozinho; fim anterior a essa data é recusado.",
+    )
 
     model_config = ConfigDict(
         extra="forbid",
@@ -128,6 +136,21 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
                 f"colecao invalida: {v!r}. Aceitas: {', '.join(COLECOES)}."
             )
         return v
+
+    @field_validator("tribunais", "relator", "orgao_julgador", "classe", "fase_processual", "prioridade")
+    @classmethod
+    def _sem_valor_vazio_no_csv(cls, valor: str | list[str] | None, info: ValidationInfo) -> str | list[str] | None:
+        # O backend parte o filtro na vírgula: ``"TRT1,,TRT2"``, ``",TRT1"`` e o item
+        # ``"TRT1,"`` da lista mandariam um valor vazio, que filtra por outra coisa.
+        if valor is None:
+            return None
+        csv = valor if isinstance(valor, str) else ",".join(valor)
+        if any(not parte.strip() for parte in csv.split(",")):
+            raise ValueError(
+                f"{info.field_name} não aceita valor vazio entre vírgulas (recebeu {valor!r}); "
+                "o backend parte o filtro na vírgula. Para buscar sem o filtro, passe None."
+            )
+        return valor
 
     @field_validator("tamanho_pagina")
     @classmethod
@@ -162,39 +185,20 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
             )
         return self
 
+    @model_validator(mode="after")
+    def _so_ementas_com_ementa(self) -> InputListarDecisoesFalcao:
+        # A busca só nas ementas vai com ``temEmenta=S``, como no site; pedir
+        # também os documentos sem ementa não teria resultado.
+        if self.somente_ementa and self.tem_ementa is False:
+            raise ValueError(
+                "somente_ementa=True busca só nas ementas e já restringe aos documentos com ementa; "
+                "não combina com tem_ementa=False."
+            )
+        return self
+
 
 class OutputListarDecisoesFalcao(OutputCJSGBase):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`FalcaoScraper.listar_decisoes`.
-
-    Cada colecao devolve um shape proprio (``acordaos`` traz ``textoAcordao``,
-    ``sentencas`` traz ``textoSentenca``, etc.), mas o parser normaliza um
-    nucleo canonico comum e propaga o restante via ``extra="allow"``.
-
-    Colunas garantidas:
-        processo: Numero CNJ do processo (``numeroProcesso``). Na colecao
-            ``precedentes``, que nao tem processo, recebe uma chave legivel
-            ``{tribunal}-{tipo}-{numero}`` (``TST-SUM-392``; OJ do TST leva o
-            orgao, ``TST-OJ-SBDI2-130``). Sem ``tipo`` ou ``numero``, a chave
-            é ``{tribunal}-id{id}``. Registros BANJUR sem ``id`` usam
-            ``{tribunal}-idTema{idTema}``.
-        colecao: Colecao de origem do documento (uma de :data:`COLECOES`).
-        tribunal: Sigla do tribunal de origem (``TST``, ``TRT1``..``TRT24``).
-        relator: Magistrado do documento. ``relator``/``nomeRelator`` e, quando
-            vazio (juiz singular), ``nomeRedator``.
-        classe: Nome da classe processual por extenso.
-        classe_sigla: Sigla da classe (``ROT``, ``ATOrd``), o valor aceito
-            pelo filtro ``classe``.
-        ementa: Ementa em texto corrido, sem HTML; ``None`` quando o documento
-            nao tem ementa.
-        data_julgamento: Data de julgamento (``dataJulgamento``), quando existir.
-        data_juntada: Data de juntada (``dataJuntada``), quando existir.
-
-    ``extra="allow"`` propaga os demais campos brutos da colecao
-    (``textoAcordao``, ``score``, ``nomeRelator``, ...). Os campos
-    ``highlight*`` do backend não entram: incluem marcações do termo buscado
-    e variantes anonimizadas. O JSON de ``listar_decisoes_download`` preserva
-    esses campos; o DataFrame mantém os campos brutos de inteiro teor.
-    """
+    """Colunas de :meth:`FalcaoScraper.listar_decisoes`."""
 
     colecao: str
     tribunal: str | None = None
@@ -203,4 +207,4 @@ class OutputListarDecisoesFalcao(OutputCJSGBase):
     classe_sigla: str | None = None
     data_juntada: str | None = None
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow")  # os demais campos brutos da coleção, salvo os ``highlight*``

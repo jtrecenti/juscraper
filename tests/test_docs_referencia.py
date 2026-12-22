@@ -1,69 +1,107 @@
-"""Gate da referência do quartodoc: todo raspador registrado tem página, com os métodos que oferece.
+"""Gate das páginas geradas do site: todo raspador registrado tem página, exemplo e referência completa.
 
-A referência só publica as classes listadas em ``quartodoc.sections`` de
-``docs/_quarto.yml``, e, sem ``include_inherited: true`` (nas ``options`` da
-seção, como as seções de raspadores declaram, ou na entrada), só os métodos
-definidos na própria classe. O ``quartodoc build`` passa nos dois casos: a
-página do TJAC saía só com a docstring da classe, sem o ``cjsg`` herdado de
-``_esaj/``, e TRF1, STF e Comunica CNJ não tinham página. A regra está no
-CONTRIBUTING, item 16 de "Adding a new tribunal".
+O ``docs/_gerar.py`` escreve, a cada build do Sphinx, a página de cada raspador
+(``docs/tribunais/<sigla>.md``) e a referência dele (``docs/reference/<sigla>.md``),
+a partir da tabela de cobertura (``scripts/tabela_cobertura.py``). O build passa
+mesmo quando falta o nome do tribunal, o rótulo de um método no diagrama ou o
+exemplo, e a referência sem ``:inherited-members:`` sairia sem o ``cjsg`` herdado
+de ``_esaj/`` (a página do TJAC já saiu só com a docstring da classe). A tabela
+de cobertura já listou TRF1 e ComunicaCNJ sem exemplo no site.
+
+O exemplo de cada raspador é um notebook em ``docs/notebooks/<sigla>.ipynb`` ou uma
+página própria declarada em ``PAGINA_PROPRIA`` de ``docs/_gerar.py``, com o motivo.
 """
 
+import os
+import re
+from pathlib import Path
 
 import pytest
+from bs4 import BeautifulSoup
 
 from juscraper import _SCRAPERS
-from tests._helpers import classe_da_sigla, classes_publicadas
+from tests._docs_referencia import EXIGE_SITE
+from tests._helpers import classe_da_sigla, gerador_docs
+from tests.schemas._filtros_docs import filtros
+
+RAIZ = Path(__file__).resolve().parents[1]
+DOCS = RAIZ / "docs"
+SITE = DOCS / "_build" / "html"
+gerar = gerador_docs()
 
 
-def metodos_herdados(classe: type) -> list[str]:
-    """Métodos públicos que a classe herda de outra classe do pacote, inclusive de ``juscraper.core``.
-
-    Atributo de classe que é ele próprio uma classe, como o schema em
-    ``INPUT_CJSG``, não conta como método.
-    """
-    herdados = []
-    for nome in dir(classe):
-        if nome.startswith("_") or nome in vars(classe):
-            continue
-        atributo = getattr(classe, nome)
-        if isinstance(atributo, type) or not callable(atributo):
-            continue
-        dono = next(base for base in classe.__mro__ if nome in vars(base))
-        if dono.__module__.startswith("juscraper."):
-            herdados.append(nome)
-    return sorted(herdados)
+def test_todo_raspador_registrado_tem_pagina():
+    assert sorted(r.sigla for r in gerar.raspadores()) == sorted(_SCRAPERS), (
+        "a tabela de cobertura (scripts/tabela_cobertura.py) e o registro de raspadores divergem"
+    )
+    assert sorted(gerar.NOMES) == sorted(_SCRAPERS), "NOMES de docs/_gerar.py tem o nome completo de cada sigla"
 
 
-PUBLICADAS = classes_publicadas()
+def test_todo_metodo_tem_rotulo_e_tipo_no_diagrama():
+    sem_rotulo = sorted({m for r in gerar.raspadores() for m in r.metodos} - set(gerar.METODOS))
+    assert not sem_rotulo, f"métodos sem rótulo e tipo em METODOS de docs/_gerar.py: {sem_rotulo}"
+    assert {tipo for _, tipo in gerar.METODOS.values()} <= set(gerar.TIPOS)
 
 
 @pytest.mark.parametrize("sigla", sorted(_SCRAPERS))
-def test_raspador_registrado_tem_pagina_com_os_metodos(sigla):
-    classe = classe_da_sigla(sigla)
-    caminho = f"{classe.__module__}.{classe.__qualname__}"
-    assert classe in PUBLICADAS, (
-        f"{caminho} (sigla {sigla!r}) não está em quartodoc.sections de docs/_quarto.yml; "
-        "a referência não tem página para ele."
-    )
-    herdados = metodos_herdados(classe)
-    assert not herdados or PUBLICADAS[classe], (
-        f"{caminho} herda {herdados}, que a página omite: a seção (ou a entrada) precisa de "
-        "`include_inherited: true` em docs/_quarto.yml."
+def test_raspador_registrado_tem_exemplo(sigla):
+    if sigla in gerar.PAGINA_PROPRIA:
+        pagina = DOCS / f"{gerar.PAGINA_PROPRIA[sigla]}.md"
+        assert pagina.is_file(), f"{pagina.relative_to(RAIZ)}, a página de exemplo de {sigla!r}, não existe"
+        return
+    notebook = DOCS / "notebooks" / f"{sigla}.ipynb"
+    assert notebook.is_file(), (
+        f"{sigla!r} não tem {notebook.relative_to(RAIZ)}: escreva o notebook, ou declare a página de exemplo, "
+        "com o motivo, em PAGINA_PROPRIA de docs/_gerar.py"
     )
 
 
-def test_metodos_herdados_ignora_os_da_propria_classe():
-    class Base:
-        INPUT_CJSG = dict
+def test_pagina_propria_e_de_raspador_registrado_e_sem_notebook():
+    assert set(gerar.PAGINA_PROPRIA) <= set(_SCRAPERS), "PAGINA_PROPRIA tem raspador que saiu de _SCRAPERS"
+    com_notebook = sorted(s for s in gerar.PAGINA_PROPRIA if (DOCS / "notebooks" / f"{s}.ipynb").is_file())
+    assert not com_notebook, f"{com_notebook} já têm notebook: tire de PAGINA_PROPRIA"
 
-        def cjsg(self):
-            """Busca."""
 
-    Base.__module__ = "juscraper.courts._familia.base"
+def test_todo_notebook_e_de_um_raspador_registrado():
+    # O notebook entra no site pela página do raspador; o de sigla fora do registro ficaria órfão.
+    orfaos = sorted(n.stem for n in (DOCS / "notebooks").glob("*.ipynb") if n.stem not in _SCRAPERS)
+    assert not orfaos, f"notebooks sem raspador registrado: {orfaos}"
 
-    class Raspador(Base):
-        def cpopg(self):
-            """Consulta."""
 
-    assert metodos_herdados(Raspador) == ["cjsg"]
+def test_referencia_traz_os_metodos_herdados():
+    for raspador in gerar.raspadores():
+        pagina = gerar.pagina_referencia(raspador, set())
+        assert f".. autoclass:: {raspador.caminho}" in pagina
+        assert "   :inherited-members:" in pagina, raspador.sigla
+
+
+@pytest.mark.skipif(os.environ.get(EXIGE_SITE) != "1",
+                    reason=f"lê o site gerado (sphinx-build -b html docs docs/_build/html); {EXIGE_SITE}=1 para rodar")
+def test_filtros_publicados():
+    """Cada seção da página de filtros traz os campos do schema, e cada remissão leva a uma seção que existe."""
+    pagina = BeautifulSoup((SITE / "filtros.html").read_text(encoding="utf-8"), "html.parser")
+    for secao in filtros.secoes():
+        # Cada item começa pelos nomes (um, ou o par ``*_inicio``, ``*_fim``), antes do tipo entre parênteses.
+        itens = [item.get_text().split(" (", 1)[0] for item in pagina.select(f"section#{secao.ancora.lower()} li")]
+        assert [nome for item in itens for nome in re.findall(r"\w+", item)] == secao.campos(), secao.ancora
+    for raspador in gerar.raspadores():
+        classe = classe_da_sigla(raspador.sigla)
+        remissoes = [
+            (nome, ancora)
+            for nome in dir(classe)
+            for ancora in filtros.ancoras_citadas(getattr(getattr(classe, nome), "__doc__", None) or "")
+        ]
+        if not remissoes:
+            continue
+        html = SITE / "reference" / f"{raspador.sigla}.html"
+        assert html.is_file(), f"{raspador.caminho} remete à página de filtros, mas {html.name} não foi gerada"
+        referencia = BeautifulSoup(html.read_text(encoding="utf-8"), "html.parser")
+        for nome, ancora in remissoes:
+            assert filtros.secao_do_schema(ancora), f"{raspador.caminho}.{nome} remete a #{ancora}, que não existe"
+            metodo = referencia.find(id=f"{raspador.caminho}.{nome}")
+            assert metodo is not None, f"{raspador.caminho}.{nome} sem entrada na referência"
+            corpo = metodo.find_parent("dl")
+            assert corpo is not None, f"{raspador.caminho}.{nome} fora de uma entrada <dl> da referência"
+            assert corpo.find("a", href=f"../filtros.html#{ancora.lower()}"), (
+                f"{raspador.caminho}.{nome} sem link para #{ancora.lower()}"
+            )

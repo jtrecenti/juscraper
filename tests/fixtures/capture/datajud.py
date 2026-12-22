@@ -26,19 +26,20 @@ Cenários capturados:
                                     não crescer. Com o argumento ``com_movs``,
                                     o script captura só este cenário, lendo o
                                     CNJ do ``single_page.json`` já gravado.
+    chave_invalidada_401.json     — corpo do HTTP 401 da chave pública que o
+                                    CNJ invalidou (``CHAVE_INVALIDADA``).
 
 O body Elasticsearch e construido por
 ``juscraper.aggregators.datajud.download.build_listar_processos_payload`` —
 a mesma funcao que ``client.py:_listar_processos_por_alias`` chama em
 producao. ``build_payload`` aqui so monta o schema de entrada a partir
-dos filtros; capture e contrato compartilham a mesma fonte de verdade
-(``CONTRIBUTING.md`` > **Adding a new tribunal**, item 13, "Payload
-builders públicos").
+dos filtros; capture e contrato compartilham a mesma fonte de verdade.
 """
 from __future__ import annotations
 
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -53,21 +54,25 @@ from tests.fixtures.capture._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
 
-API_KEY = DatajudScraper.DEFAULT_API_KEY
+# ``JUSCRAPER_DATAJUD_API_KEY`` troca a chave padrão quando o CNJ a recusa (``chave.WIKI_DA_CHAVE``).
+API_KEY = os.environ.get("JUSCRAPER_DATAJUD_API_KEY") or DatajudScraper.DEFAULT_API_KEY
 BASE_API_URL = DatajudScraper.BASE_API_URL
-#: Todos os cenários consultam o índice do TJSP.
+#: Os cenários com a chave válida consultam o índice do TJSP.
 ALIAS = "api_publica_tjsp"
 #: Movimentações guardadas por processo em ``single_page_com_movs.json``.
 MOVS_NO_SAMPLE = 3
+# Chave pública que o CNJ invalidou (id ``p6Gc9YkBZuTDd2BzwPmv``), recusada com 401
+# desde 09/12/2026: grava o sample do 401 mesmo depois que a chave padrão mudar.
+CHAVE_INVALIDADA = "cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw=="
 
 
 def build_payload(*, tamanho_pagina: int, search_after: list[Any] | None = None, **filtros: Any) -> dict[str, Any]:
     """O body do builder de produção para a busca com ``filtros``, com os CNJs de ``numero_processo``.
 
-    Sem ``tribunal`` nem ``numero_processo``, entra ``tribunal="TJSP"``: o schema exige um dos dois,
-    e a sigla escolhe só o alias da URL, sem entrar no body.
+    Sem ``tribunal``, entra ``tribunal="TJSP"``: o schema exige ``tribunal`` ou ``numero_processo``, e,
+    sem ``tribunal``, o número com alias; a sigla escolhe só o alias da URL, sem entrar no body.
     """
-    if not filtros.get("tribunal") and not filtros.get("numero_processo"):
+    if not filtros.get("tribunal"):
         filtros = {**filtros, "tribunal": "TJSP"}
     inp = InputListarProcessosDataJud(**filtros)
     return build_listar_processos_payload(
@@ -95,6 +100,12 @@ def _sanitize(body: dict[str, Any], max_movs: int = 0) -> dict[str, Any]:
     return body
 
 
+def _post(session: requests.Session, alias: str, payload: dict[str, Any], chave: str) -> requests.Response:
+    """A busca no ``alias`` com o cabeçalho de autenticação do DataJud."""
+    headers = {"Authorization": f"APIKey {chave}", "Content-Type": "application/json"}
+    return session.post(f"{BASE_API_URL}/{alias}/_search", json=payload, headers=headers, timeout=60)
+
+
 def _capture(
     session: requests.Session,
     payload: dict[str, Any],
@@ -102,12 +113,7 @@ def _capture(
     filename: str,
     max_movs: int = 0,
 ) -> dict[str, Any]:
-    url = f"{BASE_API_URL}/{ALIAS}/_search"
-    headers = {
-        "Authorization": f"APIKey {API_KEY}",
-        "Content-Type": "application/json",
-    }
-    response = session.post(url, json=payload, headers=headers, timeout=60)
+    response = _post(session, ALIAS, payload, API_KEY)
     response.raise_for_status()
     body: dict[str, Any] = response.json()
     # Com a fila de busca cheia, o DataJud responde 200 com shards falhos e
@@ -140,8 +146,22 @@ def _cnj_do_single_page(dest: Path) -> str:
     return cnj
 
 
+def capturar_chave_invalidada(session: requests.Session, dest: Path) -> None:
+    """Grava o corpo do 401 da ``CHAVE_INVALIDADA``; outra resposta só avisa, sem barrar as demais capturas."""
+    response = _post(session, "api_publica_tjdft", build_payload(tribunal="TJDFT", tamanho_pagina=10), CHAVE_INVALIDADA)
+    if response.status_code != 401 or "has been invalidated" not in response.text:
+        logger.warning("[datajud] chave_invalidada_401.json não gravado: HTTP %s, sem a chave invalidada.",
+                       response.status_code)
+        return
+    dump(dest / "chave_invalidada_401.json", response.content)
+    logger.info("[datajud] wrote chave_invalidada_401.json")
+
+
 def main() -> None:
-    """Capture the five samples from the live DataJud API.
+    """Capture the six samples from the live DataJud API.
+
+    The 401 of ``CHAVE_INVALIDADA`` comes first: it needs no valid key. The
+    others use ``API_KEY``; ``single_page_com_movs.json`` comes last.
 
     The sequence is intentional: the multi-page page-2 capture depends on
     the ``sort`` of the last hit of page 1 (``search_after``), and the
@@ -155,6 +175,7 @@ def main() -> None:
     if sys.argv[1:] == ["com_movs"]:
         _capture_com_movs(session, dest, _cnj_do_single_page(dest))
         return
+    capturar_chave_invalidada(session, dest)
 
     # 1) Multi-page (page 1): tribunal=TJSP + tamanho_pagina=10 (no filters).
     #    Pulls the 10 documents with the smallest id.keyword in the TJSP
@@ -209,7 +230,7 @@ def main() -> None:
 
     # 5) Single-page com movimentações: o mesmo CNJ com ``mostrar_movs=True``.
     #    Fica por último porque recusa processo sem movimentos sem derrubar
-    #    os quatro samples acima.
+    #    os samples acima.
     _capture_com_movs(session, dest, cnj_p1)
 
     logger.info("[datajud] all samples written to %s", dest)

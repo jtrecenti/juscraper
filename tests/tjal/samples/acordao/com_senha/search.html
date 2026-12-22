@@ -1,0 +1,1371 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+
+	
+
+
+
+
+
+
+
+
+    <script language="javascript" type="text/JavaScript"
+            src="https://www2.tjal.jus.br/sajcas/verificarLogin.js?script=1797033853392"></script>
+
+    <script language="javascript">
+        if (window.sajcas && window.sajcas.usuarioLogadoNoCasServer) {
+            var GATEWAY_TRUE = 'gateway=true', GATEWAY_FALSE = 'gateway=false';
+            var urlRetornoSistema = '';
+            if (urlRetornoSistema === '') {
+                urlRetornoSistema = window.location.href;
+            }
+
+            if (urlRetornoSistema.indexOf(GATEWAY_FALSE) !== -1) {
+                urlRetornoSistema = urlRetornoSistema.replace(GATEWAY_FALSE, GATEWAY_TRUE);
+            } else {
+                urlRetornoSistema.lastIndexOf('?') !== -1 ? urlRetornoSistema += '&' : urlRetornoSistema += '?';
+                urlRetornoSistema += GATEWAY_TRUE;
+            }
+
+            window.location.href = urlRetornoSistema;
+        }
+    </script>
+
+
+	<title>Portal de Serviços e-SAJ</title>
+	<!-- Adicionado aqui para não impactar mobile -->
+	<link rel="stylesheet" href="/cposg5/softheme/src/css/app.css">
+	<link rel="stylesheet" href="/cposg5/softheme/src/fonts/saj/styles.css">
+	<link rel="stylesheet" href="/cposg5/css/formulario.css" type="text/css"/>
+	<link rel="stylesheet" href="/cposg5/css/modal.css" type="text/css"/>
+
+	<link rel="stylesheet" href="/cposg5/webjars/select2/3.5.4/select2.css" type="text/css" >
+	<link rel="stylesheet" href="/cposg5/webjars/select2/3.5.4/select2-bootstrap.css" type="text/css">
+	<link rel="stylesheet" href="/cposg5/css/saj/select2/saj-select2.css">
+
+	
+ 
+<script>
+	window.saj = window.saj || {};
+	window.saj.env = window.saj.env || {};
+	window.saj.env.root = '/cposg5';
+	window.saj.env.css = '/cposg5/css';
+	window.saj.env.js = '/cposg5/js';
+	window.saj.env.imagens = '/cposg5/imagens';
+
+	window.saj.cpo = window.saj.cpo || {};
+	// transfere variavel se cpo esta rodando para totem
+	window.saj.cpo.totem = 'false' == 'true';
+
+	window.saj.cpo.instanciaConsulta = {
+		SG5: 'true' == 'true',
+		SG5TJ: 'false' == 'true',
+		SG5CR: 'true' == 'true',
+		value: 'SG5CR'
+	}; 
+</script>
+
+
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/jquery/jquery.min.js?n=1620728708"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/jquery/jquery.func_toggle.js?n=17c60944-6bf2-4cb6-a5b0-ee5dc673fd4e"></script>
+	<script language="javascript" type="text/javascript" src="/cposg5/js/jquery/jquery.blockUI.min.js?n=35bfb486-2bd6-459f-b6d7-afffb938afa2"></script>
+	<script language="javascript" type="text/javascript" src="/cposg5/js/jquery/jquery.browser.min.js?n=6bb85501-3d25-479e-b10e-e5969d9121a4"></script>
+
+	<script language="javascript" type="text/javascript" src="/cposg5/webjars/lodash/4.17.21/lodash.js?n=8f2ea1b4-61dc-41ef-8051-8ec8a26113a9"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/select2/select2.js?n=1e3efd51-c0e7-411b-aa14-03d04ce02864"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/webjars/select2/3.5.4/select2_locale_pt-BR.js?n=ac99162f-0af9-4398-a0d4-c0bd13d07181"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-select2.js?n=8321edb0-255e-4770-93a3-14a063869ad2"></script>
+
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-web-2.2.41-4.js?n=d2f3f322-c16c-4d72-8650-fb62ea38382d"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-tooltip.js?n=093fe000-821d-403b-99db-3e31eddd154b"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-popup-modal-1.0.0-1.js?n=3ade4679-eeba-4a43-8fda-3df292a54e34"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-browser.js?n=f5063850-7e13-4e8b-af31-4a73a23a3505"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-mascara-input.js?n=a80d9e25-d3ba-4b78-a31c-57d851c7b487"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/saj-numeroProcesso.js?n=449f3c9b-cfe4-47b9-8ee0-61378e4531cb"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj-cpo-cbpesquisa.js?n=3374557194"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/saj/acessibilidade/acessibilidade.js?n=d70ec104-c715-4390-a68c-779089e198e8"></script>
+
+
+	<script language="javascript" type="text/JavaScript" src="/cposg5/softheme/src/js/app.js?n=16289891"></script>
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.3/umd/popper.min.js?n=7abe36ea-960f-46ef-ab16-fbd4ec76d9f4" integrity="sha384-vFJXuSJphROIrBnz7yo7oB41mKfc8JzQZiCq4NCceLEaO4IHwicKwpJf9c9IpFgh" crossorigin="anonymous"></script>
+	<script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0-beta.2/js/bootstrap.min.js?n=1791337263" integrity="sha384-alpBpkh1PFOepccYVYDB4do5UnbKysX5WZXm3XxPqe5iKTfUKjNkCk9SaVuEZflJ" crossorigin="anonymous"></script>
+
+	
+
+
+
+
+<script>
+	(function($){
+		$(function(){
+			var intervalo = 1795000;
+			$.saj.manterSessao('/cposg5/manterSessao.do', intervalo);
+		});
+				
+	})(jQuery);
+</script>
+
+
+
+
+	
+	
+	
+
+	
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/formulario.js?n=2259421856"></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/cpo-ajax-obterFilhosProcesso.js?n=890313999" ></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/jsp/list.js?n=2793076223" ></script>
+	<script language="javascript" type="text/JavaScript" src="/cposg5/js/modalIncidentes.js?n=2842362890"></script>
+	<script>
+		window.saj.cpo.queryString = 'conversationId=&paginaConsulta=1&localPesquisa.cdLocal=-1&cbPesquisa=NUMPROC&tipoNuProcesso=UNIFICADO&numeroDigitoAnoUnificado=0001339-08.2008&foroNumeroUnificado=0058&dePesquisaNuUnificado=0001339-08.2008.8.02.0058&dePesquisa=&uuidCaptcha=&pbEnviar=Pesquisar';
+	</script>
+	
+
+
+
+
+
+
+<script>
+	(function($){
+		$(function(){
+			var intervalo = 50000;
+			$.saj.manterSessao('/cposg5/manterSessao.do', intervalo);
+		});
+				
+	})(jQuery);
+</script>
+
+
+
+
+
+
+	<!-- Correção temporária do alinhamento do divisor de seção de formulário do SPW -->
+	<script type="text/javascript">
+		$(function(){$('td[background$="spw/fundo_subtitulo2.gif"]').attr('valign', 'top')});
+	</script>
+</head>
+
+
+<body>
+
+	<input type="hidden" name="" value="" />
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+		
+
+
+
+
+    
+
+
+
+<aside class="aside-nav aside-nav--left ">
+    <div class="aside-nav__inner">
+        <header class="aside-nav__main-menu__header"><span
+                class="aside-nav__main-menu__header__text">  Menu e-SAJ</span>
+            <a href="#" class="aside-nav__user__close-button close-offcanvas">
+                <img src="https://www2.tjal.jus.br/esaj-layout/img/icons/icon-close--light.png" alt="">
+            </a>
+        </header>
+        <nav class="aside-nav__main-menu">
+            <ul class="aside-nav__main-menu__list" id="conteudoMenuEsaj">
+            </ul>
+        </nav>
+        <div id="esaj-beta-switcher-placeholder"></div>
+    </div>
+</aside>
+<aside class="aside-nav aside-nav--right aside-nav__user ">
+    <div class="aside-nav__inner">
+        <div class="aside-nav__user__sign">
+            <div class="aside-nav__user__sign__brand">
+                <img src="https://www2.tjal.jus.br/esaj-layout/img/aside/brasoes/br-tjal.jpg" alt="">
+            </div>
+            <ul class="aside-nav__user__sign__list">
+                <li><span class="aside-nav__user__sign__place">Tribunal de Justiça do Estado de Alagoas</span></li>
+            </ul>
+            <a href="#" class="aside-nav__user__close-button close-offcanvas">
+                <img src="https://www2.tjal.jus.br/esaj-layout/img/icons/icon-close--dark.png" alt="">
+            </a>
+        </div>
+        <hr>
+        <div class="aside-nav__user__info">
+            <h4 class="aside-nav__user__title">Minha conta</h4>
+            <ul class="aside-nav__user__info__list">
+                <li class="aside-nav__user__info__list__item"><span class="aside-nav__user__info__name" id="menuNmUsuarioLogado"></span></li>
+                <li class="aside-nav__user__info__list__item"><span class="aside-nav__user__info__oab" id="menuUsuarioOabs">OAB: </span></li>
+            </ul>
+            <ul class="aside-nav__user__info__list-access">
+                <li class="aside-nav__user__info__list-access__item"><a class="aside-nav__user__info__list-access__item__link" href="https://www2.tjal.jus.br/esaj/cadastro.do">Meu perfil</a></li>
+                
+                    <li class="aside-nav__user__info__list-access__item"><a class="aside-nav__user__info__list-access__item__link" href="https://www2.tjal.jus.br/caixapostal">Caixa Postal</a></li>
+                
+                <li class="aside-nav__user__info__list-access__item"><a class="aside-nav__user__info__list-access__item__link" id="logoutLink" href="#">Sair</a></li>
+            </ul>
+        </div>
+    </div>
+</aside>
+<header>
+    <link rel="shortcut icon" href="https://www2.tjal.jus.br/esaj-layout/tema/padrao/clientes/AL/imagens/favicon.ico" type="image/x-icon"/>
+    <link href="https://www2.tjal.jus.br/esaj-layout/app.css" rel="stylesheet" type="text/css"/>
+    <nav class="header__navbar--normal">
+        
+        <a class="header__navbar__menu-hamburger open__aside-nav--left navbar-menu-hamburger__item__link">
+            <span class="menu-hamburger__alert" style="display:none;"></span>
+            <span class="glyph glyph-hamburger"></span>
+        </a>
+
+        <h1 class="header__navbar__title" href=""><a class="linkLogo" href="https://www2.tjal.jus.br/esaj-layout/redirecionarNovoEsaj.do"><strong>e-SAJ</strong></a> | Consulta de Processos de 2º Grau</h1>
+
+        <ul class="header__navbar__menu header__navbar__menu--right">
+            <li class="header__navbar__menu__item header__navbar__menu__item--initials">
+                <a class="header__navbar__brand__initials" href="http://www.tjal.jus.br"> TJAL </a>
+            </li>
+            <li class="header__navbar__menu__item header__navbar__menu__item--user">
+               <span class="header__navbar__name open__aside-nav--right">
+                     <span id="headerNmUsuarioLogado" class="header__navbar__name__text"></span>
+                     <span class="glyph glyph-contact header__navbar__name__icon"></span>
+               </span>
+            </li>
+        </ul>
+    </nav>
+</header>
+<div class="offcanvas-backdrop"></div>
+
+
+<script>
+    var dict = {
+        'certificado.tituloCertificadoDigital': 'Certificado digital',
+        'certificado.msgCarregandoCertificado': 'Carregando certificados...',
+        'certificado.msgNenhumCertificadoEncontrado': 'Nenhum certificado encontrado',
+        'certificado.msgErroCarregarCertificado': 'Erro ao carregar certificados',
+        'certificado.msgCertificadoExpirado': '[Expirado]',
+        'certificado.msgCertificadoNaoValido': '[Ainda não válido]',
+        'certificado.msgCertificadoNaoIcpBrasil': '[Não ICP-Brasil]',
+        'certificado.tituloProblemasAoAssinar': 'Falha de comunicação com o dispositivo de assinatura digital',
+
+        'label.contato': 'Contato',
+        'label.identificarSe': 'Identificar-se ',
+
+        'mensagem.aguarde': 'Por favor, aguarde.',
+        'mensagem.paginaNaoCarregada': 'Não foi possível carregar a página.',
+        'mensagem.marcarLido': 'Marcar como lido',
+        'mensagem.registrosSelecionados': 'Registros selecionados',
+        'mensagem.registroJaSelecionado': 'Este registro já está selecionado',
+
+        'mensagem.data.invalida': 'A data digitada é inválida.',
+        'mensagem.data.anoInvalido': 'O ano informado deve ser maior que',
+        'mensagem.data.mesInvalido': 'O mês não pode ser maior que 12.',
+        'mensagem.data.mes': 'O mês',
+        'mensagem.data.mesMaior29dias': 'não pode ter mais que 29 dias.',
+        'mensagem.data.mesMaior28dias': 'não pode ter mais que 28 dias.',
+        'mensagem.data.mesMaior31dias': 'não pode ter mais que 31 dias.',
+        'mensagem.data.mesMaior30dias': 'não pode ter mais que 30 dias.',
+
+        'mensagem.email.invalido': 'O formato do endereço de e-mail não é válido. Verifique se ele tem o formato "usuario@dominio".',
+        'mensagem.email.caracteresInvalidos': 'O endereço de e-mail possui caracteres inválidos',
+        'mensagem.email.usuarioInvalido': 'O formato do usuário informado no endereço de e-mail não é válido.',
+        'mensagem.email.ipInvalido': 'O endereço IP informado no endereço de e-mail não é válido.',
+        'mensagem.email.dominioInvalido': 'O formato do domínio informado no endereço de e-mail não é válido.',
+        'mensagem.email.dominioIncompleto': 'O domínio informado no endereço de e-mail deve possuir pelo menos duas partes. Por exemplo: "usuario@empresa.com.br".',
+
+        'mensagem.texto.tamanhoInvalido': 'O tamanho do texto digitado é maior do que o tamanho permitido. Tamanho permitido:',
+        'mensagem.texto.caracter': 'O caracter',
+        'mensagem.texto.caracterPosicaoInvalida': 'não está permitido na posição',
+
+        'mensagem.numero.numeroInvalido': 'O valor digitado não é um número válido.',
+        'mensagem.numero.numeroNaoPodeCasasDecimais': 'O número não pode conter casas decimais',
+        'mensagem.numero.numeroCasaDecimaisInvalidas': 'O número de casas decimais é inválido. O número pode conter apenas',
+        'mensagem.numero.casaDecimais': 'casas decimais',
+        'mensagem.numero.numeroInteiroInvalido': 'O número de dígitos inteiros é inválido. O número pode conter apenas',
+        'mensagem.numero.digitosInteiros': 'dígitos inteiros',
+        'mensagem.numero.numeroTamanhoInvalido': 'O número digitado não pode ser maior que',
+        'mensagem.numero.numeroZeroInvalido': 'O número digitado deve ser diferente de zero.'
+    }
+</script>
+
+
+
+<script>
+    var appEsajLayout = appEsajLayout || {};
+    appEsajLayout.urlNovoMenuHtml = 'https://www2.tjal.jus.br/esaj-layout/menuPortalV2Html.do?servico=190301';
+
+    var appEsajCas = appEsajCas || {};
+    appEsajCas.urlServicoConteudoIdentificacao = 'https://www2.tjal.jus.br/sajcas/conteudoIdentificacaoJson?script=1796972556066&retorno=' + encodeURIComponent(location.href);
+</script>
+<script src="https://www2.tjal.jus.br/esaj-layout/js/portalV2-bundle.js?n=806192629"></script>
+<script src="https://www2.tjal.jus.br/esaj-layout/js/saj-certificado.js?n=47741893"></script>
+<script src="https://www2.tjal.jus.br/esaj-layout/js/softplan-websigner-2.5.1.js?n=736057767"></script>
+
+<script src="https://www2.tjal.jus.br/sajcas/seletorVersaoBeta.js?n=25a70215-13f6-40eb-82b2-85620e647f9e&versao=2"></script>
+<script>
+    function exibirLibras() {
+        document.getElementById("gifLibras").style.display = 'block';
+        var cel1 = document.getElementsByClassName('esajCelulaIdentificacao');
+        var cel2 = document.getElementsByClassName('esajCelulaIdentificacaoServico');
+        mudarPosicao(cel1, 'static');
+        mudarPosicao(cel2, 'static');
+    }
+    function ocultarLibras() {
+        document.getElementById("gifLibras").style.display = 'none';
+        var cel1 = document.getElementsByClassName('esajCelulaIdentificacao');
+        var cel2 = document.getElementsByClassName('esajCelulaIdentificacaoServico');
+        mudarPosicao(cel1, 'relative');
+        mudarPosicao(cel2, 'relative');
+    }
+
+    function mudarPosicao(coll, posicao) {
+        if (!coll) {
+            return;
+        }
+        for (var i = 0, len = coll.length; i < len; i++) {
+            coll[i].style["position"] = posicao;
+        }
+    }
+</script>
+
+	
+
+
+
+
+	<div class="container mb-90" style="padding-top: 0px">
+		
+			<form name="consultarProcessoForm" method="GET" action="/cposg5/search.do" id="openForm">
+				
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script type="application/javascript" language="JavaScript">
+    (function ($) {
+        $.saj = $.saj || {};
+        $.saj.cposg = $.saj.cposg || {};
+        $.saj.cposg.locaisDePesquisa = JSON.parse('[{"id":-1,"text":"Todos os foros"},{"id":158,"text":"Conselho Estadual da Magistratura"},{"id":73,"text":"Corregedoria Geral de Justiça"},{"id":166,"text":"Executivo Fiscal"},{"id":903,"text":"Foro Teste"},{"id":167,"text":"Ouvidoria"},{"id":154,"text":"PLANTÃO - Tribunal de Justiça"},{"id":902,"text":"Precatório/RPV - TJAL"},{"id":900,"text":"Tribunal de Justiça"},{"id":164,"text":"Turma de Uniformização"},{"id":98,"text":"Turma Recursal de Arapiraca"},{"id":159,"text":"Turma Recursal de União dos Palmares"},{"id":65,"text":"Turma Recursal Unificada"}]');
+    })(jQuery)
+</script>
+
+
+
+
+
+
+
+
+
+
+
+
+
+<form name="consultarProcessoForm" method="GET" action="/cposg5/search.do" autocomplete="off" enctype="" onsubmit="return applySubmit(this, eval('function spwSubmit(t, e){decodificaInputMulSelOnSubmit();if (!IS_enableSubmit) return false; return BENV_isCamposValidos(t); } spwSubmit(this, event);'));" id="formularioConsulta" target="">
+	<input type="hidden" name="conversationId" value="">
+
+	<section class="form__consultar-processos">
+				
+
+				<input type="hidden" name="paginaConsulta" value="1">
+
+				<div class="form__consultar-processos__item form__consultar-processos__item--consultar">
+					<div class="form-group">
+						<label for="cbPesquisa" class="unj-label unj-label--required">Consultar por</label>
+                        
+
+
+
+
+
+
+
+
+
+ 	<select name="cbPesquisa" class="form-control" id="cbPesquisa"><option value="NUMPROC" selected="selected">Número do Processo</option>
+		
+	 		<option value="NMPARTE">Nome da parte</option>
+		
+	 		<option value="DOCPARTE">Documento da Parte</option>
+		
+	 		<option value="NMADVOGADO">Nome do Advogado</option>
+		
+	 		<option value="NUMOAB">OAB</option></select>
+
+                    </div>
+                </div> <!-- //form__consultar-processos__item--consultar -->
+
+
+
+                <div class="form__consultar-processos__item form__consultar-processos__item--tipo-de-consulta">
+                    <div class="form-group">
+                        
+								<div id="NUMPROC">
+								
+									
+										
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+		
+	
+	
+		
+	
+
+	
+
+	
+	
+		<script>$.saj.numeroProcesso.desabilitarNumeroOculto = false;</script>
+	
+	
+		
+	
+
+	<script type="text/javascript">
+		(function($){
+			$(function() {
+                //remove comportamento de exibir mensagem de erro típica do html5
+                $('form:visible').attr('novalidate', '');
+
+                var camposNumeroProcesso = $('[name="numeroDigitoAnoUnificado"], [name="foroNumeroUnificado"], [id^="JTRNumeroUnificado"], #nuProcessoAntigoFormatado');
+                camposNumeroProcesso.addClass('form-control-nuProcesso');
+                camposNumeroProcesso.removeAttr('onkeypress onblur onkeydown onmousemove onmouseout onmouseover onfocus');
+
+				if($.browser.msie){
+					$('.grupoRadio').find('input:radio:visible:enabled').attr('aria-required','');
+					return;
+				}
+				$('.grupoRadio').attr('aria-required','').attr('required','');
+			});
+		})(jQuery);
+	</script>
+
+	<style>
+		/* remove borda vermelha de elementos required */
+		input:invalid {
+			box-shadow: none;
+		}
+		[name="numeroDigitoAnoUnificado"] {
+			width: 130px;
+		}
+		#JTRNumeroUnificado {
+			width: 50px;
+		}
+		[name="foroNumeroUnificado"] {
+			width: 60px;
+		}
+	</style>
+
+
+<div id="interna_NUMPROC" style="float:left">
+	<span id="linhaProcessoUnificado">
+		
+
+
+
+
+
+
+
+
+	
+
+
+	
+	
+	
+	
+	
+	
+
+
+
+
+
+
+ 
+<input type="text" name="numeroDigitoAnoUnificado" maxlength="25" size="20" value="0001339-08.2008" formatType="TEXT" onkeypress="CT_KPS(this, event);" onblur="CT_BLR(this);" onkeydown="CT_KDN(this, event);" onmousemove="CT_MMOV(this, event);" onmouseout="CT_MOUT(this, event);" onmouseover="CT_MOV(this, event);" onfocus="C_OFC(this, event);" id="numeroDigitoAnoUnificado">
+<input type="text" id="JTRNumeroUnificado" size="3" disabled="disabled" value="8.02"/>
+<input type="text" name="foroNumeroUnificado" maxlength="4" size="3" value="0058" formatType="TEXT" onkeypress="CT_KPS(this, event);" onblur="CT_BLR(this);" onkeydown="CT_KDN(this, event);" onmousemove="CT_MMOV(this, event);" onmouseout="CT_MOUT(this, event);" onmouseover="CT_MOV(this, event);" onfocus="C_OFC(this, event);" id="foroNumeroUnificado">
+<input type="hidden" name="dePesquisaNuUnificado" value="0001339-08.2008.8.02.0058" id="nuProcessoUnificadoFormatado">
+
+	<input type="hidden" name="dePesquisaNuUnificado" value="UNIFICADO" id="tipoNumero">
+
+
+<script>
+	(function($){
+		$(function() {
+			var saj = $.saj;
+			var mascaraNumeroUnificado = saj.mascaraNumeroUnificado;
+			var $campoNumeroDigitoAnoUnificado = $('#numeroDigitoAnoUnificado');
+			var $campoForoNumeroUnificado = $('#foroNumeroUnificado');
+			
+				
+				
+					saj.configurarMascaraInput($campoForoNumeroUnificado, '0000');
+				
+			
+			saj.configurarMascaraInput($campoNumeroDigitoAnoUnificado, mascaraNumeroUnificado, $campoForoNumeroUnificado,{
+				afterPaste: afterPaste			
+			});
+			saj.bindCamposNumeroProcesso('');
+			
+		});		
+		
+		var afterPaste = function(textoOriginal) {
+			var texto = getDigits(textoOriginal);
+			if (!texto || texto.length < 16) {
+				return;
+			}
+			
+			var jtr = $('#JTRNumeroUnificado').val();
+			jtr = getDigits(jtr);
+			var jtrDigitado = texto.substring(13,16);
+			var foroUnificado;
+			//pega os 4 ultimos digitos, e caso o jtr colado for o mesmo, coloca os 4 no campo de foro unificado
+			//se o jtr for diferente nao coloca nada no campo de foro unificado
+			if (jtr == jtrDigitado) {
+				foroUnificado = texto.substring(16,texto.length);
+			} else {
+				foroUnificado = '';
+			}
+			
+			var numeroDigitoAno = texto.substring(0,13);
+			var $numeroDigitoAno = $('#numeroDigitoAnoUnificado');
+			$numeroDigitoAno.val(numeroDigitoAno);
+			
+			var $foroNumeroUnificado = $('#foroNumeroUnificado');
+			$foroNumeroUnificado.val(foroUnificado);
+			$foroNumeroUnificado.trigger('blur');
+			$foroNumeroUnificado.focus();
+		};
+		
+		var getDigits = function(texto) {
+			return texto.replace(/[^0-9]/g, '');
+		};
+		$('#numeroDigitoAnoUnificado').attr('aria-label','Número do processo. Informe os treze primeiros dígitos do número do processo.');
+		$('#foroNumeroUnificado').attr('aria-label','Informe os quatro últimos dígitos do número do processo.');
+	})(jQuery);
+	
+</script>
+
+	</span>
+	
+		
+		
+			<span id="linhaProcessoAntigo">
+				<input type="text" name="dePesquisa" maxlength="25" value="" formatType="TEXT" onkeypress="CT_KPS(this, event);" onblur="CT_BLR(this);" onkeydown="CT_KDN(this, event);" onmousemove="CT_MMOV(this, event);" onmouseout="CT_MOUT(this, event);" onmouseover="CT_MOV(this, event);" onfocus="C_OFC(this, event);" disabled="disabled" id="nuProcessoAntigoFormatado">
+			</span>
+		
+	
+	<div>
+		
+		<fieldset class="grupoRadio" style="margin:0;padding:0;border:none;text-align:right">
+			<legend style="display:block;font-size:0;">
+				
+			</legend>
+			<input type="radio" id="radioNumeroUnificado" name="tipoNuProcesso" value="UNIFICADO" style="vertical-align:text-bottom;"/><label for="radioNumeroUnificado">&nbsp;Unificado</label>
+			<input type="radio" id="radioNumeroAntigo" name="tipoNuProcesso" value="SAJ" style="vertical-align:text-bottom;"/><label for="radioNumeroAntigo">&nbsp;Outros </label>
+		</fieldset>
+		
+	</div>
+</div>
+
+									
+									
+								
+								
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <div><b>Número de Processo Unificado</b></div><div>O sistema disponibiliza facilidades no preenchimento do número unificado, seu formato é NNNNNNN-DD.AAAA.J.TR.OOOO:</div><div style="padding-top: 3px;"><b>NNNNNNN</b>: Caso o número possua zeros à esquerda o sistema preenche-os automaticamente, basta informar o número e o dígito "-" ou ".". Exemplo: ao informar "310-" o sistema irá preencher "0000310-".</div><div><b>DD</b>     : Deve ser preenchido pelo usuário.</div><div><b>AAAA</b>   : Ao informar dois dígitos para o ano o sistema completa o mesmo, basta pressionar a tecla Tab. Exemplo: ao informar "08" e "Tab" o sistema irá preencher "2008".</div><div><b>J.TR</b>    : São números fixos preenchidos pelo sistema.Exemplo: 8.99.</div><div><b>OOOO</b>   : Caso o número possua zeros à esquerda o sistema preenche-os automaticamente, basta informar o número pressionar a tecla Tab. Exemplo: ao informar "10" e "Tab" o sistema irá preencher "0010".</div>
+        </div>
+    </div>
+</div>
+
+								
+								</div>
+							
+								<div id="NMPARTE">
+								
+									
+									
+										<div style="float:left; width: calc(100% - 30px);"><input type="text" id="campo_NMPARTE" class="form-control" name="dePesquisa" value="" disabled="disabled"></div>
+									
+								
+								
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <b>Nome da parte</b><br/>Digite nomes e sobrenomes de qualquer parte do processo, não se preocupe com letras maiúsculas ou acentuação.<br/>Com a pesquisa fonética é possível buscar por nomes que não tenham sido digitados corretamente.<br/>Se você digitar "caio Silva", por exemplo, o sistema buscará as partes que tiverem estas palavras no nome, ou seja, "<b>caio</b> da <b>silva</b>", "<b>Kaio silva</b>", entre outros.
+        </div>
+    </div>
+</div>
+
+								
+									<label class="unj-choice unj-mt-4 chNmCompletoNMPARTE">
+									   <input type="checkbox" name="chNmCompleto" value="true">
+									   <span class="unj-choice__icon glyph glyph-checkmark"></span>
+									   Pesquisar por nome completo
+									</label>
+								
+								</div>
+							
+								<div id="DOCPARTE">
+								
+									
+									
+										<div style="float:left; width: calc(100% - 30px);"><input type="text" id="campo_DOCPARTE" class="form-control" name="dePesquisa" value="" disabled="disabled"></div>
+									
+								
+								
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <b>Documento da parte</b><br/>Digite o número completo de algum documento de qualquer parte do processo, por exemplo 012345678 (RG), 12345678901 (CPF) etc.<br/>Se o número do documento possuir letras, digite-as também, por exemplo 012345678X.<br/>Não é necessário informar pontos, traços e barras.
+        </div>
+    </div>
+</div>
+
+								
+								</div>
+							
+								<div id="NMADVOGADO">
+								
+									
+									
+										<div style="float:left; width: calc(100% - 30px);"><input type="text" id="campo_NMADVOGADO" class="form-control" name="dePesquisa" value="" disabled="disabled"></div>
+									
+								
+								
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <b>Nome do advogado</b><br/>Digite nomes e sobrenomes de qualquer advogado, não se preocupe com letras maiúsculas ou acentuação.<br/>Com a pesquisa fonética é possível buscar por nomes que não tenham sido digitados corretamente.<br/>Se você digitar "caio Silva", por exemplo, o sistema buscará as partes que tiverem estas palavras no nome, ou seja, "caio da silva", "Kaio silva", entre outros.
+        </div>
+    </div>
+</div>
+
+								
+									<label class="unj-choice unj-mt-4 chNmCompletoNMADVOGADO">
+									   <input type="checkbox" name="chNmCompleto" value="true">
+									   <span class="unj-choice__icon glyph glyph-checkmark"></span>
+									   Pesquisar por nome completo
+									</label>
+								
+								</div>
+							
+								<div id="NUMOAB">
+								
+									
+									
+										<div style="float:left; width: calc(100% - 30px);"><input type="text" id="campo_NUMOAB" class="form-control" name="dePesquisa" value="" disabled="disabled"></div>
+									
+								
+								
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <b>OAB</b><br/>Digite o número completo da OAB do advogado, incluindo letras e a sigla do estado de origem, por exemplo 654321SP.<br/>Quando você for preencher este campo, não se preocupe em digitar barras e letras maiúsculas.
+        </div>
+    </div>
+</div>
+
+								
+								</div>
+							
+                    </div> <!-- //form-group -->
+				</div><!-- //form__consultar-processos__item--tipo-de-consulta" -->
+
+
+
+
+
+		    
+
+			
+				<div class="form__consultar-processos__item form__consultar-processos__item--secao">
+					<div class="form-group">
+						
+						
+							
+								
+							
+							<div class="unj-mt-20">
+								<label for="comboForo" class="unj-label">
+									
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+	
+		
+		
+					
+
+
+		
+
+
+
+
+
+								</label>
+								<input type="text" id="comboForo" name="localPesquisa.cdLocal" class="form-control" value="-1">
+							</div>
+						
+						
+						
+					</div>
+				</div> <!-- // form__consultar-processos__item--secao -->
+			
+			
+
+
+
+
+
+
+
+
+
+
+
+			<div class="form__consultar-processos__item form__consultar-processos__item--btn-consultar">
+				<div class="form-group">
+					<input type="submit" class="btn btn-primary unj-w-full" id="pbConsultar" value="Consultar">
+				</div>
+			</div> <!-- // form__consultar-processos__item--btn-consultar -->
+	</section>
+
+  	
+  	<script>
+		$(function(){
+			$('input#pbConsultar').bind('click', function(){
+				$('input[name="paginaConsulta"]').val(1);
+				if ($('#cbPesquisa').val() === 'NUMPROC') {
+					$('#comboForo option').removeAttr('selected');
+					$('#comboForo option:first').attr('selected', 'selected');
+				}
+			});
+		});
+  	</script>
+
+</form>
+
+
+			</form>
+		
+		
+			
+			
+			
+			
+
+
+
+
+
+
+
+
+
+
+
+
+<div id="paginacaoSuperior" class="row unj-mt-8">
+	<div class="col-md-4">
+		<input name="action" type="hidden" value="/trocarPagina.do?conversationId=&paginaConsulta=1&localPesquisa.cdLocal=-1&cbPesquisa=NUMPROC&tipoNuProcesso=UNIFICADO&numeroDigitoAnoUnificado=0001339-08.2008&foroNumeroUnificado=0058&dePesquisaNuUnificado=0001339-08.2008.8.02.0058&dePesquisa=&uuidCaptcha=&pbEnviar=Pesquisar" />
+		<input name="divConteudo" type="hidden" value="" />
+		
+			<span class="resultadoPaginacao unj-font unj-lh-32 unj-caption">
+				2 Processos encontrados
+			</span>
+		
+	</div>
+	<div class="col-md-12 text-md-right">
+		<span class="unj-font unj-caption unj-lh-32 unj-secondary">
+			Mostrando de 1
+			até 2
+		</span>
+		
+		<ul class="unj-pagination unj-d-ib unj-ml-20 unj-va-t" style="margin-right: 10px;">			
+
+		
+
+		
+		
+		
+		
+			
+		
+		
+			
+				
+					
+						<li class="active">
+							<a href="javascript:" class="paginaAtual" >
+								1
+							</a>
+						</li>
+					
+					
+				
+			
+		
+
+		
+
+		</ul>
+	</div>
+</div>
+			<div id="listagemDeProcessos" >
+				
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+		
+			
+		
+		
+	
+	
+	
+	
+		
+			
+		
+		
+	
+	
+    	
+    	
+		<h2 class="unj-subtitle unj-mt-20">
+			Tribunal de Justiça
+		</h2>
+		<ul class="unj-list-row">
+    
+    <li>
+	<div id="divProcessoP00009XQQ0000" style="margin-left: 10px; margin-top: 0px;" >
+		
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+  
+  
+    
+  
+
+
+
+  
+    
+    
+    
+  
+  
+
+
+<div class="row unj-ai-c">
+  <div class="nuProcesso col-md-3">
+    
+
+
+
+<!-- Atributos -->
+
+
+
+
+
+
+
+
+
+	
+		<a href="/cposg5/show.do?processo.codigo=P00009XQQ0000&processo.foro=900&conversationId=&paginaConsulta=1&localPesquisa.cdLocal=-1&cbPesquisa=NUMPROC&tipoNuProcesso=UNIFICADO&numeroDigitoAnoUnificado=0001339-08.2008&foroNumeroUnificado=0058&dePesquisaNuUnificado=0001339-08.2008.8.02.0058&dePesquisa=&uuidCaptcha=&pbEnviar=Pesquisar" class="linkProcesso">
+			0001339-08.2008.8.02.0058   
+		</a>
+		<span class="" >
+			
+		</span>
+	
+	
+
+
+  </div>
+  
+    
+    
+      <div class="col-md-3">
+      </div>
+    
+  
+  <div class="col-md-4">
+    <div class="classeProcesso">Apelação Cível</div>
+    <div class="assuntoProcesso">Perdas e Danos</div>
+  </div>
+  <div class="col-md-3">
+    <label class="unj-label">
+      Recebido em:
+    </label>
+    <div class="dataLocalDistribuicao">11/12/2024 - 3ª Câmara Cível</div>
+  </div>
+  
+</div>
+
+		 
+	</div>
+	</li>
+
+	
+		
+		
+			
+		
+	
+	
+	
+	
+		
+			
+		
+		
+	
+	
+    <li>
+	<div id="divProcessoP0000BHXX0000" style="margin-left: 10px; margin-top: 12px;" >
+		
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<input type="hidden" name="" value="" />
+
+  
+  
+    
+  
+
+
+
+  
+    
+    
+    
+  
+  
+
+
+<div class="row unj-ai-c">
+  <div class="nuProcesso col-md-3">
+    
+
+
+
+<!-- Atributos -->
+
+
+
+
+
+
+
+
+
+	
+		<a href="/cposg5/show.do?processo.codigo=P0000BHXX0000&processo.foro=900&conversationId=&paginaConsulta=1&localPesquisa.cdLocal=-1&cbPesquisa=NUMPROC&tipoNuProcesso=UNIFICADO&numeroDigitoAnoUnificado=0001339-08.2008&foroNumeroUnificado=0058&dePesquisaNuUnificado=0001339-08.2008.8.02.0058&dePesquisa=&uuidCaptcha=&pbEnviar=Pesquisar" class="linkProcesso">
+			0001339-08.2008.8.02.0058   
+		</a>
+		<span class="" >
+			
+		</span>
+	
+	
+
+
+  </div>
+  
+    
+    
+      <div class="col-md-3">
+      </div>
+    
+  
+  <div class="col-md-4">
+    <div class="classeProcesso">Apelação Cível</div>
+    <div class="assuntoProcesso">Perdas e Danos</div>
+  </div>
+  <div class="col-md-3">
+    <label class="unj-label">
+      Recebido em:
+    </label>
+    <div class="dataLocalDistribuicao">12/02/2026 - 3ª Câmara Cível</div>
+  </div>
+  
+</div>
+
+		
+			
+				<div style="margin-left: 10px;margin-top: 0px;"  >
+					<a id="incidentesRecursos_P0000BHXX0000" href="#" cdProcesso="P0000BHXX0000" cdForoProcesso="900"><img alt="" style="height: 9px; width: 9px; display: none;" id="imagemMenosP0000BHXX0000" src="/cposg5/imagens/icoNovoMenos.gif" /><img style="height: 9px; width: 9px;" alt="" id="imagemMaisP0000BHXX0000" src="/cposg5/imagens/icoNovoMais.gif" />&nbsp;Incidentes e Recursos</a><img id="loadingP0000BHXX0000" style="height:15px; display: none; margin-left:10px;" src="/cposg5/imagens/ajax-loader.gif" />
+				</div>
+			
+			<div  style="margin-left: 10px; margin-top: 5px; display: none;" id="divFilhosP0000BHXX0000" >
+			</div>
+		 
+	</div>
+	</li>
+
+
+			</div>
+			
+
+
+
+
+
+
+
+
+
+
+
+
+<div id="paginacaoInferior" class="row unj-mt-8">
+	<div class="col-md-4">
+		<input name="action" type="hidden" value="/trocarPagina.do?conversationId=&paginaConsulta=1&localPesquisa.cdLocal=-1&cbPesquisa=NUMPROC&tipoNuProcesso=UNIFICADO&numeroDigitoAnoUnificado=0001339-08.2008&foroNumeroUnificado=0058&dePesquisaNuUnificado=0001339-08.2008.8.02.0058&dePesquisa=&uuidCaptcha=&pbEnviar=Pesquisar" />
+		<input name="divConteudo" type="hidden" value="" />
+		
+			<span class="resultadoPaginacao unj-font unj-lh-32 unj-caption">
+				2 Processos encontrados
+			</span>
+		
+	</div>
+	<div class="col-md-12 text-md-right">
+		<span class="unj-font unj-caption unj-lh-32 unj-secondary">
+			Mostrando de 1
+			até 2
+		</span>
+		
+		<ul class="unj-pagination unj-d-ib unj-ml-20 unj-va-t" style="margin-right: 10px;">			
+
+		
+
+		
+		
+		
+		
+			
+		
+		
+			
+				
+					
+						<li class="active">
+							<a href="javascript:" class="paginaAtual" >
+								1
+							</a>
+						</li>
+					
+					
+				
+			
+		
+
+		
+
+		</ul>
+	</div>
+</div>
+		
+		
+	</div>
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+		
+
+
+
+<footer>
+    <nav class="navbar__footer">
+        <div class="navbar__footer__container">
+
+            <ul class="navbar__footer__list-brand">
+                <li class="navbar__footer__list-brand__item">
+                    <a href="https://www.softplan.com.br/solucoes/saj-tribunais/" class="navbar__footer__list-brand__item__link link_softplan_tribunais">
+                        <img src="https://www2.tjal.jus.br/esaj-layout/img/brand/icon-saj.png" alt="SAJ">
+                    </a>
+                </li>
+                <li class="navbar__footer__list-brand__item">
+                    <a href="https://www.softplan.com.br/" class="navbar__footer__list-brand__item__link link_softplan">
+                        <img src="https://www2.tjal.jus.br/esaj-layout/img/brand/icon-softplan.png" alt="Softplan">
+                    </a>
+                </li>
+            </ul>
+
+            <ul class="navbar__footer__list-actions">
+            </ul>
+        </div>
+    </nav>
+</footer>
+
+	
+
+
+
+
+</body>
+
+</html>
+
+

@@ -1,0 +1,1113 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+    
+    
+        
+    
+
+
+
+<html>
+    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<head>
+	<meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">	
+
+	
+
+
+
+
+
+
+
+
+    <script language="javascript" type="text/JavaScript"
+            src="https://consultasaj.tjam.jus.br/sajcas/verificarLogin.js?script=1796926943041"></script>
+
+    <script language="javascript">
+        if (window.sajcas && window.sajcas.usuarioLogadoNoCasServer) {
+            var GATEWAY_TRUE = 'gateway=true', GATEWAY_FALSE = 'gateway=false';
+            var urlRetornoSistema = '';
+            if (urlRetornoSistema === '') {
+                urlRetornoSistema = window.location.href;
+            }
+
+            if (urlRetornoSistema.indexOf(GATEWAY_FALSE) !== -1) {
+                urlRetornoSistema = urlRetornoSistema.replace(GATEWAY_FALSE, GATEWAY_TRUE);
+            } else {
+                urlRetornoSistema.lastIndexOf('?') !== -1 ? urlRetornoSistema += '&' : urlRetornoSistema += '?';
+                urlRetornoSistema += GATEWAY_TRUE;
+            }
+
+            window.location.href = urlRetornoSistema;
+        }
+    </script>
+
+
+	<title>Portal de Serviços e-SAJ</title>
+
+	
+	<link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
+	<link rel="stylesheet" href="/cpopg/softheme/src/css/app.css?v=2.8.34-30">
+	<link rel="stylesheet" href="/cpopg/softheme/src/fonts/saj/styles.css?v=2.8.34-30">
+	<link rel="stylesheet" href="/cpopg/css/formulario.css?v=2.8.34-30" type="text/css"/>
+	
+
+	<link rel="stylesheet" href="/cpopg/webjars/select2/3.5.4/select2.css?v=2.8.34-30" type="text/css" >
+	<link rel="stylesheet" href="/cpopg/webjars/select2/3.5.4/select2-bootstrap.css?v=2.8.34-30" type="text/css">
+	<link rel="stylesheet" href="/cpopg/css/saj/select2/saj-select2.css">
+
+	
+ 
+<script>
+	window.saj = window.saj || {};
+	window.saj.env = window.saj.env || {};
+	window.saj.env.root = '/cpopg';
+	window.saj.env.css = '/cpopg/css';
+	window.saj.env.js = '/cpopg/js';
+	window.saj.env.imagens = '/cpopg/imagens';
+	window.saj.env.queryString = 'conversationId=&cbPesquisa=NUMPROC&numeroDigitoAnoUnificado=9999999-14.2024&foroNumeroUnificado=0001&dadosConsulta.valorConsultaNuUnificado=9999999-14.2024.8.04.0001&dadosConsulta.valorConsulta=&dadosConsulta.tipoNuProcesso=UNIFICADO';	
+
+	window.saj.cpo = window.saj.cpo || {};
+
+	// transfere variavel se cpo esta rodando para totem
+	window.saj.cpo.totem = 'false' == 'true';
+</script>
+
+	
+	<script language="javascript" type="text/JavaScript" src="/cpopg/js/jquery/jquery.min.js?n=1620728708"></script>
+	<script language="javascript" type="text/JavaScript" src="/cpopg/js/jquery/jquery.func_toggle.js?n=6093d582-6e31-4cfa-9243-1e26421b4051"></script>
+	<script language="javascript" type="text/javascript" src="/cpopg/js/jquery/jquery.blockUI.min.js?n=bd146ece-eaaa-45de-815e-9fa63f8ef42c"></script>
+	<script language="javascript" type="text/javascript" src="/cpopg/js/jquery/jquery.browser.min.js?n=2a775eb4-9cb4-48bd-9583-d1d33a867dc8"></script>
+
+	<script language="javascript" type="text/javascript" src="/cpopg/webjars/lodash/4.17.5/lodash.js?n=c7850f71-0067-4175-a080-812b4e611f5c"></script>
+	<script language="javascript" type="text/JavaScript" src="/cpopg/js/select2/select2.js?n=5353e6c3-e96b-4bb5-9a63-f0fdd5b9e45f"></script>
+	<script language="javascript" type="text/JavaScript" src="/cpopg/webjars/select2/3.5.4/select2_locale_pt-BR.js?n=c8f71c84-4e68-48fb-9fc5-7e63934a5559"></script>
+	<script language="javascript" type="text/JavaScript" src="/cpopg/js/saj/saj-select2.js?n=b5e6bc59-9d3b-44b3-859b-fbc3ecfa9deb"></script>
+
+	<script language="javascript" type="text/JavaScript" src="/cpopg/js/saj/saj-web-2.2.41-4.js?n=92bd37f9-d196-4a4b-acaf-fe572dac5339"></script>
+	<script language="javascript" type="text/JavaScript" src="/cpopg/js/saj/saj-tooltip.js?n=84606d78-3a2e-42bd-96d3-4c10d19ec404"></script>
+	<script language="javascript" type="text/JavaScript" src="/cpopg/js/saj/saj-popup-modal-1.0.0-1.js?n=df08eeb8-bd80-41eb-ade7-1a67f1a34f9d"></script>
+	<script language="javascript" type="text/JavaScript" src="/cpopg/js/saj/saj-browser.js?n=ee0c62af-9efe-45e0-8276-8642a9fcc806"></script>
+	<script language="javascript" type="text/JavaScript" src="/cpopg/js/saj/saj-mascara-input.js?n=61cc1b60-8c7d-4887-afac-3b2b8f882b0b"></script>
+	<script language="javascript" type="text/JavaScript" src="/cpopg/js/saj/saj-numeroProcesso.js?n=829417bd-e041-4d76-a9ba-284b145b7aeb"></script>
+	<script language="javascript" type="text/JavaScript" src="/cpopg/js/saj-cpo-cbpesquisa.js?n=686458821"></script>
+	<script language="javascript" type="text/JavaScript" src="/cpopg/js/saj/acessibilidade/acessibilidade.js?n=109efcfb-fe55-49db-ac5f-80606cbbcd74"></script>
+	
+	<script language="javascript" type="text/JavaScript" src="/cpopg/softheme/src/js/app.js?n=789536343"></script>   
+	<script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.3/umd/popper.min.js?n=531026fc-7340-40d9-8b81-784cd97ee275" integrity="sha384-vFJXuSJphROIrBnz7yo7oB41mKfc8JzQZiCq4NCceLEaO4IHwicKwpJf9c9IpFgh" crossorigin="anonymous"></script>
+	<script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0-beta.2/js/bootstrap.min.js?n=1791337263" integrity="sha384-alpBpkh1PFOepccYVYDB4do5UnbKysX5WZXm3XxPqe5iKTfUKjNkCk9SaVuEZflJ" crossorigin="anonymous"></script>
+	
+	
+
+
+
+
+<script>
+	(function($){
+		$(function(){
+			var intervalo = 1795000;
+			$.saj.manterSessao('/cpopg/manterSessao.do', intervalo);
+		});
+				
+	})(jQuery);
+</script>
+
+
+
+
+	
+    	<link rel="stylesheet" href="/cpopg/css/saj/saj-paginacao.css?v=2.8.34-30" type="text/css"/>
+    	<script language="javascript" type="text/JavaScript" src="/cpopg/js/formulario.js?n=667373380"></script>
+		<script language="javascript" type="text/JavaScript" src="/cpopg/jsp/list.js?n=2374411952"></script>
+	
+	<script type="text/javascript">
+		(function($) {
+			$(function(){
+				// Correção temporária do alinhamento do divisor de seção de formulário do SPW 
+				$('td[background$="spw/fundo_subtitulo2.gif"]').attr('valign', 'top');
+				
+				
+			})
+		})(jQuery);
+	</script>
+	
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    
+
+</head>
+
+    <body>
+    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+		
+
+
+
+
+    
+
+
+
+<aside class="aside-nav aside-nav--left">
+    <div class="aside-nav__inner">
+        <header class="aside-nav__main-menu__header"><span
+                class="aside-nav__main-menu__header__text">  Menu e-SAJ</span>
+            <a href="#" class="aside-nav__user__close-button close-offcanvas">
+                <img src="https://consultasaj.tjam.jus.br/esaj/img/icons/icon-close--light.png" alt="">
+            </a>
+        </header>
+        <nav class="aside-nav__main-menu">
+            <ul class="aside-nav__main-menu__list" id="conteudoMenuEsaj">
+            </ul>
+        </nav>
+        <div id="esaj-beta-switcher-placeholder"></div>
+    </div>
+</aside>
+<aside class="aside-nav aside-nav--right aside-nav__user">
+    <div class="aside-nav__inner">
+        <div class="aside-nav__user__sign">
+            <div class="aside-nav__user__sign__brand">
+                <img src="https://consultasaj.tjam.jus.br/esaj/img/aside/brasoes/br-tjam.jpg" alt="">
+            </div>
+            <ul class="aside-nav__user__sign__list">
+                <li><span class="aside-nav__user__sign__place">Tribunal de Justiça do Estado do Amazonas</span></li>
+            </ul>
+            <a href="#" class="aside-nav__user__close-button close-offcanvas">
+                <img src="https://consultasaj.tjam.jus.br/esaj/img/icons/icon-close--dark.png" alt="">
+            </a>
+        </div>
+        <hr>
+        <div class="aside-nav__user__info">
+            <h4 class="aside-nav__user__title">Minha conta</h4>
+            <ul class="aside-nav__user__info__list">
+                <li class="aside-nav__user__info__list__item"><span class="aside-nav__user__info__name" id="menuNmUsuarioLogado"></span></li>
+                <li class="aside-nav__user__info__list__item"><span class="aside-nav__user__info__oab" id="menuUsuarioOabs">OAB: </span></li>
+            </ul>
+            <ul class="aside-nav__user__info__list-access">
+                <li class="aside-nav__user__info__list-access__item"><a class="aside-nav__user__info__list-access__item__link" href="https://consultasaj.tjam.jus.br/esaj/cadastro.do">Meu perfil</a></li>
+                
+                    <li class="aside-nav__user__info__list-access__item"><a class="aside-nav__user__info__list-access__item__link" href="https://consultasaj.tjam.jus.br/caixapostal">Caixa Postal</a></li>
+                
+                <li class="aside-nav__user__info__list-access__item"><a class="aside-nav__user__info__list-access__item__link" id="logoutLink" href="#">Sair</a></li>
+            </ul>
+        </div>
+    </div>
+</aside>
+<header>
+    <link rel="shortcut icon" href="https://consultasaj.tjam.jus.br/esaj/tema/padrao/clientes/AM/imagens/favicon.ico" type="image/x-icon"/>
+    <link href="https://consultasaj.tjam.jus.br/esaj/app.css" rel="stylesheet" type="text/css"/>
+    <nav class="header__navbar">
+        <a class="header__navbar__menu-hamburger open__aside-nav--left navbar-menu-hamburger__item__link">
+            <span class="menu-hamburger__alert" style="display:none;"></span>
+            <span class="glyph glyph-hamburger"></span>
+        </a>
+
+        <h1 class="header__navbar__title" href=""><a class="linkLogo" href="https://consultasaj.tjam.jus.br/esaj/redirecionarNovoEsaj.do"><strong>e-SAJ</strong></a> | Consulta de Processos do 1ºGrau</h1>
+
+        <ul class="header__navbar__menu header__navbar__menu--right">
+            <li class="header__navbar__menu__item header__navbar__menu__item--initials">
+                <a class="header__navbar__brand__initials" href="https://www.tjam.jus.br"> TJAM </a>
+            </li>
+            <li class="header__navbar__menu__item header__navbar__menu__item--user">
+               <span class="header__navbar__name open__aside-nav--right">
+                     <span id="headerNmUsuarioLogado" class="header__navbar__name__text"></span>
+                     <span class="glyph glyph-contact header__navbar__name__icon"></span>
+               </span>
+            </li>
+        </ul>
+    </nav>
+</header>
+<div class="offcanvas-backdrop"></div>
+
+
+<script>
+    var dict = {
+        'certificado.tituloCertificadoDigital': 'Certificado digital',
+        'certificado.msgCarregandoCertificado': 'Carregando certificados...',
+        'certificado.msgNenhumCertificadoEncontrado': 'Nenhum certificado encontrado',
+        'certificado.msgErroCarregarCertificado': 'Erro ao carregar certificados',
+        'certificado.msgCertificadoExpirado': '[Expirado]',
+        'certificado.msgCertificadoNaoValido': '[Ainda não válido]',
+        'certificado.msgCertificadoNaoIcpBrasil': '[Não ICP-Brasil]',
+        'certificado.tituloProblemasAoAssinar': 'Falha de comunicação com o dispositivo de assinatura digital',
+
+        'label.contato': 'Contato',
+        'label.identificarSe': 'Identificar-se ',
+
+        'mensagem.aguarde': 'Por favor, aguarde.',
+        'mensagem.paginaNaoCarregada': 'Não foi possível carregar a página.',
+        'mensagem.marcarLido': 'Marcar como lido',
+        'mensagem.registrosSelecionados': 'Registros selecionados',
+        'mensagem.registroJaSelecionado': 'Este registro já está selecionado',
+
+        'mensagem.data.invalida': 'A data digitada é inválida.',
+        'mensagem.data.anoInvalido': 'O ano informado deve ser maior que',
+        'mensagem.data.mesInvalido': 'O mês não pode ser maior que 12.',
+        'mensagem.data.mes': 'O mês',
+        'mensagem.data.mesMaior29dias': 'não pode ter mais que 29 dias.',
+        'mensagem.data.mesMaior28dias': 'não pode ter mais que 28 dias.',
+        'mensagem.data.mesMaior31dias': 'não pode ter mais que 31 dias.',
+        'mensagem.data.mesMaior30dias': 'não pode ter mais que 30 dias.',
+
+        'mensagem.email.invalido': 'O formato do endereço de e-mail não é válido. Verifique se ele tem o formato "usuario@dominio".',
+        'mensagem.email.caracteresInvalidos': 'O endereço de e-mail possui caracteres inválidos',
+        'mensagem.email.usuarioInvalido': 'O formato do usuário informado no endereço de e-mail não é válido.',
+        'mensagem.email.ipInvalido': 'O endereço IP informado no endereço de e-mail não é válido.',
+        'mensagem.email.dominioInvalido': 'O formato do domínio informado no endereço de e-mail não é válido.',
+        'mensagem.email.dominioIncompleto': 'O domínio informado no endereço de e-mail deve possuir pelo menos duas partes. Por exemplo: "usuario@empresa.com.br".',
+
+        'mensagem.texto.tamanhoInvalido': 'O tamanho do texto digitado é maior do que o tamanho permitido. Tamanho permitido:',
+        'mensagem.texto.caracter': 'O caracter',
+        'mensagem.texto.caracterPosicaoInvalida': 'não está permitido na posição',
+
+        'mensagem.numero.numeroInvalido': 'O valor digitado não é um número válido.',
+        'mensagem.numero.numeroNaoPodeCasasDecimais': 'O número não pode conter casas decimais',
+        'mensagem.numero.numeroCasaDecimaisInvalidas': 'O número de casas decimais é inválido. O número pode conter apenas',
+        'mensagem.numero.casaDecimais': 'casas decimais',
+        'mensagem.numero.numeroInteiroInvalido': 'O número de dígitos inteiros é inválido. O número pode conter apenas',
+        'mensagem.numero.digitosInteiros': 'dígitos inteiros',
+        'mensagem.numero.numeroTamanhoInvalido': 'O número digitado não pode ser maior que',
+        'mensagem.numero.numeroZeroInvalido': 'O número digitado deve ser diferente de zero.'
+    }
+</script>
+
+
+
+<script>
+    var appEsajLayout = appEsajLayout || {};
+    appEsajLayout.urlNovoMenuHtml = 'https://consultasaj.tjam.jus.br/esaj/menuPortalV2Html.do?servico=190101';
+
+    var appEsajCas = appEsajCas || {};
+    appEsajCas.urlServicoConteudoIdentificacao = 'https://consultasaj.tjam.jus.br/sajcas/conteudoIdentificacaoJson?script=1796889625313&retorno=' + encodeURIComponent(location.href);
+</script>
+<script src="https://consultasaj.tjam.jus.br/esaj/js/portalV2-bundle.js?n=806192629"></script>
+
+<script src="https://consultasaj.tjam.jus.br/sajcas/seletorVersaoBeta.js?n=4a270623-3553-4d8c-93a3-61980a8e2292&versao=2"></script>
+
+	
+
+
+
+
+    <div class="container">
+    
+    
+            
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+<script type="application/javascript" language="JavaScript">
+    (function ($) {
+        $.saj = $.saj || {};
+        $.saj.cpopg = $.saj.cpopg || {};
+        $.saj.cpopg.locaisDePesquisa = JSON.parse('[{"id":-1,"text":"Todos os foros"},{"id":1,"text":"Capital - Fórum de Manaus"},{"id":20,"text":"Capital - Fórum Des Azarias Menescal"},{"id":92,"text":"Capital - Fórum Des Lúcio F. de Resende"},{"id":15,"text":"Capital - Fórum Des. Mário Verçosa"},{"id":30,"text":"Capital - Unidades Descentralizadas"},{"id":16,"text":"Capital - Unidade UniNilton Lins"},{"id":906,"text":"Conselho de Magistratura"},{"id":111,"text":"Fórum de Alvarães"},{"id":167,"text":"Fórum de Amaturá"},{"id":113,"text":"Fórum de Anamã"},{"id":112,"text":"Fórum de Anori"},{"id":114,"text":"Fórum de Apuí"},{"id":115,"text":"Fórum de Atalaia do Norte"},{"id":116,"text":"Fórum de Autazes"},{"id":117,"text":"Fórum de Barcelos"},{"id":118,"text":"Fórum de Barreirinha"},{"id":119,"text":"Fórum de Benjamin Constant"},{"id":120,"text":"Fórum de Beruri"},{"id":121,"text":"Fórum de Boa Vista do Ramos"},{"id":122,"text":"Fórum de Boca do Acre"},{"id":123,"text":"Fórum de Borba"},{"id":124,"text":"Fórum de Caapiranga"},{"id":125,"text":"Fórum de Canutama"},{"id":126,"text":"Fórum de Carauari"},{"id":128,"text":"Fórum de Careiro"},{"id":127,"text":"Fórum de Careiro da Várzea"},{"id":104,"text":"Fórum de Coari"},{"id":129,"text":"Fórum de Codajás"},{"id":131,"text":"Fórum de Eirunepé"},{"id":130,"text":"Fórum de Envira"},{"id":132,"text":"Fórum de Fonte Boa"},{"id":133,"text":"Fórum de Guajará"},{"id":107,"text":"Fórum de Humaitá"},{"id":134,"text":"Fórum de Ipixuna"},{"id":110,"text":"Fórum de Iranduba"},{"id":102,"text":"Fórum de Itacoatiara"},{"id":165,"text":"Fórum de Itamarati"},{"id":135,"text":"Fórum de Itapiranga"},{"id":136,"text":"Fórum de Japurá"},{"id":137,"text":"Fórum de Juruá"},{"id":139,"text":"Fórum de Jutaí"},{"id":138,"text":"Fórum de Lábrea"},{"id":106,"text":"Fórum de Manacapuru"},{"id":140,"text":"Fórum de Manaquiri"},{"id":109,"text":"Fórum de Manicoré"},{"id":141,"text":"Fórum de Maraa"},{"id":108,"text":"Fórum de Maués"},{"id":143,"text":"Fórum de Nhamundá"},{"id":142,"text":"Fórum de Nova Olinda do Norte"},{"id":160,"text":"Fórum de Novo Airão"},{"id":144,"text":"Fórum de Novo Aripuanã"},{"id":101,"text":"Fórum de Parintins"},{"id":145,"text":"Fórum de Pauini"},{"id":146,"text":"Fórum de Presidente Figueiredo"},{"id":147,"text":"Fórum de Rio Preto da Eva"},{"id":148,"text":"Fórum de Santa Izabel do Rio Negro"},{"id":149,"text":"Fórum de Santo Antonio do Içá"},{"id":150,"text":"Fórum de São Gabriel da Cachoeira"},{"id":151,"text":"Fórum de São Paulo de Olivença"},{"id":152,"text":"Fórum de São Sebastião do Uatumã"},{"id":153,"text":"Fórum de Silves"},{"id":105,"text":"Fórum de Tabatinga"},{"id":154,"text":"Fórum de Tapauá"},{"id":103,"text":"Fórum de Tefé"},{"id":156,"text":"Fórum de Uarini"},{"id":157,"text":"Fórum de Urucará"},{"id":155,"text":"Fórum de Urucurituba"},{"id":900,"text":"Tribunal de Justiça"},{"id":22,"text":"Tribunal - Edifício Arnoldo Peres"},{"id":901,"text":"Turmas Recursais dos Juizados Especiais"},{"id":25,"text":"Turmas Recursais dos Juizados Especiais"}]');
+    })(jQuery)
+</script>
+
+<!-- BEGIN MESSAGE -->
+<div id="spwTabelaMensagem">
+<table width="100%" height="30" class="tabelaMensagem" border="0" cellpadding="0" cellspacing="0">
+  <tr>
+   	<td width="35" valign="top" class="alert"><img src="/cpopg/imagens/spw/icoError.gif" ></td>
+   	<td class="tituloMensagem"><b>
+	Atenção</b></td>  </tr>
+  <tr>
+       <td class="alert">&nbsp;</td>
+       <td tabindex="0" role="alert" id="mensagemRetorno">
+           <li>Não existem informações disponíveis para os parâmetros informados.</li>
+       </td>
+  </tr>
+</table>
+<table width="100%" border="0" class="tabelaMensagem" cellpadding="0" cellspacing="0">
+  <tr>
+       <td width="35">&nbsp;</td>
+       <td>&nbsp;
+       </td>
+  </tr>
+</table>
+</div>
+<!-- END MESSAGE -->
+
+
+
+
+
+
+
+
+
+
+
+<form name="consultarProcessoForm" method="GET" action="/cpopg/search.do;jsessionid=0F52C4B660CB5E9778C3C261335A6ED3.cpopg3" autocomplete="off" enctype="" onsubmit="return applySubmit(this, eval('function spwSubmit(t, e){decodificaInputMulSelOnSubmit();if (!IS_enableSubmit) return false; return BENV_isCamposValidos(t); } spwSubmit(this, event);'));" id="formConsulta" target="">
+	<input type="hidden" name="conversationId" value="">
+
+<section class="form__consultar-processos">
+
+
+                    
+                
+
+
+
+
+
+                <div class="form__consultar-processos__item form__consultar-processos__item--consultar">
+                    <div class="form-group">
+                        
+                        <label for="cbPesquisa" class="unj-label unj-label--required">Consultar por</label>
+                        
+
+
+
+
+
+
+
+
+
+	<select name="cbPesquisa" class="form-control" id="cbPesquisa"><option value="NUMPROC" selected="selected">Número do Processo</option>	
+		
+	 		<option value="NMPARTE">Nome da parte</option>	
+		
+	 		<option value="DOCPARTE">Documento da Parte</option>	
+		
+	 		<option value="NMADVOGADO">Nome do Advogado</option>	
+		
+	 		<option value="NUMOAB">OAB</option>	
+		
+	 		<option value="PRECATORIA">Nº da Carta Precatória na Origem</option>	
+		
+	 		<option value="DOCDELEG">Nº do Documento na Delegacia</option>	
+		
+	 		<option value="NUMCDA">CDA</option></select>
+
+
+                    </div>
+                </div>
+
+
+
+
+                     
+                    <div class="form__consultar-processos__item form__consultar-processos__item--tipo-de-consulta">
+                        <div class="form-group">
+                         
+                            
+                                
+                                
+                                    <div id="NUMPROC">
+                                        
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+		
+	
+	
+		
+	
+	
+		
+	
+
+	
+
+	
+	
+		<script>$.saj.numeroProcesso.desabilitarNumeroOculto = false;</script>
+	
+	
+		
+	
+
+	<script type="text/javascript">
+		(function($){
+			$(function() {
+                //remove comportamento de exibir mensagem de erro típica do html5
+                $('form:visible').attr('novalidate', '');
+
+                var camposNumeroProcesso = $('[name="numeroDigitoAnoUnificado"], [name="foroNumeroUnificado"], [id^="JTRNumeroUnificado"], [id^="nuProcessoUnificado"], [id^="nuProcessoAntigoFormatado"]');
+                camposNumeroProcesso.addClass('form-control-nuProcesso');
+                camposNumeroProcesso.removeAttr('onkeypress onblur onkeydown onmousemove onmouseout onmouseover onfocus');
+
+				if($.browser.msie){
+					$('.grupoRadio').find('input:radio:visible:enabled').attr('aria-required','');
+					return;
+				}
+				$('.grupoRadio').attr('aria-required','').attr('required','');
+			});
+		})(jQuery);
+	</script>
+
+	<style>
+		/* remove borda vermelha de elementos required */
+		input:invalid {
+			box-shadow: none;
+		}
+		[name="numeroDigitoAnoUnificado"] {
+			width: 130px;
+		}
+		#JTRNumeroUnificado {
+			width: 50px;
+		}
+		[name="foroNumeroUnificado"] {
+			width: 60px;
+		}
+		[id^='nuProcessoAntigoFormatado'] {
+			width: 247px;
+		}
+	</style>
+
+
+<div id="interna_NUMPROC" style="float:left">
+	<span id="linhaProcessoUnificado">
+        
+            
+                
+
+
+
+
+
+
+
+
+	
+
+
+	
+	
+	
+	
+	
+	
+
+
+
+
+
+ 
+<input type="text" name="numeroDigitoAnoUnificado" maxlength="25" size="20" value="9999999-14.2024" formatType="TEXT" onkeypress="CT_KPS(this, event);" onblur="CT_BLR(this);" onkeydown="CT_KDN(this, event);" onmousemove="CT_MMOV(this, event);" onmouseout="CT_MOUT(this, event);" onmouseover="CT_MOV(this, event);" onfocus="C_OFC(this, event);" id="numeroDigitoAnoUnificado">
+<input type="text" id="JTRNumeroUnificado" size="3" disabled="disabled" value="8.04"/>
+<input type="text" name="foroNumeroUnificado" maxlength="4" size="3" value="0001" formatType="TEXT" onkeypress="CT_KPS(this, event);" onblur="CT_BLR(this);" onkeydown="CT_KDN(this, event);" onmousemove="CT_MMOV(this, event);" onmouseout="CT_MOUT(this, event);" onmouseover="CT_MOV(this, event);" onfocus="C_OFC(this, event);" id="foroNumeroUnificado">
+<input type="hidden" name="dadosConsulta.valorConsultaNuUnificado" value="9999999-14.2024.8.04.0001" id="nuProcessoUnificadoFormatado">
+
+	<input type="hidden" name="dadosConsulta.valorConsultaNuUnificado" value="UNIFICADO" id="tipoNumero">
+
+
+<script>
+	(function($){
+		$(function() {
+			var saj = $.saj;
+			var mascaraNumeroUnificado = saj.mascaraNumeroUnificado;
+			var $campoNumeroDigitoAnoUnificado = $('#numeroDigitoAnoUnificado');
+			var $campoForoNumeroUnificado = $('#foroNumeroUnificado');
+			var $campoJTRNumeroUnificado = $('#JTRNumeroUnificado');
+			saj.configurarMascaraInput($campoForoNumeroUnificado, '0000');
+			saj.configurarMascaraInput($campoNumeroDigitoAnoUnificado, mascaraNumeroUnificado, $campoForoNumeroUnificado,{
+				afterPaste: afterPaste			
+			});
+			saj.bindCamposNumeroProcesso('');
+			
+		});		
+		
+		var afterPaste = function(textoOriginal) {
+			var texto = getDigits(textoOriginal);
+			if (!texto || texto.length < 16) {
+				return;
+			}
+			
+			var jtr = $('#JTRNumeroUnificado').val();
+			jtr = getDigits(jtr);
+			var jtrDigitado = texto.substring(13,16);
+			var foroUnificado;
+			//pega os 4 ultimos digitos, e caso o jtr colado for o mesmo, coloca os 4 no campo de foro unificado
+			//se o jtr for diferente nao coloca nada no campo de foro unificado
+			if (jtr == jtrDigitado) {
+				foroUnificado = texto.substring(16,texto.length);
+			} else {
+				foroUnificado = '';
+			}
+			
+			var numeroDigitoAno = texto.substring(0,13);
+			var $numeroDigitoAno = $('#numeroDigitoAnoUnificado');
+			$numeroDigitoAno.val(numeroDigitoAno);
+			
+			var $foroNumeroUnificado = $('#foroNumeroUnificado');
+			$foroNumeroUnificado.val(foroUnificado);
+			$foroNumeroUnificado.trigger('blur');
+			$foroNumeroUnificado.focus();
+		};
+		
+		var getDigits = function(texto) {
+			return texto.replace(/[^0-9]/g, '');
+		};
+		$('#numeroDigitoAnoUnificado').attr('aria-label','Número do processo. Informe os treze primeiros dígitos do número do processo.');
+		$('#foroNumeroUnificado').attr('aria-label','Informe os quatro últimos dígitos do número do processo.');
+	})(jQuery);
+	
+</script>
+
+            
+            
+        
+	</span>
+	
+		
+		
+			<span id="linhaProcessoAntigo">
+				
+					
+						<input type="text" name="dadosConsulta.valorConsulta" maxlength="25" value="" formatType="TEXT" onkeypress="CT_KPS(this, event);" onblur="CT_BLR(this);" onkeydown="CT_KDN(this, event);" onmousemove="CT_MMOV(this, event);" onmouseout="CT_MOUT(this, event);" onmouseover="CT_MOV(this, event);" onfocus="C_OFC(this, event);" disabled="disabled" id="nuProcessoAntigoFormatado">
+					
+					
+				
+			</span>
+		
+	
+	<div>
+		
+		<fieldset class="grupoRadio" style="margin:0;padding:0;border:none;text-align:right">
+			<legend style="display:block;font-size:0;">
+				
+			</legend>
+			<input type="radio" id="radioNumeroUnificado" name="dadosConsulta.tipoNuProcesso" value="UNIFICADO" style="vertical-align:text-bottom;"/>
+			<label for="radioNumeroUnificado">Unificado</label>
+			<input type="radio" id="radioNumeroAntigo" name="dadosConsulta.tipoNuProcesso" value="SAJ" style="vertical-align:text-bottom;"/>
+			<label for="radioNumeroAntigo">Outros</label>
+		</fieldset>
+		
+	</div>
+</div>
+
+                                        
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right  tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <div><b>Número de Processo Unificado</b></div><div>O sistema disponibiliza facilidades no preenchimento do número unificado, seu formato é NNNNNNN-DD.AAAA.J.TR.OOOO:</div><div style="padding-top: 3px;"><b>NNNNNNN</b>: Caso o número possua zeros à esquerda o sistema preenche-os automaticamente, basta informar o número e o dígito "-" ou ".". Exemplo: ao informar "310-" o sistema irá preencher "0000310-".</div><div><b>DD</b>     : Deve ser preenchido pelo usuário.</div><div><b>AAAA</b>   : Ao informar dois dígitos para o ano o sistema completa o mesmo, basta pressionar a tecla Tab. Exemplo: ao informar "08" e "Tab" o sistema irá preencher "2008".</div><div><b>J.TR</b>    : São números fixos preenchidos pelo sistema.Exemplo: 8.99.</div><div><b>OOOO</b>   : Caso o número possua zeros à esquerda o sistema preenche-os automaticamente, basta informar o número pressionar a tecla Tab. Exemplo: ao informar "10" e "Tab" o sistema irá preencher "0010".</div>
+        </div>
+    </div>
+</div>
+
+                                    </div>
+                                
+                                
+                                
+                                
+                            
+                        
+                            
+                                
+                                
+                                
+                                
+                                    <div id="NMPARTE">
+                                        <div style="float:left; width: calc(100% - 30px);">
+                                            <input type="text" id="campo_NMPARTE" class="form-control" name="dadosConsulta.valorConsulta" value="" disabled="disabled"></div>
+                                        
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right  tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <b>Nome da parte</b><br/>Digite nomes e sobrenomes de qualquer parte do processo, não se preocupe com letras maiúsculas ou acentuação.<br/>Com a pesquisa fonética é possível buscar por nomes que não tenham sido digitados corretamente.<br/>Se você digitar "caio Silva", por exemplo, o sistema buscará as partes que tiverem estas palavras no nome, ou seja, "<b>caio</b> da <b>silva</b>", "<b>Kaio silva</b>", entre outros.
+        </div>
+    </div>
+</div>
+
+                                        <label class="unj-choice unj-mt-4">
+                                            <input type="checkbox" name="chNmCompleto" value="true">
+                                            <span id="pesquisarPorNomeCompleto" class="unj-choice__icon glyph glyph-checkmark"></span>
+                                            Pesquisar por nome completo
+                                        </label>
+                                    </div>
+                                
+                                
+                            
+                        
+                            
+                                
+                                
+                                
+                                
+                                
+                                    <div id="DOCPARTE">
+                                        <div style="float:left;width: calc(100% - 30px);"><input type="text" id="campo_DOCPARTE" class="form-control" name="dadosConsulta.valorConsulta" value="" disabled="disabled"></div>
+                                        
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right  tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <b>Documento da parte</b><br/>Digite o número completo de algum documento de qualquer parte do processo, por exemplo 012345678 (RG), 12345678901 (CPF) etc.<br/>Se o número do documento possuir letras, digite-as também, por exemplo 012345678X.<br/>Não é necessário informar pontos, traços e barras.
+        </div>
+    </div>
+</div>
+
+                                    </div>
+                                
+                            
+                        
+                            
+                                
+                                
+                                
+                                
+                                    <div id="NMADVOGADO">
+                                        <div style="float:left; width: calc(100% - 30px);">
+                                            <input type="text" id="campo_NMADVOGADO" class="form-control" name="dadosConsulta.valorConsulta" value="" disabled="disabled"></div>
+                                        
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right  tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <b>Nome do advogado</b><br/>Digite nomes e sobrenomes de qualquer advogado, não se preocupe com letras maiúsculas ou acentuação.<br/>Com a pesquisa fonética é possível buscar por nomes que não tenham sido digitados corretamente.<br/>Se você digitar "caio Silva", por exemplo, o sistema buscará as partes que tiverem estas palavras no nome, ou seja, "caio da silva", "Kaio silva", entre outros.
+        </div>
+    </div>
+</div>
+
+                                        <label class="unj-choice unj-mt-4">
+                                            <input type="checkbox" name="chNmCompleto" value="true">
+                                            <span id="pesquisarPorNomeCompleto" class="unj-choice__icon glyph glyph-checkmark"></span>
+                                            Pesquisar por nome completo
+                                        </label>
+                                    </div>
+                                
+                                
+                            
+                        
+                            
+                                
+                                
+                                
+                                
+                                
+                                    <div id="NUMOAB">
+                                        <div style="float:left;width: calc(100% - 30px);"><input type="text" id="campo_NUMOAB" class="form-control" name="dadosConsulta.valorConsulta" value="" disabled="disabled"></div>
+                                        
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right  tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <b>OAB</b><br/>Digite o número completo da OAB do advogado, incluindo letras e a sigla do estado de origem, por exemplo 654321SP.<br/>Quando você for preencher este campo, não se preocupe em digitar barras e letras maiúsculas.
+        </div>
+    </div>
+</div>
+
+                                    </div>
+                                
+                            
+                        
+                            
+                                
+                                
+                                
+                                
+                                
+                                    <div id="PRECATORIA">
+                                        <div style="float:left;width: calc(100% - 30px);"><input type="text" id="campo_PRECATORIA" class="form-control" name="dadosConsulta.valorConsulta" value="" disabled="disabled"></div>
+                                        
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right  tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <b>Nº da carta precatória na origem</b><br/>Digite o número completo de origem da carta precatória, desconsiderando barras, traços e pontos, por exemplo 01234, 1234/07 (2007-0001234-1).<br/>Eles possuem formatos diferentes, por isso não é necessário digitar traços, pontos, barras ou parênteses.
+        </div>
+    </div>
+</div>
+
+                                    </div>
+                                
+                            
+                        
+                            
+                                
+                                
+                                
+                                
+                                
+                                    <div id="DOCDELEG">
+                                        <div style="float:left;width: calc(100% - 30px);"><input type="text" id="campo_DOCDELEG" class="form-control" name="dadosConsulta.valorConsulta" value="" disabled="disabled"></div>
+                                        
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right  tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <b>Nº do documento na delegacia</b><br/>Digite o número completo do documento emitido na delegacia, por exemplo 01/2005, 100/2007.<br/>Não é necessário informar barras, traços ou pontos.
+        </div>
+    </div>
+</div>
+
+                                    </div>
+                                
+                            
+                        
+                            
+                                
+                                
+                                
+                                
+                                
+                                    <div id="NUMCDA">
+                                        <div style="float:left;width: calc(100% - 30px);"><input type="text" id="campo_NUMCDA" class="form-control" name="dadosConsulta.valorConsulta" value="" disabled="disabled"></div>
+                                        
+
+
+
+
+
+<div class="unj-form-control-group__icon">
+    <div class="dropdown show">
+        <a href="javascript:;" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+            <span class="glyph glyph-info" aria-hidden="true"></span>
+        </a>
+        <div class="dropdown-menu dropdown-menu-right  tooltip-campos" aria-labelledby="dropdownMenuLink">
+            <b>CDA</b><br/>Digite o número completo da CDA (Certidão de Dívida Ativa), referente ao processo que deseja consultar.
+        </div>
+    </div>
+</div>
+
+                                    </div>
+                                
+                            
+                        
+                        </div>
+                    </div>
+
+
+
+        
+                 <div class="form__consultar-processos__item form__consultar-processos__item--foro">
+                     <div class="form-group">
+                        <label for="comboForo" class="unj-label" style="display: inline-block; width: 100%">
+                            
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+	
+		
+		
+					
+
+
+		
+
+
+Foro
+
+</label>
+
+                         
+                        <input type="text" id="comboForo" name="cdForo" class="form-control" value="-1">
+
+                        
+                     </div>
+                </div>
+        
+
+        
+
+
+
+
+
+
+
+
+
+
+
+        
+        
+
+        <div class="form__consultar-processos__item form__consultar-processos__item--btn-consultar">
+            <div class=" form-group">
+                 <input id="botaoConsultarProcessos" type="submit" class="btn btn-primary" value="Consultar">
+            </div>
+        </div>
+
+    </section>
+
+</form>
+
+
+            
+                
+            
+            <div id="divOpcaoVisualizarMobile" style="margin-top: 35px; margin-left: 175px; display: none">
+                Visualizando em modo
+                <strong>&nbsp;clássico | </strong>
+                <a id="linkPaginaMobile" style="cursor: pointer; color: blue; font: bold;" href="/cpopg/open.do?mobile=S">
+                    celular
+                </a>
+            </div>
+    
+    </div>
+    
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+	
+	
+		
+
+
+
+<footer>
+    <nav class="navbar__footer">
+        <div class="navbar__footer__container">
+
+            <ul class="navbar__footer__list-brand">
+                <li class="navbar__footer__list-brand__item">
+                    <a href="https://www.softplan.com.br/solucoes/saj-tribunais/" class="navbar__footer__list-brand__item__link link_softplan_tribunais">
+                        <img src="https://consultasaj.tjam.jus.br/esaj/img/brand/icon-saj.png" alt="SAJ">
+                    </a>
+                </li>
+                <li class="navbar__footer__list-brand__item">
+                    <a href="https://www.softplan.com.br/" class="navbar__footer__list-brand__item__link link_softplan">
+                        <img src="https://consultasaj.tjam.jus.br/esaj/img/brand/icon-softplan.png" alt="Softplan">
+                    </a>
+                </li>
+            </ul>
+
+            <ul class="navbar__footer__list-actions">
+            </ul>
+        </div>
+    </nav>
+</footer>
+
+	
+
+
+
+
+    </body>
+    
+</html>
+
