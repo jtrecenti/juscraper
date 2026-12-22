@@ -19,7 +19,7 @@ from juscraper.courts.tjrr.download import (
     _pagination_form,
 )
 from juscraper.courts.tjrr.schemas import InputCJSGTJRR
-from tests._helpers import load_sample
+from tests._helpers import load_sample, trocar, trocar_todas
 from tests.tjrr._helpers import get_datatable_id
 
 
@@ -229,10 +229,8 @@ def test_datatables_with_pages_sem_o_div_de_acordaos_levanta():
     """
     div = '<div id="formPesquisa:j_idt155:dataTablePesquisa" class="ui-datatable ui-widget">'
     html = _sample("single_page.html")
-    assert html.count(div) == 1
-    html = html.replace(div, '<div class="ui-datatable ui-widget">').replace(
-        '<span class="ui-paginator-current">(1 of 65)</span>', ""
-    )
+    html = trocar(html, div, '<div class="ui-datatable ui-widget">')
+    html = trocar_todas(html, '<span class="ui-paginator-current">(1 of 65)</span>', "")
     assert _get_total_pages(html) == 41
     with pytest.raises(PaginaInesperadaError, match="não traz o elemento dela"):
         _datatables_with_pages(html, _soup(html))

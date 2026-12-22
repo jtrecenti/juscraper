@@ -8,10 +8,10 @@ from juscraper.courts.trf3.download import APLICACAO_1G
 from tests._conferencia import (
     CasoDeConferencia,
     json_do_sample,
+    mutacao_que_troca,
     responder,
     sem_chave,
     texto_do_sample,
-    trocar,
     trocar_o_ultimo,
     um_item_a_menos,
 )
@@ -27,7 +27,7 @@ CASOS = (
     CasoDeConferencia(
         "cjsg: página 2 sem documentos nem o aviso de busca vazia",
         texto_do_sample("trf3", "cjsg/results_normal_page_02.html"),
-        trocar("acordao-retorno", "outro-retorno"),
+        mutacao_que_troca("acordao-retorno", "outro-retorno"),
         lambda html: _check_lista(html, PAGE_URL, pagina=2),
     ),
     # ``cpopg``: o recurso paginado do processo, com o total em ``pageInfo.count``.

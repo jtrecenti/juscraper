@@ -27,7 +27,7 @@ from juscraper.courts.trf3.cjsg_download import (
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
 from juscraper.utils import pagination
 from juscraper.utils.pagination import selecao_de_paginas
-from tests._helpers import load_sample
+from tests._helpers import load_sample, trocar_a_primeira, trocar_todas
 from tests.trf3._cjsg_mock import pagina_com_documentos, pagina_distinta
 
 
@@ -85,16 +85,15 @@ def test_cjsg_n_results_fallback_com_o_marcador_no_item_nao_zera():
     """Sem resumo, o texto de um item que cita "Nenhum Resultado Encontrado" não zera o contador."""
     html = _sem_resumo(_sample("results_normal_page_01.html"))
     abertura = '<div class="informacoes-basicas">'
-    assert abertura in html
-    html = html.replace(abertura, f"{abertura}<span>Nenhum Resultado Encontrado na pesquisa de bens</span>", 1)
+    html = trocar_a_primeira(html, abertura, f"{abertura}<span>Nenhum Resultado Encontrado na pesquisa de bens</span>")
     assert cjsg_n_results(html) == 591
 
 
 def test_cjsg_n_results_sem_contagem_com_o_marcador_no_item_nao_zera():
     """Sem resumo nem contador, o item que cita "Nenhum Resultado Encontrado" não vira busca vazia."""
-    html = _sem_resumo(_sample("results_normal_page_01.html")).replace('class="contagem"', 'class="ordem"')
+    html = trocar_todas(_sem_resumo(_sample("results_normal_page_01.html")), 'class="contagem"', 'class="ordem"')
     abertura = '<div class="informacoes-basicas">'
-    html = html.replace(abertura, f"{abertura}<span>Nenhum Resultado Encontrado na pesquisa de bens</span>", 1)
+    html = trocar_a_primeira(html, abertura, f"{abertura}<span>Nenhum Resultado Encontrado na pesquisa de bens</span>")
     assert cjsg_n_results(html) is None
 
 
@@ -200,8 +199,7 @@ def test_check_lista_aceita_aviso_em_outra_caixa(aviso):
     Starts from the real zero-hits page and changes only the case of the notice.
     """
     original = _sample("no_results.html")
-    assert AVISO_DE_ZERO in original
-    html = original.replace(AVISO_DE_ZERO, aviso)
+    html = trocar_todas(original, AVISO_DE_ZERO, aviso)
     assert AVISO_DE_ZERO not in html
 
     _check_lista(html, PAGE_URL)
