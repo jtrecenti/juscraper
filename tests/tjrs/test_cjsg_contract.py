@@ -299,3 +299,15 @@ def test_cjsg_parse_processo_fora_do_padrao_cnj_segue_como_veio():
     df = jus.scraper("tjrs").cjsg_parse([bruto])
 
     assert df["processo"].iloc[0] == "70081234567"
+
+
+def test_cjsg_parse_url_de_reserva_leva_os_digitos():
+    """A URL montada pelo número, quando o documento não traz a sua, leva os dígitos, que é o que o portal aceita."""
+    bruto = json.loads(load_sample("tjrs", "cjsg/single_page.json"))
+    documento = bruto["response"]["docs"][0]
+    assert not {"url_html", "url_acordao", "url"} & documento.keys()
+
+    linha = jus.scraper("tjrs").cjsg_parse([bruto]).iloc[0]
+
+    assert linha["url"].endswith(f"numero_processo={documento['numero_processo']}")
+    assert linha["processo"] != documento["numero_processo"]
