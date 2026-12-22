@@ -544,8 +544,12 @@ requisição.</p></li>
 demais campos brutos são preservados, exceto os
 <code class="docutils literal notranslate"><span class="pre">highlight*</span></code> (ver <code class="xref py py-class docutils literal notranslate"><span class="pre">OutputListarDecisoesFalcao</span></code>). Em
 <code class="docutils literal notranslate"><span class="pre">precedentes</span></code>, <code class="docutils literal notranslate"><span class="pre">processo</span></code> é <code class="docutils literal notranslate"><span class="pre">{tribunal}-{tipo}-{numero}</span></code>
-(com o órgão, num OJ do TST), ou <code class="docutils literal notranslate"><span class="pre">{tribunal}-id{id}</span></code> na falta
-deles, ou o <code class="docutils literal notranslate"><span class="pre">idTema</span></code> no BANJUR.</p>
+(com o órgão, numa OJ ou OJ transitória do TST, como
+<code class="docutils literal notranslate"><span class="pre">TST-OJT-SBDI1-50</span></code>; OJ de órgão fora do mapa, como as dos
+TRTs, ganha <code class="docutils literal notranslate"><span class="pre">-id{id}</span></code> no fim), ou <code class="docutils literal notranslate"><span class="pre">{tribunal}-id{id}</span></code> na
+falta deles (os temas de recursos repetitivos do TST vêm sem
+<code class="docutils literal notranslate"><span class="pre">tipo</span></code>), ou o <code class="docutils literal notranslate"><span class="pre">idTema</span></code> no BANJUR. Sem nada que o
+identifique, <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 </dd>
 </dl>
 </p>
@@ -731,7 +735,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f5817e5d260&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fcdfc255260&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -745,7 +749,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f5817e5d120&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fcdfc255120&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -759,7 +763,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f5817e5d120&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fcdfc255120&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -773,7 +777,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f5817e5d120&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fcdfc255120&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -787,7 +791,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f5817e5d120&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fcdfc255120&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -801,7 +805,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f5817e5d120&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fcdfc255120&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -815,7 +819,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f5817e5d120&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fcdfc255120&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -847,7 +851,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f5817e5d4e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fcdfc2554e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -861,7 +865,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f5817e5d4e0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fcdfc2554e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>

@@ -10,13 +10,13 @@
 
 **Coleções** (argumento `colecao`): `acordaos` (padrão), `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursorevista`.
 
-> Observação: a busca pública (sem login) só aceita páginas de **5** ou **10** resultados (`tamanho_pagina`) e devolve no máximo 10.000 resultados por consulta.
+> Observação: a busca pública (sem login) só aceita páginas de **5** ou **10** resultados (`tamanho_pagina`). A contagem para em 10.000, e, desde 05/12/2026, só os 200 primeiros documentos de cada busca são entregues sem login.
 
 ## Busca básica
 
 Este exemplo pede duas páginas. Em buscas exploratórias, peça sempre um número limitado de páginas. O servidor pode responder com HTTP 429 (código de “muitas requisições”) e um tempo de espera longo. Aumentar `sleep_time` (a pausa entre pedidos) não desfaz um bloqueio que já começou.
 
-Em 03/10/2026, cinco consultas bem-sucedidas, três delas seguidas na mesma sessão, informaram `x-rate-limit-remaining: 49` cada uma. Mais tarde, no mesmo dia, um HTTP 429 às 19:17:44 UTC pediu espera de 27.720 segundos, o que aponta para a liberação às 23:59:44 no horário de Brasília. Isso é compatível com a hipótese, levantada antes, de que a cota se renova à meia-noite. Mas o tamanho da cota e o significado do contador nas respostas bem-sucedidas ainda não foram confirmados. O raspador não usa esse contador para recusar buscas maiores de antemão. Veja a [issue #350](https://github.com/jtrecenti/juscraper/issues/350).
+Em 22/12/2026, sem outra consulta ao Falcão do mesmo IP no dia, 181 pedidos seguidos, com pausa de 3 segundos entre eles, foram atendidos, e o 182º recebeu HTTP 429 com espera de 28.140 segundos, até as 23:59:03 no horário de Brasília. Os bloqueios de 23/09 e 03/10/2026 também terminavam às 23:59: a cota se renova à meia-noite. Com 10 documentos por página, ela cabe em cerca de nove buscas completas de 200 documentos. O cabeçalho `x-rate-limit-remaining` das respostas ficou entre 33 e 39 até o bloqueio e não o antecipa, por isso o raspador não o usa para recusar buscas maiores de antemão. Veja a [issue #350](https://github.com/jtrecenti/juscraper/issues/350) e o documento [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.md).
 
 Se `listar_decisoes` falhar depois de receber algumas páginas, ele guarda os arquivos JSON dessas páginas numa pasta própria, dentro da pasta temporária do sistema; o `download_path` do raspador não é usado. A nota da exceção informa a pasta, que pode ser passada a `listar_decisoes_parse` para obter um resultado parcial. Para continuar uma busca interrompida, use `retomada` (veja *Retomar uma coleta interrompida*, abaixo). Quando a chamada dá certo, os arquivos temporários são apagados.
 
@@ -166,7 +166,7 @@ Como ler a tabela:
 - `tribunais` deve listar só `TST`; qualquer outro valor quer dizer que o filtro não é aplicado nessa coleção.
 - Total zero quer dizer que a coleção não tem documento do TST para o termo. O TST não profere decisões de primeira instância, então é esperado que `sentencas` venha vazia.
 - `campo_data` diz o campo de data usado (`data_juntada` é a data em que o documento foi juntado ao processo). As datas são os limites da primeira página em cada ordem, não da coleção inteira.
-- Os precedentes do TST são súmulas e orientações jurisprudenciais, identificados como `TST-SUM-392` ou `TST-OJ-SBDI2-130`; não são decisões.
+- Os precedentes do TST são súmulas, orientações jurisprudenciais (inclusive as transitórias) e temas de recursos repetitivos, identificados como `TST-SUM-392`, `TST-OJ-SBDI2-130`, `TST-OJT-SBDI1-50` ou `TST-idIRR-10-13221-TST`; não são decisões.
 
 Em 15/11/2026, a execução abaixo devolveu só `TST` em todas as coleções com resultados. `acordaos` e `decisoesmonocraticas` chegaram ao teto de 10.000, com datas de juntada na primeira página de 08/01/2016 a 29/10/2026 e de 07/01/2016 a 24/09/2026; `precedentes` tinha 32 documentos do TST, com datas de publicação na primeira página de 27/09/2012 a 26/04/2016. `sentencas` devolveu 0, como esperado. `recursorevista` também devolveu 0 para o TST, o que é uma lacuna de cobertura, e não uma falha do filtro: a mesma busca devolveu só documentos do `TRT22` sem filtro e só documentos do `TRT2` com `tribunais="TRT2"`.
 
