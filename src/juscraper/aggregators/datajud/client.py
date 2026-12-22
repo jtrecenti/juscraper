@@ -38,6 +38,7 @@ from ...utils.pagination import (
     paginas_unicas,
     tabela_da_retomada,
 )
+from ...utils.pagination.retomada import OpcoesDaPasta
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .chave import anotar_chave_recusada
 from .contagem import linha_da_contagem, linha_de_falha
@@ -551,7 +552,7 @@ class DatajudScraper(HTTPScraper):
             inp,
             tribunal="DataJud",
             metodo="listar_processos",
-            unidade="cursor",
+            opcoes=OpcoesDaPasta(unidade="cursor"),
             baixar=lambda retomada: self._listar_aliases(aliases, inp, inp.paginas_normalizadas, retomada),
         )
         if isinstance(coletado, str):

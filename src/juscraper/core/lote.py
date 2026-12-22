@@ -35,6 +35,8 @@ from juscraper.utils.pagination import (
     tabela_da_retomada,
 )
 
+from ..utils.pagination.retomada import OpcoesDaPasta
+
 _Item = TypeVar("_Item")
 
 
@@ -210,8 +212,10 @@ def _baixar_com_pasta(
         inp,
         tribunal=chamada.tribunal,
         metodo=chamada.endpoint,
-        unidade="item",
-        identidade={"linhas": impressao_das_linhas(tabela, lote.colunas)},
+        opcoes=OpcoesDaPasta(
+            unidade="item",
+            identidade={"linhas": impressao_das_linhas(tabela, lote.colunas)},
+        ),
         baixar=lambda retomada: consultar_em_lote(range(len(linhas)), do_lote, retomada=retomada),
     )
     colunas = [lote.coluna_caminho, COLUNA_MOTIVO_FALHA]
@@ -317,8 +321,10 @@ def coletar_linhas_por_item(
         inp,
         tribunal=coleta.chamada.tribunal,
         metodo=coleta.chamada.endpoint,
-        unidade="item",
-        identidade=coleta.identidade,
+        opcoes=OpcoesDaPasta(
+            unidade="item",
+            identidade=coleta.identidade,
+        ),
         baixar=lambda retomada: consultar_em_lote(itens, do_lote, retomada=retomada),
     )
     lida = tabela_da_retomada(

@@ -35,7 +35,13 @@ from ...core.failures import (
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
-from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
+from ...utils.pagination.retomada import (
+    OpcoesDaPasta,
+    PastaDeRetomada,
+    Retomada,
+    baixar_com_retomada,
+    tabela_da_retomada,
+)
 from ...utils.params import raise_on_extra_kwargs
 from .download import (
     DETALHE,
@@ -277,7 +283,7 @@ class TRFConsultaScraper(HTTPScraper):
             inp,
             tribunal=self.TRIBUNAL_NAME,
             metodo="cpopg",
-            unidade="item",
+            opcoes=OpcoesDaPasta(unidade="item"),
             baixar=lambda retomada: self._baixar(cnjs, pecas_dir, retomada),
         ))
 

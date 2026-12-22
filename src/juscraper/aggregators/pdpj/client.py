@@ -43,6 +43,7 @@ from ...utils.pagination import (
     baixar_com_retomada,
     tabela_da_retomada,
 )
+from ...utils.pagination.retomada import OpcoesDaPasta
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .._pdpj_sso.renovacao import ErroSsoPdpj
@@ -653,7 +654,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             inp,
             tribunal="PDPJ",
             metodo="pesquisa",
-            unidade="cursor",
+            opcoes=OpcoesDaPasta(unidade="cursor"),
             baixar=lambda retomada: paginar_pesquisa(
                 partial(ler_pagina_da_pesquisa, self._request_with_retry, base_params, base_url=self.BASE_URL),
                 inp.paginas_normalizadas, retomada, sleep_time=self.sleep_time,

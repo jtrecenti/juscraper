@@ -27,6 +27,7 @@ from juscraper.utils.pagination.retomada import (
     BANCO,
     TRAVA,
     ExtrasDaUnidade,
+    OpcoesDaPasta,
     Retomada,
     abrir_retomada,
     arquivos_alheios,
@@ -77,7 +78,7 @@ def _baixar_lote(pasta, processos: list[str], fonte: _Fonte, encerrar=None) -> s
         inp,
         tribunal="TESTE",
         metodo="cpopg",
-        unidade="item",
+        opcoes=OpcoesDaPasta(unidade="item"),
         baixar=lambda retomada: consultar_em_lote(
             inp.processos,
             LoteDeItens(fonte, _falha, sleep_time=0, encerrar=encerrar, tabela_do_item=_tabela),
@@ -263,7 +264,9 @@ def test_falha_fora_do_laco_com_unidade_gravada_vira_coleta_parcial(tmp_path):
         raise ConnectionError("login")
 
     with pytest.raises(ColetaParcialError) as erro:
-        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=_login_falha)
+        baixar_com_retomada(
+            inp, tribunal="TESTE", metodo="cpopg", opcoes=OpcoesDaPasta(unidade="item"), baixar=_login_falha
+        )
     assert isinstance(erro.value.__cause__, ConnectionError)
     assert len(erro.value.resultado) == 4
 
@@ -314,6 +317,8 @@ def test_import_que_falha_nao_vira_coleta_parcial(tmp_path, falha):
         raise falha
 
     with pytest.raises(ImportError) as erro:
-        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=_sem_extra)
+        baixar_com_retomada(
+            inp, tribunal="TESTE", metodo="cpopg", opcoes=OpcoesDaPasta(unidade="item"), baixar=_sem_extra
+        )
     assert erro.value is falha
     assert not notas_do_erro(erro.value)
