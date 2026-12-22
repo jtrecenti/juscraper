@@ -1,0 +1,198 @@
+"""O que a busca do STF manda ao portal e o que a coleta confere, além dos contratos de ``test_collection_contract``.
+
+A fonte simulada (:class:`tests.stf._collection_helpers.Source`) responde a
+partir de ``collection/limites.json``; os corpos esperados são escritos à mão.
+"""
+from __future__ import annotations
+
+import json
+from datetime import date, datetime
+from typing import Any
+
+import pytest
+import responses
+
+import juscraper as jus
+from juscraper.core.exceptions import BuscaRecusadaError
+from juscraper.courts.stf._coleta import _bound
+from juscraper.courts.stf._tls import _STFTLSAdapter
+from juscraper.courts.stf._waf import PAGINA_BUSCA, USER_AGENT
+from juscraper.courts.stf.download import BASE_URL
+from tests._helpers import load_sample, relogio_do_intervalo
+from tests.stf._collection_helpers import Source, make_rows
+
+
+@pytest.fixture
+def stf():
+    return jus.scraper("stf", waf_token="token-de-teste", sleep_time=0)
+
+
+def _limites() -> Any:
+    return json.loads(load_sample("stf", "collection/limites.json"))
+
+
+def _origem(corpo: dict) -> Any:
+    return corpo["query"]["function_score"]["functions"][0]["exp"]["julgamento_data"]["origin"]
+
+
+@responses.activate
+def test_pedido_de_limites_pede_minimo_maximo_e_residual_do_eixo(stf, monkeypatch):
+    """A agregação dos limites pede o menor e o maior dia e a contagem sem data no eixo, filtrada como a busca."""
+    monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
+    source = Source(make_rows(3, start="2020-01-01", days=3)).install()
+
+    stf.listar_decisoes()
+
+    descoberta = next(corpo for corpo in source.payloads if "collection_bounds" in corpo["aggs"])
+    assert descoberta["aggs"] == {
+        "collection_bounds": {
+            "filter": descoberta["post_filter"],
+            "aggs": {
+                "lower": {"min": {"field": "julgamento_data", "format": "yyyy-MM-dd"}},
+                "upper": {"max": {"field": "julgamento_data", "format": "yyyy-MM-dd"}},
+                "missing": {"missing": {"field": "julgamento_data"}},
+            },
+        }
+    }
+
+
+def test_limite_da_agregacao_sem_o_texto_le_o_instante_em_utc():
+    """Sem ``value_as_string``, o limite sai do instante em milissegundos, lido em UTC."""
+    limites = _limites()["result"]["aggregations"]["collection_bounds"]
+
+    assert _bound(limites["upper"]) == date(2026, 11, 24)
+    assert _bound({"value": limites["upper"]["value"]}) == date(2026, 11, 24)
+    assert _bound({"value": limites["lower"]["value"]}) == date(2019, 4, 12)
+
+
+@responses.activate
+def test_residual_sem_data_no_limite_exato_nao_e_recusado(stf, monkeypatch):
+    """O residual sem data com exatamente o teto de registros ainda cabe numa janela."""
+    monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
+    linhas = make_rows(3, start="2020-01-01", days=1)
+    linhas[1]["julgamento_data"] = linhas[2]["julgamento_data"] = None
+    Source(linhas).install()
+
+    df = stf.listar_decisoes()
+
+    assert sorted(df["id"]) == ["doc-0", "doc-1", "doc-2"]
+
+
+@responses.activate
+def test_janelas_que_nao_somam_o_total_da_busca_levantam(stf, monkeypatch):
+    """O documento que sai das janelas sem sair da busca deixa a soma menor que o total, e a coleta não fecha."""
+    monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
+    source = Source(make_rows(3, start="2020-01-01", days=3)).install()
+
+    descobertos: list[str] = []
+
+    def tirar_das_janelas(corpo: dict) -> None:
+        if descobertos:  # depois da descoberta dos limites, o documento muda de data para fora deles
+            source.rows[0] = dict(source.rows[0], julgamento_data="2099-01-01")
+        descobertos.extend(corpo["aggs"])
+
+    source.before = tirar_das_janelas
+
+    with pytest.raises(ValueError, match="Contagem STF mudou durante a coleta das janelas"):
+        stf.listar_decisoes()
+
+
+@responses.activate
+def test_coleta_partida_e_concluida_com_retomada_reabre_sem_pedido(stf, monkeypatch, tmp_path):
+    """A busca partida em janelas fica concluída na pasta: a mesma chamada lê a pasta sem pedir nada."""
+    monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
+    source = Source(make_rows(3, start="2020-01-01", days=3)).install()
+    primeira = stf.listar_decisoes(retomada=tmp_path)
+    pedidos = len(source.payloads)
+
+    segunda = stf.listar_decisoes(retomada=tmp_path)
+
+    assert len(source.payloads) == pedidos
+    assert sorted(segunda["id"]) == sorted(primeira["id"]) == ["doc-0", "doc-1", "doc-2"]
+
+
+@responses.activate
+def test_coleta_partida_interrompida_retoma_e_depois_reabre_sem_pedido(stf, monkeypatch, tmp_path):
+    """Retomada a coleta partida que caiu numa janela filha, a pasta fica concluída: a terceira chamada não pede."""
+    monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
+    linhas = make_rows(3, start="2020-01-01", days=3)
+    linhas[2]["julgamento_data"] = None
+    source = Source(linhas).install()
+
+    def cair_no_residual(corpo: dict) -> None:
+        if corpo["size"] and corpo["query"]["function_score"]["query"]["bool"].get("must_not"):
+            raise ConnectionError("queda simulada no residual sem data")
+
+    source.before = cair_no_residual
+    with pytest.raises(Exception, match="queda simulada"):
+        stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=1)
+    source.before = None
+    retomada = stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=1)
+    pedidos = len(source.payloads)
+
+    reaberta = stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=1)
+
+    assert len(source.payloads) == pedidos
+    assert sorted(reaberta["id"]) == sorted(retomada["id"]) == ["doc-0", "doc-1", "doc-2"]
+
+
+@responses.activate
+def test_coleta_integral_fixa_o_instante_do_score_em_utc_e_paginas_explicitas_nao(stf):
+    """Na coleta integral, todo pedido leva o mesmo instante UTC; com páginas explícitas, o do portal."""
+    source = Source(make_rows(4)).install()
+    stf.listar_decisoes(tamanho_pagina=2)
+    origens = {_origem(corpo) for corpo in source.payloads}
+
+    assert len(source.payloads) >= 3
+    assert len(origens) == 1
+    origem = origens.pop()
+    assert origem.endswith("+00:00")
+    assert abs((datetime.fromisoformat(origem) - datetime.now().astimezone()).total_seconds()) < 600
+
+    source.payloads.clear()
+    stf.listar_decisoes(paginas=[1], tamanho_pagina=2)
+    assert {_origem(corpo) for corpo in source.payloads} == {"now"}
+
+
+@responses.activate
+def test_buscas_da_coleta_esperam_o_sleep_time_entre_si(mocker):
+    pausas = relogio_do_intervalo(mocker)
+    source = Source(make_rows(4)).install()
+
+    jus.scraper("stf", waf_token="token-de-teste", sleep_time=3).listar_decisoes(tamanho_pagina=2)
+
+    assert len(source.payloads) == 4
+    assert pausas == [3, 3, 3]
+
+
+@responses.activate
+def test_pedido_vai_com_os_cabecalhos_do_navegador_e_o_tls_do_portal(stf):
+    Source(make_rows(1)).install()
+
+    stf.listar_decisoes()
+
+    cabecalhos = responses.calls[0].request.headers
+    assert cabecalhos["User-Agent"] == USER_AGENT
+    assert cabecalhos["Accept"] == "application/json, text/plain, */*"
+    assert cabecalhos["Origin"] == "https://jurisprudencia.stf.jus.br"
+    assert cabecalhos["Referer"] == PAGINA_BUSCA
+    assert isinstance(stf.session.get_adapter(BASE_URL), _STFTLSAdapter)
+
+
+@responses.activate
+def test_recusa_da_api_numa_pagina_diz_a_pagina_e_o_endereco(stf):
+    """O 403 de limite na página pedida (e não na contagem) leva a página e o endereço no erro."""
+    responses.add(responses.POST, BASE_URL, json=json.loads(load_sample("stf", "listar_decisoes/single_page.json")))
+    responses.add(
+        responses.POST,
+        BASE_URL,
+        body=load_sample("stf", "listar_decisoes/recusa_limite_por_consulta.json"),
+        status=403,
+        content_type="application/json",
+    )
+
+    with pytest.raises(BuscaRecusadaError) as erro:
+        stf.listar_decisoes("pejotização", paginas=1)
+
+    assert len(responses.calls) == 2
+    assert (erro.value.pagina, erro.value.url) == (1, BASE_URL)
