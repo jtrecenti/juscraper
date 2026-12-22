@@ -57,9 +57,8 @@ from juscraper.utils.pagination import (
 )
 from juscraper.utils.pagination.chaves import chave_da_janela, chaves_canonicas, chaves_das_listas
 from juscraper.utils.pagination.laco import coleta_completa
+from juscraper.utils.pagination.retomada import ExtrasDaUnidade
 from juscraper.utils.params import IntervaloDeDatas
-
-from .pagination.retomada import ExtrasDaUnidade
 
 if TYPE_CHECKING:
     from juscraper.utils.pagination.retomada import Retomada

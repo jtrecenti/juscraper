@@ -889,21 +889,25 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
         aberto = datas.get(f"{rotulo}_fim") is None and datas.get(f"{rotulo}_inicio") is not None
         fill_open_ended_dates(
             datas,
-            OpcoesDeDatasAbertas(formato=date_format,
-            rotulo=rotulo,
-            fim_da_retomada=fins_da_retomada.get(f"{rotulo}_fim"),
-            piso=piso),
+            OpcoesDeDatasAbertas(
+                formato=date_format,
+                rotulo=rotulo,
+                fim_da_retomada=fins_da_retomada.get(f"{rotulo}_fim"),
+                piso=piso,
+            ),
         )
         if aberto:
             fins_abertos[f"{rotulo}_fim"] = datas[f"{rotulo}_fim"]
         validate_intervalo_datas(
             datas[f"{rotulo}_inicio"],
             datas[f"{rotulo}_fim"],
-            OpcoesDoIntervalo(rotulo=rotulo,
-            max_dias=max_dias,
-            max_anos=max_anos,
-            origem=origem_resolvida,
-            formato=date_format),
+            OpcoesDoIntervalo(
+                rotulo=rotulo,
+                max_dias=max_dias,
+                max_anos=max_anos,
+                origem=origem_resolvida,
+                formato=date_format,
+            ),
         )
 
     schema_sources = (
