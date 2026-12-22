@@ -75,8 +75,8 @@ def test_o_detector_acha_o_bloco_copiado(tmp_path: Path) -> None:
     Sem isto, uma versão do pylint que mude a API interna usada acima deixaria o gate passar sem ver nada.
     """
     bloco = "".join(f"valor_{i} = funcao({i}, {i * 2})\n" for i in range(LIMITE + 2))
-    (tmp_path / "a.py").write_text(bloco)
-    (tmp_path / "b.py").write_text("x = 1\n" + bloco)
+    (tmp_path / "a.py").write_text(bloco, encoding="utf-8")
+    (tmp_path / "b.py").write_text("x = 1\n" + bloco, encoding="utf-8")
     assert len(_blocos(tmp_path)) == 1
 
 
@@ -85,8 +85,8 @@ def test_arquivo_em_excecoes_nao_reprova(tmp_path: Path, monkeypatch: pytest.Mon
     bloco = "".join(f"valor_{i} = funcao({i}, {i * 2})\n" for i in range(LIMITE + 2))
     pasta = tmp_path / "sigla"
     pasta.mkdir()
-    (pasta / "a.py").write_text(bloco)
-    (pasta / "b.py").write_text("x = 1\n" + bloco)
+    (pasta / "a.py").write_text(bloco, encoding="utf-8")
+    (pasta / "b.py").write_text("x = 1\n" + bloco, encoding="utf-8")
     monkeypatch.setitem(EXCECOES, "sigla", {"a.py": "motivo", "b.py": "motivo"})
     assert _blocos(pasta) == []
     assert len(_blocos(pasta, com_excecoes=False)) == 1
