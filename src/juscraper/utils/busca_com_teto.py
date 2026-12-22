@@ -187,6 +187,17 @@ class BuscaComTeto(Generic[_Pagina]):
             (ou pela posição no índice), a lista completa não é pedida de
             novo, e a :attr:`ListaDoIndice.descricao` volta em
             :attr:`JanelaDaColeta.anotada`.
+        repassadas: Quantas vezes, no máximo, as páginas de uma janela são
+            pedidas de novo quando o portal, sem ordem estável, entrega menos
+            decisões distintas que o total que informa (cada decisão repetida
+            toma o lugar de outra, que fica de fora; TJBA). Duas passadas
+            seguidas sem decisão nova encerram o repasse: o portal não serve o resto. ``0`` desliga.
+        aviso_do_repasse: A classe do ``UserWarning`` de quando o repasse termina com menos itens
+            distintos que o total (a do tribunal, para o filtro dos testes ao vivo). Com
+            ele, a coleta sem ``paginas`` retira da janela as decisões
+            repetidas (``chave`` igual) e cada passada guarda só as que ainda
+            faltam. Não vale para a janela acima do alcance, cujo total real o
+            portal não entrega.
         recusas: As exceções com que o portal recusa a busca, que no laço
             comum sobem como vieram da página 1 de uma lista, sem virar
             ``ColetaParcialError`` com as listas anteriores: como na página 1
@@ -213,6 +224,8 @@ class BuscaComTeto(Generic[_Pagina]):
     lista_acima_do_teto: bool = True
     listas_da_janela: Callable[[_Pagina, JanelaDaColeta[_Pagina]], ListasDaJanela[_Pagina] | None] | None = None
     recusas: tuple[type[Exception], ...] = ()
+    repassadas: int = 0
+    aviso_do_repasse: type[Warning] = UserWarning
 
     def __post_init__(self) -> None:
         """Sem total real, a conferência da soma não vale: ``data_do_item`` é a trava contra o filtro ignorado."""

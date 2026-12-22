@@ -10,8 +10,9 @@ import pytest
 from hypothesis import assume, example, given
 from hypothesis import strategies as st
 
-from juscraper.utils.divisao_por_data import _Chaves, fechar_janela, hoje
+from juscraper.utils.divisao_por_data import fechar_janela, hoje
 from juscraper.utils.janelas_de_data import partir_ao_meio, partir_em
+from juscraper.utils.pagination.chaves import ChavesDaDivisao
 from juscraper.utils.params import OpcoesDoIntervalo, iter_date_windows, validate_intervalo_datas
 
 _DATAS = st.dates(min_value=date(1990, 1, 1), max_value=date(2035, 12, 31))
@@ -147,7 +148,7 @@ def test_sem_repetidos_so_tira_o_que_ja_veio_em_janela_anterior(chaves_por_janel
         itens = [item for pagina in janela for item in pagina]
         esperado += [item["id"] for item in itens if item["chave"] not in vistas]
         vistas |= {item["chave"] for item in itens} - {None, ""}
-    chaves = _Chaves()
+    chaves = ChavesDaDivisao()
     for janela in janelas:
         for pagina in janela:
             chaves.filtrar(pagina, [item["chave"] for item in pagina])

@@ -16,7 +16,7 @@ import functools
 from collections.abc import Callable, Hashable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import TYPE_CHECKING, Generic, TypedDict, TypeVar
+from typing import TYPE_CHECKING, Generic, NamedTuple, TypedDict, TypeVar
 
 from tqdm import tqdm
 
@@ -38,10 +38,10 @@ from juscraper.utils.busca_com_teto import (
     ListaDoIndice,
     ListaEmCurso,
     ListasDaJanela,
-    SubdivisaoAnotada,
     nome_da_lista,
 )
 from juscraper.utils.janelas_de_data import partir_em
+from juscraper.utils.listas_da_divisao import Anotacao, Lista
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
@@ -54,8 +54,16 @@ from juscraper.utils.pagination import (
     pagina_pedida,
     recusar_alem_do_teto,
 )
-from juscraper.utils.pagination.chaves import chave_da_janela, chaves_canonicas, chaves_das_listas
-from juscraper.utils.pagination.laco import coleta_completa
+from juscraper.utils.pagination.chaves import ChavesDaDivisao, chave_da_janela, chaves_canonicas, chaves_das_listas
+from juscraper.utils.pagination.laco import (
+    PassadasDoRepasse,
+    Repasse,
+    TarefaDePagina,
+    avisar_o_que_faltou,
+    coleta_completa,
+    repassar,
+    repasse_pendente,
+)
 from juscraper.utils.pagination.retomada import ExtrasDaUnidade
 from juscraper.utils.params import IntervaloDeDatas
 
@@ -222,7 +230,7 @@ def _iniciar_divisao(
 def _laco_ja_completo(retomada: Retomada, busca: BuscaComTeto, paginas: Paginas | None) -> bool:
     """``True`` se a coleta sem divisão já está completa na pasta (sem necessidade de pedir a página 1)."""
     teto = busca.ultima_pagina if busca.lista_acima_do_teto else None
-    if coleta_completa(retomada, paginas, teto, tribunal=busca.tribunal):
+    if coleta_completa(retomada, paginas, teto, tribunal=busca.tribunal, repassadas=busca.repassadas):
         return True
     filhas = retomada.filhas() if busca.listas_da_janela is not None else None
     if not filhas:
@@ -234,11 +242,14 @@ def _laco_ja_completo(retomada: Retomada, busca: BuscaComTeto, paginas: Paginas 
     )
 
 
-@dataclass(frozen=True)
-class _Lista(Generic[_Pagina]):
+class _Aberta(NamedTuple, Generic[_Pagina]):
+    """A lista de uma janela com a primeira passada feita: o que as passadas extras precisam repetir."""
+
+    janela: IntervaloDeDatas
+    parte: str
     buscar: Callable[[int], _Pagina]
-    chave: str
-    contexto: ListaEmCurso
+    total: int
+    n_pags: int
 
 
 @dataclass(frozen=True)
@@ -258,7 +269,7 @@ class _Visita(Generic[_Pagina]):
 def _listas_do_indice(
     busca: BuscaComTeto[_Pagina], listas: Sequence[Callable[[int], _Pagina]], retomada: Retomada | None,
     janela: str | None = None,
-) -> Iterator[_Lista[_Pagina]]:
+) -> Iterator[Lista[_Pagina]]:
     """Registra o índice e associa cada pedido à sua chave na pasta e ao texto da coleta parcial."""
     chaves = chaves_das_listas([
         lista.nome if isinstance(lista, ListaDoIndice) else str(i + 1) for i, lista in enumerate(listas)
@@ -268,7 +279,7 @@ def _listas_do_indice(
         retomada.registrar_filhas(list(chaves), janela=janela)
     nomes = [nome_da_lista(lista, i, len(listas)) for i, lista in enumerate(listas)]
     for i, lista in enumerate(listas):
-        yield _Lista(lista, chaves[i], ListaEmCurso(busca.tribunal, nomes[i], nomes[i + 1:]))
+        yield Lista(lista, chaves[i], ListaEmCurso(busca.tribunal, nomes[i], nomes[i + 1:]))
 
 
 def _descartar_listas_antigas(retomada: Retomada, chaves: list[str], janela: str | None) -> None:
@@ -341,6 +352,7 @@ class _LacoComum(Generic[_Pagina]):
             itens=busca.nome_dos_itens,
             retomada=retomada,
             intervalo=self.intervalo,
+            repasse=Repasse(busca.repassadas, busca.itens, busca.aviso_do_repasse) if busca.repassadas else None,
         )
 
     def baixar_listas(self, listas: ListasDaJanela[_Pagina], retomada: Retomada | None) -> list[_Pagina]:
@@ -363,7 +375,7 @@ class _LacoComum(Generic[_Pagina]):
                 f"paginas=None e auto_chunk=True, a busca é dividida por {busca.rotulo} e baixada inteira."
             )
 
-    def baixar_do_indice(self, lista: _Lista[_Pagina], parte: Retomada | None, *, varias: bool) -> list[_Pagina]:
+    def baixar_do_indice(self, lista: Lista[_Pagina], parte: Retomada | None, *, varias: bool) -> list[_Pagina]:
         """A página 1 conta a lista. Se falhar, preserva também as listas anteriores."""
         busca = self.busca
         if parte is not None and coleta_completa(parte, self.paginas, self.teto, tribunal=busca.tribunal):
@@ -445,7 +457,8 @@ def baixar_dividindo_por_data(
     * Com divisão, o item que já veio numa janela anterior, ou numa lista
       anterior da mesma janela (``busca.chave`` igual), é retirado da página
       em que reaparece. A repetição dentro de uma mesma lista é do portal e
-      fica como veio. O portal segue indexando
+      fica como veio, salvo com ``busca.repassadas``: aí a janela sai sem as
+      repetidas, e as páginas são pedidas de novo até somarem o total dela. O portal segue indexando
       durante a coleta: a soma das janelas pode passar do total que a
       primeira página informou.
     * Com ``retomada``, o fim da busca sem data final é fixado na primeira
@@ -522,24 +535,6 @@ def _avisar_diferenca(coleta: _Coleta) -> None:
 
 
 @dataclass
-class _Chaves:
-    """As chaves das janelas e das listas anteriores eliminam itens; as da lista em curso, não."""
-
-    anteriores: set[Hashable] = field(default_factory=set)
-    atuais: set[Hashable] = field(default_factory=set)
-
-    def filtrar(self, itens: list, chaves: list[Hashable]) -> None:
-        self.atuais.update(chaves)
-        if self.anteriores:
-            itens[:] = [item for item, chave in zip(itens, chaves, strict=True) if chave not in self.anteriores]
-
-    def fechar_janela(self) -> None:
-        self.atuais.difference_update((None, ""))
-        self.anteriores.update(self.atuais)
-        self.atuais.clear()
-
-
-@dataclass
 class _Coleta(Generic[_Pagina]):
     """Visita as janelas da mais recente à mais antiga, guardando as páginas em memória ou na pasta."""
 
@@ -548,12 +543,13 @@ class _Coleta(Generic[_Pagina]):
     fim: date | None
     intervalo: IntervaloEntrePedidos
     baixadas: list[_Pagina] = field(default_factory=list)
-    chaves: _Chaves = field(default_factory=_Chaves)
+    chaves: ChavesDaDivisao = field(default_factory=ChavesDaDivisao)
     dias_cortados: list[DiaCortado] = field(default_factory=list)
     fora_das_listas: list[FaltaNoDia] = field(default_factory=list)
     total_da_busca: int = 0
     soma_das_janelas: int = 0
     soma_das_listas: int = 0
+    passadas: PassadasDoRepasse = field(default_factory=PassadasDoRepasse)
 
     @property
     def dividiu(self) -> bool:
@@ -709,7 +705,10 @@ class _Coleta(Generic[_Pagina]):
         if self.retomada is None or (total := self.retomada.total(parte)) is None:
             return None
         gravadas = self.retomada.gravadas(parte)
-        if any(pagina not in gravadas for pagina in range(1, self.busca.paginas_ao_alcance(total) + 1)):
+        n_pags = self.busca.paginas_ao_alcance(total)
+        if any(pagina not in gravadas for pagina in range(1, n_pags + 1)):
+            return None
+        if self._repassa(total) and repasse_pendente(gravadas, n_pags, total, self.busca.repassadas):
             return None
         return total, {chave for gravada in gravadas.values() for chave in gravada.chaves}
 
@@ -730,7 +729,7 @@ class _Coleta(Generic[_Pagina]):
             completas.append(completa)
         self._somar(total)
         # A janela que é a própria lista não lê a anotação: a de uma sessão em que ela tinha listas ficou na pasta.
-        anotacao = _Anotacao() if nomes == [None] else _Anotacao.ler(retomada, chave)
+        anotacao = Anotacao() if nomes == [None] else Anotacao.ler(retomada, chave)
         self._fora(janela, anotacao.fora)
         for nome, (total_da_lista, chaves) in zip(nomes, completas, strict=True):
             self.soma_das_listas += total_da_lista
@@ -766,7 +765,7 @@ class _Coleta(Generic[_Pagina]):
         listas = None
         if gancho is not None:
             dia = self._dia(janela) if self.busca.passa_do_alcance(total) else None
-            anotada = _Anotacao.ler(self.retomada, chave).subdivisao if dia and mesmo_total else None
+            anotada = Anotacao.ler(self.retomada, chave).subdivisao if dia and mesmo_total else None
             listas = gancho(primeira, JanelaDaColeta(dia, self._pedir, anotada))
         if listas is None:
             if gancho is not None and self.retomada is not None:
@@ -776,12 +775,12 @@ class _Coleta(Generic[_Pagina]):
         self._fora(janela, listas.fora)
         indice = list(_listas_do_indice(self.busca, listas.listas, self.retomada, chave))
         if self.retomada is not None:
-            _Anotacao.gravar(self.retomada, chave, indice, listas)
+            Anotacao.gravar(self.retomada, chave, indice, listas)
         for lista in indice:
             self._lista_do_indice(janela, lista, varias=len(indice) > 1)
             self.chaves.fechar_janela()
 
-    def _lista_do_indice(self, janela: IntervaloDeDatas, lista: _Lista[_Pagina], *, varias: bool) -> None:
+    def _lista_do_indice(self, janela: IntervaloDeDatas, lista: Lista[_Pagina], *, varias: bool) -> None:
         """Baixa a lista da janela que falta na pasta, ou incorpora a já completa."""
         parte = f"{_chave(janela)}/{lista.chave}"
         if (completa := self._completa(parte)) is not None:
@@ -844,79 +843,62 @@ class _Coleta(Generic[_Pagina]):
             busca.tribunal, n_pags=n_pags, n_resultados=total, resultados_por_pagina=busca.por_pagina,
         )
         gravadas = {} if self.retomada is None else self.retomada.gravadas(parte)
+        self.passadas = PassadasDoRepasse()
+        self.passadas.semear(gravadas, n_pags)
         for pagina, gravada in gravadas.items():
-            conferencia.registrar(pagina, gravada.chaves)
+            if pagina <= n_pags:
+                conferencia.registrar(pagina, gravada.chaves)
             self.chaves.atuais.update(gravada.chaves)
         # Em memória a página vazia faz parte do resultado. Na pasta basta registrar o total zero.
         ultima = max(1, n_pags) if self.retomada is None else n_pags
         faltam = [pagina for pagina in range(1, ultima + 1) if pagina not in gravadas]
         for pagina in tqdm(faltam, desc=_descricao_da_barra(busca, janela), disable=len(faltam) <= 1):
             conteudo = primeira if pagina == 1 else self._pedir(buscar, pagina)
-            self._guardar_pagina(conferencia, parte, pagina, conteudo)
+            self._guardar_pagina(parte, conteudo, TarefaDePagina(pagina, 0, conferencia, pagina))
+        self._repassar(_Aberta(janela, parte, buscar, total, n_pags))
 
-    def _guardar_pagina(
-        self, conferencia: ConferenciaDePaginas, parte: str, pagina: int, conteudo: _Pagina
-    ) -> None:
+    def _repassa(self, total: int) -> bool:
+        """Se a janela de ``total`` resultados é repassada (``busca.repassadas``, sem listas, dentro do alcance)."""
+        busca = self.busca
+        return bool(busca.repassadas) and busca.listas_da_janela is None and not busca.passa_do_alcance(total)
+
+    def _repassar(self, lista: _Aberta[_Pagina]) -> None:
+        """As passadas extras da lista (:func:`~juscraper.utils.pagination.laco.repassar`)."""
+        busca = self.busca
+        if not self._repassa(lista.total) or not lista.n_pags:
+            return
+        feitas = repassar(self.passadas, lista.total, busca.repassadas, functools.partial(self._passar, lista))
+        onde = f"{busca.tribunal}: a janela de {lista.janela[0]} a {lista.janela[1]}"
+        avisar_o_que_faltou(onde, lista.total, self.passadas, feitas, busca.aviso_do_repasse)
+
+    def _passar(self, lista: _Aberta[_Pagina], passada: int) -> None:
+        busca, n_pags = self.busca, lista.n_pags
+        conferencia = ConferenciaDePaginas(
+            busca.tribunal, n_pags=n_pags, n_resultados=lista.total, resultados_por_pagina=busca.por_pagina,
+        )
+        gravadas = {} if self.retomada is None else self.retomada.gravadas(lista.parte)
+        faltam = [p for p in range(1, n_pags + 1) if passada * n_pags + p not in gravadas]
+        descricao = f"{_descricao_da_barra(busca, lista.janela)} (passada {passada + 1})"
+        for pagina in tqdm(faltam, desc=descricao, disable=len(faltam) <= 1):
+            conteudo = self._pedir(lista.buscar, pagina)
+            tarefa = TarefaDePagina(pagina, passada, conferencia, passada * n_pags + pagina)
+            self._guardar_pagina(lista.parte, conteudo, tarefa)
+
+    def _guardar_pagina(self, parte: str, conteudo: _Pagina, tarefa: TarefaDePagina) -> None:
         busca = self.busca
         lidos = busca.itens_da_pagina(conteudo)
         if self.retomada is not None:
             lidos = chaves_canonicas(lidos)
-        conferencia.conferir_itens(pagina, lidos)
-        if lidos is not None and (itens := busca.itens(conteudo)) is not None:
-            self.chaves.filtrar(itens, lidos[1])
+        tarefa.conferencia.conferir_itens(tarefa.pagina, lidos)
+        if lidos is not None:
+            manter = self.passadas.registrar(tarefa.passada, lidos[1])
+            if (itens := busca.itens(conteudo)) is not None:
+                repassa = self._repassa(tarefa.conferencia.n_resultados or 0)
+                self.chaves.filtrar(itens, lidos[1], manter if repassa else None)
         if self.retomada is None:
             self.baixadas.append(conteudo)
         else:
-            self.retomada.gravar(pagina, busca.parse([conteudo]), lidos, extras=ExtrasDaUnidade(janela=parte))
-
-
-@dataclass(frozen=True)
-class _Anotacao:
-    """O que a pasta guarda das listas de uma janela: o rótulo de cada uma, a descrição e o que ficou fora.
-
-    Lida na retomada para repetir os avisos e, no dia subdividido, remontar as listas sem contar de novo.
-    """
-
-    rotulos: dict[str, str] = field(default_factory=dict)
-    descricoes: dict[str, str] = field(default_factory=dict)
-    fora: list[ForaDasListas] = field(default_factory=list)
-    #: As listas na ordem do registro, para remontar a subdivisão.
-    ordem: list[str] = field(default_factory=list)
-
-    @property
-    def subdivisao(self) -> SubdivisaoAnotada | None:
-        """As descrições de todas as listas, na ordem; ``None`` se alguma não tem descrição."""
-        if not self.ordem or any(chave not in self.descricoes for chave in self.ordem):
-            return None
-        return SubdivisaoAnotada([self.descricoes[chave] for chave in self.ordem], list(self.fora))
-
-    @classmethod
-    def ler(cls, retomada: Retomada | None, chave: str) -> _Anotacao:
-        valor = None if retomada is None else retomada.anotacao(chave)
-        if retomada is None or not isinstance(valor, dict):
-            return cls()
-        return cls(
-            dict(valor.get("rotulos", {})),
-            dict(valor.get("descricoes", {})),
-            [ForaDasListas(nome, n) for nome, n in valor.get("fora", [])],
-            [filha for filha in retomada.filhas(chave) or [] if filha is not None],
-        )
-
-    @staticmethod
-    def gravar(retomada: Retomada, chave: str, indice: list[_Lista[_Pagina]], listas: ListasDaJanela[_Pagina]) -> None:
-        descricoes = {
-            lista.chave: lista.buscar.descricao
-            for lista in indice
-            if isinstance(lista.buscar, ListaDoIndice) and lista.buscar.descricao is not None
-        }
-        retomada.anotar(
-            {
-                "rotulos": {lista.chave: lista.contexto.nome for lista in indice},
-                "descricoes": descricoes,
-                "fora": [(item.nome, item.n) for item in listas.fora],
-            },
-            janela=chave,
-        )
+            self.retomada.gravar(tarefa.numero, busca.parse([conteudo]), lidos, extras=ExtrasDaUnidade(janela=parte))
 
 
 def _contar(busca: BuscaComTeto[_Pagina], primeira: _Pagina, onde: str) -> int:
