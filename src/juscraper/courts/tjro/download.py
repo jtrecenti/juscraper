@@ -1,4 +1,4 @@
-"""Downloads raw results from the TJRO jurisprudence search (Elasticsearch API)."""
+"""Baixa a pesquisa de jurisprudência do TJRO, no backend do JURIS sobre Elasticsearch."""
 import re
 
 import requests
@@ -106,17 +106,13 @@ def conferir_bloqueio(resp: requests.Response) -> None:
 
 
 def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
-    """Build the JSON payload for the TJRO CJSG search API.
+    """Monta o corpo JSON da busca.
 
-    Public parameters use canonical names (``relator``, ``classe``); the
-    backend Elasticsearch field names (``ds_nome.raw``, ``ds_classe_judicial.raw``)
-    are an internal detail of the JURIS API and stay unchanged. ``tipo=None``
-    usa o padrão ``["EMENTA"]``; os demais filtros vazios (``None``, ``""`` ou
-    lista vazia) ficam fora de ``fields``.
+    ``tipo=None`` vira ``["EMENTA"]``; os demais filtros vazios ficam fora de
+    ``fields``.
 
     Args:
-        inp: Entrada validada da busca; as datas de julgamento já no
-            ``BACKEND_DATE_FORMAT`` do schema (``AAAA-MM-DD``).
+        inp: Entrada validada, com as datas já em ``AAAA-MM-DD``.
         offset: Posição do primeiro resultado (``from`` do Elasticsearch).
     """
     tipo = inp.tipo if inp.tipo is not None else ["EMENTA"]
@@ -189,31 +185,21 @@ def cjsg_download_manager(
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
-    """Download raw results from the TJRO jurisprudence search.
-
-    Returns a list of raw JSON responses (one per page).
+    """Baixa as páginas, divididas por data de julgamento quando a busca passa de :data:`MAX_RESULTS`.
 
     Args:
-        inp: Entrada validada da busca: termo, filtros, ``paginas`` (1-based)
-            e ``auto_chunk``, que com ``paginas=None`` divide por data de
-            julgamento a busca que passa de ``MAX_RESULTS`` (ver
-            :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
-        request_fn: HTTP callable que faz retry + raise_for_status — em uso
-            normal e ``TJROScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), centralizando backoff para 429/5xx.
-        sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
-            normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        inp: Entrada validada, com as páginas e ``auto_chunk``.
+        request_fn: Função HTTP com retentativa e ``raise_for_status``.
+        sleep_time: Pausa, em segundos, entre páginas.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
 
     Raises:
-        BotChallengeBlockedError: O firewall do portal serviu a página
-            "Página Bloqueada" ou o desafio em JavaScript do F5
+        BotChallengeBlockedError: A "Página Bloqueada" ou o desafio do F5
             (``DesafioF5Error``) no lugar do JSON; sem nova tentativa.
-        PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
-            janela de data) não traz ``hits.total``, ou quando uma página
-            dentro do total vem sem a lista ``hits.hits``, sem decisão ou com
-            as decisões de outra.
+        PaginaInesperadaError: Primeira página (da busca ou da janela) sem
+            ``hits.total``, ou página dentro do total sem ``hits.hits``, vazia
+            ou repetida.
     """
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
         janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})

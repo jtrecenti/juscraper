@@ -13,6 +13,11 @@ Parte do guia de desenvolvimento. O índice das áreas está em `CONTRIBUTING.md
 - Contratos verificam colunas obrigatórias do DataFrame por subset e o payload enviado por matchers. Marcar testes que acessam rede com `integration`; registrar novos markers em `pyproject.toml`, pois `--strict-markers` está ativo.
 - Gate de AST (teste que lê `src/juscraper` pela árvore) usa os helpers de `tests/_ast_do_pacote.py`: as árvores vêm de `arvores_do_pacote()`, e os nós de um módulo, de `nos_da_arvore(arvore)` ou, com o escopo, de `nos_com_escopo(arvore)`, que caminham cada árvore uma vez por processo. `ast.walk` fica para subárvore (o corpo de um `except`, uma função). O nome solto ou de atributo (`OSError`, `download.ErroDeGravacaoError`) se lê por `nome_de`, `nomes_em` (os da subárvore) ou `nome_chamado` (o da função chamada), sem cópia local. Em 05/12/2026, os gates que caminhavam o pacote (~155 mil nós) de novo somavam 3,5 s; com o cache, 1,4 s.
 
+**Limites conhecidos da tabela do `cjsg`.** O #1168 juntou os cenários comuns do `cjsg` em `PORTAIS`, de `tests/test_cjsg_samples_contract.py`, e deixou dois pontos sem corrigir, porque a correção custa mais do que vale:
+
+- A tabela e `tests/test_sleep_time_configuravel.py` importam helpers privados (`_add_page`, `_add_post`, `_add_search` e outros `_add_*`) do `test_cjsg_contract.py` de cada tribunal. Mudar a assinatura de um deles quebra também a tabela, e não só o contrato do tribunal.
+- Os samples do `cjsg` do TJRJ têm o prefixo `xhr_` (`xhr_page_01.json`), e não os nomes comuns da tabela (`results_normal_page_01.json`). Por isso a linha do TJRJ passa pelo adaptador `_pagina_tjrj`. Renomear os samples mexeria no script de captura e em outros testes que os leem.
+
 `uv run pytest` exclui integração por padrão. Para executar todas as camadas, inclusive rede, usar `uv run pytest -m ""`.
 
 Para achar processo do PJe que sirva de sample, tentar o DataJud uma vez só. Se ele recusar, gerar CNJs vizinhos de um processo conhecido (mesma vara e ano, dígito verificador `98 - int(f"{seq:07d}{ano}{j}{tr}{orig}00") % 97`) e consultar direto no PJe com o `_fetch_one` do raspador (`TJPEConsultaPublicaScraper`, por exemplo), em 3 ou 4 threads com uma sessão cada, parando no primeiro que atende. Em série, cada processo leva cerca de 5 s; em 26/11/2026, 250 processos levaram cerca de 5 minutos em paralelo.
@@ -70,6 +75,23 @@ Por fim, o helper confere que o extrator não acha mais nenhum nome real no resu
 - **Agente público.** Juiz, relator, revisor e encarregado do STM aparecem com o nome verdadeiro, por decisão (ver **O que se troca e o que fica**).
 - **Sem regravação ao vivo.** Em 16/12/2026, os samples existentes foram pseudonimizados offline com o mesmo helper, os de jurisprudência inclusive. A próxima captura de cada um já passa pelo `dump`.
 
+## Estado-alvo dos testes e definição de pronto
+
+Para o teste não voltar a ser copiado, cada coisa mora num lugar só:
+
+1. **Teste de código de família mora na família.** O que testa `src/juscraper/courts/_esaj/`, `_trf/` e as demais famílias (parse, download, ordem da listagem) fica em `tests/_esaj/`, `tests/_trf/` etc., com sample de um tribunal da família carregado pela sigla; não em `tests/<sigla>/`. Em `tests/<sigla>/` ficam o contrato do tribunal e o código que só ele tem (o `cposg` do TJSP). Quem roda a pasta da família roda todo o parser dela. O caminho antigo de reexportação (`juscraper.courts.tjsp.cpopg_parse`) tem um teste só, no diretório do tribunal.
+2. **Constante, credencial e registro comuns a mais de um arquivo moram em `tests/<sigla>/_<nome>.py`** (`tests/trf5/_cpopg.py`: CNJs, URLs, `_registrar_ate_o_detalhe`; `tests/stm/_cjsg.py`: `add_page`; `tests/jusbr/_raspador.py`: raspador autenticado). Arquivo de teste não importa de outro arquivo de teste (`from tests.x.test_y import ...`), para não ficar preso à ordem de coleta nem quebrar quando o outro muda.
+3. **Credencial falsa nasce uma vez.** O token JWT de teste vem de `tests/_helpers.py::jwt_de_teste`; o do PDPJ está em `tests/pdpj/_raspador.py` (`FAKE_TOKEN`) e os demais testes o importam dali.
+4. **Helper vai para `tests/_helpers.py` quando serve a mais de um diretório de `tests/`**; se só um tribunal ou família usa, fica no módulo auxiliar dele.
+5. **Trocar trecho de sample real usa `tests/_helpers.py::trocar(texto, antes, depois, vezes=1)`.** Ele reprova se `antes` não aparece exatamente `vezes` vezes (`trocar_todas` vale para o trecho que se repete na página: uma ou mais ocorrências, todas trocadas). Assim o teste de borda não passa sem tocar no sample.
+6. **Nenhum bloco de 10 linhas ou mais repetido entre arquivos do mesmo subdiretório de `tests/`.** Confere: `tests/test_duplicacao_entre_testes.py`, que roda o detector do pylint (o do `symilar`, sem importações e sem docstrings) em cada diretório; custa cerca de 15 s de CPU na suíte (o `xdist` divide por subdiretório). Arquivo que não vale extrair entra em `EXCECOES` desse teste, com o motivo; `test_excecoes_ainda_valem` tira da lista a que já não divide bloco. Para ver os blocos de 4 a 9 linhas: `uvx --from pylint symilar -d 4 --ignore-imports --ignore-docstrings tests/<dir>/*.py`.
+
+**Limites conhecidos.**
+
+- O gate só vê repetição dentro do mesmo subdiretório e a partir de 10 linhas; a raiz de `tests/` (gates e testes transversais, ~90 arquivos) fica de fora, porque o detector é quadrático no número de arquivos (~14 s só para ela). Sobram blocos de 4 a 9 linhas (cabeçalhos de `responses.add`, `pytestmark`, montagem de raspador), onde o helper custaria mais linhas que a cópia.
+- `tests/tjsp/test_cjpg*.py` e `tests/tjba/` ficaram de fora do fechamento por terem PR e sessão abertos (#1095, #1116); a matriz `tests/_pontos_de_falha_*.py` só trocou o import do token e dos processos do PDPJ.
+- Teste que importa de outro arquivo de teste ainda existe (`tests/falcao/`, `tests/tjpe/`, `tests/tjmt/`, `tests/tjsp/test_cpopg_*`); a regra 2 vale para os novos e para o que se mexer.
+
 ## Pirâmide de testes
 
 | Camada | Sufixo do arquivo | Marker | Quando construir |
@@ -84,6 +106,7 @@ Por fim, o helper confere que o extrator não acha mais nenhum nome real no resu
 - **`responses`** (getsentry) — padrao para mockar `requests.Session` em testes de contrato. Usar `@responses.activate` ou context manager. Validar payload enviado com matchers (`urlencoded_params_matcher`, `json_params_matcher`).
 - **`pytest-mock`** — para mockar `time.sleep`, file I/O, `datetime` etc. via fixture `mocker`. Em testes novos, prefira `mocker.patch(...)` em vez de `from unittest.mock import patch`.
 - **Espera de verdade.** O teste offline que pede `time.sleep` de 5 s ou mais falha na hora (`tests/conftest.py::_sem_espera_longa`): as pausas do código, como as de `tentativas_no_zero` do cjpg (10 a 90 s), passariam no `timeout` de 300 s e deixariam a suíte lenta sem erro. Troque a espera por `mocker.patch("time.sleep")` ou `relogio_do_intervalo(mocker)`.
+- **TMP do sistema.** O TMP é o do `tempfile` e o das variáveis `TMPDIR`, `TEMP` e `TMP`, que os subprocessos herdam. Na suíte, ele nunca é o TMP do sistema. Dentro de um teste, é uma pasta vazia dele, criada pelo fixture `autouse` `raiz_temporaria` de `tests/conftest.py`. O teste que confere o que o raspador grava no TMP pede essa pasta pelo nome; é o caso do eSAJ e do Falcão sem `download_path` e do `download_path` criado sob demanda. Nos fixtures de módulo, de classe e de sessão, como o `brutos` de classe da integração, o TMP é a pasta `_tmp_da_sessao` do worker. No resto da rodada (coleta, hooks, controlador do xdist), é a pasta `tmp_do_sistema` da base do pytest. Se ela não acabar vazia, a suíte reprova e lista o que sobrou em "sobras no TMP do sistema"; o caso típico é código no nível do módulo de teste que grava no TMP. Em 19/12/2026, antes disso, cada rodada da suíte deixava 14 pastas no TMP do sistema (11 `tmp*` do eSAJ e do TJSP e 3 `falcao_*`). O teste é `tests/test_tmp_do_sistema.py`.
 - **`pytest-recording`** (vcr.py): para fluxos com estado (ViewState, JWT, sessão crypto). Adotar caso a caso e medir o peso agregado antes de generalizar; limite indicativo de 20 MB de cassetes no repositório.
 - **`unittest.mock`** — continua disponivel para o que o `responses` e o `mocker` não cobrem.
 

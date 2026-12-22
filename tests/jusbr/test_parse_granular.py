@@ -2,8 +2,7 @@
 import logging
 
 from juscraper.aggregators.jusbr.parse import parse_process_details_response, parse_process_list_response
-
-CNJ = "00000000000000000000"
+from tests.jusbr._raspador import CNJ_1 as CNJ
 
 
 def test_lista_devolve_o_content():

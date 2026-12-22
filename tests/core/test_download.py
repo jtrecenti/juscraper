@@ -11,24 +11,32 @@ import functools
 import pickle
 from pathlib import Path
 from typing import TypeGuard
+from unittest.mock import Mock
 
 import pytest
+import requests
 
 from juscraper.core.download import (
     INICIO_DO_PDF,
+    MARCA_DO_CAS,
+    MARCA_DO_RECAPTCHA,
+    PAGINAS_NO_LUGAR_DO_PDF,
     RespostaSemPdfError,
     baixar_pdf,
     gravar_arquivo,
     gravar_textos,
+    mensagem_sem_pdf,
     pdf_ja_baixado,
     tem_cabecalho_pdf,
     temporario,
 )
+from juscraper.core.exceptions import TRECHO_DO_CORPO
 from juscraper.core.failures import MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_PDF, EntradaInvalidaError
 from juscraper.courts._esaj import acordao as esaj_acordao
 from juscraper.courts._esaj import pasta as esaj_pasta
 from juscraper.courts._pje_api import download as pje_api
 from juscraper.courts.stm import inteiro_teor as stm
+from juscraper.courts.trf3.download import APLICACAO_1G
 from juscraper.courts.tse import download as tse
 from tests._ast_do_pacote import (
     argumento_nomeado,
@@ -51,6 +59,7 @@ PDFS_REAIS = [
 RESPOSTAS_SEM_PDF = [
     ("tjac", "acordao/getarquivo_recaptcha.html"),
     ("tjsp", "acordao/getarquivo_sem_caschecked.html"),
+    ("tjms", "acordao/getarquivo_sem_caschecked.html"),
     ("stm", "inteiro_teor/documento_nao_encontrado.html"),
     ("tse", "inteiro_teor/codigo_inexistente.txt"),
     ("tse", "inteiro_teor/excesso_requisicoes.txt"),
@@ -73,6 +82,69 @@ def test_pdf_real_dentro_do_envelope_do_tse_tem_o_cabecalho():
 @pytest.mark.parametrize(("sigla", "sample"), RESPOSTAS_SEM_PDF)
 def test_resposta_real_sem_pdf_nao_tem_o_cabecalho(sigla, sample):
     assert not tem_cabecalho_pdf(load_sample_bytes(sigla, sample))
+
+
+# As respostas reais de cada página de :data:`PAGINAS_NO_LUGAR_DO_PDF`, pela marca.
+PAGINAS_CONHECIDAS = [
+    (("tjsp", "acordao/getarquivo_sem_caschecked.html"), MARCA_DO_CAS),
+    (("tjms", "acordao/getarquivo_sem_caschecked.html"), MARCA_DO_CAS),
+    (("tjac", "acordao/getarquivo_recaptcha.html"), MARCA_DO_RECAPTCHA),
+]
+
+
+def _resposta(corpo: bytes, tipo: str = "text/html;charset=UTF-8") -> requests.Response:
+    return Mock(spec=requests.Response, content=corpo, headers={"Content-Type": tipo})
+
+
+@pytest.mark.parametrize(
+    ("sample", "marca"), PAGINAS_CONHECIDAS, ids=["/".join(sample) for sample, _ in PAGINAS_CONHECIDAS]
+)
+def test_mensagem_sem_pdf_diz_o_que_a_pagina_real_e(sample, marca):
+    """A página do CAS não tem ``<title>`` e a do reCAPTCHA tem o título da busca: só a marca diz o que são."""
+    assert mensagem_sem_pdf("getArquivo.do", _resposta(load_sample_bytes(*sample))) == (
+        f"getArquivo.do respondeu 'text/html;charset=UTF-8' sem PDF: {PAGINAS_NO_LUGAR_DO_PDF[marca]}; "
+        "nada foi gravado."
+    )
+
+
+def test_marca_de_pagina_conhecida_so_aparece_nela_entre_os_samples():
+    """A marca está nas respostas reais da página e em nenhum outro sample (cabeçalho comum, página de processo).
+
+    ``sajcas/verificarLogin.js``, que a página do CAS carrega, está no cabeçalho de
+    toda página do eSAJ e não serve de marca.
+    """
+    raiz = Path(__file__).parents[1]
+    achadas: set[tuple[tuple[str, str], bytes]] = set()
+    for caminho in raiz.glob("*/samples/**/*"):
+        if caminho.is_file():
+            corpo = caminho.read_bytes()
+            sigla, sample = caminho.relative_to(raiz).as_posix().split("/samples/", 1)
+            achadas |= {((sigla, sample), marca) for marca in PAGINAS_NO_LUGAR_DO_PDF if marca in corpo}
+
+    assert achadas == set(PAGINAS_CONHECIDAS)
+    assert {marca for _, marca in PAGINAS_CONHECIDAS} == set(PAGINAS_NO_LUGAR_DO_PDF)
+
+
+@pytest.mark.parametrize(
+    ("corpo", "descricao"),
+    [
+        (b"<!-- Nodo 5 -->\n\n\n<html>\n<head>\n<meta charset=x>", "<html> <head> <meta charset=x>"),
+        (b"<!-- a -->  <!-- b -->\n<html><body>Erro</body></html>", "<html><body>Erro</body></html>"),
+        (b"<!-- Nodo 1 --><html><title>\n Arquivo  n\xc3\xa3o localizado </title>", "Arquivo não localizado"),
+        (b"<title>Processo Judicial Eletr&ocirc;nico</title>", "Processo Judicial Eletrônico"),
+        (
+            b"<html><title> </title><body>Arquivo removido</body></html>",
+            "<html><title> </title><body>Arquivo removido</body></html>",
+        ),
+        (b"Documento n\xe3o encontrado", "Documento não encontrado"),
+        (b"x" * 500, "x" * TRECHO_DO_CORPO),
+    ],
+    ids=["comentario-sem-titulo", "dois-comentarios", "titulo", "entidade", "titulo-vazio", "latin1", "corte"],
+)
+def test_mensagem_sem_pdf_da_pagina_desconhecida_pula_os_comentarios_iniciais(corpo, descricao):
+    assert mensagem_sem_pdf("getPDF.do", _resposta(corpo)) == (
+        f"getPDF.do respondeu 'text/html;charset=UTF-8' sem PDF ({descricao!r}); nada foi gravado."
+    )
 
 
 @pytest.mark.parametrize("corpo", [b"", b"%PDF", b"%PD", b" %PDF-1.4", b"%pdf-1.4"])
@@ -362,13 +434,29 @@ def test_entrada_invalida_de_cada_raspador_tem_a_base_comum_e_o_mesmo_motivo(err
     assert pelo_nome_antigo.value.motivo == MOTIVO_ENTRADA_INVALIDA
 
 
-def test_tse_e_stm_levantam_a_base_comum_na_resposta_real_sem_pdf(mocker):
-    resposta = mocker.Mock(content=load_sample_bytes("stm", "inteiro_teor/documento_nao_encontrado.html"), headers={})
-    with pytest.raises(RespostaSemPdfError, match="Documento n"):
+def test_tse_e_stm_levantam_a_base_comum_na_resposta_real_sem_pdf():
+    resposta = _resposta(load_sample_bytes("stm", "inteiro_teor/documento_nao_encontrado.html"))
+    with pytest.raises(RespostaSemPdfError, match="Documento não encontrado"):
         stm.pdf_da_resposta(resposta, "https://eproc2g.stm.jus.br/x")
-    resposta.content = load_sample_bytes("tse", "inteiro_teor/codigo_inexistente.txt")
     with pytest.raises(RespostaSemPdfError):
-        tse.pdf_da_resposta(resposta, "1")
+        tse.pdf_da_resposta(_resposta(load_sample_bytes("tse", "inteiro_teor/codigo_inexistente.txt")), "1")
+
+
+@pytest.mark.parametrize(
+    "rota",
+    [
+        lambda r: esaj_pasta.conteudo_pdf(r, "getPDF.do", functools.partial(esaj_pasta.DocumentoNaoPdfError, "1")),
+        lambda r: stm.pdf_da_resposta(r, "https://eproc2g.stm.jus.br/x"),
+        lambda r: tse.pdf_da_resposta(r, "1"),
+        lambda r: pje_api.baixar_documento(lambda *_, **__: r, APLICACAO_1G, "123", "456"),
+    ],
+    ids=["esaj", "stm", "tse", "pje_api"],
+)
+def test_toda_rota_de_pdf_diz_o_que_a_pagina_conhecida_e(rota):
+    """O diagnóstico de :data:`PAGINAS_NO_LUGAR_DO_PDF` vale para toda resposta sem PDF, não só a do eSAJ."""
+    with pytest.raises(RespostaSemPdfError) as erro:
+        rota(_resposta(load_sample_bytes("tjac", "acordao/getarquivo_recaptcha.html")))
+    assert PAGINAS_NO_LUGAR_DO_PDF[MARCA_DO_RECAPTCHA] in str(erro.value)
 
 
 def test_nenhum_raspador_confere_o_pdf_por_conta_propria():

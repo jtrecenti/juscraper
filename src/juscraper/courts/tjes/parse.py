@@ -1,9 +1,10 @@
-"""Parse raw results from the TJES jurisprudence search."""
+"""Lê as respostas da pesquisa de jurisprudência do TJES."""
 from typing import Final
 
 import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns, normalizar_colunas_texto
+from juscraper.utils.cnj import CNJ_FORMATADO_RE, format_cnj
 
 DEFAULT_CORE: Final = "pje2g"
 CJPG_CORE: Final = "pje1g"
@@ -29,8 +30,9 @@ _MAIN_FIELDS = [
     "dt_juntada",
 ]
 
-# Ordem das colunas: as principais primeiro, com as datas dos cores legados.
-_ORDEM_COLUNAS = [*_MAIN_FIELDS, "data_julgamento", "data_publicacao"]
+# Ordem das colunas: as principais primeiro, com o número antigo (logo depois de ``processo``,
+# o primeiro de ``_MAIN_FIELDS``) e as datas dos cores legados.
+_ORDEM_COLUNAS = ["processo", "numero_antigo", *_MAIN_FIELDS[1:], "data_julgamento", "data_publicacao"]
 
 _EXTRA_FIELDS = [
     "id",
@@ -50,11 +52,43 @@ _EXTRA_FIELDS = [
 ]
 
 
+# Colunas de nome: o índice guarda parte dos nomes com espaço no começo ou no
+# fim ("TERCEIRA CÂMARA CÍVEL ", " INCIDENTE DE SUSPEIÇÃO CÍVEL"), e o mesmo nome
+# aparece nas duas grafias. Saem aparadas, cada item no caso da lista; os textos
+# longos têm a normalização própria, e os ``id_*`` não são texto.
+_COLUNAS_DE_NOME = frozenset(
+    {
+        "relator",
+        "orgao_julgador",
+        "classe",
+        "classe_judicial_sigla",
+        "assunto",
+        "lista_assunto",
+        "jurisdicao",
+        "comarca",
+        "competencia",
+        "localizacao",
+        "cargo_julgador",
+    }
+)
+
+
+def _aparado(valor: object) -> object:
+    """O nome sem espaço nas pontas; na lista, cada item; o que não é texto segue como veio."""
+    if isinstance(valor, str):
+        return valor.strip()
+    if isinstance(valor, list):
+        return [item.strip() if isinstance(item, str) else item for item in valor]
+    return valor
+
+
 def _normalizar_documento(documento: dict, campos: dict[str, str]) -> dict:
-    """Seleciona campos e junta listas na ordem recebida, mantendo escalares."""
+    """Seleciona campos, apara os nomes e junta listas na ordem recebida, mantendo escalares."""
     linha = {}
     for campo, coluna in campos.items():
         valor = documento.get(campo)
+        if coluna in _COLUNAS_DE_NOME:
+            valor = _aparado(valor)
         if isinstance(valor, list):
             valor = "; ".join(str(item) for item in valor) if valor else None
         linha[coluna] = valor
@@ -92,35 +126,87 @@ _CAMPOS_POR_CORE = {
 }
 
 
+# Segmento ``J.TR`` do CNJ do TJES (Justiça Estadual, tribunal 08).
+_SEGMENTO_TJES: Final = "808"
+
+
+def _digito_verificador_confere(cnj: str) -> bool:
+    """Diz se o CNJ de 20 dígitos tem o dígito verificador certo (módulo 97, Resolução CNJ 65/2008)."""
+    return 98 - int(cnj[:7] + cnj[9:] + "00") % 97 == int(cnj[7:9])
+
+
+def _cnj_sem_zeros_a_esquerda(numero: object) -> object:
+    """Formata o CNJ que a base da Turma Recursal manda sem os zeros à esquerda.
+
+    ``145275020158080545`` sai ``0014527-50.2015.8.08.0545``. Completar com
+    zeros só vale quando o número completado é do TJES (``J.TR`` ``8.08``) e o
+    dígito verificador confere: o número antigo dos Juizados (``17320118831275``)
+    completado passa no dígito, mas cai no ``J.TR`` ``8.83``. Fora disso, e no
+    número com o dígito errado na própria fonte, o valor segue como veio.
+    """
+    if not isinstance(numero, str) or not (numero.isascii() and numero.isdigit()) or len(numero) > 20:
+        return numero
+    completo = numero.zfill(20)
+    if completo[13:16] != _SEGMENTO_TJES or not _digito_verificador_confere(completo):
+        return numero
+    return format_cnj(completo)
+
+
+def _processo_do_legado(numero: object) -> dict[str, object]:
+    """Separa o CNJ dos outros números que o ``legado`` junta com ``" | "``.
+
+    ``"024.08.040308-2 | 0040308-32.2008.8.08.0024"`` dá ``processo``
+    ``"0040308-32.2008.8.08.0024"`` e ``numero_antigo`` ``"024.08.040308-2"``.
+    O primeiro número no formato CNJ vai para ``processo``; os demais, como
+    vieram e na ordem da fonte, para ``numero_antigo`` (o número anterior ao
+    CNJ e, em parte das decisões, outro número do processo, como o do
+    inquérito ou o de origem). Sem CNJ, ``processo`` fica como veio.
+    """
+    partes = [parte.strip() for parte in numero.split("|")] if isinstance(numero, str) else []
+    cnj = next((parte for parte in partes if CNJ_FORMATADO_RE.fullmatch(parte)), None)
+    if cnj is None:
+        return {"processo": numero, "numero_antigo": None}
+    partes.remove(cnj)
+    return {"processo": cnj, "numero_antigo": " | ".join(partes) or None}
+
+
+def _colunas_do_core(core: str) -> dict[str, None]:
+    """As colunas das páginas do ``core``, sem ordem: as dos campos e, no ``legado``, ``numero_antigo``."""
+    colunas = dict.fromkeys(_campos_do_core(core).values())
+    if core == "legado":
+        colunas["numero_antigo"] = None
+    return colunas
+
+
 def _campos_do_core(core: str) -> dict[str, str]:
     """Campo de origem -> coluna canônica nas páginas do ``core``."""
     return _CAMPOS_POR_CORE.get(core, _CAMPOS_PADRAO)
 
 
 def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) -> pd.DataFrame:
-    """Extrai os dados estruturados dos resultados brutos da pesquisa do TJES.
+    """Uma linha por decisão das respostas de ``cjsg_download``, com as colunas do core de cada página.
 
-    Args:
-        resultados_brutos: Lista das respostas JSON brutas de ``cjsg_download``.
-        core_sem_pagina: Core cujas colunas a lista sem nenhuma página traz.
-
-    Returns:
-        Uma linha por decisão. Nos cores ``legado`` e ``turma_recursal_legado``,
-            as colunas canônicas vêm dos campos próprios do core (ver
-            ``_CAMPOS_POR_CORE``), e a data é ``data_julgamento`` (mais
-            ``data_publicacao`` no ``legado``), em vez de ``dt_juntada``. A
-            busca sem resultado traz as colunas do core consultado.
+    Nos cores legados, as colunas canônicas vêm dos campos do core
+    (:data:`_CAMPOS_POR_CORE`). Sem página, saem as colunas de ``core_sem_pagina``.
+    No ``turma_recursal_legado``, ``processo`` passa por :func:`_cnj_sem_zeros_a_esquerda`;
+    no ``legado``, por :func:`_processo_do_legado`, que dá também ``numero_antigo``.
     """
     linhas: list[dict] = []
     # As colunas saem dos campos do core de cada página, e não das linhas, para
     # a busca vazia também as trazer; sem página, valem as de ``core_sem_pagina``.
     colunas: dict[str, None] = {}
     for pagina in resultados_brutos:
-        campos = _campos_do_core(pagina.get("core_used"))
-        colunas |= dict.fromkeys(campos.values())
-        documentos = pagina.get("docs", [])
-        linhas.extend(_normalizar_documento(documento, campos) for documento in documentos)
-    colunas = colunas or dict.fromkeys(_campos_do_core(core_sem_pagina).values())
+        core = pagina.get("core_used")
+        campos = _campos_do_core(core)
+        colunas |= _colunas_do_core(core)
+        for documento in pagina.get("docs", []):
+            linha = _normalizar_documento(documento, campos)
+            if core == "turma_recursal_legado":
+                linha["processo"] = _cnj_sem_zeros_a_esquerda(linha["processo"])
+            elif core == "legado":
+                linha |= _processo_do_legado(linha["processo"])
+            linhas.append(linha)
+    colunas = colunas or _colunas_do_core(core_sem_pagina)
 
     principais = [coluna for coluna in _ORDEM_COLUNAS if coluna in colunas]
     extras = [coluna for coluna in colunas if coluna not in _ORDEM_COLUNAS]
@@ -132,12 +218,5 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
 
 
 def cjpg_parse(resultados_brutos: list) -> pd.DataFrame:
-    """Como :func:`cjsg_parse`, com as colunas do ``pje1g`` na lista sem página.
-
-    Args:
-        resultados_brutos: Lista das respostas JSON brutas de ``cjpg_download``.
-
-    Returns:
-        Uma linha por sentença, com ``comarca`` e ``id_comarca``.
-    """
+    """Como :func:`cjsg_parse`, com as colunas do ``pje1g`` na lista sem página."""
     return cjsg_parse(resultados_brutos, core_sem_pagina=CJPG_CORE)

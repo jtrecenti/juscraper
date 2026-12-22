@@ -32,7 +32,7 @@ from juscraper.core.exceptions import (
 )
 from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RequestPolicy
-from tests._helpers import load_sample, timeout_enviado, urls_enviadas
+from tests._helpers import avisos_de_falha, load_sample, timeout_enviado, urls_enviadas
 from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, PROC, _mk_scraper
 
 
@@ -295,6 +295,43 @@ def test_401_interrompe_com_as_falhas_anteriores_na_nota(metodo):
     notas = " ".join(notas_do_erro(erro.value))
     assert "Antes do 401, 1 consulta(s) de processo falharam" in notas
     assert f"processo {OUTRO}: nao_encontrado" in notas
+
+
+@pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
+@responses.activate
+def test_aviso_do_bloqueio_tem_o_processo_que_o_encerramento_deixou_sem_pedido(metodo):
+    """O aviso sai das linhas: antes, sem ``retomada``, saía da lista montada na consulta, sem o processo pulado."""
+    sufixo, _sample = METODOS_DE_LISTA[metodo]
+    _mock(f"/processos/{OUTRO}{sufixo}", body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{OUTRO}"))
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        getattr(_mk_scraper(), metodo)([OUTRO, PROC, None])
+
+    texto = " ".join(avisos_de_falha(avisos))
+    assert "3 consulta(s) de processo falharam" in texto
+    assert f"processo {PROC}: bloqueio_anti_bot" in texto
+    assert "processo (vazio): entrada_invalida" in texto
+
+
+@pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
+@responses.activate
+def test_401_leva_na_nota_o_numero_que_o_laco_recusou_antes(metodo):
+    """O número recusado pelo laço comum entra na nota no lugar dele; o de depois, não.
+
+    A conferência saiu da consulta para o ``valido=`` do laço, que chama o
+    ``sem_consulta`` na ordem da entrada: é ele que anota o recusado na
+    lista; sem isso, a nota perderia os números inválidos de antes do 401.
+    """
+    sufixo, _sample = METODOS_DE_LISTA[metodo]
+    _mock(f"/processos/{PROC}{sufixo}", status=401)
+
+    with pytest.raises(requests.HTTPError) as erro:
+        getattr(_mk_scraper(), metodo)([None, "123", PROC, "456"])
+
+    notas = " ".join(notas_do_erro(erro.value))
+    assert "Antes do 401, 2 consulta(s) de processo falharam" in notas
+    assert "processo (vazio): entrada_invalida; processo 123: entrada_invalida" in notas
+    assert "456" not in notas
 
 
 @responses.activate
@@ -631,6 +668,49 @@ def test_texto_falho_com_binario_bom_guarda_o_motivo_do_texto():
     assert out.iloc[0]["texto"] is None
     assert out.iloc[0]["binario"] == b"%PDF"
     assert out.iloc[0]["motivo_falha"] == "http_403"
+
+
+@responses.activate
+def test_aviso_do_download_sem_retomada_tem_o_documento_que_o_bloqueio_deixou_sem_pedido():
+    """O documento do processo sem pedido entra no aviso, como no da pasta.
+
+    Antes, sem ``retomada``, o aviso saía só da lista montada nos pedidos, e
+    o processo seguinte ao bloqueio ficava de fora; a linha dele já trazia o motivo.
+    """
+    _mock(
+        f"/processos/{PROC}/documentos/doc-a/texto",
+        body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{PROC}/documentos/doc-a/texto"),
+    )
+    docs = pd.concat([_docs_df(), _docs_df().assign(processo=OUTRO, numero_processo=OUTRO, id_documento="doc-b")])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        out = _mk_scraper().download_documents(docs)
+
+    assert out["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot"]
+    texto = " ".join(avisos_de_falha(avisos))
+    assert "2 download(s) de documento falharam" in texto
+    assert "doc-a, texto: bloqueio_anti_bot" in texto  # o detalhe do pedido que falhou continua
+    assert f"processo {OUTRO}, documento doc-b: bloqueio_anti_bot" in texto
+
+
+@responses.activate
+def test_documento_sem_arquivo_deixado_sem_pedido_sai_sem_motivo_e_fora_do_aviso():
+    """Como no processo consultado, o documento sem arquivo, que não seria pedido, não leva o motivo do bloqueio."""
+    _mock(
+        f"/processos/{PROC}/documentos/doc-a/texto",
+        body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{PROC}/documentos/doc-a/texto"),
+    )
+    outro = _docs_df().assign(processo=OUTRO, numero_processo=OUTRO, arquivo_id="arq-b")
+    outro = pd.concat([outro.assign(id_documento="doc-b"), outro.assign(id_documento="doc-c", arquivo_id=None)])
+    docs = pd.concat([_docs_df().assign(arquivo_id="arq-a"), outro])
+
+    with pytest.warns(UserWarning, match="bloqueio_anti_bot") as avisos:
+        out = _mk_scraper().download_documents(docs)
+
+    assert out["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot", None]
+    texto = " ".join(avisos_de_falha(avisos))
+    assert f"processo {OUTRO}, documento doc-b: bloqueio_anti_bot" in texto
+    assert "doc-c" not in texto
 
 
 @responses.activate

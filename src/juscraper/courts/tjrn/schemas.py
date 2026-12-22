@@ -1,9 +1,9 @@
-"""Pydantic schemas for TJRN scraper endpoints."""
+"""Schemas do ``cjsg`` do TJRN."""
 from __future__ import annotations
 
 from typing import ClassVar, Literal
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from ...schemas import (
     BuscarEm,
@@ -37,43 +37,46 @@ _PALAVRAS_IGNORADAS = frozenset({
 
 
 class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
-    """Accepted input for TJRN ``cjsg`` / ``cjsg_download``.
+    """Filtros de :meth:`TJRNScraper.cjsg`."""
 
-    Wired em :meth:`juscraper.courts.tjrn.client.TJRNScraper.cjsg_download`
-    desde o #183 — kwargs desconhecidos viram :class:`TypeError` em ambos
-    ``cjsg`` e ``cjsg_download``. ``cjsg`` e wrapper trivial
-    (``download → parse``).
-
-    Endpoint REST JSON (Elasticsearch). ``data_publicacao_*`` nao e
-    suportado pelo backend e fica fora do schema. Filtro de data
-    de julgamento herdado de :class:`DataJulgamentoMixin`.
-
-    ``BACKEND_DATE_FORMAT`` (``DD-MM-YYYY``, com hifens) e o formato que o
-    portal espera em ``dt_inicio``/``dt_fim``: o backend ignora datas com
-    barras ou em ISO e devolve resultados sem filtro.
-    """
-
+    # O backend ignora datas com barras ou em ISO e devolve a busca sem filtro.
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d-%m-%Y"
 
-    numero_processo: str | None = None
-    classe: str | None = None
-    orgao_julgador: str | None = None
-    relator: str | None = None
-    colegiado: str | None = None
+    numero_processo: str | None = Field(default=None, description="Número CNJ do processo.")
+    classe: str | None = Field(default=None, description="Nome como o portal o mostra, como ``APELAÇÃO CÍVEL``.")
+    orgao_julgador: str | None = Field(
+        default=None, description="Nome como o portal o mostra, como ``Gabinete 2 da 3ª Turma Recursal``."
+    )
+    relator: str | None = Field(
+        default=None, description="Nome como o portal o mostra, como ``PAULO LUCIANO MAIA MARQUES``."
+    )
+    colegiado: str | None = Field(
+        default=None, description="Nome como o portal o mostra, como ``Primeira Câmara Cível``."
+    )
     # Valores do seletor "Sistema" do portal (``field-sistema.js``). O backend
     # diferencia maiusculas: "pje" ou outro valor da 0 resultados sem aviso.
-    sistema: Sistema | None = None
+    sistema: Sistema | None = Field(default=None, description="Vazio busca todos.")
     # Valores do seletor "Decisoes" do portal (``field-decisao.js``), que o backend
-    # compara com ``tipo_teor``: "Decisão" sao as monocraticas, "Acórdão" as
-    # colegiadas e "Sentença" as de 1o grau. Vazio (ou ``None``) busca todas.
-    decisoes: Decisoes | None = None
-    # Valores do seletor "Jurisdicoes" do portal (``field-jurisdicao.js``): "TJ"
-    # (Tribunal de Justica) e "TR" (Turmas Recursais e TUJ). Vazio (ou ``None``)
-    # busca todas. Os nomes por extenso fazem o portal responder 502/503.
-    jurisdicoes: Jurisdicoes | None = None
+    # compara com ``tipo_teor``.
+    decisoes: Decisoes | None = Field(
+        default=None,
+        description="``Decisão`` são as monocráticas, dos dois graus; ``Acórdão``, as colegiadas, do 2º; "
+        "``Sentença``, as do 1º. Vazio busca todas.",
+    )
+    # Valores do seletor "Jurisdicoes" do portal (``field-jurisdicao.js``). Os
+    # nomes por extenso fazem o portal responder 502/503.
+    jurisdicoes: Jurisdicoes | None = Field(
+        default=None,
+        description="``TJ`` (órgãos do Tribunal) ou ``TR`` (Turmas Recursais e de Uniformização), só do 2º grau. "
+        "Vazio busca todas.",
+    )
     # Valores dos radios ``radioGrau`` do portal. Outro valor da 0 resultados.
-    grau: Grau | None = None
-    buscar_em: BuscarEm = "ementa"
+    grau: Grau | None = Field(default=None, description="Vazio busca os dois.")
+    buscar_em: BuscarEm = Field(
+        default="ementa",
+        description="``inteiro_teor`` busca no texto integral, que acórdãos, monocráticas e sentenças têm; "
+        "no portal, só os acórdãos têm ementa.",
+    )
 
     @field_validator("classe", "orgao_julgador", "relator", "colegiado")
     @classmethod
@@ -143,15 +146,7 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
 
 
 class OutputCJSGTJRN(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJRNScraper.cjsg`.
-
-    Reflete ``tjrn.parse.cjsg_parse_manager`` apos renomeacao canonica
-    (``classe_judicial`` -> ``classe``). ``data_publicacao`` vem de
-    ``dt_publicacao`` do backend Elasticsearch, convertida para ``date``.
-    ``relator`` vem de ``magistrado`` (na sentenca, o juiz de 1o grau) e
-    ``tipo_decisao`` de ``tipo_teor``: ``"Acórdão"``, ``"Decisão"``
-    (monocratica) ou ``"Sentença"``.
-    """
+    """Colunas de :meth:`TJRNScraper.cjsg`."""
 
     classe: str | None = None
     colegiado: str | None = None

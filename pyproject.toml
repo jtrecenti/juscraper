@@ -143,6 +143,9 @@ include = [
     "/LICENSE",
     "/CHANGELOG.md",
     "/CONTRIBUTING.md",
+    # Os links do indice "Antes de mexer em" do CONTRIBUTING.md apontam para estes documentos.
+    # Nao ha "/docs" em exclude: o exclude vence o include e tiraria docs/_dev.
+    "/docs/_dev",
     "/CONDUCT.md",
     "/pyproject.toml",
 ]
@@ -160,7 +163,6 @@ exclude = [
     "/issues",
     "/scripts",
     "/tests",
-    "/docs",
     "/uv.lock",
     "/AGENTS.md",
     "/PUBLISHING.md",
@@ -265,8 +267,9 @@ extend-exclude = ["tests/*/samples", "*.ipynb"]
 force-exclude = true
 
 [tool.ruff.lint]
-# Preview só para as regras de espaço do pycodestyle, pelo código exato no select
-# (docs/_dev/lint-e-tipos.md > Gate de tipos, item 3).
+# Preview só para as regras de espaço do pycodestyle e o ISC004, pelo código
+# exato no select (docs/_dev/lint-e-tipos.md > Gate de tipos, item 3, e
+# Concatenação implícita de strings).
 preview = true
 explicit-preview-rules = true
 select = [
@@ -294,7 +297,10 @@ select = [
     "PTH",    # flake8-use-pathlib: os.path/open/glob -> pathlib
     "BLE", "TRY", "ARG", "ERA", "T20", "DTZ", "SLF", "S", "ANN", "D", "FBT", "PL", "PT",
     "PGH004", # `# noqa` sem codigo silenciaria todas as regras da linha
+    "ISC", "ISC004",  # concatenação implícita de strings (vírgula esquecida, #1173); ISC004 é preview
 ]
+# O --fix do pre-commit esconderia a vírgula esquecida (lint-e-tipos.md > Concatenação implícita de strings).
+unfixable = ["ISC"]
 ignore = [
     # Caracteres "ambiguos" em texto pt-BR sao legitimos. Docstrings e
     # comentarios usam EN DASH (travessao) e afins de proposito; nao

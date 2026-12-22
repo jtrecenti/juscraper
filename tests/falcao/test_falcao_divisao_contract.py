@@ -85,6 +85,17 @@ def _registrar(totais: dict[tuple[str | None, str | None], int], data_fora: str 
     return responder
 
 
+def _registrar_dia_que_falha_na_pagina_2(dia: str) -> None:
+    """O dia ``dia`` no teto, com 404 na página 2 e as outras respondidas por :func:`_registrar`."""
+    responder = _registrar({(dia, dia): _TETO})
+    responses.reset()
+    responses.add_callback(
+        responses.GET,
+        SEARCH_URL,
+        callback=lambda request: (404, {}, "") if _consulta(str(request.url))["page"] == "1" else responder(request),
+    )
+
+
 def _metades() -> dict[tuple[str | None, str | None], int]:
     """A busca de 01 a 04/01/2024 no teto, e as duas metades com 10 documentos cada."""
     return {(_INICIO, _FIM): _TETO, ("2024-01-01", "2024-01-02"): 10, ("2024-01-03", "2024-01-04"): 10}
@@ -186,7 +197,7 @@ def test_janela_com_documento_de_fora_interrompe_a_coleta(falcao):
 
 
 @responses.activate
-def test_falha_depois_da_divisao_preserva_as_paginas_baixadas(falcao, temporarios):
+def test_falha_depois_da_divisao_preserva_as_paginas_baixadas(falcao, raiz_temporaria):
     # A janela mais antiga falha na primeira página: a mais recente já foi baixada.
     _registrar({k: v for k, v in _metades().items() if k != ("2024-01-01", "2024-01-02")})
 
@@ -197,12 +208,12 @@ def test_falha_depois_da_divisao_preserva_as_paginas_baixadas(falcao, temporario
 
     assert len(captura.value.resultado) == 10
     assert "Falta o intervalo de 2024-01-01 a 2024-01-02" in str(captura.value)
-    assert len(list(temporarios.rglob("*.json"))) == 2
+    assert len(list(raiz_temporaria.rglob("*.json"))) == 2
     assert any("preservadas" in nota for nota in captura.value.__notes__)
 
 
 @responses.activate
-def test_interrupcao_na_divisao_preserva_as_paginas_recebidas(falcao, temporarios):
+def test_interrupcao_na_divisao_preserva_as_paginas_recebidas(falcao, raiz_temporaria):
     """A cota gasta não se perde: cada página vai para o disco ao chegar, como no laço comum."""
     responder = _registrar(_metades())
     contagem = {"pedidas": 0}
@@ -221,7 +232,7 @@ def test_interrupcao_na_divisao_preserva_as_paginas_recebidas(falcao, temporario
         )
 
     # A página 1 da busca inteira e as duas da janela mais recente.
-    pasta, = {arquivo.parent for arquivo in temporarios.rglob("*.json")}
+    pasta, = {arquivo.parent for arquivo in raiz_temporaria.rglob("*.json")}
     assert len(list(pasta.glob("*.json"))) == 3
     assert any("preservadas" in nota for nota in captura.value.__notes__)
     assert len(falcao.listar_decisoes_parse(pasta)) == 15
@@ -286,20 +297,14 @@ def test_precedentes_nao_tem_data_juntada():
 
 
 @responses.activate
-def test_falha_no_dia_unico_acima_do_alcance_que_nao_se_divide_guarda_as_paginas_baixadas(falcao, temporarios):
+def test_falha_no_dia_unico_acima_do_alcance_que_nao_se_divide_guarda_as_paginas_baixadas(falcao, raiz_temporaria):
     """O dia só acima do alcance não se divide: a falha segue a regra do laço comum, e antes subia crua.
 
     É o único caso em que a divisão do Falcao não divide a busca: ela só
     começa acima do alcance, e a busca de mais de um dia é partida.
     """
     dia = "2024-01-03"
-    responder = _registrar({(dia, dia): _TETO})
-
-    def falhar_na_segunda(request):
-        return (404, {}, "") if _consulta(request.url)["page"] == "1" else responder(request)
-
-    responses.reset()
-    responses.add_callback(responses.GET, SEARCH_URL, callback=falhar_na_segunda)
+    _registrar_dia_que_falha_na_pagina_2(dia)
     with (
         pytest.warns(UserWarning, match=f"em 1 dia, os resultados passam .*{dia} \\(pelo menos 20\\)"),
         pytest.raises(ColetaParcialError, match=r"^Falcao: a página 2 falhou") as captura,
@@ -308,4 +313,4 @@ def test_falha_no_dia_unico_acima_do_alcance_que_nao_se_divide_guarda_as_paginas
 
     assert "faltam as páginas [2], que podem ser pedidas de novo com paginas=." in str(captura.value)
     assert len(captura.value.resultado) == _POR_PAGINA
-    assert len(list(temporarios.rglob("*.json"))) == 1
+    assert len(list(raiz_temporaria.rglob("*.json"))) == 1

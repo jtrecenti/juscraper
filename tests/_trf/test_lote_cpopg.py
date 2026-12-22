@@ -18,8 +18,18 @@ from juscraper.courts._trf import base as trf_base
 from juscraper.courts._trf.download import extract_ca_token
 from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados, relogio_do_intervalo
 from tests._trf._samples import cpopg_html
-from tests._trf.test_pecas_cpopg import CNJ, OUTRO_CNJ
-from tests.trf5._cpopg import CNJ_PAGINADO, DETAIL_URL, _busca, _buscas, _detalhe_paginado, _formulario, _pedidos
+from tests.trf5._cpopg import (
+    CNJ,
+    CNJ_AUSENTE,
+    CNJ_PAGINADO,
+    DETAIL_URL,
+    PROCESSO,
+    _busca,
+    _buscas,
+    _detalhe_paginado,
+    _formulario,
+    _pedidos,
+)
 
 
 @responses.activate
@@ -32,11 +42,11 @@ def test_consulta_que_da_certo_sem_renovar_tambem_zera_a_conta() -> None:
     """
     _buscas("one_result", "sessao_expirada", "sessao_expirada", "one_result")
 
-    with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: resposta_inesperada"):
-        df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, OUTRO_CNJ, CNJ])
+    with pytest.warns(UserWarning, match=f"processo {CNJ_AUSENTE}: resposta_inesperada"):
+        df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, CNJ_AUSENTE, CNJ])
 
     assert list(df["motivo_falha"]) == [None, "resposta_inesperada", None]
-    assert df.iloc[2]["processo"] == "0058457-31.2025.4.05.8000"
+    assert df.iloc[2]["processo"] == PROCESSO
     cnj_1 = ["formulario", "busca", "detalhe"]  # lido de primeira
     cnj_2 = ["busca", "formulario", "busca"]  # a renovação volta expirada
     cnj_3 = ["busca", "detalhe"]  # lido na sessão aberta pela renovação
@@ -91,16 +101,16 @@ def test_cpopg_parse_com_detalhe_ilegivel_avisa_citando_o_metodo(monkeypatch: py
     monkeypatch.setattr(trf_base, "parse_detail", parse_que_recusa_o_primeiro)
 
     with pytest.warns(UserWarning, match=r"^TRF5Scraper\.cpopg_parse: ") as avisos:
-        df = jus.scraper("trf5", sleep_time=0).cpopg_parse(["ilegível", detalhe], [OUTRO_CNJ, CNJ])
+        df = jus.scraper("trf5", sleep_time=0).cpopg_parse(["ilegível", detalhe], [CNJ_AUSENTE, CNJ])
 
     (aviso,) = avisos
     assert str(aviso.message) == (
-        f"TRF5Scraper.cpopg_parse: 1 consulta(s) de processo falharam. Falhas: processo {OUTRO_CNJ}: "
+        f"TRF5Scraper.cpopg_parse: 1 consulta(s) de processo falharam. Falhas: processo {CNJ_AUSENTE}: "
         "resposta_inesperada. As linhas correspondentes saem com o conteúdo None."
     )
-    assert list(df["id_cnj"]) == [OUTRO_CNJ, CNJ]
+    assert list(df["id_cnj"]) == [CNJ_AUSENTE, CNJ]
     assert df.iloc[0]["processo"] is None
-    assert df.iloc[1]["processo"] == "0058457-31.2025.4.05.8000"
+    assert df.iloc[1]["processo"] == PROCESSO
     assert "motivo_falha" not in df.columns
 
 

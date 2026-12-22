@@ -1,54 +1,35 @@
-"""Pydantic schemas for TJTO scraper endpoints.
-
-``cpopg`` e ``cposg`` do TJTO sao stubs ``NotImplementedError`` no client
-atual — por isso nao ganham schemas de Input/Output aqui.
-"""
+"""Schemas do ``cjsg``, do ``cjpg`` e do ``cjsg_ementa`` do TJTO."""
 from __future__ import annotations
 
 from datetime import date
 from typing import ClassVar, Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from ...schemas import DataJulgamentoMixin, OutputCJSGBase, OutputRelatoriaMixin, RetomadaMixin, SearchBase
 
 
 class _InputFiltrosTJTO(SearchBase, DataJulgamentoMixin, RetomadaMixin):
-    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJTO.
-
-    Os dois endpoints tem a mesma assinatura; so muda a ``instancia`` que o
-    download manager envia. Filtro de data de julgamento herdado de
-    :class:`DataJulgamentoMixin`; o backend espera ``DD/MM/YYYY``, o
-    ``BACKEND_DATE_FORMAT`` em que o pipeline deixa as datas e
-    :func:`juscraper.courts.tjto.download.build_cjsg_payload` as envia.
-    """
+    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJTO, que só diferem na instância."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
 
-    tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = "acordaos"
-    ordenacao: Literal["ASC", "DESC", "RELEV"] = "DESC"
-    numero_processo: str | None = None
-    soementa: bool = False
+    tipo_documento: Literal["acordaos", "decisoes", "sentencas"] = Field(
+        default="acordaos", description="``decisoes`` são as monocráticas."
+    )
+    ordenacao: Literal["ASC", "DESC", "RELEV"] = Field(
+        default="DESC", description="``DESC`` mais recentes, ``ASC`` mais antigos, ``RELEV`` mais relevantes."
+    )
+    numero_processo: str | None = Field(default=None, description="Número CNJ do processo.")
+    soementa: bool = Field(default=False, description="Busca só no texto da ementa.")
 
 
 class InputCJSGTJTO(_InputFiltrosTJTO):
-    """Accepted input for TJTO ``cjsg`` / ``cjsg_download``.
-
-    Wired em :meth:`juscraper.courts.tjto.client.TJTOScraper.cjsg_download`
-    — kwargs desconhecidos viram :class:`TypeError` em ambos ``cjsg`` e
-    ``cjsg_download``. ``cjsg`` e wrapper trivial (``download → parse``).
-
-    Endpoint HTML (``jurisprudencia.tjto.jus.br/consulta.php``).
-    """
+    """Filtros de :meth:`TJTOScraper.cjsg`."""
 
 
 class _OutputCJSGTJTOBase(OutputCJSGBase, OutputRelatoriaMixin):
-    """Colunas compartilhadas entre ``cjsg`` e ``cjpg`` do TJTO.
-
-    Reflete ``tjto.parse.cjsg_parse_manager``. O parser nao extrai ementa
-    na listagem — usa-se :meth:`TJTOScraper.cjsg_ementa` com ``uuid`` para
-    buscar a ementa de cada acordao individualmente.
-    """
+    """Colunas comuns ao ``cjsg`` e ao ``cjpg`` do TJTO, sem a ementa, que ``cjsg_ementa`` busca pelo ``uuid``."""
 
     uuid: str | None = None
     classe: str | None = None
@@ -60,30 +41,19 @@ class _OutputCJSGTJTOBase(OutputCJSGBase, OutputRelatoriaMixin):
 
 
 class OutputCJSGTJTO(_OutputCJSGTJTOBase):
-    """Output do cjsg (2o grau) do TJTO."""
+    """Colunas de :meth:`TJTOScraper.cjsg`."""
 
 
 class InputCJPGTJTO(_InputFiltrosTJTO):
-    """Accepted input for TJTO ``cjpg`` / ``cjpg_download``.
-
-    Filtros de :class:`_InputFiltrosTJTO`, os mesmos do ``cjsg``; o
-    download manager envia ``instancia='1'`` em vez de ``'2'``.
-    """
+    """Filtros de :meth:`TJTOScraper.cjpg`, os mesmos do ``cjsg``."""
 
 
 class OutputCJPGTJTO(_OutputCJSGTJTOBase):
-    """Output do cjpg (1o grau) do TJTO. Mesmas colunas do cjsg — so muda ``instancia=1``.
-
-    ``relator`` traz o juiz da sentenca, que o portal rotula "Juiz" no 1o grau.
-    """
+    """Colunas de :meth:`TJTOScraper.cjpg`, as do ``cjsg``; ``relator`` traz o juiz, que o portal rotula "Juiz"."""
 
 
 class InputCjsgEmentaTJTO(BaseModel):
-    """Accepted input for :meth:`TJTOScraper.cjsg_ementa`.
-
-    Metodo busca o texto da ementa de um documento especifico pelo UUID
-    retornado na coluna ``uuid`` dos resultados de ``cjsg`` / ``cjpg``.
-    """
+    """Filtros de :meth:`TJTOScraper.cjsg_ementa`: o ``uuid`` de um resultado do ``cjsg`` ou do ``cjpg``."""
 
     uuid: str
 

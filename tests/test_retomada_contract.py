@@ -18,7 +18,7 @@ from juscraper.utils.pagination.retomada import BANCO
 from tests._helpers import LoteRetomavel
 from tests.jusbr import test_retomada_contract as jusbr
 from tests.pdpj import test_pdpj_retomada_contract as pdpj
-from tests.stm.test_cjsg_contract import _add_page as pagina_stm
+from tests.stm._cjsg import add_page as pagina_stm
 from tests.tjdft.test_cjsg_contract import _add_page as pagina_tjdft
 from tests.tjmg import test_cposg_retomada_contract as tjmg_cposg
 from tests.tjms import test_acordao_retomada_contract as tjms

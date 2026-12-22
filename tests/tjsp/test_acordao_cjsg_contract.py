@@ -5,13 +5,14 @@ também usam; validação dos códigos, erros de rede e colunas exigidas estão 
 ``tests/tjce/test_acordao_contract.py``. Aqui ficam a URL do TJSP, as linhas
 reais do cjsg dele e a recusa da página de desvio ao login do CAS
 (``samples/acordao/getarquivo_sem_caschecked.html``, cuja premissa está em
-``tests/_esaj/test_capture_getarquivo_cas.py``). O corpo do PDF é
+``tests/_esaj/test_capture_getarquivo_nao_pdf.py``). O corpo do PDF é
 :data:`PDF_FALSO`, porque o método só confere o prefixo ``%PDF``.
 
 A rota pela movimentação do processo, ``baixar_acordao_por_processo``, está em
 ``test_acordao_contract.py``.
 """
 
+import logging
 from pathlib import Path
 
 import pandas as pd
@@ -21,6 +22,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
+from juscraper.core.download import MARCA_DO_CAS, PAGINAS_NO_LUGAR_DO_PDF
 from juscraper.courts._esaj.parse import cjsg_parse_single_page
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
 from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
@@ -28,6 +30,7 @@ from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
 GET_ARQUIVO = "https://esaj.tjsp.jus.br/cjsg/getArquivo.do"
 CD_ACORDAO, CD_FORO = "20401626", "0"
 SEM_CASCHECKED = ("tjsp", "acordao/getarquivo_sem_caschecked.html")
+DIAGNOSTICO_CAS = PAGINAS_NO_LUGAR_DO_PDF[MARCA_DO_CAS]
 
 
 def _cjsg():
@@ -78,18 +81,23 @@ def test_baixar_acordao_recusa_a_pagina_do_cas(tjsp, tmp_path):
         tjsp.baixar_acordao(CD_ACORDAO, CD_FORO)
 
     assert erro.value.motivo == "nao_pdf"
+    assert DIAGNOSTICO_CAS in str(erro.value)
+    assert "Nodo" not in str(erro.value)
     assert not list(tmp_path.rglob("*.pdf"))
 
 
 @responses.activate
-def test_baixar_acordaos_le_cd_acordao_e_cd_foro_de_cada_linha(tjsp, tmp_path):
+def test_baixar_acordaos_le_cd_acordao_e_cd_foro_de_cada_linha(tjsp, tmp_path, caplog):
     cjsg = _cjsg()
     _registrar()
     segundo = cjsg.iloc[1]
     _registrar(segundo.cd_acordao, body=load_sample_bytes(*SEM_CASCHECKED), content_type="text/html;charset=UTF-8")
 
+    caplog.set_level(logging.INFO)
     with pytest.warns(UserWarning, match=f"{segundo.processo}: nao_pdf"):
         resultado = tjsp.baixar_acordaos(cjsg)
+
+    assert DIAGNOSTICO_CAS in caplog.text  # o aviso traz só o motivo; o log, a mensagem
 
     assert resultado["caminho_acordao"].tolist() == [str(tmp_path / "acordaos" / f"{CD_ACORDAO}.pdf"), None]
     assert resultado["motivo_falha"].tolist() == [None, "nao_pdf"]

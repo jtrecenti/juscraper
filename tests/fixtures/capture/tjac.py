@@ -7,12 +7,10 @@ Run from repo root::
 import logging
 
 import juscraper as jus
-from juscraper.core.download import tem_cabecalho_pdf
+from juscraper.core.download import MARCA_DO_RECAPTCHA
 
 from ._esaj_cpopg import capture_cpopg_partes, capture_cpopg_samples, cnj_ficticio, com_mais_partes
-from ._util import capture_acordao_samples, capture_cjsg_samples, dump, samples_dir_for
-
-logger = logging.getLogger(__name__)
+from ._util import PaginaNoLugarDoPdf, capture_acordao_samples, capture_cjsg_samples, capture_getarquivo_nao_pdf
 
 # Processo com dois acórdãos: apelação (julgada em 13/04/2026) e embargos
 # (27/10/2026), este tipado como "Embargos de Declaração" na pasta. Com
@@ -23,8 +21,12 @@ ACORDAO_CASOS = [
     ("sem_informacoes", "0700000-00.2026.8.01.0001", "01/01/2026"),
 ]
 
-# Widget do reCAPTCHA na página que ``getArquivo.do`` serve no lugar do PDF.
-RECAPTCHA = b'class="g-recaptcha"'
+# O TJAC serve, no lugar do PDF de ``getArquivo.do``, uma página com o widget
+# do reCAPTCHA. No TJCE, TJMS e TJSP a rota serve o PDF com ``casChecked=true``
+# (``EsajAcordaoCjsgScraper``; o TJCE também sem ele), e o contrato do TJMS usa
+# esta página como a resposta que não é PDF.
+RECAPTCHA = PaginaNoLugarDoPdf("getarquivo_recaptcha.html", MARCA_DO_RECAPTCHA)
+ACORDAO_RECAPTCHA = "1978313"
 
 
 def main() -> None:
@@ -35,36 +37,9 @@ def main() -> None:
         monocratica_query="usucapiao rural familia",
     )
     capture_acordao_samples("tjac", ACORDAO_CASOS)
-    capture_getarquivo_recaptcha()
-    capture_cpopg()
-
-
-def capture_getarquivo_recaptcha() -> None:
-    """Grava ``getarquivo_recaptcha.html``, a página de reCAPTCHA que ``cjsg/getArquivo.do`` serve no TJAC.
-
-    No TJCE, TJMS e TJSP esta rota serve o PDF com ``casChecked=true``
-    (``EsajAcordaoCjsgScraper``; o TJCE também sem ele), e o contrato do TJMS
-    usa esta página como a resposta que não é PDF. Se o TJAC passar a servir o
-    PDF, avisa e o sample gravado fica como está.
-
-    Raises:
-        RuntimeError: Qualquer outro status, ou HTTP 200 que não é o PDF nem
-            a página com o widget do reCAPTCHA; nada é gravado.
-    """
     scraper = jus.scraper("tjac")
-    resposta = scraper.session.get(
-        f"{scraper.BASE_URL}cjsg/getArquivo.do", params={"cdAcordao": "1978313", "cdForo": "0"}, timeout=60
-    )
-    if resposta.status_code == 200 and tem_cabecalho_pdf(resposta.content):
-        logger.warning("[tjac] getArquivo.do serviu o PDF, sem reCAPTCHA; getarquivo_recaptcha.html fica como está")
-        return
-    if resposta.status_code != 200 or RECAPTCHA not in resposta.content:
-        raise RuntimeError(
-            f"[tjac] esperava a página de reCAPTCHA em getArquivo.do, veio HTTP {resposta.status_code} "
-            f"({resposta.headers.get('Content-Type')!r}) sem o widget; nada foi gravado"
-        )
-    dump(samples_dir_for("tjac", "acordao") / "getarquivo_recaptcha.html", resposta.content)
-    logger.info("[tjac] wrote getarquivo_recaptcha.html (bytes=%s)", len(resposta.content))
+    capture_getarquivo_nao_pdf("tjac", scraper.session, scraper.BASE_URL, ACORDAO_RECAPTCHA, RECAPTCHA)
+    capture_cpopg()
 
 
 # Processo cível com poucas movimentações e documento público (10/12/2026).

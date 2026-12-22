@@ -1,4 +1,4 @@
-"""Scraper do Tribunal de Justiça do Estado de Mato Grosso (TJMT)."""
+"""Raspador do Tribunal de Justiça do Estado de Mato Grosso (TJMT)."""
 
 from collections.abc import Mapping
 from functools import partial
@@ -17,7 +17,7 @@ from .schemas import InputCJSGTJMT
 
 
 class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
-    """Scraper do Tribunal de Justiça do Estado de Mato Grosso (TJMT)."""
+    """Raspador do Tribunal de Justiça do Estado de Mato Grosso (TJMT)."""
 
     cpopg = sem_cpopg
     cposg = sem_cposg
@@ -33,10 +33,9 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
         """Cria o raspador.
 
         Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1.
-            politica: Ajustes por campo dos perfis HTTP do raspador (ver
-                :class:`~juscraper.core.http.RequestPolicy`), por exemplo
+            sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
+            politica: Ajustes por campo dos perfis HTTP
+                (:class:`~juscraper.core.http.RequestPolicy`), como
                 ``{"busca": {"timeout": 90, "max_retries": 5}}``.
         """
         super().__init__("TJMT", sleep_time=sleep_time, politica=politica)
@@ -46,20 +45,15 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
         return baixar_cjsg(inp, busca, retomada=retomada)
 
     def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada, tipo_consulta: str = "Acordao") -> pd.DataFrame:
-        """Converte as respostas de :meth:`cjsg_download` no DataFrame de :meth:`cjsg`.
+        """Lê as respostas de :meth:`cjsg_download`.
 
         Args:
-            resultados_brutos: Respostas JSON brutas, uma por
-                página, ou a pasta de ``retomada``, cujas tabelas são
-                juntadas.
-            tipo_consulta: ``"Acordao"`` ou ``"DecisaoMonocratica"``.
-                Mantido por compatibilidade; a resposta da API já traz o
+            resultados_brutos: Respostas de :meth:`cjsg_download`, ou a pasta de ``retomada``.
+            tipo_consulta: Sem efeito, mantido por compatibilidade: a API traz o
                 tipo de cada documento.
 
         Returns:
-            O mesmo DataFrame de :meth:`cjsg`, uma linha por documento, com
-                as colunas de ``CJSG_COLUMNS`` e as datas descritas lá. Sem
-                resultados, sai vazio com as mesmas colunas.
+            O DataFrame de :meth:`cjsg`.
         """
         return tabela_da_retomada(
             resultados_brutos, partial(cjsg_tabela, tipo_consulta=tipo_consulta), tribunal="TJMT", metodo="cjsg",
@@ -71,132 +65,46 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Pesquisa jurisprudência do TJMT (acórdãos ou decisões monocráticas).
-
-        Delega para :meth:`cjsg_download` e :meth:`cjsg_parse`. Consulta a
-        API sem token: desde dezembro de 2026, o portal não o publica e a API
-        responde sem ele.
-
-        A API devolve no máximo os 10.000 primeiros resultados de uma
-        consulta; páginas além desse teto respondem HTTP 500. Com
-        ``paginas=None``, a busca maior é dividida por data de publicação e
-        vem inteira (ver ``auto_chunk``).
+        """Pesquisa acórdãos ou decisões monocráticas do TJMT.
 
         Args:
             pesquisa: Termo livre buscado no documento.
-            paginas: Páginas 1-based; ``None``
-                baixa todas (ver ``auto_chunk``). Página pedida além do teto
-                de 10.000 resultados levanta ``ValueError``.
-            **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
+            paginas: Páginas 1-based; ``None`` baixa todas. A API entrega só os
+                10.000 primeiros resultados.
+            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJMT) de :class:`InputCJSGTJMT`.
 
-                * ``tipo_consulta`` (Literal["Acordao", "DecisaoMonocratica"]): ``"Acordao"`` (default) ou
-                  ``"DecisaoMonocratica"``.
-                * ``relator`` (str | None): Nome do relator. A API casa só o nome
-                  exato; acentos, espaços repetidos e caixa são normalizados
-                  (``"João da Silva"`` vai como ``"JOAO DA SILVA"``). A API
-                  atual não aceita mais o identificador numérico, que é
-                  rejeitado antes da rede. Nome com vírgula levanta
-                  ``ValidationError``, porque a API a lê como separador e somaria
-                  os resultados de cada parte. ``None`` não filtra.
-                * ``orgao_julgador`` (str | None): Nome do órgão julgador, como
-                  aparece na coluna ``orgao_julgador`` (ex.:
-                  ``"PRIMEIRA CÂMARA DE DIREITO PRIVADO"``), com a mesma
-                  normalização de ``relator`` e a mesma recusa de vírgula.
-                  ``None`` não filtra.
-                * ``tipo_processo`` (Literal["Criminal", "Civel", "Cível"] | None): ``"Civel"``, ``"Cível"`` ou
-                  ``"Criminal"``; outro valor levanta ``ValidationError``.
-                  ``None`` não filtra.
-                * ``thesaurus`` (bool): Se ``True``, a API amplia a busca com
-                  sinônimos. Default ``False``.
-                * ``tamanho_pagina`` (int): Documentos por página, de 1 a 10.000.
-                  Default 10.
-                * ``data_publicacao_inicio`` (str | date | None): Início do intervalo
-                  de publicação: ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
-                  ``AAAA/MM/DD``, ``date`` ou ``datetime``. Com só
-                  ``data_publicacao_fim``, assume o piso
-                  ``OPEN_ENDED_DATE_FLOOR`` e emite ``UserWarning``.
-                * ``data_publicacao_fim`` (str | date | None): Fim do intervalo de
-                  publicação, nos mesmos formatos, inclusivo: o dia informado
-                  entra inteiro. Com só ``data_publicacao_inicio``, assume a
-                  data de hoje e emite ``UserWarning``.
-                * ``classe`` (str | list[str] | None): Nome da classe processual, como
-                  aparece na coluna ``classe`` (ex.: ``"Apelação Cível"``), com
-                  a mesma normalização de ``relator``. A API casa só o nome
-                  exato: ``"Apelação"`` e ``"Apelação Cível"`` são classes
-                  distintas, e nome que não existe devolve busca vazia. Uma
-                  lista soma as classes
-                  (``["Apelação Cível", "Agravo de Instrumento"]``); nela, o
-                  nome que não existe é ignorado, sem aviso. Texto com vírgula
-                  levanta ``ValidationError``: a classe com vírgula no nome vai
-                  dentro de uma lista
-                  (``["Exceção de Incompetência, Suspeição e Impedimento"]``),
-                  e chega à API com a vírgula trocada por U+FF0C, a forma que
-                  filtrou essas classes em 16/11/2026. Item vazio ou só de
-                  espaços na lista levanta ``ValidationError``. ``None``, ``[]``
-                  e texto em branco não filtram.
-                * ``auto_chunk`` (bool): Default ``True``. Com ``paginas=None``, a busca
-                  com mais de 10.000 resultados é dividida em janelas de data de
-                  publicação que cabem no teto da API, da mais recente para a
-                  mais antiga, e todas são baixadas: a ordem por relevância vale
-                  dentro de cada janela, não entre elas, e a soma pode diferir
-                  do total inicial, porque o portal segue indexando. A primeira
-                  divisão emite ``UserWarning`` com o total e o número
-                  aproximado de requisições (~1 s cada, ``tamanho_pagina``
-                  resultados por página). A busca sem data é dividida de
-                  01/01/1990 até hoje; a decisão monocrática sem data de
-                  publicação fica de fora, e um ``UserWarning`` ao fim diz
-                  quantos resultados as janelas não alcançaram. O dia que
-                  sozinho passa do teto vem até o teto, com ``UserWarning``.
-                  Com ``False``, ``None`` baixa até o teto e emite
-                  ``UserWarning``. Sem efeito com ``paginas`` explícito.
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada página lida vai para ela, e repetir a
-                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
-                  páginas que faltam. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
+        Com só um lado do intervalo de publicação, o outro vira 01/01/1990 ou
+        hoje. Com ``paginas=None`` e ``auto_chunk``, a busca acima de 10.000 resultados é
+        dividida por data de publicação, a partir de 01/01/1990 sem data; a
+        ordem por relevância vale dentro de cada janela, e a decisão
+        monocrática sem data de publicação fica de fora, contada num aviso ao
+        fim. O dia que sozinho passa do teto vem até o teto.
 
         Raises:
-            TypeError: Kwarg desconhecido ou sem suporte na API
-                (``data_julgamento_*``).
-            ValidationError: Para os demais erros de validação do schema
-                (subclasse de ``ValueError``): ``relator``,
-                ``orgao_julgador`` ou ``classe`` passados como número ou só
-                com dígitos; ``relator``, ``orgao_julgador`` ou ``classe``
-                em texto com vírgula; ``classe`` com item vazio na lista;
-                ``tipo_consulta`` ou ``tipo_processo`` desconhecido;
-                ``tamanho_pagina`` menor que 1, acima de 10.000 ou booleano.
-            ValueError: Data inválida ou início depois do fim; página além do
-                teto de 10.000 resultados.
-            TJMTResponseError: A API respondeu com erro no envelope ou sem a
-                lista ou a contagem de resultados. A mensagem traz a URL, o
-                status e o começo do corpo.
-            TJMTJSONInvalidoError: Subclasse de ``TJMTResponseError`` e de
-                ``InvalidJSONResponseError`` (``json_invalido`` em
-                ``motivo_falha``), quando o corpo não é JSON, também depois
-                das novas tentativas, ou é JSON que não é objeto.
-            ColetaParcialError: Quando uma requisição falha depois de outra
-                página baixada, com a busca dividida por data ou não.
-                ``.resultado`` traz o DataFrame do que foi baixado, também em
-                ``cjsg_download``, e a mensagem diz o intervalo de datas ou as
-                páginas que faltam.
+            TypeError: Filtro desconhecido ou ``data_julgamento_*``, que a API não filtra.
+            ValidationError: Filtro inválido; ``relator``, ``orgao_julgador`` ou
+                ``classe`` só com dígitos ou em texto com vírgula; ``tamanho_pagina``
+                fora de 1 a 10.000.
+            ValueError: Data inválida ou início depois do fim; página além do teto
+                de 10.000 resultados, antes da requisição.
+            TJMTResponseError: Erro no envelope da API, ou resposta sem a lista ou a
+                contagem; a mensagem traz a URL, o status e o começo do corpo.
+            TJMTJSONInvalidoError: Corpo que não é JSON, ou JSON que não é objeto
+                (``json_invalido`` em ``motivo_falha``).
+            ColetaParcialError: Falha depois de outra página baixada;
+                ``.resultado`` traz o que foi baixado, e a mensagem, o intervalo ou
+                as páginas que faltam.
 
         Avisos:
-            ``UserWarning``: com ``paginas=None``, quando a consulta tem mais
-            de 10.000 resultados: na primeira divisão por data ou, com
-            ``auto_chunk=False``, ao parar no teto, com o total de páginas
-            da busca e quantas a API entrega. Também quando só um dos
-            lados do intervalo de publicação é informado.
+            ``UserWarning``: Busca acima de 10.000 resultados, na primeira divisão
+            por data ou, com ``auto_chunk=False``, ao parar no teto; e intervalo de
+            publicação com um lado só.
 
         Returns:
-            Uma linha por documento, com as colunas de
-                ``CJSG_COLUMNS`` em :mod:`juscraper.courts.tjmt.parse`
-                (``processo``, ``ementa``, ``relator``, ``orgao_julgador``,
-                ``data_julgamento``, ``data_publicacao`` e outras, descritas em
-                :class:`OutputCJSGTJMT`). Datas vêm como ``datetime.date``. Busca
-                sem resultados devolve DataFrame vazio com as mesmas colunas.
-                ``id`` vem ``0`` em decisões monocráticas antigas
-                (``origem="Proteus"``); para deduplicar, use ``uuid``,
-                distinto em cada documento.
+            Uma linha por documento, com as datas em ``datetime.date``, vazias
+                quando a API grava 01/01/0001 no lugar da que falta. ``id`` vem
+                ``0`` nas decisões monocráticas antigas (``origem="Proteus"``); para
+                deduplicar, use ``uuid``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -207,9 +115,6 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
             ...     data_publicacao_inicio="2025-03-10",
             ...     data_publicacao_fim="2025-03-10",
             ... )
-
-        See Also:
-            :class:`InputCJSGTJMT`: fonte dos filtros aceitos.
         """
         brutos = self.cjsg_download(pesquisa, paginas, **kwargs)
         return self.cjsg_parse(brutos, tipo_consulta=kwargs.get("tipo_consulta", "Acordao"))

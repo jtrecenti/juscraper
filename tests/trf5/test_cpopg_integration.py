@@ -8,15 +8,13 @@ import pandas as pd
 import pytest
 
 import juscraper as jus
+from tests.trf5._cpopg import CNJ, CNJ_AUSENTE, PROCESSO
 
 # A consulta pública PJe do TRF5 é protegida por Akamai: de IPs de datacenter/CI
 # o portal devolve 403 ``Access Denied`` e o ``cpopg`` registra a linha com
 # ``bloqueio_anti_bot`` e emite ``UserWarning``. O marker ``anti_bot`` faz o conftest converter
 # esse bloqueio em xfail (falha ambiental, não regressão). Ver issue #292.
 pytestmark = pytest.mark.anti_bot
-
-# CNJ pulled from data/amostra_jf_primeiro_grau.csv (CEJUSC Maceió, AL).
-_KNOWN_GOOD_CNJ = "00584573120254058000"
 
 # CNJ that — at the time of writing — has > 15 movs and therefore exercises
 # the Richfaces slider paginator (fix for the bug where only the first 15
@@ -28,12 +26,12 @@ _PAGINATED_CNJ = "08147767120224058100"
 def test_cpopg_lookup_returns_real_data() -> None:
     """End-to-end: real HTTP call returns a populated DataFrame row."""
     scraper = jus.scraper("trf5", sleep_time=1.0)
-    df = scraper.cpopg(_KNOWN_GOOD_CNJ)
+    df = scraper.cpopg(CNJ)
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
     row = df.iloc[0]
-    assert row["id_cnj"] == _KNOWN_GOOD_CNJ
-    assert row["processo"] == "0058457-31.2025.4.05.8000"
+    assert row["id_cnj"] == CNJ
+    assert row["processo"] == PROCESSO
     assert row["classe"]  # truthy
     assert isinstance(row["movimentacoes"], list) and row["movimentacoes"]
 
@@ -72,10 +70,9 @@ def test_cpopg_missing_process_yields_id_only_row() -> None:
     """A CNJ the public portal does not surface yields a row with only ``id_cnj``."""
     # Synthetic CNJ shaped like a TRF5 process; the PJe form validates the
     # mask but the search returns no hits.
-    missing_cnj = "00000000020994050000"
     scraper = jus.scraper("trf5", sleep_time=1.0)
-    df = scraper.cpopg(missing_cnj)
+    df = scraper.cpopg(CNJ_AUSENTE)
     assert len(df) == 1
     row = df.iloc[0]
-    assert row["id_cnj"] == missing_cnj
+    assert row["id_cnj"] == CNJ_AUSENTE
     assert pd.isna(row.get("processo")) or row.get("processo") is None

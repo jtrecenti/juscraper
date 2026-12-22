@@ -1,4 +1,4 @@
-"""Scraper for the Court of Justice of Paraná (TJPR)."""
+"""Raspador do Tribunal de Justiça do Paraná (TJPR)."""
 
 from collections.abc import Mapping
 from typing import Any, ClassVar
@@ -38,16 +38,14 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
         """Cria o raspador do TJPR.
 
         Args:
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1.
+            sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
             politica: Ajuste dos perfis HTTP ``"cjsg"`` (home e busca) e
-                ``"ementa"`` (ementa completa), por exemplo
-                ``{"cjsg": {"timeout": 120}}``.
+                ``"ementa"`` (ementa completa), como ``{"cjsg": {"timeout": 120}}``.
         """
         super().__init__("TJPR", sleep_time=sleep_time, politica=politica)
 
     def _configure_session(self, session: requests.Session) -> None:
-        """TJPR's portal applies User-Agent gating — keep the Chrome UA."""
+        """O portal recusa pedidos sem o User-Agent do Chrome."""
         session.headers.update({"User-Agent": self.USER_AGENT})
 
     def cjsg_download(
@@ -56,34 +54,15 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> list | str:
-        """Baixa as páginas brutas da busca de jurisprudência do TJPR.
-
-        Aceita os mesmos parâmetros de :meth:`cjsg`; veja lá a lista completa.
+        """Baixa o HTML das páginas de :meth:`cjsg`, sem ``incluir_corte_idh``.
 
         Returns:
-            Os HTMLs das páginas baixadas, um por página, que
-                :meth:`cjsg_parse` lê; com ``retomada``, a pasta, gravada sem
-                as linhas da Corte IDH.
+            Um HTML por página, que :meth:`cjsg_parse` lê; com ``retomada``, a
+                pasta, gravada sem as linhas da Corte IDH.
 
         Raises:
-            TypeError: Com ``incluir_corte_idh``, que não muda o download: as
-                páginas brutas sempre trazem as linhas da Corte IDH. Para
-                mantê-las, passe ``incluir_corte_idh=True`` a :meth:`cjsg_parse`.
-            ValueError: Quando a primeira página baixada (a menor pedida) não
-                permite fixar o total de páginas: sem a contagem "N registro(s)
-                encontrado(s)", ou com o link "Última Página" divergente dela
-                (:func:`juscraper.utils.pagination.resolve_total_pages`). O
-                scraper levanta depois da primeira página, em vez de estimar.
-            PaginaInesperadaError: A resposta não é a página de resultados
-                (a da intranet, uma página de erro), ou uma página dentro do
-                total vem sem linhas ou repete outra. Subclasse de
-                ``ValueError``; com outra página já baixada, vem dentro do
-                ``ColetaParcialError``, como a falha HTTP.
-            ColetaParcialError: Uma página falhou depois de outras já
-                baixadas, como em :meth:`cjsg`; ``resultado`` traz as
-                baixadas já lidas, em DataFrame, sem as linhas da Corte IDH
-                e com as ementas longas truncadas (com ``retomada``,
-                completas, como em :meth:`cjsg_parse`).
+            TypeError: Com ``incluir_corte_idh``: as páginas sempre trazem a Corte
+                IDH; para mantê-la, passe a opção a :meth:`cjsg_parse`.
         """
         if "incluir_corte_idh" in kwargs:
             raise TypeError(
@@ -115,29 +94,24 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
         *,
         incluir_corte_idh: bool = False,
     ) -> pd.DataFrame:
-        """Lê as páginas HTML baixadas por :meth:`cjsg_download`.
+        """Lê as páginas de :meth:`cjsg_download`, completando as ementas truncadas.
 
         Args:
-            resultados_brutos: HTMLs devolvidos por :meth:`cjsg_download`, ou a
-                pasta de ``retomada``, cujas tabelas (já com as ementas
-                completas) são juntadas.
-            criterio: Termo da busca, repassado ao portal ao
-                buscar a ementa completa das linhas truncadas em "Leia mais..".
-                Só muda o destaque do termo, que o texto descarta: sem ele as
-                ementas também vêm completas.
-            incluir_corte_idh: Mantém os precedentes da Corte IDH que o
-                portal mistura à tabela, como em :meth:`cjsg`. Default ``False``.
+            resultados_brutos: HTMLs de :meth:`cjsg_download`, ou a pasta de
+                ``retomada``, já com as ementas completas.
+            criterio: Termo da busca, repassado ao portal ao buscar a ementa
+                completa; só muda o destaque, que o texto descarta.
+            incluir_corte_idh: Mantém os precedentes da Corte IDH, como em
+                :meth:`cjsg`.
 
         Returns:
-            Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
+            Uma linha por decisão, como em :meth:`cjsg`.
 
         Raises:
-            TypeError: Quando ``incluir_corte_idh`` não é ``bool``.
-            PaginaInesperadaError: Quando um HTML não é página de resultados
-                (a da intranet, uma página de erro), como no download.
-            ValueError: Com ``incluir_corte_idh=True`` e uma pasta de
-                ``retomada`` coletada sem as linhas da Corte IDH (por
-                :meth:`cjsg_download`, ou por :meth:`cjsg` sem a opção).
+            TypeError: ``incluir_corte_idh`` que não é ``bool``.
+            PaginaInesperadaError: HTML que não é página de resultados.
+            ValueError: ``incluir_corte_idh=True`` com uma pasta de ``retomada``
+                coletada sem a Corte IDH.
         """
         exigir_bool_incluir_corte_idh(incluir_corte_idh)
         tabela = tabela_da_retomada(
@@ -158,91 +132,53 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Pesquisa jurisprudência do TJPR (download e parse) e devolve um DataFrame.
-
-        O portal mistura à tabela até 10 precedentes da Corte Interamericana de
-        Direitos Humanos (Corte IDH) por página. Por padrão eles ficam de fora:
-        uma página rende menos de 50 linhas e o total fica abaixo da contagem
-        "registro(s) encontrado(s)" do portal, que soma as duas fontes.
-
-        ``ementa`` sai ``None`` em dois casos, ambos do portal: a decisão
-        monocrática, que ele publica sem ementa, e a decisão cuja ementa ele
-        ainda não liberou ao público, que mostra "Conteúdo pendente de análise e
-        liberação para consulta pública." no lugar do texto. Este segundo caso
-        é comum (em 30/11/2026, 79 das 100 primeiras linhas de
-        ``cjsg('"apostas online"')``) e gera um
-        :class:`~juscraper.courts.tjpr.exceptions.EmentaPendenteWarning`
-        (subclasse de ``UserWarning``) com a contagem.
+        """Pesquisa jurisprudência do TJPR.
 
         Args:
             pesquisa: Termo de busca livre.
-            paginas: Páginas 1-based; None busca
-                todas.
-            **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
+            paginas: Páginas 1-based; ``None`` busca todas.
+            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJPR) de :class:`InputCJSGTJPR`.
 
-                * ``data_julgamento_inicio`` (str | date | None): Início do intervalo
-                  de julgamento. Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``,
-                  ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
-                * ``data_julgamento_fim`` (str | date | None): Fim do intervalo de
-                  julgamento, nos mesmos formatos.
-                * ``data_publicacao_inicio`` (str | date | None): Início do intervalo
-                  de publicação, nos mesmos formatos.
-                * ``data_publicacao_fim`` (str | date | None): Fim do intervalo de
-                  publicação, nos mesmos formatos.
-                * ``incluir_corte_idh`` (bool): Mantém os precedentes da Corte IDH no
-                  resultado. Default ``False``. Ligado, o DataFrame ganha as
-                  colunas ``fonte`` ("TJPR" ou "Corte IDH") e ``caso`` (nome do
-                  caso, só nas linhas da Corte IDH); nessas linhas ``processo``,
-                  ``orgao_julgador`` e ``relator`` ficam vazios, porque o portal
-                  não os tem. O portal não aplica a esses casos os filtros de
-                  data: eles vêm com a própria ``data_julgamento``, fora do
-                  intervalo pedido.
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada página lida vai para ela, e repetir a
-                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
-                  páginas que faltam. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
-
-                Com ``retomada``, a tabela gravada de cada página já traz as
-                ementas completas (uma requisição por linha truncada, no
-                download) e as linhas da Corte IDH só se ``incluir_corte_idh``
-                estava ligado; a mesma pasta não serve às duas opções.
+        O portal mistura à tabela até 10 precedentes da Corte IDH por página.
+        Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a
+        contagem do portal soma as duas fontes. Com ``retomada``, cada página
+        gravada já traz as ementas completas (uma requisição por linha
+        truncada) e a Corte IDH só se ``incluir_corte_idh`` estava ligado; a
+        mesma pasta não serve às duas opções.
 
         Raises:
-            TypeError: Quando todos os erros são kwargs desconhecidos, ou
-                quando ``incluir_corte_idh`` não é ``bool``.
-            ValidationError: Para os demais erros de validação do schema.
-            ValueError: Quando a primeira página baixada (a menor pedida) não
-                permite fixar o total de páginas; ver :meth:`cjsg_download`.
-            PaginaInesperadaError: Uma resposta não é a página de resultados,
-                ou uma página dentro do total vem sem linhas ou repete outra;
-                ver :meth:`cjsg_download`.
-            ColetaParcialError: Uma página falhou (prazo estourado, erro HTTP
-                depois das tentativas) quando outras já tinham sido baixadas.
-                A busca para ali: ``resultado`` traz as páginas anteriores, já
-                lidas, e a mensagem diz as que faltam, para pedir de novo com
-                ``paginas=``. Nesse parcial as ementas longas ficam truncadas
-                em "Leia mais..", porque completá-las custaria uma requisição
-                por linha a um portal que acabou de falhar. Com ``retomada``,
-                ``resultado`` traz as páginas da pasta, com as ementas
-                completas, e a mensagem manda repetir a chamada. Se a falha é
-                na primeira requisição, sobe a exceção original.
+            TypeError: Filtro desconhecido, ou ``incluir_corte_idh`` que não é ``bool``.
+            ValidationError: Filtro inválido.
+            ValueError: A primeira página baixada não permite fixar o total de
+                páginas (:func:`juscraper.utils.pagination.resolve_total_pages`).
+            PaginaInesperadaError: Resposta que não é a página de resultados (a
+                da intranet, uma página de erro), ou página dentro do total vazia
+                ou repetida.
+            ColetaParcialError: Falha depois de outras páginas baixadas.
+                ``resultado`` traz as anteriores, com as ementas longas
+                truncadas em "Leia mais.." (com ``retomada``, completas), e a
+                mensagem diz as que faltam. Na primeira requisição, sobe a
+                exceção original.
+
+        Avisos:
+            ``EmentaPendenteWarning``: Decisões cuja ementa o portal ainda não
+            liberou ("Conteúdo pendente de análise e liberação para consulta
+            pública."), com a contagem; é comum (79 das 100 primeiras linhas de
+            ``cjsg('"apostas online"')`` em 30/11/2026). Subclasse de
+            ``UserWarning``, em ``juscraper.courts.tjpr.exceptions``.
 
         Returns:
-            Uma linha por decisão, com ``processo``,
-                ``orgao_julgador``, ``relator``, ``data_julgamento`` e ``ementa``,
-                mais ``fonte`` e ``caso`` quando ``incluir_corte_idh=True``.
-                ``ementa`` é ``None`` na decisão monocrática que o portal manda
-                sem ementa.
+            Uma linha por decisão, sem ``data_publicacao``, mais ``fonte`` e
+                ``caso`` com ``incluir_corte_idh=True``; nas linhas da Corte IDH, ``processo``,
+                ``orgao_julgador`` e ``relator`` vêm vazios. ``ementa`` é ``None``
+                na decisão monocrática, que o portal publica sem ementa, e na que
+                tem a ementa pendente.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjpr = jus.scraper("tjpr")
             >>> df = tjpr.cjsg("dano moral", paginas=1, incluir_corte_idh=True)
             >>> corte_idh = df[df["fonte"] == "Corte IDH"]
-
-        See Also:
-            :class:`InputCJSGTJPR`: fonte dos filtros aceitos.
         """
         pesquisa = normalize_pesquisa(pesquisa)
         brutos = super().cjsg_download(pesquisa, paginas, **kwargs)

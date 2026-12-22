@@ -84,26 +84,32 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Raspador novo: checklist do PR, script de captura, contratos, tabela de cobertura, página e notebook | [docs/_dev/novo-raspador.md](docs/_dev/novo-raspador.md) |
 | Família eSAJ: tribunal eSAJ novo, hooks, busca `cjsg` e `cjpg` (páginas, passadas e janelas), filtros de seleção múltipla do formulário (comarca, relator, juiz prolator) e download do `cpopg` e do `cposg` (áreas fechadas) | [docs/_dev/esaj.md](docs/_dev/esaj.md) |
 | Parâmetros, aliases, datas e paginação, como quem usa a biblioteca os vê | `docs/api-conventions.qmd` e [Política de deprecação](#política-de-deprecação) |
-| Schemas pydantic: modelos, registro, paridade, wiring, colunas entregues, validação de entrada | [docs/_dev/schemas.md](docs/_dev/schemas.md) |
+| Schemas pydantic: modelos, registro, paridade, wiring, tipos comuns (`InteiroSemBool`, `NoneUsaOPadrao`), colunas entregues, validação de entrada | [docs/_dev/schemas.md](docs/_dev/schemas.md) |
 | Item vazio e texto em branco nos filtros que aceitam lista (`IdFiltro`, `SemItemVazio`) (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Item vazio e texto em branco nos filtros de lista** |
+| Filtro pelo nome da opção do formulário ou de um catálogo (`Opcoes`), filtro de nomes que aceita um nome ou uma lista (`NomeOuLista`), portal com um intervalo de datas só (`UmaDataSoMixin`) (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Filtros pelo nome da opção** |
 | Números de processo nas consultas (`id_cnj` dos `cpopg`/`cposg`, `numero_processo` do DataJud): número vazio ou inválido, tipo comum `IdCnjDoLote` (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Números de processo nas consultas** |
-| Docstrings com filtros em `**kwargs` | [docs/_dev/docstrings.md](docs/_dev/docstrings.md) |
+| Número do processo na saída dos `cjsg` e `cjpg`: formato CNJ, número anterior ao CNJ, exceções do gate `tests/test_processo_no_formato_cnj.py` (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Número do processo na saída** |
+| Docstrings com filtros em `**kwargs` e a página de filtros gerada dos schemas (`docs/_filtros.py`) | [docs/_dev/docstrings.md](docs/_dev/docstrings.md) |
 | HTTP, retry e perfis, corpo JSON, matriz de falhas, falha por linha, coleta parcial, download de PDF, célula da tabela de entrada | [docs/_dev/falhas.md](docs/_dev/falhas.md) |
 | Pausa de `sleep_time` entre pedidos (`IntervaloEntrePedidos`) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Pausa entre pedidos** |
+| Laço de itens: item recusado sem consulta (`valido=` de `consultar_em_lote` e `coletar_linhas_por_item`, o item no `falha` do laço, célula vazia `(vazio)` no aviso) (área fechada) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Item recusado sem consulta** |
 | Prazo total do pedido HTTP (`SessaoComPrazo`, `timeout` por leitura, sessão nova de raspador) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Prazo total do pedido** |
 | Peças do `_trf` (`download_pecas` no TRF5 e no TJPE) e peças baixadas com a consulta | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Falha por linha** > **Peças baixadas com a consulta** |
 | Busca que o portal recusa (sem termo ou campo), página de bloqueio, sessão validada por captcha ou token | [docs/_dev/recusa-e-sessao.md](docs/_dev/recusa-e-sessao.md) |
 | Extra opcional (import tardio, mensagem de instalação, extra ausente nos testes); thread worker, Playwright síncrono, Ctrl-C na espera pelo navegador (`rodar_em_thread_interrompivel`, `ctrl_c_na_espera`) | [docs/_dev/extras-e-navegador.md](docs/_dev/extras-e-navegador.md) |
 | TLS de navegador (`core/tls_navegador.py`, `TLSNavegadorAdapter`) | [docs/_dev/tls-navegador.md](docs/_dev/tls-navegador.md) |
 | Laço de páginas, `paginas` explícito, teto da contagem | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) |
-| Retomada (`retomada=`) | [docs/_dev/retomada.md](docs/_dev/retomada.md) |
-| Intervalo de data enviado ao backend (hora no limite, `range`, fuso) | [docs/_dev/datas.md](docs/_dev/datas.md) |
+| Retomada (`retomada=`): pasta completa sem requisição (trava `tests/test_retomada_pasta_completa.py`) e escopo congelado (sem motor de divisão novo nem semântica de retomada por família) | [docs/_dev/retomada.md](docs/_dev/retomada.md) |
+| Janela que vira listas: índice do portal (TJMG) e dia acima do teto subdividido (TJPA), gancho `listas_da_janela`, partição por faceta (`utils/facetas.py`, também no eproc do TJSP) (área fechada) | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) > **Subdivisão do dia em listas** |
+| Intervalo de data enviado ao backend (hora no limite, `range`, fuso, data mínima do portal e `PISO_DA_DATA`) | [docs/_dev/datas.md](docs/_dev/datas.md) > **Intervalo de datas enviado ao backend** |
+| Data que o backend grava no lugar da que falta (01/01/1970, 30/12/1899, 01/01/1900, 01/01/0001) na saída do parse, `esvaziar_data_ausente` | [docs/_dev/datas.md](docs/_dev/datas.md) > **Data ausente na saída** |
 | Leitura de HTML (`lxml.html`, `juscraper.core.html`, armadilhas de `.tail`/`is not None`, versão da libxml2) | [docs/_dev/leitura-de-html.md](docs/_dev/leitura-de-html.md) |
 | Contagem de páginas e resultados em HTML; conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida); casos em `tests/<sigla>/_conferencia.py` de raspador novo ou que passa a paginar | [docs/_dev/contagem-e-conferencia.md](docs/_dev/contagem-e-conferencia.md) |
 | Falcão: divisão por data, retomada e HTTP 400 passageiro | [docs/_dev/falcao.md](docs/_dev/falcao.md) |
 | `cjsg` do TJPA: catálogo dos filtros, data ausente gravada como 01/01/1970 (entrada, saída e subdivisão do dia acima do teto), valores com acento | [docs/_dev/tjpa.md](docs/_dev/tjpa.md) |
 | `cjsg` do TJPE (área fechada) | [docs/_dev/tjpe.md](docs/_dev/tjpe.md) |
 | `cposg` do TJMG (área fechada) | [docs/_dev/tjmg.md](docs/_dev/tjmg.md) |
+| `cjsg` e `cjpg` do TJES: cores e campos de cada um, filtros de nome na `q`, termo entre parênteses, busca exata, colunas de nome aparadas (área fechada) | [docs/_dev/tjes.md](docs/_dev/tjes.md) |
 | STM (qualquer método de `courts/stm/`) | [docs/_dev/stm.md](docs/_dev/stm.md) |
 | Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas) |
 | Estrutura dos testes, samples, ferramentas, ids de parametrização estáveis (xdist), rodar os testes localmente | [docs/_dev/testes.md](docs/_dev/testes.md) |

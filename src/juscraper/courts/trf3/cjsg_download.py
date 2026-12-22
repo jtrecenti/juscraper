@@ -1,23 +1,10 @@
 """Download da busca de jurisprudência do TRF3 (``web.trf3.jus.br/jurisprudencia``).
 
-O portal é ASP.NET MVC com estado na sessão do servidor. A sequência é fixa:
-
-1. ``GET home/index/{n}`` abre a sessão (cookie ``ASP.NET_SessionId``) e escolhe
-   a base. A base fica gravada na sessão, não no formulário: os campos do POST
-   são os mesmos nas três abas.
-2. ``POST Home/ResultadoTotais`` executa a busca e responde 302 para
-   ``Home/ListaResumida/1?np=0``; o ``GET`` desse redirect já é a página 1 da
-   lista.
-3. ``GET Home/ListaResumida/2?np=N`` traz a página N da mesma busca.
-
-Sem o passo 1 o POST cai em ``Home/SessaoExpirada``. Por isso cada chamada de
-:func:`cjsg_download_manager` usa uma ``requests.Session`` própria: duas buscas
-na mesma sessão disputariam o mesmo estado no servidor.
-
-A lista resumida já traz, para cada documento, a ementa e o inteiro teor (em
-blocos ocultos), então não há uma requisição por documento. O custo de uma
-busca é de três requisições fixas (o ``GET`` da aba, o ``POST`` e o ``GET`` do
-redirect, que traz a página 1) mais uma por página além da primeira.
+O portal guarda a busca na sessão do servidor: ``GET home/index/{n}`` abre a
+sessão e escolhe a aba (base), ``POST Home/ResultadoTotais`` busca e redireciona
+para a página 1, e ``GET Home/ListaResumida/2?np=N`` traz a página N. Por isso
+cada busca usa uma ``requests.Session`` própria. A lista resumida já traz a
+ementa e o inteiro teor de cada documento.
 """
 from __future__ import annotations
 
@@ -32,6 +19,7 @@ from ...core.anti_bot import BROWSER_HEADERS
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...core.http import RequestFn, nova_sessao
 from ...core.tls_navegador import TLSNavegadorAdapter, montar_tls_navegador, tls_navegador_disponivel
+from ...utils.opcoes import Opcao, Opcoes
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
@@ -40,6 +28,7 @@ from ...utils.pagination import (
     Paginas,
     Retomada,
     baixar_paginas_pedidas,
+    coleta_completa,
     exigir_pagina,
     extract_count_with_cascade,
     maior_pagina,
@@ -75,13 +64,7 @@ BASES: dict[str, tuple[int, dict[str, str]]] = {
 #: Valores de ``data_tipo``. Na aba de monocráticas o rótulo do 1 é "Decisão".
 DATA_TIPO = {"publicacao": "0", "julgamento": "1"}
 
-# Cabeçalhos de navegador. O portal fica atrás do bot manager da Akamai. Na
-# medição, ``requests`` sem cabeçalhos (User-Agent ``python-requests``) ficou
-# com a conexão pendurada, sem resposta; com User-Agent e Accept de navegador,
-# mesmo sem os Sec-Fetch-*, a aba respondeu em 0,2 s. Os Sec-Fetch-* completam
-# o perfil de navegador, sem efeito medido isoladamente. São os de
-# :data:`~juscraper.core.anti_bot.BROWSER_HEADERS`, com a navegação vinda do
-# próprio portal (``Sec-Fetch-Site: same-origin``).
+# Sem User-Agent e Accept de navegador, o Akamai do portal deixa a conexão sem resposta.
 CJSG_HEADERS: dict[str, str] = {**BROWSER_HEADERS, "Sec-Fetch-Site": "same-origin"}
 
 
@@ -95,14 +78,10 @@ NOTA_SEM_TLS = (
 
 
 def build_cjsg_session() -> requests.Session:
-    """Cria a sessão isolada de uma busca, com os cabeçalhos de navegador.
+    """Cria a sessão isolada de uma busca, com cabeçalhos de navegador.
 
-    Com o extra ``juscraper[tls]`` instalado, monta o transporte com TLS do
-    Chrome (:mod:`juscraper.core.tls_navegador`). Sem ele, a sessão fica com
-    o ``requests``, que o Akamai do portal deixou sem resposta até o timeout
-    de IP de datacenter (15/11/2026) e também de IP residencial (09/12/2026).
-    O timeout da abertura da busca sem o extra leva :data:`NOTA_SEM_TLS`
-    (:func:`cjsg_download_manager`).
+    Com o extra ``juscraper[tls]``, usa o TLS do Chrome, sem o qual o Akamai do
+    portal deixa os pedidos sem resposta.
     """
     session = nova_sessao()
     session.headers.update(CJSG_HEADERS)
@@ -112,27 +91,20 @@ def build_cjsg_session() -> requests.Session:
 
 
 def _texto_campo(valor: str | None, molde: str) -> str:
-    """Aplica o molde de campo indexado do portal, ou devolve vazio.
+    """Aplica o molde de campo indexado (como ``(ORGAO).org.``); vazio sem valor.
 
-    O JavaScript do formulário copia o texto da opção escolhida para os campos
-    ocultos nesses moldes (``((NOME)).rel.``, ``(CLASSE).dclas.``,
-    ``(ORGAO).org.``); o servidor ignora o ID numérico do dropdown e pesquisa
-    só esse texto.
+    O servidor ignora o ID do dropdown e pesquisa só o texto nesse molde.
     """
     valor = (valor or "").strip()
     return molde.format(valor) if valor else ""
 
 
-# O JavaScript do formulário reescreve "1a. seção" como "1A" antes de montar o
-# filtro de órgão. Medido no portal: "QUINTA TURMA - 1A" encontra documentos,
-# e "QUINTA TURMA - 1A. SEÇÃO", que é o que a coluna ``orgao_julgador`` mostra
-# nos acórdãos antigos, encontra zero. Mesma expressão do JS
-# (``/1a\.\s+se[cç][aã]o/gi``).
+# Como o JS do formulário, troca "1a. seção" por "1A" no órgão: o portal acha
+# "QUINTA TURMA - 1A" e não "QUINTA TURMA - 1A. SEÇÃO" (forma da coluna nos acórdãos antigos).
 _PRIMEIRA_SECAO_RE = re.compile(r"1a\.\s+se[cç][aã]o", re.IGNORECASE)
 
 
-#: A mesma troca sobre a chave de comparação, já em ASCII, minúsculas e com
-#: os espaços juntados (:func:`_chave_orgao`).
+#: A mesma troca sobre a chave de comparação (:func:`_chave_orgao`).
 _PRIMEIRA_SECAO_NA_CHAVE_RE = re.compile(r"1a\. secao")
 
 
@@ -141,77 +113,50 @@ def _orgao_indexado(orgao: str | None) -> str:
 
 
 def _opcoes_orgao(html: str) -> list[tuple[str, str]]:
-    """Lê as opções do dropdown ``select#orgao`` da aba: (rótulo, nome indexado).
-
-    O rótulo é o texto exibido (``"5ª Turma"``) e o nome indexado é o
-    atributo ``data-val-jef`` (``"QUINTA TURMA"``). A opção "Selecione...",
-    de valor ``0``, fica de fora. Cada aba tem o seu dropdown: o das Turmas
-    Recursais lista outros órgãos.
-    """
+    """Lê as opções do ``select#orgao`` da aba: (rótulo, nome indexado em ``data-val-jef``)."""
     doc = parse_html(html)
     opcoes: list[tuple[str, str]] = []
     for opcao in css_select(doc, "select#orgao option"):
         if (opcao.get("value") or "").strip() in {"", "0"}:
             continue
         rotulo = element_text(opcao, " ", strip=True)
-        # Todas as opções medidas têm ``data-val-jef``. Numa que não tenha, o
-        # JavaScript do formulário quebraria ao montar ``hdnOrgaoJef``; o
-        # rótulo nos dois campos é o que a busca mandava antes desta leitura.
+        # Sem ``data-val-jef``, o rótulo vai nos dois campos.
         opcoes.append((rotulo, (opcao.get("data-val-jef") or rotulo).strip()))
     return opcoes
 
 
 def _chave_orgao(texto: str) -> str:
-    """Forma de comparação do órgão: :func:`~juscraper.utils.texto.chave_de_comparacao` e troca de "1a. seção".
+    """Chave de comparação do órgão, com "1a. seção" trocada por "1a" depois da chave.
 
-    A troca vem depois da chave, para que o valor da coluna nos acórdãos
-    antigos (``"QUINTA TURMA - 1A. SEÇÃO"``), a mesma forma com ``"1ª."`` e
-    o ``data-val-jef`` da opção (``"QUINTA TURMA - 1a. SEÇÃO"``) cheguem à
-    mesma chave, ``"quinta turma - 1a"``.
+    Assim ``"QUINTA TURMA - 1A. SEÇÃO"`` e ``"QUINTA TURMA - 1ª. SEÇÃO"`` chegam a ``"quinta turma - 1a"``.
     """
     return _PRIMEIRA_SECAO_NA_CHAVE_RE.sub("1a", chave_de_comparacao(texto))
 
 
 def _campos_orgao(orgao: str | None, opcoes: list[tuple[str, str]]) -> dict[str, str]:
-    """Monta ``hdnOrgao`` e ``hdnOrgaoJef`` como o navegador, a partir da opção escolhida.
+    """Monta ``hdnOrgao`` (rótulo) e ``hdnOrgaoJef`` (nome indexado) da opção que casa com ``orgao``.
 
-    O navegador grava em ``hdnOrgao`` o rótulo da opção e em ``hdnOrgaoJef``
-    o nome indexado, e o servidor junta os dois com OU. Medido em 14/10/2026,
-    com "medicamento" nos acórdãos: o par ``5ª Turma``/``QUINTA TURMA`` traz
-    576 documentos; o rótulo nos dois campos traz 443, e o nome indexado nos
-    dois, 133. ``hdnOrgaoJef`` sozinho é ignorado, e o servidor não aceita
-    mais de um nome indexado no campo, por isso o texto tem que escolher uma
-    opção só.
-
-    O texto casa com o rótulo ou com o nome indexado de uma opção, sem
-    diferença de acento, caixa e espaços (:func:`_chave_orgao`).
+    O servidor junta os dois campos com OU: com "medicamento", o par
+    ``5ª Turma``/``QUINTA TURMA`` traz 576 acórdãos, e o rótulo ou o nome
+    indexado sozinho, 443 e 133. O campo aceita um nome indexado só, então o
+    texto escolhe uma opção, pela regra de :class:`~juscraper.utils.opcoes.Opcoes`,
+    sem diferença de acento, caixa e espaços.
 
     Args:
         orgao: ``orgao_julgador`` do modelo.
         opcoes: Opções do dropdown da aba (:func:`_opcoes_orgao`).
 
     Returns:
-        Os dois campos da opção que casou, nos moldes do formulário. Vazio
-            sem órgão, sem opções lidas da aba, ou quando o texto não casa com
-            nenhuma opção: nesse caso fica o que :func:`build_cjsg_payload`
-            montou, o mesmo texto nos dois campos.
+        Os dois campos; vazio sem órgão, sem opções ou sem correspondência,
+            casos em que fica o texto montado por :func:`build_cjsg_payload`.
 
     Raises:
-        ValueError: O texto casa com mais de uma opção, como o rótulo
-            ``"5ª Turma"``, que no portal nomeia ``QUINTA TURMA`` e
-            ``QUINTA TURMA - 1a. SEÇÃO``.
+        ValueError: O texto casa com mais de uma opção.
     """
     if not (orgao or "").strip():
         return {}
     if not opcoes:
-        # Aba sem ``select#orgao`` é layout mudado, e não texto do usuário
-        # que não casa: o mesmo texto nos dois campos ainda busca, mas perde
-        # o par que o navegador manda e traz menos documentos (com
-        # "medicamento", 443 para ``5ª Turma`` contra 576 do site), e um
-        # rótulo ambíguo deixa de levantar erro. Por isso WARNING, e não o
-        # INFO do texto sem correspondência. Levantar erro aqui derrubaria
-        # toda busca com órgão por uma mudança de layout que ainda deixa o
-        # filtro funcionar em parte.
+        # Layout mudado: o filtro ainda funciona em parte, com menos documentos. WARNING, e não erro.
         logger.warning(
             "TRF3 cjsg: o formulário da aba não trouxe o dropdown de órgão; "
             "o filtro %r vai sem a tradução do formulário e pode trazer menos "
@@ -219,23 +164,22 @@ def _campos_orgao(orgao: str | None, opcoes: list[tuple[str, str]]) -> dict[str,
             orgao,
         )
         return {}
-    chave = _chave_orgao(orgao or "")
-    casadas = [op for op in opcoes if chave in {_chave_orgao(op[0]), _chave_orgao(op[1])}]
-    if not casadas:
+    do_formulario = Opcoes(
+        [Opcao(nome, (rotulo, nome), apelidos=(rotulo,)) for rotulo, nome in opcoes],
+        rotulo="TRF3 cjsg",
+        filtro="orgao_julgador",
+        onde="no formulário da aba",
+        chave=_chave_orgao,
+    )
+    casada = do_formulario.procurar(orgao or "")
+    if casada is None:
         logger.info(
             "TRF3 cjsg: o órgão %r não corresponde a nenhuma opção do formulário; "
             "o texto vai como está nos dois campos do órgão.",
             orgao,
         )
         return {}
-    if len(casadas) > 1:
-        nomes = ", ".join(repr(nome) for _, nome in casadas)
-        raise ValueError(
-            f"TRF3 cjsg: o órgão {orgao!r} é ambíguo no portal: corresponde a "
-            f"{len(casadas)} opções do formulário. Passe o nome indexado da "
-            f"opção desejada: {nomes}."
-        )
-    rotulo, nome = casadas[0]
+    rotulo, nome = casada
     return {
         "hdnOrgao": _texto_campo(_orgao_indexado(rotulo), "({}).org."),
         "hdnOrgaoJef": _texto_campo(_orgao_indexado(nome), "({}).org."),
@@ -243,11 +187,7 @@ def _campos_orgao(orgao: str | None, opcoes: list[tuple[str, str]]) -> dict[str,
 
 
 def _opcoes_sistema_interamericano(html: str) -> list[tuple[str, str]]:
-    """Lê as opções do dropdown ``select#tema`` da aba: (nome do caso, ID).
-
-    A opção "Selecione:", de valor vazio, fica de fora. Só a aba de acórdãos
-    tem esse dropdown.
-    """
+    """Lê as opções do ``select#tema`` (só na aba de acórdãos): (nome do caso, ID)."""
     doc = parse_html(html)
     opcoes: list[tuple[str, str]] = []
     for opcao in css_select(doc, "select#tema option"):
@@ -260,16 +200,14 @@ def _opcoes_sistema_interamericano(html: str) -> list[tuple[str, str]]:
 def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
     """ID da opção do dropdown "Sistema Interamericano" cujo nome contém ``nome``.
 
-    O nome completo de uma opção vale mesmo quando ele é trecho de outra; fora
-    disso, o trecho tem que aparecer em uma opção só. Os dois lados se
-    comparam pela :func:`~juscraper.utils.texto.chave_de_comparacao`.
+    O nome completo de uma opção prevalece mesmo sendo trecho de outra; fora
+    disso, o trecho tem que aparecer em uma opção só
+    (:class:`~juscraper.utils.opcoes.Opcoes` com ``por_trecho``).
 
     Raises:
-        RuntimeError: A aba não trouxe o dropdown (layout mudado); o ID
-            numérico continua aceito.
+        RuntimeError: A aba não trouxe o dropdown.
         ValueError: O trecho não aparece em nenhuma opção ou aparece em mais
-            de uma. A mensagem lista as opções candidatas com o ID. O trecho
-            sem letra nem número o schema já recusou.
+            de uma; a mensagem lista as opções.
     """
     if not opcoes:
         raise RuntimeError(
@@ -277,70 +215,38 @@ def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
             f"Interamericano\"; não há como achar o ID de {nome!r}. Passe o ID "
             "numérico da opção."
         )
-    chave = chave_de_comparacao(nome)
-    exatas = [op for op in opcoes if chave_de_comparacao(op[0]) == chave]
-    casadas = exatas or [op for op in opcoes if chave in chave_de_comparacao(op[0])]
-    if len(casadas) == 1:
-        return casadas[0][1]
-    candidatas = casadas or opcoes
-    lista = "; ".join(f"{valor}: {rotulo!r}" for rotulo, valor in candidatas)
-    problema = "é ambíguo: aparece em" if casadas else "não aparece em nenhuma das"
-    raise ValueError(
-        f"TRF3 cjsg: o caso {nome!r} {problema} {len(candidatas)} opções do "
-        f"dropdown \"Sistema Interamericano\". Passe o ID ou um trecho do nome "
-        f"de uma só delas: {lista}."
-    )
+    return Opcoes(
+        [Opcao(rotulo, valor) for rotulo, valor in opcoes],
+        rotulo="TRF3 cjsg",
+        filtro="sistema_interamericano",
+        onde='no dropdown "Sistema Interamericano"',
+        por_trecho=True,
+        dica="Passe o ID ou um trecho do nome de uma só delas: "
+        + "; ".join(f"{valor}: {rotulo!r}" for rotulo, valor in opcoes)
+        + ".",
+        com_valor=True,
+    ).valor(nome)
 
 
 def build_cjsg_payload(inp: InputCJSGTRF3) -> dict[str, str]:
     """Monta o corpo form-urlencoded do ``POST Home/ResultadoTotais``.
 
-    Usa os campos e os moldes do formulário de pesquisa avançada, mas não
-    reproduz tudo o que o JavaScript dele faz. ``magistrado``, ``classe`` e
-    ``orgao`` vão como ``"0"`` (sem seleção no dropdown); o filtro de verdade
-    viaja nos campos ocultos ``hdnMagistrado``, ``hdnClasse``, ``hdnOrgao`` e
-    ``hdnOrgaoJef``. ``numclasse``, ``tema`` e ``legislacao`` só entram no
-    corpo quando informados. A legislação vai só em ``legislacao``: medido em
-    15/11/2026, o servidor ignora ``hdnLegislacao``, e o molde
-    ``(NORMA-NÚMERO ART-x).ref.`` que o JavaScript antigo do formulário
-    acrescentava à pesquisa livre não encontra nada. ``chkMostrarLista=on``
-    pede a lista resumida, que já traz ementa e inteiro teor de cada
-    documento.
-
-    No órgão julgador, esta função põe o texto de ``inp`` nos dois campos,
-    ``hdnOrgao`` e ``hdnOrgaoJef``, depois da mesma troca de "1a. seção" por
-    "1A" que o JavaScript faz. O navegador manda nesses campos o rótulo e o
-    nome indexado da opção escolhida, e essa tabela é dado do portal, que
-    só chega com o formulário da aba: :func:`cjsg_download_manager` lê o
-    dropdown da aba e troca os dois campos pelos da opção que casa com o
-    texto (:func:`_campos_orgao`). Esta função também não aplica as
-    checagens do formulário (critério obrigatório, datas); as que importam
-    ficam no schema (``InputCJSGTRF3``).
-
-    O formulário tem um só par de datas (``data_inicial`` e ``data_final``) e
-    o seletor ``data_tipo``. Com data de publicação em ``inp``, o par leva as
-    datas de publicação e ``data_tipo`` vale ``"0"``; nos demais casos leva as
-    de julgamento e vale ``"1"``, que na aba de monocráticas é a data da
-    decisão. O schema recusa os dois tipos juntos antes de a busca chegar
-    aqui.
+    Os dropdowns vão como ``"0"`` e o filtro viaja nos campos ocultos
+    (``hdnMagistrado``, ``hdnClasse``, ``hdnOrgao``, ``hdnOrgaoJef``), nos
+    moldes do formulário. A legislação vai só em ``legislacao``, porque o
+    servidor ignora ``hdnLegislacao``. O único par de datas leva as de
+    publicação (``data_tipo`` ``"0"``), se houver, ou as de julgamento
+    (``"1"``). O par de órgão da opção e o ID do caso em
+    ``sistema_interamericano`` dependem do formulário da aba e ficam com
+    :func:`cjsg_download_manager`.
 
     Args:
-        inp: Filtros da busca, como saem de ``apply_input_pipeline_search``.
-            As datas têm que estar em ``DD/MM/AAAA``
-            (``InputCJSGTRF3.BACKEND_DATE_FORMAT``): o pipeline do client as
-            converte, e um modelo montado à mão (script de captura, testes)
-            precisa trazê-las já nesse formato, porque esta função as copia
-            sem converter. ``relator``, ``classe`` e ``orgao_julgador`` são o
-            texto que o portal indexa, e não o ID do dropdown. O nome do caso
-            em ``sistema_interamericano`` fica fora do corpo: só o
-            formulário da aba dá o ID, e :func:`cjsg_download_manager` o
-            acrescenta. ``base`` só decide as caixas de origem das
-            monocráticas, porque a aba é escolhida pelo ``GET`` anterior. ``paginas`` não entra no corpo.
+        inp: Filtros da busca, com as datas já em ``DD/MM/AAAA``.
 
     Returns:
         Dicionário pronto para ``data=`` do ``requests``.
     """
-    por_publicacao = bool(inp.data_publicacao_inicio or inp.data_publicacao_fim)
+    por_publicacao = inp.por_publicacao
     data_inicial = inp.data_publicacao_inicio if por_publicacao else inp.data_julgamento_inicio
     data_final = inp.data_publicacao_fim if por_publicacao else inp.data_julgamento_fim
     orgao = _texto_campo(_orgao_indexado(inp.orgao_julgador), "({}).org.")
@@ -411,28 +317,12 @@ _LISTA_SEM_DOCUMENTOS = PaginaEsperada(
 def _check_lista(html: str | HtmlElement, url: str, *, pagina: int = 1) -> list[HtmlElement]:
     """Devolve os documentos da página; levanta se ela não for a lista de resultados.
 
-    O portal responde 200 também quando devolve outra coisa no lugar da lista
-    (o formulário de busca, uma página de manutenção). Sem esta checagem essa
-    resposta chegaria ao parser, que não acha documento nenhum e devolve o
-    mesmo DataFrame vazio de uma busca sem resultados. A lista é reconhecida
-    por ter ao menos um documento ou o aviso de nenhum resultado no lugar dos
-    links de página (``section.secao-paginas``); a frase em outro lugar da
-    página não conta. Se o aviso combina com a busca (a página pedida dentro
-    do total tem que trazer documento), quem confere é a
-    :class:`~juscraper.utils.pagination.ConferenciaDePaginas`
-    da busca, em :func:`cjsg_download_manager`.
-
-    Args:
-        html: Corpo da resposta, ou a página já lida (``HtmlElement``).
-        url: Endereço da resposta, citado na mensagem de erro.
-        pagina: Número da página, para a mensagem.
-
-    Returns:
-        Os documentos (``li.acordao-retorno``); ``[]`` na página com o aviso.
+    O portal responde 200 também com o formulário ou uma página de manutenção,
+    que o parser leria como busca vazia. É lista a página com documentos ou com
+    o aviso de nenhum resultado em ``section.secao-paginas``.
 
     Raises:
-        PaginaInesperadaError: A página não traz documentos nem o aviso de
-            nenhum resultado. Herda de ``RuntimeError``.
+        PaginaInesperadaError: A página não traz documentos nem o aviso.
     """
     doc = parse_html(html)
     documentos = css_select(doc, SELETOR_DOCUMENTO)
@@ -442,13 +332,7 @@ def _check_lista(html: str | HtmlElement, url: str, *, pagina: int = 1) -> list[
 
 
 def _chaves(documentos: list[HtmlElement]) -> list[tuple[str | None, str | None]]:
-    """``(processo, contador "i/TOTAL)")`` de cada documento, para a conferência de repetição.
-
-    O contador é a posição do documento na busca inteira, e o processo
-    distingue os documentos da página que perdeu o contador. O documento sem
-    os dois fica de fora, para que o markup novo não faça páginas diferentes
-    passarem por repetidas.
-    """
+    """``(processo, contador "i/TOTAL)")`` de cada documento que tem algum dos dois, para achar página repetida."""
     chaves = [
         (_texto(css_first(documento, "div.processo > span.info")), _texto(css_first(documento, ".contagem")))
         for documento in documentos
@@ -457,12 +341,9 @@ def _chaves(documentos: list[HtmlElement]) -> list[tuple[str | None, str | None]
 
 
 def cjsg_n_results(html: str | HtmlElement) -> int | None:
-    """Extrai o total de documentos da busca a partir de uma página da lista.
+    """Total de documentos da busca, pelo resumo ``section.secao-total`` ou pelo contador do primeiro item.
 
-    Lê o resumo ``N ~ TOTAL`` (``section.secao-total``) e, se ele faltar, o
-    contador ``i/TOTAL)`` do primeiro item. Página com "Nenhum Resultado
-    Encontrado" vale 0. Devolve ``None`` quando nenhum formato casa. Aceita a
-    página já lida (``HtmlElement``), que não é alterada.
+    O aviso de nenhum resultado vale 0; ``None`` quando nenhum formato casa.
     """
     doc = parse_html(html)
     total = extract_count_with_cascade(
@@ -481,17 +362,10 @@ def cjsg_n_results(html: str | HtmlElement) -> int | None:
 
 
 def _total_de_paginas(paginas: Paginas | None, n_paginas: int | None) -> int:
-    """O total de páginas que corta a seleção, para :func:`baixar_paginas_pedidas`.
-
-    Com o total lido, as páginas além dele vão para o log, sem requisição: o
-    portal não tem o que devolver para elas. ``n_paginas=None`` só chega aqui
-    para uma primeira página que já passou por :func:`_check_lista` e traz
-    documentos, mas cujo resumo e contador não foram lidos: o pedido explícito
-    é mantido sem corte (o total vale a maior página pedida), e cada página
-    baixada passa pela mesma checagem.
+    """Total de páginas que corta a seleção; sem o total lido, a maior página pedida.
 
     Raises:
-        ValueError: ``paginas=None`` sem o total, que não diz até onde ir.
+        ValueError: ``paginas=None`` sem o total lido.
     """
     if n_paginas is not None:
         return max(n_paginas, 1)
@@ -513,53 +387,31 @@ def cjsg_download_manager(
 ) -> list[str]:
     """Executa uma busca e devolve o HTML das páginas pedidas da lista resumida.
 
-    O modelo é a fonte única da busca: dele saem o corpo do POST
-    (:func:`build_cjsg_payload`), a aba aberta no ``GET`` inicial, as páginas
-    pedidas e o tamanho de página que converte o total de documentos em total
-    de páginas. Assim o tamanho enviado ao portal e o usado na conta não têm
-    como divergir. Com ``orgao_julgador``, o formulário devolvido pelo ``GET``
-    da aba dá o par de rótulo e nome indexado que o navegador mandaria
-    (:func:`_campos_orgao`), sem requisição a mais; com o nome do caso em
-    ``sistema_interamericano``, o mesmo formulário dá o ID da opção
-    (:func:`_id_sistema_interamericano`).
+    O formulário do ``GET`` da aba dá, sem requisição a mais, o par do órgão
+    julgador (:func:`_campos_orgao`) e o ID do caso em ``sistema_interamericano``.
 
     Args:
-        inp: Filtros da busca, como saem de ``apply_input_pipeline_search``.
-            ``paginas`` é 1-based, e ``None`` baixa todas.
-        request_fn: ``HTTPScraper._request_with_retry`` do client. Recebe
-            ``perfil=PERFIL_CJSG`` em toda requisição.
+        inp: Filtros da busca; ``paginas`` é 1-based, e ``None`` baixa todas.
+        request_fn: ``HTTPScraper._request_with_retry`` do client.
         session: Sessão isolada da busca (:func:`build_cjsg_session`).
         sleep_time: Pausa, em segundos, entre páginas.
-        retomada: Pasta da coleta retomável, aberta pelo client; com ela, cada
-            página lida vai para a pasta e o retorno é vazio.
+        retomada: Pasta da coleta retomável; com ela, as páginas vão para a
+            pasta e o retorno é vazio.
 
     Returns:
-        Lista de HTML, uma entrada por página baixada, na ordem pedida. A
-            página 1 vem da resposta do próprio POST; se ela não foi pedida, é
-            descartada.
+        HTML de cada página baixada, na ordem pedida.
 
     Raises:
-        BotChallengeBlockedError: 403 do Akamai (``Access Denied`` ou sensor
-            de bot); sem retry, porque o bloqueio vale para o IP inteiro.
-        requests.Timeout: O portal não respondeu depois das tentativas do
-            perfil ``cjsg``. Na abertura da busca (``GET`` da aba ou
-            ``POST``), numa sessão sem o TLS de navegador, o erro leva
-            :data:`NOTA_SEM_TLS`, que manda instalar ``juscraper[tls]``.
-        PaginaInesperadaError: O portal redirecionou para a página de sessão
-            expirada, ou respondeu 200 com uma página que não é a lista de
-            resultados (formulário de busca, manutenção); vale para a primeira
-            página e para as seguintes. Da página 2 em diante, também quando a
-            página traz o aviso de nenhum resultado e o total lido na primeira
-            é maior que zero. Na página 1 de uma busca de várias páginas,
-            também quando ela não traz ``tamanho_pagina`` documentos. Herda
-            de ``RuntimeError``, o erro levantado antes dela.
-        RuntimeError: ``sistema_interamericano`` traz o nome do caso e a aba
-            não tem o dropdown.
-        ValueError: ``orgao_julgador`` corresponde a mais de uma opção do
-            dropdown da aba; o nome do caso em ``sistema_interamericano``
-            não corresponde a uma opção só; ou ``paginas=None`` e a primeira página traz
-            documentos, mas o total de resultados não pôde ser lido.
+        BotChallengeBlockedError: 403 do Akamai.
+        requests.Timeout: O portal não respondeu; sem o TLS de navegador, o erro
+            leva :data:`NOTA_SEM_TLS`.
+        PaginaInesperadaError: Sessão expirada, página que não é a lista ou
+            página que não combina com o total da busca.
+        RuntimeError: Nome do caso em ``sistema_interamericano`` e aba sem o dropdown.
+        ValueError: Órgão ou caso ambíguo, ou ``paginas=None`` sem o total lido.
     """
+    if coleta_completa(retomada, inp.paginas_normalizadas, None, tribunal="TRF3"):
+        return []
     payload = build_cjsg_payload(inp)
     index_url = INDEX_URL.format(indice=BASES[inp.base][0])
     comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": partial(guarda_anti_bot, tribunal=TRIBUNAL)}
@@ -598,12 +450,8 @@ def cjsg_download_manager(
     n_paginas = _total_de_paginas(
         inp.paginas_normalizadas, None if total is None else math.ceil(total / inp.tamanho_pagina)
     )
-    # Uma conferência para a busca inteira: guarda os documentos de cada página
-    # e levanta na que repete outra. Com o total lido, toda página que chega a
-    # ``buscar`` está dentro dele e tem que trazer documento. Com o total
-    # ilegível, a página pode estar além do fim da busca, e o aviso de nenhum
-    # resultado continua aceito. Com ele, a página 1 de uma busca de várias
-    # páginas tem de trazer ``tamanho_pagina`` documentos.
+    # Uma conferência para a busca inteira: levanta na página repetida e, com o
+    # total lido, na página vazia dentro dele.
     conferencia = ConferenciaDePaginas(
         "TRF3",
         n_pags=None if total is None else n_paginas,
@@ -621,9 +469,7 @@ def cjsg_download_manager(
         conferencia.conferir(pagina, len(documentos), chaves=_chaves(documentos), url=page.url)
         return page.text
 
-    # A página 1 é a resposta do POST, que abre a busca; ela vai ao laço comum
-    # em ``pagina_1`` e só entra no retorno se foi pedida. Sem ``itens_da_pagina``,
-    # o laço não confere: a conferência da busca é a de ``buscar``.
+    # A página 1 é a resposta do POST e só entra no retorno se foi pedida.
     return baixar_paginas_pedidas(
         inp.paginas_normalizadas,
         buscar,

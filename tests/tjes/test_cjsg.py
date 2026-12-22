@@ -20,6 +20,7 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.courts.tjes.client import TJESScraper
 from juscraper.courts.tjes.download import _RESPOSTA
+from juscraper.utils.cnj import CNJ_FORMATADO
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
@@ -43,20 +44,29 @@ def cjpg_pagina_1(scraper_cjpg: TJESScraper) -> pd.DataFrame:
 
 
 @pytest.fixture(scope="module")
-def total_sem_filtro() -> Callable[[str], int]:
-    """Total de ``"dano moral"`` sem filtro em cada core, contado uma vez por módulo."""
+def sem_filtro() -> Callable[[str], list]:
+    """Página 1 crua de ``"dano moral"`` sem filtro em cada core, baixada uma vez por módulo.
+
+    Traz o ``total`` e as contagens por nome de cada campo (``facets``).
+    """
     scraper = jus.scraper("tjes")
 
     @cache
-    def total(core: str) -> int:
+    def pagina(core: str) -> list:
         if core == "pje1g":
             brutos = scraper.cjpg_download("dano moral", paginas=1, tamanho_pagina=1)
         else:
             brutos = scraper.cjsg_download("dano moral", core=core, paginas=1, tamanho_pagina=1)
         assert isinstance(brutos, list)
-        return int(brutos[0]["total"])
+        return brutos
 
-    return total
+    return pagina
+
+
+@pytest.fixture(scope="module")
+def total_sem_filtro(sem_filtro: Callable[[str], list]) -> Callable[[str], int]:
+    """Total de ``"dano moral"`` sem filtro em cada core."""
+    return lambda core: total_da_pagina_1(_RESPOSTA, sem_filtro(core))
 
 
 def _conferir_filtro(total_sem_filtro: int, com_filtro: list | str, parse, coluna: str, valor: str) -> None:
@@ -65,6 +75,7 @@ def _conferir_filtro(total_sem_filtro: int, com_filtro: list | str, parse, colun
     assert 0 < com_filtro[0]["total"] < total_sem_filtro
     df = parse(com_filtro)
     assert len(df) > 0
+    # O índice guarda parte dos nomes com espaço nas pontas ("TERCEIRA CÂMARA CÍVEL "), e a coluna sai aparada.
     assert set(df[coluna]) == {valor}
 
 
@@ -143,11 +154,60 @@ class TestCJSGTJES(CJSGComum):
         com_filtro = scraper.cjsg_download("dano moral", core=core, relator=relator, paginas=1)
         _conferir_filtro(total_sem_filtro(core), com_filtro, scraper.cjsg_parse, "relator", relator)
 
+    @pytest.mark.parametrize("orgao", ["TERCEIRA CÂMARA CÍVEL", "SEGUNDA CÂMARA CÍVEL"])
+    def test_orgao_julgador_do_legado_conta_como_a_faceta(self, scraper: TJESScraper, sem_filtro, orgao):
+        """O total com o órgão é a contagem dele na busca sem filtro, com ou sem espaço no índice.
+
+        Em 20/12/2026, pelo parâmetro ``orgao_julgador``, "TERCEIRA CÂMARA CÍVEL",
+        guardado com um espaço no fim, dava zero, e "SEGUNDA CÂMARA CÍVEL", 3.752
+        das 8.677 decisões de "dano moral" na faceta: o servidor juntava o órgão
+        ao termo sem parênteses, e o Solr lia "moral E órgão".
+        """
+        brutos = sem_filtro("legado")
+        facetas = brutos[0]["facets"]["facet_fields"]["orgao_julgador"]
+        contagem = sum(n for nome, n in zip(facetas[0::2], facetas[1::2], strict=True) if nome.strip() == orgao)
+        com_filtro = scraper.cjsg_download("dano moral", core="legado", orgao_julgador=orgao, paginas=1)
+        _conferir_filtro(total_da_pagina_1(_RESPOSTA, brutos), com_filtro, scraper.cjsg_parse, "orgao_julgador", orgao)
+        assert total_da_pagina_1(_RESPOSTA, com_filtro) == contagem
+
+    def test_datas_nao_encolhem_o_termo(self, scraper: TJESScraper):
+        """Com as datas, "dano moral" traz mais que "moral": o termo vai entre parênteses.
+
+        O servidor junta as datas ao termo com AND; sem os parênteses, "dano
+        moral" virava "moral E datas", e os dois totais saíam iguais (6.634 no
+        ``pje2g`` em 20/12/2026, contra 11.415 com os parênteses).
+        """
+        datas = {"data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": "2024-06-30"}
+        dano_moral = scraper.cjsg_download("dano moral", paginas=1, tamanho_pagina=1, **datas)
+        moral = scraper.cjsg_download("moral", paginas=1, tamanho_pagina=1, **datas)
+        assert total_da_pagina_1(_RESPOSTA, dano_moral) > total_da_pagina_1(_RESPOSTA, moral)
+
     def test_filtro_classe_na_turma_recursal_legado(self, scraper: TJESScraper, total_sem_filtro):
         """A classe do ``turma_recursal_legado`` filtra pelo ``classe_processo``; no outro campo, virava texto."""
         classe = "Embargos de Declaração"
         com_filtro = scraper.cjsg_download("dano moral", core="turma_recursal_legado", classe=classe, paginas=1)
         _conferir_filtro(total_sem_filtro("turma_recursal_legado"), com_filtro, scraper.cjsg_parse, "classe", classe)
+
+    def test_processo_da_turma_recursal_no_formato_cnj(self, scraper: TJESScraper):
+        """O core manda o CNJ sem os zeros à esquerda; ``processo`` sai formatado.
+
+        O que não sai formatado é o número que não é CNJ do TJES, só com dígitos
+        (número antigo dos Juizados ou dígito verificador errado na fonte).
+        """
+        processos = scraper.cjsg("dano moral", core="turma_recursal_legado", paginas=1)["processo"]
+        formatados = processos.str.fullmatch(CNJ_FORMATADO)
+        assert formatados.any(), processos.tolist()
+        assert processos[~formatados].str.fullmatch(r"\d+").all(), processos[~formatados].tolist()
+
+    def test_processo_do_legado_no_formato_cnj(self, scraper: TJESScraper):
+        """O core junta o número antigo ao CNJ com " | "; ``processo`` sai só com o CNJ.
+
+        Em 21/12/2026, todo número do core trazia um CNJ, e a página 1 de "dano
+        moral" trazia números com e sem o antigo.
+        """
+        df = scraper.cjsg("dano moral", core="legado", paginas=1)
+        assert df["processo"].str.fullmatch(CNJ_FORMATADO, na=False).all(), df["processo"].tolist()
+        assert df["numero_antigo"].notna().any(), df["numero_antigo"].tolist()
 
     def test_core_pje2g_mono(self, scraper: TJESScraper):
         """Querying the pje2g_mono core works."""

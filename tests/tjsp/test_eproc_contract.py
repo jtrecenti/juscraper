@@ -563,6 +563,7 @@ def test_parte_do_esaj_nao_volta_ao_fonte(tjsp, mocker, metodo, chave, fonte):
 
 @pytest.mark.parametrize(("metodo", "busca", "sample", "n"), [
     ("baixar_acordaos", "cjsg", "cjsg/eproc_colegio_recursal.html", 38),
+    ("baixar_acordaos_por_processo", "cjsg", "cjsg/eproc_colegio_recursal.html", 38),
     ("baixar_sentencas", "cjpg", "cjpg/eproc_resultados.html", 49),
 ])
 @responses.activate
@@ -573,6 +574,23 @@ def test_lote_sobre_a_tabela_do_eproc_marca_cada_linha(tjsp, metodo, busca, samp
         lote = getattr(tjsp, metodo)(tabela)
     assert lote["motivo_falha"].tolist() == ["entrada_invalida"] * n
     assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_acordaos_por_processo_de_ambos_baixa_so_a_linha_do_esaj(tjsp, mocker):
+    """A linha do eproc tem ``processo`` e ``data_julgamento``, mas não vai à consulta do eSAJ."""
+    baixar = mocker.patch.object(TJSPScraper, "baixar_acordao_por_processo", return_value="acordao.pdf")
+    tabela = pd.DataFrame({
+        "processo": ["1000000-00.2024.8.26.0100", "4007440-32.2025.8.26.0477"],
+        "data_julgamento": ["10/12/2026", "10/12/2026"],
+        "fonte": ["esaj", "eproc"],
+    })
+    with pytest.warns(UserWarning, match="4007440-32.2025.8.26.0477: entrada_invalida"):
+        lote = tjsp.baixar_acordaos_por_processo(tabela)
+    assert lote["caminho_acordao"].tolist() == ["acordao.pdf", None]
+    assert lote["motivo_falha"].tolist() == [None, "entrada_invalida"]
+    baixar.assert_called_once_with("1000000-00.2024.8.26.0100", "10/12/2026", None)
+    assert len(responses.calls) == 0
 
 
 # ---------- download e parse --------------------------------------------------

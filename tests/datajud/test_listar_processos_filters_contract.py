@@ -20,7 +20,9 @@ from responses.matchers import header_matcher, json_params_matcher
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
+from juscraper.aggregators.datajud.schemas import InputListarProcessosDataJud
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from tests.datajud._listar_processos import QUERY_PERSONALIZADA
 from tests.fixtures.capture.datajud import build_payload as _payload
 
 BASE = DatajudScraper.BASE_API_URL
@@ -224,15 +226,8 @@ def test_query_override_propaga(mocker):
     literalmente, sem wrapping. Outros campos do payload (size/sort/source)
     continuam controlados pela biblioteca."""
     mocker.patch("time.sleep")
-    custom_query = {
-        "bool": {
-            "must_not": [{"exists": {"field": "orgaoJulgador.nome"}}],
-            "should": [{"match": {"classe.nome": "tutela"}}],
-            "minimum_should_match": 1,
-        }
-    }
     expected_body = {
-        "query": custom_query,
+        "query": QUERY_PERSONALIZADA,
         "size": 10,
         "track_total_hits": True,
         "sort": [{"id.keyword": "asc"}],
@@ -248,7 +243,7 @@ def test_query_override_propaga(mocker):
     )
     df = jus.scraper("datajud").listar_processos(
         tribunal="TJSP",
-        query=custom_query,
+        query=QUERY_PERSONALIZADA,
         tamanho_pagina=10,
         paginas=range(1, 2),
     )
@@ -340,17 +335,29 @@ def test_data_ajuizamento_range_invertido():
         )
 
 
-def test_tipo_movimentacao_desconhecido_lista_validos():
+def test_tipo_movimentacao_desconhecido_sugere_os_parecidos():
     with pytest.raises(ValidationError) as excinfo:
         jus.scraper("datajud").listar_processos(
             tribunal="TJSP",
-            tipos_movimentacao=["decisao", "inexistente_xyz"],
+            tipos_movimentacao=["decisao", "sentensa"],
         )
     msg = str(excinfo.value)
-    assert "inexistente_xyz" in msg
-    # A mensagem lista os nomes validos para guiar o usuario.
-    assert "decisao" in msg
-    assert "sentenca" in msg
+    assert "tipos_movimentacao 'sentensa' não está nas categorias mapeadas" in msg
+    # A mensagem sugere o nome parecido e aponta movimentos_codigo para o que não está mapeado.
+    assert "['sentenca']" in msg
+    assert "movimentos_codigo" in msg
+
+
+@pytest.mark.parametrize(
+    ("valor", "esperado"),
+    [
+        ("Decisão", ["decisao"]),
+        ("transito julgado", ["transito_julgado"]),
+        (["SENTENÇA", "tutela"], ["sentenca", "tutela"]),
+    ],
+)
+def test_tipo_movimentacao_aceita_nome_solto_sem_acento_nem_caixa(valor, esperado):
+    assert InputListarProcessosDataJud(tribunal="TJSP", tipos_movimentacao=valor).tipos_movimentacao == esperado
 
 
 @pytest.mark.parametrize(

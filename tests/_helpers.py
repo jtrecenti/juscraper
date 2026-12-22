@@ -29,13 +29,13 @@ from pathlib import Path
 from typing import Any, Literal, NamedTuple, TypeVar, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
+import jwt
 import lxml.html
 import pandas as pd
 import pytest
 import requests
 import responses
 import yaml
-from pydantic import ValidationError
 from requests import PreparedRequest
 from responses import matchers
 from urllib3.exceptions import ProtocolError
@@ -43,7 +43,8 @@ from urllib3.exceptions import ProtocolError
 from juscraper import _SCRAPERS
 from juscraper.core.tls_navegador import tls_navegador_disponivel
 from juscraper.courts._esaj.processo import parse_cursor
-from tests.schemas._registro import modulos
+from juscraper.schemas import UmaDataSoMixin
+from tests.schemas._registro import INPUT_SCHEMAS, modulos, raspadores, resolve
 
 _SAMPLES_ROOT = Path(__file__).parent
 
@@ -115,6 +116,7 @@ def classes_publicadas() -> dict[type, bool]:
 
 _T = TypeVar("_T")
 _Erro = TypeVar("_Erro", bound=BaseException)
+_Texto = TypeVar("_Texto", str, bytes)
 
 
 def subclasses(classe: type[_T]) -> list[type[_T]]:
@@ -193,6 +195,39 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_bytes()
+
+
+def trocar(texto: _Texto, antes: _Texto, depois: _Texto, *, vezes: int = 1) -> _Texto:
+    """``texto`` com ``antes`` trocado por ``depois``, conferindo que ``antes`` aparece exatamente ``vezes`` vezes.
+
+    A troca num sample real exercita uma variação que o sample não traz. Se o
+    trecho sumir do sample (numa regravação), um ``replace`` puro devolveria o
+    sample intacto, e o teste passaria sem exercitar a variação.
+    """
+    achadas = texto.count(antes)
+    assert achadas == vezes, f"{antes!r} aparece {achadas} vez(es) no texto; esperado: {vezes}"
+    return texto.replace(antes, depois)
+
+
+def trocar_todas(texto: _Texto, antes: _Texto, depois: _Texto) -> _Texto:
+    """Como :func:`trocar`, para o trecho que se repete na página: de uma ocorrência em diante, todas trocadas."""
+    assert antes in texto, f"{antes!r} não aparece no texto"
+    return texto.replace(antes, depois)
+
+
+# Chave HMAC de 32+ bytes: abaixo disso o PyJWT emite InsecureKeyLengthWarning,
+# que o ``filterwarnings = ["error"]`` transforma em falha. O ``auth()`` do
+# JusBR e do PDPJ não confere a assinatura (``core/auth.py::validar_jwt``).
+_CHAVE_JWT = "0123456789abcdef0123456789abcdef-test"
+
+
+def jwt_de_teste(**claims: Any) -> str:
+    """JWT HS256 com uma chave de teste: ``sub="tester"`` e ``exp`` em 2286, que ``claims`` trocam.
+
+    ``exp=None`` (ou qualquer claim ``None``) tira o claim do token.
+    """
+    todos = {"sub": "tester", "exp": 9999999999, **claims}
+    return jwt.encode({chave: valor for chave, valor in todos.items() if valor is not None}, _CHAVE_JWT, "HS256")
 
 
 # Campos de id dos itens nos portais JSON (``_id`` do Elasticsearch, ``uuid`` do
@@ -954,23 +989,34 @@ _PUBLICACAO_DATES = {
 _DATE_FILTER_SETS = ({**_JULGAMENTO_DATES, **_PUBLICACAO_DATES}, _JULGAMENTO_DATES, _PUBLICACAO_DATES)
 
 
+def _conjuntos_de_datas(scraper) -> tuple[dict[str, str], ...]:
+    """Os conjuntos de datas do ``cjsg`` de ``scraper``: sem as duas juntas quando o portal tem um intervalo só.
+
+    Lê a regra no schema: o que herda :class:`~juscraper.schemas.UmaDataSoMixin`
+    (TJRR, TRF3) recusa as duas datas juntas, e o teste não as pede. O objeto
+    que não é um raspador do registro (o falso dos testes do helper) recebe todos.
+    """
+    sigla = next((sigla for sigla, classe in raspadores().items() if type(scraper) is classe), None)
+    if sigla is None:
+        return _DATE_FILTER_SETS
+    schema = resolve(*INPUT_SCHEMAS[(sigla, "cjsg")])
+    return _DATE_FILTER_SETS[1:] if issubclass(schema, UmaDataSoMixin) else _DATE_FILTER_SETS
+
+
 def _consultar_janela(scraper, *paginas: int | range) -> tuple[dict[str, str], list[pd.DataFrame]]:
     """Tenta as duas datas, só julgamento e só publicação, até a primeira página trazer linhas.
 
     Se todas as buscas aceitas vierem vazias, devolve a última. O tribunal que
-    recusa um conjunto pelo nome (``TypeError``) passa ao seguinte, e também o
-    que recusa as duas datas juntas (``ValidationError``) porque o portal tem
-    um intervalo de datas só, como o TJRR. Se recusar todos, propaga o último
-    erro para o xfail do release.
+    recusa um conjunto pelo nome (``TypeError``) passa ao seguinte; o que tem
+    um intervalo de datas só não recebe as duas juntas (:func:`_conjuntos_de_datas`),
+    e o ``ValidationError`` de qualquer conjunto é regressão. Se recusar todos,
+    propaga o último erro para o xfail do release.
     """
     resultado = None
-    for filtros in _DATE_FILTER_SETS:
+    for filtros in _conjuntos_de_datas(scraper):
         try:
             tabelas = [_call_cjsg_with_fallback(scraper, {**filtros, "paginas": p}) for p in paginas]
-        except (TypeError, ValidationError) as exc:
-            # A recusa de valor só vale para o conjunto com as duas datas; nos outros, é regressão.
-            if isinstance(exc, ValidationError) and filtros is not _DATE_FILTER_SETS[0]:
-                raise
+        except TypeError as exc:
             erro = exc
             continue
         resultado = filtros, tabelas

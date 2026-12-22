@@ -87,15 +87,10 @@ def _mensagem_falha_parcial(
     recebidos: int,
     total_info: TotalDaConsulta | None,
 ) -> str:
-    """Diagnóstico da paginação interrompida, com quanto veio e quanto faltou.
+    """Mensagem do ``ColetaParcialError``: quanto veio e quanto a consulta achou.
 
-    Vira a mensagem do ``ColetaParcialError``; os registros recebidos ficam
-    em ``erro.resultado``.
-
-    ``total_info`` é o ``hits.total`` da página 1, que a consulta já traz
-    (``track_total_hits``); é ``None`` quando a falha foi na própria página 1.
-    ``relation == "gte"`` indica total truncado pelo Elasticsearch, então o
-    texto diz "pelo menos".
+    ``total_info`` é o ``hits.total`` da página 1 (``None`` se a falha foi nela);
+    com ``relation == "gte"``, o texto diz "pelo menos".
     """
     inicio = f"DataJud: falha ao consultar alias {alias!r} na página {pagina}."
     if total_info is None:

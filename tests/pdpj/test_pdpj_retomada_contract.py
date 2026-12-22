@@ -19,11 +19,8 @@ from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import PastaRecusadaError
 from tests._amostras_de_falha import levantar
 from tests._helpers import LoteRetomavel, load_sample
+from tests.pdpj._raspador import FAKE_TOKEN
 
-FAKE_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
 PROCESSOS = ["10029886420194014100", "00000011120248260100", "00000022220248260100"]
 
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from ....schemas import (
     AutoChunkMixin,
@@ -25,38 +25,22 @@ from ....schemas.cjsg import OutputCJSGBase
 
 
 class InputCJPGEprocTJSP(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
-    """Filtros do ``cjpg`` que o eproc entende: termo, processo e intervalo de julgamento.
-
-    ``id_processo`` vai em ``txtProcesso``, com ou sem máscara. Sem
-    ``data_julgamento_inicio``, a busca começa em 01/01/2025, antes da primeira
-    decisão do eproc do TJSP (31/03/2025).
-    """
+    """Filtros do ``cjpg`` do TJSP que o eproc entende; base de :class:`InputCJPGTJSP`."""
 
     pesquisa: str = ""
     id_processo: str | None = None
 
 
 class InputCJSGEprocTJSP(SearchBase, DataJulgamentoMixin, AutoChunkMixin, CountOnlyMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` que o eproc entende: termo, processo, instância, tipo de decisão e julgamento.
-
-    ``numero_recurso`` vai em ``txtProcesso``; no eproc, o recurso guarda o CNJ
-    do processo de origem. ``baixar_sg`` escolhe o 2º grau (``True``) ou o
-    Colégio Recursal (``False``), e ``tipo_decisao``, o acórdão ou a decisão
-    monocrática.
-    """
+    """Filtros do ``cjsg`` do TJSP que o eproc entende; base de :class:`InputCJSGTJSP`."""
 
     numero_recurso: str | None = None
-    baixar_sg: bool = True
+    baixar_sg: bool = Field(default=True, description="``True`` busca no segundo grau; ``False``, no colégio recursal.")
     tipo_decisao: Literal["acordao", "monocratica"] = "acordao"
 
 
 class OutputCJPGEprocTJSP(BaseModel):
-    """Colunas de uma linha do ``cjpg`` do TJSP vinda do eproc.
-
-    ``vara`` é o órgão julgador da página e ``relator``, o magistrado, como no
-    eSAJ. O eproc traz o julgamento e a publicação, em vez da disponibilização
-    do eSAJ, e ``tipo_documento`` diz se é sentença ou decisão monocrática.
-    """
+    """Colunas das linhas do eproc em :meth:`TJSPScraper.cjpg`."""
 
     id_processo: str
     id_jurisprudencia: str | None = None
@@ -72,11 +56,7 @@ class OutputCJPGEprocTJSP(BaseModel):
 
 
 class OutputCJSGEprocTJSP(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas de uma linha do ``cjsg`` do TJSP vinda do eproc.
-
-    ``processo`` é o CNJ sem o sufixo ``/TJSP``; ``classe``, o nome da classe
-    sem a sigla; ``tipo_documento``, ``"Acórdão"`` ou ``"Decisão monocrática"``.
-    """
+    """Colunas das linhas do eproc em :meth:`TJSPScraper.cjsg`."""
 
     id_jurisprudencia: str | None = None
     classe: str | None = None

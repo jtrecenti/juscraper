@@ -25,7 +25,7 @@ import requests
 from bs4 import BeautifulSoup, Comment
 
 import juscraper as jus
-from juscraper.core.download import tem_cabecalho_pdf
+from juscraper.core.download import MARCA_DO_CAS, tem_cabecalho_pdf
 from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.core.html import css_first, parse_html
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
@@ -288,15 +288,16 @@ def build_session(
     return session
 
 
-def fetch_cjpg_page1(session: requests.Session, base_url: str, pesquisa: str) -> requests.Response:
-    """Primeira página do cjpg do eSAJ (TJSP e TJMS) para ``pesquisa``.
+def fetch_cjpg_page1(session: requests.Session, base_url: str, pesquisa: str, **filtros: Any) -> requests.Response:
+    """Primeira página do cjpg do eSAJ (TJSP e TJMS) para ``pesquisa`` e ``filtros`` (de ``make_tjsp_cjpg_params``).
 
     Passa antes por ``cjpg/open.do``, que grava o JSESSIONID e os cookies
     que o servidor passou a exigir de consultas anônimas. O raspador não faz
     isso, mas o navegador faz.
     """
     session.get(f"{base_url}cjpg/open.do", timeout=60)
-    resposta = session.get(f"{base_url}cjpg/pesquisar.do", params=make_tjsp_cjpg_params(pesquisa), timeout=60)
+    params = make_tjsp_cjpg_params(pesquisa, **filtros)
+    resposta = session.get(f"{base_url}cjpg/pesquisar.do", params=params, timeout=60)
     resposta.raise_for_status()
     return resposta
 
@@ -328,39 +329,53 @@ def capture_cjpg_sem_campo(tribunal: str, session: requests.Session, base_url: s
     logger.warning("[%s] o cjpg aceitou a busca sem campo; sem_campo.html fica como está", tribunal)
 
 
-def capture_getarquivo_sem_caschecked(
-    tribunal: str, session: requests.Session, base_url: str, cd_acordao: str
-) -> None:
-    """Grava ``acordao/getarquivo_sem_caschecked.html``: o desvio ao CAS em ``cjsg/getArquivo.do``.
+class PaginaNoLugarDoPdf(NamedTuple):
+    """Uma página que ``cjsg/getArquivo.do`` serve no lugar do PDF, para :func:`capture_getarquivo_nao_pdf`."""
 
-    Com ``casChecked=true`` a rota serve o PDF (``baixar_acordao``); sem ele,
-    uma página que carrega ``sajcas/verificarLogin.js`` e redireciona por
-    JavaScript (TJSP desde 2026-11 e TJMS desde 2026-12). Se vier o PDF, avisa
-    e o sample gravado fica como está.
+    nome: str
+    """Nome do sample em ``tests/<tribunal>/samples/acordao/``."""
+    marcador: bytes
+    """Trecho do corpo que identifica a página: a marca de ``PAGINAS_NO_LUGAR_DO_PDF``, quando o raspador a conhece."""
+
+
+# Sem ``casChecked=true`` a rota manda ao CAS: uma página que carrega
+# ``sajcas/verificarLogin.js`` e redireciona por JavaScript para a mesma URL com
+# ``casChecked=true``, que serve o PDF (``baixar_acordao``). TJSP desde 2026-11 e
+# TJMS desde 2026-12; o 302 para ``cjsg/jsp/verificarLoginArquivo.jsp`` termina
+# em HTTP 200.
+SEM_CASCHECKED = PaginaNoLugarDoPdf("getarquivo_sem_caschecked.html", MARCA_DO_CAS)
+
+
+def capture_getarquivo_nao_pdf(
+    tribunal: str, session: requests.Session, base_url: str, cd_acordao: str, pagina: PaginaNoLugarDoPdf
+) -> None:
+    """Grava ``acordao/<pagina.nome>``: a página que ``cjsg/getArquivo.do`` serve no lugar do PDF.
+
+    O pedido vai sem ``casChecked``. Se vier o PDF, avisa e o sample gravado
+    fica como está.
 
     Args:
         tribunal: Sigla do tribunal, minúscula.
         session: Sessão nova, sem login.
         base_url: Raiz do eSAJ do tribunal, terminada em ``/``.
-        cd_acordao: Código da primeira linha de ``cjsg/single_page.html``.
+        cd_acordao: Código do acórdão pedido.
+        pagina: Nome do sample e marcador que a página tem de trazer.
 
     Raises:
-        RuntimeError: Nem a página do CAS nem o PDF; nada é gravado.
+        RuntimeError: Status diferente de 200, ou HTTP 200 que não é o PDF
+            nem traz ``pagina.marcador``; nada é gravado.
     """
     r = session.get(f"{base_url}cjsg/getArquivo.do", params={"cdAcordao": cd_acordao, "cdForo": "0"}, timeout=60)
-    if tem_cabecalho_pdf(r.content):
-        logger.warning(
-            "[%s] getArquivo.do serviu o PDF sem casChecked; getarquivo_sem_caschecked.html fica como está", tribunal
-        )
+    if r.status_code == 200 and tem_cabecalho_pdf(r.content):
+        logger.warning("[%s] getArquivo.do serviu o PDF; %s fica como está", tribunal, pagina.nome)
         return
-    # O redirecionamento por JavaScript para a mesma rota com ``casChecked=true``.
-    if b"casChecked=true" not in r.content:
+    if r.status_code != 200 or pagina.marcador not in r.content:
         raise RuntimeError(
-            f"[{tribunal}] esperava a página do CAS (casChecked=true) em getArquivo.do, veio HTTP {r.status_code} "
-            "sem ela; nada foi gravado"
+            f"[{tribunal}] esperava em getArquivo.do a página de {pagina.nome} ({pagina.marcador.decode()!r}), "
+            f"veio HTTP {r.status_code} ({r.headers.get('Content-Type')!r}) sem ela; nada foi gravado"
         )
-    dump(samples_dir_for(tribunal, "acordao") / "getarquivo_sem_caschecked.html", r.content)
-    logger.info("[%s] acordao: getArquivo.do sem casChecked → saved", tribunal)
+    dump(samples_dir_for(tribunal, "acordao") / pagina.nome, r.content)
+    logger.info("[%s] acordao: getArquivo.do → %s saved", tribunal, pagina.nome)
 
 
 def fetch_cjsg_pages(

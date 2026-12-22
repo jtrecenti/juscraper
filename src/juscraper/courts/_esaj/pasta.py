@@ -42,7 +42,7 @@ from urllib.parse import unquote_plus
 
 import requests
 
-from ...core.download import RespostaSemPdfError, tem_cabecalho_pdf
+from ...core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from ...core.exceptions import _RecriaSemInit
 from ...core.failures import MOTIVO_RESPOSTA_INESPERADA, ErroComMotivo
 from ...core.html import HtmlElement, css_select, parse_html
@@ -55,7 +55,6 @@ _PARAMETROS_RE = re.compile(r'"parametros":"([^"]+)"')
 # ``linkMovVincProc-2-<cdDocumento>`` (descrição), com ou sem senha.
 _CD_DOCUMENTO_NO_ID = re.compile(r"^linkMovVincProc-(?:\d+-)?(\d+)$")
 _ACESSO_NAO_VALIDADO = "Não foi possível validar o seu acesso"
-_TITULO = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 
 
 class DocumentoIndisponivelError(_RecriaSemInit, ErroComMotivo):
@@ -186,15 +185,14 @@ def conteudo_pdf(resposta: requests.Response, rota: str, erro: Callable[[str], E
     Args:
         resposta: Resposta do pedido do PDF.
         rota: Pedido, para a mensagem (``"getPDF.do"``).
-        erro: Monta a exceção a partir da mensagem, que traz o ``Content-Type``
-            e o título da página (ou o início do corpo, quando não há título).
+        erro: Monta a exceção a partir da mensagem de
+            :func:`~juscraper.core.download.mensagem_sem_pdf`, que traz o
+            ``Content-Type`` e diz o que a página é (o desvio ao login do CAS,
+            o reCAPTCHA) ou, quando não a reconhece, o título ou o início do corpo.
 
     Raises:
         Exception: A de ``erro``, quando o corpo não é PDF; nada é gravado.
     """
     if tem_cabecalho_pdf(resposta.content):
         return resposta.content
-    inicio = resposta.content[:4096].decode("utf-8", "replace")
-    titulo = _TITULO.search(inicio)
-    descricao = titulo.group(1).strip() if titulo else inicio[:60].strip()
-    raise erro(f"{rota} respondeu {resposta.headers.get('Content-Type')!r} ({descricao!r}); nada foi gravado.")
+    raise erro(mensagem_sem_pdf(rota, resposta))

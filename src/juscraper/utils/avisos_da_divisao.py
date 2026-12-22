@@ -51,7 +51,7 @@ DiaCortado = tuple[date, int, str]
 def aviso_dos_dias_cortados(busca: BuscaComTeto, cortes: list[DiaCortado]) -> str:
     """O aviso dos ``cortes`` (em ordem) acima do alcance: até ``_DIAS_NO_AVISO`` e o que faltou.
 
-    O dia subdividido (``BuscaComTeto.subdividir_dia``) entra uma vez por lista que ainda passa do alcance.
+    O dia baixado em listas (``BuscaComTeto.listas_da_janela``) entra uma vez por lista que ainda passa do alcance.
     """
     listados = listar_com_resto(
         [f"{dia}{_da_lista(lista)} ({busca.descrever(total)})" for dia, total, lista in cortes[:_DIAS_NO_AVISO]],

@@ -42,6 +42,7 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     ("trf5", "cpopg"): _DETALHE,
     ("tjpe", "cpopg"): _DETALHE,
     ("trf6", "cpopg"): _DETALHE,
+    **dict.fromkeys([("trf1", "cpopg"), ("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg")], _DETALHE),
     ("jusbr", "cpopg"): _DETALHE,
     ("pdpj", "cpopg"): _DETALHE,
     ("pdpj", "documentos"): _PDPJ_DETALHE,

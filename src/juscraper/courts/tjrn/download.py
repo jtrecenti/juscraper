@@ -1,4 +1,4 @@
-"""Downloads raw results from the TJRN jurisprudence search (Elasticsearch API)."""
+"""Baixa a pesquisa de jurisprudência do TJRN, na API JSON sobre Elasticsearch."""
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
@@ -24,19 +24,14 @@ def _lista_de_nomes(valor: str | None) -> list[str] | str:
 
 
 def build_cjsg_payload(inp: InputCJSGTJRN, page: int = 1) -> dict:
-    """Monta o corpo JSON da busca de jurisprudência do TJRN.
+    """Monta o corpo JSON da busca.
 
     ``classe``, ``orgao_julgador``, ``relator`` e ``colegiado`` vão aos campos
-    ``id_classe_judicial``, ``id_orgao_julgador``, ``id_relator`` e
-    ``id_colegiado`` do corpo, que levam o nome, e não o id. ``pesquisa`` vai no campo que
-    ``buscar_em`` indica (``"ementa"`` ou ``"inteiro_teor"``), e o outro vai
-    vazio. ``id_juiz``, ``id_vara`` e ``origem`` não têm filtro público e vão
-    vazios.
+    ``id_*`` do corpo, que levam o nome, e não o id. ``pesquisa`` vai no campo
+    de ``buscar_em``, e o outro vai vazio; o filtro ausente vai como ``""``.
 
     Args:
-        inp: Busca validada; as datas de julgamento já no
-            ``BACKEND_DATE_FORMAT`` (``DD-MM-AAAA``) e os filtros ausentes
-            (``None``) vão ao corpo como ``""``.
+        inp: Busca validada, com as datas já em ``DD-MM-AAAA``.
         page: Página pedida (1-based).
     """
     pesquisa = inp.pesquisa
@@ -72,26 +67,18 @@ def cjsg_download_manager(
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
-    """Download raw results from the TJRN jurisprudence search.
-
-    Returns a list of raw JSON responses (one per page).
+    """Baixa as páginas pedidas, uma resposta JSON por página.
 
     Args:
-        inp: Busca validada, com o termo, os filtros (ver :func:`build_cjsg_payload`)
-            e as páginas pedidas (1-based; ``None`` busca todas).
-        request_fn: HTTP callable that handles retry + raise_for_status — em
-            uso normal e ``TJRNScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``), centralizando backoff exponencial
-            para 429/5xx.
-        sleep_time: Delay (em segundos) entre páginas. Default 1.0; o client
-            normalmente passa ``self.sleep_time`` herdado de ``HTTPScraper``.
+        inp: Busca validada, com as páginas pedidas.
+        request_fn: Função HTTP com retentativa e ``raise_for_status``.
+        sleep_time: Pausa, em segundos, entre páginas.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
 
     Raises:
-        PaginaInesperadaError: Quando a primeira página pedida não traz
-            ``hits.total``, ou quando uma página dentro do total vem sem a
-            lista ``hits.hits``, sem decisão ou com as decisões de outra.
+        PaginaInesperadaError: Primeira página sem ``hits.total``, ou página
+            dentro do total sem ``hits.hits``, vazia ou repetida.
     """
     def _get_page(pagina_1based: int) -> dict:
         payload = build_cjsg_payload(inp, page=pagina_1based)

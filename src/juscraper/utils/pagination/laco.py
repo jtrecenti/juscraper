@@ -83,8 +83,14 @@ def _completa(previstas: tuple[int, list[int]] | None, gravadas: dict[int, Pagin
     return previstas is not None and all(pagina in gravadas for pagina in previstas[1])
 
 
-def coleta_completa(retomada: Retomada, paginas: Paginas | None, teto: int | None, *, tribunal: str) -> bool:
-    """``True`` se os totais gravados na ``retomada`` indicam que nenhuma das ``paginas`` falta."""
+def coleta_completa(retomada: Retomada | None, paginas: Paginas | None, teto: int | None, *, tribunal: str) -> bool:
+    """``True`` se os totais gravados na ``retomada`` indicam que nenhuma das ``paginas`` falta.
+
+    O download que abre a busca antes do laço a confere antes de abri-la: com a pasta completa, volta sem pedir
+    nada, como o laço comum faz sozinho (``pagina_1 is None``). Sem ``retomada``, ``False``.
+    """
+    if retomada is None:
+        return False
     previstas = _previstas(retomada, paginas, teto, tribunal=tribunal, avisar_fora=False)
     return _completa(previstas, retomada.gravadas())
 

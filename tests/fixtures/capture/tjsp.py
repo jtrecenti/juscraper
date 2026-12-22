@@ -60,11 +60,12 @@ from tests.tjsp.test_arvore_contract import NO_ESPERADO
 from ._esaj_cpopg import capture_cpopg_partes, com_reu_preso
 from ._pseudonimizar import TEXTO_OMITIDO, lote_pseudonimizado, zerar_documentos
 from ._util import (
+    SEM_CASCHECKED,
     build_session,
     capture_acordao_samples,
     capture_cjpg_sem_campo,
     capture_cjsg_samples,
-    capture_getarquivo_sem_caschecked,
+    capture_getarquivo_nao_pdf,
     dump,
     fetch_cjpg_page1,
     fetch_cjsg_pages,
@@ -258,6 +259,30 @@ def capture_cjpg() -> None:
     except Exception as exc:
         logger.warning("[tjsp] cjpg sem_campo FAILED: %s", exc)
 
+    try:
+        capture_cjpg_disponibilizacao_sem_data()
+    except Exception as exc:
+        logger.warning("[tjsp] cjpg disponibilizacao_1899 FAILED: %s", exc)
+
+
+# O texto da sentença no cjpg: a prévia e o texto inteiro, cada um num ``<span>`` de ``div align="justify"``.
+_SENTENCA_DO_CJPG = re.compile(r'(<div align="justify"[^>]*>\s*<span>).*?(</span>)', re.S)
+
+
+def capture_cjpg_disponibilizacao_sem_data() -> None:
+    """Grava ``cjpg/disponibilizacao_1899.html``: a página 1 das sentenças de 30/12/1899, sem termo.
+
+    É como o eSAJ grava a data que falta: 65 sentenças "disponibilizadas" nesse
+    dia em 19/12/2026, de processos de 2007 a 2015. O texto das sentenças, que
+    cita réus e testemunhas pelo nome, vira :data:`TEXTO_OMITIDO`: o contrato
+    lê só os dados de cada processo.
+    """
+    session = build_session(headers=TJSP_CHROME_HEADERS)
+    resposta = fetch_cjpg_page1(session, ESAJ_BASE, "", data_inicio="30/12/1899", data_fim="30/12/1899")
+    html = _SENTENCA_DO_CJPG.sub(rf"\g<1>{TEXTO_OMITIDO}\g<2>", resposta.content.decode("utf-8"))
+    dump(samples_dir_for("tjsp", "cjpg") / "disponibilizacao_1899.html", html.encode("utf-8"))
+    logger.info("[tjsp] cjpg disponibilizacao_1899 → saved")
+
 
 # ---------- cpopg html ---------------------------------------------------
 
@@ -338,6 +363,10 @@ def capture_cpopg_busca_com_erro() -> None:
     marcação (o formulário com ``#mensagemRetorno``, sem listagem nem
     processo) e sai sempre que ``dadosConsulta.tipoNuProcesso`` não é um tipo
     do eSAJ (30/11/2026: "O tipo de pesquisa informado é inválido.").
+
+    Raises:
+        RuntimeError: Status diferente de 200, ou HTTP 200 sem
+            ``#mensagemRetorno``; nada é gravado.
     """
     dest = samples_dir_for("tjsp", "cpopg")
     session = build_session(headers=TJSP_CHROME_HEADERS)
@@ -353,9 +382,11 @@ def capture_cpopg_busca_com_erro() -> None:
         "dadosConsulta.tipoNuProcesso": "INVALIDO",
     }
     resposta = session.get(f"{ESAJ_BASE}cpopg/search.do", params=params, timeout=60)
-    resposta.raise_for_status()
-    if "mensagemRetorno" not in resposta.text:
-        raise RuntimeError("cpopg search.do com tipo inválido não trouxe #mensagemRetorno")
+    if resposta.status_code != 200 or b"mensagemRetorno" not in resposta.content:
+        raise RuntimeError(
+            "[tjsp] esperava em cpopg/search.do com tipo inválido a página com #mensagemRetorno, "
+            f"veio HTTP {resposta.status_code} sem ela; nada foi gravado"
+        )
     dump(dest / "search_mensagem_de_erro.html", resposta.content)
     logger.info("[tjsp] cpopg html search com erro → saved")
 
@@ -365,6 +396,13 @@ def capture_cpopg_busca_com_erro() -> None:
 CPOPG_CNJ_OUTROS_ASSUNTOS = "1009367-76.2017.8.26.0344"
 
 
+def _paginas_do_cpopg_download(cnj: str, padrao: str = "*.html") -> list[bytes]:
+    """As páginas do processo como o ``cpopg_download`` as salva, com as movimentações juntadas."""
+    with tempfile.TemporaryDirectory() as pasta:
+        jus.scraper("tjsp", download_path=pasta).cpopg_download(cnj)
+        return [arquivo.read_bytes() for arquivo in Path(pasta).rglob(padrao)]
+
+
 def capture_cpopg_outros_assuntos() -> None:
     """Grava ``cpopg/show_outros_assuntos.html`` como o ``cpopg_download`` o salva.
 
@@ -372,20 +410,50 @@ def capture_cpopg_outros_assuntos() -> None:
     (``carregarMovimentacoesAjax.do``); o arquivo é o que o parser lê na
     pasta de download; o :func:`~._util.dump` troca os nomes.
     """
-    with tempfile.TemporaryDirectory() as pasta:
-        scraper = jus.scraper("tjsp", download_path=pasta)
-        scraper.cpopg_download(CPOPG_CNJ_OUTROS_ASSUNTOS)
-        salvos = list(Path(pasta).rglob("*.html"))
-        if len(salvos) != 1:
-            logger.info("[tjsp] cpopg outros_assuntos: %s arquivos salvos; sample mantido", len(salvos))
-            return
-        html = salvos[0].read_bytes()
+    salvos = _paginas_do_cpopg_download(CPOPG_CNJ_OUTROS_ASSUNTOS)
+    if len(salvos) != 1:
+        logger.info("[tjsp] cpopg outros_assuntos: %s arquivos salvos; sample mantido", len(salvos))
+        return
+    html = salvos[0]
     if b"Outros assuntos" not in html:
         # Sem o campo, o sample deixaria de exercitar a coluna outros_assuntos.
         logger.warning("[tjsp] cpopg outros_assuntos: a página não traz mais o campo; sample mantido")
         return
     dump(samples_dir_for("tjsp", "cpopg") / "show_outros_assuntos.html", html)
     logger.info("[tjsp] cpopg outros_assuntos (%s) → saved", CPOPG_CNJ_OUTROS_ASSUNTOS)
+
+
+# Ação penal de 2011 cuja última movimentação, "Trânsito em Julgado ao Réu",
+# vem em 30/12/1899, depois da distribuição de 21/02/2011: é como o eSAJ grava
+# a data que falta (21/12/2026; ``_esaj.parse.DATA_AUSENTE``).
+CPOPG_CNJ_MOVIMENTACAO_1899 = "0000607-71.2011.8.26.0246"
+CPOPG_CODIGO_MOVIMENTACAO_1899 = "6UY0B00GV0000"
+
+
+def capture_cpopg_movimentacao_1899() -> None:
+    """Grava ``cpopg/movimentacao_1899.html`` como o ``cpopg_download`` o salva, só com quatro movimentações.
+
+    Ficam as duas primeiras e as duas últimas (a última é a de 30/12/1899),
+    para o sample não carregar as outras 214, que citam pessoas no texto; o
+    :func:`~._util.dump` troca os nomes.
+
+    Raises:
+        RuntimeError: O download não salvou a página do processo, ou a última
+            movimentação não está mais em 30/12/1899; nada é gravado.
+    """
+    salvos = _paginas_do_cpopg_download(CPOPG_CNJ_MOVIMENTACAO_1899, f"*_{CPOPG_CODIGO_MOVIMENTACAO_1899}.html")
+    if len(salvos) != 1:
+        raise RuntimeError(f"[tjsp] cpopg movimentacao_1899: {len(salvos)} páginas do processo salvas")
+    soup = BeautifulSoup(salvos[0], "lxml")
+    # As linhas que o parser lê (``_movement_rows`` do ``cpopg_parse``).
+    linhas = soup.select("tr.containerMovimentacao")
+    if len(linhas) < 4 or "30/12/1899" not in linhas[-1].get_text():
+        raise RuntimeError("[tjsp] cpopg movimentacao_1899: a última movimentação não está mais em 30/12/1899")
+    for linha in linhas[2:-2]:
+        linha.decompose()
+    html = serializar_recorte(soup)
+    dump(samples_dir_for("tjsp", "cpopg") / "movimentacao_1899.html", html.encode("utf-8"))
+    logger.info("[tjsp] cpopg movimentacao_1899 (%s) → saved", CPOPG_CNJ_MOVIMENTACAO_1899)
 
 
 # Processos criminais com os blocos que o cpopg lê pelo cabeçalho da tabela.
@@ -558,8 +626,8 @@ def capture_acordao() -> None:
     """
     capture_acordao_samples("tjsp", ACORDAO_CASOS)
     capture_verificar_acesso_nao_listado()
-    capture_getarquivo_sem_caschecked(
-        "tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE, ACORDAO_SEM_CASCHECKED
+    capture_getarquivo_nao_pdf(
+        "tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE, ACORDAO_SEM_CASCHECKED, SEM_CASCHECKED
     )
 
 
@@ -570,7 +638,8 @@ def capture_verificar_acesso_nao_listado() -> None:
     como está.
 
     Raises:
-        RuntimeError: Nem a recusa nem a URL da pasta; nada é gravado.
+        RuntimeError: Status diferente de 200, ou HTTP 200 sem a recusa nem a
+            URL da pasta; nada é gravado.
     """
     cnj = "1502870-48.2020.8.26.0161"
     session = build_session(headers=TJSP_CHROME_HEADERS)
@@ -583,13 +652,13 @@ def capture_verificar_acesso_nao_listado() -> None:
     r = session.get(f"{ESAJ_BASE}cposg/verificarAcessoMovimentacao.do", params={
         "cdDocumento": "16", "origemRecurso": "M", "cdProcesso": "RI009HVDD0000", "conversationId": "",
     }, timeout=60)
-    if r.text.strip().startswith(f"{ESAJ_BASE}pastadigital/"):
+    if r.status_code == 200 and r.text.strip().startswith(f"{ESAJ_BASE}pastadigital/"):
         logger.warning(
             "[tjsp] verificarAcesso liberou o documento sem as movimentações carregadas; "
             "verificar_acesso_nao_listado.html fica como está"
         )
         return
-    if OPERACAO_RECUSADA not in r.content:
+    if r.status_code != 200 or OPERACAO_RECUSADA not in r.content:
         raise RuntimeError(
             f"[tjsp] esperava a recusa de verificarAcessoMovimentacao.do, veio HTTP {r.status_code} sem ela; "
             "nada foi gravado"
@@ -623,12 +692,13 @@ def gravar_acesso_nao_validado(resposta: requests.Response) -> None:
     está.
 
     Raises:
-        RuntimeError: Nem a recusa nem a pasta; nada é gravado.
+        RuntimeError: Status diferente de 200, ou HTTP 200 sem a recusa nem a
+            pasta; nada é gravado.
     """
-    if parse_parametros_pasta(resposta.text) is not None:
+    if resposta.status_code == 200 and parse_parametros_pasta(resposta.text) is not None:
         logger.warning("[tjsp] a pasta abriu sem listar o documento; acesso_nao_validado.html fica como está")
         return
-    if _ACESSO_NAO_VALIDADO.encode() not in resposta.content:
+    if resposta.status_code != 200 or _ACESSO_NAO_VALIDADO.encode() not in resposta.content:
         raise RuntimeError(
             f"[tjsp] esperava a recusa da pasta ({_ACESSO_NAO_VALIDADO!r}), veio HTTP {resposta.status_code} "
             "sem ela; nada foi gravado"
@@ -890,7 +960,8 @@ def main() -> None:
         default=[],
         choices=[
             "cjsg", "cjpg", "cpopg_html", "cpopg_busca_com_erro", "cpopg_outros_assuntos",
-            "cpopg_partes_criminais", "cpopg_secoes", "cposg_html", "acordao", "documentos", "arvores", "eproc",
+            "cpopg_partes_criminais", "cpopg_secoes", "cpopg_movimentacao_1899",
+            "cposg_html", "acordao", "documentos", "arvores", "eproc",
         ],
         help="Flows to skip",
     )
@@ -904,6 +975,7 @@ def main() -> None:
         ("cpopg_outros_assuntos", capture_cpopg_outros_assuntos),
         ("cpopg_secoes", capture_cpopg_secoes),
         ("cpopg_partes_criminais", capture_cpopg_partes_criminais),
+        ("cpopg_movimentacao_1899", capture_cpopg_movimentacao_1899),
         ("cposg_html", lambda: capture_cposg_html(args.cnj)),
         ("acordao", capture_acordao),
         ("documentos", capture_documentos),

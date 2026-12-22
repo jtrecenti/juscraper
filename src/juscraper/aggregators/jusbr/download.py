@@ -1,15 +1,9 @@
-"""Funções de download específicas para JUSBR.
+"""Funções de download do JusBR.
 
-Os ``fetch_*`` recebem um ``request_fn``, tipicamente o
-``HTTPScraper._request_with_retry`` ligado do scraper, que aplica o perfil de
-requisição ("listagem" ou "documento") declarado em
-:attr:`juscraper.aggregators.jusbr.client.JusbrScraper.perfis_http`.
-
-Nenhum ``fetch_*`` absorve erro: ``HTTPError``, ``RetryExhaustedError``,
-``Timeout``, ``ConnectionError`` e ``InvalidJSONResponseError`` sobem ao
-:mod:`client`, que decide entre interromper o lote (401) e registrar a linha de
-falha com o motivo. A única exceção é o 404 da listagem, que a API usa para
-dizer que o CNJ não existe (ver :func:`fetch_process_list`).
+Os ``fetch_*`` recebem ``request_fn``, em geral o ``_request_with_retry`` do raspador.
+Nenhum absorve erro (``HTTPError``, ``RetryExhaustedError``, ``Timeout``,
+``ConnectionError``, ``InvalidJSONResponseError`` sobem ao :mod:`client`), exceto o
+404 da listagem, que a API usa para CNJ inexistente.
 """
 
 import logging
@@ -52,16 +46,11 @@ def fetch_process_list(
     """Busca a lista de processos que casam com um CNJ.
 
     Returns:
-        O objeto JSON da listagem. Para CNJ inexistente (404), ``{"content": []}``,
-            que o :mod:`client` registra como "Nao encontrado na lista inicial".
+        O objeto JSON da listagem; para CNJ inexistente (404), ``{"content": []}``.
 
     Raises:
-        requests.HTTPError: Status de erro fora dos retentáveis, exceto o 404.
-        RetryExhaustedError: Ver ``HTTPScraper._request_with_retry``.
-        requests.Timeout: Ver ``HTTPScraper._request_with_retry``.
-        requests.ConnectionError: Ver ``HTTPScraper._request_with_retry``.
-        InvalidJSONResponseError: Corpo que não é JSON, ou objeto sem a lista
-            ``content`` de objetos.
+        InvalidJSONResponseError: Corpo que não é JSON, ou sem a lista ``content`` de objetos.
+        requests.HTTPError: Status de erro diferente de 404.
     """
     url = f"{base_api_url}?numeroProcesso={cnj_cleaned}"
     logger.debug("Buscando a lista de processos em %s", url)
@@ -84,18 +73,10 @@ def fetch_process_details(
     numero_processo_oficial: str,
     base_api_url: str
 ) -> dict[str, Any] | list[dict[str, Any]]:
-    """Busca os detalhes de um processo pelo número oficial.
-
-    A API devolve uma lista com o objeto de detalhes (forma dos samples
-    capturados); um objeto solto também é aceito, e o parser trata os dois.
+    """Busca os detalhes de um processo pelo número oficial: lista com o objeto, ou objeto solto.
 
     Raises:
-        requests.HTTPError: Status de erro fora dos retentáveis, inclusive o 404.
-        RetryExhaustedError: Ver ``HTTPScraper._request_with_retry``.
-        requests.Timeout: Ver ``HTTPScraper._request_with_retry``.
-        requests.ConnectionError: Ver ``HTTPScraper._request_with_retry``.
-        InvalidJSONResponseError: Corpo que não é JSON, ou que não é objeto nem
-            lista cujo primeiro item é objeto.
+        InvalidJSONResponseError: Corpo que não é objeto nem lista com objeto no primeiro item.
     """
     url = f"{base_api_url}{numero_processo_oficial}"
     logger.debug("Buscando os detalhes do processo em %s", url)
@@ -114,14 +95,7 @@ def fetch_document_text(
     id_documento: str,
     base_api_url_docs: str,
 ) -> str:
-    """Baixa o texto bruto de um documento.
-
-    Raises:
-        requests.HTTPError: Ver ``HTTPScraper._request_with_retry``.
-        RetryExhaustedError: Ver ``HTTPScraper._request_with_retry``.
-        requests.Timeout: Ver ``HTTPScraper._request_with_retry``.
-        requests.ConnectionError: Ver ``HTTPScraper._request_with_retry``.
-    """
+    """Baixa o texto bruto de um documento, em UTF-8 ou no encoding que o ``requests`` detectar."""
     # Recebe o CNJ limpo na URL, mas espera o CNJ original (com máscara) para a query string
     numero_processo_url = clean_cnj(numero_processo)
     numero_processo_param = numero_processo  # original, pode estar com máscara
@@ -163,14 +137,7 @@ def fetch_document_binary(
     id_documento: str,
     base_api_url_docs: str
 ) -> bytes:
-    """Baixa o binário de um documento.
-
-    Raises:
-        requests.HTTPError: Ver ``HTTPScraper._request_with_retry``.
-        RetryExhaustedError: Ver ``HTTPScraper._request_with_retry``.
-        requests.Timeout: Ver ``HTTPScraper._request_with_retry``.
-        requests.ConnectionError: Ver ``HTTPScraper._request_with_retry``.
-    """
+    """Baixa o binário de um documento."""
     numero_processo_param = numero_processo  # original, pode estar com máscara
     doc_url = (
         f"{base_api_url_docs.rstrip('/')}/{numero_processo_param}/documentos/{id_documento}/binario"
