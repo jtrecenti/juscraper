@@ -88,7 +88,7 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
 
 def _numeros(tribunal: str, endpoint: str) -> list[tuple[str, object]]:
     """``(arquivo, número)`` de cada linha dos samples do endpoint."""
-    numeros = []
+    numeros: list[tuple[str, object]] = []
     for arquivo, tabela in resultados_lidos(tribunal, endpoint).items():
         if not isinstance(tabela, pd.DataFrame) or tabela.empty:
             continue
