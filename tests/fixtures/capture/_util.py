@@ -25,7 +25,7 @@ import requests
 from bs4 import BeautifulSoup, Comment
 
 import juscraper as jus
-from juscraper.core.download import tem_cabecalho_pdf
+from juscraper.core.download import MARCA_DO_CAS, tem_cabecalho_pdf
 from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from juscraper.core.html import css_first, parse_html
 from juscraper.courts._esaj.acordao import AcordaoIndisponivelError
@@ -335,7 +335,7 @@ class PaginaNoLugarDoPdf(NamedTuple):
     nome: str
     """Nome do sample em ``tests/<tribunal>/samples/acordao/``."""
     marcador: bytes
-    """Trecho do corpo que identifica a página."""
+    """Trecho do corpo que identifica a página: a marca de ``PAGINAS_NO_LUGAR_DO_PDF``, quando o raspador a conhece."""
 
 
 # Sem ``casChecked=true`` a rota manda ao CAS: uma página que carrega
@@ -343,7 +343,7 @@ class PaginaNoLugarDoPdf(NamedTuple):
 # ``casChecked=true``, que serve o PDF (``baixar_acordao``). TJSP desde 2026-11 e
 # TJMS desde 2026-12; o 302 para ``cjsg/jsp/verificarLoginArquivo.jsp`` termina
 # em HTTP 200.
-SEM_CASCHECKED = PaginaNoLugarDoPdf("getarquivo_sem_caschecked.html", b"casChecked=true")
+SEM_CASCHECKED = PaginaNoLugarDoPdf("getarquivo_sem_caschecked.html", MARCA_DO_CAS)
 
 
 def capture_getarquivo_nao_pdf(

@@ -18,6 +18,8 @@ import requests
 
 from juscraper.core.download import (
     INICIO_DO_PDF,
+    MARCA_DO_CAS,
+    MARCA_DO_RECAPTCHA,
     PAGINAS_NO_LUGAR_DO_PDF,
     RespostaSemPdfError,
     baixar_pdf,
@@ -82,12 +84,11 @@ def test_resposta_real_sem_pdf_nao_tem_o_cabecalho(sigla, sample):
     assert not tem_cabecalho_pdf(load_sample_bytes(sigla, sample))
 
 
-CAS, RECAPTCHA = b"casChecked=true", b'class="g-recaptcha"'
 # As respostas reais de cada página de :data:`PAGINAS_NO_LUGAR_DO_PDF`, pela marca.
 PAGINAS_CONHECIDAS = [
-    (("tjsp", "acordao/getarquivo_sem_caschecked.html"), CAS),
-    (("tjms", "acordao/getarquivo_sem_caschecked.html"), CAS),
-    (("tjac", "acordao/getarquivo_recaptcha.html"), RECAPTCHA),
+    (("tjsp", "acordao/getarquivo_sem_caschecked.html"), MARCA_DO_CAS),
+    (("tjms", "acordao/getarquivo_sem_caschecked.html"), MARCA_DO_CAS),
+    (("tjac", "acordao/getarquivo_recaptcha.html"), MARCA_DO_RECAPTCHA),
 ]
 
 
@@ -455,7 +456,7 @@ def test_toda_rota_de_pdf_diz_o_que_a_pagina_conhecida_e(rota):
     """O diagnóstico de :data:`PAGINAS_NO_LUGAR_DO_PDF` vale para toda resposta sem PDF, não só a do eSAJ."""
     with pytest.raises(RespostaSemPdfError) as erro:
         rota(_resposta(load_sample_bytes("tjac", "acordao/getarquivo_recaptcha.html")))
-    assert PAGINAS_NO_LUGAR_DO_PDF[RECAPTCHA] in str(erro.value)
+    assert PAGINAS_NO_LUGAR_DO_PDF[MARCA_DO_RECAPTCHA] in str(erro.value)
 
 
 def test_nenhum_raspador_confere_o_pdf_por_conta_propria():

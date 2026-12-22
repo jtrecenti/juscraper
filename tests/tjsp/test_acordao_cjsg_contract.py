@@ -22,7 +22,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
-from juscraper.core.download import PAGINAS_NO_LUGAR_DO_PDF
+from juscraper.core.download import MARCA_DO_CAS, PAGINAS_NO_LUGAR_DO_PDF
 from juscraper.courts._esaj.parse import cjsg_parse_single_page
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
 from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
@@ -30,7 +30,7 @@ from tests._helpers import PDF_FALSO, load_sample_bytes, params_enviados
 GET_ARQUIVO = "https://esaj.tjsp.jus.br/cjsg/getArquivo.do"
 CD_ACORDAO, CD_FORO = "20401626", "0"
 SEM_CASCHECKED = ("tjsp", "acordao/getarquivo_sem_caschecked.html")
-DIAGNOSTICO_CAS = PAGINAS_NO_LUGAR_DO_PDF[b"casChecked=true"]
+DIAGNOSTICO_CAS = PAGINAS_NO_LUGAR_DO_PDF[MARCA_DO_CAS]
 
 
 def _cjsg():
