@@ -13,16 +13,10 @@ from responses.matchers import query_param_matcher, urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
+from tests._esaj.cjsg import BASES
 from tests._helpers import load_sample_bytes, url_enviada
 
-HOSTS = {
-    "tjac": "https://esaj.tjac.jus.br",
-    "tjal": "https://www2.tjal.jus.br",
-    "tjam": "https://consultasaj.tjam.jus.br",
-    "tjce": "https://esaj.tjce.jus.br",
-    "tjms": "https://esaj.tjms.jus.br",
-    "tjsp": "https://esaj.tjsp.jus.br",
-}
+HOSTS = {sigla: base.removesuffix("/cjsg") for sigla, base in BASES.items()}
 
 # (chamada, contexto, tag do popup, property, códigos, nome, entityPKClass)
 LISTAS = {
