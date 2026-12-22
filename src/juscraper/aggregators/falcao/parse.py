@@ -1,11 +1,7 @@
-"""Parsing das respostas do endpoint Falcao ``/no-auth/pesquisa``.
+"""Parsing das respostas do ``/no-auth/pesquisa`` do Falcao.
 
-Cada colecao (:data:`.schemas.COLECOES`) devolve um shape proprio, mas todas
-compartilham o mesmo envelope ``{documentos, quantidadeTotal, temasTopFive}``.
-:func:`parse_documentos` normaliza um nucleo canonico comum (``processo``,
-``colecao``, ``tribunal``, ``relator``, ``classe``, ``classe_sigla``,
-``ementa``, ``data_julgamento``, ``data_juntada``) e propaga os demais campos
-brutos da colecao, exceto os ``highlight*`` (ver :data:`_PREFIXO_HIGHLIGHT`).
+Cada coleção tem seu formato no mesmo envelope (``documentos``, ``quantidadeTotal``); :func:`parse_documentos`
+dá a todas as colunas canônicas e mantém os demais campos brutos, exceto os ``highlight*``.
 """
 from __future__ import annotations
 
@@ -66,14 +62,7 @@ _ORGAOS_OJ: dict[str, str] = {
 
 
 def chave_do_documento(doc: dict[str, Any]) -> str:
-    """Um resumo (``blake2b``) do documento serializado, para conferir que a página não repete outra.
-
-    As coleções não têm um identificador comum (``idDocumentoAcordao``,
-    ``idSentenca``, ``id`` só em parte dos precedentes); o documento inteiro,
-    serializado, serve a todas. A página que repete outra traz os mesmos
-    documentos, campo a campo. O resumo, e não o texto, fica na conferência
-    durante a coleta inteira.
-    """
+    """Resumo ``blake2b`` do documento serializado (as coleções não têm id comum), para achar página repetida."""
     return hashlib.blake2b(json.dumps(doc, sort_keys=True, ensure_ascii=False).encode(), digest_size=16).hexdigest()
 
 
@@ -84,23 +73,14 @@ RESPOSTA = RespostaJson(("quantidadeTotal",), ("documentos",), chave_do_document
 
 
 def data_juntada(doc: dict[str, Any]) -> date | None:
-    """O ``dataJuntada`` (``DD/MM/AAAA``, ver :func:`~juscraper.core.parse_utils.ler_data_br`) de um documento.
-
-    ``None`` sem ele ou fora do formato estrito. Os ``precedentes`` não têm
-    data de juntada.
-    """
+    """O ``dataJuntada`` (``DD/MM/AAAA``) do documento; ``None`` sem ele (``precedentes``) ou fora do padrão."""
     return ler_data_br(doc.get("dataJuntada")) if isinstance(doc, dict) else None
 
 
 def _chave_precedente(doc: dict[str, Any]) -> str | None:
-    """Monta a chave legivel de um precedente, ex.: ``TST-SUM-392``.
+    """Monta a chave legível de um precedente, como ``TST-SUM-392``, pois o ``numero`` se repete entre tipos.
 
-    O ``numero`` sozinho se repete entre tipos (Sumula 392 x OJ 392) e entre
-    tribunais, e falta em parte dos precedentes regionais. Registro sem ``id``
-    e com ``idTema`` (precedentes BANJUR) usa ``{tribunal}-idTema{idTema}``;
-    esse ramo vem antes do de ``tipo``/``numero``, que nos registros BANJUR
-    observados chegam nulos. Nos demais, sem ``tipo`` ou ``numero``, a chave
-    cai para ``{tribunal}-id{id}``, ou ``None`` quando também falta ``id``.
+    Sem ``id``, o precedente BANJUR usa ``idTema``; sem ``tipo`` ou ``numero``, a chave usa ``id`` ou é ``None``.
     """
     tribunal = doc.get("tribunal") or "?"
     tipo = doc.get("tipo")
@@ -136,7 +116,7 @@ def _primeiro_nao_vazio(doc: dict[str, Any], *chaves: str) -> object:
 
 
 def _normalizar_documento(raw: dict[str, Any], colecao: str) -> dict[str, Any]:
-    """Aplica os renames canonicos a um documento bruto, preservando o resto."""
+    """Aplica os nomes canônicos a um documento bruto, preservando o resto."""
     doc = {k: v for k, v in raw.items() if not k.startswith(_PREFIXO_HIGHLIGHT)}
 
     # processo: numeroProcesso nas colecoes de decisao; 'precedentes' nao tem
@@ -190,18 +170,7 @@ COLUNAS_GARANTIDAS = ["processo", "colecao", "tribunal", "relator", "classe", "c
 
 
 def parse_documentos(data: dict[str, Any], colecao: str) -> list[dict[str, Any]]:
-    """Extrai e normaliza a lista ``documentos`` do envelope JSON.
-
-    Args:
-        data: JSON ja decodificado da resposta.
-        colecao: Colecao consultada (usada para preencher a coluna ``colecao``
-            e escolher os renames apropriados).
-
-    Returns:
-        Lista de dicionarios prontos para virar linhas de ``pd.DataFrame``,
-            cada um com as colunas canonicas garantidas (:class:`.schemas.
-            OutputListarDecisoesFalcao`) alem dos campos brutos da colecao.
-    """
+    """Normaliza os ``documentos`` do envelope em linhas com as colunas canônicas e os campos brutos de ``colecao``."""
     documentos = data.get("documentos")
     if documentos is None:
         return []

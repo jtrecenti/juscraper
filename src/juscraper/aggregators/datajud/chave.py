@@ -52,12 +52,9 @@ def anotar_chave_recusada(
 ) -> None:
     """Anota no 401 as ``falhas`` anteriores, os aliases ``nao_consultados`` e o que fazer com a chave.
 
-    Cada falha anterior, ``(alias, exceção)``, entra na nota pela falha
-    original (:func:`~juscraper.core.exceptions.causa_original`, que atravessa
-    o ``ColetaParcialError`` do alias) com o ``repr`` e as notas
-    (:func:`~juscraper.core.failures.descrever_erro`), e não pelo motivo da
-    coluna ``error`` nem pelo texto do ``ColetaParcialError``, cujo
-    ``.resultado`` o 401 não traz.
+    Cada falha anterior entra pela exceção original
+    (:func:`~juscraper.core.exceptions.causa_original`), que atravessa o
+    ``ColetaParcialError`` do alias.
     """
     anteriores = [f"{alias}: {descrever_erro(causa_original(erro))}" for alias, erro in falhas]
     anotar_falhas_anteriores(exc, anteriores, descricao)

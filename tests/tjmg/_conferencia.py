@@ -15,7 +15,7 @@ def _baixar_pagina_1(html: bytes, paginas: list[int] | None = None) -> list:
         raise AssertionError(f"a busca de página única pediu a página {pagina}")
 
     inp = InputCJSGTJMG(pesquisa="dano moral", paginas=paginas)
-    return _baixar(inp, html.decode("iso-8859-1"), _Consulta(pedir, _build_params(inp, 1, 1)), sleep_time=0)
+    return _baixar(inp, html.decode("iso-8859-1"), _Consulta(pedir, lambda: _build_params(inp, 1, 1)), sleep_time=0)
 
 
 def _contar(html: bytes) -> object:

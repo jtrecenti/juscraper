@@ -1,27 +1,8 @@
-"""Funcoes de download para o agregador Falcao (Jurisprudencia Nacional da JT).
+"""Download do Falcao: a querystring do ``/no-auth/pesquisa`` e as respostas que o backend recusa.
 
-O endpoint publico e um GET REST com paginacao ``page``/``size`` (0-based na
-querystring). Cada chamada devolve um JSON com:
-
-- ``documentos`` (list[dict]): a pagina atual da colecao consultada.
-- ``quantidadeTotal`` (int): total de documentos que casam com o filtro
-  (limitado a 10000 pelo backend Elasticsearch). Ao usuário não autenticado, o
-  backend só entrega os 200 primeiros (403 na página seguinte; ver ``client.py``).
-- ``temasTopFive`` (list[dict]): temas/precedentes destacados (ignorado).
-
-Guardas do backend descobertas por engenharia reversa (ver ``schemas.py``):
-
-- ``sessionId`` e **obrigatorio** — sem ele o backend responde 403
-  ``"Tentativa invalida de acesso ao sistema"``. O frontend gera um id
-  aleatorio (``"_" + 7 chars base36``) e o guarda num cookie; replicamos.
-- ``Origin``/``Referer`` do site oficial sao checados pelo WAF (403 sem eles).
-- Rate limit por IP: estourada a janela, o backend responde 429 com
-  ``x-rate-limit-retry-after-seconds`` na casa das horas (observado: 20880 s,
-  cerca de 5h48). Retentar com backoff de segundos nao adianta; ver
-  :func:`verificar_resposta`.
-- HTTP 400 passageiro: o backend responde ao acaso 400 com
-  ``developerMessage`` :data:`FALHA_PASSAGEIRA`, a qualquer busca, e o mesmo
-  pedido repetido passa. Ver :class:`FalhaPassageiraDoBackendError`.
+O endpoint é um GET paginado (``page`` 0-based, ``size``) que devolve ``documentos`` e ``quantidadeTotal``
+(que para em 10000). O backend exige ``sessionId`` e, no WAF, ``Origin``/``Referer`` do site (403 sem
+eles), bloqueia o IP por horas com 429 e devolve ao acaso um 400 que some ao repetir o pedido.
 """
 from __future__ import annotations
 
@@ -91,22 +72,12 @@ _FILTROS_CSV: dict[str, str] = {
 class BuscaRecusadaPeloBackendError(BuscaRecusadaError, requests.HTTPError):  # pylint: disable=too-many-ancestors
     """HTTP 400 JSON com ``userMessage``: o backend recusou a busca e disse por quê.
 
-    É a :class:`~juscraper.core.exceptions.BuscaRecusadaError` dos portais e
-    também ``requests.HTTPError``, o erro que o 400 levantava antes, com a
-    resposta em ``.response``: o ``except`` de quem capturava um ou outro
-    continua valendo, e o motivo de falha segue ``http_400``. A mensagem traz
-    só a ``userMessage``; o texto interno do backend (``developerMessage``,
-    ex.: ``For input string: ""``) fica em ``.response``.
+    É :class:`~juscraper.core.exceptions.BuscaRecusadaError` e ``requests.HTTPError`` (motivo de falha
+    ``http_400``). A mensagem traz só a ``userMessage``; o ``developerMessage`` fica em ``.response``.
     """
 
     def __init__(self, mensagem_do_portal: str, *, response: requests.Response, pagina: int | None = None) -> None:
-        """Guarda a mensagem do backend e a resposta.
-
-        Args:
-            mensagem_do_portal: A ``userMessage`` do corpo do 400.
-            response: A resposta HTTP 400.
-            pagina: Página da busca, quando conhecida.
-        """
+        """Guarda a ``userMessage`` do backend, a resposta HTTP 400 e a página, quando conhecida."""
         super().__init__(mensagem_do_portal, tribunal="Falcao", etapa="pesquisa", pagina=pagina, url=response.url)
         # O ``__init__`` do ``requests.HTTPError`` não roda no MRO: os atributos dele vêm daqui.
         self.response = response
@@ -116,56 +87,23 @@ class BuscaRecusadaPeloBackendError(BuscaRecusadaError, requests.HTTPError):  # 
 class FalhaPassageiraDoBackendError(requests.HTTPError):
     """HTTP 400 com ``developerMessage`` :data:`FALHA_PASSAGEIRA`: falha do backend, não da busca.
 
-    ``FalcaoScraper._pedir_repetindo_a_falha_passageira`` (``client.py``)
-    repete o pedido; esta exceção só chega a quem chama quando a falha persiste em todas as
-    tentativas. É ``requests.HTTPError``, o erro que o 400 levantava antes, com a resposta em
-    ``.response``.
+    O cliente repete o pedido; a exceção só chega a quem chama quando a falha persiste em todas as tentativas.
     """
 
 
 def gerar_session_id() -> str:
-    """Gera um ``sessionId`` no formato que o frontend usa (``_`` + 7 base36).
-
-    O backend so exige que o parametro exista e tenha esse formato; nao ha
-    registro previo. Gerado uma vez por instancia de scraper e reusado em
-    todas as paginas (espelha o cookie de 30 dias do frontend).
-    """
+    """Gera um ``sessionId`` no formato do frontend (``_`` + 7 caracteres base36), que é o que o backend confere."""
     alfabeto = string.ascii_lowercase + string.digits
     return "_" + "".join(secrets.choice(alfabeto) for _ in range(7))
 
 
 def verificar_resposta(resp: requests.Response, *, pagina: int | None = None) -> None:
-    """Callback ``on_response``: converte bloqueios definitivos em erro sem retry.
+    """Callback ``on_response``: converte em erro, sem retry, as recusas que repetir não resolve.
 
-    ``HTTPScraper._request_with_retry`` repete 403 e 429 porque, em outros
-    backends, sao transitorios. No Falcao ha tres respostas que repetir nao
-    muda, e cada uma vira um erro que diz o que fazer, e um 400 que repetir
-    resolve:
-
-    - 403 HTML servido pelo CloudFront (UA fora do padrao, IP bloqueado):
-      :class:`BotChallengeBlockedError`, que o marker ``anti_bot`` dos testes
-      de integracao converte em xfail.
-    - 403 JSON do proprio backend (``userMessage``, ex.: ``sessionId``
-      ausente ou página além do 200º documento):
-      :class:`~juscraper.core.exceptions.BuscaRecusadaError` (subclasse de
-      ``ValueError``) com a mensagem do backend.
-    - 429 com ``x-rate-limit-retry-after-seconds`` acima de
-      :data:`_ESPERA_MAXIMA_RETRY`: ``requests.HTTPError`` dizendo quanto
-      tempo falta para o IP ser liberado.
-    - 400 JSON com ``developerMessage`` :data:`FALHA_PASSAGEIRA`:
-      :class:`FalhaPassageiraDoBackendError`, que o client repete.
-      Os demais 400 JSON com ``userMessage`` (``dataFim`` sozinho dava
-      ``For input string: ""``) viram :class:`BuscaRecusadaPeloBackendError`
-      (``BuscaRecusadaError`` e ``requests.HTTPError``) com ela na mensagem,
-      sem retry, como o 400 já era; o ``developerMessage`` fica em
-      ``.response``.
-
-    Nas esperas curtas, adapta o cabeçalho próprio para ``Retry-After``,
-    consumido pelo retry do core, se o backend não enviou o cabeçalho padrão.
-
-    Args:
-        resp: A resposta do pedido.
-        pagina: Página da busca (1-based), que vai em ``.pagina`` da recusa.
+    O 403 do CloudFront vira :class:`BotChallengeBlockedError`; o 403 JSON com ``userMessage``,
+    :class:`~juscraper.core.exceptions.BuscaRecusadaError`; o 429 com espera acima de
+    ``_ESPERA_MAXIMA_RETRY``, ``requests.HTTPError`` com o tempo até a liberação; o 400 JSON, o erro
+    de ``_verificar_400``. O 429 de espera curta ganha ``Retry-After``, que o retry do core lê.
     """
     _verificar_400(resp, pagina)
     if resp.status_code == 403:
@@ -226,10 +164,7 @@ def _csv_ordenado(valor: str) -> str:
 def filtros_ordenados(inp: InputListarDecisoesFalcao) -> dict[str, str | None]:
     """Os filtros multivalorados como a pasta de ``retomada`` os identifica: CSV com os valores ordenados.
 
-    A mesma lista em outra ordem, ou o valor único em texto e em lista, é a
-    mesma busca; a requisição segue a ordem passada. Vai como ``identidade=``
-    de :func:`~juscraper.utils.pagination.baixar_com_retomada`, no lugar dos
-    campos do schema de mesmo nome.
+    A mesma lista em outra ordem é a mesma busca; a requisição segue a ordem passada.
     """
     return {
         nome: None if valor is None else _csv_ordenado(_as_csv(valor))
@@ -262,27 +197,9 @@ def _as_csv(valor: str | list[str]) -> str:
 
 
 def build_pesquisa_params(inp: InputListarDecisoesFalcao, *, session_id: str, pagina: int) -> dict[str, Any]:
-    """Monta a querystring aceita pelo endpoint ``/no-auth/pesquisa``.
+    """Monta a querystring do ``/no-auth/pesquisa``, com ``pagina`` (1-based) no ``page`` 0-based do backend.
 
-    Args:
-        inp: Filtros validados da busca. ``pesquisa`` vai em ``texto``,
-            ``colecao`` em ``colecao`` e ``tamanho_pagina`` em ``size``. Os
-            filtros multivalorados (``tribunais``, ``relator``,
-            ``orgao_julgador``, ``classe``, ``fase_processual``,
-            ``prioridade``), texto ou lista, vao serializados como CSV no nome
-            do backend (:data:`_FILTROS_CSV`); ``classe`` vai para
-            ``classeProcesso``, que so aceita a sigla (``ROT``, ``ATOrd``), e o
-            nome por extenso devolve zero resultados sem erro. ``tem_ementa``
-            vai em ``temEmenta`` (``S``/``N``), ``somente_ementa`` em
-            ``pesquisaSomenteNasEmentas``, com ``temEmenta=S`` quando
-            ``True``, e ``ordenacao`` em ``ordenacao``.
-            ``data_juntada_inicio``/``_fim`` (ISO ``AAAA-MM-DD``) vao em
-            ``dataInicio``/``dataFim``; o backend rejeita ``dataFim`` sozinho,
-            e sem ``data_juntada_inicio`` ``dataInicio`` vai com
-            :data:`DATA_INICIO_PISO`. Filtro ``None`` omite o parametro.
-        session_id: Id de sessao (:func:`gerar_session_id`).
-        pagina: Numero da pagina **1-based** da API publica do juscraper —
-            convertido aqui para o ``page`` 0-based do backend.
+    Filtro ``None`` não vai; os multivalorados vão em CSV, com o nome do backend (``_FILTROS_CSV``).
     """
     params: dict[str, Any] = {
         "texto": inp.pesquisa,

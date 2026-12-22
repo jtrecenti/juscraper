@@ -1,12 +1,4 @@
-"""Client publico do agregador ComunicaCNJ.
-
-Wrapper sobre a API publica de Comunicacoes Processuais do CNJ
-(``https://comunicaapi.pje.jus.br/api/v1/comunicacao``). O metodo
-:meth:`ComunicaCNJScraper.listar_comunicacoes` aceita um termo de busca
-obrigatorio (``pesquisa``) e filtros opcionais por intervalo de
-disponibilizacao (``data_disponibilizacao_inicio``/``_fim``), pagina o
-resultado e devolve um ``pandas.DataFrame``.
-"""
+"""Raspador da API pública de Comunicações Processuais do CNJ."""
 from __future__ import annotations
 
 import functools
@@ -102,60 +94,40 @@ class ComunicaCNJScraper(HTTPScraper):
     ) -> pd.DataFrame:
         """Lista comunicações processuais publicadas pelos tribunais via PJe.
 
+        A API para a contagem em 10000. Com ``paginas=None`` e
+        ``auto_chunk=True`` (o padrão), a busca que chega lá é dividida ao meio
+        por data de disponibilização até cada janela ficar abaixo do teto, da
+        mais recente para a mais antiga; sem data inicial, começa em 01/01/2000.
+        A primeira divisão emite ``UserWarning`` com o mínimo de requisições, e
+        a comunicação repetida entre janelas sai uma vez só. Com
+        ``auto_chunk=False`` ou ``paginas`` explícitas, a coleta vai até a
+        página dos 10000, com ``UserWarning``.
+
+        Com ``retomada``, cada página vai para a pasta, e repetir a chamada com
+        os mesmos parâmetros e a mesma pasta baixa só as que faltam.
+
         Args:
-            pesquisa: Termo livre buscado no texto da comunicação
-                (parâmetro ``texto`` da API). Opcional quando
-                ``numero_processo`` é passado.
-            paginas: Intervalo 1-based. Aceita ``int`` (``3`` ->
-                ``range(1, 4)``), ``list``, ``range`` ou ``None``
-                (default = todas as páginas). A API para a contagem
-                (``count``) em 10000: quando ela chega lá, ``None`` divide a
-                busca por data de disponibilização (ver ``auto_chunk``). Com
-                ``auto_chunk=False``, ``None`` baixa só as páginas desses 10000
-                resultados e emite ``UserWarning``, assim como a seleção que
-                passa da última delas. A página pedida além dessa última não é requisitada e
-                vai para o log; se nenhuma pedida fica dentro dela, a página 1
-                é requisitada só para ler a contagem.
+            pesquisa: Termo livre buscado no texto da comunicação; dispensável
+                com ``numero_processo``.
+            paginas: Páginas 1-based: ``int`` (``3`` são as três primeiras),
+                ``list``, ``range`` ou ``None`` (todas).
             **kwargs: [Filtros](../filtros.qmd#InputListarComunicacoesComunicaCNJ) de
-                :class:`InputListarComunicacoesComunicaCNJ`. Cada limite de
-                ``data_disponibilizacao_*`` vai sozinho à API quando só ele é
-                informado, salvo nas janelas da divisão por data. Com
-                ``paginas=None`` e a contagem no teto de 10000, ``auto_chunk``
-                divide a busca ao meio por data de disponibilização até cada
-                janela ficar abaixo do teto, e baixa todas, da mais recente
-                para a mais antiga; a busca sem data começa em 01/01/2000. Como
-                a contagem não diz o total real, a primeira divisão emite
-                ``UserWarning`` com o mínimo de requisições, e a coleta de um
-                termo amplo pode ser muito longa. O dia que sozinho fica no teto
-                vem até 10000, com ``UserWarning``. A comunicação que reaparece
-                em outra janela sai uma vez só. Se uma requisição falha depois
-                de outra página lida, levanta ``ColetaParcialError`` com o que
-                foi baixado em ``.resultado``, com a busca dividida ou não; a
-                mensagem diz o intervalo de datas que falta ou, sem divisão, as
-                páginas para ``paginas=``. A divisão não age com ``paginas``
-                explícito.
+                :class:`InputListarComunicacoesComunicaCNJ`. ``None`` omite o filtro.
 
         Returns:
-            DataFrame com uma linha por comunicação, com as chaves do JSON
-                ``items`` da API como vieram: ``numero_processo`` (só os
-                dígitos, sempre presente; com máscara em
-                ``numeroprocessocommascara``), ``siglaTribunal``, ``nomeOrgao``,
-                ``data_disponibilizacao``, ``texto``, ``link`` etc.
+            Uma linha por comunicação, com as chaves do JSON ``items`` da API
+                (``numero_processo``, ``siglaTribunal``, ``texto``, ``link``...).
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido, ou quando
-                nem ``pesquisa`` nem ``numero_processo`` são informados.
-            ValueError: Quando o intervalo de datas é inválido (fim antes
-                de início, formato divergente do backend).
-            PaginaInesperadaError: Quando uma resposta não traz a lista
-                ``items`` (resposta de erro da API, corpo que não é JSON),
-                a primeira não traz a contagem ``count``, uma página dentro
-                do total vem sem comunicações ou repete os ``id`` de outra.
-                Herda de ``ValueError``; depois de outra página lida, vem no ``ColetaParcialError``.
-            ColetaParcialError: Quando uma requisição falha depois de outra
-                página lida, com a busca dividida por data ou não;
-                ``.resultado`` traz o que foi baixado.
+            TypeError: Filtro desconhecido.
+            ValidationError: Filtro inválido, ou busca sem ``pesquisa`` e sem
+                ``numero_processo``.
+            ValueError: Data ilegível ou início depois do fim.
+            PaginaInesperadaError: Resposta sem a lista ``items`` ou sem a
+                contagem, ou página dentro do total vazia ou repetida. Herda de
+                ``ValueError``.
+            ColetaParcialError: Falha depois de outra página lida;
+                ``.resultado`` traz o que veio, e a mensagem, o que falta.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -274,11 +246,7 @@ def _janela(
 
 
 def _comunicacoes(respostas: list[object]) -> pd.DataFrame:
-    """Uma linha por comunicação das respostas de ``listar_comunicacoes``, na ordem das páginas.
-
-    Com resultados, as colunas são as chaves de cada item da API; sem resultado,
-    as de :data:`COLUNAS_BUSCA_VAZIA`.
-    """
+    """Uma linha por comunicação, na ordem das páginas; sem resultado, as colunas de :data:`COLUNAS_BUSCA_VAZIA`."""
     return tabela([item for dados in respostas for item in parse_items(dados)], COLUNAS_BUSCA_VAZIA)
 
 

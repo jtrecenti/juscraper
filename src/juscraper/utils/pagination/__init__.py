@@ -28,6 +28,7 @@ from .contagem import (
 from .cursor import ColetaPorCursor
 from .laco import (
     baixar_paginas_pedidas,
+    coleta_completa,
     ler_as_baixadas,
     levantar_coleta_parcial,
     mensagem_de_coleta_parcial,
@@ -70,6 +71,7 @@ __all__ = [
     "SelecaoBruta",
     "baixar_com_retomada",
     "baixar_paginas_pedidas",
+    "coleta_completa",
     "contagem_json",
     "contagem_pelos_resultados",
     "descrever_paginas",

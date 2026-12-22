@@ -208,13 +208,17 @@ class PassadasDoRepasse:
 
 
 def coleta_completa(
-    retomada: Retomada, paginas: Paginas | None, teto: int | None, *, tribunal: str, repassadas: int = 0
+    retomada: Retomada | None, paginas: Paginas | None, teto: int | None, *, tribunal: str, repassadas: int = 0
 ) -> bool:
     """``True`` se os totais gravados na ``retomada`` indicam que nenhuma das ``paginas`` falta.
 
-    Com ``repassadas``, a busca inteira (``paginas=None``) só está completa depois das passadas de
-    :func:`baixar_paginas_pedidas` (``repasse``).
+    O download que abre a busca antes do laço a confere antes de abri-la: com a pasta completa, volta sem pedir
+    nada, como o laço comum faz sozinho (``pagina_1 is None``). Sem ``retomada``, ``False``. Com ``repassadas``,
+    a busca inteira (``paginas=None``) só está completa depois das passadas de :func:`baixar_paginas_pedidas`
+    (``repasse``).
     """
+    if retomada is None:
+        return False
     previstas = _previstas(retomada, paginas, teto, tribunal=tribunal, avisar_fora=False)
     gravadas = retomada.gravadas()
     return _completa(previstas, gravadas) and not _repasse_pendente(retomada, repassadas, paginas, teto, gravadas)
