@@ -1,28 +1,10 @@
-"""Motivo de falha por linha, em vocabulário fechado.
+"""Motivo de falha por linha e matriz de falhas: a decisão tomada pelo tipo da exceção.
 
-Scrapers que devolvem uma linha por item mesmo quando a requisição do item
-falha (conteúdo ``None``) registram o motivo em :data:`COLUNA_MOTIVO_FALHA`,
-preenchida por :func:`motivo_falha` a partir da exceção capturada. Linha sem
-falha leva ``None``.
-
-O vocabulário separa ``timeout`` (leitura lenta: o ``timeout`` do perfil pode
-estar curto) de ``conexao`` (host inalcançável, ou conexão que cai no meio do
-corpo) e de ``retry_esgotado_<status>`` (o servidor respondeu, mas com status
-retentável até o fim das tentativas).
-``json_invalido`` cobre o corpo que não é o JSON esperado: corpo que não é
-JSON (``InvalidJSONResponseError`` e o ``requests.JSONDecodeError`` de
-``Response.json()``) e JSON na forma errada (lista no lugar de objeto,
-contagem sem inteiro).
-``nao_encontrado`` é o processo que a fonte declara ausente por um sinal medido
-dela; cada scraper documenta que sinal é esse e o passa ao aviso agregado
-(``sinal_nao_encontrado`` de :func:`avisar_falhas`).
-``bloqueio_anti_bot`` é o desafio ou bloqueio de um bot manager (Akamai,
-CloudFront, AWS WAF, F5) que derrubou a requisição da linha.
-``captcha_esgotado`` é o captcha que o portal recusou em todas as tentativas.
-``limite_de_requisicoes`` é a recusa por excesso de requisições que não vem em
-status HTTP retentável.
-``erro_de_gravacao`` é o arquivo que chegou mas não pôde ser gravado em disco.
-``resposta_parcial`` é a resposta que a fonte declara incompleta.
+O vocabulário dos motivos é :data:`MOTIVOS_FALHA`; o motivo de uma exceção sai
+de :func:`motivo_falha_ou_inesperada`; o destino dela num laço (linha, encerra,
+propaga), de :func:`destino_da_falha`; e se repetir a chamada resolve, de
+:func:`repetir_resolve`. A tabela de casos está em ``docs/_dev/falhas.md`` >
+**Matriz de falhas**.
 """
 from __future__ import annotations
 
@@ -58,90 +40,75 @@ from juscraper.core.intervalo import IntervaloEntrePedidos
 logger = logging.getLogger(__name__)
 
 COLUNA_MOTIVO_FALHA = "motivo_falha"
-"""Nome da coluna de motivo de falha nos DataFrames com uma linha por item."""
+"""Coluna do motivo de falha nos DataFrames com uma linha por item; ``None`` na linha sem falha."""
 
 MOTIVO_NAO_ENCONTRADO = "nao_encontrado"
-"""Motivo do processo que a fonte declara ausente.
+"""Processo que a fonte declara ausente, por um sinal dela que o scraper passa a :func:`avisar_falhas`.
 
-É motivo, e não resposta com motivo ``None``, porque nem todo método tem onde
+É motivo, e não linha com motivo ``None``, porque nem todo método tem onde
 dizer "não encontrado": uma lista de documentos vazia se confundiria com
-processo sem peças. Entra no aviso agregado como os demais motivos, e o
-scraper passa a :func:`avisar_falhas` a frase que diz qual sinal da fonte leu
-(``sinal_nao_encontrado``), em vez de montá-la à parte.
+processo sem peças.
 """
 
 MOTIVO_SEM_ACORDAO = "sem_acordao"
-"""Processo encontrado, mas sem documento de acórdão acessível na data pedida.
-
-Usado pelo download do inteiro teor pela movimentação do eSAJ.
-"""
+"""Processo encontrado, mas sem acórdão acessível na data pedida (inteiro teor pela movimentação do eSAJ)."""
 
 MOTIVO_NAO_PDF = "nao_pdf"
 """O servidor respondeu ao pedido de PDF com outra coisa; nada foi gravado."""
 
 MOTIVO_RESPOSTA_INESPERADA = "resposta_inesperada"
-"""Página HTML fora do formato conhecido, no lugar da que o fluxo espera.
+"""Página fora do formato (:class:`~juscraper.core.exceptions.PaginaInesperadaError`) ou erro sem motivo próprio.
 
-É o motivo de :class:`~juscraper.core.exceptions.PaginaInesperadaError`.
-
-Também é o motivo de erro do item sem motivo próprio no vocabulário, por
-:func:`motivo_falha_ou_inesperada`, para que a linha siga no lote em vez de
-derrubá-lo.
+O erro sem motivo próprio sai com ele (:func:`motivo_falha_ou_inesperada`)
+para que a linha siga no lote em vez de derrubá-lo.
 """
 
 MOTIVO_ENTRADA_INVALIDA = "entrada_invalida"
 """A linha de entrada não traz um valor utilizável (número CNJ, data); nada foi pedido à fonte."""
 
 MOTIVO_BLOQUEIO_ANTI_BOT = "bloqueio_anti_bot"
-"""Um bot manager desafiou ou bloqueou a requisição (:class:`BotChallengeBlockedError`).
+"""Um bot manager (Akamai, CloudFront, AWS WAF, F5) desafiou ou bloqueou (:class:`BotChallengeBlockedError`).
 
-Vira linha, e não erro, para que um desafio no meio do lote não descarte as
-linhas já processadas (#471). O bloqueio costuma valer para a sessão inteira,
-então as linhas seguintes tendem a sair com este motivo também: aguardar
-alguns minutos ou trocar de IP antes de pedir de novo só as que falharam.
+Vira linha, e não erro, para não descartar as linhas já processadas; como o
+bloqueio costuma valer para a sessão inteira, encerra o lote
+(:data:`MOTIVOS_QUE_ENCERRAM`). Aguardar alguns minutos ou trocar de IP antes
+de pedir de novo só as linhas que falharam.
 """
 
 MOTIVO_CAPTCHA_ESGOTADO = "captcha_esgotado"
 """O portal recusou o captcha resolvido em todas as tentativas (:class:`CaptchaEsgotadoError`).
 
-Depois de várias consultas seguidas assim, o resolvedor está errando
-sistematicamente: o scraper pode encerrar o lote, e as linhas seguintes saem
-com este motivo sem nova consulta.
+Depois de várias consultas seguidas assim, o scraper pode encerrar o lote, e
+as linhas seguintes saem com este motivo sem nova consulta.
 """
 
 MOTIVO_LIMITE_DE_REQUISICOES = "limite_de_requisicoes"
 """O serviço recusou o pedido por excesso de requisições, em resposta que não é status retentável.
 
-Usado pelo inteiro teor do TSE, que recusa em HTTP 200 com texto. Basta
-esperar e pedir de novo só as linhas que falharam.
+Como o inteiro teor do TSE, que recusa em HTTP 200 com texto. Basta esperar e
+pedir de novo só as linhas que falharam.
 """
 
 MOTIVO_ERRO_DE_GRAVACAO = "erro_de_gravacao"
-"""O arquivo foi baixado, mas gravá-lo falhou (disco cheio, pasta sem permissão).
+"""O arquivo foi baixado, mas gravá-lo falhou (:class:`~juscraper.core.download.ErroDeGravacaoError`).
 
-É o :class:`~juscraper.core.download.ErroDeGravacaoError` nos downloads em
-lote de :mod:`juscraper.core.lote`. O erro de disco tende a se repetir no
-arquivo seguinte, então o lote para na linha que falhou, e as seguintes saem
-com este motivo, sem pedido. O download ``cpopg`` e ``cposg`` do TJSP usa o
-mesmo motivo, mas segue o lote (``docs/_dev/esaj.md`` > **Limites conhecidos do
-download cpopg e cposg**).
+O erro de disco tende a se repetir, então encerra o lote
+(:data:`MOTIVOS_QUE_ENCERRAM`); o download ``cpopg`` e ``cposg`` do TJSP usa o
+mesmo motivo, mas segue o lote (``docs/_dev/esaj.md``).
 """
 
 MOTIVO_RESPOSTA_PARCIAL = "resposta_parcial"
-"""A fonte respondeu, mas declara a resposta incompleta: o Elasticsearch do DataJud com shard falho ou ``timed_out``.
+"""A fonte declara a resposta incompleta: o Elasticsearch do DataJud com shard falho ou ``timed_out``.
 
-O que veio pode estar menor que o real (uma contagem), e não entra no
-resultado como se fosse completo. É passageiro: repetir pode trazer a
-resposta inteira.
+O que veio (uma contagem) pode estar menor que o real e não entra no resultado
+como completo. É passageiro: repetir pode trazer a resposta inteira.
 """
 
 MOTIVO_COMPRESSAO_NAO_SUPORTADA = "compressao_nao_suportada"
-"""A resposta veio comprimida numa codificação que a instalação não descomprime (``br`` sem o brotli, por exemplo).
+"""Compressão que a instalação não descomprime (:class:`~juscraper.core.http.CompressaoNaoSuportadaError`).
 
-É o motivo de :class:`~juscraper.core.http.CompressaoNaoSuportadaError`. Sem
-ele, o corpo comprimido seria lido como texto e a linha sairia
-``resposta_inesperada``, sem dizer a causa. Instalar o pacote que a mensagem
-indica e pedir de novo só as linhas que falharam resolve.
+Sem ele, o corpo comprimido sairia ``resposta_inesperada``, sem dizer a causa.
+Instalar o pacote que a mensagem indica e pedir de novo as linhas que falharam.
 """
 
 MOTIVOS_FALHA: tuple[str, ...] = (
@@ -162,35 +129,39 @@ MOTIVOS_FALHA: tuple[str, ...] = (
     MOTIVO_RESPOSTA_PARCIAL,
     MOTIVO_COMPRESSAO_NAO_SUPORTADA,
 )
-"""Valores possíveis de :data:`COLUNA_MOTIVO_FALHA`; ``<status>`` é o código HTTP."""
+"""Valores possíveis de :data:`COLUNA_MOTIVO_FALHA`; ``<status>`` é o código HTTP.
+
+O significado de cada ``MOTIVO_*`` está na docstring da constante. Os demais
+saem de :func:`motivo_falha`:
+
+- ``http_<status>``: a resposta veio com esse status;
+- ``retry_esgotado_<status>``: o servidor respondeu status retentável até o fim
+  das tentativas;
+- ``timeout``: leitura lenta; o ``timeout`` do perfil pode estar curto;
+- ``conexao``: host inalcançável, ou conexão que cai no meio do corpo;
+- ``json_invalido``: corpo que não é JSON, ou JSON na forma errada (lista no
+  lugar de objeto, contagem sem inteiro).
+"""
 
 MOTIVOS_DEFINITIVOS: frozenset[str] = frozenset({MOTIVO_NAO_ENCONTRADO, MOTIVO_SEM_ACORDAO, MOTIVO_ENTRADA_INVALIDA})
-"""Os motivos que repetir a consulta não muda: o item gravado com um deles não é pedido de novo na retomada.
+"""Motivos que repetir a consulta não muda: a retomada não pede de novo o item gravado com um deles.
 
-Os demais (falha de rede, de status, bloqueio, captcha, resposta fora do
-formato) são passageiros, e a retomada pede o item outra vez.
+Os demais são passageiros.
 """
 
 STATUS_TOKEN_INVALIDO = 401
 """Status da credencial de quem usa recusada, que interrompe o lote em vez de virar linha de falha.
 
-Nos raspadores que pedem com a credencial de quem usa (DataJud, PDPJ, JusBR),
-401 indica token ausente, expirado ou inválido, e sai
-:class:`~juscraper.core.exceptions.CredencialRecusadaError`
-(``HTTPScraper.credencial_de_quem_usa``). O erro vale para todas as
-requisições seguintes, então engoli-lo produziria um DataFrame inteiro de
-conteúdo ``None`` sem que o usuário percebesse que precisa renovar o token.
-Nos demais, o 401 é da sessão que o portal abre, e vira a linha do item.
-O 403 fica de fora de propósito: com token válido, a API da PDPJ pode negar um
-documento só (um sigiloso, por exemplo), e propagar descartaria o lote inteiro.
+Nos raspadores com ``HTTPScraper.credencial_de_quem_usa`` (DataJud, PDPJ,
+JusBR), o 401 sai :class:`~juscraper.core.exceptions.CredencialRecusadaError`:
+vale para todos os pedidos seguintes, e engoli-lo daria um DataFrame inteiro de
+``None`` sem avisar que o token precisa ser renovado. Nos demais, é a sessão do
+portal e vira a linha do item. O 403 fica de fora de propósito: com token
+válido, a PDPJ pode negar um documento só (um sigiloso).
 """
 
 STATUS_CONSULTA_FALHA = "Falha na consulta"
-"""Valor de ``status_consulta`` na linha de ``cpopg`` cuja requisição falhou.
-
-O mesmo nos scrapers da PDPJ, para que um filtro por falha funcione igual nos
-dois. A linha traz o motivo em :data:`COLUNA_MOTIVO_FALHA`.
-"""
+"""Valor de ``status_consulta`` da linha cuja requisição falhou, no ``cpopg`` e nos scrapers da PDPJ."""
 
 EXEMPLOS_NO_AVISO = 3
 """Quantas falhas o aviso agregado e a nota do 401 citam; as demais entram só na contagem."""
@@ -199,17 +170,11 @@ EXEMPLOS_NO_AVISO = 3
 class ErroComMotivo(Exception):
     """Base das exceções com motivo de falha próprio, no atributo de classe ``motivo``.
 
-    :func:`motivo_falha_ou_inesperada` devolve o ``motivo`` da classe, e os
-    downloads em lote de :mod:`juscraper.core.lote` convertem toda
-    ``ErroComMotivo`` em linha de falha. Cada exceção herda esta base junto com
-    a que já tem (``OSError``, ``ValueError``, ``RuntimeError``), e
-    ``isinstance`` com a base original continua valendo.
-
-    Cada exceção levantada define o seu ``motivo``, um valor de
-    :data:`MOTIVOS_FALHA`. A base de uma família (``AcordaoIndisponivelError``,
-    ``DocumentoIndisponivelError``) deixa o ``motivo`` para cada subclasse e não
-    é levantada; se for, sai com o :data:`MOTIVO_RESPOSTA_INESPERADA` daqui, em
-    vez de derrubar o lote.
+    :func:`motivo_falha_ou_inesperada` lê o ``motivo``. A subclasse herda esta
+    base junto com a que já tem (``OSError``, ``ValueError``,
+    ``RuntimeError``). A base de uma família (``AcordaoIndisponivelError``)
+    deixa o ``motivo`` para cada subclasse; se for levantada, sai
+    :data:`MOTIVO_RESPOSTA_INESPERADA`, em vez de derrubar o lote.
     """
 
     motivo: ClassVar[str] = MOTIVO_RESPOSTA_INESPERADA
@@ -218,29 +183,20 @@ class ErroComMotivo(Exception):
 class EntradaInvalidaError(ValueError, ErroComMotivo):
     """Base de "o valor da linha de entrada não serve para o pedido"; nada é pedido à fonte.
 
-    É ``ValueError`` porque é erro de argumento no método de um item; o lote o
-    converte em linha com :data:`MOTIVO_ENTRADA_INVALIDA`. Cada raspador
-    levanta a sua subclasse, com o nome público dele (``CodigoInvalidoError``
-    do TSE, ``EnderecoInvalidoError`` do STM, ``EntradaInvalidaError`` do
-    eSAJ); ``except`` com esta base pega todas.
+    Cada raspador levanta a sua subclasse, com o nome público dele
+    (``CodigoInvalidoError`` do TSE, ``EnderecoInvalidoError`` do STM);
+    ``except`` com esta base pega todas.
     """
 
     motivo = MOTIVO_ENTRADA_INVALIDA
 
 
 class ErroQueEncerra(ErroComMotivo):
-    """Base da :class:`ErroComMotivo` que vale também para os itens seguintes: encerra o laço em que ocorre.
+    """Base da :class:`ErroComMotivo` que vale também para os itens seguintes: :data:`Destino.ENCERRA`.
 
-    É o :data:`Destino.ENCERRA` de :func:`destino_da_falha`, com o
-    :class:`~juscraper.core.exceptions.BotChallengeBlockedError`. São o erro
-    de disco (:class:`~juscraper.core.download.ErroDeGravacaoError`) e o
-    erro da família que para as peças de um processo
-    (:class:`~juscraper.core.pecas.PecasEncerradasError`).
-
-    O ``motivo`` de cada subclasse com ``encerra_o_lote`` está em
-    :data:`MOTIVOS_QUE_ENCERRAM`, conferido na definição dela: o item que
-    sai com ele encerra o lote, também quando a falha virou linha mais
-    dentro. A que encerra só o laço de dentro (as peças de um processo)
+    Com ``encerra_o_lote`` (o padrão), o ``motivo`` da subclasse tem de estar
+    em :data:`MOTIVOS_QUE_ENCERRAM`, o que a definição dela confere. A que
+    encerra só o laço de dentro (:class:`~juscraper.core.pecas.PecasEncerradasError`)
     desliga ``encerra_o_lote``.
     """
 

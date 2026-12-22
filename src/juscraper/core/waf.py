@@ -1,18 +1,10 @@
-"""Obtencao do cookie ``aws-waf-token`` de portais atras do AWS WAF.
+"""Obtenção do cookie ``aws-waf-token`` de portais atrás do AWS WAF.
 
-O AWS WAF responde a requisicoes sem o cookie ``aws-waf-token`` com HTTP 202 e
-um desafio JavaScript. O desafio so se resolve executando JavaScript, entao o
-token sai de um Chromium controlado pelo Playwright (extra ``juscraper[navegador]``);
-depois disso as requisicoes seguem em ``requests`` com o cookie.
-
-O user agent precisa ser o de um Chrome comum: o WAF responde 403, antes mesmo de
-oferecer o desafio, ao ``HeadlessChrome`` que o Playwright anuncia por padrao. A
-sessao ``requests`` usa o mesmo :data:`USER_AGENT` do navegador que obteve o
-token, porque o WAF amarra o cookie ao user agent.
-
-Usado pelo STF (jurisprudencia) e pelo TJPE (consulta publica do PJe), que
-renovam o cookie pelo mesmo caminho, :func:`requisitar_com_renovacao`. O TJTO so
-detecta o desafio com :func:`eh_desafio_waf`.
+O WAF responde sem o cookie com HTTP 202 e um desafio JavaScript, que só um
+navegador resolve: o token sai de um Chromium do Playwright (extra
+``juscraper[navegador]``), e as requisições seguem em ``requests`` com o cookie
+e o mesmo :data:`USER_AGENT`, porque o WAF amarra o cookie ao user agent (e
+recusa com 403 o ``HeadlessChrome`` padrão do Playwright).
 """
 from __future__ import annotations
 
@@ -42,12 +34,10 @@ _CANCELADA = "A obtencao do cookie foi cancelada."
 
 
 def eh_desafio_waf(resp: requests.Response) -> bool:
-    """Diz se ``resp`` e o desafio JavaScript do AWS WAF, e nao a pagina pedida.
+    """Diz se ``resp`` é o desafio JavaScript do AWS WAF, e não a página pedida.
 
-    Sem o cabecalho, so o 202 e examinado, e no corpo inteiro: o desafio do TJPE
-    (``tests/tjpe/samples/cpopg/waf_challenge.html``) tem 2,4 KB com as marcas
-    perto do byte 300, mas um ``<head>`` mais longo as empurraria para alem de
-    qualquer recorte, e o corpo ja esta em memoria.
+    Sem o cabeçalho ``x-amzn-waf-action``, só o 202 é examinado, no corpo
+    inteiro: um ``<head>`` longo empurraria as marcas para além de qualquer recorte.
     """
     if resp.headers.get("x-amzn-waf-action") == "challenge":
         return True
@@ -70,37 +60,33 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
     on_response: Callable[[requests.Response], None] | None = None,
     **kwargs: Any,
 ) -> requests.Response:
-    """Faz a requisicao e, se o WAF desafiar, renova o cookie uma vez e a repete.
+    """Faz a requisição e, se o WAF desafiar, renova o cookie uma vez e a repete.
 
-    O desafio e reconhecido no gancho ``on_response`` de
-    :meth:`~juscraper.core.http.HTTPScraper._request_with_retry`, antes do
-    ``expect_json`` e das novas tentativas da politica: o 202 de HTML nao vira
-    corpo invalido repetido sem cookie novo. Repetir na mesma sessao preserva os
-    outros cookies (no PJe, o ``JSESSIONID`` e os tokens ``ca`` da conversa Seam).
+    O desafio é reconhecido no gancho ``on_response``, antes do ``expect_json``
+    e das novas tentativas da política, para o 202 de HTML não virar corpo
+    inválido repetido sem cookie novo. A repetição usa a mesma sessão e
+    preserva os outros cookies.
 
     Args:
         enviar: O ``_request_with_retry`` do raspador, chamado como
             ``enviar(method, url, on_response=..., **kwargs)``.
         method: Verbo HTTP.
-        url: Endereco pedido, tambem citado em :class:`WafChallengeError`.
-        renovar: Obtem o cookie ``aws-waf-token`` e o grava na sessao do raspador.
+        url: Endereço pedido, também citado em :class:`WafChallengeError`.
+        renovar: Obtém o cookie ``aws-waf-token`` e o grava na sessão do raspador.
         tribunal: Sigla usada em :class:`WafChallengeError`.
-        on_response: Gancho do proprio raspador, chamado depois da conferencia
-            do desafio em cada resposta. Default ``None``.
+        on_response: Gancho do próprio raspador, chamado depois da conferência
+            do desafio em cada resposta.
         **kwargs: Repassados a ``enviar``.
 
     Returns:
-        A resposta da primeira requisicao sem desafio.
+        A resposta da primeira requisição sem desafio.
 
     Raises:
-        WafChallengeError: Quando o WAF desafia de novo logo depois da renovacao,
-            ou quando ``renovar`` falha (navegador ausente, cookie nao emitido).
-        ExtraAusenteError: Quando o Playwright nao esta instalado (extra
-            ``juscraper[navegador]``); a mensagem ja ensina a instalar.
-        ImportError: Outro ``ImportError`` de ``renovar`` (o Playwright instalado
-            com uma dependencia quebrada) sobe como veio, sem virar bloqueio.
-        Exception: A outra falha de ``renovar`` que a matriz de falhas manda
-            propagar (``destino_da_falha``), como veio.
+        WafChallengeError: Quando o WAF desafia de novo depois da renovação, ou
+            ``renovar`` falha.
+        ExtraAusenteError: Quando o Playwright não está instalado.
+        Exception: A falha de ``renovar`` que :func:`~juscraper.core.failures.falha_propaga`
+            manda propagar (como ``ImportError``), como veio.
     """
 
     def gancho(resp: requests.Response) -> None:
@@ -138,26 +124,22 @@ def obter_waf_token(
 ) -> str:
     """Abre ``pagina`` num Chromium headless e devolve o ``aws-waf-token``.
 
+    No Ctrl-C, o controle volta na hora, mas o navegador só fecha ao fim do
+    passo em que estiver (até ``timeout``); ver ``docs/_dev/extras-e-navegador.md``.
+
     Args:
-        pagina: URL que o WAF protege; o desafio roda ao carrega-la.
-        timeout: Segundos de espera pela pagina e pelo cookie. Default ``60``.
+        pagina: URL que o WAF protege; o desafio roda ao carregá-la.
+        timeout: Segundos de espera pela página e pelo cookie.
         tribunal: Nome usado nas mensagens de erro (ex.: ``"STF"``).
         alternativa: Frase acrescentada ao ``ExtraAusenteError`` para indicar
-            outro caminho sem Playwright (ex.: passar um cookie ja obtido).
+            outro caminho sem Playwright (ex.: passar um cookie já obtido).
 
     Returns:
         Valor do cookie ``aws-waf-token``.
 
     Raises:
-        ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[navegador]``).
-        RuntimeError: Quando o cookie nao aparece dentro de ``timeout``.
-
-    No Ctrl-C, o controle volta na hora, mas o navegador so fecha quando termina o
-    carregamento da pagina em que estiver (ate ``timeout``): o Playwright sincrono
-    nao aceita chamada de outra thread. Num processo que continua (Jupyter), o
-    Chromium headless pode durar esse tempo depois da interrupcao. Num script, a
-    saida do interpretador fecha o navegador na hora: o driver do Playwright o
-    encerra quando perde o pipe com o Python.
+        ExtraAusenteError: Quando o Playwright não está instalado.
+        RuntimeError: Quando o cookie não aparece dentro de ``timeout``, ou a obtenção é cancelada.
     """
     # O Playwright síncrono exige uma thread sem o loop ativo do Jupyter. No Ctrl-C, o
     # ``cancelar`` pede que o worker feche o navegador.
