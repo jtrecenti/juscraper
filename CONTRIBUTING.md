@@ -81,7 +81,6 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 
 | Área | Documento |
 | --- | --- |
-| Família eSAJ: tribunal eSAJ novo, hooks, busca `cjsg` e `cjpg` (páginas, passadas e janelas), filtros de seleção múltipla do formulário (comarca, relator, juiz prolator) e download do `cpopg` e do `cposg` (áreas fechadas) | [docs/_dev/esaj.md](docs/_dev/esaj.md) |
 | Parâmetros, aliases, datas e paginação, como quem usa a biblioteca os vê | `docs/api-conventions.qmd` e [Política de deprecação](#política-de-deprecação) |
 | HTTP, retry e perfis, corpo JSON, matriz de falhas, falha por linha, coleta parcial, download de PDF, célula da tabela de entrada | [docs/_dev/falhas.md](docs/_dev/falhas.md) |
 | Pausa de `sleep_time` entre pedidos (`IntervaloEntrePedidos`) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Pausa entre pedidos** |
@@ -92,12 +91,6 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Busca que o portal recusa (sem termo ou campo), página de bloqueio, sessão validada por captcha ou token | [docs/_dev/recusa-e-sessao.md](docs/_dev/recusa-e-sessao.md) |
 | Extra opcional (import tardio, mensagem de instalação, extra ausente nos testes); thread worker, Playwright síncrono, Ctrl-C na espera pelo navegador (`rodar_em_thread_interrompivel`, `ctrl_c_na_espera`) | [docs/_dev/extras-e-navegador.md](docs/_dev/extras-e-navegador.md) |
 | TLS de navegador (`core/tls_navegador.py`, `TLSNavegadorAdapter`) | [docs/_dev/tls-navegador.md](docs/_dev/tls-navegador.md) |
-| Leitura de HTML (`lxml.html`, `juscraper.core.html`, armadilhas de `.tail`/`is not None`, versão da libxml2) | [docs/_dev/leitura-de-html.md](docs/_dev/leitura-de-html.md) |
-| `cjsg` do TJPA: catálogo dos filtros, data ausente gravada como 01/01/1970 (entrada, saída e subdivisão do dia acima do teto), valores com acento | [docs/_dev/tjpa.md](docs/_dev/tjpa.md) |
-| `cjsg` do TJPE (área fechada) | [docs/_dev/tjpe.md](docs/_dev/tjpe.md) |
-| `cposg` do TJMG (área fechada) | [docs/_dev/tjmg.md](docs/_dev/tjmg.md) |
-| `cjsg` e `cjpg` do TJES: cores e campos de cada um, filtros de nome na `q`, termo entre parênteses, busca exata, colunas de nome aparadas (área fechada) | [docs/_dev/tjes.md](docs/_dev/tjes.md) |
-| STM (qualquer método de `courts/stm/`) | [docs/_dev/stm.md](docs/_dev/stm.md) |
 | Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas) |
 | Seção Contribuidores do README, `.mailmap`, `contribuidores.toml`, crédito no CHANGELOG | [Contribuidores](#contribuidores) e [Changelog](#changelog) |
 

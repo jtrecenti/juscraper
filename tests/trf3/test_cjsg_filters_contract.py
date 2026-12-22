@@ -26,7 +26,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
 from juscraper.schemas.mixins import MENSAGEM_UMA_DATA_SO
-from tests._helpers import assert_unknown_kwarg_raises, params_enviados, url_enviada
+from tests._helpers import assert_unknown_kwarg_raises, params_enviados, trocar, url_enviada
 from tests.trf3._cjsg_mock import add_page, add_search, sample
 from tests.trf3._cjsg_mock import corpo_busca as _body
 
@@ -173,8 +173,7 @@ def test_cjsg_sistema_interamericano_nome_completo_contido_em_outra_opcao(mocker
     """
     mocker.patch("time.sleep")
     formulario = sample("index_acordaos.html").decode("utf-8")
-    assert formulario.count(_OPCAO_HERZOG) == 1
-    formulario = formulario.replace(_OPCAO_HERZOG, _OPCAO_HERZOG + _OPCAO_QUE_CONTEM_HERZOG)
+    formulario = trocar(formulario, _OPCAO_HERZOG, _OPCAO_HERZOG + _OPCAO_QUE_CONTEM_HERZOG)
     add_search(_body(tema="3"), "no_results.html", aba=formulario.encode("utf-8"))
 
     df = jus.scraper("trf3").cjsg(paginas=1, sistema_interamericano="CORTE IDH - CASO HERZOG E OUTROS VS. BRASIL")

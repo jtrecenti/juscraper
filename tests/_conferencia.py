@@ -26,7 +26,7 @@ from typing import Any, cast
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import RespostaJson
-from tests._helpers import load_sample, load_sample_bytes
+from tests._helpers import load_sample, load_sample_bytes, trocar_todas
 
 
 @dataclass(frozen=True)
@@ -190,11 +190,16 @@ def casos_json(
     )
 
 
-def trocar(antes: str | bytes, depois: str | bytes) -> Callable[[Any], Any]:
-    """Mutação que troca um trecho do HTML (o rótulo da contagem, a marca de cada item)."""
+def mutacao_que_troca(antes: str | bytes, depois: str | bytes) -> Callable[[Any], Any]:
+    """Mutação que troca um trecho do HTML (o rótulo da contagem, a marca de cada item).
+
+    Devolve a função que o caso aplica ao sample, e não o texto trocado como
+    :func:`tests._helpers.trocar`; a troca é a de :func:`tests._helpers.trocar_todas`,
+    que reprova se o trecho sumir do sample.
+    """
 
     def mutar(html: Any) -> Any:
-        return html.replace(antes, depois)
+        return trocar_todas(html, antes, depois)
 
     return mutar
 

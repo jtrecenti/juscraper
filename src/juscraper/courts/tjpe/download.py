@@ -2,7 +2,42 @@
 
 A busca é um ``GET`` em :data:`SEARCH_URL`, com os filtros na query string e a
 página em ``page`` (0-based) e ``size``; a contagem vem no cabeçalho
-``X-Total-Count``. A troca do portal antigo está em ``docs/_dev/tjpe.md``.
+``X-Total-Count``. Em dezembro de 2026, o TJPE trocou a consulta JSF/RichFaces
+(``www.tjpe.jus.br/consultajurisprudenciaweb``) por este app Angular sobre uma API REST; a
+consulta antiga segue no ar e responde "Nenhum documento encontrado" a toda busca (17 e
+18/12/2026, também no navegador). A API não tem WAF: o ``curl`` comum responde.
+
+Os campos da API, conferidos um a um em 18/12/2026 no bundle do app (``formFilters``, em
+``46.<hash>.js``):
+
+- ``pesquisaLivre.contains``: até 100 caracteres; com 101, HTTP 500.
+- ``dataJulgamento.greaterThanOrEqual`` e ``.lessThanOrEqual``: ``AAAA-MM-DD``, limites
+  inclusivos (em ``DD/MM/AAAA``, HTTP 400).
+- ``relator.equals``: o nome da lista ``/api/v1/relatores``, inteiro, sem diferença de caixa nem
+  de acento; o ``id`` da lista dá zero. ``relator.in`` conta o mesmo, mas parte o valor na vírgula.
+- ``classeCNJ.in`` e ``assuntoCNJ.in``: o ``codigo`` CNJ de ``/api/v1/classes`` e ``/api/v1/assuntos``.
+- ``origem.in`` (``FISICO``, ``ELETRONICO``; sem o filtro, ``ELETRONICO,FISICO``) e ``tipoSentenca.in``
+  (``A`` acórdãos, ``D`` monocráticas): a busca com os dois valores soma as de cada um (1897 acórdãos
+  mais 99 monocráticas, 1996, em "dano moral" em março de 2025). A "Ambos" da consulta antiga perdia
+  processos; a da nova, não.
+- ``page`` (0-based) e ``size`` são obrigatórios (HTTP 400 sem eles); ``size`` vai de 5 a 100, e 500
+  dá HTTP 500. Com 100, cada página leva cerca de 2,5 s e 4 MB em "dano moral"; com 10, 0,7 s.
+- ``sort=dataJulgamento,desc``, a ordem do navegador: a API não aceita um segundo critério
+  (``sort=chave,asc`` junto dá HTTP 500). Os empates de data vieram na mesma ordem em duas coletas
+  seguidas (231 acórdãos físicos de "dano moral" de 2005, em 19/12/2026).
+- ``orgaoJulgador.in``, ``competencia.in``, ``npuSemFormatacao.equals`` e ``numAntigo.equals`` existem e
+  não são expostos.
+
+``relator``, ``classe`` ou ``assunto`` fora da lista dão zero decisões sem erro (a classe pelo nome,
+"Eurico"); em 18/12/2026, nenhuma lista tinha nomes que casassem entre si (1.941 relatores, 800
+classes e 4.509 assuntos). A API não tem endereço por decisão (a coluna ``url_inteiro_teor`` da consulta
+antiga saiu): o texto vem na resposta, em ``textoAcordao`` (nas monocráticas, ``textoDecisao``); nos
+físicos, ``textoDecisao`` traz o dispositivo; ``textoEmenta`` vem em parte dos acórdãos eletrônicos e
+nulo nos demais, e as monocráticas não o têm. O relator vem como a API o dá, às vezes em maiúsculas
+e sem acento ("EURICO BRANDAO DE BARROS CORREIA"), às vezes como na lista.
+
+O ``X-Total-Count`` para em 10.000 e a página além dele dá HTTP 500. A decisão mais antiga é de
+22/10/1979, e a eletrônica mais antiga, de 24/09/2014.
 """
 from __future__ import annotations
 
@@ -139,10 +174,16 @@ def remontar_pagina(
 ) -> dict:
     """A página de :data:`RESULTS_PER_PAGE` que deu HTTP 500, pedida uma decisão por vez, sem a que a API não serve.
 
-    Toda página com uma decisão assim responde HTTP 500, também com ``size=1``
-    (``docs/_dev/tjpe.md``). A decisão que falha fica de fora, com
-    ``UserWarning``, e entra em :data:`_PULADAS`, que :class:`_BuscaTJPE`
-    conta como decisão da página.
+    Toda página com uma decisão assim responde HTTP 500 ("Erro ao processar a
+    consulta."), também com ``size=1``. Em 18/12/2026, a 188ª decisão de "dano
+    moral" (acórdãos e monocráticas, sem data; julgada em 10/12/2026) derrubava a
+    página 2 de 100, a 4 de 50 e a 19 de 10, e foi a única nas primeiras 2.000;
+    em 19/12/2026 era a 189ª (uma decisão nova a empurrou). Ela não tem
+    identificador na coleta: o aviso dá só a posição dela na busca. A página
+    remontada custa até 100 pedidos (cerca de 1 min com ``sleep_time=0.3``).
+    A decisão que falha fica de fora, com ``UserWarning``, e entra em
+    :data:`_PULADAS`, que :class:`_BuscaTJPE` conta como decisão da página, para
+    a página 1 vir cheia e a só com a pulada não vir vazia dentro do total.
 
     Args:
         pedir_decisao: Pede a decisão da posição (1-based) na busca e devolve

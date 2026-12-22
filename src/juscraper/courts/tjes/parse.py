@@ -143,6 +143,12 @@ def _cnj_sem_zeros_a_esquerda(numero: object) -> object:
     dígito verificador confere: o número antigo dos Juizados (``17320118831275``)
     completado passa no dígito, mas cai no ``J.TR`` ``8.83``. Fora disso, e no
     número com o dígito errado na própria fonte, o valor segue como veio.
+
+    Em 18/12/2026, 333 dos 2.355 números distintos do core eram do Juizado (14
+    dígitos, sem CNJ) e 9 já vinham com o dígito errado. Um número antigo com
+    ``808`` nessa posição e o dígito certo por acaso sairia como CNJ inexistente;
+    em 21/12/2026, dos 2.001 números de 14 dígitos do core, só um tinha ``808`` ali,
+    e era CNJ (``0000004-78.2014.8.08.0024``): os antigos trazem ``88x`` ou ``89x``.
     """
     if not isinstance(numero, str) or not (numero.isascii() and numero.isdigit()) or len(numero) > 20:
         return numero

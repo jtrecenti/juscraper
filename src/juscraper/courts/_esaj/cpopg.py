@@ -8,7 +8,11 @@ o ``show.do`` de cada processo listado, as movimentações por
 ``carregarMovimentacoesAjax.do`` e os documentos públicos pela pasta digital,
 com a mesma regra de sessão (o documento só abre depois que a sessão carregou
 a página de movimentações que o lista). O TJMS pede captcha na busca e fica
-de fora.
+de fora. O ``carregarMovimentacoesAjax.do`` do TJSP responde HTTP 400 nos
+outros quatro, cuja página do processo já traz todas as movimentações. No TJAC e
+no TJCE, parte dos documentos públicos com ``cdFormatoDoc=2`` responde 415 ao
+``getPDF.do`` (o próprio eSAJ diz no navegador que não foi possível apresentar o
+documento); cada um sai como falha do documento (``http_415``), sem derrubar o processo.
 
 O download está em :mod:`.cpopg_download`, a leitura em :mod:`.cpopg_parse`, e
 o laço do lote, com as linhas de falha, em :mod:`.falhas_processo`.

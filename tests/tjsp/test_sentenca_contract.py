@@ -21,14 +21,14 @@ from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlocke
 from juscraper.courts._esaj.acordao import EntradaInvalidaError
 from juscraper.courts._esaj.cjpg_parse import _codigos_inteiro_teor, cjpg_parse_single
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
-from tests._helpers import PDF_FALSO, chamadas_para, relogio_do_intervalo, url_enviada
+from tests._helpers import PDF_FALSO, caminho_do_sample, chamadas_para, relogio_do_intervalo, url_enviada
 from tests.tjsp._sentenca_contract import CD_DOCUMENTO, CD_FORO, CD_PROCESSO, ESAJ, _registrar_sentenca
 
 
 def _cjpg():
     """A tabela como ``cjpg()`` a devolve: o embrulho público troca o ausente por ``None``."""
     return _texto_ausente_como_none(
-        cjpg_parse_single(Path(__file__).parent / "samples" / "cjpg" / "results_normal_page_01.html")
+        cjpg_parse_single(caminho_do_sample("tjsp", "cjpg/results_normal_page_01.html"))
     )
 
 

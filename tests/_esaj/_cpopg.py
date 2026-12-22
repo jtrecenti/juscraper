@@ -7,8 +7,7 @@ import pandas as pd
 import pytest
 
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html
-
-_TESTS = Path(__file__).resolve().parents[1]
+from tests._helpers import caminho_do_sample
 
 # As tabelas do cpopg HTML, na ordem pública.
 TABELAS = [
@@ -21,7 +20,7 @@ SEM_MOVIMENTACOES = pytest.mark.filterwarnings("ignore:.*não traz as movimenta�
 
 def sample(sigla: str, nome: str) -> Path:
     """O caminho do sample ``nome`` do ``cpopg`` de ``sigla``."""
-    return _TESTS / sigla / "samples" / "cpopg" / nome
+    return caminho_do_sample(sigla, f"cpopg/{nome}")
 
 
 def ler(sigla: str, nome: str) -> dict[str, pd.DataFrame]:

@@ -8,7 +8,6 @@ movements to ``carregarMovimentacoesAjax.do`` (five rows per page, next page
 by ``cursor``), which the scraper follows and writes into the saved HTML.
 """
 import warnings
-from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -20,6 +19,7 @@ import juscraper as jus
 from juscraper.courts._esaj.processo import parse_cursor
 from juscraper.courts.tjsp.cposg_parse import cposg_parse_manager, cposg_parse_single_html
 from tests._helpers import (
+    caminho_do_sample,
     chamadas_para,
     load_sample,
     load_sample_bytes,
@@ -626,8 +626,6 @@ def test_cposg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocke
 
 # ---------- leitura dos samples (cposg_parse) ----------------------------
 
-_SAMPLES = Path(__file__).parent / "samples" / "cposg"
-
 
 def test_cposg_parse_complete_sample_contract():
     """Caracteriza cada coleção de uma página real com movimentações, partes, julgamento e 1ª instância.
@@ -637,7 +635,7 @@ def test_cposg_parse_complete_sample_contract():
     "Valor da ação"; o rótulo "Volume / Apenso" vem no singular. Com incidentes
     na página, ``id_original`` e ``processo`` vêm do cabeçalho, não do link do incidente.
     """
-    result = cposg_parse_single_html(_SAMPLES / "show_com_incidentes.html")
+    result = cposg_parse_single_html(caminho_do_sample("tjsp", "cposg/show_com_incidentes.html"))
 
     assert len(result) == 1
     row = result[0]
@@ -718,7 +716,7 @@ def test_cposg_parse_pagina_de_incidente():
     para cada incidente quando a busca abre o modal de incidentes, como no
     1502870-48.2020.8.26.0161.
     """
-    result = cposg_parse_single_html(_SAMPLES / "show_incidente.html")
+    result = cposg_parse_single_html(caminho_do_sample("tjsp", "cposg/show_incidente.html"))
 
     assert len(result) == 1
     row = result[0]
@@ -735,7 +733,7 @@ def test_cposg_parse_pagina_sem_movimentacoes_avisa_e_le_o_resto():
     ``test_cposg_html_simple_response`` cobre o arquivo que o download grava.
     """
     with pytest.warns(UserWarning, match="não traz as movimentações"):
-        result = cposg_parse_single_html(_SAMPLES / "search_listagem.html")
+        result = cposg_parse_single_html(caminho_do_sample("tjsp", "cposg/search_listagem.html"))
 
     assert len(result) == 1
     row = result[0]
@@ -825,7 +823,8 @@ def test_cposg_parse_formato_antigo(tmp_path):
         "</body>": f"{historico}</body>",
     })
 
-    assert row["movimentacoes"] == cposg_parse_single_html(_SAMPLES / "show_com_incidentes.html")[0]["movimentacoes"]
+    do_sample = cposg_parse_single_html(caminho_do_sample("tjsp", "cposg/show_com_incidentes.html"))
+    assert row["movimentacoes"] == do_sample[0]["movimentacoes"]
     assert row["historico"] == [["01/01/2025", "Procedimento Comum Cível"]]
 
 
