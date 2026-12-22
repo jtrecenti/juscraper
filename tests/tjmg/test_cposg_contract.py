@@ -492,7 +492,7 @@ def test_cposg_aviso_de_falha_aponta_para_quem_chamou(scraper, mocker, metodo):
     for _ in range(TENTATIVAS):
         responses.add(responses.GET, RESULTADO_URL, status=500)
 
-    with pytest.warns(UserWarning) as avisos:
+    with pytest.warns(UserWarning, match="processo 00003597920208130205: retry_esgotado_500") as avisos:
         getattr(scraper, metodo)("0000359-79.2020.8.13.0205")
 
     assert avisos[0].filename == __file__

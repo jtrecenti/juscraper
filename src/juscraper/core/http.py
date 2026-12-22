@@ -19,6 +19,7 @@ import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
+from importlib.metadata import version
 from typing import Any, ClassVar, TypeAlias, TypeVar
 
 import numpy as np
@@ -28,7 +29,6 @@ from requests.structures import CaseInsensitiveDict
 from urllib3.exceptions import ProtocolError
 from urllib3.response import HTTPResponse
 
-from juscraper import __version__
 from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
 from juscraper.core.exceptions import (
     CredencialRecusadaError,
@@ -84,7 +84,7 @@ def timeout_valido(valor: object, *, aceita_none: bool = True) -> bool:
 
 _T = TypeVar("_T")
 
-USER_AGENT_DO_JUSCRAPER = f"juscraper/{__version__} (https://github.com/jtrecenti/juscraper)"
+USER_AGENT_DO_JUSCRAPER = f"juscraper/{version('juscraper')} (https://github.com/jtrecenti/juscraper)"
 """O ``User-Agent`` da sessão de todo raspador (:class:`HTTPScraper`); o de navegador é o de :mod:`.waf`."""
 
 

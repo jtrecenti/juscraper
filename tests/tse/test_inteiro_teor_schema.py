@@ -46,12 +46,11 @@ def test_schema_recusa_tabela_ou_dicionario_com_type_error(valor):
         InputBaixarInteirosTeoresTSE(codigos_decisao=valor)
 
 
-@pytest.mark.parametrize(
-    "codigos",
-    [[2972172, "8"], (2972172, "8"), pd.Series([2972172, "8"]), iter([2972172, "8"])],
-    ids=["lista", "tupla", "series", "iterador"],
-)
-def test_schema_guarda_a_colecao_como_lista(codigos):
+# A coleção sai de uma fábrica: um iterador no `parametrize` se esgotaria na primeira execução, e o mutmut roda os
+# testes mais de uma vez no mesmo processo.
+@pytest.mark.parametrize("colecao", [list, tuple, pd.Series, iter], ids=["lista", "tupla", "series", "iterador"])
+def test_schema_guarda_a_colecao_como_lista(colecao):
+    codigos = colecao([2972172, "8"])
     assert InputBaixarInteirosTeoresTSE(codigos_decisao=codigos).codigos_decisao == [2972172, "8"]
 
 

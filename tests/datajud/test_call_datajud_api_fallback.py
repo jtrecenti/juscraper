@@ -104,8 +104,10 @@ def test_fallback_so_uma_vez_se_falhar_de_novo_levanta_o_504():
 
 @responses.activate
 def test_sem_fallback_quando_size_ja_no_minimo():
-    """Se ``size <= FALLBACK_MIN_SIZE``, nao faz retry — reduzir mais nao
-    ajuda. O 504 sobe direto, sem ``UserWarning``."""
+    """Se ``size <= FALLBACK_MIN_SIZE``, nao faz retry.
+
+    Reduzir mais nao ajuda. O 504 sobe direto, sem ``UserWarning``.
+    """
     responses.add(responses.POST, URL, status=504)
 
     payload = _payload(size=FALLBACK_MIN_SIZE)
@@ -126,9 +128,11 @@ def test_sem_fallback_quando_size_ja_no_minimo():
 
 @responses.activate
 def test_sem_fallback_em_outros_5xx():
-    """``HTTP 500`` (erro genuino do servidor, nao gateway timeout) nao
-    aciona fallback nem nova tentativa — reduzir o ``size`` nao corrige bug
-    do servidor."""
+    """``HTTP 500`` nao aciona fallback nem nova tentativa.
+
+    E erro genuino do servidor, nao gateway timeout: reduzir o ``size`` nao
+    corrige bug do servidor.
+    """
     responses.add(responses.POST, URL, status=500)
 
     payload = _payload(size=5000)

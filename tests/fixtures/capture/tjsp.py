@@ -34,6 +34,7 @@ from bs4 import BeautifulSoup
 from lxml.html import tostring
 
 import juscraper as jus
+from juscraper.core.exceptions import BotChallengeBlockedError, RetryExhaustedError
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
 from juscraper.courts._esaj.pasta import _ACESSO_NAO_VALIDADO, parse_parametros_pasta
@@ -89,6 +90,18 @@ DEFAULT_CNJ = "1000149-71.2024.8.26.0346"
 
 # Número sem processo no TJSP, para a busca "Não existem informações disponíveis".
 CPOPG_CNJ_INEXISTENTE = "0000001-12.2024.8.26.0100"
+
+# O que derruba um cenário sem parar os outros: rede e HTTP, disco, as conferências
+# da captura (``RuntimeError``), a página fora do esperado (``ValueError``) e as
+# desistências do raspador (retentativas esgotadas, desafio anti-bot).
+_FALHAS_DO_CENARIO = (
+    requests.RequestException,
+    OSError,
+    RuntimeError,
+    ValueError,
+    RetryExhaustedError,
+    BotChallengeBlockedError,
+)
 
 
 # ---------- cjsg ---------------------------------------------------------
@@ -234,17 +247,17 @@ def capture_cjpg() -> None:
         r2 = _fetch_cjpg_page_n(session, 2)
         dump(dest / "results_normal_page_02.html", r2.content)
         logger.info("[tjsp] cjpg typical ('dano moral') → 2 pages saved")
-    except Exception as exc:
+    except _FALHAS_DO_CENARIO as exc:
         logger.warning("[tjsp] cjpg typical FAILED: %s", exc)
 
     try:
         capture_cjpg_single_page()
-    except Exception as exc:
+    except _FALHAS_DO_CENARIO as exc:
         logger.warning("[tjsp] cjpg single_page FAILED: %s", exc)
 
     try:
         capture_cjpg_sentenca_sem_bens()
-    except Exception as exc:
+    except _FALHAS_DO_CENARIO as exc:
         logger.warning("[tjsp] cjpg sentenca_nao_foram_encontrados FAILED: %s", exc)
 
     try:
@@ -252,17 +265,17 @@ def capture_cjpg() -> None:
         r_none = fetch_cjpg_page1(session, ESAJ_BASE, "juscraper_probe_zero_hits_xyzqwe")
         dump(dest / "no_results.html", r_none.content)
         logger.info("[tjsp] cjpg no_results → saved")
-    except Exception as exc:
+    except _FALHAS_DO_CENARIO as exc:
         logger.warning("[tjsp] cjpg no_results FAILED: %s", exc)
 
     try:
         capture_cjpg_sem_campo("tjsp", build_session(headers=TJSP_CHROME_HEADERS), ESAJ_BASE)
-    except Exception as exc:
+    except _FALHAS_DO_CENARIO as exc:
         logger.warning("[tjsp] cjpg sem_campo FAILED: %s", exc)
 
     try:
         capture_cjpg_disponibilizacao_sem_data()
-    except Exception as exc:
+    except _FALHAS_DO_CENARIO as exc:
         logger.warning("[tjsp] cjpg disponibilizacao_1899 FAILED: %s", exc)
 
 
@@ -969,8 +982,8 @@ def main() -> None:
     args = parser.parse_args()
 
     flows = [
-        ("cjsg", lambda: capture_cjsg()),
-        ("cjpg", lambda: capture_cjpg()),
+        ("cjsg", capture_cjsg),
+        ("cjpg", capture_cjpg),
         ("cpopg_html", lambda: capture_cpopg_html(args.cnj)),
         ("cpopg_busca_com_erro", capture_cpopg_busca_com_erro),
         ("cpopg_outros_assuntos", capture_cpopg_outros_assuntos),
@@ -989,7 +1002,7 @@ def main() -> None:
             continue
         try:
             fn()
-        except Exception as exc:
+        except _FALHAS_DO_CENARIO as exc:
             logger.warning("[tjsp] %s FAILED: %s", name, exc)
 
     root: Path = samples_dir_for("tjsp", "cjsg").parent

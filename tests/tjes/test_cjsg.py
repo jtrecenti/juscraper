@@ -216,7 +216,7 @@ class TestCJSGTJES(CJSGComum):
         assert len(df) > 0
 
     def test_cjsg_rejects_pje1g(self, scraper: TJESScraper):
-        """cjsg raises ValidationError when core='pje1g' (use cjpg instead)."""
+        """The cjsg search raises ValidationError when core='pje1g' (use cjpg instead)."""
         with pytest.raises(ValidationError, match="cjpg"):
             # Core de 1º grau de propósito.
             scraper.cjsg("direito", core="pje1g", paginas=1)
@@ -232,7 +232,7 @@ class TestCJPGTJES:
         assert len(cjpg_pagina_1) > 0
 
     def test_colunas_esperadas(self, cjpg_pagina_1):
-        """cjpg result contains expected minimum columns."""
+        """The cjpg result contains expected minimum columns."""
         colunas_minimas = {"processo", "ementa", "relator"}
         assert colunas_minimas.issubset(set(cjpg_pagina_1.columns))
 

@@ -509,7 +509,7 @@ def test_erro_parcial_informa_alias_pagina_total_e_causa():
 
 
 @responses.activate
-@pytest.mark.parametrize("politica, esperado", [(None, 60), ({"busca": {"timeout": 180}}, 180)])
+@pytest.mark.parametrize(("politica", "esperado"), [(None, 60), ({"busca": {"timeout": 180}}, 180)])
 def test_timeout_do_perfil_chega_ao_listar_processos(mocker, politica, esperado):
     scraper = jus.scraper("datajud", politica=politica)
     espiao = mocker.spy(scraper.session, "request")
@@ -521,7 +521,7 @@ def test_timeout_do_perfil_chega_ao_listar_processos(mocker, politica, esperado)
 
 
 @responses.activate
-@pytest.mark.parametrize("politica, esperado", [(None, 60), ({"busca": {"timeout": 180}}, 180)])
+@pytest.mark.parametrize(("politica", "esperado"), [(None, 60), ({"busca": {"timeout": 180}}, 180)])
 def test_timeout_do_perfil_chega_ao_contar_processos(mocker, politica, esperado):
     scraper = jus.scraper("datajud", sleep_time=0.0, politica=politica)
     espiao = mocker.spy(scraper.session, "request")
@@ -564,7 +564,7 @@ def test_politica_com_campo_sem_efeito_no_datajud_levanta(ajuste):
 
 def test_politica_aceita_tentativas_e_backoff():
     scraper = jus.scraper("datajud", politica={"busca": {"max_retries": 5, "base_backoff": 3.0}})
-    perfil = scraper._perfis_http["busca"]  # noqa: SLF001
+    perfil = scraper._perfis_http["busca"]  # noqa: SLF001 - política mesclada, sem API pública
     assert (perfil.max_retries, perfil.base_backoff, perfil.timeout) == (5, 3.0, 60)
     assert perfil.retryable_statuses == {429, 502, 503}
 
@@ -603,10 +603,10 @@ def test_politica_com_timeout_invalido_levanta(timeout):
         jus.scraper("datajud", politica={"busca": {"timeout": timeout}})
 
 
-@pytest.mark.parametrize("timeout, esperado", [(90, 90), (12.5, 12.5), ([5, 180], (5, 180)), ((5, 180), (5, 180))])
+@pytest.mark.parametrize(("timeout", "esperado"), [(90, 90), (12.5, 12.5), ([5, 180], (5, 180)), ((5, 180), (5, 180))])
 def test_politica_com_timeout_valido_e_aceita(timeout, esperado):
     scraper = jus.scraper("datajud", politica={"busca": {"timeout": timeout}})
-    assert scraper._perfis_http["busca"].timeout == esperado  # noqa: SLF001
+    assert scraper._perfis_http["busca"].timeout == esperado  # noqa: SLF001 - política mesclada, sem API pública
 
 
 @pytest.mark.parametrize("ajuste", ["abc", 5, None, [("timeout", 90)]])

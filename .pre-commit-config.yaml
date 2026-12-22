@@ -1,5 +1,4 @@
-# Hook de ferramenta lê a régua só do pyproject.toml (o ruff, do ruff.toml que o
-# estende) e declara args, mesmo vazios, para os padrão do manifesto não valerem.
+# Hook de ferramenta lê a régua só do pyproject.toml e declara args, mesmo vazios, para os padrão do manifesto não valerem.
 # O rev de todo hook cuja ferramenta está no uv.lock é o do lock, para `uv run <ferramenta>` dar o resultado do hook
 # (tests/ci_workflows/test_workflows.py aponta o hook a atualizar). O mypy reprova no hook `mypy`, que roda no
 # ambiente próprio abaixo; `uv run mypy src` usa outro ambiente e não é gate.
@@ -40,18 +39,17 @@ repos:
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.15.12
     hooks:
-      # Sem args de régua nem filtro de arquivos: o ruff acha o ruff.toml (que
-      # estende o pyproject.toml) e os arquivos como no `uv run ruff check`.
+      # Sem args de régua nem filtro de arquivos: o ruff acha o pyproject.toml e
+      # os arquivos como no `uv run ruff check`.
       - id: ruff-check
         args: [--fix]
 
   - repo: local
     hooks:
       - id: lint-policy
-        name: Conferir política de lint e dispensas temporárias
+        name: Conferir as supressões em linha
         entry: python scripts/check_lint_policy.py
         language: python
-        additional_dependencies: [ruff==0.15.12]
         pass_filenames: false
         always_run: true
       - id: complexity

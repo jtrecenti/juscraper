@@ -34,7 +34,8 @@ def test_cpopg_traz_todas_as_movimentacoes() -> None:
     row = df.iloc[0]
     assert row["processo"] == "5003536-21.2025.4.03.6342"
     assert row["classe"]
-    assert row["polo_ativo"] and row["polo_passivo"]
+    assert row["polo_ativo"]
+    assert row["polo_passivo"]
     movs = row["movimentacoes"]
     assert len(movs) > 15, f"esperava mais de 15 movimentações, veio {len(movs)}"
     pares = [(m["data"], m["descricao"]) for m in movs]

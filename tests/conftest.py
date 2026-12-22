@@ -84,12 +84,19 @@ def pytest_make_parametrize_id(val, argname):
     do acaso (``str(date.today())``, ``random.randint``); se o xdist acusar a divergência, coletar a suíte duas
     vezes (``--collect-only -p no:randomly``, com intervalo e ``PYTHONHASHSEED`` diferentes, num ambiente à
     parte) e comparar.
+
+    Os bytes de texto saem escapados como o pytest os escaparia. Feito aqui, o escape vale também com
+    ``disable_test_id_escaping_and_forfeit_all_rights_to_community_support``, que o ``scripts/mutacao.py`` liga e
+    com o qual o pytest devolveria o próprio ``bytes`` como id e quebraria a coleta.
     """
     if _bytes_binarios(val):
         raise ValueError(
             f"O parâmetro {argname!r} tiraria o id do teste de bytes binários ({val[:16]!r}...), que mudam entre "
             "coletas quando gerados nela e derrubam o xdist: dê um id legível com ids= ou pytest.param(id=...)."
         )
+    if isinstance(val, bytes):
+        return val.decode("ascii", "backslashreplace")
+    return None
 
 
 _BLOQUEIOS = (BotChallengeBlockedError, BloqueioAntiBotWarning)
