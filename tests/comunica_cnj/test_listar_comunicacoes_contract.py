@@ -10,9 +10,7 @@ a API real do CNJ.
 
 A funcao ``build_listar_comunicacoes_params`` importada do modulo
 ``download`` e a unica fonte da verdade da querystring — capture, client
-e contrato compartilham o mesmo builder, evitando drift silencioso
-(``docs/_dev/novo-raspador.md``, item 13, "Payload
-builders públicos").
+e contrato compartilham o mesmo builder, evitando drift silencioso.
 """
 from __future__ import annotations
 

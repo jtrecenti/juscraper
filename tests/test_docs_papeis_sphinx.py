@@ -381,8 +381,8 @@ def test_docstring_publicada_nao_tem_papel_com_nome_pontuado_sem_caminho():
 
 
 def test_docstring_de_schema_nao_sai_no_site():
-    # É por isso que a linha do schema pode citar ``:meth:`TJMTScraper.cjsg``` com o nome curto (item 1 da
-    # definição de pronto, docs/_dev/docstrings.md): ninguém a lê na referência, onde esse papel não viraria
+    # É por isso que a linha do schema pode citar ``:meth:`TJMTScraper.cjsg``` com o nome curto
+    # (``tests/schemas/test_docstring_schemas.py``): ninguém a lê na referência, onde esse papel não viraria
     # link. Se um modelo entrar na referência, a linha dele passa pelo gate acima e precisa do caminho completo.
     publicados = [classe for classe in classes_publicadas() if issubclass(classe, BaseModel)]
     assert not publicados, f"Modelo pydantic na referência: {publicados}"

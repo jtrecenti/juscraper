@@ -3,8 +3,7 @@
 ``id_cnj`` é a lista de processos a consultar: um número de processo (texto)
 ou uma coleção deles, guardada como lista (:data:`IdCnjDoLote`). O número
 solto inválido levanta ``ValidationError``; na coleção, o item inválido vira a
-linha ``entrada_invalida`` da consulta, sem pedido, e os demais seguem
-(``docs/_dev/schemas.md`` > **Números de processo nas consultas**).
+linha ``entrada_invalida`` da consulta, sem pedido, e os demais seguem.
 """
 from __future__ import annotations
 
