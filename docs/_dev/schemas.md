@@ -22,7 +22,7 @@ Quando dois endpoints da mesma família aceitam os mesmos filtros (`listar`/`con
 
 `tests/schemas/test_signature_parity.py` compara campos e parâmetros explícitos, descontando só `self` e `diretorio` (infraestrutura). Em métodos com `**kwargs`, verifica se os parâmetros explícitos estão no schema, permitindo filtros adicionais no modelo. Vale também para endpoints que validam pelo atributo `INPUT_<ENDPOINT>`. A presença no registro não comprova wiring: conferir o método e seus contratos de validação.
 
-`tests/schemas/test_signature_types.py` compara a anotação de cada parâmetro explícito com a do campo no schema. A assinatura só difere quando o pipeline converte o valor antes do pydantic; essas diferenças ficam nas regras por categoria do arquivo (`REGRAS`). Os filtros de `**kwargs` são conferidos em `test_docstring_parity.py`. Ao divergir, usar na assinatura o tipo do schema; regra ou exceção nova só quando o runtime aceita mais do que o schema declara.
+`tests/schemas/test_signature_types.py` compara a anotação de cada parâmetro explícito com a do campo no schema. A assinatura só difere quando o pipeline converte o valor antes do pydantic: o tipo de entrada vem do próprio campo (`DataConvertida` aceita `date`), e as demais diferenças ficam nas regras por categoria do arquivo (`REGRAS`). Os filtros de `**kwargs` são conferidos em `test_docstring_parity.py`. Ao divergir, usar na assinatura o tipo do schema; regra ou exceção nova só quando o runtime aceita mais do que o schema declara.
 
 O campo que recebe um id ou uma coleção de ids de um lote (a coluna de outro método, em que o id inválido vira linha `entrada_invalida` sem recusar o lote) declara o tipo guardado com `IdsDoLote` (`src/juscraper/schemas/lote.py`) no `Annotated`; no schema com `retomada`, a marca da busca da pasta segue `tests/schemas/test_retomada_identidade.py` (em geral `ImpressaoNaIdentidade` no mesmo `Annotated`). As diferenças entre campos (aceitar um id solto, ler o DataFrame inteiro, normalizar cada id, o texto da recusa) são parâmetros dele, e não `field_validator` próprio. A área está fechada; campo novo de lote está pronto quando:
 
@@ -37,6 +37,40 @@ Os testes acima ficam em `tests/schemas/test_ids_do_lote.py` e percorrem todo ca
 - `acordaos` do `baixar_modais` (STM) tem `recusa=None`: lê o DataFrame por `tabela` e levanta `ValidationError`, como a docstring do método promete, sem a dica da coluna. Passar a `TypeError` trocaria o tipo da exceção pública só por uniformidade.
 
 O wiring do schema (conectar o schema ao método) vai em PR separado do PR de contratos, que não muda o runtime; se a issue de contratos deixar o wiring em aberto, abrir um follow-up. Antes de refatorar um tribunal, seus contratos devem passar (`testes.md` > **Convergência com a refatoração #84**).
+
+## Estado-alvo dos testes de schema (área fechada)
+
+Cada teste de `tests/schemas/` tem um papel e uma fonte de verdade. A regra: o que o schema já declara (tipo, marca, `json_schema_input_type`, herança) o teste lê do schema, e não copia numa tabela. Tabela no teste só guarda o que o schema não sabe dizer: um caso de entrada (valor aceito ou recusado), uma política (nome proibido) ou uma exceção com o motivo, e cada uma delas tem um teste que a reprova quando fica sem uso ou sem correspondência no schema (`test_grace_period_exceptions_are_still_needed`, `test_regras_em_uso`, `test_tamanho_pagina_cases_cobre_os_schemas_mapeados`).
+
+**Tipo de data.** A fonte única é o campo: `DataConvertida` declara `json_schema_input_type=str | date | None`, e `docs/_filtros.py::tipo_de_entrada` o lê. `test_signature_types.py` exige que a assinatura do método anote esse tipo (regra `entrada_declarada`), sem lista de nomes, e que todo campo com nome de `DATE_CANONICAL` (os nomes que `normalize_datas` converte) declare `date` na entrada. Data nova com outro nome (`data_juntada_*`) só precisa usar `DataConvertida`. O teste de duas regras para a mesma coisa (`test_date_annotations.py`) saiu.
+
+| Arquivo | O que garante | De onde tira a verdade |
+| --- | --- | --- |
+| `_registro.py` | mapas Input e Output por endpoint, helpers que falham alto | mapas escritos à mão, reprovados por `test_schema_coverage.py` |
+| `test_schema_coverage.py` | todo método público implementado tem Input mapeado, e o contrário | classes dos raspadores (`endpoints_publicos`) |
+| `test_output_parity.py` | Output mapeado para todo endpoint que devolve DataFrame; campo do Output aparece no parser | retorno anotado do método, fonte do parser |
+| `test_signature_parity.py` | campos do schema e parâmetros explícitos do método coincidem | assinatura do método, `model_fields` |
+| `test_signature_types.py` | a anotação do parâmetro é o tipo de entrada do campo; `DATE_CANONICAL` declara `date` | `model_fields`, `tipo_de_entrada`, marcas dos tipos comuns |
+| `test_docstring_parity.py` | filtros de `**kwargs` na docstring, com o tipo que o schema aceita | docstring, `tipo_de_entrada` |
+| `test_docstring_schemas.py` | estado-alvo das docstrings dos schemas (`docstrings.md`) | docstrings dos schemas |
+| `test_canonical_types.py` | campo com nome canônico tem o tipo da base ou do mixin; nome deprecado proibido | bases e mixins; `DEPRECATED_SYNONYMS` é política (nome substituído), e `TYPE_GRACE_PERIOD` guarda cada exceção com o motivo |
+| `test_campos_repetidos.py` | schemas da mesma família não repetem filtro nem validator | herança dos schemas |
+| `test_schema_contract.py` | todo Input instancia com o payload mínimo e recusa kwarg desconhecido; todo Output guarda coluna extra | `model_fields` de cada schema |
+| `test_paginas_acceptance.py` | `paginas` vem só de `PaginasMixin`, com as formas aceitas | herança de `PaginasMixin` |
+| `test_cjsg_schemas.py` | defaults, parâmetros aceitos e recusados dos Input do eSAJ e `AutoChunkMixin` | casos de entrada |
+| `test_domain_rejection.py` | valor fora do domínio levanta `ValidationError` | casos de entrada; os campos de tamanho de página são conferidos contra o schema |
+| `test_id_filtro.py` | coerção de `IdFiltro` e a ligação aos campos | tipo `IdFiltro` e `model_fields` |
+| `test_filtro_de_lista_sem_item_vazio.py` | filtro de lista recusa item vazio e vira `None` quando vazio | anotação e marcas (`IdsDoLote`, `NumeroDeProcessoConferido`) |
+| `test_ids_do_lote.py` | tipo `IdsDoLote` e todo campo que o usa | marca `IdsDoLote` |
+| `test_numeros_de_processo.py` | número de processo vazio ou inválido recusado | `_NOMES` escolhe os campos pelo nome (o nome é o critério da regra), marcas dos tipos |
+| `test_lote_entrada_validada.py`, `test_lote_tabela_vazia.py` | download em lote valida a entrada e aceita a tabela vazia | `DownloadEmLote` de cada método |
+| `test_download_pecas_no_schema.py` | `diretorio` sem `download_pecas` avisa (ou recusa, em `ESTRITOS`) | herança de `DownloadPecasMixin`; `ESTRITOS` é política |
+| `test_diretorio_aceita_path.py` | `diretorio` aceita texto e `Path` | herança de `DiretorioMixin`, assinatura |
+| `test_retomada_identidade.py` | campo de lista de schema com `retomada` leva a marca da impressão | `ImpressaoNaIdentidade` no campo; `FILTROS_DE_BUSCA` e `IMPRESSAO_A_MAO` guardam o motivo de cada exceção |
+| `test_tipos_embrulhados.py` | os tipos comuns sobrevivem a outro `Annotated` e ao JSON schema | modelos de teste próprios, `schemas/types.py` |
+| `test_output_columns.py` | colunas que o parser entrega sobre os samples | samples de `tests/<sigla>/samples/`; as tabelas do arquivo guardam cada exceção com o motivo |
+
+Tipo novo que o método aceita além da anotação: declare no campo (`json_schema_input_type` ou marca do tipo comum), e não numa regra nova de `test_signature_types.py`.
 
 ## Nomes e tipos canônicos
 
