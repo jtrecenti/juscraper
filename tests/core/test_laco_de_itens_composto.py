@@ -5,7 +5,7 @@
 ``tabela_do_item``, ``motivo_na_pasta``). A estrutura que acrescenta algo ao
 laço (``ColetaPorItem``, ``LoteEmDuasRodadas``) guarda um ``LoteDeItens`` e
 declara só o que é dela; refazer esses campos ao lado deles abre de novo a
-sobreposição que ``docs/_dev/falhas.md`` > **Estruturas do laço de itens** fechou.
+sobreposição que a composição fechou.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ def test_nenhuma_estrutura_repete_os_campos_do_laco():
     ]
     assert not repetem, (
         "Estrutura que repete campos de LoteDeItens: guarde um LoteDeItens e declare só o que é dela "
-        "(docs/_dev/falhas.md > Estruturas do laço de itens):\n" + "\n".join(repetem)
+        "(refazê-los ao lado reabre a sobreposição que a composição fechou):\n" + "\n".join(repetem)
     )
 
 

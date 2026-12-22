@@ -309,7 +309,7 @@ def test_401_depois_da_pagina_1_vira_coleta_parcial(mocker):
     """O TJMT não pede com credencial de quem usa, e o 401 dele é um status como os outros.
 
     Com a página 1 baixada, vira ``ColetaParcialError`` com ela, como as
-    demais falhas HTTP da página (``docs/_dev/falhas.md`` > **Matriz de falhas**).
+    demais falhas HTTP da página.
     """
     mocker.patch("time.sleep")
     responses.add(responses.GET, API_URL, json=_paginas(1, acordaos=30)[0])

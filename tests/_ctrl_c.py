@@ -3,8 +3,7 @@
 O sinal so sai com o worker preso e a thread de quem chama dentro da funcao
 testada, ja depois do ``start`` do worker (conferido na pilha, e nao por prazo fixo, que sob
 carga chegaria cedo demais). Vai a outra thread, como o SIGINT do terminal pode
-ir no macOS. Usar com a fixture ``ctrl_c_ativo``. Regras em ``docs/_dev/extras-e-navegador.md`` >
-**Espera interrompível pelo navegador**.
+ir no macOS. Usar com a fixture ``ctrl_c_ativo``.
 """
 from __future__ import annotations
 

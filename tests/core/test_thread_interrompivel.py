@@ -93,7 +93,8 @@ def test_thread_em_src_so_pelo_helper():
 
     assert not ofensas, (
         "Rode o trabalho em thread por rodar_em_thread_interrompivel "
-        "(docs/_dev/extras-e-navegador.md > Espera interrompível pelo navegador):\n" + "\n".join(ofensas)
+        "(o join sem prazo não vê o Ctrl-C que o macOS entrega a outra thread, e o helper chama o "
+        "ao_interromper de quem chama):\n" + "\n".join(ofensas)
     )
 
 

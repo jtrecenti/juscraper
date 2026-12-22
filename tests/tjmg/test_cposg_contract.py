@@ -16,7 +16,8 @@ Samples capturados de ``www4.tjmg.jus.br/juridico/sf`` em 26/09/2026:
 * ``captcha.png`` e ``dwr_validate.txt`` — imagem do captcha e resposta DWR 3
   que aceita o codigo, capturadas em 01/12/2026 pelo script abaixo. O 401 da
   pagina sem sessao validada e simulado so pelo status, que e o que o
-  raspador le (ver ``docs/_dev/recusa-e-sessao.md`` > **Sessão validada por captcha ou token**).
+  raspador le: o portal so pede o captcha em parte do dia (o 401 foi as 10h40 de 01/12/2026, e as 20h30 a
+  consulta respondia sem captcha).
 
 Recaptura: ``python -m tests.fixtures.capture.tjmg_cposg``. Os processos
 evoluem no tribunal (baixa, novos recursos, anonimizacao de nomes), entao

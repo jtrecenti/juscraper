@@ -198,7 +198,7 @@ class Leitura:
 
 
 #: Fim do motivo da página de recusa, bloqueio ou erro que o parser levanta
-#: (docs/_dev/recusa-e-sessao.md > Recusa e bloqueio do portal).
+#: (o ``*_parse`` público levanta sobre a página de recusa o mesmo erro que o download).
 PARSER_LEVANTA = "que o parser levanta de propósito"
 
 _RECUSA_SEM_CRITERIO = f"recusa do portal à busca sem critério, {PARSER_LEVANTA}"

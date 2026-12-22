@@ -445,7 +445,7 @@ def probe_perfis(mocker):
 
 
 def test_default_policy_values():
-    """Default da chamada sem perfil: timeout de 60 s, que dá prazo total ao pedido (falhas.md > Prazo total)."""
+    """Default da chamada sem perfil: timeout de 60 s, que dá prazo total ao pedido."""
     assert RequestPolicy(
         timeout=60.0,
         max_retries=3,

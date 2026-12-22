@@ -1,6 +1,6 @@
 """Exceções compartilhadas pela infraestrutura HTTP/parse de juscraper.
 
-Página de erro não vira busca vazia: ver ``docs/_dev/falhas.md`` > **Falha por linha**.
+Página de erro não vira busca vazia: vira exceção, ou linha com ``motivo_falha`` nos lotes.
 """
 from __future__ import annotations
 
@@ -396,8 +396,7 @@ class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
 class PrazoTotalEsgotadoError(requests.Timeout):
     """O pedido HTTP passou do prazo total (``juscraper.core.http.prazo_total``), embora cada leitura viesse a tempo.
 
-    É ``requests.Timeout`` e é tratado como qualquer timeout. Regra:
-    ``docs/_dev/falhas.md`` > **Prazo total do pedido**.
+    É ``requests.Timeout`` e é tratado como qualquer timeout.
     """
 
 

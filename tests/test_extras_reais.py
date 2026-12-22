@@ -343,7 +343,7 @@ def test_tls_navegador_em_http2_o_curl_repete_sozinho_o_pedido_que_o_servidor_na
     "fechar", [_fechar_o_tls, _rst_stream(ErrorCodes.INTERNAL_ERROR)], ids=["close-notify", "rst-stream-internal"]
 )
 def test_tls_navegador_em_http2_fechamento_sem_codigo_proprio_fica_sem_repeticao(fechar, sessao_tls_h2):
-    # Limite conhecido (docs/_dev/tls-navegador.md): o 16 e o 92 antes dos cabeçalhos
+    # Limite conhecido: o 16 e o 92 antes dos cabeçalhos
     # também cobrem outros erros de HTTP/2, e só a mensagem os separaria.
     with servidor_local(_h2(fechar), tls=_contexto_tls()) as servidor, pytest.raises(requests.RequestException) as info:
         sessao_tls_h2.get(servidor.url, timeout=(5, 5))

@@ -5,7 +5,7 @@ falha registram o motivo em :data:`COLUNA_MOTIVO_FALHA`. Vocabulário em
 :data:`MOTIVOS_FALHA`; motivo de uma exceção em
 :func:`motivo_falha_ou_inesperada`; destino num laço em
 :func:`destino_da_falha`; se repetir resolve em :func:`repetir_resolve`.
-Tabela de casos em ``docs/_dev/falhas.md`` > **Matriz de falhas**.
+Tabela de casos em ``tests/test_matriz_de_falhas.py`` (``TABELA_DA_MATRIZ``).
 """
 from __future__ import annotations
 

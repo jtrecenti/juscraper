@@ -1,6 +1,7 @@
 """Prazo total do pedido HTTP: :class:`juscraper.core.http.SessaoComPrazo` e os gates que a tornam obrigatória.
 
-Regra e limites: ``docs/_dev/falhas.md`` > **Prazo total do pedido**.
+Todo pedido HTTP do pacote sai por uma ``SessaoComPrazo``, com ``timeout``: o ``timeout`` do
+``requests`` limita cada leitura do socket, e não o pedido, que o servidor a conta-gotas prende o quanto quiser.
 """
 from __future__ import annotations
 
@@ -233,7 +234,7 @@ def test_pedidos_do_pacote_com_prazo():
     reprovados = achados_no_pacote(_pedidos_sem_prazo)
     assert not reprovados, (
         "Pedido sem o prazo total: passe timeout= e leia o corpo sem stream=True "
-        f"(docs/_dev/falhas.md > Prazo total do pedido): {reprovados}"
+        f"(com stream=True o corpo seria lido fora do prazo da SessaoComPrazo): {reprovados}"
     )
 
 

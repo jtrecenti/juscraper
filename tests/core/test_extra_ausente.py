@@ -4,7 +4,7 @@ Antes, cada import de extra opcional (Playwright no WAF e no login gov.br,
 ``curl_cffi`` no TRF3, ``txtcaptcha``) escrevia a própria mensagem num
 ``ImportError`` sem tipo próprio, e os lotes deixavam propagar qualquer
 ``ImportError``. O pacote instalado e quebrado não é extra ausente nem, no
-WAF, bloqueio. Regra em ``docs/_dev/extras-e-navegador.md`` > **Extra opcional ausente**.
+WAF, bloqueio. O extra ausente sai ``ExtraAusenteError``, com uma mensagem só.
 """
 from __future__ import annotations
 

@@ -1,7 +1,6 @@
 """Resposta em compressão que o urllib3 instalado não descomprime: erro com a causa, e não corpo ilegível.
 
-Regra: ``docs/_dev/falhas.md`` > **Política HTTP por perfil** (o item do
-``Accept-Encoding``). O ``responses`` entrega o corpo ao urllib3, que decide a
+O ``responses`` entrega o corpo ao urllib3, que decide a
 descompressão pelo ``Content-Encoding``, como no portal. O corpo em ``br`` é
 simulado pelo sample em gzip: sem o brotli, o urllib3 o entregaria cru, e o
 que importa é que ele não é o texto.

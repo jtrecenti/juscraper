@@ -334,8 +334,7 @@ def test_pagina_de_erro_levanta_no_parser(tribunal, endpoint, padrao):
     """A página de recusa, bloqueio ou erro não vira busca vazia no parser público.
 
     O download do raspador já a reconhece; o parser, chamado sozinho sobre o
-    que se salvou, tem de levantar também (docs/_dev/recusa-e-sessao.md > Recusa e bloqueio
-    do portal).
+    que se salvou, tem de levantar também.
     """
     leitura = LEITURAS[(tribunal, endpoint)]
     parser = _parser(tribunal, endpoint, leitura)
