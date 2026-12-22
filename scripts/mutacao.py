@@ -52,6 +52,7 @@ SEM_ESCAPE_NOS_IDS = ["-o", "disable_test_id_escaping_and_forfeit_all_rights_to_
 _FORA_SCHEMAS = [
     "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
     "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
+    "tests/schemas/test_signature_types.py::test_toda_data_canonica_dos_metodos_tem_o_campo_no_schema",
 ]
 
 # Testes de vários tribunais que exercitam o raspador (e não o fonte) nas áreas por tribunal.
@@ -215,7 +216,11 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "src/juscraper/courts/tse/*",
         ],
         "testes": ["tests/stf", "tests/stm", "tests/tse", *_TESTES_COMUNS_TRIBUNAIS],
-        "fora": _FORA_SCHEMAS,
+        "fora": [
+            *_FORA_SCHEMAS,
+            # Confere de que função sai cada pedido, e o mutmut acrescenta as cópias `x_<função>__mutmut_<n>`.
+            "tests/stm/test_area_guardas.py::test_todo_pedido_do_stm_passa_pelas_funcoes_de_pedido",
+        ],
     },
     "tj-sul-sudeste": {
         "mutar": [
@@ -300,8 +305,9 @@ def main() -> None:
 
     configuracao = importlib.import_module("mutmut.configuration").config()
     configuracao.only_mutate = area["mutar"]
-    # Há testes que leem docs/ (notebooks, _gerar.py); o mutmut só copia tests/ e os arquivos de projeto.
-    configuracao.also_copy.append(Path("docs"))
+    # Há testes que leem docs/ (notebooks, _gerar.py) ou carregam scripts/ (tabela de cobertura); o mutmut só
+    # copia tests/ e os arquivos de projeto.
+    configuracao.also_copy += [Path("docs"), Path("scripts")]
     configuracao.pytest_add_cli_args = SEM_ESCAPE_NOS_IDS
     configuracao.pytest_add_cli_args_test_selection = [
         *area["testes"],
@@ -315,6 +321,19 @@ def main() -> None:
     tqdm = importlib.import_module("tqdm").tqdm
     tqdm.monitor_interval = 0
     tqdm.set_lock(threading.RLock())
+
+    # Sem o escape, o pytest devolve como id o próprio `bytes` do parâmetro, e a coleta quebra ao juntar os ids
+    # (`expected str instance, bytes found`). Escapado à mão, o `bytes` vira o mesmo texto em toda coleta.
+    pytest_python = importlib.import_module("_pytest.python")
+    nome = "_ascii_escaped_by_config"
+    escapar = getattr(pytest_python, nome)
+
+    def escapar_bytes(valor: str | bytes, config: object) -> str:
+        if isinstance(valor, bytes):
+            valor = valor.decode("ascii", "backslashreplace")
+        return str(escapar(valor, config))
+
+    setattr(pytest_python, nome, escapar_bytes)
 
     if sys.argv[2] == "sobreviventes":
         listar_sobreviventes()

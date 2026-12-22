@@ -144,9 +144,12 @@ def test_cjsg_relator_que_casa_com_dois_da_lista_levanta(tjpe):
 )
 def test_cjsg_entrada_invalida_levanta_antes_da_requisicao(tjpe, kwargs):
     """O meio fora do enum e a pesquisa de mais de 100 caracteres (HTTP 500 na API) não saem do schema."""
-    pesquisa = kwargs.pop("pesquisa", "dano moral")
+    # Uma cópia: o `pop` no dicionário do `parametrize` o deixaria sem a pesquisa numa segunda execução no mesmo
+    # processo (o mutmut roda os testes mais de uma vez).
+    opcoes = dict(kwargs)
+    pesquisa = opcoes.pop("pesquisa", "dano moral")
     with responses.RequestsMock(), pytest.raises(ValidationError):
-        tjpe.cjsg(pesquisa, paginas=1, **kwargs)
+        tjpe.cjsg(pesquisa, paginas=1, **opcoes)
 
 
 @responses.activate
