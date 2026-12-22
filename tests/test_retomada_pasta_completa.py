@@ -6,11 +6,13 @@ e não pode pedir nada ao portal: nem a página, nem a sessão, nem o formulári
 """
 from __future__ import annotations
 
+import json
 import warnings
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
 import pytest
@@ -19,6 +21,7 @@ import responses
 import juscraper as jus
 from juscraper.courts.tjmg import download as tjmg_download
 from tests import test_contrato_paginas_explicitas as portais
+from tests._esaj._portal_cjpg import PortalFalso as PortalCjpgEsaj
 from tests._esaj.cjsg import add_get as esaj_add_get
 from tests._esaj.cjsg import add_post as esaj_add_post
 from tests._helpers import corpo_da_pagina, load_sample
@@ -27,12 +30,14 @@ from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
 from tests.tjmg._helpers import add_captcha, add_dwr, add_form
 from tests.tjmg.test_cjsg_auto_chunk_contract import HOJE, TETO
 from tests.tjmg.test_cjsg_auto_chunk_contract import _Portal as _PortalTJMG
+from tests.tjmt.test_cjsg_contract import API_URL as TJMT_API_URL
 from tests.tjpr._helpers import add_ementa_completa as tjpr_add_ementa_completa
 from tests.tjpr._helpers import add_home as tjpr_add_home
 from tests.tjpr._helpers import add_search_page as tjpr_add_search_page
 from tests.tjrj import test_cjsg_contract as tjrj
 from tests.tjrr import test_cjsg_contract as tjrr
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
+from tests.tjto.test_cjsg_contract import _add_post as tjto_add_post
 from tests.trf3._cjsg_mock import add_page as trf3_add_page
 from tests.trf3._cjsg_mock import add_search as trf3_add_search
 
@@ -111,6 +116,57 @@ def _tjes_cjpg(_mocker) -> Chamada:
     return lambda pasta: jus.scraper("tjes", sleep_time=0).cjpg_download("dano moral", paginas=[3, 2], retomada=pasta)
 
 
+def _esaj_cjpg(sigla: str) -> Callable[[Any], Chamada]:
+    """O ``cjpg`` do eSAJ de ``tests/_esaj/_portal_cjpg.py``: a busca e as páginas 1 e 2 de 10 decisões."""
+
+    def registrar(_mocker) -> Chamada:
+        PortalCjpgEsaj(sigla, [{1: list(range(10)), 2: list(range(10, 20))}], total=20)
+        return lambda pasta: jus.scraper(sigla, sleep_time=0).cjpg("dano moral", paginas=range(1, 3), retomada=pasta)
+
+    return registrar
+
+
+def _tjto(metodo: str) -> Callable[[Any], Chamada]:
+    """O ``cjsg`` e o ``cjpg`` do TJTO: o POST de ``consulta.php`` de cada página (``start`` 0 e 20)."""
+
+    def registrar(_mocker) -> Chamada:
+        instancia = {"cjsg": "2", "cjpg": "1"}[metodo]
+        for start in (0, 20):
+            tjto_add_post(
+                "dano moral", start=start, sample_path=f"{metodo}/results_normal_page_0{start // 20 + 1}.html",
+                instancia=instancia,
+            )
+        return lambda pasta: getattr(jus.scraper("tjto", sleep_time=0), metodo)(
+            "dano moral", paginas=range(1, 3), retomada=pasta
+        )
+
+    return registrar
+
+
+def _tjmt(_mocker) -> Chamada:
+    """O ``cjsg`` do TJMT: a API de uma URL só, com os 20 acórdãos do sample em duas páginas de 10."""
+    resultados = json.loads(load_sample("tjmt", "cjsg/janela_publicacao.json"))["value"]["resultados"]
+
+    def responder(request):
+        params = parse_qs(urlparse(request.url).query)
+        indice, tamanho = int(params["indicePagina"][0]), int(params["quantidadePagina"][0])
+        corpo = {
+            "success": True,
+            "errorMessage": None,
+            "value": {
+                "resultados": resultados[indice * tamanho:(indice + 1) * tamanho],
+                "countAcordaoDocumento": len(resultados),
+                "countDecisaoMonocratica": 0,
+            },
+        }
+        return (200, {"Content-Type": "application/json"}, json.dumps(corpo))
+
+    responses.add_callback(responses.GET, TJMT_API_URL, callback=responder)
+    return lambda pasta: jus.scraper("tjmt", sleep_time=0).cjsg(
+        "dano moral", paginas=range(1, 3), tamanho_pagina=10, retomada=pasta
+    )
+
+
 def _tjpr(_mocker) -> Chamada:
     tjpr_add_home()
     for pagina in (1, 2):
@@ -128,6 +184,9 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     **{(sigla, "cjsg"): _esaj_cjsg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
     ("tjpr", "cjsg"): _tjpr,
     ("tjes", "cjpg"): _tjes_cjpg,
+    **{(sigla, "cjpg"): _esaj_cjpg(sigla) for sigla in ("tjms", "tjsp")},
+    ("tjmt", "cjsg"): _tjmt,
+    **{("tjto", metodo): _tjto(metodo) for metodo in ("cjsg", "cjpg")},
 }
 
 _LOTE = "test_retomada_contract.py::test_lote_interrompido_retoma_so_o_que_falta_e_da_o_mesmo_resultado"
@@ -164,7 +223,6 @@ _ITENS = (
     "(sessão, token, login) ainda não é conferido"
 )
 _ESAJ_ITENS = "download do eSAJ por item (cpopg, acórdão, sentença) sem portal simulado de pasta completa"
-_CJSG_SEM_MOCK = "cjsg/cjpg paginado sem portal simulado reaproveitável de duas páginas"
 _STM = "método do STM sem portal simulado de pasta completa (a pasta completa do cjsg está em COBERTOS)"
 
 SEM_CENARIO: dict[tuple[str, str], str] = {
@@ -177,11 +235,6 @@ SEM_CENARIO: dict[tuple[str, str], str] = {
             ("tjac", "cpopg"), ("tjal", "cpopg"), ("tjam", "cpopg"), ("tjce", "cpopg"),
         ],
         _ESAJ_ITENS,
-    ),
-    **dict.fromkeys(
-        [("tjms", "cjpg"), ("tjsp", "cjpg"), ("tjmt", "cjsg"),
-         ("tjto", "cjsg"), ("tjto", "cjpg")],
-        _CJSG_SEM_MOCK,
     ),
     **dict.fromkeys(
         [("stm", "baixar_inteiros_teores"), ("stm", "baixar_modais"), ("stm", "listar_processos"),
