@@ -65,9 +65,10 @@ def normalizar_caminhos(identidade: dict[str, Any], campos: Iterable[str]) -> di
     return {**identidade, "busca": {**busca, **normalizados}} if normalizados else identidade
 
 
-#: ``(tribunal, método)`` -> parâmetros que saíram da API, com o único valor que as pastas gravadas antes
-#: da saída podem trazer na busca. A busca gravada perde esses campos antes da comparação, e a pasta
-#: antiga segue retomando; a busca nova já não os grava.
+#: ``(tribunal, método)`` -> parâmetros que saíram da API, com o único valor que a pasta gravada antes da
+#: saída pode trazer na busca. É a migração das pastas do formato 1 (``FORMATO`` de :mod:`.retomada`):
+#: :func:`sem_campos_retirados` os tira da busca gravada antes da comparação, e a busca nova já não os
+#: grava. Sai inteira quando o formato mudar.
 CAMPOS_RETIRADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     # ``method`` do TJSP, que só aceitava ``"html"``, saiu depois da 0.7.0.
     ("TJSP", "cpopg"): {"method": "html"},
@@ -75,8 +76,9 @@ CAMPOS_RETIRADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
 }
 
 
-def _sem_campos_retirados(gravada: dict[str, Any]) -> dict[str, Any]:
-    retirados = CAMPOS_RETIRADOS.get((str(gravada.get("tribunal")), str(gravada.get("metodo"))), {})
+def sem_campos_retirados(gravada: dict[str, Any]) -> dict[str, Any]:
+    """A identidade ``gravada`` na pasta sem os :data:`CAMPOS_RETIRADOS` que trazem o valor de antes."""
+    retirados = CAMPOS_RETIRADOS.get((gravada.get("tribunal", ""), gravada.get("metodo", "")))
     busca = gravada.get("busca")
     if not retirados or not isinstance(busca, dict):
         return gravada
@@ -85,11 +87,7 @@ def _sem_campos_retirados(gravada: dict[str, Any]) -> dict[str, Any]:
 
 
 def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str | None:
-    """``None`` se ``gravada == atual``; senão, os parâmetros que diferem para a mensagem.
-
-    Da ``gravada`` saem antes os :data:`CAMPOS_RETIRADOS` com o valor de antes.
-    """
-    gravada = _sem_campos_retirados(gravada)
+    """``None`` se ``gravada == atual``; senão, os parâmetros que diferem para a mensagem."""
     if gravada == atual:
         return None
     campos = [chave for chave in ("tribunal", "metodo") if gravada.get(chave) != atual.get(chave)]
