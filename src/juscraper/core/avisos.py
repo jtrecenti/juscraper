@@ -12,32 +12,8 @@ chamada pelo juscraper ou por quem monta o schema.
 from __future__ import annotations
 
 import inspect
-import sys
 import warnings
 from collections.abc import Callable, Sequence
-from functools import cache
-from pathlib import Path
-
-_RAIZ_PACOTE = Path(__file__).resolve().parent.parent
-
-
-@cache
-def _pasta_do_modulo(arquivo: str) -> Path:
-    return Path(arquivo).resolve().parent
-
-
-def _raizes_puladas() -> tuple[Path, ...]:
-    """Pastas de quadros ignorados: o ``juscraper`` e, se já carregado no processo, o ``pydantic``."""
-    pydantic = sys.modules.get("pydantic")
-    arquivo = getattr(pydantic, "__file__", None)
-    if isinstance(arquivo, str):
-        return (_RAIZ_PACOTE, _pasta_do_modulo(arquivo))
-    return (_RAIZ_PACOTE,)
-
-
-def _dentro_do_pacote(arquivo: str, raizes: tuple[Path, ...]) -> bool:
-    caminho = Path(arquivo).resolve()
-    return any(caminho.is_relative_to(raiz) for raiz in raizes)
 
 
 def avisar(mensagem: str, categoria: type[Warning] = UserWarning) -> None:
@@ -49,11 +25,13 @@ def avisar(mensagem: str, categoria: type[Warning] = UserWarning) -> None:
     """
     # Nível 2 é quem chamou esta função; cada quadro do pacote acima dele
     # empurra a atribuição um nível para cima.
-    raizes = _raizes_puladas()
     nivel = 2
     atual = inspect.currentframe()
     quadro = atual.f_back if atual is not None else None
-    while quadro is not None and _dentro_do_pacote(quadro.f_code.co_filename, raizes):
+    while quadro is not None:
+        pacote = quadro.f_globals.get("__name__", "").partition(".")[0]
+        if pacote not in {"juscraper", "pydantic"}:
+            break
         quadro = quadro.f_back
         nivel += 1
     warnings.warn(mensagem, categoria, stacklevel=nivel)

@@ -1,5 +1,3 @@
-import subprocess
-import sys
 import typing
 
 import pytest
@@ -37,18 +35,6 @@ def test_overloads_cobrem_o_mapa_de_siglas():
         por_sigla[sigla] = d["return"]
 
     assert por_sigla == esperado
-
-
-def test_import_juscraper_nao_carrega_os_raspadores():
-    """As classes das overloads vêm de imports sob `TYPE_CHECKING`; o import segue preguiçoso."""
-    codigo = (
-        "import sys, juscraper; "
-        "print(sorted(m for m in sys.modules if m.startswith(('juscraper.courts', 'juscraper.aggregators'))))"
-    )
-    saida = subprocess.run(
-        [sys.executable, "-c", codigo], capture_output=True, encoding="utf-8", check=True
-    ).stdout
-    assert saida.strip() == "[]"
 
 
 @pytest.mark.parametrize(

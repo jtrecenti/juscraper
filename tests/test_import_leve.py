@@ -16,10 +16,12 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
 
+import juscraper
 from juscraper import aggregators
 from tests._grafo_de_camadas import MODULOS_L0
 
@@ -79,7 +81,7 @@ ORCAMENTO_L0: dict[str, frozenset[str]] = {
 
 def _importar(codigo: str) -> set[str]:
     """Devolve os módulos presentes após executar o import em um interpretador novo."""
-    script = f"import sys; {codigo}; print(' '.join(sys.modules))"
+    script = f"import sys; antes = set(sys.modules); {codigo}; print(' '.join(sys.modules.keys() - antes))"
     resultado = subprocess.run(
         [sys.executable, "-c", script], capture_output=True, encoding="utf-8", check=True,
     )
@@ -98,9 +100,17 @@ def _conferir_orcamento(modulo: str, esperadas: frozenset[str]) -> None:
 @pytest.mark.parametrize("modulo", ["juscraper", "juscraper.aggregators"])
 def test_import_leve(modulo: str) -> None:
     carregados = _importar(f"import {modulo}")
+    assert "importlib.metadata" not in carregados
     assert not {m for m in carregados if m.endswith(".client")}
     assert not {m.partition(".")[0] for m in carregados} & DEPENDENCIAS_PESADAS
     assert {m for m in carregados if m.startswith("juscraper.")} == {modulo} - {"juscraper"}
+
+
+def test_versao_sob_demanda() -> None:
+    assert "__version__" in dir(juscraper)
+    assert juscraper.__version__ == version("juscraper")
+    assert juscraper.version is version
+    assert not hasattr(juscraper, "atributo_inexistente")
 
 
 @pytest.mark.parametrize(("nome", "sigla"), [("DatajudScraper", "datajud"), ("JusbrScraper", "jusbr")])
