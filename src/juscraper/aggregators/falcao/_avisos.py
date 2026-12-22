@@ -18,7 +18,7 @@ class Limites(NamedTuple):
 
 
 # A coleção sem data de juntada: não se divide por data, e nela também ``menos_recente`` variou entre
-# chamadas (medido em 05/12/2026; ver docs/_dev/falcao.md > Divisão por data e retomada do Falcão).
+# chamadas (medido em 05/12/2026: com 5 por página, a página 2 veio em duas versões em três pedidos seguidos).
 SEM_DATA_DE_JUNTADA = "precedentes"
 
 

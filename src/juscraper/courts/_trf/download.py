@@ -7,8 +7,8 @@ tribunais vem de :class:`TRFConsultaScraper`, nunca de ``if tribunal == ...``.
 
 O PJe responde com HTTP 200 também o que não é a página pedida (o
 redirecionamento Ajax ao ``login.seam`` com a sessão expirada, "Acesso negado!"
-com o token ``ca`` vencido), então cada resposta é conferida antes de ser lida
-(``docs/_dev/contagem-e-conferencia.md``). O redirecionamento ao login levanta
+com o token ``ca`` vencido), então cada resposta é conferida antes de ser lida.
+O redirecionamento ao login levanta
 :class:`SessaoExpiradaError`, para o raspador renovar a sessão.
 """
 from __future__ import annotations
