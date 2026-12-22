@@ -155,7 +155,8 @@ jobs:
   # Decide se o PR roda a perna do Windows, que é o caminho crítico do workflow
   # (mediana de 288 s, contra 130 s das pernas Linux). Ela roda quando o PR
   # muda o que se executa no Windows: o código, os samples que o código lê, as
-  # dependências ou este workflow. Em push na main, roda sempre.
+  # dependências, o .gitattributes (que decide o fim de linha dos samples no
+  # checkout do Windows) ou este workflow. Em push na main, roda sempre.
   caminhos:
     name: Caminhos que pedem o Windows
     runs-on: ubuntu-latest
@@ -183,11 +184,11 @@ jobs:
             # Sem --no-renames, mover um arquivo para fora de src/ aparece só
             # no caminho novo.
             arquivos="$(git diff --no-renames --name-only HEAD^1 HEAD)"
-            if grep -E '^(src/|tests/(.+/)?samples/|pyproject\.toml$|uv\.lock$|\.github/workflows/tests\.yml$)' <<< "$arquivos"; then
+            if grep -E '^(src/|tests/(.+/)?samples/|pyproject\.toml$|uv\.lock$|\.gitattributes$|\.github/workflows/tests\.yml$)' <<< "$arquivos"; then
               echo "O PR muda o que roda no Windows (arquivos acima)."
               windows=true
             else
-              echo "O PR não muda src/, samples, dependências nem este workflow: o Windows fica para o push na main."
+              echo "O PR não muda src/, samples, dependências, .gitattributes nem este workflow: o Windows fica para o push na main."
               windows=false
             fi
           fi

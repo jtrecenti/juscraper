@@ -359,11 +359,15 @@ def test_testes_obrigatorios_exigem_todas_as_pernas(tmp_path, diferentes, espera
         (acrescentar("tests/tjsp/samples/cjsg/pagina.html"), "true"),
         (acrescentar("pyproject.toml"), "true"),
         (acrescentar("uv.lock"), "true"),
+        (acrescentar(".gitattributes"), "true"),
         (acrescentar(".github/workflows/tests.yml"), "true"),
         # Tirar código de src/ também muda o que roda no Windows.
         (mover("src/juscraper/utils/x.py", "scripts/x.py"), "true"),
     ],
-    ids=["readme", "teste-sem-sample", "src", "sample", "pyproject", "lock", "workflow", "src-movido-para-fora"],
+    ids=[
+        "readme", "teste-sem-sample", "src", "sample", "pyproject", "lock", "gitattributes", "workflow",
+        "src-movido-para-fora",
+    ],
 )
 def test_windows_roda_no_pr_so_quando_muda_o_que_roda_nele(tmp_path, mudanca, windows):
     pasta = checkout_de_pr(tmp_path / "repo", mudanca)
