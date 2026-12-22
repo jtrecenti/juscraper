@@ -68,7 +68,6 @@ def _ler(conteudo: bytes) -> dict[str, Any]:
 
 
 def _para_pandas(colunas: list[str], tipos: list[str], valores: list[list[Any]]) -> pd.DataFrame:
-
     series = [pd.Series(coluna, dtype=tipo) for coluna, tipo in zip(valores, tipos, strict=True)]
     tabela = pd.concat(series, axis=1, ignore_index=True) if series else pd.DataFrame()
     tabela.columns = pd.Index(colunas)

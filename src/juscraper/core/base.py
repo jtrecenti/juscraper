@@ -159,10 +159,9 @@ def conferir_opcoes(funcao: str, opcoes: Mapping[str, object], tipo: type[Mappin
     em execução um nome errado (``sleep_tme=``) cairia no padrão, e a opção obrigatória ausente daria
     ``KeyError``. Os dois erros saem como o Python os escreveria com a assinatura explícita.
     """
-    declaradas = tipo.__annotations__
-    for nome in opcoes:
-        if nome not in declaradas:
-            raise TypeError(f"{funcao}() got an unexpected keyword argument {nome!r}")
+    desconhecidas = [repr(nome) for nome in opcoes if nome not in tipo.__annotations__]
+    if desconhecidas:
+        raise TypeError(mensagem_de_kwargs_inesperados(f"{funcao}()", desconhecidas))
     faltam = sorted(tipo.__required_keys__ - opcoes.keys())  # type: ignore[attr-defined]  # atributo do TypedDict, que o typeshed não dá a type[Mapping]
     if faltam:
         raise TypeError(f"{funcao}() missing required keyword-only argument(s): {', '.join(map(repr, faltam))}")

@@ -797,27 +797,24 @@ class _Coleta(Generic[_Pagina]):
 
         A lista que passa do alcance vai, com o ``rotulo`` da ``visita``, para o aviso do fim antes de baixada.
         """
-        buscar, parte, rotulo, aberta, contexto = (
-            visita.buscar, visita.parte, visita.rotulo, visita.aberta, visita.contexto
-        )
         antes = len(self.baixadas)
         total = 0
         try:
-            if aberta is None:
-                primeira = self._pedir(buscar, 1)
+            if visita.aberta is None:
+                primeira = self._pedir(visita.buscar, 1)
                 if self.dividiu:
                     _conferir_datas(self.busca, janela, primeira)
-                nome = "de uma lista" if self.retomada is None else f"da lista {parte.rsplit('/', 1)[-1]}"
+                nome = "de uma lista" if self.retomada is None else f"da lista {visita.parte.rsplit('/', 1)[-1]}"
                 onde = f"{nome} da janela de {janela[0]} a {janela[1]}"
                 total = _contar(self.busca, primeira, onde)
-                self._atualizar_total(parte, onde, total)
+                self._atualizar_total(visita.parte, onde, total)
             else:
-                primeira, total = aberta
-            self._cortar_lista(janela, total, rotulo)
-            self._baixar_lista(janela, parte, buscar, primeira, total)
+                primeira, total = visita.aberta
+            self._cortar_lista(janela, total, visita.rotulo)
+            self._baixar_lista(janela, visita.parte, visita.buscar, primeira, total)
         except Exception as exc:
             if not self.dividiu and self.retomada is None:
-                self._levantar_sem_divisao(exc, contexto, len(self.baixadas) - antes, total)
+                self._levantar_sem_divisao(exc, visita.contexto, len(self.baixadas) - antes, total)
             raise
 
     def _levantar_sem_divisao(

@@ -48,7 +48,7 @@ def ler_excecoes(texto: str) -> set[tuple[str, str]]:
         if not isinstance(regras, list) or not regras:
             raise ValueError(f"Lista de dispensas vazia ou inválida: {caminho}")
         for regra in regras:
-            if not isinstance(regra, str) or not re.fullmatch(r"[A-Z]+[0-9]{3,4}", regra):
+            if not isinstance(regra, str) or not PADRAO_CODIGO_COMPLETO.fullmatch(regra):
                 raise ValueError(f"Dispensa exige código completo, sem famílias: {caminho}: {regra}")
             if (caminho, regra) in pares:
                 raise ValueError(f"Dispensa duplicada: {caminho}: {regra}")
@@ -106,8 +106,12 @@ def excecoes_da_base(raiz: Path, revisao: str) -> set[tuple[str, str]]:
 
 
 ARQUIVO_NOQA_ACEITOS = "scripts/noqa_aceitos.toml"
+PADRAO_CODIGO_COMPLETO = re.compile(r"[A-Z]+[0-9]{3,4}")
+# Cobre também a diretiva de arquivo inteiro do Ruff e do flake8 (prefixo ruff: ou flake8: antes do noqa).
 PADRAO_NOQA = re.compile(
-    r"#\s*noqa\s*:\s*(?P<codigos>[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)(?P<resto>[^#]*)", re.IGNORECASE,
+    r"#\s*(?:(?:ruff|flake8)\s*:\s*)?noqa\s*:\s*"
+    r"(?P<codigos>[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)(?P<resto>[^#]*)",
+    re.IGNORECASE,
 )
 
 
@@ -124,7 +128,7 @@ def ler_noqa_aceitos(texto: str) -> dict[tuple[str, str], str]:
         arquivo, codigo, criterio = item["arquivo"], item["codigo"], item["criterio"]
         if not (isinstance(arquivo, str) and arquivo.startswith("src/") and arquivo.endswith(".py")):
             raise ValueError(f"{ARQUIVO_NOQA_ACEITOS}: arquivo Python de src/ esperado, recebido {arquivo!r}.")
-        if not (isinstance(codigo, str) and re.fullmatch(r"[A-Z]+[0-9]{3,4}", codigo)):
+        if not (isinstance(codigo, str) and PADRAO_CODIGO_COMPLETO.fullmatch(codigo)):
             raise ValueError(f"{ARQUIVO_NOQA_ACEITOS}: código completo esperado, recebido {codigo!r}.")
         if not (isinstance(criterio, str) and criterio.strip()):
             raise ValueError(f"{ARQUIVO_NOQA_ACEITOS}: {arquivo}: {codigo} sem criterio.")
@@ -139,6 +143,8 @@ def noqa_de_src(raiz: Path) -> list[tuple[str, int, str, str]]:
     achados: list[tuple[str, int, str, str]] = []
     for arquivo in sorted((raiz / "src").rglob("*.py")):
         relativo = arquivo.relative_to(raiz).as_posix()
+        if "noqa" not in arquivo.read_text(encoding="utf-8", errors="replace"):
+            continue
         # Arquivo que não tokeniza (erro de sintaxe) fica para o Ruff, que o acusa como invalid-syntax.
         with contextlib.suppress(SyntaxError, tokenize.TokenError), tokenize.open(arquivo) as origem:
             for token in tokenize.generate_tokens(origem.readline):

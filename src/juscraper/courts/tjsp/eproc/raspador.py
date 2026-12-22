@@ -132,10 +132,10 @@ class EprocTJSPMixin(EsajSearchScraper):
     def _contar_no_eproc(self, endpoint: Endpoint, inp: BaseModel) -> int:
         """O total da busca no eproc, num pedido só (o ``count_only``)."""
         entrada = self._entrada_do_eproc(endpoint, inp)
-        inicio, fim = self._julgamento_no_eproc(entrada)
-        if inicio is not None and fim is not None and fim < inicio:
+        periodo = self._julgamento_no_eproc(entrada)
+        if periodo.inicio is not None and periodo.fim is not None and periodo.fim < periodo.inicio:
             return 0
-        corpo = corpo_da_busca(self._busca_no_eproc(entrada), Periodo(inicio, fim), tamanho=10)
+        corpo = corpo_da_busca(self._busca_no_eproc(entrada), periodo, tamanho=10)
         return ler_pagina(self._pedir_ao_eproc(corpo), url=URL).total
 
     def _baixar_no_eproc(
@@ -151,24 +151,24 @@ class EprocTJSPMixin(EsajSearchScraper):
         """
         entrada = self._entrada_do_eproc(endpoint, inp)
         busca = self._busca_no_eproc(entrada)
-        inicio, fim = self._julgamento_no_eproc(entrada)
+        periodo = self._julgamento_no_eproc(entrada)
         integral = entrada.paginas_normalizadas is None and entrada.auto_chunk
 
         def baixar(retomada: Retomada | None) -> list[dict]:
             if not integral:
-                if inicio is not None and fim is not None and fim < inicio:
+                if periodo.inicio is not None and periodo.fim is not None and periodo.fim < periodo.inicio:
                     return []  # o fim antes do piso: o eproc não tem decisão no intervalo
                 buscar = partial(
-                    pagina_do_eproc, self._pedir_ao_eproc, busca, Periodo(inicio, fim), pasta_bruta=pasta_bruta,
+                    pagina_do_eproc, self._pedir_ao_eproc, busca, periodo, pasta_bruta=pasta_bruta,
                 )
                 return baixar_paginas_do_eproc(
                     buscar, entrada.paginas_normalizadas, ler=_ler_tabela, retomada=retomada,
                 )
-            ultimo = fim or hoje()
-            if retomada is not None and fim is None:
+            ultimo = periodo.fim or hoje()
+            if retomada is not None and periodo.fim is None:
                 # Sem fim, a busca vai até o dia da primeira sessão da pasta, e não até hoje.
                 ultimo = dia_da_pasta(retomada.fixar_fim(ultimo.isoformat()))
-            primeiro = inicio or PISO
+            primeiro = periodo.inicio or PISO
             if ultimo < primeiro:
                 return []
             coleta = ColetaNoEproc(self._pedir_ao_eproc, busca, primeiro, ultimo, pasta_bruta=pasta_bruta)

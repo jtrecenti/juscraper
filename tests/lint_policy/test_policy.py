@@ -424,3 +424,10 @@ def test_lista_de_noqa_malformada_falha(repositorio, entrada):
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert "noqa_aceitos.toml" in resultado.stderr
+
+
+def test_diretiva_de_arquivo_inteiro_tambem_precisa_estar_na_lista(repositorio):
+    gravar_modulo_novo(repositorio, '# ruff: noqa: T201 - o arquivo todo\nprint("x")')
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert "# noqa: T201 fora da lista" in resultado.stderr

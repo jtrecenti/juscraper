@@ -19,7 +19,7 @@ def test_opcoes_declaradas_passam():
 
 
 def test_opcao_desconhecida_levanta_type_error():
-    with pytest.raises(TypeError, match=r"f\(\) got an unexpected keyword argument 'obrigatora'"):
+    with pytest.raises(TypeError, match=r"f\(\) got unexpected keyword argument\(s\): 'obrigatora'"):
         conferir_opcoes("f", {"obrigatora": 1}, _Opcoes)
 
 
