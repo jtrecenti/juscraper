@@ -13,7 +13,6 @@ import inspect
 import tempfile
 import threading
 import time
-from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -21,6 +20,7 @@ import pytest
 import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.core.base import BaseScraper, PastaDeDownloadMixin
+from tests._helpers import classe_da_sigla
 
 # Os raspadores cujos métodos gravam em ``download_path``: páginas brutas e
 # PDFs do eSAJ, peças do TJPE e dos TRFs, PDFs do TSE e do STM e o JSON do
@@ -31,19 +31,13 @@ GRAVAM_EM_DOWNLOAD_PATH = frozenset({
 })
 
 
-def _classe(sigla: str) -> type:
-    modulo, nome = _SCRAPERS[sigla].split(":")
-    classe: type = getattr(import_module(modulo), nome)
-    return classe
-
-
 def _criados(raiz: Path) -> list[str]:
     return sorted(item.name for item in raiz.iterdir())
 
 
 def test_so_aceita_download_path_quem_grava_nele():
-    aceitam = {sigla for sigla in _SCRAPERS if "download_path" in inspect.signature(_classe(sigla)).parameters}
-    com_a_pasta = {sigla for sigla in _SCRAPERS if issubclass(_classe(sigla), PastaDeDownloadMixin)}
+    aceitam = {sigla for sigla in _SCRAPERS if "download_path" in inspect.signature(classe_da_sigla(sigla)).parameters}
+    com_a_pasta = {sigla for sigla in _SCRAPERS if issubclass(classe_da_sigla(sigla), PastaDeDownloadMixin)}
 
     assert aceitam == GRAVAM_EM_DOWNLOAD_PATH
     assert com_a_pasta == GRAVAM_EM_DOWNLOAD_PATH

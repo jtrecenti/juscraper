@@ -66,16 +66,16 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPE]):
             TypeError: ``max_renovacoes_falhas_seguidas`` não é ``int`` nem ``None``.
             ValueError: ``max_renovacoes_falhas_seguidas`` menor que 1.
         """
-        # Criada antes do ``super().__init__`` e do ``set_download_path``, que
-        # gravam nas propriedades abaixo. Sessão própria: o cjsg roda
+        # Criada antes do ``super().__init__``, que grava ``sleep_time`` na
+        # propriedade abaixo. Sessão própria: o cjsg roda
         # em outro host, sem WAF, e não precisa dos cabeçalhos de navegador do PJe.
         self._consulta_publica = TJPEConsultaPublicaScraper(
+            download_path=download_path,
             sleep_time=sleep_time,
             politica={"cpopg": dict(politica["cpopg"])} if politica and "cpopg" in politica else None,
             max_renovacoes_falhas_seguidas=max_renovacoes_falhas_seguidas,
         )
         super().__init__("TJPE", sleep_time=sleep_time, politica=politica)
-        self.set_download_path(download_path)
         # As listas de opções lidas do portal ficam nesta instância (``CatalogosLidos``).
         self._cjsg_download = functools.partial(cjsg_download, catalogos=CatalogosLidos())
 
