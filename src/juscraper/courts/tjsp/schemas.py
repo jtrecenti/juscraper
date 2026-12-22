@@ -117,7 +117,7 @@ class _FonteDaBusca(BaseModel):
         return self
 
 
-# pylint: disable-next=too-many-ancestors - filtros por mixins, das duas fontes
+# pylint: disable-next=too-many-ancestors  # filtros por mixins, das duas fontes
 class InputCJSGTJSP(InputCJSGEsajBase, InputCJSGEprocTJSP, _PesquisaAte120, _FonteDaBusca):
     """Filtros de :meth:`TJSPScraper.cjsg`: os do eSAJ e os do eproc, sem ``data_publicacao_*``."""
 
@@ -144,7 +144,7 @@ class OutputBaixarAcordaosTJSP(OutputBaixarAcordaosBase, OutputCJSGTJSP):
     """Colunas de :meth:`TJSPScraper.baixar_acordaos` e :meth:`TJSPScraper.baixar_acordaos_por_processo`."""
 
 
-# pylint: disable-next=too-many-ancestors - filtros por mixins, das duas fontes
+# pylint: disable-next=too-many-ancestors  # filtros por mixins, das duas fontes
 class InputCJPGTJSP(InputCJPGEsaj, InputCJPGEprocTJSP, _PesquisaAte120, _FonteDaBusca):
     """Filtros de :meth:`TJSPScraper.cjpg`: os do eSAJ e os do eproc."""
 

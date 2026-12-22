@@ -57,7 +57,7 @@ def build_cjsg_payload(inp: InputCJSGTJRN, page: int = 1) -> dict:
             "grau": inp.grau or "",
         },
         "page": page,
-        "usuario": {"matricula": "", "token": ""},  # nosec
+        "usuario": {"matricula": "", "token": ""},  # nosec B105  # campo vazio que o portal exige, não é senha
     }
 
 

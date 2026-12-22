@@ -31,6 +31,7 @@ HOJE = "2026-12-18"
 _DIA = "1970-01-01"
 _TJ, _TR = "tribunal de justiça do estado do pará", "turmas recursais dos juizados especiais"
 
+# O aviso da divisão tem teste próprio em tests/tjpa/test_cjsg_auto_chunk_contract.py; aqui é esperado.
 pytestmark = pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning")
 
 

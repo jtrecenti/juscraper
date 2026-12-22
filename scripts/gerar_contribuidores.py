@@ -124,7 +124,8 @@ def levantar(raiz: Path) -> dict[str, list[str]]:
     for canonica in canonicas(raiz, identidades(raiz)):
         if any(padrao.search(canonica) for padrao in excluidos):
             continue
-        achado = NOREPLY.match(IDENTIDADE.match(canonica).group(2))  # type: ignore[union-attr]
+        identidade = IDENTIDADE.match(canonica)
+        achado = NOREPLY.match(identidade.group(2)) if identidade else None
         if achado is None:
             sem_login.add(canonica)
         else:

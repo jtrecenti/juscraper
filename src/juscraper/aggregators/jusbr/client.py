@@ -341,8 +341,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
 
     def __init__(
         self,
-        verbose: int = 0,
-        download_path: str | None = None,
+        *,
         sleep_time: float = 0.5,
         token: str | None = None,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
@@ -350,8 +349,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         """Cria o raspador; com ``token=``, valida-o por :meth:`auth`.
 
         Args:
-            verbose: Nível de log.
-            download_path: Diretório de download.
             sleep_time: Intervalo mínimo, em segundos, entre os pedidos de um
                 processo e os do seguinte, e entre os de um documento e os do
                 seguinte (o documento sem arquivo não faz pedido nem espera).
@@ -371,9 +368,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 ``bool``, ``timeout`` que não é ``None``, número positivo e
                 finito nem o par ``(conexão, leitura)``).
         """
-        super().__init__(
-            "jusbr", verbose=verbose, download_path=download_path, sleep_time=sleep_time, politica=politica,
-        )
+        super().__init__("jusbr", sleep_time=sleep_time, politica=politica)
         self.token: str | None = None
         if token is not None:
             self.auth(token)
@@ -420,10 +415,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         claims = validar_jwt(token)
         # Só depois da validação: um ``auth()`` que falha mantém o token anterior.
         self._instalar_credencial(CredencialPdpj(token), salvar_renovacao=False)
-        if self.verbose > 0:
-            logger.info("Token JWT definido e decodificado com sucesso!")
-            if self.verbose > 1:
-                logger.debug("  Token decodificado com %d claims.", len(claims))
+        logger.info("Token JWT definido e decodificado com sucesso!")
+        logger.debug("  Token decodificado com %d claims.", len(claims))
         return True
 
     def cpopg(self, id_cnj: str | Iterable[str], **kwargs: Any) -> pd.DataFrame:

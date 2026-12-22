@@ -8,6 +8,7 @@ movements to ``carregarMovimentacoesAjax.do`` (five rows per page, next page
 by ``cursor``), which the scraper follows and writes into the saved HTML.
 """
 import warnings
+from contextlib import nullcontext
 
 import pandas as pd
 import pytest
@@ -614,8 +615,8 @@ def test_cposg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocke
         )
     alheios = arquivos_alheios(tmp_path, "cposg")
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", UserWarning)
+    aviso = pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada") if falha else nullcontext()
+    with aviso:
         df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg(CNJ)
 
     esperado: list[str | None] = ["resposta_inesperada"] if falha else [None]

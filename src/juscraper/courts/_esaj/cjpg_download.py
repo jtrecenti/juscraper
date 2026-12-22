@@ -248,7 +248,7 @@ def cjpg_download(
     :meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg_download`, com
     ``classe``/``assunto``/``vara`` já em CSV (:data:`IdFiltro`), e baixa pela
     sessão, pela raiz, pela sigla e pela pausa de ``scraper``, na pasta
-    ``diretorio`` ou, sem ela, em :attr:`~juscraper.core.base.BaseScraper.download_path`.
+    ``diretorio`` ou, sem ela, em :attr:`~juscraper.core.base.PastaDeDownloadMixin.download_path`.
 
     Cada página a partir da 2 tem até cinco pedidos. A que vem sem sentenças
     ou fora da busca (a sessão perdeu a busca) é pedida de novo depois de uma

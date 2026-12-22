@@ -155,7 +155,8 @@ def test_manifesto_guarda_a_impressao_dos_ids_e_nao_a_lista(
     _AUTENTICAR.get(mapeado.sigla, lambda _r: None)(raspador)
 
     with warnings.catch_warnings(), contextlib.suppress(_SemRede, ColetaParcialError, ExtraAusenteError):
-        warnings.simplefilter("ignore")
+        # Sem rede, cada id falha e o lote avisa ("N consulta(s) falharam"); o aviso do lote tem teste em cada raspador.
+        warnings.filterwarnings("ignore", r".*consulta\(s\) (de \w+ )?falharam", UserWarning)
         getattr(raspador, mapeado.endpoint)(**{campo: _IDS, "retomada": tmp_path})
 
     with contextlib.closing(sqlite3.connect(tmp_path / BANCO)) as conn:

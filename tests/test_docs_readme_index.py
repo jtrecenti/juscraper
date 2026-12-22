@@ -116,7 +116,7 @@ def test_avisos_de_bloqueio_iguais_e_detalhados():
 
 def test_extras_documentados():
     pyproject = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
-    extras = set(pyproject["project"]["optional-dependencies"]) - EXTRAS_INTERNOS
+    extras = set(pyproject["project"]["optional-dependencies"]) - set(EXTRAS_INTERNOS)
     na_pagina = set(re.findall(r"^\| `(\w+)` \|", _secoes(SETUP)["Extras opcionais"], re.MULTILINE))
     assert na_pagina == extras, "docs/setup.md > Extras opcionais lista cada extra do pyproject.toml"
 

@@ -2,7 +2,7 @@
 
 Vieram do teste de mutação (``scripts/mutacao.py``): a leitura do
 ``items`` com o ``itens`` antigo, a normalização do ``texto``, o repasse de
-``verbose``, ``sleep_time`` e ``politica`` e o início da divisão por data sem
+``sleep_time`` e ``politica``, o total no log e o início da divisão por data sem
 data inicial.
 """
 from __future__ import annotations
@@ -84,8 +84,8 @@ def test_parse_items_mantem_o_item_sem_texto():
 
 
 @responses.activate
-def test_verbose_registra_o_total_no_log(mocker, caplog):
-    """O nível de log chega ao cliente: com ``verbose`` (default 1), o total vai para o log; com 0, não."""
+def test_total_vai_para_o_log_e_o_nivel_do_logging_o_silencia(mocker, caplog):
+    """O total sai em INFO; quem quer silêncio sobe o nível do logger ``juscraper``."""
     mocker.patch("time.sleep")
     filtros = {
         "pesquisa": "embargos infringentes",
@@ -97,8 +97,9 @@ def test_verbose_registra_o_total_no_log(mocker, caplog):
     with caplog.at_level(logging.INFO, logger="juscraper.aggregators.comunica_cnj.client"):
         jus.scraper("comunica_cnj").listar_comunicacoes(paginas=[1], **filtros)
         assert "ComunicaCNJ: 40 resultados em 1 paginas." in caplog.messages
-        caplog.clear()
-        jus.scraper("comunica_cnj", verbose=0).listar_comunicacoes(paginas=[1], **filtros)
+    caplog.clear()
+    with caplog.at_level(logging.WARNING, logger="juscraper"):
+        jus.scraper("comunica_cnj").listar_comunicacoes(paginas=[1], **filtros)
         assert not any("resultados em" in mensagem for mensagem in caplog.messages)
 
 

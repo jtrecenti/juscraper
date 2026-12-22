@@ -8,7 +8,7 @@ import pandas as pd
 from requests.cookies import remove_cookie_by_name
 
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgComDiretorioScraper, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
 from juscraper.utils.pagination.retomada import Retomada
 
 from .download import cjsg_download_manager
@@ -16,7 +16,7 @@ from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRR
 
 
-class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
+class TJRRScraper(CjsgScraper[InputCJSGTJRR]):
     """Raspador do Tribunal de Justiça de Roraima (TJRR).
 
     Usa a busca de jurisprudência em JSF/PrimeFaces de ``jurisprudencia.tjrr.jus.br``.
@@ -24,7 +24,6 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
 
     cpopg = sem_cpopg
     cposg = sem_cposg
-    TRIBUNAL_NAME = "TJRR"
     INPUT_CJSG = InputCJSGTJRR
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
@@ -35,6 +34,16 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
         "formulario": RequestPolicy(timeout=30),
         "cjsg": RequestPolicy(timeout=60),
     }
+
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Configura o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes dos perfis HTTP ``formulario`` e ``cjsg``.
+        """
+        super().__init__("TJRR", sleep_time=sleep_time, politica=politica)
 
     def cjsg(
         self,
