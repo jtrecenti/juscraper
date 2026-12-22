@@ -16,9 +16,7 @@ from tests.trf6._mock import FAKE_CAPTCHA, POST_URL, busca, form
 
 CNJ_CUMPRIMENTO = "00000000020994060000"
 
-
 CNJ_NORMAL = "10052295520234063801"
-
 
 AMOSTRAS = {CNJ_CUMPRIMENTO: "detail_cumprimento_sentenca.html", CNJ_NORMAL: "detail_normal.html"}
 
@@ -48,8 +46,11 @@ def lote_retomavel(_tmp_path: Path, mocker) -> LoteRetomavel:
         assert lida["processo"].tolist()[1] == "1005229-55.2023.4.06.3801"
 
     return LoteRetomavel(
-        list(AMOSTRAS), _registrar, _buscados,
+        list(AMOSTRAS),
+        _registrar,
+        _buscados,
         consultar=lambda cnjs, pasta: trf6.cpopg(cnjs, retomada=pasta),
         baixar=lambda cnjs, pasta: trf6.cpopg_download(cnjs, retomada=pasta),
-        ler=trf6.cpopg_parse, conferir=conferir,
+        ler=trf6.cpopg_parse,
+        conferir=conferir,
     )

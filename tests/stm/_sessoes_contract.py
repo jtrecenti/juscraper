@@ -13,6 +13,7 @@ from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES, buil
 from tests._helpers import load_sample
 
 SESSAO_GRANDE = "721758561837668016358601900343"
+OUTRA_SESSAO = "721701701302627142916357521426"
 
 
 def _json(caminho: str) -> dict[str, Any]:

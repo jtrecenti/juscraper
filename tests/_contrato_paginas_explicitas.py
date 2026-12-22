@@ -28,7 +28,9 @@ def _registrar_tjrn() -> None:
         responses.POST,
         "https://jurisprudencia.tjrn.jus.br/api/pesquisar",
         callback=lambda request: (
-            200, {}, corpo_da_pagina(load_sample("tjrn", "cjsg/results_normal_page_01.json"), _pagina_tjrn(request))
+            200,
+            {},
+            corpo_da_pagina(load_sample("tjrn", "cjsg/results_normal_page_01.json"), _pagina_tjrn(request)),
         ),
         content_type="application/json",
     )
@@ -62,7 +64,9 @@ def _registrar_tjsc() -> None:
     corpo = load_sample_bytes("tjsc", "cjsg/results_normal_page_02.html")
     for url in (SEARCH_URL, AJAX_URL):
         responses.add_callback(
-            responses.POST, url, callback=lambda request: (200, {}, corpo_da_pagina(corpo, _pagina_tjsc(request))),
+            responses.POST,
+            url,
+            callback=lambda request: (200, {}, corpo_da_pagina(corpo, _pagina_tjsc(request))),
             content_type="text/html; charset=iso-8859-1",
         )
 
@@ -109,7 +113,6 @@ BUSCAS = {
     "tjrs": (responses.POST, tjrs_download.BASE_URL, "json", _pagina_tjrs),
 }
 
-
 MODULOS_COM_TETO = {"tjba": tjba_download, "tjpb": tjpb_download, "tjro": tjro_download}
 
 
@@ -131,7 +134,9 @@ def _registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corp
         metodo,
         url,
         callback=lambda request: (
-            200, {}, (corpo_de or partial(corpo_da_pagina, corpo))(cast("int", pagina_de(request)))
+            200,
+            {},
+            (corpo_de or partial(corpo_da_pagina, corpo))(cast("int", pagina_de(request))),
         ),
         content_type="text/html; charset=utf-8" if extensao == "html" else "application/json",
     )

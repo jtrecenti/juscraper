@@ -12,10 +12,8 @@ from tests.fixtures.capture._util import make_tjsp_cjpg_params
 
 ESAJ = "https://esaj.tjms.jus.br"
 
-
 # O primeiro resultado de cjpg/results_normal_page_01.html. No TJMS o nm_alias vem preenchido.
 CD_PROCESSO, CD_FORO, NM_ALIAS, CD_DOCUMENTO = "0I0008KCG0000", "18", "PG5MS", "158709214"
-
 
 _PASTA = json.loads(load_sample("tjms", "cjpg/redirecionamentos.json"))[f"sentenca_{CD_DOCUMENTO}"]
 

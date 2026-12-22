@@ -15,7 +15,7 @@ def _add_page(pesquisa: str, pagina_1based: int, sample_path: str) -> None:
         body=load_sample("tjpa", sample_path),
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(
-            build_cjsg_payload(InputCJSGTJPA(pesquisa=pesquisa), pagina_0based=pagina_1based - 1)
-        )],
+        match=[
+            json_params_matcher(build_cjsg_payload(InputCJSGTJPA(pesquisa=pesquisa), pagina_0based=pagina_1based - 1))
+        ],
     )

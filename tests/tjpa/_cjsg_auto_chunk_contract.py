@@ -11,7 +11,6 @@ from tests._helpers import CasoAutoChunk, PortalComTeto, load_sample
 
 TETO = 10
 
-
 HOJE = "2026-12-01"
 
 
@@ -34,7 +33,7 @@ def _corpo(payload: dict) -> dict:
         "data": {
             "totalElements": len(servidos),
             "totalPages": -(-len(servidos) // payload["size"]),
-            "content": servidos[corte:corte + payload["size"]],
+            "content": servidos[corte : corte + payload["size"]],
             "excedeuLimiteTecnico": True if excedeu else None,
             "limiteMaximo": TETO if excedeu else None,
         },
@@ -56,9 +55,12 @@ def _portal(mocker):
 
 
 AUTO_CHUNK = CasoAutoChunk(
-    "tjpa", _portal, "data_julgamento",
+    "tjpa",
+    _portal,
+    "data_julgamento",
     datas=lambda payload: (
-        date.fromisoformat(payload["dataJulgamentoInicio"]), date.fromisoformat(payload["dataJulgamentoFim"])
+        date.fromisoformat(payload["dataJulgamentoInicio"]),
+        date.fromisoformat(payload["dataJulgamentoFim"]),
     ),
     # 43 decisões de 01/10 a 31/12/2024, acima do teto.
     janela=({"data_julgamento_inicio": "01/10/2024", "data_julgamento_fim": "31/12/2024"}, 43),

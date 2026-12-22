@@ -16,7 +16,9 @@ def _add_page(pesquisa: str, pagina: int, sample_path: str) -> None:
         body=load_sample_bytes("tjsc", sample_path),
         status=200,
         content_type="text/html; charset=iso-8859-1",
-        match=[urlencoded_params_matcher(
-            build_cjsg_form_body(InputCJSGTJSC(pesquisa=pesquisa), page=pagina), allow_blank=True
-        )],
+        match=[
+            urlencoded_params_matcher(
+                build_cjsg_form_body(InputCJSGTJSC(pesquisa=pesquisa), page=pagina), allow_blank=True
+            )
+        ],
     )

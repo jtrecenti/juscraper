@@ -19,9 +19,7 @@ from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
 
 TETO = 30  # múltiplo das 10 linhas por página: o teto inteiro fica ao alcance
 
-
 HOJE = "2026-11-30"
-
 
 _REPETITIVOS = "categorizada_repetitivos.html"
 
@@ -76,9 +74,9 @@ def _muitos(total: int) -> str:
 
 def _categorizada(repetitivos: int, outros: int) -> str:
     contagens = iter((repetitivos, outros))
-    return re.sub(r"\d+(?= documento\(s\) encontrado\(s\))", lambda _: str(next(contagens)), _sample(
-        "categorizada.html"
-    ))
+    return re.sub(
+        r"\d+(?= documento\(s\) encontrado\(s\))", lambda _: str(next(contagens)), _sample("categorizada.html")
+    )
 
 
 class _Portal(PortalComTeto):
@@ -88,9 +86,10 @@ class _Portal(PortalComTeto):
     erro_do_banco: date | None = None  # a janela que começa nesse dia responde com o ORA-20000
 
     def responder(self, request: requests.PreparedRequest) -> tuple[int, dict, str]:
-        consulta = {chave: valor[0] for chave, valor in parse_qs(
-            urlsplit(str(request.url)).query, keep_blank_values=True
-        ).items()}
+        consulta = {
+            chave: valor[0]
+            for chave, valor in parse_qs(urlsplit(str(request.url)).query, keep_blank_values=True).items()
+        }
         self.receber(consulta)
         inicio = _data(consulta["dataJulgamentoInicial"], date.min)
         fim = _data(consulta["dataJulgamentoFinal"], date.max)
@@ -108,7 +107,7 @@ class _Portal(PortalComTeto):
         else:
             itens = na_janela
         por_pagina, pagina = int(consulta["linhasPorPagina"]), int(consulta["paginaNumero"])
-        return 200, {}, _lista(itens[(pagina - 1) * por_pagina:pagina * por_pagina], len(itens))
+        return 200, {}, _lista(itens[(pagina - 1) * por_pagina : pagina * por_pagina], len(itens))
 
 
 def _portal(mocker):
@@ -123,11 +122,13 @@ def _portal(mocker):
 
 portal = pytest.fixture(_portal, name="portal")
 
-
 AUTO_CHUNK = CasoAutoChunk(
-    "tjmg", _portal, "data_julgamento",
+    "tjmg",
+    _portal,
+    "data_julgamento",
     datas=lambda consulta: (
-        _data(consulta["dataJulgamentoInicial"], date.min), _data(consulta["dataJulgamentoFinal"], date.max)
+        _data(consulta["dataJulgamentoInicial"], date.min),
+        _data(consulta["dataJulgamentoFinal"], date.max),
     ),
     janela=(
         {"data_julgamento_inicio": "2025-01-01", "data_julgamento_fim": "31/12/2025"},

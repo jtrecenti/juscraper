@@ -124,7 +124,9 @@ PORTAIS: dict[str, Portal] = {
         unica="consumidor",
     ),
     "tjdft": Portal(
-        pagina_tjdft, COLUNAS_TJDFT, (20, 10),
+        pagina_tjdft,
+        COLUNAS_TJDFT,
+        (20, 10),
     ),
     "tjes": Portal(
         pagina_tjes, {"processo", "ementa", "relator", "orgao_julgador", "classe", "assunto", "dt_juntada"}, (40, 20)
@@ -140,8 +142,15 @@ PORTAIS: dict[str, Portal] = {
     "tjpa": Portal(
         pagina_tjpa,
         {
-            "processo", "tipo", "classe", "assunto", "relator",
-            "orgao_julgador_colegiado", "data_julgamento", "data_publicacao", "ementa",
+            "processo",
+            "tipo",
+            "classe",
+            "assunto",
+            "relator",
+            "orgao_julgador_colegiado",
+            "data_julgamento",
+            "data_publicacao",
+            "ementa",
         },
         (50, 25),
     ),
@@ -170,8 +179,14 @@ PORTAIS: dict[str, Portal] = {
     "tjrj": Portal(
         _pagina_tjrj,
         {
-            "processo", "classe", "orgao_julgador", "relator",
-            "ementa", "data_julgamento", "data_publicacao", "cod_documento",
+            "processo",
+            "classe",
+            "orgao_julgador",
+            "relator",
+            "ementa",
+            "data_julgamento",
+            "data_publicacao",
+            "cod_documento",
         },
         (20, 2),
         unica="usucapiao extraordinario predio rural familia",
@@ -186,8 +201,16 @@ PORTAIS: dict[str, Portal] = {
     "tjro": Portal(
         pagina_tjro,
         {
-            "processo", "tipo", "classe", "orgao_julgador", "orgao_julgador_colegiado",
-            "relator", "assunto", "data_julgamento", "data_publicacao", "ementa",
+            "processo",
+            "tipo",
+            "classe",
+            "orgao_julgador",
+            "orgao_julgador_colegiado",
+            "relator",
+            "assunto",
+            "data_julgamento",
+            "data_publicacao",
+            "ementa",
         },
         (20, 10),
     ),
@@ -204,15 +227,22 @@ PORTAIS: dict[str, Portal] = {
     "tjto": Portal(
         lambda pesquisa, numero, sample: post_tjto(pesquisa, start=20 * (numero - 1), sample_path=sample),
         {
-            "processo", "uuid", "classe", "tipo_julgamento", "assunto",
-            "competencia", "relator", "data_autuacao", "data_julgamento", "processo_link",
+            "processo",
+            "uuid",
+            "classe",
+            "tipo_julgamento",
+            "assunto",
+            "competencia",
+            "relator",
+            "data_autuacao",
+            "data_julgamento",
+            "processo_link",
         },
         (40, 9),
         unica='"alimentos avoengos"',
         extensao="html",
     ),
 }
-
 
 # Cenário: pesquisa (``None``, a ``unica`` do portal), samples de cada página e ``paginas``.
 CENARIOS: dict[str, tuple[str | None, tuple[str, ...], Any]] = {

@@ -31,9 +31,13 @@ def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
         assert motivos == {PROCESSOS[1]: "nao_encontrado"}
 
     return LoteRetomavel(
-        PROCESSOS, _documentos, _pedidos,
+        PROCESSOS,
+        _documentos,
+        _pedidos,
         consultar=lambda processos, pasta: pdpj.documentos(processos, retomada=pasta),
-        aviso="nao_encontrado", conferir=conferir, chave="processo",
+        aviso="nao_encontrado",
+        conferir=conferir,
+        chave="processo",
         interrupcao=ImportError("cannot import name 'x'"),  # a falha que propaga derruba o lote
     )
 
@@ -44,8 +48,13 @@ def _documentos(processo: str, falha: BaseException | None = None) -> None:
     if falha is not None:
         responses.add_callback(responses.GET, url, callback=levantar(falha))
     else:
-        responses.add(responses.GET, url, body=load_sample("pdpj", "documentos/lista_normal.json"),
-                      status=404 if processo == PROCESSOS[1] else 200, content_type="application/json")
+        responses.add(
+            responses.GET,
+            url,
+            body=load_sample("pdpj", "documentos/lista_normal.json"),
+            status=404 if processo == PROCESSOS[1] else 200,
+            content_type="application/json",
+        )
 
 
 def _pedidos() -> list[str]:
@@ -53,5 +62,9 @@ def _pedidos() -> list[str]:
 
 
 def _texto(processo: str, documento: str, body: str | Exception = "conteudo") -> None:
-    responses.add(responses.GET, f"{BASE_URL}/processos/{processo}/documentos/{documento}/texto", body=body,
-                  content_type="text/plain")
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos/{processo}/documentos/{documento}/texto",
+        body=body,
+        content_type="text/plain",
+    )

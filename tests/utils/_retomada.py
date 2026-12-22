@@ -24,8 +24,11 @@ def _pagina(numero: int, total: int = 5) -> dict:
 
 
 def _parse(paginas: list[dict]) -> pd.DataFrame:
-    linhas = [{"id": item, "pagina": p["pagina"], "data": date(2024, 1, 1) if item != "doc1" else pd.NaT}
-              for p in paginas for item in p["itens"]]
+    linhas = [
+        {"id": item, "pagina": p["pagina"], "data": date(2024, 1, 1) if item != "doc1" else pd.NaT}
+        for p in paginas
+        for item in p["itens"]
+    ]
     return pd.DataFrame(linhas, columns=["id", "pagina", "data"])
 
 

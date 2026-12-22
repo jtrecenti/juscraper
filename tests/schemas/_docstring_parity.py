@@ -8,9 +8,7 @@ import re
 # "* ``foo`` (tipo): ..." quanto "* ``foo`` / ``bar``".
 _NAME_RE = re.compile(r"``(\w+)``")
 
-
 _BULLET_LINE_RE = re.compile(r"^\s*\*\s+")
-
 
 # Tipo entre parenteses no comeco do texto, que pode ocupar mais de uma linha.
 _TYPE_RE = re.compile(r"\(([^)]*)\)")

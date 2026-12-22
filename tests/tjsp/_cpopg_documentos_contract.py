@@ -18,12 +18,9 @@ from tests.tjsp._cpopg_contract import (
 
 PUBLICOS = ("186579563", "175634201")
 
-
 ROTA_DOCUMENTO = "abrirDocumentoVinculadoMovimentacao.do"
 
-
 _REDIRECIONAMENTOS = json.loads(load_sample("tjsp", "documentos/redirecionamentos.json"))
-
 
 _HTML = "text/html;charset=UTF-8"
 

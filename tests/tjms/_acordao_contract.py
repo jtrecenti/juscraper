@@ -8,12 +8,9 @@ from juscraper.courts._esaj.parse import cjsg_parse_single_page
 
 GET_ARQUIVO = "https://esaj.tjms.jus.br/cjsg/getArquivo.do"
 
-
 CD_ACORDAO, CD_FORO = "122903", "0"
 
-
 RECAPTCHA = ("tjac", "acordao/getarquivo_recaptcha.html")
-
 
 DIAGNOSTICO_RECAPTCHA = PAGINAS_NO_LUGAR_DO_PDF[MARCA_DO_RECAPTCHA]
 

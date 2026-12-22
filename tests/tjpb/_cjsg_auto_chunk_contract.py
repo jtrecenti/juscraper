@@ -12,7 +12,6 @@ from tests.tjpb._helpers import add_get_classes
 
 TETO = 10
 
-
 HOJE = "2026-11-29"
 
 
@@ -47,7 +46,7 @@ def _portal(mocker):
         fim = _data(filtro["dt_fim"]) if filtro["dt_fim"] else date.max
         hits = [hit for hit in _hits() if inicio <= _data(hit["dt_ementa"]) <= fim]
         comeco = (payload["page"] - 1) * download.RESULTS_PER_PAGE
-        corpo = {"total": len(hits), "hits": hits[comeco:comeco + download.RESULTS_PER_PAGE]}
+        corpo = {"total": len(hits), "hits": hits[comeco : comeco + download.RESULTS_PER_PAGE]}
         return (200, {"Content-Type": "application/json"}, json.dumps(corpo))
 
     with responses.mock:
@@ -57,7 +56,9 @@ def _portal(mocker):
 
 
 AUTO_CHUNK = CasoAutoChunk(
-    "tjpb", _portal, "data_julgamento",
+    "tjpb",
+    _portal,
+    "data_julgamento",
     datas=lambda payload: (_data(payload["jurisprudencia"]["dt_inicio"]), _data(payload["jurisprudencia"]["dt_fim"])),
     janela=({"data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": "31/12/2025"}, 14),
     teto=({}, "o portal só entrega a primeira página;", 10, 1),

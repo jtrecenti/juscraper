@@ -8,12 +8,9 @@ import requests
 
 TAMANHO = 400
 
-
 TOTAL = 2000
 
-
 CNJ_TJSP = "1000413-22.2017.8.26.0415"
-
 
 CNJ_TJMG = "1000413-22.2017.8.13.0415"
 

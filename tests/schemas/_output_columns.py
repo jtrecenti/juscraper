@@ -40,7 +40,6 @@ from tests.tjpr._helpers import add_ementa_completa
 
 TESTS = Path(__file__).resolve().parent.parent
 
-
 CNJ_FICTICIO = "0000000-00.0000.0.00.0000"
 
 
@@ -202,27 +201,20 @@ class Leitura:
 #: (docs/_dev/recusa-e-sessao.md > Recusa e bloqueio do portal).
 PARSER_LEVANTA = "que o parser levanta de propósito"
 
-
 _RECUSA_SEM_CRITERIO = f"recusa do portal à busca sem critério, {PARSER_LEVANTA}"
-
 
 _ESAJ_CJSG = Leitura(_caminho)
 
-
 _PAGINAS = Leitura()
 
-
 _MOTIVO_PJE_PIVOT = "o Output cobre só o pivot (id_cnj); o detalhe do PJe vem descrito no docstring"
-
 
 _PJE_CPOPG_BUSCA = {
     "form_initial.html": "formulário de busca, não chega ao parser",
     "search_*.html": "lista de busca, lida no download para achar o detalhe",
 }
 
-
 _PJE_ACESSO_NEGADO = {"detail_acesso_negado.html": f'página "Acesso negado!" no lugar do detalhe, {PARSER_LEVANTA}'}
-
 
 _PJE_CPOPG = Leitura(
     _detalhe_com_cnj,
@@ -231,7 +223,6 @@ _PJE_CPOPG = Leitura(
         "movs_page_*.html": "página extra de movimentações, juntada ao detalhe no download",
     },
 )
-
 
 _PJE_API_BRUTO = {
     "*_busca.json": "busca do cenário, juntada ao bruto do <cenario>_dados.json",
@@ -422,15 +413,21 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("trf3", "cposg"): _leitura_pje_api(),
     ("stf", "listar_decisoes"): Leitura(
-        _json_solto, _decisoes_stf,
-        ignorar={"recusa_limite_por_consulta.json": "corpo do HTTP 403 com que a API recusa a busca; levanta "
-                                                    "BuscaRecusadaError no download e não chega ao parser"},
+        _json_solto,
+        _decisoes_stf,
+        ignorar={
+            "recusa_limite_por_consulta.json": "corpo do HTTP 403 com que a API recusa a busca; levanta "
+            "BuscaRecusadaError no download e não chega ao parser"
+        },
     ),
     ("stf", "contar_decisoes"): Leitura(_json_solto, parse_contagem),
     ("datajud", "listar_processos"): Leitura(
-        _json_solto, parse_datajud_api_response,
-        ignorar={"chave_invalidada_401.json": "corpo do HTTP 401 da chave que o CNJ invalidou; levanta "
-                                              "HTTPError no download e não chega ao parser"},
+        _json_solto,
+        parse_datajud_api_response,
+        ignorar={
+            "chave_invalidada_401.json": "corpo do HTTP 401 da chave que o CNJ invalidou; levanta "
+            "HTTPError no download e não chega ao parser"
+        },
     ),
     ("comunica_cnj", "listar_comunicacoes"): Leitura(_resposta_comunica_cnj, _comunicacoes_da_resposta),
     ("jusbr", "cpopg"): Leitura(
@@ -442,12 +439,14 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("falcao", "listar_decisoes"): Leitura(
-        _colecao_falcao, _documentos_falcao, pasta="pesquisa",
+        _colecao_falcao,
+        _documentos_falcao,
+        pasta="pesquisa",
         ignorar={
             "erro_400_passageiro.json": "corpo do HTTP 400 passageiro do backend, que levanta (ou é repetido) "
-                                        "no download e não chega ao parser",
+            "no download e não chega ao parser",
             "erro_403_alem_de_200_documentos.json": "corpo do HTTP 403 com que o backend recusa a busca; levanta "
-                                                    "BuscaRecusadaError no download e não chega ao parser",
+            "BuscaRecusadaError no download e não chega ao parser",
         },
     ),
     ("pdpj", "cpopg"): Leitura(
@@ -464,7 +463,6 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("pdpj", "movimentos"): Leitura(_detalhes_jusbr, build_movimento_rows),
     ("pdpj", "partes"): Leitura(_detalhes_jusbr, build_parte_rows),
 }
-
 
 # Sem a conferência 2 (toda coluna declarada). Motivo obrigatório.
 SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
@@ -491,7 +489,8 @@ def _pasta(tribunal: str, endpoint: str, leitura: Leitura) -> Path:
 
 def _arquivos(tribunal: str, endpoint: str, leitura: Leitura) -> list[Path]:
     return sorted(
-        arquivo for arquivo in _pasta(tribunal, endpoint, leitura).iterdir()
+        arquivo
+        for arquivo in _pasta(tribunal, endpoint, leitura).iterdir()
         if arquivo.is_file()
         and not arquivo.name.startswith(".")
         and not any(fnmatch.fnmatch(arquivo.name, padrao) for padrao in leitura.ignorar)

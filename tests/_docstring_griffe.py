@@ -14,7 +14,9 @@ def _motivo_dos_exemplos(texto: str, secoes: list[griffe.DocstringSection]) -> s
         return "usar o título 'Examples: Exemplo'"
     prompts = re.compile(r"^[ \t]*>>>", re.MULTILINE)
     lidos = sum(
-        len(prompts.findall(bloco)) for secao in exemplos for tipo, bloco in secao.value
+        len(prompts.findall(bloco))
+        for secao in exemplos
+        for tipo, bloco in secao.value
         if tipo is griffe.DocstringSectionKind.examples
     )
     if lidos != len(prompts.findall(texto)):

@@ -13,15 +13,11 @@ from tests.falcao._falcao_contract import RECUSA_ALEM_DO_ALCANCE, _sample, alcan
 
 _TETO = 20  # onde a contagem para nos contratos; no backend, 10000
 
-
 _ALCANCE = 10  # quantos documentos o backend entrega nos contratos; no backend, 200
-
 
 _POR_PAGINA = 5
 
-
 _INICIO, _FIM = "2024-01-01", "2024-01-04"
-
 
 # A busca de quase todos os contratos: de 01 a 04/01/2024, com 5 documentos por página.
 _JANELA = {"tamanho_pagina": _POR_PAGINA, "data_juntada_inicio": _INICIO, "data_juntada_fim": _FIM}
@@ -63,8 +59,7 @@ def _registrar(totais: dict[tuple[str | None, str | None], int], data_fora: str 
         dia = data_fora or janela[0] or _INICIO
         juntada = date.fromisoformat(dia).strftime("%d/%m/%Y")
         documentos = [
-            {**modelo, "idDocumentoAcordao": f"{janela}-{pagina}-{i}", "dataJuntada": juntada}
-            for i in range(n_docs)
+            {**modelo, "idDocumentoAcordao": f"{janela}-{pagina}-{i}", "dataJuntada": juntada} for i in range(n_docs)
         ]
         corpo = {"documentos": documentos, "quantidadeTotal": total, "temasTopFive": []}
         return 200, {"Content-Type": "application/json"}, json.dumps(corpo)

@@ -24,9 +24,7 @@ from tests.tjsp._pasta_do_composto import pastas_da_chamada
 
 INVALIDO = "123"
 
-
 IDS = [CNJ_SEM_INFORMACOES, INVALIDO, CNJ]
-
 
 MOTIVOS = ["nao_encontrado", "entrada_invalida", None]
 
@@ -35,9 +33,10 @@ def _registrar(cnj: str, falha: BaseException | None = None) -> None:
     # A página inicial vem antes de cada busca, também da que falha.
     responses.add(responses.GET, f"{ESAJ}/cposg/open.do", body="", status=200)
     if falha is not None:
-
         responses.add_callback(
-            responses.GET, f"{ESAJ}/cposg/search.do", callback=levantar(falha),
+            responses.GET,
+            f"{ESAJ}/cposg/search.do",
+            callback=levantar(falha),
             match=[query_param_matcher({"dePesquisaNuUnificado": cnj}, strict_match=False)],
         )
     elif cnj == CNJ_SEM_INFORMACOES:
@@ -70,8 +69,14 @@ def lote_retomavel(tmp_path: Path, _mocker) -> LoteRetomavel:
         assert pastas_da_chamada(tmp_path / "download", "cposg") == []
 
     return LoteRetomavel(
-        IDS, _registrar, _consultados,
+        IDS,
+        _registrar,
+        _consultados,
         consultar=lambda ids, pasta: tjsp.cposg(ids, retomada=pasta),
         baixar=lambda ids, pasta: tjsp.cposg_download(ids, retomada=pasta),
-        ler=tjsp.cposg_parse, aviso="nao_encontrado", normalizar=_na_ordem_de_ids, conferir=conferir, chave="processo",
+        ler=tjsp.cposg_parse,
+        aviso="nao_encontrado",
+        normalizar=_na_ordem_de_ids,
+        conferir=conferir,
+        chave="processo",
     )

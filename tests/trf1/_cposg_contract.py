@@ -6,5 +6,4 @@ from pathlib import Path
 
 SAMPLES = Path(__file__).parent / "samples" / "cposg"
 
-
 CNJ_APELACAO = "10088283520214013502"

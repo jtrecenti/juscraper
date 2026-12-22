@@ -10,7 +10,6 @@ from tests._helpers import CasoAutoChunk, PortalComTeto, load_sample
 
 TETO = 15
 
-
 POR_PAGINA = 5
 
 
@@ -39,11 +38,15 @@ def _portal(mocker):
         inicio, fim = filtro["dataInicial"][:10], filtro.get("dataFinal", "9999")[:10]
         decisoes = [d for d in _decisoes() if inicio <= d["dataPublicacao"][:10] <= fim]
         corte = variaveis["pageNumber"] * variaveis["itemsPerPage"]
-        corpo = {"data": {"filter": {
-            "decisoes": decisoes[corte:corte + variaveis["itemsPerPage"]],
-            "pageCount": -(-len(decisoes) // variaveis["itemsPerPage"]),
-            "itemCount": len(decisoes),
-        }}}
+        corpo = {
+            "data": {
+                "filter": {
+                    "decisoes": decisoes[corte : corte + variaveis["itemsPerPage"]],
+                    "pageCount": -(-len(decisoes) // variaveis["itemsPerPage"]),
+                    "itemCount": len(decisoes),
+                }
+            }
+        }
         return (200, {"Content-Type": "application/json"}, json.dumps(corpo))
 
     with responses.RequestsMock() as rsps:
@@ -52,7 +55,9 @@ def _portal(mocker):
 
 
 AUTO_CHUNK = CasoAutoChunk(
-    "tjba", _portal, "data_publicacao",
+    "tjba",
+    _portal,
+    "data_publicacao",
     datas=lambda variaveis: (
         date.fromisoformat(variaveis["decisaoFilter"]["dataInicial"][:10]),
         date.fromisoformat(variaveis["decisaoFilter"]["dataFinal"][:10]),

@@ -25,11 +25,9 @@ from juscraper.courts.stm.pautas_parse import COLUNAS as COLUNAS_PAUTAS
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.stm.sessoes_download import build_pauta_data
 from tests._helpers import corpo_form_enviado, load_sample
-from tests.stm._sessoes_contract import SESSAO_GRANDE, _add_pauta, _add_sessoes, _form, _json
+from tests.stm._sessoes_contract import OUTRA_SESSAO, SESSAO_GRANDE, _add_pauta, _add_sessoes, _form, _json
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
-
-OUTRA_SESSAO = "721701701302627142916357521426"
 
 
 def _forms() -> list[dict[str, str]]:

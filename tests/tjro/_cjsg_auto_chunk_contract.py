@@ -34,7 +34,7 @@ def _portal(mocker):
         campos = payload["fields"]
         inicio, fim = campos.get("dtjulgamento_inicio", "0000"), campos.get("dtjulgamento_fim", "9999")
         hits = [hit for hit in _hits() if inicio <= hit["_source"]["dtjulgamento"] <= fim]
-        pagina = hits[payload["from"]:payload["from"] + payload["size"]]
+        pagina = hits[payload["from"] : payload["from"] + payload["size"]]
         corpo = {"hits": {"total": {"value": len(hits), "relation": "eq"}, "hits": pagina}}
         return (200, {"Content-Type": "application/json"}, json.dumps(corpo))
 
@@ -44,7 +44,9 @@ def _portal(mocker):
 
 
 AUTO_CHUNK = CasoAutoChunk(
-    "tjro", _portal, "data_julgamento",
+    "tjro",
+    _portal,
+    "data_julgamento",
     datas=lambda payload: (
         date.fromisoformat(payload["fields"]["dtjulgamento_inicio"]),
         date.fromisoformat(payload["fields"]["dtjulgamento_fim"]),

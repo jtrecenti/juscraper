@@ -7,7 +7,6 @@ from tests._helpers import load_sample
 
 BASE = "https://jurisdf.tjdft.jus.br/api/v1/pesquisa"
 
-
 CJSG_MIN_COLUMNS = {"processo", "ementa", "relator", "orgao_julgador", "data_julgamento", "data_publicacao"}
 
 

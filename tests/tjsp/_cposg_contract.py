@@ -8,22 +8,33 @@ from tests._helpers import load_sample, load_sample_bytes
 
 ESAJ = "https://esaj.tjsp.jus.br"
 
-
 CNJ = "1000149-71.2024.8.26.0346"
-
 
 # Ordem pública das colunas do cposg HTML. A lista é literal de propósito: se o
 # teste importasse a constante do módulo testado, uma reordenação dela passaria.
 CPOSG_COLUNAS_ORDENADAS = [
-    "id_original", "processo", "status", "classe", "assunto", "secao",
-    "orgao_julgador", "area", "relator", "valor_da_acao", "origem",
-    "volume_apenso", "movimentacoes", "partes", "historico", "decisoes",
-    "composicao", "primeira_inst", "motivo_falha",
+    "id_original",
+    "processo",
+    "status",
+    "classe",
+    "assunto",
+    "secao",
+    "orgao_julgador",
+    "area",
+    "relator",
+    "valor_da_acao",
+    "origem",
+    "volume_apenso",
+    "movimentacoes",
+    "partes",
+    "historico",
+    "decisoes",
+    "composicao",
+    "primeira_inst",
+    "motivo_falha",
 ]
 
-
 CD_PROCESSO = "RI008L7SC0000"
-
 
 PAGINAS_MOVIMENTACOES = 5
 

@@ -8,12 +8,9 @@ from tests._helpers import load_sample, load_sample_bytes
 
 BASE = "https://pje.cloud.tjpe.jus.br/1g/"
 
-
 LIST_URL = BASE + "ConsultaPublica/listView.seam"
 
-
 DETAIL_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
-
 
 # O processo de ``search_one_result.html`` e ``detail_normal.html``
 # (``FOUND_CNJ`` do script de captura).

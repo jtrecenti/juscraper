@@ -37,7 +37,6 @@ def _documentos_da_pagina(documentos: list[dict], pagina: int, n: int | None = N
 #: O ``tamanho_pagina`` padrão do Falcao: o mock serve páginas cheias nele (o sample traz 5 documentos).
 TAMANHO_PADRAO = 10
 
-
 #: O corpo real do 403 com que o backend recusa a página além do 200º documento (captura de 05/12/2026).
 RECUSA_ALEM_DO_ALCANCE = load_sample("falcao", "pesquisa/erro_403_alem_de_200_documentos.json")
 
@@ -59,8 +58,9 @@ def _n_do_portal(total: object, tamanho: int, pagina: int) -> int | None:
     return min(tamanho, total - (pagina - 1) * tamanho)
 
 
-def _register(amostra: str = "acordaos", cenario: str = "normal", *, total: int | None = None,
-              pagina: int | None = None, **params):
+def _register(
+    amostra: str = "acordaos", cenario: str = "normal", *, total: int | None = None, pagina: int | None = None, **params
+):
     """Registra o endpoint devolvendo o sample da colecao ``amostra``.
 
     ``total`` sobrescreve ``quantidadeTotal`` para controlar quantas paginas

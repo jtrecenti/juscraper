@@ -18,18 +18,13 @@ from tests._helpers import LoteRetomavel, params_enviados
 
 SAMPLES = Path(__file__).parent / "samples" / "cpopg"
 
-
 CNJ_SEM_RESULTADO = "00000000020994010000"
-
 
 CNJ_PAGINADO = "10030632720234013304"
 
-
 CNJ_NORMAL = "10088283520214013502"
 
-
 CNJS = [CNJ_SEM_RESULTADO, CNJ_PAGINADO, CNJ_NORMAL]
-
 
 NUMEROS = {
     CNJ_SEM_RESULTADO: "0000000-00.2099.4.01.0000",
@@ -81,8 +76,11 @@ def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
         assert len(lida["movimentacoes"][1]) == 55
 
     return LoteRetomavel(
-        CNJS, _registrar, _buscados,
+        CNJS,
+        _registrar,
+        _buscados,
         consultar=lambda cnjs, pasta: trf1.cpopg(cnjs, retomada=pasta),
         baixar=lambda cnjs, pasta: trf1.cpopg_download(cnjs, retomada=pasta),
-        ler=trf1.cpopg_parse, conferir=conferir,
+        ler=trf1.cpopg_parse,
+        conferir=conferir,
     )

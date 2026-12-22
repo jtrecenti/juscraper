@@ -18,9 +18,7 @@ from tests.tjsp._pasta_do_composto import pastas_da_chamada
 
 INVALIDO = "123"
 
-
 IDS = [CNJ_INEXISTENTE, INVALIDO, CNJ, CNJ_INCIDENTE]
-
 
 # As linhas de cada tabela, por processo de IDS: o processo lido tem as dele; o que falhou, só a de basicos.
 MOTIVOS = ["nao_encontrado", "entrada_invalida", None, None]
@@ -29,19 +27,24 @@ MOTIVOS = ["nao_encontrado", "entrada_invalida", None, None]
 def _registrar(cnj: str, falha: BaseException | None = None) -> None:
     if falha is not None:
         responses.add_callback(
-            responses.GET, f"{ESAJ}/cpopg/search.do", callback=levantar(falha),
+            responses.GET,
+            f"{ESAJ}/cpopg/search.do",
+            callback=levantar(falha),
             match=[query_param_matcher({"dadosConsulta.valorConsultaNuUnificado": cnj}, strict_match=False)],
         )
     elif cnj == CNJ_INEXISTENTE:
         _registrar_busca_por_cnj(
-            cnj, body=load_sample_bytes("tjsp", "cpopg/search_sem_informacoes.html"),
+            cnj,
+            body=load_sample_bytes("tjsp", "cpopg/search_sem_informacoes.html"),
             content_type="text/html;charset=UTF-8",
         )
     elif cnj == CNJ_INCIDENTE:
         _registrar_processo()
     else:
         _registrar_busca_por_cnj(
-            cnj, body=load_sample_bytes("tjsp", "cpopg/search.html"), content_type="text/html; charset=utf-8",
+            cnj,
+            body=load_sample_bytes("tjsp", "cpopg/search.html"),
+            content_type="text/html; charset=utf-8",
         )
 
 
@@ -57,7 +60,8 @@ def _sem_caminhos(tabelas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     return {
         nome: tabela.drop(columns="file_path").sort_values(
             [c for c in ("id_processo", "data", "movimento", "nome", "tipo") if c in tabela.columns],
-            ignore_index=True, key=lambda coluna: coluna.astype(str),
+            ignore_index=True,
+            key=lambda coluna: coluna.astype(str),
         )
         for nome, tabela in tabelas.items()
     }
@@ -75,9 +79,15 @@ def lote_retomavel(tmp_path: Path, _mocker) -> LoteRetomavel:
         assert not list(tmp_path.rglob("falhas_download.json"))  # o motivo fica no banco da pasta
 
     return LoteRetomavel(
-        IDS, _registrar, _consultados,
+        IDS,
+        _registrar,
+        _consultados,
         consultar=lambda ids, pasta: tjsp.cpopg(ids, retomada=pasta),
         baixar=lambda ids, pasta: tjsp.cpopg_download(ids, retomada=pasta),
-        ler=tjsp.cpopg_parse, aviso="nao_encontrado", normalizar=_sem_caminhos, conferir=conferir,
-        chave="id_processo", tabela=lambda tabelas: tabelas["basicos"],
+        ler=tjsp.cpopg_parse,
+        aviso="nao_encontrado",
+        normalizar=_sem_caminhos,
+        conferir=conferir,
+        chave="id_processo",
+        tabela=lambda tabelas: tabelas["basicos"],
     )

@@ -12,7 +12,6 @@ from tests.fixtures.capture._esaj_cpopg import parametros_da_busca
 
 CNJS = {modulo.__name__.rsplit(".", 1)[1]: modulo.CPOPG_CNJ for modulo in (tjac, tjal, tjam, tjce)}
 
-
 _HTML = "text/html;charset=UTF-8"
 
 

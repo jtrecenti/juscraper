@@ -15,7 +15,9 @@ def _add_post(pesquisa: str, page: int, sample_path: str) -> None:
         body=load_sample("tjpb", sample_path),
         status=200,
         content_type="application/json",
-        match=[json_params_matcher(
-            build_cjsg_payload(InputCJSGTJPB(pesquisa=pesquisa), page=page),
-        )],
+        match=[
+            json_params_matcher(
+                build_cjsg_payload(InputCJSGTJPB(pesquisa=pesquisa), page=page),
+            )
+        ],
     )

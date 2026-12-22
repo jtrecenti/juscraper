@@ -13,7 +13,6 @@ from tests.tjmt._cjsg_contract import API_URL
 
 TETO = 10
 
-
 HOJE = "2025-03-31"
 
 
@@ -43,7 +42,7 @@ def _portal(mocker):
             "success": True,
             "errorMessage": None,
             "value": {
-                "resultados": achados[indice * tamanho:(indice + 1) * tamanho],
+                "resultados": achados[indice * tamanho : (indice + 1) * tamanho],
                 "countAcordaoDocumento": len(achados),
                 "countDecisaoMonocratica": 0,
             },
@@ -56,9 +55,12 @@ def _portal(mocker):
 
 
 AUTO_CHUNK = CasoAutoChunk(
-    "tjmt", _portal, "data_publicacao",
+    "tjmt",
+    _portal,
+    "data_publicacao",
     datas=lambda params: (
-        date.fromisoformat(params["periodoDataDe"]), date.fromisoformat(params["periodoDataAte"][:10])
+        date.fromisoformat(params["periodoDataDe"]),
+        date.fromisoformat(params["periodoDataAte"][:10]),
     ),
     janela=({"data_publicacao_inicio": "13/03/2025", "data_publicacao_fim": "18/03/2025"}, 16),
     teto=({}, "o portal só entrega a primeira página;", 10, 1),

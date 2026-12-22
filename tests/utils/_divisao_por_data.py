@@ -15,9 +15,7 @@ from tests._helpers import com_nota
 
 HOJE = date(2024, 12, 31)
 
-
 PISO = date(2024, 1, 1)
-
 
 POR_PAGINA = 2
 
@@ -48,10 +46,13 @@ class _Portal:
     def _na_janela(self, janela: tuple[str | None, str | None], lista: str | None = None) -> list[dict]:
         inicio, fim = _data(janela[0]), _data(janela[1])
         return [
-            item for item in self.itens
+            item
+            for item in self.itens
             if (lista is None or item["lista"] == lista)
-            and (janela == (None, None)
-                 or (item["data"] is not None and (inicio or date.min) <= item["data"] <= (fim or date.max)))
+            and (
+                janela == (None, None)
+                or (item["data"] is not None and (inicio or date.min) <= item["data"] <= (fim or date.max))
+            )
         ]
 
     def buscar(self, inicio: str | None, fim: str | None, pagina: int) -> dict:
@@ -63,7 +64,7 @@ class _Portal:
         na_janela = self._na_janela((None, None) if self.ignora_datas else (inicio, fim))
         corte = (pagina - 1) * POR_PAGINA
         total = len(na_janela) if self.teto_da_contagem is None else min(len(na_janela), self.teto_da_contagem)
-        return {"total": total, "itens": na_janela[corte:corte + POR_PAGINA]}
+        return {"total": total, "itens": na_janela[corte : corte + POR_PAGINA]}
 
 
 def _busca(portal: _Portal, sleep_time: float = 0.0, nota_da_divisao: str = "") -> BuscaComTeto[dict]:
@@ -131,15 +132,17 @@ class _PortalComIndice(_Portal):
             raise _RecusaDoPortal("busca recusada")
         selecionados = self._na_janela(janela, nome)
         corte = (pagina - 1) * POR_PAGINA
-        return {"total": len(selecionados), "itens": selecionados[corte:corte + POR_PAGINA]}
+        return {"total": len(selecionados), "itens": selecionados[corte : corte + POR_PAGINA]}
 
     def listas_da_janela(self, pagina: dict, _janela: JanelaDaColeta[dict]) -> ListasDaJanela[dict]:
         janela = pagina["janela"]
-        return ListasDaJanela([
-            ListaDoIndice(nome, functools.partial(self.lista, janela, nome))
-            for nome in self.pedidas
-            if self._na_janela(janela, nome)
-        ])
+        return ListasDaJanela(
+            [
+                ListaDoIndice(nome, functools.partial(self.lista, janela, nome))
+                for nome in self.pedidas
+                if self._na_janela(janela, nome)
+            ]
+        )
 
     def busca(self, sleep_time: float = 0.0) -> BuscaComTeto[dict]:
         return replace(

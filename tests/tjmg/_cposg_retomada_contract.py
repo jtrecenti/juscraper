@@ -15,21 +15,15 @@ from tests._helpers import LoteRetomavel, load_sample_bytes
 
 BASE = "https://www4.tjmg.jus.br/juridico/sf"
 
-
 RESULTADO_URL = f"{BASE}/proc_resultado2.jsp"
-
 
 PARTES_URL = f"{BASE}/proc_partes_advogados2.jsp"
 
-
 SINGLE = "00003597920208130205"
-
 
 MULTI = "50003445720258130461"
 
-
 NAO_ENCONTRADO = "12345678920208130024"
-
 
 NUMEROS = [SINGLE, NAO_ENCONTRADO, MULTI]
 
@@ -47,7 +41,9 @@ def _add(url: str, numero: str, sample: str) -> None:
 def _registrar(numero: str, falha: BaseException | None = None) -> None:
     if falha is not None:
         responses.add_callback(
-            responses.GET, RESULTADO_URL, callback=levantar(falha),
+            responses.GET,
+            RESULTADO_URL,
+            callback=levantar(falha),
             match=[matchers.query_param_matcher({"listaProcessos": numero})],
         )
     elif numero == SINGLE:
@@ -77,8 +73,12 @@ def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
         assert lida["partes"][0][0]["advogados"] == [{"oab": "000000N/MG", "nome": "Advogado Ficticio 12"}]
 
     return LoteRetomavel(
-        NUMEROS, _registrar, _consultados,
+        NUMEROS,
+        _registrar,
+        _consultados,
         consultar=lambda numeros, pasta: tjmg.cposg(numeros, retomada=pasta),
         baixar=lambda numeros, pasta: tjmg.cposg_download(numeros, retomada=pasta),
-        ler=tjmg.cposg_parse, aviso="nao_encontrado", conferir=conferir,
+        ler=tjmg.cposg_parse,
+        aviso="nao_encontrado",
+        conferir=conferir,
     )

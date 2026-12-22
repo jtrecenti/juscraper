@@ -11,7 +11,6 @@ from tests._helpers import load_sample
 # uma busca de várias páginas tem de trazer o tamanho pedido, e por isso os testes pedem 1 por página.
 TAMANHO_DOS_SAMPLES = 1
 
-
 API_URL = "https://hellsgate.tjmt.jus.br/jurisprudencia/consulta"
 
 

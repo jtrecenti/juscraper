@@ -16,7 +16,11 @@ def _add_post_initial(sample_path: str):
         body=load_sample("tjrr", sample_path),
         status=200,
         content_type="text/html; charset=UTF-8",
-        match=[urlencoded_body_subset_matcher({
-            "menuinicial": "menuinicial",
-        })],
+        match=[
+            urlencoded_body_subset_matcher(
+                {
+                    "menuinicial": "menuinicial",
+                }
+            )
+        ],
     )

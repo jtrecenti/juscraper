@@ -11,9 +11,7 @@ from tests._helpers import PDF_FALSO, load_sample, load_sample_bytes
 
 ESAJ = "https://esaj.tjsp.jus.br"
 
-
 CD_PROCESSO, CD_FORO, CD_DOCUMENTO = "3I0006RUY0000", "126", "167379827"
-
 
 _PASTA = json.loads(load_sample("tjsp", "documentos/redirecionamentos.json"))[f"sentenca_{CD_DOCUMENTO}"]
 

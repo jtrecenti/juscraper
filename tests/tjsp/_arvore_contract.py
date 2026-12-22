@@ -2,7 +2,6 @@
 
 ARVORE_COLUNAS = {"id", "nome", "id_pai", "nivel", "selecionavel", "caminho"}
 
-
 # (label, chamada, path relativo, campoId esperado)
 CASOS = [
     ("classes_2", lambda s: s.listar_classes(), "cjsg/classesTreeSelect.do", "classes"),
@@ -12,7 +11,6 @@ CASOS = [
     ("assuntos_1", lambda s: s.listar_assuntos(grau="1"), "cjpg/assuntoTreeSelect.do", "assuntos"),
     ("varas_1", lambda s: s.listar_varas(), "cjpg/varasTreeSelect.do", "varas"),
 ]
-
 
 # Um nó selecionável de cada recorte ``samples/arvore/<label>_min.html``,
 # com acento no caminho para conferir a decodificação UTF-8: (id, caminho).

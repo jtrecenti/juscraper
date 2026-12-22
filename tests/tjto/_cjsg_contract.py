@@ -21,8 +21,10 @@ def _add_post(
         body=load_sample("tjto", sample_path) if corpo is None else corpo,
         status=200,
         content_type="text/html; charset=utf-8",
-        match=[urlencoded_params_matcher(
-            build_cjsg_payload(InputCJSGTJTO(pesquisa=query, **filtros), start=start, instancia=instancia),
-            allow_blank=True,
-        )],
+        match=[
+            urlencoded_params_matcher(
+                build_cjsg_payload(InputCJSGTJTO(pesquisa=query, **filtros), start=start, instancia=instancia),
+                allow_blank=True,
+            )
+        ],
     )
