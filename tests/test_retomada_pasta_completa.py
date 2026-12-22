@@ -381,7 +381,7 @@ def _datajud(_mocker) -> Chamada:
         responses.add_callback(
             responses.POST, f"{DatajudScraper.BASE_API_URL}/{alias}/_search", callback=_IndiceDataJud(total=3)
         )
-    return lambda pasta: jus.scraper("datajud", verbose=0, sleep_time=0).listar_processos(
+    return lambda pasta: jus.scraper("datajud", sleep_time=0).listar_processos(
         numero_processo=[CNJ_TJSP, CNJ_TJMG], tamanho_pagina=DATAJUD_TAMANHO, retomada=pasta
     )
 

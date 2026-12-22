@@ -26,7 +26,7 @@ def _listar(indices: dict[str, _Indice], **kwargs: Any) -> pd.DataFrame:
     with responses.RequestsMock(assert_all_requests_are_fired=False) as mock:
         for alias, indice in indices.items():
             mock.add_callback(responses.POST, f"{DatajudScraper.BASE_API_URL}/{alias}/_search", callback=indice)
-        scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+        scraper = jus.scraper("datajud", sleep_time=0.0)
         return scraper.listar_processos(tamanho_pagina=TAMANHO, **kwargs)
 
 
