@@ -21,6 +21,7 @@ from juscraper.utils.pagination import (
     maior_pagina,
 )
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
 from .schemas import InputCJSGTJRR
 
@@ -562,10 +563,12 @@ def cjsg_download_manager(
         paginas,
         buscar,
         Contagem(n_pags=n_pags, n_resultados=None),
-        tribunal="TJRR",
-        sleep_time=0,
-        ler_parcial=cjsg_parse_manager,
-        pagina_1=first_html,
-        itens_da_pagina=_resultados,
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJRR",
+            sleep_time=0,
+            ler_parcial=cjsg_parse_manager,
+            pagina_1=first_html,
+            itens_da_pagina=_resultados,
+            retomada=retomada,
+        ),
     )

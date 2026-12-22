@@ -67,6 +67,8 @@ from juscraper.utils.pagination.laco import (
 from juscraper.utils.pagination.retomada import ExtrasDaUnidade
 from juscraper.utils.params import IntervaloDeDatas
 
+from .pagination.laco import OpcoesDoLaco
+
 if TYPE_CHECKING:
     from juscraper.utils.pagination.retomada import Retomada
 
@@ -342,17 +344,19 @@ class _LacoComum(Generic[_Pagina]):
             self.paginas,
             buscar,
             contagem,
-            tribunal=busca.tribunal,
-            ler_parcial=lambda paginas: busca.parse([*self.baixadas, *paginas]),
-            sleep_time=busca.sleep_time,
-            teto=self.teto,
-            pagina_1=primeira,
-            mensagem_parcial=mensagem_parcial,
-            itens_da_pagina=busca.itens_da_pagina,
-            itens=busca.nome_dos_itens,
-            retomada=retomada,
-            intervalo=self.intervalo,
-            repasse=Repasse(busca.repassadas, busca.itens, busca.aviso_do_repasse) if busca.repassadas else None,
+            OpcoesDoLaco(
+                tribunal=busca.tribunal,
+                ler_parcial=lambda paginas: busca.parse([*self.baixadas, *paginas]),
+                sleep_time=busca.sleep_time,
+                teto=self.teto,
+                pagina_1=primeira,
+                mensagem_parcial=mensagem_parcial,
+                itens_da_pagina=busca.itens_da_pagina,
+                itens=busca.nome_dos_itens,
+                retomada=retomada,
+                intervalo=self.intervalo,
+                repasse=Repasse(busca.repassadas, busca.itens, busca.aviso_do_repasse) if busca.repassadas else None,
+            ),
         )
 
     def baixar_listas(self, listas: ListasDaJanela[_Pagina], retomada: Retomada | None) -> list[_Pagina]:

@@ -4,6 +4,7 @@ from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRN
 
@@ -92,10 +93,12 @@ def cjsg_download_manager(
         inp.paginas_normalizadas,
         _get_page,
         _contagem,
-        tribunal="TJRN",
-        ler_parcial=cjsg_parse_manager,
-        sleep_time=sleep_time,
-        itens_da_pagina=_RESPOSTA.itens_da_pagina,
-        itens="decisões",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJRN",
+            ler_parcial=cjsg_parse_manager,
+            sleep_time=sleep_time,
+            itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            itens="decisões",
+            retomada=retomada,
+        ),
     )

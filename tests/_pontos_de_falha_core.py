@@ -36,7 +36,7 @@ from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
 from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
 from juscraper.utils.divisao_por_data import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
 from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
-from juscraper.utils.pagination.laco import levantar_coleta_parcial
+from juscraper.utils.pagination.laco import OpcoesDoLaco, levantar_coleta_parcial
 from juscraper.utils.params import OpcoesDaDivisao, run_chunked_search
 from tests._amostras_de_falha import (
     ENCERRA,
@@ -256,8 +256,11 @@ def _baixar_paginas_pedidas(
     subiu = sobe_ou(
         exc,
         lambda: baixar_paginas_pedidas(
-            None, _portal_que_falha_em(2, exc), _contagem, tribunal="TJXX",
-            ler_parcial=_parse, sleep_time=0,
+            None, _portal_que_falha_em(2, exc), _contagem, OpcoesDoLaco(
+                tribunal="TJXX",
+                ler_parcial=_parse,
+                sleep_time=0,
+            ),
         ),
     )
     return subiu or LINHA
@@ -291,8 +294,12 @@ def _coleta_retomavel_pedir(
     """Com ``retomada``, a página 3 levanta ``exc`` no pedido, com a 1 e a 2 gravadas."""
     tmp_path: Path = request.getfixturevalue("tmp_path")
     subiu = sobe_ou(exc, lambda: _com_retomada(tmp_path, lambda retomada: baixar_paginas_pedidas(
-        None, _portal_que_falha_em(3, exc), _contagem, tribunal="TJXX",
-        ler_parcial=_parse, sleep_time=0, retomada=retomada,
+        None, _portal_que_falha_em(3, exc), _contagem, OpcoesDoLaco(
+            tribunal="TJXX",
+            ler_parcial=_parse,
+            sleep_time=0,
+            retomada=retomada,
+        ),
     )))
     return subiu or LINHA
 
@@ -309,8 +316,12 @@ def _coleta_retomavel_gravar(
         return _parse(paginas)
 
     subiu = sobe_ou(exc, lambda: _com_retomada(tmp_path, lambda retomada: baixar_paginas_pedidas(
-        None, _PortalDePaginas(), _contagem, tribunal="TJXX",
-        ler_parcial=ler, sleep_time=0, retomada=retomada,
+        None, _PortalDePaginas(), _contagem, OpcoesDoLaco(
+            tribunal="TJXX",
+            ler_parcial=ler,
+            sleep_time=0,
+            retomada=retomada,
+        ),
     )))
     return subiu or LINHA
 
@@ -322,8 +333,12 @@ def _abrir_retomada(exc: BaseException, request: pytest.FixtureRequest, _monkeyp
 
     def baixar(retomada: Retomada | None) -> None:
         baixar_paginas_pedidas(
-            None, _PortalDePaginas(), _contagem, tribunal="TJXX",
-            ler_parcial=_parse, sleep_time=0, retomada=retomada,
+            None, _PortalDePaginas(), _contagem, OpcoesDoLaco(
+                tribunal="TJXX",
+                ler_parcial=_parse,
+                sleep_time=0,
+                retomada=retomada,
+            ),
         )
         raise exc
 

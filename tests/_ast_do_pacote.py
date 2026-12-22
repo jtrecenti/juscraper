@@ -162,8 +162,10 @@ def nomes_em(no: ast.AST) -> set[str]:
 
 
 def nome_chamado(no: ast.AST) -> str | None:
-    """O nome da função chamada em ``no`` (``f(...)`` ou ``x.f(...)``); ``None`` quando não é chamada."""
-    return nome_de(no.func) if isinstance(no, ast.Call) else None
+    """O nome da função chamada em ``no`` (``f(...)``, ``x.f(...)``, ``F[T](...)``); ``None`` quando não é chamada."""
+    if not isinstance(no, ast.Call):
+        return None
+    return nome_de(no.func.value if isinstance(no.func, ast.Subscript) else no.func)  # ``Classe[T](...)`` conta
 
 
 def getattr_de(no: ast.AST, atributo: str) -> ast.expr | None:
@@ -205,7 +207,7 @@ def argumento_nomeado(chamada: ast.Call, nome: str) -> ast.expr | None:
     opcoes = (
         arg
         for arg in (*chamada.args, *(kw.value for kw in chamada.keywords))
-        if isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name) and arg.func.id in OPCOES_DOS_LACOS
+        if isinstance(arg, ast.Call) and nome_chamado(arg) in OPCOES_DOS_LACOS
     )
     return next((valor for arg in opcoes if (valor := argumento_nomeado(arg, nome)) is not None), None)
 

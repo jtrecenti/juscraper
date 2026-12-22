@@ -21,6 +21,7 @@ from ...core.http import CompressaoNaoSuportadaError
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import Contagem, baixar_paginas_pedidas, paginas_no_intervalo
+from ...utils.pagination.laco import OpcoesDoLaco
 from .cjpg_parse import AVISO_VAZIO_CJPG, cjpg_chaves, cjpg_ler_paginas, cjpg_n_itens, cjpg_n_pags, cjpg_n_results
 from .cjpg_passadas import (
     ITENS_DO_CJPG,
@@ -305,14 +306,16 @@ def cjpg_download(
             paginas,
             lambda page: pedir_refazendo_a_busca(page, pedir, abrir_busca),
             Contagem(n_pags=n_pags, n_resultados=n_resultados),
-            tribunal=sigla,
-            ler_parcial=cjpg_ler_paginas,
-            sleep_time=sleep_time,
-            pagina_1=r0.text,
-            itens_da_pagina=ITENS_DO_CJPG,
-            itens="sentenças",
-            retomada=retomada,
-            intervalo=intervalo,
+            OpcoesDoLaco(
+                tribunal=sigla,
+                ler_parcial=cjpg_ler_paginas,
+                sleep_time=sleep_time,
+                pagina_1=r0.text,
+                itens_da_pagina=ITENS_DO_CJPG,
+                itens="sentenças",
+                retomada=retomada,
+                intervalo=intervalo,
+            ),
         )
         return str(retomada.pasta)
 

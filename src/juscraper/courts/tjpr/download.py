@@ -21,6 +21,7 @@ from juscraper.utils.pagination import (
     parse_page_number,
 )
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .schemas import InputCJSGTJPR
 
 BASE_URL = "https://portal.tjpr.jus.br/jurisprudencia/"
@@ -290,13 +291,15 @@ def cjsg_download(
         paginas,
         _fetch_page,
         functools.partial(_contagem, pagina=menor_pagina(paginas)),
-        tribunal="TJPR",
-        sleep_time=sleep_time,
-        ler_parcial=ler_parcial,
-        mensagem_parcial=_mensagem_parcial,
-        itens_da_pagina=_linhas,
-        itens="linhas",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJPR",
+            sleep_time=sleep_time,
+            ler_parcial=ler_parcial,
+            mensagem_parcial=_mensagem_parcial,
+            itens_da_pagina=_linhas,
+            itens="linhas",
+            retomada=retomada,
+        ),
     )
 
 

@@ -5,6 +5,7 @@ from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
 from .schemas import InputCJSGTJRS
 
@@ -128,10 +129,12 @@ def cjsg_download_manager(
         inp.paginas_normalizadas,
         _fetch_page,
         _contagem,
-        tribunal="TJRS",
-        sleep_time=sleep_time,
-        ler_parcial=cjsg_parse_manager,
-        itens_da_pagina=_RESPOSTA.itens_da_pagina,
-        itens="ementas",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJRS",
+            sleep_time=sleep_time,
+            ler_parcial=cjsg_parse_manager,
+            itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            itens="ementas",
+            retomada=retomada,
+        ),
     )

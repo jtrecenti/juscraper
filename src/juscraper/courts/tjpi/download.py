@@ -16,6 +16,7 @@ from juscraper.utils.pagination import (
     parse_page_number,
 )
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJPI
 
@@ -198,11 +199,13 @@ def cjsg_download_manager(
         paginas,
         _get_page,
         _contagem_da_busca,
-        tribunal="TJPI",
-        ler_parcial=cjsg_parse_manager,
-        sleep_time=sleep_time,
-        itens_da_pagina=_jurisprudencias,
-        itens="jurisprudências",
-        retomada=retomada,
-        intervalo=intervalo,
+        OpcoesDoLaco(
+            tribunal="TJPI",
+            ler_parcial=cjsg_parse_manager,
+            sleep_time=sleep_time,
+            itens_da_pagina=_jurisprudencias,
+            itens="jurisprudências",
+            retomada=retomada,
+            intervalo=intervalo,
+        ),
     )

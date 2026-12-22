@@ -1,35 +1,25 @@
-"""``conferir_opcoes``: a opção desconhecida ou ausente de ``**opcoes: Unpack[TypedDict]`` vira ``TypeError``."""
-from typing import NotRequired, TypedDict
-
+"""Opções de helper em dataclass: o nome desconhecido ou a opção obrigatória ausente vira ``TypeError``."""
+import pandas as pd
 import pytest
 
-from juscraper.core.base import conferir_opcoes
-from juscraper.utils.pagination import baixar_paginas_pedidas
-from juscraper.utils.params import validate_intervalo_datas
-
-
-class _Opcoes(TypedDict):
-    obrigatoria: int
-    opcional: NotRequired[str]
-
-
-def test_opcoes_declaradas_passam():
-    conferir_opcoes("f", {"obrigatoria": 1, "opcional": "x"}, _Opcoes)
-    conferir_opcoes("f", {"obrigatoria": 1}, _Opcoes)
+from juscraper.utils.pagination.laco import OpcoesDoLaco
+from juscraper.utils.params import OpcoesDoIntervalo, validate_intervalo_datas
 
 
 def test_opcao_desconhecida_levanta_type_error():
-    with pytest.raises(TypeError, match=r"f\(\) got unexpected keyword argument\(s\): 'obrigatora'"):
-        conferir_opcoes("f", {"obrigatora": 1}, _Opcoes)
+    with pytest.raises(TypeError, match="max_dia"):
+        OpcoesDoIntervalo(max_dia=10)  # type: ignore[call-arg]  # nome errado de propósito
 
 
 def test_opcao_obrigatoria_ausente_levanta_type_error():
-    with pytest.raises(TypeError, match=r"f\(\) missing required keyword-only argument\(s\): 'obrigatoria'"):
-        conferir_opcoes("f", {"opcional": "x"}, _Opcoes)
+    with pytest.raises(TypeError, match="sleep_time"):
+        OpcoesDoLaco(tribunal="TJXX", ler_parcial=pd.DataFrame)  # type: ignore[call-arg]  # sem a obrigatória, de propósito
 
 
-def test_helper_publico_recusa_o_nome_digitado_errado():
-    with pytest.raises(TypeError, match="max_dia"):
-        validate_intervalo_datas("01/01/2024", "02/01/2024", max_dia=10)  # type: ignore[call-arg]  # nome errado de propósito
-    with pytest.raises(TypeError, match="sleep_tme"):
-        baixar_paginas_pedidas(None, None, None, sleep_tme=0)  # type: ignore[call-arg, arg-type]  # idem
+def test_opcoes_sao_imutaveis():
+    with pytest.raises(AttributeError):
+        OpcoesDoIntervalo().max_dias = 1  # type: ignore[misc]  # frozen
+
+
+def test_helper_aceita_o_padrao_sem_opcoes():
+    validate_intervalo_datas("01/01/2024", "02/01/2024")

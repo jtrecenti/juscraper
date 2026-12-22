@@ -35,6 +35,7 @@ from juscraper.utils.pagination import (
     tabela_da_retomada,
 )
 from juscraper.utils.pagination.chaves import LIMITE_DA_CHAVE, chave_canonica, chaves_das_listas
+from juscraper.utils.pagination.laco import OpcoesDoLaco
 from juscraper.utils.pagination.retomada import BANCO, FORMATO, ExtrasDaUnidade, abrir_retomada, travar_pasta
 from juscraper.utils.params import apply_input_pipeline_search
 from tests._helpers import com_nota
@@ -108,8 +109,13 @@ def _baixar(pasta, portal: _Portal, paginas=None, **extra) -> pd.DataFrame:
         tribunal="TESTE",
         metodo="cjsg",
         baixar=lambda retomada: baixar_paginas_pedidas(
-            inp.paginas_normalizadas, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
-            itens_da_pagina=_itens, retomada=retomada,
+            inp.paginas_normalizadas, portal, _contagem, OpcoesDoLaco(
+                tribunal="TESTE",
+                ler_parcial=_parse,
+                sleep_time=0,
+                itens_da_pagina=_itens,
+                retomada=retomada,
+            ),
         ),
     )
     assert caminho == str(pasta)
@@ -239,8 +245,14 @@ def test_parte_completa_com_a_pagina_1_avisa_do_total_novo_e_fica_como_estava(tm
     def baixar(portal: _Portal) -> pd.DataFrame:
         inp = _Entrada(retomada=tmp_path)
         with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-            baixar_paginas_pedidas(None, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
-                                   pagina_1=portal(1), itens_da_pagina=_itens, retomada=retomada)
+            baixar_paginas_pedidas(None, portal, _contagem, OpcoesDoLaco(
+                tribunal="TESTE",
+                ler_parcial=_parse,
+                sleep_time=0,
+                pagina_1=portal(1),
+                itens_da_pagina=_itens,
+                retomada=retomada,
+            ))
         return _da_pasta(tmp_path, _parse)
 
     completa = baixar(_Portal())
@@ -401,7 +413,8 @@ def test_sem_retomada_nada_muda():
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is None
     brutos = baixar_paginas_pedidas(
-        None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0, itens_da_pagina=_itens,
+        None, _Portal(), _contagem,
+            OpcoesDoLaco(tribunal="TESTE", ler_parcial=_parse, sleep_time=0, itens_da_pagina=_itens),
     )
     assert [p["pagina"] for p in brutos] == [1, 2, 3]
 
@@ -413,8 +426,14 @@ def test_pagina_1_aberta_antes_do_laco(tmp_path):
         with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
             try:
                 baixar_paginas_pedidas(
-                    None, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
-                    pagina_1=_pagina(1), itens_da_pagina=_itens, retomada=retomada,
+                    None, portal, _contagem, OpcoesDoLaco(
+                        tribunal="TESTE",
+                        ler_parcial=_parse,
+                        sleep_time=0,
+                        pagina_1=_pagina(1),
+                        itens_da_pagina=_itens,
+                        retomada=retomada,
+                    ),
                 )
             except ColetaParcialError:
                 assert portal.pedidas == [2, 3]
@@ -477,8 +496,13 @@ def test_coluna_de_tipos_mistos_volta_com_o_tipo_de_cada_valor(tmp_path):
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         baixar_paginas_pedidas(
-            None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse_misto, sleep_time=0,
-            itens_da_pagina=_itens, retomada=retomada,
+            None, _Portal(), _contagem, OpcoesDoLaco(
+                tribunal="TESTE",
+                ler_parcial=_parse_misto,
+                sleep_time=0,
+                itens_da_pagina=_itens,
+                retomada=retomada,
+            ),
         )
 
     df = _da_pasta(tmp_path, _parse_misto)
@@ -496,8 +520,13 @@ def test_pagina_de_tipos_mistos_e_pagina_de_texto_se_juntam_sem_trocar_tipos(tmp
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         baixar_paginas_pedidas(
-            None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse_misto, sleep_time=0,
-            itens_da_pagina=_itens, retomada=retomada,
+            None, _Portal(), _contagem, OpcoesDoLaco(
+                tribunal="TESTE",
+                ler_parcial=_parse_misto,
+                sleep_time=0,
+                itens_da_pagina=_itens,
+                retomada=retomada,
+            ),
         )
 
     assert list(_da_pasta(tmp_path, _parse_misto)["classe"]) == [198, "198", "198", "198", "198"]
@@ -529,15 +558,25 @@ def test_fim_aberto_retoma_em_outro_dia_com_o_fim_da_primeira_sessao(tmp_path, m
     inp = _entrada_no_dia(tmp_path, date(2026, 12, 1), mocker, data_julgamento_inicio="01/01/2020")
     assert inp.data_julgamento_fim == "01/12/2026"
     with pytest.raises(ColetaParcialError), abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        baixar_paginas_pedidas(None, _Portal(falhar=(3,)), _contagem, tribunal="TESTE", ler_parcial=_parse,
-                               sleep_time=0, itens_da_pagina=_itens, retomada=retomada)
+        baixar_paginas_pedidas(None, _Portal(falhar=(3,)), _contagem, OpcoesDoLaco(
+            tribunal="TESTE",
+            ler_parcial=_parse,
+            sleep_time=0,
+            itens_da_pagina=_itens,
+            retomada=retomada,
+        ))
 
     inp = _entrada_no_dia(tmp_path, date(2026, 12, 2), mocker, data_julgamento_inicio="01/01/2020")
     assert inp.data_julgamento_fim == "01/12/2026"
     portal = _Portal()
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        baixar_paginas_pedidas(None, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
-                               itens_da_pagina=_itens, retomada=retomada)
+        baixar_paginas_pedidas(None, portal, _contagem, OpcoesDoLaco(
+            tribunal="TESTE",
+            ler_parcial=_parse,
+            sleep_time=0,
+            itens_da_pagina=_itens,
+            retomada=retomada,
+        ))
     assert portal.pedidas == [1, 3]
 
     # O fim informado e diferente é outra busca.
@@ -566,8 +605,13 @@ def test_coluna_de_listas_e_dicionarios_volta_como_era(tmp_path):
 
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        baixar_paginas_pedidas(None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse_aninhado,
-                               sleep_time=0, itens_da_pagina=_itens, retomada=retomada)
+        baixar_paginas_pedidas(None, _Portal(), _contagem, OpcoesDoLaco(
+            tribunal="TESTE",
+            ler_parcial=_parse_aninhado,
+            sleep_time=0,
+            itens_da_pagina=_itens,
+            retomada=retomada,
+        ))
 
     df = _da_pasta(tmp_path, _parse_aninhado)
 
@@ -670,15 +714,25 @@ def test_pagina_1_fora_da_selecao_e_conferida(tmp_path):
 
     inp = _Entrada(retomada=tmp_path, paginas=[2])
     with pytest.raises(PaginaInesperadaError), abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        baixar_paginas_pedidas(inp.paginas_normalizadas, _Ignora(), _contagem, tribunal="TESTE",
-                               ler_parcial=_parse, sleep_time=0, pagina_1=_pagina(1), itens_da_pagina=_itens,
-                               retomada=retomada)
+        baixar_paginas_pedidas(inp.paginas_normalizadas, _Ignora(), _contagem, OpcoesDoLaco(
+            tribunal="TESTE",
+            ler_parcial=_parse,
+            sleep_time=0,
+            pagina_1=_pagina(1),
+            itens_da_pagina=_itens,
+            retomada=retomada,
+        ))
 
 
 def _laco(retomada, portal: _Portal, parse=_parse) -> None:
     baixar_paginas_pedidas(
-        None, portal, _contagem, tribunal="TESTE", ler_parcial=parse, sleep_time=0, itens_da_pagina=_itens,
-        retomada=retomada,
+        None, portal, _contagem, OpcoesDoLaco(
+            tribunal="TESTE",
+            ler_parcial=parse,
+            sleep_time=0,
+            itens_da_pagina=_itens,
+            retomada=retomada,
+        ),
     )
 
 

@@ -40,6 +40,7 @@ from ...utils.pagination import (
     recusar_alem_do_teto,
     tabela_da_retomada,
 )
+from ...utils.pagination.laco import OpcoesDoLaco
 from ...utils.params import converter_intervalo_usuario, normalize_paginas, raise_on_extra_kwargs
 from ._avisos import SEM_DATA_DE_JUNTADA, Limites, avisar_alcance, avisar_ordem_instavel
 from .download import (
@@ -374,12 +375,14 @@ class FalcaoScraper(HTTPScraper):
                 inp.paginas_normalizadas,
                 partial(self._buscar_pagina, inp),
                 contagem,
-                tribunal="Falcao",
-                ler_parcial=partial(_tabela_da_colecao, inp.colecao),
-                sleep_time=0,  # a espera fica em ``_buscar_pagina``: a página lida da pasta não espera
-                itens_da_pagina=RESPOSTA.itens_da_pagina,
-                itens="documentos",
-                retomada=retomada,
+                OpcoesDoLaco[dict](
+                    tribunal="Falcao",
+                    ler_parcial=partial(_tabela_da_colecao, inp.colecao),
+                    sleep_time=0,  # a espera fica em ``_buscar_pagina``: a página lida da pasta não espera
+                    itens_da_pagina=RESPOSTA.itens_da_pagina,
+                    itens="documentos",
+                    retomada=retomada,
+                ),
             )
         except BaseException:
             if lidos:
