@@ -34,7 +34,7 @@ def captured_payloads(monkeypatch):
     """Intercepta ``call_datajud_api`` e devolve uma resposta sintética."""
     payloads = []
 
-    def fake_call(*, scraper, alias, query_payload):
+    def fake_call(*, scraper, alias, query_payload):  # noqa: ARG001 - imita a assinatura keyword-only de call_datajud_api
         payloads.append({"alias": alias, "payload": query_payload})
         return {"hits": {"total": {"value": 12345, "relation": "eq"}, "hits": []}}
 
@@ -43,8 +43,10 @@ def captured_payloads(monkeypatch):
 
 
 class TestPayloadShape:
-    """O payload de contagem precisa ser ``size=0 + track_total_hits``;
-    sem ``sort`` (não há paginação), sem ``_source`` (não há doc baixado)."""
+    """O payload de contagem precisa ser ``size=0 + track_total_hits``.
+
+    Sem ``sort`` (não há paginação), sem ``_source`` (não há doc baixado).
+    """
 
     def test_payload_size_zero_e_track_total_hits(self, captured_payloads):
         scraper = jus.scraper("datajud")
@@ -91,7 +93,8 @@ class TestPayloadShape:
 
 
 class TestReturnShape:
-    def test_dataframe_uma_linha_por_tribunal(self, captured_payloads):
+    @pytest.mark.usefixtures("captured_payloads")
+    def test_dataframe_uma_linha_por_tribunal(self):
         scraper = jus.scraper("datajud")
         df = scraper.contar_processos(tribunal="TJSP", ano_ajuizamento=2023)
 
@@ -106,11 +109,13 @@ class TestReturnShape:
         assert row["error"] is None
 
     def test_falha_de_rede_vira_erro_na_linha(self, monkeypatch):
-        """Quando ``call_datajud_api`` levanta, a linha carrega
-        ``count=<NA>`` e ``error`` com o status HTTP — análise por
-        tribunal continua mesmo com falha em um."""
+        """Quando ``call_datajud_api`` levanta, a falha vira erro na linha.
 
-        def fake_call(*, scraper, alias, query_payload):
+        A linha carrega ``count=<NA>`` e ``error`` com o status HTTP — análise
+        por tribunal continua mesmo com falha em um.
+        """
+
+        def fake_call(*, scraper, alias, query_payload):  # noqa: ARG001 - imita a assinatura keyword-only de call_datajud_api
             resposta = requests.Response()
             resposta.status_code = 404
             raise requests.HTTPError("404 Client Error", response=resposta)
@@ -142,7 +147,7 @@ class TestReturnShape:
         ],
     )
     def test_coluna_error_usa_o_vocabulario_de_motivo_falha(self, monkeypatch, erro, esperado):
-        def fake_call(*, scraper, alias, query_payload):
+        def fake_call(*, scraper, alias, query_payload):  # noqa: ARG001 - imita a assinatura keyword-only de call_datajud_api
             raise erro
 
         monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
@@ -159,7 +164,7 @@ class TestReturnShape:
             requests.ReadTimeout("lento"),
         ])
 
-        def fake_call(*, scraper, alias, query_payload):
+        def fake_call(*, scraper, alias, query_payload):  # noqa: ARG001 - imita a assinatura keyword-only de call_datajud_api
             resposta = next(respostas)
             if isinstance(resposta, Exception):
                 raise resposta
@@ -186,7 +191,7 @@ class TestReturnShape:
         erros = iter([lento, CredencialRecusadaError("401", response=resposta_401)])
         consultados: list[str] = []
 
-        def fake_call(*, scraper, alias, query_payload):
+        def fake_call(*, scraper, alias, query_payload):  # noqa: ARG001 - imita a assinatura keyword-only de call_datajud_api
             consultados.append(alias)
             raise next(erros)
 
@@ -238,7 +243,7 @@ class TestReturnShape:
         assert df["error"].tolist() == ["json_invalido", None]
 
     def test_relation_gte_quando_truncado(self, monkeypatch):
-        def fake_call(*, scraper, alias, query_payload):
+        def fake_call(*, scraper, alias, query_payload):  # noqa: ARG001 - imita a assinatura keyword-only de call_datajud_api
             return {"hits": {"total": {"value": 10000, "relation": "gte"}}}
 
         monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
@@ -250,10 +255,12 @@ class TestReturnShape:
 
 
 class TestFiltrosNovos176:
-    """``contar_processos`` ganha paridade com `listar_processos` no escopo
-    de #176 — `data_ajuizamento_*`, `tipos_movimentacao`, `movimentos_codigo`,
+    """``contar_processos`` ganha paridade com `listar_processos` no escopo de #176.
+
+    Filtros: `data_ajuizamento_*`, `tipos_movimentacao`, `movimentos_codigo`,
     `orgao_julgador`, `query`. Validacao e construcao de payload reusam a
-    mesma logica do `listar`."""
+    mesma logica do `listar`.
+    """
 
     def test_data_ajuizamento_inicio_fim_propaga(self, captured_payloads):
         scraper = jus.scraper("datajud")
@@ -349,10 +356,12 @@ class TestFiltrosNovos176:
 
 
 class TestCoercaoTipos217:
-    """Issue #217: ``assunto`` aceita int (codigos TPU sao inteiros);
-    ``movimentos_codigo`` aceita str (vindo de planilha/CSV). Smoke test
-    confirmando que o validator do schema tambem roda em ``contar_processos``,
-    nao so em ``listar_processos``."""
+    """Issue #217: coercao de tipos de ``assunto`` e ``movimentos_codigo``.
+
+    ``assunto`` aceita int (codigos TPU sao inteiros); ``movimentos_codigo``
+    aceita str (vindo de planilha/CSV). Smoke test confirmando que o validator
+    do schema tambem roda em ``contar_processos``, nao so em ``listar_processos``.
+    """
 
     def test_assunto_aceita_int(self, captured_payloads):
         scraper = jus.scraper("datajud")
@@ -378,9 +387,12 @@ class TestExtraKwargs:
             scraper.contar_processos(tribunal="TJSP", parametro_inventado=1)
 
     def test_paginacao_nao_e_aceita(self):
-        """``contar_processos`` não pagina — paginas/tamanho_pagina/
-        mostrar_movs viram TypeError. (Sinaliza ao usuário que o método
-        certo pra paginação é ``listar_processos``.)"""
+        """``contar_processos`` não pagina.
+
+        ``paginas``/``tamanho_pagina``/``mostrar_movs`` viram TypeError.
+        (Sinaliza ao usuário que o método certo pra paginação é
+        ``listar_processos``.)
+        """
         scraper = jus.scraper("datajud")
         for kwarg in ("paginas", "tamanho_pagina", "mostrar_movs"):
             with pytest.raises(TypeError, match="contar_processos"):
@@ -395,14 +407,17 @@ class TestExtraKwargs:
 
 
 class TestMultiplosTribunais:
-    """Quando a entrada é uma lista de CNJs de tribunais diferentes, o
+    """Lista de CNJs de tribunais diferentes: uma linha por tribunal.
+
+    Quando a entrada é uma lista de CNJs de tribunais diferentes, o
     DataFrame resultante traz uma linha por tribunal — facilitando a
-    análise de viabilidade transversal."""
+    análise de viabilidade transversal.
+    """
 
     def test_lista_de_cnjs_de_tribunais_diferentes(self, monkeypatch):
         chamadas = []
 
-        def fake_call(*, scraper, alias, query_payload):
+        def fake_call(*, scraper, alias, query_payload):  # noqa: ARG001 - imita a assinatura keyword-only de call_datajud_api
             chamadas.append((alias, query_payload["query"]))
             return {
                 "hits": {"total": {"value": len(alias), "relation": "eq"}, "hits": []}
@@ -427,7 +442,7 @@ class TestMultiplosTribunais:
     def test_pausa_entre_tribunais_inclusive_depois_de_falha(self, monkeypatch, pausas):
         eventos: list[tuple[str, list[float]]] = []  # cada tribunal, com as pausas feitas antes dele
 
-        def fake_call(*, scraper, alias, query_payload):
+        def fake_call(*, scraper, alias, query_payload):  # noqa: ARG001 - imita a assinatura keyword-only de call_datajud_api
             eventos.append((alias, list(pausas)))
             if alias == "api_publica_tjac":
                 raise requests.ConnectionError("recusada")

@@ -1,7 +1,7 @@
 """Regras de entrada do ``cposg`` e do ``cposg_download`` do TJSP, no schema.
 
-``id_cnj`` e ``method`` vêm da base comum com o ``cpopg``, testados com os
-três schemas em ``test_cpopg_schema.py``.
+``id_cnj`` vem da base comum com o ``cpopg``, testado com os três schemas em
+``test_cpopg_schema.py``.
 """
 from __future__ import annotations
 

@@ -19,7 +19,8 @@ import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
-from typing import Any, ClassVar, TypeAlias, TypeVar
+from importlib.metadata import version
+from typing import Any, ClassVar, Protocol, TypeAlias, TypeVar
 
 import numpy as np
 import requests
@@ -28,7 +29,6 @@ from requests.structures import CaseInsensitiveDict
 from urllib3.exceptions import ProtocolError
 from urllib3.response import HTTPResponse
 
-from juscraper import __version__
 from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
 from juscraper.core.exceptions import (
     CredencialRecusadaError,
@@ -84,7 +84,7 @@ def timeout_valido(valor: object, *, aceita_none: bool = True) -> bool:
 
 _T = TypeVar("_T")
 
-USER_AGENT_DO_JUSCRAPER = f"juscraper/{__version__} (https://github.com/jtrecenti/juscraper)"
+USER_AGENT_DO_JUSCRAPER = f"juscraper/{version('juscraper')} (https://github.com/jtrecenti/juscraper)"
 """O ``User-Agent`` da sessão de todo raspador (:class:`HTTPScraper`); o de navegador é o de :mod:`.waf`."""
 
 
@@ -371,7 +371,15 @@ def nova_sessao() -> requests.Session:
     return sessao
 
 
-def requisitar_pelo_raspador(scraper: HTTPScraper) -> Callable[..., requests.Response]:
+class RaspadorHTTP(Protocol):
+    """Contrato estrutural do raspador HTTP aceito por :func:`requisitar_pelo_raspador`."""
+
+    @property
+    def _request_with_retry(self) -> RequestFn:
+        """Executa uma requisição HTTP com retry exponencial."""
+
+
+def requisitar_pelo_raspador(scraper: RaspadorHTTP) -> RequestFn:
     """O ``_request_with_retry`` de ``scraper``, para o módulo do pacote que baixa por um raspador recebido.
 
     O código dos raspadores chama ``self._request_with_retry``; um ``download.py``
@@ -693,34 +701,55 @@ class HTTPScraper(BaseScraper):
                 continue
             if on_response is not None:
                 on_response(resp)
-            if resp.status_code < 400:
-                if policy.expect_json and not self._response_is_json(resp):
-                    if attempt == max_retries:
-                        raise InvalidJSONResponseError.da_resposta(resp, url=url, attempts=attempt)
-                    backoff_wait = policy.espera(attempt)
-                    logger.warning(
-                        "Corpo nao-JSON em HTTP %s %s %s (tentativa %d/%d). Aguardando %.2fs.",
-                        resp.status_code, method, url, attempt, max_retries, backoff_wait,
-                    )
-                    time.sleep(backoff_wait)
-                    continue
-                return resp
-
-            if resp.status_code in policy.retryable_statuses:
-                if attempt == max_retries:
-                    raise RetryExhaustedError(resp.status_code, attempt)
-                wait = self._status_wait(resp, attempt, policy)
-                logger.warning(
-                    "HTTP %s em %s %s (tentativa %d/%d). Aguardando %.2fs.",
-                    resp.status_code, method, url, attempt, max_retries, wait,
-                )
-                time.sleep(wait)
-                continue
-
-            self._levantar_status(resp)
+            decidida = self._decidir_resposta(resp, method, url, policy, attempt)
+            if decidida is not None:
+                return decidida
 
         # Inalcançável: o loop sai sempre via return, RetryExhaustedError ou raise_for_status.
         raise RuntimeError("loop de retry terminou sem decisão")  # pragma: no cover
+
+    def _decidir_resposta(
+        self,
+        resp: requests.Response,
+        method: str,
+        url: str,
+        policy: RequestPolicy,
+        attempt: int,
+    ) -> requests.Response | None:
+        """Decide, pela resposta, uma tentativa de :meth:`_request_with_retry`.
+
+        Devolve a resposta aceita (status < 400 e, com ``expect_json``, corpo
+        JSON). Devolve ``None`` para tentar de novo, depois da espera, no corpo
+        não-JSON e no status retentável; na última tentativa, levanta
+        ``InvalidJSONResponseError`` ou ``RetryExhaustedError``. O status não
+        retentável sai por :meth:`_levantar_status`.
+        """
+        if resp.status_code < 400:
+            if not policy.expect_json or self._response_is_json(resp):
+                return resp
+            if attempt == policy.max_retries:
+                raise InvalidJSONResponseError.da_resposta(resp, url=url, attempts=attempt)
+            backoff_wait = policy.espera(attempt)
+            logger.warning(
+                "Corpo nao-JSON em HTTP %s %s %s (tentativa %d/%d). Aguardando %.2fs.",
+                resp.status_code, method, url, attempt, policy.max_retries, backoff_wait,
+            )
+            time.sleep(backoff_wait)
+            return None
+
+        if resp.status_code in policy.retryable_statuses:
+            if attempt == policy.max_retries:
+                raise RetryExhaustedError(resp.status_code, attempt)
+            wait = self._status_wait(resp, attempt, policy)
+            logger.warning(
+                "HTTP %s em %s %s (tentativa %d/%d). Aguardando %.2fs.",
+                resp.status_code, method, url, attempt, policy.max_retries, wait,
+            )
+            time.sleep(wait)
+            return None
+
+        self._levantar_status(resp)
+        return None
 
     def _com_headers_do_perfil(self, perfil: str | None, kwargs: dict[str, Any]) -> dict[str, Any]:
         """Os ``kwargs`` com os headers do perfil por baixo dos da chamada (``None`` na chamada tira o header)."""

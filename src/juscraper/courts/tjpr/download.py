@@ -12,7 +12,6 @@ from juscraper.core.html import HtmlElement, css_first, css_select, element_text
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     Contagem,
-    PaginaEsperada,
     Retomada,
     baixar_paginas_pedidas,
     contagem_pelos_resultados,
@@ -24,6 +23,7 @@ from juscraper.utils.pagination import (
 )
 
 from ...utils.pagination.laco import OpcoesDoLaco
+from .parse import PAGINA_DE_RESULTADOS, BuscarEmenta
 from .schemas import InputCJSGTJPR
 
 BASE_URL = "https://portal.tjpr.jus.br/jurisprudencia/"
@@ -65,14 +65,6 @@ _COUNT_PATTERNS = (re.compile(r"([\d.]+)\s*registro\(s\)\s*encontrado", re.IGNOR
 # A caixa de seleção de cada linha: ``idsSelecionados`` nas do TJ e
 # ``idsSelecionadosCidh`` nas da Corte IDH, com o id do registro no ``value``.
 _LINHA_RE = re.compile(r'<input[^>]*name="(idsSelecionados(?:Cidh)?)"[^>]*value="([^"]*)"')
-
-_RESULTADOS = PaginaEsperada(
-    "TJPR",
-    "cjsg",
-    lambda html: 'id="navigator"' in html,
-    "a página de resultados (#navigator)",
-    "o portal devolveu outra página no lugar da busca, como a da intranet ou uma página de erro",
-)
 
 
 def _linhas(html: str) -> tuple[int, list[tuple[str, str]]]:
@@ -138,6 +130,11 @@ def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: st
     if not texto or tem_tag_pagina:
         raise TJPREmentaIndisponivelError(f"TJPR: {action_type} de {id_registro!r} não trouxe o texto da ementa.")
     return texto
+
+
+def buscador_de_ementa(request_fn: RequestFn) -> BuscarEmenta:
+    """Liga ``request_fn`` a :func:`get_ementa_completa` no formato aceito por :func:`.parse.cjsg_parse`."""
+    return functools.partial(get_ementa_completa, request_fn)
 
 
 # Aspas curvas e travessão estão fora do ISO-8859-1: iriam como "?", que o portal ignora, e a busca entre
@@ -303,7 +300,7 @@ def cjsg_download(
         abrir_a_sessao()
         data = build_cjsg_form_body(inp, page=pagina_atual)
         resp = request_fn("POST", url, data=corpo_latin1(data), headers=headers, perfil="cjsg")
-        return exigir_pagina(resp.text, _RESULTADOS, pagina=pagina_atual, url=url)
+        return exigir_pagina(resp.text, PAGINA_DE_RESULTADOS, pagina=pagina_atual, url=url)
 
     # O total vem da menor página pedida, também com ``paginas`` explícito: a
     # pedida além do total vai para o log, sem requisição.

@@ -78,7 +78,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # TJSP
     ("tjsp", "cjsg"): ("juscraper.courts.tjsp.schemas", "InputCJSGTJSP"),
     ("tjsp", "cjpg"): ("juscraper.courts.tjsp.schemas", "InputCJPGTJSP"),
-    ("tjsp", "cpopg"): ("juscraper.courts.tjsp.schemas", "InputCPOPGTJSP"),
+    ("tjsp", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
     ("tjac", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
     ("tjal", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
     ("tjam", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),

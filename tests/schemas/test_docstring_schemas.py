@@ -18,8 +18,7 @@ from juscraper.aggregators.falcao.schemas import (
     TAMANHOS_PERMITIDOS,
     InputListarDecisoesFalcao,
 )
-from juscraper.courts.stf.download import MAX_TAMANHO_PAGINA
-from juscraper.courts.stf.schemas import InputListarDecisoesSTF
+from juscraper.courts.stf.schemas import MAX_TAMANHO_PAGINA, InputListarDecisoesSTF
 from juscraper.courts.tjes.schemas import CAMPOS_POR_CORE, ORDENACOES_POR_CORE, InputCJSGTJES
 from juscraper.courts.tjpa.schemas import ORIGENS, TIPOS, InputCJSGTJPA
 from juscraper.schemas import TamanhoPagina

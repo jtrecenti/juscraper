@@ -61,7 +61,8 @@ def test_cjsg_download_parse_separados():
         data_julgamento_inicio="2025-01-01",
         data_julgamento_fim="2025-03-31",
     )
-    assert isinstance(raw, list) and raw
+    assert isinstance(raw, list)
+    assert raw
     assert "caixa_processo" in raw[0]
     df = tjmg.cjsg_parse(raw)
     assert not df.empty

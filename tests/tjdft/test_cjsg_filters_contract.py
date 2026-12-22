@@ -93,7 +93,8 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     payload como ``termosAcessorios`` na forma canonica
     ``"entre 2024-01-01 e 2024-03-31"`` — se o pipeline esquecer de
     coagir, o termo carrega o formato BR cru e o matcher dispara
-    ``ConnectionError`` (refs #182, #173, #167)."""
+    ``ConnectionError`` (refs #182, #173, #167).
+    """
     mocker.patch("time.sleep")
     expected_termos = [
         {"campo": "dataJulgamento", "valor": "entre 2024-01-01 e 2024-03-31"},

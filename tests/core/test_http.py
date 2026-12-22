@@ -26,6 +26,7 @@ from juscraper.core.http import (
     HTTPScraper,
     RequestPolicy,
     conexao_fechada_pelo_servidor,
+    requisitar_pelo_raspador,
 )
 from tests._helpers import ConexaoLocal, queda_do_keep_alive, responder_com, servidor_local
 
@@ -47,7 +48,7 @@ def test_request_with_retry_200_immediate(probe, mocker):
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    resp = probe._request_with_retry("GET", URL)
+    resp = requisitar_pelo_raspador(probe)("GET", URL)
 
     assert resp.status_code == 200
     assert resp.json() == {"ok": True}
@@ -60,7 +61,7 @@ def test_request_with_retry_429_with_retry_after(probe, mocker):
     responses.add(responses.GET, URL, status=429, headers={"Retry-After": "0.1"})
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    resp = probe._request_with_retry("GET", URL)
+    resp = requisitar_pelo_raspador(probe)("GET", URL)
 
     assert resp.status_code == 200
     sleep_spy.assert_called_once_with(0.1)
@@ -73,7 +74,7 @@ def test_request_with_retry_5xx_with_backoff(probe, mocker):
     responses.add(responses.GET, URL, status=503)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    resp = probe._request_with_retry("GET", URL)
+    resp = requisitar_pelo_raspador(probe)("GET", URL)
 
     assert resp.status_code == 200
     waits = [c.args[0] for c in sleep_spy.call_args_list]
@@ -86,7 +87,7 @@ def test_request_with_retry_exhausted(probe):
         responses.add(responses.GET, URL, status=503)
 
     with pytest.raises(RetryExhaustedError) as exc:
-        probe._request_with_retry("GET", URL)
+        requisitar_pelo_raspador(probe)("GET", URL)
 
     assert exc.value.status_code == 503
     assert exc.value.attempts == 3
@@ -94,7 +95,7 @@ def test_request_with_retry_exhausted(probe):
 
 def test_request_with_retry_invalid_session_raises_typeerror(probe):
     with pytest.raises(TypeError, match=r"session deve ser requests\.Session, recebido str"):
-        probe._request_with_retry("GET", URL, session="oops")
+        requisitar_pelo_raspador(probe)("GET", URL, session="oops")
 
 
 @responses.activate
@@ -102,7 +103,7 @@ def test_request_with_retry_session_none_uses_self_session(probe, mocker):
     spy = mocker.spy(probe.session, "request")
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    probe._request_with_retry("GET", URL, session=None)
+    requisitar_pelo_raspador(probe)("GET", URL, session=None)
 
     assert spy.call_count == 1
 
@@ -114,7 +115,7 @@ def test_request_with_retry_session_override(probe, mocker):
     override_spy = mocker.spy(override, "request")
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    probe._request_with_retry("GET", URL, session=override)
+    requisitar_pelo_raspador(probe)("GET", URL, session=override)
 
     assert override_spy.call_count == 1
     assert self_spy.call_count == 0
@@ -126,7 +127,7 @@ def test_request_with_retry_retry_after_invalid_falls_back(probe, mocker):
     responses.add(responses.GET, URL, status=503, headers={"Retry-After": "banana"})
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    probe._request_with_retry("GET", URL)
+    requisitar_pelo_raspador(probe)("GET", URL)
 
     sleep_spy.assert_called_once_with(2.0)
 
@@ -137,7 +138,7 @@ def test_request_with_retry_4xx_no_retry(probe):
     responses.add(responses.GET, URL, status=200)
 
     with pytest.raises(requests.HTTPError):
-        probe._request_with_retry("GET", URL)
+        requisitar_pelo_raspador(probe)("GET", URL)
 
 
 @responses.activate
@@ -148,7 +149,7 @@ def test_request_with_retry_403_with_backoff(probe, mocker):
     responses.add(responses.GET, URL, status=403)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    resp = probe._request_with_retry("GET", URL)
+    resp = requisitar_pelo_raspador(probe)("GET", URL)
 
     assert resp.status_code == 200
     waits = [c.args[0] for c in sleep_spy.call_args_list]
@@ -163,7 +164,7 @@ def test_request_with_retry_403_exhausted(probe, mocker):
         responses.add(responses.GET, URL, status=403)
 
     with pytest.raises(RetryExhaustedError) as exc:
-        probe._request_with_retry("GET", URL)
+        requisitar_pelo_raspador(probe)("GET", URL)
 
     assert exc.value.status_code == 403
     assert exc.value.attempts == 3
@@ -176,7 +177,7 @@ def test_request_with_retry_403_with_retry_after(probe, mocker):
     responses.add(responses.GET, URL, status=403, headers={"Retry-After": "0.5"})
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    resp = probe._request_with_retry("GET", URL)
+    resp = requisitar_pelo_raspador(probe)("GET", URL)
 
     assert resp.status_code == 200
     sleep_spy.assert_called_once_with(0.5)
@@ -189,12 +190,12 @@ def test_request_with_retry_max_retries_param(probe, mocker):
         responses.add(responses.GET, URL, status=503)
 
     with pytest.raises(RetryExhaustedError) as exc:
-        probe._request_with_retry("GET", URL, max_retries=2)
+        requisitar_pelo_raspador(probe)("GET", URL, max_retries=2)
 
     assert exc.value.attempts == 2
 
 
-@pytest.mark.parametrize("sigla", sorted(jus._SCRAPERS))
+@pytest.mark.parametrize("sigla", sorted(jus._SCRAPERS))  # noqa: SLF001 - não há lista pública das siglas
 def test_construtor_recusa_argumento_desconhecido(sigla):
     # Antes, o ``HTTPScraper`` guardava o nome errado em ``self.args``, sem efeito e sem aviso.
     with pytest.raises(TypeError, match="'sleep_tim'"):
@@ -218,7 +219,7 @@ def test_init_sets_user_agent_and_session():
     assert probe.sleep_time == 1.0
 
 
-def test_configure_session_hook_called(mocker):
+def test_configure_session_hook_called():
     spy_calls: list = []
 
     class _ProbeWithHook(HTTPScraper):
@@ -241,7 +242,7 @@ def test_request_with_retry_post_forwards_body(probe):
 
     responses.add_callback(responses.POST, URL, callback=_callback, content_type="application/json")
 
-    resp = probe._request_with_retry("POST", URL, json={"x": 1})
+    resp = requisitar_pelo_raspador(probe)("POST", URL, json={"x": 1})
 
     assert resp.status_code == 200
     assert captured["method"] == "POST"
@@ -255,7 +256,7 @@ def test_request_with_retry_negative_retry_after_clamped(probe, mocker):
     responses.add(responses.GET, URL, status=503, headers={"Retry-After": "-5"})
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    probe._request_with_retry("GET", URL)
+    requisitar_pelo_raspador(probe)("GET", URL)
 
     sleep_spy.assert_called_once_with(0.0)
 
@@ -268,7 +269,7 @@ def test_retry_after_nao_finito_cai_no_backoff(probe, mocker, cabecalho):
     responses.add(responses.GET, URL, status=503, headers={"Retry-After": cabecalho})
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    probe._request_with_retry("GET", URL)
+    requisitar_pelo_raspador(probe)("GET", URL)
 
     sleep_spy.assert_called_once_with(2.0)
 
@@ -280,7 +281,7 @@ def test_retry_after_acima_do_teto_espera_o_teto(probe, mocker):
     responses.add(responses.GET, URL, status=429, headers={"Retry-After": "86400"})
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    probe._request_with_retry("GET", URL)
+    requisitar_pelo_raspador(probe)("GET", URL)
 
     sleep_spy.assert_called_once_with(300.0)
 
@@ -291,7 +292,7 @@ def test_max_retry_after_ajustavel_na_politica(mocker):
     responses.add(responses.GET, URL, status=429, headers={"Retry-After": "120"})
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    _ProbeBackoff(politica={"lento": {"max_retry_after": 30}})._request_with_retry("GET", URL, perfil="lento")
+    requisitar_pelo_raspador(_ProbeBackoff(politica={"lento": {"max_retry_after": 30}}))("GET", URL, perfil="lento")
 
     sleep_spy.assert_called_once_with(30.0)
 
@@ -311,7 +312,7 @@ def test_request_policy_recusa_max_retry_after_invalido(valor):
 
 def test_request_with_retry_invalid_max_retries(probe):
     with pytest.raises(ValueError, match=r"max_retries deve ser um inteiro >= 1, recebido 0"):
-        probe._request_with_retry("GET", URL, max_retries=0)
+        requisitar_pelo_raspador(probe)("GET", URL, max_retries=0)
 
 
 @responses.activate
@@ -326,11 +327,11 @@ def test_request_with_retry_200_invalid_json_no_retry(probe, mocker):
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
     responses.add(responses.GET, URL, body="not-json", status=200, content_type="application/json")
 
-    resp = probe._request_with_retry("GET", URL)
+    resp = requisitar_pelo_raspador(probe)("GET", URL)
 
     assert resp.status_code == 200
     sleep_spy.assert_not_called()
-    with pytest.raises(ValueError):
+    with pytest.raises(requests.JSONDecodeError):
         resp.json()
 
 
@@ -341,7 +342,7 @@ def test_request_with_retry_expect_json_retries_empty_body(probe, mocker):
     responses.add(responses.GET, URL, body="", status=200)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    resp = probe._request_with_retry("GET", URL, expect_json=True)
+    resp = requisitar_pelo_raspador(probe)("GET", URL, expect_json=True)
 
     assert resp.status_code == 200
     assert resp.json() == {"ok": True}
@@ -356,7 +357,7 @@ def test_request_with_retry_expect_json_exhausted_raises_invalid_json(probe, moc
         responses.add(responses.GET, URL, body="", status=200)
 
     with pytest.raises(InvalidJSONResponseError) as exc:
-        probe._request_with_retry("GET", URL, expect_json=True)
+        requisitar_pelo_raspador(probe)("GET", URL, expect_json=True)
 
     assert exc.value.status_code == 200
     assert exc.value.attempts == 3
@@ -369,11 +370,11 @@ def test_request_with_retry_expect_json_default_off_does_not_retry(probe, mocker
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
     responses.add(responses.GET, URL, body="not-json", status=200, content_type="application/json")
 
-    resp = probe._request_with_retry("GET", URL)
+    resp = requisitar_pelo_raspador(probe)("GET", URL)
 
     assert resp.status_code == 200
     sleep_spy.assert_not_called()
-    with pytest.raises(ValueError):
+    with pytest.raises(requests.JSONDecodeError):
         resp.json()
 
 
@@ -400,7 +401,7 @@ def test_request_with_retry_on_response_short_circuits_retry(probe, mocker):
             raise _SentinelError
 
     with pytest.raises(_SentinelError):
-        probe._request_with_retry("GET", URL, on_response=_raise)
+        requisitar_pelo_raspador(probe)("GET", URL, on_response=_raise)
 
     assert len(responses.calls) == 1
     sleep_spy.assert_not_called()
@@ -414,7 +415,7 @@ def test_request_with_retry_on_response_noop_lets_flow_proceed(probe, mocker):
     responses.add(responses.GET, URL, status=503)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    resp = probe._request_with_retry("GET", URL, on_response=lambda r: seen.append(r.status_code))
+    resp = requisitar_pelo_raspador(probe)("GET", URL, on_response=lambda r: seen.append(r.status_code))
 
     assert resp.status_code == 200
     # O callback viu as duas respostas (503 transitório, depois 200).
@@ -459,12 +460,12 @@ def test_default_policy_values():
 def test_politica_merges_only_passed_fields():
     probe = _ProbeComPerfis(politica={"documento": {"timeout": 10}})
 
-    doc = probe._perfis_http["documento"]
+    doc = probe._perfis_http["documento"]  # noqa: SLF001 - política mesclada, sem API pública
     assert doc.timeout == 10
     assert doc.max_retries == 4
     assert doc.retryable_statuses == frozenset({429, 503})
     assert doc.retry_on_timeout is True
-    assert probe._perfis_http["listagem"] == _ProbeComPerfis.perfis_http["listagem"]
+    assert probe._perfis_http["listagem"] == _ProbeComPerfis.perfis_http["listagem"]  # noqa: SLF001 - política mesclada, sem API pública
 
 
 def test_politica_does_not_mutate_class_profiles():
@@ -474,7 +475,7 @@ def test_politica_does_not_mutate_class_profiles():
 
 def test_politica_coerces_statuses_to_frozenset():
     probe = _ProbeComPerfis(politica={"documento": {"retryable_statuses": [500]}})
-    assert probe._perfis_http["documento"].retryable_statuses == frozenset({500})
+    assert probe._perfis_http["documento"].retryable_statuses == frozenset({500})  # noqa: SLF001 - política mesclada, sem API pública
 
 
 def test_politica_on_scraper_without_profiles_raises():
@@ -515,7 +516,7 @@ def test_request_policy_recusa_tentativas_ou_backoff_invalido(campo, valor):
     with pytest.raises(ValueError, match=rf"{campo} deve ser"):
         _ProbeComPerfis(politica={"documento": {campo: valor}})
     with pytest.raises(ValueError, match=rf"{campo} deve ser"):
-        _ProbeComPerfis()._request_with_retry("GET", URL, **{campo: valor})
+        requisitar_pelo_raspador(_ProbeComPerfis())("GET", URL, **{campo: valor})
 
 
 def test_request_policy_aceita_backoff_inteiro_e_fracionario():
@@ -579,7 +580,7 @@ def test_base_backoff_enorme_espera_o_teto_sem_estourar(probe, mocker):
     responses.add(responses.GET, URL, status=503)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    probe._request_with_retry("GET", URL, base_backoff=1e200)
+    requisitar_pelo_raspador(probe)("GET", URL, base_backoff=1e200)
 
     assert [c.args[0] for c in sleep_spy.call_args_list] == [300.0, 300.0]
 
@@ -591,19 +592,19 @@ def test_base_backoff_enorme_no_retry_de_rede_espera_o_teto(mocker):
     ok.status_code = 200
     mocker.patch.object(probe.session, "request", side_effect=[requests.ReadTimeout(), requests.ReadTimeout(), ok])
 
-    probe._request_with_retry("GET", URL, perfil="lento")
+    requisitar_pelo_raspador(probe)("GET", URL, perfil="lento")
 
     assert [c.args[0] for c in sleep_spy.call_args_list] == [7.0, 7.0]
 
 
 def test_request_unknown_profile_raises(probe_perfis):
     with pytest.raises(ValueError, match=r"Perfil HTTP desconhecido.*'inexistente'"):
-        probe_perfis._request_with_retry("GET", URL, perfil="inexistente")
+        requisitar_pelo_raspador(probe_perfis)("GET", URL, perfil="inexistente")
 
 
 def test_request_profile_on_scraper_without_profiles_raises(probe):
     with pytest.raises(ValueError, match="Perfil HTTP desconhecido"):
-        probe._request_with_retry("GET", URL, perfil="documento")
+        requisitar_pelo_raspador(probe)("GET", URL, perfil="documento")
 
 
 @responses.activate
@@ -611,7 +612,7 @@ def test_profile_timeout_reaches_session_request(probe_perfis, mocker):
     spy = mocker.spy(probe_perfis.session, "request")
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    probe_perfis._request_with_retry("GET", URL, perfil="documento")
+    requisitar_pelo_raspador(probe_perfis)("GET", URL, perfil="documento")
 
     assert spy.call_args.kwargs["timeout"] == 30
     assert "perfil" not in spy.call_args.kwargs
@@ -622,7 +623,7 @@ def test_no_profile_injects_default_timeout(probe_perfis, mocker):
     spy = mocker.spy(probe_perfis.session, "request")
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    probe_perfis._request_with_retry("GET", URL)
+    requisitar_pelo_raspador(probe_perfis)("GET", URL)
 
     assert spy.call_args.kwargs["timeout"] == 60.0
 
@@ -632,7 +633,7 @@ def test_explicit_timeout_beats_profile(probe_perfis, mocker):
     spy = mocker.spy(probe_perfis.session, "request")
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    probe_perfis._request_with_retry("GET", URL, perfil="documento", timeout=5)
+    requisitar_pelo_raspador(probe_perfis)("GET", URL, perfil="documento", timeout=5)
 
     assert spy.call_args.kwargs["timeout"] == 5
 
@@ -643,7 +644,7 @@ def test_explicit_max_retries_beats_profile(probe_perfis):
         responses.add(responses.GET, URL, status=503)
 
     with pytest.raises(RetryExhaustedError) as exc:
-        probe_perfis._request_with_retry("GET", URL, perfil="documento", max_retries=2)
+        requisitar_pelo_raspador(probe_perfis)("GET", URL, perfil="documento", max_retries=2)
 
     assert exc.value.attempts == 2
 
@@ -654,7 +655,7 @@ def test_profile_max_retries_used(probe_perfis):
         responses.add(responses.GET, URL, status=503)
 
     with pytest.raises(RetryExhaustedError) as exc:
-        probe_perfis._request_with_retry("GET", URL, perfil="documento")
+        requisitar_pelo_raspador(probe_perfis)("GET", URL, perfil="documento")
 
     assert exc.value.attempts == 4
 
@@ -667,7 +668,7 @@ def test_profile_retryable_statuses_drop_403(probe_perfis, mocker):
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
     with pytest.raises(requests.HTTPError):
-        probe_perfis._request_with_retry("GET", URL, perfil="documento")
+        requisitar_pelo_raspador(probe_perfis)("GET", URL, perfil="documento")
 
     assert len(responses.calls) == 1
     sleep_spy.assert_not_called()
@@ -692,7 +693,7 @@ def test_network_error_retried_when_enabled(mocker, exc_cls, perfil):
     ok.status_code = 200
     mocker.patch.object(probe.session, "request", side_effect=[exc_cls(), exc_cls(), ok])
 
-    resp = probe._request_with_retry("GET", URL, perfil="p")
+    resp = requisitar_pelo_raspador(probe)("GET", URL, perfil="p")
 
     assert resp is ok
     assert [c.args[0] for c in sleep_spy.call_args_list] == [2.0, 4.0]
@@ -718,7 +719,7 @@ def test_network_error_not_retried_when_disabled(mocker, exc_cls, perfil):
     request = mocker.patch.object(probe.session, "request", side_effect=exc_cls())
 
     with pytest.raises(exc_cls):
-        probe._request_with_retry("GET", URL, perfil="p" if perfil else None)
+        requisitar_pelo_raspador(probe)("GET", URL, perfil="p" if perfil else None)
 
     assert request.call_count == 1
     sleep_spy.assert_not_called()
@@ -746,7 +747,7 @@ def test_queda_no_meio_do_corpo_real_e_retentada(mocker):
     )
 
     with servidor_local(*atendimentos) as servidor:
-        resp = _P()._request_with_retry("GET", servidor.url, perfil="p", expect_json=True)
+        resp = requisitar_pelo_raspador(_P())("GET", servidor.url, perfil="p", expect_json=True)
 
     assert resp.json() == {}
     assert len(servidor.pedidos) == 2
@@ -775,7 +776,7 @@ def test_corpo_comprimido_corrompido_nao_e_retentado(mocker):
     with servidor_local(responder_com(resposta)) as servidor, pytest.raises(
         requests.exceptions.ContentDecodingError
     ) as erro:
-        _P()._request_with_retry("GET", servidor.url, perfil="p")
+        requisitar_pelo_raspador(_P())("GET", servidor.url, perfil="p")
 
     assert motivo_falha(erro.value) == "resposta_inesperada"
     assert len(servidor.pedidos) == 1
@@ -834,8 +835,8 @@ def test_corrida_do_keep_alive_real_e_repetida_na_hora(mocker):
     atendimentos = _responder_e_fechar_o_reaproveitamento, responder_com(_RESPOSTA_KEEP_ALIVE)
 
     with servidor_local(*atendimentos) as servidor:
-        probe._request_with_retry("GET", servidor.url, timeout=5)
-        resp = probe._request_with_retry("GET", servidor.url, timeout=5)
+        requisitar_pelo_raspador(probe)("GET", servidor.url, timeout=5)
+        resp = requisitar_pelo_raspador(probe)("GET", servidor.url, timeout=5)
 
     assert resp.json() == {}
     assert len(servidor.pedidos) == 3
@@ -846,7 +847,7 @@ def test_corrida_do_keep_alive_real_e_repetida_na_hora(mocker):
 def test_conexao_fechada_repetida_uma_vez_em_get_e_head(probe, mocker, metodo):
     request = mocker.patch.object(probe.session, "request", side_effect=[queda_do_keep_alive(), _ok()])
 
-    resp = probe._request_with_retry(metodo, URL)
+    resp = requisitar_pelo_raspador(probe)(metodo, URL)
 
     assert resp.status_code == 200
     assert request.call_count == 2
@@ -871,7 +872,7 @@ def test_queda_nao_repetida_sobe(probe, mocker, metodo, efeitos, chamadas):
     request = mocker.patch.object(probe.session, "request", side_effect=efeitos)
 
     with pytest.raises(requests.ConnectionError):
-        probe._request_with_retry(metodo, URL)
+        requisitar_pelo_raspador(probe)(metodo, URL)
 
     assert request.call_count == chamadas
     sleep_spy.assert_not_called()
@@ -889,7 +890,7 @@ def test_segunda_queda_seguida_segue_a_politica_com_retry_de_conexao(mocker):
     quedas = [queda_do_keep_alive() for _ in range(3)]
     request = mocker.patch.object(probe.session, "request", side_effect=[*quedas, _ok()])
 
-    resp = probe._request_with_retry("GET", URL, perfil="p")
+    resp = requisitar_pelo_raspador(probe)("GET", URL, perfil="p")
 
     assert resp.status_code == 200
     assert request.call_count == 4
@@ -901,7 +902,7 @@ def test_repeticao_nao_gasta_tentativa_da_politica_de_status(probe, mocker):
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
     request = mocker.patch.object(probe.session, "request", side_effect=[queda_do_keep_alive(), _ok(503), _ok()])
 
-    resp = probe._request_with_retry("GET", URL, max_retries=2)
+    resp = requisitar_pelo_raspador(probe)("GET", URL, max_retries=2)
 
     assert resp.status_code == 200
     assert request.call_count == 3
@@ -913,7 +914,7 @@ def test_network_retry_exhausted_reraises_original(probe_perfis, mocker):
     request = mocker.patch.object(probe_perfis.session, "request", side_effect=requests.ReadTimeout())
 
     with pytest.raises(requests.ReadTimeout):
-        probe_perfis._request_with_retry("GET", URL, perfil="documento")
+        requisitar_pelo_raspador(probe_perfis)("GET", URL, perfil="documento")
 
     assert request.call_count == 4
 
@@ -928,7 +929,7 @@ def test_network_and_status_share_max_retries(probe_perfis, mocker):
     )
 
     with pytest.raises(RetryExhaustedError) as exc:
-        probe_perfis._request_with_retry("GET", URL, perfil="documento")
+        requisitar_pelo_raspador(probe_perfis)("GET", URL, perfil="documento")
 
     assert exc.value.attempts == 4
     assert request.call_count == 4
@@ -949,7 +950,7 @@ def test_profile_base_backoff_used_for_status(mocker):
     responses.add(responses.GET, URL, status=503)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    _ProbeBackoff()._request_with_retry("GET", URL, perfil="lento")
+    requisitar_pelo_raspador(_ProbeBackoff())("GET", URL, perfil="lento")
 
     assert [c.args[0] for c in sleep_spy.call_args_list] == [3.0, 9.0]
 
@@ -960,7 +961,7 @@ def test_explicit_base_backoff_beats_profile(mocker):
     responses.add(responses.GET, URL, status=503)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    _ProbeBackoff()._request_with_retry("GET", URL, perfil="lento", base_backoff=5.0)
+    requisitar_pelo_raspador(_ProbeBackoff())("GET", URL, perfil="lento", base_backoff=5.0)
 
     sleep_spy.assert_called_once_with(5.0)
 
@@ -972,14 +973,14 @@ def test_network_backoff_is_exponential_in_profile_base(mocker):
     ok.status_code = 200
     mocker.patch.object(probe.session, "request", side_effect=[requests.ReadTimeout(), requests.ReadTimeout(), ok])
 
-    probe._request_with_retry("GET", URL, perfil="lento")
+    requisitar_pelo_raspador(probe)("GET", URL, perfil="lento")
 
     assert [c.args[0] for c in sleep_spy.call_args_list] == [3.0, 9.0]
 
 
 def test_politica_timeout_list_becomes_tuple():
     probe = _ProbeComPerfis(politica={"documento": {"timeout": [5, 30]}})
-    assert probe._perfis_http["documento"].timeout == (5, 30)
+    assert probe._perfis_http["documento"].timeout == (5, 30)  # noqa: SLF001 - política mesclada, sem API pública
 
 
 def test_politica_non_mapping_adjustment_raises():
@@ -993,7 +994,7 @@ def test_max_backoff_limita_o_retry_de_json_invalido(mocker):
     responses.add(responses.GET, URL, body="", status=200)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    _ProbeBackoff(politica={"lento": {"max_backoff": 1.5}})._request_with_retry(
+    requisitar_pelo_raspador(_ProbeBackoff(politica={"lento": {"max_backoff": 1.5}}))(
         "GET", URL, perfil="lento", expect_json=True
     )
 
@@ -1007,7 +1008,7 @@ def test_profile_base_backoff_used_for_invalid_json(mocker):
     responses.add(responses.GET, URL, body="", status=200)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    _ProbeBackoff()._request_with_retry("GET", URL, perfil="lento", expect_json=True)
+    requisitar_pelo_raspador(_ProbeBackoff())("GET", URL, perfil="lento", expect_json=True)
 
     assert [c.args[0] for c in sleep_spy.call_args_list] == [3.0, 9.0]
 
@@ -1023,7 +1024,7 @@ def test_expect_json_vem_do_perfil(mocker):
     responses.add(responses.GET, URL, body="", status=200)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    resp = _ProbeJson()._request_with_retry("GET", URL, perfil="api")
+    resp = requisitar_pelo_raspador(_ProbeJson())("GET", URL, perfil="api")
 
     assert resp.json() == {"ok": True}
     sleep_spy.assert_called_once_with(2.0)
@@ -1033,7 +1034,7 @@ def test_expect_json_vem_do_perfil(mocker):
 def test_expect_json_da_chamada_vence_o_perfil():
     responses.add(responses.GET, URL, body="<html></html>", status=200)
 
-    resp = _ProbeJson()._request_with_retry("GET", URL, perfil="api", expect_json=False)
+    resp = requisitar_pelo_raspador(_ProbeJson())("GET", URL, perfil="api", expect_json=False)
 
     assert resp.text == "<html></html>"
     assert DEFAULT_POLICY.expect_json is False
@@ -1045,7 +1046,7 @@ def test_http_400_levanta_http_error_sem_nova_tentativa(probe):
     responses.add(responses.GET, URL, status=400)
 
     with pytest.raises(requests.HTTPError):
-        probe._request_with_retry("GET", URL)
+        requisitar_pelo_raspador(probe)("GET", URL)
     assert len(responses.calls) == 1
 
 
@@ -1069,12 +1070,12 @@ def test_headers_do_perfil_vao_em_toda_tentativa_e_os_da_chamada_vencem(mocker):
     for _ in range(4):
         responses.add(responses.GET, URL, status=200)
 
-    probe._request_with_retry("GET", URL, perfil="documento")
-    probe._request_with_retry(
+    requisitar_pelo_raspador(probe)("GET", URL, perfil="documento")
+    requisitar_pelo_raspador(probe)(
         "GET", URL, perfil="documento", headers={"accept": "application/json", "Referer": "https://example.test/"},
     )
-    probe._request_with_retry("GET", URL, perfil="documento", headers={"Accept": None})
-    probe._request_with_retry("GET", URL, perfil="listagem")
+    requisitar_pelo_raspador(probe)("GET", URL, perfil="documento", headers={"Accept": None})
+    requisitar_pelo_raspador(probe)("GET", URL, perfil="listagem")
 
     primeira, nova_tentativa, da_chamada, sem_accept, sem_perfil = (c.request.headers for c in responses.calls)
     assert primeira["User-Agent"] == nova_tentativa["User-Agent"] == "Navegador/1.0"

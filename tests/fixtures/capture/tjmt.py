@@ -28,7 +28,7 @@ def _minify(raw: bytes) -> bytes:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def _capture(
+def _capture(  # noqa: PLR0913 - um parâmetro por filtro do portal
     session: requests.Session,
     dest,
     pesquisa: str,

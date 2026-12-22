@@ -49,5 +49,6 @@ def test_cjsg_ementa_handles_two_uuids_independently():
     doc_1 = jus.scraper("tjto").cjsg_ementa(_UUID_1)
     doc_2 = jus.scraper("tjto").cjsg_ementa(_UUID_2)
 
-    assert isinstance(doc_1, dict) and isinstance(doc_2, dict)
+    assert isinstance(doc_1, dict)
+    assert isinstance(doc_2, dict)
     assert len(responses.calls) == 2

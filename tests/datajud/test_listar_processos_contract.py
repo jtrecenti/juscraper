@@ -54,8 +54,10 @@ def _add_page(alias: str, sample: str, **payload_kwargs) -> None:
 
 @responses.activate(registry=OrderedRegistry)
 def test_listar_processos_typical_multi_page(mocker):
-    """Two POSTs: page 1 with no ``search_after``; page 2 with the sort
-    cursor lifted from page 1's last hit."""
+    """Two POSTs: page 1 with no ``search_after``; page 2 with the sort cursor.
+
+    The cursor of page 2 is lifted from page 1's last hit.
+    """
     pausas = relogio_do_intervalo(mocker)
     sample_p1 = json.loads(
         load_sample("datajud", "listar_processos/results_normal_page_01.json")
@@ -91,9 +93,11 @@ def test_listar_processos_typical_multi_page(mocker):
 
 @responses.activate
 def test_listar_processos_single_page(mocker):
-    """Single page within the requested range — ``parse_datajud_api_response``
-    returns 1 hit and the loop terminates after page 1 because
-    ``current_page < end_page`` no longer holds."""
+    """Single page within the requested range.
+
+    ``parse_datajud_api_response`` returns 1 hit and the loop terminates after
+    page 1 because ``current_page < end_page`` no longer holds.
+    """
     mocker.patch("time.sleep")
     _add_page(
         "api_publica_tjsp",
@@ -136,8 +140,10 @@ def test_listar_processos_no_results(mocker):
 
 @responses.activate
 def test_listar_processos_filtro_cnj_alias_inferido(mocker):
-    """No ``tribunal=`` — alias is inferred from CNJ digits 13:16
-    (id_justica + id_tribunal). Path unique to DataJud."""
+    """No ``tribunal=``: alias is inferred from CNJ digits 13:16.
+
+    The digits are id_justica + id_tribunal. Path unique to DataJud.
+    """
     mocker.patch("time.sleep")
     _add_page(
         "api_publica_tjsp",
@@ -160,8 +166,11 @@ def test_listar_processos_filtro_cnj_alias_inferido(mocker):
 
 @responses.activate
 def test_listar_processos_filtro_tribunal_explicito_size_custom(mocker):
-    """``tamanho_pagina=10`` lands in the body as ``size: 10`` (minimum
-    permitted by the schema, aligned with the API doc's recommendation)."""
+    """``tamanho_pagina=10`` lands in the body as ``size: 10``.
+
+    It is the minimum permitted by the schema, aligned with the API doc's
+    recommendation.
+    """
     mocker.patch("time.sleep")
     _add_page(
         "api_publica_tjsp",
@@ -179,9 +188,11 @@ def test_listar_processos_filtro_tribunal_explicito_size_custom(mocker):
 
 @responses.activate
 def test_listar_processos_mostrar_movs_true(mocker):
-    """``mostrar_movs=True`` flips ``_source`` from ``{excludes: [...]}`` to
-    ``True`` — DataJud-specific behaviour the matcher must catch — and the
-    movements reach the DataFrame."""
+    """``mostrar_movs=True`` flips ``_source`` from ``{excludes: [...]}`` to ``True``.
+
+    That is DataJud-specific behaviour the matcher must catch — and the
+    movements reach the DataFrame.
+    """
     mocker.patch("time.sleep")
     sample = "listar_processos/single_page_com_movs.json"
     _add_page("api_publica_tjsp", sample, mostrar_movs=True, tamanho_pagina=5000)

@@ -12,7 +12,7 @@ from bs4 import BeautifulSoup
 
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import BotChallengeBlockedError
-from juscraper.courts.tjpr.download import VISUALIZAR_URL
+from juscraper.courts.tjpr.download import VISUALIZAR_URL, buscador_de_ementa
 from juscraper.courts.tjpr.exceptions import EmentaPendenteWarning
 from juscraper.courts.tjpr.parse import EMENTA_PENDENTE, _ementa_pendente, cjsg_parse
 from tests._helpers import load_sample
@@ -157,7 +157,7 @@ def test_cjsg_parse_fetches_full_ementa_with_injected_request(mocker, criterio, 
     result = cjsg_parse(
         [PAGINA_COM_BORDAS],
         criterio=criterio,
-        request_fn=request_fn,
+        buscar_ementa=buscador_de_ementa(request_fn),
     )
 
     assert result.loc[0, "ementa"] == "Ementa curta sem expansão."
@@ -197,7 +197,7 @@ def test_cjsg_parse_recusa_resposta_que_nao_e_a_ementa(mocker, corpo):
     result = cjsg_parse(
         [PAGINA_COM_BORDAS],
         criterio="dano moral",
-        request_fn=request_fn,
+        buscar_ementa=buscador_de_ementa(request_fn),
     )
 
     assert result["ementa"].loc[1].startswith(f"{TRUNCATED_WITH_ID}\n[Erro ao buscar ementa completa: ")
@@ -212,7 +212,7 @@ def test_cjsg_parse_keeps_truncated_ementa_after_row_request_error(mocker):
     result = cjsg_parse(
         [PAGINA_COM_BORDAS],
         criterio="dano moral",
-        request_fn=request_fn,
+        buscar_ementa=buscador_de_ementa(request_fn),
     )
 
     assert result.loc[1, "ementa"] == (
@@ -232,7 +232,7 @@ def test_cjsg_parse_erro_do_raspador_na_ementa_completa_fica_na_linha(mocker):
     result = cjsg_parse(
         [PAGINA_COM_BORDAS],
         criterio="dano moral",
-        request_fn=request_fn,
+        buscar_ementa=buscador_de_ementa(request_fn),
     )
 
     assert result.loc[1, "ementa"] == f"{TRUNCATED_WITH_ID}\n[Erro ao buscar ementa completa: contrato inválido]"
@@ -252,7 +252,7 @@ def test_cjsg_parse_falha_que_nao_e_da_linha_sobe(mocker, erro):
         cjsg_parse(
             [PAGINA_COM_BORDAS],
             criterio="dano moral",
-            request_fn=request_fn,
+            buscar_ementa=buscador_de_ementa(request_fn),
         )
 
 

@@ -33,7 +33,8 @@ def test_cpopg_lookup_returns_real_data() -> None:
     assert row["id_cnj"] == CNJ
     assert row["processo"] == PROCESSO
     assert row["classe"]  # truthy
-    assert isinstance(row["movimentacoes"], list) and row["movimentacoes"]
+    assert isinstance(row["movimentacoes"], list)
+    assert row["movimentacoes"]
 
 
 @pytest.mark.integration
@@ -60,9 +61,8 @@ def test_cpopg_returns_all_movs_pages() -> None:
     # into "petiÃ§Ã£o". Without this, the count/pagination checks above pass
     # even when every paginated row is mojibaked.
     descricoes = " ".join(m["descricao"] for m in movs)
-    assert "Ã§" not in descricoes and "Ã£" not in descricoes, (
-        "mojibake nas movs paginadas — fragmento UTF-8 decodificado como latin-1"
-    )
+    assert "Ã§" not in descricoes, "mojibake nas movs paginadas — fragmento UTF-8 decodificado como latin-1"
+    assert "Ã£" not in descricoes, "mojibake nas movs paginadas — fragmento UTF-8 decodificado como latin-1"
 
 
 @pytest.mark.integration

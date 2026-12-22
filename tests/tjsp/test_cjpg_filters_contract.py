@@ -4,6 +4,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.utils.cnj import clean_cnj
 from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
 
@@ -24,7 +25,6 @@ _DATA_FIM = "31/03/2024"
 def test_cjpg_all_filters_land_in_query_params(tmp_path, mocker):
     mocker.patch("time.sleep")
     # ``clean_cnj`` strips punctuation from id_processo — mirror that here.
-    from juscraper.utils.cnj import clean_cnj
     id_processo_clean = clean_cnj(_ID_PROCESSO)
     expected = make_tjsp_cjpg_params(
         pesquisa="dano moral",
@@ -60,7 +60,7 @@ def test_cjpg_all_filters_land_in_query_params(tmp_path, mocker):
 
 
 def test_cjpg_rejects_cjsg_fields(tmp_path):
-    """cjpg ainda nao aceita ementa/comarca/orgao_julgador/baixar_sg.
+    """O cjpg ainda nao aceita ementa/comarca/orgao_julgador/baixar_sg.
 
     Refs #232: ``classe``/``assunto``/``vara`` agora **sao** aceitos (singular
     canonico). Os plurais (``classes``/``assuntos``/``varas``) sairam na 0.7.0

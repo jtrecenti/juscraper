@@ -1,4 +1,6 @@
-"""Garante que o payload Elasticsearch enviado por listar_processos sempre
+"""O payload de listar_processos leva `numeroProcesso` só com dígitos.
+
+Garante que o payload Elasticsearch enviado por listar_processos sempre
 carrega `numeroProcesso` apenas com dígitos, em todos os caminhos de entrada
 (refs #60).
 
@@ -23,7 +25,7 @@ CNJ_LIMPO_TJAC = "00033258820148010001"
 def captured_payloads(monkeypatch):
     payloads = []
 
-    def fake_call(*, scraper, alias, query_payload):
+    def fake_call(*, scraper, alias, query_payload):  # noqa: ARG001 - imita a assinatura keyword-only de call_datajud_api
         payloads.append(query_payload)
         return {"hits": {"total": {"value": 0, "relation": "eq"}, "hits": []}}
 
@@ -80,9 +82,11 @@ class TestNumeroProcessoLimpoNoPayload:
 
 
 class TestBuildPayloadFiltrosFlexiveis:
-    """Testes granulares de ``build_listar_processos_payload`` para os
-    filtros novos da issue #49. Independem do client — chamam o builder
-    direto e inspecionam o payload Elasticsearch resultante."""
+    """Testes granulares de ``build_listar_processos_payload`` para os filtros da issue #49.
+
+    Independem do client — chamam o builder direto e inspecionam o payload
+    Elasticsearch resultante.
+    """
 
     def test_data_ajuizamento_dual_format_completo(self):
         payload = _build_payload(
@@ -208,7 +212,8 @@ class TestBuildPayloadFiltrosFlexiveis:
         )
         must = payload["query"]["bool"]["must"]
         assert len(must) == 6
-        assert "terms" in must[0] and "numeroProcesso" in must[0]["terms"]
+        assert "terms" in must[0]
+        assert "numeroProcesso" in must[0]["terms"]
         assert "bool" in must[1]  # range bool.should para datas
         assert must[2] == {"match": {"classe.codigo": "436"}}
         assert must[3] == {"terms": {"assuntos.codigo": ["1127"]}}

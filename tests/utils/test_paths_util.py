@@ -7,7 +7,7 @@ from juscraper.utils import safe_path_component
 
 
 @pytest.mark.parametrize(
-    "value, expected",
+    ("value", "expected"),
     [
         ("12345", "12345"),
         ("1H0ABC0000", "1H0ABC0000"),
@@ -37,7 +37,7 @@ def test_aceita_identificadores_validos(value, expected):
     ],
 )
 def test_rejeita_traversal_e_separadores(value):
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="inválido para uso em path"):
         safe_path_component(value)
 
 

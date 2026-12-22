@@ -11,7 +11,7 @@ import requests
 import responses
 
 from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError
-from juscraper.core.http import HTTPScraper
+from juscraper.core.http import HTTPScraper, requisitar_pelo_raspador
 from juscraper.core.waf import WAF_COOKIE, WafDoPortal, eh_desafio_waf, obter_waf_token, requisitar_com_renovacao
 
 URL = "https://example.test/api"
@@ -24,7 +24,7 @@ DESAFIO_LONGO = (
 def _resposta(status: int, corpo: bytes = b"", headers: dict | None = None) -> requests.Response:
     resp = requests.Response()
     resp.status_code = status
-    resp._content = corpo  # pylint: disable=protected-access
+    resp._content = corpo  # noqa: SLF001 - resposta montada à mão  # pylint: disable=protected-access
     resp.headers.update(headers or {})
     return resp
 
@@ -100,7 +100,7 @@ def _buscar(probe: _Probe, on_response=None, renovar=None) -> requests.Response:
     # ``expect_json=True`` prova que o desafio sai antes da conferencia do corpo,
     # que repetiria o 202 de HTML sem cookie novo.
     return requisitar_com_renovacao(
-        probe._request_with_retry,
+        requisitar_pelo_raspador(probe),
         "GET",
         URL,
         WafDoPortal(renovar or probe.renovar, "TJX"),

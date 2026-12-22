@@ -1,5 +1,5 @@
 """Filter-propagation contract for TJES cjsg/cjpg."""
-from datetime import date
+from datetime import datetime
 
 import pandas as pd
 import pytest
@@ -53,7 +53,7 @@ def test_cjsg_all_supported_filters_land_in_query_params(mocker):
 
 @responses.activate
 def test_cjpg_all_supported_filters_land_in_query_params(mocker):
-    """cjpg uses the same filter mapping as cjsg, fixed to core pje1g."""
+    """The cjpg search uses the same filter mapping as cjsg, fixed to core pje1g."""
     mocker.patch("time.sleep")
     _add_page(
         "obrigacao de fazer",
@@ -215,7 +215,7 @@ def test_cjsg_ordenacao_de_outro_core_falha_antes_da_rede():
 def test_cjpg_so_data_inicio_autopreenche_fim_com_hoje(mocker):
     """Só ``data_julgamento_inicio`` → backend recebe ``dataFim=hoje`` em ISO."""
     mocker.patch("time.sleep")
-    hoje_iso = date.today().strftime("%Y-%m-%d")
+    hoje_iso = datetime.now().astimezone().strftime("%Y-%m-%d")  # o "hoje" local, como em utils/params.py
     _add_page(
         "dano moral",
         1,

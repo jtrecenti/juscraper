@@ -30,9 +30,8 @@ faceta não entra em lista nenhuma (40 das 254.605 decisões de 01/01/1970 nas
 duas origens em 18/12/2026) e sai num ``UserWarning`` ao fim da coleta
 (``ForaDasListas``); a decisão sem relator, órgão ou classe não é contada pela
 faceta nem alcançada pelo filtro, e a contagem do dia para no teto, sem medir
-quantas são. O dia 01/01/1970 tem cerca de 4.800 páginas de 25 decisões no
-Tribunal de Justiça e 10.300 nas duas origens; o BFF aceitou ``size=100`` em
-18/12/2026.
+quantas são. O dia 01/01/1970 tem cerca de 1.200 páginas de 100 decisões no
+Tribunal de Justiça e 2.600 nas duas origens.
 """
 from __future__ import annotations
 

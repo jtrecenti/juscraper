@@ -1,20 +1,16 @@
-"""Barra complexidade acima do teto em src/: ciclomática absoluta, cognitiva por catraca.
+"""Barra complexidade acima do teto em src/, na ciclomática e na cognitiva, sem lista de exceções.
 
 Teto 15 nas duas métricas, que se complementam: o lizard (CCN) conta caminhos e pega código plano com muitos ramos; o
-complexipy (cognitiva) pesa o aninhamento e pega o código aninhado com poucos ramos. A ciclomática é absoluta e não
-tem lista de exceções (passa-se ao lizard uma lista branca vazia, e ``#lizard forgive`` reprova). A cognitiva é por
-catraca (``--diff <base> --ratchet --no-ignore``): a função nova acima de 15 e a que passa de 15 ao mudar reprovam, e a
-dívida anterior pode ficar igual ou melhorar. Diagnóstico: ``uv run lizard src`` e ``uv run complexipy -i -s desc src``.
+complexipy (cognitiva) pesa o aninhamento e pega o código aninhado com poucos ramos. As duas são absolutas: toda função
+de src/ acima de 15 reprova, nova ou antiga. Não há dispensa: passa-se ao lizard uma lista branca vazia, e
+``#lizard forgive`` reprova; o complexipy roda com ``--no-ignore``, e ``# noqa: complexipy`` não vale. Diagnóstico:
+``uv run lizard src`` e ``uv run complexipy -i -s desc src``.
 
-O que o gate não distingue: renomear ou mover função acima de 15 conta como função nova (traga-a para até 15 no mesmo
-PR); funções de mesmo nome no mesmo arquivo se confundem no diff (o getter e o setter de uma property, como
-``BaseScraper::download_path``, cuja linha ``REGRESSED ... 0 → 6`` não indica piora); o que está fora de função (nível
-do módulo, corpo de classe, ``lambda`` de módulo) não é medido. A base é o ancestral comum de ``HEAD`` e da referência,
-e arquivo de ``src/`` fora do Git fica fora da medição. As versões do lizard e do complexipy são fixas no extra ``dev``
-e no hook (``tests/complexity_gate`` reprova se divergirem).
+O que o gate não mede: o que está fora de função (nível do módulo, corpo de classe, ``lambda`` de módulo) e arquivo de
+``src/`` fora do Git (rascunho local). As versões do lizard e do complexipy são fixas no extra ``dev`` e no hook
+(``tests/ci_workflows`` reprova se divergirem do ``uv.lock``).
 """
 
-import argparse
 import io
 import os
 import re
@@ -26,7 +22,6 @@ from pathlib import Path
 
 TETO = 15
 ALVO = "src"
-CORES_ANSI = re.compile(r"\x1b\[[0-9;]*m")
 # O Lizard aceita dispensa no fonte (#lizard forgives, forgive global) e não
 # tem opção que a desligue; o gate reprova a diretiva antes de medir.
 DISPENSA_LIZARD = re.compile(r"#\s*lizard\s*forgive", re.IGNORECASE)
@@ -36,12 +31,14 @@ def executar_ferramenta(raiz: Path, comando: list[str]) -> subprocess.CompletedP
     """Roda o Lizard ou o Complexipy em UTF-8, também no Windows.
 
     No Windows, a saída para um pipe usa a página de código (cp1252), que não
-    tem o ✅ nem a seta do diff do Complexipy, e a ferramenta cai com
-    ``UnicodeEncodeError``.
+    tem os emojis (❌) nem a moldura do Complexipy, e a ferramenta cai com
+    ``UnicodeEncodeError``. A largura fixa impede o Complexipy de quebrar o
+    caminho e o ``FAILED`` em linhas próprias quando o terminal exporta
+    ``COLUMNS`` estreito, o que trocaria o arquivo e a função na mensagem.
     """
     return subprocess.run(
         comando, cwd=raiz, check=False, capture_output=True, encoding="utf-8",
-        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        env={**os.environ, "PYTHONIOENCODING": "utf-8", "COLUMNS": "1000"},
     )
 
 
@@ -98,46 +95,50 @@ def conferir_ciclomatica(raiz: Path, excluidos: list[str]) -> list[str]:
     return avisos or [resultado.stdout.strip() or resultado.stderr.strip()]
 
 
-def conferir_cognitiva(raiz: Path, base: str, excluidos: list[str]) -> list[str]:
-    """Função nova acima do teto falha; a que já está acima não pode piorar."""
+def falhas_da_cognitiva(saida: str) -> list[str]:
+    """As funções reprovadas na saída do Complexipy com ``--failed``, como ``arquivo::função nota``."""
+    falhas = []
+    arquivo = ""
+    for linha in saida.splitlines():
+        if linha.strip().endswith(".py"):
+            arquivo = linha.strip()
+        elif "FAILED" in linha:
+            funcao, nota = linha.split()[:2]
+            falhas.append(f"{arquivo}::{funcao} {nota}")
+    return falhas
+
+
+def conferir_cognitiva(raiz: Path, excluidos: list[str]) -> list[str]:
+    """Nenhuma função de src/ passa do teto, sem dispensa por comentário."""
     exclusoes = [argumento for caminho in excluidos for argumento in ("-e", caminho)]
     comando = [
-        executavel_complexipy(), ALVO, "-mx", str(TETO), "--diff", base, "--ratchet", "--no-ignore", *exclusoes,
+        executavel_complexipy(), ALVO, "-mx", str(TETO), "--no-ignore", "--failed", "-C", "no", *exclusoes,
     ]
     resultado = executar_ferramenta(raiz, comando)
     if resultado.returncode == 0:
         return []
-    # Sem --quiet, que esconderia o que falhou, o Complexipy imprime a nota de
-    # todas as funções antes do diff, e só o diff interessa a quem lê o erro.
-    saida = CORES_ANSI.sub("", resultado.stdout + resultado.stderr)
-    inicio = saida.find("Complexity diff")
-    return [saida[inicio:].strip() if inicio >= 0 else saida.strip()]
+    # Sem --quiet, que esconderia o que falhou. Se a saída mudar de forma e
+    # nenhuma função for reconhecida, ela vai inteira.
+    return falhas_da_cognitiva(resultado.stdout) or [(resultado.stdout + resultado.stderr).strip()]
 
 
-def conferir(raiz: Path, referencia: str) -> list[str]:
-    """Roda os dois controles contra o ancestral comum de HEAD e da referência."""
-    # Num ramo atrás da main, comparar com a ponta dela atribuiria ao ramo, como
-    # piora, as melhorias que a main ganhou depois de o ramo sair.
-    base = executar_git(raiz, "merge-base", "HEAD", referencia)
+def conferir(raiz: Path) -> list[str]:
+    """Roda a conferência das dispensas e os dois controles nos arquivos rastreados de src/."""
     excluidos = nao_rastreados(raiz)
-    return conferir_dispensas(raiz) + conferir_ciclomatica(raiz, excluidos) + conferir_cognitiva(raiz, base, excluidos)
+    return conferir_dispensas(raiz) + conferir_ciclomatica(raiz, excluidos) + conferir_cognitiva(raiz, excluidos)
 
 
 def main() -> int:
     """Executa o mesmo controle no pre-commit e no CI."""
-    # A mensagem repete a saída das ferramentas (✅, seta), que a página de código do Windows não tem.
+    # A mensagem pode repetir a saída das ferramentas (❌, moldura), que a página de código do Windows não tem.
     for saida in (sys.stdout, sys.stderr):
         if isinstance(saida, io.TextIOWrapper):
             saida.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base-ref", default="origin/main", help="Base do PR disponível no Git local.")
-    argumentos = parser.parse_args()
     raiz = Path(__file__).resolve().parents[1]
     try:
-        erros = conferir(raiz, argumentos.base_ref)
+        erros = conferir(raiz)
     except subprocess.CalledProcessError as erro:
-        sys.stderr.write(f"Falha ao consultar a base Git: {erro.stderr.decode().strip()}\n")
-        sys.stderr.write("Atualize a referência com git fetch ou informe --base-ref.\n")
+        sys.stderr.write(f"Falha ao listar os arquivos de {ALVO}/ no Git: {erro.stderr.decode().strip()}\n")
         return 1
     except FileNotFoundError as erro:
         sys.stderr.write(f"Gate de complexidade sem ferramenta: {erro}\n")
@@ -145,10 +146,7 @@ def main() -> int:
     if erros:
         sys.stderr.write(f"Complexidade acima de {TETO}:\n" + "\n".join(erros) + "\n")
         return 1
-    sys.stdout.write(
-        f"Complexidade dentro da régua: ciclomática até {TETO} em {ALVO}/ e nenhuma função nova "
-        f"ou piorada acima de {TETO} na cognitiva.\n"
-    )
+    sys.stdout.write(f"Complexidade dentro da régua: ciclomática e cognitiva até {TETO} em {ALVO}/.\n")
     return 0
 
 

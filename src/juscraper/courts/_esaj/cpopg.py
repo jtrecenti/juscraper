@@ -24,7 +24,7 @@ import functools
 import shutil
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import Any, Literal
 
 import pandas as pd
 
@@ -34,6 +34,7 @@ from ...utils.pagination.retomada import (
     Retomada,
     baixar_com_retomada,
     e_pasta_de_retomada,
+    recusar_diretorio_com_retomada,
     tabela_da_retomada,
     tabelas_da_retomada,
 )
@@ -107,14 +108,7 @@ def _pdf_no_destino(arquivo: str, documento: str, origem: str, destino: str | Pa
 
 
 class EsajCpopgScraper(EsajSearchScraper):
-    """Base eSAJ com o ``cpopg``: processos de primeiro grau pelo número CNJ.
-
-    ``INPUT_CPOPG`` é o schema de :meth:`cpopg`; o TJSP o troca pelo dele,
-    com ``method``, e sobrescreve :meth:`cpopg` e :meth:`cpopg_download`
-    para recebê-lo.
-    """
-
-    INPUT_CPOPG: ClassVar[type[InputCPOPGEsaj]] = InputCPOPGEsaj
+    """Base eSAJ com o ``cpopg``: processos de primeiro grau pelo número CNJ."""
 
     def _rotulo(self, metodo: str) -> str:
         """``"<Classe>.<metodo>"``, o começo dos avisos de falha."""
@@ -210,11 +204,11 @@ class EsajCpopgScraper(EsajSearchScraper):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjac = jus.scraper("tjac")
+            >>> tjac = jus.scraper("tjac")  # ou outro tribunal eSAJ, como o TJSP
             >>> tabelas = tjac.cpopg("0000000-00.0000.8.01.0001")
             >>> partes = tabelas["partes"]
         """
-        return self._cpopg(self.INPUT_CPOPG.model_validate({
+        return self._cpopg(InputCPOPGEsaj.model_validate({
             "id_cnj": id_cnj, "baixar_movimentacoes": baixar_movimentacoes,
             "download_pecas": download_pecas, "diretorio": diretorio, "retomada": retomada,
         }))
@@ -259,6 +253,7 @@ class EsajCpopgScraper(EsajSearchScraper):
         Args:
             id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
             diretorio: Pasta desta chamada, no lugar de :attr:`download_path`.
+                Com ``retomada``, só junto de ``download_pecas=True``.
             baixar_movimentacoes: Como no :meth:`cpopg`. Com ``True``, baixa de
                 novo o processo que a pasta guarda sem as movimentações.
             download_pecas: Com ``True``, grava também o PDF de cada documento
@@ -283,6 +278,8 @@ class EsajCpopgScraper(EsajSearchScraper):
                 ``baixar_movimentacoes=False``, antes de qualquer pedido.
             TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
                 tabela inteira, um dicionário ou ``bytes``.
+            ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos sem
+                ``download_pecas=True``, antes de qualquer pedido.
         """
         return self._cpopg_download(InputCPOPGDownloadEsaj.model_validate({
             "id_cnj": id_cnj, "baixar_movimentacoes": baixar_movimentacoes,
@@ -292,6 +289,9 @@ class EsajCpopgScraper(EsajSearchScraper):
     def _cpopg_download(self, inp: InputCPOPGDownloadEsaj, diretorio: str | Path | None) -> dict[str, str] | str:
         """O :meth:`cpopg_download` com a entrada já validada."""
         if inp.retomada is not None:
+            if not inp.download_pecas:
+                # Sem as peças, ``diretorio`` guardaria só a pasta temporária de cada processo.
+                recusar_diretorio_com_retomada(diretorio, inp.retomada)
             base = str(diretorio or self.download_path)
             pasta = self._cpopg_na_retomada(inp, base, diretorio)
             # Da tabela, e não do índice (:func:`motivos_da_pasta`): o índice traz também o motivo da

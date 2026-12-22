@@ -10,11 +10,11 @@ A API pública do TJSP diverge da dos cinco eSAJ-puros:
 - ``cjsg`` e ``cjpg`` buscam também no eproc (``fonte``): os schemas públicos
   juntam os do eSAJ e os do eproc (:mod:`juscraper.courts.tjsp.eproc.schemas`),
   e o filtro que só o eSAJ entende é recusado quando a busca vai ao eproc.
-- ``cpopg`` / ``cposg``: consulta processual com ``method="html"``, o
-  único aceito (o ``"api"`` foi removido). O ``cpopg`` usa os schemas da
-  família (:class:`~juscraper.courts._esaj.schemas.InputCPOPGEsaj`), mais
-  ``method``. ``id_cnj`` aceita qualquer coleção e não confere os itens: o
-  CNJ inválido vira linha ``entrada_invalida``.
+- ``cpopg`` / ``cposg``: consulta processual pelas páginas do eSAJ. O
+  ``cpopg`` usa os schemas da família
+  (:class:`~juscraper.courts._esaj.schemas.InputCPOPGEsaj`); o ``cposg``, os
+  filtros ``id_cnj`` e ``retomada`` dela. ``id_cnj`` aceita qualquer coleção e
+  não confere os itens: o CNJ inválido vira linha ``entrada_invalida``.
 
 ``cjsg`` e ``cjpg`` reforçam um limite de 120 caracteres em ``pesquisa``, no
 validador de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``.
@@ -31,8 +31,6 @@ from .._esaj.schemas import (
     ConsultaPorCnjEsaj,
     InputCJPGEsaj,
     InputCJSGEsajBase,
-    InputCPOPGDownloadEsaj,
-    InputCPOPGEsaj,
     OutputBaixarAcordaosBase,
     OutputBaixarSentencasEsaj,
     OutputCJPGEsaj,
@@ -176,39 +174,11 @@ class OutputBaixarSentencasTJSP(OutputBaixarSentencasEsaj, OutputCJPGTJSP):
     """Colunas de :meth:`TJSPScraper.baixar_sentencas`."""
 
 
-#: Mensagem de ``method="api"``, recusado pelos schemas do ``cpopg``/``cposg`` e por :meth:`TJSPScraper.set_method`.
-METHOD_API_REMOVIDO = (
-    "method='api' foi removido: a API do TJSP (api.tjsp.jus.br) deixou de devolver "
-    "processos, inclusive os que existem. Use method='html', o default."
-)
-
-
-class _MethodHtml(BaseModel):
-    """Filtro ``method`` do ``cpopg``, do ``cposg`` e dos ``_download`` deles no TJSP: só ``"html"``, o padrão."""
-
-    method: Literal["html"] = "html"
-
-    @field_validator("method", mode="before")
-    @classmethod
-    def _method_api_removido(cls, valor: object) -> object:
-        if valor == "api":
-            raise ValueError(METHOD_API_REMOVIDO)
-        return valor
-
-
-class InputCPOPGDownloadTJSP(InputCPOPGDownloadEsaj, _MethodHtml):
-    """Filtros de :meth:`TJSPScraper.cpopg_download`: os do eSAJ, mais ``method``."""
-
-
-class InputCPOPGTJSP(InputCPOPGEsaj, InputCPOPGDownloadTJSP):  # pylint: disable=too-many-ancestors - regras por mixins
-    """Filtros de :meth:`TJSPScraper.cpopg`: os do eSAJ, mais ``method``."""
-
-
 class OutputCPOPGTJSP(OutputCPOPGEsaj):
     """Colunas de :meth:`TJSPScraper.cpopg`, as do eSAJ."""
 
 
-class InputCPOSGTJSP(ConsultaPorCnjEsaj, _MethodHtml):
+class InputCPOSGTJSP(ConsultaPorCnjEsaj):
     """Filtros de :meth:`TJSPScraper.cposg` e :meth:`TJSPScraper.cposg_download`."""
 
 

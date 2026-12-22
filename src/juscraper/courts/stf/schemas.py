@@ -17,7 +17,9 @@ from ...schemas import (
     TamanhoPagina,
 )
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
-from .download import MAX_TAMANHO_PAGINA
+
+MAX_TAMANHO_PAGINA = 250
+"""Acima disso a API responde 403 "Excedido o limite de 250 documentos por consulta"."""
 
 
 class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):

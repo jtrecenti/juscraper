@@ -49,7 +49,7 @@ def _sanear(resposta: dict) -> dict:
 def _capture(stf: STFScraper, endpoint: str, filename: str, payload: dict | None = None, **payload_kwargs) -> None:
     time.sleep(stf.sleep_time)
     payload = payload_esperado(**payload_kwargs) if payload is None else payload
-    resposta = _sanear(stf._buscar(payload))  # pylint: disable=protected-access
+    resposta = _sanear(stf._buscar(payload))  # noqa: SLF001 - a resposta crua da API, sem o parser  # pylint: disable=protected-access
     dest = samples_dir_for("stf", endpoint)
     dump(dest / filename, json.dumps(resposta, ensure_ascii=False, indent=1).encode("utf-8"))
     logger.info("[stf] wrote %s/%s", endpoint, filename)

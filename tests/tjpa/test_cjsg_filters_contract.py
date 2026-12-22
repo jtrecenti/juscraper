@@ -70,7 +70,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         "origem": ["turmas recursais dos juizados especiais"],
         "tipo": ["acórdão"],
         "page": 0,
-        "size": 25,
+        "size": 100,
         "sortBy": "datapublicacao",
         "sortOrder": "asc",
         "relator": "LUANA DE NAZARETH AMARAL HENRIQUES SANTALICES",
@@ -86,15 +86,15 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
 
 @responses.activate
 def test_cjsg_datas_aceitam_formato_brasileiro(mocker):
-    """Datas de julgamento e publicacao em ``DD/MM/YYYY`` chegam coercidas
-    em ISO ao BFF.
+    """Datas de julgamento e publicacao em ``DD/MM/YYYY`` chegam coercidas em ISO ao BFF.
 
     Cobre o caminho end-to-end de ``apply_input_pipeline_search`` lendo
     ``BACKEND_DATE_FORMAT='%Y-%m-%d'`` declarado em :class:`InputCJSGTJPA`
     e convertendo ambos os intervalos via ``coerce_brazilian_date``. Se o
     schema esquecer de declarar o ``BACKEND_DATE_FORMAT``, a data chega em
     ``DD/MM/YYYY`` ao ``build_cjsg_payload``, que nao a le como ISO, e o
-    teste falha (refs #182, #173, #167)."""
+    teste falha (refs #182, #173, #167).
+    """
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,

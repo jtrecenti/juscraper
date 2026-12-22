@@ -20,7 +20,7 @@ from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import WafChallengeError
 from juscraper.core.failures import notas_do_erro
-from tests._helpers import load_sample, urls_enviadas
+from tests._helpers import load_sample, load_sample_bytes, urls_enviadas
 from tests.pdpj._raspador import PROC, _mk_scraper
 
 COERCED_DOCUMENT_COLUMNS = [
@@ -118,6 +118,29 @@ def test_download_documents_a_partir_de_documentos_df():
     assert {"processo", "id_documento", "texto"} <= set(out.columns)
     assert len(out) == len(docs_df)
     assert all(out["texto"].str.startswith("texto do doc"))
+
+
+@responses.activate
+def test_download_documents_le_o_texto_da_api_em_utf8():
+    """O ``/texto`` do primeiro documento da lista (o termo de vista) sai decodificado em UTF-8 e limpo."""
+    _mock_documentos_endpoint()
+    s = _mk_scraper()
+    docs_df = s.documentos(PROC).head(1)
+    bruto = load_sample_bytes("pdpj", "documentos/texto_normal.txt")
+    responses.add(
+        responses.GET,
+        f"{BASE_URL}/processos/{PROC}/documentos/{docs_df.iloc[0]['id_documento']}/texto",
+        body=bruto,
+        status=200,
+        content_type="text/plain",
+    )
+
+    linha = s.download_documents(docs_df, with_text=True).iloc[0]
+
+    assert linha["_raw_texto"] == bruto.decode("utf-8")
+    assert linha["texto"].startswith("PODER JUDICIÁRIO")
+    assert "Autos n. 1002988-64.2019.4.01.4100" in linha["texto"]
+    assert pd.isna(linha["motivo_falha"])
 
 
 @responses.activate

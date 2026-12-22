@@ -116,9 +116,11 @@ _DECISOES_CASES = [
 )
 @responses.activate
 def test_cjsg_decisoes_envia_valor_do_portal(mocker, decisoes, sample, pesquisa, extras):
-    """``decisoes`` vai ao payload com o valor do seletor do portal, que o backend
-    compara com ``tipo_teor``; os samples confirmam que cada valor traz so o
-    tipo pedido."""
+    """O ``decisoes`` vai ao payload com o valor do seletor do portal.
+
+    O backend compara o valor com ``tipo_teor``; os samples confirmam que cada valor traz so o
+    tipo pedido.
+    """
     mocker.patch("time.sleep")
     raw = load_sample("tjrn", f"cjsg/{sample}")
     hits = json.loads(raw)["hits"]["hits"]
@@ -149,9 +151,12 @@ def test_cjsg_decisoes_envia_valor_do_portal(mocker, decisoes, sample, pesquisa,
 
 @pytest.mark.parametrize("valor", ["Monocraticas", "Colegiadas", "Sentencas", "Acordao"])
 def test_cjsg_decisoes_fora_do_portal_levanta_validation_error(valor):
-    """Os valores que a docstring indicava (``"Monocraticas"``, ``"Colegiadas"``,
+    """Valores de ``decisoes`` fora do portal levantam ``ValidationError``.
+
+    Os valores que a docstring indicava (``"Monocraticas"``, ``"Colegiadas"``,
     ``"Sentencas"``) nunca existiram no portal e davam 0 resultados sem aviso;
-    agora levantam ``ValidationError`` antes de qualquer requisicao."""
+    agora levantam ``ValidationError`` antes de qualquer requisicao.
+    """
     with pytest.raises(ValidationError, match="decisoes"):
         jus.scraper("tjrn").cjsg("dano moral", paginas=1, decisoes=valor)
 
@@ -167,9 +172,11 @@ def test_cjsg_id_em_vez_do_nome_levanta_validation_error(campo, valor):
 @pytest.mark.parametrize("jurisdicoes", ["TJ", "TR"])
 @responses.activate
 def test_cjsg_jurisdicoes_envia_valor_do_portal(mocker, jurisdicoes):
-    """``jurisdicoes`` vai ao payload com o valor do seletor do portal (``"TJ"``
-    ou ``"TR"``); os samples confirmam que cada valor traz so colegiados da
-    jurisdicao pedida."""
+    """O ``jurisdicoes`` vai ao payload com o valor do seletor do portal.
+
+    O valor e ``"TJ"`` ou ``"TR"``; os samples confirmam que cada valor traz so colegiados da
+    jurisdicao pedida.
+    """
     mocker.patch("time.sleep")
     raw = load_sample("tjrn", f"cjsg/jurisdicoes_{jurisdicoes.lower()}.json")
     responses.add(
@@ -193,10 +200,13 @@ def test_cjsg_jurisdicoes_envia_valor_do_portal(mocker, jurisdicoes):
 
 @pytest.mark.parametrize("valor", ["Tribunal de Justica", "Turmas Recursais", "tj", "Todas"])
 def test_cjsg_jurisdicoes_fora_do_portal_levanta_validation_error(valor):
-    """Os valores que a docstring indicava (``"Tribunal de Justica"``,
+    """Valores de ``jurisdicoes`` fora do portal levantam ``ValidationError``.
+
+    Os valores que a docstring indicava (``"Tribunal de Justica"``,
     ``"Turmas Recursais"``) nunca existiram no portal, que respondia 502/503
     ate esgotar as tentativas; agora levantam ``ValidationError`` antes de
-    qualquer requisicao."""
+    qualquer requisicao.
+    """
     with pytest.raises(ValidationError, match="jurisdicoes"):
         jus.scraper("tjrn").cjsg("dano moral", paginas=1, jurisdicoes=valor)
 
@@ -204,9 +214,12 @@ def test_cjsg_jurisdicoes_fora_do_portal_levanta_validation_error(valor):
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @pytest.mark.parametrize("jurisdicoes", ["TJ", "TR"])
 def test_cjsg_jurisdicoes_com_primeiro_grau_levanta_validation_error(jurisdicoes, metodo):
-    """``"TJ"`` e ``"TR"`` so cobrem o 2o grau: com ``grau="1"`` o portal
+    """As jurisdicoes ``"TJ"`` e ``"TR"`` com ``grau="1"`` levantam erro.
+
+    ``"TJ"`` e ``"TR"`` so cobrem o 2o grau: com ``grau="1"`` o portal
     devolvia 0 resultados sem erro; agora levantam ``ValidationError`` antes
-    de qualquer requisicao (``responses`` sem rota levantaria se houvesse)."""
+    de qualquer requisicao (``responses`` sem rota levantaria se houvesse).
+    """
     with responses.RequestsMock(), pytest.raises(ValidationError, match="2o grau"):
         getattr(jus.scraper("tjrn"), metodo)("", paginas=1, jurisdicoes=jurisdicoes, grau="1")
 
@@ -222,10 +235,13 @@ def test_cjsg_jurisdicoes_com_primeiro_grau_levanta_validation_error(jurisdicoes
     ],
 )
 def test_cjsg_decisoes_fora_do_seu_grau_levanta_validation_error(filtros, metodo):
-    """``"Sentença"`` so existe no 1o grau e ``"Acórdão"`` so no 2o: as
+    """Tipo de decisao fora do seu grau levanta ``ValidationError``.
+
+    ``"Sentença"`` so existe no 1o grau e ``"Acórdão"`` so no 2o: as
     combinacoes cruzadas devolviam 0 resultados sem erro; agora levantam
     ``ValidationError`` antes de qualquer requisicao (``responses`` sem rota
-    levantaria se houvesse)."""
+    levantaria se houvesse).
+    """
     with responses.RequestsMock(), pytest.raises(ValidationError, match="graus diferentes"):
         getattr(jus.scraper("tjrn"), metodo)("", paginas=1, **filtros)
 
@@ -233,18 +249,23 @@ def test_cjsg_decisoes_fora_do_seu_grau_levanta_validation_error(filtros, metodo
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @pytest.mark.parametrize("filtros", FILTROS_SEM_EMENTA)
 def test_cjsg_termo_na_ementa_sem_ementa_levanta_validation_error(filtros, metodo):
-    """So os acordaos tem ementa, onde ``pesquisa`` busca por padrao: com termo,
+    """Termo buscado na ementa de decisoes sem ementa levanta erro.
+
+    So os acordaos tem ementa, onde ``pesquisa`` busca por padrao: com termo,
     sentencas, decisoes de 1o grau e monocraticas de ``"TJ"``, ``"TR"`` ou do
     PJe devolviam 0 resultados sem erro; agora levantam ``ValidationError`` antes
-    de qualquer requisicao (``responses`` sem rota levantaria se houvesse)."""
+    de qualquer requisicao (``responses`` sem rota levantaria se houvesse).
+    """
     with responses.RequestsMock(), pytest.raises(ValidationError, match='buscar_em="inteiro_teor"'):
         getattr(jus.scraper("tjrn"), metodo)("dano moral", paginas=1, **filtros)
 
 
 @responses.activate
 def test_cjsg_sistema_envia_valor_do_portal(mocker):
-    """``sistema`` vai ao payload com o valor do seletor do portal; o sample
-    confirma que ``"SAJ"`` traz so processos do SAJ."""
+    """O ``sistema`` vai ao payload com o valor do seletor do portal.
+
+    O sample confirma que ``"SAJ"`` traz so processos do SAJ.
+    """
     mocker.patch("time.sleep")
     raw = load_sample("tjrn", "cjsg/sistema_saj.json")
     responses.add(
@@ -265,18 +286,23 @@ def test_cjsg_sistema_envia_valor_do_portal(mocker):
 
 @pytest.mark.parametrize("valor", ["pje", "Pje", "XYZ"])
 def test_cjsg_sistema_fora_do_portal_levanta_validation_error(valor):
-    """O backend diferencia maiusculas: ``"pje"`` ou outro valor fora do
+    """Valores de ``sistema`` fora do portal levantam ``ValidationError``.
+
+    O backend diferencia maiusculas: ``"pje"`` ou outro valor fora do
     seletor dava 0 resultados sem aviso; agora levanta ``ValidationError``
-    antes de qualquer requisicao."""
+    antes de qualquer requisicao.
+    """
     with pytest.raises(ValidationError, match="sistema"):
         jus.scraper("tjrn").cjsg("dano moral", paginas=1, sistema=valor)
 
 
 @responses.activate
 def test_cjsg_grau_envia_valor_do_portal(mocker):
-    """``grau`` vai ao payload com o valor dos radios do portal; o sample
-    confirma que ``"1"`` traz so decisoes de 1o grau. Vai sem termo, por
-    periodo, porque decisoes de 1o grau nao tem ementa."""
+    """O ``grau`` vai ao payload com o valor dos radios do portal.
+
+    O sample confirma que ``"1"`` traz so decisoes de 1o grau. Vai sem termo, por
+    periodo, porque decisoes de 1o grau nao tem ementa.
+    """
     mocker.patch("time.sleep")
     raw = load_sample("tjrn", "cjsg/grau_1.json")
     hits = json.loads(raw)["hits"]["hits"]
@@ -308,9 +334,12 @@ def test_cjsg_grau_envia_valor_do_portal(mocker):
 
 @pytest.mark.parametrize("valor", [2, "3", "Primeiro"])
 def test_cjsg_grau_fora_do_portal_levanta_validation_error(valor):
-    """Valores fora dos radios do portal (``"3"``, ``"Primeiro"``) davam 0
+    """Valores de ``grau`` fora do portal levantam ``ValidationError``.
+
+    Valores fora dos radios do portal (``"3"``, ``"Primeiro"``) davam 0
     resultados sem aviso; agora levantam ``ValidationError`` antes de qualquer
-    requisicao. O inteiro ``2`` ja levantava, e o caso fica pinado."""
+    requisicao. O inteiro ``2`` ja levantava, e o caso fica pinado.
+    """
     with pytest.raises(ValidationError, match="grau"):
         jus.scraper("tjrn").cjsg("dano moral", paginas=1, grau=valor)
 
@@ -318,8 +347,9 @@ def test_cjsg_grau_fora_do_portal_levanta_validation_error(valor):
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @responses.activate
 def test_cjsg_buscar_em_inteiro_teor_vai_no_campo_do_portal(mocker, metodo):
-    """Com ``buscar_em="inteiro_teor"``, ``pesquisa`` vai no campo
-    ``inteiro_teor`` do payload, com a ementa vazia.
+    """Com ``buscar_em="inteiro_teor"``, ``pesquisa`` vai no campo ``inteiro_teor``.
+
+    No payload, a ementa vai vazia.
 
     E o caminho para buscar termo em sentencas e monocraticas, que nao tem
     ementa: o sample traz so sentencas com "dano moral" no inteiro teor.
@@ -360,7 +390,8 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     ``BACKEND_DATE_FORMAT='%d-%m-%Y'`` declarado em :class:`InputCJSGTJRN`,
     o unico formato que o backend Elasticsearch aceita. O matcher fixa o
     resultado final no body — sem a coercao do schema, o backend recebe
-    ``01/01/2024``, que ignora (refs #182, #173, #167)."""
+    ``01/01/2024``, que ignora (refs #182, #173, #167).
+    """
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,

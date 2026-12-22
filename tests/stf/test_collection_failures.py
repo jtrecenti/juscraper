@@ -26,9 +26,19 @@ def intercept(source, transform):
     responses.add_callback(responses.POST, BASE_URL, callback=callback, content_type="application/json")
 
 
-@pytest.mark.parametrize("corruption", ["absent", "count", "negative", "inverted", "invalid_date", "total"])
+@pytest.mark.parametrize(
+    ("corruption", "mensagem"),
+    [
+        ("absent", "sem agregação de limites/missing válida"),
+        ("count", "Contagem da agregação STF incompatível"),
+        ("negative", "Contagem da agregação STF incompatível"),
+        ("inverted", "Limites STF invertidos"),
+        ("invalid_date", "Limite de data inválido na agregação STF"),
+        ("total", "Contagem STF mudou durante a descoberta dos limites"),
+    ],
+)
 @responses.activate
-def test_bad_bounds_response_fails_explicitly(stf, monkeypatch, corruption):
+def test_bad_bounds_response_fails_explicitly(stf, monkeypatch, corruption, mensagem):
     monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
     source = Source(make_rows(4))
 
@@ -50,7 +60,7 @@ def test_bad_bounds_response_fails_explicitly(stf, monkeypatch, corruption):
             result["hits"]["total"]["value"] += 1
 
     intercept(source, corrupt)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=mensagem):
         stf.listar_decisoes()
 
 
@@ -69,9 +79,11 @@ def test_epoch_bounds_without_formatted_value(stf, monkeypatch):
     assert len(stf.listar_decisoes()) == 4
 
 
-@pytest.mark.parametrize("failure", ["inexact", "short_page"])
+@pytest.mark.parametrize(
+    ("failure", "mensagem"), [("inexact", "exige total exato"), ("short_page", "Página STF incompleta")],
+)
 @responses.activate
-def test_http_inexact_count_or_short_page_never_returns_partial(stf, failure):
+def test_http_inexact_count_or_short_page_never_returns_partial(stf, failure, mensagem):
     source = Source(make_rows(4))
 
     def change(body, result):
@@ -81,7 +93,7 @@ def test_http_inexact_count_or_short_page_never_returns_partial(stf, failure):
             result["hits"]["hits"].pop()
 
     intercept(source, change)
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=mensagem):
         stf.listar_decisoes()
 
 
@@ -126,7 +138,7 @@ def test_paginacao_excessiva_falha_antes_de_materializar(stf, mocker, tmp_path, 
 
 
 @pytest.mark.parametrize(
-    "paginas,tamanho,inicio,fim",
+    ("paginas", "tamanho", "inicio", "fim"),
     [(range(40, 41), 250, 9750, 10000), (range(41, 42), 249, 9960, 10000), (range(2, 10**9, 10**9), 2, 2, 4)],
 )
 @responses.activate

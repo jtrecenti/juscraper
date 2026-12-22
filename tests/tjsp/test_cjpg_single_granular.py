@@ -2,9 +2,10 @@
 
 Duas fontes, com papéis diferentes. As capturas ``results_normal_page_*.html``
 fixam a saída do parser na página real, comparada com
-``results_normal_expected.json``. Já :data:`_CAMPOS_OPCIONAIS` é montado à mão,
-e não captura do tribunal, por isso fica neste arquivo e não em ``samples/``:
-reúne os casos de borda que uma página real não traz juntos.
+``tests/tjsp/esperados/cjpg_results_normal.json`` (saída do parser, e não
+resposta do portal). Já :data:`_CAMPOS_OPCIONAIS` é montado à mão, e não
+captura do tribunal, por isso fica neste arquivo e não em ``samples/``: reúne
+os casos de borda que uma página real não traz juntos.
 
 No primeiro resultado do HTML montado à mão, o bloco da decisão repete o
 aninhamento da página real: uma ``tr.fonte`` sem rótulo, com o resumo visível
@@ -25,6 +26,7 @@ from juscraper.courts._esaj.cjpg_parse import _COLUNAS, cjpg_parse_single
 
 _TESTS = Path(__file__).parents[1]
 _SAMPLES = _TESTS / "tjsp" / "samples" / "cjpg"
+_ESPERADO = _TESTS / "tjsp" / "esperados" / "cjpg_results_normal.json"
 
 # Linha sem tabela, linha completa com rótulo inventado ("Tipo-de ato") e
 # valor que repete o rótulo, linha sem identificadores e linha sem campos.
@@ -54,7 +56,7 @@ Segunda linha.</span></div>
 
 
 def _resumir(df):
-    """Reduz a saída do parser à forma guardada em ``results_normal_expected.json``.
+    """Reduz a saída do parser à forma guardada em ``_ESPERADO``.
 
     As colunas curtas ficam por extenso. A decisão, que passa de dez mil
     caracteres, fica como SHA-256 e tamanho: qualquer mudança no texto aparece,
@@ -84,7 +86,7 @@ def test_capturas_reais_tem_saida_fixada(captura):
     CRLF dentro das decisões e a tradução de fim de linha faz parte do que se
     quer fixar.
     """
-    esperado = json.loads((_SAMPLES / "results_normal_expected.json").read_text(encoding="utf-8"))[captura]
+    esperado = json.loads(_ESPERADO.read_text(encoding="utf-8"))[captura]
     obtido = _resumir(cjpg_parse_single(_SAMPLES / captura))
 
     assert obtido["colunas"] == esperado["colunas"]

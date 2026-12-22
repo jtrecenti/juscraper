@@ -54,7 +54,8 @@ def test_cjsg_paginacao(tjrj: TJRJScraper, pagina_1, brutos_1_e_2):
 @pytest.mark.integration
 def test_cjsg_download_parse_separados(tjrj: TJRJScraper, brutos_1_e_2):
     raw = brutos_1_e_2
-    assert isinstance(raw, list) and raw
+    assert isinstance(raw, list)
+    assert raw
     assert "DocumentosConsulta" in raw[0]
     df = tjrj.cjsg_parse(raw)
     assert not df.empty

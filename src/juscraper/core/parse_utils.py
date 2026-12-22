@@ -16,7 +16,7 @@ import html
 import re
 from collections.abc import Iterable
 from datetime import date, datetime, time
-from typing import TYPE_CHECKING, Any, TypeVar, overload
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar, overload
 
 import pandas as pd
 
@@ -437,7 +437,14 @@ def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.D
     return pd.concat(cheias, ignore_index=True) if cheias else vazia
 
 
-def corpo_json(resposta: requests.Response) -> object:
+class RespostaComJson(Protocol):
+    """Resposta HTTP capaz de decodificar o corpo JSON."""
+
+    def json(self) -> object:
+        """Decodifica o corpo JSON da resposta."""
+
+
+def corpo_json(resposta: RespostaComJson) -> object:
     """O corpo JSON decodificado da ``resposta``; ``None`` quando ele não é JSON.
 
     Para passar a :func:`~juscraper.utils.pagination.exigir_pagina`, que recusa

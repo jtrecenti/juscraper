@@ -75,7 +75,7 @@ def main() -> None:
     page_counter: dict[str, int] = {}
     seen_files: set[str] = set()
 
-    def hook(resp, *args, **kwargs):
+    def hook(resp, *_args, **_kwargs):
         scenario = state.get("scenario")
         if scenario is None:
             return resp

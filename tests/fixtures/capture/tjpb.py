@@ -30,7 +30,7 @@ def _minify(raw: bytes) -> bytes:
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
-def _capture(session: requests.Session, dest, xsrf_token: str, pesquisa: str,
+def _capture(session: requests.Session, dest, xsrf_token: str, pesquisa: str,  # noqa: PLR0913 - um campo por pedido da captura
              page: int, filename: str, *, dt_inicio: str = "", dt_fim: str = "") -> None:
     inp = InputCJSGTJPB(pesquisa=pesquisa, data_julgamento_inicio=dt_inicio, data_julgamento_fim=dt_fim)
     payload = build_cjsg_payload(inp, page=page)

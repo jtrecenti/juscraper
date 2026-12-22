@@ -34,9 +34,11 @@ from tests.fixtures.capture.comunica_cnj import build_params as _params
 
 @responses.activate
 def test_listar_comunicacoes_all_filters_land_in_querystring(mocker):
-    """Todos os filtros chegam simultaneamente: ``texto``, ``pagina``,
-    ``itensPorPagina``, ``dataDisponibilizacaoInicio`` e
-    ``dataDisponibilizacaoFim``."""
+    """Todos os filtros chegam simultaneamente à querystring.
+
+    São eles ``texto``, ``pagina``, ``itensPorPagina``,
+    ``dataDisponibilizacaoInicio`` e ``dataDisponibilizacaoFim``.
+    """
     mocker.patch("time.sleep")
     params = _params(
         pesquisa="resolucao",
@@ -75,7 +77,9 @@ def test_listar_comunicacoes_all_filters_land_in_querystring(mocker):
 @responses.activate
 def test_listar_comunicacoes_aceita_data_em_formato_brasileiro(mocker):
     """Datas em ``DD/MM/YYYY`` sao convertidas para ISO antes do GET.
-    Cobre a integracao do ``converter_intervalo_usuario`` com o schema."""
+
+    Cobre a integracao do ``converter_intervalo_usuario`` com o schema.
+    """
     mocker.patch("time.sleep")
     params = _params(
         pesquisa="resolucao",
@@ -103,10 +107,12 @@ def test_listar_comunicacoes_aceita_data_em_formato_brasileiro(mocker):
 
 
 def test_listar_comunicacoes_intervalo_invertido_levanta_valueerror():
-    """``data_disponibilizacao_inicio > data_disponibilizacao_fim``
-    levanta ``ValueError`` via ``validate_intervalo_datas`` antes de
-    qualquer requisicao HTTP."""
-    with pytest.raises(ValueError):
+    """Intervalo invertido levanta ``ValueError`` antes de qualquer requisicao HTTP.
+
+    ``data_disponibilizacao_inicio > data_disponibilizacao_fim`` e recusado
+    por ``validate_intervalo_datas``.
+    """
+    with pytest.raises(ValueError, match="é posterior a 'data_disponibilizacao_fim'"):
         jus.scraper("comunica_cnj").listar_comunicacoes(
             pesquisa="resolucao",
             data_disponibilizacao_inicio="2024-12-31",
@@ -115,9 +121,11 @@ def test_listar_comunicacoes_intervalo_invertido_levanta_valueerror():
 
 
 def test_listar_comunicacoes_data_inicio_e_kwarg_desconhecido():
-    """``data_inicio`` (sem prefixo) nao e aceito: o nome canonico do
-    schema e ``data_disponibilizacao_inicio``, e o generico levanta
-    ``TypeError`` em vez de virar filtro de outra data."""
+    """``data_inicio`` (sem prefixo) nao e aceito.
+
+    O nome canonico do schema e ``data_disponibilizacao_inicio``, e o
+    generico levanta ``TypeError`` em vez de virar filtro de outra data.
+    """
     assert_unknown_kwarg_raises(
         jus.scraper("comunica_cnj").listar_comunicacoes,
         "data_inicio",
@@ -127,8 +135,10 @@ def test_listar_comunicacoes_data_inicio_e_kwarg_desconhecido():
 
 
 def test_listar_comunicacoes_itens_por_pagina_acima_do_cap():
-    """``itens_por_pagina`` acima de 100 (limite documentado da API)
-    e rejeitado pelo schema antes da requisicao."""
+    """``itens_por_pagina`` acima de 100 e rejeitado pelo schema antes da requisicao.
+
+    100 e o limite documentado da API.
+    """
     with pytest.raises(ValidationError):
         jus.scraper("comunica_cnj").listar_comunicacoes(
             pesquisa="resolucao",
@@ -147,8 +157,11 @@ def test_listar_comunicacoes_itens_por_pagina_zero():
 
 @pytest.mark.parametrize("itens", [1, 2, 3, 4])
 def test_listar_comunicacoes_itens_por_pagina_abaixo_do_minimo(itens):
-    """A API serve 5 itens por pagina quando se pede de 1 a 4 (medido em
-    29/11/2026); o schema recusa antes da requisicao."""
+    """O schema recusa de 1 a 4 itens por pagina antes da requisicao.
+
+    A API serve 5 itens por pagina quando se pede de 1 a 4 (medido em
+    29/11/2026).
+    """
     with pytest.raises(ValidationError, match="greater than or equal to 5"):
         jus.scraper("comunica_cnj").listar_comunicacoes(
             pesquisa="resolucao",

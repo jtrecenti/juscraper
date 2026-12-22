@@ -29,6 +29,35 @@ def _tipo_decisao(div: HtmlElement) -> str | None:
     return None
 
 
+# Trecho do título do campo (em maiúsculas) e a coluna dele. Vale o primeiro
+# trecho, nesta ordem, que aparece no título: "ÓRGÃO JULGADOR" é
+# ``orgao_julgador``, e "DATA DO JULGAMENTO", ``data_julgamento``.
+_COLUNA_POR_TITULO = {
+    "RELATOR": "relator",
+    "JULGADOR": "orgao_julgador",
+    "JULGAMENTO": "data_julgamento",
+    "PUBLICA": "data_publicacao",
+    "EMENTA": "ementa",
+}
+
+
+def _processo_e_classe(text_div: HtmlElement) -> dict:
+    """O número do processo (CNJ) e a classe, lidos das linhas do campo ``PROCESSO``."""
+    campos = {}
+    for linha in element_text(text_div, "\n").strip().split("\n"):
+        line = linha.strip()
+        if re.match(r"^\d{20}$", line):
+            campos["processo"] = format_cnj(line, strict=False)
+        elif re.match(r"^[A-Z]", line) and "Segredo" not in line:
+            campos["classe"] = line.strip()
+    return campos
+
+
+def _coluna_do_titulo(titulo: str) -> str | None:
+    """A coluna do campo pelo título em maiúsculas (ver ``_COLUNA_POR_TITULO``), ou ``None`` se nenhuma casa."""
+    return next((coluna for trecho, coluna in _COLUNA_POR_TITULO.items() if trecho in titulo), None)
+
+
 def _parse_result_div(div: HtmlElement) -> dict:
     """Os campos de um resultado da página."""
     result = {}
@@ -37,28 +66,15 @@ def _parse_result_div(div: HtmlElement) -> dict:
         text_div = css_first(field, "div.docTexto")
         if title_div is None or text_div is None:
             continue
-        title = element_text(title_div, strip=True).rstrip(":")
+        title = element_text(title_div, strip=True).rstrip(":").upper()
+        if "PROCESSO" in title:
+            result.update(_processo_e_classe(text_div))
+            continue
+        coluna = _coluna_do_titulo(title)
+        if coluna is None:
+            continue
         text = element_text(text_div, strip=True)
-
-        if "PROCESSO" in title.upper():
-            # Extract process number and class
-            lines = element_text(text_div, "\n").strip().split("\n")
-            for linha in lines:
-                line = linha.strip()
-                if re.match(r"^\d{20}$", line):
-                    result["processo"] = format_cnj(line, strict=False)
-                elif re.match(r"^[A-Z]", line) and "Segredo" not in line:
-                    result["classe"] = line.strip()
-        elif "RELATOR" in title.upper():
-            result["relator"] = text
-        elif "JULGADOR" in title.upper():
-            result["orgao_julgador"] = text
-        elif "JULGAMENTO" in title.upper():
-            result["data_julgamento"] = text
-        elif "PUBLICA" in title.upper():
-            result["data_publicacao"] = text
-        elif "EMENTA" in title.upper():
-            result["ementa"] = normalizar_texto(text)
+        result[coluna] = normalizar_texto(text) if coluna == "ementa" else text
 
     return result
 

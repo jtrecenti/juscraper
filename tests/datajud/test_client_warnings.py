@@ -8,7 +8,7 @@ from juscraper.aggregators.datajud.parse import parse_datajud_api_response
 from juscraper.core.exceptions import ColetaParcialError, causa_original
 
 
-@pytest.fixture()
+@pytest.fixture
 def datajud():
     return jus.scraper("datajud", verbose=0)
 

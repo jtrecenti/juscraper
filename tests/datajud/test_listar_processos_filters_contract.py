@@ -19,6 +19,7 @@ from responses.matchers import header_matcher, json_params_matcher
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
+from juscraper.aggregators.datajud.mappings import TIPOS_MOVIMENTACAO
 from juscraper.aggregators.datajud.schemas import InputListarProcessosDataJud
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
 from tests.datajud._listar_processos import QUERY_PERSONALIZADA
@@ -33,11 +34,13 @@ CNJ_TJSP_CLEAN = "10004132220178260415"
 
 @responses.activate
 def test_listar_processos_all_filters_land_in_body(mocker):
-    """All filters propagate simultaneously: numero_processo + ano +
-    classe + assunto + movimentos_codigo + orgao_julgador + mostrar_movs +
-    tamanho_pagina. The matcher confirms the body has the six
-    ``must_conditions`` in canonical order plus the dual
-    ``dataAjuizamento`` range and ``_source: True``."""
+    """All filters propagate simultaneously.
+
+    Filters: numero_processo + ano + classe + assunto + movimentos_codigo +
+    orgao_julgador + mostrar_movs + tamanho_pagina. The matcher confirms the
+    body has the six ``must_conditions`` in canonical order plus the dual
+    ``dataAjuizamento`` range and ``_source: True``.
+    """
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
@@ -92,9 +95,11 @@ def test_listar_processos_cnj_invalido_nao_chama_api():
 
 
 def test_listar_processos_unknown_kwarg_raises():
-    """Unknown kwargs raise ``TypeError`` via ``raise_on_extra_kwargs`` —
+    """Unknown kwargs raise ``TypeError`` via ``raise_on_extra_kwargs``.
+
     ``InputListarProcessosDataJud`` is wired and ``extra="forbid"``
-    rejects unknown kwargs before any HTTP request is built."""
+    rejects unknown kwargs before any HTTP request is built.
+    """
     assert_unknown_kwarg_raises(
         jus.scraper("datajud").listar_processos,
         "parametro_inventado",
@@ -103,8 +108,10 @@ def test_listar_processos_unknown_kwarg_raises():
 
 
 def test_listar_processos_tamanho_pagina_acima_do_cap():
-    """``tamanho_pagina`` acima do cap documentado da API (10000) e
-    rejeitado pelo schema antes da requisicao."""
+    """``tamanho_pagina`` acima do cap documentado da API (10000) e rejeitado.
+
+    O schema rejeita antes da requisicao.
+    """
     with pytest.raises(ValidationError):
         jus.scraper("datajud").listar_processos(
             tribunal="TJSP", tamanho_pagina=20000
@@ -112,9 +119,11 @@ def test_listar_processos_tamanho_pagina_acima_do_cap():
 
 
 def test_listar_processos_tamanho_pagina_abaixo_do_minimo():
-    """``tamanho_pagina`` abaixo do minimo documentado da API (10) e
-    rejeitado pelo schema. Cobre os tres regimes: zero, negativo e o
-    intervalo (1..9) deixado de fora pela doc oficial."""
+    """``tamanho_pagina`` abaixo do minimo documentado da API (10) e rejeitado pelo schema.
+
+    Cobre os tres regimes: zero, negativo e o intervalo (1..9) deixado de
+    fora pela doc oficial.
+    """
     for valor in (0, -100, 5):
         with pytest.raises(ValidationError):
             jus.scraper("datajud").listar_processos(
@@ -130,9 +139,11 @@ def test_listar_processos_tamanho_pagina_abaixo_do_minimo():
 
 @responses.activate
 def test_data_ajuizamento_range_propaga(mocker):
-    """Filtro ``data_ajuizamento_inicio/fim`` propaga como ``bool.should``
-    com 2 ``range`` (ISO + compacto, mesmo padrao da issue #51 para
-    ``ano_ajuizamento``)."""
+    """Filtro ``data_ajuizamento_inicio/fim`` propaga como ``bool.should`` com 2 ``range``.
+
+    Os ranges sao ISO + compacto, mesmo padrao da issue #51 para
+    ``ano_ajuizamento``.
+    """
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
@@ -160,9 +171,10 @@ def test_data_ajuizamento_range_propaga(mocker):
 
 @responses.activate
 def test_tipos_movimentacao_resolve_para_codigos(mocker):
-    """``tipos_movimentacao=['decisao']`` vira lista de codigos TPU
-    no body Elasticsearch via ``TIPOS_MOVIMENTACAO``."""
-    from juscraper.aggregators.datajud.mappings import TIPOS_MOVIMENTACAO
+    """``tipos_movimentacao=['decisao']`` vira lista de codigos TPU.
+
+    A lista vai no body Elasticsearch via ``TIPOS_MOVIMENTACAO``.
+    """
     mocker.patch("time.sleep")
     codigos_esperados = TIPOS_MOVIMENTACAO["decisao"]
     responses.add(
@@ -189,9 +201,10 @@ def test_tipos_movimentacao_resolve_para_codigos(mocker):
 
 @responses.activate
 def test_tipos_movimentacao_e_movimentos_codigo_concatenam(mocker):
-    """Passar ``tipos_movimentacao`` + ``movimentos_codigo`` -> uniao no
-    ``terms``. Dedup mantem ordem (categoria primeiro, codigos extras depois)."""
-    from juscraper.aggregators.datajud.mappings import TIPOS_MOVIMENTACAO
+    """Passar ``tipos_movimentacao`` + ``movimentos_codigo`` -> uniao no ``terms``.
+
+    Dedup mantem ordem (categoria primeiro, codigos extras depois).
+    """
     mocker.patch("time.sleep")
     codigos_decisao = TIPOS_MOVIMENTACAO["decisao"]
     extras = [99999]
@@ -221,9 +234,11 @@ def test_tipos_movimentacao_e_movimentos_codigo_concatenam(mocker):
 
 @responses.activate
 def test_query_override_propaga(mocker):
-    """``query`` (dict) vira a chave ``query`` do payload Elasticsearch
-    literalmente, sem wrapping. Outros campos do payload (size/sort/source)
-    continuam controlados pela biblioteca."""
+    """``query`` (dict) vira a chave ``query`` do payload Elasticsearch literalmente.
+
+    Sem wrapping. Outros campos do payload (size/sort/source) continuam
+    controlados pela biblioteca.
+    """
     mocker.patch("time.sleep")
     expected_body = {
         "query": QUERY_PERSONALIZADA,
@@ -265,7 +280,7 @@ def test_data_e_ano_ajuizamento_excluem():
 
 @responses.activate
 @pytest.mark.parametrize(
-    "inicio, fim",
+    ("inicio", "fim"),
     [
         ("15/01/2024", "31/03/2024"),
         ("15-01-2024", "2024/03/31"),
@@ -360,7 +375,7 @@ def test_tipo_movimentacao_aceita_nome_solto_sem_acento_nem_caixa(valor, esperad
 
 
 @pytest.mark.parametrize(
-    "kwarg_extra,valor",
+    ("kwarg_extra", "valor"),
     [
         ("numero_processo", "10004132220178260415"),
         ("ano_ajuizamento", 2023),
@@ -408,9 +423,11 @@ def test_query_dict_vazio_rejeitado():
 
 @responses.activate
 def test_assunto_aceita_int(mocker):
-    """``assunto=[12503]`` (int) deve produzir o mesmo body que
-    ``assunto=["12503"]`` — o validator coage int -> str antes do builder.
-    Restaura o caso do notebook ``docs/notebooks/datajud.ipynb``."""
+    """``assunto=[12503]`` (int) deve produzir o mesmo body que ``assunto=["12503"]``.
+
+    O validator coage int -> str antes do builder. Restaura o caso do
+    notebook ``docs/notebooks/datajud.ipynb``.
+    """
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
@@ -462,9 +479,11 @@ def test_assunto_aceita_mix_int_str(mocker):
 
 @responses.activate
 def test_movimentos_codigo_aceita_str(mocker):
-    """``movimentos_codigo=["246"]`` (str) deve produzir o mesmo body que
-    ``[246]`` — simetrico a ``assunto``, normaliza str -> int antes do
-    builder. Cobre o caso de codigos TPU vindos de planilha/CSV."""
+    """``movimentos_codigo=["246"]`` (str) deve produzir o mesmo body que ``[246]``.
+
+    Simetrico a ``assunto``, normaliza str -> int antes do builder. Cobre o
+    caso de codigos TPU vindos de planilha/CSV.
+    """
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,
@@ -515,8 +534,10 @@ def test_movimentos_codigo_aceita_mix_int_str(mocker):
 
 
 def test_movimentos_codigo_str_nao_numerica_rejeita():
-    """Strings nao-conversiveis em ``movimentos_codigo`` levantam
-    ``ValidationError`` com mensagem mencionando o nome do campo."""
+    """Strings nao-conversiveis em ``movimentos_codigo`` levantam ``ValidationError``.
+
+    A mensagem menciona o nome do campo.
+    """
     with pytest.raises(ValidationError, match="movimentos_codigo"):
         jus.scraper("datajud").listar_processos(
             tribunal="TJSP",

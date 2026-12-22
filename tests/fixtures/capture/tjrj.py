@@ -96,7 +96,7 @@ def _fetch_xhr(session: requests.Session, num_pagina_0: int, page_seq: str) -> d
     return response_payload
 
 
-def _capture_query(
+def _capture_query(  # noqa: PLR0913 - sessão, consulta e as opções de cada captura
     session: requests.Session,
     dest,
     pesquisa: str,

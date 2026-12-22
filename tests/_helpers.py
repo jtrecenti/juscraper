@@ -4,10 +4,9 @@ Centralizes fixture loading and ``responses`` matchers. Used by parser tests
 (direct call), contract tests (via ``responses.add(body=load_sample(...))``)
 and granular tests.
 
-Examples
---------
->>> from tests._helpers import load_sample
->>> html = load_sample("tjsp", "cjsg/results_normal_page_01.html")
+Examples:
+    >>> from tests._helpers import load_sample
+    >>> html = load_sample("tjsp", "cjsg/results_normal_page_01.html")
 """
 import contextlib
 import functools
@@ -21,7 +20,7 @@ import sys
 import threading
 import time
 import warnings
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from datetime import date
 from http.client import RemoteDisconnected
 from importlib import import_module
@@ -43,6 +42,7 @@ from juscraper import _SCRAPERS
 from juscraper.core.tls_navegador import tls_navegador_disponivel
 from juscraper.courts._esaj.processo import parse_cursor
 from juscraper.schemas import UmaDataSoMixin
+from juscraper.utils.pagination.retomada import BANCO
 from tests.schemas._registro import INPUT_SCHEMAS, modulos, raspadores, resolve
 
 _SAMPLES_ROOT = Path(__file__).parent
@@ -134,24 +134,16 @@ def ler_html(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> s
 def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> str:
     """Load a sample fixture as string.
 
-    Parameters
-    ----------
-    tribunal : str
-        Court directory under ``tests/`` (e.g., ``"tjsp"``, ``"tjac"``).
-    relative_path : str
-        Path inside ``tests/<tribunal>/samples/`` (e.g., ``"cjsg/results_normal_page_01.html"``).
-    encoding : str
-        File encoding. Defaults to ``"utf-8"``.
+    Args:
+        tribunal: Court directory under ``tests/`` (e.g., ``"tjsp"``, ``"tjac"``).
+        relative_path: Path inside ``tests/<tribunal>/samples/`` (e.g., ``"cjsg/results_normal_page_01.html"``).
+        encoding: File encoding. Defaults to ``"utf-8"``.
 
-    Returns
-    -------
-    str
-        File contents.
+    Returns:
+        str: File contents.
 
-    Raises
-    ------
-    FileNotFoundError
-        If the sample file does not exist.
+    Raises:
+        FileNotFoundError: If the sample file does not exist.
     """
     path = caminho_do_sample(tribunal, relative_path)
     if not path.exists():
@@ -651,12 +643,25 @@ class CasoAutoChunk(NamedTuple):
     """
 
     sigla: str
-    portal: Callable[[Any], Iterator[PortalComTeto]]
+    portal: Callable[[Any], Generator[PortalComTeto, None, None]]
     campo: str
     datas: Callable[[Any], tuple[date, date]]
     janela: tuple[dict[str, Any], int] | None
     teto: tuple[dict[str, Any], str, int, int] | None
     falha: tuple[Callable[[Any], bool], dict[str, Any], int]
+
+
+def meta_da_retomada(pasta: Path, chave: str) -> Any:
+    """O valor de ``chave`` na tabela ``meta`` do banco da pasta de ``retomada``; ``None`` sem ela."""
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
+        linha = con.execute("SELECT valor FROM meta WHERE chave = ?", (chave,)).fetchone()
+    return None if linha is None else json.loads(linha[0])
+
+
+def gravar_meta_da_retomada(pasta: Path, chave: str, valor: Any) -> None:
+    """Grava ``valor`` em ``chave`` na tabela ``meta`` do banco da pasta, como uma versão anterior gravaria."""
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con, con:
+        con.execute("INSERT OR REPLACE INTO meta (chave, valor) VALUES (?, ?)", (chave, json.dumps(valor)))
 
 
 def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
@@ -850,7 +855,7 @@ class ServidorLocal(NamedTuple):
 @contextlib.contextmanager
 def servidor_local(
     *atendimentos: Callable[[ConexaoLocal], None], tls: ssl.SSLContext | None = None
-) -> Iterator[ServidorLocal]:
+) -> Generator[ServidorLocal, None, None]:
     """Servidor em ``127.0.0.1`` que atende cada conexão, na ordem, com um item de ``atendimentos``.
 
     É o servidor de socket local da suíte (``socket.create_server`` ou laço de

@@ -117,7 +117,7 @@ def test_data_isolada_valida_nao_preenche_outro_limite(stf, mocker, metodo, eixo
 @pytest.mark.parametrize("limite", ["inicio", "fim"])
 @pytest.mark.parametrize("data", ["31/02/2024", "2024-02-30", "invalida"])
 @responses.activate
-def test_data_isolada_invalida_falha_antes_de_efeitos(stf, mocker, tmp_path, metodo, eixo, limite, data):
+def test_data_isolada_invalida_falha_antes_de_efeitos(stf, mocker, tmp_path, metodo, eixo, limite, data):  # noqa: PLR0913 - três fixtures e os quatro eixos da matriz
     renovar = mocker.patch.object(stf, "_renovar_token")
     diretorio = tmp_path / "checkpoint"
     filtros = {f"data_{eixo}_{limite}": data}
@@ -190,7 +190,7 @@ def test_build_payload_desempata_score_por_id_sem_mutar_o_template(base):
 
 
 @pytest.mark.parametrize(
-    "digitado,enviado",
+    ("digitado", "enviado"),
     [
         # Pares observados no corpo que o portal envia para a API.
         ("direito e privacidade", "direito AND privacidade"),
