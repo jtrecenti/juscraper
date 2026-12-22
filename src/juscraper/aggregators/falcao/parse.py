@@ -47,12 +47,14 @@ _CAMPOS_TEXTO: tuple[str, ...] = (
 _TIPOS_PRECEDENTE: dict[str, str] = {
     "SUMULA": "SUM",
     "ORIENTACAO_JURISPRUDENCIAL": "OJ",
+    "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA": "OJT",
     "PRECEDENTE_NORMATIVO": "PN",
 }
 
-# No TST, cada orgao numera as proprias OJs a partir de 1, entao
-# ``TST-OJ-130`` sozinho e ambiguo. A chave de OJ leva a sigla do orgao; OJ
-# de orgao fora deste mapa leva o ``id`` do backend, que e unico.
+# No TST, cada orgao numera as proprias OJs (transitorias inclusive) a partir
+# de 1, entao ``TST-OJ-130`` sozinho e ambiguo. A chave de OJ leva a sigla do
+# orgao; OJ de orgao fora deste mapa leva o ``id`` do backend, que e unico.
+_TIPOS_COM_ORGAO = frozenset({"ORIENTACAO_JURISPRUDENCIAL", "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA"})
 _ORGAOS_OJ: dict[str, str] = {
     "Subseção I Especializada em Dissídios Individuais": "SBDI1",
     "Subseção II Especializada em Dissídios Individuais": "SBDI2",
@@ -91,7 +93,7 @@ def _chave_precedente(doc: dict[str, Any]) -> str | None:
     if not tipo or numero in (None, ""):
         return f"{tribunal}-id{ident}" if ident is not None else None
     partes = [tribunal, _TIPOS_PRECEDENTE.get(tipo, tipo)]
-    if tipo == "ORIENTACAO_JURISPRUDENCIAL":
+    if tipo in _TIPOS_COM_ORGAO:
         orgao = _ORGAOS_OJ.get(doc.get("orgaoJulgador") or "")
         if orgao is None:
             return f"{'-'.join(partes)}-{numero}-id{ident}"
