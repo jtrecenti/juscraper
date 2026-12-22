@@ -7,6 +7,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Changed
+
+- TJAL `cjsg`: `relator`, `juiz_prolator`, `comarca` em lista, `listar_relatores()`, `listar_juizes_prolatores()` e `listar_comarcas()`, que o 0.7.0 publicou sem conferência ao vivo no TJAL (o portal estava fora do ar), foram conferidos em 22/12/2026 e funcionam como nos demais eSAJ, sem mudança no código. Com "dano moral" julgado de janeiro a junho de 2025, `relator="11430"` deu 463 acórdãos, `relator="88"`, 413, e os dois juntos, 876 (#1130).
+
 ## [0.7.0] - 2026-12-22
 
 ### Added
