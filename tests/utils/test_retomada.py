@@ -35,7 +35,7 @@ from juscraper.utils.pagination import (
     tabela_da_retomada,
 )
 from juscraper.utils.pagination.chaves import LIMITE_DA_CHAVE, chave_canonica, chaves_das_listas
-from juscraper.utils.pagination.retomada import BANCO, FORMATO, abrir_retomada, travar_pasta
+from juscraper.utils.pagination.retomada import BANCO, FORMATO, ExtrasDaUnidade, abrir_retomada, travar_pasta
 from juscraper.utils.params import apply_input_pipeline_search
 from tests._helpers import com_nota
 
@@ -871,8 +871,8 @@ def test_atualizar_total_esquece_na_pasta_os_totais_das_subpartes(tmp_path):
         retomada.registrar_totais(None, 3, janela="j")
         retomada.registrar_totais(None, 2, janela="j/a")
         retomada.registrar_totais(None, 0, janela="j/b")
-        retomada.gravar(1, _tabela("a"), (2, ["a"]), janela="j/a")
-        retomada.gravar(1, _tabela("j"), (1, ["j"]), janela="j")
+        retomada.gravar(1, _tabela("a"), (2, ["a"]), extras=ExtrasDaUnidade(janela="j/a"))
+        retomada.gravar(1, _tabela("j"), (1, ["j"]), extras=ExtrasDaUnidade(janela="j"))
         assert retomada.atualizar_total(3, janela="j", limpar_subpartes=True) == (3, 0)
         assert retomada.total("j/a") == 2
         assert retomada.atualizar_total(5, janela="j", limpar_subpartes=True) == (3, 2)
