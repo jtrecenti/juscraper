@@ -136,7 +136,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 
 **Por que passa despercebido.** O número aparece, e parece completo.
 
-**O efeito na pesquisa.** Quem cruza tabelas de fontes diferentes pelo número do processo perde, sem erro, as linhas em que o número veio em outro formato; quem procura um processo pelo número formatado não o acha. O juscraper entrega o número no formato CNJ quando o sistema traz o CNJ (no TJRS, só com os dígitos; na base antiga do TJES, junto de outros números, que vão para uma coluna à parte, `processo_antigo`) e o número anterior ao CNJ como o sistema o manda.
+**O efeito na pesquisa.** Quem cruza tabelas de fontes diferentes pelo número do processo perde, sem erro, as linhas em que o número veio em outro formato; quem procura um processo pelo número formatado não o acha. O juscraper entrega o número no formato CNJ quando o sistema traz o CNJ (no TJRS, só com os dígitos; na base antiga do TJES, junto de outros números, que vão para uma coluna à parte, `numero_antigo`) e o número anterior ao CNJ como o sistema o manda.
 
 *Fontes:* [#1146](https://github.com/jtrecenti/juscraper/pull/1146) (TJRS), [#1147](https://github.com/jtrecenti/juscraper/pull/1147) (Turma Recursal do TJES) e [#1200](https://github.com/jtrecenti/juscraper/pull/1200) (base antiga do Tribunal do TJES e as decisões anteriores ao CNJ).
 

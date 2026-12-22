@@ -85,7 +85,7 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
                 ``processo`` sai no formato CNJ, completado com os zeros à
                 esquerda que o portal tira, quando o número completado é do TJES
                 e o dígito verificador confere. No ``legado``, ``processo`` traz
-                só o CNJ, e ``processo_antigo``, os outros números que o portal
+                só o CNJ, e ``numero_antigo``, os outros números que o portal
                 junta a ele (o anterior ao CNJ e, em parte das decisões, o do
                 inquérito ou o de origem), separados por ``" | "``; sem outro
                 número, ``None``. As colunas de nome saem sem o

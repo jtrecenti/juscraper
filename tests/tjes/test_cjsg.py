@@ -207,7 +207,7 @@ class TestCJSGTJES(CJSGComum):
         """
         df = scraper.cjsg("dano moral", core="legado", paginas=1)
         assert df["processo"].str.fullmatch(CNJ_FORMATADO, na=False).all(), df["processo"].tolist()
-        assert df["processo_antigo"].notna().any(), df["processo_antigo"].tolist()
+        assert df["numero_antigo"].notna().any(), df["numero_antigo"].tolist()
 
     def test_core_pje2g_mono(self, scraper: TJESScraper):
         """Querying the pje2g_mono core works."""

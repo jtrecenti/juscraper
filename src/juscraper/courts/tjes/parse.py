@@ -32,7 +32,7 @@ _MAIN_FIELDS = [
 
 # Ordem das colunas: as principais primeiro, com o número antigo (logo depois de ``processo``,
 # o primeiro de ``_MAIN_FIELDS``) e as datas dos cores legados.
-_ORDEM_COLUNAS = ["processo", "processo_antigo", *_MAIN_FIELDS[1:], "data_julgamento", "data_publicacao"]
+_ORDEM_COLUNAS = ["processo", "numero_antigo", *_MAIN_FIELDS[1:], "data_julgamento", "data_publicacao"]
 
 _EXTRA_FIELDS = [
     "id",
@@ -156,25 +156,25 @@ def _processo_do_legado(numero: object) -> dict[str, object]:
     """Separa o CNJ dos outros números que o ``legado`` junta com ``" | "``.
 
     ``"024.08.040308-2 | 0040308-32.2008.8.08.0024"`` dá ``processo``
-    ``"0040308-32.2008.8.08.0024"`` e ``processo_antigo`` ``"024.08.040308-2"``.
+    ``"0040308-32.2008.8.08.0024"`` e ``numero_antigo`` ``"024.08.040308-2"``.
     O primeiro número no formato CNJ vai para ``processo``; os demais, como
-    vieram e na ordem da fonte, para ``processo_antigo`` (o número anterior ao
+    vieram e na ordem da fonte, para ``numero_antigo`` (o número anterior ao
     CNJ e, em parte das decisões, outro número do processo, como o do
     inquérito ou o de origem). Sem CNJ, ``processo`` fica como veio.
     """
     partes = [parte.strip() for parte in numero.split("|")] if isinstance(numero, str) else []
     cnj = next((parte for parte in partes if CNJ_FORMATADO_RE.fullmatch(parte)), None)
     if cnj is None:
-        return {"processo": numero, "processo_antigo": None}
+        return {"processo": numero, "numero_antigo": None}
     partes.remove(cnj)
-    return {"processo": cnj, "processo_antigo": " | ".join(partes) or None}
+    return {"processo": cnj, "numero_antigo": " | ".join(partes) or None}
 
 
 def _colunas_do_core(core: str) -> dict[str, None]:
-    """As colunas das páginas do ``core``, sem ordem: as dos campos e, no ``legado``, ``processo_antigo``."""
+    """As colunas das páginas do ``core``, sem ordem: as dos campos e, no ``legado``, ``numero_antigo``."""
     colunas = dict.fromkeys(_campos_do_core(core).values())
     if core == "legado":
-        colunas["processo_antigo"] = None
+        colunas["numero_antigo"] = None
     return colunas
 
 
@@ -189,7 +189,7 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
     Nos cores legados, as colunas canônicas vêm dos campos do core
     (:data:`_CAMPOS_POR_CORE`). Sem página, saem as colunas de ``core_sem_pagina``.
     No ``turma_recursal_legado``, ``processo`` passa por :func:`_cnj_sem_zeros_a_esquerda`;
-    no ``legado``, por :func:`_processo_do_legado`, que dá também ``processo_antigo``.
+    no ``legado``, por :func:`_processo_do_legado`, que dá também ``numero_antigo``.
     """
     linhas: list[dict] = []
     # As colunas saem dos campos do core de cada página, e não das linhas, para

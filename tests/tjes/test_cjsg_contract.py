@@ -102,10 +102,10 @@ def test_cjsg_core_legado_preenche_colunas_canonicas(mocker):
         assert df[coluna].notna().all(), coluna
     primeira = df.iloc[0]
     assert primeira["processo"] == "0014394-89.2014.8.08.0012"
-    assert primeira["processo_antigo"] is None
+    assert primeira["numero_antigo"] is None
     # A fonte junta o número antigo ao CNJ: "024.08.040308-2 | 0040308-32.2008.8.08.0024".
     com_antigo = df[df["processo"] == "0040308-32.2008.8.08.0024"].iloc[0]
-    assert com_antigo["processo_antigo"] == "024.08.040308-2"
+    assert com_antigo["numero_antigo"] == "024.08.040308-2"
     assert primeira["relator"] == "SAMUEL MEIRA BRASIL JUNIOR"
     assert primeira["ementa"].strip().startswith("ACÓRDÃO")
     assert "EMENTA: APELAÇÃO CÍVEL" in primeira["ementa"]

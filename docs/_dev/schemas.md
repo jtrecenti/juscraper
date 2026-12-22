@@ -252,7 +252,7 @@ O levantamento que motivou o fechamento, em 21/12/2026 (`main` em `403c6706`, an
 | Tribunal e endpoint | Linhas fora do CNJ | Forma | Por quê | Agora |
 | --- | --- | --- | --- | --- |
 | TJRS `cjsg` | 40 de 40 | `50517078820228210001` | o Solr guarda o CNJ só com os dígitos | CNJ, por `format_cnj(..., strict=False)` (#1146) |
-| TJES `cjsg`, `legado` | 18 de 25 | `024.08.040308-2 \| 0040308-32.2008.8.08.0024` | o campo junta o número antigo, o CNJ e às vezes outros números | o primeiro CNJ em `processo`; os outros números, como vieram, em `processo_antigo` |
+| TJES `cjsg`, `legado` | 18 de 25 | `024.08.040308-2 \| 0040308-32.2008.8.08.0024` | o campo junta o número antigo, o CNJ e às vezes outros números | o primeiro CNJ em `processo`; os outros números, como vieram, em `numero_antigo` |
 | TJPI `cjsg` | 3 de 55, vazias | `None` | o parser procurava "Processo nº" no texto da decisão; o título de cada resultado traz o CNJ | CNJ do título |
 | TJES `cjsg`, `turma_recursal_legado` | 3 | `17320118831275`, `9598820148080545` | número antigo dos Juizados; CNJ com o dígito errado na fonte | como veio (#1147) |
 | STM `cjsg` | 29 de 209 | `2008.01.034516-7` | número anterior ao CNJ, sem o CNJ na página | como veio |
@@ -267,7 +267,7 @@ Os demais (o `cjsg` e o `cjpg` do eSAJ, o `cjpg` do TJES e do TJTO, TJBA, TJMG, 
 Estado-alvo:
 
 1. **CNJ quando a fonte o traz.** O parser entrega o número no formato CNJ sempre que a fonte traz o CNJ, em qualquer forma: só com os dígitos (`format_cnj(..., strict=False)`), sem os zeros à esquerda (TJES, `_cnj_sem_zeros_a_esquerda`), junto de outros números (TJES, `_processo_do_legado`) ou em outro elemento da página (TJPI, o título). O CNJ é procurado com `CNJ_FORMATADO_RE` (`utils/cnj.py`).
-2. **Como veio quando não o traz.** O número anterior ao CNJ sai como a fonte o manda, sem completar nem converter: não há como derivar o CNJ do número antigo. O número que a fonte junta ao CNJ vai para uma coluna à parte (`processo_antigo` no TJES), e não se perde.
+2. **Como veio quando não o traz.** O número anterior ao CNJ sai como a fonte o manda, sem completar nem converter: não há como derivar o CNJ do número antigo. O número que a fonte junta ao CNJ vai para uma coluna à parte (`numero_antigo` no TJES), e não se perde.
 3. **Guarda.** `tests/test_processo_no_formato_cnj.py` lê os samples de todo `cjsg` e `cjpg` de `LEITURAS` e reprova o número fora do formato CNJ que não casa com uma forma de `EXCECOES`, registrada por tribunal e endpoint com o motivo; reprova também a exceção cuja forma sumiu dos samples. O número vazio reprova (não há exceção para ele).
 4. **Mudança de formato é quebra.** O PR que muda o formato do número na saída registra a entrada **BREAKING** em `[Unreleased]` do `CHANGELOG.md`, com o antes, o depois e como voltar ao valor antigo, e o caso em `docs/condutas-dos-sistemas.qmd` (**O número do processo em formatos diferentes**), quando é comportamento do portal.
 
@@ -277,10 +277,10 @@ Limites conhecidos:
 
 - **Só os samples.** O gate vê as formas que os samples trazem; ao vivo, um tribunal pode entregar decisões antigas com o número anterior ao CNJ que os samples não têm (no TJRS, o número sem os 20 dígitos sai como veio). Os testes ao vivo do TJRS, do TJPI e do `legado` do TJES conferem o formato na página 1 de uma busca.
 - **Dígito verificador.** A saída não confere o dígito; só a Turma Recursal do TJES o usa, para decidir se completa os zeros. A conta fica em `courts/tjes/parse.py` (`_digito_verificador_confere`), o único uso no `src/`; `cnj_ficticio` (`tests/fixtures/capture/_esaj_cpopg.py`) e `testes.md` a repetem à mão. Vai para `utils/cnj.py` quando houver o segundo uso no `src/`.
-- **Nome da coluna do número antigo.** O número anterior ao CNJ sai em `processo_antigo` no TJES e em `numero_antigo` no TJPE e no TJRJ.
+- **O que cabe em `numero_antigo`.** O número anterior ao CNJ sai em `numero_antigo` no TJES, no TJPE e no TJRJ. No TJES, a coluna guarda também os outros números que a fonte junta ao CNJ (um segundo CNJ, "0", "2333"), como vieram.
 - **Nome da coluna do número.** No `cjpg` do eSAJ, a coluna é `id_processo` (ao lado do código interno `cd_processo`), e não `processo`.
 - **Outros endpoints.** `listar_decisoes` do STF e do Falcão, a `pesquisa` do PDPJ, o Comunica CNJ e as consultas (`cpopg`, `cposg`) também entregam números de processo, fora desta área e sem levantamento.
-- **Pasta de `retomada` antiga.** A pasta guarda as tabelas já lidas: as páginas gravadas antes desta mudança continuam com o número no formato antigo (no TJRS, só com os dígitos; no `legado` do TJES, sem `processo_antigo`; no TJPI, vazio). Para ter a coluna num formato só, colete numa pasta nova.
+- **Pasta de `retomada` antiga.** A pasta guarda as tabelas já lidas: as páginas gravadas antes desta mudança continuam com o número no formato antigo (no TJRS, só com os dígitos; no `legado` do TJES, sem `numero_antigo`; no TJPI, vazio). Para ter a coluna num formato só, colete numa pasta nova.
 
 ## `session=` fica fora do schema pydantic (decisão #185)
 

@@ -205,7 +205,7 @@ def test_parse_legado_separa_o_cnj_do_numero_antigo(sample):
 
     df = _texto_ausente_como_none(cjsg_parse([pagina]))
 
-    for bruto, processo, antigo in zip(brutos, df["processo"], df["processo_antigo"], strict=True):
+    for bruto, processo, antigo in zip(brutos, df["processo"], df["numero_antigo"], strict=True):
         if " | " in bruto:
             assert bruto == f"{antigo} | {processo}"
         else:
@@ -218,7 +218,7 @@ def test_parse_legado_com_outros_numeros_juntos_ao_cnj():
 
     df = cjsg_parse([pagina])
 
-    assert list(zip(df["processo"], df["processo_antigo"], strict=True)) == [
+    assert list(zip(df["processo"], df["numero_antigo"], strict=True)) == [
         ("1121376-36.1998.8.08.0024", "024.90.015091-3 | 0000277-20.1998.8.08.0347"),
         ("0989398-33.1998.8.08.0024", "024.97.000697-9 | 0000419-24.1998.8.08.0347"),
         ("0012474-06.2013.8.08.0048", "00029810520138080048"),
@@ -245,20 +245,20 @@ def test_parse_legado_com_outros_numeros_juntos_ao_cnj():
         (None, None, None),
     ],
 )
-def test_parse_legado_processo_e_processo_antigo(numero, processo, antigo):
+def test_parse_legado_processo_e_numero_antigo(numero, processo, antigo):
     pagina = {"core_used": "legado", "docs": [{"numero_processo_legado": numero}]}
 
     linha = _texto_ausente_como_none(cjsg_parse([pagina])).iloc[0]
 
-    assert (linha["processo"], linha["processo_antigo"]) == (processo, antigo)
+    assert (linha["processo"], linha["numero_antigo"]) == (processo, antigo)
 
 
 @pytest.mark.parametrize(
     ("core", "tem"), [("legado", True), ("pje2g", False), ("pje2g_mono", False), ("turma_recursal_legado", False)]
 )
-def test_parse_processo_antigo_so_no_legado(core, tem):
-    """``processo_antigo`` é coluna só do ``legado``, também na busca vazia."""
-    assert ("processo_antigo" in cjsg_parse([{"core_used": core, "docs": []}]).columns) is tem
+def test_parse_numero_antigo_so_no_legado(core, tem):
+    """``numero_antigo`` é coluna só do ``legado``, também na busca vazia."""
+    assert ("numero_antigo" in cjsg_parse([{"core_used": core, "docs": []}]).columns) is tem
 
 
 def test_parse_so_completa_os_zeros_na_turma_recursal():
