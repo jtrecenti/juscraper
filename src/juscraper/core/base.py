@@ -5,12 +5,11 @@ import inspect
 import logging
 import tempfile
 import threading
-from abc import ABC
 from collections.abc import Callable, Mapping
 from contextvars import ContextVar
 from numbers import Integral
 from pathlib import Path
-from typing import Any, ClassVar, ParamSpec, TypeVar, cast
+from typing import Any, ParamSpec, TypeVar, cast
 
 import pandas as pd
 from pydantic import BaseModel
@@ -174,15 +173,8 @@ def recusar_kwargs_sem_efeito(
         raise TypeError(f"{mensagem_de_kwargs_inesperados(metodo, recusados)} ({dica})")
 
 
-class BaseScraper(ABC):
+class BaseScraper:
     """Base scraper class for court data extraction."""
-
-    # Prefixo do diretório temporário criado quando o usuário não informa
-    # ``download_path``. ``None`` usa o padrão do ``tempfile``.
-    PREFIXO_DIRETORIO_TEMPORARIO: ClassVar[str | None] = None
-
-    # ``None`` enquanto ninguém informou caminho nem leu ``download_path``.
-    _download_path: str | None
 
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Embrulha os métodos públicos para que texto ausente saia como ``None``.
@@ -207,14 +199,25 @@ class BaseScraper(ABC):
                 setattr(dono, nome, embrulhado)
 
     def __init__(self, tribunal_name: str) -> None:
-        """Guarda o nome do tribunal; o nível de log começa em ``0`` e a pasta de download, vazia.
+        """Guarda o nome do tribunal.
 
         Args:
             tribunal_name: Sigla do tribunal ou nome do agregador.
         """
         self.tribunal_name = tribunal_name
-        self.verbose = 0
-        self._download_path = None
+
+
+class PastaDeDownloadMixin:
+    """Raspador que grava arquivos: ``download_path`` no construtor e :meth:`set_download_path`.
+
+    Só herda desta classe o raspador cujos métodos gravam em
+    :attr:`download_path` (páginas brutas, peças, PDFs); o construtor dele
+    recebe ``download_path`` e chama :meth:`set_download_path`. O
+    ``tests/core/test_download_path.py`` confere a lista.
+    """
+
+    # ``None`` enquanto ninguém informou caminho nem leu ``download_path``.
+    _download_path: str | None = None
 
     @property
     def download_path(self) -> str:
@@ -224,12 +227,8 @@ class BaseScraper(ABC):
                 # Segunda checagem: outra thread pode ter criado o diretório
                 # enquanto esta esperava a trava.
                 if self._download_path is None:
-                    self._download_path = tempfile.mkdtemp(prefix=self.PREFIXO_DIRETORIO_TEMPORARIO)
-                    if self.verbose:
-                        logger.info(
-                            "Caminho de download definido como '%s'.",
-                            self._download_path
-                        )
+                    self._download_path = tempfile.mkdtemp()
+                    logger.info("Caminho de download definido como '%s'.", self._download_path)
         return self._download_path
 
     @download_path.setter
@@ -247,19 +246,6 @@ class BaseScraper(ABC):
         Path(pasta).mkdir(parents=True, exist_ok=True)
         return str(pasta)
 
-    def set_verbose(self, verbose: int) -> None:
-        """Define o nível de detalhe das mensagens do raspador.
-
-        Args:
-            verbose: Nível de detalhe; ``0`` não registra nada.
-
-        Examples: Exemplo
-            >>> import juscraper as jus
-            >>> tjrs = jus.scraper("tjrs")
-            >>> tjrs.set_verbose(1)
-        """
-        self.verbose = verbose
-
     def set_download_path(self, path: str | None) -> None:
         """Define a pasta dos downloads.
 
@@ -269,22 +255,14 @@ class BaseScraper(ABC):
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjrs = jus.scraper("tjrs")
-            >>> tjrs.set_download_path("dados/tjrs")
+            >>> tse = jus.scraper("tse")
+            >>> tse.set_download_path("dados/tse")
         """
         if path is None:
             self._download_path = None
             return
         if not Path(path).is_dir():
-            if self.verbose:
-                logger.info(
-                    "O caminho de download '%s' não é um diretório. Criando esse diretório...",
-                    path
-                )
+            logger.info("O caminho de download '%s' não é um diretório. Criando esse diretório...", path)
             Path(path).mkdir(parents=True, exist_ok=True)
         self._download_path = path
-        if self.verbose:
-            logger.info(
-                "Caminho de download definido como '%s'.",
-                path
-            )
+        logger.info("Caminho de download definido como '%s'.", path)

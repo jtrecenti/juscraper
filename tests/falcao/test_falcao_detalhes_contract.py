@@ -30,15 +30,26 @@ def _responder_com(corpo: dict) -> None:
 
 
 @responses.activate
-def test_verbose_registra_o_total_no_log(caplog):
+@pytest.mark.parametrize("verbose", [0, 1])
+def test_total_vai_para_o_log_com_qualquer_verbose(caplog, verbose):
     _register("acordaos")
 
     with caplog.at_level(logging.INFO, logger="juscraper.aggregators.falcao.client"):
-        jus.scraper("falcao", sleep_time=0).listar_decisoes("dano moral", paginas=1)
-        assert "Falcao/acordaos: 5 resultados (entrega até 200) em 1 paginas de 10." in caplog.messages
-        caplog.clear()
-        jus.scraper("falcao", verbose=0, sleep_time=0).listar_decisoes("dano moral", paginas=1)
-        assert not any("resultados (entrega" in mensagem for mensagem in caplog.messages)
+        jus.scraper("falcao", verbose=verbose, sleep_time=0).listar_decisoes("dano moral", paginas=1)
+
+    assert "Falcao/acordaos: 5 resultados (entrega até 200) em 1 paginas de 10." in caplog.messages
+
+
+@responses.activate
+@pytest.mark.parametrize(("verbose", "com_barra"), [(1, True), (0, False)])
+def test_verbose_liga_a_barra_de_progresso_das_paginas(capsys, verbose, com_barra):
+    _register("acordaos", total=20)
+
+    jus.scraper("falcao", verbose=verbose, sleep_time=0).listar_decisoes(
+        "dano moral", paginas=[1, 2], **_MENOS_RECENTE
+    )
+
+    assert ("Falcao/acordaos" in capsys.readouterr().err) is com_barra
 
 
 @responses.activate

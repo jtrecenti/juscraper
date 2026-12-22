@@ -7,14 +7,14 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgComDiretorioScraper, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRN
 
 
-class TJRNScraper(CjsgComDiretorioScraper[InputCJSGTJRN]):
+class TJRNScraper(CjsgScraper[InputCJSGTJRN]):
     """Raspador do Tribunal de Justiça do Rio Grande do Norte (TJRN).
 
     Usa a API JSON do TJRN, sobre Elasticsearch, em ``jurisprudencia.tjrn.jus.br``.
@@ -22,7 +22,6 @@ class TJRNScraper(CjsgComDiretorioScraper[InputCJSGTJRN]):
 
     cpopg = sem_cpopg
     cposg = sem_cposg
-    TRIBUNAL_NAME = "TJRN"
     INPUT_CJSG = InputCJSGTJRN
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
@@ -32,6 +31,16 @@ class TJRNScraper(CjsgComDiretorioScraper[InputCJSGTJRN]):
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=30, expect_json=True),
     }
+
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Configura o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes do perfil HTTP ``cjsg``.
+        """
+        super().__init__("TJRN", sleep_time=sleep_time, politica=politica)
 
     def cjsg(
         self,

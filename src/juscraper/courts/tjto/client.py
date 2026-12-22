@@ -10,7 +10,7 @@ import requests
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestPolicy
 from juscraper.core.waf import USER_AGENT
-from juscraper.courts._cjsg import CjsgComDiretorioScraper, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search
@@ -20,12 +20,11 @@ from .parse import cjsg_parse_manager
 from .schemas import InputCJPGTJTO, InputCJSGTJTO
 
 
-class TJTOScraper(CjsgComDiretorioScraper[InputCJSGTJTO]):
+class TJTOScraper(CjsgScraper[InputCJSGTJTO]):
     """Raspador do Tribunal de Justiça do Tocantins."""
 
     cpopg = sem_cpopg
     cposg = sem_cposg
-    TRIBUNAL_NAME = "TJTO"
     INPUT_CJSG = InputCJSGTJTO
     _cjsg_parse = staticmethod(cjsg_parse_manager)
 
@@ -35,6 +34,16 @@ class TJTOScraper(CjsgComDiretorioScraper[InputCJSGTJTO]):
         "ementa": RequestPolicy(timeout=30, expect_json=True),
         "cjsg": RequestPolicy(timeout=60),
     }
+
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Configura o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes dos perfis HTTP ``ementa`` e ``cjsg``.
+        """
+        super().__init__("TJTO", sleep_time=sleep_time, politica=politica)
 
     def _configure_session(self, session: requests.Session) -> None:
         super()._configure_session(session)

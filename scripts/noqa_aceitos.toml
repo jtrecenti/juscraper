@@ -73,11 +73,6 @@ codigo = "PLR0913"
 criterio = "Método público: os filtros nomeados são a assinatura da API."
 
 [[aceito]]
-arquivo = "src/juscraper/courts/trf6/client.py"
-codigo = "PLR0913"
-criterio = "Construtor público: um parâmetro por ajuste do raspador."
-
-[[aceito]]
 arquivo = "src/juscraper/schemas/types.py"
 codigo = "TRY004"
 criterio = "Validador pydantic: só `ValueError` vira `ValidationError`."

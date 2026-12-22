@@ -50,7 +50,7 @@ def _instalar_paginas(monkeypatch, paginas: list[dict[str, Any] | None]) -> None
 
 @responses.activate
 def test_json_malformado_apos_pagina_valida_nao_devolve_resultado_parcial():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     responses.add(responses.POST, URL_TJSP, json=_pagina(1), status=200)
     responses.add(
         responses.POST,
@@ -75,7 +75,7 @@ def test_json_malformado_apos_pagina_valida_nao_devolve_resultado_parcial():
 
 @responses.activate
 def test_resposta_estruturalmente_malformada_apos_pagina_valida_preserva_parcial():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     sample_body = load_sample("datajud", "listar_processos/results_normal_page_01.json")
     sample = json.loads(sample_body)
     processos_sample = [hit["_source"]["numeroProcesso"] for hit in sample["hits"]["hits"]]
@@ -106,7 +106,7 @@ def test_resposta_estruturalmente_malformada_apos_pagina_valida_preserva_parcial
 
 @responses.activate
 def test_hits_null_apos_pagina_valida_gera_erro_com_resultado_parcial():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     responses.add(responses.POST, URL_TJSP, json=_pagina(1), status=200)
     responses.add(
         responses.POST,
@@ -128,7 +128,7 @@ def test_hits_null_apos_pagina_valida_gera_erro_com_resultado_parcial():
 
 @responses.activate
 def test_hits_none_apos_pagina_valida_preserva_resultado_parcial():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     responses.add(responses.POST, URL_TJSP, json=_pagina(1, total=25), status=200)
     responses.add(responses.POST, URL_TJSP, json={"hits": None}, status=200)
 
@@ -150,7 +150,7 @@ def test_hits_none_apos_pagina_valida_preserva_resultado_parcial():
 
 @responses.activate
 def test_hits_total_string_na_primeira_pagina_gera_erro_parcial():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     pagina1 = _pagina(1, total=25)
     pagina1["hits"]["total"] = "25"
     responses.add(responses.POST, URL_TJSP, json=pagina1, status=200)
@@ -170,7 +170,7 @@ def test_hits_total_string_na_primeira_pagina_gera_erro_parcial():
 
 @responses.activate
 def test_hits_hits_string_apos_pagina_valida_preserva_resultado_parcial():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     pagina2 = _pagina(2, total=25)
     pagina2["hits"]["hits"] = "0123456789abcdef"
     responses.add(responses.POST, URL_TJSP, json=_pagina(1, total=25), status=200)
@@ -198,7 +198,7 @@ def test_hits_hits_string_apos_pagina_valida_preserva_resultado_parcial():
 
 @responses.activate
 def test_hit_final_sem_dict_apos_pagina_valida_preserva_resultado_parcial():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     pagina2 = _pagina(2, total=25)
     pagina2["hits"]["hits"][-1] = "not-a-dict"
     responses.add(responses.POST, URL_TJSP, json=_pagina(1, total=25), status=200)
@@ -229,7 +229,7 @@ def test_hit_final_sem_dict_apos_pagina_valida_preserva_resultado_parcial():
 
 @responses.activate
 def test_pagina_intermediaria_com_hits_null_gera_erro_parcial():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     pagina1 = _pagina(1, total=25)
     pagina1["hits"]["hits"] = None
     responses.add(responses.POST, URL_TJSP, json=pagina1, status=200)
@@ -253,7 +253,7 @@ def test_pagina_intermediaria_com_hits_null_gera_erro_parcial():
 
 @responses.activate
 def test_pagina_vazia_antes_do_total_exato_gera_erro_parcial():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     responses.add(responses.POST, URL_TJSP, json=_pagina(1, total=25), status=200)
     responses.add(
         responses.POST,
@@ -284,7 +284,7 @@ def test_pagina_vazia_antes_do_total_exato_gera_erro_parcial():
 
 @responses.activate
 def test_pagina_curta_antes_do_total_exato_gera_erro_parcial():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     responses.add(responses.POST, URL_TJSP, json=_pagina(1, total=25), status=200)
     responses.add(responses.POST, URL_TJSP, json=_pagina(2, tamanho=1, total=25), status=200)
 
@@ -312,7 +312,7 @@ def test_pagina_curta_antes_do_total_exato_gera_erro_parcial():
 def test_cursor_search_after_ausente_com_pagina_pendente_gera_erro_parcial():
     pagina = _pagina(1)
     del pagina["hits"]["hits"][-1]["sort"]
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     responses.add(responses.POST, URL_TJSP, json=pagina, status=200)
 
     with pytest.raises(ColetaParcialError) as exc_info:
@@ -333,7 +333,7 @@ def test_falha_em_um_alias_nao_impede_consulta_dos_demais():
     cnj_tjac = "00033258820148010001"
     cnj_tjsp = "01234567820238260001"
     url_tjac = "https://api-publica.datajud.cnj.jus.br/api_publica_tjac/_search"
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     responses.add(responses.POST, url_tjac, status=500)
     responses.add(responses.POST, URL_TJSP, json=_pagina(2, tamanho=1, total=1), status=200)
 
@@ -353,7 +353,7 @@ def test_falha_em_um_alias_nao_impede_consulta_dos_demais():
 
 @responses.activate
 def test_campo_hits_hits_ausente_apos_pagina_valida_gera_erro_parcial():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     responses.add(responses.POST, URL_TJSP, json=_pagina(1), status=200)
     responses.add(responses.POST, URL_TJSP, json={"hits": {}}, status=200)
 
@@ -381,7 +381,7 @@ def test_campo_hits_hits_ausente_apos_pagina_valida_gera_erro_parcial():
     ],
 )
 def test_envelope_invalido_na_pagina_de_navegacao_gera_erro_parcial(resposta):
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     responses.add(responses.POST, URL_TJSP, json=resposta, status=200)
 
     with pytest.raises(ColetaParcialError) as exc_info:
@@ -404,7 +404,7 @@ def test_envelope_invalido_na_pagina_de_navegacao_gera_erro_parcial(resposta):
 
 @responses.activate
 def test_hit_com_source_vazio_nao_encerra_coleta_silenciosamente():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     pagina2 = _pagina(2, tamanho=1, total=11)
     pagina2["hits"]["hits"][0]["_source"] = {}
     responses.add(responses.POST, URL_TJSP, json=_pagina(1, total=11), status=200)
@@ -431,7 +431,7 @@ def test_hit_com_source_vazio_nao_encerra_coleta_silenciosamente():
 def test_hit_sem_source_apos_pagina_valida_gera_erro_preservando_parcial():
     pagina2 = _pagina(2)
     del pagina2["hits"]["hits"][4]["_source"]
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     responses.add(responses.POST, URL_TJSP, json=_pagina(1), status=200)
     responses.add(responses.POST, URL_TJSP, json=pagina2, status=200)
 
@@ -454,7 +454,7 @@ def test_source_que_nao_e_objeto_gera_erro_em_vez_de_coluna_0():
     """Com ``mostrar_movs=True``, o texto do ``_source`` entrava no DataFrame como coluna ``0``, sem erro."""
     pagina1 = _pagina(1, tamanho=1, total=1)
     pagina1["hits"]["hits"][0]["_source"] = "não é objeto"
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     responses.add(responses.POST, URL_TJSP, json=pagina1, status=200)
 
     with pytest.raises(ColetaParcialError) as exc_info:
@@ -467,7 +467,7 @@ def test_source_que_nao_e_objeto_gera_erro_em_vez_de_coluna_0():
 
 @responses.activate
 def test_erro_parcial_informa_alias_pagina_total_e_causa():
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    scraper = jus.scraper("datajud", sleep_time=0.0)
     responses.add(
         responses.POST,
         URL_TJSP,
@@ -511,7 +511,7 @@ def test_erro_parcial_informa_alias_pagina_total_e_causa():
 @responses.activate
 @pytest.mark.parametrize("politica, esperado", [(None, 60), ({"busca": {"timeout": 180}}, 180)])
 def test_timeout_do_perfil_chega_ao_listar_processos(mocker, politica, esperado):
-    scraper = jus.scraper("datajud", verbose=0, politica=politica)
+    scraper = jus.scraper("datajud", politica=politica)
     espiao = mocker.spy(scraper.session, "request")
     responses.add(responses.POST, URL_TJSP, json=RESPOSTA_VAZIA)
 
@@ -523,7 +523,7 @@ def test_timeout_do_perfil_chega_ao_listar_processos(mocker, politica, esperado)
 @responses.activate
 @pytest.mark.parametrize("politica, esperado", [(None, 60), ({"busca": {"timeout": 180}}, 180)])
 def test_timeout_do_perfil_chega_ao_contar_processos(mocker, politica, esperado):
-    scraper = jus.scraper("datajud", verbose=0, sleep_time=0.0, politica=politica)
+    scraper = jus.scraper("datajud", sleep_time=0.0, politica=politica)
     espiao = mocker.spy(scraper.session, "request")
     responses.add(responses.POST, URL_TJSP, json=RESPOSTA_VAZIA)
 
@@ -534,7 +534,7 @@ def test_timeout_do_perfil_chega_ao_contar_processos(mocker, politica, esperado)
 
 @responses.activate
 def test_timeout_do_perfil_vale_tambem_no_retry_com_size_reduzido(mocker):
-    scraper = jus.scraper("datajud", verbose=0, politica={"busca": {"timeout": 180}})
+    scraper = jus.scraper("datajud", politica={"busca": {"timeout": 180}})
     espiao = mocker.spy(scraper.session, "request")
     responses.add(responses.POST, URL_TJSP, status=504)
     responses.add(responses.POST, URL_TJSP, json=RESPOSTA_VAZIA)
@@ -637,7 +637,7 @@ def test_falha_na_primeira_pagina_lanca_erro_parcial_com_diagnostico(monkeypatch
     _instalar_paginas(monkeypatch, [None])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP")
+        jus.scraper("datajud").listar_processos(tribunal="TJSP")
 
     mensagem = str(exc_info.value)
     assert "página 1. Resultados parciais em erro.resultado: nenhum registro recebido" in mensagem
@@ -654,7 +654,7 @@ def test_falha_no_meio_lanca_erro_parcial_preservando_contagem(monkeypatch):
     _instalar_paginas(monkeypatch, [_pagina(1), _pagina(2), None])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(
+        jus.scraper("datajud").listar_processos(
             tribunal="TJSP", tamanho_pagina=10
         )
 
@@ -670,7 +670,7 @@ def test_total_truncado_pelo_elasticsearch_vira_pelo_menos(monkeypatch):
     _instalar_paginas(monkeypatch, [_pagina(1, total=10000, relation="gte"), None])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     erro = exc_info.value
     assert len(erro.resultado) == 10
@@ -682,7 +682,7 @@ def test_contagem_usa_o_tamanho_real_das_paginas(monkeypatch):
     _instalar_paginas(monkeypatch, [_pagina(1, tamanho=20, total=50), None])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=20)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=20)
 
     erro = exc_info.value
     assert len(erro.resultado) == 20
@@ -696,7 +696,7 @@ def test_total_sem_relation_e_tratado_como_exato(monkeypatch):
     _instalar_paginas(monkeypatch, [pagina, None])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     erro = exc_info.value
     assert len(erro.resultado) == 10
@@ -726,7 +726,7 @@ def test_total_da_pagina_1_segue_a_regra_de_contar_processos(monkeypatch, total)
     pagina = _pagina(1)
     pagina["hits"]["total"] = total
     _instalar_paginas(monkeypatch, [pagina, copy.deepcopy(pagina)])
-    scraper = jus.scraper("datajud", verbose=0)
+    scraper = jus.scraper("datajud")
 
     with pytest.raises(ColetaParcialError) as exc_info:
         scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10)
@@ -744,7 +744,7 @@ def test_pagina_com_hits_null_apos_pagina_valida_lanca_erro_parcial(monkeypatch)
     _instalar_paginas(monkeypatch, [_pagina(1), {"hits": {"total": {"value": 25}, "hits": None}}])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(
+        jus.scraper("datajud").listar_processos(
             tribunal="TJSP", tamanho_pagina=10
         )
 
@@ -768,7 +768,7 @@ def test_paginas_descartadas_antes_do_intervalo_nao_contam_como_recebidas(monkey
     _instalar_paginas(monkeypatch, [_pagina(1), _pagina(2), None])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(
+        jus.scraper("datajud").listar_processos(
             tribunal="TJSP", tamanho_pagina=10, paginas=range(2, 4)
         )
 
@@ -825,7 +825,7 @@ def test_termino_antes_do_total_exato_levanta_em_todo_modo_de_paginas(
     _instalar_paginas(monkeypatch, [_pagina(1, total=25), _pagina(2, tamanho=tamanho_pagina_2, total=25)])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(
+        jus.scraper("datajud").listar_processos(
             tribunal="TJSP", tamanho_pagina=10, paginas=modo,
         )
 
@@ -853,7 +853,7 @@ def test_termino_antes_do_total_exato_levanta_em_todo_modo_de_paginas(
 def test_coleta_completa_nao_levanta_em_todo_modo_de_paginas(monkeypatch, modo, paginas_da_api, tamanhos):
     _instalar_paginas(monkeypatch, paginas_da_api)
 
-    df = jus.scraper("datajud", verbose=0).listar_processos(
+    df = jus.scraper("datajud").listar_processos(
         tribunal="TJSP", tamanho_pagina=10, paginas=modo,
     )
 
@@ -866,7 +866,7 @@ def test_falha_de_parse_com_paginas_que_pula_a_primeira_informa_o_total(monkeypa
     _instalar_paginas(monkeypatch, [_pagina(1, total=25), pagina_2])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(
+        jus.scraper("datajud").listar_processos(
             tribunal="TJSP", tamanho_pagina=10, paginas=range(2, 4),
         )
 
@@ -909,7 +909,7 @@ def test_falha_na_pagina_2_diz_onde_parou_quanto_veio_e_por_que(monkeypatch, pag
     _instalar_paginas(monkeypatch, [_pagina(1), pagina_2])
 
     with pytest.raises(ColetaParcialError) as exc_info:
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP", tamanho_pagina=10)
+        jus.scraper("datajud").listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     erro = exc_info.value
     assert str(erro) == f"{_DIAGNOSTICO_PAGINA_2} {motivo}"
@@ -937,4 +937,4 @@ def test_nota_da_coleta_parcial_do_alias_entra_na_mensagem(monkeypatch):
 
     monkeypatch.setattr(datajud_client.DatajudScraper, "_listar_processos_por_alias", falhar)
     with pytest.raises(ColetaParcialError, match=r"falha no alias\. Os arquivos baixados ficaram em /tmp/x\."):
-        jus.scraper("datajud", verbose=0).listar_processos(tribunal="TJSP")
+        jus.scraper("datajud").listar_processos(tribunal="TJSP")

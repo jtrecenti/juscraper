@@ -30,7 +30,7 @@ SUCCESS_BODY = {"hits": {"total": {"value": 1, "relation": "eq"}, "hits": []}}
 
 
 def _scraper() -> DatajudScraper:
-    return DatajudScraper(verbose=0, api_key="dummy")
+    return DatajudScraper(api_key="dummy")
 
 
 def _payload(size: int) -> dict:

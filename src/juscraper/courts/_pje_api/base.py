@@ -12,7 +12,7 @@ import requests
 from pydantic import ValidationError
 from tqdm import tqdm
 
-from ...core.base import recusar_kwargs_sem_efeito
+from ...core.base import PastaDeDownloadMixin, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_RESPOSTA_INESPERADA,
@@ -50,7 +50,7 @@ def _id_documento(doc: object) -> object:
     return doc.get("id") if isinstance(doc, dict) else None
 
 
-class PJeAPIScraper(HTTPScraper):
+class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
     """Consulta processual de 1º e 2º grau na consulta pública do PJe (API JSON).
 
     A subclasse define os atributos abaixo e os perfis HTTP ``"api"`` (busca e
@@ -70,7 +70,7 @@ class PJeAPIScraper(HTTPScraper):
 
     def __init__(
         self,
-        verbose: int = 0,
+        *,
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
@@ -78,11 +78,10 @@ class PJeAPIScraper(HTTPScraper):
         """Cria o raspador; ``kwargs`` seguem para :class:`HTTPScraper` (``politica=``, por exemplo)."""
         super().__init__(
             self.TRIBUNAL_NAME,
-            verbose=verbose,
-            download_path=download_path,
             sleep_time=sleep_time,
             **kwargs,
         )
+        self.set_download_path(download_path)
         self._logger = self.APLICACAO_1G.logger
         self._intervalo_pecas = IntervaloEntrePedidos()
 

@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ValidationError
 
-from juscraper.core.base import rotulo_do_metodo_chamado
+from juscraper.core.base import PastaDeDownloadMixin, rotulo_do_metodo_chamado
 from juscraper.core.download import baixar_pdf
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -81,7 +81,7 @@ def _validar(schema: type[_Schema], metodo: str, dados: dict[str, Any]) -> _Sche
         raise
 
 
-class STMScraper(HTTPScraper):
+class STMScraper(PastaDeDownloadMixin, HTTPScraper):
     """Raspador do Superior Tribunal Militar.
 
     Usa a Consulta Judicial Unificada da Justiça Militar da União
@@ -104,7 +104,6 @@ class STMScraper(HTTPScraper):
         sleep_time: Segundos entre duas páginas de resultados e entre dois
             pedidos de inteiro teor (default 1).
         download_path: Pasta de downloads. ``None`` usa um diretório temporário.
-        verbose: Nível de detalhe do log.
         politica: Ajustes dos perfis HTTP ``cjsg``, ``modais``, ``processos``, ``movimentacoes``,
             ``inteiro_teor`` e ``sessoes``, por campo de
             :class:`~juscraper.core.http.RequestPolicy`.
@@ -130,13 +129,11 @@ class STMScraper(HTTPScraper):
         *,
         sleep_time: float = 1.0,
         download_path: str | None = None,
-        verbose: int = 0,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
         """Cria o raspador; os argumentos estão na docstring da classe."""
-        super().__init__(
-            "STM", sleep_time=sleep_time, download_path=download_path, verbose=verbose, politica=politica
-        )
+        super().__init__("STM", sleep_time=sleep_time, politica=politica)
+        self.set_download_path(download_path)
         # Separa os pedidos de inteiro teor desta instância, também no lote.
         self._intervalo_inteiro_teor = IntervaloEntrePedidos()
 

@@ -58,7 +58,6 @@ class STFScraper(HTTPScraper):
         self,
         waf_token: str | None = None,
         *,
-        verbose: int = 0,
         sleep_time: float = 1.0,
         **kwargs: Any,
     ) -> None:
@@ -68,15 +67,13 @@ class STFScraper(HTTPScraper):
             waf_token: Cookie ``aws-waf-token`` já obtido. Sem ele, as buscas vão
                 sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
                 (extra ``juscraper[navegador]``) e o renova a cada novo desafio.
-            verbose: Nível de log.
             sleep_time: Intervalo mínimo, em segundos, entre o fim de uma busca
                 e o começo da seguinte.
             **kwargs: Repassados a :class:`~juscraper.core.http.HTTPScraper`
-                (``download_path`` e ``politica``); nome desconhecido levanta
-                ``TypeError``.
+                (``politica``); nome desconhecido levanta ``TypeError``.
         """
         self._waf_token = waf_token
-        super().__init__("STF", verbose=verbose, sleep_time=sleep_time, **kwargs)
+        super().__init__("STF", sleep_time=sleep_time, **kwargs)
 
     def _configure_session(self, session: requests.Session) -> None:
         session.mount("https://jurisprudencia.stf.jus.br", _STFTLSAdapter())

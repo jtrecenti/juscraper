@@ -20,7 +20,7 @@ import pandas as pd
 import requests
 from pydantic import ValidationError
 
-from ...core.base import mensagem_de_kwargs_inesperados
+from ...core.base import PastaDeDownloadMixin, mensagem_de_kwargs_inesperados
 from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import corpo_json, tabela
@@ -97,7 +97,7 @@ _PESQUISA = PaginaEsperada(
 )
 
 
-class FalcaoScraper(HTTPScraper):
+class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
     """Raspador da Jurisprudência Nacional da Justiça do Trabalho (CSJT)."""
 
     INPUT_LISTAR_DECISOES = InputListarDecisoesFalcao
@@ -109,16 +109,19 @@ class FalcaoScraper(HTTPScraper):
 
     def __init__(
         self,
+        *,
         verbose: int = 1,
         download_path: str | None = None,
         sleep_time: float = 1.0,
-        *,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
         """Cria o raspador, com um ``sessionId`` próprio para todas as páginas.
 
         Args:
-            verbose: Nível de log; ``0`` silencia as mensagens informativas.
+            verbose: Com ``0``, :meth:`listar_decisoes` e
+                :meth:`listar_decisoes_download` não mostram a barra de
+                progresso das páginas. As mensagens informativas saem pelo
+                ``logging``, no logger ``juscraper``, qualquer que seja o valor.
             download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
                 temporária é criada no primeiro uso.
             sleep_time: Pausa, em segundos, entre as requisições da busca. Default 1.
@@ -126,13 +129,9 @@ class FalcaoScraper(HTTPScraper):
                 :class:`~juscraper.core.http.RequestPolicy`), por exemplo
                 ``{"listagem": {"timeout": 60, "max_retries": 5}}``.
         """
-        super().__init__(
-            "Falcao",
-            verbose=verbose,
-            download_path=download_path,
-            sleep_time=sleep_time,
-            politica=politica,
-        )
+        super().__init__("Falcao", sleep_time=sleep_time, politica=politica)
+        self.verbose = verbose
+        self.set_download_path(download_path)
         # Um sessionId por instancia, reusado em todas as paginas — espelha o
         # cookie de 30 dias do frontend oficial.
         self.session_id = gerar_session_id()
@@ -397,12 +396,11 @@ class FalcaoScraper(HTTPScraper):
 
     def _registrar_total(self, inp: InputListarDecisoesFalcao, total: int, total_paginas: int) -> None:
         """Leva o total da busca sem divisão ao log e avisa quando a coleta para no alcance."""
-        if self.verbose:
-            logger.info(
-                "Falcao/%s: %d resultados (entrega até %d) em %d paginas de %d.",
-                inp.colecao, total, _ALCANCE, total_paginas,
-                inp.tamanho_pagina,
-            )
+        logger.info(
+            "Falcao/%s: %d resultados (entrega até %d) em %d paginas de %d.",
+            inp.colecao, total, _ALCANCE, total_paginas,
+            inp.tamanho_pagina,
+        )
         avisar_alcance(inp, total, total_paginas, _limites())
 
     def _baixar_json(self, inp: InputListarDecisoesFalcao, destino: Path, *, dividir: bool) -> None:

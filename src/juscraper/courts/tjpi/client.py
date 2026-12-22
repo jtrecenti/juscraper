@@ -7,14 +7,14 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.http import RequestPolicy
-from juscraper.courts._cjsg import CjsgComDiretorioScraper, sem_cpopg, sem_cposg
+from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJPI
 
 
-class TJPIScraper(CjsgComDiretorioScraper[InputCJSGTJPI]):
+class TJPIScraper(CjsgScraper[InputCJSGTJPI]):
     """Raspador do Tribunal de Justiça do Piauí (TJPI).
 
     Usa a busca do JusPI em ``jurisprudencia.tjpi.jus.br``. Os resultados vêm
@@ -23,7 +23,6 @@ class TJPIScraper(CjsgComDiretorioScraper[InputCJSGTJPI]):
 
     cpopg = sem_cpopg
     cposg = sem_cposg
-    TRIBUNAL_NAME = "TJPI"
     INPUT_CJSG = InputCJSGTJPI
     _cjsg_download = staticmethod(cjsg_download_manager)
     _cjsg_parse = staticmethod(cjsg_parse_manager)
@@ -33,6 +32,16 @@ class TJPIScraper(CjsgComDiretorioScraper[InputCJSGTJPI]):
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "cjsg": RequestPolicy(timeout=30),
     }
+
+    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+        """Configura o raspador.
+
+        Args:
+            sleep_time: Pausa, em segundos, antes de cada página depois da
+                primeira. Default 1.
+            politica: Ajustes do perfil HTTP ``cjsg``.
+        """
+        super().__init__("TJPI", sleep_time=sleep_time, politica=politica)
 
     def cjsg(
         self,

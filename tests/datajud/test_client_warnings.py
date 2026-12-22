@@ -10,7 +10,7 @@ from juscraper.core.exceptions import ColetaParcialError, causa_original
 
 @pytest.fixture()
 def datajud():
-    return jus.scraper("datajud", verbose=0)
+    return jus.scraper("datajud")
 
 
 class TestRecusaSemRede:

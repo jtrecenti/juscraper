@@ -3,8 +3,8 @@
 Os testes de docstring que valem só para a API publicada partem daqui: o
 ``juscraper.scraper`` e a classe de cada raspador que o ``docs/_gerar.py`` põe
 na referência, com os métodos públicos que a página mostra, inclusive os
-herdados (``:inherited-members:``), como ``set_verbose`` e ``set_download_path``
-da base comum em ``juscraper.core``. O site lê as docstrings pelo napoleon, do
+herdados (``:inherited-members:``), como ``set_download_path``
+de ``juscraper.core``. O site lê as docstrings pelo napoleon, do
 Sphinx; o parser Google do griffe lê as mesmas seções (``Args:``, ``Returns:``,
 ``Raises:``) e dá a estrutura que os testes conferem.
 """

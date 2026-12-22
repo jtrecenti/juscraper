@@ -215,19 +215,15 @@ def call_datajud_api(*, scraper: DatajudScraper, alias: str, query_payload: dict
         "Authorization": f"APIKey {scraper.api_key}",
         "Content-Type": "application/json"
     }
-    verbose = scraper.verbose > 1
-
-    if verbose:
-        logger.info("Calling Datajud API: %s", api_url)
-        logger.debug("Headers: %s", redact_headers(headers))
-        logger.debug("Payload: %s", query_payload)
+    logger.debug("Calling Datajud API: %s", api_url)
+    logger.debug("Headers: %s", redact_headers(headers))
+    logger.debug("Payload: %s", query_payload)
 
     def _registrar(response: requests.Response) -> None:
         # Roda em toda resposta, inclusive nas que o retry repete ou converte em
         # exceção: o corpo de erro do Elasticsearch (``parsing_exception``,
         # ``es_rejected_execution_exception``) só aparece aqui.
-        if verbose:
-            logger.debug("Response Status Code: %s", response.status_code)
+        logger.debug("Response Status Code: %s", response.status_code)
         if not response.ok:
             logger.warning(
                 "DataJud: HTTP %s em %s: %s", response.status_code, api_url, response.text[:1000],

@@ -204,8 +204,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
     def __init__(
         self,
-        verbose: int = 0,
-        download_path: str | None = None,
+        *,
         sleep_time: float = 0.5,
         token: str | None = None,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
@@ -213,8 +212,6 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Cria o raspador; ``token`` passa por :meth:`auth`.
 
         Args:
-            verbose: Nivel de log.
-            download_path: Diretorio de download.
             sleep_time: Intervalo minimo, em segundos, entre os pedidos de um
                 item (pagina da pesquisa, processo, documento) e os do seguinte.
             token: JWT do SSO da PDPJ, validado por :meth:`auth`. ``None``
@@ -234,13 +231,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 finito nem o par ``(conexão, leitura)``), ou quando ``token``
                 é inválido ou está expirado.
         """
-        super().__init__(
-            "pdpj",
-            verbose=verbose,
-            download_path=download_path,
-            sleep_time=sleep_time,
-            politica=politica,
-        )
+        super().__init__("pdpj", sleep_time=sleep_time, politica=politica)
         self.token: str | None = None
         if token:
             self.auth(token)
@@ -282,8 +273,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         InputAuthPdpj(token=token)
         validar_jwt(token)
         self._instalar_credencial(CredencialPdpj(token), salvar_renovacao=False)
-        if self.verbose:
-            logger.info("PDPJ: token JWT aceito.")
+        logger.info("PDPJ: token JWT aceito.")
         return True
 
     def _check_auth(self) -> None:

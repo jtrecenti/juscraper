@@ -57,7 +57,7 @@ _CONTAGEM = {"hits": {"total": {"value": 3, "relation": "eq"}}}
 
 
 def _datajud() -> DatajudScraper:
-    return DatajudScraper(verbose=0, sleep_time=0.0)
+    return DatajudScraper(sleep_time=0.0)
 
 
 def _contar_processos(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:

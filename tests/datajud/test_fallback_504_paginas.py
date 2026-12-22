@@ -63,7 +63,7 @@ def _numeros(primeiro: int, ultimo: int) -> list[str]:
 
 @pytest.fixture
 def scraper():
-    return jus.scraper("datajud", verbose=0, sleep_time=0.0)
+    return jus.scraper("datajud", sleep_time=0.0)
 
 
 @contextlib.contextmanager

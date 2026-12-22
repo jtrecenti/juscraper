@@ -404,6 +404,36 @@ saiu na 0.7.0 e levanta `TypeError`:
 Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.
 
+### Construtores: `verbose` e `download_path` sem efeito removidos
+
+Os argumentos de construtor que eram aceitos sem mudar nada saíram sem ciclo
+de deprecação. Passá-los levanta `TypeError`.
+
+- `download_path` e `set_download_path()` ficam só nos raspadores que gravam
+  nessa pasta: TJSP, TJAC, TJAL, TJAM, TJCE, TJMS, TJPE, TRF1, TRF3, TRF5,
+  TSE, STM e Falcão. Nos demais, tire o argumento; para guardar uma coleta
+  numa pasta, use `retomada=`.
+- `verbose` e `set_verbose()` saíram de todos os raspadores, menos o Falcão.
+  As mensagens informativas saem sempre pelo `logging`, no logger
+  `juscraper`, e o Python só as mostra se o `logging` estiver configurado
+  para isso. No Falcão, `verbose=0` continua escondendo a barra de progresso.
+- Os construtores passam a aceitar só argumentos nomeados, fora o primeiro
+  do DataJud (`api_key`) e do STF (`waf_token`).
+
+```python
+# Antes
+tjpi = jus.scraper("tjpi", verbose=1, download_path="dados")
+datajud = jus.scraper("datajud", verbose=2)
+
+# Depois
+import logging
+
+logging.basicConfig()
+logging.getLogger("juscraper").setLevel(logging.INFO)  # DEBUG mostra cada pedido ao DataJud
+tjpi = jus.scraper("tjpi")
+datajud = jus.scraper("datajud")
+```
+
 ### `DesafioF5Error` em `juscraper.core.exceptions` (0.7.0)
 
 O desafio em JavaScript do bot manager F5 (o sistema que filtra robôs)

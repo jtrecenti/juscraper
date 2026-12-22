@@ -10,6 +10,7 @@ from typing import Any, ClassVar, NoReturn
 import numpy as np
 import pandas as pd
 
+from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.download import baixar_pdf
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
 from juscraper.core.http import HTTPScraper, RequestPolicy
@@ -51,7 +52,7 @@ _LOTE_INTEIRO_TEOR = DownloadEmLote(
 )
 
 
-class TSEScraper(HTTPScraper):
+class TSEScraper(PastaDeDownloadMixin, HTTPScraper):
     """Raspador do Tribunal Superior Eleitoral.
 
     Cobre o que o portal de jurisprudência entrega sem captcha: o PDF do
@@ -68,7 +69,6 @@ class TSEScraper(HTTPScraper):
             serviço não distingue uma da outra; cada pedido espera o
             ``sleep_time`` da instância que o faz.
         download_path: Pasta padrão dos PDFs. ``None`` usa um diretório temporário.
-        verbose: Nível de detalhe do log.
         politica: Ajustes dos perfis HTTP ``catalogo`` e ``inteiro_teor``, por
             campo de :class:`~juscraper.core.http.RequestPolicy`.
     """
@@ -90,13 +90,11 @@ class TSEScraper(HTTPScraper):
         *,
         sleep_time: float = INTERVALO_INTEIRO_TEOR,
         download_path: str | None = None,
-        verbose: int = 0,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
         """Cria o raspador; os argumentos estão na docstring da classe."""
-        super().__init__(
-            "TSE", sleep_time=sleep_time, download_path=download_path, verbose=verbose, politica=politica
-        )
+        super().__init__("TSE", sleep_time=sleep_time, politica=politica)
+        self.set_download_path(download_path)
 
     def cjsg(self, *args: object, **kwargs: object) -> NoReturn:
         """Busca de jurisprudência: não implementada para o TSE, porque o portal exige captcha.

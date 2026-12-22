@@ -90,7 +90,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
     def __init__(
         self,
-        verbose: int = 0,
+        *,
         download_path: str | None = None,
         sleep_time: float = 0.5,
         **kwargs: Any,
@@ -98,7 +98,6 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """Cria o raspador.
 
         Args:
-            verbose: Nível de log; ``0`` silencia as mensagens informativas.
             download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
                 temporária é criada no primeiro uso.
             sleep_time: Pausa, em segundos, antes de cada página depois da
@@ -107,7 +106,6 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 como ``politica``; nome desconhecido levanta ``TypeError``.
         """
         super().__init__(
-            verbose=verbose,
             download_path=download_path,
             sleep_time=sleep_time,
             **kwargs,
