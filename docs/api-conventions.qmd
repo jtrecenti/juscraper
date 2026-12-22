@@ -1315,7 +1315,10 @@ df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
   made. In `baixar_acordaos_por_processo` these become the `motivo_falha` values
   `nao_encontrado`, `sem_acordao`, `nao_pdf`, `resposta_inesperada` and
   `entrada_invalida`; a PDF that could not be written to disk becomes
-  `erro_de_gravacao`. All exceptions are imported from
+  `erro_de_gravacao`. In TJSP, a row that came from eproc (`fonte="eproc"`,
+  from `cjsg` with `fonte="eproc"` or `"ambos"`) becomes `entrada_invalida`
+  with no request: its acórdão is not in eSAJ. The check reads the `fonte`
+  column, so keep it in the table. All exceptions are imported from
   `juscraper.courts._esaj.acordao`.
 - **Password-protected documents.** Documents that ask for the process
   password are skipped. If the acórdão of the requested date is one of

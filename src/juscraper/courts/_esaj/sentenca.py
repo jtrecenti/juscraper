@@ -18,7 +18,7 @@ import pandas as pd
 
 from ...core.download import baixar_pdf
 from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
-from .acordao import codigo_da_linha
+from .acordao import codigo_da_linha, so_do_esaj
 from .base import EsajSearchScraper
 from .pasta import pdf_pela_pasta
 from .schemas import InputBaixarSentencasEsaj
@@ -159,7 +159,7 @@ class EsajSentencaScraper(EsajSearchScraper):
                 com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
                 o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
                 gravado (disco cheio, pasta sem permissão). No TJSP, a linha
-                que veio do eproc, sem os códigos do eSAJ, sai com
+                que veio do eproc (``fonte="eproc"``) sai com
                 ``entrada_invalida``, sem pedido.
 
         Examples: Exemplo
@@ -171,8 +171,11 @@ class EsajSentencaScraper(EsajSearchScraper):
         inp = InputBaixarSentencasEsaj(cjpg=cjpg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
             self._tabela_do_lote(inp.cjpg, _LOTE_SENTENCA.colunas),
-            lambda linha: self.baixar_sentenca(
-                linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, inp.diretorio
+            so_do_esaj(
+                lambda linha: self.baixar_sentenca(
+                    linha.cd_processo, linha.cd_foro, linha.cd_documento, linha.nm_alias, inp.diretorio
+                ),
+                self.FONTES_FORA_DO_ESAJ,
             ),
             _LOTE_SENTENCA,
             f"{type(self).__name__}.baixar_sentencas",

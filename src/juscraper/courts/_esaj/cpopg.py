@@ -173,7 +173,8 @@ class EsajCpopgScraper(EsajSearchScraper):
                 ``incidentes`` e ``delegacia``, ligadas a ``basicos`` por
                 ``file_path``; o bloco que a página não tem sai como tabela
                 vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
-                ``basicos``, com ``motivo_falha`` ``None`` quando lido; o que
+                ``basicos``, com o número em ``id_processo`` (``None`` na
+                célula vazia) e ``motivo_falha`` ``None`` quando lido; o que
                 falhou tem só ``id_processo`` e o motivo (``nao_encontrado``,
                 ``entrada_invalida``, ``http_<status>``, ``conexao``,
                 ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou

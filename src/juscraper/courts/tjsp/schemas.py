@@ -23,9 +23,8 @@ from __future__ import annotations
 
 from typing import Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from ...schemas import OutputCnjConsultaBase
 from ...utils.cnj import clean_cnj
 from ...utils.params import exigir_algum_criterio
 from .._esaj.schemas import (
@@ -214,5 +213,9 @@ class InputCPOSGTJSP(ConsultaPorCnjEsaj, _MethodHtml):
     """Filtros de :meth:`TJSPScraper.cposg` e :meth:`TJSPScraper.cposg_download`."""
 
 
-class OutputCPOSGTJSP(OutputCnjConsultaBase):
-    """Colunas de :meth:`TJSPScraper.cposg`."""
+class OutputCPOSGTJSP(BaseModel):
+    """Colunas de :meth:`TJSPScraper.cposg`: o número do processo; as demais estão no ``Returns`` dele."""
+
+    processo: str | None  # None na linha entrada_invalida da célula vazia
+
+    model_config = ConfigDict(extra="allow")
