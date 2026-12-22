@@ -168,3 +168,13 @@ def test_valor_fora_da_lista_traz_a_dica_do_filtro(filtro, valor, url, dica):
     # A dica vem logo depois da lista (ou dos nomes parecidos), sem nada antes dela.
     assert re.search(rf"[\])]\. {re.escape(dica)} A lista é a lida na primeira busca", str(erro.value))
     assert ("código CNJ" in str(erro.value)) is (filtro != "relator")
+
+
+@responses.activate
+def test_pagina_com_mais_decisoes_que_a_contagem_levanta():
+    """A página 1 real com ``X-Total-Count`` menor que as decisões dela: a contagem não confere, e a busca levanta."""
+    dados = sample("results_normal_page_01")
+    registrar_busca({"cabecalhos": {**dados["cabecalhos"], "X-Total-Count": "3"}, "corpo": dados["corpo"]})
+
+    with pytest.raises(PaginaInesperadaError, match=f"traz {len(dados['corpo'])} resultado"):
+        jus.scraper("tjpe", sleep_time=0).cjsg_download("dano moral", paginas=1, tipo_decisao="todos")
