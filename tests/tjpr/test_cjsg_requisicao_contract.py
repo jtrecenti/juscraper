@@ -23,50 +23,15 @@ from juscraper.courts.tjpr.exceptions import EmentaPendenteWarning
 from juscraper.courts.tjpr.parse import ajustar_tabela_gravada, cjsg_parse
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import load_sample, timeout_enviado, trocar_todas, urls_enviadas
-from tests.tjpr._helpers import BASE_URL, add_ementa_completa, add_home, add_search_page
+from tests.tjpr._helpers import BASE_URL, add_ementa_completa, add_home, add_search_page, corpo_da_busca
 
 URL_DA_BUSCA = f"{SEARCH_URL}?actionType=pesquisar"
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36 Edg/135.0.0.0"
 )
-# Os 33 campos do formulário de busca, com a busca só pelo termo, na página 3.
-CORPO_DA_PAGINA_3 = {
-    "usuarioCienteSegredoJustica": "false",
-    "segredoJustica": "pesquisar com",
-    "id": "",
-    "chave": "",
-    "dataJulgamentoInicio": "",
-    "dataJulgamentoFim": "",
-    "dataPublicacaoInicio": "",
-    "dataPublicacaoFim": "",
-    "processo": "",
-    "acordao": "",
-    "idComarca": "",
-    "idRelator": "",
-    "idOrgaoJulgador": "",
-    "idClasseProcessual": "",
-    "idAssunto": "",
-    "pageVoltar": "2",
-    "idLocalPesquisa": "1",
-    "ambito": "-1",
-    "descricaoAssunto": "",
-    "descricaoClasseProcessual": "",
-    "nomeComarca": "",
-    "nomeOrgaoJulgador": "",
-    "nomeRelator": "",
-    "idTipoDecisaoAcordao": "",
-    "idTipoDecisaoMonocratica": "",
-    "idTipoDecisaoDuvidaCompetencia": "",
-    "criterioPesquisa": "dano moral",
-    "pesquisaLivre": "",
-    "pageSize": "50",
-    "pageNumber": "3",
-    "sortColumn": "processo_sDataJulgamento",
-    "sortOrder": "DESC",
-    "page": "2",
-    "iniciar": "Pesquisar",
-}
+# O formulário de busca só pelo termo, na página 3.
+CORPO_DA_PAGINA_3 = corpo_da_busca(pageVoltar="2", pageNumber="3", page="2")
 
 
 def _criterios_das_ementas_completas() -> set[tuple[str, str]]:
