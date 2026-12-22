@@ -135,7 +135,7 @@ class _AdapterQueAnotaAThread(BaseAdapter):
         super().__init__()
         self.threads: list[str] = []
 
-    def send(self, request, **_kwargs):  # type: ignore[override]
+    def send(self, request, *_args, **_kwargs):
         self.threads.append(threading.current_thread().name)
         resposta = requests.Response()
         resposta.status_code = 200
@@ -178,7 +178,7 @@ class _AdapterQuePedeEmOutraSessao(_AdapterDoPedidoInteiro):
         super().__init__()
         self.outra = outra
 
-    def send(self, request, **_kwargs):  # type: ignore[override]
+    def send(self, request, *_args, **_kwargs):
         self.outra.get("https://outra.test/", timeout=None)
         return super().send(request)
 

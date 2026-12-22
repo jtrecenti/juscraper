@@ -26,9 +26,6 @@ WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))
 BLOQUEANTES = ("changelog.yml", "lint.yml", "quality.yml", "tests.yml")
 # A suíte offline sem os testes ``gate``, que rodam só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
 SUITE_SEM_GATES = 'pytest -n auto -m "not integration and not gate"'
-BASE_DO_EVENTO = (
-    "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
-)
 
 
 # Escolha do Python fora do `python-version` do setup-uv. O `-p` só conta logo
@@ -132,16 +129,16 @@ def test_job_pre_commit_pula_os_hooks_que_usam_o_ambiente_do_projeto():
     assert fora_do_ambiente_proprio <= set(skip.split(","))
 
 
-def test_semgrep_reprova_so_achado_novo():
-    qualidade = linhas("quality.yml")
-    bases = [linha.split(":", 1)[1].strip() for linha in qualidade if linha.startswith("SEMGREP_BASE:")]
-    assert bases == [BASE_DO_EVENTO]
-    assert 'base="$(git merge-base HEAD "$SEMGREP_BASE")"' in qualidade
-    varreduras = [linha for linha in qualidade if "semgrep==" in linha]
+def test_semgrep_varre_src_inteira_sem_base():
+    # Sem --baseline-commit, achado antigo também reprova: a exceção deliberada
+    # vai na linha, com nosemgrep e motivo.
+    texto = (RAIZ / ".github/workflows/quality.yml").read_text(encoding="utf-8")
+    assert "baseline" not in texto
+    varreduras = [linha for linha in linhas("quality.yml") if "semgrep==" in linha]
     assert len(varreduras) == 1
     for opcao in ("--config p/python", "--config p/security-audit", "--metrics=off", "--error"):
         assert opcao in varreduras[0]
-    assert varreduras[0].endswith('--baseline-commit "$base" src')
+    assert varreduras[0].endswith(" src")
 
 
 def test_uv_run_nao_refaz_a_resolucao():

@@ -47,7 +47,7 @@ def test_booleano_nunca_vira_pagina_nem_tamanho(valor: object) -> None:
 @given(_BOOLEANOS, st.lists(st.integers(min_value=1, max_value=50), max_size=4), st.integers(min_value=0, max_value=4))
 def test_booleano_dentro_da_lista_de_paginas_e_recusado(valor: object, paginas: list[int], posicao: int) -> None:
     """``paginas=[1, True]`` é recusado: o ``bool`` escondido na lista também virava a página 1 (f158f473)."""
-    paginas.insert(min(posicao, len(paginas)), valor)  # type: ignore[arg-type]
+    paginas.insert(min(posicao, len(paginas)), valor)  # type: ignore[arg-type]  # o bool na lista é o caso testado
     with pytest.raises(ValidationError):
         PaginasMixin(paginas=paginas)
 

@@ -29,6 +29,7 @@ import json
 import re
 import sys
 import textwrap
+from collections.abc import Callable
 from pathlib import Path
 
 import juscraper
@@ -85,7 +86,7 @@ AUXILIARES = CONFIGURACAO | AUTENTICACAO | LISTAS_DE_VALORES
 SUFIXOS_DE_ETAPA = ("_download", "_parse")
 
 # O registro que ``jus.scraper()`` consulta: um raspador fora dele não é público.
-REGISTRO: dict[str, str] = juscraper._SCRAPERS  # noqa: SLF001  # pylint: disable=protected-access
+REGISTRO: dict[str, str] = juscraper._SCRAPERS  # noqa: SLF001  # pylint: disable=protected-access  # o registro não tem API pública
 
 # Nome exibido dos agregadores; os tribunais usam a sigla em maiúsculas.
 NOMES_AGREGADORES = {
@@ -97,14 +98,14 @@ NOMES_AGREGADORES = {
 }
 
 
-def e_stub(metodo: object) -> bool:
+def e_stub(metodo: Callable[..., object]) -> bool:
     """Diz se o corpo do método, sem a docstring, é só ``raise NotImplementedError``.
 
     A leitura é pela árvore sintática, e não pela busca do texto no código,
     porque um método implementado pode levantar ``NotImplementedError`` num
     ramo de validação e continuaria fora da tabela.
     """
-    funcao = inspect.unwrap(metodo)  # type: ignore[arg-type]
+    funcao = inspect.unwrap(metodo)
     try:
         fonte = textwrap.dedent(inspect.getsource(funcao))
     except (OSError, TypeError):

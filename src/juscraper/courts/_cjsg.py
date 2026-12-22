@@ -1,7 +1,7 @@
 """Busca de jurisprudência dos tribunais com download por páginas e retomada."""
 
 from collections.abc import Callable
-from typing import Any, ClassVar, Generic, NoReturn, TypeVar
+from typing import Any, Generic, NoReturn, TypeVar
 
 import numpy as np
 import pandas as pd
@@ -105,35 +105,3 @@ class CjsgScraper(CjsgDownloadScraper[_Entrada]):
             Uma linha por decisão, com as colunas descritas em :meth:`cjsg`.
         """
         return tabela_da_retomada(resultados_brutos, self._cjsg_parse, tribunal=self.tribunal_name, metodo="cjsg")
-
-
-class CjsgComDiretorioScraper(CjsgScraper[_Entrada]):
-    """Raspadores de jurisprudência que recebem nível de log e pasta no construtor."""
-
-    TRIBUNAL_NAME: ClassVar[str]
-
-    def __init__(
-        self,
-        verbose: int = 0,
-        download_path: str | None = None,
-        sleep_time: float = 1.0,
-        **kwargs: Any,
-    ) -> None:
-        """Cria o raspador.
-
-        Args:
-            verbose: Nível de log; ``0`` silencia as mensagens informativas.
-            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
-                temporária é criada no primeiro uso.
-            sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1.
-            **kwargs: Demais opções de :class:`~juscraper.core.http.HTTPScraper`,
-                como ``politica``; nome desconhecido levanta ``TypeError``.
-        """
-        super().__init__(
-            self.TRIBUNAL_NAME,
-            verbose=verbose,
-            download_path=download_path,
-            sleep_time=sleep_time,
-            **kwargs,
-        )

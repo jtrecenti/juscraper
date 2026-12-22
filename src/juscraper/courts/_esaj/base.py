@@ -24,6 +24,7 @@ import requests
 from pydantic import BaseModel
 
 from ...core.avisos import avisar
+from ...core.base import PastaDeDownloadMixin
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import ler_data_br
 from ...utils.pagination.retomada import Retomada
@@ -88,7 +89,7 @@ def _avisar_datas_fora_do_intervalo(
     )
 
 
-class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
+class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper):
     """Base dos raspadores de ``cjsg`` do eSAJ.
 
     Class attributes:
@@ -158,7 +159,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
 
     def __init__(
         self,
-        verbose: int = 0,
+        *,
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
@@ -169,11 +170,10 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
             )
         super().__init__(
             self.TRIBUNAL_NAME or type(self).__name__,
-            verbose=verbose,
-            download_path=download_path,
             sleep_time=sleep_time,
             **kwargs,
         )
+        self.set_download_path(download_path)
 
     def _get_espacado(self, url: str, **kwargs: Any) -> requests.Response:
         """GET com retry que guarda ``sleep_time`` desde o pedido anterior.
