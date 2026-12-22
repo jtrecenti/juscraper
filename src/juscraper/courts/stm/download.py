@@ -19,6 +19,7 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
 )
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import MARCA_DO_WAF, cjsg_parse_manager, levantar_se_bloqueio
 
 BASE_URL = "https://jurisprudencia.stm.jus.br/consulta.php"
@@ -299,10 +300,12 @@ def cjsg_download_manager(
         paginas,
         lambda pagina: baixar_pagina(request_fn, build_cjsg_params(pesquisa, pagina, **busca), "cjsg"),
         cjsg_contagem,
-        tribunal="STM",
-        ler_parcial=cjsg_parse_manager,
-        sleep_time=sleep_time,
-        itens_da_pagina=cjsg_documentos,
-        itens="documentos",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="STM",
+            ler_parcial=cjsg_parse_manager,
+            sleep_time=sleep_time,
+            itens_da_pagina=cjsg_documentos,
+            itens="documentos",
+            retomada=retomada,
+        ),
     )

@@ -25,6 +25,7 @@ from ...utils.pagination import (
     paginas_no_intervalo,
     paginas_restantes,
 )
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import (
     _raise_page_error,
     cjsg_chaves,
@@ -119,9 +120,16 @@ def download_cjsg_pages(
         baixar_paginas_pedidas(
             paginas, lambda pag: pedir(pag).text,
             Contagem(n_pags=n_pags, n_resultados=total, resultados_por_pagina=por_pagina),
-            tribunal=sigla, ler_parcial=cjsg_ler_paginas, sleep_time=scraper.sleep_time,
-            pagina_1=html, intervalo=scraper.intervalo_entre_pedidos,
-            itens_da_pagina=ler_itens, itens="acórdãos", retomada=retomada,
+            OpcoesDoLaco(
+                tribunal=sigla,
+                ler_parcial=cjsg_ler_paginas,
+                sleep_time=scraper.sleep_time,
+                pagina_1=html,
+                intervalo=scraper.intervalo_entre_pedidos,
+                itens_da_pagina=ler_itens,
+                itens="acórdãos",
+                retomada=retomada,
+            )
         )
         return str(retomada.pasta)
 

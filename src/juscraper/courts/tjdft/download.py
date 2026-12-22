@@ -7,6 +7,7 @@ from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import cjsg_tabela
 
 if TYPE_CHECKING:
@@ -88,12 +89,14 @@ def cjsg_download(
         inp.paginas_normalizadas,
         _fetch_page,
         _contagem,
-        tribunal="TJDFT",
-        ler_parcial=lambda baixadas: cjsg_tabela(_registros(baixadas)),
-        sleep_time=sleep_time,
-        itens_da_pagina=_RESPOSTA.itens_da_pagina,
-        itens="registros",
-        retomada=retomada,
+        OpcoesDoLaco[dict](
+            tribunal="TJDFT",
+            ler_parcial=lambda baixadas: cjsg_tabela(_registros(baixadas)),
+            sleep_time=sleep_time,
+            itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            itens="registros",
+            retomada=retomada,
+        ),
     )
     return _registros(pages)
 

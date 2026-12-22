@@ -136,5 +136,5 @@ def test_cjpg_download_le_a_coleta_parcial_com_as_colunas_do_pje1g(mocker):
 
     jus.scraper("tjes").cjpg_download("obrigacao de fazer", paginas=1)
 
-    ler_parcial = baixar.call_args.kwargs["ler_parcial"]
+    ler_parcial = baixar.call_args.args[3].ler_parcial
     assert {"comarca", "id_comarca"} <= set(ler_parcial([]).columns)

@@ -12,6 +12,7 @@ from juscraper.utils.pagination import (
     paginas_declaradas_json,
 )
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import cjsg_parse
 from .schemas import CAMPOS_POR_CORE, InputCJPGTJES, InputCJSGTJES
 
@@ -134,10 +135,12 @@ def cjsg_download(
         inp.paginas_normalizadas,
         _get_page,
         _contagem,
-        tribunal="TJES",
-        ler_parcial=partial(cjsg_parse, core_sem_pagina=core),
-        sleep_time=sleep_time,
-        itens_da_pagina=_RESPOSTA.itens_da_pagina,
-        itens="documentos",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJES",
+            ler_parcial=partial(cjsg_parse, core_sem_pagina=core),
+            sleep_time=sleep_time,
+            itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            itens="documentos",
+            retomada=retomada,
+        ),
     )

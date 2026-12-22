@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import assert_type
 
 import pandas as pd
@@ -34,6 +35,7 @@ from juscraper.utils.pagination import (
     resolve_total_pages,
     selecao_de_paginas,
 )
+from juscraper.utils.pagination.laco import OpcoesDoLaco
 from tests._helpers import com_nota, relogio_do_intervalo
 
 P = selecao_de_paginas
@@ -499,9 +501,7 @@ def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, nota=None,
         P(paginas),
         buscar,
         lambda _first: Contagem(n_pags=n_pags, n_resultados=None),
-        tribunal="TJXX",
-        ler_parcial=ler_parcial,
-        **{"sleep_time": 0, **kwargs},
+        replace(OpcoesDoLaco(tribunal="TJXX", ler_parcial=ler_parcial, sleep_time=0), **kwargs),
     )
 
 
@@ -564,10 +564,12 @@ class TestTeto:
                 P(paginas),
                 pedidas.append,
                 lambda _first: Contagem(n_pags=5, n_resultados=None),
-                tribunal="TJXX",
-                ler_parcial=pd.DataFrame,
-                sleep_time=0,
-                teto=3,
+                OpcoesDoLaco(
+                    tribunal="TJXX",
+                    ler_parcial=pd.DataFrame,
+                    sleep_time=0,
+                    teto=3,
+                ),
             )
         assert pedidas == []
 

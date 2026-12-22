@@ -5,12 +5,11 @@ import itertools
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import dataclass, field
 from functools import partial
-from typing import TYPE_CHECKING, Any, Generic, NamedTuple, Required, TypedDict, TypeVar, Unpack
+from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
 from tqdm import tqdm
 
 from ...core.avisos import avisar
-from ...core.base import conferir_opcoes
 from ...core.exceptions import ColetaParcialError
 from ...core.failures import descrever_erro, falha_propaga, repetir_resolve
 from ...core.intervalo import IntervaloEntrePedidos
@@ -302,30 +301,43 @@ def _conferir_pagina_1_fora_das_pedidas(
     conferencia.conferir_itens(1, chaves_canonicas(lidos) if retomada is not None else lidos)
 
 
-class OpcoesDoLaco(TypedDict, Generic[_Pagina], total=False):
-    """As opções por palavra-chave de :func:`baixar_paginas_pedidas`.
+@dataclass(frozen=True, kw_only=True)
+class OpcoesDoLaco(Generic[_Pagina]):
+    """As opções de :func:`baixar_paginas_pedidas`; ``tribunal``, ``ler_parcial`` e ``sleep_time`` são obrigatórias.
 
-    ``tribunal``, ``ler_parcial`` e ``sleep_time`` são obrigatórios; as demais têm o padrão indicado.
+    Attributes:
+        tribunal: A sigla do tribunal, para as mensagens.
+        ler_parcial: Lê a lista de páginas numa tabela; a coleta parcial e a pasta de ``retomada`` a usam.
+        sleep_time: A pausa mínima entre pedidos, em segundos.
+        teto: O teto de páginas do portal; recusa a página além dele e, com ``paginas=None``, avisa e corta nele.
+        pagina_1: A página 1 já baixada por quem abriu a busca (não é pedida de novo).
+        mensagem_parcial: O texto da ``ColetaParcialError`` no lugar do comum (páginas baixadas, total, erro).
+        itens_da_pagina: Lê ``(n_itens, chaves)`` de uma página, ou ``None`` para a que não é de resultados;
+            confere itens e repetição dentro do total.
+        itens: O nome do que a busca lista, nas mensagens da conferência.
+        retomada: A pasta da coleta retomável; com ela, o retorno é vazio.
+        intervalo: O :class:`IntervaloEntrePedidos` de quem já pediu antes do laço; ``None`` abre um novo.
+        repasse: O repasse do portal sem ordem estável (ver :func:`baixar_paginas_pedidas`).
     """
 
-    tribunal: Required[str]
-    ler_parcial: Required[Callable[[list[_Pagina]], pd.DataFrame]]
-    sleep_time: Required[float]
-    teto: int | None
-    pagina_1: _Pagina | None
-    mensagem_parcial: Callable[[list[int], int, Exception], str] | None
-    itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None
-    itens: str
-    retomada: Retomada | None
-    intervalo: IntervaloEntrePedidos | None
-    repasse: Repasse | None
+    tribunal: str
+    ler_parcial: Callable[[list[_Pagina]], pd.DataFrame]
+    sleep_time: float
+    teto: int | None = None
+    pagina_1: _Pagina | None = None
+    mensagem_parcial: Callable[[list[int], int, Exception], str] | None = None
+    itens_da_pagina: Callable[[_Pagina], ItensDaPagina | None] | None = None
+    itens: str = "resultados"
+    retomada: Retomada | None = None
+    intervalo: IntervaloEntrePedidos | None = None
+    repasse: Repasse | None = None
 
 
 def baixar_paginas_pedidas(
     paginas: Paginas | None,
     buscar: Callable[[int], _Pagina],
     contagem: Contagem | Callable[[_Pagina], Contagem],
-    **opcoes: Unpack[OpcoesDoLaco[_Pagina]],
+    opcoes: OpcoesDoLaco[_Pagina],
 ) -> list[_Pagina]:
     """Baixa as ``paginas`` (1-based) de uma busca: o laço de páginas comum dos raspadores.
 
@@ -333,9 +345,7 @@ def baixar_paginas_pedidas(
     ``ler_parcial([pagina])``), pula as já gravadas e devolve ``[]``; sem ela,
     devolve as páginas na ordem pedida.
 
-    As opções vão por palavra-chave, as de :class:`OpcoesDoLaco`: ``tribunal``, ``ler_parcial`` e
-    ``sleep_time`` (obrigatórias), e ``teto``, ``pagina_1``, ``mensagem_parcial``, ``itens_da_pagina``, ``itens``
-    (``"resultados"``), ``retomada``, ``intervalo`` e ``repasse``.
+    As ``opcoes`` são as de :class:`OpcoesDoLaco`.
 
     Com ``repasse`` e ``paginas=None``, o portal sem ordem estável, que repete um item e deixa
     outro de fora, é compensado: a busca tira os itens repetidos (``itens_da_pagina``) das páginas e, se sobram
@@ -343,19 +353,13 @@ def baixar_paginas_pedidas(
     ``lista`` lê a lista mutável dos itens de uma página. Na pasta, as páginas da passada ``k`` ficam numeradas
     depois das da anterior (``k * n_pags + pagina``); a retomada continua da passada em curso.
     """
-    conferir_opcoes("baixar_paginas_pedidas", opcoes, OpcoesDoLaco)
-    tribunal = opcoes["tribunal"]
-    ler_parcial = opcoes["ler_parcial"]
-    teto = opcoes.get("teto")
-    pagina_1 = opcoes.get("pagina_1")
-    itens_da_pagina = opcoes.get("itens_da_pagina")
-    retomada = opcoes.get("retomada")
+    tribunal, ler_parcial, teto, pagina_1 = opcoes.tribunal, opcoes.ler_parcial, opcoes.teto, opcoes.pagina_1
+    itens_da_pagina, retomada, repasse = opcoes.itens_da_pagina, opcoes.retomada, opcoes.repasse
     _recusar_argumentos(paginas, contagem, pagina_1, teto, tribunal=tribunal)
-    pedir = _espacado(buscar, _preparar_intervalo(opcoes.get("intervalo"), pagina_1), opcoes["sleep_time"])
+    pedir = _espacado(buscar, _preparar_intervalo(opcoes.intervalo, pagina_1), opcoes.sleep_time)
 
     gravadas: dict[int, PaginaGravada] = {} if retomada is None else retomada.gravadas()
     previstas = None if retomada is None else _previstas(retomada, paginas, teto, tribunal=tribunal)
-    repasse = opcoes.get("repasse")
     repassadas = _passadas_extras(repasse, paginas, itens_da_pagina)
     completa = _completa(previstas, gravadas) and not _repasse_pendente(retomada, repassadas, paginas, teto, gravadas)
     if completa and pagina_1 is None:
@@ -374,7 +378,7 @@ def baixar_paginas_pedidas(
 
     n_pags = lida.n_pags if teto is None else limitar_ao_teto(paginas, lida.n_pags, teto, tribunal=tribunal)
     validas = _paginas_validas(paginas, n_pags, previstas, tribunal=tribunal, retomada=retomada)
-    itens = opcoes.get("itens", "resultados")
+    itens = opcoes.itens
     conferencia = _nova_conferencia(tribunal, lida, n_pags, itens)
     _registrar_gravadas(conferencia, validas, gravadas)
     _conferir_pagina_1_fora_das_pedidas(conferencia, pagina_1, validas, itens_da_pagina, retomada)
@@ -383,7 +387,7 @@ def baixar_paginas_pedidas(
     )
     laco = _Laco(validas, inicial, first, pedir, conferencia, itens_da_pagina, tribunal, plano)
     if retomada is None:
-        msg = opcoes.get("mensagem_parcial") or partial(mensagem_de_coleta_parcial, tribunal)
+        msg = opcoes.mensagem_parcial or partial(mensagem_de_coleta_parcial, tribunal)
         return _executar_em_memoria(laco, _Parcial(msg, ler_parcial, inicial, first))
     _executar_na_retomada(laco, gravadas, retomada, ler_parcial)
     return []

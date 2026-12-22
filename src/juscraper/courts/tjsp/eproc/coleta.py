@@ -43,6 +43,7 @@ from ....utils.facetas import Faceta, PortalDaBusca, conferir_pedaco, escolher_f
 from ....utils.janelas_de_data import partir_em
 from ....utils.pagination import baixar_paginas_pedidas, contagem_pelos_resultados, levantar_coleta_parcial
 from ....utils.pagination.chaves import chave_da_janela
+from ....utils.pagination.laco import OpcoesDoLaco
 from .busca import RESULTADOS_POR_PAGINA, URL, BuscaNoEproc, Periodo, corpo_da_busca
 from .parse import CAMPOS_DA_DIVISAO, COLUNAS, TRIBUNAL, PaginaDoEproc, PaginaDoEprocInesperadaError, ler_pagina
 
@@ -394,12 +395,14 @@ def baixar_paginas_do_eproc(
         paginas,
         buscar,
         contagem,
-        tribunal=f"{TRIBUNAL} eproc",
-        teto=1,
-        sleep_time=0,
-        itens_da_pagina=PaginaDoEproc.itens_da_pagina,
-        itens="decisões",
-        ler_parcial=lambda lidas: ler([linha for pagina in lidas for linha in pagina.linhas]),
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal=f"{TRIBUNAL} eproc",
+            teto=1,
+            sleep_time=0,
+            itens_da_pagina=PaginaDoEproc.itens_da_pagina,
+            itens="decisões",
+            ler_parcial=lambda lidas: ler([linha for pagina in lidas for linha in pagina.linhas]),
+            retomada=retomada,
+        ),
     )
     return [linha for pagina in paginas_lidas for linha in pagina.linhas]

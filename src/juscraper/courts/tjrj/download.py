@@ -17,6 +17,7 @@ from juscraper.utils.pagination import (
     exigir_pagina,
 )
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJRJ
 
@@ -315,11 +316,13 @@ def cjsg_download(
         inp.paginas_normalizadas,
         lambda pagina: _fetch_page(request_fn, pagina - 1, page_seq),
         partial(_RESPOSTA.contagem, resultados_por_pagina=RESULTS_PER_PAGE, tribunal="TJRJ"),
-        tribunal="TJRJ",
-        ler_parcial=cjsg_parse,
-        sleep_time=sleep_time,
-        pagina_1=first,
-        itens_da_pagina=_RESPOSTA.itens_da_pagina,
-        itens="documentos",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJRJ",
+            ler_parcial=cjsg_parse,
+            sleep_time=sleep_time,
+            pagina_1=first,
+            itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            itens="documentos",
+            retomada=retomada,
+        ),
     )

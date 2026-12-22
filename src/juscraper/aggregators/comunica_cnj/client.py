@@ -25,6 +25,7 @@ from ...utils.pagination import (
     menor_pagina,
     tabela_da_retomada,
 )
+from ...utils.pagination.laco import OpcoesDoLaco
 from ...utils.params import converter_intervalo_usuario, normalize_paginas, raise_on_extra_kwargs
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
 from .parse import RESPOSTA, ler_resposta, parse_items
@@ -220,13 +221,15 @@ class ComunicaCNJScraper(HTTPScraper):
             inp.paginas_normalizadas,
             _buscar,
             _contagem,
-            pagina_1=_buscar(1) if alem_do_teto else None,
-            tribunal="ComunicaCNJ",
-            ler_parcial=_comunicacoes,
-            sleep_time=self.sleep_time,
-            itens_da_pagina=RESPOSTA.itens_da_pagina,
-            itens="comunicações",
-            retomada=retomada,
+            OpcoesDoLaco(
+                pagina_1=_buscar(1) if alem_do_teto else None,
+                tribunal="ComunicaCNJ",
+                ler_parcial=_comunicacoes,
+                sleep_time=self.sleep_time,
+                itens_da_pagina=RESPOSTA.itens_da_pagina,
+                itens="comunicações",
+                retomada=retomada,
+            ),
         )
 
 
