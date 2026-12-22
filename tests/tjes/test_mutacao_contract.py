@@ -7,10 +7,11 @@ número de páginas pedido nem nas mensagens.
 import json
 
 import pytest
+import requests
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjes.download import _q
 from juscraper.courts.tjes.parse import cjsg_parse
 from juscraper.courts.tjes.schemas import InputCJSGTJES
@@ -140,7 +141,7 @@ def test_cjsg_com_retomada_grava_a_pasta(mocker, tmp_path):
 def test_cjsg_falha_na_pagina_2_nomeia_o_tribunal(mocker):
     mocker.patch("time.sleep")
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    responses.add(responses.GET, BASE, body=ConnectionError("queda"))
+    responses.add(responses.GET, BASE, body=requests.ConnectionError("queda"))
 
     with pytest.raises(ColetaParcialError, match=r"^TJES: a página 2 falhou"):
         jus.scraper("tjes").cjsg("dano moral", paginas=[1, 2])
@@ -153,7 +154,7 @@ def test_cjsg_pagina_1_sem_contagem_nomeia_o_tribunal(mocker):
     del pagina["total"]
     responses.add(responses.GET, BASE, json=pagina)
 
-    with pytest.raises(Exception, match=r"^TJES: "):
+    with pytest.raises(PaginaInesperadaError, match=r"^TJES: a página lida não traz a contagem de resultados"):
         jus.scraper("tjes").cjsg("dano moral", paginas=1)
 
 
@@ -174,27 +175,23 @@ def test_cjsg_pagina_2_sem_docs_diz_que_faltam_documentos(mocker):
 
 
 @responses.activate
-def test_cjsg_espera_o_sleep_time_default_entre_as_paginas(mocker):
-    dormir = mocker.patch("time.sleep")
+def test_cjsg_espera_o_sleep_time_default_entre_as_paginas(pausas):
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
     _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
 
     jus.scraper("tjes").cjsg_download("dano moral", paginas=[1, 2])
 
-    assert dormir.call_count == 1
-    assert 0.5 < dormir.call_args.args[0] <= 1.0
+    assert pausas == [1.0]
 
 
 @responses.activate
-def test_cjpg_espera_o_sleep_time_default_entre_as_paginas(mocker):
-    dormir = mocker.patch("time.sleep")
+def test_cjpg_espera_o_sleep_time_default_entre_as_paginas(pausas):
     _add_page("obrigacao de fazer", 1, "cjpg/results_normal_page_01.json", core="pje1g")
     _add_page("obrigacao de fazer", 2, "cjpg/results_normal_page_02.json", core="pje1g")
 
     jus.scraper("tjes").cjpg_download("obrigacao de fazer", paginas=[1, 2])
 
-    assert dormir.call_count == 1
-    assert 0.5 < dormir.call_args.args[0] <= 1.0
+    assert pausas == [1.0]
 
 
 def test_cpopg_e_cposg_nao_implementados_nomeiam_o_tribunal():

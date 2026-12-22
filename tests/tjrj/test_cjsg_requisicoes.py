@@ -161,9 +161,8 @@ def test_headers_e_timeout_de_cada_pedido(mocker, politica, formulario, cjsg):
 
 
 @responses.activate
-def test_pausa_entre_paginas_vem_do_sleep_time(mocker):
+def test_pausa_entre_paginas_vem_do_sleep_time(pausas):
     """Com o ``sleep_time`` padrão (1 s), a página 2 espera no máximo 1 s; a 1 não espera."""
-    dormir = mocker.patch("time.sleep")
     add_form_get()
     _add_busca_sem_matcher()
     add_xhr(0, "xhr_page_01.json")
@@ -172,9 +171,7 @@ def test_pausa_entre_paginas_vem_do_sleep_time(mocker):
     df = jus.scraper("tjrj").cjsg("dano moral", paginas=range(1, 3))
 
     assert len(df) == 20
-    assert dormir.called
-    assert all(0 < chamada.args[0] <= 1.0 for chamada in dormir.call_args_list)
-    assert max(chamada.args[0] for chamada in dormir.call_args_list) > 0.5
+    assert pausas == [1.0]
 
 
 @responses.activate

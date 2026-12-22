@@ -150,28 +150,25 @@ def test_cjsg_politica_do_raspador_chega_ao_pedido(mocker):
 
 
 @responses.activate
-def test_cjsg_espera_o_sleep_time_default_entre_as_paginas(mocker):
-    dormir = mocker.patch("time.sleep")
+def test_cjsg_espera_o_sleep_time_default_entre_as_paginas(pausas):
     add_home()
     add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
     add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
 
     jus.scraper("tjpr").cjsg_download("dano moral", paginas=[1, 2])
 
-    assert dormir.call_count == 1
-    assert 0.5 < dormir.call_args.args[0] <= 1.0
+    assert pausas == [1.0]
 
 
 @responses.activate
-def test_cjsg_sleep_time_zero_nao_espera(mocker):
-    dormir = mocker.patch("time.sleep")
+def test_cjsg_sleep_time_zero_nao_espera(pausas):
     add_home()
     add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
     add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
 
     jus.scraper("tjpr", sleep_time=0).cjsg_download("dano moral", paginas=[1, 2])
 
-    dormir.assert_not_called()
+    assert pausas == []
 
 
 # --- mensagens ---

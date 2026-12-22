@@ -91,7 +91,7 @@ def test_cjsg_parse_campo_multivalorado_vazio_sai_none():
 
 
 def test_cjsg_parse_todas_as_linhas_dos_samples_trazem_os_campos_lidos():
-    """Nos 40 documentos dos samples, as colunas lidas do Solr vêm cheias e as datas, como ``date``."""
+    """Nos 30 documentos dos samples, as colunas lidas do Solr vêm cheias e as datas, como ``date``."""
     brutos = [_bruto(f"{nome}.json") for nome in ("results_normal_page_01", "results_normal_page_02", "single_page")]
 
     df = jus.scraper("tjrs").cjsg_parse(brutos)
@@ -204,17 +204,15 @@ def test_cjsg_pagina_2_sem_docs_diz_que_faltam_ementas(mocker):
 
 
 @responses.activate
-def test_cjsg_espera_o_sleep_time_default_entre_as_paginas(mocker):
+def test_cjsg_espera_o_sleep_time_default_entre_as_paginas(pausas):
     """O default de 1 s chega ao laço: a espera entre a página 1 e a 2 fica entre 0 e 1 s."""
-    dormir = mocker.patch("time.sleep")
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
     _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
 
     df = jus.scraper("tjrs").cjsg("dano moral", paginas=[1, 2])
 
     assert len(df) == 20
-    assert dormir.call_count == 1
-    assert 0.5 < dormir.call_args.args[0] <= 1.0
+    assert pausas == [1.0]
 
 
 @responses.activate

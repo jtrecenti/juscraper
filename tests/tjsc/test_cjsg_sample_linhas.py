@@ -160,15 +160,13 @@ def test_cjsg_pagina_2_sem_documentos_diz_que_faltam_documentos(mocker):
 
 
 @responses.activate
-def test_cjsg_espera_o_sleep_time_default_entre_as_paginas(mocker):
-    dormir = mocker.patch("time.sleep")
+def test_cjsg_espera_o_sleep_time_default_entre_as_paginas(pausas):
     _add_page("direito", 1, "cjsg/results_normal_page_01.html")
     _add_page("direito", 2, "cjsg/results_normal_page_02.html")
 
     jus.scraper("tjsc").cjsg_download("direito", paginas=[1, 2])
 
-    assert dormir.call_count == 1
-    assert 0.5 < dormir.call_args.args[0] <= 1.0
+    assert pausas == [1.0]
 
 
 @responses.activate

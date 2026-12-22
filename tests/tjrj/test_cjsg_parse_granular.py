@@ -158,12 +158,13 @@ def test_data_de_julgamento_nao_depende_do_fuso_da_maquina(monkeypatch):
 
     Lida no fuso da máquina, em Honolulu (UTC-10) seria 20/12.
     """
-    monkeypatch.setenv("TZ", "Pacific/Honolulu")
-    time.tzset()
-    try:
-        df = cjsg_parse([_pagina("xhr_page_01.json")])
-    finally:
-        monkeypatch.undo()
+    with monkeypatch.context() as fuso:
+        fuso.setenv("TZ", "Pacific/Honolulu")
         time.tzset()
+        try:
+            df = cjsg_parse([_pagina("xhr_page_01.json")])
+        finally:
+            fuso.undo()
+            time.tzset()
 
     assert df["data_julgamento"].iloc[0] == dt.date(2024, 12, 21)

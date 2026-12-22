@@ -306,7 +306,8 @@ def test_cposg_falha_que_nao_e_de_captcha_volta_a_contagem_a_zero(mocker):
     with pytest.warns(UserWarning, match="4 consulta") as avisos:
         df = jus.scraper("tjmg", sleep_time=0).cposg([*_NUMEROS, "00003597920208130205"])
 
-    assert "lote parou" not in str(avisos[0].message)
+    (aviso,) = [aviso for aviso in avisos if "4 consulta" in str(aviso.message)]
+    assert "lote parou" not in str(aviso.message)
     assert df["motivo_falha"].tolist() == [
         "captcha_esgotado", "retry_esgotado_500", "captcha_esgotado", "captcha_esgotado", None,
     ]
