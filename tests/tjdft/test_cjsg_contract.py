@@ -9,7 +9,7 @@ import responses
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjdft.parse import cjsg_parse
 from juscraper.courts.tjdft.schemas import OutputCJSGTJDFT
 from tests._helpers import corpo_json_enviado, load_sample
@@ -185,3 +185,104 @@ def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocke
         scraper.cjsg("dano moral", paginas=[1, 2])
 
     pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1]))
+
+
+def test_cjsg_linha_inteira_com_a_ementa_normalizada():
+    r"""O terceiro registro de ``results_normal_page_02.json``: as chaves da API como vêm, as canônicas renomeadas.
+
+    A ementa traz ``\xa0`` depois de "Ementa:", que sai como espaço; ``marcadores``, que não é ementa, fica
+    como veio, com o ``\xa0``.
+    """
+    registros = json.loads(load_sample("tjdft", "cjsg/results_normal_page_02.json"))["registros"]
+
+    linha = jus.scraper("tjdft").cjsg_parse(registros).iloc[2].to_dict()
+
+    ementa = linha.pop("ementa")
+    assert ementa.startswith("Ementa: DIREITO DO CONSUMIDOR. RECURSO INOMINADO CÍVEL. PLANO DE SAÚDE INDIVIDUAL.")
+    assert ementa.endswith("consoante disposto no artigo 46 da Lei n. 9.099/95.")
+    assert "\xa0" not in ementa
+    assert len(ementa) == 9851
+    marcadores = linha.pop("marcadores")
+    assert marcadores["ementa"][0].startswith("Ementa:\xa0DIREITO DO CONSUMIDOR.")
+    assert linha == {
+        "sequencial": 13,
+        "base": "acordaos",
+        "subbase": "acordaos-tr",
+        "uuid": "4f8b93df-3438-49b0-b072-8af80e0391a0",
+        "identificador": "2197416",
+        "data_julgamento": date(2026, 11, 4),
+        "data_publicacao": date(2026, 11, 13),
+        "decisao": "RECURSO CONHECIDO E PROVIDO EM PARTE. UNÂNIME",
+        "localDePublicacao": "DJE",
+        "processo": "0713722-74.2026.8.07.0003",
+        "relator": "MARILZA NEVES GEBRIM",
+        "relatorAtivo": True,
+        "uf": "DF",
+        "segredoJustica": False,
+        "turmaRecursal": True,
+        "orgao_julgador": "SEGUNDA TURMA RECURSAL",
+        "versao": "01",
+        "codigoClasseCnj": 460,
+        "codigoSistjOrgaoJulgador": 15,
+        "possuiInteiroTeor": True,
+    }
+
+
+@responses.activate
+def test_cjsg_manda_o_corpo_como_json(mocker):
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+
+    jus.scraper("tjdft").cjsg("dano moral", paginas=1)
+
+    assert responses.calls[0].request.headers["Content-Type"] == "application/json"
+
+
+@responses.activate
+def test_cjsg_pausa_o_sleep_time_padrao_entre_as_paginas(pausas):
+    """Sem ``sleep_time`` no construtor, 1 s entre a página 1 e a 2, e nenhuma antes da primeira."""
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
+
+    jus.scraper("tjdft").cjsg("dano moral", paginas=range(1, 3))
+
+    assert pausas == [1.0]
+
+
+def test_cjsg_primeira_pagina_sem_contagem_levanta_com_o_tribunal(mocker):
+    """A página 1 real sem ``hits`` não tem de onde ler o total: ``PaginaInesperadaError`` do TJDFT."""
+    mocker.patch("time.sleep")
+    pagina = json.loads(load_sample("tjdft", "cjsg/results_normal_page_01.json"))
+    del pagina["hits"]
+
+    with responses.RequestsMock() as portal:
+        portal.add(responses.POST, BASE, json=pagina)
+        with pytest.raises(PaginaInesperadaError, match=r"^TJDFT: a página lida não traz a contagem") as erro:
+            jus.scraper("tjdft").cjsg("dano moral", paginas=1)
+
+    assert erro.value.tribunal == "TJDFT"
+
+
+@responses.activate
+def test_retomada_grava_as_paginas_e_completa_a_coleta(mocker, tmp_path):
+    """Com ``retomada=``, a falha na página 2 deixa a 1 na pasta; a mesma chamada depois completa a coleta."""
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
+    tjdft = jus.scraper("tjdft")
+    sem_retomada = tjdft.cjsg("dano moral", paginas=range(1, 3))
+    responses.reset()
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    responses.add(responses.POST, BASE, status=500, match=[json_params_matcher(_payload("dano moral", 2))])
+
+    with pytest.raises(ColetaParcialError, match=r"^TJDFT: a coleta parou .*mesma retomada="):
+        tjdft.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path)
+
+    responses.reset()
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
+    df = tjdft.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path)
+
+    # A página 1 volta só para conferir a contagem; a tabela dela sai da pasta.
+    assert [corpo_json_enviado(call.request)["pagina"] for call in responses.calls] == [0, 1]
+    pd.testing.assert_frame_equal(df, sem_retomada)
