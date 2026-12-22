@@ -12,7 +12,7 @@ from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
 from juscraper.utils.pagination import PastaDeRetomada, Retomada, tabela_da_retomada
 from juscraper.utils.params import normalize_pesquisa
 
-from .download import cjsg_download
+from .download import buscador_de_ementa, cjsg_download
 from .parse import ajustar_tabela_gravada, cjsg_parse
 from .schemas import InputCJSGTJPR, exigir_bool_incluir_corte_idh
 
@@ -76,13 +76,13 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
         # Sem ``retomada``, a leitura do parcial não faz requisição, e as
         # ementas longas ficam truncadas. Com ela, cada página gravada é a
         # tabela de ``cjsg_parse``, com a ementa completa.
-        request_fn = None if retomada is None else self._request_with_retry
+        buscar_ementa = None if retomada is None else buscador_de_ementa(self._request_with_retry)
         return cjsg_download(
             inp,
             request_fn=self._request_with_retry,
             sleep_time=self.sleep_time,
             ler_parcial=lambda paginas: cjsg_parse(
-                paginas, inp.pesquisa, request_fn=request_fn, incluir_corte_idh=inp.incluir_corte_idh
+                paginas, inp.pesquisa, buscar_ementa=buscar_ementa, incluir_corte_idh=inp.incluir_corte_idh
             ),
             retomada=retomada,
         )
@@ -117,7 +117,10 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
         tabela = tabela_da_retomada(
             resultados_brutos,
             lambda paginas: cjsg_parse(
-                paginas, criterio, request_fn=self._request_with_retry, incluir_corte_idh=incluir_corte_idh
+                paginas,
+                criterio,
+                buscar_ementa=buscador_de_ementa(self._request_with_retry),
+                incluir_corte_idh=incluir_corte_idh,
             ),
             tribunal="TJPR",
             metodo="cjsg",

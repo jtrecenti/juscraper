@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from time import monotonic  # importado: o teste troca este relógio sem trocar o do processo
 
@@ -44,7 +44,7 @@ class IntervaloEntrePedidos:
         self._trava = threading.RLock()
 
     @contextmanager
-    def pedido(self, intervalo: float) -> Iterator[None]:
+    def pedido(self, intervalo: float) -> Generator[None, None, None]:
         """Contexto de um pedido, a ``intervalo`` segundos ou mais do fim do anterior.
 
         A espera só completa o que falta: o processamento entre um pedido e

@@ -9,8 +9,8 @@ The BFF paginates 0-based server-side — passing user-facing page 1
 means we send ``page=0`` in the body. Post-processes each response
 to drop ``facets``/``highlighting``/``consultaUtilizada`` at the top
 level and the heavy ``textooriginal``/``textopuro``/``*Highlight``
-fields per hit (parser only reads ``ementatextopuro``). Keeps samples
-under ~200 KB.
+fields per hit (parser only reads ``ementatextopuro``). With 100
+decisions per page, samples stay under ~750 KB.
 """
 import json
 import logging
@@ -18,12 +18,19 @@ from typing import Any
 
 from juscraper.core.http import requisitar_pelo_raspador
 from juscraper.courts.tjpa.client import TJPAScraper
-from juscraper.courts.tjpa.download import build_cjsg_payload, post_cjsg
+from juscraper.courts.tjpa.download import RESULTS_PER_PAGE, build_cjsg_payload, post_cjsg
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 
+from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
+
+#: Decisões por página dos samples ``datas_variadas_*`` e ``dia_1970_*``. Os portais de mentira dos contratos de
+#: divisão por data e de subdivisão do dia os usam como reserva de decisões e paginam pelo ``size`` do pedido; os
+#: testes contam com as 50 decisões de cada par (relatores, classes, contagens), capturadas com 25 por página antes
+#: de o ``cjsg`` passar a pedir 100 (#1169).
+_RESERVA = 25
 
 # Top-level keys the parser ignores under ``data``; drop from samples.
 # ``highlighting`` is a defensive entry — not present in current captures,
@@ -56,9 +63,10 @@ def _minify(raw: bytes, *, facetas: bool = False) -> bytes:
 
 def _capture(  # noqa: PLR0913 - os filtros da busca vão em **filtros
     scraper: TJPAScraper, dest, pesquisa: str, pagina_1based: int, filename: str, *, facetas: bool = False,
-    **filtros: Any,
+    tamanho: int = RESULTS_PER_PAGE, **filtros: Any,
 ) -> None:
     payload = build_cjsg_payload(InputCJSGTJPA(pesquisa=pesquisa, **filtros), pagina_0based=pagina_1based - 1)
+    payload["size"] = tamanho
     response = post_cjsg(requisitar_pelo_raspador(scraper), payload)
     response.encoding = "utf-8"
     dump(dest / filename, _minify(response.content, facetas=facetas))
@@ -70,9 +78,18 @@ def main() -> None:
     dest = samples_dir_for("tjpa", "cjsg")
     scraper = TJPAScraper()
 
-    _capture(scraper, dest, "dano moral", 1, "results_normal_page_01.json")
-    _capture(scraper, dest, "dano moral", 2, "results_normal_page_02.json")
-    _capture(scraper, dest, "mandado de seguranca", 1, "single_page.json")
+    # Em ``ignorar``, palavras de falsos nomes ("Tema Repetitivo") usadas em outro sentido e os magistrados citados;
+    # em ``partes``, as partes que só o texto livre cita (22/12/2026).
+    with lote_pseudonimizado(
+        ignorar=("BRASIL", "Brasil", "Direitos", "EXTENSÃO", "NESSA", "PARÁ", "PORTAL", "Tema", "Mauro"),
+        partes=("Luiz Fernando Freire Ferreira", "LILIANE MARIA SILVA DE CARVALHO", "MAURO TAVARES DA SILVA"),
+    ):
+        _capture(scraper, dest, "dano moral", 1, "results_normal_page_01.json")
+    # "Código de Processo Penal Brasileiro" e "Conselho de Sentença".
+    with lote_pseudonimizado(ignorar=("Brasileiro", "Conselho")):
+        _capture(scraper, dest, "dano moral", 2, "results_normal_page_02.json")
+    with lote_pseudonimizado(ignorar=("Brasil", "CONDUTA", "EXTENSÃO", "Misto", "NESSA", "SOCIAL", "Transtorno")):
+        _capture(scraper, dest, "mandado de seguranca", 1, "single_page.json")
     _capture(scraper, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json")
     capturar_divisao(scraper, dest)
     capturar_dia_1970(scraper, dest)
@@ -83,18 +100,28 @@ def capturar_divisao(scraper: TJPAScraper, dest) -> None:
 
     ``teto_sem_termo.json`` é a busca sem termo, que passa do teto e traz
     ``excedeuLimiteTecnico``/``limiteMaximo``; ``janela_abaixo_do_teto.json``,
-    um dia só, sem esses sinais. As duas páginas de 2024 por relevância
+    três dias, sem esses sinais e com várias páginas. As duas páginas de 2024 por relevância
     espalham as datas de julgamento pelo ano, para o portal de mentira de
     ``tests/tjpa/test_cjsg_auto_chunk_contract.py`` filtrar por data.
     """
-    _capture(scraper, dest, "", 1, "teto_sem_termo.json")
-    um_dia: dict[str, Any] = {"data_julgamento_inicio": "2024-03-05", "data_julgamento_fim": "2024-03-05"}
-    _capture(scraper, dest, "", 1, "janela_abaixo_do_teto.json", **um_dia)
+    with lote_pseudonimizado(ignorar=("CONDUTA", "EXTENSÃO", "PARÁ", "SOCIAL")):
+        _capture(scraper, dest, "", 1, "teto_sem_termo.json")
+    tres_dias: dict[str, Any] = {"data_julgamento_inicio": "2024-03-04", "data_julgamento_fim": "2024-03-06"}
+    # Ficam o juiz convocado Sérgio Augusto e a procuradora de justiça; "SEAP", "JULGAR" e "PREJUDICADO"
+    # são da secretaria e do dispositivo; o paciente e o advogado réu só aparecem no texto livre.
+    with lote_pseudonimizado(
+        ignorar=("AUGUSTO", "BRASIL", "JULGAR", "LOBATO", "PREJUDICADO", "SEAP"),
+        partes=("ARTHUR BARRAL DE FARIAS", "AUGUSTO DA COSTA MARINHO"),
+        representantes=("FABIO AUGUSTO QUEIROZ DAS NEVES",),
+    ):
+        _capture(scraper, dest, "", 1, "janela_abaixo_do_teto.json", **tres_dias)
     ano: dict[str, Any] = {
         "data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": "2024-12-31", "sort_by": "relevancia",
     }
     for pagina in (1, 2):
-        _capture(scraper, dest, "dano moral", pagina, f"datas_variadas_page_{pagina:02d}.json", **ano)
+        _capture(
+            scraper, dest, "dano moral", pagina, f"datas_variadas_page_{pagina:02d}.json", tamanho=_RESERVA, **ano
+        )
 
 
 def capturar_dia_1970(scraper: TJPAScraper, dest) -> None:
@@ -112,8 +139,8 @@ def capturar_dia_1970(scraper: TJPAScraper, dest) -> None:
         "origem": ["tribunal de justiça do estado do pará", "turmas recursais dos juizados especiais"],
         "facetas": True,
     }
-    _capture(scraper, dest, "", 1, "dia_1970_julgamento_texto.json", sort_by="relevancia", **dia)
-    _capture(scraper, dest, "", 1, "dia_1970_julgamento_nulo.json", sort_by="datapublicacao", **dia)
+    _capture(scraper, dest, "", 1, "dia_1970_julgamento_texto.json", sort_by="relevancia", tamanho=_RESERVA, **dia)
+    _capture(scraper, dest, "", 1, "dia_1970_julgamento_nulo.json", sort_by="datapublicacao", tamanho=_RESERVA, **dia)
 
 
 if __name__ == "__main__":

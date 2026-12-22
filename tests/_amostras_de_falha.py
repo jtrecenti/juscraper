@@ -15,7 +15,7 @@ from __future__ import annotations
 import errno
 import functools
 import warnings
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from typing import Any, NamedTuple
 
@@ -219,7 +219,7 @@ suprime quando os avisos viram erro, para não tomar o lugar da falha.
 
 
 @contextmanager
-def _sem_os_avisos_do_lote_e_da_divisao() -> Iterator[None]:
+def _sem_os_avisos_do_lote_e_da_divisao() -> Generator[None, None, None]:
     """Ignora só :data:`AVISOS_DO_LOTE_E_DA_DIVISAO`; outro aviso continua erro (``filterwarnings``)."""
     with warnings.catch_warnings():
         for mensagem in AVISOS_DO_LOTE_E_DA_DIVISAO:
@@ -239,7 +239,7 @@ def sem_avisos(harness: Harness) -> Harness:
 
 
 @contextmanager
-def sem_espera_nem_aviso(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def sem_espera_nem_aviso(monkeypatch: pytest.MonkeyPatch) -> Generator[None, None, None]:
     """Sem as pausas (``time.sleep``) e com os avisos do lote ignorados, no trecho do harness que chama o raspador."""
     monkeypatch.setattr("time.sleep", lambda *_: None)
     with _sem_os_avisos_do_lote_e_da_divisao():

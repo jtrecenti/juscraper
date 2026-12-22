@@ -22,6 +22,9 @@ import pytest
 # O hook do mypy roda sem o pylint instalado; o ambiente do uv, com ele.
 from pylint.checkers.symilar import Symilar  # type: ignore[import-not-found,unused-ignore]
 
+# Marcador gate: análise estática, roda no CI só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
+pytestmark = pytest.mark.gate
+
 TESTES = Path(__file__).resolve().parent
 LIMITE = 10
 

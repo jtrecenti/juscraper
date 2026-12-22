@@ -63,11 +63,6 @@ codigo = "PLC0415"
 criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso."
 
 [[aceito]]
-arquivo = "src/juscraper/courts/tjsp/client.py"
-codigo = "PLR0913"
-criterio = "Método público: os filtros nomeados são a assinatura da API (`InputCPOPGTJSP`, `InputCPOPGDownloadTJSP`)."
-
-[[aceito]]
 arquivo = "src/juscraper/courts/tjto/client.py"
 codigo = "PLR0913"
 criterio = "Método público: os filtros nomeados são a assinatura da API."

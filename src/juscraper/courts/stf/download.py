@@ -22,9 +22,6 @@ if TYPE_CHECKING:
 
 BASE_URL = "https://jurisprudencia.stf.jus.br/api/search/search"
 
-MAX_TAMANHO_PAGINA = 250
-"""Acima disso a API responde 403 "Excedido o limite de 250 documentos por consulta"."""
-
 MAX_REGISTROS = 10_000
 """Maior ``from + size`` aceito pela API.
 

@@ -17,7 +17,10 @@ from .subdivisao import subdivisor
 
 BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 SITE_URL = "https://jurisprudencia.tjpa.jus.br"
-RESULTS_PER_PAGE = 25
+#: Decisões por página. O BFF dá o mesmo teto e a mesma ordem com qualquer
+#: ``size``; a página de 100 leva cerca de 11 s, e a de 500, 48 s, perto do
+#: ``timeout`` de 30 s do ``cjsg`` (22/12/2026, #1169).
+RESULTS_PER_PAGE = 100
 #: Quantos resultados o BFF entrega de uma busca. Acima disso, ``totalElements``
 #: para nesse número e a resposta traz ``excedeuLimiteTecnico: true`` e
 #: ``limiteMaximo`` (01/12/2026).
@@ -174,8 +177,8 @@ def cjsg_download_manager(
         paginas_declaradas=lambda pagina: paginas_declaradas_json(pagina, "data", "totalPages"),
         listas_da_janela=subdivisor(inp, _pedir_filtrada, MAX_RESULTS),
     )
-    # O BFF responde a uma página além do total com a última, sem erro; por
-    # isso o total corta as páginas pedidas antes da requisição.
+    # Acima do teto, o BFF responde à página além da última com a última, sem
+    # erro; por isso o total corta as páginas pedidas antes da requisição.
     return baixar_com_teto(
         busca,
         inp.paginas_normalizadas,

@@ -22,7 +22,7 @@ import json
 import os
 import sqlite3
 import sys
-from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Generator, Hashable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import metadata
@@ -41,7 +41,7 @@ from ...core.download import ErroDeGravacaoError
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro, repetir_resolve
 from . import _tabelas
-from ._identidade import diferencas_da_busca, identidade_da_busca
+from ._identidade import diferencas_da_busca, identidade_da_busca, sem_campos_retirados
 from .chaves import chave_canonica, chave_da_parte, chaves_canonicas
 
 if TYPE_CHECKING:
@@ -323,7 +323,7 @@ def _conferir_banco_existente(estado: _Estado, fins_abertos: dict[str, str]) -> 
     unidade_gravada = meta.get("unidade")
     if not isinstance(anterior, dict) or unidade_gravada not in UNIDADES:
         raise PastaRecusadaError(f"Banco de retomada corrompido em {estado.caminho / BANCO}: metadados inválidos.")
-    diferencas = diferencas_da_busca(anterior, estado.identidade)
+    diferencas = diferencas_da_busca(sem_campos_retirados(anterior), estado.identidade)
     if diferencas is not None:
         tem_progresso = estado.n_unidades() > 0 or bool(
             conn.execute("SELECT 1 FROM partes WHERE n_resultados IS NOT NULL OR n_pags IS NOT NULL LIMIT 1").fetchone()
@@ -756,7 +756,7 @@ class OpcoesDaPasta:
 @contextmanager
 def abrir_retomada(
     inp: BaseModel, *, tribunal: str, metodo: str, unidade: str = "pagina", identidade: dict[str, Any] | None = None
-) -> Iterator[Retomada | None]:
+) -> Generator[Retomada | None, None, None]:
     """Abre a pasta ``inp.retomada`` para o ``*_download``; devolve ``None`` sem ela."""
     pasta = getattr(inp, "retomada", None)
     if pasta is None:
@@ -797,6 +797,17 @@ def _anotar_pasta(erro: BaseException, retomada: Retomada) -> None:
             f"A coleta está em {retomada.pasta}: repita a mesma chamada, com a mesma retomada=, "
             "para baixar só o que falta."
         )
+
+
+def recusar_diretorio_com_retomada(diretorio: str | Path | None, retomada: str | Path | None) -> None:
+    """Levanta ``ValueError`` quando ``diretorio`` vem com ``retomada``, que já define onde gravar.
+
+    Vale nos ``*_download`` em que ``diretorio`` é só a pasta da chamada (os HTMLs ou o JSON bruto): com
+    ``retomada``, o resultado vai para a pasta dela, e o ``diretorio`` ficaria sem nada. ``diretorio=""`` conta
+    como ausente, como no ``diretorio or download_path`` desses métodos.
+    """
+    if diretorio and retomada is not None:
+        raise ValueError("Use retomada ou diretorio, não os dois: a retomada já define onde gravar.")
 
 
 def baixar_com_retomada(

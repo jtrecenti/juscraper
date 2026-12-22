@@ -19,7 +19,7 @@ SCHEMAS_COM_PECAS = [
 ]
 
 #: Schemas que recusam ``diretorio`` sem ``download_pecas``, em vez de só avisar.
-ESTRITOS = {"InputCPOPGEsaj", "InputCPOPGTJSP"}
+ESTRITOS = {"InputCPOPGEsaj"}
 
 SCHEMAS_QUE_AVISAM = [schema for schema in SCHEMAS_COM_PECAS if schema.__qualname__ not in ESTRITOS]
 

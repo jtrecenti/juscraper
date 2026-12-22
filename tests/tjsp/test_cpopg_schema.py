@@ -1,7 +1,8 @@
 """Regras de entrada do ``cpopg`` e do ``cpopg_download`` do TJSP, no schema.
 
-``id_cnj`` e ``method`` vêm de uma base comum com o ``cposg``, e os testes
-deles passam pelos três schemas.
+O TJSP usa os schemas da família eSAJ no ``cpopg`` (``InputCPOPGEsaj`` e
+``InputCPOPGDownloadEsaj``). ``id_cnj`` vem de uma base comum com o ``cposg``,
+e os testes dele passam pelos três schemas.
 
 A recusa pelo método público, sem rede, fica em ``test_cpopg_contract.py`` e
 ``test_cpopg_documentos_contract.py``.
@@ -13,10 +14,11 @@ import pandas as pd
 import pytest
 from pydantic import ValidationError
 
-from juscraper.courts.tjsp.schemas import InputCPOPGDownloadTJSP, InputCPOPGTJSP, InputCPOSGTJSP
+from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj, InputCPOPGEsaj
+from juscraper.courts.tjsp.schemas import InputCPOSGTJSP
 
 CNJ = "1000149-71.2024.8.26.0346"
-TODOS = pytest.mark.parametrize("schema", [InputCPOPGTJSP, InputCPOPGDownloadTJSP, InputCPOSGTJSP])
+TODOS = pytest.mark.parametrize("schema", [InputCPOPGEsaj, InputCPOPGDownloadEsaj, InputCPOSGTJSP])
 
 
 @pytest.mark.parametrize(
@@ -55,17 +57,8 @@ def test_id_cnj_que_nao_e_colecao_de_cnjs_levanta_type_error(schema, id_cnj):
         schema.model_validate({"id_cnj": id_cnj})
 
 
-@TODOS
 @pytest.mark.parametrize(
-    ("method", "mensagem"), [("api", "method='api' foi removido"), ("outro", "Input should be 'html'")],
-)
-def test_method_so_html(schema, method, mensagem):
-    with pytest.raises(ValidationError, match=mensagem):
-        schema(id_cnj=CNJ, method=method)
-
-
-@pytest.mark.parametrize(
-    ("schema", "extra"), [(InputCPOPGTJSP, {"diretorio": "pdfs"}), (InputCPOPGDownloadTJSP, {})],
+    ("schema", "extra"), [(InputCPOPGEsaj, {"diretorio": "pdfs"}), (InputCPOPGDownloadEsaj, {})],
 )
 def test_download_pecas_exige_baixar_movimentacoes(schema, extra):
     with pytest.raises(ValidationError, match="exige baixar_movimentacoes=True"):
@@ -77,12 +70,12 @@ def test_download_pecas_exige_baixar_movimentacoes(schema, extra):
 )
 def test_cpopg_download_pecas_e_diretorio_andam_juntos(kwargs):
     with pytest.raises(ValidationError, match="exige diretorio"):
-        InputCPOPGTJSP(id_cnj=[CNJ], **kwargs)
+        InputCPOPGEsaj(id_cnj=[CNJ], **kwargs)
 
 
 def test_cpopg_download_aceita_download_pecas_sem_diretorio():
     """No ``_download``, ``diretorio`` só troca a pasta, e o PDF fica nela."""
-    inp = InputCPOPGDownloadTJSP(id_cnj=[CNJ], download_pecas=True)
+    inp = InputCPOPGDownloadEsaj(id_cnj=[CNJ], download_pecas=True)
 
     assert inp.download_pecas
 
@@ -93,4 +86,4 @@ def test_cpopg_download_aceita_download_pecas_sem_diretorio():
     ids=["padrao", "pecas_com_diretorio", "sem_movimentacoes"],
 )
 def test_cpopg_aceita_combinacoes_validas(kwargs):
-    InputCPOPGTJSP(id_cnj=[CNJ], **kwargs)
+    InputCPOPGEsaj(id_cnj=[CNJ], **kwargs)
