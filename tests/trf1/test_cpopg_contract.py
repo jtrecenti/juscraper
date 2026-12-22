@@ -25,7 +25,7 @@ from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
 from juscraper.courts.trf1.client import API_URL_1G, APLICACAO_1G, TRF1Scraper
 from juscraper.courts.trf1.schemas import OutputCpopgTRF1
 from tests import _pje_api
-from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes, urls_enviadas
+from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes, params_enviados, urls_enviadas
 
 SAMPLES = Path(__file__).parent / "samples" / "cpopg"
 CNJ_PAGINADO = "10030632720234013304"
@@ -143,8 +143,43 @@ def test_cpopg_parse_recusa_entradas_do_portal_antigo_e_exige_brutos_e_cnjs() ->
         parse([None], [CNJ_NORMAL], htmls=[None])
     with pytest.raises(TypeError, match="brutos"):
         parse(id_cnj_list=[CNJ_NORMAL])
-    with pytest.raises(TypeError, match="exige id_cnj_list"):
+    with pytest.raises(TypeError, match=r"^TRF1Scraper\.cpopg_parse exige id_cnj_list com a lista de brutos$"):
         parse([None])
+    with pytest.raises(TypeError, match=r"^TRF1Scraper\.cposg_parse exige id_cnj_list com a lista de brutos$"):
+        jus.scraper("trf1").cposg_parse([None])
+
+
+def test_parse_diz_quais_tipos_recebeu_no_lugar_dos_envelopes() -> None:
+    """A mensagem do bruto que não é dicionário lista os tipos recebidos e manda baixar de novo."""
+    brutos: Any = ["<html></html>", b"<html></html>", None]
+    with pytest.raises(TypeError) as erro:
+        jus.scraper("trf1").cpopg_parse(brutos, [CNJ_NORMAL, CNJ_PAGINADO, CNJ_SEM_RESULTADO])
+    assert str(erro.value) == (
+        "TRF1: os brutos agora são os dicionários com os envelopes JSON da API que o *_download devolve, "
+        "não o HTML do portal antigo (recebido: bytes, str). Baixe de novo com o *_download."
+    )
+
+
+def test_construtor_guarda_a_sigla_e_os_argumentos() -> None:
+    """Sem argumentos, a sigla do tribunal, ``verbose`` 0 e ``sleep_time`` 1.0; os passados chegam ao raspador."""
+    padrao = jus.scraper("trf1")
+    assert (padrao.tribunal_name, padrao.verbose, padrao.sleep_time) == ("TRF1", 0, 1.0)
+    ajustado = jus.scraper("trf1", verbose=1, sleep_time=0.5)
+    assert (ajustado.tribunal_name, ajustado.verbose, ajustado.sleep_time) == ("TRF1", 1, 0.5)
+
+
+@responses.activate
+def test_cpopg_cnj_invalido_vira_entrada_invalida_sem_pedido() -> None:
+    """O número que não é CNJ sai ``entrada_invalida``, sem ir à busca, e o lote segue."""
+    _registrar("normal")
+    with pytest.warns(UserWarning, match=r"^TRF1Scraper\.cpopg: 1 consulta.*processo 123: entrada_invalida"):
+        df = jus.scraper("trf1", sleep_time=0).cpopg(["123", CNJ_NORMAL])
+
+    assert df["id_cnj"].tolist() == ["123", CNJ_NORMAL]
+    assert df["motivo_falha"].tolist() == ["entrada_invalida", None]
+    assert df.iloc[1]["processo"] == "1008828-35.2021.4.01.3502"
+    params = [params_enviados(chamada.request) for chamada in responses.calls]
+    assert [p["numeroProcesso"] for p in params if "numeroProcesso" in p] == ["1008828-35.2021.4.01.3502"]
 
 
 def test_recusa_limite_de_renovacoes_do_portal_antigo() -> None:
