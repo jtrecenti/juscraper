@@ -41,8 +41,9 @@ def esperar_que_terminem(antes: set[threading.Thread], *outras: threading.Thread
     workers = {t for t in set(threading.enumerate()) - antes if t.name.startswith(PREFIXO_WORKER)}
     threads = workers | set(outras)
     limite = time.monotonic() + _PRAZO
+    intervalo = threading.Event()  # e nao ``time.sleep``, que o teste troca ou limita (conftest)
     while (vivas := threads & set(threading.enumerate())) and time.monotonic() < limite:
-        time.sleep(0.01)
+        intervalo.wait(0.01)
     return sorted(thread.name for thread in vivas)
 
 
@@ -81,7 +82,7 @@ def ctrl_c_na_espera(
                 else:
                     falhas.append("o worker nao chegou ao ponto em que fica preso")
                 return
-            time.sleep(0.01)
+            encerrado.wait(0.01)
         ao_enviar()
         if not encerrado.is_set():
             signal.pthread_kill(threading.get_ident(), signal.SIGINT)

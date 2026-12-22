@@ -21,7 +21,8 @@ from juscraper.core.tls_navegador import TLSNavegadorAdapter
 from tests._ast_do_pacote import achados_no_pacote, argumento_nomeado, nos_da_arvore
 from tests._helpers import ConexaoLocal, excecoes_do_pacote, servidor_local
 
-# Leitura de 0,2 s e um byte a cada 0,02 s: nenhuma leitura estoura, e o prazo total é 0,2 + 4 × 0,2 = 1 s.
+# Leitura de 0,2 s e um byte a cada 0,02 s: nenhuma leitura estoura. Com uma leitura no prazo total
+# (o pacote usa quatro), ele é 0,2 + 1 × 0,2 = 0,4 s.
 TIMEOUT = 0.2
 INTERVALO_DAS_GOTAS = 0.02
 # Sem o prazo total, o pedido ficaria preso enquanto o servidor pinga: 300 gotas, uns 6 s.
@@ -55,20 +56,21 @@ def _a_conta_gotas(inicio: bytes, parar: threading.Event):
         pytest.param(b"HTTP/1.1 200 OK\r\nContent-Length: 100000\r\n\r\n", True, id="corpo-session_get"),
     ],
 )
-def test_resposta_a_conta_gotas_estoura_o_prazo_total(inicio, pela_sessao):
+def test_resposta_a_conta_gotas_estoura_o_prazo_total(inicio, pela_sessao, monkeypatch):
     """Bytes abaixo do timeout de leitura, no cabeçalho ou no corpo, não seguram o pedido além do prazo total.
 
     Vale para ``_request_with_retry`` e para o pedido direto pela sessão do
     raspador (``session.get``, como no TRF6, no ``cjpg`` do eSAJ e no ``cposg``
     do TJSP).
     """
+    monkeypatch.setattr("juscraper.core.http.LEITURAS_NO_PRAZO_TOTAL", 1)
     parar = threading.Event()
     probe = _Probe()
     with servidor_local(_a_conta_gotas(inicio, parar)) as servidor:
         pedir = partial(probe.session.get, timeout=TIMEOUT) if pela_sessao else probe.pedir
         inicio_do_pedido = time.monotonic()
         try:
-            with pytest.raises(PrazoTotalEsgotadoError, match="prazo total de 1 s") as erro:
+            with pytest.raises(PrazoTotalEsgotadoError, match=r"prazo total de 0\.4 s") as erro:
                 pedir(servidor.url)
             duracao = time.monotonic() - inicio_do_pedido
         finally:
@@ -81,24 +83,25 @@ def test_resposta_a_conta_gotas_estoura_o_prazo_total(inicio, pela_sessao):
 def test_corpo_que_chega_acima_da_vazao_minima_passa_do_prazo_total(monkeypatch):
     """O download grande que segue chegando não estoura: cada pedaço do corpo estende o prazo.
 
-    Sem leituras no prazo, ele é só a conexão (0,3 s), e os pedaços levam 0,6 s.
+    Sem leituras no prazo, ele é só a conexão (0,15 s). O primeiro pedaço vem com o cabeçalho, e os dois
+    seguintes, a cada 0,1 s: o corpo leva 0,2 s.
     """
     monkeypatch.setattr("juscraper.core.http.LEITURAS_NO_PRAZO_TOTAL", 0)
     pedaco = b"a" * 64 * 1024
 
     def atender(conexao: ConexaoLocal) -> None:
-        conexao.enviar(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % (4 * len(pedaco)))
-        for _ in range(4):
-            time.sleep(0.15)
+        conexao.enviar(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % (3 * len(pedaco)) + pedaco)
+        for _ in range(2):
+            time.sleep(0.1)
             conexao.enviar(pedaco)
 
     with servidor_local(atender) as servidor:
         inicio = time.monotonic()
-        resposta = SessaoComPrazo().get(servidor.url, timeout=(0.3, 1.0))
+        resposta = SessaoComPrazo().get(servidor.url, timeout=(0.15, 1.0))
         duracao = time.monotonic() - inicio
 
-    assert len(resposta.content) == 4 * len(pedaco)
-    assert duracao > 0.3
+    assert len(resposta.content) == 3 * len(pedaco)
+    assert duracao > 0.15
 
 
 def test_prazo_total_e_timeout_para_a_politica_e_o_motivo():

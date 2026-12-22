@@ -331,6 +331,10 @@ def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
             ["JOANA EXEMPLAR TEIXEIRA", "RUI PRETO MOREIRA"],
             [],
         ),
+        # Letra que vira duas em minúsculas: as posições do rótulo continuam as do texto.
+        ("Origem: İzmir\nAPELANTE: JOANA EXEMPLAR TEIXEIRA", ["JOANA EXEMPLAR TEIXEIRA"], []),
+        # O "ı" sem ponto, que o re.I casa com "i" e o lower não troca, no rótulo.
+        ("Requerıdo: Joana Exemplar Teixeira", ["Joana Exemplar Teixeira"], []),
         # A parte antes do verbo, na prosa.
         (
             "Vistos. JOANA EXEMPLAR TEIXEIRA e Rui Preto Moreira ajuizaram ação. Inconformado, o réu interpôs recurso.",
