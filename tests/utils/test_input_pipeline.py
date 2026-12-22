@@ -156,7 +156,7 @@ def test_apply_input_pipeline_validates_julgamento_before_publicacao():
         "data_publicacao_fim": "also-invalid-publicacao",
     }
 
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="'data_julgamento_inicio' inválida") as exc_info:
         apply_input_pipeline_search(
             _SchemaComAmbas,
             "Test.cjsg()",
@@ -170,8 +170,10 @@ def test_apply_input_pipeline_validates_julgamento_before_publicacao():
 
 
 def test_raise_on_extra_kwargs_passes_through_when_other_errors_present():
-    """Quando o mix de erros nao e puro extra_forbidden, o helper nao deve
-    levantar TypeError — espera-se que o caller relevante o erro original."""
+    """Quando o mix de erros nao e puro extra_forbidden, o helper nao levanta TypeError.
+
+    Espera-se que o caller relevante o erro original.
+    """
 
     class _S(SearchBase):
         model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
@@ -274,7 +276,7 @@ def test_apply_input_pipeline_single_bound_data_autopreenche_fim():
     dezenas de milhares de páginas. Agora o auto-fill no pipeline preenche
     ``_fim`` com a data atual e emite ``UserWarning``.
     """
-    hoje = date.today().strftime("%d/%m/%Y")
+    hoje = date.today().strftime("%d/%m/%Y")  # noqa: DTZ011 - o pipeline preenche com a data local
     kwargs = {"data_julgamento_inicio": "01/01/2024"}
     with pytest.warns(UserWarning, match=r"data_julgamento_fim"):
         inp = apply_input_pipeline_search(
@@ -327,7 +329,7 @@ def test_apply_input_pipeline_max_dias_none_ainda_rejeita_inicio_apos_fim():
 
 
 def test_apply_input_pipeline_origem_custom_aparece_na_mensagem():
-    """origem propaga para a mensagem de erro quando max_dias e excedido."""
+    """O ``origem`` propaga para a mensagem de erro quando max_dias e excedido."""
     kwargs = {
         "data_julgamento_inicio": "01/01/2024",
         "data_julgamento_fim": "01/03/2024",  # 60 dias
@@ -341,9 +343,11 @@ def test_apply_input_pipeline_origem_custom_aparece_na_mensagem():
 
 
 def test_apply_input_pipeline_canonical_x_kwargs_collision_raises_typeerror():
-    """Colisao entre canonical_filters e kwargs vira TypeError com a mensagem
-    exata que o Python emite em ``schema_cls(**a, **b)`` (sem merge silencioso).
-    Caller precisa popar conflitos antes de invocar o helper."""
+    """Colisao entre canonical_filters e kwargs vira TypeError.
+
+    A mensagem e a exata que o Python emite em ``schema_cls(**a, **b)`` (sem merge silencioso).
+    Caller precisa popar conflitos antes de invocar o helper.
+    """
     with pytest.raises(TypeError) as exc_info:
         apply_input_pipeline_search(
             _SchemaSimples, "Test.cjsg()",
@@ -405,7 +409,7 @@ def test_apply_input_pipeline_backend_iso_coerces_br_date():
 # --- Cobertura de coerção tolerante de formatos de data (refs #173) ---------
 
 
-@pytest.mark.parametrize("entrada,esperado", [
+@pytest.mark.parametrize(("entrada", "esperado"), [
     ("01/03/2024", "01/03/2024"),    # BR canonical
     ("01-03-2024", "01/03/2024"),    # BR com hífen
     ("2024-03-01", "01/03/2024"),    # ISO
@@ -422,7 +426,7 @@ def test_apply_input_pipeline_br_backend_aceita_quatro_strings(entrada, esperado
     assert inp.data_julgamento_fim == esperado
 
 
-@pytest.mark.parametrize("entrada,esperado", [
+@pytest.mark.parametrize(("entrada", "esperado"), [
     ("01/03/2024", "2024-03-01"),
     ("01-03-2024", "2024-03-01"),
     ("2024-03-01", "2024-03-01"),
@@ -470,8 +474,8 @@ def test_apply_input_pipeline_aceita_datetime_datetime():
         _SchemaIsoBackend, "Test.cjsg()",
         pesquisa="x", paginas=1,
         kwargs={
-            "data_julgamento_inicio": datetime(2024, 1, 15, 10, 30, 0),
-            "data_julgamento_fim": datetime(2024, 3, 31, 23, 59, 59),
+            "data_julgamento_inicio": datetime(2024, 1, 15, 10, 30, 0),  # noqa: DTZ001 - entrada ingênua de propósito, como o usuário passa
+            "data_julgamento_fim": datetime(2024, 3, 31, 23, 59, 59),  # noqa: DTZ001 - entrada ingênua de propósito, como o usuário passa
         },
     )
     assert inp.data_julgamento_inicio == "2024-01-15"
@@ -492,9 +496,12 @@ def test_apply_input_pipeline_formato_irreconhecivel_levanta_value_error():
 
 
 def test_apply_input_pipeline_tipo_inesperado_levanta_value_error():
-    """Tipo não suportado (ex.: int) faz passthrough no coerce e o
+    """Tipo não suportado (ex.: int) levanta ``ValueError`` com a mensagem de formato.
+
+    O tipo faz passthrough no coerce e o
     ``validate_intervalo_datas`` converte o ``TypeError`` cru do
-    ``strptime`` na mensagem amigável de formato (refs #173)."""
+    ``strptime`` na mensagem amigável de formato (refs #173).
+    """
     with pytest.raises(ValueError, match="Formato esperado"):
         apply_input_pipeline_search(
             _SchemaIsoBackend, "Test.cjsg()",

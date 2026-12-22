@@ -1,5 +1,5 @@
-"""
-Integration tests for TJSP CJSG functionality.
+"""Integration tests for TJSP CJSG functionality.
+
 These tests actually hit the TJSP website and may be slow.
 
 A página 1 de ``'direito'`` com os defaults (``baixar_sg=True``,

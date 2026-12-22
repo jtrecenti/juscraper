@@ -157,7 +157,7 @@ _COLUNAS_DE_NOME = (
     ids=["legado-orgao_julgador", "pje2g-classe"],
 )
 @responses.activate
-def test_cjsg_colunas_de_nome_saem_sem_espaco_nas_pontas(
+def test_cjsg_colunas_de_nome_saem_sem_espaco_nas_pontas(  # noqa: PLR0913 - um parâmetro por coluna do parametrize
     mocker, core, sample_path, pesquisa, tamanho_pagina, filtro, campo, valor
 ):
     """O nome guardado com e sem espaço nas pontas sai numa grafia só, e nenhuma coluna de nome traz o espaço."""

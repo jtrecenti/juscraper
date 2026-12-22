@@ -203,8 +203,10 @@ def test_listar_comunicacoes_exige_pesquisa_ou_numero_processo(kwargs):
 
 
 def test_listar_comunicacoes_unknown_kwarg_raises_typeerror():
-    """``extra='forbid'`` no schema + ``raise_on_extra_kwargs`` traduz
-    kwarg desconhecido em ``TypeError`` amigavel."""
+    """Kwarg desconhecido vira ``TypeError`` amigavel.
+
+    Quem traduz e ``extra='forbid'`` no schema + ``raise_on_extra_kwargs``.
+    """
     assert_unknown_kwarg_raises(
         jus.scraper("comunica_cnj").listar_comunicacoes,
         "parametro_inventado",
@@ -214,9 +216,11 @@ def test_listar_comunicacoes_unknown_kwarg_raises_typeerror():
 
 @responses.activate
 def test_listar_comunicacoes_legacy_itens_key_fallback(mocker):
-    """A versao anterior da API usava ``itens`` (PT) em vez de ``items``
-    (EN). O parser deve aceitar ambos. Cobre o bugfix mencionado no PR
-    body: refs ``bdcdo/raspe#14``."""
+    """O parser aceita tanto ``itens`` (PT) quanto ``items`` (EN).
+
+    A versao anterior da API usava ``itens`` em vez de ``items``. Cobre o
+    bugfix mencionado no PR body: refs ``bdcdo/raspe#14``.
+    """
     mocker.patch("time.sleep")
     legacy_body = {
         "status": "success",
