@@ -457,8 +457,8 @@ Lista as comarcas, com o id aceito pelo filtro `comarca` de [`cjsg()`](#juscrape
 
 * **Retorna:**
   Uma linha por comarca, colunas `id` (o `cdComarca`) e `nome`.
-  : O id pode repetir: no TJCE, em 19/12/2026, o `1` era de
-    Acopiara e de “Conversão”.
+  : O id pode repetir: no TJCE e no TJAL, o `1` é também de
+    “Conversão”.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
