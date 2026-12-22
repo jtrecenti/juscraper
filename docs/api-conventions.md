@@ -1359,10 +1359,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - o aviso de falhas é montado a partir da tabela lida da pasta, com menos
     detalhe do que as consultas da sessão.
 
-  No `cpopg` e no `cposg` do TJSP, cada processo é baixado para uma pasta
-  temporária, lido e gravado na pasta de `retomada` como tabelas, e não como
-  arquivos HTML. O motivo de falha de cada processo vai para o índice da
-  pasta, e não para `falhas_download.json`.
+  No `cpopg` do eSAJ (TJSP, TJAC, TJAL, TJAM e TJCE) e no `cposg` do TJSP,
+  cada processo é baixado para uma pasta temporária, lido e gravado na
+  pasta de `retomada` como tabelas, e não como arquivos HTML. O motivo de
+  falha de cada processo vai para o índice da pasta, e não para
+  `falhas_download.json`.
   - As tabelas do `cpopg` (`basicos`, `partes`, `movimentacoes`,
     `peticoes_diversas`, `audiencias`, `historico_classes`, `incidentes` e
     `delegacia`) são gravadas à parte para cada processo, e `cpopg_parse` na
@@ -1567,11 +1568,13 @@ df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
   busca, uma página por incidente, as páginas de movimentação e a pasta de
   cada documento candidato.
 
-## Documentos do processo no primeiro grau (TJSP)
+## Documentos do processo no primeiro grau (eSAJ)
 
 Dois métodos baixam em PDF os documentos públicos do primeiro grau, sem login
-e sem captcha. Os documentos que pedem a senha do processo ficam de fora
-(ver jtrecenti/juscraper#481).
+e sem captcha: o `download_pecas` do `cpopg`, no TJSP, no TJAC, no TJAL, no
+TJAM e no TJCE, e o `baixar_sentenca` do `cjpg`, no TJSP e no TJMS. Os
+documentos que pedem a senha do processo ficam de fora (ver
+jtrecenti/juscraper#481).
 
 **Documentos ligados às movimentações.** `cpopg(..., download_pecas=True,
 diretorio=...)` baixa, na mesma sessão que lista as movimentações, o PDF de
@@ -1601,8 +1604,9 @@ resultado["movimentacoes"][["data", "movimento", "cd_documento", "documento_publ
   do processo.
 - **Custo.** Dois pedidos por documento público (a página da pasta e o PDF),
   depois das páginas de movimentação do processo: o eSAJ só abre um
-  documento cuja página de movimentação a sessão já carregou. A página do
-  processo não é pedida de novo.
+  documento cuja página de movimentação a sessão já carregou. No TJAC, no
+  TJAL, no TJAM e no TJCE, a própria página do processo já traz todas as
+  movimentações. A página do processo não é pedida de novo.
 - **Falhas.** Um documento que falha (o eSAJ recusa o acesso, a resposta
   não é um PDF, erro de rede) não interrompe o processo: o HTML é gravado,
   o PDF falta, e um único `UserWarning` lista as falhas no fim. Um
@@ -1610,6 +1614,11 @@ resultado["movimentacoes"][["data", "movimento", "cd_documento", "documento_publ
   o processo de novo só quando falta um PDF público (um arquivo vazio, ou
   que não começa com `%PDF-`, conta como faltando), e pede só os PDFs que
   faltam.
+- **TJAC e TJCE.** Parte dos documentos públicos responde erro 415 ao pedido
+  do PDF, e o próprio eSAJ diz no navegador que não foi possível apresentar
+  o documento (ver [Condutas dos sistemas](condutas-dos-sistemas.md)). Não
+  há outra rota sem login para esse arquivo: ele falta, como na falha
+  acima, sem interromper o processo.
 - `download_pecas=True` exige `baixar_movimentacoes=True`; sem isso, levanta
   `ValueError` antes de qualquer pedido.
 
@@ -1642,8 +1651,9 @@ Os caminhos são os de `tjsp_baixar_doc_movimentacao` e
 `tjsp_baixar_sentenca_cjpg` do pacote de R
 [`tjsp`](https://github.com/jjesusfilho/tjsp), de José de Jesus Filho. Eles
 ficam em `juscraper.courts._esaj.pasta`. O caminho das movimentações
-também responde sem login no TJAC, no TJAL, no TJAM e no TJCE, mas esses
-tribunais ainda não têm `cpopg` no juscraper.
+responde sem login também no TJAC, no TJAL, no TJAM e no TJCE, e o `cpopg`
+desses tribunais tem o mesmo `download_pecas`, com as mesmas colunas,
+pastas e regras desta seção.
 
 O TJMS tem o mesmo `cjpg`, com os mesmos filtros e colunas, e os mesmos
 `baixar_sentenca` e `baixar_sentencas`. O limite de 120 caracteres de
@@ -1686,7 +1696,8 @@ Os métodos em lote mantêm uma linha por item pedido, mesmo quando o item
 falha, e dizem o motivo na coluna `motivo_falha` (`None` quando o item foi
 lido). Isso vale para:
 
-- o `cpopg` (tabela `basicos`) e o `cposg` do TJSP;
+- o `cpopg` (tabela `basicos`) do TJSP, TJAC, TJAL, TJAM e TJCE, e o
+  `cposg` do TJSP;
 - o `cpopg` do TRF1, TRF3, TRF5, TRF6 e TJPE, e o `cposg` do TRF1, TRF3 e
   TJMG;
 - `baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` nos
@@ -1748,7 +1759,7 @@ erro, qualquer que seja o método:
 | `captcha_esgotado` | O portal recusou o captcha resolvido em todas as tentativas. |
 | `limite_de_requisicoes` | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; o eSAJ do TJSP, no `cpopg` e no `cposg`, responde "multiplas consultas simultâneas" em todas as tentativas). Espere e peça de novo as linhas que falharam. |
 | `resposta_parcial` | A fonte respondeu, mas diz que a resposta está incompleta (`contar_processos` do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log. |
-| `erro_de_gravacao` | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, `cpopg`/`cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE. |
+| `erro_de_gravacao` | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, o `cpopg` do TJSP, TJAC, TJAL, TJAM e TJCE, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE. |
 
 **Bloqueio e erro de disco.** Um bloqueio anti-robô vale para a sessão
 inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE) e em
@@ -1759,8 +1770,9 @@ resultado. Em `baixar_acordaos`, `baixar_acordaos_por_processo`,
 `baixar_sentencas` e `baixar_inteiros_teores` do TSE e do STM, um
 `erro_de_gravacao` encerra o lote do mesmo jeito, porque um erro de disco
 tende a se repetir no arquivo seguinte: corrija a pasta e peça de novo só
-as linhas que falharam. Os métodos em lote do JusBR e do PDPJ, e o `cpopg`
-e o `cposg` do TJSP, também encerram o lote nos dois motivos.
+as linhas que falharam. Os métodos em lote do JusBR e do PDPJ, o `cpopg`
+do TJSP, TJAC, TJAL, TJAM e TJCE e o `cposg` do TJSP também encerram o
+lote nos dois motivos.
 
 Sempre que uma linha tem `bloqueio_anti_bot`, o aviso vem como
 `juscraper.core.exceptions.BloqueioAntiBotWarning`, uma subclasse de
@@ -2014,8 +2026,8 @@ captcha numa sessão própria) e não tem perfis HTTP. O prazo de pedido dele é
 o argumento `timeout` do construtor (padrão 30 s), como em
 `jus.scraper("trf6", timeout=90)`, e `politica=` levanta `TypeError`.
 
-O `cpopg` e o `cposg` do TJSP (e os seus `*_download`) também não usam
-`HTTPScraper`, e os dois seguem a mesma regra:
+O `cpopg` do TJSP, TJAC, TJAL, TJAM e TJCE e o `cposg` do TJSP (e os seus
+`*_download`) também não usam `HTTPScraper`, e os dois seguem a mesma regra:
 
 - Cada processo é tentado até cinco vezes, e cada tentativa roda a busca de
   novo, porque é a busca que abre o processo na sessão do eSAJ.
