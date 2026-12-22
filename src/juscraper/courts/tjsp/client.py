@@ -28,7 +28,7 @@ from .._esaj.falhas_processo import (
 )
 from .._esaj.retomada import ler_pasta_do_esaj
 from .._esaj.schemas import InputCJSGEsajBase
-from .cposg_download import cposg_download_html
+from .cposg_download import baixar_cposg
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
 from .eproc.parse import Endpoint
 from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
@@ -568,7 +568,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
     def _baixar_cposg(self, ids: list, pasta: str, *, na_retomada: NaRetomada | None = None) -> dict[str, str]:
         """Download do cposg sem o aviso, que fica com quem chama: ``cposg_download`` ou o parse do ``cposg``."""
-        return cposg_download_html(self, ids, pasta, na_retomada=na_retomada)
+        return baixar_cposg(self, ids, pasta, na_retomada=na_retomada)
 
     def _cposg_na_retomada(self, inp: InputCPOSGTJSP, base: str, motivos: dict[str, str] | None = None) -> str:
         """O lote do cposg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): a linha de cada processo.

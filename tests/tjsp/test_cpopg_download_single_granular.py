@@ -13,8 +13,8 @@ from juscraper.core.html import HtmlElement, parse_html
 from juscraper.courts._esaj import falhas_processo as _falhas
 from juscraper.courts._esaj.cpopg_download import (
     DownloadDoCpopg,
-    cpopg_download_html,
-    cpopg_download_html_single,
+    baixar_cpopg,
+    baixar_um_cpopg,
     links_da_busca,
 )
 from juscraper.courts._esaj.falhas_processo import motivo_do_processo
@@ -54,17 +54,17 @@ def _raspador(sessao: Mock, sleep_time: float):
 
 
 def _baixar_um(sessao: Mock, tmp_path, sleep_time: float, extrair=None, **opcoes):
-    """``cpopg_download_html_single`` de ``CNJ`` com a sessão e o extrator de links injetados."""
+    """``baixar_um_cpopg`` de ``CNJ`` com a sessão e o extrator de links injetados."""
     lote = DownloadDoCpopg(_raspador(sessao, sleep_time), str(tmp_path), get_links_callback=extrair, **opcoes)
-    return cpopg_download_html_single(CNJ, lote)
+    return baixar_um_cpopg(CNJ, lote)
 
 
 def _baixar_lote(mocker, sessao: Mock, tmp_path, ids: list, extrair=None, **opcoes):
-    """``cpopg_download_html`` de ``ids`` sem pausa; o extrator de links entra no lugar de ``links_da_busca``."""
+    """``baixar_cpopg`` de ``ids`` sem pausa; o extrator de links entra no lugar de ``links_da_busca``."""
     if extrair is not None:
         mocker.patch("juscraper.courts._esaj.cpopg_download.links_da_busca", extrair)
     inp = InputCPOPGDownloadEsaj(id_cnj=ids, **opcoes)
-    return cpopg_download_html(_raspador(sessao, 0), inp, str(tmp_path))
+    return baixar_cpopg(_raspador(sessao, 0), inp, str(tmp_path))
 
 
 def _sopa_recebida(extrair: Mock) -> str:
@@ -429,7 +429,7 @@ def test_aviso_dos_documentos_sai_tambem_quando_o_lote_para_num_erro_que_propaga
             return ""
         raise ImportError("cannot import name 'x'")
 
-    mocker.patch("juscraper.courts._esaj.cpopg_download.cpopg_download_html_single", side_effect=baixar)
+    mocker.patch("juscraper.courts._esaj.cpopg_download.baixar_um_cpopg", side_effect=baixar)
     with pytest.warns(UserWarning, match=f"{CNJ_LIMPO}/123: timeout"), pytest.raises(ImportError):
         _baixar_lote(
             mocker, Mock(), tmp_path, [CNJ, "2000000-00.2024.8.26.0001"], download_pecas=True,

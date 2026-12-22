@@ -57,7 +57,7 @@ def tjsp(tmp_path, mocker):
 
 
 def _motivos_do_banco(pasta: Path) -> list[str | None]:
-    with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con:
+    with contextlib.closing(sqlite3.connect(pasta / retomada.BANCO)) as con:
         return [
             linha[0]
             for linha in con.execute("SELECT motivo FROM unidades WHERE ordem_tabela = 0 ORDER BY numero").fetchall()

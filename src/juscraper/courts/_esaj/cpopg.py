@@ -38,7 +38,7 @@ from ...utils.pagination.retomada import (
     tabelas_da_retomada,
 )
 from .base import EsajSearchScraper
-from .cpopg_download import caminho_do_documento, cpopg_download_html
+from .cpopg_download import baixar_cpopg, caminho_do_documento
 from .cpopg_parse import cpopg_parse_manager, ordenar_basicos, tabelas_do_processo, tabelas_vazias
 from .download import pasta_da_chamada
 from .falhas_processo import NaRetomada, avisar_falhas_da_pasta, avisar_falhas_de_processo
@@ -312,7 +312,7 @@ class EsajCpopgScraper(EsajSearchScraper):
         pasta_pecas: str | Path | None = None,
     ) -> dict[str, str]:
         """Download do cpopg sem o aviso, que fica com quem chama: ``cpopg_download`` ou o parse do ``cpopg``."""
-        return cpopg_download_html(self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas)
+        return baixar_cpopg(self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas)
 
     def _na_retomada(
         self,

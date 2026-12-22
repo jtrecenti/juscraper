@@ -14,6 +14,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
+from juscraper.utils.pagination.retomada import BANCO
 from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
 
 PESQUISA = "dano moral"
@@ -57,7 +58,7 @@ def test_retomada_grava_a_tabela_do_metodo_publico(mocker, tmp_path, incluir_cor
     _add_rede()
     df = tjpr.cjsg(PESQUISA, paginas=PAGINAS, incluir_corte_idh=incluir_corte_idh, retomada=tmp_path)
 
-    with contextlib.closing(sqlite3.connect(tmp_path / "retomada.sqlite")) as con:
+    with contextlib.closing(sqlite3.connect(tmp_path / BANCO)) as con:
         sql = "SELECT numero FROM unidades WHERE ordem_tabela = 0 ORDER BY numero"
         gravadas = [linha[0] for linha in con.execute(sql)]
     assert gravadas == [1, 2]

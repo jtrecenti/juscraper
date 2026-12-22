@@ -404,7 +404,7 @@ saiu na 0.7.0 e levanta `TypeError`:
 Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.
 
-### Módulos de reexportação e `run_chunked_search` removidos (depois da 0.7.0)
+### Módulos de reexportação, `run_chunked_search` e outros nomes removidos (depois da 0.7.0)
 
 Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só
 reexportavam nomes de outro lugar. O uso público continua pelos métodos do
@@ -420,6 +420,8 @@ pacote interno, que pode mudar sem aviso.
 | `juscraper.courts.tjsp.cpopg_download` | `juscraper.courts._esaj.cpopg_download` |
 | `juscraper.courts.tjsp.cpopg_parse` | `juscraper.courts._esaj.cpopg_parse`, cujo `cpopg_parse_manager` exige o `metodo` (o do TJSP era `"TJSPScraper.cpopg_parse"`) |
 | `juscraper.courts.tjce.cjsg_download` | `juscraper.courts.tjce._tls` |
+| `juscraper.courts.tjsp.schemas.OutputCPOPGTJSP` | `juscraper.courts._esaj.schemas.OutputCPOPGEsaj` |
+| `juscraper.courts.tjsp.cposg_download.cposg_download_html` | `juscraper.courts.tjsp.cposg_download.baixar_cposg` |
 
 `juscraper.utils.params.run_chunked_search` e `OpcoesDaDivisao` saíram sem
 substituto direto: `iter_date_windows` divide o intervalo, e `juntar_janelas`

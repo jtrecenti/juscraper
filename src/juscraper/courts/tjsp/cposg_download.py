@@ -31,7 +31,7 @@ _CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoesAjax"[^>]*>\s*</d
 _LINK_EXIBIR = re.compile(r'<div id="divExibirMovimentacoes".*?</div>', re.DOTALL)
 
 
-def cposg_download_html(
+def baixar_cposg(
     raspador: TJSPScraper,
     id_cnj_list: str | list,
     download_path: str,
@@ -69,7 +69,7 @@ def cposg_download_html(
     def baixar(id_cnj: str) -> bool:
         # Entre um processo e o seguinte, também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
         with raspador.intervalo_entre_pedidos.pedido(sleep_time):
-            return _cposg_download_html_single(
+            return _baixar_um_cposg(
                 id_cnj, raspador.session, raspador.u_base, download_path, sleep_time,
             ) is not None
 
@@ -78,7 +78,7 @@ def cposg_download_html(
     )
 
 
-def _cposg_download_html_single(
+def _baixar_um_cposg(
     id_cnj: str, session: requests.Session, u_base: str, download_path: str | Path, sleep_time: float,
 ) -> str | None:
     """Baixa um processo, refazendo a busca na falha passageira; ``None`` quando a consulta não o encontra.

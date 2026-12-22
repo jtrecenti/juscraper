@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import contextlib
 import json
-import sqlite3
 import warnings
 from collections import abc
 from collections.abc import Callable, Iterator
@@ -27,8 +26,7 @@ from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError
 from juscraper.schemas.mixins import RetomadaMixin
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import ImpressaoNaIdentidade, identidade_da_busca, impressao_dos_itens
-from juscraper.utils.pagination.retomada import BANCO
-from tests._helpers import jwt_de_teste
+from tests._helpers import jwt_de_teste, meta_da_retomada
 from tests.schemas._registro import SchemaMapeado, schemas_definidos, schemas_mapeados
 
 _FILTRO = "filtro de busca com poucos valores, que identificam a busca"
@@ -158,8 +156,7 @@ def test_manifesto_guarda_a_impressao_dos_ids_e_nao_a_lista(
         warnings.simplefilter("ignore")
         getattr(raspador, mapeado.endpoint)(**{campo: _IDS, "retomada": tmp_path})
 
-    with contextlib.closing(sqlite3.connect(tmp_path / BANCO)) as conn:
-        identidade = json.loads(conn.execute("SELECT valor FROM meta WHERE chave = 'identidade'").fetchone()[0])
+    identidade = meta_da_retomada(tmp_path, "identidade")
     texto = json.dumps(identidade)
     assert not [id_ for id_ in [*_IDS, *map(clean_cnj, _IDS)] if id_ in texto]
     assert identidade["busca"][campo] == impressao_dos_itens(_IDS)

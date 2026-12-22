@@ -7,9 +7,6 @@ pasta corrompida ou com arquivos alheios levanta ``PastaRecusadaError`` antes
 de requisitar; o total que muda avisa; a falha com página gravada levanta
 ``ColetaParcialError`` com a pasta.
 """
-import contextlib
-import json
-import sqlite3
 from pathlib import Path
 from typing import Any
 
@@ -21,8 +18,8 @@ import responses
 import juscraper as jus
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
-from juscraper.utils.pagination.retomada import BANCO, FORMATO
-from tests._helpers import pasta_da_retomada, urls_enviadas
+from juscraper.utils.pagination.retomada import FORMATO
+from tests._helpers import meta_da_retomada, pasta_da_retomada, urls_enviadas
 from tests.falcao._falcao_contract import TAMANHO_PADRAO, _paginas_pedidas, _register
 from tests.falcao._falcao_divisao_contract import (
     _JANELA,
@@ -85,9 +82,7 @@ def test_interrupcao_e_retomada_sem_repetir_dao_a_coleta_sem_retomada(falcao, tm
     pd.testing.assert_frame_equal(df, sem_retomada)
     # Sem JSON cru de cada página: só o banco SQLite.
     assert list((tmp_path / "coleta").rglob("*.json")) == []
-    with contextlib.closing(sqlite3.connect(tmp_path / "coleta" / BANCO)) as con:
-        formato = json.loads(con.execute("SELECT valor FROM meta WHERE chave = 'formato'").fetchone()[0])
-    assert formato == FORMATO
+    assert meta_da_retomada(tmp_path / "coleta", "formato") == FORMATO
     responses.reset()
 
     # A pasta completa volta sem nenhuma requisição.

@@ -15,9 +15,9 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.courts._esaj.cpopg_download import DownloadDoCpopg, cpopg_download_html, cpopg_download_html_single
+from juscraper.courts._esaj.cpopg_download import DownloadDoCpopg, baixar_cpopg, baixar_um_cpopg
 from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
-from juscraper.courts.tjsp.cposg_download import _cposg_download_html_single
+from juscraper.courts.tjsp.cposg_download import _baixar_um_cposg
 from tests._helpers import relogio_do_intervalo, urls_enviadas
 
 ESAJ = "https://esaj.tjsp.jus.br"
@@ -52,7 +52,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_no_link_unico(
     extrair = Mock(return_value=[f"/cpopg/show.do?processo.codigo={codigo_invalido}"])
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        cpopg_download_html_single(CNJ, _lote(sessao, tmp_path, extrair))
+        baixar_um_cpopg(CNJ, _lote(sessao, tmp_path, extrair))
 
     assert sessao.get.call_count == 1
     assert not list(tmp_path.rglob("*.html"))
@@ -72,7 +72,7 @@ def test_cpopg_html_rejeita_codigo_malicioso_antes_de_baixar_documentos(
     extrair = Mock(return_value=links)
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        cpopg_download_html_single(CNJ, _lote(sessao, tmp_path, extrair))
+        baixar_um_cpopg(CNJ, _lote(sessao, tmp_path, extrair))
 
     assert sessao.get.call_count == 1
     assert not list(tmp_path.rglob("*.html"))
@@ -96,7 +96,7 @@ def test_cpopg_html_lote_continua_apos_codigo_malicioso(tmp_path, mocker):
 
     mocker.patch("juscraper.courts._esaj.cpopg_download.links_da_busca", extrair)
     inp = InputCPOPGDownloadEsaj(id_cnj=cnjs)
-    falhas = cpopg_download_html(_raspador(sessao), inp, str(tmp_path))
+    falhas = baixar_cpopg(_raspador(sessao), inp, str(tmp_path))
 
     assert falhas == {"1000000-00.2024.8.26.0001": "resposta_inesperada"}
 
@@ -123,7 +123,7 @@ def test_cpopg_html_value_error_na_gravacao_nao_repete_a_busca(tmp_path, mocker)
     )
 
     with pytest.raises(ValueError, match="erro de gravação"):
-        cpopg_download_html_single(CNJ, _lote(sessao, tmp_path, extrair))
+        baixar_um_cpopg(CNJ, _lote(sessao, tmp_path, extrair))
 
     assert sessao.get.call_count == 1
     assert extrair.call_count == 1
@@ -167,7 +167,7 @@ def test_cposg_html_rejeita_codigo_malicioso(tmp_path, mocker):
     )
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        _cposg_download_html_single(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
+        _baixar_um_cposg(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
 
     # nenhum HTML de processo gravado
     assert not list(tmp_path.rglob("*.html"))
@@ -188,7 +188,7 @@ def test_cposg_html_modal_rejeita_codigo_malicioso(tmp_path, mocker):
     )
 
     with pytest.raises(ValueError, match=r"processo.codigo"):
-        _cposg_download_html_single(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
+        _baixar_um_cposg(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
 
     assert not list(tmp_path.rglob("*.html"))
 
@@ -208,7 +208,7 @@ def test_cposg_html_simples_rejeita_codigo_malicioso(tmp_path, mocker):
     )
 
     with pytest.raises(ValueError, match="cdProcesso"):
-        _cposg_download_html_single(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
+        _baixar_um_cposg(CNJ, scraper.session, scraper.u_base, str(tmp_path), 0)
 
     assert not list(tmp_path.rglob("*.html"))
 

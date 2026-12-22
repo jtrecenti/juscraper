@@ -125,7 +125,7 @@ def test_cposg_html_pagina_seguinte_fora_do_formato_nao_corta_a_lista(tmp_path, 
 
 
 @responses.activate
-def test_cposg_download_html_usa_diretorio_sem_alterar_download_path(tmp_path, mocker):
+def test_baixar_cposg_usa_diretorio_sem_alterar_download_path(tmp_path, mocker):
     """O destino alternativo do HTML não deve alterar o destino configurado."""
     mocker.patch("time.sleep")
     _registrar_busca()

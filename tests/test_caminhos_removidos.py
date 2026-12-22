@@ -30,6 +30,8 @@ def test_modulo_removido(modulo):
         ("juscraper.utils.params", "run_chunked_search"),
         ("juscraper.utils.params", "OpcoesDaDivisao"),
         ("juscraper.courts.trf6.download", "DesafioF5Error"),
+        ("juscraper.courts.tjsp.schemas", "OutputCPOPGTJSP"),
+        ("juscraper.courts.tjsp.cposg_download", "cposg_download_html"),
     ],
 )
 def test_nome_removido(modulo, nome):

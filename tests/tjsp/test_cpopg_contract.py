@@ -74,7 +74,7 @@ def test_cpopg_html_single_match(tmp_path, mocker):
 
 
 @responses.activate
-def test_cpopg_download_html_usa_diretorio_sem_alterar_download_path(tmp_path, mocker):
+def test_baixar_cpopg_usa_diretorio_sem_alterar_download_path(tmp_path, mocker):
     """O destino alternativo do HTML não deve alterar o destino configurado."""
     mocker.patch("time.sleep")
     search_params = {
