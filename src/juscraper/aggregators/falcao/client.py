@@ -204,8 +204,12 @@ class FalcaoScraper(HTTPScraper):
                 demais campos brutos são preservados, exceto os
                 ``highlight*`` (ver :class:`OutputListarDecisoesFalcao`). Em
                 ``precedentes``, ``processo`` é ``{tribunal}-{tipo}-{numero}``
-                (com o órgão, num OJ do TST), ou ``{tribunal}-id{id}`` na falta
-                deles, ou o ``idTema`` no BANJUR.
+                (com o órgão, numa OJ ou OJ transitória do TST, como
+                ``TST-OJT-SBDI1-50``; OJ de órgão fora do mapa, como as dos
+                TRTs, ganha ``-id{id}`` no fim), ou ``{tribunal}-id{id}`` na
+                falta deles (os temas de recursos repetitivos do TST vêm sem
+                ``tipo``), ou o ``idTema`` no BANJUR. Sem nada que o
+                identifique, ``None``.
 
         Raises:
             TypeError: Argumento desconhecido (``diretorio`` só

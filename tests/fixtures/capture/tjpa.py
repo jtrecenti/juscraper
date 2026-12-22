@@ -16,6 +16,7 @@ import json
 import logging
 from typing import Any
 
+from juscraper.core.http import requisitar_pelo_raspador
 from juscraper.courts.tjpa.client import TJPAScraper
 from juscraper.courts.tjpa.download import build_cjsg_payload, post_cjsg
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
@@ -58,7 +59,7 @@ def _capture(  # noqa: PLR0913 - os filtros da busca vão em **filtros
     **filtros: Any,
 ) -> None:
     payload = build_cjsg_payload(InputCJSGTJPA(pesquisa=pesquisa, **filtros), pagina_0based=pagina_1based - 1)
-    response = post_cjsg(scraper._request_with_retry, payload)
+    response = post_cjsg(requisitar_pelo_raspador(scraper), payload)
     response.encoding = "utf-8"
     dump(dest / filename, _minify(response.content, facetas=facetas))
     logger.info("[tjpa] wrote %s", filename)

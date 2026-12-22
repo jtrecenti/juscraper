@@ -24,7 +24,7 @@ from tests.tjsp._arvore_contract import ARVORE_COLUNAS, CASOS, NO_ESPERADO
 BASE = "https://esaj.tjsp.jus.br"
 
 
-@pytest.mark.parametrize("label,chamada,path,campo_id", CASOS, ids=[c[0] for c in CASOS])
+@pytest.mark.parametrize(("label", "chamada", "path", "campo_id"), CASOS, ids=[c[0] for c in CASOS])
 @responses.activate
 def test_roteamento_e_contrato(label, chamada, path, campo_id):
     responses.add(

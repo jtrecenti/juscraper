@@ -15,11 +15,11 @@ Trabalhe numa branch de feature e abra pull request; nunca envie commits para a 
 
 ## Regras de todo PR
 
-1. **Testes.** O PR inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado, com sample de cada tribunal da família em que o formato aparece. Samples só pelo script de `tests/fixtures/capture/<sigla>.py` (o repositório é público e o `dump` pseudonimiza).
+1. **Testes.** O PR inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado, com sample de cada tribunal da família em que o formato aparece. Samples só pelo script de `tests/fixtures/capture/<sigla>.py` (o repositório é público e o `dump` pseudonimiza; gate em `tests/test_samples_proveniencia.py`).
 2. **Integração.** Teste que acessa rede leva o marker `integration`. Ao mexer num tribunal, rode a integração dele localmente antes do PR (ver Testes e CI).
 3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos.
 4. **Generalização.** Só mover para `_<familia>/` ou criar mixin/base com 2+ ocorrências concretas. Nas famílias, acomodar diferenças por hooks/atributos ou manter scraper próprio; nunca `if tribunal == "X"` no código compartilhado.
-5. **Lint e tipos.** Dívida de lint se corrige no código, não em `# noqa` nem em `ruff.toml`. O typecheck que reprova é o hook `mypy` do pre-commit; `uv run mypy src` usa outro ambiente e não é gate.
+5. **Lint e tipos.** Dívida de lint se corrige no código. A régua fica só no `pyproject.toml`, sem dispensa por arquivo; a exceção deliberada vai na linha, com `# noqa: CÓDIGO - motivo`. O typecheck que reprova é o hook `mypy` do pre-commit; `uv run mypy src` usa outro ambiente e não é gate.
 6. **Documentação.** Funcionalidade nova leva documentação. Comportamento de portal ou API que entrega dado incompleto sem erro, descoberto, medido ou contornado no PR, entra em `docs/condutas-dos-sistemas.md` (ver Condutas dos sistemas).
 7. **Compatibilidade.** Funciona em todos os sistemas operacionais e versões de Python suportados.
 8. **API pública.** Preserve nomes canônicos e aliases deprecados; alterar, deprecar ou remover segue a Política de deprecação.

@@ -155,7 +155,7 @@ def test_listar_decisoes_preserva_paginas_se_parser_falha(raiz_temporaria, monke
 
 
 @responses.activate
-@pytest.mark.parametrize("total,tipo_erro", [("inválido", ValueError), (10000, UserWarning)])
+@pytest.mark.parametrize(("total", "tipo_erro"), [("inválido", ValueError), (10000, UserWarning)])
 def test_primeira_resposta_preservada_se_planejamento_falha(raiz_temporaria, total, tipo_erro):
     falcao = jus.scraper("falcao", verbose=0, sleep_time=0)
     _register("acordaos", total=total)
@@ -470,7 +470,7 @@ def test_listar_decisoes_sem_pagina_1_nao_a_requisita(falcao):
 
 
 @responses.activate
-@pytest.mark.parametrize("tamanho_pagina,ultima", [(5, 40), (10, 20)])
+@pytest.mark.parametrize(("tamanho_pagina", "ultima"), [(5, 40), (10, 20)])
 def test_pagina_alem_do_200o_documento_levanta_antes_de_requisitar(falcao, tmp_path, tamanho_pagina, ultima):
     """Como no TJBA, TJMT, TJPB e TJRO: a página além do que o backend entrega é erro, e nada é requisitado nem gravado.
 
