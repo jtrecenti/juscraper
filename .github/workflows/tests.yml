@@ -121,34 +121,29 @@ jobs:
           JUSCRAPER_EXIGE_EXTRAS: "1"
         run: uv run --no-sync pytest -n auto
 
-  # Os testes que rodam docs/sphinx_roles.lua no `quarto pandoc` pulam sem o
-  # Quarto, que as pernas acima não instalam; aqui, JUSCRAPER_EXIGE_QUARTO faz a
-  # falta dele reprovar. Fica neste workflow, que roda em todo PR, e não no
+  # Gera o site com o Sphinx em todo PR: -W faz qualquer aviso (link quebrado,
+  # docstring mal formatada, notebook sem título) reprovar. Os testes que leem o
+  # HTML gerado pulam sem ele, nas pernas acima; aqui, JUSCRAPER_EXIGE_SITE faz
+  # a falta dele reprovar. Fica neste workflow, que roda em todo PR, e não no
   # docs.yml, que só roda em push na main.
-  pytest-quarto:
-    name: pytest (filtro Lua no Quarto)
+  site:
+    name: site (Sphinx)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: quarto-dev/quarto-actions/setup@v2
-        with:
-          version: 1.6.26
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.13"
           cache-dependency-glob: uv.lock
-      - name: Gerar a referência e a página de filtros
-        run: |
-          uv sync --frozen --extra dev --extra docs
-          cd docs
-          uv run --frozen quartodoc build
-          uv run --frozen quarto render filtros.qmd
-          uv run --frozen quarto render reference
-      - name: Conferir o filtro de papéis Sphinx e a referência
+      - name: Instalar dependências de desenvolvimento e do site
+        run: uv sync --frozen --extra dev --extra docs
+      - name: Gerar o site
+        run: uv run sphinx-build -W --keep-going -b html docs docs/_build/html
+      - name: Conferir o site gerado
         env:
-          JUSCRAPER_EXIGE_QUARTO: "1"
-        run: uv run pytest tests/test_docs_papeis_sphinx.py tests/test_docs_referencia.py -rA
+          JUSCRAPER_EXIGE_SITE: "1"
+        run: uv run pytest tests/test_docs_referencia.py -rA
 
   # A mesma suíte offline no Windows, com a libxml2 2.11 das wheels de Windows
   # do lxml, que o passo abaixo imprime. O shell bash é o Git Bash do runner.
@@ -181,21 +176,21 @@ jobs:
   obrigatorios:
     name: Testes obrigatórios
     if: always()
-    needs: [pytest, pytest-pisos, pytest-quarto, pytest-windows]
+    needs: [pytest, pytest-pisos, site, pytest-windows]
     runs-on: ubuntu-latest
     steps:
       - name: Conferir o resultado de todas as pernas
         env:
           RESULTADO: ${{ needs.pytest.result }}
           RESULTADO_PISO: ${{ needs.pytest-pisos.result }}
-          RESULTADO_QUARTO: ${{ needs.pytest-quarto.result }}
+          RESULTADO_SITE: ${{ needs.site.result }}
           RESULTADO_WINDOWS: ${{ needs.pytest-windows.result }}
         run: |
           echo "pytest: $RESULTADO"
           echo "pytest com os pisos das dependências: $RESULTADO_PISO"
-          echo "pytest do filtro Lua no Quarto: $RESULTADO_QUARTO"
+          echo "site no Sphinx: $RESULTADO_SITE"
           echo "pytest no Windows: $RESULTADO_WINDOWS"
           test "$RESULTADO" = "success"
           test "$RESULTADO_PISO" = "success"
-          test "$RESULTADO_QUARTO" = "success"
+          test "$RESULTADO_SITE" = "success"
           test "$RESULTADO_WINDOWS" = "success"

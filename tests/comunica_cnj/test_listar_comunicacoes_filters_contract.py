@@ -6,8 +6,8 @@ querystring no GET ao endpoint, no nome canonico esperado pela API
 ``dataDisponibilizacaoFim``). Cobre tambem:
 
 - conversao automatica de datas em ``DD/MM/YYYY`` para ISO ``YYYY-MM-DD``
-  via ``converter_intervalo_usuario`` (``docs/api-conventions.qmd`` > **Date Filters** >
-  **Accepted input formats**);
+  via ``converter_intervalo_usuario`` (``docs/api-conventions.md`` > **Filtros de data** >
+  **Formatos aceitos**);
 - validacao de intervalo de datas (``inicio > fim``) via
   ``validate_intervalo_datas`` antes de qualquer requisicao;
 - recusa dos nomes genericos ``data_inicio``/``data_fim`` (o schema

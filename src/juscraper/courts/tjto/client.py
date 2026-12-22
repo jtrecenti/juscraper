@@ -83,7 +83,7 @@ class TJTOScraper(CjsgComDiretorioScraper[InputCJSGTJTO]):
             paginas: Páginas 1-based; ``None`` baixa todas. A menor página
                 pedida sai primeiro, e o total dela descarta as páginas além do
                 fim da busca, sem pedi-las, com aviso no logger ``juscraper.tjto``.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJTO) de :class:`InputCJSGTJTO`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJTO) de :class:`InputCJSGTJTO`.
 
         Raises:
             TypeError: Filtro desconhecido.
@@ -194,7 +194,7 @@ class TJTOScraper(CjsgComDiretorioScraper[InputCJSGTJTO]):
                 ``"01/03/2024"`` ou ``date``.
             data_julgamento_fim: Data final de julgamento, nos mesmos formatos.
             soementa: Se ``True``, busca só no texto da ementa.
-            **kwargs: [Filtros](../filtros.qmd#InputCJPGTJTO) de :class:`InputCJPGTJTO`.
+            **kwargs: [Filtros](../filtros.md#InputCJPGTJTO) de :class:`InputCJPGTJTO`.
 
         Raises:
             TypeError: Filtro desconhecido.

@@ -121,7 +121,7 @@ class TestCJSGTJBA(CJSGComum):
 
         O portal ordena as decisões da mesma data de publicação de um jeito diferente a cada pedido (em 16/12/2026,
         três processos trocaram de lugar entre duas coletas iguais, e a paginação perdia decisões: ver
-        ``docs/condutas-dos-sistemas.qmd``). O raspador repassa as páginas até somar o total de cada janela, então
+        ``docs/condutas-dos-sistemas.md``). O raspador repassa as páginas até somar o total de cada janela, então
         as duas coletas trazem as mesmas decisões, sem repetir nenhuma, e se comparam pela chave da decisão, e não
         pela ordem. O repasse pede de novo páginas que a janela já pediu, por isso o teste confere só a contagem e a
         página que caiu, e não que nenhuma página se repete.

@@ -47,7 +47,7 @@ class TJRNScraper(CjsgComDiretorioScraper[InputCJSGTJRN]):
                 ``ou`` em minúsculas: termo só com elas, como ``"de"``, conta
                 como busca vazia.
             paginas: Páginas 1-based; ``None`` baixa todas.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJRN) de :class:`InputCJSGTJRN`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJRN) de :class:`InputCJSGTJRN`.
 
         As combinações a que o portal responderia zero resultados sem erro
         levantam ``ValidationError``: graus diferentes entre ``decisoes``,

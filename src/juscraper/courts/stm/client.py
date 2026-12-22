@@ -153,7 +153,7 @@ class STMScraper(HTTPScraper):
                 (padrão entre palavras), ``OU``, ``NÃO``, aspas para expressão
                 exata e os curingas ``*`` e ``?``.
             paginas: Páginas 1-based, de 100 documentos; ``None`` baixa todas.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGSTM) de :class:`InputCJSGSTM`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGSTM) de :class:`InputCJSGSTM`.
                 Os de "Filtrar por" (``classe``, ``relator``, ``relator_acordao``,
                 ``revisor`` e ``assunto``) casam com o valor exato que o portal
                 exibe, em maiúsculas.
@@ -426,7 +426,7 @@ class STMScraper(HTTPScraper):
                 os filtros selecionam; sem filtro, o portal inteiro (159.701
                 processos em 05/12/2026).
             paginas: Páginas 1-based, de 200 processos; ``None`` baixa todas.
-            **kwargs: [Filtros](../filtros.qmd#InputListarProcessosSTM) de :class:`InputListarProcessosSTM`.
+            **kwargs: [Filtros](../filtros.md#InputListarProcessosSTM) de :class:`InputListarProcessosSTM`.
                 São os de "Filtrar por" e casam com o valor exato que o portal
                 exibe, em maiúsculas.
 
@@ -526,7 +526,7 @@ class STMScraper(HTTPScraper):
                 ``id_processo`` de :meth:`listar_processos`; os eletrônicos não
                 o têm. O id fora da forma do portal (32 dígitos hexadecimais)
                 sai ``entrada_invalida``, sem pedido.
-            **kwargs: [Filtros](../filtros.qmd#InputMovimentacoesSTM) de :class:`InputMovimentacoesSTM`.
+            **kwargs: [Filtros](../filtros.md#InputMovimentacoesSTM) de :class:`InputMovimentacoesSTM`.
 
         Raises:
             TypeError: Argumento desconhecido, ou ``id_processo`` que não é id
@@ -607,7 +607,7 @@ class STMScraper(HTTPScraper):
 
         Args:
             paginas: Páginas 1-based, de 100 sessões; ``None`` baixa todas.
-            **kwargs: [Filtros](../filtros.qmd#InputListarSessoesSTM) de :class:`InputListarSessoesSTM`.
+            **kwargs: [Filtros](../filtros.md#InputListarSessoesSTM) de :class:`InputListarSessoesSTM`.
                 As datas recortam a data da sessão, e o lado que falta fica aberto
                 (sem data, todas as sessões).
 
@@ -687,7 +687,7 @@ class STMScraper(HTTPScraper):
             id_sessao: Um id ou uma coleção deles, como a coluna ``id_sessao``
                 de :meth:`listar_sessoes`. O id fora da forma do eproc (30
                 dígitos) sai ``entrada_invalida``, sem pedido.
-            **kwargs: [Filtros](../filtros.qmd#InputPautasSTM) de :class:`InputPautasSTM`.
+            **kwargs: [Filtros](../filtros.md#InputPautasSTM) de :class:`InputPautasSTM`.
 
         Raises:
             TypeError: Argumento desconhecido, ou ``id_sessao`` que não é id nem

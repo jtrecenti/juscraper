@@ -63,7 +63,7 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
         Args:
             pesquisa: Termo de busca.
             paginas: Páginas 1-based; ``None`` baixa todas.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJES) de :class:`InputCJSGTJES`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJES) de :class:`InputCJSGTJES`.
 
         O TJES aplica o intervalo de ``data_julgamento_*`` a ``dt_juntada``. Para
         o 1º grau, use :meth:`cjpg`.
@@ -179,7 +179,7 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             pesquisa: Termo de busca.
             paginas: Páginas 1-based; ``None`` baixa todas.
             tamanho_pagina: Resultados por página.
-            **kwargs: [Filtros](../filtros.qmd#InputCJPGTJES) de :class:`InputCJPGTJES`.
+            **kwargs: [Filtros](../filtros.md#InputCJPGTJES) de :class:`InputCJPGTJES`.
 
         O TJES aplica o intervalo de ``data_julgamento_*`` a ``dt_juntada``.
 

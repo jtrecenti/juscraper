@@ -1,7 +1,7 @@
-"""Gera a página de filtros (``filtros.qmd``) a partir dos schemas pydantic.
+"""Gera a página de filtros (``filtros.md``) a partir dos schemas pydantic.
 
 Cada schema ``Input*`` de um método público com ``**kwargs`` ganha uma seção,
-com âncora no nome do schema (``filtros.qmd#InputCJSGTJSP``), que lista os
+com âncora no nome do schema (``filtros.md#InputCJSGTJSP``), que lista os
 campos fora da assinatura do método: nome, tipo aceito, padrão, limite
 (:func:`limite`) e a ``Field(description=...)``. A docstring do método
 remete a essa seção.
@@ -34,14 +34,14 @@ from pydantic_core import PydanticUndefined
 from juscraper.schemas import NoneUsaOPadrao
 
 RAIZ = Path(__file__).resolve().parents[1]
-if str(RAIZ) not in sys.path:  # o Quarto roda a página com docs/ como pasta de trabalho
+if str(RAIZ) not in sys.path:  # o docs/conf.py importa este módulo com docs/ no sys.path
     sys.path.insert(0, str(RAIZ))
 
 from tests._tooling import carregar_script  # noqa: E402 - depende do sys.path acima
 from tests.schemas._registro import aceita_kwargs, parametros_explicitos, schemas_mapeados  # noqa: E402
 
-#: Trecho que marca, na docstring, a remissão à página: ``(../filtros.qmd#<Schema>)``.
-REMISSAO = "../filtros.qmd#"
+#: Trecho que marca, na docstring, a remissão à página: ``(../filtros.md#<Schema>)``.
+REMISSAO = "../filtros.md#"
 #: A marca que :data:`~juscraper.schemas.NoneUsaOPadrao` põe no ``Annotated``.
 _NONE_USA_O_PADRAO = typing.get_args(NoneUsaOPadrao)[1]
 _ANCORA = re.compile(re.escape(REMISSAO) + r"(\w+)")
@@ -222,7 +222,7 @@ def markdown() -> str:
         for secao in secoes():
             if secao.agregador is agregador:
                 partes += [
-                    f"### {_rotulo(secao)} {{#{secao.ancora}}}",
+                    f"({secao.ancora})=\n### {_rotulo(secao)}",
                     f"Filtros de `{secao.ancora}`, passados por `**kwargs`.",
                     "\n".join(_linhas(secao)) or "Sem filtros fora da assinatura.",
                 ]

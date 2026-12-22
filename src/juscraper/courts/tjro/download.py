@@ -60,7 +60,7 @@ _SUPPORT_ID = re.compile(r"support ID é:\s*<(\d+)>")
 # pedidos, e o bloqueio vale para o IP inteiro por alguns minutos. Medido em
 # 18/12/2026, de IP residencial: o 30º pedido seguido com a pausa padrão de
 # 1 s; depois do primeiro bloqueio, 6 pedidos com 3 ou 4 s de pausa, mesmo
-# após 15 minutos parado. O caso está em ``docs/condutas-dos-sistemas.qmd``.
+# após 15 minutos parado. O caso está em ``docs/condutas-dos-sistemas.md``.
 _DICA_DO_BLOQUEIO = (
     " O firewall do TJRO bloqueia o IP inteiro, por alguns minutos, depois de uma sequência de"
     " pedidos. Espere antes de repetir e use retomada= para continuar a coleta sem pedir de"

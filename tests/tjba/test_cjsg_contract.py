@@ -28,7 +28,7 @@ def test_cjsg_avisa_da_decisao_repetida_entre_paginas(mocker):
     """A decisão que o portal devolve em duas páginas fica na tabela, com o aviso de que outra pode ter ficado de fora.
 
     Em 16/12/2026, o portal ordenou as decisões da mesma data de publicação de um jeito diferente a cada pedido, e a
-    mesma decisão veio no fim de uma página e no começo da seguinte (ver ``docs/condutas-dos-sistemas.qmd``).
+    mesma decisão veio no fim de uma página e no começo da seguinte (ver ``docs/condutas-dos-sistemas.md``).
     """
     mocker.patch("time.sleep")
     primeira = json.loads(load_sample("tjba", "cjsg/results_normal_page_01.json"))

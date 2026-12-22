@@ -78,7 +78,7 @@ class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
             pesquisa: Termo de busca livre; obrigatório.
             paginas: Páginas 1-based; ``None`` busca todas. ``paginas=3`` baixa
                 as páginas 1 a 3.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJRS) de :class:`InputCJSGTJRS`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJRS) de :class:`InputCJSGTJRS`.
 
         Raises:
             TypeError: ``pesquisa`` ausente, ou só filtros desconhecidos.

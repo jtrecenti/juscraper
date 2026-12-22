@@ -1,4 +1,4 @@
-"""Trava a tabela "Per-row failures" de ``docs/api-conventions.qmd`` contra os motivos de falha do código.
+"""Trava a tabela "Falhas por linha" de ``docs/api-conventions.md`` contra os motivos de falha do código.
 
 A tabela lista exatamente os valores de :data:`juscraper.core.failures.MOTIVOS_FALHA`.
 Os motivos montados na hora (``http_404``, ``retry_esgotado_429``) e os das
@@ -22,15 +22,15 @@ from juscraper.core.exceptions import RetryExhaustedError
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVOS_FALHA, ErroComMotivo, motivo_falha
 from tests._helpers import excecoes_do_pacote
 
-DOC = Path(__file__).resolve().parents[1] / "docs" / "api-conventions.qmd"
-SECAO = "\n## Per-row failures\n"
+DOC = Path(__file__).resolve().parents[1] / "docs" / "api-conventions.md"
+SECAO = "\n## Falhas por linha\n"
 
 
 @cache
 def motivos_da_tabela() -> frozenset[str]:
     """Primeira coluna da tabela da seção, sem o cabeçalho e o separador."""
     texto = DOC.read_text(encoding="utf-8")
-    assert SECAO in texto, f"{DOC.name} sem a seção 'Per-row failures'"
+    assert SECAO in texto, f"{DOC.name} sem a seção 'Falhas por linha'"
     secao = texto.split(SECAO, 1)[1].split("\n## ", 1)[0]
     celulas = [linha.split("|")[1].strip().strip("`") for linha in secao.splitlines() if linha.startswith("|")]
     assert celulas[:2] == [COLUNA_MOTIVO_FALHA, "---"], "a tabela começa pelo cabeçalho `motivo_falha`"
@@ -52,7 +52,7 @@ def _http_error(status: int) -> requests.HTTPError:
 
 
 def test_tabela_lista_exatamente_o_vocabulario():
-    assert motivos_da_tabela() == set(MOTIVOS_FALHA), f"{DOC.name} > Per-row failures fora de MOTIVOS_FALHA"
+    assert motivos_da_tabela() == set(MOTIVOS_FALHA), f"{DOC.name} > Falhas por linha fora de MOTIVOS_FALHA"
 
 
 @pytest.mark.parametrize(

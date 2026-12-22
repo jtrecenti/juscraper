@@ -26,7 +26,7 @@ def cjpg_direito(tjsp: TJSPScraper) -> pd.DataFrame:
 def _sem_zero_falso(resultado: pd.DataFrame) -> pd.DataFrame:
     if resultado.empty:
         pytest.fail(
-            "cjpg('direito') voltou vazio: zero falso do portal (docs/condutas-dos-sistemas.qmd, "
+            "cjpg('direito') voltou vazio: zero falso do portal (docs/condutas-dos-sistemas.md, "
             "\"Bloqueio, CAPTCHA e erro com cara de 'nenhum resultado'\"); repita mais tarde"
         )
     return resultado

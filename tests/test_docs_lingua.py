@@ -1,7 +1,7 @@
 """Gate da língua das docstrings da API publicada: português, com acento (refs #415).
 
 As docstrings de ``src/`` são escritas em português (CONTRIBUTING.md), e a referência
-do quartodoc as publica como estão. Docstring em inglês, como a de várias
+do site as publica como estão. Docstring em inglês, como a de várias
 classes de tribunal ("TJAC uses the eSAJ platform"), ou sem acento ("nao",
 "pagina", "decisao") sai assim no site. Este teste olha só o texto corrido: o
 que está em código (````x````, ```x```, papel Sphinx, linhas ``>>>``) e os
@@ -69,7 +69,7 @@ INGLES = frozenset([
 ])
 """Palavras do inglês que não existem em português (``for`` fica de fora: "se for")."""
 
-# Código, papel Sphinx, URL, alvo de link Markdown (``](../api-conventions.qmd#filtros-pelo-nome-da-opcao)``),
+# Código, papel Sphinx, URL, alvo de link Markdown (``](../api-conventions.md#filtros-pelo-nome-da-opcao)``),
 # valor entre aspas e ``Literal[...]``: são nomes e valores, não texto.
 _EM_CODIGO = re.compile(
     r"``.*?``|:\w+:`[^`]*`|`[^`]*`|https?://\S+|\]\([^)\s]*\)|\"[^\"]*\"|'[^']*'|Literal\[[^\]]*\]", re.DOTALL

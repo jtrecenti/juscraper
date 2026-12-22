@@ -377,7 +377,7 @@ class DatajudScraper(HTTPScraper):
         (``size=0`` e ``track_total_hits``).
 
         Args:
-            **kwargs: [Filtros](../filtros.qmd#InputContarProcessosDataJud) de
+            **kwargs: [Filtros](../filtros.md#InputContarProcessosDataJud) de
                 :class:`InputContarProcessosDataJud`: os de :meth:`listar_processos`,
                 sem a paginação. ``None`` omite o filtro.
 
@@ -499,7 +499,7 @@ class DatajudScraper(HTTPScraper):
                 ``list``, ``range`` ou ``None`` (todas). O cursor ``search_after``
                 só avança: a coleta percorre da página 1 até a maior pedida e
                 descarta as demais.
-            **kwargs: [Filtros](../filtros.qmd#InputListarProcessosDataJud) de
+            **kwargs: [Filtros](../filtros.md#InputListarProcessosDataJud) de
                 :class:`InputListarProcessosDataJud`. ``None`` omite o filtro.
 
         Returns:

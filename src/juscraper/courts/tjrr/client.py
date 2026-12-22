@@ -50,10 +50,10 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
                 monocráticas têm paginação própria no portal: a página ``n``
                 traz a página ``n`` de cada tabela (até 10 + 10 linhas), e
                 ``None`` vai até o fim da mais longa.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJRR) de :class:`InputCJSGTJRR`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJRR) de :class:`InputCJSGTJRR`.
 
         ``relator`` e ``classe`` seguem a regra dos [filtros pelo nome da
-        opção](../api-conventions.qmd#filtros-pelo-nome-da-opcao), nas opções
+        opção](../api-conventions.md#filtros-pelo-nome-da-opcao), nas opções
         do formulário; o portal tem um intervalo de datas só.
 
         Raises:

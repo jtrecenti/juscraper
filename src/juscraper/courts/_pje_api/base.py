@@ -374,8 +374,8 @@ class PJeAPIScraper(HTTPScraper):
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``;
                 omitido, usa ``download_path`` do construtor.
             **kwargs: Filtros de :class:`InputCpopgTRF1`
-                ([TRF1](../filtros.qmd#InputCpopgTRF1)) e de
-                :class:`InputCpopgTRF3` ([TRF3](../filtros.qmd#InputCpopgTRF3)).
+                ([TRF1](../filtros.md#InputCpopgTRF1)) e de
+                :class:`InputCpopgTRF3` ([TRF3](../filtros.md#InputCpopgTRF3)).
 
         Returns:
             Uma linha por CNJ, com ``id_cnj``, ``processo``, ``classe``,
@@ -451,8 +451,8 @@ class PJeAPIScraper(HTTPScraper):
             download_pecas: Como em :meth:`cpopg`.
             diretorio: Como em :meth:`cpopg`.
             **kwargs: Filtros de :class:`InputCposgTRF1`
-                ([TRF1](../filtros.qmd#InputCposgTRF1)) e de
-                :class:`InputCposgTRF3` ([TRF3](../filtros.qmd#InputCposgTRF3)).
+                ([TRF1](../filtros.md#InputCposgTRF1)) e de
+                :class:`InputCposgTRF3` ([TRF3](../filtros.md#InputCposgTRF3)).
 
         Returns:
             As colunas de :meth:`cpopg`, com a turma em

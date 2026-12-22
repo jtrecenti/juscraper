@@ -12,11 +12,11 @@ repos:
         language: python
         additional_dependencies: [pydantic==2.14.1]
         pass_filenames: false
-        files: ^(status\.toml|scripts/gerar_status\.py|README\.md|docs/index\.qmd)$
+        files: ^(status\.toml|scripts/gerar_status\.py|README\.md|docs/tribunais\.md)$
 
       # Limpa no lugar o notebook do commit; o teste de
       # tests/test_limpar_notebooks.py confere todos. Notebooks ficam no repositório com
-      # as saídas gravadas (o site Quarto as mostra); depois de reexecutar um, rodar o
+      # as saídas gravadas (o site as mostra); depois de reexecutar um, rodar o
       # script tira os carimbos de horário e as atualizações intermediárias do tqdm.
       - id: limpar-notebooks
         name: Tirar ruído de execução dos notebooks

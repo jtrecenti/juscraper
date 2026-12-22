@@ -449,7 +449,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         Args:
             id_cnj: Número CNJ, com ou sem máscara, ou uma coleção deles
                 (lista, tupla, a coluna de um DataFrame).
-            **kwargs: [Filtros](../filtros.qmd#InputCPOPGJusBR) de
+            **kwargs: [Filtros](../filtros.md#InputCPOPGJusBR) de
                 :class:`InputCPOPGJusBR`. Com ``retomada``, cada CNJ vai para a
                 pasta assim que consultado, e repetir a chamada com os mesmos
                 CNJs e a mesma pasta consulta só o que falta ou falhou por
@@ -708,7 +708,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 e ``detalhes``, como retornados por :meth:`cpopg`.
             max_docs_per_process: Limite de documentos por processo.
                 ``None`` baixa todos; ``0`` não faz downloads. Default ``None``.
-            **kwargs: [Filtros](../filtros.qmd#InputDownloadDocumentsJusBR) de
+            **kwargs: [Filtros](../filtros.md#InputDownloadDocumentsJusBR) de
                 :class:`InputDownloadDocumentsJusBR`. Com ``retomada``, cada
                 processo, com os documentos dele, vai para a pasta assim que
                 baixado, e repetir a chamada com a mesma tabela e a mesma pasta

@@ -51,5 +51,5 @@ def test_nome_publico_de_utils_e_core_tem_uso_ou_documentacao():
     assert not mortos, (
         "Nome público sem uso em src/juscraper nem citação em docs/ ou no CONTRIBUTING.md. "
         "Remova ou deprecie pela Política de deprecação do CONTRIBUTING.md, com a entrada no "
-        f"guia de migração de docs/api-conventions.qmd: {mortos}"
+        f"guia de migração de docs/api-conventions.md: {mortos}"
     )

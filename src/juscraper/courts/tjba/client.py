@@ -52,7 +52,7 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
 
         A ordem do portal entre decisões da mesma data de publicação muda de um
         pedido para outro, e a mesma decisão pode vir em duas páginas, no lugar
-        de outra, que fica de fora (``docs/condutas-dos-sistemas.qmd``, "Ordem
+        de outra, que fica de fora (``docs/condutas-dos-sistemas.md``, "Ordem
         que se embaralha entre as páginas"). A tabela fica como o portal
         entregou; a repetição sai num :class:`~juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning`.
         A coleta completa de :meth:`cjsg_download` (``paginas=None``) já a evita (ver :meth:`cjsg`).
@@ -121,7 +121,7 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
             pesquisa: Termo de busca.
             paginas: Páginas 1-based; ``None`` baixa todas. O portal entrega só
                 os 10.000 primeiros resultados.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJBA) de :class:`InputCJSGTJBA`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJBA) de :class:`InputCJSGTJBA`.
 
         Com ``paginas=None`` e ``auto_chunk``, a busca acima do teto é dividida
         por data de publicação, da mais recente para a mais antiga, a partir de

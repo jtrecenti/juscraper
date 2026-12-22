@@ -49,7 +49,7 @@ _POR_CASO = pytest.mark.parametrize(
 
 
 def _args_documentados(method) -> set[str]:
-    """Nomes das entradas de ``Args:``, lidos pelo parser Google do griffe, como faz o quartodoc."""
+    """Nomes das entradas de ``Args:``, lidos pelo parser Google do griffe."""
     doc = inspect.getdoc(method) or ""
     secoes = griffe.Docstring(doc, parser="google").parse()
     return {

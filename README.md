@@ -8,7 +8,7 @@
 
 Raspador de tribunais e outros sistemas relacionados ao poder judiciário brasileiro. Coleta jurisprudência, processos e documentos de tribunais superiores, estaduais e federais e de agregadores nacionais, e devolve os dados em tabelas do pandas.
 
-> **⚠️ Rode o juscraper numa conexão residencial no Brasil.** Vários tribunais bloqueiam ou limitam IPs de datacenter e de fora do Brasil: servidores de nuvem, Google Colab, CI (como o GitHub Actions) e VPN com saída no exterior. Nesses ambientes, a mesma consulta que funciona em casa pode falhar com bloqueio, CAPTCHA ou timeout. Mais em [Where to run](https://jtrecenti.github.io/juscraper/setup.html#where-to-run).
+> **⚠️ Rode o juscraper numa conexão residencial no Brasil.** Vários tribunais bloqueiam ou limitam IPs de datacenter e de fora do Brasil: servidores de nuvem, Google Colab, CI (como o GitHub Actions) e VPN com saída no exterior. Nesses ambientes, a mesma consulta que funciona em casa pode falhar com bloqueio, CAPTCHA ou timeout. Mais em [Onde rodar](https://jtrecenti.github.io/juscraper/setup.html#onde-rodar).
 
 ## Instalação
 
@@ -35,7 +35,7 @@ Para instalar a versão mais recente do repositório:
 pip install git+https://github.com/jtrecenti/juscraper.git
 ```
 
-Alguns tribunais precisam de dependências opcionais, e o JusBR e o PDPJ, de login no gov.br. O que instalar em cada caso está em [Setup and access](https://jtrecenti.github.io/juscraper/setup.html), na documentação.
+Alguns tribunais precisam de dependências opcionais, e o JusBR e o PDPJ, de login no gov.br. O que instalar em cada caso está em [Instalação e acesso](https://jtrecenti.github.io/juscraper/setup.html), na documentação.
 
 ## Exemplo rápido
 
@@ -60,7 +60,7 @@ A maior parte dos tribunais implementa alguns dos métodos abaixo; as tabelas de
 - `.cjsg()`: consulta de jurisprudência de segundo grau
 - `.cjpg()`: consulta de julgados de primeiro grau
 
-O que cada método recebe e devolve está em [Main methods](https://jtrecenti.github.io/juscraper/api-conventions.html#main-methods), nas convenções da API.
+O que cada método recebe e devolve está em [Métodos principais](https://jtrecenti.github.io/juscraper/api-conventions.html#metodos-principais), nas convenções da API.
 
 <!-- tabela-cobertura:inicio | scripts/tabela_cobertura.py -->
 
@@ -111,27 +111,27 @@ O que cada método recebe e devolve está em [Main methods](https://jtrecenti.gi
 
 <!-- tabela-cobertura:fim -->
 
-Os agregadores: o DataJud é a API pública de metadados processuais do CNJ; o ComunicaCNJ, a API de comunicações processuais do CNJ; o Falcão, a jurisprudência nacional da Justiça do Trabalho (TST e TRTs); o JusBR e o PDPJ, a consulta processual da Plataforma Digital do Poder Judiciário, que exige [login no gov.br](https://jtrecenti.github.io/juscraper/setup.html#jusbr-and-pdpj-authentication).
+Os agregadores: o DataJud é a API pública de metadados processuais do CNJ; o ComunicaCNJ, a API de comunicações processuais do CNJ; o Falcão, a jurisprudência nacional da Justiça do Trabalho (TST e TRTs); o JusBR e o PDPJ, a consulta processual da Plataforma Digital do Poder Judiciário, que exige [login no gov.br](https://jtrecenti.github.io/juscraper/setup.html#login-no-jusbr-e-no-pdpj).
 
-Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, com as exceções que o raspador levanta, está em [Blocked portals](https://jtrecenti.github.io/juscraper/setup.html#blocked-portals).
+Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, com as exceções que o raspador levanta, está em [Portais bloqueados](https://jtrecenti.github.io/juscraper/setup.html#portais-bloqueados).
 
-> ⚠️ **TJAP — sem raspador:** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e sem ele o portal responde "A verificação de segurança falhou". O raspador foi retirado, e `jus.scraper("tjap")` levanta um erro com a explicação. Ver [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
+> ⚠️ **TJAP (sem raspador):** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e sem ele o portal responde "A verificação de segurança falhou". O raspador foi retirado, e `jus.scraper("tjap")` levanta um erro com a explicação. Ver [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
-> ⚠️ **TJGO — sem raspador:** desde 12/11/2026 a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa e, sem ele, volta vazia, sem mensagem de erro. O raspador foi retirado, e `jus.scraper("tjgo")` levanta um erro com a explicação. Ver [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
+> ⚠️ **TJGO (sem raspador):** desde 12/11/2026 a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa e, sem ele, volta vazia, sem mensagem de erro. O raspador foi retirado, e `jus.scraper("tjgo")` levanta um erro com a explicação. Ver [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
-> ⚠️ **TSE — sem busca de jurisprudência:** a busca exige um CAPTCHA que o raspador não resolve. O raspador baixa o inteiro teor de decisões do TSE e dos TREs pelo código de cada uma, e os catálogos do formulário de busca. Ver [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
+> ⚠️ **TSE (sem busca de jurisprudência):** a busca exige um CAPTCHA que o raspador não resolve. O raspador baixa o inteiro teor de decisões do TSE e dos TREs pelo código de cada uma, e os catálogos do formulário de busca. Ver [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
 
-> ⚠️ **TJSE — sem raspador:** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e não há outra rota pública de busca. `jus.scraper("tjse")` levanta um erro com a explicação. Ver [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
+> ⚠️ **TJSE (sem raspador):** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e não há outra rota pública de busca. `jus.scraper("tjse")` levanta um erro com a explicação. Ver [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
 
-> ⚠️ **TJMA — sem raspador:** a busca de jurisprudência exige um captcha de texto e um reCAPTCHA v2, os dois validados no servidor, e `jus.scraper("tjma")` levanta um erro com a explicação. Ver [issue #375](https://github.com/jtrecenti/juscraper/issues/375).
+> ⚠️ **TJMA (sem raspador):** a busca de jurisprudência exige um captcha de texto e um reCAPTCHA v2, os dois validados no servidor, e `jus.scraper("tjma")` levanta um erro com a explicação. Ver [issue #375](https://github.com/jtrecenti/juscraper/issues/375).
 
-> ⚠️ **TRF2 — sem raspador:** a consulta processual pública do eproc exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e `jus.scraper("trf2")` levanta um erro com a explicação. Ver [issue #373](https://github.com/jtrecenti/juscraper/issues/373).
+> ⚠️ **TRF2 (sem raspador):** a consulta processual pública do eproc exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e `jus.scraper("trf2")` levanta um erro com a explicação. Ver [issue #373](https://github.com/jtrecenti/juscraper/issues/373).
 
-> ⚠️ **TRF4 — sem raspador:** a consulta processual unificada exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e a do eproc está desativada; `jus.scraper("trf4")` levanta um erro com a explicação. Ver [issue #374](https://github.com/jtrecenti/juscraper/issues/374).
+> ⚠️ **TRF4 (sem raspador):** a consulta processual unificada exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e a do eproc está desativada; `jus.scraper("trf4")` levanta um erro com a explicação. Ver [issue #374](https://github.com/jtrecenti/juscraper/issues/374).
 
-> ⚠️ **TJBA — sem `cpopg`:** a consulta pública do PJe de 1º grau exige um captcha de arrastar (Tencent) validado no servidor, e o `cpopg` levanta um erro com a explicação; o `cjsg` funciona. Ver [issue #370](https://github.com/jtrecenti/juscraper/issues/370).
+> ⚠️ **TJBA (sem `cpopg`):** a consulta pública do PJe de 1º grau exige um captcha de arrastar (Tencent) validado no servidor, e o `cpopg` levanta um erro com a explicação; o `cjsg` funciona. Ver [issue #370](https://github.com/jtrecenti/juscraper/issues/370).
 
-> ⚠️ **STM — bloqueio por IP:** o portal de jurisprudência recusa conexões de datacenter fora do Brasil (veja o aviso no topo). As sessões de julgamento e as pautas (`listar_sessoes` e `pautas`) não passam por esse bloqueio.
+> ⚠️ **STM (bloqueio por IP):** o portal de jurisprudência recusa conexões de datacenter fora do Brasil (veja o aviso no topo). As sessões de julgamento e as pautas (`listar_sessoes` e `pautas`) não passam por esse bloqueio.
 
 <!-- status:inicio -->
 ## Implementações e status
@@ -638,16 +638,16 @@ Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper('falcao').lista
 A documentação completa está em <https://jtrecenti.github.io/juscraper/>:
 
 - [Referência da API](https://jtrecenti.github.io/juscraper/reference/): cada raspador, com os parâmetros de cada método;
-- [API conventions](https://jtrecenti.github.io/juscraper/api-conventions.html): nomes de parâmetros, datas, paginação, coleta retomável, falhas por linha e guia de migração;
-- [Setup and access](https://jtrecenti.github.io/juscraper/setup.html): dependências opcionais, login no gov.br e portais bloqueados;
-- [STF collection and checkpoints](https://jtrecenti.github.io/juscraper/stf.html): coleta integral do STF;
+- [Convenções da API](https://jtrecenti.github.io/juscraper/api-conventions.html): nomes de parâmetros, datas, paginação, coleta retomável, falhas por linha e guia de migração;
+- [Instalação e acesso](https://jtrecenti.github.io/juscraper/setup.html): dependências opcionais, login no gov.br e portais bloqueados;
+- [Coleta no STF e retomada](https://jtrecenti.github.io/juscraper/stf.html): coleta integral do STF;
 - [O que os sistemas dos tribunais fazem sem avisar](https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html): dados incompletos, trocados ou fora do filtro que os portais entregam sem erro;
-- [Uso responsável e aspectos jurídicos](https://jtrecenti.github.io/juscraper/uso-responsavel.html): LGPD, segredo de justiça, carga nos portais e limites dos dados coletados;
+- [Dados públicos e uso responsável](https://jtrecenti.github.io/juscraper/uso-responsavel.html): por que o juscraper existe, dados sensíveis em decisões públicas, acesso com login e carga nos portais;
 - notebooks de exemplo por tribunal e agregador, na seção "Exemplos" da barra lateral do site.
 
 ## Uso responsável
 
-O `juscraper` acessa apenas interfaces públicas dos tribunais e agregadores oficiais, com pausas entre requisições para evitar sobrecarga nos portais. Dados judiciais públicos continuam sujeitos à LGPD (Lei 13.709/2018), às regras de segredo de justiça e às normas setoriais aplicáveis a cada atividade; a responsabilidade pelo tratamento, armazenamento, anonimização e finalidade de uso dos dados coletados é de quem executa a coleta. Mais detalhes em [Uso responsável e aspectos jurídicos](https://jtrecenti.github.io/juscraper/uso-responsavel.html).
+O `juscraper` existe porque os dados do Judiciário são públicos, mas quase nunca abertos: a maioria dos tribunais oferece só uma página de busca feita para leitura humana, uma consulta por vez, e o `juscraper` faz essas consultas por você. Ser público, porém, não dispensa cuidado. Os tribunais muitas vezes publicam nomes, CPF e informações sensíveis em decisões que são públicas por natureza, e, com login no gov.br, o Jus.br e o PDPJ podem mostrar processos em segredo de justiça, conforme o perfil de quem entra. Os dados pessoais continuam protegidos pela LGPD, e os sigilosos continuam sigilosos depois de coletados. O `juscraper` usa só as consultas públicas e as APIs oficiais, não tenta contornar senha nem segredo de justiça e faz pausas entre os pedidos para não sobrecarregar os portais. Mais em [Dados públicos e uso responsável](https://jtrecenti.github.io/juscraper/uso-responsavel.html).
 
 ## Contribuição
 

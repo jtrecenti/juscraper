@@ -2,7 +2,7 @@
 
 Contribuições são bem-vindas e muito apreciadas! Toda ajuda conta, e o crédito é sempre dado (ver [Contribuidores](#contribuidores)).
 
-Este arquivo é o guia de quem contribui, humano ou agente de IA: como começar, as regras que valem para todo PR e um índice que aponta, para cada área do código, o documento com as regras dela, em `docs/_dev/`. Antes de mexer numa área, leia o documento dela. Os documentos de `docs/_dev/` ficam fora do site (o Quarto ignora pastas que começam com `_`); termos técnicos do projeto (`pesquisa`, `paginas`, `data_julgamento_*` etc.) ficam como no código.
+Este arquivo é o guia de quem contribui, humano ou agente de IA: como começar, as regras que valem para todo PR e um índice que aponta, para cada área do código, o documento com as regras dela, em `docs/_dev/`. Antes de mexer numa área, leia o documento dela. Os documentos de `docs/_dev/` ficam fora do site (o Sphinx ignora pastas que começam com `_`); termos técnicos do projeto (`pesquisa`, `paginas`, `data_julgamento_*` etc.) ficam como no código.
 
 ## Tipos de contribuição
 
@@ -26,7 +26,16 @@ Procure nas issues do GitHub as marcadas com "enhancement" e "help wanted": est�
 
 Documentação nunca é demais! Contribua com qualquer parte dela: o site, as docstrings ou mesmo textos na web, como posts e artigos.
 
-O site (`docs/`) e as docstrings são escritos em português. As páginas e os notebooks de `docs/` ainda em inglês estão sendo traduzidos em lotes (#415); página nova ou reescrita já sai em português.
+O site (`docs/`) e as docstrings são escritos em português, em linguagem simples: quem lê é pesquisador do Direito, não necessariamente quem programa.
+
+O site é gerado pelo Sphinx a partir de páginas em Markdown (MyST), dos notebooks de `docs/notebooks/` e das docstrings. A página de cada tribunal (`docs/tribunais/`), a referência (`docs/reference/`) e a página de filtros saem do código a cada build, pelo `docs/_gerar.py`: não se editam à mão. Para ver o site no navegador enquanto edita:
+
+```console
+$ uv sync --extra dev --extra docs
+$ uv run sphinx-autobuild docs docs/_build/html --ignore "docs/tribunais/*" --ignore "docs/reference/*" --ignore "docs/_gerado/*"
+```
+
+A perna `site (Sphinx)` do CI gera o site com `-W`: qualquer aviso (link quebrado, docstring mal formatada, notebook sem título) reprova. Para conferir antes do push, `uv run sphinx-build -W --keep-going -b html docs docs/_build/html`.
 
 ### Sugerir funcionalidades
 
@@ -68,7 +77,7 @@ Valem para qualquer mudança. Os gates do CI pegam parte delas; as outras ficam 
 3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos; se a issue de contratos deixar o wiring em aberto, abrir follow-up.
 4. **Regra de generalização.** Mover para `_<familia>/` ou criar mixin/base só com 2+ ocorrências concretas: duplicar com 1 caso é mais barato que abstrair errado. Nas famílias, acomodar diferenças por hooks/atributos ou manter scraper próprio; nunca `if tribunal == "X"` no código compartilhado.
 5. **Lint e tipos.** `# noqa` em `src/` só para exceção deliberada, com código completo e justificativa, e só se consta de `scripts/noqa_aceitos.toml` (o `lint-policy` confere); dívida de lint se corrige no código, não em `# noqa` nem em `ruff.toml`. O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run mypy --all-files`); `uv run mypy src` usa outro ambiente e não é gate.
-6. **Documentação.** Se o pull request acrescenta funcionalidade, a documentação acompanha. Comportamento de portal ou API que entrega dado incompleto sem erro, descoberto, medido ou contornado no PR, entra em `docs/condutas-dos-sistemas.qmd` (ver [Condutas dos sistemas](#condutas-dos-sistemas)).
+6. **Documentação.** Se o pull request acrescenta funcionalidade, a documentação acompanha. Comportamento de portal ou API que entrega dado incompleto sem erro, descoberto, medido ou contornado no PR, entra em `docs/condutas-dos-sistemas.md` (ver [Condutas dos sistemas](#condutas-dos-sistemas)).
 7. **Compatibilidade.** O pull request funciona em todos os sistemas operacionais e versões de Python suportados.
 8. **API pública.** Preservar nomes canônicos e aliases deprecados. Ao alterar, deprecar ou remover uma API pública, seguir a [política de deprecação](#política-de-deprecação), incluindo anúncio da versão-alvo, migração e testes de compatibilidade ou rejeição.
 9. **Changelog.** Efeito para quem usa a API pública ganha entrada em `[Unreleased]`; PR que muda `src/juscraper/` sem efeito público leva a etiqueta `sem-changelog` ([Changelog](#changelog)).
@@ -81,7 +90,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 
 | Área | Documento |
 | --- | --- |
-| Parâmetros, aliases, datas e paginação, como quem usa a biblioteca os vê | `docs/api-conventions.qmd` e [Política de deprecação](#política-de-deprecação) |
+| Parâmetros, aliases, datas e paginação, como quem usa a biblioteca os vê | `docs/api-conventions.md` e [Política de deprecação](#política-de-deprecação) |
 | Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas) |
 | Seção Contribuidores do README, `.mailmap`, `contribuidores.toml`, crédito no CHANGELOG | [Contribuidores](#contribuidores) e [Changelog](#changelog) |
 
@@ -103,7 +112,7 @@ O `juscraper` segue um [Código de Conduta](CONDUCT.md). Ao contribuir com o pro
 
 ## Condutas dos sistemas
 
-`docs/condutas-dos-sistemas.qmd` reúne, para quem usa dados do Judiciário sem programar, os comportamentos dos portais e das APIs que entregam dado incompleto, trocado ou fora do filtro sem dar erro: falta de padronização (formato e fuso de data, tamanho e numeração de página, códigos de tribunal, valores de filtro, codificação), contagem que é teto, falha com sinal de sucesso, filtro ignorado, resposta que muda entre chamadas e conteúdo escondido ou misturado.
+`docs/condutas-dos-sistemas.md` reúne, para quem usa dados do Judiciário sem programar, os comportamentos dos portais e das APIs que entregam dado incompleto, trocado ou fora do filtro sem dar erro: falta de padronização (formato e fuso de data, tamanho e numeração de página, códigos de tribunal, valores de filtro, codificação), contagem que é teto, falha com sinal de sucesso, filtro ignorado, resposta que muda entre chamadas e conteúdo escondido ou misturado.
 
 - O PR que descobre, mede ou contorna uma conduta assim acrescenta o caso ao documento, ou atualiza o caso existente, no mesmo PR. Cada caso diz o que o sistema faz, por que passa despercebido e o efeito na pesquisa, com os números e a data da medição e o link para a issue ou o PR. O que o juscraper faz cabe numa frase no fim, junto da fonte.
 - Quando a conduta muda ou some (o portal corrige, muda de endereço, passa a recusar), o caso ganha a data da mudança. A versão anterior fica quando ilustra mudança sem aviso, como o filtro de data do TJPA.
@@ -129,7 +138,7 @@ O estágio pode se aplicar a um endpoint, parâmetro ou valor aceito. Registrar 
 
 ### Fluxo de mudança
 
-1. No PR que inicia a deprecação, justificar a quebra, identificar os endpoints afetados e registrar a versão de início e a versão-alvo de remoção em `CHANGELOG.md`, na categoria `Deprecated` de `[Unreleased]`. Para aliases, incluir a tabela nome antigo → nome canônico. Descrever a migração em `docs/api-conventions.qmd` ou na documentação do endpoint; se não houver substituto, dizer isso explicitamente.
+1. No PR que inicia a deprecação, justificar a quebra, identificar os endpoints afetados e registrar a versão de início e a versão-alvo de remoção em `CHANGELOG.md`, na categoria `Deprecated` de `[Unreleased]`. Para aliases, incluir a tabela nome antigo → nome canônico. Descrever a migração em `docs/api-conventions.md` ou na documentação do endpoint; se não houver substituto, dizer isso explicitamente.
 2. Enquanto houver compatibilidade, emitir `DeprecationWarning` e testar tanto o aviso quanto o resultado ou payload equivalente ao uso canônico. Emitir o aviso por `juscraper.core.avisos.avisar`, que o atribui ao código de quem chamou a biblioteca sem `stacklevel` contado à mão; `warnings.warn` direto reprova em `tests/core/test_avisos.py`. O aviso deve orientar a migração; o changelog é a fonte das versões. O Python pode ocultar essa categoria por padrão: conferir a migração com `uv run python -W default::DeprecationWarning script.py`.
 3. Como regra, publicar o aviso em pelo menos uma versão antes da remoção. Antes da 1.0, a próxima versão menor pode encerrar a transição; a partir da 1.0, reservar remoções de API estável para versões maiores. Exceções ao aviso prévio ficam restritas a APIs experimentais ou mudanças externas que tornem impossível manter o comportamento anterior, com motivo e impacto registrados no PR e no changelog. Correções de bugs não exigem preservar o comportamento incorreto.
 4. No PR de remoção, conferir a versão anunciada, excluir a compatibilidade e atualizar testes, docstrings e guia de migração juntos. Testar que o uso antigo falha, sem ser ignorado pelos helpers que consomem `**kwargs`, e que a alternativa continua funcionando. Registrar em `Removed` de `[Unreleased]`, preservando entradas de versões já publicadas. Usar uma etapa `defunct`, com erro explicativo e indicação do substituto, somente quando a mensagem ajudar a migração; não manter wrappers sem prazo apenas para adiar a remoção.

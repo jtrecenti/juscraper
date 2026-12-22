@@ -69,8 +69,8 @@ def _avisar_datas_fora_do_intervalo(
 
     O filtro de data é aplicado pelo portal, e no TJSP parte dos acórdãos casa
     com ele no dia seguinte ao da ``data_julgamento`` mostrada (medido em
-    30/11/2026; ver "Portal behaviors that look like bugs" em
-    ``docs/api-conventions.qmd``).
+    30/11/2026; ver "Comportamentos do portal que parecem erros" em
+    ``docs/api-conventions.md``).
     """
     if (inicio is None and fim is None) or coluna not in df.columns:
         return
@@ -335,8 +335,8 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
         devolve, e um ``UserWarning`` diz quantas têm ``data_julgamento`` fora
         do intervalo pedido. Para recortar pela data mostrada, peça um dia a
         mais no fim e filtre ``data_julgamento`` localmente. Outros
-        comportamentos do portal estão em "Portal behaviors that look like
-        bugs", na página API Conventions da documentação.
+        comportamentos do portal estão em "Comportamentos do portal que
+        parecem erros", na página Convenções da API da documentação.
 
         Args:
             pesquisa: Termo da pesquisa livre do portal, procurado no texto da
@@ -344,7 +344,7 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
                 use ``ementa``.
             paginas: Páginas 1-based; ``None`` baixa todas. Ignorado com
                 ``count_only=True``, com ``UserWarning``.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGEsajPuro) de :class:`InputCJSGEsajPuro`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGEsajPuro) de :class:`InputCJSGEsajPuro`.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.

@@ -161,7 +161,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 datas).
             paginas: Páginas 1-based; ``None`` baixa todas. Ignorado com
                 ``count_only=True``, com ``UserWarning``.
-            **kwargs: [Filtros](../filtros.qmd#InputCJPGEsaj) de :class:`InputCJPGEsaj`.
+            **kwargs: [Filtros](../filtros.md#InputCJPGEsaj) de :class:`InputCJPGEsaj`.
 
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.

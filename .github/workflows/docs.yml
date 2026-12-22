@@ -10,13 +10,14 @@ on:
       - tests/schemas/_registro.py
       - status.toml
       - scripts/gerar_status.py
+      - scripts/tabela_cobertura.py
       - .github/workflows/docs.yml
   workflow_dispatch:
 
 name: Docs - Publish
 
 env:
-  # O uv run da conferência de status usa o uv.lock como está, sem refazer a resolução.
+  # Todo uv run do workflow usa o uv.lock como está, sem refazer a resolução.
   UV_FROZEN: "1"
 
 permissions:
@@ -41,40 +42,27 @@ jobs:
       with:
         fetch-depth: 0 # full history needed for correct versioning of py pkg
 
-    # Mesma versão da perna `pytest (filtro Lua no Quarto)` do tests.yml.
-    - name: 🔵 Set up Quarto
-      uses: quarto-dev/quarto-actions/setup@v2
-      with:
-        version: 1.6.26
-
     - name: 🚀 Install uv
       uses: astral-sh/setup-uv@v10.4.2
       with:
-        python-version: "3.11"
-        # A action de publicar gera o site de novo, fora do uv run: o Python
-        # do .venv precisa estar no PATH para o quarto achar o Jupyter.
-        activate-environment: true
+        python-version: "3.13"
 
     - name: 📦 Install juscraper and dependencies
-      run: |
-        uv sync --frozen --all-extras
+      run: uv sync --frozen --extra dev --extra docs
 
     - name: Verificar tabelas de status
       run: uv run scripts/gerar_status.py --check
 
-    - name: Run quartodoc
-      run: |
-        cd docs
-        quartodoc build
-        quarto render
+    # Mesmo comando da perna `site (Sphinx)` do tests.yml, que roda em todo PR.
+    - name: Gerar o site
+      run: uv run sphinx-build -W --keep-going -b html docs docs/_build/html
 
     # O site é o da main; um disparo manual de outra branch só confere se o
     # site é gerado.
-    - name: 🚢 Publish to GitHub Pages (and render)
+    - name: 🚢 Publicar no GitHub Pages
       if: github.ref == 'refs/heads/main'
-      uses: quarto-dev/quarto-actions/publish@v2
+      uses: peaceiris/actions-gh-pages@v4
       with:
-        target: gh-pages
-        path: docs/_site
-      env:
-        GITHUB_TOKEN: ${{ secrets.GH_TOKEN }}
+        github_token: ${{ secrets.GH_TOKEN }}
+        publish_branch: gh-pages
+        publish_dir: docs/_build/html

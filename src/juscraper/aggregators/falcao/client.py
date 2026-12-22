@@ -193,7 +193,7 @@ class FalcaoScraper(HTTPScraper):
             paginas: Páginas 1-based; ``None`` baixa todas. Página além do
                 200º documento levanta ``ValueError`` antes de qualquer
                 requisição.
-            **kwargs: [Filtros](../filtros.qmd#InputListarDecisoesFalcao) de
+            **kwargs: [Filtros](../filtros.md#InputListarDecisoesFalcao) de
                 :class:`InputListarDecisoesFalcao`. ``None`` omite o filtro.
 
         Returns:

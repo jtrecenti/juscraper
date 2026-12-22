@@ -50,7 +50,7 @@ class TJROScraper(CjsgComDiretorioScraper[InputCJSGTJRO]):
             pesquisa: Termo de busca livre.
             paginas: Páginas 1-based, de 10 decisões; ``None`` baixa todas. O
                 portal entrega só os 10.000 primeiros resultados.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJRO) de :class:`InputCJSGTJRO`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJRO) de :class:`InputCJSGTJRO`.
 
         Com ``paginas=None`` e ``auto_chunk``, a busca com mais de 10.000
         resultados é dividida por data de julgamento, a partir de 01/01/1990 sem

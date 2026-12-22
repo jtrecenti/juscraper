@@ -45,7 +45,7 @@ class TJPIScraper(CjsgComDiretorioScraper[InputCJSGTJPI]):
         Args:
             pesquisa: Termo de busca livre; obrigatório.
             paginas: Páginas 1-based; ``None`` baixa todas.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJPI) de :class:`InputCJSGTJPI`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJPI) de :class:`InputCJSGTJPI`.
 
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``.

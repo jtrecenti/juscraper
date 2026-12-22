@@ -1,0 +1,510 @@
+"""Gera as páginas que saem do código: a referência, a página de cada tribunal e o corpo da página de filtros.
+
+O ``docs/conf.py`` chama :func:`gerar_tudo` a cada build. As páginas geradas ficam
+em ``docs/reference/``, ``docs/tribunais/`` e ``docs/_gerado/``, fora do git
+(``docs/.gitignore``): quem edita muda as docstrings, os schemas ou as tabelas
+daqui, nunca o arquivo gerado.
+
+O que é publicado vem do registro de :func:`juscraper.scraper`
+(``juscraper._SCRAPERS``), e os métodos de cada raspador, da mesma regra da
+tabela de cobertura (``scripts/tabela_cobertura.py``). Raspador novo ganha
+página sem mexer aqui, mas o teste ``tests/test_docs_referencia.py`` reprova
+enquanto ele não tiver nome em :data:`NOMES` e exemplo (notebook ou página própria).
+"""
+
+from __future__ import annotations
+
+import importlib
+import inspect
+import json
+import re
+import sys
+import unicodedata
+from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
+
+DOCS = Path(__file__).resolve().parent
+RAIZ = DOCS.parent
+if str(RAIZ) not in sys.path:
+    sys.path.insert(0, str(RAIZ))
+
+from tests._tooling import carregar_script  # noqa: E402 - depende do sys.path acima
+
+#: Nome completo de cada raspador registrado, como o leitor o conhece.
+NOMES: dict[str, str] = {
+    "stf": "Supremo Tribunal Federal",
+    "tse": "Tribunal Superior Eleitoral",
+    "stm": "Superior Tribunal Militar",
+    "tjac": "Tribunal de Justiça do Acre",
+    "tjal": "Tribunal de Justiça de Alagoas",
+    "tjam": "Tribunal de Justiça do Amazonas",
+    "tjba": "Tribunal de Justiça da Bahia",
+    "tjce": "Tribunal de Justiça do Ceará",
+    "tjdft": "Tribunal de Justiça do Distrito Federal e dos Territórios",
+    "tjes": "Tribunal de Justiça do Espírito Santo",
+    "tjmg": "Tribunal de Justiça de Minas Gerais",
+    "tjms": "Tribunal de Justiça de Mato Grosso do Sul",
+    "tjmt": "Tribunal de Justiça de Mato Grosso",
+    "tjpa": "Tribunal de Justiça do Pará",
+    "tjpb": "Tribunal de Justiça da Paraíba",
+    "tjpe": "Tribunal de Justiça de Pernambuco",
+    "tjpi": "Tribunal de Justiça do Piauí",
+    "tjpr": "Tribunal de Justiça do Paraná",
+    "tjrj": "Tribunal de Justiça do Rio de Janeiro",
+    "tjrn": "Tribunal de Justiça do Rio Grande do Norte",
+    "tjro": "Tribunal de Justiça de Rondônia",
+    "tjrr": "Tribunal de Justiça de Roraima",
+    "tjrs": "Tribunal de Justiça do Rio Grande do Sul",
+    "tjsc": "Tribunal de Justiça de Santa Catarina",
+    "tjsp": "Tribunal de Justiça de São Paulo",
+    "tjto": "Tribunal de Justiça do Tocantins",
+    "trf1": "Tribunal Regional Federal da 1ª Região",
+    "trf3": "Tribunal Regional Federal da 3ª Região",
+    "trf5": "Tribunal Regional Federal da 5ª Região",
+    "trf6": "Tribunal Regional Federal da 6ª Região",
+    "comunica_cnj": "Comunica, as comunicações processuais publicadas pelos tribunais (CNJ)",
+    "datajud": "DataJud, a base nacional de dados processuais do CNJ",
+    "falcao": "Falcão, a busca de jurisprudência da Justiça do Trabalho (TST e TRTs)",
+    "jusbr": "Jus.br, o portal nacional de consulta processual do CNJ",
+    "pdpj": "PDPJ, a Plataforma Digital do Poder Judiciário (base nacional de processos)",
+}
+
+#: Raspadores cujo exemplo é uma página escrita à mão, e não um notebook.
+PAGINA_PROPRIA: dict[str, str] = {
+    # A coleta do STF leva horas e se retoma de uma pasta; um notebook com saídas gravadas não mostra isso.
+    "stf": "stf",
+}
+
+
+@dataclass(frozen=True)
+class Tipo:
+    """Grupo de métodos com o mesmo papel, como aparece no diagrama de cada tribunal."""
+
+    titulo: str
+    saida: str
+
+
+TIPOS: dict[str, Tipo] = {
+    # Títulos curtos: o Mermaid não reserva espaço para o título que quebra de linha, e as caixas o cobrem.
+    "busca": Tipo("Buscar", "Tabela com os resultados"),
+    "processo": Tipo("Abrir pelo número", "Tabela com os dados dos processos"),
+    "contagem": Tipo("Contar resultados", "Um número"),
+    "arquivo": Tipo("Baixar arquivos", "Arquivos (PDF ou HTML) numa pasta"),
+}
+
+#: Método -> (rótulo curto, tipo). A descrição completa sai da primeira linha da docstring.
+METODOS: dict[str, tuple[str, str]] = {
+    "cjsg": ("Jurisprudência (acórdãos)", "busca"),
+    "cjsg_ementa": ("Ementas de acórdãos", "busca"),
+    "cjpg": ("Sentenças de 1ª instância", "busca"),
+    "listar_decisoes": ("Decisões", "busca"),
+    "listar_processos": ("Processos", "busca"),
+    "listar_comunicacoes": ("Comunicações processuais", "busca"),
+    "listar_sessoes": ("Sessões de julgamento", "busca"),
+    "pautas": ("Pautas de julgamento", "busca"),
+    "pesquisa": ("Processos por filtros", "busca"),
+    "cpopg": ("Processo de 1ª instância", "processo"),
+    "cposg": ("Processo de 2ª instância", "processo"),
+    "existe": ("O processo existe?", "processo"),
+    "movimentacoes": ("Movimentações", "processo"),
+    "movimentos": ("Movimentações", "processo"),
+    "partes": ("Partes", "processo"),
+    "documentos": ("Lista de documentos", "processo"),
+    "contar": ("Quantos processos", "contagem"),
+    "contar_decisoes": ("Quantas decisões", "contagem"),
+    "contar_processos": ("Quantos processos", "contagem"),
+    "baixar_acordao": ("PDF de um acórdão", "arquivo"),
+    "baixar_acordaos": ("PDFs de acórdãos", "arquivo"),
+    "baixar_acordao_por_processo": ("Acórdão pelo nº do processo", "arquivo"),
+    "baixar_acordaos_por_processo": ("Acórdãos pelos nºs dos processos", "arquivo"),
+    "baixar_sentenca": ("PDF de uma sentença", "arquivo"),
+    "baixar_sentencas": ("PDFs de sentenças", "arquivo"),
+    "baixar_inteiro_teor": ("Inteiro teor de uma decisão", "arquivo"),
+    "baixar_inteiros_teores": ("Inteiros teores", "arquivo"),
+    "baixar_modais": ("Documentos das sessões", "arquivo"),
+    "download_documents": ("Documentos dos processos", "arquivo"),
+}
+
+
+def ancora(titulo: str) -> str:
+    """Âncora de um título: sem acentos, minúsculas e hífen no lugar do resto ("Onde rodar" -> ``onde-rodar``).
+
+    É a regra do ``myst_heading_slug_func`` do ``docs/conf.py``; os testes que conferem
+    remissões a seções usam a mesma função.
+    """
+    sem_acento = unicodedata.normalize("NFKD", titulo).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", "-", sem_acento.lower()).strip("-")
+
+
+@cache
+def _tabela_cobertura():  # noqa: ANN202 - módulo carregado do arquivo, sem tipo estático
+    return carregar_script("tabela_cobertura", RAIZ / "scripts" / "tabela_cobertura.py")
+
+
+@dataclass(frozen=True)
+class Raspador:
+    """Um raspador registrado, com o que as páginas mostram dele."""
+
+    sigla: str
+    nome: str
+    exibicao: str
+    agregador: bool
+    classe: type
+    metodos: tuple[str, ...]
+
+    @property
+    def caminho(self) -> str:
+        return f"{self.classe.__module__}.{self.classe.__qualname__}"
+
+    @property
+    def exemplo(self) -> str:
+        """Documento do exemplo, relativo a ``docs/`` e sem extensão."""
+        return PAGINA_PROPRIA.get(self.sigla, f"notebooks/{self.sigla}")
+
+
+@cache
+def raspadores() -> tuple[Raspador, ...]:
+    """Os raspadores registrados, na ordem da tabela de cobertura: tribunais, depois agregadores."""
+    tabela = _tabela_cobertura()
+    grupos = tabela.em_exibicao(tabela.cobertura())
+    lista = []
+    for grupo in ("tribunais", "agregadores"):
+        for item in grupos[grupo]:
+            sigla = item["sigla"]
+            modulo, nome = tabela.REGISTRO[sigla].split(":")
+            classe = getattr(importlib.import_module(modulo), nome)
+            lista.append(
+                Raspador(
+                    sigla=sigla,
+                    nome=NOMES[sigla],
+                    exibicao=str(item["nome"]),
+                    agregador=grupo == "agregadores",
+                    classe=classe,
+                    metodos=tuple(item["metodos"]),
+                )
+            )
+    return tuple(lista)
+
+
+def resumo(classe: type, metodo: str) -> str:
+    """Primeira frase da docstring do método, como a referência a mostra."""
+    doc = inspect.getdoc(getattr(classe, metodo)) or ""
+    texto = doc.strip().split("\n\n", 1)[0].replace("\n", " ")
+    # A docstring é rST e a célula da tabela é Markdown: papel e ``código`` viram `código`.
+    texto = re.sub(r":[\w:]+:`~?([^`<]+?)(?:\s*<[^>]+>)?`", r"`\1`", texto)
+    texto = texto.replace("``", "`")
+    return texto.replace("|", "\\|")
+
+
+def _ancora_metodo(raspador: Raspador, metodo: str) -> str:
+    return f"{raspador.caminho}.{metodo}"
+
+
+def _escrever(caminho: Path, texto: str) -> None:
+    """Grava só quando muda, para o Sphinx (e o sphinx-autobuild) não refazerem páginas iguais."""
+    caminho.parent.mkdir(parents=True, exist_ok=True)
+    if not caminho.exists() or caminho.read_text(encoding="utf-8") != texto:
+        caminho.write_text(texto, encoding="utf-8")
+
+
+# --- diagrama ------------------------------------------------------------------
+
+
+def diagrama(raspador: Raspador, prefixo_referencia: str) -> str:
+    """Diagrama Mermaid: o raspador, os métodos agrupados por tipo e o que cada grupo devolve.
+
+    Cada método é clicável e leva à sua entrada na referência.
+    """
+    linhas = [
+        "flowchart LR",
+        f'  S(["jus.scraper(&quot;{raspador.sigla}&quot;)"])',
+    ]
+    cliques = []
+    usados = [tipo for tipo in TIPOS if any(METODOS.get(m, ("", "busca"))[1] == tipo for m in raspador.metodos)]
+    for tipo in usados:
+        info = TIPOS[tipo]
+        linhas.append(f'  subgraph G_{tipo}["{info.titulo}"]')
+        # Os métodos não se ligam entre si: no mesmo nível, LR os empilha (TB os poria lado a lado,
+        # e o diagrama largo encolheria até o texto ficar ilegível).
+        linhas.append("    direction LR")
+        for metodo in raspador.metodos:
+            rotulo, tipo_metodo = METODOS.get(metodo, (metodo, "busca"))
+            if tipo_metodo != tipo:
+                continue
+            linhas.append(f'    M_{metodo}["<b>{metodo}</b><br/>{rotulo}"]')
+            alvo = f"{prefixo_referencia}#{_ancora_metodo(raspador, metodo)}"
+            cliques.append(f'  click M_{metodo} "{alvo}" "Abrir {metodo} na referência"')
+        linhas.append("  end")
+        linhas.append(f"  S --> G_{tipo}")
+        linhas.append(f'  G_{tipo} --> O_{tipo}[/"{info.saida}"/]')
+    return "\n".join(linhas + cliques)
+
+
+# --- página de cada tribunal ------------------------------------------------------
+
+
+@cache
+def _prints() -> dict[tuple[str, str], dict]:
+    """O manifesto dos prints (``scripts/capturar_prints_docs.py``), por (sigla, método)."""
+    manifesto = DOCS / "_static" / "prints" / "manifesto.json"
+    if not manifesto.exists():
+        return {}
+    entradas = json.loads(manifesto.read_text(encoding="utf-8"))
+    if isinstance(entradas, dict):
+        entradas = entradas.get("entradas", [])
+    return {(e["sigla"], e["metodo"]): e for e in entradas if e.get("arquivo")}
+
+
+def _figura(entrada: dict) -> list[str]:
+    arquivo = Path(entrada["arquivo"]).name
+    data = str(entrada.get("data") or entrada.get("data_captura") or "")[:10]
+    legenda = entrada.get("legenda", "").rstrip(".")
+    fonte = f" Captura de {data}." if data else ""
+    return [
+        f":::{{figure}} ../_static/prints/{arquivo}",
+        f":alt: {legenda}",
+        ":width: 100%",
+        "",
+        f"{legenda}.{fonte} [Abrir o site]({entrada['url']})",
+        ":::",
+        "",
+    ]
+
+
+def pagina_tribunal(raspador: Raspador) -> str:
+    """Markdown da página do tribunal: o que dá para coletar, prints, diagrama, exemplo e links."""
+    r = raspador
+    ref = f"../reference/{r.sigla}.md"
+    # Minúscula só na primeira letra, e não em sigla ("PDFs de acórdãos" fica como está).
+    rotulos = list(
+        dict.fromkeys(
+            rotulo if rotulo[1:2].isupper() else rotulo[:1].lower() + rotulo[1:]
+            for rotulo in (METODOS.get(m, (m, ""))[0] for m in r.metodos)
+        )
+    )
+    oferece = ", ".join(rotulos[:-1]) + " e " + rotulos[-1] if len(rotulos) > 1 else rotulos[0]
+    linhas = [
+        f"# {r.exibicao}: {r.nome}",
+        "",
+        (
+            f"O que o juscraper coleta do {r.exibicao}: {oferece}. Tudo direto no Python, "
+            "sem abrir o site e copiar resultado por resultado. Comece criando o raspador:"
+        ),
+        "",
+        "```python",
+        "import juscraper as jus",
+        "",
+        f'{r.sigla} = jus.scraper("{r.sigla}")',
+        "```",
+        "",
+        "## O que dá para coletar",
+        "",
+        (
+            "Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique num método para ver "
+            "todos os parâmetros dele na referência."
+        ),
+        "",
+        "```{mermaid}",
+        diagrama(r, f"../reference/{r.sigla}.html"),
+        "```",
+        "",
+        "| Método | O que faz |",
+        "| --- | --- |",
+    ]
+    linhas += [f"| {{py:meth}}`{m} <{_ancora_metodo(r, m)}>` | {resumo(r.classe, m)} |" for m in r.metodos]
+    linhas.append("")
+
+    prints = [(m, _prints()[(r.sigla, m)]) for m in r.metodos if (r.sigla, m) in _prints()]
+    prints += [
+        (m, e) for (s, m), e in _prints().items() if s == r.sigla and m not in r.metodos
+    ]  # página do serviço, sem método
+    if prints:
+        linhas += [
+            "## O site que o juscraper consulta",
+            "",
+            (
+                "Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas páginas. "
+                "A diferença é que o resultado já chega organizado numa tabela, pronto para analisar."
+            ),
+            "",
+        ]
+        for metodo, entrada in prints:
+            titulo = METODOS.get(metodo, (metodo, ""))[0] if metodo in r.metodos else "Página do serviço"
+            linhas += [f"### `{metodo}`: {titulo}" if metodo in r.metodos else f"### {titulo}", ""]
+            linhas += _figura(entrada)
+
+    exemplo = f"../{r.exemplo}.md" if r.sigla in PAGINA_PROPRIA else f"../{r.exemplo}.ipynb"
+    linhas += [
+        "## Para continuar",
+        "",
+        f"- [Exemplo completo]({exemplo}): código e resultados de verdade, passo a passo.",
+        f"- [Referência do {r.exibicao}]({ref}): todos os métodos e parâmetros.",
+        "- [Filtros](../filtros.md): os filtros que cada busca aceita.",
+        (
+            "- [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.md): "
+            "cuidados antes de analisar os dados."
+        ),
+        "",
+        ":::{toctree}",
+        ":hidden:",
+        "",
+        f"Exemplo <../{r.exemplo}>",
+        ":::",
+        "",
+    ]
+    return "\n".join(linhas)
+
+
+# --- referência ------------------------------------------------------------------
+
+
+@cache
+def _schemas_por_sigla() -> dict[str, list[type]]:
+    """Os schemas de entrada de cada sigla, pelo registro dos pares (raspador, método, schema)."""
+    from tests.schemas._registro import schemas_mapeados  # noqa: PLC0415 - registro dos testes, só no build
+
+    por_sigla: dict[str, dict[type, None]] = {}
+    for par in schemas_mapeados():
+        por_sigla.setdefault(par.sigla, {})[par.schema] = None
+    return {sigla: list(schemas) for sigla, schemas in por_sigla.items()}
+
+
+def pagina_referencia(raspador: Raspador, indexados: set[type]) -> str:
+    """Markdown da referência de um raspador: a classe, com os herdados, e os schemas de entrada."""
+    r = raspador
+    linhas = [
+        f"# {r.exibicao}: `{r.classe.__name__}`",
+        "",
+        (
+            f"Referência completa do raspador do {r.exibicao}. Para uma visão geral, com exemplos e "
+            f"imagens do site, veja a [página do {r.exibicao}](../tribunais/{r.sigla}.md)."
+        ),
+        "",
+        "```{eval-rst}",
+        f".. autoclass:: {r.caminho}",
+        "   :members:",
+        "   :inherited-members:",
+        "   :show-inheritance:",
+        "```",
+        "",
+    ]
+    schemas = _schemas_por_sigla().get(r.sigla, [])
+    if schemas:
+        linhas += [
+            "## Schemas de entrada",
+            "",
+            (
+                "Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes "
+                "de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora."
+            ),
+            "",
+        ]
+        for schema in schemas:
+            # O schema de uma família (o cjsg dos eSAJ) aparece na página de cada tribunal dela;
+            # só a primeira entra no índice, para a referência cruzada ter um destino só.
+            repetido = schema in indexados
+            indexados.add(schema)
+            linhas += [
+                "```{eval-rst}",
+                f".. autopydantic_model:: {schema.__module__}.{schema.__qualname__}",
+                *(["   :no-index:"] if repetido else []),
+                "```",
+                "",
+            ]
+    return "\n".join(linhas)
+
+
+def indice_referencia() -> str:
+    tribunais = [r for r in raspadores() if not r.agregador]
+    agregadores = [r for r in raspadores() if r.agregador]
+    linhas = [
+        "# Referência da API",
+        "",
+        (
+            "Esta parte lista tudo o que o juscraper oferece, método por método, com cada parâmetro, "
+            "o que ele devolve e os erros possíveis. Ela é gerada a partir do próprio código, então "
+            "está sempre de acordo com a versão publicada."
+        ),
+        "",
+        (
+            "Se você está começando, prefira a [página de cada tribunal](../tribunais.md), que explica "
+            "com exemplos e imagens."
+        ),
+        "",
+        "## Função principal",
+        "",
+        "```{eval-rst}",
+        ".. autofunction:: juscraper.scraper",
+        "```",
+        "",
+        "## Raspadores de tribunais",
+        "",
+        *[f"- [{r.exibicao}]({r.sigla}.md): `{r.classe.__name__}`" for r in tribunais],
+        "",
+        "## Raspadores de agregadores",
+        "",
+        *[f"- [{r.exibicao}]({r.sigla}.md): `{r.classe.__name__}`" for r in agregadores],
+        "",
+        "## Erros",
+        "",
+        "- [Exceções](excecoes.md): os erros que o juscraper levanta e quando.",
+        "",
+        ":::{toctree}",
+        ":hidden:",
+        "",
+        *[f"{r.sigla}" for r in raspadores()],
+        "excecoes",
+        ":::",
+        "",
+    ]
+    return "\n".join(linhas)
+
+
+def pagina_excecoes() -> str:
+    return "\n".join(
+        [
+            "# Exceções",
+            "",
+            "Os erros próprios do juscraper. Cada um diz o que aconteceu e, quando dá, o que fazer.",
+            "",
+            "```{eval-rst}",
+            ".. automodule:: juscraper.core.exceptions",
+            "   :members:",
+            "   :show-inheritance:",
+            "```",
+            "",
+        ]
+    )
+
+
+# --- filtros ------------------------------------------------------------------------
+
+
+def corpo_filtros() -> str:
+    filtros = carregar_script("_filtros", DOCS / "_filtros.py")
+    texto: str = filtros.markdown()
+    return texto
+
+
+def gerar_tudo() -> None:
+    """Grava todas as páginas geradas. Chamado pelo ``docs/conf.py`` antes de cada build."""
+    indexados: set[type] = set()
+    for r in raspadores():
+        _escrever(DOCS / "tribunais" / f"{r.sigla}.md", pagina_tribunal(r))
+        _escrever(DOCS / "reference" / f"{r.sigla}.md", pagina_referencia(r, indexados))
+    _escrever(DOCS / "reference" / "index.md", indice_referencia())
+    _escrever(DOCS / "reference" / "excecoes.md", pagina_excecoes())
+    _escrever(DOCS / "_gerado" / "filtros.md", corpo_filtros())
+    _escrever(DOCS / "_gerado" / "toctree-tribunais.md", toctree_tribunais())
+
+
+def toctree_tribunais() -> str:
+    """Índice das páginas de tribunal, na ordem da tabela de cobertura, em dois grupos."""
+    partes = []
+    for agregador, titulo in ((False, "Tribunais"), (True, "Agregadores")):
+        # Caminho absoluto (com "/"): o {include} lê este arquivo de _gerado/, e um caminho relativo
+        # seria resolvido a partir de lá.
+        nomes = [f"{r.exibicao} </tribunais/{r.sigla}>" for r in raspadores() if r.agregador is agregador]
+        partes += [":::{toctree}", f":caption: {titulo}", ":maxdepth: 1", "", *nomes, ":::", ""]
+    return "\n".join(partes)

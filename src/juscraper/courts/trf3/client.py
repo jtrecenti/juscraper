@@ -97,7 +97,7 @@ class TRF3Scraper(PJeAPIScraper):
                 critério for informado.
             paginas: Páginas 1-based; ``None`` baixa
                 todas. Páginas além do total são ignoradas sem requisição.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTRF3) de
+            **kwargs: [Filtros](../filtros.md#InputCJSGTRF3) de
                 :class:`InputCJSGTRF3`. Nas monocráticas, ``data_julgamento_*``
                 é a data da decisão.
 

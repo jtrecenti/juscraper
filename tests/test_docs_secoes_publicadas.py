@@ -1,4 +1,4 @@
-"""Confere parâmetros, retornos e exemplos que o quartodoc publica sem avisar quando faltam."""
+"""Confere parâmetros, retornos e exemplos que a referência do site publica sem avisar quando faltam."""
 
 import textwrap
 from functools import cache

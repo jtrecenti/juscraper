@@ -350,7 +350,7 @@ class PassadasDoCjpg:
             f"{len(self.vistas.chaves)} decisão(ões) distinta(s) vieram depois de {self.passadas} passada(s) "
             f"pelas páginas; faltam {faltam}. O portal embaralha a ordem entre as páginas e o total muda "
             "entre pedidos; uma busca com janela de datas menor deixa menos decisões de fora "
-            "(docs/condutas-dos-sistemas.qmd, \"Ordem que se embaralha entre as páginas\").",
+            "(docs/condutas-dos-sistemas.md, \"Ordem que se embaralha entre as páginas\").",
             UserWarning,
         )
 

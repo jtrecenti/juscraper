@@ -192,7 +192,7 @@ def main() -> None:
 
     configuracao = importlib.import_module("mutmut.configuration").config()
     configuracao.only_mutate = area["mutar"]
-    # Há testes que leem docs/ (notebooks, _quarto.yml); o mutmut só copia tests/ e os arquivos de projeto.
+    # Há testes que leem docs/ (notebooks, _gerar.py); o mutmut só copia tests/ e os arquivos de projeto.
     configuracao.also_copy.append(Path("docs"))
     configuracao.pytest_add_cli_args = SEM_ESCAPE_NOS_IDS
     configuracao.pytest_add_cli_args_test_selection = [

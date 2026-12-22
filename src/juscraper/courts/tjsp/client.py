@@ -223,7 +223,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         21/07/2025 (a 31/03/2025, com ``baixar_sg=False``), ou que não tem
         fim, emite :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`
         (subclasse de ``UserWarning``), uma vez por chamada. A medição está em
-        ``docs/condutas-dos-sistemas.qmd``.
+        ``docs/condutas-dos-sistemas.md``.
 
         No eproc, a busca inteira (``paginas=None`` e ``auto_chunk=True``) é
         partida até cada pedaço caber numa resposta de 100 decisões: por data,
@@ -239,7 +239,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 busca vai só pelos filtros. Até 120 caracteres.
             paginas: Páginas 1-based; ``None`` baixa todas. Com ``"ambos"``,
                 vale para cada fonte.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJSP) de :class:`InputCJSGTJSP`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJSP) de :class:`InputCJSGTJSP`.
                 Com ``"ambos"``, ``count_only`` soma as duas fontes, e
                 ``retomada`` grava cada uma na sua subpasta, ``eproc`` e
                 ``esaj``.
@@ -394,7 +394,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         sentenças e as decisões monocráticas (``tipo_documento``). Com
         ``fonte="esaj"``, a busca que chega a 31/03/2025, ou que não tem fim,
         emite :class:`~juscraper.courts.tjsp.exceptions.DecisoesNoEprocWarning`,
-        uma vez por chamada. A medição está em ``docs/condutas-dos-sistemas.qmd``.
+        uma vez por chamada. A medição está em ``docs/condutas-dos-sistemas.md``.
 
         No eproc, a busca inteira (``paginas=None`` e ``auto_chunk=True``) é
         partida até cada pedaço caber numa resposta de 100 decisões, como no
@@ -408,7 +408,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             paginas: Páginas 1-based; ``None`` baixa todas. Com ``"ambos"``,
                 vale para cada fonte; ignorado com ``count_only=True``, com
                 ``UserWarning``.
-            **kwargs: [Filtros](../filtros.qmd#InputCJPGTJSP) de :class:`InputCJPGTJSP`.
+            **kwargs: [Filtros](../filtros.md#InputCJPGTJSP) de :class:`InputCJPGTJSP`.
                 ``max_passadas`` e ``tentativas_no_zero`` só valem no eSAJ.
                 Com ``"ambos"``, ``count_only`` soma as duas fontes, e
                 ``retomada`` grava cada uma na sua subpasta, ``eproc`` e
@@ -545,7 +545,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 argumentos e a mesma pasta, a chamada consulta só os processos
                 que faltam ou que falharam por motivo passageiro
                 (``nao_encontrado`` e ``entrada_invalida`` ficam). Ver
-                "Resumable collection" em ``docs/api-conventions.qmd``.
+                "Coleta retomável" em ``docs/api-conventions.md``.
 
         Raises:
             pydantic.ValidationError: Quando ``method`` não é ``"html"``, ou quando

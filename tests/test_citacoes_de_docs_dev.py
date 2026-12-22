@@ -184,8 +184,8 @@ def _problemas_dos_links(texto: str, origem: Path, docs: Documentos) -> list[str
         if m["alvo"].startswith(("http:", "https:", "mailto:")) or not m["alvo"].strip("#"):
             continue
         destino = (origem.parent / alvo).resolve() if alvo else origem
-        if alvo and docs.dev not in destino.parents and destino != docs.contributing:
-            continue  # só os links para o guia
+        if docs.dev not in destino.parents and destino != docs.contributing:
+            continue  # só os links para o guia (a âncora local das páginas do site segue a regra do Sphinx)
         onde = f"{origem}:{_linha(texto, m.start())}"
         if not destino.is_file():
             problemas.append(f"{onde}: o link {m['alvo']} não aponta para um arquivo")

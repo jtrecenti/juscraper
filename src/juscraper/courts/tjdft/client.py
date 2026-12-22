@@ -59,7 +59,7 @@ class TJDFTScraper(CjsgScraper[InputCJSGTJDFT]):
         Args:
             pesquisa: Termo de busca livre.
             paginas: Páginas 1-based; ``None`` baixa todas.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJDFT) de :class:`InputCJSGTJDFT`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJDFT) de :class:`InputCJSGTJDFT`.
 
         Cada intervalo de data vai à API só com as duas pontas: a que falta é
         preenchida, o fim com a data atual e o início com 01/01/1990. A API

@@ -25,7 +25,7 @@ from juscraper.courts.tjpa.schemas import ORIGENS, TIPOS, InputCJSGTJPA
 from juscraper.schemas import TamanhoPagina
 from juscraper.utils.opcoes import PELO_NOME_DA_OPCAO
 from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
-from tests._docs_readme_index import ancora
+from tests._tooling import carregar_script
 from tests.schemas._filtros_docs import filtros
 from tests.schemas._registro import (
     INPUT_SCHEMAS,
@@ -171,21 +171,25 @@ def test_pagina_escreve_o_limite() -> None:
     assert f"padrão `{MAX_TAMANHO_PAGINA}`, {limite_do_stf})" in filtros.markdown()
 
 
-#: Título de seção, com o id explícito (``{#...}``) quando houver.
-_TITULO = re.compile(r"^#+ (.+?)(?: \{#([\w-]+)\})?$", re.MULTILINE)
+#: Título de seção até o nível 3, os que ganham âncora automática do MyST.
+_TITULO = re.compile(r"^#{1,3} (.+?)$", re.MULTILINE)
+#: Rótulo explícito do MyST, na linha antes do título: ``(id)=``.
+_ROTULO = re.compile(r"^\(([\w.-]+)\)=$", re.MULTILINE)
 
 
 def test_remissao_as_convencoes_aponta_para_secao_que_existe() -> None:
-    convencoes = (RAIZ_PACOTE.parents[1] / "docs" / "api-conventions.qmd").read_text(encoding="utf-8")
-    ids = {explicito or ancora(titulo) for titulo, explicito in _TITULO.findall(convencoes)}
+    raiz = RAIZ_PACOTE.parents[1]
+    ancora = carregar_script("_gerar", raiz / "docs" / "_gerar.py").ancora  # a regra do myst_heading_slug_func
+    convencoes = (raiz / "docs" / "api-conventions.md").read_text(encoding="utf-8")
+    ids = {ancora(titulo) for titulo in _TITULO.findall(convencoes)} | set(_ROTULO.findall(convencoes))
     citados = [
         f"{rel}: #{alvo}"
         for arquivo, rel in arquivos_do_pacote()
-        for alvo in re.findall(r"api-conventions\.qmd#([\w-]+)", arquivo.read_text(encoding="utf-8"))
+        for alvo in re.findall(r"api-conventions\.md#([\w-]+)", arquivo.read_text(encoding="utf-8"))
     ]
     assert citados, "a varredura não achou nenhuma remissão às convenções"
     quebrados = [citado for citado in citados if citado.rsplit("#", 1)[1] not in ids]
-    assert not quebrados, "Remissão a uma seção que não existe em docs/api-conventions.qmd:\n" + "\n".join(quebrados)
+    assert not quebrados, "Remissão a uma seção que não existe em docs/api-conventions.md:\n" + "\n".join(quebrados)
 
 
 #: A regra comum de **Filtros pelo nome da opção**, contada com palavras próprias na descrição: o nome da

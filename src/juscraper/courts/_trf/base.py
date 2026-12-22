@@ -410,7 +410,7 @@ class TRFConsultaScraper(HTTPScraper):
                 pedida de novo.
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.html``;
                 omitido, usa ``download_path`` do construtor.
-            **kwargs: [Filtros](../filtros.qmd#InputCpopgTRF) de :class:`InputCpopgTRF`.
+            **kwargs: [Filtros](../filtros.md#InputCpopgTRF) de :class:`InputCpopgTRF`.
 
         Returns:
             Uma linha por CNJ, com ``id_cnj``, ``processo``, ``classe``,
