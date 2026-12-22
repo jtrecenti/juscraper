@@ -404,6 +404,27 @@ saiu na 0.7.0 e levanta `TypeError`:
 Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.
 
+### Módulos de reexportação e `run_chunked_search` removidos (depois da 0.7.0)
+
+Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só
+reexportavam nomes de outro lugar. O uso público continua pelos métodos do
+raspador (`jus.scraper("tjsp").cjsg_parse(...)` e os demais). Quem importava
+os nomes direto encontra o código nos módulos abaixo, de `juscraper.courts._esaj`,
+pacote interno, que pode mudar sem aviso.
+
+| Caminho removido | Onde está o código |
+| --- | --- |
+| `juscraper.courts.tjsp.cjsg_parse` | `juscraper.courts._esaj.parse` (`cjsg_parse_single_page`, sem o `_` do nome antigo) |
+| `juscraper.courts.tjsp.cjpg_download` | `juscraper.courts._esaj.cjpg_download`; `QueryTooLongError` em `juscraper.courts.tjsp.exceptions` |
+| `juscraper.courts.tjsp.cjpg_parse` | `juscraper.courts._esaj.cjpg_parse` |
+| `juscraper.courts.tjsp.cpopg_download` | `juscraper.courts._esaj.cpopg_download` |
+| `juscraper.courts.tjsp.cpopg_parse` | `juscraper.courts._esaj.cpopg_parse`, cujo `cpopg_parse_manager` exige o `metodo` (o do TJSP era `"TJSPScraper.cpopg_parse"`) |
+| `juscraper.courts.tjce.cjsg_download` | `juscraper.courts.tjce._tls` |
+
+`juscraper.utils.params.run_chunked_search` e `OpcoesDaDivisao` saíram sem
+substituto direto: `iter_date_windows` divide o intervalo, e `juntar_janelas`
+baixa as janelas e tira as linhas repetidas.
+
 ### `DesafioF5Error` em `juscraper.core.exceptions` (0.7.0)
 
 O desafio em JavaScript do bot manager F5 (o sistema que filtra robôs)

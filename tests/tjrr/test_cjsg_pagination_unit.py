@@ -18,6 +18,7 @@ from juscraper.courts.tjrr.download import (
     _paginate,
     _pagination_form,
 )
+from juscraper.courts.tjrr.parse import _ACORDAOS, _MONOCRATICAS
 from juscraper.courts.tjrr.schemas import InputCJSGTJRR
 from tests._helpers import load_sample, trocar, trocar_todas
 from tests.tjrr._helpers import get_datatable_id
@@ -64,7 +65,7 @@ def test_get_total_pages_sem_o_paginador_levanta():
 
 def test_achar_datatable_id_from_results_sample():
     """The pagination id is read from the rendered page, never hardcoded."""
-    dtid = _achar_datatable_id(_sample("step_02_search.html"), "dataTablePesquisa")
+    dtid = _achar_datatable_id(_sample("step_02_search.html"), _ACORDAOS)
     assert dtid is not None
     assert dtid.startswith("formPesquisa:j_idt")
     assert dtid.endswith(":dataTablePesquisa")
@@ -75,7 +76,7 @@ def test_achar_datatable_id_follows_jsf_drift():
     pagination in prod) is picked up verbatim instead of falling back to a stale
     constant."""
     html = '<div id="formPesquisa:j_idt777:dataTablePesquisa" class="ui-datatable"></div>'
-    assert _achar_datatable_id(html, "dataTablePesquisa") == "formPesquisa:j_idt777:dataTablePesquisa"
+    assert _achar_datatable_id(html, _ACORDAOS) == "formPesquisa:j_idt777:dataTablePesquisa"
 
 
 def test_achar_datatable_id_pins_base_table_not_second_or_tbody():
@@ -86,7 +87,7 @@ def test_achar_datatable_id_pins_base_table_not_second_or_tbody():
         '<tbody id="formPesquisa:j_idt158:dataTablePesquisa_data"></tbody>'
         '<div id="formPesquisa:j_idt158:dataTablePesquisa"></div>'
     )
-    assert _achar_datatable_id(html, "dataTablePesquisa") == "formPesquisa:j_idt158:dataTablePesquisa"
+    assert _achar_datatable_id(html, _ACORDAOS) == "formPesquisa:j_idt158:dataTablePesquisa"
 
 
 def test_achar_datatable_id_falls_back_when_no_id_attribute():
@@ -97,7 +98,7 @@ def test_achar_datatable_id_falls_back_when_no_id_attribute():
         '<script>PrimeFaces.cw("DataTable","w",'
         '{id:"formPesquisa:j_idt300:dataTablePesquisa"});</script>'
     )
-    assert _achar_datatable_id(html, "dataTablePesquisa") == "formPesquisa:j_idt300:dataTablePesquisa"
+    assert _achar_datatable_id(html, _ACORDAOS) == "formPesquisa:j_idt300:dataTablePesquisa"
 
 
 def test_achar_datatable_id_falls_back_for_non_jidt_segment():
@@ -105,11 +106,11 @@ def test_achar_datatable_id_falls_back_for_non_jidt_segment():
     (ex.: id nomeado ``resultTable``). Os dois primeiros seletores (presos a
     ``j_idt\d+``) nao casam e o seletor generico ``[\w-]+`` resolve."""
     html = '<div id="formPesquisa:resultTable:dataTablePesquisa"></div>'
-    assert _achar_datatable_id(html, "dataTablePesquisa") == "formPesquisa:resultTable:dataTablePesquisa"
+    assert _achar_datatable_id(html, _ACORDAOS) == "formPesquisa:resultTable:dataTablePesquisa"
 
 
 def test_achar_datatable_id_none_when_absent():
-    assert _achar_datatable_id("<html><body>no datatable here</body></html>", "dataTablePesquisa") is None
+    assert _achar_datatable_id("<html><body>no datatable here</body></html>", _ACORDAOS) is None
 
 
 class _FakeResp:
@@ -128,7 +129,7 @@ def test_paginate_payload_replicates_browser():
     Rede de segurança offline análoga aos testes de ``_achar_datatable_id``.
     """
     html = _sample("step_02_search.html")
-    dtid = _achar_datatable_id(html, "dataTablePesquisa")
+    dtid = _achar_datatable_id(html, _ACORDAOS)
     assert dtid is not None
     captured: dict = {}
 
@@ -163,9 +164,6 @@ def test_paginate_payload_replicates_browser():
     assert headers["X-Requested-With"] == "XMLHttpRequest"
 
 
-_MONOCRATICAS = "dataTablePesquisa2"
-
-
 @pytest.mark.parametrize(
     ("sample", "n_acordaos", "n_monocraticas"),
     [("step_02_search.html", 1383, 330), ("no_results.html", 1, 1)],
@@ -174,7 +172,7 @@ def test_datatables_with_pages_reads_each_paginator(sample, n_acordaos, n_monocr
     """Cada tabela de resultados tem paginador próprio (#319)."""
     html = _sample(sample)
     assert _datatables_with_pages(html, _soup(html)) == [
-        (_achar_datatable_id(html, "dataTablePesquisa"), n_acordaos),
+        (_achar_datatable_id(html, _ACORDAOS), n_acordaos),
         (_achar_datatable_id(html, _MONOCRATICAS), n_monocraticas),
     ]
 
@@ -213,7 +211,7 @@ def test_datatables_with_pages_le_o_paginador_no_div_de_outro_id():
         '<div id="formPesquisa:j_idt155:dataTablePesquisa" class="ui-datatable ui-widget">',
         '<div id="formPesquisa:tabela:dataTablePesquisa" class="ui-datatable ui-widget">',
     )
-    assert _achar_datatable_id(html, "dataTablePesquisa") == "formPesquisa:j_idt155:dataTablePesquisa"
+    assert _achar_datatable_id(html, _ACORDAOS) == "formPesquisa:j_idt155:dataTablePesquisa"
     assert _datatables_with_pages(html, _soup(html)) == [
         ("formPesquisa:tabela:dataTablePesquisa", 65),
         ("formPesquisa:j_idt155:dataTablePesquisa2", 41),

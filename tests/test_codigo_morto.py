@@ -5,10 +5,7 @@ pública deles que nenhum código do pacote referencia é código morto.
 
 Uso é qualquer nome (``ast.Name``) ou atributo (``ast.Attribute``) em
 ``src/juscraper`` fora da própria definição; import e reexportação não contam
-sozinhos, e uso só em testes ou citação na documentação também não: o
-``run_chunked_search`` passou por este teste sem chamador, só porque
-``docs/api-conventions.md`` o citava. O nome que fica só durante o prazo de
-uma deprecação entra como exceção nomeada aqui, com a versão da remoção.
+sozinhos, e uso só em testes ou citação na documentação também não.
 
 Limite conhecido: o teste confere a presença do nome, não de quem o chama. Um
 nome homônimo em outro módulo (o atributo ``x.nome`` de outra classe) conta

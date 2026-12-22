@@ -11,7 +11,6 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import DesafioF5Error
-from juscraper.courts.trf6 import download as trf6_download
 from juscraper.courts.trf6.download import fetch_form, solve_captcha
 from tests._txtcaptcha_falso import TxtcaptchaFalso
 from tests.trf6._mock import GET_URL, busca, form
@@ -56,11 +55,6 @@ def test_desafio_f5_guarda_tribunal_url_e_bot_manager() -> None:
 
     assert (erro.value.tribunal, erro.value.url, erro.value.bot_manager) == ("TRF6", URL_DO_FORMULARIO, "F5")
     assert "user agents de navegador" in str(erro.value)
-
-
-def test_desafio_f5_nao_se_importa_mais_do_trf6() -> None:
-    """O alias deprecado na 0.7.0 saiu: a classe se importa de ``juscraper.core.exceptions``."""
-    assert not hasattr(trf6_download, "DesafioF5Error")
 
 
 def test_solve_captcha_decodifica_o_base64_e_le_com_o_prefixo_do_trf6(txtcaptcha_falso: TxtcaptchaFalso) -> None:

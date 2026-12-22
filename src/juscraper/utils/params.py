@@ -475,7 +475,7 @@ def iter_date_windows(
         cursor = seguinte
 
 
-def recusar_paginas_na_divisao(paginas: object, *, max_dias: int = 366, max_anos: int | None = None) -> None:
+def recusar_paginas_na_divisao(paginas: object, *, max_anos: int) -> None:
     """Levanta ``ValueError`` para ``paginas`` na busca dividida em janelas: por janela ou no total, seria ambíguo.
 
     Raises:
@@ -484,7 +484,7 @@ def recusar_paginas_na_divisao(paginas: object, *, max_dias: int = 366, max_anos
     if paginas is not None:
         raise ValueError(
             "auto_chunk=True não pode ser combinado com 'paginas' quando o "
-            f"intervalo excede o limite do tribunal ({f'{max_anos} ano(s)' if max_anos else f'>{max_dias} dias'}). "
+            f"intervalo excede o limite do tribunal ({max_anos} ano(s)). "
             "Reduza a janela."
         )
 
