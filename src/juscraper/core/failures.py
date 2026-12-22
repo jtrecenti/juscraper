@@ -584,7 +584,7 @@ def consultar_em_lote(
         if retomada is not None and tabela_do_item is not None:
             tabela = tabela_do_item(cnj, consulta)
             motivo = consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
-            retomada.gravar(posicao, tabela, None, motivo=_motivo_do_item(tabela, motivo))
+            retomada.gravar_falha(posicao, tabela, _motivo_do_item(tabela, motivo))
         if parar:
             _completar_lote(consultas, pendentes, lote, retomada)
             break

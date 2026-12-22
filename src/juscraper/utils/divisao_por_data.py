@@ -57,6 +57,7 @@ from juscraper.utils.pagination import (
 )
 from juscraper.utils.pagination.chaves import chave_da_janela, chaves_canonicas, chaves_das_listas
 from juscraper.utils.pagination.laco import coleta_completa
+from juscraper.utils.pagination.retomada import ExtrasDaUnidade
 from juscraper.utils.params import IntervaloDeDatas
 
 if TYPE_CHECKING:
@@ -867,7 +868,7 @@ class _Coleta(Generic[_Pagina]):
         if self.retomada is None:
             self.baixadas.append(conteudo)
         else:
-            self.retomada.gravar(pagina, busca.parse([conteudo]), lidos, janela=parte)
+            self.retomada.gravar(pagina, busca.parse([conteudo]), lidos, extras=ExtrasDaUnidade(janela=parte))
 
 
 @dataclass(frozen=True)
