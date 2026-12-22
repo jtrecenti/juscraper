@@ -744,21 +744,29 @@ tjpa.cjsg("furto E roubo")
 tjrn.cjsg("dano moral", relator="NOME DO RELATOR")
 ```
 
-### TJSP `cpopg`/`cposg`: `method="api"` removido
+### TJSP `cpopg`/`cposg`: `method` removido
 
 A consulta por `api.tjsp.jus.br` parou de devolver processos (ela responde
 `[]` mesmo para processos que existem). Por isso, `method="api"` saiu sem
-ciclo de deprecação. Passá-lo levanta `ValueError` antes de qualquer
-pedido. Use `method="html"`, o padrão: as páginas HTML trazem os mesmos
-dados e mais.
+ciclo de deprecação na 0.6.0, e depois da 0.7.0 saiu o próprio `method`, que
+só aceitava `"html"`, junto com `set_method()`. Passar `method`, com qualquer
+valor, levanta `TypeError` de argumento desconhecido antes de qualquer
+pedido. Basta tirá-lo da chamada: as páginas HTML, as únicas consultadas,
+trazem os mesmos dados e mais. No `cpopg_download` e no `cposg_download`,
+`diretorio` vai só por nome.
 
 ```python
 # Antes
 tjsp.cpopg("1000149-71.2024.8.26.0346", method="api")
+tjsp.cposg_download("1000149-71.2024.8.26.0346", "html", "pasta")
 
 # Depois
 tjsp.cpopg("1000149-71.2024.8.26.0346")
+tjsp.cposg_download("1000149-71.2024.8.26.0346", diretorio="pasta")
 ```
+
+A pasta de `retomada` gravada pela 0.7.0, quando a chamada ainda tinha
+`method`, continua retomando.
 
 `cpopg_parse` e `cposg_parse` não leem mais os arquivos `.json` que o
 download pela API gravava.

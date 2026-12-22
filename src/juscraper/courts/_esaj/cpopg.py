@@ -22,8 +22,9 @@ from __future__ import annotations
 import errno
 import functools
 import shutil
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any, ClassVar, Literal
 
 import pandas as pd
@@ -107,14 +108,10 @@ def _pdf_no_destino(arquivo: str, documento: str, origem: str, destino: str | Pa
 
 
 class EsajCpopgScraper(EsajSearchScraper):
-    """Base eSAJ com o ``cpopg``: processos de primeiro grau pelo número CNJ.
+    """Base eSAJ com o ``cpopg``: processos de primeiro grau pelo número CNJ."""
 
-    ``INPUT_CPOPG`` é o schema de :meth:`cpopg`; o TJSP o troca pelo dele,
-    com ``method``, e sobrescreve :meth:`cpopg` e :meth:`cpopg_download`
-    para recebê-lo.
-    """
-
-    INPUT_CPOPG: ClassVar[type[InputCPOPGEsaj]] = InputCPOPGEsaj
+    #: Campos fixos a mais na identidade da busca das pastas de ``retomada`` (:meth:`_na_retomada`).
+    IDENTIDADE_DA_RETOMADA: ClassVar[Mapping[str, Any]] = MappingProxyType({})
 
     def _rotulo(self, metodo: str) -> str:
         """``"<Classe>.<metodo>"``, o começo dos avisos de falha."""
@@ -214,7 +211,7 @@ class EsajCpopgScraper(EsajSearchScraper):
             >>> tabelas = tjac.cpopg("0000000-00.0000.8.01.0001")
             >>> partes = tabelas["partes"]
         """
-        return self._cpopg(self.INPUT_CPOPG.model_validate({
+        return self._cpopg(InputCPOPGEsaj.model_validate({
             "id_cnj": id_cnj, "baixar_movimentacoes": baixar_movimentacoes,
             "download_pecas": download_pecas, "diretorio": diretorio, "retomada": retomada,
         }))
@@ -337,8 +334,10 @@ class EsajCpopgScraper(EsajSearchScraper):
         arquivos ainda em ``raiz`` (o erro inesperado do parse de um processo)
         mantém a pasta e a cita numa nota, como sem ``retomada``
         (:func:`~juscraper.courts._esaj.download.pasta_da_chamada`). Serve
-        também ao ``cposg`` do TJSP.
+        também ao ``cposg`` do TJSP. A ``identidade`` soma-se à
+        :attr:`IDENTIDADE_DA_RETOMADA` do tribunal.
         """
+        identidade = {**self.IDENTIDADE_DA_RETOMADA, **(identidade or {})}
         with pasta_da_chamada(base, f"{metodo}_composto") as raiz:
             pasta = str(baixar_com_retomada(
                 inp, tribunal=self.TRIBUNAL_NAME, metodo=metodo,

@@ -11,6 +11,7 @@ temporária, lido nas tabelas ``basicos``, ``partes``, ``movimentacoes``,
 from __future__ import annotations
 
 import contextlib
+import json
 import sqlite3
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from juscraper.core.failures import notas_do_erro
 from juscraper.courts._esaj import cpopg_parse
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import retomada
+from juscraper.utils.pagination._identidade import impressao_dos_itens
 from tests._esaj._cpopg import TABELAS
 from tests._helpers import PDF_FALSO, chamadas_para, params_enviados
 from tests.tjsp._cpopg_contract import (
@@ -69,6 +71,37 @@ def test_sem_movimentacoes_e_outra_busca_recusada_antes_de_pedir(tjsp, tmp_path)
     with pytest.raises(PastaRecusadaError, match="baixar_movimentacoes"):
         tjsp.cpopg(IDS, retomada=pasta, baixar_movimentacoes=False)
     assert not responses.calls
+
+
+#: A busca que a 0.7.0 gravava na pasta de ``cpopg(["123"], retomada=...)`` e de ``cposg``, com ``method``.
+BUSCA_DA_0_7_0: dict[str, dict[str, object]] = {
+    "cpopg": {
+        "id_cnj": impressao_dos_itens(["123"]), "baixar_movimentacoes": True, "download_pecas": False,
+        "diretorio": None, "paginas": None, "method": "html",
+    },
+    "cposg": {"id_cnj": impressao_dos_itens(["123"]), "paginas": None, "method": "html"},
+}
+
+
+@pytest.mark.parametrize("metodo", ["cpopg", "cposg"])
+def test_pasta_gravada_com_method_pela_0_7_0_continua_retomando(tjsp, tmp_path, metodo):
+    """``method`` saiu da API, mas continua na identidade: a pasta da 0.7.0 retoma, e a busca sem ele é outra."""
+    pasta = tmp_path / metodo
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        getattr(tjsp, metodo)(["123"], retomada=pasta)
+
+    def gravar_busca(busca: dict[str, object]) -> None:
+        identidade = {"tribunal": "TJSP", "metodo": metodo, "busca": busca}
+        with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con, con:
+            con.execute("UPDATE meta SET valor = ? WHERE chave = 'identidade'", (json.dumps(identidade),))
+
+    gravar_busca(BUSCA_DA_0_7_0[metodo])
+    with pytest.warns(UserWarning, match="entrada_invalida"):
+        getattr(tjsp, metodo)(["123"], retomada=pasta)
+
+    gravar_busca({chave: valor for chave, valor in BUSCA_DA_0_7_0[metodo].items() if chave != "method"})
+    with pytest.raises(PastaRecusadaError, match="parâmetros que diferem: method"):
+        getattr(tjsp, metodo)(["123"], retomada=pasta)
 
 
 @responses.activate

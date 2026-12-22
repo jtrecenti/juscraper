@@ -11,7 +11,7 @@ CNJ = "1000149-71.2024.8.26.0346"
 
 def test_cpopg_um_processo(tjsp: TJSPScraper):
     """O processo sai em ``basicos``, e cada tabela é um DataFrame."""
-    results = tjsp.cpopg(CNJ, method="html")
+    results = tjsp.cpopg(CNJ)
 
     assert {"basicos", "partes", "movimentacoes", "peticoes_diversas"} <= set(results)
     assert all(isinstance(tabela, pd.DataFrame) for tabela in results.values())

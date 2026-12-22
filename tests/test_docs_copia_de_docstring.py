@@ -1,10 +1,11 @@
 """Gate da docstring copiada entre a classe da família e a do tribunal.
 
-``TJSPScraper.cpopg`` e ``cpopg_download`` sobrescrevem os de ``EsajCpopgScraper`` só para receber o
-parâmetro público ``method``, e a referência do TJSP precisa da docstring inteira (a página da família
-não está na referência, então uma remissão deixaria o leitor sem a descrição dos parâmetros e do
-retorno). Copiar é a saída; o que este gate impede é a cópia divergir sem ninguém ver: quando a família
-muda uma entrada de ``Args:``, o retorno ou a descrição, o teste reprova até a cópia acompanhar.
+A sobrescrita que só acrescenta um parâmetro ao método da família precisa da docstring inteira na
+referência do tribunal (a página da família não está na referência, então uma remissão deixaria o
+leitor sem a descrição dos parâmetros e do retorno). Copiar é a saída; o que este gate impede é a cópia
+divergir sem ninguém ver: quando a família muda uma entrada de ``Args:``, o retorno ou a descrição, o
+teste reprova até a cópia acompanhar. Hoje não há cópia: a última, o ``cpopg`` do TJSP com ``method``,
+saiu com o parâmetro.
 
 Toda sobrescrita de método publicado cuja docstring seja quase a da base (``LIMIAR`` de semelhança, linha
 a linha) precisa estar em ``COPIAS``, com o que ela acrescenta. Cópia nova, ou entrada que deixou de ser
@@ -23,8 +24,8 @@ import pytest
 from tests._api_publicada import pacote
 from tests._helpers import classes_publicadas, modulos
 
-#: Semelhança, de 0 a 1, a partir da qual a docstring da sobrescrita conta como cópia da base. Hoje as cópias
-#: reais passam de 0,9 e a sobrescrita mais parecida que não é cópia (``cjsg_download`` do TJSP) fica em 0,62.
+#: Semelhança, de 0 a 1, a partir da qual a docstring da sobrescrita conta como cópia da base. As cópias que
+#: houve passavam de 0,9, e a sobrescrita mais parecida que não é cópia (``cjsg_download`` do TJSP) fica em 0,62.
 LIMIAR = 0.8
 #: Linhas mínimas, para a docstring de uma linha igual à da base não contar como cópia.
 LINHAS_MINIMAS = 10
@@ -39,10 +40,7 @@ class Acrescimo(NamedTuple):
 
 #: ``(classe, método)`` da cópia -> o que ela acrescenta à docstring da base. O ``Examples:`` nunca é comparado:
 #: cada tribunal escreve o dele.
-COPIAS = {
-    ("TJSPScraper", "cpopg"): Acrescimo(parametros=("method",), excecoes=("pydantic.ValidationError",)),
-    ("TJSPScraper", "cpopg_download"): Acrescimo(parametros=("method",), excecoes=("pydantic.ValidationError",)),
-}
+COPIAS: dict[tuple[str, str], Acrescimo] = {}
 
 
 @cache
