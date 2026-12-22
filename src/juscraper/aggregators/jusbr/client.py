@@ -19,14 +19,14 @@ from ...core.failures import (
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
     avisar_falhas,
+    capturar_falha_do_item,
     falhas_de_documentos,
     falhas_de_processos,
     motivo_de_varios_pedidos,
-    motivo_do_item,
     rotulo_do_documento,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
-from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
+from ...core.lote import Chamada, ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text
 from ...utils.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
 from ...utils.params import raise_on_extra_kwargs
@@ -280,13 +280,11 @@ def _tentar(buscar: Callable[[], Any], descricao: str, falhas: list[str]) -> tup
     O motivo entra em ``falhas`` com ``descricao``. O destino da falha é o de
     ``destino_da_falha`` (``juscraper.core.failures``).
     """
-    try:
+    with capturar_falha_do_item() as falha:
         return buscar(), None
-    except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
-        motivo = motivo_do_item(exc)
-        logger.warning("Falha em %s: %s", descricao, motivo)
-        falhas.append(f"{descricao}: {motivo}")
-        return None, motivo
+    logger.warning("Falha em %s: %s", descricao, falha.motivo)
+    falhas.append(f"{descricao}: {falha.motivo}")
+    return None, falha.motivo
 
 
 def _linha_de_falha(cnj: object, motivo: str | None) -> dict[str, Any]:
@@ -503,17 +501,18 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         try:
             df = coletar_linhas_por_item(
                 inp.id_cnj,
-                lambda cnj: LinhasDoItem.das_linhas(self._consultar_cnj(cnj, falhas)),
-                _tabela_cpopg,
-                sleep_time=0,  # o intervalo é por CNJ, em _consultar_cnj
-                sem_consulta=_cnj_sem_pedido,
+                ColetaPorItem(
+                    lambda cnj: LinhasDoItem.das_linhas(self._consultar_cnj(cnj, falhas)),
+                    _tabela_cpopg,
+                    _cnj_sem_pedido,
+                    sleep_time=0,  # o intervalo é por CNJ, em _consultar_cnj
+                    chamada=Chamada("JusBR", "cpopg"),
+                    ordenar=_tabela_cpopg,
+                    valido=numero_de_processo_valido,
+                    # O CNJ sem pedido entra no aviso sem a pasta e na nota do 401, como a pasta o escreve.
+                    anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
+                ),
                 inp=inp,
-                tribunal="JusBR",
-                metodo="cpopg",
-                ordenar=_tabela_cpopg,
-                valido=numero_de_processo_valido,
-                # O CNJ sem pedido entra no aviso sem a pasta e na nota do 401, como a pasta o escreve.
-                anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_CPOPG)
@@ -775,18 +774,17 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         try:
             df = coletar_linhas_por_item(
                 [list(grupo) for _, grupo in groupby(base_df.iterrows(), key=lambda par: _processo_da_linha(par[1]))],
-                baixar,
-                _build_documents_dataframe,
-                sleep_time=0,  # o intervalo é por documento, em _process_single_document
-                sem_consulta=lambda grupo, motivo: _documentos_sem_pedido(
-                    grupo, motivo, max_docs_per_process, baixados
+                ColetaPorItem(
+                    baixar,
+                    _build_documents_dataframe,
+                    lambda grupo, motivo: _documentos_sem_pedido(grupo, motivo, max_docs_per_process, baixados),
+                    sleep_time=0,  # o intervalo é por documento, em _process_single_document
+                    chamada=Chamada("JusBR", "download_documents"),
+                    identidade={"processos": impressao_das_linhas(base_df, ("processo", "numeroProcesso"))},
+                    ordenar=_build_documents_dataframe,
+                    anotar=lambda linhas: falhas.extend(_falhas_do_download(linhas)),
                 ),
                 inp=inp,
-                tribunal="JusBR",
-                metodo="download_documents",
-                identidade={"processos": impressao_das_linhas(base_df, ("processo", "numeroProcesso"))},
-                ordenar=_build_documents_dataframe,
-                anotar=lambda linhas: falhas.extend(_falhas_do_download(linhas)),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_DOCUMENTOS)

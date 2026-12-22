@@ -15,7 +15,7 @@ from juscraper.core.base import rotulo_do_metodo_chamado
 from juscraper.core.download import baixar_pdf
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from juscraper.core.lote import Chamada, DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, impressao_dos_itens, tabela_da_retomada
 from juscraper.utils.params import (
     DATE_CANONICAL,
@@ -329,9 +329,8 @@ class STMScraper(HTTPScraper):
             inp.cjsg,
             lambda linha: self.baixar_inteiro_teor(linha.url_inteiro_teor, inp.diretorio),
             _LOTE_INTEIRO_TEOR,
-            "STMScraper.baixar_inteiros_teores",
+            Chamada("STM", "STMScraper.baixar_inteiros_teores"),
             inp=inp,
-            tribunal="STM",
         )
 
     def baixar_modais(

@@ -219,19 +219,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
         :func:`~juscraper.courts._esaj.janelas.dividir_em_janelas` e
         :func:`~juscraper.courts._esaj.janelas.somar_contagens_por_janela`.
         """
-        r0 = fetch_cjpg_first_page(
-            pesquisa=inp.pesquisa,
-            session=self.session,
-            u_base=self.BASE_URL,
-            classe=inp.classe,
-            assunto=inp.assunto,
-            vara=inp.vara,
-            relator=inp.relator,
-            id_processo=inp.id_processo,
-            data_inicio=inp.data_julgamento_inicio,
-            data_fim=inp.data_julgamento_fim,
-            tentativas_no_zero=inp.tentativas_no_zero,
-        )
+        r0 = fetch_cjpg_first_page(self, inp)
         return cjpg_n_results(r0.content, tribunal=self.tribunal_name)
 
     def cjpg_download(
@@ -283,25 +271,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
     def _cjpg_baixar(self, inp: InputCJPGEsaj, retomada: Retomada | None, diretorio: str | Path | None = None) -> str:
         """O download do cjpg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""
-        return cjpg_download_mod(
-            pesquisa=inp.pesquisa,
-            session=self.session,
-            u_base=self.BASE_URL,
-            download_path=str(diretorio or self.download_path),
-            sleep_time=self.sleep_time,
-            classe=inp.classe,
-            assunto=inp.assunto,
-            vara=inp.vara,
-            relator=inp.relator,
-            id_processo=inp.id_processo,
-            data_inicio=inp.data_julgamento_inicio,
-            data_fim=inp.data_julgamento_fim,
-            paginas=inp.paginas_normalizadas,
-            tribunal=self.tribunal_name,
-            retomada=retomada,
-            max_passadas=inp.max_passadas,
-            tentativas_no_zero=inp.tentativas_no_zero,
-        )
+        return cjpg_download_mod(self, inp, diretorio, retomada)
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.

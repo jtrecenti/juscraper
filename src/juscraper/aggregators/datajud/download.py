@@ -8,6 +8,7 @@ import requests
 
 from ...core.avisos import avisar
 from ...core.failures import e_status
+from ...core.http import requisitar_pelo_raspador
 from ...core.parse_utils import exigir_json
 from ...utils.cnj import clean_cnj
 from ...utils.logging_cfg import redact_headers
@@ -224,7 +225,7 @@ def call_datajud_api(*, scraper: DatajudScraper, alias: str, query_payload: dict
             )
 
     def _do_post() -> dict[str, Any]:
-        response = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)  # pylint: disable=protected-access
+        response = requisitar_pelo_raspador(scraper)(
             "POST", api_url, perfil="busca", json=query_payload, headers=headers, on_response=_registrar,
         )
         # O corpo não é relido; as tentativas por status do perfil e o fallback de 504 ficam no log.

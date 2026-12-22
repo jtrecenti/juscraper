@@ -17,7 +17,7 @@ from urllib.parse import urlencode
 import pandas as pd
 
 from ...core.download import baixar_pdf
-from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from ...core.lote import Chamada, DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from .acordao import codigo_da_linha, so_do_esaj
 from .base import EsajSearchScraper
 from .pasta import pdf_pela_pasta
@@ -178,7 +178,6 @@ class EsajSentencaScraper(EsajSearchScraper):
                 self.FONTES_FORA_DO_ESAJ,
             ),
             _LOTE_SENTENCA,
-            f"{type(self).__name__}.baixar_sentencas",
+            Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_sentencas"),
             inp=inp,
-            tribunal=self.tribunal_name,
         )

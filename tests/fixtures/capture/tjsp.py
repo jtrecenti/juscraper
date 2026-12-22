@@ -49,6 +49,7 @@ from juscraper.courts.tjsp.eproc.busca import (
     ORIGEM_SEGUNDO_GRAU,
     TIPO_ACORDAO,
     BuscaNoEproc,
+    Periodo,
     corpo_da_busca,
 )
 from juscraper.courts.tjsp.eproc.busca import URL as EPROC_URL
@@ -298,9 +299,9 @@ def capture_cpopg_html(cnj: str) -> None:
     session = build_session(headers=TJSP_CHROME_HEADERS)
 
     # search
-    num, dv = cnj.split("-")[0], cnj.split("-")[1][:2]
+    num, dv = cnj.split("-", maxsplit=1)[0], cnj.split("-")[1][:2]
     ano = cnj.split(".")[1]
-    orgao = cnj.split(".")[-1]
+    orgao = cnj.rsplit(".", maxsplit=1)[-1]
     params = {
         "conversationId": "",
         "cbPesquisa": "NUMPROC",
@@ -552,9 +553,9 @@ def capture_cposg_html(cnj: str) -> None:
     dump(dest / "open.html", r_open.content)
     logger.info("[tjsp] cposg html open → saved")
 
-    num, dv = cnj.split("-")[0], cnj.split("-")[1][:2]
+    num, dv = cnj.split("-", maxsplit=1)[0], cnj.split("-")[1][:2]
     ano = cnj.split(".")[1]
-    orgao = cnj.split(".")[-1]
+    orgao = cnj.rsplit(".", maxsplit=1)[-1]
     params = {
         "conversationId": "",
         "paginaConsulta": "1",
@@ -932,7 +933,7 @@ def capture_eproc() -> None:
         ),
     }
     for (endpoint, nome), (busca, inicio, fim) in cenarios.items():
-        bruto = pedir(corpo_da_busca(busca, inicio, fim))
+        bruto = pedir(corpo_da_busca(busca, Periodo(inicio, fim)))
         dump(samples_dir_for("tjsp", endpoint) / nome, _encurtar_eproc(bruto))
         logger.info("[tjsp] eproc %s %s salvo", endpoint, nome)
 

@@ -60,7 +60,13 @@ from juscraper.utils.pagination import Retomada
 from juscraper.utils.pagination.conferencia import PaginaEsperada, exigir_pagina
 
 from .download import BASE_URL, baixar_pagina, build_modal_params
-from .lote import MOTIVO_RESPOSTA_VAZIA, SEGUNDA_RODADA_JA_PEDIU, consultar_em_duas_rodadas, id_do_portal_valido
+from .lote import (
+    MOTIVO_RESPOSTA_VAZIA,
+    SEGUNDA_RODADA_JA_PEDIU,
+    LoteEmDuasRodadas,
+    consultar_em_duas_rodadas,
+    id_do_portal_valido,
+)
 from .schemas import TIPOS_MODAL, TipoModal
 
 if TYPE_CHECKING:
@@ -214,13 +220,15 @@ def baixar_modais(
 
     consultas, _ = consultar_em_duas_rodadas(
         pedidos,
-        consultar,
-        lambda _pedido, motivo: ConsultaDeModal(None, motivo),
-        sleep_time=sleep_time,
+        LoteEmDuasRodadas(
+            consultar,
+            lambda _pedido, motivo: ConsultaDeModal(None, motivo),
+            sleep_time=sleep_time,
+            tabela_do_item=lambda pedido, consulta: tabela_de_modais([pedido], [consulta]),
+            descricao="STM modais",
+            valido=lambda pedido: id_do_portal_valido(pedido.id_documento),
+        ),
         retomada=retomada,
-        tabela_do_item=lambda pedido, consulta: tabela_de_modais([pedido], [consulta]),
-        descricao="STM modais",
-        valido=lambda pedido: id_do_portal_valido(pedido.id_documento),
     )
     return consultas
 

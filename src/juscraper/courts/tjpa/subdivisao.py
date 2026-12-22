@@ -33,7 +33,7 @@ from juscraper.utils.busca_com_teto import (
     ListasDaJanela,
     SubdivisaoAnotada,
 )
-from juscraper.utils.facetas import Faceta, conferir_pedaco, escolher_faceta
+from juscraper.utils.facetas import Faceta, PortalDaBusca, conferir_pedaco, escolher_faceta
 
 from .parse import RESPOSTA
 from .schemas import ORIGENS, InputCJSGTJPA
@@ -247,7 +247,7 @@ def _lista(
             return resposta
         resposta = pedir_pagina(filtros, pagina)
         if pagina == 1 and contagem is not None and contagem < teto:
-            conferir_pedaco(repr(nome), contagem, _contagem(resposta), tribunal="TJPA", itens="decisões", teto=teto)
+            conferir_pedaco(repr(nome), contagem, _contagem(resposta), PortalDaBusca("TJPA", "decisões"), teto=teto)
         return resposta
 
     return ListaDoIndice(nome, buscar, pedaco.descrever(inp, marca))

@@ -15,17 +15,17 @@ from tqdm.auto import tqdm
 
 from ...core.exceptions import ColetaParcialError, CredencialRecusadaError, RetryExhaustedError
 from ...core.failures import (
+    capturar_falha_do_item,
     descrever_erro,
     e_token_invalido,
     exemplos_do_aviso,
-    motivo_do_item,
     repetir_resolve,
     status_http,
     texto_do_erro,
 )
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.lote import LinhasDoItem, coletar_linhas_por_item
+from ...core.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from ...core.parse_utils import juntar_tabelas
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import (
@@ -426,12 +426,14 @@ class DatajudScraper(HTTPScraper):
             # que falhou, e o motivo que encerra deixa os seguintes sem pedido.
             return coletar_linhas_por_item(
                 target_aliases,
-                lambda selecao: self._contar_alias(inp, selecao, falhas),
-                lambda linhas: pd.DataFrame(linhas, columns=colunas).astype({"count": "Int64"}),
-                sleep_time=self.sleep_time,
-                sem_consulta=lambda selecao, motivo: [
-                    linha_de_falha(ALIAS_TO_TRIBUNAL.get(selecao[0], ""), selecao[0], motivo, "sem pedido")
-                ],
+                ColetaPorItem(
+                    lambda selecao: self._contar_alias(inp, selecao, falhas),
+                    lambda linhas: pd.DataFrame(linhas, columns=colunas).astype({"count": "Int64"}),
+                    lambda selecao, motivo: [
+                        linha_de_falha(ALIAS_TO_TRIBUNAL.get(selecao[0], ""), selecao[0], motivo, "sem pedido")
+                    ],
+                    sleep_time=self.sleep_time,
+                ),
             )
         except CredencialRecusadaError as exc:
             anotar_chave_recusada(exc, falhas, "contagem(ns) de tribunal", chave_padrao=self._usa_chave_padrao)
@@ -446,13 +448,11 @@ class DatajudScraper(HTTPScraper):
         """
         alias, cnjs = selecao
         tribunal_sigla = ALIAS_TO_TRIBUNAL.get(alias, "")
-        try:
+        with capturar_falha_do_item() as falha:
             api_response = self._buscar(alias, build_contar_processos_payload(inp, numero_processo=cnjs))
             return LinhasDoItem([linha_da_contagem(tribunal_sigla, alias, api_response)], None)
-        except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
-            motivo = motivo_do_item(exc)
-            falhas.append((alias, exc))
-            return LinhasDoItem([linha_de_falha(tribunal_sigla, alias, motivo, exc)], motivo)
+        falhas.append((alias, falha.exc))
+        return LinhasDoItem([linha_de_falha(tribunal_sigla, alias, falha.motivo, falha.exc)], falha.motivo)
 
     def _buscar(self, alias: str, query_payload: dict[str, Any]) -> dict[str, Any]:
         """Busca no alias pelo perfil ``"busca"``; falhas sobem como em :func:`call_datajud_api`."""

@@ -370,6 +370,18 @@ def nova_sessao() -> requests.Session:
     return sessao
 
 
+def requisitar_pelo_raspador(scraper: HTTPScraper) -> Callable[..., requests.Response]:
+    """O ``_request_with_retry`` de ``scraper``, para o módulo do pacote que baixa por um raspador recebido.
+
+    O código dos raspadores chama ``self._request_with_retry``; um ``download.py``
+    que recebe o raspador por argumento passa por aqui, e a exceção ao acesso a
+    membro privado fica neste ponto só. O método é lido a cada chamada, então
+    quem troca ``_request_with_retry`` no raspador (``patch.object``) continua
+    valendo.
+    """
+    return scraper._request_with_retry  # noqa: SLF001 - único acesso (#201)  # pylint: disable=protected-access
+
+
 @dataclass(frozen=True)
 class RequestPolicy:
     """Política de requisição usada por ``HTTPScraper._request_with_retry``.

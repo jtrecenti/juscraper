@@ -11,8 +11,8 @@ from ...core.http import CompressaoNaoSuportadaError, nova_sessao
 from ...core.parse_utils import corpo_json_objeto
 from .credencial import MARGEM_RENOVACAO, CredencialPdpj, ler_exp, vigente
 
-# URL do endpoint de token do SSO, nao uma senha.
-TOKEN_URL = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/token"  # nosec B105  # noqa: S105
+# URL do endpoint do SSO que emite e renova o access token.
+URL_EMISSAO = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/token"
 # Cliente publico do portal de servicos: o Keycloak nao exige segredo na troca.
 CLIENT_ID = "portalexterno-frontend"
 
@@ -59,7 +59,7 @@ def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
     try:
         with nova_sessao() as sessao:
             resposta = sessao.post(
-                TOKEN_URL,
+                URL_EMISSAO,
                 data={"grant_type": "refresh_token", "refresh_token": refresh_token, "client_id": CLIENT_ID},
                 timeout=timeout,
             )

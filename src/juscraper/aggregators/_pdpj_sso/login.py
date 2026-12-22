@@ -37,8 +37,8 @@ logger = logging.getLogger(__name__)
 PORTAL_CONSULTA = "https://portaldeservicos.pdpj.jus.br/consulta"
 _HOST_PORTAL = "portaldeservicos.pdpj.jus.br"
 _SUFIXO_PDPJ = ".pdpj.jus.br"
-# Caminho do endpoint de token do SSO, nao uma senha.
-_CAMINHO_TOKEN = "/protocol/openid-connect/token"  # nosec B105  # noqa: S105
+# Caminho do endpoint do SSO que emite o access token.
+_CAMINHO_EMISSAO = "/protocol/openid-connect/token"
 # Depois de voltar ao portal, a pagina ainda troca o ``code`` pelo token; o
 # reload antes disso interromperia a troca.
 ESPERA_ANTES_DO_RELOAD = 3.0
@@ -174,7 +174,7 @@ def abrir_navegador(
     """
     # Sem ``with``: o processo sobrevive a esta funcao e e encerrado por ``_encerrar``.
     # O executavel vem de ``localizar_navegador`` e a lista vai sem shell.
-    processo = subprocess.Popen(  # nosec B603  # pylint: disable=consider-using-with  # noqa: S603
+    processo = subprocess.Popen(  # nosec B603  # pylint: disable=consider-using-with  # noqa: S603 - lista sem shell, ver acima
         [
             executavel,
             f"--user-data-dir={perfil}",
@@ -227,9 +227,7 @@ def _obter_credencial(timeout: float, navegador: str | None, sessao: _SessaoLogi
         uso="o login pelo gov.br",
         complemento="Ou passe um token já obtido em `auth(token)` ou na variável PDPJ_JWT.",
     )):
-        from playwright.sync_api import Error as ErroPlaywright  # noqa: PLC0415
-        from playwright.sync_api import TimeoutError as TimeoutPlaywright  # noqa: PLC0415
-        from playwright.sync_api import sync_playwright  # noqa: PLC0415
+        from playwright import sync_api as playwright  # noqa: PLC0415 - extra [navegador]
 
     executavel = localizar_navegador(navegador)
     # ``ignore_cleanup_errors``: no Windows, processos filhos do navegador podem
@@ -238,16 +236,16 @@ def _obter_credencial(timeout: float, navegador: str | None, sessao: _SessaoLogi
     with tempfile.TemporaryDirectory(prefix="juscraper-govbr-", ignore_cleanup_errors=True) as diretorio:
         processo, porta = abrir_navegador(executavel, Path(diretorio), sessao)
         try:
-            with sync_playwright() as pw:
+            with playwright.sync_playwright() as pw:
                 browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{porta}")
                 context = browser.contexts[0]
-                captura = _Captura(erros_de_leitura=(ErroPlaywright,))
+                captura = _Captura(erros_de_leitura=(playwright.Error,))
                 context.on("request", captura.ao_requisitar)
                 context.on("response", captura.ao_responder)
                 page = context.pages[0] if context.pages else context.new_page()
                 inicio = time.monotonic()
-                _navegar(page, _timeout_de_navegacao(inicio + timeout, inicio), TimeoutPlaywright)
-                return _esperar_credencial(page, captura, timeout, sessao.cancelar, ErroPlaywright)
+                _navegar(page, _timeout_de_navegacao(inicio + timeout, inicio), playwright.TimeoutError)
+                return _esperar_credencial(page, captura, timeout, sessao.cancelar, playwright.Error)
         finally:
             _encerrar(processo)
 
@@ -284,7 +282,7 @@ class _Captura:
         self.bearer = candidato
 
     def ao_responder(self, response: Response) -> None:
-        if urlparse(response.url).path.endswith(_CAMINHO_TOKEN) and response.request.method == "POST":
+        if urlparse(response.url).path.endswith(_CAMINHO_EMISSAO) and response.request.method == "POST":
             self._respostas_token.append(response)
 
     def processar(self) -> None:

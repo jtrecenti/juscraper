@@ -16,11 +16,12 @@ import functools
 from collections.abc import Callable, Hashable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import TYPE_CHECKING, Generic, TypedDict, TypeVar
+from typing import TYPE_CHECKING, Generic, TypedDict, TypeVar, Unpack
 
 from tqdm import tqdm
 
 from juscraper.core.avisos import avisar
+from juscraper.core.base import conferir_opcoes
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -84,15 +85,21 @@ def leitores_json(resposta: RespostaJson) -> LeitoresJson:
     return LeitoresJson(contar_resultados=resposta.n_resultados, itens=resposta.lista, chave=resposta.chave_de)
 
 
-def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a página que o raspador já abriu
+class OpcoesDaColeta(TypedDict, Generic[_Pagina], total=False):
+    """O que :func:`baixar_com_teto` aceita além da busca, da seleção, do intervalo e do ``auto_chunk``."""
+
+    primeira: _Pagina | None
+    retomada: Retomada | None
+
+
+def baixar_com_teto(
     busca: BuscaComTeto[_Pagina],
     paginas: Paginas | None,
     inicio: str | None,
     fim: str | None,
     *,
     auto_chunk: bool,
-    primeira: _Pagina | None = None,
-    retomada: Retomada | None = None,
+    **opcoes: Unpack[OpcoesDaColeta[_Pagina]],
 ) -> list[_Pagina]:
     """Baixa a busca dividindo-a por data (:func:`baixar_dividindo_por_data`) ou pelo laço de páginas comum.
 
@@ -116,14 +123,19 @@ def baixar_com_teto(  # noqa: PLR0913 - ponto de entrada comum; primeira é a p�
         inicio: A data inicial da busca, em ``AAAA-MM-DD``; ``None`` ou vazia no limite aberto.
         fim: A data final, inclusiva, no mesmo formato.
         auto_chunk: Se a busca com ``paginas=None`` é dividida por data.
-        primeira: Página 1 já baixada por quem abriu a busca (não é pedida de novo).
-        retomada: Pasta da coleta retomável; com ela, o retorno é vazio e as tabelas ficam no banco da pasta. Se a
-            pasta já iniciou divisão, segue dividida sem pedir a página 1; se já está completa no laço comum, volta
-            sem requisição.
+        **opcoes: As de :class:`OpcoesDaColeta`, por palavra-chave:
+
+            - ``primeira``: Página 1 já baixada por quem abriu a busca (não é pedida de novo).
+            - ``retomada``: Pasta da coleta retomável; com ela, o retorno é vazio e as tabelas ficam no banco da
+              pasta. Se a pasta já iniciou divisão, segue dividida sem pedir a página 1; se já está completa no laço
+              comum, volta sem requisição.
 
     Returns:
         As páginas baixadas, na ordem de :func:`baixar_dividindo_por_data` ou na ordem pedida.
     """
+    conferir_opcoes("baixar_com_teto", opcoes, OpcoesDaColeta)
+    primeira = opcoes.get("primeira")
+    retomada = opcoes.get("retomada")
     if retomada is not None and retomada.tem_divisao:
         return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
     if retomada is not None and primeira is None and _laco_ja_completo(retomada, busca, paginas):
@@ -227,6 +239,20 @@ class _Lista(Generic[_Pagina]):
     buscar: Callable[[int], _Pagina]
     chave: str
     contexto: ListaEmCurso
+
+
+@dataclass(frozen=True)
+class _Visita(Generic[_Pagina]):
+    """A lista que ``_Coleta._visitar_lista`` abre: o pedido, a parte da pasta, o rótulo do aviso e o contexto da falha.
+
+    ``aberta`` é a página 1 já lida da lista com o total dela (a lista direta, que a janela já contou).
+    """
+
+    buscar: Callable[[int], _Pagina]
+    parte: str
+    rotulo: str
+    aberta: tuple[_Pagina, int] | None = None
+    contexto: ListaEmCurso | None = None
 
 
 def _listas_do_indice(
@@ -745,7 +771,7 @@ class _Coleta(Generic[_Pagina]):
         if listas is None:
             if gancho is not None and self.retomada is not None:
                 self.retomada.registrar_filhas([None], janela=chave)
-            self._visitar_lista(janela, buscar, chave, "", (primeira, total))
+            self._visitar_lista(janela, _Visita(buscar, chave, "", (primeira, total)))
             return
         self._fora(janela, listas.fora)
         indice = list(_listas_do_indice(self.busca, listas.listas, self.retomada, chave))
@@ -764,34 +790,31 @@ class _Coleta(Generic[_Pagina]):
             self._cortar_lista(janela, completa[0], lista.contexto.nome)
             return
         contexto = lista.contexto if varias else None
-        self._visitar_lista(janela, lista.buscar, parte, lista.contexto.nome, contexto=contexto)
+        self._visitar_lista(janela, _Visita(lista.buscar, parte, lista.contexto.nome, contexto=contexto))
 
-    def _visitar_lista(  # noqa: PLR0913 - a lista, onde ela grava, o rótulo do aviso e o contexto da falha
-        self, janela: IntervaloDeDatas, buscar: Callable[[int], _Pagina], parte: str, rotulo: str,
-        aberta: tuple[_Pagina, int] | None = None, contexto: ListaEmCurso | None = None,
-    ) -> None:
+    def _visitar_lista(self, janela: IntervaloDeDatas, visita: _Visita[_Pagina]) -> None:
         """Abre e conta só a lista do índice. A lista direta já foi contada na janela.
 
-        A lista que passa do alcance vai, com o ``rotulo``, para o aviso do fim antes de baixada.
+        A lista que passa do alcance vai, com o ``rotulo`` da ``visita``, para o aviso do fim antes de baixada.
         """
         antes = len(self.baixadas)
         total = 0
         try:
-            if aberta is None:
-                primeira = self._pedir(buscar, 1)
+            if visita.aberta is None:
+                primeira = self._pedir(visita.buscar, 1)
                 if self.dividiu:
                     _conferir_datas(self.busca, janela, primeira)
-                nome = "de uma lista" if self.retomada is None else f"da lista {parte.rsplit('/', 1)[-1]}"
+                nome = "de uma lista" if self.retomada is None else f"da lista {visita.parte.rsplit('/', 1)[-1]}"
                 onde = f"{nome} da janela de {janela[0]} a {janela[1]}"
                 total = _contar(self.busca, primeira, onde)
-                self._atualizar_total(parte, onde, total)
+                self._atualizar_total(visita.parte, onde, total)
             else:
-                primeira, total = aberta
-            self._cortar_lista(janela, total, rotulo)
-            self._baixar_lista(janela, parte, buscar, primeira, total)
+                primeira, total = visita.aberta
+            self._cortar_lista(janela, total, visita.rotulo)
+            self._baixar_lista(janela, visita.parte, visita.buscar, primeira, total)
         except Exception as exc:
             if not self.dividiu and self.retomada is None:
-                self._levantar_sem_divisao(exc, contexto, len(self.baixadas) - antes, total)
+                self._levantar_sem_divisao(exc, visita.contexto, len(self.baixadas) - antes, total)
             raise
 
     def _levantar_sem_divisao(

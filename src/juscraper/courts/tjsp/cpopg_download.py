@@ -2,18 +2,21 @@
 
 O cpopg é do eSAJ, comum a TJAC, TJAL, TJAM, TJCE e TJSP. Este módulo só
 reexporta os nomes públicos, para quem os importava daqui; as duas funções de
-download saem com ``tribunal="TJSP"``, que a versão da família exige.
+download recebem o raspador do tribunal, que dá a sessão, a raiz do eSAJ e a sigla.
 """
-from functools import partial
-
-from .._esaj import cpopg_download as _esaj
-from .._esaj.cpopg_download import PASTA_DOCUMENTOS, caminho_do_documento, links_da_busca, logger
-
-cpopg_download_html = partial(_esaj.cpopg_download_html, tribunal="TJSP")
-cpopg_download_html_single = partial(_esaj.cpopg_download_html_single, tribunal="TJSP")
+from .._esaj.cpopg_download import (
+    PASTA_DOCUMENTOS,
+    DownloadDoCpopg,
+    caminho_do_documento,
+    cpopg_download_html,
+    cpopg_download_html_single,
+    links_da_busca,
+    logger,
+)
 
 __all__ = [
     "PASTA_DOCUMENTOS",
+    "DownloadDoCpopg",
     "caminho_do_documento",
     "cpopg_download_html",
     "cpopg_download_html_single",

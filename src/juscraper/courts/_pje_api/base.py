@@ -16,6 +16,7 @@ from ...core.base import recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_RESPOSTA_INESPERADA,
+    LoteDeItens,
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
@@ -120,13 +121,15 @@ class PJeAPIScraper(HTTPScraper):
         """
         return consultar_em_lote(
             tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} {endpoint}"),
-            lambda cnj: self._consultar(cnj, app, pecas_dir),
-            lambda _cnj, motivo: _Consulta(None, motivo, [], []),
-            sleep_time=self.sleep_time,
+            LoteDeItens[str, _Consulta](
+                lambda cnj: self._consultar(cnj, app, pecas_dir),
+                lambda _cnj, motivo: _Consulta(None, motivo, [], []),
+                sleep_time=self.sleep_time,
+                tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
+                motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
+                valido=numero_de_processo_valido,
+            ),
             retomada=retomada,
-            tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
-            motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
-            valido=numero_de_processo_valido,
         )
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:

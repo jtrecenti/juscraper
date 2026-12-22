@@ -21,7 +21,7 @@ from .._esaj.cjpg import EsajCjpgScraper
 from .._esaj.cpopg import EsajCpopgScraper
 from .._esaj.download import HEADERS_DO_ESAJ, pasta_da_chamada
 from .._esaj.falhas_processo import (
-    TabelaDoProcesso,
+    NaRetomada,
     avisar_falhas_da_pasta,
     avisar_falhas_de_processo,
     motivos_da_pasta,
@@ -31,7 +31,7 @@ from .._esaj.schemas import InputCJSGEsajBase
 from .cposg_download import cposg_download_html
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
 from .eproc.parse import Endpoint
-from .eproc.raspador import EprocTJSPMixin
+from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
 from .exceptions import QueryTooLongError
 from .forms import build_tjsp_cjsg_body
 from .schemas import (
@@ -313,7 +313,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjsg_parse` lê.
         """
-        return self._baixar_por_fonte(self._busca_cjsg(), pesquisa, paginas, diretorio, kwargs, self._cjsg_download)
+        chamada = ChamadaPublica(pesquisa, paginas, diretorio, kwargs)
+        return self._baixar_por_fonte(self._busca_cjsg(), chamada, self._cjsg_download)
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjsg_download`, ou a pasta de ``retomada``.
@@ -483,7 +484,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
         """
-        return self._baixar_por_fonte(self._busca_cjpg(), pesquisa, paginas, diretorio, kwargs, self._cjpg_download)
+        chamada = ChamadaPublica(pesquisa, paginas, diretorio, kwargs)
+        return self._baixar_por_fonte(self._busca_cjpg(), chamada, self._cjpg_download)
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.
@@ -764,25 +766,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         )
         return falhas
 
-    def _baixar_cposg(
-        self,
-        ids: list,
-        pasta: str,
-        *,
-        retomada: Retomada | None = None,
-        tabela_do_processo: TabelaDoProcesso | None = None,
-    ) -> dict[str, str]:
+    def _baixar_cposg(self, ids: list, pasta: str, *, na_retomada: NaRetomada | None = None) -> dict[str, str]:
         """Download do cposg sem o aviso, que fica com quem chama: ``cposg_download`` ou o parse do ``cposg``."""
-        return cposg_download_html(
-            id_cnj_list=ids,
-            session=self.session,
-            u_base=self.u_base,
-            download_path=pasta,
-            sleep_time=self.sleep_time,
-            retomada=retomada,
-            tabela_do_processo=tabela_do_processo,
-            intervalo=self.intervalo_entre_pedidos,
-        )
+        return cposg_download_html(self, ids, pasta, na_retomada=na_retomada)
 
     def _cposg_na_retomada(self, inp: InputCPOSGTJSP, base: str, motivos: dict[str, str] | None = None) -> str:
         """O lote do cposg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): a linha de cada processo.
@@ -792,7 +778,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """
 
         def baixar(raiz: str, retomada: Retomada | None) -> None:
-            self._baixar_cposg(inp.id_cnj, raiz, retomada=retomada, tabela_do_processo=linhas_do_processo)
+            na_retomada = None if retomada is None else NaRetomada(retomada, linhas_do_processo)
+            self._baixar_cposg(inp.id_cnj, raiz, na_retomada=na_retomada)
             if motivos is not None and retomada is not None:
                 motivos.update(motivos_da_pasta(retomada, inp.id_cnj))
 
