@@ -23,6 +23,11 @@ from tests._esaj.cjsg import add_get as esaj_add_get
 from tests._esaj.cjsg import add_post as esaj_add_post
 from tests._helpers import corpo_da_pagina, load_sample
 from tests.schemas._registro import INPUT_SCHEMAS, resolve
+from tests.stm import test_inteiro_teor_contract as stm_inteiro_teor
+from tests.stm import test_modais_contract as stm_modais
+from tests.stm import test_movimentacoes_contract as stm_movs
+from tests.stm import test_processos_contract as stm_processos
+from tests.stm import test_sessoes_contract as stm_sessoes
 from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
 from tests.tjmg._helpers import add_captcha, add_dwr, add_form
 from tests.tjmg.test_cjsg_auto_chunk_contract import HOJE, TETO
@@ -119,6 +124,44 @@ def _tjpr(_mocker) -> Chamada:
     return lambda pasta: jus.scraper("tjpr", sleep_time=0).cjsg("dano moral", paginas=range(1, 3), retomada=pasta)
 
 
+def _stm_listar_processos(_mocker) -> Chamada:
+    stm_processos._add_aer(1)  # noqa: SLF001 - o portal de mentira do contrato do STM
+    stm_processos._add_aer(2)  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).listar_processos(**stm_processos.AER_FISICO, retomada=pasta)
+
+
+def _stm_listar_sessoes(_mocker) -> Chamada:
+    stm_sessoes._add_sessoes(1, stm_sessoes._json("sessoes/todas_pagina_01.json"))  # noqa: SLF001
+    stm_sessoes._add_sessoes(4, stm_sessoes._json("sessoes/todas_pagina_04.json"))  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).listar_sessoes(paginas=[1, 4], retomada=pasta)
+
+
+def _stm_pautas(_mocker) -> Chamada:
+    stm_sessoes._add_pauta(stm_sessoes.SESSAO_GRANDE, 0, stm_sessoes._json("pautas/pauta_38_processos.json"))  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).pautas([stm_sessoes.SESSAO_GRANDE], retomada=pasta)
+
+
+def _stm_movimentacoes(_mocker) -> Chamada:
+    stm_movs._add(stm_movs.COM_DOCUMENTO, "com_documento.html")  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).movimentacoes([stm_movs.COM_DOCUMENTO], retomada=pasta)
+
+
+def _stm_baixar_modais(_mocker) -> Chamada:
+    stm_modais._modal(stm_modais.ID, "notas", "notas.html")  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).baixar_modais(
+        [stm_modais.ID], tipos=["notas"], retomada=pasta
+    )
+
+
+def _stm_baixar_inteiros_teores(_mocker) -> Chamada:
+    stm_inteiro_teor._pdf(stm_inteiro_teor.URL_EPROC)  # noqa: SLF001
+    cjsg = stm_inteiro_teor._cjsg(stm_inteiro_teor.URL_EPROC)  # noqa: SLF001
+    # O destino fica fora da pasta: o PDF já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
+    return lambda pasta: jus.scraper("stm", sleep_time=0).baixar_inteiros_teores(
+        cjsg, pasta.parent / "destino", retomada=pasta
+    )
+
+
 CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf3", "cjsg"): _trf3,
     ("tjrr", "cjsg"): _tjrr,
@@ -128,6 +171,12 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     **{(sigla, "cjsg"): _esaj_cjsg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
     ("tjpr", "cjsg"): _tjpr,
     ("tjes", "cjpg"): _tjes_cjpg,
+    ("stm", "listar_processos"): _stm_listar_processos,
+    ("stm", "listar_sessoes"): _stm_listar_sessoes,
+    ("stm", "pautas"): _stm_pautas,
+    ("stm", "movimentacoes"): _stm_movimentacoes,
+    ("stm", "baixar_modais"): _stm_baixar_modais,
+    ("stm", "baixar_inteiros_teores"): _stm_baixar_inteiros_teores,
 }
 
 _LOTE = "test_retomada_contract.py::test_lote_interrompido_retoma_so_o_que_falta_e_da_o_mesmo_resultado"
@@ -165,7 +214,6 @@ _ITENS = (
 )
 _ESAJ_ITENS = "download do eSAJ por item (cpopg, acórdão, sentença) sem portal simulado de pasta completa"
 _CJSG_SEM_MOCK = "cjsg/cjpg paginado sem portal simulado reaproveitável de duas páginas"
-_STM = "método do STM sem portal simulado de pasta completa (a pasta completa do cjsg está em COBERTOS)"
 
 SEM_CENARIO: dict[tuple[str, str], str] = {
     **dict.fromkeys(
@@ -182,11 +230,6 @@ SEM_CENARIO: dict[tuple[str, str], str] = {
         [("tjms", "cjpg"), ("tjsp", "cjpg"), ("tjmt", "cjsg"),
          ("tjto", "cjsg"), ("tjto", "cjpg")],
         _CJSG_SEM_MOCK,
-    ),
-    **dict.fromkeys(
-        [("stm", "baixar_inteiros_teores"), ("stm", "baixar_modais"), ("stm", "listar_processos"),
-         ("stm", "listar_sessoes"), ("stm", "movimentacoes"), ("stm", "pautas")],
-        _STM,
     ),
     **dict.fromkeys(
         [("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg"), ("trf5", "cpopg"), ("tjpe", "cpopg"),
