@@ -1,11 +1,12 @@
 """Download da Consulta de Processos de Primeiro Grau (CPOPG) do eSAJ.
 
 Serve ao ``cpopg`` de :class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`
-(TJAC, TJAL, TJAM, TJCE e TJSP): a busca pelo CNJ, o ``show.do`` de cada
+(TJAC, TJAL, TJAM, TJCE, TJMS e TJSP): a busca pelo CNJ, o ``show.do`` de cada
 processo listado, as movimentações por AJAX e, com ``download_pecas``, os PDFs
-dos documentos públicos. O fluxo é o mesmo nos cinco tribunais (sondagem de
-10/12/2026, sem login); o tribunal só muda a raiz do eSAJ e o nome nas
-mensagens de erro.
+dos documentos públicos. O fluxo é o mesmo nos seis tribunais (sondagem de
+10/12/2026, sem login, e de 22/12/2026 no TJMS); o tribunal muda a raiz do
+eSAJ, o nome nas mensagens de erro, a pasta da consulta (``cpopg5`` no TJMS)
+e, quando a busca pede captcha, os parâmetros a mais dela.
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property, partial
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, Protocol
 from urllib.parse import urljoin
 
 import lxml.html
@@ -67,7 +68,7 @@ class _ProcessoNaoEncontradoError(LookupError):
 # carregarMovimentacoesAjax.do, cinco linhas por página, e segue o cursor de
 # cada página até a última. O fragmento só sai com a sessão que abriu o
 # processo: sem ela, o eSAJ devolve a div mensagemErroMovimentacoes.
-_ROTA_MOVIMENTACOES = "cpopg/carregarMovimentacoesAjax.do"
+_ROTA_MOVIMENTACOES = "carregarMovimentacoesAjax.do"
 _PRIMEIRA_PAGINA = re.compile(r"""id=["']tabelaPrimeiraPaginaMovimentacoes["']""")
 _CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoes">\s*</div>')
 # A página do processo que pede a senha (segredo de justiça, no TJCE) abre o
@@ -78,6 +79,18 @@ _CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoes">\s*</div>')
 _POPUP_DA_SENHA_ABERTO = re.compile(r"""popupSenha:\s*\{\s*mostrar:\s*'true'\s*==\s*'true'""")
 _DADO_DO_PROCESSO = re.compile(r"""id=["'](?:numeroProcesso|foroProcesso|varaProcesso|assuntoProcesso)["']""")
 _BOTAO_EXIBIR = re.compile(r'<div id="containerExibirMovimentacoes".*?</div>', re.DOTALL)
+
+
+class CaptchaDaBusca(Protocol):
+    """O captcha da busca do cpopg, no tribunal que o pede (o reCAPTCHA do TJMS), durante um lote."""
+
+    def parametros(self) -> dict[str, str]:
+        """Os parâmetros que a próxima busca leva além do CNJ (a resposta do captcha)."""
+        ...
+
+    def conferir(self, resposta: requests.Response, id_limpo: str) -> None:
+        """Levanta quando o portal recusou o captcha da busca de ``id_limpo``."""
+        ...
 
 
 @dataclass
@@ -92,6 +105,12 @@ class _Portal:
     sessao: requests.Session
     url_base: str
     tribunal: str
+    rota: str = "cpopg"
+
+    @property
+    def rota_movimentacoes(self) -> str:
+        """``<rota>/carregarMovimentacoesAjax.do``, relativo à raiz do eSAJ."""
+        return f"{self.rota}/{_ROTA_MOVIMENTACOES}"
 
     @cached_property
     def pagina_do_processo(self) -> PaginaEsperada:
@@ -101,7 +120,7 @@ class _Portal:
     def primeira_pagina_de_movimentacoes(self) -> PaginaEsperada:
         return PaginaEsperada(
             self.tribunal,
-            _ROTA_MOVIMENTACOES,
+            self.rota_movimentacoes,
             _PRIMEIRA_PAGINA.search,
             "a primeira página das movimentações",
             "falta #tabelaPrimeiraPaginaMovimentacoes; gravada, a resposta leria como processo sem movimentações",
@@ -126,6 +145,7 @@ class DownloadDoCpopg:
             para o aviso do lote.
         get_links_callback: Função que extrai os links da busca já parseada;
             ``None`` usa :func:`links_da_busca`.
+        captcha: O captcha da busca, no tribunal que o pede; ``None`` nos demais.
     """
 
     raspador: EsajCpopgScraper
@@ -134,10 +154,12 @@ class DownloadDoCpopg:
     pecas: _PecasPublicas | None = None
     pedem_senha: list[str] = field(default_factory=list)
     get_links_callback: Callable[[HtmlElement], list[str]] | None = None
+    captcha: CaptchaDaBusca | None = None
 
     @cached_property
     def portal(self) -> _Portal:
-        return _Portal(self.raspador.session, self.raspador.BASE_URL, self.raspador.TRIBUNAL_NAME)
+        raspador = self.raspador
+        return _Portal(raspador.session, raspador.BASE_URL, raspador.TRIBUNAL_NAME, raspador.CPOPG_ROTA)
 
 
 class _BuscaLida(NamedTuple):
@@ -228,13 +250,14 @@ class _PecasPublicas:
             self.falhas.pop(chave, None)
 
 
-def cpopg_download_html(
+def cpopg_download_html(  # noqa: PLR0913 - o raspador, a entrada e a pasta, mais as opções do lote por nome
     raspador: EsajCpopgScraper,
     inp: InputCPOPGDownloadEsaj,
     download_path: str,
     *,
     na_retomada: NaRetomada | None = None,
     pasta_pecas: str | Path | None = None,
+    captcha: CaptchaDaBusca | None = None,
 ) -> dict[str, str]:
     """Baixa em HTML os processos da Consulta de Processos de Primeiro Grau (CPOPG) do eSAJ.
 
@@ -255,6 +278,7 @@ def cpopg_download_html(
             ``download_path`` (:class:`_PecasPublicas`). Com ``na_retomada``, a
             peça que falhou por motivo passageiro faz a pasta pedir o processo
             de novo.
+        captcha: O captcha da busca, no tribunal que o pede (:class:`CaptchaDaBusca`).
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -271,7 +295,7 @@ def cpopg_download_html(
         if inp.download_pecas else None
     )
     pedem_senha: list[str] = []
-    lote = DownloadDoCpopg(raspador, download_path, inp.baixar_movimentacoes, pecas, pedem_senha)
+    lote = DownloadDoCpopg(raspador, download_path, inp.baixar_movimentacoes, pecas, pedem_senha, captcha=captcha)
     if na_retomada is not None and pecas is not None:
         na_retomada = na_retomada._replace(motivo_das_pecas=pecas.passageiras.get)
     tribunal = raspador.TRIBUNAL_NAME
@@ -341,7 +365,7 @@ def cpopg_download_html_single(id_cnj: str, lote: DownloadDoCpopg) -> str:
     concluidos: dict[str, str] = {}
 
     def baixar() -> dict[str, str]:
-        busca = _buscar(portal.sessao, portal.url_base, id_clean)
+        busca = _buscar(portal, id_clean, lote.captcha)
         doc = parse_html(busca.text)
         links, codigos_processo = _ler_busca(portal, doc, busca, id_clean, extrair_links)
         return _baixar_documentos(lote, _BuscaLida(busca, doc, links, codigos_processo), path, id_clean, concluidos)
@@ -374,20 +398,26 @@ def links_da_busca(bsoup: HtmlElement) -> list[str]:
     return links
 
 
-def _buscar(sessao: requests.Session, url_base: str, id_limpo: str) -> requests.Response:
-    """A busca do CNJ no ``search.do``; status de erro e bloqueio por consultas simultâneas levantam."""
+def _buscar(portal: _Portal, id_limpo: str, captcha: CaptchaDaBusca | None = None) -> requests.Response:
+    """A busca do CNJ no ``search.do``; status de erro, bloqueio por consultas simultâneas e captcha recusado levantam.
+
+    Com ``captcha``, a busca leva os parâmetros dele, e ele confere a resposta.
+    """
     partes = split_cnj(id_limpo)
-    resposta = sessao.get(f"{url_base}cpopg/search.do", params={
+    resposta = portal.sessao.get(f"{portal.url_base}{portal.rota}/search.do", params={
         'conversationId': '',
         'cbPesquisa': 'NUMPROC',
         'numeroDigitoAnoUnificado': f"{partes['num']}-{partes['dv']}.{partes['ano']}",
         'foroNumeroUnificado': partes['orgao'],
         'dadosConsulta.valorConsultaNuUnificado': format_cnj(id_limpo),
         'dadosConsulta.valorConsulta': '',
-        'dadosConsulta.tipoNuProcesso': 'UNIFICADO'
+        'dadosConsulta.tipoNuProcesso': 'UNIFICADO',
+        **(captcha.parametros() if captcha is not None else {}),
     }, timeout=_TIMEOUT)
     resposta.raise_for_status()
     verificar_bloqueio(resposta.text)
+    if captcha is not None:
+        captcha.conferir(resposta, id_limpo)
     return resposta
 
 
@@ -627,7 +657,7 @@ def _anexar_paginas_seguintes(portal: _Portal, bloco: HtmlElement, codigo_proces
 def _paginacao_parada(portal: _Portal, codigo_processo: str, problema: str) -> MarcacaoInesperadaError:
     return MarcacaoInesperadaError(
         f"Movimentações do processo {codigo_processo}: {problema}.", tribunal=portal.tribunal,
-        etapa=_ROTA_MOVIMENTACOES,
+        etapa=portal.rota_movimentacoes,
     )
 
 
@@ -636,7 +666,7 @@ def _pagina_movimentacoes(portal: _Portal, codigo_processo: str, cursor: str | N
     parametros = {'processo.codigo': codigo_processo}
     if cursor:
         parametros['cursor'] = cursor
-    resposta = portal.sessao.get(f"{portal.url_base}{_ROTA_MOVIMENTACOES}", params=parametros, timeout=_TIMEOUT)
+    resposta = portal.sessao.get(f"{portal.url_base}{portal.rota_movimentacoes}", params=parametros, timeout=_TIMEOUT)
     if resposta.status_code != 200:
         raise requests.HTTPError(
             f"Movimentações do processo {codigo_processo}: status code {resposta.status_code}.",
@@ -646,9 +676,10 @@ def _pagina_movimentacoes(portal: _Portal, codigo_processo: str, cursor: str | N
         # Falha passageira: cpopg_download_html_single refaz a busca, que
         # reabre o processo na sessão.
         raise PaginaInesperadaError(
-            f"{portal.tribunal} {_ROTA_MOVIMENTACOES}: o eSAJ recusou as movimentações do processo {codigo_processo}.",
+            f"{portal.tribunal} {portal.rota_movimentacoes}: o eSAJ recusou as movimentações do processo "
+            f"{codigo_processo}.",
             tribunal=portal.tribunal,
-            etapa=_ROTA_MOVIMENTACOES,
+            etapa=portal.rota_movimentacoes,
             url=resposta.url,
         )
     return resposta.text

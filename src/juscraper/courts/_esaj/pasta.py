@@ -27,9 +27,9 @@ responde "Não foi possível validar o seu acesso" para os demais; ``getPDF.do``
 também exige a sessão que abriu a pasta. A rota do cjpg funciona em sessão
 nova.
 
-Rotas confirmadas sem login em 2026-11: a 2 no TJSP, TJAC, TJAL, TJAM e TJCE (o
-TJMS pede captcha na busca do cpopg); a 3 no TJSP e no TJMS (o TJCE pede
-captcha no cjpg; TJAC, TJAL e TJAM não têm cjpg).
+Rotas confirmadas sem login em 2026-11: a 2 no TJSP, TJAC, TJAL, TJAM e TJCE, e
+no TJMS em 2026-12, em ``cpopg5/``, depois da busca com o reCAPTCHA; a 3 no
+TJSP e no TJMS (o TJCE pede captcha no cjpg; TJAC, TJAL e TJAM não têm cjpg).
 """
 
 from __future__ import annotations

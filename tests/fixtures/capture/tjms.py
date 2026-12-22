@@ -1,7 +1,8 @@
-"""Capture cjsg and cjpg samples for TJMS.
+"""Capture cjsg, cjpg and cpopg samples for TJMS.
 
 Run from repo root, from a residential IP (``esaj.tjms.jus.br`` does not
-answer datacenter IPs)::
+answer datacenter IPs). O cpopg pede o Chrome da máquina, pelo extra
+``navegador`` (o reCAPTCHA da busca)::
 
     python -m tests.fixtures.capture.tjms
 """
@@ -14,7 +15,9 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 
 import juscraper as jus
+from juscraper.courts.tjms.recaptcha import MENSAGEM_DA_RECUSA
 
+from ._esaj_cpopg import capture_cpopg_samples, cnj_ficticio, parametros_da_busca
 from ._util import (
     SEM_CASCHECKED,
     build_session,
@@ -124,8 +127,37 @@ def capture_sentenca_pdf() -> None:
         dump(samples_dir_for("tjms", "sentenca") / "getpdf.pdf", Path(caminho).read_bytes())
 
 
+# Processo cível com documentos públicos, que a busca abre direto (22/12/2026).
+CPOPG_CNJ = "0805675-94.2020.8.12.0002"
+
+
+def capture_cpopg() -> None:
+    """Grava os samples do cpopg (ver :func:`~._esaj_cpopg.capture_cpopg_samples`) e o da recusa do reCAPTCHA."""
+    capture_cpopg_samples("tjms", CPOPG_CNJ, cnj_ficticio(9999999, 2024, "12", "0001"), sem_observacoes=True)
+    capture_cpopg_recaptcha_recusado()
+
+
+def capture_cpopg_recaptcha_recusado() -> None:
+    """Grava ``cpopg/search_recaptcha_recusado.html``: a busca com token inválido e ``uuidCaptcha`` válido.
+
+    O portal volta à página da consulta, com HTTP 200 e o aviso da recusa
+    (:data:`~juscraper.courts.tjms.recaptcha.MENSAGEM_DA_RECUSA`), o mesmo do
+    token de nota baixa.
+    """
+    scraper = jus.scraper("tjms")
+    with scraper._captcha_da_busca_cpopg() as captcha:  # noqa: SLF001 (a captura pede só o uuidCaptcha)
+        uuid = captcha.uuid()
+    parametros = parametros_da_busca(CPOPG_CNJ) | {"recaptcha_response_token": "token-invalido", "uuidCaptcha": uuid}
+    time.sleep(1.5)
+    resposta = scraper.session.get(f"{ESAJ_BASE}cpopg5/search.do", params=parametros, timeout=60)
+    resposta.raise_for_status()
+    if MENSAGEM_DA_RECUSA not in resposta.text:
+        raise RuntimeError("cpopg: a busca com token inválido não trouxe o aviso da recusa do reCAPTCHA")
+    dump(samples_dir_for("tjms", "cpopg") / "search_recaptcha_recusado.html", resposta.content)
+
+
 def main() -> None:
-    """Capture cjsg and cjpg samples for TJMS."""
+    """Capture cjsg, cjpg and cpopg samples for TJMS."""
     capture_cjsg_samples(
         tribunal="tjms",
         base_url="https://esaj.tjms.jus.br/",
@@ -139,6 +171,7 @@ def main() -> None:
     capture_cjpg_sem_campo("tjms", build_session(), ESAJ_BASE)
     capture_sentenca_pdf()
     capture_getarquivo_nao_pdf("tjms", build_session(), ESAJ_BASE, ACORDAO_SEM_CASCHECKED, SEM_CASCHECKED)
+    capture_cpopg()
 
 
 if __name__ == "__main__":

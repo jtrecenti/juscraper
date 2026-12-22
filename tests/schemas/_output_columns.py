@@ -264,6 +264,15 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "movimentacoes_pagina_*.html": "página extra de movimentações, juntada no download",
         },
     ),
+    ("tjms", "cpopg"): Leitura(
+        _caminho,
+        ignorar={
+            "search_sem_informacoes.html": "busca sem processo, lida no download (nao_encontrado)",
+            "search_recaptcha_recusado.html": (
+                "aviso do reCAPTCHA: o download levanta RecaptchaRecusadoError, e a página não chega ao parser"
+            ),
+        },
+    ),
     **dict.fromkeys(
         [("tjac", "cpopg"), ("tjal", "cpopg"), ("tjam", "cpopg")],
         Leitura(
@@ -473,7 +482,10 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("jusbr", "cpopg"): "repassa os detalhes do PDPJ-CNJ; extra='allow' é o contrato",
     ("falcao", "listar_decisoes"): "garante as colunas canônicas e repassa os campos brutos de cada coleção",
     **dict.fromkeys(
-        [("tjsp", "cpopg"), ("tjac", "cpopg"), ("tjal", "cpopg"), ("tjam", "cpopg"), ("tjce", "cpopg")],
+        [
+            ("tjsp", "cpopg"), ("tjac", "cpopg"), ("tjal", "cpopg"), ("tjam", "cpopg"), ("tjce", "cpopg"),
+            ("tjms", "cpopg"),
+        ],
         "devolve 8 tabelas; o Output cobre só o pivot (id_processo, em basicos)",
     ),
     ("tjsp", "cposg"): "devolve as tabelas do processo em colunas aninhadas; o Output cobre só o pivot (processo)",

@@ -7,6 +7,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ## [Unreleased]
 
+### Added
+
+- TJMS: `cpopg`, `cpopg_download` e `cpopg_parse`, com as tabelas, as opções (`baixar_movimentacoes`, `download_pecas`, `retomada`) e as colunas do `cpopg` do eSAJ. A busca do TJMS pede um token do Google reCAPTCHA v3, que o juscraper obtém do Chrome, do Chromium ou do Edge do computador, aberto sem janela, com um perfil temporário, e fechado no fim da chamada; é preciso o extra `navegador` (sem ele, `ExtraAusenteError` antes de qualquer pedido), mas não o `playwright install chromium`. Cada busca sai a 8 s ou mais da anterior, contadas as dos outros raspadores do TJMS no mesmo Python: em 22/12/2026, 6 de 6 buscas com 8 s entre elas passaram, e 0 de 10 em rajada. A busca recusada espera 30 s e repete com outro token; esgotadas as cinco tentativas, o processo sai com `motivo_falha` `captcha_esgotado`, e um aviso explica o que fazer (uma consulta por vez, `sleep_time` maior, `retomada=` para os que faltaram). Em 22/12/2026, 3 processos de 3 vieram, com 737 movimentações e 11 PDFs de documentos públicos.
+
 ## [0.7.0] - 2026-12-22
 
 ### Added

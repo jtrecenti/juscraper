@@ -36,7 +36,7 @@ OUTRAS_ESPERAS: dict[str, tuple[int, str]] = {
     "core/http.py": (3, "backoff do retry e Retry-After: espera da nova tentativa do mesmo pedido"),
     "courts/_esaj/tentativas.py": (1, "espera entre as tentativas do mesmo processo, com backoff no aviso do eSAJ"),
     "courts/stm/lote.py": (2, "pausa fixa antes da segunda rodada do lote, para o portal se recuperar"),
-    "aggregators/_pdpj_sso/login.py": (1, "leitura da porta local do login, sem pedido ao portal"),
+    "core/navegador.py": (1, "leitura da porta local do navegador da máquina, sem pedido ao portal"),
 }
 
 
@@ -105,6 +105,9 @@ INTERVALOS_GUARDADOS: dict[tuple[str, str], str] = {
     ("courts/_pje_api/base.py", "_intervalo_pecas"): "o das peças, separado dos pedidos da busca",
     ("courts/stm/client.py", "_intervalo_inteiro_teor"): "o do inteiro teor, outro servidor (www2 e eproc)",
     ("courts/tse/client.py", "_intervalo_inteiro_teor"): "na classe: o serviço limita todas as instâncias juntas",
+    ("courts/tjms/client.py", "intervalo"): (
+        "o das buscas do cpopg, na classe (_RitmoDaBusca): o reCAPTCHA v3 dá nota à máquina, e não ao raspador"
+    ),
 }
 
 

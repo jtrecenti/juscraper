@@ -39,6 +39,7 @@ from tests._helpers import PDF_FALSO, corpo_da_pagina, load_sample, load_sample_
 from tests.datajud._listar_processos_retomada_contract import CNJ_TJMG, CNJ_TJSP
 from tests.datajud._listar_processos_retomada_contract import TAMANHO as DATAJUD_TAMANHO
 from tests.datajud._listar_processos_retomada_contract import _Indice as _IndiceDataJud
+from tests.fixtures.capture.tjms import CPOPG_CNJ as TJMS_CNJ_DO_CPOPG
 from tests.jusbr import _retomada_contract as jusbr
 from tests.pdpj import _pdpj_retomada_contract as pdpj
 from tests.pdpj._raspador import METODOS_DE_LISTA
@@ -58,6 +59,7 @@ from tests.tjmg._cjsg_auto_chunk_contract import _Portal as _PortalTJMG
 from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
 from tests.tjmg._helpers import add_captcha, add_dwr, add_form
 from tests.tjms import _cjpg_contract as tjms_cjpg
+from tests.tjms import _cpopg_contract as tjms_cpopg
 from tests.tjmt._cjsg_contract import API_URL as TJMT_API_URL
 from tests.tjpe import _cpopg_contract as tjpe
 from tests.tjpr._helpers import add_ementa_completa as tjpr_add_ementa_completa
@@ -283,6 +285,15 @@ def _cpopg(sigla: str) -> Callable[[Any], Chamada]:
     return registrar
 
 
+def _tjms_cpopg(mocker) -> Chamada:
+    """O ``cpopg`` do TJMS, com a fábrica de tokens falsa no lugar do Chrome do reCAPTCHA."""
+    tjms_cpopg.instalar_fabrica_falsa(mocker)
+    tjms_cpopg.registrar_uuid()
+    tjms_cpopg.registrar_busca(TJMS_CNJ_DO_CPOPG, "token-1")
+    raspador = jus.scraper("tjms", sleep_time=0)
+    return lambda pasta: raspador.cpopg(TJMS_CNJ_DO_CPOPG, retomada=pasta)
+
+
 def _trf5(_mocker) -> Chamada:
     trf5_cpopg._registrar_ate_o_detalhe()  # noqa: SLF001 - o portal de mentira do contrato do TRF5
     return lambda pasta: jus.scraper("trf5", sleep_time=0).cpopg([trf5_cpopg.CNJ], retomada=pasta)
@@ -407,6 +418,7 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf5", "cpopg"): _trf5,
     ("tjpe", "cpopg"): _tjpe,
     **{(sigla, "cpopg"): _cpopg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce")},
+    ("tjms", "cpopg"): _tjms_cpopg,
     ("tjac", "baixar_acordaos_por_processo"): _acordao_por_processo(
         "tjac", "dois_acordaos", TJAC_PROCESSO, "13/04/2026"
     ),

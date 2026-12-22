@@ -45,7 +45,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | TJDFT    | cjsg |
 | TJES     | cjsg, cjpg |
 | TJMG     | cposg, cjsg |
-| TJMS     | cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
+| TJMS     | cpopg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas |
 | TJMT     | cjsg |
 | TJPA     | cjsg |
 | TJPB     | cjsg |
@@ -144,6 +144,7 @@ Tabelas geradas em 2026-12-19.
 | TJES | `cjpg` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJMG | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMG | `cposg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJMS | `cpopg` | Não verificado | - | - |
 | TJMS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMS | `cjpg` | Não verificado | - | - |
 | TJMS | `baixar_acordao` | Não verificado | - | - |

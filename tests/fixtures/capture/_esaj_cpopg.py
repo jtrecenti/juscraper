@@ -1,12 +1,14 @@
-"""Captura dos samples do ``cpopg`` nos tribunais da família eSAJ (TJAC, TJAL, TJAM e TJCE).
+"""Captura dos samples do ``cpopg`` nos tribunais da família eSAJ (TJAC, TJAL, TJAM, TJCE e TJMS).
 
 Cada tribunal grava, a partir de um processo cível de poucas movimentações e
 com documento público:
 
 - ``cpopg/search.html``: a busca pelo CNJ, que cai direto na página do
-  processo. Nos quatro tribunais a página já traz todas as movimentações
+  processo. Nos cinco tribunais a página já traz todas as movimentações
   (``tabelaTodasMovimentacoes``), sem o ``carregarMovimentacoesAjax.do`` do
-  TJSP, que responde HTTP 400 neles (10/12/2026);
+  TJSP, que responde HTTP 400 neles (10/12/2026). A busca do TJMS, na pasta
+  ``cpopg5``, leva o token do reCAPTCHA que o raspador pede ao Chrome da
+  máquina (``juscraper[navegador]``) e o ``uuidCaptcha`` da sessão;
 - ``documentos/pasta_<cdDocumento>.html`` e ``documentos/redirecionamentos.json``:
   a pasta digital de cada documento público e o ``Location`` do 302 de
   ``abrirDocumentoVinculadoMovimentacao.do`` que leva a ela;
@@ -35,6 +37,7 @@ from bs4 import BeautifulSoup
 
 import juscraper as jus
 from juscraper.core.html import HtmlElement, css_first, parse_html
+from juscraper.courts._esaj.cpopg import EsajCpopgScraper
 from juscraper.courts._esaj.cpopg_download import _pede_senha
 from juscraper.courts._esaj.cpopg_parse import _party_rows
 from juscraper.courts._esaj.pasta import documentos_vinculados
@@ -72,8 +75,21 @@ def _get(session: requests.Session, url: str, **kwargs: object) -> requests.Resp
     return resposta
 
 
-def capture_cpopg_samples(tribunal: str, cnj: str, cnj_inexistente: str, cnj_senha: str | None = None) -> None:
+def _buscar(scraper: EsajCpopgScraper, cnj: str) -> requests.Response:
+    """A busca de ``cnj`` no ``search.do`` do raspador, com os parâmetros do captcha quando ele os pede."""
+    with scraper._captcha_da_busca_cpopg() as captcha:  # noqa: SLF001 (a captura repete a busca do raspador)
+        parametros = parametros_da_busca(cnj) | (captcha.parametros() if captcha is not None else {})
+        return _get(scraper.session, f"{scraper.BASE_URL}{scraper.CPOPG_ROTA}/search.do", params=parametros)
+
+
+def capture_cpopg_samples(
+    tribunal: str, cnj: str, cnj_inexistente: str, cnj_senha: str | None = None, *, sem_observacoes: bool = False,
+) -> None:
     """Grava os samples do ``cpopg`` de ``tribunal`` (ver o módulo).
+
+    Com ``sem_observacoes``, o texto em itálico de cada movimentação sai
+    omitido (:func:`omitir_observacoes`): no TJMS ele cita as partes com
+    outra grafia, que a troca dos nomes não acha.
 
     Raises:
         RuntimeError: A busca de ``cnj`` não cai na página do processo, o
@@ -86,7 +102,7 @@ def capture_cpopg_samples(tribunal: str, cnj: str, cnj_inexistente: str, cnj_sen
     dest = samples_dir_for(tribunal, "cpopg")
     session = scraper.session
 
-    busca = _get(session, f"{base}cpopg/search.do", params=parametros_da_busca(cnj))
+    busca = _buscar(scraper, cnj)
     codigo = re.search(r"processo\.codigo=([A-Za-z0-9]+)", busca.text)
     if 'id="numeroProcesso"' not in busca.text or codigo is None:
         raise RuntimeError(f"[{tribunal}] a busca de {cnj} não caiu na página do processo")
@@ -110,7 +126,8 @@ def capture_cpopg_samples(tribunal: str, cnj: str, cnj_inexistente: str, cnj_sen
     documentos = samples_dir_for(tribunal, "documentos")
     # As pastas citam os nomes da tabela de partes de search.html.
     with lote_pseudonimizado():
-        dump(dest / "search.html", busca.text.encode("utf-8"))
+        pagina = omitir_observacoes(busca.text) if sem_observacoes else busca.text
+        dump(dest / "search.html", pagina.encode("utf-8"))
         for cd_documento, pasta in pastas.items():
             dump(documentos / f"pasta_{cd_documento}.html", pasta.encode("utf-8"))
     dump(documentos / "redirecionamentos.json", json.dumps(redirecionamentos, indent=1).encode())
@@ -118,9 +135,7 @@ def capture_cpopg_samples(tribunal: str, cnj: str, cnj_inexistente: str, cnj_sen
 
     # Numa sessão nova: a busca logo depois de outra, na mesma, pode cair no
     # aviso de consultas simultâneas.
-    inexistente = _get(
-        jus.scraper(tribunal).session, f"{base}cpopg/search.do", params=parametros_da_busca(cnj_inexistente),
-    )
+    inexistente = _buscar(jus.scraper(tribunal), cnj_inexistente)
     if not busca_sem_informacoes(parse_html(inexistente.text)):
         raise RuntimeError(f"[{tribunal}] {cnj_inexistente}: esperava 'Não existem informações disponíveis'")
     dump(dest / "search_sem_informacoes.html", inexistente.content)
@@ -134,6 +149,21 @@ def capture_cpopg_samples(tribunal: str, cnj: str, cnj_inexistente: str, cnj_sen
 _CORPO_DAS_MOVIMENTACOES = re.compile(
     r'(<tbody[^>]*id="(?:tabelaTodasMovimentacoes|tabelaUltimasMovimentacoes)"[^>]*>).*?(</tbody>)', re.S,
 )
+_OBSERVACAO = re.compile(r'(<span style="font-style: italic;">)(.*?)(</span>)', re.S)
+TEXTO_OMITIDO = "[texto omitido no sample: cita pessoas]"
+
+
+def omitir_observacoes(pagina: str) -> str:
+    """Troca o texto em itálico de cada movimentação (a coluna ``observacao``) por :data:`TEXTO_OMITIDO`.
+
+    Ficam as linhas, as datas, o título de cada movimentação e os links dos
+    documentos; a observação vazia continua vazia.
+    """
+    def omitir(observacao: re.Match[str]) -> str:
+        texto = observacao.group(2)
+        return observacao.group(1) + (TEXTO_OMITIDO if texto.strip() else texto) + observacao.group(3)
+
+    return _CORPO_DAS_MOVIMENTACOES.sub(lambda corpo: _OBSERVACAO.sub(omitir, corpo.group(0)), pagina)
 
 
 def linhas_de_partes(doc: HtmlElement, tabela: str) -> int:

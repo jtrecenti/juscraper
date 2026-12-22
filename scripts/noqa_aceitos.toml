@@ -13,11 +13,6 @@ codigo = "PLC0415"
 criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso, para o pacote importar sem ele."
 
 [[aceito]]
-arquivo = "src/juscraper/aggregators/_pdpj_sso/login.py"
-codigo = "S603"
-criterio = "`Popen` do navegador do login pelo gov.br: lista de argumentos sem shell e executável de `localizar_navegador`; o processo sobrevive à função."
-
-[[aceito]]
 arquivo = "src/juscraper/aggregators/datajud/schemas.py"
 codigo = "TRY004"
 criterio = "Validador pydantic: só `ValueError` vira `ValidationError`."
@@ -26,6 +21,11 @@ criterio = "Validador pydantic: só `ValueError` vira `ValidationError`."
 arquivo = "src/juscraper/core/captcha.py"
 codigo = "PLC0415"
 criterio = "Import do `txtcaptcha`, extra opcional, no ponto de uso."
+
+[[aceito]]
+arquivo = "src/juscraper/core/navegador.py"
+codigo = "S603"
+criterio = "`Popen` do navegador da máquina (login pelo gov.br, reCAPTCHA do TJMS): lista de argumentos sem shell e executável de `localizar_navegador`; o processo sobrevive à função."
 
 [[aceito]]
 arquivo = "src/juscraper/core/exceptions.py"
@@ -61,6 +61,16 @@ criterio = "Captura tudo, inclusive `SystemExit`, para levantar de novo na threa
 arquivo = "src/juscraper/core/waf.py"
 codigo = "PLC0415"
 criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso."
+
+[[aceito]]
+arquivo = "src/juscraper/courts/_esaj/cpopg_download.py"
+codigo = "PLR0913"
+criterio = "`cpopg_download_html` recebe o raspador, a entrada e a pasta, mais as opções do lote só por nome (retomada, pasta das peças, captcha da busca), que o `DownloadDoCpopg` guarda."
+
+[[aceito]]
+arquivo = "src/juscraper/courts/tjms/recaptcha.py"
+codigo = "PLC0415"
+criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso, para o pacote importar sem ele."
 
 [[aceito]]
 arquivo = "src/juscraper/courts/tjsp/client.py"

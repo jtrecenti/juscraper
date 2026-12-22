@@ -7,9 +7,11 @@ sem mudança ao TJAC, ao TJAL, ao TJAM e ao TJCE: a busca no ``cpopg/search.do``
 o ``show.do`` de cada processo listado, as movimentações por
 ``carregarMovimentacoesAjax.do`` e os documentos públicos pela pasta digital,
 com a mesma regra de sessão (o documento só abre depois que a sessão carregou
-a página de movimentações que o lista). O TJMS pede captcha na busca e fica
-de fora. O ``carregarMovimentacoesAjax.do`` do TJSP responde HTTP 400 nos
-outros quatro, cuja página do processo já traz todas as movimentações. No TJAC e
+a página de movimentações que o lista). O TJMS (sondagem de 22/12/2026) segue o
+mesmo fluxo na pasta ``cpopg5`` (:attr:`EsajCpopgScraper.CPOPG_ROTA`), com o
+reCAPTCHA v3 na busca (:mod:`juscraper.courts.tjms.recaptcha`). O
+``carregarMovimentacoesAjax.do`` do TJSP responde HTTP 400 nos outros, cuja
+página do processo já traz todas as movimentações. No TJAC e
 no TJCE, parte dos documentos públicos com ``cdFormatoDoc=2`` responde 415 ao
 ``getPDF.do`` (o próprio eSAJ diz no navegador que não foi possível apresentar o
 documento); cada um sai como falha do documento (``http_415``), sem derrubar o processo.
@@ -22,7 +24,8 @@ from __future__ import annotations
 import errno
 import functools
 import shutil
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, ClassVar, Literal
 
@@ -38,7 +41,7 @@ from ...utils.pagination.retomada import (
     tabelas_da_retomada,
 )
 from .base import EsajSearchScraper
-from .cpopg_download import caminho_do_documento, cpopg_download_html
+from .cpopg_download import CaptchaDaBusca, caminho_do_documento, cpopg_download_html
 from .cpopg_parse import cpopg_parse_manager, ordenar_basicos, tabelas_do_processo, tabelas_vazias
 from .download import pasta_da_chamada
 from .falhas_processo import NaRetomada, avisar_falhas_da_pasta, avisar_falhas_de_processo
@@ -111,10 +114,18 @@ class EsajCpopgScraper(EsajSearchScraper):
 
     ``INPUT_CPOPG`` é o schema de :meth:`cpopg`; o TJSP o troca pelo dele,
     com ``method``, e sobrescreve :meth:`cpopg` e :meth:`cpopg_download`
-    para recebê-lo.
+    para recebê-lo. O tribunal cuja busca pede captcha (o TJMS) o resolve em
+    :meth:`_captcha_da_busca_cpopg`.
     """
 
     INPUT_CPOPG: ClassVar[type[InputCPOPGEsaj]] = InputCPOPGEsaj
+    CPOPG_ROTA: ClassVar[str] = "cpopg"
+    """Pasta da consulta de 1º grau na raiz do eSAJ (``cpopg5`` no TJMS)."""
+
+    @contextmanager
+    def _captcha_da_busca_cpopg(self) -> Iterator[CaptchaDaBusca | None]:
+        """O captcha da busca durante um lote do cpopg: ``None``, ou o do tribunal que o pede, fechado no fim."""
+        yield None
 
     def _rotulo(self, metodo: str) -> str:
         """``"<Classe>.<metodo>"``, o começo dos avisos de falha."""
@@ -319,7 +330,10 @@ class EsajCpopgScraper(EsajSearchScraper):
         pasta_pecas: str | Path | None = None,
     ) -> dict[str, str]:
         """Download do cpopg sem o aviso, que fica com quem chama: ``cpopg_download`` ou o parse do ``cpopg``."""
-        return cpopg_download_html(self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas)
+        with self._captcha_da_busca_cpopg() as captcha:
+            return cpopg_download_html(
+                self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas, captcha=captcha,
+            )
 
     def _na_retomada(
         self,

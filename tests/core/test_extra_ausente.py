@@ -19,6 +19,7 @@ from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError, importando_extra
 from juscraper.core.tls_navegador import _importar_curl_cffi
 from juscraper.core.waf import WafDoPortal, obter_waf_token, requisitar_com_renovacao
+from juscraper.courts.tjms.recaptcha import FabricaDeTokens
 from tests._ast_do_pacote import (
     arvore_do_teste,
     arvores_do_pacote,
@@ -182,6 +183,11 @@ PONTOS_DE_IMPORT: dict[tuple[str, str], tuple[str, str, Callable[[], object]]] =
         "playwright",
         "playwright.sync_api",
         lambda: obter_credencial_govbr(timeout=1),
+    ),
+    ("courts/tjms/recaptcha.py", "__enter__"): (
+        "playwright",
+        "playwright.sync_api",
+        lambda: FabricaDeTokens("https://esaj.tjms.jus.br/cpopg5/open.do", tribunal="TJMS", uso="o cpopg").__enter__(),
     ),
 }
 
