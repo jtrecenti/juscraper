@@ -48,7 +48,7 @@ Cada caminho e o que o controla:
 | Caminho | Controle |
 | --- | --- |
 | Régua do Ruff | Só no `pyproject.toml`. A política dos testes e dos scripts está fixada em `scripts/check_lint_policy.py`, que reprova entrada nova e `ruff.toml` em qualquer pasta. |
-| `# noqa` | Com código (PGH004), sem sobra (RUF100), com motivo. Em `src/`, só os listados em `scripts/noqa_aceitos.toml`, com o critério, e a entrada sem uso reprova. Dispensa de arquivo inteiro (`# ruff: noqa`) reprova. |
+| `# noqa` | Com código (PGH004), sem sobra (RUF100), com motivo. Em `src/`, só os listados em `scripts/noqa_aceitos.toml`, com o critério, e a entrada sem uso reprova. Dispensa de arquivo inteiro (`# ruff: noqa`, `# pylint: skip-file`, `# mypy: ...`) reprova. |
 | `# type: ignore` | Com código e sem sobra (`ignore-without-code` e `warn_unused_ignores` do mypy), com motivo. Os `overrides` do mypy só para pacote sem stub. |
 | `# pylint: disable` | Com motivo; nome que o pylint não conhece reprova (`unknown-option-value`). |
 | `# nosec`, `# nosemgrep` | Com o código do que dispensam e com motivo. O Semgrep varre `src/` inteira, sem base de achados aceitos. |

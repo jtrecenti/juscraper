@@ -50,8 +50,9 @@ def aceitar_noqa(raiz, arquivo, codigo, criterio="exceção de teste"):
     caminho.write_text(caminho.read_text(encoding="utf-8") + entrada, encoding="utf-8")
 
 
-def gravar_modulo_novo(raiz, linha):
-    (raiz / "src/novo.py").write_text(f'"""Módulo novo."""\n\n{linha}\n', encoding="utf-8")
+def gravar_modulo_novo(raiz, *linhas, caminho="src/novo.py"):
+    corpo = "\n".join(linhas)
+    (raiz / caminho).write_text(f'"""Módulo novo."""\n\n{corpo}\n', encoding="utf-8")
 
 
 @pytest.mark.parametrize(("linha", "codigo"), [
@@ -168,12 +169,21 @@ def test_noqa_de_outro_arquivo_nao_herda_a_aceitacao(repositorio):
     assert "exceção obsoleta" in resultado.stderr
 
 
-def test_noqa_aceito_sem_justificativa_na_linha_falha(repositorio):
+def test_noqa_aceito_sem_motivo_falha(repositorio):
     gravar_modulo_novo(repositorio, 'print("diagnóstico")  # noqa: T201')
     aceitar_noqa(repositorio, "src/novo.py", "T201")
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
-    assert "# noqa: T201 sem justificativa" in resultado.stderr
+    assert resultado.stderr.count("src/novo.py:3:") == 1
+    assert "src/novo.py:3: noqa sem motivo" in resultado.stderr
+
+
+def test_noqa_de_src_com_codigos_separados_por_espaco_confere_cada_um(repositorio):
+    gravar_modulo_novo(repositorio, 'print("x")  # noqa: T201 ANN401 - motivo')
+    aceitar_noqa(repositorio, "src/novo.py", "T201")
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert "# noqa: ANN401 fora da lista" in resultado.stderr
 
 
 def test_noqa_de_varios_codigos_confere_cada_um(repositorio):
@@ -213,11 +223,14 @@ def test_lista_de_noqa_malformada_falha(repositorio, entrada):
     assert "noqa_aceitos.toml" in resultado.stderr
 
 
-@pytest.mark.parametrize("diretiva", [
-    "# ruff: noqa: ARG001 - o arquivo todo", "# flake8: noqa", "# ruff: noqa",
-    "# pylint: skip-file", "# mypy: ignore-errors",
+@pytest.mark.parametrize(("diretiva", "pasta"), [
+    *((diretiva, "tests") for diretiva in (
+        "# ruff: noqa: ARG001 - o arquivo todo", "# flake8: noqa", "# ruff: noqa",
+        "# pylint: skip-file", "# mypy: ignore-errors", '# mypy: disable-error-code="arg-type"',
+    )),
+    ("# ruff: noqa", "src"),
+    ("# ruff: noqa", "scripts"),
 ])
-@pytest.mark.parametrize("pasta", ["src", "tests", "scripts"])
 def test_dispensa_de_arquivo_inteiro_falha(repositorio, diretiva, pasta):
     (repositorio / pasta / "novo.py").write_text(f"{diretiva}\ndef obter(valor):\n    return 1\n", encoding="utf-8")
     resultado = executar_gate(repositorio)
@@ -257,8 +270,7 @@ def test_pyproject_aninhado_com_ruff_falha(repositorio):
 
 
 def gravar_teste(raiz, *linhas):
-    corpo = "\n".join(linhas)
-    (raiz / "tests/test_novo.py").write_text(f'"""Teste novo."""\n\n{corpo}\n', encoding="utf-8")
+    gravar_modulo_novo(raiz, *linhas, caminho="tests/test_novo.py")
 
 
 @pytest.mark.parametrize(("linha", "problema"), [

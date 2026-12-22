@@ -20,11 +20,6 @@ from pathlib import Path
 
 ARQUIVO_NOQA_ACEITOS = "scripts/noqa_aceitos.toml"
 PADRAO_CODIGO_COMPLETO = re.compile(r"[A-Z]+[0-9]{3,4}")
-PADRAO_NOQA = re.compile(
-    r"#\s*noqa\s*:\s*"
-    r"(?P<codigos>[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)(?P<resto>[^#]*)",
-    re.IGNORECASE,
-)
 
 
 # Dispensas permanentes da régua do Ruff no pyproject.toml. Dispensa nova se corrige no código ou vai na linha, com o
@@ -46,10 +41,13 @@ CHAVES_DE_DISPENSA = (
 # Pastas que o Ruff não lê: as ocultas (.git, .venv), os samples (extend-exclude) e a saída do Sphinx.
 PASTAS_FORA = {"samples", "_build", "__pycache__"}
 CONFIGURACOES_DO_RUFF = {"ruff.toml", ".ruff.toml"}
-# Dispensam o arquivo inteiro: o noqa do Ruff, o skip-file do pylint e o ignore-errors do mypy.
+# Dispensam o arquivo inteiro: o noqa do Ruff, o skip-file do pylint e toda configuração do mypy no fonte.
 DIRETIVA_DE_ARQUIVO = re.compile(
-    r"#\s*(?:(?:ruff|flake8)\s*:\s*noqa\b|pylint\s*:\s*skip-file\b|mypy\s*:\s*ignore-errors\b)", re.IGNORECASE,
+    r"#\s*(?:(?:ruff|flake8)\s*:\s*noqa\b|pylint\s*:\s*skip-file\b|mypy\s*:)", re.IGNORECASE,
 )
+# Palavras sem as quais o arquivo não tem o que conferir; poupam o tokenize e o ast dos demais.
+NOMES_DE_FILTRO = ("filterwarnings", "simplefilter", "catch_warnings", "addinivalue_line")
+PISTAS = ("noqa", "type:", "pylint", "nosec", "nosem", "pragma", "ruff:", "flake8:", "mypy:", *NOMES_DE_FILTRO)
 
 
 def conferir_regua(raiz: Path) -> list[str]:
@@ -97,13 +95,13 @@ def comentarios(texto: str) -> list[tokenize.TokenInfo]:
     return []
 
 
-def conferir_diretivas_de_arquivo(textos: dict[Path, str]) -> list[str]:
-    """Rejeita ``# ruff: noqa``, ``# flake8: noqa``, ``# pylint: skip-file`` e ``# mypy: ignore-errors``."""
+def conferir_diretivas_de_arquivo(tokens: dict[Path, list[tokenize.TokenInfo]]) -> list[str]:
+    """Rejeita ``# ruff: noqa``, ``# flake8: noqa``, ``# pylint: skip-file`` e ``# mypy: ...``."""
     return [
         f"{arquivo.as_posix()}:{token.start[0]}: dispensa do arquivo inteiro proibida: "
         "corrija o código ou dispense na linha, com o código e o motivo"
-        for arquivo, texto in textos.items() if DIRETIVA_DE_ARQUIVO.search(texto)
-        for token in comentarios(texto) if DIRETIVA_DE_ARQUIVO.search(token.string)
+        for arquivo, comentarios_do_arquivo in tokens.items()
+        for token in comentarios_do_arquivo if DIRETIVA_DE_ARQUIVO.search(token.string)
     ]
 
 
@@ -122,21 +120,24 @@ EXIGEM_CODIGO = {"nosec", "nosemgrep"}
 TEXTO = re.compile(r"[^\W\d_]")
 
 
-def diretivas(comentario: str) -> list[tuple[str, str, re.Match[str] | None]]:
+Trecho = tuple[str, str, re.Match[str] | None]
+
+
+def diretivas(comentario: str) -> list[Trecho]:
     """Cada trecho do comentário (o texto entre dois `#`), com a diretiva com que começa, se começa com uma."""
     resultado = []
     for trecho in (parte.strip() for parte in comentario.split("#")[1:]):
         nome, encontrado = next(
-            ((nome, padrao.match(trecho)) for nome, padrao in DIRETIVAS.items() if padrao.match(trecho)), ("", None),
+            ((nome, achado) for nome, padrao in DIRETIVAS.items() if (achado := padrao.match(trecho))), ("", None),
         )
         resultado.append((trecho, nome, encontrado))
     return resultado
 
 
-def problemas_da_linha(comentario: str, *, motivo_acima: bool) -> list[str]:
+def problemas_da_linha(trechos: list[Trecho], *, motivo_acima: bool) -> list[str]:
     """O que falta numa linha de comentário com supressão: código, motivo, ou motivo onde a ferramenta o leria."""
     problemas, achadas, tem_motivo = [], [], motivo_acima
-    for trecho, nome, encontrado in diretivas(comentario):
+    for trecho, nome, encontrado in trechos:
         if encontrado is None:
             tem_motivo = tem_motivo or bool(TEXTO.search(trecho))
             continue
@@ -179,6 +180,8 @@ def filtros_de_aviso_amplos(texto: str) -> list[tuple[int, int]]:
     São o ``simplefilter("ignore")``, o ``catch_warnings(action="ignore")``, o ``filterwarnings("ignore")`` sem
     mensagem e o filtro do pytest ``"ignore::Classe"``, no ``mark.filterwarnings`` ou no ``addinivalue_line``.
     """
+    if not any(nome in texto for nome in NOMES_DE_FILTRO):
+        return []
     try:
         arvore = ast.parse(texto)
     except SyntaxError:
@@ -205,31 +208,32 @@ def filtros_de_aviso_amplos(texto: str) -> list[tuple[int, int]]:
     return amplos
 
 
-def conferir_motivos(textos: dict[Path, str]) -> list[str]:
+def conferir_motivos(textos: dict[Path, str], tokens: dict[Path, list[tokenize.TokenInfo]]) -> list[str]:
     """Rejeita supressão em linha sem motivo, sem o código do que dispensa ou com o motivo onde a ferramenta o lê.
 
     Em ``tests/``, o filtro que ignora aviso sem dizer a mensagem também precisa de motivo.
     """
     erros: list[str] = []
-    for arquivo, texto in textos.items():
+    for arquivo, comentarios_do_arquivo in tokens.items():
         # Linhas que são só um comentário de texto, sem diretiva: servem de motivo à linha de baixo.
         so_texto, com_texto = set(), set()
-        for token in comentarios(texto):
-            if TEXTO.search(token.string) and not any(nome for _, nome, _ in diretivas(token.string)):
+        for token in comentarios_do_arquivo:
+            trechos = diretivas(token.string)
+            if TEXTO.search(token.string) and not any(nome for _, nome, _ in trechos):
                 com_texto.add(token.start[0])
                 if token.line.lstrip().startswith("#"):
                     so_texto.add(token.start[0])
             erros.extend(
                 f"{arquivo.as_posix()}:{token.start[0]}: {problema} (ex.: # noqa: CÓDIGO - motivo, "
                 "# type: ignore[código]  # motivo, # nosec B105  # motivo, ou o motivo num comentário logo acima)"
-                for problema in problemas_da_linha(token.string, motivo_acima=token.start[0] - 1 in so_texto)
+                for problema in problemas_da_linha(trechos, motivo_acima=token.start[0] - 1 in so_texto)
             )
         if arquivo.parts[0] != "tests":
             continue
         erros.extend(
             f"{arquivo.as_posix()}:{inicio}: filtro de aviso sem mensagem e sem motivo: diga a mensagem que ele "
             "ignora, ou o motivo num comentário na linha ou logo acima"
-            for inicio, fim in filtros_de_aviso_amplos(texto)
+            for inicio, fim in filtros_de_aviso_amplos(textos[arquivo])
             if inicio - 1 not in so_texto and not com_texto & set(range(inicio, fim + 1))
         )
     return erros
@@ -258,32 +262,28 @@ def ler_noqa_aceitos(texto: str) -> dict[tuple[str, str], str]:
     return aceitos
 
 
-def noqa_de_src(textos: dict[Path, str]) -> list[tuple[str, int, str, str]]:
-    """Cada ``# noqa: CÓDIGO`` dos comentários de ``src/``: arquivo, linha, código e o que vem depois dos códigos."""
+def noqa_de_src(tokens: dict[Path, list[tokenize.TokenInfo]]) -> list[tuple[str, int, str]]:
+    """Cada ``# noqa: CÓDIGO`` dos comentários de ``src/``: arquivo, linha e código."""
     return [
-        (arquivo.as_posix(), token.start[0], codigo, encontrado["resto"].strip())
-        for arquivo, texto in textos.items() if arquivo.parts[0] == "src" and "noqa" in texto
-        for token in comentarios(texto)
-        for encontrado in PADRAO_NOQA.finditer(token.string)
-        for codigo in re.split(r"\s*,\s*", encontrado["codigos"].upper())
+        (arquivo.as_posix(), token.start[0], codigo)
+        for arquivo, comentarios_do_arquivo in tokens.items() if arquivo.parts[0] == "src"
+        for token in comentarios_do_arquivo
+        for _, nome, encontrado in diretivas(token.string) if nome == "noqa" and encontrado and encontrado["codigos"]
+        for codigo in re.split(r"[\s,]+", encontrado["codigos"].upper())
     ]
 
 
-def conferir_noqa(raiz: Path, textos: dict[Path, str]) -> list[str]:
-    """Rejeita ``# noqa`` de ``src/`` fora da lista, sem justificativa na linha ou obsoleto na lista."""
+def conferir_noqa(raiz: Path, tokens: dict[Path, list[tokenize.TokenInfo]]) -> list[str]:
+    """Rejeita ``# noqa`` de ``src/`` fora da lista e exceção da lista sem uso (o motivo é do ``conferir_motivos``)."""
     aceitos = ler_noqa_aceitos((raiz / ARQUIVO_NOQA_ACEITOS).read_text(encoding="utf-8"))
-    achados = noqa_de_src(textos)
-    erros = []
-    for arquivo, linha, codigo, resto in achados:
-        if (arquivo, codigo) not in aceitos:
-            erros.append(
-                f"{arquivo}:{linha}: # noqa: {codigo} fora da lista de exceções aceitas: corrija o código "
-                f"ou, se for exceção deliberada, registre-a em {ARQUIVO_NOQA_ACEITOS} com o critério "
-                "(a lista só cresce com revisão: dívida de lint se corrige no código)",
-            )
-        elif not resto.startswith("-") or not resto.lstrip("- ").strip():
-            erros.append(f"{arquivo}:{linha}: # noqa: {codigo} sem justificativa (use # noqa: {codigo} - motivo)")
-    usados = {(arquivo, codigo) for arquivo, _, codigo, _ in achados}
+    achados = noqa_de_src(tokens)
+    erros = [
+        f"{arquivo}:{linha}: # noqa: {codigo} fora da lista de exceções aceitas: corrija o código "
+        f"ou, se for exceção deliberada, registre-a em {ARQUIVO_NOQA_ACEITOS} com o critério "
+        "(a lista só cresce com revisão: dívida de lint se corrige no código)"
+        for arquivo, linha, codigo in achados if (arquivo, codigo) not in aceitos
+    ]
+    usados = {(arquivo, codigo) for arquivo, _, codigo in achados}
     erros.extend(
         f"{ARQUIVO_NOQA_ACEITOS}: remova a exceção obsoleta, sem # noqa no arquivo: {arquivo}: {codigo}"
         for arquivo, codigo in sorted(set(aceitos) - usados)
@@ -292,15 +292,19 @@ def conferir_noqa(raiz: Path, textos: dict[Path, str]) -> list[str]:
 
 
 def conferir(raiz: Path) -> list[str]:
-    """Os controles, com uma leitura só de cada arquivo Python."""
+    """Os controles, com uma leitura e um tokenize só de cada arquivo Python."""
     arquivos = arquivos_do_repositorio(raiz)
     textos = {
         arquivo: (raiz / arquivo).read_text(encoding="utf-8", errors="replace")
         for arquivo in arquivos if arquivo.suffix == ".py"
     }
+    tokens = {
+        arquivo: comentarios(texto)
+        for arquivo, texto in textos.items() if any(pista in texto.lower() for pista in PISTAS)
+    }
     return (
-        conferir_regua(raiz) + conferir_configuracoes(raiz, arquivos) + conferir_diretivas_de_arquivo(textos)
-        + conferir_noqa(raiz, textos) + conferir_motivos(textos)
+        conferir_regua(raiz) + conferir_configuracoes(raiz, arquivos) + conferir_diretivas_de_arquivo(tokens)
+        + conferir_noqa(raiz, tokens) + conferir_motivos(textos, tokens)
     )
 
 
