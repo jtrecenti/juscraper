@@ -7,7 +7,7 @@ página; TJPI, contagem "de um total de N"), como já valia para
 TJMG, TJRJ, TJTO e o eSAJ. A menor página pedida sai primeiro, porque é dela
 que vem o total (como no TJTO); as demais saem na ordem pedida. Os samples são
 respostas reais: a busca "dano moral" tem 69.440 resultados no TJRN e 23.109
-no TJSC, 10 por página, e 400 páginas no TJPA. Os ``alem_do_total`` de TJBA e
+no TJSC, 10 por página, e 100 páginas no TJPA. Os ``alem_do_total`` de TJBA e
 TJPB e TJRO são a resposta a uma página além do total (65, 40 e 72 páginas) e
 dentro do teto de 10.000 resultados desses portais, que tem os contratos no fim
 do arquivo.
