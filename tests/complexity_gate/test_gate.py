@@ -34,11 +34,10 @@ def gravar(raiz, *funcoes):
     (raiz / "src/modulo.py").write_text("\n\n".join(funcoes), encoding="utf-8")
 
 
-def registrar_base(raiz):
+def commitar(raiz):
     git(raiz, "add", ".")
     git(raiz, "-c", "user.name=Teste", "-c", "user.email=teste@example.com",
         "-c", "commit.gpgsign=false", "commit", "-qm", "Base de teste")
-    git(raiz, "update-ref", "refs/remotes/origin/main", "HEAD")
 
 
 def executar_gate(raiz, *argumentos, python=sys.executable, ambiente=None):
@@ -62,88 +61,65 @@ def repositorio(tmp_path):
     for diretorio in ("src", "scripts"):
         (tmp_path / diretorio).mkdir()
     shutil.copyfile(RAIZ / "scripts/check_complexity.py", tmp_path / "scripts/check_complexity.py")
-    gravar(tmp_path, aninhada("legada", 6), aninhada("simples", 2))
+    gravar(tmp_path, aninhada("simples", 2))
     git(tmp_path, "init", "-q")
     git(tmp_path, "config", "core.hooksPath", "/dev/null")
-    registrar_base(tmp_path)
+    commitar(tmp_path)
     return tmp_path
 
 
-def test_divida_legada_inalterada_passa(repositorio):
+def test_dentro_do_teto_passa(repositorio):
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 0, resultado.stderr
-    assert "Complexidade dentro da régua" in resultado.stdout
+    assert "Complexidade dentro da régua: ciclomática e cognitiva até 15 em src/." in resultado.stdout
+
+
+def test_funcao_ja_commitada_acima_do_teto_falha(repositorio):
+    gravar(repositorio, aninhada("antiga", 6), aninhada("simples", 2))
+    commitar(repositorio)
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert re.search(r"src/modulo\.py::antiga 21$", resultado.stderr, re.MULTILINE)
+    assert "simples" not in resultado.stderr
 
 
 def test_funcao_nova_acima_do_teto_falha(repositorio):
-    gravar(repositorio, aninhada("legada", 6), aninhada("simples", 2), aninhada("nova", 6))
+    gravar(repositorio, aninhada("simples", 2), aninhada("nova", 6))
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
-    assert re.search(r"NEW\s+src/modulo\.py::nova\s+21", resultado.stderr)
+    assert re.search(r"src/modulo\.py::nova 21$", resultado.stderr, re.MULTILINE)
 
 
-def test_funcao_nova_no_teto_passa(repositorio):
-    gravar(repositorio, aninhada("legada", 6), aninhada("simples", 2), aninhada("nova", 5))
+def test_funcao_no_teto_passa(repositorio):
+    gravar(repositorio, aninhada("simples", 2), aninhada("nova", 5))
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 0, resultado.stderr
 
 
-def test_funcao_legada_que_piora_falha(repositorio):
-    gravar(repositorio, aninhada("legada", 7), aninhada("simples", 2))
+def test_dispensa_por_comentario_nao_esconde_funcao_acima_do_teto(repositorio):
+    gravar(repositorio, aninhada("simples", 2), aninhada("nova", 6, "  # noqa: complexipy"))
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
-    assert re.search(r"REGRESSED\s+src/modulo\.py::legada\s+21 → 28", resultado.stderr)
-
-
-def test_funcao_que_cruza_o_teto_falha(repositorio):
-    gravar(repositorio, aninhada("legada", 6), aninhada("simples", 6))
-    resultado = executar_gate(repositorio)
-    assert resultado.returncode == 1
-    assert re.search(r"REGRESSED\s+src/modulo\.py::simples\s+3 → 21", resultado.stderr)
-
-
-def test_funcao_legada_que_melhora_sem_chegar_ao_teto_passa(repositorio):
-    gravar(repositorio, aninhada("legada", 7), aninhada("simples", 2))
-    registrar_base(repositorio)
-    gravar(repositorio, aninhada("legada", 6), aninhada("simples", 2))
-    resultado = executar_gate(repositorio)
-    assert resultado.returncode == 0, resultado.stderr
-
-
-def test_dispensa_por_comentario_nao_esconde_funcao_nova(repositorio):
-    nova = aninhada("nova", 6, "  # noqa: complexipy")
-    gravar(repositorio, aninhada("legada", 6), aninhada("simples", 2), nova)
-    resultado = executar_gate(repositorio)
-    assert resultado.returncode == 1
-    assert "src/modulo.py::nova" in resultado.stderr
+    assert "src/modulo.py::nova 21" in resultado.stderr
 
 
 def test_ciclomatica_acima_do_teto_falha_mesmo_sem_mudanca(repositorio):
-    gravar(repositorio, aninhada("legada", 6), em_cadeia("plana", 16))
-    registrar_base(repositorio)
+    gravar(repositorio, aninhada("simples", 2), em_cadeia("plana", 16))
+    commitar(repositorio)
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert re.search(r"plana has \d+ NLOC, 16 CCN", resultado.stderr)
 
 
 def test_ciclomatica_no_teto_passa(repositorio):
-    gravar(repositorio, aninhada("legada", 6), em_cadeia("plana", 15))
-    resultado = executar_gate(repositorio)
-    assert resultado.returncode == 0, resultado.stderr
-
-
-def test_ramo_atras_da_main_nao_herda_melhoria_dela(repositorio):
-    saida_do_ramo = git(repositorio, "rev-parse", "HEAD")
-    gravar(repositorio, aninhada("legada", 2), aninhada("simples", 2))
-    registrar_base(repositorio)
-    git(repositorio, "checkout", "-q", "--detach", saida_do_ramo)
+    gravar(repositorio, aninhada("simples", 2), em_cadeia("plana", 15))
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 0, resultado.stderr
 
 
 def test_dispensa_do_lizard_por_comentario_falha(repositorio):
     perdoada = em_cadeia("plana", 16).replace("(valores):", "(valores):  # lizard forgives")
-    gravar(repositorio, aninhada("legada", 6), perdoada)
+    gravar(repositorio, aninhada("simples", 2), perdoada)
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert "src/modulo.py:" in resultado.stderr
@@ -151,14 +127,14 @@ def test_dispensa_do_lizard_por_comentario_falha(repositorio):
 
 
 def test_dispensa_global_do_lizard_no_corpo_falha(repositorio):
-    gravar(repositorio, aninhada("legada", 6), "# lizard forgive global\n" + aninhada("simples", 2))
+    gravar(repositorio, "# lizard forgive global\n" + aninhada("simples", 2))
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert "dispensa do Lizard proibida" in resultado.stderr
 
 
 def test_lista_branca_do_lizard_nao_vale(repositorio):
-    gravar(repositorio, aninhada("legada", 6), em_cadeia("plana", 16))
+    gravar(repositorio, aninhada("simples", 2), em_cadeia("plana", 16))
     (repositorio / "whitelizard.txt").write_text("plana\n", encoding="utf-8")
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
@@ -178,7 +154,7 @@ def test_arquivo_novo_no_indice_entra(repositorio):
     git(repositorio, "add", "src/rascunho.py")
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
-    assert re.search(r"NEW\s+src/rascunho\.py::rascunho\s+21", resultado.stderr)
+    assert re.search(r"src/rascunho\.py::rascunho 21$", resultado.stderr, re.MULTILINE)
 
 
 @pytest.mark.skipif(
@@ -204,24 +180,18 @@ def test_lizard_quebrado_sem_aviso_falha(repositorio, tmp_path_factory):
     assert "falha simulada" in resultado.stderr
 
 
-def test_base_inexistente_falha(repositorio):
-    resultado = executar_gate(repositorio, "--base-ref", "referencia-inexistente")
+def test_fora_do_git_falha(repositorio):
+    ambiente = {**os.environ, "GIT_DIR": str(repositorio / "sem-git")}
+    resultado = executar_gate(repositorio, ambiente=ambiente)
     assert resultado.returncode == 1
-    assert "Falha ao consultar a base Git" in resultado.stderr
+    assert "Falha ao listar os arquivos de src/ no Git" in resultado.stderr
 
 
-def test_workflow_compara_o_pr_com_a_ponta_da_branch_de_destino():
+def test_workflow_roda_o_gate_sem_base():
     linhas = (RAIZ / ".github/workflows/quality.yml").read_text(encoding="utf-8").splitlines()
-    bases = [
-        linha.split(":", 1)[1].strip() for linha in linhas if linha.strip().startswith("COMPLEXITY_BASE:")
-    ]
-    assert bases == [
-        "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}",
-    ]
-    # A variável só protege se toda chamada do gate a usar como base.
     chamadas = [linha.strip() for linha in linhas if "check_complexity.py" in linha]
-    assert chamadas
-    assert all(chamada.endswith('check_complexity.py --base-ref "$COMPLEXITY_BASE"') for chamada in chamadas)
+    assert chamadas == ["run: uv run python scripts/check_complexity.py"]
+    assert not [linha for linha in linhas if "COMPLEXITY_BASE" in linha]
     assert any(linha.strip() == "run: uv run pytest tests/complexity_gate -q" for linha in linhas)
 
 
