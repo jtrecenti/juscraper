@@ -33,9 +33,8 @@ pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado
 
 
 @responses.activate
-def test_cjsg_ementa_completa_sem_o_menu_nem_a_nota_do_portal(mocker):
+def test_cjsg_ementa_completa_sem_o_menu_nem_a_nota_do_portal():
     """A ementa truncada vem inteira de ``visualizarDecisao.do``, sem o que o portal põe em volta."""
-    mocker.patch("time.sleep")
     add_home()
     add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
     add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
@@ -54,13 +53,12 @@ def test_cjsg_ementa_completa_sem_o_menu_nem_a_nota_do_portal(mocker):
 
 
 @responses.activate
-def test_cjsg_paginas_none_pagina_unica_baixa_so_a_primeira(mocker):
+def test_cjsg_paginas_none_pagina_unica_baixa_so_a_primeira():
     """``paginas=None`` numa busca de página única lê "Última" desativada e para na página 1.
 
     Além da home e da página 1, as únicas requisições são os GETs de ementa
     completa das linhas com "Leia mais...", que ``cjsg_parse`` dispara.
     """
-    mocker.patch("time.sleep")
     add_home()
     add_search_page("quilombola", 1, "cjsg/single_page.html")
     add_ementa_completa()
@@ -73,14 +71,13 @@ def test_cjsg_paginas_none_pagina_unica_baixa_so_a_primeira(mocker):
 
 
 @responses.activate
-def test_cjsg_paginas_none_sem_contagem_levanta(mocker):
+def test_cjsg_paginas_none_sem_contagem_levanta():
     """Primeira página sem a contagem de registros não informa o total: levanta, nunca estima.
 
     A contagem "N registro(s) encontrado(s)" é a fonte do total; sem ela,
     ``paginas=None`` baixava uma página só em silêncio. O erro sai depois da
     home e da primeira página, antes de qualquer outra.
     """
-    mocker.patch("time.sleep")
     add_home()
     html = load_sample("tjpr", "cjsg/results_normal_page_01.html")
     add_search_page("dano moral", 1, body=trocar(html, "410614 registro(s) encontrado(s)", "", vezes=2))
@@ -92,7 +89,7 @@ def test_cjsg_paginas_none_sem_contagem_levanta(mocker):
 
 
 @responses.activate
-def test_cjsg_ementa_completa_5xx_persistente(mocker):
+def test_cjsg_ementa_completa_5xx_persistente():
     """Falha persistente no fetch da ementa-completa nao derruba o DataFrame.
 
     Quando o GET ``visualizarDecisao.do?actionType=exibirTextoCompleto`` devolve 5xx em todas as
@@ -106,7 +103,6 @@ def test_cjsg_ementa_completa_5xx_persistente(mocker):
     ``RequestException``, capturada) e o novo regime via ``HTTPScraper``
     (``RetryExhaustedError``, que **nao** herda de ``RequestException``).
     """
-    mocker.patch("time.sleep")
     add_home()
     add_search_page("quilombola", 1, "cjsg/single_page.html")
     responses.add(
@@ -211,9 +207,8 @@ def test_cjsg_falha_na_primeira_pagina_levanta_a_excecao_original():
 
 
 @responses.activate
-def test_cjsg_pagina_repetida_sai_uma_vez(mocker):
+def test_cjsg_pagina_repetida_sai_uma_vez():
     """A página pedida duas vezes sai num pedido só."""
-    mocker.patch("time.sleep")
     add_home()
     add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
 
@@ -255,13 +250,12 @@ def test_cjsg_paginas_explicitas_cortadas_ao_total(caplog):
     ],
 )
 @responses.activate
-def test_cjsg_pagina_2_reprovada_guarda_a_pagina_1(mocker, pagina_2, mensagem):
+def test_cjsg_pagina_2_reprovada_guarda_a_pagina_1(pagina_2, mensagem):
     """A página 2 que não passa na conferência é uma falha como a HTTP: a 1 fica no parcial.
 
     Antes, as três entravam no resultado: a intranet e a vazia como páginas
     sem linhas, a repetida como página nova.
     """
-    mocker.patch("time.sleep")
     add_home()
     add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
     add_search_page("dano moral", 2, pagina_2)
@@ -277,9 +271,8 @@ def test_cjsg_pagina_2_reprovada_guarda_a_pagina_1(mocker, pagina_2, mensagem):
 
 
 @responses.activate
-def test_cjsg_pagina_1_que_nao_e_a_de_resultados_levanta(mocker):
+def test_cjsg_pagina_1_que_nao_e_a_de_resultados_levanta():
     """A página da intranet no lugar da página 1: antes, a contagem ausente levantava ``ValueError`` genérico."""
-    mocker.patch("time.sleep")
     add_home()
     add_search_page("dano moral", 1, "cjsg/pagina_intranet.html")
 

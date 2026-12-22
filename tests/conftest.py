@@ -378,7 +378,8 @@ def _sem_espera_real(monkeypatch, request):
     espera. O teste troca a espera pelo fixture ``pausas`` (ou
     :func:`~tests._helpers.relogio_do_intervalo`), por ``mocker.patch("time.sleep")``
     ou por um prazo menor no código. O ``sleep`` curto de um servidor local
-    ou de uma thread que o teste coordena cabe no limite.
+    ou de uma thread que o teste coordena cabe no limite; a espera dos
+    helpers pelas threads do teste (``tests/_ctrl_c.py``) é ``Event.wait`` e fica fora.
 
     A espera que passaria do limite levanta na hora, sem dormir, e o teste
     reprova na saída mesmo que o código engula o erro.
@@ -387,23 +388,26 @@ def _sem_espera_real(monkeypatch, request):
         yield
         return
     dormir = time.sleep
-    dormido = [0.0]
-    recusadas: list[str] = []
+    dormido = 0.0
+    recusada: str | None = None
+    trava = threading.Lock()  # o servidor local e o cliente dormem em threads diferentes
 
     def dormir_pouco(segundos: float) -> None:
-        if dormido[0] + segundos > ESPERA_MAXIMA_OFFLINE:
-            recusadas.append(
-                f"teste offline pediu time.sleep({segundos}) de verdade depois de dormir {dormido[0]:.2f} s, "
-                f"acima de {ESPERA_MAXIMA_OFFLINE} s; troque a espera pelo fixture pausas, "
-                'relogio_do_intervalo(mocker) ou mocker.patch("time.sleep")'
-            )
-            raise RuntimeError(recusadas[-1])
-        dormido[0] += segundos
+        nonlocal dormido, recusada
+        with trava:
+            if dormido + segundos > ESPERA_MAXIMA_OFFLINE:
+                recusada = recusada or (
+                    f"teste offline pediu time.sleep({segundos}) de verdade depois de dormir {dormido:.2f} s, "
+                    f"acima de {ESPERA_MAXIMA_OFFLINE} s; troque a espera pelo fixture pausas, "
+                    'relogio_do_intervalo(mocker) ou mocker.patch("time.sleep")'
+                )
+                raise RuntimeError(recusada)
+            dormido += max(segundos, 0)
         dormir(segundos)
 
     monkeypatch.setattr(time, "sleep", dormir_pouco)
     yield
-    assert not recusadas, recusadas[0]
+    assert recusada is None, recusada
 
 
 @pytest.fixture(autouse=True)

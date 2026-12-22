@@ -573,6 +573,7 @@ _ROTULO_DE_REPRESENTANTE = (
     r"advogad[oa]s?|adv|procurador(?:a|es|as)?|proc|curador(?:a|es)?|defensor(?:a|es)?"
     r"|representantes?(?:\s*\(s\))?(?: polo (?:ativo|passivo))?"
 )
+# Em minúsculas, sem ``re.I``: ver :func:`_rotulos`.
 _ROTULO = re.compile(
     rf"(?<![\w.])(?:(?P<representante>{_ROTULO_DE_REPRESENTANTE})|(?:{_ROTULO_DE_PARTE}))\.?"
     r"(?:\s*\([^()\n]{0,8}\))*(?:\s+d[oa]s?(?:\([oa]s?\))?\s+[^\W\d_]+)?(?:\s*\d{1,2})?[ \t\xa0]*:"
@@ -581,20 +582,19 @@ _ROTULO = re.compile(
     # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO".
     r"|\b(?:requerid|ajuizad|propost|movid|interpost|impetrad|oferecid|apresentad|formulad|promovid|manejad"
     r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])\b|\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b",
-    re.I,
 )
-# O mesmo padrão sem ``re.I``, para o texto já em minúsculas (as letras do padrão são todas minúsculas).
-# Com ``re.I``, cada começo de palavra tenta as dezenas de rótulos um a um; sem ele, o rótulo que não
-# começa pela letra é pulado na hora, e a busca leva menos da metade do tempo, com os mesmos achados.
-_ROTULO_EM_MINUSCULAS = re.compile(_ROTULO.pattern)
+# As letras que o ``re.I`` também casa com "i" e "s" e que o ``lower`` não troca, ou troca por duas ("İ").
+_COMO_NO_RE_I = str.maketrans("İıſ", "iis")
 
 
 def _rotulos(legivel: str) -> list[re.Match[str]]:
-    """Os rótulos de ``legivel``, com as posições de ``legivel`` (o grupo achado pode vir em minúsculas)."""
-    minusculo = legivel.lower()
-    if len(minusculo) != len(legivel):  # letra que vira duas em minúsculas ("İ"): as posições não batem
-        return list(_ROTULO.finditer(legivel))
-    return list(_ROTULO_EM_MINUSCULAS.finditer(minusculo))
+    """Os rótulos de ``legivel``, procurados no texto em minúsculas, com as mesmas posições.
+
+    As letras do padrão são todas minúsculas. Com ``re.I``, cada começo de palavra tentaria as
+    dezenas de rótulos um a um; sem ele, o rótulo que não começa pela letra é pulado na hora, e a
+    busca leva menos da metade do tempo, com os mesmos achados (o grupo achado vem em minúsculas).
+    """
+    return list(_ROTULO.finditer(legivel.translate(_COMO_NO_RE_I).lower()))
 
 
 # Onde termina o trecho do rótulo, além do rótulo seguinte e da quebra de linha.
@@ -1136,7 +1136,7 @@ def _no_repositorio(caminho: Path) -> str | None:
 
 def casa_com(caminho: Path, padroes: Iterable[str]) -> bool:
     """Se ``caminho`` (no repositório) casa com algum dos ``padroes`` relativos à raiz."""
-    relativo = _no_repositorio(caminho)
+    relativo = _no_repositorio(caminho.absolute())  # o relativo resolvido na pasta de agora
     return relativo is not None and any(fnmatch(relativo, padrao) for padrao in padroes)
 
 
