@@ -16,6 +16,7 @@ O mypy confere ``raspador`` contra :class:`RaspadorCJSG` (no eSAJ, contra
 ``EsajSearchScraper``), isto é, que a classe do tribunal aceita as chamadas
 dos testes comuns, como conferia as chamadas escritas em cada arquivo.
 """
+import re
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -222,6 +223,13 @@ class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj):
             "comarca",
             self.comarcas,
         )
+
+    def test_filtro_numero_recurso(self, scraper: EsajSearchScraper, pagina_1: pd.DataFrame) -> None:
+        """``numero_recurso`` traz só o recurso pedido, com ou sem máscara; número inexistente não traz nada."""
+        numero = pagina_1["processo"].iloc[0]
+        for pedido in (numero, re.sub(r"\D", "", numero)):
+            assert set(scraper.cjsg("", numero_recurso=pedido, paginas=1)["processo"]) == {numero}
+        assert scraper.cjsg("", numero_recurso="0000000-00.1999.8.00.0000", paginas=1).empty
 
     def test_lista_de_comarcas(self, scraper: EsajSearchScraper) -> None:
         """Os ids de :attr:`comarcas`, que :meth:`test_filtro_comarca` confere, saem de ``listar_comarcas()``."""

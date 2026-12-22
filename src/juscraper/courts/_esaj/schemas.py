@@ -90,9 +90,16 @@ class InputCJSGEsajBase(
 ):
     """Filtros do ``cjsg`` comuns ao eSAJ, que o código compartilhado lê; base do schema de cada tribunal."""
 
-    tipo_decisao: Literal["acordao", "monocratica"] = "acordao"
+    # Ao vivo em 22/12/2026, no TJAC, TJAL, TJCE, TJMS e TJSP, as duas buscas dão totais e decisões diferentes.
+    tipo_decisao: Literal["acordao", "monocratica"] = Field(
+        default="acordao", description='``"acordao"``, os acórdãos; ``"monocratica"``, as decisões monocráticas.'
+    )
     ementa: str | None = Field(default=None, description="Termo exigido na ementa.")
-    numero_recurso: str | None = None
+    # Vai em ``dados.nuProcOrigem``. Ao vivo em 22/12/2026, no TJAC, TJAL, TJCE e TJMS, com a máscara e sem ela, a busca
+    # traz só o processo da coluna ``processo`` (inclusive o número de um agravo, de 2º grau); número inexistente, zero.
+    numero_recurso: str | None = Field(
+        default=None, description="Número do recurso (a coluna ``processo``), com ou sem máscara."
+    )
     comarca: IdFiltro = Field(
         default=None, description="A coluna ``id`` de ``listar_comarcas()``; com lista, as de qualquer uma."
     )
