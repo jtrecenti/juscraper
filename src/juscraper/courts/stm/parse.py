@@ -77,7 +77,9 @@ def desfazer_windows_1252(texto: str) -> str:
     antes, porque o controle C1 cru pode ser o segundo byte de um par
     (``"GALVÃ\x83O"``); os controles soltos (``"ALÍNEA \x93E\x94"``) saem
     depois, por :func:`~juscraper.core.parse_utils.traduzir_c1_cp1252`. É o
-    texto da aba de processos e das movimentações.
+    texto da aba de processos e das movimentações. O JSON do eproc de 2º grau
+    não traz nem um nem outro (coleta de 05/12/2026), e o ``html`` dos modais
+    fica como veio.
     """
     return traduzir_c1_cp1252(desfazer_mojibake(texto))
 

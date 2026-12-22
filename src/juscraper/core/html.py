@@ -1,9 +1,58 @@
-"""Helpers compartilhados de leitura de HTML com ``lxml.html`` e ``cssselect``.
+r"""Helpers compartilhados de leitura de HTML com ``lxml.html`` e ``cssselect``.
 
 Substituem o ``BeautifulSoup(..., "html.parser")`` nas rotas quentes de parse
 e conferência de páginas HTML, mantendo a tolerância a fragmentos legados
 (``<td>``/``<tr>`` fora de ``<table>``) e a semântica de extração de texto com
 árvore nativa em C (``libxml2``).
+
+Armadilhas do ``lxml`` que já morderam parsers do pacote:
+
+- ``bool(elem)`` testa ``len(elem) > 0`` (``False`` para elemento sem filhos,
+  mesmo com texto) e levanta ``FutureWarning``: testar sempre ``elem is not None``.
+- ``elem.itertext()`` e ``elem.text_content()`` incluem o conteúdo de ``<style>`` e
+  ``<script>`` (o CSS já vazou no nome de partes do PJe): usar :func:`element_text`.
+- O texto logo depois de uma tag fechada (``<b>Baixa:</b> 01/01/2020``) fica em
+  ``elem.tail``, e ``drop_tree()`` e ``parent.remove(elem)`` o apagam junto: usar
+  :func:`remover_elemento`. Em ``fragments_fromstring``, o ``tail`` de cada fragmento
+  também conta.
+- ``"\x00"`` em ``.text`` levanta ``ValueError`` (controle XML): para marcador
+  temporário, usar um caractere da área de uso privado, como ``"\ue000"``.
+- ``node.cssselect(...)`` recompila o seletor a cada chamada e casa o próprio nó:
+  usar :func:`css_select` e :func:`css_first`, que compilam uma vez.
+
+Limites da ``libxml2`` (medidos em 14/12/2026, ``lxml`` 6.2.1 com ``libxml2`` 2.14.6,
+em 340 samples HTML): aninhamento de 256 níveis (maior real, 34), nó de texto ou
+atributo de 10 MB (maior real, 57 KB) e resposta mais pesada de 1,6 MB (``cjsg`` do STM).
+O ``huge_tree=True`` fica desligado: não protege nada que importe e esconde o corte
+(a profundidade segue limitada, em 2.048 níveis, e o nó de texto sobe a 1 GB); nenhum
+dos dois modos limita o documento inteiro, e a árvore ocupa de 8 a 10 vezes o HTML
+(100 MB de HTML levam de 0,5 a 0,9 GB), o que só :data:`LIMITE_DO_HTML` segura. O
+``requests`` lê o corpo inteiro antes de qualquer conferência, então o corpo recusado
+ocupa memória uma vez; limitar no HTTP pediria ``stream=True`` em todo pedido.
+
+Versões da ``libxml2``: as wheels de Linux e macOS do ``lxml`` 6.x trazem a 2.14; as de
+Windows, a 2.11.9; o ``lxml`` compilado, o pacote da distribuição e o do conda usam a do
+sistema (2.12, 2.13). Onde a diferença muda o dado dos raspadores, a leitura as iguala:
+
+- o trecho da contagem do STM termina no fim de uma tag (``stm/download.py::_no_trecho``):
+  cortado no meio de um atributo, a 2.11 e a 2.12 registram um ``ERR_NO_MEMORY`` com nível
+  ``FATAL`` falso e a leitura recusaria a página;
+- ``&nbsp`` sem ponto e vírgula: a 2.14 o decodifica, as anteriores o deixam no texto (o
+  nome do advogado do ``cposg`` do TJSP saía ``&nbsp Fulano``); :func:`_ler` põe o ponto
+  e vírgula antes do parse;
+- a regra de recusa é o nível ``FATAL`` ou o tipo ``ERR_NO_MEMORY``: da 2.13 em diante todo
+  limite registra ``FATAL``; a 2.11 e a 2.12 registram ``ERR_NO_MEMORY`` sem ``FATAL`` no nó
+  de texto e no script acima de 10 MB (o ``lxml`` anterior ao 6.0.2 nem nomeia o
+  ``ERR_RESOURCE_LIMIT``, mas o nível é ``FATAL``).
+
+Diferenças que ficam sem igualar, por não mudarem dado testado: a 2.14 normaliza ``\r\n``
+para ``\n`` (109 samples, 16 tribunais), lê a referência numérica da faixa 128 a 159
+(``&#150;``) como o caractere do windows-1252 e não como controle, deixa o texto solto
+direto no ``<body>`` (as anteriores o põem num ``<p>``) e mantém o nome inteiro de atributo
+malformado. Coletas feitas com versões diferentes podem mostrar essas diferenças no texto.
+Na 2.11, o atributo de mais de 10 MB corta o resto do documento sem registrar erro (nenhum
+portal chega perto). A resposta cortada dentro de um atributo é recusada na 2.11 e na 2.12
+e lida sem erro da 2.13 em diante.
 """
 from __future__ import annotations
 
@@ -29,13 +78,15 @@ LIMITE_DO_HTML = 50 * _MB
 """Maior HTML, em bytes, que :func:`parse_html` e :func:`fragmentos_html` leem.
 
 Nenhum limite da ``libxml2`` cobre o documento inteiro, e a árvore ocupa
-várias vezes o HTML; o valor sai da maior página real medida, com folga
-(números em ``docs/_dev/leitura-de-html.md`` > **Limites da leitura**).
+várias vezes o HTML; o valor sai da maior página real medida (cerca de 30 vezes
+menor), com folga para páginas maiores (processo com milhares de movimentações,
+``resultados_por_pagina`` maior). É conferido sobre ``len(origem)`` antes de decodificar
+e de novo nos bytes UTF-8 que o parser recebe.
 """
 
 # A mais antiga medida: a das wheels de Windows do lxml (2.11.9). As de Linux e
 # macOS trazem a 2.14, e o lxml compilado sobre a libxml2 do sistema (distribuição
-# Linux, conda) pode trazer outra (docs/_dev/leitura-de-html.md > Versão da libxml2).
+# Linux, conda) pode trazer outra (ver o docstring do módulo).
 _LIBXML2_MINIMA = (2, 11, 0)
 
 # ``&nbsp`` sem ponto e vírgula (o TJSP o põe antes do nome do advogado): a
@@ -77,7 +128,7 @@ def parse_html(origem: str | bytes | HtmlElement) -> HtmlElement:
 
     Lê com os limites padrão da ``libxml2`` (``huge_tree`` desligado) e
     recusa, em vez de cortar em silêncio, o HTML que passa deles ou de
-    :data:`LIMITE_DO_HTML` (``docs/_dev/leitura-de-html.md`` > **Limites da leitura**).
+    :data:`LIMITE_DO_HTML` (ver o docstring do módulo).
 
     Raises:
         HtmlForaDosLimitesError: ``origem`` passa de :data:`LIMITE_DO_HTML`,
@@ -111,7 +162,7 @@ def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -
     (ou nada, com ``ParserError``), e só o ``error_log`` registra a parada.
     A parada é um erro ``FATAL`` ou ``ERR_NO_MEMORY``, e o ``&nbsp`` sem ponto e
     vírgula o ganha antes do parse; o motivo de cada um, por versão da
-    ``libxml2``, está em ``docs/_dev/leitura-de-html.md`` > **Versão da libxml2**.
+    ``libxml2``, está no docstring do módulo.
     """
     _avisar_libxml2_antiga()
     _exigir_tamanho(len(origem))
