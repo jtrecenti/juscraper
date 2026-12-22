@@ -811,7 +811,7 @@ def test_429_curto_respeita_espera_do_falcao(falcao, mocker, espera):
     assert len(df) == len(_sample("acordaos")["documentos"])
 
 
-# --- Conferência de cada resposta (docs/_dev/contagem-e-conferencia.md) ---
+# --- Conferência de cada resposta ---
 
 # Corpo JSON do próprio backend, o mesmo do 403 de ``sessionId`` ausente (ver ``verificar_resposta``).
 _ENVELOPE_DE_ERRO = {"userMessage": "Tentativa inválida de acesso ao sistema"}

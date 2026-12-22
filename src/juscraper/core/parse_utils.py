@@ -337,8 +337,9 @@ def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> 
     """Troca por ``None`` a data com que o backend grava a que falta.
 
     Um "zero" do sistema, como 01/01/1970 ou 30/12/1899; aplicada antes da
-    conversão das colunas. Regra em ``docs/_dev/datas.md`` > **Data ausente na
-    saída**. Mutação in-place + retorno; colunas ausentes são ignoradas.
+    conversão das colunas. O marcador sai vazio, igual à célula que veio sem
+    data, e ``DATA_AUSENTE`` do ``parse.py`` do tribunal traz a medição dele.
+    Mutação in-place + retorno; colunas ausentes são ignoradas.
 
     Args:
         df: DataFrame alvo.

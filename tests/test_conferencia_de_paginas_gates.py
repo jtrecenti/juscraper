@@ -1,6 +1,6 @@
 """Gates da conferência de páginas em ``src/juscraper/courts/`` e ``aggregators/``.
 
-Regra (docs/_dev/contagem-e-conferencia.md): toda
+Regra: toda
 resposta é conferida como a página esperada antes de se ler algo dela;
 contagem ausente levanta; página pedida dentro do total traz ao menos um item
 e não repete outra. Os gates reprovam as formas mais comuns de quebrar a
@@ -28,8 +28,7 @@ regra:
   ``baixar_paginas_pedidas`` chamados no mesmo módulo são a decisão à mão
   entre os dois caminhos, cada um com a sua conferência.
 * **Resposta JSON lida à mão.** O portal JSON declara a ``RespostaJson`` e
-  lê contagem, itens e chaves só por ela (docs/_dev/paginacao.md >
-  **Definição de pronto da paginação**): ``contagem_json`` e ``itens_json``
+  lê contagem, itens e chaves só por ela: ``contagem_json`` e ``itens_json``
   chamados no raspador, e o leitor em ``lambda`` passado a ``BuscaComTeto`` (``itens``,
   ``contar_resultados``, ``chave``) ou a ``baixar_paginas_pedidas``
   (``itens_da_pagina``), são a leitura à mão que deixa a contagem e a
@@ -263,7 +262,7 @@ def test_indice_de_listas_pelo_ponto_de_entrada_comum():
     assert not divergencias, (
         "Módulo com listas_da_janela na BuscaComTeto chama baixar_dividindo_por_data ou baixar_paginas_pedidas: "
         "chame baixar_com_teto(busca, paginas, inicio, fim, OpcoesDaColeta(auto_chunk=, primeira=)), que decide "
-        "entre a divisão e o laço comum e segue o índice nos dois (docs/_dev/paginacao.md). Arquivo corrigido sai de "
+        "entre a divisão e o laço comum e segue o índice nos dois. Arquivo corrigido sai de "
         f"EXCECOES_INDICE_FORA_DO_COMUM. Divergências: {divergencias}"
     )
 

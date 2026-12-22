@@ -1,4 +1,4 @@
-"""Conferência de cada resposta do ``cjsg`` do TJMG (docs/_dev/contagem-e-conferencia.md).
+"""Conferência de cada resposta do ``cjsg`` do TJMG.
 
 Toda resposta é conferida como a página esperada antes de se ler algo dela:
 o formulário que abre a sessão do captcha, a página 1 (lista ou aviso de
