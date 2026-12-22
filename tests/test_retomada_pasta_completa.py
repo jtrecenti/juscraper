@@ -26,12 +26,20 @@ from tests import test_contrato_paginas_explicitas as portais
 from tests._esaj._portal_cjpg import PortalFalso as PortalCjpgEsaj
 from tests._esaj.cjsg import add_get as esaj_add_get
 from tests._esaj.cjsg import add_post as esaj_add_post
-from tests._helpers import corpo_da_pagina, load_sample
+from tests._esaj.test_cpopg_familia_contract import CNJS as CNJ_DO_CPOPG
+from tests._esaj.test_cpopg_familia_contract import registrar_busca as esaj_registrar_busca
+from tests._helpers import PDF_FALSO, corpo_da_pagina, load_sample, registrar_rota_acordao
 from tests.schemas._registro import INPUT_SCHEMAS, resolve
+from tests.tjac.test_acordao_contract import CNJ as TJAC_PROCESSO
+from tests.tjal.test_acordao_contract import APELACAO as TJAL_PROCESSO
+from tests.tjal.test_acordao_contract import JULGAMENTO as TJAL_JULGAMENTO
+from tests.tjam.test_acordao_contract import APELACAO as TJAM_PROCESSO
+from tests.tjam.test_acordao_contract import JULGAMENTO as TJAM_JULGAMENTO
 from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
 from tests.tjmg._helpers import add_captcha, add_dwr, add_form
 from tests.tjmg.test_cjsg_auto_chunk_contract import HOJE, TETO
 from tests.tjmg.test_cjsg_auto_chunk_contract import _Portal as _PortalTJMG
+from tests.tjms import test_cjpg_contract as tjms_cjpg
 from tests.tjmt.test_cjsg_contract import API_URL as TJMT_API_URL
 from tests.tjpe import test_cpopg_contract as tjpe
 from tests.tjpr._helpers import add_ementa_completa as tjpr_add_ementa_completa
@@ -40,6 +48,8 @@ from tests.tjpr._helpers import add_search_page as tjpr_add_search_page
 from tests.tjrj import _cjsg as tjrj
 from tests.tjrr import test_cjsg_contract as tjrr
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
+from tests.tjsp import test_acordao_contract as tjsp_acordao
+from tests.tjsp import test_sentenca_contract as tjsp_sentenca
 from tests.tjto.test_cjsg_contract import _add_post as tjto_add_post
 from tests.trf1 import test_cposg_contract as trf1_cposg
 from tests.trf3 import _api as trf3_api
@@ -197,6 +207,17 @@ def _trf3_processual(metodo: str, base_url: str, cnj: str) -> Callable[[Any], Ch
     return registrar
 
 
+def _cpopg(sigla: str) -> Callable[[Any], Chamada]:
+    """O ``cpopg`` dos eSAJ de ``tests/_esaj/test_cpopg_familia_contract.py``: a busca pelo CNJ cai no processo."""
+
+    def registrar(_mocker) -> Chamada:
+        esaj_registrar_busca(sigla, CNJ_DO_CPOPG[sigla])
+        raspador = jus.scraper(sigla, sleep_time=0)
+        return lambda pasta: raspador.cpopg(CNJ_DO_CPOPG[sigla], retomada=pasta)
+
+    return registrar
+
+
 def _trf5(_mocker) -> Chamada:
     trf5_cpopg._registrar_ate_o_detalhe()  # noqa: SLF001 - o portal de mentira do contrato do TRF5
     return lambda pasta: jus.scraper("trf5", sleep_time=0).cpopg([trf5_cpopg.CNJ], retomada=pasta)
@@ -207,6 +228,46 @@ def _tjpe(_mocker) -> Chamada:
     tjpe._busca()  # noqa: SLF001
     tjpe._detalhe()  # noqa: SLF001
     return lambda pasta: jus.scraper("tjpe", sleep_time=0).cpopg([tjpe.CNJ], retomada=pasta)
+
+
+def _acordao_por_processo(sigla: str, cenario: str, cnj: str, julgamento: str) -> Callable[[Any], Chamada]:
+    """O acórdão pela movimentação do processo, com as rotas gravadas de ``registrar_rota_acordao``."""
+
+    def registrar(_mocker) -> Chamada:
+        raspador = jus.scraper(sigla, sleep_time=0)
+        registrar_rota_acordao(sigla, cenario, raspador.BASE_URL, raspador.CPOSG_PATH)
+        tabela = pd.DataFrame({"processo": [cnj], "data_julgamento": [julgamento]})
+        return lambda pasta: raspador.baixar_acordaos_por_processo(
+            tabela, pasta.parent / "baixados", retomada=pasta
+        )
+
+    return registrar
+
+
+def _acordao_do_cjsg(sigla: str) -> Callable[[Any], Chamada]:
+    """O acórdão pelo ``cd_acordao`` do cjsg (``cjsg/getArquivo.do``): um pedido por linha."""
+
+    def registrar(_mocker) -> Chamada:
+        raspador = jus.scraper(sigla, sleep_time=0)
+        responses.add(
+            responses.GET, f"{raspador.BASE_URL}cjsg/getArquivo.do", body=PDF_FALSO, content_type="application/pdf"
+        )
+        tabela = pd.DataFrame({"cd_acordao": ["1001", "1002"], "cd_foro": ["0", "0"]})
+        return lambda pasta: raspador.baixar_acordaos(tabela, pasta.parent / "baixados", retomada=pasta)
+
+    return registrar
+
+
+def _sentenca(registrar_portal: Callable[[], None], sigla: str, linha: dict[str, Any]) -> Callable[[Any], Chamada]:
+    """A sentença do cjpg (``cjpg/obterArquivo.do``, a pasta e o ``getPDF.do``), de uma linha."""
+
+    def registrar(_mocker) -> Chamada:
+        registrar_portal()
+        raspador = jus.scraper(sigla, sleep_time=0)
+        tabela = pd.DataFrame([linha])
+        return lambda pasta: raspador.baixar_sentencas(tabela, pasta.parent / "baixados", retomada=pasta)
+
+    return registrar
 
 
 CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
@@ -223,6 +284,37 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf3", "cposg"): _trf3_processual("cposg", BASE_URL_2G, "50211226520184036100"),
     ("trf5", "cpopg"): _trf5,
     ("tjpe", "cpopg"): _tjpe,
+    **{(sigla, "cpopg"): _cpopg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce")},
+    ("tjac", "baixar_acordaos_por_processo"): _acordao_por_processo(
+        "tjac", "dois_acordaos", TJAC_PROCESSO, "13/04/2026"
+    ),
+    ("tjal", "baixar_acordaos_por_processo"): _acordao_por_processo(
+        "tjal", "apelacao", TJAL_PROCESSO, TJAL_JULGAMENTO
+    ),
+    ("tjam", "baixar_acordaos_por_processo"): _acordao_por_processo(
+        "tjam", "apelacao", TJAM_PROCESSO, TJAM_JULGAMENTO
+    ),
+    ("tjsp", "baixar_acordaos_por_processo"): _acordao_por_processo(
+        "tjsp", "modal_incidentes", tjsp_acordao.CNJ, "21/09/2026"
+    ),
+    ("tjce", "baixar_acordaos"): _acordao_do_cjsg("tjce"),
+    ("tjsp", "baixar_acordaos"): _acordao_do_cjsg("tjsp"),
+    ("tjms", "baixar_sentencas"): _sentenca(
+        tjms_cjpg._registrar_sentenca,  # noqa: SLF001 - o portal de mentira do contrato do TJMS
+        "tjms",
+        {
+            "cd_processo": tjms_cjpg.CD_PROCESSO, "cd_foro": tjms_cjpg.CD_FORO,
+            "nm_alias": tjms_cjpg.NM_ALIAS, "cd_documento": tjms_cjpg.CD_DOCUMENTO,
+        },
+    ),
+    ("tjsp", "baixar_sentencas"): _sentenca(
+        tjsp_sentenca._registrar_sentenca,  # noqa: SLF001 - o portal de mentira do contrato do TJSP
+        "tjsp",
+        {
+            "cd_processo": tjsp_sentenca.CD_PROCESSO, "cd_foro": tjsp_sentenca.CD_FORO,
+            "nm_alias": None, "cd_documento": tjsp_sentenca.CD_DOCUMENTO,
+        },
+    ),
     **{(sigla, "cjpg"): _esaj_cjpg(sigla) for sigla in ("tjms", "tjsp")},
     ("tjmt", "cjsg"): _tjmt,
     **{("tjto", metodo): _tjto(metodo) for metodo in ("cjsg", "cjpg")},
@@ -261,20 +353,9 @@ _ITENS = (
     "laço de itens sem portal simulado aqui: o laço não pede o item gravado, mas o que o download pede antes dele "
     "(sessão, token, login) ainda não é conferido"
 )
-_ESAJ_ITENS = "download do eSAJ por item (cpopg, acórdão, sentença) sem portal simulado de pasta completa"
 _STM = "método do STM sem portal simulado de pasta completa (a pasta completa do cjsg está em COBERTOS)"
 
 SEM_CENARIO: dict[tuple[str, str], str] = {
-    **dict.fromkeys(
-        [
-            ("tjac", "baixar_acordaos_por_processo"), ("tjal", "baixar_acordaos_por_processo"),
-            ("tjam", "baixar_acordaos_por_processo"), ("tjsp", "baixar_acordaos_por_processo"),
-            ("tjce", "baixar_acordaos"), ("tjsp", "baixar_acordaos"),
-            ("tjms", "baixar_sentencas"), ("tjsp", "baixar_sentencas"),
-            ("tjac", "cpopg"), ("tjal", "cpopg"), ("tjam", "cpopg"), ("tjce", "cpopg"),
-        ],
-        _ESAJ_ITENS,
-    ),
     **dict.fromkeys(
         [("stm", "baixar_inteiros_teores"), ("stm", "baixar_modais"), ("stm", "listar_processos"),
          ("stm", "listar_sessoes"), ("stm", "movimentacoes"), ("stm", "pautas")],
@@ -330,4 +411,8 @@ def test_pasta_completa_volta_sem_requisicao(chave, mocker, tmp_path):
         repetida = chamar(pasta)
 
     assert not responses.calls, [f"{c.request.method} {c.request.url}" for c in responses.calls]
-    assert repetida.equals(gravada) if isinstance(gravada, pd.DataFrame) else repetida == gravada
+    if isinstance(gravada, dict):  # o cpopg devolve as tabelas por nome
+        assert list(repetida) == list(gravada)
+        assert all(repetida[nome].equals(tabela) for nome, tabela in gravada.items())
+    else:
+        assert repetida.equals(gravada) if isinstance(gravada, pd.DataFrame) else repetida == gravada
