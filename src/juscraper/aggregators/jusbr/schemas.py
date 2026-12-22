@@ -1,6 +1,6 @@
-"""Pydantic schemas for the JusBR aggregator.
+"""Schemas pydantic do agregador JusBR.
 
-Wired em :mod:`juscraper.aggregators.jusbr.client`: ``auth``, ``auth_govbr``,
+Ligados em :mod:`juscraper.aggregators.jusbr.client`: ``auth``, ``auth_govbr``,
 ``cpopg`` e ``download_documents`` validam a entrada pelo schema (atributos
 ``INPUT_*`` de :class:`JusbrScraper`).
 """
@@ -14,7 +14,7 @@ from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
 class InputAuthJusBR(BaseModel):
-    """Parâmetros de :meth:`JusbrScraper.auth`."""
+    """Filtros de :meth:`JusbrScraper.auth`."""
 
     token: str
 
@@ -25,7 +25,7 @@ class InputAuthJusBR(BaseModel):
 
 
 class InputAuthGovbrJusBR(InputAuthGovbrBase):
-    """Parâmetros de :meth:`JusbrScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
+    """Filtros de :meth:`JusbrScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
 
 
 class InputCPOPGJusBR(CnjInputBase, RetomadaMixin):
@@ -41,7 +41,7 @@ class OutputCPOPGJusBR(BaseModel):
 
 
 class InputDownloadDocumentsJusBR(RetomadaMixin):
-    """Parâmetros de :meth:`JusbrScraper.download_documents`."""
+    """Filtros de :meth:`JusbrScraper.download_documents`."""
 
     base_df: pd.DataFrame
     max_docs_per_process: int | None = Field(default=None, ge=0)

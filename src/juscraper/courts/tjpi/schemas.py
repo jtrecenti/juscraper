@@ -15,7 +15,7 @@ TipoTJPI = Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de 
 
 
 class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJPI."""
+    """Filtros de :meth:`TJPIScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 

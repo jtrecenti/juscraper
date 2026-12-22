@@ -9,6 +9,7 @@ from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    NoneUsaOPadrao,
     OutputCJSGBase,
     PaginasMixin,
     RetomadaMixin,
@@ -20,11 +21,12 @@ from .download import MAX_TAMANHO_PAGINA
 
 
 class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
-    """Filtros comuns a ``listar_decisoes`` e ``contar_decisoes``; as datas vão em ``ddMMyyyy``."""
+    """Filtros comuns a :meth:`STFScraper.listar_decisoes` e :meth:`STFScraper.contar_decisoes`."""
 
-    BACKEND_DATE_FORMAT: ClassVar[str] = "%d%m%Y"
+    BACKEND_DATE_FORMAT: ClassVar[str] = "%d%m%Y"  # as datas vão à API em ``ddMMyyyy``
 
-    pesquisa: str
+    # Sem termo, a busca vai com ``"*"``, que traz tudo o que os filtros selecionam.
+    pesquisa: NoneUsaOPadrao[str] = "*"
     base: Literal["decisoes", "acordaos"] = Field(default="decisoes", description="``decisoes`` são as monocráticas.")
     classe: Annotated[str | list[str] | None, SemItemVazio] = Field(
         default=None, description="Sigla da classe, como ``Rcl``."
@@ -39,7 +41,7 @@ class _InputFiltrosSTF(DataJulgamentoMixin, DataPublicacaoMixin):
 
 
 class InputListarDecisoesSTF(PaginasMixin, RetomadaMixin, _InputFiltrosSTF):
-    """Filtros de :meth:`STFScraper.listar_decisoes`; sem termo, o client manda ``pesquisa="*"``."""
+    """Filtros de :meth:`STFScraper.listar_decisoes`."""
 
     tamanho_pagina: TamanhoPagina = Field(
         default=MAX_TAMANHO_PAGINA, le=MAX_TAMANHO_PAGINA, description="O máximo é o limite da API."

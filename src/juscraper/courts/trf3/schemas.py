@@ -8,11 +8,11 @@ from .._pje_api.schemas import CamposProcessoPJe, CnjInputPJe
 
 
 class InputCpopgTRF3(CnjInputPJe):
-    """Entrada aceita por :meth:`TRF3Scraper.cpopg`."""
+    """Filtros de :meth:`TRF3Scraper.cpopg`."""
 
 
 class InputCposgTRF3(CnjInputPJe):
-    """Entrada aceita por :meth:`TRF3Scraper.cposg`."""
+    """Filtros de :meth:`TRF3Scraper.cposg`."""
 
 
 class OutputCpopgTRF3(OutputCnjConsultaBase, CamposProcessoPJe):

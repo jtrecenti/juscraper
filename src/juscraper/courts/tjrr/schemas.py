@@ -23,7 +23,7 @@ _NUMERO_COM_MASCARA = re.compile(r"[\d.\-\s]+")
 
 
 class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJRR."""
+    """Filtros de :meth:`TJRRScraper.cjsg`."""
 
     relator: NomeOuLista = Field(
         default=None,

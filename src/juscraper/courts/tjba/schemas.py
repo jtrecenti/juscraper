@@ -24,7 +24,7 @@ OrdenadoPor = Literal["dataPublicacao", "relevancia"]
 
 
 class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJBA."""
+    """Filtros de :meth:`TJBAScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 

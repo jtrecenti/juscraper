@@ -8,7 +8,6 @@ from juscraper.utils.params import (
     IntervaloDeDatas,
     converter_intervalo_usuario,
     normalize_datas,
-    normalize_pesquisa,
     pop_datas_canonicas,
     raise_on_extra_kwargs,
 )
@@ -29,7 +28,6 @@ def search_input(
     Devolve também os limites lidos, em ``date``, para a divisão por data da
     coleta, que assim não relê o texto já convertido para o ``BACKEND_DATE_FORMAT``.
     """
-    pesquisa = normalize_pesquisa(pesquisa)
     dates = normalize_datas(**kwargs)
     pop_datas_canonicas(kwargs)
     limites = {
@@ -37,10 +35,9 @@ def search_input(
         for eixo in ("julgamento", "publicacao")
     }
     try:
-        entrada = schema(
-            pesquisa=pesquisa,
-            **{key: value for key, value in dates.items() if value is not None},
-            **kwargs,
+        # ``model_validate``: o ``None`` de ``pesquisa`` vira ``"*"`` no schema, que o construtor tipado não aceita.
+        entrada = schema.model_validate(
+            {"pesquisa": pesquisa, **{key: value for key, value in dates.items() if value is not None}, **kwargs}
         )
     except ValidationError as exc:
         raise_on_extra_kwargs(exc, method, schema_cls=schema)

@@ -1,19 +1,20 @@
-"""Pydantic schemas for the Falcao aggregator (Jurisprudencia Nacional da JT).
+"""Schemas pydantic do agregador Falcão (Jurisprudência Nacional da Justiça do Trabalho).
 
-O sistema "Jurisprudencia Nacional" (hospedado pelo CSJT em
-``https://jurisprudencia.jt.jus.br``, backend interno ``falcao``) expoe uma
-busca unica sobre varias colecoes de documentos da Justica do Trabalho (TST +
-os 24 TRTs). O endpoint publico ``/no-auth/pesquisa`` aceita um termo livre
-(``texto``), a colecao alvo (``colecao``) e filtros opcionais.
+O sistema "Jurisprudência Nacional" (hospedado pelo CSJT em
+``https://jurisprudencia.jt.jus.br``, backend interno ``falcao``) expõe uma
+busca única sobre várias coleções de documentos da Justiça do Trabalho (o TST e
+os 24 TRTs). O endpoint público ``/no-auth/pesquisa`` aceita um termo livre
+(``texto``), a coleção (``colecao``) e filtros opcionais.
 
 Particularidades do backend refletidas aqui:
 
-- **Colecao obrigatoria**: sem ``colecao`` o backend levanta ``NullPointerException``.
-  Default ``"acordaos"`` (jurisprudencia de 2o grau, caso mais comum).
-- **Tamanho de pagina restrito**: usuarios nao autenticados so podem pedir
-  paginas de tamanho 5 ou 10. Qualquer outro valor recebe 403 do backend.
-- **Datas em ISO** ``AAAA-MM-DD`` filtrando por data de juntada (``dataJuntada``);
-  ``DD/MM/AAAA`` e ``date`` sao convertidos antes de submeter.
+- **Coleção obrigatória**: sem ``colecao``, o backend levanta
+  ``NullPointerException``. O padrão é ``"acordaos"`` (jurisprudência de 2º
+  grau, o caso mais comum).
+- **Tamanho de página restrito**: sem autenticação, só se pedem páginas de 5 ou
+  10 resultados; outro valor recebe 403 do backend.
+- **Datas em ISO** (``AAAA-MM-DD``), pela data de juntada (``dataJuntada``);
+  ``DD/MM/AAAA`` e ``date`` são convertidos antes do envio.
 """
 from __future__ import annotations
 

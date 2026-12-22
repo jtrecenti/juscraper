@@ -25,6 +25,7 @@ import griffe
 import pytest
 
 from tests._api_publicada import e_stub, excecoes_em_raises, metodos_publicados, objetos_publicados, rotulo
+from tests.schemas._registro import modulos_de_schemas, schemas_definidos
 
 SEM_ACENTO = frozenset([
     "alcada", "alem", "apos", "arbitrarios", "area", "areas", "arvore", "ate", "automatica", "automatico",
@@ -118,6 +119,21 @@ def test_api_publicada_em_portugues_com_acento():
         if objeto.docstring and (suspeitas := palavras_suspeitas(objeto.docstring.value))
     ]
     assert faltas == [], "palavras sem acento ou em inglês na API publicada:\n" + "\n".join(faltas)
+
+
+def test_schemas_em_portugues_com_acento():
+    """Os schemas ficam fora da referência, mas as descrições dos campos saem na página de filtros."""
+    textos = [(f"módulo {mod.__name__}", mod.__doc__) for mod in modulos_de_schemas()]
+    for schema in schemas_definidos():
+        nome = f"{schema.__module__}.{schema.__name__}"
+        textos.append((nome, vars(schema).get("__doc__")))
+        textos += [(f"{nome}.{campo}", info.description) for campo, info in schema.model_fields.items()]
+    faltas = [
+        f"{onde}: {', '.join(dict.fromkeys(suspeitas))}"
+        for onde, texto in textos
+        if texto and (suspeitas := palavras_suspeitas(texto))
+    ]
+    assert faltas == [], "palavras sem acento ou em inglês nos schemas:\n" + "\n".join(faltas)
 
 
 def problema_do_stub(funcao: griffe.Function) -> str | None:

@@ -1,20 +1,20 @@
-"""Type aliases reutilizados pelos schemas pydantic (refs #232).
+"""Tipos reutilizados pelos schemas pydantic (refs #232).
 
-Centraliza coercoes que aparecem em multiplos endpoints. Cada alias usa
-``Annotated[..., _ValidadorComum(...)]`` para colar a coercao no field, em vez
-de duplicar helpers ``coerce_*`` no caller (padrao novo no projeto, alinhado a
-pydantic v2).
+Centraliza as coerções que aparecem em vários endpoints. Cada tipo usa
+``Annotated[..., _ValidadorComum(...)]`` para colar a coerção no campo, em vez
+de duplicar helpers ``coerce_*`` em quem chama (padrão novo no projeto, alinhado
+ao pydantic v2).
 
-Tipos disponiveis:
+Tipos disponíveis:
 
 - :data:`InteiroSemBool` — inteiro que rejeita ``bool`` (inclusive
-  ``numpy.bool_``) antes da coercao do pydantic, mantendo a coercao de strings
-  numericas. Base de :data:`TamanhoPagina`; use direto quando o endpoint tem
-  dominio proprio que o ``ge=1`` atropelaria na mensagem (Falcao: 5 ou 10).
-- :data:`TamanhoPagina` — :data:`InteiroSemBool` positivo. Limites proprios do
+  ``numpy.bool_``) antes da coerção do pydantic, mantendo a coerção de textos
+  numéricos. Base de :data:`TamanhoPagina`; use direto quando o endpoint tem
+  domínio próprio que o ``ge=1`` atropelaria na mensagem (Falcão: 5 ou 10).
+- :data:`TamanhoPagina` — :data:`InteiroSemBool` positivo. Limites próprios do
   endpoint entram como ``Field(...)`` no campo.
 - :data:`NoneUsaOPadrao` — ``NoneUsaOPadrao[T]``: o campo aceita ``None`` e o
-  troca pelo padrao do campo.
+  troca pelo padrão do campo.
 - :data:`IdFiltro` — IDs internos do tribunal que aceitam ``int``, ``str`` ou
   ``list[int | str]``. Coage para ``str | None``, montando CSV quando lista;
   recusa id vazio (:func:`_coerce_id_filtro`). Use em campos cujo backend
@@ -31,17 +31,17 @@ Tipos disponiveis:
   :class:`~juscraper.utils.opcoes.Opcoes`.
 - :data:`BuscarEm` — onde procurar ``pesquisa``: ``"ementa"`` ou
   ``"inteiro_teor"`` (ver ``docs/api-conventions.qmd``). Tribunal com valor
-  proprio declara o seu ``Literal`` (STM: ``"numero"``).
-- :data:`PaginasNormalizadas` — ``paginas`` depois da normalizacao, opaca
+  próprio declara o seu ``Literal`` (STM: ``"numero"``).
+- :data:`PaginasNormalizadas` — ``paginas`` depois da normalização, opaca
   (:class:`~juscraper.utils.pagination.Paginas`); tipo de
   :attr:`PaginasMixin.paginas_normalizadas`.
 - :data:`DataConvertida` — data que o raspador converte de ``date``/``datetime``
   para o texto do backend antes do pydantic.
 
-Campo que aceita mais do que a anotacao declara o tipo de entrada em
+Campo que aceita mais do que a anotação declara o tipo de entrada em
 ``json_schema_input_type`` (no ``BeforeValidator`` do campo ou no
-``field_validator(mode="before")``): e dali que ``docs/_filtros.py`` tira o tipo
-da pagina de filtros e o teste de paridade, o das docstrings.
+``field_validator(mode="before")``): é dali que ``docs/_filtros.py`` tira o tipo
+da página de filtros e o teste de paridade, o das docstrings.
 """
 from __future__ import annotations
 
@@ -245,14 +245,11 @@ def _ja_convertida(valor: object) -> object:
     return valor
 
 
+_FORMATOS = [f"``{formato}``" for formato in _FORMATOS_ACEITOS_TEXTO.split(", ")]
 DataConvertida = Annotated[
     str | None,
     _ValidadorComum(_ja_convertida, json_schema_input_type=str | date | None),
-    Field(
-        description="Dia inclusive. Aceita "
-        + ", ".join(f"``{formato}``" for formato in _FORMATOS_ACEITOS_TEXTO.split(", "))
-        + ", ``date`` ou ``datetime``."
-    ),
+    Field(description=f"Dia inclusive. Aceita {', '.join(_FORMATOS[:-1])} ou {_FORMATOS[-1]}."),
 ]
 """Data já no texto do backend, que o método público aceita também como ``date``/``datetime``.
 
