@@ -394,7 +394,7 @@ markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
     "integration: hits live external services (run with '-m integration')",
     "release: comprehensive tests run before major releases (deselect with '-m \"not release\"')",
-    "vcr: uses pytest-recording cassettes",
+    "gate: análise estática cujo resultado não depende da versão do Python nem do sistema; no CI roda só na perna de cobertura (CONTRIBUTING.md, Testes e CI)",
     "anti_bot: integration test prone to anti-bot blocking (e.g. Akamai on TRF PJe); a BotChallengeBlockedError is reported as xfail (env-dependent on the client IP), so a real regression still fails loudly",
 ]
 filterwarnings = [
@@ -423,6 +423,11 @@ timeout = 300
 
 [tool.coverage.run]
 source = ["src"]
+# sys.monitoring (PEP 669): na suíte com `-n 4`, 52,7 s em vez dos 67,7 s do ctrace, com o mesmo total (98,20%). O
+# Python 3.11 não tem sys.monitoring e volta ao ctrace; sem o disable_warnings, o aviso de lá vira erro pelo
+# filterwarnings da suíte e derruba o `pytest --cov`.
+core = "sysmon"
+disable_warnings = ["no-sysmon"]
 omit = [
     "*/tests/*",
     "*/test_*",

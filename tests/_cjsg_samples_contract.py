@@ -152,7 +152,7 @@ PORTAIS: dict[str, Portal] = {
             "data_publicacao",
             "ementa",
         },
-        (50, 25),
+        (200, 100),
     ),
     "tjpb": Portal(
         lambda pesquisa, numero, sample: pagina_tjpb(pesquisa, page=numero, sample_path=sample),

@@ -20,6 +20,9 @@ from pathlib import Path
 import pytest
 from pylint.checkers.symilar import Symilar  # type: ignore[import-not-found,unused-ignore]
 
+# Marcador gate: análise estática, roda no CI só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
+pytestmark = pytest.mark.gate
+
 TESTES = Path(__file__).resolve().parent
 LIMITE = 10
 
