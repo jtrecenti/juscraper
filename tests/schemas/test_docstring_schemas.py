@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import inspect
 import re
-from collections.abc import Iterable
+from collections.abc import Collection
 from functools import cache
 
 import pytest
@@ -258,11 +258,11 @@ def test_descricao_nao_abre_com_o_nome_do_campo() -> None:
 #: Campo cuja ``Field(description=...)`` sai de uma tabela do código (item 6): schema, campo e as chaves da tabela
 #: que a descrição lista. O que a tabela ganha aparece na página sem mexer na descrição; uma descrição
 #: escrita à mão deixaria de acompanhá-la, e este teste reprova.
-_DESCRICOES_DE_TABELA: list[tuple[type[BaseModel], str, Iterable[str]]] = [
-    (InputCJSGTJES, "core", CAMPOS_POR_CORE.keys() - {"pje1g"}),
-    (InputCJSGTJES, "ordenacao", ORDENACOES_POR_CORE.keys() - {"pje1g"}),
+_DESCRICOES_DE_TABELA: list[tuple[type[BaseModel], str, Collection[str]]] = [
+    (InputCJSGTJES, "core", tuple(CAMPOS_POR_CORE.keys() - {"pje1g"})),
+    (InputCJSGTJES, "ordenacao", tuple(ORDENACOES_POR_CORE.keys() - {"pje1g"})),
     (InputListarDecisoesFalcao, "colecao", COLECOES),
-    (InputListarDecisoesFalcao, "tamanho_pagina", map(str, TAMANHOS_PERMITIDOS)),
+    (InputListarDecisoesFalcao, "tamanho_pagina", tuple(map(str, TAMANHOS_PERMITIDOS))),
     (InputListarDecisoesFalcao, "ordenacao", ORDENACOES),
     (InputListarProcessosDataJud, "tipos_movimentacao", TIPOS_MOVIMENTACAO),
     (InputCJSGTJPA, "origem", ORIGENS),
@@ -274,7 +274,7 @@ _DESCRICOES_DE_TABELA: list[tuple[type[BaseModel], str, Iterable[str]]] = [
     ("schema", "campo", "chaves"),
     [pytest.param(*caso, id=f"{caso[0].__name__}.{caso[1]}") for caso in _DESCRICOES_DE_TABELA],
 )
-def test_descricao_lista_a_tabela_do_codigo(schema: type[BaseModel], campo: str, chaves: Iterable[str]) -> None:
+def test_descricao_lista_a_tabela_do_codigo(schema: type[BaseModel], campo: str, chaves: Collection[str]) -> None:
     descricao = schema.model_fields[campo].description or ""
     faltam = sorted(chave for chave in chaves if f"``{chave}``" not in descricao)
     assert not faltam, f"{schema.__name__}.{campo}: a descrição não lista {faltam} da tabela do código: {descricao!r}"

@@ -352,16 +352,13 @@ def test_meth_curto_cita_metodo_publico_da_propria_classe():
 _PAPEL_COM_NOME = re.compile(r":(?:py:)?\w+:`~?([^`]*)`")
 
 
-_QUALQUER_PAPEL = re.compile(r":(?:py:)?\w+:`[^`]*`")
-
-
 def _nomes_pontuados_sem_caminho() -> tuple[int, list[str]]:
     """Papéis com nome pontuado sem caminho completo nas docstrings que a referência publica."""
     total = 0
     achados = []
     for objeto in objetos_publicados():
         docstring = objeto.docstring.value if objeto.docstring else ""
-        total += len(_QUALQUER_PAPEL.findall(docstring))
+        total += len(_PAPEL_COM_NOME.findall(docstring))
         achados += [
             f"{objeto.path}: {papel.group(0)}"
             for papel in _PAPEL_COM_NOME.finditer(docstring)

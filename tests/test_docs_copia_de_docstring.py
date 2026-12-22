@@ -14,6 +14,8 @@ cópia, reprova.
 import difflib
 import inspect
 import logging
+from functools import cache
+from typing import NamedTuple
 
 import griffe
 import pytest
@@ -28,12 +30,11 @@ LIMIAR = 0.8
 LINHAS_MINIMAS = 10
 
 
-class Acrescimo:
+class Acrescimo(NamedTuple):
     """O que a cópia tem a mais ou diferente da base, e que o gate deixa de comparar."""
 
-    def __init__(self, *, parametros: tuple[str, ...], excecoes: tuple[str, ...]) -> None:
-        self.parametros = set(parametros)
-        self.excecoes = set(excecoes)
+    parametros: tuple[str, ...]
+    excecoes: tuple[str, ...]
 
 
 #: ``(classe, método)`` da cópia -> o que ela acrescenta à docstring da base. O ``Examples:`` nunca é comparado:
@@ -44,6 +45,7 @@ COPIAS = {
 }
 
 
+@cache
 def _par_de_copias() -> dict[tuple[str, str], tuple[type, type]]:
     """Sobrescritas publicadas quase iguais à docstring que sobrescrevem -> ``(classe, base)``."""
     list(modulos())  # importa o pacote inteiro, para a MRO ver todas as bases
@@ -56,9 +58,8 @@ def _par_de_copias() -> dict[tuple[str, str], tuple[type, type]]:
             base = next((b for b in classe.__mro__[1:] if nome in vars(b) and inspect.getdoc(vars(b)[nome])), None)
             if base is None:
                 continue
-            semelhanca = difflib.SequenceMatcher(
-                None, doc.splitlines(), (inspect.getdoc(vars(base)[nome]) or "").splitlines()
-            ).ratio()
+            doc_da_base = inspect.getdoc(vars(base)[nome]) or ""
+            semelhanca = difflib.SequenceMatcher(None, doc.splitlines(), doc_da_base.splitlines()).ratio()
             if semelhanca >= LIMIAR:
                 achadas[(classe.__name__, nome)] = (classe, base)
     return achadas
