@@ -36,4 +36,4 @@ def test_contexto_vai_ao_pool_direto_e_ao_de_cada_proxy():
 
 def test_base_sem_contexto_nao_e_montavel():
     with pytest.raises(TypeError, match="contexto_ssl"):
-        ContextoTLSAdapter()  # type: ignore[abstract]
+        ContextoTLSAdapter()  # type: ignore[abstract]  # instancia a base abstrata de propósito

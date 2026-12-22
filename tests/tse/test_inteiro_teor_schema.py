@@ -62,7 +62,7 @@ def test_schema_aceita_diretorio_texto_ou_path(diretorio):
 
 def test_schema_recusa_diretorio_de_outro_tipo():
     with pytest.raises(ValidationError, match="diretorio"):
-        InputBaixarInteirosTeoresTSE(codigos_decisao=[1], diretorio=5)  # type: ignore[arg-type]
+        InputBaixarInteirosTeoresTSE(codigos_decisao=[1], diretorio=5)  # type: ignore[arg-type]  # diretório inválido de propósito
 
 
 def test_busca_da_pasta_nao_repete_os_codigos():
@@ -89,7 +89,7 @@ def test_metodo_recusa_valor_que_nao_e_colecao_sem_pedido(valor):
 @responses.activate
 def test_metodo_recusa_diretorio_de_outro_tipo_sem_pedido():
     with pytest.raises(ValidationError, match="diretorio"):
-        jus.scraper("tse").baixar_inteiros_teores([2972172], diretorio=5)  # type: ignore[arg-type]
+        jus.scraper("tse").baixar_inteiros_teores([2972172], diretorio=5)  # type: ignore[arg-type]  # diretório inválido de propósito
 
     assert len(responses.calls) == 0
 
@@ -99,7 +99,7 @@ def test_metodo_aceita_diretorio_path_com_retomada(tmp_path):
     # A célula vazia sai ``entrada_invalida`` sem pedido; antes, ``Path`` com ``retomada`` era recusado.
     with pytest.warns(UserWarning, match="entrada_invalida"):
         resultado = jus.scraper("tse").baixar_inteiros_teores(
-            [None], diretorio=tmp_path, retomada=tmp_path / "pasta"  # type: ignore[list-item]
+            [None], diretorio=tmp_path, retomada=tmp_path / "pasta"  # type: ignore[list-item]  # célula vazia de propósito
         )
 
     assert resultado["motivo_falha"].tolist() == ["entrada_invalida"]

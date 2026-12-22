@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 import json
-import warnings
 from typing import Any
 
 import pandas as pd
@@ -60,12 +59,8 @@ def test_json_malformado_apos_pagina_valida_nao_devolve_resultado_parcial():
         status=200,
     )
 
-    # O comportamento atual emite um aviso antes de devolver o parcial. O
-    # teste isola o contrato desejado: falha explícita com os dados recebidos.
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", UserWarning)
-        with pytest.raises(ColetaParcialError) as exc_info:
-            scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10)
+    with pytest.raises(ColetaParcialError) as exc_info:
+        scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     assert len(exc_info.value.resultado) == 10
     assert exc_info.value.resultado["numeroProcesso"].tolist() == [
@@ -93,10 +88,8 @@ def test_resposta_estruturalmente_malformada_apos_pagina_valida_preserva_parcial
         status=200,
     )
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", UserWarning)
-        with pytest.raises(ColetaParcialError) as exc_info:
-            scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10)
+    with pytest.raises(ColetaParcialError) as exc_info:
+        scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     assert len(exc_info.value.resultado) == 10
     assert exc_info.value.resultado["numeroProcesso"].tolist() == processos_sample
@@ -115,10 +108,8 @@ def test_hits_null_apos_pagina_valida_gera_erro_com_resultado_parcial():
         status=200,
     )
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", UserWarning)
-        with pytest.raises(ColetaParcialError) as exc_info:
-            scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10)
+    with pytest.raises(ColetaParcialError) as exc_info:
+        scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     assert len(exc_info.value.resultado) == 10
     assert exc_info.value.resultado["numeroProcesso"].tolist() == [

@@ -185,7 +185,8 @@ def test_cposg_403_sem_desafio_nao_e_bloqueio() -> None:
     assert len(responses.calls) == 6
 
 
-def test_tls_de_navegador_so_no_2o_grau(tls_real) -> None:  # noqa: ARG001 (fixture que mantém o adapter montado)
+@pytest.mark.usefixtures("tls_real")
+def test_tls_de_navegador_so_no_2o_grau() -> None:
     """O 2º grau sai pelo ``curl_cffi``; o 1º grau, que responde ao ``requests``, não."""
     session = jus.scraper("trf1").session
     assert isinstance(session.get_adapter(busca_url(API_URL_2G)), TLSNavegadorAdapter)
@@ -204,7 +205,7 @@ def test_sem_o_extra_cposg_levanta_extra_ausente_com_o_trf1(extra_ausente) -> No
 def test_cposg_parse_recusa_entrada_que_nao_e_dicionario() -> None:
     """Item de ``brutos`` que não é dicionário nem ``None`` levanta ``TypeError``."""
     with pytest.raises(TypeError, match="não o HTML"):
-        jus.scraper("trf1").cposg_parse(["<html></html>"], [CNJ_APELACAO])  # type: ignore[list-item]
+        jus.scraper("trf1").cposg_parse(["<html></html>"], [CNJ_APELACAO])  # type: ignore[list-item]  # HTML no lugar do dicionário, de propósito
 
 
 def test_cposg_parse_none_vira_linha_so_com_id_cnj() -> None:

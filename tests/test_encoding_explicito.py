@@ -21,8 +21,16 @@ RAIZ = Path(__file__).resolve().parents[1]
 # Posição do ``encoding`` e do modo em cada chamada, para o que vem posicional.
 POSICAO_DO_ENCODING = {"read_text": 0, "write_text": 1, "open": 3, "Path.open": 2}
 POSICAO_DO_MODO = {"open": 1, "Path.open": 0}
-# ``open`` destes módulos é de bytes por padrão ou não lê arquivo de texto.
-MODULOS_SEM_ENCODING = {"os", "gzip", "zipfile", "tarfile", "bz2", "lzma", "webbrowser"}
+MODULOS_SEM_ENCODING: dict[str, str] = {
+    "os": "os.open devolve um descritor de arquivo, sem texto",
+    "gzip": "gzip.open abre em bytes por padrão (mode='rb')",
+    "bz2": "bz2.open abre em bytes por padrão (mode='rb')",
+    "lzma": "lzma.open abre em bytes por padrão (mode='rb')",
+    "zipfile": "ZipFile.open devolve bytes e não aceita encoding",
+    "tarfile": "tarfile.open abre o pacote, não um arquivo de texto",
+    "webbrowser": "webbrowser.open abre uma URL no navegador, não lê arquivo",
+}
+"""Módulos cujo ``open`` não lê nem grava texto por padrão -> motivo."""
 SUBPROCESSO = {"run", "check_output", "Popen"}
 
 

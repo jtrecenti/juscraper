@@ -154,7 +154,7 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
         "size": RESULTS_PER_PAGE,
         "fields": fields,
         "sort": [{"_score": "desc"}, {"dtjulgamento": "desc"}],
-        "token": "",  # nosec
+        "token": "",  # nosec B105  # campo vazio que o portal exige, não é senha
         "highlight": {
             "type": "plain",
             "number_of_fragments": 1,

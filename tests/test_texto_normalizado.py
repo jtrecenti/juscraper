@@ -14,7 +14,6 @@ ementa que passa por :func:`~juscraper.core.parse_utils.html_para_texto`
 """
 from __future__ import annotations
 
-import warnings
 from dataclasses import dataclass
 from types import ModuleType
 from typing import Any
@@ -53,9 +52,7 @@ class Caso:
         leitura = LEITURAS[(self.tribunal, self.endpoint)]
         parser = leitura.parser or getattr(jus.scraper(self.tribunal), f"{self.endpoint}_parse")
         caminho = TESTS / self.tribunal / "samples" / (leitura.pasta or self.endpoint) / self.arquivo
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            resultado = parser(*leitura.entrada(caminho))
+        resultado = parser(*leitura.entrada(caminho))
         return resultado if isinstance(resultado, pd.DataFrame) else pd.DataFrame(resultado)
 
 

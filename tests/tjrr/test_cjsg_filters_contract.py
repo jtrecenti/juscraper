@@ -10,7 +10,6 @@ resolved via lookup no form GET inicial — refs #158), pela regra de
 from __future__ import annotations
 
 import re
-from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -22,16 +21,6 @@ import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from tests._helpers import corpo_form_enviado, load_sample, urlencoded_body_subset_matcher
 from tests.tjrr._helpers import INDEX_URL, add_get_initial
-
-_SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
-pytestmark = pytest.mark.skipif(
-    not (_SAMPLES_DIR / "step_01_consulta.html").exists(),
-    reason=(
-        "TJRR samples ainda não capturados — rode "
-        "`python -m tests.fixtures.capture.tjrr` para popular "
-        "tests/tjrr/samples/cjsg/."
-    ),
-)
 
 
 def _add_post_initial(expected_body_subset: dict[str, str | list[str]]):

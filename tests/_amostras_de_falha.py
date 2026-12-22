@@ -207,13 +207,32 @@ def parcial_aninhado(causa: Exception, resultado: pd.DataFrame | None = None) ->
     return erro
 
 
+AVISOS_DO_LOTE_E_DA_DIVISAO = (
+    r".*\(s\) (de \w+ )?falharam",  # o lote que guarda a falha: "N download(s) falharam" e afins
+    r".*Ela será dividida por",  # a busca acima do teto, dividida por data
+)
+"""Os avisos que os harnesses dão de propósito ao injetar a falha; cada um tem teste próprio fora da matriz.
+
+O dos dias cortados não entra: com a falha subindo, ``avisando_dias_cortados`` o
+suprime quando os avisos viram erro, para não tomar o lugar da falha.
+"""
+
+
+@contextmanager
+def _sem_os_avisos_do_lote_e_da_divisao() -> Iterator[None]:
+    """Ignora só :data:`AVISOS_DO_LOTE_E_DA_DIVISAO`; outro aviso continua erro (``filterwarnings``)."""
+    with warnings.catch_warnings():
+        for mensagem in AVISOS_DO_LOTE_E_DA_DIVISAO:
+            warnings.filterwarnings("ignore", mensagem, UserWarning)
+        yield
+
+
 def sem_avisos(harness: Harness) -> Harness:
     """O harness com os avisos do lote e da divisão ignorados: o pytest os tornaria erro (``filterwarnings``)."""
 
     @functools.wraps(harness)
     def rodar(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
+        with _sem_os_avisos_do_lote_e_da_divisao():
             return harness(exc, request, monkeypatch)
 
     return rodar
@@ -221,10 +240,9 @@ def sem_avisos(harness: Harness) -> Harness:
 
 @contextmanager
 def sem_espera_nem_aviso(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Sem as pausas (``time.sleep``) e com os avisos ignorados, no trecho do harness que chama o raspador."""
+    """Sem as pausas (``time.sleep``) e com os avisos do lote ignorados, no trecho do harness que chama o raspador."""
     monkeypatch.setattr("time.sleep", lambda *_: None)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+    with _sem_os_avisos_do_lote_e_da_divisao():
         yield
 
 

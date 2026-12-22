@@ -10,6 +10,7 @@ HTML flow: GET ``cpopg/search.do?…`` → scraper extracts one
 the process details directly when the CNJ is unique).
 """
 import warnings
+from contextlib import nullcontext
 
 import numpy as np
 import pandas as pd
@@ -681,8 +682,8 @@ def test_cpopg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocke
         )
     alheios = arquivos_alheios(tmp_path, "cpopg")
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", UserWarning)
+    aviso = pytest.warns(UserWarning, match=f"{CNJ}: http_503") if falha else nullcontext()
+    with aviso:
         result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ)
 
     esperado: list[str | None] = ["http_503"] if falha else [None]

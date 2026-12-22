@@ -228,11 +228,11 @@ def _recurso_paginado(exc: BaseException, _request: pytest.FixtureRequest, monke
         return []
 
     monkeypatch.setattr(pje_download, "baixar_recurso_paginado", recurso)
-    app = SimpleNamespace(api_url="https://pje.exemplo/api", tribunal="TRF3", logger=LOG)
+    app = pje_download.AplicacaoPJe(tribunal="TRF3", api_url="https://pje.exemplo/api")
     bruto: dict[str, Any] = {}
 
     def baixar() -> None:
-        bruto.update(pje_download.baixar_processo(Mock(), app, "cnj") or {})  # type: ignore[arg-type]
+        bruto.update(pje_download.baixar_processo(Mock(), app, "cnj") or {})
 
     subiu = sobe_ou(exc, baixar)
     if subiu:

@@ -137,17 +137,6 @@ class TestCJSGIntegration:
         """Os ids de :meth:`test_cjsg_comarca_filtra` saem de ``listar_comarcas()``, com o nome."""
         conferir_lista_de_comarcas(self.scraper, COMARCAS)
 
-    @pytest.mark.skip(reason="May fail if no results found - test structure validation")
-    def test_cjsg_no_results_handling(self):
-        """Test CJSG behavior when no results are found."""
-        # Use a very specific search that likely returns no results
-        results = self.scraper.cjsg(
-            'xyzabc123nonexistentsearchterm456',
-            paginas=range(1, 2)
-        )
-        # Should return empty DataFrame, not raise exception
-        assert isinstance(results, pd.DataFrame)
-
     def test_cjsg_result_structure(self, direito_pagina_1):
         """Test that CJSG results have expected structure."""
         results = direito_pagina_1

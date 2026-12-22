@@ -30,10 +30,10 @@ def ler_exp(token: str) -> float | None:
     # Sem conferir a assinatura, o PyJWT (>= 2.10.1) ignora ``algorithms`` e
     # desliga as conferencias de ``exp`` e ``aud``: o token vencido ainda e lido.
     # So o ``exp`` e lido, para decidir quando renovar; quem valida o token e o
-    # servidor. O ``nosemgrep`` e da regra ``unverified-jwt-decode``.
+    # servidor.
     claims = jwt.decode(
         token,
-        options={"verify_signature": False},  # nosemgrep
+        options={"verify_signature": False},  # nosemgrep: unverified-jwt-decode  # só lê o exp; o servidor valida
     )
     exp = claims.get("exp")
     return float(exp) if isinstance(exp, (int, float)) else None

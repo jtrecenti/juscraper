@@ -113,7 +113,8 @@ class InputCJSGEsajBase(
     )
 
 
-class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors - filtros por mixins
+# Os filtros vêm por mixins, e a soma passa de ``max-parents`` sem ser hierarquia funda.
+class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors
     """Filtros de :meth:`EsajSearchScraper.cjsg` no TJAC, TJAL, TJAM, TJCE e TJMS."""
 
     origem: Literal["T", "R"] = Field(default="T", description='``"T"``, segundo grau; ``"R"``, colégio recursal.')

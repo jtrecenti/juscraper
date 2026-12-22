@@ -137,7 +137,11 @@ def _salvar_sem_derrubar(credencial: CredencialPdpj) -> bool:
     try:
         caminho = salvar_credencial(credencial)
     except OSError as exc:
-        logger.warning("Nao foi possivel gravar o cache do token do PDPJ: %s", exc)
+        # Loga o erro de disco, nunca o token.
+        logger.warning(  # nosemgrep: python-logger-credential-disclosure
+            "Nao foi possivel gravar o cache do token do PDPJ: %s", exc,
+        )
         return False
-    logger.info("Token do PDPJ gravado em %s.", caminho)
+    # Loga o caminho do cache, nunca o token.
+    logger.info("Token do PDPJ gravado em %s.", caminho)  # nosemgrep: python-logger-credential-disclosure
     return True

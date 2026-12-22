@@ -13,7 +13,6 @@ Os aliases deprecados (``query``/``termo``, ``data_inicio``/``data_fim`` e
 """
 from __future__ import annotations
 
-from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
@@ -26,16 +25,6 @@ from juscraper.courts.tjmg.download import _build_params, _listas
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import chamadas_para, load_sample_bytes, query_param_subset_matcher, trocar, url_enviada
 from tests.tjmg._helpers import FORM_URL, SEARCH_URL, add_captcha, add_dwr, add_form
-
-_SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
-pytestmark = pytest.mark.skipif(
-    not (_SAMPLES_DIR / "form_acordao.html").exists(),
-    reason=(
-        "TJMG samples ainda não capturados — rode "
-        "`uv pip install -e \".[captcha]\" && python -m tests.fixtures.capture.tjmg` "
-        "para popular tests/tjmg/samples/cjsg/."
-    ),
-)
 
 
 def _add_search(expected_query_subset: dict[str, str]):

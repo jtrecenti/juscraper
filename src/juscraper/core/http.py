@@ -223,7 +223,7 @@ class _AdapterNoPrazo(BaseAdapter):
 
         O corpo já guardado fica como está; o pedido abandonado para no pedaço seguinte.
         """
-        # pylint: disable=protected-access
+        # pylint: disable=protected-access  # o requests não tem API pública para gravar o corpo lido
         if isinstance(resposta._content, bytes):  # noqa: SLF001 - o corpo guardado do requests
             return
         pedacos = []

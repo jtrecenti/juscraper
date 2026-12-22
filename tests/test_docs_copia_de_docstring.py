@@ -78,10 +78,11 @@ def _secoes(classe: type, nome: str) -> list[griffe.DocstringSection]:
 
 def _conteudo(classe: type, nome: str, acrescimo: Acrescimo) -> dict[str, object]:
     """O que a referência publica da docstring, menos o ``Examples:`` e o que a cópia acrescenta."""
-    conteudo: dict[str, object] = {"texto": [], "Args": {}, "Returns": [], "Raises": {}}
+    texto: list[object] = []
+    conteudo: dict[str, object] = {"texto": texto, "Args": {}, "Returns": [], "Raises": {}}
     for secao in _secoes(classe, nome):
         if secao.kind == griffe.DocstringSectionKind.text:
-            conteudo["texto"].append(secao.value)  # type: ignore[attr-defined]
+            texto.append(secao.value)
         elif secao.kind == griffe.DocstringSectionKind.parameters:
             conteudo["Args"] = {
                 p.name: p.description for p in secao.value if p.name not in acrescimo.parametros
@@ -111,12 +112,11 @@ def test_copia_acompanha_a_docstring_da_base(classe_nome, metodo):
     copia, original = _conteudo(classe, metodo, acrescimo), _conteudo(base, metodo, acrescimo)
     divergencias = []
     for secao, valor in copia.items():
-        if isinstance(valor, dict):  # Args e Raises: uma entrada por nome
-            entradas = valor.keys() | original[secao].keys()  # type: ignore[attr-defined]
+        if isinstance(valor, dict) and isinstance(outro := original[secao], dict):  # Args e Raises: uma por nome
             divergencias += [
-                f"{secao}.{entrada}: {valor.get(entrada)!r} != {original[secao].get(entrada)!r}"  # type: ignore[attr-defined]
-                for entrada in sorted(entradas)
-                if valor.get(entrada) != original[secao].get(entrada)  # type: ignore[attr-defined]
+                f"{secao}.{entrada}: {valor.get(entrada)!r} != {outro.get(entrada)!r}"
+                for entrada in sorted(valor.keys() | outro.keys())
+                if valor.get(entrada) != outro.get(entrada)
             ]
         elif valor != original[secao]:
             divergencias.append(f"{secao}: {valor!r} != {original[secao]!r}")

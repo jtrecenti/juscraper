@@ -50,7 +50,7 @@ _SAMPLES_ROOT = Path(__file__).parent
 def _tls_navegador_carrega() -> bool:
     """``tls_navegador_disponivel`` sem o aviso da instalação quebrada, que na coleta viraria erro."""
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+        warnings.simplefilter("ignore")  # o aviso da instalação quebrada, que na coleta viraria erro
         return tls_navegador_disponivel()
 
 

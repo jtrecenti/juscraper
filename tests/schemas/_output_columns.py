@@ -513,7 +513,12 @@ def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
     resultados = {}
     for arquivo in _arquivos(tribunal, endpoint, leitura):
         with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
+            # Avisos que os samples dão de propósito: o do lote com falha guardada (cpopg do TJPE e do TRF5 e, pelas
+            # leituras que tests/schemas/test_output_columns.py acrescenta, os downloads em lote das linhas do eproc,
+            # sem link) e o da página do eSAJ sem as movimentações (cpopg do TJSP). Outro aviso vira erro
+            # (filterwarnings) e reprova a leitura.
+            warnings.filterwarnings("ignore", r".*\(s\) (de \w+ )?falharam", UserWarning)
+            warnings.filterwarnings("ignore", r".*não traz as movimentações", UserWarning)
             try:
                 resultado = parser(*leitura.entrada(arquivo))
             except Exception as erro:  # noqa: BLE001 - a mensagem pede ignorar com motivo ou corrigir a leitura

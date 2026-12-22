@@ -145,4 +145,4 @@ def repetir_revalidando(
                 raise
             logger.info("TJMG: sessao do captcha expirou (HTTP 401); revalidando.")
             revalidar()
-    raise AssertionError("unreachable")  # pragma: no cover
+    raise AssertionError("unreachable")  # pragma: no cover - o laço sai por return ou raise

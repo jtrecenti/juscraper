@@ -120,8 +120,10 @@ def test_pdf_de_processo_e_o_ficticio(caminho: Path) -> None:
     assert extrair_pdf(conteudo) is not None
 
 
-# O único módulo que grava o arquivo: o próprio helper.
-GRAVAM_DIRETO = {"_pseudonimizar.py"}
+GRAVAM_DIRETO: dict[str, str] = {
+    "_pseudonimizar.py": "é o próprio helper: o dump pseudonimiza e grava o arquivo",
+}
+"""Scripts de captura que gravam o arquivo sem passar pelo ``dump`` -> motivo."""
 ESCRITA_DIRETA = re.compile(r"\.write_(?:bytes|text)\(|\bopen\([^)]*['\"][wa]b?['\"]")
 
 

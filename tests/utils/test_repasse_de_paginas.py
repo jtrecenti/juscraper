@@ -18,6 +18,7 @@ from tests.utils._divisao_por_data import (  # noqa: F401 - a fixture autouse do
     _um_por_dia,
 )
 
+# O aviso da divisão tem teste próprio em tests/utils/test_divisao_por_data.py; aqui é esperado.
 pytestmark = pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning")
 
 

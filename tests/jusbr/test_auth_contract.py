@@ -156,5 +156,5 @@ def test_auth_firefox_removido_aponta_para_auth_govbr():
     scraper = jus.scraper("jusbr")
 
     with pytest.raises(AttributeError, match="auth_firefox"):
-        scraper.auth_firefox()  # type: ignore[attr-defined]
+        scraper.auth_firefox()  # type: ignore[attr-defined]  # o método removido, de propósito
     assert callable(scraper.auth_govbr)

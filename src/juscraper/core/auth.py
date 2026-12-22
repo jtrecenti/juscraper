@@ -19,8 +19,12 @@ def validar_jwt(token: str) -> dict[str, Any]:
     try:
         claims: dict[str, Any] = jwt.decode(
             token,
-            options={"verify_signature": False, "verify_aud": False, "verify_exp": True},
-            algorithms=["RS256", "HS256", "ES256", "none"],
+            options={
+                # Sem a chave pública não há assinatura a conferir; o SSO a confere ao receber o token.
+                "verify_signature": False,  # nosemgrep: unverified-jwt-decode
+                "verify_aud": False,
+                "verify_exp": True,
+            },
         )
     except jwt.ExpiredSignatureError as exc:
         raise ValueError("Token JWT expirado.") from exc

@@ -985,7 +985,7 @@ def test_politica_timeout_list_becomes_tuple():
 
 def test_politica_non_mapping_adjustment_raises():
     with pytest.raises(ValueError, match=r"deve ser um dict de campos, recebido RequestPolicy"):
-        _ProbeComPerfis(politica={"documento": RequestPolicy(timeout=1)})  # type: ignore[dict-item]
+        _ProbeComPerfis(politica={"documento": RequestPolicy(timeout=1)})  # type: ignore[dict-item]  # política inválida de propósito
 
 
 @responses.activate

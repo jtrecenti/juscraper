@@ -9,8 +9,6 @@ import juscraper as jus
 from tests._helpers import pasta_da_retomada
 from tests.comunica_cnj._listar_comunicacoes_contract import _add_janela, _add_page
 
-pytestmark = [pytest.mark.filterwarnings("ignore::UserWarning")]
-
 
 @responses.activate
 def test_paginas_pedidas_com_retomada_dao_a_mesma_tabela(mocker, tmp_path):
@@ -35,6 +33,10 @@ def test_paginas_pedidas_com_retomada_dao_a_mesma_tabela(mocker, tmp_path):
     assert len(responses.calls) == pedidos
 
 
+# Os avisos da divisão e da soma das janelas abaixo da contagem têm teste próprio em
+# tests/comunica_cnj/test_listar_comunicacoes_contract.py; aqui são esperados.
+@pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning")
+@pytest.mark.filterwarnings("ignore:.*A diferença não foi baixada:UserWarning")
 @responses.activate
 def test_divisao_por_data_com_retomada_da_a_mesma_tabela(mocker, tmp_path):
     mocker.patch("time.sleep")

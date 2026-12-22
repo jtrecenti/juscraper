@@ -11,7 +11,6 @@ página) só o pede quando há página a pedir.
 from __future__ import annotations
 
 import json
-import warnings
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
@@ -146,7 +145,7 @@ def _esaj_cjsg(sigla: str) -> Callable[[Any], Chamada]:
 def _tjes_cjpg(_mocker) -> Chamada:
     """O ``cjpg`` do TJES usa o download do ``cjsg``, com ``core=pje1g``."""
     corpo = load_sample("tjes", "cjpg/results_normal_page_02.json")
-    portais._registrar_busca("tjes", corpo_de=partial(corpo_da_pagina, corpo))  # noqa: SLF001
+    portais._registrar_busca("tjes", corpo_de=partial(corpo_da_pagina, corpo))  # noqa: SLF001 - a busca falsa do contrato de páginas
     return lambda pasta: jus.scraper("tjes", sleep_time=0).cjpg_download("dano moral", paginas=[3, 2], retomada=pasta)
 
 
@@ -211,22 +210,22 @@ def _tjpr(_mocker) -> Chamada:
 
 def _stm_listar_processos(_mocker) -> Chamada:
     stm_processos._add_aer(1)  # noqa: SLF001 - o portal de mentira do contrato do STM
-    stm_processos._add_aer(2)  # noqa: SLF001
+    stm_processos._add_aer(2)  # noqa: SLF001 - o portal de mentira do STM
     return lambda pasta: jus.scraper("stm", sleep_time=0).listar_processos(**stm_processos.AER_FISICO, retomada=pasta)
 
 
 def _stm_listar_sessoes(_mocker) -> Chamada:
-    stm_sessoes._add_sessoes(1, stm_sessoes._json("sessoes/todas_pagina_01.json"))  # noqa: SLF001
-    stm_sessoes._add_sessoes(4, stm_sessoes._json("sessoes/todas_pagina_04.json"))  # noqa: SLF001
+    stm_sessoes._add_sessoes(1, stm_sessoes._json("sessoes/todas_pagina_01.json"))  # noqa: SLF001 - o portal de mentira do STM
+    stm_sessoes._add_sessoes(4, stm_sessoes._json("sessoes/todas_pagina_04.json"))  # noqa: SLF001 - o portal de mentira do STM
     return lambda pasta: jus.scraper("stm", sleep_time=0).listar_sessoes(paginas=[1, 4], retomada=pasta)
 
 
 def _stm_pautas(_mocker) -> Chamada:
     """Dois itens por lote (aqui, a mesma pauta nas duas sessões): a pasta completa não repete nenhum."""
     sessoes = [stm_sessoes.SESSAO_GRANDE, stm_sessoes.OUTRA_SESSAO]
-    pauta = stm_sessoes._json("pautas/pauta_38_processos.json")  # noqa: SLF001
+    pauta = stm_sessoes._json("pautas/pauta_38_processos.json")  # noqa: SLF001 - a amostra do contrato do STM
     for id_sessao in sessoes:
-        stm_sessoes._add_pauta(id_sessao, 0, pauta)  # noqa: SLF001
+        stm_sessoes._add_pauta(id_sessao, 0, pauta)  # noqa: SLF001 - o portal de mentira do STM
     return lambda pasta: jus.scraper("stm", sleep_time=0).pautas(sessoes, retomada=pasta)
 
 
@@ -236,20 +235,20 @@ def _stm_movimentacoes(_mocker) -> Chamada:
         stm_movs.COMPLEMENTO_E_DOCUMENTO: "complemento_e_documento.html",
     }
     for id_processo, amostra in amostras.items():
-        stm_movs._add(id_processo, amostra)  # noqa: SLF001
+        stm_movs._add(id_processo, amostra)  # noqa: SLF001 - o portal de mentira do STM
     return lambda pasta: jus.scraper("stm", sleep_time=0).movimentacoes(list(amostras), retomada=pasta)
 
 
 def _stm_baixar_modais(_mocker) -> Chamada:
-    stm_modais._modal(stm_modais.ID, "notas", "notas.html")  # noqa: SLF001
+    stm_modais._modal(stm_modais.ID, "notas", "notas.html")  # noqa: SLF001 - o portal de mentira do STM
     return lambda pasta: jus.scraper("stm", sleep_time=0).baixar_modais(
         [stm_modais.ID], tipos=["notas"], retomada=pasta
     )
 
 
 def _stm_baixar_inteiros_teores(_mocker) -> Chamada:
-    stm_inteiro_teor._pdf(stm_inteiro_teor.URL_EPROC)  # noqa: SLF001
-    cjsg = stm_inteiro_teor._cjsg(stm_inteiro_teor.URL_EPROC)  # noqa: SLF001
+    stm_inteiro_teor._pdf(stm_inteiro_teor.URL_EPROC)  # noqa: SLF001 - o portal de mentira do STM
+    cjsg = stm_inteiro_teor._cjsg(stm_inteiro_teor.URL_EPROC)  # noqa: SLF001 - a tabela do contrato do STM
     # O destino fica fora da pasta: o PDF já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
     return lambda pasta: jus.scraper("stm", sleep_time=0).baixar_inteiros_teores(
         cjsg, pasta.parent / "destino", retomada=pasta
@@ -290,8 +289,8 @@ def _trf5(_mocker) -> Chamada:
 
 def _tjpe(_mocker) -> Chamada:
     tjpe._form()  # noqa: SLF001 - o portal de mentira do contrato do TJPE
-    tjpe._busca()  # noqa: SLF001
-    tjpe._detalhe()  # noqa: SLF001
+    tjpe._busca()  # noqa: SLF001 - o portal de mentira do TJPE
+    tjpe._detalhe()  # noqa: SLF001 - o portal de mentira do TJPE
     return lambda pasta: jus.scraper("tjpe", sleep_time=0).cpopg([tjpe.CNJ], retomada=pasta)
 
 
@@ -352,18 +351,18 @@ def _pdpj_lista(metodo: str) -> Callable[[Any], Chamada]:
 
 
 def _pdpj_download_documents(_mocker) -> Chamada:
-    raspador = pdpj._pdpj()  # noqa: SLF001
+    raspador = pdpj._pdpj()  # noqa: SLF001 - o raspador autenticado do contrato do PDPJ
     docs = pd.DataFrame([{"processo": p, "numero_processo": p, "id_documento": "a"} for p in pdpj.PROCESSOS[:2]])
     for processo in pdpj.PROCESSOS[:2]:
-        pdpj._texto(processo, "a")  # noqa: SLF001
+        pdpj._texto(processo, "a")  # noqa: SLF001 - o portal de mentira do PDPJ
     return lambda pasta: raspador.download_documents(docs, retomada=pasta)
 
 
 def _jusbr_download_documents(_mocker) -> Chamada:
-    raspador = jusbr._jusbr()  # noqa: SLF001
-    jusbr._registrar_texto(jusbr.CNJ_1, "uuid-1")  # noqa: SLF001
-    jusbr._registrar_texto(jusbr.CNJ_2, "uuid-2")  # noqa: SLF001
-    return lambda pasta: raspador.download_documents(jusbr._base(), retomada=pasta)  # noqa: SLF001
+    raspador = jusbr._jusbr()  # noqa: SLF001 - o raspador autenticado do contrato do JusBR
+    jusbr._registrar_texto(jusbr.CNJ_1, "uuid-1")  # noqa: SLF001 - o portal de mentira do JusBR
+    jusbr._registrar_texto(jusbr.CNJ_2, "uuid-2")  # noqa: SLF001 - o portal de mentira do JusBR
+    return lambda pasta: raspador.download_documents(jusbr._base(), retomada=pasta)  # noqa: SLF001 - a tabela do contrato do JusBR
 
 
 def _tse_inteiros_teores(_mocker) -> Chamada:
@@ -505,19 +504,19 @@ def test_todo_metodo_com_retomada_tem_cenario_cobertura_ou_motivo():
 
 
 @pytest.mark.parametrize("chave", list(CENARIOS), ids=[".".join(chave) for chave in CENARIOS])
+# O cenário do TJMG passa do teto de propósito, e a coleta que grava a pasta avisa da divisão.
+@pytest.mark.filterwarnings("ignore:TJMG. a busca tem .* resultados:UserWarning")
 @responses.activate
 def test_pasta_completa_volta_sem_requisicao(chave, mocker, tmp_path):
     mocker.patch("time.sleep")
     chamar = CENARIOS[chave](mocker)
     pasta = tmp_path / "pasta"
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        gravada = chamar(pasta)
-        assert responses.calls, "a coleta que grava a pasta tem de pedir algo ao portal"
-        responses.calls.reset()
+    gravada = chamar(pasta)
+    assert responses.calls, "a coleta que grava a pasta tem de pedir algo ao portal"
+    responses.calls.reset()
 
-        repetida = chamar(pasta)
+    repetida = chamar(pasta)
 
     assert not responses.calls, [f"{c.request.method} {c.request.url}" for c in responses.calls]
     if isinstance(gravada, dict):  # o cpopg devolve as tabelas por nome

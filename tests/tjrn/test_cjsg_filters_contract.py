@@ -96,7 +96,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
             "grau": "2",
         },
         "page": 1,
-        "usuario": {"matricula": "", "token": ""},  # nosec
+        "usuario": {"matricula": "", "token": ""},
     }
 
 

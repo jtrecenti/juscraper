@@ -78,5 +78,8 @@ def carregar_credencial_padrao(nomes_env: Sequence[str]) -> tuple[CredencialPdpj
     for origem, credencial, veio_do_cache in candidatos:
         if utilizavel(credencial):
             return credencial, veio_do_cache
-        logger.warning("Token do PDPJ em %s esta vencido ou malformado; ignorado.", origem)
+        # Loga a origem (variável de ambiente ou caminho do cache), nunca o token.
+        logger.warning(  # nosemgrep: python-logger-credential-disclosure
+            "Token do PDPJ em %s esta vencido ou malformado; ignorado.", origem,
+        )
     return None

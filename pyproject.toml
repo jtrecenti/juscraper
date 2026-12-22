@@ -241,7 +241,6 @@ disable = [
     "too-many-public-methods",
     "too-many-nested-blocks",
     "too-many-positional-arguments",
-    "unknown-option-value",
     "import-error",
     "no-member",
     "unused-argument",
@@ -433,15 +432,11 @@ omit = [
 # Piso da cobertura total, um ponto abaixo dos 95% medidos quando o workflow
 # Testes chegou (#101). A perna de cobertura do CI reprova abaixo dele.
 fail_under = 94
+# Só o que nunca roda por desenho. O `pragma: no cover` traz o motivo na linha,
+# conferido pelo scripts/check_lint_policy.py.
 exclude_lines = [
     "pragma: no cover",
-    "def __repr__",
-    "if self.debug:",
-    "if settings.DEBUG",
-    "raise AssertionError",
     "raise NotImplementedError",
-    "if 0:",
-    "if __name__ == .__main__.:",
     "class .*\\bProtocol\\):",
     "@(abc\\.)?abstractmethod",
 ]

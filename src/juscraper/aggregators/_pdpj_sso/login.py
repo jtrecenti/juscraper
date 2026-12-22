@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
-import subprocess  # nosec B404
+import subprocess  # nosec B404  # o Popen do navegador do login (ver abrir_navegador)
 import sys
 import tempfile
 import threading

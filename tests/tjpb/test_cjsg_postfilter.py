@@ -38,7 +38,7 @@ def _stub_endpoints() -> None:
 
 
 @responses.activate
-@pytest.mark.filterwarnings("ignore::UserWarning")
+@pytest.mark.filterwarnings("ignore:'data_julgamento_fim' não foi informada:UserWarning")
 def test_postfilter_only_inicio(mocker):
     """Refs #195: post-filter must run when only ``data_julgamento_inicio`` is set.
 
@@ -61,7 +61,7 @@ def test_postfilter_only_inicio(mocker):
 
 
 @responses.activate
-@pytest.mark.filterwarnings("ignore::UserWarning")
+@pytest.mark.filterwarnings("ignore:'data_julgamento_inicio' não foi informada:UserWarning")
 def test_postfilter_only_fim(mocker):
     """Symmetric case: only ``data_julgamento_fim`` is set.
 
@@ -149,7 +149,8 @@ def test_unknown_kwarg_fails_before_request(mocker):
 
 
 @responses.activate
-@pytest.mark.filterwarnings("ignore::UserWarning")
+# O aviso do fim completado com hoje tem teste próprio em tests/utils/test_input_pipeline.py; aqui é esperado.
+@pytest.mark.filterwarnings("ignore:'data_julgamento_fim' não foi informada:UserWarning")
 def test_postfilter_vale_tambem_no_resultado_da_coleta_parcial(mocker):
     """A página 2 falha: o ``resultado`` do erro passa pelo mesmo pós-filtro do ``cjsg``."""
     mocker.patch("time.sleep")

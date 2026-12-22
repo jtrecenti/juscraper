@@ -56,6 +56,13 @@ def _baixar(portal: _Portal, inicio: date | None = None, fim: date | None = None
     )
 
 
+def _inicios(pedidos: list[tuple[date | None, date | None, int]]) -> list[date]:
+    """O início de cada pedido; o de início aberto reprova, como o ``min`` sobre ``None`` reprovaria."""
+    inicios = [inicio for inicio, _, _ in pedidos if inicio is not None]
+    assert len(inicios) == len(pedidos), f"pedido com início aberto: {pedidos}"
+    return inicios
+
+
 def _ids(paginas: list[dict]) -> list[int]:
     return [item["id"] for pagina in paginas for item in pagina["itens"]]
 
@@ -95,7 +102,7 @@ def test_busca_acima_do_teto_e_dividida_ate_caber_e_devolve_tudo():
     # Os limites abertos viram o piso e hoje, já cortados de uma vez em ceil(25 / (0,8 * 6)) = 6 partes de
     # mesmo tamanho em dias (366 / 6 = 61), sem dia em comum entre elas: a mais recente começa em 01/11.
     assert portal.pedidos[:2] == [(None, None, 1), (date(2024, 11, 1), HOJE, 1)]
-    assert min(pedido[0] for pedido in portal.pedidos[1:]) == PISO  # type: ignore[type-var]
+    assert min(_inicios(portal.pedidos[1:])) == PISO
 
 
 def test_contagem_que_para_no_teto_divide_a_janela_no_teto_e_devolve_tudo():
@@ -161,7 +168,7 @@ def test_limites_de_quem_chamou_sao_o_ponto_de_partida_da_divisao():
 
     assert _ids(paginas) == list(reversed(range(3, 21)))
     assert portal.pedidos[0] == (inicio, fim, 1)
-    assert all(inicio <= pedido[0] <= pedido[1] <= fim for pedido in portal.pedidos)  # type: ignore[operator]
+    assert all(a is not None and b is not None and inicio <= a <= b <= fim for a, b, _ in portal.pedidos)
 
 
 def test_limite_aberto_de_um_lado_so_e_fechado_no_piso_ou_em_hoje():
@@ -171,7 +178,7 @@ def test_limite_aberto_de_um_lado_so_e_fechado_no_piso_ou_em_hoje():
 
     assert _ids(paginas) == list(reversed(range(10, 25)))
     assert portal.pedidos[1][1] == HOJE
-    assert min(pedido[0] for pedido in portal.pedidos) == PISO + timedelta(days=10)  # type: ignore[type-var]
+    assert min(_inicios(portal.pedidos)) == PISO + timedelta(days=10)
 
 
 def test_registro_sem_a_data_do_filtro_fica_de_fora_com_aviso():
@@ -240,18 +247,18 @@ def test_dias_acima_do_teto_com_a_contagem_parada_dizem_pelo_menos():
 _CHEIO = PISO + timedelta(days=40)
 
 
-def _portal_que_cai_depois_do_dia_cheio() -> _Portal:
-    """O dia ``_CHEIO`` passa do teto de 6 e é baixado; a primeira janela mais antiga que ele cai."""
-    portal = _Portal([{"id": i, "data": _CHEIO} for i in range(100, 109)] + _um_por_dia(4), teto=6)
-    buscar = portal.buscar
+class _PortalQueCaiAntesDoDiaCheio(_Portal):
+    """O portal cai em toda janela que termina antes de ``_CHEIO``."""
 
-    def cai_antes_do_dia_cheio(inicio: str | None, fim: str | None, pagina: int) -> dict:
+    def buscar(self, inicio: str | None, fim: str | None, pagina: int) -> dict:
         if fim is not None and date.fromisoformat(fim) < _CHEIO:
             raise ConnectionError("portal caiu")
-        return buscar(inicio, fim, pagina)
+        return super().buscar(inicio, fim, pagina)
 
-    portal.buscar = cai_antes_do_dia_cheio  # type: ignore[method-assign]
-    return portal
+
+def _portal_que_cai_depois_do_dia_cheio() -> _Portal:
+    """O dia ``_CHEIO`` passa do teto de 6 e é baixado; a primeira janela mais antiga que ele cai."""
+    return _PortalQueCaiAntesDoDiaCheio([{"id": i, "data": _CHEIO} for i in range(100, 109)] + _um_por_dia(4), teto=6)
 
 
 def test_coleta_parcial_avisa_os_dias_acima_do_teto_antes_do_erro():
@@ -265,7 +272,6 @@ def test_coleta_parcial_avisa_os_dias_acima_do_teto_antes_do_erro():
     assert erro.value.resultado["id"].tolist() == list(range(100, 106))
 
 
-@pytest.mark.filterwarnings("ignore:.*Ela será dividida:UserWarning")
 def test_com_avisos_como_erro_a_coleta_parcial_levanta_o_erro_e_nao_o_aviso_dos_dias():
     """Com ``-W error`` (como nesta suíte), o aviso dos dias não toma o lugar do erro, que traz o parcial."""
     with pytest.raises(ColetaParcialError) as erro:
@@ -463,10 +469,8 @@ def test_falha_numa_lista_do_dia_unico_acima_do_alcance_tem_a_mensagem_do_laco_c
         portal = _PortalComIndice(itens, teto=6)
         portal.falhar_na_lista = falha
         busca = portal.busca()
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")
-            with pytest.raises(ColetaParcialError) as erro:
-                baixar_com_teto(busca, None, dia, dia, OpcoesDaColeta(auto_chunk=auto_chunk))
+        with pytest.raises(ColetaParcialError) as erro:
+            baixar_com_teto(busca, None, dia, dia, OpcoesDaColeta(auto_chunk=auto_chunk))
         assert portal.pedidos == [(PISO, PISO, 1)]  # o índice do dia, uma vez: a divisão não o parte
         return erro.value
 
@@ -492,10 +496,8 @@ def test_recusa_na_pagina_1_de_uma_lista_do_dia_unico_sobe_como_veio(auto_chunk)
     portal.recusar_lista = "b"
     busca = portal.busca()
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        with pytest.raises(_RecusaDoPortal):
-            baixar_com_teto(busca, None, dia, dia, OpcoesDaColeta(auto_chunk=auto_chunk))
+    with pytest.raises(_RecusaDoPortal):
+        baixar_com_teto(busca, None, dia, dia, OpcoesDaColeta(auto_chunk=auto_chunk))
 
 
 def test_falha_na_lista_unica_do_indice_da_busca_que_nao_foi_dividida_diz_as_paginas_que_faltam():

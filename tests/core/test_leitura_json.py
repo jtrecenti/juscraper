@@ -24,15 +24,15 @@ from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo
 URL = "https://portal.test/api/busca"
 HTML = "<html><body>Sistema em manutencao</body></html>"
 
-# Únicos lugares de ``src/juscraper`` que chamam ``.json()``: (arquivo, escopo qualificado).
-PERMITIDOS = {
-    ("core/parse_utils.py", "corpo_json"),
-    ("core/parse_utils.py", "exigir_json"),
-    # Confere o corpo para o ``expect_json`` do ``_request_with_retry``.
-    ("core/http.py", "HTTPScraper._response_is_json"),
-    # ``Response`` do Playwright, não do ``requests``: os erros de leitura vêm por parâmetro.
-    ("aggregators/_pdpj_sso/login.py", "_corpo_json"),
+PERMITIDOS: dict[tuple[str, str], str] = {
+    ("core/parse_utils.py", "corpo_json"): "o helper que devolve None para o corpo que não é JSON",
+    ("core/parse_utils.py", "exigir_json"): "o helper que levanta InvalidJSONResponseError com URL, status e corpo",
+    ("core/http.py", "HTTPScraper._response_is_json"): "confere o corpo para o expect_json do _request_with_retry",
+    ("aggregators/_pdpj_sso/login.py", "_corpo_json"): (
+        "``Response`` do Playwright, não do ``requests``: os erros de leitura vêm por parâmetro"
+    ),
 }
+"""Únicos lugares de ``src/juscraper`` que chamam ``.json()``: (arquivo, escopo qualificado) -> motivo."""
 
 
 def _resposta(corpo: str, *, content_type: str = "text/html", status: int = 200) -> requests.Response:
@@ -106,7 +106,7 @@ def test_reconhece_as_leituras_de_corpo(codigo, leitura):
 def test_permitidos_ainda_existem():
     """Item da lista que não lê mais corpo sai dela, para a lista não liberar uma leitura nova no lugar."""
     encontrados = {(arquivo, funcao) for arquivo, funcao, _ in _leituras_de_corpo()}
-    assert encontrados >= PERMITIDOS, PERMITIDOS - encontrados
+    assert encontrados >= set(PERMITIDOS), set(PERMITIDOS) - encontrados
 
 
 def test_exigir_json_devolve_o_corpo():

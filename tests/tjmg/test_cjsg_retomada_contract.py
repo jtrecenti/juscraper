@@ -24,6 +24,7 @@ from tests.tjmg import _cjsg_auto_chunk_contract as auto_chunk
 from tests.tjmg._helpers import SEARCH_URL
 
 pytestmark = [
+    # O aviso da divisão sai da função comum, testada em tests/utils/test_divisao_por_data.py; aqui é esperado.
     pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning"),
     pytest.mark.usefixtures("txtcaptcha_falso"),
 ]

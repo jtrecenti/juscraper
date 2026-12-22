@@ -212,7 +212,7 @@ def ler_suite(caminho: Path) -> dict | None:
     # O arquivo é escrito pelo próprio pytest no job anterior, sem DTD nem
     # entidade. Por isso o parser da biblioteca padrão basta, e este script
     # roda no job que tem permissão de escrita em issues sem instalar nada.
-    for caso in ET.parse(caminho).getroot().iter("testcase"):  # noqa: S314
+    for caso in ET.parse(caminho).getroot().iter("testcase"):  # noqa: S314 - JUnit do próprio pytest, sem DTD nem entidade
         problema = caso.find("failure")
         if problema is None:
             problema = caso.find("error")
