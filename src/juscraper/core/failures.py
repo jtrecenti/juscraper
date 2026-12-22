@@ -492,7 +492,7 @@ class FalhaDoItem:
 def capturar_falha_do_item(motivo_de: Callable[[BaseException], str] | None = None) -> FalhaDoItem:
     """O gerenciador de contexto que guarda a falha de um item: ver :class:`FalhaDoItem`.
 
-    Examples:
+    Examples: Exemplo
         >>> with capturar_falha_do_item() as falha:
         ...     raise requests.ConnectionError("sem rede")
         >>> falha.motivo

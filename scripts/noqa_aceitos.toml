@@ -1,6 +1,6 @@
 # Exceções aceitas de `# noqa` em `src/`, lidas por scripts/check_lint_policy.py.
 # Cada `# noqa: CÓDIGO` de src/ precisa de uma entrada (arquivo e código), e cada entrada precisa de um `# noqa` que exista.
-# Critérios por regra: docs/_dev/lint-e-tipos.md > Estado-alvo de `src/`.
+# Critérios por regra: docs/_dev/lint-e-tipos.md > **Estado-alvo de `src/` e definição de pronto**.
 
 [[aceito]]
 arquivo = "src/juscraper/__init__.py"

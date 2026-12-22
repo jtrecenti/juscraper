@@ -163,7 +163,7 @@ def conferir_noqa(raiz: Path) -> list[str]:
             erros.append(
                 f"{arquivo}:{linha}: # noqa: {codigo} fora da lista de exceções aceitas: corrija o código "
                 f"ou, se for exceção deliberada, registre-a em {ARQUIVO_NOQA_ACEITOS} com o critério "
-                "(docs/_dev/lint-e-tipos.md > Estado-alvo de src/)",
+                "(docs/_dev/lint-e-tipos.md > **Estado-alvo de `src/` e definição de pronto**)",
             )
         elif not resto.startswith("-") or not resto.lstrip("- ").strip():
             erros.append(f"{arquivo}:{linha}: # noqa: {codigo} sem justificativa (use # noqa: {codigo} - motivo)")
