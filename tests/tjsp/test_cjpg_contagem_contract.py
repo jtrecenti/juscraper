@@ -9,7 +9,7 @@ import pytest
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.cjpg_parse import cjpg_n_itens, cjpg_n_pags, cjpg_n_results
 from tests._esaj._portal_cjpg import AVISO_VAZIO, CAPTCHA, TRIBUNAIS, no_lugar_do_aviso
-from tests._helpers import load_sample, load_sample_bytes
+from tests._helpers import load_sample, load_sample_bytes, trocar_todas
 
 TOTAL = TRIBUNAIS["tjsp"].decode()  # o total de ``results_normal_page_01.html``
 
@@ -17,8 +17,7 @@ TOTAL = TRIBUNAIS["tjsp"].decode()  # o total de ``results_normal_page_01.html``
 def _resultados(total: int) -> str:
     """``results_normal_page_01.html`` (10 linhas) com ``total`` no resumo."""
     html = load_sample("tjsp", "cjpg/results_normal_page_01.html")
-    assert TOTAL in html
-    return html.replace(TOTAL, f"de {total}")
+    return trocar_todas(html, TOTAL, f"de {total}")
 
 
 def _linhas_de_resultado(quantidade: int) -> str:
@@ -107,9 +106,9 @@ def test_aviso_de_busca_vazia_so_no_conteiner(sigla):
 def test_formulario_sem_o_aviso_levanta():
     """O formulário do cjpg, que também aparece na página de resultados, com o ``div.aviso`` sem o texto."""
     html = load_sample("tjsp", "cjpg/no_results.html")
-    assert AVISO_VAZIO in html
+    sem_aviso = trocar_todas(html, AVISO_VAZIO, "")
     with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
-        cjpg_n_results(html.replace(AVISO_VAZIO, ""))
+        cjpg_n_results(sem_aviso)
 
 
 @pytest.mark.parametrize("trecho", _SEM_CONTAGEM.values(), ids=_SEM_CONTAGEM.keys())

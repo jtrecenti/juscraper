@@ -11,7 +11,7 @@ import pytest
 
 from juscraper.courts.tjpi.download import _contagem, _jurisprudencias
 from juscraper.utils.pagination import Contagem
-from tests._helpers import load_sample, trocar
+from tests._helpers import load_sample, trocar, trocar_a_primeira
 
 # Link de última página exatamente como aparece no sample real da busca
 # "dano moral": 137865 resultados em páginas de 25 dão 5515 páginas.
@@ -170,8 +170,7 @@ def test_contagem_levanta_quando_nao_fixa_o_total(html, mensagem: str):
 
 def _com_texto_na_ementa(html: str, texto: str) -> str:
     """Insere ``texto`` no começo da primeira ementa (``div.text-justify``) do sample."""
-    assert '<div class="text-justify">' in html
-    return html.replace('<div class="text-justify">', f'<div class="text-justify">{texto} ', 1)
+    return trocar_a_primeira(html, '<div class="text-justify">', f'<div class="text-justify">{texto} ')
 
 
 def _sem_rotulo(html: str) -> str:

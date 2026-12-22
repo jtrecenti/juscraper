@@ -137,6 +137,20 @@ def classe_da_sigla(sigla: str) -> type:
     return classe
 
 
+def caminho_do_sample(tribunal: str, relative_path: str) -> Path:
+    """Caminho de ``tests/<tribunal>/samples/<relative_path>``, sem conferir se existe."""
+    return _SAMPLES_ROOT / tribunal / "samples" / relative_path
+
+
+def ler_html(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> str:
+    r"""O sample decodificado dos bytes, sem a troca de ``\r\n`` por ``\n`` que :func:`load_sample` faz.
+
+    Para o teste que precisa do sample como o portal o serviu (``\r\n``) ou em
+    outra codificação, como o ``latin-1`` do eSAJ.
+    """
+    return load_sample_bytes(tribunal, relative_path).decode(encoding)
+
+
 def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> str:
     """Load a sample fixture as string.
 
@@ -159,7 +173,7 @@ def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -
     FileNotFoundError
         If the sample file does not exist.
     """
-    path = _SAMPLES_ROOT / tribunal / "samples" / relative_path
+    path = caminho_do_sample(tribunal, relative_path)
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_text(encoding=encoding)
@@ -191,7 +205,7 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     Use when the parser needs to handle encoding itself (eSAJ HTML
     is served as latin-1, for example).
     """
-    path = _SAMPLES_ROOT / tribunal / "samples" / relative_path
+    path = caminho_do_sample(tribunal, relative_path)
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_bytes()
@@ -213,6 +227,12 @@ def trocar_todas(texto: _Texto, antes: _Texto, depois: _Texto) -> _Texto:
     """Como :func:`trocar`, para o trecho que se repete na página: de uma ocorrência em diante, todas trocadas."""
     assert antes in texto, f"{antes!r} não aparece no texto"
     return texto.replace(antes, depois)
+
+
+def trocar_a_primeira(texto: _Texto, antes: _Texto, depois: _Texto) -> _Texto:
+    """Como :func:`trocar_todas`, mas só a primeira ocorrência: para o item da lista que o teste muda uma vez."""
+    assert antes in texto, f"{antes!r} não aparece no texto"
+    return texto.replace(antes, depois, 1)
 
 
 # Chave HMAC de 32+ bytes: abaixo disso o PyJWT emite InsecureKeyLengthWarning,

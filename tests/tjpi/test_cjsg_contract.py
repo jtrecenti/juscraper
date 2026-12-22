@@ -16,7 +16,7 @@ import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpi.download import BASE_URL, _contagem, build_cjsg_params
 from juscraper.courts.tjpi.schemas import InputCJSGTJPI
-from tests._helpers import load_sample
+from tests._helpers import load_sample, trocar, trocar_todas
 
 CJSG_MIN_COLUMNS = {"processo", "tipo", "classe", "assunto", "data_publicacao", "ementa"}
 
@@ -63,11 +63,10 @@ def test_cjsg_paginas_none_sem_contagem_levanta(mocker):
     mocker.patch("time.sleep")
     contagem = "de um total de <b>137865</b> jurisprudência(s)"
     html = load_sample("tjpi", "cjsg/results_normal_page_01.html")
-    assert html.count(contagem) == 2
     responses.add(
         responses.GET,
         BASE_URL,
-        body=html.replace(contagem, ""),
+        body=trocar(html, contagem, "", vezes=2),
         status=200,
         content_type="text/html; charset=utf-8",
         match=[query_param_matcher(build_cjsg_params(InputCJSGTJPI(pesquisa="dano moral"), page=1))],
@@ -85,11 +84,10 @@ def test_cjsg_paginas_explicitas_sem_contagem_levanta(mocker):
     mocker.patch("time.sleep")
     contagem = "de um total de <b>137865</b> jurisprudência(s)"
     html = load_sample("tjpi", "cjsg/results_normal_page_02.html")
-    assert contagem in html
     responses.add(
         responses.GET,
         BASE_URL,
-        body=html.replace(contagem, ""),
+        body=trocar_todas(html, contagem, ""),
         status=200,
         content_type="text/html; charset=utf-8",
         match=[query_param_matcher(build_cjsg_params(InputCJSGTJPI(pesquisa="dano moral"), page=2))],

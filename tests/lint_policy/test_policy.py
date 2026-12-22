@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._helpers import trocar_todas
 from tests._tooling import git_saida as git
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -241,8 +242,7 @@ def test_rejeita_configuracao_extra_no_arquivo_de_dispensas(repositorio):
 def test_rejeita_topo_alterado_no_arquivo_de_dispensas(repositorio, original, alterado):
     arquivo = repositorio / "ruff.toml"
     texto = arquivo.read_text(encoding="utf-8")
-    assert original in texto
-    arquivo.write_text(texto.replace(original, alterado), encoding="utf-8")
+    arquivo.write_text(trocar_todas(texto, original, alterado), encoding="utf-8")
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert "Política de lint inválida" in resultado.stderr
