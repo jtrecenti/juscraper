@@ -160,12 +160,12 @@ def test_parse_diz_quais_tipos_recebeu_no_lugar_dos_envelopes() -> None:
     )
 
 
-def test_construtor_guarda_a_sigla_e_os_argumentos() -> None:
-    """Sem argumentos, a sigla do tribunal, ``verbose`` 0 e ``sleep_time`` 1.0; os passados chegam ao raspador."""
+def test_construtor_guarda_a_sigla_e_o_intervalo() -> None:
+    """Sem argumentos, a sigla do tribunal e ``sleep_time`` 1.0; o ``sleep_time`` passado chega ao raspador."""
     padrao = jus.scraper("trf1")
-    assert (padrao.tribunal_name, padrao.verbose, padrao.sleep_time) == ("TRF1", 0, 1.0)
-    ajustado = jus.scraper("trf1", verbose=1, sleep_time=0.5)
-    assert (ajustado.tribunal_name, ajustado.verbose, ajustado.sleep_time) == ("TRF1", 1, 0.5)
+    assert (padrao.tribunal_name, padrao.sleep_time) == ("TRF1", 1.0)
+    ajustado = jus.scraper("trf1", sleep_time=0.5)
+    assert (ajustado.tribunal_name, ajustado.sleep_time) == ("TRF1", 0.5)
 
 
 @responses.activate
