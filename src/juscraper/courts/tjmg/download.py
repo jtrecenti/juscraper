@@ -348,7 +348,8 @@ def cjsg_download(
         return _build_params(inp, 1, 1, abrir_a_sessao())
 
     consulta = _Consulta(pedir, base)
-    # Com pasta (e a página 1 na seleção), a sessão e a página 1 saem do primeiro pedido de página (``retomada.md``).
+    # Com pasta (e a página 1 na seleção), a sessão e a página 1 saem do primeiro pedido de página,
+    # para a pasta completa voltar sem requisição.
     adiar = retomada is not None and pagina_pedida(inp.paginas_normalizadas, 1)
     primeira = None if adiar else _fetch_page(request_fn, base())
     return _baixar(inp, primeira, consulta, sleep_time=sleep_time, retomada=retomada)
