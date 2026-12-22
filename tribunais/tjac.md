@@ -1,0 +1,63 @@
+# TJAC: Tribunal de Justiça do Acre
+
+O que o juscraper coleta do TJAC: processo de 1ª instância, jurisprudência (acórdãos), acórdão pelo nº do processo e acórdãos pelos nºs dos processos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+
+```python
+import juscraper as jus
+
+tjac = jus.scraper("tjac")
+```
+
+## O que dá para coletar
+
+Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique num método para ver todos os parâmetros dele na referência.
+
+``
+
+| Método                                                                                                                                              | O que faz                                                                        |
+|-----------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
+| [`cpopg`](../reference/tjac.md#juscraper.courts.tjac.client.TJACScraper.cpopg)                                               | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.        |
+| [`cjsg`](../reference/tjac.md#juscraper.courts.tjac.client.TJACScraper.cjsg)                                                 | Pesquisa jurisprudência de segundo grau do tribunal (CJSG).                      |
+| [`baixar_acordao_por_processo`](../reference/tjac.md#juscraper.courts.tjac.client.TJACScraper.baixar_acordao_por_processo)   | Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo.       |
+| [`baixar_acordaos_por_processo`](../reference/tjac.md#juscraper.courts.tjac.client.TJACScraper.baixar_acordaos_por_processo) | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao_por_processo`. |
+
+## O site que o juscraper consulta
+
+Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas páginas. A diferença é que o resultado já chega organizado numa tabela, pronto para analisar.
+
+### `cpopg`: Processo de 1ª instância
+
+![Consulta de processos de 1º grau do TJAC (e-SAJ), que o método cpopg preenche por você com cada número de processo](_static/prints/tjac-cpopg.jpg)
+```rst
+Consulta de processos de 1º grau do TJAC (e-SAJ), que o método cpopg preenche por você com cada número de processo. Captura de 2026-12-22. [Abrir o site](https://esaj.tjac.jus.br/cpopg/open.do)
+```
+
+### `cjsg`: Jurisprudência (acórdãos)
+
+![Resultado da busca de jurisprudência do TJAC (e-SAJ) por "dano moral": a lista de acórdãos que o método cjsg percorre e organiza numa tabela](_static/prints/tjac-cjsg.jpg)
+```rst
+Resultado da busca de jurisprudência do TJAC (e-SAJ) por "dano moral": a lista de acórdãos que o método cjsg percorre e organiza numa tabela. Captura de 2026-12-22. [Abrir o site](https://esaj.tjac.jus.br/cjsg/consultaCompleta.do)
+
+Resultado da busca de jurisprudência do TJAC (e-SAJ) por “dano moral”: a lista de acórdãos que o método cjsg percorre e organiza numa tabela. Captura de 2026-12-22.
+```
+
+### `baixar_acordao_por_processo`: Acórdão pelo nº do processo
+
+![Consulta de processos de 2º grau do TJAC (e-SAJ): a partir dela, o método baixar_acordao_por_processo encontra e baixa o PDF do acórdão](_static/prints/tjac-baixar_acordao_por_processo.jpg)
+```rst
+Consulta de processos de 2º grau do TJAC (e-SAJ): a partir dela, o método baixar_acordao_por_processo encontra e baixa o PDF do acórdão. Captura de 2026-12-22. [Abrir o site](https://esaj.tjac.jus.br/cposg5/open.do)
+```
+
+### `baixar_acordaos_por_processo`: Acórdãos pelos nºs dos processos
+
+![Consulta de processos de 2º grau do TJAC (e-SAJ), de onde o método baixar_acordaos_por_processo baixa os PDFs dos acórdãos de uma lista de processos](_static/prints/tjac-baixar_acordao_por_processo.jpg)
+```rst
+Consulta de processos de 2º grau do TJAC (e-SAJ), de onde o método baixar_acordaos_por_processo baixa os PDFs dos acórdãos de uma lista de processos. Captura de 2026-12-22. [Abrir o site](https://esaj.tjac.jus.br/cposg5/open.do)
+```
+
+## Para continuar
+
+- [Exemplo completo](../notebooks/tjac.md): código e resultados de verdade, passo a passo.
+- [Referência do TJAC](../reference/tjac.md): todos os métodos e parâmetros.
+- [Filtros](../filtros.md): os filtros que cada busca aceita.
+- [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.md): cuidados antes de analisar os dados.

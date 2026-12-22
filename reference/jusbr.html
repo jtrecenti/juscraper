@@ -1,0 +1,1034 @@
+<!doctype html>
+<html class="no-js" lang="pt-BR" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta property="og:title" content="JusBR: JusbrScraper" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://jtrecenti.github.io/juscraper/reference/jusbr.html" />
+<meta property="og:site_name" content="juscraper" />
+<meta property="og:description" content="Referência completa do raspador do JusBR. Para uma visão geral, com exemplos e imagens do site, veja a página do JusBR. Schemas de entrada: Cada método confere os parâmetros recebidos com um destes..." />
+<meta name="description" content="Referência completa do raspador do JusBR. Para uma visão geral, com exemplos e imagens do site, veja a página do JusBR. Schemas de entrada: Cada método confere os parâmetros recebidos com um destes..." />
+
+<link rel="alternate" type="text/markdown" href="jusbr.html.md">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="PDPJ: PdpjScraper" href="pdpj.html"><link rel="prev" title="Falcao: FalcaoScraper" href="falcao.html">
+        <link rel="canonical" href="https://jtrecenti.github.io/juscraper/reference/jusbr.html">
+
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>JusBR: JusbrScraper - juscraper</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/autodoc_pydantic.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/juscraper.css?v=c05ab4f0" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  --color-brand-primary: #005f73;
+  --color-brand-content: #005f73;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --color-brand-primary: #4fb3c8;
+  --color-brand-content: #4fb3c8;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --color-brand-primary: #4fb3c8;
+  --color-brand-content: #4fb3c8;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">juscraper</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  
+  <span class="sidebar-brand-text">juscraper</span>
+  
+</a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Buscar" name="q" aria-label="Buscar">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Comece aqui</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../primeiros-passos.html">Primeiros passos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../o-que-coletar.html">O que dá para coletar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../setup.html">Instalação e acesso</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../para-ias.html">Usar com assistentes de IA</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Tribunais</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../tribunais.html">Tribunais e agregadores</a><input aria-label="Toggle navigation of Tribunais e agregadores" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/stf.html">STF</a><input aria-label="Toggle navigation of STF" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../stf.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tse.html">TSE</a><input aria-label="Toggle navigation of TSE" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tse.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/stm.html">STM</a><input aria-label="Toggle navigation of STM" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/stm.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjac.html">TJAC</a><input aria-label="Toggle navigation of TJAC" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjac.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjal.html">TJAL</a><input aria-label="Toggle navigation of TJAL" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjal.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjam.html">TJAM</a><input aria-label="Toggle navigation of TJAM" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjam.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjba.html">TJBA</a><input aria-label="Toggle navigation of TJBA" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjba.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjce.html">TJCE</a><input aria-label="Toggle navigation of TJCE" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjce.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjdft.html">TJDFT</a><input aria-label="Toggle navigation of TJDFT" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjdft.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjes.html">TJES</a><input aria-label="Toggle navigation of TJES" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjes.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjmg.html">TJMG</a><input aria-label="Toggle navigation of TJMG" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjmg.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjms.html">TJMS</a><input aria-label="Toggle navigation of TJMS" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjms.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjmt.html">TJMT</a><input aria-label="Toggle navigation of TJMT" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjmt.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjpa.html">TJPA</a><input aria-label="Toggle navigation of TJPA" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjpa.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjpb.html">TJPB</a><input aria-label="Toggle navigation of TJPB" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjpb.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjpe.html">TJPE</a><input aria-label="Toggle navigation of TJPE" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjpe.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjpi.html">TJPI</a><input aria-label="Toggle navigation of TJPI" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjpi.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjpr.html">TJPR</a><input aria-label="Toggle navigation of TJPR" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjpr.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjrj.html">TJRJ</a><input aria-label="Toggle navigation of TJRJ" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjrj.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjrn.html">TJRN</a><input aria-label="Toggle navigation of TJRN" class="toctree-checkbox" id="toctree-checkbox-21" name="toctree-checkbox-21" role="switch" type="checkbox"/><label for="toctree-checkbox-21"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjrn.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjro.html">TJRO</a><input aria-label="Toggle navigation of TJRO" class="toctree-checkbox" id="toctree-checkbox-22" name="toctree-checkbox-22" role="switch" type="checkbox"/><label for="toctree-checkbox-22"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjro.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjrr.html">TJRR</a><input aria-label="Toggle navigation of TJRR" class="toctree-checkbox" id="toctree-checkbox-23" name="toctree-checkbox-23" role="switch" type="checkbox"/><label for="toctree-checkbox-23"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjrr.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjrs.html">TJRS</a><input aria-label="Toggle navigation of TJRS" class="toctree-checkbox" id="toctree-checkbox-24" name="toctree-checkbox-24" role="switch" type="checkbox"/><label for="toctree-checkbox-24"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjrs.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjsc.html">TJSC</a><input aria-label="Toggle navigation of TJSC" class="toctree-checkbox" id="toctree-checkbox-25" name="toctree-checkbox-25" role="switch" type="checkbox"/><label for="toctree-checkbox-25"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjsc.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjsp.html">TJSP</a><input aria-label="Toggle navigation of TJSP" class="toctree-checkbox" id="toctree-checkbox-26" name="toctree-checkbox-26" role="switch" type="checkbox"/><label for="toctree-checkbox-26"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjsp.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjto.html">TJTO</a><input aria-label="Toggle navigation of TJTO" class="toctree-checkbox" id="toctree-checkbox-27" name="toctree-checkbox-27" role="switch" type="checkbox"/><label for="toctree-checkbox-27"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/tjto.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/trf1.html">TRF1</a><input aria-label="Toggle navigation of TRF1" class="toctree-checkbox" id="toctree-checkbox-28" name="toctree-checkbox-28" role="switch" type="checkbox"/><label for="toctree-checkbox-28"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/trf1.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/trf3.html">TRF3</a><input aria-label="Toggle navigation of TRF3" class="toctree-checkbox" id="toctree-checkbox-29" name="toctree-checkbox-29" role="switch" type="checkbox"/><label for="toctree-checkbox-29"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/trf3.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/trf5.html">TRF5</a><input aria-label="Toggle navigation of TRF5" class="toctree-checkbox" id="toctree-checkbox-30" name="toctree-checkbox-30" role="switch" type="checkbox"/><label for="toctree-checkbox-30"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/trf5.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/trf6.html">TRF6</a><input aria-label="Toggle navigation of TRF6" class="toctree-checkbox" id="toctree-checkbox-31" name="toctree-checkbox-31" role="switch" type="checkbox"/><label for="toctree-checkbox-31"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/trf6.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/comunica_cnj.html">ComunicaCNJ</a><input aria-label="Toggle navigation of ComunicaCNJ" class="toctree-checkbox" id="toctree-checkbox-32" name="toctree-checkbox-32" role="switch" type="checkbox"/><label for="toctree-checkbox-32"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/comunica_cnj.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/datajud.html">Datajud</a><input aria-label="Toggle navigation of Datajud" class="toctree-checkbox" id="toctree-checkbox-33" name="toctree-checkbox-33" role="switch" type="checkbox"/><label for="toctree-checkbox-33"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/datajud.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/falcao.html">Falcao</a><input aria-label="Toggle navigation of Falcao" class="toctree-checkbox" id="toctree-checkbox-34" name="toctree-checkbox-34" role="switch" type="checkbox"/><label for="toctree-checkbox-34"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/falcao.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/jusbr.html">JusBR</a><input aria-label="Toggle navigation of JusBR" class="toctree-checkbox" id="toctree-checkbox-35" name="toctree-checkbox-35" role="switch" type="checkbox"/><label for="toctree-checkbox-35"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/jusbr.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/pdpj.html">PDPJ</a><input aria-label="Toggle navigation of PDPJ" class="toctree-checkbox" id="toctree-checkbox-36" name="toctree-checkbox-36" role="switch" type="checkbox"/><label for="toctree-checkbox-36"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../notebooks/pdpj.html">Exemplo</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guias</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../uso-responsavel.html">Dados públicos e uso responsável</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Referência</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">Referência da API</a><input aria-label="Toggle navigation of Referência da API" checked="" class="toctree-checkbox" id="toctree-checkbox-37" name="toctree-checkbox-37" role="switch" type="checkbox"/><label for="toctree-checkbox-37"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="stf.html">STF: <code class="docutils literal notranslate"><span class="pre">STFScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tse.html">TSE: <code class="docutils literal notranslate"><span class="pre">TSEScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="stm.html">STM: <code class="docutils literal notranslate"><span class="pre">STMScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjac.html">TJAC: <code class="docutils literal notranslate"><span class="pre">TJACScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjal.html">TJAL: <code class="docutils literal notranslate"><span class="pre">TJALScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjam.html">TJAM: <code class="docutils literal notranslate"><span class="pre">TJAMScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjba.html">TJBA: <code class="docutils literal notranslate"><span class="pre">TJBAScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjce.html">TJCE: <code class="docutils literal notranslate"><span class="pre">TJCEScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjdft.html">TJDFT: <code class="docutils literal notranslate"><span class="pre">TJDFTScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjes.html">TJES: <code class="docutils literal notranslate"><span class="pre">TJESScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjmg.html">TJMG: <code class="docutils literal notranslate"><span class="pre">TJMGScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjms.html">TJMS: <code class="docutils literal notranslate"><span class="pre">TJMSScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjmt.html">TJMT: <code class="docutils literal notranslate"><span class="pre">TJMTScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjpa.html">TJPA: <code class="docutils literal notranslate"><span class="pre">TJPAScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjpb.html">TJPB: <code class="docutils literal notranslate"><span class="pre">TJPBScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjpe.html">TJPE: <code class="docutils literal notranslate"><span class="pre">TJPEScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjpi.html">TJPI: <code class="docutils literal notranslate"><span class="pre">TJPIScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjpr.html">TJPR: <code class="docutils literal notranslate"><span class="pre">TJPRScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjrj.html">TJRJ: <code class="docutils literal notranslate"><span class="pre">TJRJScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjrn.html">TJRN: <code class="docutils literal notranslate"><span class="pre">TJRNScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjro.html">TJRO: <code class="docutils literal notranslate"><span class="pre">TJROScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjrr.html">TJRR: <code class="docutils literal notranslate"><span class="pre">TJRRScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjrs.html">TJRS: <code class="docutils literal notranslate"><span class="pre">TJRSScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjsc.html">TJSC: <code class="docutils literal notranslate"><span class="pre">TJSCScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjsp.html">TJSP: <code class="docutils literal notranslate"><span class="pre">TJSPScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="tjto.html">TJTO: <code class="docutils literal notranslate"><span class="pre">TJTOScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="trf1.html">TRF1: <code class="docutils literal notranslate"><span class="pre">TRF1Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="trf3.html">TRF3: <code class="docutils literal notranslate"><span class="pre">TRF3Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="trf5.html">TRF5: <code class="docutils literal notranslate"><span class="pre">TRF5Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="trf6.html">TRF6: <code class="docutils literal notranslate"><span class="pre">TRF6Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="comunica_cnj.html">ComunicaCNJ: <code class="docutils literal notranslate"><span class="pre">ComunicaCNJScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="datajud.html">Datajud: <code class="docutils literal notranslate"><span class="pre">DatajudScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="falcao.html">Falcao: <code class="docutils literal notranslate"><span class="pre">FalcaoScraper</span></code></a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">JusBR: <code class="docutils literal notranslate"><span class="pre">JusbrScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="pdpj.html">PDPJ: <code class="docutils literal notranslate"><span class="pre">PdpjScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="excecoes.html">Exceções</a></li>
+</ul>
+</li>
+</ul>
+
+</div>
+</div>
+
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/jtrecenti/juscraper/blob/main/docs/reference/jusbr.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/jtrecenti/juscraper/edit/main/docs/reference/jusbr.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="jusbr-jusbrscraper">
+<h1>JusBR: <code class="docutils literal notranslate"><span class="pre">JusbrScraper</span></code><a class="headerlink" href="#jusbr-jusbrscraper" title="Link para este cabeçalho">¶</a></h1>
+<p>Referência completa do raspador do JusBR. Para uma visão geral, com exemplos e imagens do site, veja a <a class="reference internal" href="../tribunais/jusbr.html"><span class="std std-doc">página do JusBR</span></a>.</p>
+<dl class="py class">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.jusbr.client.</span></span><span class="sig-name descname"><span class="pre">JusbrScraper</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PdpjSsoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">HTTPScraper</span></code></p>
+<p>Raspador para o JusBR (consulta unificada da PDPJ-CNJ).</p>
+<p>Este scraper interage com a API da Plataforma Digital do Poder Judiciário (PDPJ).</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.INPUT_AUTH">
+<span class="sig-name descname"><span class="pre">INPUT_AUTH</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.INPUT_AUTH" title="Link para esta definição">¶</a></dt>
+<dd><p>apelido de <a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputAuthJusBR" title="juscraper.aggregators.jusbr.schemas.InputAuthJusBR"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthJusBR</span></code></a></p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.INPUT_AUTH_GOVBR">
+<span class="sig-name descname"><span class="pre">INPUT_AUTH_GOVBR</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.INPUT_AUTH_GOVBR" title="Link para esta definição">¶</a></dt>
+<dd><p>apelido de <a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR" title="juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrJusBR</span></code></a></p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.INPUT_CPOPG">
+<span class="sig-name descname"><span class="pre">INPUT_CPOPG</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.INPUT_CPOPG" title="Link para esta definição">¶</a></dt>
+<dd><p>apelido de <a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR" title="juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCPOPGJusBR</span></code></a></p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.INPUT_DOWNLOAD_DOCUMENTS">
+<span class="sig-name descname"><span class="pre">INPUT_DOWNLOAD_DOCUMENTS</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.INPUT_DOWNLOAD_DOCUMENTS" title="Link para esta definição">¶</a></dt>
+<dd><p>apelido de <a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR" title="juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR</span></code></a></p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0.5</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">token</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.__init__" title="Link para esta definição">¶</a></dt>
+<dd><p>Cria o raspador; com <code class="docutils literal notranslate"><span class="pre">token=</span></code>, valida-o por <a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth" title="juscraper.aggregators.jusbr.client.JusbrScraper.auth"><code class="xref py py-meth docutils literal notranslate"><span class="pre">auth()</span></code></a>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>verbose</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a>) – Nível de log.</p></li>
+<li><p><strong>download_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Diretório de download.</p></li>
+<li><p><strong>sleep_time</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Intervalo mínimo, em segundos, entre os pedidos de um
+processo e os do seguinte, e entre os de um documento e os do
+seguinte (o documento sem arquivo não faz pedido nem espera).</p></li>
+<li><p><strong>token</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – JWT do SSO da PDPJ. <code class="docutils literal notranslate"><span class="pre">None</span></code> carrega a credencial de
+<code class="docutils literal notranslate"><span class="pre">PDPJ_JWT</span></code>, de <code class="docutils literal notranslate"><span class="pre">JUSBR_JWT</span></code> ou do cache de <a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr" title="juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr"><code class="xref py py-meth docutils literal notranslate"><span class="pre">auth_govbr()</span></code></a>;
+sem nenhuma, exige <a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth" title="juscraper.aggregators.jusbr.client.JusbrScraper.auth"><code class="xref py py-meth docutils literal notranslate"><span class="pre">auth()</span></code></a> antes das consultas.</p></li>
+<li><p><strong>politica</strong> (<a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping" title="(em Python v3.15)"><em>Mapping</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>, </em><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a><em>]</em><em>] </em><em>| </em><em>None</em>) – Ajustes por campo dos perfis <code class="docutils literal notranslate"><span class="pre">&quot;listagem&quot;</span></code> e
+<code class="docutils literal notranslate"><span class="pre">&quot;documento&quot;</span></code>, como <code class="docutils literal notranslate"><span class="pre">{&quot;documento&quot;:</span> <span class="pre">{&quot;timeout&quot;:</span> <span class="pre">10}}</span></code>. Ver
+<code class="docutils literal notranslate"><span class="pre">RequestPolicy</span></code> em <code class="docutils literal notranslate"><span class="pre">juscraper.core.http</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">token</span></code> é inválido ou está expirado, ou quando
+    <code class="docutils literal notranslate"><span class="pre">politica</span></code> cita perfil ou campo desconhecido ou traz valor
+    inválido (<code class="docutils literal notranslate"><span class="pre">max_retries</span></code> que não é inteiro &gt;= 1,
+    <code class="docutils literal notranslate"><span class="pre">base_backoff</span></code>, <code class="docutils literal notranslate"><span class="pre">max_backoff</span></code> ou <code class="docutils literal notranslate"><span class="pre">max_retry_after</span></code> que
+    não é número positivo e finito, <code class="docutils literal notranslate"><span class="pre">expect_json</span></code> que não é
+    <code class="docutils literal notranslate"><span class="pre">bool</span></code>, <code class="docutils literal notranslate"><span class="pre">timeout</span></code> que não é <code class="docutils literal notranslate"><span class="pre">None</span></code>, número positivo e
+    finito nem o par <code class="docutils literal notranslate"><span class="pre">(conexão,</span> <span class="pre">leitura)</span></code>).</p>
+</dd>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.auth">
+<span class="sig-name descname"><span class="pre">auth</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">token</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth" title="Link para esta definição">¶</a></dt>
+<dd><p>Define o token JWT para autenticação e o decodifica para verificação.</p>
+<p>A decodificação não confere a assinatura: só o formato e a validade.
+Um token recusado não muda o estado: o token anterior, se havia, continua
+em <code class="docutils literal notranslate"><span class="pre">token</span></code> e no header.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>token</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – JWT da PDPJ, como o que <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code> obtém ou o copiado
+do devtools do navegador logado no PJe.</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – Nenhum parâmetro adicional é aceito.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p>Sempre <code class="docutils literal notranslate"><span class="pre">True</span></code>; token recusado levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code>.</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando um kwarg desconhecido é passado (schema
+    <code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthJusBR</span></code>, <code class="docutils literal notranslate"><span class="pre">extra=&quot;forbid&quot;</span></code>).</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando o token é inválido ou está expirado (ver
+    <code class="xref py py-func docutils literal notranslate"><span class="pre">juscraper.core.auth.validar_jwt()</span></code>).</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)">bool</a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"jusbr"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span><span class="o">.</span><span class="n">auth</span><span class="p">(</span><span class="s2">"eyJhbGciOi..."</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.cpopg">
+<span class="sig-name descname"><span class="pre">cpopg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_cnj</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.cpopg" title="Link para esta definição">¶</a></dt>
+<dd><p>Consulta processos pelo número CNJ (ou lista de números CNJ) via API nacional.</p>
+<p>Uma consulta que falha não interrompe o lote: a linha sai com
+<code class="docutils literal notranslate"><span class="pre">status_consulta</span></code> igual a <code class="docutils literal notranslate"><span class="pre">STATUS_CONSULTA_FALHA</span></code> (de
+<code class="docutils literal notranslate"><span class="pre">juscraper.core.failures</span></code>) e o motivo na coluna
+<code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> (<code class="docutils literal notranslate"><span class="pre">http_&lt;status&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">retry_esgotado_&lt;status&gt;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">timeout</span></code>, <code class="docutils literal notranslate"><span class="pre">conexao</span></code> ou <code class="docutils literal notranslate"><span class="pre">json_invalido</span></code>). O CNJ que a listagem
+responde com 404 sai “Nao encontrado na lista inicial”, com
+<code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> <code class="docutils literal notranslate"><span class="pre">None</span></code>; o 404 nos detalhes é falha (<code class="docutils literal notranslate"><span class="pre">http_404</span></code>).
+O número inválido da coleção (sem 20 dígitos, com letras, a célula
+vazia) sai <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, sem pedido.</p>
+<p>O 403 na listagem sai <code class="docutils literal notranslate"><span class="pre">http_403</span></code>, e o motivo não diz a causa. Em
+campo, ele apareceu junto de processo ausente do data lake da PDPJ,
+mas também pode ser negativa real de acesso. Este raspador não
+consulta a PDPJ para separar os dois casos; quem precisa separar cruza
+o resultado com <a class="reference internal" href="pdpj.html#juscraper.aggregators.pdpj.client.PdpjScraper" title="juscraper.aggregators.pdpj.client.PdpjScraper"><code class="xref py py-class docutils literal notranslate"><span class="pre">PdpjScraper</span></code></a>,
+que marca o processo ausente com <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>id_cnj</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(em Python v3.15)"><em>Iterable</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Número CNJ, com ou sem máscara, ou uma coleção deles
+(lista, tupla, a coluna de um DataFrame).</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputcpopgjusbr"><span class="std std-ref">Filtros</span></a> de
+<code class="xref py py-class docutils literal notranslate"><span class="pre">InputCPOPGJusBR</span></code>. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, cada CNJ vai para a
+pasta assim que consultado, e repetir a chamada com os mesmos
+CNJs e a mesma pasta consulta só o que falta ou falhou por
+motivo passageiro; a tabela devolvida é a da pasta.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Uma linha por processo encontrado (ou por CNJ, quando a consulta</dt><dd><p>falha ou não acha o processo), com <code class="docutils literal notranslate"><span class="pre">processo_pesquisado</span></code> na
+primeira coluna, <code class="docutils literal notranslate"><span class="pre">status_consulta</span></code>, <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> e os
+detalhes do processo. <code class="docutils literal notranslate"><span class="pre">processo</span></code> sai <code class="docutils literal notranslate"><span class="pre">None</span></code> na linha
+<code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code> da célula vazia. Sem nenhuma linha, um
+DataFrame vazio com <code class="docutils literal notranslate"><span class="pre">processo</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, as colunas
+que toda linha traz.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando um kwarg desconhecido é passado (schema
+    <code class="xref py py-class docutils literal notranslate"><span class="pre">InputCPOPGJusBR</span></code>, <code class="docutils literal notranslate"><span class="pre">extra=&quot;forbid&quot;</span></code>).</p></li>
+<li><p><strong>ValidationError</strong> – Quando <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> é um número solto inválido (sem
+    20 dígitos, com letras, em branco).</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> não é número nem coleção (a tabela
+    inteira, um dicionário).</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(em Python v3.15)"><strong>RuntimeError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">auth(token)</span></code> não foi chamado antes.</p></li>
+<li><p><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.HTTPError" title="(em Requests v2.34.2)"><strong>requests.HTTPError</strong></a> – Quando a API responde 401 (token ausente,
+    expirado ou inválido). As linhas já obtidas se perdem, e as
+    falhas anteriores vão numa nota do próprio erro (<code class="docutils literal notranslate"><span class="pre">__notes__</span></code>).</p></li>
+<li><p><strong>ErroSsoPdpj</strong> – Quando o SSO do PJe recusa ou não consegue renovar o
+    token no meio do lote. Propaga como o 401, com as falhas
+    anteriores numa nota do erro. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, o SSO fora do ar
+    (<code class="docutils literal notranslate"><span class="pre">SsoPdpjIndisponivelError</span></code>) depois de um processo gravado sai
+    como <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>, com a pasta em <code class="docutils literal notranslate"><span class="pre">.resultado</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Avisos<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><strong>``UserWarning``</strong> – Quando pelo menos uma consulta falhou; um aviso por</p></li>
+<li><p><strong>chamada, com a contagem e alguns exemplos.</strong></p></li>
+</ul>
+</dd>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"jusbr"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span><span class="o">.</span><span class="n">auth_govbr</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">jusbr</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"0000000-00.0000.0.00.0000"</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr">
+<span class="sig-name descname"><span class="pre">auth_govbr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">300.0</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">salvar</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">navegador</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr" title="Link para esta definição">¶</a></dt>
+<dd><p>Obtém o token do PDPJ pelo login no gov.br, no Chrome da máquina.</p>
+<p>Abre o portal de serviços do PDPJ no Chrome, Chromium ou Edge
+instalado, com perfil temporário; a pessoa faz o login (CPF, senha,
+captcha e segundo fator) e o método captura o token que o portal
+recebe. Com refresh token, as requisições seguintes renovam o access
+token sozinhas. Exige navegador com janela, então não roda em Colab
+nem em CI; nesses ambientes, use <code class="docutils literal notranslate"><span class="pre">auth(token)</span></code> ou a variável
+<code class="docutils literal notranslate"><span class="pre">PDPJ_JWT</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Segundos para concluir o login. Default <code class="docutils literal notranslate"><span class="pre">300</span></code>.</p></li>
+<li><p><strong>salvar</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><em>bool</em></a>) – Grava a credencial em
+<code class="docutils literal notranslate"><span class="pre">$XDG_CONFIG_HOME/juscraper/pdpj_token.json</span></code> (ou
+<code class="docutils literal notranslate"><span class="pre">~/.config/...</span></code>), com permissão <code class="docutils literal notranslate"><span class="pre">0600</span></code>, para as proximas
+instâncias do JusBR e do PDPJ carregarem sem novo login; as
+renovações também são gravadas. Default <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p></li>
+<li><p><strong>navegador</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Executável do Chrome, Chromium ou Edge.
+<code class="docutils literal notranslate"><span class="pre">None</span></code> procura um instalado. Default <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – Nenhum parâmetro adicional é aceito.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> quando o token foi aceito.</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando um kwarg desconhecido é passado.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – Quando falta o extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(em Python v3.15)"><strong>RuntimeError</strong></a> – Quando não há navegador, a janela é fechada ou o
+    prazo acaba sem token.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando o token capturado é inválido ou já expirou.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)">bool</a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"jusbr"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span><span class="o">.</span><span class="n">auth_govbr</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">jusbr</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"0000000-00.0000.0.00.0000"</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="admonition seealso">
+<p class="admonition-title">Ver também</p>
+<p><code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrJusBR</span></code> e <code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrPdpj</span></code>.</p>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.download_documents">
+<span class="sig-name descname"><span class="pre">download_documents</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">base_df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_docs_per_process</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.download_documents" title="Link para esta definição">¶</a></dt>
+<dd><p>Baixa e limpa os documentos dos processos de um DataFrame.</p>
+<p>O limite é aplicado ao <code class="docutils literal notranslate"><span class="pre">numeroProcesso</span></code> em todo o DataFrame, inclusive
+quando o mesmo processo aparece em mais de uma linha.</p>
+<p>Um download que falha não interrompe o lote: o conteúdo sai <code class="docutils literal notranslate"><span class="pre">None</span></code> e a
+coluna <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> traz o motivo, o do texto quando o texto falha,
+senão o do binário. O <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> agregado cita as duas falhas.</p>
+<p>A peça sem <code class="docutils literal notranslate"><span class="pre">arquivo</span></code> no metadado não tem conteúdo no data lake, e a
+API responde 404 ao pedido de texto dela. Ela sai com os metadados,
+<code class="docutils literal notranslate"><span class="pre">texto</span></code> e respostas brutas <code class="docutils literal notranslate"><span class="pre">None</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> <code class="docutils literal notranslate"><span class="pre">None</span></code>, sem
+requisição e fora do aviso: o metadado já diz por que não há texto.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>base_df</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Processos com as colunas <code class="docutils literal notranslate"><span class="pre">numeroProcesso</span></code>
+e <code class="docutils literal notranslate"><span class="pre">detalhes</span></code>, como retornados por <a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.cpopg" title="juscraper.aggregators.jusbr.client.JusbrScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>.</p></li>
+<li><p><strong>max_docs_per_process</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a><em> | </em><em>None</em>) – Limite de documentos por processo.
+<code class="docutils literal notranslate"><span class="pre">None</span></code> baixa todos; <code class="docutils literal notranslate"><span class="pre">0</span></code> não faz downloads. Default <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – <a class="reference internal" href="../filtros.html#inputdownloaddocumentsjusbr"><span class="std std-ref">Filtros</span></a> de
+<code class="xref py py-class docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR</span></code>. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, cada
+processo, com os documentos dele, vai para a pasta assim que
+baixado, e repetir a chamada com a mesma tabela e a mesma pasta
+baixa só o que falta ou falhou por motivo passageiro; a tabela
+devolvida é a da pasta. Outra tabela levanta
+<code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Levanta<span class="colon">:</span></dt>
+<dd class="field-even"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando um kwarg desconhecido é passado (schema
+    <code class="xref py py-class docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR</span></code>, <code class="docutils literal notranslate"><span class="pre">extra=&quot;forbid&quot;</span></code>).</p></li>
+<li><p><strong>ValidationError</strong> – Quando <code class="docutils literal notranslate"><span class="pre">base_df</span></code> não é um DataFrame ou
+    <code class="docutils literal notranslate"><span class="pre">max_docs_per_process</span></code> é negativo.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(em Python v3.15)"><strong>RuntimeError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">auth(token)</span></code> não foi chamado antes.</p></li>
+<li><p><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.HTTPError" title="(em Requests v2.34.2)"><strong>requests.HTTPError</strong></a> – Quando a API responde 401 (token ausente,
+    expirado ou inválido). As linhas já baixadas se perdem, e as
+    falhas anteriores vão numa nota do próprio erro (<code class="docutils literal notranslate"><span class="pre">__notes__</span></code>).</p></li>
+<li><p><strong>ErroSsoPdpj</strong> – Quando o SSO do PJe recusa ou não consegue renovar o
+    token no meio do lote. Propaga como o 401, com as falhas
+    anteriores numa nota do erro. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, o SSO fora do ar
+    (<code class="docutils literal notranslate"><span class="pre">SsoPdpjIndisponivelError</span></code>) depois de um processo gravado sai
+    como <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>, com a pasta em <code class="docutils literal notranslate"><span class="pre">.resultado</span></code>.</p></li>
+</ul>
+</dd>
+<dt class="field-odd">Avisos<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>``UserWarning``</strong> – Quando pelo menos um download falhou; um aviso por</p></li>
+<li><p><strong>chamada, emitido quando a coleta termina.</strong></p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><dl class="simple">
+<dt>Uma linha por documento, com <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>, que a liga ao</dt><dd><p>processo de <code class="docutils literal notranslate"><span class="pre">base_df</span></code>, metadados (id, tipo, data, URL), texto
+limpo, respostas brutas disponíveis e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. Sem
+documento a baixar, sai vazio com as colunas fixas da saída.</p>
+</dd>
+</dl>
+</p>
+</dd>
+<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"jusbr"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span><span class="o">.</span><span class="n">auth_govbr</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">processos</span> <span class="o">=</span> <span class="n">jusbr</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"0000000-00.0000.0.00.0000"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">docs</span> <span class="o">=</span> <span class="n">jusbr</span><span class="o">.</span><span class="n">download_documents</span><span class="p">(</span><span class="n">processos</span><span class="p">,</span> <span class="n">max_docs_per_process</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.download_path">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">download_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.download_path" title="Link para esta definição">¶</a></dt>
+<dd><p>Diretório de download; sem caminho informado, um temporário criado na primeira leitura.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.intervalo_entre_pedidos">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">intervalo_entre_pedidos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IntervaloEntrePedidos</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.intervalo_entre_pedidos" title="Link para esta definição">¶</a></dt>
+<dd><p>O intervalo que separa a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> ou mais os pedidos da instância ao portal.</p>
+<p>Um por instância, compartilhado entre threads; usado em
+<code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">....pedido(self.sleep_time):</span></code>; a subclasse não cria o seu.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.set_download_path">
+<span class="sig-name descname"><span class="pre">set_download_path</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.set_download_path" title="Link para esta definição">¶</a></dt>
+<dd><p>Define a pasta dos downloads.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Pasta onde os <code class="docutils literal notranslate"><span class="pre">*_download</span></code> gravam os arquivos; com <code class="docutils literal notranslate"><span class="pre">None</span></code>,
+uma pasta temporária é criada no primeiro uso.</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjrs"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span><span class="o">.</span><span class="n">set_download_path</span><span class="p">(</span><span class="s2">"dados/tjrs"</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.set_verbose">
+<span class="sig-name descname"><span class="pre">set_verbose</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verbose</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.set_verbose" title="Link para esta definição">¶</a></dt>
+<dd><p>Define o nível de detalhe das mensagens do raspador.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>verbose</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><em>int</em></a>) – Nível de detalhe; <code class="docutils literal notranslate"><span class="pre">0</span></code> não registra nada.</p>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjrs"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjrs</span><span class="o">.</span><span class="n">set_verbose</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+</pre></div>
+</div>
+</dd></dl>
+
+</dd></dl>
+
+<section id="schemas-de-entrada">
+<h2>Schemas de entrada<a class="headerlink" href="#schemas-de-entrada" title="Link para este cabeçalho">¶</a></h2>
+<p>Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.</p>
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputAuthJusBR">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.jusbr.schemas.</span></span><span class="sig-name descname"><span class="pre">InputAuthJusBR</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputAuthJusBR" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <a class="reference external" href="https://pydantic.dev/docs/validation/latest/api/pydantic/base_model/#pydantic.BaseModel" title="(em Pydantic v0.0.0)"><code class="xref py py-class docutils literal notranslate"><span class="pre">BaseModel</span></code></a></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">JusbrScraper.auth()</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputAuthJusBR.token">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">token</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputAuthJusBR.token" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+</dd></dl>
+
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.jusbr.schemas.</span></span><span class="sig-name descname"><span class="pre">InputAuthGovbrJusBR</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrBase</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">JusbrScraper.auth_govbr()</span></code>; campos em <code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrBase</span></code>.</p>
+</dd></dl>
+
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.jusbr.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCPOPGJusBR</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">CnjInputBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">JusbrScraper.cpopg()</span></code>.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR.model_post_init">
+<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR.model_post_init" title="Link para esta definição">¶</a></dt>
+<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
+<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
+<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class pydantic_model">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR">
+<span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.aggregators.jusbr.schemas.</span></span><span class="sig-name descname"><span class="pre">InputDownloadDocumentsJusBR</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR" title="Link para esta definição">¶</a></dt>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">JusbrScraper.download_documents()</span></code>.</p>
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.base_df">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">base_df</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">pd.DataFrame</span></span><span class="property"> <span class="pre">[Required]</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.base_df" title="Link para esta definição">¶</a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.max_docs_per_process">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">max_docs_per_process</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(em Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.max_docs_per_process" title="Link para esta definição">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ge</strong> = 0</p></li>
+</ul>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.model_post_init">
+<span class="sig-name descname"><span class="pre">model_post_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">context</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Separador de parâmetros somente-posicionais (PEP 570)"><span class="pre">/</span></abbr></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.model_post_init" title="Link para esta definição">¶</a></dt>
+<dd><p>This function is meant to behave like a BaseModel method to initialize private attributes.</p>
+<p>It takes context as an argument since that’s what pydantic-core passes when calling it.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>self</strong> (<em>BaseModel</em>) – The BaseModel instance.</p></li>
+<li><p><strong>context</strong> (<em>Any</em>) – The context.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p>None</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="pdpj.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">PDPJ: <code class="docutils literal notranslate"><span class="pre">PdpjScraper</span></code></div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="falcao.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Falcao: <code class="docutils literal notranslate"><span class="pre">FalcaoScraper</span></code></div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025, Julio Trecenti
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            <div class="icons">
+              <a class="muted-link " href="https://github.com/jtrecenti/juscraper" aria-label="GitHub">GitHub</a>
+              
+            </div>
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">JusBR: <code class="docutils literal notranslate"><span class="pre">JusbrScraper</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper"><code class="docutils literal notranslate"><span class="pre">JusbrScraper</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.INPUT_AUTH"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.INPUT_AUTH</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.INPUT_AUTH_GOVBR"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.INPUT_AUTH_GOVBR</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.INPUT_CPOPG"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.INPUT_CPOPG</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.INPUT_DOWNLOAD_DOCUMENTS"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.INPUT_DOWNLOAD_DOCUMENTS</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.__init__"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.__init__()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.auth()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.cpopg"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.cpopg()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.auth_govbr()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.download_documents"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.download_documents()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.download_path"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.download_path</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.intervalo_entre_pedidos</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.set_download_path()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.set_verbose"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.set_verbose()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputAuthJusBR"><code class="docutils literal notranslate"><span class="pre">InputAuthJusBR</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputAuthJusBR.token"><code class="docutils literal notranslate"><span class="pre">InputAuthJusBR.token</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputAuthGovbrJusBR"><code class="docutils literal notranslate"><span class="pre">InputAuthGovbrJusBR</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR"><code class="docutils literal notranslate"><span class="pre">InputCPOPGJusBR</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputCPOPGJusBR.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputCPOPGJusBR.model_post_init()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.base_df"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR.base_df</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.max_docs_per_process"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR.max_docs_per_process</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.schemas.InputDownloadDocumentsJusBR.model_post_init"><code class="docutils literal notranslate"><span class="pre">InputDownloadDocumentsJusBR.model_post_init()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=8946c2f5"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=fd10adb8"></script>
+    <script src="../_static/translations.js?v=71a39b36"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    </body>
+</html>

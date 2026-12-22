@@ -1,0 +1,26 @@
+# TJTO: `TJTOScraper`
+
+Referência completa do raspador do TJTO. Para uma visão geral, com exemplos e imagens do site, veja a [página do TJTO](../tribunais/tjto.md).
+
+```{eval-rst}
+.. autoclass:: juscraper.courts.tjto.client.TJTOScraper
+   :members:
+   :inherited-members:
+   :show-inheritance:
+```
+
+## Schemas de entrada
+
+Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.tjto.schemas.InputCJSGTJTO
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.tjto.schemas.InputCJPGTJTO
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.tjto.schemas.InputCjsgEmentaTJTO
+```

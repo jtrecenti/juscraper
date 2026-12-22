@@ -1,0 +1,326 @@
+# Falcao: `FalcaoScraper`
+
+Referência completa do raspador do Falcao. Para uma visão geral, com exemplos e imagens do site, veja a [página do Falcao](../tribunais/falcao.html.md).
+
+### *class* juscraper.aggregators.falcao.client.FalcaoScraper
+
+Base: `HTTPScraper`
+
+Raspador da Jurisprudência Nacional da Justiça do Trabalho (CSJT).
+
+#### INPUT_LISTAR_DECISOES
+
+apelido de [`InputListarDecisoesFalcao`](#juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao)
+
+#### \_\_init_\_(verbose=1, download_path=None, sleep_time=1.0, `*`, politica=None)
+
+Cria o raspador, com um `sessionId` próprio para todas as páginas.
+
+* **Parâmetros:**
+  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de log; `0` silencia as mensagens informativas.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta dos arquivos baixados; com `None`, uma pasta
+    temporária é criada no primeiro uso.
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, entre as requisições da busca. Default 1.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP do raspador (ver
+    `RequestPolicy`), por exemplo
+    `{"listagem": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
+
+#### listar_decisoes(pesquisa=None, paginas=None, \*\*kwargs)
+
+Consulta a Jurisprudência Nacional da Justiça do Trabalho.
+
+O backend entrega ao usuário não autenticado só os 200 primeiros
+documentos de uma busca (20 páginas de 10, ou 40 de 5) e para a
+contagem em 10000. Com `paginas=None` e mais de 200 documentos,
+`auto_chunk` divide a busca por data de juntada até cada janela
+caber nos 200; sem a divisão, `None` baixa os 200 primeiros e emite
+`UserWarning`. A coleta dividida de um termo amplo faz milhares de
+requisições, e o bloqueio de IP do backend dura horas: use `retomada`.
+
+As páginas vão para um diretório temporário, removido após o parse.
+Se a coleta ou o parse falhar, as páginas recebidas ficam lá e o
+caminho vem em uma nota da exceção; recupere-as com
+[`listar_decisoes_parse()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse). Para guardar também coletas completas,
+use [`listar_decisoes_download()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download).
+
+A relevância do backend (`mais_relevante`) varia entre chamadas, e
+páginas pedidas em momentos diferentes podem repetir ou omitir
+documentos. Sem `ordenacao`, a coleta de todas as páginas e a com
+`retomada` usam `menos_recente`, em que documento novo entra no
+fim; a exceção é `precedentes`, que não tem data de juntada e segue
+na relevância. Com `paginas` explícitas e sem `retomada` vale a
+relevância. Pedir mais de uma página nela emite `UserWarning`,
+assim como `retomada` com `mais_relevante` (ou em `precedentes`).
+
+Com `retomada`, repetir a chamada com a mesma pasta continua uma
+coleta interrompida (pela cota diária, por exemplo), requisitando só
+as páginas que faltam; o DataFrame traz todas as da pasta. A pasta
+guarda a busca inteira, inclusive `paginas` e `auto_chunk`: outra
+busca é recusada, e a pasta completa não é reaberta para documentos
+novos (use outra pasta com `data_juntada_inicio`). Entre sessões o
+índice pode mudar: se o total mudou, as páginas gravadas saem do
+resultado e as pedidas são baixadas de novo, com `UserWarning`. Na
+busca dividida, a primeira sessão fixa o fim das janelas
+(`data_juntada_fim` ou a data de hoje), e o que for juntado depois
+fica de fora.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca livre (parâmetro `texto`). Obrigatório.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. Página além do
+    200º documento levanta `ValueError` antes de qualquer
+    requisição.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputlistardecisoesfalcao) de
+    `InputListarDecisoesFalcao`. `None` omite o filtro.
+* **Retorna:**
+  *Uma linha por documento. Colunas garantidas* –
+
+  `processo`,
+  : `colecao`, `tribunal`, `relator`, `classe`,
+    `classe_sigla` e, quando a coleção os expõe, `ementa`
+    (texto sem HTML), `data_julgamento` e `data_juntada`. Os
+    demais campos brutos são preservados, exceto os
+    `highlight*` (ver `OutputListarDecisoesFalcao`). Em
+    `precedentes`, `processo` é `{tribunal}-{tipo}-{numero}`
+    (com o órgão, num OJ do TST), ou `{tribunal}-id{id}` na falta
+    deles, ou o `idTema` no BANJUR.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Argumento desconhecido (`diretorio` só
+        [`listar_decisoes_download()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download) aceita).
+  * **ValidationError** – `pesquisa` ausente ou filtro fora do domínio.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data inválida, intervalo invertido ou página além do
+        200º documento. `PastaRecusadaError` (subclasse) quando a
+        pasta de `retomada` guarda outra busca, está corrompida, em
+        uso ou tem arquivos alheios.
+  * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem `documentos` ou
+        `quantidadeTotal`, página vazia ou repetida. Herda de
+        `ValueError`; a página reprovada não é gravada.
+  * [**BuscaRecusadaError**](excecoes.html.md#juscraper.core.exceptions.BuscaRecusadaError) – O backend recusou a busca e disse por quê
+        (403 ou 400 com `userMessage`). Subclasse de
+        `PaginaInesperadaError`; no 400 sai
+        `BuscaRecusadaPeloBackendError`,
+        também `requests.HTTPError`.
+  * [**InvalidJSONResponseError**](excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta 200 sem corpo JSON depois das
+        tentativas do perfil `listagem`.
+  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O WAF (CloudFront) bloqueou a requisição.
+  * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – A requisição falhou depois de outra página
+        baixada; `.resultado` traz o que veio (com `retomada`, o
+        que está na pasta) e `causa_original(erro)` chega ao erro de
+        origem.
+  * **RespostaInesperadaDaDivisaoError** – Documento fora da janela na
+        primeira janela da divisão, antes de qualquer outra página.
+  * [**requests.HTTPError**](https://requests.readthedocs.io/en/latest/api/#requests.HTTPError) – IP bloqueado por excesso de requisições (429
+        com espera de horas) ou recusa HTTP 400. O 400 passageiro
+        `Request execution cancelled` é repetido até 20 vezes por
+        página; persistindo, sai `FalhaPassageiraDoBackendError`.
+  * [**BaseException**](https://docs.python.org/3/builtins/exceptions.html#BaseException) – Falha de coleta, parse ou interrupção manual, com
+        nota sobre as páginas preservadas ou a pasta de `retomada`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> falcao = jus.scraper("falcao")
+>>> df = falcao.listar_decisoes("dano moral", paginas=range(1, 3),
+...                  tribunais=["TST", "TRT3"],
+...                  ordenacao="menos_recente",
+...                  data_juntada_fim="2024-12-31")
+```
+
+#### listar_decisoes_download(pesquisa=None, paginas=None, diretorio=None, \*\*kwargs)
+
+Baixa as páginas cruas (JSON) da busca de [`listar_decisoes()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes) para um diretório.
+
+Cada chamada cria o subdiretório `falcao_{colecao}_<sufixo aleatório>`, com um arquivo
+`{colecao}_{pagina:04d}.json` por página, então buscas no mesmo `diretorio` não se
+misturam. Com `retomada`, as páginas vão só para o banco SQLite dessa pasta, sem o JSON bruto.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca; obrigatório.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta desta chamada, no lugar de `download_path`; criada se não existir.
+    Não combina com `retomada`.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros e opções de [`listar_decisoes()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes), inclusive `retomada`.
+* **Retorna:**
+  Caminho do subdiretório criado ou, com `retomada`, da própria pasta.
+* **Levanta:**
+  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `diretorio` e `retomada` vêm juntos.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+Os avisos (`UserWarning`) e os demais erros são os de [`listar_decisoes()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes).
+
+#### listar_decisoes_parse(diretorio)
+
+Lê as páginas baixadas por [`listar_decisoes_download()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download).
+
+Aceita a pasta de `retomada` ou uma pasta de JSON, lida recursivamente: o caminho devolvido
+pelo download ou uma pasta-mãe com várias buscas (sem a pasta de `retomada` dentro dela).
+
+* **Parâmetros:**
+  **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Pasta com os arquivos JSON, ou a pasta de `retomada`.
+* **Retorna:**
+  As linhas de todas as páginas, com as colunas de [`listar_decisoes()`](#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes).
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjrs = jus.scraper("tjrs")
+>>> tjrs.set_download_path("dados/tjrs")
+```
+
+#### set_verbose(verbose)
+
+Define o nível de detalhe das mensagens do raspador.
+
+* **Parâmetros:**
+  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjrs = jus.scraper("tjrs")
+>>> tjrs.set_verbose(1)
+```
+
+## Schemas de entrada
+
+Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+### *pydantic model* juscraper.aggregators.falcao.schemas.InputListarDecisoesFalcao
+
+Base: `SearchBase`, `AutoChunkMixin`, `RetomadaMixin`
+
+Filtros de `FalcaoScraper.listar_decisoes()`.
+
+#### BACKEND_DATE_FORMAT *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= '%Y-%m-%d'*
+
+#### *field* colecao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'acordaos'*
+
+Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursorevista`; `precedentes` traz enunciados (súmulas, OJs), e não decisões.
+
+#### *field* tamanho_pagina *: InteiroSemBool* *= 10*
+
+Só `5` ou `10`, os tamanhos que o backend libera sem login.
+
+* **Constraints:**
+  - **func** = <function \_reject_bool at 0x7f7836302200>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* tribunais *: FiltroCsv* *= None*
+
+Siglas, como `TST` ou `TRT3`. Um valor, uma lista ou valores separados por vírgula.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7f78363020c0>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* relator *: FiltroCsv* *= None*
+
+Um valor, uma lista ou valores separados por vírgula.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7f78363020c0>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* orgao_julgador *: FiltroCsv* *= None*
+
+Um valor, uma lista ou valores separados por vírgula.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7f78363020c0>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* classe *: FiltroCsv* *= None*
+
+Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por extenso não acha nada, sem erro. Um valor, uma lista ou valores separados por vírgula.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7f78363020c0>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* fase_processual *: FiltroCsv* *= None*
+
+Um valor, uma lista ou valores separados por vírgula.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7f78363020c0>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* prioridade *: FiltroCsv* *= None*
+
+Um valor, uma lista ou valores separados por vírgula.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7f78363020c0>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* tem_ementa *: [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+`True`, só os documentos com ementa; `False`, só os sem ementa.
+
+#### *field* somente_ementa *: [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Busca o termo só nas ementas, e então só nos documentos com ementa; não combina com `tem_ementa=False`.
+
+#### *field* ordenacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Uma de `mais_relevante`, `mais_recente`, `menos_recente`. Sem ela, `menos_recente` na coleta de todas as páginas e com `retomada`, salvo em `precedentes`; nos demais casos, a relevância do backend.
+
+#### *field* data_juntada_inicio *: DataConvertida* *= None*
+
+Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7f7836302480>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### *field* data_juntada_fim *: DataConvertida* *= None*
+
+Sem o início, a busca envia `dataInicio=1900-01-01`, porque o backend recusa `dataFim` sozinho; fim anterior a essa data é recusado.
+
+* **Constraints:**
+  - **func** = <function \_ja_convertida at 0x7f7836302480>
+  - **json_schema_input_type** = str | datetime.date | None
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None

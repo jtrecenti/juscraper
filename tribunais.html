@@ -1,0 +1,2070 @@
+<!doctype html>
+<html class="no-js" lang="pt-BR" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta property="og:title" content="Tribunais e agregadores" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://jtrecenti.github.io/juscraper/tribunais.html" />
+<meta property="og:site_name" content="juscraper" />
+<meta property="og:description" content="O juscraper coleta dados de tribunais(cada um com o seu site) e de agregadores, que são bases nacionais que juntam dados de vários tribunais, como o DataJud e o PDPJ, do CNJ. Escolha um tribunal ou..." />
+<meta name="description" content="O juscraper coleta dados de tribunais(cada um com o seu site) e de agregadores, que são bases nacionais que juntam dados de vários tribunais, como o DataJud e o PDPJ, do CNJ. Escolha um tribunal ou..." />
+
+<link rel="alternate" type="text/markdown" href="tribunais.html.md">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="genindex.html"><link rel="search" title="Buscar" href="search.html"><link rel="next" title="STF: Supremo Tribunal Federal" href="tribunais/stf.html"><link rel="prev" title="Usar com assistentes de IA" href="para-ias.html">
+        <link rel="canonical" href="https://jtrecenti.github.io/juscraper/tribunais.html">
+
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Tribunais e agregadores - juscraper</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/autodoc_pydantic.css" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/juscraper.css?v=c05ab4f0" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  --color-brand-primary: #005f73;
+  --color-brand-content: #005f73;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --color-brand-primary: #4fb3c8;
+  --color-brand-content: #4fb3c8;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --color-brand-primary: #4fb3c8;
+  --color-brand-content: #4fb3c8;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">juscraper</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
+  
+  <span class="sidebar-brand-text">juscraper</span>
+  
+</a><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Buscar" name="q" aria-label="Buscar">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Comece aqui</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="primeiros-passos.html">Primeiros passos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="o-que-coletar.html">O que dá para coletar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="setup.html">Instalação e acesso</a></li>
+<li class="toctree-l1"><a class="reference internal" href="para-ias.html">Usar com assistentes de IA</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Tribunais</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children current-page"><a class="current reference internal" href="#">Tribunais e agregadores</a><input aria-label="Toggle navigation of Tribunais e agregadores" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/stf.html">STF</a><input aria-label="Toggle navigation of STF" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="stf.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tse.html">TSE</a><input aria-label="Toggle navigation of TSE" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tse.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/stm.html">STM</a><input aria-label="Toggle navigation of STM" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/stm.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjac.html">TJAC</a><input aria-label="Toggle navigation of TJAC" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjac.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjal.html">TJAL</a><input aria-label="Toggle navigation of TJAL" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjal.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjam.html">TJAM</a><input aria-label="Toggle navigation of TJAM" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjam.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjba.html">TJBA</a><input aria-label="Toggle navigation of TJBA" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjba.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjce.html">TJCE</a><input aria-label="Toggle navigation of TJCE" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjce.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjdft.html">TJDFT</a><input aria-label="Toggle navigation of TJDFT" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjdft.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjes.html">TJES</a><input aria-label="Toggle navigation of TJES" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjes.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjmg.html">TJMG</a><input aria-label="Toggle navigation of TJMG" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjmg.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjms.html">TJMS</a><input aria-label="Toggle navigation of TJMS" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjms.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjmt.html">TJMT</a><input aria-label="Toggle navigation of TJMT" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjmt.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjpa.html">TJPA</a><input aria-label="Toggle navigation of TJPA" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjpa.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjpb.html">TJPB</a><input aria-label="Toggle navigation of TJPB" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjpb.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjpe.html">TJPE</a><input aria-label="Toggle navigation of TJPE" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjpe.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjpi.html">TJPI</a><input aria-label="Toggle navigation of TJPI" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjpi.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjpr.html">TJPR</a><input aria-label="Toggle navigation of TJPR" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjpr.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjrj.html">TJRJ</a><input aria-label="Toggle navigation of TJRJ" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjrj.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjrn.html">TJRN</a><input aria-label="Toggle navigation of TJRN" class="toctree-checkbox" id="toctree-checkbox-21" name="toctree-checkbox-21" role="switch" type="checkbox"/><label for="toctree-checkbox-21"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjrn.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjro.html">TJRO</a><input aria-label="Toggle navigation of TJRO" class="toctree-checkbox" id="toctree-checkbox-22" name="toctree-checkbox-22" role="switch" type="checkbox"/><label for="toctree-checkbox-22"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjro.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjrr.html">TJRR</a><input aria-label="Toggle navigation of TJRR" class="toctree-checkbox" id="toctree-checkbox-23" name="toctree-checkbox-23" role="switch" type="checkbox"/><label for="toctree-checkbox-23"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjrr.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjrs.html">TJRS</a><input aria-label="Toggle navigation of TJRS" class="toctree-checkbox" id="toctree-checkbox-24" name="toctree-checkbox-24" role="switch" type="checkbox"/><label for="toctree-checkbox-24"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjrs.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjsc.html">TJSC</a><input aria-label="Toggle navigation of TJSC" class="toctree-checkbox" id="toctree-checkbox-25" name="toctree-checkbox-25" role="switch" type="checkbox"/><label for="toctree-checkbox-25"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjsc.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjsp.html">TJSP</a><input aria-label="Toggle navigation of TJSP" class="toctree-checkbox" id="toctree-checkbox-26" name="toctree-checkbox-26" role="switch" type="checkbox"/><label for="toctree-checkbox-26"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjsp.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjto.html">TJTO</a><input aria-label="Toggle navigation of TJTO" class="toctree-checkbox" id="toctree-checkbox-27" name="toctree-checkbox-27" role="switch" type="checkbox"/><label for="toctree-checkbox-27"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjto.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/trf1.html">TRF1</a><input aria-label="Toggle navigation of TRF1" class="toctree-checkbox" id="toctree-checkbox-28" name="toctree-checkbox-28" role="switch" type="checkbox"/><label for="toctree-checkbox-28"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/trf1.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/trf3.html">TRF3</a><input aria-label="Toggle navigation of TRF3" class="toctree-checkbox" id="toctree-checkbox-29" name="toctree-checkbox-29" role="switch" type="checkbox"/><label for="toctree-checkbox-29"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/trf3.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/trf5.html">TRF5</a><input aria-label="Toggle navigation of TRF5" class="toctree-checkbox" id="toctree-checkbox-30" name="toctree-checkbox-30" role="switch" type="checkbox"/><label for="toctree-checkbox-30"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/trf5.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/trf6.html">TRF6</a><input aria-label="Toggle navigation of TRF6" class="toctree-checkbox" id="toctree-checkbox-31" name="toctree-checkbox-31" role="switch" type="checkbox"/><label for="toctree-checkbox-31"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/trf6.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/comunica_cnj.html">ComunicaCNJ</a><input aria-label="Toggle navigation of ComunicaCNJ" class="toctree-checkbox" id="toctree-checkbox-32" name="toctree-checkbox-32" role="switch" type="checkbox"/><label for="toctree-checkbox-32"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/comunica_cnj.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/datajud.html">Datajud</a><input aria-label="Toggle navigation of Datajud" class="toctree-checkbox" id="toctree-checkbox-33" name="toctree-checkbox-33" role="switch" type="checkbox"/><label for="toctree-checkbox-33"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/datajud.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/falcao.html">Falcao</a><input aria-label="Toggle navigation of Falcao" class="toctree-checkbox" id="toctree-checkbox-34" name="toctree-checkbox-34" role="switch" type="checkbox"/><label for="toctree-checkbox-34"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/falcao.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/jusbr.html">JusBR</a><input aria-label="Toggle navigation of JusBR" class="toctree-checkbox" id="toctree-checkbox-35" name="toctree-checkbox-35" role="switch" type="checkbox"/><label for="toctree-checkbox-35"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/jusbr.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/pdpj.html">PDPJ</a><input aria-label="Toggle navigation of PDPJ" class="toctree-checkbox" id="toctree-checkbox-36" name="toctree-checkbox-36" role="switch" type="checkbox"/><label for="toctree-checkbox-36"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/pdpj.html">Exemplo</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guias</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="filtros.html">Filtros</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api-conventions.html">Convenções da API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="uso-responsavel.html">Dados públicos e uso responsável</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Referência</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="reference/index.html">Referência da API</a><input aria-label="Toggle navigation of Referência da API" class="toctree-checkbox" id="toctree-checkbox-37" name="toctree-checkbox-37" role="switch" type="checkbox"/><label for="toctree-checkbox-37"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="reference/stf.html">STF: <code class="docutils literal notranslate"><span class="pre">STFScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tse.html">TSE: <code class="docutils literal notranslate"><span class="pre">TSEScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/stm.html">STM: <code class="docutils literal notranslate"><span class="pre">STMScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjac.html">TJAC: <code class="docutils literal notranslate"><span class="pre">TJACScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjal.html">TJAL: <code class="docutils literal notranslate"><span class="pre">TJALScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjam.html">TJAM: <code class="docutils literal notranslate"><span class="pre">TJAMScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjba.html">TJBA: <code class="docutils literal notranslate"><span class="pre">TJBAScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjce.html">TJCE: <code class="docutils literal notranslate"><span class="pre">TJCEScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjdft.html">TJDFT: <code class="docutils literal notranslate"><span class="pre">TJDFTScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjes.html">TJES: <code class="docutils literal notranslate"><span class="pre">TJESScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjmg.html">TJMG: <code class="docutils literal notranslate"><span class="pre">TJMGScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjms.html">TJMS: <code class="docutils literal notranslate"><span class="pre">TJMSScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjmt.html">TJMT: <code class="docutils literal notranslate"><span class="pre">TJMTScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjpa.html">TJPA: <code class="docutils literal notranslate"><span class="pre">TJPAScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjpb.html">TJPB: <code class="docutils literal notranslate"><span class="pre">TJPBScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjpe.html">TJPE: <code class="docutils literal notranslate"><span class="pre">TJPEScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjpi.html">TJPI: <code class="docutils literal notranslate"><span class="pre">TJPIScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjpr.html">TJPR: <code class="docutils literal notranslate"><span class="pre">TJPRScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjrj.html">TJRJ: <code class="docutils literal notranslate"><span class="pre">TJRJScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjrn.html">TJRN: <code class="docutils literal notranslate"><span class="pre">TJRNScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjro.html">TJRO: <code class="docutils literal notranslate"><span class="pre">TJROScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjrr.html">TJRR: <code class="docutils literal notranslate"><span class="pre">TJRRScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjrs.html">TJRS: <code class="docutils literal notranslate"><span class="pre">TJRSScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjsc.html">TJSC: <code class="docutils literal notranslate"><span class="pre">TJSCScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjsp.html">TJSP: <code class="docutils literal notranslate"><span class="pre">TJSPScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjto.html">TJTO: <code class="docutils literal notranslate"><span class="pre">TJTOScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/trf1.html">TRF1: <code class="docutils literal notranslate"><span class="pre">TRF1Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/trf3.html">TRF3: <code class="docutils literal notranslate"><span class="pre">TRF3Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/trf5.html">TRF5: <code class="docutils literal notranslate"><span class="pre">TRF5Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/trf6.html">TRF6: <code class="docutils literal notranslate"><span class="pre">TRF6Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/comunica_cnj.html">ComunicaCNJ: <code class="docutils literal notranslate"><span class="pre">ComunicaCNJScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/datajud.html">Datajud: <code class="docutils literal notranslate"><span class="pre">DatajudScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/falcao.html">Falcao: <code class="docutils literal notranslate"><span class="pre">FalcaoScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/jusbr.html">JusBR: <code class="docutils literal notranslate"><span class="pre">JusbrScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/pdpj.html">PDPJ: <code class="docutils literal notranslate"><span class="pre">PdpjScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/excecoes.html">Exceções</a></li>
+</ul>
+</li>
+</ul>
+
+</div>
+</div>
+
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/jtrecenti/juscraper/blob/main/docs/tribunais.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/jtrecenti/juscraper/edit/main/docs/tribunais.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="tribunais-e-agregadores">
+<h1>Tribunais e agregadores<a class="headerlink" href="#tribunais-e-agregadores" title="Link para este cabeçalho">¶</a></h1>
+<p>O juscraper coleta dados de <strong>tribunais</strong> (cada um com o seu site) e de <strong>agregadores</strong>, que são bases nacionais que juntam dados de vários tribunais, como o DataJud e o PDPJ, do CNJ.</p>
+<p>Escolha um tribunal ou agregador para ver o que dá para coletar, com imagens do site, um diagrama dos métodos e um exemplo completo.</p>
+<pre  class="mermaid">
+        flowchart LR
+  J([&quot;juscraper&quot;]) --&gt; S[&quot;Tribunais superiores&lt;br/&gt;STF, STM, TSE&quot;]
+  J --&gt; E[&quot;Tribunais de Justiça&lt;br/&gt;dos estados (TJs)&quot;]
+  J --&gt; F[&quot;Tribunais Regionais&lt;br/&gt;Federais (TRFs)&quot;]
+  J --&gt; A[&quot;Agregadores nacionais&lt;br/&gt;DataJud, PDPJ, Jus.br,&lt;br/&gt;Comunica, Falcão&quot;]
+    </pre><div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Tribunais</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/stf.html">STF</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tse.html">TSE</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/stm.html">STM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjac.html">TJAC</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjal.html">TJAL</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjam.html">TJAM</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjba.html">TJBA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjce.html">TJCE</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjdft.html">TJDFT</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjes.html">TJES</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjmg.html">TJMG</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjms.html">TJMS</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjmt.html">TJMT</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjpa.html">TJPA</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjpb.html">TJPB</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjpe.html">TJPE</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjpi.html">TJPI</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjpr.html">TJPR</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjrj.html">TJRJ</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjrn.html">TJRN</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjro.html">TJRO</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjrr.html">TJRR</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjrs.html">TJRS</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjsc.html">TJSC</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjsp.html">TJSP</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/tjto.html">TJTO</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/trf1.html">TRF1</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/trf3.html">TRF3</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/trf5.html">TRF5</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/trf6.html">TRF6</a></li>
+</ul>
+</div>
+<div class="toctree-wrapper compound">
+<p class="caption" role="heading"><span class="caption-text">Agregadores</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/comunica_cnj.html">ComunicaCNJ</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/datajud.html">Datajud</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/falcao.html">Falcao</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/jusbr.html">JusBR</a></li>
+<li class="toctree-l1"><a class="reference internal" href="tribunais/pdpj.html">PDPJ</a></li>
+</ul>
+</div>
+<section id="o-que-cada-um-oferece">
+<h2>O que cada um oferece<a class="headerlink" href="#o-que-cada-um-oferece" title="Link para este cabeçalho">¶</a></h2>
+<p>Cada linha lista os métodos disponíveis. Os nomes seguem uma convenção que vem do e-SAJ, o sistema usado pelo Tribunal de Justiça de São Paulo, e que o juscraper adota em todos os tribunais:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Método</p></th>
+<th class="head"><p>Significado</p></th>
+<th class="head"><p>O que faz</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p><strong>C</strong>onsulta de <strong>J</strong>urisprudência de <strong>S</strong>egundo <strong>G</strong>rau</p></td>
+<td><p>Busca acórdãos (decisões dos tribunais) por palavras e filtros</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cjpg</span></code></p></td>
+<td><p><strong>C</strong>onsulta de <strong>J</strong>ulgados de <strong>P</strong>rimeiro <strong>G</strong>rau</p></td>
+<td><p>Busca sentenças (decisões de juízes de primeira instância)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p><strong>C</strong>onsulta de <strong>P</strong>rocessos de <strong>P</strong>rimeiro <strong>G</strong>rau</p></td>
+<td><p>Abre processos de primeira instância pelo número</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cposg</span></code></p></td>
+<td><p><strong>C</strong>onsulta de <strong>P</strong>rocessos de <strong>S</strong>egundo <strong>G</strong>rau</p></td>
+<td><p>Abre processos de segunda instância pelo número</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Os outros nomes dizem o que fazem: <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>, <code class="docutils literal notranslate"><span class="pre">contar_processos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> e assim por diante. A página <a class="reference internal" href="o-que-coletar.html"><span class="std std-doc">O que dá para coletar</span></a> explica cada tipo de consulta com calma.</p>
+<!-- tabela-cobertura:inicio | scripts/tabela_cobertura.py -->
+<section id="tribunais-disponiveis">
+<h3>Tribunais Disponíveis<a class="headerlink" href="#tribunais-disponiveis" title="Link para este cabeçalho">¶</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tribunal</p></th>
+<th class="head"><p>Funcionalidades Disponíveis</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>STF</p></td>
+<td><p>contar_decisoes, listar_decisoes</p></td>
+</tr>
+<tr class="row-odd"><td><p>TSE</p></td>
+<td><p>baixar_inteiro_teor, baixar_inteiros_teores</p></td>
+</tr>
+<tr class="row-even"><td><p>STM</p></td>
+<td><p>cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJAC</p></td>
+<td><p>cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo</p></td>
+</tr>
+<tr class="row-even"><td><p>TJAL</p></td>
+<td><p>cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJAM</p></td>
+<td><p>cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo</p></td>
+</tr>
+<tr class="row-even"><td><p>TJBA</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJCE</p></td>
+<td><p>cpopg, cjsg, baixar_acordao, baixar_acordaos</p></td>
+</tr>
+<tr class="row-even"><td><p>TJDFT</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJES</p></td>
+<td><p>cjsg, cjpg</p></td>
+</tr>
+<tr class="row-even"><td><p>TJMG</p></td>
+<td><p>cposg, cjsg</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMS</p></td>
+<td><p>cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas</p></td>
+</tr>
+<tr class="row-even"><td><p>TJMT</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPA</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPB</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPE</p></td>
+<td><p>cpopg, cjsg</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPI</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPR</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRJ</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRN</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRO</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRR</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRS</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSC</p></td>
+<td><p>cjsg</p></td>
+</tr>
+<tr class="row-even"><td><p>TJSP</p></td>
+<td><p>cpopg, cposg, cjsg, cjpg, baixar_acordao, baixar_acordao_por_processo, baixar_acordaos, baixar_acordaos_por_processo, baixar_sentenca, baixar_sentencas</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJTO</p></td>
+<td><p>cjsg, cjpg, cjsg_ementa</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF1</p></td>
+<td><p>cpopg, cposg</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRF3</p></td>
+<td><p>cpopg, cposg, cjsg</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF5</p></td>
+<td><p>cpopg</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRF6</p></td>
+<td><p>cpopg</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="agregadores-disponiveis">
+<h3>Agregadores Disponíveis<a class="headerlink" href="#agregadores-disponiveis" title="Link para este cabeçalho">¶</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Nome</p></th>
+<th class="head"><p>Funcionalidades Disponíveis</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>ComunicaCNJ</p></td>
+<td><p>listar_comunicacoes</p></td>
+</tr>
+<tr class="row-odd"><td><p>Datajud</p></td>
+<td><p>contar_processos, listar_processos</p></td>
+</tr>
+<tr class="row-even"><td><p>Falcao</p></td>
+<td><p>listar_decisoes</p></td>
+</tr>
+<tr class="row-odd"><td><p>JusBR</p></td>
+<td><p>cpopg, download_documents</p></td>
+</tr>
+<tr class="row-even"><td><p>PDPJ</p></td>
+<td><p>cpopg, contar, documentos, download_documents, existe, movimentos, partes, pesquisa</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- tabela-cobertura:fim -->
+<p>Os agregadores: o DataJud é a API pública de metadados processuais do CNJ; o ComunicaCNJ, a API de comunicações processuais do CNJ; o Falcão, a jurisprudência nacional da Justiça do Trabalho (TST e TRTs); o JusBR e o PDPJ, a consulta processual da Plataforma Digital do Poder Judiciário, que exige <a class="reference internal" href="setup.html#login-no-jusbr-e-no-pdpj"><span class="std std-ref">login no gov.br</span></a>.</p>
+</section>
+</section>
+<section id="portais-com-bloqueio">
+<h2>Portais com bloqueio<a class="headerlink" href="#portais-com-bloqueio" title="Link para este cabeçalho">¶</a></h2>
+<p>Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, com as exceções que o raspador levanta, está em <a class="reference internal" href="setup.html#portais-bloqueados"><span class="std std-ref">Portais bloqueados</span></a>.</p>
+<blockquote>
+<div><p>⚠️ <strong>TJAP (sem raspador):</strong> a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e sem ele o portal responde “A verificação de segurança falhou”. O raspador foi retirado, e <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjap&quot;)</span></code> levanta um erro com a explicação. Ver <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/279">issue #279</a>.</p>
+</div></blockquote>
+<blockquote>
+<div><p>⚠️ <strong>TJGO (sem raspador):</strong> desde 12/11/2026 a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa e, sem ele, volta vazia, sem mensagem de erro. O raspador foi retirado, e <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjgo&quot;)</span></code> levanta um erro com a explicação. Ver <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/436">issue #436</a>.</p>
+</div></blockquote>
+<blockquote>
+<div><p>⚠️ <strong>TSE (sem busca de jurisprudência):</strong> a busca exige um CAPTCHA que o raspador não resolve. O raspador baixa o inteiro teor de decisões do TSE e dos TREs pelo código de cada uma, e os catálogos do formulário de busca. Ver <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/378">issue #378</a>.</p>
+</div></blockquote>
+<blockquote>
+<div><p>⚠️ <strong>TJSE (sem raspador):</strong> a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e não há outra rota pública de busca. <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjse&quot;)</span></code> levanta um erro com a explicação. Ver <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/376">issue #376</a>.</p>
+</div></blockquote>
+<blockquote>
+<div><p>⚠️ <strong>TJMA (sem raspador):</strong> a busca de jurisprudência exige um captcha de texto e um reCAPTCHA v2, os dois validados no servidor, e <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjma&quot;)</span></code> levanta um erro com a explicação. Ver <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/375">issue #375</a>.</p>
+</div></blockquote>
+<blockquote>
+<div><p>⚠️ <strong>TRF2 (sem raspador):</strong> a consulta processual pública do eproc exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;trf2&quot;)</span></code> levanta um erro com a explicação. Ver <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/373">issue #373</a>.</p>
+</div></blockquote>
+<blockquote>
+<div><p>⚠️ <strong>TRF4 (sem raspador):</strong> a consulta processual unificada exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e a do eproc está desativada; <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;trf4&quot;)</span></code> levanta um erro com a explicação. Ver <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/374">issue #374</a>.</p>
+</div></blockquote>
+<blockquote>
+<div><p>⚠️ <strong>TJBA (sem <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>):</strong> a consulta pública do PJe de 1º grau exige um captcha de arrastar (Tencent) validado no servidor, e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> levanta um erro com a explicação; o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> funciona. Ver <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/370">issue #370</a>.</p>
+</div></blockquote>
+<blockquote>
+<div><p>⚠️ <strong>STM (bloqueio por IP):</strong> o portal de jurisprudência recusa conexões de datacenter fora do Brasil (veja <a class="reference internal" href="setup.html#onde-rodar"><span class="std std-ref">Onde rodar</span></a>). As sessões de julgamento e as pautas (<code class="docutils literal notranslate"><span class="pre">listar_sessoes</span></code> e <code class="docutils literal notranslate"><span class="pre">pautas</span></code>) não passam por esse bloqueio.</p>
+</div></blockquote>
+<!-- status:inicio -->
+</section>
+<section id="implementacoes-e-status">
+<h2>Implementações e status<a class="headerlink" href="#implementacoes-e-status" title="Link para este cabeçalho">¶</a></h2>
+<p>Status observado no cenário informado, sem garantia de disponibilidade atual. Sem evidência ou após 30 dias, o estado passa a não verificado na próxima geração. A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.</p>
+<p>Tabelas geradas em 2026-12-19.</p>
+<section id="tribunais">
+<h3>Tribunais<a class="headerlink" href="#tribunais" title="Link para este cabeçalho">¶</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Fonte</p></th>
+<th class="head"><p>Endpoint</p></th>
+<th class="head"><p>Estado</p></th>
+<th class="head"><p>Verificação</p></th>
+<th class="head"><p>Válido até</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>STF</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>STF</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>STM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>STM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">listar_processos</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>STM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>STM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_modais</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>STM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">listar_sessoes</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>STM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pautas</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>STM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>STM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TJAC</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Funcionando</p></td>
+<td><p>2026-12-11</p></td>
+<td><p>2027-01-10</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJAC</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>TJAC</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJAC</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TJAL</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Funcionando</p></td>
+<td><p>2026-12-11</p></td>
+<td><p>2027-01-10</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJAL</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Funcionando</p></td>
+<td><p>2026-12-11</p></td>
+<td><p>2027-01-10</p></td>
+</tr>
+<tr class="row-even"><td><p>TJAL</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code></p></td>
+<td><p>Funcionando</p></td>
+<td><p>2026-12-11</p></td>
+<td><p>2027-01-10</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJAL</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code></p></td>
+<td><p>Funcionando</p></td>
+<td><p>2026-12-11</p></td>
+<td><p>2027-01-10</p></td>
+</tr>
+<tr class="row-even"><td><p>TJAM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Funcionando</p></td>
+<td><p>2026-12-11</p></td>
+<td><p>2027-01-10</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJAM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Funcionando</p></td>
+<td><p>2026-12-16</p></td>
+<td><p>2027-01-15</p></td>
+</tr>
+<tr class="row-even"><td><p>TJAM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code></p></td>
+<td><p>Funcionando</p></td>
+<td><p>2026-12-16</p></td>
+<td><p>2027-01-15</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJAM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code></p></td>
+<td><p>Funcionando</p></td>
+<td><p>2026-12-16</p></td>
+<td><p>2027-01-15</p></td>
+</tr>
+<tr class="row-even"><td><p>TJBA</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJCE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Funcionando</p></td>
+<td><p>2026-12-11</p></td>
+<td><p>2027-01-10</p></td>
+</tr>
+<tr class="row-even"><td><p>TJCE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJCE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TJCE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJDFT</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>TJES</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Funcionando</p></td>
+<td><p>2026-12-16</p></td>
+<td><p>2027-01-15</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJES</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjpg</span></code></p></td>
+<td><p>Funcionando</p></td>
+<td><p>2026-12-16</p></td>
+<td><p>2027-01-15</p></td>
+</tr>
+<tr class="row-even"><td><p>TJMG</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMG</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cposg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>TJMS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjpg</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TJMS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TJMS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TJMT</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-11-14</p></td>
+<td><p>2026-12-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPA</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPB</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPI</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPR</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRN</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRO</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Indisponível)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRR</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-14</p></td>
+<td><p>2026-11-13</p></td>
+</tr>
+<tr class="row-even"><td><p>TJSC</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cposg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-11-14</p></td>
+<td><p>2026-12-14</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjpg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_sentenca</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJTO</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado (último: Indisponível)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>TJTO</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjpg</span></code></p></td>
+<td><p>Não verificado (último: Indisponível)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJTO</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg_ementa</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF1</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRF1</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cposg</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>2026-10-14</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRF3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cposg</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRF5</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Não verificado (último: Indisponível)</p></td>
+<td><p>2026-10-14</p></td>
+<td><p>2026-11-13</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF6</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Não verificado (último: Indisponível)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>TSE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>TSE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="agregadores">
+<h3>Agregadores<a class="headerlink" href="#agregadores" title="Link para este cabeçalho">¶</a></h3>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Fonte</p></th>
+<th class="head"><p>Endpoint</p></th>
+<th class="head"><p>Estado</p></th>
+<th class="head"><p>Verificação</p></th>
+<th class="head"><p>Válido até</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Comunica CNJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-odd"><td><p>Datajud</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">listar_processos</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-03</p></td>
+<td><p>2026-11-02</p></td>
+</tr>
+<tr class="row-even"><td><p>Datajud</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">contar_processos</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-14</p></td>
+<td><p>2026-11-13</p></td>
+</tr>
+<tr class="row-odd"><td><p>Falcão</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code></p></td>
+<td><p>Não verificado (último: Funcionando)</p></td>
+<td><p>2026-10-14</p></td>
+<td><p>2026-11-13</p></td>
+</tr>
+<tr class="row-even"><td><p>JusBR</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>JusBR</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">download_documents</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>PDPJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">existe</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>PDPJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>PDPJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">documentos</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>PDPJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">movimentos</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>PDPJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">partes</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>PDPJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-even"><td><p>PDPJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">contar</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+<tr class="row-odd"><td><p>PDPJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">download_documents</span></code></p></td>
+<td><p>Não verificado</p></td>
+<td><p>-</p></td>
+<td><p>-</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="evidencias-e-limitacoes">
+<h3>Evidências e limitações<a class="headerlink" href="#evidencias-e-limitacoes" title="Link para este cabeçalho">¶</a></h3>
+<section id="stf-listar-decisoes">
+<h4>STF: <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code><a class="headerlink" href="#stf-listar-decisoes" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 5 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘stf’).listar_decisoes(pesquisa=’pejotização’, classe=’Rcl’, paginas=1, tamanho_pagina=5). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L362">Evidência 1</a></p>
+</section>
+<section id="stf-contar-decisoes">
+<h4>STF: <code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code><a class="headerlink" href="#stf-contar-decisoes" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 52 linhas de total e facetas; o total foi positivo.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘stf’).contar_decisoes(pesquisa=’pejotização’, classe=’Rcl’). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L469">Evidência 1</a></p>
+</section>
+<section id="tjac-cpopg">
+<h4>TJAC: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code><a class="headerlink" href="#tjac-cpopg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 1 processo, com id_processo e classe preenchidos e 24 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper(‘tjac’).cpopg(id_cnj=’0715474-89.2025.8.01.0001’, download_pecas=True, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False. Versão ou commit testado: 0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L19">Evidência 1</a></p>
+</section>
+<section id="tjac-cjsg">
+<h4>TJAC: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjac-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjac’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L519">Evidência 1</a></p>
+</section>
+<section id="tjal-cpopg">
+<h4>TJAL: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code><a class="headerlink" href="#tjal-cpopg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 1 processo, com id_processo e classe preenchidos e 33 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper(‘tjal’).cpopg(id_cnj=’0724078-75.2026.8.02.0001’, download_pecas=True, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False. Versão ou commit testado: 0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L184">Evidência 1</a></p>
+</section>
+<section id="tjal-cjsg">
+<h4>TJAL: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjal-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 40 acórdãos em 2 páginas, com processo, cd_acordao, data_julgamento e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Windows local, Wi-Fi residencial; jus.scraper(‘tjal’).cjsg(pesquisa=’dano moral’, paginas=range(1, 3)). Duas páginas, sem outros filtros. Versão ou commit testado: 0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L20">Evidência 1</a></p>
+</section>
+<section id="tjal-baixar-acordao-por-processo">
+<h4>TJAL: <code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code><a class="headerlink" href="#tjal-baixar-acordao-por-processo" title="Link para este cabeçalho">¶</a></h4>
+<p>Gravou o PDF do acórdão da apelação (328866 bytes, começa com %PDF-) pela movimentação no cposg5/, sem login e sem captcha.</p>
+<p>Ambiente/cenário: Windows local, Wi-Fi residencial; jus.scraper(‘tjal’).baixar_acordao_por_processo(‘0724125-83.2025.8.02.0001’, ‘23/09/2026’, diretorio=&lt;pasta temporária&gt;). Um processo, cujo acórdão vem depois de um documento com senha. Versão ou commit testado: 0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L103">Evidência 1</a></p>
+</section>
+<section id="tjal-baixar-acordaos-por-processo">
+<h4>TJAL: <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code><a class="headerlink" href="#tjal-baixar-acordaos-por-processo" title="Link para este cabeçalho">¶</a></h4>
+<p>Gravou os 2 PDFs (apelação e incidente de embargos de declaração), com motivo_falha vazio nas duas linhas.</p>
+<p>Ambiente/cenário: Windows local, Wi-Fi residencial; jus.scraper(‘tjal’).baixar_acordaos_por_processo(&lt;tabela com 0724125-83.2025.8.02.0001 e 0741201-23.2025.8.02.0001, julgados em 23/09/2026&gt;, diretorio=&lt;pasta temporária&gt;). Sem retomada. Versão ou commit testado: 0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L174">Evidência 1</a></p>
+</section>
+<section id="tjam-cpopg">
+<h4>TJAM: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code><a class="headerlink" href="#tjam-cpopg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 1 processo, com id_processo e classe preenchidos e 31 movimentações lidas da página do processo; 2 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper(‘tjam’).cpopg(id_cnj=’0696361-10.2021.8.04.0001’, download_pecas=True, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False. Versão ou commit testado: 0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L349">Evidência 1</a></p>
+</section>
+<section id="tjam-cjsg">
+<h4>TJAM: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjam-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 20 acórdãos em 2 páginas, com processo, cd_acordao, data_julgamento e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper(‘tjam’).cjsg(pesquisa=’dano moral’, paginas=range(1, 3)). Duas páginas, sem outros filtros. Versão ou commit testado: 0.7.0; código 5695dbf5c5bcf4dd9d284e2a154e6abb9b6a8779.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d6682bd0dccb2b857aeb/docs/status/2026-12-16-tjam.json#L19">Evidência 1</a></p>
+</section>
+<section id="tjam-baixar-acordao-por-processo">
+<h4>TJAM: <code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code><a class="headerlink" href="#tjam-baixar-acordao-por-processo" title="Link para este cabeçalho">¶</a></h4>
+<p>Gravou o PDF do acórdão da apelação (409743 bytes, começa com %PDF-) pela movimentação no cposgcr/, sem login e sem captcha.</p>
+<p>Ambiente/cenário: Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper(‘tjam’).baixar_acordao_por_processo(‘0696361-10.2021.8.04.0001’, ‘26/05/2025’, diretorio=&lt;pasta temporária&gt;). Um processo, cujo acórdão vem depois de um documento com senha. Versão ou commit testado: 0.7.0; código 5695dbf5c5bcf4dd9d284e2a154e6abb9b6a8779.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d6682bd0dccb2b857aeb/docs/status/2026-12-16-tjam.json#L102">Evidência 1</a></p>
+</section>
+<section id="tjam-baixar-acordaos-por-processo">
+<h4>TJAM: <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code><a class="headerlink" href="#tjam-baixar-acordaos-por-processo" title="Link para este cabeçalho">¶</a></h4>
+<p>Gravou os 2 PDFs (duas apelações), com motivo_falha vazio nas duas linhas.</p>
+<p>Ambiente/cenário: Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper(‘tjam’).baixar_acordaos_por_processo(&lt;tabela com 0696361-10.2021.8.04.0001, julgado em 26/05/2025, e 0708349-62.2020.8.04.0001, julgado em 25/11/2024&gt;, diretorio=&lt;pasta temporária&gt;). Sem retomada. Versão ou commit testado: 0.7.0; código 5695dbf5c5bcf4dd9d284e2a154e6abb9b6a8779.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d6682bd0dccb2b857aeb/docs/status/2026-12-16-tjam.json#L173">Evidência 1</a></p>
+</section>
+<section id="tjba-cjsg">
+<h4>TJBA: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjba-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjba’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L762">Evidência 1</a></p>
+</section>
+<section id="tjce-cpopg">
+<h4>TJCE: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code><a class="headerlink" href="#tjce-cpopg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 1 processo, com id_processo e classe preenchidos e 48 movimentações lidas da página do processo; 6 PDF(s) de documento público gravados pela pasta digital. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: macOS local, Wi-Fi sem VPN ativa; jus.scraper(‘tjce’).cpopg(id_cnj=’0050879-05.2020.8.06.0119’, download_pecas=True, diretorio=&lt;pasta temporária&gt;). Somente os parâmetros informados, sem validar outros processos, a retomada ou baixar_movimentacoes=False. Versão ou commit testado: 0.6.0; código 92bda1e894a620366890c399db2f8a2797a4157b.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/362d98342ebbac1102bd80fae6fcc9c546e51650/docs/status/2026-12-11.json#L514">Evidência 1</a></p>
+</section>
+<section id="tjce-cjsg">
+<h4>TJCE: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjce-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjce’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L823">Evidência 1</a></p>
+</section>
+<section id="tjdft-cjsg">
+<h4>TJDFT: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjdft-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjdft’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L890">Evidência 1</a></p>
+</section>
+<section id="tjes-cjsg">
+<h4>TJES: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjes-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 40 acórdãos em 2 páginas no core padrão (pje2g), com processo, relator, ementa e acordao preenchidos, e 40 decisões monocráticas em 2 páginas no core pje2g_mono, com processo, relator e inteiro_teor preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, rede residencial; jus.scraper(‘tjes’).cjsg(pesquisa=’dano moral’, paginas=range(1, 3)) e o mesmo com core=’pje2g_mono’. Duas páginas, sem outros filtros. Versão ou commit testado: 0.7.0; código 2652a6b44c028e51a6c3a098ff54f4d1d0da6b21.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/7e6d083e8673ed82c658e9b415faf0a4927e3911/docs/status/2026-12-16-tjes.json#L20">Evidência 1</a></p>
+</section>
+<section id="tjes-cjpg">
+<h4>TJES: <code class="docutils literal notranslate"><span class="pre">cjpg</span></code><a class="headerlink" href="#tjes-cjpg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 40 sentenças em 2 páginas, com processo, relator, inteiro_teor, comarca e id_comarca preenchidos. O texto da sentença, que faltava na verificação de 03/10/2026, vem em inteiro_teor. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, rede residencial; jus.scraper(‘tjes’).cjpg(pesquisa=’dano moral’, paginas=range(1, 3)). Duas páginas, sem outros filtros. Versão ou commit testado: 0.7.0; código 2652a6b44c028e51a6c3a098ff54f4d1d0da6b21.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/7e6d083e8673ed82c658e9b415faf0a4927e3911/docs/status/2026-12-16-tjes.json#L187">Evidência 1</a></p>
+</section>
+<section id="tjmg-cjsg">
+<h4>TJMG: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjmg-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjmg’).cjsg(pesquisa=’dano moral presumido’, paginas=1, data_julgamento_inicio=’2025-01-01’, data_julgamento_fim=’2025-03-31’). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1214">Evidência 1</a></p>
+</section>
+<section id="tjmg-cposg">
+<h4>TJMG: <code class="docutils literal notranslate"><span class="pre">cposg</span></code><a class="headerlink" href="#tjmg-cposg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou três recursos do CNJ consultado, com processo, classe, partes e advogados. Os três registros passaram pelo schema de saída após converter datas ausentes de NaT para None.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjmg’).cposg(id_cnj=’5000344-57.2025.8.13.0461’). Somente esse CNJ; outros processos e recursos não foram verificados.. Versão ou commit testado: 0.4.0; código 85b2a2267bbb2322a5403904879ea8ce4d9b0813.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/7ab5eb287483c346cf264f4d60d24f71a96b2917/docs/status/2026-10-03-tjmg.json#L8">Evidência 1</a></p>
+</section>
+<section id="tjms-cjsg">
+<h4>TJMS: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjms-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 100 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjms’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1299">Evidência 1</a></p>
+</section>
+<section id="tjmt-cjsg">
+<h4>TJMT: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjmt-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 10 registros, com processo e ementa preenchidos; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: macOS local, Wi-Fi residencial sem VPN ativa; jus.scraper(‘tjmt’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.5.0; código 38bb88fcaa7f6b509b0e836cb317468ba29e7110.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/f93cc9adf23f9f1e1368b1b2dbc1a8ee20e5903c/docs/status/2026-11-14.json#L583">Evidência 1</a></p>
+</section>
+<section id="tjpa-cjsg">
+<h4>TJPA: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjpa-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 25 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjpa’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1442">Evidência 1</a></p>
+</section>
+<section id="tjpb-cjsg">
+<h4>TJPB: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjpb-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjpb’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1513">Evidência 1</a></p>
+</section>
+<section id="tjpe-cjsg">
+<h4>TJPE: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjpe-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 5 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjpe’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1581">Evidência 1</a></p>
+</section>
+<section id="tjpe-cpopg">
+<h4>TJPE: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code><a class="headerlink" href="#tjpe-cpopg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 1 registro; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjpe’).cpopg(id_cnj=’00963022520218172001’). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1651">Evidência 1</a></p>
+</section>
+<section id="tjpi-cjsg">
+<h4>TJPI: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjpi-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 25 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjpi’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1816">Evidência 1</a></p>
+</section>
+<section id="tjpr-cjsg">
+<h4>TJPR: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjpr-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 50 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjpr’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1874">Evidência 1</a></p>
+</section>
+<section id="tjrj-cjsg">
+<h4>TJRJ: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjrj-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjrj’).cjsg(pesquisa=’dano moral’, paginas=1, ano_inicio=2024, ano_fim=2024). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L2256">Evidência 1</a></p>
+</section>
+<section id="tjrn-cjsg">
+<h4>TJRN: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjrn-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjrn’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L2342">Evidência 1</a></p>
+</section>
+<section id="tjro-cjsg">
+<h4>TJRO: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjro-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>As duas tentativas terminaram em JSONDecodeError. A resposta HTTP 200 inspecionada contém uma página que declara bloqueio por suspeita de robotização.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjro’).cjsg(pesquisa=’direito’, paginas=1), executada duas vezes. Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L2403">Evidência 1</a></p>
+</section>
+<section id="tjrr-cjsg">
+<h4>TJRR: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjrr-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjrr’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L2479">Evidência 1</a></p>
+</section>
+<section id="tjrs-cjsg">
+<h4>TJRS: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjrs-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado. O erro Solr que esvaziou as buscas de 03/10 não se repetiu.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjrs’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código ea68b715d35bc45b07612911c1348a13d6e1fb3b.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L400">Evidência 1</a></p>
+</section>
+<section id="tjsc-cjsg">
+<h4>TJSC: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjsc-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjsc’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L2636">Evidência 1</a></p>
+</section>
+<section id="tjsp-cpopg">
+<h4>TJSP: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code><a class="headerlink" href="#tjsp-cpopg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 1 registro; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjsp’).cpopg(id_cnj=’1000149-71.2024.8.26.0346’, method=’html’). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L2704">Evidência 1</a></p>
+</section>
+<section id="tjsp-cposg">
+<h4>TJSP: <code class="docutils literal notranslate"><span class="pre">cposg</span></code><a class="headerlink" href="#tjsp-cposg" title="Link para este cabeçalho">¶</a></h4>
+<p>As consultas HTML pelos dois CNJs retornaram 1 e 2 registros, com processo e classe preenchidos; as movimentações vieram pela rota Ajax carregarMovimentacoes. Colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: macOS local, Wi-Fi residencial sem VPN ativa; jus.scraper(‘tjsp’).cposg(id_cnj=’1000149-71.2024.8.26.0346’, method=’html’); depois jus.scraper(‘tjsp’).cposg(id_cnj=’00221752420038260344’, method=’html’). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.5.0; código 38bb88fcaa7f6b509b0e836cb317468ba29e7110.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/f93cc9adf23f9f1e1368b1b2dbc1a8ee20e5903c/docs/status/2026-11-14.json#L18">Evidência 1</a></p>
+</section>
+<section id="tjsp-cjsg">
+<h4>TJSP: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjsp-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjsp’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L3008">Evidência 1</a></p>
+</section>
+<section id="tjsp-cjpg">
+<h4>TJSP: <code class="docutils literal notranslate"><span class="pre">cjpg</span></code><a class="headerlink" href="#tjsp-cjpg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjsp’).cjpg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L3075">Evidência 1</a></p>
+</section>
+<section id="tjto-cjsg">
+<h4>TJTO: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code><a class="headerlink" href="#tjto-cjsg" title="Link para este cabeçalho">¶</a></h4>
+<p>A busca foi recusada com HTTP 403 nas três tentativas internas do cliente e terminou em RetryExhaustedError. A causa do bloqueio não foi determinada.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjto’).cjsg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L3149">Evidência 1</a></p>
+<p>Exceção relacionada: juscraper.core.exceptions.RetryExhaustedError.</p>
+</section>
+<section id="tjto-cjpg">
+<h4>TJTO: <code class="docutils literal notranslate"><span class="pre">cjpg</span></code><a class="headerlink" href="#tjto-cjpg" title="Link para este cabeçalho">¶</a></h4>
+<p>A busca foi recusada com HTTP 403 nas três tentativas internas do cliente e terminou em RetryExhaustedError. A causa do bloqueio não foi determinada.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘tjto’).cjpg(pesquisa=’direito’, paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L3207">Evidência 1</a></p>
+<p>Exceção relacionada: juscraper.core.exceptions.RetryExhaustedError.</p>
+</section>
+<section id="trf1-cpopg">
+<h4>TRF1: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code><a class="headerlink" href="#trf1-cpopg" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 1 registro; colunas exigidas e preenchimento mínimo conferidos no cenário informado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘trf1’).cpopg(id_cnj=’10088283520214013502’). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L3265">Evidência 1</a></p>
+</section>
+<section id="trf3-cpopg">
+<h4>TRF3: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code><a class="headerlink" href="#trf3-cpopg" title="Link para este cabeçalho">¶</a></h4>
+<p>As duas consultas, às 12:31 e 12:34 UTC, receberam HTTP 403 do bot manager Akamai e levantaram BotChallengeBlockedError antes do formulário. O mesmo IP vinha fazendo dezenas de requisições ao TRF3 desde 11:28 UTC, e às 11:30 UTC o cpopg do portal JSF trouxe um processo completo, com HTTP 200 e sem bloqueio. O 403 indica bloqueio por uso intenso do IP, não indisponibilidade do endpoint. Em 03/10 o mesmo CNJ recebeu HTTP 200 e retornou só id_cnj; esta reamostra não chegou ao formulário e não esclarece aquele resultado.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘trf3’).cpopg(id_cnj=’50059460920254036324’), executada duas vezes. Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código ea68b715d35bc45b07612911c1348a13d6e1fb3b.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L683">Evidência 1</a> · <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/398#issuecomment-6167865676">Evidência 2</a></p>
+<p>Exceção relacionada: juscraper.core.exceptions.BotChallengeBlockedError.</p>
+</section>
+<section id="trf5-cpopg">
+<h4>TRF5: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code><a class="headerlink" href="#trf5-cpopg" title="Link para este cabeçalho">¶</a></h4>
+<p>A consulta retornou somente id_cnj, sem processo, classe ou movimentações. O formulário da consulta pública passou a usar o componente classeJudicial e o bloco dataAutuacaoDecoration; o raspador procura o campo classeProcessualProcessoHidden, registra a falha como aviso e devolve a linha sem dados. A coleta falha por incompatibilidade do raspador com o formulário atual.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘trf5’).cpopg(id_cnj=’00584573120254058000’). Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código ea68b715d35bc45b07612911c1348a13d6e1fb3b.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L759">Evidência 1</a></p>
+</section>
+<section id="trf6-cpopg">
+<h4>TRF6: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code><a class="headerlink" href="#trf6-cpopg" title="Link para este cabeçalho">¶</a></h4>
+<p>As duas tentativas falharam ao localizar o CAPTCHA esperado. A resposta inspecionada exige JavaScript antes de exibir o conteúdo; o fluxo HTTP do cliente não chegou à consulta.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘trf6’).cpopg(id_cnj=’10052295520234063801’), executada duas vezes. Somente os parâmetros informados, sem validar outros processos ou filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L3594">Evidência 1</a></p>
+<p>Exceção relacionada: builtins.RuntimeError.</p>
+</section>
+<section id="comunica-cnj-listar-comunicacoes">
+<h4>Comunica CNJ: <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code><a class="headerlink" href="#comunica-cnj-listar-comunicacoes" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 5 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado. A primeira tentativa terminou em timeout; a repetição da mesma consulta retornou 5 comunicações.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘comunica_cnj’).listar_comunicacoes(pesquisa=’resolucao’, paginas=1, itens_por_pagina=5, data_disponibilizacao_inicio=’2026-09-28’, data_disponibilizacao_fim=’2026-10-02’), executada duas vezes. Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L26">Evidência 1</a></p>
+</section>
+<section id="datajud-listar-processos">
+<h4>Datajud: <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code><a class="headerlink" href="#datajud-listar-processos" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 1 registro; colunas exigidas e preenchimento mínimo conferidos no cenário informado. A consulta por CNJ funcionou; a tentativa anterior sem CNJ recebeu HTTP 504 e retornou vazio. O estado se limita à consulta por CNJ.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘datajud’).listar_processos(tribunal=’TJSP’, paginas=1, tamanho_pagina=10); depois jus.scraper(‘datajud’).listar_processos(tribunal=’TJSP’, paginas=1, tamanho_pagina=10, numero_processo=’1000413-22.2017.8.26.0415’). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L142">Evidência 1</a></p>
+</section>
+<section id="datajud-contar-processos">
+<h4>Datajud: <code class="docutils literal notranslate"><span class="pre">contar_processos</span></code><a class="headerlink" href="#datajud-contar-processos" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 1 linha para o TJSP, com contagem 1 e relação exata (eq); colunas exigidas, preenchimento mínimo e total positivo conferidos no cenário informado. A resposta levou cerca de 40 segundos. O estado se limita à contagem por CNJ.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘datajud’).contar_processos(tribunal=’TJSP’, numero_processo=’1000413-22.2017.8.26.0415’). Somente a contagem pelo CNJ informado, sem validar filtros por classe, assunto, ano, data ou movimentação. Versão ou commit testado: 0.4.0; código ea68b715d35bc45b07612911c1348a13d6e1fb3b.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L23">Evidência 1</a></p>
+</section>
+<section id="falcao-listar-decisoes">
+<h4>Falcão: <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code><a class="headerlink" href="#falcao-listar-decisoes" title="Link para este cabeçalho">¶</a></h4>
+<p>Retornou 5 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado. A chamada única recebeu HTTP 200; o HTTP 429 de 03/10 não se repetiu. A ementa veio preenchida em 3 dos 5 registros.</p>
+<p>Ambiente/cenário: Linux local, Wi-Fi sem VPN ativa; jus.scraper(‘falcao’).listar_decisoes(pesquisa=’dano moral’, paginas=1, tamanho_pagina=5). Somente a primeira página, sem validação de paginação adicional ou de outros filtros. Versão ou commit testado: 0.4.0; código ea68b715d35bc45b07612911c1348a13d6e1fb3b.</p>
+<p><a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/6892e5f2417ecc945648c99b05d0bd8bb79d976c/docs/status/2026-10-14.json#L77">Evidência 1</a></p>
+<!-- status:fim -->
+</section>
+</section>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="tribunais/stf.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">STF: Supremo Tribunal Federal</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="para-ias.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Usar com assistentes de IA</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025, Julio Trecenti
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            <div class="icons">
+              <a class="muted-link " href="https://github.com/jtrecenti/juscraper" aria-label="GitHub">GitHub</a>
+              
+            </div>
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Tribunais e agregadores</a><ul>
+<li><a class="reference internal" href="#o-que-cada-um-oferece">O que cada um oferece</a><ul>
+<li><a class="reference internal" href="#tribunais-disponiveis">Tribunais Disponíveis</a></li>
+<li><a class="reference internal" href="#agregadores-disponiveis">Agregadores Disponíveis</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#portais-com-bloqueio">Portais com bloqueio</a></li>
+<li><a class="reference internal" href="#implementacoes-e-status">Implementações e status</a><ul>
+<li><a class="reference internal" href="#tribunais">Tribunais</a></li>
+<li><a class="reference internal" href="#agregadores">Agregadores</a></li>
+<li><a class="reference internal" href="#evidencias-e-limitacoes">Evidências e limitações</a><ul>
+<li><a class="reference internal" href="#stf-listar-decisoes">STF: <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code></a></li>
+<li><a class="reference internal" href="#stf-contar-decisoes">STF: <code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code></a></li>
+<li><a class="reference internal" href="#tjac-cpopg">TJAC: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code></a></li>
+<li><a class="reference internal" href="#tjac-cjsg">TJAC: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjal-cpopg">TJAL: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code></a></li>
+<li><a class="reference internal" href="#tjal-cjsg">TJAL: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjal-baixar-acordao-por-processo">TJAL: <code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code></a></li>
+<li><a class="reference internal" href="#tjal-baixar-acordaos-por-processo">TJAL: <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code></a></li>
+<li><a class="reference internal" href="#tjam-cpopg">TJAM: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code></a></li>
+<li><a class="reference internal" href="#tjam-cjsg">TJAM: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjam-baixar-acordao-por-processo">TJAM: <code class="docutils literal notranslate"><span class="pre">baixar_acordao_por_processo</span></code></a></li>
+<li><a class="reference internal" href="#tjam-baixar-acordaos-por-processo">TJAM: <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code></a></li>
+<li><a class="reference internal" href="#tjba-cjsg">TJBA: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjce-cpopg">TJCE: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code></a></li>
+<li><a class="reference internal" href="#tjce-cjsg">TJCE: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjdft-cjsg">TJDFT: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjes-cjsg">TJES: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjes-cjpg">TJES: <code class="docutils literal notranslate"><span class="pre">cjpg</span></code></a></li>
+<li><a class="reference internal" href="#tjmg-cjsg">TJMG: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjmg-cposg">TJMG: <code class="docutils literal notranslate"><span class="pre">cposg</span></code></a></li>
+<li><a class="reference internal" href="#tjms-cjsg">TJMS: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjmt-cjsg">TJMT: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjpa-cjsg">TJPA: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjpb-cjsg">TJPB: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjpe-cjsg">TJPE: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjpe-cpopg">TJPE: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code></a></li>
+<li><a class="reference internal" href="#tjpi-cjsg">TJPI: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjpr-cjsg">TJPR: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjrj-cjsg">TJRJ: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjrn-cjsg">TJRN: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjro-cjsg">TJRO: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjrr-cjsg">TJRR: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjrs-cjsg">TJRS: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjsc-cjsg">TJSC: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjsp-cpopg">TJSP: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code></a></li>
+<li><a class="reference internal" href="#tjsp-cposg">TJSP: <code class="docutils literal notranslate"><span class="pre">cposg</span></code></a></li>
+<li><a class="reference internal" href="#tjsp-cjsg">TJSP: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjsp-cjpg">TJSP: <code class="docutils literal notranslate"><span class="pre">cjpg</span></code></a></li>
+<li><a class="reference internal" href="#tjto-cjsg">TJTO: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></a></li>
+<li><a class="reference internal" href="#tjto-cjpg">TJTO: <code class="docutils literal notranslate"><span class="pre">cjpg</span></code></a></li>
+<li><a class="reference internal" href="#trf1-cpopg">TRF1: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code></a></li>
+<li><a class="reference internal" href="#trf3-cpopg">TRF3: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code></a></li>
+<li><a class="reference internal" href="#trf5-cpopg">TRF5: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code></a></li>
+<li><a class="reference internal" href="#trf6-cpopg">TRF6: <code class="docutils literal notranslate"><span class="pre">cpopg</span></code></a></li>
+<li><a class="reference internal" href="#comunica-cnj-listar-comunicacoes">Comunica CNJ: <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code></a></li>
+<li><a class="reference internal" href="#datajud-listar-processos">Datajud: <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code></a></li>
+<li><a class="reference internal" href="#datajud-contar-processos">Datajud: <code class="docutils literal notranslate"><span class="pre">contar_processos</span></code></a></li>
+<li><a class="reference internal" href="#falcao-listar-decisoes">Falcão: <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=8946c2f5"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=fd10adb8"></script>
+    <script src="_static/translations.js?v=71a39b36"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+    <script type="module">import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.12.1/dist/mermaid.esm.min.mjs";
+
+
+
+
+
+const initStyles = () => {
+    const defaultStyle = document.createElement('style');
+    defaultStyle.textContent = "pre.mermaid {\n    /* Same as .mermaid-container > pre */\n    display: block;\n    width: 100%;\n}\n\npre.mermaid > svg {\n    /* Same as .mermaid-container > pre > svg */\n    height: auto;\n    width: 100%;\n    max-width: 100% !important;\n}";
+    document.head.appendChild(defaultStyle);
+
+    const fullscreenStyle = document.createElement('style');
+    fullscreenStyle.textContent = "";
+    document.head.appendChild(fullscreenStyle);
+}
+
+// Detect if page has dark background
+const isDarkTheme = () => {
+    // We use a set of heuristics:
+    // 1. Check for common dark mode classes or attributes
+    // 2. Check computed background color brightness
+    if (document.documentElement.classList.contains('dark') ||
+        document.documentElement.getAttribute('data-theme') === 'dark' ||
+        document.body.classList.contains('dark') ||
+        document.body.getAttribute('data-theme') === 'dark') {
+        // console.log("Dark theme detected via class/attribute");
+        return true;
+    }
+    if (document.documentElement.classList.contains('light') ||
+        document.documentElement.getAttribute('data-theme') === 'light' ||
+        document.body.classList.contains('light') ||
+        document.body.getAttribute('data-theme') === 'light') {
+        // console.log("Light theme detected via class/attribute");
+        return false;
+    }
+    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        // console.log("Dark theme detected via prefers-color-scheme");
+        return true;
+    }
+    const bgColor = window.getComputedStyle(document.body).backgroundColor;
+    const match = bgColor.match(/rgb\((\d+),\s*(\d+),\s*(\d+)/);
+    if (match) {
+        const r = parseInt(match[1]);
+        const g = parseInt(match[2]);
+        const b = parseInt(match[3]);
+        const brightness = (r * 299 + g * 587 + b * 114) / 1000;
+        // console.log("Background color brightness:", brightness);
+        return brightness < 128;
+    }
+    // console.log("No dark or light theme detected, defaulting to light theme");
+    return false;
+};
+
+let darkTheme = isDarkTheme();
+let modal = null;
+let modalContent = null;
+let previousScrollOffset = [window.scrollX, window.scrollY];
+let _lazyObserver = null;
+let _renderQueue = Promise.resolve();
+let closeModal = () => {};
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modal?.classList.contains('active')) {
+        closeModal();
+    }
+});
+
+// Apply d3 zoom to each SVG. Idempotent: an SVG already wrapped is skipped,
+// so this is safe to call both for the initial batch and for diagrams that
+// render lazily once they become visible.
+const addZoomToSvgs = (svgs) => {
+    svgs.each(function() {
+        if (this.getAttribute('data-zoom-applied') === 'true') return;
+        var svg = d3.select(this);
+        svg.html("<g class='wrapper'>" + svg.html() + "</g>");
+        var inner = svg.select("g");
+        var zoom = d3.zoom().on("zoom", function(event) {
+            inner.attr("transform", event.transform);
+        });
+        svg.call(zoom);
+        this.setAttribute('data-zoom-applied', 'true');
+    });
+};
+
+const runMermaid = async (rerun) => {
+    console.log("Running mermaid diagrams, rerun =", rerun);
+    // clear all existing mermaid charts
+    let all_mermaids = document.querySelectorAll(".mermaid");
+
+    if (rerun) {
+        // Disconnect any previous lazy rendering observer
+        if (_lazyObserver) {
+            _lazyObserver.disconnect();
+            _lazyObserver = null;
+        }
+
+        all_mermaids.forEach((el) => {
+            el.removeAttribute('data-mermaid-deferred');
+            el.removeAttribute('data-mermaid-render-failed');
+            if(!el.hasAttribute("data-original-code")) {
+                // store original code
+                // console.log(`Storing original code for first run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+            if(el.getAttribute("data-processed") === "true") {
+                // remove and restore original
+                el.removeAttribute("data-processed");
+                // console.log(`Restoring original code for re-run: `, el.getAttribute('data-original-code'));
+                el.innerHTML = el.getAttribute('data-original-code');
+            } else {
+                // store original code
+                // console.log(`Storing original code for re-run: `, el.innerHTML);
+                el.setAttribute('data-original-code', el.innerHTML);
+            }
+        });
+
+        // Separate visible and hidden elements. Mermaid's layout engine measures
+        // text dimensions via the DOM, which fails for elements hidden by a parent
+        // (e.g., Reveal.js non-active slides, sphinx-design unopened tabs),
+        // producing broken SVGs. Render visible elements now, defer hidden ones.
+        const visible = [];
+        const hidden = [];
+        all_mermaids.forEach((el) => {
+            // offsetParent is null for display:none ancestors.
+            // getClientRects().length > 0 catches position:fixed elements
+            // (which also have null offsetParent but are still visible).
+            if (el.offsetParent !== null || el.getClientRects().length > 0) {
+                visible.push(el);
+            } else {
+                hidden.push(el);
+                el.setAttribute('data-mermaid-deferred', 'true');
+            }
+        });
+
+        if (visible.length > 0) {
+            try {
+                await mermaid.run({ nodes: visible });
+            } catch (e) {
+                console.error("Mermaid rendering failed:", e);
+            }
+        }
+
+        // Lazily render hidden elements when they become visible.
+        // Uses a promise chain (_renderQueue) to serialize rendering,
+        // since IntersectionObserver may report multiple entries at once
+        // and mermaid.run() is not safe to call concurrently.
+        if (hidden.length > 0) {
+            if (typeof IntersectionObserver === 'undefined') {
+                console.warn("IntersectionObserver not available; hidden mermaid diagrams will not render.");
+            } else {
+                _renderQueue = Promise.resolve();
+                _lazyObserver = new IntersectionObserver((entries) => {
+                    for (const entry of entries) {
+                        if (entry.isIntersecting && entry.target.getAttribute("data-processed") !== "true") {
+                            _lazyObserver.unobserve(entry.target);
+                            const el = entry.target;
+                            _renderQueue = _renderQueue.then(async () => {
+                                try {
+                                    await mermaid.run({ nodes: [el] });
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    // Apply zoom to the now-rendered diagram, matching
+                                    // the decoration visible diagrams receive.
+                                    if (false) {
+                                        addZoomToSvgs(d3.selectAll("").select(function() {
+                                            return this.querySelector("svg");
+                                        }));
+                                    }
+                                } catch (e) {
+                                    console.error("Mermaid deferred rendering failed:", e);
+                                    el.removeAttribute('data-mermaid-deferred');
+                                    el.setAttribute('data-mermaid-render-failed', 'true');
+                                }
+                            });
+                        }
+                    }
+                });
+                hidden.forEach((el) => _lazyObserver.observe(el));
+            }
+        }
+    }
+
+    all_mermaids = document.querySelectorAll(".mermaid");
+    // Exclude deferred (hidden) and render-failed elements from completion checks
+    const mermaids_active = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])");
+    const mermaids_processed = document.querySelectorAll(".mermaid:not([data-mermaid-deferred]):not([data-mermaid-render-failed])[data-processed='true']");
+
+    if (false) {
+        const mermaids_to_add_zoom = -1 === -1 ? mermaids_active.length : -1;
+        if(mermaids_to_add_zoom > 0) {
+            var svgs = d3.selectAll("").select(function() {
+                return this.querySelector("svg");
+            });
+            // Wait until every active (visible) diagram has rendered. Deferred
+            // diagrams are excluded, so a fixed d3_node_count that counts a
+            // hidden diagram no longer loops forever waiting for its SVG.
+            if(mermaids_active.length !== mermaids_processed.length) {
+                setTimeout(() => runMermaid(false), 200);
+                return;
+            }
+            addZoomToSvgs(svgs);
+        }
+    } else if(mermaids_active.length !== mermaids_processed.length) {
+        // Wait for mermaid to process all diagrams
+        setTimeout(() => runMermaid(false), 200);
+        return;
+    }
+
+    // Stop here if not adding fullscreen capability
+    if (!false) return;
+
+    if (modal !== null ) {
+        // Destroy existing modal
+        modal.remove();
+        modal = null;
+        modalContent = null;
+    }
+
+    modal = document.createElement('div');
+    modal.className = 'mermaid-fullscreen-modal' + (darkTheme ? ' dark-theme' : '');
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'Fullscreen diagram viewer');
+    modal.innerHTML = `
+        <button class="mermaid-fullscreen-close${darkTheme ? ' dark-theme' : ''}" aria-label="Close fullscreen">✕</button>
+        <div class="mermaid-container-fullscreen${darkTheme ? ' dark-theme' : ''}"></div>
+    `;
+    document.body.appendChild(modal);
+
+    modalContent = modal.querySelector('.mermaid-container-fullscreen');
+    const closeBtn = modal.querySelector('.mermaid-fullscreen-close');
+
+    closeModal = () => {
+        modal.classList.remove('active');
+        modalContent.innerHTML = '';
+        document.body.style.overflow = ''
+        window.scrollTo({left: previousScrollOffset[0], top: previousScrollOffset[1], behavior: 'instant'});
+    };
+
+    closeBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeModal();
+    });
+    document.querySelectorAll('.mermaid').forEach((mermaidDiv) => {
+        if (mermaidDiv.parentNode.classList.contains('mermaid-container') ||
+            mermaidDiv.closest('.mermaid-fullscreen-modal')) {
+            // Already processed, adjust button class if needed
+            const existingBtn = mermaidDiv.parentNode.querySelector('.mermaid-fullscreen-btn');
+            if (existingBtn) {
+                existingBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+            }
+            return;
+        }
+
+        const container = document.createElement('div');
+        container.className = 'mermaid-container';
+        mermaidDiv.parentNode.insertBefore(container, mermaidDiv);
+        container.appendChild(mermaidDiv);
+
+        const fullscreenBtn = document.createElement('button');
+        fullscreenBtn.className = 'mermaid-fullscreen-btn' + (darkTheme ? ' dark-theme' : '');
+        fullscreenBtn.setAttribute('aria-label', 'View diagram in fullscreen');
+        fullscreenBtn.textContent = "\u26f6";
+        fullscreenBtn.style.opacity = "50%";
+
+        // Calculate dynamic position based on diagram's margin and padding
+        const diagramStyle = window.getComputedStyle(mermaidDiv);
+        const marginTop = parseFloat(diagramStyle.marginTop) || 0;
+        const marginRight = parseFloat(diagramStyle.marginRight) || 0;
+        const paddingTop = parseFloat(diagramStyle.paddingTop) || 0;
+        const paddingRight = parseFloat(diagramStyle.paddingRight) || 0;
+        fullscreenBtn.style.top = `${marginTop + paddingTop + 4}px`;
+        fullscreenBtn.style.right = `${marginRight + paddingRight + 4}px`;
+
+        fullscreenBtn.addEventListener('click', () => {
+            previousScrollOffset = [window.scrollX, window.scrollY];
+            const clone = mermaidDiv.cloneNode(true);
+            modalContent.innerHTML = '';
+            modalContent.appendChild(clone);
+
+            const svg = clone.querySelector('svg');
+            if (svg) {
+                svg.removeAttribute('width');
+                svg.removeAttribute('height');
+                svg.style.width = '100%';
+                svg.style.height = 'auto';
+                svg.style.maxWidth = '100%';
+                svg.style.display = 'block';
+
+                if (false) {
+                    setTimeout(() => {
+                        const g = svg.querySelector('g');
+                        if (g) {
+                            var svgD3 = d3.select(svg);
+                            svgD3.html("<g class='wrapper'>" + svgD3.html() + "</g>");
+                            var inner = svgD3.select("g");
+                            var zoom = d3.zoom().on("zoom", function(event) {
+                                inner.attr("transform", event.transform);
+                            });
+                            svgD3.call(zoom);
+                        }
+                    }, 100);
+                }
+            }
+
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+        });
+        container.appendChild(fullscreenBtn);
+    });
+};
+
+
+
+const load = async () => {
+    initStyles();
+
+
+    await runMermaid(true);
+
+    const reRunIfThemeChanges = async () => {
+        const newDarkTheme = isDarkTheme();
+        if (newDarkTheme !== darkTheme) {
+            darkTheme = newDarkTheme;
+            console.log("Theme change detected, re-running mermaid with", darkTheme ? "dark" : "default", "theme");
+            await mermaid.initialize(
+                {...{"startOnLoad": false, "securityLevel": "loose"},
+                ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+                }
+            );
+            await runMermaid(true);
+        }
+    };
+
+    // Update theme classes when theme changes
+    const themeObserver = new MutationObserver(reRunIfThemeChanges);
+    themeObserver.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+    themeObserver.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['class', 'style', 'data-theme']
+    });
+};
+
+
+
+
+
+console.log("Initializing mermaid with", darkTheme ? "dark" : "default", "theme");
+mermaid.initialize(
+    {...{"startOnLoad": false, "securityLevel": "loose"},
+    ...{ darkMode: darkTheme, theme: darkTheme ? "dark" : "default" },
+    }
+);
+
+window.addEventListener("load", load);
+window.runMermaid = runMermaid;</script>
+    </body>
+</html>

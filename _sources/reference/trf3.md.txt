@@ -1,0 +1,26 @@
+# TRF3: `TRF3Scraper`
+
+Referência completa do raspador do TRF3. Para uma visão geral, com exemplos e imagens do site, veja a [página do TRF3](../tribunais/trf3.md).
+
+```{eval-rst}
+.. autoclass:: juscraper.courts.trf3.client.TRF3Scraper
+   :members:
+   :inherited-members:
+   :show-inheritance:
+```
+
+## Schemas de entrada
+
+Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.trf3.schemas.InputCpopgTRF3
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.trf3.schemas.InputCposgTRF3
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3
+```

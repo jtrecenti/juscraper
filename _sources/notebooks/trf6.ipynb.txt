@@ -1,0 +1,482 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "2ccd79f7",
+   "metadata": {},
+   "source": [
+    "# TRF6: Tribunal Regional Federal da 6ª Região\n",
+    "\n",
+    "Consulta processual pública (`cpopg`) da Justiça Federal de Minas Gerais (Seção Judiciária de MG), pelo sistema eproc, em [eproc1g.trf6.jus.br/eproc/](https://eproc1g.trf6.jus.br/eproc/externo_controlador.php?acao=processo_consulta_publica).\n",
+    "\n",
+    "O formulário é protegido por um captcha (um teste para barrar robôs) de imagem com texto, que o servidor **de fato** confere. O raspador resolve o captcha com o pacote [`txtcaptcha`](https://github.com/jtrecenti/txtcaptcha) (um modelo CRNN pré-treinado do HuggingFace, baixado na primeira chamada). Cada captcha está preso ao cookie da sessão; por isso, uma resposta errada faz o raspador buscar de novo o formulário, com um captcha novo. O número de tentativas é controlado pelo parâmetro `max_captcha_attempts` do construtor (padrão 3).\n",
+    "\n",
+    "| Funcionalidade | Disponível |\n",
+    "|----------------|------------|\n",
+    "| cpopg          | Sim        |\n",
+    "| cposg          | Não        |\n",
+    "| cjsg           | Não        |\n",
+    "| cjpg           | Não        |"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "db18925a",
+   "metadata": {},
+   "source": [
+    "## Consulta de um processo"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 1,
+   "id": "26f72376",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import juscraper as jus\n",
+    "\n",
+    "# `max_captcha_attempts` retries from a fresh form on each captcha rejection.\n",
+    "trf6 = jus.scraper(\"trf6\", max_captcha_attempts=5)"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 2,
+   "id": "de9be07f",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "TRF6 cpopg:   0%|          | 0/1 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n",
+      "TRF6 cpopg: 100%|██████████| 1/1 [00:05<00:00,  5.21s/it]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(1, 13)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>id_cnj</th>\n",
+       "      <th>processo</th>\n",
+       "      <th>classe</th>\n",
+       "      <th>data_autuacao</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>10052295520234063801</td>\n",
+       "      <td>1005229-55.2023.4.06.3801</td>\n",
+       "      <td>Procedimento Comum (Vara Cível)</td>\n",
+       "      <td>12/04/2023 15:07:33</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                 id_cnj                   processo  \\\n",
+       "0  10052295520234063801  1005229-55.2023.4.06.3801   \n",
+       "\n",
+       "                            classe        data_autuacao  \n",
+       "0  Procedimento Comum (Vara Cível)  12/04/2023 15:07:33  "
+      ]
+     },
+     "execution_count": 2,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df = trf6.cpopg(\"1005229-55.2023.4.06.3801\")\n",
+    "print(df.shape)\n",
+    "df[[\"id_cnj\", \"processo\", \"classe\", \"data_autuacao\"]]"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "f8e7aadc",
+   "metadata": {},
+   "source": [
+    "## Colunas disponíveis"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 3,
+   "id": "2e8abd64",
+   "metadata": {},
+   "outputs": [
+    {
+     "data": {
+      "text/plain": [
+       "['processo',\n",
+       " 'data_autuacao',\n",
+       " 'situacao',\n",
+       " 'relator',\n",
+       " 'classe',\n",
+       " 'orgao_julgador',\n",
+       " 'assuntos',\n",
+       " 'polo_ativo',\n",
+       " 'polo_passivo',\n",
+       " 'mpf',\n",
+       " 'perito',\n",
+       " 'movimentacoes',\n",
+       " 'id_cnj']"
+      ]
+     },
+     "execution_count": 3,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df.columns.tolist()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "d037a56f",
+   "metadata": {},
+   "source": [
+    "As seis primeiras colunas são os valores escalares padrão do painel \"Capa do Processo\". As últimas (`assuntos`, `polo_ativo`, `polo_passivo`, `mpf`, `perito`, `movimentacoes`) são listas e trazem os dados aninhados do resto da página de detalhes."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "85d470c8",
+   "metadata": {},
+   "source": [
+    "## Movimentações"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 4,
+   "id": "597f0481",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "10 events recorded\n",
+      "   99 | 14/04/2026 01:29:31 | Decorrido prazo - Refer. ao Evento: 96\n",
+      "   98 | 05/04/2026 23:59:59 | Confirmada a intimação eletrônica - Refer. ao Evento: 96 - C\n",
+      "   97 | 02/04/2026 23:59:59 | Confirmada a intimação eletrônica - Refer. ao Evento: 92 - C\n",
+      "   96 | 26/03/2026 09:58:02 | Expedida/certificada a intimação eletrônica - Contrarrazões \n",
+      "   95 | 26/03/2026 09:58:02 | EMBARGOS DE DECLARAÇÃO - Refer. ao Evento: 91\n"
+     ]
+    }
+   ],
+   "source": [
+    "movs = df.iloc[0][\"movimentacoes\"]\n",
+    "print(f\"{len(movs)} events recorded\")\n",
+    "for m in movs[:5]:\n",
+    "    print(f\"  {m['evento']:>3} | {m['data_hora']} | {m['descricao'][:60]}\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "e6f1a880",
+   "metadata": {},
+   "source": [
+    "## Partes"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 5,
+   "id": "21574468",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "Polo ativo:\n",
+      "  - - SANDRA MARCIA TOSTES (017.**********) | ALESSANDRA APARECIDA ESTEVAO SOARES MG142599\n",
+      "\n",
+      "Polo passivo:\n",
+      "  - - INSTITUTO NACIONAL DO SEGURO SOCIAL (29.9**************) | SUBPROCURADORIA REGIONAL FEDERAL DA 6 REGIÃO SUBPRF6\n"
+     ]
+    }
+   ],
+   "source": [
+    "print(\"Polo ativo:\")\n",
+    "for p in df.iloc[0][\"polo_ativo\"]:\n",
+    "    print(f\"  - {p['descricao'][:120]}\")\n",
+    "\n",
+    "print()\n",
+    "print(\"Polo passivo:\")\n",
+    "for p in df.iloc[0][\"polo_passivo\"]:\n",
+    "    print(f\"  - {p['descricao'][:120]}\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "45bb38cb",
+   "metadata": {},
+   "source": [
+    "## Vários processos de uma vez\n",
+    "\n",
+    "Cada consulta é um fluxo completo de pedidos (formulário, captcha, busca), então os lotes são sequenciais: conte com cerca de 3 a 5 segundos por CNJ, conforme o tempo para resolver o captcha. Use `sleep_time` (padrão 1.0 s) para espaçar as chamadas."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 6,
+   "id": "7d4bbb28",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "TRF6 cpopg: 100%|██████████| 2/2 [00:02<00:00,  1.30s/it]\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>id_cnj</th>\n",
+       "      <th>processo</th>\n",
+       "      <th>classe</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>10052295520234063801</td>\n",
+       "      <td>1005229-55.2023.4.06.3801</td>\n",
+       "      <td>Procedimento Comum (Vara Cível)</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>10052379620234063812</td>\n",
+       "      <td>1005237-96.2023.4.06.3812</td>\n",
+       "      <td>Execução de Título Extrajudicial (Vara Execução)</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                 id_cnj                   processo  \\\n",
+       "0  10052295520234063801  1005229-55.2023.4.06.3801   \n",
+       "1  10052379620234063812  1005237-96.2023.4.06.3812   \n",
+       "\n",
+       "                                             classe  \n",
+       "0                   Procedimento Comum (Vara Cível)  \n",
+       "1  Execução de Título Extrajudicial (Vara Execução)  "
+      ]
+     },
+     "execution_count": 6,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "cnjs = [\n",
+    "    \"10052295520234063801\",\n",
+    "    \"10052379620234063812\",\n",
+    "]\n",
+    "df_batch = trf6.cpopg(cnjs)\n",
+    "df_batch[[\"id_cnj\", \"processo\", \"classe\"]]"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "80be1878",
+   "metadata": {},
+   "source": [
+    "## Processos que o portal público não devolve\n",
+    "\n",
+    "Quando um CNJ não aparece na consulta pública (sigilo, processo arquivado ou simplesmente não encontrado), o eproc mostra de novo o formulário, sem mensagem de erro. O raspador percebe isso e devolve uma linha só com `id_cnj` preenchido, e assim dá para distinguir \"consultado, mas não encontrado\" de \"nunca consultado\"."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 7,
+   "id": "23fa08f9",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "TRF6 cpopg: 100%|██████████| 1/1 [00:00<00:00,  3.66it/s]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "processo: None\n",
+      "classe: None\n"
+     ]
+    }
+   ],
+   "source": [
+    "import pandas as pd\n",
+    "\n",
+    "df_missing = trf6.cpopg(\"00000000020994060000\")\n",
+    "print(\"processo:\", df_missing.iloc[0].get(\"processo\"))\n",
+    "print(\"classe:\", df_missing.iloc[0].get(\"classe\"))"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "b81cfbab",
+   "metadata": {},
+   "source": [
+    "## Download separado da leitura\n",
+    "\n",
+    "`cpopg` é uma camada fina sobre `cpopg_download` (HTML bruto) e `cpopg_parse` (do HTML para o DataFrame). Separar os dois é útil para guardar os HTMLs brutos no disco antes de processá-los. No TRF6 isso importa, porque cada download gasta a resolução de um captcha."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 8,
+   "id": "cc209014",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "TRF6 cpopg: 100%|██████████| 1/1 [00:00<00:00,  1.09it/s]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "got 1 HTML(s), 37871 chars\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>id_cnj</th>\n",
+       "      <th>processo</th>\n",
+       "      <th>data_autuacao</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>10052295520234063801</td>\n",
+       "      <td>1005229-55.2023.4.06.3801</td>\n",
+       "      <td>12/04/2023 15:07:33</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                 id_cnj                   processo        data_autuacao\n",
+       "0  10052295520234063801  1005229-55.2023.4.06.3801  12/04/2023 15:07:33"
+      ]
+     },
+     "execution_count": 8,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "htmls = trf6.cpopg_download(\"1005229-55.2023.4.06.3801\")\n",
+    "if htmls[0] is None:\n",
+    "    print(\"download failed (see the warning)\")\n",
+    "else:\n",
+    "    print(f\"got {len(htmls)} HTML(s), {len(htmls[0])} chars\")\n",
+    "\n",
+    "df_again = trf6.cpopg_parse(htmls, [\"10052295520234063801\"])\n",
+    "df_again[[\"id_cnj\", \"processo\", \"data_autuacao\"]]"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.12.11"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

@@ -1,0 +1,67 @@
+# TRF1: Tribunal Regional Federal da 1ª Região
+
+O que o juscraper coleta do TRF1: processo de 1ª instância e processo de 2ª instância. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+
+```python
+import juscraper as jus
+
+trf1 = jus.scraper("trf1")
+```
+
+## O que dá para coletar
+
+Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique num método para ver todos os parâmetros dele na referência.
+
+```{mermaid}
+flowchart LR
+  S(["jus.scraper(&quot;trf1&quot;)"])
+  subgraph G_processo["Abrir pelo número"]
+    direction LR
+    M_cpopg["<b>cpopg</b><br/>Processo de 1ª instância"]
+    M_cposg["<b>cposg</b><br/>Processo de 2ª instância"]
+  end
+  S --> G_processo
+  G_processo --> O_processo[/"Tabela com os dados dos processos"/]
+  click M_cpopg "../reference/trf1.html#juscraper.courts.trf1.client.TRF1Scraper.cpopg" "Abrir cpopg na referência"
+  click M_cposg "../reference/trf1.html#juscraper.courts.trf1.client.TRF1Scraper.cposg" "Abrir cposg na referência"
+```
+
+| Método | O que faz |
+| --- | --- |
+| {py:meth}`cpopg <juscraper.courts.trf1.client.TRF1Scraper.cpopg>` | Consulta processos de 1º grau na consulta pública do PJe. |
+| {py:meth}`cposg <juscraper.courts.trf1.client.TRF1Scraper.cposg>` | Consulta processos de 2º grau na consulta pública do PJe. |
+
+## O site que o juscraper consulta
+
+Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas páginas. A diferença é que o resultado já chega organizado numa tabela, pronto para analisar.
+
+### `cpopg`: Processo de 1ª instância
+
+:::{figure} ../_static/prints/trf1-cpopg.jpg
+:alt: Consulta pública do PJe de 1º grau do TRF1, que o método cpopg preenche por você com cada número de processo
+:width: 100%
+
+Consulta pública do PJe de 1º grau do TRF1, que o método cpopg preenche por você com cada número de processo. Captura de 2026-12-22. [Abrir o site](https://pje1g-consultapublica.trf1.jus.br/consultapublica/ConsultaPublica/)
+:::
+
+### `cposg`: Processo de 2ª instância
+
+:::{figure} ../_static/prints/trf1-cposg.jpg
+:alt: Consulta pública do PJe de 2º grau do TRF1, que o método cposg preenche por você com cada número de processo
+:width: 100%
+
+Consulta pública do PJe de 2º grau do TRF1, que o método cposg preenche por você com cada número de processo. Captura de 2026-12-22. [Abrir o site](https://pje2g-consultapublica.trf1.jus.br/consultapublica/ConsultaPublica/)
+:::
+
+## Para continuar
+
+- [Exemplo completo](../notebooks/trf1.ipynb): código e resultados de verdade, passo a passo.
+- [Referência do TRF1](../reference/trf1.md): todos os métodos e parâmetros.
+- [Filtros](../filtros.md): os filtros que cada busca aceita.
+- [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.md): cuidados antes de analisar os dados.
+
+:::{toctree}
+:hidden:
+
+Exemplo <../notebooks/trf1>
+:::

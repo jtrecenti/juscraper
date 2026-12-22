@@ -1,0 +1,18 @@
+# TJRS: `TJRSScraper`
+
+Referência completa do raspador do TJRS. Para uma visão geral, com exemplos e imagens do site, veja a [página do TJRS](../tribunais/tjrs.md).
+
+```{eval-rst}
+.. autoclass:: juscraper.courts.tjrs.client.TJRSScraper
+   :members:
+   :inherited-members:
+   :show-inheritance:
+```
+
+## Schemas de entrada
+
+Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.tjrs.schemas.InputCJSGTJRS
+```

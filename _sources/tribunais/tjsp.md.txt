@@ -1,0 +1,173 @@
+# TJSP: Tribunal de Justiça de São Paulo
+
+O que o juscraper coleta do TJSP: processo de 1ª instância, processo de 2ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, acórdão pelo nº do processo, PDFs de acórdãos, acórdãos pelos nºs dos processos, PDF de uma sentença e PDFs de sentenças. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+
+```python
+import juscraper as jus
+
+tjsp = jus.scraper("tjsp")
+```
+
+## O que dá para coletar
+
+Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique num método para ver todos os parâmetros dele na referência.
+
+```{mermaid}
+flowchart LR
+  S(["jus.scraper(&quot;tjsp&quot;)"])
+  subgraph G_busca["Buscar"]
+    direction LR
+    M_cjsg["<b>cjsg</b><br/>Jurisprudência (acórdãos)"]
+    M_cjpg["<b>cjpg</b><br/>Sentenças de 1ª instância"]
+  end
+  S --> G_busca
+  G_busca --> O_busca[/"Tabela com os resultados"/]
+  subgraph G_processo["Abrir pelo número"]
+    direction LR
+    M_cpopg["<b>cpopg</b><br/>Processo de 1ª instância"]
+    M_cposg["<b>cposg</b><br/>Processo de 2ª instância"]
+  end
+  S --> G_processo
+  G_processo --> O_processo[/"Tabela com os dados dos processos"/]
+  subgraph G_arquivo["Baixar arquivos"]
+    direction LR
+    M_baixar_acordao["<b>baixar_acordao</b><br/>PDF de um acórdão"]
+    M_baixar_acordao_por_processo["<b>baixar_acordao_por_processo</b><br/>Acórdão pelo nº do processo"]
+    M_baixar_acordaos["<b>baixar_acordaos</b><br/>PDFs de acórdãos"]
+    M_baixar_acordaos_por_processo["<b>baixar_acordaos_por_processo</b><br/>Acórdãos pelos nºs dos processos"]
+    M_baixar_sentenca["<b>baixar_sentenca</b><br/>PDF de uma sentença"]
+    M_baixar_sentencas["<b>baixar_sentencas</b><br/>PDFs de sentenças"]
+  end
+  S --> G_arquivo
+  G_arquivo --> O_arquivo[/"Arquivos (PDF ou HTML) numa pasta"/]
+  click M_cjsg "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cjsg" "Abrir cjsg na referência"
+  click M_cjpg "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cjpg" "Abrir cjpg na referência"
+  click M_cpopg "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cpopg" "Abrir cpopg na referência"
+  click M_cposg "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.cposg" "Abrir cposg na referência"
+  click M_baixar_acordao "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao" "Abrir baixar_acordao na referência"
+  click M_baixar_acordao_por_processo "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo" "Abrir baixar_acordao_por_processo na referência"
+  click M_baixar_acordaos "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos" "Abrir baixar_acordaos na referência"
+  click M_baixar_acordaos_por_processo "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo" "Abrir baixar_acordaos_por_processo na referência"
+  click M_baixar_sentenca "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca" "Abrir baixar_sentenca na referência"
+  click M_baixar_sentencas "../reference/tjsp.html#juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas" "Abrir baixar_sentencas na referência"
+```
+
+| Método | O que faz |
+| --- | --- |
+| {py:meth}`cpopg <juscraper.courts.tjsp.client.TJSPScraper.cpopg>` | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas. |
+| {py:meth}`cposg <juscraper.courts.tjsp.client.TJSPScraper.cposg>` | Consulta processos de segundo grau pelo número CNJ. |
+| {py:meth}`cjsg <juscraper.courts.tjsp.client.TJSPScraper.cjsg>` | Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG). |
+| {py:meth}`cjpg <juscraper.courts.tjsp.client.TJSPScraper.cjpg>` | Pesquisa jurisprudência de primeiro grau do TJSP (CJPG). |
+| {py:meth}`baixar_acordao <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao>` | Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg. |
+| {py:meth}`baixar_acordao_por_processo <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordao_por_processo>` | Baixa o PDF do acórdão de uma linha do cjsg pela movimentação do processo. |
+| {py:meth}`baixar_acordaos <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos>` | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao`. |
+| {py:meth}`baixar_acordaos_por_processo <juscraper.courts.tjsp.client.TJSPScraper.baixar_acordaos_por_processo>` | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao_por_processo`. |
+| {py:meth}`baixar_sentenca <juscraper.courts.tjsp.client.TJSPScraper.baixar_sentenca>` | Baixa o PDF da sentença de uma linha do cjpg. |
+| {py:meth}`baixar_sentencas <juscraper.courts.tjsp.client.TJSPScraper.baixar_sentencas>` | Baixa o PDF da sentença de cada linha do cjpg; ver `baixar_sentenca`. |
+
+## O site que o juscraper consulta
+
+Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas páginas. A diferença é que o resultado já chega organizado numa tabela, pronto para analisar.
+
+### `cpopg`: Processo de 1ª instância
+
+:::{figure} ../_static/prints/tjsp-cpopg.jpg
+:alt: Consulta de processos de 1º grau do TJSP (e-SAJ), que o método cpopg preenche por você com cada número de processo
+:width: 100%
+
+Consulta de processos de 1º grau do TJSP (e-SAJ), que o método cpopg preenche por você com cada número de processo. Captura de 2026-12-22. [Abrir o site](https://esaj.tjsp.jus.br/cpopg/open.do)
+:::
+
+### `cposg`: Processo de 2ª instância
+
+:::{figure} ../_static/prints/tjsp-cposg.jpg
+:alt: Consulta de processos de 2º grau do TJSP (e-SAJ), que o método cposg preenche por você com cada número de processo
+:width: 100%
+
+Consulta de processos de 2º grau do TJSP (e-SAJ), que o método cposg preenche por você com cada número de processo. Captura de 2026-12-22. [Abrir o site](https://esaj.tjsp.jus.br/cposg/open.do)
+:::
+
+### `cjsg`: Jurisprudência (acórdãos)
+
+:::{figure} ../_static/prints/tjsp-cjsg.jpg
+:alt: Resultado da busca de jurisprudência do TJSP (e-SAJ) por "dano moral": a lista de acórdãos que o método cjsg percorre e organiza numa tabela
+:width: 100%
+
+Resultado da busca de jurisprudência do TJSP (e-SAJ) por "dano moral": a lista de acórdãos que o método cjsg percorre e organiza numa tabela. Captura de 2026-12-22. [Abrir o site](https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do)
+:::
+
+### `cjpg`: Sentenças de 1ª instância
+
+:::{figure} ../_static/prints/tjsp-cjpg.jpg
+:alt: Resultado da consulta de julgados de 1º grau do TJSP (e-SAJ) por "dano moral": as sentenças que o método cjpg percorre e organiza numa tabela
+:width: 100%
+
+Resultado da consulta de julgados de 1º grau do TJSP (e-SAJ) por "dano moral": as sentenças que o método cjpg percorre e organiza numa tabela. Captura de 2026-12-22. [Abrir o site](https://esaj.tjsp.jus.br/cjpg/)
+:::
+
+### `baixar_acordao`: PDF de um acórdão
+
+:::{figure} ../_static/prints/tjsp-cjsg.jpg
+:alt: Busca de jurisprudência do TJSP (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordao baixa por você
+:width: 100%
+
+Busca de jurisprudência do TJSP (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordao baixa por você. Captura de 2026-12-22. [Abrir o site](https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do)
+:::
+
+### `baixar_acordao_por_processo`: Acórdão pelo nº do processo
+
+:::{figure} ../_static/prints/tjsp-cposg.jpg
+:alt: Consulta de processos de 2º grau do TJSP (e-SAJ): a partir dela, o método baixar_acordao_por_processo encontra e baixa o PDF do acórdão
+:width: 100%
+
+Consulta de processos de 2º grau do TJSP (e-SAJ): a partir dela, o método baixar_acordao_por_processo encontra e baixa o PDF do acórdão. Captura de 2026-12-22. [Abrir o site](https://esaj.tjsp.jus.br/cposg/open.do)
+:::
+
+### `baixar_acordaos`: PDFs de acórdãos
+
+:::{figure} ../_static/prints/tjsp-cjsg.jpg
+:alt: Busca de jurisprudência do TJSP (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordaos baixa por você
+:width: 100%
+
+Busca de jurisprudência do TJSP (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordaos baixa por você. Captura de 2026-12-22. [Abrir o site](https://esaj.tjsp.jus.br/cjsg/consultaCompleta.do)
+:::
+
+### `baixar_acordaos_por_processo`: Acórdãos pelos nºs dos processos
+
+:::{figure} ../_static/prints/tjsp-cposg.jpg
+:alt: Consulta de processos de 2º grau do TJSP (e-SAJ), de onde o método baixar_acordaos_por_processo baixa os PDFs dos acórdãos de uma lista de processos
+:width: 100%
+
+Consulta de processos de 2º grau do TJSP (e-SAJ), de onde o método baixar_acordaos_por_processo baixa os PDFs dos acórdãos de uma lista de processos. Captura de 2026-12-22. [Abrir o site](https://esaj.tjsp.jus.br/cposg/open.do)
+:::
+
+### `baixar_sentenca`: PDF de uma sentença
+
+:::{figure} ../_static/prints/tjsp-cjpg.jpg
+:alt: Consulta de julgados de 1º grau do TJSP (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentenca baixa por você
+:width: 100%
+
+Consulta de julgados de 1º grau do TJSP (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentenca baixa por você. Captura de 2026-12-22. [Abrir o site](https://esaj.tjsp.jus.br/cjpg/)
+:::
+
+### `baixar_sentencas`: PDFs de sentenças
+
+:::{figure} ../_static/prints/tjsp-cjpg.jpg
+:alt: Consulta de julgados de 1º grau do TJSP (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentencas baixa por você
+:width: 100%
+
+Consulta de julgados de 1º grau do TJSP (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentencas baixa por você. Captura de 2026-12-22. [Abrir o site](https://esaj.tjsp.jus.br/cjpg/)
+:::
+
+## Para continuar
+
+- [Exemplo completo](../notebooks/tjsp.ipynb): código e resultados de verdade, passo a passo.
+- [Referência do TJSP](../reference/tjsp.md): todos os métodos e parâmetros.
+- [Filtros](../filtros.md): os filtros que cada busca aceita.
+- [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.md): cuidados antes de analisar os dados.
+
+:::{toctree}
+:hidden:
+
+Exemplo <../notebooks/tjsp>
+:::

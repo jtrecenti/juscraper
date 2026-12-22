@@ -1,0 +1,72 @@
+# JusBR: Jus.br, o portal nacional de consulta processual do CNJ
+
+O que o juscraper coleta do JusBR: processo de 1ª instância e documentos dos processos. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+
+```python
+import juscraper as jus
+
+jusbr = jus.scraper("jusbr")
+```
+
+## O que dá para coletar
+
+Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique num método para ver todos os parâmetros dele na referência.
+
+```{mermaid}
+flowchart LR
+  S(["jus.scraper(&quot;jusbr&quot;)"])
+  subgraph G_processo["Abrir pelo número"]
+    direction LR
+    M_cpopg["<b>cpopg</b><br/>Processo de 1ª instância"]
+  end
+  S --> G_processo
+  G_processo --> O_processo[/"Tabela com os dados dos processos"/]
+  subgraph G_arquivo["Baixar arquivos"]
+    direction LR
+    M_download_documents["<b>download_documents</b><br/>Documentos dos processos"]
+  end
+  S --> G_arquivo
+  G_arquivo --> O_arquivo[/"Arquivos (PDF ou HTML) numa pasta"/]
+  click M_cpopg "../reference/jusbr.html#juscraper.aggregators.jusbr.client.JusbrScraper.cpopg" "Abrir cpopg na referência"
+  click M_download_documents "../reference/jusbr.html#juscraper.aggregators.jusbr.client.JusbrScraper.download_documents" "Abrir download_documents na referência"
+```
+
+| Método | O que faz |
+| --- | --- |
+| {py:meth}`cpopg <juscraper.aggregators.jusbr.client.JusbrScraper.cpopg>` | Consulta processos pelo número CNJ (ou lista de números CNJ) via API nacional. |
+| {py:meth}`download_documents <juscraper.aggregators.jusbr.client.JusbrScraper.download_documents>` | Baixa e limpa os documentos dos processos de um DataFrame. |
+
+## O site que o juscraper consulta
+
+Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas páginas. A diferença é que o resultado já chega organizado numa tabela, pronto para analisar.
+
+### `cpopg`: Processo de 1ª instância
+
+:::{figure} ../_static/prints/jusbr-cpopg.jpg
+:alt: Tela de entrada do Jus.br, do CNJ, que pede CPF e senha ou gov.br: com a sua conta, o método cpopg consulta processos de todo o país por você
+:width: 100%
+
+Tela de entrada do Jus.br, do CNJ, que pede CPF e senha ou gov.br: com a sua conta, o método cpopg consulta processos de todo o país por você. Captura de 2026-12-22. [Abrir o site](https://www.jus.br/)
+:::
+
+### `download_documents`: Documentos dos processos
+
+:::{figure} ../_static/prints/jusbr-cpopg.jpg
+:alt: Tela de entrada do Jus.br, do CNJ: com a sua conta, o método download_documents baixa os documentos dos processos consultados
+:width: 100%
+
+Tela de entrada do Jus.br, do CNJ: com a sua conta, o método download_documents baixa os documentos dos processos consultados. Captura de 2026-12-22. [Abrir o site](https://www.jus.br/)
+:::
+
+## Para continuar
+
+- [Exemplo completo](../notebooks/jusbr.ipynb): código e resultados de verdade, passo a passo.
+- [Referência do JusBR](../reference/jusbr.md): todos os métodos e parâmetros.
+- [Filtros](../filtros.md): os filtros que cada busca aceita.
+- [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.md): cuidados antes de analisar os dados.
+
+:::{toctree}
+:hidden:
+
+Exemplo <../notebooks/jusbr>
+:::

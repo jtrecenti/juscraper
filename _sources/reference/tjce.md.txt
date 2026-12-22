@@ -1,0 +1,29 @@
+# TJCE: `TJCEScraper`
+
+Referência completa do raspador do TJCE. Para uma visão geral, com exemplos e imagens do site, veja a [página do TJCE](../tribunais/tjce.md).
+
+```{eval-rst}
+.. autoclass:: juscraper.courts.tjce.client.TJCEScraper
+   :members:
+   :inherited-members:
+   :show-inheritance:
+```
+
+## Schemas de entrada
+
+Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts._esaj.schemas.InputCJSGEsajPuro
+   :no-index:
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts._esaj.schemas.InputCPOPGEsaj
+   :no-index:
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts._esaj.schemas.InputBaixarAcordaosEsaj
+   :no-index:
+```

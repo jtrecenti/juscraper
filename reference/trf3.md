@@ -1,0 +1,447 @@
+# TRF3: `TRF3Scraper`
+
+Referência completa do raspador do TRF3. Para uma visão geral, com exemplos e imagens do site, veja a [página do TRF3](../tribunais/trf3.md).
+
+### *class* juscraper.courts.trf3.client.TRF3Scraper
+
+Base: `PJeAPIScraper`
+
+Raspador do TRF3: consulta pública do PJe (1º e 2º grau) e jurisprudência.
+
+`cpopg` e `cposg` exigem o extra `juscraper[tls]`: o Akamai só
+responde a TLS de navegador. Em 15/11/2026, a API do 1º grau respondia 403
+a qualquer cliente, e o `cpopg` saía `bloqueio_anti_bot`.
+
+Perfis HTTP ajustáveis com `politica=`: `"api"` (busca e detalhe,
+timeout de leitura de 20 s, 4 tentativas), `"documento"` (PDF das
+peças, timeout de leitura de 60 s, 3 tentativas) e `"cjsg"` (busca de
+jurisprudência, timeout de leitura de 60 s, 4 tentativas).
+
+#### BASE_URL *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'https://pje1g-consultapublica.trf3.jus.br'*
+
+o `cpopg` consulta [`APLICACAO_1G`](#juscraper.courts.trf3.client.TRF3Scraper.APLICACAO_1G).
+
+* **Type:**
+  Raiz da aplicação de 1º grau, só informativa
+
+#### BASE_URL_2G *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'https://pje2g-consultapublica.trf3.jus.br'*
+
+o `cposg` consulta [`APLICACAO_2G`](#juscraper.courts.trf3.client.TRF3Scraper.APLICACAO_2G).
+
+* **Type:**
+  Raiz da aplicação de 2º grau, só informativa
+
+#### TRIBUNAL_NAME *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'TRF3'*
+
+logger `juscraper.<sigla>`, barra de progresso e mensagens.
+
+* **Type:**
+  Sigla do tribunal
+
+#### APLICACAO_1G *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[AplicacaoPJe]* *= AplicacaoPJe(tribunal='TRF3', api_url='https://pje1g-consultapublica.trf3.jus.br', origem_url='https://pje1g-consultapublica.trf3.jus.br', tls_navegador=True)*
+
+Instalação consultada pelo `cpopg`.
+
+#### APLICACAO_2G *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[AplicacaoPJe]* *= AplicacaoPJe(tribunal='TRF3', api_url='https://pje2g-consultapublica.trf3.jus.br', origem_url='https://pje2g-consultapublica.trf3.jus.br', tls_navegador=True)*
+
+Instalação consultada pelo `cposg`.
+
+#### INPUT_CPOPG
+
+apelido de [`InputCpopgTRF3`](#juscraper.courts.trf3.schemas.InputCpopgTRF3)
+
+#### INPUT_CPOSG
+
+apelido de [`InputCposgTRF3`](#juscraper.courts.trf3.schemas.InputCposgTRF3)
+
+#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
+
+Pesquisa jurisprudência no portal do TRF3 (`web.trf3.jus.br/jurisprudencia`).
+
+A lista resumida já traz ementa e inteiro teor; a busca custa três
+requisições e mais uma por página. Instale o extra `juscraper[tls]`:
+sem o TLS de navegador, o Akamai do portal costuma deixar a busca sem
+resposta até o timeout.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Texto da pesquisa livre, com os operadores do
+    portal (operador padrão `e`). Pode ficar vazio quando outro
+    critério for informado.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa
+    todas. Páginas além do total são ignoradas sem requisição.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputcjsgtrf3) de
+    `InputCJSGTRF3`. Nas monocráticas, `data_julgamento_*`
+    é a data da decisão.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando todos os erros são filtros desconhecidos.
+  * **ValidationError** – Para os demais erros de validação do schema,
+        inclusive datas de julgamento e de publicação juntas, filtro
+        que a base não tem e busca sem nenhum critério.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `orgao_julgador` ou `sistema_interamericano` que
+        casa com mais de uma opção, ou `paginas=None` sem o total de
+        resultados legível.
+  * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Nome de caso em `sistema_interamericano` e a aba
+        sem o dropdown dos casos.
+  * [**BotChallengeBlockedError**](excecoes.md#juscraper.core.exceptions.BotChallengeBlockedError) – O Akamai bloqueou o IP (HTTP 403).
+  * [**requests.Timeout**](https://requests.readthedocs.io/en/latest/api/#requests.Timeout) – O portal não respondeu depois das tentativas.
+  * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – O portal devolveu a sessão expirada, outra
+        página no lugar da lista ou uma página repetida.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de alguma página baixada; traz as
+        páginas já lidas.
+* **Retorna:**
+  Uma linha por documento, com `processo`, `classe`,
+  : `orgao_julgador` (vazio nas monocráticas), `relator`, `relator_acordao`,
+    `data_julgamento`, `data_publicacao`, `meio_publicacao`,
+    `ementa` (nas monocráticas, o texto da decisão), `base`,
+    `url_inteiro_teor` (vazio nas monocráticas) e
+    `inteiro_teor`. Parte dos acórdãos antigos das Turmas
+    Recursais vem sem ementa, que o portal manda vazia. Busca sem
+    resultados devolve DataFrame vazio.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> trf3 = jus.scraper("trf3")
+>>> df = trf3.cjsg(
+...     "medicamento", base="turmas_recursais", paginas=range(1, 3),
+...     data_julgamento_inicio="2026-01-01", data_julgamento_fim="2026-06-30",
+... )
+```
+
+#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
+
+Baixa as páginas da lista resumida da busca de jurisprudência do TRF3.
+
+Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.trf3.client.TRF3Scraper.cjsg).
+
+* **Retorna:**
+  HTML de cada página baixada, na ordem pedida; com `retomada`, a
+  : pasta, que [`cjsg_parse()`](#juscraper.courts.trf3.client.TRF3Scraper.cjsg_parse) lê.
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
+  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
+* **Tipo de retorno:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### cjsg_parse(resultados_brutos)
+
+Converte as páginas de [`cjsg_download()`](#juscraper.courts.trf3.client.TRF3Scraper.cjsg_download) em DataFrame.
+
+* **Parâmetros:**
+  **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*  *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista devolvida por [`cjsg_download()`](#juscraper.courts.trf3.client.TRF3Scraper.cjsg_download), ou a
+  pasta de `retomada`, cujas tabelas são juntadas.
+* **Retorna:**
+  Uma linha por documento; colunas descritas em [`cjsg()`](#juscraper.courts.trf3.client.TRF3Scraper.cjsg).
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+#### \_\_init_\_(verbose=0, download_path=None, sleep_time=1.0, \*\*kwargs)
+
+Cria o raspador; `kwargs` seguem para `HTTPScraper` (`politica=`, por exemplo).
+
+* **Parâmetros:**
+  * **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int))
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float))
+  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
+* **Tipo de retorno:**
+  None
+
+#### cpopg(id_cnj, `*`, download_pecas=False, diretorio=None, \*\*kwargs)
+
+Consulta processos de 1º grau na consulta pública do PJe.
+
+* **Parâmetros:**
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – CNJ único ou lista, com ou sem máscara.
+  * **download_pecas** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Baixa o PDF de cada documento do processo, logo
+    depois dos dados; o PDF que já está em `diretorio` não é
+    pedido de novo.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Onde gravar as peças, em `<diretorio>/<cnj>/<id>.pdf`;
+    omitido, usa `download_path` do construtor.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros de `InputCpopgTRF1`
+    ([TRF1](../filtros.md#inputcpopgtrf1)) e de
+    `InputCpopgTRF3` ([TRF3](../filtros.md#inputcpopgtrf3)).
+* **Retorna:**
+  Uma linha por CNJ, com `id_cnj`, `processo`, `classe`,
+  : `assunto`, `data_distribuicao` (`DD/MM/AAAA`),
+    `orgao_julgador`, `orgao_julgador_colegiado`,
+    `jurisdicao`, `endereco_orgao`, `polo_ativo`,
+    `polo_passivo`, `outros_interessados`, `movimentacoes`,
+    `documentos` e `motivo_falha`; com `download_pecas=True`,
+    também `pecas` (caminhos gravados) e `pecas_falhas`
+    (`{"id", "motivo_falha"}` das que faltam).
+    `motivo_falha` é `None` quando a consulta respondeu, mesmo
+    para o CNJ ausente ou em segredo de justiça (linha só com
+    `id_cnj`). As falhas saem num `UserWarning` ao fim. O bloqueio
+    anti-bot e o erro ao gravar uma peça encerram o lote, sem novos
+    pedidos.
+* **Levanta:**
+  [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – A instalação exige TLS de navegador e o extra
+      `juscraper[tls]` não está instalado.
+* **Avisos:**
+  **\`\`UserWarning\`\`** – `diretorio` sem `download_pecas=True`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> trf = jus.scraper("trf1")  # ou "trf3"
+>>> df = trf.cpopg("0000000-00.0000.0.00.0000")
+```
+
+#### cpopg_download(id_cnj, \*\*kwargs)
+
+Baixa os envelopes JSON de 1º grau de cada CNJ, sem parsear.
+
+Aceita os argumentos de [`cpopg()`](#juscraper.courts.trf3.client.TRF3Scraper.cpopg), menos `download_pecas` e
+`diretorio`, que levantam `TypeError`.
+
+* **Retorna:**
+  Lista alinhada à entrada, com um dicionário por processo (chaves
+  : `busca`, `dados` e uma por recurso paginado) ou `None`
+    para o CNJ ausente ou cuja consulta falhou; com `retomada`,
+    a pasta.
+* **Parâmetros:**
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
+  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
+* **Tipo de retorno:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [*Any*](https://docs.python.org/3/library/typing.html#typing.Any)] | None] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### cpopg_parse(brutos, id_cnj_list=None)
+
+Transforma a saída de [`cpopg_download()`](#juscraper.courts.trf3.client.TRF3Scraper.cpopg_download) num DataFrame, uma linha por CNJ.
+
+* **Parâmetros:**
+  * **brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]*  *|* *None* *]*  *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista devolvida por [`cpopg_download()`](#juscraper.courts.trf3.client.TRF3Scraper.cpopg_download) ou a pasta de
+    `retomada`.
+  * **id_cnj_list** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*  *|* *None*) – CNJs na mesma ordem de `brutos`; dispensado com a pasta.
+* **Retorna:**
+  As colunas de [`cpopg()`](#juscraper.courts.trf3.client.TRF3Scraper.cpopg); `motivo_falha` só com a pasta, porque
+  : um `None` da lista pode ser processo ausente ou consulta que falhou.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Item que não é dicionário nem `None`, ou lista sem `id_cnj_list`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `brutos` e `id_cnj_list` de tamanhos diferentes.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+#### cposg(id_cnj, `*`, download_pecas=False, diretorio=None, \*\*kwargs)
+
+Consulta processos de 2º grau na consulta pública do PJe.
+
+O CNJ do recurso costuma ser o do processo de origem. Se a busca
+devolver mais de um processo com o número, só o primeiro é consultado,
+com aviso no logger `juscraper.<sigla>`.
+
+* **Parâmetros:**
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – CNJ único ou lista, com ou sem máscara.
+  * **download_pecas** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Como em [`cpopg()`](#juscraper.courts.trf3.client.TRF3Scraper.cpopg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Como em [`cpopg()`](#juscraper.courts.trf3.client.TRF3Scraper.cpopg).
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros de `InputCposgTRF1`
+    ([TRF1](../filtros.md#inputcposgtrf1)) e de
+    `InputCposgTRF3` ([TRF3](../filtros.md#inputcposgtrf3)).
+* **Retorna:**
+  As colunas de [`cpopg()`](#juscraper.courts.trf3.client.TRF3Scraper.cpopg), com a turma em
+  : `orgao_julgador_colegiado` e o gabinete do relator em
+    `orgao_julgador`. O CNJ sem recurso no 2º grau sai
+    como linha só com `id_cnj`, com `motivo_falha` `None`.
+* **Levanta:**
+  [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – A instalação exige TLS de navegador e o extra
+      `juscraper[tls]` não está instalado.
+* **Avisos:**
+  **\`\`UserWarning\`\`** – `diretorio` sem `download_pecas=True`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> trf = jus.scraper("trf1")  # ou "trf3"
+>>> df = trf.cposg("0000000-00.0000.0.00.0000")
+```
+
+#### cposg_download(id_cnj, \*\*kwargs)
+
+Baixa os envelopes JSON de 2º grau de cada CNJ, sem parsear.
+
+Como [`cpopg_download()`](#juscraper.courts.trf3.client.TRF3Scraper.cpopg_download), com os argumentos de [`cposg()`](#juscraper.courts.trf3.client.TRF3Scraper.cposg).
+
+* **Retorna:**
+  Lista alinhada à entrada, com o dicionário de envelopes JSON de
+  : cada processo ou `None`; com `retomada`, a pasta.
+* **Parâmetros:**
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
+  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
+* **Tipo de retorno:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [*Any*](https://docs.python.org/3/library/typing.html#typing.Any)] | None] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### cposg_parse(brutos, id_cnj_list=None)
+
+Transforma a saída de [`cposg_download()`](#juscraper.courts.trf3.client.TRF3Scraper.cposg_download) num DataFrame, como [`cpopg_parse()`](#juscraper.courts.trf3.client.TRF3Scraper.cpopg_parse).
+
+* **Parâmetros:**
+  * **brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*dict*](https://docs.python.org/3/builtins/stdtypes.html#dict) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]*  *|* *None* *]*  *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista devolvida por [`cposg_download()`](#juscraper.courts.trf3.client.TRF3Scraper.cposg_download) ou a pasta de
+    `retomada`.
+  * **id_cnj_list** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*  *|* *None*) – CNJs na mesma ordem de `brutos`; dispensado com a pasta.
+* **Retorna:**
+  As colunas de [`cposg()`](#juscraper.courts.trf3.client.TRF3Scraper.cposg); `motivo_falha` só com a pasta.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjrs = jus.scraper("tjrs")
+>>> tjrs.set_download_path("dados/tjrs")
+```
+
+#### set_verbose(verbose)
+
+Define o nível de detalhe das mensagens do raspador.
+
+* **Parâmetros:**
+  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjrs = jus.scraper("tjrs")
+>>> tjrs.set_verbose(1)
+```
+
+## Schemas de entrada
+
+Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+### *pydantic model* juscraper.courts.trf3.schemas.InputCpopgTRF3
+
+Base: `CnjInputPJe`
+
+Filtros de `TRF3Scraper.cpopg()`.
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.trf3.schemas.InputCposgTRF3
+
+Base: `CnjInputPJe`
+
+Filtros de `TRF3Scraper.cposg()`.
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3
+
+Base: `SearchBase`, `UmaDataSoMixin`, `RetomadaMixin`
+
+Filtros de `TRF3Scraper.cjsg()`.
+
+#### BACKEND_DATE_FORMAT *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= '%d/%m/%Y'*
+
+#### *field* base *: BaseCJSGTRF3* *= 'acordaos'*
+
+`acordaos` (acórdãos do TRF3), `turmas_recursais` (acórdãos das Turmas Recursais dos JEFs), `monocraticas` (decisões monocráticas do TRF3) ou `monocraticas_turmas_recursais` (decisões monocráticas das Turmas Recursais).
+
+#### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Com ou sem máscara.
+
+#### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Nome do relator ou do relator para o acórdão, como no formulário (`NERY JUNIOR`); o portal casa nomes parciais.
+
+#### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Classe como no formulário, com a sigla (`AI - AGRAVO DE INSTRUMENTO`).
+
+#### *field* orgao_julgador *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Rótulo da opção (`3ª Turma`) ou nome indexado (`TERCEIRA TURMA`), sem diferença de acento, caixa e espaços; o valor da coluna `orgao_julgador` do resultado também serve. A busca manda o rótulo e o nome indexado, como o navegador, e traz os documentos gravados com qualquer dos dois. Rótulo de mais de uma opção (`5ª Turma` nos acórdãos) levanta `ValueError`; texto que não casa com nenhuma opção vai como está. Não existe nas bases de monocráticas.
+
+#### *field* ementa *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Texto pesquisado só na ementa. Não existe nas bases de monocráticas.
+
+#### *field* indexacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Texto pesquisado na indexação (“Objeto do Processo” nas Turmas Recursais). Não existe nas bases de monocráticas.
+
+#### *field* numero_classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 1708075`, nos acórdãos antigos). Só na base `acordaos`.
+
+#### *field* sistema_interamericano *: Annotated[InteiroPositivo | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None), BeforeValidator(\_id_numerico_como_int, json_schema_input_type=InteiroPositivo | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)), AfterValidator(\_caso_com_letra_ou_numero), Field(description='Caso da Corte IDH no campo "Sistema Interamericano": o ID da opção (texto só de dígitos também vale) ou um trecho do nome (\`\`Gomes Lund\`\`), que tem de casar com uma só opção, senão \`\`ValueError\`\` com as opções. Nome sem letra nem dígito levanta \`\`ValidationError\`\` antes de qualquer pedido. Só na base \`\`acordaos\`\`.')]* *= None*
+
+Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
+
+* **Constraints:**
+  - **func** = <function \_caso_com_letra_ou_numero at 0x7f7835bee700>
+  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f7836302200>, json_schema_input_type=PydanticUndefined)], str, NoneType]
+
+#### *field* legislacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Texto pesquisado nas referências legislativas (`LEI-8080`, `LEI PELÉ FED LEI 9615 1998`). Só na base `acordaos`.
+
+#### *field* tamanho_pagina *: Literal[10, 30, 50]* *= 10*
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None

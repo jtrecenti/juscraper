@@ -1,0 +1,97 @@
+# Referência da API
+
+Esta parte lista tudo o que o juscraper oferece, método por método, com cada parâmetro, o que ele devolve e os erros possíveis. Ela é gerada a partir do próprio código, então está sempre de acordo com a versão publicada.
+
+Se você está começando, prefira a [página de cada tribunal](../tribunais.md), que explica com exemplos e imagens.
+
+## Função principal
+
+```{eval-rst}
+.. autofunction:: juscraper.scraper
+```
+
+## Raspadores de tribunais
+
+- [STF](stf.md): `STFScraper`
+- [TSE](tse.md): `TSEScraper`
+- [STM](stm.md): `STMScraper`
+- [TJAC](tjac.md): `TJACScraper`
+- [TJAL](tjal.md): `TJALScraper`
+- [TJAM](tjam.md): `TJAMScraper`
+- [TJBA](tjba.md): `TJBAScraper`
+- [TJCE](tjce.md): `TJCEScraper`
+- [TJDFT](tjdft.md): `TJDFTScraper`
+- [TJES](tjes.md): `TJESScraper`
+- [TJMG](tjmg.md): `TJMGScraper`
+- [TJMS](tjms.md): `TJMSScraper`
+- [TJMT](tjmt.md): `TJMTScraper`
+- [TJPA](tjpa.md): `TJPAScraper`
+- [TJPB](tjpb.md): `TJPBScraper`
+- [TJPE](tjpe.md): `TJPEScraper`
+- [TJPI](tjpi.md): `TJPIScraper`
+- [TJPR](tjpr.md): `TJPRScraper`
+- [TJRJ](tjrj.md): `TJRJScraper`
+- [TJRN](tjrn.md): `TJRNScraper`
+- [TJRO](tjro.md): `TJROScraper`
+- [TJRR](tjrr.md): `TJRRScraper`
+- [TJRS](tjrs.md): `TJRSScraper`
+- [TJSC](tjsc.md): `TJSCScraper`
+- [TJSP](tjsp.md): `TJSPScraper`
+- [TJTO](tjto.md): `TJTOScraper`
+- [TRF1](trf1.md): `TRF1Scraper`
+- [TRF3](trf3.md): `TRF3Scraper`
+- [TRF5](trf5.md): `TRF5Scraper`
+- [TRF6](trf6.md): `TRF6Scraper`
+
+## Raspadores de agregadores
+
+- [ComunicaCNJ](comunica_cnj.md): `ComunicaCNJScraper`
+- [Datajud](datajud.md): `DatajudScraper`
+- [Falcao](falcao.md): `FalcaoScraper`
+- [JusBR](jusbr.md): `JusbrScraper`
+- [PDPJ](pdpj.md): `PdpjScraper`
+
+## Erros
+
+- [Exceções](excecoes.md): os erros que o juscraper levanta e quando.
+
+:::{toctree}
+:hidden:
+
+stf
+tse
+stm
+tjac
+tjal
+tjam
+tjba
+tjce
+tjdft
+tjes
+tjmg
+tjms
+tjmt
+tjpa
+tjpb
+tjpe
+tjpi
+tjpr
+tjrj
+tjrn
+tjro
+tjrr
+tjrs
+tjsc
+tjsp
+tjto
+trf1
+trf3
+trf5
+trf6
+comunica_cnj
+datajud
+falcao
+jusbr
+pdpj
+excecoes
+:::

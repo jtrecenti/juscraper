@@ -1,0 +1,136 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "9044c461",
+   "source": [
+    "# TJCE: Tribunal de Justiça do Ceará\n",
+    "\n",
+    "Raspador da consulta de jurisprudência de segundo grau (`cjsg`) do Tribunal de Justiça do Ceará, que usa o sistema eSAJ. Este notebook mostra a busca, as colunas, uma ementa (o resumo da decisão), os filtros e o download separado da leitura.\n",
+    "\n",
+    "Na tabela abaixo, *Yes* quer dizer que o método está disponível, e *No*, que não está.\n",
+    "\n",
+    "| Feature | Available |\n",
+    "|---------|-----------|\n",
+    "| cjsg    | Yes       |\n",
+    "| baixar_acordao / baixar_acordaos | Yes |\n",
+    "| cpopg   | Yes       |\n",
+    "| cposg   | No        |"
+   ],
+   "metadata": {}
+  },
+  {
+   "cell_type": "markdown",
+   "id": "3e1c204e",
+   "source": [
+    "## Busca básica"
+   ],
+   "metadata": {}
+  },
+  {
+   "cell_type": "code",
+   "id": "d6a52e90",
+   "source": "import juscraper as jus\n\ntjce = jus.scraper('tjce')",
+   "metadata": {},
+   "execution_count": null,
+   "outputs": []
+  },
+  {
+   "cell_type": "code",
+   "id": "5fbb3b90",
+   "source": "df = tjce.cjsg('dano moral', paginas=1)\nprint(df.shape)\ndf.head(3)",
+   "metadata": {},
+   "execution_count": null,
+   "outputs": []
+  },
+  {
+   "cell_type": "markdown",
+   "id": "1a066b71",
+   "source": [
+    "## Colunas disponíveis"
+   ],
+   "metadata": {}
+  },
+  {
+   "cell_type": "code",
+   "id": "e131c793",
+   "source": "df.columns.tolist()",
+   "metadata": {},
+   "execution_count": null,
+   "outputs": []
+  },
+  {
+   "cell_type": "markdown",
+   "id": "2b6752ee",
+   "source": [
+    "## Ver uma ementa"
+   ],
+   "metadata": {}
+  },
+  {
+   "cell_type": "code",
+   "id": "a0279e18",
+   "source": "print(df['ementa'].iloc[0][:300])",
+   "metadata": {},
+   "execution_count": null,
+   "outputs": []
+  },
+  {
+   "cell_type": "markdown",
+   "id": "1865cd0d",
+   "source": [
+    "## Filtros\n",
+    "\n",
+    "É possível filtrar por data de julgamento, data de publicação, tipo de decisão e outros campos."
+   ],
+   "metadata": {}
+  },
+  {
+   "cell_type": "code",
+   "id": "4ffb494c",
+   "source": "df_filtered = tjce.cjsg(\n    'direito',\n    data_julgamento_inicio='01/01/2024',\n    data_julgamento_fim='30/06/2024',\n    paginas=1,\n)\nprint(df_filtered.shape)\ndf_filtered.head(3)",
+   "metadata": {},
+   "execution_count": null,
+   "outputs": []
+  },
+  {
+   "cell_type": "markdown",
+   "id": "104260bb",
+   "source": [
+    "## Baixar e ler em etapas separadas\n",
+    "\n",
+    "Também é possível baixar os arquivos HTML brutos (as páginas do jeito que o site entrega) e lê-los numa etapa separada."
+   ],
+   "metadata": {}
+  },
+  {
+   "cell_type": "code",
+   "id": "977eae94",
+   "source": "import tempfile, os\n\ntmp = tempfile.mkdtemp()\npasta = tjce.cjsg_download('direito', paginas=1, diretorio=tmp)\nprint('Downloaded to:', pasta)\nprint('Files:', os.listdir(pasta))",
+   "metadata": {},
+   "execution_count": null,
+   "outputs": []
+  },
+  {
+   "cell_type": "code",
+   "id": "a0e70a2e",
+   "source": "df_parsed = tjce.cjsg_parse(pasta)\nprint(df_parsed.shape)\ndf_parsed.head(3)",
+   "metadata": {},
+   "execution_count": null,
+   "outputs": []
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "name": "python",
+   "version": "3.12.0"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

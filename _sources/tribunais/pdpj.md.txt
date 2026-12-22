@@ -1,0 +1,154 @@
+# PDPJ: PDPJ, a Plataforma Digital do Poder Judiciário (base nacional de processos)
+
+O que o juscraper coleta do PDPJ: processo de 1ª instância, quantos processos, lista de documentos, documentos dos processos, o processo existe?, movimentações, partes e processos por filtros. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+
+```python
+import juscraper as jus
+
+pdpj = jus.scraper("pdpj")
+```
+
+## O que dá para coletar
+
+Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique num método para ver todos os parâmetros dele na referência.
+
+```{mermaid}
+flowchart LR
+  S(["jus.scraper(&quot;pdpj&quot;)"])
+  subgraph G_busca["Buscar"]
+    direction LR
+    M_pesquisa["<b>pesquisa</b><br/>Processos por filtros"]
+  end
+  S --> G_busca
+  G_busca --> O_busca[/"Tabela com os resultados"/]
+  subgraph G_processo["Abrir pelo número"]
+    direction LR
+    M_cpopg["<b>cpopg</b><br/>Processo de 1ª instância"]
+    M_documentos["<b>documentos</b><br/>Lista de documentos"]
+    M_existe["<b>existe</b><br/>O processo existe?"]
+    M_movimentos["<b>movimentos</b><br/>Movimentações"]
+    M_partes["<b>partes</b><br/>Partes"]
+  end
+  S --> G_processo
+  G_processo --> O_processo[/"Tabela com os dados dos processos"/]
+  subgraph G_contagem["Contar resultados"]
+    direction LR
+    M_contar["<b>contar</b><br/>Quantos processos"]
+  end
+  S --> G_contagem
+  G_contagem --> O_contagem[/"Um número"/]
+  subgraph G_arquivo["Baixar arquivos"]
+    direction LR
+    M_download_documents["<b>download_documents</b><br/>Documentos dos processos"]
+  end
+  S --> G_arquivo
+  G_arquivo --> O_arquivo[/"Arquivos (PDF ou HTML) numa pasta"/]
+  click M_pesquisa "../reference/pdpj.html#juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa" "Abrir pesquisa na referência"
+  click M_cpopg "../reference/pdpj.html#juscraper.aggregators.pdpj.client.PdpjScraper.cpopg" "Abrir cpopg na referência"
+  click M_documentos "../reference/pdpj.html#juscraper.aggregators.pdpj.client.PdpjScraper.documentos" "Abrir documentos na referência"
+  click M_existe "../reference/pdpj.html#juscraper.aggregators.pdpj.client.PdpjScraper.existe" "Abrir existe na referência"
+  click M_movimentos "../reference/pdpj.html#juscraper.aggregators.pdpj.client.PdpjScraper.movimentos" "Abrir movimentos na referência"
+  click M_partes "../reference/pdpj.html#juscraper.aggregators.pdpj.client.PdpjScraper.partes" "Abrir partes na referência"
+  click M_contar "../reference/pdpj.html#juscraper.aggregators.pdpj.client.PdpjScraper.contar" "Abrir contar na referência"
+  click M_download_documents "../reference/pdpj.html#juscraper.aggregators.pdpj.client.PdpjScraper.download_documents" "Abrir download_documents na referência"
+```
+
+| Método | O que faz |
+| --- | --- |
+| {py:meth}`cpopg <juscraper.aggregators.pdpj.client.PdpjScraper.cpopg>` | Recupera os detalhes de processo(s) via API `/processos/{n}`. |
+| {py:meth}`contar <juscraper.aggregators.pdpj.client.PdpjScraper.contar>` | Total de processos que casam com os filtros (`/processos:contar`). |
+| {py:meth}`documentos <juscraper.aggregators.pdpj.client.PdpjScraper.documentos>` | Lista documentos do(s) processo(s) (sem baixar conteúdo). |
+| {py:meth}`download_documents <juscraper.aggregators.pdpj.client.PdpjScraper.download_documents>` | Baixa textos e/ou binários dos documentos listados. |
+| {py:meth}`existe <juscraper.aggregators.pdpj.client.PdpjScraper.existe>` | Checa presenca de processo(s) no Data Lake. |
+| {py:meth}`movimentos <juscraper.aggregators.pdpj.client.PdpjScraper.movimentos>` | Lista movimentos do(s) processo(s). |
+| {py:meth}`partes <juscraper.aggregators.pdpj.client.PdpjScraper.partes>` | Lista partes do(s) processo(s). |
+| {py:meth}`pesquisa <juscraper.aggregators.pdpj.client.PdpjScraper.pesquisa>` | Busca profunda em `GET /api/v1/processos` (com paginação). |
+
+## O site que o juscraper consulta
+
+Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas páginas. A diferença é que o resultado já chega organizado numa tabela, pronto para analisar.
+
+### `cpopg`: Processo de 1ª instância
+
+:::{figure} ../_static/prints/pdpj-cpopg.jpg
+:alt: Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método cpopg consulta os dados de cada processo na plataforma
+:width: 100%
+
+Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método cpopg consulta os dados de cada processo na plataforma. Captura de 2026-12-22. [Abrir o site](https://www.cnj.jus.br/tecnologia-da-informacao-e-comunicacao/plataforma-digital-do-poder-judiciario-brasileiro-pdpj-br/)
+:::
+
+### `contar`: Quantos processos
+
+:::{figure} ../_static/prints/pdpj-cpopg.jpg
+:alt: Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método contar conta os processos que atendem a uma pesquisa
+:width: 100%
+
+Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método contar conta os processos que atendem a uma pesquisa. Captura de 2026-12-22. [Abrir o site](https://www.cnj.jus.br/tecnologia-da-informacao-e-comunicacao/plataforma-digital-do-poder-judiciario-brasileiro-pdpj-br/)
+:::
+
+### `documentos`: Lista de documentos
+
+:::{figure} ../_static/prints/pdpj-cpopg.jpg
+:alt: Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método documentos lista os documentos de cada processo
+:width: 100%
+
+Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método documentos lista os documentos de cada processo. Captura de 2026-12-22. [Abrir o site](https://www.cnj.jus.br/tecnologia-da-informacao-e-comunicacao/plataforma-digital-do-poder-judiciario-brasileiro-pdpj-br/)
+:::
+
+### `download_documents`: Documentos dos processos
+
+:::{figure} ../_static/prints/pdpj-cpopg.jpg
+:alt: Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método download_documents baixa os documentos de cada processo
+:width: 100%
+
+Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método download_documents baixa os documentos de cada processo. Captura de 2026-12-22. [Abrir o site](https://www.cnj.jus.br/tecnologia-da-informacao-e-comunicacao/plataforma-digital-do-poder-judiciario-brasileiro-pdpj-br/)
+:::
+
+### `existe`: O processo existe?
+
+:::{figure} ../_static/prints/pdpj-cpopg.jpg
+:alt: Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método existe confere se cada processo existe na plataforma
+:width: 100%
+
+Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método existe confere se cada processo existe na plataforma. Captura de 2026-12-22. [Abrir o site](https://www.cnj.jus.br/tecnologia-da-informacao-e-comunicacao/plataforma-digital-do-poder-judiciario-brasileiro-pdpj-br/)
+:::
+
+### `movimentos`: Movimentações
+
+:::{figure} ../_static/prints/pdpj-cpopg.jpg
+:alt: Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método movimentos traz as movimentações de cada processo
+:width: 100%
+
+Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método movimentos traz as movimentações de cada processo. Captura de 2026-12-22. [Abrir o site](https://www.cnj.jus.br/tecnologia-da-informacao-e-comunicacao/plataforma-digital-do-poder-judiciario-brasileiro-pdpj-br/)
+:::
+
+### `partes`: Partes
+
+:::{figure} ../_static/prints/pdpj-cpopg.jpg
+:alt: Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método partes traz as partes de cada processo
+:width: 100%
+
+Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método partes traz as partes de cada processo. Captura de 2026-12-22. [Abrir o site](https://www.cnj.jus.br/tecnologia-da-informacao-e-comunicacao/plataforma-digital-do-poder-judiciario-brasileiro-pdpj-br/)
+:::
+
+### `pesquisa`: Processos por filtros
+
+:::{figure} ../_static/prints/pdpj-cpopg.jpg
+:alt: Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método pesquisa pesquisa processos na plataforma
+:width: 100%
+
+Página do CNJ sobre a Plataforma Digital do Poder Judiciário (PDPJ-Br): com o seu login, o método pesquisa pesquisa processos na plataforma. Captura de 2026-12-22. [Abrir o site](https://www.cnj.jus.br/tecnologia-da-informacao-e-comunicacao/plataforma-digital-do-poder-judiciario-brasileiro-pdpj-br/)
+:::
+
+## Para continuar
+
+- [Exemplo completo](../notebooks/pdpj.ipynb): código e resultados de verdade, passo a passo.
+- [Referência do PDPJ](../reference/pdpj.md): todos os métodos e parâmetros.
+- [Filtros](../filtros.md): os filtros que cada busca aceita.
+- [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.md): cuidados antes de analisar os dados.
+
+:::{toctree}
+:hidden:
+
+Exemplo <../notebooks/pdpj>
+:::

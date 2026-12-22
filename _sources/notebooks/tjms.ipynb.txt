@@ -1,0 +1,801 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "# TJMS: Tribunal de Justiça de Mato Grosso do Sul\n",
+    "\n",
+    "Raspador das buscas de jurisprudência do Tribunal de Justiça de Mato Grosso do Sul, de segundo grau (`cjsg`) e de primeiro grau (`cjpg`), e dos PDFs das decisões que elas devolvem. O tribunal usa o sistema eSAJ. Este notebook mostra as duas buscas, os filtros, o download separado da leitura e o download dos PDFs das sentenças.\n",
+    "\n",
+    "| Funcionalidade | Disponível |\n",
+    "|----------------|------------|\n",
+    "| cjsg           | Sim        |\n",
+    "| cjpg           | Sim        |\n",
+    "| baixar_acordao / baixar_acordaos | Sim |\n",
+    "| baixar_sentenca / baixar_sentencas | Sim |\n",
+    "| cpopg          | Não        |\n",
+    "| cposg          | Não        |"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Busca básica"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 1,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import juscraper as jus\n",
+    "\n",
+    "tjms = jus.scraper('tjms')"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 2,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Baixando CJSG TJMS: 100%|██████████| 2/2 [00:01<00:00,  1.74s/it]\n",
+      "Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 10.62it/s]\n"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(200, 10)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>cd_acordao</th>\n",
+       "      <th>cd_foro</th>\n",
+       "      <th>classe_assunto</th>\n",
+       "      <th>relator</th>\n",
+       "      <th>comarca</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>data_julgamento</th>\n",
+       "      <th>data_publicacao</th>\n",
+       "      <th>ementa</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>0804883-12.2021.8.12.0001</td>\n",
+       "      <td>1988615</td>\n",
+       "      <td>0</td>\n",
+       "      <td>Agravo Interno Cível / PASEP</td>\n",
+       "      <td>Vice-Presidente</td>\n",
+       "      <td>Campo Grande</td>\n",
+       "      <td>Vice-Presidência</td>\n",
+       "      <td>13/11/2026</td>\n",
+       "      <td>16/11/2026</td>\n",
+       "      <td>DIREITO PROCESSUAL CIVIL. AGRAVO INTERNO. RECU...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>0804350-61.2023.8.12.0008</td>\n",
+       "      <td>1988640</td>\n",
+       "      <td>0</td>\n",
+       "      <td>Agravo Interno Cível / Obrigação de Fazer / Nã...</td>\n",
+       "      <td>Vice-Presidente</td>\n",
+       "      <td>Corumbá</td>\n",
+       "      <td>Vice-Presidência</td>\n",
+       "      <td>13/11/2026</td>\n",
+       "      <td>16/11/2026</td>\n",
+       "      <td>DIREITO PROCESSUAL CIVIL, CONSTITUCIONAL E ADM...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>0020390-61.2012.8.12.0001</td>\n",
+       "      <td>1988655</td>\n",
+       "      <td>0</td>\n",
+       "      <td>Apelação Cível / Acidente de Trânsito</td>\n",
+       "      <td>Des. Luiz Tadeu Barbosa Silva</td>\n",
+       "      <td>Campo Grande</td>\n",
+       "      <td>4ª Câmara Cível</td>\n",
+       "      <td>13/11/2026</td>\n",
+       "      <td>16/11/2026</td>\n",
+       "      <td>APELAÇÕES CÍVEIS – AÇÃO DE CONHECIMENTO – PRES...</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo cd_acordao cd_foro  \\\n",
+       "0  0804883-12.2021.8.12.0001    1988615       0   \n",
+       "1  0804350-61.2023.8.12.0008    1988640       0   \n",
+       "2  0020390-61.2012.8.12.0001    1988655       0   \n",
+       "\n",
+       "                                      classe_assunto  \\\n",
+       "0                       Agravo Interno Cível / PASEP   \n",
+       "1  Agravo Interno Cível / Obrigação de Fazer / Nã...   \n",
+       "2              Apelação Cível / Acidente de Trânsito   \n",
+       "\n",
+       "                         relator       comarca    orgao_julgador  \\\n",
+       "0                Vice-Presidente  Campo Grande  Vice-Presidência   \n",
+       "1                Vice-Presidente       Corumbá  Vice-Presidência   \n",
+       "2  Des. Luiz Tadeu Barbosa Silva  Campo Grande   4ª Câmara Cível   \n",
+       "\n",
+       "  data_julgamento data_publicacao  \\\n",
+       "0      13/11/2026      16/11/2026   \n",
+       "1      13/11/2026      16/11/2026   \n",
+       "2      13/11/2026      16/11/2026   \n",
+       "\n",
+       "                                              ementa  \n",
+       "0  DIREITO PROCESSUAL CIVIL. AGRAVO INTERNO. RECU...  \n",
+       "1  DIREITO PROCESSUAL CIVIL, CONSTITUCIONAL E ADM...  \n",
+       "2  APELAÇÕES CÍVEIS – AÇÃO DE CONHECIMENTO – PRES...  "
+      ]
+     },
+     "execution_count": 2,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df = tjms.cjsg('dano moral', paginas=range(1, 3))\n",
+    "print(df.shape)\n",
+    "df.head(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Colunas disponíveis"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 3,
+   "metadata": {},
+   "outputs": [
+    {
+     "data": {
+      "text/plain": [
+       "['processo',\n",
+       " 'cd_acordao',\n",
+       " 'cd_foro',\n",
+       " 'classe_assunto',\n",
+       " 'relator',\n",
+       " 'comarca',\n",
+       " 'orgao_julgador',\n",
+       " 'data_julgamento',\n",
+       " 'data_publicacao',\n",
+       " 'ementa']"
+      ]
+     },
+     "execution_count": 3,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df.columns.tolist()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Ver uma ementa"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 4,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "DIREITO PROCESSUAL CIVIL. AGRAVO INTERNO. RECURSO ESPECIAL. CONTA VINCULADA AO PASEP. DISTRIBUIÇÃO DO ÔNUS DA PROVA. TEMA REPETITIVO 1.300 DO STJ. LANÇAMENTOS REGISTRADOS SOB A RUBRICA FOPAG. PRETENSÃO DE REEXAME DA NATUREZA DAS MOVIMENTAÇÕES. IMPOSSIBILIDADE DE REEXAME FÁTICO-PROBATÓRIO. CONFORMIDA\n"
+     ]
+    }
+   ],
+   "source": [
+    "print(df['ementa'].iloc[0][:300])"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Filtros\n",
+    "\n",
+    "É possível filtrar por data de julgamento, data de publicação, tipo de decisão e outros campos."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 5,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 15.07it/s]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(100, 10)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>cd_acordao</th>\n",
+       "      <th>cd_foro</th>\n",
+       "      <th>classe_assunto</th>\n",
+       "      <th>relator</th>\n",
+       "      <th>comarca</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>data_julgamento</th>\n",
+       "      <th>data_publicacao</th>\n",
+       "      <th>ementa</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>0801606-23.2019.8.12.0012</td>\n",
+       "      <td>1692937</td>\n",
+       "      <td>0</td>\n",
+       "      <td>Embargos de Declaração Cível / Fornecimento de...</td>\n",
+       "      <td>Juiz Vitor Luis de Oliveira Guibo</td>\n",
+       "      <td>Ivinhema</td>\n",
+       "      <td>2ª Câmara Cível</td>\n",
+       "      <td>31/01/2024</td>\n",
+       "      <td>13/03/2025</td>\n",
+       "      <td>EMBARGOS DE DECLARAÇÃO – APELAÇÃO CÍVEL – AÇÃO...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>1407238-41.2024.8.12.0000</td>\n",
+       "      <td>1580279</td>\n",
+       "      <td>0</td>\n",
+       "      <td>Agravo de Instrumento / Efeito Suspensivo / Im...</td>\n",
+       "      <td>Des. Marcelo Câmara Rasslan</td>\n",
+       "      <td>Camapuã</td>\n",
+       "      <td>1ª Câmara Cível</td>\n",
+       "      <td>18/06/2024</td>\n",
+       "      <td>04/07/2024</td>\n",
+       "      <td>AGRAVO DE INSTRUMENTO – CUMPRIMENTO DE SENTENÇ...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>0047680-51.2012.8.12.0001</td>\n",
+       "      <td>1578759</td>\n",
+       "      <td>0</td>\n",
+       "      <td>Embargos de Declaração Cível / Prestação de Se...</td>\n",
+       "      <td>Des. Odemilson Roberto Castro Fassa</td>\n",
+       "      <td>Campo Grande</td>\n",
+       "      <td>3ª Câmara Cível</td>\n",
+       "      <td>28/06/2024</td>\n",
+       "      <td>02/07/2024</td>\n",
+       "      <td>E M E N T A - EMBARGOS de DECLARAÇÃO DE USINA ...</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo cd_acordao cd_foro  \\\n",
+       "0  0801606-23.2019.8.12.0012    1692937       0   \n",
+       "1  1407238-41.2024.8.12.0000    1580279       0   \n",
+       "2  0047680-51.2012.8.12.0001    1578759       0   \n",
+       "\n",
+       "                                      classe_assunto  \\\n",
+       "0  Embargos de Declaração Cível / Fornecimento de...   \n",
+       "1  Agravo de Instrumento / Efeito Suspensivo / Im...   \n",
+       "2  Embargos de Declaração Cível / Prestação de Se...   \n",
+       "\n",
+       "                               relator       comarca   orgao_julgador  \\\n",
+       "0    Juiz Vitor Luis de Oliveira Guibo      Ivinhema  2ª Câmara Cível   \n",
+       "1          Des. Marcelo Câmara Rasslan       Camapuã  1ª Câmara Cível   \n",
+       "2  Des. Odemilson Roberto Castro Fassa  Campo Grande  3ª Câmara Cível   \n",
+       "\n",
+       "  data_julgamento data_publicacao  \\\n",
+       "0      31/01/2024      13/03/2025   \n",
+       "1      18/06/2024      04/07/2024   \n",
+       "2      28/06/2024      02/07/2024   \n",
+       "\n",
+       "                                              ementa  \n",
+       "0  EMBARGOS DE DECLARAÇÃO – APELAÇÃO CÍVEL – AÇÃO...  \n",
+       "1  AGRAVO DE INSTRUMENTO – CUMPRIMENTO DE SENTENÇ...  \n",
+       "2  E M E N T A - EMBARGOS de DECLARAÇÃO DE USINA ...  "
+      ]
+     },
+     "execution_count": 5,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df_filtered = tjms.cjsg(\n",
+    "    'direito',\n",
+    "    data_julgamento_inicio='01/01/2024',\n",
+    "    data_julgamento_fim='30/06/2024',\n",
+    "    paginas=1,\n",
+    ")\n",
+    "print(df_filtered.shape)\n",
+    "df_filtered.head(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Baixar e ler em etapas separadas\n",
+    "\n",
+    "Também é possível baixar os arquivos HTML brutos (as páginas do jeito que o site entrega) e lê-los numa etapa separada."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 6,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmpwusew_y1/cjsg/20261115215445\n",
+      "Files: ['cjsg_00001.html']\n"
+     ]
+    }
+   ],
+   "source": [
+    "import tempfile, os\n",
+    "\n",
+    "tmp = tempfile.mkdtemp()\n",
+    "pasta = tjms.cjsg_download('direito', paginas=1, diretorio=tmp)\n",
+    "print('Downloaded to:', pasta)\n",
+    "print('Files:', os.listdir(pasta))"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 7,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 13.88it/s]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(100, 10)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>cd_acordao</th>\n",
+       "      <th>cd_foro</th>\n",
+       "      <th>classe_assunto</th>\n",
+       "      <th>relator</th>\n",
+       "      <th>comarca</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>data_julgamento</th>\n",
+       "      <th>data_publicacao</th>\n",
+       "      <th>ementa</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>1413282-28.2014.8.12.0000</td>\n",
+       "      <td>1988517</td>\n",
+       "      <td>0</td>\n",
+       "      <td>Agravo Interno Cível / Férias</td>\n",
+       "      <td>Vice-Presidente</td>\n",
+       "      <td>Não informada</td>\n",
+       "      <td>Vice-Presidência</td>\n",
+       "      <td>13/11/2026</td>\n",
+       "      <td>16/11/2026</td>\n",
+       "      <td>AGRAVO INTERNO. IMPUGNAÇÃO AO CUMPRIMENTO DE S...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>1413282-28.2014.8.12.0000</td>\n",
+       "      <td>1988518</td>\n",
+       "      <td>0</td>\n",
+       "      <td>Agravo Interno Cível / Férias</td>\n",
+       "      <td>Vice-Presidente</td>\n",
+       "      <td>Não informada</td>\n",
+       "      <td>Vice-Presidência</td>\n",
+       "      <td>13/11/2026</td>\n",
+       "      <td>16/11/2026</td>\n",
+       "      <td>em&gt;DIREITO PROCESSUAL CIVIL. AGRAVO INTERNO. C...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>1413282-28.2014.8.12.0000</td>\n",
+       "      <td>1988519</td>\n",
+       "      <td>0</td>\n",
+       "      <td>Agravo Interno Cível / Férias</td>\n",
+       "      <td>Vice-Presidente</td>\n",
+       "      <td>Não informada</td>\n",
+       "      <td>Vice-Presidência</td>\n",
+       "      <td>13/11/2026</td>\n",
+       "      <td>16/11/2026</td>\n",
+       "      <td>AGRAVO INTERNO. IMPUGNAÇÃO AO CUMPRIMENTO DE S...</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo cd_acordao cd_foro  \\\n",
+       "0  1413282-28.2014.8.12.0000    1988517       0   \n",
+       "1  1413282-28.2014.8.12.0000    1988518       0   \n",
+       "2  1413282-28.2014.8.12.0000    1988519       0   \n",
+       "\n",
+       "                  classe_assunto          relator        comarca  \\\n",
+       "0  Agravo Interno Cível / Férias  Vice-Presidente  Não informada   \n",
+       "1  Agravo Interno Cível / Férias  Vice-Presidente  Não informada   \n",
+       "2  Agravo Interno Cível / Férias  Vice-Presidente  Não informada   \n",
+       "\n",
+       "     orgao_julgador data_julgamento data_publicacao  \\\n",
+       "0  Vice-Presidência      13/11/2026      16/11/2026   \n",
+       "1  Vice-Presidência      13/11/2026      16/11/2026   \n",
+       "2  Vice-Presidência      13/11/2026      16/11/2026   \n",
+       "\n",
+       "                                              ementa  \n",
+       "0  AGRAVO INTERNO. IMPUGNAÇÃO AO CUMPRIMENTO DE S...  \n",
+       "1  em>DIREITO PROCESSUAL CIVIL. AGRAVO INTERNO. C...  \n",
+       "2  AGRAVO INTERNO. IMPUGNAÇÃO AO CUMPRIMENTO DE S...  "
+      ]
+     },
+     "execution_count": 7,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df_parsed = tjms.cjsg_parse(pasta)\n",
+    "print(df_parsed.shape)\n",
+    "df_parsed.head(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Decisões de primeiro grau (`cjpg`)\n",
+    "\n",
+    "`cjpg()` busca as decisões de primeiro grau (sentenças) do TJMS. Diferente do `cjsg`, aqui `pesquisa` pode ficar vazia, para buscar só por filtros (por exemplo `classe`, `vara`, `data_julgamento_inicio`). Cada linha traz o texto da decisão em `decisao` e os códigos que `baixar_sentencas` usa para baixar o PDF."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 8,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Baixando documentos: 100%|██████████| 1/1 [00:00<?, ?it/s]\n",
+      "Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 53.33it/s]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(10, 13)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>cd_processo</th>\n",
+       "      <th>cd_foro</th>\n",
+       "      <th>nm_alias</th>\n",
+       "      <th>cd_documento</th>\n",
+       "      <th>id_processo</th>\n",
+       "      <th>classe</th>\n",
+       "      <th>assunto</th>\n",
+       "      <th>relator</th>\n",
+       "      <th>comarca</th>\n",
+       "      <th>foro</th>\n",
+       "      <th>vara</th>\n",
+       "      <th>data_disponibilizacao</th>\n",
+       "      <th>decisao</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>0I0008KCG0000</td>\n",
+       "      <td>18</td>\n",
+       "      <td>PG5MS</td>\n",
+       "      <td>158709214</td>\n",
+       "      <td>0802668-36.2026.8.12.0018</td>\n",
+       "      <td>Procedimento Comum Cível</td>\n",
+       "      <td>Repetição do Indébito</td>\n",
+       "      <td>Nária Cassiana Silva Barros</td>\n",
+       "      <td>Paranaíba</td>\n",
+       "      <td>Paranaíba</td>\n",
+       "      <td>1ª Vara Cível</td>\n",
+       "      <td>15/11/2026</td>\n",
+       "      <td>Processo nº 0802668-36.2026.8.12.0018\\nClasse:...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>0I0008IMN0000</td>\n",
+       "      <td>18</td>\n",
+       "      <td>PG5MS</td>\n",
+       "      <td>158901409</td>\n",
+       "      <td>0801258-40.2026.8.12.0018</td>\n",
+       "      <td>Procedimento Comum Cível</td>\n",
+       "      <td>Descontos dos benefícios</td>\n",
+       "      <td>Nária Cassiana Silva Barros</td>\n",
+       "      <td>Paranaíba</td>\n",
+       "      <td>Paranaíba</td>\n",
+       "      <td>1ª Vara Cível</td>\n",
+       "      <td>15/11/2026</td>\n",
+       "      <td>Processo nº 0801258-40.2026.8.12.0018\\nClasse:...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>0I0008KKB0000</td>\n",
+       "      <td>18</td>\n",
+       "      <td>PG5MS</td>\n",
+       "      <td>158715425</td>\n",
+       "      <td>0802879-72.2026.8.12.0018</td>\n",
+       "      <td>Procedimento Comum Cível</td>\n",
+       "      <td>Práticas Abusivas</td>\n",
+       "      <td>Nária Cassiana Silva Barros</td>\n",
+       "      <td>Paranaíba</td>\n",
+       "      <td>Paranaíba</td>\n",
+       "      <td>1ª Vara Cível</td>\n",
+       "      <td>15/11/2026</td>\n",
+       "      <td>Processo nº 0802879-72.2026.8.12.0018\\nClasse:...</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "     cd_processo cd_foro nm_alias cd_documento                id_processo  \\\n",
+       "0  0I0008KCG0000      18    PG5MS    158709214  0802668-36.2026.8.12.0018   \n",
+       "1  0I0008IMN0000      18    PG5MS    158901409  0801258-40.2026.8.12.0018   \n",
+       "2  0I0008KKB0000      18    PG5MS    158715425  0802879-72.2026.8.12.0018   \n",
+       "\n",
+       "                     classe                   assunto  \\\n",
+       "0  Procedimento Comum Cível     Repetição do Indébito   \n",
+       "1  Procedimento Comum Cível  Descontos dos benefícios   \n",
+       "2  Procedimento Comum Cível         Práticas Abusivas   \n",
+       "\n",
+       "                       relator    comarca       foro           vara  \\\n",
+       "0  Nária Cassiana Silva Barros  Paranaíba  Paranaíba  1ª Vara Cível   \n",
+       "1  Nária Cassiana Silva Barros  Paranaíba  Paranaíba  1ª Vara Cível   \n",
+       "2  Nária Cassiana Silva Barros  Paranaíba  Paranaíba  1ª Vara Cível   \n",
+       "\n",
+       "  data_disponibilizacao                                            decisao  \n",
+       "0            15/11/2026  Processo nº 0802668-36.2026.8.12.0018\\nClasse:...  \n",
+       "1            15/11/2026  Processo nº 0801258-40.2026.8.12.0018\\nClasse:...  \n",
+       "2            15/11/2026  Processo nº 0802879-72.2026.8.12.0018\\nClasse:...  "
+      ]
+     },
+     "execution_count": 8,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "sentencas = tjms.cjpg('dano moral', paginas=1)\n",
+    "print(sentencas.shape)\n",
+    "sentencas.head(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## PDFs das sentenças (`baixar_sentencas`)\n",
+    "\n",
+    "`baixar_sentencas()` baixa o PDF da sentença de cada linha do `cjpg`, sem login nem captcha (o teste que alguns sites usam para barrar robôs), e acrescenta as colunas `caminho_sentenca` (`None` quando o download falhou) e `motivo_falha`. `baixar_sentenca()` baixa uma sentença só."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 9,
+   "metadata": {},
+   "outputs": [
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>id_processo</th>\n",
+       "      <th>caminho_sentenca</th>\n",
+       "      <th>motivo_falha</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>0802668-36.2026.8.12.0018</td>\n",
+       "      <td>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn...</td>\n",
+       "      <td>None</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>0801258-40.2026.8.12.0018</td>\n",
+       "      <td>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn...</td>\n",
+       "      <td>None</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>0802879-72.2026.8.12.0018</td>\n",
+       "      <td>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn...</td>\n",
+       "      <td>None</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                 id_processo  \\\n",
+       "0  0802668-36.2026.8.12.0018   \n",
+       "1  0801258-40.2026.8.12.0018   \n",
+       "2  0802879-72.2026.8.12.0018   \n",
+       "\n",
+       "                                    caminho_sentenca motivo_falha  \n",
+       "0  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn...         None  \n",
+       "1  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn...         None  \n",
+       "2  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn...         None  "
+      ]
+     },
+     "execution_count": 9,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "pdfs = tjms.baixar_sentencas(sentencas.head(3), diretorio=tmp)\n",
+    "pdfs[['id_processo', 'caminho_sentenca', 'motivo_falha']]"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "juscraper",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.15.2"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 4
+}

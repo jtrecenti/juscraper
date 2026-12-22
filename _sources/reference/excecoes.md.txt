@@ -1,0 +1,9 @@
+# Exceções
+
+Os erros próprios do juscraper. Cada um diz o que aconteceu e, quando dá, o que fazer.
+
+```{eval-rst}
+.. automodule:: juscraper.core.exceptions
+   :members:
+   :show-inheritance:
+```

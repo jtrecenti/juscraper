@@ -1,0 +1,130 @@
+# Coleta no STF e retomada
+
+`STFScraper.listar_decisoes` devolve um DataFrame do pandas (uma tabela) com
+uma linha por documento. O método mantém as colunas que vêm da fonte e converte
+`data_julgamento` e `data_publicacao` em datas. Com `paginas=None`, ele coleta
+a busca inteira ou levanta uma exceção (um erro). Antes, ele emitia um aviso e
+devolvia só os 10.000 primeiros documentos; isso não acontece mais.
+
+## Coletar e retomar
+
+```python
+from pathlib import Path
+import juscraper as jus
+
+stf = jus.scraper("stf")
+pasta = Path("stf-coleta")
+filtros = {
+    "classe": "Rcl",
+    "data_publicacao_fim": "2023-08-20",
+    "tamanho_pagina": 250,
+}
+df = stf.listar_decisoes("pejotização", retomada=pasta, **filtros)
+
+# Depois de uma interrupção, repita a mesma chamada: ela continua a partir da pasta.
+df = stf.listar_decisoes("pejotização", retomada=pasta, **filtros)
+```
+
+Sem `retomada`, a coleta guarda as linhas lidas na memória e não grava
+arquivos. Com `retomada`, a pasta usa o formato SQLite (um banco de dados
+guardado num arquivo só), o mesmo de todos os métodos que podem ser retomados
+(`retomada.sqlite`; veja a seção sobre a coleta retomável, `retomada`, em
+[Convenções da API](api-conventions.md)).
+
+- Cada página é gravada como a tabela que o método devolve.
+- Cada janela de datas da divisão descrita mais abaixo é uma parte do banco.
+  Ela guarda a sua contagem, as janelas filhas quando foi dividida (inclusive as
+  descobertas pela agregação que acha as datas-limite) e uma marca de
+  conclusão, gravada só depois que a janela é contada de novo.
+
+O DataFrame final ainda precisa de memória RAM suficiente para todas as linhas
+devolvidas.
+
+Uma pasta vazia ou inexistente começa uma coleta nova, e uma pasta com a mesma
+busca a retoma. A busca tem de ser a mesma, inclusive a seleção de páginas e o
+tamanho da página. A comparação é feita depois de traduzir os operadores do
+portal e de padronizar os filtros (ordem e repetição das classes, formatos de
+data).
+
+A pasta é recusada com `PastaRecusadaError` (um `ValueError`) quando guarda
+outra busca, quando o banco está corrompido, quando tem arquivos que não são de
+uma coleta retomável ou quando as janelas concluídas têm identificadores de
+documento repetidos. A recusa acontece antes de qualquer pedido e antes de
+obter o token do WAF (o filtro de acesso que protege o portal), e nada na pasta
+é apagado. Uma segunda execução na mesma pasta, ao mesmo tempo, levanta o mesmo
+erro.
+
+A pasta guarda dados dos documentos e informações sobre a busca, mas não
+guarda cabeçalhos dos pedidos, cookies nem tokens do WAF. Proteja esses
+arquivos locais de acordo com a sensibilidade dos documentos.
+
+Uma janela concluída não é pedida nem contada de novo: ela fica com o que foi
+observado na sessão que a concluiu. Uma janela interrompida é contada de novo:
+
+- Com a mesma contagem, a coleta continua de onde parou, sem pedir de novo as
+  páginas já gravadas. Se essas páginas não combinam mais com as lidas agora
+  (um documento passou de uma página para outra sem mudar a contagem), um
+  `UserWarning` avisa, e a janela é baixada de novo a partir da página 1, uma
+  vez, na mesma sessão.
+- Com outra contagem, um `UserWarning` avisa, as páginas da tentativa anterior
+  são descartadas e a janela recomeça na página 1.
+
+Uma janela dividida numa sessão anterior também gera aviso e é concluída quando
+a sua contagem, na conferência final, não bate mais com a contagem daquela
+sessão ou com a soma das filhas.
+
+Quando um pedido falha depois que alguma página já foi gravada, a coleta
+levanta `ColetaParcialError`, com o que está na pasta em `.resultado` e o erro
+original em `__cause__`. Repetir a mesma chamada baixa só o que falta. Uma
+pasta com a coleta toda concluída devolve as linhas salvas, sem consultar a
+fonte de novo. Para observar a base de novo, use uma pasta nova.
+
+## Buscas acima do limite da API
+
+A API do STF entrega no máximo 10.000 registros por busca e 250 por página.
+Para coletar tudo, o raspador divide as janelas de datas ao meio, de novo e de
+novo, até cada uma caber no limite. Se há filtro de data de publicação, a
+divisão usa a data de publicação; senão, usa a data de julgamento. As janelas
+cobrem intervalos de dias corridos que não se sobrepõem, com as duas pontas
+incluídas, e mantêm os outros filtros. Um único dia acima do limite levanta
+`ValueError`, em vez de devolver um resultado parcial.
+
+Filtros de data abertos (sem início ou sem fim) continuam abertos: o raspador
+não preenche 1990 nem a data de hoje. Quando um intervalo aberto precisa ser
+dividido, uma agregação filtrada (uma consulta que resume os resultados em vez
+de listá-los) descobre a menor e a maior data e conta os documentos que não têm
+essa data. O raspador coleta esse resto à parte se ele couber no limite; um
+resto maior levanta `ValueError`. Uma resposta inválida ou não suportada da
+agregação também levanta uma exceção.
+
+Páginas explícitas, como `paginas=[2, 4]`, mantêm a posição original e não
+disparam a divisão por datas. Uma página que começa depois do registro 10.000
+falha antes de qualquer pedido. Uma última página que ultrapassa o limite é
+encurtada até os registros que restam, inclusive quando o tamanho da página não
+divide 10.000.
+
+## O que as conferências garantem
+
+Toda janela exige três coisas: um total exato (`relation="eq"`), o número
+esperado de linhas recebidas e documentos com identidade única `(base, id)`. O
+número do processo não identifica o documento. O raspador compara as contagens
+antes e depois de cada janela e confere o total de cada janela dividida contra
+as filhas concluídas. Ele recusa identificadores que faltam ou se repetem,
+contagens que não batem e páginas incompletas.
+
+A coleta integral (`paginas=None`) ordena só pelo campo `id`, um campo de
+palavra-chave. Numa busca por texto, a nota de relevância varia entre as cópias
+do índice (as réplicas). Por isso, uma ordem pela nota muda de um pedido de
+página para o seguinte, e a paginação repete ou pula documentos. Páginas
+explícitas mantêm a ordem do portal: a nota, seguida de `id`. A coleta integral
+fixa o horário de referência da nota durante a sessão. Esse horário não é
+gravado na pasta, porque a ordem por `id` torna os documentos recebidos
+independentes dele.
+
+Essas conferências não garantem uma fotografia fixa da base. Documentos podem
+ser trocados ou editados sem mudar o total, inclusive entre um pedido de página
+e outro. Uma coleta retomada pode juntar janelas observadas em momentos
+diferentes, e uma janela interrompida com a mesma contagem pode juntar páginas
+lidas antes e depois da interrupção. A pasta registra essas observações; ela
+não certifica que o índice ficou igual. O raspador não conta com o PIT nem com
+o `search_after` (recursos de busca que mantêm a paginação estável).

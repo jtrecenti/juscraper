@@ -1,0 +1,45 @@
+# TJMG: Tribunal de Justiça de Minas Gerais
+
+O que o juscraper coleta do TJMG: processo de 2ª instância e jurisprudência (acórdãos). Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+
+```python
+import juscraper as jus
+
+tjmg = jus.scraper("tjmg")
+```
+
+## O que dá para coletar
+
+Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique num método para ver todos os parâmetros dele na referência.
+
+``
+
+| Método                                                                                                | O que faz                                                                             |
+|-------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------|
+| [`cposg`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.cposg) | Consulta processos de 2º grau do TJMG, com partes e advogados; uma linha por recurso. |
+| [`cjsg`](../reference/tjmg.md#juscraper.courts.tjmg.client.TJMGScraper.cjsg)   | Busca acórdãos no TJMG.                                                               |
+
+## O site que o juscraper consulta
+
+Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas páginas. A diferença é que o resultado já chega organizado numa tabela, pronto para analisar.
+
+### `cposg`: Processo de 2ª instância
+
+![Andamento processual do TJMG, na aba de 2ª instância por número: o método cposg preenche a consulta por você com cada número de processo](_static/prints/tjmg-cposg.jpg)
+```rst
+Andamento processual do TJMG, na aba de 2ª instância por número: o método cposg preenche a consulta por você com cada número de processo. Captura de 2026-12-22. [Abrir o site](https://www4.tjmg.jus.br/juridico/sf/)
+```
+
+### `cjsg`: Jurisprudência (acórdãos)
+
+![Formulário de busca de jurisprudência do TJMG (pesquisa de acórdãos), que o método cjsg preenche por você](_static/prints/tjmg-cjsg.jpg)
+```rst
+Formulário de busca de jurisprudência do TJMG (pesquisa de acórdãos), que o método cjsg preenche por você. Captura de 2026-12-22. [Abrir o site](https://www5.tjmg.jus.br/jurisprudencia/formEspelhoAcordao.do)
+```
+
+## Para continuar
+
+- [Exemplo completo](../notebooks/tjmg.md): código e resultados de verdade, passo a passo.
+- [Referência do TJMG](../reference/tjmg.md): todos os métodos e parâmetros.
+- [Filtros](../filtros.md): os filtros que cada busca aceita.
+- [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.md): cuidados antes de analisar os dados.

@@ -1,0 +1,738 @@
+# Filtros
+
+Além do termo de busca, quase toda busca do juscraper aceita **filtros**: datas, classe processual, assunto, relator, órgão julgador e outros. Esta página lista os filtros de cada método, tribunal por tribunal.
+
+Para cada filtro, você vê:
+
+- o **nome**, que é o que você escreve na chamada;
+- o **tipo** de valor aceito (texto, número, data, lista);
+- o **padrão**, que vale quando você não passa o filtro;
+- o **limite**, quando existe;
+- uma **descrição** ou exemplo, quando o tipo não basta.
+
+Passe os filtros pelo nome, depois do termo de busca:
+
+```python
+import juscraper as jus
+
+tjsp = jus.scraper("tjsp")
+resultados = tjsp.cjsg("dano moral", data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/03/2024")
+```
+
+As regras que valem para todos os tribunais, como o formato das datas e os filtros pelo nome da opção do formulário, estão nas [convenções da API](api-conventions.html.md). Os parâmetros principais de cada método, como `pesquisa` (o termo de busca) e `paginas` (quantas páginas de resultado baixar), ficam na [referência](reference/index.html.md).
+
+#### TIP
+Errou o nome de um filtro? O juscraper avisa na hora, com um `TypeError`, antes de acessar o site. Um valor no formato errado (uma data impossível, por exemplo) levanta `ValidationError`.
+
+No Python, você também consulta os filtros de um método assim: `jus.scraper("tjsp").INPUT_CJSG.model_fields`.
+
+## Tribunais
+
+<a id="inputcontardecisoesstf"></a>
+
+### STF: `contar_decisoes`
+
+Filtros de `InputContarDecisoesSTF`, passados por `**kwargs`.
+
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `base` (`Literal["decisoes", "acordaos"]`, padrão `'decisoes'`). `decisoes` são as monocráticas.
+* `classe` (`str | list[str] | None`, padrão `None`). Sigla da classe, como `Rcl`.
+* `buscar_em` (`Literal["ementa", "inteiro_teor"]`, padrão `'ementa'`). `ementa` busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), sem o inteiro teor; `inteiro_teor` soma o inteiro teor.
+
+<a id="inputlistardecisoesstf"></a>
+
+### STF: `listar_decisoes`
+
+Filtros de `InputListarDecisoesSTF`, passados por `**kwargs`.
+
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `base` (`Literal["decisoes", "acordaos"]`, padrão `'decisoes'`). `decisoes` são as monocráticas.
+* `classe` (`str | list[str] | None`, padrão `None`). Sigla da classe, como `Rcl`.
+* `buscar_em` (`Literal["ementa", "inteiro_teor"]`, padrão `'ementa'`). `ementa` busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), sem o inteiro teor; `inteiro_teor` soma o inteiro teor.
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `tamanho_pagina` (`int`, padrão `250`, de 1 a 250). O máximo é o limite da API.
+
+<a id="inputcjsgstm"></a>
+
+### STM: `cjsg`
+
+Filtros de `InputCJSGSTM`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `buscar_em` (`Literal["ementa", "inteiro_teor", "numero"]`, padrão `'ementa'`). `inteiro_teor` inclui a ementa; `numero` busca o número do processo, completo ou parcial.
+* `classe` (`str | None`, padrão `None`). Como `APELAÇÃO`.
+* `relator` (`str | None`, padrão `None`). Como `CARLOS VUYK DE AQUINO`.
+* `relator_acordao` (`str | None`, padrão `None`).
+* `revisor` (`str | None`, padrão `None`).
+* `assunto` (`str | None`, padrão `None`). Como `PECULATO`.
+
+<a id="inputlistarprocessosstm"></a>
+
+### STM: `listar_processos`
+
+Filtros de `InputListarProcessosSTM`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `meio` (`Literal["ELETRÔNICO", "FÍSICO"] | None`, padrão `None`).
+* `cjm` (`str | None`, padrão `None`). Nome inteiro, como `4ª CIRCUNSCRIÇÃO JUDICIÁRIA MILITAR - MG`.
+* `orgao` (`str | None`, padrão `None`). Como `AUDITORIA DA 10ª CJM`, sem o ` - UF` que a coluna `orgao` traz nas Auditorias.
+* `conselho` (`str | None`, padrão `None`). Como `CONSELHO PERMANENTE DE JUSTIÇA - EXÉRCITO`.
+* `classe` (`str | None`, padrão `None`). Como `DESERÇÃO DE PRAÇA`.
+* `assunto` (`str | None`, padrão `None`).
+* `situacao` (`str | None`, padrão `None`). Como `ARQUIVADO`.
+
+<a id="inputlistarsessoesstm"></a>
+
+### STM: `listar_sessoes`
+
+Filtros de `InputListarSessoesSTM`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+
+<a id="inputmovimentacoesstm"></a>
+
+### STM: `movimentacoes`
+
+Filtros de `InputMovimentacoesSTM`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+<a id="inputpautasstm"></a>
+
+### STM: `pautas`
+
+Filtros de `InputPautasSTM`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+<a id="inputcjsgesajpuro"></a>
+
+### TJAC, TJAL, TJAM, TJCE e TJMS: `cjsg`
+
+Filtros de `InputCJSGEsajPuro`, passados por `**kwargs`.
+
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `classe` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_classes()`; com lista, as de qualquer uma.
+* `assunto` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_assuntos()`; com lista, os de qualquer um.
+* `relator` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_relatores()`; com lista, as decisões de qualquer um.
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `count_only` (`bool`, padrão `False`). Devolve só o total de resultados (`int`), sem baixar as páginas.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `tipo_decisao` (`Literal["acordao", "monocratica"]`, padrão `'acordao'`). `"acordao"`, os acórdãos; `"monocratica"`, as decisões monocráticas.
+* `ementa` (`str | None`, padrão `None`). Termo exigido na ementa.
+* `numero_recurso` (`str | None`, padrão `None`). Número do recurso (a coluna `processo`), com ou sem máscara.
+* `comarca` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_comarcas()`; com lista, as de qualquer uma.
+* `orgao_julgador` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_orgaos()`; com lista, os de qualquer um.
+* `juiz_prolator` (`int | str | list[int | str] | None`, padrão `None`). Juiz de primeiro grau que deu a decisão recorrida: a coluna `id` de `listar_juizes_prolatores()`; com lista, as de qualquer um.
+* `origem` (`Literal["T", "R"]`, padrão `'T'`). `"T"`, segundo grau; `"R"`, colégio recursal.
+
+<a id="inputcjsgtjba"></a>
+
+### TJBA: `cjsg`
+
+Filtros de `InputCJSGTJBA`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `numero_recurso` (`str | None`, padrão `None`). Número do processo ou do recurso.
+* `orgaos` (`list | None`, padrão `None`). Ids de órgão julgador, como na coluna `orgao_julgador_id`.
+* `relatores` (`str | list[str] | None`, padrão `None`). Nome do relator, como na coluna `relator`, [pelo nome da opção](api-conventions.html.md#id1) na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta `ValidationError`.
+* `classe` (`list | None`, padrão `None`). Ids de classe, como na coluna `classe_id`.
+* `segundo_grau` (`bool`, padrão `True`).
+* `turmas_recursais` (`bool`, padrão `True`).
+* `tipo_acordaos` (`bool`, padrão `True`). `False` traz só as decisões monocráticas, que o portal não mistura aos acórdãos.
+* `ordenado_por` (`Literal["dataPublicacao", "relevancia"]`, padrão `'dataPublicacao'`).
+* `tamanho_pagina` (`int`, padrão `10`, mínimo 1).
+
+<a id="inputcjsgtjdft"></a>
+
+### TJDFT: `cjsg`
+
+Filtros de `InputCJSGTJDFT`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `sinonimos` (`bool`, padrão `True`). Inclui sinônimos do termo na busca.
+* `espelho` (`bool`, padrão `True`). Busca no espelho do acórdão, que traz a ementa.
+* `buscar_em` (`Literal["ementa", "inteiro_teor"] | None`, padrão `'ementa'`). `inteiro_teor` soma o inteiro teor ao espelho e amplia o resultado; `None` usa o padrão.
+* `tamanho_pagina` (`int | None`, padrão `10`, de 1 a 40). Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
+
+<a id="inputcjpgtjes"></a>
+
+### TJES: `cjpg`
+
+Filtros de `InputCJPGTJES`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `busca_exata` (`bool`, padrão `False`). Põe o termo entre aspas, como a “Busca Exata” do portal.
+* `relator` (`str | None`, padrão `None`). Nome exato, em maiúsculas, como na coluna `relator`.
+* `orgao_julgador` (`str | None`, padrão `None`).
+* `classe` (`str | None`, padrão `None`).
+* `assunto` (`str | None`, padrão `None`).
+* `comarca` (`str | None`, padrão `None`). Com acento, como na coluna `comarca`: `Vitória`.
+* `ordenacao` (`Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc"] | None`, padrão `None`). Sem valor, por relevância.
+
+<a id="inputcjsgtjes"></a>
+
+### TJES: `cjsg`
+
+Filtros de `InputCJSGTJES`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `busca_exata` (`bool`, padrão `False`). Põe o termo entre aspas, como a “Busca Exata” do portal.
+* `relator` (`str | None`, padrão `None`). Nome exato, em maiúsculas, como na coluna `relator`.
+* `orgao_julgador` (`str | None`, padrão `None`).
+* `classe` (`str | None`, padrão `None`).
+* `assunto` (`str | None`, padrão `None`).
+* `tamanho_pagina` (`int`, padrão `20`, mínimo 1).
+* `core` (`Literal["pje2g", "pje2g_mono", "legado", "turma_recursal_legado"]`, padrão `'pje2g'`). `pje2g` traz os acórdãos e `pje2g_mono`, as decisões monocráticas; `legado` e `turma_recursal_legado`, as bases antigas do Tribunal e da Turma Recursal. Filtros de cada core: `relator`, `orgao_julgador`, `classe`, `assunto` e `jurisdicao` no `pje2g` e no `pje2g_mono`; `relator` e `orgao_julgador` no `legado`; `relator`, `orgao_julgador` e `classe` no `turma_recursal_legado`.
+* `jurisdicao` (`str | None`, padrão `None`).
+* `ordenacao` (`Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc", "data_julgamento desc", "data_julgamento asc", "data_publicacao desc", "data_publicacao asc", "numero_processo_legado asc", "numero_processo_legado desc", "num_processo asc", "num_processo desc"] | None`, padrão `None`). Sem valor, por relevância. Por core, em `asc` ou `desc`: `dt_juntada` e `nr_processo` no `pje2g` e no `pje2g_mono`; `data_julgamento`, `data_publicacao` e `numero_processo_legado` no `legado`; `data_julgamento` e `num_processo` no `turma_recursal_legado`.
+
+<a id="inputcjsgtjmg"></a>
+
+### TJMG: `cjsg`
+
+Filtros de `InputCJSGTJMG`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `pesquisar_por` (`Literal["ementa", "acordao"]`, padrão `'ementa'`). `acordao` busca no inteiro teor.
+* `order_by` (`Literal[0, 1, 2, "0", "1", "2"]`, padrão `2`). `2` data de julgamento, `1` data de publicação, `0` precisão.
+* `tamanho_pagina` (`Literal[10, 20, 50]`, padrão `10`).
+* `orgao_julgador` (`str | list[str] | None`, padrão `None`). Nome como no formulário, como `1ª CÂMARA CÍVEL`; a lista traz os de qualquer um.
+* `relator` (`str | list[str] | None`, padrão `None`). Nome como no formulário ou na coluna `relator`, com ou sem `Des.(a)`, como `Newton Teixeira Carvalho`; sem `(JD Convocado)`, traz também a opção com ele.
+* `classe` (`str | list[str] | None`, padrão `None`). Nome como no formulário e na coluna `tipo_ato`, como `Apelação Cível`.
+* `assunto` (`str | list[str] | None`, padrão `None`). Caminho como no formulário, como `CIVIL > Responsabilidade Civil > Indenização por Dano Moral`, ou só o último nível, se ele não se repete.
+
+<a id="inputcposgtjmg"></a>
+
+### TJMG: `cposg`
+
+Filtros de `InputCPOSGTJMG`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+<a id="inputcjpgesaj"></a>
+
+### TJMS: `cjpg`
+
+Filtros de `InputCJPGEsaj`, passados por `**kwargs`.
+
+* `classe` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
+* `assunto` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
+* `relator` (`int | str | list[int | str] | None`, padrão `None`). Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `count_only` (`bool`, padrão `False`). Devolve só o total de resultados (`int`), sem baixar as páginas.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `vara` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
+* `id_processo` (`str | None`, padrão `None`). Número CNJ, com ou sem máscara: as decisões de um processo.
+* `max_passadas` (`int`, padrão `3`, de 1 a 10). O portal embaralha as decisões entre as páginas, e uma passada pode perder algumas. Na busca inteira (sem `paginas`, `retomada` nem `count_only`), se as decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até `max_passadas` vezes contando a primeira, ou até uma passada não trazer nada novo. `1` desliga.
+* `tentativas_no_zero` (`int`, padrão `5`, de 1 a 10). Consultas à busca que volta sem resultados, contando a primeira, com pausas crescentes (10 s, depois 30, 60, 90 s); se o último zero demora 25 s ou mais (o tempo estourado do portal), emite `UserWarning`. `1` desliga a confirmação do zero.
+
+<a id="inputcjsgtjmt"></a>
+
+### TJMT: `cjsg`
+
+Filtros de `InputCJSGTJMT`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `tipo_consulta` (`Literal["Acordao", "DecisaoMonocratica"]`, padrão `'Acordao'`).
+* `relator` (`str | None`, padrão `None`). Nome exato; acento, caixa e espaços repetidos não importam. Sem vírgula, que a API lê como separador.
+* `orgao_julgador` (`str | None`, padrão `None`). Nome exato, como na coluna `orgao_julgador` (`PRIMEIRA CÂMARA DE DIREITO PRIVADO`), normalizado como `relator`. Sem vírgula.
+* `tipo_processo` (`Literal["Criminal", "Civel", "Cível"] | None`, padrão `None`). `Civel` e `Cível` são o mesmo.
+* `classe` (`str | list[str] | None`, padrão `None`). Nome exato, como na coluna `classe` (`Apelação` e `Apelação Cível` são classes distintas); nome que não existe devolve zero resultados. A lista soma as classes e ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.
+* `thesaurus` (`bool`, padrão `False`). Amplia a busca com sinônimos.
+* `tamanho_pagina` (`int`, padrão `10`, de 1 a 10.000).
+
+<a id="inputcjsgtjpa"></a>
+
+### TJPA: `cjsg`
+
+Filtros de `InputCJSGTJPA`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `relator` (`str | None`, padrão `None`).
+* `orgao_julgador_colegiado` (`str | None`, padrão `None`).
+* `classe` (`str | None`, padrão `None`).
+* `assunto` (`str | None`, padrão `None`).
+* `origem` (`str | list[str] | None`, padrão `None`). `tribunal de justiça do estado do pará` (sem valor, só ela) ou `turmas recursais dos juizados especiais`, [pelo nome da opção](api-conventions.html.md#id1).
+* `tipo` (`str | list[str] | None`, padrão `None`). `acórdão` ou `decisão monocrática` (sem valor, os dois), [pelo nome da opção](api-conventions.html.md#id1).
+* `sort_order` (`Literal["asc", "desc"]`, padrão `'desc'`).
+* `sort_by` (`Literal["datajulgamento", "datapublicacao", "relevancia"]`, padrão `'datajulgamento'`). O índice tem datas de julgamento impossíveis, como o ano 8201, que vêm primeiro em `datajulgamento` decrescente; `data_julgamento_fim` as exclui.
+
+<a id="inputcjsgtjpb"></a>
+
+### TJPB: `cjsg`
+
+Filtros de `InputCJSGTJPB`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `numero_processo` (`str | None`, padrão `None`). Número CNJ do processo.
+* `id_classe` (`str | None`, padrão `None`). ID interno da classe judicial no PJe.
+* `id_orgao_julgador` (`str | None`, padrão `None`). ID interno do órgão julgador no PJe.
+* `id_relator` (`str | None`, padrão `None`). ID interno do relator no PJe.
+* `id_origem` (`Literal["8", "2", "8,2"]`, padrão `'8,2'`). `8` turmas recursais, `2` Tribunal Pleno e câmaras, `8,2` as duas. O índice quase não marca a origem das turmas (13 decisões com `8` em 17/12/2026): para elas, use `id_orgao_julgador`.
+* `decisoes` (`bool`, padrão `False`). Só as decisões monocráticas, sem os acórdãos (o seletor `Decisões Monocráticas` do portal).
+
+<a id="inputcjsgtjpe"></a>
+
+### TJPE: `cjsg`
+
+Filtros de `InputCJSGTJPE`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `relator` (`str | None`, padrão `None`). Nome inteiro, como na lista do formulário.
+* `classe` (`str | None`, padrão `None`). Código CNJ da classe, como na lista do formulário (`"198"` é apelação cível).
+* `assunto` (`str | None`, padrão `None`). Código CNJ do assunto, como na lista do formulário.
+* `meio_tramitacao` (`Literal["FISICO", "ELETRONICO"] | None`, padrão `None`). Sem valor, busca os dois meios.
+* `tipo_decisao` (`Literal["acordaos", "monocraticas", "todos"]`, padrão `'acordaos'`).
+
+<a id="inputcpopgtrf"></a>
+
+### TJPE e TRF5: `cpopg`
+
+Filtros de `InputCpopgTRF`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+<a id="inputcjsgtjpi"></a>
+
+### TJPI: `cjsg`
+
+Filtros de `InputCJSGTJPI`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `tipo` (`Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de Turma de Uniformização"] | None`, padrão `None`). Valor do formulário, com acento; vazio ou `None` busca todos.
+* `relator` (`str | None`, padrão `None`). Nome exato, como na lista do formulário.
+* `classe` (`str | None`, padrão `None`). Nome exato, como na lista do formulário.
+* `orgao` (`str | None`, padrão `None`). Órgão julgador, com o nome exato da lista do formulário.
+
+<a id="inputcjsgtjpr"></a>
+
+### TJPR: `cjsg`
+
+Filtros de `InputCJSGTJPR`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `incluir_corte_idh` (`bool`, padrão `False`). Mantém os precedentes da Corte IDH que o portal mistura à tabela; neles, os filtros de data não valem. Só no `cjsg`.
+
+<a id="inputcjsgtjrj"></a>
+
+### TJRJ: `cjsg`
+
+Filtros de `InputCJSGTJRJ`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `ano_inicio` (`str | int | None`, padrão `None`). Ano de julgamento, o único filtro de data do portal. Sem valor, o mais recente que o formulário da origem oferece (o corrente, ou 1998 nos Tribunais de Alçada, que vão de 1975 a 1998); só com `ano_fim`, o mais antigo da origem.
+* `ano_fim` (`str | int | None`, padrão `None`). Ano de julgamento; sem valor, o mais recente da origem.
+* `competencia` (`Literal["1", "2", "3"] | Literal[1, 2, 3] | None`, padrão `None`). `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
+* `origem` (`Literal["1", "2", "3", "4", "5"] | Literal[1, 2, 3, 4, 5]`, padrão `'1'`). `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
+* `tipo_acordao` (`bool`, padrão `True`). Inclui os acórdãos.
+* `tipo_monocratica` (`bool`, padrão `True`). Inclui as decisões monocráticas.
+* `magistrado_codigo` (`str | None`, padrão `None`). IDs internos do magistrado no formulário, separados por `;`; com vírgula, levanta `ValidationError`.
+* `orgao_codigo` (`str | None`, padrão `None`). IDs internos do órgão julgador, separados por `;`, como `magistrado_codigo`.
+
+<a id="inputcjsgtjrn"></a>
+
+### TJRN: `cjsg`
+
+Filtros de `InputCJSGTJRN`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `numero_processo` (`str | None`, padrão `None`). Número CNJ do processo.
+* `classe` (`str | None`, padrão `None`). Nome como o portal o mostra, como `APELAÇÃO CÍVEL`.
+* `orgao_julgador` (`str | None`, padrão `None`). Nome como o portal o mostra, como `Gabinete 2 da 3ª Turma Recursal`.
+* `relator` (`str | None`, padrão `None`). Nome como o portal o mostra, como `PAULO LUCIANO MAIA MARQUES`.
+* `colegiado` (`str | None`, padrão `None`). Nome como o portal o mostra, como `Primeira Câmara Cível`.
+* `sistema` (`Literal["", "PJE", "SAJ"] | None`, padrão `None`). Vazio busca todos.
+* `decisoes` (`Literal["", "Decisão", "Acórdão", "Sentença"] | None`, padrão `None`). `Decisão` são as monocráticas, dos dois graus; `Acórdão`, as colegiadas, do 2º; `Sentença`, as do 1º. Vazio busca todas.
+* `jurisdicoes` (`Literal["", "TJ", "TR"] | None`, padrão `None`). `TJ` (órgãos do Tribunal) ou `TR` (Turmas Recursais e de Uniformização), só do 2º grau. Vazio busca todas.
+* `grau` (`Literal["", "1", "2"] | None`, padrão `None`). Vazio busca os dois.
+* `buscar_em` (`Literal["ementa", "inteiro_teor"]`, padrão `'ementa'`). `inteiro_teor` busca no texto integral, que acórdãos, monocráticas e sentenças têm; no portal, só os acórdãos têm ementa.
+
+<a id="inputcjsgtjro"></a>
+
+### TJRO: `cjsg`
+
+Filtros de `InputCJSGTJRO`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `tipo` (`list | None`, padrão `None`). Tipos de documento, em maiúsculas e com acento: `EMENTA` (sem valor), `ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`. `ACORDAO` ou `ementa` devolvem zero resultados.
+* `numero_processo` (`str | None`, padrão `None`). Número CNJ, com ou sem a máscara.
+* `relator` (`str | None`, padrão `None`). Nome inteiro, como na coluna `relator`, como `ROBERTO GIL DE OLIVEIRA`; caixa não importa. O índice guarda os nomes medidos sem acento, como `JOSE TORRES FERREIRA`.
+* `orgao_julgador` (`int | str | None`, padrão `None`). ID do órgão julgador.
+* `orgao_julgador_colegiado` (`int | str | None`, padrão `None`). ID do órgão colegiado.
+* `classe` (`str | None`, padrão `None`). Nome inteiro e com acento, como na coluna `classe`, como `APELAÇÃO CÍVEL`; caixa não importa.
+* `instancia` (`list | None`, padrão `None`). Como `[2]` ou `[1, 2]`. Com o `tipo` padrão, só de 2º grau, `[1]` devolve zero resultados sem `SENTENÇA`.
+* `termo_exato` (`bool`, padrão `False`). Põe `pesquisa` entre aspas; termo que já traz aspas vai como veio.
+
+<a id="inputcjsgtjrr"></a>
+
+### TJRR: `cjsg`
+
+Filtros de `InputCJSGTJRR`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `relator` (`str | list[str] | None`, padrão `None`). Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.
+* `orgao_julgador` (`list | None`, padrão `None`). Códigos do órgão, como `["PRIMEIRA_TURMA_CIVEL"]`.
+* `classe` (`str | None`, padrão `None`). Espécie de recurso como no formulário, como `Apelação Cível`, que a coluna `classe` traz como `AC - Apelação Cível`.
+* `numero_processo` (`str | None`, padrão `None`). CNJ (20 dígitos) ou SISCOM (13), com ou sem máscara.
+
+<a id="inputcjsgtjrs"></a>
+
+### TJRS: `cjsg`
+
+Filtros de `InputCJSGTJRS`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `classe` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_classe_cnj`; `460` é Recurso Inominado. Um nome levanta erro.
+* `assunto` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_assunto_cnj`.
+* `orgao_julgador` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_org_julg`.
+* `relator` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_relator`; casa com o relator ou com o redator do acórdão.
+* `tipo_processo` (`str | None`, padrão `None`).
+* `secao` (`str | None`, padrão `None`). Caixa e acento não importam (`Cível` vale); sem valor, as duas.
+
+<a id="inputcjsgtjsc"></a>
+
+### TJSC: `cjsg`
+
+Filtros de `InputCJSGTJSC`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `buscar_em` (`Literal["ementa", "inteiro_teor"] | None`, padrão `'ementa'`). `inteiro_teor` inclui a ementa; `None` usa o padrão.
+* `processo` (`str | None`, padrão `None`).
+
+<a id="inputcjpgtjsp"></a>
+
+### TJSP: `cjpg`
+
+Filtros de `InputCJPGTJSP`, passados por `**kwargs`.
+
+* `fonte` (`Literal["esaj", "eproc", "ambos"]`, padrão `'esaj'`). Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que estiver nos dois. Com `"eproc"` ou `"ambos"`, o filtro que só o eSAJ entende (os ids de `listar_*` e `ementa`) levanta `ValidationError` antes de qualquer pedido, e também a busca sem `pesquisa`, número nem data de julgamento.
+* `classe` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
+* `assunto` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
+* `relator` (`int | str | list[int | str] | None`, padrão `None`). Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `count_only` (`bool`, padrão `False`). Devolve só o total de resultados (`int`), sem baixar as páginas.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `id_processo` (`str | None`, padrão `None`). Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em `txtProcesso`.
+* `vara` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
+* `max_passadas` (`int`, padrão `3`, de 1 a 10). O portal embaralha as decisões entre as páginas, e uma passada pode perder algumas. Na busca inteira (sem `paginas`, `retomada` nem `count_only`), se as decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até `max_passadas` vezes contando a primeira, ou até uma passada não trazer nada novo. `1` desliga.
+* `tentativas_no_zero` (`int`, padrão `5`, de 1 a 10). Consultas à busca que volta sem resultados, contando a primeira, com pausas crescentes (10 s, depois 30, 60, 90 s); se o último zero demora 25 s ou mais (o tempo estourado do portal), emite `UserWarning`. `1` desliga a confirmação do zero.
+
+<a id="inputcjsgtjsp"></a>
+
+### TJSP: `cjsg`
+
+Filtros de `InputCJSGTJSP`, passados por `**kwargs`.
+
+* `fonte` (`Literal["esaj", "eproc", "ambos"]`, padrão `'esaj'`). Onde buscar: no eSAJ, no eproc ou nos dois, um depois do outro, sem tirar a decisão que estiver nos dois. Com `"eproc"` ou `"ambos"`, o filtro que só o eSAJ entende (os ids de `listar_*` e `ementa`) levanta `ValidationError` antes de qualquer pedido, e também a busca sem `pesquisa`, número nem data de julgamento.
+* `classe` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_classes()`; com lista, as de qualquer uma.
+* `assunto` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_assuntos()`; com lista, os de qualquer um.
+* `relator` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_relatores()`; com lista, as decisões de qualquer um.
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `count_only` (`bool`, padrão `False`). Devolve só o total de resultados (`int`), sem baixar as páginas.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `numero_recurso` (`str | None`, padrão `None`). Número do recurso (a coluna `processo`), com ou sem máscara. No eproc, vai em `txtProcesso`, em que o recurso guarda o número do processo de origem.
+* `baixar_sg` (`bool`, padrão `True`). `True` busca no segundo grau; `False`, no colégio recursal.
+* `tipo_decisao` (`Literal["acordao", "monocratica"]`, padrão `'acordao'`). `"acordao"`, os acórdãos; `"monocratica"`, as decisões monocráticas.
+* `ementa` (`str | None`, padrão `None`). Termo exigido na ementa.
+* `comarca` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_comarcas()`; com lista, as de qualquer uma.
+* `orgao_julgador` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_orgaos()`; com lista, os de qualquer um.
+* `juiz_prolator` (`int | str | list[int | str] | None`, padrão `None`). Juiz de primeiro grau que deu a decisão recorrida: a coluna `id` de `listar_juizes_prolatores()`; com lista, as de qualquer um.
+
+<a id="inputcjpgtjto"></a>
+
+### TJTO: `cjpg`
+
+Filtros de `InputCJPGTJTO`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+<a id="inputcjsgtjto"></a>
+
+### TJTO: `cjsg`
+
+Filtros de `InputCJSGTJTO`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `tipo_documento` (`Literal["acordaos", "decisoes", "sentencas"]`, padrão `'acordaos'`). `decisoes` são as monocráticas.
+* `ordenacao` (`Literal["ASC", "DESC", "RELEV"]`, padrão `'DESC'`). `DESC` mais recentes, `ASC` mais antigos, `RELEV` mais relevantes.
+* `numero_processo` (`str | None`, padrão `None`). Número CNJ do processo.
+* `soementa` (`bool`, padrão `False`). Busca só no texto da ementa.
+
+<a id="inputcpopgtrf1"></a>
+
+### TRF1: `cpopg`
+
+Filtros de `InputCpopgTRF1`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+<a id="inputcposgtrf1"></a>
+
+### TRF1: `cposg`
+
+Filtros de `InputCposgTRF1`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+<a id="inputcjsgtrf3"></a>
+
+### TRF3: `cjsg`
+
+Filtros de `InputCJSGTRF3`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `base` (`Literal["acordaos", "turmas_recursais", "monocraticas", "monocraticas_turmas_recursais"]`, padrão `'acordaos'`). `acordaos` (acórdãos do TRF3), `turmas_recursais` (acórdãos das Turmas Recursais dos JEFs), `monocraticas` (decisões monocráticas do TRF3) ou `monocraticas_turmas_recursais` (decisões monocráticas das Turmas Recursais).
+* `numero_processo` (`str | None`, padrão `None`). Com ou sem máscara.
+* `relator` (`str | None`, padrão `None`). Nome do relator ou do relator para o acórdão, como no formulário (`NERY JUNIOR`); o portal casa nomes parciais.
+* `classe` (`str | None`, padrão `None`). Classe como no formulário, com a sigla (`AI - AGRAVO DE INSTRUMENTO`).
+* `orgao_julgador` (`str | None`, padrão `None`). Rótulo da opção (`3ª Turma`) ou nome indexado (`TERCEIRA TURMA`), sem diferença de acento, caixa e espaços; o valor da coluna `orgao_julgador` do resultado também serve. A busca manda o rótulo e o nome indexado, como o navegador, e traz os documentos gravados com qualquer dos dois. Rótulo de mais de uma opção (`5ª Turma` nos acórdãos) levanta `ValueError`; texto que não casa com nenhuma opção vai como está. Não existe nas bases de monocráticas.
+* `ementa` (`str | None`, padrão `None`). Texto pesquisado só na ementa. Não existe nas bases de monocráticas.
+* `indexacao` (`str | None`, padrão `None`). Texto pesquisado na indexação (“Objeto do Processo” nas Turmas Recursais). Não existe nas bases de monocráticas.
+* `numero_classe` (`str | None`, padrão `None`). Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 1708075`, nos acórdãos antigos). Só na base `acordaos`.
+* `sistema_interamericano` (`int | str | None`, padrão `None`). Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
+* `legislacao` (`str | None`, padrão `None`). Texto pesquisado nas referências legislativas (`LEI-8080`, `LEI PELÉ FED LEI 9615 1998`). Só na base `acordaos`.
+* `tamanho_pagina` (`Literal[10, 30, 50]`, padrão `10`).
+
+<a id="inputcpopgtrf3"></a>
+
+### TRF3: `cpopg`
+
+Filtros de `InputCpopgTRF3`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+<a id="inputcposgtrf3"></a>
+
+### TRF3: `cposg`
+
+Filtros de `InputCposgTRF3`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+<a id="inputcpopgtrf6"></a>
+
+### TRF6: `cpopg`
+
+Filtros de `InputCpopgTRF6`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+## Agregadores
+
+<a id="inputlistarcomunicacoescomunicacnj"></a>
+
+### ComunicaCNJ: `listar_comunicacoes`
+
+Filtros de `InputListarComunicacoesComunicaCNJ`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `numero_processo` (`str | None`, padrão `None`). Com ou sem máscara; vai à API (`numeroProcesso`) só com os dígitos. Para as comunicações de um processo, use este filtro: o termo livre não acha o processo pelo número. Obrigatório sem `pesquisa`; sem dígitos, conta como ausente.
+* `data_disponibilizacao_inicio`, `data_disponibilizacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `itens_por_pagina` (`int`, padrão `100`, de 5 a 100). Abaixo de 5, a API serve 5 por página assim mesmo.
+
+<a id="inputcontarprocessosdatajud"></a>
+
+### Datajud: `contar_processos`
+
+Filtros de `InputContarProcessosDataJud`, passados por `**kwargs`.
+
+* `numero_processo` (`str | list[str] | None`, padrão `None`). Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número.
+* `tribunal` (`str | None`, padrão `None`). Sigla que escolhe o índice, como `"TJSP"`, `"TRT2"` ou `"TRE-SP"`.
+* `ano_ajuizamento` (`int | None`, padrão `None`). Não combina com `data_ajuizamento_inicio` nem `data_ajuizamento_fim`.
+* `classe` (`str | None`, padrão `None`). Código da classe processual na TPU do CNJ, como `"436"`.
+* `assunto` (`list[str | int] | None`, padrão `None`). Códigos de assunto na TPU do CNJ.
+* `data_ajuizamento_inicio`, `data_ajuizamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `tipos_movimentacao` (`str | list[str] | None`, padrão `None`). Categorias de movimentação, [pelo nome da opção](api-conventions.html.md#id1): `decisao`, `sentenca`, `julgamento`, `tutela`, `transito_julgado`. Cada uma vira os códigos TPU dela, somados aos de `movimentos_codigo`; para códigos fora das categorias, use `movimentos_codigo`.
+* `movimentos_codigo` (`list[int | str] | None`, padrão `None`). Códigos TPU de movimentos.
+* `orgao_julgador` (`str | None`, padrão `None`). Nome do órgão julgador, como `"Vara Civel de Brasilia"`, buscado como expressão: as palavras na ordem dada, sem distinguir maiúsculas.
+* `query` (`dict[str, Any] | None`, padrão `None`). Query Elasticsearch que vai literalmente na chave `query` do payload, no formato de https://datajud-wiki.cnj.jus.br/api-publica/: dá o que a requisição direta a `/<alias>/_search` dá (`must_not`, `should` com `minimum_should_match`, `range` em qualquer campo, `wildcard`, `nested`…). Não combina com os demais filtros e exige `tribunal`; a paginação (`size`, `sort`, `_source`, `search_after`) continua com a biblioteca.
+
+<a id="inputlistarprocessosdatajud"></a>
+
+### Datajud: `listar_processos`
+
+Filtros de `InputListarProcessosDataJud`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `numero_processo` (`str | list[str] | None`, padrão `None`). Um número CNJ ou uma lista deles; sem `tribunal`, o índice vem dos dígitos de justiça e tribunal do número.
+* `tribunal` (`str | None`, padrão `None`). Sigla que escolhe o índice, como `"TJSP"`, `"TRT2"` ou `"TRE-SP"`.
+* `ano_ajuizamento` (`int | None`, padrão `None`). Não combina com `data_ajuizamento_inicio` nem `data_ajuizamento_fim`.
+* `classe` (`str | None`, padrão `None`). Código da classe processual na TPU do CNJ, como `"436"`.
+* `assunto` (`list[str | int] | None`, padrão `None`). Códigos de assunto na TPU do CNJ.
+* `data_ajuizamento_inicio`, `data_ajuizamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `tipos_movimentacao` (`str | list[str] | None`, padrão `None`). Categorias de movimentação, [pelo nome da opção](api-conventions.html.md#id1): `decisao`, `sentenca`, `julgamento`, `tutela`, `transito_julgado`. Cada uma vira os códigos TPU dela, somados aos de `movimentos_codigo`; para códigos fora das categorias, use `movimentos_codigo`.
+* `movimentos_codigo` (`list[int | str] | None`, padrão `None`). Códigos TPU de movimentos.
+* `orgao_julgador` (`str | None`, padrão `None`). Nome do órgão julgador, como `"Vara Civel de Brasilia"`, buscado como expressão: as palavras na ordem dada, sem distinguir maiúsculas.
+* `query` (`dict[str, Any] | None`, padrão `None`). Query Elasticsearch que vai literalmente na chave `query` do payload, no formato de https://datajud-wiki.cnj.jus.br/api-publica/: dá o que a requisição direta a `/<alias>/_search` dá (`must_not`, `should` com `minimum_should_match`, `range` em qualquer campo, `wildcard`, `nested`…). Não combina com os demais filtros e exige `tribunal`; a paginação (`size`, `sort`, `_source`, `search_after`) continua com a biblioteca.
+* `mostrar_movs` (`bool`, padrão `False`). Inclui `movimentos` e `movimentacoes` em cada processo; sem eles, a paginação é mais leve.
+* `tamanho_pagina` (`int`, padrão `5000`, de 10 a 10.000). Processos por requisição (`size`). No `HTTP 504` ou no timeout, o cliente repete o pedido com `size // 4`, com `UserWarning`, e passa a buscar cada página em pedaços desse tamanho; `paginas` continua contando páginas de `tamanho_pagina`. Valores perto do teto da API são instáveis.
+
+<a id="inputlistardecisoesfalcao"></a>
+
+### Falcao: `listar_decisoes`
+
+Filtros de `InputListarDecisoesFalcao`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
+* `colecao` (`str`, padrão `'acordaos'`). Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursorevista`; `precedentes` traz enunciados (súmulas, OJs), e não decisões.
+* `tamanho_pagina` (`int`, padrão `10`). Só `5` ou `10`, os tamanhos que o backend libera sem login.
+* `tribunais` (`str | list[str] | None`, padrão `None`). Siglas, como `TST` ou `TRT3`. Um valor, uma lista ou valores separados por vírgula.
+* `relator` (`str | list[str] | None`, padrão `None`). Um valor, uma lista ou valores separados por vírgula.
+* `orgao_julgador` (`str | list[str] | None`, padrão `None`). Um valor, uma lista ou valores separados por vírgula.
+* `classe` (`str | list[str] | None`, padrão `None`). Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por extenso não acha nada, sem erro. Um valor, uma lista ou valores separados por vírgula.
+* `fase_processual` (`str | list[str] | None`, padrão `None`). Um valor, uma lista ou valores separados por vírgula.
+* `prioridade` (`str | list[str] | None`, padrão `None`). Um valor, uma lista ou valores separados por vírgula.
+* `tem_ementa` (`bool | None`, padrão `None`). `True`, só os documentos com ementa; `False`, só os sem ementa.
+* `somente_ementa` (`bool | None`, padrão `None`). Busca o termo só nas ementas, e então só nos documentos com ementa; não combina com `tem_ementa=False`.
+* `ordenacao` (`str | None`, padrão `None`). Uma de `mais_relevante`, `mais_recente`, `menos_recente`. Sem ela, `menos_recente` na coleta de todas as páginas e com `retomada`, salvo em `precedentes`; nos demais casos, a relevância do backend.
+* `data_juntada_inicio` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_juntada_fim` (`str | date | None`, padrão `None`). Sem o início, a busca envia `dataInicio=1900-01-01`, porque o backend recusa `dataFim` sozinho; fim anterior a essa data é recusado.
+
+<a id="inputauthjusbr"></a>
+
+### JusBR: `auth`
+
+Filtros de `InputAuthJusBR`, passados por `**kwargs`.
+
+Sem filtros fora da assinatura.
+
+<a id="inputauthgovbrjusbr"></a>
+
+### JusBR: `auth_govbr`
+
+Filtros de `InputAuthGovbrJusBR`, passados por `**kwargs`.
+
+Sem filtros fora da assinatura.
+
+<a id="inputcpopgjusbr"></a>
+
+### JusBR: `cpopg`
+
+Filtros de `InputCPOPGJusBR`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+<a id="inputdownloaddocumentsjusbr"></a>
+
+### JusBR: `download_documents`
+
+Filtros de `InputDownloadDocumentsJusBR`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+
+<a id="inputauthgovbrpdpj"></a>
+
+### PDPJ: `auth_govbr`
+
+Filtros de `InputAuthGovbrPdpj`, passados por `**kwargs`.
+
+Sem filtros fora da assinatura.
+
+<a id="inputcontarpdpj"></a>
+
+### PDPJ: `contar`
+
+Filtros de `InputContarPdpj`, passados por `**kwargs`.
+
+* `numero_processo` (`str | None`, padrão `None`).
+* `numero_processo_sintetico` (`str | None`, padrão `None`).
+* `id` (`str | None`, padrão `None`). Identificador interno do processo no Data Lake.
+* `id_fonte_dados_codex` (`str | None`, padrão `None`). Campo `idFonteDadosCodex` da API.
+* `cpf_cnpj_parte` (`str | None`, padrão `None`). CPF ou CNPJ da parte, com ou sem formatação.
+* `nome_parte` (`str | None`, padrão `None`).
+* `outro_nome_parte` (`str | None`, padrão `None`).
+* `polo_parte` (`str | None`, padrão `None`). `ATIVO` ou `PASSIVO`.
+* `situacao_parte` (`str | None`, padrão `None`).
+* `nome_representante` (`str | None`, padrão `None`).
+* `oab_representante` (`str | None`, padrão `None`). OABs separadas por vírgula, como `GO64656,SP12345`.
+* `cpf_representante` (`str | None`, padrão `None`). CPF do representante, com ou sem formatação.
+* `href` (`str | None`, padrão `None`). Caminho da pessoa, como `/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09`.
+* `id_assunto_judicial` (`str | None`, padrão `None`). Códigos numéricos de assunto separados por vírgula.
+* `id_classe` (`str | None`, padrão `None`). Códigos numéricos de classe separados por vírgula.
+* `id_orgao_julgador` (`int | str | list[int | str] | None`, padrão `None`). O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.
+* `instancia` (`str | None`, padrão `None`). Por exemplo, `PRIMEIRO_GRAU` ou `SEGUNDO_GRAU`.
+* `segmento_justica` (`str | None`, padrão `None`). Por exemplo, `JUSTICA_FEDERAL` ou `JUSTICA_ESTADUAL`.
+* `tribunal` (`str | None`, padrão `None`). Até cinco siglas separadas por vírgula.
+* `numero_historico` (`str | None`, padrão `None`). Número histórico da tramitação no STF, como `HC-244185`.
+* `data_atualizacao_inicio`, `data_atualizacao_fim` (`str | None`, padrão `None`). Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
+* `data_primeiro_ajuizamento_inicio`, `data_primeiro_ajuizamento_fim` (`str | None`, padrão `None`). Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
+
+<a id="inputpesquisapdpj"></a>
+
+### PDPJ: `pesquisa`
+
+Filtros de `InputPesquisaPdpj`, passados por `**kwargs`.
+
+* `numero_processo` (`str | None`, padrão `None`).
+* `numero_processo_sintetico` (`str | None`, padrão `None`).
+* `id` (`str | None`, padrão `None`). Identificador interno do processo no Data Lake.
+* `id_fonte_dados_codex` (`str | None`, padrão `None`). Campo `idFonteDadosCodex` da API.
+* `cpf_cnpj_parte` (`str | None`, padrão `None`). CPF ou CNPJ da parte, com ou sem formatação.
+* `nome_parte` (`str | None`, padrão `None`).
+* `outro_nome_parte` (`str | None`, padrão `None`).
+* `polo_parte` (`str | None`, padrão `None`). `ATIVO` ou `PASSIVO`.
+* `situacao_parte` (`str | None`, padrão `None`).
+* `nome_representante` (`str | None`, padrão `None`).
+* `oab_representante` (`str | None`, padrão `None`). OABs separadas por vírgula, como `GO64656,SP12345`.
+* `cpf_representante` (`str | None`, padrão `None`). CPF do representante, com ou sem formatação.
+* `href` (`str | None`, padrão `None`). Caminho da pessoa, como `/pessoas/1fe353ba-98a2-5ba7-889b-324e2e901d09`.
+* `id_assunto_judicial` (`str | None`, padrão `None`). Códigos numéricos de assunto separados por vírgula.
+* `id_classe` (`str | None`, padrão `None`). Códigos numéricos de classe separados por vírgula.
+* `id_orgao_julgador` (`int | str | list[int | str] | None`, padrão `None`). O cliente junta a lista por vírgula. Id vazio é recusado; texto em branco não filtra.
+* `instancia` (`str | None`, padrão `None`). Por exemplo, `PRIMEIRO_GRAU` ou `SEGUNDO_GRAU`.
+* `segmento_justica` (`str | None`, padrão `None`). Por exemplo, `JUSTICA_FEDERAL` ou `JUSTICA_ESTADUAL`.
+* `tribunal` (`str | None`, padrão `None`). Até cinco siglas separadas por vírgula.
+* `numero_historico` (`str | None`, padrão `None`). Número histórico da tramitação no STF, como `HC-244185`.
+* `data_atualizacao_inicio`, `data_atualizacao_fim` (`str | None`, padrão `None`). Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
+* `data_primeiro_ajuizamento_inicio`, `data_primeiro_ajuizamento_fim` (`str | None`, padrão `None`). Formato `yyyy-MM-dd'T'HH:mm:ss.SSS`.
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `fase` (`str | None`, padrão `None`). `CONHECIMENTO`, `EXECUÇÃO`, `INVÁLIDO`, `INVESTIGATÓRIA`, `NÃO INFORMADO`, `OUTRO` ou `PRÉ-PROCESSUAL`.
+* `situacao_atual` (`str | None`, padrão `None`). Use os acentos e maiúsculas da API. Exemplos incluem `Tramitando`, `Baixado definitivamente`, `Arquivado provisoriamente` e `Suspenso/sobrestado por Recurso Repetitivo`. Consulte a lista completa na especificação.
+* `tipo_operacao` (`str | None`, padrão `None`). `Inserção de processo`, `Alteração de documentos`, `Alteração de metadados`, `Alteração de movimentos`, `Alteração de partes`, `Exclusão de processo` ou `Identificação de petição inicial`.
+* `campo_ordenacao` (`str | None`, padrão `None`). Ordem decrescente por `dataHoraUltimoMovimento` (padrão da API), `dataHoraAtualizacao`, `dataHoraPrimeiroAjuizamento` ou `dataHoraUltimoAjuizamento`.
+* `itens_por_pagina` (`int`, padrão `100`, mínimo 1). A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a coleta.

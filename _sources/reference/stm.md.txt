@@ -1,0 +1,42 @@
+# STM: `STMScraper`
+
+Referência completa do raspador do STM. Para uma visão geral, com exemplos e imagens do site, veja a [página do STM](../tribunais/stm.md).
+
+```{eval-rst}
+.. autoclass:: juscraper.courts.stm.client.STMScraper
+   :members:
+   :inherited-members:
+   :show-inheritance:
+```
+
+## Schemas de entrada
+
+Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.stm.schemas.InputCJSGSTM
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.stm.schemas.InputBaixarInteirosTeoresSTM
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.stm.schemas.InputBaixarModaisSTM
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.stm.schemas.InputListarProcessosSTM
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.stm.schemas.InputMovimentacoesSTM
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.stm.schemas.InputListarSessoesSTM
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.stm.schemas.InputPautasSTM
+```

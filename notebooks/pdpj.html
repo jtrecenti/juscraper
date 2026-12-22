@@ -1,649 +1,645 @@
-<!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" lang="pt" xml:lang="pt"><head>
+<!doctype html>
+<html class="no-js" lang="pt-BR" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta property="og:title" content="PDPJ: Plataforma Digital do Poder Judiciário (API de processos do Data Lake)" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://jtrecenti.github.io/juscraper/notebooks/pdpj.html" />
+<meta property="og:site_name" content="juscraper" />
+<meta property="og:description" content="Este notebook mostra como usar o agregador pdpj do juscraper para consultar a API DATALAKE - API Processos do PDPJ. A API é parecida com a do Jus.br: exige um JWT (um token de acesso, código tempor..." />
+<meta name="description" content="Este notebook mostra como usar o agregador pdpj do juscraper para consultar a API DATALAKE - API Processos do PDPJ. A API é parecida com a do Jus.br: exige um JWT (um token de acesso, código tempor..." />
 
-<meta charset="utf-8">
-<meta name="generator" content="quarto-1.6.26">
+<link rel="alternate" type="text/markdown" href="pdpj.html.md">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="Filtros" href="../filtros.html"><link rel="prev" title="PDPJ: PDPJ, a Plataforma Digital do Poder Judiciário (base nacional de processos)" href="../tribunais/pdpj.html">
+        <link rel="canonical" href="https://jtrecenti.github.io/juscraper/notebooks/pdpj.html">
 
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>PDPJ: Plataforma Digital do Poder Judiciário (API de processos do Data Lake) - juscraper</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/autodoc_pydantic.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/juscraper.css?v=c05ab4f0" />
+    
+    
 
 
-<title>PDPJ - DATALAKE de Processos – juscraper</title>
 <style>
-code{white-space: pre-wrap;}
-span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
-div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
-ul.task-list{list-style: none;}
-ul.task-list li input[type="checkbox"] {
-  width: 0.8em;
-  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
-  vertical-align: middle;
-}
-/* CSS for syntax highlighting */
-pre > code.sourceCode { white-space: pre; position: relative; }
-pre > code.sourceCode > span { line-height: 1.25; }
-pre > code.sourceCode > span:empty { height: 1.2em; }
-.sourceCode { overflow: visible; }
-code.sourceCode > span { color: inherit; text-decoration: inherit; }
-div.sourceCode { margin: 1em 0; }
-pre.sourceCode { margin: 0; }
-@media screen {
-div.sourceCode { overflow: auto; }
-}
-@media print {
-pre > code.sourceCode { white-space: pre-wrap; }
-pre > code.sourceCode > span { display: inline-block; text-indent: -5em; padding-left: 5em; }
-}
-pre.numberSource code
-  { counter-reset: source-line 0; }
-pre.numberSource code > span
-  { position: relative; left: -4em; counter-increment: source-line; }
-pre.numberSource code > span > a:first-child::before
-  { content: counter(source-line);
-    position: relative; left: -1em; text-align: right; vertical-align: baseline;
-    border: none; display: inline-block;
-    -webkit-touch-callout: none; -webkit-user-select: none;
-    -khtml-user-select: none; -moz-user-select: none;
-    -ms-user-select: none; user-select: none;
-    padding: 0 4px; width: 4em;
-  }
-pre.numberSource { margin-left: 3em;  padding-left: 4px; }
-div.sourceCode
-  {   }
-@media screen {
-pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
-}
-</style>
-
-
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.5.1/jquery.min.js" integrity="sha512-bLT0Qm9VnAYZDflyKcBaQ2gg0hSYNQrJ8RilYldYQ1FxQYoCLtUjuuRuZo+fjqhx/qtq/1itJ0C2ejDxltZVFg==" crossorigin="anonymous"></script><script src="../site_libs/quarto-nav/quarto-nav.js"></script>
-<script src="../site_libs/quarto-nav/headroom.min.js"></script>
-<script src="../site_libs/clipboard/clipboard.min.js"></script>
-<script src="../site_libs/quarto-search/autocomplete.umd.js"></script>
-<script src="../site_libs/quarto-search/fuse.min.js"></script>
-<script src="../site_libs/quarto-search/quarto-search.js"></script>
-<meta name="quarto:offset" content="../">
-<link href="../notebooks/comunica_cnj.html" rel="next">
-<link href="../notebooks/jusbr.html" rel="prev">
-<script src="../site_libs/quarto-html/quarto.js"></script>
-<script src="../site_libs/quarto-html/popper.min.js"></script>
-<script src="../site_libs/quarto-html/tippy.umd.min.js"></script>
-<script src="../site_libs/quarto-html/anchor.min.js"></script>
-<link href="../site_libs/quarto-html/tippy.css" rel="stylesheet">
-<link href="../site_libs/quarto-html/quarto-syntax-highlighting-0c8af03b2fbd4cf44d6703e337af0e8d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
-<script src="../site_libs/bootstrap/bootstrap.min.js"></script>
-<link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-410fcc0e9a49465c13eada82f2822ec8.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
-<script id="quarto-search-options" type="application/json">{
-  "location": "navbar",
-  "copy-button": false,
-  "collapse-after": 3,
-  "panel-placement": "end",
-  "type": "overlay",
-  "limit": 50,
-  "keyboard-shortcut": [
-    "f",
-    "/",
-    "s"
-  ],
-  "show-item-context": false,
-  "language": {
-    "search-no-results-text": "Nenhum resultado",
-    "search-matching-documents-text": "documentos correspondentes",
-    "search-copy-link-title": "Copiar link para a busca",
-    "search-hide-matches-text": "Esconder correspondências adicionais",
-    "search-more-match-text": "mais correspondência neste documento",
-    "search-more-matches-text": "mais correspondências neste documento",
-    "search-clear-button-title": "Limpar",
-    "search-text-placeholder": "",
-    "search-detached-cancel-button-title": "Cancelar",
-    "search-submit-button-title": "Enviar",
-    "search-label": "Procurar"
-  }
-}</script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" integrity="sha512-c3Nl8+7g4LMSTdrm621y7kf9v3SDPnhxLNhcjFJbKECVnmZHTdo+IRO05sNLTH/D3vA6u1X32ehoLC7WFVdheg==" crossorigin="anonymous"></script>
-
-<script type="application/javascript">define('jquery', [],function() {return window.jQuery;})</script>
-
-
-<link rel="stylesheet" href="reference/_styles-quartodoc.css">
-</head>
-
-<body class="nav-sidebar floating nav-fixed">
-
-<div id="quarto-search-results"></div>
-  <header id="quarto-header" class="headroom fixed-top">
-    <nav class="navbar navbar-expand-lg " data-bs-theme="dark">
-      <div class="navbar-container container-fluid">
-      <div class="navbar-brand-container mx-auto">
-    <a class="navbar-brand" href="../index.html">
-    <span class="navbar-title">juscraper</span>
-    </a>
-  </div>
-            <div id="quarto-search" class="" title="Procurar"></div>
-          <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarCollapse" aria-controls="navbarCollapse" role="menu" aria-expanded="false" aria-label="Alternar de navegação" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
-  <span class="navbar-toggler-icon"></span>
-</button>
-          <div class="collapse navbar-collapse" id="navbarCollapse">
-            <ul class="navbar-nav navbar-nav-scroll me-auto">
-  <li class="nav-item">
-    <a class="nav-link active" href="../index.html" aria-current="page"> 
-<span class="menu-text">Início</span></a>
-  </li>  
-  <li class="nav-item">
-    <a class="nav-link" href="../reference/index.html"> 
-<span class="menu-text">Referência da API</span></a>
-  </li>  
-</ul>
-            <ul class="navbar-nav navbar-nav-scroll ms-auto">
-  <li class="nav-item compact">
-    <a class="nav-link" href="https://github.com/jtrecenti/juscraper"> <i class="bi bi-github" role="img" aria-label="Repositório no GitHub">
-</i> 
-<span class="menu-text"></span></a>
-  </li>  
-</ul>
-          </div> <!-- /navcollapse -->
-            <div class="quarto-navbar-tools">
-</div>
-      </div> <!-- /container-fluid -->
-    </nav>
-  <nav class="quarto-secondary-nav">
-    <div class="container-fluid d-flex">
-      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
-        <i class="bi bi-layout-text-sidebar-reverse"></i>
-      </button>
-        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item">Exemplos</li><li class="breadcrumb-item"><a href="../notebooks/datajud.html">Agregadores</a></li><li class="breadcrumb-item"><a href="../notebooks/pdpj.html">PDPJ</a></li></ol></nav>
-        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Alternar barra lateral" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
-        </a>
-    </div>
-  </nav>
-</header>
-<!-- content -->
-<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article page-navbar">
-<!-- sidebar -->
-  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
-    <div class="sidebar-menu-container"> 
-    <ul class="list-unstyled mt-1">
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Início</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../reference/index.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Referência da API</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../api-conventions.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">API Conventions</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../filtros.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Filtros</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../setup.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Setup and access</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../stf.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">STF collection and checkpoints</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../condutas-dos-sistemas.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">O que os sistemas dos tribunais fazem sem avisar</span></a>
-  </div>
-</li>
-        <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../uso-responsavel.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Uso responsável e aspectos jurídicos</span></a>
-  </div>
-</li>
-        <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
- <span class="menu-text">Exemplos</span></a>
-          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Alternar seção">
-            <i class="bi bi-chevron-right ms-2"></i>
-          </a> 
-      </div>
-      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
-          <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <a class="sidebar-item-text sidebar-link text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false">
- <span class="menu-text">Tribunais</span></a>
-          <a class="sidebar-item-toggle text-start collapsed" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="false" aria-label="Alternar seção">
-            <i class="bi bi-chevron-right ms-2"></i>
-          </a> 
-      </div>
-      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth2 ">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjac.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJAC</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjal.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJAL</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjam.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJAM</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjce.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJCE</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjba.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJBA</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjdft.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJDFT</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjmt.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJMT</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjpa.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJPA</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjpb.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJPB</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjpe.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJPE</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjpi.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJPI</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjpr.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJPR</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjrn.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJRN</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjro.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJRO</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjrr.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJRR</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjrj.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJRJ</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjrs.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJRS</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjsc.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJSC</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjes.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJES</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjto.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJTO</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjmg.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJMG</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjms.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJMS</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tjsp.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TJSP</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/trf1.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TRF1</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/trf3.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TRF3</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/trf5.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TRF5</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/trf6.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TRF6</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/tse.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">TSE</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/stm.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">STM</span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-          <li class="sidebar-item sidebar-item-section">
-      <div class="sidebar-item-container"> 
-            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true">
- <span class="menu-text">Agregadores</span></a>
-          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-3" role="navigation" aria-expanded="true" aria-label="Alternar seção">
-            <i class="bi bi-chevron-right ms-2"></i>
-          </a> 
-      </div>
-      <ul id="quarto-sidebar-section-3" class="collapse list-unstyled sidebar-section depth2 show">  
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/datajud.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Datajud</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/jusbr.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Jus.br</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/pdpj.html" class="sidebar-item-text sidebar-link active">
- <span class="menu-text">PDPJ</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/comunica_cnj.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">ComunicaCNJ</span></a>
-  </div>
-</li>
-          <li class="sidebar-item">
-  <div class="sidebar-item-container"> 
-  <a href="../notebooks/falcao.html" class="sidebar-item-text sidebar-link">
- <span class="menu-text">Falcao (JT)</span></a>
-  </div>
-</li>
-      </ul>
-  </li>
-      </ul>
-  </li>
-    </ul>
-    </div>
-</nav>
-<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
-<!-- margin-sidebar -->
-    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
-        <nav id="TOC" role="doc-toc" class="toc-active">
-    <h2 id="toc-title">Nesta página</h2>
-   
-  <ul>
-  <li><a href="#sumario" id="toc-sumario" class="nav-link active" data-scroll-target="#sumario">Sumario</a></li>
-  <li><a href="#como-obter-o-token-jwt" id="toc-como-obter-o-token-jwt" class="nav-link" data-scroll-target="#como-obter-o-token-jwt"></a><a id="autenticacao" class="nav-link" data-scroll-target="undefined"></a>Como obter o token JWT</li>
-  <li><a href="#verificar-se-um-processo-existe" id="toc-verificar-se-um-processo-existe" class="nav-link" data-scroll-target="#verificar-se-um-processo-existe"></a><a id="existe" class="nav-link" data-scroll-target="undefined"></a>Verificar se um processo existe</li>
-  <li><a href="#detalhes-do-processo" id="toc-detalhes-do-processo" class="nav-link" data-scroll-target="#detalhes-do-processo"></a><a id="cpopg" class="nav-link" data-scroll-target="undefined"></a>Detalhes do processo
-  <ul class="collapse">
-  <li><a href="#multiplos-processos-de-uma-vez" id="toc-multiplos-processos-de-uma-vez" class="nav-link" data-scroll-target="#multiplos-processos-de-uma-vez">Multiplos processos de uma vez</a></li>
-  </ul></li>
-  <li><a href="#documentos-movimentos-e-partes" id="toc-documentos-movimentos-e-partes" class="nav-link" data-scroll-target="#documentos-movimentos-e-partes"></a><a id="sub-recursos" class="nav-link" data-scroll-target="undefined"></a>Documentos, movimentos e partes</li>
-  <li><a href="#busca-profunda-pesquisa-e-contagem-contar" id="toc-busca-profunda-pesquisa-e-contagem-contar" class="nav-link" data-scroll-target="#busca-profunda-pesquisa-e-contagem-contar"></a><a id="pesquisa" class="nav-link" data-scroll-target="undefined"></a>Busca profunda (<code>pesquisa</code>) e contagem (<code>contar</code>)
-  <ul class="collapse">
-  <li><a href="#validacao-de-kwargs" id="toc-validacao-de-kwargs" class="nav-link" data-scroll-target="#validacao-de-kwargs">Validacao de kwargs</a></li>
-  </ul></li>
-  <li><a href="#baixando-textos-e-binarios-dos-documentos" id="toc-baixando-textos-e-binarios-dos-documentos" class="nav-link" data-scroll-target="#baixando-textos-e-binarios-dos-documentos"></a><a id="download" class="nav-link" data-scroll-target="undefined"></a>Baixando textos e binarios dos documentos</li>
-  <li><a href="#persistindo-em-disco" id="toc-persistindo-em-disco" class="nav-link" data-scroll-target="#persistindo-em-disco">Persistindo em disco</a></li>
-  <li><a href="#erros-comuns" id="toc-erros-comuns" class="nav-link" data-scroll-target="#erros-comuns">Erros comuns</a></li>
-  <li><a href="#referencia-rapida-da-api-publica" id="toc-referencia-rapida-da-api-publica" class="nav-link" data-scroll-target="#referencia-rapida-da-api-publica">Referencia rapida da API publica</a></li>
-  </ul>
-<div class="toc-actions"><ul><li><a href="https://github.com/jtrecenti/juscraper/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li><li><a href="https://github.dev/jtrecenti/juscraper/blob/main/docs/notebooks/pdpj.ipynb" class="toc-action"><i class="bi empty"></i>Editar essa página</a></li></ul></div></nav>
-    </div>
-<!-- main -->
-<main class="content" id="quarto-document-content">
-
-<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item">Exemplos</li><li class="breadcrumb-item"><a href="../notebooks/datajud.html">Agregadores</a></li><li class="breadcrumb-item"><a href="../notebooks/pdpj.html">PDPJ</a></li></ol></nav>
-<div class="quarto-title">
-<h1 class="title">PDPJ - DATALAKE de Processos</h1>
-</div>
-
-
-
-<div class="quarto-title-meta">
-
-    
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  --color-brand-primary: #005f73;
+  --color-brand-content: #005f73;
   
-    
-  </div>
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --color-brand-primary: #4fb3c8;
+  --color-brand-content: #4fb3c8;
   
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --color-brand-primary: #4fb3c8;
+  --color-brand-content: #4fb3c8;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
 
 
-</header>
 
-
-<p>Este notebook demonstra como usar o agregador <code>pdpj</code> do <code>juscraper</code> para consultar a <a href="https://api-processo-integracao.data-lake.pdpj.jus.br/processo-api/swagger-ui.html">API DATALAKE - API Processos do PDPJ</a>. A API e parecida com a do Jus.br: requer um JWT no header <code>Authorization: Bearer &lt;token&gt;</code>, mas expoe varios endpoints documentados (busca profunda com filtros, contagem, partes, movimentos, documentos, texto e binario).</p>
-<section id="sumario" class="level2">
-<h2 class="anchored" data-anchor-id="sumario">Sumario</h2>
-<ol type="1">
-<li><a href="#autenticacao">Autenticacao</a></li>
-<li><a href="#existe">Verificar se um processo existe (<code>existe</code>)</a></li>
-<li><a href="#cpopg">Detalhes de um processo (<code>cpopg</code>)</a></li>
-<li><a href="#sub-recursos">Documentos, movimentos e partes</a></li>
-<li><a href="#pesquisa">Busca profunda (<code>pesquisa</code> / <code>contar</code>)</a></li>
-<li><a href="#download">Download dos textos e binarios (<code>download_documents</code>)</a></li>
-</ol>
-</section>
-<section id="como-obter-o-token-jwt" class="level2">
-<h2 class="anchored" data-anchor-id="como-obter-o-token-jwt"><a id="autenticacao"></a>Como obter o token JWT</h2>
-<ol type="1">
-<li>Acesse <a href="https://www.jus.br" class="uri">https://www.jus.br</a> e faca login com gov.br.</li>
-<li>Entre em <a href="https://portaldeservicos.pdpj.jus.br/consulta" class="uri">https://portaldeservicos.pdpj.jus.br/consulta</a>.</li>
-<li>Abra a aba <strong>Network</strong> do navegador (F12) e atualize a pagina (F5).</li>
-<li>Procure a requisicao <code>token</code> (POST), clique nela.</li>
-<li>Na aba <strong>Resposta</strong>, copie o valor de <code>access_token</code> – esse e o JWT.</li>
-</ol>
-<blockquote class="blockquote">
-<p>O token expira em algumas horas. Para uso interativo, prefira coloca-lo em variavel de ambiente (<code>JUSCRAPER_PDPJ_TOKEN</code>).</p>
-</blockquote>
-<div id="c48112a1" class="cell" data-execution_count="1">
-<div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> getpass <span class="im">import</span> getpass</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>pdpj <span class="op">=</span> jus.scraper(<span class="st">"pdpj"</span>, sleep_time<span class="op">=</span><span class="fl">0.2</span>, verbose<span class="op">=</span><span class="dv">1</span>)</span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>token <span class="op">=</span> os.environ.get(<span class="st">"JUSCRAPER_PDPJ_TOKEN"</span>) <span class="kw">or</span> getpass(<span class="st">"Cole o JWT do PDPJ: "</span>)</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>pdpj.auth(token<span class="op">=</span>token)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-display" data-execution_count="1">
-<pre><code>True</code></pre>
-</div>
-</div>
-</section>
-<section id="verificar-se-um-processo-existe" class="level2">
-<h2 class="anchored" data-anchor-id="verificar-se-um-processo-existe"><a id="existe"></a>Verificar se um processo existe</h2>
-<p>O endpoint <code>/existe</code> aceita um CNJ (com ou sem mascara) e devolve <code>True</code>/<code>False</code>. O scraper aceita string (retorna <code>bool</code>) ou lista (retorna DataFrame).</p>
-<div id="daf3499c" class="cell" data-execution_count="2">
-<div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>pdpj.existe(<span class="st">"10029886420194014100"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-display" data-execution_count="2">
-<pre><code>True</code></pre>
-</div>
-</div>
-<div id="7ad31aba" class="cell" data-execution_count="3">
-<div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>pdpj.existe([</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"10029886420194014100"</span>,</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"50211226520184036100"</span>,</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"00000000000000000000"</span>,  <span class="co"># nao existe</span></span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>])</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-display" data-execution_count="3">
-<div>
-
-
-<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
-<thead>
-<tr class="header">
-<th data-quarto-table-cell-role="th"></th>
-<th data-quarto-table-cell-role="th">processo</th>
-<th data-quarto-table-cell-role="th">existe</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">0</td>
-<td>10029886420194014100</td>
-<td>True</td>
-</tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">1</td>
-<td>50211226520184036100</td>
-<td>True</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">2</td>
-<td>00000000000000000000</td>
-<td>True</td>
-</tr>
-</tbody>
-</table>
-
-</div>
-</div>
-</div>
-</section>
-<section id="detalhes-do-processo" class="level2">
-<h2 class="anchored" data-anchor-id="detalhes-do-processo"><a id="cpopg"></a>Detalhes do processo</h2>
-<p><code>cpopg(id_cnj)</code> chama <code>GET /processos/{numeroProcesso}</code> e devolve um DataFrame. Cada linha tem:</p>
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">juscraper</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="../index.html">
+  
+  <span class="sidebar-brand-text">juscraper</span>
+  
+</a><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Buscar" name="q" aria-label="Buscar">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Comece aqui</span></p>
 <ul>
-<li><code>processo</code>: CNJ pesquisado (so digitos)</li>
-<li><code>numero_processo</code>: CNJ formatado pela API (<code>NNNNNNN-DD.AAAA.J.TR.OOOO</code>)</li>
-<li><code>sigla_tribunal</code>, <code>segmento_justica</code>, <code>nivel_sigilo</code>, <code>data_atualizacao</code></li>
-<li><code>detalhes</code>: dict completo da resposta (tramitacoes, classes, assuntos, partes etc.)</li>
+<li class="toctree-l1"><a class="reference internal" href="../primeiros-passos.html">Primeiros passos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../o-que-coletar.html">O que dá para coletar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../setup.html">Instalação e acesso</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../para-ias.html">Usar com assistentes de IA</a></li>
 </ul>
-<div id="2ac43502" class="cell" data-execution_count="4">
-<div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>df <span class="op">=</span> pdpj.cpopg(<span class="st">"1002988-64.2019.4.01.4100"</span>)</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>df[[<span class="st">"processo"</span>, <span class="st">"numero_processo"</span>, <span class="st">"sigla_tribunal"</span>, <span class="st">"segmento_justica"</span>]]</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-display" data-execution_count="4">
-<div>
+<p class="caption" role="heading"><span class="caption-text">Tribunais</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="../tribunais.html">Tribunais e agregadores</a><input aria-label="Toggle navigation of Tribunais e agregadores" checked="" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/stf.html">STF</a><input aria-label="Toggle navigation of STF" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="../stf.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tse.html">TSE</a><input aria-label="Toggle navigation of TSE" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tse.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/stm.html">STM</a><input aria-label="Toggle navigation of STM" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="stm.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjac.html">TJAC</a><input aria-label="Toggle navigation of TJAC" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjac.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjal.html">TJAL</a><input aria-label="Toggle navigation of TJAL" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjal.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjam.html">TJAM</a><input aria-label="Toggle navigation of TJAM" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjam.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjba.html">TJBA</a><input aria-label="Toggle navigation of TJBA" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjba.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjce.html">TJCE</a><input aria-label="Toggle navigation of TJCE" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjce.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjdft.html">TJDFT</a><input aria-label="Toggle navigation of TJDFT" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjdft.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjes.html">TJES</a><input aria-label="Toggle navigation of TJES" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjes.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjmg.html">TJMG</a><input aria-label="Toggle navigation of TJMG" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjmg.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjms.html">TJMS</a><input aria-label="Toggle navigation of TJMS" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjms.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjmt.html">TJMT</a><input aria-label="Toggle navigation of TJMT" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjmt.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjpa.html">TJPA</a><input aria-label="Toggle navigation of TJPA" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjpa.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjpb.html">TJPB</a><input aria-label="Toggle navigation of TJPB" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjpb.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjpe.html">TJPE</a><input aria-label="Toggle navigation of TJPE" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjpe.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjpi.html">TJPI</a><input aria-label="Toggle navigation of TJPI" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjpi.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjpr.html">TJPR</a><input aria-label="Toggle navigation of TJPR" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjpr.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjrj.html">TJRJ</a><input aria-label="Toggle navigation of TJRJ" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjrj.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjrn.html">TJRN</a><input aria-label="Toggle navigation of TJRN" class="toctree-checkbox" id="toctree-checkbox-21" name="toctree-checkbox-21" role="switch" type="checkbox"/><label for="toctree-checkbox-21"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjrn.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjro.html">TJRO</a><input aria-label="Toggle navigation of TJRO" class="toctree-checkbox" id="toctree-checkbox-22" name="toctree-checkbox-22" role="switch" type="checkbox"/><label for="toctree-checkbox-22"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjro.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjrr.html">TJRR</a><input aria-label="Toggle navigation of TJRR" class="toctree-checkbox" id="toctree-checkbox-23" name="toctree-checkbox-23" role="switch" type="checkbox"/><label for="toctree-checkbox-23"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjrr.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjrs.html">TJRS</a><input aria-label="Toggle navigation of TJRS" class="toctree-checkbox" id="toctree-checkbox-24" name="toctree-checkbox-24" role="switch" type="checkbox"/><label for="toctree-checkbox-24"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjrs.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjsc.html">TJSC</a><input aria-label="Toggle navigation of TJSC" class="toctree-checkbox" id="toctree-checkbox-25" name="toctree-checkbox-25" role="switch" type="checkbox"/><label for="toctree-checkbox-25"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjsc.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjsp.html">TJSP</a><input aria-label="Toggle navigation of TJSP" class="toctree-checkbox" id="toctree-checkbox-26" name="toctree-checkbox-26" role="switch" type="checkbox"/><label for="toctree-checkbox-26"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjsp.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/tjto.html">TJTO</a><input aria-label="Toggle navigation of TJTO" class="toctree-checkbox" id="toctree-checkbox-27" name="toctree-checkbox-27" role="switch" type="checkbox"/><label for="toctree-checkbox-27"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="tjto.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/trf1.html">TRF1</a><input aria-label="Toggle navigation of TRF1" class="toctree-checkbox" id="toctree-checkbox-28" name="toctree-checkbox-28" role="switch" type="checkbox"/><label for="toctree-checkbox-28"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="trf1.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/trf3.html">TRF3</a><input aria-label="Toggle navigation of TRF3" class="toctree-checkbox" id="toctree-checkbox-29" name="toctree-checkbox-29" role="switch" type="checkbox"/><label for="toctree-checkbox-29"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="trf3.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/trf5.html">TRF5</a><input aria-label="Toggle navigation of TRF5" class="toctree-checkbox" id="toctree-checkbox-30" name="toctree-checkbox-30" role="switch" type="checkbox"/><label for="toctree-checkbox-30"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="trf5.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/trf6.html">TRF6</a><input aria-label="Toggle navigation of TRF6" class="toctree-checkbox" id="toctree-checkbox-31" name="toctree-checkbox-31" role="switch" type="checkbox"/><label for="toctree-checkbox-31"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="trf6.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/comunica_cnj.html">ComunicaCNJ</a><input aria-label="Toggle navigation of ComunicaCNJ" class="toctree-checkbox" id="toctree-checkbox-32" name="toctree-checkbox-32" role="switch" type="checkbox"/><label for="toctree-checkbox-32"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="comunica_cnj.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/datajud.html">Datajud</a><input aria-label="Toggle navigation of Datajud" class="toctree-checkbox" id="toctree-checkbox-33" name="toctree-checkbox-33" role="switch" type="checkbox"/><label for="toctree-checkbox-33"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="datajud.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/falcao.html">Falcao</a><input aria-label="Toggle navigation of Falcao" class="toctree-checkbox" id="toctree-checkbox-34" name="toctree-checkbox-34" role="switch" type="checkbox"/><label for="toctree-checkbox-34"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="falcao.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="../tribunais/jusbr.html">JusBR</a><input aria-label="Toggle navigation of JusBR" class="toctree-checkbox" id="toctree-checkbox-35" name="toctree-checkbox-35" role="switch" type="checkbox"/><label for="toctree-checkbox-35"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="jusbr.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 current has-children"><a class="reference internal" href="../tribunais/pdpj.html">PDPJ</a><input aria-label="Toggle navigation of PDPJ" checked="" class="toctree-checkbox" id="toctree-checkbox-36" name="toctree-checkbox-36" role="switch" type="checkbox"/><label for="toctree-checkbox-36"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l3 current current-page"><a class="current reference internal" href="#">Exemplo</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guias</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../uso-responsavel.html">Dados públicos e uso responsável</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Referência</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../reference/index.html">Referência da API</a><input aria-label="Toggle navigation of Referência da API" class="toctree-checkbox" id="toctree-checkbox-37" name="toctree-checkbox-37" role="switch" type="checkbox"/><label for="toctree-checkbox-37"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../reference/stf.html">STF: <code class="docutils literal notranslate"><span class="pre">STFScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tse.html">TSE: <code class="docutils literal notranslate"><span class="pre">TSEScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/stm.html">STM: <code class="docutils literal notranslate"><span class="pre">STMScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjac.html">TJAC: <code class="docutils literal notranslate"><span class="pre">TJACScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjal.html">TJAL: <code class="docutils literal notranslate"><span class="pre">TJALScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjam.html">TJAM: <code class="docutils literal notranslate"><span class="pre">TJAMScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjba.html">TJBA: <code class="docutils literal notranslate"><span class="pre">TJBAScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjce.html">TJCE: <code class="docutils literal notranslate"><span class="pre">TJCEScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjdft.html">TJDFT: <code class="docutils literal notranslate"><span class="pre">TJDFTScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjes.html">TJES: <code class="docutils literal notranslate"><span class="pre">TJESScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjmg.html">TJMG: <code class="docutils literal notranslate"><span class="pre">TJMGScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjms.html">TJMS: <code class="docutils literal notranslate"><span class="pre">TJMSScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjmt.html">TJMT: <code class="docutils literal notranslate"><span class="pre">TJMTScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjpa.html">TJPA: <code class="docutils literal notranslate"><span class="pre">TJPAScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjpb.html">TJPB: <code class="docutils literal notranslate"><span class="pre">TJPBScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjpe.html">TJPE: <code class="docutils literal notranslate"><span class="pre">TJPEScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjpi.html">TJPI: <code class="docutils literal notranslate"><span class="pre">TJPIScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjpr.html">TJPR: <code class="docutils literal notranslate"><span class="pre">TJPRScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjrj.html">TJRJ: <code class="docutils literal notranslate"><span class="pre">TJRJScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjrn.html">TJRN: <code class="docutils literal notranslate"><span class="pre">TJRNScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjro.html">TJRO: <code class="docutils literal notranslate"><span class="pre">TJROScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjrr.html">TJRR: <code class="docutils literal notranslate"><span class="pre">TJRRScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjrs.html">TJRS: <code class="docutils literal notranslate"><span class="pre">TJRSScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjsc.html">TJSC: <code class="docutils literal notranslate"><span class="pre">TJSCScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjsp.html">TJSP: <code class="docutils literal notranslate"><span class="pre">TJSPScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/tjto.html">TJTO: <code class="docutils literal notranslate"><span class="pre">TJTOScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/trf1.html">TRF1: <code class="docutils literal notranslate"><span class="pre">TRF1Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/trf3.html">TRF3: <code class="docutils literal notranslate"><span class="pre">TRF3Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/trf5.html">TRF5: <code class="docutils literal notranslate"><span class="pre">TRF5Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/trf6.html">TRF6: <code class="docutils literal notranslate"><span class="pre">TRF6Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/comunica_cnj.html">ComunicaCNJ: <code class="docutils literal notranslate"><span class="pre">ComunicaCNJScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/datajud.html">Datajud: <code class="docutils literal notranslate"><span class="pre">DatajudScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/falcao.html">Falcao: <code class="docutils literal notranslate"><span class="pre">FalcaoScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/jusbr.html">JusBR: <code class="docutils literal notranslate"><span class="pre">JusbrScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/pdpj.html">PDPJ: <code class="docutils literal notranslate"><span class="pre">PdpjScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="../reference/excecoes.html">Exceções</a></li>
+</ul>
+</li>
+</ul>
 
+</div>
+</div>
 
-<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
-<thead>
-<tr class="header">
-<th data-quarto-table-cell-role="th"></th>
-<th data-quarto-table-cell-role="th">processo</th>
-<th data-quarto-table-cell-role="th">numero_processo</th>
-<th data-quarto-table-cell-role="th">sigla_tribunal</th>
-<th data-quarto-table-cell-role="th">segmento_justica</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">0</td>
-<td>10029886420194014100</td>
-<td>1002988-64.2019.4.01.4100</td>
-<td>TRF1</td>
-<td>JUSTICA_FEDERAL</td>
-</tr>
-</tbody>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/jtrecenti/juscraper/blob/main/docs/notebooks/pdpj.ipynb?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/jtrecenti/juscraper/edit/main/docs/notebooks/pdpj.ipynb" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="pdpj-plataforma-digital-do-poder-judiciario-api-de-processos-do-data-lake">
+<h1>PDPJ: Plataforma Digital do Poder Judiciário (API de processos do Data Lake)<a class="headerlink" href="#pdpj-plataforma-digital-do-poder-judiciario-api-de-processos-do-data-lake" title="Link para este cabeçalho">¶</a></h1>
+<p>Este notebook mostra como usar o agregador <code class="docutils literal notranslate"><span class="pre">pdpj</span></code> do <code class="docutils literal notranslate"><span class="pre">juscraper</span></code> para consultar a <a class="reference external" href="https://api-processo-integracao.data-lake.pdpj.jus.br/processo-api/swagger-ui.html">API DATALAKE - API Processos do PDPJ</a>. A API é parecida com a do Jus.br: exige um JWT (um token de acesso, código temporário que comprova o login) no cabeçalho <code class="docutils literal notranslate"><span class="pre">Authorization:</span> <span class="pre">Bearer</span> <span class="pre">&lt;token&gt;</span></code>. Mas ela oferece vários endpoints documentados (endereços de consulta): busca profunda com filtros, contagem, partes, movimentos, documentos, texto e arquivo binário.</p>
+<section id="sumario">
+<h2>Sumário<a class="headerlink" href="#sumario" title="Link para este cabeçalho">¶</a></h2>
+<ol class="arabic simple">
+<li><p><a class="reference internal" href="#pdpj-autenticacao">Autenticação</a></p></li>
+<li><p><a class="reference internal" href="#pdpj-existe">Verificar se um processo existe (<code class="docutils literal notranslate"><span class="pre">existe</span></code>)</a></p></li>
+<li><p><a class="reference internal" href="#pdpj-cpopg">Detalhes de um processo (<code class="docutils literal notranslate"><span class="pre">cpopg</span></code>)</a></p></li>
+<li><p><a class="reference internal" href="#pdpj-sub-recursos">Documentos, movimentos e partes</a></p></li>
+<li><p><a class="reference internal" href="#pdpj-pesquisa">Busca profunda (<code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> / <code class="docutils literal notranslate"><span class="pre">contar</span></code>)</a></p></li>
+<li><p><a class="reference internal" href="#pdpj-download">Download dos textos e binários (<code class="docutils literal notranslate"><span class="pre">download_documents</span></code>)</a></p></li>
+</ol>
+</section>
+<section id="pdpj-autenticacao">
+<span id="como-obter-o-token-jwt"></span><h2>Como obter o token JWT<a class="headerlink" href="#pdpj-autenticacao" title="Link para este cabeçalho">¶</a></h2>
+<ol class="arabic simple">
+<li><p>Acesse <a class="reference external" href="https://www.jus.br">https://www.jus.br</a> e faça login com o gov.br.</p></li>
+<li><p>Entre em <a class="reference external" href="https://portaldeservicos.pdpj.jus.br/consulta">https://portaldeservicos.pdpj.jus.br/consulta</a>.</p></li>
+<li><p>Abra a aba <strong>Network</strong> (Rede) das ferramentas do navegador (F12) e atualize a página (F5).</p></li>
+<li><p>Procure a requisição <code class="docutils literal notranslate"><span class="pre">token</span></code> (POST) e clique nela.</p></li>
+<li><p>Na aba <strong>Resposta</strong>, copie o valor de <code class="docutils literal notranslate"><span class="pre">access_token</span></code>: esse é o JWT.</p></li>
+</ol>
+<blockquote>
+<div><p>O token expira em algumas horas. Para uso interativo, prefira guardá-lo na variável de ambiente <code class="docutils literal notranslate"><span class="pre">JUSCRAPER_PDPJ_TOKEN</span></code>.</p>
+</div></blockquote>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">getpass</span><span class="w"> </span><span class="kn">import</span> <span class="n">getpass</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+
+<span class="n">pdpj</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"pdpj"</span><span class="p">,</span> <span class="n">sleep_time</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">verbose</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+<span class="n">token</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"JUSCRAPER_PDPJ_TOKEN"</span><span class="p">)</span> <span class="ow">or</span> <span class="n">getpass</span><span class="p">(</span><span class="s2">"Cole o JWT do PDPJ: "</span><span class="p">)</span>
+<span class="n">pdpj</span><span class="o">.</span><span class="n">auth</span><span class="p">(</span><span class="n">token</span><span class="o">=</span><span class="n">token</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>True
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+<section id="pdpj-existe">
+<span id="verificar-se-um-processo-existe"></span><h2>Verificar se um processo existe<a class="headerlink" href="#pdpj-existe" title="Link para este cabeçalho">¶</a></h2>
+<p>O endpoint <code class="docutils literal notranslate"><span class="pre">/existe</span></code> aceita um número CNJ (com ou sem máscara, isto é, com ou sem pontos e traços) e devolve <code class="docutils literal notranslate"><span class="pre">True</span></code>/<code class="docutils literal notranslate"><span class="pre">False</span></code>. O raspador aceita um texto (e devolve <code class="docutils literal notranslate"><span class="pre">bool</span></code>) ou uma lista (e devolve um DataFrame).</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">pdpj</span><span class="o">.</span><span class="n">existe</span><span class="p">(</span><span class="s2">"10029886420194014100"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>True
+</pre></div>
+</div>
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">pdpj</span><span class="o">.</span><span class="n">existe</span><span class="p">([</span>
+    <span class="s2">"10029886420194014100"</span><span class="p">,</span>
+    <span class="s2">"50211226520184036100"</span><span class="p">,</span>
+    <span class="s2">"00000000000000000000"</span><span class="p">,</span>  <span class="c1"># nao existe</span>
+<span class="p">])</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>existe</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>10029886420194014100</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>50211226520184036100</td>
+      <td>True</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>00000000000000000000</td>
+      <td>True</td>
+    </tr>
+  </tbody>
 </table>
+</div></div></div>
+</div>
+</section>
+<section id="pdpj-cpopg">
+<span id="detalhes-do-processo"></span><h2>Detalhes do processo<a class="headerlink" href="#pdpj-cpopg" title="Link para este cabeçalho">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">cpopg(id_cnj)</span></code> chama <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/processos/{numeroProcesso}</span></code> e devolve um DataFrame. Cada linha tem:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>: CNJ pesquisado (só dígitos)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>: CNJ formatado pela API (<code class="docutils literal notranslate"><span class="pre">NNNNNNN-DD.AAAA.J.TR.OOOO</span></code>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sigla_tribunal</span></code>, <code class="docutils literal notranslate"><span class="pre">segmento_justica</span></code>, <code class="docutils literal notranslate"><span class="pre">nivel_sigilo</span></code>, <code class="docutils literal notranslate"><span class="pre">data_atualizacao</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">detalhes</span></code>: dicionário completo da resposta (tramitações, classes, assuntos, partes etc.)</p></li>
+</ul>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"1002988-64.2019.4.01.4100"</span><span class="p">)</span>
+<span class="n">df</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"numero_processo"</span><span class="p">,</span> <span class="s2">"sigla_tribunal"</span><span class="p">,</span> <span class="s2">"segmento_justica"</span><span class="p">]]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
 
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>numero_processo</th>
+      <th>sigla_tribunal</th>
+      <th>segmento_justica</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>10029886420194014100</td>
+      <td>1002988-64.2019.4.01.4100</td>
+      <td>TRF1</td>
+      <td>JUSTICA_FEDERAL</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># o dict completo fica em 'detalhes' -- util para extrair campos especificos</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+
+<span class="n">detalhes</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"detalhes"</span><span class="p">]</span>
+<span class="n">tramitacao</span> <span class="o">=</span> <span class="n">detalhes</span><span class="p">[</span><span class="s2">"tramitacoes"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">json</span><span class="o">.</span><span class="n">dumps</span><span class="p">({</span>
+    <span class="s2">"instancia"</span><span class="p">:</span> <span class="n">tramitacao</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"instancia"</span><span class="p">),</span>
+    <span class="s2">"natureza"</span><span class="p">:</span> <span class="n">tramitacao</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"natureza"</span><span class="p">),</span>
+    <span class="s2">"competencia"</span><span class="p">:</span> <span class="n">tramitacao</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"dadosCompetencia"</span><span class="p">),</span>
+    <span class="s2">"tribunal"</span><span class="p">:</span> <span class="n">tramitacao</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"tribunal"</span><span class="p">),</span>
+<span class="p">},</span> <span class="n">indent</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">ensure_ascii</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+</pre></div>
 </div>
 </div>
-</div>
-<div id="50f84cb1" class="cell" data-execution_count="5">
-<div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># o dict completo fica em 'detalhes' -- util para extrair campos especificos</span></span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> json</span>
-<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>detalhes <span class="op">=</span> df.iloc[<span class="dv">0</span>][<span class="st">"detalhes"</span>]</span>
-<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>tramitacao <span class="op">=</span> detalhes[<span class="st">"tramitacoes"</span>][<span class="dv">0</span>]</span>
-<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(json.dumps({</span>
-<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"instancia"</span>: tramitacao.get(<span class="st">"instancia"</span>),</span>
-<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    <span class="st">"natureza"</span>: tramitacao.get(<span class="st">"natureza"</span>),</span>
-<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="st">"competencia"</span>: tramitacao.get(<span class="st">"dadosCompetencia"</span>),</span>
-<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    <span class="st">"tribunal"</span>: tramitacao.get(<span class="st">"tribunal"</span>),</span>
-<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>}, indent<span class="op">=</span><span class="dv">2</span>, ensure_ascii<span class="op">=</span><span class="va">False</span>))</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>{
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>{
   "instancia": "PRIMEIRO_GRAU",
   "natureza": "CIVEL",
   "competencia": {
@@ -658,1009 +654,736 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     "segmento": "JUSTICA_FEDERAL",
     "jtr": "401"
   }
-}</code></pre>
+}
+</pre></div>
 </div>
 </div>
-<section id="multiplos-processos-de-uma-vez" class="level3">
-<h3 class="anchored" data-anchor-id="multiplos-processos-de-uma-vez">Multiplos processos de uma vez</h3>
-<p><code>cpopg</code> aceita lista. Cada CNJ vira uma (ou mais) linhas no DataFrame final, com a coluna <code>processo</code> ligando a entrada do usuario a saida.</p>
-<div id="691cff01" class="cell" data-execution_count="6">
-<div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>processos <span class="op">=</span> [</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"10029886420194014100"</span>,</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"50211226520184036100"</span>,</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"10122143420204013300"</span>,</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>]</span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>df_multi <span class="op">=</span> pdpj.cpopg(processos)</span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>df_multi[[<span class="st">"processo"</span>, <span class="st">"numero_processo"</span>, <span class="st">"sigla_tribunal"</span>, <span class="st">"data_atualizacao"</span>]]</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-display" data-execution_count="6">
-<div>
+</div>
+<section id="varios-processos-de-uma-vez">
+<h3>Vários processos de uma vez<a class="headerlink" href="#varios-processos-de-uma-vez" title="Link para este cabeçalho">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code> aceita uma lista. Cada CNJ vira uma linha (ou mais) no DataFrame final, e a coluna <code class="docutils literal notranslate"><span class="pre">processo</span></code> liga o número pedido ao resultado.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">processos</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"10029886420194014100"</span><span class="p">,</span>
+    <span class="s2">"50211226520184036100"</span><span class="p">,</span>
+    <span class="s2">"10122143420204013300"</span><span class="p">,</span>
+<span class="p">]</span>
 
+<span class="n">df_multi</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="n">processos</span><span class="p">)</span>
+<span class="n">df_multi</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"numero_processo"</span><span class="p">,</span> <span class="s2">"sigla_tribunal"</span><span class="p">,</span> <span class="s2">"data_atualizacao"</span><span class="p">]]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
 
-<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>numero_processo</th>
+      <th>sigla_tribunal</th>
+      <th>data_atualizacao</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>10029886420194014100</td>
+      <td>1002988-64.2019.4.01.4100</td>
+      <td>TRF1</td>
+      <td>2026-04-28T04:11:48.852</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>50211226520184036100</td>
+      <td>5021122-65.2018.4.03.6100</td>
+      <td>TRF3</td>
+      <td>2026-04-30T06:45:26.116</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>10122143420204013300</td>
+      <td>1012214-34.2020.4.01.3300</td>
+      <td>TRF1</td>
+      <td>2026-04-27T21:33:46.760</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+</section>
+</section>
+<section id="pdpj-sub-recursos">
+<span id="documentos-movimentos-e-partes"></span><h2>Documentos, movimentos e partes<a class="headerlink" href="#pdpj-sub-recursos" title="Link para este cabeçalho">¶</a></h2>
+<p>Para cada processo, a API oferece sub-recursos (endereços próprios) com cada uma dessas listas. O raspador achata o JSON em DataFrames, isto é, transforma a estrutura aninhada em tabelas.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Lista de documentos: cada linha e um documento. id_documento e o UUID</span>
+<span class="c1"># que identifica o documento na API (usado depois em download_documents).</span>
+<span class="n">docs</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">documentos</span><span class="p">(</span><span class="s2">"10029886420194014100"</span><span class="p">)</span>
+<span class="n">docs</span><span class="p">[[</span><span class="s2">"sequencia"</span><span class="p">,</span> <span class="s2">"data_juntada"</span><span class="p">,</span> <span class="s2">"nome"</span><span class="p">,</span> <span class="s2">"tipo_nome"</span><span class="p">,</span> <span class="s2">"id_documento"</span><span class="p">,</span> <span class="s2">"arquivo_tipo"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>sequencia</th>
+      <th>data_juntada</th>
+      <th>nome</th>
+      <th>tipo_nome</th>
+      <th>id_documento</th>
+      <th>arquivo_tipo</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>10</td>
+      <td>2019-12-13T14:54:51.811</td>
+      <td>Ato ordinatório.html</td>
+      <td>Ato ordinatório</td>
+      <td>d68cccee-b756-51e5-ae87-edb296ac220f</td>
+      <td>TEXT_HTML</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>8</td>
+      <td>2019-07-17T09:32:26.372</td>
+      <td>Decisão.html</td>
+      <td>Decisão</td>
+      <td>d5b2fe52-8747-59c8-9953-8f320971a492</td>
+      <td>TEXT_HTML</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Lista de movimentos -- omitimos `descricao` do display por LGPD</span>
+<span class="c1"># (pode citar nome de partes). A coluna existe no DataFrame retornado.</span>
+<span class="n">movs</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">movimentos</span><span class="p">(</span><span class="s2">"10029886420194014100"</span><span class="p">)</span>
+<span class="n">movs</span><span class="p">[[</span><span class="s2">"sequencia"</span><span class="p">,</span> <span class="s2">"data_hora"</span><span class="p">,</span> <span class="s2">"tipo_nome"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>sequencia</th>
+      <th>data_hora</th>
+      <th>tipo_nome</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>13</td>
+      <td>2020-04-22T19:28:49.17</td>
+      <td>Baixa Definitiva</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>12</td>
+      <td>2020-04-22T19:27:25.643</td>
+      <td>Documento</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>11</td>
+      <td>2020-02-12T04:21:16.861</td>
+      <td>Decurso de Prazo</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>10</td>
+      <td>2019-12-13T15:04:04.938</td>
+      <td>Expedição de documento</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>9</td>
+      <td>2019-12-13T14:54:51.831</td>
+      <td>Documento</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Lista de partes -- omitimos `nome` e `documento_numero` do display</span>
+<span class="c1"># por LGPD; ambas as colunas existem no DataFrame retornado.</span>
+<span class="n">partes</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">partes</span><span class="p">(</span><span class="s2">"10029886420194014100"</span><span class="p">)</span>
+<span class="n">partes</span><span class="p">[[</span><span class="s2">"polo"</span><span class="p">,</span> <span class="s2">"tipo_parte"</span><span class="p">,</span> <span class="s2">"tipo_pessoa"</span><span class="p">,</span> <span class="s2">"situacao"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>polo</th>
+      <th>tipo_parte</th>
+      <th>tipo_pessoa</th>
+      <th>situacao</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>ATIVO</td>
+      <td>AUTOR</td>
+      <td>FISICA</td>
+      <td>ATIVO</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>PASSIVO</td>
+      <td>RÉU</td>
+      <td>JURIDICA</td>
+      <td>ATIVO</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+</section>
+<section id="pdpj-pesquisa">
+<span id="busca-profunda-pesquisa-e-contagem-contar"></span><h2>Busca profunda (<code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>) e contagem (<code class="docutils literal notranslate"><span class="pre">contar</span></code>)<a class="headerlink" href="#pdpj-pesquisa" title="Link para este cabeçalho">¶</a></h2>
+<p>O endpoint <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/processos</span></code> aceita muitos filtros. O raspador confere os filtros com pydantic (uma biblioteca de validação), usando nomes em snake_case (<code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>), e os converte para o camelCase aceito pela API (<code class="docutils literal notranslate"><span class="pre">numeroProcesso</span></code>). Principais filtros:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
 <thead>
-<tr class="header">
-<th data-quarto-table-cell-role="th"></th>
-<th data-quarto-table-cell-role="th">processo</th>
-<th data-quarto-table-cell-role="th">numero_processo</th>
-<th data-quarto-table-cell-role="th">sigla_tribunal</th>
-<th data-quarto-table-cell-role="th">data_atualizacao</th>
+<tr class="row-odd"><th class="head"><p>snake_case (juscraper)</p></th>
+<th class="head"><p>camelCase (API)</p></th>
+<th class="head"><p>Tipo / exemplo</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">0</td>
-<td>10029886420194014100</td>
-<td>1002988-64.2019.4.01.4100</td>
-<td>TRF1</td>
-<td>2026-04-28T04:11:48.852</td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">numero_processo</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">numeroProcesso</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;1002988...&quot;</span></code></p></td>
 </tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">1</td>
-<td>50211226520184036100</td>
-<td>5021122-65.2018.4.03.6100</td>
-<td>TRF3</td>
-<td>2026-04-30T06:45:26.116</td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cpf_cnpj_parte</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpfCnpjParte</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;123.456.789-00&quot;</span></code></p></td>
 </tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">2</td>
-<td>10122143420204013300</td>
-<td>1012214-34.2020.4.01.3300</td>
-<td>TRF1</td>
-<td>2026-04-27T21:33:46.760</td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">nome_parte</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">nomeParte</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;FULANO&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">polo_parte</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">poloParte</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;ATIVO&quot;</span></code> / <code class="docutils literal notranslate"><span class="pre">&quot;PASSIVO&quot;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">oab_representante</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">oabRepresentante</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;123456&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">id_classe</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">idClasse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;7,12728&quot;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id_assunto_judicial</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">idAssuntoJudicial</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;7,8&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">id_orgao_julgador</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">idOrgaoJulgador</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[&quot;12345&quot;,</span> <span class="pre">&quot;67890&quot;]</span></code> -&gt; <code class="docutils literal notranslate"><span class="pre">&quot;12345,67890&quot;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">instancia</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">instancia</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;PRIMEIRO_GRAU&quot;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">segmento_justica</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">segmentoJustica</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;JUSTICA_FEDERAL&quot;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tribunal</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">tribunal</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;TRF1,TJSP&quot;</span></code> (máximo 5)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">data_atualizacao_inicio</span></code> / <code class="docutils literal notranslate"><span class="pre">_fim</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dataHoraAtualizacaoInicio</span></code>/<code class="docutils literal notranslate"><span class="pre">Fim</span></code></p></td>
+<td><p>data e hora ISO</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">data_primeiro_ajuizamento_inicio</span></code>/<code class="docutils literal notranslate"><span class="pre">_fim</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dataHoraPrimeiroAjuizamentoInicio</span></code>/<code class="docutils literal notranslate"><span class="pre">Fim</span></code></p></td>
+<td><p>data e hora ISO</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">campo_ordenacao</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">campoOrdenacao</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">&quot;dataHoraUltimoMovimento&quot;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">itens_por_pagina</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">maxElementsSize</span></code></p></td>
+<td><p>1 a 100, padrão 100</p></td>
 </tr>
 </tbody>
 </table>
+</div>
+<p>A paginação usa o cursor <code class="docutils literal notranslate"><span class="pre">searchAfter</span></code>; o raspador cuida disso e respeita <code class="docutils literal notranslate"><span class="pre">paginas</span></code> (<code class="docutils literal notranslate"><span class="pre">int</span></code>, <code class="docutils literal notranslate"><span class="pre">list</span></code>, <code class="docutils literal notranslate"><span class="pre">range</span></code> ou <code class="docutils literal notranslate"><span class="pre">None</span></code> = todas).</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Quantos processos tem o numero CNJ fornecido?</span>
+<span class="n">pdpj</span><span class="o">.</span><span class="n">contar</span><span class="p">(</span><span class="n">numero_processo</span><span class="o">=</span><span class="s2">"10029886420194014100"</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>1
+</pre></div>
+</div>
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Busca por um CNJ especifico (1 pagina, normalmente devolve 1 resultado).</span>
+<span class="n">df_search</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">pesquisa</span><span class="p">(</span>
+    <span class="n">numero_processo</span><span class="o">=</span><span class="s2">"10029886420194014100"</span><span class="p">,</span>
+    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">df_search</span><span class="p">[[</span><span class="s2">"numero_processo"</span><span class="p">,</span> <span class="s2">"sigla_tribunal"</span><span class="p">,</span> <span class="s2">"data_atualizacao"</span><span class="p">,</span> <span class="s2">"data_ultimo_movimento"</span><span class="p">]]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
 
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>numero_processo</th>
+      <th>sigla_tribunal</th>
+      <th>data_atualizacao</th>
+      <th>data_ultimo_movimento</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>1002988-64.2019.4.01.4100</td>
+      <td>TRF1</td>
+      <td>2026-04-28T04:11:48.852</td>
+      <td>2020-04-22T19:28:49.17</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Exemplo com varios filtros: processos do TRF1 atualizados em uma janela.</span>
+<span class="c1"># Descomente para rodar -- pode demorar conforme volume.</span>
+<span class="c1">#</span>
+<span class="n">df_janela</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">pesquisa</span><span class="p">(</span>
+    <span class="n">tribunal</span><span class="o">=</span><span class="s2">"TRF1"</span><span class="p">,</span>
+    <span class="n">data_atualizacao_inicio</span><span class="o">=</span><span class="s2">"2026-04-01T00:00:00.000"</span><span class="p">,</span>
+    <span class="n">data_atualizacao_fim</span><span class="o">=</span><span class="s2">"2026-04-30T23:59:59.999"</span><span class="p">,</span>
+    <span class="n">paginas</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">),</span>
+<span class="p">)</span>
+<span class="n">df_janela</span><span class="o">.</span><span class="n">shape</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(300, 8)
+</pre></div>
+</div>
+</div>
+</div>
+<section id="validacao-dos-argumentos">
+<h3>Validação dos argumentos<a class="headerlink" href="#validacao-dos-argumentos" title="Link para este cabeçalho">¶</a></h3>
+<p>Nomes inválidos geram <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>, com sugestão do nome certo quando parece erro de digitação (como em <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>/<code class="docutils literal notranslate"><span class="pre">cjpg</span></code>):</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="k">try</span><span class="p">:</span>
+    <span class="n">pdpj</span><span class="o">.</span><span class="n">pesquisa</span><span class="p">(</span><span class="n">numero_porcesso</span><span class="o">=</span><span class="s2">"10029886420194014100"</span><span class="p">)</span>  <span class="c1"># typo</span>
+<span class="k">except</span> <span class="ne">TypeError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>PdpjScraper.pesquisa() got unexpected keyword argument(s): 'numero_porcesso' (você quis dizer 'numero_processo'?)
+</pre></div>
 </div>
 </div>
 </div>
 </section>
 </section>
-<section id="documentos-movimentos-e-partes" class="level2">
-<h2 class="anchored" data-anchor-id="documentos-movimentos-e-partes"><a id="sub-recursos"></a>Documentos, movimentos e partes</h2>
-<p>Para cada processo, a API expoe sub-recursos com cada uma dessas listas. O scraper achata o JSON em DataFrames.</p>
-<div id="598f2dd9" class="cell" data-execution_count="7">
-<div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Lista de documentos: cada linha e um documento. id_documento e o UUID</span></span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="co"># que identifica o documento na API (usado depois em download_documents).</span></span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>docs <span class="op">=</span> pdpj.documentos(<span class="st">"10029886420194014100"</span>)</span>
-<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a>docs[[<span class="st">"sequencia"</span>, <span class="st">"data_juntada"</span>, <span class="st">"nome"</span>, <span class="st">"tipo_nome"</span>, <span class="st">"id_documento"</span>, <span class="st">"arquivo_tipo"</span>]].head()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-display" data-execution_count="7">
-<div>
-
-
-<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
-<thead>
-<tr class="header">
-<th data-quarto-table-cell-role="th"></th>
-<th data-quarto-table-cell-role="th">sequencia</th>
-<th data-quarto-table-cell-role="th">data_juntada</th>
-<th data-quarto-table-cell-role="th">nome</th>
-<th data-quarto-table-cell-role="th">tipo_nome</th>
-<th data-quarto-table-cell-role="th">id_documento</th>
-<th data-quarto-table-cell-role="th">arquivo_tipo</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">0</td>
-<td>10</td>
-<td>2019-12-13T14:54:51.811</td>
-<td>Ato ordinatório.html</td>
-<td>Ato ordinatório</td>
-<td>d68cccee-b756-51e5-ae87-edb296ac220f</td>
-<td>TEXT_HTML</td>
-</tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">1</td>
-<td>8</td>
-<td>2019-07-17T09:32:26.372</td>
-<td>Decisão.html</td>
-<td>Decisão</td>
-<td>d5b2fe52-8747-59c8-9953-8f320971a492</td>
-<td>TEXT_HTML</td>
-</tr>
-</tbody>
-</table>
-
-</div>
-</div>
-</div>
-<div id="0a015b27" class="cell" data-execution_count="8">
-<div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Lista de movimentos -- omitimos `descricao` do display por LGPD</span></span>
-<span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="co"># (pode citar nome de partes). A coluna existe no DataFrame retornado.</span></span>
-<span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>movs <span class="op">=</span> pdpj.movimentos(<span class="st">"10029886420194014100"</span>)</span>
-<span id="cb11-4"><a href="#cb11-4" aria-hidden="true" tabindex="-1"></a>movs[[<span class="st">"sequencia"</span>, <span class="st">"data_hora"</span>, <span class="st">"tipo_nome"</span>]].head()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-display" data-execution_count="8">
-<div>
-
-
-<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
-<thead>
-<tr class="header">
-<th data-quarto-table-cell-role="th"></th>
-<th data-quarto-table-cell-role="th">sequencia</th>
-<th data-quarto-table-cell-role="th">data_hora</th>
-<th data-quarto-table-cell-role="th">tipo_nome</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">0</td>
-<td>13</td>
-<td>2020-04-22T19:28:49.17</td>
-<td>Baixa Definitiva</td>
-</tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">1</td>
-<td>12</td>
-<td>2020-04-22T19:27:25.643</td>
-<td>Documento</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">2</td>
-<td>11</td>
-<td>2020-02-12T04:21:16.861</td>
-<td>Decurso de Prazo</td>
-</tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">3</td>
-<td>10</td>
-<td>2019-12-13T15:04:04.938</td>
-<td>Expedição de documento</td>
-</tr>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">4</td>
-<td>9</td>
-<td>2019-12-13T14:54:51.831</td>
-<td>Documento</td>
-</tr>
-</tbody>
-</table>
-
-</div>
-</div>
-</div>
-<div id="cb537f28" class="cell" data-execution_count="9">
-<div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Lista de partes -- omitimos `nome` e `documento_numero` do display</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a><span class="co"># por LGPD; ambas as colunas existem no DataFrame retornado.</span></span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>partes <span class="op">=</span> pdpj.partes(<span class="st">"10029886420194014100"</span>)</span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>partes[[<span class="st">"polo"</span>, <span class="st">"tipo_parte"</span>, <span class="st">"tipo_pessoa"</span>, <span class="st">"situacao"</span>]].head()</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-display" data-execution_count="9">
-<div>
-
-
-<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
-<thead>
-<tr class="header">
-<th data-quarto-table-cell-role="th"></th>
-<th data-quarto-table-cell-role="th">polo</th>
-<th data-quarto-table-cell-role="th">tipo_parte</th>
-<th data-quarto-table-cell-role="th">tipo_pessoa</th>
-<th data-quarto-table-cell-role="th">situacao</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">0</td>
-<td>ATIVO</td>
-<td>AUTOR</td>
-<td>FISICA</td>
-<td>ATIVO</td>
-</tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">1</td>
-<td>PASSIVO</td>
-<td>RÉU</td>
-<td>JURIDICA</td>
-<td>ATIVO</td>
-</tr>
-</tbody>
-</table>
-
-</div>
-</div>
-</div>
-</section>
-<section id="busca-profunda-pesquisa-e-contagem-contar" class="level2">
-<h2 class="anchored" data-anchor-id="busca-profunda-pesquisa-e-contagem-contar"><a id="pesquisa"></a>Busca profunda (<code>pesquisa</code>) e contagem (<code>contar</code>)</h2>
-<p>O endpoint <code>GET /processos</code> aceita uma colecao grande de filtros. O scraper valida-os via pydantic com nomes em snake_case e converte para o camelCase aceito pela API. Filtros principais:</p>
-<table class="caption-top table">
-<colgroup>
-<col style="width: 40%">
-<col style="width: 41%">
-<col style="width: 17%">
-</colgroup>
-<thead>
-<tr class="header">
-<th>snake_case (juscraper)</th>
-<th>camelCase (API)</th>
-<th>Tipo / Exemplo</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>numero_processo</code></td>
-<td><code>numeroProcesso</code></td>
-<td><code>"1002988..."</code></td>
-</tr>
-<tr class="even">
-<td><code>cpf_cnpj_parte</code></td>
-<td><code>cpfCnpjParte</code></td>
-<td><code>"123.456.789-00"</code></td>
-</tr>
-<tr class="odd">
-<td><code>nome_parte</code></td>
-<td><code>nomeParte</code></td>
-<td><code>"FULANO"</code></td>
-</tr>
-<tr class="even">
-<td><code>polo_parte</code></td>
-<td><code>poloParte</code></td>
-<td><code>"ATIVO"</code> / <code>"PASSIVO"</code></td>
-</tr>
-<tr class="odd">
-<td><code>oab_representante</code></td>
-<td><code>oabRepresentante</code></td>
-<td><code>"123456"</code></td>
-</tr>
-<tr class="even">
-<td><code>id_classe</code></td>
-<td><code>idClasse</code></td>
-<td><code>"7,12728"</code></td>
-</tr>
-<tr class="odd">
-<td><code>id_assunto_judicial</code></td>
-<td><code>idAssuntoJudicial</code></td>
-<td><code>"7,8"</code></td>
-</tr>
-<tr class="even">
-<td><code>id_orgao_julgador</code></td>
-<td><code>idOrgaoJulgador</code></td>
-<td><code>["12345", "67890"]</code> -&gt; <code>"12345,67890"</code></td>
-</tr>
-<tr class="odd">
-<td><code>instancia</code></td>
-<td><code>instancia</code></td>
-<td><code>"PRIMEIRO_GRAU"</code></td>
-</tr>
-<tr class="even">
-<td><code>segmento_justica</code></td>
-<td><code>segmentoJustica</code></td>
-<td><code>"JUSTICA_FEDERAL"</code></td>
-</tr>
-<tr class="odd">
-<td><code>tribunal</code></td>
-<td><code>tribunal</code></td>
-<td><code>"TRF1,TJSP"</code> (max 5)</td>
-</tr>
-<tr class="even">
-<td><code>data_atualizacao_inicio</code> / <code>_fim</code></td>
-<td><code>dataHoraAtualizacaoInicio</code>/<code>Fim</code></td>
-<td>ISO datetime</td>
-</tr>
-<tr class="odd">
-<td><code>data_primeiro_ajuizamento_inicio</code>/<code>_fim</code></td>
-<td><code>dataHoraPrimeiroAjuizamentoInicio</code>/<code>Fim</code></td>
-<td>ISO datetime</td>
-</tr>
-<tr class="even">
-<td><code>campo_ordenacao</code></td>
-<td><code>campoOrdenacao</code></td>
-<td><code>"dataHoraUltimoMovimento"</code></td>
-</tr>
-<tr class="odd">
-<td><code>itens_por_pagina</code></td>
-<td><code>maxElementsSize</code></td>
-<td>1-100, default 100</td>
-</tr>
-</tbody>
-</table>
-<p>A paginacao e feita via cursor <code>searchAfter</code>; o scraper cuida disso e respeita <code>paginas</code> (<code>int</code>, <code>list</code>, <code>range</code>, ou <code>None</code> = todas).</p>
-<div id="2f06f6af" class="cell" data-execution_count="10">
-<div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Quantos processos tem o numero CNJ fornecido?</span></span>
-<span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>pdpj.contar(numero_processo<span class="op">=</span><span class="st">"10029886420194014100"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-display" data-execution_count="10">
-<pre><code>1</code></pre>
-</div>
-</div>
-<div id="3c92ccce" class="cell" data-execution_count="11">
-<div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Busca por um CNJ especifico (1 pagina, normalmente devolve 1 resultado).</span></span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>df_search <span class="op">=</span> pdpj.pesquisa(</span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>    numero_processo<span class="op">=</span><span class="st">"10029886420194014100"</span>,</span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="dv">1</span>,</span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>df_search[[<span class="st">"numero_processo"</span>, <span class="st">"sigla_tribunal"</span>, <span class="st">"data_atualizacao"</span>, <span class="st">"data_ultimo_movimento"</span>]]</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-display" data-execution_count="11">
-<div>
-
-
-<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
-<thead>
-<tr class="header">
-<th data-quarto-table-cell-role="th"></th>
-<th data-quarto-table-cell-role="th">numero_processo</th>
-<th data-quarto-table-cell-role="th">sigla_tribunal</th>
-<th data-quarto-table-cell-role="th">data_atualizacao</th>
-<th data-quarto-table-cell-role="th">data_ultimo_movimento</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">0</td>
-<td>1002988-64.2019.4.01.4100</td>
-<td>TRF1</td>
-<td>2026-04-28T04:11:48.852</td>
-<td>2020-04-22T19:28:49.17</td>
-</tr>
-</tbody>
-</table>
-
-</div>
-</div>
-</div>
-<div id="11d5f4ab" class="cell" data-execution_count="12">
-<div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Exemplo com varios filtros: processos do TRF1 atualizados em uma janela.</span></span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Descomente para rodar -- pode demorar conforme volume.</span></span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a><span class="co">#</span></span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>df_janela <span class="op">=</span> pdpj.pesquisa(</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    tribunal<span class="op">=</span><span class="st">"TRF1"</span>,</span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    data_atualizacao_inicio<span class="op">=</span><span class="st">"2026-04-01T00:00:00.000"</span>,</span>
-<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    data_atualizacao_fim<span class="op">=</span><span class="st">"2026-04-30T23:59:59.999"</span>,</span>
-<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">4</span>),</span>
-<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>df_janela.shape</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-display" data-execution_count="12">
-<pre><code>(300, 8)</code></pre>
-</div>
-</div>
-<section id="validacao-de-kwargs" class="level3">
-<h3 class="anchored" data-anchor-id="validacao-de-kwargs">Validacao de kwargs</h3>
-<p>Nomes invalidos viram <code>TypeError</code> com sugestao de typo (igual <code>cjsg</code>/<code>cjpg</code>):</p>
-<div id="756ad79b" class="cell" data-execution_count="13">
-<div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    pdpj.pesquisa(numero_porcesso<span class="op">=</span><span class="st">"10029886420194014100"</span>)  <span class="co"># typo</span></span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">TypeError</span> <span class="im">as</span> exc:</span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(exc)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>PdpjScraper.pesquisa() got unexpected keyword argument(s): 'numero_porcesso' (você quis dizer 'numero_processo'?)</code></pre>
-</div>
-</div>
-</section>
-</section>
-<section id="baixando-textos-e-binarios-dos-documentos" class="level2">
-<h2 class="anchored" data-anchor-id="baixando-textos-e-binarios-dos-documentos"><a id="download"></a>Baixando textos e binarios dos documentos</h2>
-<p><code>download_documents(base_df, ...)</code> aceita dois shapes de entrada:</p>
-<ol type="1">
-<li><strong>DataFrame de <code>documentos(cnj)</code></strong> – uma linha por documento, ja com <code>id_documento</code> exposto.</li>
-<li><strong>DataFrame de <code>cpopg(cnj)</code></strong> – uma linha por processo. O scraper extrai a lista de documentos do campo <code>detalhes</code>.</li>
+<section id="pdpj-download">
+<span id="baixar-textos-e-binarios-dos-documentos"></span><h2>Baixar textos e binários dos documentos<a class="headerlink" href="#pdpj-download" title="Link para este cabeçalho">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">download_documents(base_df,</span> <span class="pre">...)</span></code> aceita dois formatos de entrada:</p>
+<ol class="arabic simple">
+<li><p><strong>DataFrame de <code class="docutils literal notranslate"><span class="pre">documentos(cnj)</span></code></strong>: uma linha por documento, já com a coluna <code class="docutils literal notranslate"><span class="pre">id_documento</span></code>.</p></li>
+<li><p><strong>DataFrame de <code class="docutils literal notranslate"><span class="pre">cpopg(cnj)</span></code></strong>: uma linha por processo. O raspador tira a lista de documentos do campo <code class="docutils literal notranslate"><span class="pre">detalhes</span></code>.</p></li>
 </ol>
-<p>Flags:</p>
-<ul>
-<li><code>with_text=True</code> (default): baixa o texto extraido pela API (UTF-8, ja limpo).</li>
-<li><code>with_binary=False</code> (default): baixa o arquivo bruto (HTML, PDF, imagem…).</li>
-<li><code>max_docs_per_process=None</code>: limite de documentos baixados por processo.</li>
+<p>Opções:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">with_text=True</span></code> (padrão): baixa o texto extraído pela API (UTF-8, já limpo).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">with_binary=False</span></code> (padrão): quando <code class="docutils literal notranslate"><span class="pre">True</span></code>, baixa o arquivo original (HTML, PDF, imagem…).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">max_docs_per_process=None</span></code>: limite de documentos baixados por processo.</p></li>
 </ul>
-<div id="b3682f66" class="cell" data-execution_count="14">
-<div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Baixa apenas o primeiro documento do processo, com texto.</span></span>
-<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Nao imprimimos o conteudo aqui por LGPD (documentos podem citar</span></span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="co"># nomes de partes/advogados); apenas confirmamos que veio.</span></span>
-<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>docs <span class="op">=</span> pdpj.documentos(<span class="st">"50211226520184036100"</span>)</span>
-<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>out <span class="op">=</span> pdpj.download_documents(docs, max_docs_per_process<span class="op">=</span><span class="dv">1</span>, with_text<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"colunas:"</span>, <span class="bu">list</span>(out.columns))</span>
-<span id="cb20-7"><a href="#cb20-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"tamanho do texto:"</span>, <span class="bu">len</span>(out.iloc[<span class="dv">0</span>][<span class="st">"texto"</span>]), <span class="st">"chars"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>colunas: ['processo', 'numero_processo', 'id_documento', 'id_codex', 'id_origem', 'sequencia', 'data_juntada', 'nome', 'nivel_sigilo', 'tipo_codigo', 'tipo_nome', 'arquivo_id', 'arquivo_tipo', 'arquivo_tamanho', 'arquivo_tamanho_texto', 'arquivo_paginas', '_raw', 'texto', '_raw_texto']
-tamanho do texto: 23532 chars</code></pre>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Baixa apenas o primeiro documento do processo, com texto.</span>
+<span class="c1"># Nao imprimimos o conteudo aqui por LGPD (documentos podem citar</span>
+<span class="c1"># nomes de partes/advogados); apenas confirmamos que veio.</span>
+<span class="n">docs</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">documentos</span><span class="p">(</span><span class="s2">"50211226520184036100"</span><span class="p">)</span>
+<span class="n">out</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">download_documents</span><span class="p">(</span><span class="n">docs</span><span class="p">,</span> <span class="n">max_docs_per_process</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">with_text</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"colunas:"</span><span class="p">,</span> <span class="nb">list</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">columns</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">"tamanho do texto:"</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"texto"</span><span class="p">]),</span> <span class="s2">"chars"</span><span class="p">)</span>
+</pre></div>
 </div>
 </div>
-<div id="ede01ec3" class="cell" data-execution_count="15">
-<div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Tambem da pra passar o resultado de cpopg direto</span></span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>df_cpopg <span class="op">=</span> pdpj.cpopg(<span class="st">"50211226520184036100"</span>)</span>
-<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>out2 <span class="op">=</span> pdpj.download_documents(df_cpopg, max_docs_per_process<span class="op">=</span><span class="dv">2</span>, with_text<span class="op">=</span><span class="va">True</span>, with_binary<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>out2[[<span class="st">"processo"</span>, <span class="st">"id_documento"</span>, <span class="st">"nome"</span>, <span class="st">"tipo_nome"</span>]]</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-display" data-execution_count="15">
-<div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>colunas: ['processo', 'numero_processo', 'id_documento', 'id_codex', 'id_origem', 'sequencia', 'data_juntada', 'nome', 'nivel_sigilo', 'tipo_codigo', 'tipo_nome', 'arquivo_id', 'arquivo_tipo', 'arquivo_tamanho', 'arquivo_tamanho_texto', 'arquivo_paginas', '_raw', 'texto', '_raw_texto']
+tamanho do texto: 23532 chars
+</pre></div>
+</div>
+</div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Tambem da pra passar o resultado de cpopg direto</span>
+<span class="n">df_cpopg</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"50211226520184036100"</span><span class="p">)</span>
+<span class="n">out2</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">download_documents</span><span class="p">(</span><span class="n">df_cpopg</span><span class="p">,</span> <span class="n">max_docs_per_process</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">with_text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">with_binary</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">out2</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"id_documento"</span><span class="p">,</span> <span class="s2">"nome"</span><span class="p">,</span> <span class="s2">"tipo_nome"</span><span class="p">]]</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
 
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
 
-<table class="dataframe caption-top table table-sm table-striped small" data-quarto-postprocess="true" data-border="1">
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>id_documento</th>
+      <th>nome</th>
+      <th>tipo_nome</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>50211226520184036100</td>
+      <td>98cff81c-17e4-5b0f-8a64-039f3a1bcf80</td>
+      <td>Acórdão.html</td>
+      <td>Acórdão</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>50211226520184036100</td>
+      <td>c7ba25c6-2fff-55fa-a6bb-7242dc519739</td>
+      <td>Acórdão.html</td>
+      <td>Acórdão</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># 'binario' contem os bytes brutos -- HTML, PDF, etc.</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">type</span><span class="p">(</span><span class="n">out2</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"binario"</span><span class="p">]))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">out2</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"binario"</span><span class="p">][:</span><span class="mi">60</span><span class="p">])</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>&lt;class 'bytes'&gt;
+b'&lt;div style="color: #000000; font-style: normal; font-variant'
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+<section id="gravar-em-disco">
+<h2>Gravar em disco<a class="headerlink" href="#gravar-em-disco" title="Link para este cabeçalho">¶</a></h2>
+<p>Uma estratégia simples: salvar metadados e documentos em parquet (um formato compacto para tabelas), um arquivo por processo, separados pelo número CNJ. É útil para baixar lotes grandes.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tqdm</span><span class="w"> </span><span class="kn">import</span> <span class="n">tqdm</span>
+
+<span class="n">processos</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">"10029886420194014100"</span><span class="p">,</span>
+    <span class="s2">"50211226520184036100"</span><span class="p">,</span>
+    <span class="s2">"10122143420204013300"</span><span class="p">,</span>
+<span class="p">]</span>
+
+<span class="n">raiz</span> <span class="o">=</span> <span class="s2">"pdpj/cpopg"</span>
+<span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">raiz</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="k">for</span> <span class="n">cnj</span> <span class="ow">in</span> <span class="n">tqdm</span><span class="p">(</span><span class="n">processos</span><span class="p">):</span>
+    <span class="n">base</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="n">cnj</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">base</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+        <span class="k">continue</span>
+    <span class="n">pasta</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">raiz</span><span class="p">,</span> <span class="n">cnj</span><span class="p">)</span>
+    <span class="n">os</span><span class="o">.</span><span class="n">makedirs</span><span class="p">(</span><span class="n">pasta</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">base</span><span class="o">.</span><span class="n">to_parquet</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pasta</span><span class="p">,</span> <span class="s2">"metadata.parquet"</span><span class="p">),</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">docs</span> <span class="o">=</span> <span class="n">pdpj</span><span class="o">.</span><span class="n">download_documents</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="n">with_text</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">with_binary</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">docs</span><span class="o">.</span><span class="n">empty</span><span class="p">:</span>
+        <span class="n">docs</span><span class="o">.</span><span class="n">to_parquet</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">pasta</span><span class="p">,</span> <span class="s2">"documents.parquet"</span><span class="p">),</span> <span class="n">index</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>100%|██████████| 3/3 [00:26&lt;00:00,  8.73s/it]
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+<section id="erros-comuns">
+<h2>Erros comuns<a class="headerlink" href="#erros-comuns" title="Link para este cabeçalho">¶</a></h2>
+<ul class="simple">
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">RuntimeError:</span> <span class="pre">Autenticacao</span> <span class="pre">necessaria</span></code></strong>: chame <code class="docutils literal notranslate"><span class="pre">pdpj.auth(token)</span></code> antes de qualquer endpoint.</p></li>
+<li><p><strong><code class="docutils literal notranslate"><span class="pre">ValueError:</span> <span class="pre">Token</span> <span class="pre">JWT</span> <span class="pre">expirado</span></code></strong>: gere um novo token no portal (ele vale algumas horas).</p></li>
+<li><p><strong>HTTP 500 em binários antigos</strong>: nem todo documento tem binário disponível no Codex; o <code class="docutils literal notranslate"><span class="pre">download_documents</span></code> emite um aviso (warning) e segue.</p></li>
+<li><p><strong>HTTP 429</strong>: o raspador já espera cada vez mais entre as novas tentativas (backoff exponencial). Se o erro continuar, aumente <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> ao criar o raspador (<code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;pdpj&quot;,</span> <span class="pre">sleep_time=1.0)</span></code>).</p></li>
+</ul>
+</section>
+<section id="referencia-rapida-da-api-publica">
+<h2>Referência rápida da API pública<a class="headerlink" href="#referencia-rapida-da-api-publica" title="Link para este cabeçalho">¶</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
 <thead>
-<tr class="header">
-<th data-quarto-table-cell-role="th"></th>
-<th data-quarto-table-cell-role="th">processo</th>
-<th data-quarto-table-cell-role="th">id_documento</th>
-<th data-quarto-table-cell-role="th">nome</th>
-<th data-quarto-table-cell-role="th">tipo_nome</th>
+<tr class="row-odd"><th class="head"><p>Método</p></th>
+<th class="head"><p>Endpoint REST</p></th>
+<th class="head"><p>Saída</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="odd">
-<td data-quarto-table-cell-role="th">0</td>
-<td>50211226520184036100</td>
-<td>98cff81c-17e4-5b0f-8a64-039f3a1bcf80</td>
-<td>Acórdão.html</td>
-<td>Acórdão</td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">auth(token)</span></code></p></td>
+<td><p>-</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> (bool)</p></td>
 </tr>
-<tr class="even">
-<td data-quarto-table-cell-role="th">1</td>
-<td>50211226520184036100</td>
-<td>c7ba25c6-2fff-55fa-a6bb-7242dc519739</td>
-<td>Acórdão.html</td>
-<td>Acórdão</td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">existe(cnj)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/processos/{n}/existe</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">bool</span></code> ou <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code></p></td>
 </tr>
-</tbody>
-</table>
-
-</div>
-</div>
-</div>
-<div id="ceff9217" class="cell" data-execution_count="16">
-<div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 'binario' contem os bytes brutos -- HTML, PDF, etc.</span></span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="bu">type</span>(out2.iloc[<span class="dv">0</span>][<span class="st">"binario"</span>]))</span>
-<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(out2.iloc[<span class="dv">0</span>][<span class="st">"binario"</span>][:<span class="dv">60</span>])</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-stdout">
-<pre><code>&lt;class 'bytes'&gt;
-b'&lt;div style="color: #000000; font-style: normal; font-variant'</code></pre>
-</div>
-</div>
-</section>
-<section id="persistindo-em-disco" class="level2">
-<h2 class="anchored" data-anchor-id="persistindo-em-disco">Persistindo em disco</h2>
-<p>Estrategia simples: salvar metadados + documentos em parquet por processo, particionando por CNJ. Util quando vai baixar lotes grandes.</p>
-<div id="77dea08a" class="cell" data-execution_count="17">
-<div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os</span>
-<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> tqdm <span class="im">import</span> tqdm</span>
-<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>processos <span class="op">=</span> [</span>
-<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    <span class="st">"10029886420194014100"</span>,</span>
-<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>    <span class="st">"50211226520184036100"</span>,</span>
-<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>    <span class="st">"10122143420204013300"</span>,</span>
-<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>]</span>
-<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>raiz <span class="op">=</span> <span class="st">"pdpj/cpopg"</span></span>
-<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>os.makedirs(raiz, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb25-12"><a href="#cb25-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb25-13"><a href="#cb25-13" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> cnj <span class="kw">in</span> tqdm(processos):</span>
-<span id="cb25-14"><a href="#cb25-14" aria-hidden="true" tabindex="-1"></a>    base <span class="op">=</span> pdpj.cpopg(cnj)</span>
-<span id="cb25-15"><a href="#cb25-15" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> base.empty:</span>
-<span id="cb25-16"><a href="#cb25-16" aria-hidden="true" tabindex="-1"></a>        <span class="cf">continue</span></span>
-<span id="cb25-17"><a href="#cb25-17" aria-hidden="true" tabindex="-1"></a>    pasta <span class="op">=</span> os.path.join(raiz, cnj)</span>
-<span id="cb25-18"><a href="#cb25-18" aria-hidden="true" tabindex="-1"></a>    os.makedirs(pasta, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb25-19"><a href="#cb25-19" aria-hidden="true" tabindex="-1"></a>    base.to_parquet(os.path.join(pasta, <span class="st">"metadata.parquet"</span>), index<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb25-20"><a href="#cb25-20" aria-hidden="true" tabindex="-1"></a>    docs <span class="op">=</span> pdpj.download_documents(base, with_text<span class="op">=</span><span class="va">True</span>, with_binary<span class="op">=</span><span class="va">False</span>)</span>
-<span id="cb25-21"><a href="#cb25-21" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> docs.empty:</span>
-<span id="cb25-22"><a href="#cb25-22" aria-hidden="true" tabindex="-1"></a>        docs.to_parquet(os.path.join(pasta, <span class="st">"documents.parquet"</span>), index<span class="op">=</span><span class="va">False</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="cell-output cell-output-stderr">
-<pre><code>100%|██████████| 3/3 [00:26&lt;00:00,  8.73s/it]</code></pre>
-</div>
-</div>
-</section>
-<section id="erros-comuns" class="level2">
-<h2 class="anchored" data-anchor-id="erros-comuns">Erros comuns</h2>
-<ul>
-<li><strong><code>RuntimeError: Autenticacao necessaria</code></strong>: chame <code>pdpj.auth(token)</code> antes de qualquer endpoint.</li>
-<li><strong><code>ValueError: Token JWT expirado</code></strong>: gere um novo no portal (o token vive algumas horas).</li>
-<li><strong>HTTP 500 em binarios antigos</strong>: nem todos os documentos tem binario disponivel no Codex; o <code>download_documents</code> registra warning e segue.</li>
-<li><strong>HTTP 429</strong>: o scraper ja faz backoff exponencial. Se persistir, aumente <code>sleep_time</code> ao instanciar (<code>jus.scraper("pdpj", sleep_time=1.0)</code>).</li>
-</ul>
-</section>
-<section id="referencia-rapida-da-api-publica" class="level2">
-<h2 class="anchored" data-anchor-id="referencia-rapida-da-api-publica">Referencia rapida da API publica</h2>
-<table class="caption-top table">
-<colgroup>
-<col style="width: 24%">
-<col style="width: 52%">
-<col style="width: 23%">
-</colgroup>
-<thead>
-<tr class="header">
-<th>Metodo</th>
-<th>Endpoint REST</th>
-<th>Saida</th>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cpopg(cnj)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/processos/{n}</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DataFrame</span></code></p></td>
 </tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td><code>auth(token)</code></td>
-<td>-</td>
-<td><code>True</code> (bool)</td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">documentos(cnj)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/processos/{n}/documentos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DataFrame</span></code></p></td>
 </tr>
-<tr class="even">
-<td><code>existe(cnj)</code></td>
-<td><code>GET /processos/{n}/existe</code></td>
-<td><code>bool</code> ou <code>DataFrame</code></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">movimentos(cnj)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/processos/{n}/movimentos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DataFrame</span></code></p></td>
 </tr>
-<tr class="odd">
-<td><code>cpopg(cnj)</code></td>
-<td><code>GET /processos/{n}</code></td>
-<td><code>DataFrame</code></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">partes(cnj)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/processos/{n}/partes</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DataFrame</span></code></p></td>
 </tr>
-<tr class="even">
-<td><code>documentos(cnj)</code></td>
-<td><code>GET /processos/{n}/documentos</code></td>
-<td><code>DataFrame</code></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pesquisa(**filtros)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/processos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DataFrame</span></code></p></td>
 </tr>
-<tr class="odd">
-<td><code>movimentos(cnj)</code></td>
-<td><code>GET /processos/{n}/movimentos</code></td>
-<td><code>DataFrame</code></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">contar(**filtros)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/processos:contar</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">int</span></code></p></td>
 </tr>
-<tr class="even">
-<td><code>partes(cnj)</code></td>
-<td><code>GET /processos/{n}/partes</code></td>
-<td><code>DataFrame</code></td>
-</tr>
-<tr class="odd">
-<td><code>pesquisa(**filtros)</code></td>
-<td><code>GET /processos</code></td>
-<td><code>DataFrame</code></td>
-</tr>
-<tr class="even">
-<td><code>contar(**filtros)</code></td>
-<td><code>GET /processos:contar</code></td>
-<td><code>int</code></td>
-</tr>
-<tr class="odd">
-<td><code>download_documents(df)</code></td>
-<td><code>GET /processos/{n}/documentos/{id}/{texto,binario}</code></td>
-<td><code>DataFrame</code></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">download_documents(df)</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/processos/{n}/documentos/{id}/{texto,binario}</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DataFrame</span></code></p></td>
 </tr>
 </tbody>
 </table>
-<p>Schemas pydantic com a fonte da verdade: <code>juscraper.aggregators.pdpj.schemas</code>.</p>
-
-
+</div>
+<p>Os schemas pydantic, que são a fonte da verdade dos filtros, ficam em <code class="docutils literal notranslate"><span class="pre">juscraper.aggregators.pdpj.schemas</span></code>.</p>
+</section>
 </section>
 
-</main> <!-- /main -->
-<script id="quarto-html-after-body" type="application/javascript">
-window.document.addEventListener("DOMContentLoaded", function (event) {
-  const toggleBodyColorMode = (bsSheetEl) => {
-    const mode = bsSheetEl.getAttribute("data-mode");
-    const bodyEl = window.document.querySelector("body");
-    if (mode === "dark") {
-      bodyEl.classList.add("quarto-dark");
-      bodyEl.classList.remove("quarto-light");
-    } else {
-      bodyEl.classList.add("quarto-light");
-      bodyEl.classList.remove("quarto-dark");
-    }
-  }
-  const toggleBodyColorPrimary = () => {
-    const bsSheetEl = window.document.querySelector("link#quarto-bootstrap");
-    if (bsSheetEl) {
-      toggleBodyColorMode(bsSheetEl);
-    }
-  }
-  toggleBodyColorPrimary();  
-  const icon = "";
-  const anchorJS = new window.AnchorJS();
-  anchorJS.options = {
-    placement: 'right',
-    icon: icon
-  };
-  anchorJS.add('.anchored');
-  const isCodeAnnotation = (el) => {
-    for (const clz of el.classList) {
-      if (clz.startsWith('code-annotation-')) {                     
-        return true;
-      }
-    }
-    return false;
-  }
-  const onCopySuccess = function(e) {
-    // button target
-    const button = e.trigger;
-    // don't keep focus
-    button.blur();
-    // flash "checked"
-    button.classList.add('code-copy-button-checked');
-    var currentTitle = button.getAttribute("title");
-    button.setAttribute("title", "Copiada");
-    let tooltip;
-    if (window.bootstrap) {
-      button.setAttribute("data-bs-toggle", "tooltip");
-      button.setAttribute("data-bs-placement", "left");
-      button.setAttribute("data-bs-title", "Copiada");
-      tooltip = new bootstrap.Tooltip(button, 
-        { trigger: "manual", 
-          customClass: "code-copy-button-tooltip",
-          offset: [0, -8]});
-      tooltip.show();    
-    }
-    setTimeout(function() {
-      if (tooltip) {
-        tooltip.hide();
-        button.removeAttribute("data-bs-title");
-        button.removeAttribute("data-bs-toggle");
-        button.removeAttribute("data-bs-placement");
-      }
-      button.setAttribute("title", currentTitle);
-      button.classList.remove('code-copy-button-checked');
-    }, 1000);
-    // clear code selection
-    e.clearSelection();
-  }
-  const getTextToCopy = function(trigger) {
-      const codeEl = trigger.previousElementSibling.cloneNode(true);
-      for (const childEl of codeEl.children) {
-        if (isCodeAnnotation(childEl)) {
-          childEl.remove();
-        }
-      }
-      return codeEl.innerText;
-  }
-  const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
-    text: getTextToCopy
-  });
-  clipboard.on('success', onCopySuccess);
-  if (window.document.getElementById('quarto-embedded-source-code-modal')) {
-    // For code content inside modals, clipBoardJS needs to be initialized with a container option
-    // TODO: Check when it could be a function (https://github.com/zenorocha/clipboard.js/issues/860)
-    const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
-      text: getTextToCopy,
-      container: window.document.getElementById('quarto-embedded-source-code-modal')
-    });
-    clipboardModal.on('success', onCopySuccess);
-  }
-    var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
-    var mailtoRegex = new RegExp(/^mailto:/);
-      var filterRegex = new RegExp("https:\/\/jtrecenti\.github\.io\/juscraper\/");
-    var isInternal = (href) => {
-        return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
-    }
-    // Inspect non-navigation links and adorn them if external
- 	var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
-    for (var i=0; i<links.length; i++) {
-      const link = links[i];
-      if (!isInternal(link.href)) {
-        // undo the damage that might have been done by quarto-nav.js in the case of
-        // links that we want to consider external
-        if (link.dataset.originalHref !== undefined) {
-          link.href = link.dataset.originalHref;
-        }
-      }
-    }
-  function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
-    const config = {
-      allowHTML: true,
-      maxWidth: 500,
-      delay: 100,
-      arrow: false,
-      appendTo: function(el) {
-          return el.parentElement;
-      },
-      interactive: true,
-      interactiveBorder: 10,
-      theme: 'quarto',
-      placement: 'bottom-start',
-    };
-    if (contentFn) {
-      config.content = contentFn;
-    }
-    if (onTriggerFn) {
-      config.onTrigger = onTriggerFn;
-    }
-    if (onUntriggerFn) {
-      config.onUntrigger = onUntriggerFn;
-    }
-    window.tippy(el, config); 
-  }
-  const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
-  for (var i=0; i<noterefs.length; i++) {
-    const ref = noterefs[i];
-    tippyHover(ref, function() {
-      // use id or data attribute instead here
-      let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
-      try { href = new URL(href).hash; } catch {}
-      const id = href.replace(/^#\/?/, "");
-      const note = window.document.getElementById(id);
-      if (note) {
-        return note.innerHTML;
-      } else {
-        return "";
-      }
-    });
-  }
-  const xrefs = window.document.querySelectorAll('a.quarto-xref');
-  const processXRef = (id, note) => {
-    // Strip column container classes
-    const stripColumnClz = (el) => {
-      el.classList.remove("page-full", "page-columns");
-      if (el.children) {
-        for (const child of el.children) {
-          stripColumnClz(child);
-        }
-      }
-    }
-    stripColumnClz(note)
-    if (id === null || id.startsWith('sec-')) {
-      // Special case sections, only their first couple elements
-      const container = document.createElement("div");
-      if (note.children && note.children.length > 2) {
-        container.appendChild(note.children[0].cloneNode(true));
-        for (let i = 1; i < note.children.length; i++) {
-          const child = note.children[i];
-          if (child.tagName === "P" && child.innerText === "") {
-            continue;
-          } else {
-            container.appendChild(child.cloneNode(true));
-            break;
-          }
-        }
-        if (window.Quarto?.typesetMath) {
-          window.Quarto.typesetMath(container);
-        }
-        return container.innerHTML
-      } else {
-        if (window.Quarto?.typesetMath) {
-          window.Quarto.typesetMath(note);
-        }
-        return note.innerHTML;
-      }
-    } else {
-      // Remove any anchor links if they are present
-      const anchorLink = note.querySelector('a.anchorjs-link');
-      if (anchorLink) {
-        anchorLink.remove();
-      }
-      if (window.Quarto?.typesetMath) {
-        window.Quarto.typesetMath(note);
-      }
-      // TODO in 1.5, we should make sure this works without a callout special case
-      if (note.classList.contains("callout")) {
-        return note.outerHTML;
-      } else {
-        return note.innerHTML;
-      }
-    }
-  }
-  for (var i=0; i<xrefs.length; i++) {
-    const xref = xrefs[i];
-    tippyHover(xref, undefined, function(instance) {
-      instance.disable();
-      let url = xref.getAttribute('href');
-      let hash = undefined; 
-      if (url.startsWith('#')) {
-        hash = url;
-      } else {
-        try { hash = new URL(url).hash; } catch {}
-      }
-      if (hash) {
-        const id = hash.replace(/^#\/?/, "");
-        const note = window.document.getElementById(id);
-        if (note !== null) {
-          try {
-            const html = processXRef(id, note.cloneNode(true));
-            instance.setContent(html);
-          } finally {
-            instance.enable();
-            instance.show();
-          }
-        } else {
-          // See if we can fetch this
-          fetch(url.split('#')[0])
-          .then(res => res.text())
-          .then(html => {
-            const parser = new DOMParser();
-            const htmlDoc = parser.parseFromString(html, "text/html");
-            const note = htmlDoc.getElementById(id);
-            if (note !== null) {
-              const html = processXRef(id, note);
-              instance.setContent(html);
-            } 
-          }).finally(() => {
-            instance.enable();
-            instance.show();
-          });
-        }
-      } else {
-        // See if we can fetch a full url (with no hash to target)
-        // This is a special case and we should probably do some content thinning / targeting
-        fetch(url)
-        .then(res => res.text())
-        .then(html => {
-          const parser = new DOMParser();
-          const htmlDoc = parser.parseFromString(html, "text/html");
-          const note = htmlDoc.querySelector('main.content');
-          if (note !== null) {
-            // This should only happen for chapter cross references
-            // (since there is no id in the URL)
-            // remove the first header
-            if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
-              note.children[0].remove();
-            }
-            const html = processXRef(null, note);
-            instance.setContent(html);
-          } 
-        }).finally(() => {
-          instance.enable();
-          instance.show();
-        });
-      }
-    }, function(instance) {
-    });
-  }
-      let selectedAnnoteEl;
-      const selectorForAnnotation = ( cell, annotation) => {
-        let cellAttr = 'data-code-cell="' + cell + '"';
-        let lineAttr = 'data-code-annotation="' +  annotation + '"';
-        const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
-        return selector;
-      }
-      const selectCodeLines = (annoteEl) => {
-        const doc = window.document;
-        const targetCell = annoteEl.getAttribute("data-target-cell");
-        const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
-        const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
-        const lines = annoteSpan.getAttribute("data-code-lines").split(",");
-        const lineIds = lines.map((line) => {
-          return targetCell + "-" + line;
-        })
-        let top = null;
-        let height = null;
-        let parent = null;
-        if (lineIds.length > 0) {
-            //compute the position of the single el (top and bottom and make a div)
-            const el = window.document.getElementById(lineIds[0]);
-            top = el.offsetTop;
-            height = el.offsetHeight;
-            parent = el.parentElement.parentElement;
-          if (lineIds.length > 1) {
-            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
-            const bottom = lastEl.offsetTop + lastEl.offsetHeight;
-            height = bottom - top;
-          }
-          if (top !== null && height !== null && parent !== null) {
-            // cook up a div (if necessary) and position it 
-            let div = window.document.getElementById("code-annotation-line-highlight");
-            if (div === null) {
-              div = window.document.createElement("div");
-              div.setAttribute("id", "code-annotation-line-highlight");
-              div.style.position = 'absolute';
-              parent.appendChild(div);
-            }
-            div.style.top = top - 2 + "px";
-            div.style.height = height + 4 + "px";
-            div.style.left = 0;
-            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
-            if (gutterDiv === null) {
-              gutterDiv = window.document.createElement("div");
-              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
-              gutterDiv.style.position = 'absolute';
-              const codeCell = window.document.getElementById(targetCell);
-              const gutter = codeCell.querySelector('.code-annotation-gutter');
-              gutter.appendChild(gutterDiv);
-            }
-            gutterDiv.style.top = top - 2 + "px";
-            gutterDiv.style.height = height + 4 + "px";
-          }
-          selectedAnnoteEl = annoteEl;
-        }
-      };
-      const unselectCodeLines = () => {
-        const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
-        elementsIds.forEach((elId) => {
-          const div = window.document.getElementById(elId);
-          if (div) {
-            div.remove();
-          }
-        });
-        selectedAnnoteEl = undefined;
-      };
-        // Handle positioning of the toggle
-    window.addEventListener(
-      "resize",
-      throttle(() => {
-        elRect = undefined;
-        if (selectedAnnoteEl) {
-          selectCodeLines(selectedAnnoteEl);
-        }
-      }, 10)
-    );
-    function throttle(fn, ms) {
-    let throttle = false;
-    let timer;
-      return (...args) => {
-        if(!throttle) { // first call gets through
-            fn.apply(this, args);
-            throttle = true;
-        } else { // all the others get throttled
-            if(timer) clearTimeout(timer); // cancel #2
-            timer = setTimeout(() => {
-              fn.apply(this, args);
-              timer = throttle = false;
-            }, ms);
-        }
-      };
-    }
-      // Attach click handler to the DT
-      const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
-      for (const annoteDlNode of annoteDls) {
-        annoteDlNode.addEventListener('click', (event) => {
-          const clickedEl = event.target;
-          if (clickedEl !== selectedAnnoteEl) {
-            unselectCodeLines();
-            const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
-            if (activeEl) {
-              activeEl.classList.remove('code-annotation-active');
-            }
-            selectCodeLines(clickedEl);
-            clickedEl.classList.add('code-annotation-active');
-          } else {
-            // Unselect the line
-            unselectCodeLines();
-            clickedEl.classList.remove('code-annotation-active');
-          }
-        });
-      }
-  const findCites = (el) => {
-    const parentEl = el.parentElement;
-    if (parentEl) {
-      const cites = parentEl.dataset.cites;
-      if (cites) {
-        return {
-          el,
-          cites: cites.split(' ')
-        };
-      } else {
-        return findCites(el.parentElement)
-      }
-    } else {
-      return undefined;
-    }
-  };
-  var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
-  for (var i=0; i<bibliorefs.length; i++) {
-    const ref = bibliorefs[i];
-    const citeInfo = findCites(ref);
-    if (citeInfo) {
-      tippyHover(citeInfo.el, function() {
-        var popup = window.document.createElement('div');
-        citeInfo.cites.forEach(function(cite) {
-          var citeDiv = window.document.createElement('div');
-          citeDiv.classList.add('hanging-indent');
-          citeDiv.classList.add('csl-entry');
-          var biblioDiv = window.document.getElementById('ref-' + cite);
-          if (biblioDiv) {
-            citeDiv.innerHTML = biblioDiv.innerHTML;
-          }
-          popup.appendChild(citeDiv);
-        });
-        return popup.innerHTML;
-      });
-    }
-  }
-});
-</script>
-<nav class="page-navigation">
-  <div class="nav-page nav-page-previous">
-      <a href="../notebooks/jusbr.html" class="pagination-link" aria-label="Jus.br">
-        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text">Jus.br</span>
-      </a>          
-  </div>
-  <div class="nav-page nav-page-next">
-      <a href="../notebooks/comunica_cnj.html" class="pagination-link" aria-label="ComunicaCNJ">
-        <span class="nav-page-text">ComunicaCNJ</span> <i class="bi bi-arrow-right-short"></i>
-      </a>
-  </div>
-</nav>
-</div> <!-- /content -->
-<footer class="footer">
-  <div class="nav-footer">
-    <div class="nav-footer-left">
-<p>Copyright 2025, Julio Trecenti</p>
-</div>   
-    <div class="nav-footer-center">
-      &nbsp;
-    <div class="toc-actions d-sm-block d-md-none"><ul><li><a href="https://github.com/jtrecenti/juscraper/issues/new" class="toc-action"><i class="bi bi-github"></i>Criar uma issue</a></li><li><a href="https://github.dev/jtrecenti/juscraper/blob/main/docs/notebooks/pdpj.ipynb" class="toc-action"><i class="bi empty"></i>Editar essa página</a></li></ul></div></div>
-    <div class="nav-footer-right">
-      &nbsp;
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="../filtros.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Filtros</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="../tribunais/pdpj.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">PDPJ: PDPJ, a Plataforma Digital do Poder Judiciário (base nacional de processos)</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025, Julio Trecenti
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            <div class="icons">
+              <a class="muted-link " href="https://github.com/jtrecenti/juscraper" aria-label="GitHub">GitHub</a>
+              
+            </div>
+          </div>
+        </div>
+        
+      </footer>
     </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">PDPJ: Plataforma Digital do Poder Judiciário (API de processos do Data Lake)</a><ul>
+<li><a class="reference internal" href="#sumario">Sumário</a></li>
+<li><a class="reference internal" href="#pdpj-autenticacao">Como obter o token JWT</a></li>
+<li><a class="reference internal" href="#pdpj-existe">Verificar se um processo existe</a></li>
+<li><a class="reference internal" href="#pdpj-cpopg">Detalhes do processo</a><ul>
+<li><a class="reference internal" href="#varios-processos-de-uma-vez">Vários processos de uma vez</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#pdpj-sub-recursos">Documentos, movimentos e partes</a></li>
+<li><a class="reference internal" href="#pdpj-pesquisa">Busca profunda (<code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>) e contagem (<code class="docutils literal notranslate"><span class="pre">contar</span></code>)</a><ul>
+<li><a class="reference internal" href="#validacao-dos-argumentos">Validação dos argumentos</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#pdpj-download">Baixar textos e binários dos documentos</a></li>
+<li><a class="reference internal" href="#gravar-em-disco">Gravar em disco</a></li>
+<li><a class="reference internal" href="#erros-comuns">Erros comuns</a></li>
+<li><a class="reference internal" href="#referencia-rapida-da-api-publica">Referência rápida da API pública</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
   </div>
-</footer>
-
-
-
-
-</body></html>
+</div><script src="../_static/documentation_options.js?v=8946c2f5"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=fd10adb8"></script>
+    <script src="../_static/translations.js?v=71a39b36"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    </body>
+</html>

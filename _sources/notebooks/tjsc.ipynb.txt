@@ -1,0 +1,598 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "# TJSC: Tribunal de Justiça de Santa Catarina\n",
+    "\n",
+    "Raspador de jurisprudência do TJSC, pelo sistema eproc (escrito em PHP). Este notebook mostra a busca (`cjsg`), as colunas, uma ementa (o resumo da decisão) e os filtros, entre eles o de data de julgamento.\n",
+    "\n",
+    "| Funcionalidade | Disponível |\n",
+    "|----------------|------------|\n",
+    "| cjsg           | Sim        |"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 1,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import juscraper as jus\n",
+    "\n",
+    "tjsc = jus.scraper('tjsc')"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Busca básica"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 2,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Baixando páginas TJSC: 100%|██████████| 2/2 [00:01<00:00,  1.27it/s]\n"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(20, 9)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>classe</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>relator</th>\n",
+       "      <th>data_julgamento</th>\n",
+       "      <th>data_publicacao</th>\n",
+       "      <th>ementa</th>\n",
+       "      <th>uf</th>\n",
+       "      <th>decisao</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>5020786-32.2023.8.24.0033</td>\n",
+       "      <td>Apelação</td>\n",
+       "      <td>7ª Câmara de Direito Civil</td>\n",
+       "      <td>MARCELO PONS MEIRELLES</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>DIREITO PROCESSUAL CIVIL E DIREITO CIVIL. AGRA...</td>\n",
+       "      <td>SC</td>\n",
+       "      <td>Vistos e relatados estes autos em que são part...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>5006406-82.2024.8.24.0028</td>\n",
+       "      <td>Apelação</td>\n",
+       "      <td>1ª Câmara Especial de Enfrentamento de Acervos</td>\n",
+       "      <td>ADRIANA LISBOA</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>DIREITO DO CONSUMIDOR E PROCESSUAL CIVIL. APEL...</td>\n",
+       "      <td>SC</td>\n",
+       "      <td>Vistos e relatados estes autos em que são part...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>5003171-10.2023.8.24.0104</td>\n",
+       "      <td>Apelação</td>\n",
+       "      <td>1ª Câmara de Direito Civil</td>\n",
+       "      <td>SILVIO FRANCO</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>APELAÇÃO CÍVEL. DIREITO DO CONSUMIDOR. AÇÃO DE...</td>\n",
+       "      <td>SC</td>\n",
+       "      <td>Vistos e relatados estes autos em que são part...</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo    classe  \\\n",
+       "0  5020786-32.2023.8.24.0033  Apelação   \n",
+       "1  5006406-82.2024.8.24.0028  Apelação   \n",
+       "2  5003171-10.2023.8.24.0104  Apelação   \n",
+       "\n",
+       "                                   orgao_julgador                 relator  \\\n",
+       "0                      7ª Câmara de Direito Civil  MARCELO PONS MEIRELLES   \n",
+       "1  1ª Câmara Especial de Enfrentamento de Acervos          ADRIANA LISBOA   \n",
+       "2                      1ª Câmara de Direito Civil           SILVIO FRANCO   \n",
+       "\n",
+       "  data_julgamento data_publicacao  \\\n",
+       "0      2026-11-26      2026-11-26   \n",
+       "1      2026-11-26      2026-11-26   \n",
+       "2      2026-11-26      2026-11-26   \n",
+       "\n",
+       "                                              ementa  uf  \\\n",
+       "0  DIREITO PROCESSUAL CIVIL E DIREITO CIVIL. AGRA...  SC   \n",
+       "1  DIREITO DO CONSUMIDOR E PROCESSUAL CIVIL. APEL...  SC   \n",
+       "2  APELAÇÃO CÍVEL. DIREITO DO CONSUMIDOR. AÇÃO DE...  SC   \n",
+       "\n",
+       "                                             decisao  \n",
+       "0  Vistos e relatados estes autos em que são part...  \n",
+       "1  Vistos e relatados estes autos em que são part...  \n",
+       "2  Vistos e relatados estes autos em que são part...  "
+      ]
+     },
+     "execution_count": 2,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df = tjsc.cjsg('dano moral', paginas=range(1, 3))\n",
+    "\n",
+    "print(df.shape)\n",
+    "df.head(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Colunas disponíveis"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 3,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Baixando páginas TJSC: 100%|██████████| 1/1 [00:00<00:00, 4905.62it/s]\n"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(10, 9)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>classe</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>relator</th>\n",
+       "      <th>data_julgamento</th>\n",
+       "      <th>data_publicacao</th>\n",
+       "      <th>ementa</th>\n",
+       "      <th>uf</th>\n",
+       "      <th>decisao</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>5020786-32.2023.8.24.0033</td>\n",
+       "      <td>Apelação</td>\n",
+       "      <td>7ª Câmara de Direito Civil</td>\n",
+       "      <td>MARCELO PONS MEIRELLES</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>DIREITO PROCESSUAL CIVIL E DIREITO CIVIL. AGRA...</td>\n",
+       "      <td>SC</td>\n",
+       "      <td>Vistos e relatados estes autos em que são part...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>5006406-82.2024.8.24.0028</td>\n",
+       "      <td>Apelação</td>\n",
+       "      <td>1ª Câmara Especial de Enfrentamento de Acervos</td>\n",
+       "      <td>ADRIANA LISBOA</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>DIREITO DO CONSUMIDOR E PROCESSUAL CIVIL. APEL...</td>\n",
+       "      <td>SC</td>\n",
+       "      <td>Vistos e relatados estes autos em que são part...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>5003171-10.2023.8.24.0104</td>\n",
+       "      <td>Apelação</td>\n",
+       "      <td>1ª Câmara de Direito Civil</td>\n",
+       "      <td>SILVIO FRANCO</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>APELAÇÃO CÍVEL. DIREITO DO CONSUMIDOR. AÇÃO DE...</td>\n",
+       "      <td>SC</td>\n",
+       "      <td>Vistos e relatados estes autos em que são part...</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo    classe  \\\n",
+       "0  5020786-32.2023.8.24.0033  Apelação   \n",
+       "1  5006406-82.2024.8.24.0028  Apelação   \n",
+       "2  5003171-10.2023.8.24.0104  Apelação   \n",
+       "\n",
+       "                                   orgao_julgador                 relator  \\\n",
+       "0                      7ª Câmara de Direito Civil  MARCELO PONS MEIRELLES   \n",
+       "1  1ª Câmara Especial de Enfrentamento de Acervos          ADRIANA LISBOA   \n",
+       "2                      1ª Câmara de Direito Civil           SILVIO FRANCO   \n",
+       "\n",
+       "  data_julgamento data_publicacao  \\\n",
+       "0      2026-11-26      2026-11-26   \n",
+       "1      2026-11-26      2026-11-26   \n",
+       "2      2026-11-26      2026-11-26   \n",
+       "\n",
+       "                                              ementa  uf  \\\n",
+       "0  DIREITO PROCESSUAL CIVIL E DIREITO CIVIL. AGRA...  SC   \n",
+       "1  DIREITO DO CONSUMIDOR E PROCESSUAL CIVIL. APEL...  SC   \n",
+       "2  APELAÇÃO CÍVEL. DIREITO DO CONSUMIDOR. AÇÃO DE...  SC   \n",
+       "\n",
+       "                                             decisao  \n",
+       "0  Vistos e relatados estes autos em que são part...  \n",
+       "1  Vistos e relatados estes autos em que são part...  \n",
+       "2  Vistos e relatados estes autos em que são part...  "
+      ]
+     },
+     "execution_count": 3,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "brutos = tjsc.cjsg_download('dano moral', paginas=1)\n",
+    "df_parsed = tjsc.cjsg_parse(brutos)\n",
+    "\n",
+    "print(df_parsed.shape)\n",
+    "df_parsed.head(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Ver uma ementa"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 4,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "DIREITO PROCESSUAL CIVIL E DIREITO CIVIL. AGRAVO INTERNO EM APELAÇÃO CÍVEL. AÇÃO DE INEXISTÊNCIA DE RELAÇÃO JURÍDICA C/C INEXISTÊNCIA DE DÉBITO C/C TUTELA DE URGÊNCIA E INDENIZAÇÃO POR DANOS MORAIS. EMPRÉSTIMO PESSOAL DIGITAL. CONTRATO DECLARADO INEXISTENTE POR AUSÊNCIA DE REQUISITOS FORMAIS. DECISÃ\n"
+     ]
+    }
+   ],
+   "source": [
+    "if 'ementa' in df.columns and len(df) > 0:\n",
+    "    print(df['ementa'].iloc[0][:300])"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Filtros\n",
+    "\n",
+    "Filtros disponíveis: `buscar_em` (`\"ementa\"` ou `\"inteiro_teor\"`), `processo`, `data_julgamento_inicio/fim`, `data_publicacao_inicio/fim`. As datas aceitam `AAAA-MM-DD` ou `DD/MM/AAAA`."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 5,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Baixando páginas TJSC: 100%|██████████| 1/1 [00:00<00:00, 4076.10it/s]\n"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(10, 9)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>classe</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>relator</th>\n",
+       "      <th>data_julgamento</th>\n",
+       "      <th>data_publicacao</th>\n",
+       "      <th>ementa</th>\n",
+       "      <th>uf</th>\n",
+       "      <th>decisao</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>0308771-38.2017.8.24.0038</td>\n",
+       "      <td>Apelação</td>\n",
+       "      <td>7ª Câmara de Direito Civil</td>\n",
+       "      <td>MARCELO PONS MEIRELLES</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>DIREITO CIVIL. APELAÇÃO CÍVEL. AÇÃO DE ADJUDIC...</td>\n",
+       "      <td>SC</td>\n",
+       "      <td>Vistos e relatados estes autos em que são part...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>5012156-89.2022.8.24.0075</td>\n",
+       "      <td>Apelação</td>\n",
+       "      <td>7ª Câmara de Direito Civil</td>\n",
+       "      <td>MARCELO PONS MEIRELLES</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>DIREITO CIVIL E PROCESSUAL CIVIL. APELAÇÃO CÍV...</td>\n",
+       "      <td>SC</td>\n",
+       "      <td>Vistos e relatados estes autos em que são part...</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>5006547-43.2024.8.24.0015</td>\n",
+       "      <td>Apelação</td>\n",
+       "      <td>1ª Câmara Especial de Enfrentamento de Acervos</td>\n",
+       "      <td>HUMBERTO GOULART DA SILVEIRA</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>DIREITO CIVIL. DIREITO PROCESSUAL CIVIL. DIREI...</td>\n",
+       "      <td>SC</td>\n",
+       "      <td>Vistos e relatados estes autos em que são part...</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo    classe  \\\n",
+       "0  0308771-38.2017.8.24.0038  Apelação   \n",
+       "1  5012156-89.2022.8.24.0075  Apelação   \n",
+       "2  5006547-43.2024.8.24.0015  Apelação   \n",
+       "\n",
+       "                                   orgao_julgador  \\\n",
+       "0                      7ª Câmara de Direito Civil   \n",
+       "1                      7ª Câmara de Direito Civil   \n",
+       "2  1ª Câmara Especial de Enfrentamento de Acervos   \n",
+       "\n",
+       "                        relator data_julgamento data_publicacao  \\\n",
+       "0        MARCELO PONS MEIRELLES      2026-11-26      2026-11-26   \n",
+       "1        MARCELO PONS MEIRELLES      2026-11-26      2026-11-26   \n",
+       "2  HUMBERTO GOULART DA SILVEIRA      2026-11-26      2026-11-26   \n",
+       "\n",
+       "                                              ementa  uf  \\\n",
+       "0  DIREITO CIVIL. APELAÇÃO CÍVEL. AÇÃO DE ADJUDIC...  SC   \n",
+       "1  DIREITO CIVIL E PROCESSUAL CIVIL. APELAÇÃO CÍV...  SC   \n",
+       "2  DIREITO CIVIL. DIREITO PROCESSUAL CIVIL. DIREI...  SC   \n",
+       "\n",
+       "                                             decisao  \n",
+       "0  Vistos e relatados estes autos em que são part...  \n",
+       "1  Vistos e relatados estes autos em que são part...  \n",
+       "2  Vistos e relatados estes autos em que são part...  "
+      ]
+     },
+     "execution_count": 5,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df_filtered = tjsc.cjsg(\n",
+    "    'direito',\n",
+    "    buscar_em='ementa',\n",
+    "    paginas=1,\n",
+    ")\n",
+    "\n",
+    "print(df_filtered.shape)\n",
+    "df_filtered.head(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "### Filtro por data de julgamento\n",
+    "\n",
+    "`data_julgamento_inicio` e `data_julgamento_fim` restringem a busca às decisões julgadas no intervalo (as duas pontas incluídas)."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 6,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Baixando páginas TJSC: 100%|██████████| 1/1 [00:00<00:00, 1139.14it/s]\n"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(10, 9)\n",
+      "2025-03-13 2025-03-13\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>data_julgamento</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>0300934-73.2016.8.24.0067</td>\n",
+       "      <td>5ª Câmara de Direito Comercial</td>\n",
+       "      <td>2025-03-13</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>0003145-02.2006.8.24.0005</td>\n",
+       "      <td>1ª Câmara de Direito Civil</td>\n",
+       "      <td>2025-03-13</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>0309196-94.2019.8.24.0038</td>\n",
+       "      <td>7ª Câmara de Direito Civil</td>\n",
+       "      <td>2025-03-13</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo                  orgao_julgador data_julgamento\n",
+       "0  0300934-73.2016.8.24.0067  5ª Câmara de Direito Comercial      2025-03-13\n",
+       "1  0003145-02.2006.8.24.0005      1ª Câmara de Direito Civil      2025-03-13\n",
+       "2  0309196-94.2019.8.24.0038      7ª Câmara de Direito Civil      2025-03-13"
+      ]
+     },
+     "execution_count": 6,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df_datas = tjsc.cjsg(\n",
+    "    'direito',\n",
+    "    paginas=1,\n",
+    "    data_julgamento_inicio='2025-03-10',\n",
+    "    data_julgamento_fim='2025-03-13',\n",
+    ")\n",
+    "\n",
+    "print(df_datas.shape)\n",
+    "print(df_datas['data_julgamento'].min(), df_datas['data_julgamento'].max())\n",
+    "df_datas[['processo', 'orgao_julgador', 'data_julgamento']].head(3)"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "juscraper",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.15.2"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 4
+}

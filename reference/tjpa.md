@@ -1,0 +1,261 @@
+# TJPA: `TJPAScraper`
+
+Referência completa do raspador do TJPA. Para uma visão geral, com exemplos e imagens do site, veja a [página do TJPA](../tribunais/tjpa.md).
+
+### *class* juscraper.courts.tjpa.client.TJPAScraper
+
+Base: `CjsgScraper`[[`InputCJSGTJPA`](#juscraper.courts.tjpa.schemas.InputCJSGTJPA)]
+
+Raspador do Tribunal de Justiça do Estado do Pará.
+
+#### cpopg(id_cnj)
+
+Consulta processual de primeiro grau não implementada.
+
+* **Levanta:**
+  [**NotImplementedError**](https://docs.python.org/3/builtins/exceptions.html#NotImplementedError) – Sempre, pois este raspador não oferece a consulta.
+* **Parâmetros:**
+  * **self** (*HTTPScraper*)
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
+* **Tipo de retorno:**
+  [*NoReturn*](https://docs.python.org/3/library/typing.html#typing.NoReturn)
+
+#### cposg(id_cnj)
+
+Consulta processual de segundo grau não implementada.
+
+* **Levanta:**
+  [**NotImplementedError**](https://docs.python.org/3/builtins/exceptions.html#NotImplementedError) – Sempre, pois este raspador não oferece a consulta.
+* **Parâmetros:**
+  * **self** (*HTTPScraper*)
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
+* **Tipo de retorno:**
+  [*NoReturn*](https://docs.python.org/3/library/typing.html#typing.NoReturn)
+
+#### INPUT_CJSG
+
+apelido de [`InputCJSGTJPA`](#juscraper.courts.tjpa.schemas.InputCJSGTJPA)
+
+#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da primeira.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP
+    (`RequestPolicy`), como
+    `{"cjsg": {"timeout": 60, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
+
+#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
+
+Busca jurisprudência no TJPA.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre, procurado na ementa e no inteiro teor; o portal
+    não deixa escolher o campo. Palavras soltas trazem as decisões com
+    qualquer uma delas; para exigir todas, ligue-as com `E`
+    (`"furto E roubo"`).
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based, de 25 decisões; `None` baixa todas. O
+    portal entrega só os 10.000 primeiros resultados.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputcjsgtjpa) de `InputCJSGTJPA`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+O índice grava a data que falta como 01/01/1970: quase todas as decisões
+monocráticas julgadas desde 2022 estão assim no julgamento, e a maior
+parte das decisões, na publicação. O filtro de data as deixa de fora; a
+data delas está na coluna `data_documento`, que o portal não filtra.
+
+Acima do teto, o portal informa 10.000 e não o total real. Com
+`paginas=None` e `auto_chunk`, a busca que chega a ele é dividida
+por data de julgamento a partir do ano 1 (o índice tem datas como 0015);
+`sort_by` vale dentro de cada janela. O dia que sozinho fica no teto,
+como 01/01/1970, é baixado em pedaços por origem, relator, órgão
+colegiado e classe, com as contagens da resposta; o pedaço que nenhum
+deles parte vem até 10.000 decisões, e as classes fora das 10 que a
+contagem traz ficam de fora. A decisão sem data de julgamento ou datada
+depois de hoje fica fora de toda janela, sem aviso.
+
+* **Levanta:**
+  * [**InvalidJSONResponseError**](excecoes.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta sem JSON depois das tentativas do
+        perfil `"cjsg"`, ou JSON que não é objeto.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
+  * **ValidationError** – Filtro inválido, `tipo` ou `origem` fora do
+        catálogo do portal, ou só monocráticas com
+        `data_julgamento_inicio` de 2023 em diante.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Página além da 400, antes da requisição.
+  * [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Resposta sem a contagem ou a lista, ou teto
+        diferente de 10.000.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada;
+        `.resultado` traz o que foi baixado, e a mensagem, o intervalo
+        ou as páginas que faltam.
+* **Avisos:**
+  * **\`\`FiltroDeDataIncompletoWarning\`\`** – Filtro de data que deixa de fora
+  * **decisões guardadas sem essa data (subclasse de \`\`UserWarning\`\`, em**
+  * **\`\`juscraper.courts.tjpa.exceptions\`\`).**
+  * **\`\`UserWarning\`\`** – Primeira divisão por data, com o mínimo de
+  * **requisições, ou busca no teto com \`\`auto_chunk=False\`\`; pedaço do dia**
+  * **que fica no teto e classes que nenhum pedaço alcança.**
+* **Retorna:**
+  Uma linha por decisão. `ementa` é `None` na decisão monocrática,
+  : que o portal manda sem ela, e `assunto` junta os assuntos com
+    `"; "`. `data_julgamento` e `data_publicacao` vêm vazias
+    (`NaT`) quando o índice não tem a data, que ele grava como
+    01/01/1970 ou `null`; `data_documento` traz a data dessas
+    decisões, como vem.
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
+  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjpa = jus.scraper("tjpa")
+>>> df = tjpa.cjsg("dano moral", paginas=1,
+...                data_julgamento_inicio="2024-01-01")
+```
+
+#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
+
+Baixa os resultados brutos da pesquisa de jurisprudência.
+
+Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjpa.client.TJPAScraper.cjsg); veja lá a lista completa.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas a baixar. Com `None`, baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros do tribunal, descritos em [`cjsg()`](#juscraper.courts.tjpa.client.TJPAScraper.cjsg).
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
+  * **ValidationError** – Para os demais erros do schema.
+* **Retorna:**
+  Lista de respostas do portal ou, com `retomada`, o caminho da
+  : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjpa.client.TJPAScraper.cjsg_parse) aceita os dois formatos.
+* **Tipo de retorno:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjba = jus.scraper("tjba")
+>>> paginas = tjba.cjsg_download("dano moral", paginas=1)
+```
+
+#### cjsg_parse(resultados_brutos)
+
+Converte os resultados de [`cjsg_download()`](#juscraper.courts.tjpa.client.TJPAScraper.cjsg_download) em tabela.
+
+* **Parâmetros:**
+  **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista devolvida por [`cjsg_download()`](#juscraper.courts.tjpa.client.TJPAScraper.cjsg_download) ou
+  pasta de `retomada`, cujas tabelas são juntadas.
+* **Retorna:**
+  Uma linha por decisão, com as colunas descritas em [`cjsg()`](#juscraper.courts.tjpa.client.TJPAScraper.cjsg).
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjrs = jus.scraper("tjrs")
+>>> tjrs.set_download_path("dados/tjrs")
+```
+
+#### set_verbose(verbose)
+
+Define o nível de detalhe das mensagens do raspador.
+
+* **Parâmetros:**
+  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjrs = jus.scraper("tjrs")
+>>> tjrs.set_verbose(1)
+```
+
+## Schemas de entrada
+
+Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+### *pydantic model* juscraper.courts.tjpa.schemas.InputCJSGTJPA
+
+Base: `SearchBase`, `DataJulgamentoMixin`, `DataPublicacaoMixin`, `AutoChunkMixin`, `RetomadaMixin`
+
+Filtros de `TJPAScraper.cjsg()`.
+
+#### BACKEND_DATE_FORMAT *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= '%Y-%m-%d'*
+
+#### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* orgao_julgador_colegiado *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* assunto *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+#### *field* origem *: NomeOuLista* *= None*
+
+`tribunal de justiça do estado do pará` (sem valor, só ela) ou `turmas recursais dos juizados especiais`, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7f78363020c0>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* tipo *: NomeOuLista* *= None*
+
+`acórdão` ou `decisão monocrática` (sem valor, os dois), [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao).
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7f78363020c0>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* sort_order *: Literal['asc', 'desc']* *= 'desc'*
+
+#### *field* sort_by *: SortBy* *= 'datajulgamento'*
+
+O índice tem datas de julgamento impossíveis, como o ano 8201, que vêm primeiro em `datajulgamento` decrescente; `data_julgamento_fim` as exclui.
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None

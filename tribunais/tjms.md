@@ -1,0 +1,81 @@
+# TJMS: Tribunal de Justiça de Mato Grosso do Sul
+
+O que o juscraper coleta do TJMS: jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, PDFs de acórdãos, PDF de uma sentença e PDFs de sentenças. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+
+```python
+import juscraper as jus
+
+tjms = jus.scraper("tjms")
+```
+
+## O que dá para coletar
+
+Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique num método para ver todos os parâmetros dele na referência.
+
+``
+
+| Método                                                                                                                      | O que faz                                                             |
+|-----------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
+| [`cjsg`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.cjsg)                         | Pesquisa jurisprudência de segundo grau do tribunal (CJSG).           |
+| [`cjpg`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.cjpg)                         | Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).          |
+| [`baixar_acordao`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.baixar_acordao)     | Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg.          |
+| [`baixar_acordaos`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.baixar_acordaos)   | Baixa o PDF do acórdão de cada linha do cjsg; ver `baixar_acordao`.   |
+| [`baixar_sentenca`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.baixar_sentenca)   | Baixa o PDF da sentença de uma linha do cjpg.                         |
+| [`baixar_sentencas`](../reference/tjms.md#juscraper.courts.tjms.client.TJMSScraper.baixar_sentencas) | Baixa o PDF da sentença de cada linha do cjpg; ver `baixar_sentenca`. |
+
+## O site que o juscraper consulta
+
+Os métodos fazem, por você, a mesma consulta que uma pessoa faria nestas páginas. A diferença é que o resultado já chega organizado numa tabela, pronto para analisar.
+
+### `cjsg`: Jurisprudência (acórdãos)
+
+![Resultado da busca de jurisprudência do TJMS (e-SAJ) por "dano moral": a lista de acórdãos que o método cjsg percorre e organiza numa tabela](_static/prints/tjms-cjsg.jpg)
+```rst
+Resultado da busca de jurisprudência do TJMS (e-SAJ) por "dano moral": a lista de acórdãos que o método cjsg percorre e organiza numa tabela. Captura de 2026-12-22. [Abrir o site](https://esaj.tjms.jus.br/cjsg/consultaCompleta.do)
+
+Resultado da busca de jurisprudência do TJMS (e-SAJ) por “dano moral”: a lista de acórdãos que o método cjsg percorre e organiza numa tabela. Captura de 2026-12-22.
+```
+
+### `cjpg`: Sentenças de 1ª instância
+
+![Resultado da consulta de julgados de 1º grau do TJMS (e-SAJ) por "dano moral": as sentenças que o método cjpg percorre e organiza numa tabela](_static/prints/tjms-cjpg.jpg)
+```rst
+Resultado da consulta de julgados de 1º grau do TJMS (e-SAJ) por "dano moral": as sentenças que o método cjpg percorre e organiza numa tabela. Captura de 2026-12-22. [Abrir o site](https://esaj.tjms.jus.br/cjpg/)
+
+Resultado da consulta de julgados de 1º grau do TJMS (e-SAJ) por “dano moral”: as sentenças que o método cjpg percorre e organiza numa tabela. Captura de 2026-12-22.
+```
+
+### `baixar_acordao`: PDF de um acórdão
+
+![Busca de jurisprudência do TJMS (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordao baixa por você](_static/prints/tjms-cjsg.jpg)
+```rst
+Busca de jurisprudência do TJMS (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordao baixa por você. Captura de 2026-12-22. [Abrir o site](https://esaj.tjms.jus.br/cjsg/consultaCompleta.do)
+```
+
+### `baixar_acordaos`: PDFs de acórdãos
+
+![Busca de jurisprudência do TJMS (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordaos baixa por você](_static/prints/tjms-cjsg.jpg)
+```rst
+Busca de jurisprudência do TJMS (e-SAJ): cada acórdão da lista tem um PDF, que o método baixar_acordaos baixa por você. Captura de 2026-12-22. [Abrir o site](https://esaj.tjms.jus.br/cjsg/consultaCompleta.do)
+```
+
+### `baixar_sentenca`: PDF de uma sentença
+
+![Consulta de julgados de 1º grau do TJMS (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentenca baixa por você](_static/prints/tjms-cjpg.jpg)
+```rst
+Consulta de julgados de 1º grau do TJMS (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentenca baixa por você. Captura de 2026-12-22. [Abrir o site](https://esaj.tjms.jus.br/cjpg/)
+```
+
+### `baixar_sentencas`: PDFs de sentenças
+
+![Consulta de julgados de 1º grau do TJMS (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentencas baixa por você](_static/prints/tjms-cjpg.jpg)
+```rst
+Consulta de julgados de 1º grau do TJMS (e-SAJ): cada sentença da lista tem um documento, que o método baixar_sentencas baixa por você. Captura de 2026-12-22. [Abrir o site](https://esaj.tjms.jus.br/cjpg/)
+```
+
+## Para continuar
+
+- [Exemplo completo](../notebooks/tjms.md): código e resultados de verdade, passo a passo.
+- [Referência do TJMS](../reference/tjms.md): todos os métodos e parâmetros.
+- [Filtros](../filtros.md): os filtros que cada busca aceita.
+- [O que os sistemas dos tribunais fazem sem avisar](../condutas-dos-sistemas.md): cuidados antes de analisar os dados.

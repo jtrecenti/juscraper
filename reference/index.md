@@ -1,0 +1,150 @@
+# Referência da API
+
+Esta parte lista tudo o que o juscraper oferece, método por método, com cada parâmetro, o que ele devolve e os erros possíveis. Ela é gerada a partir do próprio código, então está sempre de acordo com a versão publicada.
+
+Se você está começando, prefira a [página de cada tribunal](../tribunais.md), que explica com exemplos e imagens.
+
+## Função principal
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjac'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJACScraper](tjac.md#juscraper.courts.tjac.client.TJACScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjal'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJALScraper](tjal.md#juscraper.courts.tjal.client.TJALScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjam'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJAMScraper](tjam.md#juscraper.courts.tjam.client.TJAMScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjce'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJCEScraper](tjce.md#juscraper.courts.tjce.client.TJCEScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjms'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJMSScraper](tjms.md#juscraper.courts.tjms.client.TJMSScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjsp'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJSPScraper](tjsp.md#juscraper.courts.tjsp.client.TJSPScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjdft'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJDFTScraper](tjdft.md#juscraper.courts.tjdft.client.TJDFTScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjrs'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJRSScraper](tjrs.md#juscraper.courts.tjrs.client.TJRSScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjba'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJBAScraper](tjba.md#juscraper.courts.tjba.client.TJBAScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjpr'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJPRScraper](tjpr.md#juscraper.courts.tjpr.client.TJPRScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjpa'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJPAScraper](tjpa.md#juscraper.courts.tjpa.client.TJPAScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjpe'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJPEScraper](tjpe.md#juscraper.courts.tjpe.client.TJPEScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjmt'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJMTScraper](tjmt.md#juscraper.courts.tjmt.client.TJMTScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjes'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJESScraper](tjes.md#juscraper.courts.tjes.client.TJESScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjto'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJTOScraper](tjto.md#juscraper.courts.tjto.client.TJTOScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjpb'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJPBScraper](tjpb.md#juscraper.courts.tjpb.client.TJPBScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjpi'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJPIScraper](tjpi.md#juscraper.courts.tjpi.client.TJPIScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjrn'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJRNScraper](tjrn.md#juscraper.courts.tjrn.client.TJRNScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjro'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJROScraper](tjro.md#juscraper.courts.tjro.client.TJROScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjrr'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJRRScraper](tjrr.md#juscraper.courts.tjrr.client.TJRRScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjsc'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJSCScraper](tjsc.md#juscraper.courts.tjsc.client.TJSCScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjrj'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJRJScraper](tjrj.md#juscraper.courts.tjrj.client.TJRJScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tjmg'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TJMGScraper](tjmg.md#juscraper.courts.tjmg.client.TJMGScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['trf1'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TRF1Scraper](trf1.md#juscraper.courts.trf1.client.TRF1Scraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['trf3'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TRF3Scraper](trf3.md#juscraper.courts.trf3.client.TRF3Scraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['trf5'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TRF5Scraper](trf5.md#juscraper.courts.trf5.client.TRF5Scraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['trf6'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TRF6Scraper](trf6.md#juscraper.courts.trf6.client.TRF6Scraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['stf'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [STFScraper](stf.md#juscraper.courts.stf.client.STFScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['tse'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [TSEScraper](tse.md#juscraper.courts.tse.client.TSEScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['stm'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [STMScraper](stm.md#juscraper.courts.stm.client.STMScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['datajud'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [DatajudScraper](datajud.md#juscraper.aggregators.datajud.client.DatajudScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['jusbr'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [JusbrScraper](jusbr.md#juscraper.aggregators.jusbr.client.JusbrScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['pdpj'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [PdpjScraper](pdpj.md#juscraper.aggregators.pdpj.client.PdpjScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['comunica_cnj'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [ComunicaCNJScraper](comunica_cnj.md#juscraper.aggregators.comunica_cnj.client.ComunicaCNJScraper)
+
+### juscraper.scraper(sigla: [Literal](https://docs.python.org/3/library/typing.html#typing.Literal)['falcao'], \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [FalcaoScraper](falcao.md#juscraper.aggregators.falcao.client.FalcaoScraper)
+
+### juscraper.scraper(sigla: [str](https://docs.python.org/3/builtins/stdtypes.html#str), \*args: [Any](https://docs.python.org/3/library/typing.html#typing.Any), \*\*kwargs: [Any](https://docs.python.org/3/library/typing.html#typing.Any)) → [Any](https://docs.python.org/3/library/typing.html#typing.Any)
+
+Devolve o raspador do tribunal ou agregador indicado pela sigla.
+
+* **Parâmetros:**
+  * **sigla** – Sigla do tribunal ou agregador, como `"tjsp"` ou `"datajud"`;
+    maiúsculas e minúsculas são equivalentes.
+  * **\*args** – Repassados ao construtor do raspador.
+  * **\*\*kwargs** – Repassados ao construtor do raspador, como `politica`;
+    os aceitos variam de raspador para raspador.
+* **Retorna:**
+  Uma instância do raspador da sigla, como
+  : [`TJSPScraper`](tjsp.md#juscraper.courts.tjsp.client.TJSPScraper) para `"tjsp"`.
+* **Levanta:**
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando a sigla não corresponde a nenhum raspador. Para
+        tribunal sem raspador por captcha do portal (TJGO, TJMA, TJSE, TRF2, TRF4), a
+        mensagem diz o motivo.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando o construtor do raspador não aceita um dos
+        argumentos repassados.
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjsp = jus.scraper("tjsp")
+>>> jusbr = jus.scraper("jusbr")
+```
+
+## Raspadores de tribunais
+
+- [STF](stf.md): `STFScraper`
+- [TSE](tse.md): `TSEScraper`
+- [STM](stm.md): `STMScraper`
+- [TJAC](tjac.md): `TJACScraper`
+- [TJAL](tjal.md): `TJALScraper`
+- [TJAM](tjam.md): `TJAMScraper`
+- [TJBA](tjba.md): `TJBAScraper`
+- [TJCE](tjce.md): `TJCEScraper`
+- [TJDFT](tjdft.md): `TJDFTScraper`
+- [TJES](tjes.md): `TJESScraper`
+- [TJMG](tjmg.md): `TJMGScraper`
+- [TJMS](tjms.md): `TJMSScraper`
+- [TJMT](tjmt.md): `TJMTScraper`
+- [TJPA](tjpa.md): `TJPAScraper`
+- [TJPB](tjpb.md): `TJPBScraper`
+- [TJPE](tjpe.md): `TJPEScraper`
+- [TJPI](tjpi.md): `TJPIScraper`
+- [TJPR](tjpr.md): `TJPRScraper`
+- [TJRJ](tjrj.md): `TJRJScraper`
+- [TJRN](tjrn.md): `TJRNScraper`
+- [TJRO](tjro.md): `TJROScraper`
+- [TJRR](tjrr.md): `TJRRScraper`
+- [TJRS](tjrs.md): `TJRSScraper`
+- [TJSC](tjsc.md): `TJSCScraper`
+- [TJSP](tjsp.md): `TJSPScraper`
+- [TJTO](tjto.md): `TJTOScraper`
+- [TRF1](trf1.md): `TRF1Scraper`
+- [TRF3](trf3.md): `TRF3Scraper`
+- [TRF5](trf5.md): `TRF5Scraper`
+- [TRF6](trf6.md): `TRF6Scraper`
+
+## Raspadores de agregadores
+
+- [ComunicaCNJ](comunica_cnj.md): `ComunicaCNJScraper`
+- [Datajud](datajud.md): `DatajudScraper`
+- [Falcao](falcao.md): `FalcaoScraper`
+- [JusBR](jusbr.md): `JusbrScraper`
+- [PDPJ](pdpj.md): `PdpjScraper`
+
+## Erros
+
+- [Exceções](excecoes.md): os erros que o juscraper levanta e quando.

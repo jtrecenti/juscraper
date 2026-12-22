@@ -1,0 +1,18 @@
+# TJSC: `TJSCScraper`
+
+Referência completa do raspador do TJSC. Para uma visão geral, com exemplos e imagens do site, veja a [página do TJSC](../tribunais/tjsc.md).
+
+```{eval-rst}
+.. autoclass:: juscraper.courts.tjsc.client.TJSCScraper
+   :members:
+   :inherited-members:
+   :show-inheritance:
+```
+
+## Schemas de entrada
+
+Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.tjsc.schemas.InputCJSGTJSC
+```

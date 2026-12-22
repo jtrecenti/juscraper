@@ -1,0 +1,171 @@
+# TRF5: Tribunal Regional Federal da 5ª Região
+
+Consulta processual pública (`cpopg`) da Justiça Federal da 5ª Região (AL, CE, PB, PE, RN, SE), pelo sistema `ConsultaPublica` do PJe, em [pje1g.trf5.jus.br/pjeconsulta/](https://pje1g.trf5.jus.br/pjeconsulta/ConsultaPublica/listView.seam). Este notebook mostra a consulta de um ou vários processos, as movimentações, as partes e o download das peças.
+
+| Funcionalidade   | Disponível   |
+|------------------|--------------|
+| cpopg            | Sim          |
+| cposg            | Não          |
+| cjsg             | Não          |
+| cjpg             | Não          |
+
+## Consulta de um processo
+
+```ipython3
+import juscraper as jus
+
+trf5 = jus.scraper("trf5")
+```
+
+```ipython3
+df = trf5.cpopg("0058457-31.2025.4.05.8000")
+print(df.shape)
+df[["id_cnj", "processo", "classe", "orgao_julgador"]]
+```
+
+```myst-ansi
+(1, 12)
+```
+
+```myst-ansi
+TRF5 cpopg: 100%|██████████| 1/1 [00:01<00:00,  1.21s/it]
+```
+
+## Colunas disponíveis
+
+```ipython3
+df.columns.tolist()
+```
+
+As três primeiras colunas são os valores escalares padrão (um valor por célula); as quatro últimas são listas e trazem os dados aninhados (partes, movimentações e documentos juntados).
+
+## Movimentações
+
+```ipython3
+movs = df.iloc[0]["movimentacoes"]
+print(f"{len(movs)} events recorded")
+for m in movs[:5]:
+    print(f"  {m['data']} - {m['descricao']}")
+```
+
+```myst-ansi
+15 events recorded
+  10/04/2026 15:13:41 - Arquivado Definitivamente
+  16/03/2026 04:23:15 - Decorrido prazo de NADIR BARBOSA DE ALMEIDA em 13/03/2026 23:59.
+  10/03/2026 08:27:35 - Decorrido prazo de CONSELHO REGIONAL DE ODONTOLOGIA em 09/03/2026 23:59.
+  23/02/2026 00:19:36 - Publicado Sentença em 23/02/2026.
+  21/02/2026 00:29:17 - Disponibilizado no DJ Eletrônico em 20/02/2026
+```
+
+## Partes
+
+```ipython3
+print("Polo ativo:")
+for p in df.iloc[0]["polo_ativo"]:
+    print(f"  - {p['participante']}")
+
+print()
+print("Polo passivo:")
+for p in df.iloc[0]["polo_passivo"]:
+    print(f"  - {p['participante']}")
+```
+
+```myst-ansi
+Polo ativo:
+  - CONSELHO REGIONAL DE ODONTOLOGIA (RECLAMANTE)
+  - DEBORA SERAFIM DA SILVA BARBOSA - OAB AL18880 - CPF: 124.519.994-38 (ADVOGADO)
+
+Polo passivo:
+  - NADIR BARBOSA DE ALMEIDA - CPF: 678.266.364-34 (RECLAMADO)
+```
+
+## Vários processos de uma vez
+
+```ipython3
+cnjs = [
+    "00584573120254058000",
+    "00412666120254058100",
+]
+df_batch = trf5.cpopg(cnjs)
+df_batch[["id_cnj", "processo", "classe", "orgao_julgador"]]
+```
+
+```myst-ansi
+TRF5 cpopg: 100%|██████████| 2/2 [00:02<00:00,  1.12s/it]
+```
+
+## Processos que o portal público não devolve
+
+Quando um CNJ não aparece na consulta pública (sigilo, processo arquivado ou simplesmente não encontrado), a linha traz só `id_cnj`. As outras colunas voltam como `None`/`NaN`, e assim dá para distinguir “consultado, mas não encontrado” de “nunca consultado”.
+
+```ipython3
+import pandas as pd
+
+df_missing = trf5.cpopg("00000000020994050000")
+print("processo:", df_missing.iloc[0].get("processo"))
+print("classe:", df_missing.iloc[0].get("classe"))
+```
+
+```myst-ansi
+processo: None
+classe: None
+```
+
+```myst-ansi
+TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  8.63it/s]
+```
+
+## Download separado da leitura
+
+`cpopg` é uma camada fina sobre `cpopg_download` (HTML bruto) e `cpopg_parse` (do HTML para o DataFrame). Separar os dois é útil para guardar os HTMLs brutos no disco antes de processá-los.
+
+```ipython3
+htmls = trf5.cpopg_download("0058457-31.2025.4.05.8000")
+if htmls[0] is None:
+    print("download failed (see the warning)")
+else:
+    print(f"got {len(htmls)} HTML(s), {len(htmls[0])} chars")
+
+df_again = trf5.cpopg_parse(htmls, ["00584573120254058000"])
+df_again[["id_cnj", "processo", "data_distribuicao"]]
+```
+
+```myst-ansi
+got 1 HTML(s), 80218 chars
+```
+
+```myst-ansi
+TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  1.48it/s]
+```
+
+## Download das peças (anexos)
+
+Por padrão, `cpopg` devolve só metadados: dados do processo, partes, movimentações e uma lista `documentos` (id, data, descrição). Os arquivos das peças (o conteúdo exibido pelo visualizador em HTML) **não** são baixados.
+
+Para baixar também as peças, passe `download_pecas=True` e um `diretorio`. Cada peça é salva como `<diretorio>/<cnj>/<id_processo_doc>.html` (um XHTML completo, com as imagens embutidas como URLs `data:`), e o DataFrame devolvido ganha a coluna `pecas`, com a lista dos caminhos salvos.
+
+A opção fica no `cpopg` (e não num método separado, como `cpopg_download_pecas`) porque os tokens `ca` que identificam cada peça estão presos à conversa do Seam (o sistema do site) que gerou a página de detalhes: as peças precisam ser buscadas na mesma `requests.Session`. Um método separado teria de repetir internamente o GET da página de detalhes só para obter tokens novos; incluir o download opcional no `cpopg` evita esse pedido duplicado.
+
+```ipython3
+import tempfile
+
+with tempfile.TemporaryDirectory() as tmp:
+    df_pecas = trf5.cpopg(
+        "0058457-31.2025.4.05.8000",
+        download_pecas=True,
+        diretorio=tmp,
+    )
+    saved = df_pecas.iloc[0]["pecas"]
+    print(f"saved {len(saved)} peça(s)")
+    for p in saved[:3]:
+        print(" ", p)
+```
+
+```myst-ansi
+saved 1 peça(s)
+  C:\Users\jtrec\AppData\Local\Temp\tmpa7l8mwax\00584573120254058000\145557160.html
+```
+
+```myst-ansi
+TRF5 cpopg: 100%|██████████| 1/1 [00:25<00:00, 25.78s/it]
+```

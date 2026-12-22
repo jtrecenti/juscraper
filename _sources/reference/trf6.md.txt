@@ -1,0 +1,18 @@
+# TRF6: `TRF6Scraper`
+
+Referência completa do raspador do TRF6. Para uma visão geral, com exemplos e imagens do site, veja a [página do TRF6](../tribunais/trf6.md).
+
+```{eval-rst}
+.. autoclass:: juscraper.courts.trf6.client.TRF6Scraper
+   :members:
+   :inherited-members:
+   :show-inheritance:
+```
+
+## Schemas de entrada
+
+Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.trf6.schemas.InputCpopgTRF6
+```

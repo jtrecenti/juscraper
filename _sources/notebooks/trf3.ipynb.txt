@@ -1,0 +1,834 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "id": "87f3ea6d",
+   "metadata": {},
+   "source": [
+    "# TRF3: Tribunal Regional Federal da 3ª Região\n",
+    "\n",
+    "Consulta processual pública da Justiça Federal da 3ª Região (SP e MS), pela API JSON por trás dos aplicativos de consulta pública do PJe: [pje1g-consultapublica.trf3.jus.br](https://pje1g-consultapublica.trf3.jus.br/) (primeira instância, `cpopg`) e [pje2g-consultapublica.trf3.jus.br](https://pje2g-consultapublica.trf3.jus.br/) (segunda instância, `cposg`). A busca de jurisprudência (`cjsg`) usa outro portal, em [web.trf3.jus.br/jurisprudencia](https://web.trf3.jus.br/jurisprudencia/).\n",
+    "\n",
+    "Instale o extra `tls` (`pip install 'juscraper[tls]'`), que envia os pedidos com a impressão digital TLS do Chrome, isto é, abrindo a conexão do jeito que o navegador abre. Sem ele, `cpopg` e `cposg` levantam `ExtraAusenteError`. `cjsg` roda sem ele, mas em 09/12/2026 o Akamai do portal (o serviço que filtra o acesso) deixou sem resposta, até o tempo limite, todos os pedidos feitos com o `requests` comum, mesmo de um IP residencial.\n",
+    "\n",
+    "| Funcionalidade | Disponível |\n",
+    "|----------------|------------|\n",
+    "| cpopg          | Sim        |\n",
+    "| cposg          | Sim        |\n",
+    "| cjsg           | Sim        |\n",
+    "| cjpg           | Não        |"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "71bf0caa",
+   "metadata": {},
+   "source": [
+    "## Consulta de um processo"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 1,
+   "id": "db528d2e",
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import juscraper as jus\n",
+    "\n",
+    "trf3 = jus.scraper(\"trf3\")"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 2,
+   "id": "3b47cac7",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "TRF3 cpopg: 100%|██████████| 1/1 [00:04<00:00,  4.87s/it]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(1, 14)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>id_cnj</th>\n",
+       "      <th>processo</th>\n",
+       "      <th>classe</th>\n",
+       "      <th>data_distribuicao</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>50035362120254036342</td>\n",
+       "      <td>5003536-21.2025.4.03.6342</td>\n",
+       "      <td>PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL (436)</td>\n",
+       "      <td>24/09/2025</td>\n",
+       "      <td>1ª Vara Gabinete JEF de Barueri</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                 id_cnj                   processo  \\\n",
+       "0  50035362120254036342  5003536-21.2025.4.03.6342   \n",
+       "\n",
+       "                                         classe data_distribuicao  \\\n",
+       "0  PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL (436)        24/09/2025   \n",
+       "\n",
+       "                    orgao_julgador  \n",
+       "0  1ª Vara Gabinete JEF de Barueri  "
+      ]
+     },
+     "execution_count": 2,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df = trf3.cpopg(\"5003536-21.2025.4.03.6342\")\n",
+    "print(df.shape)\n",
+    "df[[\"id_cnj\", \"processo\", \"classe\", \"data_distribuicao\", \"orgao_julgador\"]]"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "d277cb86",
+   "metadata": {},
+   "source": [
+    "## Colunas disponíveis"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 3,
+   "id": "41744254",
+   "metadata": {},
+   "outputs": [
+    {
+     "data": {
+      "text/plain": [
+       "['id_cnj',\n",
+       " 'processo',\n",
+       " 'classe',\n",
+       " 'assunto',\n",
+       " 'data_distribuicao',\n",
+       " 'orgao_julgador',\n",
+       " 'orgao_julgador_colegiado',\n",
+       " 'jurisdicao',\n",
+       " 'endereco_orgao',\n",
+       " 'polo_ativo',\n",
+       " 'polo_passivo',\n",
+       " 'outros_interessados',\n",
+       " 'movimentacoes',\n",
+       " 'documentos']"
+      ]
+     },
+     "execution_count": 3,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df.columns.tolist()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "d9d90956",
+   "metadata": {},
+   "source": [
+    "As colunas escalares (um valor por célula) vêm primeiro; `polo_ativo`, `polo_passivo`, `outros_interessados`, `movimentacoes` e `documentos` são listas de dicionários. As seções paginadas (as movimentações vêm de 15 em 15) são baixadas inteiras."
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "7cbe7205",
+   "metadata": {},
+   "source": [
+    "## Movimentações"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 4,
+   "id": "905f088e",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "70 events recorded\n",
+      "  24/09/2026 11:38:16 - Juntada de Petição de recurso inominado\n",
+      "  23/09/2026 13:25:54 - Juntada de Petição de ciência\n",
+      "  23/09/2026 10:23:38 - Expedição de Outros documentos.\n"
+     ]
+    }
+   ],
+   "source": [
+    "movs = df.iloc[0][\"movimentacoes\"]\n",
+    "print(f\"{len(movs)} events recorded\")\n",
+    "for m in movs[:3]:\n",
+    "    print(f\"  {m['data']} - {m['descricao']}\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "491959ff",
+   "metadata": {},
+   "source": [
+    "## Partes"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 5,
+   "id": "a55f8ded",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "polo_ativo\n",
+      "  - CINTIA REGIANE CORREA DOS SANTOS (AUTOR)\n",
+      "  - FERNANDO VANCETTI DA SILVA (ADVOGADO)\n",
+      "  - PAULO LEANDRO FAUSTINO (ADVOGADO)\n",
+      "polo_passivo\n",
+      "  - INSTITUTO NACIONAL DO SEGURO SOCIAL - INSS (REU)\n"
+     ]
+    }
+   ],
+   "source": [
+    "for polo in [\"polo_ativo\", \"polo_passivo\"]:\n",
+    "    print(polo)\n",
+    "    for p in df.iloc[0][polo]:\n",
+    "        print(f\"  - {p['nome']} ({p['tipo']})\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "ea59486e",
+   "metadata": {},
+   "source": [
+    "## Segunda instância (`cposg`)\n",
+    "\n",
+    "`cposg` recebe os mesmos argumentos e devolve as mesmas colunas, consultando o aplicativo da segunda instância. O recurso costuma manter o número CNJ do processo de origem; `orgao_julgador_colegiado` traz a turma."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 6,
+   "id": "c8b38221",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "TRF3 cposg: 100%|██████████| 1/1 [00:02<00:00,  2.92s/it]\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>id_cnj</th>\n",
+       "      <th>processo</th>\n",
+       "      <th>classe</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>orgao_julgador_colegiado</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>50211226520184036100</td>\n",
+       "      <td>5021122-65.2018.4.03.6100</td>\n",
+       "      <td>APELAÇÃO CÍVEL (198)</td>\n",
+       "      <td>Gab. 13 - DES. FED. MONICA NOBRE</td>\n",
+       "      <td>4ª Turma</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                 id_cnj                   processo                classe  \\\n",
+       "0  50211226520184036100  5021122-65.2018.4.03.6100  APELAÇÃO CÍVEL (198)   \n",
+       "\n",
+       "                     orgao_julgador orgao_julgador_colegiado  \n",
+       "0  Gab. 13 - DES. FED. MONICA NOBRE                 4ª Turma  "
+      ]
+     },
+     "execution_count": 6,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df_2g = trf3.cposg(\"5021122-65.2018.4.03.6100\")\n",
+    "df_2g[[\"id_cnj\", \"processo\", \"classe\", \"orgao_julgador\", \"orgao_julgador_colegiado\"]]"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "ce3cb9fc",
+   "metadata": {},
+   "source": [
+    "## Processos que o portal público não devolve\n",
+    "\n",
+    "Quando um CNJ não aparece na consulta pública (sob sigilo ou simplesmente não encontrado), a linha traz só `id_cnj`, com `motivo_falha` igual a `None`. Uma consulta que falha (erro de rede ou HTTP na busca ou em `/dados` depois das novas tentativas, resposta inesperada, erro do parser) também gera uma linha só com `id_cnj`, mas `motivo_falha` diz o motivo (`timeout`, `conexao`, `retry_esgotado_<status>`, `resposta_inesperada`), e as falhas vêm num único `UserWarning` (um aviso do Python) no fim. Um bloqueio do Akamai interrompe o lote: o CNJ bloqueado e os seguintes voltam como `bloqueio_anti_bot`, sem novos pedidos, com um `BloqueioAntiBotWarning`."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 7,
+   "id": "59040b19",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "TRF3 cpopg: 100%|██████████| 1/1 [00:00<00:00, 17.88it/s]\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>id_cnj</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>00000000020994030000</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                 id_cnj\n",
+       "0  00000000020994030000"
+      ]
+     },
+     "execution_count": 7,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df_missing = trf3.cpopg(\"00000000020994030000\")\n",
+    "df_missing"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "6bb6d740",
+   "metadata": {},
+   "source": [
+    "## Download das peças\n",
+    "\n",
+    "Com `download_pecas=True`, cada documento listado é salvo em PDF em `<diretorio>/<cnj>/<id>.pdf`, e a coluna `pecas` lista os caminhos. Os documentos que não puderam ser baixados vão para `pecas_falhas`, como `{\"id\": ..., \"motivo_falha\": ...}`."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 8,
+   "id": "e29881fb",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "TRF3 cpopg: 100%|██████████| 1/1 [00:04<00:00,  4.84s/it]\n"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "50035362120254036342 41357 bytes\n",
+      "50035362120254036342 5555 bytes\n",
+      "50035362120254036342 22494 bytes\n"
+     ]
+    }
+   ],
+   "source": [
+    "import tempfile\n",
+    "from pathlib import Path\n",
+    "\n",
+    "df_pecas = trf3.cpopg(\"5003536-21.2025.4.03.6342\", download_pecas=True, diretorio=tempfile.mkdtemp())\n",
+    "for caminho in df_pecas.iloc[0][\"pecas\"]:\n",
+    "    print(Path(caminho).parent.name, Path(caminho).stat().st_size, \"bytes\")"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "9f1d1cc0",
+   "metadata": {},
+   "source": [
+    "## Download separado da leitura\n",
+    "\n",
+    "`cpopg_download` devolve, para cada CNJ, um dicionário com os envelopes JSON brutos de cada rota da API (ou `None` quando o processo não foi encontrado ou a consulta falhou, com as falhas num `UserWarning`); `cpopg_parse` transforma essa lista no DataFrame, sem a coluna `motivo_falha`. Serve para guardar as respostas brutas antes de processá-las."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 9,
+   "id": "73535111",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "TRF3 cpopg: 100%|██████████| 1/1 [00:12<00:00, 12.44s/it]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "['busca', 'dados', 'documentos', 'movimentacoes', 'outrosInteressados', 'poloAtivo', 'poloPassivo']\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>id_cnj</th>\n",
+       "      <th>processo</th>\n",
+       "      <th>data_distribuicao</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>50035362120254036342</td>\n",
+       "      <td>5003536-21.2025.4.03.6342</td>\n",
+       "      <td>24/09/2025</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                 id_cnj                   processo data_distribuicao\n",
+       "0  50035362120254036342  5003536-21.2025.4.03.6342        24/09/2025"
+      ]
+     },
+     "execution_count": 9,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "brutos = trf3.cpopg_download(\"5003536-21.2025.4.03.6342\")\n",
+    "if brutos[0] is None:\n",
+    "    print(\"download failed (see the warning)\")\n",
+    "else:\n",
+    "    print(sorted(brutos[0]))\n",
+    "\n",
+    "df_again = trf3.cpopg_parse(brutos, [\"50035362120254036342\"])\n",
+    "df_again[[\"id_cnj\", \"processo\", \"data_distribuicao\"]]"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "a3c1f0e1",
+   "metadata": {},
+   "source": [
+    "## Busca de jurisprudência (`cjsg`)\n",
+    "\n",
+    "`cjsg` busca no portal de jurisprudência do TRF3, em [web.trf3.jus.br/jurisprudencia](https://web.trf3.jus.br/jurisprudencia/), um sistema separado do PJe. O argumento `base` escolhe um dos quatro conjuntos de resultados que o portal mantém separados:\n",
+    "\n",
+    "| `base` | Conteúdo |\n",
+    "|--------|----------|\n",
+    "| `\"acordaos\"` (padrão) | acórdãos do TRF3 |\n",
+    "| `\"turmas_recursais\"` | acórdãos das turmas recursais dos juizados especiais federais (JEF) |\n",
+    "| `\"monocraticas\"` | decisões monocráticas (de um só juiz) do TRF3 |\n",
+    "| `\"monocraticas_turmas_recursais\"` | decisões monocráticas das turmas recursais |\n",
+    "\n",
+    "Cada chamada abre uma sessão própria no portal e lê a lista de resultados, que já traz a ementa e o texto completo de cada documento. O custo é de três pedidos fixos (abrir a aba, o POST da busca e o GET do redirecionamento, que é a página 1), mais um por página adicional, com `sleep_time` entre as páginas."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 10,
+   "id": "a3c1f0e2",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Baixando CJSG TRF3: 100%|██████████| 2/2 [00:01<00:00,  1.46it/s]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(20, 12)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>classe</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>relator</th>\n",
+       "      <th>data_julgamento</th>\n",
+       "      <th>meio_publicacao</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>5001743-27.2026.4.03.0000</td>\n",
+       "      <td>AI - AGRAVO DE INSTRUMENTO</td>\n",
+       "      <td>3ª Turma</td>\n",
+       "      <td>Desembargador Federal NERY DA COSTA JUNIOR</td>\n",
+       "      <td>2026-06-30</td>\n",
+       "      <td>DJEN</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>5010057-39.2019.4.03.6100</td>\n",
+       "      <td>ApelRemNec - APELAÇÃO / REMESSA NECESSÁRIA</td>\n",
+       "      <td>4ª Turma</td>\n",
+       "      <td>Desembargador Federal ANDRE NABARRETE NETO</td>\n",
+       "      <td>2026-06-30</td>\n",
+       "      <td>Intimação via sistema</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>5002047-63.2025.4.03.6110</td>\n",
+       "      <td>ApCrim - APELAÇÃO CRIMINAL</td>\n",
+       "      <td>5ª Turma</td>\n",
+       "      <td>Desembargadora Federal RENATA ANDRADE LOTUFO</td>\n",
+       "      <td>2026-06-30</td>\n",
+       "      <td>Intimação via sistema</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>3</th>\n",
+       "      <td>5002192-62.2020.4.03.6121</td>\n",
+       "      <td>ApCiv - APELAÇÃO CÍVEL</td>\n",
+       "      <td>4ª Turma</td>\n",
+       "      <td>Desembargador Federal ANDRE NABARRETE NETO</td>\n",
+       "      <td>2026-06-30</td>\n",
+       "      <td>DJEN</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>4</th>\n",
+       "      <td>5004682-95.2021.4.03.6000</td>\n",
+       "      <td>ApCiv - APELAÇÃO CÍVEL</td>\n",
+       "      <td>Turma Regional de Mato Grosso do Sul</td>\n",
+       "      <td>Juiz Federal Convocado NEY GUSTAVO PAES DE AND...</td>\n",
+       "      <td>2026-06-30</td>\n",
+       "      <td>Intimação via sistema</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo                                      classe  \\\n",
+       "0  5001743-27.2026.4.03.0000                  AI - AGRAVO DE INSTRUMENTO   \n",
+       "1  5010057-39.2019.4.03.6100  ApelRemNec - APELAÇÃO / REMESSA NECESSÁRIA   \n",
+       "2  5002047-63.2025.4.03.6110                  ApCrim - APELAÇÃO CRIMINAL   \n",
+       "3  5002192-62.2020.4.03.6121                      ApCiv - APELAÇÃO CÍVEL   \n",
+       "4  5004682-95.2021.4.03.6000                      ApCiv - APELAÇÃO CÍVEL   \n",
+       "\n",
+       "                         orgao_julgador  \\\n",
+       "0                              3ª Turma   \n",
+       "1                              4ª Turma   \n",
+       "2                              5ª Turma   \n",
+       "3                              4ª Turma   \n",
+       "4  Turma Regional de Mato Grosso do Sul   \n",
+       "\n",
+       "                                             relator data_julgamento  \\\n",
+       "0         Desembargador Federal NERY DA COSTA JUNIOR      2026-06-30   \n",
+       "1         Desembargador Federal ANDRE NABARRETE NETO      2026-06-30   \n",
+       "2       Desembargadora Federal RENATA ANDRADE LOTUFO      2026-06-30   \n",
+       "3         Desembargador Federal ANDRE NABARRETE NETO      2026-06-30   \n",
+       "4  Juiz Federal Convocado NEY GUSTAVO PAES DE AND...      2026-06-30   \n",
+       "\n",
+       "         meio_publicacao  \n",
+       "0                   DJEN  \n",
+       "1  Intimação via sistema  \n",
+       "2  Intimação via sistema  \n",
+       "3                   DJEN  \n",
+       "4  Intimação via sistema  "
+      ]
+     },
+     "execution_count": 10,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df_cjsg = trf3.cjsg(\n",
+    "    \"medicamento\",\n",
+    "    paginas=range(1, 3),\n",
+    "    data_julgamento_inicio=\"2026-01-01\",\n",
+    "    data_julgamento_fim=\"2026-06-30\",\n",
+    ")\n",
+    "print(df_cjsg.shape)\n",
+    "df_cjsg[[\"processo\", \"classe\", \"orgao_julgador\", \"relator\", \"data_julgamento\", \"meio_publicacao\"]].head()"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "a3c1f0e3",
+   "metadata": {},
+   "source": [
+    "### As outras bases\n",
+    "\n",
+    "Nas bases monocráticas, `ementa` traz o texto da decisão (não há ementa) e `orgao_julgador` fica vazio; `data_julgamento` é a data da decisão.\n",
+    "\n",
+    "Em parte dos acórdãos mais antigos das turmas recursais (`turmas_recursais`), `ementa` vem nula, porque o portal envia um bloco de ementa vazio; `inteiro_teor` ainda traz o texto completo. Na medição, todas as ementas de 2013 e 2014 estavam vazias, e algumas de 2011."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 11,
+   "id": "a3c1f0e4",
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "turmas_recursais (10, 12) Juíza Federal MAIRA FELIPE LOURENCO\n",
+      "monocraticas (10, 12) Desembargadora Federal GISELLE DE AMARO E FRANCA\n",
+      "monocraticas_turmas_recursais (10, 12) Juíza Federal LIN PEI JENG\n"
+     ]
+    }
+   ],
+   "source": [
+    "for base in [\"turmas_recursais\", \"monocraticas\", \"monocraticas_turmas_recursais\"]:\n",
+    "    df_base = trf3.cjsg(\n",
+    "        \"medicamento\",\n",
+    "        base=base,\n",
+    "        paginas=1,\n",
+    "        data_julgamento_inicio=\"2026-01-01\",\n",
+    "        data_julgamento_fim=\"2026-06-30\",\n",
+    "    )\n",
+    "    print(base, df_base.shape, df_base[\"relator\"].iloc[0])"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "id": "a3c1f0e5",
+   "metadata": {},
+   "source": [
+    "### Filtros\n",
+    "\n",
+    "`relator` e `classe` são texto livre, comparado com o índice do portal, e não códigos das listas de opções. Use a grafia das listas do formulário: `relator=\"NERY JUNIOR\"`, `classe=\"AI - AGRAVO DE INSTRUMENTO\"`.\n",
+    "\n",
+    "`orgao_julgador` escolhe uma opção da lista de órgãos da aba, pelo rótulo (`\"3ª Turma\"`, `\"11ª Turma Recursal da Seção Judiciária de São Paulo\"`) ou pelo nome indexado (`\"TERCEIRA TURMA\"`, `\"11ª TURMA RECURSAL DE SÃO PAULO\"`), sem diferenciar maiúsculas de minúsculas nem espaços. O valor da coluna `orgao_julgador` também funciona: como no formulário do portal, `\"1a. seção\"` vira `\"1A\"`, e assim `\"QUINTA TURMA - 1A. SEÇÃO\"` corresponde à opção `QUINTA TURMA - 1a. SEÇÃO`. A busca lê a lista de opções na aba que ela já abre e envia o mesmo par que o navegador envia, o rótulo e o nome indexado da opção. O portal devolve os documentos registrados com qualquer um dos dois (medição com \"medicamento\": `\"QUINTA TURMA\"` encontra 576 documentos, contra 443 só com o rótulo e 133 só com o nome indexado). Um rótulo comum a mais de uma opção, como `\"5ª Turma\"` na base de acórdãos, levanta `ValueError` com a lista dos nomes indexados que resolvem a dúvida; um texto que não corresponde a nenhuma opção é enviado como está e só encontra o que o portal registra com essa grafia. As bases monocráticas não têm filtro de órgão.\n",
+    "\n",
+    "O formulário tem um só par de datas: passe `data_julgamento_*` ou `data_publicacao_*`, não os dois."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 12,
+   "id": "a3c1f0e6",
+   "metadata": {},
+   "outputs": [
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>relator</th>\n",
+       "      <th>relator_acordao</th>\n",
+       "      <th>data_publicacao</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>5027413-04.2025.4.03.0000</td>\n",
+       "      <td>Desembargador Federal NERY DA COSTA JUNIOR</td>\n",
+       "      <td>None</td>\n",
+       "      <td>2026-06-25</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo                                     relator  \\\n",
+       "0  5027413-04.2025.4.03.0000  Desembargador Federal NERY DA COSTA JUNIOR   \n",
+       "\n",
+       "  relator_acordao data_publicacao  \n",
+       "0            None      2026-06-25  "
+      ]
+     },
+     "execution_count": 12,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df_filtrado = trf3.cjsg(\n",
+    "    \"medicamento\",\n",
+    "    relator=\"NERY JUNIOR\",\n",
+    "    classe=\"AI - AGRAVO DE INSTRUMENTO\",\n",
+    "    data_publicacao_inicio=\"2026-01-01\",\n",
+    "    data_publicacao_fim=\"2026-06-30\",\n",
+    "    paginas=1,\n",
+    ")\n",
+    "df_filtrado[[\"processo\", \"relator\", \"relator_acordao\", \"data_publicacao\"]]"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "Python 3",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.14.7"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 5
+}

@@ -1,0 +1,255 @@
+# TJMT: `TJMTScraper`
+
+Referência completa do raspador do TJMT. Para uma visão geral, com exemplos e imagens do site, veja a [página do TJMT](../tribunais/tjmt.md).
+
+### *class* juscraper.courts.tjmt.client.TJMTScraper
+
+Base: `CjsgDownloadScraper`[[`InputCJSGTJMT`](#juscraper.courts.tjmt.schemas.InputCJSGTJMT)]
+
+Raspador do Tribunal de Justiça do Estado de Mato Grosso (TJMT).
+
+#### cpopg(id_cnj)
+
+Consulta processual de primeiro grau não implementada.
+
+* **Levanta:**
+  [**NotImplementedError**](https://docs.python.org/3/builtins/exceptions.html#NotImplementedError) – Sempre, pois este raspador não oferece a consulta.
+* **Parâmetros:**
+  * **self** (*HTTPScraper*)
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
+* **Tipo de retorno:**
+  [*NoReturn*](https://docs.python.org/3/library/typing.html#typing.NoReturn)
+
+#### cposg(id_cnj)
+
+Consulta processual de segundo grau não implementada.
+
+* **Levanta:**
+  [**NotImplementedError**](https://docs.python.org/3/builtins/exceptions.html#NotImplementedError) – Sempre, pois este raspador não oferece a consulta.
+* **Parâmetros:**
+  * **self** (*HTTPScraper*)
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*)
+* **Tipo de retorno:**
+  [*NoReturn*](https://docs.python.org/3/library/typing.html#typing.NoReturn)
+
+#### INPUT_CJSG
+
+apelido de [`InputCJSGTJMT`](#juscraper.courts.tjmt.schemas.InputCJSGTJMT)
+
+#### \_\_init_\_(`*`, sleep_time=1.0, politica=None)
+
+Cria o raspador.
+
+* **Parâmetros:**
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, antes de cada página depois da primeira.
+  * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*) – Ajustes por campo dos perfis HTTP
+    (`RequestPolicy`), como
+    `{"busca": {"timeout": 90, "max_retries": 5}}`.
+* **Tipo de retorno:**
+  None
+
+#### cjsg_parse(resultados_brutos, tipo_consulta='Acordao')
+
+Lê as respostas de [`cjsg_download()`](#juscraper.courts.tjmt.client.TJMTScraper.cjsg_download).
+
+* **Parâmetros:**
+  * **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Respostas de [`cjsg_download()`](#juscraper.courts.tjmt.client.TJMTScraper.cjsg_download), ou a pasta de `retomada`.
+  * **tipo_consulta** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Sem efeito, mantido por compatibilidade: a API traz o
+    tipo de cada documento.
+* **Retorna:**
+  O DataFrame de [`cjsg()`](#juscraper.courts.tjmt.client.TJMTScraper.cjsg).
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
+
+Pesquisa acórdãos ou decisões monocráticas do TJMT.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo livre buscado no documento.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas. A API entrega só os
+    10.000 primeiros resultados.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputcjsgtjmt) de `InputCJSGTJMT`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+Com só um lado do intervalo de publicação, o outro vira 01/01/1990 ou
+hoje. Com `paginas=None` e `auto_chunk`, a busca acima de 10.000 resultados é
+dividida por data de publicação, a partir de 01/01/1990 sem data; a
+ordem por relevância vale dentro de cada janela, e a decisão
+monocrática sem data de publicação fica de fora, contada num aviso ao
+fim. O dia que sozinho passa do teto vem até o teto.
+
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido ou `data_julgamento_*`, que a API não filtra.
+  * **ValidationError** – Filtro inválido; `relator`, `orgao_julgador` ou
+        `classe` só com dígitos ou em texto com vírgula; `tamanho_pagina`
+        fora de 1 a 10.000.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data inválida ou início depois do fim; página além do teto
+        de 10.000 resultados, antes da requisição.
+  * **TJMTResponseError** – Erro no envelope da API, ou resposta sem a lista ou a
+        contagem; a mensagem traz a URL, o status e o começo do corpo.
+  * **TJMTJSONInvalidoError** – Corpo que não é JSON, ou JSON que não é objeto
+        (`json_invalido` em `motivo_falha`).
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Falha depois de outra página baixada;
+        `.resultado` traz o que foi baixado, e a mensagem, o intervalo ou
+        as páginas que faltam.
+* **Avisos:**
+  * **\`\`UserWarning\`\`** – Busca acima de 10.000 resultados, na primeira divisão
+  * **por data ou, com \`\`auto_chunk=False\`\`, ao parar no teto; e intervalo de**
+  * **publicação com um lado só.**
+* **Retorna:**
+  Uma linha por documento, com as datas em `datetime.date`, vazias
+  : quando a API grava 01/01/0001 no lugar da que falta. `id` vem
+    `0` nas decisões monocráticas antigas (`origem="Proteus"`); para
+    deduplicar, use `uuid`.
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
+  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjmt = jus.scraper("tjmt")
+>>> df = tjmt.cjsg(
+...     "dano moral",
+...     paginas=1,
+...     data_publicacao_inicio="2025-03-10",
+...     data_publicacao_fim="2025-03-10",
+... )
+```
+
+#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
+
+Baixa os resultados brutos da pesquisa de jurisprudência.
+
+Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tjmt.client.TJMTScraper.cjsg); veja lá a lista completa.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas a baixar. Com `None`, baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros do tribunal, descritos em [`cjsg()`](#juscraper.courts.tjmt.client.TJMTScraper.cjsg).
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
+  * **ValidationError** – Para os demais erros do schema.
+* **Retorna:**
+  Lista de respostas do portal ou, com `retomada`, o caminho da
+  : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tjmt.client.TJMTScraper.cjsg_parse) aceita os dois formatos.
+* **Tipo de retorno:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjba = jus.scraper("tjba")
+>>> paginas = tjba.cjsg_download("dano moral", paginas=1)
+```
+
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjrs = jus.scraper("tjrs")
+>>> tjrs.set_download_path("dados/tjrs")
+```
+
+#### set_verbose(verbose)
+
+Define o nível de detalhe das mensagens do raspador.
+
+* **Parâmetros:**
+  **verbose** ([*int*](https://docs.python.org/3/builtins/functions.html#int)) – Nível de detalhe; `0` não registra nada.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjrs = jus.scraper("tjrs")
+>>> tjrs.set_verbose(1)
+```
+
+## Schemas de entrada
+
+Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
+
+### *pydantic model* juscraper.courts.tjmt.schemas.InputCJSGTJMT
+
+Base: `SearchBase`, `DataPublicacaoMixin`, `AutoChunkMixin`, `RetomadaMixin`
+
+Filtros de `TJMTScraper.cjsg()`.
+
+#### BACKEND_DATE_FORMAT *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= '%Y-%m-%d'*
+
+#### *field* tipo_consulta *: TipoConsulta* *= 'Acordao'*
+
+#### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Nome exato; acento, caixa e espaços repetidos não importam. Sem vírgula, que a API lê como separador.
+
+#### *field* orgao_julgador *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Nome exato, como na coluna `orgao_julgador` (`PRIMEIRA CÂMARA DE DIREITO PRIVADO`), normalizado como `relator`. Sem vírgula.
+
+#### *field* tipo_processo *: TipoProcesso | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+`Civel` e `Cível` são o mesmo.
+
+#### *field* classe *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str) | [list](https://docs.python.org/3/builtins/stdtypes.html#list)[[str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
+
+Nome exato, como na coluna `classe` (`Apelação` e `Apelação Cível` são classes distintas); nome que não existe devolve zero resultados. A lista soma as classes e ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7f78363020c0>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* thesaurus *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
+
+Amplia a busca com sinônimos.
+
+#### *field* tamanho_pagina *: TamanhoPagina* *= 10*
+
+* **Constraints:**
+  - **le** = 10000
+  - **gt** = 0
+  - **func** = <function \_reject_bool at 0x7f7836302200>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None

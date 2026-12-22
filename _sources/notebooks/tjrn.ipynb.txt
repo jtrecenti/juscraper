@@ -1,0 +1,632 @@
+{
+ "cells": [
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "# TJRN: Tribunal de Justiça do Rio Grande do Norte\n",
+    "\n",
+    "Raspador de jurisprudência do TJRN, pela API do Elasticsearch (o programa de busca do portal). Este notebook mostra a busca (`cjsg`), as colunas, uma ementa (o resumo da decisão), os filtros e a busca no inteiro teor.\n",
+    "\n",
+    "| Funcionalidade | Disponível |\n",
+    "|----------------|------------|\n",
+    "| cjsg           | Sim        |"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 1,
+   "metadata": {},
+   "outputs": [],
+   "source": [
+    "import juscraper as jus\n",
+    "\n",
+    "tjrn = jus.scraper('tjrn')"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Busca básica"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 2,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Baixando páginas TJRN: 100%|██████████| 2/2 [00:01<00:00,  1.36it/s]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(20, 11)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>classe</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>colegiado</th>\n",
+       "      <th>relator</th>\n",
+       "      <th>tipo_decisao</th>\n",
+       "      <th>data_julgamento</th>\n",
+       "      <th>data_publicacao</th>\n",
+       "      <th>ementa</th>\n",
+       "      <th>sistema</th>\n",
+       "      <th>sigiloso</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>0801608-23.2025.8.20.5100</td>\n",
+       "      <td>APELAÇÃO CÍVEL</td>\n",
+       "      <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>\n",
+       "      <td>Segunda Câmara Cível</td>\n",
+       "      <td>ROBERTO FRANCISCO GUEDES LIMA</td>\n",
+       "      <td>Acórdão</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>APELAÇÃO CÍVEL Nº 0801608-23.2025.8.20.5100\\nA...</td>\n",
+       "      <td>PJE</td>\n",
+       "      <td>False</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>0804535-75.2024.8.20.5106</td>\n",
+       "      <td>APELAÇÃO CÍVEL</td>\n",
+       "      <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>\n",
+       "      <td>Segunda Câmara Cível</td>\n",
+       "      <td>ROBERTO FRANCISCO GUEDES LIMA</td>\n",
+       "      <td>Acórdão</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>APELAÇÃO CÍVEL Nº 0804535-75.2024.8.20.5106\\nA...</td>\n",
+       "      <td>PJE</td>\n",
+       "      <td>False</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>0800222-07.2022.8.20.5150</td>\n",
+       "      <td>APELAÇÃO CÍVEL</td>\n",
+       "      <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>\n",
+       "      <td>Segunda Câmara Cível</td>\n",
+       "      <td>ROBERTO FRANCISCO GUEDES LIMA</td>\n",
+       "      <td>Acórdão</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>APELAÇÃO CÍVEL Nº 0800222-07.2022.8.20.5150\\nA...</td>\n",
+       "      <td>PJE</td>\n",
+       "      <td>False</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo          classe  \\\n",
+       "0  0801608-23.2025.8.20.5100  APELAÇÃO CÍVEL   \n",
+       "1  0804535-75.2024.8.20.5106  APELAÇÃO CÍVEL   \n",
+       "2  0800222-07.2022.8.20.5150  APELAÇÃO CÍVEL   \n",
+       "\n",
+       "                                      orgao_julgador             colegiado  \\\n",
+       "0  Gab. Desª. Sandra Elali na Câmara Cível - Juiz...  Segunda Câmara Cível   \n",
+       "1  Gab. Desª. Sandra Elali na Câmara Cível - Juiz...  Segunda Câmara Cível   \n",
+       "2  Gab. Desª. Sandra Elali na Câmara Cível - Juiz...  Segunda Câmara Cível   \n",
+       "\n",
+       "                         relator tipo_decisao data_julgamento data_publicacao  \\\n",
+       "0  ROBERTO FRANCISCO GUEDES LIMA      Acórdão      2026-11-26      2026-11-26   \n",
+       "1  ROBERTO FRANCISCO GUEDES LIMA      Acórdão      2026-11-26      2026-11-26   \n",
+       "2  ROBERTO FRANCISCO GUEDES LIMA      Acórdão      2026-11-26      2026-11-26   \n",
+       "\n",
+       "                                              ementa sistema  sigiloso  \n",
+       "0  APELAÇÃO CÍVEL Nº 0801608-23.2025.8.20.5100\\nA...     PJE     False  \n",
+       "1  APELAÇÃO CÍVEL Nº 0804535-75.2024.8.20.5106\\nA...     PJE     False  \n",
+       "2  APELAÇÃO CÍVEL Nº 0800222-07.2022.8.20.5150\\nA...     PJE     False  "
+      ]
+     },
+     "execution_count": 2,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df = tjrn.cjsg('dano moral', paginas=range(1, 3))\n",
+    "\n",
+    "print(df.shape)\n",
+    "df.head(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Colunas disponíveis"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 3,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Baixando páginas TJRN: 100%|██████████| 1/1 [00:00<00:00, 25115.59it/s]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(10, 11)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>classe</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>colegiado</th>\n",
+       "      <th>relator</th>\n",
+       "      <th>tipo_decisao</th>\n",
+       "      <th>data_julgamento</th>\n",
+       "      <th>data_publicacao</th>\n",
+       "      <th>ementa</th>\n",
+       "      <th>sistema</th>\n",
+       "      <th>sigiloso</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>0801608-23.2025.8.20.5100</td>\n",
+       "      <td>APELAÇÃO CÍVEL</td>\n",
+       "      <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>\n",
+       "      <td>Segunda Câmara Cível</td>\n",
+       "      <td>ROBERTO FRANCISCO GUEDES LIMA</td>\n",
+       "      <td>Acórdão</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>APELAÇÃO CÍVEL Nº 0801608-23.2025.8.20.5100\\nA...</td>\n",
+       "      <td>PJE</td>\n",
+       "      <td>False</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>0804535-75.2024.8.20.5106</td>\n",
+       "      <td>APELAÇÃO CÍVEL</td>\n",
+       "      <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>\n",
+       "      <td>Segunda Câmara Cível</td>\n",
+       "      <td>ROBERTO FRANCISCO GUEDES LIMA</td>\n",
+       "      <td>Acórdão</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>APELAÇÃO CÍVEL Nº 0804535-75.2024.8.20.5106\\nA...</td>\n",
+       "      <td>PJE</td>\n",
+       "      <td>False</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>0800222-07.2022.8.20.5150</td>\n",
+       "      <td>APELAÇÃO CÍVEL</td>\n",
+       "      <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>\n",
+       "      <td>Segunda Câmara Cível</td>\n",
+       "      <td>ROBERTO FRANCISCO GUEDES LIMA</td>\n",
+       "      <td>Acórdão</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "      <td>APELAÇÃO CÍVEL Nº 0800222-07.2022.8.20.5150\\nA...</td>\n",
+       "      <td>PJE</td>\n",
+       "      <td>False</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo          classe  \\\n",
+       "0  0801608-23.2025.8.20.5100  APELAÇÃO CÍVEL   \n",
+       "1  0804535-75.2024.8.20.5106  APELAÇÃO CÍVEL   \n",
+       "2  0800222-07.2022.8.20.5150  APELAÇÃO CÍVEL   \n",
+       "\n",
+       "                                      orgao_julgador             colegiado  \\\n",
+       "0  Gab. Desª. Sandra Elali na Câmara Cível - Juiz...  Segunda Câmara Cível   \n",
+       "1  Gab. Desª. Sandra Elali na Câmara Cível - Juiz...  Segunda Câmara Cível   \n",
+       "2  Gab. Desª. Sandra Elali na Câmara Cível - Juiz...  Segunda Câmara Cível   \n",
+       "\n",
+       "                         relator tipo_decisao data_julgamento data_publicacao  \\\n",
+       "0  ROBERTO FRANCISCO GUEDES LIMA      Acórdão      2026-11-26      2026-11-26   \n",
+       "1  ROBERTO FRANCISCO GUEDES LIMA      Acórdão      2026-11-26      2026-11-26   \n",
+       "2  ROBERTO FRANCISCO GUEDES LIMA      Acórdão      2026-11-26      2026-11-26   \n",
+       "\n",
+       "                                              ementa sistema  sigiloso  \n",
+       "0  APELAÇÃO CÍVEL Nº 0801608-23.2025.8.20.5100\\nA...     PJE     False  \n",
+       "1  APELAÇÃO CÍVEL Nº 0804535-75.2024.8.20.5106\\nA...     PJE     False  \n",
+       "2  APELAÇÃO CÍVEL Nº 0800222-07.2022.8.20.5150\\nA...     PJE     False  "
+      ]
+     },
+     "execution_count": 3,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "brutos = tjrn.cjsg_download('dano moral', paginas=1)\n",
+    "df_parsed = tjrn.cjsg_parse(brutos)\n",
+    "\n",
+    "print(df_parsed.shape)\n",
+    "df_parsed.head(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Ver uma ementa"
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 4,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "APELAÇÃO CÍVEL Nº 0801608-23.2025.8.20.5100\n",
+      "APELANTE: LUZIA MARIA DA COSTA SILVA\n",
+      "ADVOGADOS: JONH LENNO DA SILVA ANDRADE E RAYSSA VITORIA GONÇALVES DA SILVA\n",
+      "APELADAS: ASPECIR PREVIDÊNCIA E UNIÃO SEGURADORA S.A. - VIDA E PREVIDÊNCIA\n",
+      "ADVOGADOS: MARCELO NORONHA PEIXOTO E JULIANO DELESPORTE DOS SANTOS TU\n"
+     ]
+    }
+   ],
+   "source": [
+    "print(df['ementa'].iloc[0][:300])"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Filtros\n",
+    "\n",
+    "Filtros disponíveis: `numero_processo`, `classe`, `orgao_julgador`, `relator`, `colegiado`, `data_julgamento_inicio`/`data_julgamento_fim`, `sistema`, `decisoes`, `jurisdicoes`, `grau`, `buscar_em`.\n",
+    "\n",
+    "`sistema`, `decisoes`, `jurisdicoes` e `grau` só aceitam os valores do formulário do portal, ou `\"\"`/`None` para todos; qualquer outro valor levanta `ValidationError` antes do pedido:\n",
+    "\n",
+    "- `sistema`: `\"PJE\"` ou `\"SAJ\"` (com maiúsculas e minúsculas exatas).\n",
+    "- `decisoes`: `\"Decisão\"` (de um só juiz, em primeiro e segundo grau), `\"Acórdão\"` (colegiada, só no segundo grau) ou `\"Sentença\"` (só no primeiro grau). O portal não devolve nada para um tipo fora da sua instância; por isso, `\"Sentença\"` com `grau=\"2\"`, `jurisdicoes=\"TJ\"` ou `\"TR\"`, e `\"Acórdão\"` com `grau=\"1\"`, levantam `ValidationError`.\n",
+    "- `jurisdicoes`: `\"TJ\"` (Tribunal de Justiça) ou `\"TR\"` (Turmas Recursais). Os dois só cobrem decisões de segundo grau; por isso, combinar qualquer um deles com `grau=\"1\"` ou `decisoes=\"Sentença\"` levanta `ValidationError` (o portal não devolve nada nesse caso).\n",
+    "- `grau`: `\"1\"` ou `\"2\"`, como texto.\n",
+    "\n",
+    "Por padrão, `pesquisa` procura na ementa (o resumo da decisão), e só os acórdãos têm ementa. Com um termo na ementa, `decisoes=\"Sentença\"`, `grau=\"1\"` e `decisoes=\"Decisão\"` com `jurisdicoes=\"TJ\"`, `\"TR\"` ou `sistema=\"PJE\"` levantam `ValidationError`, porque o portal não devolve nada para eles: procure o termo com `buscar_em=\"inteiro_teor\"` (veja abaixo) ou deixe `pesquisa` vazia e filtre por data de julgamento. `decisoes=\"Decisão\"` sem esses filtros continua aceito, mas só algumas poucas decisões monocráticas antigas do SAJ (de 2008) têm ementa. O portal ignora preposições e as conjunções \"e\" e \"ou\" em minúsculas; assim, um termo feito só delas (`\"a\"`, `\"de\"`) conta como busca vazia."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 5,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Baixando páginas TJRN: 100%|██████████| 1/1 [00:00<00:00, 15887.52it/s]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(10, 11)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>classe</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>colegiado</th>\n",
+       "      <th>relator</th>\n",
+       "      <th>tipo_decisao</th>\n",
+       "      <th>data_julgamento</th>\n",
+       "      <th>data_publicacao</th>\n",
+       "      <th>ementa</th>\n",
+       "      <th>sistema</th>\n",
+       "      <th>sigiloso</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>0800929-73.2023.8.20.5106</td>\n",
+       "      <td>APELAÇÃO CÍVEL</td>\n",
+       "      <td>Gab. Des. Claudio Santos na Câmara Cível</td>\n",
+       "      <td>Primeira Câmara Cível</td>\n",
+       "      <td>CLAUDIO MANOEL DE AMORIM SANTOS</td>\n",
+       "      <td>Acórdão</td>\n",
+       "      <td>2024-06-28</td>\n",
+       "      <td>2024-07-01</td>\n",
+       "      <td>EMENTA: DIREITO CIVIL E CONSUMIDOR. APELAÇÃO C...</td>\n",
+       "      <td>PJE</td>\n",
+       "      <td>False</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>0805644-19.2024.8.20.0000</td>\n",
+       "      <td>CONFLITO DE COMPETÊNCIA CÍVEL</td>\n",
+       "      <td>Gab. Des. Lourdes de Azevedo no Pleno</td>\n",
+       "      <td>Tribunal Pleno</td>\n",
+       "      <td>MARIA DE LOURDES MEDEIROS DE AZEVEDO</td>\n",
+       "      <td>Acórdão</td>\n",
+       "      <td>2024-06-28</td>\n",
+       "      <td>2024-07-02</td>\n",
+       "      <td>EMENTA: PROCESSUAL CIVIL. CONFLITO DE COMPETÊN...</td>\n",
+       "      <td>PJE</td>\n",
+       "      <td>False</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>0824603-17.2022.8.20.5106</td>\n",
+       "      <td>APELAÇÃO CÍVEL</td>\n",
+       "      <td>Gab. Des. Claudio Santos na Câmara Cível</td>\n",
+       "      <td>Primeira Câmara Cível</td>\n",
+       "      <td>CLAUDIO MANOEL DE AMORIM SANTOS</td>\n",
+       "      <td>Acórdão</td>\n",
+       "      <td>2024-06-28</td>\n",
+       "      <td>2024-07-01</td>\n",
+       "      <td>EMENTA: DIREITO CIVIL E CONSUMIDOR. APELAÇÃO C...</td>\n",
+       "      <td>PJE</td>\n",
+       "      <td>False</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo                         classe  \\\n",
+       "0  0800929-73.2023.8.20.5106                 APELAÇÃO CÍVEL   \n",
+       "1  0805644-19.2024.8.20.0000  CONFLITO DE COMPETÊNCIA CÍVEL   \n",
+       "2  0824603-17.2022.8.20.5106                 APELAÇÃO CÍVEL   \n",
+       "\n",
+       "                             orgao_julgador              colegiado  \\\n",
+       "0  Gab. Des. Claudio Santos na Câmara Cível  Primeira Câmara Cível   \n",
+       "1     Gab. Des. Lourdes de Azevedo no Pleno         Tribunal Pleno   \n",
+       "2  Gab. Des. Claudio Santos na Câmara Cível  Primeira Câmara Cível   \n",
+       "\n",
+       "                                relator tipo_decisao data_julgamento  \\\n",
+       "0       CLAUDIO MANOEL DE AMORIM SANTOS      Acórdão      2024-06-28   \n",
+       "1  MARIA DE LOURDES MEDEIROS DE AZEVEDO      Acórdão      2024-06-28   \n",
+       "2       CLAUDIO MANOEL DE AMORIM SANTOS      Acórdão      2024-06-28   \n",
+       "\n",
+       "  data_publicacao                                             ementa sistema  \\\n",
+       "0      2024-07-01  EMENTA: DIREITO CIVIL E CONSUMIDOR. APELAÇÃO C...     PJE   \n",
+       "1      2024-07-02  EMENTA: PROCESSUAL CIVIL. CONFLITO DE COMPETÊN...     PJE   \n",
+       "2      2024-07-01  EMENTA: DIREITO CIVIL E CONSUMIDOR. APELAÇÃO C...     PJE   \n",
+       "\n",
+       "   sigiloso  \n",
+       "0     False  \n",
+       "1     False  \n",
+       "2     False  "
+      ]
+     },
+     "execution_count": 5,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df_filtered = tjrn.cjsg(\n",
+    "    'direito',\n",
+    "    data_julgamento_inicio='2024-01-01',\n",
+    "    data_julgamento_fim='2024-06-30',\n",
+    "    paginas=1,\n",
+    ")\n",
+    "\n",
+    "print(df_filtered.shape)\n",
+    "df_filtered.head(3)"
+   ]
+  },
+  {
+   "cell_type": "markdown",
+   "metadata": {},
+   "source": [
+    "## Busca no inteiro teor\n",
+    "\n",
+    "`buscar_em` escolhe onde procurar `pesquisa`: `\"ementa\"` (padrão) ou `\"inteiro_teor\"`, o texto completo da decisão (o campo \"Inteiro teor\" do portal), que acórdãos, decisões monocráticas e sentenças têm."
+   ]
+  },
+  {
+   "cell_type": "code",
+   "execution_count": 11,
+   "metadata": {},
+   "outputs": [
+    {
+     "name": "stderr",
+     "output_type": "stream",
+     "text": [
+      "Baixando páginas TJRN: 100%|██████████| 1/1 [00:00<00:00, 2681.78it/s]"
+     ]
+    },
+    {
+     "name": "stdout",
+     "output_type": "stream",
+     "text": [
+      "(10, 11)\n"
+     ]
+    },
+    {
+     "data": {
+      "text/html": [
+       "<div>\n",
+       "<style scoped>\n",
+       "    .dataframe tbody tr th:only-of-type {\n",
+       "        vertical-align: middle;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe tbody tr th {\n",
+       "        vertical-align: top;\n",
+       "    }\n",
+       "\n",
+       "    .dataframe thead th {\n",
+       "        text-align: right;\n",
+       "    }\n",
+       "</style>\n",
+       "<table border=\"1\" class=\"dataframe\">\n",
+       "  <thead>\n",
+       "    <tr style=\"text-align: right;\">\n",
+       "      <th></th>\n",
+       "      <th>processo</th>\n",
+       "      <th>classe</th>\n",
+       "      <th>orgao_julgador</th>\n",
+       "      <th>data_julgamento</th>\n",
+       "    </tr>\n",
+       "  </thead>\n",
+       "  <tbody>\n",
+       "    <tr>\n",
+       "      <th>0</th>\n",
+       "      <td>0802953-73.2020.8.20.5108</td>\n",
+       "      <td>PROCEDIMENTO COMUM CÍVEL</td>\n",
+       "      <td>3ª Vara da Comarca de Pau dos Ferros</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>1</th>\n",
+       "      <td>0866948-80.2026.8.20.5001</td>\n",
+       "      <td>PROCEDIMENTO DO JUIZADO ESPECIAL DA FAZENDA PÚ...</td>\n",
+       "      <td>5º Juizado da Fazenda Pública da Comarca de Natal</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "    </tr>\n",
+       "    <tr>\n",
+       "      <th>2</th>\n",
+       "      <td>0812239-86.2026.8.20.5004</td>\n",
+       "      <td>PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL</td>\n",
+       "      <td>8º Juizado Especial Cível da Comarca de Natal</td>\n",
+       "      <td>2026-11-26</td>\n",
+       "    </tr>\n",
+       "  </tbody>\n",
+       "</table>\n",
+       "</div>"
+      ],
+      "text/plain": [
+       "                    processo  \\\n",
+       "0  0802953-73.2020.8.20.5108   \n",
+       "1  0866948-80.2026.8.20.5001   \n",
+       "2  0812239-86.2026.8.20.5004   \n",
+       "\n",
+       "                                              classe  \\\n",
+       "0                           PROCEDIMENTO COMUM CÍVEL   \n",
+       "1  PROCEDIMENTO DO JUIZADO ESPECIAL DA FAZENDA PÚ...   \n",
+       "2             PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL   \n",
+       "\n",
+       "                                      orgao_julgador data_julgamento  \n",
+       "0               3ª Vara da Comarca de Pau dos Ferros      2026-11-26  \n",
+       "1  5º Juizado da Fazenda Pública da Comarca de Natal      2026-11-26  \n",
+       "2      8º Juizado Especial Cível da Comarca de Natal      2026-11-26  "
+      ]
+     },
+     "execution_count": 11,
+     "metadata": {},
+     "output_type": "execute_result"
+    }
+   ],
+   "source": [
+    "df_sentencas = tjrn.cjsg('dano moral', buscar_em='inteiro_teor', decisoes='Sentença', paginas=1)\n",
+    "\n",
+    "print(df_sentencas.shape)\n",
+    "df_sentencas[['processo', 'classe', 'orgao_julgador', 'data_julgamento']].head(3)"
+   ]
+  }
+ ],
+ "metadata": {
+  "kernelspec": {
+   "display_name": "juscraper",
+   "language": "python",
+   "name": "python3"
+  },
+  "language_info": {
+   "codemirror_mode": {
+    "name": "ipython",
+    "version": 3
+   },
+   "file_extension": ".py",
+   "mimetype": "text/x-python",
+   "name": "python",
+   "nbconvert_exporter": "python",
+   "pygments_lexer": "ipython3",
+   "version": "3.15.2"
+  }
+ },
+ "nbformat": 4,
+ "nbformat_minor": 4
+}

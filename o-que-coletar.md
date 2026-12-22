@@ -1,0 +1,90 @@
+# O que dá para coletar
+
+O juscraper reúne quatro tipos de consulta. Esta página explica cada um, com o site que ele imita e o que ele devolve. Os exemplos usam o TJSP, mas os nomes são os mesmos em todos os tribunais que oferecem a consulta.
+
+## Primeiro, um pouco de vocabulário
+
+Um processo judicial costuma passar por mais de uma **instância** (ou **grau**):
+
+``
+- **Sentença**: a decisão do juiz de primeiro grau.
+- **Acórdão**: a decisão de um grupo de desembargadores (uma câmara ou turma) no tribunal. Quando é de um desembargador sozinho, chama-se **decisão monocrática**.
+- **Jurisprudência**: o conjunto das decisões de um tribunal, que ele publica num site de busca.
+- **Número CNJ**: o número único do processo, no formato `NNNNNNN-DD.AAAA.J.TR.OOOO` (por exemplo, `1000149-71.2024.8.26.0346`).
+
+## Os quatro tipos de consulta
+
+``
+
+### 1. Buscar decisões por tema
+
+É a consulta mais usada em pesquisa: você escreve palavras (como no Google) e filtros, e recebe a lista de decisões que batem com a busca.
+
+- `cjsg` busca **acórdãos** (2º grau). O nome vem de “**C**onsulta de **J**urisprudência de **S**egundo **G**rau”.
+- `cjpg` busca **sentenças** (1º grau): “**C**onsulta de **J**ulgados de **P**rimeiro **G**rau”. Poucos tribunais publicam sentenças; veja quais na [tabela dos tribunais](tribunais.md).
+- Nos agregadores e no STF, a mesma ideia tem outros nomes, como `listar_decisoes` e `listar_processos`.
+
+![Busca de jurisprudência do TJSP](_static/prints/tjsp-cjsg.jpg)
+```rst
+O formulário de busca de jurisprudência do TJSP. O `cjsg` preenche estes campos, percorre todas as páginas de resultado e devolve uma tabela.
+```
+
+**O que volta:** uma tabela com uma linha por decisão. As colunas variam um pouco de tribunal para tribunal, mas quase sempre trazem o número do processo, a classe, o relator, o órgão julgador, as datas e a ementa (o resumo da decisão). Algumas buscas trazem o texto inteiro.
+
+```python
+acordaos = tjsp.cjsg("dano moral", data_julgamento_inicio="01/03/2024", data_julgamento_fim="31/03/2024")
+```
+
+### 2. Abrir processos pelo número
+
+Quando você já sabe o número do processo (por exemplo, da coluna `processo` de uma busca), a consulta processual traz os detalhes dele: as partes, os advogados, as movimentações (o andamento, dia a dia) e as decisões.
+
+- `cpopg` abre processos de **1º grau**: “**C**onsulta de **P**rocessos de **P**rimeiro **G**rau”.
+- `cposg` abre processos de **2º grau**: “**C**onsulta de **P**rocessos de **S**egundo **G**rau”.
+
+![Consulta processual de primeiro grau do TJSP](_static/prints/tjsp-cpopg.jpg)
+```rst
+A consulta processual de 1º grau do TJSP. O `cpopg` faz a mesma consulta para cada número da lista.
+```
+
+**O que volta:** como um processo tem várias partes e várias movimentações, a resposta vem em mais de uma tabela. No TJSP, por exemplo, são `basicos` (uma linha por processo), `partes`, `movimentacoes`, `audiencias` e outras, que se ligam pela coluna do processo. O número que não foi achado aparece em `basicos` com o motivo na coluna `motivo_falha`, para nada sumir em silêncio.
+
+```python
+processos = tjsp.cpopg(["1000149-71.2024.8.26.0346"])
+```
+
+### 3. Baixar o texto das decisões
+
+A busca de jurisprudência traz a ementa, mas o texto completo (o **inteiro teor**) costuma estar num PDF à parte. Os métodos `baixar_*` baixam esses arquivos para uma pasta do seu computador.
+
+- `baixar_acordao` e `baixar_acordaos` baixam acórdãos (um ou vários).
+- `baixar_sentenca` e `baixar_sentencas` baixam sentenças.
+- `baixar_acordaos_por_processo` acha o acórdão pelo número do processo.
+- `baixar_inteiro_teor`, no TSE e no STM.
+
+**O que volta:** os arquivos numa pasta e uma tabela que diz, para cada decisão, onde o arquivo foi salvo (por exemplo, na coluna `caminho_acordao`) ou, na coluna `motivo_falha`, por que não deu para baixar.
+
+### 4. Bases nacionais (agregadores)
+
+Algumas bases do Conselho Nacional de Justiça (CNJ) juntam dados de todos os tribunais do país:
+
+- **DataJud**: os dados básicos (classe, assunto, datas, movimentações) dos processos de todos os tribunais. O acesso usa a chave pública que o CNJ divulga, e o juscraper já vem com ela.
+- **PDPJ** e **Jus.br**: a consulta processual nacional, com documentos. Pedem login no gov.br ([como fazer](setup.md#login-no-jusbr-e-no-pdpj)).
+- **Comunica**: as intimações e outras comunicações publicadas pelos tribunais.
+- **Falcão**: a jurisprudência da Justiça do Trabalho.
+
+Cada um tem a sua página em [Tribunais e agregadores](tribunais.md).
+
+## Coleta em duas etapas: baixar e depois ler
+
+Por baixo, cada busca faz duas coisas: **baixa** as páginas do site e depois **lê** essas páginas para montar a tabela. Normalmente você nem percebe, porque `cjsg` faz as duas. Mas, para coletas grandes, vale separar:
+
+``
+
+Com as páginas originais guardadas, você pode ler de novo sem acessar o site outra vez (por exemplo, se uma versão nova do juscraper passar a extrair uma coluna a mais). E fica com a prova do que o site mostrava no dia da coleta. Os detalhes estão nas [convenções da API](api-conventions.md).
+
+## Próximos passos
+
+- [Primeiros passos](primeiros-passos.md): instale e faça a sua primeira coleta.
+- [Tribunais e agregadores](tribunais.md): o que cada um oferece.
+- [Filtros](filtros.md): os filtros de cada busca.
