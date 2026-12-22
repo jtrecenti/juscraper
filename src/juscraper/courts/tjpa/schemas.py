@@ -60,7 +60,7 @@ _COMO_BUSCAR_MONOCRATICAS = (
 
 
 class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJPA."""
+    """Filtros de :meth:`TJPAScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 

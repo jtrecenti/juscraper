@@ -7,7 +7,7 @@ from ...schemas import CnjInputBase, DownloadPecasMixin, OutputCnjConsultaBase, 
 
 
 class InputCpopgTRF(CnjInputBase, DownloadPecasMixin, RetomadaMixin):
-    """Entrada aceita pelo ``cpopg`` do TRF5 e do TJPE."""
+    """Filtros de :meth:`TRF5Scraper.cpopg` e :meth:`TJPEScraper.cpopg`."""
 
 
 class OutputCpopgTRF(OutputCnjConsultaBase):

@@ -31,7 +31,7 @@ import pandas as pd
 
 from ...core.download import baixar_pdf
 from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
-from .acordao import COLUNA_CAMINHO_ACORDAO, codigo_da_linha
+from .acordao import COLUNA_CAMINHO_ACORDAO, codigo_da_linha, so_do_esaj
 from .base import EsajSearchScraper
 from .pasta import DocumentoNaoPdfError, conteudo_pdf
 from .schemas import InputBaixarAcordaosEsaj
@@ -132,7 +132,7 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
                 com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
                 o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
                 gravado (disco cheio, pasta sem permissão). No TJSP, a linha
-                que veio do eproc, sem ``cd_acordao``, sai com
+                que veio do eproc (``fonte="eproc"``) sai com
                 ``entrada_invalida``, sem pedido.
 
         Examples: Exemplo
@@ -144,7 +144,10 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
             self._tabela_do_lote(inp.cjsg, _LOTE_ACORDAO_CJSG.colunas),
-            lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
+            so_do_esaj(
+                lambda linha: self.baixar_acordao(linha.cd_acordao, linha.cd_foro, inp.diretorio),
+                self.FONTES_FORA_DO_ESAJ,
+            ),
             _LOTE_ACORDAO_CJSG,
             f"{type(self).__name__}.baixar_acordaos",
             inp=inp,

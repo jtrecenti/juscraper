@@ -1,9 +1,9 @@
-"""Pydantic schemas for the ComunicaCNJ aggregator.
+"""Schemas pydantic do agregador ComunicaCNJ.
 
-A API publica em https://comunicaapi.pje.jus.br/api/v1/comunicacao aceita
-filtros opcionais por intervalo de data de disponibilizacao em formato ISO
-(``YYYY-MM-DD``). Datas em formato brasileiro (``DD/MM/YYYY``) sao convertidas
-no client antes de instanciar o schema.
+A API pública em https://comunicaapi.pje.jus.br/api/v1/comunicacao aceita
+filtros opcionais pelo intervalo de data de disponibilização, em ISO
+(``YYYY-MM-DD``). As datas no formato brasileiro (``DD/MM/YYYY``) são
+convertidas no cliente antes de instanciar o schema.
 """
 from __future__ import annotations
 

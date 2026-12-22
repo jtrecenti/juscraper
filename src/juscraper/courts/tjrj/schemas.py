@@ -27,7 +27,7 @@ def _int_vira_texto(value: object) -> object:
 
 
 class InputCJSGTJRJ(SearchBase, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJRJ."""
+    """Filtros de :meth:`TJRJScraper.cjsg`."""
 
     ano_inicio: str | int | None = Field(
         default=None,

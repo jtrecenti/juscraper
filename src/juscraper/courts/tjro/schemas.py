@@ -20,7 +20,7 @@ from ...utils.cnj import clean_cnj
 
 
 class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJRO."""
+    """Filtros de :meth:`TJROScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 

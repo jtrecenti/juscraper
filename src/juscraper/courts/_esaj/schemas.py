@@ -28,7 +28,6 @@ from ...schemas import (
     DiretorioMixin,
     DownloadPecasMixin,
     IdFiltro,
-    OutputCnjConsultaBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     RetomadaMixin,
@@ -70,11 +69,10 @@ verdade, 33 s: o tempo não prova o zero falso, só o torna possível.
 
 
 class FiltrosComunsEsajMixin(BaseModel):
-    """Filtros que o ``cjsg`` e o ``cjpg`` do eSAJ declaram iguais: ``classe``, ``assunto`` e ``relator``.
+    """Filtros que o ``cjsg`` e o ``cjpg`` do eSAJ declaram iguais: ``classe``, ``assunto`` e ``relator``."""
 
-    Ids de :data:`IdFiltro` (``int``, ``str`` ou lista); a lista de cada um vem
-    de :mod:`~juscraper.courts._esaj.pessoas` e das árvores do eSAJ.
-    """
+    # Ids de :data:`IdFiltro`; a lista de cada um vem de
+    # :mod:`~juscraper.courts._esaj.pessoas` e das árvores do eSAJ.
 
     classe: IdFiltro = Field(
         default=None, description="A coluna ``id`` de ``listar_classes()``; com lista, as de qualquer uma."
@@ -249,7 +247,7 @@ class OutputCJPGEsaj(BaseModel):
 
 
 class InputBaixarAcordaosEsaj(DiretorioMixin, RetomadaMixin):
-    """Entrada de ``baixar_acordaos`` e ``baixar_acordaos_por_processo``, que têm a mesma assinatura."""
+    """Filtros de :meth:`EsajAcordaoCjsgScraper.baixar_acordaos` e :meth:`baixar_acordaos_por_processo`."""
 
     cjsg: pd.DataFrame
 
@@ -264,11 +262,11 @@ class OutputBaixarAcordaosBase(BaseModel):
 
 
 class OutputBaixarAcordaosEsaj(OutputBaixarAcordaosBase, OutputCJSGEsaj):
-    """Colunas de ``baixar_acordaos`` (TJCE e TJMS) e ``baixar_acordaos_por_processo`` (TJAC, TJAL e TJAM)."""
+    """Colunas de :meth:`EsajAcordaoCjsgScraper.baixar_acordaos` e :meth:`baixar_acordaos_por_processo`."""
 
 
 class InputBaixarSentencasEsaj(DiretorioMixin, RetomadaMixin):
-    """Entrada de :meth:`EsajSentencaScraper.baixar_sentencas` (TJSP e TJMS)."""
+    """Filtros de :meth:`EsajSentencaScraper.baixar_sentencas` (TJSP e TJMS)."""
 
     cjpg: pd.DataFrame
 
@@ -283,21 +281,21 @@ class OutputBaixarSentencasEsaj(OutputCJPGEsaj):
 
 
 class ConsultaPorCnjEsaj(CnjInputBase, RetomadaMixin):
-    """``id_cnj`` e ``retomada`` da consulta processual do eSAJ (``cpopg`` e, no TJSP, ``cposg``).
+    """Filtros ``id_cnj`` e ``retomada`` da consulta processual do eSAJ (``cpopg`` e, no TJSP, ``cposg``)."""
 
-    ``id_cnj`` é um número CNJ ou qualquer coleção deles (lista, tupla, a coluna
-    de um DataFrame), guardada como lista (:data:`~juscraper.schemas.IdCnjDoLote`).
-    O número solto inválido levanta ``ValidationError``. Os itens da coleção não
-    são conferidos aqui: o número inválido, ou que não é texto (a célula
-    vazia), vira a linha ``entrada_invalida`` do lote, sem pedido, e os demais
-    seguem. A tabela inteira, um dicionário ou ``bytes`` (que se percorreriam
-    pelos nomes das colunas, pelas chaves ou pelos bytes) e o valor que não é
-    número nem coleção levantam ``TypeError``.
-    """
+    # ``id_cnj`` é um número CNJ ou qualquer coleção deles (lista, tupla, a
+    # coluna de um DataFrame), guardada como lista
+    # (:data:`~juscraper.schemas.IdCnjDoLote`). O número solto inválido levanta
+    # ``ValidationError``. Os itens da coleção não são conferidos aqui: o número
+    # inválido, ou que não é texto (a célula vazia), vira a linha
+    # ``entrada_invalida`` do lote, sem pedido, e os demais seguem. A tabela
+    # inteira, um dicionário ou ``bytes`` (que se percorreriam pelos nomes das
+    # colunas, pelas chaves ou pelos bytes) e o valor que não é número nem
+    # coleção levantam ``TypeError``.
 
 
 class InputCPOPGDownloadEsaj(ConsultaPorCnjEsaj):
-    """Entrada de :meth:`EsajCpopgScraper.cpopg_download`."""
+    """Filtros de :meth:`EsajCpopgScraper.cpopg_download`."""
 
     # Sem ``diretorio``: no ``cpopg_download`` ele só troca a pasta, e o método o recebe à parte.
     baixar_movimentacoes: bool = True
@@ -313,7 +311,7 @@ class InputCPOPGDownloadEsaj(ConsultaPorCnjEsaj):
 
 
 class InputCPOPGEsaj(InputCPOPGDownloadEsaj, DownloadPecasMixin):
-    """Entrada de :meth:`EsajCpopgScraper.cpopg`."""
+    """Filtros de :meth:`EsajCpopgScraper.cpopg`."""
 
     # Sobrescreve o validador de ``DownloadPecasMixin``, que só avisaria do ``diretorio`` sem ``download_pecas``:
     # aqui os dois andam juntos, porque o ``cpopg`` apaga ao terminar a pasta em que baixou.
@@ -327,5 +325,9 @@ class InputCPOPGEsaj(InputCPOPGDownloadEsaj, DownloadPecasMixin):
         return self
 
 
-class OutputCPOPGEsaj(OutputCnjConsultaBase):
-    """Colunas de :meth:`EsajCpopgScraper.cpopg`: a comum às tabelas; as de cada uma estão no ``Returns`` dele."""
+class OutputCPOPGEsaj(BaseModel):
+    """Colunas de :meth:`EsajCpopgScraper.cpopg`: o número, em ``basicos``; as demais estão no ``Returns`` dele."""
+
+    id_processo: str | None  # None na linha entrada_invalida da célula vazia
+
+    model_config = ConfigDict(extra="allow")

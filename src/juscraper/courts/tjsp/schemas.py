@@ -1,9 +1,9 @@
-"""Pydantic schemas for TJSP cjsg, cpopg and cposg.
+"""Schemas pydantic do ``cjsg``, do ``cjpg``, do ``cpopg`` e do ``cposg`` do TJSP.
 
-TJSP has a divergent public API from the 5 eSAJ-puros:
+A API pública do TJSP diverge da dos cinco eSAJ-puros:
 
-- ``cjsg``: uses ``baixar_sg: bool`` instead of ``origem: Literal["T","R"]``;
-  drops ``data_publicacao_*``.
+- ``cjsg``: usa ``baixar_sg: bool`` no lugar de ``origem: Literal["T","R"]`` e
+  não tem ``data_publicacao_*``.
 - ``cjpg``: schemas comuns com o TJMS, em :mod:`juscraper.courts._esaj.schemas`
   (``InputCJPGEsaj``/``OutputCJPGEsaj``); ``InputCJPGTJSP`` acrescenta o
   limite de ``pesquisa``.
@@ -11,21 +11,20 @@ TJSP has a divergent public API from the 5 eSAJ-puros:
   juntam os do eSAJ e os do eproc (:mod:`juscraper.courts.tjsp.eproc.schemas`),
   e o filtro que só o eSAJ entende é recusado quando a busca vai ao eproc.
 - ``cpopg`` / ``cposg``: consulta processual com ``method="html"``, o
-  unico aceito (o ``"api"`` foi removido). O ``cpopg`` usa os schemas da
+  único aceito (o ``"api"`` foi removido). O ``cpopg`` usa os schemas da
   família (:class:`~juscraper.courts._esaj.schemas.InputCPOPGEsaj`), mais
   ``method``. ``id_cnj`` aceita qualquer coleção e não confere os itens: o
   CNJ inválido vira linha ``entrada_invalida``.
 
-``cjsg`` e ``cjpg`` reforcam um limite de 120 caracteres em ``pesquisa``, no
-validator de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``.
+``cjsg`` e ``cjpg`` reforçam um limite de 120 caracteres em ``pesquisa``, no
+validador de :class:`_PesquisaAte120`, e a recusa sai como ``QueryTooLongError``.
 """
 from __future__ import annotations
 
 from typing import Any, ClassVar, Literal, Self
 
-from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from ...schemas import OutputCnjConsultaBase
 from ...utils.cnj import clean_cnj
 from ...utils.params import exigir_algum_criterio
 from .._esaj.schemas import (
@@ -48,17 +47,15 @@ Fonte = Literal["esaj", "eproc", "ambos"]
 
 
 class _PesquisaAte120(BaseModel):
-    """``pesquisa`` de no maximo 120 caracteres, o limite do backend do TJSP.
-
-    O pydantic embrulha em ``ValidationError`` o ``QueryTooLongError`` que o
-    validator levanta; o ``__init__`` o desembrulha, para que quem monta o modelo
-    (os metodos publicos, o auto-chunk antes de dividir a busca) receba a
-    excecao publica. ``model_validate`` nao passa pelo ``__init__`` e devolve o
-    ``ValidationError``, com o ``QueryTooLongError`` em ``ctx["error"]``.
-    """
+    """Filtro ``pesquisa`` de no máximo 120 caracteres, o limite do backend do TJSP."""
 
     ENDPOINT_TJSP: ClassVar[str]
 
+    # O pydantic embrulha em ``ValidationError`` o ``QueryTooLongError`` que o
+    # validador levanta; o ``__init__`` o desembrulha, para que quem monta o
+    # modelo (os métodos públicos, o auto-chunk antes de dividir a busca) receba
+    # a exceção pública. ``model_validate`` não passa pelo ``__init__`` e devolve
+    # o ``ValidationError``, com o ``QueryTooLongError`` em ``ctx["error"]``.
     def __init__(self, **data: Any) -> None:
         try:
             super().__init__(**data)
@@ -77,14 +74,13 @@ class _PesquisaAte120(BaseModel):
 
 
 class _FonteDaBusca(BaseModel):
-    """``fonte`` da busca e, quando ela vai ao eproc, as recusas antes da rede.
+    """Filtro ``fonte`` da busca e, quando ela vai ao eproc, as recusas antes da rede."""
 
-    O filtro que só o eSAJ entende é recusado, e também a busca sem termo, sem
-    número e sem data, que traria todas as decisões do eproc desde 2025 (no 1º
-    grau, cerca de 200 mil por mês, medido em 17/12/2026). ``fonte`` fica fora
-    da identidade da pasta de ``retomada`` (``exclude=True``): a pasta do eSAJ
-    gravada antes dele continua a mesma busca.
-    """
+    # O filtro que só o eSAJ entende é recusado, e também a busca sem termo, sem
+    # número e sem data, que traria todas as decisões do eproc desde 2025 (no 1º
+    # grau, cerca de 200 mil por mês, medido em 17/12/2026). ``fonte`` fica fora
+    # da identidade da pasta de ``retomada`` (``exclude=True``): a pasta do eSAJ
+    # gravada antes dele continua a mesma busca.
 
     FILTROS_SO_DO_ESAJ: ClassVar[tuple[str, ...]] = ()
     NUMERO_NO_EPROC: ClassVar[str]
@@ -189,7 +185,7 @@ METHOD_API_REMOVIDO = (
 
 
 class _MethodHtml(BaseModel):
-    """``method`` do ``cpopg``, do ``cposg`` e dos ``_download`` deles no TJSP: só ``"html"``, o default."""
+    """Filtro ``method`` do ``cpopg``, do ``cposg`` e dos ``_download`` deles no TJSP: só ``"html"``, o padrão."""
 
     method: Literal["html"] = "html"
 
@@ -202,11 +198,11 @@ class _MethodHtml(BaseModel):
 
 
 class InputCPOPGDownloadTJSP(InputCPOPGDownloadEsaj, _MethodHtml):
-    """Entrada de :meth:`TJSPScraper.cpopg_download`: a do eSAJ, mais ``method``."""
+    """Filtros de :meth:`TJSPScraper.cpopg_download`: os do eSAJ, mais ``method``."""
 
 
 class InputCPOPGTJSP(InputCPOPGEsaj, InputCPOPGDownloadTJSP):  # pylint: disable=too-many-ancestors - regras por mixins
-    """Entrada de :meth:`TJSPScraper.cpopg`: a do eSAJ, mais ``method``."""
+    """Filtros de :meth:`TJSPScraper.cpopg`: os do eSAJ, mais ``method``."""
 
 
 class OutputCPOPGTJSP(OutputCPOPGEsaj):
@@ -214,8 +210,12 @@ class OutputCPOPGTJSP(OutputCPOPGEsaj):
 
 
 class InputCPOSGTJSP(ConsultaPorCnjEsaj, _MethodHtml):
-    """Entrada de :meth:`TJSPScraper.cposg` e :meth:`TJSPScraper.cposg_download`."""
+    """Filtros de :meth:`TJSPScraper.cposg` e :meth:`TJSPScraper.cposg_download`."""
 
 
-class OutputCPOSGTJSP(OutputCnjConsultaBase):
-    """Colunas de :meth:`TJSPScraper.cposg`."""
+class OutputCPOSGTJSP(BaseModel):
+    """Colunas de :meth:`TJSPScraper.cposg`: o número do processo; as demais estão no ``Returns`` dele."""
+
+    processo: str | None  # None na linha entrada_invalida da célula vazia
+
+    model_config = ConfigDict(extra="allow")

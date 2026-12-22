@@ -19,7 +19,7 @@ from ...schemas import (
 
 
 class InputCJSGTJSC(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJSC."""
+    """Filtros de :meth:`TJSCScraper.cjsg`."""
 
     # Em ``AAAA-MM-DD``, a busca volta vazia (#495).
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"

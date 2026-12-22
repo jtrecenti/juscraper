@@ -123,7 +123,7 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
 
 
 class InputCJSGTJES(_InputFiltrosTJES):
-    """Filtros do ``cjsg`` do TJES."""
+    """Filtros de :meth:`TJESScraper.cjsg`."""
 
     core: CoreCJSG = Field(
         default="pje2g",
@@ -205,7 +205,7 @@ class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
 
 
 class InputCJPGTJES(_InputFiltrosTJES):
-    """Filtros do ``cjpg`` do TJES."""
+    """Filtros de :meth:`TJESScraper.cjpg`."""
 
     # So no 1o grau: o core ``pje1g`` tem a comarca, e os de 2o grau, a ``jurisdicao``.
     comarca: str | None = Field(default=None, description="Com acento, como na coluna ``comarca``: ``Vitória``.")

@@ -73,6 +73,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     TRIBUNAL_NAME = "TJSP"
     CPOSG_PATH = "cposg/"
     MOVIMENTACOES_AJAX = True
+    FONTES_FORA_DO_ESAJ = frozenset({"eproc"})
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
     INPUT_CPOPG = InputCPOPGTJSP
@@ -566,7 +567,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``incidentes`` e ``delegacia``, ligadas a ``basicos`` por
                 ``file_path``; o bloco que a página não tem sai como tabela
                 vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
-                ``basicos``, com ``motivo_falha`` ``None`` quando lido; o que
+                ``basicos``, com o número em ``id_processo`` (``None`` na
+                célula vazia) e ``motivo_falha`` ``None`` quando lido; o que
                 falhou tem só ``id_processo`` e o motivo (``nao_encontrado``,
                 ``entrada_invalida``, ``http_<status>``, ``conexao``,
                 ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
@@ -685,8 +687,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 processo gravado; ``.resultado`` traz a tabela da pasta.
 
         Returns:
-            Uma linha por processo pedido, e só por ele, com ``processo``, os
-                dados do processo e ``motivo_falha``: ``None`` no processo
+            Uma linha por processo pedido, e só por ele, com o número em
+                ``processo`` (``None`` na célula vazia), os dados do processo
+                e ``motivo_falha``: ``None`` no processo
                 lido; no que falhou, os motivos do :meth:`cpopg`, em que
                 ``nao_encontrado`` quer dizer que a consulta de 2º grau não
                 mostra o número. As falhas saem num único ``UserWarning``. Com

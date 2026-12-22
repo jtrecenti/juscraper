@@ -141,10 +141,11 @@ _ACCEPTED_DATE_FORMATS: tuple[str, ...] = (
     "%Y-%m-%d",
     "%Y/%m/%d",
 )
-# Os mesmos formatos para a mensagem de data ilegível: ``"%d/%m/%Y"`` -> ``"DD/MM/AAAA"``.
-_FORMATOS_ACEITOS_TEXTO = ", ".join(
+# Os mesmos formatos para quem lê: ``"%d/%m/%Y"`` -> ``"DD/MM/AAAA"``.
+_FORMATOS_ACEITOS = tuple(
     fmt.replace("%d", "DD").replace("%m", "MM").replace("%Y", "AAAA") for fmt in _ACCEPTED_DATE_FORMATS
 )
+_FORMATOS_ACEITOS_TEXTO = ", ".join(_FORMATOS_ACEITOS)
 
 
 # Início e fim inclusivos de um intervalo de datas; ``None`` é o limite aberto.
