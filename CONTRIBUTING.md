@@ -82,7 +82,6 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Área | Documento |
 | --- | --- |
 | Raspador novo: checklist do PR, script de captura, contratos, tabela de cobertura, página e notebook | [docs/_dev/novo-raspador.md](docs/_dev/novo-raspador.md) |
-| Família eSAJ: tribunal eSAJ novo, hooks, busca `cjsg` e `cjpg` (páginas, passadas e janelas), filtros de seleção múltipla do formulário (comarca, relator, juiz prolator) e download do `cpopg` e do `cposg` (áreas fechadas) | [docs/_dev/esaj.md](docs/_dev/esaj.md) |
 | Parâmetros, aliases, datas e paginação, como quem usa a biblioteca os vê | `docs/api-conventions.qmd` e [Política de deprecação](#política-de-deprecação) |
 | Schemas pydantic: modelos, registro, paridade, wiring, tipos comuns (`InteiroSemBool`, `NoneUsaOPadrao`), colunas entregues, validação de entrada | [docs/_dev/schemas.md](docs/_dev/schemas.md) |
 | Item vazio e texto em branco nos filtros que aceitam lista (`IdFiltro`, `SemItemVazio`) (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Item vazio e texto em branco nos filtros de lista** |
@@ -104,14 +103,8 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Janela que vira listas: índice do portal (TJMG) e dia acima do teto subdividido (TJPA), gancho `listas_da_janela`, partição por faceta (`utils/facetas.py`, também no eproc do TJSP) (área fechada) | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) > **Subdivisão do dia em listas** |
 | Intervalo de data enviado ao backend (hora no limite, `range`, fuso, data mínima do portal e `PISO_DA_DATA`) | [docs/_dev/datas.md](docs/_dev/datas.md) > **Intervalo de datas enviado ao backend** |
 | Data que o backend grava no lugar da que falta (01/01/1970, 30/12/1899, 01/01/1900, 01/01/0001) na saída do parse, `esvaziar_data_ausente` | [docs/_dev/datas.md](docs/_dev/datas.md) > **Data ausente na saída** |
-| Leitura de HTML (`lxml.html`, `juscraper.core.html`, armadilhas de `.tail`/`is not None`, versão da libxml2) | [docs/_dev/leitura-de-html.md](docs/_dev/leitura-de-html.md) |
 | Contagem de páginas e resultados em HTML; conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida); casos em `tests/<sigla>/_conferencia.py` de raspador novo ou que passa a paginar | [docs/_dev/contagem-e-conferencia.md](docs/_dev/contagem-e-conferencia.md) |
 | Falcão: divisão por data, retomada e HTTP 400 passageiro | [docs/_dev/falcao.md](docs/_dev/falcao.md) |
-| `cjsg` do TJPA: catálogo dos filtros, data ausente gravada como 01/01/1970 (entrada, saída e subdivisão do dia acima do teto), valores com acento | [docs/_dev/tjpa.md](docs/_dev/tjpa.md) |
-| `cjsg` do TJPE (área fechada) | [docs/_dev/tjpe.md](docs/_dev/tjpe.md) |
-| `cposg` do TJMG (área fechada) | [docs/_dev/tjmg.md](docs/_dev/tjmg.md) |
-| `cjsg` e `cjpg` do TJES: cores e campos de cada um, filtros de nome na `q`, termo entre parênteses, busca exata, colunas de nome aparadas (área fechada) | [docs/_dev/tjes.md](docs/_dev/tjes.md) |
-| STM (qualquer método de `courts/stm/`) | [docs/_dev/stm.md](docs/_dev/stm.md) |
 | Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas) |
 | Estrutura dos testes, samples, ferramentas, ids de parametrização estáveis (xdist), rodar os testes localmente | [docs/_dev/testes.md](docs/_dev/testes.md) |
 | Gravar, regravar ou editar sample, script de captura, nome em teste (pseudonimização) | [docs/_dev/testes.md](docs/_dev/testes.md) > **Dados pessoais nos samples** |

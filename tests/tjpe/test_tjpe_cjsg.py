@@ -89,7 +89,7 @@ class TestCJSGTJPE(CJSGComum):
         sem data) derrubava a página 2 com HTTP 500, também pedida sozinha, e
         era a única da página. Sem decisão assim na página (a API corrigida, ou
         a decisão empurrada para a página 3 por decisões novas), o teste é
-        pulado: procure outra paginando a busca (``docs/_dev/tjpe.md``).
+        pulado: procure outra paginando a busca.
         """
         with warnings.catch_warnings(record=True) as avisos:
             warnings.simplefilter("always")

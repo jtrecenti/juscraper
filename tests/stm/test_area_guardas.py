@@ -1,4 +1,4 @@
-"""Guardas da área STM: as regras de ``docs/_dev/stm.md`` que valem para todos os métodos.
+"""Guardas da área STM: as regras que valem para todos os métodos.
 
 Cada teste cobre uma regra inteira, e não um método: o caminho único dos
 pedidos, o motivo comum da resposta vazia, o id inválido como linha
@@ -97,7 +97,10 @@ def test_todo_pedido_do_stm_passa_pelas_funcoes_de_pedido():
         for escopo, linha in _chamadas_http(arvore)
         if (nome, escopo) not in _QUEM_PEDE
     ]
-    assert not fora, f"Pedido HTTP fora das funções de pedido do STM: {fora}"
+    assert not fora, (
+        "Pedido HTTP fora das funções de pedido do STM (``baixar_pagina``, ``pedir_datatables`` e o ``pedir`` de "
+        f"``baixar_inteiro_teor``): {fora}"
+    )
 
 
 def test_resposta_vazia_so_tem_o_motivo_comum():

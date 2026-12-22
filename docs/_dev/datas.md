@@ -46,7 +46,7 @@ Marcadores medidos (sondagens de 19 a 21/12/2026, sem termo, filtro de data no d
 
 | Backend | Marcador | Colunas | Medição |
 | --- | --- | --- | --- |
-| TJPA (`cjsg`) | 01/01/1970 | `data_julgamento`, `data_publicacao` | 118.505 decisões do tribunal e 136.100 das turmas recursais em 18/12/2026 (#1158, `docs/_dev/tjpa.md`) |
+| TJPA (`cjsg`) | 01/01/1970 | `data_julgamento`, `data_publicacao` | 118.505 decisões do tribunal e 136.100 das turmas recursais em 18/12/2026 (#1158) |
 | eSAJ (`cjsg` de TJSP, TJAC, TJAL, TJAM, TJCE e TJMS) | 30/12/1899 | `data_julgamento`, `data_publicacao` | TJMS: 61 decisões no julgamento e 7 na publicação, de processos de 2009 em diante e publicadas de 2010 a 2026 (o tribunal é de 1979). TJSP, TJAC, TJAM, TJCE e TJAL (21/12/2026): 0. A regra vale para a família, que grava a data do mesmo jeito |
 | eSAJ (`cjpg` de TJSP e TJMS) | 30/12/1899 | `data_disponibilizacao` | TJSP: 65 sentenças, de processos de 2007 a 2015. TJMS: 0 |
 | eSAJ (`cpopg` de TJSP, TJAC, TJAL, TJAM e TJCE) | 30/12/1899 | `data` de todas as tabelas, `data_distribuicao` | TJSP: a condenação e o trânsito em julgado de dois processos de 2011 e 2015, por último nas movimentações, depois da distribuição (três processos do `cjpg` com a disponibilização em 1899, 21/12/2026). TJAC e TJCE: 0 nos quatro processos que o DataJud dá como ajuizados em 1899 e 1900. A regra vale para a família, que usa o mesmo parser |

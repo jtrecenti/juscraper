@@ -54,13 +54,12 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
         ),
     ),
     ("tjes", "cjsg"): (
-        Excecao(r"\d{14}", "turma_recursal_legado: número antigo dos Juizados, sem CNJ (docs/_dev/tjes.md)"),
+        Excecao(r"\d{14}", "turma_recursal_legado: número antigo dos Juizados, sem CNJ"),
         # O valor exato, e não "15 a 19 dígitos", para não esconder uma regressão de
         # ``_cnj_sem_zeros_a_esquerda``, que deixaria todos os CNJ da Turma Recursal só com dígitos.
         Excecao(
             r"9598820148080545",
-            "turma_recursal_legado: CNJ sem os zeros à esquerda com o dígito verificador errado na fonte "
-            "(docs/_dev/tjes.md)",
+            "turma_recursal_legado: CNJ sem os zeros à esquerda com o dígito verificador errado na fonte",
         ),
     ),
     ("tjmt", "cjsg"): (
