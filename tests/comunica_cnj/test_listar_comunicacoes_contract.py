@@ -10,9 +10,7 @@ a API real do CNJ.
 
 A funcao ``build_listar_comunicacoes_params`` importada do modulo
 ``download`` e a unica fonte da verdade da querystring — capture, client
-e contrato compartilham o mesmo builder, evitando drift silencioso
-(``docs/_dev/novo-raspador.md``, item 13, "Payload
-builders públicos").
+e contrato compartilham o mesmo builder, evitando drift silencioso.
 """
 from __future__ import annotations
 
@@ -33,6 +31,7 @@ from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from tests.comunica_cnj._listar_comunicacoes_contract import _add_corpo, _add_janela, _add_page
 from tests.fixtures.capture.comunica_cnj import build_params as _params
 
 LISTAR_COMUNICACOES_MIN_COLUMNS = {
@@ -42,22 +41,6 @@ LISTAR_COMUNICACOES_MIN_COLUMNS = {
     "link",
     "data_disponibilizacao",
 }
-
-
-def _add_page(sample_path: str, status: int = 200, **builder_kwargs) -> None:
-    """Mocka uma chamada GET ao endpoint com os parametros gerados pelo builder."""
-    params = _params(**builder_kwargs)
-    # ``responses.matchers.query_param_matcher`` espera strings — a API
-    # recebe ints serializados como strings na URL.
-    params_str = {k: str(v) for k, v in params.items()}
-    responses.add(
-        responses.GET,
-        BASE_URL,
-        body=load_sample("comunica_cnj", sample_path),
-        status=status,
-        content_type="application/json",
-        match=[query_param_matcher(params_str)],
-    )
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -264,19 +247,7 @@ def test_listar_comunicacoes_legacy_itens_key_fallback(mocker):
     assert df.iloc[0]["numero_processo"] == "0000001-23.2024.8.26.0000"
 
 
-# --- Conferência de cada resposta (docs/_dev/contagem-e-conferencia.md) ---
-
-
-def _add_corpo(body: str, **builder_kwargs) -> None:
-    params = _params(**builder_kwargs)
-    responses.add(
-        responses.GET,
-        BASE_URL,
-        body=body,
-        status=200,
-        content_type="application/json",
-        match=[query_param_matcher({k: str(v) for k, v in params.items()})],
-    )
+# --- Conferência de cada resposta ---
 
 
 @responses.activate
@@ -441,17 +412,6 @@ def test_contagem_no_teto_sem_auto_chunk_avisa(mocker):
         pytest.raises(ColetaParcialError),
     ):
         jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="resolucao", itens_por_pagina=10, auto_chunk=False)
-
-
-def _add_janela(sample: str, inicio: str, fim: str) -> None:
-    _add_page(
-        f"listar_comunicacoes/{sample}",
-        pesquisa="resolucao",
-        pagina=1,
-        itens_por_pagina=100,
-        data_disponibilizacao_inicio=inicio,
-        data_disponibilizacao_fim=fim,
-    )
 
 
 @responses.activate

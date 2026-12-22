@@ -147,3 +147,48 @@ def test_cjsg_entrada_invalida_levanta_antes_da_requisicao(tjpe, kwargs):
     pesquisa = kwargs.pop("pesquisa", "dano moral")
     with responses.RequestsMock(), pytest.raises(ValidationError):
         tjpe.cjsg(pesquisa, paginas=1, **kwargs)
+
+
+@responses.activate
+def test_cjsg_le_cada_lista_do_formulario_uma_vez_por_instancia(tjpe):
+    """Duas buscas na mesma instância pedem cada lista uma vez; outra instância as pede de novo."""
+    registrar_catalogo(RELATORES_URL)
+    registrar_catalogo(CLASSES_URL)
+    registrar_busca(sample("no_results"))
+
+    tjpe.cjsg("", paginas=1, relator=RELATOR, classe="198")
+    tjpe.cjsg("dano moral", paginas=1, relator="eurico brandao de barros correia", classe="198")
+    assert (len(chamadas_para(RELATORES_URL)), len(chamadas_para(CLASSES_URL))) == (1, 1)
+
+    jus.scraper("tjpe", sleep_time=0).cjsg("", paginas=1, relator=RELATOR)
+    assert len(chamadas_para(RELATORES_URL)) == 2
+
+
+@responses.activate
+def test_cjsg_retomada_completa_nao_pede_a_lista_do_formulario(tmp_path):
+    """A pasta completa volta sem pedido nenhum, também numa instância que ainda não leu a lista."""
+    registrar_catalogo(RELATORES_URL)
+    registrar_busca(sample("no_results"))
+    filtros = {"paginas": 1, "relator": RELATOR, "retomada": tmp_path / "coleta"}
+    jus.scraper("tjpe", sleep_time=0).cjsg("", **filtros)
+    feitas = len(responses.calls)
+
+    jus.scraper("tjpe", sleep_time=0).cjsg("", **filtros)
+
+    assert len(responses.calls) == feitas
+
+
+@responses.activate
+def test_cjsg_lista_do_formulario_sem_opcoes_levanta_e_nao_fica_guardada(tjpe):
+    """A lista vazia é outra resposta: levanta sem buscar, e a busca seguinte da instância a pede de novo."""
+    responses.add(responses.GET, RELATORES_URL, json=[], status=200)
+    registrar_catalogo(RELATORES_URL)
+    registrar_busca(sample("no_results"))
+
+    with pytest.raises(PaginaInesperadaError, match=r"lista de relatores .* veio sem opções"):
+        tjpe.cjsg("", paginas=1, relator=RELATOR)
+    assert not chamadas_para(SEARCH_URL)
+
+    tjpe.cjsg("", paginas=1, relator=RELATOR)
+    assert len(chamadas_para(RELATORES_URL)) == 2
+    assert len(chamadas_para(SEARCH_URL)) == 1

@@ -34,12 +34,11 @@ from tests._helpers import (
     registrar_rotas_acordao_por_numero,
     url_enviada,
 )
+from tests.tjam._acordao_contract import APELACAO, JULGAMENTO
 
 BASE = "https://consultasaj.tjam.jus.br/"
 CPOSG = "cposgcr/"
-APELACAO = "0696361-10.2021.8.04.0001"
 SEM_INFORMACOES = "0700000-00.2026.8.04.0001"
-JULGAMENTO = "26/05/2025"
 COM_MODAL = "0627605-27.2013.8.04.0001"
 
 

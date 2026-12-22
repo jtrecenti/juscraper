@@ -67,7 +67,7 @@ def _pedidas(paginas: SelecaoBruta) -> range | tuple[int, ...] | None:
     """
     selecao = selecao_de_paginas(paginas)
     # O módulo dono do tipo é o único que lê o interior.
-    return None if selecao is None else selecao._pedidas  # noqa: SLF001  # pylint: disable=protected-access
+    return None if selecao is None else selecao._pedidas  # noqa: SLF001 - ver acima  # pylint: disable=protected-access
 
 
 def _pedidas_obrigatorias(paginas: Paginas, helper: str) -> range | tuple[int, ...]:

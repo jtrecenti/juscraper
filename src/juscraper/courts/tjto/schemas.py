@@ -25,7 +25,7 @@ class _InputFiltrosTJTO(SearchBase, DataJulgamentoMixin, RetomadaMixin):
 
 
 class InputCJSGTJTO(_InputFiltrosTJTO):
-    """Filtros do ``cjsg`` do TJTO."""
+    """Filtros de :meth:`TJTOScraper.cjsg`."""
 
 
 class _OutputCJSGTJTOBase(OutputCJSGBase, OutputRelatoriaMixin):
@@ -41,19 +41,19 @@ class _OutputCJSGTJTOBase(OutputCJSGBase, OutputRelatoriaMixin):
 
 
 class OutputCJSGTJTO(_OutputCJSGTJTOBase):
-    """Colunas do ``cjsg`` do TJTO."""
+    """Colunas de :meth:`TJTOScraper.cjsg`."""
 
 
 class InputCJPGTJTO(_InputFiltrosTJTO):
-    """Filtros do ``cjpg`` do TJTO, os mesmos do ``cjsg``."""
+    """Filtros de :meth:`TJTOScraper.cjpg`, os mesmos do ``cjsg``."""
 
 
 class OutputCJPGTJTO(_OutputCJSGTJTOBase):
-    """Colunas do ``cjpg`` do TJTO, as do ``cjsg``; ``relator`` traz o juiz, que o portal rotula "Juiz"."""
+    """Colunas de :meth:`TJTOScraper.cjpg`, as do ``cjsg``; ``relator`` traz o juiz, que o portal rotula "Juiz"."""
 
 
 class InputCjsgEmentaTJTO(BaseModel):
-    """Entrada do ``cjsg_ementa`` do TJTO: o ``uuid`` de um resultado do ``cjsg`` ou do ``cjpg``."""
+    """Filtros de :meth:`TJTOScraper.cjsg_ementa`: o ``uuid`` de um resultado do ``cjsg`` ou do ``cjpg``."""
 
     uuid: str
 

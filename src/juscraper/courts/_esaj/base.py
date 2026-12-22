@@ -103,15 +103,39 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
             (medido em 28/11/2026). A primeira página de
             uma busca de várias páginas que não vem com esse número de linhas
             levanta ``PaginaInesperadaError`` (:func:`~juscraper.courts._esaj.parse.paginas_da_busca`).
+        FONTES_FORA_DO_ESAJ: Valores da coluna ``fonte`` da linha que não
+            veio do eSAJ (``"eproc"`` no TJSP), que os downloads em lote
+            recusam sem pedido (:func:`~juscraper.courts._esaj.acordao.so_do_esaj`).
 
     A sessão vem de :class:`HTTPScraper`, que chama :meth:`_configure_session`
     (o TJCE o sobrepõe para o TLS).
+
+    Um tribunal eSAJ novo herda desta classe e declara ``BASE_URL`` e ``TRIBUNAL_NAME``
+    (o caso típico); a particularidade entra por hook ou atributo, nunca por
+    ``if tribunal == "X"`` no código compartilhado, e sem encaixe vira raspador próprio:
+
+    - ``_configure_session(session)``: adapters HTTP próprios. O adaptador de TLS herda de
+      :class:`~juscraper.core.tls.ContextoTLSAdapter` e define só ``contexto_ssl``, que a base
+      aplica na conexão direta e na via proxy (``tests/tjce/test_tls_granular.py``).
+    - ``headers_por_perfil``: os headers dos pedidos, por perfil (``HEADERS_DO_ESAJ`` na
+      família; o TJSP os troca pelos de Chrome).
+    - ``INPUT_CJSG`` e ``INPUT_CJPG``: o schema do tribunal, onde fica a regra de entrada dele
+      (TJSP: no máximo 120 caracteres em ``pesquisa``); o auto-chunk o monta antes de dividir
+      a busca, e a recusa chega a quem usa, em vez de virar falha de janela.
+    - ``_build_cjsg_body(inp)``: o corpo do formulário, quando diverge de ``build_cjsg_form_body``.
+    - ``_cjsg_download``, ``_cjsg_baixar``, ``_cjsg_parse``, ``_cjsg_count_only`` e os do
+      ``cjpg``: os ganchos privados que ``_busca_cjsg`` e ``_busca_cjpg`` juntam numa
+      ``BuscaDoEsaj``; o template ``_run_search`` chama só eles, nunca os métodos públicos, e
+      por isso o raspador pode sobrescrever o método público (o TJSP despacha por ``fonte``).
+    - :class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`: o mixin do ``cpopg`` dos
+      tribunais cuja busca do 1º grau abre sem captcha.
     """
 
     BASE_URL: str = ""
     TRIBUNAL_NAME: str = ""
     INPUT_CJSG: type[InputCJSGEsajBase] = InputCJSGEsajPuro
     CJSG_RESULTADOS_POR_PAGINA: int = CJSG_RESULTADOS_POR_PAGINA
+    FONTES_FORA_DO_ESAJ: ClassVar[frozenset[str]] = frozenset()
 
     # Arvores de selecao do eSAJ (classes/assuntos/orgaos), uma por chave
     # ``<arvore>_<grau>``, relativas a BASE_URL. O sufixo de grau permite a
@@ -335,8 +359,9 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
         Returns:
             Uma linha por acórdão, com as colunas de :class:`OutputCJSGEsaj`;
                 ``int`` com o total de resultados quando ``count_only=True``.
-                ``data_julgamento`` e ``data_publicacao`` saem vazias quando o
-                eSAJ grava 30/12/1899, a data que ele põe no lugar da que falta.
+                ``data_julgamento`` e ``data_publicacao`` vêm em texto, como o
+                portal as mostra (``DD/MM/AAAA``), e saem vazias quando o eSAJ
+                grava 30/12/1899, a data que ele põe no lugar da que falta.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -551,15 +576,19 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
         """
         return self._listar_arvore(f"orgaos_{grau}")
 
-    @staticmethod
-    def _tabela_do_lote(tabela: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
+    @classmethod
+    def _tabela_do_lote(cls, tabela: pd.DataFrame, colunas: tuple[str, ...]) -> pd.DataFrame:
         """A tabela que o download em lote (``baixar_acordaos``, ``baixar_sentencas``) recebe, com as ``colunas`` dele.
 
-        Aqui, como veio; o TJSP completa a do eproc, que não tem os códigos do eSAJ
-        (:class:`~juscraper.courts.tjsp.eproc.raspador.EprocTJSPMixin`).
+        A tabela só com linhas de :attr:`FONTES_FORA_DO_ESAJ` (a do eproc do
+        TJSP, sem os códigos do eSAJ) ganha as ``colunas`` que faltam, vazias:
+        sem elas, o lote a recusaria inteira; com elas, cada linha volta com
+        ``motivo_falha``, sem pedido, como em ``fonte="ambos"``. As demais
+        passam como vieram, e a coluna que falta nelas continua recusada.
         """
-        del colunas  # o gancho do TJSP as usa
-        return tabela
+        if "fonte" not in tabela.columns or not tabela["fonte"].isin(cls.FONTES_FORA_DO_ESAJ).all():
+            return tabela
+        return tabela.assign(**{coluna: None for coluna in colunas if coluna not in tabela.columns})
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
         """Convert the validated pydantic input into the eSAJ form body.

@@ -7,15 +7,11 @@ from ...schemas import CnjInputBase, DownloadPecasMixin, OutputCnjConsultaBase, 
 
 
 class InputCpopgTRF(CnjInputBase, DownloadPecasMixin, RetomadaMixin):
-    """Entrada aceita pelo ``cpopg`` do TRF5 e do TJPE."""
+    """Filtros de :meth:`TRF5Scraper.cpopg` e :meth:`TJPEScraper.cpopg`."""
 
 
 class OutputCpopgTRF(OutputCnjConsultaBase):
-    """Uma linha do DataFrame do ``cpopg`` do TRF5 e do TJPE.
+    """Colunas de :meth:`TRFConsultaScraper.cpopg`, no TRF5 e no TJPE."""
 
-    As colunas do detalhe (:func:`juscraper.courts._trf.parse.parse_detail`),
-    ``motivo_falha`` e, com ``download_pecas=True``, ``pecas`` e
-    ``pecas_falhas`` entram por ``extra='allow'``.
-    """
-
+    # Entram aqui as colunas de parse_detail, motivo_falha e, com download_pecas, pecas e pecas_falhas.
     model_config = ConfigDict(extra="allow")

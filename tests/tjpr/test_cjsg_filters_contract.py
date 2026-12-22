@@ -6,36 +6,22 @@ TJPR's ``cjsg`` exposes ``data_julgamento_inicio/fim`` and
 ``TypeError``.
 """
 from datetime import date, datetime, timezone
+from typing import Any
 
 import pandas as pd
 import pytest
 import responses
 
 import juscraper as jus
-from juscraper.courts.tjpr.download import build_cjsg_form_body
-from juscraper.courts.tjpr.schemas import InputCJSGTJPR
-from tests._helpers import (
-    corpo_form_enviado,
-    load_sample,
-    query_param_subset_matcher,
-)
-from tests.tjpr._helpers import SEARCH_URL, add_home, formulario_matcher
+from tests._helpers import corpo_form_enviado
+from tests.tjpr._helpers import add_home, add_search_page
 
-
-def _add_search(pesquisa: str, page: int = 1, **filtros: str) -> None:
-    responses.add(
-        responses.POST,
-        SEARCH_URL,
-        body=load_sample("tjpr", "cjsg/no_results.html"),
-        status=200,
-        content_type="text/html; charset=UTF-8",
-        match=[
-            query_param_subset_matcher({"actionType": "pesquisar"}),
-            formulario_matcher(
-                build_cjsg_form_body(InputCJSGTJPR.model_validate({"pesquisa": pesquisa, **filtros}), page=page),
-            ),
-        ],
-    )
+_DATAS: dict[str, Any] = {
+    "data_julgamento_inicio": "01/01/2024",
+    "data_julgamento_fim": "31/03/2024",
+    "data_publicacao_inicio": "02/01/2024",
+    "data_publicacao_fim": "01/04/2024",
+}
 
 
 @responses.activate
@@ -43,22 +29,9 @@ def test_cjsg_all_filters_land_in_body(mocker):
     """Every TJPR public filter must reach the form body."""
     mocker.patch("time.sleep")
     add_home()
-    _add_search(
-        "dano moral",
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/03/2024",
-        data_publicacao_inicio="02/01/2024",
-        data_publicacao_fim="01/04/2024",
-    )
+    add_search_page("dano moral", 1, "cjsg/no_results.html", **_DATAS)
 
-    df = jus.scraper("tjpr").cjsg(
-        "dano moral",
-        paginas=1,
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/03/2024",
-        data_publicacao_inicio="02/01/2024",
-        data_publicacao_fim="01/04/2024",
-    )
+    df = jus.scraper("tjpr").cjsg("dano moral", paginas=1, **_DATAS)
 
     assert isinstance(df, pd.DataFrame)
     assert df.empty
@@ -108,13 +81,7 @@ def test_cjsg_date_e_datetime_geram_o_mesmo_body_que_a_string(mocker, metodo):
     """``date`` e ``datetime`` chegam ao formulário como a string ``DD/MM/AAAA`` equivalente."""
     mocker.patch("time.sleep")
     add_home()
-    _add_search(
-        "dano moral",
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/03/2024",
-        data_publicacao_inicio="02/01/2024",
-        data_publicacao_fim="01/04/2024",
-    )
+    add_search_page("dano moral", 1, "cjsg/no_results.html", **_DATAS)
 
     getattr(jus.scraper("tjpr"), metodo)(
         "dano moral",

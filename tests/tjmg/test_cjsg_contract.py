@@ -39,20 +39,8 @@ from juscraper.core.exceptions import ColetaParcialError, CredencialRecusadaErro
 from juscraper.courts.tjmg.client import TJMGScraper
 from juscraper.courts.tjmg.parse import cjsg_parse
 from tests._helpers import load_sample_bytes, query_param_subset_matcher, timeout_enviado, urls_enviadas
+from tests.tjmg._cjsg_contract import _add_search
 from tests.tjmg._helpers import FALHAS_DE_REDE, FORM_URL, SEARCH_URL, add_captcha, add_dwr, add_form
-
-
-def _add_search(sample_path: str, expected_query_subset: dict[str, str]):
-    """Search GET; body is shipped as latin-1 bytes (the scraper sets
-    ``resp.encoding = 'iso-8859-1'`` before reading ``resp.text``)."""
-    responses.add(
-        responses.GET,
-        SEARCH_URL,
-        body=load_sample_bytes("tjmg", sample_path),
-        status=200,
-        content_type="text/html; charset=ISO-8859-1",
-        match=[query_param_subset_matcher(expected_query_subset)],
-    )
 
 
 @responses.activate(registry=OrderedRegistry)

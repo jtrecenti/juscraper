@@ -4,7 +4,7 @@ import requests
 from juscraper.core.exceptions import TRECHO_DO_CORPO, InvalidJSONResponseError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
@@ -245,6 +245,8 @@ def baixar_cjsg(inp: InputCJSGTJMT, busca: BuscaComTeto[dict], *, retomada: Reto
         inp.paginas_normalizadas,
         inp.data_publicacao_inicio,
         inp.data_publicacao_fim,
-        auto_chunk=inp.auto_chunk,
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            retomada=retomada,
+        ),
     )

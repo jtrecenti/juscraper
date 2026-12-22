@@ -10,6 +10,7 @@ from juscraper.utils.pagination import (
     extract_count_with_cascade,
 )
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJSC
 
@@ -130,10 +131,12 @@ def cjsg_download_manager(
         inp.paginas_normalizadas,
         _get_page,
         _contagem,
-        tribunal="TJSC",
-        ler_parcial=cjsg_parse_manager,
-        sleep_time=sleep_time,
-        itens_da_pagina=_documentos,
-        itens="documentos",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJSC",
+            ler_parcial=cjsg_parse_manager,
+            sleep_time=sleep_time,
+            itens_da_pagina=_documentos,
+            itens="documentos",
+            retomada=retomada,
+        ),
     )

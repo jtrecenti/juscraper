@@ -10,7 +10,7 @@ import juscraper as jus
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
-from tests.tjes.test_cjsg_contract import BASE, _add_page, _params
+from tests.tjes._cjsg_contract import BASE, _add_page, _params
 
 CJPG_MIN_COLUMNS = {"processo", "ementa", "relator", "orgao_julgador", "classe", "assunto", "dt_juntada"}
 
@@ -136,5 +136,5 @@ def test_cjpg_download_le_a_coleta_parcial_com_as_colunas_do_pje1g(mocker):
 
     jus.scraper("tjes").cjpg_download("obrigacao de fazer", paginas=1)
 
-    ler_parcial = baixar.call_args.kwargs["ler_parcial"]
+    ler_parcial = baixar.call_args.args[3].ler_parcial
     assert {"comarca", "id_comarca"} <= set(ler_parcial([]).columns)

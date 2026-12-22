@@ -20,13 +20,14 @@ from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_RESPOSTA_INESPERADA,
+    LoteDeItens,
     consultar_em_lote,
 )
-from juscraper.core.lote import LinhasDoItem, coletar_linhas_por_item
+from juscraper.core.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from juscraper.core.pecas import consultas_da_tabela
 from juscraper.schemas import RetomadaMixin
-from juscraper.utils.pagination import baixar_com_retomada, tabela_da_retomada, tabelas_da_retomada
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination import Chamada, baixar_com_retomada, tabela_da_retomada, tabelas_da_retomada
+from juscraper.utils.pagination.retomada import BANCO, OpcoesDaPasta
 
 MOTIVO_CONEXAO = "conexao"
 
@@ -58,11 +59,18 @@ def _tabela(linhas: list[dict[str, Any]]) -> pd.DataFrame:
 
 
 def _coletar(processos: list[str], fonte: _Fonte, pasta=None) -> pd.DataFrame:
-    return coletar_linhas_por_item(
-        processos, fonte, _tabela, sleep_time=0,
-        sem_consulta=lambda processo, motivo: [{"processo": processo, "doc": None, "motivo_falha": motivo}],
-        inp=_Lote(processos=processos, retomada=pasta), tribunal="TESTE", metodo="documentos",
+    coleta = ColetaPorItem(
+        LoteDeItens(
+            fonte,
+            lambda processo, motivo: LinhasDoItem(
+                [{"processo": processo, "doc": None, "motivo_falha": motivo}], motivo
+            ),
+            sleep_time=0,
+        ),
+        _tabela,
+        chamada=Chamada("TESTE", "documentos"),
     )
+    return coletar_linhas_por_item(processos, coleta, inp=_Lote(processos=processos, retomada=pasta))
 
 
 def test_coletar_linhas_com_e_sem_pasta_da_a_mesma_tabela(tmp_path):
@@ -103,15 +111,20 @@ def test_o_motivo_gravado_e_o_da_tabela_do_item(tmp_path):
 
     def baixar(retomada):
         return consultar_em_lote(
-            inp.processos, consultar, _falha, sleep_time=0,
-            retomada=retomada,
-            tabela_do_item=lambda p, _c: pd.DataFrame(
-                [{"processo": p, "motivo_falha": MOTIVO_RESPOSTA_INESPERADA if p == "b" else None}]
+            inp.processos,
+            LoteDeItens(
+                consultar,
+                _falha,
+                sleep_time=0,
+                tabela_do_item=lambda p, _c: pd.DataFrame(
+                    [{"processo": p, "motivo_falha": MOTIVO_RESPOSTA_INESPERADA if p == "b" else None}]
+                ),
             ),
+            retomada=retomada,
         )
 
     for _ in range(2):
-        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=baixar)
+        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", opcoes=OpcoesDaPasta(unidade="item"), baixar=baixar)
     assert pedidos == ["a", "b", "b"]
 
 
@@ -126,12 +139,18 @@ def test_tabela_sem_motivo_nao_apaga_o_da_consulta(tmp_path):
 
     def baixar(retomada):
         return consultar_em_lote(
-            inp.processos, consultar, _falha, sleep_time=0, retomada=retomada,
-            tabela_do_item=lambda p, _c: pd.DataFrame([{"processo": p, "motivo_falha": None}]),
+            inp.processos,
+            LoteDeItens(
+                consultar,
+                _falha,
+                sleep_time=0,
+                tabela_do_item=lambda p, _c: pd.DataFrame([{"processo": p, "motivo_falha": None}]),
+            ),
+            retomada=retomada,
         )
 
     for _ in range(2):
-        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=baixar)
+        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", opcoes=OpcoesDaPasta(unidade="item"), baixar=baixar)
     assert pedidos == ["a", "b", "b"]
 
 
@@ -139,12 +158,18 @@ def test_itens_com_coluna_nula_e_com_texto_se_juntam(tmp_path):
     """O item sem falha grava ``motivo_falha`` nula; o seguinte, texto."""
     inp = _Lote(processos=["a", "b"], retomada=tmp_path / "r")
     pasta = baixar_com_retomada(
-        inp, tribunal="TESTE", metodo="cpopg", unidade="item",
+        inp, tribunal="TESTE", metodo="cpopg", opcoes=OpcoesDaPasta(unidade="item"),
         baixar=lambda retomada: consultar_em_lote(
-            inp.processos, _sem_linhas, _falha, sleep_time=0, retomada=retomada,
-            tabela_do_item=lambda p, _c: pd.DataFrame(
-                [{"processo": p, "motivo_falha": MOTIVO_CONEXAO if p == "b" else None}]
+            inp.processos,
+            LoteDeItens(
+                _sem_linhas,
+                _falha,
+                sleep_time=0,
+                tabela_do_item=lambda p, _c: pd.DataFrame(
+                    [{"processo": p, "motivo_falha": MOTIVO_CONEXAO if p == "b" else None}]
+                ),
             ),
+            retomada=retomada,
         ),
     )
     lida = tabela_da_retomada(str(pasta), lambda _: pd.DataFrame(), tribunal="TESTE", metodo="cpopg")
@@ -171,10 +196,16 @@ def test_codigo_inteiro_com_item_nulo_volta_inteiro(tmp_path):
     codigos = [123, None, 456]
     inp = _Lote(processos=["a", "b", "c"], retomada=tmp_path / "r")
     pasta = baixar_com_retomada(
-        inp, tribunal="TESTE", metodo="baixar", unidade="item",
+        inp, tribunal="TESTE", metodo="baixar", opcoes=OpcoesDaPasta(unidade="item"),
         baixar=lambda retomada: consultar_em_lote(
-            inp.processos, _sem_linhas, _falha, sleep_time=0, retomada=retomada,
-            tabela_do_item=lambda p, _c: pd.DataFrame([{"codigo": codigos["abc".index(p)]}]),
+            inp.processos,
+            LoteDeItens(
+                _sem_linhas,
+                _falha,
+                sleep_time=0,
+                tabela_do_item=lambda p, _c: pd.DataFrame([{"codigo": codigos["abc".index(p)]}]),
+            ),
+            retomada=retomada,
         ),
     )
     lida = tabela_da_retomada(str(pasta), lambda _: pd.DataFrame(), tribunal="TESTE", metodo="baixar")
@@ -220,9 +251,9 @@ def _coletar_tabelas(processos: list[str], falhar: tuple[str, ...], pasta) -> tu
         return LinhasDoItem([], MOTIVO_CONEXAO if processo in falhar else None)
 
     coletada = baixar_com_retomada(
-        inp, tribunal="TESTE", metodo="cpopg", unidade="item",
+        inp, tribunal="TESTE", metodo="cpopg", opcoes=OpcoesDaPasta(unidade="item"),
         baixar=lambda retomada: consultar_em_lote(
-            processos, consultar, _falha, sleep_time=0, retomada=retomada, tabela_do_item=_tabelas_do_item,
+            processos, LoteDeItens(consultar, _falha, sleep_time=0, tabela_do_item=_tabelas_do_item), retomada=retomada
         ),
     )
     return str(coletada), pedidos

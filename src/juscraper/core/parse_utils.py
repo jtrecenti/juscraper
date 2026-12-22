@@ -1,50 +1,13 @@
-"""Helpers compartilhados de parsing — limpeza HTML e normalização de datas.
+"""Helpers compartilhados de parsing: HTML, datas, texto, JSON e tabelas.
 
-Consolidam lógica duplicada hoje em vários ``courts/<xx>/parse.py``:
+São os únicos leitores aceitos em ``src/`` para a data brasileira
+(:func:`ler_data_br`, :func:`coerce_br_date_columns`; ver
+``tests/core/test_datas_br.py``) e para o corpo JSON (:func:`corpo_json`,
+:func:`exigir_json`; ver ``tests/core/test_leitura_json.py``).
 
-* ``clean_html`` converte o HTML de campo curto (relator, classe) em texto numa
-  linha só, com a mesma leitura de tags de ``html_para_texto``.
-* ``coerce_date_columns`` extrai o loop ``pd.to_datetime(..., errors="coerce").dt.date``
-  repetido em ~13 tribunais.
-* ``ler_data_br`` lê ``DD/MM/AAAA`` (com hora opcional) de forma estrita, e
-  ``coerce_br_date_columns`` aplica a mesma regra às colunas do DataFrame. São
-  o único leitor de data brasileira vinda dos portais; ``strptime`` e
-  ``pd.to_datetime`` com ``"%d/%m/%Y"``, tupla de formatos com ele e
-  ``dayfirst=True`` fora deles não são aceitos em ``src/`` (ver
-  ``tests/core/test_datas_br.py``).
-* ``esvaziar_data_ausente`` troca por ``None`` a data com que o backend grava a
-  que falta, para ela sair como a célula sem data (``docs/_dev/datas.md`` >
-  **Data ausente na saída**).
-* ``clean_document_text`` limpa o texto bruto de documento dos agregadores
-  JusBR e PDPJ, que servem a mesma API da PDPJ-CNJ.
-* ``traduzir_c1_cp1252`` troca os caracteres de controle C1 (U+0080 a U+009F)
-  pelos do windows-1252 que eles representam, nos portais que mandam aspas e
-  travessões do windows-1252 dentro de texto lido como latin-1 ou UTF-8.
-* ``desfazer_mojibake`` desfaz o UTF-8 que a origem gravou como windows-1252
-  (``"IntimaÃ§Ã£o"``), nas duas abas de processos do STM.
-* ``normalizar_texto`` e ``normalizar_colunas_texto`` tiram do texto corrido
-  (ementa, decisão, inteiro teor) os caracteres que atrapalham a busca, sem
-  mexer em quebras de linha nem em espaços.
-* ``html_para_texto`` converte HTML de texto longo (ementa, inteiro teor) em
-  texto com um parágrafo por linha, para os campos em que ``clean_html``, que
-  põe tudo numa linha só, perderia a estrutura.
-* ``corpo_json`` decodifica o corpo JSON de uma resposta, com ``None`` no
-  lugar do que não é JSON, para a conferência do tipo da página
-  (``exigir_pagina``) levantar com página e URL; ``exigir_json`` decodifica
-  e levanta ``InvalidJSONResponseError`` com a URL e o começo do corpo.
-  Fora deles, ``.json()`` cru não é aceito em ``src/`` (ver
-  ``tests/core/test_leitura_json.py``). ``corpo_json_objeto`` devolve o corpo
-  só quando ele é um objeto JSON, e ``{}`` no resto, para ler com ``.get`` um
-  campo opcional do envelope.
-* ``tabela`` monta o DataFrame das linhas e, sem linha, a busca vazia com as
-  colunas dadas; ``juntar_tabelas`` junta as tabelas de várias páginas ou
-  janelas de data, deixando de fora as da busca vazia.
-
-Uso (a partir das Fases 1-4 do refactor #194)::
+Uso::
 
     from juscraper.core.parse_utils import clean_html, coerce_date_columns
-
-A migração dos tribunais para esses helpers acontece nas issues #202–#205.
 """
 from __future__ import annotations
 
@@ -70,7 +33,9 @@ _Forma = TypeVar("_Forma")
 _INVISIVEIS = ("\xad", "\u200b", "\u200c", "\u200d")
 
 # Caractere de controle C1 -> o caractere do windows-1252 com o mesmo byte
-# (ver :func:`traduzir_c1_cp1252`).
+# (ver :func:`traduzir_c1_cp1252`). Os bytes 0x81, 0x8D, 0x8F, 0x90 e 0x9D não têm
+# caractere no windows-1252 e ficam como vieram (cinco ocorrências, de ``\x9d`` e
+# ``\x81``, nas movimentações do STM na coleta de 05/12/2026).
 _C1_PARA_CP1252 = {
     chr(byte): bytes([byte]).decode("cp1252")
     for byte in range(0x80, 0xA0)
@@ -109,18 +74,12 @@ _SEPARADOR_DE_LINHA = "\x00"
 def clean_html(text: str | None, *, decode_entities: bool = True) -> str | None:
     r"""Converte HTML de campo curto (nome, classe, relator) em texto numa linha só.
 
-    Lê o HTML como :func:`html_para_texto` (a tag inline some sem deixar
-    espaço; comentários e ``<style>`` saem com o conteúdo) e junta com espaço
-    as linhas que ela separaria.
+    Lê o HTML como :func:`html_para_texto` e junta com espaço as linhas que ela separaria.
 
     Args:
         text: Conteúdo bruto. ``None``/string vazia são retornados sem alteração.
-        decode_entities: Se ``True`` (default), decodifica todas as entidades
-            HTML5 via ``html.unescape`` — nomeadas (``&Aacute;``, ``&amp;``,
-            ``&copy;``, ``&hellip;``, ...) e numéricas (``&#193;``, ``&#xC1;``).
-            Se ``False``, as entidades ficam como vieram. Nos dois casos, o
-            ``\xa0`` vira espaço e os caracteres invisíveis saem
-            (:func:`normalizar_texto`).
+        decode_entities: Se ``True`` (default), decodifica as entidades HTML
+            (``html.unescape``); se ``False``, elas ficam como vieram.
 
     Returns:
         Texto limpo numa linha, ou o input sem alteração quando vazio/``None``.
@@ -137,29 +96,19 @@ def clean_html(text: str | None, *, decode_entities: bool = True) -> str | None:
 def html_para_texto(text: str | None, *, preservar_quebras: bool = False) -> str | None:
     r"""Converte HTML de texto longo em texto com um parágrafo por linha.
 
-    Para ementa e inteiro teor que chegam em HTML. ``<br>`` e as tags de bloco
-    (``<p>``, ``<div>``, ``<li>``, ``<h3>``...) viram ``\n``. Como no
-    navegador, a quebra de linha do código-fonte (e a de ``&#10;``) vale um
-    espaço, as demais tags somem sem deixar espaço, ``<`` que não abre tag
-    (``"<18 anos"``) fica, e comentários, ``<style>``, ``<script>`` e
-    ``<title>`` saem com o conteúdo.
-
-    Depois de decodificar as entidades, o texto passa por
-    :func:`normalizar_texto`. Os espaços seguidos viram um só, as pontas de
-    cada linha são aparadas e as linhas vazias saem.
-
-    Nomes, classes e outros campos curtos continuam com :func:`clean_html`,
-    que lê o HTML do mesmo jeito e põe tudo numa linha só.
+    Para ementa e inteiro teor; campos curtos vão por :func:`clean_html`.
+    ``<br>`` e as tags de bloco viram ``\n``; como no navegador, a quebra do
+    código-fonte vale um espaço, as demais tags somem sem deixar espaço, e
+    comentários, ``<style>``, ``<script>`` e ``<title>`` saem com o conteúdo.
+    Depois, :func:`normalizar_texto`, espaços colapsados e linhas vazias fora.
 
     Args:
         text: HTML bruto. ``None``/string vazia são retornados sem alteração.
         preservar_quebras: Se ``True``, a quebra de linha do texto também
-            separa linhas, como ``<br>``. Para o texto que o portal exibe com
-            ``white-space: pre-line`` (TJSC) e o texto com marcação esparsa
-            (``<em>``, ``<br/>``) entre parágrafos separados por ``\n`` (TJMT).
+            separa linhas, como ``<br>`` (texto em ``white-space: pre-line``).
 
     Returns:
-        O texto com um parágrafo por linha (vazio sem texto no HTML), ou o input quando vazio/``None``.
+        O texto com um parágrafo por linha, ou o input quando vazio/``None``.
 
     Examples: Exemplo
         >>> html_para_texto("<p>EMENTA: <b>DANO</b>, MORAL.</p><p>Recurso&nbsp;provido.</p>")
@@ -194,25 +143,19 @@ def coerce_date_columns(
 ) -> pd.DataFrame:
     """Coage colunas para ``date`` via ``pd.to_datetime(..., errors="coerce").dt.date``.
 
-    Mutação **in-place** + retorno (padrão pandas para encadeamento). Colunas
-    ausentes em ``df`` são ignoradas silenciosamente. ``df`` vazio retorna direto.
+    Mutação **in-place** + retorno; colunas ausentes são ignoradas.
 
     Args:
         df: DataFrame alvo.
         cols: Nomes de coluna candidatas a normalizar.
-        date_format: Formato strptime explícito repassado a ``pd.to_datetime``
-            (keyword-only), como ``"ISO8601"`` ou ``"%Y-%m-%d"``. Para
-            ``DD/MM/AAAA`` use :func:`coerce_br_date_columns`, que aplica a
-            regra estrita de :func:`ler_data_br`. Default ``None`` preserva o
-            comportamento de inferência do pandas (ISO e similares).
+        date_format: Formato repassado a ``pd.to_datetime`` (``"ISO8601"``,
+            ``"%Y-%m-%d"``); ``None`` deixa o pandas inferir. Para ``DD/MM/AAAA``,
+            use :func:`coerce_br_date_columns`.
 
     Returns:
         O próprio ``df``.
 
     Examples: Exemplo
-        >>> # Default: inferência do pandas (ISO e similares).
-        >>> coerce_date_columns(df, ["data_julgamento"])
-        >>> # Formato explícito; DD/MM/AAAA vai por ``coerce_br_date_columns``.
         >>> coerce_date_columns(df, ["data_julgamento"], date_format="%Y-%m-%d")
     """
     if df.empty:
@@ -236,11 +179,8 @@ _DATA_BR_RE = re.compile(
 def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
     """``date`` de ``DD/MM/AAAA`` estrito; ``None`` fora do formato ou em data impossível.
 
-    Dia e mês com dois dígitos e ano com quatro: ``"1/2/2024"`` e
-    ``"01/02/24"`` saem ``None``, assim como ``"31/02/2024"``. Espaço nas
-    pontas é ignorado. É a regra única para a data que vem de um portal; o
-    ``strptime`` aceitaria dia e mês com um dígito, e o ``split("/")``, ano
-    com dois.
+    Dia e mês com dois dígitos e ano com quatro: ``"1/2/2024"``, ``"01/02/24"``
+    e ``"31/02/2024"`` saem ``None``. É a regra única para a data que vem de um portal.
 
     Args:
         valor: Texto da data; o que não for ``str`` sai ``None``.
@@ -266,11 +206,7 @@ def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
 
 
 def _data_e_hora_br(valor: object) -> tuple[date, time | None] | None:
-    """A data e a hora (``None`` sem hora) de ``DD/MM/AAAA[ HH:MM[:SS]]`` estrito; ``None`` fora do formato.
-
-    A leitura única de :func:`ler_data_br` e :func:`ler_data_hora_br`: a data
-    ou a hora impossível também sai ``None``.
-    """
+    """A data e a hora (``None`` sem hora) de ``DD/MM/AAAA[ HH:MM[:SS]]`` estrito; ``None`` fora do formato."""
     achado = _DATA_BR_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
     if achado is None:
         return None
@@ -286,10 +222,7 @@ def _data_e_hora_br(valor: object) -> tuple[date, time | None] | None:
 def ler_data_hora_br(valor: object) -> datetime | None:
     """``datetime`` de ``DD/MM/AAAA HH:MM`` ou ``DD/MM/AAAA HH:MM:SS`` estrito; ``None`` fora do formato.
 
-    A regra de :func:`ler_data_br`, guardando a hora: a data sem hora, a data
-    ou a hora impossível (``"31/02/2024 10:00"``, ``"01/02/2024 25:00"``) e
-    o dígito fora de 0-9 saem ``None``. É a leitura da data com hora que vem
-    de um portal (a autuação e as movimentações do STM).
+    A regra de :func:`ler_data_br`, guardando a hora; a data sem hora sai ``None``.
 
     Examples: Exemplo
         >>> ler_data_hora_br("24/09/2025 15:10:17")
@@ -315,10 +248,8 @@ _FECHAM_PALAVRA = frozenset("”’»«…\x94\x92\x85")
 def _par_legitimo(par: re.Match[str]) -> bool:
     """Se o par é um "Ã" legítimo seguido de espaço ou pontuação, e não mojibake.
 
-    O espaço sem quebra depois de letra maiúscula é o "Ã" do fim da palavra
-    (o mojibake dele, o ``à``, não vem em palavra maiúscula). Aspas e
-    reticências seguidas de algo que não é letra fecham a palavra (o
-    ``"ANTÃ”NIO"``, com letra depois, é o ``Ô``).
+    O espaço sem quebra conta só depois de maiúscula; aspas e reticências, só sem letra
+    depois (o ``"ANTÃ”NIO"`` é o ``Ô``).
     """
     texto, inicio, fim = par.string, par.start(), par.end()
     if texto[inicio + 1] == "\xa0":
@@ -336,17 +267,10 @@ def _desfazer_par(par: re.Match[str]) -> str:
 def desfazer_mojibake(texto: str) -> str:
     r"""Desfaz o UTF-8 que a origem gravou como windows-1252 (``"IntimaÃ§Ã£o"`` volta a ``"Intimação"``).
 
-    Troca cada par ``Ã``/``Â`` + segundo byte que volta a um caractere UTF-8
-    válido, e não o texto inteiro, para pegar o texto misto (``"alteração do
-    Ã³rgÃ£o"``), em que a conversão do texto todo falharia no ``ç`` legítimo.
-    Repete até cinco vezes, para o texto convertido mais de uma vez
-    (``"deliberaÃ\x83Â§Ã\x83Â£o"``); só os caracteres de dois bytes, e não
-    os de três (``"â€œ"``, as aspas curvas), que a dupla conversão deixaria
-    sem volta. O controle C1 solto, fora de um par, fica como veio, e o "Ã"
-    legítimo seguido de espaço sem quebra, aspas ou reticências no fim da
-    palavra (``"IRMÃ\xa0DE"``, ``"“MAÇÔ``) também. A caixa não é adivinhada: o texto que a origem passou a
-    maiúsculas depois do mojibake (``"ROGÃ©RIO"``) volta com a letra que o
-    par codificava (``"ROGéRIO"``).
+    Troca par a par (``Ã``/``Â`` + segundo byte), e não o texto inteiro, para
+    pegar o texto misto, e repete até nada mudar (texto convertido mais de uma
+    vez). Só caracteres de dois bytes; o "Ã" legítimo no fim da palavra
+    (``"IRMÃ\xa0DE"``) fica, e a caixa não é adivinhada (``"ROGÃ©RIO"`` vira ``"ROGéRIO"``).
 
     Examples: Exemplo
         >>> desfazer_mojibake("IntimaÃ§Ã£o do Ã³rgÃ£o")
@@ -366,9 +290,8 @@ _DATA_ISO_RE = re.compile(r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})", re.AS
 def ler_data_iso(valor: object) -> date | None:
     """``date`` de ``AAAA-MM-DD`` estrito; ``None`` fora do formato ou em data impossível.
 
-    É a regra única para a data ISO que vem de um portal (a data do item que a
-    divisão por data confere com a janela). O ``date.fromisoformat`` aceitaria
-    também ``20240305`` e ``2024-W10-2``.
+    É a regra única para a data ISO que vem de um portal (``date.fromisoformat``
+    aceitaria ``20240305``).
 
     Examples: Exemplo
         >>> ler_data_iso("2024-03-05")
@@ -389,16 +312,11 @@ def e_data_ausente(valor: object, marcador: date) -> bool:
     """``valor`` é o ``marcador``: a data com que o backend grava a que falta.
 
     Reconhece a data (``date``, ``datetime``, ``pd.Timestamp``) e o texto que
-    começa por ela em ISO (``"1970-01-01"``, ``"1970-01-01T00:00:00Z"``) ou em
-    ``DD/MM/AAAA`` (``"30/12/1899"``).
+    começa por ela em ISO ou em ``DD/MM/AAAA``.
 
     Examples: Exemplo
-        >>> e_data_ausente("0001-01-01T00:00:00", date(1, 1, 1))
-        True
         >>> e_data_ausente("30/12/1899", date(1899, 12, 30))
         True
-        >>> e_data_ausente("2024-01-01", date(1970, 1, 1))
-        False
     """
     if isinstance(valor, datetime):  # também pd.Timestamp; o NaT não é igual a data nenhuma
         return valor.date() == marcador
@@ -411,30 +329,22 @@ def e_data_ausente(valor: object, marcador: date) -> bool:
 
 @functools.cache
 def _prefixos(marcador: date) -> tuple[str, str]:
-    """O ``marcador`` em ISO e em ``DD/MM/AAAA``.
-
-    O ``strftime("%Y")`` não completa com zeros o ano 1 na glibc (``"1"``, e
-    não ``"0001"``): por isso o f-string.
-    """
+    """O ``marcador`` em ISO e em ``DD/MM/AAAA`` (f-string: o ``strftime("%Y")`` da glibc não completa o ano 1)."""
     return marcador.isoformat(), f"{marcador.day:02d}/{marcador.month:02d}/{marcador.year:04d}"
 
 
 def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> pd.DataFrame:
     """Troca por ``None`` a data com que o backend grava a que falta.
 
-    Vários backends não deixam a data vazia: gravam no lugar um "zero" do
-    sistema, como 01/01/1970 (época Unix) ou 30/12/1899 (o zero do Delphi e
-    do OLE). Quem analisa os dados tomaria esse valor por uma data real. Aplicada antes da conversão das colunas, faz o
-    marcador sair igual à célula que veio sem data, sem aviso por linha. A
-    regra, os marcadores medidos e os limites estão em ``docs/_dev/datas.md``
-    > **Data ausente na saída**.
-
+    Um "zero" do sistema, como 01/01/1970 ou 30/12/1899; aplicada antes da
+    conversão das colunas. O marcador sai vazio, igual à célula que veio sem
+    data, e ``DATA_AUSENTE`` do ``parse.py`` do tribunal traz a medição dele.
     Mutação in-place + retorno; colunas ausentes são ignoradas.
 
     Args:
         df: DataFrame alvo.
         cols: Colunas de data a conferir.
-        marcador: A data que o backend grava no lugar da que falta, medida ao vivo.
+        marcador: A data que o backend grava no lugar da que falta.
 
     Returns:
         O próprio ``df``.
@@ -448,10 +358,8 @@ def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> 
 def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     """Coage colunas ``DD/MM/AAAA`` para ``date`` com a regra estrita de :func:`ler_data_br`.
 
-    Como :func:`coerce_date_columns` com ``date_format="%d/%m/%Y"``, mas o
-    texto fora do formato estrito (``"1/2/2024"``) vira ``NaT``, e não uma
-    data. Célula vazia segue ``NaT``. Mutação in-place + retorno; colunas
-    ausentes são ignoradas.
+    O texto fora do formato estrito vira ``NaT``. Mutação in-place + retorno;
+    colunas ausentes são ignoradas.
 
     Args:
         df: DataFrame alvo.
@@ -469,11 +377,8 @@ def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
 def traduzir_c1_cp1252(texto: str) -> str:
     r"""Troca os controles C1 (U+0080 a U+009F) pelos caracteres do windows-1252.
 
-    Serve ao HTML de portal que põe no texto os códigos do windows-1252 (aspas
-    curvas, travessão, reticências) como caracteres de controle: ``"\x93x\x94"``
-    vira ``"“x”"``. Em texto sem esses controles, devolve o mesmo texto. Os
-    códigos 0x81, 0x8D, 0x8F, 0x90 e 0x9D, sem caractere no windows-1252,
-    ficam como vieram.
+    ``"\x93x\x94"`` vira ``"“x”"``. Os códigos sem caractere no windows-1252
+    (0x81, 0x8D, 0x8F, 0x90, 0x9D) ficam como vieram.
     """
     return _C1.sub(lambda achado: _C1_PARA_CP1252[achado.group()], texto)
 
@@ -489,21 +394,10 @@ def normalizar_texto(texto: object) -> object: ...
 def normalizar_texto(texto: object) -> object:
     r"""Normaliza fins de linha, espaço não separável e caracteres invisíveis.
 
-    Troca ``\r\n`` e ``\r`` por ``\n`` e ``\xa0`` por espaço comum, e remove
-    o hífen discricionário (``\xad``) e os caracteres de largura zero
-    (``\u200b``, ``\u200c`` e ``\u200d``). Uma busca por ``"art. 14"`` passa a
-    achar o texto que o tribunal escreveu ``"art.\xa014"``.
-
-    Não colapsa espaços, não remove tabulações e preserva as quebras de
-    linha, que separam os parágrafos. Serve a colunas de texto corrido; as
-    colunas só de HTML ou RTF (``*_html``, ``*_rtf``) devem ficar como vieram.
-
-    Args:
-        texto: Valor da coluna. O que não for ``str`` (``None``, ``NaN``,
-            números) volta sem alteração.
-
-    Returns:
-        O texto normalizado, ou o próprio valor quando não é ``str``.
+    Troca ``\r\n`` e ``\r`` por ``\n`` e ``\xa0`` por espaço, e remove ``\xad``
+    e os caracteres de largura zero. Não colapsa espaços nem mexe em quebras de
+    linha. Para texto corrido; colunas ``*_html`` e ``*_rtf`` ficam como vieram.
+    O que não for ``str`` volta sem alteração.
     """
     if not isinstance(texto, str):
         return texto
@@ -516,19 +410,7 @@ def normalizar_texto(texto: object) -> object:
 
 
 def normalizar_colunas_texto(df: pd.DataFrame, colunas: Iterable[str]) -> pd.DataFrame:
-    """Aplica :func:`normalizar_texto` às colunas de texto corrido de ``df``.
-
-    Mutação **in-place** + retorno, como :func:`coerce_date_columns`. Colunas
-    ausentes em ``df`` são ignoradas; valores que não são ``str`` ficam como
-    estão.
-
-    Args:
-        df: DataFrame alvo.
-        colunas: Nomes das colunas de texto corrido.
-
-    Returns:
-        O próprio ``df``.
-    """
+    """Aplica :func:`normalizar_texto` às ``colunas`` de ``df``; mutação in-place + retorno, ausentes ignoradas."""
     for coluna in colunas:
         if coluna in df.columns:
             df[coluna] = df[coluna].map(normalizar_texto)
@@ -536,15 +418,7 @@ def normalizar_colunas_texto(df: pd.DataFrame, colunas: Iterable[str]) -> pd.Dat
 
 
 def clean_document_text(text: str | None) -> str | None:
-    """Remove caracteres de controle e normaliza quebras de linha e espaços do texto bruto.
-
-    Args:
-        text: Texto como a API devolveu.
-
-    Returns:
-        O texto limpo, ou ``None`` quando a entrada é ``None``, vazia ou só tem
-            espaço: documento sem texto aproveitável sai igual nos dois agregadores.
-    """
+    """Limpa o texto bruto de documento da API da PDPJ; ``None`` quando vazio ou só espaço."""
     if not text:
         return None
     cleaned = normalizar_texto(text.replace("\x00", "").replace("\x1a", ""))
@@ -553,21 +427,12 @@ def clean_document_text(text: str | None) -> str | None:
 
 
 def tabela(linhas: list[dict], colunas: Iterable[str]) -> pd.DataFrame:
-    """DataFrame das linhas; sem linha, vazio com ``colunas``.
-
-    Para o parser cujas colunas saem das chaves de cada linha (as do backend ou
-    dos rótulos do portal): sem linha, não há de onde lê-las, e ``colunas`` são
-    as que a busca vazia traz.
-    """
+    """DataFrame das linhas; sem linha, vazio com ``colunas`` (as da busca vazia)."""
     return pd.DataFrame(linhas) if linhas else pd.DataFrame(columns=list(colunas))
 
 
 def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.DataFrame:
-    """Junta as tabelas com linhas; sem nenhuma, devolve ``vazia``.
-
-    A tabela sem linhas, a da busca vazia, fica de fora: as colunas dela, todas
-    ``object`` e numa ordem fixa, mudariam o tipo e a ordem das colunas das demais.
-    """
+    """Junta as tabelas com linhas (a vazia mudaria tipo e ordem das colunas); sem nenhuma, devolve ``vazia``."""
     cheias = [tabela for tabela in tabelas if not tabela.empty]
     return pd.concat(cheias, ignore_index=True) if cheias else vazia
 
@@ -575,11 +440,8 @@ def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.D
 def corpo_json(resposta: requests.Response) -> object:
     """O corpo JSON decodificado da ``resposta``; ``None`` quando ele não é JSON.
 
-    Para ler a resposta uma vez só e passá-la a
-    :func:`~juscraper.utils.pagination.exigir_pagina`: o corpo que não é JSON
-    (página de manutenção, HTML do proxy ou do CloudFront) chega como ``None``,
-    que o reconhecedor da página recusa, e o erro sai com tribunal, página e
-    URL em vez do ``JSONDecodeError`` sem contexto.
+    Para passar a :func:`~juscraper.utils.pagination.exigir_pagina`, que recusa
+    o ``None`` com tribunal, página e URL.
     """
     try:
         return resposta.json()
@@ -588,12 +450,7 @@ def corpo_json(resposta: requests.Response) -> object:
 
 
 def corpo_json_objeto(resposta: requests.Response) -> dict[str, Any]:
-    """O corpo JSON da ``resposta`` quando ele é um objeto; ``{}`` no resto.
-
-    Para ler com ``.get`` um campo opcional do envelope, como a mensagem de um
-    400, 403 ou 404 ou o ``access_token`` do SSO: o corpo que não é JSON, ou que
-    é lista ou valor solto, vira ``{}``, e o campo sai ``None``.
-    """
+    """O corpo JSON da ``resposta`` quando ele é um objeto; ``{}`` no resto, para ler um campo com ``.get``."""
     corpo = corpo_json(resposta)
     return corpo if isinstance(corpo, dict) else {}
 
@@ -609,23 +466,16 @@ def exigir_json(resposta: requests.Response, forma: type[_Forma], *, url: str | 
 def exigir_json(resposta: requests.Response, forma: type = object, *, url: str | None = None) -> object:
     """O corpo JSON decodificado da ``resposta``; o que não é JSON levanta com contexto.
 
-    Para o corpo que precisa ser JSON e não ganha nova tentativa: a resposta
-    de um perfil com ``expect_json`` (já conferida, e lida aqui pela segunda
-    vez, do corpo em memória) ou a de um endpoint em que um 200 sem JSON não
-    é transitório. No lugar do ``requests.JSONDecodeError`` sem contexto, sai
-    ``InvalidJSONResponseError`` com a URL, o status, o ``Content-Type`` e o
-    começo do corpo.
+    Para o corpo que precisa ser JSON e não ganha nova tentativa.
 
     Args:
         resposta: A resposta a ler.
-        forma: Tipo exigido do topo do JSON (``dict``, ``list``). O JSON de
-            outro tipo levanta o mesmo erro, com ``forma_errada=True`` e a
-            mensagem de JSON fora da forma esperada. Sem ele, qualquer JSON
-            passa.
+        forma: Tipo exigido do topo do JSON (``dict``, ``list``); o de outro
+            tipo levanta com ``forma_errada=True``. Sem ele, qualquer JSON passa.
         url: Endereço que vai no erro. ``None`` usa ``resposta.url``.
 
     Raises:
-        InvalidJSONResponseError: Quando o corpo não é JSON, ou não é ``forma``.
+        InvalidJSONResponseError: Com URL, status e começo do corpo, quando o corpo não é JSON ou não é ``forma``.
     """
     try:
         dados = resposta.json()

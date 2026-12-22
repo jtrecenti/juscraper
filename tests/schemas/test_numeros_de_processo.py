@@ -1,6 +1,6 @@
 """Campo de números de processo a consultar confere o número no schema (``NumeroDeProcessoConferido``).
 
-A regra (``docs/_dev/schemas.md`` > **Números de processo nas consultas**) vale
+A regra vale
 para todo campo dos ``Input*`` de ``tests/schemas/_registro.py`` com nome de
 número de processo (:data:`_NOMES`) que aceita lista, pela anotação ou por
 ``IdsDoLote``:
@@ -31,8 +31,8 @@ from pydantic.fields import FieldInfo
 from juscraper.core.celula import celula_vazia
 from juscraper.schemas import NumeroDeProcessoConferido
 from juscraper.schemas.lote import IdsDoLote
+from tests.schemas._filtro_de_lista_sem_item_vazio import _tem_lista
 from tests.schemas._registro import payload_minimo, resolve, schemas_mapeados
-from tests.schemas.test_filtro_de_lista_sem_item_vazio import _tem_lista
 
 #: Nomes de campo de número de processo nos ``Input*``.
 _NOMES = frozenset({"id_cnj", "numero_processo", "numeros_processo", "processo", "processos"})

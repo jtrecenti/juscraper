@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from typing import NamedTuple
 
 from ....utils.params import to_br_date
 
@@ -53,14 +54,20 @@ class BuscaNoEproc:
     tipo_documento: str | None = None
 
 
+class Periodo(NamedTuple):
+    """O intervalo de julgamento de um pedido; ``None`` deixa o campo do formulário vazio."""
+
+    inicio: date | None = None
+    fim: date | None = None
+
+
 def _data(dia: date | None) -> str:
     return "" if dia is None else to_br_date(dia.isoformat()) or ""
 
 
-def corpo_da_busca(  # noqa: PLR0913 - um argumento por parte do formulário
+def corpo_da_busca(
     busca: BuscaNoEproc,
-    inicio: date | None,
-    fim: date | None,
+    periodo: Periodo,
     filtros: Mapping[str, Sequence[str]] | None = None,
     *,
     pagina: int = 1,
@@ -70,8 +77,7 @@ def corpo_da_busca(  # noqa: PLR0913 - um argumento por parte do formulário
 
     Args:
         busca: Os critérios da coleta.
-        inicio: Primeiro dia do julgamento; ``None`` deixa o campo vazio.
-        fim: Último dia do julgamento; ``None`` deixa o campo vazio.
+        periodo: Primeiro e último dia do julgamento; ``None`` deixa o campo vazio.
         filtros: Valores de faceta por campo (``des_orgao``, ``classe_processo_facet``,
             ``assunto_principal``, ``relator``), como a página os escreve no ``value``.
         pagina: Página pedida (``hdnPaginaAtual``).
@@ -84,10 +90,10 @@ def corpo_da_busca(  # noqa: PLR0913 - um argumento por parte do formulário
         ("txtPesquisa", busca.pesquisa),
         ("rdoCampo", "I"),
         ("selOrigem[]", busca.origem),
-        ("dtDecisaoInicio", _data(inicio)),
-        ("hdnDecisaoInicio", _data(inicio)),
-        ("dtDecisaoFim", _data(fim)),
-        ("hdnDecisaoFim", _data(fim)),
+        ("dtDecisaoInicio", _data(periodo.inicio)),
+        ("hdnDecisaoInicio", _data(periodo.inicio)),
+        ("dtDecisaoFim", _data(periodo.fim)),
+        ("hdnDecisaoFim", _data(periodo.fim)),
         ("dtPublicacaoInicio", ""),
         ("hdnPublicacaoInicio", ""),
         ("dtPublicacaoFim", ""),

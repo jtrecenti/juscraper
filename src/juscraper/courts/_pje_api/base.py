@@ -16,6 +16,7 @@ from ...core.base import recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_RESPOSTA_INESPERADA,
+    LoteDeItens,
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
@@ -28,7 +29,13 @@ from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...core.tls_navegador import montar_tls_navegador
 from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
-from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
+from ...utils.pagination.retomada import (
+    OpcoesDaPasta,
+    PastaDeRetomada,
+    Retomada,
+    baixar_com_retomada,
+    tabela_da_retomada,
+)
 from ...utils.params import raise_on_extra_kwargs
 from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, motivo_dos_recursos, token_valido
 from .parse import COLUNAS_DETALHE, _itens, parse_processo
@@ -120,13 +127,15 @@ class PJeAPIScraper(HTTPScraper):
         """
         return consultar_em_lote(
             tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} {endpoint}"),
-            lambda cnj: self._consultar(cnj, app, pecas_dir),
-            lambda _cnj, motivo: _Consulta(None, motivo, [], []),
-            sleep_time=self.sleep_time,
+            LoteDeItens[str, _Consulta](
+                lambda cnj: self._consultar(cnj, app, pecas_dir),
+                lambda _cnj, motivo: _Consulta(None, motivo, [], []),
+                sleep_time=self.sleep_time,
+                tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
+                motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
+                valido=numero_de_processo_valido,
+            ),
             retomada=retomada,
-            tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
-            motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
-            valido=numero_de_processo_valido,
         )
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:
@@ -213,7 +222,7 @@ class PJeAPIScraper(HTTPScraper):
             inp,
             tribunal=self.TRIBUNAL_NAME,
             metodo=endpoint,
-            unidade="item",
+            opcoes=OpcoesDaPasta(unidade="item"),
             baixar=lambda retomada: self._baixar(cnjs, app, endpoint, pecas_dir, retomada),
         ))
 
@@ -447,7 +456,8 @@ class PJeAPIScraper(HTTPScraper):
 
         Returns:
             As colunas de :meth:`cpopg`, com a turma em
-                ``orgao_julgador_colegiado``. O CNJ sem recurso no 2º grau sai
+                ``orgao_julgador_colegiado`` e o gabinete do relator em
+                ``orgao_julgador``. O CNJ sem recurso no 2º grau sai
                 como linha só com ``id_cnj``, com ``motivo_falha`` ``None``.
 
         Raises:

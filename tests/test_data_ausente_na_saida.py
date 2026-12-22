@@ -1,4 +1,4 @@
-"""A data que o backend grava no lugar da que falta sai vazia (``docs/_dev/datas.md`` > **Data ausente na saída**).
+"""A data que o backend grava no lugar da que falta sai vazia, igual à célula que veio sem data.
 
 Vários backends gravam um "zero" de data em vez de deixá-la vazia: 01/01/1970
 (época Unix), 30/12/1899 (Delphi e OLE), 01/01/1900 (SQL Server) e
@@ -9,12 +9,17 @@ real.
   dele, e o parser o entrega vazio. Antes da regra, as colunas traziam o
   marcador (``"30/12/1899"``, ``date(1, 1, 1)``) e o teste reprovava.
 - :func:`test_nenhum_sample_entrega_data_marcador`: guarda. O parser de todo
-  endpoint de :data:`tests.schemas.test_output_columns.LEITURAS` roda sobre
+  endpoint de :data:`tests.schemas._output_columns.LEITURAS` roda sobre
   todos os samples, e nenhuma célula, em qualquer coluna, é uma das datas de
   :data:`MARCADORES`. Sample novo com o marcador num tribunal sem a regra
   reprova: medir ao vivo e aplicar ``esvaziar_data_ausente`` no parser, ou,
   se a data for real (acervo histórico), pôr a coluna em :data:`DATAS_REAIS`
   com o motivo.
+
+O marcador só vale com evidência de sondagem ao vivo pelo filtro de data no dia dele (muitos registros no mesmo
+dia, data anterior ao tribunal ou ao sistema, processos numerados anos depois da data); data antiga plausível fica
+como veio. O parser chama ``esvaziar_data_ausente(df, colunas, DATA_AUSENTE)`` antes de converter as colunas, e
+``DATA_AUSENTE`` traz a medição num comentário (quantas decisões, de que período e em que data).
 """
 from __future__ import annotations
 
@@ -31,8 +36,8 @@ import pytest
 from juscraper.core.parse_utils import ler_data_br
 from juscraper.courts.tjrn.parse import cjsg_parse_manager as cjsg_tjrn
 from tests._helpers import load_sample
-from tests.schemas.test_output_columns import CASOS as LEITURAS_DE_SAMPLES
-from tests.schemas.test_output_columns import LEITURAS, _pasta, resultados_lidos
+from tests.schemas._output_columns import CASOS as LEITURAS_DE_SAMPLES
+from tests.schemas._output_columns import LEITURAS, _pasta, resultados_lidos
 
 #: Os "zeros" de data conhecidos. 31/12/1969 é a época Unix lida no fuso de Brasília.
 MARCADORES = frozenset({date(1970, 1, 1), date(1969, 12, 31), date(1899, 12, 30), date(1900, 1, 1), date(1, 1, 1)})
@@ -85,7 +90,8 @@ def test_nenhum_sample_entrega_data_marcador(tribunal, endpoint):
     )
     assert not achados, (
         f"{tribunal}.{endpoint} entrega data-marcador, que o backend grava no lugar da que falta "
-        f"(docs/_dev/datas.md > Data ausente na saída): {achados[:5]}"
+        f"(medir ao vivo e aplicar esvaziar_data_ausente com DATA_AUSENTE no parser, ou pôr a coluna em DATAS_REAIS "
+        f"com o motivo): {achados[:5]}"
     )
 
 
@@ -106,6 +112,8 @@ class Caso:
     colunas: tuple[str, ...]
     vazias: int | None = None
     """Linhas vazias esperadas em cada coluna; ``None``: todas."""
+    tabela: str | None = None
+    """A tabela do resultado com várias (``cpopg`` do eSAJ); ``None``: o resultado é a tabela."""
 
 
 CASOS = [
@@ -116,6 +124,8 @@ CASOS = [
     Caso("tjsc", "cjsg", "dia_1900_sem_julgamento.html", "01/01/1900", ("data_julgamento",)),
     Caso("tjmt", "cjsg", "monocraticas_publicacao_0001.json", '"0001-01-01T00:00:00"', ("data_publicacao",)),
     Caso("tjpa", "cjsg", "dia_1970_julgamento_texto.json", '"1970-01-01"', ("data_julgamento",)),
+    # A última de quatro movimentações, o trânsito em julgado de uma ação penal de 2011.
+    Caso("tjsp", "cpopg", "movimentacao_1899.html", "30/12/1899", ("data",), vazias=1, tabela="movimentacoes"),
 ]
 
 
@@ -124,7 +134,8 @@ def test_data_marcador_sai_vazia(caso):
     caminho = _pasta(caso.tribunal, caso.endpoint, LEITURAS[(caso.tribunal, caso.endpoint)]) / caso.arquivo
     assert caso.marcador in caminho.read_bytes().decode("utf-8", "replace")
 
-    tabela = resultados_lidos(caso.tribunal, caso.endpoint)[caso.arquivo]
+    resultado = resultados_lidos(caso.tribunal, caso.endpoint)[caso.arquivo]
+    tabela = resultado[caso.tabela] if caso.tabela else resultado
 
     assert len(tabela)
     for coluna in caso.colunas:

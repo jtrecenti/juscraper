@@ -14,10 +14,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.courts.tjpr.download import VISUALIZAR_URL, build_cjsg_form_body
-from juscraper.courts.tjpr.schemas import InputCJSGTJPR
-from tests._helpers import load_sample, query_param_subset_matcher
-from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home, add_search_page, formulario_matcher
+from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
 
 PESQUISA = "dano moral"
 PAGINAS = range(1, 3)
@@ -27,28 +24,10 @@ def _add_rede(*, falha_na_2: bool = False) -> None:
     add_home()
     add_search_page(PESQUISA, 1, "cjsg/results_normal_page_01.html")
     if falha_na_2:
-        responses.add(
-            responses.POST,
-            SEARCH_URL,
-            status=404,
-            match=[
-                query_param_subset_matcher({"actionType": "pesquisar"}),
-                formulario_matcher(
-                    build_cjsg_form_body(InputCJSGTJPR(pesquisa=PESQUISA), page=2)
-                ),
-            ],
-        )
+        add_search_page(PESQUISA, 2, status=404)
     else:
         add_search_page(PESQUISA, 2, "cjsg/results_normal_page_02.html")
-    add_ementa_completa()
-    responses.add(
-        responses.GET,
-        VISUALIZAR_URL,
-        body=load_sample("tjpr", "cjsg/ementa_completa_cidh.html"),
-        status=200,
-        content_type="text/html; charset=UTF-8",
-        match=[query_param_subset_matcher({"actionType": "exibirTextoCompletoCidh"})],
-    )
+    add_ementa_completa(cidh=True)
 
 
 def _sem_truncar(df: pd.DataFrame) -> bool:

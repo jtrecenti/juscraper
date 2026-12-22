@@ -2,10 +2,12 @@
 from __future__ import annotations
 
 import re
-from typing import Annotated, Literal
+from datetime import date
+from typing import Annotated, ClassVar, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
+from ...core.parse_utils import ler_data_br
 from ...schemas import (
     NomeOuLista,
     OutputCJSGBase,
@@ -21,9 +23,20 @@ from ...utils.cnj import clean_cnj
 # Digitos com os separadores da mascara: o texto com letra nao vira busca so pelos digitos.
 _NUMERO_COM_MASCARA = re.compile(r"[\d.\-\s]+")
 
+_CAMPOS_DE_DATA = ("data_julgamento_inicio", "data_julgamento_fim", "data_publicacao_inicio", "data_publicacao_fim")
+
 
 class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJRR."""
+    """Filtros de :meth:`TJRRScraper.cjsg`."""
+
+    # A data mais antiga que o portal aceita, no início e no fim do intervalo; o
+    # pipeline de entrada completa com ela o início de quem passa só o fim. O
+    # calendário do formulário declara ``minDate:"01/01/2006"`` nas duas datas, e o
+    # servidor segue a regra: em 21/12/2026, 01/01/2006 a 31/01/2006 trouxe a
+    # decisão de 24/01/2006, e o mesmo pedido com 31/12/2005 no início ou no fim,
+    # no julgamento ou na publicação, devolveu o formulário no lugar da busca. O
+    # ``maxDate:"today"`` do calendário é só do navegador: o fim no futuro passa.
+    PISO_DA_DATA: ClassVar[date] = date(2006, 1, 1)
 
     relator: NomeOuLista = Field(
         default=None,
@@ -52,6 +65,18 @@ class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin):
                 f"numero_processo precisa do numero SISCOM (13 digitos) ou CNJ (20), com ou sem a mascara: {valor!r}."
             )
         return valor
+
+    @model_validator(mode="after")
+    def _datas_desde_o_minimo_do_portal(self) -> InputCJSGTJRR:
+        for campo in _CAMPOS_DE_DATA:
+            valor = getattr(self, campo)
+            dia = ler_data_br(valor)
+            if dia is not None and dia < self.PISO_DA_DATA:
+                raise ValueError(
+                    f"{campo} ({valor}) é anterior a {self.PISO_DA_DATA:%d/%m/%Y}, a data mais antiga que o portal do "
+                    "TJRR aceita; com ela, o portal devolve o formulário no lugar da busca."
+                )
+        return self
 
 
 class OutputCJSGTJRR(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):

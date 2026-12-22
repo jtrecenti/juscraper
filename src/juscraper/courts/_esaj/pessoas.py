@@ -25,7 +25,7 @@ import pandas as pd
 
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import element_text, parse_html
-from ...core.http import HTTPScraper
+from ...core.http import HTTPScraper, requisitar_pelo_raspador
 from .selecao import SelecaoMultipla
 
 if TYPE_CHECKING:
@@ -167,7 +167,7 @@ def buscar_pessoas(scraper: ListasDosPopupsMixin, popup: PopupDePessoas) -> requ
 
     Com os headers do perfil ``arvore`` (``headers_por_perfil``), como as árvores.
     """
-    pedir = scraper._request_with_retry  # noqa: SLF001 # pylint: disable=protected-access - API interna do pacote (#201)
+    pedir = requisitar_pelo_raspador(scraper)
     pedir("GET", f"{scraper.BASE_URL}{url_do_registro(popup)}", perfil="arvore")
     return pedir(
         "POST", f"{scraper.BASE_URL}{popup.contexto}/spjGenericSearch.do",

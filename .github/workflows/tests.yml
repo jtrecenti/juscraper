@@ -73,9 +73,28 @@ jobs:
 
   # Roda a suíte offline com cada dependência de [project].dependencies e de
   # cada extra de usuário no piso do pyproject.toml, que as pernas acima, presas
-  # ao lock e sem extras, nunca rodam. O porquê do Python 3.11, do --upgrade, do
-  # numpy fixado e dos extras de fora (dev e docs): docs/_dev/ci.md >
-  # Pisos das dependências.
+  # ao lock e sem extras, nunca rodam. Entra nos `Testes obrigatórios`.
+  # - Python 3.11, o piso do requires-python; o numpy fica em 1.24.4 porque o
+  #   pandas 2.0 só tem wheel até o 3.11, compilado contra o NumPy 1, e o NumPy
+  #   1.25 deprecou o np.find_common_type que o pandas 2.0.0 chama (o aviso
+  #   vira erro pelo filterwarnings da suíte).
+  # - O --upgrade troca a versão do lock, que já satisfaz o requisito. As
+  #   dependências delas ficam na mais nova compatível: uma versão nova pode
+  #   reprovar a perna sem mudança no repositório, e isso é falha real para
+  #   quem instala nos pisos.
+  # - Os extras dev e docs ficam de fora: são ferramentas de quem desenvolve, e
+  #   o pytest e os plugins no piso não são suportados pela suíte.
+  # - Dependência nova, extra de usuário novo ou piso mudado passa por aqui; o
+  #   extra novo ganha também teste com o pacote real em tests/test_extras_reais.py.
+  # - Para rodar localmente, num ambiente à parte (a instalação leva uns 3
+  #   minutos, pelo torch do txtcaptcha):
+  #     UV_PROJECT_ENVIRONMENT=<pasta> uv sync --frozen --extra dev -p 3.11
+  #     VIRTUAL_ENV=<pasta> uv pip install --upgrade --resolution lowest-direct -r pyproject.toml --extra captcha --extra navegador --extra tls "numpy==1.24.4"
+  #     JUSCRAPER_EXIGE_EXTRAS=1 UV_PROJECT_ENVIRONMENT=<pasta> uv run --no-sync pytest tests/test_extras_reais.py <testes de quem usa a dependência>
+  #   A suíte inteira só vale para dependência que todos os raspadores usam
+  #   (lxml, pandas, pydantic). Instalar com `uv pip install -e .[dev]` fora do
+  #   lock traz outras versões dos plugins do pytest (o pytest-asyncio novo
+  #   quebra a coleta).
   pytest-pisos:
     name: pytest (py3.11, pisos das dependências)
     runs-on: ubuntu-latest
@@ -132,8 +151,7 @@ jobs:
         run: uv run pytest tests/test_docs_papeis_sphinx.py tests/test_docs_referencia.py -rA
 
   # A mesma suíte offline no Windows, com a libxml2 2.11 das wheels de Windows
-  # do lxml, que o passo abaixo imprime (docs/_dev/leitura-de-html.md >
-  # Versão da libxml2). O shell bash é o Git Bash do runner.
+  # do lxml, que o passo abaixo imprime. O shell bash é o Git Bash do runner.
   pytest-windows:
     name: pytest (windows-latest, py3.13)
     runs-on: windows-latest

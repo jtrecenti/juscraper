@@ -28,7 +28,7 @@ DIGITOS_TJMG = (17, 20)
 
 
 class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJMG; o download troca os nomes pelos códigos do formulário."""
+    """Filtros de :meth:`TJMGScraper.cjsg`; o download troca os nomes pelos códigos do formulário."""
 
     pesquisar_por: Literal["ementa", "acordao"] = Field(
         default="ementa", description="``acordao`` busca no inteiro teor."
@@ -74,10 +74,7 @@ class InputCJSGTJMG(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
 
 
 class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
-    """Colunas de :meth:`TJMGScraper.cjsg`, sem ``orgao_julgador``, que o portal não traz.
-
-    ``processo_interno``, ``proc_ano`` e ``proc_numero`` são números do sistema interno do TJMG.
-    """
+    """Colunas de :meth:`TJMGScraper.cjsg`."""
 
     processo_interno: str | None = None
     tipo_ato: str | None = None
@@ -87,7 +84,7 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
 
 
 class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):
-    """Entrada de :meth:`TJMGScraper.cposg`."""
+    """Filtros de :meth:`TJMGScraper.cposg`."""
 
     id_cnj: Annotated[
         list[Any],
@@ -98,18 +95,7 @@ class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):
 
 
 class OutputCPOSGTJMG(OutputCnjConsultaBase):
-    """Colunas de uma linha do DataFrame de :meth:`TJMGScraper.cposg` (uma por recurso).
-
-    Reflete ``tjmg.cposg_parse.cposg_parse``. ``partes`` e uma lista de
-    dicts ``{"tipo", "nome", "baixa", "advogados"}``; ``advogados`` e uma
-    lista de ``{"oab", "nome"}``, com ``oab`` ``None`` quando ausente.
-    Recursos em segredo de justica vem com ``segredo_justica=True`` e os
-    demais campos ``None``. ``motivo_falha`` e ``None`` no recurso lido e,
-    quando a pagina de partes falhou, traz o motivo dela, com
-    ``partes=None`` (vocabulario em :data:`juscraper.core.failures.MOTIVOS_FALHA`).
-    O numero sem recurso (nao encontrado ou consulta que falhou) gera uma
-    linha so com ``id_cnj`` e ``motivo_falha`` (fora deste contrato).
-    """
+    """Colunas de :meth:`TJMGScraper.cposg`, uma linha por recurso."""
 
     processo: str
     processo_interno: str | None = None

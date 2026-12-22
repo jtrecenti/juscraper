@@ -29,6 +29,13 @@ from importlib import metadata
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 
+import pandas as pd
+
+if sys.platform == "win32":  # pragma: no cover - Windows
+    import msvcrt
+else:
+    import fcntl
+
 from ...core.avisos import avisar, listar_com_resto
 from ...core.download import ErroDeGravacaoError
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
@@ -38,7 +45,6 @@ from ._identidade import diferencas_da_busca, identidade_da_busca
 from .chaves import chave_canonica, chave_da_parte, chaves_canonicas
 
 if TYPE_CHECKING:
-    import pandas as pd
     from pydantic import BaseModel
 
     from .conferencia import ItensDaPagina
@@ -91,6 +97,21 @@ class PaginaGravada:
 
     n_itens: int | None
     chaves: tuple[Hashable, ...]
+    motivo: str | None = None
+    cursor: object = None
+
+
+@dataclass(frozen=True, kw_only=True)
+class ExtrasDaUnidade:
+    """O que :meth:`Retomada.gravar` aceita além da unidade, da tabela e das chaves lidas.
+
+    Attributes:
+        janela: A janela da unidade (a parte da pasta); ``None`` grava na parte da própria ``Retomada``.
+        motivo: O motivo da falha, quando a unidade guarda a tabela de uma falha.
+        cursor: O cursor da unidade seguinte, para a coleta por cursor.
+    """
+
+    janela: str | None = None
     motivo: str | None = None
     cursor: object = None
 
@@ -188,13 +209,9 @@ class TravaDaPasta:
 
     def _trancar(self, *, travar: bool) -> None:
         if sys.platform == "win32":  # pragma: no cover - Windows
-            import msvcrt  # noqa: PLC0415 - só no Windows
-
             if travar:
                 msvcrt.locking(self._arquivo.fileno(), msvcrt.LK_NBLCK, 1)
         else:
-            import fcntl  # noqa: PLC0415 - só em Unix
-
             fcntl.flock(self._arquivo, fcntl.LOCK_EX | fcntl.LOCK_NB if travar else fcntl.LOCK_UN)
 
 
@@ -430,24 +447,26 @@ class Retomada:
         ).fetchone()
         return row is not None
 
-    def gravar(  # noqa: PLR0913 - unidade, tabela(s), chaves, janela, motivo e cursor
+    def gravar(
         self,
         pagina: int,
         tabela: pd.DataFrame | Mapping[str, pd.DataFrame],
         lidos: ItensDaPagina | None,
-        *,
-        janela: str | None = None,
-        motivo: str | None = None,
-        cursor: object = None,
+        extras: ExtrasDaUnidade | None = None,
     ) -> None:
-        """Grava atomicamente a(s) tabela(s) da unidade e seus metadados no banco."""
-        chave = self._chave(janela)
+        """Grava atomicamente a(s) tabela(s) da unidade e seus metadados no banco.
+
+        Os ``extras`` são os de :class:`ExtrasDaUnidade`: a ``janela`` da unidade, o ``motivo`` da falha e o
+        ``cursor`` da unidade seguinte.
+        """
+        extras = extras or ExtrasDaUnidade()
+        chave = self._chave(extras.janela)
         n_itens, chaves = chaves_canonicas(lidos) or (None, [])
         chaves_json = json.dumps(list(chaves), ensure_ascii=False)
-        cursor_json = None if cursor is None else json.dumps(cursor, ensure_ascii=False)
+        cursor_json = None if extras.cursor is None else json.dumps(extras.cursor, ensure_ascii=False)
         pares = list(tabela.items()) if isinstance(tabela, Mapping) else [("", tabela)]
         registros = [
-            (chave, pagina, nome, idx, n_itens, chaves_json, motivo, cursor_json, _tabelas.em_bytes(df))
+            (chave, pagina, nome, idx, n_itens, chaves_json, extras.motivo, cursor_json, _tabelas.em_bytes(df))
             for idx, (nome, df) in enumerate(pares)
         ]
         conn = self._estado.db()
@@ -463,6 +482,10 @@ class Retomada:
                 )
         except sqlite3.OperationalError as exc:
             raise ErroDeGravacaoError(f"Erro ao gravar na pasta de retomada {self.pasta}: {exc}") from exc
+
+    def gravar_falha(self, pagina: int, tabela: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: str | None) -> None:
+        """Grava a unidade de um item sem chaves lidas, com o ``motivo`` da falha (o laço de itens)."""
+        self.gravar(pagina, tabela, None, ExtrasDaUnidade(motivo=motivo))
 
     def descartar(self, janela: str | None = None, *, incluir_subpartes: bool = False) -> int:
         """Remove as unidades desta parte (ou ``janela``); com ``incluir_subpartes``, limpa também filhas."""
@@ -714,9 +737,20 @@ class Retomada:
 
 
 def _tabela_vazia() -> pd.DataFrame:
-    import pandas as pd  # noqa: PLC0415 - adia o import do pandas
-
     return pd.DataFrame()
+
+
+@dataclass(frozen=True, kw_only=True)
+class OpcoesDaPasta:
+    """A ``unidade`` de progresso e a ``identidade`` extra da coleta, de :func:`abrir_retomada`.
+
+    Attributes:
+        unidade: O que a pasta conta como unidade de progresso (``"pagina"``, ``"item"``, ``"cursor"``).
+        identidade: Campos a mais na identidade da busca, para a pasta recusar a coleta que mudou.
+    """
+
+    unidade: str = "pagina"
+    identidade: dict[str, Any] | None = None
 
 
 @contextmanager
@@ -765,17 +799,22 @@ def _anotar_pasta(erro: BaseException, retomada: Retomada) -> None:
         )
 
 
-def baixar_com_retomada(  # noqa: PLR0913 - entrada, identidade da coleta e função de download
+def baixar_com_retomada(
     inp: BaseModel,
     *,
     tribunal: str,
     metodo: str,
     baixar: Callable[[Retomada | None], _Brutos],
-    unidade: str = "pagina",
-    identidade: dict[str, Any] | None = None,
+    opcoes: OpcoesDaPasta | None = None,
 ) -> _Brutos | str:
-    """Executa ``baixar(retomada)``; devolve o retorno de ``baixar`` sem pasta, ou o caminho da pasta com ela."""
-    with abrir_retomada(inp, tribunal=tribunal, metodo=metodo, unidade=unidade, identidade=identidade) as retomada:
+    """Executa ``baixar(retomada)``; devolve o retorno de ``baixar`` sem pasta, ou o caminho da pasta com ela.
+
+    As ``opcoes`` são as de :class:`OpcoesDaPasta` (``unidade`` e ``identidade``), repassadas a :func:`abrir_retomada`.
+    """
+    opcoes = opcoes or OpcoesDaPasta()
+    with abrir_retomada(
+        inp, tribunal=tribunal, metodo=metodo, unidade=opcoes.unidade, identidade=opcoes.identidade
+    ) as retomada:
         brutos = baixar(retomada)
     return brutos if retomada is None else str(retomada.pasta)
 

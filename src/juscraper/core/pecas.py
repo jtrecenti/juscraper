@@ -1,12 +1,8 @@
 """Peças baixadas junto com a consulta de um processo (``download_pecas=True``).
 
-Comum ao ``cpopg`` da família ``_trf`` (TRF5, TJPE) e ao ``cpopg`` e ao
-``cposg`` da família ``_pje_api`` (TRF1, TRF3): o resultado da consulta de um
-CNJ com as peças, o laço que baixa e grava as peças de um processo (sem pedir
-a que já está no destino), o encerramento delas num bloqueio, num erro ao
-gravar ou num erro que a família diz valer para as peças seguintes
-(:class:`PecasEncerradasError`), o motivo que faz a ``retomada`` pedir de novo o processo com peça que
-falhou por motivo passageiro, e o aviso das peças que falharam sozinhas.
+Comum ao ``cpopg`` da família ``_trf`` (TRF5, TJPE) e ao ``cpopg`` e ``cposg``
+da família ``_pje_api`` (TRF1, TRF3): o laço que baixa e grava as peças, o
+encerramento delas (:func:`encerrar_pecas`) e o aviso das que falharam.
 """
 from __future__ import annotations
 
@@ -38,15 +34,10 @@ _Bruto = TypeVar("_Bruto")
 
 
 class PecasEncerradasError(ErroQueEncerra):
-    """Base do erro de ``Peca.pedir`` que vale também para as peças seguintes do processo.
+    """Base do erro de ``Peca.pedir`` que vale também para as peças seguintes do processo (:func:`encerrar_pecas`).
 
-    :func:`baixar_pecas` não pede as seguintes: a peça da vez e elas vão
-    para ``pecas_falhas`` por :func:`encerrar_pecas`, com o ``motivo`` da
-    subclasse que a família levanta, como a sessão do PJe renovada nas
-    peças que expira de novo
-    (:class:`~juscraper.courts._trf.download.SessaoRenovadaExpiradaError`).
-    Encerra só as peças do processo, e não o lote: o motivo dela fica fora de
-    :data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`.
+    Encerra só as peças do processo, e não o lote, como a
+    :class:`~juscraper.courts._trf.download.SessaoRenovadaExpiradaError`.
     """
 
     encerra_o_lote = False
@@ -55,12 +46,9 @@ class PecasEncerradasError(ErroQueEncerra):
 class Peca(NamedTuple):
     """Uma peça a baixar (:func:`baixar_pecas`): o id, onde gravá-la e a função que a pede.
 
-    ``pedir`` faz o pedido (com a pausa de ``sleep_time``) e confere a
-    resposta: devolve o conteúdo, ou a falha da peça
-    (``{"id": ..., "motivo_falha": ...}``) quando ela é pulada sem erro. Só é
-    chamada quando ``destino`` ainda não tem a peça
-    (:func:`~juscraper.core.download.arquivo_ja_baixado`): o sufixo ``.pdf``
-    faz conferir o cabeçalho do PDF; outro, que o arquivo não esteja vazio.
+    ``pedir`` devolve o conteúdo, ou a falha da peça (``{"id": ..., "motivo_falha": ...}``)
+    quando ela é pulada sem erro; só é chamada quando ``destino`` ainda não tem
+    a peça (:func:`~juscraper.core.download.arquivo_ja_baixado`).
     """
 
     id: object
@@ -71,16 +59,10 @@ class Peca(NamedTuple):
 class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
     """Resultado da consulta de um CNJ (peças só com ``download_pecas``).
 
-    ``bruto`` é o que o download devolve (o HTML do detalhe no ``_trf``, os
-    envelopes JSON no ``_pje_api``), ``None`` no processo ausente ou na
-    consulta que falhou. ``encerradas`` conta as peças do fim de
-    ``pecas_falhas`` que entraram lá porque o download das peças parou
-    (:func:`encerrar_pecas`), com o ``motivo`` do processo. ``passageira`` é
-    o motivo da primeira peça pedida que falhou por motivo passageiro (fora
-    de :data:`~juscraper.core.failures.MOTIVOS_DEFINITIVOS`), o que faz a
-    retomada pedir o processo de novo (:meth:`motivo_na_pasta`); a falha
-    pronta, sem pedido (o id que não serve para nome de arquivo), não conta,
-    porque pedir de novo daria o mesmo id.
+    ``bruto`` é ``None`` no processo ausente ou na consulta que falhou.
+    ``encerradas`` conta as peças do fim de ``pecas_falhas`` postas lá por
+    :func:`encerrar_pecas`. ``passageira`` é o motivo da primeira peça pedida
+    que falhou por motivo passageiro (ver :meth:`motivo_na_pasta`).
     """
 
     bruto: _Bruto | None
@@ -93,14 +75,10 @@ class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
     def motivo_na_pasta(self) -> str | None:
         """O motivo que a pasta de ``retomada`` guarda para a consulta: o dela ou o da peça de falha passageira.
 
-        É o ``motivo_na_pasta`` de
-        :func:`~juscraper.core.failures.consultar_em_lote`. O processo baixado
-        cuja peça falhou por motivo passageiro (:attr:`passageira`: rede,
-        ``http_5xx``, ``nao_pdf``) sai na tabela sem ``motivo_falha``, mas vai
-        para o índice da pasta com o motivo da peça, e a retomada o pede de
-        novo, com as requisições do processo; :func:`baixar_pecas` pula as
-        peças já gravadas e pede só as que faltam. A peça de falha definitiva,
-        ou pulada sem pedido, não faz pedir de novo.
+        É o ``motivo_na_pasta`` de :class:`~juscraper.core.failures.LoteDeItens`.
+        Com a peça passageira, o processo sai na tabela sem ``motivo_falha``,
+        mas a retomada o pede de novo, e :func:`baixar_pecas` pede só as peças
+        que faltam.
         """
         return self.motivo or self.passageira
 
@@ -114,24 +92,15 @@ def baixar_pecas(
 ) -> ConsultaComPecas[_Bruto]:
     """Baixa e grava as peças de um processo, na ordem; a falha de uma peça não derruba as outras.
 
-    Cada item de ``pecas`` é uma :class:`Peca` ou a falha pronta da peça que
-    o raspador pulou antes de ter onde gravá-la (o id que não serve para
-    nome de arquivo). A peça que já está no destino
-    (:func:`~juscraper.core.download.arquivo_ja_baixado`) entra em
-    ``pecas`` sem pedido nem pausa, com ou sem ``retomada``: repetir a
-    chamada, ou a retomada pedir de novo o processo
-    (:meth:`ConsultaComPecas.motivo_na_pasta`), baixa só as peças que faltam. O erro ao pedir
-    uma peça a põe em ``pecas_falhas`` com o motivo da exceção, e as
-    seguintes continuam; o destino de cada falha é o de
-    :func:`~juscraper.core.failures.destino_da_falha`. Próprio daqui: a
-    falha de :data:`~juscraper.core.failures.Destino.ENCERRA` (também o erro
-    ao gravar de :func:`~juscraper.core.download.gravar_arquivo`, que cria a
-    pasta do processo) para só as peças do processo (:func:`encerrar_pecas`),
-    e o lote de fora decide pelo motivo.
+    A peça que já está no destino entra em ``pecas`` sem pedido nem pausa. O
+    destino de cada falha é o de :func:`~juscraper.core.failures.destino_da_falha`,
+    mas a de :data:`~juscraper.core.failures.Destino.ENCERRA` para só as peças
+    do processo (:func:`encerrar_pecas`); o lote decide pelo motivo.
 
     Args:
         bruto: O que o download do processo devolveu, que segue na consulta.
-        pecas: As peças do processo, na ordem, como :class:`Peca` ou falha pronta.
+        pecas: As peças do processo, na ordem, como :class:`Peca` ou a falha pronta
+            da peça pulada antes de ter onde gravá-la.
         rotulo: Tribunal e processo, como ``"TRF5, processo <cnj>"``, para o log.
         logger: Logger do raspador.
     """
@@ -147,7 +116,7 @@ def baixar_pecas(
         except Exception as exc:
             if destino_da_falha(exc) is not Destino.ENCERRA:
                 raise
-            return _encerrar(bruto, paths, falhas, pecas[i:], exc, rotulo, logger)
+            return _encerrar(ConsultaComPecas(bruto, None, paths, falhas), pecas[i:], exc, rotulo, logger)
         if isinstance(feita, str):
             paths.append(feita)
             continue
@@ -168,12 +137,7 @@ def _baixar_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> str | dict[
 
 
 def _pedir_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> bytes | dict[str, Any]:
-    """O que ``peca.pedir`` devolve, ou a falha da peça com o motivo do erro.
-
-    Só a falha de :data:`~juscraper.core.failures.Destino.LINHA`
-    (:func:`~juscraper.core.failures.destino_da_falha`) vira a falha da peça;
-    as outras sobem a :func:`baixar_pecas`.
-    """
+    """O que ``peca.pedir`` devolve, ou a falha da peça (só a de ``Destino.LINHA``; as outras sobem)."""
     try:
         return peca.pedir()
     except Exception as exc:
@@ -183,25 +147,26 @@ def _pedir_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> bytes | dict
         return {"id": peca.id, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)}
 
 
-def _encerrar(  # noqa: PLR0913 - a consulta parcial, as peças restantes e o log
-    bruto: _Bruto,
-    paths: list[str],
-    falhas: list[dict[str, Any]],
+def _encerrar(
+    parcial: ConsultaComPecas[_Bruto],
     restantes: Sequence[Peca | dict[str, Any]],
     exc: BaseException,
     rotulo: str,
     logger: logging.Logger,
 ) -> ConsultaComPecas[_Bruto]:
-    """:func:`encerrar_pecas` com a peça da vez (a 1ª de ``restantes``) e as seguintes, salvo as já no destino."""
+    """:func:`encerrar_pecas` com a peça da vez (a 1ª de ``restantes``) e as seguintes, salvo as já no destino.
+
+    As que já estão no destino entram em ``parcial.pecas``, que passa a ser a lista de caminhos da consulta.
+    """
     fechadas: list[object] = []
     for i, peca in enumerate(restantes):
         if isinstance(peca, dict):
             fechadas.append(peca["id"])
         elif i and arquivo_ja_baixado(peca.destino):
-            paths.append(str(peca.destino))
+            parcial.pecas.append(str(peca.destino))
         else:
             fechadas.append(peca.id)
-    return encerrar_pecas(ConsultaComPecas(bruto, None, paths, falhas), fechadas, exc, rotulo=rotulo, logger=logger)
+    return encerrar_pecas(parcial, fechadas, exc, rotulo=rotulo, logger=logger)
 
 
 def encerrar_pecas(
@@ -214,20 +179,10 @@ def encerrar_pecas(
 ) -> ConsultaComPecas[_Bruto]:
     """A consulta cujas peças pararam em ``exc``: bloqueio anti-bot, erro ao gravar ou :class:`PecasEncerradasError`.
 
-    Os três valem para as peças seguintes: o bloqueio, para a sessão; o erro
-    de disco (cheio, sem permissão), tende a se repetir; o
-    :class:`PecasEncerradasError` é a família que diz. A peça da vez e as
-    seguintes (os ids em ``restantes``), que não serão pedidas, entram em
-    ``pecas_falhas`` com o motivo, que vira também o da consulta: o do
-    bloqueio e o do erro de disco
-    (:data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`) encerram também
-    o lote, em :func:`~juscraper.core.failures.consultar_em_lote`. O motivo
-    sai de :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`:
-    ``bloqueio_anti_bot``, ``erro_de_gravacao`` (o
-    :class:`~juscraper.core.download.ErroDeGravacaoError` de
-    :func:`~juscraper.core.download.gravar_arquivo`) e o ``motivo`` da
-    subclasse de :class:`PecasEncerradasError`. O motivo passageiro faz a
-    ``retomada`` pedir o processo de novo (:meth:`ConsultaComPecas.motivo_na_pasta`).
+    A peça da vez e as seguintes (``restantes``) entram em ``pecas_falhas`` com
+    o motivo de :func:`~juscraper.core.failures.motivo_falha_ou_inesperada`, que
+    vira também o da consulta; o do bloqueio e o do erro de disco
+    (:data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`) encerram também o lote.
 
     Args:
         parcial: O que já foi gravado e as falhas até aqui.
@@ -259,15 +214,10 @@ def avisar_falhas_de_pecas(cnjs: list[str], consultas: Sequence[ConsultaComPecas
 def consultas_da_tabela(motivos: Sequence[object], pecas_falhas: Sequence[object]) -> list[ConsultaComPecas[Any]]:
     """As consultas de :func:`avisar_falhas_de_pecas` lidas da tabela do ``cpopg`` (a da pasta de ``retomada``).
 
-    Só as colunas ``motivo_falha`` e ``pecas_falhas`` contam. As encerradas
-    são as peças do fim de ``pecas_falhas`` com o motivo do processo, quando
-    ele é ``bloqueio_anti_bot`` ou ``erro_de_gravacao``: só
-    :func:`encerrar_pecas` dá esses motivos à peça. O encerramento por
-    :class:`PecasEncerradasError` não é separado: o motivo dele pode ser o
-    de peças que falharam sozinhas (o processo ``resposta_inesperada`` do
-    parser do ``_pje_api``), e contá-las como encerradas as tiraria do
-    aviso. Essas peças encerradas aparecem também no aviso das peças, além
-    do processo no aviso dos processos.
+    As encerradas são as peças do fim de ``pecas_falhas`` com o motivo do
+    processo, quando ele é ``bloqueio_anti_bot`` ou ``erro_de_gravacao``. O
+    encerramento por :class:`PecasEncerradasError` não é separado: o motivo
+    dele pode ser o de peças que falharam sozinhas.
     """
     consultas: list[ConsultaComPecas[Any]] = []
     for motivo, falhas in zip(motivos, pecas_falhas, strict=True):
@@ -285,11 +235,7 @@ def consultas_da_tabela(motivos: Sequence[object], pecas_falhas: Sequence[object
 
 
 def avisar_falhas_da_tabela(df: pd.DataFrame, rotulo: str) -> None:
-    """Os avisos do lote lidos da tabela do ``cpopg`` (a da pasta de ``retomada``).
-
-    Os processos que falharam e, com a coluna ``pecas_falhas``, as peças
-    (:func:`consultas_da_tabela`).
-    """
+    """Os avisos do lote lidos da tabela do ``cpopg``: os processos e, com ``pecas_falhas``, as peças."""
     if df.empty:
         return
     cnjs = df["id_cnj"].tolist()

@@ -1,9 +1,10 @@
 """Baixa as respostas da pesquisa de jurisprudência do TJPB (API Laravel)."""
+import functools
 from urllib.parse import unquote
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 
@@ -107,11 +108,11 @@ def cjsg_download_manager(
     """
     # Antes do token: a página além do teto é recusada sem nenhuma requisição.
     recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // RESULTS_PER_PAGE, tribunal="TJPB")
-    xsrf_token = fetch_csrf_token(request_fn)
-    headers = {
-        "X-Requested-With": "XMLHttpRequest",
-        "X-XSRF-TOKEN": xsrf_token,
-    }
+
+    # O token sai antes do primeiro pedido de página, e não do começo do download: a pasta completa não pede nada.
+    @functools.cache
+    def headers() -> dict[str, str]:
+        return {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": fetch_csrf_token(request_fn)}
 
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
         janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
@@ -120,7 +121,7 @@ def cjsg_download_manager(
             "POST",
             SEARCH_URL,
             json=payload,
-            headers=headers,
+            headers=headers(),
             perfil="cjsg",
         )
         return exigir_json(resp, dict)
@@ -142,6 +143,8 @@ def cjsg_download_manager(
         inp.paginas_normalizadas,
         inp.data_julgamento_inicio,
         inp.data_julgamento_fim,
-        auto_chunk=inp.auto_chunk,
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            retomada=retomada,
+        ),
     )

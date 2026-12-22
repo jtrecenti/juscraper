@@ -10,7 +10,13 @@ import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.utils.busca_com_teto import ForaDasListas, JanelaDaColeta, ListasDaJanela
-from juscraper.utils.divisao_por_data import BuscaComTeto, ListaDoIndice, baixar_com_teto, baixar_dividindo_por_data
+from juscraper.utils.divisao_por_data import (
+    BuscaComTeto,
+    ListaDoIndice,
+    OpcoesDaColeta,
+    baixar_com_teto,
+    baixar_dividindo_por_data,
+)
 from juscraper.utils.pagination import Retomada, tabela_da_retomada
 from tests._helpers import relogio_do_intervalo
 
@@ -250,7 +256,10 @@ def test_laco_comum_com_retomada_que_cai_na_pagina_1_aberta_para_o_gancho_guarda
     def baixar(portal: _Portal) -> None:
         retomada = Retomada(pasta, {"tribunal": "TJXX", "metodo": "cjsg", "busca": {}})
         try:
-            baixar_com_teto(replace(busca, buscar=portal.buscar), None, None, None, auto_chunk=False, retomada=retomada)
+            baixar_com_teto(
+                replace(busca, buscar=portal.buscar), None, None, None,
+                OpcoesDaColeta(auto_chunk=False, retomada=retomada),
+            )
         finally:
             retomada.fechar()
 

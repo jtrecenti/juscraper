@@ -3,8 +3,7 @@
 ``id_cnj`` é a lista de processos a consultar: um número de processo (texto)
 ou uma coleção deles, guardada como lista (:data:`IdCnjDoLote`). O número
 solto inválido levanta ``ValidationError``; na coleção, o item inválido vira a
-linha ``entrada_invalida`` da consulta, sem pedido, e os demais seguem
-(``docs/_dev/schemas.md`` > **Números de processo nas consultas**).
+linha ``entrada_invalida`` da consulta, sem pedido, e os demais seguem.
 """
 from __future__ import annotations
 
@@ -108,7 +107,7 @@ O TJMG, que aceita também o número interno de 17 dígitos, declara o seu.
 
 
 class CnjInputBase(BaseModel):
-    """Input minimo de endpoints de consulta por numero CNJ (``cpopg``/``cposg``)."""
+    """Filtro ``id_cnj``, o mínimo das consultas por número CNJ (``cpopg``/``cposg``)."""
 
     id_cnj: IdCnjDoLote
 
@@ -119,13 +118,8 @@ class CnjInputBase(BaseModel):
 
 
 class OutputCnjConsultaBase(BaseModel):
-    """Colunas minimas do DataFrame de uma consulta CNJ.
+    """Colunas comuns às consultas por número CNJ (``cpopg`` e ``cposg``)."""
 
-    ``id_cnj`` identifica qual processo gerou a linha — essencial quando o
-    metodo recebe varios CNJs. É ``None`` na linha ``entrada_invalida`` da
-    célula vazia.
-    """
-
-    id_cnj: str | None
+    id_cnj: str | None  # None na linha entrada_invalida da célula vazia
 
     model_config = ConfigDict(extra="allow")

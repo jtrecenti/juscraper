@@ -25,9 +25,7 @@ O body Elasticsearch e construido por
 ``juscraper.aggregators.datajud.download.build_listar_processos_payload`` —
 a mesma funcao que ``client.py:_listar_processos_por_alias`` chama em
 producao. ``build_payload`` aqui so monta o schema de entrada a partir
-dos filtros; capture e contrato compartilham a mesma fonte de verdade
-(``docs/_dev/novo-raspador.md``, item 13, "Payload
-builders públicos").
+dos filtros; capture e contrato compartilham a mesma fonte de verdade.
 """
 from __future__ import annotations
 

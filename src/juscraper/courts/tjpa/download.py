@@ -7,7 +7,7 @@ import requests
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json, ler_data_iso
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import Retomada, paginas_declaradas_json
 
 from .parse import RESPOSTA as _RESPOSTA
@@ -181,6 +181,8 @@ def cjsg_download_manager(
         inp.paginas_normalizadas,
         inp.data_julgamento_inicio,
         inp.data_julgamento_fim,
-        auto_chunk=inp.auto_chunk,
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            retomada=retomada,
+        ),
     )

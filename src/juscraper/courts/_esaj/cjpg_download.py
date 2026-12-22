@@ -9,7 +9,6 @@ import logging
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
-from urllib.parse import urlparse
 
 import requests
 
@@ -21,7 +20,8 @@ from ...core.html import HtmlElement, parse_html
 from ...core.http import CompressaoNaoSuportadaError
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import Contagem, Paginas, baixar_paginas_pedidas, paginas_no_intervalo
+from ...utils.pagination import Contagem, baixar_paginas_pedidas, paginas_no_intervalo
+from ...utils.pagination.laco import OpcoesDoLaco
 from .cjpg_parse import AVISO_VAZIO_CJPG, cjpg_chaves, cjpg_ler_paginas, cjpg_n_itens, cjpg_n_pags, cjpg_n_results
 from .cjpg_passadas import (
     ITENS_DO_CJPG,
@@ -35,10 +35,12 @@ from .pessoas import MAGISTRADOS_CJPG
 from .prazos import TENTATIVAS as _TENTATIVAS
 from .prazos import TIMEOUT as _TIMEOUT
 from .prazos import falha_de_transporte_passageira
-from .schemas import MAX_PASSADAS, PAUSA_ANTES_DE_CONFIRMAR_ZERO, PAUSA_DO_ZERO, TENTATIVAS_NO_ZERO, ZERO_DEMORADO
+from .schemas import PAUSA_ANTES_DE_CONFIRMAR_ZERO, PAUSA_DO_ZERO, ZERO_DEMORADO
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
+    from .cjpg import EsajCjpgScraper
+    from .schemas import InputCJPGEsaj
 
 __all__ = ["cjpg_download", "fetch_cjpg_first_page"]
 
@@ -76,11 +78,6 @@ def _extract_page_count(
             # Mantém o tipo: quem captura ``PaginaInesperadaError`` em volta do ``cjpg`` a recebe.
             raise PaginaInesperadaError(mensagem, tribunal=error.tribunal, etapa=error.etapa) from error
         raise ValueError(mensagem) from error
-
-
-def _sigla(u_base: str, tribunal: str | None) -> str:
-    """``tribunal`` ou, nas chamadas diretas do helper, a sigla tirada do host de ``u_base``."""
-    return tribunal or (urlparse(u_base).hostname or "").removesuffix(".jus.br").rsplit(".", 1)[-1].upper()
 
 
 def _pedir_pagina(
@@ -127,24 +124,12 @@ def _pedir_pagina(
     ) from ultimo_erro
 
 
-def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formulário
-    *,
-    pesquisa: str,
-    session: requests.Session,
-    u_base: str,
-    classe: str | None = None,
-    assunto: str | None = None,
-    vara: str | None = None,
-    id_processo: str | None = None,
-    data_inicio: str | None = None,
-    data_fim: str | None = None,
-    tentativas_no_zero: int = TENTATIVAS_NO_ZERO,
-    relator: str | None = None,
-) -> requests.Response:
+def fetch_cjpg_first_page(scraper: EsajCjpgScraper, inp: InputCJPGEsaj) -> requests.Response:
     """Faz a consulta inicial do CJPG e devolve a :class:`requests.Response` crua.
 
     Serve a :func:`cjpg_download`, que grava a resposta e segue pelas páginas,
-    e ao ``count_only=True``, que tira o total do texto dela.
+    e ao ``count_only=True``, que tira o total do texto dela. A busca é a de
+    ``inp``, pela sessão e pela raiz do eSAJ de ``scraper``.
 
     A busca que volta com o aviso de nenhum resultado é feita de novo,
     depois de :data:`PAUSA_ANTES_DE_CONFIRMAR_ZERO` segundos, e vale a
@@ -159,10 +144,8 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
     se a última resposta ainda é um zero demorado (:data:`ZERO_DEMORADO`),
     um ``UserWarning`` diz que o zero pode ser falso.
     """
-    query = _query_da_busca(
-        pesquisa=pesquisa, classe=classe, assunto=assunto, vara=vara, id_processo=id_processo,
-        data_inicio=data_inicio, data_fim=data_fim, relator=relator,
-    )
+    session, u_base, tentativas_no_zero = scraper.session, scraper.BASE_URL, inp.tentativas_no_zero
+    query = _query_da_busca(inp)
     intervalo = IntervaloEntrePedidos()
     with intervalo.pedido(0):
         resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
@@ -178,7 +161,7 @@ def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formul
             break  # a nova consulta falhou: vale o zero que já chegou
         resposta, consultas = nova, consultas + 1
     if _sem_resultados(resposta) and _segundos(resposta) >= ZERO_DEMORADO:
-        _avisar_zero_demorado(consultas, _segundos(resposta), data_inicio, data_fim)
+        _avisar_zero_demorado(consultas, _segundos(resposta), inp.data_julgamento_inicio, inp.data_julgamento_fim)
     return resposta
 
 
@@ -233,60 +216,39 @@ def _avisar_zero_demorado(consultas: int, ultima: float, data_inicio: str | None
     )
 
 
-def _query_da_busca(  # noqa: PLR0913 - um parâmetro por filtro do formulário
-    *,
-    pesquisa: str,
-    classe: str | None,
-    assunto: str | None,
-    vara: str | None,
-    id_processo: str | None,
-    data_inicio: str | None,
-    data_fim: str | None,
-    relator: str | None,
-) -> dict[str, str | None]:
+def _query_da_busca(inp: InputCJPGEsaj) -> dict[str, str | None]:
     """Os parâmetros do ``cjpg/pesquisar.do``, os da página 1 e os da nova consulta das passadas."""
-    id_processo_str = clean_cnj(id_processo) if id_processo is not None else ''
+    id_processo_str = clean_cnj(inp.id_processo) if inp.id_processo is not None else ''
     return {
         'conversationId': '',
-        'dadosConsulta.pesquisaLivre': pesquisa,
+        'dadosConsulta.pesquisaLivre': inp.pesquisa,
         'tipoNumero': 'UNIFICADO',
         'numeroDigitoAnoUnificado': id_processo_str[:15],
         'foroNumeroUnificado': id_processo_str[-4:],
         'dadosConsulta.nuProcesso': id_processo_str,
-        'classeTreeSelection.values': classe,
-        'assuntoTreeSelection.values': assunto,
-        'dadosConsulta.dtInicio': data_inicio,
-        'dadosConsulta.dtFim': data_fim,
-        'varasTreeSelection.values': vara,
-        **MAGISTRADOS_CJPG.campos_indexados(relator),
+        'classeTreeSelection.values': inp.classe,
+        'assuntoTreeSelection.values': inp.assunto,
+        'dadosConsulta.dtInicio': inp.data_julgamento_inicio,
+        'dadosConsulta.dtFim': inp.data_julgamento_fim,
+        'varasTreeSelection.values': inp.vara,
+        **MAGISTRADOS_CJPG.campos_indexados(inp.relator),
         'dadosConsulta.ordenacao': 'DESC',
     }
 
 
-def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
-    pesquisa: str,
-    session: requests.Session,
-    u_base: str,
-    download_path: str,
-    sleep_time: float = 0.5,
-    classe: str | None = None,
-    assunto: str | None = None,
-    vara: str | None = None,
-    id_processo: str | None = None,
-    data_inicio: str | None = None,
-    data_fim: str | None = None,
-    paginas: Paginas | None = None,
-    tribunal: str | None = None,
+def cjpg_download(
+    scraper: EsajCjpgScraper,
+    inp: InputCJPGEsaj,
+    diretorio: str | Path | None = None,
     retomada: Retomada | None = None,
-    max_passadas: int = MAX_PASSADAS,
-    tentativas_no_zero: int = TENTATIVAS_NO_ZERO,
-    relator: str | None = None,
 ) -> str:
     """Baixa as páginas da busca de primeiro grau do eSAJ (TJSP, TJMS).
 
-    Recebe a entrada já validada por
+    Recebe a entrada ``inp`` já validada por
     :meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg_download`, com
-    ``classe``/``assunto``/``vara`` já em CSV (:data:`IdFiltro`).
+    ``classe``/``assunto``/``vara`` já em CSV (:data:`IdFiltro`), e baixa pela
+    sessão, pela raiz, pela sigla e pela pausa de ``scraper``, na pasta
+    ``diretorio`` ou, sem ela, em :attr:`~juscraper.core.base.BaseScraper.download_path`.
 
     Cada página a partir da 2 tem até cinco pedidos. A que vem sem sentenças
     ou fora da busca (a sessão perdeu a busca) é pedida de novo depois de uma
@@ -315,23 +277,14 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         ValueError: Quando a primeira página não traz o número de páginas; a
             resposta fica gravada para o diagnóstico.
     """
-    r0 = fetch_cjpg_first_page(
-        pesquisa=pesquisa,
-        session=session,
-        u_base=u_base,
-        classe=classe,
-        assunto=assunto,
-        vara=vara,
-        id_processo=id_processo,
-        data_inicio=data_inicio,
-        data_fim=data_fim,
-        tentativas_no_zero=tentativas_no_zero,
-        relator=relator,
-    )
+    session, u_base, sleep_time = scraper.session, scraper.BASE_URL, scraper.sleep_time
+    download_path = str(diretorio or scraper.download_path)
+    paginas = inp.paginas_normalizadas
+    r0 = fetch_cjpg_first_page(scraper, inp)
     # Um intervalo para os pedidos da busca depois da página 1: as demais páginas e as tentativas de cada uma.
     intervalo = IntervaloEntrePedidos()
     intervalo.marcar_pedido()  # a página 1, que acabou de chegar
-    sigla = _sigla(u_base, tribunal)
+    sigla = scraper.tribunal_name
     # Uma leitura só da página 1, para a contagem e a conferência. As linhas e
     # as chaves saem antes da contagem, que pode tirar as linhas da árvore.
     primeira = parse_html(r0.content)
@@ -353,14 +306,16 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
             paginas,
             lambda page: pedir_refazendo_a_busca(page, pedir, abrir_busca),
             Contagem(n_pags=n_pags, n_resultados=n_resultados),
-            tribunal=sigla,
-            ler_parcial=cjpg_ler_paginas,
-            sleep_time=sleep_time,
-            pagina_1=r0.text,
-            itens_da_pagina=ITENS_DO_CJPG,
-            itens="sentenças",
-            retomada=retomada,
-            intervalo=intervalo,
+            OpcoesDoLaco(
+                tribunal=sigla,
+                ler_parcial=cjpg_ler_paginas,
+                sleep_time=sleep_time,
+                pagina_1=r0.text,
+                itens_da_pagina=ITENS_DO_CJPG,
+                itens="sentenças",
+                retomada=retomada,
+                intervalo=intervalo,
+            ),
         )
         return str(retomada.pasta)
 
@@ -368,7 +323,7 @@ def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
         if n_pags == 0:
             gravar_pagina(path, 1, r0.text)
             return str(path)
-        passadas = PassadasDoCjpg(path, sigla, n_resultados, abrir_busca, pedir, max_passadas=max_passadas)
+        passadas = PassadasDoCjpg(path, sigla, n_resultados, abrir_busca, pedir, max_passadas=inp.max_passadas)
         passadas.primeira_passada(r0.text, lidos_1, n_pags, paginas_no_intervalo(paginas, n_pags, tribunal=sigla))
         # Sem ``paginas``, a busca inteira: as decisões distintas contra o total anunciado (#1089).
         if paginas is None and n_pags > 1:

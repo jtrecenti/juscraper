@@ -20,7 +20,7 @@ from juscraper.courts.tjmt.download import (
 )
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
 from tests._helpers import urls_enviadas
-from tests.tjmt.test_cjsg_contract import API_URL
+from tests.tjmt._cjsg_contract import API_URL
 
 
 def _inp(pesquisa: str, **campos: Any) -> InputCJSGTJMT:
@@ -156,8 +156,8 @@ def test_exact_multiple_of_page_size_does_not_fetch_extra_page(mocker):
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
-        ({"tamanho_pagina": 0}, "greater than or equal to 1"),
-        ({"tamanho_pagina": -1}, "greater than or equal to 1"),
+        ({"tamanho_pagina": 0}, "greater than 0"),
+        ({"tamanho_pagina": -1}, "greater than 0"),
         ({"tamanho_pagina": 1.5}, "valid integer"),
         ({"tipo_consulta": "Outro"}, "'Acordao' or 'DecisaoMonocratica'"),
     ],
@@ -309,7 +309,7 @@ def test_401_depois_da_pagina_1_vira_coleta_parcial(mocker):
     """O TJMT não pede com credencial de quem usa, e o 401 dele é um status como os outros.
 
     Com a página 1 baixada, vira ``ColetaParcialError`` com ela, como as
-    demais falhas HTTP da página (``docs/_dev/falhas.md`` > **Matriz de falhas**).
+    demais falhas HTTP da página.
     """
     mocker.patch("time.sleep")
     responses.add(responses.GET, API_URL, json=_paginas(1, acordaos=30)[0])

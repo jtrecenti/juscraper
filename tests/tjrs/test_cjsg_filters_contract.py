@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from juscraper.courts.tjrs.schemas import InputCJSGTJRS
-from tests.tjrs.test_cjsg_contract import _add_page
+from tests.tjrs._cjsg_contract import _add_page
 
 
 @responses.activate

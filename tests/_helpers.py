@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any, Literal, NamedTuple, TypeVar, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
+import jwt
 import lxml.html
 import pandas as pd
 import pytest
@@ -115,6 +116,7 @@ def classes_publicadas() -> dict[type, bool]:
 
 _T = TypeVar("_T")
 _Erro = TypeVar("_Erro", bound=BaseException)
+_Texto = TypeVar("_Texto", str, bytes)
 
 
 def subclasses(classe: type[_T]) -> list[type[_T]]:
@@ -133,6 +135,20 @@ def classe_da_sigla(sigla: str) -> type:
     modulo, nome = _SCRAPERS[sigla].split(":")
     classe: type = getattr(import_module(modulo), nome)
     return classe
+
+
+def caminho_do_sample(tribunal: str, relative_path: str) -> Path:
+    """Caminho de ``tests/<tribunal>/samples/<relative_path>``, sem conferir se existe."""
+    return _SAMPLES_ROOT / tribunal / "samples" / relative_path
+
+
+def ler_html(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> str:
+    r"""O sample decodificado dos bytes, sem a troca de ``\r\n`` por ``\n`` que :func:`load_sample` faz.
+
+    Para o teste que precisa do sample como o portal o serviu (``\r\n``) ou em
+    outra codificação, como o ``latin-1`` do eSAJ.
+    """
+    return load_sample_bytes(tribunal, relative_path).decode(encoding)
 
 
 def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> str:
@@ -157,7 +173,7 @@ def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -
     FileNotFoundError
         If the sample file does not exist.
     """
-    path = _SAMPLES_ROOT / tribunal / "samples" / relative_path
+    path = caminho_do_sample(tribunal, relative_path)
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_text(encoding=encoding)
@@ -189,10 +205,49 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     Use when the parser needs to handle encoding itself (eSAJ HTML
     is served as latin-1, for example).
     """
-    path = _SAMPLES_ROOT / tribunal / "samples" / relative_path
+    path = caminho_do_sample(tribunal, relative_path)
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_bytes()
+
+
+def trocar(texto: _Texto, antes: _Texto, depois: _Texto, *, vezes: int = 1) -> _Texto:
+    """``texto`` com ``antes`` trocado por ``depois``, conferindo que ``antes`` aparece exatamente ``vezes`` vezes.
+
+    A troca num sample real exercita uma variação que o sample não traz. Se o
+    trecho sumir do sample (numa regravação), um ``replace`` puro devolveria o
+    sample intacto, e o teste passaria sem exercitar a variação.
+    """
+    achadas = texto.count(antes)
+    assert achadas == vezes, f"{antes!r} aparece {achadas} vez(es) no texto; esperado: {vezes}"
+    return texto.replace(antes, depois)
+
+
+def trocar_todas(texto: _Texto, antes: _Texto, depois: _Texto) -> _Texto:
+    """Como :func:`trocar`, para o trecho que se repete na página: de uma ocorrência em diante, todas trocadas."""
+    assert antes in texto, f"{antes!r} não aparece no texto"
+    return texto.replace(antes, depois)
+
+
+def trocar_a_primeira(texto: _Texto, antes: _Texto, depois: _Texto) -> _Texto:
+    """Como :func:`trocar_todas`, mas só a primeira ocorrência: para o item da lista que o teste muda uma vez."""
+    assert antes in texto, f"{antes!r} não aparece no texto"
+    return texto.replace(antes, depois, 1)
+
+
+# Chave HMAC de 32+ bytes: abaixo disso o PyJWT emite InsecureKeyLengthWarning,
+# que o ``filterwarnings = ["error"]`` transforma em falha. O ``auth()`` do
+# JusBR e do PDPJ não confere a assinatura (``core/auth.py::validar_jwt``).
+_CHAVE_JWT = "0123456789abcdef0123456789abcdef-test"
+
+
+def jwt_de_teste(**claims: Any) -> str:
+    """JWT HS256 com uma chave de teste: ``sub="tester"`` e ``exp`` em 2286, que ``claims`` trocam.
+
+    ``exp=None`` (ou qualquer claim ``None``) tira o claim do token.
+    """
+    todos = {"sub": "tester", "exp": 9999999999, **claims}
+    return jwt.encode({chave: valor for chave, valor in todos.items() if valor is not None}, _CHAVE_JWT, "HS256")
 
 
 # Campos de id dos itens nos portais JSON (``_id`` do Elasticsearch, ``uuid`` do
@@ -818,8 +873,9 @@ def servidor_local(
 ) -> Iterator[ServidorLocal]:
     """Servidor em ``127.0.0.1`` que atende cada conexão, na ordem, com um item de ``atendimentos``.
 
-    É o servidor de socket local da suíte (regra em docs/_dev/testes.md >
-    **Estrutura e samples**). Cada conexão aceita tem o primeiro pedido
+    É o servidor de socket local da suíte (``socket.create_server`` ou laço de
+    ``.accept()`` fora dele reprova em ``tests/test_servidor_local.py``; com ``tls=``
+    fala HTTPS). Cada conexão aceita tem o primeiro pedido
     lido (e guardado em ``pedidos``) antes do atendimento, que responde e pode
     ler mais pedidos da mesma conexão keep-alive com ``conexao.receber()``; a
     conexão se fecha quando o atendimento volta. O ``accept`` e cada leitura

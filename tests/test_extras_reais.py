@@ -12,7 +12,6 @@ conferida contra a assinatura de
 
 Sem o extra, o teste pula; com ``JUSCRAPER_EXIGE_EXTRAS=1``, como na perna
 ``pytest (py3.11, pisos das dependências)`` do ``tests.yml``, a falta reprova.
-Ver ``docs/_dev/ci.md`` > **Pisos das dependências**.
 """
 from __future__ import annotations
 
@@ -40,17 +39,8 @@ from h2.errors import ErrorCodes
 from juscraper.core.captcha import decifrar_captcha
 from juscraper.core.http import HTTPScraper, conexao_fechada_pelo_servidor
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
+from tests._extras_reais import EXIGE_EXTRAS, MODULO_DO_EXTRA
 from tests._helpers import ConexaoLocal, cortar_o_corpo, responder_ok, servidor_local
-
-EXIGE_EXTRAS = "JUSCRAPER_EXIGE_EXTRAS"
-
-#: Módulo que cada extra de usuário traz; ``tests/ci_workflows/`` confere que
-#: a lista é a dos extras do ``pyproject.toml``, fora as ferramentas.
-MODULO_DO_EXTRA = {
-    "tls": "curl_cffi.requests",
-    "navegador": "playwright.sync_api",
-    "captcha": "txtcaptcha",
-}
 
 
 def _extra(nome: str) -> ModuleType:
@@ -353,7 +343,7 @@ def test_tls_navegador_em_http2_o_curl_repete_sozinho_o_pedido_que_o_servidor_na
     "fechar", [_fechar_o_tls, _rst_stream(ErrorCodes.INTERNAL_ERROR)], ids=["close-notify", "rst-stream-internal"]
 )
 def test_tls_navegador_em_http2_fechamento_sem_codigo_proprio_fica_sem_repeticao(fechar, sessao_tls_h2):
-    # Limite conhecido (docs/_dev/tls-navegador.md): o 16 e o 92 antes dos cabeçalhos
+    # Limite conhecido: o 16 e o 92 antes dos cabeçalhos
     # também cobrem outros erros de HTTP/2, e só a mensagem os separaria.
     with servidor_local(_h2(fechar), tls=_contexto_tls()) as servidor, pytest.raises(requests.RequestException) as info:
         sessao_tls_h2.get(servidor.url, timeout=(5, 5))

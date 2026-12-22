@@ -5,9 +5,7 @@ A referência só publica as classes listadas em ``quartodoc.sections`` de
 seção, como as seções de raspadores declaram, ou na entrada), só os métodos
 definidos na própria classe. O ``quartodoc build`` passa nos dois casos: a
 página do TJAC saía só com a docstring da classe, sem o ``cjsg`` herdado de
-``_esaj/``, e TRF1, STF e Comunica CNJ não tinham página. A regra está no
-``docs/_dev/novo-raspador.md``, item 16 de "Raspador novo".
-
+``_esaj/``, e TRF1, STF e Comunica CNJ não tinham página.
 O mesmo vale para os exemplos: todo raspador registrado tem um notebook em
 ``docs/notebooks/<sigla>.ipynb``, listado na seção "Exemplos" da barra lateral
 (em "Tribunais" ou "Agregadores", conforme o pacote), ou uma página própria
@@ -27,10 +25,10 @@ import pytest
 from bs4 import BeautifulSoup
 
 from juscraper import _SCRAPERS
+from tests._docs_papeis_sphinx import EXIGE_QUARTO
 from tests._helpers import classe_da_sigla, classes_publicadas, config_quarto
 from tests._tooling import carregar_script
-from tests.schemas.test_docstring_parity import filtros
-from tests.test_docs_papeis_sphinx import EXIGE_QUARTO
+from tests.schemas._filtros_docs import filtros
 
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"

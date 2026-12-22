@@ -10,6 +10,7 @@ from hypothesis import strategies as st
 
 from juscraper.core.parse_utils import ler_data_br
 from juscraper.utils.params import (
+    OpcoesDoIntervalo,
     coerce_brazilian_date,
     fill_open_ended_dates,
     ler_data_usuario,
@@ -112,10 +113,10 @@ def test_janela_de_um_ano_de_calendario(inicio: date, dias: int) -> None:
     """
     fim = date.fromordinal(inicio.toordinal() + dias)
     if fim < _aniversario(inicio):
-        validate_intervalo_datas(_br(inicio), _br(fim), max_anos=1)
+        validate_intervalo_datas(_br(inicio), _br(fim), OpcoesDoIntervalo(max_anos=1))
     else:
         with pytest.raises(ValueError, match="aniversário"):
-            validate_intervalo_datas(_br(inicio), _br(fim), max_anos=1)
+            validate_intervalo_datas(_br(inicio), _br(fim), OpcoesDoIntervalo(max_anos=1))
 
 
 @given(_DATAS, st.integers(min_value=1, max_value=400))
@@ -123,7 +124,7 @@ def test_inicio_depois_do_fim_levanta_antes_da_requisicao(fim: date, dias: int) 
     """Início depois do fim levanta no cliente, em vez de virar erro de seletor depois da requisição (b027dbe1)."""
     inicio = date.fromordinal(fim.toordinal() + dias)
     with pytest.raises(ValueError, match="posterior"):
-        validate_intervalo_datas(_br(inicio), _br(fim), max_dias=None)
+        validate_intervalo_datas(_br(inicio), _br(fim), OpcoesDoIntervalo(max_dias=None))
 
 
 @given(st.one_of(st.none(), _DATAS.map(_br)), st.one_of(st.none(), _DATAS.map(_br)))

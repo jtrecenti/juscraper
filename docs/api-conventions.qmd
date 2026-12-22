@@ -180,7 +180,7 @@ e os números de processo a consultar, com regra própria:
   número inválido levanta `ValidationError`, solto ou na lista, e, sem
   `tribunal`, também o número cujo tribunal não tem índice no DataJud.
 
-### Filtros pelo nome da opção
+### Filtros pelo nome da opção {#filtros-pelo-nome-da-opcao}
 
 O filtro que recebe o nome de uma opção do formulário do portal ou de um
 catálogo (o relator do TJMG e do TJRR, os `relatores` do TJBA, a classe do
@@ -201,6 +201,12 @@ segue uma regra só:
   `ValidationError`, quando o catálogo é fixo) antes da busca, com os nomes
   mais parecidos; o nome que casa com mais de uma opção diferente levanta
   com elas.
+- A lista de opções que o portal publica à parte (os relatores do TJBA, as
+  listas do formulário do TJPE) é lida na primeira busca que a usa e fica
+  guardada no raspador, sem validade: as buscas seguintes da mesma instância
+  não a pedem de novo. Para a lista nova, crie outro raspador
+  (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
+  ler lista nenhuma.
 
 Onde o portal filtra um intervalo de datas só e um seletor diz a que data
 ele vale (TJRR, TRF3), `data_julgamento_*` e `data_publicacao_*` juntos
@@ -223,7 +229,7 @@ The old date aliases `data_inicio` / `data_fim`, `data_julgamento_de` / `data_ju
 
 #### Accepted input formats
 
-Endpoints using the shared date-coercion pipeline accept the following formats for supported date filters. See `docs/_dev/schemas.md` > **Pipeline canônico (wiring)** for the implementation:
+Endpoints using the shared date-coercion pipeline accept the following formats for supported date filters:
 
 - `"DD/MM/AAAA"` — Brazilian short form (e.g. `"01/03/2024"`)
 - `"DD-MM-AAAA"` — Brazilian with dashes (e.g. `"01-03-2024"`)
@@ -1309,7 +1315,10 @@ df[["processo", "data_julgamento", "caminho_acordao", "motivo_falha"]]
   made. In `baixar_acordaos_por_processo` these become the `motivo_falha` values
   `nao_encontrado`, `sem_acordao`, `nao_pdf`, `resposta_inesperada` and
   `entrada_invalida`; a PDF that could not be written to disk becomes
-  `erro_de_gravacao`. All exceptions are imported from
+  `erro_de_gravacao`. In TJSP, a row that came from eproc (`fonte="eproc"`,
+  from `cjsg` with `fonte="eproc"` or `"ambos"`) becomes `entrada_invalida`
+  with no request: its acórdão is not in eSAJ. The check reads the `fonte`
+  column, so keep it in the table. All exceptions are imported from
   `juscraper.courts._esaj.acordao`.
 - **Password-protected documents.** Documents that ask for the process
   password are skipped. If the acórdão of the requested date is one of
@@ -1419,7 +1428,7 @@ The `juscraper.utils.params` module provides normalization functions used intern
 - `ler_data_usuario(value)` — reads a user-supplied date (the same values `coerce_brazilian_date` accepts) as a `date`, or `None` for anything else
 - `apply_input_pipeline_search(schema_cls, method_name, *, ...)` — runs the canonical input pipeline (date coercion → interval validation → pydantic schema) for `cjsg`/`cjpg` endpoints
 - `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)` — splits a date range into non-overlapping windows for auto-chunking; `max_anos` switches to calendar-year windows
-- `run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)` — drives a search across windows, concatenates and deduplicates
+- `run_chunked_search` (`run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)`) — drives a search across windows, concatenates and deduplicates
 
 `warn_unsupported` was removed in 0.7.0: an unsupported parameter raises `TypeError` via the schema's `extra="forbid"`.
 
@@ -1597,6 +1606,23 @@ Each entry gives the measurement date; the portals change without notice.
   decision text, and look for the ementa inside it if the analysis needs
   only that part. The date filters are on publication
   (`data_publicacao_*`).
+- **The same decision twice, and another one missing.** The portal breaks
+  ties between decisions published on the same day differently on each
+  request, and accepts no ordering other than `dataPublicacao` and
+  `relevancia`. Paging can then repeat a decision on two pages and skip
+  another, with the row count still matching the total. Measured on
+  16/12/2026: three collections of "dano moral" published on 14/03/2024 (520
+  decisions, 10 per page) lost 8, 13 and 6 decisions; `relevancia` lost 1 in
+  two of three. A full collection (`paginas=None`) drops the repeated rows
+  (`hash`, `processo`, `data_publicacao` and `orgao_julgador_id` identify a
+  decision) and requests the pages of each window again, up to four extra
+  passes, until the distinct decisions add up to the window's total; two
+  passes in a row with nothing new stop it, and a `UserWarning` says how many
+  decisions the portal never served (on 14/03/2024 it reports 1,020 and
+  serves 1,016). With an explicit `paginas=`, the rows stay as served and a
+  `DecisoesRepetidasWarning` (a `UserWarning` subclass in
+  `juscraper.courts.tjba.exceptions`) gives the number of repeated rows.
+  More in `docs/condutas-dos-sistemas.qmd`.
 
 ### TJPR `cjsg`
 

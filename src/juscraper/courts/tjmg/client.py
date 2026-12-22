@@ -16,6 +16,7 @@ from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tab
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import raise_on_extra_kwargs
 
+from ...utils.pagination.retomada import OpcoesDaPasta
 from .cposg_download import PERFIL_CPOSG, avisar_falhas_do_lote, baixar_numeros, falhas_da_tabela
 from .cposg_download import cposg_download as _cposg_download
 from .cposg_parse import cposg_parse as _cposg_parse
@@ -122,10 +123,10 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
                 vale para cada lista.
             **kwargs: [Filtros](../filtros.qmd#InputCJSGTJMG) de :class:`InputCJSGTJMG`.
 
-        Em ``orgao_julgador``, ``relator``, ``classe`` e ``assunto``, o nome casa
-        sem diferença de acento, caixa e espaços; fora do formulário, ou último
-        nível de assunto ambíguo, levanta ``ValueError`` com os nomes mais
-        parecidos, antes do captcha.
+        ``orgao_julgador``, ``relator``, ``classe`` e ``assunto`` seguem a regra
+        dos [filtros pelo nome da opção](../api-conventions.qmd#filtros-pelo-nome-da-opcao),
+        conferida antes do captcha; o último nível de assunto que se repete na
+        árvore também levanta ``ValueError``.
 
         O portal recusa a busca com mais de 5.000 resultados ("muitos
         resultados"), salvo a categorizada. Com ``paginas=None`` e
@@ -156,7 +157,9 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
                 repetida.
 
         Returns:
-            Uma linha por acórdão. O portal não traz o órgão julgador nem o assunto.
+            Uma linha por acórdão. O portal não traz o órgão julgador nem o assunto;
+                ``processo_interno``, ``proc_ano`` e ``proc_numero`` são números do
+                sistema interno do TJMG.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -197,7 +200,11 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
                 tabela_do_item=lambda item: _cposg_parse([item]),
             )
 
-        pasta = str(baixar_com_retomada(inp, tribunal="TJMG", metodo="cposg", unidade="item", baixar=baixar))
+        pasta = str(
+            baixar_com_retomada(
+                inp, tribunal="TJMG", metodo="cposg", opcoes=OpcoesDaPasta(unidade="item"), baixar=baixar
+            )
+        )
         avisar_falhas_do_lote(falhas_da_tabela(self.cposg_parse(pasta)), sem_consulta, f"TJMGScraper.{metodo}")
         return pasta
 
@@ -246,12 +253,14 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
                 não está instalado.
 
         Returns:
-            Uma linha por recurso; ``partes`` é uma lista de dicts com
-                ``advogados``. O número sem recurso sai numa linha só com
-                ``id_cnj`` e ``motivo_falha``
+            Uma linha por recurso; ``partes`` é uma lista de dicts com ``tipo``,
+                ``nome``, ``baixa`` e ``advogados``, e cada advogado, um dict com
+                ``oab`` (``None`` quando ausente) e ``nome``. O número sem recurso
+                sai numa linha só com ``id_cnj`` e ``motivo_falha``
                 (:data:`~juscraper.core.failures.MOTIVOS_FALHA`). Recurso com
                 ``partes=None`` e ``motivo_falha`` teve a página de partes
-                falhando; sem motivo, está em segredo de justiça.
+                falhando; sem motivo, está em segredo de justiça
+                (``segredo_justica=True``).
 
         Avisos:
             ``UserWarning``: Consulta que falhou, número que o portal não tem ou

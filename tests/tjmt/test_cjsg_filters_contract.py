@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests.tjmt.test_cjsg_contract import _add_page
+from tests.tjmt._cjsg_contract import _add_page
 
 
 @responses.activate(registry=OrderedRegistry)

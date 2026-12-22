@@ -15,12 +15,12 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.parse_utils import ler_data_br, ler_data_iso
 from tests._helpers import CasoAutoChunk
-from tests.tjba.test_cjsg_auto_chunk_contract import AUTO_CHUNK as TJBA
-from tests.tjmg.test_cjsg_auto_chunk_contract import AUTO_CHUNK as TJMG
-from tests.tjmt.test_cjsg_auto_chunk_contract import AUTO_CHUNK as TJMT
-from tests.tjpa.test_cjsg_auto_chunk_contract import AUTO_CHUNK as TJPA
-from tests.tjpb.test_cjsg_auto_chunk_contract import AUTO_CHUNK as TJPB
-from tests.tjro.test_cjsg_auto_chunk_contract import AUTO_CHUNK as TJRO
+from tests.tjba._cjsg_auto_chunk_contract import AUTO_CHUNK as TJBA
+from tests.tjmg._cjsg_auto_chunk_contract import AUTO_CHUNK as TJMG
+from tests.tjmt._cjsg_auto_chunk_contract import AUTO_CHUNK as TJMT
+from tests.tjpa._cjsg_auto_chunk_contract import AUTO_CHUNK as TJPA
+from tests.tjpb._cjsg_auto_chunk_contract import AUTO_CHUNK as TJPB
+from tests.tjro._cjsg_auto_chunk_contract import AUTO_CHUNK as TJRO
 
 CASOS = [TJPA, TJRO, TJBA, TJMT, TJPB, TJMG]
 

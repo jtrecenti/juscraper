@@ -4,7 +4,10 @@ Run from repo root::
 
     python -m tests.fixtures.capture.tjes              # todos os cenários
     python -m tests.fixtures.capture.tjes monocratica  # só o do core pje2g_mono
+    python -m tests.fixtures.capture.tjes turma_recursal  # só o de números curtos do core turma_recursal_legado
     python -m tests.fixtures.capture.tjes nomes        # só os de nomes com espaço nas pontas
+    python -m tests.fixtures.capture.tjes legados      # só a página 1 de cada core legado
+    python -m tests.fixtures.capture.tjes legado_numeros  # só a de números juntos ao CNJ no core legado
 """
 import json
 import logging
@@ -22,20 +25,23 @@ from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
 logger = logging.getLogger(__name__)
 
 
-# Os samples de nomes só leem as colunas de nome: os textos longos vão cortados.
+# Os samples gravados por aqui não leem os textos por inteiro: os textos longos
+# vão cortados, e os que o parser não lê (o RTF e o dispositivo do ``legado``)
+# ficam só com as reticências. Nos legados, o texto inteiro cita partes que o
+# extrator não acha (o dispositivo traz o nome da parte com outra grafia).
 _TRUNCAR = dict.fromkeys(
     (
+        "cont_ementa",
         "ementa",
         "ementa_html",
         "acordao",
         "acordao_html",
         "conteudo_decisao_html",
-        "conteudo_decisao_rtf",
         "conteudo_decisao_completa_html",
-        "conteudo_dispositivo_decisao_html",
-        "conteudo_dispositivo_decisao_rtf",
     ),
     300,
+) | dict.fromkeys(
+    ("conteudo_decisao_rtf", "conteudo_dispositivo_decisao_html", "conteudo_dispositivo_decisao_rtf"), 0
 )
 
 
@@ -55,11 +61,13 @@ def _capture(
 
 
 def _capture_com_textos_cortados(session: requests.Session, inp: InputCJSGTJES, filename: str) -> None:
-    """Grava a página 1 em ``cjsg/`` com os textos longos cortados (``_TRUNCAR``)."""
+    """Grava a página 1 em ``cjsg/`` com os textos longos cortados (``_TRUNCAR``), num lote só."""
     dados = json.loads(_baixar(session, inp, 1))
     for documento in dados["docs"]:
         truncar_campos(documento, _TRUNCAR)
-    dump(samples_dir_for("tjes", "cjsg") / filename, json.dumps(dados, ensure_ascii=False).encode("utf-8"))
+    # "VITÓRIA" é a comarca de origem; o "da Vitoria" do nome da parte sai trocado.
+    with lote_pseudonimizado(ignorar=("VITORIA",)):
+        dump(samples_dir_for("tjes", "cjsg") / filename, json.dumps(dados, ensure_ascii=False).encode("utf-8"))
     logger.info("[tjes] wrote cjsg/%s", filename)
 
 
@@ -78,17 +86,62 @@ def _capture_nomes_com_espaco(session: requests.Session) -> None:
     legado = InputCJSGTJES(
         pesquisa="dano moral", core="legado", orgao_julgador="TERCEIRA CÂMARA CÍVEL", tamanho_pagina=5
     )
-    # "VITÓRIA" é a comarca de origem; o "da Vitoria" do nome da parte sai trocado.
-    with lote_pseudonimizado(ignorar=("VITORIA",)):
-        _capture_com_textos_cortados(session, legado, "results_legado_orgao_com_espaco.json")
+    _capture_com_textos_cortados(session, legado, "results_legado_orgao_com_espaco.json")
     pje2g = InputCJSGTJES(pesquisa="", classe="INCIDENTE DE SUSPEIÇÃO CÍVEL", tamanho_pagina=30)
     _capture_com_textos_cortados(session, pje2g, "results_pje2g_classe_com_espaco.json")
+
+
+def _capture_turma_recursal(session: requests.Session) -> None:
+    # O portal manda ``num_processo`` sem os zeros à esquerda, e na ordem decrescente
+    # os números curtos vêm primeiro. Em 18/12/2026, a página 5 trazia números de 16 e
+    # 17 dígitos, um deles com o dígito verificador errado na fonte.
+    inp = InputCJSGTJES(pesquisa="recurso", core="turma_recursal_legado", ordenacao="num_processo desc")
+    # "Habitacional" é da COHAB (Companhia Habitacional do Espírito Santo) e de um
+    # conjunto habitacional, que o extrator toma por nome de pessoa.
+    with lote_pseudonimizado(ignorar=("Habitacional",)):
+        _capture(session, samples_dir_for("tjes", "cjsg"), inp, 5, "results_turma_recursal_numeros_curtos.json")
+
+
+def _capture_legados(session: requests.Session) -> None:
+    """A página 1 de "dano moral" nos dois cores legados, com os textos longos cortados.
+
+    Os samples gravados em 15/11/2026 trazem os textos inteiros; em 21/12/2026, o
+    texto inteiro da página do ``legado`` citava partes que o extrator não acha
+    (o nome com outra grafia no dispositivo), e a gravação era recusada.
+    """
+    for core in ("turma_recursal_legado", "legado"):
+        inp = InputCJSGTJES(pesquisa="dano moral", core=core)
+        _capture_com_textos_cortados(session, inp, f"results_{core}_page_01.json")
+
+
+# ``numero_processo_legado`` junta ao CNJ, com " | ", o número anterior a ele e,
+# em parte das decisões, outros números. Em 21/12/2026, das 326.849 decisões do
+# core, 175.684 traziam só o CNJ e 147.875 o número antigo e o CNJ; esta busca
+# pega as formas raras: dois CNJ, o CNJ seguido de outro número e o antigo, o
+# CNJ e o número do inquérito. Vai como termo, que a ``q`` leva como veio.
+_NUMEROS_JUNTOS_AO_CNJ = (
+    r"numero_processo_legado:("
+    r"???.??.??????\-?\ |\ ???????\-??.????.?.??.????\ |\ ???????\-??.????.?.??.????"
+    r" OR ???????\-??.????.?.??.????\ |\ *"
+    r" OR ???.??.??????\-?\ |\ ???????\-??.????.?.??.????\ |\ ????/??)"
+)
+
+
+def _capture_legado_numeros(session: requests.Session) -> None:
+    inp = InputCJSGTJES(pesquisa=_NUMEROS_JUNTOS_AO_CNJ, core="legado", tamanho_pagina=10)
+    _capture_com_textos_cortados(session, inp, "results_legado_numeros_juntos.json")
 
 
 def main() -> None:
     """Capture cjsg and cjpg JSON samples for TJES."""
     argumentos = sys.argv[1:]
-    cenarios = {"monocratica": _capture_monocratica, "nomes": _capture_nomes_com_espaco}
+    cenarios = {
+        "monocratica": _capture_monocratica,
+        "nomes": _capture_nomes_com_espaco,
+        "turma_recursal": _capture_turma_recursal,
+        "legados": _capture_legados,
+        "legado_numeros": _capture_legado_numeros,
+    }
     if len(argumentos) > 1 or (argumentos and argumentos[0] not in cenarios):
         sys.exit(f"uso: python -m tests.fixtures.capture.tjes [{'|'.join(cenarios)}], não {' '.join(argumentos)!r}")
     session = sessao_de_captura()
@@ -103,6 +156,9 @@ def main() -> None:
     _capture(session, cjsg_dest, InputCJSGTJES(pesquisa="juscraper_probe_zero_hits_xyzqwe"), 1, "no_results.json")
     _capture_monocratica(session)
     _capture_nomes_com_espaco(session)
+    _capture_turma_recursal(session)
+    _capture_legados(session)
+    _capture_legado_numeros(session)
 
     cjpg_dest = samples_dir_for("tjes", "cjpg")
     _capture(session, cjpg_dest, InputCJPGTJES(pesquisa="obrigacao de fazer"), 1, "results_normal_page_01.json")

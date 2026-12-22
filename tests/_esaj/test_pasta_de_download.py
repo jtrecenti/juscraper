@@ -27,7 +27,7 @@ from juscraper.courts._esaj.download import pasta_da_chamada
 from juscraper.courts.tjms.client import TJMSScraper
 from tests._esaj.cjsg import add_get, add_post
 from tests._helpers import falhar_leitura_em, load_sample_bytes
-from tests.tjms.test_cjpg_contract import _add_pesquisar, _add_trocar_de_pagina
+from tests.tjms._cjpg_contract import _add_pesquisar, _add_trocar_de_pagina
 
 ESAJ = "https://esaj.tjms.jus.br"
 
@@ -306,8 +306,11 @@ def test_cjpg_download_usa_pasta_propria_por_chamada(tmp_path, mocker):
     congelado = mocker.patch("juscraper.courts._esaj.download.datetime")
     congelado.now.return_value.astimezone.return_value.strftime.return_value = "20261201120000"
 
-    primeira = cjpg_download("x", mocker.Mock(), f"{ESAJ}/", str(tmp_path), tribunal="TJMS")
-    segunda = cjpg_download("x", mocker.Mock(), f"{ESAJ}/", str(tmp_path), tribunal="TJMS")
+    raspador = jus.scraper("tjms", download_path=str(tmp_path))
+    raspador.session = mocker.Mock()
+    inp = raspador.INPUT_CJPG(pesquisa="x")
+    primeira = cjpg_download(raspador, inp)
+    segunda = cjpg_download(raspador, inp)
 
     assert primeira != segunda
     assert Path(primeira).parent == Path(segunda).parent == tmp_path / "cjpg"

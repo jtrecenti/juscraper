@@ -270,7 +270,9 @@ class RespostaJson:
 
         baixar_paginas_pedidas(
             paginas, buscar, partial(_RESPOSTA.contagem, resultados_por_pagina=10, tribunal="TJXX"),
-            tribunal="TJXX", itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            OpcoesDoLaco(
+                tribunal="TJXX", ler_parcial=ler, sleep_time=0.5, itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            ),
         )
 
     Attributes:
@@ -395,8 +397,7 @@ def exigir_pagina_cheia(
     busca de página única não é conferida. Quem confere as páginas com
     :class:`ConferenciaDePaginas` passa a ela ``resultados_por_pagina``, e ela
     chama esta função na página 1 (o laço comum o faz pela :class:`Contagem`);
-    a chamada direta é para quem não confere a página 1 com ela (regra em
-    ``docs/_dev/contagem-e-conferencia.md`` > **Conferência de cada resposta**).
+    a chamada direta é para quem não confere a página 1 com ela.
 
     Args:
         n_pags: Total de páginas da busca.

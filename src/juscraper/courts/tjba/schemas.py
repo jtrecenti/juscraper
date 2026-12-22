@@ -17,13 +17,14 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
+from ...utils.opcoes import PELO_NOME_DA_OPCAO
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJBAScraper``.
 OrdenadoPor = Literal["dataPublicacao", "relevancia"]
 
 
 class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJBA."""
+    """Filtros de :meth:`TJBAScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
@@ -35,9 +36,8 @@ class InputCJSGTJBA(SearchBase, DataPublicacaoMixin, AutoChunkMixin, RetomadaMix
     # download leva cada nome ao da lista de relatores do portal (``download.conferir_relatores``).
     relatores: NomeOuLista = Field(
         default=None,
-        description="Nome do relator, como na coluna ``relator``. Casa com a lista de relatores do portal sem "
-        "diferença de acento, de caixa e de espaços e vai à busca como a lista o escreve; nome fora da lista "
-        "levanta ``ValueError`` com os mais parecidos, antes da busca, e o id levanta ``ValidationError``.",
+        description=f"Nome do relator, como na coluna ``relator``, {PELO_NOME_DA_OPCAO} na lista de relatores do "
+        "portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta ``ValidationError``.",
     )
     classe: Annotated[list | None, SemItemVazio] = Field(
         default=None, description="Ids de classe, como na coluna ``classe_id``."

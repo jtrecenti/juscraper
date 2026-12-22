@@ -1,18 +1,21 @@
-"""Type aliases reutilizados pelos schemas pydantic (refs #232).
+"""Tipos reutilizados pelos schemas pydantic (refs #232).
 
-Centraliza coercoes que aparecem em multiplos endpoints. Cada alias usa
-``Annotated[..., BeforeValidator(...)]`` para colar a coercao no field, em vez
-de duplicar helpers ``coerce_*`` no caller (padrao novo no projeto, alinhado a
-pydantic v2).
+Centraliza as coerções que aparecem em vários endpoints. Cada tipo usa
+``Annotated[..., _ValidadorComum(...)]`` para colar a coerção no campo, em vez
+de duplicar helpers ``coerce_*`` em quem chama (padrão novo no projeto, alinhado
+ao pydantic v2).
 
-Tipos disponiveis:
+Tipos disponíveis:
 
 - :data:`InteiroSemBool` — inteiro que rejeita ``bool`` (inclusive
-  ``numpy.bool_``) antes da coercao do pydantic, mantendo a coercao de strings
-  numericas. Base de :data:`TamanhoPagina`; use direto quando o endpoint tem
-  dominio proprio que o ``ge=1`` atropelaria na mensagem (Falcao: 5 ou 10).
-- :data:`TamanhoPagina` — :data:`InteiroSemBool` positivo. Limites proprios do
-  endpoint entram como ``Field(...)`` no campo.
+  ``numpy.bool_``) antes da coerção do pydantic, mantendo a coerção de textos
+  numéricos. Use direto quando o endpoint tem domínio próprio que o piso de
+  :data:`InteiroPositivo` atropelaria na mensagem (Falcão: 5 ou 10).
+- :data:`InteiroPositivo` — :data:`InteiroSemBool` maior que zero.
+- :data:`TamanhoPagina` — :data:`InteiroPositivo`, com o nome do campo de tamanho
+  de página. Limites próprios do endpoint entram como ``Field(...)`` no campo.
+- :data:`NoneUsaOPadrao` — ``NoneUsaOPadrao[T]``: o campo aceita ``None`` e o
+  troca pelo padrão do campo.
 - :data:`IdFiltro` — IDs internos do tribunal que aceitam ``int``, ``str`` ou
   ``list[int | str]``. Coage para ``str | None``, montando CSV quando lista;
   recusa id vazio (:func:`_coerce_id_filtro`). Use em campos cujo backend
@@ -29,30 +32,40 @@ Tipos disponiveis:
   :class:`~juscraper.utils.opcoes.Opcoes`.
 - :data:`BuscarEm` — onde procurar ``pesquisa``: ``"ementa"`` ou
   ``"inteiro_teor"`` (ver ``docs/api-conventions.qmd``). Tribunal com valor
-  proprio declara o seu ``Literal`` (STM: ``"numero"``).
-- :data:`PaginasNormalizadas` — ``paginas`` depois da normalizacao, opaca
+  próprio declara o seu ``Literal`` (STM: ``"numero"``).
+- :data:`PaginasNormalizadas` — ``paginas`` depois da normalização, opaca
   (:class:`~juscraper.utils.pagination.Paginas`); tipo de
   :attr:`PaginasMixin.paginas_normalizadas`.
 - :data:`DataConvertida` — data que o raspador converte de ``date``/``datetime``
   para o texto do backend antes do pydantic.
 
-Campo que aceita mais do que a anotacao declara o tipo de entrada em
+Campo que aceita mais do que a anotação declara o tipo de entrada em
 ``json_schema_input_type`` (no ``BeforeValidator`` do campo ou no
-``field_validator(mode="before")``): e dali que ``docs/_filtros.py`` tira o tipo
-da pagina de filtros e o teste de paridade, o das docstrings.
+``field_validator(mode="before")``): é dali que ``docs/_filtros.py`` tira o tipo
+da página de filtros e o teste de paridade, o das docstrings.
 """
 from __future__ import annotations
 
 from datetime import date
 from numbers import Integral
-from typing import Annotated, Literal
+from typing import Annotated, Literal, TypeVar
 
 import numpy as np
-from pydantic import BeforeValidator, Field, ValidationInfo, ValidatorFunctionWrapHandler, WrapValidator
+from pydantic import (
+    BeforeValidator,
+    Field,
+    GetCoreSchemaHandler,
+    GetJsonSchemaHandler,
+    ValidationInfo,
+    ValidatorFunctionWrapHandler,
+    WrapValidator,
+)
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import PydanticUseDefault, core_schema
 
 from ..core.celula import celula_vazia
 from ..utils.pagination import Paginas
-from ..utils.params import _FORMATOS_ACEITOS_TEXTO
+from ..utils.params import _FORMATOS_ACEITOS
 
 
 def _coerce_id_filtro(value: object) -> str | None:
@@ -150,12 +163,20 @@ def _reject_bool(value: object) -> object:
     return value
 
 
+class _ValidadorComum(BeforeValidator):
+    """O ``BeforeValidator`` dos tipos deste módulo, com classe própria.
+
+    Um ``BeforeValidator`` comum sumiria ao lado de outro no mesmo campo, do pydantic
+    2.9 ao 2.11 (``tests/schemas/test_tipos_embrulhados.py`` reprova no piso do pydantic).
+    """
+
+
 # O tipo base e o de saida (o validador sempre devolve ``str | None``), para
 # quem le o campo validado nao precisar de ``cast``. ``json_schema_input_type``
 # mantem no JSON schema de entrada as formas aceitas.
 IdFiltro = Annotated[
     str | None,
-    BeforeValidator(_coerce_id_filtro, json_schema_input_type=int | str | list[int | str] | None),
+    _ValidadorComum(_coerce_id_filtro, json_schema_input_type=int | str | list[int | str] | None),
 ]
 SemItemVazio = WrapValidator(_sem_item_vazio)
 """Marca de ``Annotated`` do filtro de lista que não é id: ``Annotated[list[str] | None, SemItemVazio]``.
@@ -172,17 +193,48 @@ def _nome_vira_lista(valor: object) -> object:
 
 NomeOuLista = Annotated[
     list[str] | None,
-    BeforeValidator(_nome_vira_lista, json_schema_input_type=str | list[str] | None),
+    _ValidadorComum(_nome_vira_lista, json_schema_input_type=str | list[str] | None),
     SemItemVazio,
 ]
 """Um nome ou uma lista de nomes: ``relator="Fulano"`` e ``relator=["Fulano", "Beltrano"]``.
 
 Guardado como lista; o nome em branco é filtro ausente, e o item vazio na
-lista é recusado (:data:`SemItemVazio`). Regra em ``docs/_dev/schemas.md`` >
-**Filtros pelo nome da opção**.
+lista é recusado (:data:`SemItemVazio`).
 """
-InteiroSemBool = Annotated[int, BeforeValidator(_reject_bool)]
-TamanhoPagina = Annotated[InteiroSemBool, Field(ge=1)]
+
+
+_RECUSA_BOOL = _ValidadorComum(_reject_bool)
+InteiroSemBool = Annotated[int, _RECUSA_BOOL]
+# O piso vem antes da recusa de ``bool``, colado no ``int``: depois dela, o JSON schema sairia
+# com ``"gt"``, que não é chave de JSON schema. É ``gt=0``, e não ``ge=1``, para não
+# sobrescrever o ``ge`` do campo (``ge=5`` do ComunicaCNJ), que vai para o mesmo ``int``.
+InteiroPositivo = Annotated[int, Field(gt=0), _RECUSA_BOOL]
+TamanhoPagina = InteiroPositivo
+
+
+def _none_usa_o_padrao(valor: object) -> object:
+    if valor is None:
+        raise PydanticUseDefault
+    return valor
+
+
+class _MarcaNoneUsaOPadrao:
+    """Marca de :data:`NoneUsaOPadrao`, com classe própria pelo mesmo motivo de :class:`_ValidadorComum`."""
+
+    def __get_pydantic_core_schema__(self, origem: object, handler: GetCoreSchemaHandler) -> core_schema.CoreSchema:
+        return core_schema.no_info_before_validator_function(_none_usa_o_padrao, handler(origem))
+
+    def __get_pydantic_json_schema__(
+        self, schema: core_schema.CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        tipo = handler(schema)
+        return {"anyOf": [tipo, {"type": "null"}]} if handler.mode == "validation" else tipo
+
+
+_T = TypeVar("_T")
+NoneUsaOPadrao = Annotated[_T, _MarcaNoneUsaOPadrao()]
+"""``NoneUsaOPadrao[T]``: ``T`` ou ``None``, que vira o padrão do campo; o campo precisa de ``default``.
+"""
 
 BuscarEm = Literal["ementa", "inteiro_teor"]
 
@@ -194,14 +246,11 @@ def _ja_convertida(valor: object) -> object:
     return valor
 
 
+*_ANTERIORES, _ULTIMO = (f"``{formato}``" for formato in _FORMATOS_ACEITOS)
 DataConvertida = Annotated[
     str | None,
-    BeforeValidator(_ja_convertida, json_schema_input_type=str | date | None),
-    Field(
-        description="Dia inclusive. Aceita "
-        + ", ".join(f"``{formato}``" for formato in _FORMATOS_ACEITOS_TEXTO.split(", "))
-        + ", ``date`` ou ``datetime``."
-    ),
+    _ValidadorComum(_ja_convertida, json_schema_input_type=str | date | None),
+    Field(description=f"Dia inclusive. Aceita {', '.join(_ANTERIORES)} ou {_ULTIMO}."),
 ]
 """Data já no texto do backend, que o método público aceita também como ``date``/``datetime``.
 

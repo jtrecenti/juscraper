@@ -41,9 +41,9 @@ from tests._helpers import (
     relogio_do_intervalo,
     rotas_enviadas,
 )
+from tests.tjsp._acordao_contract import CNJ
 
 BASE = "https://esaj.tjsp.jus.br/"
-CNJ = "1502870-48.2020.8.26.0161"
 APELACAO, EMBARGOS, MONOCRATICA = "RI009HVDD0000", "RI009HVDD12KW", "RI009HVDD12KX"
 CNJ_INCIDENTE = "1041967-28.2025.8.26.0100"
 APELACAO_INCIDENTE, EMBARGOS_INCIDENTE = "RI009MBRJ0000", "RI009MBRJ12KW"

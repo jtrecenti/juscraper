@@ -1,7 +1,7 @@
 """Mesma política de falhas e novas tentativas no download ``cpopg`` e ``cposg`` do TJSP.
 
-Guarda da definição de pronto em ``docs/_dev/esaj.md`` > **Download cpopg e cposg do eSAJ**: cada caso
-roda nos dois graus, e uma diferença entre eles reprova aqui.
+Guarda da política única do download de processo do eSAJ: cada caso roda nos dois graus, e uma
+diferença entre eles reprova aqui.
 """
 import json
 from collections.abc import Callable
@@ -16,7 +16,7 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from juscraper.courts._esaj.falhas_processo import ARQUIVO_FALHAS
 from tests._helpers import chamadas_para, load_sample_bytes
-from tests.tjsp.test_cposg_contract import CNJ, _registrar_busca, _registrar_movimentacoes
+from tests.tjsp._cposg_contract import CNJ, _registrar_busca, _registrar_movimentacoes
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
@@ -197,7 +197,7 @@ def test_bloqueio_por_consultas_simultaneas_recua_e_sai_limite_de_requisicoes(gr
 @pytest.mark.parametrize("erro", [AttributeError("atributo"), KeyError("chave"), TypeError("tipo")])
 @responses.activate
 def test_erro_do_raspador_vira_resposta_inesperada_e_o_lote_segue(grau, tmp_path, mocker, erro):
-    """Erro do raspador é falha da linha nos dois graus (matriz de falhas de ``docs/_dev/falhas.md``).
+    """Erro do raspador é falha da linha nos dois graus (matriz de falhas de ``core/failures.py``).
 
     Antes, o ``AttributeError``, o ``KeyError`` e o ``TypeError`` encerravam o
     lote; agora o CNJ sai ``resposta_inesperada`` no registro, sem nova busca,

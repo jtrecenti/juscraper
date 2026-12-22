@@ -5,7 +5,7 @@ from collections.abc import Mapping
 
 from juscraper.courts.tjmg.download import Parametro, _baixar, _build_params, _Consulta
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
-from tests._conferencia import CasoDeConferencia, bytes_do_sample, trocar, trocar_o_ultimo
+from tests._conferencia import CasoDeConferencia, bytes_do_sample, mutacao_que_troca, trocar_o_ultimo
 
 
 def _baixar_pagina_1(html: bytes, paginas: list[int] | None = None) -> list:
@@ -15,7 +15,7 @@ def _baixar_pagina_1(html: bytes, paginas: list[int] | None = None) -> list:
         raise AssertionError(f"a busca de página única pediu a página {pagina}")
 
     inp = InputCJSGTJMG(pesquisa="dano moral", paginas=paginas)
-    return _baixar(inp, html.decode("iso-8859-1"), _Consulta(pedir, _build_params(inp, 1, 1)), sleep_time=0)
+    return _baixar(inp, html.decode("iso-8859-1"), _Consulta(pedir, lambda: _build_params(inp, 1, 1)), sleep_time=0)
 
 
 def _contar(html: bytes) -> object:
@@ -29,20 +29,20 @@ CASOS = (
     CasoDeConferencia(
         "página 1 com acórdãos sem totalLinhas",
         bytes_do_sample("tjmg", "cjsg/results_normal_page_01.html"),
-        trocar(b"totalLinhas=", b"outroCampo="),
+        mutacao_que_troca(b"totalLinhas=", b"outroCampo="),
         _contar,
     ),
     CasoDeConferencia(
         "página 1 sem acórdãos nem o aviso de busca vazia",
         bytes_do_sample("tjmg", "cjsg/no_results.html"),
-        trocar(b'<p class="aviso">', b'<p class="outro">'),
+        mutacao_que_troca(b'<p class="aviso">', b'<p class="outro">'),
         _contar,
     ),
     # A página única com totalLinhas=1 que traz o aviso de nenhum resultado no lugar do acórdão não vira busca vazia.
     CasoDeConferencia(
         "página única com totalLinhas=1 e o aviso de nenhum resultado",
         bytes_do_sample("tjmg", "cjsg/categorizada_repetitivos.html"),
-        trocar(b'<div class="caixa_processo"', _AVISO_NO_LUGAR_DO_ACORDAO),
+        mutacao_que_troca(b'<div class="caixa_processo"', _AVISO_NO_LUGAR_DO_ACORDAO),
         _baixar_pagina_1,
     ),
     CasoDeConferencia(

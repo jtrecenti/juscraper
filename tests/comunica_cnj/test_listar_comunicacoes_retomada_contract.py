@@ -7,7 +7,7 @@ import responses
 
 import juscraper as jus
 from tests._helpers import pasta_da_retomada
-from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_janela, _add_page
+from tests.comunica_cnj._listar_comunicacoes_contract import _add_janela, _add_page
 
 pytestmark = [pytest.mark.filterwarnings("ignore::UserWarning")]
 

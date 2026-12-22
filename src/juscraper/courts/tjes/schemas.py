@@ -1,4 +1,5 @@
 """Schemas do ``cjsg`` e do ``cjpg`` do TJES, no Solr da consulta de jurisprudência."""
+
 from __future__ import annotations
 
 from datetime import date
@@ -85,6 +86,20 @@ CAMPOS_POR_CORE: dict[str, dict[str, str]] = {
 _FILTROS_DO_CJSG = ("relator", "orgao_julgador", "classe", "assunto", "jurisdicao")
 
 
+def _lista(itens: tuple[str, ...]) -> str:
+    """``a``, ``b`` e ``c``."""
+    nomes = [f"``{item}``" for item in itens] or ["nenhum"]
+    return ", ".join(nomes[:-1]) + " e " + nomes[-1] if len(nomes) > 1 else nomes[0]
+
+
+def _por_core(valores: dict[str, tuple[str, ...]]) -> str:
+    """Os valores de cada core do ``cjsg``, juntando os cores de valores iguais, para a descrição do filtro."""
+    cores_por_valores: dict[tuple[str, ...], list[str]] = {}
+    for core in get_args(CoreCJSG):
+        cores_por_valores.setdefault(valores.get(core, ()), []).append(f"``{core}``")
+    return "; ".join(f"{_lista(itens)} no {' e no '.join(cores)}" for itens, cores in cores_por_valores.items())
+
+
 class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
     """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES; a data de julgamento vale para ``dt_juntada``."""
 
@@ -108,23 +123,27 @@ class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
 
 
 class InputCJSGTJES(_InputFiltrosTJES):
-    """Filtros do ``cjsg`` do TJES."""
+    """Filtros de :meth:`TJESScraper.cjsg`."""
 
     core: CoreCJSG = Field(
         default="pje2g",
         description="``pje2g`` traz os acórdãos e ``pje2g_mono``, as decisões monocráticas; ``legado`` e "
-        "``turma_recursal_legado``, as bases antigas do Tribunal e da Turma Recursal, filtram só ``relator`` e "
-        "``orgao_julgador`` (e ``classe``, na Turma Recursal).",
+        "``turma_recursal_legado``, as bases antigas do Tribunal e da Turma Recursal. Filtros de cada core: "
+        + _por_core(
+            {core: tuple(f for f in _FILTROS_DO_CJSG if f in campos) for core, campos in CAMPOS_POR_CORE.items()}
+        )
+        + ".",
     )
     # So no 2o grau: o core ``pje1g`` do ``cjpg`` nao tem o campo, e o valor
     # vira busca no texto (17/12/2026).
-    jurisdicao: str | None = Field(default=None, description="Só nos cores ``pje2g`` e ``pje2g_mono``.")
+    jurisdicao: str | None = None
     ordenacao: OrdenacaoCJSG | None = Field(
         default=None,
-        description="Sem valor, por relevância. Por core, em ``asc`` ou ``desc``: ``dt_juntada`` e "
-        "``nr_processo`` no ``pje2g`` e no ``pje2g_mono``; ``data_julgamento``, ``data_publicacao`` e "
-        "``numero_processo_legado`` no ``legado``; ``data_julgamento`` e ``num_processo`` no "
-        "``turma_recursal_legado``.",
+        description="Sem valor, por relevância. Por core, em ``asc`` ou ``desc``: "
+        + _por_core(
+            {core: tuple(dict.fromkeys(o.split()[0] for o in opcoes)) for core, opcoes in ORDENACOES_POR_CORE.items()}
+        )
+        + ".",
     )
 
     @field_validator("core", mode="before")
@@ -162,14 +181,7 @@ class InputCJSGTJES(_InputFiltrosTJES):
 
 
 class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
-    """Colunas comuns ao ``cjsg`` e ao ``cjpg`` do TJES.
-
-    ``dt_juntada`` (juntada do documento) é distinta de ``data_julgamento``. O
-    texto sai em ``ementa`` e ``acordao`` no ``pje2g`` e em ``inteiro_teor`` no
-    ``pje1g`` e no ``pje2g_mono``.
-    As colunas de nome saem sem o espaço nas pontas que o índice guarda em
-    parte dos nomes.
-    """
+    """Colunas comuns ao ``cjsg`` e ao ``cjpg`` do TJES."""
 
     classe: str | None = None
     classe_judicial_sigla: str | None = None
@@ -186,15 +198,14 @@ class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
 
 
 class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
-    """Colunas de :meth:`TJESScraper.cjsg`.
+    """Colunas de :meth:`TJESScraper.cjsg`."""
 
-    Nos cores legados, a data vem em ``data_julgamento``, sem ``dt_juntada``, e
-    o ``legado`` traz também ``data_publicacao``.
-    """
+    # Só no core ``legado``: os números que a fonte junta ao CNJ com " | ".
+    numero_antigo: str | None = None
 
 
 class InputCJPGTJES(_InputFiltrosTJES):
-    """Filtros do ``cjpg`` do TJES."""
+    """Filtros de :meth:`TJESScraper.cjpg`."""
 
     # So no 1o grau: o core ``pje1g`` tem a comarca, e os de 2o grau, a ``jurisdicao``.
     comarca: str | None = Field(default=None, description="Com acento, como na coluna ``comarca``: ``Vitória``.")

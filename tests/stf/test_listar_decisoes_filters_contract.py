@@ -7,7 +7,15 @@ import responses
 import juscraper as jus
 from juscraper.courts.stf.download import build_payload, traduzir_operadores
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado
-from tests.stf._collection_helpers import Source, add_sample, assert_filtros_no_corpo, filtros, make_rows
+from tests.stf._collection_helpers import (
+    DATAS_NO_PAYLOAD,
+    TODOS_OS_FILTROS,
+    Source,
+    add_sample,
+    assert_filtros_no_corpo,
+    filtros,
+    make_rows,
+)
 
 PESQUISA = "juscraper_probe_zero_hits_xyzqwe"
 
@@ -24,31 +32,9 @@ def stf():
 @responses.activate
 def test_todos_os_filtros_chegam_ao_corpo(stf, mocker):
     mocker.patch("time.sleep")
-    _add_no_results(
-        pesquisa=PESQUISA,
-        pagina=1,
-        tamanho_pagina=100,
-        base="acordaos",
-        classe=["Rcl", "ARE"],
-        buscar_em="inteiro_teor",
-        data_julgamento_inicio="01012024",
-        data_julgamento_fim="31122024",
-        data_publicacao_inicio="01022024",
-        data_publicacao_fim="30112024",
-    )
+    _add_no_results(pesquisa=PESQUISA, pagina=1, tamanho_pagina=100, **{**TODOS_OS_FILTROS, **DATAS_NO_PAYLOAD})
 
-    stf.listar_decisoes(
-        PESQUISA,
-        paginas=1,
-        tamanho_pagina=100,
-        base="acordaos",
-        classe=["Rcl", "ARE"],
-        buscar_em="inteiro_teor",
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/12/2024",
-        data_publicacao_inicio="01/02/2024",
-        data_publicacao_fim="30/11/2024",
-    )
+    stf.listar_decisoes(PESQUISA, paginas=1, tamanho_pagina=100, **TODOS_OS_FILTROS)
 
     # Contagem antes e depois; a busca vazia não pede página.
     assert len(responses.calls) == 2
@@ -65,10 +51,7 @@ def test_date_e_datetime_geram_o_mesmo_corpo_que_a_string(stf, mocker):
         pesquisa=PESQUISA,
         pagina=1,
         tamanho_pagina=250,
-        data_julgamento_inicio="01012024",
-        data_julgamento_fim="31122024",
-        data_publicacao_inicio="01022024",
-        data_publicacao_fim="30112024",
+        **DATAS_NO_PAYLOAD,
     )
 
     stf.listar_decisoes(

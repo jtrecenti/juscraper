@@ -2,7 +2,7 @@
 
 O tipo publicado ``TJMTResponseError`` continua; o corpo que não é JSON, ou
 não é objeto, sai também como ``InvalidJSONResponseError``, como nos demais
-portais JSON (``docs/_dev/falhas.md`` > **Corpo JSON**).
+portais JSON.
 """
 
 import pickle
@@ -15,7 +15,7 @@ from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.failures import motivo_falha
 from juscraper.courts.tjmt.download import TJMTResponseError
 from tests._helpers import chamadas_para
-from tests.tjmt.test_cjsg_contract import API_URL
+from tests.tjmt._cjsg_contract import API_URL
 
 HTML = "<html><body>Sistema do TJMT indisponivel</body></html>"
 ENVELOPE_DE_ERRO = '{"success": false, "errorMessage": "Falha interna na consulta", "value": null}'

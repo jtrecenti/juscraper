@@ -35,6 +35,7 @@ from juscraper.courts.tjsp.eproc.busca import (
     TIPO_ACORDAO,
     URL,
     BuscaNoEproc,
+    Periodo,
     corpo_da_busca,
 )
 from juscraper.courts.tjsp.eproc.parse import PaginaDoEprocInesperadaError, ler_pagina
@@ -136,7 +137,7 @@ def test_total_que_nao_bate_com_o_titulo_levanta():
 @responses.activate
 def test_cjsg_no_colegio_recursal(tjsp):
     busca = BuscaNoEproc(ORIGEM_COLEGIO_RECURSAL, "plano de saúde", tipo_documento=TIPO_ACORDAO)
-    _responder("cjsg/eproc_colegio_recursal.html", corpo_da_busca(busca, DIA, date(2026, 12, 5)))
+    _responder("cjsg/eproc_colegio_recursal.html", corpo_da_busca(busca, Periodo(DIA, date(2026, 12, 5))))
     df = tjsp.cjsg(fonte="eproc", **COLEGIO)
     assert len(responses.calls) == 1
     assert len(df) == df["id_jurisprudencia"].nunique() == 38
@@ -147,14 +148,15 @@ def test_cjsg_no_colegio_recursal(tjsp):
 @responses.activate
 def test_cjsg_no_segundo_grau_com_monocraticas(tjsp):
     busca = BuscaNoEproc(ORIGEM_SEGUNDO_GRAU, "usucapião", tipo_documento="2")
-    _responder("cjsg/eproc_segundo_grau.html", corpo_da_busca(busca, DIA, DIA))
+    _responder("cjsg/eproc_segundo_grau.html", corpo_da_busca(busca, Periodo(DIA, DIA)))
     df = tjsp.cjsg("usucapião", fonte="eproc", tipo_decisao="monocratica", **DATAS_DO_DIA)
     assert len(df) == 34
 
 
 @responses.activate
 def test_cjpg_usa_os_nomes_do_esaj(tjsp):
-    _responder("cjpg/eproc_resultados.html", corpo_da_busca(BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, "usucapião"), DIA, DIA))
+    busca = BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, "usucapião")
+    _responder("cjpg/eproc_resultados.html", corpo_da_busca(busca, Periodo(DIA, DIA)))
     df = tjsp.cjpg("usucapião", fonte="eproc", **DATAS_DO_DIA)
     assert len(df) == 49
     assert set(df.columns) >= COLUNAS_CJPG
@@ -165,7 +167,7 @@ def test_cjpg_usa_os_nomes_do_esaj(tjsp):
 @responses.activate
 def test_cjpg_pelo_numero_do_processo(tjsp):
     busca = BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, processo="6100002-17.2026.8.26.0404")
-    _responder("cjpg/eproc_numero_sem_link.html", corpo_da_busca(busca, DIA, DIA))
+    _responder("cjpg/eproc_numero_sem_link.html", corpo_da_busca(busca, Periodo(DIA, DIA)))
     df = tjsp.cjpg(fonte="eproc", id_processo=" 6100002-17.2026.8.26.0404 ", **DATAS_DO_DIA)
     assert df["id_processo"].tolist() == ["6100002-17.2026.8.26.0404"]
 
@@ -563,6 +565,7 @@ def test_parte_do_esaj_nao_volta_ao_fonte(tjsp, mocker, metodo, chave, fonte):
 
 @pytest.mark.parametrize(("metodo", "busca", "sample", "n"), [
     ("baixar_acordaos", "cjsg", "cjsg/eproc_colegio_recursal.html", 38),
+    ("baixar_acordaos_por_processo", "cjsg", "cjsg/eproc_colegio_recursal.html", 38),
     ("baixar_sentencas", "cjpg", "cjpg/eproc_resultados.html", 49),
 ])
 @responses.activate
@@ -573,6 +576,23 @@ def test_lote_sobre_a_tabela_do_eproc_marca_cada_linha(tjsp, metodo, busca, samp
         lote = getattr(tjsp, metodo)(tabela)
     assert lote["motivo_falha"].tolist() == ["entrada_invalida"] * n
     assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_acordaos_por_processo_de_ambos_baixa_so_a_linha_do_esaj(tjsp, mocker):
+    """A linha do eproc tem ``processo`` e ``data_julgamento``, mas não vai à consulta do eSAJ."""
+    baixar = mocker.patch.object(TJSPScraper, "baixar_acordao_por_processo", return_value="acordao.pdf")
+    tabela = pd.DataFrame({
+        "processo": ["1000000-00.2024.8.26.0100", "4007440-32.2025.8.26.0477"],
+        "data_julgamento": ["10/12/2026", "10/12/2026"],
+        "fonte": ["esaj", "eproc"],
+    })
+    with pytest.warns(UserWarning, match="4007440-32.2025.8.26.0477: entrada_invalida"):
+        lote = tjsp.baixar_acordaos_por_processo(tabela)
+    assert lote["caminho_acordao"].tolist() == ["acordao.pdf", None]
+    assert lote["motivo_falha"].tolist() == [None, "entrada_invalida"]
+    baixar.assert_called_once_with("1000000-00.2024.8.26.0100", "10/12/2026", None)
+    assert len(responses.calls) == 0
 
 
 # ---------- download e parse --------------------------------------------------

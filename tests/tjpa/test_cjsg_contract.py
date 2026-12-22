@@ -9,25 +9,10 @@ import json
 import pandas as pd
 import pytest
 import responses
-from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from juscraper.courts.tjpa.download import BASE_URL, build_cjsg_payload
-from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from tests._helpers import load_sample, relogio_do_intervalo
-
-
-def _add_page(pesquisa: str, pagina_1based: int, sample_path: str) -> None:
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjpa", sample_path),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(
-            build_cjsg_payload(InputCJSGTJPA(pesquisa=pesquisa), pagina_0based=pagina_1based - 1)
-        )],
-    )
+from tests.tjpa._cjsg_contract import _add_page
 
 
 @pytest.mark.parametrize(("paginas", "n_pausas"), [(1, 0), (range(1, 3), 1), ([2, 1, 3], 2)])

@@ -8,7 +8,6 @@ movements to ``carregarMovimentacoesAjax.do`` (five rows per page, next page
 by ``cursor``), which the scraper follows and writes into the saved HTML.
 """
 import warnings
-from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -20,6 +19,7 @@ import juscraper as jus
 from juscraper.courts._esaj.processo import parse_cursor
 from juscraper.courts.tjsp.cposg_parse import cposg_parse_manager, cposg_parse_single_html
 from tests._helpers import (
+    caminho_do_sample,
     chamadas_para,
     load_sample,
     load_sample_bytes,
@@ -27,91 +27,23 @@ from tests._helpers import (
     relogio_do_intervalo,
     rotas_enviadas,
     timeout_enviado,
+    trocar,
+    trocar_todas,
     url_enviada,
+)
+from tests.tjsp._cposg_contract import (
+    CD_PROCESSO,
+    CNJ,
+    CNJ_SEM_INFORMACOES,
+    CPOSG_COLUNAS_ORDENADAS,
+    ESAJ,
+    _registrar_busca,
+    _registrar_busca_sem_informacoes,
+    _registrar_movimentacoes,
 )
 from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pastas_da_chamada
 
-ESAJ = "https://esaj.tjsp.jus.br"
-
-CNJ = "1000149-71.2024.8.26.0346"
-
 CPOSG_BASICOS_MIN = {"id_original", "classe", "status"}
-
-# Ordem pública das colunas do cposg HTML. A lista é literal de propósito: se o
-# teste importasse a constante do módulo testado, uma reordenação dela passaria.
-CPOSG_COLUNAS_ORDENADAS = [
-    "id_original", "processo", "status", "classe", "assunto", "secao",
-    "orgao_julgador", "area", "relator", "valor_da_acao", "origem",
-    "volume_apenso", "movimentacoes", "partes", "historico", "decisoes",
-    "composicao", "primeira_inst", "motivo_falha",
-]
-
-CD_PROCESSO = "RI008L7SC0000"
-PAGINAS_MOVIMENTACOES = 5
-
-
-def _registrar_busca():
-    """``open.do`` e ``search.do`` gravados; a busca devolve a página do processo."""
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cposg/open.do",
-        body=load_sample_bytes("tjsp", "cposg/open.html"),
-        status=200,
-        content_type="text/html; charset=utf-8",
-        match=[query_param_matcher({"gateway": "true"})],
-    )
-    search_params = {
-        "conversationId": "",
-        "paginaConsulta": "1",
-        "localPesquisa.cdLocal": "-1",
-        "cbPesquisa": "NUMPROC",
-        "tipoNuProcesso": "UNIFICADO",
-        "numeroDigitoAnoUnificado": "1000149-71.2024",
-        "foroNumeroUnificado": "0346",
-        "dePesquisaNuUnificado": CNJ,
-        "dePesquisa": "",
-        "uuidCaptcha": "",
-        "pbEnviar": "Pesquisar",
-    }
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cposg/search.do",
-        body=load_sample_bytes("tjsp", "cposg/search_listagem.html"),
-        status=200,
-        content_type="text/html; charset=utf-8",
-        match=[query_param_matcher(search_params)],
-    )
-
-
-def _registrar_movimentacoes():
-    """Páginas gravadas do ``carregarMovimentacoesAjax.do``; a ``n`` casa com o cursor da ``n - 1``."""
-    params = {"cdProcesso": CD_PROCESSO}
-    for numero in range(1, PAGINAS_MOVIMENTACOES + 1):
-        corpo = load_sample("tjsp", f"cposg/movimentacoes_pagina_{numero}.html")
-        responses.add(
-            responses.GET,
-            f"{ESAJ}/cposg/carregarMovimentacoesAjax.do",
-            body=corpo,
-            status=200,
-            content_type="text/html;charset=UTF-8",
-            match=[query_param_matcher(params)],
-        )
-        params = {"cdProcesso": CD_PROCESSO, "cursor": parse_cursor(corpo) or ""}
-
-
-CNJ_SEM_INFORMACOES = "0003941-71.2024.8.26.0048"
-
-
-def _registrar_busca_sem_informacoes():
-    """``search.do`` do número que o 2º grau não tem: "Não existem informações disponíveis"."""
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cposg/search.do",
-        body=load_sample_bytes("tjsp", "cposg/search_sem_informacoes.html"),
-        status=200,
-        content_type="text/html; charset=utf-8",
-        match=[query_param_matcher({"dePesquisaNuUnificado": CNJ_SEM_INFORMACOES}, strict_match=False)],
-    )
 
 
 # ---------- method='html' -----------------------------------------------
@@ -292,9 +224,7 @@ def _busca_trocando(antes: str, depois: str) -> None:
     """Busca e movimentações gravadas, com ``antes`` trocado por ``depois`` na página da busca."""
     _registrar_busca()
     _registrar_movimentacoes()
-    sample = load_sample("tjsp", "cposg/search_listagem.html")
-    assert antes in sample
-    _trocar_busca(sample.replace(antes, depois))
+    _trocar_busca(trocar(load_sample("tjsp", "cposg/search_listagem.html"), antes, depois))
 
 
 def _trocar_busca(corpo: str) -> None:
@@ -696,8 +626,6 @@ def test_cposg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocke
 
 # ---------- leitura dos samples (cposg_parse) ----------------------------
 
-_SAMPLES = Path(__file__).parent / "samples" / "cposg"
-
 
 def test_cposg_parse_complete_sample_contract():
     """Caracteriza cada coleção de uma página real com movimentações, partes, julgamento e 1ª instância.
@@ -707,7 +635,7 @@ def test_cposg_parse_complete_sample_contract():
     "Valor da ação"; o rótulo "Volume / Apenso" vem no singular. Com incidentes
     na página, ``id_original`` e ``processo`` vêm do cabeçalho, não do link do incidente.
     """
-    result = cposg_parse_single_html(_SAMPLES / "show_com_incidentes.html")
+    result = cposg_parse_single_html(caminho_do_sample("tjsp", "cposg/show_com_incidentes.html"))
 
     assert len(result) == 1
     row = result[0]
@@ -788,7 +716,7 @@ def test_cposg_parse_pagina_de_incidente():
     para cada incidente quando a busca abre o modal de incidentes, como no
     1502870-48.2020.8.26.0161.
     """
-    result = cposg_parse_single_html(_SAMPLES / "show_incidente.html")
+    result = cposg_parse_single_html(caminho_do_sample("tjsp", "cposg/show_incidente.html"))
 
     assert len(result) == 1
     row = result[0]
@@ -805,7 +733,7 @@ def test_cposg_parse_pagina_sem_movimentacoes_avisa_e_le_o_resto():
     ``test_cposg_html_simple_response`` cobre o arquivo que o download grava.
     """
     with pytest.warns(UserWarning, match="não traz as movimentações"):
-        result = cposg_parse_single_html(_SAMPLES / "search_listagem.html")
+        result = cposg_parse_single_html(caminho_do_sample("tjsp", "cposg/search_listagem.html"))
 
     assert len(result) == 1
     row = result[0]
@@ -867,11 +795,13 @@ def test_cposg_parse_manager_ignora_arquivos_do_cpopg(tmp_path):
 
 
 def _ler_cposg_com_trocas(tmp_path, sample: str, trocas: dict[str, str]) -> dict:
-    """A linha de ``sample`` lida com cada trecho de ``trocas`` substituído."""
+    """A linha de ``sample`` lida com cada trecho de ``trocas`` substituído em todas as ocorrências.
+
+    Um trecho de marcação (``style``, ``<br/>``) se repete na página, e a troca vale para todas.
+    """
     html = load_sample("tjsp", f"cposg/{sample}")
     for antes, depois in trocas.items():
-        assert antes in html
-        html = html.replace(antes, depois)
+        html = trocar_todas(html, antes, depois)
     arquivo = tmp_path / "processo.html"
     arquivo.write_text(html, encoding="utf-8")
     return cposg_parse_single_html(arquivo)[0]
@@ -893,7 +823,8 @@ def test_cposg_parse_formato_antigo(tmp_path):
         "</body>": f"{historico}</body>",
     })
 
-    assert row["movimentacoes"] == cposg_parse_single_html(_SAMPLES / "show_com_incidentes.html")[0]["movimentacoes"]
+    do_sample = cposg_parse_single_html(caminho_do_sample("tjsp", "cposg/show_com_incidentes.html"))
+    assert row["movimentacoes"] == do_sample[0]["movimentacoes"]
     assert row["historico"] == [["01/01/2025", "Procedimento Comum Cível"]]
 
 

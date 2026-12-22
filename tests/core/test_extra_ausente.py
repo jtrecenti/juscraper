@@ -4,7 +4,7 @@ Antes, cada import de extra opcional (Playwright no WAF e no login gov.br,
 ``curl_cffi`` no TRF3, ``txtcaptcha``) escrevia a própria mensagem num
 ``ImportError`` sem tipo próprio, e os lotes deixavam propagar qualquer
 ``ImportError``. O pacote instalado e quebrado não é extra ausente nem, no
-WAF, bloqueio. Regra em ``docs/_dev/extras-e-navegador.md`` > **Extra opcional ausente**.
+WAF, bloqueio. O extra ausente sai ``ExtraAusenteError``, com uma mensagem só.
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from juscraper.aggregators._pdpj_sso.login import obter_credencial_govbr
 from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError, importando_extra
 from juscraper.core.tls_navegador import _importar_curl_cffi
-from juscraper.core.waf import obter_waf_token, requisitar_com_renovacao
+from juscraper.core.waf import WafDoPortal, obter_waf_token, requisitar_com_renovacao
 from tests._ast_do_pacote import (
     arvore_do_teste,
     arvores_do_pacote,
@@ -28,7 +28,7 @@ from tests._ast_do_pacote import (
     textos_dos_testes,
 )
 from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_ausente, simular_extra_quebrado
-from tests.test_extras_reais import MODULO_DO_EXTRA
+from tests._extras_reais import MODULO_DO_EXTRA
 
 ERROS_DE_IMPORT = frozenset({"ImportError", "ModuleNotFoundError"})
 ERROS_DE_EXTRA = frozenset({ExtraAusenteError.__name__, TxtcaptchaAusenteError.__name__})
@@ -161,7 +161,7 @@ def _pelo_waf() -> None:
         on_response(resp)
         return resp
 
-    requisitar_com_renovacao(enviar, "GET", "https://example.test", renovar=renovar, tribunal="TJX")
+    requisitar_com_renovacao(enviar, "GET", "https://example.test", WafDoPortal(renovar, "TJX"))
 
 
 #: Cada ponto de import de extra em ``src/``, pela função que contém o ``with importando_extra``:

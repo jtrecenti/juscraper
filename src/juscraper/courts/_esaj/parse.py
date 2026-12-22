@@ -4,8 +4,7 @@ Absorbs the 6 near-identical ``cjsg_parse.py`` modules from the courts.
 ``cjsg_n_results`` le o total do ``input#totalResultadoAbaRetornoFiltro-*``
 quando ele existe; sem ele, o resumo "Resultados X a Y de N" ou o aviso de
 busca vazia no contêiner dele (:func:`contar_pelo_texto`, comum ao cjpg). Sem
-nenhum dos três, a contagem levanta em vez de ser estimada (``docs/_dev/contagem-e-conferencia.md``
-> **Contagem de páginas e resultados em HTML**). The parser treats latin-1 as
+nenhum dos três, a contagem levanta em vez de ser estimada. The parser treats latin-1 as
 the expected server encoding (falls back to utf-8 for test samples that were
 re-saved).
 """
@@ -373,6 +372,8 @@ _COLUNAS_CJSG = [
 #: de processos de 2009 em diante e publicadas de 2010 a 2026 (o tribunal é de 1979), e o cjpg do
 #: TJSP 65 sentenças "disponibilizadas", de processos de 2007 a 2015. TJSP (cjsg), TJAC, TJAM, TJCE
 #: e o cjpg do TJMS tinham 0. As datas do cjsg e do cjpg saem como o portal as mostra, em texto.
+#: Na consulta de processo, em 21/12/2026, o cpopg do TJSP trazia nesse dia a condenação e o trânsito
+#: em julgado de dois processos de 2011 e 2015, no fim das movimentações (``cpopg_parse``).
 DATA_AUSENTE = date(1899, 12, 30)
 
 

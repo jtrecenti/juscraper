@@ -15,12 +15,14 @@ import responses
 
 import juscraper as jus
 from juscraper.courts._trf.download import extract_documento_urls
-from tests._helpers import chamadas_para, load_sample_bytes, params_enviados
+from tests._helpers import chamadas_para, load_sample_bytes, params_enviados, trocar_todas
 from tests.trf5._cpopg import (
+    CNJ,
     CNJ_PAGINADO,
     DOC_URL,
     DOCUMENTO,
     LIST_URL,
+    PROCESSO,
     _busca,
     _detalhe_paginado,
     _formulario,
@@ -45,12 +47,12 @@ def test_peca_redirecionada_ao_formulario_nao_vira_arquivo(tmp_path) -> None:
 
     with pytest.warns(UserWarning, match="pecas_falhas"):
         df = jus.scraper("trf5", sleep_time=0).cpopg(
-            "00584573120254058000", download_pecas=True, diretorio=str(tmp_path)
+            CNJ, download_pecas=True, diretorio=str(tmp_path)
         )
 
     row = df.iloc[0]
     assert row["motivo_falha"] is None
-    assert row["processo"] == "0058457-31.2025.4.05.8000"
+    assert row["processo"] == PROCESSO
     assert row["pecas"] == []
     assert row["pecas_falhas"] == [{"id": id_peca, "motivo_falha": "resposta_inesperada"}]
     assert not any(tmp_path.rglob("*.html"))
@@ -150,8 +152,7 @@ def test_peca_fora_do_detalhe_refeito_vai_para_pecas_falhas_sem_pedido(tmp_path)
     ca_novo = "f" * len(ca_2)
     # O detalhe da sessão nova não tem o link da 1ª peça e dá outro ``ca`` à 2ª.
     link_1 = f"documentoSemLoginHTML.seam?ca={ca_1}&amp;idProcessoDoc={id_1}".encode()
-    assert link_1 in detalhe
-    detalhe_novo = detalhe.replace(link_1, b"").replace(ca_2.encode(), ca_novo.encode())
+    detalhe_novo = trocar_todas(detalhe, link_1, b"").replace(ca_2.encode(), ca_novo.encode())
     assert extract_documento_urls(detalhe_novo.decode("latin-1")) == [(ca_novo, id_2)]
     _formulario()
     _busca()
@@ -186,8 +187,7 @@ def test_pecas_sem_ca_na_sessao_renovada_avisam_uma_vez_no_log(tmp_path, caplog)
     detalhe_novo = detalhe
     for ca, doc_id in documentos:
         link = f"documentoSemLoginHTML.seam?ca={ca}&amp;idProcessoDoc={doc_id}".encode()
-        assert link in detalhe
-        detalhe_novo = detalhe_novo.replace(link, b"")
+        detalhe_novo = trocar_todas(detalhe_novo, link, b"")
     assert extract_documento_urls(detalhe_novo.decode("latin-1")) == []
     _formulario()
     _busca()

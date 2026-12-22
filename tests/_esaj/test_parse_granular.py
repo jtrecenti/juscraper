@@ -28,9 +28,7 @@ from juscraper.courts._esaj.parse import (
     cjsg_parse_single_page,
 )
 from juscraper.courts.tjsp.cjsg_parse import _cjsg_parse_single_page
-from tests._helpers import com_nota, falhar_leitura_em, load_sample
-
-_TESTS = Path(__file__).parents[1]
+from tests._helpers import caminho_do_sample, com_nota, falhar_leitura_em, ler_html, load_sample, trocar
 
 ESAJ_COLUMNS = (
     "processo",
@@ -48,12 +46,11 @@ ESAJ_COLUMNS = (
 
 def _primeira_pagina_com_total(valor: object) -> str:
     """Sample real do TJSP com o valor do input de total trocado."""
-    html = load_sample("tjsp", "cjsg/results_normal_page_01.html").replace(
+    return trocar(
+        load_sample("tjsp", "cjsg/results_normal_page_01.html"),
         'id="totalResultadoAbaRetornoFiltro-A" type="hidden" value="2571077"',
         f'id="totalResultadoAbaRetornoFiltro-A" type="hidden" value="{valor}"',
     )
-    assert f'value="{valor}"' in html
-    return html
 
 
 def _pagina(corpo: str) -> str:
@@ -223,7 +220,7 @@ class TestCJSGNResults:
     ):
         relative_path = "cjsg/results_normal_page_01.html"
         html = load_sample(court, relative_path)
-        sample_path = _TESTS / court / "samples" / relative_path
+        sample_path = caminho_do_sample(court, relative_path)
 
         df = cjsg_parse_single_page(str(sample_path))
 
@@ -309,8 +306,8 @@ class TestCJSGParseSinglePage:
         ``\xa0``, espaço comum. O sample vai lido em bytes, porque
         ``read_text`` já trocaria o ``\r\n``.
         """
-        path = _TESTS / sigla / "samples" / arquivo
-        html = path.read_bytes().decode("utf-8")
+        path = caminho_do_sample(sigla, arquivo)
+        html = ler_html(sigla, arquivo)
         assert "\r\n" in html
         soup = BeautifulSoup(html, "html.parser")
         linhas = soup.find_all("tr", class_="fundocinza1")
@@ -350,8 +347,8 @@ class TestCJSGParseSinglePage:
     )
     def test_ementa_sem_espaco_nao_separavel(self, sigla, arquivo, trecho):
         r"""O ``\xa0`` do HTML sai como espaço comum, e a busca por "art. 14" acha a ementa."""
-        path = Path(__file__).parent.parent / sigla / "samples" / arquivo
-        soup = BeautifulSoup(path.read_bytes().decode("utf-8"), "html.parser")
+        path = caminho_do_sample(sigla, arquivo)
+        soup = BeautifulSoup(ler_html(sigla, arquivo), "html.parser")
         divs = soup.select('tr.ementaClass2 div[align="justify"]')
         assert any("\xa0" in div.get_text() for div in divs)
 
@@ -402,8 +399,8 @@ class TestCJSGParseSinglePage:
         O ``cjsg_download`` grava a resposta em latin-1, byte a byte como o eSAJ
         a mandou; o sample, regravado em UTF-8, guarda o mesmo U+0096.
         """
-        path = _TESTS / sigla / "samples" / arquivo
-        html = path.read_bytes().decode("utf-8")
+        path = caminho_do_sample(sigla, arquivo)
+        html = ler_html(sigla, arquivo)
         assert "\x96" in html
         como_baixado = tmp_path / "cjsg_00001.html"
         como_baixado.write_bytes(html.encode("latin-1"))
@@ -431,8 +428,8 @@ class TestCJSGParseSinglePage:
         O ``N/A`` do eSAJ aparece só no texto oculto de "ementa sem formatação"
         (no TJAM, ``Ementa: N/A``).
         """
-        path = _TESTS / sigla / "samples" / arquivo
-        soup = BeautifulSoup(path.read_bytes().decode("latin-1"), "html.parser")
+        path = caminho_do_sample(sigla, arquivo)
+        soup = BeautifulSoup(ler_html(sigla, arquivo, encoding="latin-1"), "html.parser")
         linhas = soup.find_all("tr", class_="fundocinza1")
 
         df = cjsg_parse_single_page(str(path))
@@ -452,7 +449,7 @@ class TestCJSGParseSinglePage:
 
     def test_parse_results_page(self):
         """Primeira linha de uma página real, campo a campo, pelo nome do TJSP."""
-        path = _TESTS / "tjsp/samples/cjsg/single_page.html"
+        path = caminho_do_sample("tjsp", "cjsg/single_page.html")
 
         df = _cjsg_parse_single_page(str(path))
 
@@ -557,7 +554,7 @@ class TestCJSGParseSinglePage:
         ``results_normal_page_01.html`` tem acentos e o travessão "–", que no
         windows-1252 é o byte 0x96.
         """
-        original = _TESTS / "tjsp/samples/cjsg/results_normal_page_01.html"
+        original = caminho_do_sample("tjsp", "cjsg/results_normal_page_01.html")
         texto = load_sample("tjsp", "cjsg/results_normal_page_01.html")
         assert "–" in texto
         path = tmp_path / "cp1252.html"

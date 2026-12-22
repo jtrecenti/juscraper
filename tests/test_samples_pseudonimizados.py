@@ -1,7 +1,6 @@
 """Guarda dos dados pessoais nos samples: nenhum nome real de pessoa física volta.
 
-A regra está em ``docs/_dev/testes.md`` > **Dados pessoais nos
-samples**; o helper que pseudonimiza é ``tests/fixtures/capture/_pseudonimizar.py``.
+O helper que pseudonimiza é ``tests/fixtures/capture/_pseudonimizar.py``.
 Os samples das famílias (consulta processual, API do PDPJ e jurisprudência)
 passam por ele de novo sem mudar nada; o sample fora delas está em
 ``SEM_PESSOAS``, com o motivo; o CPF completo e o PDF de processo não voltam a
@@ -308,6 +307,11 @@ def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
         ("AUTOR: JOANA EXEMPLAR DO NASCIMENTO RÉU: BANCO EXEMPLO S.A.", ["JOANA EXEMPLAR DO NASCIMENTO"], []),
         ("AUTOR: JOANA EXEMPLAR FALCAO RÉU: BANCO EXEMPLO S.A.", ["JOANA EXEMPLAR FALCAO"], []),
         ("REQUERENTE: JOANA EXEMPLAR DA CONCEIÇÃO RÉU: BANCO EXEMPLO S.A.", ["JOANA EXEMPLAR DA CONCEIÇÃO"], []),
+        # A abreviação no começo da linha, sem dois-pontos (cabeçalho do ``legado`` do TJES); a empresa não é nome.
+        ("1ª VARA CRIMINAL\n RECTE JOANA EXEMPLAR TEIXEIRA \n  Advogado", ["JOANA EXEMPLAR TEIXEIRA"], []),
+        ("\n APTE DEPARTAMENTO ESTADUAL DE TRANSITO DETRAN \n", [], []),
+        # No meio da linha, sem dois-pontos, a abreviação não é rótulo.
+        ("o apte JOANA EXEMPLAR TEIXEIRA alega", [], []),
         # O "Des." abreviado encerra o trecho da parte.
         ("APELANTE: JOANA EXEMPLAR TEIXEIRA Des. Rui Preto Moreira", ["JOANA EXEMPLAR TEIXEIRA"], []),
         # Vários nomes, um por linha, depois do mesmo rótulo.

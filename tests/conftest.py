@@ -78,13 +78,17 @@ def _bytes_binarios(valor: object) -> bool:
 def pytest_make_parametrize_id(val, argname):
     """Reprova a coleta do módulo que tiraria o id de parametrização de bytes binários.
 
-    Regra: ``docs/_dev/testes.md`` > **Ids de parametrização estáveis**.
+    Cada worker do xdist coleta a suíte por conta própria, e um id que muda de uma coleta para outra derruba
+    a rodada ("Different tests were collected between gw0 and gw1"): o cabeçalho de ``gzip.compress`` grava a
+    hora da coleta (até o Python 3.13), como no #1163. A guarda não vê id de texto ou número tirado da hora ou
+    do acaso (``str(date.today())``, ``random.randint``); se o xdist acusar a divergência, coletar a suíte duas
+    vezes (``--collect-only -p no:randomly``, com intervalo e ``PYTHONHASHSEED`` diferentes, num ambiente à
+    parte) e comparar.
     """
     if _bytes_binarios(val):
         raise ValueError(
             f"O parâmetro {argname!r} tiraria o id do teste de bytes binários ({val[:16]!r}...), que mudam entre "
-            "coletas quando gerados nela: dê um id legível com ids= ou pytest.param(id=...) "
-            "(docs/_dev/testes.md > Ids de parametrização estáveis)."
+            "coletas quando gerados nela e derrubam o xdist: dê um id legível com ids= ou pytest.param(id=...)."
         )
 
 
@@ -391,8 +395,13 @@ def _sem_rede_externa(monkeypatch, request):
     """Nos testes offline, barra a conexão com host fora do loopback e dá erro no teste que a tentou.
 
     O erro sai no teardown porque o raspador registra a falha de rede na linha
-    e o teste passaria. Caso e limites: ``docs/_dev/ci.md`` > **CI da suíte
-    offline**.
+    e o teste passaria. Cobre o ``socket`` do Python (``requests``, ``urllib3``);
+    o ``curl_cffi`` conecta em C e só existe na perna dos pisos, onde os testes
+    com ele de verdade falam só com ``127.0.0.1``. Teste que precisa de servidor
+    usa ``servidor_local`` de ``tests/_helpers.py``. Em dez/2026 um teste de
+    schema chamou o ``cjsg_parse`` público do TJPR, que busca a ementa no portal:
+    de IP residencial respondia, e no runner a conexão ficava presa até o limite
+    do job.
     """
     if request.node.get_closest_marker("integration") is not None:
         yield

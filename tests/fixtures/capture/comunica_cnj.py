@@ -32,12 +32,11 @@ A querystring e construida por
 ``juscraper.aggregators.comunica_cnj.download.build_listar_comunicacoes_params`` —
 a mesma funcao que ``client.py:listar_comunicacoes`` chama em producao.
 ``build_params`` aqui so monta o schema de entrada a partir dos filtros;
-capture e contrato compartilham a mesma fonte de verdade
-(``docs/_dev/novo-raspador.md``, item 13, "Payload
-builders públicos").
+capture e contrato compartilham a mesma fonte de verdade.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import sys
@@ -77,12 +76,7 @@ def _capture(
 
 
 def _capture_conferencia(session: requests.Session, dest: Path) -> None:
-    """Respostas da conferencia de paginas: a vazia alem do total e o corpo de erro.
-
-    O corpo de erro sai com HTTP 500 e por isso nao passa por
-    ``raise_for_status``; o contrato o serve com 200, a pagina de erro que
-    a conferencia do tipo da resposta precisa recusar.
-    """
+    """Respostas da conferencia de paginas: a vazia alem do total e o corpo de erro (:func:`capture_erro_api`)."""
     params_vazia = build_params(
         pesquisa="embargos infringentes",
         pagina=2,
@@ -91,16 +85,35 @@ def _capture_conferencia(session: requests.Session, dest: Path) -> None:
         data_disponibilizacao_fim="2024-06-03",
     )
     _capture(session, params_vazia, dest, "single_page_page_02.json")
+    capture_erro_api(session, dest)
 
-    # A API para o ``count`` em 10000. Medido em 28/11/2026: as paginas logo
-    # depois dos 10000 resultados (a 101 de 100 itens) respondem quando pedidas
-    # em sequencia, e o salto direto para uma distante, como a 150, responde o
-    # corpo de erro ("O sistema esta muito ocupado") com HTTP 500.
+
+def capture_erro_api(session: requests.Session, dest: Path) -> None:
+    """Grava ``erro_api.json``, o corpo de erro da API (``status: error``).
+
+    A API para o ``count`` em 10000. Medido em 28/11/2026: as paginas logo
+    depois dos 10000 resultados (a 101 de 100 itens) respondem quando pedidas
+    em sequencia, e o salto direto para uma distante, como a 150, responde o
+    corpo de erro ("O sistema esta muito ocupado"). Ele vem com HTTP 500
+    (28/11 e 21/12/2026), e a captura exige esse status, e nao 200; o
+    contrato o serve com 200, a pagina de erro que a conferencia do tipo da
+    resposta precisa recusar.
+
+    Raises:
+        SystemExit: Status diferente de 500, ou HTTP 500 sem o corpo de erro;
+            ``erro_api.json`` nao e gravado.
+    """
     params_erro = build_params(pesquisa="resolucao", pagina=150, itens_por_pagina=100)
     response = session.get(BASE_URL, params=params_erro, timeout=60)
-    body = response.json()
-    if body.get("status") != "error":
-        raise SystemExit(f"[comunica_cnj] esperava o corpo de erro, veio HTTP {response.status_code}: {body!r}")
+    body = None
+    if response.status_code == 500:
+        with contextlib.suppress(ValueError):
+            body = response.json()
+    if not isinstance(body, dict) or body.get("status") != "error":
+        raise SystemExit(
+            f"[comunica_cnj] esperava o corpo de erro com HTTP 500, veio HTTP {response.status_code}: "
+            f"{response.text[:200]!r}; erro_api.json nao foi gravado"
+        )
     dump(dest / "erro_api.json", json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8"))
     logger.info("[comunica_cnj] wrote erro_api.json (HTTP %s)", response.status_code)
 

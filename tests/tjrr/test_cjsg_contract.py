@@ -29,26 +29,13 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjrr.download import _extract_cdata
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
+from tests.tjrr._cjsg_contract import _add_post_initial
 from tests.tjrr._helpers import INDEX_URL, add_get_initial, add_page_2_ajax, get_datatable_id, get_pesquisa_field_name
 
 CJSG_MIN_COLUMNS = {
     "processo", "classe", "relator", "orgao_julgador",
     "data_julgamento", "data_publicacao", "ementa",
 }
-
-
-def _add_post_initial(sample_path: str):
-    """Initial form POST that returns the first page inline as HTML."""
-    responses.add(
-        responses.POST,
-        INDEX_URL,
-        body=load_sample("tjrr", sample_path),
-        status=200,
-        content_type="text/html; charset=UTF-8",
-        match=[urlencoded_body_subset_matcher({
-            "menuinicial": "menuinicial",
-        })],
-    )
 
 
 @responses.activate(registry=OrderedRegistry)

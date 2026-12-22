@@ -12,7 +12,7 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER
 from tests._helpers import load_sample_bytes
-from tests.tjsp.test_arvore_contract import ARVORE_COLUNAS, CASOS
+from tests.tjsp._arvore_contract import ARVORE_COLUNAS, CASOS
 
 CASOS_1O_GRAU = {label: resto for label, *resto in CASOS if label.endswith("_1")}
 

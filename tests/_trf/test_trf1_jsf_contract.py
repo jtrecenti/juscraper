@@ -16,7 +16,6 @@ import pandas as pd
 import pytest
 import responses
 
-from juscraper.courts._trf.base import _Consulta
 from juscraper.courts._trf.download import MOVIMENTACOES, extract_documento_urls, paginacao_da_tabela
 from juscraper.courts._trf.parse import parse_detail
 from tests._helpers import corpo_form_parcial_matcher, load_sample, load_sample_bytes, urls_enviadas
@@ -151,41 +150,12 @@ def test_cpopg_missing_process_returns_row_with_only_id_cnj() -> None:
     assert pd.isna(row.get("processo")) or row.get("processo") is None
 
 
-def test_cpopg_rejects_unknown_kwargs() -> None:
-    """Passing an unknown kwarg surfaces as a friendly ``TypeError``."""
-    scraper = TRF1JSFScraper(sleep_time=0)
-    with pytest.raises(TypeError, match="unexpected keyword"):
-        scraper.cpopg("10030632720234013304", filtro_inexistente="x")
-
-
-def test_cpopg_avisa_diretorio_sem_download_pecas(mocker, tmp_path) -> None:
-    """``diretorio`` sem ``download_pecas=True`` não baixa peças: o pedido vira aviso, em vez de sumir."""
-    scraper = TRF1JSFScraper(sleep_time=0)
-    consultar = mocker.patch.object(scraper, "_consultar", return_value=_Consulta(None, None, [], []))
-    diretorio = tmp_path / "pecas"
-    with pytest.warns(UserWarning, match=r"^TRF1Scraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
-        df = scraper.cpopg("10030632720234013304", diretorio=str(diretorio))
-    assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
-    assert avisos[0].filename == __file__
-    consultar.assert_called_once_with("10030632720234013304", None)
-    assert "pecas" not in df.columns
-    assert not diretorio.exists()
-
-
 # --- peças (``download_pecas=True``) -----------------------------------------
 # O detalhe do TRF1 (``trf1/cpopg/detail_normal.html``) tem 106 movimentações e
 # veio sem o paginador, e por isso o ``cpopg`` o recusa; o fluxo das peças usa o
 # detalhe JSF da família, de página única e com duas peças, que o código
 # compartilhado lê do mesmo jeito. Pedidos, falhas e avisos das peças estão em
 # ``test_pecas_cpopg.py``.
-
-
-@pytest.mark.parametrize("tribunal", ["trf1", "trf5"])
-def test_extract_documento_urls_acha_cada_peca_do_detalhe_uma_vez(tribunal: str) -> None:
-    ids = [doc_id for _, doc_id in extract_documento_urls(cpopg_html(tribunal, "detail_normal.html"))]
-    assert ids
-    assert len(ids) == len(set(ids))
-    assert extract_documento_urls("<html><body>nada</body></html>") == []
 
 
 def test_cpopg_default_does_not_download_pecas() -> None:

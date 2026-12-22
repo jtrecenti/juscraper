@@ -50,6 +50,7 @@ from juscraper.core.celula import rotulo_da_celula
 from juscraper.core.failures import (
     MOTIVO_NAO_ENCONTRADO,
     ErroComMotivo,
+    LoteDeItens,
     avisar_falhas,
     consultar_processo,
     exemplos_do_aviso,
@@ -60,7 +61,13 @@ from juscraper.utils.pagination import Retomada
 from juscraper.utils.pagination.conferencia import PaginaEsperada, exigir_pagina
 
 from .download import BASE_URL, baixar_pagina, build_modal_params
-from .lote import MOTIVO_RESPOSTA_VAZIA, SEGUNDA_RODADA_JA_PEDIU, consultar_em_duas_rodadas, id_do_portal_valido
+from .lote import (
+    MOTIVO_RESPOSTA_VAZIA,
+    SEGUNDA_RODADA_JA_PEDIU,
+    LoteEmDuasRodadas,
+    consultar_em_duas_rodadas,
+    id_do_portal_valido,
+)
 from .schemas import TIPOS_MODAL, TipoModal
 
 if TYPE_CHECKING:
@@ -214,13 +221,18 @@ def baixar_modais(
 
     consultas, _ = consultar_em_duas_rodadas(
         pedidos,
-        consultar,
-        lambda _pedido, motivo: ConsultaDeModal(None, motivo),
-        sleep_time=sleep_time,
+        LoteEmDuasRodadas(
+            LoteDeItens(
+                lambda pedido: consultar(pedido, None),
+                lambda _pedido, motivo: ConsultaDeModal(None, motivo),
+                sleep_time=sleep_time,
+                valido=lambda pedido: id_do_portal_valido(pedido.id_documento),
+                tabela_do_item=lambda pedido, consulta: tabela_de_modais([pedido], [consulta]),
+            ),
+            "STM modais",
+            de_novo=consultar,
+        ),
         retomada=retomada,
-        tabela_do_item=lambda pedido, consulta: tabela_de_modais([pedido], [consulta]),
-        descricao="STM modais",
-        valido=lambda pedido: id_do_portal_valido(pedido.id_documento),
     )
     return consultas
 

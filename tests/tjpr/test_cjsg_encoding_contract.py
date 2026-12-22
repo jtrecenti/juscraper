@@ -1,4 +1,4 @@
-"""Contrato offline: o termo com acento chega ao TJPR em ISO-8859-1.
+"""Contrato offline: o termo com acento chega ao TJPR em ISO-8859-1, com aspas e hífen retos.
 
 O portal lê o corpo do POST de ``pesquisa.do`` como ISO-8859-1 e não declara
 charset no ``content-type``. Um termo enviado em UTF-8 vira mojibake no
@@ -20,12 +20,14 @@ from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home
         ("homicídio", b"criterioPesquisa=homic%EDdio&"),
         ("homicidio", b"criterioPesquisa=homicidio&"),
         (unicodedata.normalize("NFD", "homicídio"), b"criterioPesquisa=homic%EDdio&"),
+        ("“dano moral coletivo”", b"criterioPesquisa=%22dano+moral+coletivo%22&"),
+        ("d’água – dano", b"criterioPesquisa=d%27%E1gua+-+dano&"),
     ],
-    ids=["acento", "sem_acento", "acento_nfd"],
+    ids=["acento", "sem_acento", "acento_nfd", "aspas_curvas", "apostrofo_e_travessao"],
 )
 @responses.activate
 def test_termo_vai_em_latin1(mocker, termo, enviado):
-    """"í" sai como ``%ED`` (ISO-8859-1), não ``%C3%AD`` (UTF-8); o NFD sai como o NFC."""
+    """"í" sai como ``%ED`` (ISO-8859-1), não ``%C3%AD`` (UTF-8); o NFD, como o NFC; aspas e travessão, retos."""
     mocker.patch("time.sleep")
     responses.add(
         responses.POST,

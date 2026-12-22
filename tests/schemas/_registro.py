@@ -14,7 +14,7 @@ from __future__ import annotations
 import importlib
 import inspect
 import pkgutil
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from datetime import date
 from functools import cache
 from pathlib import Path
@@ -445,14 +445,19 @@ def modulos_de_schemas() -> Iterator[ModuleType]:
     return modulos("schemas")
 
 
-def schemas_definidos() -> list[type[BaseModel]]:
-    """Todo modelo pydantic definido (nao so importado) num modulo de schemas, em ordem estavel."""
+def modelos_definidos(mods: Iterable[ModuleType]) -> list[type[BaseModel]]:
+    """Todo modelo pydantic definido (nao so importado) nos modulos, em ordem estavel."""
     return [
         obj
-        for mod in modulos_de_schemas()
+        for mod in mods
         for obj in vars(mod).values()
         if inspect.isclass(obj) and issubclass(obj, BaseModel) and obj.__module__ == mod.__name__
     ]
+
+
+def schemas_definidos() -> list[type[BaseModel]]:
+    """Todo modelo pydantic definido (nao so importado) num modulo de schemas, em ordem estavel."""
+    return modelos_definidos(modulos_de_schemas())
 
 
 def parametros_explicitos(metodo: Callable[..., object]) -> set[str]:

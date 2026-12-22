@@ -10,7 +10,8 @@ rápidos. Este teste reprova o que desfaz isso sem aparecer em nenhum outro:
   do ``cssselect`` ou do ``lxml.cssselect`` fora de ``core/html.py``, que
   compila o seletor fora do cache de ``css_select``/``css_first``.
 
-Por que a regra é estática, e não só de tempo: ``docs/_dev/leitura-de-html.md`` > **Guarda de desempenho**.
+A regra é estática, e não só de tempo, porque com o seletor recompilado a cada chamada os parsers
+medidos ficam só 1,0 a 1,5 vez mais lentos, abaixo da margem de ``tests/test_desempenho_dos_parsers.py``.
 O parser do ``lxml`` chamado direto, fora de ``core/html.py``, fica no gate
 ``test_so_core_html_chama_o_parser_do_lxml`` (``tests/core/test_html.py``).
 """
@@ -42,7 +43,7 @@ def test_html_do_pacote_passa_por_core_html():
 
     assert not achadas, (
         "Leia o HTML com parse_html, css_select e css_first de juscraper.core.html "
-        "(docs/_dev/leitura-de-html.md):\n" + "\n".join(achadas)
+        "(sem bs4, sem node.cssselect, sem importar o cssselect fora de core/html.py):\n" + "\n".join(achadas)
     )
 
 

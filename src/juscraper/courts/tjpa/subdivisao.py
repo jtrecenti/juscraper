@@ -13,7 +13,26 @@ A contagem de cada pedaço vem das facetas da própria resposta
 (``data.facets``), que contam todas as decisões da busca, sem o teto, e pelos
 mesmos valores que o filtro compara (``term`` em ``pessoas.keyword``,
 ``orgaojulgadorcolegiado.nome.keyword`` e ``classe.nome.keyword``, conferido
-em ``consultaUtilizada`` em 18/12/2026).
+em ``consultaUtilizada`` em 18/12/2026). As facetas são ``relatores`` (até 100
+valores), ``orgaosJulgadores`` (até 250) e ``classes`` (só as 10 mais frequentes,
+como ``"198 - apelação cível"``). Cada origem é contada à parte, porque com as
+duas juntas a faceta de relatores passa de 100 valores e vem cortada. A ordem
+dos critérios (relator, depois órgão, depois classe) saiu das contagens de
+18/12/2026: por relator, só 2 dos 77 do Tribunal de Justiça e 3 dos 65 das
+turmas passam do teto; por órgão, 4 dos 17 passam, e cada relator aparece em
+vários órgãos. O tipo fica de fora: no dia, as decisões do Tribunal de Justiça
+são todas monocráticas, e as das turmas, quase todas acórdãos. Classes de
+códigos diferentes com o mesmo nome viram um pedaço só, com as contagens
+somadas, porque o filtro compara o nome.
+
+O que a subdivisão não alcança: a decisão cuja classe não está entre as 10 da
+faceta não entra em lista nenhuma (40 das 254.605 decisões de 01/01/1970 nas
+duas origens em 18/12/2026) e sai num ``UserWarning`` ao fim da coleta
+(``ForaDasListas``); a decisão sem relator, órgão ou classe não é contada pela
+faceta nem alcançada pelo filtro, e a contagem do dia para no teto, sem medir
+quantas são. O dia 01/01/1970 tem cerca de 4.800 páginas de 25 decisões no
+Tribunal de Justiça e 10.300 nas duas origens; o BFF aceitou ``size=100`` em
+18/12/2026.
 """
 from __future__ import annotations
 
@@ -33,7 +52,7 @@ from juscraper.utils.busca_com_teto import (
     ListasDaJanela,
     SubdivisaoAnotada,
 )
-from juscraper.utils.facetas import Faceta, conferir_pedaco, escolher_faceta
+from juscraper.utils.facetas import Faceta, PortalDaBusca, conferir_pedaco, escolher_faceta
 
 from .parse import RESPOSTA
 from .schemas import ORIGENS, InputCJSGTJPA
@@ -247,7 +266,7 @@ def _lista(
             return resposta
         resposta = pedir_pagina(filtros, pagina)
         if pagina == 1 and contagem is not None and contagem < teto:
-            conferir_pedaco(repr(nome), contagem, _contagem(resposta), tribunal="TJPA", itens="decisões", teto=teto)
+            conferir_pedaco(repr(nome), contagem, _contagem(resposta), PortalDaBusca("TJPA", "decisões"), teto=teto)
         return resposta
 
     return ListaDoIndice(nome, buscar, pedaco.descrever(inp, marca))

@@ -16,6 +16,7 @@ from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from juscraper.core.parse_utils import exigir_json
+from juscraper.utils.pagination import Chamada
 
 from .download import (
     CATALOGO_BODY,
@@ -268,8 +269,10 @@ class TSEScraper(HTTPScraper):
             ``UserWarning``: Ao fim do lote, com as falhas.
 
         Returns:
-            Uma linha por código, com ``caminho_inteiro_teor`` (``None`` na
-                falha) e ``motivo_falha``: ``nao_pdf`` (resposta sem PDF),
+            Uma linha por código, com ``codigo_decisao`` como veio na entrada
+                (inclusive o ``float`` de CSV e a célula vazia),
+                ``caminho_inteiro_teor`` (``None`` na falha) e ``motivo_falha``:
+                ``nao_pdf`` (resposta sem PDF),
                 ``limite_de_requisicoes`` (basta pedir de novo),
                 ``entrada_invalida`` (código inválido ou célula vazia, sem
                 pedido), ``erro_de_gravacao`` ou um motivo de rede de
@@ -289,7 +292,6 @@ class TSEScraper(HTTPScraper):
             tabela,
             lambda linha: self.baixar_inteiro_teor(linha.codigo_decisao, inp.diretorio),
             _LOTE_INTEIRO_TEOR,
-            "TSEScraper.baixar_inteiros_teores",
+            Chamada("TSE", "TSEScraper.baixar_inteiros_teores"),
             inp=inp,
-            tribunal="TSE",
         )

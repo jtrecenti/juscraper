@@ -24,6 +24,7 @@ import requests
 from juscraper.core.exceptions import ColetaParcialError, WafChallengeError
 from juscraper.core.failures import (
     Destino,
+    LoteDeItens,
     consultar_em_lote,
     consultar_processo,
     destino_da_falha,
@@ -32,11 +33,11 @@ from juscraper.core.failures import (
 )
 from juscraper.core.lote import DownloadEmLote, baixar_em_lote
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
-from juscraper.core.waf import requisitar_com_renovacao
-from juscraper.utils.divisao_por_data import baixar_com_teto, baixar_dividindo_por_data
-from juscraper.utils.pagination import Retomada, baixar_com_retomada, baixar_paginas_pedidas
-from juscraper.utils.pagination.laco import levantar_coleta_parcial
-from juscraper.utils.params import run_chunked_search
+from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
+from juscraper.utils.divisao_por_data import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
+from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
+from juscraper.utils.pagination.laco import OpcoesDoLaco, levantar_coleta_parcial
+from juscraper.utils.params import OpcoesDaDivisao, run_chunked_search
 from tests._amostras_de_falha import (
     ENCERRA,
     LINHA,
@@ -55,7 +56,7 @@ from tests._amostras_de_falha import (
     sobe_ou,
     sobe_se_propaga,
 )
-from tests.utils.test_divisao_por_data import (
+from tests.utils._divisao_por_data import (
     _FALHA_NO_MEIO,
     HOJE,
     PISO,
@@ -66,8 +67,8 @@ from tests.utils.test_divisao_por_data import (
     _PortalComIndice,
     _um_por_dia,
 )
-from tests.utils.test_retomada import _contagem, _Entrada, _pagina, _parse
-from tests.utils.test_retomada import _Portal as _PortalDePaginas
+from tests.utils._retomada import _contagem, _Entrada, _pagina, _parse
+from tests.utils._retomada import _Portal as _PortalDePaginas
 
 LOG = logging.getLogger("juscraper.testes.matriz")
 TRADUZ = "traduz"
@@ -137,9 +138,8 @@ def _consultar_processo(exc: BaseException, _request: pytest.FixtureRequest, _mo
     def consultar(cnj: str) -> _Consulta:
         return _Consulta(*consultar_processo(buscar, cnj, tribunal="TJXX", logger=LOG))
 
-    subiu = sobe_ou(
-        exc, lambda: consultar_em_lote(["1", "2"], consultar, lambda _cnj, m: _Consulta(None, m), sleep_time=0)
-    )
+    lote = LoteDeItens(consultar, lambda _cnj, m: _Consulta(None, m), sleep_time=0)
+    subiu = sobe_ou(exc, lambda: consultar_em_lote(["1", "2"], lote))
     return subiu or (LINHA if pedidos == ["1", "2"] else ENCERRA)
 
 
@@ -188,7 +188,8 @@ def _baixar_linha(exc: BaseException, _request: pytest.FixtureRequest, _monkeypa
             raise exc
         return f"/pasta/{linha.codigo}.pdf"
 
-    subiu = sobe_ou(exc, lambda: baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), baixar, _LOTE, "Raspador.baixar"))
+    tabela = pd.DataFrame({"codigo": [1, 2]})
+    subiu = sobe_ou(exc, lambda: baixar_em_lote(tabela, baixar, _LOTE, Chamada("TJXX", "Raspador.baixar")))
     return subiu or (LINHA if pedidos == [1, 2] else ENCERRA)
 
 
@@ -220,7 +221,7 @@ def _requisitar_com_renovacao(
 
     def chamar() -> None:
         try:
-            requisitar_com_renovacao(enviar, "GET", "https://portal", renovar=levantar(exc), tribunal="TJXX")
+            requisitar_com_renovacao(enviar, "GET", "https://portal", WafDoPortal(levantar(exc), "TJXX"))
         except WafChallengeError as traduzida:
             traduzidas.append(traduzida)
 
@@ -255,8 +256,11 @@ def _baixar_paginas_pedidas(
     subiu = sobe_ou(
         exc,
         lambda: baixar_paginas_pedidas(
-            None, _portal_que_falha_em(2, exc), _contagem, tribunal="TJXX",
-            ler_parcial=_parse, sleep_time=0,
+            None, _portal_que_falha_em(2, exc), _contagem, OpcoesDoLaco(
+                tribunal="TJXX",
+                ler_parcial=_parse,
+                sleep_time=0,
+            ),
         ),
     )
     return subiu or LINHA
@@ -290,8 +294,12 @@ def _coleta_retomavel_pedir(
     """Com ``retomada``, a página 3 levanta ``exc`` no pedido, com a 1 e a 2 gravadas."""
     tmp_path: Path = request.getfixturevalue("tmp_path")
     subiu = sobe_ou(exc, lambda: _com_retomada(tmp_path, lambda retomada: baixar_paginas_pedidas(
-        None, _portal_que_falha_em(3, exc), _contagem, tribunal="TJXX",
-        ler_parcial=_parse, sleep_time=0, retomada=retomada,
+        None, _portal_que_falha_em(3, exc), _contagem, OpcoesDoLaco(
+            tribunal="TJXX",
+            ler_parcial=_parse,
+            sleep_time=0,
+            retomada=retomada,
+        ),
     )))
     return subiu or LINHA
 
@@ -308,8 +316,12 @@ def _coleta_retomavel_gravar(
         return _parse(paginas)
 
     subiu = sobe_ou(exc, lambda: _com_retomada(tmp_path, lambda retomada: baixar_paginas_pedidas(
-        None, _PortalDePaginas(), _contagem, tribunal="TJXX",
-        ler_parcial=ler, sleep_time=0, retomada=retomada,
+        None, _PortalDePaginas(), _contagem, OpcoesDoLaco(
+            tribunal="TJXX",
+            ler_parcial=ler,
+            sleep_time=0,
+            retomada=retomada,
+        ),
     )))
     return subiu or LINHA
 
@@ -321,8 +333,12 @@ def _abrir_retomada(exc: BaseException, request: pytest.FixtureRequest, _monkeyp
 
     def baixar(retomada: Retomada | None) -> None:
         baixar_paginas_pedidas(
-            None, _PortalDePaginas(), _contagem, tribunal="TJXX",
-            ler_parcial=_parse, sleep_time=0, retomada=retomada,
+            None, _PortalDePaginas(), _contagem, OpcoesDoLaco(
+                tribunal="TJXX",
+                ler_parcial=_parse,
+                sleep_time=0,
+                retomada=retomada,
+            ),
         )
         raise exc
 
@@ -389,7 +405,7 @@ def _baixar_do_indice(exc: BaseException, _request: pytest.FixtureRequest, monke
             return super().lista(janela, nome, pagina)
 
     busca = _IndiceQueFalha(_itens_em_listas(5, em_b=2), teto=6).busca()
-    return sobe_ou(exc, lambda: baixar_com_teto(busca, None, None, None, auto_chunk=False)) or LINHA
+    return sobe_ou(exc, lambda: baixar_com_teto(busca, None, None, None, OpcoesDaColeta(auto_chunk=False))) or LINHA
 
 
 @sem_avisos
@@ -400,7 +416,9 @@ def _abrir_busca(exc: BaseException, request: pytest.FixtureRequest, _monkeypatc
 
     def baixar(pedido: int, falha: BaseException) -> Callable[[Retomada], object]:
         busca = replace(_busca_que_falha_em(portal, (None, None, pedido), falha), listas_da_janela=lambda _p, _j: None)
-        return lambda retomada: baixar_com_teto(busca, None, None, None, auto_chunk=False, retomada=retomada)
+        return lambda retomada: baixar_com_teto(
+            busca, None, None, None, OpcoesDaColeta(auto_chunk=False, retomada=retomada)
+        )
 
     with pytest.raises(ColetaParcialError):
         _com_retomada(tmp_path, baixar(2, requests.ConnectionError("portal caiu")))
@@ -421,7 +439,10 @@ def _run_chunked_search(exc: BaseException, _request: pytest.FixtureRequest, _mo
 
     def chamar() -> None:
         try:
-            run_chunked_search(buscar, data_inicio="01/01/2024", data_fim="25/01/2024", dedup_key="id", max_dias=10)
+            run_chunked_search(
+                buscar, data_inicio="01/01/2024", data_fim="25/01/2024", dedup_key="id",
+                opcoes=OpcoesDaDivisao(max_dias=10),
+            )
         except ColetaParcialError as erro:
             if erro is exc:
                 raise

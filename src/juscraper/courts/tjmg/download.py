@@ -18,12 +18,14 @@ from juscraper.utils.divisao_por_data import (
     JanelaDaColeta,
     ListaDoIndice,
     ListasDaJanela,
+    OpcoesDaColeta,
     baixar_com_teto,
 )
 from juscraper.utils.opcoes import Opcao, Opcoes
 from juscraper.utils.pagination import (
     PaginaEsperada,
     exigir_pagina,
+    pagina_pedida,
 )
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, data_usuario_iso, to_br_date
 
@@ -331,15 +333,26 @@ def cjsg_download(
         HTML bruto de cada página baixada.
     """
     # Os nomes são resolvidos antes do captcha: o nome que não está no formulário não gasta a validação.
-    selecoes = _selecoes_dos_filtros(inp, _abrir_formulario(request_fn))
-    _validar_captcha(request_fn, session)
+    @functools.cache
+    def abrir_a_sessao() -> dict[str, list[str]]:
+        selecoes = _selecoes_dos_filtros(inp, _abrir_formulario(request_fn))
+        _validar_captcha(request_fn, session)
+        return selecoes
 
     def pedir(pagina: int, total: int, extra: Mapping[str, Parametro]) -> str:
-        return _fetch_page_revalidating(request_fn, session, {**_build_params(inp, pagina, total, selecoes), **extra})
+        params = {**_build_params(inp, pagina, total, abrir_a_sessao()), **extra}
+        return _fetch_page_revalidating(request_fn, session, params)
 
-    base = _build_params(inp, 1, 1, selecoes)
+    @functools.cache
+    def base() -> dict:
+        return _build_params(inp, 1, 1, abrir_a_sessao())
+
     consulta = _Consulta(pedir, base)
-    return _baixar(inp, _fetch_page(request_fn, base), consulta, sleep_time=sleep_time, retomada=retomada)
+    # Com pasta (e a página 1 na seleção), a sessão e a página 1 saem do primeiro pedido de página,
+    # para a pasta completa voltar sem requisição.
+    adiar = retomada is not None and pagina_pedida(inp.paginas_normalizadas, 1)
+    primeira = None if adiar else _fetch_page(request_fn, base())
+    return _baixar(inp, primeira, consulta, sleep_time=sleep_time, retomada=retomada)
 
 
 def _valores(valor: Parametro) -> list[str]:
@@ -447,12 +460,13 @@ class _Consulta:
 
     ``pedir(pagina, total, extra)`` baixa uma página da busca, com ``extra``
     sobre os parâmetros dela; ``total`` é o ``totalLinhas`` que a página 1 da
-    lista informou (``1`` na própria página 1). ``base`` são os parâmetros da
-    página 1 da busca, para separar os de cada lista da busca categorizada.
+    lista informou (``1`` na própria página 1). ``base()`` são os parâmetros da
+    página 1 da busca, para separar os de cada lista da busca categorizada; ela
+    abre a sessão, se ainda não está aberta.
     """
 
     pedir: Callable[[int, int, Mapping[str, Parametro]], str]
-    base: dict
+    base: Callable[[], dict]
     totais: dict[tuple[tuple[str, tuple[str, ...]], ...], int] = field(default_factory=dict)
 
     def pagina(self, html: str, extra: Mapping[str, Parametro], numero: int) -> _Pagina:
@@ -493,13 +507,13 @@ class _Consulta:
             return None
         return ListasDaJanela([
             ListaDoIndice(nome or "", functools.partial(self.pedir_da_lista, {**pagina.extra, **extra}))
-            for nome, extra in _listas(pagina.html, {**self.base, **pagina.extra})
+            for nome, extra in _listas(pagina.html, {**self.base(), **pagina.extra})
         ])
 
 
 def _baixar(
     inp: InputCJSGTJMG,
-    primeira: str,
+    primeira: str | None,
     consulta: _Consulta,
     *,
     sleep_time: float,
@@ -513,7 +527,8 @@ def _baixar(
 
     Args:
         inp: Entrada validada de ``cjsg``.
-        primeira: A página 1 da busca, já baixada, que não é pedida de novo.
+        primeira: A página 1 da busca, já baixada, que não é pedida de novo; ``None`` com ``retomada`` e a
+            página 1 na seleção, em que ela sai do primeiro pedido de página (a pasta completa não pede nada).
         consulta: Os pedidos da busca (:class:`_Consulta`).
         sleep_time: Pausa, em segundos, entre as requisições.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio.
@@ -545,8 +560,10 @@ def _baixar(
         inp.paginas_normalizadas,
         inicio,
         fim,
-        auto_chunk=inp.auto_chunk,
-        primeira=consulta.pagina(primeira, _datas_da_janela(inicio, fim), 1),
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            primeira=None if primeira is None else consulta.pagina(primeira, _datas_da_janela(inicio, fim), 1),
+            retomada=retomada,
+        ),
     )
     return [pagina.texto() for pagina in paginas]

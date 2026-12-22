@@ -15,15 +15,17 @@ from typing import Any
 
 from ...core.avisos import avisar
 from ...core.exceptions import PaginaInesperadaError
-from ...core.failures import avisar_falhas, consultar_processo, exemplos_do_aviso
+from ...core.failures import LoteDeItens, avisar_falhas, consultar_processo, exemplos_do_aviso
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import exigir_json
 from ...utils.pagination import Paginas, RespostaJson, Retomada, baixar_paginas_pedidas
+from ...utils.pagination.laco import OpcoesDoLaco
 from .listar_sessoes_parse import EPROC_URL, registros_da_pagina, sessoes_parse_manager
 from .lote import (
     MOTIVO_RESPOSTA_VAZIA,
     SEGUNDA_RODADA_JA_PEDIU,
+    LoteEmDuasRodadas,
     consultar_em_duas_rodadas,
     id_sessao_valido,
     separar_falhas_e_vazios,
@@ -97,12 +99,14 @@ def sessoes_download_manager(
         paginas,
         lambda pagina: pedir_datatables(request_fn, ACAO_SESSOES, build_sessoes_data(pagina, *intervalo)),
         lambda dados: _RESPOSTA.contagem(dados, resultados_por_pagina=RESULTADOS_POR_PAGINA, tribunal="STM"),
-        tribunal="STM",
-        ler_parcial=sessoes_parse_manager,
-        sleep_time=sleep_time,
-        itens_da_pagina=_RESPOSTA.itens_da_pagina,
-        itens="sessões",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="STM",
+            ler_parcial=sessoes_parse_manager,
+            sleep_time=sleep_time,
+            itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            itens="sessões",
+            retomada=retomada,
+        ),
     )
 
 
@@ -173,13 +177,17 @@ def pautas_download_manager(
     """
     consultas, motivos = consultar_em_duas_rodadas(
         ids,
-        lambda id_sessao, _anterior: _consultar_pauta(request_fn, id_sessao, sleep_time),
-        lambda id_sessao, motivo: ConsultaDePauta(id_sessao, None, motivo),
-        sleep_time=sleep_time,
+        LoteEmDuasRodadas(
+            LoteDeItens(
+                lambda id_sessao: _consultar_pauta(request_fn, id_sessao, sleep_time),
+                lambda id_sessao, motivo: ConsultaDePauta(id_sessao, None, motivo),
+                sleep_time=sleep_time,
+                valido=id_sessao_valido,
+                tabela_do_item=lambda _id_sessao, consulta: pautas_parse_manager([consulta]),
+            ),
+            "STM pautas",
+        ),
         retomada=retomada,
-        tabela_do_item=lambda _id_sessao, consulta: pautas_parse_manager([consulta]),
-        descricao="STM pautas",
-        valido=id_sessao_valido,
     )
     falhas, vazias = separar_falhas_e_vazios(ids, motivos, "sessão")
     avisar_falhas(falhas, metodo, "consulta(s) de pauta", "Essas sessões saem numa linha com o motivo_falha.")

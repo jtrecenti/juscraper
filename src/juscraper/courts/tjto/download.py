@@ -20,6 +20,7 @@ from juscraper.utils.pagination import (
     mensagem_de_coleta_parcial,
 )
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import cjsg_parse_manager, ids_dos_documentos
 from .schemas import InputCJPGTJTO, InputCJSGTJTO
 
@@ -180,13 +181,15 @@ def cjsg_download_manager(
         inp.paginas_normalizadas,
         _get_page,
         _contagem,
-        tribunal="TJTO",
-        sleep_time=sleep_time,
-        ler_parcial=cjsg_parse_manager,
-        mensagem_parcial=_mensagem_parcial,
-        itens_da_pagina=_documentos,
-        itens="documentos",
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJTO",
+            sleep_time=sleep_time,
+            ler_parcial=cjsg_parse_manager,
+            mensagem_parcial=_mensagem_parcial,
+            itens_da_pagina=_documentos,
+            itens="documentos",
+            retomada=retomada,
+        ),
     )
 
 

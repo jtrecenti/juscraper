@@ -5,12 +5,11 @@ import pandas as pd
 
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
+from juscraper.utils.cnj import CNJ_FORMATADO_RE
 
 
 def _extrair_campos_inteiro_teor(full_text: str, summary_div: HtmlElement | None) -> dict:
     campos: dict = {"inteiro_teor": full_text}
-    if processo := re.search(r"PROCESSO\s*(?:N[oº°]?\s*:?\s*)?(\d[\d.-]+)", full_text, re.IGNORECASE):
-        campos["processo"] = processo.group(1).strip()
     if classe := re.search(r"CLASSE:\s*(.+?)(?:\s*\(\d+\))", full_text, re.IGNORECASE):
         campos["classe"] = classe.group(1).strip()
     if assunto := re.search(r"ASSUNTO\(?S?\)?\s*:\s*\[(.+?)\]", full_text, re.IGNORECASE):
@@ -48,6 +47,12 @@ def _parse_item(item_div: HtmlElement) -> dict:
     if hidden_div is not None:
         full_text = normalizar_texto(element_text(hidden_div, strip=True))
         result.update(_extrair_campos_inteiro_teor(full_text, summary_div))
+
+    # O título traz o assunto e o CNJ; o texto da decisão nem sempre traz "Processo nº", e o
+    # número que segue o rótulo pode ser outro (o de origem citado na decisão).
+    h5 = next(item_div.iter("h5"), None)
+    if h5 is not None and (cnj := CNJ_FORMATADO_RE.search(element_text(h5))):
+        result["processo"] = cnj.group()
 
     return result
 

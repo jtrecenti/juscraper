@@ -140,8 +140,6 @@ Status observado no cenário informado, sem garantia de disponibilidade atual. S
 
 Tabelas geradas em 2026-12-19.
 
-[Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/docs/_dev/status-dos-raspadores.md)
-
 ### Tribunais
 
 | Fonte | Endpoint | Estado | Verificação | Válido até |
@@ -653,7 +651,7 @@ O `juscraper` acessa apenas interfaces públicas dos tribunais e agregadores ofi
 
 ## Contribuição
 
-Interessado em contribuir? O guia de contribuição, com o ambiente de desenvolvimento, os testes e as regras de cada área, está no [CONTRIBUTING.md](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md). Este projeto segue um [Código de Conduta](https://github.com/jtrecenti/juscraper/blob/main/CONDUCT.md); ao contribuir, você concorda em respeitá-lo.
+Interessado em contribuir? O guia de contribuição, com o ambiente de desenvolvimento, os testes e as regras de todo PR, está no [CONTRIBUTING.md](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md). Este projeto segue um [Código de Conduta](https://github.com/jtrecenti/juscraper/blob/main/CONDUCT.md); ao contribuir, você concorda em respeitá-lo.
 
 <!-- contribuidores:inicio -->
 ### Contribuidores

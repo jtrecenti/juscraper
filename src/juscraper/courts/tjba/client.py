@@ -1,16 +1,21 @@
 """Raspador do Tribunal de Justiça do Estado da Bahia (TJBA)."""
 
+import functools
 from collections.abc import Mapping
 from typing import Any, ClassVar, NoReturn
 
 import numpy as np
 import pandas as pd
 
+from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cposg
+from juscraper.utils.opcoes import CatalogosLidos
+from juscraper.utils.pagination import PastaDeRetomada
 
-from .download import cjsg_download
-from .parse import cjsg_parse
+from . import parse
+from .download import COLUNAS_DA_DECISAO, cjsg_download
+from .exceptions import DecisoesRepetidasWarning
 from .schemas import InputCJSGTJBA
 
 
@@ -20,7 +25,7 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJBA
     _cjsg_download = staticmethod(cjsg_download)
-    _cjsg_parse = staticmethod(cjsg_parse)
+    _cjsg_parse = staticmethod(parse.cjsg_parse)
 
     BASE_URL = "https://jurisprudenciaws.tjba.jus.br/graphql"
 
@@ -39,6 +44,43 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
                 ``{"cjsg": {"timeout": 60, "max_retries": 5}}``.
         """
         super().__init__("TJBA", sleep_time=sleep_time, politica=politica)
+        # As listas de opções lidas do portal ficam nesta instância (``CatalogosLidos``).
+        self._cjsg_download = functools.partial(cjsg_download, catalogos=CatalogosLidos())
+
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
+        """Converte os resultados de :meth:`cjsg_download` em tabela e avisa da decisão que veio repetida.
+
+        A ordem do portal entre decisões da mesma data de publicação muda de um
+        pedido para outro, e a mesma decisão pode vir em duas páginas, no lugar
+        de outra, que fica de fora (``docs/condutas-dos-sistemas.qmd``, "Ordem
+        que se embaralha entre as páginas"). A tabela fica como o portal
+        entregou; a repetição sai num :class:`~juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning`.
+        A coleta completa de :meth:`cjsg_download` (``paginas=None``) já a evita (ver :meth:`cjsg`).
+        Só as linhas com ``hash`` entram na conta: duas decisões sem ``hash`` do mesmo processo, dia e órgão
+        ficam na tabela, porque a coleta completa as distingue pelo texto, e não pelas colunas do aviso.
+
+        Args:
+            resultados_brutos: Lista devolvida por :meth:`cjsg_download` ou
+                pasta de ``retomada``, cujas tabelas são juntadas.
+
+        Returns:
+            Uma linha por decisão entregue, com as colunas descritas em :meth:`cjsg`.
+        """
+        tabela = super().cjsg_parse(resultados_brutos)
+        # Sem o ``hash``, duas decisões do mesmo processo, dia e órgão empatam nas colunas de ``COLUNAS_DA_DECISAO``:
+        # a coleta completa as distingue pelo texto (``_chave_da_decisao``), mas a tabela não tem coluna para isso.
+        n_repetidas = int((tabela.duplicated(COLUNAS_DA_DECISAO) & tabela["hash"].notna()).sum())
+        if n_repetidas:
+            quantas = "1 decisão veio repetida" if n_repetidas == 1 else f"{n_repetidas} decisões vieram repetidas"
+            avisar(
+                f"TJBA: {quantas} no resultado. O portal ordena as decisões da mesma data de publicação de um "
+                "jeito diferente a cada pedido de página, e cada repetição pode ter tomado o lugar de outra "
+                "decisão, que ficou de fora. A coleta completa (paginas=None) já tira as repetidas e repassa as "
+                "páginas; com paginas=, para completar a coleta, repita a busca e junte os resultados sem "
+                f"as repetições ({', '.join(COLUNAS_DA_DECISAO)} identificam a decisão).",
+                DecisoesRepetidasWarning,
+            )
+        return tabela
 
     def cpopg(self, id_cnj: str | list[str]) -> NoReturn:
         """Consulta processual de primeiro grau: não implementada para o TJBA, porque o portal exige captcha.
@@ -65,6 +107,16 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
     ) -> pd.DataFrame:
         """Busca jurisprudência no TJBA.
 
+        O portal desempata de um jeito diferente a cada pedido as decisões da
+        mesma data de publicação, e a paginação repete umas e perde outras com o
+        total certo. Com ``paginas=None``, a coleta tira as repetidas e pede as
+        páginas de cada janela de novo, até 4 vezes, até somarem o total; duas
+        passadas seguidas sem decisão nova a encerram, com ``UserWarning`` com o
+        que o portal não serviu (em 14/03/2024, ele informa 1.020 decisões e serve
+        1.016). Custa até 4 pedidos a mais por página num dia cheio, e nenhum se a primeira passada já soma o total. Com
+        ``paginas`` explícito, a tabela fica como o portal entrega, e a decisão
+        repetida sai em :class:`~juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning`.
+
         Args:
             pesquisa: Termo de busca.
             paginas: Páginas 1-based; ``None`` baixa todas. O portal entrega só
@@ -77,13 +129,16 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
         porque o portal segue indexando. O dia que sozinho passa do teto vem até
         10.000 resultados, com ``UserWarning``.
 
+        ``relatores`` é conferido na lista de relatores do portal, lida na
+        primeira busca que a usa e guardada na instância do raspador, sem
+        validade: para a lista nova, crie outro raspador.
+
         Raises:
             TypeError: Filtro desconhecido.
             ValidationError: Filtro inválido.
             ValueError: Página além do teto de 10.000 resultados, antes da
                 requisição; nome de ``relatores`` fora da lista de relatores do
-                portal, com os mais parecidos, antes da busca; ou erro na
-                resposta da API GraphQL.
+                portal, antes da busca; ou erro na resposta da API GraphQL.
             InvalidJSONResponseError: Resposta sem JSON (corpo vazio ou HTML)
                 depois das tentativas do perfil ``"cjsg"``, ou JSON que não é objeto.
             PaginaInesperadaError: Lista de relatores do portal que não vem,

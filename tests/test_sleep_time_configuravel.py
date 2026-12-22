@@ -22,15 +22,15 @@ import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.core.http import HTTPScraper
 from tests._ast_do_pacote import arvores_do_pacote, nome_de, nos_da_arvore
+from tests._cjsg_samples_contract import PORTAIS, rodar
+from tests._contrato_paginas_explicitas import _registrar_busca
 from tests._helpers import classe_da_sigla, subclasses
-from tests.test_cjsg_samples_contract import PORTAIS, rodar
-from tests.test_contrato_paginas_explicitas import _registrar_busca
-from tests.tjmt.test_cjsg_contract import TAMANHO_DOS_SAMPLES
-from tests.tjmt.test_cjsg_contract import _add_page as _add_pagina_tjmt
+from tests.tjmt._cjsg_contract import TAMANHO_DOS_SAMPLES
+from tests.tjmt._cjsg_contract import _add_page as _add_pagina_tjmt
+from tests.tjrr._cjsg_contract import _add_post_initial
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
-from tests.tjrr.test_cjsg_contract import _add_post_initial
+from tests.trf3._cjsg_contract import SEMESTRE, _semestre
 from tests.trf3._cjsg_mock import add_page, add_search
-from tests.trf3.test_cjsg_contract import SEMESTRE, _semestre
 
 SLEEP_TIME = 0.25
 

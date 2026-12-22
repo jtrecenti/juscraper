@@ -3,8 +3,30 @@
 Cada caso mede, alternando na mesma rodada, o tempo de CPU do parser e o do
 parse puro do mesmo HTML por ``lxml.html.document_fromstring``, e reprova
 quando a razão entre os dois passa de ``MARGEM`` vezes a razão-base do caso
-(``RAZAO_BASE``). O que a guarda mede, os números e o que fazer quando ela
-reprova estão em ``docs/_dev/leitura-de-html.md`` > **Guarda de desempenho**.
+(``RAZAO_BASE``). A margem é de 3 vezes e a medida é a menor de 7 rodadas (21 quando passa do
+limite sem chegar ao dobro dele). Mede cinco parsers pesados sobre os samples do repositório: o
+``cjsg`` do TJMS e o do STM, a ``parse_arvore`` do eSAJ, o ``cposg`` do TJSP e o ``cpopg`` do TRF6.
+
+Por que a razão, e não o tempo: o parse puro roda na mesma máquina e na mesma carga que o parser, e
+a razão desconta as duas coisas. Em 14/12/2026, nos runners do GitHub (5 modelos de CPU, Python 3.11,
+3.13 e 3.15), a razão de cada caso ficou no máximo 1,32 vez acima da mediana, e o tempo absoluto
+variou até 3,2 vezes entre runners, o mesmo tamanho da regressão que se quer pegar. O código
+anterior ao #1061 sobe a razão de 4,9 a 9,7 vezes, e desfazer o DFS da ``parse_arvore``, mais de
+200 vezes.
+
+Por que o tempo de CPU da thread (``time.thread_time``), e não o de relógio: o relógio conta também
+a espera fora da CPU, que com a máquina carregada estica mais a medida longa (o parser) que a curta
+(em 17/12/2026, num Mac de 6 núcleos com 12 laços ocupados, o relógio deu razões até 4,6 vezes a
+base, e o tempo de CPU, até 1,4). No Windows, o ``thread_time`` anda em passos de ~15,6 ms, maiores
+que as medidas, e a guarda não roda: o custo do parser não depende do sistema.
+
+Quando reprova: rodar o arquivo de novo, sozinho (``uv run pytest tests/test_desempenho_dos_parsers.py``,
+cerca de 1 s); se reprovar de novo, é regressão. Achar o trecho lento com um perfil do caso (``cProfile``
+ou ``py-spy``); as causas comuns são HTML lido fora do ``parse_html``, seletor compilado por chamada, a
+mesma página parseada mais de uma vez e busca nos ancestrais para cada nó (quadrática). Se o parser ficou
+mais caro por motivo legítimo, medir a razão nova (``_razao(_caso(nome), 21)``) e atualizar o ``RAZAO_BASE``
+do caso no mesmo PR, com a medida na descrição; não subir a ``MARGEM``. Parser pesado novo entra como
+caso novo, com a razão-base medida no Mac e nos runners.
 """
 
 import gc
@@ -111,7 +133,7 @@ def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> f
     return min(do_parser) / min(da_regua)
 
 
-# O tempo de CPU da thread não conta a espera fora da CPU (docs/_dev/leitura-de-html.md). No Windows, ele
+# O tempo de CPU da thread não conta a espera fora da CPU (ver o docstring do módulo). No Windows, ele
 # anda em passos de ~15,6 ms, maiores que as medidas, e as pernas de Linux e macOS já pegam a regressão.
 @pytest.mark.skipif(sys.platform == "win32", reason="thread_time do Windows anda em passos de ~15,6 ms")
 @pytest.mark.parametrize("nome", list(RAZAO_BASE))
@@ -125,6 +147,7 @@ def test_parser_nao_volta_a_ficar_lento(nome):
 
     assert razao <= limite, (
         f"{nome}: o parser levou {razao:.1f} vezes o parse puro do mesmo HTML pelo lxml; a base é "
-        f"{RAZAO_BASE[nome]:.1f} e o limite, {limite:.1f}. Veja docs/_dev/leitura-de-html.md "
-        "> Guarda de desempenho."
+        f"{RAZAO_BASE[nome]:.1f} e o limite, {limite:.1f}. Rode o arquivo de novo, sozinho; se "
+        "reprovar outra vez, ache o trecho lento (docstring do módulo) ou, se o custo maior é legítimo, atualize "
+        "RAZAO_BASE no mesmo PR, sem subir a MARGEM."
     )

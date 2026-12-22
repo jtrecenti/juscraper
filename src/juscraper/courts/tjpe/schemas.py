@@ -27,12 +27,12 @@ MAX_PESQUISA = 100
 
 
 class InputCJSGTJPE(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJPE."""
+    """Filtros de :meth:`TJPEScraper.cjsg`."""
 
     relator: str | None = Field(default=None, description="Nome inteiro, como na lista do formulário.")
     classe: str | None = Field(
         default=None,
-        description='Código CNJ da classe, em texto, como na lista do formulário (``"198"`` é apelação cível).',
+        description='Código CNJ da classe, como na lista do formulário (``"198"`` é apelação cível).',
     )
     assunto: str | None = Field(default=None, description="Código CNJ do assunto, como na lista do formulário.")
     meio_tramitacao: MeioTramitacao | None = Field(default=None, description="Sem valor, busca os dois meios.")

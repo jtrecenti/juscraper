@@ -4,6 +4,7 @@ O pacote se divide por assunto, e os raspadores importam daqui:
 
 - :mod:`.contagem`: contagem de resultados e de páginas na resposta (HTML e JSON);
 - :mod:`.selecao`: a seleção opaca :class:`Paginas` e os helpers que a leem;
+- :mod:`.chamada`: :class:`Chamada`, o método público e o tribunal que viajam juntos;
 - :mod:`.conferencia`: conferência de cada resposta antes da leitura;
 - :mod:`.teto`: portais que só entregam os primeiros resultados de uma busca;
 - :mod:`.laco`: :func:`baixar_paginas_pedidas`, o laço de páginas comum;
@@ -11,6 +12,7 @@ O pacote se divide por assunto, e os raspadores importam daqui:
 - :mod:`.cursor`: :class:`ColetaPorCursor`, as unidades das buscas por cursor, com e sem pasta.
 """
 from ._identidade import ImpressaoNaIdentidade, identidade_da_busca, impressao_dos_itens
+from .chamada import SEM_CHAMADA, Chamada
 from .conferencia import ConferenciaDePaginas, PaginaEsperada, exigir_avanco_do_cursor, exigir_pagina
 from .contagem import (
     AvisoVazio,
@@ -28,6 +30,7 @@ from .contagem import (
 from .cursor import ColetaPorCursor
 from .laco import (
     baixar_paginas_pedidas,
+    coleta_completa,
     ler_as_baixadas,
     levantar_coleta_parcial,
     mensagem_de_coleta_parcial,
@@ -57,7 +60,9 @@ from .selecao import (
 from .teto import recusar_alem_do_teto
 
 __all__ = [
+    "SEM_CHAMADA",
     "AvisoVazio",
+    "Chamada",
     "ColetaPorCursor",
     "ConferenciaDePaginas",
     "Contagem",
@@ -70,6 +75,7 @@ __all__ = [
     "SelecaoBruta",
     "baixar_com_retomada",
     "baixar_paginas_pedidas",
+    "coleta_completa",
     "contagem_json",
     "contagem_pelos_resultados",
     "descrever_paginas",

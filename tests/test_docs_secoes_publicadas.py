@@ -6,7 +6,8 @@ from functools import cache
 import griffe
 
 from tests._api_publicada import e_stub, metodos_publicados, rotulo, secoes
-from tests.schemas.test_docstring_parity import docstring_bullets, filtros
+from tests.schemas._docstring_parity import docstring_bullets
+from tests.schemas._filtros_docs import filtros
 
 _PREFIXO = {griffe.ParameterKind.var_positional: "*", griffe.ParameterKind.var_keyword: "**"}
 

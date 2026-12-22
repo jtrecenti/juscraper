@@ -20,6 +20,7 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.courts.tjes.client import TJESScraper
 from juscraper.courts.tjes.download import _RESPOSTA
+from juscraper.utils.cnj import CNJ_FORMATADO
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
@@ -186,6 +187,27 @@ class TestCJSGTJES(CJSGComum):
         classe = "Embargos de Declaração"
         com_filtro = scraper.cjsg_download("dano moral", core="turma_recursal_legado", classe=classe, paginas=1)
         _conferir_filtro(total_sem_filtro("turma_recursal_legado"), com_filtro, scraper.cjsg_parse, "classe", classe)
+
+    def test_processo_da_turma_recursal_no_formato_cnj(self, scraper: TJESScraper):
+        """O core manda o CNJ sem os zeros à esquerda; ``processo`` sai formatado.
+
+        O que não sai formatado é o número que não é CNJ do TJES, só com dígitos
+        (número antigo dos Juizados ou dígito verificador errado na fonte).
+        """
+        processos = scraper.cjsg("dano moral", core="turma_recursal_legado", paginas=1)["processo"]
+        formatados = processos.str.fullmatch(CNJ_FORMATADO)
+        assert formatados.any(), processos.tolist()
+        assert processos[~formatados].str.fullmatch(r"\d+").all(), processos[~formatados].tolist()
+
+    def test_processo_do_legado_no_formato_cnj(self, scraper: TJESScraper):
+        """O core junta o número antigo ao CNJ com " | "; ``processo`` sai só com o CNJ.
+
+        Em 21/12/2026, todo número do core trazia um CNJ, e a página 1 de "dano
+        moral" trazia números com e sem o antigo.
+        """
+        df = scraper.cjsg("dano moral", core="legado", paginas=1)
+        assert df["processo"].str.fullmatch(CNJ_FORMATADO, na=False).all(), df["processo"].tolist()
+        assert df["numero_antigo"].notna().any(), df["numero_antigo"].tolist()
 
     def test_core_pje2g_mono(self, scraper: TJESScraper):
         """Querying the pje2g_mono core works."""

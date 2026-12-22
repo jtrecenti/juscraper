@@ -5,78 +5,11 @@ import json
 import pytest
 import responses
 from pydantic import ValidationError
-from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
-
-BASE = "https://sistemas.tjes.jus.br/consulta-jurisprudencia/api/search"
-
-
-def _clausula(campo: str, nome: str) -> str:
-    """O filtro na ``q``: o nome com e sem espaço nas pontas, fora da nota de relevância."""
-    return f'{campo}:("{nome}" OR "{nome} " OR " {nome}" OR " {nome} ")^=0'
-
-
-def _params(
-    pesquisa: str,
-    pagina: int,
-    *,
-    core: str = "pje2g",
-    tamanho_pagina: int = 20,
-    busca_exata: bool = False,
-    data_inicio: str | None = None,
-    data_fim: str | None = None,
-    relator: str | None = None,
-    orgao_julgador: str | None = None,
-    classe: str | None = None,
-    jurisdicao: str | None = None,
-    comarca: str | None = None,
-    assunto: str | None = None,
-    ordenacao: str | None = None,
-) -> dict:
-    # Ver ``tjes.download._q``.
-    filtros = {
-        "magistrado": relator,
-        "orgao_julgador": orgao_julgador,
-        "classe_judicial": classe,
-        "lista_assunto": assunto,
-        "jurisdicao": jurisdicao,
-        "comarca": comarca,
-    }
-    clausulas = [_clausula(campo, v) for campo, v in filtros.items() if v]
-    if not pesquisa:
-        q = " AND ".join(clausulas) or "*"
-    else:
-        termo = f'"{pesquisa}"' if busca_exata else pesquisa
-        if clausulas or data_inicio or data_fim:
-            termo = f"({termo})"
-        q = " AND ".join([termo, *clausulas])
-    params = {
-        "core": core,
-        "q": q,
-        "page": str(pagina),
-        "per_page": str(tamanho_pagina),
-    }
-    if data_inicio:
-        params["dataIni"] = data_inicio
-    if data_fim:
-        params["dataFim"] = data_fim
-    if ordenacao:
-        params["sort"] = ordenacao
-    return params
-
-
-def _add_page(pesquisa: str, pagina: int, sample_path: str, **kwargs) -> None:
-    responses.add(
-        responses.GET,
-        BASE,
-        body=load_sample("tjes", sample_path),
-        status=200,
-        content_type="application/json",
-        match=[query_param_matcher(_params(pesquisa, pagina, **kwargs))],
-    )
+from tests.tjes._cjsg_contract import _add_page
 
 
 def test_cjsg_rejects_pje1g_core(mocker):
@@ -102,6 +35,10 @@ def test_cjsg_core_legado_preenche_colunas_canonicas(mocker):
         assert df[coluna].notna().all(), coluna
     primeira = df.iloc[0]
     assert primeira["processo"] == "0014394-89.2014.8.08.0012"
+    assert primeira["numero_antigo"] is None
+    # A fonte junta o número antigo ao CNJ: "024.08.040308-2 | 0040308-32.2008.8.08.0024".
+    com_antigo = df[df["processo"] == "0040308-32.2008.8.08.0024"].iloc[0]
+    assert com_antigo["numero_antigo"] == "024.08.040308-2"
     assert primeira["relator"] == "SAMUEL MEIRA BRASIL JUNIOR"
     assert primeira["ementa"].strip().startswith("ACÓRDÃO")
     assert "EMENTA: APELAÇÃO CÍVEL" in primeira["ementa"]
@@ -121,8 +58,8 @@ def test_cjsg_core_turma_recursal_legado_preenche_colunas_canonicas(mocker):
     for coluna in ("processo", "ementa", "relator", "orgao_julgador", "classe", "data_julgamento"):
         assert df[coluna].notna().all(), coluna
     primeira = df.iloc[0]
-    # O número vem como a fonte o entrega: só dígitos, sem os zeros à esquerda.
-    assert primeira["processo"] == "145275020158080545"
+    # A fonte manda só os dígitos, sem os zeros à esquerda ("145275020158080545").
+    assert primeira["processo"] == "0014527-50.2015.8.08.0545"
     assert primeira["relator"] == "PAULA CHEIM JORGE"
     assert primeira["classe"] == "Recurso Inominado"
     assert "ACÓRDÃO" in primeira["ementa"]

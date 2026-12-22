@@ -21,7 +21,7 @@ from .._esaj.cjpg import EsajCjpgScraper
 from .._esaj.cpopg import EsajCpopgScraper
 from .._esaj.download import HEADERS_DO_ESAJ, pasta_da_chamada
 from .._esaj.falhas_processo import (
-    TabelaDoProcesso,
+    NaRetomada,
     avisar_falhas_da_pasta,
     avisar_falhas_de_processo,
     motivos_da_pasta,
@@ -31,7 +31,7 @@ from .._esaj.schemas import InputCJSGEsajBase
 from .cposg_download import cposg_download_html
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
 from .eproc.parse import Endpoint
-from .eproc.raspador import EprocTJSPMixin
+from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
 from .exceptions import QueryTooLongError
 from .forms import build_tjsp_cjsg_body
 from .schemas import (
@@ -73,6 +73,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     TRIBUNAL_NAME = "TJSP"
     CPOSG_PATH = "cposg/"
     MOVIMENTACOES_AJAX = True
+    FONTES_FORA_DO_ESAJ = frozenset({"eproc"})
     INPUT_CJSG = InputCJSGTJSP
     INPUT_CJPG = InputCJPGTJSP
     INPUT_CPOPG = InputCPOPGTJSP
@@ -205,7 +206,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG).
 
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
-        :meth:`EsajSearchScraper.cjsg`, mas ``pesquisa`` aceita string vazia,
+        ``EsajSearchScraper.cjsg``, mas ``pesquisa`` aceita string vazia,
         para buscar só por filtros. O eSAJ aceita até 1 ano entre
         ``data_julgamento_inicio`` e ``data_julgamento_fim``; com
         ``auto_chunk`` (o default), o intervalo maior é dividido em janelas, e
@@ -267,8 +268,12 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``id_jurisprudencia``, ``classe``, ``tipo_documento``,
                 ``relator_para_acordao`` e ``decisao`` nas do eproc), com
                 ``fonte`` dizendo de onde veio cada linha; ``int`` com o
-                total de resultados quando ``count_only=True``. A data que o
-                eSAJ grava como 30/12/1899, no lugar da que falta, sai vazia.
+                total de resultados quando ``count_only=True``. Nas linhas do
+                eproc, ``processo`` é o CNJ sem o sufixo ``/TJSP``,
+                ``classe``, o nome da classe sem a sigla, e
+                ``tipo_documento``, ``"Acórdão"`` ou ``"Decisão monocrática"``.
+                A data que o eSAJ grava como 30/12/1899, no lugar da que falta,
+                sai vazia.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -308,7 +313,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjsg_parse` lê.
         """
-        return self._baixar_por_fonte(self._busca_cjsg(), pesquisa, paginas, diretorio, kwargs, self._cjsg_download)
+        chamada = ChamadaPublica(pesquisa, paginas, diretorio, kwargs)
+        return self._baixar_por_fonte(self._busca_cjsg(), chamada, self._cjsg_download)
 
     def cjsg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjsg_download`, ou a pasta de ``retomada``.
@@ -377,7 +383,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).
 
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
-        :meth:`EsajCjpgScraper.cjpg`. O eSAJ aceita até 1 ano entre
+        ``EsajCjpgScraper.cjpg``. O eSAJ aceita até 1 ano entre
         ``data_julgamento_inicio`` e ``data_julgamento_fim``; com
         ``auto_chunk`` (o default), o intervalo maior é dividido em janelas.
 
@@ -436,9 +442,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``id_jurisprudencia``, ``tipo_documento``,
                 ``data_julgamento`` e ``data_publicacao`` nas do eproc), com
                 ``fonte`` dizendo de onde veio cada linha; ``int`` com o
-                total de resultados quando ``count_only=True``. A
-                ``data_disponibilizacao`` que o eSAJ grava como 30/12/1899,
-                no lugar da que falta, sai vazia.
+                total de resultados quando ``count_only=True``. Nas linhas do
+                eproc, ``vara`` é o órgão julgador e ``relator``, o
+                magistrado, como no eSAJ. A ``data_disponibilizacao`` que o
+                eSAJ grava como 30/12/1899, no lugar da que falta, sai vazia.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -477,14 +484,15 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
         """
-        return self._baixar_por_fonte(self._busca_cjpg(), pesquisa, paginas, diretorio, kwargs, self._cjpg_download)
+        chamada = ChamadaPublica(pesquisa, paginas, diretorio, kwargs)
+        return self._baixar_por_fonte(self._busca_cjpg(), chamada, self._cjpg_download)
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.
 
         A pasta com as subpastas ``esaj`` e ``eproc`` (de ``fonte="eproc"`` ou
         ``"ambos"``) é lida fonte a fonte; a sem elas, como a do eSAJ
-        (:meth:`EsajCjpgScraper.cjpg_parse`).
+        (``EsajCjpgScraper.cjpg_parse``).
 
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados, ou a
@@ -561,7 +569,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``incidentes`` e ``delegacia``, ligadas a ``basicos`` por
                 ``file_path``; o bloco que a página não tem sai como tabela
                 vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
-                ``basicos``, com ``motivo_falha`` ``None`` quando lido; o que
+                ``basicos``, com o número em ``id_processo`` (``None`` na
+                célula vazia) e ``motivo_falha`` ``None`` quando lido; o que
                 falhou tem só ``id_processo`` e o motivo (``nao_encontrado``,
                 ``entrada_invalida``, ``http_<status>``, ``conexao``,
                 ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
@@ -585,7 +594,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``cd_documento`` e ``documento_publico`` dizem se a linha tem
                 documento e se ele abre sem senha, e ``caminho_documento``, o
                 PDF baixado (``None`` sem ``download_pecas``, com senha ou com
-                falha, que sai num ``UserWarning``). Com ``retomada``, as
+                falha, que sai num ``UserWarning``). A coluna ``data`` das
+                tabelas e ``data_distribuicao`` saem vazias quando o eSAJ
+                grava a data que falta como 30/12/1899. Com ``retomada``, as
                 tabelas são as da pasta, na ordem de ``id_cnj``.
 
         Examples: Exemplo
@@ -680,8 +691,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 processo gravado; ``.resultado`` traz a tabela da pasta.
 
         Returns:
-            Uma linha por processo pedido, e só por ele, com ``processo``, os
-                dados do processo e ``motivo_falha``: ``None`` no processo
+            Uma linha por processo pedido, e só por ele, com o número em
+                ``processo`` (``None`` na célula vazia), os dados do processo
+                e ``motivo_falha``: ``None`` no processo
                 lido; no que falhou, os motivos do :meth:`cpopg`, em que
                 ``nao_encontrado`` quer dizer que a consulta de 2º grau não
                 mostra o número. As falhas saem num único ``UserWarning``. Com
@@ -754,25 +766,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         )
         return falhas
 
-    def _baixar_cposg(
-        self,
-        ids: list,
-        pasta: str,
-        *,
-        retomada: Retomada | None = None,
-        tabela_do_processo: TabelaDoProcesso | None = None,
-    ) -> dict[str, str]:
+    def _baixar_cposg(self, ids: list, pasta: str, *, na_retomada: NaRetomada | None = None) -> dict[str, str]:
         """Download do cposg sem o aviso, que fica com quem chama: ``cposg_download`` ou o parse do ``cposg``."""
-        return cposg_download_html(
-            id_cnj_list=ids,
-            session=self.session,
-            u_base=self.u_base,
-            download_path=pasta,
-            sleep_time=self.sleep_time,
-            retomada=retomada,
-            tabela_do_processo=tabela_do_processo,
-            intervalo=self.intervalo_entre_pedidos,
-        )
+        return cposg_download_html(self, ids, pasta, na_retomada=na_retomada)
 
     def _cposg_na_retomada(self, inp: InputCPOSGTJSP, base: str, motivos: dict[str, str] | None = None) -> str:
         """O lote do cposg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): a linha de cada processo.
@@ -782,7 +778,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """
 
         def baixar(raiz: str, retomada: Retomada | None) -> None:
-            self._baixar_cposg(inp.id_cnj, raiz, retomada=retomada, tabela_do_processo=linhas_do_processo)
+            na_retomada = None if retomada is None else NaRetomada(retomada, linhas_do_processo)
+            self._baixar_cposg(inp.id_cnj, raiz, na_retomada=na_retomada)
             if motivos is not None and retomada is not None:
                 motivos.update(motivos_da_pasta(retomada, inp.id_cnj))
 

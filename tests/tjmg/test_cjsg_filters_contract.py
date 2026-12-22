@@ -24,7 +24,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.courts.tjmg.download import _build_params, _listas
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
-from tests._helpers import chamadas_para, load_sample_bytes, query_param_subset_matcher, url_enviada
+from tests._helpers import chamadas_para, load_sample_bytes, query_param_subset_matcher, trocar, url_enviada
 from tests.tjmg._helpers import FORM_URL, SEARCH_URL, add_captcha, add_dwr, add_form
 
 _SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
@@ -159,11 +159,10 @@ def test_relator_sem_o_sufixo_do_jd_leva_tambem_o_convocado(txtcaptcha_falso, mo
     """"X" e "X (JD Convocado)" têm códigos diferentes: o nome sem sufixo leva os dois; com ele, só o convocado."""
     mocker.patch("time.sleep")
     form = load_sample_bytes("tjmg", "cjsg/form_acordao.html").decode("iso-8859-1")
-    assert form.count(_NEWTON) == 1
     responses.add(
         responses.GET,
         FORM_URL,
-        body=form.replace(_NEWTON, _NEWTON + _NEWTON_CONVOCADO).encode("iso-8859-1"),
+        body=trocar(form, _NEWTON, _NEWTON + _NEWTON_CONVOCADO).encode("iso-8859-1"),
         status=200,
         content_type="text/html; charset=ISO-8859-1",
     )

@@ -16,10 +16,11 @@ from bs4 import BeautifulSoup
 import juscraper as jus
 
 from ._util import (
+    SEM_CASCHECKED,
     build_session,
     capture_cjpg_sem_campo,
     capture_cjsg_samples,
-    capture_getarquivo_sem_caschecked,
+    capture_getarquivo_nao_pdf,
     dump,
     fetch_cjpg_page1,
     make_tjsp_cjpg_params,
@@ -137,7 +138,7 @@ def main() -> None:
     capture_cjpg_sentenca_sem_bens()
     capture_cjpg_sem_campo("tjms", build_session(), ESAJ_BASE)
     capture_sentenca_pdf()
-    capture_getarquivo_sem_caschecked("tjms", build_session(), ESAJ_BASE, ACORDAO_SEM_CASCHECKED)
+    capture_getarquivo_nao_pdf("tjms", build_session(), ESAJ_BASE, ACORDAO_SEM_CASCHECKED, SEM_CASCHECKED)
 
 
 if __name__ == "__main__":

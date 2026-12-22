@@ -3,7 +3,7 @@
 Cobrem o que os contratos por tribunal não alcançam: os GETs das páginas
 seguintes na aba de decisões monocráticas, cujos samples reais cabem todos em
 uma página, a primeira página gravada em busca sem resultado, a conferência de
-cada página baixada (``docs/_dev/contagem-e-conferencia.md`` > **Conferência de cada resposta**) e
+cada página baixada e
 o tamanho de página de cada tribunal.
 """
 from __future__ import annotations
@@ -27,6 +27,7 @@ from tests._helpers import (
     params_enviados,
     relogio_do_intervalo,
     timeout_enviado,
+    trocar,
 )
 
 BASE = "https://esaj.tjac.jus.br/"
@@ -153,7 +154,7 @@ def test_pagina_seguinte_sem_linhas_dentro_do_total_levanta(tmp_path, mocker):
         ),
         (
             lambda: sem_input_de_total(
-                load_sample("tjac", "cjsg/results_normal_page_01.html").replace("Resultados", "Itens")
+                trocar(load_sample("tjac", "cjsg/results_normal_page_01.html"), "Resultados", "Itens")
             ),
             r"^TJAC\b.*não traz a contagem",
         ),

@@ -65,6 +65,7 @@ class TestPasta(CJSGComumEsaj):
     # fixtures e os testes herdados de CJSGComum.
     test_filtro_data = None
     test_filtro_comarca = None
+    test_filtro_numero_recurso = None
     test_lista_de_comarcas = None
     test_filtro_relator = None
     test_filtro_juiz_prolator = None

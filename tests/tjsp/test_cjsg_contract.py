@@ -22,19 +22,7 @@ from juscraper.courts.tjsp.exceptions import QueryTooLongError
 from tests._esaj.cjsg import COLUNAS, add_get
 from tests._helpers import load_sample_bytes, params_enviados, url_enviada
 from tests.fixtures.capture._util import make_tjsp_cjsg_body
-
-BASE = "https://esaj.tjsp.jus.br/cjsg"
-
-
-def _add_post(pesquisa: str) -> None:
-    responses.add(
-        responses.POST,
-        f"{BASE}/resultadoCompleta.do",
-        body=load_sample_bytes("tjsp", "cjsg/post_initial.html"),
-        status=200,
-        content_type="text/html; charset=latin-1",
-        match=[urlencoded_params_matcher(make_tjsp_cjsg_body(pesquisa), allow_blank=True)],
-    )
+from tests.tjsp._cjsg_contract import BASE, _add_post
 
 
 @responses.activate

@@ -1,4 +1,4 @@
-"""Cache local da credencial do PDPJ e busca da credencial padrao."""
+"""Cache local da credencial do PDPJ e busca da credencial padrão."""
 from __future__ import annotations
 
 import json
@@ -16,23 +16,16 @@ NOME_ARQUIVO = "pdpj_token.json"
 
 
 def caminho_cache() -> Path:
-    """Caminho do cache: ``$XDG_CONFIG_HOME/juscraper/pdpj_token.json``.
-
-    Sem ``XDG_CONFIG_HOME``, usa ``~/.config``. JusBR e PDPJ dividem o arquivo
-    porque dividem o token.
-    """
+    """Caminho do cache: ``$XDG_CONFIG_HOME/juscraper/pdpj_token.json``, ou ``~/.config/...``."""
     base = os.environ.get("XDG_CONFIG_HOME")
     raiz = Path(base) if base else Path("~/.config").expanduser()
     return raiz / "juscraper" / NOME_ARQUIVO
 
 
 def salvar_credencial(credencial: CredencialPdpj) -> Path:
-    """Grava a credencial no cache, legivel so pelo dono do arquivo.
+    """Grava a credencial no cache com permissão ``0o600``, trocando o arquivo de uma vez.
 
-    ``mkstemp`` cria o temporario ja com permissao ``0o600`` no mesmo
-    diretorio do destino, e ``os.replace`` troca o arquivo de uma vez: nem uma
-    interrupcao no meio da escrita nem outro usuario da maquina chegam a ver o
-    token.
+    Nem uma interrupção no meio da escrita nem outro usuário da máquina chegam a ver o token.
     """
     caminho = caminho_cache()
     caminho.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -52,7 +45,7 @@ def salvar_credencial(credencial: CredencialPdpj) -> Path:
 
 
 def carregar_credencial_cache() -> CredencialPdpj | None:
-    """Le o cache; arquivo ausente, corrompido ou sem access token vira ``None``."""
+    """Lê o cache; arquivo ausente, corrompido ou sem access token vira ``None``."""
     try:
         dados = json.loads(caminho_cache().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -67,11 +60,9 @@ def carregar_credencial_cache() -> CredencialPdpj | None:
 
 
 def carregar_credencial_padrao(nomes_env: Sequence[str]) -> tuple[CredencialPdpj, bool] | None:
-    """Procura uma credencial utilizavel nas variaveis ``nomes_env`` e depois no cache.
+    """Procura uma credencial utilizável nas variáveis ``nomes_env``, em ordem, e depois no cache.
 
-    A ordem de ``nomes_env`` e a precedencia. Variavel de ambiente traz so o
-    access token. Candidato vencido ou malformado e ignorado com aviso que cita
-    a origem, nunca o token.
+    Candidato vencido ou malformado é ignorado com aviso que cita a origem, nunca o token.
 
     Returns:
         ``(credencial, veio_do_cache)``, ou ``None`` quando nada serve.

@@ -15,11 +15,13 @@ from juscraper.utils.pagination import (
     PaginaEsperada,
     Retomada,
     baixar_paginas_pedidas,
+    coleta_completa,
     exigir_pagina,
     extract_count_with_cascade,
     maior_pagina,
 )
 
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
 from .schemas import InputCJSGTJRR
 
@@ -521,6 +523,8 @@ def cjsg_download_manager(
     Raises:
         PaginaInesperadaError: Os casos listados no ``cjsg`` do raspador.
     """
+    if coleta_completa(retomada, inp.paginas_normalizadas, None, tribunal="TJRR"):
+        return []
     form_fields = _get_form_fields(request_fn)
     first_html = _search(request_fn, form_fields, inp)
     # O intervalo vale entre as requisições de tabela, em ``_download_page``, a partir da busca, que acabou de chegar.
@@ -559,10 +563,12 @@ def cjsg_download_manager(
         paginas,
         buscar,
         Contagem(n_pags=n_pags, n_resultados=None),
-        tribunal="TJRR",
-        sleep_time=0,
-        ler_parcial=cjsg_parse_manager,
-        pagina_1=first_html,
-        itens_da_pagina=_resultados,
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TJRR",
+            sleep_time=0,
+            ler_parcial=cjsg_parse_manager,
+            pagina_1=first_html,
+            itens_da_pagina=_resultados,
+            retomada=retomada,
+        ),
     )

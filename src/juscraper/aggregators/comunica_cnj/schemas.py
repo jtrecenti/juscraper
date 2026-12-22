@@ -1,9 +1,9 @@
-"""Pydantic schemas for the ComunicaCNJ aggregator.
+"""Schemas pydantic do agregador ComunicaCNJ.
 
-A API publica em https://comunicaapi.pje.jus.br/api/v1/comunicacao aceita
-filtros opcionais por intervalo de data de disponibilizacao em formato ISO
-(``YYYY-MM-DD``). Datas em formato brasileiro (``DD/MM/YYYY``) sao convertidas
-no client antes de instanciar o schema.
+A API pública em https://comunicaapi.pje.jus.br/api/v1/comunicacao aceita
+filtros opcionais pelo intervalo de data de disponibilização, em ISO
+(``YYYY-MM-DD``). As datas no formato brasileiro (``DD/MM/YYYY``) são
+convertidas no cliente antes de instanciar o schema.
 """
 from __future__ import annotations
 
@@ -17,38 +17,18 @@ from ...utils.params import informado
 
 
 class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros aceitos por :meth:`ComunicaCNJScraper.listar_comunicacoes`.
-
-    Campos:
-        pesquisa: Termo livre buscado no texto da comunicacao (parametro
-            ``texto`` da API). ``""`` omite o parametro; opcional quando
-            ``numero_processo`` e passado.
-        numero_processo: Numero CNJ, com ou sem formatacao (parametro
-            ``numeroProcesso`` da API, enviado so com os digitos). O termo
-            livre nao encontra as comunicacoes de um processo pelo numero;
-            este filtro encontra. Opcional quando ``pesquisa`` e passado.
-        data_disponibilizacao_inicio: Limite inferior de
-            ``dataDisponibilizacao``, ISO ``YYYY-MM-DD``. Opcional.
-        data_disponibilizacao_fim: Limite superior de
-            ``dataDisponibilizacao``, ISO ``YYYY-MM-DD``. Opcional.
-        itens_por_pagina: Quantos resultados por requisicao (5-100). Default
-            100 para minimizar round-trips. Abaixo de 5, a API serve 5 por
-            pagina assim mesmo, e o schema recusa o valor.
-        auto_chunk: Com ``paginas=None``, divide por data de disponibilizacao
-            a busca cuja contagem para no teto de 10000 (default ``True``).
-
-    Pelo menos um de ``pesquisa`` e ``numero_processo`` e exigido; o
-    ``numero_processo`` sem digitos conta como ausente.
-
-    Os nomes ``data_inicio``/``data_fim`` ficaram **fora** do canonico de
-    proposito: o ComunicaCNJ filtra por data de disponibilizacao, e o nome
-    explicito diz qual data e.
-    """
+    """Filtros de :meth:`ComunicaCNJScraper.listar_comunicacoes`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    pesquisa: str = ""
-    numero_processo: str | None = None
+    pesquisa: str = ""  # ``""`` omite o parâmetro ``texto``
+    numero_processo: str | None = Field(
+        default=None,
+        description="Com ou sem máscara; vai à API (``numeroProcesso``) só com os dígitos. Para as comunicações "
+        "de um processo, use este filtro: o termo livre não acha o processo pelo número. Obrigatório sem "
+        "``pesquisa``; sem dígitos, conta como ausente.",
+    )
+    # O nome diz a data: o ComunicaCNJ filtra pela disponibilização, e não pela de julgamento.
     data_disponibilizacao_inicio: DataConvertida = None
     data_disponibilizacao_fim: DataConvertida = None
     # Medicao ao vivo em 29/11/2026 (``texto=resolucao``, disponibilizacao em
@@ -57,7 +37,9 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaM
     # os itens 6 a 10, identicos a ``itensPorPagina=5&pagina=2``). Com 6, devolve
     # 6. O tamanho abaixo de 5 nunca foi atendido como pedido: a contagem de
     # paginas e o deslocamento sairiam errados, por isso o schema o recusa.
-    itens_por_pagina: TamanhoPagina = Field(default=100, ge=5, le=100)
+    itens_por_pagina: TamanhoPagina = Field(
+        default=100, ge=5, le=100, description="Abaixo de 5, a API serve 5 por página assim mesmo."
+    )
 
     model_config = ConfigDict(
         extra="forbid",
@@ -79,15 +61,8 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaM
 
 
 class OutputListarComunicacoesComunicaCNJ(BaseModel):
-    """Colunas observáveis em uma linha do DataFrame de :meth:`ComunicaCNJScraper.listar_comunicacoes`.
-
-    A API devolve cada item com ``numero_processo`` (CNJ formatado) +
-    diversos campos camelCase relativos ao tribunal de origem (``siglaTribunal``,
-    ``nomeOrgao``, ``texto``, ``link``, ``dataDisponibilizacao``, etc.).
-    A coluna minima garantida e ``numero_processo``; ``extra='allow'``
-    propaga o restante do passthrough sem precisar enumerar campo a campo.
-    """
+    """Colunas de :meth:`ComunicaCNJScraper.listar_comunicacoes`."""
 
     numero_processo: str
 
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow")  # as demais chaves de ``items`` passam como vieram

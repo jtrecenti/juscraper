@@ -1,7 +1,6 @@
 """Gate do teto de resultados: o que diz que a contagem parou sai da ``BuscaComTeto``.
 
-Regra (docs/_dev/paginacao.md > **Definição de pronto da
-paginação**, item 8, **Teto e divisão por data**): onde a contagem do portal
+Regra: onde a contagem do portal
 para é o campo ``BuscaComTeto.teto_da_contagem``, e dele saem o texto "pelo
 menos N" (``BuscaComTeto.descrever``, ou ``descrever_contagem`` no laço próprio
 que avisa sem montar a busca) e o aviso da contagem parada no teto
@@ -17,11 +16,11 @@ O gate reprova, nos raspadores (``courts/`` e ``aggregators/``):
 
 - o raspador que usa ``baixar_dividindo_por_data`` direto, e não por
   ``baixar_com_teto``: é ali que a página 1 decide entre a divisão e o laço
-  comum, e a busca que cabe no teto não vai à divisão (item 8).
+  comum, e a busca que cabe no teto não vai à divisão.
 
 - um segundo gancho de listas na ``BuscaComTeto``: a janela que vira listas
   (o índice do TJMG, o dia subdividido do TJPA) passa só por
-  ``listas_da_janela`` (``paginacao.md`` > **Subdivisão do dia em listas**);
+  ``listas_da_janela``;
 - a partição por faceta fora do helper comum: o raspador que define uma
   função ou classe com "faceta" no nome importa ``juscraper.utils.facetas``,
   onde ficam a escolha do critério, o que fica fora dele e a conferência do
@@ -37,14 +36,12 @@ passa; a revisão confere esses casos. O "pelo menos" antes de um número que
 não é contagem de resultados (``f"Aguarde pelo menos {minutos} minutos"``)
 também reprova: vai para ``EXCECOES_PELO_MENOS``, com o motivo. O gate do tipo
 apagado vê só o nome ``ContagemComTeto``: um tipo com os mesmos campos sob
-outro nome passa, e a revisão o recusa pelo item "Um tipo só descreve o teto"
-de docs/_dev/paginacao.md. O gate da divisão direta vê o nome ``baixar_dividindo_por_data``
-importado ou usado no módulo: a divisão chamada por outro nome (um
-``getattr``, um alias de outro módulo) passa, e a revisão a recusa pelo item 8.
+outro nome passa, e a revisão o recusa (um tipo só descreve o teto). O gate da divisão direta vê o nome
+``baixar_dividindo_por_data`` importado ou usado no módulo: a divisão chamada por outro nome (um
+``getattr``, um alias de outro módulo) passa, e a revisão a recusa.
 O gate do gancho de listas vê os campos da ``BuscaComTeto`` cujo nome ou tipo
 fala de listas ou de subdivisão. O da faceta vê só o nome das funções e
-classes: a partição escrita sem "faceta" no nome passa, e a revisão a recusa
-pela **Subdivisão do dia em listas**.
+classes: a partição escrita sem "faceta" no nome passa, e a revisão a recusa.
 """
 from __future__ import annotations
 
@@ -163,7 +160,7 @@ def test_o_gate_reconhece_a_divisao_direta():
     """Metateste: o import e a chamada, solta ou pelo módulo, reprovam; ``baixar_com_teto`` passa."""
     codigo = (
         "from juscraper.utils.divisao_por_data import baixar_com_teto, baixar_dividindo_por_data\n"
-        "baixar_com_teto(busca, None, None, None, auto_chunk=True)\n"
+        "baixar_com_teto(busca, None, None, None, OpcoesDaColeta(auto_chunk=True))\n"
         "baixar_dividindo_por_data(busca, None, None)\n"
         "divisao_por_data.baixar_dividindo_por_data(busca, None, None)\n"
     )

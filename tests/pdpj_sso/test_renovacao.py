@@ -8,7 +8,7 @@ from juscraper.aggregators._pdpj_sso.cache import caminho_cache, carregar_creden
 from juscraper.aggregators._pdpj_sso.credencial import CredencialPdpj
 from juscraper.aggregators._pdpj_sso.renovacao import (
     CLIENT_ID,
-    TOKEN_URL,
+    URL_EMISSAO,
     AuthPdpj,
     ErroSsoPdpj,
     RenovacaoPdpjError,
@@ -37,7 +37,7 @@ def test_access_vencido_renova_uma_vez_e_regrava_o_cache():
     scraper = _scraper_do_cache(antigo)
     with responses.RequestsMock() as mocked:
         mocked.post(
-            TOKEN_URL,
+            URL_EMISSAO,
             json={"access_token": novo_access, "refresh_token": novo_refresh},
             match=[responses.matchers.urlencoded_params_matcher({
                 "grant_type": "refresh_token",
@@ -51,7 +51,7 @@ def test_access_vencido_renova_uma_vez_e_regrava_o_cache():
         scraper.session.get(_EXISTE_URL)
         chamadas_api = [c for c in mocked.calls if c.request.url == _EXISTE_URL]
         assert [c.request.headers["Authorization"] for c in chamadas_api] == [f"Bearer {novo_access}"] * 2
-        assert sum(c.request.url == TOKEN_URL for c in mocked.calls) == 1
+        assert sum(c.request.url == URL_EMISSAO for c in mocked.calls) == 1
     assert scraper.token == novo_access
     assert carregar_credencial_cache() == CredencialPdpj(novo_access, novo_refresh)
 
@@ -68,14 +68,14 @@ def test_access_vigente_nao_chama_o_sso():
 def test_refresh_recusado_levanta_pedindo_novo_login():
     scraper = _scraper_do_cache(CredencialPdpj(token(-60), token(3600)))
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
+        mocked.post(URL_EMISSAO, status=400, json={"error": "invalid_grant"})
         with pytest.raises(RuntimeError, match="auth_govbr"):
             scraper.session.get(_EXISTE_URL)
 
 
 def test_refresh_sem_rotacao_mantem_o_antigo():
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, json={"access_token": "novo"})
+        mocked.post(URL_EMISSAO, json={"access_token": "novo"})
         assert renovar("refresh-antigo") == CredencialPdpj("novo", "refresh-antigo")
 
 
@@ -95,7 +95,7 @@ def test_access_perto_de_vencer_ja_renova():
     scraper = _scraper_do_cache(CredencialPdpj(token(10), token(3600)))
     novo = token(sub="novo")
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, json={"access_token": novo})
+        mocked.post(URL_EMISSAO, json={"access_token": novo})
         mocked.get(_EXISTE_URL, status=200)
         scraper.session.get(_EXISTE_URL)
         assert mocked.calls[-1].request.headers["Authorization"] == f"Bearer {novo}"
@@ -104,7 +104,7 @@ def test_access_perto_de_vencer_ja_renova():
 def test_recusa_e_memorizada_sem_novo_post():
     scraper = _scraper_do_cache(CredencialPdpj(token(-60), token(3600)))
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, status=400, json={"error": "invalid_grant"})
+        mocked.post(URL_EMISSAO, status=400, json={"error": "invalid_grant"})
         for _ in range(3):
             with pytest.raises(RenovacaoPdpjError):
                 scraper.session.get(_EXISTE_URL)
@@ -117,12 +117,12 @@ def test_segunda_instancia_aproveita_a_renovacao_da_primeira():
     pdpj = jus.scraper("pdpj", sleep_time=0)
     novo_access, novo_refresh = token(sub="novo"), token(7200, sub="refresh-novo")
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, json={"access_token": novo_access, "refresh_token": novo_refresh})
+        mocked.post(URL_EMISSAO, json={"access_token": novo_access, "refresh_token": novo_refresh})
         mocked.get(_EXISTE_URL, status=200)
         mocked.get(_EXISTE_URL, status=200)
         jusbr.session.get(_EXISTE_URL)
         pdpj.session.get(_EXISTE_URL)
-        assert sum(c.request.url == TOKEN_URL for c in mocked.calls) == 1
+        assert sum(c.request.url == URL_EMISSAO for c in mocked.calls) == 1
         assert mocked.calls[-1].request.headers["Authorization"] == f"Bearer {novo_access}"
     assert pdpj.token == novo_access
 
@@ -135,7 +135,7 @@ def test_segunda_instancia_renova_com_o_refresh_do_cache():
     salvar_credencial(CredencialPdpj(token(-30, sub="a2"), refresh_rotacionado))
     with responses.RequestsMock() as mocked:
         mocked.post(
-            TOKEN_URL,
+            URL_EMISSAO,
             json={"access_token": token(sub="a3")},
             match=[responses.matchers.urlencoded_params_matcher(
                 {"grant_type": "refresh_token", "refresh_token": refresh_rotacionado, "client_id": CLIENT_ID},
@@ -150,7 +150,7 @@ def test_falha_ao_gravar_o_cache_nao_derruba_a_requisicao(mocker, caplog):
     mocker.patch("juscraper.aggregators._pdpj_sso.mixin.salvar_credencial", side_effect=PermissionError("sem escrita"))
     novo = token(sub="novo")
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, json={"access_token": novo})
+        mocked.post(URL_EMISSAO, json={"access_token": novo})
         mocked.get(_EXISTE_URL, status=200)
         scraper.session.get(_EXISTE_URL)
         assert mocked.calls[-1].request.headers["Authorization"] == f"Bearer {novo}"
@@ -169,8 +169,8 @@ def test_erro_transitorio_do_sso_nao_e_memorizado():
     scraper = _scraper_do_cache(CredencialPdpj(token(-60), token(3600)))
     novo = token(sub="novo")
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, status=503)
-        mocked.post(TOKEN_URL, json={"access_token": novo})
+        mocked.post(URL_EMISSAO, status=503)
+        mocked.post(URL_EMISSAO, json={"access_token": novo})
         mocked.get(_EXISTE_URL, status=200)
         with pytest.raises(SsoPdpjIndisponivelError):
             scraper.session.get(_EXISTE_URL)
@@ -182,7 +182,7 @@ def test_recusa_levanta_excecao_nova_a_cada_requisicao():
     scraper = _scraper_do_cache(CredencialPdpj(token(-60), token(3600)))
     erros = []
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, status=400)
+        mocked.post(URL_EMISSAO, status=400)
         for _ in range(2):
             with pytest.raises(RenovacaoPdpjError) as capturado:
                 scraper.session.get(_EXISTE_URL)
@@ -193,7 +193,7 @@ def test_recusa_levanta_excecao_nova_a_cada_requisicao():
 def test_depois_da_recusa_adota_login_novo_gravado_por_outra_instancia():
     scraper = _scraper_do_cache(CredencialPdpj(token(-60, sub="a1"), token(3600, sub="r1")))
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, status=400)
+        mocked.post(URL_EMISSAO, status=400)
         with pytest.raises(RenovacaoPdpjError):
             scraper.session.get(_EXISTE_URL)
     relogado = CredencialPdpj(token(sub="a2"), token(7200, sub="r2"))
@@ -211,9 +211,9 @@ def test_refresh_do_cache_recusado_ainda_tenta_o_proprio():
     salvar_credencial(CredencialPdpj(token(-30, sub="a0"), antigo))
     novo = token(sub="novo")
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, status=400, match=[responses.matchers.urlencoded_params_matcher(
+        mocked.post(URL_EMISSAO, status=400, match=[responses.matchers.urlencoded_params_matcher(
             {"grant_type": "refresh_token", "refresh_token": antigo, "client_id": CLIENT_ID})])
-        mocked.post(TOKEN_URL, json={"access_token": novo}, match=[responses.matchers.urlencoded_params_matcher(
+        mocked.post(URL_EMISSAO, json={"access_token": novo}, match=[responses.matchers.urlencoded_params_matcher(
             {"grant_type": "refresh_token", "refresh_token": proprio, "client_id": CLIENT_ID})])
         mocked.get(_EXISTE_URL, status=200)
         scraper.session.get(_EXISTE_URL)
@@ -224,7 +224,7 @@ def test_falha_ao_gravar_desliga_a_leitura_do_cache(mocker):
     scraper = _scraper_do_cache(CredencialPdpj(token(-60), token(3600)))
     mocker.patch("juscraper.aggregators._pdpj_sso.mixin.salvar_credencial", side_effect=PermissionError("sem escrita"))
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, json={"access_token": token(sub="novo")})
+        mocked.post(URL_EMISSAO, json={"access_token": token(sub="novo")})
         mocked.get(_EXISTE_URL, status=200)
         scraper.session.get(_EXISTE_URL)
     assert scraper.session.auth.ler_cache is None
@@ -238,7 +238,7 @@ def test_sso_fora_do_ar_nao_e_requests_exception():
 
 def test_erro_de_rede_no_sso_vira_indisponivel():
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, body=requests.ConnectionError("sem rede"))
+        mocked.post(URL_EMISSAO, body=requests.ConnectionError("sem rede"))
         with pytest.raises(SsoPdpjIndisponivelError, match=r"nao respondeu .*\(ConnectionError\); tente de novo"):
             renovar("refresh")
 
@@ -247,7 +247,7 @@ def test_sso_fora_do_ar_propaga_no_cpopg_do_jusbr():
     salvar_credencial(CredencialPdpj(token(-60), token(3600)))
     jusbr = jus.scraper("jusbr", sleep_time=0)
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, status=503)
+        mocked.post(URL_EMISSAO, status=503)
         with pytest.raises(SsoPdpjIndisponivelError):
             jusbr.cpopg("0000000-00.0000.0.00.0000")
 
@@ -255,7 +255,7 @@ def test_sso_fora_do_ar_propaga_no_cpopg_do_jusbr():
 def test_sso_fora_do_ar_propaga_no_cpopg_do_pdpj():
     scraper = _scraper_do_cache(CredencialPdpj(token(-60), token(3600)))
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, status=503)
+        mocked.post(URL_EMISSAO, status=503)
         with pytest.raises(SsoPdpjIndisponivelError):
             scraper.cpopg("0000000-00.0000.0.00.0000")
 
@@ -283,7 +283,7 @@ def test_access_do_cache_que_nao_e_jwt_nao_e_adotado():
     caminho_cache().write_text('{"access_token": "lixo-nao-jwt"}', encoding="utf-8")
     novo = token(sub="novo")
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, json={"access_token": novo})
+        mocked.post(URL_EMISSAO, json={"access_token": novo})
         mocked.get(_EXISTE_URL, status=200)
         scraper.session.get(_EXISTE_URL)
         assert mocked.calls[-1].request.headers["Authorization"] == f"Bearer {novo}"
@@ -292,7 +292,7 @@ def test_access_do_cache_que_nao_e_jwt_nao_e_adotado():
 def test_recusa_final_mantem_o_status_do_sso():
     scraper = _scraper_do_cache(CredencialPdpj(token(-60), token(3600)))
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, status=401)
+        mocked.post(URL_EMISSAO, status=401)
         with pytest.raises(RenovacaoPdpjError, match="HTTP 401"):
             scraper.session.get(_EXISTE_URL)
 
@@ -319,14 +319,14 @@ def test_pdpj_com_token_vazio_nao_carrega_o_cache():
 def test_renovar_tem_prazo_de_30_segundos():
     """Sem ``timeout``, um SSO que nao responde prenderia a requisicao do usuario para sempre."""
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, json={"access_token": "novo"})
+        mocked.post(URL_EMISSAO, json={"access_token": "novo"})
         renovar("refresh")
         assert timeout_enviado(mocked.calls[0].request) == 30.0
 
 
 def test_erro_http_do_sso_cita_o_status():
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, status=503)
+        mocked.post(URL_EMISSAO, status=503)
         with pytest.raises(SsoPdpjIndisponivelError, match=r"respondeu HTTP 503 .*; tente de novo"):
             renovar("refresh")
 
@@ -338,7 +338,7 @@ def test_erro_http_do_sso_cita_o_status():
 )
 def test_resposta_2xx_sem_access_token_texto_e_recusa(corpo):
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, status=200, **corpo)
+        mocked.post(URL_EMISSAO, status=200, **corpo)
         with pytest.raises(RenovacaoPdpjError, match="sem access_token"):
             renovar("refresh")
 
@@ -349,7 +349,7 @@ def test_access_do_cache_perto_de_vencer_nao_e_adotado():
     salvar_credencial(CredencialPdpj(token(10, sub="a2"), token(3600)))
     novo = token(sub="novo")
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, json={"access_token": novo})
+        mocked.post(URL_EMISSAO, json={"access_token": novo})
         mocked.get(_EXISTE_URL, status=200)
         scraper.session.get(_EXISTE_URL)
         assert mocked.calls[-1].request.headers["Authorization"] == f"Bearer {novo}"
@@ -364,7 +364,7 @@ def test_renova_sem_credencial_no_cache(ler_cache):
     sessao.auth = auth
     novo = token(sub="novo")
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, json={"access_token": novo}, match=[responses.matchers.urlencoded_params_matcher(
+        mocked.post(URL_EMISSAO, json={"access_token": novo}, match=[responses.matchers.urlencoded_params_matcher(
             {"grant_type": "refresh_token", "refresh_token": refresh, "client_id": CLIENT_ID})])
         mocked.get(_EXISTE_URL, status=200)
         sessao.get(_EXISTE_URL)
@@ -376,7 +376,7 @@ def test_renovacao_atualiza_o_cabecalho_fixo_da_sessao():
     scraper = _scraper_do_cache(CredencialPdpj(token(-60), token(3600)))
     novo = token(sub="novo")
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, json={"access_token": novo})
+        mocked.post(URL_EMISSAO, json={"access_token": novo})
         mocked.get(_EXISTE_URL, status=200)
         scraper.session.get(_EXISTE_URL)
     assert scraper.session.headers["Authorization"] == f"Bearer {novo}"
@@ -386,7 +386,7 @@ def test_renovacao_atualiza_o_cabecalho_fixo_da_sessao():
 def test_sso_em_compressao_nao_suportada_e_falha_do_sso_com_o_que_instalar():
     """A renovação em ``br`` sem o brotli para o lote como falha do SSO, e não vira linha de cada item."""
     with responses.RequestsMock() as mocked:
-        mocked.post(TOKEN_URL, body=b"\x8b\x00", headers={"Content-Encoding": "br"})
+        mocked.post(URL_EMISSAO, body=b"\x8b\x00", headers={"Content-Encoding": "br"})
         with pytest.raises(ErroSsoPdpj, match=r"urllib3\[brotli\]") as erro:
             renovar(token(3600))
     assert isinstance(erro.value.__cause__, CompressaoNaoSuportadaError)

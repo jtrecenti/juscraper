@@ -1,4 +1,18 @@
-"""Barra complexidade acima do teto em src/: ciclomática absoluta, cognitiva por catraca."""
+"""Barra complexidade acima do teto em src/: ciclomática absoluta, cognitiva por catraca.
+
+Teto 15 nas duas métricas, que se complementam: o lizard (CCN) conta caminhos e pega código plano com muitos ramos; o
+complexipy (cognitiva) pesa o aninhamento e pega o código aninhado com poucos ramos. A ciclomática é absoluta e não
+tem lista de exceções (passa-se ao lizard uma lista branca vazia, e ``#lizard forgive`` reprova). A cognitiva é por
+catraca (``--diff <base> --ratchet --no-ignore``): a função nova acima de 15 e a que passa de 15 ao mudar reprovam, e a
+dívida anterior pode ficar igual ou melhorar. Diagnóstico: ``uv run lizard src`` e ``uv run complexipy -i -s desc src``.
+
+O que o gate não distingue: renomear ou mover função acima de 15 conta como função nova (traga-a para até 15 no mesmo
+PR); funções de mesmo nome no mesmo arquivo se confundem no diff (o getter e o setter de uma property, como
+``BaseScraper::download_path``, cuja linha ``REGRESSED ... 0 → 6`` não indica piora); o que está fora de função (nível
+do módulo, corpo de classe, ``lambda`` de módulo) não é medido. A base é o ancestral comum de ``HEAD`` e da referência,
+e arquivo de ``src/`` fora do Git fica fora da medição. As versões do lizard e do complexipy são fixas no extra ``dev``
+e no hook (``tests/complexity_gate`` reprova se divergirem).
+"""
 
 import argparse
 import io

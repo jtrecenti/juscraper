@@ -28,10 +28,12 @@ from ...utils.pagination import (
     Paginas,
     Retomada,
     baixar_paginas_pedidas,
+    coleta_completa,
     exigir_pagina,
     extract_count_with_cascade,
     maior_pagina,
 )
+from ...utils.pagination.laco import OpcoesDoLaco
 from ...utils.texto import chave_de_comparacao
 from .._pje_api.download import guarda_anti_bot
 from .cjsg_parse import SELETOR_DOCUMENTO, _texto, cjsg_parse_manager
@@ -409,6 +411,8 @@ def cjsg_download_manager(
         RuntimeError: Nome do caso em ``sistema_interamericano`` e aba sem o dropdown.
         ValueError: Órgão ou caso ambíguo, ou ``paginas=None`` sem o total lido.
     """
+    if coleta_completa(retomada, inp.paginas_normalizadas, None, tribunal="TRF3"):
+        return []
     payload = build_cjsg_payload(inp)
     index_url = INDEX_URL.format(indice=BASES[inp.base][0])
     comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": partial(guarda_anti_bot, tribunal=TRIBUNAL)}
@@ -471,9 +475,11 @@ def cjsg_download_manager(
         inp.paginas_normalizadas,
         buscar,
         Contagem(n_pags=n_paginas, n_resultados=total),
-        tribunal="TRF3",
-        ler_parcial=cjsg_parse_manager,
-        sleep_time=sleep_time,
-        pagina_1=primeira,
-        retomada=retomada,
+        OpcoesDoLaco(
+            tribunal="TRF3",
+            ler_parcial=cjsg_parse_manager,
+            sleep_time=sleep_time,
+            pagina_1=primeira,
+            retomada=retomada,
+        ),
     )

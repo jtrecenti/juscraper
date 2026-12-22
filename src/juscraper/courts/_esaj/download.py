@@ -3,7 +3,6 @@
 A página 1 dá a contagem para ``count_only``, para o download em HTML e
 para a retomada. Todos os pedidos passam pela política HTTP do raspador.
 """
-# pylint: disable=protected-access
 from __future__ import annotations
 
 import shutil
@@ -18,7 +17,7 @@ from typing import TYPE_CHECKING
 
 from ...core.download import gravar_arquivo
 from ...core.html import HtmlElement, parse_html
-from ...core.http import USER_AGENT_DO_JUSCRAPER
+from ...core.http import USER_AGENT_DO_JUSCRAPER, requisitar_pelo_raspador
 from ...utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
@@ -26,6 +25,7 @@ from ...utils.pagination import (
     paginas_no_intervalo,
     paginas_restantes,
 )
+from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import (
     _raise_page_error,
     cjsg_chaves,
@@ -90,7 +90,7 @@ def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisa
     link_cjsg = f"{scraper.BASE_URL}cjsg/resultadoCompleta.do"
     intervalo = scraper.intervalo_entre_pedidos
     with intervalo.pedido(scraper.sleep_time):
-        scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+        requisitar_pelo_raspador(scraper)(
             "POST", link_cjsg, data=body, perfil="cjsg", allow_redirects=True
         )
     return _pedir_pagina_cjsg(scraper, tipo_decisao, 1).text
@@ -120,9 +120,16 @@ def download_cjsg_pages(
         baixar_paginas_pedidas(
             paginas, lambda pag: pedir(pag).text,
             Contagem(n_pags=n_pags, n_resultados=total, resultados_por_pagina=por_pagina),
-            tribunal=sigla, ler_parcial=cjsg_ler_paginas, sleep_time=scraper.sleep_time,
-            pagina_1=html, intervalo=scraper.intervalo_entre_pedidos,
-            itens_da_pagina=ler_itens, itens="acórdãos", retomada=retomada,
+            OpcoesDoLaco(
+                tribunal=sigla,
+                ler_parcial=cjsg_ler_paginas,
+                sleep_time=scraper.sleep_time,
+                pagina_1=html,
+                intervalo=scraper.intervalo_entre_pedidos,
+                itens_da_pagina=ler_itens,
+                itens="acórdãos",
+                retomada=retomada,
+            )
         )
         return str(retomada.pasta)
 
@@ -158,7 +165,7 @@ def _pedir_pagina_cjsg(scraper: EsajSearchScraper, tipo_decisao: str, pag: int) 
     O pedido sai a ``sleep_time`` ou mais do fim do anterior da instância (``scraper.intervalo_entre_pedidos``).
     """
     with scraper.intervalo_entre_pedidos.pedido(scraper.sleep_time):
-        resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+        resp = requisitar_pelo_raspador(scraper)(
             "GET",
             f"{scraper.BASE_URL}cjsg/trocaDePagina.do",
             params={"tipoDeDecisao": "A" if tipo_decisao == "acordao" else "D", "pagina": pag},

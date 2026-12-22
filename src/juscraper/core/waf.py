@@ -19,7 +19,7 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
-from typing import Any
+from typing import Any, NamedTuple
 
 import requests
 
@@ -44,10 +44,7 @@ _CANCELADA = "A obtencao do cookie foi cancelada."
 def eh_desafio_waf(resp: requests.Response) -> bool:
     """Diz se ``resp`` e o desafio JavaScript do AWS WAF, e nao a pagina pedida.
 
-    Sem o cabecalho, so o 202 e examinado, e no corpo inteiro: o desafio do TJPE
-    (``tests/tjpe/samples/cpopg/waf_challenge.html``) tem 2,4 KB com as marcas
-    perto do byte 300, mas um ``<head>`` mais longo as empurraria para alem de
-    qualquer recorte, e o corpo ja esta em memoria.
+    Sem o cabecalho, so o 202 e examinado, no corpo inteiro.
     """
     if resp.headers.get("x-amzn-waf-action") == "challenge":
         return True
@@ -60,13 +57,24 @@ class _DesafioWAF(Exception):
     """Sinal interno do gancho de :func:`requisitar_com_renovacao`."""
 
 
-def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, mais renovar e tribunal
+class WafDoPortal(NamedTuple):
+    """Como o raspador renova o cookie do WAF, e o tribunal que o erro de bloqueio cita.
+
+    Attributes:
+        renovar: Obtem o cookie ``aws-waf-token`` e o grava na sessao do raspador.
+        tribunal: Sigla usada em :class:`WafChallengeError`.
+    """
+
+    renovar: Callable[[], None]
+    tribunal: str
+
+
+def requisitar_com_renovacao(
     enviar: Callable[..., requests.Response],
     method: str,
     url: str,
+    waf: WafDoPortal,
     *,
-    renovar: Callable[[], None],
-    tribunal: str,
     on_response: Callable[[requests.Response], None] | None = None,
     **kwargs: Any,
 ) -> requests.Response:
@@ -83,10 +91,9 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
             ``enviar(method, url, on_response=..., **kwargs)``.
         method: Verbo HTTP.
         url: Endereco pedido, tambem citado em :class:`WafChallengeError`.
-        renovar: Obtem o cookie ``aws-waf-token`` e o grava na sessao do raspador.
-        tribunal: Sigla usada em :class:`WafChallengeError`.
-        on_response: Gancho do proprio raspador, chamado depois da conferencia
-            do desafio em cada resposta. Default ``None``.
+        waf: Como renovar o cookie e o tribunal do erro; ver :class:`WafDoPortal`.
+        on_response: O gancho do proprio raspador, chamado depois da
+            conferencia do desafio em cada resposta; sem ele, so o desafio e conferido.
         **kwargs: Repassados a ``enviar``.
 
     Returns:
@@ -95,14 +102,10 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
     Raises:
         WafChallengeError: Quando o WAF desafia de novo logo depois da renovacao,
             ou quando ``renovar`` falha (navegador ausente, cookie nao emitido).
-        ExtraAusenteError: Quando o Playwright nao esta instalado (extra
-            ``juscraper[navegador]``); a mensagem ja ensina a instalar.
-        ImportError: Outro ``ImportError`` de ``renovar`` (o Playwright instalado
-            com uma dependencia quebrada) sobe como veio, sem virar bloqueio.
-        Exception: A outra falha de ``renovar`` que a matriz de falhas manda
-            propagar (``destino_da_falha``), como veio.
+        ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[navegador]``).
+        Exception: Outra falha de ``renovar`` que a matriz de falhas manda propagar
+            (``ImportError`` inclusive), como veio.
     """
-
     def gancho(resp: requests.Response) -> None:
         if eh_desafio_waf(resp):
             raise _DesafioWAF
@@ -114,7 +117,7 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
     except _DesafioWAF:
         pass
     try:
-        renovar()
+        waf.renovar()
     except Exception as exc:
         # O extra ausente e a instalacao quebrada (``ImportError``) nao sao
         # bloqueio do portal: propagam, pela matriz de falhas.
@@ -122,11 +125,11 @@ def requisitar_com_renovacao(  # noqa: PLR0913 - espelha _request_with_retry, ma
             raise
         # Navegador ausente ou cookie nao emitido valem para a sessao inteira;
         # por item, viraria "nao encontrado" e relancaria o navegador.
-        raise WafChallengeError(tribunal, url, motivo=str(exc)) from exc
+        raise WafChallengeError(waf.tribunal, url, motivo=str(exc)) from exc
     try:
         return enviar(method, url, on_response=gancho, **kwargs)
     except _DesafioWAF:
-        raise WafChallengeError(tribunal, url) from None
+        raise WafChallengeError(waf.tribunal, url) from None
 
 
 def obter_waf_token(
@@ -152,12 +155,9 @@ def obter_waf_token(
         ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[navegador]``).
         RuntimeError: Quando o cookie nao aparece dentro de ``timeout``.
 
-    No Ctrl-C, o controle volta na hora, mas o navegador so fecha quando termina o
-    carregamento da pagina em que estiver (ate ``timeout``): o Playwright sincrono
-    nao aceita chamada de outra thread. Num processo que continua (Jupyter), o
-    Chromium headless pode durar esse tempo depois da interrupcao. Num script, a
-    saida do interpretador fecha o navegador na hora: o driver do Playwright o
-    encerra quando perde o pipe com o Python.
+    No Ctrl-C, o controle volta na hora, mas o navegador so fecha ao fim do
+    carregamento da pagina em que estiver (ate ``timeout``); num script, a saida
+    do interpretador o fecha na hora.
     """
     # O Playwright síncrono exige uma thread sem o loop ativo do Jupyter. No Ctrl-C, o
     # ``cancelar`` pede que o worker feche o navegador.

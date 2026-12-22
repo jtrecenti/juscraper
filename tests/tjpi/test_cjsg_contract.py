@@ -16,20 +16,8 @@ import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpi.download import BASE_URL, _contagem, build_cjsg_params
 from juscraper.courts.tjpi.schemas import InputCJSGTJPI
-from tests._helpers import load_sample
-
-CJSG_MIN_COLUMNS = {"processo", "tipo", "classe", "assunto", "data_publicacao", "ementa"}
-
-
-def _add_page(pesquisa: str, pagina: int, sample_path: str) -> None:
-    responses.add(
-        responses.GET,
-        BASE_URL,
-        body=load_sample("tjpi", sample_path),
-        status=200,
-        content_type="text/html; charset=utf-8",
-        match=[query_param_matcher(build_cjsg_params(InputCJSGTJPI(pesquisa=pesquisa), page=pagina))],
-    )
+from tests._helpers import load_sample, trocar, trocar_todas
+from tests.tjpi._cjsg_contract import CJSG_MIN_COLUMNS, _add_page
 
 
 @responses.activate
@@ -63,11 +51,10 @@ def test_cjsg_paginas_none_sem_contagem_levanta(mocker):
     mocker.patch("time.sleep")
     contagem = "de um total de <b>137865</b> jurisprudência(s)"
     html = load_sample("tjpi", "cjsg/results_normal_page_01.html")
-    assert html.count(contagem) == 2
     responses.add(
         responses.GET,
         BASE_URL,
-        body=html.replace(contagem, ""),
+        body=trocar(html, contagem, "", vezes=2),
         status=200,
         content_type="text/html; charset=utf-8",
         match=[query_param_matcher(build_cjsg_params(InputCJSGTJPI(pesquisa="dano moral"), page=1))],
@@ -85,11 +72,10 @@ def test_cjsg_paginas_explicitas_sem_contagem_levanta(mocker):
     mocker.patch("time.sleep")
     contagem = "de um total de <b>137865</b> jurisprudência(s)"
     html = load_sample("tjpi", "cjsg/results_normal_page_02.html")
-    assert contagem in html
     responses.add(
         responses.GET,
         BASE_URL,
-        body=html.replace(contagem, ""),
+        body=trocar_todas(html, contagem, ""),
         status=200,
         content_type="text/html; charset=utf-8",
         match=[query_param_matcher(build_cjsg_params(InputCJSGTJPI(pesquisa="dano moral"), page=2))],
@@ -148,3 +134,19 @@ def test_cjsg_download_pagina_vazia_dentro_do_total_levanta(mocker):
         jus.scraper("tjpi").cjsg_download("dano moral", paginas=[2, 3])
 
     assert _paginas_pedidas() == [2, 1]
+
+
+def test_cjsg_parse_processo_sai_do_titulo():
+    """O CNJ vem do título do resultado: o texto das decisões terminativas nem sempre traz "Processo nº".
+
+    No ``single_page``, 3 das 5 decisões não trazem o rótulo no texto, e ``processo`` saía ``None``.
+    """
+    df = jus.scraper("tjpi").cjsg_parse([load_sample("tjpi", "cjsg/single_page.html")])
+
+    assert df["processo"].tolist() == [
+        "0760057-62.2023.8.18.0000",
+        "0750936-73.2024.8.18.0000",
+        "0000297-51.2015.8.18.0051",
+        "0019084-31.2010.8.18.0140",
+        "0760205-44.2021.8.18.0000",
+    ]

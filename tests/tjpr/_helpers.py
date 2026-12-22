@@ -1,23 +1,21 @@
 """Helpers compartilhados pelos contratos cjsg do TJPR.
 
-A ``home`` GET é idêntica em ``test_cjsg_contract.py``,
-``test_cjsg_filters_contract.py`` e ``test_cjsg_corte_idh_contract.py``;
-promovida para evitar drift, como ``add_search_page`` (sample fixo + matcher
-do corpo) e ``add_ementa_completa``, comuns aos dois contratos de resultado.
-``test_cjsg_filters_contract.py`` mantém seu POST local, de assinatura
-diferente (sample dinâmico + matcher de página).
+A ``home`` GET, a busca (``add_search_page``, com o matcher do corpo) e as
+ementas completas (``add_ementa_completa``) são as mesmas em todos os contratos.
 """
 from __future__ import annotations
 
-from urllib.parse import parse_qs
+from typing import Any
+from urllib.parse import urlencode
 
 import responses
+from responses.matchers import body_matcher
 
 from juscraper.courts.tjpr.download import BASE_URL, SEARCH_URL, VISUALIZAR_URL, build_cjsg_form_body
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
 from tests._helpers import load_sample, query_param_subset_matcher
 
-__all__ = ["SEARCH_URL", "add_ementa_completa", "add_home", "add_search_page", "formulario_matcher"]
+__all__ = ["SEARCH_URL", "add_ementa_completa", "add_home", "add_search_page"]
 
 
 def add_home() -> None:
@@ -30,29 +28,42 @@ def add_home() -> None:
     )
 
 
-def add_search_page(pesquisa: str, pagina: int, sample_path: str) -> None:
+def add_search_page(
+    pesquisa: str,
+    pagina: int,
+    sample_path: str = "",
+    *,
+    body: str | BaseException = "",
+    status: int = 200,
+    **filtros: Any,
+) -> None:
+    """POST da busca da ``pagina``, respondido com o sample ou, sem ele, com ``body`` (texto ou exceção)."""
     responses.add(
         responses.POST,
         SEARCH_URL,
-        body=load_sample("tjpr", sample_path),
-        status=200,
+        body=load_sample("tjpr", sample_path) if sample_path else body,
+        status=status,
         content_type="text/html; charset=UTF-8",
         match=[
             query_param_subset_matcher({"actionType": "pesquisar"}),
-            formulario_matcher(
-                build_cjsg_form_body(InputCJSGTJPR(pesquisa=pesquisa), page=pagina),
-            ),
+            # O corpo inteiro, em ISO-8859-1 como o portal o lê (#1151).
+            body_matcher(urlencode(
+                build_cjsg_form_body(InputCJSGTJPR.model_validate({"pesquisa": pesquisa, **filtros}), page=pagina),
+                encoding="latin-1",
+            )),
         ],
     )
 
 
-def add_ementa_completa() -> None:
+def add_ementa_completa(*, cidh: bool = False) -> None:
     """Resposta única para todo GET ``visualizarDecisao.do?actionType=exibirTextoCompleto``.
 
     Resposta real do id 2100000037600201 (primeira linha truncada de
     ``results_normal_page_01.html``, busca "dano moral"), reaproveitada para
     todos os ids. Traz o destaque no meio da palavra:
-    ``<span class='high'>DANO</span>S MORAIS``.
+    ``<span class='high'>DANO</span>S MORAIS``. Com ``cidh``, também a do
+    ``exibirTextoCompletoCidh``: a do caso 120 (Comunidades Quilombolas de
+    Alcântara), reaproveitada para todos os ids.
     """
     responses.add(
         responses.GET,
@@ -62,23 +73,12 @@ def add_ementa_completa() -> None:
         content_type="text/html; charset=UTF-8",
         match=[query_param_subset_matcher({"actionType": "exibirTextoCompleto"})],
     )
-
-
-def formulario_matcher(esperado: dict[str, str]):
-    """Confere o formulário do POST como o portal o lê: corpo em ISO-8859-1.
-
-    Substitui ``urlencoded_params_matcher(allow_blank=True)``, que lê o corpo
-    em UTF-8. Um corpo ``str`` (codificado em UTF-8 pelo ``requests``) reprova,
-    como o termo com acento que o portal recebe errado.
-    """
-    def matcher(request):
-        corpo = request.body
-        if not isinstance(corpo, bytes):
-            return False, "corpo enviado como str (UTF-8), e o portal lê ISO-8859-1"
-        # O corpo é ASCII (``%ED``); o ``encoding`` diz ao ``parse_qs`` como ler os ``%XX``.
-        formulario = parse_qs(corpo.decode("ascii"), keep_blank_values=True, encoding="latin-1")
-        recebido = {k: v[0] for k, v in formulario.items()}
-        if recebido != esperado:
-            return False, f"formulário diferente: {recebido!r} != {esperado!r}"
-        return True, ""
-    return matcher
+    if cidh:
+        responses.add(
+            responses.GET,
+            VISUALIZAR_URL,
+            body=load_sample("tjpr", "cjsg/ementa_completa_cidh.html"),
+            status=200,
+            content_type="text/html; charset=UTF-8",
+            match=[query_param_subset_matcher({"actionType": "exibirTextoCompletoCidh"})],
+        )

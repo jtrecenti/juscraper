@@ -16,13 +16,22 @@ from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, Pas
 from juscraper.core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_NAO_ENCONTRADO,
+    LoteDeItens,
     LoteEncerradoError,
     consultar_em_lote,
     notas_do_erro,
 )
 from juscraper.schemas import RetomadaMixin
 from juscraper.utils.pagination import baixar_com_retomada, identidade_da_busca, tabela_da_retomada
-from juscraper.utils.pagination.retomada import BANCO, TRAVA, Retomada, abrir_retomada, arquivos_alheios
+from juscraper.utils.pagination.retomada import (
+    BANCO,
+    TRAVA,
+    ExtrasDaUnidade,
+    OpcoesDaPasta,
+    Retomada,
+    abrir_retomada,
+    arquivos_alheios,
+)
 
 
 class _Lote(RetomadaMixin):
@@ -69,10 +78,11 @@ def _baixar_lote(pasta, processos: list[str], fonte: _Fonte, encerrar=None) -> s
         inp,
         tribunal="TESTE",
         metodo="cpopg",
-        unidade="item",
+        opcoes=OpcoesDaPasta(unidade="item"),
         baixar=lambda retomada: consultar_em_lote(
-            inp.processos, fonte, _falha, sleep_time=0,
-            encerrar=encerrar, retomada=retomada, tabela_do_item=_tabela,
+            inp.processos,
+            LoteDeItens(fonte, _falha, sleep_time=0, encerrar=encerrar, tabela_do_item=_tabela),
+            retomada=retomada,
         ),
     )
     assert isinstance(caminho, str)
@@ -161,7 +171,7 @@ def test_outra_lista_de_itens_e_outra_busca(tmp_path):
 
 def test_item_sem_retomada_nada_muda():
     fonte = _Fonte({"b": MOTIVO_BLOQUEIO_ANTI_BOT})
-    consultas = consultar_em_lote(PROCESSOS, fonte, _falha, sleep_time=0)
+    consultas = consultar_em_lote(PROCESSOS, LoteDeItens(fonte, _falha, sleep_time=0))
     assert [c.motivo for c in consultas] == [None, *[MOTIVO_BLOQUEIO_ANTI_BOT] * 3]
     assert fonte.pedidos == ["a", "b"]
 
@@ -169,7 +179,7 @@ def test_item_sem_retomada_nada_muda():
 def test_retomada_de_item_exige_a_tabela(tmp_path):
     inp = _Lote(processos=PROCESSOS, retomada=tmp_path)
     with abrir_retomada(inp, tribunal="T", metodo="m") as retomada, pytest.raises(TypeError, match="tabela_do_item"):
-        consultar_em_lote(PROCESSOS, _Fonte(), _falha, sleep_time=0, retomada=retomada)
+        consultar_em_lote(PROCESSOS, LoteDeItens(_Fonte(), _falha, sleep_time=0), retomada=retomada)
 
 
 def test_retomar_cursor_diz_de_onde_continuar_e_conclui_a_parte_sem_cursor_seguinte(tmp_path):
@@ -179,7 +189,7 @@ def test_retomar_cursor_diz_de_onde_continuar_e_conclui_a_parte_sem_cursor_segui
         assert retomada is not None
         aberta, fim = retomada.parte("aberta"), retomada.parte("fim")
         assert aberta.retomar_cursor() == (1, None)
-        aberta.gravar(1, pd.DataFrame({"x": [1]}), None, cursor={"search_after": [10]})
+        aberta.gravar(1, pd.DataFrame({"x": [1]}), None, extras=ExtrasDaUnidade(cursor={"search_after": [10]}))
         fim.gravar(1, pd.DataFrame({"x": [2]}), None)
         assert aberta.retomar_cursor() == (2, {"search_after": [10]})
         assert fim.retomar_cursor() is None
@@ -192,10 +202,11 @@ def test_cursor_guarda_a_ultima_pagina_e_o_fim_por_parte(tmp_path):
         assert retomada is not None
         alias = retomada.parte("api_publica_tjsp")
         assert alias.ultima() is None
-        alias.gravar(1, pd.DataFrame({"x": [1]}), None, cursor=[10, "a"])
-        alias.gravar(2, pd.DataFrame({"x": [2]}), None, cursor=[20, "b"])
+        alias.gravar(1, pd.DataFrame({"x": [1]}), None, extras=ExtrasDaUnidade(cursor=[10, "a"]))
+        alias.gravar(2, pd.DataFrame({"x": [2]}), None, extras=ExtrasDaUnidade(cursor=[20, "b"]))
         alias.concluir()
-        retomada.parte("api_publica_tjmg").gravar(1, pd.DataFrame({"x": [3]}), None, cursor=[5, "c"])
+        parte = retomada.parte("api_publica_tjmg")
+        parte.gravar(1, pd.DataFrame({"x": [3]}), None, extras=ExtrasDaUnidade(cursor=[5, "c"]))
 
     with abrir_retomada(inp, tribunal="T", metodo="m", unidade="cursor") as retomada:
         assert retomada is not None
@@ -253,7 +264,9 @@ def test_falha_fora_do_laco_com_unidade_gravada_vira_coleta_parcial(tmp_path):
         raise ConnectionError("login")
 
     with pytest.raises(ColetaParcialError) as erro:
-        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=_login_falha)
+        baixar_com_retomada(
+            inp, tribunal="TESTE", metodo="cpopg", opcoes=OpcoesDaPasta(unidade="item"), baixar=_login_falha
+        )
     assert isinstance(erro.value.__cause__, ConnectionError)
     assert len(erro.value.resultado) == 4
 
@@ -304,6 +317,8 @@ def test_import_que_falha_nao_vira_coleta_parcial(tmp_path, falha):
         raise falha
 
     with pytest.raises(ImportError) as erro:
-        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=_sem_extra)
+        baixar_com_retomada(
+            inp, tribunal="TESTE", metodo="cpopg", opcoes=OpcoesDaPasta(unidade="item"), baixar=_sem_extra
+        )
     assert erro.value is falha
     assert not notas_do_erro(erro.value)

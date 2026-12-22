@@ -10,6 +10,7 @@ from juscraper.core.download import ErroDeGravacaoError, gravar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
 from juscraper.core.lote import DownloadEmLote, baixar_em_lote, impressao_das_linhas, rotulo_da_linha
+from juscraper.utils.pagination import Chamada
 
 LOTE = DownloadEmLote(
     origem="tabela",
@@ -19,6 +20,7 @@ LOTE = DownloadEmLote(
     logger=logging.getLogger("juscraper.teste"),
     rotulo=lambda linha: str(linha.codigo),
 )
+CHAMADA = Chamada("TJXX", "Raspador.baixar")
 
 
 def _baixar(erros: dict[int, Exception], pedidos: list[int]):
@@ -43,7 +45,7 @@ def test_falha_que_se_repete_vira_linha_e_encerra_o_lote(erro, motivo):
     tabela = pd.DataFrame({"codigo": [1, 2, 3]})
 
     with pytest.warns(UserWarning, match=rf"2 download\(s\) falharam.*2: {motivo}"):
-        df = baixar_em_lote(tabela, _baixar({2: erro}, pedidos), LOTE, "Raspador.baixar")
+        df = baixar_em_lote(tabela, _baixar({2: erro}, pedidos), LOTE, CHAMADA)
 
     # O que já foi baixado fica; a linha depois da falha não é pedida.
     # Sem o embrulho do método público, o ausente da coluna de texto fica como o pandas o põe.
@@ -59,7 +61,7 @@ def test_pagina_inesperada_vira_linha_resposta_inesperada_e_o_lote_segue():
     erro = PaginaInesperadaError("show.do devolveu a página de erro", tribunal="TJSP", etapa="show.do")
 
     with pytest.warns(UserWarning, match=r"Raspador\.baixar: 1 download\(s\) falharam.*2: resposta_inesperada"):
-        df = baixar_em_lote(pd.DataFrame({"codigo": [1, 2, 3]}), _baixar({2: erro}, pedidos), LOTE, "Raspador.baixar")
+        df = baixar_em_lote(pd.DataFrame({"codigo": [1, 2, 3]}), _baixar({2: erro}, pedidos), LOTE, CHAMADA)
 
     assert df["caminho"].isna().tolist() == [False, True, False]
     assert df["caminho"].iloc[2] == "/pasta/3.pdf"
@@ -84,7 +86,7 @@ def test_excecao_com_motivo_vira_linha_com_o_motivo_da_classe_e_o_lote_segue():
 
     with pytest.warns(UserWarning, match=r"1 download\(s\) falharam.*2: nao_encontrado"):
         df = baixar_em_lote(
-            pd.DataFrame({"codigo": [1, 2, 3]}), _baixar({2: _ErroDeOutraArea("x")}, pedidos), LOTE, "Raspador.baixar"
+            pd.DataFrame({"codigo": [1, 2, 3]}), _baixar({2: _ErroDeOutraArea("x")}, pedidos), LOTE, CHAMADA
         )
 
     assert df["motivo_falha"].iloc[1] == MOTIVO_NAO_ENCONTRADO
@@ -96,7 +98,7 @@ def test_lote_passa_o_sinal_do_nao_encontrado_ao_aviso():
     lote = dataclasses.replace(LOTE, sinal_nao_encontrado="a fonte diz 404")
 
     with pytest.warns(UserWarning, match=r"2: nao_encontrado\. nao_encontrado: a fonte diz 404\. As linhas"):
-        baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), _baixar({2: _ErroDeOutraArea("x")}, []), lote, "R.baixar")
+        baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), _baixar({2: _ErroDeOutraArea("x")}, []), lote, CHAMADA)
 
 
 @pytest.mark.parametrize(
@@ -107,7 +109,7 @@ def test_erro_que_nao_e_de_gravacao_vira_linha_e_o_lote_segue(erro):
     # O ``requests`` levanta ``OSError`` puro para o arquivo de certificados que não existe.
     pedidos: list[int] = []
     with pytest.warns(UserWarning, match="resposta_inesperada"):
-        df = baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), _baixar({1: erro}, pedidos), LOTE, "Raspador.baixar")
+        df = baixar_em_lote(pd.DataFrame({"codigo": [1, 2]}), _baixar({1: erro}, pedidos), LOTE, CHAMADA)
     assert df["motivo_falha"].iloc[0] == "resposta_inesperada"
     assert pd.isna(df["motivo_falha"].iloc[1])
     assert pedidos == [1, 2]
@@ -139,7 +141,7 @@ def test_tabela_sem_linhas_e_sem_colunas_sai_com_as_duas_colunas_sem_pedido(recw
     # O cjsg/cjpg sem resultado devolve ``pd.DataFrame()``, de forma (0, 0).
     pedidos: list[int] = []
 
-    df = baixar_em_lote(pd.DataFrame(), _baixar({}, pedidos), LOTE, "Raspador.baixar")
+    df = baixar_em_lote(pd.DataFrame(), _baixar({}, pedidos), LOTE, CHAMADA)
 
     assert df.empty
     assert list(df.columns) == ["caminho", "motivo_falha"]
@@ -149,7 +151,7 @@ def test_tabela_sem_linhas_e_sem_colunas_sai_com_as_duas_colunas_sem_pedido(recw
 
 def test_tabela_vazia_com_colunas_mas_sem_a_exigida_continua_levantando():
     with pytest.raises(ValueError, match=r"tabela sem as colunas \['codigo'\]"):
-        baixar_em_lote(pd.DataFrame(columns=["outra"]), _baixar({}, []), LOTE, "Raspador.baixar")
+        baixar_em_lote(pd.DataFrame(columns=["outra"]), _baixar({}, []), LOTE, CHAMADA)
 
 
 @pytest.mark.parametrize(

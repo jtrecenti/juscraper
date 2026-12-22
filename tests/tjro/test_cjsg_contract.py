@@ -8,25 +8,12 @@ import json
 
 import pytest
 import responses
-from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, DesafioF5Error
-from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload
-from juscraper.courts.tjro.schemas import InputCJSGTJRO
+from juscraper.courts.tjro.download import BASE_URL
 from tests._helpers import corpo_json_enviado, load_sample, load_sample_bytes
-
-
-def _add_page(pesquisa: str, pagina_1based: int, sample_path: str) -> None:
-    offset = (pagina_1based - 1) * RESULTS_PER_PAGE
-    responses.add(
-        responses.POST,
-        BASE_URL,
-        body=load_sample("tjro", sample_path),
-        status=200,
-        content_type="application/json",
-        match=[json_params_matcher(build_cjsg_payload(InputCJSGTJRO(pesquisa=pesquisa), offset=offset))],
-    )
+from tests.tjro._cjsg_contract import _add_page
 
 
 def test_cjsg_parse_traz_a_chave_do_documento_sem_deduplicar():

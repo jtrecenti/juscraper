@@ -12,7 +12,7 @@ import requests
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.parse_utils import coerce_date_columns, corpo_json_objeto, exigir_json
-from juscraper.core.waf import requisitar_com_renovacao
+from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import normalize_paginas
 
@@ -29,11 +29,6 @@ _RESPOSTA_DA_BUSCA = PaginaEsperada(
     "o objeto JSON da busca",
     "o portal respondeu um corpo de erro; tente de novo mais tarde",
 )
-
-
-def _pesquisa_ou_tudo(pesquisa: str | None) -> str:
-    """Sem termo, a busca vai com ``"*"``."""
-    return "*" if pesquisa is None else pesquisa
 
 
 def _levantar_limite_da_api(resp: requests.Response, pagina: int | None = None) -> None:
@@ -104,8 +99,7 @@ class STFScraper(HTTPScraper):
             self._request_with_retry,
             "POST",
             BASE_URL,
-            renovar=self._renovar_token,
-            tribunal="STF",
+            WafDoPortal(self._renovar_token, "STF"),
             on_response=partial(_levantar_limite_da_api, pagina=pagina),
             json=payload,
             perfil="cjsg",
@@ -177,7 +171,7 @@ class STFScraper(HTTPScraper):
         kwargs["paginas"] = normalize_paginas(paginas)
         inp, limites = search_input(
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
-            _pesquisa_ou_tudo(pesquisa), kwargs,
+            pesquisa, kwargs,
         )
         df = Coleta(self._buscar, self.sleep_time, inp, limites).run()
         coerce_date_columns(df, COLUNAS_DE_DATA)
@@ -207,7 +201,7 @@ class STFScraper(HTTPScraper):
 
         Returns:
             Colunas ``faceta``, ``valor`` e ``n``. A primeira linha é
-                ``faceta="total"``; as demais vêm das agregações do portal
+                ``faceta="total"``, com ``valor=None``; as demais são os baldes das agregações do portal
                 (``base``, ``ministro_facet``, classe, UF, órgão julgador e
                 indicadores). Com ``classe``, a faceta de classe ignora o próprio
                 filtro, como no portal. A soma de ``ministro_facet`` pode passar
@@ -220,7 +214,7 @@ class STFScraper(HTTPScraper):
         """
         inp, _ = search_input(
             InputContarDecisoesSTF, "STFScraper.contar_decisoes()",
-            _pesquisa_ou_tudo(pesquisa), kwargs,
+            pesquisa, kwargs,
         )
         resposta = self._buscar(build_payload(inp, tamanho_pagina=0))
         return pd.DataFrame(parse_contagem(resposta), columns=["faceta", "valor", "n"])

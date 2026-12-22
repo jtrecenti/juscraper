@@ -1,30 +1,77 @@
 """Funções auxiliares de download: o cabeçalho do PDF e a gravação em disco.
 
-Todo download de PDF passa por :func:`baixar_pdf` (o PDF que já está no
-destino não é pedido de novo), confere o corpo por :func:`tem_cabecalho_pdf`,
-levanta uma subclasse de :class:`RespostaSemPdfError` quando o corpo não é PDF
-e grava por :func:`gravar_arquivo`. As peças baixadas com a consulta
-(:func:`juscraper.core.pecas.baixar_pecas`), PDF ou não, conferem o destino
-por :func:`arquivo_ja_baixado`. Ver ``docs/_dev/falhas.md`` > **Download de PDF**.
+Todo download de PDF passa por :func:`baixar_pdf` e grava por
+:func:`gravar_arquivo`; nenhum raspador confere o ``%PDF-`` por conta própria.
 """
 from __future__ import annotations
 
 import contextlib
+import re
 import stat
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
+from juscraper.core.exceptions import TRECHO_DO_CORPO
 from juscraper.core.failures import MOTIVO_ERRO_DE_GRAVACAO, MOTIVO_NAO_PDF, ErroComMotivo, ErroQueEncerra
+from juscraper.core.html import decodificar_html
+from juscraper.core.parse_utils import clean_html
+
+if TYPE_CHECKING:
+    import requests
 
 INICIO_DO_PDF = b"%PDF-"
 """O cabeçalho com que todo PDF começa (``%PDF-1.4``, ``%PDF-1.7``)."""
 
 
+MARCA_DO_CAS = b"casChecked=true"
+"""Marca da página do CAS no lugar do PDF (eSAJ, ``cjsg/getArquivo.do``): o link de volta, que só ela traz."""
+MARCA_DO_RECAPTCHA = b'class="g-recaptcha"'
+"""Marca da página do reCAPTCHA no lugar do PDF (TJAC, ``cjsg/getArquivo.do``)."""
+
+PAGINAS_NO_LUGAR_DO_PDF: dict[bytes, str] = {
+    MARCA_DO_CAS: (
+        "o eSAJ desviou para a conferência de login do CAS (sajcas/verificarLogin.js), que manda "
+        "quem não está logado de volta à mesma URL com casChecked=true. Se o pedido já levava esse "
+        "parâmetro (o juscraper o manda no cjsg/getArquivo.do), ele deixou de valer; se não levava, "
+        "esta rota passou a pedir a conferência. Pedir de novo traz a mesma página: atualize o "
+        "juscraper ou abra uma issue com o código do documento"
+    ),
+    MARCA_DO_RECAPTCHA: (
+        "o portal pediu um reCAPTCHA (página com o widget g-recaptcha), que o juscraper não resolve; "
+        "tente mais tarde ou abra o documento no navegador"
+    ),
+}
+"""Marca no corpo e diagnóstico das páginas que um portal serve no lugar do PDF; ver :func:`mensagem_sem_pdf`."""
+
+_TITULO = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+_COMENTARIOS_INICIAIS = re.compile(r"^(?:\s*<!--.*?-->)+", re.DOTALL)
+
+
+def mensagem_sem_pdf(origem: str, resposta: requests.Response) -> str:
+    """A mensagem do erro de resposta sem PDF, que diz o que veio no lugar dele.
+
+    A página conhecida (:data:`PAGINAS_NO_LUGAR_DO_PDF`) sai com o diagnóstico
+    dela; as outras, com o ``<title>`` ou o começo do corpo.
+
+    Args:
+        origem: Quem respondeu, no começo da mensagem (``"getArquivo.do"``, ``"o TSE"``).
+        resposta: A resposta sem PDF.
+    """
+    tipo = resposta.headers.get("Content-Type")
+    for marca, diagnostico in PAGINAS_NO_LUGAR_DO_PDF.items():
+        if marca in resposta.content:
+            return f"{origem} respondeu {tipo!r} sem PDF: {diagnostico}; nada foi gravado."
+    inicio = decodificar_html(resposta.content)[:4096]
+    titulo = _TITULO.search(inicio)
+    descricao = clean_html(titulo.group(1)) if titulo else ""
+    if not descricao:  # sem título, ou com o título vazio
+        descricao = " ".join(_COMENTARIOS_INICIAIS.sub("", inicio).split())
+    return f"{origem} respondeu {tipo!r} sem PDF ({descricao[:TRECHO_DO_CORPO]!r}); nada foi gravado."
+
+
 def tem_cabecalho_pdf(conteudo: bytes, inicio: int = 0) -> bool:
     """Se ``conteudo`` traz o cabeçalho do PDF (:data:`INICIO_DO_PDF`) na posição ``inicio``.
-
-    É a única checagem de "a resposta é PDF" dos downloads; o resto do
-    arquivo não é lido.
 
     Examples: Exemplo
         >>> tem_cabecalho_pdf(b"%PDF-1.7 ...")
@@ -36,12 +83,7 @@ def tem_cabecalho_pdf(conteudo: bytes, inicio: int = 0) -> bool:
 
 
 def pdf_ja_baixado(destino: Path) -> bool:
-    """Se ``destino`` já é um PDF: existe e começa com :data:`INICIO_DO_PDF`.
-
-    O arquivo vazio, truncado antes do cabeçalho ou ilegível conta como não
-    baixado, e o download é refeito. O PDF cortado no meio passaria, mas
-    :func:`gravar_arquivo` não o deixa no destino.
-    """
+    """Se ``destino`` já é um PDF: existe e começa com :data:`INICIO_DO_PDF`; vazio ou ilegível não conta."""
     try:
         with destino.open("rb") as arquivo:
             return tem_cabecalho_pdf(arquivo.read(len(INICIO_DO_PDF)))
@@ -53,11 +95,7 @@ def arquivo_ja_baixado(destino: Path) -> bool:
     """Se ``destino`` já tem o arquivo: o ``.pdf`` por :func:`pdf_ja_baixado`; outro, se não está vazio.
 
     Para os downloads que gravam também arquivo que não é PDF (as peças HTML
-    da família ``_trf``). Sem cabeçalho a conferir, o arquivo não vazio
-    conta como baixado: :func:`gravar_arquivo` não deixa arquivo cortado no
-    destino, e o raspador confere a resposta antes de devolvê-la para gravar
-    (no ``_trf``, só pelo endereço final; ver ``docs/_dev/falhas.md`` > **Peças
-    baixadas com a consulta**).
+    da família ``_trf``).
     """
     if destino.suffix.lower() == ".pdf":
         return pdf_ja_baixado(destino)
@@ -72,10 +110,8 @@ def baixar_pdf(destino: Path, pedir: Callable[[], bytes]) -> str:
     """O caminho de ``destino``, com o PDF que ``pedir`` devolve gravado nele, se ainda não estiver lá.
 
     O PDF que já está no destino (:func:`pdf_ja_baixado`) volta sem chamar
-    ``pedir``, sem pedido nem espera; o arquivo vazio ou que não começa com
-    :data:`INICIO_DO_PDF` (uma página HTML) é baixado de novo. ``pedir`` faz
-    o pedido e confere a resposta, levantando a :class:`RespostaSemPdfError`
-    do raspador quando ela não é PDF.
+    ``pedir``. ``pedir`` faz o pedido e levanta a :class:`RespostaSemPdfError`
+    do raspador quando a resposta não é PDF.
 
     Raises:
         ErroDeGravacaoError: O ``OSError`` da gravação (:func:`gravar_arquivo`).
@@ -88,12 +124,10 @@ def baixar_pdf(destino: Path, pedir: Callable[[], bytes]) -> str:
 class RespostaSemPdfError(ErroComMotivo):
     """Base de "o servidor respondeu ao pedido de PDF com outra coisa"; nada é gravado.
 
-    Cada raspador levanta a sua subclasse, com o nome público e a mensagem
-    dele (``DocumentoNaoPdfError`` do eSAJ, ``InteiroTeorIndisponivelError``
-    do TSE e do STM); ``except RespostaSemPdfError`` pega todas. No lote, a
-    linha sai com o ``motivo`` da classe, :data:`~juscraper.core.failures.MOTIVO_NAO_PDF`.
-    A recusa passageira (o ``LimiteDeRequisicoesError`` do TSE, ``limite_de_requisicoes``)
-    não é resposta sem PDF e fica fora desta base.
+    Cada raspador levanta a sua subclasse (``DocumentoNaoPdfError`` do eSAJ,
+    ``InteiroTeorIndisponivelError`` do TSE e do STM); ``except
+    RespostaSemPdfError`` pega todas. No lote, a linha sai com
+    :data:`~juscraper.core.failures.MOTIVO_NAO_PDF`.
     """
 
     motivo = MOTIVO_NAO_PDF
@@ -102,34 +136,25 @@ class RespostaSemPdfError(ErroComMotivo):
 class ErroDeGravacaoError(OSError, ErroQueEncerra):
     """O ``OSError`` de :func:`gravar_arquivo`, com os mesmos ``errno``, mensagem e arquivo.
 
-    Separa a falha de disco dos outros ``OSError`` de um download (as exceções
-    do ``requests`` também herdam dele), para os lotes que a convertem em
-    linha com :data:`~juscraper.core.failures.MOTIVO_ERRO_DE_GRAVACAO`, o
-    ``motivo`` da classe. O erro original fica em ``__cause__``.
+    Separa a falha de disco dos outros ``OSError`` de um download (os do
+    ``requests`` também herdam dele); no lote, a linha sai com
+    :data:`~juscraper.core.failures.MOTIVO_ERRO_DE_GRAVACAO`. O erro original
+    fica em ``__cause__``.
     """
 
     motivo = MOTIVO_ERRO_DE_GRAVACAO
 
 
 def temporario(destino: Path) -> Path:
-    """O arquivo temporário em que :func:`gravar_arquivo` grava antes de renomear para ``destino``: o nome com ``.tmp``.
-
-    Acrescenta ao nome, em vez de trocar a extensão: ``a.parquet`` e
-    ``a.json`` têm cada um o seu temporário, e o nome com pontos e sem
-    extensão (um CNJ) não perde o último segmento. Toda gravação por
-    temporário renomeado do pacote passa por aqui
-    (``test_temporario_so_pelo_helper``).
-    """
+    """O temporário de ``destino`` para gravar e renomear: o nome inteiro mais ``.tmp`` (não troca a extensão)."""
     return destino.with_name(f"{destino.name}.tmp")
 
 
 def gravar_arquivo(conteudo: bytes, destino: Path) -> Path:
     """Grava ``conteudo`` em ``destino`` por arquivo temporário renomeado.
 
-    Um erro no meio (disco cheio, sem permissão) ou a interrupção
-    (``KeyboardInterrupt``) não deixa arquivo truncado nem apaga o que já
-    estava em ``destino``; o temporário é apagado. Cria as pastas de
-    ``destino`` que faltam.
+    Um erro ou interrupção no meio não deixa arquivo truncado nem apaga o que
+    já estava em ``destino``. Cria as pastas que faltam.
 
     Raises:
         ErroDeGravacaoError: O ``OSError`` da criação das pastas ou da gravação.
@@ -150,15 +175,11 @@ def gravar_arquivo(conteudo: bytes, destino: Path) -> Path:
 def gravar_textos(destinos: dict[Path, str]) -> None:
     """Grava cada texto no seu destino, em UTF-8: todos ou nenhum.
 
-    Todos os temporários (:func:`temporario`) são
-    gravados antes da primeira renomeação: um erro de disco no segundo não
-    deixa o primeiro com o nome final, lido depois como o conjunto inteiro.
-    Cria as pastas que faltam.
+    Todos os temporários são gravados antes da primeira renomeação. Cria as
+    pastas que faltam.
 
     Raises:
-        ErroDeGravacaoError: O ``OSError`` da criação das pastas, da gravação
-            ou da renomeação; os temporários são apagados, também na
-            interrupção.
+        ErroDeGravacaoError: O ``OSError`` das pastas, da gravação ou da renomeação.
     """
     temporarios = {destino: temporario(destino) for destino in destinos}
     try:

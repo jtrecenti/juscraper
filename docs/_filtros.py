@@ -2,9 +2,9 @@
 
 Cada schema ``Input*`` de um método público com ``**kwargs`` ganha uma seção,
 com âncora no nome do schema (``filtros.qmd#InputCJSGTJSP``), que lista os
-campos fora da assinatura do método: nome, tipo aceito, padrão e a
-``Field(description=...)``. A docstring do método remete a essa seção
-(``docs/_dev/docstrings.md`` > **Filtros e aliases**).
+campos fora da assinatura do método: nome, tipo aceito, padrão, limite
+(:func:`limite`) e a ``Field(description=...)``. A docstring do método
+remete a essa seção.
 
 Os pares (raspador, método, schema) vêm do registro que os testes já mantêm,
 ``tests/schemas/_registro.py``: a âncora é do schema, e não do raspador, porque
@@ -31,6 +31,8 @@ from typing import Any, Literal
 from pydantic import BaseModel
 from pydantic_core import PydanticUndefined
 
+from juscraper.schemas import NoneUsaOPadrao
+
 RAIZ = Path(__file__).resolve().parents[1]
 if str(RAIZ) not in sys.path:  # o Quarto roda a página com docs/ como pasta de trabalho
     sys.path.insert(0, str(RAIZ))
@@ -40,6 +42,8 @@ from tests.schemas._registro import aceita_kwargs, parametros_explicitos, schema
 
 #: Trecho que marca, na docstring, a remissão à página: ``(../filtros.qmd#<Schema>)``.
 REMISSAO = "../filtros.qmd#"
+#: A marca que :data:`~juscraper.schemas.NoneUsaOPadrao` põe no ``Annotated``.
+_NONE_USA_O_PADRAO = typing.get_args(NoneUsaOPadrao)[1]
 _ANCORA = re.compile(re.escape(REMISSAO) + r"(\w+)")
 
 
@@ -120,7 +124,13 @@ def tipo_de_entrada(schema: type[BaseModel], nome: str) -> object:
     Campo que aceita mais do que a anotação declara o tipo de entrada no
     validador: no ``field_validator(mode="before")`` (TJRS ``secao``) ou no
     ``BeforeValidator`` do ``Annotated`` (``IdFiltro``, ``DataConvertida``).
+    O campo :data:`~juscraper.schemas.NoneUsaOPadrao` aceita a anotação ou ``None``.
     """
+    tipo: Any = _tipo_declarado(schema, nome)
+    return tipo | None if _NONE_USA_O_PADRAO in schema.model_fields[nome].metadata else tipo
+
+
+def _tipo_declarado(schema: type[BaseModel], nome: str) -> object:
     for decorador in schema.__pydantic_decorators__.field_validators.values():
         if nome in decorador.info.fields and _declarado(decorador.info.json_schema_input_type):
             return decorador.info.json_schema_input_type
@@ -157,11 +167,35 @@ def _rotulo(secao: Secao) -> str:
     return f"{quem}: " + ", ".join(dict.fromkeys(f"`{nome}`" for _, nome in secao.metodos))
 
 
+def _numero(valor: float) -> str:
+    return f"{valor:,}".replace(",", ".")
+
+
+def limite(schema: type[BaseModel], nome: str) -> str | None:
+    """O limite das restrições ``ge``, ``gt`` e ``le`` do campo, como a página o escreve: ``de 1 a 250``, ``mínimo 1``.
+
+    A descrição do campo não repete o número: se a constante muda, a página muda junto.
+    """
+    metadados = schema.model_fields[nome].metadata
+    # O tipo (``InteiroPositivo``, ``gt=0``) e o campo (``ge=5``) somam restrições: vale a mais estreita.
+    # Os campos com ``gt`` são inteiros, e ``gt=0`` é o mínimo 1.
+    pisos = [m.ge for m in metadados if getattr(m, "ge", None) is not None]
+    pisos += [m.gt + 1 for m in metadados if getattr(m, "gt", None) is not None]
+    minimo = max(pisos, default=None)
+    maximo = min((m.le for m in metadados if getattr(m, "le", None) is not None), default=None)
+    if minimo is not None and maximo is not None:
+        return f"de {_numero(minimo)} a {_numero(maximo)}"
+    if minimo is not None:
+        return f"mínimo {_numero(minimo)}"
+    return None if maximo is None else f"máximo {_numero(maximo)}"
+
+
 def _resto(schema: type[BaseModel], nome: str) -> str:
-    """O que a linha do campo diz depois do nome: tipo, padrão e descrição."""
+    """O que a linha do campo diz depois do nome: tipo, padrão, limite e descrição."""
     info = schema.model_fields[nome]
     padrao = "obrigatório" if info.is_required() else f"padrão `{info.get_default(call_default_factory=True)!r}`"
-    return f"(`{formatar_tipo(tipo_de_entrada(schema, nome))}`, {padrao}). {info.description or ''}".rstrip()
+    partes = [f"`{formatar_tipo(tipo_de_entrada(schema, nome))}`", padrao, limite(schema, nome)]
+    return f"({', '.join(filter(None, partes))}). {info.description or ''}".rstrip()
 
 
 def _linhas(secao: Secao) -> list[str]:

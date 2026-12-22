@@ -15,7 +15,7 @@ import pytest
 
 from juscraper.courts.tjpr.download import _contagem
 from juscraper.utils.pagination import Contagem
-from tests._helpers import load_sample
+from tests._helpers import load_sample, trocar
 
 _LINK_ULTIMA_RE = re.compile(r'<a class="arrowLastOn"[^>]*>.*?</a>')
 _LINK_PROXIMA_RE = re.compile(r'<a class="arrowNextOn"[^>]*>.*?</a>')
@@ -33,9 +33,17 @@ def _pagina_1() -> str:
     """Primeira pagina real, com os dois paginadores (acima e abaixo da lista)."""
     html = _sample("results_normal_page_01.html")
     assert len(_LINK_ULTIMA_RE.findall(html)) == 2
-    assert html.count(_PAGE_NUMBER_ULTIMA) == 2
-    assert html.count(_CONTAGEM) == 2
     return html
+
+
+def _troca(antes: str, depois: str):
+    """Variante que troca ``antes`` nos dois paginadores da página 1."""
+    return lambda html: trocar(html, antes, depois, vezes=2)
+
+
+def _ultima_com(valor: str):
+    """Variante com ``valor`` no ``pageNumber`` do link "Última" dos dois paginadores."""
+    return _troca(_PAGE_NUMBER_ULTIMA, f"['pageNumber'].value='{valor}'")
 
 
 def _ancora(classe: str) -> str:
@@ -50,10 +58,8 @@ def _acrescenta_depois_da_ultima(html: str, extra) -> str:
     return _LINK_ULTIMA_RE.sub(lambda m: m.group(0) + extra(m.group(0)), html)
 
 
-def _sem_contagem(html: str) -> str:
-    html = re.sub(r"[0-9]+ registro\(s\) encontrado\(s\)", "", html)
-    assert "registro(s) encontrado(s)" not in html
-    return html
+_sem_contagem = _troca(_CONTAGEM, "")
+_navigator_renomeado = _troca('id="navigator"', 'id="navegador"')
 
 
 @pytest.mark.parametrize(
@@ -96,9 +102,9 @@ def test_contagem_dois_links_ultima_iguais_no_mesmo_paginador():
 @pytest.mark.parametrize(
     "variante",
     [
-        pytest.param(lambda html: html.replace('id="navigator"', 'id="navegador"'), id="navigator-renomeado"),
-        pytest.param(lambda html: html.replace('class="navRight"', 'class="nav-right"'), id="navRight-renomeado"),
-        pytest.param(lambda html: html.replace('class="navLeft"', 'class="nav-left"'), id="navLeft-renomeado"),
+        pytest.param(_navigator_renomeado, id="navigator-renomeado"),
+        pytest.param(_troca('class="navRight"', 'class="nav-right"'), id="navRight-renomeado"),
+        pytest.param(_troca('class="navLeft"', 'class="nav-left"'), id="navLeft-renomeado"),
         pytest.param(lambda html: _LINK_ULTIMA_RE.sub("", html), id="sem-link-ultima"),
         pytest.param(
             # Paginador so de texto, sem nenhuma tag filha.
@@ -120,8 +126,7 @@ def test_contagem_markup_alterado_continua_lendo_a_contagem(variante):
 
 def test_contagem_link_ultima_fora_do_navigator_ainda_e_conferido():
     """Com o contêiner renomeado, um link "Última" divergente continua pego."""
-    html = _pagina_1().replace('id="navigator"', 'id="navegador"')
-    html = html.replace(_PAGE_NUMBER_ULTIMA, "['pageNumber'].value='7'")
+    html = _ultima_com("7")(_navigator_renomeado(_pagina_1()))
     with pytest.raises(ValueError, match=r"aponta \[7\]"):
         _contagem(html)
 
@@ -131,27 +136,27 @@ def test_contagem_link_ultima_fora_do_navigator_ainda_e_conferido():
     [
         pytest.param(_sem_contagem, "não traz a contagem", id="sem-contagem"),
         pytest.param(
-            lambda html: _sem_contagem(html.replace('id="navigator"', 'id="navegador"')),
+            lambda html: _sem_contagem(_navigator_renomeado(html)),
             "não traz a contagem",
             id="sem-contagem-e-contêiner-renomeado",
         ),
         pytest.param(
-            lambda html: html.replace("document.forms['pesquisaForm']" + _PAGE_NUMBER_ULTIMA + ";", ""),
+            _troca("document.forms['pesquisaForm']" + _PAGE_NUMBER_ULTIMA + ";", ""),
             "número de página válido",
             id="ultima-sem-pageNumber",
         ),
         pytest.param(
-            lambda html: html.replace(_PAGE_NUMBER_ULTIMA, "['pageNumber'].value='ultima'"),
+            _ultima_com("ultima"),
             "número de página válido",
             id="pageNumber-nao-numerico",
         ),
         pytest.param(
-            lambda html: html.replace(_PAGE_NUMBER_ULTIMA, "['pageNumber'].value='0'"),
+            _ultima_com("0"),
             "número de página válido",
             id="pageNumber-zero",
         ),
         pytest.param(
-            lambda html: html.replace(_PAGE_NUMBER_ULTIMA, "['pageNumber'].value='８２１３'"),
+            _ultima_com("８２１３"),
             "número de página válido",
             id="pageNumber-digitos-largura-total",
         ),
@@ -163,12 +168,12 @@ def test_contagem_link_ultima_fora_do_navigator_ainda_e_conferido():
         pytest.param(
             # Com ``pageSize=10`` no payload, o portal desenha o link com 5x
             # mais paginas do que as 50 linhas por pagina comportam.
-            lambda html: html.replace(_PAGE_NUMBER_ULTIMA, "['pageNumber'].value='41062'"),
+            _ultima_com("41062"),
             r"aponta \[41062\]",
             id="link-calculado-com-pageSize-10",
         ),
         pytest.param(
-            lambda html: html.replace(_PAGE_NUMBER_ULTIMA, "['pageNumber'].value='1'"),
+            _ultima_com("1"),
             r"aponta \[1\]",
             id="ultima-ativa-com-pageNumber-1",
         ),
@@ -204,7 +209,7 @@ def test_contagem_html_sem_contagem_nem_paginador_levanta():
 
 def test_contagem_pagina_unica_com_contagem_de_varias_paginas_levanta():
     """Com "Última" e "Próxima" desativadas, uma contagem acima de 50 é contraditória."""
-    html = _sample("single_page.html").replace("6 registro(s) encontrado(s)", "60 registro(s) encontrado(s)")
+    html = trocar(_sample("single_page.html"), "6 registro(s) encontrado(s)", "60 registro(s) encontrado(s)", vezes=2)
     assert _LINK_PROXIMA_RE.search(html) is None
     with pytest.raises(ValueError, match=r"aponta \[1\]"):
         _contagem(html)

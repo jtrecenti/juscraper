@@ -15,7 +15,7 @@ from juscraper.core.exceptions import BotChallengeBlockedError, BuscaRecusadaErr
 from juscraper.core.failures import motivo_falha
 from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
-from tests.falcao.test_falcao_contract import _sample
+from tests.falcao._falcao_contract import _sample
 
 
 def _documento(colecao: str, **campos) -> dict:
@@ -246,7 +246,7 @@ def test_verificar_resposta_outro_400_json_vira_busca_recusada_com_a_mensagem():
         "Erro", "Falcao", 2, resp.url,
     )
     # O texto interno do backend fica fora da mensagem, na resposta
-    # (docs/_dev/recusa-e-sessao.md > Recusa e bloqueio do portal).
+    # (ficam no atributo da exceção, não na mensagem).
     assert "For input string" not in str(erro.value)
     assert erro.value.response is resp
     assert isinstance(erro.value, BuscaRecusadaError)

@@ -10,12 +10,7 @@ from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
 class InputAuthPdpj(BaseModel):
-    """Input aceito por :meth:`PdpjScraper.auth`.
-
-    Recebe o JWT obtido fora da biblioteca (devtools do PDPJ logado, ou
-    fluxo OAuth proprio). O client decodifica sem verificar assinatura
-    apenas para validar o formato e detectar tokens expirados.
-    """
+    """Filtros de :meth:`PdpjScraper.auth`."""
 
     token: str
 
@@ -26,19 +21,11 @@ class InputAuthPdpj(BaseModel):
 
 
 class InputAuthGovbrPdpj(InputAuthGovbrBase):
-    """Input aceito por :meth:`PdpjScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
+    """Filtros de :meth:`PdpjScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
 
 
 class InputCnjPdpj(RetomadaMixin):
-    """Input minimo de endpoints que recebem um (ou varios) numero(s) CNJ.
-
-    Usado por :meth:`PdpjScraper.existe`, :meth:`PdpjScraper.cpopg`,
-    :meth:`PdpjScraper.documentos`, :meth:`PdpjScraper.movimentos` e
-    :meth:`PdpjScraper.partes`. ``id_cnj`` é um número CNJ ou uma coleção
-    deles (:data:`~juscraper.schemas.IdCnjDoLote`): o número solto inválido
-    levanta ``ValidationError``, e o item inválido da coleção vira a linha
-    ``entrada_invalida``, sem pedido. ``retomada`` só vale com a coleção.
-    """
+    """Filtros de :meth:`PdpjScraper.existe`, :meth:`cpopg`, :meth:`documentos`, :meth:`movimentos` e :meth:`partes`."""
 
     id_cnj: IdCnjDoLote
 
@@ -52,7 +39,7 @@ _DATA_HORA = "Formato ``yyyy-MM-dd'T'HH:mm:ss.SSS``."
 
 
 class _InputFiltrosPdpj(BaseModel):
-    """Filtros de processo aceitos tanto na busca quanto na contagem."""
+    """Filtros comuns a :meth:`PdpjScraper.pesquisa` e :meth:`PdpjScraper.contar`."""
 
     numero_processo: str | None = None
     numero_processo_sintetico: str | None = None
@@ -103,7 +90,7 @@ class _InputFiltrosPdpj(BaseModel):
 
 
 class InputPesquisaPdpj(PaginasMixin, RetomadaMixin, _InputFiltrosPdpj):
-    """Busca profunda em ``GET /api/v1/processos``, com paginação e ordenação."""
+    """Filtros de :meth:`PdpjScraper.pesquisa`, em ``GET /api/v1/processos``, com paginação e ordenação."""
 
     fase: str | None = Field(
         default=None,
@@ -128,13 +115,12 @@ class InputPesquisaPdpj(PaginasMixin, RetomadaMixin, _InputFiltrosPdpj):
     )
     itens_por_pagina: TamanhoPagina = Field(
         default=100,
-        description="Mínimo 1. A API ignora o valor enviado em ``maxElementsSize``. Use ``paginas`` para limitar "
-        "a coleta.",
+        description="A API ignora o valor enviado em ``maxElementsSize``. Use ``paginas`` para limitar a coleta.",
     )
 
 
 class InputContarPdpj(_InputFiltrosPdpj):
-    """Contagem em ``/processos:contar``, sem paginação nem ordenação."""
+    """Filtros de :meth:`PdpjScraper.contar`, em ``/processos:contar``, sem paginação nem ordenação."""
 
     # ``fase``, ``situacao_atual`` e ``tipo_operacao`` ficam de fora: a
     # especificacao publica da API (``processo-api/v2/api-docs``, Swagger
@@ -143,18 +129,7 @@ class InputContarPdpj(_InputFiltrosPdpj):
 
 
 class InputDownloadDocumentsPdpj(RetomadaMixin):
-    """Input aceito por :meth:`PdpjScraper.download_documents`.
-
-    ``base_df`` aceita somente :class:`pandas.DataFrame`, com a coluna
-    ``id_documento`` ou ``detalhes`` (ou vazio). ``with_text`` e
-    ``with_binary`` são coeridos para ``bool``, e ao menos um precisa ser
-    ``True``. ``max_docs_per_process`` aceita ``None`` ou inteiro não
-    negativo; valor negativo levanta ``ValidationError``.
-
-    O significado do limite (o que ocupa vaga, o que o zero faz) e o
-    tratamento das falhas de download estão em
-    :meth:`PdpjScraper.download_documents`.
-    """
+    """Filtros de :meth:`PdpjScraper.download_documents`."""
 
     base_df: pd.DataFrame
     max_docs_per_process: int | None = Field(default=None, ge=0)
@@ -188,12 +163,7 @@ class InputDownloadDocumentsPdpj(RetomadaMixin):
 
 
 class OutputCpopgPdpj(BaseModel):
-    """Colunas garantidas em :meth:`PdpjScraper.cpopg`.
-
-    Cada CNJ pode gerar mais de uma linha quando a API retorna lista
-    com varias tramitacoes (raro mas suportado). ``detalhes`` guarda a
-    resposta completa da tramitacao.
-    """
+    """Colunas de :meth:`PdpjScraper.cpopg`."""
 
     processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
@@ -208,11 +178,7 @@ class OutputCpopgPdpj(BaseModel):
 
 
 class OutputExistePdpj(BaseModel):
-    """Uma linha do DataFrame de :meth:`PdpjScraper.existe` com lista de CNJs.
-
-    ``existe`` sai ``None`` no processo cuja consulta falhou, com o motivo em
-    ``motivo_falha``. Com um CNJ so (``str``), o metodo devolve ``bool``.
-    """
+    """Colunas de :meth:`PdpjScraper.existe` com lista de CNJs."""
 
     processo: str | None  # None na linha entrada_invalida da célula vazia
     existe: bool | None = None
@@ -221,10 +187,7 @@ class OutputExistePdpj(BaseModel):
 
 
 class OutputDocumentosPdpj(BaseModel):
-    """Colunas garantidas em :meth:`PdpjScraper.documentos`.
-
-    ``_raw`` guarda o item completo da resposta.
-    """
+    """Colunas de :meth:`PdpjScraper.documentos`."""
 
     processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
@@ -247,10 +210,7 @@ class OutputDocumentosPdpj(BaseModel):
 
 
 class OutputMovimentosPdpj(BaseModel):
-    """Colunas garantidas em :meth:`PdpjScraper.movimentos`.
-
-    ``_raw`` guarda o item completo da resposta.
-    """
+    """Colunas de :meth:`PdpjScraper.movimentos`."""
 
     processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
@@ -269,10 +229,7 @@ class OutputMovimentosPdpj(BaseModel):
 
 
 class OutputPartesPdpj(BaseModel):
-    """Colunas garantidas em :meth:`PdpjScraper.partes`.
-
-    ``_raw`` guarda o item completo da resposta.
-    """
+    """Colunas de :meth:`PdpjScraper.partes`."""
 
     processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
@@ -288,10 +245,7 @@ class OutputPartesPdpj(BaseModel):
 
 
 class OutputPesquisaPdpj(BaseModel):
-    """Colunas garantidas em :meth:`PdpjScraper.pesquisa`.
-
-    ``_raw`` guarda o item completo da resposta.
-    """
+    """Colunas de :meth:`PdpjScraper.pesquisa`."""
 
     numero_processo: str | None = None
     id: str | None = None
@@ -305,12 +259,7 @@ class OutputPesquisaPdpj(BaseModel):
 
 
 class OutputDownloadDocumentsPdpj(BaseModel):
-    """Colunas garantidas em :meth:`PdpjScraper.download_documents`.
-
-    Cada linha representa um documento. ``processo`` liga de volta ao
-    DataFrame original; ``texto`` e ``binario`` carregam o conteudo
-    quando solicitado.
-    """
+    """Colunas de :meth:`PdpjScraper.download_documents`."""
 
     processo: str
     id_documento: str | None = None

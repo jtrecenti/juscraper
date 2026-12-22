@@ -7,11 +7,10 @@ tribunais vem de :class:`TRFConsultaScraper`, nunca de ``if tribunal == ...``.
 
 O PJe responde com HTTP 200 também o que não é a página pedida (o
 redirecionamento Ajax ao ``login.seam`` com a sessão expirada, "Acesso negado!"
-com o token ``ca`` vencido), então cada resposta é conferida antes de ser lida
-(``docs/_dev/contagem-e-conferencia.md``). O redirecionamento ao login levanta
+com o token ``ca`` vencido), então cada resposta é conferida antes de ser lida.
+O redirecionamento ao login levanta
 :class:`SessaoExpiradaError`, para o raspador renovar a sessão.
 """
-# pylint: disable=protected-access
 from __future__ import annotations
 
 import re
@@ -27,6 +26,7 @@ from juscraper.core.html import css_first, element_text, parse_html
 from ...core.anti_bot import check_bot_challenge
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import MOTIVO_RESPOSTA_INESPERADA
+from ...core.http import requisitar_pelo_raspador
 from ...core.pecas import PecasEncerradasError
 from ...utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, resolve_total_pages
 
@@ -269,7 +269,7 @@ def fetch_form(
 ) -> str:
     """``GET`` do formulário; devolve o texto UTF-8, conferido como :data:`FORMULARIO`."""
     url = base_url + LISTVIEW_PATH
-    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+    resp = requisitar_pelo_raspador(scraper)(
         "GET", url, perfil="cpopg", on_response=_bot_challenge_guard(scraper)
     )
     return conferir(resp.text, FORMULARIO, scraper.TRIBUNAL_NAME, url=resp.url)
@@ -282,7 +282,7 @@ def submit_search(
 ) -> str:
     """``POST`` da busca; devolve o fragmento Ajax (UTF-8), conferido como :data:`BUSCA`."""
     url = base_url + LISTVIEW_PATH
-    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+    resp = requisitar_pelo_raspador(scraper)(
         "POST",
         url,
         data=payload,
@@ -307,7 +307,7 @@ def fetch_detail(
     Decodifica como latin-1: a página não declara o charset e traz bytes inválidos em UTF-8 (``0xe7``).
     """
     url = base_url + DETAIL_PATH
-    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+    resp = requisitar_pelo_raspador(scraper)(
         "GET",
         url,
         params={"ca": ca_token},
@@ -416,7 +416,7 @@ def fetch_movs_page(
         info.ajax_source_name: info.ajax_source_name,
         "AJAX:EVENTS_COUNT": "1",
     }
-    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+    resp = requisitar_pelo_raspador(scraper)(
         "POST",
         url,
         data=data,
@@ -484,7 +484,7 @@ def fetch_documento(
         PaginaInesperadaError: A resposta não é o visualizador da peça.
     """
     url = base_url + DOC_HTML_PATH
-    resp = scraper._request_with_retry(  # noqa: SLF001 - API interna do pacote (#201)
+    resp = requisitar_pelo_raspador(scraper)(
         "GET",
         url,
         params={"ca": ca_token, "idProcessoDoc": id_processo_doc, "codigo": ""},

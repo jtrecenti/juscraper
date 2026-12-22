@@ -2,7 +2,9 @@
 import pytest
 
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.utils.facetas import Faceta, FacetaQueNaoFechaError, conferir_pedaco, escolher_faceta
+from juscraper.utils.facetas import Faceta, FacetaQueNaoFechaError, PortalDaBusca, conferir_pedaco, escolher_faceta
+
+PORTAL = PortalDaBusca("TJXX", "decisões")
 
 
 def test_escolhe_a_primeira_faceta_completa_de_campo_livre():
@@ -34,10 +36,10 @@ def test_fora_da_faceta(total, completa, fora):
 
 
 def test_conferencia_exata_sem_teto():
-    conferir_pedaco("o pedaço", 70, 70, tribunal="TJXX", itens="decisões")
+    conferir_pedaco("o pedaço", 70, 70, PORTAL)
     mensagem = "a faceta contou 70 decisões para o pedaço, e a busca filtrada por ela trouxe 71"
     with pytest.raises(FacetaQueNaoFechaError, match=mensagem) as erro:
-        conferir_pedaco("o pedaço", 70, 71, tribunal="TJXX", itens="decisões")
+        conferir_pedaco("o pedaço", 70, 71, PORTAL)
     assert isinstance(erro.value, PaginaInesperadaError)
     assert erro.value.etapa == "divisão por faceta"
 
@@ -46,7 +48,7 @@ def test_conferencia_exata_sem_teto():
 def test_conferencia_com_teto_tolera_o_indice_que_muda(esperado, total, fecha):
     """Com teto, só o pedaço no teto, ou vazio quando a faceta contou algum, mostra o filtro ignorado."""
     if fecha:
-        conferir_pedaco("'relator=X'", esperado, total, tribunal="TJXX", itens="decisões", teto=10)
+        conferir_pedaco("'relator=X'", esperado, total, PORTAL, teto=10)
     else:
         with pytest.raises(FacetaQueNaoFechaError):
-            conferir_pedaco("'relator=X'", esperado, total, tribunal="TJXX", itens="decisões", teto=10)
+            conferir_pedaco("'relator=X'", esperado, total, PORTAL, teto=10)

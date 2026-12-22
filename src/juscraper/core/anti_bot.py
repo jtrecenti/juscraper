@@ -29,8 +29,8 @@ from .exceptions import BotChallengeBlockedError, DesafioF5Error
 # Sec-Fetch-* (e, na época, um ``Accept-Encoding`` com ``br``) fizeram o desafio
 # devolver a página em vez de ficar pendurado. O TRF1 e o TRF5 são mais
 # tolerantes, mas os mesmos cabeçalhos deixam a abertura da sessão previsível.
-# Sem ``Accept-Encoding``: fica o do ``requests`` (``falhas.md`` > **Política
-# HTTP por perfil**).
+# Sem ``Accept-Encoding``: fica o do ``requests``
+# (``tests/test_headers_da_sessao.py`` reprova a chave).
 BROWSER_HEADERS: dict[str, str] = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "

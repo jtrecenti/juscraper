@@ -33,10 +33,11 @@ from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_CAPTCHA_ESGOTADO,
     MOTIVOS_DEFINITIVOS,
+    LoteDeItens,
     avisar_falhas,
+    capturar_falha_do_item,
     consultar_em_lote,
     e_status,
-    motivo_do_item,
     motivo_que_encerra,
 )
 from juscraper.core.http import RequestFn
@@ -161,23 +162,22 @@ class _Lote:
         fim. A falha de captcha soma na contagem; qualquer outro resultado a
         zera, inclusive a falha de transporte da imagem do captcha ou da
         validacao DWR, que sai como a
-        falha de transporte que e (``docs/_dev/tjmg.md`` > **Consulta cposg do
-        TJMG**). A requisicao sai a ``sleep_time`` ou mais do fim da anterior
+        falha de transporte que e (o disjuntor e para o captcha que o portal
+        recusa; o portal fora do ar ja cobra as tentativas do perfil
+        ``"cposg"`` em cada pagina). A requisicao sai a ``sleep_time`` ou mais do fim da anterior
         do lote (:attr:`intervalo`).
         """
         if self.falhas_de_captcha_seguidas >= MAX_FALHAS_DE_CAPTCHA_SEGUIDAS:
             self.sem_consulta += 1
             return None, MOTIVO_CAPTCHA_ESGOTADO
-        try:
+        with capturar_falha_do_item() as falha:
             with self.intervalo.pedido(self.sleep_time):
                 html = _get(self.request_fn, url, numero)
-        except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
-            motivo = motivo_do_item(exc)
-            logger.warning("TJMG cposg: falha ao consultar %s: %s", numero, exc)
-            self.falhas_de_captcha_seguidas = self.falhas_de_captcha_seguidas + 1 if _falha_de_captcha(exc) else 0
-            return None, motivo
-        self.falhas_de_captcha_seguidas = 0
-        return html, None
+            self.falhas_de_captcha_seguidas = 0
+            return html, None
+        logger.warning("TJMG cposg: falha ao consultar %s: %s", numero, falha.exc)
+        self.falhas_de_captcha_seguidas = self.falhas_de_captcha_seguidas + 1 if _falha_de_captcha(falha.exc) else 0
+        return None, falha.motivo
 
 
 class _Consulta(NamedTuple):
@@ -301,11 +301,13 @@ def baixar_numeros(
     lote = _Lote(request_fn, sleep_time)
     consultas = consultar_em_lote(
         tqdm(numeros, desc="TJMG cposg"),
-        lote.numero,
-        _sem_pedido,
-        sleep_time=0,  # o intervalo e por pagina, no _Lote
+        LoteDeItens(
+            lote.numero,
+            _sem_pedido,
+            sleep_time=0,  # o intervalo e por pagina, no _Lote
+            tabela_do_item=None if tabela_do_item is None else lambda _numero, consulta: tabela_do_item(consulta.item),
+            valido=partial(numero_de_processo_valido, digitos=DIGITOS_TJMG),
+        ),
         retomada=retomada,
-        tabela_do_item=None if tabela_do_item is None else lambda _numero, consulta: tabela_do_item(consulta.item),
-        valido=partial(numero_de_processo_valido, digitos=DIGITOS_TJMG),
     )
     return [consulta.item for consulta in consultas], lote.sem_consulta

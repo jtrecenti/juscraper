@@ -16,16 +16,16 @@ from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.core.failures import notas_do_erro
 from juscraper.utils.pagination.retomada import BANCO
 from tests._helpers import LoteRetomavel
-from tests.jusbr import test_retomada_contract as jusbr
-from tests.pdpj import test_pdpj_retomada_contract as pdpj
-from tests.stm.test_cjsg_contract import _add_page as pagina_stm
-from tests.tjdft.test_cjsg_contract import _add_page as pagina_tjdft
-from tests.tjmg import test_cposg_retomada_contract as tjmg_cposg
-from tests.tjms import test_acordao_retomada_contract as tjms
-from tests.tjsp import test_cpopg_retomada_contract as tjsp_cpopg
-from tests.tjsp import test_cposg_retomada_contract as tjsp_cposg
-from tests.trf1 import test_cpopg_retomada_contract as trf1
-from tests.trf6 import test_cpopg_retomada_contract as trf6
+from tests.jusbr import _retomada_contract as jusbr
+from tests.pdpj import _pdpj_retomada_contract as pdpj
+from tests.stm._cjsg import add_page as pagina_stm
+from tests.tjdft._cjsg_contract import _add_page as pagina_tjdft
+from tests.tjmg import _cposg_retomada_contract as tjmg_cposg
+from tests.tjms import _acordao_retomada_contract as tjms
+from tests.tjsp import _cpopg_retomada_contract as tjsp_cpopg
+from tests.tjsp import _cposg_retomada_contract as tjsp_cposg
+from tests.trf1 import _cpopg_retomada_contract as trf1
+from tests.trf6 import _cpopg_retomada_contract as trf6
 
 LOTES = {
     "tjsp_cpopg": tjsp_cpopg.lote_retomavel,

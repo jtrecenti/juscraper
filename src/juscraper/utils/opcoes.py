@@ -2,12 +2,12 @@
 
 Todo filtro que recebe o nome de uma opção (o relator, a classe, o órgão, o
 valor de um catálogo) e manda ao portal o valor dela (o código, o bean, o
-nome como o portal o escreve) passa por :class:`Opcoes`. A regra está em
-``docs/_dev/schemas.md`` > **Filtros pelo nome da opção**, e
+nome como o portal o escreve) passa por :class:`Opcoes`.
 ``tests/test_filtros_pelo_nome_gates.py`` reprova resolvedor fora daqui.
 """
 from __future__ import annotations
 
+import dataclasses
 import difflib
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -16,6 +16,10 @@ from typing import Generic, TypeVar
 from .texto import chave_de_comparacao
 
 _V = TypeVar("_V")
+
+#: Remissão à regra, para a ``Field(description=...)`` do filtro que passa por :class:`Opcoes` (a página de filtros
+#: fica na raiz de ``docs/``, ao lado de ``api-conventions.qmd``).
+PELO_NOME_DA_OPCAO = "[pelo nome da opção](api-conventions.qmd#filtros-pelo-nome-da-opcao)"
 
 #: Quantos nomes parecidos a mensagem do nome desconhecido sugere.
 SUGESTOES = 5
@@ -216,3 +220,30 @@ class Opcoes(Generic[_V]):
             f"{sorted(dict.fromkeys(map(self._mostrar, candidatas)))}. Passe {entrada} de uma delas, "
             "exatamente como está lá."
         )
+
+
+#: Acrescentada à ``dica`` da lista guardada em :class:`CatalogosLidos`: o nome que entrou no portal depois da
+#: leitura não está nela.
+_DICA_DA_LISTA_GUARDADA = "A lista é a lida na primeira busca deste raspador; para ler a atual, crie outro raspador."
+
+
+class CatalogosLidos:
+    """As listas de opções que um raspador lê do portal, guardadas na instância dele.
+
+    Cada lista é lida na primeira busca que precisa dela e serve às buscas
+    seguintes da mesma instância, sem outro pedido. Ela fica guardada enquanto a
+    instância existir, sem validade e sem jeito de limpar: para a lista nova,
+    crie outro raspador, como diz a ``dica`` da lista guardada. A leitura que
+    falha não fica guardada; a busca seguinte a repete.
+    """
+
+    def __init__(self) -> None:
+        """Começa sem nenhuma lista lida."""
+        self._lidas: dict[str, Opcoes] = {}
+
+    def ler(self, chave: str, ler: Callable[[], Opcoes[_V]]) -> Opcoes[_V]:
+        """A lista guardada em ``chave``; na primeira vez, a que ``ler()`` devolve, guardada com a dica dela."""
+        if chave not in self._lidas:
+            opcoes = ler()
+            self._lidas[chave] = dataclasses.replace(opcoes, dica=f"{opcoes.dica} {_DICA_DA_LISTA_GUARDADA}".strip())
+        return self._lidas[chave]

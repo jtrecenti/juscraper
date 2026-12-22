@@ -10,9 +10,10 @@ import pytest
 from hypothesis import assume, example, given
 from hypothesis import strategies as st
 
-from juscraper.utils.divisao_por_data import _Chaves, fechar_janela, hoje
+from juscraper.utils.divisao_por_data import fechar_janela, hoje
 from juscraper.utils.janelas_de_data import partir_ao_meio, partir_em
-from juscraper.utils.params import iter_date_windows, validate_intervalo_datas
+from juscraper.utils.pagination.chaves import ChavesDaDivisao
+from juscraper.utils.params import OpcoesDoIntervalo, iter_date_windows, validate_intervalo_datas
 
 _DATAS = st.dates(min_value=date(1990, 1, 1), max_value=date(2035, 12, 31))
 _FORMATOS = st.sampled_from(["%d/%m/%Y", "%Y-%m-%d"])
@@ -50,7 +51,7 @@ def test_janelas_cobrem_o_intervalo_sem_buraco_e_cabem_no_limite(
     for (_, fim_anterior), (comeco, _) in pairwise(lidas):
         assert comeco == fim_anterior + _UM_DIA
     for a, b in janelas:
-        validate_intervalo_datas(a, b, max_dias=max_dias, max_anos=max_anos, formato=formato)
+        validate_intervalo_datas(a, b, OpcoesDoIntervalo(max_dias=max_dias, max_anos=max_anos, formato=formato))
 
 
 def _ler(texto: str | None, formato: str) -> date:
@@ -147,7 +148,7 @@ def test_sem_repetidos_so_tira_o_que_ja_veio_em_janela_anterior(chaves_por_janel
         itens = [item for pagina in janela for item in pagina]
         esperado += [item["id"] for item in itens if item["chave"] not in vistas]
         vistas |= {item["chave"] for item in itens} - {None, ""}
-    chaves = _Chaves()
+    chaves = ChavesDaDivisao()
     for janela in janelas:
         for pagina in janela:
             chaves.filtrar(pagina, [item["chave"] for item in pagina])
