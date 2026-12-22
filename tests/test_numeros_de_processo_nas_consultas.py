@@ -1,6 +1,6 @@
 """O número de processo inválido numa consulta: solto levanta, na coleção vira linha ``entrada_invalida`` sem pedido.
 
-Regra em ``docs/_dev/schemas.md`` > **Números de processo nas consultas**. O
+O
 schema de cada campo fica em ``tests/schemas/test_numeros_de_processo.py``;
 aqui, o método público de cada consulta, sem rede (``responses`` sem resposta
 registrada: um pedido sairia como falha de conexão e apareceria em

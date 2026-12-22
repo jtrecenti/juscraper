@@ -167,7 +167,7 @@ class _ValidadorComum(BeforeValidator):
     """O ``BeforeValidator`` dos tipos deste módulo, com classe própria.
 
     Um ``BeforeValidator`` comum sumiria ao lado de outro no mesmo campo, do pydantic
-    2.9 ao 2.11: ver ``docs/_dev/schemas.md`` > **Tipos comuns embrulhados**.
+    2.9 ao 2.11 (``tests/schemas/test_tipos_embrulhados.py`` reprova no piso do pydantic).
     """
 
 
@@ -199,8 +199,7 @@ NomeOuLista = Annotated[
 """Um nome ou uma lista de nomes: ``relator="Fulano"`` e ``relator=["Fulano", "Beltrano"]``.
 
 Guardado como lista; o nome em branco é filtro ausente, e o item vazio na
-lista é recusado (:data:`SemItemVazio`). Regra em ``docs/_dev/schemas.md`` >
-**Filtros pelo nome da opção**.
+lista é recusado (:data:`SemItemVazio`).
 """
 
 
@@ -235,8 +234,6 @@ class _MarcaNoneUsaOPadrao:
 _T = TypeVar("_T")
 NoneUsaOPadrao = Annotated[_T, _MarcaNoneUsaOPadrao()]
 """``NoneUsaOPadrao[T]``: ``T`` ou ``None``, que vira o padrão do campo; o campo precisa de ``default``.
-
-Ver ``docs/_dev/schemas.md`` > **Tipos comuns embrulhados**.
 """
 
 BuscarEm = Literal["ementa", "inteiro_teor"]

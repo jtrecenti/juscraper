@@ -10,8 +10,7 @@ tipo da docstring se sobrepõe à anotação), a seção ``Warns:``, que derruba
 o build, seção no estilo numpy (título sublinhado por ``---``), que o parser
 Google publica como texto, sem a tabela de parâmetros, título ``Nome:`` que o
 griffe deixa de abrir como seção e lista colada a uma linha de texto, que o
-Pandoc junta ao parágrafo. Os casos e as formas
-certas estão no docs/_dev/docstrings.md, em "Docstrings de métodos públicos com kwargs".
+Pandoc junta ao parágrafo. Cada mensagem diz a forma certa.
 
 Cada módulo é lido com ``griffe.visit``, sem importar o pacote, para que a
 anotação de retorno da assinatura esteja disponível e módulos fora da
