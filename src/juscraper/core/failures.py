@@ -30,8 +30,10 @@ import contextlib
 import enum
 import logging
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
+from dataclasses import KW_ONLY, dataclass
 from functools import partial
-from typing import TYPE_CHECKING, Any, ClassVar, Protocol, TypeGuard, TypeVar, cast
+from types import TracebackType
+from typing import TYPE_CHECKING, Any, ClassVar, Generic, Protocol, Self, TypeGuard, TypeVar, cast
 
 import requests
 
@@ -440,6 +442,65 @@ def motivo_do_item(exc: BaseException) -> str:
     return motivo_falha_ou_inesperada(exc)
 
 
+class FalhaDoItem:
+    """O ``except`` de cada item do laço, num lugar só: a falha vira ``falha.motivo`` e o laço segue.
+
+    Use por :func:`capturar_falha_do_item`. A falha que propaga
+    (:func:`falha_propaga`) sobe como veio, porque o motivo vem de
+    :func:`motivo_do_item` (ou do ``motivo_de`` que o chamador passa no lugar
+    dele, que também levanta a que propaga). O bloco que retorna dentro do
+    ``with`` retorna normalmente; o código depois do ``with`` só roda quando o
+    bloco falhou. O ``__exit__`` devolve ``bool`` para o mypy saber que o
+    ``with`` pode engolir a exceção.
+
+    Attributes:
+        falhou: Se o bloco falhou.
+        exc: A exceção do item. Só existe quando ``falhou``.
+        motivo: O motivo da falha. Só existe quando ``falhou``.
+    """
+
+    exc: Exception
+    motivo: str
+
+    def __init__(self, motivo_de: Callable[[BaseException], str] | None = None) -> None:
+        """Guarda o ``motivo_de`` (padrão: :func:`motivo_do_item`)."""
+        self._motivo_de = motivo_de or motivo_do_item
+        self.falhou = False
+
+    def __enter__(self) -> Self:
+        """Devolve ela mesma, para ``as falha``."""
+        return self
+
+    def __exit__(
+        self, tipo: type[BaseException] | None, exc: BaseException | None, rastro: TracebackType | None,
+    ) -> bool:
+        """Guarda a falha do item e a engole; a que propaga, e o que não é ``Exception``, sobem."""
+        if not isinstance(exc, Exception):
+            return False
+        try:
+            motivo = self._motivo_de(exc)
+        except Exception as erro:
+            if erro is exc:
+                return False  # a falha propaga: o ``with`` a levanta como veio
+            raise
+        self.falhou = True
+        self.exc = exc
+        self.motivo = motivo
+        return True
+
+
+def capturar_falha_do_item(motivo_de: Callable[[BaseException], str] | None = None) -> FalhaDoItem:
+    """O gerenciador de contexto que guarda a falha de um item: ver :class:`FalhaDoItem`.
+
+    Examples: Exemplo
+        >>> with capturar_falha_do_item() as falha:
+        ...     raise requests.ConnectionError("sem rede")
+        >>> falha.motivo
+        'conexao'
+    """
+    return FalhaDoItem(motivo_de)
+
+
 def status_http(exc: BaseException) -> int | None:
     """O status da resposta de ``exc`` quando ele é ``HTTPError``; ``None`` para outra exceção e sem resposta."""
     if isinstance(exc, requests.HTTPError) and exc.response is not None:
@@ -586,12 +647,10 @@ def consultar_processo(
 
     ``bruto`` ``None`` sem motivo é processo que a fonte não devolveu.
     """
-    try:
+    with capturar_falha_do_item() as falha:
         return buscar(cnj), None
-    except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
-        motivo = motivo_do_item(exc)
-        logger.warning("%s: erro ao consultar %s: %s", tribunal, cnj, exc)
-        return None, motivo
+    logger.warning("%s: erro ao consultar %s: %s", tribunal, cnj, falha.exc)
+    return None, falha.motivo
 
 
 class _ComMotivo(Protocol):
@@ -603,58 +662,21 @@ _Consulta = TypeVar("_Consulta", bound=_ComMotivo)
 _Item = TypeVar("_Item")
 
 
-def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a pasta da retomada
-    cnjs: Collection[_Item],
-    consultar: Callable[[_Item], _Consulta],
-    falha: Callable[[_Item, str | None], _Consulta],
-    *,
-    sleep_time: float,
-    encerrar: Callable[[list[_Consulta]], bool] | None = None,
-    retomada: Retomada | None = None,
-    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame | Mapping[str, pd.DataFrame]] | None = None,
-    motivo_na_pasta: Callable[[_Consulta], str | None] | None = None,
-    valido: Callable[[_Item], bool] | None = None,
-) -> list[_Consulta]:
-    """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
+@dataclass(frozen=True)
+class LoteDeItens(Generic[_Item, _Consulta]):
+    """O que muda entre os lotes de :func:`consultar_em_lote`: a consulta de um item e os ganchos do laço.
 
-    O bloqueio anti-bot e o erro de disco valem para os itens seguintes: a
-    consulta que sai com um motivo de :data:`MOTIVOS_QUE_ENCERRAM` encerra o
-    lote. ``encerrar`` acrescenta outra condição. No encerramento, cada CNJ seguinte recebe
-    ``falha(cnj, motivo)``, com o motivo da última consulta, sem novo pedido.
-    Entre duas consultas, ``sleep_time`` segundos do fim de uma ao começo da
-    seguinte (:class:`~juscraper.core.intervalo.IntervaloEntrePedidos`): o
-    processamento no meio, como a gravação na pasta, abate da espera. O
-    item que ``valido`` recusa (a célula vazia, o número fora da forma) sai
-    ``falha(item, MOTIVO_ENTRADA_INVALIDA)``, sem consulta nem espera. O
-    laço chama ``falha`` na ordem da entrada, no lugar do item: quem monta
-    a lista de falhas durante o laço (a da nota do 401) anota nela o item
-    sem pedido.
-
-    Com ``retomada`` (unidade ``item``), cada item vai para a pasta, na
-    posição dele na entrada (1-based), como a tabela ``tabela_do_item(item,
-    consulta)`` e com o motivo da consulta. O item já gravado sem falha, ou
-    com falha que repetir não muda (:data:`MOTIVOS_DEFINITIVOS`), não é
-    consultado de novo, nem entra no retorno; o que falhou por motivo
-    passageiro é pedido outra vez, e a gravação nova vale; o motivo que
-    vale é o da coluna :data:`COLUNA_MOTIVO_FALHA` da tabela, se ela a tem,
-    ou o de ``motivo_na_pasta``. O item que o encerramento deixou sem consulta não vai para a pasta: o
-    lote encerrado levanta ``ColetaParcialError`` com o que está nela (a
-    causa é :class:`LoteEncerradoError`), e a retomada pede os que faltam.
-
-    Args:
-        cnjs: CNJs a consultar, em geral dentro de ``tqdm`` para a barra de
-            progresso. Pode ser outro item, como as linhas de um DataFrame
-            nos downloads em lote do eSAJ.
-        consultar: Consulta de um CNJ. Não levanta para falha do item, que
+    Attributes:
+        consultar: Consulta de um item. Não levanta para falha do item, que
             vem no ``motivo`` do resultado: uma exceção, inclusive de
             bloqueio, propaga e descarta o lote (com ``retomada``, os itens
             gravados ficam na pasta).
-        falha: Resultado do CNJ sem consulta, com o motivo: o que ``valido``
+        falha: Resultado do item sem consulta, com o motivo: o que ``valido``
             recusa e o que o encerramento deixou para trás. Recebe o item
             como veio, para a linha e a tabela da pasta o levarem.
         sleep_time: Intervalo mínimo entre consultas, em segundos.
         encerrar: Recebe as consultas feitas até aqui e diz se o lote acaba.
-        retomada: A pasta da coleta retomável (``baixar_com_retomada``).
+        valido: Diz se o item pode ser consultado; sem ele, todos podem.
         tabela_do_item: A tabela do item com a consulta dele, a que o parse
             do raspador dá, ou as tabelas dele por nome, quando o método
             público devolve várias (o motivo sai da primeira,
@@ -666,51 +688,98 @@ def consultar_em_lote(  # noqa: PLR0913 - o lote, os ganchos do encerramento e a
             a retomada pedir o item de novo
             (:meth:`juscraper.core.pecas.ConsultaComPecas.motivo_na_pasta`). Sem ele, o
             ``motivo`` da consulta.
-        valido: Diz se o item pode ser consultado; sem ele, todos podem.
+    """
+
+    consultar: Callable[[_Item], _Consulta]
+    falha: Callable[[_Item, str | None], _Consulta]
+    _: KW_ONLY
+    sleep_time: float
+    encerrar: Callable[[list[_Consulta]], bool] | None = None
+    valido: Callable[[_Item], bool] | None = None
+    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame | Mapping[str, pd.DataFrame]] | None = None
+    motivo_na_pasta: Callable[[_Consulta], str | None] | None = None
+
+
+def consultar_em_lote(
+    cnjs: Collection[_Item],
+    lote: LoteDeItens[_Item, _Consulta],
+    *,
+    retomada: Retomada | None = None,
+) -> list[_Consulta]:
+    """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
+
+    O bloqueio anti-bot e o erro de disco valem para os itens seguintes: a
+    consulta que sai com um motivo de :data:`MOTIVOS_QUE_ENCERRAM` encerra o
+    lote. ``lote.encerrar`` acrescenta outra condição. No encerramento, cada CNJ seguinte recebe
+    ``lote.falha(cnj, motivo)``, com o motivo da última consulta, sem novo pedido.
+    Entre duas consultas, ``lote.sleep_time`` segundos do fim de uma ao começo da
+    seguinte (:class:`~juscraper.core.intervalo.IntervaloEntrePedidos`): o
+    processamento no meio, como a gravação na pasta, abate da espera. O
+    item que ``lote.valido`` recusa (a célula vazia, o número fora da forma) sai
+    ``lote.falha(item, MOTIVO_ENTRADA_INVALIDA)``, sem consulta nem espera. O
+    laço chama ``falha`` na ordem da entrada, no lugar do item: quem monta
+    a lista de falhas durante o laço (a da nota do 401) anota nela o item
+    sem pedido.
+
+    Com ``retomada`` (unidade ``item``), cada item vai para a pasta, na
+    posição dele na entrada (1-based), como a tabela ``lote.tabela_do_item(item,
+    consulta)`` e com o motivo da consulta. O item já gravado sem falha, ou
+    com falha que repetir não muda (:data:`MOTIVOS_DEFINITIVOS`), não é
+    consultado de novo, nem entra no retorno; o que falhou por motivo
+    passageiro é pedido outra vez, e a gravação nova vale; o motivo que
+    vale é o da coluna :data:`COLUNA_MOTIVO_FALHA` da tabela, se ela a tem,
+    ou o de ``lote.motivo_na_pasta``. O item que o encerramento deixou sem consulta não vai para a pasta: o
+    lote encerrado levanta ``ColetaParcialError`` com o que está nela (a
+    causa é :class:`LoteEncerradoError`), e a retomada pede os que faltam.
+
+    Args:
+        cnjs: CNJs a consultar, em geral dentro de ``tqdm`` para a barra de
+            progresso. Pode ser outro item, como as linhas de um DataFrame
+            nos downloads em lote do eSAJ.
+        lote: A consulta de um item e os ganchos do laço; ver :class:`LoteDeItens`.
+        retomada: A pasta da coleta retomável (``baixar_com_retomada``).
 
     Raises:
-        TypeError: ``retomada`` sem ``tabela_do_item``.
+        TypeError: ``retomada`` sem ``lote.tabela_do_item``.
         ColetaParcialError: Com ``retomada``, o lote encerrado com itens sem consulta.
     """
+    tabela_do_item = lote.tabela_do_item
     if retomada is not None and tabela_do_item is None:
         raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
     pendentes = _itens_pendentes(cnjs, retomada)
     intervalo = IntervaloEntrePedidos()
-    espera = partial(intervalo.pedido, sleep_time) if sleep_time else contextlib.nullcontext
+    espera = partial(intervalo.pedido, lote.sleep_time) if lote.sleep_time else contextlib.nullcontext
     consultas: list[_Consulta] = []
     for posicao, cnj in pendentes:
-        consulta = _consulta_do_item(cnj, consultar, falha, valido, espera)
+        consulta = _consulta_do_item(cnj, lote, espera)
         consultas.append(consulta)
-        parar = consulta.motivo in MOTIVOS_QUE_ENCERRAM or (encerrar is not None and encerrar(consultas))
+        parar = consulta.motivo in MOTIVOS_QUE_ENCERRAM or (lote.encerrar is not None and lote.encerrar(consultas))
         if retomada is not None and tabela_do_item is not None:
             tabela = tabela_do_item(cnj, consulta)
-            motivo = consulta.motivo if motivo_na_pasta is None else motivo_na_pasta(consulta)
+            motivo = consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
             retomada.gravar(posicao, tabela, None, motivo=_motivo_do_item(tabela, motivo))
         if parar:
-            _completar_lote(consultas, pendentes, falha, valido, retomada)
+            _completar_lote(consultas, pendentes, lote, retomada)
             break
     return consultas
 
 
 def _consulta_do_item(
     item: _Item,
-    consultar: Callable[[_Item], _Consulta],
-    falha: Callable[[_Item, str | None], _Consulta],
-    valido: Callable[[_Item], bool] | None,
+    lote: LoteDeItens[_Item, _Consulta],
     espera: Callable[[], contextlib.AbstractContextManager[object]],
 ) -> _Consulta:
     """A consulta do item, dentro da ``espera``; o que ``valido`` recusa sai ``falha(item, "entrada_invalida")``."""
-    if valido is not None and not valido(item):
-        return falha(item, MOTIVO_ENTRADA_INVALIDA)
+    if lote.valido is not None and not lote.valido(item):
+        return lote.falha(item, MOTIVO_ENTRADA_INVALIDA)
     with espera():
-        return consultar(item)
+        return lote.consultar(item)
 
 
 def _completar_lote(
     consultas: list[_Consulta],
     pendentes: Iterator[tuple[int, _Item]],
-    falha: Callable[[_Item, str | None], _Consulta],
-    valido: Callable[[_Item], bool] | None,
+    lote: LoteDeItens[_Item, _Consulta],
     retomada: Retomada | None,
 ) -> None:
     """Preenche só os itens pendentes, sem pedido nem gravação na pasta, com o motivo da última consulta.
@@ -721,7 +790,7 @@ def _completar_lote(
     logger.warning("O lote para (%s): os itens seguintes saem sem pedido.", motivo)
     feitas = len(consultas)
     consultas.extend(
-        falha(item, MOTIVO_ENTRADA_INVALIDA if valido is not None and not valido(item) else motivo)
+        lote.falha(item, MOTIVO_ENTRADA_INVALIDA if lote.valido is not None and not lote.valido(item) else motivo)
         for _, item in pendentes
     )
     if retomada is not None and len(consultas) > feitas:
@@ -789,12 +858,11 @@ def linhas_de_processos(
         record: dict[str, Any] = {}
         motivo = motivo_download
         if bruto is not None:
-            try:
+            with capturar_falha_do_item() as falha:
                 record = parse(bruto)
-            except Exception as exc:  # noqa: BLE001 - motivo_do_item levanta a falha que propaga
-                motivo_do_parse = motivo_do_item(exc)
-                logger.warning("Erro ao parsear detalhe de %s: %s", cnj, exc)
-                motivo = motivo or motivo_do_parse
+            if falha.falhou:
+                logger.warning("Erro ao parsear detalhe de %s: %s", cnj, falha.exc)
+                motivo = motivo or falha.motivo
         rows.append({**record, "id_cnj": cnj, COLUNA_MOTIVO_FALHA: motivo})
     return rows
 

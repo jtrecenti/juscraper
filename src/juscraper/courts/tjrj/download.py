@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from functools import partial
-from typing import Any, cast
+from typing import Any, NamedTuple, cast
 from urllib.parse import parse_qs, urlparse
 
 from juscraper.core.http import RequestFn
@@ -177,16 +177,24 @@ def build_cjsg_payload(
     return data
 
 
-def _valor_do_form(  # noqa: PLR0913 - campo do form, valor pedido, origem e padrao, sem estrutura comum
-    html: str, campo: str, nome: str, valor: str | None, origem: str, fallback: str,
-) -> str:
-    """Devolve o valor de ``campo`` para a busca, conferido contra o ``<select>`` do form.
+class _ComboDaBusca(NamedTuple):
+    """Um combo do form que a busca preenche: o campo, o nome na API, o valor pedido e o padrão sem ``<select>``."""
+
+    campo: str
+    nome: str
+    valor: str | None
+    fallback: str
+
+
+def _valor_do_form(html: str, combo: _ComboDaBusca, origem: str) -> str:
+    """Devolve o valor de ``combo`` para a busca, conferido contra o ``<select>`` do form.
 
     Vazio vira o padrão do navegador: a opção marcada ou, sem ela, a primeira
-    (``fallback`` se o ``<select>`` não parsear). O servidor responde HTTP 500
-    a um valor que o combo da origem não oferece; o erro sai aqui, antes da
-    busca, com as opções da origem.
+    (``combo.fallback`` se o ``<select>`` não parsear). O servidor responde
+    HTTP 500 a um valor que o combo da origem não oferece; o erro sai aqui,
+    antes da busca, com as opções da origem.
     """
+    campo, nome, valor, fallback = combo
     opcoes = extract_select_options(html, campo)
     if not valor:
         return _selected_option(html, campo) or (opcoes[0] if opcoes else fallback)
@@ -242,12 +250,12 @@ def _init_session(request_fn: RequestFn, inp: InputCJSGTJRJ) -> str:
         # combo (o mais recente) invertia o intervalo, e o portal devolvia 0
         # documentos.
         ano_inicio = min(extract_select_options(html, "cmbAnoInicio"), default=None)
-    for campo, nome, valor, fallback in (
-        ("cmbAnoInicio", "ano_inicio", ano_inicio, default_year),
-        ("cmbAnoFim", "ano_fim", ano_fim, default_year),
-        ("cmbCompetencia", "competencia", inp.competencia, "1"),
+    for combo in (
+        _ComboDaBusca("cmbAnoInicio", "ano_inicio", ano_inicio, default_year),
+        _ComboDaBusca("cmbAnoFim", "ano_fim", ano_fim, default_year),
+        _ComboDaBusca("cmbCompetencia", "competencia", inp.competencia, "1"),
     ):
-        data[_FIELD_PREFIX + campo] = _valor_do_form(html, campo, nome, valor, origem, fallback)
+        data[_FIELD_PREFIX + combo.campo] = _valor_do_form(html, combo, origem)
     resp = request_fn("POST", FORM_URL, data=data, allow_redirects=True, perfil="formulario")
     page_seq = parse_qs(urlparse(resp.url).query).get("PageSeq")
     if not page_seq:

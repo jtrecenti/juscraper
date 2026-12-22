@@ -66,6 +66,9 @@ PONTOS: dict[str, Ponto] = {nome: ponto for modulo in HARNESSES for nome, ponto 
 CLASSIFICADORES = frozenset({"destino_da_falha", "falha_propaga", "falha_vira_linha", "repetir_resolve"})
 """As funções de ``core/failures.py`` que decidem pelo tipo; as que as chamam com um parâmetro contam também."""
 
+CAPTURA_POR_ITEM = "capturar_falha_do_item"
+"""O gerenciador de contexto de ``core/failures.py`` que faz o ``except`` por item e classifica pelo motivo."""
+
 LARGOS: tuple[type[BaseException], ...] = (BaseException, Exception, ImportError, requests.RequestException)
 """As bases que, capturadas, pegam uma falha que propaga ou encerra (o 401, o ``ImportError``, o bloqueio).
 
@@ -85,6 +88,9 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
     "core/exceptions.py:importando_extra": "traduz o ImportError do extra em ExtraAusenteError, que propaga",
     "core/exceptions.py:ColetaParcialError._atributos_para_pickle": (
         "a cópia do pickle guarda a falha da leitura e a relança no acesso a .resultado"
+    ),
+    "core/failures.py:FalhaDoItem.__exit__": (
+        "o gerenciador de contexto da captura por item: o motivo sai de motivo_do_item, que levanta a que propaga"
     ),
     "core/thread_interrompivel.py:rodar_em_thread_interrompivel.trabalhar": (
         "o worker guarda qualquer erro, que a thread de quem chamou relança como veio"
@@ -298,13 +304,17 @@ def estreito():
         pedir()
     except ValueError:
         return None
+
+def com_captura():
+    with capturar_falha_do_item() as falha:
+        pedir()
 '''
     arvores = {"x.py": ast.parse(codigo)}
     namespace = {"requests": requests, "__builtins__": __builtins__}
     reprovados = {"x.py:tupla_local", "x.py:vira_linha", "x.py:traduz"}
     resultado = _capturas(arvores, {"x.py": namespace})
     assert resultado.largos == reprovados
-    assert resultado.classificam == {"x.py:filtra"}
+    assert resultado.classificam == {"x.py:filtra", "x.py:com_captura"}
 
 
 # ---------------------------------------------------------------------------
@@ -355,9 +365,16 @@ def _capturas(arvores: Mapping[str, ast.Module], namespaces: Mapping[str, Mappin
     resultado = _Capturas(set(), set(), set())
     for modulo, arvore in arvores.items():
         for escopo, no, _funcao in nos_com_escopo(arvore):
+            ponto = f"{modulo}:{escopo}"
+            # ``with capturar_falha_do_item()`` é o ``except`` de captura por item, escrito uma vez em
+            # ``FalhaDoItem.__exit__``: o ``with`` conta como o ponto que classifica.
+            if isinstance(no, ast.With) and any(
+                isinstance(item.context_expr, ast.Call) and nome_chamado(item.context_expr) == CAPTURA_POR_ITEM
+                for item in no.items
+            ):
+                resultado.classificam.add(ponto)
             if not isinstance(no, ast.Try | ast.TryStar):
                 continue
-            ponto = f"{modulo}:{escopo}"
             for handler in no.handlers:
                 corpo = ast.Module(body=handler.body, type_ignores=[])
                 if handler.name and _chamadas_com(corpo, {handler.name}) & nomes:

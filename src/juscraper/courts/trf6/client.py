@@ -21,6 +21,7 @@ from ...core.base import BaseScraper, exigir_inteiro_positivo, recusar_argumento
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_CAPTCHA_ESGOTADO,
+    LoteDeItens,
     avisar_falhas_de_processos,
     consultar_em_lote,
     consultar_processo,
@@ -141,13 +142,15 @@ class TRF6Scraper(BaseScraper):
         """Detalhe HTML e motivo de falha de cada CNJ, na ordem da entrada; com ``retomada``, na pasta."""
         return consultar_em_lote(
             tqdm(cnjs, desc="TRF6 cpopg"),
-            self._consultar,
-            lambda _cnj, motivo: _Consulta(None, motivo),
-            sleep_time=self.sleep_time,
-            encerrar=self._captcha_errando_sempre,
+            LoteDeItens[str, _Consulta](
+                self._consultar,
+                lambda _cnj, motivo: _Consulta(None, motivo),
+                sleep_time=self.sleep_time,
+                encerrar=self._captcha_errando_sempre,
+                tabela_do_item=lambda cnj, consulta: _tabela([consulta], [cnj]),
+                valido=numero_de_processo_valido,
+            ),
             retomada=retomada,
-            tabela_do_item=lambda cnj, consulta: _tabela([consulta], [cnj]),
-            valido=numero_de_processo_valido,
         )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF6, cnjs: list[str]) -> str:

@@ -59,7 +59,7 @@ from ...core.failures import (
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
 from ...core.html import HtmlElement, css_first, element_text
-from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from ...core.lote import Chamada, DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...core.parse_utils import ler_data_br
 from ...utils import safe_path_component
 from ...utils.cnj import clean_cnj, format_cnj
@@ -469,9 +469,8 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 self.FONTES_FORA_DO_ESAJ,
             ),
             _LOTE_ACORDAO,
-            f"{type(self).__name__}.baixar_acordaos_por_processo",
+            Chamada(self.tribunal_name, f"{type(self).__name__}.baixar_acordaos_por_processo"),
             inp=inp,
-            tribunal=self.tribunal_name,
         )
 
     def _abrir_processo(self, cnj: str) -> list[tuple[str, str]]:

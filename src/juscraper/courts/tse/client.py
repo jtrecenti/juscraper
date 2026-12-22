@@ -14,7 +14,7 @@ from juscraper.core.download import baixar_pdf
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from juscraper.core.lote import Chamada, DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from juscraper.core.parse_utils import exigir_json
 
 from .download import (
@@ -291,7 +291,6 @@ class TSEScraper(HTTPScraper):
             tabela,
             lambda linha: self.baixar_inteiro_teor(linha.codigo_decisao, inp.diretorio),
             _LOTE_INTEIRO_TEOR,
-            "TSEScraper.baixar_inteiros_teores",
+            Chamada("TSE", "TSEScraper.baixar_inteiros_teores"),
             inp=inp,
-            tribunal="TSE",
         )

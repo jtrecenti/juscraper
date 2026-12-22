@@ -94,7 +94,7 @@ class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
         """O motivo que a pasta de ``retomada`` guarda para a consulta: o dela ou o da peça de falha passageira.
 
         É o ``motivo_na_pasta`` de
-        :func:`~juscraper.core.failures.consultar_em_lote`. O processo baixado
+        :class:`~juscraper.core.failures.LoteDeItens`. O processo baixado
         cuja peça falhou por motivo passageiro (:attr:`passageira`: rede,
         ``http_5xx``, ``nao_pdf``) sai na tabela sem ``motivo_falha``, mas vai
         para o índice da pasta com o motivo da peça, e a retomada o pede de
@@ -147,7 +147,7 @@ def baixar_pecas(
         except Exception as exc:
             if destino_da_falha(exc) is not Destino.ENCERRA:
                 raise
-            return _encerrar(bruto, paths, falhas, pecas[i:], exc, rotulo, logger)
+            return _encerrar(ConsultaComPecas(bruto, None, paths, falhas), pecas[i:], exc, rotulo, logger)
         if isinstance(feita, str):
             paths.append(feita)
             continue
@@ -183,25 +183,26 @@ def _pedir_peca(peca: Peca, rotulo: str, logger: logging.Logger) -> bytes | dict
         return {"id": peca.id, COLUNA_MOTIVO_FALHA: motivo_falha_ou_inesperada(exc)}
 
 
-def _encerrar(  # noqa: PLR0913 - a consulta parcial, as peças restantes e o log
-    bruto: _Bruto,
-    paths: list[str],
-    falhas: list[dict[str, Any]],
+def _encerrar(
+    parcial: ConsultaComPecas[_Bruto],
     restantes: Sequence[Peca | dict[str, Any]],
     exc: BaseException,
     rotulo: str,
     logger: logging.Logger,
 ) -> ConsultaComPecas[_Bruto]:
-    """:func:`encerrar_pecas` com a peça da vez (a 1ª de ``restantes``) e as seguintes, salvo as já no destino."""
+    """:func:`encerrar_pecas` com a peça da vez (a 1ª de ``restantes``) e as seguintes, salvo as já no destino.
+
+    As que já estão no destino entram em ``parcial.pecas``, que passa a ser a lista de caminhos da consulta.
+    """
     fechadas: list[object] = []
     for i, peca in enumerate(restantes):
         if isinstance(peca, dict):
             fechadas.append(peca["id"])
         elif i and arquivo_ja_baixado(peca.destino):
-            paths.append(str(peca.destino))
+            parcial.pecas.append(str(peca.destino))
         else:
             fechadas.append(peca.id)
-    return encerrar_pecas(ConsultaComPecas(bruto, None, paths, falhas), fechadas, exc, rotulo=rotulo, logger=logger)
+    return encerrar_pecas(parcial, fechadas, exc, rotulo=rotulo, logger=logger)
 
 
 def encerrar_pecas(
