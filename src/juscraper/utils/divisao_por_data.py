@@ -16,12 +16,11 @@ import functools
 from collections.abc import Callable, Hashable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from typing import TYPE_CHECKING, Generic, NamedTuple, TypedDict, TypeVar, Unpack
+from typing import TYPE_CHECKING, Generic, NamedTuple, TypedDict, TypeVar
 
 from tqdm import tqdm
 
 from juscraper.core.avisos import avisar
-from juscraper.core.base import conferir_opcoes
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -94,11 +93,21 @@ def leitores_json(resposta: RespostaJson) -> LeitoresJson:
     return LeitoresJson(contar_resultados=resposta.n_resultados, itens=resposta.lista, chave=resposta.chave_de)
 
 
-class OpcoesDaColeta(TypedDict, Generic[_Pagina], total=False):
-    """O que :func:`baixar_com_teto` aceita além da busca, da seleção, do intervalo e do ``auto_chunk``."""
+@dataclass(frozen=True, kw_only=True)
+class OpcoesDaColeta(Generic[_Pagina]):
+    """O que :func:`baixar_com_teto` aceita além da busca, da seleção e do intervalo.
 
-    primeira: _Pagina | None
-    retomada: Retomada | None
+    Attributes:
+        auto_chunk: Se a busca com ``paginas=None`` é dividida por data.
+        primeira: Página 1 já baixada por quem abriu a busca (não é pedida de novo).
+        retomada: Pasta da coleta retomável; com ela, o retorno é vazio e as tabelas ficam no banco da pasta. Se a
+            pasta já iniciou divisão, segue dividida sem pedir a página 1; se já está completa no laço comum,
+            volta sem requisição.
+    """
+
+    auto_chunk: bool
+    primeira: _Pagina | None = None
+    retomada: Retomada | None = None
 
 
 def baixar_com_teto(
@@ -106,9 +115,7 @@ def baixar_com_teto(
     paginas: Paginas | None,
     inicio: str | None,
     fim: str | None,
-    *,
-    auto_chunk: bool,
-    **opcoes: Unpack[OpcoesDaColeta[_Pagina]],
+    opcoes: OpcoesDaColeta[_Pagina],
 ) -> list[_Pagina]:
     """Baixa a busca dividindo-a por data (:func:`baixar_dividindo_por_data`) ou pelo laço de páginas comum.
 
@@ -131,20 +138,12 @@ def baixar_com_teto(
         paginas: A seleção (1-based); ``None`` baixa todas.
         inicio: A data inicial da busca, em ``AAAA-MM-DD``; ``None`` ou vazia no limite aberto.
         fim: A data final, inclusiva, no mesmo formato.
-        auto_chunk: Se a busca com ``paginas=None`` é dividida por data.
-        **opcoes: As de :class:`OpcoesDaColeta`, por palavra-chave:
-
-            - ``primeira``: Página 1 já baixada por quem abriu a busca (não é pedida de novo).
-            - ``retomada``: Pasta da coleta retomável; com ela, o retorno é vazio e as tabelas ficam no banco da
-              pasta. Se a pasta já iniciou divisão, segue dividida sem pedir a página 1; se já está completa no laço
-              comum, volta sem requisição.
+        opcoes: ``auto_chunk``, ``primeira`` e ``retomada``; ver :class:`OpcoesDaColeta`.
 
     Returns:
         As páginas baixadas, na ordem de :func:`baixar_dividindo_por_data` ou na ordem pedida.
     """
-    conferir_opcoes("baixar_com_teto", opcoes, OpcoesDaColeta)
-    primeira = opcoes.get("primeira")
-    retomada = opcoes.get("retomada")
+    primeira, retomada = opcoes.primeira, opcoes.retomada
     if retomada is not None and retomada.tem_divisao:
         return baixar_dividindo_por_data(busca, inicio, fim, primeira=primeira, retomada=retomada)
     if retomada is not None and primeira is None and _laco_ja_completo(retomada, busca, paginas):
@@ -152,7 +151,7 @@ def baixar_com_teto(
 
     buscar = functools.partial(busca.buscar, inicio, fim)
     intervalo = _intervalo_com_primeira(primeira)
-    dividir = paginas is None and auto_chunk
+    dividir = paginas is None and opcoes.auto_chunk
     if busca.lista_acima_do_teto:  # antes de qualquer pedido, também o da página 1 que o gancho de listas lê
         recusar_alem_do_teto(paginas, busca.ultima_pagina, tribunal=busca.tribunal)
     if not dividir and not _le_listas(busca, paginas, primeira):

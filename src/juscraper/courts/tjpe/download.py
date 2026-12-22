@@ -16,7 +16,7 @@ from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
 from juscraper.utils.params import data_usuario_iso
@@ -339,6 +339,8 @@ def cjsg_download(
         inp.paginas_normalizadas,
         data_usuario_iso(inp.data_julgamento_inicio),
         data_usuario_iso(inp.data_julgamento_fim),
-        auto_chunk=inp.auto_chunk,
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            retomada=retomada,
+        ),
     )

@@ -24,7 +24,7 @@ from ...core.base import mensagem_de_kwargs_inesperados
 from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import corpo_json, tabela
-from ...utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from ...utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from ...utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
@@ -480,7 +480,7 @@ class FalcaoScraper(HTTPScraper):
         )
         return baixar_com_teto(
             busca, None, inp.data_juntada_inicio, inp.data_juntada_fim,
-            auto_chunk=True, primeira=primeira, retomada=retomada,
+            OpcoesDaColeta(auto_chunk=True, primeira=primeira, retomada=retomada),
         )
 
     def _buscar_pagina(self, inp: InputListarDecisoesFalcao, pagina: int) -> dict:

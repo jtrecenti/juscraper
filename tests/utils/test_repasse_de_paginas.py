@@ -1,7 +1,6 @@
 """O repasse das páginas (``BuscaComTeto.repassadas``): o portal sem ordem estável não perde nem repete decisões."""
 from __future__ import annotations
 
-import functools
 import random
 from dataclasses import replace
 
@@ -9,7 +8,7 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.utils.divisao_por_data import baixar_com_teto
+from juscraper.utils.divisao_por_data import OpcoesDaColeta, baixar_com_teto
 from juscraper.utils.pagination import selecao_de_paginas
 from tests.utils.test_divisao_por_data import (  # noqa: F401 - a fixture autouse do relógio da divisão
     _busca,
@@ -47,13 +46,17 @@ def _busca_repassando(portal: _Portal, repassadas: int = 4):
 
 def _em_memoria(portal: _Portal, **kwargs) -> list[int]:
     busca = _busca_repassando(portal)
-    paginas = baixar_com_teto(busca, None, None, None, auto_chunk=True, **kwargs)
+    paginas = baixar_com_teto(busca, None, None, None, OpcoesDaColeta(auto_chunk=True, **kwargs))
     return [item["id"] for pagina in paginas for item in pagina["itens"]]
 
 
 def _na_pasta_repassando(portal: _Portal, pasta, repassadas: int = 4) -> pd.DataFrame:
     busca = _busca_repassando(portal, repassadas)
-    return _na_pasta(pasta, busca, functools.partial(baixar_com_teto, busca, None, None, None, auto_chunk=True))
+
+    def baixar(retomada):
+        return baixar_com_teto(busca, None, None, None, OpcoesDaColeta(auto_chunk=True, retomada=retomada))
+
+    return _na_pasta(pasta, busca, baixar)
 
 
 def _sem_repeticao_e_completo(ids: list[int], n: int) -> None:
@@ -153,7 +156,7 @@ def test_pagina_pedida_explicitamente_nao_repassa():
     portal = _PortalInstavel(_um_por_dia(20), teto=100)
     busca = _busca_repassando(portal)
 
-    baixar_com_teto(busca, selecao_de_paginas([1, 2]), None, None, auto_chunk=True)
+    baixar_com_teto(busca, selecao_de_paginas([1, 2]), None, None, OpcoesDaColeta(auto_chunk=True))
 
     assert len(portal.pedidos) == 2
 

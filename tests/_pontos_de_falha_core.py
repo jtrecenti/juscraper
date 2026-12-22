@@ -34,7 +34,7 @@ from juscraper.core.failures import (
 from juscraper.core.lote import DownloadEmLote, baixar_em_lote
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
 from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
-from juscraper.utils.divisao_por_data import baixar_com_teto, baixar_dividindo_por_data
+from juscraper.utils.divisao_por_data import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
 from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
 from juscraper.utils.pagination.laco import levantar_coleta_parcial
 from juscraper.utils.params import OpcoesDaDivisao, run_chunked_search
@@ -390,7 +390,7 @@ def _baixar_do_indice(exc: BaseException, _request: pytest.FixtureRequest, monke
             return super().lista(janela, nome, pagina)
 
     busca = _IndiceQueFalha(_itens_em_listas(5, em_b=2), teto=6).busca()
-    return sobe_ou(exc, lambda: baixar_com_teto(busca, None, None, None, auto_chunk=False)) or LINHA
+    return sobe_ou(exc, lambda: baixar_com_teto(busca, None, None, None, OpcoesDaColeta(auto_chunk=False))) or LINHA
 
 
 @sem_avisos
@@ -401,7 +401,9 @@ def _abrir_busca(exc: BaseException, request: pytest.FixtureRequest, _monkeypatc
 
     def baixar(pedido: int, falha: BaseException) -> Callable[[Retomada], object]:
         busca = replace(_busca_que_falha_em(portal, (None, None, pedido), falha), listas_da_janela=lambda _p, _j: None)
-        return lambda retomada: baixar_com_teto(busca, None, None, None, auto_chunk=False, retomada=retomada)
+        return lambda retomada: baixar_com_teto(
+            busca, None, None, None, OpcoesDaColeta(auto_chunk=False, retomada=retomada)
+        )
 
     with pytest.raises(ColetaParcialError):
         _com_retomada(tmp_path, baixar(2, requests.ConnectionError("portal caiu")))

@@ -18,6 +18,7 @@ from juscraper.utils.divisao_por_data import (
     JanelaDaColeta,
     ListaDoIndice,
     ListasDaJanela,
+    OpcoesDaColeta,
     baixar_com_teto,
 )
 from juscraper.utils.opcoes import Opcao, Opcoes
@@ -558,8 +559,10 @@ def _baixar(
         inp.paginas_normalizadas,
         inicio,
         fim,
-        auto_chunk=inp.auto_chunk,
-        primeira=None if primeira is None else consulta.pagina(primeira, _datas_da_janela(inicio, fim), 1),
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            primeira=None if primeira is None else consulta.pagina(primeira, _datas_da_janela(inicio, fim), 1),
+            retomada=retomada,
+        ),
     )
     return [pagina.texto() for pagina in paginas]
