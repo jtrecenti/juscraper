@@ -44,10 +44,7 @@ _CANCELADA = "A obtencao do cookie foi cancelada."
 def eh_desafio_waf(resp: requests.Response) -> bool:
     """Diz se ``resp`` e o desafio JavaScript do AWS WAF, e nao a pagina pedida.
 
-    Sem o cabecalho, so o 202 e examinado, e no corpo inteiro: o desafio do TJPE
-    (``tests/tjpe/samples/cpopg/waf_challenge.html``) tem 2,4 KB com as marcas
-    perto do byte 300, mas um ``<head>`` mais longo as empurraria para alem de
-    qualquer recorte, e o corpo ja esta em memoria.
+    Sem o cabecalho, so o 202 e examinado, no corpo inteiro.
     """
     if resp.headers.get("x-amzn-waf-action") == "challenge":
         return True
@@ -94,12 +91,9 @@ def requisitar_com_renovacao(
     Raises:
         WafChallengeError: Quando o WAF desafia de novo logo depois da renovacao,
             ou quando ``renovar`` falha (navegador ausente, cookie nao emitido).
-        ExtraAusenteError: Quando o Playwright nao esta instalado (extra
-            ``juscraper[navegador]``); a mensagem ja ensina a instalar.
-        ImportError: Outro ``ImportError`` de ``renovar`` (o Playwright instalado
-            com uma dependencia quebrada) sobe como veio, sem virar bloqueio.
-        Exception: A outra falha de ``renovar`` que a matriz de falhas manda
-            propagar (``destino_da_falha``), como veio.
+        ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[navegador]``).
+        Exception: Outra falha de ``renovar`` que a matriz de falhas manda propagar
+            (``ImportError`` inclusive), como veio.
     """
     on_response: Callable[[requests.Response], None] | None = kwargs.pop("on_response", None)
 
@@ -152,12 +146,9 @@ def obter_waf_token(
         ExtraAusenteError: Quando o Playwright nao esta instalado (extra ``juscraper[navegador]``).
         RuntimeError: Quando o cookie nao aparece dentro de ``timeout``.
 
-    No Ctrl-C, o controle volta na hora, mas o navegador so fecha quando termina o
-    carregamento da pagina em que estiver (ate ``timeout``): o Playwright sincrono
-    nao aceita chamada de outra thread. Num processo que continua (Jupyter), o
-    Chromium headless pode durar esse tempo depois da interrupcao. Num script, a
-    saida do interpretador fecha o navegador na hora: o driver do Playwright o
-    encerra quando perde o pipe com o Python.
+    No Ctrl-C, o controle volta na hora, mas o navegador so fecha ao fim do
+    carregamento da pagina em que estiver (ate ``timeout``); num script, a saida
+    do interpretador o fecha na hora.
     """
     # O Playwright síncrono exige uma thread sem o loop ativo do Jupyter. No Ctrl-C, o
     # ``cancelar`` pede que o worker feche o navegador.
