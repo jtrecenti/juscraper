@@ -1,4 +1,4 @@
-"""Offline contract tests for TJSP cpopg (``method='html'``).
+"""Offline contract tests for TJSP cpopg.
 
 Mocks the request flows against samples captured by
 ``tests/fixtures/capture/tjsp.py``. Validates that the public ``.cpopg()``
@@ -16,7 +16,6 @@ import pandas as pd
 import pytest
 import requests
 import responses
-from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
@@ -39,7 +38,7 @@ from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pasta_da_c
 CPOPG_BASICOS_MIN = {"id_processo", "classe", "assunto"}
 
 
-# ---------- method='html' -----------------------------------------------
+# ---------- consulta ----------------------------------------------------
 
 @responses.activate
 def test_cpopg_html_single_match(tmp_path, mocker):
@@ -63,7 +62,7 @@ def test_cpopg_html_single_match(tmp_path, mocker):
         match=[query_param_matcher(search_params)],
     )
 
-    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ, method="html")
+    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ)
 
     assert isinstance(result, dict)
     assert set(result.keys()) >= set(TABELAS)
@@ -99,14 +98,14 @@ def test_cpopg_download_html_usa_diretorio_sem_alterar_download_path(tmp_path, m
     alternativo = tmp_path / "alternativo"
     scraper = jus.scraper("tjsp", download_path=str(caminho))
 
-    scraper.cpopg_download(CNJ, method="html", diretorio=alternativo)
+    scraper.cpopg_download(CNJ, diretorio=alternativo)
 
     assert (alternativo / "cpopg").is_dir()
     assert not (caminho / "cpopg").exists()
     assert scraper.download_path == str(caminho)
 
 
-# ---------- method='html': processo que falha não some (#460) ------------
+# ---------- processo que falha não some (#460) ------------
 
 CNJ_SEM_CONEXAO = "1000000-00.2024.8.26.0001"
 
@@ -198,7 +197,7 @@ def test_cpopg_lote_so_com_entrada_invalida_nao_deixa_pasta_da_chamada(tmp_path)
     assert pastas_da_chamada(pasta, "cpopg") == []
 
 
-# ---------- method='html': movimentações sob demanda ---------------------
+# ---------- movimentações sob demanda ---------------------
 
 # Resposta do eSAJ quando recusa uma página de movimentações.
 RECUSA_MOVIMENTACOES = (
@@ -216,7 +215,7 @@ def test_cpopg_html_carrega_todas_as_paginas_de_movimentacoes(tmp_path, mocker):
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
     _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
 
-    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ_INCIDENTE, method="html")
+    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ_INCIDENTE)
 
     assert [params_enviados(r).get("cursor") for r in chamadas_para("carregarMovimentacoesAjax.do")] == [
         None, CURSOR_PAGINA_2, CURSOR_PAGINA_3,
@@ -264,7 +263,7 @@ def test_cpopg_html_refaz_a_busca_quando_o_esaj_recusa_as_movimentacoes(tmp_path
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
     _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
 
-    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ_INCIDENTE, method="html")
+    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ_INCIDENTE)
 
     assert len(chamadas_para("search.do")) == 2
     assert len(result["movimentacoes"]) == 14
@@ -285,7 +284,7 @@ def test_cpopg_html_refaz_a_busca_quando_o_esaj_recusa_uma_pagina_seguinte(tmp_p
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
     _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
 
-    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ_INCIDENTE, method="html")
+    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ_INCIDENTE)
 
     assert len(chamadas_para("search.do")) == 2
     assert len(result["movimentacoes"]) == 14
@@ -303,7 +302,7 @@ def test_cpopg_html_para_quando_o_cursor_se_repete(tmp_path, mocker):
     erro = mocker.patch("juscraper.courts._esaj.cpopg_download.logger.error")
 
     with pytest.warns(UserWarning, match=f"{CNJ_INCIDENTE}: resposta_inesperada"):
-        falhas = scraper.cpopg_download(CNJ_INCIDENTE, method="html")
+        falhas = scraper.cpopg_download(CNJ_INCIDENTE)
 
     assert falhas == {CNJ_INCIDENTE: "resposta_inesperada"}
 
@@ -329,7 +328,7 @@ def test_cpopg_html_para_quando_a_pagina_se_repete_com_cursor_novo(tmp_path, moc
     erro = mocker.patch("juscraper.courts._esaj.cpopg_download.logger.error")
 
     with pytest.warns(UserWarning, match=f"{CNJ_INCIDENTE}: resposta_inesperada"):
-        falhas = scraper.cpopg_download(CNJ_INCIDENTE, method="html")
+        falhas = scraper.cpopg_download(CNJ_INCIDENTE)
 
     assert falhas == {CNJ_INCIDENTE: "resposta_inesperada"}
 
@@ -350,7 +349,7 @@ def test_cpopg_html_para_quando_a_segunda_pagina_repete_a_primeira(tmp_path, moc
     erro = mocker.patch("juscraper.courts._esaj.cpopg_download.logger.error")
 
     with pytest.warns(UserWarning, match=f"{CNJ_INCIDENTE}: resposta_inesperada"):
-        falhas = scraper.cpopg_download(CNJ_INCIDENTE, method="html")
+        falhas = scraper.cpopg_download(CNJ_INCIDENTE)
 
     assert falhas == {CNJ_INCIDENTE: "resposta_inesperada"}
     assert f"o cursor {CURSOR_PAGINA_2!r} repetiu a página anterior" in str(erro.call_args.args[-1])
@@ -367,7 +366,7 @@ def test_cpopg_html_para_quando_a_pagina_seguinte_vem_sem_linhas(tmp_path, mocke
     erro = mocker.patch("juscraper.courts._esaj.cpopg_download.logger.error")
 
     with pytest.warns(UserWarning, match=f"{CNJ_INCIDENTE}: resposta_inesperada"):
-        falhas = scraper.cpopg_download(CNJ_INCIDENTE, method="html")
+        falhas = scraper.cpopg_download(CNJ_INCIDENTE)
 
     assert falhas == {CNJ_INCIDENTE: "resposta_inesperada"}
 
@@ -385,7 +384,7 @@ def test_cpopg_html_refaz_a_busca_quando_a_primeira_pagina_vem_fora_do_formato(t
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
     _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
 
-    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ_INCIDENTE, method="html")
+    result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ_INCIDENTE)
 
     assert len(chamadas_para("search.do")) == 2
     assert len(result["movimentacoes"]) == 14
@@ -398,7 +397,7 @@ def test_cpopg_html_sem_movimentacoes_nao_chama_o_ajax(tmp_path, mocker):
     _registrar_busca_incidente()
 
     result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(
-        CNJ_INCIDENTE, method="html", baixar_movimentacoes=False,
+        CNJ_INCIDENTE, baixar_movimentacoes=False,
     )
 
     assert not chamadas_para("carregarMovimentacoesAjax.do")
@@ -414,7 +413,7 @@ def test_cpopg_download_com_movimentacoes_baixa_de_novo_o_salvo_sem_elas(tmp_pat
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     if anterior == "sem_movimentacoes":
         _registrar_busca_incidente()
-        scraper.cpopg_download(CNJ_INCIDENTE, method="html", baixar_movimentacoes=False)
+        scraper.cpopg_download(CNJ_INCIDENTE, baixar_movimentacoes=False)
     else:
         pasta = tmp_path / "cpopg" / CNJ_INCIDENTE.replace("-", "").replace(".", "")
         pasta.mkdir(parents=True)
@@ -426,7 +425,7 @@ def test_cpopg_download_com_movimentacoes_baixa_de_novo_o_salvo_sem_elas(tmp_pat
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
     _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
 
-    scraper.cpopg_download(CNJ_INCIDENTE, method="html")
+    scraper.cpopg_download(CNJ_INCIDENTE)
 
     assert len(chamadas_para("carregarMovimentacoesAjax.do")) == 3
     assert len(scraper.cpopg_parse(str(tmp_path / "cpopg"))["movimentacoes"]) == 14
@@ -443,22 +442,34 @@ def test_cpopg_download_pula_o_processo_ja_salvo(tmp_path, mocker, primeiro, seg
     _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    scraper.cpopg_download(CNJ_INCIDENTE, method="html", baixar_movimentacoes=primeiro)
-    scraper.cpopg_download(CNJ_INCIDENTE, method="html", baixar_movimentacoes=segundo)
+    scraper.cpopg_download(CNJ_INCIDENTE, baixar_movimentacoes=primeiro)
+    scraper.cpopg_download(CNJ_INCIDENTE, baixar_movimentacoes=segundo)
 
     assert len(chamadas_para("search.do")) == 1
 
 
-# ---------- method='api': removido ----------------------------------------
+# ---------- method: removido ----------------------------------------------
 
+@pytest.mark.parametrize(
+    ("args", "kwargs", "mensagem"),
+    [
+        ((), {"method": "html"}, "unexpected keyword argument 'method'"),
+        ((), {"method": "api"}, "unexpected keyword argument 'method'"),
+        (("html",), {}, "positional argument"),
+    ],
+    ids=["html", "api", "posicional"],
+)
 @pytest.mark.parametrize("metodo", ["cpopg", "cpopg_download", "cposg", "cposg_download"])
 @responses.activate
-def test_method_api_removido_levanta_erro_sem_rede(tmp_path, metodo):
-    """``method='api'`` levanta ``ValidationError`` explicando a remoção, antes de qualquer requisição."""
+def test_method_removido_levanta_type_error_sem_rede(tmp_path, metodo, args, kwargs, mensagem):
+    """``method``, removido depois da 0.7.0, levanta ``TypeError``, por nome ou na 2ª posição, sem requisição.
+
+    Na posição, o ``"html"`` não vira ``diretorio`` do ``*_download``, que vai só por nome.
+    """
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
 
-    with pytest.raises(ValidationError, match="method='api' foi removido"):
-        getattr(scraper, metodo)(CNJ, method="api")
+    with pytest.raises(TypeError, match=mensagem):
+        getattr(scraper, metodo)(CNJ, *args, **kwargs)
 
     assert not responses.calls
     assert not list(tmp_path.iterdir())
