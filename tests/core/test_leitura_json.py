@@ -5,7 +5,7 @@ um 200 traz HTML (manutenção, proxy, WAF). A leitura passa pelos helpers de
 :mod:`juscraper.core.parse_utils`: ``exigir_json`` levanta
 ``InvalidJSONResponseError`` com o contexto, e ``corpo_json`` devolve ``None``
 para a conferência da página (``exigir_pagina``) levantar com página e URL.
-Regra em ``docs/_dev/falhas.md`` > **Corpo JSON**.
+O ``.json()`` cru solta ``requests.JSONDecodeError`` sem URL nem corpo quando um 200 traz HTML.
 """
 from __future__ import annotations
 

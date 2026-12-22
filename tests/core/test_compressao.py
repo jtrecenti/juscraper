@@ -1,7 +1,6 @@
 """O gancho de resposta da sessão do pacote: a compressão que o urllib3 instalado não descomprime vira erro.
 
-Regra: ``docs/_dev/falhas.md`` > **Política HTTP por perfil** (o item do
-``Accept-Encoding``). O servidor local deixa o urllib3 decidir a
+O servidor local deixa o urllib3 decidir a
 descompressão, como no portal: sem o gancho, o corpo de ``Content-Encoding``
 desconhecido chegaria cru, sem aviso.
 """

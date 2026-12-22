@@ -4,8 +4,9 @@
 requisição ao ``curl_cffi`` imitando o Chrome; a sessão do raspador continua
 sendo uma ``requests.Session``, com o retry e os motivos de falha de
 :class:`~juscraper.core.http.HTTPScraper`. O ``curl_cffi`` é o extra opcional
-``juscraper[tls]``, importado só na primeira requisição. Garantias, usos e
-limites em ``docs/_dev/tls-navegador.md``.
+``juscraper[tls]``, importado só na primeira requisição. Os testes de
+``tests/test_extras_reais.py`` (``curl_cffi`` de verdade) e de
+``tests/trf3/test_tls_unit.py`` (falso) conferem a paridade com o ``HTTPAdapter`` padrão.
 """
 from __future__ import annotations
 
@@ -69,7 +70,7 @@ class TLSNavegadorAdapter(HTTPAdapter):
     Os cookies ficam na sessão do ``curl_cffi`` e não aparecem em
     ``session.cookies``. Erros de transporte viram as exceções equivalentes do
     ``requests``; erros de configuração sobem como vieram. ``stream`` e
-    ``cert`` são ignorados. Garantias e limites em ``docs/_dev/tls-navegador.md``.
+    ``cert`` são ignorados.
     """
 
     #: O ``curl_cffi`` já limita a transferência inteira pela soma do ``timeout`` (conexão mais
@@ -97,6 +98,8 @@ class TLSNavegadorAdapter(HTTPAdapter):
         url = request.url or ""
         proxy = select_proxy(url, cast("dict[str, str]", kwargs.get("proxies") or {}))
         # Opção da sessão, aplicada a cada pedido: o 0.7.3 não aceita ``curl_options`` por pedido.
+        # Por isso dois pedidos simultâneos pelo mesmo adapter (threads) podem trocar o NOPROXY um do outro:
+        # quem paraleliza monta um adapter por thread.
         self._sessao_curl.curl_options[cast("CurlOpt", _CURLOPT_NOPROXY)] = "" if proxy else "*"
         try:
             resposta = self._sessao_curl.request(
@@ -138,8 +141,7 @@ def _erro_do_requests(
     O ``curl_cffi`` levanta ``Timeout`` puro na conexão e na leitura; a fase sai
     do ``primary_ip`` da resposta parcial, que o curl só preenche depois de
     abrir a conexão. Devolve ``None`` para erro de configuração (URL inválida,
-    navegador a imitar desconhecido), que sobe como veio. A tabela de casos
-    está em ``docs/_dev/tls-navegador.md``.
+    navegador a imitar desconhecido), que sobe como veio.
     """
     # A resposta parcial presa ao erro: ``primary_ip`` diz se a conexão se abriu, e
     # ``status_code``, ``0`` antes dos cabeçalhos, se eles chegaram.

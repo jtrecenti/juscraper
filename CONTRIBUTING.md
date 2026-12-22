@@ -82,15 +82,6 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Área | Documento |
 | --- | --- |
 | Parâmetros, aliases, datas e paginação, como quem usa a biblioteca os vê | `docs/api-conventions.qmd` e [Política de deprecação](#política-de-deprecação) |
-| HTTP, retry e perfis, corpo JSON, matriz de falhas, falha por linha, coleta parcial, download de PDF, célula da tabela de entrada | [docs/_dev/falhas.md](docs/_dev/falhas.md) |
-| Pausa de `sleep_time` entre pedidos (`IntervaloEntrePedidos`) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Pausa entre pedidos** |
-| Laço de itens: item recusado sem consulta (`valido=` de `consultar_em_lote` e `coletar_linhas_por_item`, o item no `falha` do laço, célula vazia `(vazio)` no aviso) (área fechada) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Item recusado sem consulta** |
-| Estruturas do laço de itens: `LoteDeItens`, `ColetaPorItem`, `LoteEmDuasRodadas`, `Chamada` (área fechada) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Estruturas do laço de itens** |
-| Prazo total do pedido HTTP (`SessaoComPrazo`, `timeout` por leitura, sessão nova de raspador) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Prazo total do pedido** |
-| Peças do `_trf` (`download_pecas` no TRF5 e no TJPE) e peças baixadas com a consulta | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Falha por linha** > **Peças baixadas com a consulta** |
-| Busca que o portal recusa (sem termo ou campo), página de bloqueio, sessão validada por captcha ou token | [docs/_dev/recusa-e-sessao.md](docs/_dev/recusa-e-sessao.md) |
-| Extra opcional (import tardio, mensagem de instalação, extra ausente nos testes); thread worker, Playwright síncrono, Ctrl-C na espera pelo navegador (`rodar_em_thread_interrompivel`, `ctrl_c_na_espera`) | [docs/_dev/extras-e-navegador.md](docs/_dev/extras-e-navegador.md) |
-| TLS de navegador (`core/tls_navegador.py`, `TLSNavegadorAdapter`) | [docs/_dev/tls-navegador.md](docs/_dev/tls-navegador.md) |
 | Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas) |
 | Seção Contribuidores do README, `.mailmap`, `contribuidores.toml`, crédito no CHANGELOG | [Contribuidores](#contribuidores) e [Changelog](#changelog) |
 

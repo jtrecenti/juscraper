@@ -214,7 +214,8 @@ def test_citacoes_do_guia_apontam_para_arquivo_e_secao_que_existem() -> None:
 def test_o_gate_varre_o_codigo_e_os_documentos() -> None:
     varridos = {p.relative_to(RAIZ).parts[0] for p in arquivos_varridos()}
     assert {"src", "tests", "scripts", "docs", ".github"} <= varridos
-    assert any(p.parent == DEV for p in arquivos_varridos())
+    if DEV.is_dir():  # a pasta some quando o último documento é apagado
+        assert any(p.parent == DEV for p in arquivos_varridos())
     assert CONTRIBUTING.is_file()
     assert titulos_de(CONTRIBUTING.read_text(encoding="utf-8"))
 

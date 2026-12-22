@@ -1,6 +1,6 @@
 """Gates da fonte única das falhas: o motivo de cada exceção, o status do ``HTTPError`` e as peças encerradas.
 
-Regra em ``docs/_dev/falhas.md`` > **Falha por linha**. O motivo de uma exceção sai só de
+O motivo de uma exceção sai só de
 ``core/failures.py::motivo_falha_ou_inesperada``. O destino da falha pelo tipo
 (linha, encerra, propaga) tem gate próprio, em ``tests/test_matriz_de_falhas.py``.
 """

@@ -1,6 +1,8 @@
 """Espera por um worker em outra thread sem perder o Ctrl-C de quem chama.
 
-Regra e usos em ``docs/_dev/extras-e-navegador.md`` > **Espera interrompível pelo navegador**.
+Todo trabalho bloqueante que roda fora da thread de quem chama passa por
+:func:`rodar_em_thread_interrompivel`; ``tests/core/test_thread_interrompivel.py`` reprova
+``threading.Thread`` e afins em ``src/`` fora deste módulo.
 """
 from __future__ import annotations
 

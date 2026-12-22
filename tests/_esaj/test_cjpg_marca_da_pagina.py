@@ -2,8 +2,7 @@
 
 O parse repete o texto da marca na mensagem do ``ColetaParcialError``
 (``_esaj/parse.py::ler_diretorio``): sem as notas, quem usa não veria o que
-elas trazem (``docs/_dev/falhas.md`` > **Erro original na mensagem, na cadeia e
-nas notas**).
+elas trazem.
 """
 from __future__ import annotations
 
