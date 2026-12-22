@@ -25,6 +25,7 @@ from pathlib import Path
 import pytest
 
 from tests._conferencia import CasoDeConferencia
+from tests._tooling import exigir_sem_sobra
 
 RAIZ_TESTES = Path(__file__).resolve().parent
 RAIZ_PACOTE = RAIZ_TESTES.parent / "src" / "juscraper"
@@ -121,9 +122,8 @@ def test_todo_raspador_que_divide_a_contagem_confere_a_pagina_cheia():
         "tests/<sigla>/_conferencia.py o caso da página 1 real de uma busca de várias páginas com um item a menos "
         "(um_item_a_menos, trocar_o_ultimo), com pagina_cheia=True."
     )
-    assert not com_caso & set(EXCECOES_PAGINA_CHEIA), (
-        f"Com caso pagina_cheia e em EXCECOES_PAGINA_CHEIA: {sorted(com_caso & set(EXCECOES_PAGINA_CHEIA))}."
-    )
+    # A exceção de quem já tem o caso, ou de pasta que não é raspador, sai da lista.
+    exigir_sem_sobra("EXCECOES_PAGINA_CHEIA", EXCECOES_PAGINA_CHEIA, set(raspadores()) - com_caso)
 
 
 @pytest.mark.parametrize("caso", _casos())

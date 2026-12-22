@@ -32,6 +32,7 @@ from tests._ast_do_pacote import (
     nome_chamado,
     nos_com_escopo,
 )
+from tests._tooling import exigir_sem_sobra
 
 _AREAS = ("courts/", "aggregators/")
 _LEITORES_A_MAO = frozenset({"strptime", "fromisoformat"})
@@ -107,6 +108,13 @@ def test_data_do_usuario_so_pelos_helpers():
     assert violacoes == [], (
         "Data do usuário convertida ou validada fora dos helpers de juscraper.utils.params:\n" + "\n".join(violacoes)
     )
+    a_mao = {
+        (caminho, escopo)
+        for caminho, arvore in arvores_do_pacote().items()
+        for escopo, no, _ in nos_com_escopo(arvore)
+        if _escrita_a_mao(no) or nome_chamado(no) in _LEITORES_A_MAO
+    }
+    exigir_sem_sobra("PERMITIDOS", PERMITIDOS, a_mao)
 
 
 # Os contornos que esta regra substituiu, como estavam no código.

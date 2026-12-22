@@ -24,6 +24,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import RetryExhaustedError
+from tests._tooling import exigir_sem_sobra
 from tests.schemas._output_columns import LEITURAS, SO_NOMES_DEPRECADOS, _paginas, resultados_lidos
 from tests.schemas._registro import OUTPUT_SCHEMAS, resolve
 
@@ -130,7 +131,14 @@ def test_lista_sem_paginas_traz_as_colunas_da_pagina_vazia(tribunal, endpoint):
 
 
 def test_sem_busca_vazia_sem_orfaos():
-    assert set(SEM_BUSCA_VAZIA) <= set(LEITURAS), sorted(set(SEM_BUSCA_VAZIA) - set(LEITURAS))
+    """A entrada de endpoint sem leitura, ou que já tem sample sem linhas, sai da lista."""
+    sem_vazia = {
+        chave
+        for chave in SEM_BUSCA_VAZIA
+        if chave in LEITURAS
+        and not any(isinstance(tabela, pd.DataFrame) and tabela.empty for tabela in resultados_lidos(*chave).values())
+    }
+    exigir_sem_sobra("SEM_BUSCA_VAZIA", SEM_BUSCA_VAZIA, sem_vazia)
 
 
 @responses.activate

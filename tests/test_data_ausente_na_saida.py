@@ -36,6 +36,7 @@ import pytest
 from juscraper.core.parse_utils import ler_data_br
 from juscraper.courts.tjrn.parse import cjsg_parse_manager as cjsg_tjrn
 from tests._helpers import load_sample
+from tests._tooling import exigir_sem_sobra
 from tests.schemas._output_columns import CASOS as LEITURAS_DE_SAMPLES
 from tests.schemas._output_columns import LEITURAS, _pasta, resultados_lidos
 
@@ -95,8 +96,17 @@ def test_nenhum_sample_entrega_data_marcador(tribunal, endpoint):
     )
 
 
-def test_datas_reais_sao_de_leituras_existentes():
-    assert all((tribunal, endpoint) in LEITURAS for tribunal, endpoint, _ in DATAS_REAIS)
+def test_datas_reais_ainda_casam_com_os_samples():
+    """A coluna de :data:`DATAS_REAIS` cujos samples já não trazem data de :data:`MARCADORES` sai da lista."""
+    endpoints = {(tribunal, endpoint) for tribunal, endpoint, _ in DATAS_REAIS} & set(LEITURAS)
+    com_marcador = {
+        (tribunal, endpoint, coluna.split(".")[0])
+        for tribunal, endpoint in endpoints
+        for resultado in resultados_lidos(tribunal, endpoint).values()
+        for coluna, valor in _celulas(resultado)
+        if _data(valor) in MARCADORES
+    }
+    exigir_sem_sobra("DATAS_REAIS", DATAS_REAIS, com_marcador)
 
 
 # ------------------------------------------------------------------ contratos

@@ -27,6 +27,7 @@ from juscraper.schemas.mixins import RetomadaMixin
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import ImpressaoNaIdentidade, identidade_da_busca, impressao_dos_itens
 from tests._helpers import jwt_de_teste, meta_da_retomada
+from tests._tooling import exigir_sem_sobra
 from tests.schemas._registro import SchemaMapeado, schemas_definidos, schemas_mapeados
 
 _FILTRO = "filtro de busca com poucos valores, que identificam a busca"
@@ -36,7 +37,7 @@ FILTROS_DE_BUSCA: dict[str, str] = {
     "paginas": "a seleção de páginas, gravada na forma canônica (``identificar_selecao``)",
     **dict.fromkeys(
         (
-            "assunto", "classe", "fase_processual", "id_orgao_julgador", "instancia",
+            "assunto", "classe", "fase_processual", "instancia",
             "movimentos_codigo", "orgao_julgador", "orgaos", "origem", "prioridade", "relator", "relatores",
             "tipo", "tipos", "tipos_movimentacao", "tribunais",
         ),
@@ -63,17 +64,22 @@ def _tem_lista(anotacao: object) -> bool:
     return get_origin(anotacao) in (Union, UnionType) and any(_tem_lista(arg) for arg in get_args(anotacao))
 
 
-def _campos_de_lista_sem_marca(schemas: list[type]) -> list[str]:
-    return sorted(
-        f"{schema.__module__}.{schema.__name__}.{nome}"
+def _campos_de_lista(schemas: list[type]) -> list[tuple[type, str]]:
+    """``(schema, campo)`` de cada campo de lista sem a marca nem ``exclude``, num schema com retomada."""
+    return [
+        (schema, nome)
         for schema in schemas
         if issubclass(schema, RetomadaMixin)
         for nome, campo in schema.model_fields.items()
-        if _tem_lista(campo.annotation)
-        and not campo.exclude
-        and not ImpressaoNaIdentidade.no_campo(campo)
-        and nome not in FILTROS_DE_BUSCA
-        and f"{schema.__name__}.{nome}" not in IMPRESSAO_A_MAO
+        if _tem_lista(campo.annotation) and not campo.exclude and not ImpressaoNaIdentidade.no_campo(campo)
+    ]
+
+
+def _campos_de_lista_sem_marca(schemas: list[type]) -> list[str]:
+    return sorted(
+        f"{schema.__module__}.{schema.__name__}.{nome}"
+        for schema, nome in _campos_de_lista(schemas)
+        if nome not in FILTROS_DE_BUSCA and f"{schema.__name__}.{nome}" not in IMPRESSAO_A_MAO
     )
 
 
@@ -85,6 +91,12 @@ def test_campo_de_lista_com_retomada_leva_a_marca_da_impressao():
         f"manifest.json da pasta. Marque o campo (Annotated[..., ImpressaoNaIdentidade()]), use exclude ou, "
         f"se for filtro de busca, ponha o nome em FILTROS_DE_BUSCA: {sem_marca}"
     )
+
+
+def test_filtros_de_busca_e_impressoes_a_mao_ainda_valem():
+    campos = _campos_de_lista(schemas_definidos())
+    exigir_sem_sobra("FILTROS_DE_BUSCA", FILTROS_DE_BUSCA, {nome for _, nome in campos})
+    exigir_sem_sobra("IMPRESSAO_A_MAO", IMPRESSAO_A_MAO, {f"{schema.__name__}.{nome}" for schema, nome in campos})
 
 
 def test_a_guarda_reprova_o_campo_de_ids_sem_a_marca():

@@ -35,6 +35,7 @@ from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
+from juscraper.courts.tjsp.cposg_parse import linhas_do_processo
 from tests import _pje_api
 from tests.tjpr._helpers import add_ementa_completa
 
@@ -273,8 +274,11 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "show_pede_senha.html": "página que pede a senha, recusada no download (nao_encontrado)",
         },
     ),
+    # ``cposg_parse`` lê a pasta do download e, com um arquivo, devolve a tabela vazia, sem erro: o sample passa pelas
+    # linhas de um processo, as mesmas da pasta de ``retomada``.
     ("tjsp", "cposg"): Leitura(
         _caminho,
+        parser=lambda arquivo: linhas_do_processo([Path(arquivo)], {}),
         ignorar={
             "search*.html": "lista de busca, lida no download para achar o processo",
             "open.html": "redirecionamento do eSAJ, lido no download",
