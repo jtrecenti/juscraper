@@ -23,10 +23,10 @@ from juscraper.core.failures import (
     LoteDeItens,
     consultar_em_lote,
 )
-from juscraper.core.lote import Chamada, ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
+from juscraper.core.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from juscraper.core.pecas import consultas_da_tabela
 from juscraper.schemas import RetomadaMixin
-from juscraper.utils.pagination import baixar_com_retomada, tabela_da_retomada, tabelas_da_retomada
+from juscraper.utils.pagination import Chamada, baixar_com_retomada, tabela_da_retomada, tabelas_da_retomada
 from juscraper.utils.pagination.retomada import BANCO
 
 MOTIVO_CONEXAO = "conexao"
@@ -60,10 +60,14 @@ def _tabela(linhas: list[dict[str, Any]]) -> pd.DataFrame:
 
 def _coletar(processos: list[str], fonte: _Fonte, pasta=None) -> pd.DataFrame:
     coleta = ColetaPorItem(
-        fonte,
+        LoteDeItens(
+            fonte,
+            lambda processo, motivo: LinhasDoItem(
+                [{"processo": processo, "doc": None, "motivo_falha": motivo}], motivo
+            ),
+            sleep_time=0,
+        ),
         _tabela,
-        lambda processo, motivo: [{"processo": processo, "doc": None, "motivo_falha": motivo}],
-        sleep_time=0,
         chamada=Chamada("TESTE", "documentos"),
     )
     return coletar_linhas_por_item(processos, coleta, inp=_Lote(processos=processos, retomada=pasta))

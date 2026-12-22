@@ -38,6 +38,11 @@ from tests.jusbr import test_retomada_contract as jusbr
 from tests.pdpj import test_pdpj_retomada_contract as pdpj
 from tests.pdpj._raspador import METODOS_DE_LISTA
 from tests.schemas._registro import INPUT_SCHEMAS, resolve
+from tests.stm import test_inteiro_teor_contract as stm_inteiro_teor
+from tests.stm import test_modais_contract as stm_modais
+from tests.stm import test_movimentacoes_contract as stm_movs
+from tests.stm import test_processos_contract as stm_processos
+from tests.stm import test_sessoes_contract as stm_sessoes
 from tests.tjac.test_acordao_contract import CNJ as TJAC_PROCESSO
 from tests.tjal.test_acordao_contract import APELACAO as TJAL_PROCESSO
 from tests.tjal.test_acordao_contract import JULGAMENTO as TJAL_JULGAMENTO
@@ -199,6 +204,44 @@ def _tjpr(_mocker) -> Chamada:
     return lambda pasta: jus.scraper("tjpr", sleep_time=0).cjsg("dano moral", paginas=range(1, 3), retomada=pasta)
 
 
+def _stm_listar_processos(_mocker) -> Chamada:
+    stm_processos._add_aer(1)  # noqa: SLF001 - o portal de mentira do contrato do STM
+    stm_processos._add_aer(2)  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).listar_processos(**stm_processos.AER_FISICO, retomada=pasta)
+
+
+def _stm_listar_sessoes(_mocker) -> Chamada:
+    stm_sessoes._add_sessoes(1, stm_sessoes._json("sessoes/todas_pagina_01.json"))  # noqa: SLF001
+    stm_sessoes._add_sessoes(4, stm_sessoes._json("sessoes/todas_pagina_04.json"))  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).listar_sessoes(paginas=[1, 4], retomada=pasta)
+
+
+def _stm_pautas(_mocker) -> Chamada:
+    stm_sessoes._add_pauta(stm_sessoes.SESSAO_GRANDE, 0, stm_sessoes._json("pautas/pauta_38_processos.json"))  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).pautas([stm_sessoes.SESSAO_GRANDE], retomada=pasta)
+
+
+def _stm_movimentacoes(_mocker) -> Chamada:
+    stm_movs._add(stm_movs.COM_DOCUMENTO, "com_documento.html")  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).movimentacoes([stm_movs.COM_DOCUMENTO], retomada=pasta)
+
+
+def _stm_baixar_modais(_mocker) -> Chamada:
+    stm_modais._modal(stm_modais.ID, "notas", "notas.html")  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).baixar_modais(
+        [stm_modais.ID], tipos=["notas"], retomada=pasta
+    )
+
+
+def _stm_baixar_inteiros_teores(_mocker) -> Chamada:
+    stm_inteiro_teor._pdf(stm_inteiro_teor.URL_EPROC)  # noqa: SLF001
+    cjsg = stm_inteiro_teor._cjsg(stm_inteiro_teor.URL_EPROC)  # noqa: SLF001
+    # O destino fica fora da pasta: o PDF já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
+    return lambda pasta: jus.scraper("stm", sleep_time=0).baixar_inteiros_teores(
+        cjsg, pasta.parent / "destino", retomada=pasta
+    )
+
+
 def _trf1_cposg(_mocker) -> Chamada:
     """O ``cposg`` do TRF1: a API do 2º grau (a TLS de navegador fica desligada nos testes offline)."""
     _pje_api.registrar_processo(trf1_cposg.APLICACAO_2G, trf1_cposg.SAMPLES, "normal")
@@ -338,6 +381,12 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     **{(sigla, "cjsg"): _esaj_cjsg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
     ("tjpr", "cjsg"): _tjpr,
     ("tjes", "cjpg"): _tjes_cjpg,
+    ("stm", "listar_processos"): _stm_listar_processos,
+    ("stm", "listar_sessoes"): _stm_listar_sessoes,
+    ("stm", "pautas"): _stm_pautas,
+    ("stm", "movimentacoes"): _stm_movimentacoes,
+    ("stm", "baixar_modais"): _stm_baixar_modais,
+    ("stm", "baixar_inteiros_teores"): _stm_baixar_inteiros_teores,
     ("trf1", "cposg"): _trf1_cposg,
     ("trf3", "cpopg"): _trf3_processual("cpopg", BASE_URL_1G, "50211226520184036100"),
     ("trf3", "cposg"): _trf3_processual("cposg", BASE_URL_2G, "50211226520184036100"),
@@ -413,15 +462,8 @@ COBERTOS: dict[tuple[str, str], str] = {
 }
 
 # Dívida de cenário, por família: cada uma vira uma sessão que monta o portal simulado e fecha o furo que ele mostrar.
-_STM = "método do STM sem portal simulado de pasta completa (a pasta completa do cjsg está em COBERTOS)"
-
-SEM_CENARIO: dict[tuple[str, str], str] = {
-    **dict.fromkeys(
-        [("stm", "baixar_inteiros_teores"), ("stm", "baixar_modais"), ("stm", "listar_processos"),
-         ("stm", "listar_sessoes"), ("stm", "movimentacoes"), ("stm", "pautas")],
-        _STM,
-    ),
-}
+# Vazia: todo método com `retomada` tem cenário ou teste em COBERTOS.
+SEM_CENARIO: dict[tuple[str, str], str] = {}
 
 
 METODOS = sorted(

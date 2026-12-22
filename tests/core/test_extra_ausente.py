@@ -18,7 +18,7 @@ from juscraper.aggregators._pdpj_sso.login import obter_credencial_govbr
 from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError, importando_extra
 from juscraper.core.tls_navegador import _importar_curl_cffi
-from juscraper.core.waf import obter_waf_token, requisitar_com_renovacao
+from juscraper.core.waf import WafDoPortal, obter_waf_token, requisitar_com_renovacao
 from tests._ast_do_pacote import (
     arvore_do_teste,
     arvores_do_pacote,
@@ -161,7 +161,7 @@ def _pelo_waf() -> None:
         on_response(resp)
         return resp
 
-    requisitar_com_renovacao(enviar, "GET", "https://example.test", renovar=renovar, tribunal="TJX")
+    requisitar_com_renovacao(enviar, "GET", "https://example.test", WafDoPortal(renovar, "TJX"))
 
 
 #: Cada ponto de import de extra em ``src/``, pela função que contém o ``with importando_extra``:

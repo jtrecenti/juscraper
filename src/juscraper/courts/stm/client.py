@@ -15,8 +15,14 @@ from juscraper.core.base import rotulo_do_metodo_chamado
 from juscraper.core.download import baixar_pdf
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.lote import Chamada, DownloadEmLote, baixar_em_lote, rotulo_da_linha
-from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, impressao_dos_itens, tabela_da_retomada
+from juscraper.core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from juscraper.utils.pagination import (
+    Chamada,
+    PastaDeRetomada,
+    baixar_com_retomada,
+    impressao_dos_itens,
+    tabela_da_retomada,
+)
 from juscraper.utils.params import (
     DATE_CANONICAL,
     apply_input_pipeline_search,

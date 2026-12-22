@@ -12,7 +12,7 @@ import responses
 
 from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError
 from juscraper.core.http import HTTPScraper
-from juscraper.core.waf import WAF_COOKIE, eh_desafio_waf, obter_waf_token, requisitar_com_renovacao
+from juscraper.core.waf import WAF_COOKIE, WafDoPortal, eh_desafio_waf, obter_waf_token, requisitar_com_renovacao
 
 URL = "https://example.test/api"
 # A marca depois de um ``<head>`` de 5 KB: fora do recorte de 4096 bytes da versao anterior.
@@ -103,8 +103,7 @@ def _buscar(probe: _Probe, on_response=None, renovar=None) -> requests.Response:
         probe._request_with_retry,
         "GET",
         URL,
-        renovar=renovar or probe.renovar,
-        tribunal="TJX",
+        WafDoPortal(renovar or probe.renovar, "TJX"),
         on_response=on_response,
         expect_json=True,
     )
