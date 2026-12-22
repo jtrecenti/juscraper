@@ -155,7 +155,6 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
   <ul>
   <li><a href="#juscraper.aggregators.datajud.client.DatajudScraper" id="toc-juscraper.aggregators.datajud.client.DatajudScraper" class="nav-link active" data-scroll-target="#juscraper.aggregators.datajud.client.DatajudScraper">aggregators.datajud.client.DatajudScraper</a>
   <ul class="collapse">
-  <li><a href="#note" id="toc-note" class="nav-link" data-scroll-target="#note">Note</a></li>
   <li><a href="#attributes" id="toc-attributes" class="nav-link" data-scroll-target="#attributes">Attributes</a></li>
   <li><a href="#methods" id="toc-methods" class="nav-link" data-scroll-target="#methods">Methods</a>
   <ul class="collapse">
@@ -183,11 +182,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    sleep_time<span class="op">=</span><span class="fl">0.5</span>,</span>
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    politica<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Scraper for CNJ’s Datajud API.</p>
-<section id="note" class="level2 doc-section doc-section-note">
-<h2 class="doc-section doc-section-note anchored" data-anchor-id="note">Note</h2>
-<p>Cada busca passa pelo <code>self._request_with_retry</code> com o perfil <code>"busca"</code>, que repete 429, 502 e 503 com espera. Por cima dele, <code>download.call_datajud_api</code> trata 504 e timeout refazendo a busca <strong>uma vez</strong> com <code>size</code> reduzido por <code>FALLBACK_DIVISOR</code>.</p>
-</section>
+<p>Raspador da API pública do DataJud (CNJ).</p>
+<p>As buscas repetem 429, 502 e 503 com espera; em 504 ou timeout, a busca é refeita uma vez com <code>size</code> menor.</p>
 <section id="attributes" class="level2">
 <h2 class="anchored" data-anchor-id="attributes">Attributes</h2>
 <table class="caption-top table">
@@ -221,7 +217,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td><a href="#juscraper.aggregators.datajud.client.DatajudScraper.contar_processos">contar_processos</a></td>
-<td>Conta processos no DataJud sem baixar nenhum documento.</td>
+<td>Conta processos no DataJud, por tribunal, sem baixar nenhum.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.aggregators.datajud.client.DatajudScraper.listar_processos">listar_processos</a></td>
@@ -240,9 +236,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="juscraper.aggregators.datajud.client.DatajudScraper.contar_processos" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.datajud.client.DatajudScraper.contar_processos">contar_processos</h3>
 <div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>aggregators.datajud.client.DatajudScraper.contar_processos(<span class="op">**</span>kwargs)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Conta processos no DataJud sem baixar nenhum documento.</p>
-<p>Útil para análise de viabilidade — antes de uma raspagem grande, descobrir o volume estimado por tribunal. Usa <code>track_total_hits=True</code> com <code>size=0</code> (cap do Elasticsearch é 10000 quando <code>track_total_hits</code> é <code>True</code> apenas via flag boolean — aqui exigimos a contagem exata, então o backend devolve <code>relation="eq"</code> quando o total é conhecido).</p>
-<p>Aceita os filtros de <a href="../reference/aggregators.datajud.client.DatajudScraper.html#juscraper.aggregators.datajud.client.DatajudScraper.listar_processos"><code>listar_processos</code></a>, sem os de paginação (<code>paginas</code>, <code>tamanho_pagina</code>, <code>mostrar_movs</code>): não há paginação numa contagem.</p>
+<p>Conta processos no DataJud, por tribunal, sem baixar nenhum.</p>
+<p>Útil para medir uma coleta antes de fazê-la. Pede a contagem exata (<code>size=0</code> e <code>track_total_hits</code>).</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -258,7 +253,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td><a href="../filtros.html#InputContarProcessosDataJud">Filtros</a> de <code>InputContarProcessosDataJud</code>.</td>
+<td><a href="../filtros.html#InputContarProcessosDataJud">Filtros</a> de <code>InputContarProcessosDataJud</code>: os de <a href="../reference/aggregators.datajud.client.DatajudScraper.html#juscraper.aggregators.datajud.client.DatajudScraper.listar_processos"><code>listar_processos</code></a>, sem a paginação. <code>None</code> omite o filtro.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -278,7 +273,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por tribunal consultado, com colunas <code>tribunal</code> (sigla), <code>alias</code> (índice ES), <code>count</code> (inteiro anulável <code>Int64</code>) e <code>relation</code> (<code>"eq"</code> exato ou <code>"gte"</code> truncado pelo cap interno do Elasticsearch). Quando a chamada falha para um tribunal, <code>count</code> e <code>relation</code> saem nulos e a coluna <code>error</code> traz o motivo no vocabulário de <code>juscraper.core.failures.motivo_falha_ou_inesperada</code> (<code>"http_500"</code>, <code>"retry_esgotado_429"</code>, <code>"timeout"</code>, <code>"conexao"</code>, <code>"json_invalido"</code>, e <code>"resposta_inesperada"</code> fora do vocabulário). A resposta 200 sem a contagem em <code>hits.total</code> (uma lista, por exemplo) sai <code>"json_invalido"</code>. A resposta 200 parcial do Elasticsearch (<code>_shards.failed &gt; 0</code> ou <code>timed_out: true</code>), cuja contagem pode sair menor, sai <code>"resposta_parcial"</code>; os motivos dos shards ficam no log. O motivo que encerra (o bloqueio) deixa os tribunais seguintes sem pedido, com o mesmo motivo.</td>
+<td>Uma linha por tribunal, com <code>tribunal</code>, <code>alias</code> (índice), <code>count</code> (<code>Int64</code>) e <code>relation</code> (<code>"eq"</code> exato ou <code>"gte"</code> truncado). Na consulta que falha, <code>count</code> sai <code>&lt;NA&gt;</code> e <code>error</code> traz o motivo (<code>"http_500"</code>, <code>"timeout"</code>, <code>"json_invalido"</code>, <code>"retry_esgotado_429"</code>, <code>"conexao"</code>, <code>"resposta_inesperada"</code>, <code>"resposta_parcial"</code>…); o motivo que encerra, como o bloqueio, deixa os tribunais seguintes sem pedido. Interrupção manual e <code>ImportError</code> propagam como vieram.</td>
 </tr>
 </tbody>
 </table>
@@ -296,23 +291,18 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td></td>
-<td><code>requests</code>.<code>HTTPError</code></td>
-<td>No 401 (chave inválida), que interrompe a contagem; as falhas anteriores vão numa nota do erro, e outra nota diz que a chave foi recusada, com o motivo do CNJ, onde está a chave vigente e como passá-la em <code>api_key=</code>.</td>
-</tr>
-<tr class="even">
-<td></td>
-<td><code>Exception</code></td>
-<td>A outra falha que a matriz de falhas manda propagar (<code>ImportError</code>, interrupção), como veio.</td>
-</tr>
-<tr class="odd">
-<td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado.</td>
+<td>Filtro desconhecido.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido (ex.: <code>data_ajuizamento_*</code> ilegível, mesmo sozinho, ou com o início depois do fim), quando <code>ano_ajuizamento</code> coexiste com <code>data_ajuizamento_*</code>, quando <code>query</code> coexiste com filtros amigáveis, ou quando um nome em <code>tipos_movimentacao</code> não está mapeado, quando nem <code>tribunal</code> nem <code>numero_processo</code> são informados, quando a sigla não tem alias mapeado, ou quando <code>numero_processo</code> tem número inválido ou, sem <code>tribunal</code>, número sem alias.</td>
+<td>Filtro inválido, combinação recusada (<code>ano_ajuizamento</code> com <code>data_ajuizamento_*</code>, <code>query</code> com outro filtro) ou busca sem <code>tribunal</code> e sem <code>numero_processo</code>.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>requests</code>.<code>HTTPError</code></td>
+<td>No 401 (chave recusada), que interrompe a contagem; as notas trazem as falhas anteriores e onde está a chave vigente, a passar em <code>api_key=</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -324,27 +314,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> dj.contar_processos(tribunal<span class="op">=</span><span class="st">"TJSP"</span>, ano_ajuizamento<span class="op">=</span><span class="dv">2023</span>, classe<span class="op">=</span><span class="st">"436"</span>)</span>
 <span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  tribunal             alias  count relation error</span>
 <span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="dv">0</span>     TJSP  api_publica_tjsp  <span class="dv">12345</span>       eq   <span class="va">None</span></span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="co"># Range de data ajuizamento + categoria de movimentacao</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> dj.contar_processos(</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>...     tribunal<span class="op">=</span><span class="st">"TRF1"</span>,</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>...     data_ajuizamento_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>,</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>...     data_ajuizamento_fim<span class="op">=</span><span class="st">"2024-03-31"</span>,</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>...     tipos_movimentacao<span class="op">=</span>[<span class="st">"decisao"</span>],</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>... )</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-</section>
-<section id="see-also" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
-<p><a href="../reference/aggregators.datajud.client.DatajudScraper.html#juscraper.aggregators.datajud.client.DatajudScraper.listar_processos"><code>listar_processos</code></a> — usa o mesmo conjunto de filtros mas baixa os processos.</p>
 </section>
 </section>
 <section id="juscraper.aggregators.datajud.client.DatajudScraper.listar_processos" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.datajud.client.DatajudScraper.listar_processos">listar_processos</h3>
-<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>aggregators.datajud.client.DatajudScraper.listar_processos(</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>aggregators.datajud.client.DatajudScraper.listar_processos(</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    paginas<span class="op">=</span><span class="va">None</span>,</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lista processos do DataJud via API pública do CNJ.</p>
-<p>Filtros são validados pelo schema <code>InputListarProcessosDataJud</code> (<code>extra="forbid"</code>); kwargs desconhecidos viram <code>TypeError</code> com a mensagem <code>DatajudScraper.listar_processos() got unexpected keyword argument(s): '&lt;nome&gt;'</code> em vez de serem silenciosamente ignorados.</p>
+<p>O índice sai de <code>tribunal</code> ou dos dígitos de <code>numero_processo</code>, que pode cruzar tribunais. As datas vão a <code>dataAjuizamento</code> nas duas formas que os tribunais gravam (ISO e <code>AAAAMMDDhhmmss</code>).</p>
+<p>Com <code>retomada</code>, cada busca vai para a pasta com o cursor da seguinte; repetir a chamada com os mesmos parâmetros e a mesma pasta continua de onde parou, e o retorno traz a pasta inteira.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -360,48 +340,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based. Aceita as 4 formas do contrato único (refs #118): <code>int</code> (<code>3</code> -&gt; <code>range(1, 4)</code>), <code>list</code> (<code>[3, 5]</code> devolve só as páginas 3 e 5), <code>range</code> (respeita <code>start</code>/<code>stop</code>/<code>step</code>) e <code>None</code> (default, todas). Como o cursor <code>search_after</code> só avança, a coleta percorre as páginas de 1 até a maior pedida e descarta as que não foram pedidas; o resultado vem na ordem do cursor.</td>
+<td>Páginas 1-based: <code>int</code> (<code>3</code> são as três primeiras), <code>list</code>, <code>range</code> ou <code>None</code> (todas). O cursor <code>search_after</code> só avança: a coleta percorre da página 1 até a maior pedida e descarta as demais.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td><a href="../filtros.html#InputListarProcessosDataJud">Filtros</a> de <code>InputListarProcessosDataJud</code>. Com <code>retomada</code>, cada busca vai para a pasta com o cursor <code>search_after</code> da seguinte, cada alias na sua parte, e repetir a chamada com os mesmos parâmetros e a mesma pasta continua de onde parou: o alias concluído não é pedido de novo, e o incompleto segue do cursor da última busca gravada. O retorno e o <code>resultado</code> do <code>ColetaParcialError</code> trazem a pasta inteira.</td>
+<td><a href="../filtros.html#InputListarProcessosDataJud">Filtros</a> de <code>InputListarProcessosDataJud</code>. <code>None</code> omite o filtro.</td>
 <td><code>{}</code></td>
-</tr>
-</tbody>
-</table>
-</section>
-<section id="raises-1" class="level4 doc-section doc-section-raises">
-<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th>Name</th>
-<th>Type</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td></td>
-<td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado (traduzido de <code>ValidationError</code> por <code>raise_on_extra_kwargs</code>).</td>
-</tr>
-<tr class="even">
-<td></td>
-<td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido (ex.: <code>ano_ajuizamento</code> não-int, <code>data_ajuizamento_*</code> ilegível, mesmo sozinho, ou com o início depois do fim), quando <code>ano_ajuizamento</code> coexiste com <code>data_ajuizamento_*</code>, quando <code>query</code> coexiste com filtros amigáveis, quando um nome em <code>tipos_movimentacao</code> não está mapeado, quando nem <code>tribunal</code> nem <code>numero_processo</code> são informados, quando a sigla não tem alias mapeado, ou quando <code>numero_processo</code> tem número inválido ou, sem <code>tribunal</code>, número sem alias.</td>
-</tr>
-<tr class="odd">
-<td></td>
-<td><code>ColetaParcialError</code></td>
-<td>Se uma falha HTTP, de parsing ou de paginação impedir a conclusão da coleta. <code>erro.resultado</code> contém os registros preservados e <code>erro.falhas</code> contém as causas. O <code>__cause__</code> é o erro do alias, e o dele, a exceção original (<code>causa_original(erro)</code> chega a ela). Na falha HTTP, a causa é a exceção original: <code>requests.HTTPError</code> (status em <code>.response.status_code</code>), <code>RetryExhaustedError</code> (429, 502 ou 503 em todas as tentativas, status em <code>.status_code</code>), <code>requests.Timeout</code>, erro de conexão ou <code>InvalidJSONResponseError</code> (resposta 200 que não é JSON, com URL, status e o começo do corpo em <code>.url</code>, <code>.status_code</code> e <code>.snippet</code>). Resposta 200 parcial do Elasticsearch (<code>_shards.failed &gt; 0</code> ou <code>timed_out: true</code>) também levanta, com os motivos dos shards na mensagem e os hits válidos da página em <code>erro.resultado</code>. Na página 1, <code>hits.total</code> fora do formato que <a href="../reference/aggregators.datajud.client.DatajudScraper.html#juscraper.aggregators.datajud.client.DatajudScraper.contar_processos"><code>contar_processos</code></a> exige (objeto com <code>value</code> inteiro e <code>relation</code> <code>"eq"</code>/<code>"gte"</code>) também. A busca cujo último <code>sort</code> não vem depois do <code>search_after</code> enviado (o cursor não avançou, e a página repetiria uma anterior) levanta, com causa <code>PaginaInesperadaError</code>.</td>
-</tr>
-<tr class="even">
-<td></td>
-<td><code>requests</code>.<code>HTTPError</code></td>
-<td>No 401 (chave inválida), que interrompe a coleta no alias em que ocorre e sobe como veio, também com <code>retomada=</code> (o que foi gravado fica na pasta): os aliases seguintes não são consultados, e as notas do erro trazem as falhas dos aliases anteriores, os aliases não consultados, que a chave foi recusada, com o motivo do CNJ, onde está a chave vigente e como passá-la em <code>api_key=</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -420,40 +366,67 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Um DataFrame com uma linha por processo: o <code>_source</code> do Elasticsearch como veio, com as chaves camelCase do CNJ (<code>numeroProcesso</code>, sempre presente, e campos aninhados como <code>classe</code> e <code>assuntos</code>).</td>
+<td>Uma linha por processo, com o <code>_source</code> do Elasticsearch em camelCase.</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="raises-1" class="level4 doc-section doc-section-raises">
+<h4 class="doc-section doc-section-raises anchored" data-anchor-id="raises-1">Raises</h4>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td></td>
+<td><code>TypeError</code></td>
+<td>Filtro desconhecido.</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>ValidationError</code></td>
+<td>Filtro inválido, combinação recusada (<code>ano_ajuizamento</code> com <code>data_ajuizamento_*</code>, <code>query</code> com outro filtro) ou busca sem <code>tribunal</code> e sem <code>numero_processo</code>.</td>
+</tr>
+<tr class="odd">
+<td></td>
+<td><code>ColetaParcialError</code></td>
+<td>Falha depois de começar a coleta: HTTP, timeout, JSON inválido, resposta parcial do Elasticsearch ou cursor que não avançou. <code>resultado</code> traz o que veio (inclusive os <code>hits</code> válidos de uma resposta parcial), <code>falhas</code> as falhas e <code>causa_original(erro)</code> chega à causa, como <code>RetryExhaustedError</code> (<code>.status_code</code>) ou <code>InvalidJSONResponseError</code> (<code>.url</code>, <code>.status_code</code>, <code>.snippet</code>).</td>
+</tr>
+<tr class="even">
+<td></td>
+<td><code>requests</code>.<code>HTTPError</code></td>
+<td>No 401 (chave recusada), que interrompe a coleta sem consultar os aliases seguintes; as notas trazem as falhas anteriores e onde está a chave vigente, a passar em <code>api_key=</code>.</td>
 </tr>
 </tbody>
 </table>
 </section>
 <section id="exemplo-1" class="level4 doc-section doc-section-exemplo">
 <h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-1">Exemplo</h4>
-<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> dj <span class="op">=</span> jus.scraper(<span class="st">"datajud"</span>)</span>
-<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="co"># Caminho amigavel: range de data + categoria de movimentacao</span></span>
-<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> dj.listar_processos(</span>
-<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>...     tribunal<span class="op">=</span><span class="st">"TRF1"</span>,</span>
-<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>...     data_ajuizamento_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>,</span>
-<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>...     data_ajuizamento_fim<span class="op">=</span><span class="st">"2024-03-31"</span>,</span>
-<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>...     tipos_movimentacao<span class="op">=</span>[<span class="st">"decisao"</span>, <span class="st">"sentenca"</span>],</span>
-<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>...     paginas<span class="op">=</span><span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">3</span>),</span>
-<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>... )</span>
-<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="co"># Caminho query-override: paridade com requisicao direta</span></span>
-<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> dj.listar_processos(</span>
-<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>...     tribunal<span class="op">=</span><span class="st">"TRF1"</span>,</span>
-<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>...     query<span class="op">=</span>{</span>
-<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>...         <span class="st">"bool"</span>: {</span>
-<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>...             <span class="st">"must_not"</span>: [{<span class="st">"exists"</span>: {<span class="st">"field"</span>: <span class="st">"orgaoJulgador.nome"</span>}}],</span>
-<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>...             <span class="st">"should"</span>: [{<span class="st">"match"</span>: {<span class="st">"classe.nome"</span>: <span class="st">"tutela"</span>}}],</span>
-<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>...             <span class="st">"minimum_should_match"</span>: <span class="dv">1</span>,</span>
-<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>...         }</span>
-<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>...     },</span>
-<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>...     paginas<span class="op">=</span><span class="dv">1</span>,</span>
-<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>... )</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> dj <span class="op">=</span> jus.scraper(<span class="st">"datajud"</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> dj.listar_processos(</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>...     tribunal<span class="op">=</span><span class="st">"TRF1"</span>,</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>...     data_ajuizamento_inicio<span class="op">=</span><span class="st">"2024-01-01"</span>,</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>...     data_ajuizamento_fim<span class="op">=</span><span class="st">"2024-03-31"</span>,</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>...     tipos_movimentacao<span class="op">=</span>[<span class="st">"decisao"</span>, <span class="st">"sentenca"</span>],</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>...     paginas<span class="op">=</span><span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">3</span>),</span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>... )</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="co"># query Elasticsearch, para o que os filtros não expressam</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> df <span class="op">=</span> dj.listar_processos(</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>...     tribunal<span class="op">=</span><span class="st">"TRF1"</span>,</span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>...     query<span class="op">=</span>{<span class="st">"bool"</span>: {<span class="st">"must_not"</span>: [{<span class="st">"exists"</span>: {<span class="st">"field"</span>: <span class="st">"orgaoJulgador.nome"</span>}}]}},</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>...     paginas<span class="op">=</span><span class="dv">1</span>,</span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>... )</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 </section>
 <section id="juscraper.aggregators.datajud.client.DatajudScraper.set_download_path" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.datajud.client.DatajudScraper.set_download_path">set_download_path</h3>
-<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>aggregators.datajud.client.DatajudScraper.set_download_path(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>aggregators.datajud.client.DatajudScraper.set_download_path(path)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Define a pasta dos downloads.</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
@@ -478,14 +451,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="exemplo-2" class="level4 doc-section doc-section-exemplo">
 <h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-2">Exemplo</h4>
-<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_download_path(<span class="st">"dados/tjrs"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_download_path(<span class="st">"dados/tjrs"</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 </section>
 </section>
 <section id="juscraper.aggregators.datajud.client.DatajudScraper.set_verbose" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.datajud.client.DatajudScraper.set_verbose">set_verbose</h3>
-<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>aggregators.datajud.client.DatajudScraper.set_verbose(verbose)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>aggregators.datajud.client.DatajudScraper.set_verbose(verbose)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Define o nível de detalhe das mensagens do raspador.</p>
 <section id="parameters-3" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-3">Parameters</h4>
@@ -510,9 +483,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </section>
 <section id="exemplo-3" class="level4 doc-section doc-section-exemplo">
 <h4 class="doc-section doc-section-exemplo anchored" data-anchor-id="exemplo-3">Exemplo</h4>
-<div class="sourceCode" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
-<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
-<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_verbose(<span class="dv">1</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> <span class="im">import</span> juscraper <span class="im">as</span> jus</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs <span class="op">=</span> jus.scraper(<span class="st">"tjrs"</span>)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="op">&gt;&gt;&gt;</span> tjrs.set_verbose(<span class="dv">1</span>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 
 
 </section>

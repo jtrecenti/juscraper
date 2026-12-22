@@ -221,11 +221,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 <tr class="even">
 <td><a href="#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download">listar_decisoes_download</a></td>
-<td>Baixa as páginas cruas (JSON) da busca para um diretório.</td>
+<td>Baixa as páginas cruas (JSON) da busca de <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a> para um diretório.</td>
 </tr>
 <tr class="odd">
 <td><a href="#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse">listar_decisoes_parse</a></td>
-<td>Le as páginas baixadas por <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a>.</td>
+<td>Lê as páginas baixadas por <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a>.</td>
 </tr>
 <tr class="even">
 <td><a href="#juscraper.aggregators.falcao.client.FalcaoScraper.set_download_path">set_download_path</a></td>
@@ -245,17 +245,10 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Consulta a Jurisprudência Nacional da Justiça do Trabalho.</p>
-<p>Baixa as páginas para um diretório próprio no temporário do sistema (<code>tempfile.gettempdir()</code>), sem usar <code>download_path</code>, e o remove após devolver o resultado parseado. Se a coleta ou o parsing falhar, preserva as páginas recebidas nesse diretório e informa o caminho em uma nota da exceção. Recupere esse resultado parcial com <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse"><code>listar_decisoes_parse</code></a>. Para guardar também coletas completas, use <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a>.</p>
-<p>Com <code>retomada</code>, as páginas vão para essa pasta, no banco SQLite comum da retomada (<code>retomada.sqlite</code>), que não é removido, e repetir a chamada com a mesma pasta continua uma coleta interrompida (pela cota diária do backend, por exemplo) requisitando só as páginas que faltam. O DataFrame traz todas as páginas presentes na pasta.</p>
-<p>A ordem de relevância do backend (<code>mais_relevante</code>) varia entre chamadas da mesma busca (medido em 16/11/2026: três versões da mesma página em três minutos), e páginas requisitadas em momentos diferentes podem repetir ou omitir documentos. Por isso, sem <code>ordenacao</code>, a coleta de todas as páginas (<code>paginas=None</code>) e a coleta com <code>retomada</code> usam <code>menos_recente</code>, em que documento novo entra no fim e não desloca as páginas já lidas, e cuja página veio igual em chamadas seguidas (medido em 29/11/2026, inclusive com documentos juntados no mesmo dia). A exceção é a coleção <code>precedentes</code>, que não tem data de juntada e segue na relevância: nela, a página de <code>menos_recente</code> também variou entre chamadas (medido em 05/12/2026). Com <code>paginas</code> explícitas e sem <code>retomada</code>, vale a relevância. Nela, a coleta de mais de uma página emite <code>UserWarning</code>, e a coleta com <code>retomada</code> e <code>ordenacao="mais_relevante"</code> (ou em <code>precedentes</code>) também. <code>mais_recente</code> não foi medida; nela, cada documento novo desloca as páginas seguintes.</p>
-<p>Limites da retomada:</p>
-<ul>
-<li>Entre sessões o índice pode mudar. Com <code>paginas</code> explícito, <code>auto_chunk=False</code> ou em <code>precedentes</code>, a retomada pede de novo a menor página pedida, só para ler o total de agora; se ele mudou, as páginas já gravadas saem do resultado (os arquivos ficam), um <code>UserWarning</code> avisa, e as pedidas são baixadas de novo. Mudança que conserva o total (inclusive a contagem parada em 10000) não é detectada.</li>
-<li>Com <code>paginas=None</code> e <code>auto_chunk=True</code> (o default), a página 1 decide na primeira sessão: a busca que cabe nos 200 documentos vai para a pasta como com <code>auto_chunk=False</code>; se ainda estiver incompleta, a retomada relê a página 1 e, se agora passar de 200, recomeça dividida com <code>UserWarning</code>. Na busca dividida por data, a janela completa segue pelo total gravado, sem contá-lo de novo. A janela interrompida é contada de novo e, com outro total, baixada de novo, com <code>UserWarning</code>.</li>
-<li>A pasta completa não é reaberta para documentos novos e a retomada volta sem fazer requisições. Para os documentos juntados depois, faça outra coleta, em outra pasta, com <code>data_juntada_inicio</code>.</li>
-<li>A pasta guarda a busca inteira, inclusive <code>paginas</code> e <code>auto_chunk</code>: outra seleção é outra busca, e a pasta a recusa.</li>
-<li>Na busca dividida por data (<code>auto_chunk</code>), a primeira sessão fixa no banco da pasta o fim das janelas (<code>data_juntada_fim</code> ou a data de hoje), e a retomada em outro dia refaz as mesmas janelas, sem contar de novo as já visitadas: o que foi juntado depois desse fim fica de fora. O <code>UserWarning</code> da divisão sai só nessa primeira sessão. O documento repetido entre janelas sai antes de a página ir para a pasta.</li>
-</ul>
+<p>O backend entrega ao usuário não autenticado só os 200 primeiros documentos de uma busca (20 páginas de 10, ou 40 de 5) e para a contagem em 10000. Com <code>paginas=None</code> e mais de 200 documentos, <code>auto_chunk</code> divide a busca por data de juntada até cada janela caber nos 200; sem a divisão, <code>None</code> baixa os 200 primeiros e emite <code>UserWarning</code>. A coleta dividida de um termo amplo faz milhares de requisições, e o bloqueio de IP do backend dura horas: use <code>retomada</code>.</p>
+<p>As páginas vão para um diretório temporário, removido após o parse. Se a coleta ou o parse falhar, as páginas recebidas ficam lá e o caminho vem em uma nota da exceção; recupere-as com <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse"><code>listar_decisoes_parse</code></a>. Para guardar também coletas completas, use <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a>.</p>
+<p>A relevância do backend (<code>mais_relevante</code>) varia entre chamadas, e páginas pedidas em momentos diferentes podem repetir ou omitir documentos. Sem <code>ordenacao</code>, a coleta de todas as páginas e a com <code>retomada</code> usam <code>menos_recente</code>, em que documento novo entra no fim; a exceção é <code>precedentes</code>, que não tem data de juntada e segue na relevância. Com <code>paginas</code> explícitas e sem <code>retomada</code> vale a relevância. Pedir mais de uma página nela emite <code>UserWarning</code>, assim como <code>retomada</code> com <code>mais_relevante</code> (ou em <code>precedentes</code>).</p>
+<p>Com <code>retomada</code>, repetir a chamada com a mesma pasta continua uma coleta interrompida (pela cota diária, por exemplo), requisitando só as páginas que faltam; o DataFrame traz todas as da pasta. A pasta guarda a busca inteira, inclusive <code>paginas</code> e <code>auto_chunk</code>: outra busca é recusada, e a pasta completa não é reaberta para documentos novos (use outra pasta com <code>data_juntada_inicio</code>). Entre sessões o índice pode mudar: se o total mudou, as páginas gravadas saem do resultado e as pedidas são baixadas de novo, com <code>UserWarning</code>. Na busca dividida, a primeira sessão fixa o fim das janelas (<code>data_juntada_fim</code> ou a data de hoje), e o que for juntado depois fica de fora.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -277,13 +270,13 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> baixa todas. O backend só entrega ao usuário não autenticado os 200 primeiros documentos de uma busca (desde 05/12/2026; as 20 primeiras páginas de 10, ou as 40 de 5), e para a contagem (<code>quantidadeTotal</code>) em 10000. Quando a busca passa de 200, <code>None</code> a divide por data de juntada (ver <code>auto_chunk</code>). Sem a divisão, <code>None</code> baixa os 200 primeiros e emite <code>UserWarning</code>. Default <code>None</code>. Página selecionada além do 200º documento levanta <code>ValueError</code> antes de qualquer requisição.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas. Página além do 200º documento levanta <code>ValueError</code> antes de qualquer requisição.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td><a href="../filtros.html#InputListarDecisoesFalcao">Filtros</a> de <code>InputListarDecisoesFalcao</code>. A <code>retomada</code> reconhece a mesma busca pelo termo, coleção, filtros, <code>tamanho_pagina</code>, <code>paginas</code> e <code>auto_chunk</code>, sem importar a ordem dos valores de um filtro em lista; a pasta segue as <a href="../api-conventions.html#resumable-collection-retomada">regras da retomada</a>. Com <code>paginas=None</code> e mais de 200 documentos na contagem, <code>auto_chunk</code> divide a busca ao meio por data de juntada até cada janela ter no máximo 200, e baixa todas, da mais recente para a mais antiga; a busca sem data começa em 01/01/1900, o mesmo início que ela envia só com <code>data_juntada_fim</code>. Sem <code>ordenacao</code>, as janelas, como a busca, pedem <code>menos_recente</code>. A primeira divisão emite <code>UserWarning</code> com o número de requisições (o mínimo, quando a contagem parou em 10000) e o bloqueio de IP de horas do backend: a coleta dividida de um termo amplo faz milhares de requisições, e só a <code>retomada</code> continua depois do bloqueio sem pedir de novo o que chegou. O dia que sozinho passa de 200 vem até 200, com <code>UserWarning</code>, e o documento que reaparece em outra janela sai uma vez só. A coleta para com erro se uma janela trouxer documento juntado fora dela. A falha depois de outra página baixada, também no dia único acima de 200, levanta <code>ColetaParcialError</code> com o que veio em <code>.resultado</code> e o que falta na mensagem; com <code>retomada</code>, o <code>.resultado</code> traz o que está na pasta, e repetir a chamada continua a divisão sem requisitar as páginas já recebidas (ver os limites da retomada, acima). A divisão não age com <code>paginas</code> explícito nem na coleção <code>precedentes</code>, que não tem data de juntada.</td>
+<td><a href="../filtros.html#InputListarDecisoesFalcao">Filtros</a> de <code>InputListarDecisoesFalcao</code>. <code>None</code> omite o filtro.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -303,7 +296,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Uma linha por documento. Colunas canônicas garantidas: <code>processo</code> (o número CNJ; em <code>precedentes</code>, que não tem processo, a chave <code>{tribunal}-{tipo}-{numero}</code>, como <code>TST-SUM-392</code>, com o órgão na OJ do TST, <code>TST-OJ-SBDI2-130</code>; sem <code>tipo</code> ou <code>numero</code>, <code>{tribunal}-id{id}</code>, e no registro BANJUR sem <code>id</code>, <code>{tribunal}-idTema{idTema}</code>), <code>colecao</code>, <code>tribunal</code> (<code>TST</code>, <code>TRT1</code> a <code>TRT24</code>), <code>relator</code> (<code>relator</code> ou <code>nomeRelator</code> e, vazio no juiz singular, <code>nomeRedator</code>), <code>classe</code> (por extenso), <code>classe_sigla</code> (o valor que o filtro <code>classe</code> aceita) e, quando a coleção os expõe, <code>ementa</code> (texto sem HTML; <code>None</code> no documento sem ementa), <code>data_julgamento</code> e <code>data_juntada</code>. Os demais campos brutos da coleção (<code>textoAcordao</code>, <code>score</code>…) são preservados, exceto os <code>highlight*</code>, que trazem marcações do termo buscado e variantes anonimizadas; o JSON de <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a> os guarda.</td>
+<td>Uma linha por documento. Colunas garantidas: <code>processo</code>, <code>colecao</code>, <code>tribunal</code>, <code>relator</code>, <code>classe</code>, <code>classe_sigla</code> e, quando a coleção os expõe, <code>ementa</code> (texto sem HTML), <code>data_julgamento</code> e <code>data_juntada</code>. Os demais campos brutos são preservados, exceto os <code>highlight*</code> (ver <code>OutputListarDecisoesFalcao</code>). Em <code>precedentes</code>, <code>processo</code> é <code>{tribunal}-{tipo}-{numero}</code> (com o órgão, num OJ do TST), ou <code>{tribunal}-id{id}</code> na falta deles, ou o <code>idTema</code> no BANJUR.</td>
 </tr>
 </tbody>
 </table>
@@ -322,57 +315,57 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado (inclusive <code>diretorio</code>, que só <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a> aceita).</td>
+<td>Argumento desconhecido (<code>diretorio</code> só <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a> aceita).</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando <code>pesquisa</code> falta, um filtro tem valor inválido (<code>colecao</code>/<code>tamanho_pagina</code>/<code>ordenacao</code> fora do domínio), <code>data_juntada_fim</code> sozinho é anterior a 1900-01-01.</td>
+<td><code>pesquisa</code> ausente ou filtro fora do domínio.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando uma data é inválida, o intervalo está invertido ou uma página pedida passa do 200º documento. A subclasse <code>PastaRecusadaError</code> sai quando a pasta de <code>retomada</code> guarda outra busca, está corrompida, em uso por outra execução ou tem arquivos que não são de uma coleta.</td>
+<td>Data inválida, intervalo invertido ou página além do 200º documento. <code>PastaRecusadaError</code> (subclasse) quando a pasta de <code>retomada</code> guarda outra busca, está corrompida, em uso ou tem arquivos alheios.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Quando uma resposta não traz a lista <code>documentos</code>, a primeira não traz <code>quantidadeTotal</code>, ou uma página dentro do total vem sem documentos ou repete os de outra página da coleta. A página reprovada não fica gravada: a retomada a requisita de novo. Herda de <code>ValueError</code>. Com <code>retomada</code> e página gravada, vem como causa do <code>ColetaParcialError</code>.</td>
+<td>Resposta sem <code>documentos</code> ou <code>quantidadeTotal</code>, página vazia ou repetida. Herda de <code>ValueError</code>; a página reprovada não é gravada.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>BuscaRecusadaError</code></td>
-<td>Quando o backend recusa a busca e diz por quê (403 ou 400 com <code>userMessage</code>; é assim que ele recusa a página além do 200º documento, que a coleta não pede, se o limite baixar). A mensagem traz a do backend. No 400, sai a subclasse <code>BuscaRecusadaPeloBackendError</code>, que também é <code>requests.HTTPError</code>, com a resposta em <code>.response</code>. Subclasse de <code>PaginaInesperadaError</code>.</td>
+<td>O backend recusou a busca e disse por quê (403 ou 400 com <code>userMessage</code>). Subclasse de <code>PaginaInesperadaError</code>; no 400 sai <code>BuscaRecusadaPeloBackendError</code>, também <code>requests.HTTPError</code>.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>InvalidJSONResponseError</code></td>
-<td>Quando uma resposta 200 continua sem corpo JSON (página do CloudFront, manutenção) depois das tentativas do perfil <code>listagem</code>. Com <code>politica</code> que desliga <code>expect_json</code>, o mesmo corpo levanta <code>PaginaInesperadaError</code>, com a página e a URL.</td>
+<td>Resposta 200 sem corpo JSON depois das tentativas do perfil <code>listagem</code>.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>BotChallengeBlockedError</code></td>
-<td>Quando o WAF (CloudFront) bloqueia a requisição.</td>
+<td>O WAF (CloudFront) bloqueou a requisição.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma requisição falha depois de outra página baixada, com a busca dividida por data ou não; <code>.resultado</code> traz o que foi baixado, e a causa pode ser <code>RespostaInesperadaDaDivisaoError</code> (documento de fora da janela). Com <code>retomada</code>, quando a coleta para (por qualquer dos erros daqui) com alguma página gravada, desta sessão ou de outra: <code>.resultado</code> traz o que está na pasta, e o erro original fica na cadeia de <code>__cause__</code> (<code>causa_original(erro)</code> chega a ele).</td>
+<td>A requisição falhou depois de outra página baixada; <code>.resultado</code> traz o que veio (com <code>retomada</code>, o que está na pasta) e <code>causa_original(erro)</code> chega ao erro de origem.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>RespostaInesperadaDaDivisaoError</code></td>
-<td>Documento de fora da janela na primeira janela da divisão, antes de qualquer outra baixada: levanta sem o <code>ColetaParcialError</code>.</td>
+<td>Documento fora da janela na primeira janela da divisão, antes de qualquer outra página.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>requests</code>.<code>HTTPError</code></td>
-<td>Quando o backend bloqueia o IP por excesso de requisições (429 com espera de horas) ou recusa a busca com HTTP 400 (<code>BuscaRecusadaPeloBackendError</code>, acima). O 400 passageiro <code>Request execution cancelled</code>, que o backend devolve ao acaso a qualquer busca, é repetido até 20 vezes por página, com espera crescente de 1 a 5 s (ou <code>sleep_time</code>, se maior) entre os pedidos; persistindo, levanta <code>FalhaPassageiraDoBackendError</code>, subclasse de <code>requests.HTTPError</code>.</td>
+<td>IP bloqueado por excesso de requisições (429 com espera de horas) ou recusa HTTP 400. O 400 passageiro <code>Request execution cancelled</code> é repetido até 20 vezes por página; persistindo, sai <code>FalhaPassageiraDoBackendError</code>.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>BaseException</code></td>
-<td>Falhas de coleta, parsing ou interrupção manual são propagadas com nota sobre as páginas preservadas, se houver, ou sobre a pasta de <code>retomada</code>.</td>
+<td>Falha de coleta, parse ou interrupção manual, com nota sobre as páginas preservadas ou a pasta de <code>retomada</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -395,9 +388,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    diretorio<span class="op">=</span><span class="va">None</span>,</span>
 <span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Baixa as páginas cruas (JSON) da busca para um diretório.</p>
-<p>Aceita os mesmos parâmetros de <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a>; veja lá a lista completa. Cada chamada cria um subdiretório próprio <code>falcao_{colecao}_&lt;sufixo aleatorio&gt;</code>, então buscas diferentes no mesmo <code>diretorio</code> nunca se misturam. Cada página vira um arquivo <code>{colecao}_{pagina:04d}.json</code>; na busca dividida por data (<code>auto_chunk</code>), as páginas de todas as janelas são numeradas em sequência, com mais dígitos se passarem de 9999.</p>
-<p>Com <code>retomada</code>, nada vai para <code>diretorio</code>: as páginas vão para essa pasta, no banco SQLite comum da retomada (<code>retomada.sqlite</code>), sem o JSON bruto, e repetir a chamada com a mesma pasta continua a coleta interrompida sem requisitar as páginas já gravadas.</p>
+<p>Baixa as páginas cruas (JSON) da busca de <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a> para um diretório.</p>
+<p>Cada chamada cria o subdiretório <code>falcao_{colecao}_&lt;sufixo aleatório&gt;</code>, com um arquivo <code>{colecao}_{pagina:04d}.json</code> por página, então buscas no mesmo <code>diretorio</code> não se misturam. Com <code>retomada</code>, as páginas vão só para o banco SQLite dessa pasta, sem o JSON bruto.</p>
 <section id="parameters-1" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-1">Parameters</h4>
 <table class="caption-top table">
@@ -413,25 +405,25 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo de busca. Obrigatório.</td>
+<td>Termo de busca; obrigatório.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Páginas 1-based; <code>None</code> = todas. Default <code>None</code>.</td>
+<td>Páginas 1-based; <code>None</code> baixa todas.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>diretorio</td>
 <td><code>str</code> | <code>Path</code> | None</td>
-<td>Sobrescreve <code>download_path</code> para esta chamada. Default <code>None</code> (usa o <code>download_path</code> do scraper, que sem configuração é um diretório temporário criado no primeiro uso). Cria a pasta e seus pais quando não existem. Não combina com <code>retomada</code>.</td>
+<td>Pasta desta chamada, no lugar de <code>download_path</code>; criada se não existir. Não combina com <code>retomada</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td>Filtros e opções aceitos por <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a> (inclusive <code>retomada</code>); veja lá.</td>
+<td>Filtros e opções de <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a>, inclusive <code>retomada</code>.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -451,7 +443,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>str</code></td>
-<td>Caminho do subdiretório com os arquivos JSON baixados; com <code>retomada</code>, a própria pasta, que <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse"><code>listar_decisoes_parse</code></a> lê.</td>
+<td>Caminho do subdiretório criado ou, com <code>retomada</code>, da própria pasta.</td>
 </tr>
 </tbody>
 </table>
@@ -474,21 +466,14 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </tr>
 </tbody>
 </table>
-</section>
-<section id="avisos" class="level4 doc-section doc-section-avisos">
-<h4 class="doc-section doc-section-avisos anchored" data-anchor-id="avisos">Avisos</h4>
-<p><code>UserWarning</code>: na ordem de relevância (<code>mais_relevante</code>), que varia entre chamadas, ao coletar mais de uma página ou com <code>retomada</code>; veja <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a>.</p>
-</section>
-<section id="see-also" class="level4 doc-section doc-section-see-also">
-<h4 class="doc-section doc-section-see-also anchored" data-anchor-id="see-also">See Also</h4>
-<p><a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a> – lista completa de filtros aceitos.</p>
+<p>Os avisos (<code>UserWarning</code>) e os demais erros são os de <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a>.</p>
 </section>
 </section>
 <section id="juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse" class="level3">
 <h3 class="anchored" data-anchor-id="juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse">listar_decisoes_parse</h3>
 <div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>aggregators.falcao.client.FalcaoScraper.listar_decisoes_parse(diretorio)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
-<p>Le as páginas baixadas por <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a>.</p>
-<p>Com a pasta de <code>retomada</code> no formato comum, junta as tabelas gravadas nela, na ordem da coleta. Senão, percorre <code>diretorio</code> recursivamente, então aceita tanto o caminho devolvido por <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a> quanto a pasta-mae que junta várias buscas em JSON (a pasta de <code>retomada</code> dentro dela não entra). A coleção de cada arquivo é inferida do prefixo do nome (<code>{colecao}_{pagina}.json</code>).</p>
+<p>Lê as páginas baixadas por <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes_download"><code>listar_decisoes_download</code></a>.</p>
+<p>Aceita a pasta de <code>retomada</code> ou uma pasta de JSON, lida recursivamente: o caminho devolvido pelo download ou uma pasta-mãe com várias buscas (sem a pasta de <code>retomada</code> dentro dela).</p>
 <section id="parameters-2" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters-2">Parameters</h4>
 <table class="caption-top table">
@@ -524,7 +509,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>Resultados concatenados (veja <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a> para as colunas canônicas).</td>
+<td>As linhas de todas as páginas, com as colunas de <a href="../reference/aggregators.falcao.client.FalcaoScraper.html#juscraper.aggregators.falcao.client.FalcaoScraper.listar_decisoes"><code>listar_decisoes</code></a>.</td>
 </tr>
 </tbody>
 </table>

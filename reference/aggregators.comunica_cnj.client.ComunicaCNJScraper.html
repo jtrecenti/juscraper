@@ -234,6 +234,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    <span class="op">**</span>kwargs,</span>
 <span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>)</span></code><button title="Copiar para a área de transferência" class="code-copy-button"><i class="bi"></i></button></pre></div>
 <p>Lista comunicações processuais publicadas pelos tribunais via PJe.</p>
+<p>A API para a contagem em 10000. Com <code>paginas=None</code> e <code>auto_chunk=True</code> (o padrão), a busca que chega lá é dividida ao meio por data de disponibilização até cada janela ficar abaixo do teto, da mais recente para a mais antiga; sem data inicial, começa em 01/01/2000. A primeira divisão emite <code>UserWarning</code> com o mínimo de requisições, e a comunicação repetida entre janelas sai uma vez só. Com <code>auto_chunk=False</code> ou <code>paginas</code> explícitas, a coleta vai até a página dos 10000, com <code>UserWarning</code>.</p>
+<p>Com <code>retomada</code>, cada página vai para a pasta, e repetir a chamada com os mesmos parâmetros e a mesma pasta baixa só as que faltam.</p>
 <section id="parameters" class="level4 doc-section doc-section-parameters">
 <h4 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h4>
 <table class="caption-top table">
@@ -249,19 +251,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td>pesquisa</td>
 <td><code>str</code> | None</td>
-<td>Termo livre buscado no texto da comunicação (parâmetro <code>texto</code> da API). Opcional quando <code>numero_processo</code> é passado.</td>
+<td>Termo livre buscado no texto da comunicação; dispensável com <code>numero_processo</code>.</td>
 <td><code>None</code></td>
 </tr>
 <tr class="even">
 <td>paginas</td>
 <td><code>int</code> | <code>np</code>.<code>integer</code> | <code>list</code> | <code>range</code> | None</td>
-<td>Intervalo 1-based. Aceita <code>int</code> (<code>3</code> -&gt; <code>range(1, 4)</code>), <code>list</code>, <code>range</code> ou <code>None</code> (default = todas as páginas). A API para a contagem (<code>count</code>) em 10000: quando ela chega lá, <code>None</code> divide a busca por data de disponibilização (ver <code>auto_chunk</code>). Com <code>auto_chunk=False</code>, <code>None</code> baixa só as páginas desses 10000 resultados e emite <code>UserWarning</code>, assim como a seleção que passa da última delas. A página pedida além dessa última não é requisitada e vai para o log; se nenhuma pedida fica dentro dela, a página 1 é requisitada só para ler a contagem.</td>
+<td>Páginas 1-based: <code>int</code> (<code>3</code> são as três primeiras), <code>list</code>, <code>range</code> ou <code>None</code> (todas).</td>
 <td><code>None</code></td>
 </tr>
 <tr class="odd">
 <td>**kwargs</td>
 <td><code>Any</code></td>
-<td><a href="../filtros.html#InputListarComunicacoesComunicaCNJ">Filtros</a> de <code>InputListarComunicacoesComunicaCNJ</code>. Cada limite de <code>data_disponibilizacao_*</code> vai sozinho à API quando só ele é informado, salvo nas janelas da divisão por data. Com <code>paginas=None</code> e a contagem no teto de 10000, <code>auto_chunk</code> divide a busca ao meio por data de disponibilização até cada janela ficar abaixo do teto, e baixa todas, da mais recente para a mais antiga; a busca sem data começa em 01/01/2000. Como a contagem não diz o total real, a primeira divisão emite <code>UserWarning</code> com o mínimo de requisições, e a coleta de um termo amplo pode ser muito longa. O dia que sozinho fica no teto vem até 10000, com <code>UserWarning</code>. A comunicação que reaparece em outra janela sai uma vez só. Se uma requisição falha depois de outra página lida, levanta <code>ColetaParcialError</code> com o que foi baixado em <code>.resultado</code>, com a busca dividida ou não; a mensagem diz o intervalo de datas que falta ou, sem divisão, as páginas para <code>paginas=</code>. A divisão não age com <code>paginas</code> explícito.</td>
+<td><a href="../filtros.html#InputListarComunicacoesComunicaCNJ">Filtros</a> de <code>InputListarComunicacoesComunicaCNJ</code>. <code>None</code> omite o filtro.</td>
 <td><code>{}</code></td>
 </tr>
 </tbody>
@@ -281,7 +283,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>DataFrame com uma linha por comunicação, com as chaves do JSON <code>items</code> da API como vieram: <code>numero_processo</code> (só os dígitos, sempre presente; com máscara em <code>numeroprocessocommascara</code>), <code>siglaTribunal</code>, <code>nomeOrgao</code>, <code>data_disponibilizacao</code>, <code>texto</code>, <code>link</code> etc.</td>
+<td>Uma linha por comunicação, com as chaves do JSON <code>items</code> da API (<code>numero_processo</code>, <code>siglaTribunal</code>, <code>texto</code>, <code>link</code>…).</td>
 </tr>
 </tbody>
 </table>
@@ -300,27 +302,27 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>TypeError</code></td>
-<td>Quando um kwarg desconhecido é passado.</td>
+<td>Filtro desconhecido.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>ValidationError</code></td>
-<td>Quando um filtro tem formato inválido, ou quando nem <code>pesquisa</code> nem <code>numero_processo</code> são informados.</td>
+<td>Filtro inválido, ou busca sem <code>pesquisa</code> e sem <code>numero_processo</code>.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ValueError</code></td>
-<td>Quando o intervalo de datas é inválido (fim antes de início, formato divergente do backend).</td>
+<td>Data ilegível ou início depois do fim.</td>
 </tr>
 <tr class="even">
 <td></td>
 <td><code>PaginaInesperadaError</code></td>
-<td>Quando uma resposta não traz a lista <code>items</code> (resposta de erro da API, corpo que não é JSON), a primeira não traz a contagem <code>count</code>, uma página dentro do total vem sem comunicações ou repete os <code>id</code> de outra. Herda de <code>ValueError</code>; depois de outra página lida, vem no <code>ColetaParcialError</code>.</td>
+<td>Resposta sem a lista <code>items</code> ou sem a contagem, ou página dentro do total vazia ou repetida. Herda de <code>ValueError</code>.</td>
 </tr>
 <tr class="odd">
 <td></td>
 <td><code>ColetaParcialError</code></td>
-<td>Quando uma requisição falha depois de outra página lida, com a busca dividida por data ou não; <code>.resultado</code> traz o que foi baixado.</td>
+<td>Falha depois de outra página lida; <code>.resultado</code> traz o que veio, e a mensagem, o que falta.</td>
 </tr>
 </tbody>
 </table>
