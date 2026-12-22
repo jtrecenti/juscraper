@@ -30,6 +30,7 @@ from juscraper.utils.params import (
     raise_on_extra_kwargs,
 )
 
+from ...utils.pagination.retomada import OpcoesDaPasta
 from . import modais
 from .download import avisar_expressao_exata, cjsg_download_manager, conferir_bloqueio
 from .inteiro_teor import endereco_e_nome, pdf_da_resposta
@@ -394,8 +395,10 @@ class STMScraper(HTTPScraper):
             inp,
             tribunal="STM",
             metodo="baixar_modais",
-            unidade="item",
-            identidade={"acordaos": impressao_dos_itens([a.id_documento, a.modais] for a in inp.acordaos)},
+            opcoes=OpcoesDaPasta(
+                unidade="item",
+                identidade={"acordaos": impressao_dos_itens([a.id_documento, a.modais] for a in inp.acordaos)},
+            ),
             baixar=lambda pasta: modais.baixar_modais(
                 pedidos, request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=pasta
             ),
@@ -563,7 +566,7 @@ class STMScraper(HTTPScraper):
             inp,
             tribunal="STM",
             metodo="movimentacoes",
-            unidade="item",
+            opcoes=OpcoesDaPasta(unidade="item"),
             baixar=lambda retomada: movimentacoes_download_manager(
                 inp.id_processo,
                 request_fn=self._request_with_retry,
@@ -717,7 +720,7 @@ class STMScraper(HTTPScraper):
             inp,
             tribunal="STM",
             metodo="pautas",
-            unidade="item",
+            opcoes=OpcoesDaPasta(unidade="item"),
             baixar=lambda retomada: pautas_download_manager(
                 inp.id_sessao,
                 request_fn=self._request_with_retry,
