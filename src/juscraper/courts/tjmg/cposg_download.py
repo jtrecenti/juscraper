@@ -162,8 +162,9 @@ class _Lote:
         fim. A falha de captcha soma na contagem; qualquer outro resultado a
         zera, inclusive a falha de transporte da imagem do captcha ou da
         validacao DWR, que sai como a
-        falha de transporte que e (``docs/_dev/tjmg.md`` > **Consulta cposg do
-        TJMG**). A requisicao sai a ``sleep_time`` ou mais do fim da anterior
+        falha de transporte que e (o disjuntor e para o captcha que o portal
+        recusa; o portal fora do ar ja cobra as tentativas do perfil
+        ``"cposg"`` em cada pagina). A requisicao sai a ``sleep_time`` ou mais do fim da anterior
         do lote (:attr:`intervalo`).
         """
         if self.falhas_de_captcha_seguidas >= MAX_FALHAS_DE_CAPTCHA_SEGUIDAS:

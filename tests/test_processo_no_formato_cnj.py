@@ -13,8 +13,8 @@ converter (o anterior ao CNJ, sem o CNJ no registro) sai como veio e fica em
 :data:`EXCECOES`, pela forma (expressão regular) e com o motivo. Forma nova fora
 do CNJ reprova: converta no parser, se a fonte traz o CNJ, ou registre a forma
 aqui. A exceção cuja forma sumiu dos samples também reprova
-(``test_excecoes_ainda_casam_com_os_samples``). As regras e os limites estão em
-``docs/_dev/schemas.md`` > **Número do processo na saída**.
+(``test_excecoes_ainda_casam_com_os_samples``). O gate lê só os samples: ao vivo, um tribunal pode
+entregar decisões antigas com o número anterior ao CNJ que os samples não têm.
 """
 from __future__ import annotations
 
@@ -54,13 +54,12 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
         ),
     ),
     ("tjes", "cjsg"): (
-        Excecao(r"\d{14}", "turma_recursal_legado: número antigo dos Juizados, sem CNJ (docs/_dev/tjes.md)"),
+        Excecao(r"\d{14}", "turma_recursal_legado: número antigo dos Juizados, sem CNJ"),
         # O valor exato, e não "15 a 19 dígitos", para não esconder uma regressão de
         # ``_cnj_sem_zeros_a_esquerda``, que deixaria todos os CNJ da Turma Recursal só com dígitos.
         Excecao(
             r"9598820148080545",
-            "turma_recursal_legado: CNJ sem os zeros à esquerda com o dígito verificador errado na fonte "
-            "(docs/_dev/tjes.md)",
+            "turma_recursal_legado: CNJ sem os zeros à esquerda com o dígito verificador errado na fonte",
         ),
     ),
     ("tjmt", "cjsg"): (

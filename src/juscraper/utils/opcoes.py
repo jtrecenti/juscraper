@@ -2,8 +2,7 @@
 
 Todo filtro que recebe o nome de uma opção (o relator, a classe, o órgão, o
 valor de um catálogo) e manda ao portal o valor dela (o código, o bean, o
-nome como o portal o escreve) passa por :class:`Opcoes`. A regra está em
-``docs/_dev/schemas.md`` > **Filtros pelo nome da opção**, e
+nome como o portal o escreve) passa por :class:`Opcoes`.
 ``tests/test_filtros_pelo_nome_gates.py`` reprova resolvedor fora daqui.
 """
 from __future__ import annotations
@@ -235,8 +234,7 @@ class CatalogosLidos:
     seguintes da mesma instância, sem outro pedido. Ela fica guardada enquanto a
     instância existir, sem validade e sem jeito de limpar: para a lista nova,
     crie outro raspador, como diz a ``dica`` da lista guardada. A leitura que
-    falha não fica guardada; a busca seguinte a repete. Quais listas a usam:
-    ``docs/_dev/schemas.md`` > **Filtros pelo nome da opção**.
+    falha não fica guardada; a busca seguinte a repete.
     """
 
     def __init__(self) -> None:

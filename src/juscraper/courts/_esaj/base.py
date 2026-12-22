@@ -109,6 +109,26 @@ class EsajSearchScraper(ListasDosPopupsMixin, HTTPScraper):
 
     A sessão vem de :class:`HTTPScraper`, que chama :meth:`_configure_session`
     (o TJCE o sobrepõe para o TLS).
+
+    Um tribunal eSAJ novo herda desta classe e declara ``BASE_URL`` e ``TRIBUNAL_NAME``
+    (o caso típico); a particularidade entra por hook ou atributo, nunca por
+    ``if tribunal == "X"`` no código compartilhado, e sem encaixe vira raspador próprio:
+
+    - ``_configure_session(session)``: adapters HTTP próprios. O adaptador de TLS herda de
+      :class:`~juscraper.core.tls.ContextoTLSAdapter` e define só ``contexto_ssl``, que a base
+      aplica na conexão direta e na via proxy (``tests/tjce/test_tls_granular.py``).
+    - ``headers_por_perfil``: os headers dos pedidos, por perfil (``HEADERS_DO_ESAJ`` na
+      família; o TJSP os troca pelos de Chrome).
+    - ``INPUT_CJSG`` e ``INPUT_CJPG``: o schema do tribunal, onde fica a regra de entrada dele
+      (TJSP: no máximo 120 caracteres em ``pesquisa``); o auto-chunk o monta antes de dividir
+      a busca, e a recusa chega a quem usa, em vez de virar falha de janela.
+    - ``_build_cjsg_body(inp)``: o corpo do formulário, quando diverge de ``build_cjsg_form_body``.
+    - ``_cjsg_download``, ``_cjsg_baixar``, ``_cjsg_parse``, ``_cjsg_count_only`` e os do
+      ``cjpg``: os ganchos privados que ``_busca_cjsg`` e ``_busca_cjpg`` juntam numa
+      ``BuscaDoEsaj``; o template ``_run_search`` chama só eles, nunca os métodos públicos, e
+      por isso o raspador pode sobrescrever o método público (o TJSP despacha por ``fonte``).
+    - :class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`: o mixin do ``cpopg`` dos
+      tribunais cuja busca do 1º grau abre sem captcha.
     """
 
     BASE_URL: str = ""

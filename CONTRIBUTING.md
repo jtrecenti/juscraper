@@ -65,7 +65,7 @@ Valem para qualquer mudança. Os gates do CI pegam parte delas; as outras ficam 
 
 1. **Testes.** O pull request inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado; formato que aparece em mais de um tribunal da família precisa de sample de cada um: procurar antes nos samples existentes e gravar o que faltar pelo script de `tests/fixtures/capture/<sigla>.py`, que grava pelo `dump` (pseudonimiza os nomes de pessoas físicas; ver [Testes e CI](#testes-e-ci)).
 2. **Integração.** Teste que acessa rede leva o marker `integration`. Todo endpoint público tem teste `integration` ou está em `SEM_INTEGRACAO` (`tests/test_integracao_por_endpoint.py`), com o motivo; todo filtro de seleção de endpoint de busca é passado por um teste `integration` ou está em `FILTROS_SEM_INTEGRACAO`, no mesmo arquivo, com o motivo. Ao mexer num tribunal, rodar a integração dele localmente antes do PR ([Testes e CI](#testes-e-ci)).
-3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos; se a issue de contratos deixar o wiring em aberto, abrir follow-up ([docs/_dev/schemas.md](docs/_dev/schemas.md) > **Registro, paridade e wiring**).
+3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos; se a issue de contratos deixar o wiring em aberto, abrir follow-up.
 4. **Regra de generalização.** Mover para `_<familia>/` ou criar mixin/base só com 2+ ocorrências concretas: duplicar com 1 caso é mais barato que abstrair errado. Nas famílias, acomodar diferenças por hooks/atributos ou manter scraper próprio; nunca `if tribunal == "X"` no código compartilhado.
 5. **Lint e tipos.** `# noqa` em `src/` só para exceção deliberada, com código completo e justificativa, e só se consta de `scripts/noqa_aceitos.toml` (o `lint-policy` confere); dívida de lint se corrige no código, não em `# noqa` nem em `ruff.toml`. O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run mypy --all-files`); `uv run mypy src` usa outro ambiente e não é gate.
 6. **Documentação.** Se o pull request acrescenta funcionalidade, a documentação acompanha. Comportamento de portal ou API que entrega dado incompleto sem erro, descoberto, medido ou contornado no PR, entra em `docs/condutas-dos-sistemas.qmd` (ver [Condutas dos sistemas](#condutas-dos-sistemas)).
@@ -81,15 +81,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 
 | Área | Documento |
 | --- | --- |
-| Raspador novo: checklist do PR, script de captura, contratos, tabela de cobertura, página e notebook | [docs/_dev/novo-raspador.md](docs/_dev/novo-raspador.md) |
-| Família eSAJ: tribunal eSAJ novo, hooks, busca `cjsg` e `cjpg` (páginas, passadas e janelas), filtros de seleção múltipla do formulário (comarca, relator, juiz prolator) e download do `cpopg` e do `cposg` (áreas fechadas) | [docs/_dev/esaj.md](docs/_dev/esaj.md) |
 | Parâmetros, aliases, datas e paginação, como quem usa a biblioteca os vê | `docs/api-conventions.qmd` e [Política de deprecação](#política-de-deprecação) |
-| Schemas pydantic: modelos, registro, paridade, wiring, tipos comuns (`InteiroSemBool`, `NoneUsaOPadrao`), colunas entregues, validação de entrada | [docs/_dev/schemas.md](docs/_dev/schemas.md) |
-| Item vazio e texto em branco nos filtros que aceitam lista (`IdFiltro`, `SemItemVazio`) (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Item vazio e texto em branco nos filtros de lista** |
-| Filtro pelo nome da opção do formulário ou de um catálogo (`Opcoes`), filtro de nomes que aceita um nome ou uma lista (`NomeOuLista`), portal com um intervalo de datas só (`UmaDataSoMixin`) (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Filtros pelo nome da opção** |
-| Números de processo nas consultas (`id_cnj` dos `cpopg`/`cposg`, `numero_processo` do DataJud): número vazio ou inválido, tipo comum `IdCnjDoLote` (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Números de processo nas consultas** |
-| Número do processo na saída dos `cjsg` e `cjpg`: formato CNJ, número anterior ao CNJ, exceções do gate `tests/test_processo_no_formato_cnj.py` (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Número do processo na saída** |
-| Docstrings com filtros em `**kwargs` e a página de filtros gerada dos schemas (`docs/_filtros.py`) | [docs/_dev/docstrings.md](docs/_dev/docstrings.md) |
 | HTTP, retry e perfis, corpo JSON, matriz de falhas, falha por linha, coleta parcial, download de PDF, célula da tabela de entrada | [docs/_dev/falhas.md](docs/_dev/falhas.md) |
 | Pausa de `sleep_time` entre pedidos (`IntervaloEntrePedidos`) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Pausa entre pedidos** |
 | Laço de itens: item recusado sem consulta (`valido=` de `consultar_em_lote` e `coletar_linhas_por_item`, o item no `falha` do laço, célula vazia `(vazio)` no aviso) (área fechada) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Item recusado sem consulta** |
@@ -99,14 +91,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Busca que o portal recusa (sem termo ou campo), página de bloqueio, sessão validada por captcha ou token | [docs/_dev/recusa-e-sessao.md](docs/_dev/recusa-e-sessao.md) |
 | Extra opcional (import tardio, mensagem de instalação, extra ausente nos testes); thread worker, Playwright síncrono, Ctrl-C na espera pelo navegador (`rodar_em_thread_interrompivel`, `ctrl_c_na_espera`) | [docs/_dev/extras-e-navegador.md](docs/_dev/extras-e-navegador.md) |
 | TLS de navegador (`core/tls_navegador.py`, `TLSNavegadorAdapter`) | [docs/_dev/tls-navegador.md](docs/_dev/tls-navegador.md) |
-| Leitura de HTML (`lxml.html`, `juscraper.core.html`, armadilhas de `.tail`/`is not None`, versão da libxml2) | [docs/_dev/leitura-de-html.md](docs/_dev/leitura-de-html.md) |
-| `cjsg` do TJPA: catálogo dos filtros, data ausente gravada como 01/01/1970 (entrada, saída e subdivisão do dia acima do teto), valores com acento | [docs/_dev/tjpa.md](docs/_dev/tjpa.md) |
-| `cjsg` do TJPE (área fechada) | [docs/_dev/tjpe.md](docs/_dev/tjpe.md) |
-| `cposg` do TJMG (área fechada) | [docs/_dev/tjmg.md](docs/_dev/tjmg.md) |
-| `cjsg` e `cjpg` do TJES: cores e campos de cada um, filtros de nome na `q`, termo entre parênteses, busca exata, colunas de nome aparadas (área fechada) | [docs/_dev/tjes.md](docs/_dev/tjes.md) |
-| STM (qualquer método de `courts/stm/`) | [docs/_dev/stm.md](docs/_dev/stm.md) |
 | Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas) |
-| Status dos raspadores (`status.toml`, tabelas do README e do site) | [docs/_dev/status-dos-raspadores.md](docs/_dev/status-dos-raspadores.md) |
 | Seção Contribuidores do README, `.mailmap`, `contribuidores.toml`, crédito no CHANGELOG | [Contribuidores](#contribuidores) e [Changelog](#changelog) |
 
 ## Testes e CI

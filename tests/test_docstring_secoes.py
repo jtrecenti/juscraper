@@ -8,8 +8,8 @@ exceções, e nada avisa no build. O texto dentro da seção continua em
 português; só o nome da seção fica em inglês.
 
 ``Avisos:`` e ``Aliases deprecados:`` ficam fora da lista de propósito: são
-texto livre por convenção de ``docs/_dev/docstrings.md``, porque o quartodoc não renderiza a
-seção ``Warns`` e não há seção Google para aliases.
+texto livre, porque o quartodoc não renderiza a seção ``Warns`` (o ``quartodoc build`` falha) e não há
+seção Google para aliases.
 """
 
 import ast
