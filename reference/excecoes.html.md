@@ -178,7 +178,7 @@ Envolve o import tardio de um extra opcional: falta do pacote vira `erro`, e o r
   * [**ExtraAusenteError**](#juscraper.core.exceptions.ExtraAusenteError) – `erro`, quando o pacote falta.
   * [**ImportError**](https://docs.python.org/3/builtins/exceptions.html#ImportError) – O original, quando o pacote está instalado e não carrega.
 * **Tipo de retorno:**
-  Iterator[None]
+  Generator[None, None, None]
 
 ### *exception* juscraper.core.exceptions.TxtcaptchaAusenteError
 
