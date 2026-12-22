@@ -184,12 +184,28 @@ def _chave_da_decisao(decisao: dict) -> tuple:
     moral" de 01/01 a 20/02/2024: 444 das 11.361 linhas repetem o ``hash`` de
     outra, com outro órgão julgador, outra data de publicação ou outro
     processo, e 3 vêm sem ``hash``.
+
+    A decisão sem ``hash`` leva, no fim da chave, o relator, a classe, o tipo, a
+    ementa e o conteúdo: sem eles, duas decisões distintas do mesmo processo, dia
+    e órgão teriam a mesma chave, e o repasse e o corte entre janelas descartariam
+    a segunda como repetida. A chave da decisão com ``hash`` não muda, nem a
+    tabela: os campos a mais só distinguem a chave.
     """
-    return (
+    chave = (
         decisao.get("hash"),
         decisao.get("numeroProcesso"),
         decisao.get("dataPublicacao"),
         (decisao.get("orgaoJulgador") or {}).get("id"),
+    )
+    if chave[0]:
+        return chave
+    return (
+        *chave,
+        (decisao.get("relator") or {}).get("id"),
+        (decisao.get("classe") or {}).get("id"),
+        decisao.get("tipoDecisao"),
+        decisao.get("ementa"),
+        decisao.get("conteudo"),
     )
 
 
