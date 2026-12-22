@@ -6,8 +6,9 @@ mutados e os testes pelos da área pedida e repassa o resto da linha de comando
 ao mutmut. A mutação não roda no CI: é rotina manual, por área (``AREAS``), quando uma área ganha muitos testes
 novos ou antes de uma refatoração; para uma área nova, acrescente uma entrada em ``AREAS``.
 
-Uso, da raiz, em segundo plano e com o log em arquivo (``--max-children 2`` em máquina compartilhada; uma área por
-vez, ``ps -Ao command | grep mutacao.py`)::
+Uso, da raiz, em segundo plano e com o log em arquivo (``--max-children 2`` em máquina compartilhada, uma área por
+vez, ``ps -Ao command | grep mutacao.py``; numa VM só da rodada, o número de vCPUs, com ``uv sync --extra dev``
+antes)::
 
     uv run --with mutmut==3.9.0 python -u scripts/mutacao.py utils-core run --max-children 2 > mutacao.log 2>&1
     uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core results --all true
