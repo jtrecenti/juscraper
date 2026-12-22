@@ -99,7 +99,7 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Extra opcional (import tardio, mensagem de instalação, extra ausente nos testes); thread worker, Playwright síncrono, Ctrl-C na espera pelo navegador (`rodar_em_thread_interrompivel`, `ctrl_c_na_espera`) | [docs/_dev/extras-e-navegador.md](docs/_dev/extras-e-navegador.md) |
 | TLS de navegador (`core/tls_navegador.py`, `TLSNavegadorAdapter`) | [docs/_dev/tls-navegador.md](docs/_dev/tls-navegador.md) |
 | Laço de páginas, `paginas` explícito, teto da contagem | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) |
-| Retomada (`retomada=`) | [docs/_dev/retomada.md](docs/_dev/retomada.md) |
+| Retomada (`retomada=`): pasta completa sem requisição (trava `tests/test_retomada_pasta_completa.py`) e escopo congelado (sem motor de divisão novo nem semântica de retomada por família) | [docs/_dev/retomada.md](docs/_dev/retomada.md) |
 | Janela que vira listas: índice do portal (TJMG) e dia acima do teto subdividido (TJPA), gancho `listas_da_janela`, partição por faceta (`utils/facetas.py`, também no eproc do TJSP) (área fechada) | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) > **Subdivisão do dia em listas** |
 | Intervalo de data enviado ao backend (hora no limite, `range`, fuso, data mínima do portal e `PISO_DA_DATA`) | [docs/_dev/datas.md](docs/_dev/datas.md) > **Intervalo de datas enviado ao backend** |
 | Data que o backend grava no lugar da que falta (01/01/1970, 30/12/1899, 01/01/1900, 01/01/0001) na saída do parse, `esvaziar_data_ausente` | [docs/_dev/datas.md](docs/_dev/datas.md) > **Data ausente na saída** |
