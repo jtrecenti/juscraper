@@ -1,10 +1,9 @@
 """Helpers compartilhados pelos contratos cjsg do TJMG.
 
-Funções aqui são reusadas entre ``test_cjsg_contract.py`` e
-``test_cjsg_filters_contract.py``. As três respostas pré-busca
-(formulário, captcha, DWR) são idênticas em todo cenário; só o GET de
-``pesquisaPalavrasEspelhoAcordao.do`` muda entre testes — e por isso
-fica local. ``FALHAS_DE_REDE`` serve também ao ``test_cposg_contract.py``.
+As três respostas pré-busca (formulário, captcha, DWR) são idênticas em todo
+cenário (``add_sessao``); o GET de ``pesquisaPalavrasEspelhoAcordao.do`` muda
+entre testes e vem de ``add_busca``. ``FALHAS_DE_REDE`` e ``add_captcha``/``add_dwr``
+servem também ao ``cposg``.
 """
 from __future__ import annotations
 
@@ -12,7 +11,8 @@ import pytest
 import requests
 import responses
 
-from tests._helpers import load_sample_bytes
+from juscraper.courts.tjmg.client import TJMGScraper
+from tests._helpers import load_sample_bytes, query_param_subset_matcher
 
 BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
@@ -64,3 +64,36 @@ def add_dwr(base: str = BASE, pasta: str = "cjsg", body: bytes | None = None) ->
         status=200,
         content_type="text/plain",
     )
+
+
+def add_sessao() -> None:
+    """Formulário, captcha e DWR, iguais em toda busca."""
+    add_form()
+    add_captcha()
+    add_dwr()
+
+
+def add_busca(sample: str, consulta: dict[str, str] | None = None) -> None:
+    """GET da busca com ``cjsg/<sample>`` em bytes latin-1, só para a query string que contém ``consulta``.
+
+    O raspador põe ``resp.encoding = "iso-8859-1"`` antes de ler ``resp.text``.
+    """
+    responses.add(
+        responses.GET,
+        SEARCH_URL,
+        body=load_sample_bytes("tjmg", f"cjsg/{sample}"),
+        status=200,
+        content_type="text/html; charset=ISO-8859-1",
+        match=[query_param_subset_matcher(consulta or {})],
+    )
+
+
+def add_falha_persistente(consulta: dict[str, str]) -> None:
+    """Conexão derrubada em todas as tentativas do perfil do cjsg na página da busca que contém ``consulta``."""
+    for _ in range(TJMGScraper.perfis_http["cjsg"].max_retries):
+        responses.add(
+            responses.GET,
+            SEARCH_URL,
+            body=requests.ConnectionError("reset"),
+            match=[query_param_subset_matcher(consulta)],
+        )

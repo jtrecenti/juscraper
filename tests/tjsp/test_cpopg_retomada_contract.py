@@ -26,6 +26,7 @@ from juscraper.courts._esaj import cpopg_parse
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import retomada
 from tests._amostras_de_falha import levantar
+from tests._esaj._cpopg import TABELAS
 from tests._helpers import PDF_FALSO, LoteRetomavel, chamadas_para, load_sample_bytes, params_enviados
 from tests.tjsp._pasta_do_composto import pastas_da_chamada
 from tests.tjsp.test_cpopg_contract import (
@@ -42,10 +43,6 @@ from tests.tjsp.test_cpopg_documentos_contract import (
     _registrar_processo,
 )
 
-TABELAS = [
-    "basicos", "partes", "movimentacoes", "peticoes_diversas",
-    "audiencias", "historico_classes", "incidentes", "delegacia",
-]
 INVALIDO = "123"
 IDS = [CNJ_INEXISTENTE, INVALIDO, CNJ, CNJ_INCIDENTE]
 # As linhas de cada tabela, por processo de IDS: o processo lido tem as dele; o que falhou, só a de basicos.

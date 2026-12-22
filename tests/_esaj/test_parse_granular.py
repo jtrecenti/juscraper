@@ -28,7 +28,7 @@ from juscraper.courts._esaj.parse import (
     cjsg_parse_single_page,
 )
 from juscraper.courts.tjsp.cjsg_parse import _cjsg_parse_single_page
-from tests._helpers import com_nota, falhar_leitura_em, load_sample
+from tests._helpers import com_nota, falhar_leitura_em, load_sample, trocar
 
 _TESTS = Path(__file__).parents[1]
 
@@ -48,12 +48,11 @@ ESAJ_COLUMNS = (
 
 def _primeira_pagina_com_total(valor: object) -> str:
     """Sample real do TJSP com o valor do input de total trocado."""
-    html = load_sample("tjsp", "cjsg/results_normal_page_01.html").replace(
+    return trocar(
+        load_sample("tjsp", "cjsg/results_normal_page_01.html"),
         'id="totalResultadoAbaRetornoFiltro-A" type="hidden" value="2571077"',
         f'id="totalResultadoAbaRetornoFiltro-A" type="hidden" value="{valor}"',
     )
-    assert f'value="{valor}"' in html
-    return html
 
 
 def _pagina(corpo: str) -> str:

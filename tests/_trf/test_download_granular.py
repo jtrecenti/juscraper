@@ -80,3 +80,11 @@ def test_mesclar_documentos_acrescenta_no_tbody_dos_documentos() -> None:
     assert len(merged) > len(detail)
     # Os ids repetidos da página forjada são deduplicados pelo extrator.
     assert len(extract_documento_urls(merged)) == len(page1_urls)
+
+
+@pytest.mark.parametrize("tribunal", ["trf1", "trf5"])
+def test_extract_documento_urls_acha_cada_peca_do_detalhe_uma_vez(tribunal: str) -> None:
+    ids = [doc_id for _, doc_id in extract_documento_urls(cpopg_html(tribunal, "detail_normal.html"))]
+    assert ids
+    assert len(ids) == len(set(ids))
+    assert extract_documento_urls("<html><body>nada</body></html>") == []

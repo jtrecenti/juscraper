@@ -31,6 +31,7 @@ from tests.falcao.test_falcao_divisao_contract import (
     _consulta,
     _metades,
     _registrar,
+    _registrar_dia_que_falha_na_pagina_2,
     reduzir_tetos,
 )
 
@@ -249,13 +250,7 @@ def test_dia_unico_acima_do_alcance_que_falha_no_meio_aponta_a_pasta(monkeypatch
     falcao = jus.scraper("falcao", verbose=0, sleep_time=0)
     dia, pasta = "2024-01-03", tmp_path / "coleta"
     busca: dict[str, Any] = {"tamanho_pagina": _POR_PAGINA, "data_juntada_inicio": dia, "data_juntada_fim": dia}
-    responder = _registrar({(dia, dia): _TETO})
-
-    def falhar_na_segunda(request):
-        return (404, {}, "") if _consulta(request.url)["page"] == "1" else responder(request)
-
-    responses.reset()
-    responses.add_callback(responses.GET, SEARCH_URL, callback=falhar_na_segunda)
+    _registrar_dia_que_falha_na_pagina_2(dia)
     with (
         pytest.warns(UserWarning, match=f"em 1 dia, os resultados passam .*{dia}"),
         pytest.raises(ColetaParcialError) as captura,

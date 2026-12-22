@@ -14,7 +14,6 @@ import json
 import warnings
 from typing import Any
 
-import jwt
 import pandas as pd
 import pytest
 import requests
@@ -28,23 +27,22 @@ from juscraper.aggregators.jusbr.client import JusbrScraper
 from juscraper.core.exceptions import WafChallengeError
 from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RETRYABLE_STATUSES
-from tests._helpers import avisos_de_falha, chamadas_para, load_sample, relogio_do_intervalo
-
-LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
-BASE_TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
-BASE_BINARY_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos"
-HMAC_KEY = "0123456789abcdef0123456789abcdef-test"
-
-CNJ_1 = "00000000000000000000"
-CNJ_2 = "11111111111111111111"
-UUID_TEXT_1 = "11111111-1111-1111-1111-111111111111"
-UUID_BIN_1 = "22222222-2222-2222-2222-222222222222"
-UUID_TEXT_2 = "33333333-3333-3333-3333-333333333333"
-
-
-def _jwt(exp: int = 9999999999) -> str:
-    encoded: str = jwt.encode({"sub": "tester", "exp": exp}, HMAC_KEY, algorithm="HS256")
-    return encoded
+from tests._helpers import avisos_de_falha, chamadas_para, jwt_de_teste, load_sample, relogio_do_intervalo
+from tests.jusbr._raspador import (
+    API_URL as BASE_BINARY_URL,
+)
+from tests.jusbr._raspador import (
+    CNJ_1,
+    CNJ_2,
+    LIST_URL,
+    UUID_BIN_1,
+    UUID_TEXT_1,
+    UUID_TEXT_2,
+    raspador_autenticado,
+)
+from tests.jusbr._raspador import (
+    TEXT_URL as BASE_TEXT_URL,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -54,8 +52,7 @@ def _sem_pausa(mocker):
 
 
 def _scraper() -> JusbrScraper:
-    scraper: JusbrScraper = jus.scraper("jusbr", sleep_time=0.0)
-    scraper.auth(_jwt())
+    scraper: JusbrScraper = raspador_autenticado()
     return scraper
 
 
@@ -522,7 +519,7 @@ def test_politica_mescla_por_campo():
 @responses.activate(registry=OrderedRegistry)
 def test_politica_chega_ao_documento(mocker):
     scraper = jus.scraper("jusbr", sleep_time=0.0, politica={"documento": {"timeout": 7}})
-    scraper.auth(_jwt())
+    scraper.auth(jwt_de_teste())
     espiao = mocker.spy(scraper.session, "request")
     responses.add(responses.GET, _texto_url(UUID_TEXT_1), body="x", status=200)
 
@@ -550,7 +547,7 @@ def test_aviso_agregado_aponta_para_quem_chamou():
 @responses.activate(registry=OrderedRegistry)
 def test_falha_da_listagem_tambem_pausa(mocker):
     scraper = jus.scraper("jusbr", sleep_time=0.25)
-    scraper.auth(_jwt())
+    scraper.auth(jwt_de_teste())
     pausas = relogio_do_intervalo(mocker)
     _add_lista(CNJ_1, status=403, json={"erro": "negado"})
     _add_lista(CNJ_2, status=403, json={"erro": "negado"})

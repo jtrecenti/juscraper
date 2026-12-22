@@ -22,6 +22,11 @@ LOGIN_URL = "https://pje1g.trf5.jus.br/pjeconsulta/login.seam"
 # ``tests/fixtures/capture/trf5.py``), que o download confere pelo link
 # "Gerar PDF" e grava sem mudar um byte.
 DOCUMENTO = load_sample_bytes("trf5", "cpopg/peca.html")
+# O processo de ``search_one_result.html``, só com os dígitos e no formato da página.
+CNJ = "00584573120254058000"
+PROCESSO = "0058457-31.2025.4.05.8000"
+# Um número que a busca não acha (``search_no_results.html``).
+CNJ_AUSENTE = "00000000020994050000"
 # O processo do detalhe paginado (24 movimentações em 2 páginas de 15, 2 peças).
 CNJ_PAGINADO = "08102157820254058300"
 
