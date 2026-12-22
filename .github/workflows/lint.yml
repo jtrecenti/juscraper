@@ -59,9 +59,9 @@ jobs:
             mypy-
       - name: Rodar os hooks em todos os arquivos
         env:
-          # A política de lint e a complexidade têm passo próprio (a complexidade,
-          # com a base de cada evento; aqui ela compararia com origin/main). A
-          # suíte offline roda no workflow Testes, em todas as versões de Python.
+          # A política de lint tem passo próprio neste job, e a complexidade, job
+          # próprio no workflow de qualidade. A suíte offline roda no workflow
+          # Testes, em todas as versões de Python.
           SKIP: lint-policy,complexity
         # Cada hook roda no ambiente próprio que o pre-commit monta, e nenhum
         # dos que sobram usa o do projeto; por isso o job não instala o extra
