@@ -64,6 +64,23 @@ Por fim, o helper confere que o extrator não acha mais nenhum nome real no resu
 - **Agente público.** Juiz, relator, revisor e encarregado do STM aparecem com o nome verdadeiro, por decisão (ver **O que se troca e o que fica**).
 - **Sem regravação ao vivo.** Em 16/12/2026, os samples existentes foram pseudonimizados offline com o mesmo helper. A próxima captura de cada um já passa pelo `dump`.
 
+## Estado-alvo dos testes e definição de pronto
+
+Para o teste não voltar a ser copiado, cada coisa mora num lugar só:
+
+1. **Teste de código de família mora na família.** O que testa `src/juscraper/courts/_esaj/`, `_trf/` e as demais famílias (parse, download, ordem da listagem) fica em `tests/_esaj/`, `tests/_trf/` etc., com sample de um tribunal da família carregado pela sigla; não em `tests/<sigla>/`. Em `tests/<sigla>/` ficam o contrato do tribunal e o código que só ele tem (o `cposg` do TJSP). Quem roda a pasta da família roda todo o parser dela. O caminho antigo de reexportação (`juscraper.courts.tjsp.cpopg_parse`) tem um teste só, no diretório do tribunal.
+2. **Constante, credencial e registro comuns a mais de um arquivo moram em `tests/<sigla>/_<nome>.py`** (`tests/trf5/_cpopg.py`: CNJs, URLs, `_registrar_ate_o_detalhe`; `tests/tjsc/_cjsg.py`: `add_page`; `tests/jusbr/_raspador.py`: raspador autenticado). Arquivo de teste não importa de outro arquivo de teste (`from tests.x.test_y import ...`), para não ficar preso à ordem de coleta nem quebrar quando o outro muda.
+3. **Credencial falsa nasce uma vez.** O token JWT de teste vem de `tests/_helpers.py::jwt_de_teste`; o do PDPJ está em `tests/pdpj/_raspador.py` (`FAKE_TOKEN`) e os demais testes o importam dali.
+4. **Helper vai para `tests/_helpers.py` quando serve a mais de um diretório de `tests/`**; se só um tribunal ou família usa, fica no módulo auxiliar dele.
+5. **Trocar trecho de sample real usa `tests/_helpers.py::trocar(texto, antes, depois, vezes=1)`.** Ele reprova se `antes` não aparece exatamente `vezes` vezes (`vezes=None`: uma ou mais, e todas são trocadas). Assim o teste de borda não passa sem tocar no sample.
+6. **Nenhum bloco de 10 linhas ou mais repetido entre arquivos do mesmo diretório de `tests/`.** Confere: `tests/test_duplicacao_entre_testes.py`, que roda o detector do pylint (o do `symilar`, sem importações e sem docstrings) em cada diretório; custa cerca de 5 s na suíte. Arquivo que não vale extrair entra em `EXCECOES` desse teste, com o motivo; `test_excecoes_ainda_valem` tira da lista a que já não divide bloco. Para ver os blocos de 4 a 9 linhas: `uvx --from pylint symilar -d 4 --ignore-imports --ignore-docstrings tests/<dir>/*.py`.
+
+**Limites conhecidos.**
+
+- O gate só vê repetição dentro do mesmo diretório e a partir de 10 linhas. Sobram blocos de 4 a 9 linhas (cabeçalhos de `responses.add`, `pytestmark`, montagem de raspador), onde o helper custaria mais linhas que a cópia.
+- `tests/tjsp/test_cjpg*.py` e `tests/tjba/` ficaram de fora do fechamento por terem PR e sessão abertos (#1095, #1116); a matriz `tests/_pontos_de_falha_*.py` só trocou o import do token e dos processos do PDPJ.
+- Teste que importa de outro arquivo de teste ainda existe (`tests/falcao/`, `tests/tjpe/`, `tests/tjmt/`, `tests/tjsp/test_cpopg_*`); a regra 2 vale para os novos e para o que se mexer.
+
 ## Pirâmide de testes
 
 | Camada | Sufixo do arquivo | Marker | Quando construir |

@@ -16,19 +16,16 @@ The contract registers a single response for each kind of request;
 ``responses`` reuses registered responses across calls by default, so
 the ementa GETs (×N) all share one fixture.
 """
-import re
-
 import pandas as pd
 import pytest
 import requests
 import responses
-from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjpr.download import VISUALIZAR_URL, build_cjsg_form_body
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
-from tests._helpers import chamadas_para, load_sample, query_param_subset_matcher, url_enviada
+from tests._helpers import chamadas_para, load_sample, query_param_subset_matcher, trocar, url_enviada
 from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home, add_search_page
 
 CJSG_MIN_COLUMNS = {"processo", "orgao_julgador", "relator", "data_julgamento", "ementa"}
@@ -112,22 +109,8 @@ def test_cjsg_paginas_none_sem_contagem_levanta(mocker):
     """
     mocker.patch("time.sleep")
     add_home()
-    contagem = re.compile(r"[0-9]+ registro\(s\) encontrado\(s\)")
     html = load_sample("tjpr", "cjsg/results_normal_page_01.html")
-    assert len(contagem.findall(html)) == 2
-    responses.add(
-        responses.POST,
-        SEARCH_URL,
-        body=contagem.sub("", html),
-        status=200,
-        content_type="text/html; charset=UTF-8",
-        match=[
-            query_param_subset_matcher({"actionType": "pesquisar"}),
-            urlencoded_params_matcher(
-                build_cjsg_form_body(InputCJSGTJPR(pesquisa="dano moral"), page=1), allow_blank=True,
-            ),
-        ],
-    )
+    add_search_page("dano moral", 1, body=trocar(html, "410614 registro(s) encontrado(s)", "", vezes=2))
 
     with pytest.raises(ValueError, match="não traz a contagem"):
         jus.scraper("tjpr").cjsg("dano moral", paginas=None)
@@ -204,14 +187,7 @@ def _pagina_que_estoura_o_prazo(pesquisa: str, pagina: int) -> None:
     add_home()
     if pagina > 1:
         add_search_page(pesquisa, 1, "cjsg/results_normal_page_01.html")
-    responses.add(
-        responses.POST,
-        SEARCH_URL,
-        body=requests.ReadTimeout("prazo estourado"),
-        match=[urlencoded_params_matcher(
-            build_cjsg_form_body(InputCJSGTJPR(pesquisa=pesquisa), page=pagina), allow_blank=True,
-        )],
-    )
+    add_search_page(pesquisa, pagina, body=requests.ReadTimeout("prazo estourado"))
 
 
 @responses.activate

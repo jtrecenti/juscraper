@@ -37,8 +37,8 @@ from juscraper.courts.tjmg.parse import (
     total_da_busca_categorizada,
     total_de_muitos_resultados,
 )
-from tests._helpers import PortalComTeto, load_sample
-from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
+from tests._helpers import PortalComTeto, load_sample, trocar
+from tests.tjmg._helpers import SEARCH_URL, add_sessao
 
 TETO = 30  # múltiplo das 10 linhas por página: o teto inteiro fica ao alcance
 HOJE = "2026-11-30"
@@ -96,7 +96,7 @@ def _lista(acordaos: list[_Acordao], total: int) -> str:
 
 
 def _muitos(total: int) -> str:
-    return _sample("muitos_resultados.html").replace("muitos resultados (11.170)", f"muitos resultados ({total})")
+    return trocar(_sample("muitos_resultados.html"), "muitos resultados (11.170)", f"muitos resultados ({total})")
 
 
 def _categorizada(repetitivos: int, outros: int) -> str:
@@ -140,9 +140,7 @@ class _Portal(PortalComTeto):
 def portal(mocker):
     estado = _Portal(mocker, download, TETO, HOJE)
     with responses.mock:
-        add_form()
-        add_captcha()
-        add_dwr()
+        add_sessao()
         responses.add_callback(responses.GET, SEARCH_URL, callback=estado.responder)
         yield estado
 

@@ -6,7 +6,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.utils.pagination.retomada import BANCO
-from tests.stm.test_cjsg_contract import _add_page as pagina_stm
+from tests.stm._cjsg import add_page as pagina_stm
 from tests.tjdft.test_cjsg_contract import _add_page as pagina_tjdft
 from tests.tjsp.test_cpopg_retomada_contract import IDS
 

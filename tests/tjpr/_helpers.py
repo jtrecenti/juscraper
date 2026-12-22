@@ -1,13 +1,11 @@
 """Helpers compartilhados pelos contratos cjsg do TJPR.
 
-A ``home`` GET é idêntica em ``test_cjsg_contract.py``,
-``test_cjsg_filters_contract.py`` e ``test_cjsg_corte_idh_contract.py``;
-promovida para evitar drift, como ``add_search_page`` (sample fixo + matcher
-do corpo) e ``add_ementa_completa``, comuns aos dois contratos de resultado.
-``test_cjsg_filters_contract.py`` mantém seu POST local, de assinatura
-diferente (sample dinâmico + matcher de página).
+A ``home`` GET, a busca (``add_search_page``, com o matcher do corpo) e as
+ementas completas (``add_ementa_completa``) são as mesmas em todos os contratos.
 """
 from __future__ import annotations
+
+from typing import Any
 
 import responses
 from responses.matchers import urlencoded_params_matcher
@@ -29,30 +27,41 @@ def add_home() -> None:
     )
 
 
-def add_search_page(pesquisa: str, pagina: int, sample_path: str) -> None:
+def add_search_page(
+    pesquisa: str,
+    pagina: int,
+    sample_path: str = "",
+    *,
+    body: str | BaseException = "",
+    status: int = 200,
+    **filtros: Any,
+) -> None:
+    """POST da busca da ``pagina``, respondido com o sample ou, sem ele, com ``body`` (texto ou exceção)."""
     responses.add(
         responses.POST,
         SEARCH_URL,
-        body=load_sample("tjpr", sample_path),
-        status=200,
+        body=load_sample("tjpr", sample_path) if sample_path else body,
+        status=status,
         content_type="text/html; charset=UTF-8",
         match=[
             query_param_subset_matcher({"actionType": "pesquisar"}),
             urlencoded_params_matcher(
-                build_cjsg_form_body(InputCJSGTJPR(pesquisa=pesquisa), page=pagina),
+                build_cjsg_form_body(InputCJSGTJPR.model_validate({"pesquisa": pesquisa, **filtros}), page=pagina),
                 allow_blank=True,
             ),
         ],
     )
 
 
-def add_ementa_completa() -> None:
+def add_ementa_completa(*, cidh: bool = False) -> None:
     """Resposta única para todo GET ``visualizarDecisao.do?actionType=exibirTextoCompleto``.
 
     Resposta real do id 2100000037600201 (primeira linha truncada de
     ``results_normal_page_01.html``, busca "dano moral"), reaproveitada para
     todos os ids. Traz o destaque no meio da palavra:
-    ``<span class='high'>DANO</span>S MORAIS``.
+    ``<span class='high'>DANO</span>S MORAIS``. Com ``cidh``, também a do
+    ``exibirTextoCompletoCidh``: a do caso 120 (Comunidades Quilombolas de
+    Alcântara), reaproveitada para todos os ids.
     """
     responses.add(
         responses.GET,
@@ -62,3 +71,12 @@ def add_ementa_completa() -> None:
         content_type="text/html; charset=UTF-8",
         match=[query_param_subset_matcher({"actionType": "exibirTextoCompleto"})],
     )
+    if cidh:
+        responses.add(
+            responses.GET,
+            VISUALIZAR_URL,
+            body=load_sample("tjpr", "cjsg/ementa_completa_cidh.html"),
+            status=200,
+            content_type="text/html; charset=UTF-8",
+            match=[query_param_subset_matcher({"actionType": "exibirTextoCompletoCidh"})],
+        )

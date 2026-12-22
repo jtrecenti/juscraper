@@ -9,8 +9,6 @@ listando os disponiveis.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pandas as pd
 import pytest
 import responses
@@ -19,17 +17,9 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.courts.tjrr.download import _resolve_relator_values
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
-from tests.tjrr._helpers import INDEX_URL, add_get_initial
+from tests.tjrr._helpers import INDEX_URL, SEM_SAMPLES, add_get_initial
 
-_SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
-pytestmark = pytest.mark.skipif(
-    not (_SAMPLES_DIR / "step_01_consulta.html").exists(),
-    reason=(
-        "TJRR samples ainda não capturados — rode "
-        "`python -m tests.fixtures.capture.tjrr` para popular "
-        "tests/tjrr/samples/cjsg/."
-    ),
-)
+pytestmark = SEM_SAMPLES
 
 
 def _add_post_initial(expected_body_subset: dict[str, str | list[str]]):

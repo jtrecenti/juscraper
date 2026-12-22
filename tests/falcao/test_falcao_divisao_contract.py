@@ -85,6 +85,17 @@ def _registrar(totais: dict[tuple[str | None, str | None], int], data_fora: str 
     return responder
 
 
+def _registrar_dia_que_falha_na_pagina_2(dia: str) -> None:
+    """O dia ``dia`` no teto, com 404 na página 2 e as outras respondidas por :func:`_registrar`."""
+    responder = _registrar({(dia, dia): _TETO})
+    responses.reset()
+    responses.add_callback(
+        responses.GET,
+        SEARCH_URL,
+        callback=lambda request: (404, {}, "") if _consulta(str(request.url))["page"] == "1" else responder(request),
+    )
+
+
 def _metades() -> dict[tuple[str | None, str | None], int]:
     """A busca de 01 a 04/01/2024 no teto, e as duas metades com 10 documentos cada."""
     return {(_INICIO, _FIM): _TETO, ("2024-01-01", "2024-01-02"): 10, ("2024-01-03", "2024-01-04"): 10}
@@ -293,13 +304,7 @@ def test_falha_no_dia_unico_acima_do_alcance_que_nao_se_divide_guarda_as_paginas
     começa acima do alcance, e a busca de mais de um dia é partida.
     """
     dia = "2024-01-03"
-    responder = _registrar({(dia, dia): _TETO})
-
-    def falhar_na_segunda(request):
-        return (404, {}, "") if _consulta(request.url)["page"] == "1" else responder(request)
-
-    responses.reset()
-    responses.add_callback(responses.GET, SEARCH_URL, callback=falhar_na_segunda)
+    _registrar_dia_que_falha_na_pagina_2(dia)
     with (
         pytest.warns(UserWarning, match=f"em 1 dia, os resultados passam .*{dia} \\(pelo menos 20\\)"),
         pytest.raises(ColetaParcialError, match=r"^Falcao: a página 2 falhou") as captura,

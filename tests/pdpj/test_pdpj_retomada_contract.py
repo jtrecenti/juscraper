@@ -12,23 +12,17 @@ import pytest
 import requests
 import responses
 
-import juscraper as jus
 from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import PastaRecusadaError
 from tests._helpers import load_sample
+from tests.pdpj._raspador import OUTRO, PROC, _mk_scraper
 
-FAKE_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
-PROCESSOS = ["10029886420194014100", "00000011120248260100", "00000022220248260100"]
+PROCESSOS = [PROC, OUTRO, "00000022220248260100"]
 
 
 @pytest.fixture
 def pdpj():
-    scraper = jus.scraper("pdpj", sleep_time=0)
-    scraper.auth(FAKE_TOKEN)
-    return scraper
+    return _mk_scraper()
 
 
 def _documentos(processo: str, *, status: int = 200, body: str | Exception | None = None) -> None:

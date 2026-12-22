@@ -19,7 +19,7 @@ import juscraper as jus
 from juscraper.courts.tjpr.download import VISUALIZAR_URL, get_ementa_completa
 from juscraper.courts.tjpr.exceptions import EmentaPendenteWarning
 from juscraper.courts.tjpr.parse import cjsg_parse
-from tests._helpers import load_sample, query_param_subset_matcher, urls_enviadas
+from tests._helpers import load_sample, urls_enviadas
 from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
 
 COLUNAS_TJ = ["processo", "orgao_julgador", "relator", "data_julgamento", "ementa"]
@@ -30,20 +30,6 @@ IDS_CORTE_IDH_TRUNCADOS = {
     "106", "117", "120", "119", "118", "116", "115", "104", "107",
     "105", "23", "15", "17", "19", "16",
 }
-
-
-def _add_ementas_completas() -> None:
-    add_ementa_completa()
-    # Resposta real do caso 120 (Comunidades Quilombolas de Alcântara),
-    # reaproveitada para todos os ids.
-    responses.add(
-        responses.GET,
-        VISUALIZAR_URL,
-        body=load_sample("tjpr", "cjsg/ementa_completa_cidh.html"),
-        status=200,
-        content_type="text/html; charset=UTF-8",
-        match=[query_param_subset_matcher({"actionType": "exibirTextoCompletoCidh"})],
-    )
 
 
 def _buscas_completas() -> list[tuple[str, str, str]]:
@@ -66,7 +52,7 @@ def test_cjsg_incluir_corte_idh_mantem_as_linhas_marcadas(mocker):
     add_home()
     add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
     add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
-    _add_ementas_completas()
+    add_ementa_completa(cidh=True)
 
     df = jus.scraper("tjpr").cjsg("dano moral", paginas=range(1, 3), incluir_corte_idh=True)
 
@@ -99,7 +85,7 @@ def test_cjsg_sem_incluir_corte_idh_mantem_o_contrato_anterior(mocker):
     mocker.patch("time.sleep")
     add_home()
     add_search_page("quilombola", 1, "cjsg/single_page.html")
-    _add_ementas_completas()
+    add_ementa_completa(cidh=True)
 
     df = jus.scraper("tjpr").cjsg("quilombola", paginas=1)
 
@@ -135,7 +121,7 @@ def test_cjsg_sem_termo_completa_as_ementas_do_tj_e_da_corte_idh(mocker):
     mocker.patch("time.sleep")
     add_home()
     add_search_page("", 1, "cjsg/results_sem_termo.html")
-    _add_ementas_completas()
+    add_ementa_completa(cidh=True)
 
     # Uma linha do TJ traz o aviso de ementa não liberada no lugar do texto.
     with pytest.warns(EmentaPendenteWarning, match="1 de 50 decisão"):
@@ -153,7 +139,7 @@ def test_cjsg_sem_termo_completa_as_ementas_do_tj_e_da_corte_idh(mocker):
 def test_cjsg_parse_sem_criterio_completa_a_ementa_da_corte_idh(mocker):
     """``cjsg_parse`` do scraper busca a ementa completa mesmo sem ``criterio``."""
     mocker.patch("time.sleep")
-    _add_ementas_completas()
+    add_ementa_completa(cidh=True)
 
     df = jus.scraper("tjpr").cjsg_parse(
         [load_sample("tjpr", "cjsg/single_page.html")], incluir_corte_idh=True

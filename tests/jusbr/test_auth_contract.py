@@ -11,29 +11,17 @@ tokens expirados levantam ``ValueError("Token JWT expirado.")`` como
 documentado.
 """
 
-import jwt
 import pandas as pd
 import pytest
 
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import AuthPdpj
-from tests._helpers import assert_unknown_kwarg_raises
-
-# PyJWT emite ``InsecureKeyLengthWarning`` para chaves HMAC < 32 bytes em SHA256;
-# o ``filterwarnings = ["error"]`` do pytest converte isso em falha. Chave de 32+
-# bytes evita ruido sem afetar o contrato (auth nao verifica assinatura).
-_HMAC_KEY = "0123456789abcdef0123456789abcdef-test"
-
-
-def _token(claims: dict) -> str:
-    """Build a structurally valid JWT with the given claims (HS256)."""
-    encoded: str = jwt.encode(claims, _HMAC_KEY, algorithm="HS256")
-    return encoded
+from tests._helpers import assert_unknown_kwarg_raises, jwt_de_teste
 
 
 def test_auth_token_valido_seta_header():
     scraper = jus.scraper("jusbr")
-    token = _token({"sub": "tester", "exp": 9999999999})
+    token = jwt_de_teste()
 
     assert scraper.auth(token) is True
     assert scraper.session.headers["authorization"] == f"Bearer {token}"
@@ -47,7 +35,7 @@ def test_auth_token_expirado_levanta_value_error():
     ``jwt.decode`` em ``client.py:auth`` (followup 1 da #141).
     """
     scraper = jus.scraper("jusbr")
-    expired = _token({"sub": "tester", "exp": 0})
+    expired = jwt_de_teste(exp=0)
 
     with pytest.raises(ValueError, match="expirado"):
         scraper.auth(expired)
@@ -61,7 +49,7 @@ def test_auth_token_sem_exp_passa_silencioso():
     O PyJWT so valida quando o claim existe. Header e setado e ``auth`` retorna ``True``.
     """
     scraper = jus.scraper("jusbr")
-    no_exp = _token({"sub": "tester"})
+    no_exp = jwt_de_teste(exp=None)
 
     assert scraper.auth(no_exp) is True
     assert scraper.token == no_exp
@@ -89,14 +77,14 @@ def test_auth_kwarg_desconhecido_levanta_type_error():
     """
     scraper = jus.scraper("jusbr")
     assert_unknown_kwarg_raises(
-        scraper.auth, "kwarg_inventado", _token({"sub": "tester", "exp": 9999999999})
+        scraper.auth, "kwarg_inventado", jwt_de_teste()
     )
 
 
 @pytest.mark.parametrize(
     ("metodo", "argumentos", "errado", "certo"),
     [
-        pytest.param("auth", (_token({"sub": "t"}),), "tokem", "token", id="auth"),
+        pytest.param("auth", (jwt_de_teste(exp=None),), "tokem", "token", id="auth"),
         pytest.param("cpopg", ("0000000-00.0000.0.00.0000",), "id_cjn", "id_cnj", id="cpopg"),
         pytest.param(
             "download_documents", (pd.DataFrame(),), "max_docs_per_proces", "max_docs_per_process",
@@ -113,7 +101,7 @@ def test_kwarg_com_erro_de_digitacao_cita_o_metodo_e_sugere_o_nome(metodo, argum
 def test_auth_com_token_explicito_nao_le_o_cache_ao_renovar():
     """O token passado à mão não é trocado pelo do cache do ``auth_govbr``."""
     scraper = jus.scraper("jusbr")
-    scraper.auth(_token({"sub": "tester", "exp": 9999999999}))
+    scraper.auth(jwt_de_teste())
 
     auth = scraper.session.auth
     assert isinstance(auth, AuthPdpj)
@@ -130,7 +118,7 @@ def test_construtor_repassa_download_path(tmp_path):
 
 
 def test_construtor_valida_token_pelo_auth():
-    token = _token({"sub": "tester", "exp": 9999999999})
+    token = jwt_de_teste()
     scraper = jus.scraper("jusbr", token=token)
     assert scraper.token == token
     assert scraper.session.headers["authorization"] == f"Bearer {token}"
@@ -138,7 +126,7 @@ def test_construtor_valida_token_pelo_auth():
 
 @pytest.mark.parametrize(
     ("token", "mensagem"),
-    [(_token({"sub": "tester", "exp": 0}), "expirado"), ("not-a-jwt", r"inv[áa]lido"), ("", r"inv[áa]lido")],
+    [(jwt_de_teste(exp=0), "expirado"), ("not-a-jwt", r"inv[áa]lido"), ("", r"inv[áa]lido")],
     ids=["vencido", "malformado", "vazio"],
 )
 def test_construtor_com_token_recusado_levanta_value_error(token, mensagem):
@@ -147,10 +135,10 @@ def test_construtor_com_token_recusado_levanta_value_error(token, mensagem):
 
 
 @pytest.mark.parametrize(
-    "recusado", [_token({"sub": "tester", "exp": 0}), "not-a-jwt"], ids=["vencido", "malformado"],
+    "recusado", [jwt_de_teste(exp=0), "not-a-jwt"], ids=["vencido", "malformado"],
 )
 def test_auth_recusado_preserva_token_e_header_anteriores(recusado):
-    valido = _token({"sub": "tester", "exp": 9999999999})
+    valido = jwt_de_teste()
     scraper = jus.scraper("jusbr", token=valido)
     auth_anterior = scraper.session.auth
 

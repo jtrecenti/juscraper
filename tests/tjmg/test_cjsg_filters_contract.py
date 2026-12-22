@@ -11,47 +11,20 @@ Os aliases deprecados (``query``/``termo``, ``data_inicio``/``data_fim`` e
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pandas as pd
-import pytest
 import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests._helpers import load_sample_bytes, query_param_subset_matcher
-from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
-
-_SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
-pytestmark = pytest.mark.skipif(
-    not (_SAMPLES_DIR / "form_acordao.html").exists(),
-    reason=(
-        "TJMG samples ainda não capturados — rode "
-        "`uv pip install -e \".[captcha]\" && python -m tests.fixtures.capture.tjmg` "
-        "para popular tests/tjmg/samples/cjsg/."
-    ),
-)
-
-
-def _add_search(expected_query_subset: dict[str, str]):
-    responses.add(
-        responses.GET,
-        SEARCH_URL,
-        body=load_sample_bytes("tjmg", "cjsg/no_results.html"),
-        status=200,
-        content_type="text/html; charset=ISO-8859-1",
-        match=[query_param_subset_matcher(expected_query_subset)],
-    )
+from tests.tjmg._helpers import add_busca, add_sessao
 
 
 @responses.activate(registry=OrderedRegistry)
 def test_cjsg_all_filters_land_in_request(txtcaptcha_falso, mocker):
     """All public filters propagate to the query string of the search GET."""
     mocker.patch("time.sleep")
-    add_form()
-    add_captcha()
-    add_dwr()
-    _add_search({
+    add_sessao()
+    add_busca("no_results.html", {
         "palavras": "dano moral",
         "numeroRegistro": "1",
         "pesquisarPor": "acordao",

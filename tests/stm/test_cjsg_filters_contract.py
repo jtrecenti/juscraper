@@ -8,21 +8,13 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.courts.stm.download import BASE_URL, montar_consulta_avancada
 from tests._helpers import load_sample, params_enviados
-
-
-def _add_single_page() -> None:
-    responses.add(
-        responses.GET,
-        BASE_URL,
-        body=load_sample("stm", "cjsg/single_page.html"),
-        content_type="text/html; charset=UTF-8",
-    )
+from tests.stm._cjsg import add_page
 
 
 @responses.activate
 def test_cjsg_todos_os_filtros_chegam_na_query(mocker):
     mocker.patch("time.sleep")
-    _add_single_page()
+    add_page()
 
     jus.scraper("stm").cjsg(
         "peculato OU furto",
@@ -54,7 +46,7 @@ def test_cjsg_todos_os_filtros_chegam_na_query(mocker):
 @responses.activate
 def test_cjsg_sem_filtros_manda_so_a_busca(mocker):
     mocker.patch("time.sleep")
-    _add_single_page()
+    add_page()
 
     jus.scraper("stm").cjsg("deserção", paginas=1)
 
@@ -211,7 +203,7 @@ def test_cjsg_buscar_em_fora_do_dominio_levanta():
 def test_cjsg_buscar_em_vai_no_search_filter(mocker, valor):
     """Na busca simples, ``buscar_em`` vira o ``search_filter`` do portal, com o mesmo valor."""
     mocker.patch("time.sleep")
-    _add_single_page()
+    add_page()
 
     jus.scraper("stm").cjsg("7000612", paginas=1, buscar_em=valor)
 

@@ -9,33 +9,21 @@ from __future__ import annotations
 import json
 from urllib.parse import parse_qs, urlparse
 
-import jwt
 import pandas as pd
 import pytest
 import responses
 from responses.matchers import query_param_matcher
 
-import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
 from tests._helpers import load_sample
+from tests.jusbr._raspador import CNJ_1, CNJ_2, LIST_URL, TEXT_URL, raspador_autenticado
 
-LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
-TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
-HMAC_KEY = "0123456789abcdef0123456789abcdef-test"
-CNJ_1 = "00000000000000000000"
-CNJ_2 = "11111111111111111111"
 AMOSTRAS = {CNJ_1: "cpopg/list_two_first", CNJ_2: "cpopg/list_two_second"}
 
 
 @pytest.fixture(autouse=True)
 def _sem_espera(mocker):
     mocker.patch("time.sleep")
-
-
-def _jusbr():
-    scraper = jus.scraper("jusbr", sleep_time=0)
-    scraper.auth(jwt.encode({"sub": "tester", "exp": 9999999999}, HMAC_KEY, algorithm="HS256"))
-    return scraper
 
 
 def _registrar_processo(cnj: str) -> None:
@@ -54,7 +42,7 @@ def _interromper(_request):
 
 @responses.activate
 def test_cpopg_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tmp_path) -> None:
-    jusbr = _jusbr()
+    jusbr = raspador_autenticado()
     _registrar_processo(CNJ_1)
     responses.add_callback(responses.GET, LIST_URL, callback=_interromper,
                            match=[query_param_matcher({"numeroProcesso": CNJ_2})])
@@ -100,7 +88,7 @@ def _registrar_texto(cnj: str, uuid: str, *, callback=None) -> None:
 @responses.activate
 def test_documentos_interrompidos_retomam_pelo_processo(tmp_path) -> None:
     """A interrupção no 2º processo deixa o 1º na pasta; a retomada pede só o documento do 2º."""
-    jusbr = _jusbr()
+    jusbr = raspador_autenticado()
     _registrar_texto(CNJ_1, "uuid-1")
     _registrar_texto(CNJ_2, "uuid-2", callback=_interromper)
     pasta = tmp_path / "docs"
@@ -122,7 +110,7 @@ def test_documentos_interrompidos_retomam_pelo_processo(tmp_path) -> None:
 
 @responses.activate
 def test_documentos_de_outra_base_sao_recusados(tmp_path) -> None:
-    jusbr = _jusbr()
+    jusbr = raspador_autenticado()
     _registrar_texto(CNJ_1, "uuid-1")
     _registrar_texto(CNJ_2, "uuid-2")
     pasta = tmp_path / "docs"

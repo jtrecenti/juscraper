@@ -15,7 +15,7 @@ import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
-from tests._helpers import corpo_json_enviado, load_sample, load_sample_bytes
+from tests._helpers import corpo_json_enviado, load_sample, load_sample_bytes, relogio_do_intervalo
 
 CJSG_MIN_COLUMNS = {
     "processo", "tipo", "classe", "orgao_julgador", "orgao_julgador_colegiado",
@@ -118,3 +118,15 @@ def test_pagina_de_bloqueio_falha_na_primeira_resposta(mocker):
     assert "suporte@tjro.jus.br" in mensagem
     assert erro.value.reference is not None
     assert f"Support ID: {erro.value.reference}." in mensagem
+
+
+@responses.activate
+def test_cjsg_respeita_sleep_time_do_construtor(mocker):
+    """O ``sleep_time`` do construtor chega ao ``time.sleep`` do manager (antes da #250, ``time.sleep(1)`` fixo)."""
+    pausas = relogio_do_intervalo(mocker)
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
+
+    jus.scraper("tjro", sleep_time=0.42).cjsg("dano moral", paginas=range(1, 3))
+
+    assert pausas == [0.42]

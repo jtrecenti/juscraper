@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any, Literal, NamedTuple, TypeVar, cast
 from urllib.parse import parse_qs, parse_qsl, urlparse
 
+import jwt
 import lxml.html
 import pandas as pd
 import pytest
@@ -114,6 +115,7 @@ def classes_publicadas() -> dict[type, bool]:
 
 _T = TypeVar("_T")
 _Erro = TypeVar("_Erro", bound=BaseException)
+_Texto = TypeVar("_Texto", str, bytes)
 
 
 def subclasses(classe: type[_T]) -> list[type[_T]]:
@@ -192,6 +194,36 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_bytes()
+
+
+def trocar(texto: _Texto, antes: _Texto, depois: _Texto, *, vezes: int | None = 1) -> _Texto:
+    """``texto`` com cada ``antes`` trocado por ``depois``, conferindo quantas vezes ``antes`` aparece.
+
+    A troca num sample real exercita uma variação que o sample não traz. Se o
+    trecho sumir do sample (numa regravação), um ``replace`` puro devolveria o
+    sample intacto, e o teste passaria sem exercitar a variação. ``vezes`` é o
+    número exato de ocorrências; ``None`` aceita qualquer número a partir de uma.
+    """
+    achadas = texto.count(antes)
+    assert achadas >= 1 if vezes is None else achadas == vezes, (
+        f"{antes!r} aparece {achadas} vez(es) no texto; esperado: {'1 ou mais' if vezes is None else vezes}"
+    )
+    return texto.replace(antes, depois)
+
+
+# Chave HMAC de 32+ bytes: abaixo disso o PyJWT emite InsecureKeyLengthWarning,
+# que o ``filterwarnings = ["error"]`` transforma em falha. O ``auth()`` do
+# JusBR e do PDPJ não confere a assinatura (``core/auth.py::validar_jwt``).
+_CHAVE_JWT = "0123456789abcdef0123456789abcdef-test"
+
+
+def jwt_de_teste(**claims: Any) -> str:
+    """JWT HS256 com uma chave de teste: ``sub="tester"`` e ``exp`` em 2286, que ``claims`` trocam.
+
+    ``exp=None`` (ou qualquer claim ``None``) tira o claim do token.
+    """
+    todos = {"sub": "tester", "exp": 9999999999, **claims}
+    return jwt.encode({chave: valor for chave, valor in todos.items() if valor is not None}, _CHAVE_JWT, "HS256")
 
 
 # Campos de id dos itens nos portais JSON (``_id`` do Elasticsearch, ``uuid`` do

@@ -33,6 +33,9 @@ from tests._amostras_de_falha import (
     sobe_ou,
 )
 from tests._helpers import load_sample
+from tests.pdpj._raspador import OUTRO as _OUTRO
+from tests.pdpj._raspador import PROC as _PROC
+from tests.pdpj._raspador import _mk_scraper
 
 
 def _resposta(url: str, corpo: str | bytes, content_type: str = "application/json") -> requests.Response:
@@ -121,14 +124,6 @@ def _jusbr_tentar(exc: BaseException, _request: pytest.FixtureRequest, monkeypat
 # PDPJ
 # ---------------------------------------------------------------------------
 
-_PDPJ_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
-_PROC = "10029886420194014100"
-_OUTRO = "00000011120248260100"
-
-
 def _lote_pdpj(
     exc: BaseException,
     monkeypatch: pytest.MonkeyPatch,
@@ -136,8 +131,7 @@ def _lote_pdpj(
     chamar: Callable[[Any], object],
 ) -> str:
     """O primeiro processo levanta a amostra. O pedido do segundo diz se o lote seguiu."""
-    scraper = jus.scraper("pdpj", sleep_time=0)
-    scraper.auth(_PDPJ_TOKEN)
+    scraper = _mk_scraper()
     pedidos: list[str] = []
 
     def pedir(_metodo: str, url: str, **_kwargs: Any) -> requests.Response:

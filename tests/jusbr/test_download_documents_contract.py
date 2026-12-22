@@ -23,7 +23,6 @@ Samples (``text_typical.txt`` / ``binary_typical.bin``) sao capturados via
 """
 from typing import Any
 
-import jwt
 import numpy as np
 import pandas as pd
 import pytest
@@ -32,35 +31,31 @@ from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests._helpers import assert_unknown_kwarg_raises, load_sample, load_sample_bytes, relogio_do_intervalo
+from tests._helpers import (
+    assert_unknown_kwarg_raises,
+    jwt_de_teste,
+    load_sample,
+    load_sample_bytes,
+    relogio_do_intervalo,
+)
+from tests.jusbr._raspador import (
+    API_URL,
+    CNJ_1,
+    CNJ_1_FORMATADO,
+    CNJ_2,
+    CNJ_2_FORMATADO,
+    TEXT_URL,
+    UUID_BIN_1,
+    UUID_TEXT_1,
+    UUID_TEXT_2,
+    raspador_autenticado,
+)
 
-BASE_TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
-BASE_BINARY_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos"
-HMAC_KEY = "0123456789abcdef0123456789abcdef-test"
-
-CNJ_DIGITS = "00000000000000000000"
-CNJ_DIGITS_2 = "11111111111111111111"
-CNJ_FORMATTED = "0000000-00.0000.0.00.0000"
-CNJ_FORMATTED_2 = "1111111-11.1111.1.11.1111"
-UUID_TEXT_1 = "11111111-1111-1111-1111-111111111111"
-UUID_BIN_1 = "22222222-2222-2222-2222-222222222222"
-UUID_TEXT_2 = "33333333-3333-3333-3333-333333333333"
 UUID_BIN_2 = "44444444-4444-4444-4444-444444444444"
 UUID_TEXT_3 = "55555555-5555-5555-5555-555555555555"
 UUID_TEXT_4 = "66666666-6666-6666-6666-666666666666"
 UUID_TEXT_5 = "77777777-7777-7777-7777-777777777777"
 UUID_TEXT_6 = "88888888-8888-8888-8888-888888888888"
-
-
-def _fake_jwt() -> str:
-    encoded: str = jwt.encode({"sub": "tester", "exp": 9999999999}, HMAC_KEY, algorithm="HS256")
-    return encoded
-
-
-def _authenticated_scraper(sleep_time: float = 0.0):
-    scraper = jus.scraper("jusbr", sleep_time=sleep_time)
-    scraper.auth(_fake_jwt())
-    return scraper
 
 
 def _doc_meta(*, href_texto: str | None, href_binario: str | None, **extra) -> dict:
@@ -81,7 +76,7 @@ def _doc_meta(*, href_texto: str | None, href_binario: str | None, **extra) -> d
     return meta
 
 
-def _base_df(documentos: list[Any], numero_processo: str = CNJ_DIGITS) -> pd.DataFrame:
+def _base_df(documentos: list[Any], numero_processo: str = CNJ_1) -> pd.DataFrame:
     """Build the input DataFrame for ``download_documents``."""
     return _base_df_with_details(
         {"dadosBasicos": {"documentos": documentos}},
@@ -91,7 +86,7 @@ def _base_df(documentos: list[Any], numero_processo: str = CNJ_DIGITS) -> pd.Dat
 
 def _base_df_with_details(
     detalhes: dict[str, Any],
-    numero_processo: str = CNJ_DIGITS,
+    numero_processo: str = CNJ_1,
 ) -> pd.DataFrame:
     """Build the input DataFrame with an explicit ``detalhes`` payload."""
     return pd.DataFrame([{
@@ -103,11 +98,11 @@ def _base_df_with_details(
     }])
 
 
-def _href_texto(uuid: str, numero_processo: str = CNJ_DIGITS) -> str:
+def _href_texto(uuid: str, numero_processo: str = CNJ_1) -> str:
     return f"/processos/{numero_processo}/documentos/{uuid}/texto"
 
 
-def _href_binario(uuid: str, numero_processo: str = CNJ_DIGITS) -> str:
+def _href_binario(uuid: str, numero_processo: str = CNJ_1) -> str:
     return f"/processos/{numero_processo}/documentos/{uuid}/binario"
 
 
@@ -115,7 +110,7 @@ def _href_binario(uuid: str, numero_processo: str = CNJ_DIGITS) -> str:
 def test_download_documents_baixa_texto_e_binario(mocker):
     """``hrefTexto`` + ``hrefBinario`` -> texto + binario na linha de saida."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
 
     base_df = _base_df([
         _doc_meta(href_texto=_href_texto(UUID_TEXT_1), href_binario=_href_binario(UUID_BIN_1)),
@@ -123,13 +118,13 @@ def test_download_documents_baixa_texto_e_binario(mocker):
 
     responses.add(
         responses.GET,
-        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{UUID_TEXT_1}/texto",
+        f"{TEXT_URL}/{CNJ_1}/documentos/{UUID_TEXT_1}/texto",
         body=load_sample("jusbr", "documents/text_typical.txt"),
         status=200,
     )
     responses.add(
         responses.GET,
-        f"{BASE_BINARY_URL}/{CNJ_DIGITS}/documentos/{UUID_BIN_1}/binario",
+        f"{API_URL}/{CNJ_1}/documentos/{UUID_BIN_1}/binario",
         body=load_sample_bytes("jusbr", "documents/binary_typical.bin"),
         status=200,
         content_type="application/pdf",
@@ -140,14 +135,14 @@ def test_download_documents_baixa_texto_e_binario(mocker):
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
     assert df.columns[0] == "numero_processo"
-    assert df.iloc[0]["numero_processo"] == CNJ_DIGITS
+    assert df.iloc[0]["numero_processo"] == CNJ_1
     assert isinstance(df.iloc[0]["texto"], str)
     assert len(df.iloc[0]["texto"]) > 0
     assert isinstance(df.iloc[0]["_raw_binary_api"], bytes)
     assert len(df.iloc[0]["_raw_binary_api"]) > 0
     # O ``AuthPdpj`` em ``session.auth`` põe o token nas duas requisições.
     assert [chamada.request.headers["Authorization"] for chamada in responses.calls] == [
-        f"Bearer {_fake_jwt()}"
+        f"Bearer {jwt_de_teste()}"
     ] * 2
 
 
@@ -158,7 +153,7 @@ def test_download_documents_sem_href_binario_baixa_so_texto(mocker):
     Followup 3 da #141: download parcial em vez de skip.
     """
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
 
     base_df = _base_df([
         _doc_meta(href_texto=_href_texto(UUID_TEXT_1), href_binario=None),
@@ -166,7 +161,7 @@ def test_download_documents_sem_href_binario_baixa_so_texto(mocker):
 
     responses.add(
         responses.GET,
-        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{UUID_TEXT_1}/texto",
+        f"{TEXT_URL}/{CNJ_1}/documentos/{UUID_TEXT_1}/texto",
         body=load_sample("jusbr", "documents/text_typical.txt"),
         status=200,
     )
@@ -183,7 +178,7 @@ def test_download_documents_sem_href_binario_baixa_so_texto(mocker):
 def test_download_documents_sem_href_texto_baixa_so_binario(mocker):
     """Sem ``hrefTexto``: linha com ``_raw_binary_api`` populado e ``texto == None``."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
 
     base_df = _base_df([
         _doc_meta(href_texto=None, href_binario=_href_binario(UUID_BIN_1)),
@@ -191,7 +186,7 @@ def test_download_documents_sem_href_texto_baixa_so_binario(mocker):
 
     responses.add(
         responses.GET,
-        f"{BASE_BINARY_URL}/{CNJ_DIGITS}/documentos/{UUID_BIN_1}/binario",
+        f"{API_URL}/{CNJ_1}/documentos/{UUID_BIN_1}/binario",
         body=load_sample_bytes("jusbr", "documents/binary_typical.bin"),
         status=200,
         content_type="application/pdf",
@@ -211,7 +206,7 @@ def test_download_documents_sem_href_texto_baixa_so_binario(mocker):
 def test_download_documents_href_texto_malformado_baixa_so_binario(mocker):
     """``hrefTexto`` sem ``/documentos/`` -> sem UUID de texto -> baixa so binario."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
 
     base_df = _base_df([
         _doc_meta(href_texto="/path/sem/marcador", href_binario=_href_binario(UUID_BIN_1)),
@@ -219,7 +214,7 @@ def test_download_documents_href_texto_malformado_baixa_so_binario(mocker):
 
     responses.add(
         responses.GET,
-        f"{BASE_BINARY_URL}/{CNJ_DIGITS}/documentos/{UUID_BIN_1}/binario",
+        f"{API_URL}/{CNJ_1}/documentos/{UUID_BIN_1}/binario",
         body=load_sample_bytes("jusbr", "documents/binary_typical.bin"),
         status=200,
         content_type="application/pdf",
@@ -238,7 +233,7 @@ def test_download_documents_href_texto_malformado_baixa_so_binario(mocker):
 def test_download_documents_ambos_hrefs_ausentes_pula_documento(mocker):
     """Sem ``hrefTexto`` nem ``hrefBinario`` -> documento pulado, sem HTTP."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
 
     base_df = _base_df([
         _doc_meta(href_texto=None, href_binario=None),
@@ -254,7 +249,7 @@ def test_download_documents_ambos_hrefs_ausentes_pula_documento(mocker):
 def test_download_documents_max_docs_per_process_limita(mocker):
     """``max_docs_per_process=1`` com 2 docs -> baixa apenas o primeiro."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
 
     base_df = _base_df([
         _doc_meta(
@@ -276,13 +271,13 @@ def test_download_documents_max_docs_per_process_limita(mocker):
     # ``responses.activate`` falharia o teste.
     responses.add(
         responses.GET,
-        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{UUID_TEXT_1}/texto",
+        f"{TEXT_URL}/{CNJ_1}/documentos/{UUID_TEXT_1}/texto",
         body=load_sample("jusbr", "documents/text_typical.txt"),
         status=200,
     )
     responses.add(
         responses.GET,
-        f"{BASE_BINARY_URL}/{CNJ_DIGITS}/documentos/{UUID_BIN_1}/binario",
+        f"{API_URL}/{CNJ_1}/documentos/{UUID_BIN_1}/binario",
         body=load_sample_bytes("jusbr", "documents/binary_typical.bin"),
         status=200,
         content_type="application/pdf",
@@ -298,12 +293,12 @@ def test_download_documents_max_docs_per_process_limita(mocker):
 def test_download_documents_limite_e_independente_entre_processos(mocker):
     """Cotas normalizadas e independentes preservam a ordem intercalada."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
     linhas = [
-        (CNJ_DIGITS, [(UUID_TEXT_1, "a-1")]),
-        (CNJ_DIGITS_2, [(UUID_TEXT_3, "b-1")]),
-        (CNJ_FORMATTED, [(UUID_TEXT_2, "a-2"), (UUID_TEXT_5, "a-3")]),
-        (CNJ_FORMATTED_2, [(UUID_TEXT_4, "b-2"), (UUID_TEXT_6, "b-3")]),
+        (CNJ_1, [(UUID_TEXT_1, "a-1")]),
+        (CNJ_2, [(UUID_TEXT_3, "b-1")]),
+        (CNJ_1_FORMATADO, [(UUID_TEXT_2, "a-2"), (UUID_TEXT_5, "a-3")]),
+        (CNJ_2_FORMATADO, [(UUID_TEXT_4, "b-2"), (UUID_TEXT_6, "b-3")]),
     ]
     base_df = pd.concat(
         [
@@ -323,15 +318,15 @@ def test_download_documents_limite_e_independente_entre_processos(mocker):
         ignore_index=True,
     )
     expected_requests = [
-        (CNJ_DIGITS, UUID_TEXT_1),
-        (CNJ_DIGITS_2, UUID_TEXT_3),
-        (CNJ_DIGITS, UUID_TEXT_2),
-        (CNJ_DIGITS_2, UUID_TEXT_4),
+        (CNJ_1, UUID_TEXT_1),
+        (CNJ_2, UUID_TEXT_3),
+        (CNJ_1, UUID_TEXT_2),
+        (CNJ_2, UUID_TEXT_4),
     ]
     for numero_processo, uuid in expected_requests:
         responses.add(
             responses.GET,
-            f"{BASE_TEXT_URL}/{numero_processo}/documentos/{uuid}/texto",
+            f"{TEXT_URL}/{numero_processo}/documentos/{uuid}/texto",
             body=load_sample("jusbr", "documents/text_typical.txt"),
             status=200,
         )
@@ -339,10 +334,10 @@ def test_download_documents_limite_e_independente_entre_processos(mocker):
     df = scraper.download_documents(base_df, max_docs_per_process=2)
 
     assert df["numero_processo"].tolist() == [
-        CNJ_DIGITS,
-        CNJ_DIGITS_2,
-        CNJ_FORMATTED,
-        CNJ_FORMATTED_2,
+        CNJ_1,
+        CNJ_2,
+        CNJ_1_FORMATADO,
+        CNJ_2_FORMATADO,
     ]
     assert df["idDocumento"].tolist() == ["a-1", "b-1", "a-2", "b-2"]
     assert len(responses.calls) == 4
@@ -352,7 +347,7 @@ def test_download_documents_limite_e_independente_entre_processos(mocker):
 def test_download_documents_limite_zero_nao_baixa_nem_pausa(mocker):
     """Limite zero retorna vazio antes de iterar metadados ou fazer HTTP."""
     sleep = mocker.patch("time.sleep")
-    scraper = _authenticated_scraper(sleep_time=0.25)
+    scraper = raspador_autenticado(sleep_time=0.25)
     base_df = _base_df([
         _doc_meta(
             href_texto=_href_texto(UUID_TEXT_1),
@@ -388,7 +383,7 @@ def test_download_documents_respeita_prioridade_dos_caminhos_de_metadata(
 ):
     """O primeiro caminho não vazio vence; ``tramitacaoAtual`` aceita ndarray."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
     doc_dados_basicos = _doc_meta(
         href_texto=_href_texto(UUID_TEXT_1),
         href_binario=None,
@@ -427,7 +422,7 @@ def test_download_documents_respeita_prioridade_dos_caminhos_de_metadata(
 
     responses.add(
         responses.GET,
-        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{expected_uuid}/texto",
+        f"{TEXT_URL}/{CNJ_1}/documentos/{expected_uuid}/texto",
         body=load_sample("jusbr", "documents/text_typical.txt"),
         status=200,
     )
@@ -441,7 +436,7 @@ def test_download_documents_respeita_prioridade_dos_caminhos_de_metadata(
 def test_download_documents_limite_conta_so_linhas_produzidas_e_pausa_so_entre_downloads(mocker):
     """Metadata inválida ou sem UUID não consome limite nem conta como pedido para a pausa."""
     pausas = relogio_do_intervalo(mocker)
-    scraper = _authenticated_scraper(sleep_time=0.25)
+    scraper = raspador_autenticado(sleep_time=0.25)
     documentos = [
         "metadata-invalida",
         _doc_meta(href_texto=None, href_binario=None, idDocumento="sem-uuid"),
@@ -450,14 +445,14 @@ def test_download_documents_limite_conta_so_linhas_produzidas_e_pausa_so_entre_d
     ]
     responses.add(
         responses.GET,
-        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{UUID_TEXT_1}/texto",
+        f"{TEXT_URL}/{CNJ_1}/documentos/{UUID_TEXT_1}/texto",
         body=load_sample("jusbr", "documents/text_typical.txt"),
         status=200,
     )
 
     responses.add(
         responses.GET,
-        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{UUID_TEXT_2}/texto",
+        f"{TEXT_URL}/{CNJ_1}/documentos/{UUID_TEXT_2}/texto",
         body=load_sample("jusbr", "documents/text_typical.txt"),
         status=200,
     )
@@ -472,7 +467,7 @@ def test_download_documents_limite_conta_so_linhas_produzidas_e_pausa_so_entre_d
 def test_download_documents_preserva_ordem_de_colunas_e_extras(mocker):
     """Colunas preferenciais, mesmo ausentes do metadado, vêm antes dos extras ordenados."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
     documento = _doc_meta(
         href_texto=_href_texto(UUID_TEXT_1),
         href_binario=None,
@@ -482,7 +477,7 @@ def test_download_documents_preserva_ordem_de_colunas_e_extras(mocker):
     )
     responses.add(
         responses.GET,
-        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{UUID_TEXT_1}/texto",
+        f"{TEXT_URL}/{CNJ_1}/documentos/{UUID_TEXT_1}/texto",
         body=load_sample("jusbr", "documents/text_typical.txt"),
         status=200,
     )
@@ -521,7 +516,7 @@ def test_download_documents_preserva_ordem_de_colunas_e_extras(mocker):
 def test_download_documents_campos_calculados_prevalecem_sobre_metadata(mocker):
     """Metadados externos não sobrescrevem processo nem conteúdo baixado."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
     documento = _doc_meta(
         href_texto=_href_texto(UUID_TEXT_1),
         href_binario=None,
@@ -533,14 +528,14 @@ def test_download_documents_campos_calculados_prevalecem_sobre_metadata(mocker):
     raw_text = "conteúdo real"
     responses.add(
         responses.GET,
-        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{UUID_TEXT_1}/texto",
+        f"{TEXT_URL}/{CNJ_1}/documentos/{UUID_TEXT_1}/texto",
         body=raw_text,
         status=200,
     )
 
     df = scraper.download_documents(_base_df([documento]))
 
-    assert df.loc[0, "numero_processo"] == CNJ_DIGITS
+    assert df.loc[0, "numero_processo"] == CNJ_1
     assert df.loc[0, "texto"] == raw_text
     assert df.loc[0, "_raw_text_api"] == raw_text
     assert df.loc[0, "_raw_binary_api"] is None
@@ -560,7 +555,7 @@ def test_download_documents_sem_auth_levanta_runtime_error():
 def test_download_documents_linha_sem_numero_processo_e_pulada(mocker, vazio):
     """Linha sem ``numeroProcesso`` (``None`` do ``cpopg`` que falhou, ``NaN`` de CSV) não derruba o lote."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
     sem_numero = _base_df([_doc_meta(href_texto=_href_texto(UUID_TEXT_2), href_binario=None)])
     sem_numero["numeroProcesso"] = vazio
     base_df = pd.concat(
@@ -569,7 +564,7 @@ def test_download_documents_linha_sem_numero_processo_e_pulada(mocker, vazio):
     )
     responses.add(
         responses.GET,
-        f"{BASE_TEXT_URL}/{CNJ_DIGITS}/documentos/{UUID_TEXT_1}/texto",
+        f"{TEXT_URL}/{CNJ_1}/documentos/{UUID_TEXT_1}/texto",
         body=load_sample("jusbr", "documents/text_typical.txt"),
         status=200,
     )
@@ -591,14 +586,14 @@ def test_download_documents_kwarg_desconhecido_levanta_type_error():
 
 @pytest.mark.parametrize("base_df", [None, []])
 def test_download_documents_rejeita_base_que_nao_e_dataframe(base_df):
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
 
     with pytest.raises(ValidationError, match="base_df"):
         scraper.download_documents(base_df)
 
 
 def test_download_documents_rejeita_limite_negativo():
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
 
     with pytest.raises(ValidationError, match="max_docs_per_process"):
         scraper.download_documents(_base_df([]), max_docs_per_process=-1)

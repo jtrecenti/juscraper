@@ -10,16 +10,14 @@ mesmo acontece com ``>>>`` em texto livre ou no cabeçalho NumPy
 ``Examples``/``--------``, que o parser Google não reconhece.
 """
 
-import ast
 
 import griffe
 import pytest
 
 from tests._api_publicada import pacote as carregar_pacote
-from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
+from tests._ast_do_pacote import docstrings_do_pacote
 
 CABECALHO = "Examples: Exemplo"
-_NOS_COM_DOCSTRING = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 def _recuo(linha: str) -> int:
@@ -62,22 +60,11 @@ def problemas_da_docstring(texto: str) -> list[tuple[int, str]]:
 
 
 def _violacoes_do_pacote() -> list[str]:
-    violacoes = []
-    for relativo, arvore in arvores_do_pacote().items():
-        for no in nos_da_arvore(arvore):
-            if not isinstance(no, _NOS_COM_DOCSTRING) or not no.body:
-                continue
-            primeiro = no.body[0]
-            if not (
-                isinstance(primeiro, ast.Expr)
-                and isinstance(primeiro.value, ast.Constant)
-                and isinstance(primeiro.value.value, str)
-            ):
-                continue
-            for deslocamento, motivo in problemas_da_docstring(primeiro.value.value):
-                caminho = f"src/juscraper/{relativo}"
-                violacoes.append(f"{caminho}:{primeiro.value.lineno + deslocamento}: {motivo}")
-    return violacoes
+    return [
+        f"{caminho}:{linha + deslocamento}: {motivo}"
+        for caminho, linha, texto in docstrings_do_pacote()
+        for deslocamento, motivo in problemas_da_docstring(texto)
+    ]
 
 
 def test_exemplos_do_pacote_ficam_na_secao_examples():

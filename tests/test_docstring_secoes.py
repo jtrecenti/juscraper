@@ -12,14 +12,13 @@ texto livre por convenção de ``docs/_dev/docstrings.md``, porque o quartodoc n
 seção ``Warns`` e não há seção Google para aliases.
 """
 
-import ast
 
 import griffe
 import pytest
 
 from juscraper.utils.texto import para_ascii
-from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
-from tests.test_docstring_examples import _NOS_COM_DOCSTRING, _linhas_sem_margem, _recuo
+from tests._ast_do_pacote import docstrings_do_pacote
+from tests.test_docstring_examples import _linhas_sem_margem, _recuo
 
 # Nome em português, sem acento e em minúsculas, -> cabeçalho que o griffe reconhece.
 SECOES_TRADUZIDAS = {
@@ -67,22 +66,11 @@ def problemas_da_docstring(texto: str) -> list[tuple[int, str]]:
 
 
 def _violacoes_do_pacote() -> list[str]:
-    violacoes = []
-    for relativo, arvore in arvores_do_pacote().items():
-        for no in nos_da_arvore(arvore):
-            if not isinstance(no, _NOS_COM_DOCSTRING) or not no.body:
-                continue
-            primeiro = no.body[0]
-            if not (
-                isinstance(primeiro, ast.Expr)
-                and isinstance(primeiro.value, ast.Constant)
-                and isinstance(primeiro.value.value, str)
-            ):
-                continue
-            caminho = f"src/juscraper/{relativo}"
-            for deslocamento, motivo in problemas_da_docstring(primeiro.value.value):
-                violacoes.append(f"{caminho}:{primeiro.value.lineno + deslocamento}: {motivo}")
-    return violacoes
+    return [
+        f"{caminho}:{linha + deslocamento}: {motivo}"
+        for caminho, linha, texto in docstrings_do_pacote()
+        for deslocamento, motivo in problemas_da_docstring(texto)
+    ]
 
 
 def test_secoes_do_pacote_tem_nome_em_ingles():

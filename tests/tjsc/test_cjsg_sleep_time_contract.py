@@ -8,35 +8,20 @@ em refatorações futuras (ex.: esquecer ``sleep_time=self.sleep_time``
 no ``cjsg_download``).
 """
 import responses
-from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
-from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
-from juscraper.courts.tjsc.schemas import InputCJSGTJSC
-from tests._helpers import load_sample_bytes, relogio_do_intervalo
+from tests._helpers import relogio_do_intervalo
+from tests.tjsc._cjsg import add_page
 
 SLEEP_VALUE = 0.42
-
-
-def _add_page(pesquisa: str, pagina: int, sample_path: str) -> None:
-    responses.add(
-        responses.POST,
-        cjsg_url_for_page(pagina),
-        body=load_sample_bytes("tjsc", sample_path),
-        status=200,
-        content_type="text/html; charset=iso-8859-1",
-        match=[urlencoded_params_matcher(
-            build_cjsg_form_body(InputCJSGTJSC(pesquisa=pesquisa), page=pagina), allow_blank=True
-        )],
-    )
 
 
 @responses.activate
 def test_cjsg_respeita_sleep_time_do_construtor(mocker):
     """Valor passado em ``jus.scraper(..., sleep_time=X)`` aparece em ``time.sleep``."""
     pausas = relogio_do_intervalo(mocker)
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.html")
-    _add_page("dano moral", 2, "cjsg/results_normal_page_02.html")
+    add_page("dano moral", 1, "cjsg/results_normal_page_01.html")
+    add_page("dano moral", 2, "cjsg/results_normal_page_02.html")
 
     jus.scraper("tjsc", sleep_time=SLEEP_VALUE).cjsg(
         "dano moral", paginas=range(1, 3),

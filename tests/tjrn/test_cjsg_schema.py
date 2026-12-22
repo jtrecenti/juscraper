@@ -8,6 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
+from tests.tjrn._cjsg import FILTROS_SEM_EMENTA
 
 
 @pytest.mark.parametrize("jurisdicoes", ["TJ", "TR"])
@@ -67,17 +68,7 @@ def test_tjrn_aceita_decisao_no_seu_grau(filtros):
     InputCJSGTJRN(pesquisa="", **filtros)
 
 
-@pytest.mark.parametrize(
-    "filtros",
-    [
-        {"decisoes": "Sentença"},
-        {"grau": "1"},
-        {"decisoes": "Decisão", "grau": "1"},
-        {"decisoes": "Decisão", "jurisdicoes": "TJ"},
-        {"decisoes": "Decisão", "jurisdicoes": "TR", "grau": "2"},
-        {"decisoes": "Decisão", "sistema": "PJE"},
-    ],
-)
+@pytest.mark.parametrize("filtros", FILTROS_SEM_EMENTA)
 def test_tjrn_recusa_termo_na_ementa_sem_ementa(filtros):
     """So os acordaos tem ementa: com termo na ementa, os demais dao 0 resultados no portal.
 

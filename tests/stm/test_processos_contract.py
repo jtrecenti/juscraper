@@ -16,7 +16,7 @@ from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialErr
 from juscraper.courts.stm.download import BASE_URL
 from juscraper.courts.stm.listar_processos_download import build_processos_params
 from juscraper.courts.stm.listar_processos_parse import COLUNAS, processos_parse_manager
-from tests._helpers import load_sample, load_sample_bytes, params_enviados, relogio_do_intervalo
+from tests._helpers import load_sample, load_sample_bytes, params_enviados, relogio_do_intervalo, trocar
 
 AER_FISICO: dict[str, Any] = {"orgao": "1ª AUDITORIA(AER) DA 1ª CJM", "meio": "FÍSICO"}
 
@@ -213,11 +213,11 @@ def test_rotulo_novo_da_capa_vai_para_outros_campos(mocker):
     """
     mocker.patch("time.sleep")
     numero = "7000374-06.2020.7.00.0000"
-    html = load_sample("stm", "processos/stm_relator.html").replace(
+    html = trocar(
+        load_sample("stm", "processos/stm_relator.html"),
         "<dt>Classe:</dt>",
         "<dt>Campo Novo:</dt>\n<dd>VALOR NOVO</dd>\n<dt>Outro:</dt>\n<dd>UM</dd>\n<dt>Outro:</dt>\n<dd>DOIS</dd>\n"
         "<dt>Classe:</dt>",
-        1,
     )
     _add("stm_relator.html", numero, body=html)
 
@@ -303,7 +303,7 @@ def test_retomada_continua_sem_repetir_paginas(mocker, tmp_path):
 
 
 def test_data_de_autuacao_fora_do_formato_vira_nat():
-    html = load_sample("stm", "processos/stm_relator.html").replace("08/06/2020 15:09:43", "08/06/2020")
+    html = trocar(load_sample("stm", "processos/stm_relator.html"), "08/06/2020 15:09:43", "08/06/2020")
     df = processos_parse_manager([html])
 
     assert df["data_autuacao"].isna().all()

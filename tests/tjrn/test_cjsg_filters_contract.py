@@ -18,6 +18,7 @@ import juscraper as jus
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from tests._helpers import corpo_json_enviado, load_sample
+from tests.tjrn._cjsg import FILTROS_SEM_EMENTA
 
 
 @responses.activate
@@ -221,17 +222,7 @@ def test_cjsg_decisoes_fora_do_seu_grau_levanta_validation_error(filtros, metodo
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@pytest.mark.parametrize(
-    "filtros",
-    [
-        {"decisoes": "Sentença"},
-        {"grau": "1"},
-        {"decisoes": "Decisão", "grau": "1"},
-        {"decisoes": "Decisão", "jurisdicoes": "TJ"},
-        {"decisoes": "Decisão", "jurisdicoes": "TR"},
-        {"decisoes": "Decisão", "sistema": "PJE"},
-    ],
-)
+@pytest.mark.parametrize("filtros", FILTROS_SEM_EMENTA)
 def test_cjsg_termo_na_ementa_sem_ementa_levanta_validation_error(filtros, metodo):
     """So os acordaos tem ementa, onde ``pesquisa`` busca por padrao: com termo,
     sentencas, decisoes de 1o grau e monocraticas de ``"TJ"``, ``"TR"`` ou do

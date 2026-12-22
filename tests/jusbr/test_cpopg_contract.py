@@ -26,7 +26,6 @@ projeto: nunca sintetizar a mao).
 """
 import json
 
-import jwt
 import pandas as pd
 import pytest
 import responses
@@ -36,28 +35,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.aggregators.jusbr.download import USER_AGENT
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
-
-LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
-DETAILS_URL_PREFIX = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
-HMAC_KEY = "0123456789abcdef0123456789abcdef-test"
-
-# Constantes neutras coordenadas com o capture script. Quando o capture script
-# sanitiza um CNJ real, substitui por estes valores; os testes batem nos mesmos.
-NEUTRAL_CNJ_1 = "0000000-00.0000.0.00.0000"
-NEUTRAL_CNJ_1_DIGITS = "00000000000000000000"
-NEUTRAL_CNJ_2 = "1111111-11.1111.1.11.1111"
-NEUTRAL_CNJ_2_DIGITS = "11111111111111111111"
-
-
-def _fake_jwt() -> str:
-    encoded: str = jwt.encode({"sub": "tester", "exp": 9999999999}, HMAC_KEY, algorithm="HS256")
-    return encoded
-
-
-def _authenticated_scraper(sleep_time: float = 0.0):
-    scraper = jus.scraper("jusbr", sleep_time=sleep_time)
-    scraper.auth(_fake_jwt())
-    return scraper
+from tests.jusbr._raspador import CNJ_1, CNJ_1_FORMATADO, CNJ_2, CNJ_2_FORMATADO, LIST_URL, raspador_autenticado
 
 
 def _lista_e_detalhes(sample: str, cnj_digitos: str) -> None:
@@ -77,7 +55,7 @@ def _lista_e_detalhes(sample: str, cnj_digitos: str) -> None:
     )
     responses.add(
         responses.GET,
-        f"{DETAILS_URL_PREFIX}{json.loads(lista)['content'][0]['numeroProcesso']}",
+        f"{LIST_URL}{json.loads(lista)['content'][0]['numeroProcesso']}",
         body=load_sample("jusbr", f"cpopg/{sample}_details.json"),
         status=200,
         content_type="application/json",
@@ -88,10 +66,10 @@ def _lista_e_detalhes(sample: str, cnj_digitos: str) -> None:
 def test_cpopg_typical_single_processo(mocker):
     """Um CNJ formatado -> 1 lista (so com digitos, pelo matcher) + 1 detalhes -> DataFrame com colunas do parser."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
-    _lista_e_detalhes("typical_single", NEUTRAL_CNJ_1_DIGITS)
+    scraper = raspador_autenticado()
+    _lista_e_detalhes("typical_single", CNJ_1)
 
-    df = scraper.cpopg(NEUTRAL_CNJ_1)
+    df = scraper.cpopg(CNJ_1_FORMATADO)
 
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
@@ -100,7 +78,7 @@ def test_cpopg_typical_single_processo(mocker):
     # Sem fallback, processo_pesquisado nao aparece — primeira coluna e
     # ``processo`` (insertion order do dict do parser).
     assert df.columns[0] == "processo"
-    assert df.iloc[0]["processo"] == NEUTRAL_CNJ_1_DIGITS
+    assert df.iloc[0]["processo"] == CNJ_1
     # A PDPJ recusa User-Agent que não é de navegador, e o default do core é ``juscraper/<versão>``.
     assert {chamada.request.headers["User-Agent"] for chamada in responses.calls} == {USER_AGENT}
 
@@ -109,33 +87,33 @@ def test_cpopg_typical_single_processo(mocker):
 def test_cpopg_lista_de_cnjs(mocker):
     """``id_cnj`` como ``list[str]`` -> 2 listas + 2 detalhes em ordem."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
-    _lista_e_detalhes("list_two_first", NEUTRAL_CNJ_1_DIGITS)
-    _lista_e_detalhes("list_two_second", NEUTRAL_CNJ_2_DIGITS)
+    scraper = raspador_autenticado()
+    _lista_e_detalhes("list_two_first", CNJ_1)
+    _lista_e_detalhes("list_two_second", CNJ_2)
 
-    df = scraper.cpopg([NEUTRAL_CNJ_1, NEUTRAL_CNJ_2])
+    df = scraper.cpopg([CNJ_1_FORMATADO, CNJ_2_FORMATADO])
 
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 2
     assert {"processo", "numeroProcesso", "detalhes"} <= set(df.columns)
-    assert sorted(df["processo"].tolist()) == sorted([NEUTRAL_CNJ_1_DIGITS, NEUTRAL_CNJ_2_DIGITS])
+    assert sorted(df["processo"].tolist()) == sorted([CNJ_1, CNJ_2])
 
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_no_results(mocker):
     """CNJ inexistente: a API responde 404 -> fallback com ``processo_pesquisado``."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
 
     responses.add(
         responses.GET,
         LIST_URL,
         json={"erro": "Processo não encontrado"},
         status=404,
-        match=[query_param_matcher({"numeroProcesso": NEUTRAL_CNJ_1_DIGITS})],
+        match=[query_param_matcher({"numeroProcesso": CNJ_1})],
     )
 
-    df = scraper.cpopg(NEUTRAL_CNJ_1)
+    df = scraper.cpopg(CNJ_1_FORMATADO)
 
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
@@ -144,15 +122,15 @@ def test_cpopg_no_results(mocker):
     # Fallback dispara a reordenacao -> primeira coluna e processo_pesquisado.
     assert df.columns[0] == "processo_pesquisado"
     assert df.iloc[0]["status_consulta"] == "Nao encontrado na lista inicial"
-    assert df.iloc[0]["processo"] == NEUTRAL_CNJ_1_DIGITS
-    assert df.iloc[0]["processo_pesquisado"] == NEUTRAL_CNJ_1_DIGITS
+    assert df.iloc[0]["processo"] == CNJ_1
+    assert df.iloc[0]["processo_pesquisado"] == CNJ_1
 
 
 @responses.activate(registry=OrderedRegistry)
 def test_cpopg_cnj_invalido_nao_dispara_http(mocker):
     """``clean_cnj("abcde")`` retorna ``""`` -> fallback sem HTTP."""
     mocker.patch("time.sleep")
-    scraper = _authenticated_scraper()
+    scraper = raspador_autenticado()
 
     df = scraper.cpopg("abcde")
 
@@ -170,7 +148,7 @@ def test_cpopg_sem_auth_levanta_runtime_error():
     """Sem ``auth(token)`` previo, ``cpopg`` aborta antes de qualquer HTTP."""
     scraper = jus.scraper("jusbr")
     with pytest.raises(RuntimeError, match=r"[Aa]utentica"):
-        scraper.cpopg(NEUTRAL_CNJ_1)
+        scraper.cpopg(CNJ_1_FORMATADO)
 
 
 def test_kwarg_desconhecido_e_rejeitado():
@@ -178,4 +156,4 @@ def test_kwarg_desconhecido_e_rejeitado():
 
     A validacao precede a checagem de auth, por isso o teste nao chama ``auth()``.
     """
-    assert_unknown_kwarg_raises(jus.scraper("jusbr").cpopg, "filtro_inexistente", NEUTRAL_CNJ_1)
+    assert_unknown_kwarg_raises(jus.scraper("jusbr").cpopg, "filtro_inexistente", CNJ_1_FORMATADO)

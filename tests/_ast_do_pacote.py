@@ -79,6 +79,24 @@ def achados_nos_raspadores(regra: Callable[[ast.Module], list[_Achado]]) -> dict
     }
 
 
+_NOS_COM_DOCSTRING = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def docstrings_do_pacote() -> Iterator[tuple[str, int, str]]:
+    """``(caminho, linha, texto)`` da docstring de cada módulo, classe e função do pacote."""
+    for relativo, arvore in arvores_do_pacote().items():
+        for no in nos_da_arvore(arvore):
+            if not isinstance(no, _NOS_COM_DOCSTRING) or not no.body:
+                continue
+            primeiro = no.body[0]
+            if (
+                isinstance(primeiro, ast.Expr)
+                and isinstance(primeiro.value, ast.Constant)
+                and isinstance(primeiro.value.value, str)
+            ):
+                yield f"src/juscraper/{relativo}", primeiro.value.lineno, primeiro.value.value
+
+
 @functools.cache
 def nos_da_arvore(arvore: ast.AST) -> tuple[ast.AST, ...]:
     """Os nós de ``arvore`` na ordem de :func:`ast.walk`, caminhados uma vez por processo; só para leitura.

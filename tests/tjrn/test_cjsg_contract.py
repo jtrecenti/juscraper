@@ -11,7 +11,7 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
-from tests._helpers import load_sample
+from tests._helpers import load_sample, relogio_do_intervalo
 
 CJSG_MIN_COLUMNS = {
     "processo", "classe", "orgao_julgador", "colegiado",
@@ -67,3 +67,15 @@ def test_cjsg_no_results(mocker):
 
     assert isinstance(df, pd.DataFrame)
     assert df.empty
+
+
+@responses.activate
+def test_cjsg_respeita_sleep_time_do_construtor(mocker):
+    """O ``sleep_time`` do construtor chega ao ``time.sleep`` do manager (antes da #250, ``time.sleep(1)`` fixo)."""
+    pausas = relogio_do_intervalo(mocker)
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
+
+    jus.scraper("tjrn", sleep_time=0.42).cjsg("dano moral", paginas=range(1, 3))
+
+    assert pausas == [0.42]

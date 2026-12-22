@@ -8,12 +8,24 @@ utilitárias, não fixtures pytest.
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
+import pytest
 import responses
 
 from tests._helpers import load_sample, urlencoded_body_subset_matcher
 
 INDEX_URL = "https://jurisprudencia.tjrr.jus.br/index.xhtml"
+
+#: ``pytestmark`` dos contratos do ``cjsg``: pula quando os samples ainda não foram capturados.
+SEM_SAMPLES = pytest.mark.skipif(
+    not (Path(__file__).parent / "samples" / "cjsg" / "step_01_consulta.html").exists(),
+    reason=(
+        "TJRR samples ainda não capturados — rode "
+        "`python -m tests.fixtures.capture.tjrr` para popular "
+        "tests/tjrr/samples/cjsg/."
+    ),
+)
 
 
 def add_get_initial() -> None:
@@ -110,4 +122,16 @@ def add_page_2_ajax() -> None:
         "cjsg/step_04_pagina_02_monocraticas.xml",
         "10",
         get_datatable_id("dataTablePesquisa2"),
+    )
+
+
+def add_post_initial(sample_path: str) -> None:
+    """POST inicial do formulário, que devolve a primeira página inline em HTML."""
+    responses.add(
+        responses.POST,
+        INDEX_URL,
+        body=load_sample("tjrr", sample_path),
+        status=200,
+        content_type="text/html; charset=UTF-8",
+        match=[urlencoded_body_subset_matcher({"menuinicial": "menuinicial"})],
     )

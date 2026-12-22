@@ -9,38 +9,16 @@ refatorações futuras do pipeline ``client.py`` → manager.
 """
 from __future__ import annotations
 
-from pathlib import Path
-
-import pytest
 import responses
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from tests._helpers import load_sample, relogio_do_intervalo, urlencoded_body_subset_matcher
-from tests.tjrr._helpers import INDEX_URL, add_get_initial, add_page_2_ajax
+from tests._helpers import relogio_do_intervalo
+from tests.tjrr._helpers import SEM_SAMPLES, add_get_initial, add_page_2_ajax, add_post_initial
 
 SLEEP_VALUE = 0.42
 
-_SAMPLES_DIR = Path(__file__).parent / "samples" / "cjsg"
-pytestmark = pytest.mark.skipif(
-    not (_SAMPLES_DIR / "step_01_consulta.html").exists(),
-    reason=(
-        "TJRR samples ainda não capturados — rode "
-        "`python -m tests.fixtures.capture.tjrr` para popular "
-        "tests/tjrr/samples/cjsg/."
-    ),
-)
-
-
-def _add_post_initial(sample_path: str):
-    responses.add(
-        responses.POST,
-        INDEX_URL,
-        body=load_sample("tjrr", sample_path),
-        status=200,
-        content_type="text/html; charset=UTF-8",
-        match=[urlencoded_body_subset_matcher({"menuinicial": "menuinicial"})],
-    )
+pytestmark = SEM_SAMPLES
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -48,7 +26,7 @@ def test_cjsg_respeita_sleep_time_do_construtor(mocker):
     """Valor passado em ``jus.scraper(..., sleep_time=X)`` aparece em ``time.sleep``."""
     pausas = relogio_do_intervalo(mocker)
     add_get_initial()
-    _add_post_initial("cjsg/step_02_search.html")
+    add_post_initial("cjsg/step_02_search.html")
     add_page_2_ajax()
 
     jus.scraper("tjrr", sleep_time=SLEEP_VALUE).cjsg(

@@ -4,14 +4,10 @@ from __future__ import annotations
 from typing import Any
 
 import juscraper as jus
+from tests._helpers import jwt_de_teste
 
-# Token JWT minimo (header + payload com ``exp`` futura) so para passar pelo
-# decoder do PyJWT em ``PdpjScraper.auth``. Nao bate com nenhuma chave real:
-# os testes mockam a rede e nunca o enviam para fora.
-FAKE_TOKEN = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
+# Os testes mockam a rede e nunca enviam o token para fora.
+FAKE_TOKEN = jwt_de_teste()
 PROC = "10029886420194014100"
 OUTRO = "00000011120248260100"
 

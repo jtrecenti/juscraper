@@ -5,17 +5,12 @@ nao aparecem no log -- apenas a contagem de claims.
 """
 import logging
 
-import jwt
-
 import juscraper as jus
+from tests._helpers import jwt_de_teste
 
 
 def test_auth_nao_loga_valores_dos_claims(caplog):
-    token = jwt.encode(
-        {"sub": "usuario-secreto-123", "email": "vazou@example.com"},
-        "x" * 32,
-        algorithm="HS256",
-    )
+    token = jwt_de_teste(sub="usuario-secreto-123", email="vazou@example.com")
     scraper = jus.scraper("jusbr", verbose=2)
     with caplog.at_level(logging.DEBUG, logger="juscraper.aggregators.jusbr.client"):
         assert scraper.auth(token) is True
