@@ -13,6 +13,7 @@ from collections.abc import Callable
 from typing import TypeGuard
 
 import pytest
+from unidecode import unidecode  # só no extra dev, como referência; o pacote não depende dele
 
 from juscraper.utils.texto import chave_de_comparacao, para_ascii, sem_acento
 from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
@@ -28,8 +29,6 @@ _COBERTOS = [
 
 
 def test_para_ascii_igual_ao_unidecode_nos_blocos_cobertos() -> None:
-    # O unidecode fica só no extra dev, como referência; o pacote não depende dele.
-    unidecode = pytest.importorskip("unidecode").unidecode
     diferentes = {ch: (para_ascii(ch), unidecode(ch)) for ch in _COBERTOS if para_ascii(ch) != unidecode(ch)}
     assert diferentes == {}
 

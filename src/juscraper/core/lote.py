@@ -199,6 +199,7 @@ def _baixar_com_pasta(
 
     def linha_da_tabela(posicao: int, download: _Download) -> pd.DataFrame:
         colunas = {lote.coluna_caminho: [download.caminho], COLUNA_MOTIVO_FALHA: [download.motivo]}
+        # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
         return tabela.iloc[[posicao]].assign(**colunas)  # type: ignore[arg-type]
 
     do_lote = LoteDeItens(

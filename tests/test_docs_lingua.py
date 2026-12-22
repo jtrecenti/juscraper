@@ -50,7 +50,13 @@ SEM_ACENTO = frozenset([
 """Palavras que, sem acento, não existem em português e que o sufixo abaixo não pega."""
 
 _SUFIXO_SEM_ACENTO = re.compile(r"(?:ao|aos|oes|avel|ivel|aveis|iveis)$")
-_COM_SUFIXO_E_SEM_ACENTO = frozenset(["ao", "aos", "caos", "laravel"])
+_COM_SUFIXO_E_SEM_ACENTO: dict[str, str] = {
+    "ao": "contração de a + o, sem acento",
+    "aos": "contração de a + os, sem acento",
+    "caos": "palavra sem acento que termina em -aos",
+    "laravel": "nome do framework PHP do backend do TJPB e do TJRN",
+}
+"""Palavras que terminam num sufixo de :data:`_SUFIXO_SEM_ACENTO` e se escrevem sem acento -> motivo."""
 
 # Palavras que existem com e sem acento, nos contextos em que só a forma com acento cabe.
 # Não é regra geral (pediria análise sintática): são os casos já achados no pacote.

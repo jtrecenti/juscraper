@@ -6,7 +6,8 @@ parâmetro ``page`` de cada página e o cabeçalho ``x-pagina-origem``.
 """
 from __future__ import annotations
 
-from typing import Any, ClassVar
+import io
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -282,13 +283,12 @@ def test_cpopg_bloqueio_no_meio_do_lote_preserva_as_linhas_anteriores() -> None:
 
 def test_guarda_nao_trata_qualquer_403_como_bloqueio() -> None:
     """403 sem as marcas do Akamai nem do Cloudflare segue como erro HTTP, não como bloqueio."""
-    class FakeResp:
-        status_code = 403
-        url = busca_url(BASE_URL_1G)
-        content = b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>"
-        headers: ClassVar[dict[str, str]] = {}
+    resposta = requests.Response()
+    resposta.status_code = 403
+    resposta.url = busca_url(BASE_URL_1G)
+    resposta.raw = io.BytesIO(b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>")
 
-    guarda_anti_bot(FakeResp(), "TRF3")  # type: ignore[arg-type]
+    guarda_anti_bot(resposta, "TRF3")
 
 
 @responses.activate
@@ -550,7 +550,7 @@ def test_cpopg_parse_recusa_html_do_portal_antigo() -> None:
         # HTML de propósito.
         scraper.cpopg_parse([html, None], [CNJ_PAGINADO, CNJ_SEM_RESULTADO])  # type: ignore[list-item]
     with pytest.raises(TypeError, match="não o HTML do portal antigo"):
-        scraper.cpopg_parse(brutos=[html], id_cnj_list=[CNJ_PAGINADO])  # type: ignore[list-item]
+        scraper.cpopg_parse(brutos=[html], id_cnj_list=[CNJ_PAGINADO])  # type: ignore[list-item]  # HTML de propósito
     with pytest.raises(TypeError, match="envelopes JSON da API"):
         # HTML de propósito.
         scraper.cposg_parse([html], [CNJ_PAGINADO])  # type: ignore[list-item]

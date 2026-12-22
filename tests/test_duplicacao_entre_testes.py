@@ -18,6 +18,8 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+
+# O hook do mypy roda sem o pylint instalado; o ambiente do uv, com ele.
 from pylint.checkers.symilar import Symilar  # type: ignore[import-not-found,unused-ignore]
 
 # Marcador gate: análise estática, roda no CI só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
@@ -50,7 +52,7 @@ def _blocos(diretorio: Path, *, com_excecoes: bool = True) -> list[str]:
         with arquivo.open(encoding="utf-8") as aberto:
             symilar.append_stream(arquivo.name, aberto)
     achados = []
-    for _, pontas in symilar._compute_sims():  # noqa: SLF001 (o pylint só expõe o cálculo por essa API)
+    for _, pontas in symilar._compute_sims():  # noqa: SLF001 - o pylint só expõe o cálculo por essa API
         locais = sorted((lineset.name, inicio) for lineset, inicio, _ in pontas)
         if all(nome in isentos for nome, _ in locais):
             continue

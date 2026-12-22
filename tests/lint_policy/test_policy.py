@@ -50,8 +50,9 @@ def aceitar_noqa(raiz, arquivo, codigo, criterio="exceção de teste"):
     caminho.write_text(caminho.read_text(encoding="utf-8") + entrada, encoding="utf-8")
 
 
-def gravar_modulo_novo(raiz, linha):
-    (raiz / "src/novo.py").write_text(f'"""Módulo novo."""\n\n{linha}\n', encoding="utf-8")
+def gravar_modulo_novo(raiz, *linhas, caminho="src/novo.py"):
+    corpo = "\n".join(linhas)
+    (raiz / caminho).write_text(f'"""Módulo novo."""\n\n{corpo}\n', encoding="utf-8")
 
 
 @pytest.mark.parametrize(("linha", "codigo"), [
@@ -168,12 +169,21 @@ def test_noqa_de_outro_arquivo_nao_herda_a_aceitacao(repositorio):
     assert "exceção obsoleta" in resultado.stderr
 
 
-def test_noqa_aceito_sem_justificativa_na_linha_falha(repositorio):
+def test_noqa_aceito_sem_motivo_falha(repositorio):
     gravar_modulo_novo(repositorio, 'print("diagnóstico")  # noqa: T201')
     aceitar_noqa(repositorio, "src/novo.py", "T201")
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
-    assert "# noqa: T201 sem justificativa" in resultado.stderr
+    assert resultado.stderr.count("src/novo.py:3:") == 1
+    assert "src/novo.py:3: noqa sem motivo" in resultado.stderr
+
+
+def test_noqa_de_src_com_codigos_separados_por_espaco_confere_cada_um(repositorio):
+    gravar_modulo_novo(repositorio, 'print("x")  # noqa: T201 ANN401 - motivo')
+    aceitar_noqa(repositorio, "src/novo.py", "T201")
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert "# noqa: ANN401 fora da lista" in resultado.stderr
 
 
 def test_noqa_de_varios_codigos_confere_cada_um(repositorio):
@@ -213,8 +223,14 @@ def test_lista_de_noqa_malformada_falha(repositorio, entrada):
     assert "noqa_aceitos.toml" in resultado.stderr
 
 
-@pytest.mark.parametrize("diretiva", ["# ruff: noqa: ARG001 - o arquivo todo", "# flake8: noqa", "# ruff: noqa"])
-@pytest.mark.parametrize("pasta", ["src", "tests", "scripts"])
+@pytest.mark.parametrize(("diretiva", "pasta"), [
+    *((diretiva, "tests") for diretiva in (
+        "# ruff: noqa: ARG001 - o arquivo todo", "# flake8: noqa", "# ruff: noqa",
+        "# pylint: skip-file", "# mypy: ignore-errors", '# mypy: disable-error-code="arg-type"',
+    )),
+    ("# ruff: noqa", "src"),
+    ("# ruff: noqa", "scripts"),
+])
 def test_dispensa_de_arquivo_inteiro_falha(repositorio, diretiva, pasta):
     (repositorio / pasta / "novo.py").write_text(f"{diretiva}\ndef obter(valor):\n    return 1\n", encoding="utf-8")
     resultado = executar_gate(repositorio)
@@ -251,3 +267,112 @@ def test_pyproject_aninhado_com_ruff_falha(repositorio):
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert "tests/pyproject.toml: configuração do Ruff fora" in resultado.stderr
+
+
+def gravar_teste(raiz, *linhas):
+    gravar_modulo_novo(raiz, *linhas, caminho="tests/test_novo.py")
+
+
+@pytest.mark.parametrize(("linha", "problema"), [
+    ("x = 1  # noqa: ARG001", "noqa sem motivo"),
+    ("x = 1  # type: ignore[arg-type]", "type: ignore sem motivo"),
+    ("x = 1  # pylint: disable=protected-access", "pylint sem motivo"),
+    ("x = 1  # nosec B105", "nosec sem motivo"),
+    ("x = 1  # nosemgrep: regra-x", "nosemgrep sem motivo"),
+    ("x = 1  # pragma: no cover", "pragma: no cover sem motivo"),
+    # O mypy e o pylint leriam o texto depois do hífen como código.
+    ("x = 1  # type: ignore[arg-type] - o motivo", "texto depois de type: ignore fora do formato"),
+    ("x = 1  # pylint: disable=protected-access - o motivo", "texto depois de pylint fora do formato"),
+    # O bandit e o Semgrep sem o código dispensam tudo na linha.
+    ("x = 1  # nosec  # o motivo", "nosec sem o código"),
+    ("x = 1  # nosemgrep  # o motivo", "nosemgrep sem o código"),
+    # Um número não é motivo.
+    ("x = 1  # noqa: ARG001 - 1", "noqa sem motivo"),
+    ("x = 1  # nosec:  # o motivo", "nosec sem o código"),
+])
+def test_supressao_em_linha_sem_motivo_ou_fora_do_formato_falha(repositorio, linha, problema):
+    gravar_teste(repositorio, linha)
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert f"tests/test_novo.py:3: {problema}" in resultado.stderr
+
+
+@pytest.mark.parametrize("linhas", [
+    ("x = 1  # noqa: ARG001 - o motivo",),
+    ("x = 1  # type: ignore[arg-type]  # o motivo",),
+    ("x = 1  # pylint: disable=protected-access  # o motivo",),
+    ("x = 1  # nosec B105  # o motivo",),
+    ("x = 1  # nosemgrep: regra-x  # o motivo",),
+    ("x = 1  # pragma: no cover - o motivo",),
+    ("x = 1  # noqa: SLF001  # pylint: disable=protected-access  # o motivo vale para as duas",),
+    ("x = 1  # noqa: ARG001 E501 - códigos separados por espaço, como o Ruff aceita",),
+    ("x = 1  # nosec: B105  # o motivo",),
+    ("# O motivo, num comentário sozinho logo acima.", "x = 1  # type: ignore[arg-type]"),
+    # O noqa sem código é o PGH004 do Ruff, e não do gate.
+    ("x = 1  # noqa",),
+])
+def test_supressao_em_linha_com_motivo_passa(repositorio, linhas):
+    gravar_teste(repositorio, *linhas)
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 0, resultado.stderr
+
+
+@pytest.mark.parametrize("acima", [
+    "# noqa: ARG001 - outra supressão não é motivo da linha de baixo",
+    "y = 2  # o motivo de outra linha",
+    "",
+])
+def test_so_comentario_de_texto_logo_acima_vale_como_motivo(repositorio, acima):
+    gravar_teste(repositorio, acima, "x = 1  # type: ignore[arg-type]")
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert "tests/test_novo.py:4: type: ignore sem motivo" in resultado.stderr
+
+
+def test_supressao_dentro_de_string_nao_conta(repositorio):
+    gravar_teste(repositorio, 'x = "# type: ignore[arg-type]"')
+    assert executar_gate(repositorio).returncode == 0
+
+
+@pytest.mark.parametrize("linha", [
+    'warnings.simplefilter("ignore")',
+    'warnings.simplefilter("ignore", UserWarning)',
+    'warnings.filterwarnings("ignore", category=UserWarning)',
+    'warnings.filterwarnings("ignore", "", UserWarning)',
+    'pytestmark = pytest.mark.filterwarnings("ignore::UserWarning")',
+    'pytestmark = pytest.mark.filterwarnings("ignore:.*:UserWarning")',
+    # O mark aceita vários filtros; cada um conta.
+    'pytestmark = pytest.mark.filterwarnings("ignore:.*dividida:UserWarning", "ignore::UserWarning")',
+    'pytestmark = pytest.mark.filterwarnings("error", "ignore::UserWarning")',
+    'warnings.simplefilter(action="ignore")',
+    'warnings.filterwarnings(action="ignore")',
+    'contexto = warnings.catch_warnings(action="ignore")',
+    'config.addinivalue_line("filterwarnings", "ignore::UserWarning")',
+])
+def test_filtro_de_aviso_sem_mensagem_e_sem_motivo_falha(repositorio, linha):
+    gravar_teste(repositorio, "import warnings", "", "import pytest", "", linha)
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert "tests/test_novo.py:7: filtro de aviso sem mensagem e sem motivo" in resultado.stderr
+
+
+@pytest.mark.parametrize("linhas", [
+    ('warnings.filterwarnings("ignore", ".*dividida", UserWarning)',),
+    ('warnings.filterwarnings("ignore", message=".*dividida")',),
+    ('pytestmark = pytest.mark.filterwarnings("ignore:.*dividida:UserWarning")',),
+    ('warnings.simplefilter("ignore")  # o motivo',),
+    ("# O motivo, logo acima.", 'warnings.simplefilter("ignore")'),
+    ('warnings.simplefilter("error")',),
+    ('pytestmark = pytest.mark.filterwarnings("error", "ignore:.*dividida:UserWarning")',),
+    ('contexto = warnings.catch_warnings(record=True)',),
+])
+def test_filtro_de_aviso_com_mensagem_ou_motivo_passa(repositorio, linhas):
+    gravar_teste(repositorio, "import warnings", "", "import pytest", "", *linhas)
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 0, resultado.stderr
+
+
+def test_filtro_de_aviso_amplo_fora_de_tests_nao_e_conferido(repositorio):
+    texto = 'import warnings\n\nwarnings.simplefilter("ignore")\n'
+    (repositorio / "scripts/novo.py").write_text(texto, encoding="utf-8")
+    assert executar_gate(repositorio).returncode == 0

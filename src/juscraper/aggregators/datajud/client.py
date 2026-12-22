@@ -323,7 +323,8 @@ class DatajudScraper(HTTPScraper):
             politica=politica,
         )
         self.api_key = api_key or self.DEFAULT_API_KEY
-        logger.info(
+        # Loga só se a chave veio do usuário ou é a padrão, nunca a chave.
+        logger.info(  # nosemgrep: python-logger-credential-disclosure
             "DatajudScraper initialized. API Key: %s.",
             "Provided" if api_key else "Default",
         )

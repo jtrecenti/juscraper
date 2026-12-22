@@ -53,13 +53,13 @@ from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 if TYPE_CHECKING:
-    from playwright.sync_api import Browser, Locator, Page, Playwright
+    from playwright.sync_api import Browser, Locator, Page, Playwright, ViewportSize
 
 RAIZ = Path(__file__).resolve().parents[1]
 PASTA = RAIZ / "docs" / "_static" / "prints"
 MANIFESTO = PASTA / "manifesto.json"
 
-VIEWPORT = {"width": 1366, "height": 900}
+VIEWPORT: ViewportSize = {"width": 1366, "height": 900}
 USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
@@ -550,7 +550,7 @@ def _capturar(browser: Browser, entrada: Entrada, destino: Path) -> Resultado:
     """Uma visita à página da entrada, com o print salvo em ``destino``."""
     resultado = Resultado(mostra=entrada.mostra)
     contexto = browser.new_context(
-        viewport=VIEWPORT,  # type: ignore[arg-type]
+        viewport=VIEWPORT,
         locale="pt-BR",
         timezone_id="America/Sao_Paulo",
         user_agent=USER_AGENT,
@@ -646,6 +646,11 @@ def _linha(entrada: Entrada, resultado: Resultado, data: str) -> dict[str, objec
     return linha
 
 
+def _texto_ou_nada(valor: object) -> str | None:
+    """Um campo de texto lido do manifesto: o que não é texto conta como ausente."""
+    return valor if isinstance(valor, str) else None
+
+
 def escrever_manifesto(entradas: Sequence[Entrada], resultados: dict[str, Resultado]) -> list[dict[str, object]]:
     """Atualiza o manifesto: as entradas capturadas agora mudam, as outras ficam como estavam."""
     anteriores: dict[str, dict[str, object]] = {}
@@ -666,9 +671,9 @@ def escrever_manifesto(entradas: Sequence[Entrada], resultados: dict[str, Result
             # A entrada de origem não foi recapturada agora: reaproveita a linha dela.
             base = anteriores[origem]
             resultado = Resultado(
-                arquivo=base.get("arquivo"),  # type: ignore[arg-type]
-                mostra=base.get("mostra"),  # type: ignore[arg-type]
-                erro=base.get("erro"),  # type: ignore[arg-type]
+                arquivo=_texto_ou_nada(base.get("arquivo")),
+                mostra=_texto_ou_nada(base.get("mostra")),
+                erro=_texto_ou_nada(base.get("erro")),
             )
         resultado = resultado or Resultado(erro="captura de origem ausente")
         data = hoje if entrada.mesmo_que is None else str(
