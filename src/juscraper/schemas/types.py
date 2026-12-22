@@ -65,7 +65,7 @@ from pydantic_core import PydanticUseDefault, core_schema
 
 from ..core.celula import celula_vazia
 from ..utils.pagination import Paginas
-from ..utils.params import _FORMATOS_ACEITOS_TEXTO
+from ..utils.params import _FORMATOS_ACEITOS
 
 
 def _coerce_id_filtro(value: object) -> str | None:
@@ -249,11 +249,11 @@ def _ja_convertida(valor: object) -> object:
     return valor
 
 
-_FORMATOS = [f"``{formato}``" for formato in _FORMATOS_ACEITOS_TEXTO.split(", ")]
+*_ANTERIORES, _ULTIMO = (f"``{formato}``" for formato in _FORMATOS_ACEITOS)
 DataConvertida = Annotated[
     str | None,
     _ValidadorComum(_ja_convertida, json_schema_input_type=str | date | None),
-    Field(description=f"Dia inclusive. Aceita {', '.join(_FORMATOS[:-1])} ou {_FORMATOS[-1]}."),
+    Field(description=f"Dia inclusive. Aceita {', '.join(_ANTERIORES)} ou {_ULTIMO}."),
 ]
 """Data já no texto do backend, que o método público aceita também como ``date``/``datetime``.
 

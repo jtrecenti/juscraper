@@ -35,7 +35,7 @@ def search_input(
         for eixo in ("julgamento", "publicacao")
     }
     try:
-        # ``model_validate``: o ``None`` de ``pesquisa`` vira ``"*"`` no schema, que o construtor tipado não aceita.
+        # ``model_validate``, e não o construtor: para o mypy, ``pesquisa`` do construtor é ``str``, sem ``None``.
         entrada = schema.model_validate(
             {"pesquisa": pesquisa, **{key: value for key, value in dates.items() if value is not None}, **kwargs}
         )

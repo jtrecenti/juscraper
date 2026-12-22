@@ -16,6 +16,7 @@ from tests.schemas._registro import (
     INPUT_SCHEMAS,
     OUTPUT_SCHEMAS,
     metodos_publicos,
+    modelos_definidos,
     modulos,
     schemas_definidos,
     schemas_mapeados,
@@ -28,26 +29,14 @@ from tests.test_docs_readme_index import ancora
 _LIMITE_NA_DESCRICAO = re.compile(r"(?:^|[.;]\s+)(?:de \d[\d.]* a \d|mínimo:? \d|máximo:? \d)", re.IGNORECASE)
 
 
-def _modelos_do_pacote() -> list[type[BaseModel]]:
-    """Todo modelo pydantic definido no pacote, e não só nos módulos de schemas."""
-    return [
-        obj
-        for mod in modulos()
-        for obj in vars(mod).values()
-        if inspect.isclass(obj) and issubclass(obj, BaseModel) and obj.__module__ == mod.__name__
-    ]
-
-
 def _docstring(modelo: type[BaseModel]) -> str:
     return inspect.cleandoc(vars(modelo).get("__doc__") or "")
 
 
 def test_docstring_de_modelo_tem_uma_linha() -> None:
-    modelos = _modelos_do_pacote()
-    assert set(schemas_definidos()) <= set(modelos), "a varredura do pacote perdeu modelos dos módulos de schemas"
     longas = [
         f"{modelo.__module__}.{modelo.__name__}: {len(doc.splitlines())} linhas"
-        for modelo in modelos
+        for modelo in modelos_definidos(modulos())  # o pacote inteiro, e não só os módulos de schemas
         if (doc := _docstring(modelo)).count("\n") or not doc
     ]
     assert not longas, (
@@ -60,33 +49,33 @@ def test_docstring_de_modelo_tem_uma_linha() -> None:
 #: ``:meth:`Classe.metodo``` ou só ``:meth:`metodo```, com ou sem o caminho e o ``~`` na frente.
 _METODO_CITADO = re.compile(r":meth:`~?(?:[\w.]*?(\w+)\.)?(\w+)`")
 
-_Metodos = tuple[tuple[str, frozenset[str]], ...]
-
 
 @cache
-def _registrados() -> dict[type[BaseModel], tuple[str, _Metodos]]:
-    """Schema registrado -> palavra da linha e, por entrada do registro, o método e as classes que o citam.
+def _registrados() -> dict[type[BaseModel], tuple[str, dict[str, set[str]]]]:
+    """Schema registrado -> palavra da linha e, por método do registro, as classes que o citam.
 
     A classe pode ser a do raspador da sigla (``TRF1Scraper``) ou a que define o
     método (``PJeAPIScraper``): as duas dizem de que método são os filtros.
     """
-    registrados: dict[type[BaseModel], tuple[str, _Metodos]] = {}
+    registrados: dict[type[BaseModel], tuple[str, dict[str, set[str]]]] = {}
     for palavra, mapa in (("Filtros", INPUT_SCHEMAS), ("Colunas", OUTPUT_SCHEMAS)):
         for par in schemas_mapeados(mapa):
             dono = metodos_publicos(par.raspador)[par.endpoint].rsplit(".", 1)[0]
-            _, metodos = registrados.get(par.schema, (palavra, ()))
-            registrados[par.schema] = (palavra, (*metodos, (par.endpoint, frozenset({par.raspador.__name__, dono}))))
+            classes = registrados.setdefault(par.schema, (palavra, {}))[1].setdefault(par.endpoint, set())
+            classes |= {par.raspador.__name__, dono}
     return registrados
 
 
-def _problema_da_linha(doc: str, palavra: str, metodos: _Metodos) -> str | None:
+def _problema_da_linha(doc: str, palavra: str, metodos: dict[str, set[str]]) -> str | None:
     if not doc.startswith(f"{palavra} de :meth:`"):
         return f"não começa com '{palavra} de :meth:'"
     citados = _METODO_CITADO.findall(doc)
+    if not citados:
+        return "o :meth: do começo não cita um método (``Classe.metodo``, sem parênteses nem título)"
     classe, nome = citados[0]
-    if not any(nome == endpoint and classe in classes for endpoint, classes in metodos):
+    if classe not in metodos.get(nome, ()):
         return f"o primeiro :meth: ({classe}.{nome}) não é o método registrado"
-    faltam = sorted({endpoint for endpoint, _ in metodos} - {nome for _, nome in citados})
+    faltam = sorted(metodos.keys() - {nome for _, nome in citados})
     return f"não cita {', '.join(faltam)}" if faltam else None
 
 
@@ -104,10 +93,11 @@ def test_linha_do_schema_registrado_diz_o_metodo() -> None:
 
 
 def test_linha_da_base_diz_filtros_ou_colunas() -> None:
+    registrados = _registrados()
     erradas = [
         f"{schema.__module__}.{schema.__name__}: {doc!r}"
         for schema in schemas_definidos()
-        if schema not in _registrados()
+        if schema not in registrados
         for prefixo, palavra in (("Input", "Filtro"), ("Output", "Coluna"))
         if schema.__name__.lstrip("_").startswith(prefixo) and not (doc := _docstring(schema)).startswith(palavra)
     ]
