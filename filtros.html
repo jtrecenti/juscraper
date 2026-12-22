@@ -594,9 +594,9 @@ ul.task-list li input[type="checkbox"] {
 <li><code>count_only</code> (<code>bool</code>, padrão <code>False</code>). Devolve só o total de resultados (<code>int</code>), sem baixar as páginas.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
 <li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
-<li><code>tipo_decisao</code> (<code>Literal["acordao", "monocratica"]</code>, padrão <code>'acordao'</code>).</li>
+<li><code>tipo_decisao</code> (<code>Literal["acordao", "monocratica"]</code>, padrão <code>'acordao'</code>). <code>"acordao"</code>, os acórdãos; <code>"monocratica"</code>, as decisões monocráticas.</li>
 <li><code>ementa</code> (<code>str | None</code>, padrão <code>None</code>). Termo exigido na ementa.</li>
-<li><code>numero_recurso</code> (<code>str | None</code>, padrão <code>None</code>).</li>
+<li><code>numero_recurso</code> (<code>str | None</code>, padrão <code>None</code>). Número do recurso (a coluna <code>processo</code>), com ou sem máscara.</li>
 <li><code>comarca</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_comarcas()</code>; com lista, as de qualquer uma.</li>
 <li><code>orgao_julgador</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_orgaos()</code>; com lista, os de qualquer um.</li>
 <li><code>juiz_prolator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). Juiz de primeiro grau que deu a decisão recorrida: a coluna <code>id</code> de <code>listar_juizes_prolatores()</code>; com lista, as de qualquer um.</li>
@@ -920,7 +920,7 @@ ul.task-list li input[type="checkbox"] {
 <li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>numero_recurso</code> (<code>str | None</code>, padrão <code>None</code>). Número do recurso (a coluna <code>processo</code>), com ou sem máscara. No eproc, vai em <code>txtProcesso</code>, em que o recurso guarda o número do processo de origem.</li>
 <li><code>baixar_sg</code> (<code>bool</code>, padrão <code>True</code>). <code>True</code> busca no segundo grau; <code>False</code>, no colégio recursal.</li>
-<li><code>tipo_decisao</code> (<code>Literal["acordao", "monocratica"]</code>, padrão <code>'acordao'</code>).</li>
+<li><code>tipo_decisao</code> (<code>Literal["acordao", "monocratica"]</code>, padrão <code>'acordao'</code>). <code>"acordao"</code>, os acórdãos; <code>"monocratica"</code>, as decisões monocráticas.</li>
 <li><code>ementa</code> (<code>str | None</code>, padrão <code>None</code>). Termo exigido na ementa.</li>
 <li><code>comarca</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_comarcas()</code>; com lista, as de qualquer uma.</li>
 <li><code>orgao_julgador</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_orgaos()</code>; com lista, os de qualquer um.</li>
