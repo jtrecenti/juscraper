@@ -19,6 +19,7 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Protocol, Self, TypeGuard, TypeVar, cast
 
 import requests
+from tqdm import tqdm
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -570,6 +571,7 @@ def consultar_em_lote(
     lote: LoteDeItens[_Item, _Consulta],
     *,
     retomada: RetomadaDoLote | None = None,
+    descricao: str | None = None,
 ) -> list[_Consulta]:
     """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
 
@@ -585,9 +587,11 @@ def consultar_em_lote(
     ``ColetaParcialError`` (causa :class:`LoteEncerradoError`).
 
     Args:
-        cnjs: Itens a consultar (CNJs ou linhas de um DataFrame), em geral dentro de ``tqdm``.
+        cnjs: Itens a consultar (CNJs ou linhas de um DataFrame).
         lote: A consulta de um item e os ganchos do laço; ver :class:`LoteDeItens`.
         retomada: A pasta da coleta retomável (``baixar_com_retomada``).
+        descricao: O texto da barra de progresso; sem ele, não há barra. A barra se fecha na saída, também
+            quando uma falha sobe (ver ``tests/test_barras_de_progresso.py``).
 
     Raises:
         TypeError: ``retomada`` sem ``lote.tabela_do_item``.
@@ -596,21 +600,22 @@ def consultar_em_lote(
     tabela_do_item = lote.tabela_do_item
     if retomada is not None and tabela_do_item is None:
         raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
-    pendentes = _itens_pendentes(cnjs, retomada)
     intervalo = IntervaloEntrePedidos()
     espera = partial(intervalo.pedido, lote.sleep_time) if lote.sleep_time else contextlib.nullcontext
     consultas: list[_Consulta] = []
-    for posicao, cnj in pendentes:
-        consulta = _consulta_do_item(cnj, lote, espera)
-        consultas.append(consulta)
-        parar = consulta.motivo in MOTIVOS_QUE_ENCERRAM or (lote.encerrar is not None and lote.encerrar(consultas))
-        if retomada is not None and tabela_do_item is not None:
-            tabela = tabela_do_item(cnj, consulta)
-            motivo = consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
-            retomada.gravar_falha(posicao, tabela, _motivo_do_item(tabela, motivo))
-        if parar:
-            _completar_lote(consultas, pendentes, lote, retomada)
-            break
+    with tqdm(cnjs, desc=descricao, disable=descricao is None) as barra:
+        pendentes = _itens_pendentes(barra, retomada)
+        for posicao, cnj in pendentes:
+            consulta = _consulta_do_item(cnj, lote, espera)
+            consultas.append(consulta)
+            parar = consulta.motivo in MOTIVOS_QUE_ENCERRAM or (lote.encerrar is not None and lote.encerrar(consultas))
+            if retomada is not None and tabela_do_item is not None:
+                tabela = tabela_do_item(cnj, consulta)
+                motivo = consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
+                retomada.gravar_falha(posicao, tabela, _motivo_do_item(tabela, motivo))
+            if parar:
+                _completar_lote(consultas, pendentes, lote, retomada)
+                break
     return consultas
 
 

@@ -10,7 +10,6 @@ from typing import Any, ClassVar
 import pandas as pd
 import requests
 from pydantic import ValidationError
-from tqdm import tqdm
 
 from ...core.base import PastaDeDownloadMixin, recusar_kwargs_sem_efeito
 from ...core.failures import (
@@ -124,19 +123,19 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Com ``retomada``, cada CNJ vai para a pasta como a linha de :meth:`_tabela`.
         """
-        with tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} {endpoint}") as barra:
-            return consultar_em_lote(
-                barra,
-                LoteDeItens[str, _Consulta](
-                    lambda cnj: self._consultar(cnj, app, pecas_dir),
-                    lambda _cnj, motivo: _Consulta(None, motivo, [], []),
-                    sleep_time=self.sleep_time,
-                    tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
-                    motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
-                    valido=numero_de_processo_valido,
-                ),
-                retomada=retomada,
-            )
+        return consultar_em_lote(
+            cnjs,
+            LoteDeItens[str, _Consulta](
+                lambda cnj: self._consultar(cnj, app, pecas_dir),
+                lambda _cnj, motivo: _Consulta(None, motivo, [], []),
+                sleep_time=self.sleep_time,
+                tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
+                motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
+                valido=numero_de_processo_valido,
+            ),
+            retomada=retomada,
+            descricao=f"{self.TRIBUNAL_NAME} {endpoint}",
+        )
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:
         """A consulta de um CNJ (peças só com ``pecas_dir``)."""

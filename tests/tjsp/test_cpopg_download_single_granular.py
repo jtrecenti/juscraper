@@ -8,6 +8,7 @@ import pytest
 import requests
 
 import juscraper as jus
+from juscraper.core import failures as _laco_de_itens
 from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.html import HtmlElement, parse_html
@@ -445,7 +446,7 @@ def test_interrupcao_depois_do_bloqueio_registra_os_cnjs_pulados(tmp_path, mocke
         yield from list(iteravel)[:2]
         raise KeyboardInterrupt
 
-    mocker.patch.object(_falhas, "tqdm", lambda iteravel, **_kwargs: nullcontext(interrompido(iteravel)))
+    mocker.patch.object(_laco_de_itens, "tqdm", lambda iteravel, **_kwargs: nullcontext(interrompido(iteravel)))
     registrar = mocker.patch.object(_falhas, "registrar_falhas")
     baixar = Mock(side_effect=BotChallengeBlockedError("https://esaj.tjsp.jus.br", "bloqueado"))
     with pytest.raises(KeyboardInterrupt):

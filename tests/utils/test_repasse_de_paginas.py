@@ -150,11 +150,7 @@ def test_falha_na_passada_extra_traz_o_que_foi_baixado_em_memoria(monkeypatch):
 
 @pytest.mark.parametrize("pedido_que_falha", [3, 12], ids=["primeira-passada", "passada-extra"])
 def test_falha_no_meio_fecha_as_barras_de_progresso(monkeypatch, pedido_que_falha):
-    """A barra aberta presa ao traceback sairia depois pelo coletor de lixo, fora do lock do tqdm.
-
-    O monitor do tqdm percorre as barras dentro do lock; a saída pelo coletor no meio do percurso o derruba
-    ("Set changed size during iteration"), e o pytest reprova o teste que estiver rodando naquele instante.
-    """
+    """Nenhuma barra fica aberta presa ao traceback (o porquê está em ``tests/test_barras_de_progresso.py``)."""
     portal = _PortalInstavel(_um_por_dia(20), teto=100)
     original = portal.buscar
     pedidos = []

@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 import pandas as pd
-from tqdm import tqdm
 
 from ...core.celula import celula_vazia, rotulo_da_celula
 from ...core.download import gravar_textos
@@ -126,16 +125,16 @@ def baixar_processos(
 
     try:
         # O laço de itens comum: depois do bloqueio ou do erro de disco, os CNJs seguintes saem sem pedido.
-        with tqdm(ids, desc="Baixando processos") as barra:
-            consultar_em_lote(
-                barra,
-                LoteDeItens(
-                    lambda id_cnj: anotar(id_cnj, _Processo(_baixar_um(id_cnj, baixar, logger))),
-                    lambda id_cnj, motivo: anotar(id_cnj, _Processo(motivo)),
-                    sleep_time=0,
-                    valido=numero_de_processo_valido,
-                ),
-            )
+        consultar_em_lote(
+            ids,
+            LoteDeItens(
+                lambda id_cnj: anotar(id_cnj, _Processo(_baixar_um(id_cnj, baixar, logger))),
+                lambda id_cnj, motivo: anotar(id_cnj, _Processo(motivo)),
+                sleep_time=0,
+                valido=numero_de_processo_valido,
+            ),
+            descricao="Baixando processos",
+        )
     except BaseException:
         try:
             registrar_falhas(pasta, tentados, falhas)
@@ -219,21 +218,21 @@ def _baixar_na_retomada(
             shutil.rmtree(do_processo, ignore_errors=True)
         return tabelas
 
-    with tqdm(_cnjs_unicos(ids), desc="Baixando processos") as barra:
-        consultar_em_lote(
-            # Sem retomada, o CNJ repetido é baixado e lido uma vez (os arquivos e o registro são por CNJ); aqui também.
-            barra,
-            LoteDeItens(
-                consultar,
-                lambda _id_cnj, motivo: _Processo(motivo),
-                # A pausa entre os processos fica no download de cada grau, como sem retomada.
-                sleep_time=0,
-                tabela_do_item=tabela,
-                motivo_na_pasta=_Processo.motivo_na_pasta,
-                valido=numero_de_processo_valido,
-            ),
-            retomada=retomada,
-        )
+    consultar_em_lote(
+        # Sem retomada, o CNJ repetido é baixado e lido uma vez (os arquivos e o registro são por CNJ); aqui também.
+        _cnjs_unicos(ids),
+        LoteDeItens(
+            consultar,
+            lambda _id_cnj, motivo: _Processo(motivo),
+            # A pausa entre os processos fica no download de cada grau, como sem retomada.
+            sleep_time=0,
+            tabela_do_item=tabela,
+            motivo_na_pasta=_Processo.motivo_na_pasta,
+            valido=numero_de_processo_valido,
+        ),
+        retomada=retomada,
+        descricao="Baixando processos",
+    )
 
 
 def _baixar_um(id_cnj: str, baixar: Callable[[str], bool], logger: logging.Logger) -> str | None:

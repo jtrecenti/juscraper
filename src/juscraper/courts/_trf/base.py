@@ -18,7 +18,6 @@ import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
-from tqdm import tqdm
 
 from ...core.anti_bot import BROWSER_HEADERS
 from ...core.base import PastaDeDownloadMixin, exigir_inteiro_positivo, recusar_kwargs_sem_efeito
@@ -261,21 +260,21 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         Com ``retomada``, cada CNJ vai para a pasta como a linha de :meth:`_tabela`.
         """
         self._renovacoes_falhas = 0
-        with tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} cpopg") as barra:
-            return consultar_em_lote(
-                barra,
-                LoteDeItens[str, _Consulta](
-                    lambda cnj: self._consultar(cnj, pecas_dir),
-                    # A renovação que falha nas peças encerra o lote numa linha lida, sem motivo.
-                    lambda _cnj, motivo: _Consulta(None, motivo or MOTIVO_RESPOSTA_INESPERADA, [], []),
-                    sleep_time=self.sleep_time,
-                    encerrar=self._sessao_recusada_sempre,
-                    tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
-                    motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
-                    valido=numero_de_processo_valido,
-                ),
-                retomada=retomada,
-            )
+        return consultar_em_lote(
+            cnjs,
+            LoteDeItens[str, _Consulta](
+                lambda cnj: self._consultar(cnj, pecas_dir),
+                # A renovação que falha nas peças encerra o lote numa linha lida, sem motivo.
+                lambda _cnj, motivo: _Consulta(None, motivo or MOTIVO_RESPOSTA_INESPERADA, [], []),
+                sleep_time=self.sleep_time,
+                encerrar=self._sessao_recusada_sempre,
+                tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
+                motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
+                valido=numero_de_processo_valido,
+            ),
+            retomada=retomada,
+            descricao=f"{self.TRIBUNAL_NAME} cpopg",
+        )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF, cnjs: list[str], pecas_dir: str | None) -> str:
         """O lote com a pasta de ``inp.retomada``; devolve a pasta, com a linha de cada CNJ."""
