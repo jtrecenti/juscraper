@@ -270,7 +270,9 @@ class RespostaJson:
 
         baixar_paginas_pedidas(
             paginas, buscar, partial(_RESPOSTA.contagem, resultados_por_pagina=10, tribunal="TJXX"),
-            tribunal="TJXX", itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            OpcoesDoLaco(
+                tribunal="TJXX", ler_parcial=ler, sleep_time=0.5, itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            ),
         )
 
     Attributes:
