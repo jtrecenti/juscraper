@@ -61,7 +61,7 @@ class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
 
 
 class InputBaixarInteirosTeoresSTM(DiretorioMixin, RetomadaMixin):
-    """Entrada de :meth:`STMScraper.baixar_inteiros_teores`."""
+    """Filtros de :meth:`STMScraper.baixar_inteiros_teores`."""
 
     cjsg: pd.DataFrame
 
@@ -76,14 +76,13 @@ class OutputBaixarInteirosTeoresSTM(OutputCJSGSTM):
 
 
 class AcordaoComModais(BaseModel):
-    """Um acórdão da entrada de ``STMScraper.baixar_modais``.
+    """Um acórdão da entrada de :meth:`STMScraper.baixar_modais`."""
 
-    ``id_documento`` vem como na entrada, sem os espaços das pontas, e a célula
-    vazia vira ``None``; o id fora da forma do portal vira linha
-    ``entrada_invalida``, sem pedido. ``modais`` é a coluna de mesmo nome do
-    ``cjsg``; ``None`` quando a entrada não a traz (lista de ids), e então
-    todos os tipos pedidos são baixados.
-    """
+    # ``id_documento`` vem como na entrada, sem os espaços das pontas, e a célula
+    # vazia vira ``None``; o id fora da forma do portal vira linha
+    # ``entrada_invalida``, sem pedido. ``modais`` é a coluna de mesmo nome do
+    # ``cjsg``; ``None`` quando a entrada não a traz (lista de ids), e então
+    # todos os tipos pedidos são baixados.
 
     id_documento: Any
     modais: list[str] | None = None
@@ -142,7 +141,7 @@ def _acordaos_da_tabela(tabela: pd.DataFrame) -> list[Any]:
 
 
 class InputBaixarModaisSTM(RetomadaMixin):
-    """Entrada de :meth:`STMScraper.baixar_modais`."""
+    """Filtros de :meth:`STMScraper.baixar_modais`."""
 
     # O que não é DataFrame, id nem coleção (também o dicionário e os bytes) levanta ValidationError.
     acordaos: Annotated[
@@ -231,7 +230,7 @@ class OutputListarProcessosSTM(BaseModel):
 
 
 class InputMovimentacoesSTM(RetomadaMixin):
-    """Entrada de :meth:`STMScraper.movimentacoes`."""
+    """Filtros de :meth:`STMScraper.movimentacoes`."""
 
     id_processo: Annotated[list[Any], _ids_do_portal("id_processo", "listar_processos"), ImpressaoNaIdentidade()]
 
@@ -302,7 +301,7 @@ class OutputListarSessoesSTM(BaseModel):
 
 
 class InputPautasSTM(RetomadaMixin):
-    """Entrada de :meth:`STMScraper.pautas`."""
+    """Filtros de :meth:`STMScraper.pautas`."""
 
     id_sessao: Annotated[list[Any], _ids_do_portal("id_sessao", "listar_sessoes"), ImpressaoNaIdentidade()]
 

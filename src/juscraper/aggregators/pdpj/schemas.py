@@ -10,7 +10,7 @@ from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
 class InputAuthPdpj(BaseModel):
-    """Parâmetros de :meth:`PdpjScraper.auth`."""
+    """Filtros de :meth:`PdpjScraper.auth`."""
 
     token: str
 
@@ -21,11 +21,11 @@ class InputAuthPdpj(BaseModel):
 
 
 class InputAuthGovbrPdpj(InputAuthGovbrBase):
-    """Parâmetros de :meth:`PdpjScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
+    """Filtros de :meth:`PdpjScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
 
 
 class InputCnjPdpj(RetomadaMixin):
-    """Entrada dos métodos por CNJ do PDPJ: ``existe``, ``cpopg``, ``documentos``, ``movimentos`` e ``partes``."""
+    """Filtros de :meth:`PdpjScraper.existe`, :meth:`cpopg`, :meth:`documentos`, :meth:`movimentos` e :meth:`partes`."""
 
     id_cnj: IdCnjDoLote
 
@@ -129,7 +129,7 @@ class InputContarPdpj(_InputFiltrosPdpj):
 
 
 class InputDownloadDocumentsPdpj(RetomadaMixin):
-    """Parâmetros de :meth:`PdpjScraper.download_documents`."""
+    """Filtros de :meth:`PdpjScraper.download_documents`."""
 
     base_df: pd.DataFrame
     max_docs_per_process: int | None = Field(default=None, ge=0)

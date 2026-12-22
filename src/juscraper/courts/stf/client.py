@@ -31,11 +31,6 @@ _RESPOSTA_DA_BUSCA = PaginaEsperada(
 )
 
 
-def _pesquisa_ou_tudo(pesquisa: str | None) -> str:
-    """Sem termo, a busca vai com ``"*"``."""
-    return "*" if pesquisa is None else pesquisa
-
-
 def _levantar_limite_da_api(resp: requests.Response, pagina: int | None = None) -> None:
     """Converte o 403 de limite da API em ``BuscaRecusadaError``, sem nova tentativa.
 
@@ -177,7 +172,7 @@ class STFScraper(HTTPScraper):
         kwargs["paginas"] = normalize_paginas(paginas)
         inp, limites = search_input(
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
-            _pesquisa_ou_tudo(pesquisa), kwargs,
+            pesquisa, kwargs,
         )
         df = Coleta(self._buscar, self.sleep_time, inp, limites).run()
         coerce_date_columns(df, COLUNAS_DE_DATA)
@@ -220,7 +215,7 @@ class STFScraper(HTTPScraper):
         """
         inp, _ = search_input(
             InputContarDecisoesSTF, "STFScraper.contar_decisoes()",
-            _pesquisa_ou_tudo(pesquisa), kwargs,
+            pesquisa, kwargs,
         )
         resposta = self._buscar(build_payload(inp, tamanho_pagina=0))
         return pd.DataFrame(parse_contagem(resposta), columns=["faceta", "valor", "n"])

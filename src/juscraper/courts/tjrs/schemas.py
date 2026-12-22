@@ -26,7 +26,7 @@ _COLUNA_DO_CODIGO = {
 
 
 class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJRS."""
+    """Filtros de :meth:`TJRSScraper.cjsg`."""
 
     #: Explícito: o portal valida as datas com ``parseDate("d/m/yy")`` e as
     #: envia sem conversão; em ISO, a busca volta vazia (#496).

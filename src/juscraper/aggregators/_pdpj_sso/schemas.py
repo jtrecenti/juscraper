@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class InputAuthGovbrBase(BaseModel):
-    """Parâmetros comuns ao ``auth_govbr`` do JusBR e do PDPJ, base de ``PdpjSsoMixin.INPUT_AUTH_GOVBR``."""
+    """Filtros comuns ao ``auth_govbr`` do JusBR e do PDPJ, base de ``PdpjSsoMixin.INPUT_AUTH_GOVBR``."""
 
     timeout: float = Field(default=300.0, gt=0)
     salvar: bool = True

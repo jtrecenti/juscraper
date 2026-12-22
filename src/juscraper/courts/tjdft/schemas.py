@@ -23,7 +23,7 @@ MAX_TAMANHO_PAGINA = 40
 
 
 class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJDFT; as datas viram ``termosAcessorios`` no corpo enviado à API."""
+    """Filtros de :meth:`TJDFTScraper.cjsg`; as datas viram ``termosAcessorios`` no corpo enviado à API."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
