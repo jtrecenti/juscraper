@@ -138,9 +138,7 @@ def test_cpopg_download_com_retomada_grava_na_pasta_o_que_o_cpopg_devolve(tmp_pa
         _registrar(cnj)
     trf1 = jus.scraper("trf1", sleep_time=0)
     esperado = trf1.cpopg(CNJS)
-    responses.reset()
-    for cnj in CNJS:
-        _registrar(cnj)
+    responses.calls.reset()
 
     pasta = trf1.cpopg_download(CNJS, retomada=tmp_path / "retomada")
 

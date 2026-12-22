@@ -11,6 +11,7 @@ a quem a recebe qual recurso e qual página falharam.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -44,10 +45,14 @@ def _request_fn(
     *,
     params: dict[str, Any] | None = None,
     headers: dict[str, str] | None = None,
+    on_response: Callable[[requests.Response], None] | None = None,
     **_opcoes: object,
 ) -> requests.Response:
-    """O ``GET`` sem retry nem guarda do Akamai, como o ``_request_with_retry`` o faria."""
-    return requests.request(method, url, params=params, headers=headers, timeout=5)
+    """O ``GET`` sem retry, com a guarda anti-bot (``on_response``), como o ``_request_with_retry``."""
+    resp = requests.request(method, url, params=params, headers=headers, timeout=5)
+    if on_response is not None:
+        on_response(resp)
+    return resp
 
 
 def _servir(paginas: list[dict[str, Any]]) -> None:
@@ -193,22 +198,6 @@ def test_documento_conferido_pelo_corpo_e_nao_pelo_content_type() -> None:
     assert erro.value.motivo == "nao_pdf"
 
 
-def _request_fn_com_guarda(
-    method: str,
-    url: str,
-    *,
-    params: dict[str, Any] | None = None,
-    headers: dict[str, str] | None = None,
-    on_response: Any = None,
-    **_opcoes: object,
-) -> requests.Response:
-    """O ``GET`` de :func:`_request_fn`, passando a resposta pela guarda anti-bot, como o ``_request_with_retry``."""
-    resp = _request_fn(method, url, params=params, headers=headers)
-    if on_response is not None:
-        on_response(resp)
-    return resp
-
-
 @responses.activate
 def test_busca_manda_a_tela_de_origem_e_o_referer() -> None:
     """A busca vai com ``x-pagina-origem`` e ``Referer`` da tela inicial, como a aplicação Angular manda."""
@@ -233,10 +222,10 @@ def test_desafio_do_cloudflare_levanta_bloqueio_com_o_tribunal_e_a_url() -> None
         )
 
     with pytest.raises(BotChallengeBlockedError) as na_busca:
-        buscar_processo(_request_fn_com_guarda, APLICACAO_1G, numero_do_cenario("cpopg", "paginado"))
+        buscar_processo(_request_fn, APLICACAO_1G, numero_do_cenario("cpopg", "paginado"))
     assert na_busca.value.tribunal == "TRF3"
     assert na_busca.value.url.startswith(busca_url(BASE_URL_1G) + "?")
 
     with pytest.raises(BotChallengeBlockedError) as no_pdf:
-        baixar_documento(_request_fn_com_guarda, APLICACAO_1G, id_documento, ID_PROCESSO)
+        baixar_documento(_request_fn, APLICACAO_1G, id_documento, ID_PROCESSO)
     assert (no_pdf.value.tribunal, no_pdf.value.url) == ("TRF3", url_pdf)

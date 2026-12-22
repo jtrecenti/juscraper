@@ -320,8 +320,9 @@ def main() -> None:
 
     # O `.pyc` que o pytest grava em tests/ guarda o caminho da raiz; copiado para mutants/ com a data do fonte,
     # o Python o reaproveita, e o teste que confere o arquivo apontado por um aviso falha antes de qualquer mutante.
-    for cache in [*Path("tests").rglob("__pycache__"), *Path("mutants/tests").rglob("__pycache__")]:
-        shutil.rmtree(cache)
+    if sys.argv[2] == "run":
+        for cache in [*Path("tests").rglob("__pycache__"), *Path("mutants/tests").rglob("__pycache__")]:
+            shutil.rmtree(cache)
 
     if sys.argv[2] == "sobreviventes":
         listar_sobreviventes()
