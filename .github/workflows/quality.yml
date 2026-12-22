@@ -52,7 +52,15 @@ jobs:
           SEMGREP_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}
         # --baseline-commit analisa só os arquivos que mudaram desde a base e só
         # reporta achado que não existia nela: os achados de JWT e de log já
-        # triados na #101 ficam aceitos, e um novo reprova.
+        # triados na #101 ficam aceitos, e um novo reprova. O Semgrep reconhece o
+        # achado da base pelo trecho de código, e não pelo que ele faz: mover a
+        # função para outro arquivo, ou só quebrar em linhas o trecho de um
+        # achado antigo, aparece como achado novo. `# nosemgrep: <regra>` só vale
+        # para exceção deliberada (como o ler_exp de _pdpj_sso/credencial.py, que
+        # lê o exp do JWT sem conferir a assinatura de propósito), na linha do
+        # achado e com o motivo no comentário acima (na linha de cima, o Ruff lê o
+        # id da regra como código comentado, ERA001). Para rodar localmente, o
+        # comando abaixo com a base `$(git merge-base HEAD origin/main)`.
         run: |
           base="$(git merge-base HEAD "$SEMGREP_BASE")"
           uvx semgrep==1.180.0 scan --config p/python --config p/security-audit --metrics=off --error --baseline-commit "$base" src

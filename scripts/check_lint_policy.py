@@ -16,7 +16,7 @@ from pathlib import Path, PurePosixPath
 DIRETORIOS_SEM_DISPENSA = {
     "src/": (
         "corrija o código ou, se for exceção deliberada, use # noqa: CÓDIGO - justificativa na linha "
-        "(docs/_dev/lint-e-tipos.md > **Estado-alvo de `src/` e definição de pronto**). "
+        "(o `# noqa` de `src/` só vale se constar de scripts/noqa_aceitos.toml, com o critério). "
         "Se a branch é anterior ao fim dessas dispensas, "
         "integre a main (merge ou rebase) e fique com o ruff.toml dela"
     ),
@@ -169,7 +169,7 @@ def conferir_noqa(raiz: Path) -> list[str]:
             erros.append(
                 f"{arquivo}:{linha}: # noqa: {codigo} fora da lista de exceções aceitas: corrija o código "
                 f"ou, se for exceção deliberada, registre-a em {ARQUIVO_NOQA_ACEITOS} com o critério "
-                "(docs/_dev/lint-e-tipos.md > **Estado-alvo de `src/` e definição de pronto**)",
+                "(a lista só cresce com revisão: dívida de lint se corrige no código)",
             )
         elif not resto.startswith("-") or not resto.lstrip("- ").strip():
             erros.append(f"{arquivo}:{linha}: # noqa: {codigo} sem justificativa (use # noqa: {codigo} - motivo)")

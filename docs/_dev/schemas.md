@@ -36,7 +36,7 @@ Os testes acima ficam em `tests/schemas/test_ids_do_lote.py` e percorrem todo ca
 - O `numero_processo` do DataJud não é lote neste sentido: o resultado não tem uma linha por número, e o item inválido recusa a chamada inteira (seção **Números de processo nas consultas**). O `id_cnj` das consultas é lote, com o número solto conferido no schema.
 - `acordaos` do `baixar_modais` (STM) tem `recusa=None`: lê o DataFrame por `tabela` e levanta `ValidationError`, como a docstring do método promete, sem a dica da coluna. Passar a `TypeError` trocaria o tipo da exceção pública só por uniformidade.
 
-O wiring do schema (conectar o schema ao método) vai em PR separado do PR de contratos, que não muda o runtime; se a issue de contratos deixar o wiring em aberto, abrir um follow-up. Antes de refatorar um tribunal, seus contratos devem passar (`testes.md` > **Convergência com a refatoração #84**).
+O wiring do schema (conectar o schema ao método) vai em PR separado do PR de contratos, que não muda o runtime; se a issue de contratos deixar o wiring em aberto, abrir um follow-up. Antes de refatorar um tribunal, seus contratos devem passar.
 
 ## Estado-alvo dos testes de schema (área fechada)
 
@@ -312,7 +312,7 @@ Pronto, para `cjsg` ou `cjpg` novo, ou para sample novo: o gate passa sobre os s
 Limites conhecidos:
 
 - **Só os samples.** O gate vê as formas que os samples trazem; ao vivo, um tribunal pode entregar decisões antigas com o número anterior ao CNJ que os samples não têm (no TJRS, o número sem os 20 dígitos sai como veio). Os testes ao vivo do TJRS, do TJPI e do `legado` do TJES conferem o formato na página 1 de uma busca.
-- **Dígito verificador.** A saída não confere o dígito; só a Turma Recursal do TJES o usa, para decidir se completa os zeros. A conta fica em `courts/tjes/parse.py` (`_digito_verificador_confere`), o único uso no `src/`; `cnj_ficticio` (`tests/fixtures/capture/_esaj_cpopg.py`) e `testes.md` a repetem à mão. Vai para `utils/cnj.py` quando houver o segundo uso no `src/`.
+- **Dígito verificador.** A saída não confere o dígito; só a Turma Recursal do TJES o usa, para decidir se completa os zeros. A conta fica em `courts/tjes/parse.py` (`_digito_verificador_confere`), o único uso no `src/`; `cnj_ficticio` (`tests/fixtures/capture/_esaj_cpopg.py`) a repete à mão. Vai para `utils/cnj.py` quando houver o segundo uso no `src/`.
 - **O que cabe em `numero_antigo`.** O número anterior ao CNJ sai em `numero_antigo` no TJES, no TJPE e no TJRJ. No TJES, a coluna guarda também os outros números que a fonte junta ao CNJ (um segundo CNJ, "0", "2333"), como vieram.
 - **Nome da coluna do número.** No `cjpg` do eSAJ, a coluna é `id_processo` (ao lado do código interno `cd_processo`), e não `processo`.
 - **Outros endpoints.** `listar_decisoes` do STF e do Falcão, a `pesquisa` do PDPJ, o Comunica CNJ e as consultas (`cpopg`, `cposg`) também entregam números de processo, fora desta área e sem levantamento.

@@ -1,7 +1,9 @@
 """Troca por fictícios os nomes de pessoas físicas dos samples (consulta processual e jurisprudência).
 
-Regra e definição de pronto em ``docs/_dev/testes.md`` > **Dados
-pessoais nos samples**. Em resumo:
+Os samples são respostas reais num repositório público: não guardam nome de pessoa física, CPF nem OAB completos
+(LGPD; decisão de 16/12/2026). Todo script de captura grava pelo ``dump`` de ``_util.py``, que passa por este
+módulo; nenhum grava sample com ``write_bytes``, ``write_text`` ou ``open(..., "w")``
+(``test_scripts_de_captura_gravam_pelo_dump``). Em resumo:
 
 - cada família de páginas tem um extrator (:data:`FAMILIAS`) que acha, pela
   estrutura da página, os nomes das partes e dos representantes; no texto
@@ -18,15 +20,34 @@ pessoais nos samples**. Em resumo:
   confere os samples já gravados.
 
 Ficam os entes públicos, as pessoas jurídicas e os magistrados (agentes
-públicos no exercício da função). Os PDFs de processo viram um PDF fictício.
+públicos no exercício da função: juiz, desembargador, relator, revisor, ministro, servidor e o encarregado do
+inquérito do STM; os testes de relator dependem do nome), além do nome que a fonte já protege (``REDACTED``,
+``[REDIGIDO]``, iniciais). Os PDFs de processo viram um PDF fictício. Texto livre que cita terceiros e que o teste
+não lê sai inteiro (``[texto omitido no sample: cita pessoas]``). Os dígitos de CPF e de OAB viram zeros, mantido o
+formato. Teste que confere nome confere o fictício; nome real não entra embutido em teste nem em fixture inline.
 Os scripts de captura juntam os arquivos de um processo num lote
 (:func:`lote_pseudonimizado`), porque a página das movimentações ou a pasta
 citam os nomes sem trazer a tabela de partes.
 
+Quando a conferência de sobras recusa o lote (o helper levanta ``RuntimeError`` com as palavras, e nada é
+gravado), a saída depende da palavra: nome de alguém que o extrator não acha, ``--parte``/``--representante``; texto
+livre que o sample não precisa, cortar no ``preparar`` da família; palavra em outro sentido (a comarca de mesmo nome, o
+sobrenome do juiz), ``--ignorar``. Na captura, as mesmas opções vão em ``lote_pseudonimizado(ignorar=..., partes=...,
+representantes=...)`` ou ``gravacao_conjunta(...)``; os arquivos de um mesmo processo vão juntos num
+``lote_pseudonimizado()`` (ou ``dump_por_processo``), porque só um deles costuma trazer a tabela de partes, e
+processos diferentes vão em lotes diferentes. Família nova: uma ``Familia`` em ``FAMILIAS`` (padrão de caminho,
+extrator, texto neutro e ``preparar``); sample sem família entra em ``SEM_PESSOAS``
+(``tests/test_samples_pseudonimizados.py``), com o motivo.
+
+Limites: um nome citado em texto livre, sem papel processual, sem CPF ou OAB ao lado e fora da tabela de partes, só sai
+pelo corte ou pela troca manual; sobrenome igual a uma palavra de ``PALAVRAS_COMUNS`` passa pela conferência quando
+aparece sozinho; o procurador é trocado como representante sem distinguir parte privada de ente público.
+
 Para pseudonimizar samples já gravados, cujo processo não se pode mais
 capturar::
 
-    python -m tests.fixtures.capture._pseudonimizar <arquivos do mesmo processo>
+    python -m tests.fixtures.capture._pseudonimizar <arquivos do mesmo processo> \
+        [--ignorar PALAVRA] [--parte NOME] [--representante NOME]
 """
 
 from __future__ import annotations

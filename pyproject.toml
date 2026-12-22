@@ -53,7 +53,9 @@ dependencies = [
     # versão, texto ausente sai como None nos métodos públicos, por
     # BaseScraper.__init_subclass__ (core/base.py).
     "cssselect>=1.2",
-    # Piso medido na perna dos pisos: docs/_dev/ci.md > Pisos das dependências.
+    # Piso medido na perna dos pisos (14/12/2026, Python 3.11): é o primeiro lxml com a libxml2 2.14. Com a 2.12 (lxml 5.0 a
+    # 5.3), a libxml2 registra um ERR_NO_MEMORY falso no HTML que acaba no meio de um atributo e juscraper.core.html recusa
+    # a página (34 testes do STM); com a 2.13 (lxml 5.4), só a 2.14 decodifica o `&nbsp` sem ponto e vírgula do cposg do TJSP.
     "lxml>=6.0",
     "pandas>=2.0.0,<4.0.0",
     "pyjwt>=2.10.1",
@@ -105,8 +107,10 @@ navegador = [
 ]
 tls = [
     # TLS de navegador (curl_cffi) na consulta processual do TRF3 (Akamai) e no cposg do TRF1 (Cloudflare),
-    # que não respondem ao `requests`. Piso medido na perna dos pisos: docs/_dev/ci.md > Pisos das
-    # dependências.
+    # que não respondem ao `requests`. Piso medido na perna dos pisos: a 0.7.2 é a primeira com
+    # `curl_cffi.requests.exceptions` (de onde o TLSNavegadorAdapter tira os erros que traduz), mas foi retirada do PyPI
+    # (yanked); a suíte offline passava até com a 0.5, que nem conhece `impersonate="chrome"`, e só o teste com o
+    # pacote real (tests/test_extras_reais.py) pegou o piso falso.
     "curl_cffi>=0.7.3",
 ]
 docs = [
@@ -116,7 +120,9 @@ docs = [
     "ipywidgets>=8.1.7",
 ]
 captcha = [
-    # Leitura de captcha de imagem (`core/captcha.py`) no TJMG e no TRF6.
+    # Leitura de captcha de imagem (`core/captcha.py`) no TJMG e no TRF6. Não instala no Python 3.15: o txtcaptcha
+    # depende do torch, que ainda não publica wheel para essa versão (para rodar TJMG ou TRF6 localmente, recriar o
+    # .venv com `uv sync --python 3.14 --extra dev --extra docs --extra captcha`).
     "txtcaptcha>=0.1.0",
 ]
 [project.urls]
@@ -268,8 +274,8 @@ force-exclude = true
 
 [tool.ruff.lint]
 # Preview só para as regras de espaço do pycodestyle e o ISC004, pelo código
-# exato no select (docs/_dev/lint-e-tipos.md > Gate de tipos, item 3, e
-# Concatenação implícita de strings).
+# exato no select. Sem `preview = true` o ISC004 e as regras de espaço param de rodar sem aviso; se o Ruff as estabilizar,
+# o código exato fica redundante e pode sair.
 preview = true
 explicit-preview-rules = true
 select = [
@@ -299,7 +305,8 @@ select = [
     "PGH004", # `# noqa` sem codigo silenciaria todas as regras da linha
     "ISC", "ISC004",  # concatenação implícita de strings (vírgula esquecida, #1173); ISC004 é preview
 ]
-# O --fix do pre-commit esconderia a vírgula esquecida (lint-e-tipos.md > Concatenação implícita de strings).
+# O --fix do pre-commit esconderia a vírgula esquecida: o conserto do ISC001 cola as duas strings numa só, e o do ISC004
+# as põe entre parênteses. Cada caso se decide à mão (vírgula, se eram dois itens; parênteses, se é uma string só).
 unfixable = ["ISC"]
 ignore = [
     # Caracteres "ambiguos" em texto pt-BR sao legitimos. Docstrings e
@@ -358,7 +365,7 @@ warn_unused_ignores = true
 warn_no_return = true
 warn_unreachable = true
 strict_equality = true
-# `# type: ignore` sem código reprova (docs/_dev/lint-e-tipos.md > Gate de tipos).
+# `# type: ignore` sem código reprova; `warn_unused_ignores` reprova o ignore que sobrou.
 enable_error_code = ["ignore-without-code"]
 
 # Sem ignore_missing_imports global: import de biblioteca que o hook mypy não
@@ -390,7 +397,9 @@ filterwarnings = [
     "ignore::juscraper.courts.tjpr.exceptions.EmentaPendenteWarning",
     # O cjsg do TJBA avisa da decisão repetida entre páginas, conforme a ordem do portal no momento; o teste do aviso
     # o captura. Pelo texto, e não pela classe: o pacote do TJBA importa o raspador, e importá-lo aqui, antes de a
-    # cobertura começar, tira dela as linhas de nível de módulo (docs/_dev/ci.md > CI da suíte offline).
+    # cobertura começar, tira dela as linhas de nível de módulo (em 17/12/2026, o filtro pela classe derrubou a
+    # cobertura de 98% para 91%, #1116). tests/test_filtros_de_aviso_sem_import_pesado.py reprova a classe cujo import
+    # puxa um raspador.
     "ignore:TJBA. .*repetida:UserWarning",
     # O cjsg do TJBA avisa das decisões que o portal informa e não serve (1.020 informadas e 1.016 servidas em
     # 14/03/2024); o teste do aviso o captura. Também pelo texto, pelo mesmo motivo.
@@ -398,7 +407,10 @@ filterwarnings = [
     # Busca do TJPA com filtro de data deixa de fora decisões sem a data no índice; o teste do aviso o captura.
     "ignore::juscraper.courts.tjpa.exceptions.FiltroDeDataIncompletoWarning",
 ]
-# Prazo por teste (pytest-timeout); ver docs/_dev/ci.md > CI da suíte offline.
+# Prazo por teste (pytest-timeout), local e no CI. Os `integration` ficam com PRAZO_INTEGRACAO (tests/conftest.py); os
+# notebooks rodam com --timeout=0 (o prazo é o --nbmake-timeout, por célula). Teste que precisa de mais tempo de propósito
+# leva @pytest.mark.timeout(N), com o motivo num comentário. O método padrão (signal) fica: o `thread` encerra o worker
+# do xdist, e a pilha que ele imprime se perde. Teste preso em código C escapa do signal e para no timeout-minutes do job.
 timeout = 300
 
 [tool.coverage.run]

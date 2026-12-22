@@ -4,7 +4,7 @@ name: Integração
 # com frequência (conexão sem resposta, desafio de WAF, HTTP 403), e a
 # execução automática, agendada ou em PR, mostrava o bloqueio e não a quebra
 # do raspador. A conferência de rotina roda localmente, de IP residencial: ver
-# docs/_dev/integracao.md > Integração local.
+# CONTRIBUTING.md > Testes e CI.
 on:
   workflow_dispatch:
     inputs:
@@ -43,7 +43,8 @@ jobs:
     # Soma dos prazos dos passos (90 + 60 + 30) mais as duas pausas do TJTO.
     timeout-minutes: 210
     env:
-      # Notebooks que só rodam com credencial de gov.br.
+      # Notebooks que só rodam com credencial de gov.br (JUSBR_ACCESS_TOKEN, PDPJ_TOKEN). O tjmg.ipynb depende do extra
+      # captcha, que a instalação abaixo traz.
       NOTEBOOKS_COM_CREDENCIAL: "jusbr pdpj"
       # Lista de tribunais separados por espaço; vazia na execução completa.
       TRIBUNAL: ${{ inputs.tribunal }}
@@ -239,6 +240,8 @@ jobs:
         continue-on-error: true
         with:
           name: junit
+      # O corpo da issue guarda num comentário HTML a lista de testes que falham, e a execução seguinte compara contra ela:
+      # não editar o corpo à mão. O workflow só comenta (e notifica) quando essa lista muda.
       - name: Localizar a issue de acompanhamento
         id: issue
         if: env.ATUALIZAR_ISSUE == 'true' && env.TESTES_OK == 'true'
