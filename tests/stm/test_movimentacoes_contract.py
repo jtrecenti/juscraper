@@ -24,9 +24,8 @@ from juscraper.courts.stm.lote import PAUSA_ANTES_DA_SEGUNDA_RODADA
 from juscraper.courts.stm.movimentacoes_download import MODAL_URL
 from juscraper.courts.stm.movimentacoes_parse import COLUNAS, movimentacoes_parse_manager
 from tests._helpers import load_sample, load_sample_bytes, params_enviados
-from tests.stm._movimentacoes_contract import COM_DOCUMENTO, _add
+from tests.stm._movimentacoes_contract import COM_DOCUMENTO, COMPLEMENTO_E_DOCUMENTO, _add
 
-COMPLEMENTO_E_DOCUMENTO = "6311bbae5cc48a9c47d54d1cd860e405"
 SINAIS_SOLTOS = "d8927820fa9da84109420f51ae00df41"
 VAZIO = "711353f21c4f5720aa2e6e192358e9e8"
 MOJIBAKE = "4f10fc44959c2538eb047cd5e78f085a"

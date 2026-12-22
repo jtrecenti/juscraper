@@ -1,4 +1,4 @@
-"""A data que o backend grava no lugar da que falta sai vazia (``docs/_dev/datas.md`` > **Data ausente na saída**).
+"""A data que o backend grava no lugar da que falta sai vazia, igual à célula que veio sem data.
 
 Vários backends gravam um "zero" de data em vez de deixá-la vazia: 01/01/1970
 (época Unix), 30/12/1899 (Delphi e OLE), 01/01/1900 (SQL Server) e
@@ -15,6 +15,11 @@ real.
   reprova: medir ao vivo e aplicar ``esvaziar_data_ausente`` no parser, ou,
   se a data for real (acervo histórico), pôr a coluna em :data:`DATAS_REAIS`
   com o motivo.
+
+O marcador só vale com evidência de sondagem ao vivo pelo filtro de data no dia dele (muitos registros no mesmo
+dia, data anterior ao tribunal ou ao sistema, processos numerados anos depois da data); data antiga plausível fica
+como veio. O parser chama ``esvaziar_data_ausente(df, colunas, DATA_AUSENTE)`` antes de converter as colunas, e
+``DATA_AUSENTE`` traz a medição num comentário (quantas decisões, de que período e em que data).
 """
 from __future__ import annotations
 
@@ -85,7 +90,8 @@ def test_nenhum_sample_entrega_data_marcador(tribunal, endpoint):
     )
     assert not achados, (
         f"{tribunal}.{endpoint} entrega data-marcador, que o backend grava no lugar da que falta "
-        f"(docs/_dev/datas.md > Data ausente na saída): {achados[:5]}"
+        f"(medir ao vivo e aplicar esvaziar_data_ausente com DATA_AUSENTE no parser, ou pôr a coluna em DATAS_REAIS "
+        f"com o motivo): {achados[:5]}"
     )
 
 

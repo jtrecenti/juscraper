@@ -2,9 +2,8 @@
 
 Sem ``encoding``, o Python usa a codificação do sistema, que no Windows é a
 página de código (cp1252): o UTF-8 dos samples e do código sai trocado ou
-derruba a leitura com ``UnicodeDecodeError`` (docs/_dev/ci.md > **CI da suíte
-offline**). A regra ``PLW1514`` do Ruff só vê a chamada cujo objeto ela sabe
-que é um ``Path``, e deixou passar o ``arquivo.read_text()`` de
+derruba a leitura com ``UnicodeDecodeError`` (a perna do Windows do CI pega isso). A regra ``PLW1514`` do Ruff só
+vê a chamada cujo objeto ela sabe que é um ``Path``, e deixou passar o ``arquivo.read_text()`` de
 um ``rglob``; o gate confere pelo nome do método. No ``subprocess`` com
 ``text=True``, a saída do Git, do Ruff e do Quarto, em UTF-8, também seria
 lida como cp1252; o Python que os testes abrem escreve em UTF-8 pelo

@@ -1,5 +1,6 @@
 # Dispensas temporárias por arquivo e regra. Só podem diminuir (jtrecenti/juscraper#367).
-# Para retirar dispensas após uma correção, ver docs/_dev/lint-e-tipos.md > Retirada de dispensas.
+# Depois de corrigir uma regra, retirar o código da entrada (e a entrada, se não sobrar código): o gate rejeita dispensa
+# obsoleta e par arquivo/regra que não existia na base. Não regenerar a lista para acomodar código novo.
 extend = "pyproject.toml"
 
 [lint.extend-per-file-ignores]

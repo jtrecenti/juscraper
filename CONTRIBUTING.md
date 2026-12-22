@@ -46,7 +46,7 @@ Ao propor uma funcionalidade:
     $ uv run pre-commit install
     ```
 
-   Em worktree nova, rode o `uv sync --extra dev` antes de qualquer `uv run` ([docs/_dev/testes.md](docs/_dev/testes.md) > **Rodar os testes localmente**).
+   Em worktree nova, rode o `uv sync --extra dev` antes de qualquer `uv run` (ver [Testes e CI](#testes-e-ci)).
 
 3. Trabalhe numa branch de feature. Nunca envie commits para a `main`: faça push na branch e abra um pull request depois do passo 4.
 4. Rode os testes afetados e os hooks antes de concluir:
@@ -63,11 +63,11 @@ Ao propor uma funcionalidade:
 
 Valem para qualquer mudança. Os gates do CI pegam parte delas; as outras ficam com a revisão.
 
-1. **Testes.** O pull request inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado; formato que aparece em mais de um tribunal da família precisa de sample de cada um: procurar antes nos samples existentes e gravar o que faltar pelo script de `tests/fixtures/capture/<sigla>.py` ([docs/_dev/testes.md](docs/_dev/testes.md) > **Estrutura e samples**).
-2. **Integração.** Teste que acessa rede leva o marker `integration`. Todo endpoint público tem teste `integration` ou está em `SEM_INTEGRACAO` (`tests/test_integracao_por_endpoint.py`), com o motivo; todo filtro de seleção de endpoint de busca é passado por um teste `integration` ou está em `FILTROS_SEM_INTEGRACAO`, no mesmo arquivo, com o motivo. Ao mexer num tribunal, rodar a integração dele localmente antes do PR ([docs/_dev/integracao.md](docs/_dev/integracao.md) > **Integração local**).
-3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos; se a issue de contratos deixar o wiring em aberto, abrir follow-up ([docs/_dev/schemas.md](docs/_dev/schemas.md) > **Registro, paridade e wiring**).
+1. **Testes.** O pull request inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado; formato que aparece em mais de um tribunal da família precisa de sample de cada um: procurar antes nos samples existentes e gravar o que faltar pelo script de `tests/fixtures/capture/<sigla>.py`, que grava pelo `dump` (pseudonimiza os nomes de pessoas físicas; ver [Testes e CI](#testes-e-ci)).
+2. **Integração.** Teste que acessa rede leva o marker `integration`. Todo endpoint público tem teste `integration` ou está em `SEM_INTEGRACAO` (`tests/test_integracao_por_endpoint.py`), com o motivo; todo filtro de seleção de endpoint de busca é passado por um teste `integration` ou está em `FILTROS_SEM_INTEGRACAO`, no mesmo arquivo, com o motivo. Ao mexer num tribunal, rodar a integração dele localmente antes do PR ([Testes e CI](#testes-e-ci)).
+3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos; se a issue de contratos deixar o wiring em aberto, abrir follow-up.
 4. **Regra de generalização.** Mover para `_<familia>/` ou criar mixin/base só com 2+ ocorrências concretas: duplicar com 1 caso é mais barato que abstrair errado. Nas famílias, acomodar diferenças por hooks/atributos ou manter scraper próprio; nunca `if tribunal == "X"` no código compartilhado.
-5. **Lint e tipos.** `# noqa` em `src/` só para exceção deliberada, com código completo e justificativa, e só se consta de `scripts/noqa_aceitos.toml` (o `lint-policy` confere); dívida de lint se corrige no código, não em `# noqa` nem em `ruff.toml`. O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run mypy --all-files`); `uv run mypy src` usa outro ambiente e não é gate ([docs/_dev/lint-e-tipos.md](docs/_dev/lint-e-tipos.md)).
+5. **Lint e tipos.** `# noqa` em `src/` só para exceção deliberada, com código completo e justificativa, e só se consta de `scripts/noqa_aceitos.toml` (o `lint-policy` confere); dívida de lint se corrige no código, não em `# noqa` nem em `ruff.toml`. O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run mypy --all-files`); `uv run mypy src` usa outro ambiente e não é gate.
 6. **Documentação.** Se o pull request acrescenta funcionalidade, a documentação acompanha. Comportamento de portal ou API que entrega dado incompleto sem erro, descoberto, medido ou contornado no PR, entra em `docs/condutas-dos-sistemas.qmd` (ver [Condutas dos sistemas](#condutas-dos-sistemas)).
 7. **Compatibilidade.** O pull request funciona em todos os sistemas operacionais e versões de Python suportados.
 8. **API pública.** Preservar nomes canônicos e aliases deprecados. Ao alterar, deprecar ou remover uma API pública, seguir a [política de deprecação](#política-de-deprecação), incluindo anúncio da versão-alvo, migração e testes de compatibilidade ou rejeição.
@@ -81,15 +81,8 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 
 | Área | Documento |
 | --- | --- |
-| Raspador novo: checklist do PR, script de captura, contratos, tabela de cobertura, página e notebook | [docs/_dev/novo-raspador.md](docs/_dev/novo-raspador.md) |
 | Família eSAJ: tribunal eSAJ novo, hooks, busca `cjsg` e `cjpg` (páginas, passadas e janelas), filtros de seleção múltipla do formulário (comarca, relator, juiz prolator) e download do `cpopg` e do `cposg` (áreas fechadas) | [docs/_dev/esaj.md](docs/_dev/esaj.md) |
 | Parâmetros, aliases, datas e paginação, como quem usa a biblioteca os vê | `docs/api-conventions.qmd` e [Política de deprecação](#política-de-deprecação) |
-| Schemas pydantic: modelos, registro, paridade, wiring, tipos comuns (`InteiroSemBool`, `NoneUsaOPadrao`), colunas entregues, validação de entrada | [docs/_dev/schemas.md](docs/_dev/schemas.md) |
-| Item vazio e texto em branco nos filtros que aceitam lista (`IdFiltro`, `SemItemVazio`) (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Item vazio e texto em branco nos filtros de lista** |
-| Filtro pelo nome da opção do formulário ou de um catálogo (`Opcoes`), filtro de nomes que aceita um nome ou uma lista (`NomeOuLista`), portal com um intervalo de datas só (`UmaDataSoMixin`) (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Filtros pelo nome da opção** |
-| Números de processo nas consultas (`id_cnj` dos `cpopg`/`cposg`, `numero_processo` do DataJud): número vazio ou inválido, tipo comum `IdCnjDoLote` (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Números de processo nas consultas** |
-| Número do processo na saída dos `cjsg` e `cjpg`: formato CNJ, número anterior ao CNJ, exceções do gate `tests/test_processo_no_formato_cnj.py` (área fechada) | [docs/_dev/schemas.md](docs/_dev/schemas.md) > **Número do processo na saída** |
-| Docstrings com filtros em `**kwargs` e a página de filtros gerada dos schemas (`docs/_filtros.py`) | [docs/_dev/docstrings.md](docs/_dev/docstrings.md) |
 | HTTP, retry e perfis, corpo JSON, matriz de falhas, falha por linha, coleta parcial, download de PDF, célula da tabela de entrada | [docs/_dev/falhas.md](docs/_dev/falhas.md) |
 | Pausa de `sleep_time` entre pedidos (`IntervaloEntrePedidos`) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Pausa entre pedidos** |
 | Laço de itens: item recusado sem consulta (`valido=` de `consultar_em_lote` e `coletar_linhas_por_item`, o item no `falha` do laço, célula vazia `(vazio)` no aviso) (área fechada) | [docs/_dev/falhas.md](docs/_dev/falhas.md) > **Item recusado sem consulta** |
@@ -99,29 +92,26 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | Busca que o portal recusa (sem termo ou campo), página de bloqueio, sessão validada por captcha ou token | [docs/_dev/recusa-e-sessao.md](docs/_dev/recusa-e-sessao.md) |
 | Extra opcional (import tardio, mensagem de instalação, extra ausente nos testes); thread worker, Playwright síncrono, Ctrl-C na espera pelo navegador (`rodar_em_thread_interrompivel`, `ctrl_c_na_espera`) | [docs/_dev/extras-e-navegador.md](docs/_dev/extras-e-navegador.md) |
 | TLS de navegador (`core/tls_navegador.py`, `TLSNavegadorAdapter`) | [docs/_dev/tls-navegador.md](docs/_dev/tls-navegador.md) |
-| Laço de páginas, `paginas` explícito, teto da contagem | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) |
-| Retomada (`retomada=`): pasta completa sem requisição (trava `tests/test_retomada_pasta_completa.py`) e escopo congelado (sem motor de divisão novo nem semântica de retomada por família) | [docs/_dev/retomada.md](docs/_dev/retomada.md) |
-| Janela que vira listas: índice do portal (TJMG) e dia acima do teto subdividido (TJPA), gancho `listas_da_janela`, partição por faceta (`utils/facetas.py`, também no eproc do TJSP) (área fechada) | [docs/_dev/paginacao.md](docs/_dev/paginacao.md) > **Subdivisão do dia em listas** |
-| Intervalo de data enviado ao backend (hora no limite, `range`, fuso, data mínima do portal e `PISO_DA_DATA`) | [docs/_dev/datas.md](docs/_dev/datas.md) > **Intervalo de datas enviado ao backend** |
-| Data que o backend grava no lugar da que falta (01/01/1970, 30/12/1899, 01/01/1900, 01/01/0001) na saída do parse, `esvaziar_data_ausente` | [docs/_dev/datas.md](docs/_dev/datas.md) > **Data ausente na saída** |
 | Leitura de HTML (`lxml.html`, `juscraper.core.html`, armadilhas de `.tail`/`is not None`, versão da libxml2) | [docs/_dev/leitura-de-html.md](docs/_dev/leitura-de-html.md) |
-| Contagem de páginas e resultados em HTML; conferir resposta antes de ler (tipo da página, contagem ausente, página vazia ou repetida); casos em `tests/<sigla>/_conferencia.py` de raspador novo ou que passa a paginar | [docs/_dev/contagem-e-conferencia.md](docs/_dev/contagem-e-conferencia.md) |
-| Falcão: divisão por data, retomada e HTTP 400 passageiro | [docs/_dev/falcao.md](docs/_dev/falcao.md) |
 | `cjsg` do TJPA: catálogo dos filtros, data ausente gravada como 01/01/1970 (entrada, saída e subdivisão do dia acima do teto), valores com acento | [docs/_dev/tjpa.md](docs/_dev/tjpa.md) |
 | `cjsg` do TJPE (área fechada) | [docs/_dev/tjpe.md](docs/_dev/tjpe.md) |
 | `cposg` do TJMG (área fechada) | [docs/_dev/tjmg.md](docs/_dev/tjmg.md) |
 | `cjsg` e `cjpg` do TJES: cores e campos de cada um, filtros de nome na `q`, termo entre parênteses, busca exata, colunas de nome aparadas (área fechada) | [docs/_dev/tjes.md](docs/_dev/tjes.md) |
 | STM (qualquer método de `courts/stm/`) | [docs/_dev/stm.md](docs/_dev/stm.md) |
 | Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas) |
-| Estrutura dos testes, samples, ferramentas, ids de parametrização estáveis (xdist), rodar os testes localmente | [docs/_dev/testes.md](docs/_dev/testes.md) |
-| Gravar, regravar ou editar sample, script de captura, nome em teste (pseudonimização) | [docs/_dev/testes.md](docs/_dev/testes.md) > **Dados pessoais nos samples** |
-| Integração ao vivo, marker `anti_bot`, notebooks, workflow `Integração`, `SEM_INTEGRACAO`, `FILTROS_SEM_INTEGRACAO` | [docs/_dev/integracao.md](docs/_dev/integracao.md) |
-| CI: workflows, suíte offline, prazo por teste, perna do Windows, pisos das dependências | [docs/_dev/ci.md](docs/_dev/ci.md) |
-| Teste de mutação (`mutmut`) | [docs/_dev/mutacao.md](docs/_dev/mutacao.md) |
-| Lint (Ruff, dispensas, `# noqa`), gate de tipos (mypy), pylint | [docs/_dev/lint-e-tipos.md](docs/_dev/lint-e-tipos.md) |
-| Complexidade (lizard + complexipy) e Semgrep | [docs/_dev/complexidade.md](docs/_dev/complexidade.md) |
-| Status dos raspadores (`status.toml`, tabelas do README e do site) | [docs/_dev/status-dos-raspadores.md](docs/_dev/status-dos-raspadores.md) |
 | Seção Contribuidores do README, `.mailmap`, `contribuidores.toml`, crédito no CHANGELOG | [Contribuidores](#contribuidores) e [Changelog](#changelog) |
+
+## Testes e CI
+
+Os gates do CI dizem a regra quando reprovam; aqui ficam só os fatos que o código não mostra.
+
+- **Ambiente.** Em worktree nova, `uv sync --extra dev` antes de qualquer `uv run`: começar por `uv run pre-commit` cria um ambiente sem o extra, e o `uv run pytest` seguinte falha com "Failed to spawn: pytest". Com mais de um diretório de `tests/`, `-n 4` (o `addopts` não liga o paralelismo); não acrescentar `-q`, que o `addopts` já tem. `uv run pytest` exclui `integration`; `-m ""` roda todas as camadas.
+- **Quais testes rodar.** Mudança em `src/` roda os diretórios afetados mais `tests/test_*.py`, `tests/core` e `tests/utils` (cerca de 2 minutos): os gates de AST e de varredura do pacote ficam na raiz e nesses dois diretórios e reprovam mudanças pequenas. Mudança em `utils/` ou em docstring inclui `tests/test_filtros_so_nomeados.py` e `tests/test_docstring_griffe.py`.
+- **Pre-commit.** No zsh, `F=$(git diff --name-only); uv run pre-commit run --files $F` passa um argumento só e os hooks respondem "Skipped" (parece verde, mas nada foi conferido): usar `git diff --name-only | xargs uv run pre-commit run --files`. O `--all-files` só vê arquivo rastreado (`git add -N` nos novos).
+- **Dependências.** Depois de mudar uma dependência, `uv lock` e commitar o `uv.lock`. Piso novo ou mudado passa pela perna `pytest (py3.11, pisos das dependências)`; a receita para rodá-la localmente está no comentário do job, em `.github/workflows/tests.yml`.
+- **Dados pessoais nos samples.** Samples ficam num repositório público: gravar só pelo `dump` dos scripts de `tests/fixtures/capture/`, que pseudonimiza (o docstring de `tests/fixtures/capture/_pseudonimizar.py` diz o que se troca, o que fica e como sair quando a captura recusa um lote).
+- **Integração local.** Os testes `integration` e os notebooks rodam de IP residencial no Brasil: os tribunais bloqueiam os IPs dos runners, e o workflow `Integração` só roda por disparo manual (`gh workflow run integration.yml --ref <branch> -f tribunal=tjsp`). Ao mexer num tribunal, rodar antes do PR `uv run pytest tests/<nome> -m integration`, `uv run pytest --nbmake docs/notebooks/<nome>.ipynb --nbmake-timeout=300 --timeout=0` e `uv run pytest tests/test_release_date_filter.py -m release -k <nome>`. Extras: `uv sync --extra dev --extra docs --extra navegador --extra tls` (mais `uv run playwright install chromium`); TJMG e TRF6 pedem o extra `captcha`, que não instala no Python 3.15. `uv run python scripts/integration_report.py alvo-pr --base-ref origin/main` lista os tribunais que a branch toca; mudança em `core/http.py` pede a execução completa do workflow. O notebook se reexecuta de IP residencial e se commita com as saídas (`scripts/limpar_notebooks.py` tira o ruído); se o portal bloquear e a mudança for só de nome de coluna, vale editar o nome nas saídas, dizendo no PR que não foi reexecutado.
+- **Portais que bloqueiam.** TJTO: esperar 15 minutos entre um comando de integração e o seguinte (o AWS WAF desafia depois de 6 ou 7 requisições em uns 10 minutos). TJRO: o firewall bloqueia o IP por horas depois de poucos pedidos; sondar com poucos pedidos e esperar horas depois de um bloqueio. TRF3 e `cposg` do TRF1 só respondem a TLS de navegador (`--extra tls`; o `curl` comum falha mesmo com o portal no ar). DataJud: a sobrecarga do cluster (HTTP 429) é falha do portal; conferir com `curl` antes de tratar como regressão.
 
 ## Código de conduta
 

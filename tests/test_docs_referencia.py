@@ -5,9 +5,7 @@ A referência só publica as classes listadas em ``quartodoc.sections`` de
 seção, como as seções de raspadores declaram, ou na entrada), só os métodos
 definidos na própria classe. O ``quartodoc build`` passa nos dois casos: a
 página do TJAC saía só com a docstring da classe, sem o ``cjsg`` herdado de
-``_esaj/``, e TRF1, STF e Comunica CNJ não tinham página. A regra está no
-``docs/_dev/novo-raspador.md``, item 16 de "Raspador novo".
-
+``_esaj/``, e TRF1, STF e Comunica CNJ não tinham página.
 O mesmo vale para os exemplos: todo raspador registrado tem um notebook em
 ``docs/notebooks/<sigla>.ipynb``, listado na seção "Exemplos" da barra lateral
 (em "Tribunais" ou "Agregadores", conforme o pacote), ou uma página própria

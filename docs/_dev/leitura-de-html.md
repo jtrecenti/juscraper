@@ -42,7 +42,7 @@ Regra: **`parse_html` (e `fragmentos_html`, para a resposta que não é página,
 
 ## Versão da libxml2
 
-Regra: **a leitura sai igual da `libxml2` 2.11 à 2.14 onde a diferença muda o dado que os raspadores entregam, e a suíte offline inteira passa nas quatro. Com uma `libxml2` anterior à 2.11, que não foi medida, `parse_html` e `fragmentos_html` emitem, na primeira leitura do processo, um `UserWarning` com o comando que instala a wheel do PyPI, e seguem lendo.** O piso `lxml>=6.0` (`ci.md` > **Pisos das dependências**) não garante a `libxml2`. As wheels de Linux e macOS do `lxml` 6.x trazem a 2.14. As de Windows, do 5.x e do 6.x, trazem a 2.11.9 (`CHANGES.txt` do lxml; conferido na wheel `win_amd64` do 6.2.1). O `lxml` compilado do código-fonte, o pacote da distribuição Linux (`python3-lxml` do Debian e do Fedora) e o do conda podem usar a `libxml2` do sistema, como a 2.12 ou a 2.13. A conferência é `_avisar_libxml2_antiga` (`core/html.py`), sobre `lxml.etree.LIBXML_VERSION`, com `functools.cache` para avisar uma vez só.
+Regra: **a leitura sai igual da `libxml2` 2.11 à 2.14 onde a diferença muda o dado que os raspadores entregam, e a suíte offline inteira passa nas quatro. Com uma `libxml2` anterior à 2.11, que não foi medida, `parse_html` e `fragmentos_html` emitem, na primeira leitura do processo, um `UserWarning` com o comando que instala a wheel do PyPI, e seguem lendo.** O piso `lxml>=6.0` (o `pyproject.toml` explica a medição) não garante a `libxml2`. As wheels de Linux e macOS do `lxml` 6.x trazem a 2.14. As de Windows, do 5.x e do 6.x, trazem a 2.11.9 (`CHANGES.txt` do lxml; conferido na wheel `win_amd64` do 6.2.1). O `lxml` compilado do código-fonte, o pacote da distribuição Linux (`python3-lxml` do Debian e do Fedora) e o do conda podem usar a `libxml2` do sistema, como a 2.12 ou a 2.13. A conferência é `_avisar_libxml2_antiga` (`core/html.py`), sobre `lxml.etree.LIBXML_VERSION`, com `functools.cache` para avisar uma vez só.
 
 O que iguala as versões:
 
@@ -64,7 +64,7 @@ Medição de 14/12/2026 no Python 3.11, cada versão num venv à parte, sobre os
 | Atributo malformado (aspas a mais, acento no nome) | nomes cortados | nomes cortados | nomes inteiros | 27 | limite conhecido |
 | Limites (profundidade, texto, atributo, script) | `FATAL`/`ERR_INTERNAL_ERROR` na profundidade, `FATAL`/`ERR_NO_MEMORY` no atributo, `ERR_NO_MEMORY` sem `FATAL` no texto e no script; na 2.11, o atributo de 11 MB não registra erro | `FATAL` | `FATAL`/`ERR_RESOURCE_LIMIT` | casos hostis | recusados, exceto o atributo na 2.11 |
 
-**Teste.** A suíte do CI roda com a 2.14 nas pernas de Linux e com a 2.11.9 na perna `pytest (windows-latest, py3.13)` do workflow `Testes`, que imprime a versão no log (`ci.md` > **CI da suíte offline**). A 2.12 e a 2.13 ficam cobertas pela medição acima, refeita a cada mudança na leitura, e todas pelos testes que simulam o comportamento delas: a versão, com `monkeypatch` de `lxml.etree.LIBXML_VERSION` (`test_libxml2_anterior_a_2_11_avisa_uma_vez` e `test_libxml2_medida_nao_avisa`), e o `error_log` da 2.11 e da 2.12.
+**Teste.** A suíte do CI roda com a 2.14 nas pernas de Linux e com a 2.11.9 na perna `pytest (windows-latest, py3.13)` do workflow `Testes`, que imprime a versão no log. A 2.12 e a 2.13 ficam cobertas pela medição acima, refeita a cada mudança na leitura, e todas pelos testes que simulam o comportamento delas: a versão, com `monkeypatch` de `lxml.etree.LIBXML_VERSION` (`test_libxml2_anterior_a_2_11_avisa_uma_vez` e `test_libxml2_medida_nao_avisa`), e o `error_log` da 2.11 e da 2.12.
 
 **Para medir de novo** (quando sair uma `libxml2` nova ou ao mexer na leitura), crie um venv por versão do `lxml`, sem tocar no `.venv` do projeto: `UV_PROJECT_ENVIRONMENT=<pasta> uv sync --frozen --extra dev -p 3.11`, depois `VIRTUAL_ENV=<pasta> uv pip install "lxml==<versão>"` (5.3.2 traz a 2.12, 5.4.0 a 2.13, 6.0.0 e 6.2.1 a 2.14) e `UV_PROJECT_ENVIRONMENT=<pasta> uv run --no-sync pytest -n 4`. Para a 2.11: `STATIC_DEPS=true LIBXML2_VERSION=2.11.9 LIBXSLT_VERSION=1.1.39 VIRTUAL_ENV=<pasta> uv pip install --no-binary lxml --reinstall "lxml==6.2.1"` (cerca de 3 min).
 
@@ -74,7 +74,7 @@ Medição de 14/12/2026 no Python 3.11, cada versão num venv à parte, sobre os
 - **`&nbsp` seguido de letra ou dígito no texto** sai com `&nbsp` da 2.11 à 2.13, e com o espaço na 2.14. Não aparece em nenhum sample.
 - **Atributo acima de 10 MB na 2.11** corta o resto do documento sem registrar erro, e a leitura não percebe (`test_html_alem_dos_limites_da_libxml2_e_recusado[atributo-11mb]`, `xfail` só na 2.11). Nenhum portal real chega perto: o maior nó real tem 57 KB.
 - **Resposta que o portal manda cortada dentro de um atributo** (conexão interrompida, por exemplo) é recusada na 2.11 e na 2.12 e lida sem erro da 2.13 em diante. Igualar pediria distinguir, no `error_log`, o limite do fim do documento; recusar é o lado seguro, e o corte que a própria biblioteca fazia (o trecho do STM) já não acontece.
-- **Nenhuma perna do CI roda com a 2.12 ou a 2.13** (`ci.md` > **CI da suíte offline**). Uma regressão na 2.12 ou na 2.13 só aparece na próxima medição.
+- **Nenhuma perna do CI roda com a 2.12 ou a 2.13**. Uma regressão na 2.12 ou na 2.13 só aparece na próxima medição.
 
 ## Guarda de desempenho
 

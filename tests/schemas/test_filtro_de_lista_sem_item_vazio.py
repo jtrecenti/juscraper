@@ -1,7 +1,6 @@
 """Filtro que aceita lista recusa o item vazio no schema, e o texto solto em branco é "sem filtro".
 
-A convenção (``docs/_dev/schemas.md`` > **Item vazio e texto em branco nos
-filtros de lista**) vale para todo campo dos ``Input*`` de
+A convenção vale para todo campo dos ``Input*`` de
 ``tests/schemas/_registro.py`` que aceita lista, pela anotação ou pelo
 ``json_schema_input_type`` de um ``BeforeValidator`` (como :data:`IdFiltro`):
 

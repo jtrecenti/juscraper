@@ -379,8 +379,8 @@ def test_docstring_publicada_nao_tem_papel_com_nome_pontuado_sem_caminho():
 
 
 def test_docstring_de_schema_nao_sai_no_site():
-    # É por isso que a linha do schema pode citar ``:meth:`TJMTScraper.cjsg``` com o nome curto (item 1 da
-    # definição de pronto, docs/_dev/docstrings.md): ninguém a lê na referência, onde esse papel não viraria
+    # É por isso que a linha do schema pode citar ``:meth:`TJMTScraper.cjsg``` com o nome curto
+    # (``tests/schemas/test_docstring_schemas.py``): ninguém a lê na referência, onde esse papel não viraria
     # link. Se um modelo entrar na referência, a linha dele passa pelo gate acima e precisa do caminho completo.
     publicados = [classe for classe in classes_publicadas() if issubclass(classe, BaseModel)]
     assert not publicados, f"Modelo pydantic na referência: {publicados}"
@@ -478,7 +478,7 @@ def test_filtro_lua_converte_como_o_espelho(alvos_pelo_filtro, texto, esperado):
 @requer_quarto
 def test_falha_do_quarto_mostra_codigo_e_stderr(tmp_path):
     # Uma falha do ``quarto pandoc`` sob carga ficou só com o nome do teste,
-    # sem o stderr (docs/_dev/testes.md > Rodar os testes localmente).
+    # sem o stderr: a chamada tem prazo e, ao falhar, o teste reprova com código de saída, stderr e comando.
     quebrado = tmp_path / "quebrado.lua"
     quebrado.write_text('error("filtro quebrado de propósito")\n', encoding="utf-8")
     with pytest.raises(pytest.fail.Exception) as falha:

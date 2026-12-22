@@ -103,8 +103,8 @@ def test_docstring_lists_schema_fields(
         f"{sorted(sem_args) or '-'}\n"
         f"  schema = {schema_module}:{schema_class}\n"
         f"  metodo = {scraper_class}.{endpoint}\n"
-        "Atualize uma das duas pontas (ver docs/_dev/docstrings.md > "
-        "Docstrings de métodos públicos com kwargs > Filtros e aliases)."
+        "Atualize uma das duas pontas: o schema é a fonte dos filtros, e a docstring do método "
+        "remete a ele pela linha **kwargs ou lista cada campo."
     )
 
 
@@ -173,8 +173,7 @@ def test_docstring_declares_schema_types(
             for name, (declared, expected) in sorted(wrong.items())
         )
         + f"  schema = {schema_module}:{schema_class}\n"
-        "Campo que aceita mais que a anotação declara o tipo em json_schema_input_type, no schema "
-        "(docs/_dev/docstrings.md > Tipo dos filtros em **kwargs)."
+        "Campo que aceita mais que a anotação declara o tipo em json_schema_input_type, no schema."
     )
 
 

@@ -49,7 +49,7 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.12"
-      # Caches do job: docs/_dev/lint-e-tipos.md > CI.
+      # Caches dos ambientes dos hooks e do mypy (salvo só em push para a main, restaurado nos PRs).
       - id: cache-pre-commit
         uses: actions/cache@v6
         with:

@@ -738,7 +738,7 @@ def test_429_curto_respeita_espera_do_falcao(falcao, mocker, espera):
     assert len(df) == len(_sample("acordaos")["documentos"])
 
 
-# --- Conferência de cada resposta (docs/_dev/contagem-e-conferencia.md) ---
+# --- Conferência de cada resposta ---
 
 
 @responses.activate

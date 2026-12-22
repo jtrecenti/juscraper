@@ -1,6 +1,6 @@
 """Gates dos filtros pelo nome da opção e da regra de uma data só, em ``courts/`` e ``aggregators/``.
 
-Regra (``docs/_dev/schemas.md`` > **Filtros pelo nome da opção**): o filtro que
+Regra: o filtro que
 recebe o nome de uma opção do formulário ou de um catálogo e manda ao portal o
 valor dela resolve o nome por :class:`~juscraper.utils.opcoes.Opcoes`; o filtro
 de nomes que aceita vários aceita também um nome solto
@@ -140,7 +140,7 @@ def test_nenhum_resolvedor_de_nome_fora_do_comum():
     ]
     assert not fora, (
         "Filtro pelo nome da opção resolve por juscraper.utils.opcoes.Opcoes, e não com difflib ou "
-        f"chave_de_comparacao no raspador (docs/_dev/schemas.md > Filtros pelo nome da opção): {fora}"
+        f"chave_de_comparacao no raspador: {fora}"
     )
 
 

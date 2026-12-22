@@ -91,7 +91,7 @@ TYPE_GRACE_PERIOD: dict[tuple[str, str], str] = {
     ("OutputPautasSTM", "processo"): "STM: a linha da pauta que falhou nao tem processo",
     # A célula vazia da coleção de ``id_cnj`` vira a linha ``entrada_invalida``
     # com ``processo=None``: não há número a repetir. Exceção permanente, como
-    # ``OutputCnjConsultaBase.id_cnj`` (docs/_dev/schemas.md > Números de processo nas consultas).
+    # ``OutputCnjConsultaBase.id_cnj``.
     **{
         (classe, "processo"): "a linha entrada_invalida da célula vazia não tem processo"
         for classe in (
@@ -156,10 +156,7 @@ def test_canonical_field_types_are_consistent(par: SchemaMapeado):
 
 @pytest.mark.parametrize("par", SCHEMA_CASES)
 def test_no_deprecated_synonyms_in_schemas(par: SchemaMapeado):
-    """Rejeita nomes de DEPRECATED_SYNONYMS em qualquer schema mapeado.
-
-    Ver docs/_dev/schemas.md > Nomes e tipos canônicos.
-    """
+    """Rejeita nomes de DEPRECATED_SYNONYMS em qualquer schema mapeado."""
     schema_cls, class_name = par.schema, par.classe
     proibidos = [
         f"{name} (use {DEPRECATED_SYNONYMS[name]})"
@@ -170,8 +167,7 @@ def test_no_deprecated_synonyms_in_schemas(par: SchemaMapeado):
         items = "\n * ".join(proibidos)
         pytest.fail(
             f"{class_name} declara sinonimo deprecado:\n * {items}\n"
-            "docs/_dev/schemas.md > Nomes e tipos canônicos "
-            "documenta a convenção."
+            "Use o nome canônico indicado entre parênteses (DEPRECATED_SYNONYMS)."
         )
 
 

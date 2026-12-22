@@ -8,6 +8,7 @@ from juscraper.courts.stm.movimentacoes_download import MODAL_URL
 from tests._helpers import load_sample
 
 COM_DOCUMENTO = "a7fc40acdc77117f9b4b94aad657d928"
+COMPLEMENTO_E_DOCUMENTO = "6311bbae5cc48a9c47d54d1cd860e405"
 
 
 def _add(id_processo: str, sample: str | None = None, *, body: str | bytes | None = None, status: int = 200) -> None:

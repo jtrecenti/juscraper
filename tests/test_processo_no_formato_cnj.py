@@ -13,8 +13,8 @@ converter (o anterior ao CNJ, sem o CNJ no registro) sai como veio e fica em
 :data:`EXCECOES`, pela forma (expressão regular) e com o motivo. Forma nova fora
 do CNJ reprova: converta no parser, se a fonte traz o CNJ, ou registre a forma
 aqui. A exceção cuja forma sumiu dos samples também reprova
-(``test_excecoes_ainda_casam_com_os_samples``). As regras e os limites estão em
-``docs/_dev/schemas.md`` > **Número do processo na saída**.
+(``test_excecoes_ainda_casam_com_os_samples``). O gate lê só os samples: ao vivo, um tribunal pode
+entregar decisões antigas com o número anterior ao CNJ que os samples não têm.
 """
 from __future__ import annotations
 

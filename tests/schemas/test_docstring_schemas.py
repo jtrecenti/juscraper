@@ -1,4 +1,4 @@
-"""Guarda do estado-alvo dos schemas (`docs/_dev/docstrings.md` > **Estado-alvo e definição de pronto**)."""
+"""Guarda das docstrings e descrições dos schemas: o schema é a fonte única do filtro e da coluna."""
 
 from __future__ import annotations
 

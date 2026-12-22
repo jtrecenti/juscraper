@@ -5,9 +5,13 @@ mora em ``tests/<sigla>/_<nome>.py`` ou, se serve a mais de um diretório, em
 ``tests/_helpers.py``. Quem importa de ``tests.x.test_y`` fica preso ao outro
 arquivo: apagar, renomear ou dividir o ``test_y`` quebra o importador, e a
 coleta passa a depender de quem foi coletado antes (no #1211, o TJRJ tinha
-helpers privados que dois outros arquivos importavam, e o CI caiu). A regra e a
-lista de exceções estão em ``docs/_dev/testes.md`` > **Estado-alvo dos testes e
-definição de pronto**.
+helpers privados que dois outros arquivos importavam, e o CI caiu). O arquivo
+que não vale mover entra em ``EXCECOES``, com o motivo; a lista só encolhe, e
+``test_excecoes_ainda_valem`` tira a que já não importa de um ``test_*.py``. O módulo
+auxiliar leva o nome do arquivo de onde saiu (``tests/tjmt/_cjsg_contract.py`` para o
+que vinha de ``test_cjsg_contract.py``). Fixture movida volta ao teste por import com
+``# noqa: F401``; a de nome dado por ``pytest.fixture(..., name=...)`` entra com outro
+apelido se o ``F811`` acusar o parâmetro (``tests/tjmg/test_cjsg_auto_chunk_contract.py``).
 
 A guarda lê todo ``.py`` de ``tests/`` (inclusive ``conftest.py`` e os scripts de
 ``tests/fixtures/capture/``) e acusa o ``from tests... import`` cujo módulo é um
