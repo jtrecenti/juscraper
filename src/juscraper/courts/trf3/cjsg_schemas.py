@@ -11,7 +11,7 @@ from typing import Annotated, ClassVar, Literal
 from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
 from ...schemas import (
-    InteiroSemBool,
+    InteiroPositivo,
     OutputCJSGBase,
     RetomadaMixin,
     SearchBase,
@@ -144,8 +144,8 @@ class InputCJSGTRF3(SearchBase, UmaDataSoMixin, RetomadaMixin):
         ),
     )
     sistema_interamericano: Annotated[
-        Annotated[InteiroSemBool, Field(ge=1)] | str | None,
-        BeforeValidator(_id_numerico_como_int, json_schema_input_type=int | str | None),
+        InteiroPositivo | str | None,
+        BeforeValidator(_id_numerico_como_int, json_schema_input_type=InteiroPositivo | str | None),
         AfterValidator(_caso_com_letra_ou_numero),
         Field(
             description=(

@@ -80,7 +80,7 @@ class InputListarDecisoesFalcao(SearchBase, AutoChunkMixin, RetomadaMixin):
         + ", ".join(f"``{colecao}``" for colecao in COLECOES)
         + "; ``precedentes`` traz enunciados (súmulas, OJs), e não decisões.",
     )
-    # Sem o ``ge=1`` de ``TamanhoPagina``: ``0`` cairia no "≥ 1" generico antes
+    # Sem o piso de ``TamanhoPagina``: ``0`` cairia no "> 0" generico antes
     # de ``_validar_tamanho``, que lista os valores aceitos.
     tamanho_pagina: InteiroSemBool = Field(
         default=10,
