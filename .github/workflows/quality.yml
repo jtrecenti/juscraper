@@ -13,6 +13,12 @@ env:
   # refaz a resolução quando o pyproject.toml muda sem o lock e instala fora dele.
   UV_FROZEN: "1"
 
+# Como no tests.yml: em PR, um push novo cancela a execução anterior do mesmo
+# PR; em push para a main o grupo é o próprio commit e nada é cancelado.
+concurrency:
+  group: qualidade-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   complexidade:
     runs-on: ubuntu-latest
