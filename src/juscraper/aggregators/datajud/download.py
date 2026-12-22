@@ -96,15 +96,10 @@ def _resolve_movimentos_codigo(inp: InputListarProcessosDataJud | InputContarPro
     return list(dict.fromkeys(codigos))
 
 
-def _build_query_amigavel(
-    inp: InputListarProcessosDataJud | InputContarProcessosDataJud, numero_processo: str | list[str] | None
-) -> dict[str, Any]:
-    """Monta ``query.bool.must`` a partir dos filtros amigáveis; ``numero_processo`` traz os CNJs do alias."""
-    must_conditions: list[dict[str, Any]] = []
-    if numero_processo:
-        nproc = [numero_processo] if isinstance(numero_processo, str) else list(numero_processo)
-        nproc = [clean_cnj(n) for n in nproc]
-        must_conditions.append({"terms": {"numeroProcesso": nproc}})
+def _condicao_data_ajuizamento(
+    inp: InputListarProcessosDataJud | InputContarProcessosDataJud,
+) -> dict[str, Any] | None:
+    """A condição de ``dataAjuizamento`` (``ano_ajuizamento`` ou intervalo de datas), ou ``None`` sem filtro de data."""
     if inp.ano_ajuizamento:
         date_range_iso = {
             "gte": f"{inp.ano_ajuizamento}-01-01",
@@ -114,7 +109,7 @@ def _build_query_amigavel(
             "gte": f"{inp.ano_ajuizamento}0101000000",
             "lte": f"{inp.ano_ajuizamento}1231235959",
         }
-        must_conditions.append({
+        return {
             "bool": {
                 "should": [
                     {"range": {"dataAjuizamento": date_range_iso}},
@@ -122,41 +117,55 @@ def _build_query_amigavel(
                 ],
                 "minimum_should_match": 1,
             }
-        })
-    elif inp.data_ajuizamento_inicio is not None or inp.data_ajuizamento_fim is not None:
-        # Mesmo padrao dual-format do ``ano_ajuizamento`` (refs #51): TRF3/TRF4
-        # armazenam ``dataAjuizamento`` no formato compacto ``YYYYMMDDhhmmss``
-        # e ignoram ``range`` ISO-only. ``minimum_should_match: 1`` cobre os
-        # dois universos.
-        # Os dois lados cobrem o dia final inteiro: medido em 29/11/2026, o
-        # ``lte`` só com a data é arredondado pelo Elasticsearch para o fim do
-        # dia (no TJAC, ``2024-03-14`` a ``2024-03-14`` achou os mesmos 257
-        # processos ISO que ``T23:59:59.999``, com horas como
-        # ``2024-03-14T07:37:30.000Z``), e a forma compacta vai em segundos
-        # inteiros (``20240314083658``). Com a consulta inteira, 14/03/2024 e
-        # 15/03/2024 somam o intervalo dos dois dias: TJAC, 385 + 276 = 661
-        # (o TJAC guarda nos dois formatos); TRF4, 4.834 + 5.175 = 10.009.
-        range_iso: dict[str, str] = {}
-        range_compact: dict[str, str] = {}
-        if inp.data_ajuizamento_inicio is not None:
-            range_iso["gte"] = inp.data_ajuizamento_inicio
-            range_compact["gte"] = (
-                inp.data_ajuizamento_inicio.replace("-", "") + "000000"
-            )
-        if inp.data_ajuizamento_fim is not None:
-            range_iso["lte"] = inp.data_ajuizamento_fim
-            range_compact["lte"] = (
-                inp.data_ajuizamento_fim.replace("-", "") + "235959"
-            )
-        must_conditions.append({
-            "bool": {
-                "should": [
-                    {"range": {"dataAjuizamento": range_iso}},
-                    {"range": {"dataAjuizamento": range_compact}},
-                ],
-                "minimum_should_match": 1,
-            }
-        })
+        }
+    if inp.data_ajuizamento_inicio is None and inp.data_ajuizamento_fim is None:
+        return None
+    # Mesmo padrao dual-format do ``ano_ajuizamento`` (refs #51): TRF3/TRF4
+    # armazenam ``dataAjuizamento`` no formato compacto ``YYYYMMDDhhmmss``
+    # e ignoram ``range`` ISO-only. ``minimum_should_match: 1`` cobre os
+    # dois universos.
+    # Os dois lados cobrem o dia final inteiro: medido em 29/11/2026, o
+    # ``lte`` só com a data é arredondado pelo Elasticsearch para o fim do
+    # dia (no TJAC, ``2024-03-14`` a ``2024-03-14`` achou os mesmos 257
+    # processos ISO que ``T23:59:59.999``, com horas como
+    # ``2024-03-14T07:37:30.000Z``), e a forma compacta vai em segundos
+    # inteiros (``20240314083658``). Com a consulta inteira, 14/03/2024 e
+    # 15/03/2024 somam o intervalo dos dois dias: TJAC, 385 + 276 = 661
+    # (o TJAC guarda nos dois formatos); TRF4, 4.834 + 5.175 = 10.009.
+    range_iso: dict[str, str] = {}
+    range_compact: dict[str, str] = {}
+    if inp.data_ajuizamento_inicio is not None:
+        range_iso["gte"] = inp.data_ajuizamento_inicio
+        range_compact["gte"] = (
+            inp.data_ajuizamento_inicio.replace("-", "") + "000000"
+        )
+    if inp.data_ajuizamento_fim is not None:
+        range_iso["lte"] = inp.data_ajuizamento_fim
+        range_compact["lte"] = (
+            inp.data_ajuizamento_fim.replace("-", "") + "235959"
+        )
+    return {
+        "bool": {
+            "should": [
+                {"range": {"dataAjuizamento": range_iso}},
+                {"range": {"dataAjuizamento": range_compact}},
+            ],
+            "minimum_should_match": 1,
+        }
+    }
+
+
+def _build_query_amigavel(
+    inp: InputListarProcessosDataJud | InputContarProcessosDataJud, numero_processo: str | list[str] | None
+) -> dict[str, Any]:
+    """Monta ``query.bool.must`` a partir dos filtros amigáveis; ``numero_processo`` traz os CNJs do alias."""
+    must_conditions: list[dict[str, Any]] = []
+    if numero_processo:
+        nproc = [numero_processo] if isinstance(numero_processo, str) else list(numero_processo)
+        nproc = [clean_cnj(n) for n in nproc]
+        must_conditions.append({"terms": {"numeroProcesso": nproc}})
+    if condicao_data := _condicao_data_ajuizamento(inp):
+        must_conditions.append(condicao_data)
     if inp.classe:
         must_conditions.append({"match": {"classe.codigo": inp.classe}})
     if inp.assunto:

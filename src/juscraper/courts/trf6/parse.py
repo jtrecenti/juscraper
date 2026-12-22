@@ -115,6 +115,16 @@ def _anexar_celulas_partes(
             poles.setdefault(key, []).append({"descricao": text})
 
 
+def _tabela_de_partes(doc: HtmlElement) -> HtmlElement | None:
+    """A tabela ``Partes e Representantes`` da página, ou ``None`` sem ela."""
+    return next((t for t in doc.iter("table") if t.get("summary") == "Partes e Representantes"), None)
+
+
+def _rotulos_da_faixa(ths: list[HtmlElement]) -> list[str]:
+    """Os rótulos de polo dos ``<th>`` de uma faixa da tabela de partes, com ``""`` no ``<th>`` vazio."""
+    return [_norm_ws(element_text(th, " ")) or "" for th in ths]
+
+
 def _parse_partes(
     doc: HtmlElement,
 ) -> dict[str, list[dict[str, str | None]]]:
@@ -123,7 +133,7 @@ def _parse_partes(
     Faixas de um ou dois ``<th>`` (ver :func:`_par_de_polos`) alternam com as linhas das partes.
     """
     poles: dict[str, list[dict[str, str | None]]] = {}
-    tbl = next((t for t in doc.iter("table") if t.get("summary") == "Partes e Representantes"), None)
+    tbl = _tabela_de_partes(doc)
     if tbl is None:
         return poles
     current_keys: list[str] = []
@@ -131,7 +141,7 @@ def _parse_partes(
         ths = list(tr.iter("th"))
         tds = list(tr.iter("td"))
         if ths and not tds:
-            current_keys = [_norm_ws(element_text(th, " ")) or "" for th in ths]
+            current_keys = _rotulos_da_faixa(ths)
             for key in current_keys:
                 poles.setdefault(key, [])
         elif tds and current_keys:
@@ -148,11 +158,11 @@ def _par_de_polos(doc: HtmlElement) -> tuple[str, str] | None:
     O rótulo muda com a classe (``AUTOR``/``RÉU``, ``EXEQUENTE``/``EXECUTADO``);
     faixa dupla com ``MPF`` ou ``PERITO`` não é a dos polos.
     """
-    tbl = next((t for t in doc.iter("table") if t.get("summary") == "Partes e Representantes"), None)
+    tbl = _tabela_de_partes(doc)
     for tr in tbl.iter("tr") if tbl is not None else ():
         ths = list(tr.iter("th"))
         if len(ths) == 2 and next(tr.iter("td"), None) is None:
-            ativo, passivo = (_norm_ws(element_text(th, " ")) or "" for th in ths)
+            ativo, passivo = _rotulos_da_faixa(ths)
             if not {ativo, passivo} & _POLOS_DE_TERCEIROS:
                 return ativo, passivo
     return None

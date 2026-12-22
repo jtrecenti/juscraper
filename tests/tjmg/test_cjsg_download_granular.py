@@ -176,7 +176,7 @@ def _session_request_fn(session: requests.Session):
     contrato ``(method, url, **kw) -> Response`` — esse wrapper o satisfaz
     sem amarrar o teste ao stack de retry; o ``perfil=`` e descartado.
     """
-    def request_fn(method, url, *, perfil=None, **kwargs):
+    def request_fn(method, url, *, perfil=None, **kwargs):  # noqa: ARG001 - recebe o perfil= por nome e o descarta
         return session.request(method, url, **kwargs)
     return request_fn
 
@@ -318,7 +318,7 @@ def test_revalidacao_com_captcha_falho_levanta_captcha_esgotado(mocker):
     resposta_401 = requests.Response()
     resposta_401.status_code = 401
 
-    def request_fn(method, url, **kwargs):
+    def request_fn(_method, url, **_kwargs):
         if url == SEARCH_URL:
             raise requests.HTTPError(response=resposta_401)
         return MagicMock(text=load_sample_bytes("tjmg", "cjsg/form_acordao.html").decode("iso-8859-1"))

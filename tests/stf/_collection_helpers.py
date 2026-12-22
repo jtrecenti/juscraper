@@ -4,7 +4,7 @@ import contextlib
 import copy
 import json
 import sqlite3
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import responses
 
@@ -74,8 +74,6 @@ def sample_rows():
 
 
 def make_rows(count, start="1988-01-01", days=2):
-    from datetime import timedelta
-
     source = sample_rows()[0]["_source"]
     return [
         dict(
@@ -86,6 +84,11 @@ def make_rows(count, start="1988-01-01", days=2):
         )
         for i in range(count)
     ]
+
+
+def _data_iso(ddmmyyyy):
+    """A data ``ddMMyyyy`` do payload em ISO; o fuso não muda a data, só evita o ``datetime`` ingênuo."""
+    return datetime.strptime(ddmmyyyy, "%d%m%Y").replace(tzinfo=timezone.utc).date().isoformat()
 
 
 class Source:
@@ -134,8 +137,8 @@ class Source:
         for clause in query["filter"]:
             if "range" in clause:
                 field, interval = next(iter(clause["range"].items()))
-                lower = datetime.strptime(interval["from"], "%d%m%Y").date().isoformat() if "from" in interval else None
-                upper = datetime.strptime(interval["lte"], "%d%m%Y").date().isoformat() if "lte" in interval else None
+                lower = _data_iso(interval["from"]) if "from" in interval else None
+                upper = _data_iso(interval["lte"]) if "lte" in interval else None
                 rows = [
                     row
                     for row in rows
@@ -159,7 +162,7 @@ def ler_meta(directory):
         return {chave: json.loads(valor) for chave, valor in con.execute("SELECT chave, valor FROM meta")}
 
 
-def add_sample(sample, integral=False, **kwargs):
+def add_sample(sample, *, integral=False, **kwargs):
     """Registra a resposta para o payload esperado; ``integral`` é a coleta com ``paginas=None``."""
     response = json.loads(load_sample("stf", f"listar_decisoes/{sample}"))
     if kwargs.get("classe"):

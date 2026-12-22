@@ -121,7 +121,6 @@ def _capture_cpopg_pair(
     scraper: JusbrScraper,
     *,
     real_cnj: str,
-    neutral_digits: str,
 ) -> tuple[dict, dict | None, str | None]:
     """Hit list+details endpoints raw (bypassa o parser para preservar shape)."""
     cnj_clean = clean_cnj(real_cnj)
@@ -278,9 +277,7 @@ def main() -> None:
 
     # --- Cenario: typical_single (lista + detalhes) ---
     logger.info("[jusbr] capturing typical_single para %r...", cnj_1)
-    list_data, details_data, _ = _capture_cpopg_pair(
-        scraper, real_cnj=cnj_1, neutral_digits=NEUTRAL_CNJ_1_DIGITS
-    )
+    list_data, details_data, _ = _capture_cpopg_pair(scraper, real_cnj=cnj_1)
     if not details_data:
         raise SystemExit(f"JUSBR_CNJ_1={cnj_1!r} nao retornou processo no PDPJ.")
 
@@ -302,8 +299,8 @@ def main() -> None:
 
     # --- Cenario: list_two ---
     logger.info("[jusbr] capturing list_two para %r + %r...", cnj_1, cnj_2)
-    list1, det1, _ = _capture_cpopg_pair(scraper, real_cnj=cnj_1, neutral_digits=NEUTRAL_CNJ_1_DIGITS)
-    list2, det2, _ = _capture_cpopg_pair(scraper, real_cnj=cnj_2, neutral_digits=NEUTRAL_CNJ_2_DIGITS)
+    list1, det1, _ = _capture_cpopg_pair(scraper, real_cnj=cnj_1)
+    list2, det2, _ = _capture_cpopg_pair(scraper, real_cnj=cnj_2)
     if not det1 or not det2:
         raise SystemExit("Algum dos CNJs do list_two nao retornou processo.")
 
