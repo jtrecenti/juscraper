@@ -17,11 +17,8 @@ import pytest
 
 from juscraper import _SCRAPERS
 from tests._helpers import classe_da_sigla
-from tests._tooling import carregar_script
+from tests.schemas._filtros_docs import filtros
 from tests.schemas._registro import aceita_kwargs, is_stub, modulos, parametros_explicitos, resolve, schemas_mapeados
-
-#: O gerador da página de filtros (``docs/filtros.qmd``): seções, âncoras e tipo aceito de cada filtro.
-filtros = carregar_script("docs_filtros", Path(__file__).resolve().parents[2] / "docs" / "_filtros.py")
 
 # Parametros explicitos da assinatura — citados na docstring na secao
 # ``Args:`` mas nao sao filtros via ``**kwargs``.
