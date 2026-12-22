@@ -722,7 +722,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         self.method = inp.method
         ids = inp.id_cnj
         if inp.retomada is not None:
-            tabela = self.cposg_parse(self._cposg_na_retomada(inp, self.download_path))
+            tabela = self.cposg_parse(self._cposg_na_retomada(inp))
             avisar_falhas_da_pasta(tabela, "processo", "TJSPScraper.cposg", "Eles saem no DataFrame")
             return tabela
         with pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
@@ -772,7 +772,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             recusar_diretorio_com_retomada(diretorio, inp.retomada)
             # Os motivos saem do índice, sem ler a tabela: no cposg, são os das linhas dela.
             motivos: dict[str, str] = {}
-            pasta = self._cposg_na_retomada(inp, self.download_path, motivos)
+            pasta = self._cposg_na_retomada(inp, motivos)
             avisar_falhas_de_processo(
                 motivos, [], "TJSPScraper.cposg_download", "Eles saem no DataFrame de cposg_parse",
             )
@@ -788,7 +788,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """Download do cposg sem o aviso, que fica com quem chama: ``cposg_download`` ou o parse do ``cposg``."""
         return cposg_download_html(self, ids, pasta, na_retomada=na_retomada)
 
-    def _cposg_na_retomada(self, inp: InputCPOSGTJSP, base: str, motivos: dict[str, str] | None = None) -> str:
+    def _cposg_na_retomada(self, inp: InputCPOSGTJSP, motivos: dict[str, str] | None = None) -> str:
         """O lote do cposg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): a linha de cada processo.
 
         Em ``motivos``, quando dado, entram os de :func:`~juscraper.courts._esaj.falhas_processo.motivos_da_pasta`,
@@ -801,7 +801,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             if motivos is not None and retomada is not None:
                 motivos.update(motivos_da_pasta(retomada, inp.id_cnj))
 
-        return self._na_retomada(inp, base, "cposg", baixar)
+        return self._na_retomada(inp, self.download_path, "cposg", baixar)
 
     def cposg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cposg_download`.

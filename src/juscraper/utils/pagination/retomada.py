@@ -803,9 +803,10 @@ def recusar_diretorio_com_retomada(diretorio: str | Path | None, retomada: str |
     """Levanta ``ValueError`` quando ``diretorio`` vem com ``retomada``, que já define onde gravar.
 
     Vale nos ``*_download`` em que ``diretorio`` é só a pasta da chamada (os HTMLs ou o JSON bruto): com
-    ``retomada``, o resultado vai para a pasta dela, e o ``diretorio`` ficaria sem nada.
+    ``retomada``, o resultado vai para a pasta dela, e o ``diretorio`` ficaria sem nada. ``diretorio=""`` conta
+    como ausente, como no ``diretorio or download_path`` desses métodos.
     """
-    if diretorio is not None and retomada is not None:
+    if diretorio and retomada is not None:
         raise ValueError("Use retomada ou diretorio, não os dois: a retomada já define onde gravar.")
 
 

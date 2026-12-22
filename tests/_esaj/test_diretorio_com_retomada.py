@@ -18,10 +18,8 @@ MENSAGEM = f"^{re.escape('Use retomada ou diretorio, n√£o os dois: a retomada j√
 CNJ = "0000564-95.2025.8.26.0068"
 
 BUSCAS = [
-    (sigla, metodo)
-    for sigla in ("tjsp", "tjac", "tjal", "tjam", "tjce", "tjms")
-    for metodo in ("cjsg_download", "cjpg_download")
-    if hasattr(jus.scraper(sigla), metodo)
+    *((sigla, "cjsg_download") for sigla in ("tjsp", "tjac", "tjal", "tjam", "tjce", "tjms")),
+    *((sigla, "cjpg_download") for sigla in ("tjsp", "tjms")),
 ]
 
 
@@ -47,12 +45,14 @@ def test_tjsp_com_eproc_recusa_diretorio_com_retomada(metodo, fonte, tmp_path):
     _recusa_sem_pedido(lambda **pastas: getattr(tjsp, metodo)("dano moral", fonte=fonte, **datas, **pastas), tmp_path)
 
 
-@pytest.mark.parametrize("sigla", ["tjsp", "tjac", "tjal", "tjam", "tjce"])
-def test_cpopg_download_sem_pecas_recusa_diretorio_com_retomada(sigla, tmp_path):
+CONSULTAS = [
+    *((sigla, "cpopg_download") for sigla in ("tjsp", "tjac", "tjal", "tjam", "tjce")),
+    ("tjsp", "cposg_download"),
+]
+
+
+@pytest.mark.parametrize(("sigla", "metodo"), CONSULTAS)
+def test_consulta_recusa_diretorio_com_retomada(sigla, metodo, tmp_path):
+    """No ``cpopg_download``, sem ``download_pecas=True``, que leva os PDFs para ``diretorio``."""
     raspador = jus.scraper(sigla, download_path=str(tmp_path / "download"))
-    _recusa_sem_pedido(lambda **pastas: raspador.cpopg_download(CNJ, **pastas), tmp_path)
-
-
-def test_cposg_download_recusa_diretorio_com_retomada(tmp_path):
-    tjsp = jus.scraper("tjsp", download_path=str(tmp_path / "download"))
-    _recusa_sem_pedido(lambda **pastas: tjsp.cposg_download(CNJ, **pastas), tmp_path)
+    _recusa_sem_pedido(lambda **pastas: getattr(raspador, metodo)(CNJ, **pastas), tmp_path)
