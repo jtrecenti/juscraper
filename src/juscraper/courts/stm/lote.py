@@ -174,7 +174,8 @@ def consultar_em_duas_rodadas(
     def rodada_de(posicoes: Sequence[int], rodada: int) -> list[_Consulta]:
         descricao = f"{lote.descricao} ({rodada}ª rodada)" if rodada > 1 else lote.descricao
         do_laco = _lote_da_rodada(itens, lote, primeira, guardar=rodada == 1)
-        return consultar_em_lote(tqdm(posicoes, desc=descricao), do_laco, retomada=retomada)
+        with tqdm(posicoes, desc=descricao) as barra:
+            return consultar_em_lote(barra, do_laco, retomada=retomada)
 
     todas = range(len(itens))
     consultas = rodada_de(todas, 1)

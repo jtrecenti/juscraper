@@ -146,18 +146,19 @@ class TRF6Scraper(BaseScraper):
 
     def _baixar(self, cnjs: list[str], retomada: Retomada | None = None) -> list[_Consulta]:
         """Detalhe HTML e motivo de falha de cada CNJ, na ordem da entrada; com ``retomada``, na pasta."""
-        return consultar_em_lote(
-            tqdm(cnjs, desc="TRF6 cpopg"),
-            LoteDeItens[str, _Consulta](
-                self._consultar,
-                lambda _cnj, motivo: _Consulta(None, motivo),
-                sleep_time=self.sleep_time,
-                encerrar=self._captcha_errando_sempre,
-                tabela_do_item=lambda cnj, consulta: _tabela([consulta], [cnj]),
-                valido=numero_de_processo_valido,
-            ),
-            retomada=retomada,
-        )
+        with tqdm(cnjs, desc="TRF6 cpopg") as barra:
+            return consultar_em_lote(
+                barra,
+                LoteDeItens[str, _Consulta](
+                    self._consultar,
+                    lambda _cnj, motivo: _Consulta(None, motivo),
+                    sleep_time=self.sleep_time,
+                    encerrar=self._captcha_errando_sempre,
+                    tabela_do_item=lambda cnj, consulta: _tabela([consulta], [cnj]),
+                    valido=numero_de_processo_valido,
+                ),
+                retomada=retomada,
+            )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF6, cnjs: list[str]) -> str:
         """O lote com a pasta de ``inp.retomada``; devolve a pasta, com a linha de cada CNJ."""

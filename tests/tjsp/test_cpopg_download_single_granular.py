@@ -1,4 +1,5 @@
 """Caracterização offline da busca HTML CPOPG e das tentativas de download."""
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import Mock, call
 
@@ -440,11 +441,11 @@ def test_interrupcao_depois_do_bloqueio_registra_os_cnjs_pulados(tmp_path, mocke
     """O CNJ que o bloqueio deixou sem pedido entra no registro já no laço, e a interrupção seguinte não o perde."""
     ids = [CNJ, "2000000-00.2024.8.26.0001", "3000000-00.2024.8.26.0001"]
 
-    def tqdm_interrompido(iteravel, **_kwargs):
+    def interrompido(iteravel):
         yield from list(iteravel)[:2]
         raise KeyboardInterrupt
 
-    mocker.patch.object(_falhas, "tqdm", tqdm_interrompido)
+    mocker.patch.object(_falhas, "tqdm", lambda iteravel, **_kwargs: nullcontext(interrompido(iteravel)))
     registrar = mocker.patch.object(_falhas, "registrar_falhas")
     baixar = Mock(side_effect=BotChallengeBlockedError("https://esaj.tjsp.jus.br", "bloqueado"))
     with pytest.raises(KeyboardInterrupt):

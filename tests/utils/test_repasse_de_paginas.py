@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import pandas as pd
 import pytest
+from tqdm import tqdm
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.utils.divisao_por_data import OpcoesDaColeta, baixar_com_teto
@@ -57,6 +58,10 @@ def _na_pasta_repassando(portal: _Portal, pasta, repassadas: int = 4) -> pd.Data
         return baixar_com_teto(busca, None, None, None, OpcoesDaColeta(auto_chunk=True, retomada=retomada))
 
     return _na_pasta(pasta, busca, baixar)
+
+
+def _barras_abertas() -> set[tqdm]:
+    return set(tqdm._instances)  # type: ignore[attr-defined]  # noqa: SLF001 - só ele lista as barras abertas
 
 
 def _sem_repeticao_e_completo(ids: list[int], n: int) -> None:
@@ -140,6 +145,32 @@ def test_falha_na_passada_extra_traz_o_que_foi_baixado_em_memoria(monkeypatch):
         _em_memoria(portal)
 
     assert len(erro.value.resultado) >= 10
+
+
+@pytest.mark.parametrize("pedido_que_falha", [3, 12], ids=["primeira-passada", "passada-extra"])
+def test_falha_no_meio_fecha_as_barras_de_progresso(monkeypatch, pedido_que_falha):
+    """A barra aberta presa ao traceback sairia depois pelo coletor de lixo, fora do lock do tqdm.
+
+    O monitor do tqdm percorre as barras dentro do lock; a saída pelo coletor no meio do percurso o derruba
+    ("Set changed size during iteration"), e o pytest reprova o teste que estiver rodando naquele instante.
+    """
+    portal = _PortalInstavel(_um_por_dia(20), teto=100)
+    original = portal.buscar
+    pedidos = []
+
+    def buscar(inicio, fim, pagina):
+        pedidos.append(pagina)
+        if len(pedidos) == pedido_que_falha:
+            raise ConnectionError("portal caiu")
+        return original(inicio, fim, pagina)
+
+    monkeypatch.setattr(portal, "buscar", buscar)
+    antes = _barras_abertas()
+    with pytest.raises(ColetaParcialError) as erro:  # ``erro`` segura o traceback, e com ele as barras ainda abertas
+        _em_memoria(portal)
+
+    assert len(erro.value.resultado) > 0
+    assert _barras_abertas() - antes == set()
 
 
 def test_decisao_que_nenhuma_replica_devolve_fica_de_fora_com_aviso():

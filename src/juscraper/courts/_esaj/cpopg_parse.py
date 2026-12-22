@@ -135,7 +135,8 @@ def cpopg_parse_manager(
     if (root / 'cpopg').is_dir():
         root = root / 'cpopg'
     files, sem_arquivo = arquivos_e_falhas(root, arquivos_candidatos(root), pedidos)
-    parsed, falhas = _ler_arquivos(tqdm(files, desc="Processando documentos"))
+    with tqdm(files, desc="Processando documentos") as barra:
+        parsed, falhas = _ler_arquivos(barra)
     if not parsed and not sem_arquivo:
         raise _nothing_parsed_error(root, len(files), falhas)
     result = _com_falhas(parsed, falhas, sem_arquivo)

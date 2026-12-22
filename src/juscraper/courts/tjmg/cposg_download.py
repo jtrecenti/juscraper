@@ -299,15 +299,18 @@ def baixar_numeros(
     pedido nem espera.
     """
     lote = _Lote(request_fn, sleep_time)
-    consultas = consultar_em_lote(
-        tqdm(numeros, desc="TJMG cposg"),
-        LoteDeItens(
-            lote.numero,
-            _sem_pedido,
-            sleep_time=0,  # o intervalo e por pagina, no _Lote
-            tabela_do_item=None if tabela_do_item is None else lambda _numero, consulta: tabela_do_item(consulta.item),
-            valido=partial(numero_de_processo_valido, digitos=DIGITOS_TJMG),
-        ),
-        retomada=retomada,
-    )
+    with tqdm(numeros, desc="TJMG cposg") as barra:
+        consultas = consultar_em_lote(
+            barra,
+            LoteDeItens(
+                lote.numero,
+                _sem_pedido,
+                sleep_time=0,  # o intervalo e por pagina, no _Lote
+                tabela_do_item=(
+                    None if tabela_do_item is None else lambda _numero, consulta: tabela_do_item(consulta.item)
+                ),
+                valido=partial(numero_de_processo_valido, digitos=DIGITOS_TJMG),
+            ),
+            retomada=retomada,
+        )
     return [consulta.item for consulta in consultas], lote.sem_consulta
