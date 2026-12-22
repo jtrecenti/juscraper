@@ -8,10 +8,11 @@ from __future__ import annotations
 
 import re
 
+import lxml.html
 import pytest
-from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.html import css_first, css_select, parse_html
 from juscraper.courts.trf3 import cjsg_download
 from juscraper.courts.trf3.cjsg_download import (
     _AVISO_VAZIO,
@@ -26,7 +27,7 @@ from juscraper.courts.trf3.cjsg_download import (
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
 from juscraper.utils import pagination
 from juscraper.utils.pagination import selecao_de_paginas
-from tests._helpers import load_sample
+from tests._helpers import load_sample, trocar_a_primeira, trocar_todas
 from tests.trf3._cjsg_mock import pagina_com_documentos, pagina_distinta
 
 
@@ -69,12 +70,12 @@ def test_cjsg_n_results_fallback_parseia_html_uma_vez(mocker):
     """Sem resumo, a cascata do contador usa a árvore já criada."""
     chamadas = []
 
-    def contar_parse(html, parser):
+    def contar_parse(html):
         chamadas.append(html)
-        return BeautifulSoup(html, parser)
+        return parse_html(html)
 
-    mocker.patch.object(cjsg_download, "BeautifulSoup", side_effect=contar_parse)
-    mocker.patch.object(pagination.contagem, "BeautifulSoup", side_effect=contar_parse)
+    mocker.patch.object(cjsg_download, "parse_html", side_effect=contar_parse)
+    mocker.patch.object(pagination.contagem, "parse_html", side_effect=contar_parse)
 
     assert cjsg_n_results(_sem_resumo(_sample("results_normal_page_01.html"))) == 591
     assert len(chamadas) == 1
@@ -84,16 +85,15 @@ def test_cjsg_n_results_fallback_com_o_marcador_no_item_nao_zera():
     """Sem resumo, o texto de um item que cita "Nenhum Resultado Encontrado" não zera o contador."""
     html = _sem_resumo(_sample("results_normal_page_01.html"))
     abertura = '<div class="informacoes-basicas">'
-    assert abertura in html
-    html = html.replace(abertura, f"{abertura}<span>Nenhum Resultado Encontrado na pesquisa de bens</span>", 1)
+    html = trocar_a_primeira(html, abertura, f"{abertura}<span>Nenhum Resultado Encontrado na pesquisa de bens</span>")
     assert cjsg_n_results(html) == 591
 
 
 def test_cjsg_n_results_sem_contagem_com_o_marcador_no_item_nao_zera():
     """Sem resumo nem contador, o item que cita "Nenhum Resultado Encontrado" não vira busca vazia."""
-    html = _sem_resumo(_sample("results_normal_page_01.html")).replace('class="contagem"', 'class="ordem"')
+    html = trocar_todas(_sem_resumo(_sample("results_normal_page_01.html")), 'class="contagem"', 'class="ordem"')
     abertura = '<div class="informacoes-basicas">'
-    html = html.replace(abertura, f"{abertura}<span>Nenhum Resultado Encontrado na pesquisa de bens</span>", 1)
+    html = trocar_a_primeira(html, abertura, f"{abertura}<span>Nenhum Resultado Encontrado na pesquisa de bens</span>")
     assert cjsg_n_results(html) is None
 
 
@@ -176,19 +176,20 @@ def test_check_lista_rejeita_aviso_fora_da_secao_de_paginas():
     only quotes the phrase elsewhere is not the list.
     """
     original = _sample("no_results.html")
-    soup = BeautifulSoup(original, "html.parser")
-    assert _AVISO_VAZIO.presente(soup)
+    doc = parse_html(original)
+    assert _AVISO_VAZIO.presente(doc)
     for seletor in _AVISO_VAZIO.seletores:
-        for secao in soup.select(seletor):
+        for secao in css_select(doc, seletor):
             secao.clear()
-    assert not _AVISO_VAZIO.presente(soup)
-    citacao = soup.new_tag("p")
-    citacao.string = f"Erro: {AVISO_DE_ZERO}"
-    assert soup.body is not None
-    soup.body.append(citacao)
+    assert not _AVISO_VAZIO.presente(doc)
+    citacao = lxml.html.Element("p")
+    citacao.text = f"Erro: {AVISO_DE_ZERO}"
+    body = css_first(doc, "body")
+    assert body is not None
+    body.append(citacao)
 
     with pytest.raises(RuntimeError, match="não é a lista de resultados"):
-        _check_lista(str(soup), PAGE_URL)
+        _check_lista(lxml.html.tostring(doc, encoding="unicode"), PAGE_URL)
 
 
 @pytest.mark.parametrize("aviso", [AVISO_DE_ZERO.upper(), AVISO_DE_ZERO.lower()])
@@ -198,8 +199,7 @@ def test_check_lista_aceita_aviso_em_outra_caixa(aviso):
     Starts from the real zero-hits page and changes only the case of the notice.
     """
     original = _sample("no_results.html")
-    assert AVISO_DE_ZERO in original
-    html = original.replace(AVISO_DE_ZERO, aviso)
+    html = trocar_todas(original, AVISO_DE_ZERO, aviso)
     assert AVISO_DE_ZERO not in html
 
     _check_lista(html, PAGE_URL)

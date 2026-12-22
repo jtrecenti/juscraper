@@ -1,4 +1,4 @@
-"""Conferência de cada resposta do ``cjsg`` do TJMG (CONTRIBUTING > Conferência de cada resposta).
+"""Conferência de cada resposta do ``cjsg`` do TJMG.
 
 Toda resposta é conferida como a página esperada antes de se ler algo dela:
 o formulário que abre a sessão do captcha, a página 1 (lista ou aviso de
@@ -17,7 +17,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from tests._helpers import load_sample_bytes, query_param_subset_matcher
-from tests.tjmg._helpers import FORM_URL, SEARCH_URL, add_captcha, add_dwr, add_form
+from tests.tjmg._helpers import FORM_URL, SEARCH_URL, add_sessao
 
 
 def _sample(nome: str) -> str:
@@ -33,12 +33,6 @@ def _add_search(corpo: str, numero_registro: str) -> None:
         content_type="text/html; charset=ISO-8859-1",
         match=[query_param_subset_matcher({"numeroRegistro": numero_registro})],
     )
-
-
-def _abrir_sessao() -> None:
-    add_form()
-    add_captcha()
-    add_dwr()
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -65,7 +59,7 @@ def test_formulario_que_nao_e_o_da_busca_levanta(mocker):
 def test_pagina_1_com_acordaos_sem_o_total_levanta(mocker):
     """Sample real da página 1 sem ``totalLinhas``: antes, o total valia 0 e a busca saía vazia."""
     mocker.patch("time.sleep")
-    _abrir_sessao()
+    add_sessao()
     corpo = re.sub(r"totalLinhas=\d+", "", _sample("results_normal_page_01.html"))
     assert "totalLinhas" not in corpo
     _add_search(corpo, "1")
@@ -79,7 +73,7 @@ def test_pagina_1_com_acordaos_sem_o_total_levanta(mocker):
 def test_pagina_1_que_e_o_formulario_levanta(mocker):
     """A busca devolve o formulário, sem lista nem aviso: antes, saía como busca vazia."""
     mocker.patch("time.sleep")
-    _abrir_sessao()
+    add_sessao()
     _add_search(_sample("form_acordao.html"), "1")
 
     with pytest.raises(PaginaInesperadaError, match="não é a lista de acórdãos"):
@@ -102,7 +96,7 @@ def test_pagina_1_que_e_o_formulario_levanta(mocker):
 def test_pagina_2_reprovada_guarda_a_pagina_1(mocker, pagina_2, mensagem):
     """A página 2 que não passa na conferência é uma falha como a HTTP: a 1 fica no parcial."""
     mocker.patch("time.sleep")
-    _abrir_sessao()
+    add_sessao()
     _add_search(_sample("results_normal_page_01.html"), "1")
     _add_search(_sample(pagina_2), "11")
 
@@ -124,7 +118,7 @@ def test_lista_acima_do_teto_medido_que_o_portal_listou_e_baixada(mocker):
     Só a página "muitos resultados" é a recusa (``test_cjsg_busca_sem_lista_contract.py``).
     """
     mocker.patch("time.sleep")
-    _abrir_sessao()
+    add_sessao()
     corpo = re.sub(r"totalLinhas=\d+", "totalLinhas=5010", _sample("results_normal_page_01.html"))
     _add_search(corpo, "1")
 

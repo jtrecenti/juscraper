@@ -103,29 +103,18 @@ def build_payload(
     tamanho_pagina: int = 10,
     reference_time: str | None = None,
 ) -> dict:
-    """Monta o corpo JSON enviado a ``BASE_URL``.
-
-    Compartilhado entre o scraper e o script de captura de samples.
+    """O corpo JSON da busca em ``BASE_URL``, compartilhado com o script de captura de samples.
 
     Args:
         filtros: Entrada validada de ``listar_decisoes`` ou ``contar_decisoes``,
-            de que saem ``pesquisa`` (termos na sintaxe do portal; vazio busca
-            tudo), ``base`` (``"decisoes"`` ou ``"acordaos"``), ``classe``
-            (sigla ou siglas, ex.: ``"Rcl"``), ``buscar_em`` e as quatro datas,
-            ja no formato ``ddMMyyyy``. ``buscar_em="ementa"`` busca nos campos
-            que o portal usa por padrao (ementa, texto da decisao, indexacao,
-            partes...); ``"inteiro_teor"`` soma a eles o inteiro teor, como a
-            opcao "pesquisar no inteiro teor".
-        pagina: Pagina 1-based.
-        tamanho_pagina: Documentos por pagina. ``0`` pede so total e agregacoes.
+            com as datas já em ``ddMMyyyy``.
+        pagina: Página 1-based.
+        tamanho_pagina: Documentos por página. ``0`` pede só total e agregações.
         reference_time: Referência UTC fixa para o decaimento do score.
             ``None`` mantém o ``now`` do portal.
 
-    Returns:
-        O corpo JSON da busca.
-
     Raises:
-        ValueError: Quando a pagina pedida comeca depois do registro 10.000.
+        ValueError: A página pedida começa depois do registro 10.000.
     """
     inicio = (pagina - 1) * tamanho_pagina
     if inicio >= MAX_REGISTROS:

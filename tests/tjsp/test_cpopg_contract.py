@@ -20,14 +20,23 @@ from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados
+from juscraper.courts.tjsp import cpopg_parse as caminho_antigo
+from tests._esaj._cpopg import TABELAS
+from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados, trocar
+from tests.tjsp._cpopg_contract import (
+    CD_INCIDENTE,
+    CNJ,
+    CNJ_INCIDENTE,
+    CNJ_INEXISTENTE,
+    CURSOR_PAGINA_2,
+    CURSOR_PAGINA_3,
+    ESAJ,
+    _registrar_busca_incidente,
+    _registrar_busca_por_cnj,
+    _registrar_pagina_movimentacoes,
+)
 from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pasta_da_chamada_fixa, pastas_da_chamada
 
-ESAJ = "https://esaj.tjsp.jus.br"
-
-CNJ = "1000149-71.2024.8.26.0346"
-
-CPOPG_HTML_KEYS = {"basicos", "partes", "movimentacoes", "peticoes_diversas"}
 CPOPG_BASICOS_MIN = {"id_processo", "classe", "assunto"}
 
 
@@ -58,7 +67,7 @@ def test_cpopg_html_single_match(tmp_path, mocker):
     result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ, method="html")
 
     assert isinstance(result, dict)
-    assert set(result.keys()) >= CPOPG_HTML_KEYS
+    assert set(result.keys()) >= set(TABELAS)
     basicos = result["basicos"]
     assert isinstance(basicos, pd.DataFrame)
     assert set(basicos.columns) >= CPOPG_BASICOS_MIN
@@ -100,19 +109,7 @@ def test_cpopg_download_html_usa_diretorio_sem_alterar_download_path(tmp_path, m
 
 # ---------- method='html': processo que falha não some (#460) ------------
 
-# Número sem processo no TJSP; a busca responde "Não existem informações
-# disponíveis para os parâmetros informados." (captura de 15/11/2026).
-CNJ_INEXISTENTE = "0000001-12.2024.8.26.0100"
 CNJ_SEM_CONEXAO = "1000000-00.2024.8.26.0001"
-
-
-def _registrar_busca_por_cnj(cnj, **resposta):
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cpopg/search.do",
-        match=[query_param_matcher({"dadosConsulta.valorConsultaNuUnificado": cnj}, strict_match=False)],
-        **resposta,
-    )
 
 
 @responses.activate
@@ -204,54 +201,11 @@ def test_cpopg_lote_so_com_entrada_invalida_nao_deixa_pasta_da_chamada(tmp_path)
 
 # ---------- method='html': movimentações sob demanda ---------------------
 
-# Cumprimento de sentença com nomes de pessoa física trocados por fictícios.
-# A página vem com "Exibir movimentações"; a lista sai em três páginas do
-# carregarMovimentacoesAjax.do (5, 5 e 4 linhas), ligadas pelos cursores.
-CNJ_INCIDENTE = "0000564-95.2025.8.26.0068"
-CD_INCIDENTE = "1W001DU0E0000"
-CURSOR_PAGINA_2 = (
-    "Ly37POn0CVp5DMEvd-UxaY_2NU4d6snRUMs3hcLnMG0EdZGGdzdjNPqaF1who3O4V5Gz4oZNWEDLN_ZgTQAKiDiLgswAcOEr"
-)
-CURSOR_PAGINA_3 = (
-    "-P67GCMeMTLX-HZTDWpeIXCZboP_NcGh0DigPh9ITLFHb-k4m9J7GtfS3ENX_xjdtriApOPL6TUKA4OYJWVULf64xhjw9AI"
-)
-URL_MOVIMENTACOES = f"{ESAJ}/cpopg/carregarMovimentacoesAjax.do"
 # Resposta do eSAJ quando recusa uma página de movimentações.
 RECUSA_MOVIMENTACOES = (
     '<div class="mensagemErroMovimentacoes">\n\tNão foi possível realizar a operação '
     "requisitada, tente novamente mais tarde.\n</div>\n"
 )
-
-
-def _registrar_busca_incidente():
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cpopg/search.do",
-        body=load_sample_bytes("tjsp", "cpopg/show_incidente.html"),
-        status=200,
-        content_type="text/html;charset=UTF-8",
-        match=[query_param_matcher({
-            "conversationId": "",
-            "cbPesquisa": "NUMPROC",
-            "numeroDigitoAnoUnificado": "0000564-95.2025",
-            "foroNumeroUnificado": "0068",
-            "dadosConsulta.valorConsultaNuUnificado": CNJ_INCIDENTE,
-            "dadosConsulta.valorConsulta": "",
-            "dadosConsulta.tipoNuProcesso": "UNIFICADO",
-        })],
-    )
-
-
-def _registrar_pagina_movimentacoes(pagina, cursor=None, body=None):
-    parametros = {"processo.codigo": CD_INCIDENTE, **({"cursor": cursor} if cursor else {})}
-    responses.add(
-        responses.GET,
-        URL_MOVIMENTACOES,
-        body=body if body is not None else load_sample_bytes("tjsp", f"cpopg/movimentacoes_pagina_{pagina}.html"),
-        status=200,
-        content_type="text/html;charset=UTF-8",
-        match=[query_param_matcher(parametros)],
-    )
 
 
 @responses.activate
@@ -344,7 +298,7 @@ def test_cpopg_html_para_quando_o_cursor_se_repete(tmp_path, mocker):
     mocker.patch("time.sleep")
     _registrar_busca_incidente()
     _registrar_pagina_movimentacoes(1)
-    pagina_2 = load_sample("tjsp", "cpopg/movimentacoes_pagina_2.html").replace(CURSOR_PAGINA_3, CURSOR_PAGINA_2)
+    pagina_2 = trocar(load_sample("tjsp", "cpopg/movimentacoes_pagina_2.html"), CURSOR_PAGINA_3, CURSOR_PAGINA_2)
     _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2, body=pagina_2)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
     erro = mocker.patch("juscraper.courts._esaj.cpopg_download.logger.error")
@@ -661,7 +615,7 @@ def test_cpopg_download_que_passa_depois_tira_a_falha_anterior(tmp_path, mocker)
 
 
 def test_cpopg_lote_vazio_devolve_as_tabelas_vazias(tmp_path):
-    """``cpopg([])`` devolve as quatro tabelas vazias, com ``motivo_falha`` em ``basicos``, sem erro de leitura."""
+    """``cpopg([])`` devolve as tabelas vazias, com ``motivo_falha`` em ``basicos``, sem erro de leitura."""
     result = jus.scraper("tjsp", download_path=str(tmp_path / "x")).cpopg([])
 
     assert all(tabela.empty for tabela in result.values())
@@ -669,25 +623,28 @@ def test_cpopg_lote_vazio_devolve_as_tabelas_vazias(tmp_path):
 
 
 def test_cpopg_entrada_que_nao_e_texto_vira_linha_de_falha(tmp_path):
-    """Número de uma coluna numérica (``numpy.int64``) e ``None`` saem ``entrada_invalida``, sem quebrar o registro."""
+    """Número de uma coluna numérica (``numpy.int64``) e ``None`` saem ``entrada_invalida``, sem quebrar o registro.
+
+    A célula vazia sai ``None`` na linha e ``(vazio)`` no aviso; antes, o texto ``"None"`` nos dois.
+    """
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    with pytest.warns(UserWarning, match="entrada_invalida"):
+    with pytest.warns(UserWarning, match=r"123: entrada_invalida; \(vazio\): entrada_invalida"):
         # Entrada inválida de propósito.
         result = scraper.cpopg([np.int64(123), None])  # type: ignore[list-item]
 
     assert result["basicos"][["id_processo", "motivo_falha"]].to_dict("records") == [
         {"id_processo": "123", "motivo_falha": "entrada_invalida"},
-        {"id_processo": "None", "motivo_falha": "entrada_invalida"},
+        {"id_processo": None, "motivo_falha": "entrada_invalida"},
     ]
 
 
 @pytest.mark.parametrize("metodo", ["cpopg_download", "cposg_download"])
 def test_download_devolve_chave_str_para_entrada_que_nao_e_texto(tmp_path, metodo):
-    """As falhas saem com chave ``str``, a mesma que ``*_parse`` devolve em ``id_processo``."""
+    """As falhas saem com chave ``str``, a mesma que ``*_parse`` devolve em ``id_processo``; a célula vazia, ``""``."""
     with pytest.warns(UserWarning, match="entrada_invalida"):
         falhas = getattr(jus.scraper("tjsp", download_path=str(tmp_path)), metodo)([np.int64(123), None])
 
-    assert falhas == {"123": "entrada_invalida", "None": "entrada_invalida"}
+    assert falhas == {"123": "entrada_invalida", "": "entrada_invalida"}
 
 
 @responses.activate
@@ -732,3 +689,17 @@ def test_cpopg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocke
     assert result["basicos"]["motivo_falha"].tolist() == esperado
     assert intactos(alheios)
     assert pastas_da_chamada(tmp_path, "cpopg") == []
+
+
+def test_caminho_antigo_do_parse_avisa_como_o_tjsp(tmp_path):
+    """``juscraper.courts.tjsp.cpopg_parse`` reexporta o parse da família, com o aviso do TJSP por padrão.
+
+    O parse em si é testado em ``tests/_esaj/test_cpopg_parse.py``.
+    """
+    (tmp_path / "valido.html").write_text(load_sample("tjsp", "cpopg/show_outros_assuntos.html"), encoding="utf-8")
+    (tmp_path / "quebrado.html").write_bytes(b"\xff\xfe\xfa invalido em utf-8")
+
+    with pytest.warns(UserWarning, match=r"^TJSPScraper\.cpopg_parse: 1 leitura"):
+        result = caminho_antigo.cpopg_parse_manager(str(tmp_path))
+
+    assert result["basicos"]["motivo_falha"].tolist() == [None, "resposta_inesperada"]

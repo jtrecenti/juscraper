@@ -11,7 +11,7 @@ import pytest
 
 from juscraper.courts.tjpi.download import _contagem, _jurisprudencias
 from juscraper.utils.pagination import Contagem
-from tests._helpers import load_sample
+from tests._helpers import load_sample, trocar, trocar_a_primeira
 
 # Link de última página exatamente como aparece no sample real da busca
 # "dano moral": 137865 resultados em páginas de 25 dão 5515 páginas.
@@ -28,21 +28,31 @@ def _link_ultima(page: str) -> str:
 
 
 def _primeira_pagina() -> str:
-    html = _sample("results_normal_page_01.html")
+    return _sample("results_normal_page_01.html")
+
+
+def _troca_link(html: str, substituto: str) -> str:
+    """Troca os dois links ``»`` do sample real, um em cada paginador."""
+    return trocar(html, _LINK_ULTIMA, substituto, vezes=2)
+
+
+def _so_no_de_cima(html: str, substituto: str) -> str:
+    """Troca só o link ``»`` do paginador de cima; o de baixo fica."""
     assert html.count(_LINK_ULTIMA) == 2
-    assert html.count(_CONTAGEM) == 2
-    return html
+    return html.replace(_LINK_ULTIMA, substituto, 1)
 
 
-def _primeira_pagina_com(substituto: str, vezes: int = -1) -> str:
-    """Troca o link ``»`` do sample real; ``vezes=1`` só no paginador de cima."""
-    return _primeira_pagina().replace(_LINK_ULTIMA, substituto, vezes)
+def _primeira_pagina_com(substituto: str) -> str:
+    return _troca_link(_primeira_pagina(), substituto)
 
 
 def _paginador_renomeado(html: str) -> str:
     """Tira os links do alcance de ``ul.pagination``, como numa troca de tema."""
-    assert html.count('class="pagination') == 2
-    return html.replace('class="pagination', 'class="pager')
+    return trocar(html, 'class="pagination', 'class="pager', vezes=2)
+
+
+def _sem_contagem(html: str) -> str:
+    return trocar(html, _CONTAGEM, "", vezes=2)
 
 
 def _rotulo_com_espaco(link: str) -> str:
@@ -73,22 +83,21 @@ def test_contagem_samples(sample_name: str, expected: int):
         pytest.param(_paginador_renomeado, id="ul-pagination-renomeado"),
         pytest.param(
             # Tema padrão do Kaminari: o » vem como "Last »" dentro de span.last.
-            lambda html: html.replace(
-                _LINK_ULTIMA,
+            lambda html: _troca_link(
+                html,
                 '<span class="last"><a href="/jurisprudences/search?page=5515&amp;q=dano+moral">'
                 "Last &raquo;</a></span>",
             ),
             id="tema-kaminari",
         ),
-        pytest.param(lambda html: html.replace(_LINK_ULTIMA, ""), id="sem-link-ultima"),
-        pytest.param(lambda html: html.replace(_LINK_ULTIMA, "", 1), id="um-paginador-sem-link-ultima"),
-        pytest.param(lambda html: html.replace('class="pb-3"', 'class="mb-3"'), id="div-da-contagem-renomeado"),
+        pytest.param(lambda html: _troca_link(html, ""), id="sem-link-ultima"),
+        pytest.param(lambda html: _so_no_de_cima(html, ""), id="um-paginador-sem-link-ultima"),
         pytest.param(
-            lambda html: html.replace(_LINK_ULTIMA, _rotulo_com_espaco(_LINK_ULTIMA)),
-            id="espaco-em-volta-do-link",
+            lambda html: trocar(html, 'class="pb-3"', 'class="mb-3"', vezes=2), id="div-da-contagem-renomeado"
         ),
-        pytest.param(lambda html: html.replace(_LINK_ULTIMA, _LINK_ULTIMA + _LINK_ULTIMA), id="dois-links-iguais"),
-        pytest.param(lambda html: html.replace("137865", "137.865"), id="contagem-com-separador-de-milhar"),
+        pytest.param(lambda html: _troca_link(html, _rotulo_com_espaco(_LINK_ULTIMA)), id="espaco-em-volta-do-link"),
+        pytest.param(lambda html: _troca_link(html, _LINK_ULTIMA + _LINK_ULTIMA), id="dois-links-iguais"),
+        pytest.param(lambda html: trocar(html, "137865", "137.865", vezes=2), id="contagem-com-separador-de-milhar"),
     ],
 )
 def test_contagem_markup_alterado_continua_lendo_a_contagem(variante):
@@ -100,7 +109,9 @@ def test_contagem_markup_alterado_continua_lendo_a_contagem(variante):
 @pytest.mark.parametrize(
     ("html", "mensagem"),
     [
-        pytest.param(lambda: _primeira_pagina_com(_link_ultima("7"), 1), r"aponta \[7\]", id="paginadores-discordam"),
+        pytest.param(
+            lambda: _so_no_de_cima(_primeira_pagina(), _link_ultima("7")), r"aponta \[7\]", id="paginadores-discordam"
+        ),
         pytest.param(
             # O primeiro » de cada paginador traz 5515; o segundo, com 7, tem que pesar.
             lambda: _primeira_pagina_com(_LINK_ULTIMA + _link_ultima("7")),
@@ -138,13 +149,9 @@ def test_contagem_markup_alterado_continua_lendo_a_contagem(variante):
             "número de página válido",
             id="digitos-largura-total",
         ),
+        pytest.param(lambda: _sem_contagem(_primeira_pagina()), "não traz a contagem", id="sem-contagem"),
         pytest.param(
-            lambda: _primeira_pagina().replace(_CONTAGEM, ""),
-            "não traz a contagem",
-            id="sem-contagem",
-        ),
-        pytest.param(
-            lambda: _paginador_renomeado(_primeira_pagina().replace(_CONTAGEM, "")),
+            lambda: _paginador_renomeado(_sem_contagem(_primeira_pagina())),
             "não traz a contagem",
             id="sem-contagem-e-paginador-renomeado",
         ),
@@ -163,15 +170,12 @@ def test_contagem_levanta_quando_nao_fixa_o_total(html, mensagem: str):
 
 def _com_texto_na_ementa(html: str, texto: str) -> str:
     """Insere ``texto`` no começo da primeira ementa (``div.text-justify``) do sample."""
-    assert '<div class="text-justify">' in html
-    return html.replace('<div class="text-justify">', f'<div class="text-justify">{texto} ', 1)
+    return trocar_a_primeira(html, '<div class="text-justify">', f'<div class="text-justify">{texto} ')
 
 
 def _sem_rotulo(html: str) -> str:
     """Tira a contagem e renomeia o div do rótulo, para a cascata cair no HTML bruto."""
-    html = html.replace(_CONTAGEM, "").replace('class="pb-3"', 'class="mb-3"')
-    assert 'class="pb-3"' not in html
-    return html
+    return trocar(_sem_contagem(html), 'class="pb-3"', 'class="mb-3"', vezes=2)
 
 
 def test_contagem_em_ementa_nao_vira_contagem_no_fallback():
@@ -208,14 +212,14 @@ def test_contagem_sem_resultados_na_ementa_nao_zera_a_contagem(texto: str, *, se
     """Com a contagem na página, o marcador de busca vazia numa ementa não é consultado."""
     html = _com_texto_na_ementa(_primeira_pagina(), texto)
     if sem_link:
-        html = html.replace(_LINK_ULTIMA, "")
+        html = _troca_link(html, "")
     assert _contagem(html).n_pags == 5515
 
 
 @pytest.mark.parametrize("texto", _EMENTAS_COM_MARCADOR)
 def test_contagem_sem_resultados_na_ementa_sem_contagem_nem_link_levanta(texto: str):
     """Sem contagem nem », o marcador só vale no contêiner do aviso, mesmo abrindo o texto da ementa."""
-    html = _sem_rotulo(_primeira_pagina()).replace(_LINK_ULTIMA, "")
+    html = _troca_link(_sem_rotulo(_primeira_pagina()), "")
     html = _com_texto_na_ementa(html, texto)
     with pytest.raises(ValueError, match="não traz a contagem"):
         _contagem(html)

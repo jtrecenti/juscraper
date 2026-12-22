@@ -25,9 +25,7 @@ O body Elasticsearch e construido por
 ``juscraper.aggregators.datajud.download.build_listar_processos_payload`` —
 a mesma funcao que ``client.py:_listar_processos_por_alias`` chama em
 producao. ``build_payload`` aqui so monta o schema de entrada a partir
-dos filtros; capture e contrato compartilham a mesma fonte de verdade
-(``CONTRIBUTING.md`` > **Adding a new tribunal**, item 13, "Payload
-builders públicos").
+dos filtros; capture e contrato compartilham a mesma fonte de verdade.
 """
 from __future__ import annotations
 
@@ -58,10 +56,10 @@ CHAVE_INVALIDADA = "cDZHYzlZa0JadVREZDJCendQbXY6SkJlTzNjLV9TRENyQk1RdnFKZGRQdw==
 def build_payload(*, tamanho_pagina: int, search_after: list[Any] | None = None, **filtros: Any) -> dict[str, Any]:
     """O body do builder de produção para a busca com ``filtros``, com os CNJs de ``numero_processo``.
 
-    Sem ``tribunal`` nem ``numero_processo``, entra ``tribunal="TJSP"``: o schema exige um dos dois,
-    e a sigla escolhe só o alias da URL, sem entrar no body.
+    Sem ``tribunal``, entra ``tribunal="TJSP"``: o schema exige ``tribunal`` ou ``numero_processo``, e,
+    sem ``tribunal``, o número com alias; a sigla escolhe só o alias da URL, sem entrar no body.
     """
-    if not filtros.get("tribunal") and not filtros.get("numero_processo"):
+    if not filtros.get("tribunal"):
         filtros = {**filtros, "tribunal": "TJSP"}
     inp = InputListarProcessosDataJud(**filtros)
     return build_listar_processos_payload(

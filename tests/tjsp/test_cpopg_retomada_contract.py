@@ -1,84 +1,46 @@
-"""Contrato da retomada no ``cpopg`` do TJSP: cada processo vai para a pasta com as quatro tabelas.
+"""Contrato da retomada no ``cpopg`` do TJSP: cada processo vai para a pasta com as suas tabelas.
 
 O laço em disco de ``tjsp/_falhas.py`` passa, com ``retomada``, ao laço de
 itens comum (``consultar_em_lote``): cada processo é baixado numa pasta
-temporária, lido nas tabelas ``basicos``, ``partes``, ``movimentacoes`` e
-``peticoes_diversas``, que vão para a pasta da retomada (uma por arquivo,
+temporária, lido nas tabelas ``basicos``, ``partes``, ``movimentacoes``,
+``peticoes_diversas``, ``audiencias``, ``historico_classes``, ``incidentes`` e
+``delegacia``, que vão para a pasta da retomada (uma por arquivo,
 ``Retomada.gravar`` com as tabelas por nome), e o motivo da falha fica no
 índice dela, no lugar do ``falhas_download.json``.
 """
 from __future__ import annotations
 
-import json
+import contextlib
+import sqlite3
 from pathlib import Path
 
 import pandas as pd
 import pytest
-import requests
 import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.core.failures import notas_do_erro
-from juscraper.courts._esaj import cpopg_download, cpopg_parse
+from juscraper.courts._esaj import cpopg_parse
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import retomada
-from tests._helpers import PDF_FALSO, chamadas_para, load_sample_bytes, params_enviados
-from tests.tjsp._pasta_do_composto import pastas_da_chamada
-from tests.tjsp.test_cpopg_contract import (
+from tests._esaj._cpopg import TABELAS
+from tests._helpers import PDF_FALSO, chamadas_para, params_enviados
+from tests.tjsp._cpopg_contract import (
     CNJ,
     CNJ_INCIDENTE,
     CNJ_INEXISTENTE,
     ESAJ,
-    _registrar_busca_por_cnj,
 )
-from tests.tjsp.test_cpopg_documentos_contract import (
+from tests.tjsp._cpopg_documentos_contract import (
     PUBLICOS,
     ROTA_DOCUMENTO,
     _registrar_documento,
     _registrar_processo,
 )
-
-TABELAS = ["basicos", "partes", "movimentacoes", "peticoes_diversas"]
-INVALIDO = "123"
-IDS = [CNJ_INEXISTENTE, INVALIDO, CNJ, CNJ_INCIDENTE]
-# As linhas de cada tabela, por processo de IDS: o processo lido tem as dele; o que falhou, só a de basicos.
-MOTIVOS = ["nao_encontrado", "entrada_invalida", None, None]
-
-
-def _registrar(cnj: str, falha: Exception | None = None) -> None:
-    if falha is not None:
-        _registrar_busca_por_cnj(cnj, body=falha)
-    elif cnj == CNJ_INEXISTENTE:
-        _registrar_busca_por_cnj(
-            cnj, body=load_sample_bytes("tjsp", "cpopg/search_sem_informacoes.html"),
-            content_type="text/html;charset=UTF-8",
-        )
-    elif cnj == CNJ_INCIDENTE:
-        _registrar_processo()
-    else:
-        _registrar_busca_por_cnj(
-            cnj, body=load_sample_bytes("tjsp", "cpopg/search.html"), content_type="text/html; charset=utf-8",
-        )
-
-
-def _consultados() -> list[str]:
-    """Os CNJs pedidos à busca, na ordem."""
-    return [
-        str(params_enviados(pedido)["dadosConsulta.valorConsultaNuUnificado"]) for pedido in chamadas_para("search.do")
-    ]
-
-
-def _sem_caminhos(tabelas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-    """As tabelas sem ``file_path`` (a pasta temporária de cada chamada), em ordem estável."""
-    return {
-        nome: tabela.drop(columns="file_path").sort_values(
-            [c for c in ("id_processo", "data", "movimento", "nome", "tipo") if c in tabela.columns],
-            ignore_index=True, key=lambda coluna: coluna.astype(str),
-        )
-        for nome, tabela in tabelas.items()
-    }
+from tests.tjsp._cpopg_retomada_contract import IDS, _consultados, _registrar, _sem_caminhos
+from tests.tjsp._pasta_do_composto import pastas_da_chamada
 
 
 @pytest.fixture
@@ -87,148 +49,26 @@ def tjsp(tmp_path, mocker):
     return jus.scraper("tjsp", download_path=str(tmp_path / "download"), sleep_time=0)
 
 
-@responses.activate
-def test_interrompido_retoma_sem_pedir_de_novo_e_da_o_mesmo_resultado(tjsp, tmp_path, mocker):
-    """A interrupção no 4º processo deixa os três primeiros na pasta; ``nao_encontrado`` não é pedido de novo."""
-    for cnj in (CNJ_INEXISTENTE, CNJ):
-        _registrar(cnj)
-    baixar = cpopg_download.cpopg_download_html_single
-
-    def interromper_no_quarto(id_cnj, *args, **kwargs):
-        if id_cnj == CNJ_INCIDENTE:
-            raise KeyboardInterrupt
-        return baixar(id_cnj, *args, **kwargs)
-
-    interrompido = mocker.patch.object(cpopg_download, "cpopg_download_html_single", interromper_no_quarto)
-    pasta = tmp_path / "retomada"
-    with pytest.raises(KeyboardInterrupt):
-        tjsp.cpopg(IDS, retomada=pasta)
-    mocker.stop(interrompido)
-    assert tjsp.cpopg_parse(pasta)["basicos"]["motivo_falha"].tolist() == MOTIVOS[:3]
-
-    responses.reset()
-    _registrar(CNJ_INCIDENTE)
-    with pytest.warns(UserWarning, match="nao_encontrado"):
-        retomado = tjsp.cpopg(IDS, retomada=pasta)
-    assert _consultados() == [CNJ_INCIDENTE]
-    assert retomado["basicos"]["motivo_falha"].tolist() == MOTIVOS
-    assert pastas_da_chamada(tmp_path / "download", "cpopg") == []
-
-    for cnj in (CNJ_INEXISTENTE, CNJ):
-        _registrar(cnj)
-    with pytest.warns(UserWarning, match="nao_encontrado"):
-        sem_pasta = tjsp.cpopg(IDS)
-    assert list(retomado) == TABELAS
-    for nome, tabela in _sem_caminhos(sem_pasta).items():
-        pd.testing.assert_frame_equal(_sem_caminhos(retomado)[nome], tabela, check_dtype=False, obj=nome)
+def _motivos_do_banco(pasta: Path) -> list[str | None]:
+    with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con:
+        return [
+            linha[0]
+            for linha in con.execute("SELECT motivo FROM unidades WHERE ordem_tabela = 0 ORDER BY numero").fetchall()
+        ]
 
 
 @responses.activate
-def test_falha_passageira_e_pedida_de_novo_e_o_motivo_fica_no_indice(tjsp, tmp_path):
-    """O motivo de cada processo vai para o índice da pasta, sem o registro de falhas do download."""
-    _registrar(CNJ_INEXISTENTE)
-    _registrar(CNJ, requests.ConnectionError("caiu"))
-    pasta = tmp_path / "retomada"
-    with pytest.warns(UserWarning, match=f"{CNJ}: conexao"):
-        primeira = tjsp.cpopg([CNJ_INEXISTENTE, CNJ], retomada=pasta)
-    assert primeira["basicos"]["motivo_falha"].tolist() == ["nao_encontrado", "conexao"]
-    indice = [json.loads(linha) for linha in (pasta / "indice.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert [linha.get("motivo") for linha in indice] == ["nao_encontrado", "conexao"]
-    assert not list(pasta.rglob("falhas_download.json"))
-
-    responses.reset()
-    _registrar(CNJ)
-    with pytest.warns(UserWarning, match="nao_encontrado") as avisos:
-        segunda = tjsp.cpopg([CNJ_INEXISTENTE, CNJ], retomada=pasta)
-    assert _consultados() == [CNJ]
-    assert "conexao" not in str(avisos[0].message)
-    assert segunda["basicos"]["motivo_falha"].tolist() == ["nao_encontrado", None]
-    assert segunda["basicos"]["id_processo"].tolist() == [CNJ_INEXISTENTE, CNJ]
-
-
-@pytest.mark.parametrize(
-    "outra",
-    [{"id_cnj": IDS[::-1]}, {"baixar_movimentacoes": False}],
-    ids=["outra_ordem", "sem_movimentacoes"],
-)
-@responses.activate
-def test_outra_busca_e_recusada_antes_de_pedir(tjsp, tmp_path, outra):
-    for cnj in (CNJ_INEXISTENTE, CNJ):
+def test_sem_movimentacoes_e_outra_busca_recusada_antes_de_pedir(tjsp, tmp_path):
+    for cnj in IDS:
         _registrar(cnj)
-    _registrar(CNJ_INCIDENTE)
     pasta = tmp_path / "retomada"
     with pytest.warns(UserWarning, match="nao_encontrado"):
         tjsp.cpopg(IDS, retomada=pasta)
     responses.reset()
 
-    with pytest.raises(PastaRecusadaError, match=next(iter(outra))):
-        tjsp.cpopg(**{"id_cnj": IDS, "retomada": pasta, **outra})
+    with pytest.raises(PastaRecusadaError, match="baixar_movimentacoes"):
+        tjsp.cpopg(IDS, retomada=pasta, baixar_movimentacoes=False)
     assert not responses.calls
-
-
-@responses.activate
-def test_download_devolve_a_pasta_que_o_parse_le_e_o_composto_nao_pede_de_novo(tjsp, tmp_path):
-    for cnj in (CNJ_INEXISTENTE, CNJ):
-        _registrar(cnj)
-    _registrar(CNJ_INCIDENTE)
-    with pytest.warns(UserWarning, match=r"TJSPScraper\.cpopg_download: .*nao_encontrado"):
-        pasta = tjsp.cpopg_download(IDS, retomada=tmp_path / "retomada")
-    assert pasta == str(tmp_path / "retomada")
-    lidas = tjsp.cpopg_parse(pasta)
-    responses.reset()
-
-    with pytest.warns(UserWarning, match=r"TJSPScraper\.cpopg: .*nao_encontrado"):
-        compostas = tjsp.cpopg(IDS, retomada=pasta)
-    assert not responses.calls
-    for nome in TABELAS:
-        pd.testing.assert_frame_equal(compostas[nome], lidas[nome], obj=nome)
-    assert lidas["basicos"]["motivo_falha"].tolist() == MOTIVOS
-    assert len(lidas["partes"]) > 0
-
-
-@responses.activate
-def test_erro_do_raspador_vira_linha_e_a_retomada_pede_o_processo_de_novo(tjsp, tmp_path, mocker):
-    """O erro do raspador no 3º processo vira linha ``resposta_inesperada``, e o lote segue.
-
-    Antes, ele subia como ``ColetaParcialError``. O motivo não é definitivo: a
-    chamada repetida com a mesma ``retomada=`` pede só esse processo.
-    """
-    for cnj in (CNJ_INEXISTENTE, CNJ_INCIDENTE):
-        _registrar(cnj)
-    baixar = cpopg_download.cpopg_download_html_single
-
-    def quebrar_no_terceiro(id_cnj, *args, **kwargs):
-        if id_cnj == CNJ:
-            raise AttributeError("quebrou")
-        return baixar(id_cnj, *args, **kwargs)
-
-    quebrado = mocker.patch.object(cpopg_download, "cpopg_download_html_single", quebrar_no_terceiro)
-    pasta = tmp_path / "retomada"
-    with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
-        primeira = tjsp.cpopg(IDS, retomada=pasta)
-    assert primeira["basicos"]["motivo_falha"].tolist() == [*MOTIVOS[:2], "resposta_inesperada", None]
-
-    mocker.stop(quebrado)
-    responses.reset()
-    _registrar(CNJ)
-    with pytest.warns(UserWarning, match="nao_encontrado"):
-        segunda = tjsp.cpopg(IDS, retomada=pasta)
-    assert _consultados() == [CNJ]
-    assert segunda["basicos"]["motivo_falha"].tolist() == MOTIVOS
-
-
-@pytest.mark.parametrize("estrago", ["alheio", "manifesto"])
-@responses.activate
-def test_pasta_alheia_ou_corrompida_e_recusada_antes_de_pedir_sem_apagar(tjsp, tmp_path, estrago):
-    pasta = tmp_path / "retomada"
-    pasta.mkdir()
-    arquivo = pasta / ("planilha.csv" if estrago == "alheio" else "manifest.json")
-    arquivo.write_text("{quebrado", encoding="utf-8")
-
-    with pytest.raises(PastaRecusadaError):
-        tjsp.cpopg(IDS, retomada=pasta)
-    assert not responses.calls
-    assert arquivo.read_text(encoding="utf-8") == "{quebrado"
 
 
 @responses.activate
@@ -309,8 +149,7 @@ def test_pdf_que_falhou_por_motivo_passageiro_pede_o_processo_de_novo_e_so_o_pdf
         primeira = tjsp.cpopg(CNJ_INCIDENTE, download_pecas=True, diretorio=diretorio, retomada=pasta)
     assert primeira["basicos"]["motivo_falha"].isna().all()
     assert sorted(Path(c).stem for c in primeira["movimentacoes"]["caminho_documento"].dropna()) == [PUBLICOS[0]]
-    indice = [json.loads(linha) for linha in (pasta / "indice.jsonl").read_text(encoding="utf-8").splitlines()]
-    assert [linha.get("motivo") for linha in indice] == ["http_500"]
+    assert _motivos_do_banco(pasta) == ["http_500"]
 
     responses.reset()
     _registrar_processo()
@@ -367,11 +206,11 @@ def _quebrar_o_parse_no_cnj(mocker, erro: Exception) -> None:
 
 
 @responses.activate
-def test_cpopg_parse_le_o_indice_da_pasta_uma_vez(tjsp, tmp_path, mocker):
-    """As quatro tabelas saem de uma leitura do índice (``tabelas_da_retomada``), e não de uma por tabela."""
+def test_cpopg_parse_abre_o_banco_da_pasta_uma_vez(tjsp, tmp_path, mocker):
+    """As tabelas saem de uma leitura do banco (``tabelas_da_retomada``), e não de uma por tabela."""
     _registrar(CNJ)
     pasta = tjsp.cpopg_download([CNJ], retomada=tmp_path / "retomada")
-    indice = mocker.spy(retomada, "Indice")
+    validar = mocker.spy(retomada, "_banco_para_ler")
     tabelas = tjsp.cpopg_parse(pasta)
-    assert indice.call_count == 1
+    assert validar.call_count == 1
     assert list(tabelas) == TABELAS

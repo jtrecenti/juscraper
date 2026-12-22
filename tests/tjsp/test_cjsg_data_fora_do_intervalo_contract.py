@@ -16,6 +16,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjsp.client import TJSPScraper
+from juscraper.courts.tjsp.exceptions import DecisoesNoEprocWarning
 
 _AVISO = "data_julgamento fora do intervalo pedido"
 
@@ -29,9 +30,9 @@ def _linhas(*datas: date | None) -> pd.DataFrame:
 
 
 def _patch(mocker, *tabelas: pd.DataFrame):
-    mocker.patch.object(TJSPScraper, "cjsg_download", return_value="/fake/path")
-    parse = mocker.patch.object(TJSPScraper, "cjsg_parse", side_effect=list(tabelas))
-    mocker.patch("juscraper.courts._esaj.base.shutil.rmtree")
+    mocker.patch.object(TJSPScraper, "_cjsg_baixar", return_value="/fake/path")
+    parse = mocker.patch.object(TJSPScraper, "_cjsg_parse", side_effect=list(tabelas))
+    mocker.patch("juscraper.courts._esaj.janelas.shutil.rmtree")
     return parse
 
 
@@ -69,6 +70,8 @@ def test_sem_aviso_dentro_do_intervalo_e_sem_datas(tmp_path, mocker):
 
     with warnings.catch_warnings():
         warnings.simplefilter("error")
+        # O aviso do eproc tem teste próprio (test_cobertura_eproc_contract.py).
+        warnings.filterwarnings("ignore", category=DecisoesNoEprocWarning)
         scraper.cjsg("dano moral", data_julgamento_inicio="01/06/2021", data_julgamento_fim="01/06/2021")
         scraper.cjsg("dano moral")
 

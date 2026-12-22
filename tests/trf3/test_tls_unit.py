@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sys
 import types
+from http.client import RemoteDisconnected
 
 import pytest
 import requests
@@ -18,6 +19,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import ExtraAusenteError
 from juscraper.core.failures import notas_do_erro
+from juscraper.core.http import conexao_fechada_pelo_servidor, nova_sessao
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, NOTA_SEM_TLS, SEARCH_URL
 from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
@@ -27,9 +29,15 @@ from tests.trf3._cjsg_mock import add_search, corpo_busca, sample
 URL_BUSCA = f"{BASE_URL_2G}/v1/processos?page=0&numeroProcesso=5021122-65.2018.4.03.6100"
 
 
-# Hierarquia do ``curl_cffi.requests.exceptions`` (0.17) usada pelo adapter.
+# Hierarquia do ``curl_cffi.requests.exceptions`` (0.7.3 a 0.17) usada pelo adapter. O
+# ``curl_cffi`` não levanta ``ConnectTimeout`` nem ``ReadTimeout``: o código 28 do curl sai
+# ``Timeout``, e a fase fica no ``primary_ip`` da resposta parcial presa ao erro; o
+# ``status_code`` dela é ``0`` antes de chegarem os cabeçalhos.
 class _CurlErro(OSError):
-    pass
+    def __init__(self, msg: str, *, conectou: bool = False, code: int = 0, status: int = 0) -> None:
+        super().__init__(msg)
+        self.code = code
+        self.response = types.SimpleNamespace(primary_ip="127.0.0.1" if conectou else "", status_code=status)
 
 
 class _CurlTimeout(_CurlErro):
@@ -40,7 +48,7 @@ class _CurlConexao(_CurlErro):
     pass
 
 
-class _CurlConnectTimeout(_CurlConexao, _CurlTimeout):
+class _CurlSSL(_CurlConexao):
     pass
 
 
@@ -50,6 +58,10 @@ class _CurlProxy(_CurlErro):
 
 class _CurlHTTPError(_CurlErro):
     """No ``curl_cffi``, erro de transporte HTTP (stream HTTP/2 reiniciado), não status."""
+
+
+class _CurlIncompleta(_CurlHTTPError):
+    pass
 
 
 class _CurlChunked(_CurlErro):
@@ -95,10 +107,11 @@ class _CurlFalso:
         self.exceptions = types.SimpleNamespace(
             RequestException=_CurlErro,
             Timeout=_CurlTimeout,
-            ConnectTimeout=_CurlConnectTimeout,
             ConnectionError=_CurlConexao,
+            SSLError=_CurlSSL,
             ProxyError=_CurlProxy,
             HTTPError=_CurlHTTPError,
+            IncompleteRead=_CurlIncompleta,
             ChunkedEncodingError=_CurlChunked,
         )
         self.Session = self._nova_sessao
@@ -113,10 +126,13 @@ class _SessaoCurl:
         self.modulo = modulo
         self.impersonate = impersonate
         self.chamadas: list[tuple[str, str, dict]] = []
+        self.curl_options: dict[int, object] = {}
+        self.noproxy: list[object] = []  # o CURLOPT_NOPROXY (10177) de cada pedido
         self.fechada = False
 
     def request(self, method: str, url: str, **kwargs):
         self.chamadas.append((method, url, kwargs))
+        self.noproxy.append(self.curl_options.get(10177))
         if self.modulo.erro is not None:
             raise self.modulo.erro
         return _RespostaCurl()
@@ -134,7 +150,7 @@ def curl_falso(monkeypatch):
 
 
 def _sessao_com_adapter(prefixo: str = f"{BASE_URL_2G}/") -> requests.Session:
-    session = requests.Session()
+    session = nova_sessao()  # a do pacote, com o gancho que confere a compressão
     session.trust_env = False  # sem os proxies das variáveis de ambiente de quem roda o teste
     session.mount(prefixo, TLSNavegadorAdapter())
     session.headers.update({"Connection": "keep-alive", "Accept-Encoding": "gzip", "x-pagina-origem": "origem"})
@@ -169,6 +185,23 @@ def test_envia_pelo_curl_com_tls_do_chrome_e_converte_resposta(curl_falso):
     assert kwargs["verify"] is True
 
 
+@pytest.mark.usefixtures("sem_brotli")
+def test_resposta_do_curl_em_br_passa_pelo_gancho_da_sessao(curl_falso, monkeypatch):
+    """O ``curl_cffi`` descomprime o ``br`` sozinho, e o adapter tira o ``Content-Encoding``: o gancho não a recusa."""
+    original = _RespostaCurl.__init__
+
+    def em_br(self: _RespostaCurl) -> None:
+        original(self)
+        self.headers.pares[1] = ("Content-Encoding", "br")
+
+    monkeypatch.setattr(_RespostaCurl, "__init__", em_br)
+
+    resp = _sessao_com_adapter().get(URL_BUSCA)
+
+    assert resp.json() == {"status": "ok", "result": []}
+    assert len(curl_falso.sessoes[0].chamadas) == 1
+
+
 @pytest.mark.usefixtures("curl_falso")
 def test_set_cookie_repetido_chega_separado():
     resp = _sessao_com_adapter().get(URL_BUSCA)
@@ -195,14 +228,19 @@ def test_post_leva_o_corpo_do_formulario(curl_falso):
 
 
 def test_proxies_da_sessao_seguem_para_o_curl(curl_falso):
-    """``proxies`` da sessão ``requests`` vão ao ``curl_cffi``; sem eles, nenhum proxy."""
+    """O proxy que o ``requests`` escolhe em ``proxies`` vai ao ``curl_cffi``; sem ele, nenhum, nem o do ambiente."""
     session = _sessao_com_adapter()
     session.get(URL_BUSCA, proxies={"https": "http://proxy.local:3128"})
     session.get(URL_BUSCA)
+    # Proxy de outro esquema: o requests não o usa neste pedido.
+    session.get(URL_BUSCA, proxies={"http": "http://proxy.local:3128"})
 
-    com_proxy, sem_proxy = (kwargs["proxies"] for _, _, kwargs in curl_falso.sessoes[0].chamadas)
-    assert com_proxy == {"https": "http://proxy.local:3128"}
-    assert sem_proxy is None
+    sessao_curl = curl_falso.sessoes[0]
+    com_proxy, sem_proxy, outro_esquema = (kwargs["proxies"] for _, _, kwargs in sessao_curl.chamadas)
+    assert com_proxy == {"all": "http://proxy.local:3128"}
+    assert (sem_proxy, outro_esquema) == (None, None)
+    # O no_proxy do ambiente não pula o proxy escolhido, e sem proxy escolhido o do ambiente fica de fora.
+    assert sessao_curl.noproxy == ["", "*", "*"]
 
 
 @pytest.mark.usefixtures("curl_falso")
@@ -231,24 +269,86 @@ def test_reusa_a_sessao_curl_fecha_com_a_sessao_requests_e_reabre_depois(curl_fa
     assert [s.impersonate for s in curl_falso.sessoes] == ["chrome", "chrome"]
 
 
+PROXY = {"https": "http://127.0.0.1:3128"}
+
+
 @pytest.mark.parametrize(
-    ("erro", "esperada"),
+    ("erro", "proxies", "esperada"),
     [
-        (_CurlConnectTimeout("connect timed out"), requests.ConnectTimeout),
-        (_CurlTimeout("operation timed out"), requests.ReadTimeout),
-        (_CurlConexao("connection refused"), requests.ConnectionError),
-        (_CurlProxy("proxy"), requests.ConnectionError),
-        (_CurlHTTPError("HTTP/2 stream 3 reset by server"), requests.ConnectionError),
-        (_CurlChunked("chunked"), requests.ConnectionError),
-        (_CurlErro("código do curl sem classe própria"), requests.ConnectionError),
+        (_CurlTimeout("connection timed out"), None, requests.ConnectTimeout),
+        (_CurlTimeout("operation timed out", conectou=True), None, requests.ReadTimeout),
+        (_CurlTimeout("connection timed out"), PROXY, requests.exceptions.ProxyError),
+        (_CurlTimeout("proxy CONNECT aborted due to timeout", conectou=True), PROXY, requests.ReadTimeout),
+        (_CurlConexao("connection refused"), None, requests.ConnectionError),
+        (_CurlConexao("connection refused"), PROXY, requests.exceptions.ProxyError),
+        (_CurlConexao("CONNECT tunnel failed, response 407", conectou=True, code=7), PROXY,
+         requests.exceptions.ProxyError),
+        (_CurlConexao("empty reply from server", conectou=True, code=52), PROXY, requests.ConnectionError),
+        (_CurlConexao("Recv failure: Connection reset by peer", conectou=True, code=56, status=200), None,
+         requests.exceptions.ChunkedEncodingError),
+        (_CurlProxy("Proxy CONNECT aborted", conectou=True, code=56, status=200), PROXY,
+         requests.exceptions.ProxyError),
+        (_CurlConexao("connection refused"), {"https": "socks5://127.0.0.1:1080"}, requests.ConnectionError),
+        (_CurlProxy("could not resolve proxy"), PROXY, requests.exceptions.ProxyError),
+        (_CurlSSL("TLS connect error", conectou=True), None, requests.exceptions.SSLError),
+        (_CurlIncompleta("97 bytes missing", conectou=True), None, requests.exceptions.ChunkedEncodingError),
+        (_CurlChunked("chunked", conectou=True), None, requests.exceptions.ChunkedEncodingError),
+        (_CurlHTTPError("HTTP/2 stream 3 reset by server", conectou=True, code=92), None, requests.ConnectionError),
+        (_CurlHTTPError("HTTP/2 stream 1 reset by server", conectou=True, code=92, status=200), None,
+         requests.exceptions.ChunkedEncodingError),
+        (_CurlHTTPError("Error in the HTTP2 framing layer", conectou=True, code=16), None, requests.ConnectionError),
+        (_CurlHTTPError("unrecognized content encoding", conectou=True, code=61), None,
+         requests.exceptions.ContentDecodingError),
+        (_CurlErro("código do curl sem classe própria"), None, requests.ConnectionError),
     ],
 )
-def test_erros_de_transporte_do_curl_viram_excecoes_do_requests(curl_falso, erro, esperada):
+def test_erros_de_transporte_do_curl_viram_os_do_adapter_padrao_do_requests(curl_falso, erro, proxies, esperada):
     curl_falso.erro = erro
     session = _sessao_com_adapter()
 
-    with pytest.raises(esperada):
-        session.get(URL_BUSCA)
+    with pytest.raises(requests.RequestException) as info:
+        session.get(URL_BUSCA, proxies=proxies)
+
+    assert type(info.value) is esperada
+    assert info.value.__cause__ is erro
+
+
+@pytest.mark.parametrize(
+    ("erro", "causa"),
+    [
+        (_CurlConexao("Empty reply from server", conectou=True, code=52), RemoteDisconnected),
+        (_CurlConexao("Send failure: Broken pipe", conectou=True, code=55), BrokenPipeError),
+        (_CurlConexao("Recv failure: Connection reset by peer", conectou=True, code=56), ConnectionResetError),
+    ],
+)
+def test_conexao_fechada_antes_da_resposta_leva_a_causa_do_urllib3(curl_falso, erro, causa):
+    curl_falso.erro = erro
+
+    with pytest.raises(requests.ConnectionError) as info:
+        _sessao_com_adapter().get(URL_BUSCA)
+
+    assert type(info.value) is requests.ConnectionError
+    assert type(info.value.args[0]) is causa
+    assert str(info.value) == str(erro)
+    assert conexao_fechada_pelo_servidor(info.value)
+
+
+@pytest.mark.parametrize(
+    "erro",
+    [
+        _CurlConexao("connection refused", code=7),
+        # HTTP/2: o 16 e o 92 antes dos cabeçalhos também cobrem outros erros do protocolo.
+        _CurlHTTPError("Error in the HTTP2 framing layer", conectou=True, code=16),
+        _CurlHTTPError("HTTP/2 stream 1 reset by server", conectou=True, code=92),
+    ],
+)
+def test_outra_queda_de_conexao_nao_e_a_conexao_fechada_pelo_servidor(curl_falso, erro):
+    curl_falso.erro = erro
+
+    with pytest.raises(requests.ConnectionError) as info:
+        _sessao_com_adapter().get(URL_BUSCA)
+
+    assert not conexao_fechada_pelo_servidor(info.value)
 
 
 def test_erro_de_configuracao_do_curl_sobe_como_veio(curl_falso):
@@ -366,7 +466,7 @@ def test_cjsg_sem_o_extra_queda_de_conexao_sobe_sem_a_nota(extra_ausente, mocker
 def test_cjsg_com_o_extra_timeout_sobe_sem_a_nota(curl_falso, mocker):
     """Com o TLS de navegador montado, a nota não se aplica: o timeout sobe como veio."""
     mocker.patch("time.sleep")
-    curl_falso.erro = _CurlTimeout("operation timed out")
+    curl_falso.erro = _CurlTimeout("operation timed out", conectou=True)
 
     with pytest.raises(requests.ReadTimeout) as info:
         jus.scraper("trf3", sleep_time=0).cjsg("medicamento", paginas=1)

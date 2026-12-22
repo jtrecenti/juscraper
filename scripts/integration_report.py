@@ -181,7 +181,7 @@ def arquivos_da_branch(raiz: Path, referencia: str) -> list[str]:
     """
     resultado = subprocess.run(
         ["git", "diff", "--no-renames", "--name-only", "-z", f"{referencia}...HEAD"],
-        cwd=raiz, check=True, capture_output=True, text=True,
+        cwd=raiz, check=True, capture_output=True, encoding="utf-8",
     )
     return [arquivo for arquivo in resultado.stdout.split("\0") if arquivo]
 

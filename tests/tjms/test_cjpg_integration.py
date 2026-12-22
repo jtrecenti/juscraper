@@ -10,7 +10,8 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjms.client import TJMSScraper
-from tests.tjsp.test_arvore_integration import ARVORE_COLUNAS
+from tests._cjsg_integracao import conferir_relator_do_cjpg
+from tests.tjsp._arvore_integration import ARVORE_COLUNAS
 
 
 @pytest.fixture(scope="module")
@@ -65,3 +66,14 @@ def test_arvores_de_primeiro_grau():
         assert arvore["selecionavel"].sum() > 0
     assert len(classes) > 50
     assert varas["caminho"].str.contains("Campo Grande").any()
+
+
+@pytest.mark.integration
+def test_relator_do_cjpg(scraper: TJMSScraper):
+    """O magistrado (``relator``, de ``listar_relatores(grau="1")``) filtra o cjpg; ids conferidos em 17/12/2026."""
+    conferir_relator_do_cjpg(
+        scraper,
+        (("17376", "Felipe Brigido Lage"), ("13486", "Francisco Soliman")),
+        "01/03/2025",
+        "15/03/2025",
+    )

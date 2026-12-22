@@ -6,8 +6,9 @@ from pydantic import ValidationError
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample
-from tests.tjdft.test_cjsg_contract import BASE, _add_page, _payload
+from juscraper.courts.tjdft.schemas import InputCJSGTJDFT
+from tests._helpers import load_sample
+from tests.tjdft._cjsg_contract import BASE, _add_page, _payload
 
 
 @responses.activate
@@ -46,22 +47,11 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
     assert isinstance(df, pd.DataFrame)
 
 
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJDFT` raise ``TypeError`` with
-    the field name, instead of being silently dropped (refs #84, #93, #165)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjdft").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
 @responses.activate
 @pytest.mark.parametrize(
     ("kwargs", "tamanho"),
-    [({}, 10), ({"tamanho_pagina": 10}, 10), ({"tamanho_pagina": 25}, 25)],
-    ids=["nenhum", "so_canonico_default", "so_canonico"],
+    [({}, 10), ({"tamanho_pagina": 10}, 10), ({"tamanho_pagina": 25}, 25), ({"tamanho_pagina": None}, 10)],
+    ids=["nenhum", "so_canonico_default", "so_canonico", "none_usa_o_padrao"],
 )
 def test_cjsg_tamanho_pagina_vai_ao_payload(mocker, kwargs, tamanho):
     """``tamanho_pagina`` (ou o default 10) vai direto ao payload."""
@@ -166,17 +156,6 @@ def test_cjsg_buscar_em_fora_do_portal_levanta_validation_error(valor):
         jus.scraper("tjdft").cjsg("dano moral", paginas=1, buscar_em=valor)
 
 
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases deprecados saíram na 0.7.0: os nomes antigos levantam ``TypeError``.
-
-    ``quantidade_por_pagina`` virou ``tamanho_pagina`` e ``inteiro_teor``,
-    ``buscar_em`` (refs #211).
-    """
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjdft"), metodo),
-        [*ALIASES_REMOVIDOS, "quantidade_por_pagina", "inteiro_teor"],
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJDFTScraper.{metodo}()",
-    )
+def test_buscar_em_none_usa_o_padrao():
+    """``buscar_em=None`` vale como o padrão, ``"ementa"``, e não como erro."""
+    assert InputCJSGTJDFT.model_validate({"pesquisa": "x", "buscar_em": None}).buscar_em == "ementa"

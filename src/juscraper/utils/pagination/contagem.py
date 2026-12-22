@@ -14,9 +14,10 @@ from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
-from bs4 import BeautifulSoup, Tag
+import lxml.html
 
 from ...core.exceptions import PaginaInesperadaError
+from ...core.html import HtmlElement, css_select, element_text, parse_html
 
 _NUMERO_PAGINA_RE = re.compile(r"[0-9]+")
 
@@ -34,6 +35,19 @@ def _extract_from_match(match: re.Match[str]) -> int | None:
         if coerced is not None:
             return coerced
     return _coerce_int(match.group(0))
+
+
+def _elementos_do_seletor(doc: HtmlElement, seletor: str) -> list[HtmlElement]:
+    """Descendentes de ``doc`` que casam ``seletor``, incluindo ancestrais fora de ``doc`` como ``Tag.select``."""
+    achados = css_select(doc, seletor)
+    if achados or doc.getparent() is None:
+        return achados
+    raiz = doc.getroottree().getroot()
+    if raiz is doc:
+        return []
+    descendentes = set(doc.iter())
+    descendentes.discard(doc)
+    return [el for el in css_select(raiz, seletor) if el in descendentes]
 
 
 class AvisoVazio(NamedTuple):
@@ -55,27 +69,32 @@ class AvisoVazio(NamedTuple):
     seletores: tuple[str, ...]
     marcadores: tuple[str, ...]
 
-    def presente(self, html: str | Tag) -> bool:
+    def presente(self, html: str | HtmlElement) -> bool:
         """Diz se algum marcador aparece no texto de algum elemento dos seletores.
 
         Args:
-            html: HTML bruto ou trecho já parseado. Com uma ``Tag``, os
-                seletores casam os descendentes dela (os combinadores podem
-                subir aos ancestrais, como em ``select``).
+            html: HTML bruto ou trecho já parseado (``HtmlElement``).
+                Com um nó já parseado, os seletores casam os descendentes dele.
         """
-        soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
         marcadores = [marcador.lower() for marcador in self.marcadores]
+        doc = parse_html(html)
         textos = (
-            elemento.get_text(" ", strip=True).lower()
+            element_text(elemento, " ", strip=True).lower()
             for seletor in self.seletores
-            for elemento in soup.select(seletor)
+            for elemento in _elementos_do_seletor(doc, seletor)
         )
         return any(marcador in texto for texto in textos for marcador in marcadores)
 
 
+def _html_bruto(html: str | HtmlElement) -> str:
+    if isinstance(html, str):
+        return html
+    return lxml.html.tostring(html, encoding="unicode")
+
+
 def _collect_candidates(
-    soup: Tag,
-    html: str | Tag,
+    doc: HtmlElement,
+    html: str | HtmlElement,
     css_selectors: Sequence[str],
     *,
     fallback_html: bool,
@@ -83,11 +102,11 @@ def _collect_candidates(
     candidates = [
         content
         for selector in css_selectors
-        for element in soup.select(selector)
-        if (content := element.get_text(" ", strip=True))
+        for element in _elementos_do_seletor(doc, selector)
+        if (content := element_text(element, " ", strip=True))
     ]
-    # ``str(Tag)`` serializa a árvore inteira: só quando o HTML bruto é usado.
-    return candidates or ([str(html)] if fallback_html else [])
+    # Serializar a árvore inteira custa caro: só quando o HTML bruto é usado.
+    return candidates or ([_html_bruto(html)] if fallback_html else [])
 
 
 def _extract_first(
@@ -106,7 +125,7 @@ def _extract_first(
 
 
 def extract_count_with_cascade(
-    html: str | Tag,
+    html: str | HtmlElement,
     *,
     css_selectors: Sequence[str] = (),
     regex_patterns: Sequence[re.Pattern[str]] = (),
@@ -127,8 +146,8 @@ def extract_count_with_cascade(
 
     Args:
         html: HTML bruto da primeira pagina de resultados, ou o trecho ja
-            parseado (``Tag``) onde a contagem esta, como o ``div`` de uma
-            tabela, sem parsear de novo. Com uma ``Tag``, a
+            parseado (``HtmlElement``) onde a contagem esta, como o ``div`` de uma
+            tabela, sem parsear de novo. Com um ``HtmlElement``, a
             cascata inteira (seletores, regex, ``fallback_html`` e
             ``aviso_vazio``) olha so o trecho.
         css_selectors: Seletores CSS tentados em ordem. Para cada um,
@@ -144,7 +163,7 @@ def extract_count_with_cascade(
             (:class:`AvisoVazio`), consultado quando a cascata nao acha
             contagem; se algum marcador aparece no texto de algum elemento
             dos seletores do aviso, o util retorna ``0``. Fora desses
-            elementos o marcador nao conta. Com uma ``Tag``, os seletores
+            elementos o marcador nao conta. Com um ``HtmlElement``, os seletores
             casam os descendentes dela, como ``css_selectors``.
         fallback_html: Se ``True``, as regex rodam no HTML bruto quando
             nenhum seletor casa elemento com texto. Default ``False``: o
@@ -161,12 +180,12 @@ def extract_count_with_cascade(
     if isinstance(html, str) and not css_selectors and aviso_vazio is None:
         # Só regex no HTML bruto: parsear a página (de quase 1 MB no TJSC) não serviria a nada.
         return _extract_first([html] if fallback_html else [], regex_patterns)
-    soup = html if isinstance(html, Tag) else BeautifulSoup(html, "html.parser")
-    candidates = _collect_candidates(soup, html, css_selectors, fallback_html=fallback_html)
+    doc = html if isinstance(html, HtmlElement) else parse_html(html)
+    candidates = _collect_candidates(doc, html, css_selectors, fallback_html=fallback_html)
     value = _extract_first(candidates, regex_patterns)
     if value is not None:
         return value
-    if aviso_vazio is not None and aviso_vazio.presente(soup):
+    if aviso_vazio is not None and aviso_vazio.presente(doc):
         return 0
     return None
 
@@ -251,7 +270,9 @@ class RespostaJson:
 
         baixar_paginas_pedidas(
             paginas, buscar, partial(_RESPOSTA.contagem, resultados_por_pagina=10, tribunal="TJXX"),
-            tribunal="TJXX", itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            OpcoesDoLaco(
+                tribunal="TJXX", ler_parcial=ler, sleep_time=0.5, itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            ),
         )
 
     Attributes:
@@ -376,8 +397,7 @@ def exigir_pagina_cheia(
     busca de página única não é conferida. Quem confere as páginas com
     :class:`ConferenciaDePaginas` passa a ela ``resultados_por_pagina``, e ela
     chama esta função na página 1 (o laço comum o faz pela :class:`Contagem`);
-    a chamada direta é para quem não confere a página 1 com ela (regra em
-    ``CONTRIBUTING.md`` > **Conferência de cada resposta**).
+    a chamada direta é para quem não confere a página 1 com ela.
 
     Args:
         n_pags: Total de páginas da busca.

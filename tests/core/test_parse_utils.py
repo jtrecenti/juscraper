@@ -204,8 +204,9 @@ class TestHtmlParaTexto:
         assert html_para_texto("<p>Caracteriza\n   do\r\n dano.</p>\n\n<p>Fim.</p>") == "Caracteriza do dano.\nFim."
 
     def test_preservar_quebras_mantem_o_fim_de_linha_do_texto(self):
-        texto = "TITULO <em>DANO</em>\r\nI. Caso<br/>Trata-se\n\n  de recurso"
-        assert html_para_texto(texto, preservar_quebras=True) == "TITULO DANO\nI. Caso\nTrata-se\nde recurso"
+        texto = "TITULO <em>DANO</em>\r\nI. Caso<br/>Trata-se\n\n  de recurso\rFim&#10;do texto"
+        esperado = "TITULO DANO\nI. Caso\nTrata-se\nde recurso\nFim do texto"
+        assert html_para_texto(texto, preservar_quebras=True) == esperado
 
     def test_linhas_vazias_e_espacos_saem(self):
         html = "<p>&nbsp;</p><p>  a \t  b  </p><p><span>\xa0</span></p><div></div><p>c</p>"

@@ -8,24 +8,26 @@ consultas de peças lidas da tabela do ``cpopg`` e o item com várias tabelas
 
 from __future__ import annotations
 
+import contextlib
 import functools
+import sqlite3
 from typing import Any
 
 import pandas as pd
 import pytest
 
-from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
+from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVO_RESPOSTA_INESPERADA,
+    LoteDeItens,
     consultar_em_lote,
 )
-from juscraper.core.lote import LinhasDoItem, coletar_linhas_por_item
+from juscraper.core.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from juscraper.core.pecas import consultas_da_tabela
 from juscraper.schemas import RetomadaMixin
-from juscraper.utils.pagination import baixar_com_retomada, tabela_da_retomada, tabelas_da_retomada
-from juscraper.utils.pagination import retomada as retomada_mod
-from juscraper.utils.pagination.retomada import INDICE
+from juscraper.utils.pagination import Chamada, baixar_com_retomada, tabela_da_retomada, tabelas_da_retomada
+from juscraper.utils.pagination.retomada import BANCO, OpcoesDaPasta
 
 MOTIVO_CONEXAO = "conexao"
 
@@ -48,7 +50,7 @@ class _Fonte:
     def __call__(self, processo: str) -> LinhasDoItem:
         self.pedidos.append(processo)
         if processo in self.falhar:
-            return LinhasDoItem(None, MOTIVO_CONEXAO)
+            return LinhasDoItem([{"processo": processo, "doc": None, "motivo_falha": MOTIVO_CONEXAO}], MOTIVO_CONEXAO)
         return LinhasDoItem([{"processo": processo, "doc": i} for i in range(2)], None)
 
 
@@ -57,11 +59,18 @@ def _tabela(linhas: list[dict[str, Any]]) -> pd.DataFrame:
 
 
 def _coletar(processos: list[str], fonte: _Fonte, pasta=None) -> pd.DataFrame:
-    return coletar_linhas_por_item(
-        processos, fonte, _tabela, sleep_time=0,
-        sem_consulta=lambda processo, motivo: [{"processo": processo, "doc": None, "motivo_falha": motivo}],
-        inp=_Lote(processos=processos, retomada=pasta), tribunal="TESTE", metodo="documentos",
+    coleta = ColetaPorItem(
+        LoteDeItens(
+            fonte,
+            lambda processo, motivo: LinhasDoItem(
+                [{"processo": processo, "doc": None, "motivo_falha": motivo}], motivo
+            ),
+            sleep_time=0,
+        ),
+        _tabela,
+        chamada=Chamada("TESTE", "documentos"),
     )
+    return coletar_linhas_por_item(processos, coleta, inp=_Lote(processos=processos, retomada=pasta))
 
 
 def test_coletar_linhas_com_e_sem_pasta_da_a_mesma_tabela(tmp_path):
@@ -84,11 +93,11 @@ def test_item_que_falhou_fica_com_a_linha_de_falha_e_e_pedido_de_novo(tmp_path):
 
 
 def _sem_linhas(_processo: str) -> LinhasDoItem:
-    return LinhasDoItem(None, None)
+    return LinhasDoItem([], None)
 
 
-def _falha(motivo: str | None) -> LinhasDoItem:
-    return LinhasDoItem(None, motivo)
+def _falha(_processo: str, motivo: str | None) -> LinhasDoItem:
+    return LinhasDoItem([], motivo)
 
 
 def test_o_motivo_gravado_e_o_da_tabela_do_item(tmp_path):
@@ -98,19 +107,24 @@ def test_o_motivo_gravado_e_o_da_tabela_do_item(tmp_path):
 
     def consultar(processo: str) -> LinhasDoItem:
         pedidos.append(processo)
-        return LinhasDoItem(None, None)
+        return LinhasDoItem([], None)
 
     def baixar(retomada):
         return consultar_em_lote(
-            inp.processos, consultar, _falha, sleep_time=0,
-            retomada=retomada,
-            tabela_do_item=lambda p, _c: pd.DataFrame(
-                [{"processo": p, "motivo_falha": MOTIVO_RESPOSTA_INESPERADA if p == "b" else None}]
+            inp.processos,
+            LoteDeItens(
+                consultar,
+                _falha,
+                sleep_time=0,
+                tabela_do_item=lambda p, _c: pd.DataFrame(
+                    [{"processo": p, "motivo_falha": MOTIVO_RESPOSTA_INESPERADA if p == "b" else None}]
+                ),
             ),
+            retomada=retomada,
         )
 
     for _ in range(2):
-        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=baixar)
+        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", opcoes=OpcoesDaPasta(unidade="item"), baixar=baixar)
     assert pedidos == ["a", "b", "b"]
 
 
@@ -121,29 +135,41 @@ def test_tabela_sem_motivo_nao_apaga_o_da_consulta(tmp_path):
 
     def consultar(processo: str) -> LinhasDoItem:
         pedidos.append(processo)
-        return LinhasDoItem(None, MOTIVO_CONEXAO if processo == "b" else None)
+        return LinhasDoItem([], MOTIVO_CONEXAO if processo == "b" else None)
 
     def baixar(retomada):
         return consultar_em_lote(
-            inp.processos, consultar, _falha, sleep_time=0, retomada=retomada,
-            tabela_do_item=lambda p, _c: pd.DataFrame([{"processo": p, "motivo_falha": None}]),
+            inp.processos,
+            LoteDeItens(
+                consultar,
+                _falha,
+                sleep_time=0,
+                tabela_do_item=lambda p, _c: pd.DataFrame([{"processo": p, "motivo_falha": None}]),
+            ),
+            retomada=retomada,
         )
 
     for _ in range(2):
-        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", unidade="item", baixar=baixar)
+        baixar_com_retomada(inp, tribunal="TESTE", metodo="cpopg", opcoes=OpcoesDaPasta(unidade="item"), baixar=baixar)
     assert pedidos == ["a", "b", "b"]
 
 
 def test_itens_com_coluna_nula_e_com_texto_se_juntam(tmp_path):
-    """O item sem falha grava ``motivo_falha`` nula (tipo ``null`` no Arrow); o seguinte, texto."""
+    """O item sem falha grava ``motivo_falha`` nula; o seguinte, texto."""
     inp = _Lote(processos=["a", "b"], retomada=tmp_path / "r")
     pasta = baixar_com_retomada(
-        inp, tribunal="TESTE", metodo="cpopg", unidade="item",
+        inp, tribunal="TESTE", metodo="cpopg", opcoes=OpcoesDaPasta(unidade="item"),
         baixar=lambda retomada: consultar_em_lote(
-            inp.processos, _sem_linhas, _falha, sleep_time=0, retomada=retomada,
-            tabela_do_item=lambda p, _c: pd.DataFrame(
-                [{"processo": p, "motivo_falha": MOTIVO_CONEXAO if p == "b" else None}]
+            inp.processos,
+            LoteDeItens(
+                _sem_linhas,
+                _falha,
+                sleep_time=0,
+                tabela_do_item=lambda p, _c: pd.DataFrame(
+                    [{"processo": p, "motivo_falha": MOTIVO_CONEXAO if p == "b" else None}]
+                ),
             ),
+            retomada=retomada,
         ),
     )
     lida = tabela_da_retomada(str(pasta), lambda _: pd.DataFrame(), tribunal="TESTE", metodo="cpopg")
@@ -166,14 +192,20 @@ def test_consultas_da_tabela_contam_as_pecas_encerradas_so_no_motivo_que_encerra
 
 
 def test_codigo_inteiro_com_item_nulo_volta_inteiro(tmp_path):
-    """O item sem código (``null`` no Arrow) não se junta ao de código inteiro: a coluna volta sem ``float``."""
+    """O item sem código não transforma em ``float`` o código inteiro dos outros."""
     codigos = [123, None, 456]
     inp = _Lote(processos=["a", "b", "c"], retomada=tmp_path / "r")
     pasta = baixar_com_retomada(
-        inp, tribunal="TESTE", metodo="baixar", unidade="item",
+        inp, tribunal="TESTE", metodo="baixar", opcoes=OpcoesDaPasta(unidade="item"),
         baixar=lambda retomada: consultar_em_lote(
-            inp.processos, _sem_linhas, _falha, sleep_time=0, retomada=retomada,
-            tabela_do_item=lambda p, _c: pd.DataFrame([{"codigo": codigos["abc".index(p)]}]),
+            inp.processos,
+            LoteDeItens(
+                _sem_linhas,
+                _falha,
+                sleep_time=0,
+                tabela_do_item=lambda p, _c: pd.DataFrame([{"codigo": codigos["abc".index(p)]}]),
+            ),
+            retomada=retomada,
         ),
     )
     lida = tabela_da_retomada(str(pasta), lambda _: pd.DataFrame(), tribunal="TESTE", metodo="baixar")
@@ -216,12 +248,12 @@ def _coletar_tabelas(processos: list[str], falhar: tuple[str, ...], pasta) -> tu
 
     def consultar(processo: str) -> LinhasDoItem:
         pedidos.append(processo)
-        return LinhasDoItem(None, MOTIVO_CONEXAO if processo in falhar else None)
+        return LinhasDoItem([], MOTIVO_CONEXAO if processo in falhar else None)
 
     coletada = baixar_com_retomada(
-        inp, tribunal="TESTE", metodo="cpopg", unidade="item",
+        inp, tribunal="TESTE", metodo="cpopg", opcoes=OpcoesDaPasta(unidade="item"),
         baixar=lambda retomada: consultar_em_lote(
-            processos, consultar, _falha, sleep_time=0, retomada=retomada, tabela_do_item=_tabelas_do_item,
+            processos, LoteDeItens(consultar, _falha, sleep_time=0, tabela_do_item=_tabelas_do_item), retomada=retomada
         ),
     )
     return str(coletada), pedidos
@@ -246,30 +278,6 @@ def test_item_com_varias_tabelas_grava_cada_uma_e_a_pasta_as_le_por_nome(tmp_pat
     assert _tabelas_da_pasta(pasta)["partes"]["nome"].tolist() == ["a", "b", "c", "d", "e"]
 
 
-def test_item_com_uma_tabela_faltando_na_pasta_e_pedido_de_novo(tmp_path):
-    """A queda entre os arquivos de um item deixa a linha do índice sem a tabela, e o item volta a ser pedido."""
-    pasta, _ = _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
-    partes = sorted((tmp_path / "r").rglob("*.partes.parquet"))
-    assert len(partes) == 2
-    partes[1].unlink()
-
-    _pasta, pedidos = _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
-    assert pedidos == ["c"]
-    assert _tabelas_da_pasta(pasta)["partes"]["nome"].tolist() == ["a", "b", "c"]
-
-
-def test_tabela_que_nao_e_a_principal_danificada_recusa_a_pasta(tmp_path):
-    """O tamanho e o sha256 de cada tabela vão para a linha do item, e a abertura confere todas."""
-    _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
-    partes = sorted((tmp_path / "r").rglob("*.partes.parquet"))[0]
-    conteudo = bytearray(partes.read_bytes())
-    conteudo[len(conteudo) // 2] ^= 0xFF
-    partes.write_bytes(bytes(conteudo))
-
-    with pytest.raises(PastaRecusadaError, match=rf"{partes.name} \(o conteúdo não confere com o sha256 gravado\)"):
-        _coletar_tabelas(["ab", "c"], (), tmp_path / "r")
-
-
 def test_pasta_vazia_le_as_tabelas_vazias_de_cada_nome(tmp_path):
     pasta, _ = _coletar_tabelas([], (), tmp_path / "r")
     lidas = _tabelas_da_pasta(pasta)
@@ -285,36 +293,36 @@ def test_item_com_varias_tabelas_guarda_o_motivo_da_principal(tmp_path):
     assert pedidos == ["!x"]
 
 
-def test_indice_vai_ao_disco_a_cada_item_e_o_fsync_so_no_fechamento(tmp_path, monkeypatch):
-    """Cada linha do ``indice.jsonl`` sai do processo na hora (``flush``); o ``fsync`` é um só, ao fechar a pasta.
-
-    Antes, o índice era aberto, sincronizado e fechado a cada item, um
-    ``fsync`` por linha, e o Parquet do item nem passava por ``fsync``.
-    """
+def test_item_vai_para_o_banco_a_cada_item(tmp_path):
+    """Cada item fica comitado no SQLite logo após a consulta."""
     pasta = tmp_path / "r"
-    sincronizados: list[int] = []
-    monkeypatch.setattr(retomada_mod.os, "fsync", sincronizados.append)
     linhas_vistas: list[int] = []
 
-    class _FonteQueLeOIndice(_Fonte):
+    class _FonteQueLeOBanco(_Fonte):
         def __call__(self, processo: str) -> LinhasDoItem:
-            indice = pasta / INDICE
-            linhas_vistas.append(len(indice.read_text(encoding="utf-8").splitlines()) if indice.exists() else 0)
+            banco = pasta / BANCO
+            with contextlib.closing(sqlite3.connect(banco)) as con:
+                linhas_vistas.append(con.execute("SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0").fetchone()[0])
             return super().__call__(processo)
 
-    _coletar(["a", "b", "c"], _FonteQueLeOIndice(), pasta)
+    _coletar(["a", "b", "c"], _FonteQueLeOBanco(), pasta)
 
-    assert linhas_vistas == [0, 1, 2]  # a linha do item anterior já está no arquivo
-    assert len(sincronizados) == 1
+    assert linhas_vistas == [0, 1, 2]
 
 
-def _fsync_que_falha(_fd: int) -> None:
+def _fechar_com_erro(self) -> None:
+    if self.conn is not None:
+        self.conn.close()
+        self.conn = None
+    if self.trava is not None:
+        self.trava.close()
+        self.trava = None
     raise OSError(5, "Input/output error")
 
 
 def test_erro_de_disco_ao_fechar_nao_esconde_a_coleta_parcial(tmp_path, monkeypatch):
-    """O ``fsync`` do índice que falha no fechamento vira nota do ``ColetaParcialError``, que segue subindo."""
-    monkeypatch.setattr(retomada_mod.os, "fsync", _fsync_que_falha)
+    """O erro no fechamento do banco vira nota do ``ColetaParcialError``, que segue subindo."""
+    monkeypatch.setattr("juscraper.utils.pagination.retomada._Estado.fechar", _fechar_com_erro)
 
     class _FonteQueCai(_Fonte):
         def __call__(self, processo: str) -> LinhasDoItem:
@@ -326,11 +334,11 @@ def test_erro_de_disco_ao_fechar_nao_esconde_a_coleta_parcial(tmp_path, monkeypa
         _coletar(["a", "b"], _FonteQueCai(), tmp_path / "r")
 
     assert erro.value.resultado["processo"].tolist() == ["a", "a"]
-    assert any("não foi levado ao disco" in nota for nota in erro.value.__notes__)
+    assert any("não pôde ser fechado" in nota for nota in erro.value.__notes__)
 
 
 def test_erro_de_disco_ao_fechar_a_coleta_completa_sobe(tmp_path, monkeypatch):
-    """Sem erro subindo, a falha do ``fsync`` no fechamento sobe: o índice pode não estar no disco."""
-    monkeypatch.setattr(retomada_mod.os, "fsync", _fsync_que_falha)
+    """Sem erro subindo, a falha no fechamento do banco sobe."""
+    monkeypatch.setattr("juscraper.utils.pagination.retomada._Estado.fechar", _fechar_com_erro)
     with pytest.raises(OSError, match="Input/output error"):
         _coletar(["a"], _Fonte(), tmp_path / "r")

@@ -1,9 +1,17 @@
 """Novas tentativas do download de um processo do eSAJ (o ``cpopg`` da família e o ``cposg`` do TJSP).
 
 Os dois graus refazem o processo pelo mesmo laço, :func:`com_novas_tentativas`,
-e pelo mesmo critério, :func:`falha_passageira`. A regra e a definição de
-pronto da área estão em ``CONTRIBUTING.md`` > **Falhas HTTP, falhas por linha
-e coleta parcial** > **Download cpopg e cposg do eSAJ**.
+e pelo mesmo critério, :func:`falha_passageira`.
+
+Do portal: o eSAJ usa a mesma marcação (o formulário com ``#mensagemRetorno``) para o erro
+passageiro ("Não foi possível executar esta operação") e para o permanente ("O tipo de pesquisa
+informado é inválido"), e distinguir pelo texto quebraria na primeira mudança de redação; por
+isso os dois repetem até o fim das tentativas, e o raspador não envia o pedido que provoca o
+segundo. ``SSLError`` e ``ProxyError`` herdam de ``ConnectionError`` e repetem como ela: o
+certificado recusado e o proxy mal configurado não passam, mas a conexão cortada no meio do
+handshake costuma passar, e o tipo não separa os casos. Os limites reais de consultas
+simultâneas do portal, que o recuo do aviso de consultas simultâneas não acompanha, seguem em
+aberto (#687).
 """
 from __future__ import annotations
 

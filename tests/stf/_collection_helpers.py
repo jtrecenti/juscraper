@@ -1,7 +1,9 @@
 """Respostas offline do contrato de coleta, com transporte HTTP interceptado."""
 
+import contextlib
 import copy
 import json
+import sqlite3
 from datetime import date, datetime, timezone
 
 import responses
@@ -46,6 +48,25 @@ def assert_filtros_no_corpo(corpo, pesquisa, classes):
         {"range": {"julgamento_data": {"format": "ddMMyyyy", "from": "01012024", "lte": "31122024"}}},
         {"range": {"publicacao_data": {"format": "ddMMyyyy", "from": "01022024", "lte": "30112024"}}},
     ]
+
+
+#: Os filtros que :func:`assert_filtros_no_corpo` confere, como quem chama o raspador os passa.
+TODOS_OS_FILTROS = {
+    "base": "acordaos",
+    "classe": ["Rcl", "ARE"],
+    "buscar_em": "inteiro_teor",
+    "data_julgamento_inicio": "01/01/2024",
+    "data_julgamento_fim": "31/12/2024",
+    "data_publicacao_inicio": "01/02/2024",
+    "data_publicacao_fim": "30/11/2024",
+}
+#: As datas de ``TODOS_OS_FILTROS`` como chegam a ``build_payload``, em ``ddMMyyyy``.
+DATAS_NO_PAYLOAD = {
+    "data_julgamento_inicio": "01012024",
+    "data_julgamento_fim": "31122024",
+    "data_publicacao_inicio": "01022024",
+    "data_publicacao_fim": "30112024",
+}
 
 
 def sample_rows():
@@ -132,14 +153,10 @@ def data_payloads(source):
     return [body for body in source.payloads if body["size"]]
 
 
-def manifest(directory):
-    """O ``manifest.json`` da pasta de retomada."""
-    return json.loads((directory / "manifest.json").read_text())
-
-
-def write_manifest(directory, value):
-    """Regrava o ``manifest.json`` da pasta de retomada."""
-    (directory / "manifest.json").write_text(json.dumps(value))
+def ler_meta(directory):
+    """Os metadados da tabela ``meta`` do ``retomada.sqlite``."""
+    with contextlib.closing(sqlite3.connect(directory / "retomada.sqlite")) as con:
+        return {chave: json.loads(valor) for chave, valor in con.execute("SELECT chave, valor FROM meta")}
 
 
 def add_sample(sample, integral=False, **kwargs):
@@ -170,21 +187,3 @@ def add_sample(sample, integral=False, **kwargs):
     responses.add(responses.POST, BASE_URL, json=response, match=[match])
     if kwargs.get("pagina", 1) == 1:
         responses.add(responses.POST, BASE_URL, json=response, match=[count_match])
-
-
-def coletar_no_formato_antigo(stf, pesquisa=None, **kwargs):
-    """Coleta pela pasta antiga do STF (``version`` 1), como a 0.6.0 gravava, sem passar pelo ``listar_decisoes``.
-
-    A coleta nova grava no formato comum; os contratos da pasta antiga, lida e
-    retomada até a 0.8.0, precisam dela gravada como antes.
-    """
-    from juscraper.courts.stf._collection import Collection
-    from juscraper.courts.stf._input import search_input
-    from juscraper.courts.stf.schemas import InputListarDecisoesSTF
-    from juscraper.utils.params import normalize_paginas
-
-    kwargs["paginas"] = normalize_paginas(kwargs.get("paginas"))
-    inp, limites = search_input(
-        InputListarDecisoesSTF, "STFScraper.listar_decisoes()", "*" if pesquisa is None else pesquisa, kwargs
-    )
-    return Collection(stf._buscar, stf.sleep_time, inp, limites).run()  # noqa: SLF001 - a busca do raspador, como o client a passa

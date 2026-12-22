@@ -8,7 +8,9 @@ Run from repo root::
 This script exercises ``ComunicaCNJScraper.listar_comunicacoes`` against
 the real CNJ public Comunicacoes Processuais API and dumps the raw JSON
 responses into ``tests/comunica_cnj/samples/listar_comunicacoes/`` for
-use by the offline contract tests.
+use by the offline contract tests. O ``dump`` troca o ``texto`` de cada
+comunicacao, que cita partes e advogados, por um aviso de texto omitido e
+os nomes dos destinatarios por ficticios (``_pseudonimizar.py``).
 
 Cenarios capturados:
 
@@ -30,12 +32,11 @@ A querystring e construida por
 ``juscraper.aggregators.comunica_cnj.download.build_listar_comunicacoes_params`` —
 a mesma funcao que ``client.py:listar_comunicacoes`` chama em producao.
 ``build_params`` aqui so monta o schema de entrada a partir dos filtros;
-capture e contrato compartilham a mesma fonte de verdade
-(``CONTRIBUTING.md`` > **Adding a new tribunal**, item 13, "Payload
-builders públicos").
+capture e contrato compartilham a mesma fonte de verdade.
 """
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import sys
@@ -56,27 +57,6 @@ def build_params(pagina: int, **filtros: Any) -> dict[str, Any]:
     return build_listar_comunicacoes_params(InputListarComunicacoesComunicaCNJ(**filtros), pagina)
 
 
-TEXTO_TRUNC = 400  # Trunca o ``texto`` cru pos-captura — a API retorna
-# strings de milhares de chars (HTML inline). O contrato so precisa do
-# shape (presenca da chave + tipo); o conteudo integral nao e relevante.
-
-
-def _sanitize(body: dict[str, Any]) -> dict[str, Any]:
-    """Reduz o tamanho dos itens para manter os samples enxutos.
-
-    A API publica do CNJ devolve, para cada comunicacao, um campo ``texto``
-    com o HTML completo da publicacao do diario — varios kilobytes por
-    item. O contrato precisa apenas validar shape (chaves presentes, tipos);
-    truncar mantem ``tests/comunica_cnj/samples/`` longe do limite indicativo
-    de ~20 MB do repo.
-    """
-    items = body.get("items") or body.get("itens") or []
-    for item in items:
-        if isinstance(item.get("texto"), str) and len(item["texto"]) > TEXTO_TRUNC:
-            item["texto"] = item["texto"][:TEXTO_TRUNC] + "...[truncado]"
-    return body
-
-
 def _capture(
     session: requests.Session,
     params: dict[str, Any],
@@ -86,7 +66,6 @@ def _capture(
     response = session.get(BASE_URL, params=params, timeout=60)
     response.raise_for_status()
     body: dict[str, Any] = response.json()
-    body = _sanitize(body)
     dump(
         dest / filename,
         json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8"),
@@ -97,12 +76,7 @@ def _capture(
 
 
 def _capture_conferencia(session: requests.Session, dest: Path) -> None:
-    """Respostas da conferencia de paginas: a vazia alem do total e o corpo de erro.
-
-    O corpo de erro sai com HTTP 500 e por isso nao passa por
-    ``raise_for_status``; o contrato o serve com 200, a pagina de erro que
-    a conferencia do tipo da resposta precisa recusar.
-    """
+    """Respostas da conferencia de paginas: a vazia alem do total e o corpo de erro (:func:`capture_erro_api`)."""
     params_vazia = build_params(
         pesquisa="embargos infringentes",
         pagina=2,
@@ -111,16 +85,35 @@ def _capture_conferencia(session: requests.Session, dest: Path) -> None:
         data_disponibilizacao_fim="2024-06-03",
     )
     _capture(session, params_vazia, dest, "single_page_page_02.json")
+    capture_erro_api(session, dest)
 
-    # A API para o ``count`` em 10000. Medido em 28/11/2026: as paginas logo
-    # depois dos 10000 resultados (a 101 de 100 itens) respondem quando pedidas
-    # em sequencia, e o salto direto para uma distante, como a 150, responde o
-    # corpo de erro ("O sistema esta muito ocupado") com HTTP 500.
+
+def capture_erro_api(session: requests.Session, dest: Path) -> None:
+    """Grava ``erro_api.json``, o corpo de erro da API (``status: error``).
+
+    A API para o ``count`` em 10000. Medido em 28/11/2026: as paginas logo
+    depois dos 10000 resultados (a 101 de 100 itens) respondem quando pedidas
+    em sequencia, e o salto direto para uma distante, como a 150, responde o
+    corpo de erro ("O sistema esta muito ocupado"). Ele vem com HTTP 500
+    (28/11 e 21/12/2026), e a captura exige esse status, e nao 200; o
+    contrato o serve com 200, a pagina de erro que a conferencia do tipo da
+    resposta precisa recusar.
+
+    Raises:
+        SystemExit: Status diferente de 500, ou HTTP 500 sem o corpo de erro;
+            ``erro_api.json`` nao e gravado.
+    """
     params_erro = build_params(pesquisa="resolucao", pagina=150, itens_por_pagina=100)
     response = session.get(BASE_URL, params=params_erro, timeout=60)
-    body = response.json()
-    if body.get("status") != "error":
-        raise SystemExit(f"[comunica_cnj] esperava o corpo de erro, veio HTTP {response.status_code}: {body!r}")
+    body = None
+    if response.status_code == 500:
+        with contextlib.suppress(ValueError):
+            body = response.json()
+    if not isinstance(body, dict) or body.get("status") != "error":
+        raise SystemExit(
+            f"[comunica_cnj] esperava o corpo de erro com HTTP 500, veio HTTP {response.status_code}: "
+            f"{response.text[:200]!r}; erro_api.json nao foi gravado"
+        )
     dump(dest / "erro_api.json", json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8"))
     logger.info("[comunica_cnj] wrote erro_api.json (HTTP %s)", response.status_code)
 

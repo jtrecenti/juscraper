@@ -5,7 +5,7 @@ from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, NamedTuple, TypeVar
 
-from ...core.exceptions import PaginaInesperadaError
+from ...core.exceptions import HtmlForaDosLimitesError, PaginaInesperadaError
 from .contagem import exigir_pagina_cheia
 
 #: O que o gancho ``itens_da_pagina`` lê numa página: quantos itens ela traz e o identificador de cada um.
@@ -63,10 +63,22 @@ def exigir_pagina(
 
     Raises:
         PaginaInesperadaError: Quando ``esperada.reconhece(resposta)`` é falso.
+        HtmlForaDosLimitesError: Quando o HTML passa dos limites da leitura,
+            com o contexto da página, que a leitura não conhece.
     """
-    if esperada.reconhece(resposta):
-        return resposta
     origem = f" de {url}" if url else ""
+    try:
+        reconhecida = esperada.reconhece(resposta)
+    except HtmlForaDosLimitesError as exc:
+        raise HtmlForaDosLimitesError(
+            f"{esperada.tribunal} {esperada.etapa}: a resposta{origem} foi recusada na leitura: {exc}",
+            tribunal=esperada.tribunal,
+            etapa=esperada.etapa,
+            pagina=pagina,
+            url=url,
+        ) from exc
+    if reconhecida:
+        return resposta
     detalhe = f": {esperada.motivo}" if esperada.motivo else ""
     raise PaginaInesperadaError(
         f"{esperada.tribunal} {esperada.etapa}: a resposta{origem} não é {esperada.descricao}{detalhe}.",
@@ -204,8 +216,7 @@ def exigir_avanco_do_cursor(
     portal que ignora o cursor devolve a mesma página, com o cursor enviado,
     e sem ``paginas`` o laço a pediria sem fim. Comparar só com o cursor da
     requisição não guarda nada da coleta. Chame a cada resposta, antes de
-    guardar as linhas dela (regra em ``CONTRIBUTING.md`` > **Conferência de
-    cada resposta**).
+    guardar as linhas dela.
 
     Args:
         atual: O cursor enviado; ``None`` na primeira requisição, que não é

@@ -1,5 +1,4 @@
 # Inventário editorial; não altera a execução dos raspadores.
-# Critérios e atualização: CONTRIBUTING.md, seção Status dos raspadores.
 validade_dias = 30
 
 [[fontes]]
@@ -118,7 +117,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjac').cjsg(pesquisa='
 sigla = "tjal"
 nome = "TJAL"
 tipo = "tribunal"
-endpoints = ["cpopg", "cjsg"]
+endpoints = ["cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"
@@ -130,17 +129,33 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjal').cpopg(id_cnj='0
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
-verificado_em = 2026-10-03
-versao = "0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L586"]
-motivo = "Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado."
-cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjal').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
+verificado_em = 2026-12-11
+versao = "0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L20"]
+motivo = "Retornou 40 acórdãos em 2 páginas, com processo, cd_acordao, data_julgamento e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
+cenario = "Windows local, Wi-Fi residencial; jus.scraper('tjal').cjsg(pesquisa='dano moral', paginas=range(1, 3)). Duas páginas, sem outros filtros"
+
+[fontes.observacoes.baixar_acordao_por_processo]
+estado = "funcionando"
+verificado_em = 2026-12-11
+versao = "0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L103"]
+motivo = "Gravou o PDF do acórdão da apelação (328866 bytes, começa com %PDF-) pela movimentação no cposg5/, sem login e sem captcha."
+cenario = "Windows local, Wi-Fi residencial; jus.scraper('tjal').baixar_acordao_por_processo('0724125-83.2025.8.02.0001', '23/09/2026', diretorio=<pasta temporária>). Um processo, cujo acórdão vem depois de um documento com senha"
+
+[fontes.observacoes.baixar_acordaos_por_processo]
+estado = "funcionando"
+verificado_em = 2026-12-11
+versao = "0.6.0; código 9e09cdad46bbfcfd189cd625c51ff2e5ade1881d"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/78494d53c34d8e6da3b40c44c6dacc05c4c7cab4/docs/status/2026-12-11-tjal.json#L174"]
+motivo = "Gravou os 2 PDFs (apelação e incidente de embargos de declaração), com motivo_falha vazio nas duas linhas."
+cenario = "Windows local, Wi-Fi residencial; jus.scraper('tjal').baixar_acordaos_por_processo(<tabela com 0724125-83.2025.8.02.0001 e 0741201-23.2025.8.02.0001, julgados em 23/09/2026>, diretorio=<pasta temporária>). Sem retomada"
 
 [[fontes]]
 sigla = "tjam"
 nome = "TJAM"
 tipo = "tribunal"
-endpoints = ["cpopg", "cjsg"]
+endpoints = ["cpopg", "cjsg", "baixar_acordao_por_processo", "baixar_acordaos_por_processo"]
 
 [fontes.observacoes.cpopg]
 estado = "funcionando"
@@ -152,11 +167,27 @@ cenario = "macOS local, Wi-Fi sem VPN ativa; jus.scraper('tjam').cpopg(id_cnj='0
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
-verificado_em = 2026-10-03
-versao = "0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L653"]
-motivo = "Retornou 10 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado."
-cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjam').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
+verificado_em = 2026-12-16
+versao = "0.7.0; código 5695dbf5c5bcf4dd9d284e2a154e6abb9b6a8779"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d6682bd0dccb2b857aeb/docs/status/2026-12-16-tjam.json#L19"]
+motivo = "Retornou 20 acórdãos em 2 páginas, com processo, cd_acordao, data_julgamento e ementa preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
+cenario = "Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper('tjam').cjsg(pesquisa='dano moral', paginas=range(1, 3)). Duas páginas, sem outros filtros"
+
+[fontes.observacoes.baixar_acordao_por_processo]
+estado = "funcionando"
+verificado_em = 2026-12-16
+versao = "0.7.0; código 5695dbf5c5bcf4dd9d284e2a154e6abb9b6a8779"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d6682bd0dccb2b857aeb/docs/status/2026-12-16-tjam.json#L102"]
+motivo = "Gravou o PDF do acórdão da apelação (409743 bytes, começa com %PDF-) pela movimentação no cposgcr/, sem login e sem captcha."
+cenario = "Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper('tjam').baixar_acordao_por_processo('0696361-10.2021.8.04.0001', '26/05/2025', diretorio=<pasta temporária>). Um processo, cujo acórdão vem depois de um documento com senha"
+
+[fontes.observacoes.baixar_acordaos_por_processo]
+estado = "funcionando"
+verificado_em = 2026-12-16
+versao = "0.7.0; código 5695dbf5c5bcf4dd9d284e2a154e6abb9b6a8779"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/62de41bed838991336f3d6682bd0dccb2b857aeb/docs/status/2026-12-16-tjam.json#L173"]
+motivo = "Gravou os 2 PDFs (duas apelações), com motivo_falha vazio nas duas linhas."
+cenario = "Linux local, rede do contribuidor; VPN não inspecionada; jus.scraper('tjam').baixar_acordaos_por_processo(<tabela com 0696361-10.2021.8.04.0001, julgado em 26/05/2025, e 0708349-62.2020.8.04.0001, julgado em 25/11/2024>, diretorio=<pasta temporária>). Sem retomada"
 
 [[fontes]]
 sigla = "tjba"
@@ -216,19 +247,19 @@ endpoints = ["cjsg", "cjpg"]
 
 [fontes.observacoes.cjsg]
 estado = "funcionando"
-verificado_em = 2026-10-03
-versao = "0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L962"]
-motivo = "Retornou 20 registros; colunas exigidas e preenchimento mínimo conferidos no cenário informado."
-cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjes').cjsg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
+verificado_em = 2026-12-16
+versao = "0.7.0; código 2652a6b44c028e51a6c3a098ff54f4d1d0da6b21"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/7e6d083e8673ed82c658e9b415faf0a4927e3911/docs/status/2026-12-16-tjes.json#L20"]
+motivo = "Retornou 40 acórdãos em 2 páginas no core padrão (pje2g), com processo, relator, ementa e acordao preenchidos, e 40 decisões monocráticas em 2 páginas no core pje2g_mono, com processo, relator e inteiro_teor preenchidos. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
+cenario = "Linux local, rede residencial; jus.scraper('tjes').cjsg(pesquisa='dano moral', paginas=range(1, 3)) e o mesmo com core='pje2g_mono'. Duas páginas, sem outros filtros"
 
 [fontes.observacoes.cjpg]
-estado = "degradado"
-verificado_em = 2026-10-03
-versao = "0.4.0; código 91799582d901756b414e7e7eabe774fd3c635ec4"
-evidencias = ["https://github.com/jtrecenti/juscraper/blob/18d506ed586599844a64c81081dcdb73d31112f4/docs/status/2026-10-03.json#L1036"]
-motivo = "Retornou 20 registros com processo e classe preenchidos, mas ementa e acordao estavam vazios nos 20. A coleta de metadados funcionou; o conteúdo textual não foi confirmado."
-cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjes').cjpg(pesquisa='direito', paginas=1). Somente a primeira página, sem validação de paginação adicional ou de outros filtros"
+estado = "funcionando"
+verificado_em = 2026-12-16
+versao = "0.7.0; código 2652a6b44c028e51a6c3a098ff54f4d1d0da6b21"
+evidencias = ["https://github.com/jtrecenti/juscraper/blob/7e6d083e8673ed82c658e9b415faf0a4927e3911/docs/status/2026-12-16-tjes.json#L187"]
+motivo = "Retornou 40 sentenças em 2 páginas, com processo, relator, inteiro_teor, comarca e id_comarca preenchidos. O texto da sentença, que faltava na verificação de 03/10/2026, vem em inteiro_teor. Colunas exigidas e preenchimento mínimo conferidos no cenário informado."
+cenario = "Linux local, rede residencial; jus.scraper('tjes').cjpg(pesquisa='dano moral', paginas=range(1, 3)). Duas páginas, sem outros filtros"
 
 [[fontes]]
 sigla = "tjmg"
@@ -484,7 +515,7 @@ cenario = "Linux local, Wi-Fi sem VPN ativa; jus.scraper('tjsp').cjpg(pesquisa='
 sigla = "tjto"
 nome = "TJTO"
 tipo = "tribunal"
-endpoints = ["cjsg", "cjpg"]
+endpoints = ["cjsg", "cjpg", "cjsg_ementa"]
 
 [fontes.observacoes.cjsg]
 estado = "indisponivel"

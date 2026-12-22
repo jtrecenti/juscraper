@@ -15,43 +15,35 @@ import responses
 import juscraper as jus
 from juscraper.courts._trf.base import _Consulta
 from juscraper.courts._trf.parse import COLUNAS_DETALHE, parse_detail
-from tests._helpers import (
-    assert_unknown_kwarg_raises,
-    corpo_form_parcial_matcher,
-    load_sample,
-    load_sample_bytes,
-    url_enviada,
-)
-
-# O TRF5 serve o formulário e o detalhe em latin-1, com este cabeçalho; os
-# samples guardam os bytes crus.
-HTML_LATIN1 = "text/html;charset=ISO-8859-1"
-LIST_URL = "https://pje1g.trf5.jus.br/pjeconsulta/ConsultaPublica/listView.seam"
-DETAIL_URL = (
-    "https://pje1g.trf5.jus.br/pjeconsulta/"
-    "ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
+from tests._helpers import assert_unknown_kwarg_raises, corpo_form_parcial_matcher, load_sample, load_sample_bytes
+from tests.trf5._cpopg import (
+    CNJ,
+    CNJ_AUSENTE,
+    CNJ_PAGINADO,
+    DETAIL_URL,
+    LIST_URL,
+    PROCESSO,
+    _busca,
+    _buscas,
+    _detalhe,
+    _formulario,
+    _pagina_2,
+    _pedidos,
+    _registrar_ate_o_detalhe,
 )
 
 
 @responses.activate
 def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
     """Happy path: one CNJ → one row with parties, movements and documents."""
-    responses.add(
-        responses.GET,
-        LIST_URL,
-        body=load_sample_bytes("trf5", "cpopg/form_initial.html"),
-        content_type=HTML_LATIN1,
-    )
-    responses.add(
-        responses.POST,
-        LIST_URL,
-        body=load_sample("trf5", "cpopg/search_one_result.html"),
+    _formulario()
+    _busca(
         content_type="text/xml; charset=utf-8",
         match=[
             corpo_form_parcial_matcher(
                 {
                     "fPP:numProcesso-inputNumeroProcessoDecoration:"
-                    "numProcesso-inputNumeroProcesso": "0058457-31.2025.4.05.8000",
+                    "numProcesso-inputNumeroProcesso": PROCESSO,
                     "AJAXREQUEST": "_viewRoot",
                     "fPP:j_id244": "fPP:j_id244",
                     # Desde 11/2026 o TRF5 usa o autocomplete ``classeJudicial``
@@ -64,15 +56,10 @@ def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
             ),
         ],
     )
-    responses.add(
-        responses.GET,
-        DETAIL_URL,
-        body=load_sample_bytes("trf5", "cpopg/detail_normal.html"),
-        content_type=HTML_LATIN1,
-    )
+    _detalhe()
 
     scraper = jus.scraper("trf5", sleep_time=0)
-    df = scraper.cpopg("00584573120254058000")
+    df = scraper.cpopg(CNJ)
 
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
@@ -90,8 +77,8 @@ def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
     }
     assert expected <= set(df.columns)
     row = df.iloc[0]
-    assert row["id_cnj"] == "00584573120254058000"
-    assert row["processo"] == "0058457-31.2025.4.05.8000"
+    assert row["id_cnj"] == CNJ
+    assert row["processo"] == PROCESSO
     # Órgão e endereço vêm em negrito num painel de rótulo vazio.
     assert row["orgao_julgador"] == "Ambiente do Centro de Conciliação de Maceió"
     assert row["endereco_orgao"] == "Avenida Menino Marcelo, Serraria, MACEIó - AL - CEP: 57046-000"  # grafia da fonte
@@ -108,22 +95,13 @@ def test_cpopg_missing_process_keeps_detail_columns_empty() -> None:
     nenhum CNJ do lote foi lido (#442: o notebook selecionava
     ``df[["processo", "classe", "orgao_julgador"]]`` e caía em ``KeyError``).
     """
-    responses.add(
-        responses.GET,
-        LIST_URL,
-        body=load_sample_bytes("trf5", "cpopg/form_initial.html"),
-        content_type=HTML_LATIN1,
-    )
-    responses.add(
-        responses.POST,
-        LIST_URL,
-        body=load_sample("trf5", "cpopg/search_no_results.html"),
-    )
+    _formulario()
+    _busca("search_no_results.html")
 
     scraper = jus.scraper("trf5", sleep_time=0)
-    df = scraper.cpopg("00000000020994050000")
+    df = scraper.cpopg(CNJ_AUSENTE)
     assert len(df) == 1
-    assert df.iloc[0]["id_cnj"] == "00000000020994050000"
+    assert df.iloc[0]["id_cnj"] == CNJ_AUSENTE
     assert list(df.columns) == [*COLUNAS_DETALHE, "id_cnj", "motivo_falha"]
     assert all(v is None for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())
     assert df.iloc[0]["motivo_falha"] is None
@@ -136,7 +114,7 @@ def test_cpopg_lote_sem_nenhuma_resposta_mantem_colunas_do_detalhe() -> None:
 
     scraper = jus.scraper("trf5", sleep_time=0)
     with pytest.warns(UserWarning, match="http_404"):
-        df = scraper.cpopg(["00000000020994050000", "00584573120254058000"])
+        df = scraper.cpopg([CNJ_AUSENTE, CNJ])
     assert list(df.columns) == [*COLUNAS_DETALHE, "id_cnj", "motivo_falha"]
     assert list(df["motivo_falha"]) == ["http_404", "http_404"]
     assert all(v is None for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())
@@ -145,7 +123,7 @@ def test_cpopg_lote_sem_nenhuma_resposta_mantem_colunas_do_detalhe() -> None:
 def test_cpopg_parse_sem_html_mantem_colunas_do_detalhe() -> None:
     """``cpopg_parse`` só com ``None`` sai com as colunas do detalhe vazias."""
     scraper = jus.scraper("trf5", sleep_time=0)
-    df = scraper.cpopg_parse([None], ["00000000020994050000"])
+    df = scraper.cpopg_parse([None], [CNJ_AUSENTE])
     assert len(df) == 1
     assert list(df.columns) == [*COLUNAS_DETALHE, "id_cnj"]
     assert all(v is None for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())
@@ -162,7 +140,7 @@ def test_cpopg_rejects_unknown_kwargs(metodo: str) -> None:
     """Kwarg desconhecido vira ``TypeError`` que cita o método público chamado."""
     scraper = jus.scraper("trf5", sleep_time=0)
     assert_unknown_kwarg_raises(
-        getattr(scraper, metodo), "magistrado", "00584573120254058000", rotulo=f"TRF5Scraper.{metodo}"
+        getattr(scraper, metodo), "magistrado", CNJ, rotulo=f"TRF5Scraper.{metodo}"
     )
 
 
@@ -171,20 +149,20 @@ def test_cpopg_download_recusa_os_parametros_das_pecas() -> None:
     """``cpopg_download`` não baixa peças: pedir peças vira ``TypeError``, sem requisição."""
     scraper = jus.scraper("trf5", sleep_time=0)
     assert_unknown_kwarg_raises(
-        scraper.cpopg_download, ["download_pecas", "diretorio"], "00584573120254058000",
+        scraper.cpopg_download, ["download_pecas", "diretorio"], CNJ,
         rotulo="TRF5Scraper.cpopg_download",
     )
     with pytest.raises(TypeError, match=r"\(para baixar as peças, use cpopg\(\.\.\., download_pecas=True\)\)$"):
-        scraper.cpopg_download("00584573120254058000", download_pecas=True)
+        scraper.cpopg_download(CNJ, download_pecas=True)
 
 
 def test_cpopg_download_aceita_os_valores_padrao_das_pecas(mocker) -> None:
     """``download_pecas=False`` e ``diretorio=None`` não pedem nada e seguem aceitos."""
     scraper = jus.scraper("trf5", sleep_time=0)
     consultar = mocker.patch.object(scraper, "_consultar", return_value=_Consulta("<html/>", None, [], []))
-    htmls = scraper.cpopg_download("00584573120254058000", download_pecas=False, diretorio=None)
+    htmls = scraper.cpopg_download(CNJ, download_pecas=False, diretorio=None)
     assert htmls == ["<html/>"]
-    consultar.assert_called_once_with("00584573120254058000", None)
+    consultar.assert_called_once_with(CNJ, None)
 
 
 def test_cpopg_avisa_diretorio_sem_download_pecas(mocker, tmp_path) -> None:
@@ -194,10 +172,10 @@ def test_cpopg_avisa_diretorio_sem_download_pecas(mocker, tmp_path) -> None:
     diretorio = tmp_path / "pecas"
     mkdtemp = mocker.spy(tempfile, "mkdtemp")
     with pytest.warns(UserWarning, match=r"^TRF5Scraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
-        df = scraper.cpopg("00584573120254058000", diretorio=str(diretorio))
+        df = scraper.cpopg(CNJ, diretorio=str(diretorio))
     assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
     assert avisos[0].filename == __file__
-    consultar.assert_called_once_with("00584573120254058000", None)
+    consultar.assert_called_once_with(CNJ, None)
     assert "pecas" not in df.columns
     assert not diretorio.exists()
     # Sem peças, o diretório temporário padrão não é criado.
@@ -207,66 +185,25 @@ def test_cpopg_avisa_diretorio_sem_download_pecas(mocker, tmp_path) -> None:
 @responses.activate
 def test_cpopg_batch_continues_after_download_error() -> None:
     """Erro de rede num CNJ não derruba o batch — vira linha só com ``id_cnj``."""
-    responses.add(
-        responses.GET,
-        LIST_URL,
-        body=load_sample_bytes("trf5", "cpopg/form_initial.html"),
-        content_type=HTML_LATIN1,
-    )
+    _formulario()
     responses.add(responses.POST, LIST_URL, body=ConnectionError("kaboom"))
-    responses.add(
-        responses.POST,
-        LIST_URL,
-        body=load_sample("trf5", "cpopg/search_one_result.html"),
-    )
-    responses.add(
-        responses.GET,
-        DETAIL_URL,
-        body=load_sample_bytes("trf5", "cpopg/detail_normal.html"),
-        content_type=HTML_LATIN1,
-    )
+    _busca()
+    _detalhe()
 
     scraper = jus.scraper("trf5", sleep_time=0)
     # ConnectionError nativo, e não o do requests: fora do vocabulário de motivos.
     with pytest.warns(UserWarning, match="resposta_inesperada"):
-        df = scraper.cpopg(["00000000020994050000", "00584573120254058000"])
+        df = scraper.cpopg([CNJ_AUSENTE, CNJ])
     assert list(df["motivo_falha"]) == ["resposta_inesperada", None]
-    assert list(df["id_cnj"]) == ["00000000020994050000", "00584573120254058000"]
+    assert list(df["id_cnj"]) == [CNJ_AUSENTE, CNJ]
     assert pd.isna(df.iloc[0].get("processo")) or df.iloc[0].get("processo") is None
-    assert df.iloc[1]["processo"] == "0058457-31.2025.4.05.8000"
+    assert df.iloc[1]["processo"] == PROCESSO
 
 
 @responses.activate
 def test_cpopg_batch_continues_after_parse_error(monkeypatch) -> None:
     """Erro no parser de um item vira linha só com ``id_cnj`` e o batch segue."""
-    responses.add(
-        responses.GET,
-        LIST_URL,
-        body=load_sample_bytes("trf5", "cpopg/form_initial.html"),
-        content_type=HTML_LATIN1,
-    )
-    responses.add(
-        responses.POST,
-        LIST_URL,
-        body=load_sample("trf5", "cpopg/search_one_result.html"),
-    )
-    responses.add(
-        responses.GET,
-        DETAIL_URL,
-        body=load_sample_bytes("trf5", "cpopg/detail_normal.html"),
-        content_type=HTML_LATIN1,
-    )
-    responses.add(
-        responses.POST,
-        LIST_URL,
-        body=load_sample("trf5", "cpopg/search_one_result.html"),
-    )
-    responses.add(
-        responses.GET,
-        DETAIL_URL,
-        body=load_sample_bytes("trf5", "cpopg/detail_normal.html"),
-        content_type=HTML_LATIN1,
-    )
+    _registrar_ate_o_detalhe()
 
     # ``parse_detail`` é resolvido no namespace de ``_trf.base`` (onde
     # ``cpopg_parse`` o chama).
@@ -285,43 +222,18 @@ def test_cpopg_batch_continues_after_parse_error(monkeypatch) -> None:
 
     scraper = jus.scraper("trf5", sleep_time=0)
     with pytest.warns(UserWarning, match="resposta_inesperada"):
-        df = scraper.cpopg(["00584573120254058000", "00584573120254058001"])
+        df = scraper.cpopg([CNJ, "00584573120254058001"])
     assert list(df["motivo_falha"]) == ["resposta_inesperada", None]
-    assert list(df["id_cnj"]) == ["00584573120254058000", "00584573120254058001"]
+    assert list(df["id_cnj"]) == [CNJ, "00584573120254058001"]
     assert pd.isna(df.iloc[0].get("processo")) or df.iloc[0].get("processo") is None
-    assert df.iloc[1]["processo"] == "0058457-31.2025.4.05.8000"
+    assert df.iloc[1]["processo"] == PROCESSO
 
 
-# Conferência de cada resposta (CONTRIBUTING > Conferência de cada resposta).
+# Conferência de cada resposta.
 # Os samples de erro são o que o TRF5 devolveu com HTTP 200 em 28/11/2026
 # (``tests/fixtures/capture/trf5.py``): o redirecionamento Ajax para o login
 # numa sessão sem o cookie do formulário e o "Acesso negado!" do detalhe com
 # um token ``ca`` que não é de nenhuma busca.
-
-# O processo do detalhe paginado (24 movimentações, 2 páginas de 15).
-CNJ_PAGINADO = "08102157820254058300"
-
-
-def _registrar_ate_o_detalhe(detalhe: str, tribunal: str = "trf5") -> None:
-    """Formulário e busca com um resultado do TRF5, e o sample ``detalhe`` de ``tribunal`` como detalhe."""
-    responses.add(
-        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
-    )
-    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_one_result.html"))
-    responses.add(
-        responses.GET, DETAIL_URL, body=load_sample_bytes(tribunal, f"cpopg/{detalhe}"), content_type=HTML_LATIN1
-    )
-
-
-def _pedidos() -> list[str]:
-    """A etapa de cada pedido enviado, na ordem: ``formulario``, ``busca``, ``detalhe`` ou ``pagina``."""
-    etapas = {
-        ("GET", LIST_URL): "formulario",
-        ("POST", LIST_URL): "busca",
-        ("GET", DETAIL_URL): "detalhe",
-        ("POST", DETAIL_URL): "pagina",
-    }
-    return [etapas[(str(c.request.method), url_enviada(c.request).split("?")[0])] for c in responses.calls]
 
 
 def _motivo_do_cpopg(cnj: str) -> str | None:
@@ -340,11 +252,8 @@ def test_cpopg_busca_com_sessao_expirada_nao_vira_processo_ausente() -> None:
     consulta pública, com ``motivo_falha`` ``None``. A sessão é renovada uma
     vez só por CNJ: um formulário novo e uma segunda busca, sem terceira.
     """
-    responses.add(
-        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
-    )
-    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_sessao_expirada.html"))
-    assert _motivo_do_cpopg("00584573120254058000") == "resposta_inesperada"
+    _buscas("sessao_expirada")
+    assert _motivo_do_cpopg(CNJ) == "resposta_inesperada"
     assert _pedidos() == ["formulario", "busca", "formulario", "busca"]
 
 
@@ -356,19 +265,12 @@ def test_cpopg_renova_a_sessao_expirada_na_busca_e_o_lote_segue() -> None:
     reabria: expirada a sessão no meio do lote, todos os CNJs seguintes saíam
     ``resposta_inesperada``.
     """
-    responses.add(
-        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
-    )
-    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_sessao_expirada.html"))
-    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_one_result.html"))
-    responses.add(
-        responses.GET, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/detail_normal.html"), content_type=HTML_LATIN1
-    )
+    _buscas("sessao_expirada", "one_result")
 
-    df = jus.scraper("trf5", sleep_time=0).cpopg(["00584573120254058000", "00584573120254058000"])
+    df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, CNJ])
 
     assert list(df["motivo_falha"]) == [None, None]
-    assert list(df["processo"]) == ["0058457-31.2025.4.05.8000"] * 2
+    assert list(df["processo"]) == [PROCESSO] * 2
     assert _pedidos() == ["formulario", "busca", "formulario", "busca", "detalhe", "busca", "detalhe"]
 
 
@@ -379,20 +281,14 @@ def test_cpopg_detalhe_acesso_negado_nao_vira_linha_vazia() -> None:
     Antes, a página virava uma linha com o detalhe todo ``None`` e sem motivo.
     """
     _registrar_ate_o_detalhe("detail_acesso_negado.html")
-    assert _motivo_do_cpopg("00584573120254058000") == "resposta_inesperada"
+    assert _motivo_do_cpopg(CNJ) == "resposta_inesperada"
 
 
 @responses.activate
 def test_cpopg_paginado_junta_a_pagina_2_das_movimentacoes() -> None:
     """As 24 movimentações do detalhe paginado: 15 do detalhe e 9 da página 2 do paginador."""
     _registrar_ate_o_detalhe("detail_paginated.html")
-    responses.add(
-        responses.POST,
-        DETAIL_URL,
-        body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"),
-        content_type="text/xml;charset=UTF-8",
-        match=[corpo_form_parcial_matcher({"j_id146:j_id561:j_id562": "2"})],
-    )
+    _pagina_2(match=[corpo_form_parcial_matcher({"j_id146:j_id561:j_id562": "2"})])
 
     df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO)
 
@@ -420,12 +316,7 @@ def test_cpopg_renova_a_sessao_expirada_na_pagina_2() -> None:
     """A página 2 que volta como o redirecionamento para o login renova a sessão e refaz o CNJ desde a busca."""
     _registrar_ate_o_detalhe("detail_paginated.html")
     responses.add(responses.POST, DETAIL_URL, body=load_sample("trf5", "cpopg/movs_page_sessao_expirada.html"))
-    responses.add(
-        responses.POST,
-        DETAIL_URL,
-        body=load_sample_bytes("trf5", "cpopg/movs_page_2.html"),
-        content_type="text/xml;charset=UTF-8",
-    )
+    _pagina_2()
 
     df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO)
 
@@ -434,19 +325,7 @@ def test_cpopg_renova_a_sessao_expirada_na_pagina_2() -> None:
     assert _pedidos() == ["formulario", "busca", "detalhe", "pagina"] * 2
 
 
-def _buscas(*samples: str) -> None:
-    """O formulário (em toda sessão), o detalhe e as buscas, na ordem, cada uma com ``search_<sample>.html``."""
-    responses.add(
-        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
-    )
-    responses.add(
-        responses.GET, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/detail_normal.html"), content_type=HTML_LATIN1
-    )
-    for sample in samples:
-        responses.add(responses.POST, LIST_URL, body=load_sample("trf5", f"cpopg/search_{sample}.html"))
-
-
-CNJS = ["00584573120254058000"] * 4
+CNJS = [CNJ] * 4
 
 
 @responses.activate
@@ -503,17 +382,8 @@ def test_max_renovacoes_falhas_seguidas_invalido(valor: object, erro: type[Excep
     assert type(exc_info.value) is erro
 
 
-CNJ_AUSENTE = "00000000020994050000"
-
-
 def _interromper(_request):
     raise KeyboardInterrupt
-
-
-def _formulario() -> None:
-    responses.add(
-        responses.GET, LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"), content_type=HTML_LATIN1
-    )
 
 
 @responses.activate
@@ -522,7 +392,7 @@ def test_cpopg_com_retomada_interrompido_retoma_sem_pedir_de_novo(tmp_path) -> N
     cnjs = [CNJ_AUSENTE, CNJS[0]]
     trf5 = jus.scraper("trf5", sleep_time=0)
     _formulario()
-    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_no_results.html"))
+    _busca("search_no_results.html")
     responses.add_callback(responses.POST, LIST_URL, callback=_interromper)
     pasta = tmp_path / "retomada"
     with pytest.raises(KeyboardInterrupt):
@@ -530,17 +400,15 @@ def test_cpopg_com_retomada_interrompido_retoma_sem_pedir_de_novo(tmp_path) -> N
     assert trf5.cpopg_parse(str(pasta))["id_cnj"].tolist() == [CNJ_AUSENTE]
 
     responses.reset()
-    _registrar_ate_o_detalhe("detail_normal.html")
+    _registrar_ate_o_detalhe()
     resultado = trf5.cpopg(cnjs, retomada=pasta)
     assert _pedidos().count("busca") == 1
 
     responses.reset()
     _formulario()
-    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_no_results.html"))
-    responses.add(responses.POST, LIST_URL, body=load_sample("trf5", "cpopg/search_one_result.html"))
-    responses.add(
-        responses.GET, DETAIL_URL, body=load_sample_bytes("trf5", "cpopg/detail_normal.html"), content_type=HTML_LATIN1
-    )
+    _busca("search_no_results.html")
+    _busca()
+    _detalhe()
     sem_pasta = jus.scraper("trf5", sleep_time=0).cpopg(cnjs)
     pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
-    assert resultado["processo"].tolist()[1] == "0058457-31.2025.4.05.8000"
+    assert resultado["processo"].tolist()[1] == PROCESSO

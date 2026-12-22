@@ -8,11 +8,16 @@ módulo, nas fixtures ``direito_pagina_1`` e ``direito_tres_paginas``; cada
 teste com outro termo ou filtro faz a sua busca.
 """
 import re
+from functools import partial
 
 import pandas as pd
 import pytest
 
 from juscraper.courts.tjsp.client import TJSPScraper
+from tests._cjsg_integracao import conferir_filtro_de_lista, conferir_lista_de_comarcas
+
+COMARCAS = ((94, 'Brodowski'), (1, 'Adamantina'))
+"""As comarcas de :meth:`TestCJSGIntegration.test_cjsg_comarca_filtra`: (id de ``listar_comarcas()``, nome)."""
 
 NUMERO_RECURSO = '1507541-25.2025.8.26.0425'
 
@@ -116,6 +121,21 @@ class TestCJSGIntegration:
             paginas=range(1, 2),
         )
         assert isinstance(results, pd.DataFrame)
+
+    def test_cjsg_comarca_filtra(self):
+        """Brodowski (94) traz só Brodowski (#1098: ia o estado inteiro, ~38 mil acórdãos); com Adamantina (1), soma."""
+        conferir_filtro_de_lista(
+            partial(
+                self.scraper.cjsg, '', assunto=3608,
+                data_julgamento_inicio='01/01/2025', data_julgamento_fim='31/12/2025',
+            ),
+            'comarca',
+            COMARCAS,
+        )
+
+    def test_listar_comarcas(self):
+        """Os ids de :meth:`test_cjsg_comarca_filtra` saem de ``listar_comarcas()``, com o nome."""
+        conferir_lista_de_comarcas(self.scraper, COMARCAS)
 
     @pytest.mark.skip(reason="May fail if no results found - test structure validation")
     def test_cjsg_no_results_handling(self):

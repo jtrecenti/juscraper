@@ -1,7 +1,6 @@
 """Gate: teste não usa ``model_construct`` para alcançar recusa de entrada no download.
 
-Regra em ``CONTRIBUTING.md`` > **Schemas pydantic** > **A validação de
-entrada fica no schema**. O ``inp`` chega ao download já validado pelo método
+Regra: a validação de entrada fica só no schema. O ``inp`` chega ao download já validado pelo método
 público; validação de entrada fica só no schema. ``model_construct`` pula o
 schema, e o teste que monta o ``inp`` com ele e espera ``TypeError``,
 ``ValueError`` ou ``ValidationError`` confere uma recusa que o usuário nunca
@@ -22,13 +21,12 @@ também escapa.
 from __future__ import annotations
 
 import ast
-from pathlib import Path
+from pathlib import PurePosixPath
 
 import pytest
 
-from tests._ast_do_pacote import argumento_nomeado, nome_chamado, nome_de
+from tests._ast_do_pacote import argumento_nomeado, arvore_do_teste, nome_chamado, nome_de, textos_dos_testes
 
-RAIZ_TESTES = Path(__file__).parent
 _ERROS_DE_ENTRADA = frozenset({"TypeError", "ValueError", "ValidationError"})
 
 
@@ -77,13 +75,13 @@ def violacoes(arvore: ast.Module, caminho: str) -> list[str]:
 def test_nenhum_teste_alcanca_recusa_de_entrada_com_model_construct():
     achados = [
         achado
-        for caminho in sorted(RAIZ_TESTES.rglob("test_*.py"))
-        if "model_construct" in (texto := caminho.read_text(encoding="utf-8"))
-        for achado in violacoes(ast.parse(texto), str(caminho.relative_to(RAIZ_TESTES)))
+        for rel, texto in textos_dos_testes().items()
+        if PurePosixPath(rel).name.startswith("test_") and "model_construct" in texto
+        for achado in violacoes(arvore_do_teste(rel), rel)
     ]
     assert not achados, (
         "Teste monta o inp com model_construct e espera erro de entrada; confira a recusa pelo "
-        "método público ou pelo schema (CONTRIBUTING.md > Schemas pydantic):\n" + "\n".join(achados)
+        "método público ou pelo schema:\n" + "\n".join(achados)
     )
 
 

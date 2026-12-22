@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from juscraper.courts.tjrs.client import TJRSScraper
+from juscraper.utils.cnj import CNJ_FORMATADO
 
 
 @pytest.mark.integration
@@ -13,6 +14,8 @@ def test_cjsg_basic_dataframe():
     assert {"ementa", "url"}.issubset(set(df.columns))
     assert df["ementa"].notnull().all()
     assert df["url"].notnull().sum() > 0
+    # O Solr guarda o CNJ só com os dígitos; ``processo`` sai formatado (#1145).
+    assert df["processo"].str.fullmatch(CNJ_FORMATADO, na=False).all(), df["processo"].tolist()
 
 
 @pytest.mark.integration

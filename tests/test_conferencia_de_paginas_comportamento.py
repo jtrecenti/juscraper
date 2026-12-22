@@ -1,7 +1,6 @@
 """Gate de comportamento da conferência de páginas: a resposta sem contagem levanta.
 
-Regra (CONTRIBUTING > Contagem de páginas e resultados em HTML > Conferência
-de cada resposta): toda resposta é conferida como a página esperada antes de
+Regra: toda resposta é conferida como a página esperada antes de
 se ler algo dela; contagem ausente levanta; página pedida dentro do total traz
 ao menos um item e não repete outra. O gate de AST
 (``test_conferencia_de_paginas_gates.py``) pega as formas escritas mais
@@ -51,7 +50,7 @@ _PAGINA_CHEIA = "o portal mudou o tamanho da página"
 
 _SEM_DIVISAO = "não divide a contagem por um tamanho de página"
 
-# Sigla -> motivo de não ter caso ``pagina_cheia`` (CONTRIBUTING > Seleção de páginas > Limites conhecidos).
+# Sigla -> motivo de não ter caso ``pagina_cheia``.
 EXCECOES_PAGINA_CHEIA = {
     **EXCECOES,
     "stf": "laço próprio que confere cada página pelo número exato de itens (min(size, total - from)), mais forte",
@@ -110,7 +109,11 @@ def test_todo_raspador_tem_casos_ou_excecao():
 
 
 def test_todo_raspador_que_divide_a_contagem_confere_a_pagina_cheia():
-    """Regra em CONTRIBUTING > Seleção de páginas > Definição de pronto da paginação, item 10 (Página cheia)."""
+    """Página cheia: quem divide a contagem por um tamanho de página confere que a página 1 traz esse número de itens.
+
+    Com outro tamanho, a conta pede páginas vazias ou perde resultados, sem erro (o TJAM serve 10 acórdãos por
+    página e o TJMS 100, e o eSAJ dividia os dois por 20).
+    """
     com_caso = {sigla for sigla, casos in registro().items() if any(caso.pagina_cheia for caso in casos)}
     sem_caso = set(raspadores()) - com_caso - set(EXCECOES_PAGINA_CHEIA)
     assert not sem_caso, (

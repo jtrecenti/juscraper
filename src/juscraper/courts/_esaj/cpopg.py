@@ -8,7 +8,11 @@ o ``show.do`` de cada processo listado, as movimentações por
 ``carregarMovimentacoesAjax.do`` e os documentos públicos pela pasta digital,
 com a mesma regra de sessão (o documento só abre depois que a sessão carregou
 a página de movimentações que o lista). O TJMS pede captcha na busca e fica
-de fora.
+de fora. O ``carregarMovimentacoesAjax.do`` do TJSP responde HTTP 400 nos
+outros quatro, cuja página do processo já traz todas as movimentações. No TJAC e
+no TJCE, parte dos documentos públicos com ``cdFormatoDoc=2`` responde 415 ao
+``getPDF.do`` (o próprio eSAJ diz no navegador que não foi possível apresentar o
+documento); cada um sai como falha do documento (``http_415``), sem derrubar o processo.
 
 O download está em :mod:`.cpopg_download`, a leitura em :mod:`.cpopg_parse`, e
 o laço do lote, com as linhas de falha, em :mod:`.falhas_processo`.
@@ -26,9 +30,10 @@ import pandas as pd
 
 from ...core.download import gravar_arquivo, pdf_ja_baixado
 from ...utils.pagination.retomada import (
-    MANIFESTO,
+    OpcoesDaPasta,
     Retomada,
     baixar_com_retomada,
+    e_pasta_de_retomada,
     tabela_da_retomada,
     tabelas_da_retomada,
 )
@@ -36,7 +41,7 @@ from .base import EsajSearchScraper
 from .cpopg_download import caminho_do_documento, cpopg_download_html
 from .cpopg_parse import cpopg_parse_manager, ordenar_basicos, tabelas_do_processo, tabelas_vazias
 from .download import pasta_da_chamada
-from .falhas_processo import TabelaDoProcesso, avisar_falhas_da_pasta, avisar_falhas_de_processo
+from .falhas_processo import NaRetomada, avisar_falhas_da_pasta, avisar_falhas_de_processo
 from .schemas import ConsultaPorCnjEsaj, InputCPOPGDownloadEsaj, InputCPOPGEsaj
 
 
@@ -126,78 +131,82 @@ class EsajCpopgScraper(EsajSearchScraper):
     ) -> dict[str, pd.DataFrame]:
         """Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.
 
+        Baixa numa pasta nova de :attr:`download_path`
+        (``cpopg_composto/<data>_<sufixo>``) e, ao terminar, apaga só ela: o
+        que um ``cpopg_download`` anterior ou o usuário deixou ali não é lido
+        nem apagado.
+
         Args:
             id_cnj: Número CNJ ou coleção deles (lista, tupla, a coluna de um
-                DataFrame). O número inválido não derruba o lote: vira a linha
-                ``entrada_invalida`` de ``basicos``.
-            baixar_movimentacoes: Com ``False``, não baixa as
-                movimentações, e a tabela delas sai vazia (a página no formato
-                antigo já traz a lista e sai completa). Cada processo custa uma
-                requisição a mais por cinco movimentações, mais uma; desligar
-                poupa essas requisições. Default ``True``.
-            download_pecas: Com ``True``, baixa também o PDF de cada
-                documento público das movimentações, sem login: dois pedidos
-                por documento, feitos na sessão que acabou de listar as
-                movimentações, porque o eSAJ só libera documento já listado.
-                Documento com senha do processo fica de fora. Só com
-                ``baixar_movimentacoes=True``. Default ``False``.
-            diretorio: Onde ficam os PDFs de ``download_pecas``,
-                que o exige: ``cpopg`` apaga ao terminar a pasta em que baixou.
-                Os PDFs vão para
-                ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``.
-                Default ``None``.
-            retomada: Pasta da coleta retomável. Cada processo vai para ela, com as quatro tabelas,
-                assim que consultado, e repetir a chamada com os mesmos
-                argumentos e a mesma pasta consulta só os que faltam ou que
-                falharam por motivo passageiro (``nao_encontrado`` e
-                ``entrada_invalida`` ficam). Ver ``docs/api-conventions.qmd`` >
-                "Resumable collection". Default ``None``.
+                DataFrame). O número inválido vira a linha
+                ``entrada_invalida`` de ``basicos``, sem derrubar o lote.
+            baixar_movimentacoes: Com ``False``, a tabela das movimentações
+                sai vazia (menos na página no formato antigo, que já traz a
+                lista), e cada processo deixa de custar um pedido a mais por
+                cinco movimentações, mais um.
+            download_pecas: Com ``True``, baixa também o PDF de cada documento
+                público das movimentações, sem login, com dois pedidos por
+                documento; o documento com senha fica de fora. Exige
+                ``baixar_movimentacoes=True`` e ``diretorio``.
+            diretorio: Onde ficam os PDFs de ``download_pecas``, em
+                ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``. Só
+                com ``download_pecas=True``.
+            retomada: Pasta da coleta retomável: repetida com os mesmos
+                argumentos e a mesma pasta, a chamada consulta só os processos
+                que faltam ou que falharam por motivo passageiro
+                (``nao_encontrado`` e ``entrada_invalida`` ficam). Ver
+                "Resumable collection" em ``docs/api-conventions.qmd``.
 
         Raises:
-            pydantic.ValidationError: Quando ``download_pecas`` e ``diretorio``
-                não combinam com os demais argumentos
-                (:class:`~juscraper.courts._esaj.schemas.InputCPOPGEsaj`),
-                antes de qualquer pedido.
+            pydantic.ValidationError: Quando ``download_pecas`` não combina com
+                ``baixar_movimentacoes`` ou ``diretorio``, antes de qualquer
+                pedido.
             TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
                 tabela inteira, um dicionário ou ``bytes``.
-            ValueError: Quando há arquivos baixados, nenhum pode ser lido e
-                nenhum outro processo do lote falhou no download (nesse caso a
-                pasta da chamada não é apagada, e o erro traz o caminho dela).
+            ValueError: Quando nenhum arquivo baixado pode ser lido e nenhum
+                processo falhou no download; a pasta da chamada fica, e o erro
+                traz o caminho dela.
             PastaRecusadaError: Quando ``retomada`` guarda outra busca, está
-                corrompida, tem arquivos alheios ou é usada por outra execução,
-                antes de qualquer pedido. Subclasse de ``ValueError``.
+                corrompida, tem arquivos alheios ou é usada por outra
+                execução, antes de qualquer pedido. Subclasse de ``ValueError``.
             ColetaParcialError: Com ``retomada``, quando a coleta para com
-                processo gravado; ``.resultado`` traz a tabela ``basicos`` da
-                pasta (as quatro saem de :meth:`cpopg_parse` com a pasta).
+                processo gravado; ``.resultado`` traz ``basicos`` da pasta.
 
         Returns:
-            Tabelas ``basicos``, ``partes``, ``movimentacoes`` e
-                ``peticoes_diversas``. ``basicos`` traz a ``situacao`` do
-                cabeçalho ("Extinto", "Suspenso" etc.) e ``movimentacoes`` traz
-                a lista completa, que o download busca página a página. Em
-                ``movimentacoes``, ``cd_documento`` e ``documento_publico``
-                dizem se a linha tem documento e se ele abre sem senha;
-                ``caminho_documento`` traz o PDF baixado, ou ``None`` sem
-                ``download_pecas``, para documento com senha e para o que falhou
-                (as falhas saem num ``UserWarning``).
-
-                Todo CNJ pedido, e só ele, aparece em ``basicos``. O ``cpopg``
-                baixa numa pasta nova, ``<download_path>/cpopg_composto/<data>_<sufixo>``,
-                e ao terminar apaga só ela: o que um ``cpopg_download``
-                anterior ou o usuário deixou em :attr:`download_path` não é
-                lido nem apagado. A coluna ``motivo_falha``
-                e ``None`` no processo lido; o CNJ que não foi baixado ganha uma
-                linha só com ``id_processo`` e o motivo (``nao_encontrado`` quando
-                a consulta diz não ter o número, ``entrada_invalida``,
-                ``http_<status>``, ``conexao``, ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
-                ``resposta_inesperada``), e o arquivo baixado que não pode ser
-                lido sai ``resposta_inesperada``. As falhas de download e as de
-                leitura saem juntas num único ``UserWarning``; o processo cuja
-                página pede a senha (segredo de justiça) fica fora das tabelas
-                e sai num ``UserWarning`` à parte, só na chamada que fez a
-                consulta. Com ``retomada``, as tabelas são as da pasta, com as linhas na
-                ordem de ``id_cnj``, e os PDFs de ``download_pecas`` vão direto
-                para ``diretorio``.
+            Tabelas ``basicos``, ``partes``, ``movimentacoes``,
+                ``peticoes_diversas``, ``audiencias``, ``historico_classes``,
+                ``incidentes`` e ``delegacia``, ligadas a ``basicos`` por
+                ``file_path``; o bloco que a página não tem sai como tabela
+                vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
+                ``basicos``, com o número em ``id_processo`` (``None`` na
+                célula vazia) e ``motivo_falha`` ``None`` quando lido; o que
+                falhou tem só ``id_processo`` e o motivo (``nao_encontrado``,
+                ``entrada_invalida``, ``http_<status>``, ``conexao``,
+                ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
+                ``resposta_inesperada``, este também para o arquivo que não
+                pode ser lido), e as falhas saem num único ``UserWarning``. O
+                processo em segredo de justiça (a página pede a senha) fica
+                fora das tabelas, num ``UserWarning`` à parte, só na chamada que fez a
+                consulta. Em ``basicos``,
+                ``situacao`` é a do cabeçalho ("Extinto", "Suspenso" etc.), e
+                ``tipo_distribuicao``, o texto depois de " - " em
+                ``data_distribuicao`` ("Livre", "Prevenção", "Dependência
+                (<CNJ>)" etc.). ``partes`` traz também as partes que a página
+                só mostra depois de "Mais", e ``reu_preso`` diz se a parte tem
+                a marca "Réu Preso", que indica que o réu esteve preso em
+                algum momento do processo, e não que está preso hoje.
+                ``incidentes`` traz a classe, o CNJ (``id_incidente``, ``None``
+                no incidente numerado, como "Progressão de Regime - 00001") e
+                ``cd_incidente``; ``delegacia``, os documentos da polícia
+                (comunicação de prisão em flagrante, inquérito, boletim de
+                ocorrência). ``movimentacoes`` traz a lista completa;
+                ``cd_documento`` e ``documento_publico`` dizem se a linha tem
+                documento e se ele abre sem senha, e ``caminho_documento``, o
+                PDF baixado (``None`` sem ``download_pecas``, com senha ou com
+                falha, que sai num ``UserWarning``). A coluna ``data`` das
+                tabelas e ``data_distribuicao`` saem vazias quando o eSAJ
+                grava a data que falta como 30/12/1899. Com ``retomada``, as
+                tabelas são as da pasta, na ordem de ``id_cnj``.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -229,9 +238,7 @@ class EsajCpopgScraper(EsajSearchScraper):
         with pasta_da_chamada(self.download_path, "cpopg_composto") as pasta:
             # Sem o aviso do download: o parse lê as falhas que ele gravou na
             # pasta e avisa uma vez só, junto com as de leitura.
-            self._baixar_cpopg(
-                ids, str(pasta), baixar_movimentacoes=inp.baixar_movimentacoes, download_pecas=inp.download_pecas,
-            )
+            self._baixar_cpopg(inp, str(pasta))
             result = cpopg_parse_manager(str(pasta), metodo=self._rotulo("cpopg"), pedidos=ids)
             if inp.diretorio is not None:
                 result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), inp.diretorio)
@@ -251,41 +258,29 @@ class EsajCpopgScraper(EsajSearchScraper):
 
         Args:
             id_cnj: Número CNJ ou coleção deles, como no :meth:`cpopg`.
-            diretorio: Sobrescreve :attr:`download_path` para esta chamada.
-                Default ``None``.
-            baixar_movimentacoes: Com ``False``, não baixa as movimentações.
-                Ver :meth:`cpopg`. Um download com ``True`` no mesmo diretório
-                baixa de novo o processo salvo sem elas.
-                Default ``True``.
+            diretorio: Pasta desta chamada, no lugar de :attr:`download_path`.
+            baixar_movimentacoes: Como no :meth:`cpopg`. Com ``True``, baixa de
+                novo o processo que a pasta guarda sem as movimentações.
             download_pecas: Com ``True``, grava também o PDF de cada documento
                 público das movimentações em
-                ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``. Ver
-                :meth:`cpopg`. Um download com ``True`` no mesmo diretório
-                baixa de novo o processo salvo com documento público sem PDF,
-                e pede só os PDFs que faltam. Default ``False``.
-            retomada: Pasta da coleta retomável. Cada processo vai para ela
-                com as tabelas do :meth:`cpopg`, e não em HTML, assim que
-                consultado (os PDFs de ``download_pecas`` vão para
-                ``diretorio``), e repetir a chamada com os mesmos
-                argumentos e a mesma pasta consulta só os que faltam ou que
-                falharam por motivo passageiro (``nao_encontrado`` e
-                ``entrada_invalida`` ficam). Ver ``docs/api-conventions.qmd`` >
-                "Resumable collection". Default ``None``.
+                ``<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf``, como
+                no :meth:`cpopg`, e baixa de novo o processo que a pasta guarda
+                com documento público sem PDF, pedindo só os PDFs que faltam.
+            retomada: Como no :meth:`cpopg`; cada processo vai para a pasta
+                com as tabelas, e não em HTML, e os PDFs de ``download_pecas``,
+                para ``diretorio``.
 
         Returns:
-            ``{CNJ formatado: motivo_falha}`` dos processos que ficaram sem arquivo;
-                vazio quando todos foram baixados. Os motivos são os de
-                :meth:`cpopg`, e as falhas também saem num ``UserWarning`` (o
-                processo que pede a senha, num aviso à parte). Elas ficam
-                gravadas na pasta do download, e :meth:`cpopg_parse` as
-                devolve em ``basicos``, como o :meth:`cpopg`. Com ``retomada``,
-                a pasta dela, que :meth:`cpopg_parse` lê.
+            ``{CNJ formatado: motivo_falha}`` dos processos que ficaram sem
+                arquivo, com os motivos de :meth:`cpopg`; vazio quando todos
+                foram baixados. As falhas também saem num ``UserWarning`` (o
+                processo que pede a senha, num aviso à parte) e ficam gravadas
+                na pasta, e :meth:`cpopg_parse` as devolve em ``basicos``. Com
+                ``retomada``, a pasta dela, que :meth:`cpopg_parse` lê.
 
         Raises:
             pydantic.ValidationError: Com ``download_pecas=True`` e
-                ``baixar_movimentacoes=False``
-                (:class:`~juscraper.courts._esaj.schemas.InputCPOPGDownloadEsaj`),
-                antes de qualquer pedido.
+                ``baixar_movimentacoes=False``, antes de qualquer pedido.
             TypeError: Quando ``id_cnj`` não é texto nem coleção, ou é a
                 tabela inteira, um dicionário ou ``bytes``.
         """
@@ -308,42 +303,23 @@ class EsajCpopgScraper(EsajSearchScraper):
                 basicos, "id_processo", self._rotulo("cpopg_download"), "Eles saem na tabela basicos de cpopg_parse",
             )
             return pasta
-        falhas = self._baixar_cpopg(
-            inp.id_cnj, str(diretorio or self.download_path),
-            baixar_movimentacoes=inp.baixar_movimentacoes, download_pecas=inp.download_pecas,
-        )
+        falhas = self._baixar_cpopg(inp, str(diretorio or self.download_path))
         avisar_falhas_de_processo(
             falhas, [], self._rotulo("cpopg_download"),
             "Esses processos ficam sem arquivo; cpopg_parse os devolve na tabela basicos",
         )
         return falhas
 
-    def _baixar_cpopg(  # noqa: PLR0913 - o lote, a pasta, as opções do download e a pasta da retomada
+    def _baixar_cpopg(
         self,
-        ids: list,
+        inp: InputCPOPGDownloadEsaj,
         pasta: str,
         *,
-        baixar_movimentacoes: bool,
-        download_pecas: bool,
-        retomada: Retomada | None = None,
-        tabela_do_processo: TabelaDoProcesso | None = None,
+        na_retomada: NaRetomada | None = None,
         pasta_pecas: str | Path | None = None,
     ) -> dict[str, str]:
         """Download do cpopg sem o aviso, que fica com quem chama: ``cpopg_download`` ou o parse do ``cpopg``."""
-        return cpopg_download_html(
-            id_cnj_list=ids,
-            session=self.session,
-            u_base=self.BASE_URL,
-            download_path=pasta,
-            sleep_time=self.sleep_time,
-            tribunal=self.TRIBUNAL_NAME,
-            baixar_movimentacoes=baixar_movimentacoes,
-            download_pecas=download_pecas,
-            retomada=retomada,
-            tabela_do_processo=tabela_do_processo,
-            pasta_pecas=pasta_pecas,
-            intervalo=self.intervalo_entre_pedidos,
-        )
+        return cpopg_download_html(self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas)
 
     def _na_retomada(
         self,
@@ -365,14 +341,15 @@ class EsajCpopgScraper(EsajSearchScraper):
         """
         with pasta_da_chamada(base, f"{metodo}_composto") as raiz:
             pasta = str(baixar_com_retomada(
-                inp, tribunal=self.TRIBUNAL_NAME, metodo=metodo, unidade="item", identidade=identidade,
+                inp, tribunal=self.TRIBUNAL_NAME, metodo=metodo,
+                opcoes=OpcoesDaPasta(unidade="item", identidade=identidade),
                 baixar=lambda retomada: baixar(str(raiz), retomada),
             ))
         shutil.rmtree(raiz)
         return pasta
 
     def _cpopg_na_retomada(self, inp: InputCPOPGDownloadEsaj, base: str, diretorio: str | Path | None) -> str:
-        """O lote do cpopg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): as quatro tabelas de cada processo.
+        """O lote do cpopg com a pasta de ``inp.retomada`` (:meth:`_na_retomada`): as tabelas de cada processo.
 
         Com ``download_pecas``, os PDFs vão direto para ``diretorio`` (ou
         ``base``), onde o já baixado não é pedido de novo, e o processo cuja
@@ -392,11 +369,8 @@ class EsajCpopgScraper(EsajSearchScraper):
                     tabelas["movimentacoes"] = _apontar_documentos(tabelas["movimentacoes"], raiz, destino)
                 return tabelas
 
-            return self._baixar_cpopg(
-                inp.id_cnj, raiz, baixar_movimentacoes=inp.baixar_movimentacoes,
-                download_pecas=inp.download_pecas, retomada=retomada, tabela_do_processo=tabela_do_processo,
-                pasta_pecas=destino,
-            )
+            na_retomada = None if retomada is None else NaRetomada(retomada, tabela_do_processo)
+            return self._baixar_cpopg(inp, raiz, na_retomada=na_retomada, pasta_pecas=destino)
 
         return self._na_retomada(inp, base, "cpopg", baixar, {"diretorio": na_busca})
 
@@ -415,15 +389,17 @@ class EsajCpopgScraper(EsajSearchScraper):
 
         Returns:
             Um DataFrame por tabela, nas chaves ``basicos``, ``partes``,
-                ``movimentacoes`` e ``peticoes_diversas``.
+                ``movimentacoes``, ``peticoes_diversas``, ``audiencias``,
+                ``historico_classes``, ``incidentes`` e ``delegacia``, como em
+                :meth:`cpopg`.
 
         Raises:
             ValueError: Quando ``path`` é um diretório sem falha de download
                 registrada e nenhum arquivo dele pode ser lido, ou quando
                 ``path`` é um arquivo com extensão diferente de ``.html``. Ver
-                :func:`~.cpopg_parse.cpopg_parse_manager`.
+                ``cpopg_parse_manager``.
         """
-        if (Path(path) / MANIFESTO).is_file():
+        if e_pasta_de_retomada(path):
             vazias = {
                 nome: functools.partial(pd.DataFrame, columns=vazia.columns) for nome, vazia in tabelas_vazias().items()
             }

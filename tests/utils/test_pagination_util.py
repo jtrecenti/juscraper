@@ -6,13 +6,14 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from typing import assert_type
 
 import pandas as pd
 import pytest
-from bs4 import BeautifulSoup
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
+from juscraper.core.html import css_first, css_select, parse_html
 from juscraper.schemas import PaginasMixin
 from juscraper.utils.pagination import (
     AvisoVazio,
@@ -27,15 +28,28 @@ from juscraper.utils.pagination import (
     menor_pagina,
     pagina_pedida,
     paginas_no_intervalo,
+    paginas_restantes,
     paginas_unicas,
     parse_page_number,
     recusar_alem_do_teto,
     resolve_total_pages,
     selecao_de_paginas,
 )
+from juscraper.utils.pagination.laco import OpcoesDoLaco
 from tests._helpers import com_nota, relogio_do_intervalo
 
 P = selecao_de_paginas
+
+
+@pytest.mark.parametrize(("validas", "inicial", "esperadas"), [
+    ([3, 1, 2], 1, [3, 2]),
+    ([4, 2], 1, [4, 2]),
+    ([4, 2], 2, [4]),
+    ([1], 1, []),
+    ([], 1, []),
+])
+def test_download_em_arquivos_preserva_ordem_sem_repetir_a_inicial(validas, inicial, esperadas):
+    assert list(paginas_restantes(validas, inicial, descricao=None)) == esperadas
 
 
 def test_selector_and_regex_match():
@@ -80,13 +94,12 @@ def test_sem_seletores_html_bruto_so_com_fallback_html():
 
 def test_tag_restringe_a_cascata_ao_trecho():
     """Com uma ``Tag``, seletores, regex e marcadores de zero só veem o trecho."""
-    soup = BeautifulSoup(
+    doc = parse_html(
         "<div id='a'><span class='n'>45 resultados</span></div>"
         "<div id='b'>Nenhum documento encontrado; 99 resultados</div>",
-        "html.parser",
     )
     regex = (re.compile(r"(\d+)\s*resultados?"),)
-    trecho = soup.find(id="a")
+    trecho = css_first(doc, "#a")
     assert trecho is not None
 
     assert extract_count_with_cascade(trecho, css_selectors=("span.n",), regex_patterns=regex) == 45
@@ -96,8 +109,8 @@ def test_tag_restringe_a_cascata_ao_trecho():
     aviso = AvisoVazio(("div",), ("nenhum documento",))
     ausente = ("td.ausente",)
     assert extract_count_with_cascade(trecho, css_selectors=ausente, regex_patterns=regex, aviso_vazio=aviso) is None
-    assert extract_count_with_cascade(soup, css_selectors=("span.n",), regex_patterns=regex, aviso_vazio=aviso) == 45
-    assert extract_count_with_cascade(soup, css_selectors=ausente, regex_patterns=regex, aviso_vazio=aviso) == 0
+    assert extract_count_with_cascade(doc, css_selectors=("span.n",), regex_patterns=regex, aviso_vazio=aviso) == 45
+    assert extract_count_with_cascade(doc, css_selectors=ausente, regex_patterns=regex, aviso_vazio=aviso) == 0
 
 
 def test_contagem_achada_vence_o_marcador_de_zero():
@@ -488,9 +501,7 @@ def _baixar_com(paginas, n_pags, falhas=(), ler_parcial=pd.DataFrame, nota=None,
         P(paginas),
         buscar,
         lambda _first: Contagem(n_pags=n_pags, n_resultados=None),
-        tribunal="TJXX",
-        ler_parcial=ler_parcial,
-        **{"sleep_time": 0, **kwargs},
+        replace(OpcoesDoLaco(tribunal="TJXX", ler_parcial=ler_parcial, sleep_time=0), **kwargs),
     )
 
 
@@ -553,10 +564,12 @@ class TestTeto:
                 P(paginas),
                 pedidas.append,
                 lambda _first: Contagem(n_pags=5, n_resultados=None),
-                tribunal="TJXX",
-                ler_parcial=pd.DataFrame,
-                sleep_time=0,
-                teto=3,
+                OpcoesDoLaco(
+                    tribunal="TJXX",
+                    ler_parcial=pd.DataFrame,
+                    sleep_time=0,
+                    teto=3,
+                ),
             )
         assert pedidas == []
 
@@ -574,6 +587,13 @@ class TestTeto:
         assert len(recwarn) == 0
         with pytest.warns(UserWarning, match=r"TJXX: a busca tem 5 páginas, e o portal só entrega as 3 primeiras"):
             assert _baixar_com(None, 5, teto=3)[1] == [1, 2, 3]
+
+    def test_teto_1_no_singular(self):
+        """O teto de uma página (o eproc do TJSP) não sai "as 1 primeiras páginas"."""
+        with pytest.raises(ValueError, match=r"TJXX: o portal só entrega a primeira página de uma busca, e foi pedida"):
+            recusar_alem_do_teto(P([2]), 1, tribunal="TJXX")
+        with pytest.warns(UserWarning, match=r"TJXX: a busca tem 5 páginas, e o portal só entrega a primeira página;"):
+            assert _baixar_com(None, 5, teto=1)[1] == [1]
 
     def test_recusar_alem_do_teto_aceita_none(self):
         recusar_alem_do_teto(None, 3, tribunal="TJXX")
@@ -611,8 +631,8 @@ class TestColetaParcial:
         with pytest.raises(ConnectionError, match="página 3") as erro:
             _baixar_com([1, 2, 3], 3, falhas={3}, ler_parcial=ler_quebrado)
         assert erro.value.__notes__ == [
-            "As 2 página(s) baixadas antes não puderam ser lidas (TypeError('item inesperado')); "
-            "essas 2 página(s) não entram no resultado."
+            ("As 2 página(s) baixadas antes não puderam ser lidas (TypeError('item inesperado')); "
+            "essas 2 página(s) não entram no resultado.")
         ]
 
     def test_nota_do_erro_da_pagina_entra_na_mensagem(self):
@@ -700,8 +720,8 @@ def test_descrever_paginas_vale_como_paginas(paginas):
 
 
 def test_extract_count_with_cascade_so_regex_no_html_bruto_nao_parseia(mocker):
-    """Sem seletor nem aviso, a regex roda no HTML bruto, sem BeautifulSoup, com o mesmo resultado."""
-    parse = mocker.patch("juscraper.utils.pagination.contagem.BeautifulSoup")
+    """Sem seletor nem aviso, a regex roda no HTML bruto, sem parsear o HTML, com o mesmo resultado."""
+    parse = mocker.patch("juscraper.utils.pagination.contagem.parse_html")
     regex = (re.compile(r"\((\d[\d.]*) resultados\)"),)
     html = "<p>(1.234 resultados)</p>"
 
@@ -720,7 +740,7 @@ def test_aviso_vazio_presente_so_nos_seletores():
     </table></div>
     <p>nenhum documento encontrado nos autos</p>
     """
-    vazia, cheia = BeautifulSoup(html, "html.parser").select("tr")
+    vazia, cheia = css_select(parse_html(html), "tr")
 
     assert aviso.presente(html) is True
     assert aviso.presente(vazia) is True

@@ -1,8 +1,8 @@
 """Lint anti-drift para ``tests/fixtures/capture/<sigla>.py``.
 
 Todo script de captura precisa montar as requisicoes com o codigo do raspador,
-e nao com ``BASE_URL``/payload redefinidos inline (item 13 do checklist em
-``CONTRIBUTING.md``). Vale uma destas formas:
+e nao com ``BASE_URL``/payload redefinidos inline: qualquer mudanca no raspador
+quebra a captura, em vez de a captura derivar em silencio. Vale uma destas formas:
 
 - importar de ``juscraper.courts.<sigla>``/``juscraper.aggregators.<sigla>``, ou de
   um pacote de familia (``_esaj``, ``_trf``...) que o raspador herda;
@@ -20,10 +20,10 @@ from pathlib import Path
 import pytest
 
 from juscraper import _SCRAPERS
-from tests._ast_do_pacote import nome_chamado
+from tests._ast_do_pacote import RAIZ_TESTES, arvore_do_teste, nome_chamado
 from tests._helpers import classe_da_sigla
 
-CAPTURE_DIR = Path(__file__).parent / "fixtures" / "capture"
+CAPTURE_DIR = RAIZ_TESTES / "fixtures" / "capture"
 SCRIPTS = sorted(p for p in CAPTURE_DIR.glob("*.py") if not p.name.startswith("_"))
 #: Prefixos dos helpers de ``_util`` que montam o pedido com o codigo da familia.
 _HELPERS_DE_CAPTURA = ("capture_", "make_", "fetch_")
@@ -78,7 +78,7 @@ def _raspadores_chamados(tree: ast.Module) -> set[str]:
 @pytest.mark.parametrize("path", SCRIPTS, ids=lambda p: p.stem)
 def test_capture_usa_o_codigo_do_raspador(path: Path) -> None:
     sigla = _sigla(path)
-    tree = ast.parse(path.read_text())
+    tree = arvore_do_teste(path.relative_to(RAIZ_TESTES).as_posix())
     pacotes = _pacotes_aceitos(sigla)
 
     importa_raspador = any(
@@ -92,6 +92,6 @@ def test_capture_usa_o_codigo_do_raspador(path: Path) -> None:
     assert importa_raspador or usa_helper_de_captura or chama_o_raspador, (
         f"{path.name} nao importa de {sorted(pacotes)}, nao chama jus.scraper({sigla!r}) e nao usa "
         "helper de captura de _util. Risco de drift entre o payload da captura e o do raspador "
-        "(item 13 do checklist em CONTRIBUTING.md): importe BASE_URL/build_<endpoint>_payload do "
+        "(a captura deve usar o codigo do raspador): importe BASE_URL/build_<endpoint>_payload do "
         "download do raspador."
     )

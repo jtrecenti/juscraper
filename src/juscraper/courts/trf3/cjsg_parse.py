@@ -1,12 +1,8 @@
 """Parser da lista resumida da busca de jurisprudência do TRF3.
 
-Cada documento é um ``li.acordao-retorno`` com quatro blocos:
-
-* ``div.processo``: número do processo e botões com links;
-* ``div.informacoes-basicas``: ``span.info`` em ordem fixa, que o portal não
-  rotula (ver :func:`_informacoes_basicas`);
-* ``div.ementa``: a ementa, ou o texto da decisão nas monocráticas;
-* ``div.acordao`` (oculto): o inteiro teor.
+Cada documento é um ``li.acordao-retorno`` com o processo (``div.processo``),
+os ``span.info`` sem rótulo de ``div.informacoes-basicas``, a ementa ou decisão
+(``div.ementa``) e o inteiro teor oculto (``div.acordao``).
 """
 from __future__ import annotations
 
@@ -14,8 +10,8 @@ import logging
 import re
 
 import pandas as pd
-from bs4 import BeautifulSoup, Tag
 
+from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...core.parse_utils import coerce_br_date_columns
 from ...utils.cnj import format_cnj
 
@@ -36,9 +32,7 @@ _TITULO_BASE = {
     "base monocráticas": "monocraticas",
 }
 
-#: Seletor de um documento na lista resumida. O download usa o mesmo seletor
-#: para reconhecer uma página como lista, de modo que "página válida" e "página
-#: que o parser sabe ler" não se separem.
+#: Seletor de um documento na lista; o download o usa para reconhecer a lista.
 SELETOR_DOCUMENTO = "li.acordao-retorno"
 
 #: Colunas na ordem do DataFrame; a busca sem resultado também as traz.
@@ -49,56 +43,51 @@ COLUNAS_PRINCIPAIS = [
 ]
 
 
-def _texto(tag: Tag | None, sep: str = " ") -> str | None:
+def _texto(tag: HtmlElement | None, sep: str = " ") -> str | None:
     if tag is None:
         return None
-    texto = tag.get_text(sep, strip=True)
+    texto = element_text(tag, sep, strip=True)
     return texto or None
 
 
-def _texto_com_quebras(tag: Tag | None) -> str | None:
-    """Texto do bloco com uma quebra de linha por ``<br>``.
+def _texto_com_quebras(tag: HtmlElement | None) -> str | None:
+    """Texto do bloco com uma quebra por ``<br>`` e no máximo uma linha em branco seguida.
 
-    As quebras do código-fonte HTML não contam: só ``<br>`` separa linhas.
-    Também não se usa separador em ``get_text``, porque o portal marca o termo
-    pesquisado com ``<em>`` no meio da frase e o separador partiria a frase
-    ali. Sequências de ``<br>`` viram no máximo uma linha em branco.
+    Sem separador no texto, porque o portal marca o termo pesquisado com ``<em>`` no meio da frase.
     """
     if tag is None:
         return None
-    for br in tag.find_all("br"):
-        br.replace_with("\x00")
-    linhas = [" ".join(parte.split()) for parte in tag.get_text().split("\x00")]
+    brs = list(tag.iter("br"))
+    for br in brs:
+        br.text = "\ue000"
+    bruto = tag.text_content()
+    for br in brs:
+        br.text = None
+    linhas = [" ".join(parte.split()) for parte in bruto.split("\ue000")]
     texto = re.sub(r"\n{3,}", "\n\n", "\n".join(linhas)).strip()
     return texto or None
 
 
-def _base_da_pagina(soup: BeautifulSoup) -> str | None:
+def _base_da_pagina(doc: HtmlElement) -> str | None:
     """Identifica a base pelo título e pelo critério que o portal ecoa."""
-    titulo = (_texto(soup.select_one(".texto-titulo")) or "").lower()
+    titulo = (_texto(css_first(doc, ".texto-titulo")) or "").lower()
     base = next((valor for chave, valor in _TITULO_BASE.items() if chave in titulo), None)
     if base == "monocraticas":
-        criterio = (_texto(soup.select_one(".texto-subtitulo")) or "").lower()
+        criterio = (_texto(css_first(doc, ".texto-subtitulo")) or "").lower()
         if re.search(r"base:\s*recursais", criterio):
             base = "monocraticas_turmas_recursais"
     return base
 
 
-def _informacoes_basicas(item: Tag) -> dict[str, str | None]:
-    """Lê os ``span.info`` de ``div.informacoes-basicas``.
+def _informacoes_basicas(item: HtmlElement) -> dict[str, str | None]:
+    """Lê os ``span.info`` de ``div.informacoes-basicas``, que o portal não rotula.
 
-    A ordem observada é classe, órgão julgador, relator, relator para o
-    acórdão (só quando existe), publicação (``<meio> DATA: dd/mm/aaaa``) e
-    data de julgamento (``Julgamento:`` ou, nas monocráticas, ``Decisão:``).
-    Os três primeiros vêm sempre, mesmo vazios; por isso são lidos pela
-    posição. Publicação e julgamento são reconhecidos pelo rótulo. O relator
-    para o acórdão vem num span sem rótulo (a página do documento o chama de
-    "Relator(a) para acórdão"); ele é reconhecido por começar com título de
-    magistrado (``Desembargador(a)``, ``Juiz(a)``). Span que não case com
-    nenhum desses formatos é ignorado, para que texto novo do portal não vire
-    relator por exclusão.
+    Classe, órgão julgador e relator vêm sempre e são lidos pela posição. Os
+    demais se reconhecem pelo conteúdo: relator para o acórdão (título de
+    magistrado), publicação (``<meio> DATA: dd/mm/aaaa``) e julgamento
+    (``Julgamento:`` ou ``Decisão:``). Span desconhecido é ignorado.
     """
-    spans = [s.get_text(" ", strip=True) for s in item.select("div.informacoes-basicas > span.info")]
+    spans = [element_text(s, " ", strip=True) for s in css_select(item, "div.informacoes-basicas > span.info")]
     info: dict[str, str | None] = {
         "classe": spans[0] if len(spans) > 0 else None,
         "orgao_julgador": spans[1] if len(spans) > 1 else None,
@@ -124,15 +113,15 @@ def _informacoes_basicas(item: Tag) -> dict[str, str | None]:
     return {chave: (valor or None) for chave, valor in info.items()}
 
 
-def _parse_item(item: Tag, base: str | None) -> dict:
-    processo = _texto(item.select_one("div.processo > span.info"))
-    integra = item.select_one("button.btn-integra-acordao[data-link]")
+def _parse_item(item: HtmlElement, base: str | None) -> dict:
+    processo = _texto(css_first(item, "div.processo > span.info"))
+    integra = css_first(item, "button.btn-integra-acordao[data-link]")
     return {
         "processo": processo,
         **_informacoes_basicas(item),
-        "ementa": _texto_com_quebras(item.select_one("div.ementa")),
-        "inteiro_teor": _texto_com_quebras(item.select_one("div.acordao")),
-        "url_inteiro_teor": integra["data-link"] if integra else None,
+        "ementa": _texto_com_quebras(css_first(item, "div.ementa")),
+        "inteiro_teor": _texto_com_quebras(css_first(item, "div.acordao")),
+        "url_inteiro_teor": integra.get("data-link") if integra is not None else None,
         "base": base,
     }
 
@@ -141,19 +130,16 @@ def cjsg_parse_manager(resultados_brutos: list[str]) -> pd.DataFrame:
     """Converte as páginas da lista resumida em um DataFrame, uma linha por documento.
 
     Args:
-        resultados_brutos: HTML de cada página, como devolvido por
-            ``cjsg_download_manager``.
+        resultados_brutos: HTML de cada página da lista.
 
     Returns:
         DataFrame com as colunas de :data:`COLUNAS_PRINCIPAIS`, também na busca vazia.
-            ``data_julgamento`` e ``data_publicacao`` saem como ``datetime.date``;
-            ``processo`` sai no formato CNJ quando tem 20 dígitos.
     """
     registros: list[dict] = []
     for html in resultados_brutos:
-        soup = BeautifulSoup(html, "html.parser")
-        base = _base_da_pagina(soup)
-        registros.extend(_parse_item(item, base) for item in soup.select(SELETOR_DOCUMENTO))
+        doc = parse_html(html)
+        base = _base_da_pagina(doc)
+        registros.extend(_parse_item(item, base) for item in css_select(doc, SELETOR_DOCUMENTO))
 
     df = pd.DataFrame(registros, columns=COLUNAS_PRINCIPAIS)
     coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])

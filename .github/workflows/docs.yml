@@ -4,6 +4,10 @@ on:
       - main
     paths:
       - "docs/**/*"
+      # A referência e a página de filtros saem das docstrings, dos schemas e
+      # do registro dos pares (raspador, método, schema).
+      - src/juscraper/**
+      - tests/schemas/_registro.py
       - status.toml
       - scripts/gerar_status.py
       - .github/workflows/docs.yml
@@ -44,7 +48,7 @@ jobs:
         version: 1.6.26
 
     - name: 🚀 Install uv
-      uses: astral-sh/setup-uv@v10.3.0
+      uses: astral-sh/setup-uv@v10.4.2
       with:
         python-version: "3.11"
         # A action de publicar gera o site de novo, fora do uv run: o Python

@@ -1,16 +1,11 @@
-"""Pydantic schemas for TJES scraper endpoints.
+"""Schemas do ``cjsg`` e do ``cjpg`` do TJES, no Solr da consulta de jurisprudência."""
 
-Wired em :mod:`juscraper.courts.tjes.client` desde o lote L1 do #165 —
-:meth:`TJESScraper.cjsg_download` e :meth:`TJESScraper.cjpg_download`
-validam kwargs via :class:`InputCJSGTJES` / :class:`InputCJPGTJES` com
-``extra="forbid"`` herdado de :class:`SearchBase`.
-"""
 from __future__ import annotations
 
 from datetime import date
 from typing import ClassVar, Literal, get_args
 
-from pydantic import field_validator, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from ...schemas import (
     DataJulgamentoMixin,
@@ -63,50 +58,93 @@ OrdenacaoCJSG = Literal[
 ]
 OrdenacaoCJPG = Literal["dt_juntada desc", "dt_juntada asc", "nr_processo asc", "nr_processo desc"]
 
+# Filtro do schema -> campo do Solr em cada core. O filtro que o core nao tem
+# fica de fora: o Solr trata o parametro desconhecido como busca no texto, e o
+# schema o recusa. Os cores legados guardam o relator (e o
+# ``turma_recursal_legado``, a classe) em outro campo, como no
+# ``getRealFieldName`` do portal (``assets/ConsultasPublicas-*.js``). Em
+# 18/12/2026, com "dano moral" no ``legado`` (38.482), "ADALTO DIAS TRISTÃO" em
+# ``magistrado`` deu 7 de 50 linhas dele, e em ``nome_desembargador``, 50 de
+# 50; ``classe_judicial=Apelação Cível`` deu 12.926, sem filtrar. No
+# ``turma_recursal_legado``, ``classe_processo=Embargos de Declaração`` deu 34,
+# todos da classe. As colunas de cada core estao em ``tjes.parse._CAMPOS_POR_CORE``.
+# O download escreve cada filtro na ``q`` (``tjes.download._clausula_do_filtro``),
+# e nao no parametro do campo, que o servidor apara antes de comparar.
+_CAMPOS_PJE = {
+    "relator": "magistrado",
+    "orgao_julgador": "orgao_julgador",
+    "classe": "classe_judicial",
+    "assunto": "lista_assunto",
+}
+CAMPOS_POR_CORE: dict[str, dict[str, str]] = {
+    "pje1g": _CAMPOS_PJE | {"comarca": "comarca"},
+    "pje2g": _CAMPOS_PJE | {"jurisdicao": "jurisdicao"},
+    "pje2g_mono": _CAMPOS_PJE | {"jurisdicao": "jurisdicao"},
+    "legado": {"relator": "nome_desembargador", "orgao_julgador": "orgao_julgador"},
+    "turma_recursal_legado": {"relator": "nome_juiz", "orgao_julgador": "orgao_julgador", "classe": "classe_processo"},
+}
+_FILTROS_DO_CJSG = ("relator", "orgao_julgador", "classe", "assunto", "jurisdicao")
+
+
+def _lista(itens: tuple[str, ...]) -> str:
+    """``a``, ``b`` e ``c``."""
+    nomes = [f"``{item}``" for item in itens] or ["nenhum"]
+    return ", ".join(nomes[:-1]) + " e " + nomes[-1] if len(nomes) > 1 else nomes[0]
+
+
+def _por_core(valores: dict[str, tuple[str, ...]]) -> str:
+    """Os valores de cada core do ``cjsg``, juntando os cores de valores iguais, para a descrição do filtro."""
+    cores_por_valores: dict[tuple[str, ...], list[str]] = {}
+    for core in get_args(CoreCJSG):
+        cores_por_valores.setdefault(valores.get(core, ()), []).append(f"``{core}``")
+    return "; ".join(f"{_lista(itens)} no {' e no '.join(cores)}" for itens, cores in cores_por_valores.items())
+
 
 class _InputFiltrosTJES(SearchBase, DataJulgamentoMixin, RetomadaMixin):
-    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES.
-
-    Os dois endpoints usam o mesmo backend Solr e aceitam os mesmos filtros;
-    :class:`InputCJSGTJES` acrescenta ``core``, e cada schema declara as
-    ``ordenacao`` do seu core.
-
-    Apenas filtro de ``data_julgamento_*`` — o backend Solr expoe um unico
-    intervalo (``dataIni``/``dataFim``) mapeado para ``dt_juntada``. Nao ha
-    filtro de data de publicacao; ``data_publicacao_*`` levanta
-    ``TypeError`` em vez de ser silenciosamente descartado.
-    """
+    """Filtros comuns ao ``cjsg`` e ao ``cjpg`` do TJES; a data de julgamento vale para ``dt_juntada``."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    busca_exata: bool = False
-    relator: str | None = None
+    busca_exata: bool = Field(default=False, description='Põe o termo entre aspas, como a "Busca Exata" do portal.')
+    relator: str | None = Field(default=None, description="Nome exato, em maiúsculas, como na coluna ``relator``.")
     orgao_julgador: str | None = None
     classe: str | None = None
-    jurisdicao: str | None = None
     assunto: str | None = None
     tamanho_pagina: TamanhoPagina = 20
 
+    @field_validator(
+        "relator", "orgao_julgador", "classe", "assunto", "jurisdicao", "comarca", mode="before", check_fields=False
+    )
+    @classmethod
+    def _nome_aparado(cls, valor: object) -> object:
+        # Em branco é o mesmo que sem o filtro; o download pede o nome com e sem
+        # espaço nas pontas (``tjes.download._clausula_do_filtro``).
+        return valor.strip() or None if isinstance(valor, str) else valor
+
 
 class InputCJSGTJES(_InputFiltrosTJES):
-    """Accepted input for TJES ``cjsg`` / ``cjsg_download``.
+    """Filtros de :meth:`TJESScraper.cjsg`."""
 
-    Endpoint Elasticsearch (Solr) DSL. Kwargs desconhecidos sao rejeitados
-    por ``extra="forbid"`` herdado de :class:`SearchBase`.
-
-    O parametro ``core`` e restrito aos cores de segundo grau; para primeiro
-    grau (``pje1g``), use :class:`InputCJPGTJES`.
-
-    ``relator`` e ``classe`` sao os nomes canonicos; ``magistrado`` e
-    ``classe_judicial``, as chaves brutas do Solr, levantam ``TypeError``.
-
-    ``ordenacao`` aceita as opcoes do seletor "Ordenacao" do portal, que
-    dependem do ``core`` (:data:`ORDENACOES_POR_CORE`); ``None`` ordena por
-    relevancia.
-    """
-
-    core: CoreCJSG = "pje2g"
-    ordenacao: OrdenacaoCJSG | None = None
+    core: CoreCJSG = Field(
+        default="pje2g",
+        description="``pje2g`` traz os acórdãos e ``pje2g_mono``, as decisões monocráticas; ``legado`` e "
+        "``turma_recursal_legado``, as bases antigas do Tribunal e da Turma Recursal. Filtros de cada core: "
+        + _por_core(
+            {core: tuple(f for f in _FILTROS_DO_CJSG if f in campos) for core, campos in CAMPOS_POR_CORE.items()}
+        )
+        + ".",
+    )
+    # So no 2o grau: o core ``pje1g`` do ``cjpg`` nao tem o campo, e o valor
+    # vira busca no texto (17/12/2026).
+    jurisdicao: str | None = None
+    ordenacao: OrdenacaoCJSG | None = Field(
+        default=None,
+        description="Sem valor, por relevância. Por core, em ``asc`` ou ``desc``: "
+        + _por_core(
+            {core: tuple(dict.fromkeys(o.split()[0] for o in opcoes)) for core, opcoes in ORDENACOES_POR_CORE.items()}
+        )
+        + ".",
+    )
 
     @field_validator("core", mode="before")
     @classmethod
@@ -130,16 +168,20 @@ class InputCJSGTJES(_InputFiltrosTJES):
             )
         return self
 
+    @model_validator(mode="after")
+    def _filtros_do_core(self) -> InputCJSGTJES:
+        campos = CAMPOS_POR_CORE[self.core]
+        sem_campo = [filtro for filtro in _FILTROS_DO_CJSG if getattr(self, filtro) and filtro not in campos]
+        if sem_campo:
+            raise ValueError(
+                f"{', '.join(sem_campo)} nao existe(m) no core {self.core!r}: o valor viraria busca no texto. "
+                f"Filtros do core: {', '.join(campos)}."
+            )
+        return self
+
 
 class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
-    """Colunas compartilhadas entre ``cjsg`` e ``cjpg`` do TJES.
-
-    Reflete ``tjes.parse.cjsg_parse`` apos renomeacoes canonicas
-    (``nr_processo`` -> ``processo``, ``magistrado`` -> ``relator``,
-    ``classe_judicial`` -> ``classe``, ``assunto_principal`` -> ``assunto``).
-    ``dt_juntada`` (data da juntada do documento) e distinto de
-    ``data_julgamento``; permanece como coluna propria.
-    """
+    """Colunas comuns ao ``cjsg`` e ao ``cjpg`` do TJES."""
 
     classe: str | None = None
     classe_judicial_sigla: str | None = None
@@ -149,32 +191,29 @@ class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
     dt_juntada: date | str | None = None
     id: str | int | None = None
     acordao: str | None = None
+    inteiro_teor: str | None = None
     lista_assunto: str | None = None
     localizacao: str | None = None
     cargo_julgador: str | None = None
 
 
 class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
-    """Output do cjsg (2o grau) do TJES.
+    """Colunas de :meth:`TJESScraper.cjsg`."""
 
-    Nos cores ``legado`` e ``turma_recursal_legado`` nao ha ``dt_juntada``:
-    a data vem em ``data_julgamento``, e o ``legado`` traz tambem
-    ``data_publicacao``. As demais colunas canonicas vem dos campos proprios
-    de cada core (ver ``tjes.parse._CAMPOS_POR_CORE_LEGADO``).
-    """
+    # Só no core ``legado``: os números que a fonte junta ao CNJ com " | ".
+    numero_antigo: str | None = None
 
 
 class InputCJPGTJES(_InputFiltrosTJES):
-    """Accepted input for TJES ``cjpg`` / ``cjpg_download``.
+    """Filtros de :meth:`TJESScraper.cjpg`."""
 
-    Endpoint Elasticsearch (Solr) de primeiro grau — sempre usa o core
-    ``pje1g``, por isso o campo ``core`` nao existe aqui. Os filtros vem de
-    :class:`_InputFiltrosTJES`.
-    """
-
+    # So no 1o grau: o core ``pje1g`` tem a comarca, e os de 2o grau, a ``jurisdicao``.
+    comarca: str | None = Field(default=None, description="Com acento, como na coluna ``comarca``: ``Vitória``.")
     # Opcoes do core ``pje1g`` (ver ORDENACOES_POR_CORE).
-    ordenacao: OrdenacaoCJPG | None = None
+    ordenacao: OrdenacaoCJPG | None = Field(default=None, description="Sem valor, por relevância.")
 
 
 class OutputCJPGTJES(_OutputCJSGTJESBase):
-    """Output do cjpg (1o grau) do TJES. Mesmas colunas do cjsg — so muda o core."""
+    """Colunas de :meth:`TJESScraper.cjpg`: as do ``cjsg`` mais ``comarca`` e o código dela, ``id_comarca``."""
+
+    comarca: str | None = None

@@ -1,7 +1,7 @@
 """Intervalo mínimo entre pedidos a um mesmo serviço.
 
 É por aqui que passa toda pausa de ``sleep_time`` entre dois pedidos ao
-portal (``CONTRIBUTING.md`` > **Pausa entre pedidos**): o ``time.sleep`` com o
+portal: o ``time.sleep`` com o
 ``sleep_time`` fora deste módulo reprova em ``tests/core/test_pausa_entre_pedidos.py``.
 """
 from __future__ import annotations

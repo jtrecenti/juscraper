@@ -20,8 +20,8 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjmg import download
 from juscraper.courts.tjmg.client import TJMGScraper
-from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
-from tests.tjmg.test_cjsg_auto_chunk_contract import HOJE, TETO, _Portal
+from tests.tjmg import _cjsg_auto_chunk_contract as auto_chunk
+from tests.tjmg._helpers import SEARCH_URL
 
 pytestmark = [
     pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning"),
@@ -29,16 +29,8 @@ pytestmark = [
 ]
 
 
-@pytest.fixture
-def portal(mocker):
-    """O portal de mentira de ``test_cjsg_auto_chunk_contract.py``, com a sessão do captcha."""
-    estado = _Portal(mocker, download, TETO, HOJE)
-    with responses.mock:
-        add_form()
-        add_captcha()
-        add_dwr()
-        responses.add_callback(responses.GET, SEARCH_URL, callback=estado.responder)
-        yield estado
+#: O portal de mentira de ``test_cjsg_auto_chunk_contract.py``, com a sessão do captcha.
+portal = auto_chunk.portal
 
 
 def _categorizada(tjmg: TJMGScraper, **kwargs: Any) -> pd.DataFrame:
@@ -97,29 +89,42 @@ def test_divisao_interrompida_retoma_sem_pedir_janela_nem_lista_completas(portal
 
     pd.testing.assert_frame_equal(df, sem_retomada)
     retomados = [_pedido(consulta) for consulta in portal.pedidos]
-    # De novo, só a página 1 da busca, o índice da janela interrompida e a página 1 da lista interrompida;
-    # nenhuma janela já baixada, e nem a lista de repetitivos dela.
+    # De novo, só o índice da janela interrompida e a página 1 da lista interrompida; nem a página 1 da busca inteira
+    # (a pasta já está dividida), nenhuma janela já baixada, e nem a lista de repetitivos dela.
     repetidos = [dict(pedido) for pedido in set(retomados) & set(primeira_sessao)]
-    assert len(repetidos) == 3
-    assert sum(pedido["dataJulgamentoInicial"] == "" for pedido in repetidos) == 1
+    assert len(repetidos) == 2
+    assert not any(pedido["dataJulgamentoInicial"] == "" for pedido in repetidos)
     assert not any("listaClasse" in consulta for consulta in portal.pedidos)
-    assert sum(pedido["dataJulgamentoInicial"] == "" for pedido in portal.pedidos) == 1
+    assert not any(pedido["dataJulgamentoInicial"] == "" for pedido in portal.pedidos)
 
 
-def test_coleta_completa_so_abre_a_sessao_e_pede_a_pagina_1(portal, tmp_path):
+def test_coleta_completa_volta_sem_requisicao_e_nao_repete_o_aviso_da_primeira_divisao(portal, tmp_path):
     tjmg = jus.scraper("tjmg")
     primeira = tjmg.cjsg("dano moral", retomada=tmp_path)
     portal.pedidos.clear()
-    capturas = _n_capturas()
+    chamadas, capturas = len(responses.calls), _n_capturas()
 
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
         segunda = tjmg.cjsg("dano moral", retomada=tmp_path)
 
-    assert [consulta["dataJulgamentoInicial"] for consulta in portal.pedidos] == [""]
-    assert _n_capturas() == capturas + 1
+    # Nem a página 1, nem o formulário, nem o captcha: a sessão abre no primeiro pedido de página.
+    assert not portal.pedidos
+    assert len(responses.calls) == chamadas
+    assert _n_capturas() == capturas
     assert not any("Ela será dividida" in str(aviso.message) for aviso in avisos)
     pd.testing.assert_frame_equal(primeira, segunda)
+
+
+@pytest.mark.usefixtures("portal")
+def test_selecao_sem_a_pagina_1_le_as_listas_da_busca_categorizada_com_e_sem_pasta(tmp_path):
+    tjmg = jus.scraper("tjmg")
+    sem_retomada = _categorizada(tjmg, paginas=[2])
+    assert not sem_retomada.empty
+
+    com_retomada = _categorizada(tjmg, paginas=[2], retomada=tmp_path)
+
+    pd.testing.assert_frame_equal(com_retomada, sem_retomada)
 
 
 @pytest.mark.usefixtures("portal")

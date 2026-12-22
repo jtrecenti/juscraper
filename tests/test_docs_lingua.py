@@ -1,6 +1,6 @@
 """Gate da língua das docstrings da API publicada: português, com acento (refs #415).
 
-As docstrings de ``src/`` são escritas em português (CLAUDE.md), e a referência
+As docstrings de ``src/`` são escritas em português (CONTRIBUTING.md), e a referência
 do quartodoc as publica como estão. Docstring em inglês, como a de várias
 classes de tribunal ("TJAC uses the eSAJ platform"), ou sem acento ("nao",
 "pagina", "decisao") sai assim no site. Este teste olha só o texto corrido: o
@@ -20,11 +20,13 @@ nos contextos de ``SEM_ACENTO_EM_CONTEXTO``, em que só a forma com acento cabe.
 """
 
 import re
+from collections.abc import Iterable
 
 import griffe
 import pytest
 
 from tests._api_publicada import e_stub, excecoes_em_raises, metodos_publicados, objetos_publicados, rotulo
+from tests.schemas._registro import modulos_de_schemas, schemas_definidos
 
 SEM_ACENTO = frozenset([
     "alcada", "alem", "apos", "arbitrarios", "area", "areas", "arvore", "ate", "automatica", "automatico",
@@ -67,8 +69,11 @@ INGLES = frozenset([
 ])
 """Palavras do inglês que não existem em português (``for`` fica de fora: "se for")."""
 
-# Código, papel Sphinx, URL, valor entre aspas e ``Literal[...]``: são nomes e valores, não texto.
-_EM_CODIGO = re.compile(r"``.*?``|:\w+:`[^`]*`|`[^`]*`|https?://\S+|\"[^\"]*\"|'[^']*'|Literal\[[^\]]*\]", re.DOTALL)
+# Código, papel Sphinx, URL, alvo de link Markdown (``](../api-conventions.qmd#filtros-pelo-nome-da-opcao)``),
+# valor entre aspas e ``Literal[...]``: são nomes e valores, não texto.
+_EM_CODIGO = re.compile(
+    r"``.*?``|:\w+:`[^`]*`|`[^`]*`|https?://\S+|\]\([^)\s]*\)|\"[^\"]*\"|'[^']*'|Literal\[[^\]]*\]", re.DOTALL
+)
 _TITULO_DE_SECAO = re.compile(
     r"^\s*(?:Args|Returns|Raises|Examples|See Also|Note|Notes|Warning|Attributes|Aliases deprecados|Avisos):"
     r"(?:\s+\w+)?\s*$"
@@ -108,13 +113,30 @@ def palavras_suspeitas(docstring: str) -> list[str]:
     return suspeitas + SEM_ACENTO_EM_CONTEXTO.findall(" ".join(texto.split()))
 
 
-def test_api_publicada_em_portugues_com_acento():
-    faltas = [
-        f"{rotulo(objeto)}: {', '.join(dict.fromkeys(suspeitas))}"
-        for objeto in objetos_publicados()
-        if objeto.docstring and (suspeitas := palavras_suspeitas(objeto.docstring.value))
+def _faltas(textos: Iterable[tuple[str, str]]) -> list[str]:
+    """``onde: palavras`` de cada par ``(onde, texto)`` com palavra sem acento ou em inglês."""
+    return [
+        f"{onde}: {', '.join(dict.fromkeys(suspeitas))}"
+        for onde, texto in textos
+        if (suspeitas := palavras_suspeitas(texto))
     ]
+
+
+def test_api_publicada_em_portugues_com_acento():
+    faltas = _faltas((rotulo(objeto), objeto.docstring.value) for objeto in objetos_publicados() if objeto.docstring)
     assert faltas == [], "palavras sem acento ou em inglês na API publicada:\n" + "\n".join(faltas)
+
+
+def test_schemas_em_portugues_com_acento():
+    """Os schemas ficam fora da referência, mas as descrições dos campos saem na página de filtros."""
+    textos = {mod.__doc__: f"módulo {mod.__name__}" for mod in modulos_de_schemas() if mod.__doc__}
+    for schema in schemas_definidos():
+        nome = f"{schema.__module__}.{schema.__name__}"
+        textos.setdefault(vars(schema).get("__doc__") or "", nome)
+        for campo, info in schema.model_fields.items():
+            textos.setdefault(info.description or "", f"{nome}.{campo}")  # a descrição herdada, uma vez só
+    faltas = _faltas((onde, texto) for texto, onde in textos.items())
+    assert faltas == [], "palavras sem acento ou em inglês nos schemas:\n" + "\n".join(faltas)
 
 
 def problema_do_stub(funcao: griffe.Function) -> str | None:

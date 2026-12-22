@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import contextlib
 import json
+import sqlite3
 import warnings
 from collections import abc
 from collections.abc import Callable, Iterator
 from types import UnionType
 from typing import Annotated, Any, Union, get_args, get_origin
 
-import jwt
 import pytest
 from pydantic import BaseModel, Field
 from requests.adapters import HTTPAdapter
@@ -27,6 +27,8 @@ from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError
 from juscraper.schemas.mixins import RetomadaMixin
 from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import ImpressaoNaIdentidade, identidade_da_busca, impressao_dos_itens
+from juscraper.utils.pagination.retomada import BANCO
+from tests._helpers import jwt_de_teste
 from tests.schemas._registro import SchemaMapeado, schemas_definidos, schemas_mapeados
 
 _FILTRO = "filtro de busca com poucos valores, que identificam a busca"
@@ -36,7 +38,7 @@ FILTROS_DE_BUSCA: dict[str, str] = {
     "paginas": "a seleção de páginas, gravada na forma canônica (``identificar_selecao``)",
     **dict.fromkeys(
         (
-            "assunto", "classe", "especie", "fase_processual", "id_orgao_julgador", "instancia",
+            "assunto", "classe", "fase_processual", "id_orgao_julgador", "instancia",
             "movimentos_codigo", "orgao_julgador", "orgaos", "origem", "prioridade", "relator", "relatores",
             "tipo", "tipos", "tipos_movimentacao", "tribunais",
         ),
@@ -113,14 +115,9 @@ def test_a_guarda_reprova_o_campo_de_ids_sem_a_marca():
 # --- O manifesto de cada endpoint com campo marcado ------------------------------------------------
 
 _IDS = ["1000000-00.2024.8.26.0100", "2000000-00.2024.8.26.0100"]
-_HMAC = "chave-de-teste-com-tamanho-suficiente-para-hs256"
-_TOKEN_PDPJ = (
-    "eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0."
-    "eyJzdWIiOiJ0ZXN0IiwiZXhwIjo5OTk5OTk5OTk5LCJpYXQiOjE3MDAwMDAwMDB9."
-)
 _AUTENTICAR: dict[str, Callable[[Any], None]] = {
-    "jusbr": lambda raspador: raspador.auth(jwt.encode({"sub": "t", "exp": 9999999999}, _HMAC, algorithm="HS256")),
-    "pdpj": lambda raspador: raspador.auth(_TOKEN_PDPJ),
+    "jusbr": lambda raspador: raspador.auth(jwt_de_teste()),
+    "pdpj": lambda raspador: raspador.auth(jwt_de_teste()),
 }
 
 
@@ -161,10 +158,11 @@ def test_manifesto_guarda_a_impressao_dos_ids_e_nao_a_lista(
         warnings.simplefilter("ignore")
         getattr(raspador, mapeado.endpoint)(**{campo: _IDS, "retomada": tmp_path})
 
-    manifesto = json.loads((tmp_path / "manifest.json").read_text(encoding="utf-8"))
-    texto = json.dumps(manifesto)
+    with contextlib.closing(sqlite3.connect(tmp_path / BANCO)) as conn:
+        identidade = json.loads(conn.execute("SELECT valor FROM meta WHERE chave = 'identidade'").fetchone()[0])
+    texto = json.dumps(identidade)
     assert not [id_ for id_ in [*_IDS, *map(clean_cnj, _IDS)] if id_ in texto]
-    assert manifesto["identidade"]["busca"][campo] == impressao_dos_itens(_IDS)
+    assert identidade["busca"][campo] == impressao_dos_itens(_IDS)
 
 
 def test_identidade_da_busca_le_a_marca():

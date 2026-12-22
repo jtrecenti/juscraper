@@ -12,6 +12,7 @@ import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.aggregators.datajud.download import build_listar_processos_payload
 from juscraper.aggregators.datajud.schemas import InputListarProcessosDataJud
+from tests.datajud._listar_processos import QUERY_PERSONALIZADA
 from tests.fixtures.capture.datajud import build_payload as _build_payload
 
 CNJ_FORMATADO_TJAC = "0003325-88.2014.8.01.0001"
@@ -160,21 +161,14 @@ class TestBuildPayloadFiltrosFlexiveis:
             tamanho_pagina=10,
         )
         must = payload["query"]["bool"]["must"]
-        assert must == [{"match": {"orgaoJulgador.nome": "Vara Civel de Brasilia"}}]
+        assert must == [{"match_phrase": {"orgaoJulgador.nome": "Vara Civel de Brasilia"}}]
 
     def test_query_override_passthrough(self):
-        custom_query = {
-            "bool": {
-                "must_not": [{"exists": {"field": "orgaoJulgador.nome"}}],
-                "should": [{"match": {"classe.nome": "tutela"}}],
-                "minimum_should_match": 1,
-            }
-        }
-        inp = InputListarProcessosDataJud(tribunal="TJSP", query=custom_query)
+        inp = InputListarProcessosDataJud(tribunal="TJSP", query=QUERY_PERSONALIZADA)
         payload = _payload(inp, tamanho_pagina=50)
         # query e literalmente o dict validado, sem wrapping em bool.must.
         assert payload["query"] is inp.query
-        assert payload["query"] == custom_query
+        assert payload["query"] == QUERY_PERSONALIZADA
         # Outros campos do payload continuam normais (size/sort/_source).
         assert payload["size"] == 50
         assert payload["sort"] == [{"id.keyword": "asc"}]
@@ -219,4 +213,4 @@ class TestBuildPayloadFiltrosFlexiveis:
         assert must[2] == {"match": {"classe.codigo": "436"}}
         assert must[3] == {"terms": {"assuntos.codigo": ["1127"]}}
         assert must[4] == {"terms": {"movimentos.codigo": [193]}}
-        assert must[5] == {"match": {"orgaoJulgador.nome": "Vara X"}}
+        assert must[5] == {"match_phrase": {"orgaoJulgador.nome": "Vara X"}}

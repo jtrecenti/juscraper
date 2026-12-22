@@ -5,9 +5,7 @@ A referência só publica as classes listadas em ``quartodoc.sections`` de
 seção, como as seções de raspadores declaram, ou na entrada), só os métodos
 definidos na própria classe. O ``quartodoc build`` passa nos dois casos: a
 página do TJAC saía só com a docstring da classe, sem o ``cjsg`` herdado de
-``_esaj/``, e TRF1, STF e Comunica CNJ não tinham página. A regra está no
-CONTRIBUTING, item 16 de "Adding a new tribunal".
-
+``_esaj/``, e TRF1, STF e Comunica CNJ não tinham página.
 O mesmo vale para os exemplos: todo raspador registrado tem um notebook em
 ``docs/notebooks/<sigla>.ipynb``, listado na seção "Exemplos" da barra lateral
 (em "Tribunais" ou "Agregadores", conforme o pacote), ou uma página própria
@@ -18,14 +16,19 @@ ComunicaCNJ, e o site não tinha exemplo de nenhum dos dois.
 """
 
 
+import os
+import re
 from functools import cache
 from pathlib import Path
 
 import pytest
+from bs4 import BeautifulSoup
 
 from juscraper import _SCRAPERS
+from tests._docs_papeis_sphinx import EXIGE_QUARTO
 from tests._helpers import classe_da_sigla, classes_publicadas, config_quarto
 from tests._tooling import carregar_script
+from tests.schemas._filtros_docs import filtros
 
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"
@@ -149,3 +152,32 @@ def test_todo_notebook_esta_na_barra_lateral():
         if f"notebooks/{caminho.name}" not in barra_lateral()
     )
     assert not fora, f"notebooks fora da barra lateral de docs/_quarto.yml: {fora}"
+
+
+@pytest.mark.skipif(os.environ.get(EXIGE_QUARTO) != "1", reason="o CI do Quarto gera o HTML antes deste teste")
+def test_filtros_publicados():
+    """Cada seção da página de filtros traz os campos do schema, e cada remissão leva a uma seção que existe."""
+    site = DOCS / "_site"
+    pagina = BeautifulSoup((site / "filtros.html").read_text(encoding="utf-8"), "html.parser")
+    for secao in filtros.secoes():
+        # Cada item começa pelos nomes (um, ou o par ``*_inicio``, ``*_fim``), antes do tipo entre parênteses.
+        itens = [item.get_text().split(" (", 1)[0] for item in pagina.select(f"section#{secao.ancora} li")]
+        assert [nome for item in itens for nome in re.findall(r"\w+", item)] == secao.campos(), secao.ancora
+    for sigla in sorted(_SCRAPERS):
+        classe = classe_da_sigla(sigla)
+        caminho = f"{classe.__module__}.{classe.__qualname__}"
+        remissoes = [
+            (nome, ancora)
+            for nome in dir(classe)
+            for ancora in filtros.ancoras_citadas(getattr(getattr(classe, nome), "__doc__", None) or "")
+        ]
+        if not remissoes:
+            continue
+        html = site / "reference" / f"{caminho.removeprefix('juscraper.')}.html"
+        assert html.is_file(), f"{caminho} remete à página de filtros, mas {html.name} não foi gerada"
+        referencia = BeautifulSoup(html.read_text(encoding="utf-8"), "html.parser")
+        for nome, ancora in remissoes:
+            assert filtros.secao_do_schema(ancora), f"{caminho}.{nome} remete a #{ancora}, que a página não tem"
+            metodo = referencia.find(id=f"{caminho}.{nome}")
+            assert metodo is not None, f"{caminho}.{nome} sem seção na referência"
+            assert metodo.find("a", href=f"../filtros.html#{ancora}"), f"{caminho}.{nome} sem link para #{ancora}"

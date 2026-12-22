@@ -10,7 +10,6 @@ digital gravada em ``samples/documentos/``, e por ``getPDF.do`` com os
 """
 
 import errno
-import json
 import re
 import warnings
 from pathlib import Path
@@ -36,56 +35,21 @@ from tests._helpers import (
     timeout_enviado,
     url_enviada,
 )
-from tests.tjsp._pasta_do_composto import pastas_da_chamada
-from tests.tjsp.test_cpopg_contract import (
+from tests.tjsp._cpopg_contract import (
     CNJ,
     CNJ_INCIDENTE,
-    CURSOR_PAGINA_2,
-    CURSOR_PAGINA_3,
     ESAJ,
-    _registrar_busca_incidente,
-    _registrar_pagina_movimentacoes,
 )
+from tests.tjsp._cpopg_documentos_contract import (
+    _HTML,
+    PUBLICOS,
+    ROTA_DOCUMENTO,
+    _registrar_documento,
+    _registrar_processo,
+)
+from tests.tjsp._pasta_do_composto import pastas_da_chamada
 
-PUBLICOS = ("186579563", "175634201")
 SOB_SENHA = "190277046"
-ROTA_DOCUMENTO = "abrirDocumentoVinculadoMovimentacao.do"
-_REDIRECIONAMENTOS = json.loads(load_sample("tjsp", "documentos/redirecionamentos.json"))
-_HTML = "text/html;charset=UTF-8"
-
-
-def _registrar_processo():
-    _registrar_busca_incidente()
-    _registrar_pagina_movimentacoes(1)
-    _registrar_pagina_movimentacoes(2, CURSOR_PAGINA_2)
-    _registrar_pagina_movimentacoes(3, CURSOR_PAGINA_3)
-
-
-def _registrar_documento(cd_documento, pasta=None, pdf=PDF_FALSO):
-    """302 do eSAJ para a pasta gravada, a pasta (ou ``pasta``) e o ``getPDF.do`` dela."""
-    destino = _REDIRECIONAMENTOS[f"movimentacao_{cd_documento}"]
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cpopg/{ROTA_DOCUMENTO}",
-        status=302,
-        headers={"Location": destino},
-        match=[query_param_matcher({"cdDocumento": cd_documento}, strict_match=False)],
-    )
-    corpo = pasta if pasta is not None else load_sample_bytes("tjsp", f"documentos/pasta_{cd_documento}.html")
-    responses.add(
-        responses.GET,
-        destino.split("?")[0],
-        body=corpo,
-        content_type=_HTML,
-        match=[query_param_matcher(dict(parse_qsl(urlsplit(destino).query, keep_blank_values=True)))],
-    )
-    parametros = parse_parametros_pasta(load_sample("tjsp", f"documentos/pasta_{cd_documento}.html"))
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/pastadigital/getPDF.do",
-        body=pdf,
-        match=[query_param_matcher(dict(parse_qsl(parametros, keep_blank_values=True)))],
-    )
 
 
 def _documentos_pedidos():

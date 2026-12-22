@@ -44,18 +44,11 @@ def _coluna_com_ausente_a_trocar(coluna: pd.Series) -> bool:
 def _texto_ausente_como_none(tabela: pd.DataFrame) -> pd.DataFrame:
     """Devolve colunas de texto como ``object``, com ``None`` no lugar de ausente.
 
-    Dois casos entram. O tipo ``str`` do pandas 3, em que o ausente é ``NaN``,
-    vira ``object``. E coluna ``object`` com ``NaN``, ``NaT`` ou ``pd.NA``, que
-    o pandas 2 também produz quando a chave falta num registro ou vem de
-    ``concat``/``merge``, troca esses valores por ``None``. Assim a mesma
-    chamada devolve o mesmo marcador em toda versão do Python e do pandas.
-    Ficam de fora o ``"string"`` explícito, que usa ``pd.NA`` desde o pandas 1
-    e é pedido de propósito, as colunas numéricas e ``datetime64``, e as
-    colunas ``object`` de datas (``date``, ``datetime``, ``time``), em que
-    ``NaN`` e ``NaT`` são o ausente do próprio tipo. Coluna ``object`` só com
-    ausentes não tem tipo a preservar e vira ``None``. Sem nada a trocar, a tabela volta a
-    mesma, sem cópia. A troca é por posição, para valer também com nomes de
-    coluna repetidos.
+    Vale para o ``str`` do pandas 3 e para coluna ``object`` com ``NaN``,
+    ``NaT`` ou ``pd.NA``, para que toda versão do pandas devolva o mesmo
+    marcador. Ficam de fora o ``"string"`` explícito, as colunas numéricas e
+    ``datetime64`` e as colunas ``object`` de datas. Sem nada a trocar, a
+    tabela volta sem cópia.
     """
     posicoes = [
         posicao for posicao in range(tabela.shape[1]) if _coluna_com_ausente_a_trocar(tabela.iloc[:, posicao])
@@ -96,9 +89,8 @@ _METODO_CHAMADO: ContextVar[str | None] = ContextVar("metodo_chamado", default=N
 def rotulo_do_metodo_chamado(rotulo: str) -> str:
     """Troca ``X.<metodo>_download()`` por ``X.<metodo>()`` quando o usuário chamou ``<metodo>``.
 
-    ``cjsg`` delega a ``cjsg_download``, onde os kwargs são validados; sem a
-    troca, o ``TypeError`` por kwarg desconhecido citaria um método que o
-    usuário não chamou (#263). Os demais rótulos voltam inalterados.
+    Assim o ``TypeError`` validado em ``cjsg_download`` cita o ``cjsg`` que o
+    usuário chamou. Os demais rótulos voltam inalterados.
     """
     chamado = _METODO_CHAMADO.get()
     sufixo = f".{chamado}_download()"
@@ -144,7 +136,6 @@ def _embrulhar_atributo(atributo: object) -> object | None:
 def recusar_argumentos_desconhecidos(classe: type, kwargs: Mapping[str, Any], dica: str = "") -> None:
     """Levanta ``TypeError`` quando o construtor de ``classe`` recebeu argumento que não conhece.
 
-    Um nome digitado errado (``sleep_tim=``) passaria calado se fosse guardado.
     ``dica`` entra depois da mensagem, com a opção a usar no lugar.
     """
     if kwargs:
@@ -153,10 +144,7 @@ def recusar_argumentos_desconhecidos(classe: type, kwargs: Mapping[str, Any], di
 
 
 def exigir_inteiro_positivo(nome: str, valor: object, *, aceita_none: bool = False) -> None:
-    """Levanta ``TypeError`` se ``valor`` não é inteiro (``bool`` não conta) e ``ValueError`` se é menor que 1.
-
-    Aceita inteiros do numpy, como ``RequestPolicy.max_retries``.
-    """
+    """Levanta ``TypeError`` se ``valor`` não é inteiro (numpy sim, ``bool`` não) e ``ValueError`` se é menor que 1."""
     if aceita_none and valor is None:
         return
     esperado = f"{nome} deve ser {'None ou ' if aceita_none else ''}um inteiro maior que zero, não {valor!r}."
@@ -176,10 +164,8 @@ def recusar_kwargs_sem_efeito(
 ) -> None:
     """``TypeError`` de kwarg desconhecido para campo do ``schema`` que este método ignoraria.
 
-    Serve aos ``*_download`` que validam pelo schema do método composto, em que
-    ``campos`` só têm efeito no composto; sem isto, o pedido some em silêncio.
-    O default do campo no ``schema``, que não pede nada, continua aceito.
-    ``dica`` diz onde o campo tem efeito e fecha a mensagem, entre parênteses.
+    Serve aos ``*_download`` que validam pelo schema do método composto. O
+    default do campo continua aceito; ``dica`` fecha a mensagem, entre parênteses.
     """
     recusados = [
         repr(nome) for nome, valor in kwargs.items() if nome in campos and valor != schema.model_fields[nome].default
@@ -201,25 +187,13 @@ class BaseScraper(ABC):
     def __init_subclass__(cls, **kwargs: Any) -> None:
         """Embrulha os métodos públicos para que texto ausente saia como ``None``.
 
-        Vale também para o ``resultado`` de um ``ColetaParcialError`` que o
-        método levante.
+        Vale também para o ``resultado`` de um ``ColetaParcialError``, e o
+        embrulho registra o método chamado para :func:`rotulo_do_metodo_chamado`.
 
-        O embrulho também registra o método público chamado pelo usuário, que
-        :func:`rotulo_do_metodo_chamado` usa nas mensagens de erro.
-
-        Vale para todo método público alcançável pela classe, inclusive
-        ``staticmethod``, ``classmethod`` e os herdados de mixins que não
-        derivam de ``BaseScraper``. O embrulho é gravado na classe que define
-        o método, e não na subclasse: assim ``mock.patch.object`` no mixin
-        continua alcançando as subclasses pelo MRO, e o ``pickle`` do método,
-        que procura a função pelo ``__qualname__``, encontra o mesmo objeto.
-        O marcador ``_normaliza_saida`` impede embrulhar duas vezes.
-
-        Só entram métodos de raspadores (subclasses de ``BaseScraper``, inclusive
-        as do usuário) e de classes do pacote ``juscraper``. Uma classe de fora
-        misturada ao raspador, como um mixin do usuário ou ``threading.Thread``,
-        não é alterada, porque o embrulho gravado nela valeria para o processo
-        inteiro.
+        O embrulho é gravado na classe que define o método (para
+        ``mock.patch.object`` e ``pickle`` funcionarem), e só em raspadores e
+        classes do pacote ``juscraper``: uma classe de fora misturada ao
+        raspador não é alterada, porque o embrulho valeria para o processo inteiro.
         """
         super().__init_subclass__(**kwargs)
         for nome in dir(cls):
@@ -244,13 +218,7 @@ class BaseScraper(ABC):
 
     @property
     def download_path(self) -> str:
-        """Diretório de download.
-
-        Sem caminho informado, o diretório temporário é criado na primeira
-        leitura, e não na construção: a maior parte dos raspadores nunca
-        grava nele, e um ``mkdtemp`` por construção deixava um diretório
-        vazio para trás a cada instância.
-        """
+        """Diretório de download; sem caminho informado, um temporário criado na primeira leitura."""
         if self._download_path is None:
             with _TRAVA_DIRETORIO_TEMPORARIO:
                 # Segunda checagem: outra thread pode ter criado o diretório
@@ -271,10 +239,7 @@ class BaseScraper(ABC):
     def _pasta_das_pecas(self, *, diretorio: str | Path | None, download_pecas: bool) -> str | None:
         """A pasta, já criada, onde o método composto grava as peças; ``None`` sem ``download_pecas``.
 
-        ``diretorio`` vale sobre :attr:`download_path`, que só é lido (e, sem
-        caminho informado, criado) quando há peças a baixar. O ``diretorio``
-        sem ``download_pecas=True`` já foi avisado pelo schema
-        (:class:`~juscraper.schemas.DownloadPecasMixin`).
+        ``diretorio`` vale sobre :attr:`download_path`, que só é lido quando há peças a baixar.
         """
         if not download_pecas:
             return None

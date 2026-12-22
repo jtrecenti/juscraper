@@ -7,25 +7,40 @@ schemas em :mod:`.schemas` (``InputCJPGEsaj``/``OutputCJPGEsaj``). O limite de
 """
 from __future__ import annotations
 
-import functools
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal, overload
 
 import numpy as np
 import pandas as pd
 
-from ...core.avisos import avisar
-from ...utils.params import apply_input_pipeline_search, validate_intervalo_datas
-from .base import ESAJ_JANELA_ANOS, EsajSearchScraper, somar_contagens_por_janela
+from ...core.exceptions import ColetaParcialError
+from ...utils.params import apply_input_pipeline_search, sem_repetidos
+from .base import EsajSearchScraper
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page
 from .cjpg_parse import cjpg_ler_paginas, cjpg_n_results, cjpg_parse_manager
-from .retomada import baixar_no_esaj, ler_pasta_do_esaj
+from .janelas import ESAJ_JANELA_ANOS, BuscaDoEsaj, baixar_entrada
+from .pessoas import MAGISTRADOS_CJPG, PopupDePessoas
+from .retomada import ler_pasta_do_esaj
 from .schemas import InputCJPGEsaj
 from .sentenca import EsajSentencaScraper
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
+
+CHAVE_DA_DECISAO = "cd_documento"
+"""A coluna que identifica a decisão do cjpg: o código do documento, do link de inteiro teor (#1089).
+
+O processo (``id_processo``) não serve: um processo tem mais de uma decisão no
+cjpg (sentença e embargos de declaração, réus sentenciados em datas
+diferentes). Na medição de #1089, 530 decisões de 04/09/2023 eram de 523
+processos, e nenhum ``cd_documento`` se repetia entre processos diferentes.
+"""
+
+
+def sem_decisoes_repetidas(tabela: pd.DataFrame) -> pd.DataFrame:
+    """A tabela do cjpg sem a linha que repete outra decisão (``cd_documento``); a linha sem ele fica."""
+    return sem_repetidos(tabela, CHAVE_DA_DECISAO)
 
 
 class EsajCjpgScraper(EsajSentencaScraper):
@@ -43,6 +58,10 @@ class EsajCjpgScraper(EsajSentencaScraper):
         "classes_1": "cjpg/classeTreeSelect.do?campoId=classes",
         "assuntos_1": "cjpg/assuntoTreeSelect.do?campoId=assuntos",
         "varas_1": "cjpg/varasTreeSelect.do?campoId=varas",
+    }
+    POPUPS_DE_PESSOAS: ClassVar[dict[str, PopupDePessoas]] = {
+        **EsajSearchScraper.POPUPS_DE_PESSOAS,
+        "relatores_1": MAGISTRADOS_CJPG,
     }
 
     def listar_varas(self, *, grau: str = "1") -> pd.DataFrame:
@@ -72,9 +91,9 @@ class EsajCjpgScraper(EsajSentencaScraper):
     # --- cjpg -----------------------------------------------------------
     # A orquestracao (probe count_only -> auto-chunk -> download -> parse)
     # e compartilhada com ``cjsg`` via ``EsajSearchScraper._run_search``
-    # (Template Method, #205). Os internals de download/parse
-    # (``cjpg_download.py`` + ``cjpg_parse.py``) entram em
-    # ``_run_search`` como hooks resolvidos por nome.
+    # (Template Method, #205). Os ganchos privados de download/parse
+    # (``cjpg_download.py`` + ``cjpg_parse.py``) entram nele pela
+    # ``BuscaDoEsaj`` de :meth:`_busca_cjpg`.
 
     # Mesmas overloads de ``EsajSearchScraper.cjsg``, pelo ``count_only``.
     @overload
@@ -123,186 +142,85 @@ class EsajCjpgScraper(EsajSentencaScraper):
     ) -> pd.DataFrame | int:
         """Pesquisa jurisprudência de primeiro grau do tribunal (CJPG).
 
-        Delega para :meth:`cjpg_download` + :meth:`cjpg_parse` e remove
-        o diretório temporário antes de retornar; se a leitura falha, ou o
+        Baixa e lê como :meth:`cjpg_download` e :meth:`cjpg_parse` e remove o
+        diretório temporário antes de retornar; se a leitura falha, ou o
         download depois de gravar alguma página, o diretório fica, e o erro
-        diz o caminho dele. Diferente do CJSG, aqui
-        ``pesquisa`` aceita string vazia — o usuário pode buscar só por
-        filtros (ex.: todas as decisões de uma vara especifica num
-        intervalo de datas).
+        diz o caminho dele. Cada decisão (``cd_documento``) sai uma vez só,
+        ainda que o portal a liste em mais de uma página. Na busca inteira, se
+        ainda faltam decisões depois de ``max_passadas``, um ``UserWarning``
+        diz quantas.
+
+        O eSAJ aceita até 1 ano entre ``data_julgamento_inicio`` e
+        ``data_julgamento_fim``. Com ``auto_chunk`` (o default), o intervalo
+        maior é dividido em janelas; com ``count_only=True``, o total é a soma
+        das janelas, com as decisões repetidas.
 
         Args:
-            pesquisa: Termo livre buscado na decisão. Default
-                ``""`` (sem termo). No TJSP, limite de 120 caracteres
-                (raises ``QueryTooLongError``).
-            paginas: Páginas 1-based;
-                ``None`` baixa todas. Default ``None``.
-            **kwargs: Filtros aceitos por :class:`InputCJPGEsaj` (todos
-                opcionais; ``None`` = sem filtro):
-
-                * ``classe`` (int | str | list[int | str] | None): ID(s) internos
-                  de classe processual. Backend:
-                  ``classeTreeSelection.values`` (CSV).
-                * ``assunto`` (int | str | list[int | str] | None): ID(s) internos
-                  de assunto. Backend: ``assuntoTreeSelection.values``
-                  (CSV).
-                * ``vara`` (int | str | list[int | str] | None): ID(s) internos de
-                  vara, no formato em árvore do eSAJ (ex.: ``"1-1-1"``).
-                  Backend: ``varasTreeSelection.values`` (CSV).
-                * ``id_processo`` (str | None): Número CNJ formatado para
-                  filtrar uma instância especifica. Normalizado via
-                  :func:`clean_cnj` antes do envio.
-                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
-                  (str | date | None): Intervalo de julgamento.
-                  Aceita ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
-                  ``AAAA/MM/DD``, ``date`` ou ``datetime``.
-                * ``auto_chunk`` (bool): Default ``True``. Quando o
-                  intervalo ``data_julgamento_*`` excede 1 ano,
-                  divide internamente em janelas, baixa cada uma e
-                  concatena com dedup por ``id_processo``. Veja a seção
-                  "Auto-chunking" abaixo.
-                * ``count_only`` (bool): Default ``False``. Se ``True``,
-                  faz só o GET inicial, extrai o total de resultados via
-                  ``cjpg_n_results`` e retorna ``int`` em vez de
-                  ``pd.DataFrame``. Útil pra estimar wall-clock antes de
-                  coleta longa (issue #92). Com ``auto_chunk=True`` +
-                  janela > 1 ano, itera janelas disjuntas e soma —
-                  soma bruta (sem dedup por ``id_processo``). ``paginas``
-                  e ignorado (emite ``UserWarning``).
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada página lida vai para ela, e repetir a
-                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
-                  páginas que faltam; com ``auto_chunk``, cada janela vai para
-                  a sua parte da pasta, e a janela completa não é pedida de
-                  novo. Detalhes em ``docs/api-conventions.qmd``,
-                  "Resumable collection".
+            pesquisa: Termo livre buscado na decisão. Vazio, a busca vai só
+                pelos filtros (ex.: as decisões de uma vara num intervalo de
+                datas).
+            paginas: Páginas 1-based; ``None`` baixa todas. Ignorado com
+                ``count_only=True``, com ``UserWarning``.
+            **kwargs: [Filtros](../filtros.qmd#InputCJPGEsaj) de :class:`InputCJPGEsaj`.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado (via
-                :func:`raise_on_extra_kwargs`).
+            TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido, ou sem
                 termo nem filtro: o eSAJ recusa a busca com "Preencha ao menos
                 um campo de pesquisa.".
+            ValueError: Quando o intervalo de julgamento passa de 1 ano com
+                ``paginas`` (fora de ``count_only``) ou com ``auto_chunk=False``.
             BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
                 mensagem do portal vai no erro.
-            QueryTooLongError: No TJSP, quando ``pesquisa`` excede 120 chars.
-            ColetaParcialError: Quando parte das páginas baixadas não pode
-                ser lida; ``.resultado`` traz o DataFrame das páginas lidas, e
-                a mensagem, a pasta em que os arquivos baixados ficaram. Ver
-                :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_manager`.
+            ColetaParcialError: Quando a coleta para depois de baixar parte
+                do resultado, ou parte das páginas baixadas não pode ser lida;
+                o que foi lido vai em ``.resultado``.
 
         Returns:
-            Resultados parseados (colunas conforme
-                :class:`OutputCJPGEsaj` — ``id_processo``, ``cd_processo`` e
-                campos extras emitidos pelo parser via ``extra='allow'`` —
-                ``classe``, ``assunto``, ``relator``, ``comarca``,
-                ``foro``, ``vara``, ``data_disponibilizacao``, ``decisao``);
-                ``int`` com o total de resultados quando ``count_only=True``.
+            Uma linha por decisão, com as colunas de :class:`OutputCJPGEsaj`
+                (``id_processo``, ``cd_processo``, ``classe``, ``assunto``,
+                ``relator``, o magistrado, ``comarca``, ``foro``, ``vara``,
+                ``data_disponibilizacao``, ``decisao``); ``int`` com o total
+                de resultados quando ``count_only=True``. ``data_disponibilizacao``
+                vem em texto (``DD/MM/AAAA``) e sai vazia quando o eSAJ grava
+                30/12/1899, a data que ele põe no lugar da que falta.
 
         Examples: Exemplo
             >>> import juscraper as jus
-            >>> tjsp = jus.scraper("tjsp")  # ou o TJMS
-            >>> # Busca textual + filtro de vara:
-            >>> df = tjsp.cjpg("dano moral", paginas=range(1, 3),
-            ...                vara="1-1-1")
-            >>> # So filtros (sem termo) — IDs como int ou list:
-            >>> df = tjsp.cjpg(paginas=1, classe=12728, assunto=[3607, 5885],
+            >>> tjms = jus.scraper("tjms")
+            >>> df = tjms.cjpg("dano moral", paginas=range(1, 3))
+            >>> # Só filtros, sem termo:
+            >>> df = tjms.cjpg(paginas=1, classe=12728, assunto=[3607, 5885],
             ...                data_julgamento_inicio="01/01/2024",
             ...                data_julgamento_fim="31/03/2024")
-            >>> # Estimativa pre-scraping (issue #92):
-            >>> n = tjsp.cjpg("dano moral", count_only=True)
-
-        See Also:
-            :class:`~juscraper.courts._esaj.schemas.InputCJPGEsaj` —
-            schema pydantic e a fonte da verdade dos filtros aceitos.
-
-        Auto-chunking (issue #130):
-            Se ``auto_chunk=True`` (default herdado de
-            :class:`~juscraper.schemas.AutoChunkMixin`) e o intervalo
-            ``data_julgamento_*`` exceder 1 ano, a busca é dividida em
-            janelas internas, baixadas e concatenadas com dedup por
-            ``id_processo``. Janela que falha levanta
-            :class:`~juscraper.core.exceptions.ColetaParcialError`, com as
-            janelas que passaram em ``.resultado``. ``auto_chunk=True`` + ``paginas != None``
-            em janela > 1 ano e :class:`ValueError`.
+            >>> n = tjms.cjpg("dano moral", count_only=True)
         """
         # Orquestracao (probe count_only -> auto-chunk -> download -> parse
         # -> cleanup) compartilhada com ``cjsg`` via ``_run_search`` (#205).
-        return self._run_search(
+        return self._run_search(self._busca_cjpg(), pesquisa=pesquisa, paginas=paginas, kwargs=kwargs)
+
+    def _busca_cjpg(self) -> BuscaDoEsaj:
+        """O ``cjpg`` para o :meth:`_run_search`, pelos ganchos privados da família."""
+        return BuscaDoEsaj(
             endpoint="cjpg",
             input_cls=self.INPUT_CJPG,
-            dedup_key="id_processo",
-            pesquisa=pesquisa,
-            paginas=paginas,
-            kwargs=kwargs,
-        )
-
-    def _cjpg_count_only(
-        self,
-        pesquisa: str,
-        paginas: int | np.integer | list | range | None,
-        **kwargs: Any,
-    ) -> int:
-        """Probe leve para ``cjpg(count_only=True)`` — refs #92.
-
-        Faz o GET inicial por janela, extrai ``n_results`` via
-        :func:`cjpg_n_results` e retorna a soma. ``paginas`` é ignorado.
-
-        Multi-janela: se o intervalo ``data_julgamento_*`` excede 1 ano
-        e ``auto_chunk=True``, itera janelas disjuntas via
-        :func:`iter_date_windows`. ``auto_chunk=False`` + janela > 1 ano
-        levanta :class:`ValueError` (consistencia com caminho normal).
-
-        **Fail-fast no auto-chunk**: o caminho normal (:func:`run_auto_chunk`)
-        tenta todas as janelas e levanta
-        :class:`~juscraper.core.exceptions.ColetaParcialError` com o parcial;
-        este probe usa ``sum()``, e a primeira janela que falha aborta a
-        iteracao. Contagem parcial nao tem uso, entao nao vale carrega-la.
-        """
-        if paginas is not None:
-            avisar(
-                "paginas e ignorado quando count_only=True (probe sempre olha so a pagina 1).",
-                UserWarning,
-            )
-
-        inp = apply_input_pipeline_search(
-            self.INPUT_CJPG,
-            f"{type(self).__name__}.cjpg(count_only=True)",
-            pesquisa=pesquisa,
-            paginas=None,
-            kwargs=kwargs,
-            conferir_pesquisa=True,
+            dedup_key=CHAVE_DA_DECISAO,
+            baixar=self._cjpg_baixar,
+            parse=self._cjpg_parse,
+            contar=self._cjpg_count_only,
             nullable_pesquisa=True,
-            max_dias=None,
-            origem_mensagem="O eSAJ",
         )
-        auto_chunk = inp.auto_chunk
-        di = inp.data_julgamento_inicio
-        df_ = inp.data_julgamento_fim
 
-        if not auto_chunk:
-            validate_intervalo_datas(
-                di, df_, max_anos=ESAJ_JANELA_ANOS, rotulo="data_julgamento", origem="O eSAJ",
-            )
+    def _cjpg_count_only(self, inp: InputCJPGEsaj) -> int:
+        """Probe leve de uma janela para ``cjpg(count_only=True)`` — refs #92.
 
-        def _probe(win_i: str | None, win_f: str | None) -> int:
-            r0 = fetch_cjpg_first_page(
-                pesquisa=inp.pesquisa,
-                session=self.session,
-                u_base=self.BASE_URL,
-                classe=inp.classe,
-                assunto=inp.assunto,
-                vara=inp.vara,
-                id_processo=inp.id_processo,
-                data_inicio=win_i,
-                data_fim=win_f,
-            )
-            return cjpg_n_results(r0.content, tribunal=self.tribunal_name)
-
-        if not auto_chunk or di is None or df_ is None:
-            return _probe(di, df_)
-
-        return somar_contagens_por_janela(_probe, di, df_)
+        Faz o GET inicial da janela em ``inp`` e extrai o total via
+        :func:`cjpg_n_results`. A validação e a divisão em janelas ficam em
+        :func:`~juscraper.courts._esaj.janelas.dividir_em_janelas` e
+        :func:`~juscraper.courts._esaj.janelas.somar_contagens_por_janela`.
+        """
+        r0 = fetch_cjpg_first_page(self, inp)
+        return cjpg_n_results(r0.content, tribunal=self.tribunal_name)
 
     def cjpg_download(
         self,
@@ -313,34 +231,30 @@ class EsajCjpgScraper(EsajSentencaScraper):
     ) -> str:
         """Baixa as páginas HTML brutas do CJPG (sem parsear).
 
-        Delega a normalização de ``pesquisa`` ao pipeline (via
-        ``conferir_pesquisa=True`` + ``nullable_pesquisa=True`` —
-        CJPG admite busca aberta com ``pesquisa=""``). Aceita os mesmos parâmetros de
-        :meth:`cjpg`; veja lá a lista completa. Se o download falha depois de
+        Recebe os parâmetros de :meth:`cjpg`. Se o download falha depois de
         gravar alguma página, o diretório fica, e o erro leva o caminho dele
         numa nota.
 
         Args:
-            pesquisa: Termo livre. Default ``""``. No TJSP, limite
-                de 120 chars.
-            paginas: Páginas 1-based;
-                ``None`` baixa todas. Default ``None``.
-            diretorio: Sobrescreve :attr:`download_path`
-                para esta única chamada. Default ``None``.
-            **kwargs: Mesmos filtros aceitos por :meth:`cjpg` (validados
-                por :class:`InputCJPGEsaj`).
-
-        Raises:
-            TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido, ou sem
-                termo nem filtro, como em :meth:`cjpg`.
-            BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim.
-            QueryTooLongError: No TJSP, quando ``pesquisa`` excede 120 chars.
+            pesquisa: Termo livre. Default ``""``.
+            paginas: Páginas 1-based; ``None`` baixa todas.
+            diretorio: Pasta desta chamada, no lugar de :attr:`download_path`.
+            **kwargs: Os filtros de :meth:`cjpg`.
 
         Returns:
             Caminho do diretório onde os HTMLs foram salvos; com ``retomada``,
                 a pasta dela, que :meth:`cjpg_parse` lê.
         """
+        return self._cjpg_download(pesquisa, paginas, diretorio, **kwargs)
+
+    def _cjpg_download(
+        self,
+        pesquisa: str = "",
+        paginas: int | np.integer | list | range | None = None,
+        diretorio: str | Path | None = None,
+        **kwargs: Any,
+    ) -> str:
+        """O :meth:`cjpg_download` da família: valida a chamada e baixa por :func:`~.janelas.baixar_entrada`."""
         inp = apply_input_pipeline_search(
             self.INPUT_CJPG,
             f"{type(self).__name__}.cjpg_download()",
@@ -353,53 +267,43 @@ class EsajCjpgScraper(EsajSentencaScraper):
             origem_mensagem="O eSAJ",
         )
 
-        return baixar_no_esaj(
-            inp,
-            tribunal=self.tribunal_name,
-            metodo="cjpg",
-            baixar=functools.partial(self._cjpg_baixar, inp, diretorio=diretorio),
-        )
+        return baixar_entrada(self._busca_cjpg(), inp, tribunal=self.tribunal_name, diretorio=diretorio)
 
     def _cjpg_baixar(self, inp: InputCJPGEsaj, retomada: Retomada | None, diretorio: str | Path | None = None) -> str:
         """O download do cjpg com a entrada validada: as páginas HTML ou, com ``retomada``, a pasta (ou parte) dela."""
-        return cjpg_download_mod(
-            pesquisa=inp.pesquisa,
-            session=self.session,
-            u_base=self.BASE_URL,
-            download_path=str(diretorio or self.download_path),
-            sleep_time=self.sleep_time,
-            classe=inp.classe,
-            assunto=inp.assunto,
-            vara=inp.vara,
-            id_processo=inp.id_processo,
-            data_inicio=inp.data_julgamento_inicio,
-            data_fim=inp.data_julgamento_fim,
-            paginas=inp.paginas_normalizadas,
-            tribunal=self.tribunal_name,
-            retomada=retomada,
-        )
+        return cjpg_download_mod(self, inp, diretorio, retomada)
 
     def cjpg_parse(self, path: str | Path) -> pd.DataFrame:
         """Lê os arquivos HTML baixados por :meth:`cjpg_download`, ou a pasta de ``retomada``.
 
-        Página que falha num diretório levanta ``ColetaParcialError``, com o
-        DataFrame das demais em ``.resultado``. Ver :func:`cjpg_parse_manager`.
+        A decisão repetida (``cd_documento``), que a ordem instável do portal
+        põe em duas páginas e as novas passadas de :meth:`cjpg_download`
+        gravam de novo, sai uma vez, também no ``.resultado`` do erro.
 
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados,
-                percorrido de forma recursiva, ou a pasta de ``retomada``
-                que :meth:`cjpg_download` devolve.
+                percorrido de forma recursiva, ou a pasta de ``retomada``.
 
         Returns:
-            Uma linha por processo; vazio quando o diretório não tem arquivo
+            Uma linha por decisão; vazio quando o diretório não tem arquivo
                 HTML ou nenhuma página traz resultados.
 
         Raises:
-            BuscaRecusadaError: O arquivo é a recusa do eSAJ, com a mensagem
-                do portal; num diretório, a falha da página vai para o
-                ``ColetaParcialError`` ou o ``ValueError`` de
-                :func:`cjpg_parse_manager`.
+            BuscaRecusadaError: Quando o arquivo é a recusa do eSAJ, com a
+                mensagem do portal.
+            ColetaParcialError: Quando parte das páginas de um diretório não
+                pode ser lida; ``.resultado`` traz as demais.
+            ValueError: Quando nenhum arquivo do diretório pode ser lido.
         """
-        return ler_pasta_do_esaj(
-            path, cjpg_ler_paginas, cjpg_parse_manager, tribunal=self.tribunal_name, metodo="cjpg",
-        )
+        return self._cjpg_parse(path)
+
+    def _cjpg_parse(self, path: str | Path) -> pd.DataFrame:
+        """O :meth:`cjpg_parse` da família, que o :meth:`_run_search` chama sem passar pelo método público."""
+        try:
+            tabela = ler_pasta_do_esaj(
+                path, cjpg_ler_paginas, cjpg_parse_manager, tribunal=self.tribunal_name, metodo="cjpg",
+            )
+        except ColetaParcialError as erro:
+            erro.ajustar_resultado(sem_decisoes_repetidas)
+            raise
+        return sem_decisoes_repetidas(tabela)

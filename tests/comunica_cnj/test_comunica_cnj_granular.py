@@ -1,6 +1,6 @@
 """Detalhes do ComunicaCNJ que os contratos de ``listar_comunicacoes`` não conferiam.
 
-Vieram do teste de mutação (CONTRIBUTING.md > Teste de mutação): a leitura do
+Vieram do teste de mutação (``scripts/mutacao.py``): a leitura do
 ``items`` com o ``itens`` antigo, a normalização do ``texto``, o repasse de
 ``verbose``, ``sleep_time`` e ``politica`` e o início da divisão por data sem
 data inicial.
@@ -33,8 +33,8 @@ from tests._helpers import (
     relogio_do_intervalo,
     timeout_enviado,
 )
-from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_corpo
-from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_page as _add_sample
+from tests.comunica_cnj._listar_comunicacoes_contract import _add_corpo
+from tests.comunica_cnj._listar_comunicacoes_contract import _add_page as _add_sample
 
 
 def _sample(nome: str) -> dict:

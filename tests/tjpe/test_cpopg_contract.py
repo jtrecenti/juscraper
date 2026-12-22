@@ -33,19 +33,14 @@ from tests._helpers import (
     relogio_do_intervalo,
     urls_enviadas,
 )
+from tests.tjpe._cpopg_contract import BASE, CNJ, DETAIL_URL, LIST_URL, _busca, _detalhe, _form
 
-BASE = "https://pje.cloud.tjpe.jus.br/1g/"
-LIST_URL = BASE + "ConsultaPublica/listView.seam"
-DETAIL_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
 DOC_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLoginHTML.seam"
 # Corpo da peça: o visualizador real (``peca.html``, gravado por
 # ``tests/fixtures/capture/tjpe_cpopg.py``), que o download confere pelo link
 # "Gerar PDF" e grava sem mudar um byte.
 DOCUMENTO = load_sample_bytes("tjpe", "cpopg/peca.html")
-SEM_PLAYWRIGHT = ExtraAusenteError("playwright", "waf", uso="a obtenção do cookie aws-waf-token", tribunal="TJPE")
-# O processo de ``search_one_result.html`` e ``detail_normal.html``
-# (``FOUND_CNJ`` do script de captura).
-CNJ = "00147006920218172370"
+SEM_PLAYWRIGHT = ExtraAusenteError("playwright", "navegador", uso="a obtenção do cookie aws-waf-token", tribunal="TJPE")
 CNJ_FORMATADO = "0014700-69.2021.8.17.2370"
 # Segundo CNJ dos lotes; a busca devolve o mesmo sample.
 OUTRO_CNJ = "00000021220248170001"
@@ -71,16 +66,6 @@ def obter(mocker):
     )
 
 
-def _form(status: int = 200):
-    responses.add(
-        responses.GET,
-        LIST_URL,
-        body=load_sample_bytes("tjpe", "cpopg/form_initial.html"),
-        status=status,
-        content_type="text/html;charset=ISO-8859-1",
-    )
-
-
 def _desafio(method: str = responses.GET, url: str = LIST_URL, head_extra: str = ""):
     responses.add(
         method,
@@ -88,24 +73,6 @@ def _desafio(method: str = responses.GET, url: str = LIST_URL, head_extra: str =
         body=load_sample("tjpe", "cpopg/waf_challenge.html").replace("<head>", "<head>" + head_extra, 1),
         status=202,
         content_type="text/html; charset=UTF-8",
-    )
-
-
-def _busca(sample: str = "cpopg/search_one_result.html"):
-    responses.add(
-        responses.POST,
-        LIST_URL,
-        body=load_sample("tjpe", sample),
-        content_type="text/xml; charset=utf-8",
-    )
-
-
-def _detalhe(sample: str = "cpopg/detail_normal.html"):
-    responses.add(
-        responses.GET,
-        DETAIL_URL,
-        body=load_sample_bytes("tjpe", sample),
-        content_type="text/html",
     )
 
 
@@ -315,7 +282,7 @@ def test_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
     _desafio()
 
     # Sem a propagação, o ExtraAusenteError viraria linha só com id_cnj, como processo ausente.
-    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
         tjpe.cpopg(CNJ)
 
 
@@ -331,7 +298,7 @@ def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mock
     _desafio(url=DOC_URL)
 
     # Sem a propagação, cada peça viraria warning e ``pecas`` sairia vazia.
-    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
         tjpe.cpopg(CNJ, download_pecas=True, diretorio=str(tmp_path))
 
 
@@ -387,7 +354,7 @@ def test_cjsg_continua_em_sessao_propria(tjpe):
 def test_erro_ao_gravar_peca_encerra_o_lote(tjpe, mocker, tmp_path, caplog, falha):
     """Disco cheio na peça ``falha`` do 1º CNJ: ele sai com o detalhe, as peças já gravadas e o motivo.
 
-    O erro de gravação encerra o lote (matriz de falhas do ``CONTRIBUTING.md``):
+    O erro de gravação encerra o lote (matriz de falhas de ``core/failures.py``):
     o 2º CNJ sai com o mesmo motivo, sem pedido. O processo do sample tem duas
     peças: falhar na 1ª mostra que a 2ª não é pedida; falhar na 2ª, que a 1ª
     continua em ``pecas``.
@@ -486,7 +453,7 @@ def test_cpopg_download_sem_playwright_o_erro_chega_ao_usuario(tjpe, mocker):
     )
     _desafio()
 
-    with pytest.raises(ExtraAusenteError, match=r"juscraper\[waf\]"):
+    with pytest.raises(ExtraAusenteError, match=r"juscraper\[navegador\]"):
         tjpe.cpopg_download(CNJ)
 
 

@@ -36,7 +36,11 @@ jobs:
             cobertura: true
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          # Histórico completo: tests/test_contribuidores.py lê o git log
+          # inteiro para conferir a seção Contribuidores do README.
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: ${{ matrix.python }}
           cache-dependency-glob: uv.lock
@@ -67,27 +71,54 @@ jobs:
             echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
 
-  # O pyproject.toml aceita pandas>=2.0.0, mas o lock instala o pandas mais novo,
-  # e as pernas acima nunca rodam o piso. Esta perna troca o pandas do lock pela
-  # série do piso e roda a suíte offline. O pandas 2.0 só tem wheel até o Python
-  # 3.11 e foi compilado contra o NumPy 1, que fica abaixo de 2 no mesmo passo; o
-  # pyarrow 26 exige o NumPy 2, e o piso fica com o 25 (pyarrow<26).
-  pytest-piso-pandas:
-    name: pytest (py3.11, piso do pandas)
+  # Roda a suíte offline com cada dependência de [project].dependencies e de
+  # cada extra de usuário no piso do pyproject.toml, que as pernas acima, presas
+  # ao lock e sem extras, nunca rodam. Entra nos `Testes obrigatórios`.
+  # - Python 3.11, o piso do requires-python; o numpy fica em 1.24.4 porque o
+  #   pandas 2.0 só tem wheel até o 3.11, compilado contra o NumPy 1, e o NumPy
+  #   1.25 deprecou o np.find_common_type que o pandas 2.0.0 chama (o aviso
+  #   vira erro pelo filterwarnings da suíte).
+  # - O --upgrade troca a versão do lock, que já satisfaz o requisito. As
+  #   dependências delas ficam na mais nova compatível: uma versão nova pode
+  #   reprovar a perna sem mudança no repositório, e isso é falha real para
+  #   quem instala nos pisos.
+  # - Os extras dev e docs ficam de fora: são ferramentas de quem desenvolve, e
+  #   o pytest e os plugins no piso não são suportados pela suíte.
+  # - Dependência nova, extra de usuário novo ou piso mudado passa por aqui; o
+  #   extra novo ganha também teste com o pacote real em tests/test_extras_reais.py.
+  # - Para rodar localmente, num ambiente à parte (a instalação leva uns 3
+  #   minutos, pelo torch do txtcaptcha):
+  #     UV_PROJECT_ENVIRONMENT=<pasta> uv sync --frozen --extra dev -p 3.11
+  #     VIRTUAL_ENV=<pasta> uv pip install --upgrade --resolution lowest-direct -r pyproject.toml --extra captcha --extra navegador --extra tls "numpy==1.24.4"
+  #     JUSCRAPER_EXIGE_EXTRAS=1 UV_PROJECT_ENVIRONMENT=<pasta> uv run --no-sync pytest tests/test_extras_reais.py <testes de quem usa a dependência>
+  #   A suíte inteira só vale para dependência que todos os raspadores usam
+  #   (lxml, pandas, pydantic). Instalar com `uv pip install -e .[dev]` fora do
+  #   lock traz outras versões dos plugins do pytest (o pytest-asyncio novo
+  #   quebra a coleta).
+  pytest-pisos:
+    name: pytest (py3.11, pisos das dependências)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v10.3.0
+        with:
+          # Histórico completo: tests/test_contribuidores.py lê o git log
+          # inteiro para conferir a seção Contribuidores do README.
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.11"
           cache-dependency-glob: uv.lock
       - name: Instalar dependências de desenvolvimento
         run: uv sync --frozen --extra dev
-      - name: Trocar o pandas do lock pelo piso
-        run: uv pip install "pandas==2.0.*" "numpy<2" "pyarrow<26"
-      # --no-sync: sem ele, o uv run reinstalaria o pandas do lock.
-      - name: Rodar a suíte offline com o piso do pandas
+      - name: Trocar as dependências e os extras de usuário pelos pisos
+        run: uv pip install --upgrade --resolution lowest-direct -r pyproject.toml --extra captcha --extra navegador --extra tls "numpy==1.24.4"
+      # --no-sync: sem ele, o uv run reinstalaria as versões do lock.
+      # JUSCRAPER_EXIGE_EXTRAS: os testes de tests/test_extras_reais.py, que
+      # pulam sem o extra, aqui reprovam.
+      - name: Rodar a suíte offline com os pisos
+        env:
+          JUSCRAPER_EXIGE_EXTRAS: "1"
         run: uv run --no-sync pytest -n auto
 
   # Os testes que rodam docs/sphinx_roles.lua no `quarto pandoc` pulam sem o
@@ -103,34 +134,68 @@ jobs:
       - uses: quarto-dev/quarto-actions/setup@v2
         with:
           version: 1.6.26
-      - uses: astral-sh/setup-uv@v10.3.0
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+          cache-dependency-glob: uv.lock
+      - name: Gerar a referência e a página de filtros
+        run: |
+          uv sync --frozen --extra dev --extra docs
+          cd docs
+          uv run --frozen quartodoc build
+          uv run --frozen quarto render filtros.qmd
+          uv run --frozen quarto render reference
+      - name: Conferir o filtro de papéis Sphinx e a referência
+        env:
+          JUSCRAPER_EXIGE_QUARTO: "1"
+        run: uv run pytest tests/test_docs_papeis_sphinx.py tests/test_docs_referencia.py -rA
+
+  # A mesma suíte offline no Windows, com a libxml2 2.11 das wheels de Windows
+  # do lxml, que o passo abaixo imprime. O shell bash é o Git Bash do runner.
+  pytest-windows:
+    name: pytest (windows-latest, py3.13)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Histórico completo: tests/test_contribuidores.py lê o git log
+          # inteiro para conferir a seção Contribuidores do README.
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.13"
           cache-dependency-glob: uv.lock
       - name: Instalar dependências de desenvolvimento
         run: uv sync --frozen --extra dev
-      - name: Rodar os testes do filtro de papéis Sphinx
-        env:
-          JUSCRAPER_EXIGE_QUARTO: "1"
-        run: uv run pytest tests/test_docs_papeis_sphinx.py -rA
+      - name: Mostrar a versão da libxml2 do lxml
+        run: uv run python -c "from lxml import etree; print('LIBXML_VERSION', etree.LIBXML_VERSION)"
+      - name: Rodar a suíte offline
+        run: uv run pytest -n auto
 
   # Check obrigatório é casado pelo nome do job. Este job dá um nome só para o
   # resultado de todas as pernas bloqueantes, que não muda quando a matriz muda.
   obrigatorios:
     name: Testes obrigatórios
     if: always()
-    needs: [pytest, pytest-piso-pandas, pytest-quarto]
+    needs: [pytest, pytest-pisos, pytest-quarto, pytest-windows]
     runs-on: ubuntu-latest
     steps:
       - name: Conferir o resultado de todas as pernas
         env:
           RESULTADO: ${{ needs.pytest.result }}
-          RESULTADO_PISO: ${{ needs.pytest-piso-pandas.result }}
+          RESULTADO_PISO: ${{ needs.pytest-pisos.result }}
           RESULTADO_QUARTO: ${{ needs.pytest-quarto.result }}
+          RESULTADO_WINDOWS: ${{ needs.pytest-windows.result }}
         run: |
           echo "pytest: $RESULTADO"
-          echo "pytest com o piso do pandas: $RESULTADO_PISO"
+          echo "pytest com os pisos das dependências: $RESULTADO_PISO"
           echo "pytest do filtro Lua no Quarto: $RESULTADO_QUARTO"
+          echo "pytest no Windows: $RESULTADO_WINDOWS"
           test "$RESULTADO" = "success"
           test "$RESULTADO_PISO" = "success"
           test "$RESULTADO_QUARTO" = "success"
+          test "$RESULTADO_WINDOWS" = "success"

@@ -1,8 +1,7 @@
 """Testes de cobertura dos mapeamentos do DataJud (refs #56)."""
 import pytest
 
-from juscraper.aggregators.datajud.client import _resolve_cnj_alias
-from juscraper.aggregators.datajud.mappings import ID_JUSTICA_TRIBUNAL_TO_ALIAS, TRIBUNAL_TO_ALIAS
+from juscraper.aggregators.datajud.mappings import ID_JUSTICA_TRIBUNAL_TO_ALIAS, TRIBUNAL_TO_ALIAS, alias_do_cnj
 
 
 class TestIdJusticaTribunalToAlias:
@@ -128,5 +127,5 @@ class TestCodigoDaUf:
             assert ID_JUSTICA_TRIBUNAL_TO_ALIAS[("8", codigo)] == f"api_publica_tj{uf}", (justica, codigo)
 
     def test_cnj_do_tjmg_consulta_o_indice_do_tjmg(self):
-        assert _resolve_cnj_alias("5000001-23.2024.8.13.0024") == ("api_publica_tjmg", "50000012320248130024")
-        assert _resolve_cnj_alias("1000001-23.2024.8.11.0041") == ("api_publica_tjmt", "10000012320248110041")
+        assert alias_do_cnj("5000001-23.2024.8.13.0024") == "api_publica_tjmg"
+        assert alias_do_cnj("1000001-23.2024.8.11.0041") == "api_publica_tjmt"

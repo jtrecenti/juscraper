@@ -13,12 +13,7 @@ MARGEM_RENOVACAO = 30.0
 
 @dataclass
 class CredencialPdpj:
-    """Par de tokens emitido pelo SSO do PJe.
-
-    ``refresh_token`` fica ``None`` quando o access token veio de fora do
-    fluxo OAuth (variavel de ambiente, ``auth(token)``, cabecalho capturado
-    sem a resposta do endpoint de token).
-    """
+    """Par de tokens do SSO do PJe; ``refresh_token`` é ``None`` quando o access veio de fora do OAuth."""
 
     # ``repr=False``: o repr aparece em traceback com variaveis locais
     # (``pytest -l``, Sentry, IPython verboso) e nao pode levar o token.
@@ -27,10 +22,10 @@ class CredencialPdpj:
 
 
 def ler_exp(token: str) -> float | None:
-    """Devolve o claim ``exp`` do JWT, ou ``None`` quando ele nao existe.
+    """Devolve o claim ``exp`` do JWT, ou ``None`` quando ele não existe.
 
     Raises:
-        jwt.InvalidTokenError: Quando ``token`` nao e um JWT estrutural.
+        jwt.InvalidTokenError: Quando ``token`` não é um JWT estrutural.
     """
     # Sem conferir a assinatura, o PyJWT (>= 2.10.1) ignora ``algorithms`` e
     # desliga as conferencias de ``exp`` e ``aud``: o token vencido ainda e lido.
@@ -45,11 +40,9 @@ def ler_exp(token: str) -> float | None:
 
 
 def vigente(token: str, margem: float = 0.0) -> bool:
-    """Diz se o token ainda vale por mais ``margem`` segundos.
+    """Diz se o token ainda vale por mais ``margem`` segundos; sem ``exp`` ou não JWT, conta como vigente.
 
-    Token sem ``exp`` conta como vigente, como no ``auth()`` dos scrapers.
-    Token que nao e JWT tambem: o refresh token do Keycloak costuma ser JWT,
-    mas se deixar de ser, quem decide a validade e o SSO ao receber o POST.
+    Para token que não é JWT, quem decide a validade é o SSO ao receber o POST.
     """
     try:
         exp = ler_exp(token)
@@ -59,11 +52,7 @@ def vigente(token: str, margem: float = 0.0) -> bool:
 
 
 def utilizavel(credencial: CredencialPdpj) -> bool:
-    """Diz se a credencial ainda serve sem novo login.
-
-    Serve quando o access token e JWT e vale agora, ou quando ha refresh token
-    vigente para renova-lo na primeira requisicao.
-    """
+    """Diz se a credencial serve sem novo login: access JWT vigente, ou refresh vigente para renová-lo."""
     try:
         ler_exp(credencial.access_token)
     except jwt.InvalidTokenError:

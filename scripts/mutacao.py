@@ -3,7 +3,34 @@
 O mutmut só lê a configuração do ``[tool.mutmut]`` do pyproject.toml, uma para
 o repositório inteiro. Este script troca, na configuração carregada, os módulos
 mutados e os testes pelos da área pedida e repassa o resto da linha de comando
-ao mutmut. Como rodar e como ler: CONTRIBUTING.md > Teste de mutação.
+ao mutmut. A mutação não roda no CI: é rotina manual, por área (``AREAS``), quando uma área ganha muitos testes
+novos ou antes de uma refatoração; para uma área nova, acrescente uma entrada em ``AREAS``.
+
+Uso, da raiz, em segundo plano e com o log em arquivo (``--max-children 2`` em máquina compartilhada; uma área por
+vez, ``ps -Ao command | grep mutacao.py`)::
+
+    uv run --with mutmut==3.9.0 python -u scripts/mutacao.py utils-core run --max-children 2 > mutacao.log 2>&1
+    uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core results --all true
+    uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core sobreviventes > sobreviventes.txt
+    uv run --with mutmut==3.9.0 python scripts/mutacao.py utils-core show <nome do mutante>
+
+Notas:
+
+- Mutante morto = algum teste falhou; sobrevivente = nenhum teste reparou. Para cada sobrevivente: escrever o teste que
+  o mata (contra sample, e não contra detalhe de implementação), anotar no PR se for equivalente (texto de log) ou
+  remover o código morto. Só remover teste com evidência de que nenhum mutante depende dele; os testes de regra do
+  repositório (paridade docstring/schema, lint, complexidade, contratos) ficam.
+- Para refazer só alguns mutantes, passe o nome ou o padrão ao ``run`` (no zsh, entre aspas). Não rode ``show`` num
+  laço (um processo por mutante): leia os ``.meta`` num processo só. No ``.meta``, 0 é sobrevivente; 35, -24 e -11 são
+  ``suspicious``, ``timeout`` e ``segfault``.
+- Teste que falha com o código reescrito, antes de qualquer mutante, impede a rodada (``failed to collect stats``) e
+  vai para ``fora`` da área, com o motivo: o que lê o fonte ou lista as funções do pacote (o mutmut acrescenta cópias
+  ``x_<função>__mutmut_<n>``) e o que confere o arquivo apontado por um aviso (``stacklevel``).
+- Código que roda na importação não é conferido contra o mutante; para o teste enxergá-lo, crie a classe dentro
+  do teste.
+- Antes de confiar no número de uma área nova, aplique à mão um mutante morto e um sobrevivente (``mutmut apply``, que
+  não serve em função com ``@overload``) e rode o ``pytest`` da área: se tudo sobrevive ou tudo morre, os testes estão
+  importando o código original. Mudar ``pytest_add_cli_args`` zera todos os resultados.
 """
 
 import importlib
@@ -22,7 +49,7 @@ SEM_ESCAPE_NOS_IDS = ["-o", "disable_test_id_escaping_and_forfeit_all_rights_to_
 
 # Por área: os módulos mutados, os testes que o mutmut roda contra eles e os
 # testes deixados de fora, que falham com o código reescrito pelo mutmut antes
-# de qualquer mutante (CONTRIBUTING.md > Teste de mutação).
+# de qualquer mutante (ver o docstring do módulo).
 AREAS: dict[str, dict[str, list[str]]] = {
     "utils-core": {
         "mutar": [
@@ -35,7 +62,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/utils",
             "tests/propriedades",
             "tests/schemas",
-            "tests/test_deprecacao.py",
+            "tests/test_filtros_so_nomeados.py",
             "tests/test_texto_normalizado.py",
             "tests/test_ementa_paragrafos.py",
             "tests/test_sleep_time_configuravel.py",
@@ -57,8 +84,6 @@ AREAS: dict[str, dict[str, list[str]]] = {
             # Conferem o arquivo apontado pelo aviso (stacklevel).
             "tests/core/test_avisos.py::test_aviso_chamado_daqui_aponta_para_esta_linha",
             "tests/core/test_avisos.py::test_aviso_emitido_dentro_do_pacote_pula_os_quadros_do_pacote",
-            "tests/test_deprecacao.py::TestResolveDeprecatedValue::test_aviso_do_valor_deprecado_aponta_para_quem_chamou",
-            "tests/test_deprecacao.py::TestPosicionaisDeprecados::test_aviso_da_posicao_deprecada_aponta_para_quem_chamou",
         ],
     },
     "agregadores": {
@@ -140,7 +165,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             # Dos arquivos de vários tribunais, só os testes com casos do TRF.
             "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
             "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
-            "tests/test_deprecacao.py::test_filtro_so_nomeado_por_posicao_levanta_typeerror",
+            "tests/test_filtros_so_nomeados.py::test_filtro_so_nomeado_por_posicao_levanta_typeerror",
         ],
         "fora": [
             # Leem o fonte ou listam as funções do pacote.

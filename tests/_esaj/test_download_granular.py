@@ -3,7 +3,7 @@
 Cobrem o que os contratos por tribunal não alcançam: os GETs das páginas
 seguintes na aba de decisões monocráticas, cujos samples reais cabem todos em
 uma página, a primeira página gravada em busca sem resultado, a conferência de
-cada página baixada (``CONTRIBUTING.md`` > **Conferência de cada resposta**) e
+cada página baixada e
 o tamanho de página de cada tribunal.
 """
 from __future__ import annotations
@@ -11,7 +11,6 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Literal
 
 import pytest
 import responses
@@ -20,24 +19,18 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.courts._esaj.download import download_cjsg_pages
-from juscraper.courts._esaj.schemas import InputCJSGEsajPuro
 from tests._esaj.conferencia import sem_input_de_total
-from tests._helpers import load_sample, load_sample_bytes, params_enviados, relogio_do_intervalo, timeout_enviado
+from tests._helpers import (
+    leituras_do_corpo,
+    load_sample,
+    load_sample_bytes,
+    params_enviados,
+    relogio_do_intervalo,
+    timeout_enviado,
+    trocar,
+)
 
 BASE = "https://esaj.tjac.jus.br/"
-
-
-def _baixar(tmp_path: Path, *, tipo_decisao: Literal["acordao", "monocratica"], n_pags: int) -> Path:
-    return Path(
-        download_cjsg_pages(
-            scraper=jus.scraper("tjac", sleep_time=0),
-            inp=InputCJSGEsajPuro(pesquisa="dano moral", tipo_decisao=tipo_decisao),
-            body={},
-            download_path=str(tmp_path),
-            get_n_pags_callback=lambda _html: n_pags,
-        )
-    )
 
 
 def _add(metodo: str, caminho: str, body: bytes = b"<html></html>", **kwargs) -> None:
@@ -62,7 +55,8 @@ def test_paginas_seguintes_pedem_a_aba_do_tipo_de_decisao(tmp_path, tipo_decisao
             match=[query_param_matcher({"tipoDeDecisao": aba, "pagina": pagina})],
         )
 
-    pasta = _baixar(tmp_path, tipo_decisao=tipo_decisao, n_pags=2)
+    scraper = jus.scraper("tjac", sleep_time=0, download_path=str(tmp_path))
+    pasta = Path(scraper.cjsg_download("dano moral", tipo_decisao=tipo_decisao, paginas=2))
 
     gets = [params_enviados(chamada.request) for chamada in responses.calls if chamada.request.method == "GET"]
     assert [(params["tipoDeDecisao"], params["pagina"]) for params in gets] == [(aba, "1"), (aba, "2")]
@@ -75,7 +69,8 @@ def test_busca_sem_resultado_guarda_a_primeira_pagina_com_os_bytes_recebidos(tmp
     _add(responses.POST, "resultadoCompleta.do")
     _add(responses.GET, "trocaDePagina.do", vazia)
 
-    pasta = _baixar(tmp_path, tipo_decisao="acordao", n_pags=0)
+    scraper = jus.scraper("tjac", sleep_time=0, download_path=str(tmp_path))
+    pasta = Path(scraper.cjsg_download("dano moral"))
 
     assert [arquivo.read_bytes() for arquivo in pasta.iterdir()] == [vazia]
 
@@ -154,12 +149,12 @@ def test_pagina_seguinte_sem_linhas_dentro_do_total_levanta(tmp_path, mocker):
     [
         (
             lambda: _sem_linhas(load_sample_bytes("tjac", "cjsg/results_normal_page_01.html")),
-            r"^TJAC: a página 1 da busca veio sem resultados, mas deveria trazer resultados, "
-            r"porque a busca tem 13929 resultados\.$",
+            (r"^TJAC: a página 1 da busca veio sem resultados, mas deveria trazer resultados, "
+            r"porque a busca tem 13929 resultados\.$"),
         ),
         (
             lambda: sem_input_de_total(
-                load_sample("tjac", "cjsg/results_normal_page_01.html").replace("Resultados", "Itens")
+                trocar(load_sample("tjac", "cjsg/results_normal_page_01.html"), "Resultados", "Itens")
             ),
             r"^TJAC\b.*não traz a contagem",
         ),
@@ -277,3 +272,19 @@ def _so_as_primeiras_linhas(html: bytes, quantas: int) -> bytes:
     for linha in soup.select("tr.fundocinza1")[quantas:]:
         linha.decompose()
     return str(soup).encode("latin1", "replace")
+
+
+@responses.activate
+def test_primeira_pagina_e_lida_uma_vez_para_a_contagem_e_a_conferencia(tmp_path, mocker):
+    """O total de páginas e a conferência da página 1 saem da mesma leitura do HTML."""
+    paginas = _paginas_reais()
+    leituras = leituras_do_corpo(mocker, paginas["1"], "latin1")
+    _add(responses.POST, "resultadoCompleta.do")
+    for pagina, corpo in paginas.items():
+        aba = query_param_matcher({"tipoDeDecisao": "A", "pagina": pagina})
+        _add(responses.GET, "trocaDePagina.do", corpo, match=[aba])
+
+    pasta = jus.scraper("tjac", sleep_time=0, download_path=str(tmp_path)).cjsg_download("dano moral", paginas=[1, 2])
+
+    assert len(list(Path(pasta).iterdir())) == 2
+    assert len(leituras) == 1

@@ -1,17 +1,16 @@
 """Parses downloaded files from the TJSP Consulta de Processos Originarios do Primeiro Grau (CPOSG)."""
-import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
 
 import pandas as pd
-from bs4 import BeautifulSoup
-from bs4.element import Comment, PageElement, Script, Stylesheet, Tag, TemplateString
 from tqdm import tqdm
 
 from ...core.avisos import avisar
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
+from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from .._esaj.cpopg_parse import arquivos_candidatos, split_incident_header
-from .._esaj.falhas_processo import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta
+from .._esaj.falhas_processo import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, numero_da_chave
+from .._esaj.secoes import linhas_do_historico_de_classes
 
 _FIELD_MAPPING = (
     ('classe', 'classe'),
@@ -114,28 +113,28 @@ def _linhas(arquivos: Iterable[Path], sem_arquivo: dict[str, str]) -> tuple[list
             continue
         dados.append({'processo': cnj_da_pasta(arq), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA})
         falhas.append(f"{arq}: {MOTIVO_RESPOSTA_INESPERADA} ({erro})")
-    dados.extend({'processo': cnj, COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items())
+    dados.extend({'processo': numero_da_chave(cnj), COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items())
     return dados, falhas
 
 
-def _extract_header(soup: BeautifulSoup) -> dict:
+def _extract_header(doc: HtmlElement) -> dict:
     """Extract process identifiers and status tags."""
     result = {}
     # No cabeçalho atual, o número fica em span#numeroProcesso.
-    numero = soup.find('span', id='numeroProcesso')
-    texto_numero = numero.get_text(strip=True) if numero else None
+    numero = css_first(doc, 'span#numeroProcesso')
+    texto_numero = element_text(numero, strip=True) if numero is not None else None
     if texto_numero:
         result['id_original'] = result['processo'] = texto_numero
     else:
-        result.update(_extract_header_sem_numero(soup))
+        result.update(_extract_header_sem_numero(doc))
 
-    status_tags = soup.select('span.unj-tag')
+    status_tags = css_select(doc, 'span.unj-tag')
     if status_tags:
-        result['status'] = ' / '.join(tag.get_text(strip=True) for tag in status_tags)
+        result['status'] = ' / '.join(element_text(tag, strip=True) for tag in status_tags)
     return result
 
 
-def _extract_header_sem_numero(soup: BeautifulSoup) -> dict:
+def _extract_header_sem_numero(doc: HtmlElement) -> dict:
     """Lê o cabeçalho de uma página sem ``span#numeroProcesso``.
 
     Na página de incidente, span.unj-larger traz "Embargos de Declaração
@@ -143,127 +142,150 @@ def _extract_header_sem_numero(soup: BeautifulSoup) -> dict:
     de um incidente ("Embargos de Declaração - 50000") ou do processo de 1ª
     instância.
     """
-    processo_tag = soup.select_one('span.unj-larger')
-    texto = processo_tag.get_text(strip=True) if processo_tag else ''
+    processo_tag = css_first(doc, 'span.unj-larger')
+    texto = element_text(processo_tag, strip=True) if processo_tag is not None else ''
     cnj, classe = split_incident_header(texto)
     if cnj:
         return {'id_original': cnj, 'processo': cnj, 'classe': classe}
 
     fields = {}
-    id_link = soup.select_one("a[href*='processo.codigo']")
-    if id_link:
-        fields['id_original'] = id_link.get_text(strip=True)
-    if processo_tag:
+    id_link = css_first(doc, "a[href*='processo.codigo']")
+    if id_link is not None:
+        fields['id_original'] = element_text(id_link, strip=True)
+    if processo_tag is not None:
         fields['processo'] = texto
     return fields
 
 
-def _extract_labeled_fields(soup: BeautifulSoup) -> dict:
+def _extract_labeled_fields(doc: HtmlElement) -> dict:
     """Map visible CPOSG labels to canonical result fields."""
     fields = {}
-    for div in soup.find_all('div'):
-        label_span = div.find('span', class_='unj-label')
-        if not label_span:
+    for div in doc.iter('div'):
+        label_span = css_first(div, 'span.unj-label')
+        if label_span is None:
             continue
-        label_text = label_span.get_text(strip=True).lower()
-        value_div = div.find('div')
-        if not value_div:
+        label_text = element_text(label_span, strip=True).lower()
+        value_div = div.find('.//div')
+        if value_div is None:
             continue
         field_name = next((field for label, field in _FIELD_MAPPING if label in label_text), None)
         if field_name:
-            fields[field_name] = value_div.get_text(strip=True)
+            fields[field_name] = element_text(value_div, strip=True)
     return fields
 
 
-def _extract_movement_text(desc_cell: Tag) -> str:
+def _e_span_italico(node: HtmlElement) -> bool:
+    return node.tag == 'span' and 'italic' in (node.get('style') or '')
+
+
+def _iterar_textos_sem_italico(el: HtmlElement) -> Iterator[str]:
+    if _e_span_italico(el):
+        return
+    if el.text:
+        yield el.text
+    for child in el:
+        yield from _iterar_textos_sem_italico(child)
+        if child.tail:
+            yield child.tail
+
+
+def _texto_sem_italico(node: HtmlElement, *, separator: str = '', strip: bool = True) -> str:
+    """Texto de ``node`` ignorando qualquer ``<span>`` com ``style`` itálico."""
+    textos = _iterar_textos_sem_italico(node)
+    if strip:
+        return separator.join(val for t in textos if (val := t.strip()))
+    return separator.join(textos)
+
+
+def _extract_movement_text(desc_cell: HtmlElement) -> str:
     """Extract a movement label without its italic description."""
-    movimento_link = desc_cell.find('a', class_='linkMovVincProc')
-    if movimento_link:
-        return str(movimento_link.get_text(strip=True))
+    movimento_link = css_first(desc_cell, 'a.linkMovVincProc')
+    if movimento_link is not None:
+        return element_text(movimento_link, strip=True)
 
-    temp_cell = BeautifulSoup(str(desc_cell), 'html.parser')
-    for span in temp_cell.find_all('span', style=lambda value: value and 'italic' in value):
-        span.decompose()
+    antes_br: list[str] = []
+    tem_br = False
+    if desc_cell.text:
+        antes_br.append(desc_cell.text)
+    for child in desc_cell:
+        if child.tag == 'br':
+            tem_br = True
+            break
+        if not _e_span_italico(child):
+            antes_br.append(_texto_sem_italico(child, strip=False))
+        if child.tail:
+            antes_br.append(child.tail)
 
-    br_tag = temp_cell.find('br')
-    if not br_tag:
-        return str(temp_cell.get_text(strip=True))
+    if not tem_br:
+        return _texto_sem_italico(desc_cell, strip=True)
 
-    movimento = ''.join(
-        str(sibling)
-        for sibling in br_tag.previous_siblings
-        if isinstance(sibling, str)
-        or (hasattr(sibling, 'get_text') and getattr(sibling, 'name', None) != 'br')
-    ).strip()
+    movimento = ''.join(antes_br).strip()
     if movimento:
         return movimento
-    return str(temp_cell.get_text(separator=' ', strip=True)).split('\n')[0].strip()
+    return _texto_sem_italico(desc_cell, separator=' ', strip=True).split('\n')[0].strip()
 
 
-def _extract_movements(movs_table: Tag) -> list[dict]:
+def _extract_movements(movs_table: HtmlElement) -> list[dict]:
     """Extract the movement table in displayed order."""
     movements = []
-    for row in movs_table.find_all('tr', class_='movimentacaoProcesso'):
-        cells = row.find_all('td')
-        if len(cells) < 3 or not cells[0].get_text(strip=True):
+    for row in css_select(movs_table, 'tr.movimentacaoProcesso'):
+        cells = list(row.iter('td'))
+        if len(cells) < 3 or not element_text(cells[0], strip=True):
             continue
         desc_cell = cells[2]
-        descricao_span = desc_cell.find('span', style=lambda value: value and 'italic' in value)
+        descricao_span = next((span for span in desc_cell.iter('span') if _e_span_italico(span)), None)
         movements.append({
-            'data': cells[0].get_text(strip=True),
+            'data': element_text(cells[0], strip=True),
             'movimento': _extract_movement_text(desc_cell),
-            'descricao': descricao_span.get_text(strip=True) if descricao_span else '',
+            'descricao': element_text(descricao_span, strip=True) if descricao_span is not None else '',
         })
     return movements
 
 
-# ``str()`` of these strings returns their raw content, which ``get_text`` would skip.
-_NON_TEXT_STRINGS = (Comment, Script, Stylesheet, TemplateString)
 _NON_TEXT_TAGS = frozenset({'input', 'script', 'style'})
 
 
-def _party_child_text(child: PageElement) -> str:
-    """Return the visible text of one direct child of a party cell."""
-    if isinstance(child, Tag):
-        return '' if child.name in _NON_TEXT_TAGS else str(child.get_text(' ', strip=True))
-    if isinstance(child, _NON_TEXT_STRINGS):
-        return ''
-    return str(child).strip()
-
-
-def _split_party_cell(cell: Tag) -> list[str]:
+def _split_party_cell(cell: HtmlElement) -> list[str]:
     """Split a party cell at ``br`` boundaries without joining adjacent labels."""
     segments: list[str] = []
     pieces: list[str] = []
-    for child in cell.children:
-        if isinstance(child, Tag) and child.name == 'br':
-            segment = ' '.join(pieces).strip()
-            if segment:
-                segments.append(segment)
-            pieces = []
-            continue
-        text = _party_child_text(child)
-        if text:
-            pieces.append(text)
 
-    segment = ' '.join(pieces).strip()
-    if segment:
-        segments.append(segment)
+    def _flush() -> None:
+        segment = ' '.join(pieces).strip()
+        if segment:
+            segments.append(segment)
+        pieces.clear()
+
+    if cell.text and cell.text.strip():
+        pieces.append(cell.text.strip())
+    for child in cell:
+        if child.tag == 'br':
+            _flush()
+        elif child.tag not in _NON_TEXT_TAGS:
+            text = element_text(child, ' ', strip=True)
+            if text:
+                pieces.append(text)
+        if child.tail and child.tail.strip():
+            pieces.append(child.tail.strip())
+
+    _flush()
     return segments
 
 
-def _extract_parties(soup: BeautifulSoup) -> list[dict]:
+def _extract_parties(doc: HtmlElement) -> list[dict]:
     """Extract parties and their roles."""
-    partes_table = soup.find(id='tableTodasPartes') or soup.find(id='tablePartesPrincipais')
-    if not partes_table or soup.find(string=re.compile("Não há Partes")):
+    partes_table = css_first(doc, '#tableTodasPartes')
+    if partes_table is None:
+        partes_table = css_first(doc, '#tablePartesPrincipais')
+    if partes_table is None or any("Não há Partes" in texto for texto in doc.itertext()):
         return []
 
     parties = []
-    for index, row in enumerate(partes_table.find_all('tr')):
-        cells = row.find_all('td')
+    for index, row in enumerate(partes_table.iter('tr')):
+        cells = list(row.iter('td'))
         if len(cells) < 2:
             continue
-        party_type = cells[0].get_text(' ', strip=True).removesuffix(':').strip()
+        party_type = element_text(cells[0], ' ', strip=True).removesuffix(':').strip()
         segments = _split_party_cell(cells[1])
         if not segments:
             continue
@@ -286,29 +308,10 @@ def _extract_parties(soup: BeautifulSoup) -> list[dict]:
     return parties
 
 
-def _extract_history(soup: BeautifulSoup) -> list[list[str]]:
-    """Lê as linhas do histórico de classes (``#tdHistoricoDeClasses``).
-
-    A página atual do 2º grau não mostra o histórico, nem quando a classe foi
-    corrigida (em 26/11/2026, o 1089223-45.2024.8.26.0053 trazia a
-    movimentação "Realizado Correção de Classe" e nenhum bloco de histórico).
-    Nela, a coluna sai ``[]``; o seletor fica para o formato antigo da página.
-    """
-    hist_table = soup.find(id='tdHistoricoDeClasses')
-    if not hist_table:
-        return []
-    history = []
-    for row in hist_table.find_all('tr'):
-        cells = row.find_all('td')
-        if cells:
-            history.append([cell.get_text(strip=True) for cell in cells])
-    return history
-
-
-def _extract_decisions(tables: list) -> list[dict]:
+def _extract_decisions(tables: list[HtmlElement]) -> list[dict]:
     """Extract judgment rows after the judgment-status header."""
     header_index = next(
-        (index for index, table in enumerate(tables) if "Situação do julgamento" in table.get_text()),
+        (index for index, table in enumerate(tables) if "Situação do julgamento" in element_text(table)),
         -1,
     )
     if header_index < 0 or header_index + 1 >= len(tables):
@@ -316,24 +319,24 @@ def _extract_decisions(tables: list) -> list[dict]:
 
     decisions = []
     for table in tables[header_index + 1:]:
-        for row in table.find_all('tr'):
-            cells = row.find_all('td')
+        for row in table.iter('tr'):
+            cells = list(row.iter('td'))
             if len(cells) < 3:
                 continue
-            data = cells[0].get_text(strip=True)
+            data = element_text(cells[0], strip=True)
             if data and not data.isalpha():
                 decisions.append({
                     'data': data,
-                    'situacao': cells[1].get_text(strip=True),
-                    'decisao': cells[2].get_text(strip=True),
+                    'situacao': element_text(cells[1], strip=True),
+                    'decisao': element_text(cells[2], strip=True),
                 })
     return decisions
 
 
-def _extract_composition(tables: list) -> tuple[list[dict], str | None]:
+def _extract_composition(tables: list[HtmlElement]) -> tuple[list[dict], str | None]:
     """Extract chamber composition and the first relator fallback."""
     composition_table = next(
-        (table for table in tables if table.get_text().strip().startswith("Relator")),
+        (table for table in tables if element_text(table).strip().startswith("Relator")),
         None,
     )
     if composition_table is None:
@@ -341,56 +344,57 @@ def _extract_composition(tables: list) -> tuple[list[dict], str | None]:
 
     composition = []
     fallback_relator = None
-    for row in composition_table.find_all('tr'):
-        cells = row.find_all('td')
+    for row in composition_table.iter('tr'):
+        cells = list(row.iter('td'))
         if len(cells) < 2:
             continue
-        participation = cells[0].get_text(strip=True)
+        participation = element_text(cells[0], strip=True)
         if not participation:
             continue
-        magistrate = cells[1].get_text(strip=True)
+        magistrate = element_text(cells[1], strip=True)
         composition.append({'participacao': participation, 'magistrado': magistrate})
         if participation == "Relator" and magistrate and fallback_relator is None:
             fallback_relator = magistrate
     return composition, fallback_relator
 
 
-def _extract_first_instance(tables: list) -> list[dict]:
+def _extract_first_instance(tables: list[HtmlElement]) -> list[dict]:
     """Extract first-instance references linked to the appeal."""
     header_index = next(
-        (index for index, table in enumerate(tables) if "Nº de 1ª instância" in table.get_text()),
+        (index for index, table in enumerate(tables) if "Nº de 1ª instância" in element_text(table)),
         -1,
     )
     if header_index < 0 or header_index + 1 >= len(tables):
         return []
 
     first_instance = []
-    for row in tables[header_index + 1].find_all('tr'):
-        cells = row.find_all('td')
+    for row in tables[header_index + 1].iter('tr'):
+        cells = list(row.iter('td'))
         if len(cells) < 5:
             continue
         first_instance.append({
-            'id_1a_inst': cells[0].get_text(strip=True),
-            'foro': cells[1].get_text(strip=True),
-            'vara': cells[2].get_text(strip=True),
-            'juiz': cells[3].get_text(strip=True),
-            'obs': cells[4].get_text(strip=True),
+            'id_1a_inst': element_text(cells[0], strip=True),
+            'foro': element_text(cells[1], strip=True),
+            'vara': element_text(cells[2], strip=True),
+            'juiz': element_text(cells[3], strip=True),
+            'obs': element_text(cells[4], strip=True),
         })
     return first_instance
 
 
 def cposg_parse_single_html(html_path: str | Path) -> list[dict]:
     """Parse a single HTML document from CPOSG."""
-    with Path(html_path).open('r', encoding='utf-8') as file:
-        soup = BeautifulSoup(file.read(), 'html.parser')
+    doc = parse_html(Path(html_path).read_text(encoding='utf-8'))
 
-    if soup.select('.linkProcesso'):
+    if css_select(doc, '.linkProcesso'):
         return []
     # Formato antigo: tabelaTodasMovimentacoes. Atual: o eSAJ carrega as
     # movimentações à parte, e cposg_download as grava em tabelaMovimentacoesAjax.
-    movs_table = soup.find(id='tabelaTodasMovimentacoes') or soup.find(id='tabelaMovimentacoesAjax')
+    movs_table = css_first(doc, '#tabelaTodasMovimentacoes')
     if movs_table is None:
-        if soup.find(id='containerMovimentacoesAjax') is None:
+        movs_table = css_first(doc, '#tabelaMovimentacoesAjax')
+    if movs_table is None:
+        if css_first(doc, '#containerMovimentacoesAjax') is None:
             return []
         avisar(
             f"{html_path}: a página do processo não traz as movimentações, que o eSAJ "
@@ -398,13 +402,13 @@ def cposg_parse_single_html(html_path: str | Path) -> list[dict]:
             "processo de novo com cposg_download, que grava as movimentações no HTML."
         )
 
-    result = _extract_header(soup)
-    result.update(_extract_labeled_fields(soup))
+    result = _extract_header(doc)
+    result.update(_extract_labeled_fields(doc))
     result['movimentacoes'] = _extract_movements(movs_table) if movs_table is not None else []
-    result['partes'] = _extract_parties(soup)
-    result['historico'] = _extract_history(soup)
+    result['partes'] = _extract_parties(doc)
+    result['historico'] = linhas_do_historico_de_classes(doc)
 
-    detail_tables = soup.select(f"table[style='{_DETAIL_TABLE_STYLE}']")
+    detail_tables = css_select(doc, f"table[style='{_DETAIL_TABLE_STYLE}']")
     result['decisoes'] = _extract_decisions(detail_tables)
     composition, fallback_relator = _extract_composition(detail_tables)
     if fallback_relator and not result.get('relator'):

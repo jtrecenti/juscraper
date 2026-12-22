@@ -27,8 +27,6 @@ TEXTOS = {
     "Sem evidência ou após {dias} dias, o estado passa a não verificado na próxima geração. "
     "A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.",
     "gerado": "Tabelas geradas em {data}.",
-    "politica": "[Critérios e atualização](https://github.com/jtrecenti/juscraper/blob/main/"
-    "CONTRIBUTING.md#status-dos-raspadores)",
     "tribunal": "Tribunais",
     "agregador": "Agregadores",
     "cabecalho": "Fonte | Endpoint | Estado | Verificação | Válido até",
@@ -133,7 +131,7 @@ def renderizar(registro: Registro, hoje: date) -> str:
     linhas = [
         INICIO, f"## {TEXTOS['titulo']}", "",
         TEXTOS["aviso"].format(dias=registro.validade_dias), "",
-        TEXTOS["gerado"].format(data=hoje.isoformat()), "", TEXTOS["politica"], "",
+        TEXTOS["gerado"].format(data=hoje.isoformat()), "",
     ]
     detalhes = []
     for tipo in ("tribunal", "agregador"):
@@ -159,8 +157,8 @@ def renderizar(registro: Registro, hoje: date) -> str:
                     detalhes.extend([
                         f"#### {escapar(fonte.nome)}: `{endpoint}`", "",
                         escapar(observacao.motivo), "",
-                        f"{TEXTOS['contexto']}: {escapar(observacao.cenario)}. "
-                        f"{TEXTOS['versao']}: {escapar(observacao.versao)}.", "",
+                        (f"{TEXTOS['contexto']}: {escapar(observacao.cenario)}. "
+                        f"{TEXTOS['versao']}: {escapar(observacao.versao)}."), "",
                         " · ".join(
                             f"[{TEXTOS['evidencia']} {indice}]({url})"
                             for indice, url in enumerate(observacao.evidencias, 1)

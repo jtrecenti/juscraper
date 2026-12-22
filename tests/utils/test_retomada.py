@@ -6,8 +6,11 @@ parse vira cada item numa linha. Os contratos por tribunal ficam em
 """
 from __future__ import annotations
 
+import contextlib
 import json
+import os
 import pickle
+import sqlite3
 from collections.abc import Callable
 from datetime import UTC, date, datetime
 from pathlib import Path, PureWindowsPath
@@ -17,12 +20,12 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
-from juscraper.schemas import DiretorioMixin, PaginasMixin, RetomadaMixin
+from juscraper.schemas import PaginasMixin, RetomadaMixin
 from juscraper.utils.pagination import (
-    Contagem,
     PastaDeRetomada,
     Retomada,
     _identidade,
+    _tabelas,
     baixar_com_retomada,
     baixar_paginas_pedidas,
     identidade_da_busca,
@@ -30,11 +33,22 @@ from juscraper.utils.pagination import (
     selecao_de_paginas,
     tabela_da_retomada,
 )
-from juscraper.utils.pagination import _parquet as parquet_mod
 from juscraper.utils.pagination.chaves import LIMITE_DA_CHAVE, chave_canonica, chaves_das_listas
-from juscraper.utils.pagination.retomada import FORMATO, INDICE, MANIFESTO, abrir_retomada
+from juscraper.utils.pagination.laco import OpcoesDoLaco
+from juscraper.utils.pagination.retomada import BANCO, FORMATO, ExtrasDaUnidade, abrir_retomada, travar_pasta
 from juscraper.utils.params import apply_input_pipeline_search
-from tests._helpers import com_nota
+from tests.utils._retomada import POR_PAGINA, _contagem, _Entrada, _pagina, _parse, _Portal
+
+
+def _meta(pasta: Path, chave: str) -> Any:
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
+        linha = con.execute("SELECT valor FROM meta WHERE chave = ?", (chave,)).fetchone()
+    return None if linha is None else json.loads(linha[0])
+
+
+def _set_meta(pasta: Path, chave: str, valor: Any) -> None:
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con, con:
+        con.execute("INSERT OR REPLACE INTO meta (chave, valor) VALUES (?, ?)", (chave, json.dumps(valor)))
 
 
 def _da_pasta(pasta: PastaDeRetomada, ler: Callable[[list], pd.DataFrame]) -> pd.DataFrame:
@@ -42,48 +56,8 @@ def _da_pasta(pasta: PastaDeRetomada, ler: Callable[[list], pd.DataFrame]) -> pd
     return tabela_da_retomada(pasta, ler, tribunal="TESTE", metodo="cjsg")
 
 
-POR_PAGINA = 2
-
-
-class _Entrada(PaginasMixin, RetomadaMixin, DiretorioMixin):
-    pesquisa: str = "dano"
-
-
-def _pagina(numero: int, total: int = 5) -> dict:
-    inicio = (numero - 1) * POR_PAGINA
-    itens = [f"doc{i}" for i in range(inicio, min(inicio + POR_PAGINA, total))]
-    return {"pagina": numero, "total": total, "itens": itens}
-
-
-def _parse(paginas: list[dict]) -> pd.DataFrame:
-    linhas = [{"id": item, "pagina": p["pagina"], "data": date(2024, 1, 1) if item != "doc1" else pd.NaT}
-              for p in paginas for item in p["itens"]]
-    return pd.DataFrame(linhas, columns=["id", "pagina", "data"])
-
-
-def _contagem(pagina: dict) -> Contagem:
-    total = pagina["total"]
-    return Contagem(n_pags=-(-total // POR_PAGINA), n_resultados=total)
-
-
 def _itens(pagina: dict) -> tuple[int, list[str]]:
     return len(pagina["itens"]), pagina["itens"]
-
-
-class _Portal:
-    """O ``buscar`` de mentira: conta as páginas pedidas e falha nas de ``falhar``."""
-
-    def __init__(self, total: int = 5, falhar: tuple[int, ...] = (), nota: str | None = None) -> None:
-        self.total = total
-        self.falhar = set(falhar)
-        self.nota = nota
-        self.pedidas: list[int] = []
-
-    def __call__(self, pagina: int) -> dict:
-        self.pedidas.append(pagina)
-        if pagina in self.falhar:
-            raise com_nota(ConnectionError(f"página {pagina}"), self.nota)
-        return _pagina(pagina, self.total)
 
 
 def _baixar(pasta, portal: _Portal, paginas=None, **extra) -> pd.DataFrame:
@@ -94,8 +68,13 @@ def _baixar(pasta, portal: _Portal, paginas=None, **extra) -> pd.DataFrame:
         tribunal="TESTE",
         metodo="cjsg",
         baixar=lambda retomada: baixar_paginas_pedidas(
-            inp.paginas_normalizadas, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
-            itens_da_pagina=_itens, retomada=retomada,
+            inp.paginas_normalizadas, portal, _contagem, OpcoesDoLaco(
+                tribunal="TESTE",
+                ler_parcial=_parse,
+                sleep_time=0,
+                itens_da_pagina=_itens,
+                retomada=retomada,
+            ),
         ),
     )
     assert caminho == str(pasta)
@@ -183,11 +162,10 @@ def test_ordem_pedida_e_preservada(tmp_path):
     assert list(df["pagina"].drop_duplicates()) == [3, 1]
 
 
-def test_total_que_muda_recomeca_com_aviso_sem_apagar_arquivos(tmp_path):
-    """Com outro total, as páginas gravadas saem da leitura, e a busca é baixada de novo: a coleta é a de agora."""
+def test_total_que_muda_recomeca_com_aviso(tmp_path):
+    """Com outro total, as páginas gravadas são descartadas e a busca é baixada de novo: a coleta é a de agora."""
     with pytest.raises(ColetaParcialError):
         _baixar(tmp_path, _Portal(falhar=(3,)))
-    arquivos = sorted(tmp_path.rglob("*.parquet"))
     portal = _Portal(total=7)
 
     with pytest.warns(UserWarning, match=r"mudou de 5 para 7 .*As 2 página\(s\) gravadas .*saem do resultado"):
@@ -195,8 +173,6 @@ def test_total_que_muda_recomeca_com_aviso_sem_apagar_arquivos(tmp_path):
 
     assert portal.pedidas == [1, 2, 3, 4]  # a 1 conta e é gravada de novo, e a 2 volta
     pd.testing.assert_frame_equal(df, _parse([_pagina(n, 7) for n in (1, 2, 3, 4)]))
-    assert arquivos
-    assert all(arquivo.exists() for arquivo in arquivos)
     portal = _Portal(total=7)
     pd.testing.assert_frame_equal(_baixar(tmp_path, portal), df)
     assert portal.pedidas == []  # completa pelos totais novos
@@ -228,8 +204,14 @@ def test_parte_completa_com_a_pagina_1_avisa_do_total_novo_e_fica_como_estava(tm
     def baixar(portal: _Portal) -> pd.DataFrame:
         inp = _Entrada(retomada=tmp_path)
         with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-            baixar_paginas_pedidas(None, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
-                                   pagina_1=portal(1), itens_da_pagina=_itens, retomada=retomada)
+            baixar_paginas_pedidas(None, portal, _contagem, OpcoesDoLaco(
+                tribunal="TESTE",
+                ler_parcial=_parse,
+                sleep_time=0,
+                pagina_1=portal(1),
+                itens_da_pagina=_itens,
+                retomada=retomada,
+            ))
         return _da_pasta(tmp_path, _parse)
 
     completa = baixar(_Portal())
@@ -270,19 +252,10 @@ def test_pagina_nova_que_repete_uma_gravada_levanta(tmp_path):
     assert isinstance(erro.value.__cause__, PaginaInesperadaError)
 
 
-def test_linha_cortada_e_tabela_ausente_sao_pedidas_de_novo(tmp_path):
-    _baixar(tmp_path, _Portal())
-    indice = tmp_path / INDICE
-    linhas = indice.read_text(encoding="utf-8").splitlines()
-    indice.write_text("\n".join([*linhas[:-1], linhas[-1][:10]]) + "\n", encoding="utf-8")
-    primeira = json.loads(linhas[0])
-    (tmp_path / primeira["arquivo"]).unlink()
-    portal = _Portal()
-
-    df = _baixar(tmp_path, portal)
-
-    assert sorted(portal.pedidas) == [1, 3]
-    assert len(df) == 5
+def test_banco_corrompido_e_recusado_ao_abrir(tmp_path):
+    (tmp_path / BANCO).write_bytes(b"nao e um banco sqlite valido")
+    with pytest.raises(PastaRecusadaError, match="corrompido"):
+        _baixar(tmp_path, _Portal())
 
 
 @pytest.mark.parametrize(
@@ -303,8 +276,7 @@ def test_caminho_escrito_de_outro_jeito_e_a_mesma_busca(tmp_path, primeira, segu
     _baixar(pasta, portal, diretorio=segunda)
 
     assert portal.pedidas == []
-    manifesto = json.loads((pasta / MANIFESTO).read_text(encoding="utf-8"))
-    assert manifesto["identidade"]["busca"]["diretorio"] == Path(segunda).as_posix()
+    assert _meta(pasta, "identidade")["busca"]["diretorio"] == Path(segunda).as_posix()
 
 
 def test_caminho_relativo_e_absoluto_sao_buscas_diferentes(tmp_path):
@@ -315,21 +287,6 @@ def test_caminho_relativo_e_absoluto_sao_buscas_diferentes(tmp_path):
 
     with pytest.raises(PastaRecusadaError, match="diretorio"):
         _baixar(pasta, portal, diretorio=tmp_path / "pdfs")
-    assert portal.pedidas == []
-
-
-@pytest.mark.parametrize("segunda", ["pdfs/", Path("pdfs"), "./pdfs"])
-def test_manifesto_gravado_com_o_caminho_sem_normalizar_retoma(tmp_path, segunda):
-    """A pasta gravada antes da normalização (``"pdfs/"`` no manifesto) retoma com a pasta escrita de outro jeito."""
-    pasta = tmp_path / "coleta"
-    _baixar(pasta, _Portal(total=7), paginas=[1, 2], diretorio="pdfs/")
-    manifesto = json.loads((pasta / MANIFESTO).read_text(encoding="utf-8"))
-    manifesto["identidade"]["busca"]["diretorio"] = "pdfs/"  # como a versão anterior gravava
-    (pasta / MANIFESTO).write_text(json.dumps(manifesto), encoding="utf-8")
-    portal = _Portal(total=7)
-
-    _baixar(pasta, portal, paginas=[1, 2], diretorio=segunda)
-
     assert portal.pedidas == []
 
 
@@ -365,7 +322,7 @@ def test_identidade_normaliza_so_o_campo_de_caminho():
 
 
 def test_pasta_com_outros_arquivos_levanta(tmp_path):
-    (tmp_path / "outro.txt").write_text("x")
+    (tmp_path / "outro.txt").write_text("x", encoding="utf-8")
     with pytest.raises(ValueError, match="não é de uma retomada"):
         _baixar(tmp_path, _Portal())
     assert [p.name for p in tmp_path.iterdir()] == ["outro.txt"]  # nem a trava fica
@@ -377,11 +334,34 @@ def test_pasta_em_uso_levanta(tmp_path):
         Retomada(tmp_path, identidade_da_busca(inp, tribunal="TESTE", metodo="cjsg"))
 
 
+@pytest.mark.usefixtures("copia_da_trava")
+def test_pasta_fechada_reabre_no_mesmo_processo_com_copia_da_trava_aberta(tmp_path):
+    """Interrompida ou recusada, a pasta fechada reabre, mesmo com a cópia da trava que um filho de ``fork`` herda."""
+    _baixar(tmp_path, _Portal(), paginas=[1])
+    inp = _Entrada(paginas=[1], retomada=tmp_path)
+    with pytest.raises(PastaRecusadaError, match="outra busca"):
+        Retomada(tmp_path, identidade_da_busca(inp, tribunal="TESTE", metodo="cpopg"))
+    with pytest.raises(KeyboardInterrupt), abrir_retomada(inp, tribunal="TESTE", metodo="cjsg"):
+        raise KeyboardInterrupt
+
+    _baixar(tmp_path, _Portal(), paginas=[1])
+
+
+@pytest.mark.usefixtures("copia_da_trava")
+def test_filho_de_fork_que_fecha_a_trava_nao_solta_a_do_pai(tmp_path, monkeypatch):
+    """No filho de ``fork`` (outro processo), fechar a trava herdada só fecha a cópia dele; a do pai continua."""
+    trava = travar_pasta(tmp_path)
+    with monkeypatch.context() as filho:
+        filho.setattr(os, "getpid", lambda: -1)
+        trava.close()
+
+    with pytest.raises(PastaRecusadaError, match="em uso"):
+        travar_pasta(tmp_path)
+
+
 def test_versao_diferente_avisa(tmp_path):
     _baixar(tmp_path, _Portal(), paginas=[1])
-    manifesto = json.loads((tmp_path / MANIFESTO).read_text(encoding="utf-8"))
-    manifesto["juscraper"] = "0.0.1"
-    (tmp_path / MANIFESTO).write_text(json.dumps(manifesto), encoding="utf-8")
+    _set_meta(tmp_path, "juscraper", "0.0.1")
 
     with pytest.warns(UserWarning, match="0.0.1"):
         _baixar(tmp_path, _Portal(), paginas=[1])
@@ -392,7 +372,8 @@ def test_sem_retomada_nada_muda():
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is None
     brutos = baixar_paginas_pedidas(
-        None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0, itens_da_pagina=_itens,
+        None, _Portal(), _contagem,
+            OpcoesDoLaco(tribunal="TESTE", ler_parcial=_parse, sleep_time=0, itens_da_pagina=_itens),
     )
     assert [p["pagina"] for p in brutos] == [1, 2, 3]
 
@@ -404,8 +385,14 @@ def test_pagina_1_aberta_antes_do_laco(tmp_path):
         with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
             try:
                 baixar_paginas_pedidas(
-                    None, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
-                    pagina_1=_pagina(1), itens_da_pagina=_itens, retomada=retomada,
+                    None, portal, _contagem, OpcoesDoLaco(
+                        tribunal="TESTE",
+                        ler_parcial=_parse,
+                        sleep_time=0,
+                        pagina_1=_pagina(1),
+                        itens_da_pagina=_itens,
+                        retomada=retomada,
+                    ),
                 )
             except ColetaParcialError:
                 assert portal.pedidas == [2, 3]
@@ -434,16 +421,17 @@ def test_tabela_da_retomada_recusa_a_pasta_de_outra_coleta_sem_apagar(tmp_path, 
     assert {p: p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()} == antes
 
 
-@pytest.mark.parametrize("manifesto", ["{quebrado", json.dumps({"formato": FORMATO}), "[]"])
-def test_tabela_da_retomada_recusa_o_manifesto_ilegivel(tmp_path, manifesto):
-    (tmp_path / MANIFESTO).write_text(manifesto, encoding="utf-8")
-    with pytest.raises(PastaRecusadaError, match="Manifesto de retomada corrompido"):
+def test_tabela_da_retomada_recusa_banco_ilegivel(tmp_path):
+    (tmp_path / BANCO).write_bytes(b"corrompido")
+    with pytest.raises(PastaRecusadaError, match="Banco de retomada corrompido"):
         _da_pasta(tmp_path, _parse)
 
 
-def test_tabela_da_retomada_diz_que_o_formato_antigo_e_outro_formato(tmp_path):
-    """O manifesto de outro formato pode não ter ``identidade``: a recusa diz o formato, não "corrompido"."""
-    (tmp_path / MANIFESTO).write_text(json.dumps({"formato": FORMATO - 1, "identity": {}}), encoding="utf-8")
+def test_tabela_da_retomada_diz_que_outro_formato_e_outro_formato(tmp_path):
+    """O banco de outro formato pode não ter ``identidade``: a recusa diz o formato, não "corrompido"."""
+    with contextlib.closing(sqlite3.connect(tmp_path / BANCO)) as con, con:
+        con.execute("CREATE TABLE meta (chave TEXT PRIMARY KEY, valor TEXT NOT NULL)")
+        con.execute("INSERT INTO meta (chave, valor) VALUES ('formato', ?)", (json.dumps(FORMATO + 1),))
     with pytest.raises(PastaRecusadaError, match="é de outro formato de retomada"):
         _da_pasta(tmp_path, _parse)
 
@@ -467,8 +455,13 @@ def test_coluna_de_tipos_mistos_volta_com_o_tipo_de_cada_valor(tmp_path):
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         baixar_paginas_pedidas(
-            None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse_misto, sleep_time=0,
-            itens_da_pagina=_itens, retomada=retomada,
+            None, _Portal(), _contagem, OpcoesDoLaco(
+                tribunal="TESTE",
+                ler_parcial=_parse_misto,
+                sleep_time=0,
+                itens_da_pagina=_itens,
+                retomada=retomada,
+            ),
         )
 
     df = _da_pasta(tmp_path, _parse_misto)
@@ -477,8 +470,8 @@ def test_coluna_de_tipos_mistos_volta_com_o_tipo_de_cada_valor(tmp_path):
     assert list(df["classe"]) == [198, "198", 198, "198", 198]
 
 
-def test_pagina_em_json_e_pagina_de_texto_nao_se_juntam_em_arrow(tmp_path):
-    """A página de tipos mistos vai em JSON, e a seguinte, só de texto, não: juntas, o texto viraria número."""
+def test_pagina_de_tipos_mistos_e_pagina_de_texto_se_juntam_sem_trocar_tipos(tmp_path):
+    """A página de tipos mistos e a seguinte, só de texto, juntam-se sem que o texto vire número."""
     def _parse_misto(paginas: list[dict]) -> pd.DataFrame:
         linhas = [{"id": item, "classe": 198 if item == "doc0" else "198"} for p in paginas for item in p["itens"]]
         return pd.DataFrame(linhas, columns=["id", "classe"])
@@ -486,8 +479,13 @@ def test_pagina_em_json_e_pagina_de_texto_nao_se_juntam_em_arrow(tmp_path):
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         baixar_paginas_pedidas(
-            None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse_misto, sleep_time=0,
-            itens_da_pagina=_itens, retomada=retomada,
+            None, _Portal(), _contagem, OpcoesDoLaco(
+                tribunal="TESTE",
+                ler_parcial=_parse_misto,
+                sleep_time=0,
+                itens_da_pagina=_itens,
+                retomada=retomada,
+            ),
         )
 
     assert list(_da_pasta(tmp_path, _parse_misto)["classe"]) == [198, "198", "198", "198", "198"]
@@ -519,15 +517,25 @@ def test_fim_aberto_retoma_em_outro_dia_com_o_fim_da_primeira_sessao(tmp_path, m
     inp = _entrada_no_dia(tmp_path, date(2026, 12, 1), mocker, data_julgamento_inicio="01/01/2020")
     assert inp.data_julgamento_fim == "01/12/2026"
     with pytest.raises(ColetaParcialError), abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        baixar_paginas_pedidas(None, _Portal(falhar=(3,)), _contagem, tribunal="TESTE", ler_parcial=_parse,
-                               sleep_time=0, itens_da_pagina=_itens, retomada=retomada)
+        baixar_paginas_pedidas(None, _Portal(falhar=(3,)), _contagem, OpcoesDoLaco(
+            tribunal="TESTE",
+            ler_parcial=_parse,
+            sleep_time=0,
+            itens_da_pagina=_itens,
+            retomada=retomada,
+        ))
 
     inp = _entrada_no_dia(tmp_path, date(2026, 12, 2), mocker, data_julgamento_inicio="01/01/2020")
     assert inp.data_julgamento_fim == "01/12/2026"
     portal = _Portal()
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        baixar_paginas_pedidas(None, portal, _contagem, tribunal="TESTE", ler_parcial=_parse, sleep_time=0,
-                               itens_da_pagina=_itens, retomada=retomada)
+        baixar_paginas_pedidas(None, portal, _contagem, OpcoesDoLaco(
+            tribunal="TESTE",
+            ler_parcial=_parse,
+            sleep_time=0,
+            itens_da_pagina=_itens,
+            retomada=retomada,
+        ))
     assert portal.pedidas == [1, 3]
 
     # O fim informado e diferente é outra busca.
@@ -556,8 +564,13 @@ def test_coluna_de_listas_e_dicionarios_volta_como_era(tmp_path):
 
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        baixar_paginas_pedidas(None, _Portal(), _contagem, tribunal="TESTE", ler_parcial=_parse_aninhado,
-                               sleep_time=0, itens_da_pagina=_itens, retomada=retomada)
+        baixar_paginas_pedidas(None, _Portal(), _contagem, OpcoesDoLaco(
+            tribunal="TESTE",
+            ler_parcial=_parse_aninhado,
+            sleep_time=0,
+            itens_da_pagina=_itens,
+            retomada=retomada,
+        ))
 
     df = _da_pasta(tmp_path, _parse_aninhado)
 
@@ -569,7 +582,7 @@ def test_falha_ao_ler_a_pasta_nao_esconde_a_da_pagina(tmp_path, mocker):
     """A falha da página sobe no erro; a da leitura da pasta, só no acesso a ``.resultado``, com uma nota."""
     with pytest.raises(ColetaParcialError):
         _baixar(tmp_path, _Portal(falhar=(3,)))
-    mocker.patch.object(parquet_mod, "juntar", side_effect=MemoryError("pasta grande"))
+    mocker.patch.object(_tabelas, "juntar", side_effect=MemoryError("pasta grande"))
 
     with pytest.raises(ColetaParcialError) as erro:
         _baixar(tmp_path, _Portal(falhar=(3,)))
@@ -583,7 +596,7 @@ def test_falha_ao_ler_a_pasta_nao_esconde_a_da_pagina(tmp_path, mocker):
 
 def test_resultado_le_a_pasta_so_no_acesso(tmp_path, mocker):
     """O erro sobe sem ler as tabelas; o primeiro acesso a ``.resultado`` as lê, e os seguintes usam a leitura."""
-    juntar = mocker.spy(parquet_mod, "juntar")
+    juntar = mocker.spy(_tabelas, "juntar")
     with pytest.raises(ColetaParcialError) as erro:
         _baixar(tmp_path, _Portal(falhar=(3,)))
     juntar.assert_not_called()
@@ -619,7 +632,7 @@ def test_resultado_preguicoso_vai_no_pickle_e_aceita_ajuste(tmp_path):
 
 def test_pickle_com_leitura_que_falha_leva_o_erro_e_relanca_no_acesso(tmp_path, mocker):
     """A falha da leitura não derruba o pickle: a cópia leva a mensagem e a causa, e o acesso relança a leitura."""
-    mocker.patch.object(parquet_mod, "juntar", side_effect=OSError("parquet truncado"))
+    mocker.patch.object(_tabelas, "juntar", side_effect=OSError("arquivo truncado"))
     with pytest.raises(ColetaParcialError) as erro:
         _baixar(tmp_path, _Portal(falhar=(3,)))
 
@@ -627,7 +640,7 @@ def test_pickle_com_leitura_que_falha_leva_o_erro_e_relanca_no_acesso(tmp_path, 
 
     assert str(clone) == str(erro.value)
     assert "página 3" in str(clone.__cause__)
-    with pytest.raises(OSError, match="parquet truncado"):
+    with pytest.raises(OSError, match="arquivo truncado"):
         _ = clone.resultado
 
 
@@ -660,34 +673,30 @@ def test_pagina_1_fora_da_selecao_e_conferida(tmp_path):
 
     inp = _Entrada(retomada=tmp_path, paginas=[2])
     with pytest.raises(PaginaInesperadaError), abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        baixar_paginas_pedidas(inp.paginas_normalizadas, _Ignora(), _contagem, tribunal="TESTE",
-                               ler_parcial=_parse, sleep_time=0, pagina_1=_pagina(1), itens_da_pagina=_itens,
-                               retomada=retomada)
-
-
-def test_linha_cortada_nao_engole_a_seguinte(tmp_path):
-    with pytest.raises(ColetaParcialError):
-        _baixar(tmp_path, _Portal(falhar=(3,)))
-    indice = tmp_path / INDICE
-    texto = indice.read_text(encoding="utf-8")
-    indice.write_text(texto + texto.splitlines()[0][:10], encoding="utf-8")  # queda no meio de uma linha
-
-    _baixar(tmp_path, _Portal())
-    portal = _Portal()
-    _baixar(tmp_path, portal)
-
-    assert portal.pedidas == []
+        baixar_paginas_pedidas(inp.paginas_normalizadas, _Ignora(), _contagem, OpcoesDoLaco(
+            tribunal="TESTE",
+            ler_parcial=_parse,
+            sleep_time=0,
+            pagina_1=_pagina(1),
+            itens_da_pagina=_itens,
+            retomada=retomada,
+        ))
 
 
 def _laco(retomada, portal: _Portal, parse=_parse) -> None:
     baixar_paginas_pedidas(
-        None, portal, _contagem, tribunal="TESTE", ler_parcial=parse, sleep_time=0, itens_da_pagina=_itens,
-        retomada=retomada,
+        None, portal, _contagem, OpcoesDoLaco(
+            tribunal="TESTE",
+            ler_parcial=parse,
+            sleep_time=0,
+            itens_da_pagina=_itens,
+            retomada=retomada,
+        ),
     )
 
 
 def test_partes_separam_paginas_e_totais_e_a_tabela_as_junta_na_ordem(tmp_path):
-    """Cada parte (lista do índice, meio de tramitação) tem os seus totais e páginas; a pasta as junta na ordem."""
+    """Cada parte (lista do índice) tem os seus totais e páginas; a pasta as junta na ordem."""
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
@@ -709,77 +718,25 @@ def test_partes_separam_paginas_e_totais_e_a_tabela_as_junta_na_ordem(tmp_path):
     assert fisicos.pedidas == [1, 3]
     esperado = pd.concat([_parse([_pagina(n, 3) for n in (1, 2)]), _parse([_pagina(n) for n in (1, 2, 3)])])
     pd.testing.assert_frame_equal(_da_pasta(tmp_path, _parse), esperado.reset_index(drop=True))
-    assert {caminho.parent.name for caminho in tmp_path.rglob("*.parquet")} == {"Eletronicos", "Fisicos"}
+    with contextlib.closing(sqlite3.connect(tmp_path / BANCO)) as con:
+        partes = [linha[0] for linha in con.execute("SELECT chave FROM partes ORDER BY ordem_aparicao")]
+    assert partes == ["Eletrônicos", "Físicos"]
 
 
-def test_total_e_listas_da_janela_valem_pelo_ultimo_registro(tmp_path):
+def test_total_e_filhas_da_janela_valem_pelo_ultimo_registro(tmp_path):
     """A lista recontada e o índice relido com outra lista substituem o gravado, também na pasta reaberta."""
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
-        retomada.registrar_janela("j/b", 40)
-        retomada.registrar_listas("j", ["a", "b"])
-        retomada.registrar_janela("j/b", 70)
-        retomada.registrar_listas("j", ["a", "b", "c"])
-        retomada.registrar_listas("j", ["a", "b", "c"])  # igual: não grava de novo
+        retomada.registrar_totais(None, 40, janela="j/b")
+        retomada.registrar_filhas(["a", "b"], janela="j")
+        retomada.registrar_totais(None, 70, janela="j/b")
+        retomada.registrar_filhas(["a", "b", "c"], janela="j")
 
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
-        assert retomada.total_da_janela("j/b") == 70
-        assert retomada.listas("j") == ["a", "b", "c"]
-    assert len((tmp_path / INDICE).read_text(encoding="utf-8").splitlines()) == 4
-
-
-@pytest.mark.parametrize(
-    ("primeira", "segunda", "esperado"),
-    [(False, False, False), (True, False, True), (False, True, UserWarning), (True, True, True)],
-)
-def test_manter_divisao_fica_com_o_caminho_da_primeira_sessao(tmp_path, primeira, segunda, esperado):
-    """A dividida segue dividida; a baixada sem divisão, com item gravado, recomeça dividida quando passa do teto."""
-    inp = _Entrada(retomada=tmp_path)
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        assert retomada is not None
-        meio = retomada.parte("Físicos")
-        assert meio.manter_divisao(dividir=primeira) is primeira
-        meio.gravar(1, _parse([_pagina(1)]), (1, ["x"]), janela="2025-01-01_2025-01-31" if primeira else None)
-        assert retomada.parte("Eletrônicos").manter_divisao(dividir=segunda) is segunda  # outra parte, outro caminho
-
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        assert retomada is not None
-        if esperado is UserWarning:
-            fisicos = retomada.parte("Físicos")
-            fisicos.parte("lista").gravar(1, _parse([_pagina(2)]), (1, ["y"]))
-            with pytest.warns(UserWarning, match=r"passou do teto .*As 2 página\(s\) gravadas .*dividida por data"):
-                assert fisicos.manter_divisao(dividir=segunda) is True
-            assert not fisicos.tem_itens()  # as do laço e as das listas dele saem; as de outra parte ficam
-            assert retomada.parte("Eletrônicos").manter_divisao(dividir=True) is True
-            assert fisicos.manter_divisao(dividir=False) is True  # agora, dividida
-        else:
-            assert retomada.parte("Físicos").manter_divisao(dividir=segunda) is esperado
-
-
-def test_laco_sem_contagem_de_itens_que_passa_do_teto_tambem_sai_da_leitura(tmp_path):
-    """A página gravada sem a contagem de itens (``lidos=None``) tem linhas: sai também ao passar à divisão."""
-    inp = _Entrada(retomada=tmp_path)
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        assert retomada is not None
-        assert retomada.manter_divisao(dividir=False) is False
-        retomada.gravar(1, _parse([_pagina(1)]), None)
-
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        assert retomada is not None
-        with pytest.warns(UserWarning, match=r"As 1 página\(s\) gravadas"):
-            assert retomada.manter_divisao(dividir=True) is True
-    assert _da_pasta(tmp_path, _parse).empty
-
-
-def test_manter_divisao_sem_item_gravado_troca_de_caminho(tmp_path):
-    inp = _Entrada(retomada=tmp_path)
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        assert retomada is not None
-        assert retomada.manter_divisao(dividir=False) is False
-        assert retomada.manter_divisao(dividir=True) is True
-        assert retomada.manter_divisao(dividir=False) is True
+        assert retomada.total("j/b") == 70
+        assert retomada.filhas("j") == ["a", "b", "c"]
 
 
 def test_data_ausente_de_uma_pagina_volta_nat_ao_juntar(tmp_path):
@@ -799,7 +756,7 @@ def test_data_ausente_de_uma_pagina_volta_nat_ao_juntar(tmp_path):
 
 
 def test_coluna_datetime_em_segundos_volta_na_mesma_unidade(tmp_path):
-    """O Parquet não tem segundos: a coluna ``datetime64[s]`` (o ``to_datetime`` do pandas 3) voltaria em ms."""
+    """A coluna ``datetime64[s]`` (o ``to_datetime`` do pandas 3) volta em segundos, e não em ns ou ms."""
     def _parse_com_hora(paginas: list[dict]) -> pd.DataFrame:
         df = _parse(paginas)
         return df.assign(hora=pd.Series(pd.to_datetime(["2025-01-15"] * len(df)), dtype="datetime64[s]"))
@@ -813,7 +770,7 @@ def test_coluna_datetime_em_segundos_volta_na_mesma_unidade(tmp_path):
 
 
 def test_coluna_datetime_com_fuso_volta_como_era(tmp_path):
-    """A coluna com fuso não passa pela troca de unidade, que a recusaria (``astype`` sem fuso)."""
+    """A coluna com fuso volta com o fuso e a unidade dela."""
     def _parse_com_fuso(paginas: list[dict]) -> pd.DataFrame:
         df = _parse(paginas)
         return df.assign(hora=pd.to_datetime(["2025-01-15T10:00"] * len(df), utc=True))
@@ -854,8 +811,8 @@ def test_chave_longa_vira_o_resumo_estavel_dela():
     assert chave_canonica(json.dumps(tuple(sorted(documento.items())), ensure_ascii=False)) == resumo
 
 
-def test_chave_longa_vai_para_o_indice_como_o_resumo_e_volta_igual(tmp_path):
-    """``gravar`` não põe a chave longa no índice, nem a que chegou sem passar por ``chaves_canonicas``."""
+def test_chave_longa_vai_para_o_banco_como_o_resumo_e_volta_igual(tmp_path):
+    """``gravar`` não põe a chave longa no banco, nem a que chegou sem passar por ``chaves_canonicas``."""
     longa = "texto " * 1000
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
@@ -863,9 +820,10 @@ def test_chave_longa_vai_para_o_indice_como_o_resumo_e_volta_igual(tmp_path):
         retomada.gravar(1, _parse([_pagina(1)]), (2, ["doc0", longa]))
         gravada = retomada.gravadas()[1]
 
-    linhas = (tmp_path / INDICE).read_text(encoding="utf-8").splitlines()
-    assert json.loads(linhas[-1])["chaves"] == ["doc0", chave_canonica(longa)]
-    assert len(linhas[-1]) < 500
+    with contextlib.closing(sqlite3.connect(tmp_path / BANCO)) as con:
+        chaves_json = con.execute("SELECT chaves FROM unidades WHERE numero = 1").fetchone()[0]
+    assert json.loads(chaves_json) == ["doc0", chave_canonica(longa)]
+    assert len(chaves_json) < 500
     assert gravada.chaves == ("doc0", chave_canonica(longa))
 
 
@@ -882,8 +840,7 @@ def test_pasta_recusada_no_meio_da_coleta_nao_vira_coleta_parcial(tmp_path):
 
 def test_pasta_de_outro_formato_levanta(tmp_path):
     _baixar(tmp_path, _Portal())
-    manifesto = json.loads((tmp_path / MANIFESTO).read_text(encoding="utf-8"))
-    (tmp_path / MANIFESTO).write_text(json.dumps({**manifesto, "formato": 1}), encoding="utf-8")
+    _set_meta(tmp_path, "formato", FORMATO + 1)
 
     with pytest.raises(PastaRecusadaError, match="outro formato"):
         _baixar(tmp_path, _Portal())
@@ -893,12 +850,8 @@ def _tabela(*ids: str) -> pd.DataFrame:
     return pd.DataFrame({"id": list(ids)})
 
 
-def _parquets(pasta) -> list[str]:
-    return sorted(caminho.relative_to(pasta).as_posix() for caminho in pasta.rglob("*.parquet"))
-
-
-def test_descartar_tira_as_unidades_da_parte_da_leitura_sem_apagar_arquivos(tmp_path):
-    """A tentativa que recomeça: as unidades gravadas antes saem do índice e da tabela, e as depois valem."""
+def test_descartar_tira_as_unidades_da_parte_da_leitura(tmp_path):
+    """A tentativa que recomeça: as unidades gravadas antes saem da tabela, e as depois valem."""
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
@@ -906,71 +859,43 @@ def test_descartar_tira_as_unidades_da_parte_da_leitura_sem_apagar_arquivos(tmp_
         janela.gravar(1, _tabela("a", "b"), (2, ["a", "b"]))
         janela.gravar(2, _tabela("c"), (1, ["c"]))
         retomada.gravar(1, _tabela("raiz"), (1, ["raiz"]))
-        janela.registrar_janela("", 3)
+        janela.registrar_totais(None, 3)
         janela.concluir()
         assert janela.descartar() == 2
         assert janela.gravadas() == {}
-        assert janela.descartar() == 0  # sem unidade gravada, não grava nada
-        assert janela.total_da_janela("") == 3
+        assert janela.descartar() == 0
+        assert janela.total() == 3
         assert janela.concluida  # o total e a conclusão ficam
-        arquivos = _parquets(tmp_path)
         janela.gravar(1, _tabela("x"), (1, ["x"]))
 
-    assert _parquets(tmp_path) == arquivos  # nada apagado; a unidade nova grava por cima da de mesmo número
-    linhas = [json.loads(linha) for linha in (tmp_path / INDICE).read_text().splitlines()]
-    assert linhas.count({"janela": "2024-01-01_2024-01-31", "descartar": True}) == 1
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
         assert set(retomada.parte("2024-01-01_2024-01-31").gravadas()) == {1}
         assert set(retomada.gravadas()) == {1}  # a outra parte não muda
-    # A janela apareceu antes da raiz no índice: a leitura segue a ordem das partes.
+    # A janela apareceu antes da raiz: a leitura segue a ordem das partes.
     pd.testing.assert_frame_equal(_da_pasta(tmp_path, lambda _: _tabela()), _tabela("x", "raiz"))
 
 
-def test_trocar_total_esquece_na_pasta_os_totais_das_partes(tmp_path):
-    """O total que mudou tira da leitura as unidades da janela e das partes dela, e esquece os totais das partes.
-
-    O total esquecido fica gravado: na sessão seguinte a lista é contada de
-    novo, também a de total 0, que estaria completa sem página alguma.
-    """
+def test_atualizar_total_esquece_na_pasta_os_totais_das_subpartes(tmp_path):
+    """O total que mudou tira da leitura as unidades da janela e das subpartes dela, e esquece os totais delas."""
     inp = _Entrada(retomada=tmp_path)
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
-        retomada.registrar_janela("j", 3)
-        retomada.registrar_janela("j/a", 2)
-        retomada.registrar_janela("j/b", 0)
-        retomada.gravar(1, _tabela("a"), (2, ["a"]), janela="j/a")  # como a divisão grava as listas
-        retomada.gravar(1, _tabela("j"), (1, ["j"]), janela="j")
-        assert retomada.trocar_total("j", 3, ["j/a", "j/b"]) == (3, 0)  # o mesmo total: nada muda
-        assert retomada.total_da_janela("j/a") == 2
-        assert retomada.trocar_total("j", 5, ["j/a", "j/b"]) == (3, 2)
+        retomada.registrar_totais(None, 3, janela="j")
+        retomada.registrar_totais(None, 2, janela="j/a")
+        retomada.registrar_totais(None, 0, janela="j/b")
+        retomada.gravar(1, _tabela("a"), (2, ["a"]), extras=ExtrasDaUnidade(janela="j/a"))
+        retomada.gravar(1, _tabela("j"), (1, ["j"]), extras=ExtrasDaUnidade(janela="j"))
+        assert retomada.atualizar_total(3, janela="j", limpar_subpartes=True) == (3, 0)
+        assert retomada.total("j/a") == 2
+        assert retomada.atualizar_total(5, janela="j", limpar_subpartes=True) == (3, 2)
 
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
-        assert retomada.total_da_janela("j") == 5
-        assert retomada.total_da_janela("j/a") is None
-        assert retomada.total_da_janela("j/b") is None
+        assert retomada.total("j") == 5
+        assert retomada.total("j/a") is None
+        assert retomada.total("j/b") is None
         assert retomada.gravadas("j") == {}
         assert retomada.gravadas("j/a") == {}
-        assert retomada.trocar_total("k", 1) == (None, 0)  # a janela nova só grava o total
-        assert retomada.total_da_janela("k") == 1
-
-
-def test_descartar_com_queda_antes_da_linha_da_unidade_nova_pede_a_unidade_de_novo(tmp_path):
-    """A unidade nova grava por cima do arquivo descartado; sem a linha dela, a retomada não lê o arquivo antigo."""
-    inp = _Entrada(retomada=tmp_path)
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        assert retomada is not None
-        retomada.gravar(1, _tabela("velho"), (1, ["velho"]))
-        assert retomada.descartar() == 1
-        retomada.gravar(1, _tabela("novo"), (1, ["novo"]))
-    # A queda entre os dois passos da unidade nova: o arquivo dela fica, a linha não.
-    indice = tmp_path / INDICE
-    linhas = indice.read_text(encoding="utf-8").splitlines()
-    assert json.loads(linhas[-1])["chaves"] == ["novo"]
-    indice.write_text("".join(f"{linha}\n" for linha in linhas[:-1]), encoding="utf-8")
-
-    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
-        assert retomada is not None
-        assert retomada.gravadas() == {}
-    assert _da_pasta(tmp_path, lambda _: _tabela()).empty
+        assert retomada.atualizar_total(1, janela="k") == (None, 0)
+        assert retomada.total("k") == 1

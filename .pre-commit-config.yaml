@@ -1,6 +1,8 @@
 # Hook de ferramenta lê a régua só do pyproject.toml (o ruff, do ruff.toml que o
-# estende) e declara args, mesmo vazios, para os padrão do manifesto não valerem:
-# CONTRIBUTING.md > Gate de tipos, item 3.
+# estende) e declara args, mesmo vazios, para os padrão do manifesto não valerem.
+# O rev de todo hook cuja ferramenta está no uv.lock é o do lock, para `uv run <ferramenta>` dar o resultado do hook
+# (tests/ci_workflows/test_workflows.py aponta o hook a atualizar). O mypy reprova no hook `mypy`, que roda no
+# ambiente próprio abaixo; `uv run mypy src` usa outro ambiente e não é gate.
 repos:
   - repo: local
     hooks:
@@ -13,8 +15,9 @@ repos:
         files: ^(status\.toml|scripts/gerar_status\.py|README\.md|docs/index\.qmd)$
 
       # Limpa no lugar o notebook do commit; o teste de
-      # tests/test_limpar_notebooks.py confere todos (CONTRIBUTING.md >
-      # Notebooks como sanity check).
+      # tests/test_limpar_notebooks.py confere todos. Notebooks ficam no repositório com
+      # as saídas gravadas (o site Quarto as mostra); depois de reexecutar um, rodar o
+      # script tira os carimbos de horário e as atualizações intermediárias do tqdm.
       - id: limpar-notebooks
         name: Tirar ruído de execução dos notebooks
         entry: python scripts/limpar_notebooks.py
@@ -72,8 +75,8 @@ repos:
         # A dependência transitiva que o código importa direto (urllib3,
         # certifi) também entra, para a versão dela ficar fixa.
         # Versões = uv.lock, conferidas por tests/ci_workflows/test_workflows.py;
-        # regras em CONTRIBUTING.md > Gate de tipos. O hook do pylint usa a
-        # mesma lista; por isso ela traz também as bibliotecas que têm stubs à
+        # o `# type: ignore` sem código reprova e a flag --ignore-missing-imports não vale
+        # (args: []). O hook do pylint usa a mesma lista; por isso ela traz também as bibliotecas que têm stubs à
         # parte (pandas, requests, tqdm), que o mypy ignora em favor dos stubs,
         # e as dependências do próprio pylint (astroid, isort...), que o hook
         # instalaria na versão mais nova.
@@ -91,6 +94,9 @@ repos:
           - types-tqdm==4.70.0.20261122
           - responses==0.26.3
           - beautifulsoup4==4.15.0
+          - lxml==6.2.1
+          - cssselect==1.6.0
+          - types-lxml==2026.2.16
           - pydantic==2.14.1
           - pandas==3.0.6
           - pandas-stubs==3.0.5.260914
@@ -105,6 +111,7 @@ repos:
           - urllib3==2.8.0
           - certifi==2026.10.23
           - hypothesis==6.170.26
+          - h2==4.4.1
 
   - repo: https://github.com/pycqa/pylint
     rev: v4.1.3

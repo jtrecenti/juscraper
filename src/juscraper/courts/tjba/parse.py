@@ -1,4 +1,4 @@
-"""Parse raw results from the TJBA jurisprudence search."""
+"""Lê as respostas da pesquisa de jurisprudência do TJBA."""
 import pandas as pd
 
 from juscraper.core.parse_utils import coerce_date_columns, normalizar_texto
@@ -12,15 +12,7 @@ _COLUNAS = [
 
 
 def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
-    """Extrai os dados estruturados das respostas GraphQL brutas do TJBA.
-
-    Args:
-        resultados_brutos: Lista dos dicionários da resposta, como devolvidos
-            por ``cjsg_download``.
-
-    Returns:
-        Uma linha por decisão.
-    """
+    """Uma linha por decisão das respostas GraphQL de ``cjsg_download``."""
     rows = []
     for page_data in resultados_brutos:
         # Defensive chain: TJBA's GraphQL can legitimately return ``null`` for

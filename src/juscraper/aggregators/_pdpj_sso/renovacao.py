@@ -1,4 +1,4 @@
-"""Renovacao do access token pelo refresh token do SSO do PJe."""
+"""Renovação do access token pelo refresh token do SSO do PJe."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -7,11 +7,12 @@ import jwt
 import requests
 
 from ...core.exceptions import FalhaDeAutenticacaoError
+from ...core.http import CompressaoNaoSuportadaError, nova_sessao
 from ...core.parse_utils import corpo_json_objeto
 from .credencial import MARGEM_RENOVACAO, CredencialPdpj, ler_exp, vigente
 
-# URL do endpoint de token do SSO, nao uma senha.
-TOKEN_URL = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/token"  # nosec B105  # noqa: S105
+# URL do endpoint do SSO que emite e renova o access token.
+URL_EMISSAO = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/token"
 # Cliente publico do portal de servicos: o Keycloak nao exige segredo na troca.
 CLIENT_ID = "portalexterno-frontend"
 
@@ -19,25 +20,22 @@ CLIENT_ID = "portalexterno-frontend"
 class ErroSsoPdpj(FalhaDeAutenticacaoError, RuntimeError):
     """Falha ao renovar o token no SSO do PJe.
 
-    Nao herda de ``requests.RequestException`` de proposito: os downloads dos
-    scrapers tratam essas excecoes como falha do documento ou do processo, e uma
-    falha do SSO viraria texto ``None`` ou "processo nao encontrado" em silencio.
+    Não herda de ``requests.RequestException`` de propósito: os downloads a tratariam
+    como falha do documento ou do processo, em silêncio.
     """
 
     interrupcao = "da falha do SSO"
 
 
 class RenovacaoPdpjError(ErroSsoPdpj):
-    """O SSO recusou a renovacao: a sessao acabou e so um novo login resolve."""
+    """O SSO recusou a renovação: a sessão acabou e só um novo login resolve."""
 
 
 class SsoPdpjIndisponivelError(ErroSsoPdpj):
-    """O SSO nao respondeu ou respondeu com erro transitorio; tentar de novo pode resolver.
+    """O SSO não respondeu ou respondeu com erro transitório; repetir a chamada pode resolver.
 
-    Para o lote, como toda falha de autenticacao, mas e ``passageira``
-    (``juscraper.core.failures.repetir_resolve``): com ``retomada=``, a falha
-    depois de alguma unidade gravada vira ``ColetaParcialError``, com a nota
-    que manda repetir a mesma chamada.
+    Para o lote, como toda falha de autenticação, mas é ``passageira``: com ``retomada=``,
+    a falha depois de alguma unidade gravada vira ``ColetaParcialError``.
     """
 
     passageira = True
@@ -51,27 +49,26 @@ _MENSAGEM_RECUSA = "O SSO do PJe recusou a renovacao do token. A sessao expirou:
 
 
 def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
-    """Troca o refresh token por um access token novo.
-
-    Usa ``requests.post`` avulso, fora da sessao do scraper: a sessao tem
-    :class:`AuthPdpj` em ``session.auth``, que chamaria a renovacao de novo.
+    """Troca o refresh token por um access token novo, numa sessão avulsa (sem :class:`AuthPdpj`).
 
     Raises:
-        RenovacaoPdpjError: Quando o SSO recusa o refresh token (HTTP 400 ou
-            401) ou responde 2xx sem ``access_token``.
-        SsoPdpjIndisponivelError: Em erro de rede ou outro erro HTTP do SSO
-            (503, 429...), que e transitorio.
+        RenovacaoPdpjError: Quando o SSO recusa o refresh token (HTTP 400 ou 401) ou não devolve access.
+        SsoPdpjIndisponivelError: Em erro de rede ou outro erro HTTP do SSO, transitório.
+        ErroSsoPdpj: Quando o corpo vem comprimido numa codificação que o urllib3 não descomprime.
     """
     try:
-        resposta = requests.post(
-            TOKEN_URL,
-            data={"grant_type": "refresh_token", "refresh_token": refresh_token, "client_id": CLIENT_ID},
-            timeout=timeout,
-        )
+        with nova_sessao() as sessao:
+            resposta = sessao.post(
+                URL_EMISSAO,
+                data={"grant_type": "refresh_token", "refresh_token": refresh_token, "client_id": CLIENT_ID},
+                timeout=timeout,
+            )
     except requests.RequestException as exc:
         raise SsoPdpjIndisponivelError(
             f"O SSO do PJe nao respondeu ao renovar o token ({type(exc).__name__}); tente de novo."
         ) from exc
+    except CompressaoNaoSuportadaError as exc:
+        raise ErroSsoPdpj(f"O SSO do PJe respondeu a renovacao do token num corpo ilegivel: {exc}") from exc
     if resposta.status_code in _STATUS_RECUSA:
         raise RenovacaoPdpjError(f"{_MENSAGEM_RECUSA} (HTTP {resposta.status_code})")
     if not resposta.ok:
@@ -87,13 +84,10 @@ def renovar(refresh_token: str, timeout: float = 30.0) -> CredencialPdpj:
 
 
 class AuthPdpj(requests.auth.AuthBase):
-    """Poe o ``Authorization`` em cada requisicao e renova o token antes de vencer.
+    """Põe o ``Authorization`` em cada requisição e renova o token antes de vencer.
 
-    Fica em ``session.auth``. O ``requests`` aplica o ``auth`` depois de mesclar
-    os cabecalhos da sessao e da chamada, entao o valor posto aqui vence o
-    cabecalho fixo da sessao e o de qualquer chamada. Isso cobre todo HTTP dos
-    scrapers, inclusive os lacos longos de download, sem checagem de validade
-    em cada metodo.
+    Fica em ``session.auth``, que o ``requests`` aplica depois de mesclar os cabeçalhos:
+    o valor posto aqui vence o da sessão e o de qualquer chamada.
     """
 
     def __init__(
@@ -113,7 +107,7 @@ class AuthPdpj(requests.auth.AuthBase):
         self._ultima_recusa = _MENSAGEM_RECUSA
 
     def __call__(self, requisicao: requests.PreparedRequest) -> requests.PreparedRequest:
-        """Poe o access token na requisicao, renovando-o antes se estiver para vencer."""
+        """Põe o access token na requisição, renovando-o antes se estiver para vencer."""
         if self.credencial.refresh_token is not None and not vigente(self.credencial.access_token, MARGEM_RENOVACAO):
             self._renovar()
         requisicao.headers["Authorization"] = f"Bearer {self.credencial.access_token}"
@@ -153,7 +147,7 @@ class AuthPdpj(requests.auth.AuthBase):
 
 
 def _access_vigente(token: str) -> bool:
-    """Access token que e JWT e ainda vale alem da margem; lixo no cache nao conta."""
+    """Access token que é JWT e ainda vale além da margem; lixo no cache não conta."""
     try:
         ler_exp(token)
     except jwt.InvalidTokenError:

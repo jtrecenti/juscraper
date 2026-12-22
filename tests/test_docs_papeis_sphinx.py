@@ -37,10 +37,13 @@ from pathlib import Path
 
 import pytest
 import yaml
+from pydantic import BaseModel
 
+from tests._api_publicada import objetos_publicados
 from tests._ast_do_pacote import arvores_do_pacote
+from tests._docs_interlinks import _docstrings
+from tests._docs_papeis_sphinx import EXIGE_QUARTO
 from tests._helpers import classes_publicadas
-from tests.test_docs_interlinks import _docstrings
 
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"
@@ -51,9 +54,6 @@ POR_AMOSTRA = Path(__file__).with_name("sphinx_roles_por_amostra.lua")
 #: Prazo, em segundos, de cada ``quarto pandoc``. Leva ~1 s; com a máquina em
 #: load acima de 100 e 32 chamadas simultâneas, até ~8 s.
 PRAZO_DO_QUARTO = 60
-#: Com ``1``, como na perna ``pytest (filtro Lua no Quarto)`` do ``tests.yml``: lá, faltar o ``quarto``
-#: no PATH reprova em vez de pular, e a conferência do filtro não some do CI.
-EXIGE_QUARTO = "JUSCRAPER_EXIGE_QUARTO"
 
 
 @pytest.fixture(scope="module")
@@ -183,7 +183,7 @@ def _alvos_pelo_filtro(textos: list[str], filtro: Path = FILTRO) -> list[list[st
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            text=True,
+            encoding="utf-8",
             env=ambiente,
             start_new_session=True,
         ) as processo:
@@ -345,6 +345,47 @@ def test_meth_curto_cita_metodo_publico_da_propria_classe():
     )
 
 
+#: Papel Sphinx e o nome que ele cita, sem o ``~``. Com ponto e sem começar pelo caminho completo
+#: (``juscraper.``), como ``Classe.metodo``, ``modulo.funcao`` e ``.modulo.nome``, não vira link.
+_PAPEL_COM_NOME = re.compile(r":(?:py:)?\w+:`~?([^`]*)`")
+
+
+def _nomes_pontuados_sem_caminho() -> tuple[int, list[str]]:
+    """Papéis com nome pontuado sem caminho completo nas docstrings que a referência publica."""
+    total = 0
+    achados = []
+    for objeto in objetos_publicados():
+        docstring = objeto.docstring.value if objeto.docstring else ""
+        total += len(_PAPEL_COM_NOME.findall(docstring))
+        achados += [
+            f"{objeto.path}: {papel.group(0)}"
+            for papel in _PAPEL_COM_NOME.finditer(docstring)
+            if "." in papel.group(1) and not papel.group(1).startswith("juscraper.")
+        ]
+    return total, achados
+
+
+def test_docstring_publicada_nao_tem_papel_com_nome_pontuado_sem_caminho():
+    total, achados = _nomes_pontuados_sem_caminho()
+    assert total >= 50  # protege o gate de passar vazio
+    assert not achados, (
+        "Na referência, o papel com nome pontuado sem o caminho completo, como `:meth:`EsajSearchScraper.cjsg``, "
+        "nunca vira link: o filtro só qualifica o nome sem ponto, e o `interlinks` só acha o caminho completo "
+        "(`juscraper.courts.tjsp.client.TJSPScraper.cjsg`) de um objeto que a referência publica. Se o alvo "
+        "está na referência, escreva o caminho completo; senão, escreva o nome como literal (``Classe.metodo``). "
+        "A docstring de schema, que não sai no site, usa o nome curto de propósito (item 1 da definição de pronto):\n"
+        + "\n".join(achados)
+    )
+
+
+def test_docstring_de_schema_nao_sai_no_site():
+    # É por isso que a linha do schema pode citar ``:meth:`TJMTScraper.cjsg``` com o nome curto
+    # (``tests/schemas/test_docstring_schemas.py``): ninguém a lê na referência, onde esse papel não viraria
+    # link. Se um modelo entrar na referência, a linha dele passa pelo gate acima e precisa do caminho completo.
+    publicados = [classe for classe in classes_publicadas() if issubclass(classe, BaseModel)]
+    assert not publicados, f"Modelo pydantic na referência: {publicados}"
+
+
 def test_docstrings_de_atributo_entram_na_varredura():
     # core/failures.py documenta constantes com :data:; sem a leitura das
     # docstrings de atributo, papel errado numa delas passaria pelo gate.
@@ -437,7 +478,7 @@ def test_filtro_lua_converte_como_o_espelho(alvos_pelo_filtro, texto, esperado):
 @requer_quarto
 def test_falha_do_quarto_mostra_codigo_e_stderr(tmp_path):
     # Uma falha do ``quarto pandoc`` sob carga ficou só com o nome do teste,
-    # sem o stderr (CONTRIBUTING > Tests).
+    # sem o stderr: a chamada tem prazo e, ao falhar, o teste reprova com código de saída, stderr e comando.
     quebrado = tmp_path / "quebrado.lua"
     quebrado.write_text('error("filtro quebrado de propósito")\n', encoding="utf-8")
     with pytest.raises(pytest.fail.Exception) as falha:

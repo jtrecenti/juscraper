@@ -23,7 +23,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
 from tests._helpers import load_sample, relogio_do_intervalo, url_enviada
-from tests.datajud.test_parse import MOVIMENTO
+from tests.datajud._parse import MOVIMENTO
 from tests.fixtures.capture.datajud import build_payload as _payload
 
 BASE = DatajudScraper.BASE_API_URL

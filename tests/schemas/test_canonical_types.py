@@ -35,6 +35,7 @@ from juscraper.schemas import (
     SearchBase,
 )
 from juscraper.schemas.lote import IdsDoLote
+from tests.schemas._canonical_types import DEPRECATED_SYNONYMS
 from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, SchemaMapeado, resolve, schemas_mapeados
 
 # Fonte da verdade Input: bases/mixins que concretos de Input podem
@@ -67,29 +68,6 @@ CANONICAL_INPUT_TYPES = _collect(_INPUT_BASES)
 CANONICAL_OUTPUT_TYPES = _collect(_OUTPUT_BASES)
 
 
-# Sinonimos deprecados: aparecer num schema concreto Input/Output e bug.
-# Mensagem explica o canonico para facilitar a correcao.
-DEPRECATED_SYNONYMS: dict[str, str] = {
-    "magistrado": "relator",
-    "relatora": "relator",
-    "nr_processo": "numero_processo (Input) / processo (Output)",
-    "numero_unico": "processo (Output)",
-    "numero_cnj": "numero_processo (Input) / id_cnj em consulta CNJ",
-    "classe_cnj": "classe",
-    "classe_judicial": "classe",
-    "assunto_cnj": "assunto",
-    "assunto_principal": "assunto",
-    # refs #232 — singular canonico para IDs de filtro de busca (cjpg/cjsg).
-    "classes": "classe",
-    "assuntos": "assunto",
-    "varas": "vara",
-    # Onde procurar ``pesquisa``. ``inteiro_teor`` fica de fora: e coluna de
-    # texto integral no Output de TRF3 e TJPI.
-    "campo": "buscar_em",
-    "query_scope": "buscar_em",
-}
-
-
 # Excecoes de tipo keyed por (nome_da_classe, nome_do_campo). Documentam
 # divergencias conhecidas e o motivo. Remover a entrada quando a correcao
 # entrar. Entradas permanentes, impostas pela fonte, dizem isso no comentario.
@@ -111,6 +89,21 @@ TYPE_GRACE_PERIOD: dict[tuple[str, str], str] = {
     # A sessao cuja pauta falhou sai numa linha so com id_sessao e motivo_falha:
     # a falha vem antes de saber os processos. Excecao permanente.
     ("OutputPautasSTM", "processo"): "STM: a linha da pauta que falhou nao tem processo",
+    # A célula vazia da coleção de ``id_cnj`` vira a linha ``entrada_invalida``
+    # com ``processo=None``: não há número a repetir. Exceção permanente, como
+    # ``OutputCnjConsultaBase.id_cnj``.
+    **{
+        (classe, "processo"): "a linha entrada_invalida da célula vazia não tem processo"
+        for classe in (
+            "OutputCPOPGJusBR",
+            "OutputCPOSGTJSP",
+            "OutputCpopgPdpj",
+            "OutputExistePdpj",
+            "OutputDocumentosPdpj",
+            "OutputMovimentosPdpj",
+            "OutputPartesPdpj",
+        )
+    },
 }
 
 
@@ -163,10 +156,7 @@ def test_canonical_field_types_are_consistent(par: SchemaMapeado):
 
 @pytest.mark.parametrize("par", SCHEMA_CASES)
 def test_no_deprecated_synonyms_in_schemas(par: SchemaMapeado):
-    """Rejeita nomes de DEPRECATED_SYNONYMS em qualquer schema mapeado.
-
-    Ver CONTRIBUTING.md > Schemas pydantic > Nomes e tipos canônicos.
-    """
+    """Rejeita nomes de DEPRECATED_SYNONYMS em qualquer schema mapeado."""
     schema_cls, class_name = par.schema, par.classe
     proibidos = [
         f"{name} (use {DEPRECATED_SYNONYMS[name]})"
@@ -177,8 +167,7 @@ def test_no_deprecated_synonyms_in_schemas(par: SchemaMapeado):
         items = "\n * ".join(proibidos)
         pytest.fail(
             f"{class_name} declara sinonimo deprecado:\n * {items}\n"
-            "CONTRIBUTING.md > Schemas pydantic > Nomes e tipos canônicos "
-            "documenta a convenção."
+            "Use o nome canônico indicado entre parênteses (DEPRECATED_SYNONYMS)."
         )
 
 

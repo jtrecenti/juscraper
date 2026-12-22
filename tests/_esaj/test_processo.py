@@ -1,7 +1,7 @@
 """A conferência da página do processo e das de movimentações do eSAJ (``_esaj/processo.py``).
 
-Os samples ficam nas pastas dos tribunais: o cpopg e o cposg do TJSP e o
-acórdão por processo do TJAC e do TJSP.
+Os samples ficam nas pastas dos tribunais: o cpopg e o cposg do TJSP, o cpopg
+do TJAC, do TJAL, do TJAM e do TJCE e o acórdão por processo do TJAC e do TJSP.
 """
 import re
 from types import SimpleNamespace
@@ -28,6 +28,12 @@ PAGINAS_DO_PROCESSO = [
     ("tjsp", "cpopg/show_outros_assuntos.html"),
     ("tjsp", "cpopg/show_principal.html"),
     ("tjsp", "cpopg/show_sociedade_advogados.html"),
+    ("tjsp", "cpopg/search_reu_preso.html"),
+    ("tjsp", "cpopg/search_reu_oculto.html"),
+    ("tjal", "cpopg/search_reu_preso.html"),
+    ("tjac", "cpopg/search_todas_as_partes.html"),
+    ("tjam", "cpopg/search_todas_as_partes.html"),
+    ("tjce", "cpopg/search_todas_as_partes.html"),
     ("tjsp", "acordao/modal_incidentes/show_RI009HVDD0000.html"),
     ("tjac", "acordao/dois_acordaos/search.html"),
 ]
@@ -157,8 +163,8 @@ _INCIDENTE = '<input id="processoSelecionado" value="{}"/>'
             r"listou processos, mas sem o código \(processo\.codigo\) do link '/cposg/show\.do\?outro=1'",
         ),
         (
-            '<html><body><div id="modalIncidentes">'
-            f'{_INCIDENTE.format(APELACAO)}<input id="processoSelecionado"/></div></body></html>',
+            ('<html><body><div id="modalIncidentes">'
+            f'{_INCIDENTE.format(APELACAO)}<input id="processoSelecionado"/></div></body></html>'),
             r"listou processos, mas sem o código \(value\) do 2º incidente do modal",
         ),
         (_listagem(), r"abriu a listagem sem nenhum processo \(nenhum a\.linkProcesso\)"),

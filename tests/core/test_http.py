@@ -5,8 +5,6 @@ Inclui os casos canônicos da issue #185 (validação de ``session=`` na frontei
 from __future__ import annotations
 
 import re
-import socket
-import threading
 from collections.abc import Mapping
 from typing import ClassVar
 
@@ -24,11 +22,12 @@ from juscraper.core.failures import motivo_falha
 from juscraper.core.http import (
     DEFAULT_POLICY,
     RETRYABLE_STATUSES,
+    USER_AGENT_DO_JUSCRAPER,
     HTTPScraper,
     RequestPolicy,
     conexao_fechada_pelo_servidor,
 )
-from tests._helpers import queda_do_keep_alive
+from tests._helpers import ConexaoLocal, queda_do_keep_alive, responder_com, servidor_local
 
 URL = "https://example.test/api"
 
@@ -445,9 +444,10 @@ def probe_perfis(mocker):
     return _ProbeComPerfis()
 
 
-def test_default_policy_matches_previous_behavior():
+def test_default_policy_values():
+    """Default da chamada sem perfil: timeout de 60 s, que dá prazo total ao pedido."""
     assert RequestPolicy(
-        timeout=None,
+        timeout=60.0,
         max_retries=3,
         base_backoff=2.0,
         retryable_statuses=RETRYABLE_STATUSES,
@@ -618,13 +618,13 @@ def test_profile_timeout_reaches_session_request(probe_perfis, mocker):
 
 
 @responses.activate
-def test_no_profile_injects_no_timeout(probe_perfis, mocker):
+def test_no_profile_injects_default_timeout(probe_perfis, mocker):
     spy = mocker.spy(probe_perfis.session, "request")
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
     probe_perfis._request_with_retry("GET", URL)
 
-    assert "timeout" not in spy.call_args.kwargs
+    assert spy.call_args.kwargs["timeout"] == 60.0
 
 
 @responses.activate
@@ -724,24 +724,7 @@ def test_network_error_not_retried_when_disabled(mocker, exc_cls, perfil):
     sleep_spy.assert_not_called()
 
 
-def _servidor_que_corta_o_primeiro_corpo() -> tuple[str, list[bytes]]:
-    """Servidor local de duas respostas chunked: a 1ª cai no meio do corpo, a 2ª vem inteira."""
-    srv = socket.create_server(("127.0.0.1", 0))
-    cabecalho = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
-    corpos = [b"5\r\n{\"ok\"\r\n", b"2\r\n{}\r\n0\r\n\r\n"]
-    enviados: list[bytes] = []
-
-    def atender() -> None:
-        with srv:
-            for corpo in corpos:
-                conn, _ = srv.accept()
-                with conn:
-                    conn.recv(65536)
-                    enviados.append(corpo)
-                    conn.sendall(cabecalho + corpo)
-
-    threading.Thread(target=atender, daemon=True).start()
-    return f"http://127.0.0.1:{srv.getsockname()[1]}/", enviados
+_CABECALHO_CHUNKED = b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n"
 
 
 def test_queda_no_meio_do_corpo_real_e_retentada(mocker):
@@ -756,12 +739,17 @@ def test_queda_no_meio_do_corpo_real_e_retentada(mocker):
         }
 
     mocker.patch("juscraper.core.http.time.sleep")
-    url, enviados = _servidor_que_corta_o_primeiro_corpo()
+    # A 1ª resposta cai no meio do corpo; a 2ª vem inteira.
+    atendimentos = (
+        responder_com(_CABECALHO_CHUNKED + b"5\r\n{\"ok\"\r\n"),
+        responder_com(_CABECALHO_CHUNKED + b"2\r\n{}\r\n0\r\n\r\n"),
+    )
 
-    resp = _P()._request_with_retry("GET", url, perfil="p", expect_json=True)
+    with servidor_local(*atendimentos) as servidor:
+        resp = _P()._request_with_retry("GET", servidor.url, perfil="p", expect_json=True)
 
     assert resp.json() == {}
-    assert len(enviados) == 2
+    assert len(servidor.pedidos) == 2
 
 
 def test_corpo_comprimido_corrompido_nao_e_retentado(mocker):
@@ -778,27 +766,19 @@ def test_corpo_comprimido_corrompido_nao_e_retentado(mocker):
         }
 
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
-    srv = socket.create_server(("127.0.0.1", 0))
     corpo = b"\x1f\x8b\x08\x00" + b"\xff" * 30
-    pedidos: list[bytes] = []
+    resposta = (
+        b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n"
+        b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(corpo) + corpo
+    )
 
-    def atender() -> None:
-        with srv:
-            conn, _ = srv.accept()
-            with conn:
-                pedidos.append(conn.recv(65536))
-                conn.sendall(
-                    b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n"
-                    b"Content-Length: %d\r\nConnection: close\r\n\r\n" % len(corpo) + corpo
-                )
-
-    threading.Thread(target=atender, daemon=True).start()
-
-    with pytest.raises(requests.exceptions.ContentDecodingError) as erro:
-        _P()._request_with_retry("GET", f"http://127.0.0.1:{srv.getsockname()[1]}/", perfil="p")
+    with servidor_local(responder_com(resposta)) as servidor, pytest.raises(
+        requests.exceptions.ContentDecodingError
+    ) as erro:
+        _P()._request_with_retry("GET", servidor.url, perfil="p")
 
     assert motivo_falha(erro.value) == "resposta_inesperada"
-    assert len(pedidos) == 1
+    assert len(servidor.pedidos) == 1
     sleep_spy.assert_not_called()
 
 
@@ -833,27 +813,13 @@ def test_conexao_fechada_pelo_servidor(exc, esperado):
     assert conexao_fechada_pelo_servidor(exc) is esperado
 
 
-def _servidor_que_fecha_a_conexao_reaproveitada() -> tuple[str, list[bytes]]:
-    """Servidor local keep-alive que fecha sem responder o 2º pedido da mesma conexão e atende o seguinte."""
-    srv = socket.create_server(("127.0.0.1", 0))
-    srv.settimeout(5)
-    resposta = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: keep-alive\r\n\r\n{}"
-    pedidos: list[bytes] = []
+_RESPOSTA_KEEP_ALIVE = b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: keep-alive\r\n\r\n{}"
 
-    def atender() -> None:
-        with srv:
-            conn, _ = srv.accept()
-            with conn:
-                pedidos.append(conn.recv(65536))
-                conn.sendall(resposta)
-                pedidos.append(conn.recv(65536))  # o pedido que sai pela conexão reaproveitada fica sem resposta
-            conn, _ = srv.accept()
-            with conn:
-                pedidos.append(conn.recv(65536))
-                conn.sendall(resposta)
 
-    threading.Thread(target=atender, daemon=True).start()
-    return f"http://127.0.0.1:{srv.getsockname()[1]}/", pedidos
+def _responder_e_fechar_o_reaproveitamento(conexao: ConexaoLocal) -> None:
+    """Responde o 1º pedido e fecha sem responder o 2º, que sai pela mesma conexão keep-alive."""
+    conexao.enviar(_RESPOSTA_KEEP_ALIVE)
+    conexao.receber()
 
 
 def test_corrida_do_keep_alive_real_e_repetida_na_hora(mocker):
@@ -864,14 +830,15 @@ def test_corrida_do_keep_alive_real_e_repetida_na_hora(mocker):
     ``retry_on_connection_error``.
     """
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
-    url, pedidos = _servidor_que_fecha_a_conexao_reaproveitada()
     probe = _Probe()
+    atendimentos = _responder_e_fechar_o_reaproveitamento, responder_com(_RESPOSTA_KEEP_ALIVE)
 
-    probe._request_with_retry("GET", url, timeout=5)
-    resp = probe._request_with_retry("GET", url, timeout=5)
+    with servidor_local(*atendimentos) as servidor:
+        probe._request_with_retry("GET", servidor.url, timeout=5)
+        resp = probe._request_with_retry("GET", servidor.url, timeout=5)
 
     assert resp.json() == {}
-    assert len(pedidos) == 3
+    assert len(servidor.pedidos) == 3
     sleep_spy.assert_not_called()
 
 
@@ -1080,3 +1047,41 @@ def test_http_400_levanta_http_error_sem_nova_tentativa(probe):
     with pytest.raises(requests.HTTPError):
         probe._request_with_retry("GET", URL)
     assert len(responses.calls) == 1
+
+
+# --- Headers por perfil ----------------------------------------------------
+
+
+class _ProbeComHeaders(_ProbeComPerfis):
+    """Perfil ``documento`` com headers próprios; ``listagem`` sem."""
+
+    headers_por_perfil: ClassVar[Mapping[str, Mapping[str, str]]] = {
+        "documento": {"User-Agent": "Navegador/1.0", "Accept": "text/html"},
+    }
+
+
+@responses.activate
+def test_headers_do_perfil_vao_em_toda_tentativa_e_os_da_chamada_vencem(mocker):
+    """O perfil põe os headers dele; a chamada vence chave a chave, sem distinguir maiúsculas, e ``None`` tira."""
+    mocker.patch("juscraper.core.http.time.sleep")
+    probe = _ProbeComHeaders()
+    responses.add(responses.GET, URL, status=503)
+    for _ in range(4):
+        responses.add(responses.GET, URL, status=200)
+
+    probe._request_with_retry("GET", URL, perfil="documento")
+    probe._request_with_retry(
+        "GET", URL, perfil="documento", headers={"accept": "application/json", "Referer": "https://example.test/"},
+    )
+    probe._request_with_retry("GET", URL, perfil="documento", headers={"Accept": None})
+    probe._request_with_retry("GET", URL, perfil="listagem")
+
+    primeira, nova_tentativa, da_chamada, sem_accept, sem_perfil = (c.request.headers for c in responses.calls)
+    assert primeira["User-Agent"] == nova_tentativa["User-Agent"] == "Navegador/1.0"
+    assert primeira["Accept"] == "text/html"
+    assert (da_chamada["User-Agent"], da_chamada["Accept"]) == ("Navegador/1.0", "application/json")
+    assert da_chamada["Referer"] == "https://example.test/"
+    assert "Accept" not in sem_accept
+    assert sem_perfil["User-Agent"] == USER_AGENT_DO_JUSCRAPER
+    assert sem_perfil["Accept"] == "*/*"
+    assert probe.session.headers["User-Agent"] == USER_AGENT_DO_JUSCRAPER

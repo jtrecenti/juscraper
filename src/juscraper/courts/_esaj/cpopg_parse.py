@@ -1,22 +1,38 @@
 """Leitura dos arquivos baixados da consulta de primeiro grau (CPOPG) do eSAJ."""
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
 import requests
-from bs4 import BeautifulSoup, NavigableString, Tag
-from bs4.element import PreformattedString
 from tqdm import tqdm
 
 from ...core.avisos import avisar
 from ...core.download import pdf_ja_baixado
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
+from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
+from ...core.parse_utils import esvaziar_data_ausente
 from ...utils.cnj import CNJ_FORMATADO_RE
 from ...utils.texto import sem_acento
 from .cpopg_download import caminho_do_documento, links_da_busca
-from .falhas_processo import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, com_linhas_de_falha
+from .falhas_processo import (
+    arquivos_e_falhas,
+    avisar_falhas_de_processo,
+    cnj_da_pasta,
+    com_linhas_de_falha,
+    numero_da_chave,
+)
+from .parse import DATA_AUSENTE
 from .pasta import documento_vinculado
+from .secoes import (
+    cabecalho_da_tabela,
+    linhas_da_tabela,
+    tabela_da_delegacia,
+    tabela_da_secao,
+    tabela_das_audiencias,
+    tabela_do_historico_de_classes,
+)
 
 # Mapping from normalized dt/dd labels to canonical dados keys
 _CANONICAL_KEYS = {
@@ -41,12 +57,29 @@ _BASIC_SELECTORS = (
     ('data_distribuicao', 'div', 'dataHoraDistribuicaoProcesso'),
     ('valor_acao', 'div', 'valorAcaoProcesso'),
 )
-_BASIC_COLUMNS = ('file_path', *(field for field, _, _ in _BASIC_SELECTORS), 'situacao')
-_PARTY_COLUMNS = ('file_path', 'tipo', 'nome', 'advogados')
+_BASIC_COLUMNS = ('file_path', *(field for field, _, _ in _BASIC_SELECTORS), 'situacao', 'tipo_distribuicao')
+_PARTY_COLUMNS = ('file_path', 'tipo', 'nome', 'advogados', 'reu_preso')
 _MOVEMENT_COLUMNS = (
     'file_path', 'data', 'movimento', 'observacao', 'cd_documento', 'documento_publico', 'caminho_documento',
 )
 _MISC_PETITION_COLUMNS = ('file_path', 'data', 'tipo')
+# Blocos lidos pelo cabeçalho da tabela: cada coluna é o rótulo do ``<th>``
+# normalizado (``_normalize_field_name``), salvo os de ``_COLUNA_DO_ROTULO``.
+_HEARING_COLUMNS = ('file_path', 'data', 'audiencia', 'situacao', 'qt_pessoas')
+_CLASS_HISTORY_COLUMNS = ('file_path', 'data', 'tipo', 'classe', 'area', 'motivo')
+_INCIDENT_COLUMNS = ('file_path', 'data', 'classe', 'id_incidente', 'cd_incidente')
+_POLICE_COLUMNS = ('file_path', 'documento', 'numero', 'distrito_policial', 'municipio')
+_COLUNA_DO_ROTULO = {'recebido_em': 'data'}
+# Tabelas do processo além de ``basicos``, com as colunas de cada uma, na ordem do dict do ``cpopg``.
+_TABELAS_DO_PROCESSO = {
+    'partes': _PARTY_COLUMNS,
+    'movimentacoes': _MOVEMENT_COLUMNS,
+    'peticoes_diversas': _MISC_PETITION_COLUMNS,
+    'audiencias': _HEARING_COLUMNS,
+    'historico_classes': _CLASS_HISTORY_COLUMNS,
+    'incidentes': _INCIDENT_COLUMNS,
+    'delegacia': _POLICE_COLUMNS,
+}
 # Label written as bare text, without the span the eSAJ uses (legacy samples).
 _BARE_LAWYER_LABEL = re.compile(r'Advogad[oa]:')
 
@@ -116,7 +149,7 @@ def cpopg_parse_manager(
 
 
 def tabelas_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:
-    """As quatro tabelas de um processo do lote da retomada, sem aviso: as dos ``arquivos`` dele, ou a linha de falha.
+    """As tabelas de um processo do lote da retomada, sem aviso: as dos ``arquivos`` dele, ou a linha de falha.
 
     ``sem_arquivo`` é ``{CNJ: motivo}`` do processo que não foi baixado; o
     arquivo que o parser recusa vira a linha ``resposta_inesperada`` de
@@ -140,7 +173,7 @@ def _com_falhas(
     result['basicos'] = com_linhas_de_falha(result['basicos'], [
         *({'file_path': str(file), 'id_processo': cnj_da_pasta(file), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
           for file, _ in falhas),
-        *({'id_processo': cnj, COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items()),
+        *({'id_processo': numero_da_chave(cnj), COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items()),
     ])
     result['basicos'] = ordenar_basicos(result['basicos'])
     return result
@@ -175,26 +208,24 @@ def arquivos_candidatos(root: Path) -> list[Path]:
 def ordenar_basicos(basicos: pd.DataFrame) -> pd.DataFrame:
     """``basicos`` com as colunas numa ordem que não depende da ordem dos processos lidos.
 
-    Primeiro as fixas (:data:`_BASIC_COLUMNS`), depois os campos de rótulo da
+    Primeiro as fixas (:data:`_BASIC_COLUMNS`), todas, vazias na pasta de
+    ``retomada`` gravada antes de uma delas existir; depois os campos de rótulo da
     página (``_fill_extra_fields``), que variam entre processos, em ordem
     alfabética, e ``motivo_falha`` por último. Sem isso, a junção das tabelas
     dos processos poria as colunas na ordem em que aparecem, que muda com a
     ordem dos arquivos (sem ``retomada``) ou com a de ``id_cnj`` (com ela).
     """
     colunas = set(basicos.columns)
-    fixas = [coluna for coluna in _BASIC_COLUMNS if coluna in colunas]
     finais = [COLUNA_MOTIVO_FALHA] if COLUNA_MOTIVO_FALHA in colunas else []
-    extras = sorted(colunas.difference(fixas, finais))
-    return basicos[[*fixas, *extras, *finais]]
+    extras = sorted(colunas.difference(_BASIC_COLUMNS, finais))
+    return basicos.reindex(columns=[*_BASIC_COLUMNS, *extras, *finais])
 
 
 def tabelas_vazias() -> dict[str, pd.DataFrame]:
-    """As quatro tabelas do ``cpopg`` sem linhas, para o lote em que nenhum processo foi baixado."""
+    """As tabelas do ``cpopg`` sem linhas, para o lote em que nenhum processo foi baixado."""
     return {
         'basicos': pd.DataFrame(columns=[*_BASIC_COLUMNS, COLUNA_MOTIVO_FALHA]),
-        'partes': pd.DataFrame(columns=list(_PARTY_COLUMNS)),
-        'movimentacoes': pd.DataFrame(columns=list(_MOVEMENT_COLUMNS)),
-        'peticoes_diversas': pd.DataFrame(columns=list(_MISC_PETITION_COLUMNS)),
+        **{nome: pd.DataFrame(columns=list(colunas)) for nome, colunas in _TABELAS_DO_PROCESSO.items()},
     }
 
 
@@ -219,19 +250,19 @@ def cpopg_parse_single(path: str) -> dict[str, pd.DataFrame]:
     return cpopg_parse_single_html(path)
 
 
-def _extract_basic_data(soup: BeautifulSoup, path: str) -> dict:
+def _extract_basic_data(doc: HtmlElement, path: str) -> dict:
     """Extract stable identifiers from the standard process header."""
     data = dict.fromkeys(_BASIC_COLUMNS)
     data['file_path'] = path
     for field, tag_name, element_id in _BASIC_SELECTORS:
-        tag = soup.find(tag_name, id=element_id)
-        if tag:
-            data[field] = tag.get_text(strip=True)
-    data['situacao'] = _extract_status(soup)
+        tag = css_first(doc, f'{tag_name}#{element_id}')
+        if tag is not None:
+            data[field] = element_text(tag, strip=True)
+    data['situacao'] = _extract_status(doc)
     return data
 
 
-def _extract_status(soup: BeautifulSoup) -> str | None:
+def _extract_status(doc: HtmlElement) -> str | None:
     """Return the status tag of the process header ("Extinto", "Suspenso"...).
 
     The main-process header marks it as ``#labelSituacaoProcesso``; the
@@ -239,24 +270,25 @@ def _extract_status(soup: BeautifulSoup) -> str | None:
     ``unj-larger`` class and number. Other tags of the header, such as
     "Tramitação prioritária", sit outside both places.
     """
-    tag = soup.find('span', id='labelSituacaoProcesso')
+    tag = css_first(doc, 'span#labelSituacaoProcesso')
     if tag is None:
-        header = soup.find('div', id='containerDadosPrincipaisProcesso')
-        larger_tag = header.find('span', class_='unj-larger') if header else None
-        tag = larger_tag.parent.find('span', class_='unj-tag') if larger_tag and larger_tag.parent else None
-    return tag.get_text(strip=True) if tag else None
+        header = css_first(doc, 'div#containerDadosPrincipaisProcesso')
+        larger_tag = css_first(header, 'span.unj-larger') if header is not None else None
+        parent = larger_tag.getparent() if larger_tag is not None else None
+        tag = css_first(parent, 'span.unj-tag') if parent is not None else None
+    return element_text(tag, strip=True) if tag is not None else None
 
 
-def _fill_incident_header(soup: BeautifulSoup, data: dict) -> None:
+def _fill_incident_header(doc: HtmlElement, data: dict) -> None:
     """Fill process number and class from the incident-page header."""
     if data['id_processo'] is not None:
         return
 
-    larger_tag = soup.find('span', class_='unj-larger')
-    if not larger_tag:
+    larger_tag = css_first(doc, 'span.unj-larger')
+    if larger_tag is None:
         return
 
-    cnj, classe = split_incident_header(larger_tag.get_text(strip=True))
+    cnj, classe = split_incident_header(element_text(larger_tag, strip=True))
     if cnj:
         data['id_processo'] = cnj
     if data['classe'] is None and classe:
@@ -275,32 +307,45 @@ def split_incident_header(text: str) -> tuple[str | None, str | None]:
     return (match.group(0) if match else None), (classe or None)
 
 
-def _extract_labeled_value(label_span: Tag) -> tuple[str, str] | None:
+def _find_parent_col(node: HtmlElement) -> HtmlElement | None:
+    """Primeiro ancestral ``div`` com classe começando por ``col-``."""
+    atual = node.getparent()
+    while atual is not None:
+        if atual.tag == 'div' and any(cls.startswith('col-') for cls in element_classes(atual)):
+            return atual
+        atual = atual.getparent()
+    return None
+
+
+def _extract_labeled_value(label_span: HtmlElement) -> tuple[str, str] | None:
     """Resolve one dynamic label and its sibling value."""
-    key = _normalize_field_name(label_span.get_text(strip=True))
+    key = _normalize_field_name(element_text(label_span, strip=True))
     if not key:
         return None
-    parent_col = label_span.find_parent('div', class_=re.compile(r'^col-'))
+    parent_col = _find_parent_col(label_span)
     if parent_col is None:
         return None
-    value_div = parent_col.find('div')
-    if value_div is None or value_div.find('span', class_='unj-larger'):
+    value_div = parent_col.find('.//div')
+    if value_div is None or css_first(value_div, 'span.unj-larger') is not None:
         return None
-    value = value_div.get_text(strip=True)
+    value = element_text(value_div, strip=True)
     if not value:
         return None
     return _CANONICAL_KEYS.get(key, key), value
 
 
-def _fill_extra_fields(soup: BeautifulSoup, data: dict) -> None:
+def _fill_extra_fields(doc: HtmlElement, data: dict) -> None:
     """Fill dynamic fields represented by visible unj-label spans."""
     sections = (
         section
-        for section in (soup.find('div', id='containerDadosPrincipaisProcesso'), soup.find('div', id='maisDetalhes'))
+        for section in (
+            css_first(doc, 'div#containerDadosPrincipaisProcesso'),
+            css_first(doc, 'div#maisDetalhes'),
+        )
         if section is not None
     )
     for section in sections:
-        for label_span in section.find_all('span', class_='unj-label'):
+        for label_span in css_select(section, 'span.unj-label'):
             extracted = _extract_labeled_value(label_span)
             if extracted is None:
                 continue
@@ -309,44 +354,76 @@ def _fill_extra_fields(soup: BeautifulSoup, data: dict) -> None:
                 data[canonical] = value
 
 
-def _split_party_cell(cell: Tag) -> tuple[str, list[str]]:
-    """Split a party cell into the party name and its representatives.
+def _party_cell_pieces(node: HtmlElement) -> Iterator[tuple[str, bool]]:
+    """Os textos da célula da parte, na ordem, cada um dizendo se está num rótulo ``span.mensagemExibindo``.
 
-    Each representative comes after a ``span.mensagemExibindo`` label, whose
-    text varies with the role and gender ("Advogado:", "Advogada:", "Soc.
-    Advogados:", "Def. Púb:", "Procurador:"); the split follows the span, not
-    the text. A bare "Advogado:"/"Advogada:" text node also splits, for
-    pages without the span. Comments are skipped, as ``get_text`` does.
+    A marca "Réu Preso" (``span.reuPreso``) fica de fora, com o que estiver dentro dela.
+    """
+    if node.tag == 'span' and 'reuPreso' in element_classes(node):
+        return
+    is_label = node.tag == 'span' and 'mensagemExibindo' in element_classes(node)
+    if node.text:
+        yield node.text, is_label
+    for child in node:
+        yield from _party_cell_pieces(child)
+        if child.tail:
+            yield child.tail, is_label
+
+
+def _split_party_cell(cell: HtmlElement) -> tuple[str, list[str]]:
+    """Separa a célula da parte no nome da parte e nos representantes.
+
+    Cada representante vem depois de um rótulo ``span.mensagemExibindo``, cujo
+    texto muda com o papel e o gênero ("Advogado:", "Advogada:", "Soc.
+    Advogados:", "Def. Púb:", "Procurador:"); a separação segue o rótulo, e
+    não o texto. O texto solto "Advogado:"/"Advogada:" também separa, nas
+    páginas sem o rótulo. Comentários ficam de fora, como no ``get_text``.
+
+    A marca "Réu Preso" (``span.reuPreso``) fica fora do nome; quem a lê é
+    :func:`_extract_parties`, na coluna ``reu_preso``.
     """
     groups: list[list[str]] = [[]]
-    for node in cell.descendants:
-        # PreformattedString covers comments, CDATA and doctypes.
-        if not isinstance(node, NavigableString) or isinstance(node, PreformattedString):
-            continue
-        parent = node.parent
-        is_label_span = (
-            parent is not None and parent.name == 'span' and 'mensagemExibindo' in parent.get_attribute_list('class')
-        )
-        if is_label_span or _BARE_LAWYER_LABEL.fullmatch(node.strip()):
+    for raw, is_label in _party_cell_pieces(cell):
+        stripped = raw.strip()
+        if is_label or _BARE_LAWYER_LABEL.fullmatch(stripped):
             groups.append([])
-        elif node.strip():
-            groups[-1].append(node.strip())
+        elif stripped:
+            groups[-1].append(stripped)
     party_name, *lawyers = (' '.join(group) for group in groups)
     return party_name, [lawyer for lawyer in lawyers if lawyer]
 
 
-def _extract_parties(soup: BeautifulSoup, path: str) -> list[dict]:
-    """Extract parties and lawyers in source order."""
-    table = soup.find('table', id='tablePartesPrincipais')
-    if not table:
+def _party_rows(table: HtmlElement | None) -> list[list[HtmlElement]]:
+    """As células de cada linha de parte da tabela (nenhuma sem a tabela)."""
+    if table is None:
         return []
+    rows = (list(row.iter('td')) for row in table.iter('tr'))
+    return [cells for cells in rows if len(cells) >= 2]
+
+
+def _extract_parties(doc: HtmlElement, path: str) -> list[dict]:
+    """Partes e representantes, na ordem da página.
+
+    Quando o processo tem mais partes do que a página mostra de início, o
+    eSAJ põe a lista completa em ``table#tableTodasPartes``, escondida até o
+    clique em "Mais", e a ``table#tablePartesPrincipais`` fica só com as
+    primeiras; a completa vale quando tem pelo menos tantas linhas quanto a
+    principal.
+
+    ``reu_preso`` diz se a célula traz a marca "Réu Preso" (``span.reuPreso``).
+    A marca não diz a situação de hoje: fica em processos arquivados há anos e
+    indica que o réu esteve preso em algum momento do processo (observação do
+    tjsp-criminal, de Thaís Lima).
+    """
+    rows = max(
+        _party_rows(css_first(doc, 'table#tableTodasPartes')),
+        _party_rows(css_first(doc, 'table#tablePartesPrincipais')),
+        key=len,
+    )
     parties = []
-    for row in table.find_all('tr'):
-        cells = row.find_all('td')
-        if len(cells) < 2:
-            continue
-        type_tag = cells[0].find('span', class_='tipoDeParticipacao')
-        party_type = type_tag.get_text(strip=True) if type_tag else ''
+    for cells in rows:
+        type_tag = css_first(cells[0], 'span.tipoDeParticipacao')
+        party_type = element_text(type_tag, strip=True) if type_tag is not None else ''
         party_name, lawyers = _split_party_cell(cells[1])
         if not party_name:
             continue
@@ -355,11 +432,12 @@ def _extract_parties(soup: BeautifulSoup, path: str) -> list[dict]:
             'tipo': party_type,
             'nome': party_name,
             'advogados': lawyers,
+            'reu_preso': css_first(cells[1], 'span.reuPreso') is not None,
         })
     return parties
 
 
-def _movement_rows(soup: BeautifulSoup, path: str) -> list[Tag]:
+def _movement_rows(doc: HtmlElement, path: str) -> list[HtmlElement]:
     """Return the movement rows of the page, in the order the eSAJ lists them.
 
     Older pages carry the whole list in ``#tabelaTodasMovimentacoes``. Current
@@ -368,10 +446,10 @@ def _movement_rows(soup: BeautifulSoup, path: str) -> list[Tag]:
     has the button was saved without the list, and an empty table there would
     read as a process without movements.
     """
-    table = soup.find('tbody', id='tabelaTodasMovimentacoes')
+    table = css_first(doc, 'tbody#tabelaTodasMovimentacoes')
     if table is not None:
-        return list(table.find_all('tr', class_='containerMovimentacao'))
-    if soup.find(id='btnExibirMovimentacoes') is not None:
+        return css_select(table, 'tr.containerMovimentacao')
+    if css_first(doc, '#btnExibirMovimentacoes') is not None:
         avisar(
             f"{path}: a página do processo não traz as movimentações, que o eSAJ "
             "carrega à parte; a tabela 'movimentacoes' sai vazia para ele. "
@@ -379,29 +457,31 @@ def _movement_rows(soup: BeautifulSoup, path: str) -> list[Tag]:
             "salvo sem as movimentações."
         )
         return []
-    container = soup.find('div', id='containerMovimentacoes')
+    container = css_first(doc, 'div#containerMovimentacoes')
     if container is None:
         return []
-    return list(container.find_all('tr', class_='containerMovimentacao'))
+    return css_select(container, 'tr.containerMovimentacao')
 
 
-def _movement_description(cell: Tag) -> str:
+def _movement_description(cell: HtmlElement) -> str:
     """Movement name; rows with a linked document carry it inside the link."""
-    link = cell.find('a', class_='linkMovVincProc')
+    link = css_first(cell, 'a.linkMovVincProc')
     if link is not None:
-        return str(link.get_text(' ', strip=True))
-    return ' '.join(text.strip() for text in cell.find_all(string=True, recursive=False) if text.strip())
+        return element_text(link, ' ', strip=True)
+    partes: list[str] = [cell.text.strip()] if cell.text and cell.text.strip() else []
+    partes.extend(child.tail.strip() for child in cell if child.tail and child.tail.strip())
+    return ' '.join(partes)
 
 
-def _movement_document(row: Tag, path: str) -> dict:
+def _movement_document(row: HtmlElement, path: str) -> dict:
     """Document linked to the movement: code, whether it opens without password, and the PDF if downloaded.
 
     Rows without a document get ``None`` in the three columns. The PDF is the
     one ``cpopg_download(..., download_pecas=True)`` saves next to the HTML; an
     empty file, or one that does not start with ``%PDF-``, counts as missing.
     """
-    link = row.find('a', class_='linkMovVincProc')
-    documento = documento_vinculado(link) if isinstance(link, Tag) else None
+    link = css_first(row, 'a.linkMovVincProc')
+    documento = documento_vinculado(link) if link is not None else None
     if documento is None:
         return dict.fromkeys(('cd_documento', 'documento_publico', 'caminho_documento'))
     pdf = caminho_do_documento(Path(path).parent, documento.cd_documento)
@@ -412,60 +492,108 @@ def _movement_document(row: Tag, path: str) -> dict:
     }
 
 
-def _extract_movements(soup: BeautifulSoup, path: str) -> list[dict]:
+def _extract_movements(doc: HtmlElement, path: str) -> list[dict]:
     """Extract all process movements."""
     movements = []
-    for row in _movement_rows(soup, path):
-        cells = row.find_all('td')
+    for row in _movement_rows(doc, path):
+        cells = list(row.iter('td'))
         if len(cells) < 3:
             continue
         description_cell = cells[2]
-        italic_span = description_cell.find('span', style='font-style: italic;')
+        italic_span = css_first(description_cell, "span[style='font-style: italic;']")
         movements.append({
             'file_path': path,
-            'data': cells[0].get_text(strip=True),
+            'data': element_text(cells[0], strip=True),
             'movimento': _movement_description(description_cell),
-            'observacao': italic_span.get_text(strip=True) if italic_span else '',
+            'observacao': element_text(italic_span, strip=True) if italic_span is not None else '',
             **_movement_document(row, path),
         })
     return movements
 
 
-def _extract_misc_petitions(soup: BeautifulSoup, path: str) -> list[dict]:
-    """Extract the table following the miscellaneous-petitions heading."""
-    heading = soup.find(lambda tag: tag.name == 'h2' and tag.get_text(strip=True) == 'Petições diversas')
-    if not heading:
+def _distribution_type(data_distribuicao: str | None) -> str | None:
+    """O tipo de distribuição, o texto depois de " - " em "dd/mm/aaaa às hh:mm - Livre"; ``None`` sem ele.
+
+    O eSAJ escreve "Livre", "Sorteio", "Prevenção", "Encaminhamento",
+    "Vinculada" ou "Dependência (<CNJ do processo principal>)", entre outros.
+    """
+    return (data_distribuicao or '').partition(' - ')[2].strip() or None
+
+
+def _table_records(table: HtmlElement | None, path: str, nome: str) -> list[tuple[dict, HtmlElement]]:
+    """Cada linha de ``table`` como ``{coluna: texto}``, pelos rótulos do cabeçalho, e a própria linha.
+
+    A linha com outro número de células, como a "Não há ... vinculados a este
+    processo" (uma célula só, com ``colspan``), fica de fora. O rótulo que não
+    é uma das colunas da tabela ``nome`` do ``cpopg`` sai num ``UserWarning``:
+    sem ele, a coluna viria vazia sem aviso.
+    """
+    if table is None:
         return []
-    table = heading.find_next('table')
-    if not table:
-        return []
-    petitions = []
-    for row in table.find_all('tr'):
-        cells = row.find_all('td')
-        if len(cells) != 2:
-            continue
-        data, tipo = (cell.get_text(strip=True) for cell in cells)
-        # Linha sem conteúdo não é petição: o ``<thead>`` do eSAJ traz um separador com duas ``<td>`` vazias.
-        if data or tipo:
-            petitions.append({'file_path': path, 'data': data, 'tipo': tipo})
-    return petitions
+    esperadas = _TABELAS_DO_PROCESSO[nome]
+    columns = [
+        _COLUNA_DO_ROTULO.get(name, name)
+        for name in map(_normalize_field_name, cabecalho_da_tabela(table))
+    ]
+    if desconhecidas := [column for column in columns if column not in esperadas]:
+        avisar(
+            f"cpopg: a tabela {nome} trouxe colunas que o juscraper não conhece ({', '.join(desconhecidas)}), "
+            f"que ficam de fora; as esperadas são {', '.join(esperadas[1:])}."
+        )
+    return [
+        ({'file_path': path, **dict(zip(columns, cells, strict=True))}, row)
+        for cells, row in linhas_da_tabela(table)
+        if len(cells) == len(columns)
+    ]
+
+
+def _extract_incidents(doc: HtmlElement, path: str) -> list[dict]:
+    """Incidentes, ações incidentais, recursos e execuções: classe, CNJ e código de cada um.
+
+    A célula da classe traz "Classe (CNJ)" num link para a página do incidente;
+    ``cd_incidente`` é o ``processo.codigo`` desse link.
+    """
+    incidents = []
+    for record, row in _table_records(tabela_da_secao(doc, 'Incidentes'), path, 'incidentes'):
+        record['id_incidente'], record['classe'] = split_incident_header(record.get('classe') or '')
+        link = css_first(row, "a[href*='processo.codigo=']")
+        href = link.get('href', '') if link is not None else ''
+        record['cd_incidente'] = (parse_qs(urlparse(href).query).get('processo.codigo') or [''])[0] or None
+        incidents.append(record)
+    return incidents
+
+
+def _records(table: HtmlElement | None, path: str, nome: str) -> list[dict]:
+    """As linhas de ``table`` lidas pelo cabeçalho, com as colunas da tabela ``nome`` do ``cpopg``."""
+    return [record for record, _ in _table_records(table, path, nome)]
 
 
 def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
     """Lê um HTML baixado da consulta CPOPG do eSAJ."""
-    with Path(path).open('r', encoding='utf-8') as file:
-        soup = BeautifulSoup(file.read(), 'html.parser')
+    doc = parse_html(Path(path).read_text(encoding='utf-8'))
 
-    basic_data = _extract_basic_data(soup, path)
-    _fill_incident_header(soup, basic_data)
-    _fill_extra_fields(soup, basic_data)
+    basic_data = _extract_basic_data(doc, path)
+    _fill_incident_header(doc, basic_data)
+    _fill_extra_fields(doc, basic_data)
+    basic_data['tipo_distribuicao'] = _distribution_type(basic_data['data_distribuicao'])
 
-    return {
-        'basicos': pd.DataFrame([basic_data]),
-        'partes': pd.DataFrame(_extract_parties(soup, path), columns=_PARTY_COLUMNS),
-        'movimentacoes': pd.DataFrame(_extract_movements(soup, path), columns=_MOVEMENT_COLUMNS),
-        'peticoes_diversas': pd.DataFrame(_extract_misc_petitions(soup, path), columns=_MISC_PETITION_COLUMNS),
+    rows = {
+        'partes': _extract_parties(doc, path),
+        'movimentacoes': _extract_movements(doc, path),
+        'peticoes_diversas': _records(tabela_da_secao(doc, 'Petições diversas'), path, 'peticoes_diversas'),
+        'audiencias': _records(tabela_das_audiencias(doc), path, 'audiencias'),
+        'historico_classes': _records(tabela_do_historico_de_classes(doc), path, 'historico_classes'),
+        'incidentes': _extract_incidents(doc, path),
+        'delegacia': _records(tabela_da_delegacia(doc), path, 'delegacia'),
     }
+    tabelas = {
+        'basicos': pd.DataFrame([basic_data]),
+        **{name: pd.DataFrame(rows[name], columns=columns) for name, columns in _TABELAS_DO_PROCESSO.items()},
+    }
+    # A data que falta vem como no cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`, com a medição).
+    for tabela in tabelas.values():
+        esvaziar_data_ausente(tabela, ['data', 'data_distribuicao'], DATA_AUSENTE)
+    return tabelas
 
 
 def get_cpopg_download_links(request: requests.Response) -> list[str]:
@@ -474,4 +602,4 @@ def get_cpopg_download_links(request: requests.Response) -> list[str]:
     Mantida para quem importa este módulo; o download usa :func:`links_da_busca`,
     que recebe a busca já parseada.
     """
-    return links_da_busca(BeautifulSoup(request.text, 'html.parser'))
+    return links_da_busca(parse_html(request.text))

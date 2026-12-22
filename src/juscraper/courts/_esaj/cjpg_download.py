@@ -5,39 +5,42 @@ TJSP e TJMS o usam por :class:`juscraper.courts._esaj.cjpg.EsajCjpgScraper`
 """
 from __future__ import annotations
 
-import html
 import logging
 from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
-from urllib.parse import urlparse
 
 import requests
-from bs4 import BeautifulSoup
-from tqdm import tqdm
 
+from ...core.avisos import avisar
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
-from ...core.failures import descrever_erro, falha_propaga, falha_vira_linha
+from ...core.failures import falha_propaga, falha_vira_linha
+from ...core.html import HtmlElement, parse_html
+from ...core.http import CompressaoNaoSuportadaError
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
-from ...utils.pagination import ConferenciaDePaginas, Contagem, Paginas, baixar_paginas_pedidas, paginas_no_intervalo
-from .cjpg_parse import (
-    MARCA_PAGINA_NAO_BAIXADA,
-    cjpg_chaves,
-    cjpg_ler_paginas,
-    cjpg_n_itens,
-    cjpg_n_pags,
-    cjpg_n_results,
+from ...utils.pagination import Contagem, baixar_paginas_pedidas, paginas_no_intervalo
+from ...utils.pagination.laco import OpcoesDoLaco
+from .cjpg_parse import AVISO_VAZIO_CJPG, cjpg_chaves, cjpg_ler_paginas, cjpg_n_itens, cjpg_n_pags, cjpg_n_results
+from .cjpg_passadas import (
+    ITENS_DO_CJPG,
+    PaginaNaoBaixadaError,
+    PassadasDoCjpg,
+    gravar_pagina,
+    pedir_refazendo_a_busca,
 )
-from .download import itens_da_pagina_esaj, pasta_da_chamada
-from .parse import _raise_page_error
+from .download import pasta_da_chamada
+from .pessoas import MAGISTRADOS_CJPG
 from .prazos import TENTATIVAS as _TENTATIVAS
 from .prazos import TIMEOUT as _TIMEOUT
 from .prazos import falha_de_transporte_passageira
+from .schemas import PAUSA_ANTES_DE_CONFIRMAR_ZERO, PAUSA_DO_ZERO, ZERO_DEMORADO
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
+    from .cjpg import EsajCjpgScraper
+    from .schemas import InputCJPGEsaj
 
 __all__ = ["cjpg_download", "fetch_cjpg_first_page"]
 
@@ -56,9 +59,12 @@ def _save_debug_html(response: requests.Response, download_path: str, error: Exc
     return debug_file
 
 
-def _extract_page_count(response: requests.Response, download_path: str, tribunal: str) -> int:
+def _extract_page_count(
+    response: requests.Response, download_path: str, tribunal: str, primeira: HtmlElement | None = None
+) -> int:
+    """Total de páginas da busca, lido da página 1 (``primeira``, se já lida; senão, ``response.content``)."""
     try:
-        return cjpg_n_pags(response.content, tribunal=tribunal)
+        return cjpg_n_pags(response.content if primeira is None else primeira, tribunal=tribunal)
     except BuscaRecusadaError:
         raise  # a recusa traz a mensagem do portal; não é a página que o código deixou de ler
     except Exception as error:
@@ -74,68 +80,6 @@ def _extract_page_count(response: requests.Response, download_path: str, tribuna
         raise ValueError(mensagem) from error
 
 
-def _sigla(u_base: str, tribunal: str | None) -> str:
-    """``tribunal`` ou, nas chamadas diretas do helper, a sigla tirada do host de ``u_base``."""
-    return tribunal or (urlparse(u_base).hostname or "").removesuffix(".jus.br").rsplit(".", 1)[-1].upper()
-
-
-def _normalize_pages(
-    paginas: Paginas | None, n_pags: int, u_base: str, *, tribunal: str | None = None,
-) -> list[int]:
-    """Páginas pedidas dentro de ``1..n_pags``, sem repetição; ``None`` vale todas.
-
-    As de fora saem em aviso no logger de ``tribunal``; chamadas diretas do
-    helper ainda podem derivar a sigla do host de ``u_base``.
-    """
-    return paginas_no_intervalo(paginas, n_pags, tribunal=_sigla(u_base, tribunal))
-
-
-def _conferida(conferencia: ConferenciaDePaginas, page: int, html_pagina: str) -> str:
-    """A página, se é de resultados com linhas e não repete outra; senão, a marca de página não baixada.
-
-    A página reprovada (inclusive a de erro ou captcha, com HTTP 200) tem o
-    destino da que falhou em todas as tentativas (:func:`_baixar_pagina`):
-    gravada com a marca e o motivo, o parse a recusa, e as demais seguem.
-    """
-    soup = BeautifulSoup(html_pagina, "html.parser")
-    if soup.find(id=MARCA_PAGINA_NAO_BAIXADA) is not None:
-        return html_pagina
-    try:
-        _raise_page_error(soup)
-        conferencia.conferir(page, cjpg_n_itens(soup), chaves=cjpg_chaves(soup))
-    except ValueError as erro:  # inclui PaginaInesperadaError
-        logger.warning("cjpg: página %s recusada: %s", page, erro)
-        return _marca_nao_baixada(f"página {page} recusada: {descrever_erro(erro)}")
-    return html_pagina
-
-
-def _marca_nao_baixada(mensagem: str) -> str:
-    return f'<p id="{MARCA_PAGINA_NAO_BAIXADA}">{html.escape(mensagem)}</p>\n'
-
-
-def _save_page(path: Path, page: int, html: str) -> None:
-    gravar_arquivo(html.encode("utf-8"), path / f"cjpg_{page:05d}.html")
-
-
-def _baixar_pagina(
-    session: requests.Session, url: str, page: int, intervalo: IntervaloEntrePedidos, sleep_time: float
-) -> str:
-    """:func:`_pedir_pagina`, com a falha de todas as tentativas na marca :data:`MARCA_PAGINA_NAO_BAIXADA`."""
-    try:
-        return _pedir_pagina(session, url, page, intervalo, sleep_time)
-    except PaginaNaoBaixadaError as erro:
-        falha = descrever_erro(erro)
-    logger.error("cjpg: %s", falha)  # a causa já está na mensagem; sem a pilha, como antes
-    return _marca_nao_baixada(falha)
-
-
-class PaginaNaoBaixadaError(requests.RequestException):
-    """A página do cjpg que falhou em todos os pedidos (ou na falha que não passa).
-
-    O último erro fica em ``__cause__``.
-    """
-
-
 def _pedir_pagina(
     session: requests.Session, url: str, page: int, intervalo: IntervaloEntrePedidos, sleep_time: float
 ) -> str:
@@ -149,23 +93,24 @@ def _pedir_pagina(
     (:func:`~juscraper.courts._esaj.prazos.falha_de_transporte_passageira`)
     pede de novo; a outra (404, ``TooManyRedirects``) desiste na hora, como
     no cpopg e no cposg. Esgotadas as tentativas, ou na falha que não passa,
-    levanta o último erro; :func:`_baixar_pagina` o troca por uma página com a
-    marca :data:`MARCA_PAGINA_NAO_BAIXADA`, que
-    :func:`~juscraper.courts._esaj.cjpg_parse.cjpg_parse_single` recusa: as
-    demais páginas seguem, e a perdida sobe no ``ColetaParcialError`` do
-    parse (#460). A falha que propaga
+    levanta o último erro: sem ``retomada``,
+    :func:`~juscraper.courts._esaj.cjpg_passadas.ou_marca` o troca pela marca
+    da página não baixada, que o parse recusa (#460); com ``retomada``, o laço
+    comum para a coleta com o que está na pasta. A resposta comprimida que o
+    urllib3 não descomprime (:class:`~juscraper.core.http.CompressaoNaoSuportadaError`)
+    também perde só a página, sem nova tentativa. A falha que propaga
     (:func:`~juscraper.core.failures.falha_propaga`) sobe como veio, sem nova tentativa.
 
     Raises:
         PaginaNaoBaixadaError: Com o número de tentativas e o último erro.
     """
-    ultimo_erro: requests.RequestException | None = None
+    ultimo_erro: requests.RequestException | CompressaoNaoSuportadaError | None = None
     for tentativa in range(_TENTATIVAS):
         try:
             with intervalo.pedido(sleep_time):
                 resposta = session.get(url, timeout=_TIMEOUT)
             resposta.raise_for_status()
-        except requests.RequestException as erro:
+        except (requests.RequestException, CompressaoNaoSuportadaError) as erro:
             if falha_propaga(erro):
                 raise
             ultimo_erro = erro
@@ -179,145 +124,210 @@ def _pedir_pagina(
     ) from ultimo_erro
 
 
-def fetch_cjpg_first_page(  # noqa: PLR0913 - um parâmetro por filtro do formulário
-    *,
-    pesquisa: str,
-    session: requests.Session,
-    u_base: str,
-    classe: str | None = None,
-    assunto: str | None = None,
-    vara: str | None = None,
-    id_processo: str | None = None,
-    data_inicio: str | None = None,
-    data_fim: str | None = None,
-) -> requests.Response:
-    """Run the CJPG initial GET and return the raw :class:`requests.Response`.
+def fetch_cjpg_first_page(scraper: EsajCjpgScraper, inp: InputCJPGEsaj) -> requests.Response:
+    """Faz a consulta inicial do CJPG e devolve a :class:`requests.Response` crua.
 
-    Shared by :func:`cjpg_download` (continues into paginated download) and
-    by the ``count_only=True`` short-circuit in :meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg`
-    (issue #92), which only needs the first-page HTML.
+    Serve a :func:`cjpg_download`, que grava a resposta e segue pelas páginas,
+    e ao ``count_only=True``, que tira o total do texto dela. A busca é a de
+    ``inp``, pela sessão e pela raiz do eSAJ de ``scraper``.
 
-    Returns the response (not just ``.text``) so that the download path can
-    persist it to disk and the count-only path can extract ``n_results``
-    from ``.text`` without an extra request.
+    A busca que volta com o aviso de nenhum resultado é feita de novo,
+    depois de :data:`PAUSA_ANTES_DE_CONFIRMAR_ZERO` segundos, e vale a
+    resposta nova. O CJPG do TJSP às vezes responde "Não foi encontrado
+    nenhum resultado" a uma busca com centenas de sentenças, com os filtros
+    preenchidos no formulário; repetida, a busca traz o total (#1089). A
+    página não traz nenhum sinal que a distinga da busca vazia de verdade.
+    Enquanto volta zero, a busca é repetida até ``tentativas_no_zero``
+    consultas, contando a primeira, com pausas de 30, 60, 90 s... depois da
+    segunda (:data:`PAUSA_DO_ZERO`), como no pacote ``tjsp``. O
+    zero falso chega depois de cerca de 30 s, o tempo estourado do portal:
+    se a última resposta ainda é um zero demorado (:data:`ZERO_DEMORADO`),
+    um ``UserWarning`` diz que o zero pode ser falso.
     """
-    id_processo_str = clean_cnj(id_processo) if id_processo is not None else ''
+    session, u_base, tentativas_no_zero = scraper.session, scraper.BASE_URL, inp.tentativas_no_zero
+    query = _query_da_busca(inp)
+    intervalo = IntervaloEntrePedidos()
+    with intervalo.pedido(0):
+        resposta = session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
+    consultas = 1
+    while _sem_resultados(resposta) and consultas < tentativas_no_zero:
+        pausa = _pausa_antes_da_consulta(consultas + 1)
+        logger.info(
+            "cjpg: a busca voltou sem resultados depois de %.0f s; consulta %d de %d em %.0f s",
+            _segundos(resposta), consultas + 1, tentativas_no_zero, pausa,
+        )
+        nova = _consultar_de_novo(session, f"{u_base}cjpg/pesquisar.do", query, intervalo, pausa)
+        if nova is None:
+            break  # a nova consulta falhou: vale o zero que já chegou
+        resposta, consultas = nova, consultas + 1
+    if _sem_resultados(resposta) and _segundos(resposta) >= ZERO_DEMORADO:
+        _avisar_zero_demorado(consultas, _segundos(resposta), inp.data_julgamento_inicio, inp.data_julgamento_fim)
+    return resposta
 
-    query = {
+
+def _consultar_de_novo(
+    session: requests.Session, url: str, query: dict[str, str | None], intervalo: IntervaloEntrePedidos, pausa: float
+) -> requests.Response | None:
+    """Uma nova consulta à busca que voltou vazia, ou ``None`` se ela falhou (rede, prazo ou status de erro).
+
+    A falha passageira não desfaz o zero que já chegou: sem isso, um prazo
+    estourado na confirmação trocava a busca vazia de verdade por um erro.
+    """
+    try:
+        with intervalo.pedido(pausa):
+            resposta = session.get(url, params=query, timeout=_TIMEOUT)
+    except requests.RequestException as erro:
+        if falha_propaga(erro) or not falha_de_transporte_passageira(erro):
+            raise
+        logger.warning("cjpg: a nova consulta à busca vazia falhou (%s); vale o zero que já chegou", erro)
+        return None
+    if not resposta.ok:
+        logger.warning("cjpg: a nova consulta à busca vazia voltou %s; vale o zero que já chegou", resposta.status_code)
+        return None
+    return resposta
+
+
+def _pausa_antes_da_consulta(consulta: int) -> float:
+    """A pausa antes da consulta de número ``consulta`` (a 2.ª, a 3.ª...) da busca que voltou vazia."""
+    if consulta == 2:
+        return PAUSA_ANTES_DE_CONFIRMAR_ZERO
+    return PAUSA_DO_ZERO * (consulta - 2)
+
+
+def _sem_resultados(resposta: requests.Response) -> bool:
+    """A resposta com o aviso de nenhum resultado; a página com resultados não é lida (o download a lê uma vez só)."""
+    return resposta.ok and b"divDadosResultado" not in resposta.content and AVISO_VAZIO_CJPG.presente(resposta.text)
+
+
+def _segundos(resposta: requests.Response) -> float:
+    return resposta.elapsed.total_seconds()
+
+
+def _avisar_zero_demorado(consultas: int, ultima: float, data_inicio: str | None, data_fim: str | None) -> None:
+    vezes = "uma vez" if consultas == 1 else f"em {consultas} consultas"
+    # Com ``auto_chunk``, cada janela tem a sua busca: as datas dizem qual zerou (#1099).
+    datas = f" de {data_inicio or '...'} a {data_fim or '...'}" if data_inicio or data_fim else ""
+    avisar(
+        f"cjpg: a busca{datas} voltou sem resultados {vezes}, a última depois de {ultima:.0f} s. "
+        "O portal responde \"Não foi encontrado nenhum resultado\" quando a busca estoura o tempo dele "
+        "(cerca de 30 s), e o zero pode ser falso; se esperava resultados, repita a busca mais tarde "
+        "(docs/condutas-dos-sistemas.qmd, \"Bloqueio, CAPTCHA e erro com cara de 'nenhum resultado'\").",
+        UserWarning,
+    )
+
+
+def _query_da_busca(inp: InputCJPGEsaj) -> dict[str, str | None]:
+    """Os parâmetros do ``cjpg/pesquisar.do``, os da página 1 e os da nova consulta das passadas."""
+    id_processo_str = clean_cnj(inp.id_processo) if inp.id_processo is not None else ''
+    return {
         'conversationId': '',
-        'dadosConsulta.pesquisaLivre': pesquisa,
+        'dadosConsulta.pesquisaLivre': inp.pesquisa,
         'tipoNumero': 'UNIFICADO',
         'numeroDigitoAnoUnificado': id_processo_str[:15],
         'foroNumeroUnificado': id_processo_str[-4:],
         'dadosConsulta.nuProcesso': id_processo_str,
-        'classeTreeSelection.values': classe,
-        'assuntoTreeSelection.values': assunto,
-        'dadosConsulta.dtInicio': data_inicio,
-        'dadosConsulta.dtFim': data_fim,
-        'varasTreeSelection.values': vara,
-        'dadosConsulta.ordenacao': 'DESC'
+        'classeTreeSelection.values': inp.classe,
+        'assuntoTreeSelection.values': inp.assunto,
+        'dadosConsulta.dtInicio': inp.data_julgamento_inicio,
+        'dadosConsulta.dtFim': inp.data_julgamento_fim,
+        'varasTreeSelection.values': inp.vara,
+        **MAGISTRADOS_CJPG.campos_indexados(inp.relator),
+        'dadosConsulta.ordenacao': 'DESC',
     }
 
-    return session.get(f"{u_base}cjpg/pesquisar.do", params=query, timeout=_TIMEOUT)
 
-
-def cjpg_download(  # noqa: PLR0913 - um parâmetro por filtro do formulário
-    pesquisa: str,
-    session: requests.Session,
-    u_base: str,
-    download_path: str,
-    sleep_time: float = 0.5,
-    classe: str | None = None,
-    assunto: str | None = None,
-    vara: str | None = None,
-    id_processo: str | None = None,
-    data_inicio: str | None = None,
-    data_fim: str | None = None,
-    paginas: Paginas | None = None,
-    tribunal: str | None = None,
+def cjpg_download(
+    scraper: EsajCjpgScraper,
+    inp: InputCJPGEsaj,
+    diretorio: str | Path | None = None,
     retomada: Retomada | None = None,
 ) -> str:
-    """Download cases from the eSAJ first-instance jurisprudence search (TJSP, TJMS).
+    """Baixa as páginas da busca de primeiro grau do eSAJ (TJSP, TJMS).
 
-    Internal helper — the public scraper entry point
-    (:meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg_download`) runs the
-    pydantic validation (``INPUT_CJPG``, with TJSP's 120-char limit) before calling this function.
-    Direct callers must validate ``pesquisa`` upstream.
+    Recebe a entrada ``inp`` já validada por
+    :meth:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper.cjpg_download`, com
+    ``classe``/``assunto``/``vara`` já em CSV (:data:`IdFiltro`), e baixa pela
+    sessão, pela raiz, pela sigla e pela pausa de ``scraper``, na pasta
+    ``diretorio`` ou, sem ela, em :attr:`~juscraper.core.base.BaseScraper.download_path`.
 
-    ``classe``/``assunto``/``vara`` chegam ja como CSV (ou ``None``); a coercao
-    de ``int``/``list`` -> CSV acontece no schema (:class:`InputCJPGEsaj`) via
-    :data:`IdFiltro`. Refs #232.
+    Cada página a partir da 2 tem até cinco pedidos. A que vem sem sentenças
+    ou fora da busca (a sessão perdeu a busca) é pedida de novo depois de uma
+    nova consulta, com e sem ``retomada``. Cada página passa pela mesma
+    conferência (:data:`~.cjpg_passadas.ITENS_DO_CJPG`): a de erro ou de
+    captcha, a que não é de resultados, a sem linhas dentro do total e a que
+    repete outra são recusadas.
 
-    Cada página a partir da 2 tem até cinco pedidos. A que falha em todos,
-    e a que chega sem ser página de resultados, sem linhas dentro do total ou
-    repetindo outra, é gravada com o motivo, e o parse a recusa
-    (``cjpg_parse_manager``): o parse do diretório levanta
-    ``ColetaParcialError`` com as demais.
+    Sem ``retomada``, a página que falha em todos os pedidos, e a recusada,
+    é gravada com o motivo, e o parse a recusa (``cjpg_parse_manager``): o
+    parse do diretório levanta ``ColetaParcialError`` com as demais. Sem
+    ``paginas`` (todas as páginas), as decisões distintas são comparadas com
+    o total anunciado: se faltam, ou se alguma página foi recusada, novas
+    passadas pela busca, até ``max_passadas`` contando a primeira
+    (:class:`~.cjpg_passadas.PassadasDoCjpg`), e a página recusada que vem
+    certa toma o lugar da marca; se ainda faltam decisões, um
+    ``UserWarning`` diz quantas.
 
     Com ``retomada``, as páginas vão para a pasta dela pelo laço comum
     (:func:`~juscraper.utils.pagination.baixar_paginas_pedidas`), como a
-    tabela do ``cjpg``; a página que falha em todos os pedidos, ou chega
-    reprovada, para a coleta, com o que está na pasta
+    tabela do ``cjpg``, sem novas passadas; a página que falha em todos os
+    pedidos, ou chega reprovada, para a coleta, com o que está na pasta
     (``ColetaParcialError``), e a retomada a pede de novo.
 
     Raises:
-        ValueError: If the page count cannot be extracted from the first-page
-            HTML. The response is saved for diagnosis before raising.
+        ValueError: Quando a primeira página não traz o número de páginas; a
+            resposta fica gravada para o diagnóstico.
     """
-    r0 = fetch_cjpg_first_page(
-        pesquisa=pesquisa,
-        session=session,
-        u_base=u_base,
-        classe=classe,
-        assunto=assunto,
-        vara=vara,
-        id_processo=id_processo,
-        data_inicio=data_inicio,
-        data_fim=data_fim,
-    )
+    session, u_base, sleep_time = scraper.session, scraper.BASE_URL, scraper.sleep_time
+    download_path = str(diretorio or scraper.download_path)
+    paginas = inp.paginas_normalizadas
+    r0 = fetch_cjpg_first_page(scraper, inp)
     # Um intervalo para os pedidos da busca depois da página 1: as demais páginas e as tentativas de cada uma.
     intervalo = IntervaloEntrePedidos()
     intervalo.marcar_pedido()  # a página 1, que acabou de chegar
-    sigla = _sigla(u_base, tribunal)
-    n_pags = _extract_page_count(r0, download_path, sigla)
+    sigla = scraper.tribunal_name
+    # Uma leitura só da página 1, para a contagem e a conferência. As linhas e
+    # as chaves saem antes da contagem, que pode tirar as linhas da árvore.
+    primeira = parse_html(r0.content)
+    n_itens_1 = cjpg_n_itens(primeira)
+    lidos_1 = None if n_itens_1 is None else (n_itens_1, cjpg_chaves(primeira))
+    n_pags = _extract_page_count(r0, download_path, sigla, primeira)
+    # Na sopa já contada: sem as linhas, o resumo e o aviso dão o mesmo total.
+    n_resultados = cjpg_n_results(primeira, tribunal=sigla)
+
+    def pedir(page: int) -> str:
+        return _pedir_pagina(session, _url_da_pagina(u_base, page), page, intervalo, sleep_time)
+
+    def abrir_busca() -> str:
+        """Abre a busca de novo na sessão (a consulta da página 1) e devolve a página 1."""
+        return _pedir_pagina(session, str(r0.request.url), 1, intervalo, sleep_time)
+
     if retomada is not None:
         baixar_paginas_pedidas(
             paginas,
-            lambda page: _pedir_pagina(session, _url_da_pagina(u_base, page), page, intervalo, sleep_time),
-            Contagem(n_pags=n_pags, n_resultados=cjpg_n_results(r0.content, tribunal=sigla)),
-            tribunal=sigla,
-            ler_parcial=cjpg_ler_paginas,
-            sleep_time=sleep_time,
-            pagina_1=r0.text,
-            itens_da_pagina=itens_da_pagina_esaj(cjpg_n_itens, cjpg_chaves),
-            itens="sentenças",
-            retomada=retomada,
-            intervalo=intervalo,
+            lambda page: pedir_refazendo_a_busca(page, pedir, abrir_busca),
+            Contagem(n_pags=n_pags, n_resultados=n_resultados),
+            OpcoesDoLaco(
+                tribunal=sigla,
+                ler_parcial=cjpg_ler_paginas,
+                sleep_time=sleep_time,
+                pagina_1=r0.text,
+                itens_da_pagina=ITENS_DO_CJPG,
+                itens="sentenças",
+                retomada=retomada,
+                intervalo=intervalo,
+            ),
         )
         return str(retomada.pasta)
+
     with pasta_da_chamada(download_path, "cjpg") as path:
         if n_pags == 0:
-            _save_page(path, 1, r0.text)
+            gravar_pagina(path, 1, r0.text)
             return str(path)
-
-        paginas_list = _normalize_pages(paginas, n_pags, u_base, tribunal=sigla)
-        # Cada página gravada tem de ser de resultados, com linhas dentro do total
-        # e sem repetir outra (``CONTRIBUTING.md`` > **Conferência de cada resposta**).
-        conferencia = ConferenciaDePaginas(sigla, n_pags=n_pags, itens="sentenças")
-
-        first_page_in_range = 1 in paginas_list
-        if first_page_in_range:
-            primeira = BeautifulSoup(r0.text, "html.parser")
-            conferencia.conferir(1, cjpg_n_itens(primeira), chaves=cjpg_chaves(primeira))
-            _save_page(path, 1, r0.text)
-
-        remaining = [p for p in paginas_list if p > 1]
-        progresso = tqdm(
-            remaining, desc="Baixando documentos", total=len(paginas_list), initial=int(first_page_in_range)
-        )
-        for page in progresso:
-            pagina = _baixar_pagina(session, _url_da_pagina(u_base, page), page, intervalo, sleep_time)
-            _save_page(path, page, _conferida(conferencia, page, pagina))
+        passadas = PassadasDoCjpg(path, sigla, n_resultados, abrir_busca, pedir, max_passadas=inp.max_passadas)
+        passadas.primeira_passada(r0.text, lidos_1, n_pags, paginas_no_intervalo(paginas, n_pags, tribunal=sigla))
+        # Sem ``paginas``, a busca inteira: as decisões distintas contra o total anunciado (#1089).
+        if paginas is None and n_pags > 1:
+            passadas.completar()
         return str(path)
 
 

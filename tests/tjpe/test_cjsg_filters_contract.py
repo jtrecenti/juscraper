@@ -1,232 +1,194 @@
-"""Filter-propagation contract for TJPE cjsg.
+"""Cada filtro do ``cjsg`` do TJPE chega à query string do +Jurisprudência, no campo que a API filtra.
 
-TJPE e JSF/RichFaces: filtros viajam como campos form-urlencoded no corpo do
-``POST consulta.xhtml``. O scraper carrega o ``ViewState`` do GET inicial, entao
-a suite usa ``OrderedRegistry`` (mesmo padrao do
-:mod:`tests.tjpe.test_cjsg_contract`) e cada teste registra GET + POST em ordem.
-
-Os testes passam ``meio_tramitacao``, para uma busca só, salvo o da data de
-julgamento, que faz as duas e usa a amostra dessa busca. Cada teste
-responde o POST com ``no_results.html`` ("Nenhum documento
-encontrado"). O scraper reconhece a pagina por :func:`is_sem_resultados_page`
-e retorna lista vazia, com ``UserWarning``, antes de qualquer AJAX de
-paginacao — duas chamadas HTTP bastam para fechar o contrato dos campos do
-form, sem precisar fixar pagina seguinte. O aviso de busca vazia e
-verificado em ``test_cjsg_contract.py``; aqui ele e ignorado.
-
-Wiring de :class:`InputCJSGTJPE` (etapa 2 da #197) ligou o pydantic ao
-``cjsg_download`` — kwargs desconhecidos viram ``TypeError``, verificado
-em :func:`test_cjsg_unknown_kwarg_raises`.
+Os valores vêm das listas do formulário (samples ``relatores.json``,
+``classes.json`` e ``assuntos.json``, 18/12/2026): o relator "Eurico Brandão
+de Barros Correia", a classe 198 (apelação cível) e o assunto 6226
+(inclusão indevida em cadastro de inadimplentes), conferidos ao vivo em
+``test_tjpe_cjsg.py``.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
-
-import pandas as pd
 import pytest
 import responses
-from responses.matchers import urlencoded_params_matcher
-from responses.registries import OrderedRegistry
+from pydantic import ValidationError
 
 import juscraper as jus
-from tests._helpers import (
-    ALIASES_REMOVIDOS,
-    assert_unknown_kwarg_raises,
-    load_sample,
-    urlencoded_body_subset_matcher,
-)
-from tests.tjpe.test_cjsg_contract import CONSULTA_URL, DOIS_TIPOS, ESCOLHA_URL
+from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.courts.tjpe.download import ASSUNTOS_URL, CLASSES_URL, RELATORES_URL, SEARCH_URL
+from tests._helpers import chamadas_para, params_enviados
+from tests.tjpe._helpers import registrar_busca, registrar_catalogo, sample
 
-FORM = "formPesquisaJurisprudencia"
+RELATOR = "Eurico Brandão de Barros Correia"
 
 
-pytestmark = pytest.mark.filterwarnings("ignore:TJPE cjsg.*Nenhum documento encontrado:UserWarning")
+@pytest.fixture
+def tjpe():
+    return jus.scraper("tjpe", sleep_time=0)
 
 
-def _add_get_consulta() -> None:
-    responses.add(
-        responses.GET,
-        CONSULTA_URL,
-        body=load_sample("tjpe", "cjsg/step_01_consulta.html"),
-        status=200,
-        content_type="text/html; charset=UTF-8",
-    )
+@responses.activate
+def test_cjsg_todos_os_filtros_vao_na_query(tjpe):
+    """Os nomes de campo da API, escritos à mão: o filtro com outro nome a API ignora."""
+    for url in (RELATORES_URL, CLASSES_URL, ASSUNTOS_URL):
+        registrar_catalogo(url)
+    registrar_busca(sample("no_results"))
 
-
-def _add_post_consulta(sample: str = "cjsg/no_results.html", *, match=None) -> None:
-    responses.add(
-        responses.POST,
-        CONSULTA_URL,
-        body=load_sample("tjpe", sample),
-        status=200,
-        content_type="text/html; charset=UTF-8",
-        match=match or [],
-    )
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_all_filters_land_in_form_body(mocker):
-    """Todos os filtros publicos chegam ao corpo do POST consulta.xhtml."""
-    mocker.patch("time.sleep")
-    expected = {
-        f"{FORM}:inputBuscaSimples": "dano moral",
-        f"{FORM}:j_id59InputDate": "01/01/2024",
-        f"{FORM}:periodoFimInputDate": "31/03/2024",
-        f"{FORM}:selectRelator": "REL-123",
-        f"{FORM}:selectClasseCNJ": "100",
-        f"{FORM}:selectAssuntoCNJ": "200",
-        f"{FORM}:selectMeioTramitacao": "ELETRONICO",
-        f"{FORM}:tipoAcordao": "on",
-    }
-    _add_get_consulta()
-    _add_post_consulta(match=[urlencoded_body_subset_matcher(expected)])
-
-    df = jus.scraper("tjpe").cjsg(
+    tjpe.cjsg(
         "dano moral",
         paginas=1,
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/03/2024",
-        relator="REL-123",
-        classe="100",
-        assunto="200",
+        relator=RELATOR,
+        classe="198",
+        assunto="6226",
         meio_tramitacao="ELETRONICO",
-        tipo_decisao="acordaos",
+        tipo_decisao="monocraticas",
+        data_julgamento_inicio="01/03/2025",
+        data_julgamento_fim="31/03/2025",
     )
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
 
-
-#: Corpo do POST que o navegador mandou ao clicar em "Pesquisar" (Chrome,
-#: 01/12/2026): "dano", 15/01/2025 nas duas datas do calendário e só
-#: "Acórdãos" marcado. ViewState e id do botão trocados pelos da
-#: ``step_01_consulta.html``. O portal trouxe 27 acórdãos, os mesmos do raspador.
-CORPO_DO_NAVEGADOR = {
-    FORM: FORM,
-    f"{FORM}:inputBuscaSimples": "dano",
-    f"{FORM}:checkAtivarExplicacoes": "on",
-    "tipo_processo": "NPU",
-    f"{FORM}:j_id46": "",
-    f"{FORM}:j_id48": "",
-    f"{FORM}:numeroAntigoDigito": "",
-    f"{FORM}:numeroAntigoBarramento": "",
-    f"{FORM}:j_id59InputDate": "15/01/2025",
-    f"{FORM}:j_id59InputCurrentDate": "01/2025",
-    f"{FORM}:periodoFimInputDate": "15/01/2025",
-    f"{FORM}:periodoFimInputCurrentDate": "01/2025",
-    f"{FORM}:selectRelator": "",
-    f"{FORM}:selectClasseCNJ": "",
-    f"{FORM}:selectAssuntoCNJ": "",
-    f"{FORM}:selectMeioTramitacao": "",
-    f"{FORM}:tipoAcordao": "on",
-    "javax.faces.ViewState": "j_id1",
-    f"{FORM}:j_id101": f"{FORM}:j_id101",
-}
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_data_de_julgamento_vai_como_no_navegador(mocker):
-    """A busca com data manda o corpo do navegador, salvo quatro campos.
-
-    O raspador não manda a caixa "ativar explicações" (só muda a tela), manda
-    o mês do calendário congelado (com ele, a busca trouxe os mesmos 27
-    acórdãos, 01/12/2026), marca os dois tipos de decisão, como o formulário
-    abre, para ler a contagem de cada um na escolha, e, no lugar do meio
-    vazio ("Ambos"), faz a busca com ``"FISICO"`` e depois com
-    ``"ELETRONICO"``. A escolha da segunda é a de outra busca: o que se
-    confere aqui é o corpo. A primeira responde "Nenhum
-    documento encontrado", sem aviso, porque a segunda traz a amostra dessa
-    busca, conferida antes de gravada; cada linha sai com a data pedida.
-    """
-    mocker.patch("time.sleep")
-    esperado = {
-        **CORPO_DO_NAVEGADOR,
-        f"{FORM}:j_id59InputCurrentDate": "04/2026",
-        f"{FORM}:periodoFimInputCurrentDate": "04/2026",
-        **DOIS_TIPOS,
+    [busca] = chamadas_para(SEARCH_URL)
+    assert params_enviados(busca) == {
+        "page": "0",
+        "size": "100",
+        "origem.in": "ELETRONICO",
+        "tipoSentenca.in": "D",
+        "sort": "dataJulgamento,desc",
+        "pesquisaLivre.contains": "dano moral",
+        "dataJulgamento.greaterThanOrEqual": "2025-03-01",
+        "dataJulgamento.lessThanOrEqual": "2025-03-31",
+        "relator.equals": RELATOR,
+        "classeCNJ.in": "198",
+        "assuntoCNJ.in": "6226",
     }
-    del esperado[f"{FORM}:checkAtivarExplicacoes"]
-    _add_get_consulta()
-    _add_post_consulta(
-        match=[urlencoded_params_matcher({**esperado, f"{FORM}:selectMeioTramitacao": "FISICO"}, allow_blank=True)]
-    )
-    _add_get_consulta()
-    _add_post_consulta(
-        "cjsg/escolha_janela.html",
-        match=[
-            urlencoded_params_matcher({**esperado, f"{FORM}:selectMeioTramitacao": "ELETRONICO"}, allow_blank=True)
-        ],
-    )
+
+
+@responses.activate
+@pytest.mark.parametrize(("tipo", "valor"), [("acordaos", "A"), ("monocraticas", "D"), ("todos", "A,D")])
+def test_cjsg_tipo_decisao_e_os_dois_meios(tjpe, tipo, valor):
+    """Sem ``meio_tramitacao``, os dois meios numa busca só; o tipo vai em ``tipoSentenca.in``."""
+    registrar_busca(sample("no_results"))
+
+    tjpe.cjsg("dano moral", paginas=1, tipo_decisao=tipo)
+
+    [busca] = chamadas_para(SEARCH_URL)
+    assert params_enviados(busca)["origem.in"] == "ELETRONICO,FISICO"
+    assert params_enviados(busca)["tipoSentenca.in"] == valor
+
+
+@responses.activate
+def test_cjsg_relator_sem_caixa_nem_acento_vai_como_na_lista(tjpe):
+    """O relator em maiúsculas, sem acento e com espaço a mais acha o nome da lista, que é o que vai à busca."""
+    registrar_catalogo(RELATORES_URL)
+    registrar_busca(sample("no_results"))
+
+    tjpe.cjsg("", paginas=1, relator="EURICO  BRANDAO DE BARROS CORREIA")
+
+    [busca] = chamadas_para(SEARCH_URL)
+    assert params_enviados(busca)["relator.equals"] == RELATOR
+
+
+@responses.activate
+def test_cjsg_lista_do_formulario_que_nao_e_de_opcoes_levanta(tjpe):
+    """A lista do formulário fora do formato (API trocada) levanta ``PaginaInesperadaError``, sem buscar."""
+    responses.add(responses.GET, CLASSES_URL, json=["APELAÇÃO CÍVEL"], status=200)
+
+    with pytest.raises(PaginaInesperadaError, match="lista de classes"):
+        tjpe.cjsg("dano moral", paginas=1, classe="198")
+    assert not chamadas_para(SEARCH_URL)
+
+
+@responses.activate
+@pytest.mark.parametrize(
+    ("filtro", "valor", "url"),
+    [
+        ("relator", "Fulano de Tal", RELATORES_URL),
+        ("relator", "Eurico", RELATORES_URL),
+        ("classe", "APELAÇÃO CÍVEL", CLASSES_URL),
+        ("assunto", "999999", ASSUNTOS_URL),
+    ],
+)
+def test_cjsg_filtro_fora_da_lista_levanta_antes_da_busca(tjpe, filtro, valor, url):
+    """Fora da lista do formulário, a API responde zero sem erro (18/12/2026): o raspador levanta antes."""
+    registrar_catalogo(url)
+
+    with pytest.raises(ValueError, match=f"TJPE cjsg: {filtro} '{valor}' não está na lista de .* do formulário"):
+        tjpe.cjsg("dano moral", paginas=1, **{filtro: valor})
+    assert not chamadas_para(SEARCH_URL)
+
+
+@responses.activate
+def test_cjsg_relator_que_casa_com_dois_da_lista_levanta(tjpe):
+    """Dois nomes da lista com a mesma chave: o nome exato escolhe o seu, e o outro jeito de escrever levanta.
+
+    Nenhuma lista do formulário tinha nomes assim em 18/12/2026 (1.941
+    relatores, 800 classes e 4.509 assuntos); a lista aqui é inventada.
+    """
     responses.add(
-        responses.POST, ESCOLHA_URL, body=load_sample("tjpe", "cjsg/data_julgamento_resultado.html"), status=200
+        responses.GET, RELATORES_URL, json=[{"nomeRelator": "José Silva"}, {"nomeRelator": "JOSE SILVA"}], status=200
     )
+    registrar_busca(sample("no_results"))
 
-    df = jus.scraper("tjpe").cjsg(
-        "dano", paginas=1, data_julgamento_inicio="15/01/2025", data_julgamento_fim="15/01/2025"
-    )
+    ambiguo = r"relator 'jose silva' casa com mais de uma opção.*\['JOSE SILVA', 'José Silva'\]"
+    with pytest.raises(ValueError, match=ambiguo):
+        tjpe.cjsg("dano moral", paginas=1, relator="jose silva")
+    assert not chamadas_para(SEARCH_URL)
 
-    assert len(df) == 5
-    assert set(df["data_julgamento"]) == {date(2025, 1, 15)}
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_date_e_datetime_geram_o_mesmo_body_que_a_string(mocker, metodo):
-    """``date`` e ``datetime`` chegam ao formulario como a string ``DD/MM/AAAA`` equivalente."""
-    mocker.patch("time.sleep")
-    expected = {
-        f"{FORM}:j_id59InputDate": "01/01/2024",
-        f"{FORM}:periodoFimInputDate": "31/03/2024",
-    }
-    _add_get_consulta()
-    _add_post_consulta(match=[urlencoded_body_subset_matcher(expected)])
-
-    resultado = getattr(jus.scraper("tjpe"), metodo)(
-        "dano moral",
-        paginas=1,
-        data_julgamento_inicio=date(2024, 1, 1),
-        data_julgamento_fim=datetime(2024, 3, 31, 15, 30, tzinfo=timezone.utc),
-        meio_tramitacao="FISICO",
-    )
-    assert len(resultado) == 0
+    tjpe.cjsg("dano moral", paginas=1, relator="JOSE SILVA")
+    [busca] = chamadas_para(SEARCH_URL)
+    assert params_enviados(busca)["relator.equals"] == "JOSE SILVA"
 
 
-@pytest.mark.parametrize("tipo_decisao", ["acordaos", "monocraticas", "todos"])
-@responses.activate(registry=OrderedRegistry)
-def test_cjsg_qualquer_tipo_decisao_marca_os_dois_tipos(mocker, tipo_decisao):
-    """A busca marca tipoAcordao, tipoDecisaoMonocratica e tipoTodos, qualquer que seja o ``tipo_decisao``.
-
-    Só a escolha com os dois tipos diz se a busca chegou ao teto de 1000
-    documentos, que o portal aplica aos dois somados; o tipo pedido é
-    escolhido nela.
-    """
-    mocker.patch("time.sleep")
-    _add_get_consulta()
-    _add_post_consulta(match=[urlencoded_body_subset_matcher(DOIS_TIPOS)])
-
-    df = jus.scraper("tjpe").cjsg("dano moral", paginas=1, tipo_decisao=tipo_decisao, meio_tramitacao="FISICO")
-    assert df.empty
+@pytest.mark.parametrize(
+    "kwargs",
+    [{"meio_tramitacao": "AMBOS"}, {"pesquisa": "a" * 101}],
+    ids=["meio_fora_do_enum", "pesquisa_longa"],
+)
+def test_cjsg_entrada_invalida_levanta_antes_da_requisicao(tjpe, kwargs):
+    """O meio fora do enum e a pesquisa de mais de 100 caracteres (HTTP 500 na API) não saem do schema."""
+    pesquisa = kwargs.pop("pesquisa", "dano moral")
+    with responses.RequestsMock(), pytest.raises(ValidationError):
+        tjpe.cjsg(pesquisa, paginas=1, **kwargs)
 
 
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs nao declarados em :class:`InputCJSGTJPE` levantam ``TypeError``
-    com o nome do campo, em vez de serem silenciosamente descartados pelo
-    ``**kwargs`` (refs #93, #197).
-    """
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjpe").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
+@responses.activate
+def test_cjsg_le_cada_lista_do_formulario_uma_vez_por_instancia(tjpe):
+    """Duas buscas na mesma instância pedem cada lista uma vez; outra instância as pede de novo."""
+    registrar_catalogo(RELATORES_URL)
+    registrar_catalogo(CLASSES_URL)
+    registrar_busca(sample("no_results"))
+
+    tjpe.cjsg("", paginas=1, relator=RELATOR, classe="198")
+    tjpe.cjsg("dano moral", paginas=1, relator="eurico brandao de barros correia", classe="198")
+    assert (len(chamadas_para(RELATORES_URL)), len(chamadas_para(CLASSES_URL))) == (1, 1)
+
+    jus.scraper("tjpe", sleep_time=0).cjsg("", paginas=1, relator=RELATOR)
+    assert len(chamadas_para(RELATORES_URL)) == 2
 
 
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjpe"), metodo),
-        [*ALIASES_REMOVIDOS, "classe_cnj", "assunto_cnj"],
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJPEScraper.{metodo}()",
-    )
+@responses.activate
+def test_cjsg_retomada_completa_nao_pede_a_lista_do_formulario(tmp_path):
+    """A pasta completa volta sem pedido nenhum, também numa instância que ainda não leu a lista."""
+    registrar_catalogo(RELATORES_URL)
+    registrar_busca(sample("no_results"))
+    filtros = {"paginas": 1, "relator": RELATOR, "retomada": tmp_path / "coleta"}
+    jus.scraper("tjpe", sleep_time=0).cjsg("", **filtros)
+    feitas = len(responses.calls)
+
+    jus.scraper("tjpe", sleep_time=0).cjsg("", **filtros)
+
+    assert len(responses.calls) == feitas
+
+
+@responses.activate
+def test_cjsg_lista_do_formulario_sem_opcoes_levanta_e_nao_fica_guardada(tjpe):
+    """A lista vazia é outra resposta: levanta sem buscar, e a busca seguinte da instância a pede de novo."""
+    responses.add(responses.GET, RELATORES_URL, json=[], status=200)
+    registrar_catalogo(RELATORES_URL)
+    registrar_busca(sample("no_results"))
+
+    with pytest.raises(PaginaInesperadaError, match=r"lista de relatores .* veio sem opções"):
+        tjpe.cjsg("", paginas=1, relator=RELATOR)
+    assert not chamadas_para(SEARCH_URL)
+
+    tjpe.cjsg("", paginas=1, relator=RELATOR)
+    assert len(chamadas_para(RELATORES_URL)) == 2
+    assert len(chamadas_para(SEARCH_URL)) == 1

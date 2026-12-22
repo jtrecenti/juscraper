@@ -1,6 +1,5 @@
 """Primitivas de ``juscraper.courts._esaj.pasta`` sobre HTML real do TJSP."""
 
-from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -15,9 +14,7 @@ from juscraper.courts._esaj.pasta import (
     documentos_vinculados,
     pdf_pela_pasta,
 )
-from tests._helpers import PDF_FALSO, load_sample
-
-_SAMPLES = Path(__file__).parent / "samples"
+from tests._helpers import PDF_FALSO, caminho_do_sample, load_sample
 
 
 def _link(html):
@@ -38,7 +35,7 @@ def test_layout_antigo_separa_publicos_dos_sob_senha():
 
 
 def test_parser_e_primitiva_concordam_no_layout_antigo():
-    movimentacoes = cpopg_parse_single_html(str(_SAMPLES / "cpopg" / "search.html"))["movimentacoes"]
+    movimentacoes = cpopg_parse_single_html(str(caminho_do_sample("tjsp", "cpopg/search.html")))["movimentacoes"]
     com_documento = movimentacoes.dropna(subset=["cd_documento"])
 
     assert len(movimentacoes) == 118
@@ -51,8 +48,8 @@ def test_parser_e_primitiva_concordam_no_layout_antigo():
     ("html", "esperado"),
     [
         (
-            '<a class="linkMovVincProc" id="linkMovVincProc-2-123" '
-            'href="/cpopg/abrirDocumentoVinculadoMovimentacao.do?processo.codigo=X&cdDocumento=123">',
+            ('<a class="linkMovVincProc" id="linkMovVincProc-2-123" '
+            'href="/cpopg/abrirDocumentoVinculadoMovimentacao.do?processo.codigo=X&cdDocumento=123">'),
             ("123", "cpopg/abrirDocumentoVinculadoMovimentacao.do?processo.codigo=X&cdDocumento=123"),
         ),
         ('<a class="linkMovVincProc" id="linkMovVincProc-123" href="#liberarAutoPorSenha">', ("123", None)),

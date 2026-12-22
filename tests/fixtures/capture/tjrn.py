@@ -17,7 +17,7 @@ import requests
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 
-from ._util import dump, samples_dir_for
+from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
 
 logger = logging.getLogger(__name__)
 
@@ -27,19 +27,11 @@ logger = logging.getLogger(__name__)
 _HIT_TRUNCATE = {"inteiro_teor": 500}
 
 
-def _truncate(val, max_len: int):
-    if isinstance(val, str) and len(val) > max_len:
-        return val[:max_len] + "..."
-    return val
-
-
 def _minify(raw: bytes) -> bytes:
     data = json.loads(raw)
     for hit in data.get("hits", {}).get("hits", []) or []:
         src = hit.get("_source", {}) or {}
-        for field, max_len in _HIT_TRUNCATE.items():
-            if field in src:
-                src[field] = _truncate(src[field], max_len)
+        truncar_campos(src, _HIT_TRUNCATE)
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
@@ -56,10 +48,7 @@ def _capture(
 def main() -> None:
     """Capture cjsg JSON samples for TJRN."""
     dest = samples_dir_for("tjrn", "cjsg")
-    session = requests.Session()
-    session.headers.update({
-        "User-Agent": "juscraper/0.1 (https://github.com/jtrecenti/juscraper)",
-    })
+    session = sessao_de_captura()
 
     _capture(session, dest, "dano moral", 1, "results_normal_page_01.json")
     _capture(session, dest, "dano moral", 2, "results_normal_page_02.json")
@@ -85,6 +74,21 @@ def main() -> None:
     _capture(
         session, dest, "dano moral", 1, "inteiro_teor_sentenca.json",
         buscar_em="inteiro_teor", decisoes="Sentença",
+    )
+    capturar_dia_sem_data(session, dest)
+
+
+def capturar_dia_sem_data(session: requests.Session, dest) -> None:
+    """Grava ``dia_1899_sem_data.json``: a página 1 do dia 30/12/1899, sem termo.
+
+    É como o índice grava a data que falta nas decisões do SAJ: as três datas
+    (``dt_assinatura_teor``, ``dt_assinatura_ementa`` e ``dt_publicacao``) em
+    1899-12-30 (388 decisões em 20/12/2026). O filtro vai em ``DD-MM-AAAA``,
+    como o raspador o manda.
+    """
+    _capture(
+        session, dest, "", 1, "dia_1899_sem_data.json",
+        data_julgamento_inicio="30-12-1899", data_julgamento_fim="30-12-1899",
     )
 
 

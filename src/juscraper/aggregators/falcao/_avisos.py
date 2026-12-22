@@ -1,8 +1,4 @@
-"""Os avisos da busca do Falcao: a ordem instável da relevância e o alcance de 200 documentos.
-
-Os limites do backend (o alcance e o teto da contagem) ficam em ``client.py``,
-que os passa a cada chamada: os contratos os reduzem lá.
-"""
+"""Os avisos da busca do Falcao: a ordem instável da relevância e o alcance de 200 documentos."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, NamedTuple
@@ -22,7 +18,7 @@ class Limites(NamedTuple):
 
 
 # A coleção sem data de juntada: não se divide por data, e nela também ``menos_recente`` variou entre
-# chamadas (medido em 05/12/2026; ver CONTRIBUTING > Divisão por data e retomada do Falcão).
+# chamadas (medido em 05/12/2026: com 5 por página, a página 2 veio em duas versões em três pedidos seguidos).
 SEM_DATA_DE_JUNTADA = "precedentes"
 
 
@@ -38,24 +34,13 @@ def avisar_ordem_instavel(inp: InputListarDecisoesFalcao) -> None:
         )
 
 
-def avisar_alcance(
-    inp: InputListarDecisoesFalcao, total: int, total_paginas: int, limites: Limites, *, pasta_antiga: bool = False
-) -> None:
-    """Com ``paginas=None``, avisa que a coleta sem divisão para no alcance e diz o que fazer.
-
-    Chega aqui ``precedentes``, ``auto_chunk=False`` e a pasta antiga de
-    ``retomada`` sem divisão (``pasta_antiga``), que segue sem dividir.
-    """
+def avisar_alcance(inp: InputListarDecisoesFalcao, total: int, total_paginas: int, limites: Limites) -> None:
+    """Com ``paginas=None``, avisa que a coleta sem divisão (``precedentes``, ``auto_chunk=False``) parou no alcance."""
     alcance = limites.alcance
     if inp.paginas_normalizadas is not None or total <= alcance:
         return
     if inp.colecao == SEM_DATA_DE_JUNTADA:
         saida = "A coleção precedentes não tem data de juntada: restrinja a busca por outro filtro para alcançá-los."
-    elif pasta_antiga:
-        saida = (
-            "A pasta de retomada tem páginas de uma coleta sem divisão por data, que segue sem dividir; "
-            "para baixar a busca inteira, dividida por data de juntada (auto_chunk=True), use outra pasta."
-        )
     else:
         # ``auto_chunk`` faz parte da busca da pasta: a mesma pasta recusaria a divisão.
         pasta_nova = "numa pasta de retomada nova, " if inp.retomada is not None else ""

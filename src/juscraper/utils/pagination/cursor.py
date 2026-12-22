@@ -13,6 +13,7 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Generic, TypeVar
 
 from ...core.avisos import avisar
+from .retomada import ExtrasDaUnidade
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -82,7 +83,7 @@ class ColetaPorCursor(Generic[T]):
     def guardar(self, conteudo: T | None, cursor: object) -> None:
         """Guarda a unidade lida com o ``cursor`` da seguinte; ``conteudo`` ``None`` é a não pedida."""
         if self._retomada is not None:
-            self._retomada.gravar(self.unidade, self._tabela(conteudo), None, cursor=cursor)
+            self._retomada.gravar(self.unidade, self._tabela(conteudo), None, extras=ExtrasDaUnidade(cursor=cursor))
         elif conteudo is not None:
             self.guardadas.append(conteudo)
         self.unidade += 1

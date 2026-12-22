@@ -5,14 +5,13 @@ through ``apply_input_pipeline_search`` (ISO ``BACKEND_DATE_FORMAT``) to ``data_
 on the GET query-string.
 """
 import pandas as pd
-import pytest
 import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.courts.tjpi.download import BASE_URL, build_cjsg_params
 from juscraper.courts.tjpi.schemas import InputCJSGTJPI
-from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, load_sample, params_enviados
+from tests._helpers import load_sample, params_enviados
 
 
 @responses.activate
@@ -34,10 +33,10 @@ def test_cjsg_all_filters_land_in_query_params(mocker):
         match=[query_param_matcher(build_cjsg_params(
             InputCJSGTJPI(
                 pesquisa="dano moral",
-                tipo="Acordao",
-                relator="FULANO DE TAL",
-                classe="Apelacao",
-                orgao="1a Camara Civel",
+                tipo="Acórdão",
+                relator="AGRIMAR RODRIGUES DE ARAUJO",
+                classe="AGRAVO DE INSTRUMENTO",
+                orgao="1ª Câmara Especializada Cível",
                 data_julgamento_inicio="2024-01-01",
                 data_julgamento_fim="2024-03-31",
             ),
@@ -48,10 +47,10 @@ def test_cjsg_all_filters_land_in_query_params(mocker):
     df = jus.scraper("tjpi").cjsg(
         "dano moral",
         paginas=1,
-        tipo="Acordao",
-        relator="FULANO DE TAL",
-        classe="Apelacao",
-        orgao="1a Camara Civel",
+        tipo="Acórdão",
+        relator="AGRIMAR RODRIGUES DE ARAUJO",
+        classe="AGRAVO DE INSTRUMENTO",
+        orgao="1ª Câmara Especializada Cível",
         data_julgamento_inicio="2024-01-01",
         data_julgamento_fim="2024-03-31",
     )
@@ -61,47 +60,13 @@ def test_cjsg_all_filters_land_in_query_params(mocker):
     assert params_enviados(responses.calls[0].request) == {
         "q": "dano moral",
         "page": "1",
-        "tipo": "Acordao",
-        "relator": "FULANO DE TAL",
-        "classe": "Apelacao",
-        "orgao": "1a Camara Civel",
+        "tipo": "Acórdão",
+        "relator": "AGRIMAR RODRIGUES DE ARAUJO",
+        "classe": "AGRAVO DE INSTRUMENTO",
+        "orgao": "1ª Câmara Especializada Cível",
         "data_min": "2024-01-01",
         "data_max": "2024-03-31",
     }
-
-
-def test_cjsg_unknown_kwarg_raises():
-    """Kwargs not declared in :class:`InputCJSGTJPI` raise ``TypeError`` with
-    the field name (refs #84, #93)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjpi").cjsg,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjsg_data_publicacao_kwarg_raises():
-    """TJPI backend nao expoe filtro de data de publicacao; ``InputCJSGTJPI``
-    nao herda ``DataPublicacaoMixin``, entao ``data_publicacao_*`` deve cair
-    como ``extra_forbidden`` -> ``TypeError`` (refs #84, #93, #125, #186)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjpi").cjsg,
-        "data_publicacao_inicio",
-        "dano moral",
-        paginas=1,
-    )
-
-
-def test_cjsg_download_unknown_kwarg_raises():
-    """``cjsg_download`` rejects unknown kwargs at the lower-level entry point
-    too — guards against silent drop when the caller skips :meth:`cjsg` (refs #183)."""
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjpi").cjsg_download,
-        "kwarg_inventado",
-        "dano moral",
-        paginas=1,
-    )
 
 
 @responses.activate
@@ -137,15 +102,3 @@ def test_cjsg_data_julgamento_aceita_formato_brasileiro(mocker):
     )
 
     assert isinstance(df, pd.DataFrame)
-
-
-@pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
-def test_aliases_removidos_levantam_typeerror(metodo):
-    """Os aliases que saíram na 0.7.0 chegam ao schema e levantam ``TypeError``, em vez de serem ignorados."""
-    assert_unknown_kwarg_raises(
-        getattr(jus.scraper("tjpi"), metodo),
-        ALIASES_REMOVIDOS,
-        "dano moral",
-        paginas=1,
-        rotulo=f"TJPIScraper.{metodo}()",
-    )

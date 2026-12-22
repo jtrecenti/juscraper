@@ -1,0 +1,93 @@
+# Exceções aceitas de `# noqa` em `src/`, lidas por scripts/check_lint_policy.py.
+# Cada `# noqa: CÓDIGO` de src/ precisa de uma entrada (arquivo e código), e cada entrada precisa de um `# noqa` que exista.
+# A lista só cresce com revisão do critério (campo `criterio`): dívida de lint se corrige no código, não em `# noqa`.
+
+[[aceito]]
+arquivo = "src/juscraper/__init__.py"
+codigo = "ANN401"
+criterio = "O retorno `Any` do overload `scraper(sigla: str)` é deliberado: `BaseScraper` não declara `cjsg`/`cpopg`, e tipá-lo faria o mypy recusar `jus.scraper(sigla).cjsg(...)` com sigla em variável."
+
+[[aceito]]
+arquivo = "src/juscraper/aggregators/_pdpj_sso/login.py"
+codigo = "PLC0415"
+criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso, para o pacote importar sem ele."
+
+[[aceito]]
+arquivo = "src/juscraper/aggregators/_pdpj_sso/login.py"
+codigo = "S603"
+criterio = "`Popen` do navegador do login pelo gov.br: lista de argumentos sem shell e executável de `localizar_navegador`; o processo sobrevive à função."
+
+[[aceito]]
+arquivo = "src/juscraper/aggregators/datajud/schemas.py"
+codigo = "TRY004"
+criterio = "Validador pydantic: só `ValueError` vira `ValidationError`."
+
+[[aceito]]
+arquivo = "src/juscraper/core/captcha.py"
+codigo = "PLC0415"
+criterio = "Import do `txtcaptcha`, extra opcional, no ponto de uso."
+
+[[aceito]]
+arquivo = "src/juscraper/core/exceptions.py"
+codigo = "BLE001"
+criterio = "Qualquer falha da leitura do resultado vai na cópia do pickle, que a relança no acesso."
+
+[[aceito]]
+arquivo = "src/juscraper/core/exceptions.py"
+codigo = "PLR0913"
+criterio = "Construtor publicado de exceção: os cinco posicionais ficam por compatibilidade."
+
+[[aceito]]
+arquivo = "src/juscraper/core/http.py"
+codigo = "PLR0913"
+criterio = "`_send_once` e `_request_with_retry` espelham `requests.Session.request`, mais a política e a tentativa."
+
+[[aceito]]
+arquivo = "src/juscraper/core/http.py"
+codigo = "SLF001"
+criterio = "O `_content` guardado do `requests`, sem API pública para gravá-lo, e `requisitar_pelo_raspador`, o único acesso de módulo do pacote a `_request_with_retry` (#201)."
+
+[[aceito]]
+arquivo = "src/juscraper/core/http.py"
+codigo = "TRY004"
+criterio = "`ValueError` é o contrato de toda política inválida."
+
+[[aceito]]
+arquivo = "src/juscraper/core/thread_interrompivel.py"
+codigo = "BLE001"
+criterio = "Captura tudo, inclusive `SystemExit`, para levantar de novo na thread de quem chama."
+
+[[aceito]]
+arquivo = "src/juscraper/core/waf.py"
+codigo = "PLC0415"
+criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso."
+
+[[aceito]]
+arquivo = "src/juscraper/courts/tjsp/client.py"
+codigo = "PLR0913"
+criterio = "Método público: os filtros nomeados são a assinatura da API (`InputCPOPGTJSP`, `InputCPOPGDownloadTJSP`)."
+
+[[aceito]]
+arquivo = "src/juscraper/courts/tjto/client.py"
+codigo = "PLR0913"
+criterio = "Método público: os filtros nomeados são a assinatura da API."
+
+[[aceito]]
+arquivo = "src/juscraper/courts/trf6/client.py"
+codigo = "PLR0913"
+criterio = "Construtor público: um parâmetro por ajuste do raspador."
+
+[[aceito]]
+arquivo = "src/juscraper/schemas/types.py"
+codigo = "TRY004"
+criterio = "Validador pydantic: só `ValueError` vira `ValidationError`."
+
+[[aceito]]
+arquivo = "src/juscraper/utils/pagination/selecao.py"
+codigo = "SLF001"
+criterio = "`Paginas` é opaca de propósito: o módulo dono do tipo é o único que lê o interior (`_pedidas`)."
+
+[[aceito]]
+arquivo = "src/juscraper/utils/params.py"
+codigo = "PLR0913"
+criterio = "`apply_input_pipeline_search` já recebe os filtros do tribunal por `**canonical_filters`; as opções nomeadas são a API de todos os raspadores de busca."

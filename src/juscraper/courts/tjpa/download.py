@@ -1,4 +1,4 @@
-"""Downloads raw results from the TJPA jurisprudence search."""
+"""Baixa as respostas da pesquisa de jurisprudência do TJPA."""
 import json
 from datetime import date
 
@@ -7,11 +7,13 @@ import requests
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json, ler_data_iso
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
+from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
+from juscraper.utils.pagination import Retomada, paginas_declaradas_json
 
+from .parse import RESPOSTA as _RESPOSTA
 from .parse import cjsg_parse_manager
-from .schemas import InputCJSGTJPA
+from .schemas import ORIGENS, TIPOS, InputCJSGTJPA
+from .subdivisao import subdivisor
 
 BASE_URL = "https://jurisprudencia.tjpa.jus.br/bff/api/decisoes/buscar"
 SITE_URL = "https://jurisprudencia.tjpa.jus.br"
@@ -24,8 +26,6 @@ MAX_RESULTS = 10_000
 #: O índice tem decisões com o ano errado, como 0015 e 1015 (01/12/2026): o
 #: piso no ano 1 as alcança, ao custo de poucas janelas vazias.
 PISO_DATA_JULGAMENTO = date(1, 1, 1)
-#: ``buscar_em`` -> valor de ``queryScope`` no front do portal.
-QUERY_SCOPE = {"ementa": "ementa", "inteiro_teor": "inteiroTeor"}
 
 CJSG_HEADERS = {
     "Content-Type": "application/json",
@@ -35,30 +35,29 @@ CJSG_HEADERS = {
 }
 
 
-# Onde a resposta traz a contagem, os itens e o id de cada item.
-_RESPOSTA = RespostaJson(("data", "totalElements"), ("data", "content"), "id")
-
-
 def build_cjsg_payload(inp: InputCJSGTJPA, pagina_0based: int) -> dict:
-    """Monta o corpo JSON da busca de jurisprudencia do TJPA.
+    """Monta o corpo JSON da busca de jurisprudência do TJPA.
 
-    As datas vao ao corpo como recebidas: o BFF, que em 15/11/2026 deslocava
-    o filtro de julgamento em um dia (#508), ja nao desloca em 26/11/2026.
+    As datas vão ao corpo como recebidas: o BFF, que em 15/11/2026 deslocava
+    o filtro de julgamento em um dia (#508), já não desloca em 26/11/2026.
 
     Args:
         inp: Filtros validados da busca; os vazios ficam fora do corpo.
-        pagina_0based: Pagina pedida ao BFF, contada a partir de 0.
+        pagina_0based: Página pedida ao BFF, contada a partir de 0.
 
     Returns:
         O corpo JSON do ``POST`` de :data:`BASE_URL`.
     """
-    origem = inp.origem if inp.origem is not None else ["tribunal de justiça do estado do pará"]
-    tipo = inp.tipo if inp.tipo is not None else ["acórdão", "decisão monocrática"]
+    origem = inp.origem if inp.origem is not None else [ORIGENS[0]]
+    tipo = inp.tipo if inp.tipo is not None else list(TIPOS)
 
     payload = {
         "query": inp.pesquisa,
-        "queryType": inp.query_type,
-        "queryScope": QUERY_SCOPE[inp.buscar_em],
+        # O servidor ignora ``queryType`` e ``queryScope``: qualquer valor, até
+        # lixo, dá o mesmo total, e o termo é procurado na ementa e no inteiro
+        # teor (26/11 e 17/12/2026). Vão com os valores padrão do front.
+        "queryType": "free",
+        "queryScope": "ementa",
         "origem": origem,
         "tipo": tipo,
         "page": pagina_0based,
@@ -88,12 +87,10 @@ def build_cjsg_payload(inp: InputCJSGTJPA, pagina_0based: int) -> dict:
 
 
 def post_cjsg(request_fn: RequestFn, payload: dict) -> requests.Response:
-    """Send the TJPA CJSG search request via ``request_fn``.
+    """Faz o ``POST`` da busca, com o corpo em UTF-8 (``ensure_ascii=False``).
 
-    Single source of truth for the request shape (URL + body serialization
-    with ``ensure_ascii=False`` + headers). Both ``cjsg_download_manager``
-    and the capture script in ``tests/fixtures/capture/tjpa.py`` call this
-    helper so a change to body/headers can't drift silently.
+    O download e o script de captura (``tests/fixtures/capture/tjpa.py``) usam
+    este helper, para que o formato do pedido não divirja entre os dois.
     """
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     return request_fn("POST", BASE_URL, data=body, headers=CJSG_HEADERS, perfil="cjsg")
@@ -133,37 +130,32 @@ def cjsg_download_manager(
     sleep_time: float = 1.0,
     retomada: Retomada | None = None,
 ) -> list:
-    """Downloads raw results from the TJPA jurisprudence search (multiple pages).
+    """Baixa as respostas JSON da busca, uma por página.
 
-    Returns a list of raw JSON responses.
+    O dia que sozinho chega a ``MAX_RESULTS``, como 01/01/1970, é baixado
+    pelas listas de :func:`.subdivisao.subdivisor`.
 
     Args:
         inp: Filtros validados da busca, repassados a :func:`build_cjsg_payload`.
-            ``inp.paginas_normalizadas`` diz as páginas (1-based; ``None``
-            baixa todas). Com ``inp.auto_chunk`` e ``paginas=None``, divide por
-            data de julgamento a busca cuja contagem chega a ``MAX_RESULTS``
-            (ver :func:`juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
-        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
-            Em uso normal e ``TJPAScraper._request_with_retry`` (via
-            ``core.http.HTTPScraper``).
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira;
-            o client passa ``self.sleep_time``.
+        request_fn: Função HTTP com retry e ``raise_for_status``.
+        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
 
     Raises:
-        PaginaInesperadaError: Quando a primeira página pedida (ou a de uma
-            janela de data) não traz ``data.totalElements``, quando o portal
-            sinaliza um teto diferente de ``MAX_RESULTS``, ou quando uma página
-            dentro do total vem sem a lista ``data.content``, sem decisão ou
-            com as decisões de outra.
+        PaginaInesperadaError: Página sem ``data.totalElements`` ou sem a lista
+            ``data.content``, teto diferente de ``MAX_RESULTS``, ou página dentro
+            do total vazia ou com as decisões de outra.
     """
-    def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
-        janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
-        payload = build_cjsg_payload(janela, pagina_0based=pagina_1based - 1)
+    def _pedir_filtrada(filtros: InputCJSGTJPA, pagina_1based: int) -> dict:
+        payload = build_cjsg_payload(filtros, pagina_0based=pagina_1based - 1)
         resp = post_cjsg(request_fn, payload)
         resp.encoding = "utf-8"
         return _conferir_teto(exigir_json(resp, dict), pagina_1based)
+
+    def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
+        janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
+        return _pedir_filtrada(janela, pagina_1based)
 
     # Acima do teto, ``totalElements`` para em ``MAX_RESULTS``: a contagem não diz o total real.
     busca: BuscaComTeto[dict] = BuscaComTeto(
@@ -180,6 +172,7 @@ def cjsg_download_manager(
         data_do_item=_data_julgamento,
         nome_dos_itens="decisões",
         paginas_declaradas=lambda pagina: paginas_declaradas_json(pagina, "data", "totalPages"),
+        listas_da_janela=subdivisor(inp, _pedir_filtrada, MAX_RESULTS),
     )
     # O BFF responde a uma página além do total com a última, sem erro; por
     # isso o total corta as páginas pedidas antes da requisição.
@@ -188,6 +181,8 @@ def cjsg_download_manager(
         inp.paginas_normalizadas,
         inp.data_julgamento_inicio,
         inp.data_julgamento_fim,
-        auto_chunk=inp.auto_chunk,
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            retomada=retomada,
+        ),
     )

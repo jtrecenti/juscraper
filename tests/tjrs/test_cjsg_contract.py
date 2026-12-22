@@ -1,6 +1,5 @@
 """Offline contract tests for TJRS cjsg."""
 import json
-from urllib.parse import urlencode
 
 import pandas as pd
 import pytest
@@ -13,125 +12,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, HTTPSemanticError, InvalidJSONResponseError
 from juscraper.courts.tjrs.download import TJRSBuscaError
 from tests._helpers import load_sample, timeout_enviado
-
-BASE = "https://www.tjrs.jus.br/buscas/jurisprudencia/ajax.php"
-CJSG_MIN_COLUMNS = {"processo", "ementa", "url", "relator", "orgao_julgador", "data_julgamento"}
-
-
-def _inner_params(
-    pesquisa: str,
-    pagina: int,
-    *,
-    classe: str = "-1",
-    assunto: str = "-1",
-    orgao_julgador: str = "-1",
-    relator: str = "-1",
-    data_julgamento_inicio: str = "",
-    data_julgamento_fim: str = "",
-    data_publicacao_inicio: str = "",
-    data_publicacao_fim: str = "",
-    tipo_processo: str = "-1",
-    secao: str | None = None,
-) -> dict:
-    payload = {
-        "aba": "jurisprudencia",
-        "realizando_pesquisa": "1",
-        "pagina_atual": str(pagina),
-        "start": "0",
-        "q_palavra_chave": pesquisa,
-        "conteudo_busca": "ementa_completa",
-        "filtroComAExpressao": "",
-        "filtroComQualquerPalavra": "",
-        "filtroSemAsPalavras": "",
-        "filtroTribunal": "-1",
-        "filtroRelator": relator,
-        "filtroOrgaoJulgador": orgao_julgador,
-        "filtroTipoProcesso": tipo_processo,
-        "filtroClasseCnj": classe,
-        "assuntoCnj": assunto,
-        "data_julgamento_de": data_julgamento_inicio,
-        "data_julgamento_ate": data_julgamento_fim,
-        "filtroNumeroProcesso": "",
-        "data_publicacao_de": data_publicacao_inicio,
-        "data_publicacao_ate": data_publicacao_fim,
-        "facet": "on",
-        "facet.sort": "index",
-        "facet.limit": "index",
-        "wt": "json",
-        "ordem": "desc",
-        "facet_orgao_julgador": "",
-        "facet_origem": "",
-        "facet_relator_redator": "",
-        "facet_ano_julgamento": "",
-        "facet_nome_classe_cnj": "",
-        "facet_nome_assunto_cnj": "",
-        "facet_nome_tribunal": "",
-        "facet_tipo_processo": "",
-        "facet_mes_ano_publicacao": "",
-    }
-    if secao:
-        # Nomes das caixas de seção do formulário de busca do TJRS.
-        campo = {"civel": "filtroSecaoCivel", "crime": "filtroSecaoCrime"}[secao]
-        payload[campo] = secao
-    return payload
-
-
-def _form_payload(pesquisa: str, pagina: int, **kwargs) -> dict:
-    return {
-        "action": "consultas_solr_ajax",
-        "metodo": "buscar_resultados",
-        "parametros": urlencode(_inner_params(pesquisa, pagina, **kwargs), doseq=True),
-    }
-
-
-def _add_page(pesquisa: str, pagina: int, sample_path: str, **kwargs) -> None:
-    responses.add(
-        responses.POST,
-        BASE,
-        body=load_sample("tjrs", sample_path),
-        status=200,
-        content_type="application/json",
-        match=[urlencoded_params_matcher(_form_payload(pesquisa, pagina, **kwargs), allow_blank=True)],
-    )
-
-
-@responses.activate
-def test_cjsg_typical_com_paginacao(mocker):
-    """Typical multi-page query returns a DataFrame with the minimum schema."""
-    mocker.patch("time.sleep")
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
-
-    df = jus.scraper("tjrs").cjsg("dano moral", paginas=range(1, 3))
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-
-
-@responses.activate
-def test_cjsg_single_page(mocker):
-    """Single requested page returns parsed records."""
-    mocker.patch("time.sleep")
-    _add_page("mandado de seguranca", 1, "cjsg/single_page.json")
-
-    df = jus.scraper("tjrs").cjsg("mandado de seguranca", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert set(df.columns) >= CJSG_MIN_COLUMNS
-    assert len(df) > 0
-
-
-@responses.activate
-def test_cjsg_no_results(mocker):
-    """Zero-result query returns an empty DataFrame instead of raising."""
-    mocker.patch("time.sleep")
-    _add_page("juscraper_probe_zero_hits_xyzqwe", 1, "cjsg/no_results.json")
-
-    df = jus.scraper("tjrs").cjsg("juscraper_probe_zero_hits_xyzqwe", paginas=1)
-
-    assert isinstance(df, pd.DataFrame)
-    assert df.empty
+from tests.tjrs._cjsg_contract import BASE, _add_page, _form_payload
 
 
 @pytest.mark.parametrize(
@@ -306,11 +187,48 @@ def test_cjsg_parse_relator_quando_o_redator_e_outro():
 
     df = jus.scraper("tjrs").cjsg_parse(brutos)
 
-    linha = df[df["processo"] == "80009491520268210001"].iloc[0]
+    linha = df[df["processo"] == "8000949-15.2026.8.21.0001"].iloc[0]
     assert linha["relator"] == "José Conrado Kurtz de Souza"
     assert linha["nome_redator"] == "Regis de Oliveira Montenegro Barbosa"
     assert (df["relator"] == df["nome_relator"]).all()
     # Sem redator distinto, o portal não manda ``nome_redator``.
-    sem_redator = df[df["processo"] == "50043305220258210087"].iloc[0]
+    sem_redator = df[df["processo"] == "5004330-52.2025.8.21.0087"].iloc[0]
     assert sem_redator["relator"] == "Altair de Lemos Junior"
     assert sem_redator["nome_redator"] is None
+
+
+def test_cjsg_parse_processo_no_formato_cnj():
+    """O portal manda ``numero_processo`` só com os 20 dígitos; ``processo`` sai formatado."""
+    brutos = [
+        json.loads(load_sample("tjrs", f"cjsg/{nome}.json"))
+        for nome in ("results_normal_page_01", "results_normal_page_02", "single_page", "relator_redator_multi")
+    ]
+    digitos = [doc["numero_processo"] for bruto in brutos for doc in bruto["response"]["docs"]]
+    assert all(len(d) == 20 and d.isdigit() for d in digitos)
+
+    df = jus.scraper("tjrs").cjsg_parse(brutos)
+
+    assert df["processo"].str.fullmatch(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}").all()
+    assert df["processo"].str.replace(r"\D", "", regex=True).tolist() == digitos
+
+
+def test_cjsg_parse_processo_fora_do_padrao_cnj_segue_como_veio():
+    """Número sem 20 dígitos (como o antigo, de 11) não é formatado nem derruba a página."""
+    bruto = json.loads(load_sample("tjrs", "cjsg/single_page.json"))
+    bruto["response"]["docs"][0]["numero_processo"] = "70081234567"
+
+    df = jus.scraper("tjrs").cjsg_parse([bruto])
+
+    assert df["processo"].iloc[0] == "70081234567"
+
+
+def test_cjsg_parse_url_de_reserva_leva_os_digitos():
+    """A URL montada pelo número, quando o documento não traz a sua, leva os dígitos, que é o que o portal aceita."""
+    bruto = json.loads(load_sample("tjrs", "cjsg/single_page.json"))
+    documento = bruto["response"]["docs"][0]
+    assert not {"url_html", "url_acordao", "url"} & documento.keys()
+
+    linha = jus.scraper("tjrs").cjsg_parse([bruto]).iloc[0]
+
+    assert linha["url"].endswith(f"numero_processo={documento['numero_processo']}")
+    assert linha["processo"] != documento["numero_processo"]

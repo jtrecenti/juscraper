@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from juscraper.courts.tjto.download import cjsg_download_manager
 from juscraper.courts.tjto.schemas import InputCJSGTJTO
-from tests._conferencia import CasoDeConferencia, responder, texto_do_sample, trocar, trocar_o_ultimo
+from tests._conferencia import CasoDeConferencia, mutacao_que_troca, responder, texto_do_sample, trocar_o_ultimo
 
 
 def _baixar(*respostas, paginas):
@@ -29,13 +29,13 @@ CASOS = (
     CasoDeConferencia(
         "sem a contagem da aba",
         texto_do_sample("tjto", "cjsg/single_page.html"),
-        trocar('class="num_minuta"', 'class="outra"'),
+        mutacao_que_troca('class="num_minuta"', 'class="outra"'),
         lambda html: _baixar(html, paginas=[1]),
     ),
     CasoDeConferencia(
         "página 2 sem o painel de documentos",
         texto_do_sample("tjto", "cjsg/results_normal_page_02.html"),
-        trocar("panel-document", "outro-painel"),
+        mutacao_que_troca("panel-document", "outro-painel"),
         lambda html: _baixar(_PAGINA_1(), html, paginas=[1, 2]),
     ),
     # A página única com a contagem positiva e sem itens (o aviso de nenhum documento) não vira busca vazia.

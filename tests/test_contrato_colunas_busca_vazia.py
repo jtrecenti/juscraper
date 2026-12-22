@@ -2,8 +2,8 @@
 
 Antes, o DataFrame vazio vinha sem nenhuma coluna, e ``df["processo"]``
 levantava ``KeyError`` (#641). O contrato roda sobre as respostas reais
-gravadas, lidas como em :mod:`tests.schemas.test_output_columns`
-(:data:`~tests.schemas.test_output_columns.LEITURAS`): todo sample que o
+gravadas, lidas como em :mod:`tests.schemas._output_columns`
+(:data:`~tests.schemas._output_columns.LEITURAS`): todo sample que o
 parser lê sem nenhuma linha é uma busca vazia, e os demais são a referência.
 Endpoint ou sample novo entra sozinho.
 
@@ -11,7 +11,7 @@ Endpoint ou sample novo entra sozinho.
   de algum sample com resultados. Cada tribunal mantém as colunas que o
   parser dele entrega; nenhuma coluna herdada do schema é imposta.
 * Parser que repassa o JSON do backend
-  (:data:`~tests.schemas.test_output_columns.SO_NOMES_DEPRECADOS`): sem linha,
+  (:data:`~tests.schemas._output_columns.SO_NOMES_DEPRECADOS`): sem linha,
   não há de onde ler as chaves do backend, e a busca vazia traz as colunas
   canônicas que o parser garante, declaradas no ``Output*`` e entregues
   pelos samples com resultados.
@@ -24,8 +24,8 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import RetryExhaustedError
+from tests.schemas._output_columns import LEITURAS, SO_NOMES_DEPRECADOS, _paginas, resultados_lidos
 from tests.schemas._registro import OUTPUT_SCHEMAS, resolve
-from tests.schemas.test_output_columns import LEITURAS, SO_NOMES_DEPRECADOS, _paginas, resultados_lidos
 
 _DETALHE = "detalhe de processo pedido pelo número, não busca: não há resposta sem resultado"
 _PDPJ_DETALHE = (
@@ -42,6 +42,7 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
     ("trf5", "cpopg"): _DETALHE,
     ("tjpe", "cpopg"): _DETALHE,
     ("trf6", "cpopg"): _DETALHE,
+    **dict.fromkeys([("trf1", "cpopg"), ("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg")], _DETALHE),
     ("jusbr", "cpopg"): _DETALHE,
     ("pdpj", "cpopg"): _DETALHE,
     ("pdpj", "documentos"): _PDPJ_DETALHE,

@@ -7,7 +7,7 @@ import responses
 
 import juscraper as jus
 from tests._helpers import pasta_da_retomada
-from tests.comunica_cnj.test_listar_comunicacoes_contract import _add_janela, _add_page
+from tests.comunica_cnj._listar_comunicacoes_contract import _add_janela, _add_page
 
 pytestmark = [pytest.mark.filterwarnings("ignore::UserWarning")]
 
@@ -76,7 +76,6 @@ def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(mocker,
     cnj.listar_comunicacoes(pesquisa="resolucao", retomada=tmp_path / "com")
 
     assert [chamada.request.url for chamada in responses.calls] == sem_auto_chunk
-    arquivos, divisao, caminhos = pasta_da_retomada(tmp_path / "com")
-    assert (arquivos, divisao) == pasta_da_retomada(tmp_path / "sem")[:2]
+    unidades, divisao = pasta_da_retomada(tmp_path / "com")
+    assert (unidades, divisao) == pasta_da_retomada(tmp_path / "sem")
     assert divisao is None
-    assert caminhos == {"": "laco"}

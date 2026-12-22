@@ -41,12 +41,12 @@ _LEITORES_A_MAO = frozenset({"strptime", "fromisoformat"})
 PERMITIDOS = {
     # Data do portal (ISO na resposta) escrita na tabela.
     ("courts/_pje_api/parse.py", "_data_iso_para_br"),
-    # Instante de referência que a própria coleta gravou no checkpoint (as janelas o pydantic lê como ``date``).
-    ("courts/stf/_checkpoint.py", "Checkpoint._carregar_manifesto"),
     # Limites da agregação devolvida pelo portal.
     ("courts/stf/_coleta.py", "_bound"),
     # Limites das janelas filhas que a própria coleta gravou na pasta da retomada (``AAAA-MM-DD``).
     ("courts/stf/_coleta.py", "Janela.da_chave"),
+    # Os dias que a coleta do eproc do TJSP gravou na pasta da retomada (``AAAA-MM-DD``): pedaços e fim fixado.
+    ("courts/tjsp/eproc/coleta.py", "dia_da_pasta"),
 }
 
 
@@ -157,8 +157,8 @@ def test_regra_pega_os_contornos_antigos():
         "_validar_data: lê data com strptime; use converter_intervalo_usuario ou ler_data_usuario",
         "search_input: converte e valida à mão; use converter_intervalo_usuario",
         "_to_tjmt_date: lê data com fromisoformat; use converter_intervalo_usuario ou ler_data_usuario",
-        "_InputFiltrosDataJud._validar_formato_datas: lê data com fromisoformat; "
-        "use converter_intervalo_usuario ou ler_data_usuario",
+        ("_InputFiltrosDataJud._validar_formato_datas: lê data com fromisoformat; "
+        "use converter_intervalo_usuario ou ler_data_usuario"),
         "cjsg_download: reconverte a data do schema; declare o formato no BACKEND_DATE_FORMAT",
         "Collection._input_date: lê data com strptime; use converter_intervalo_usuario ou ler_data_usuario",
         "_br_date: escreve DD/MM/AAAA à mão; use to_br_date",

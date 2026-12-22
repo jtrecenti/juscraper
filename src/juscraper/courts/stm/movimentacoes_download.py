@@ -16,11 +16,9 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
-import pandas as pd
-
 from ...core.avisos import avisar
 from ...core.failures import (
-    MOTIVO_ENTRADA_INVALIDA,
+    LoteDeItens,
     avisar_falhas,
     consultar_processo,
     exemplos_do_aviso,
@@ -31,6 +29,7 @@ from .download import BASE_URL, baixar_pagina, build_modal_params
 from .lote import (
     MOTIVO_RESPOSTA_VAZIA,
     SEGUNDA_RODADA_JA_PEDIU,
+    LoteEmDuasRodadas,
     consultar_em_duas_rodadas,
     id_do_portal_valido,
     separar_falhas_e_vazios,
@@ -54,20 +53,14 @@ def _baixar_um(request_fn: RequestFn, id_processo: str) -> str:
     return fragmento if ler_movimentacoes(fragmento, id_processo=id_processo) else ""
 
 
-def _consultar(request_fn: RequestFn, id_processo: object) -> ConsultaDeMovimentacoes:
-    """A consulta de um processo, com a falha no motivo; o id inválido sai sem pedido."""
-    if not id_do_portal_valido(id_processo):
-        return ConsultaDeMovimentacoes(id_processo, None, MOTIVO_ENTRADA_INVALIDA)
+def _consultar(request_fn: RequestFn, id_processo: str) -> ConsultaDeMovimentacoes:
+    """A consulta de um processo, com a falha no motivo; o id inválido não chega aqui (``valido=`` do laço)."""
     fragmento, motivo = consultar_processo(
         lambda i: _baixar_um(request_fn, i), id_processo, tribunal="STM", logger=logger
     )
     if motivo is None and fragmento == "":
         return ConsultaDeMovimentacoes(id_processo, "", MOTIVO_RESPOSTA_VAZIA)
     return ConsultaDeMovimentacoes(id_processo, fragmento, motivo)
-
-
-def _tabela_do_item(_id_processo: object, consulta: ConsultaDeMovimentacoes) -> pd.DataFrame:
-    return movimentacoes_parse_manager([consulta])
 
 
 def movimentacoes_download_manager(
@@ -105,18 +98,20 @@ def movimentacoes_download_manager(
     """
     consultas, motivos = consultar_em_duas_rodadas(
         ids,
-        lambda id_processo, _anterior: _consultar(request_fn, id_processo),
-        lambda motivo: ConsultaDeMovimentacoes(None, None, motivo),
-        sleep_time=sleep_time,
+        LoteEmDuasRodadas(
+            LoteDeItens(
+                lambda id_processo: _consultar(request_fn, id_processo),
+                lambda id_processo, motivo: ConsultaDeMovimentacoes(id_processo, None, motivo),
+                sleep_time=sleep_time,
+                valido=id_do_portal_valido,
+                tabela_do_item=lambda _id_processo, consulta: movimentacoes_parse_manager([consulta]),
+            ),
+            "STM movimentações",
+        ),
         retomada=retomada,
-        tabela_do_item=_tabela_do_item,
-        descricao="STM movimentações",
     )
     _avisar(ids, motivos, metodo)
-    if retomada is not None:
-        return consultas
-    # O item que o encerramento deixou sem pedido sai da ``falha`` sem o id.
-    return [c._replace(id_processo=i) for c, i in zip(consultas, ids, strict=True)]
+    return consultas
 
 
 def _avisar(ids: Sequence[Any], motivos: Sequence[str | None], metodo: str) -> None:

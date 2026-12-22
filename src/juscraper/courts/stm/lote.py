@@ -3,22 +3,24 @@
 Cada lote recebe um id ou uma coleção deles, pede um item por vez pelo laço
 comum (``consultar_em_lote``), em duas rodadas
 (:func:`consultar_em_duas_rodadas`), e devolve uma consulta por item, com a
-falha no motivo. O id fora da forma esperada sai ``entrada_invalida``, sem
-pedido.
+falha no motivo. O id fora da forma esperada sai ``entrada_invalida`` no laço
+comum (``valido=``), sem pedido nem a espera de ``sleep_time``.
 """
 from __future__ import annotations
 
 import re
 import time
 from collections.abc import Callable, Sequence
-from typing import TypeGuard
+from dataclasses import KW_ONLY, dataclass
+from typing import Generic, TypeGuard
 
-import pandas as pd
 from tqdm.auto import tqdm
 
+from ...core.celula import rotulo_da_celula
 from ...core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVOS_DEFINITIVOS,
+    LoteDeItens,
     _ComMotivo,
     _Consulta,
     _Item,
@@ -70,15 +72,76 @@ def _repetir(consulta: _ComMotivo) -> bool:
     return consulta.motivo is not None and consulta.motivo not in MOTIVOS_DEFINITIVOS
 
 
-def consultar_em_duas_rodadas(  # noqa: PLR0913 - o lote, os três ganchos, a pausa, a pasta e o rótulo
+@dataclass(frozen=True)
+class LoteEmDuasRodadas(Generic[_Item, _Consulta]):
+    """O que :func:`consultar_em_duas_rodadas` acrescenta ao laço de itens: a segunda rodada e a barra de progresso.
+
+    O laço (a consulta, o item sem pedido, a pausa e o item recusado) é o
+    :class:`~juscraper.core.failures.LoteDeItens` de ``lote``.
+
+    Attributes:
+        lote: O laço de itens. ``consultar`` é a consulta da primeira rodada;
+            ``falha``, o resultado do item sem pedido, com o motivo (o que
+            ``valido`` recusa e o que o bloqueio deixou para trás);
+            ``valido`` e ``tabela_do_item`` são obrigatórios.
+        descricao: O que o lote pede, para a barra de progresso.
+        de_novo: ``de_novo(item, anterior)``, a consulta da segunda rodada, que
+            recebe a da primeira para decidir com as duas respostas (o modal
+            sem corpo nas duas sai ``nao_encontrado``; o que veio com corpo
+            numa delas existe). Sem ele, a segunda rodada repete ``lote.consultar``.
+    """
+
+    lote: LoteDeItens[_Item, _Consulta]
+    descricao: str
+    _: KW_ONLY
+    de_novo: Callable[[_Item, _Consulta], _Consulta] | None = None
+
+    def __post_init__(self) -> None:
+        """``valido`` e ``tabela_do_item`` são obrigatórios: o item recusado e a pasta da retomada dependem deles."""
+        if self.lote.valido is None or self.lote.tabela_do_item is None:
+            raise ValueError("O lote em duas rodadas exige valido e tabela_do_item no LoteDeItens.")
+
+
+def _lote_da_rodada(
     itens: Sequence[_Item],
-    consultar: Callable[[_Item, _Consulta | None], _Consulta],
-    falha: Callable[[str | None], _Consulta],
+    lote: LoteEmDuasRodadas[_Item, _Consulta],
+    primeira: dict[int, _Consulta],
     *,
-    sleep_time: float,
+    guardar: bool,
+) -> LoteDeItens[int, _Consulta]:
+    """O laço comum de uma rodada, sobre as posições de ``itens``.
+
+    Na segunda rodada, ``de_novo`` recebe a consulta da primeira, de ``primeira``; na primeira
+    (``guardar``), as que a segunda pede de novo (:func:`_repetir`) entram em ``primeira``.
+    """
+    base = lote.lote
+    tabela_do_item = base.tabela_do_item
+
+    def consultar_um(i: int) -> _Consulta:
+        anterior = primeira.get(i)
+        if anterior is not None and lote.de_novo is not None:
+            consulta = lote.de_novo(itens[i], anterior)
+        else:
+            consulta = base.consultar(itens[i])
+        if guardar and _repetir(consulta):
+            primeira[i] = consulta
+        return consulta
+
+    valido = base.valido
+    return LoteDeItens(
+        consultar_um,
+        lambda i, motivo: base.falha(itens[i], motivo),
+        sleep_time=base.sleep_time,
+        valido=None if valido is None else lambda i: valido(itens[i]),
+        tabela_do_item=None if tabela_do_item is None else lambda i, consulta: tabela_do_item(itens[i], consulta),
+    )
+
+
+def consultar_em_duas_rodadas(
+    itens: Sequence[_Item],
+    lote: LoteEmDuasRodadas[_Item, _Consulta],
+    *,
     retomada: Retomada | None,
-    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame],
-    descricao: str,
 ) -> tuple[list[_Consulta], list[str | None]]:
     """A consulta de cada item, em duas rodadas, e o motivo final de cada um, na ordem de ``itens``.
 
@@ -86,12 +149,14 @@ def consultar_em_duas_rodadas(  # noqa: PLR0913 - o lote, os três ganchos, a pa
     :data:`PAUSA_ANTES_DA_SEGUNDA_RODADA` segundos, pede de novo os que vieram
     vazios (:data:`MOTIVO_RESPOSTA_VAZIA`)
     ou falharam por motivo passageiro, e a consulta nova substitui a da
-    primeira. ``consultar(item, anterior)`` recebe ``None`` na primeira
-    rodada e, na segunda, a consulta da primeira, para decidir com as duas
-    respostas (o modal sem corpo nas duas sai ``nao_encontrado``; o que veio
-    com corpo numa delas existe). O bloqueio do WAF
-    encerra o lote (os itens seguintes saem com ``falha(motivo)``, sem
-    pedido) e dispensa a segunda rodada.
+    primeira. A primeira rodada usa ``lote.lote.consultar(item)``; a segunda, ``lote.de_novo(item, anterior)``
+    com a consulta da primeira, para decidir com as duas respostas (o modal sem corpo nas duas sai
+    ``nao_encontrado``; o que veio com corpo numa delas existe), ou, sem ``de_novo``, repete ``consultar``.
+    O bloqueio do WAF
+    encerra o lote (os itens seguintes saem com ``falha(item, motivo)``, sem
+    pedido) e dispensa a segunda rodada. O item que ``valido`` recusa sai
+    ``falha(item, "entrada_invalida")``, sem pedido nem espera, e não volta na
+    segunda rodada (o motivo é definitivo).
 
     Com ``retomada`` (unidade ``item``), cada item vai para a pasta como
     ``tabela_do_item``; a segunda rodada pede de novo o que não está
@@ -106,32 +171,21 @@ def consultar_em_duas_rodadas(  # noqa: PLR0913 - o lote, os três ganchos, a pa
     # A consulta da primeira rodada, só a dos itens que a segunda pede de novo (no lote grande, uma fração).
     primeira: dict[int, _Consulta] = {}
 
-    def lote(posicoes: Sequence[int], rodada: int) -> list[_Consulta]:
-        def consultar_um(i: int) -> _Consulta:
-            consulta = consultar(itens[i], primeira.get(i))
-            if rodada == 1 and _repetir(consulta):
-                primeira[i] = consulta
-            return consulta
-
-        return consultar_em_lote(
-            tqdm(posicoes, desc=f"{descricao} ({rodada}ª rodada)" if rodada > 1 else descricao),
-            consultar_um,
-            falha,
-            sleep_time=sleep_time,
-            retomada=retomada,
-            tabela_do_item=lambda i, consulta: tabela_do_item(itens[i], consulta),
-        )
+    def rodada_de(posicoes: Sequence[int], rodada: int) -> list[_Consulta]:
+        descricao = f"{lote.descricao} ({rodada}ª rodada)" if rodada > 1 else lote.descricao
+        do_laco = _lote_da_rodada(itens, lote, primeira, guardar=rodada == 1)
+        return consultar_em_lote(tqdm(posicoes, desc=descricao), do_laco, retomada=retomada)
 
     todas = range(len(itens))
-    consultas = lote(todas, 1)
+    consultas = rodada_de(todas, 1)
     if retomada is not None:
         # A pasta conta a posição na sequência pedida: a segunda rodada passa todas, e as concluídas ficam de fora.
-        return consultas, _segunda_rodada_na_pasta(consultas, len(itens), retomada, lambda: lote(todas, 2))
+        return consultas, _segunda_rodada_na_pasta(consultas, len(itens), retomada, lambda: rodada_de(todas, 2))
     bloqueado = any(c.motivo == MOTIVO_BLOQUEIO_ANTI_BOT for c in consultas)
     repetir = [] if bloqueado else [i for i, consulta in enumerate(consultas) if _repetir(consulta)]
     if repetir:
         time.sleep(PAUSA_ANTES_DA_SEGUNDA_RODADA)
-        for i, consulta in zip(repetir, lote(repetir, 2), strict=True):
+        for i, consulta in zip(repetir, rodada_de(repetir, 2), strict=True):
             consultas[i] = consulta
     return consultas, [c.motivo for c in consultas]
 
@@ -155,6 +209,10 @@ def separar_falhas_e_vazios(
     ids: Sequence[object], motivos: Sequence[str | None], rotulo: str
 ) -> tuple[list[str], list[str]]:
     """As falhas (``"<rotulo> <id>: <motivo>"``) e os ids que continuaram vazios, para os dois avisos do lote."""
-    falhas = [f"{rotulo} {i}: {m}" for i, m in zip(ids, motivos, strict=True) if m and m != MOTIVO_RESPOSTA_VAZIA]
+    falhas = [
+        f"{rotulo} {rotulo_da_celula(i)}: {m}"
+        for i, m in zip(ids, motivos, strict=True)
+        if m and m != MOTIVO_RESPOSTA_VAZIA
+    ]
     vazios = [str(i) for i, m in zip(ids, motivos, strict=True) if m == MOTIVO_RESPOSTA_VAZIA]
     return falhas, vazios
