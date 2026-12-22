@@ -17,11 +17,19 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.courts.tjmg import download as tjmg_download
+from juscraper.courts.tse.download import INTEIRO_TEOR_URL
 from tests import test_contrato_paginas_explicitas as portais
 from tests._esaj.cjsg import add_get as esaj_add_get
 from tests._esaj.cjsg import add_post as esaj_add_post
-from tests._helpers import corpo_da_pagina, load_sample
+from tests._helpers import corpo_da_pagina, load_sample, load_sample_bytes
+from tests.datajud.test_listar_processos_retomada_contract import CNJ_TJMG, CNJ_TJSP
+from tests.datajud.test_listar_processos_retomada_contract import TAMANHO as DATAJUD_TAMANHO
+from tests.datajud.test_listar_processos_retomada_contract import _Indice as _IndiceDataJud
+from tests.jusbr import test_retomada_contract as jusbr
+from tests.pdpj import test_pdpj_retomada_contract as pdpj
+from tests.pdpj._raspador import METODOS_DE_LISTA
 from tests.schemas._registro import INPUT_SCHEMAS, resolve
 from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
 from tests.tjmg._helpers import add_captcha, add_dwr, add_form
@@ -119,6 +127,57 @@ def _tjpr(_mocker) -> Chamada:
     return lambda pasta: jus.scraper("tjpr", sleep_time=0).cjsg("dano moral", paginas=range(1, 3), retomada=pasta)
 
 
+def _pdpj_lista(metodo: str) -> Callable[[Any], Chamada]:
+    """As consultas por CNJ do PDPJ: o mesmo laço de itens, cada método com o endpoint dele."""
+
+    def registrar(_mocker) -> Chamada:
+        raspador = pdpj._pdpj()  # noqa: SLF001 - o raspador autenticado do contrato do PDPJ
+        sufixo, amostra = {**METODOS_DE_LISTA, "existe": ("/existe", None)}[metodo]
+        for processo in pdpj.PROCESSOS[:2]:
+            responses.add(
+                responses.GET, f"{pdpj.BASE_URL}/processos/{processo}{sufixo}", content_type="application/json",
+                body="true" if amostra is None else load_sample("pdpj", amostra),
+            )
+        return lambda pasta: getattr(raspador, metodo)(pdpj.PROCESSOS[:2], retomada=pasta)
+
+    return registrar
+
+
+def _pdpj_download_documents(_mocker) -> Chamada:
+    raspador = pdpj._pdpj()  # noqa: SLF001
+    docs = pd.DataFrame([{"processo": p, "numero_processo": p, "id_documento": "a"} for p in pdpj.PROCESSOS[:2]])
+    for processo in pdpj.PROCESSOS[:2]:
+        pdpj._texto(processo, "a")  # noqa: SLF001
+    return lambda pasta: raspador.download_documents(docs, retomada=pasta)
+
+
+def _jusbr_download_documents(_mocker) -> Chamada:
+    raspador = jusbr._jusbr()  # noqa: SLF001
+    jusbr._registrar_texto(jusbr.CNJ_1, "uuid-1")  # noqa: SLF001
+    jusbr._registrar_texto(jusbr.CNJ_2, "uuid-2")  # noqa: SLF001
+    return lambda pasta: raspador.download_documents(jusbr._base(), retomada=pasta)  # noqa: SLF001
+
+
+def _tse_inteiros_teores(_mocker) -> Chamada:
+    pdf = load_sample_bytes("tse", "inteiro_teor/pdf_puro.bin")
+    for codigo in ("2972172", "3522031"):
+        responses.add(responses.GET, f"{INTEIRO_TEOR_URL}/{codigo}", body=pdf, content_type="application/pdf")
+    return lambda pasta: jus.scraper("tse", sleep_time=0).baixar_inteiros_teores(
+        [2972172, 3522031], diretorio=pasta / "pdfs", retomada=pasta / "retomada"
+    )
+
+
+def _datajud(_mocker) -> Chamada:
+    """Dois aliases, uma parte de cursor para cada: a pasta completa não consulta o índice nem conta de novo."""
+    for alias in ("api_publica_tjsp", "api_publica_tjmg"):
+        responses.add_callback(
+            responses.POST, f"{DatajudScraper.BASE_API_URL}/{alias}/_search", callback=_IndiceDataJud(total=3)
+        )
+    return lambda pasta: jus.scraper("datajud", verbose=0, sleep_time=0).listar_processos(
+        numero_processo=[CNJ_TJSP, CNJ_TJMG], tamanho_pagina=DATAJUD_TAMANHO, retomada=pasta
+    )
+
+
 CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf3", "cjsg"): _trf3,
     ("tjrr", "cjsg"): _tjrr,
@@ -128,6 +187,11 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     **{(sigla, "cjsg"): _esaj_cjsg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
     ("tjpr", "cjsg"): _tjpr,
     ("tjes", "cjpg"): _tjes_cjpg,
+    **{("pdpj", metodo): _pdpj_lista(metodo) for metodo in ("cpopg", "existe", "movimentos", "partes")},
+    ("datajud", "listar_processos"): _datajud,
+    ("pdpj", "download_documents"): _pdpj_download_documents,
+    ("jusbr", "download_documents"): _jusbr_download_documents,
+    ("tse", "baixar_inteiros_teores"): _tse_inteiros_teores,
 }
 
 _LOTE = "test_retomada_contract.py::test_lote_interrompido_retoma_so_o_que_falta_e_da_o_mesmo_resultado"
@@ -189,13 +253,8 @@ SEM_CENARIO: dict[tuple[str, str], str] = {
         _STM,
     ),
     **dict.fromkeys(
-        [("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg"), ("trf5", "cpopg"), ("tjpe", "cpopg"),
-         ("pdpj", "cpopg"), ("pdpj", "existe"), ("pdpj", "movimentos"), ("pdpj", "partes"),
-         ("pdpj", "download_documents"), ("jusbr", "download_documents"), ("tse", "baixar_inteiros_teores")],
+        [("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg"), ("trf5", "cpopg"), ("tjpe", "cpopg")],
         _ITENS,
-    ),
-    ("datajud", "listar_processos"): (
-        "busca por cursor, uma parte por alias: o teste do contrato confere o alias concluído, não a pasta inteira"
     ),
 }
 
