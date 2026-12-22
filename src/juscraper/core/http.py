@@ -693,34 +693,55 @@ class HTTPScraper(BaseScraper):
                 continue
             if on_response is not None:
                 on_response(resp)
-            if resp.status_code < 400:
-                if policy.expect_json and not self._response_is_json(resp):
-                    if attempt == max_retries:
-                        raise InvalidJSONResponseError.da_resposta(resp, url=url, attempts=attempt)
-                    backoff_wait = policy.espera(attempt)
-                    logger.warning(
-                        "Corpo nao-JSON em HTTP %s %s %s (tentativa %d/%d). Aguardando %.2fs.",
-                        resp.status_code, method, url, attempt, max_retries, backoff_wait,
-                    )
-                    time.sleep(backoff_wait)
-                    continue
-                return resp
-
-            if resp.status_code in policy.retryable_statuses:
-                if attempt == max_retries:
-                    raise RetryExhaustedError(resp.status_code, attempt)
-                wait = self._status_wait(resp, attempt, policy)
-                logger.warning(
-                    "HTTP %s em %s %s (tentativa %d/%d). Aguardando %.2fs.",
-                    resp.status_code, method, url, attempt, max_retries, wait,
-                )
-                time.sleep(wait)
-                continue
-
-            self._levantar_status(resp)
+            decidida = self._decidir_resposta(resp, method, url, policy, attempt)
+            if decidida is not None:
+                return decidida
 
         # Inalcançável: o loop sai sempre via return, RetryExhaustedError ou raise_for_status.
         raise RuntimeError("loop de retry terminou sem decisão")  # pragma: no cover
+
+    def _decidir_resposta(
+        self,
+        resp: requests.Response,
+        method: str,
+        url: str,
+        policy: RequestPolicy,
+        attempt: int,
+    ) -> requests.Response | None:
+        """Decide, pela resposta, uma tentativa de :meth:`_request_with_retry`.
+
+        Devolve a resposta aceita (status < 400 e, com ``expect_json``, corpo
+        JSON). Devolve ``None`` para tentar de novo, depois da espera, no corpo
+        não-JSON e no status retentável; na última tentativa, levanta
+        ``InvalidJSONResponseError`` ou ``RetryExhaustedError``. O status não
+        retentável sai por :meth:`_levantar_status`.
+        """
+        if resp.status_code < 400:
+            if not policy.expect_json or self._response_is_json(resp):
+                return resp
+            if attempt == policy.max_retries:
+                raise InvalidJSONResponseError.da_resposta(resp, url=url, attempts=attempt)
+            backoff_wait = policy.espera(attempt)
+            logger.warning(
+                "Corpo nao-JSON em HTTP %s %s %s (tentativa %d/%d). Aguardando %.2fs.",
+                resp.status_code, method, url, attempt, policy.max_retries, backoff_wait,
+            )
+            time.sleep(backoff_wait)
+            return None
+
+        if resp.status_code in policy.retryable_statuses:
+            if attempt == policy.max_retries:
+                raise RetryExhaustedError(resp.status_code, attempt)
+            wait = self._status_wait(resp, attempt, policy)
+            logger.warning(
+                "HTTP %s em %s %s (tentativa %d/%d). Aguardando %.2fs.",
+                resp.status_code, method, url, attempt, policy.max_retries, wait,
+            )
+            time.sleep(wait)
+            return None
+
+        self._levantar_status(resp)
+        return None
 
     def _com_headers_do_perfil(self, perfil: str | None, kwargs: dict[str, Any]) -> dict[str, Any]:
         """Os ``kwargs`` com os headers do perfil por baixo dos da chamada (``None`` na chamada tira o header)."""
