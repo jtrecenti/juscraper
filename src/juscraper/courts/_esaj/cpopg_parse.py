@@ -5,7 +5,6 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
-import requests
 from tqdm import tqdm
 
 from ...core.avisos import avisar
@@ -15,7 +14,7 @@ from ...core.html import HtmlElement, css_first, css_select, element_classes, el
 from ...core.parse_utils import esvaziar_data_ausente
 from ...utils.cnj import CNJ_FORMATADO_RE
 from ...utils.texto import sem_acento
-from .cpopg_download import caminho_do_documento, links_da_busca
+from .cpopg_download import caminho_do_documento
 from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,
@@ -594,12 +593,3 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
     for tabela in tabelas.values():
         esvaziar_data_ausente(tabela, ['data', 'data_distribuicao'], DATA_AUSENTE)
     return tabelas
-
-
-def get_cpopg_download_links(request: requests.Response) -> list[str]:
-    """Links de ``show.do`` da busca do cpopg, como :func:`links_da_busca`, a partir da resposta.
-
-    Mantida para quem importa este módulo; o download usa :func:`links_da_busca`,
-    que recebe a busca já parseada.
-    """
-    return links_da_busca(parse_html(request.text))

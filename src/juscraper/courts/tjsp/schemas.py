@@ -35,7 +35,6 @@ from .._esaj.schemas import (
     OutputBaixarSentencasEsaj,
     OutputCJPGEsaj,
     OutputCJSGEsajBase,
-    OutputCPOPGEsaj,
 )
 from .eproc.schemas import InputCJPGEprocTJSP, InputCJSGEprocTJSP, OutputCJPGEprocTJSP, OutputCJSGEprocTJSP
 from .exceptions import QueryTooLongError, validate_pesquisa_length
@@ -172,10 +171,6 @@ class OutputCJPGTJSP(OutputCJPGEsaj, OutputCJPGEprocTJSP):
 
 class OutputBaixarSentencasTJSP(OutputBaixarSentencasEsaj, OutputCJPGTJSP):
     """Colunas de :meth:`TJSPScraper.baixar_sentencas`."""
-
-
-class OutputCPOPGTJSP(OutputCPOPGEsaj):
-    """Colunas de :meth:`TJSPScraper.cpopg`, as do eSAJ."""
 
 
 class InputCPOSGTJSP(ConsultaPorCnjEsaj):

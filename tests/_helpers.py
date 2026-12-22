@@ -670,13 +670,11 @@ def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
     A busca que cabe no teto grava a mesma pasta com e sem ``auto_chunk``: a do
     laço comum, sem o fim da divisão (``fim_divisao``) que a divisão fixa.
     """
-    with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con:
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
         unidades = con.execute(
             "SELECT parte, numero FROM unidades WHERE ordem_tabela = 0 ORDER BY parte, numero"
         ).fetchall()
-        linha = con.execute("SELECT valor FROM meta WHERE chave = 'fim_divisao'").fetchone()
-    fim_divisao = json.loads(linha[0]) if linha is not None else None
-    return [(str(parte), int(numero)) for parte, numero in unidades], fim_divisao
+    return [(str(parte), int(numero)) for parte, numero in unidades], meta_da_retomada(pasta, "fim_divisao")
 
 
 def _identidade(valor: Any) -> Any:

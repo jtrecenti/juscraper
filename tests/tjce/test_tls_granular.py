@@ -6,7 +6,6 @@ import pytest
 import juscraper as jus
 from juscraper.courts.tjce import _tls
 from juscraper.courts.tjce._tls import _TJCETLSAdapter
-from juscraper.courts.tjce.cjsg_download import _TJCETLSAdapter as _AdaptadorPeloCaminhoAntigo
 
 
 @pytest.mark.parametrize(
@@ -39,7 +38,3 @@ def test_sessao_do_tjce_monta_o_adaptador_em_https():
 
     assert isinstance(session.get_adapter("https://esaj.tjce.jus.br/cjsg/"), _TJCETLSAdapter)
     assert not isinstance(session.get_adapter("http://esaj.tjce.jus.br/"), _TJCETLSAdapter)
-
-
-def test_caminho_antigo_reexporta_o_mesmo_adaptador():
-    assert _AdaptadorPeloCaminhoAntigo is _TJCETLSAdapter

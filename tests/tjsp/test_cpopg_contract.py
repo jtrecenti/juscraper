@@ -20,7 +20,6 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.courts.tjsp import cpopg_parse as caminho_antigo
 from tests._esaj._cpopg import TABELAS
 from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados, trocar
 from tests.tjsp._cpopg_contract import (
@@ -76,7 +75,7 @@ def test_cpopg_html_single_match(tmp_path, mocker):
 
 
 @responses.activate
-def test_cpopg_download_html_usa_diretorio_sem_alterar_download_path(tmp_path, mocker):
+def test_baixar_cpopg_usa_diretorio_sem_alterar_download_path(tmp_path, mocker):
     """O destino alternativo do HTML não deve alterar o destino configurado."""
     mocker.patch("time.sleep")
     search_params = {
@@ -701,17 +700,3 @@ def test_cpopg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocke
     assert result["basicos"]["motivo_falha"].tolist() == esperado
     assert intactos(alheios)
     assert pastas_da_chamada(tmp_path, "cpopg") == []
-
-
-def test_caminho_antigo_do_parse_avisa_como_o_tjsp(tmp_path):
-    """``juscraper.courts.tjsp.cpopg_parse`` reexporta o parse da família, com o aviso do TJSP por padrão.
-
-    O parse em si é testado em ``tests/_esaj/test_cpopg_parse.py``.
-    """
-    (tmp_path / "valido.html").write_text(load_sample("tjsp", "cpopg/show_outros_assuntos.html"), encoding="utf-8")
-    (tmp_path / "quebrado.html").write_bytes(b"\xff\xfe\xfa invalido em utf-8")
-
-    with pytest.warns(UserWarning, match=r"^TJSPScraper\.cpopg_parse: 1 leitura"):
-        result = caminho_antigo.cpopg_parse_manager(str(tmp_path))
-
-    assert result["basicos"]["motivo_falha"].tolist() == [None, "resposta_inesperada"]
