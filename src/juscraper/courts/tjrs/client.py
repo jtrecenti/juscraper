@@ -93,8 +93,10 @@ class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
             ``UserWarning``: Intervalo de datas só com o início ou só com o fim.
 
         Returns:
-            Uma linha por decisão. ``relator`` é o relator do processo; quando o
-                redator do acórdão é outra pessoa, o nome dela vem em
+            Uma linha por decisão. ``processo`` vem no formato CNJ
+                (``5051707-88.2022.8.21.0001``); o número sem 20 dígitos sai
+                como o portal o manda. ``relator`` é o relator do processo;
+                quando o redator do acórdão é outra pessoa, o nome dela vem em
                 ``nome_redator``.
 
         Examples: Exemplo

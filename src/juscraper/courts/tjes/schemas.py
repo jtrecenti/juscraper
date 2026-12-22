@@ -200,6 +200,9 @@ class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
 class OutputCJSGTJES(_OutputCJSGTJESBase, OutputDataPublicacaoMixin):
     """Colunas de :meth:`TJESScraper.cjsg`."""
 
+    # Só no core ``legado``: os números que a fonte junta ao CNJ com " | ".
+    numero_antigo: str | None = None
+
 
 class InputCJPGTJES(_InputFiltrosTJES):
     """Filtros de :meth:`TJESScraper.cjpg`."""
