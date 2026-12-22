@@ -8,7 +8,13 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.courts.stf.download import BASE_URL, build_payload
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
-from tests.stf._collection_helpers import assert_filtros_no_corpo, filtros, payload_esperado
+from tests.stf._collection_helpers import (
+    DATAS_NO_PAYLOAD,
+    TODOS_OS_FILTROS,
+    assert_filtros_no_corpo,
+    filtros,
+    payload_esperado,
+)
 
 PESQUISA = "juscraper_probe_zero_hits_xyzqwe"
 
@@ -31,27 +37,9 @@ def stf():
 
 @responses.activate
 def test_todos_os_filtros_chegam_ao_corpo_e_busca_vazia_da_total_zero(stf):
-    _add_no_results(
-        PESQUISA,
-        base="acordaos",
-        classe=["Rcl", "ARE"],
-        buscar_em="inteiro_teor",
-        data_julgamento_inicio="01012024",
-        data_julgamento_fim="31122024",
-        data_publicacao_inicio="01022024",
-        data_publicacao_fim="30112024",
-    )
+    _add_no_results(PESQUISA, **{**TODOS_OS_FILTROS, **DATAS_NO_PAYLOAD})
 
-    df = stf.contar_decisoes(
-        PESQUISA,
-        base="acordaos",
-        classe=["Rcl", "ARE"],
-        buscar_em="inteiro_teor",
-        data_julgamento_inicio="01/01/2024",
-        data_julgamento_fim="31/12/2024",
-        data_publicacao_inicio="2024-02-01",
-        data_publicacao_fim="30/11/2024",
-    )
+    df = stf.contar_decisoes(PESQUISA, **{**TODOS_OS_FILTROS, "data_publicacao_inicio": "2024-02-01"})
 
     assert len(responses.calls) == 1
     assert df.iloc[0].to_dict() == {"faceta": "total", "valor": None, "n": 0}

@@ -8,27 +8,15 @@ as audiências e os incidentes com a frase "Não há ...", e os samples das part
 audiências, de histórico de classes e, no TJCE, um incidente. Adaptado do tjsp-criminal, de Thaís Lima
 (``etapa3_ler.py``, ``tabela_da_secao`` e ``ler_processo``).
 """
-from pathlib import Path
-
 import pandas as pd
 import pytest
 
 from juscraper.core.html import parse_html
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html, ordenar_basicos
 from juscraper.courts._esaj.secoes import linhas_da_tabela, tabela_da_secao, tabela_das_audiencias
+from tests._esaj._cpopg import SEM_MOVIMENTACOES, ler, sample
 
-# Os samples do TJSP gravados sem as movimentações avisam disso na leitura.
-pytestmark = pytest.mark.filterwarnings('ignore:.*não traz as movimentações:UserWarning')
-
-_TESTS = Path(__file__).resolve().parents[1]
-
-
-def _sample(sigla: str, nome: str) -> Path:
-    return _TESTS / sigla / 'samples' / 'cpopg' / nome
-
-
-def _ler(sigla: str, nome: str) -> dict[str, pd.DataFrame]:
-    return cpopg_parse_single_html(str(_sample(sigla, nome)))
+pytestmark = SEM_MOVIMENTACOES
 
 
 def _linhas(tabela: pd.DataFrame) -> list[dict]:
@@ -38,9 +26,9 @@ def _linhas(tabela: pd.DataFrame) -> list[dict]:
 
 def test_acao_penal_traz_os_quatro_blocos():
     """Ação penal com flagrante: delegacia, duas audiências, histórico do flagrante à ação penal e um incidente."""
-    caminho = str(_sample('tjsp', 'show_criminal.html'))
+    caminho = str(sample('tjsp', 'show_criminal.html'))
 
-    resultado = _ler('tjsp', 'show_criminal.html')
+    resultado = ler('tjsp', 'show_criminal.html')
 
     assert _linhas(resultado['audiencias']) == [
         {'data': '24/08/2026', 'audiencia': 'Instrução, Debates e Julgamento', 'situacao': 'Redesignada',
@@ -73,7 +61,7 @@ def test_acao_penal_traz_os_quatro_blocos():
 
 def test_execucao_traz_incidente_sem_cnj_e_recurso():
     """Execução da pena: o incidente sem CNJ ("Progressão de Regime - 00001") fica com o código do link."""
-    resultado = _ler('tjsp', 'show_execucao.html')
+    resultado = ler('tjsp', 'show_execucao.html')
 
     assert _linhas(resultado['incidentes']) == [
         {'data': '02/10/2020', 'classe': 'Progressão de Regime - 00001', 'id_incidente': None,
@@ -109,7 +97,7 @@ def test_execucao_traz_incidente_sem_cnj_e_recurso():
 )
 def test_incidentes_dos_processos_civeis_do_tjsp(nome, incidentes):
     """Cumprimento de sentença listado como incidente, com o CNJ tirado da classe."""
-    tabela = _ler('tjsp', nome)['incidentes']
+    tabela = ler('tjsp', nome)['incidentes']
 
     assert list(tabela[['data', 'classe', 'id_incidente', 'cd_incidente']].itertuples(index=False, name=None)) == (
         incidentes
@@ -118,7 +106,7 @@ def test_incidentes_dos_processos_civeis_do_tjsp(nome, incidentes):
 
 def test_historico_de_classes_civel_do_tjsp():
     """Correção de classe num processo cível, com o motivo escrito pelo cartório."""
-    tabela = _ler('tjsp', 'show_outros_assuntos.html')['historico_classes']
+    tabela = ler('tjsp', 'show_outros_assuntos.html')['historico_classes']
 
     assert _linhas(tabela) == [
         {'data': '20/01/2025', 'tipo': 'Correção', 'classe': 'Procedimento do Juizado Especial da Fazenda Pública',
@@ -144,20 +132,20 @@ _FAMILIA = pytest.mark.parametrize(
 @_FAMILIA
 def test_audiencias_sem_linha_nao_viram_audiencia(sigla, nome):
     """"Não há Audiências futuras" (uma célula com ``colspan``) não vira linha, e a âncora acha a tabela."""
-    doc = parse_html(_sample(sigla, nome).read_text(encoding='utf-8'))
+    doc = parse_html(sample(sigla, nome).read_text(encoding='utf-8'))
     tabela = tabela_das_audiencias(doc)
 
     assert tabela is not None
     assert [celulas for celulas, _ in linhas_da_tabela(tabela)] == [
         ['Não há Audiências futuras vinculadas a este processo.'],
     ]
-    assert _ler(sigla, nome)['audiencias'].empty
+    assert ler(sigla, nome)['audiencias'].empty
 
 
 @pytest.mark.parametrize('sigla', ['tjac', 'tjal', 'tjam', 'tjce'])
 def test_familia_sem_incidentes_nem_delegacia(sigla):
     """"Não há incidentes ..." não vira incidente; sem os blocos, as tabelas saem vazias com as colunas."""
-    resultado = _ler(sigla, 'search.html')
+    resultado = ler(sigla, 'search.html')
 
     assert resultado['incidentes'].empty
     assert list(resultado['incidentes'].columns) == ['file_path', 'data', 'classe', 'id_incidente', 'cd_incidente']
@@ -187,7 +175,7 @@ def test_familia_sem_incidentes_nem_delegacia(sigla):
 )
 def test_tipo_de_distribuicao(sigla, nome, data_distribuicao, tipo):
     """O texto depois de " - "; ``data_distribuicao`` fica como o portal escreve."""
-    basicos = _ler(sigla, nome)['basicos'].iloc[0]
+    basicos = ler(sigla, nome)['basicos'].iloc[0]
 
     assert basicos['data_distribuicao'] == data_distribuicao
     assert basicos['tipo_distribuicao'] == tipo
@@ -251,7 +239,7 @@ def test_bloco_sem_tabela_nao_toma_a_do_bloco_seguinte():
 )
 def test_blocos_com_linhas_na_familia(sigla, nome, audiencias, historico, incidentes):
     """Audiências, histórico de classes e incidentes com linhas fora do TJSP, com os mesmos rótulos de coluna."""
-    resultado = _ler(sigla, nome)
+    resultado = ler(sigla, nome)
 
     assert [tuple(linha.values()) for linha in _linhas(resultado['audiencias'])] == audiencias
     assert [tuple(linha.values()) for linha in _linhas(resultado['historico_classes'])] == historico

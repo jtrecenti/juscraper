@@ -45,6 +45,7 @@ from tests._helpers import (
     load_sample_bytes,
     relogio_do_intervalo,
     timeout_enviado,
+    trocar,
     urls_enviadas,
 )
 from tests.tjmg._helpers import FALHAS_DE_REDE, add_captcha, add_dwr
@@ -226,7 +227,7 @@ def test_cposg_not_found_keeps_id_cnj_row(scraper):
     "corpo",
     [
         pytest.param(
-            load_sample_bytes("tjmg", "cposg/resultado_single.html").replace(b"0000359-79.2020.8.13.0205", b""),
+            trocar(load_sample_bytes("tjmg", "cposg/resultado_single.html"), b"0000359-79.2020.8.13.0205", b""),
             id="bloco-sem-numeracao-unica",
         ),
         pytest.param(load_sample_bytes("tjmg", "cjsg/form_acordao.html"), id="formulario-do-cjsg"),
@@ -380,7 +381,7 @@ def test_cposg_politica_ajusta_tentativas(mocker):
 @responses.activate
 def test_cposg_mantem_advogado_com_oab_fora_do_padrao(scraper):
     """Advogado e identificado pela estrutura da tabela, nao pelo formato da OAB."""
-    partes = load_sample_bytes("tjmg", "cposg/partes_single.html").replace(b"000000N/MG", b"12.345-A/MG")
+    partes = trocar(load_sample_bytes("tjmg", "cposg/partes_single.html"), b"000000N/MG", b"12.345-A/MG")
     _add(RESULTADO_URL, "00003597920208130205", "resultado_single")
     responses.add(
         responses.GET,
@@ -513,11 +514,8 @@ def test_cposg_aviso_de_falha_aponta_para_quem_chamou(scraper, mocker, metodo):
 )
 def test_parse_partes_linhas_de_advogado_incompletas(substituto, esperado):
     """Linha com as duas celulas vazias nao vira advogado; OAB vazia com nome vira."""
-    html = (
-        load_sample_bytes("tjmg", "cposg/partes_single.html")
-        .replace(b"<td>000000N/MG</td>", substituto)
-        .decode("iso-8859-1")
-    )
+    html = trocar(load_sample_bytes("tjmg", "cposg/partes_single.html"), b"<td>000000N/MG</td>", substituto)
+    html = html.decode("iso-8859-1")
 
     assert parse_partes(html)[0]["advogados"] == esperado
 
@@ -526,8 +524,7 @@ def test_parse_partes_baixa_dentro_de_tag():
     """Data de baixa numa tag depois do rótulo sai em ``baixa``, e não colada ao nome."""
     original = load_sample_bytes("tjmg", "cposg/partes_baixado.html")
     baixa = b"04/05/2012 - REMETIDOS \xe0 COMARCA DE ORIGEM"
-    com_tag = original.replace(b"<b>Baixa: </b>" + baixa, b"<b>Baixa: </b><span>" + baixa + b"</span>")
-    assert com_tag != original
+    com_tag = trocar(original, b"<b>Baixa: </b>" + baixa, b"<b>Baixa: </b><span>" + baixa + b"</span>", vezes=2)
 
     assert parse_partes(com_tag.decode("iso-8859-1")) == parse_partes(original.decode("iso-8859-1"))
 
@@ -551,7 +548,7 @@ def _add_captcha(*, recusado: bool = False) -> None:
     """Imagem e resposta DWR 3 reais do ``www4``; ``recusado`` troca o ``true`` da resposta por ``false``."""
     add_captcha(BASE, "cposg")
     dwr = load_sample_bytes("tjmg", "cposg/dwr_validate.txt")
-    add_dwr(BASE, "cposg", dwr.replace(b'"0","0",true', b'"0","0",false') if recusado else dwr)
+    add_dwr(BASE, "cposg", trocar(dwr, b'"0","0",true', b'"0","0",false') if recusado else dwr)
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")

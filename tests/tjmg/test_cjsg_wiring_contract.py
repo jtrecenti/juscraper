@@ -1,10 +1,8 @@
 """Wiring contract for TJMG cjsg.
 
 Validates that ``cjsg`` rejects unknown kwargs via the pydantic pipeline
-(``InputCJSGTJMG``, ``extra="forbid"``). Lives in a dedicated file so it
-runs independently of the captured-samples skipif gate that protects the
-filter-propagation contracts (which also need the txtcaptcha mock).
-The unknown-kwarg check fails before any HTTP call or captcha decoding,
+(``InputCJSGTJMG``, ``extra="forbid"``), without the txtcaptcha mock that
+the filter-propagation contracts need. The unknown-kwarg check fails before any HTTP call or captcha decoding,
 so neither sample fixtures nor the optional ``txtcaptcha`` dependency
 are required (refs #93, #147, #165).
 """

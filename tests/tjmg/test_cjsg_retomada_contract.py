@@ -20,8 +20,8 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjmg import download
 from juscraper.courts.tjmg.client import TJMGScraper
-from tests.tjmg._helpers import SEARCH_URL, add_captcha, add_dwr, add_form
-from tests.tjmg.test_cjsg_auto_chunk_contract import HOJE, TETO, _Portal
+from tests.tjmg import test_cjsg_auto_chunk_contract as auto_chunk
+from tests.tjmg._helpers import SEARCH_URL
 
 pytestmark = [
     pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning"),
@@ -29,16 +29,8 @@ pytestmark = [
 ]
 
 
-@pytest.fixture
-def portal(mocker):
-    """O portal de mentira de ``test_cjsg_auto_chunk_contract.py``, com a sessão do captcha."""
-    estado = _Portal(mocker, download, TETO, HOJE)
-    with responses.mock:
-        add_form()
-        add_captcha()
-        add_dwr()
-        responses.add_callback(responses.GET, SEARCH_URL, callback=estado.responder)
-        yield estado
+#: O portal de mentira de ``test_cjsg_auto_chunk_contract.py``, com a sessão do captcha.
+portal = auto_chunk.portal
 
 
 def _categorizada(tjmg: TJMGScraper, **kwargs: Any) -> pd.DataFrame:

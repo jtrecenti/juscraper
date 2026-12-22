@@ -20,12 +20,7 @@ from juscraper.courts._trf.download import extract_documento_urls
 from juscraper.courts._trf.parse import parse_detail
 from tests._helpers import AKAMAI_ACCESS_DENIED, chamadas_para, params_enviados, relogio_do_intervalo, urls_enviadas
 from tests._trf._samples import cpopg_html
-from tests.trf5._cpopg import DOC_URL, DOCUMENTO, _peca, _registrar_ate_o_detalhe
-
-# O processo de ``trf5/cpopg/search_one_result.html``.
-CNJ = "00584573120254058000"
-# Um 2º processo para os lotes.
-OUTRO_CNJ = "00000000020994050000"
+from tests.trf5._cpopg import CNJ, CNJ_AUSENTE, DOC_URL, DOCUMENTO, _peca, _registrar_ate_o_detalhe
 
 
 def _detalhe() -> str:
@@ -111,7 +106,7 @@ def test_bloqueio_numa_peca_encerra_o_lote_preservando_o_detalhe_e_as_pecas_ja_s
     _peca(status=403, body=AKAMAI_ACCESS_DENIED)
 
     with pytest.warns(BloqueioAntiBotWarning) as avisos:
-        df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, OUTRO_CNJ], download_pecas=True, diretorio=str(tmp_path))
+        df = jus.scraper("trf5", sleep_time=0).cpopg([CNJ, CNJ_AUSENTE], download_pecas=True, diretorio=str(tmp_path))
 
     bloqueado, seguinte = df.iloc[0], df.iloc[1]
     assert bloqueado["motivo_falha"] == "bloqueio_anti_bot"

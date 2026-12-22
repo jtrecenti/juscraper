@@ -10,21 +10,17 @@ Adaptado do ``ler_partes`` do tjsp-criminal, de Thaís Lima (@thaislimaf).
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 
 from juscraper.core.html import parse_html
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html
+from tests._esaj._cpopg import SEM_MOVIMENTACOES, ler
 from tests._helpers import load_sample
 from tests.fixtures.capture._esaj_cpopg import linhas_de_partes
 
-_TESTS = Path(__file__).parents[1]
-_SEM_MOVIMENTACOES = pytest.mark.filterwarnings("ignore:.*não traz as movimentações:UserWarning")
-
 
 def _partes(sigla: str, sample: str):
-    return cpopg_parse_single_html(str(_TESTS / sigla / "samples" / "cpopg" / sample))["partes"]
+    return ler(sigla, sample)["partes"]
 
 
 @pytest.mark.parametrize(
@@ -32,11 +28,11 @@ def _partes(sigla: str, sample: str):
     [
         pytest.param(
             "tjsp", "show_principal.html", 2, ["Reqte"] * 9 + ["Reqda"],
-            id="tjsp-civel", marks=_SEM_MOVIMENTACOES,
+            id="tjsp-civel", marks=SEM_MOVIMENTACOES,
         ),
         pytest.param(
             "tjsp", "search_reu_preso.html", 3, ["Autor", "Réu", "Réu", "Réu", "Testemunha/C", "Testemunha/C"],
-            id="tjsp-criminal", marks=_SEM_MOVIMENTACOES,
+            id="tjsp-criminal", marks=SEM_MOVIMENTACOES,
         ),
         pytest.param("tjal", "search.html", 2, ["Autor", "Réu", "Réu"], id="tjal-civel"),
         pytest.param(
@@ -63,7 +59,7 @@ def test_partes_vem_da_lista_completa(sigla, sample, principal, tipos):
     assert partes["nome"].ne("").all()
 
 
-@_SEM_MOVIMENTACOES
+@SEM_MOVIMENTACOES
 def test_tjsp_reu_preso_vira_coluna_sem_o_texto_da_marca():
     """Os três réus têm a marca "Réu Preso"; o autor e as testemunhas, não. A marca não entra no nome."""
     partes = _partes("tjsp", "search_reu_preso.html")
@@ -100,7 +96,7 @@ def test_tjal_reu_preso_vira_coluna_sem_o_texto_da_marca():
 @pytest.mark.parametrize(
     ("sigla", "sample"),
     [
-        pytest.param("tjsp", "show_principal.html", marks=_SEM_MOVIMENTACOES),
+        pytest.param("tjsp", "show_principal.html", marks=SEM_MOVIMENTACOES),
         ("tjac", "search_todas_as_partes.html"),
         ("tjam", "search_todas_as_partes.html"),
         ("tjce", "search_todas_as_partes.html"),
@@ -110,7 +106,7 @@ def test_sem_a_marca_reu_preso_sai_false(sigla, sample):
     assert not _partes(sigla, sample)["reu_preso"].any()
 
 
-@_SEM_MOVIMENTACOES
+@SEM_MOVIMENTACOES
 def test_tjsp_reu_oculto_deixa_a_defesa_em_linha_solta():
     """Processo extinto em que o TJSP não mostra o réu: sobram o Autor e o advogado, numa linha de parte.
 
@@ -126,7 +122,7 @@ def test_tjsp_reu_oculto_deixa_a_defesa_em_linha_solta():
     assert not partes["reu_preso"].any()
 
 
-@_SEM_MOVIMENTACOES
+@SEM_MOVIMENTACOES
 def test_lista_completa_vazia_cai_na_principal(tmp_path):
     """Com a ``tableTodasPartes`` sem linhas de parte, valem as partes da tabela principal."""
     html = load_sample("tjsp", "cpopg/show_principal.html")

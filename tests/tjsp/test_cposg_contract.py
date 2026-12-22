@@ -27,6 +27,8 @@ from tests._helpers import (
     relogio_do_intervalo,
     rotas_enviadas,
     timeout_enviado,
+    trocar,
+    trocar_todas,
     url_enviada,
 )
 from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pastas_da_chamada
@@ -292,9 +294,7 @@ def _busca_trocando(antes: str, depois: str) -> None:
     """Busca e movimentações gravadas, com ``antes`` trocado por ``depois`` na página da busca."""
     _registrar_busca()
     _registrar_movimentacoes()
-    sample = load_sample("tjsp", "cposg/search_listagem.html")
-    assert antes in sample
-    _trocar_busca(sample.replace(antes, depois))
+    _trocar_busca(trocar(load_sample("tjsp", "cposg/search_listagem.html"), antes, depois))
 
 
 def _trocar_busca(corpo: str) -> None:
@@ -867,11 +867,13 @@ def test_cposg_parse_manager_ignora_arquivos_do_cpopg(tmp_path):
 
 
 def _ler_cposg_com_trocas(tmp_path, sample: str, trocas: dict[str, str]) -> dict:
-    """A linha de ``sample`` lida com cada trecho de ``trocas`` substituído."""
+    """A linha de ``sample`` lida com cada trecho de ``trocas`` substituído em todas as ocorrências.
+
+    Um trecho de marcação (``style``, ``<br/>``) se repete na página, e a troca vale para todas.
+    """
     html = load_sample("tjsp", f"cposg/{sample}")
     for antes, depois in trocas.items():
-        assert antes in html
-        html = html.replace(antes, depois)
+        html = trocar_todas(html, antes, depois)
     arquivo = tmp_path / "processo.html"
     arquivo.write_text(html, encoding="utf-8")
     return cposg_parse_single_html(arquivo)[0]
