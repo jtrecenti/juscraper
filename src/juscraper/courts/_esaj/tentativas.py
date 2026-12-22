@@ -29,8 +29,10 @@ from .processo import MarcacaoInesperadaError
 
 _Resultado = TypeVar("_Resultado")
 
-# Aviso que o e-SAJ devolve, no lugar do resultado, quando recebe buscas em
-# sequência rápida na mesma sessão. O bloqueio passa em alguns segundos.
+# Aviso que o e-SAJ devolve, no lugar do resultado, quando recebe buscas ao
+# mesmo tempo na mesma sessão (TJSP, TJAC, TJAL e TJCE; no TJSP e no TJCE,
+# também em sequência rápida; o TJAM não o deu em 22/12/2026). O bloqueio
+# passa em alguns segundos.
 _AVISO_CONSULTAS_SIMULTANEAS = "multiplas consultas simult"
 
 
