@@ -9,10 +9,11 @@ Tipos disponiveis:
 
 - :data:`InteiroSemBool` — inteiro que rejeita ``bool`` (inclusive
   ``numpy.bool_``) antes da coercao do pydantic, mantendo a coercao de strings
-  numericas. Base de :data:`TamanhoPagina`; use direto quando o endpoint tem
-  dominio proprio que o ``ge=1`` atropelaria na mensagem (Falcao: 5 ou 10).
-- :data:`TamanhoPagina` — :data:`InteiroSemBool` positivo. Limites proprios do
-  endpoint entram como ``Field(...)`` no campo.
+  numericas. Use direto quando o endpoint tem dominio proprio que o piso de
+  :data:`InteiroPositivo` atropelaria na mensagem (Falcao: 5 ou 10).
+- :data:`InteiroPositivo` — :data:`InteiroSemBool` maior que zero.
+- :data:`TamanhoPagina` — :data:`InteiroPositivo`, com o nome do campo de tamanho
+  de pagina. Limites proprios do endpoint entram como ``Field(...)`` no campo.
 - :data:`NoneUsaOPadrao` — ``NoneUsaOPadrao[T]``: o campo aceita ``None`` e o
   troca pelo padrao do campo.
 - :data:`IdFiltro` — IDs internos do tribunal que aceitam ``int``, ``str`` ou
@@ -203,10 +204,13 @@ lista é recusado (:data:`SemItemVazio`). Regra em ``docs/_dev/schemas.md`` >
 """
 
 
-InteiroSemBool = Annotated[int, _ValidadorComum(_reject_bool)]
-# O ``ge=1`` depois da recusa de ``bool``: colado no ``int``, ele sobrescreveria o ``ge`` maior
-# do campo (``ge=5`` do ComunicaCNJ). O JSON schema sai com ``"ge": 1`` em vez de ``"minimum"``.
-TamanhoPagina = Annotated[InteiroSemBool, Field(ge=1)]
+_RECUSA_BOOL = _ValidadorComum(_reject_bool)
+InteiroSemBool = Annotated[int, _RECUSA_BOOL]
+# O piso vem antes da recusa de ``bool``, colado no ``int``: depois dela, o JSON schema sairia
+# com ``"gt"``, que não é chave de JSON schema. É ``gt=0``, e não ``ge=1``, para não
+# sobrescrever o ``ge`` do campo (``ge=5`` do ComunicaCNJ), que vai para o mesmo ``int``.
+InteiroPositivo = Annotated[int, Field(gt=0), _RECUSA_BOOL]
+TamanhoPagina = InteiroPositivo
 
 
 def _none_usa_o_padrao(valor: object) -> object:

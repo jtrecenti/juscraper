@@ -156,8 +156,8 @@ def test_exact_multiple_of_page_size_does_not_fetch_extra_page(mocker):
 @pytest.mark.parametrize(
     ("kwargs", "message"),
     [
-        ({"tamanho_pagina": 0}, "greater than or equal to 1"),
-        ({"tamanho_pagina": -1}, "greater than or equal to 1"),
+        ({"tamanho_pagina": 0}, "greater than 0"),
+        ({"tamanho_pagina": -1}, "greater than 0"),
         ({"tamanho_pagina": 1.5}, "valid integer"),
         ({"tipo_consulta": "Outro"}, "'Acordao' or 'DecisaoMonocratica'"),
     ],
