@@ -7,8 +7,7 @@ cita é código morto.
 Uso é qualquer nome (``ast.Name``) ou atributo (``ast.Attribute``) em
 ``src/juscraper`` fora da própria definição; import e reexportação não contam
 sozinhos, e uso só em testes também não. Documentação é um trecho de código
-inteiro (``nome``, ``nome()``, ``modulo.nome`` ou ``@decorador``) em ``docs/`` (inclusive
-``docs/_dev/``) ou no
+inteiro (``nome``, ``nome()``, ``modulo.nome`` ou ``@decorador``) em ``docs/`` ou no
 ``CONTRIBUTING.md``, inclusive no guia de migração dos nomes deprecados.
 
 Limite conhecido: o teste confere a presença do nome, não de quem o chama. Um
