@@ -1,6 +1,6 @@
 """Gates da sessão: header do perfil no perfil, sessão sem mudança nem ``Accept-Encoding``, criada por ``nova_sessao``.
 
-Regra e motivo: ``docs/_dev/falhas.md`` > **Política HTTP por perfil**. O gate
+O gate
 reprova, em todo o pacote, a mudança de ``<objeto>.session.headers``
 (``update``, ``setdefault``, ``pop``, ``popitem``, ``clear``, atribuição ou
 ``del`` de uma chave, ou a troca do dicionário inteiro) fora de ``__init__`` e
@@ -9,9 +9,9 @@ ocorrências e o motivo.
 
 Fragilidade: o gate vê o nome ``session`` na cadeia de atributos. A sessão
 lida por outro nome (``sessao = self.session``) ou recebida por parâmetro numa
-função chamada no meio da vida do raspador passa, e a revisão a recusa pela
-regra de ``falhas.md``. A sessão criada à parte (``requests.Session()`` numa
-função própria, como a do ``cjsg`` do TRF3) não é a do raspador e fica fora.
+função chamada no meio da vida do raspador passa, e a revisão a recusa. A sessão
+criada à parte (``requests.Session()`` numa função própria, como a do ``cjsg`` do
+TRF3) não é a do raspador e fica fora.
 
 O gate do ``Accept-Encoding`` reprova a chave literal, em dicionário ou
 atribuída, qualquer que seja o valor. A chave guardada em variável passa.
@@ -153,7 +153,8 @@ def test_headers_sem_accept_encoding():
     reprovados = achados_no_pacote(_linhas_com_accept_encoding)
     assert not reprovados, (
         f"Accept-Encoding declarado à mão: {reprovados}. Tire a chave e deixe o padrão do requests, que só "
-        "oferece br e zstd com a biblioteca que os descomprime instalada (falhas.md > Política HTTP por perfil)."
+        "oferece br e zstd com a biblioteca que os descomprime instalada, e o urllib3 entrega cru o corpo cuja "
+        "codificação não conhece."
     )
 
 
@@ -208,7 +209,8 @@ def test_sessao_so_por_nova_sessao():
     reprovados = fora_das_excecoes(achados_no_pacote(_linhas_que_criam_sessao), SESSOES_CRIADAS)
     assert not reprovados, (
         f"Sessão do requests criada fora de core/http.py::nova_sessao: {reprovados}. Use nova_sessao(), que põe o "
-        "gancho conferir_compressao (falhas.md > Política HTTP por perfil); o pedido avulso vai por "
+        "gancho conferir_compressao (a compressão que o urllib3 não descomprime vira erro, e não corpo cru); "
+        "o pedido avulso vai por "
         "`with nova_sessao() as sessao:`."
     )
 

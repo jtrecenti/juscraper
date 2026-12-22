@@ -462,7 +462,7 @@ def test_toda_rota_de_pdf_diz_o_que_a_pagina_conhecida_e(rota):
 def test_nenhum_raspador_confere_o_pdf_por_conta_propria():
     """Só ``tem_cabecalho_pdf`` lê o cabeçalho do PDF; uma constante ``b"%PDF..."`` em outro módulo é checagem própria.
 
-    Ver ``docs/_dev/falhas.md`` > **Download de PDF**.
+    Sem a checagem única, cada raspador tinha o seu prefixo (``%PDF`` ou ``%PDF-``) e os seus erros.
     """
     achados = [
         f"{rel}:{no.lineno}"
@@ -495,7 +495,7 @@ def test_gravar_arquivo_so_onde_o_destino_e_conferido():
     cada retomada, o que já está no disco (era o caso das peças do
     ``_pje_api`` e do ``_trf``). Documento novo passa por ``baixar_pdf`` ou
     por ``core/pecas.py``; outro módulo entra em :data:`GRAVACOES_DE_ARQUIVO`
-    com o motivo. Ver ``docs/_dev/falhas.md`` > **Download de PDF**.
+    com o motivo.
     """
     achados = [
         f"{rel}:{no.lineno}"

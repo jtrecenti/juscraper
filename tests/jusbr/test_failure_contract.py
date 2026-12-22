@@ -6,7 +6,7 @@ conteúdo ``None`` e a coluna ``motivo_falha`` preenchida, e entra num único
 anteriores numa nota do erro. O 404 só conta como ausência na listagem, cujo
 404 a API usa para CNJ inexistente. Exceção sem motivo no vocabulário de
 ``juscraper.core.failures`` vira linha ``resposta_inesperada`` (matriz de
-falhas de ``docs/_dev/falhas.md``).
+falhas de ``core/failures.py``).
 """
 from __future__ import annotations
 

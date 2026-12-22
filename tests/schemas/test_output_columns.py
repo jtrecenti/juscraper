@@ -249,7 +249,7 @@ class Leitura:
 
 
 #: Fim do motivo da página de recusa, bloqueio ou erro que o parser levanta
-#: (docs/_dev/recusa-e-sessao.md > Recusa e bloqueio do portal).
+#: (o ``*_parse`` público levanta sobre a página de recusa o mesmo erro que o download).
 PARSER_LEVANTA = "que o parser levanta de propósito"
 _RECUSA_SEM_CRITERIO = f"recusa do portal à busca sem critério, {PARSER_LEVANTA}"
 
@@ -825,8 +825,7 @@ def test_pagina_de_erro_levanta_no_parser(tribunal, endpoint, padrao):
     """A página de recusa, bloqueio ou erro não vira busca vazia no parser público.
 
     O download do raspador já a reconhece; o parser, chamado sozinho sobre o
-    que se salvou, tem de levantar também (docs/_dev/recusa-e-sessao.md > Recusa e bloqueio
-    do portal).
+    que se salvou, tem de levantar também.
     """
     leitura = LEITURAS[(tribunal, endpoint)]
     parser = _parser(tribunal, endpoint, leitura)

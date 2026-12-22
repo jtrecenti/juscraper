@@ -88,7 +88,7 @@ def exigir_algum_criterio(rotulo: str, exigencia: str, **criterios: object) -> N
     """Recusa, antes da requisição, a busca sem nenhum dos ``criterios`` que o portal exige.
 
     Para o portal que recusa a busca sem termo ou sem campo preenchido
-    (``docs/_dev/recusa-e-sessao.md`` > **Recusa e bloqueio do portal**). Chamada no
+    (``tests/test_busca_sem_criterio.py`` confere cada endpoint de busca). Chamada no
     ``model_validator`` do schema, onde o ``ValueError`` sai como
     ``ValidationError``, sua subclasse.
 

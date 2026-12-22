@@ -149,8 +149,7 @@ class SessaoComPrazo(requests.Session):
 
     O adapter roda numa thread (:func:`rodar_em_thread_interrompivel`); o
     adapter que já limita o pedido inteiro declara ``limita_o_pedido_inteiro``
-    e pede na thread de quem chama. Regras e limites: ``docs/_dev/falhas.md`` >
-    **Prazo total do pedido**.
+    e pede na thread de quem chama.
     """
 
     def send(self, request: requests.PreparedRequest, **kwargs: Any) -> requests.Response:
@@ -305,6 +304,8 @@ class CompressaoNaoSuportadaError(_RecriaSemInit, ErroComMotivo):
 
     Sem ela, o urllib3 entregaria o corpo comprimido cru (``br`` sem o
     brotli, ``zstd`` sem suporte) e o parser falharia sem dizer a causa.
+    Medição de 18/12/2026: nenhum portal que recebia ``br`` respondia com ele, mas o servidor pode
+    mandá-lo só em parte dos pedidos (a consulta pública do ``cpopg`` do TJPE respondia sem compressão).
     Levantada por :func:`conferir_compressao`; vira a linha
     :data:`~juscraper.core.failures.MOTIVO_COMPRESSAO_NAO_SUPORTADA`. Não é
     ``requests.RequestException``, e não é repetida.
@@ -477,8 +478,8 @@ class HTTPScraper(BaseScraper):
     ``{"listagem": RequestPolicy(...), "documento": RequestPolicy(...)}``) e
     escolhem o perfil por chamada com ``_request_with_retry(..., perfil=...)``.
     O usuário ajusta campos de um perfil no construtor com ``politica=``. Os
-    headers de cada perfil vão em ``headers_por_perfil`` (``docs/_dev/falhas.md``
-    > **Política HTTP por perfil**).
+    headers de cada perfil vão em ``headers_por_perfil``, que o core põe em todo pedido do
+    perfil por cima dos da sessão; o ``headers=`` da chamada, só daquele pedido, vence o do perfil.
 
     O raspador que pede com a credencial de quem usa (DataJud, PDPJ, JusBR)
     liga ``credencial_de_quem_usa``: o HTTP 401 dele sai
@@ -534,8 +535,7 @@ class HTTPScraper(BaseScraper):
         """O intervalo que separa a ``sleep_time`` ou mais os pedidos da instância ao portal.
 
         Um por instância, compartilhado entre threads; usado em
-        ``with ....pedido(self.sleep_time):``. Ver ``docs/_dev/falhas.md`` >
-        **Pausa entre pedidos**.
+        ``with ....pedido(self.sleep_time):``; a subclasse não cria o seu.
         """
         return self._intervalo
 

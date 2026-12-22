@@ -165,7 +165,7 @@ def test_toda_dependencia_de_usuario_declara_piso():
 
 
 def test_extras_de_usuario_sao_distintos_e_sem_alias():
-    # Um extra por recurso (docs/_dev/extras-e-navegador.md > Extra opcional ausente): o alias
+    # Um extra por recurso (o nome diz o que traz: navegador, tls, captcha): o alias
     # (``juscraper[outro]``) e o par de extras que instalam a mesma coisa
     # confundem quem escolhe o que instalar.
     extras = pyproject()["project"]["optional-dependencies"]

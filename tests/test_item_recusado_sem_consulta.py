@@ -1,6 +1,6 @@
 """O item que o laço de itens recusa: sem pedido, sem a espera de ``sleep_time``, e no aviso como ``(vazio)``.
 
-Regra em ``docs/_dev/falhas.md`` > **Item recusado sem consulta**. Cada lote
+O item que não dá para consultar é recusado pelo laço comum (``valido=``), antes da consulta. Cada lote
 roda uma coleção só de itens inválidos, com a célula vazia no meio, e
 ``sleep_time`` acima de zero: nenhum pedido (``responses`` sem resposta
 registrada), nenhuma espera (``relogio_do_intervalo``, que registra também o
@@ -128,8 +128,7 @@ TABELAS = [
 def test_linha_recusada_do_download_em_lote_sai_sem_pedido_nem_espera(caso: LinhaDeTabela, mocker, tmp_path):
     """O método público de um item confere a linha antes de qualquer pedido, e a pausa é a do pedido.
 
-    É o estado do ``baixar_em_lote`` (``falhas.md`` > **Item recusado sem
-    consulta**): a conferência fica no método de um item, que a levanta também
+    É o estado do ``baixar_em_lote``: a conferência fica no método de um item, que a levanta também
     solto, e o laço não espera (``sleep_time=0``).
     """
     pausas = relogio_do_intervalo(mocker)

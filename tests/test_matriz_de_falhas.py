@@ -1,8 +1,9 @@
 """Matriz de falhas: a decisão pelo tipo da exceção sai só de ``core/failures.py``, e cada ponto a segue.
 
-Regra e tabela em ``docs/_dev/falhas.md`` > **Matriz de falhas**. As guardas:
+Sem a matriz, cada lote tinha a sua tupla de exceções e a mesma falha tinha destinos diferentes conforme o
+método (o 401 virava linha nos TRFs e propagava no PDPJ). As guardas:
 
-- a tabela de ``docs/_dev/falhas.md`` é lida e conferida contra
+- a tabela ``TABELA_DA_MATRIZ`` é conferida contra
   :func:`~juscraper.core.failures.destino_da_falha` e
   :func:`~juscraper.core.failures.repetir_resolve`, com uma amostra de cada
   classe (``tests/_amostras_de_falha.py``);
@@ -23,7 +24,6 @@ from __future__ import annotations
 
 import ast
 import importlib
-import re
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -56,8 +56,6 @@ from tests._ast_do_pacote import (
     nos_com_escopo,
     nos_da_arvore,
 )
-
-GUIA_DE_FALHAS = Path(__file__).resolve().parents[1] / "docs" / "_dev" / "falhas.md"
 
 HARNESSES = (_pontos_de_falha_core, _pontos_de_falha_agregadores, _pontos_de_falha_tribunais)
 PONTOS: dict[str, Ponto] = {nome: ponto for modulo in HARNESSES for nome, ponto in modulo.PONTOS.items()}
@@ -103,46 +101,57 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
 
 
 # ---------------------------------------------------------------------------
-# A tabela de docs/_dev/falhas.md
+# A tabela da matriz
 # ---------------------------------------------------------------------------
 
-_REPETIR = {"sim": True, "não": False}
+TABELA_DA_MATRIZ: tuple[tuple[tuple[str, ...], Destino, bool], ...] = (
+    # (classes, destino no laço de itens, repetir a mesma chamada pode resolver)
+    # propaga: nenhum item seguinte passaria (o extra ausente, a credencial de quem usa, a pasta recusada)
+    (("ImportError", "ExtraAusenteError"), Destino.PROPAGA, False),
+    (("CredencialRecusadaError", "FalhaDeAutenticacaoError", "ErroSsoPdpj"), Destino.PROPAGA, False),
+    # o SSO do PJe fora do ar vale para o lote inteiro, mas repetir depois resolve
+    (("SsoPdpjIndisponivelError",), Destino.PROPAGA, True),
+    (("PastaRecusadaError",), Destino.PROPAGA, False),
+    # o laço de cima pode juntá-lo ao próprio (auto-chunk, aliases do DataJud)
+    (("ColetaParcialError",), Destino.PROPAGA, False),
+    # propaga como toda BaseException que não é Exception; a pasta fica, e a retomada pede a nota
+    (("KeyboardInterrupt",), Destino.PROPAGA, True),
+    # encerra o lote: os itens seguintes saem com o mesmo motivo, sem pedido
+    (("BotChallengeBlockedError", "ErroDeGravacaoError"), Destino.ENCERRA, True),
+    # encerra só as peças do processo (o motivo fica fora de MOTIVOS_QUE_ENCERRAM), e o lote segue
+    (("PecasEncerradasError",), Destino.ENCERRA, True),
+    # linha, com o motivo do status ou da rede
+    (("HTTPError 500", "HTTPError 404", "RetryExhaustedError", "Timeout", "ConnectionError"), Destino.LINHA, True),
+    # fora dos raspadores com credencial_de_quem_usa, o 401 é a sessão que o portal abre (o captcha do TJMG)
+    (("HTTPError 401",), Destino.LINHA, True),
+    (("PaginaInesperadaError", "JSONDecodeError"), Destino.LINHA, True),
+    # a compressão que o urllib3 instalado não descomprime: repetir resolve depois de instalar o pacote
+    (("CompressaoNaoSuportadaError",), Destino.LINHA, True),
+    # o motivo está em MOTIVOS_DEFINITIVOS
+    (("EntradaInvalidaError",), Destino.LINHA, False),
+    # erro de parse, do raspador ou de leitura: resposta_inesperada
+    (("KeyError", "OSError", "ValueError"), Destino.LINHA, True),
+)
+"""Cada classe de ``AMOSTRAS`` uma vez, com o que ``destino_da_falha`` e ``repetir_resolve`` devem dizer.
 
-
-def _linhas_da_matriz() -> list[tuple[list[str], str, str]]:
-    """``(classes, destino, repetir)`` de cada linha da tabela de **Matriz de falhas**, como escritas."""
-    texto = GUIA_DE_FALHAS.read_text(encoding="utf-8")
-    secao = texto.split("## Matriz de falhas", 1)[1]
-    linhas: list[tuple[list[str], str, str]] = []
-    for linha in secao.splitlines():
-        if not linha.startswith("|"):
-            if linhas:
-                break
-            continue
-        celulas = [c.strip() for c in linha.strip("|").split("|")]
-        if celulas[0] in {"Classe", ""} or set(celulas[0]) <= {"-", " "}:
-            continue
-        linhas.append((re.findall(r"`([^`]+)`", celulas[0]), celulas[1], celulas[2]))
-    return linhas
-
-
-def _primeira_palavra(celula: str) -> str:
-    return celula.split(maxsplit=1)[0].strip(".,;:").lower()
+O contrato em matriz deriva o esperado das duas funções; esta tabela é a conferência independente delas.
+Classe nova entra aqui e em ``AMOSTRAS``.
+"""
 
 
 def test_tabela_da_matriz_cobre_cada_amostra_uma_vez():
-    classes = [nome for nomes, _, _ in _linhas_da_matriz() for nome in nomes]
+    classes = [nome for nomes, _, _ in TABELA_DA_MATRIZ for nome in nomes]
     assert sorted(classes) == sorted(AMOSTRAS)
 
 
-@pytest.mark.parametrize("linha", _linhas_da_matriz(), ids=lambda linha: ", ".join(linha[0]))
+@pytest.mark.parametrize("linha", TABELA_DA_MATRIZ, ids=lambda linha: ", ".join(linha[0]))
 def test_tabela_da_matriz_e_a_do_codigo(linha):
     """Cada linha da tabela vale para a amostra de cada classe dela: o destino e se repetir resolve."""
     nomes, destino, repetir = linha
     for nome in nomes:
         exc = amostra(nome)
-        assert destino_da_falha(exc) is Destino(_primeira_palavra(destino)), nome
-        assert repetir_resolve(exc) is _REPETIR[_primeira_palavra(repetir)], nome
+        assert destino_da_falha(exc) is destino, nome
+        assert repetir_resolve(exc) is repetir, nome
 
 
 def test_motivo_de_quem_encerra_encerra_o_lote():
@@ -248,7 +257,10 @@ def _repassa_sempre(handler: ast.ExceptHandler) -> bool:
 
 def test_todo_ponto_que_classifica_esta_no_contrato(capturas):
     """O ``except`` que classifica entra em :data:`PONTOS` com um harness; a entrada sem ``except`` sai."""
-    assert capturas.classificam == set(PONTOS)
+    assert capturas.classificam == set(PONTOS), (
+        "o except que classifica a falha pela matriz entra em PONTOS (tests/_pontos_de_falha_*.py) com um harness, "
+        "e a entrada de PONTOS sem except que classifica sai"
+    )
     assert len(PONTOS) == sum(len(modulo.PONTOS) for modulo in HARNESSES), "ponto repetido entre módulos"
 
 
@@ -260,7 +272,10 @@ def test_except_largo_classifica_ou_repassa(capturas):
     as listas de cada lugar divergem (o 401 que virava linha num lote e
     propagava no outro).
     """
-    assert capturas.largos == set(EXCECOES_JUSTIFICADAS)
+    assert capturas.largos == set(EXCECOES_JUSTIFICADAS), (
+        "except largo que não repassa sempre deve chamar destino_da_falha, falha_propaga, falha_vira_linha ou "
+        "repetir_resolve com a exceção capturada; a exceção deliberada entra em EXCECOES_JUSTIFICADAS, com o motivo"
+    )
 
 
 def test_gate_do_except_largo_ve_cada_forma():
@@ -411,7 +426,11 @@ def test_except_estreito_nao_engole_coleta_parcial_nem_pagina_inesperada(captura
     de ``ValueError`` e ``RuntimeError``: o ``except`` estreito que trata outra
     falha (a tabela ausente do TJRR) as engoliria em silêncio.
     """
-    assert capturas.estreitos == set(ENGOLE_JUSTIFICADO)
+    assert capturas.estreitos == set(ENGOLE_JUSTIFICADO), (
+        "except RuntimeError/ValueError em volta de código do pacote engole ColetaParcialError e "
+        "PaginaInesperadaError: "
+        "classifique pela matriz, repasse, ou justifique em ENGOLE_JUSTIFICADO"
+    )
 
 
 def test_gate_do_except_estreito_ve_cada_forma():
@@ -491,7 +510,10 @@ def test_cadeia_do_parcial_so_por_causa_original():
     até o PR do fechamento da área).
     """
     achados = leituras_de_cause(arvores_do_pacote())
-    assert achados == set(LEITURAS_DE_CAUSE_JUSTIFICADAS)
+    assert achados == set(LEITURAS_DE_CAUSE_JUSTIFICADAS), (
+        "a falha original de um ColetaParcialError se lê por core.exceptions.causa_original, e não por __cause__; "
+        "a leitura de outro erro entra em LEITURAS_DE_CAUSE_JUSTIFICADAS"
+    )
 
 
 def test_gate_da_cadeia_ve_cada_forma():
@@ -537,7 +559,10 @@ def test_harness_usa_levantar_em_vez_de_funcao_que_so_levanta():
         )
         for modulo in HARNESSES
     }
-    assert sorted(funcoes_que_so_levantam(arvores)) == []
+    assert sorted(funcoes_que_so_levantam(arvores)) == [], (
+        "no harness, o pedido ou o parse trocado que só levanta a amostra é levantar(exc), "
+        "de tests/_amostras_de_falha.py"
+    )
 
 
 def test_gate_do_harness_ve_cada_forma():
@@ -594,7 +619,9 @@ def test_nota_das_falhas_anteriores_so_pelo_helper():
     uma cópia do helper.
     """
     achados = notas_de_falhas_anteriores_a_mao(arvores_do_pacote())
-    assert sorted(achados) == ["core/failures.py:anotar_falhas_anteriores"]
+    assert sorted(achados) == ["core/failures.py:anotar_falhas_anteriores"], (
+        "a nota \"Antes ...\" das falhas anteriores sai só de core/failures.py::anotar_falhas_anteriores"
+    )
 
 
 def test_gate_da_nota_ve_cada_forma():

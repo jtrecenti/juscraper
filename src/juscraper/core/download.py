@@ -1,7 +1,7 @@
 """Funções auxiliares de download: o cabeçalho do PDF e a gravação em disco.
 
 Todo download de PDF passa por :func:`baixar_pdf` e grava por
-:func:`gravar_arquivo`. Ver ``docs/_dev/falhas.md`` > **Download de PDF**.
+:func:`gravar_arquivo`; nenhum raspador confere o ``%PDF-`` por conta própria.
 """
 from __future__ import annotations
 
@@ -95,7 +95,7 @@ def arquivo_ja_baixado(destino: Path) -> bool:
     """Se ``destino`` já tem o arquivo: o ``.pdf`` por :func:`pdf_ja_baixado`; outro, se não está vazio.
 
     Para os downloads que gravam também arquivo que não é PDF (as peças HTML
-    da família ``_trf``); ver ``docs/_dev/falhas.md`` > **Peças baixadas com a consulta**.
+    da família ``_trf``).
     """
     if destino.suffix.lower() == ".pdf":
         return pdf_ja_baixado(destino)
