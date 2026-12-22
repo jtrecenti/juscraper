@@ -461,13 +461,12 @@ class Retomada:
         """
         extras = extras or ExtrasDaUnidade()
         chave = self._chave(extras.janela)
-        motivo, cursor = extras.motivo, extras.cursor
         n_itens, chaves = chaves_canonicas(lidos) or (None, [])
         chaves_json = json.dumps(list(chaves), ensure_ascii=False)
-        cursor_json = None if cursor is None else json.dumps(cursor, ensure_ascii=False)
+        cursor_json = None if extras.cursor is None else json.dumps(extras.cursor, ensure_ascii=False)
         pares = list(tabela.items()) if isinstance(tabela, Mapping) else [("", tabela)]
         registros = [
-            (chave, pagina, nome, idx, n_itens, chaves_json, motivo, cursor_json, _tabelas.em_bytes(df))
+            (chave, pagina, nome, idx, n_itens, chaves_json, extras.motivo, cursor_json, _tabelas.em_bytes(df))
             for idx, (nome, df) in enumerate(pares)
         ]
         conn = self._estado.db()

@@ -274,35 +274,33 @@ def validate_intervalo_datas(
             passa de ``max_dias``.
     """
     opcoes = opcoes or OpcoesDoIntervalo()
-    max_dias, max_anos, formato, rotulo, origem = (
-        opcoes.max_dias, opcoes.max_anos, opcoes.formato, opcoes.rotulo, opcoes.origem,
-    )
-    dt_inicio = _ler_limite(data_inicio, formato, f"{rotulo}_inicio")
-    dt_fim = _ler_limite(data_fim, formato, f"{rotulo}_fim")
+    dt_inicio = _ler_limite(data_inicio, opcoes.formato, f"{opcoes.rotulo}_inicio")
+    dt_fim = _ler_limite(data_fim, opcoes.formato, f"{opcoes.rotulo}_fim")
     if dt_inicio is None or dt_fim is None:
         return
 
     if dt_inicio > dt_fim:
         raise ValueError(
-            f"'{rotulo}_inicio' ({data_inicio}) é posterior a "
-            f"'{rotulo}_fim' ({data_fim})."
+            f"'{opcoes.rotulo}_inicio' ({data_inicio}) é posterior a "
+            f"'{opcoes.rotulo}_fim' ({data_fim})."
         )
 
-    if max_anos is not None and dt_fim >= _limite_exclusivo_janela(dt_inicio, 0, max_anos):
-        dica = " ou use cjsg()/cjpg() com auto_chunk=True (default)" if rotulo == "data_julgamento" else ""
+    if opcoes.max_anos is not None and dt_fim >= _limite_exclusivo_janela(dt_inicio, 0, opcoes.max_anos):
+        dica = " ou use cjsg()/cjpg() com auto_chunk=True (default)" if opcoes.rotulo == "data_julgamento" else ""
         raise ValueError(
-            f"{origem} aceita no máximo {max_anos} ano(s) entre '{rotulo}_inicio' e '{rotulo}_fim', com o fim "
+            f"{opcoes.origem} aceita no máximo {opcoes.max_anos} ano(s) entre '{opcoes.rotulo}_inicio' e "
+            f"'{opcoes.rotulo}_fim', com o fim "
             f"antes do aniversário do início (recebido: de {data_inicio} a {data_fim}). Divida a consulta em "
             f"janelas menores{dica}."
         )
-    if max_dias is None or max_anos is not None:
+    if opcoes.max_dias is None or opcoes.max_anos is not None:
         return
 
     dias = (dt_fim - dt_inicio).days
-    if dias > max_dias:
+    if dias > opcoes.max_dias:
         raise ValueError(
-            f"{origem} aceita no máximo {max_dias} dias entre '{rotulo}_inicio' "
-            f"e '{rotulo}_fim' (recebido: {dias} dias, de {data_inicio} a "
+            f"{opcoes.origem} aceita no máximo {opcoes.max_dias} dias entre '{opcoes.rotulo}_inicio' "
+            f"e '{opcoes.rotulo}_fim' (recebido: {dias} dias, de {data_inicio} a "
             f"{data_fim}). Divida a consulta em janelas menores ou mantenha "
             "auto_chunk=True (default) para dividir automaticamente."
         )
@@ -394,33 +392,31 @@ def fill_open_ended_dates(datas: dict, opcoes: OpcoesDeDatasAbertas | None = Non
         opcoes: Formato, rótulo, piso e aviso; ver :class:`OpcoesDeDatasAbertas`.
     """
     opcoes = opcoes or OpcoesDeDatasAbertas()
-    formato, rotulo, fim_da_retomada, aviso, piso = (
-        opcoes.formato, opcoes.rotulo, opcoes.fim_da_retomada, opcoes.aviso, opcoes.piso,
-    )
-    key_inicio = f"{rotulo}_inicio"
-    key_fim = f"{rotulo}_fim"
+    key_inicio = f"{opcoes.rotulo}_inicio"
+    key_fim = f"{opcoes.rotulo}_fim"
     val_inicio = datas.get(key_inicio)
     val_fim = datas.get(key_fim)
 
     if val_inicio is None and val_fim is not None:
-        if piso is not None and (fim := _ler_limite(val_fim, formato, key_fim)) is not None and fim.date() < piso:
+        piso = opcoes.piso
+        if piso is not None and (fim := _ler_limite(val_fim, opcoes.formato, key_fim)) and fim.date() < piso:
             return
-        floor = (piso or OPEN_ENDED_DATE_FLOOR_DATE).strftime(formato)
+        floor = (opcoes.piso or OPEN_ENDED_DATE_FLOOR_DATE).strftime(opcoes.formato)
         datas[key_inicio] = floor
-        if aviso:
+        if opcoes.aviso:
             avisar(
                 f"'{key_inicio}' não foi informada -- assumindo {floor!r}. Para "
                 f"restringir a busca, passe '{key_inicio}' explicitamente.",
                 UserWarning,
             )
     elif val_fim is None and val_inicio is not None:
-        if fim_da_retomada is not None:
-            datas[key_fim] = fim_da_retomada
+        if opcoes.fim_da_retomada is not None:
+            datas[key_fim] = opcoes.fim_da_retomada
             origem = "a data atual na primeira sessão desta retomada"
         else:
-            datas[key_fim] = datetime.now().astimezone().strftime(formato)
+            datas[key_fim] = datetime.now().astimezone().strftime(opcoes.formato)
             origem = "data atual"
-        if aviso:
+        if opcoes.aviso:
             avisar(
                 f"'{key_fim}' não foi informada -- assumindo {datas[key_fim]!r} ({origem}). "
                 f"Para buscar uma janela diferente, passe '{key_fim}' explicitamente.",
@@ -575,15 +571,18 @@ def run_chunked_search(
         ColetaParcialError: Falha em uma ou mais janelas, com as linhas já lidas.
     """
     opcoes = opcoes or OpcoesDaDivisao()
-    max_dias, max_anos, formato = opcoes.max_dias, opcoes.max_anos, opcoes.formato
     validate_intervalo_datas(
         data_inicio, data_fim,
-        OpcoesDoIntervalo(max_dias=None, rotulo=opcoes.rotulo, origem=opcoes.origem, formato=formato),
+        OpcoesDoIntervalo(max_dias=None, rotulo=opcoes.rotulo, origem=opcoes.origem, formato=opcoes.formato),
     )
-    windows = list(iter_date_windows(data_inicio, data_fim, max_dias=max_dias, max_anos=max_anos, formato=formato))
+    windows = list(
+        iter_date_windows(
+            data_inicio, data_fim, max_dias=opcoes.max_dias, max_anos=opcoes.max_anos, formato=opcoes.formato
+        )
+    )
     if len(windows) == 1:
         return fetch_window(*windows[0])
-    recusar_paginas_na_divisao(opcoes.paginas, max_dias=max_dias, max_anos=max_anos)
+    recusar_paginas_na_divisao(opcoes.paginas, max_dias=opcoes.max_dias, max_anos=opcoes.max_anos)
     return juntar_janelas(fetch_window, windows, dedup_key)
 
 
