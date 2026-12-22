@@ -19,10 +19,6 @@ pede reCAPTCHA no TJAC (sonda de 2026-11-28); ver
 
 apelido de [`InputCJSGEsajPuro`](#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
 
-#### INPUT_CPOPG
-
-apelido de [`InputCPOPGEsaj`](#juscraper.courts._esaj.schemas.InputCPOPGEsaj)
-
 #### \_\_init_\_(verbose=0, download_path=None, sleep_time=1.0, \*\*kwargs)
 
 Cria a sessão HTTP e resolve os perfis de requisição.
@@ -322,7 +318,7 @@ nem apagado.
 
 ```pycon
 >>> import juscraper as jus
->>> tjac = jus.scraper("tjac")
+>>> tjac = jus.scraper("tjac")  # ou outro tribunal eSAJ, como o TJSP
 >>> tabelas = tjac.cpopg("0000000-00.0000.8.01.0001")
 >>> partes = tabelas["partes"]
 ```

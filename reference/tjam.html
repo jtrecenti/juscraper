@@ -475,12 +475,6 @@ com ou sem <code class="docutils literal notranslate"><span class="pre">casCheck
 <dd><p>apelido de <a class="reference internal" href="tjac.html#juscraper.courts._esaj.schemas.InputCJSGEsajPuro" title="juscraper.courts._esaj.schemas.InputCJSGEsajPuro"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGEsajPuro</span></code></a></p>
 </dd></dl>
 
-<dl class="py attribute">
-<dt class="sig sig-object py" id="juscraper.courts.tjam.client.TJAMScraper.INPUT_CPOPG">
-<span class="sig-name descname"><span class="pre">INPUT_CPOPG</span></span><a class="headerlink" href="#juscraper.courts.tjam.client.TJAMScraper.INPUT_CPOPG" title="Link para esta definição">¶</a></dt>
-<dd><p>apelido de <a class="reference internal" href="tjac.html#juscraper.courts._esaj.schemas.InputCPOPGEsaj" title="juscraper.courts._esaj.schemas.InputCPOPGEsaj"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCPOPGEsaj</span></code></a></p>
-</dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjam.client.TJAMScraper.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">verbose</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjam.client.TJAMScraper.__init__" title="Link para esta definição">¶</a></dt>
@@ -844,7 +838,7 @@ tabelas são as da pasta, na ordem de <code class="docutils literal notranslate"
 </dl>
 <p class="rubric">Exemplo</p>
 <div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">tjac</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjac"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">tjac</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjac"</span><span class="p">)</span>  <span class="c1"># ou outro tribunal eSAJ, como o TJSP</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">tabelas</span> <span class="o">=</span> <span class="n">tjac</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"0000000-00.0000.8.01.0001"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">partes</span> <span class="o">=</span> <span class="n">tabelas</span><span class="p">[</span><span class="s2">"partes"</span><span class="p">]</span>
 </pre></div>
@@ -1213,7 +1207,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd2e6b6d8a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f0a0345d9e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1227,7 +1221,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd2e6b6d8a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f0a0345d9e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1259,7 +1253,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd2e6b6d8a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f0a0345d9e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1273,7 +1267,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd2e6b6d8a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f0a0345d9e0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1412,7 +1406,6 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#">TJAM: <code class="docutils literal notranslate"><span class="pre">TJAMScraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper"><code class="docutils literal notranslate"><span class="pre">TJAMScraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.INPUT_CJSG</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.INPUT_CPOPG"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.INPUT_CPOPG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.baixar_acordao_por_processo"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.baixar_acordao_por_processo()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.baixar_acordaos_por_processo"><code class="docutils literal notranslate"><span class="pre">TJAMScraper.baixar_acordaos_por_processo()</span></code></a></li>
