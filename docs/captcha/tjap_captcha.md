@@ -93,11 +93,33 @@ Testado a partir de um IP residencial no Brasil.
 | Chromium controlado pelo Playwright, com janela, 40 s | a página intermediária passa; o widget mostra a caixa "Confirme que é humano" e o token fica vazio |
 | Clique em "Pesquisar" nesse navegador, sem o token | "A verificação de segurança falhou" |
 
+## Revalidação (2026-12-22): Chrome comum
+
+Testado a partir de um IP residencial no Brasil, num Google Chrome aberto como
+processo comum (com janela, perfil temporário e
+`--disable-blink-features=AutomationControlled`, como o `abrir_navegador` do
+`auth_govbr()`). Numa rodada, o Playwright se ligou ao Chrome pelo protocolo de
+depuração (CDP) logo na abertura; na outra, só 75 s depois, quando a pessoa já
+tinha clicado.
+
+| Tentativa | Resultado |
+| --- | --- |
+| Abrir o formulário e esperar 30 s | aparece a caixa "Confirme que é humano"; sem token |
+| Uma pessoa clica, com o Playwright ligado desde a abertura | a Cloudflare recusa ("Falha na verificação") |
+| Uma pessoa clica, com o Playwright ligado só depois | "Sucesso!"; token no campo `cf-turnstile-response` |
+| POST por `requests` com esse token no campo `captcha` | `"status": "OK"`, com `dados` |
+| O mesmo token de novo | "A verificação de segurança falhou" |
+
+O clique de uma pessoa recebe o token quando nenhum programa está ligado ao
+Chrome durante a verificação, mas cada busca pede um token novo e, portanto,
+um clique novo. A recusa se repetiu num teste de controle, depois de uma rodada
+bem-sucedida.
+
 ## Situação
 
 - **Raspador disponível:** 2026-04 até cerca de 2026-06 (a issue #279, aberta em
   2026-06-07, relata a recusa)
-- **Última verificação:** 2026-12-10
+- **Última verificação:** 2026-12-22
 - **Tipo:** Cloudflare Turnstile (interativo, pede o clique de uma pessoa),
   com o desafio gerenciado da Cloudflare na frente do domínio
 - **Backend confere o token:** sim

@@ -85,9 +85,9 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 > ⚠️ **TJAP (sem raspador):** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e sem ele o portal responde "A verificação de segurança falhou". O raspador foi retirado, e `jus.scraper("tjap")` levanta um erro com a explicação. Ver [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
-> ⚠️ **TJGO (sem raspador):** desde 12/11/2026 a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa e, sem ele, volta vazia, sem mensagem de erro. O raspador foi retirado, e `jus.scraper("tjgo")` levanta um erro com a explicação. Ver [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
+> ⚠️ **TJGO (sem raspador):** desde 12/11/2026 a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) a cada termo buscado e, sem ele, volta vazia, sem mensagem de erro. Num navegador controlado por programa, o CAPTCHA pede o clique de uma pessoa; num Chrome comum, passa sem clique, mas o raspador ainda não usa esse caminho. O raspador foi retirado, e `jus.scraper("tjgo")` levanta um erro com a explicação. Ver [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
-> ⚠️ **TSE (sem busca de jurisprudência):** a busca exige um CAPTCHA que o raspador não resolve. O raspador baixa o inteiro teor de decisões do TSE e dos TREs pelo código de cada uma, e os catálogos do formulário de busca. Ver [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
+> ⚠️ **TSE (sem busca de jurisprudência):** a busca exige um CAPTCHA invisível (hCaptcha) que o raspador, sem navegador, não obtém. Num Chrome comum, o CAPTCHA passa sem desafio, mas o raspador ainda não usa esse caminho. O raspador baixa o inteiro teor de decisões do TSE e dos TREs pelo código de cada uma, e os catálogos do formulário de busca. Ver [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
 
 > ⚠️ **TJSE (sem raspador):** a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) que pede o clique de uma pessoa, e não há outra rota pública de busca. `jus.scraper("tjse")` levanta um erro com a explicação. Ver [issue #376](https://github.com/jtrecenti/juscraper/issues/376).
 

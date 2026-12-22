@@ -94,10 +94,31 @@ formulário agora usa `turnstile-hidden`, preenchido pela função de retorno do
 conferência não mudou. Não foi encontrado nenhum outro caminho público de busca no
 site do TJSE.
 
+## Revalidação (2026-12-22): Chrome comum
+
+Testado a partir de um IP residencial no Brasil, num Google Chrome aberto como
+processo comum (com janela, perfil temporário e
+`--disable-blink-features=AutomationControlled`, como o `abrir_navegador` do
+`auth_govbr()`). Numa rodada, o Playwright se ligou ao Chrome pelo protocolo de
+depuração (CDP) logo na abertura; na outra, só 75 s depois, quando a pessoa já
+tinha clicado.
+
+| Tentativa | Resultado |
+| --- | --- |
+| Abrir o formulário e esperar 30 s | aparece a caixa "Confirme que é humano"; sem token |
+| Uma pessoa clica, com o Playwright ligado desde a abertura | a Cloudflare recusa ("Falha na verificação") |
+| Uma pessoa clica, com o Playwright ligado só depois | "Sucesso!"; token no campo `cf-turnstile-response` |
+| POST por `requests`, numa sessão nova, com esse token em `turnstile-hidden` | página de resultados (`resultadoLayoutJurisprudencia.tjse`) |
+| O mesmo token de novo, em outra sessão | "Captcha inválido" |
+
+O clique de uma pessoa recebe o token quando nenhum programa está ligado ao
+Chrome durante a verificação, mas cada busca pede um token novo e, portanto,
+um clique novo.
+
 ## Situação
 
 - **Primeira verificação:** 2026-04-11
-- **Última verificação:** 2026-12-10
+- **Última verificação:** 2026-12-22
 - **Tipo:** Cloudflare Turnstile (interativo, pede o clique de uma pessoa)
 - **Backend confere o token:** sim
 - **Decisão:** não suportado. `jus.scraper("tjse")` levanta `ValueError`
