@@ -83,6 +83,15 @@ def test_funcao_ja_commitada_acima_do_teto_falha(repositorio):
     assert "simples" not in resultado.stderr
 
 
+def test_terminal_estreito_nao_troca_arquivo_e_funcao(repositorio):
+    # Com COLUMNS estreito, o Complexipy quebraria o caminho e o FAILED em linhas próprias.
+    gravar(repositorio, aninhada("antiga", 6))
+    commitar(repositorio)
+    resultado = executar_gate(repositorio, ambiente={**os.environ, "COLUMNS": "12"})
+    assert resultado.returncode == 1
+    assert re.search(r"src/modulo\.py::antiga 21$", resultado.stderr, re.MULTILINE)
+
+
 def test_funcao_nova_acima_do_teto_falha(repositorio):
     gravar(repositorio, aninhada("simples", 2), aninhada("nova", 6))
     resultado = executar_gate(repositorio)

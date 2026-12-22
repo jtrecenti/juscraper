@@ -32,11 +32,13 @@ def executar_ferramenta(raiz: Path, comando: list[str]) -> subprocess.CompletedP
 
     No Windows, a saída para um pipe usa a página de código (cp1252), que não
     tem os emojis (❌) nem a moldura do Complexipy, e a ferramenta cai com
-    ``UnicodeEncodeError``.
+    ``UnicodeEncodeError``. A largura fixa impede o Complexipy de quebrar o
+    caminho e o ``FAILED`` em linhas próprias quando o terminal exporta
+    ``COLUMNS`` estreito, o que trocaria o arquivo e a função na mensagem.
     """
     return subprocess.run(
         comando, cwd=raiz, check=False, capture_output=True, encoding="utf-8",
-        env={**os.environ, "PYTHONIOENCODING": "utf-8"},
+        env={**os.environ, "PYTHONIOENCODING": "utf-8", "COLUMNS": "1000"},
     )
 
 
