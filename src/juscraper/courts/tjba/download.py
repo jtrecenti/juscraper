@@ -167,8 +167,6 @@ def _to_iso(date_str: str | None) -> str | None:
     """O instante ISO 8601 da data ``AAAA-MM-DD`` (o ``BACKEND_DATE_FORMAT`` do schema), com o fuso."""
     if not date_str:
         return None
-    if "T" in date_str:
-        return date_str
     # ``T03:00:00.000Z`` é a meia-noite de Brasília, como o portal envia, e
     # o fim nesse instante não perde o dia final: a API guarda só a data.
     # Medido em 29/11/2026: ``dataPublicacao`` vem sempre em ``T03:00:00Z``, e
