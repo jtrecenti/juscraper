@@ -1,4 +1,21 @@
-"""Baixa a pesquisa de jurisprudência do TJES no Solr da consulta pública."""
+"""Baixa a pesquisa de jurisprudência do TJES no Solr da consulta pública.
+
+A busca é um ``GET`` em :data:`BASE_URL`/``search``, com ``core`` (a base), ``q``, ``page``
+(1-based), ``per_page`` e, quando há, ``dataIni``/``dataFim`` (``AAAA-MM-DD``) e ``sort``. A
+resposta é JSON: ``total``, ``total_pages``, a lista ``docs`` e as contagens por nome de cada
+campo (``facets``, de até 100 nomes por campo). Por trás está um Solr; na frente, um WAF. A lista
+de nomes que o formulário oferece vem de ``/facets?core=<core>``. O Solr às vezes devolve o corpo
+vazio com HTTP 200, que é pedido de novo.
+
+Cada core é uma base, com os mesmos dados sob campos próprios (``schemas.CAMPOS_POR_CORE``;
+as colunas de saída, em ``parse._CAMPOS_POR_CORE``): ``pje2g`` (``cjsg``, acórdãos),
+``pje2g_mono`` (``cjsg``, monocráticas), ``pje1g`` (``cjpg``), ``legado`` (``cjsg``, base antiga
+do Tribunal) e ``turma_recursal_legado`` (``cjsg``). Os dois legados guardam o relator
+(``nome_desembargador`` e ``nome_juiz``) e, na Turma Recursal, a classe (``classe_processo``) em
+outro campo; no campo dos cores novos, o valor vira busca no texto, sem erro. O ``legado`` não
+tem classe, assunto nem jurisdição, e a Turma Recursal, assunto e jurisdição. A ordenação de
+outro core dá HTTP 500 ou não ordena.
+"""
 from functools import partial
 from typing import Any
 
@@ -35,7 +52,12 @@ def _clausula_do_filtro(campo: str, valor: str) -> str:
     formas pegam o nome com e sem espaço nas pontas (o schema já o apara). O ``^=0`` tira o filtro da
     nota de relevância: sem ele, a grafia mais rara do nome subia para o topo
     (20/12/2026, "INCIDENTE DE SUSPEIÇÃO CÍVEL", com 12 de 28 decisões guardadas
-    com um espaço no começo, que vinham todas antes das outras).
+    com um espaço no começo, que vinham todas antes das outras). O
+    ``filter(...)`` na ``q`` também tiraria o filtro da nota, mas leva 403 do WAF
+    (20/12/2026). Cobre um espaço em cada ponta: o nome guardado com dois, ou com
+    tabulação ou espaço sem quebra nas pontas, não foi medido. A medição dos nomes
+    com espaço (6 dos 12 órgãos do ``legado``; classes e assuntos dos cores PJe)
+    vem das facetas, cortadas em 100 nomes: pode haver mais.
     """
     nome = valor.replace("\\", "\\\\").replace('"', '\\"')
     formas = " OR ".join(f'"{forma}"' for forma in (nome, f"{nome} ", f" {nome}", f" {nome} "))

@@ -33,7 +33,9 @@ _Forma = TypeVar("_Forma")
 _INVISIVEIS = ("\xad", "\u200b", "\u200c", "\u200d")
 
 # Caractere de controle C1 -> o caractere do windows-1252 com o mesmo byte
-# (ver :func:`traduzir_c1_cp1252`).
+# (ver :func:`traduzir_c1_cp1252`). Os bytes 0x81, 0x8D, 0x8F, 0x90 e 0x9D não têm
+# caractere no windows-1252 e ficam como vieram (cinco ocorrências, de ``\x9d`` e
+# ``\x81``, nas movimentações do STM na coleta de 05/12/2026).
 _C1_PARA_CP1252 = {
     chr(byte): bytes([byte]).decode("cp1252")
     for byte in range(0x80, 0xA0)

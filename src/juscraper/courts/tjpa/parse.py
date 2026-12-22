@@ -50,7 +50,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
 
     ``data_julgamento`` e ``data_publicacao`` saem vazias (``NaT``) quando vêm
     :data:`DATA_AUSENTE` ou ``null``; ``data_documento``, que nunca veio em
-    1970 nas sondagens (``docs/_dev/tjpa.md``), passa como vem.
+    1970 nas sondagens (1.000 decisões de 01/01/1970, em 18/12/2026), passa como vem.
 
     Args:
         resultados_brutos: As respostas JSON do BFF, uma por página.

@@ -1,7 +1,7 @@
 """Mesma política de falhas e novas tentativas no download ``cpopg`` e ``cposg`` do TJSP.
 
-Guarda da definição de pronto em ``docs/_dev/esaj.md`` > **Download cpopg e cposg do eSAJ**: cada caso
-roda nos dois graus, e uma diferença entre eles reprova aqui.
+Guarda da política única do download de processo do eSAJ: cada caso roda nos dois graus, e uma
+diferença entre eles reprova aqui.
 """
 import json
 from collections.abc import Callable

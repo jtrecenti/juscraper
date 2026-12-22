@@ -151,8 +151,7 @@ jobs:
         run: uv run pytest tests/test_docs_papeis_sphinx.py tests/test_docs_referencia.py -rA
 
   # A mesma suíte offline no Windows, com a libxml2 2.11 das wheels de Windows
-  # do lxml, que o passo abaixo imprime (docs/_dev/leitura-de-html.md >
-  # Versão da libxml2). O shell bash é o Git Bash do runner.
+  # do lxml, que o passo abaixo imprime. O shell bash é o Git Bash do runner.
   pytest-windows:
     name: pytest (windows-latest, py3.13)
     runs-on: windows-latest

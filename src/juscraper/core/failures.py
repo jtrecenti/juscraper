@@ -91,9 +91,8 @@ Basta esperar e pedir de novo só as linhas que falharam.
 MOTIVO_ERRO_DE_GRAVACAO = "erro_de_gravacao"
 """O arquivo foi baixado, mas gravá-lo falhou (:class:`~juscraper.core.download.ErroDeGravacaoError`).
 
-Encerra o lote (:data:`MOTIVOS_QUE_ENCERRAM`), salvo no download ``cpopg`` e
-``cposg`` do TJSP (``docs/_dev/esaj.md`` > **Limites conhecidos do download
-cpopg e cposg**).
+Encerra o lote (:data:`MOTIVOS_QUE_ENCERRAM`): os CNJs seguintes saem com o
+mesmo motivo, sem pedido.
 """
 
 MOTIVO_RESPOSTA_PARCIAL = "resposta_parcial"
