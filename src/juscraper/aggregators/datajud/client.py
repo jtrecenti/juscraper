@@ -384,8 +384,10 @@ class DatajudScraper(HTTPScraper):
                 ``count`` (``Int64``) e ``relation`` (``"eq"`` exato ou ``"gte"``
                 truncado). Na consulta que falha, ``count`` sai ``<NA>`` e ``error``
                 traz o motivo (``"http_500"``, ``"timeout"``, ``"json_invalido"``,
+                ``"retry_esgotado_429"``, ``"conexao"``, ``"resposta_inesperada"``,
                 ``"resposta_parcial"``...); o motivo que encerra, como o bloqueio,
-                deixa os tribunais seguintes sem pedido.
+                deixa os tribunais seguintes sem pedido. Interrupção manual e
+                ``ImportError`` propagam como vieram.
 
         Raises:
             TypeError: Filtro desconhecido.
@@ -505,8 +507,11 @@ class DatajudScraper(HTTPScraper):
                 filtro) ou busca sem ``tribunal`` e sem ``numero_processo``.
             ColetaParcialError: Falha depois de começar a coleta: HTTP, timeout,
                 JSON inválido, resposta parcial do Elasticsearch ou cursor que não
-                avançou. ``resultado`` traz o que veio; ``causa_original(erro)``
-                chega à falha.
+                avançou. ``resultado`` traz o que veio (inclusive os ``hits`` válidos
+                de uma resposta parcial), ``falhas`` as falhas e
+                ``causa_original(erro)`` chega à causa, como ``RetryExhaustedError``
+                (``.status_code``) ou ``InvalidJSONResponseError`` (``.url``,
+                ``.status_code``, ``.snippet``).
             requests.HTTPError: No 401 (chave recusada), que interrompe a coleta
                 sem consultar os aliases seguintes; as notas trazem as falhas
                 anteriores e onde está a chave vigente, a passar em ``api_key=``.

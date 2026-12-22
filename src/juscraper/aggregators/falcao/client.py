@@ -200,7 +200,10 @@ class FalcaoScraper(HTTPScraper):
                 ``classe_sigla`` e, quando a coleção os expõe, ``ementa``
                 (texto sem HTML), ``data_julgamento`` e ``data_juntada``. Os
                 demais campos brutos são preservados, exceto os
-                ``highlight*`` (ver :class:`OutputListarDecisoesFalcao`).
+                ``highlight*`` (ver :class:`OutputListarDecisoesFalcao`). Em
+                ``precedentes``, ``processo`` é ``{tribunal}-{tipo}-{numero}``
+                (com o órgão, num OJ do TST), ou ``{tribunal}-id{id}`` na falta
+                deles, ou o ``idTema`` no BANJUR.
 
         Raises:
             TypeError: Argumento desconhecido (``diretorio`` só
@@ -296,6 +299,8 @@ class FalcaoScraper(HTTPScraper):
 
         Raises:
             ValueError: Quando ``diretorio`` e ``retomada`` vêm juntos.
+
+        Os avisos (``UserWarning``) e os demais erros são os de :meth:`listar_decisoes`.
         """
         inp = self._validar_input(pesquisa, paginas, kwargs, "FalcaoScraper.listar_decisoes_download()")
         if inp.retomada is None:
