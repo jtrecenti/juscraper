@@ -242,13 +242,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjce", "cjsg"): _ESAJ_CJSG,
     ("tjms", "cjsg"): _ESAJ_CJSG,
     ("tjsp", "cjsg"): _ESAJ_CJSG,
-    ("tjsp", "cjpg"): Leitura(
-        _caminho,
-        ignorar={
-            "results_normal_expected.json": "colunas esperadas escritas à mão, não é resposta do portal",
-            "sem_campo.html": _RECUSA_SEM_CRITERIO,
-        },
-    ),
+    ("tjsp", "cjpg"): Leitura(_caminho, ignorar={"sem_campo.html": _RECUSA_SEM_CRITERIO}),
     ("tjms", "cjpg"): Leitura(
         _caminho,
         ignorar={

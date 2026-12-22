@@ -67,7 +67,9 @@ def test_noqa_obsoleto_ou_sem_codigo_falha(repositorio, linha, codigo):
     gravar_modulo_novo(repositorio, linha)
     resultado = executar_ruff(repositorio, "src")
     assert resultado.returncode == 1
-    assert any(linha.startswith("src/novo.py:3:") and f"[{codigo}]" in linha for linha in resultado.stdout.splitlines())
+    # O Ruff imprime o caminho com a barra do sistema (``src\novo.py`` no Windows).
+    linhas = resultado.stdout.replace("\\", "/").splitlines()
+    assert any(linha.startswith("src/novo.py:3:") and f"[{codigo}]" in linha for linha in linhas)
 
 
 @pytest.mark.parametrize("linha", [

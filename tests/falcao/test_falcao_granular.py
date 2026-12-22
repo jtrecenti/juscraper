@@ -68,6 +68,25 @@ def test_parse_documentos_renomeia_processo_e_datas():
              "orgaoJulgador": "Subseção I Especializada em Dissídios Individuais"},
             "TST-OJ-SBDI1-130",
         ),
+        # OJ transitoria: cada orgao tambem numera as suas (#350).
+        (
+            {"tribunal": "TST", "tipo": "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA", "numero": "50", "id": 5,
+             "orgaoJulgador": "Subseção I Especializada em Dissídios Individuais"},
+            "TST-OJT-SBDI1-50",
+        ),
+        (
+            {"tribunal": "TST", "tipo": "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA", "numero": "50", "id": 6,
+             "orgaoJulgador": "Seção Especializada em Dissídios Coletivos"},
+            "TST-OJT-SDC-50",
+        ),
+        (
+            {"tribunal": "TST", "tipo": "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA", "numero": "50", "id": 7,
+             "orgaoJulgador": None},
+            "TST-OJT-50-id7",
+        ),
+        # OJ de orgao fora do mapa e sem id: nada a desambigua, entao sem chave.
+        ({"tribunal": "TST", "tipo": "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA", "numero": "50"}, None),
+        ({"tribunal": "TRT2", "tipo": "ORIENTACAO_JURISPRUDENCIAL", "numero": "5", "id": ""}, None),
         # OJ de orgao fora do mapa: o id garante a unicidade.
         (
             {"tribunal": "TRT2", "tipo": "ORIENTACAO_JURISPRUDENCIAL", "numero": "5", "id": 77,
