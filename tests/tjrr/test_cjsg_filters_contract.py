@@ -3,8 +3,9 @@
 TJRR's ``cjsg`` exposes ``orgao_julgador`` (list of body codes), the date
 ranges ``data_julgamento_*`` and ``data_publicacao_*``, ``numero_processo``,
 ``classe`` and ``relator`` (regimental names of the three relator lists,
-resolved via lookup no form GET inicial — refs #158). Nomes desconhecidos
-levantam ``ValueError`` listando os disponiveis.
+resolved via lookup no form GET inicial — refs #158), pela regra de
+:class:`~juscraper.utils.opcoes.Opcoes`. Nomes desconhecidos levantam
+``ValueError`` com os mais parecidos.
 """
 from __future__ import annotations
 
@@ -14,11 +15,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import responses
+from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.courts.tjrr.download import _resolver_nomes
 from tests._helpers import corpo_form_enviado, load_sample, urlencoded_body_subset_matcher
 from tests.tjrr._helpers import INDEX_URL, add_get_initial
 
@@ -204,6 +205,44 @@ def test_intervalo_de_datas_vai_com_o_procedimento_da_data(mocker, datas, proced
     jus.scraper("tjrr").cjsg("", paginas=1, **datas)
 
 
+@pytest.mark.parametrize(("campo", "procedimento"), [("julgamento", "JULGAMENTO"), ("publicacao", "PUBLICACAO")])
+@responses.activate(registry=OrderedRegistry)
+def test_so_o_fim_completa_o_inicio_com_a_data_minima_do_portal(mocker, campo, procedimento):
+    """Antes, o início ia em 01/01/1990, e o portal devolvia o formulário no lugar da busca."""
+    mocker.patch("time.sleep")
+    add_get_initial()
+    _add_post_initial({
+        "menuinicial:datainicial_input": "01/01/2006",
+        "menuinicial:datafinal_input": "31/01/2006",
+        "menuinicial:tipoProcedimento": procedimento,
+    })
+
+    with pytest.warns(UserWarning, match="assumindo '01/01/2006'"):
+        jus.scraper("tjrr").cjsg("", paginas=1, **{f"data_{campo}_fim": "31/01/2006"})
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_data_anterior_a_minima_do_portal_levanta_antes_da_rede(mocker):
+    mocker.patch("time.sleep")
+
+    with pytest.raises(ValidationError, match="anterior a 01/01/2006"):
+        jus.scraper("tjrr").cjsg("", paginas=1, data_julgamento_inicio="30/12/1899", data_julgamento_fim="31/01/2006")
+
+    assert len(responses.calls) == 0
+
+
+@pytest.mark.parametrize("campo", ["julgamento", "publicacao"])
+@responses.activate(registry=OrderedRegistry)
+def test_so_o_fim_anterior_a_data_minima_levanta_por_ela(mocker, campo):
+    """O fim sozinho antes de 2006 não ganha o início de 01/01/2006, que o deixaria invertido."""
+    mocker.patch("time.sleep")
+
+    with pytest.raises(ValidationError, match=rf"data_{campo}_fim \(31/12/2005\) é anterior a 01/01/2006"):
+        jus.scraper("tjrr").cjsg("", paginas=1, **{f"data_{campo}_fim": "2005-12-31"})
+
+    assert len(responses.calls) == 0
+
+
 @responses.activate(registry=OrderedRegistry)
 def test_sem_datas_o_procedimento_fica_o_do_formulario(mocker):
     mocker.patch("time.sleep")
@@ -224,7 +263,7 @@ def test_classe_desconhecida_levanta_antes_da_busca(mocker):
     mocker.patch("time.sleep")
     add_get_initial()
 
-    with pytest.raises(ValueError, match="Classe desconhecido"):
+    with pytest.raises(ValueError, match="TJRR cjsg: classe 'Apelação Cívil' não está no formulário"):
         jus.scraper("tjrr").cjsg("dano moral", paginas=1, classe="Apelação Cívil")
 
     assert len(responses.calls) == 1
@@ -296,26 +335,29 @@ def test_cjsg_relator_multi_lands_in_body(mocker):
 def test_cjsg_relator_unknown_name_raises_value_error(mocker):
     """``relator`` com nome fora do form GET inicial dispara ``ValueError`` (refs #158).
 
-    A mensagem cita o nome desconhecido e lista os nomes disponiveis —
+    A mensagem cita o nome desconhecido e os mais parecidos do formulário —
     o usuario corrige sem precisar inspecionar o HTML manualmente.
     """
     mocker.patch("time.sleep")
     add_get_initial()
 
-    with pytest.raises(ValueError, match="NOME INEXISTENTE"):
+    with pytest.raises(ValueError, match="relator 'ALMIRO PADILA' não está no formulário") as erro:
         jus.scraper("tjrr").cjsg(
-            "dano moral", paginas=1, relator=["NOME INEXISTENTE"],
+            "dano moral", paginas=1, relator=["ALMIRO PADILA"],
         )
+    assert "'ALMIRO PADILHA'" in str(erro.value)
+    assert len(responses.calls) == 1
 
 
-def test_relator_com_chave_repetida_no_form_levanta_ou_casa_o_nome_exato():
-    """Dois nomes do form com a mesma chave não resolvem em silêncio para o último.
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_relator_aceita_um_nome_solto(mocker):
+    """``relator="ALMIRO PADILHA"`` filtra como ``["ALMIRO PADILHA"]``; antes, o schema recusava o texto."""
+    mocker.patch("time.sleep")
+    add_get_initial()
+    _add_ajax_relator([_RELATOR_ALMIRO_VALUE])
+    _add_busca_com_relator([_RELATOR_ALMIRO_VALUE])
 
-    O nome digitado exatamente como no form escolhe o seu; as outras grafias
-    levantam ``ValueError`` com os dois candidatos.
-    """
-    relator_map = {"JOSÉ SILVA": "bean-1", "JOSE  SILVA": "bean-2"}
+    df = jus.scraper("tjrr").cjsg("dano moral", paginas=1, relator="ALMIRO PADILHA")
 
-    assert _resolver_nomes(["JOSE  SILVA"], relator_map, "Relator") == ["bean-2"]
-    with pytest.raises(ValueError, match="Relator 'jose silva' ambiguo"):
-        _resolver_nomes(["jose silva"], relator_map, "Relator")
+    assert isinstance(df, pd.DataFrame)
+    assert len(responses.calls) == 3

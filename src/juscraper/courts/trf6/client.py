@@ -1,11 +1,8 @@
-"""Scraper for the Tribunal Regional Federal da 6ª Região (TRF6).
+"""Raspador do Tribunal Regional Federal da 6ª Região (TRF6).
 
-Wraps the eproc public-consultation system at
-``eproc1g.trf6.jus.br/eproc/`` (Seção Judiciária de Minas Gerais). The
-form gates the search behind a text-based image captcha that the backend
-*does* validate; we solve it via :mod:`txtcaptcha` (HuggingFace pretrained
-CRNN). Each retry fetches a fresh captcha because the image is bound to
-the session's ``PHPSESSID``.
+Consulta pública do eproc em ``eproc1g.trf6.jus.br/eproc/``. A busca exige um
+captcha de imagem, resolvido pelo :mod:`txtcaptcha`; cada tentativa pede um
+captcha novo, preso à sessão.
 """
 from __future__ import annotations
 
@@ -50,13 +47,7 @@ def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
 
 
 def _detalhe_conferido(html: str) -> dict[str, Any]:
-    """:func:`parse_detail` do HTML conferido como :data:`~juscraper.courts.trf6.download.DETALHE`.
-
-    O formulário, o captcha recusado e o desafio do F5 no lugar do detalhe,
-    que o download não devolve, levantam
-    :class:`~juscraper.core.exceptions.PaginaInesperadaError` em vez de virar
-    processo sem dados.
-    """
+    """:func:`parse_detail` do HTML conferido; outra página no lugar do detalhe levanta ``PaginaInesperadaError``."""
     return parse_detail(exigir_pagina(html, DETALHE))
 
 
@@ -68,7 +59,7 @@ class _Consulta(NamedTuple):
 
 
 class TRF6Scraper(BaseScraper):
-    """TRF6 eproc consulta pública (1º grau)."""
+    """Raspador do TRF6: consulta pública do eproc (1º grau)."""
 
     BASE_URL = "https://eproc1g.trf6.jus.br/eproc/"
 
@@ -91,22 +82,16 @@ class TRF6Scraper(BaseScraper):
             max_captcha_attempts: Captchas tentados por CNJ antes de ele sair
                 com ``captcha_esgotado``.
             max_captcha_esgotado_seguidos: CNJs seguidos com
-                ``captcha_esgotado`` que encerram o lote: o resolvedor está
-                errando sempre, e os CNJs restantes saem com o mesmo motivo,
-                sem nova consulta. ``None`` não encerra.
-            timeout: Prazo, em segundos, de cada requisição ao portal (o
-                formulário com o captcha e a busca): um número ou o par
-                ``(conexão, leitura)``. Default ``30``. O raspador não tem
-                perfis HTTP, e por isso recusa ``politica=``.
+                ``captcha_esgotado`` que encerram o lote; os restantes saem com
+                o mesmo motivo, sem consulta. ``None`` não encerra.
+            timeout: Prazo, em segundos, de cada requisição: um número ou o par
+                ``(conexão, leitura)``.
             **kwargs: Recusados: o raspador não tem outra opção.
 
         Raises:
-            TypeError: ``max_captcha_attempts`` ou ``max_captcha_esgotado_seguidos``
-                não é ``int`` (nem ``None``, no segundo), ou veio ``politica=``
-                ou outro argumento desconhecido.
-            ValueError: Um dos dois é menor que 1, ou ``timeout`` não é um
-                número positivo e finito nem um par deles; ``None`` não vale,
-                porque deixaria a consulta sem prazo.
+            TypeError: Contador que não é ``int``, ``politica=`` ou argumento desconhecido.
+            ValueError: Contador menor que 1 ou ``timeout`` que não é número
+                positivo e finito nem par deles.
         """
         exigir_inteiro_positivo("max_captcha_attempts", max_captcha_attempts)
         exigir_inteiro_positivo("max_captcha_esgotado_seguidos", max_captcha_esgotado_seguidos, aceita_none=True)
@@ -134,11 +119,7 @@ class TRF6Scraper(BaseScraper):
     # --- internal helpers -----------------------------------------------
 
     def _validar(self, id_cnj: str | Iterable[str], metodo: str, /, **kwargs: Any) -> tuple[InputCpopgTRF6, list[str]]:
-        """Valida via pydantic e devolve a entrada e os CNJs, os válidos sem a máscara; ``metodo`` é o método público.
-
-        O item inválido da coleção segue como veio e sai ``entrada_invalida``
-        em :meth:`_baixar`, sem pedido.
-        """
+        """A entrada validada e os CNJs, os válidos sem máscara e os inválidos como vieram."""
         try:
             inp = InputCpopgTRF6.model_validate({"id_cnj": id_cnj, **kwargs})
         except ValidationError as exc:
@@ -147,7 +128,7 @@ class TRF6Scraper(BaseScraper):
         return inp, [cnj_da_entrada(c) for c in inp.id_cnj]
 
     def _fetch_one(self, id_cnj_clean: str) -> str | None:
-        """Fetch the detail HTML for a single CNJ. ``None`` when not found."""
+        """HTML do detalhe de um CNJ; ``None`` se a consulta não o traz."""
         formatted = format_cnj(id_cnj_clean)
         return fetch_detail(
             self.session,
@@ -157,17 +138,11 @@ class TRF6Scraper(BaseScraper):
         )
 
     def _baixar(self, cnjs: list[str], retomada: Retomada | None = None) -> list[_Consulta]:
-        """Detalhe HTML e motivo de falha de cada CNJ, na ordem da entrada.
-
-        Regras de falha e de bloqueio anti-bot em :meth:`cpopg`. ``TxtcaptchaAusenteError``
-        (``txtcaptcha`` ausente), um ``ExtraAusenteError``, propaga. Com
-        ``retomada``, cada CNJ vai para a pasta como a linha que
-        :func:`_tabela` dá a ele (unidade ``item``).
-        """
+        """Detalhe HTML e motivo de falha de cada CNJ, na ordem da entrada; com ``retomada``, na pasta."""
         return consultar_em_lote(
             tqdm(cnjs, desc="TRF6 cpopg"),
             self._consultar,
-            lambda motivo: _Consulta(None, motivo),
+            lambda _cnj, motivo: _Consulta(None, motivo),
             sleep_time=self.sleep_time,
             encerrar=self._captcha_errando_sempre,
             retomada=retomada,
@@ -217,23 +192,14 @@ class TRF6Scraper(BaseScraper):
     ) -> list[str | None] | str:
         """Baixa o HTML do detalhe de cada ``id_cnj``.
 
-        Falhas individuais não interrompem o lote; um bloqueio anti-bot, ou o
-        captcha esgotado em ``max_captcha_esgotado_seguidos`` CNJs seguidos,
-        encerra o lote, e os CNJs restantes saem ``None``. As falhas entram
-        num único ``UserWarning`` ao fim; :meth:`cpopg` traz o motivo de cada
-        uma em ``motivo_falha``.
-
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
-            **kwargs: Só ``retomada``, como em :meth:`cpopg`; nome
-                desconhecido levanta ``TypeError``.
+            **kwargs: Como em :meth:`cpopg`.
 
         Returns:
-            Lista na ordem da entrada, com o HTML do detalhe de cada CNJ.
-                ``None`` indica processo que a consulta pública não devolveu:
-                sigilo, CNJ inexistente ou falha da consulta (requisição,
-                captcha esgotado). Com ``retomada``, a pasta, com a linha de
-                :meth:`cpopg` de cada CNJ, que :meth:`cpopg_parse` lê.
+            Lista na ordem da entrada, com o HTML do detalhe de cada CNJ ou
+                ``None`` (processo ausente, sob sigilo ou consulta que falhou);
+                com ``retomada``, a pasta, que :meth:`cpopg_parse` lê.
         """
         inp, cnjs = self._validar(id_cnj, "cpopg_download", **kwargs)
         if inp.retomada is not None:
@@ -251,29 +217,20 @@ class TRF6Scraper(BaseScraper):
     ) -> pd.DataFrame:
         """Transforma a saída de :meth:`cpopg_download` num DataFrame, uma linha por CNJ.
 
-        A entrada ``None`` vira linha com ``id_cnj`` e ``None`` nas demais
-        colunas, para separar "consultado, mas ausente" de "nunca consultado".
-        Um HTML que o parser recusa, ou que não é o detalhe do processo (o
-        formulário, o captcha recusado, o desafio do F5), vira linha só com
-        ``id_cnj`` preenchido, com ``UserWarning``, e o lote continua. As
-        colunas do detalhe existem mesmo quando nenhum HTML foi lido. Sem a coluna ``motivo_falha``: um
-        ``None`` vindo de :meth:`cpopg_download` pode ser processo ausente ou
-        consulta que falhou, e só :meth:`cpopg` sabe qual.
+        O HTML que não é o detalhe do processo (o formulário, o captcha
+        recusado, o desafio do F5) vira linha só com ``id_cnj``, com ``UserWarning``.
 
         Args:
-            htmls: Lista devolvida por :meth:`cpopg_download`, com o HTML ou
-                ``None`` de cada CNJ, ou a pasta de ``retomada``.
-            id_cnj_list: CNJs na mesma ordem de ``htmls``; obrigatório com a
-                lista, dispensado com a pasta.
+            htmls: Lista devolvida por :meth:`cpopg_download` ou a pasta de ``retomada``.
+            id_cnj_list: CNJs na mesma ordem de ``htmls``; dispensado com a pasta.
 
         Returns:
-            Uma linha por CNJ, com as colunas de :meth:`cpopg`, exceto
-                ``motivo_falha`` (que vem com a pasta).
+            As colunas de :meth:`cpopg`; ``motivo_falha`` só com a pasta, porque
+                um ``None`` da lista pode ser processo ausente ou consulta que falhou.
 
         Raises:
             TypeError: Lista sem ``id_cnj_list``.
-            ValueError: Quando ``htmls`` e ``id_cnj_list`` têm tamanhos
-                diferentes.
+            ValueError: ``htmls`` e ``id_cnj_list`` de tamanhos diferentes.
         """
         if isinstance(htmls, (str, os.PathLike)):
             return tabela_da_retomada(htmls, lambda _: _tabela([], []), tribunal="TRF6", metodo="cpopg")
@@ -297,54 +254,29 @@ class TRF6Scraper(BaseScraper):
         id_cnj: str | Iterable[str],
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Consulta processos no eproc do TRF6 (download e parse).
-
-        Devolve uma linha por processo, com as colunas ``id_cnj``, ``processo``, ``classe``,
-        ``data_autuacao``, ``situacao``, ``relator``, ``orgao_julgador``,
-        ``assuntos``, ``polo_ativo``, ``polo_passivo``, ``mpf``, ``perito``,
-        ``movimentacoes`` e ``motivo_falha``. As colunas do detalhe existem
-        mesmo quando nenhum CNJ do lote foi lido, com ``None`` nas linhas não
-        lidas.
-
-        ``motivo_falha`` é ``None`` quando a consulta respondeu, inclusive
-        para processo ausente ou sob sigilo (linha só com ``id_cnj``
-        preenchido). Quando a consulta de um CNJ falha, a linha sai só com
-        ``id_cnj`` e o motivo preenchidos, no vocabulário de
-        :data:`juscraper.core.failures.MOTIVOS_FALHA` (``http_<status>``,
-        ``timeout``, ``conexao``; ``captcha_esgotado`` para captcha recusado
-        nas ``max_captcha_attempts`` tentativas; ``resposta_inesperada`` para
-        formulário sem captcha, HTML que o parser recusa ou outro erro), e o
-        lote segue. Um desafio anti-bot vale para a sessão inteira: o lote
-        para no CNJ desafiado, sem novos pedidos, e ele e os seguintes saem
-        com ``bloqueio_anti_bot``. Do mesmo modo, depois de
-        ``max_captcha_esgotado_seguidos`` CNJs seguidos com
-        ``captcha_esgotado`` (default 3), o resolvedor está errando sempre: o
-        lote para, e os CNJs seguintes saem com ``captcha_esgotado`` sem nova
-        consulta. As falhas entram num único
-        ``UserWarning`` ao fim
-        (:class:`~juscraper.core.exceptions.BloqueioAntiBotWarning` quando
-        há bloqueio anti-bot).
+        """Consulta processos de 1º grau no eproc do TRF6.
 
         Args:
-            id_cnj: Número CNJ ou lista de números.
-            **kwargs: Só o argumento abaixo; nome desconhecido levanta
-                ``TypeError``.
-
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada CNJ vai para ela assim que consultado, e
-                  repetir a chamada com os mesmos CNJs e a mesma pasta
-                  consulta só os que faltam ou que falharam por motivo
-                  passageiro; a tabela devolvida é a da pasta. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
+            id_cnj: CNJ único ou lista, com ou sem máscara.
+            **kwargs: [Filtros](../filtros.qmd#InputCpopgTRF6) de :class:`InputCpopgTRF6`.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando ``id_cnj`` não é texto nem lista de textos.
-            TxtcaptchaAusenteError: Quando o pacote opcional ``txtcaptcha``,
-                que resolve o captcha, não está instalado.
+            ValidationError: ``id_cnj`` não é texto nem lista de textos.
+            TxtcaptchaAusenteError: O pacote opcional ``txtcaptcha``, que
+                resolve o captcha, não está instalado.
 
         Returns:
-            Uma linha por processo, com as colunas descritas acima.
+            Uma linha por processo, com ``id_cnj``, ``processo``, ``classe``,
+                ``data_autuacao``, ``situacao``, ``relator``,
+                ``orgao_julgador``, ``assuntos``, ``polo_ativo``,
+                ``polo_passivo``, ``mpf``, ``perito``, ``movimentacoes`` e
+                ``motivo_falha``. ``motivo_falha`` é ``None`` quando a
+                consulta respondeu, mesmo para processo ausente ou sob sigilo
+                (linha só com ``id_cnj``); ``captcha_esgotado`` quando o
+                captcha foi recusado em ``max_captcha_attempts`` tentativas.
+                As falhas saem num ``UserWarning`` ao fim. O bloqueio
+                anti-bot e ``max_captcha_esgotado_seguidos`` CNJs seguidos com
+                o captcha esgotado encerram o lote, sem novas consultas.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -376,10 +308,7 @@ def _avisar_tabela(df: pd.DataFrame, metodo: str) -> None:
 
 
 def _avisar_sem_polos(df: pd.DataFrame, metodo: str) -> None:
-    """Um ``UserWarning`` com os processos lidos cuja tabela de partes não deu polo ativo nem passivo.
-
-    O processo lido tem os polos em lista (vazia, sem a parte); o não lido, ``None``.
-    """
+    """Um ``UserWarning`` com os processos lidos sem polo ativo nem passivo (o não lido tem ``None``)."""
     if df.empty:
         return
     processos = [

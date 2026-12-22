@@ -1,4 +1,4 @@
-"""Scraper for the Brazilian Supreme Court (STF) jurisprudence search."""
+"""Raspador da busca de jurisprudência do Supremo Tribunal Federal (STF)."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -31,17 +31,12 @@ _RESPOSTA_DA_BUSCA = PaginaEsperada(
 )
 
 
-def _pesquisa_ou_tudo(pesquisa: str | None) -> str:
-    """Sem termo, a busca vai com ``"*"``."""
-    return "*" if pesquisa is None else pesquisa
-
-
 def _levantar_limite_da_api(resp: requests.Response, pagina: int | None = None) -> None:
-    """Converte o 403 de limite da API em ``BuscaRecusadaError`` (subclasse de ``ValueError``), sem retry.
+    """Converte o 403 de limite da API em ``BuscaRecusadaError``, sem nova tentativa.
 
-    ``HTTPScraper`` repete todo 403 porque, em outros tribunais, ele e bloqueio
-    transitorio de WAF. Aqui o 403 com ``detail`` e regra fixa da API (250 por
-    pagina, 10.000 por busca), e repetir nao muda a resposta.
+    ``HTTPScraper`` repete todo 403, que em outros tribunais é bloqueio
+    passageiro de WAF. Aqui o 403 com ``detail`` é regra fixa da API (250 por
+    página, 10.000 por busca), e repetir não muda a resposta.
     """
     if resp.status_code != 403:
         return
@@ -67,15 +62,15 @@ class STFScraper(HTTPScraper):
         sleep_time: float = 1.0,
         **kwargs: Any,
     ) -> None:
-        """Cria o scraper.
+        """Cria o raspador.
 
         Args:
-            waf_token: Cookie ``aws-waf-token`` ja obtido. Sem ele, as
-                buscas vao sem cookie; se o WAF desafiar, o scraper obtem um com o
-                Playwright (extra ``juscraper[navegador]``) e o renova a cada novo desafio.
-            verbose: Nivel de log.
+            waf_token: Cookie ``aws-waf-token`` já obtido. Sem ele, as buscas vão
+                sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
+                (extra ``juscraper[navegador]``) e o renova a cada novo desafio.
+            verbose: Nível de log.
             sleep_time: Intervalo mínimo, em segundos, entre o fim de uma busca
-                e o começo da seguinte. Default ``1.0``.
+                e o começo da seguinte.
             **kwargs: Repassados a :class:`~juscraper.core.http.HTTPScraper`
                 (``download_path`` e ``politica``); nome desconhecido levanta
                 ``TypeError``.
@@ -124,157 +119,94 @@ class STFScraper(HTTPScraper):
     ) -> pd.DataFrame:
         """Lista acórdãos ou decisões monocráticas da busca de jurisprudência do STF.
 
-        Com ``paginas=None``, divide buscas acima do teto em janelas de datas
-        disjuntas e devolve todas as linhas ou levanta erro. Compara contagens e
-        IDs, sem garantir snapshot: alterações que conservam o total podem passar.
-        A ``retomada`` não pede de novo a janela concluída, que fica como
-        observação datada; a incompleta é contada de novo e continua de onde
-        parou, ou, se a contagem dela mudou desde a sessão anterior, recomeça na
-        página 1 com ``UserWarning``, sem unir tentativas.
-
         Args:
             pesquisa: Termos na sintaxe do portal: ``$`` como curinga
                 (``terceiriz$``), ``ou`` como disjunção, ``AND``/``NOT`` e aspas do
                 Elasticsearch. ``None`` busca tudo o que os filtros selecionam.
-            paginas: Páginas 1-based; ``None`` baixa
-                todas. Default ``None``. A página repetida sai uma vez só, e a
-                além do total vai para o log, sem requisição.
-            **kwargs: Filtros aceitos pelo schema :class:`InputListarDecisoesSTF`.
-                Listados abaixo (todos opcionais; ``None`` = sem filtro):
+            paginas: Páginas 1-based; ``None`` baixa todas. A página repetida
+                sai uma vez só, e a além do total vai para o log, sem requisição.
+            **kwargs: [Filtros](../filtros.qmd#InputListarDecisoesSTF) de :class:`InputListarDecisoesSTF`.
 
-                * ``base`` (Literal["decisoes", "acordaos"]): ``"decisoes"`` (monocráticas, default) ou
-                  ``"acordaos"``. Backend: ``post_filter`` em ``base``.
-                * ``classe`` (str | list[str] | None): Sigla da classe processual (ex.:
-                  ``"Rcl"``). Backend:
-                  ``processo_classe_processual_unificada_classe_sigla.keyword``.
-                * ``buscar_em`` (Literal["ementa", "inteiro_teor"]): Onde procurar ``pesquisa``. ``"ementa"``
-                  (default) busca nos campos que o portal usa por padrão: a
-                  ementa e também o texto da decisão, a indexação, as partes e
-                  outros dados do documento, sem o inteiro teor.
-                  ``"inteiro_teor"`` soma a esses campos o inteiro teor, como a
-                  opção "pesquisar no inteiro teor" do portal. Outro valor
-                  levanta ``ValidationError``.
-                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
-                  (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``, ``AAAA-MM-DD``,
-                  ``AAAA/MM/DD``, ``date`` ou ``datetime``.
-                * ``data_publicacao_inicio`` / ``data_publicacao_fim``
-                  (str | date | None): nos mesmos formatos.
-                * ``tamanho_pagina`` (int): Documentos por página, de 1 a 250.
-                  Default ``250``.
-                * ``retomada`` (str | Path | None): Pasta da coleta retomável
-                  (banco SQLite com cada página já lida e cada janela à parte).
-                  Sem ela, não grava arquivos. A pasta com a coleta da mesma
-                  busca é retomada; a vazia ou ausente começa uma coleta nova;
-                  a de outra busca, corrompida ou com outros arquivos levanta
-                  ``PastaRecusadaError`` antes de requisitar e nunca é
-                  sobrescrita.
+        Com ``paginas=None``, a busca acima do teto de 10.000 é dividida em
+        janelas de data disjuntas, e o resultado traz todas as linhas ou levanta
+        erro. A coleta compara contagens e IDs, sem garantir snapshot:
+        alteração que conserva o total pode passar. A ``retomada`` grava cada
+        página e cada janela num banco SQLite; não pede de novo a janela
+        concluída, e a incompleta é contada de novo e continua de onde parou ou,
+        se a contagem mudou, recomeça na página 1 com ``UserWarning``.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido.
-            ValueError: Página além do teto, dia saturado, contagem inexata ou
-                alterada, IDs inválidos. A subclasse ``PastaRecusadaError`` sai
-                quando a pasta de ``retomada`` é de outra busca, tem o
-                banco corrompido, tem outros arquivos ou guarda IDs duplicados entre
-                janelas concluídas.
-            ColetaParcialError: Com ``retomada``, quando a coleta para (por
-                qualquer dos erros daqui) com alguma página gravada: o
-                ``.resultado`` traz o que está na pasta, e o erro original fica
-                em ``__cause__``. Repetir a mesma chamada baixa só o que falta.
-            InvalidJSONResponseError: Quando o corpo da busca não é JSON
-                (página de manutenção ou do proxy) depois das novas tentativas
-                do perfil ``cjsg``, ou é JSON que não é objeto (sem nova
-                tentativa), com a URL, o status e o começo do corpo. Subclasse
-                de ``ValueError``.
-            PaginaInesperadaError: Quando o objeto JSON da busca vem sem
-                ``result`` (corpo de erro), com a página pedida. Subclasse de
-                ``ValueError``. A subclasse ``BuscaRecusadaError`` sai quando a
-                API recusa a busca (403 com ``detail``, como o limite de
-                documentos por consulta), com a mensagem dela.
-            RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
-                falhos.
-            WafChallengeError: Quando o WAF desafia de novo logo depois da renovação do
-                cookie ``aws-waf-token``, ou quando o cookie não pôde ser obtido (navegador
-                ausente, cookie não emitido no prazo). Subclasse de
-                ``BotChallengeBlockedError``, não de ``RuntimeError``.
-            ExtraAusenteError: Quando o WAF desafia e o Playwright não está instalado.
+            TypeError: Filtro desconhecido.
+            ValidationError: Filtro inválido.
+            ValueError: Página além do teto, dia acima do teto, contagem inexata
+                ou alterada, IDs inválidos.
+            PastaRecusadaError: Pasta de ``retomada`` de outra busca, com o banco
+                corrompido, com outros arquivos ou com IDs repetidos entre
+                janelas concluídas; nunca é sobrescrita.
+            ColetaParcialError: Com ``retomada``, a coleta que para com alguma
+                página gravada; ``.resultado`` traz o que está na pasta, e o erro
+                original fica em ``__cause__``.
+            InvalidJSONResponseError: Corpo da busca sem JSON (manutenção ou
+                proxy) depois das tentativas do perfil ``cjsg``, ou JSON que não
+                é objeto.
+            PaginaInesperadaError: Objeto JSON da busca sem ``result`` (corpo de
+                erro).
+            BuscaRecusadaError: A API recusa a busca (403 com ``detail``, como o
+                limite de documentos por consulta).
+            RuntimeError: Resposta parcial por timeout ou shards falhos.
+            WafChallengeError: O WAF desafia de novo logo depois da renovação do
+                cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
+            ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
 
         Returns:
-            Uma linha por documento, com ``processo``, ``classe``,
-                ``relator``, ``data_julgamento``, ``data_publicacao``, ``ementa``
-                (acórdãos), ``decisao_texto`` (monocráticas), ``inteiro_teor_url`` e o
-                restante do ``_source`` da API.
+            Uma linha por documento. A ``ementa`` só vem nos acórdãos; o texto
+                das monocráticas sai em ``decisao_texto``. O restante do
+                ``_source`` da API sai com o nome dela.
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> stf = jus.scraper("stf")
             >>> df = stf.listar_decisoes("pejotização", classe="Rcl", paginas=1,
             ...                          data_publicacao_fim="20/08/2023")
-
-        See Also:
-            :class:`InputListarDecisoesSTF` — schema pydantic e a fonte da verdade
-            dos filtros aceitos.
         """
         kwargs["paginas"] = normalize_paginas(paginas)
         inp, limites = search_input(
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
-            _pesquisa_ou_tudo(pesquisa), kwargs,
+            pesquisa, kwargs,
         )
         df = Coleta(self._buscar, self.sleep_time, inp, limites).run()
         coerce_date_columns(df, COLUNAS_DE_DATA)
         return df
 
     def contar_decisoes(self, pesquisa: str | None = None, **kwargs: Any) -> pd.DataFrame:
-        """Conta os resultados de uma busca e devolve as facetas do portal, sem baixar documentos.
-
-        Uma requisição com ``size=0``. Aceita os mesmos filtros de
-        :meth:`listar_decisoes`, exceto ``tamanho_pagina`` e ``retomada``.
+        """Conta os resultados de uma busca e devolve as facetas do portal, numa requisição só.
 
         Args:
-            pesquisa: Termos na sintaxe do portal. ``None`` conta tudo o
-                que os filtros selecionam.
-            **kwargs: Filtros aceitos pelo schema :class:`InputContarDecisoesSTF`,
-                com a semântica descrita em :meth:`listar_decisoes`:
-
-                * ``base`` (Literal["decisoes", "acordaos"]): ``"decisoes"``
-                  (monocráticas, default) ou ``"acordaos"``.
-                * ``classe`` (str | list[str] | None): Sigla da classe
-                  processual (``"Rcl"``).
-                * ``buscar_em`` (Literal["ementa", "inteiro_teor"]): Onde
-                  procurar ``pesquisa``; ``"ementa"`` é o default.
-                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
-                  (str | date | None): Intervalo de data de julgamento.
-                * ``data_publicacao_inicio`` / ``data_publicacao_fim``
-                  (str | date | None): Intervalo de data de publicação.
+            pesquisa: Termos na sintaxe do portal, como em :meth:`listar_decisoes`.
+                ``None`` conta tudo o que os filtros selecionam.
+            **kwargs: [Filtros](../filtros.qmd#InputContarDecisoesSTF) de :class:`InputContarDecisoesSTF`.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado.
-            ValidationError: Quando um filtro tem formato inválido.
-            InvalidJSONResponseError: Quando o corpo da busca não é JSON
-                (página de manutenção ou do proxy) depois das novas tentativas
-                do perfil ``cjsg``, ou é JSON que não é objeto (sem nova
-                tentativa), com a URL, o status e o começo do corpo. Subclasse
-                de ``ValueError``.
-            PaginaInesperadaError: Quando o objeto JSON da busca vem sem
-                ``result`` (corpo de erro). Subclasse de ``ValueError``. A
-                subclasse ``BuscaRecusadaError`` sai quando a API recusa a
-                busca (403 com ``detail``), com a mensagem dela.
-            RuntimeError: Quando a busca retorna uma resposta parcial por timeout ou shards
-                falhos.
-            WafChallengeError: Quando o WAF desafia de novo logo depois da renovação do
-                cookie ``aws-waf-token``, ou quando o cookie não pôde ser obtido (navegador
-                ausente, cookie não emitido no prazo). Subclasse de
-                ``BotChallengeBlockedError``, não de ``RuntimeError``.
-            ExtraAusenteError: Quando o WAF desafia e o Playwright não está instalado.
+            TypeError: Filtro desconhecido.
+            ValidationError: Filtro inválido.
+            InvalidJSONResponseError: Corpo da busca sem JSON (manutenção ou
+                proxy) depois das tentativas do perfil ``cjsg``, ou JSON que não
+                é objeto.
+            PaginaInesperadaError: Objeto JSON da busca sem ``result`` (corpo de
+                erro).
+            BuscaRecusadaError: A API recusa a busca (403 com ``detail``).
+            RuntimeError: Resposta parcial por timeout ou shards falhos.
+            WafChallengeError: O WAF desafia de novo logo depois da renovação do
+                cookie ``aws-waf-token``, ou o cookie não pôde ser obtido.
+            ExtraAusenteError: O WAF desafia e o Playwright não está instalado.
 
         Returns:
-            Colunas ``faceta``, ``valor`` e ``n``. A primeira linha e
-                ``faceta="total"``; as demais vêm das agregações do portal (``base``,
-                ``ministro_facet``, ``processo_classe_processual_unificada_classe_sigla``,
-                ``procedencia_geografica_uf_sigla``, ``orgao_julgador`` e indicadores).
-                Com ``classe``, a faceta de classe ignora o próprio filtro e as outras
-                facetas o respeitam, como no portal. Uma decisão pode ter mais de um
-                ministro, então a soma de ``ministro_facet`` pode passar do total.
+            Colunas ``faceta``, ``valor`` e ``n``. A primeira linha é
+                ``faceta="total"``, com ``valor=None``; as demais são os baldes das agregações do portal
+                (``base``, ``ministro_facet``, classe, UF, órgão julgador e
+                indicadores). Com ``classe``, a faceta de classe ignora o próprio
+                filtro, como no portal. A soma de ``ministro_facet`` pode passar
+                do total: uma decisão pode ter mais de um ministro.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -283,7 +215,7 @@ class STFScraper(HTTPScraper):
         """
         inp, _ = search_input(
             InputContarDecisoesSTF, "STFScraper.contar_decisoes()",
-            _pesquisa_ou_tudo(pesquisa), kwargs,
+            pesquisa, kwargs,
         )
         resposta = self._buscar(build_payload(inp, tamanho_pagina=0))
         return pd.DataFrame(parse_contagem(resposta), columns=["faceta", "valor", "n"])

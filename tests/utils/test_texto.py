@@ -14,7 +14,7 @@ from typing import TypeGuard
 
 import pytest
 
-from juscraper.utils.texto import chave_de_comparacao, para_ascii, sem_acento, valores_da_lista
+from juscraper.utils.texto import chave_de_comparacao, para_ascii, sem_acento
 from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_da_arvore
 
 #: Blocos em que ``para_ascii`` promete o mesmo resultado do ``unidecode``:
@@ -198,32 +198,3 @@ def test_chave_de_comparacao_so_em_utils_texto() -> None:
     ``sem_acento`` (rótulo que vira nome de coluna, sigla de tribunal) também.
     """
     assert _fora_de_utils_texto(_chave_de_comparacao_a_mao) == []
-
-
-_OPCOES = {"Cristóvão Suter": 1, "JOSÉ SILVA": 2, "JOSE  SILVA": 3}
-
-
-def _ausentes(fora: list[str]) -> str:
-    return f"fora da lista: {fora}"
-
-
-def _ambiguo(nome: str, candidatos: list[str]) -> str:
-    return f"{nome} ambíguo: {candidatos}"
-
-
-def test_valores_da_lista_casa_pela_chave_e_devolve_o_valor() -> None:
-    assert valores_da_lista(["cristovao  SUTER "], _OPCOES, ausentes=_ausentes, ambiguo=_ambiguo) == [1]
-
-
-def test_valores_da_lista_o_nome_exato_escolhe_entre_rotulos_de_mesma_chave() -> None:
-    assert valores_da_lista(["JOSE  SILVA"], _OPCOES, ausentes=_ausentes, ambiguo=_ambiguo) == [3]
-
-
-def test_valores_da_lista_recusa_o_ambiguo() -> None:
-    with pytest.raises(ValueError, match=r"jose silva ambíguo: \['JOSÉ SILVA', 'JOSE  SILVA'\]"):
-        valores_da_lista(["jose silva"], _OPCOES, ausentes=_ausentes, ambiguo=_ambiguo)
-
-
-def test_valores_da_lista_recusa_os_ausentes_juntos_e_nao_casa_por_trecho() -> None:
-    with pytest.raises(ValueError, match=r"fora da lista: \['Cristóvão', 'Fulano'\]"):
-        valores_da_lista(["Cristóvão", "Fulano", "cristovao suter"], _OPCOES, ausentes=_ausentes, ambiguo=_ambiguo)

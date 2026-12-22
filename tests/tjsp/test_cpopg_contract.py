@@ -677,25 +677,28 @@ def test_cpopg_lote_vazio_devolve_as_tabelas_vazias(tmp_path):
 
 
 def test_cpopg_entrada_que_nao_e_texto_vira_linha_de_falha(tmp_path):
-    """Número de uma coluna numérica (``numpy.int64``) e ``None`` saem ``entrada_invalida``, sem quebrar o registro."""
+    """Número de uma coluna numérica (``numpy.int64``) e ``None`` saem ``entrada_invalida``, sem quebrar o registro.
+
+    A célula vazia sai ``None`` na linha e ``(vazio)`` no aviso; antes, o texto ``"None"`` nos dois.
+    """
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    with pytest.warns(UserWarning, match="entrada_invalida"):
+    with pytest.warns(UserWarning, match=r"123: entrada_invalida; \(vazio\): entrada_invalida"):
         # Entrada inválida de propósito.
         result = scraper.cpopg([np.int64(123), None])  # type: ignore[list-item]
 
     assert result["basicos"][["id_processo", "motivo_falha"]].to_dict("records") == [
         {"id_processo": "123", "motivo_falha": "entrada_invalida"},
-        {"id_processo": "None", "motivo_falha": "entrada_invalida"},
+        {"id_processo": None, "motivo_falha": "entrada_invalida"},
     ]
 
 
 @pytest.mark.parametrize("metodo", ["cpopg_download", "cposg_download"])
 def test_download_devolve_chave_str_para_entrada_que_nao_e_texto(tmp_path, metodo):
-    """As falhas saem com chave ``str``, a mesma que ``*_parse`` devolve em ``id_processo``."""
+    """As falhas saem com chave ``str``, a mesma que ``*_parse`` devolve em ``id_processo``; a célula vazia, ``""``."""
     with pytest.warns(UserWarning, match="entrada_invalida"):
         falhas = getattr(jus.scraper("tjsp", download_path=str(tmp_path)), metodo)([np.int64(123), None])
 
-    assert falhas == {"123": "entrada_invalida", "None": "entrada_invalida"}
+    assert falhas == {"123": "entrada_invalida", "": "entrada_invalida"}
 
 
 @responses.activate

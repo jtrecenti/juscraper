@@ -51,8 +51,8 @@ def test_parser_e_primitiva_concordam_no_layout_antigo():
     ("html", "esperado"),
     [
         (
-            '<a class="linkMovVincProc" id="linkMovVincProc-2-123" '
-            'href="/cpopg/abrirDocumentoVinculadoMovimentacao.do?processo.codigo=X&cdDocumento=123">',
+            ('<a class="linkMovVincProc" id="linkMovVincProc-2-123" '
+            'href="/cpopg/abrirDocumentoVinculadoMovimentacao.do?processo.codigo=X&cdDocumento=123">'),
             ("123", "cpopg/abrirDocumentoVinculadoMovimentacao.do?processo.codigo=X&cdDocumento=123"),
         ),
         ('<a class="linkMovVincProc" id="linkMovVincProc-123" href="#liberarAutoPorSenha">', ("123", None)),

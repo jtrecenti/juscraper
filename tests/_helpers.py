@@ -35,7 +35,6 @@ import pytest
 import requests
 import responses
 import yaml
-from pydantic import ValidationError
 from requests import PreparedRequest
 from responses import matchers
 from urllib3.exceptions import ProtocolError
@@ -43,7 +42,8 @@ from urllib3.exceptions import ProtocolError
 from juscraper import _SCRAPERS
 from juscraper.core.tls_navegador import tls_navegador_disponivel
 from juscraper.courts._esaj.processo import parse_cursor
-from tests.schemas._registro import modulos
+from juscraper.schemas import UmaDataSoMixin
+from tests.schemas._registro import INPUT_SCHEMAS, modulos, raspadores, resolve
 
 _SAMPLES_ROOT = Path(__file__).parent
 
@@ -954,23 +954,34 @@ _PUBLICACAO_DATES = {
 _DATE_FILTER_SETS = ({**_JULGAMENTO_DATES, **_PUBLICACAO_DATES}, _JULGAMENTO_DATES, _PUBLICACAO_DATES)
 
 
+def _conjuntos_de_datas(scraper) -> tuple[dict[str, str], ...]:
+    """Os conjuntos de datas do ``cjsg`` de ``scraper``: sem as duas juntas quando o portal tem um intervalo só.
+
+    Lê a regra no schema: o que herda :class:`~juscraper.schemas.UmaDataSoMixin`
+    (TJRR, TRF3) recusa as duas datas juntas, e o teste não as pede. O objeto
+    que não é um raspador do registro (o falso dos testes do helper) recebe todos.
+    """
+    sigla = next((sigla for sigla, classe in raspadores().items() if type(scraper) is classe), None)
+    if sigla is None:
+        return _DATE_FILTER_SETS
+    schema = resolve(*INPUT_SCHEMAS[(sigla, "cjsg")])
+    return _DATE_FILTER_SETS[1:] if issubclass(schema, UmaDataSoMixin) else _DATE_FILTER_SETS
+
+
 def _consultar_janela(scraper, *paginas: int | range) -> tuple[dict[str, str], list[pd.DataFrame]]:
     """Tenta as duas datas, só julgamento e só publicação, até a primeira página trazer linhas.
 
     Se todas as buscas aceitas vierem vazias, devolve a última. O tribunal que
-    recusa um conjunto pelo nome (``TypeError``) passa ao seguinte, e também o
-    que recusa as duas datas juntas (``ValidationError``) porque o portal tem
-    um intervalo de datas só, como o TJRR. Se recusar todos, propaga o último
-    erro para o xfail do release.
+    recusa um conjunto pelo nome (``TypeError``) passa ao seguinte; o que tem
+    um intervalo de datas só não recebe as duas juntas (:func:`_conjuntos_de_datas`),
+    e o ``ValidationError`` de qualquer conjunto é regressão. Se recusar todos,
+    propaga o último erro para o xfail do release.
     """
     resultado = None
-    for filtros in _DATE_FILTER_SETS:
+    for filtros in _conjuntos_de_datas(scraper):
         try:
             tabelas = [_call_cjsg_with_fallback(scraper, {**filtros, "paginas": p}) for p in paginas]
-        except (TypeError, ValidationError) as exc:
-            # A recusa de valor só vale para o conjunto com as duas datas; nos outros, é regressão.
-            if isinstance(exc, ValidationError) and filtros is not _DATE_FILTER_SETS[0]:
-                raise
+        except TypeError as exc:
             erro = exc
             continue
         resultado = filtros, tabelas

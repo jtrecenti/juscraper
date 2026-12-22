@@ -1,10 +1,9 @@
-"""Confere filtros manuais ou a remissão à página gerada pelo schema, além dos pares de métodos."""
+"""Confere a remissão à página de filtros gerada dos schemas, ou a lista manual, e os pares de métodos."""
 
 from __future__ import annotations
 
 import importlib
 import inspect
-import json
 import re
 import types
 import typing
@@ -15,12 +14,10 @@ from typing import Any, Literal
 
 import griffe
 import pytest
-from pydantic_core import PydanticUndefined
 
 from juscraper import _SCRAPERS
-from juscraper.aggregators.pdpj.schemas import InputContarPdpj, InputPesquisaPdpj
-from juscraper.utils.params import DATE_CANONICAL
 from tests._helpers import classe_da_sigla
+from tests.schemas._filtros_docs import filtros
 from tests.schemas._registro import aceita_kwargs, is_stub, modulos, parametros_explicitos, resolve, schemas_mapeados
 
 # Parametros explicitos da assinatura — citados na docstring na secao
@@ -122,25 +119,34 @@ def _args_documentados(method) -> set[str]:
 def test_docstring_lists_schema_fields(
     scraper_module, scraper_class, endpoint, schema_module, schema_class,
 ):
-    """Cada campo do schema está documentado: em ``Args:``, se é parâmetro da assinatura, ou em ``**kwargs``."""
+    """Cada campo do schema está documentado: em ``Args:``, se é parâmetro da assinatura, ou em ``**kwargs``.
+
+    Os de ``**kwargs`` ficam na seção do schema na página de filtros, quando a
+    docstring remete a ela; senão, num bullet cada um (a lista manual, até o
+    método migrar).
+    """
     mod = importlib.import_module(scraper_module)
     method = getattr(getattr(mod, scraper_class), endpoint)
+    doc = inspect.getdoc(method) or ""
 
     explicitos = parametros_explicitos(method)
     schema = resolve(schema_module, schema_class)
-    if schema in (InputPesquisaPdpj, InputContarPdpj):
-        doc = inspect.getdoc(method) or ""
-        assert f":class:`{schema_class}`" in doc
-        assert f"(../filtros-pdpj.qmd#{endpoint})" in doc
-        assert not docstring_bullets(doc)
-        return
     todos = set(schema.model_fields)
+    sem_args = (todos & explicitos) - _args_documentados(method)
+    if filtros.REMISSAO in doc:
+        assert filtros.secao_do_schema(schema_class) is not None, f"{schema_class} não tem seção na página de filtros"
+        assert f":class:`{schema_class}`" in doc, f"{scraper_class}.{endpoint} não cita :class:`{schema_class}`"
+        assert schema_class in filtros.ancoras_citadas(doc), (
+            f"{scraper_class}.{endpoint} não remete à seção ({filtros.REMISSAO}{schema_class})"
+        )
+        assert not docstring_bullets(doc), f"{scraper_class}.{endpoint}: com a remissão, a lista manual sai"
+        assert not sem_args, f"{scraper_class}.{endpoint}: parâmetros sem entrada em Args: {sorted(sem_args)}"
+        return
     fields = todos - EXPLICIT_PARAMS - explicitos
-    bullets = set(docstring_bullets(inspect.getdoc(method) or "")) - EXPLICIT_PARAMS
+    bullets = set(docstring_bullets(doc)) - EXPLICIT_PARAMS
 
     schema_only = fields - bullets
     docstring_only = bullets - fields
-    sem_args = (todos & explicitos) - _args_documentados(method)
 
     assert not schema_only | docstring_only | sem_args, (
         f"{scraper_class}.{endpoint} — paridade docstring/schema falhou:\n"
@@ -157,47 +163,11 @@ def test_docstring_lists_schema_fields(
     )
 
 
-# Campos que ``apply_input_pipeline_search`` converte de ``date``/``datetime``
-# em texto antes do pydantic (``coerce_brazilian_date``): a docstring
-# acrescenta ``date`` ao tipo do schema; ``datetime`` é subclasse de ``date``.
-# O Falcão faz o mesmo em ``data_juntada_*``, e o schema do DataJud em ``data_ajuizamento_*``.
-_DATAS_NORMALIZADAS = frozenset(DATE_CANONICAL) | {
-    "data_juntada_inicio", "data_juntada_fim", "data_ajuizamento_inicio", "data_ajuizamento_fim",
-}
-
-#: Campo que aceita mais do que a anotação do schema, por um
-#: ``field_validator(mode="before")`` ou por conversão no cliente antes do
-#: pydantic: o tipo que a docstring declara, com o motivo em comentário. A
-#: chave é a classe que declara o campo ou o validador (vale para as subclasses).
-AMPLIADOS: dict[tuple[str, str], object] = {
-    # int, que o field_validator do schema converte em str.
-    ("InputCJSGTJRJ", "competencia"): Literal["1", "2", "3", 1, 2, 3] | None,
-    ("InputCJSGTJRJ", "origem"): Literal["1", "2", "3", "4", "5", 1, 2, 3, 4, 5],
-    # O TJRS normaliza caixa, acento e espaços antes de conferir o Literal.
-    ("InputCJSGTJRS", "secao"): str | None,
-    ("_InputFiltrosDataJud", "assunto"): list[str | int] | None,
-    # str numérica, que o field_validator do schema converte em int.
-    ("_InputFiltrosDataJud", "movimentos_codigo"): list[int | str] | None,
-}
-
-
-def _tipo_de_entrada(schema, nome: str) -> object:
-    """Tipo que o filtro aceita: o de entrada do validador, se houver, ou a anotação."""
-    for classe in schema.__mro__:
-        if (classe.__name__, nome) in AMPLIADOS:
-            return AMPLIADOS[classe.__name__, nome]
-    campo = schema.model_fields[nome]
-    for metadado in campo.metadata:
-        entrada = getattr(metadado, "json_schema_input_type", PydanticUndefined)
-        if entrada is not PydanticUndefined:
-            return entrada
-    if nome in _DATAS_NORMALIZADAS:
-        return campo.annotation | date
-    return campo.annotation
-
-
 def _membros(tipo: object) -> frozenset:
-    """Forma comparável de um tipo: a ordem da união e o nome do alias não contam."""
+    """Forma comparável de um tipo: a ordem da união e o nome do alias não contam.
+
+    Percorre as mesmas formas de ``formatar_tipo`` em ``docs/_filtros.py``; tipo novo entra nas duas.
+    """
     origem = typing.get_origin(tipo)
     argumentos = typing.get_args(tipo)
     if origem is typing.Annotated:
@@ -211,28 +181,6 @@ def _membros(tipo: object) -> frozenset:
     if origem is not None:
         return frozenset({(origem, tuple(map(_membros, argumentos)))})
     return frozenset({tipo})
-
-
-def _formatar(tipo: object) -> str:
-    """Tipo como a docstring o escreve (``Literal["a", "b"] | None``), para colar da mensagem.
-
-    Percorre as mesmas formas de :func:`_membros`; tipo novo entra nas duas.
-    """
-    origem = typing.get_origin(tipo)
-    argumentos = typing.get_args(tipo)
-    if origem is typing.Annotated:
-        return _formatar(argumentos[0])
-    if origem in (typing.Union, types.UnionType):
-        nulo = type(None) in argumentos
-        partes = [_formatar(arg) for arg in argumentos if arg is not type(None)]
-        return " | ".join(partes + ["None"] * nulo)
-    if origem is Literal:
-        return "Literal[" + ", ".join(json.dumps(valor, ensure_ascii=False) for valor in argumentos) + "]"
-    if tipo is None or tipo is type(None):
-        return "None"
-    if origem is not None:
-        return f"{origem.__name__}[{', '.join(map(_formatar, argumentos))}]"
-    return getattr(tipo, "__name__", str(tipo))
 
 
 def _avaliar(declarado: str, *modulos) -> object:
@@ -264,13 +212,13 @@ def test_docstring_declares_schema_types(
         # Bullet fora do schema fica para test_docstring_lists_schema_fields.
         if name not in klass.model_fields or name in EXPLICIT_PARAMS:
             continue
-        expected = _tipo_de_entrada(klass, name)
+        expected = filtros.tipo_de_entrada(klass, name)
         try:
             ok = declared is not None and _membros(_avaliar(declared, schema_mod, mod)) == _membros(expected)
         except (SyntaxError, NameError, TypeError):
             ok = False
         if not ok:
-            wrong[name] = (declared, _formatar(expected))
+            wrong[name] = (declared, filtros.formatar_tipo(expected))
 
     assert not wrong, (
         f"{scraper_class}.{endpoint} — tipo de filtro na docstring diverge do "
@@ -280,7 +228,8 @@ def test_docstring_declares_schema_types(
             for name, (declared, expected) in sorted(wrong.items())
         )
         + f"  schema = {schema_module}:{schema_class}\n"
-        "Campo que aceita mais que a anotação entra em AMPLIADOS, com o motivo."
+        "Campo que aceita mais que a anotação declara o tipo em json_schema_input_type, no schema "
+        "(docs/_dev/docstrings.md > Tipo dos filtros em **kwargs)."
     )
 
 

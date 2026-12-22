@@ -19,8 +19,17 @@ O gate reprova, nos raspadores (``courts/`` e ``aggregators/``):
   ``baixar_com_teto``: é ali que a página 1 decide entre a divisão e o laço
   comum, e a busca que cabe no teto não vai à divisão (item 8).
 
+- um segundo gancho de listas na ``BuscaComTeto``: a janela que vira listas
+  (o índice do TJMG, o dia subdividido do TJPA) passa só por
+  ``listas_da_janela`` (``paginacao.md`` > **Subdivisão do dia em listas**);
+- a partição por faceta fora do helper comum: o raspador que define uma
+  função ou classe com "faceta" no nome importa ``juscraper.utils.facetas``,
+  onde ficam a escolha do critério, o que fica fora dele e a conferência do
+  pedaço (eproc do TJSP e TJPA).
+
 As exceções ficam em ``EXCECOES_PELO_MENOS``, com o número de ocorrências e o
-motivo, e em ``EXCECOES_DIVISAO_DIRETA``, com o motivo.
+motivo, em ``EXCECOES_DIVISAO_DIRETA`` e em ``LEEM_FACETAS_SEM_PARTIR``, com o
+motivo.
 
 Fragilidade: o gate vê só o texto escrito no módulo. "pelo menos" montado por
 ``%``, ``format`` ou concatenação de outra constante (``"pelo" + " menos "``)
@@ -32,13 +41,19 @@ outro nome passa, e a revisão o recusa pelo item "Um tipo só descreve o teto"
 de docs/_dev/paginacao.md. O gate da divisão direta vê o nome ``baixar_dividindo_por_data``
 importado ou usado no módulo: a divisão chamada por outro nome (um
 ``getattr``, um alias de outro módulo) passa, e a revisão a recusa pelo item 8.
+O gate do gancho de listas vê os campos da ``BuscaComTeto`` cujo nome ou tipo
+fala de listas ou de subdivisão. O da faceta vê só o nome das funções e
+classes: a partição escrita sem "faceta" no nome passa, e a revisão a recusa
+pela **Subdivisão do dia em listas**.
 """
 from __future__ import annotations
 
 import ast
+import dataclasses
 import itertools
 from typing import TypeGuard
 
+from juscraper.utils.busca_com_teto import BuscaComTeto
 from tests._ast_do_pacote import achados_nos_raspadores, fora_das_excecoes, nome_de, nos_da_arvore
 
 TIPO_APAGADO = "ContagemComTeto"
@@ -47,8 +62,8 @@ TIPO_APAGADO = "ContagemComTeto"
 EXCECOES_PELO_MENOS: dict[str, tuple[int, str]] = {
     "aggregators/datajud/paginacao.py": (
         1,
-        "a contagem do Elasticsearch diz que parou pela relation 'gte' do hits.total, e não por um teto do "
-        "raspador; o DataJud não usa BuscaComTeto (cursor que só avança)",
+        ("a contagem do Elasticsearch diz que parou pela relation 'gte' do hits.total, e não por um teto do "
+        "raspador; o DataJud não usa BuscaComTeto (cursor que só avança)"),
     ),
 }
 
@@ -153,3 +168,64 @@ def test_o_gate_reconhece_a_divisao_direta():
         "divisao_por_data.baixar_dividindo_por_data(busca, None, None)\n"
     )
     assert _linhas_com_a_divisao(ast.parse(codigo)) == [1, 3, 4]
+
+
+def test_um_gancho_de_listas_na_busca_com_teto():
+    """A janela que vira listas tem um gancho só, para o índice do portal e para o dia subdividido.
+
+    Antes, o índice do TJMG (``listas_da_janela``) e o dia do TJPA (``subdividir_dia``, #1158) tinham ganchos e
+    caminhos próprios de download, retomada e aviso.
+    """
+    sobre_listas = sorted(
+        campo.name
+        for campo in dataclasses.fields(BuscaComTeto)
+        if any(palavra in f"{campo.name} {campo.type}".lower() for palavra in ("lista", "subdivi"))
+        and campo.name != "lista_acima_do_teto"
+    )
+    assert sobre_listas == ["listas_da_janela"], (
+        f"A BuscaComTeto tem mais de um gancho de listas: {sobre_listas}. A janela que vira listas passa só por "
+        "listas_da_janela (JanelaDaColeta.dia é o dia subdividido)."
+    )
+
+
+#: caminho -> motivo
+LEEM_FACETAS_SEM_PARTIR: dict[str, str] = {
+    "courts/tjsp/eproc/parse.py": "lê as facetas da resposta; quem parte o pedaço é coleta.py, pelo helper comum",
+}
+
+_HELPER_DAS_FACETAS = "juscraper.utils.facetas"
+
+
+def _faceta_sem_o_helper(arvore: ast.AST) -> list[int]:
+    """As linhas das funções e classes com "faceta" no nome, no módulo que não importa o helper comum."""
+    nos = nos_da_arvore(arvore)
+    importa = any(
+        isinstance(no, ast.ImportFrom) and (no.module or "").endswith("utils.facetas") for no in nos
+    )
+    if importa:
+        return []
+    return sorted(
+        no.lineno
+        for no in nos
+        if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) and "facet" in no.name.lower()
+    )
+
+
+def test_particao_por_faceta_pelo_helper_comum():
+    """A escolha da faceta, o que fica fora dela e a conferência do pedaço saem de ``juscraper.utils.facetas``."""
+    achados = achados_nos_raspadores(_faceta_sem_o_helper)
+    reprovados = {rel: linhas for rel, linhas in achados.items() if rel not in LEEM_FACETAS_SEM_PARTIR}
+    sobrando = sorted(LEEM_FACETAS_SEM_PARTIR.keys() - achados.keys())
+    assert not reprovados, (
+        f"Partição por faceta fora de {_HELPER_DAS_FACETAS}: {reprovados}. Use escolher_faceta, Faceta.fora e "
+        "conferir_pedaco; o módulo que só lê as facetas vai em LEEM_FACETAS_SEM_PARTIR, com o motivo."
+    )
+    assert not sobrando, f"Exceção que não vale mais em LEEM_FACETAS_SEM_PARTIR: {sobrando}; retire-a."
+
+
+def test_o_gate_reconhece_a_faceta_sem_o_helper():
+    """Metateste: a função de faceta reprova sem o import do helper e passa com ele, também relativo."""
+    sem = "def _escolher_faceta(f):\n    return f\nclass FacetaQueNaoFecha(Exception):\n    pass\n"
+    assert _faceta_sem_o_helper(ast.parse(sem)) == [1, 3]
+    com = "from ....utils.facetas import escolher_faceta\n" + sem
+    assert _faceta_sem_o_helper(ast.parse(com)) == []

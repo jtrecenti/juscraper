@@ -35,6 +35,10 @@ class _Consulta:
     motivo: str | None
 
 
+def _falha(_processo: str, motivo: str | None) -> _Consulta:
+    return _Consulta("?", motivo)
+
+
 def _tabela(cnj: str, consulta: _Consulta) -> pd.DataFrame:
     return pd.DataFrame([{"id_cnj": cnj, "motivo_falha": consulta.motivo}])
 
@@ -67,7 +71,7 @@ def _baixar_lote(pasta, processos: list[str], fonte: _Fonte, encerrar=None) -> s
         metodo="cpopg",
         unidade="item",
         baixar=lambda retomada: consultar_em_lote(
-            inp.processos, fonte, lambda motivo: _Consulta("?", motivo), sleep_time=0,
+            inp.processos, fonte, _falha, sleep_time=0,
             encerrar=encerrar, retomada=retomada, tabela_do_item=_tabela,
         ),
     )
@@ -157,7 +161,7 @@ def test_outra_lista_de_itens_e_outra_busca(tmp_path):
 
 def test_item_sem_retomada_nada_muda():
     fonte = _Fonte({"b": MOTIVO_BLOQUEIO_ANTI_BOT})
-    consultas = consultar_em_lote(PROCESSOS, fonte, lambda motivo: _Consulta("?", motivo), sleep_time=0)
+    consultas = consultar_em_lote(PROCESSOS, fonte, _falha, sleep_time=0)
     assert [c.motivo for c in consultas] == [None, *[MOTIVO_BLOQUEIO_ANTI_BOT] * 3]
     assert fonte.pedidos == ["a", "b"]
 
@@ -165,7 +169,7 @@ def test_item_sem_retomada_nada_muda():
 def test_retomada_de_item_exige_a_tabela(tmp_path):
     inp = _Lote(processos=PROCESSOS, retomada=tmp_path)
     with abrir_retomada(inp, tribunal="T", metodo="m") as retomada, pytest.raises(TypeError, match="tabela_do_item"):
-        consultar_em_lote(PROCESSOS, _Fonte(), lambda motivo: _Consulta("?", motivo), sleep_time=0, retomada=retomada)
+        consultar_em_lote(PROCESSOS, _Fonte(), _falha, sleep_time=0, retomada=retomada)
 
 
 def test_retomar_cursor_diz_de_onde_continuar_e_conclui_a_parte_sem_cursor_seguinte(tmp_path):

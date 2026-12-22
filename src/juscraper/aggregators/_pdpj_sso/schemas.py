@@ -5,10 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class InputAuthGovbrBase(BaseModel):
-    """Campos do ``auth_govbr`` que :class:`~juscraper.aggregators._pdpj_sso.mixin.PdpjSsoMixin` lê.
-
-    O schema de cada agregador herda daqui.
-    """
+    """Filtros comuns ao ``auth_govbr`` do JusBR e do PDPJ, base de ``PdpjSsoMixin.INPUT_AUTH_GOVBR``."""
 
     timeout: float = Field(default=300.0, gt=0)
     salvar: bool = True

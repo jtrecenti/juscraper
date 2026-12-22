@@ -1,9 +1,4 @@
-"""Pydantic schemas for TJDFT scraper endpoints.
-
-Wired em :mod:`juscraper.courts.tjdft.client` desde o lote L1 do #165 —
-:meth:`TJDFTScraper.cjsg_download` valida kwargs via :class:`InputCJSGTJDFT`
-com ``extra="forbid"`` herdado de :class:`SearchBase`.
-"""
+"""Schemas do ``cjsg`` do TJDFT, na API REST do ``jurisdf``."""
 from __future__ import annotations
 
 from typing import ClassVar
@@ -14,6 +9,7 @@ from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    NoneUsaOPadrao,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
@@ -27,25 +23,23 @@ MAX_TAMANHO_PAGINA = 40
 
 
 class InputCJSGTJDFT(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin):
-    """Accepted input for TJDFT ``cjsg`` / ``cjsg_download``.
-
-    Endpoint REST JSON. Os filtros de data (``data_julgamento_*`` / ``data_publicacao_*``)
-    sao traduzidos pelo download para entradas do array ``termosAcessorios``
-    no payload JSON da API.
-    """
+    """Filtros de :meth:`TJDFTScraper.cjsg`; as datas viram ``termosAcessorios`` no corpo enviado à API."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    sinonimos: bool = True
-    espelho: bool = True
+    sinonimos: bool = Field(default=True, description="Inclui sinônimos do termo na busca.")
+    espelho: bool = Field(default=True, description="Busca no espelho do acórdão, que traz a ementa.")
     # O portal recebe ``inteiroTeor``: ``True`` soma o inteiro teor ao espelho.
-    buscar_em: BuscarEm = "ementa"
-    tamanho_pagina: TamanhoPagina = Field(default=10, le=MAX_TAMANHO_PAGINA)
+    buscar_em: NoneUsaOPadrao[BuscarEm] = Field(
+        default="ementa",
+        description="``inteiro_teor`` soma o inteiro teor ao espelho e amplia o resultado; ``None`` usa o padrão.",
+    )
+    tamanho_pagina: NoneUsaOPadrao[TamanhoPagina] = Field(
+        default=10,
+        le=MAX_TAMANHO_PAGINA,
+        description="Acima do máximo, a API responde HTTP 400. ``None`` usa o padrão.",
+    )
 
 
 class OutputCJSGTJDFT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJDFTScraper.cjsg`.
-
-    O parser (``tjdft.parse.cjsg_parse``) dá nome canônico a relator, órgão
-    julgador e datas, e repassa as demais chaves da API via ``extra='allow'``.
-    """
+    """Colunas de :meth:`TJDFTScraper.cjsg`; as chaves da API sem nome canônico saem como vêm (``extra="allow"``)."""

@@ -11,23 +11,22 @@ from ...schemas import CnjInputBase, DownloadPecasMixin, RetomadaMixin
 
 
 class CnjInputPJe(CnjInputBase, DownloadPecasMixin, RetomadaMixin):
-    """Entrada de ``cpopg`` e ``cposg``: ``id_cnj``, as opções das peças e ``retomada``."""
+    """Filtros do ``cpopg`` e do ``cposg`` do PJe: ``id_cnj``, as opções das peças e ``retomada``."""
 
 
 class CamposProcessoPJe(BaseModel):
-    """Colunas produzidas por :func:`juscraper.courts._pje_api.parse.parse_processo`.
+    """Colunas de :func:`juscraper.courts._pje_api.parse.parse_processo`."""
 
-    ``polo_ativo``, ``polo_passivo`` e ``outros_interessados`` são listas de
-    ``{participante, nome, tipo, situacao, principal, procuradoria,
-    segredo_justica}``; ``movimentacoes``, de ``{data, descricao, documento}``;
-    ``documentos``, de ``{id, data, descricao, binario}``. ``pecas`` e
-    ``pecas_falhas`` só existem com ``download_pecas=True``: os caminhos dos
-    PDFs gravados e ``[{"id", "motivo_falha"}]`` das peças que faltam. Recurso
-    que a API não entregou (erro HTTP depois das tentativas) sai ``None``.
-    ``motivo_falha`` é ``None`` no processo lido, salvo o bloqueado durante as
-    peças (``bloqueio_anti_bot``); a linha de CNJ que falhou ou que a consulta
-    não devolveu fica fora deste contrato.
-    """
+    # ``polo_ativo``, ``polo_passivo`` e ``outros_interessados`` são listas de
+    # ``{participante, nome, tipo, situacao, principal, procuradoria,
+    # segredo_justica}``; ``movimentacoes``, de ``{data, descricao, documento}``;
+    # ``documentos``, de ``{id, data, descricao, binario}``. ``pecas`` e
+    # ``pecas_falhas`` só existem com ``download_pecas=True``: os caminhos dos
+    # PDFs gravados e ``[{"id", "motivo_falha"}]`` das peças que faltam. Recurso
+    # que a API não entregou (erro HTTP depois das tentativas) sai ``None``.
+    # ``motivo_falha`` é ``None`` no processo lido, salvo o bloqueado durante as
+    # peças (``bloqueio_anti_bot``); a linha de CNJ que falhou ou que a consulta
+    # não devolveu fica fora deste contrato.
 
     processo: str
     classe: str | None = None

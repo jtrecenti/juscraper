@@ -1,4 +1,4 @@
-"""Scraper for the Tribunal de Justica de Roraima (TJRR)."""
+"""Raspador do Tribunal de Justiça de Roraima (TJRR)."""
 
 from collections.abc import Mapping
 from typing import Any, ClassVar
@@ -42,92 +42,42 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
         paginas: int | np.integer | list | range | None = None,
         **kwargs: Any,
     ) -> pd.DataFrame:
-        """Busca jurisprudência no TJRR.
+        """Busca acórdãos e decisões monocráticas no TJRR.
 
         Args:
-            pesquisa: Termo de busca livre (busca na ementa).
-            paginas: Páginas 1-based; ``None`` baixa
-                todas. Default ``None``. O portal mostra duas tabelas, cada uma
-                com paginador próprio: acórdãos e decisões monocráticas. A
-                página ``n`` traz a página ``n`` de cada uma (até 10 + 10
-                linhas); com ``None``, o download vai até o fim da mais longa.
-            **kwargs: Filtros aceitos por nome. Nome desconhecido levanta ``TypeError``.
+            pesquisa: Termo de busca livre, procurado na ementa.
+            paginas: Páginas 1-based; ``None`` baixa todas. Acórdãos e
+                monocráticas têm paginação própria no portal: a página ``n``
+                traz a página ``n`` de cada tabela (até 10 + 10 linhas), e
+                ``None`` vai até o fim da mais longa.
+            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJRR) de :class:`InputCJSGTJRR`.
 
-                * ``relator`` (list | None): Lista de nomes regimentais de
-                  magistrados, como na coluna ``relator`` (ex.:
-                  ``["ALMIRO PADILHA", "ERICK LINHARES"]``). Vale para as três
-                  listas do formulário: 2º grau (``menuinicial:relatorList``),
-                  Turma Recursal (``relatorList2``) e magistrados aposentados e
-                  ex-convocados (``relatorList3``), e nomes de listas diferentes
-                  vão juntos. Os values dessas listas são beans Java
-                  serializados; o scraper baixa o form GET inicial e resolve
-                  cada nome regimental para o bean correspondente. Match
-                  sem diferença de acento, caixa e espaços —
-                  ``"cristovao suter"``, ``" Cristóvão  Suter "`` e
-                  ``"CRISTÓVÃO SUTER"`` resolvem para o mesmo magistrado.
-                  ``ValueError`` se algum nome não bater (a mensagem lista
-                  os nomes na forma canônica: UPPERCASE com acento).
-                  Antes da busca, o scraper marca os relatores no servidor
-                  com o AJAX que o checkbox de cada lista dispara; sem ele, o
-                  servidor ignora o filtro. Refs #158.
-                * ``orgao_julgador`` (list | None): Códigos do órgão julgador
-                  (ex.: ``["PRIMEIRA_TURMA_CIVEL"]``). Backend:
-                  ``menuinicial:tipoOrgaoList``.
-                * ``classe`` (str | None): Nome da "Espécie de Recurso", como no
-                  formulário (ex.: ``"Apelação Cível"``, que a coluna ``classe``
-                  traz como ``"AC - Apelação Cível"``). Mesmo match do
-                  ``relator``; ``ValueError`` se o nome não bater. Backend:
-                  ``menuinicial:tipoClasseList``, com o código da opção.
-                * ``numero_processo`` (str | None): Número do processo, CNJ
-                  (20 dígitos) ou SISCOM (13), com ou sem máscara. Backend:
-                  ``menuinicial:numProcesso``, só com os dígitos.
-                * ``data_julgamento_inicio`` / ``data_julgamento_fim``
-                  (str | date | None): ``DD/MM/AAAA``, ``DD-MM-AAAA``,
-                  ``AAAA-MM-DD``, ``AAAA/MM/DD``, ``date`` ou ``datetime``.
-                  Backend: ``menuinicial:datainicial_input``
-                  / ``menuinicial:datafinal_input``, com
-                  ``menuinicial:tipoProcedimento=JULGAMENTO``.
-                * ``data_publicacao_inicio`` / ``data_publicacao_fim``
-                  (str | date | None): Mesmos formatos. O portal tem um
-                  intervalo de datas só: vai nos mesmos campos, com
-                  ``menuinicial:tipoProcedimento=PUBLICACAO``, e não pode vir
-                  junto com ``data_julgamento_*`` (``ValidationError``).
-                * ``retomada`` (str | Path | None): Pasta da coleta
-                  retomável. Cada página lida vai para ela, e repetir a
-                  chamada com os mesmos parâmetros e a mesma pasta baixa só as
-                  páginas que faltam. Detalhes em
-                  ``docs/api-conventions.qmd``, "Resumable collection".
+        ``relator`` e ``classe`` seguem a regra dos [filtros pelo nome da
+        opção](../api-conventions.qmd#filtros-pelo-nome-da-opcao), nas opções
+        do formulário; o portal tem um intervalo de datas só.
 
         Raises:
-            TypeError: Quando um kwarg desconhecido é passado.
-            ValueError: Quando ``relator`` ou ``classe`` contém nome não
-                encontrado no form.
-            PaginaInesperadaError: Quando o servidor não confirma os relatores
-                escolhidos; quando a resposta da busca não é a página
-                de resultados (formulário, página de erro), também com
-                ``paginas=1``; ou, com páginas além da 1: a página de
-                resultados não traz tabela, uma tabela vem sem o elemento dela
-                ou sem o paginador ("(1 of N)"), a resposta parcial de uma
-                página não traz a tabela pedida (sessão JSF expirada), ou uma
-                página dentro do total vem sem resultados ou repete outra.
-                Subclasse de ``ValueError`` e ``RuntimeError``; com outra
-                página pedida já baixada, vem dentro do ``ColetaParcialError``.
-            ValidationError: Quando um filtro tem formato inválido.
+            TypeError: Filtro desconhecido.
+            ValueError: ``relator`` ou ``classe`` fora do formulário, ou ``classe``
+                que casa com mais de uma opção.
+            PaginaInesperadaError: O servidor não confirma os relatores, a busca
+                não volta a página de resultados, ou, além da página 1, a tabela
+                ou o paginador faltam, a sessão JSF expirou ou a página vem
+                vazia ou repetida.
+            ValidationError: Filtro inválido, ``data_julgamento_*`` e
+                ``data_publicacao_*`` juntas, ou data anterior a 01/01/2006, que
+                o portal recusa. Só com a data final, a inicial vai como
+                01/01/2006.
 
         Returns:
-            DataFrame com as decisões: acórdãos e decisões monocráticas
-                juntos. A coluna ``tipo_decisao`` diz a origem de cada linha
-                (``"acordao"`` ou ``"monocratica"``).
+            Acórdãos e monocráticas juntos; ``tipo_decisao`` diz de que tabela
+                veio a linha (``"acordao"`` ou ``"monocratica"``).
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjrr = jus.scraper("tjrr")
             >>> df = tjrr.cjsg("dano moral", paginas=1,
             ...                data_julgamento_inicio="2024-01-01")
-
-        See Also:
-            :class:`InputCJSGTJRR` — schema pydantic e a fonte da verdade dos
-            filtros aceitos.
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))
 
@@ -138,9 +88,8 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
     def _descartar_sessao_jsf(self) -> None:
         """Descarta o ``JSESSIONID`` para que a busca comece numa sessão JSF nova.
 
-        O portal guarda a última busca na sessão: com o ``JSESSIONID`` de uma
-        busca anterior, o GET inicial devolve a página de resultados, sem o
-        form ``menuinicial``, e o POST da busca nova é ignorado em silêncio,
-        trazendo os resultados da busca anterior (conferido ao vivo).
+        O portal guarda a última busca na sessão: com o ``JSESSIONID`` dela, o
+        GET inicial devolve os resultados no lugar do formulário, e o POST da
+        busca nova traz, em silêncio, os resultados da anterior.
         """
         remove_cookie_by_name(self.session.cookies, "JSESSIONID")

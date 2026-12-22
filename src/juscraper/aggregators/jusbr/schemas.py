@@ -1,4 +1,9 @@
-"""Schemas pydantic do agregador JusBR (atributos ``INPUT_*`` de :class:`JusbrScraper`)."""
+"""Schemas pydantic do agregador JusBR.
+
+Ligados em :mod:`juscraper.aggregators.jusbr.client`: ``auth``, ``auth_govbr``,
+``cpopg`` e ``download_documents`` validam a entrada pelo schema (atributos
+``INPUT_*`` de :class:`JusbrScraper`).
+"""
 from __future__ import annotations
 
 import pandas as pd
@@ -9,7 +14,7 @@ from .._pdpj_sso.schemas import InputAuthGovbrBase
 
 
 class InputAuthJusBR(BaseModel):
-    """Entrada aceita por :meth:`JusbrScraper.auth`: o JWT já obtido fora da biblioteca."""
+    """Filtros de :meth:`JusbrScraper.auth`."""
 
     token: str
 
@@ -20,28 +25,23 @@ class InputAuthJusBR(BaseModel):
 
 
 class InputAuthGovbrJusBR(InputAuthGovbrBase):
-    """Entrada aceita por :meth:`JusbrScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
+    """Filtros de :meth:`JusbrScraper.auth_govbr`; campos em :class:`InputAuthGovbrBase`."""
 
 
 class InputCPOPGJusBR(CnjInputBase, RetomadaMixin):
-    """Entrada aceita por :meth:`JusbrScraper.cpopg`: um CNJ ou uma lista, normalizados por ``clean_cnj``."""
+    """Filtros de :meth:`JusbrScraper.cpopg`."""
 
 
 class OutputCPOPGJusBR(BaseModel):
-    """Colunas garantidas em uma linha do DataFrame de :meth:`JusbrScraper.cpopg`.
+    """Colunas de :meth:`JusbrScraper.cpopg`."""
 
-    ``processo`` aparece em toda linha, inclusive nas de falha; é ``None`` na linha
-    ``entrada_invalida`` da célula vazia. Os demais campos do PDPJ-CNJ entram por
-    ``extra='allow'``.
-    """
+    processo: str | None  # None na linha entrada_invalida da célula vazia
 
-    processo: str | None
-
-    model_config = ConfigDict(extra="allow")
+    model_config = ConfigDict(extra="allow")  # os campos do PDPJ-CNJ passam como vieram
 
 
 class InputDownloadDocumentsJusBR(RetomadaMixin):
-    """Entrada aceita por :meth:`JusbrScraper.download_documents`; limite zero devolve resultado vazio."""
+    """Filtros de :meth:`JusbrScraper.download_documents`."""
 
     base_df: pd.DataFrame
     max_docs_per_process: int | None = Field(default=None, ge=0)
@@ -53,11 +53,7 @@ class InputDownloadDocumentsJusBR(RetomadaMixin):
 
 
 class OutputDownloadDocumentsJusBR(BaseModel):
-    """Colunas garantidas em uma linha (um documento) do DataFrame de :meth:`JusbrScraper.download_documents`.
-
-    ``numero_processo`` liga a linha ao DataFrame de processos; os demais metadados
-    entram por ``extra='allow'``.
-    """
+    """Colunas de :meth:`JusbrScraper.download_documents`."""
 
     numero_processo: str
 

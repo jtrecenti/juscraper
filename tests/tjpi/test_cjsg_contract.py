@@ -148,3 +148,19 @@ def test_cjsg_download_pagina_vazia_dentro_do_total_levanta(mocker):
         jus.scraper("tjpi").cjsg_download("dano moral", paginas=[2, 3])
 
     assert _paginas_pedidas() == [2, 1]
+
+
+def test_cjsg_parse_processo_sai_do_titulo():
+    """O CNJ vem do título do resultado: o texto das decisões terminativas nem sempre traz "Processo nº".
+
+    No ``single_page``, 3 das 5 decisões não trazem o rótulo no texto, e ``processo`` saía ``None``.
+    """
+    df = jus.scraper("tjpi").cjsg_parse([load_sample("tjpi", "cjsg/single_page.html")])
+
+    assert df["processo"].tolist() == [
+        "0760057-62.2023.8.18.0000",
+        "0750936-73.2024.8.18.0000",
+        "0000297-51.2015.8.18.0051",
+        "0019084-31.2010.8.18.0140",
+        "0760205-44.2021.8.18.0000",
+    ]

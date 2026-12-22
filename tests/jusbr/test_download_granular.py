@@ -182,8 +182,8 @@ def test_fetch_document_text_happy_path_decodes_utf8():
     # CNJ limpo no caminho e o original, com máscara, na query string.
     assert request_fn.call_args.args == (
         "GET",
-        f"{BASE_API_URL_V1_DOCS}{CNJ}/documentos/{DOC_ID}/texto"
-        f"?numeroProcesso=1234567-89.0123.4.56.7890&idDocumento={DOC_ID}",
+        (f"{BASE_API_URL_V1_DOCS}{CNJ}/documentos/{DOC_ID}/texto"
+        f"?numeroProcesso=1234567-89.0123.4.56.7890&idDocumento={DOC_ID}"),
     )
     # Sem ``authorization``: quem o põe é o ``AuthPdpj`` em ``session.auth``.
     assert request_fn.call_args.kwargs["headers"] == {

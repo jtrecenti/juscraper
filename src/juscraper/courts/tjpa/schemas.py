@@ -1,26 +1,25 @@
-"""Pydantic schemas for TJPA scraper endpoints."""
+"""Schemas do ``cjsg`` do TJPA."""
 from __future__ import annotations
 
-import unicodedata
 from datetime import date
-from typing import Annotated, ClassVar, Literal
+from typing import ClassVar, Literal
 
-from pydantic import ValidationInfo, field_validator, model_validator
+from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from ...core.avisos import avisar
 from ...schemas import (
     AutoChunkMixin,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    NomeOuLista,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
     RetomadaMixin,
     SearchBase,
-    SemItemVazio,
 )
+from ...utils.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...utils.params import ler_data_usuario
-from ...utils.texto import chave_de_comparacao
 from .exceptions import FiltroDeDataIncompletoWarning
 
 # Valores aceitos em ``sort_by``.
@@ -33,29 +32,20 @@ TIPOS = ("acórdão", MONOCRATICA)
 ORIGENS = ("tribunal de justiça do estado do pará", "turmas recursais dos juizados especiais")
 
 
-def _valores_do_catalogo(campo: str, valores: list | None, catalogo: tuple[str, ...]) -> list | None:
-    """Os ``valores`` como o catálogo os escreve; o portal ignora maiúsculas.
+def _catalogo(campo: str, valores: tuple[str, ...]) -> Opcoes[str]:
+    """Os valores de ``campo`` no catálogo do portal, cada um como o catálogo o escreve."""
+    return Opcoes(
+        [Opcao(valor, valor) for valor in valores],
+        rotulo="TJPA cjsg",
+        filtro=campo,
+        onde="no catálogo do portal",
+        dica="O portal devolve 0 resultados, sem erro, para valor fora dele.",
+    )
 
-    Raises:
-        ValueError: Quando um valor não está no catálogo, também quando só lhe
-            falta o acento: o portal devolveria 0 resultados sem erro.
-    """
-    if valores is None:
-        return None
-    por_chave = {chave_de_comparacao(item): item for item in catalogo}
-    saida = []
-    for valor in map(str, valores):
-        if (item := " ".join(unicodedata.normalize("NFC", valor).lower().split())) in catalogo:
-            saida.append(item)
-            continue
-        com_acento = por_chave.get(chave_de_comparacao(valor))
-        dica = f' O portal só reconhece o valor com acento: "{com_acento}".' if com_acento else ""
-        aceitos = ", ".join(f'"{aceito}"' for aceito in catalogo)
-        raise ValueError(
-            f"{campo}={valor!r} não é um valor do portal do TJPA, que devolve 0 resultados sem erro para ele.{dica} "
-            f"Valores aceitos: {aceitos}."
-        )
-    return saida
+
+#: ``tipo`` e ``origem`` pelo catálogo: o valor casa sem diferença de acento, caixa e espaços, e vai
+#: ao portal como o catálogo o escreve (o portal ignora maiúsculas, mas não acentos).
+CATALOGOS = {"origem": _catalogo("origem", ORIGENS), "tipo": _catalogo("tipo", TIPOS)}
 
 
 #: Desde quando nenhuma decisão monocrática tem data de julgamento no índice:
@@ -70,17 +60,7 @@ _COMO_BUSCAR_MONOCRATICAS = (
 
 
 class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoChunkMixin, RetomadaMixin):
-    """Accepted input for TJPA ``cjsg`` / ``cjsg_download``.
-
-    Wired em :meth:`juscraper.courts.tjpa.client.TJPAScraper.cjsg_download`
-    desde o #183 (eliminada duplicacao do pipeline em ``cjsg``) — kwargs
-    desconhecidos viram :class:`TypeError` em ambos ``cjsg`` e
-    ``cjsg_download``. ``cjsg`` e wrapper trivial (``download → parse``).
-
-    Endpoint REST JSON (BFF). Filtros de data herdados dos mixins. Backend espera ``YYYY-MM-DD``.
-    ``auto_chunk`` (de :class:`AutoChunkMixin`) divide por data de julgamento
-    a busca cuja contagem chega ao teto de 10.000 resultados.
-    """
+    """Filtros de :meth:`TJPAScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
@@ -88,17 +68,26 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
     orgao_julgador_colegiado: str | None = None
     classe: str | None = None
     assunto: str | None = None
-    # Valores de ``ORIGENS`` e ``TIPOS``; ver ``_valores_do_catalogo``.
-    origem: Annotated[list | None, SemItemVazio] = None
-    tipo: Annotated[list | None, SemItemVazio] = None
+    # Valores de ``ORIGENS`` e ``TIPOS``; ver ``CATALOGOS``.
+    origem: NomeOuLista = Field(
+        default=None,
+        description=f"``{ORIGENS[0]}`` (sem valor, só ela) ou ``{ORIGENS[1]}``, {PELO_NOME_DA_OPCAO}.",
+    )
+    tipo: NomeOuLista = Field(
+        default=None,
+        description=f"``{TIPOS[0]}`` ou ``{TIPOS[1]}`` (sem valor, os dois), {PELO_NOME_DA_OPCAO}.",
+    )
     sort_order: Literal["asc", "desc"] = "desc"
-    sort_by: SortBy = "datajulgamento"
+    sort_by: SortBy = Field(
+        default="datajulgamento",
+        description="O índice tem datas de julgamento impossíveis, como o ano 8201, que vêm primeiro "
+        "em ``datajulgamento`` decrescente; ``data_julgamento_fim`` as exclui.",
+    )
 
     @field_validator("origem", "tipo")
     @classmethod
-    def _valores_do_portal(cls, valor: list | None, info: ValidationInfo) -> list | None:
-        catalogo = ORIGENS if info.field_name == "origem" else TIPOS
-        return _valores_do_catalogo(str(info.field_name), valor, catalogo)
+    def _valores_do_portal(cls, valor: list[str] | None, info: ValidationInfo) -> list[str] | None:
+        return None if valor is None else CATALOGOS[str(info.field_name)].valores(valor)
 
     @model_validator(mode="after")
     def _avisa_dos_filtros_de_data(self) -> InputCJSGTJPA:
@@ -147,18 +136,7 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
 
 
 class OutputCJSGTJPA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoMixin):
-    """Colunas observaveis em uma linha do DataFrame de :meth:`TJPAScraper.cjsg`.
-
-    Reflete ``tjpa.parse.cjsg_parse_manager``. ``assunto`` vem como string
-    com multiplas entradas separadas por ``"; "`` (parser concatena dicts).
-
-    ``data_julgamento`` e ``data_publicacao`` vêm vazias (``NaT``) quando o
-    índice não tem a data: ele a grava como 01/01/1970 ou ``null``, e as duas
-    formas saem iguais (``tjpa.parse.DATA_AUSENTE``). Em 18/12/2026, quase
-    todas as decisões monocráticas julgadas desde 2022 estavam assim no
-    julgamento, e a maior parte das decisões, na publicação. ``data_documento``
-    passa como vem: nas 1.000 decisões de 01/01/1970 sondadas, nunca veio em 1970.
-    """
+    """Colunas de :meth:`TJPAScraper.cjsg`."""
 
     id: int | str | None = None
     tipo: str | None = None

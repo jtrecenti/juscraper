@@ -1,19 +1,12 @@
-"""Baixa a pesquisa de jurisprudência do TJPE (+Jurisprudência, API JSON).
+"""Baixa a pesquisa de jurisprudência do TJPE na API JSON do +Jurisprudência.
 
-Em dezembro de 2026, o TJPE trocou a consulta JSF/RichFaces
-(``www.tjpe.jus.br/consultajurisprudenciaweb``) pelo +Jurisprudência
-(``consultajurisprudencia.app.tjpe.jus.br``), um app Angular sobre uma API
-REST. A consulta antiga continua no ar, mas responde "Nenhum documento
-encontrado" a toda busca (17 e 18/12/2026, também no navegador), e a página
-inicial do TJPE aponta para a nova.
-
-A busca é um ``GET`` em :data:`SEARCH_URL`, com os filtros na query string
-(``pesquisaLivre.contains``, ``relator.equals``, ``dataJulgamento.greaterThanOrEqual``
-etc.) e a página em ``page`` (0-based) e ``size``. O corpo é a lista de
-decisões, e a contagem vem no cabeçalho ``X-Total-Count``.
+A busca é um ``GET`` em :data:`SEARCH_URL`, com os filtros na query string e a
+página em ``page`` (0-based) e ``size``; a contagem vem no cabeçalho
+``X-Total-Count``. A troca do portal antigo está em ``docs/_dev/tjpe.md``.
 """
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable
 from datetime import date
 from typing import TYPE_CHECKING
@@ -24,9 +17,9 @@ from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from juscraper.utils.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
 from juscraper.utils.params import data_usuario_iso
-from juscraper.utils.texto import valores_da_lista
 
 from .parse import cjsg_parse, data_julgamento
 from .schemas import InputCJSGTJPE
@@ -94,18 +87,12 @@ _CATALOGOS = (
 
 
 def build_cjsg_params(inp: InputCJSGTJPE, *, pagina: int, tamanho: int = RESULTS_PER_PAGE) -> dict[str, str]:
-    """A query string do ``GET`` de :data:`SEARCH_URL`.
+    """A query string do ``GET`` de :data:`SEARCH_URL`, com ``page`` 0-based e as datas inclusivas.
 
     Args:
-        inp: Filtros validados da busca. As datas de julgamento chegam em
-            ``AAAA-MM-DD`` (a janela da divisão) e vão assim, com os dois
-            limites inclusivos: ``lessThanOrEqual=2025-03-31`` traz as decisões
-            das 20h56 do dia 31 (18/12/2026). O filtro ausente fica fora da query.
+        inp: Filtros validados da busca; o filtro ausente fica fora da query.
         pagina: Página pedida, a partir de 1.
         tamanho: Decisões por página; ``1`` pede a decisão da posição ``pagina``.
-
-    Returns:
-        Os parâmetros, com ``page`` 0-based.
     """
     params = {
         "page": str(pagina - 1),
@@ -152,16 +139,10 @@ def remontar_pagina(
 ) -> dict:
     """A página de :data:`RESULTS_PER_PAGE` que deu HTTP 500, pedida uma decisão por vez, sem a que a API não serve.
 
-    Há decisões que a API não serve: toda página que contém uma delas responde
-    HTTP 500 ("Erro ao processar a consulta."), sempre, também com ``size=1``.
-    Em 19/12/2026, a 189ª de "dano moral" (julgada em 10/12/2026) derrubava a
-    página 2 de 100, e só ela, entre as 100 dessa página. A página que falhou
-    depois das novas tentativas do perfil ``cjsg`` é pedida aqui decisão por
-    decisão (``size=1``, a ``sleep_time`` uma da outra), até a última posição
-    dela ou até a primeira posição além do total. A decisão que falha fica de
-    fora, com ``UserWarning`` que diz a posição dela na busca, e entra em
-    :data:`_PULADAS`; a conferência da página a conta como decisão da página
-    (:class:`_BuscaTJPE`).
+    Toda página com uma decisão assim responde HTTP 500, também com ``size=1``
+    (``docs/_dev/tjpe.md``). A decisão que falha fica de fora, com
+    ``UserWarning``, e entra em :data:`_PULADAS`, que :class:`_BuscaTJPE`
+    conta como decisão da página.
 
     Args:
         pedir_decisao: Pede a decisão da posição (1-based) na busca e devolve
@@ -233,86 +214,94 @@ class _BuscaTJPE(BuscaComTeto[dict]):
         return None if lidos is None else (lidos[0] + len(pagina.get(_PULADAS, ())), lidos[1])
 
 
-def conferir_filtros_no_catalogo(inp: InputCJSGTJPE, request_fn: RequestFn) -> InputCJSGTJPE:
-    """Confere ``relator``, ``classe`` e ``assunto`` nas listas de opções do formulário.
+def _ler_catalogo(request_fn: RequestFn, filtro: str, url: str, campo: str, nome: str) -> Opcoes[str]:
+    """A lista de opções de ``filtro`` no formulário, com o valor de ``campo`` de cada opção.
 
-    Cada filtro informado custa o ``GET`` da sua lista (:data:`_CATALOGOS`).
-    O valor casa com a opção por :func:`~juscraper.utils.texto.valores_da_lista`
-    (sem diferença de caixa, de acento nem de espaços), e o que vai à busca é
-    o da lista (o nome do relator como o formulário o escreve, o código sem
-    espaços a mais).
+    Raises:
+        PaginaInesperadaError: Uma lista que não é de objetos ou que não traz
+            opção nenhuma.
+    """
+    opcoes = exigir_json(request_fn("GET", url, perfil="cjsg"), list)
+    if not all(isinstance(opcao, dict) for opcao in opcoes):
+        raise PaginaInesperadaError(
+            f"TJPE cjsg: a lista de {nome} do formulário ({url}) não é uma lista de opções.",
+            tribunal="TJPE",
+            etapa=f"lista de {nome}",
+        )
+    rotulos = [str(opcao[campo]) for opcao in opcoes if opcao.get(campo) is not None]
+    # Sem opção nenhuma, a resposta é outra, e não vai para o cache da instância.
+    if not rotulos:
+        raise PaginaInesperadaError(
+            f"TJPE cjsg: a lista de {nome} do formulário ({url}) veio sem opções.",
+            tribunal="TJPE",
+            etapa=f"lista de {nome}",
+        )
+    return Opcoes(
+        [Opcao(rotulo, rotulo) for rotulo in rotulos],
+        rotulo="TJPE cjsg",
+        filtro=filtro,
+        onde=f"na lista de {nome} do formulário ({url})",
+        dica=("O valor é o código CNJ, como na lista. " if campo == "codigo" else "")
+        + "A API responde zero decisões, sem erro, para valor fora dela.",
+    )
 
-    Returns:
-        ``inp`` com cada filtro informado trocado pelo valor da lista.
+
+def conferir_filtros_no_catalogo(
+    inp: InputCJSGTJPE, request_fn: RequestFn, catalogos: CatalogosLidos
+) -> InputCJSGTJPE:
+    """Troca ``relator``, ``classe`` e ``assunto`` pelo valor da lista de opções do formulário.
+
+    Cada filtro informado custa o ``GET`` da sua lista (:data:`_CATALOGOS`), só
+    na primeira busca que a usa: a lista fica em ``catalogos``, da instância do
+    raspador. O valor casa com a opção pela regra de
+    :class:`~juscraper.utils.opcoes.Opcoes` e vai à busca como a lista o
+    escreve; a API aceita um valor só por filtro.
 
     Raises:
         ValueError: Um valor fora da lista, com que a API responderia zero
-            decisões sem erro, ou que casa com mais de uma opção dela.
-        PaginaInesperadaError: Uma lista que não é de objetos.
+            decisões sem erro (com os mais parecidos), ou que casa com mais de
+            uma opção dela.
+        PaginaInesperadaError: Uma lista que não é de objetos ou que não traz
+            opção nenhuma.
     """
     da_lista: dict[str, str] = {}
     for filtro, url, campo, nome in _CATALOGOS:
         valor = getattr(inp, filtro)
         if valor is None:
             continue
-        opcoes = exigir_json(request_fn("GET", url, perfil="cjsg"), list)
-        if not all(isinstance(opcao, dict) for opcao in opcoes):
-            raise PaginaInesperadaError(
-                f"TJPE cjsg: a lista de {nome} do formulário ({url}) não é uma lista de opções.",
-                tribunal="TJPE",
-                etapa=f"lista de {nome}",
-            )
-        rotulos = [str(opcao[campo]) for opcao in opcoes if opcao.get(campo) is not None]
-        da_lista[filtro] = _valor_da_lista(filtro, str(valor), rotulos, f"lista de {nome} do formulário ({url})")
+        opcoes = catalogos.ler(filtro, functools.partial(_ler_catalogo, request_fn, filtro, url, campo, nome))
+        da_lista[filtro] = opcoes.valor(str(valor))
     return inp.model_copy(update=da_lista)
 
 
-def _valor_da_lista(filtro: str, valor: str, rotulos: list[str], lista: str) -> str:
-    """O rótulo de ``rotulos`` que ``valor`` escolhe, por :func:`~juscraper.utils.texto.valores_da_lista`."""
-    prefixo = f"TJPE cjsg: {filtro}={valor!r}"
-    como = "o nome" if filtro == "relator" else "o código CNJ"
-    return valores_da_lista(
-        [valor],
-        {rotulo: rotulo for rotulo in rotulos},
-        ausentes=lambda _: (
-            f"{prefixo} não está na {lista}, e a busca voltaria sem decisões. Use {como} como na lista."
-        ),
-        ambiguo=lambda _, candidatos: (
-            f"{prefixo} casa com mais de uma opção da {lista}: {candidatos}. Use {como} exatamente como na lista."
-        ),
-    )[0]
-
-
 def cjsg_download(
-    inp: InputCJSGTJPE, *, request_fn: RequestFn, sleep_time: float = 1.0, retomada: Retomada | None = None
+    inp: InputCJSGTJPE,
+    *,
+    request_fn: RequestFn,
+    sleep_time: float = 1.0,
+    retomada: Retomada | None = None,
+    catalogos: CatalogosLidos | None = None,
 ) -> list[dict]:
-    """Baixa as páginas da pesquisa de jurisprudência do TJPE.
+    """Baixa as páginas da pesquisa, divididas por data de julgamento quando a busca chega ao teto.
 
     Args:
-        inp: Filtros validados da busca (:func:`build_cjsg_params`).
-            ``inp.paginas_normalizadas`` diz as páginas (1-based). Com
-            ``inp.auto_chunk`` e ``paginas=None``, a busca cuja contagem chega
-            a :data:`MAX_RESULTS` é dividida por data de julgamento (ver
-            :func:`juscraper.utils.divisao_por_data.baixar_com_teto`).
+        inp: Filtros validados da busca.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
         sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
         retomada: A pasta da coleta retomável; com ela, cada página vai para a
             pasta e o retorno é vazio.
+        catalogos: As listas do formulário já lidas pela instância do
+            raspador; com ``None``, as listas são lidas nesta busca.
 
     Returns:
         Uma página por requisição (:func:`pagina_da_resposta`).
-
-    Raises:
-        ValueError: Uma página pedida passa do teto, ou ``relator``,
-            ``classe`` ou ``assunto`` fora da lista do formulário, antes da busca.
-        PaginaInesperadaError: Uma página sem ``X-Total-Count``, ou dentro do
-            total sem decisões, com decisões a menos ou repetindo outra.
     """
     recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // RESULTS_PER_PAGE, tribunal="TJPE")
-    inp = conferir_filtros_no_catalogo(inp, request_fn)
+    # As listas são lidas antes do primeiro pedido da busca, e não antes: a retomada completa não pede nada.
+    conferido = functools.cache(lambda: conferir_filtros_no_catalogo(inp, request_fn, catalogos or CatalogosLidos()))
 
     def buscar(inicio: str | None, fim: str | None, pagina: int) -> dict:
-        janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
+        janela = conferido().model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
 
         def pedir(numero: int, tamanho: int) -> dict:
             params = build_cjsg_params(janela, pagina=numero, tamanho=tamanho)

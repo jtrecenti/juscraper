@@ -20,6 +20,7 @@ from responses.matchers import header_matcher, json_params_matcher
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
+from juscraper.aggregators.datajud.schemas import InputListarProcessosDataJud
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
 from tests.fixtures.capture.datajud import build_payload as _payload
 
@@ -340,17 +341,29 @@ def test_data_ajuizamento_range_invertido():
         )
 
 
-def test_tipo_movimentacao_desconhecido_lista_validos():
+def test_tipo_movimentacao_desconhecido_sugere_os_parecidos():
     with pytest.raises(ValidationError) as excinfo:
         jus.scraper("datajud").listar_processos(
             tribunal="TJSP",
-            tipos_movimentacao=["decisao", "inexistente_xyz"],
+            tipos_movimentacao=["decisao", "sentensa"],
         )
     msg = str(excinfo.value)
-    assert "inexistente_xyz" in msg
-    # A mensagem lista os nomes validos para guiar o usuario.
-    assert "decisao" in msg
-    assert "sentenca" in msg
+    assert "tipos_movimentacao 'sentensa' não está nas categorias mapeadas" in msg
+    # A mensagem sugere o nome parecido e aponta movimentos_codigo para o que não está mapeado.
+    assert "['sentenca']" in msg
+    assert "movimentos_codigo" in msg
+
+
+@pytest.mark.parametrize(
+    ("valor", "esperado"),
+    [
+        ("Decisão", ["decisao"]),
+        ("transito julgado", ["transito_julgado"]),
+        (["SENTENÇA", "tutela"], ["sentenca", "tutela"]),
+    ],
+)
+def test_tipo_movimentacao_aceita_nome_solto_sem_acento_nem_caixa(valor, esperado):
+    assert InputListarProcessosDataJud(tribunal="TJSP", tipos_movimentacao=valor).tipos_movimentacao == esperado
 
 
 @pytest.mark.parametrize(

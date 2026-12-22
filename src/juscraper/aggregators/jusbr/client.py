@@ -1,7 +1,7 @@
 """Cliente público do JusBR para a Plataforma Digital do Poder Judiciário."""
 
 import logging
-from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping, Sequence
 from functools import partial
 from itertools import groupby
 from typing import Any, ClassVar
@@ -16,17 +16,19 @@ from ...core.celula import texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
-    MOTIVO_ENTRADA_INVALIDA,
     STATUS_CONSULTA_FALHA,
     anotar_falhas_anteriores,
     avisar_falhas,
+    falhas_de_documentos,
+    falhas_de_processos,
     motivo_de_varios_pedidos,
     motivo_do_item,
+    rotulo_do_documento,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
 from ...core.lote import LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text
-from ...utils.cnj import clean_cnj, numero_de_processo_valido
+from ...utils.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
 from .._pdpj_sso.renovacao import ErroSsoPdpj
@@ -133,8 +135,27 @@ def _extract_document_uuid(href: object) -> str | None:
     return document_uuid or None
 
 
+def _uuid_do_documento(metadado: Mapping[str, Any]) -> str | None:
+    """O uuid do documento, o do ``hrefTexto``, senão o do ``hrefBinario``: o da entrada do documento consultado.
+
+    O ``idDocumento`` do metadado vem vazio nas respostas da API (o ``idCodex``
+    é outro número); o uuid é o que o pedido do texto e do binário usa.
+    """
+    return _extract_document_uuid(metadado.get('hrefTexto')) or _extract_document_uuid(metadado.get('hrefBinario'))
+
+
+def _falhas_do_download(linhas: pd.DataFrame | Sequence[Mapping[str, Any]]) -> list[str]:
+    """As entradas do aviso de ``download_documents`` lidas da tabela (a da pasta da retomada) ou das linhas.
+
+    As linhas são as dos documentos sem pedido, que entram na lista montada
+    durante o laço. O documento sai como na entrada do documento consultado
+    (:func:`~juscraper.core.failures.falhas_de_documentos`).
+    """
+    return falhas_de_documentos(linhas, lambda linha: linha.get('numero_processo'), _uuid_do_documento)
+
+
 def _processo_da_linha(row: pd.Series) -> str | None:
-    """O ``numeroProcesso`` limpo de uma linha de ``download_documents``, a chave do limite por processo."""
+    """O ``numeroProcesso`` limpo de uma linha de ``download_documents``, que junta as linhas seguidas do processo."""
     numero_processo = texto_da_celula(row.get('numeroProcesso'))
     return clean_cnj(numero_processo) if numero_processo else None
 
@@ -148,17 +169,6 @@ def _tabela_cpopg(linhas: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
     if 'processo_pesquisado' in df.columns:
         df = df[['processo_pesquisado', *(col for col in df.columns if col != 'processo_pesquisado')]]
     return df
-
-
-def _falhas_da_tabela(df: pd.DataFrame, coluna: str) -> list[str]:
-    """As entradas do aviso lidas da tabela da pasta da retomada: a ``coluna`` do processo e o motivo."""
-    if df.empty:
-        return []
-    return [
-        f"processo {processo}: {motivo}"
-        for processo, motivo in zip(df[coluna], df[COLUNA_MOTIVO_FALHA], strict=True)
-        if isinstance(motivo, str)
-    ]
 
 
 def _build_documents_dataframe(rows: list[dict[str, Any]] | pd.DataFrame) -> pd.DataFrame:
@@ -202,25 +212,73 @@ def _linha_documento(document_metadata: dict[str, Any], numero_processo: str, co
     }
 
 
+def _documentos_da_linha(
+    index: Hashable, row: pd.Series, max_docs_per_process: int | None, baixados: dict[str, int],
+) -> tuple[str, list[dict[str, Any]]]:
+    """O ``numeroProcesso`` e os documentos que o download tira da linha, somados em ``baixados``.
+
+    É a escolha do processo consultado e do que o encerramento do lote deixou
+    sem pedido, para as linhas dos dois serem as mesmas: a linha sem
+    ``numeroProcesso`` ou sem ``detalhes`` não dá documento; o documento sem
+    uuid é pulado e não ocupa vaga; ``max_docs_per_process`` vale para o
+    processo em toda a tabela (``baixados``, pelo número limpo).
+    """
+    numero_processo = texto_da_celula(row.get('numeroProcesso'))
+    if not numero_processo:
+        logger.warning(
+            "Linha %s (CNJ: %s) sem 'numeroProcesso' para download de documentos", index, row.get('processo'),
+        )
+        return '', []
+    detalhes = row.get('detalhes')
+    if not isinstance(detalhes, dict):
+        logger.warning(
+            "Campo 'detalhes' não é um dicionário para o processo %s (linha %s). Tipo: %s. Pulando documentos.",
+            numero_processo, index, type(detalhes).__name__,
+        )
+        return numero_processo, []
+    documentos: list[dict[str, Any]] = []
+    for metadado in _iter_document_metadata(detalhes, numero_processo):
+        if _uuid_do_documento(metadado):
+            documentos.append(metadado)
+        else:
+            logger.warning(
+                "Documento sem UUID extraível em hrefTexto nem hrefBinario para o processo %s. Metadados: %s",
+                numero_processo, str(metadado)[:200],
+            )
+    chave = clean_cnj(numero_processo)
+    if max_docs_per_process is not None and len(documentos) > max_docs_per_process - baixados.get(chave, 0):
+        logger.info("Limite de %d documentos atingido para o processo %s.", max_docs_per_process, numero_processo)
+        documentos = documentos[:max(0, max_docs_per_process - baixados.get(chave, 0))]
+    baixados[chave] = baixados.get(chave, 0) + len(documentos)
+    return numero_processo, documentos
+
+
 def _documentos_sem_pedido(
-    grupo: list[tuple[Hashable, pd.Series]], motivo: str | None, max_docs_per_process: int | None,
+    grupo: list[tuple[Hashable, pd.Series]],
+    motivo: str | None,
+    max_docs_per_process: int | None,
+    baixados: dict[str, int],
 ) -> list[dict[str, Any]]:
-    """As linhas dos documentos do processo que o encerramento do lote deixou sem pedido, com o motivo."""
+    """As linhas dos documentos do processo que o encerramento do lote deixou sem pedido, com o motivo.
+
+    Os documentos são os do processo consultado (:func:`_documentos_da_linha`);
+    a peça sem ``arquivo``, que não seria pedida, sai sem motivo, como nele.
+    """
     linhas: list[dict[str, Any]] = []
-    for _, row in grupo:
-        numero_processo = texto_da_celula(row.get('numeroProcesso'))
-        detalhes = row.get('detalhes')
-        if not numero_processo or not isinstance(detalhes, dict):
-            continue
-        documentos = list(_iter_document_metadata(detalhes, numero_processo))[:max_docs_per_process]
-        linhas += [_linha_documento(meta, numero_processo, (*_SEM_CONTEUDO[:3], motivo)) for meta in documentos]
+    for index, row in grupo:
+        numero_processo, documentos = _documentos_da_linha(index, row, max_docs_per_process, baixados)
+        linhas += [
+            _linha_documento(meta, numero_processo, (*_SEM_CONTEUDO[:3], motivo if meta.get('arquivo') else None))
+            for meta in documentos
+        ]
     return linhas
 
 
 def _tentar(buscar: Callable[[], Any], descricao: str, falhas: list[str]) -> tuple[Any, str | None]:
-    """Executa ``buscar``; na falha, anota o motivo em ``falhas`` e devolve ``(None, motivo)``.
+    """Executa ``buscar``; na falha, devolve ``(None, motivo)`` com o motivo de ``motivo_do_item``.
 
-    A falha que ``motivo_do_item`` manda propagar sobe.
+    O motivo entra em ``falhas`` com ``descricao``. O destino da falha é o de
+    ``destino_da_falha`` (``juscraper.core.failures``).
     """
     try:
         return buscar(), None
@@ -240,10 +298,11 @@ def _linha_de_falha(cnj: object, motivo: str | None) -> dict[str, Any]:
 
 
 def _cnj_sem_pedido(cnj_input: object, motivo: str | None) -> list[dict[str, Any]]:
-    """A linha do CNJ que o encerramento do lote deixou sem pedido; o inválido sai ``entrada_invalida``."""
-    if not numero_de_processo_valido(cnj_input):
-        return [_linha_de_falha(cnj_input, MOTIVO_ENTRADA_INVALIDA)]
-    return [_linha_de_falha(clean_cnj(cnj_input), motivo)]
+    """A linha do CNJ sem pedido, a do número que o laço recusa (``entrada_invalida``) ou a do lote encerrado.
+
+    O CNJ válido vai limpo, como em :meth:`JusbrScraper._consultar_cnj`; o inválido, como veio.
+    """
+    return [_linha_de_falha(cnj_da_entrada(cnj_input), motivo)]
 
 
 class JusbrScraper(PdpjSsoMixin, HTTPScraper):
@@ -329,18 +388,21 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     def auth(self, token: str, **kwargs: Any) -> bool:
         """Define o token JWT para autenticação e o decodifica para verificação.
 
+        A decodificação não confere a assinatura: só o formato e a validade.
         Um token recusado não muda o estado: o token anterior, se havia, continua
         em ``token`` e no header.
 
         Args:
-            token: JWT da PDPJ, como o que ``auth_govbr()`` obtém.
+            token: JWT da PDPJ, como o que ``auth_govbr()`` obtém ou o copiado
+                do devtools do navegador logado no PJe.
             **kwargs: Nenhum parâmetro adicional é aceito.
 
         Returns:
             Sempre ``True``; token recusado levanta ``ValueError``.
 
         Raises:
-            TypeError: Argumento desconhecido.
+            TypeError: Quando um kwarg desconhecido é passado (schema
+                :class:`InputAuthJusBR`, ``extra="forbid"``).
             ValueError: Quando o token é inválido ou está expirado (ver
                 :func:`juscraper.core.auth.validar_jwt`).
 
@@ -388,23 +450,27 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             id_cnj: Número CNJ, com ou sem máscara, ou uma coleção deles
                 (lista, tupla, a coluna de um DataFrame).
             **kwargs: [Filtros](../filtros.qmd#InputCPOPGJusBR) de
-                :class:`InputCPOPGJusBR`: só ``retomada``, a pasta da coleta
-                retomável. Cada CNJ vai para ela assim que consultado, e repetir a
-                chamada com os mesmos CNJs e a mesma pasta consulta só o que falta
-                ou falhou por motivo passageiro; a tabela devolvida é a da pasta.
+                :class:`InputCPOPGJusBR`. Com ``retomada``, cada CNJ vai para a
+                pasta assim que consultado, e repetir a chamada com os mesmos
+                CNJs e a mesma pasta consulta só o que falta ou falhou por
+                motivo passageiro; a tabela devolvida é a da pasta.
 
         Returns:
             Uma linha por processo encontrado (ou por CNJ, quando a consulta
                 falha ou não acha o processo), com ``processo_pesquisado`` na
                 primeira coluna, ``status_consulta``, ``motivo_falha`` e os
-                detalhes do processo. Sem nenhuma linha, um DataFrame vazio com
-                ``processo`` e ``motivo_falha``, as colunas que toda linha traz.
+                detalhes do processo. ``processo`` sai ``None`` na linha
+                ``entrada_invalida`` da célula vazia. Sem nenhuma linha, um
+                DataFrame vazio com ``processo`` e ``motivo_falha``, as colunas
+                que toda linha traz.
 
         Raises:
-            TypeError: Argumento desconhecido, ou ``id_cnj`` que não é número nem
-                coleção (a tabela inteira, um dicionário).
-            ValidationError: ``id_cnj`` solto inválido (sem 20 dígitos, com
-                letras, em branco).
+            TypeError: Quando um kwarg desconhecido é passado (schema
+                :class:`InputCPOPGJusBR`, ``extra="forbid"``).
+            ValidationError: Quando ``id_cnj`` é um número solto inválido (sem
+                20 dígitos, com letras, em branco).
+            TypeError: Quando ``id_cnj`` não é número nem coleção (a tabela
+                inteira, um dicionário).
             RuntimeError: Quando ``auth(token)`` não foi chamado antes.
             requests.HTTPError: Quando a API responde 401 (token ausente,
                 expirado ou inválido). As linhas já obtidas se perdem, e as
@@ -445,25 +511,27 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 tribunal="JusBR",
                 metodo="cpopg",
                 ordenar=_tabela_cpopg,
+                valido=numero_de_processo_valido,
+                # O CNJ sem pedido entra no aviso sem a pasta e na nota do 401, como a pasta o escreve.
+                anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_CPOPG)
             raise
         if inp.retomada is not None:
-            falhas = _falhas_da_tabela(df, "processo")
+            falhas = falhas_de_processos(df, "processo")
         avisar_falhas(falhas, "JusbrScraper.cpopg", _DESCRICAO_FALHAS_CPOPG)
         return df
 
-    def _consultar_cnj(self, cnj_input: object, falhas: list[str]) -> list[dict[str, Any]]:
+    def _consultar_cnj(self, cnj_input: str, falhas: list[str]) -> list[dict[str, Any]]:
         """Consulta um CNJ: listagem e, para cada processo listado, os detalhes.
 
-        Toda linha sai com ``motivo_falha``: ``None`` quando a consulta respondeu (inclusive
-        o 404 da listagem), o motivo quando a requisição falhou e ``entrada_invalida`` para
-        número inválido, sem pedido. O 401 propaga.
+        Toda linha sai com ``motivo_falha``: ``None`` quando a consulta respondeu
+        (inclusive "Nao encontrado na lista inicial", o 404 da listagem), e o
+        motivo quando a requisição falhou, com ``status_consulta`` igual a
+        ``STATUS_CONSULTA_FALHA``. O 401 propaga. O número inválido da coleção
+        não chega aqui: o laço comum o recusa (``valido=``).
         """
-        if not numero_de_processo_valido(cnj_input):
-            falhas.append(f"processo {cnj_input}: {MOTIVO_ENTRADA_INVALIDA}")
-            return [_linha_de_falha(cnj_input, MOTIVO_ENTRADA_INVALIDA)]
         cnj_cleaned = clean_cnj(cnj_input)
 
         logger.info("Consultando processo CNJ: %s", cnj_cleaned)
@@ -522,13 +590,15 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         binary_uuid: str | None,
         falhas: list[str],
     ) -> _Conteudos:
-        """Baixa texto e binário de um documento, de forma independente; as falhas entram em ``falhas``.
+        """Baixa texto e binário de forma independente para um documento.
 
         Returns:
-            Texto bruto, texto limpo, binário e o motivo combinado por ``motivo_de_varios_pedidos``.
+            Texto bruto, texto limpo, binário e motivo de falha. O motivo é o do
+                bloqueio anti-bot, se um dos dois o teve; senão, o do texto quando
+                o texto falha, senão o do binário. As duas falhas entram em
+                ``falhas``, e o ``None`` de cada conteúdo diz qual faltou.
         """
         numero_processo_clean = clean_cnj(numero_processo)
-        descricao = f"processo {numero_processo}"
         raw_text = None
         motivo_texto = None
         if text_uuid:
@@ -544,7 +614,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                     text_uuid,
                     self.BASE_API_URL_V1_DOCS,
                 ),
-                f"{descricao}, documento {text_uuid}, texto", falhas,
+                f"{rotulo_do_documento(numero_processo, text_uuid)}, texto", falhas,
             )
         cleaned_text = clean_document_text(raw_text)
 
@@ -559,7 +629,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                     binary_uuid,
                     self.BASE_API_URL_V2,
                 ),
-                f"{descricao}, documento {binary_uuid}, binario", falhas,
+                f"{rotulo_do_documento(numero_processo, binary_uuid)}, binario", falhas,
             )
         return raw_text, cleaned_text, raw_binary, motivo_de_varios_pedidos(motivo_texto, motivo_binario)
 
@@ -568,18 +638,10 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         document_metadata: dict[str, Any],
         numero_processo: str,
         falhas: list[str],
-    ) -> dict[str, Any] | None:
-        """Processa uma metadata já validada e produz no máximo uma linha."""
+    ) -> dict[str, Any]:
+        """A linha de um documento com uuid (:func:`_documentos_da_linha`), com os conteúdos baixados."""
         text_uuid = _extract_document_uuid(document_metadata.get('hrefTexto'))
         binary_uuid = _extract_document_uuid(document_metadata.get('hrefBinario'))
-        if not text_uuid and not binary_uuid:
-            logger.warning(
-                "Documento sem UUID extraível em hrefTexto nem hrefBinario "
-                "para o processo %s. Metadados: %s",
-                numero_processo, str(document_metadata)[:200]
-            )
-            return None
-
         logger.debug(
             "[JUSBR DEBUG] doc_meta para processo %s: %r",
             numero_processo, document_metadata,
@@ -618,57 +680,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
 
         return _linha_documento(document_metadata, numero_processo, conteudos)
 
-    def _download_process_documents(
-        self,
-        index: Hashable,
-        row: pd.Series,
-        max_docs_per_process: int | None,
-        already_downloaded: int,
-        falhas: list[str],
-    ) -> list[dict[str, Any]]:
-        """Baixa as linhas válidas de um único processo do DataFrame de entrada."""
-        numero_processo = texto_da_celula(row.get('numeroProcesso'))
-        processo_pesquisado = row.get('processo')
-        if not numero_processo:
-            logger.warning(
-                "Linha %s (CNJ: %s) sem 'numeroProcesso' para download de documentos",
-                index, processo_pesquisado,
-            )
-            return []
-
-        if max_docs_per_process is not None and already_downloaded >= max_docs_per_process:
-            logger.info(
-                "Limite de %d documentos atingido para o processo %s.",
-                max_docs_per_process, numero_processo,
-            )
-            return []
-
-        detalhes = row.get('detalhes')
-        if not isinstance(detalhes, dict):
-            logger.warning(
-                "Campo 'detalhes' não é um dicionário para o processo %s "
-                "(linha %s). Tipo: %s. Pulando documentos.",
-                numero_processo, index, type(detalhes).__name__,
-            )
-            return []
-
-        document_rows: list[dict[str, Any]] = []
-        for document_metadata in _iter_document_metadata(detalhes, numero_processo):
-            if (
-                max_docs_per_process is not None
-                and already_downloaded + len(document_rows) >= max_docs_per_process
-            ):
-                logger.info(
-                    "Limite de %d documentos atingido para o processo %s.",
-                    max_docs_per_process, numero_processo,
-                )
-                break
-            document_row = self._process_single_document(document_metadata, numero_processo, falhas)
-            if document_row is None:
-                continue
-            document_rows.append(document_row)
-        return document_rows
-
     def download_documents(
         self,
         base_df: pd.DataFrame,
@@ -695,14 +706,16 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             max_docs_per_process: Limite de documentos por processo.
                 ``None`` baixa todos; ``0`` não faz downloads. Default ``None``.
             **kwargs: [Filtros](../filtros.qmd#InputDownloadDocumentsJusBR) de
-                :class:`InputDownloadDocumentsJusBR`: só ``retomada``, a pasta da
-                coleta retomável. Cada processo, com os documentos, vai para ela
-                assim que baixado, e repetir a chamada com a mesma tabela e a mesma
-                pasta baixa só o que falta ou falhou por motivo passageiro; outra
-                tabela levanta ``PastaRecusadaError``.
+                :class:`InputDownloadDocumentsJusBR`. Com ``retomada``, cada
+                processo, com os documentos dele, vai para a pasta assim que
+                baixado, e repetir a chamada com a mesma tabela e a mesma pasta
+                baixa só o que falta ou falhou por motivo passageiro; a tabela
+                devolvida é a da pasta. Outra tabela levanta
+                ``PastaRecusadaError``.
 
         Raises:
-            TypeError: Argumento desconhecido.
+            TypeError: Quando um kwarg desconhecido é passado (schema
+                :class:`InputDownloadDocumentsJusBR`, ``extra="forbid"``).
             ValidationError: Quando ``base_df`` não é um DataFrame ou
                 ``max_docs_per_process`` é negativo.
             RuntimeError: Quando ``auth(token)`` não foi chamado antes.
@@ -720,8 +733,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             chamada, emitido quando a coleta termina.
 
         Returns:
-            Uma linha por documento, com metadados, texto limpo,
-                respostas brutas disponíveis e ``motivo_falha``. Sem
+            Uma linha por documento, com ``numero_processo``, que a liga ao
+                processo de ``base_df``, metadados (id, tipo, data, URL), texto
+                limpo, respostas brutas disponíveis e ``motivo_falha``. Sem
                 documento a baixar, sai vazio com as colunas fixas da saída.
 
         Examples: Exemplo
@@ -745,7 +759,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         if not self.token:
             raise RuntimeError(_MENSAGEM_SEM_AUTH)
 
-        downloaded_by_process: dict[str, int] = {}
+        baixados: dict[str, int] = {}
         logger.info("Iniciando download de documentos para %d processos...", len(base_df))
 
         falhas: list[str] = []
@@ -754,18 +768,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             """As linhas seguidas de um processo: o item da retomada, com o limite somado entre elas."""
             linhas: list[dict[str, Any]] = []
             for index, row in grupo:
-                process_key = _processo_da_linha(row)
-                already_downloaded = downloaded_by_process.get(process_key, 0) if process_key else 0
-                document_rows = self._download_process_documents(
-                    index,
-                    row,
-                    max_docs_per_process,
-                    already_downloaded,
-                    falhas,
-                )
-                linhas.extend(document_rows)
-                if process_key:
-                    downloaded_by_process[process_key] = already_downloaded + len(document_rows)
+                numero_processo, documentos = _documentos_da_linha(index, row, max_docs_per_process, baixados)
+                linhas += [self._process_single_document(meta, numero_processo, falhas) for meta in documentos]
             return LinhasDoItem.das_linhas(linhas)
 
         try:
@@ -774,17 +778,20 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 baixar,
                 _build_documents_dataframe,
                 sleep_time=0,  # o intervalo é por documento, em _process_single_document
-                sem_consulta=lambda grupo, motivo: _documentos_sem_pedido(grupo, motivo, max_docs_per_process),
+                sem_consulta=lambda grupo, motivo: _documentos_sem_pedido(
+                    grupo, motivo, max_docs_per_process, baixados
+                ),
                 inp=inp,
                 tribunal="JusBR",
                 metodo="download_documents",
                 identidade={"processos": impressao_das_linhas(base_df, ("processo", "numeroProcesso"))},
                 ordenar=_build_documents_dataframe,
+                anotar=lambda linhas: falhas.extend(_falhas_do_download(linhas)),
             )
         except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
             anotar_falhas_anteriores(erro, falhas, _DESCRICAO_FALHAS_DOCUMENTOS)
             raise
         if inp.retomada is not None:
-            falhas = _falhas_da_tabela(df, "numero_processo")
+            falhas = _falhas_do_download(df)
         avisar_falhas(falhas, "JusbrScraper.download_documents", _DESCRICAO_FALHAS_DOCUMENTOS)
         return df
