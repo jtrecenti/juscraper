@@ -401,8 +401,9 @@ def _abrir_busca(exc: BaseException, request: pytest.FixtureRequest, _monkeypatc
 
     def baixar(pedido: int, falha: BaseException) -> Callable[[Retomada], object]:
         busca = replace(_busca_que_falha_em(portal, (None, None, pedido), falha), listas_da_janela=lambda _p, _j: None)
-        return lambda retomada: baixar_com_teto(busca, None, None, None,
-            OpcoesDaColeta(auto_chunk=False, retomada=retomada))
+        return lambda retomada: baixar_com_teto(
+            busca, None, None, None, OpcoesDaColeta(auto_chunk=False, retomada=retomada)
+        )
 
     with pytest.raises(ColetaParcialError):
         _com_retomada(tmp_path, baixar(2, requests.ConnectionError("portal caiu")))

@@ -190,6 +190,10 @@ def importa_modulo(no: ast.AST, modulo: str) -> TypeGuard[ast.Import | ast.Impor
     return any(nome == modulo or nome.startswith(f"{modulo}.") for nome in nomes)
 
 
+#: As dataclasses que levam a opção de um laço (``OpcoesDaColeta`` e as dos próximos laços).
+OPCOES_DOS_LACOS = frozenset({"OpcoesDaColeta", "OpcoesDoLaco", "OpcoesDaPasta", "ExtrasDaUnidade"})
+
+
 def argumento_nomeado(chamada: ast.Call, nome: str) -> ast.expr | None:
     """O valor passado em ``nome=`` na chamada; ``None`` quando ela não passa ``nome`` por nome.
 
@@ -201,7 +205,7 @@ def argumento_nomeado(chamada: ast.Call, nome: str) -> ast.expr | None:
     opcoes = (
         arg
         for arg in (*chamada.args, *(kw.value for kw in chamada.keywords))
-        if isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name) and arg.func.id.startswith(("Opcoes", "Extras"))
+        if isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name) and arg.func.id in OPCOES_DOS_LACOS
     )
     return next((valor for arg in opcoes if (valor := argumento_nomeado(arg, nome)) is not None), None)
 

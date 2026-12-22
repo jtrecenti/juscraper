@@ -9,11 +9,10 @@ from juscraper.core.html import css_first, element_text, parse_html
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER, RequestFn
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.cnj import clean_cnj
-from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto
+from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto
 from juscraper.utils.pagination import RespostaJson, Retomada, contagem_json
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
-from ...utils.divisao_por_data import OpcoesDaColeta
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRO
 

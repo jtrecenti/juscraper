@@ -18,6 +18,7 @@ from juscraper.utils.divisao_por_data import (
     JanelaDaColeta,
     ListaDoIndice,
     ListasDaJanela,
+    OpcoesDaColeta,
     baixar_com_teto,
 )
 from juscraper.utils.opcoes import Opcao, Opcoes
@@ -27,8 +28,6 @@ from juscraper.utils.pagination import (
     pagina_pedida,
 )
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, data_usuario_iso, to_br_date
-
-from ...utils.divisao_por_data import OpcoesDaColeta
 
 if TYPE_CHECKING:
     from juscraper.utils.pagination import Retomada

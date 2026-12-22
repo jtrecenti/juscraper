@@ -263,8 +263,7 @@ def test_indice_de_listas_pelo_ponto_de_entrada_comum():
     assert not divergencias, (
         "Módulo com listas_da_janela na BuscaComTeto chama baixar_dividindo_por_data ou baixar_paginas_pedidas: "
         "chame baixar_com_teto(busca, paginas, inicio, fim, OpcoesDaColeta(auto_chunk=, primeira=)), que decide "
-        "entre a divisão "
-        "e o laço comum e segue o índice nos dois (docs/_dev/paginacao.md). Arquivo corrigido sai de "
+        "entre a divisão e o laço comum e segue o índice nos dois (docs/_dev/paginacao.md). Arquivo corrigido sai de "
         f"EXCECOES_INDICE_FORA_DO_COMUM. Divergências: {divergencias}"
     )
 
