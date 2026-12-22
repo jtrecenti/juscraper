@@ -24,6 +24,7 @@ from juscraper.utils.opcoes import Opcao, Opcoes
 from juscraper.utils.pagination import (
     PaginaEsperada,
     exigir_pagina,
+    pagina_pedida,
 )
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, data_usuario_iso, to_br_date
 
@@ -341,14 +342,15 @@ def cjsg_download(
         params = {**_build_params(inp, pagina, total, abrir_a_sessao()), **extra}
         return _fetch_page_revalidating(request_fn, session, params)
 
+    @functools.cache
     def base() -> dict:
         return _build_params(inp, 1, 1, abrir_a_sessao())
 
     consulta = _Consulta(pedir, base)
-    if retomada is not None:
-        # Com pasta, a sessão e a página 1 saem do primeiro pedido de página: a pasta completa não pede nada.
-        return _baixar(inp, None, consulta, sleep_time=sleep_time, retomada=retomada)
-    return _baixar(inp, _fetch_page(request_fn, base()), consulta, sleep_time=sleep_time)
+    # Com pasta (e a página 1 na seleção), a sessão e a página 1 saem do primeiro pedido de página (``retomada.md``).
+    adiar = retomada is not None and pagina_pedida(inp.paginas_normalizadas, 1)
+    primeira = None if adiar else _fetch_page(request_fn, base())
+    return _baixar(inp, primeira, consulta, sleep_time=sleep_time, retomada=retomada)
 
 
 def _valores(valor: Parametro) -> list[str]:
@@ -474,12 +476,8 @@ class _Consulta:
         return _Pagina(html, extra)
 
     def pedir_pagina(self, extra: Mapping[str, Parametro], numero: int) -> _Pagina:
-        # As páginas seguintes mandam o total lido na página 1 da lista, pedida antes delas; a seleção sem a
-        # página 1 (``paginas=[2]``) a pede primeiro, só para ler o total.
-        chave = _chave_da_lista(extra)
-        if numero > 1 and chave not in self.totais:
-            self.pedir_pagina(extra, 1)
-        total = self.totais[chave] if numero > 1 else 1
+        # As páginas seguintes mandam o total lido na página 1 da lista, pedida antes delas.
+        total = self.totais[_chave_da_lista(extra)] if numero > 1 else 1
         return self.pagina(self.pedir(numero, total, extra), extra, numero)
 
     def pedir_da_lista(self, extra: Mapping[str, Parametro], numero: int) -> _Pagina:
@@ -527,8 +525,8 @@ def _baixar(
 
     Args:
         inp: Entrada validada de ``cjsg``.
-        primeira: A página 1 da busca, já baixada, que não é pedida de novo; ``None`` com ``retomada``, em que ela
-            sai do primeiro pedido de página (a pasta completa não pede nada).
+        primeira: A página 1 da busca, já baixada, que não é pedida de novo; ``None`` com ``retomada`` e a
+            página 1 na seleção, em que ela sai do primeiro pedido de página (a pasta completa não pede nada).
         consulta: Os pedidos da busca (:class:`_Consulta`).
         sleep_time: Pausa, em segundos, entre as requisições.
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio.

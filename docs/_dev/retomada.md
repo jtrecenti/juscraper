@@ -29,10 +29,10 @@ O motor é único e mora em `utils/pagination/retomada.py`. Ele grava tudo num �
 
 ## Pasta completa sem requisição
 
-O laço comum já cumpre o contrato sozinho: com a coleta completa e `pagina_1 is None`, `baixar_paginas_pedidas` devolve `[]` sem pedido e sem aviso. O furo está no raspador que pede algo antes de chegar ao laço (o formulário e o `POST` da busca, a sessão, o captcha, o token, a página 1 passada em `pagina_1`): com a pasta completa, esses pedidos saem do mesmo jeito, e a chamada que só leria a pasta falha com o portal fora (TJMG, TJRR, TRF3, TJRJ, TJPB e TJPR faziam isso, e nenhum teste olhava a segunda chamada). Duas ligações, as duas já em uso:
+O laço comum já cumpre o contrato sozinho: com a coleta completa e `pagina_1 is None`, `baixar_paginas_pedidas` devolve `[]` sem pedido e sem aviso. O furo está no raspador que pede algo antes de chegar ao laço (o formulário e o `POST` da busca, a sessão, o captcha, o token, a página 1 passada em `pagina_1`): com a pasta completa, esses pedidos saem do mesmo jeito, e a chamada que só leria a pasta falha com o portal fora (TJMG, TJRR, TRF3, TJRJ, TJPB e TJPR faziam isso, e nenhum teste olhava a segunda chamada). Os avisos de uma coleta completa saem do banco ou do laço, e o que só o pedido da busca traz (a mudança do total, a página pedida além do total) não se repete quando a busca não é aberta, como já era no eSAJ. Duas ligações, as duas já em uso:
 
 - o download confere `coleta_completa(retomada, paginas, teto, tribunal=...)` (`utils/pagination/laco.py`) antes de abrir a busca e volta sem pedir nada: o eSAJ (`baixar_no_esaj`), o TRF3, o TJRR e o TJRJ. Sem `retomada`, ela dá `False`;
-- o pedido de preparo vai para dentro do primeiro pedido de página, em `functools.cache` (a sessão e o captcha do TJMG, o `XSRF-TOKEN` do TJPB, a sessão do TJPR, a lista de opções do TJBA e do TJPE), e o raspador passa `primeira=None` a `baixar_com_teto` quando há pasta. A divisão por data decide pelos totais gravados: a pasta completa repete os avisos da divisão pelo banco, sem requisição (`test_retomada_pula_o_dia_subdividido_completo_e_repete_o_aviso_da_lista_cortada`, `tests/utils/test_subdivisao_do_dia.py`).
+- o pedido de preparo vai para dentro do primeiro pedido de página, em `functools.cache` (a sessão e o captcha do TJMG, o `XSRF-TOKEN` do TJPB, a sessão do TJPR, a lista de opções do TJBA e do TJPE), e o raspador passa `primeira=None` a `baixar_com_teto` quando há pasta. Na seleção `paginas` sem a página 1, o TJMG abre a busca antes, porque o gancho das listas da busca categorizada lê a página 1 que ele abriu (`baixar_com_teto` só chama o gancho com a página 1 pedida ou aberta), e a pasta completa dessa seleção ainda pede a sessão. A divisão por data decide pelos totais gravados: a pasta completa repete os avisos da divisão pelo banco, sem requisição (`test_retomada_pula_o_dia_subdividido_completo_e_repete_o_aviso_da_lista_cortada`, `tests/utils/test_subdivisao_do_dia.py`).
 
 A trava (`tests/test_retomada_pasta_completa.py`) lista todo método público com `retomada` em um de três lugares: `CENARIOS` (um portal simulado grava a pasta, a chamada se repete e `responses.calls` tem de ficar vazio), `COBERTOS` (outro teste já confere a repetição sem requisição, com o nome dele) ou `SEM_CENARIO` (o motivo de não haver portal simulado: dívida declarada, e não isenção). Método novo com `retomada` que não está em nenhuma das três reprova. **Pronto**, para ligação nova de `retomada`: o método entra em `CENARIOS` ou `COBERTOS`, e a segunda chamada não pede nada.
 
@@ -42,8 +42,7 @@ Decisão do Bruno (22/12/2026), depois de medir o custo da retomada nos ~35 rasp
 
 - Nenhum motor de divisão novo e nenhuma semântica de retomada por família. O que falta a um tribunal se liga ao motor que existe (`baixar_paginas_pedidas`, `baixar_com_teto`, `baixar_em_lote`, `ColetaPorCursor`).
 - O eSAJ (`_esaj/janelas.py`), o STF (`stf/_coleta.py`) e o eproc do TJSP (`tjsp/eproc/coleta.py`) só migram para `BuscaComTeto` quando forem mexidos por outro motivo.
-- O que o raspador pede antes do laço só se pede quando há página a pedir.
-- Toda ligação nova de `retomada` passa pela trava acima.
+- Toda ligação nova de `retomada` passa pela trava acima, e o que o raspador pede antes do laço só se pede quando há página a pedir.
 - Não há tabela de avisos no banco nem marca de pasta concluída que pule o download: foi tentada e revertida (#1194), porque pulava o `baixar` inteiro e calava os avisos que a retomada da divisão repete.
 
 ## Garantias e modelo de dados

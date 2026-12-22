@@ -106,7 +106,7 @@ def test_divisao_interrompida_retoma_sem_pedir_janela_nem_lista_completas(portal
     assert not any(pedido["dataJulgamentoInicial"] == "" for pedido in portal.pedidos)
 
 
-def test_coleta_completa_volta_sem_requisicao_e_repete_o_aviso_da_divisao(portal, tmp_path):
+def test_coleta_completa_volta_sem_requisicao_e_nao_repete_o_aviso_da_primeira_divisao(portal, tmp_path):
     tjmg = jus.scraper("tjmg")
     primeira = tjmg.cjsg("dano moral", retomada=tmp_path)
     portal.pedidos.clear()
@@ -122,6 +122,17 @@ def test_coleta_completa_volta_sem_requisicao_e_repete_o_aviso_da_divisao(portal
     assert _n_capturas() == capturas
     assert not any("Ela será dividida" in str(aviso.message) for aviso in avisos)
     pd.testing.assert_frame_equal(primeira, segunda)
+
+
+@pytest.mark.usefixtures("portal")
+def test_selecao_sem_a_pagina_1_le_as_listas_da_busca_categorizada_com_e_sem_pasta(tmp_path):
+    tjmg = jus.scraper("tjmg")
+    sem_retomada = _categorizada(tjmg, paginas=[2])
+    assert not sem_retomada.empty
+
+    com_retomada = _categorizada(tjmg, paginas=[2], retomada=tmp_path)
+
+    pd.testing.assert_frame_equal(com_retomada, sem_retomada)
 
 
 @pytest.mark.usefixtures("portal")

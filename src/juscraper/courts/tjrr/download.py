@@ -522,7 +522,6 @@ def cjsg_download_manager(
     Raises:
         PaginaInesperadaError: Os casos listados no ``cjsg`` do raspador.
     """
-    # Com a pasta completa, a busca não é aberta: o laço de páginas, que sabe disso, vem depois dela.
     if coleta_completa(retomada, inp.paginas_normalizadas, None, tribunal="TJRR"):
         return []
     form_fields = _get_form_fields(request_fn)

@@ -86,9 +86,8 @@ def _completa(previstas: tuple[int, list[int]] | None, gravadas: dict[int, Pagin
 def coleta_completa(retomada: Retomada | None, paginas: Paginas | None, teto: int | None, *, tribunal: str) -> bool:
     """``True`` se os totais gravados na ``retomada`` indicam que nenhuma das ``paginas`` falta.
 
-    É o que o download que abre a busca antes do laço (o eSAJ, o TRF3, o TJRJ, o TJRR) confere antes de abri-la:
-    com a pasta completa, volta sem pedir nada, como o laço comum faz sozinho (``pagina_1 is None``). Sem
-    ``retomada``, ``False``.
+    O download que abre a busca antes do laço a confere antes de abri-la: com a pasta completa, volta sem pedir
+    nada, como o laço comum faz sozinho (``pagina_1 is None``). Sem ``retomada``, ``False``.
     """
     if retomada is None:
         return False

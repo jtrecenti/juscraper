@@ -1,31 +1,22 @@
 """Pasta completa volta sem requisição: a trava do contrato de ``docs/_dev/retomada.md``.
 
-Para cada método público com ``retomada=``, uma coleta pequena num portal de mentira grava a pasta, a mesma chamada
-é repetida e não pode pedir nada ao portal: nem a página, nem a sessão, nem o formulário, nem a lista de opções.
-O furo que ela fecha é o do download que abre a busca antes do laço de páginas, que sozinho não pediria nada (o
-TRF3, o TJRR, o TJRJ e o TJMG faziam isso, e nenhum outro teste olhava a segunda chamada).
-
-Cada método de ``METODOS`` tem um destes três lugares:
-
-- ``CENARIOS``: o portal de mentira montado aqui, que reaproveita os dos contratos do tribunal;
-- ``COBERTOS``: um teste de outro arquivo que já grava a pasta e confere que a repetição não pede nada, com o nome
-  dele (o laço de itens, ``test_lote_interrompido_retoma_so_o_que_falta_e_da_o_mesmo_resultado``);
-- ``SEM_CENARIO``: o motivo de não haver portal simulado. É dívida, e não isenção: ligação nova de ``retomada``
-  entra em ``CENARIOS`` ou ``COBERTOS``, e a que sai de ``SEM_CENARIO`` ganha o cenário.
+A seção **Pasta completa sem requisição** dele explica as três listas, ``CENARIOS``, ``COBERTOS`` e ``SEM_CENARIO``.
+Para cada método de ``METODOS``, uma coleta pequena num portal de mentira grava a pasta, a mesma chamada é repetida
+e não pode pedir nada ao portal: nem a página, nem a sessão, nem o formulário, nem a lista de opções.
 """
 from __future__ import annotations
 
 import warnings
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
-from typing import Any, NamedTuple
+from typing import Any
 
 import pandas as pd
 import pytest
 import responses
 
 import juscraper as jus
-from juscraper.courts.tjes import download as tjes_download
 from juscraper.courts.tjmg import download as tjmg_download
 from tests import test_contrato_paginas_explicitas as portais
 from tests._esaj.cjsg import add_get as esaj_add_get
@@ -45,27 +36,14 @@ from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
 from tests.trf3._cjsg_mock import add_page as trf3_add_page
 from tests.trf3._cjsg_mock import add_search as trf3_add_search
 
-pytestmark = [
-    pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning"),
-    pytest.mark.usefixtures("txtcaptcha_falso"),  # o do TJMG; nos demais, não é usado
-]
+pytestmark = pytest.mark.usefixtures("txtcaptcha_falso")  # o do TJMG; nos demais, não é usado
 
 Chamada = Callable[[Path], Any]
 
 
-@pytest.fixture(autouse=True)
-def _sem_tls_navegador_no_cjsg_do_trf3(monkeypatch):
+def _trf3(mocker) -> Chamada:
     """Como ``tests/trf3/conftest.py``: o ``cjsg`` não monta o adapter de TLS e o ``responses`` intercepta."""
-    monkeypatch.setattr("juscraper.courts.trf3.cjsg_download.montar_tls_navegador", lambda *_: None)
-
-
-class Cenario(NamedTuple):
-    """``registrar(mocker)`` põe o portal de mentira no ``responses`` e devolve a chamada com a pasta."""
-
-    registrar: Callable[[Any], Chamada]
-
-
-def _trf3(_mocker) -> Chamada:
+    mocker.patch("juscraper.courts.trf3.cjsg_download.montar_tls_navegador", return_value=None)
     from tests.trf3.test_cjsg_contract import SEMESTRE, _semestre  # noqa: PLC0415 - o módulo importa o conftest do TRF3
 
     trf3_add_search(_semestre("medicamento"), "results_normal_page_01.html")
@@ -103,7 +81,7 @@ def _tjmg(mocker) -> Chamada:
     return lambda pasta: jus.scraper("tjmg", sleep_time=0).cjsg("dano moral", retomada=pasta)
 
 
-def _portal_de_uma_url(sigla: str, metodo: str = "cjsg") -> Cenario:
+def _portal_de_uma_url(sigla: str, metodo: str = "cjsg") -> Callable[[Any], Chamada]:
     """Os portais JSON ou HTML de uma URL só de ``test_contrato_paginas_explicitas.py``, as páginas 1 e 2."""
 
     def registrar(_mocker) -> Chamada:
@@ -111,10 +89,10 @@ def _portal_de_uma_url(sigla: str, metodo: str = "cjsg") -> Cenario:
         raspador = jus.scraper(sigla, sleep_time=0)
         return lambda pasta: getattr(raspador, metodo)("dano moral", paginas=[1, 2], retomada=pasta)
 
-    return Cenario(registrar)
+    return registrar
 
 
-def _esaj_cjsg(sigla: str) -> Cenario:
+def _esaj_cjsg(sigla: str) -> Callable[[Any], Chamada]:
     """O ``cjsg`` dos eSAJ de ``tests/_esaj/cjsg.py`` (menos o TJSP, que tem o POST dele): o POST e as páginas 1 e 2."""
 
     def registrar(_mocker) -> Chamada:
@@ -123,18 +101,13 @@ def _esaj_cjsg(sigla: str) -> Cenario:
             esaj_add_get(sigla, pagina, f"cjsg/results_normal_page_0{pagina}.html")
         return lambda pasta: jus.scraper(sigla, sleep_time=0).cjsg("dano moral", paginas=range(1, 3), retomada=pasta)
 
-    return Cenario(registrar)
+    return registrar
 
 
 def _tjes_cjpg(_mocker) -> Chamada:
     """O ``cjpg`` do TJES usa o download do ``cjsg``, com ``core=pje1g``."""
     corpo = load_sample("tjes", "cjpg/results_normal_page_02.json")
-    responses.add_callback(
-        responses.GET,
-        f"{tjes_download.BASE_URL}/search",
-        callback=lambda request: (200, {}, corpo_da_pagina(corpo, portais._pagina_da_query(request))),  # noqa: SLF001
-        content_type="application/json",
-    )
+    portais._registrar_busca("tjes", corpo_de=partial(corpo_da_pagina, corpo))  # noqa: SLF001
     return lambda pasta: jus.scraper("tjes", sleep_time=0).cjpg_download("dano moral", paginas=[3, 2], retomada=pasta)
 
 
@@ -146,15 +119,15 @@ def _tjpr(_mocker) -> Chamada:
     return lambda pasta: jus.scraper("tjpr", sleep_time=0).cjsg("dano moral", paginas=range(1, 3), retomada=pasta)
 
 
-CENARIOS: dict[tuple[str, str], Cenario] = {
-    ("trf3", "cjsg"): Cenario(_trf3),
-    ("tjrr", "cjsg"): Cenario(_tjrr),
-    ("tjrj", "cjsg"): Cenario(_tjrj),
-    ("tjmg", "cjsg"): Cenario(_tjmg),
+CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
+    ("trf3", "cjsg"): _trf3,
+    ("tjrr", "cjsg"): _tjrr,
+    ("tjrj", "cjsg"): _tjrj,
+    ("tjmg", "cjsg"): _tjmg,
     **{(sigla, "cjsg"): _portal_de_uma_url(sigla) for sigla in portais.PORTAIS},
     **{(sigla, "cjsg"): _esaj_cjsg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
-    ("tjpr", "cjsg"): Cenario(_tjpr),
-    ("tjes", "cjpg"): Cenario(_tjes_cjpg),
+    ("tjpr", "cjsg"): _tjpr,
+    ("tjes", "cjpg"): _tjes_cjpg,
 }
 
 _LOTE = "test_retomada_contract.py::test_lote_interrompido_retoma_so_o_que_falta_e_da_o_mesmo_resultado"
@@ -227,13 +200,9 @@ SEM_CENARIO: dict[tuple[str, str], str] = {
 }
 
 
-def _metodos_com_retomada() -> list[tuple[str, str]]:
-    return sorted(
-        chave for chave, (modulo, classe) in INPUT_SCHEMAS.items() if "retomada" in resolve(modulo, classe).model_fields
-    )
-
-
-METODOS = _metodos_com_retomada()
+METODOS = sorted(
+    chave for chave, (modulo, classe) in INPUT_SCHEMAS.items() if "retomada" in resolve(modulo, classe).model_fields
+)
 
 
 def test_todo_metodo_com_retomada_tem_cenario_cobertura_ou_motivo():
@@ -247,13 +216,18 @@ def test_todo_metodo_com_retomada_tem_cenario_cobertura_ou_motivo():
     )
     fora = sorted(set(listados) - set(METODOS))
     assert not fora, f"Método sem retomada= em alguma lista de tests/test_retomada_pasta_completa.py: {fora}"
+    sumidos = sorted(
+        teste for teste in set(COBERTOS.values())
+        if f"def {teste.split('::')[1]}(" not in (Path(__file__).parent / teste.split("::")[0]).read_text("utf-8")
+    )
+    assert not sumidos, f"Teste de COBERTOS que não existe mais (renomeado ou apagado): {sumidos}"
 
 
 @pytest.mark.parametrize("chave", list(CENARIOS), ids=[".".join(chave) for chave in CENARIOS])
 @responses.activate
 def test_pasta_completa_volta_sem_requisicao(chave, mocker, tmp_path):
     mocker.patch("time.sleep")
-    chamar = CENARIOS[chave].registrar(mocker)
+    chamar = CENARIOS[chave](mocker)
     pasta = tmp_path / "pasta"
 
     with warnings.catch_warnings():

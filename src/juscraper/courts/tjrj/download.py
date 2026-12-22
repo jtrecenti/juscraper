@@ -297,7 +297,6 @@ def cjsg_download(
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
             as tabelas ficam na pasta.
     """
-    # Com a pasta completa, a busca não é aberta: o laço de páginas, que sabe disso, vem depois dela.
     if coleta_completa(retomada, inp.paginas_normalizadas, None, tribunal="TJRJ"):
         return []
     page_seq = _init_session(request_fn, inp)

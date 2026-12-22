@@ -273,7 +273,9 @@ def cjsg_download(
     }
 
     # A sessão abre antes do primeiro pedido de página, e não no começo do download: a pasta completa não pede nada.
-    abrir_a_sessao = functools.cache(lambda: populate_session(request_fn, BASE_URL))
+    @functools.cache
+    def abrir_a_sessao() -> None:
+        populate_session(request_fn, BASE_URL)
 
     def _fetch_page(pagina_atual: int) -> str:
         abrir_a_sessao()
