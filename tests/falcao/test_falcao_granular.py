@@ -84,6 +84,7 @@ def test_parse_documentos_renomeia_processo_e_datas():
         ),
         # OJ de orgao fora do mapa e sem id: nada a desambigua, entao sem chave.
         ({"tribunal": "TST", "tipo": "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA", "numero": "50"}, None),
+        ({"tribunal": "TRT2", "tipo": "ORIENTACAO_JURISPRUDENCIAL", "numero": "5", "id": ""}, None),
         # OJ de orgao fora do mapa: o id garante a unicidade.
         (
             {"tribunal": "TRT2", "tipo": "ORIENTACAO_JURISPRUDENCIAL", "numero": "5", "id": 77,

@@ -92,16 +92,20 @@ def _chave_precedente(doc: dict[str, Any]) -> str | None:
     tem_id = ident not in (None, "")
     if not tem_id and doc.get("idTema") not in (None, ""):
         return f"{tribunal}-idTema{doc['idTema']}"
-    if not tipo or numero in (None, ""):
+    if not (isinstance(tipo, str) and tipo) or numero in (None, ""):
         return f"{tribunal}-id{ident}" if tem_id else None
-    partes = [tribunal, _TIPOS_PRECEDENTE.get(tipo, tipo)]
+    sufixo: str | None = str(numero)
     if tipo.startswith("ORIENTACAO_JURISPRUDENCIAL"):
-        orgao = _ORGAOS_OJ.get(doc.get("orgaoJulgador") or "")
-        if orgao is None:
-            return f"{'-'.join(partes)}-{numero}-id{ident}" if tem_id else None
-        partes.append(orgao)
-    partes.append(str(numero))
-    return "-".join(partes)
+        sufixo = _sufixo_da_oj(doc, numero, ident if tem_id else None)
+    return f"{tribunal}-{_TIPOS_PRECEDENTE.get(tipo, tipo)}-{sufixo}" if sufixo else None
+
+
+def _sufixo_da_oj(doc: dict[str, Any], numero: object, ident: object) -> str | None:
+    """Órgão e número da OJ; com órgão fora de ``_ORGAOS_OJ``, o número e o ``id``, ou ``None`` sem ``id``."""
+    orgao = _ORGAOS_OJ.get(doc.get("orgaoJulgador") or "")
+    if orgao:
+        return f"{orgao}-{numero}"
+    return f"{numero}-id{ident}" if ident is not None else None
 
 
 def _texto_limpo(html: object) -> str | None:
