@@ -206,7 +206,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """Pesquisa jurisprudência de segundo grau e do Colégio Recursal do TJSP (CJSG).
 
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
-        :meth:`EsajSearchScraper.cjsg`, mas ``pesquisa`` aceita string vazia,
+        ``EsajSearchScraper.cjsg``, mas ``pesquisa`` aceita string vazia,
         para buscar só por filtros. O eSAJ aceita até 1 ano entre
         ``data_julgamento_inicio`` e ``data_julgamento_fim``; com
         ``auto_chunk`` (o default), o intervalo maior é dividido em janelas, e
@@ -382,7 +382,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         """Pesquisa jurisprudência de primeiro grau do TJSP (CJPG).
 
         Com ``fonte="esaj"`` (o default), busca no eSAJ, como
-        :meth:`EsajCjpgScraper.cjpg`. O eSAJ aceita até 1 ano entre
+        ``EsajCjpgScraper.cjpg``. O eSAJ aceita até 1 ano entre
         ``data_julgamento_inicio`` e ``data_julgamento_fim``; com
         ``auto_chunk`` (o default), o intervalo maior é dividido em janelas.
 
@@ -490,7 +490,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
         A pasta com as subpastas ``esaj`` e ``eproc`` (de ``fonte="eproc"`` ou
         ``"ambos"``) é lida fonte a fonte; a sem elas, como a do eSAJ
-        (:meth:`EsajCjpgScraper.cjpg_parse`).
+        (``EsajCjpgScraper.cjpg_parse``).
 
         Args:
             path: Arquivo HTML ou diretório com os arquivos baixados, ou a

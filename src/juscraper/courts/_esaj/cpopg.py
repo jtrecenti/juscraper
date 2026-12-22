@@ -415,7 +415,7 @@ class EsajCpopgScraper(EsajSearchScraper):
             ValueError: Quando ``path`` é um diretório sem falha de download
                 registrada e nenhum arquivo dele pode ser lido, ou quando
                 ``path`` é um arquivo com extensão diferente de ``.html``. Ver
-                :func:`~.cpopg_parse.cpopg_parse_manager`.
+                ``cpopg_parse_manager``.
         """
         if e_pasta_de_retomada(path):
             vazias = {
