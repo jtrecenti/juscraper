@@ -31,8 +31,8 @@ from pydantic.fields import FieldInfo
 from juscraper.core.celula import celula_vazia
 from juscraper.schemas import NumeroDeProcessoConferido
 from juscraper.schemas.lote import IdsDoLote
+from tests.schemas._filtro_de_lista_sem_item_vazio import _tem_lista
 from tests.schemas._registro import payload_minimo, resolve, schemas_mapeados
-from tests.schemas.test_filtro_de_lista_sem_item_vazio import _tem_lista
 
 #: Nomes de campo de número de processo nos ``Input*``.
 _NOMES = frozenset({"id_cnj", "numero_processo", "numeros_processo", "processo", "processos"})

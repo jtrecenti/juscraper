@@ -14,6 +14,7 @@ from tests._ast_do_pacote import Funcao, arvore_do_teste, nome_chamado, nome_de,
 ANALISAM_POR_CONTA_PROPRIA = {
     "_ast_do_pacote.py": "o andaime que guarda as árvores",
     "test_encoding_explicito.py": "analisa também scripts/, fora de tests/",
+    "test_imports_entre_testes.py": "o metateste aplica a mesma função a uma pasta temporária",
     "test_integracao_por_endpoint.py": "o metateste aplica a mesma função a uma pasta temporária",
 }
 

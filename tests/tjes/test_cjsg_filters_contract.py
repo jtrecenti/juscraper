@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 import juscraper as jus
 from tests._helpers import load_sample, params_enviados
-from tests.tjes.test_cjsg_contract import BASE, _add_page, _clausula
+from tests.tjes._cjsg_contract import BASE, _add_page, _clausula
 
 
 @responses.activate

@@ -15,15 +15,14 @@ nome com dígito, fica com ``docs/sphinx_roles.lua`` e com o gate de
 ``tests/test_docs_papeis_sphinx.py``.
 """
 
-import ast
 import hashlib
 import re
-from collections.abc import Iterator
 from pathlib import Path
 
 import yaml
 
-from tests._ast_do_pacote import MODULO, arvores_do_pacote, nome_qualificado, nos_com_escopo
+from tests._ast_do_pacote import arvores_do_pacote
+from tests._docs_interlinks import _docstrings
 
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"
@@ -39,16 +38,6 @@ _LINHA_SEE_ALSO = re.compile(r"\s*see also\s*:", re.IGNORECASE)
 # cópia em docs/_extensions/interlinks/, trazer o arquivo da tag nova sem
 # editar e trocar o hash e a tag no comentário de docs/_quarto.yml.
 _SHA256_INTERLINKS_LUA = "491cc9bf90b3d0bb6eca50ba1b32dcfa87d900d44723fdd8a17af88d3108dbe6"
-
-
-def _docstrings(arvore: ast.Module) -> Iterator[tuple[str, str]]:
-    """Gera ``(qualname, docstring)`` do módulo e de cada classe e função."""
-    texto_modulo = ast.get_docstring(arvore)
-    if texto_modulo:
-        yield MODULO, texto_modulo
-    for escopo, no, _funcao in nos_com_escopo(arvore):
-        if isinstance(no, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and (texto := ast.get_docstring(no)):
-            yield nome_qualificado(escopo, no), texto
 
 
 def _varrer_see_also(docstring: str) -> tuple[list[str], list[str]]:

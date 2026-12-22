@@ -27,10 +27,10 @@ import pytest
 from bs4 import BeautifulSoup
 
 from juscraper import _SCRAPERS
+from tests._docs_papeis_sphinx import EXIGE_QUARTO
 from tests._helpers import classe_da_sigla, classes_publicadas, config_quarto
 from tests._tooling import carregar_script
-from tests.schemas.test_docstring_parity import filtros
-from tests.test_docs_papeis_sphinx import EXIGE_QUARTO
+from tests.schemas._filtros_docs import filtros
 
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"

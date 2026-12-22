@@ -21,7 +21,7 @@ from juscraper.courts.tjrn.download import BASE_URL as TJRN_URL
 from juscraper.courts.tjro.download import BASE_URL as TJRO_URL
 from juscraper.courts.tjto.download import EMENTA_URL as TJTO_EMENTA_URL
 from tests._helpers import chamadas_para
-from tests.tjmt.test_cjsg_contract import API_URL as TJMT_URL
+from tests.tjmt._cjsg_contract import API_URL as TJMT_URL
 from tests.tjpb._helpers import add_get_classes
 
 HTML = "<html><body>Sistema indisponivel</body></html>"

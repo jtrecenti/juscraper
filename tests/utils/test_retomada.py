@@ -20,9 +20,8 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
-from juscraper.schemas import DiretorioMixin, PaginasMixin, RetomadaMixin
+from juscraper.schemas import PaginasMixin, RetomadaMixin
 from juscraper.utils.pagination import (
-    Contagem,
     PastaDeRetomada,
     Retomada,
     _identidade,
@@ -38,7 +37,7 @@ from juscraper.utils.pagination.chaves import LIMITE_DA_CHAVE, chave_canonica, c
 from juscraper.utils.pagination.laco import OpcoesDoLaco
 from juscraper.utils.pagination.retomada import BANCO, FORMATO, ExtrasDaUnidade, abrir_retomada, travar_pasta
 from juscraper.utils.params import apply_input_pipeline_search
-from tests._helpers import com_nota
+from tests.utils._retomada import POR_PAGINA, _contagem, _Entrada, _pagina, _parse, _Portal
 
 
 def _meta(pasta: Path, chave: str) -> Any:
@@ -57,48 +56,8 @@ def _da_pasta(pasta: PastaDeRetomada, ler: Callable[[list], pd.DataFrame]) -> pd
     return tabela_da_retomada(pasta, ler, tribunal="TESTE", metodo="cjsg")
 
 
-POR_PAGINA = 2
-
-
-class _Entrada(PaginasMixin, RetomadaMixin, DiretorioMixin):
-    pesquisa: str = "dano"
-
-
-def _pagina(numero: int, total: int = 5) -> dict:
-    inicio = (numero - 1) * POR_PAGINA
-    itens = [f"doc{i}" for i in range(inicio, min(inicio + POR_PAGINA, total))]
-    return {"pagina": numero, "total": total, "itens": itens}
-
-
-def _parse(paginas: list[dict]) -> pd.DataFrame:
-    linhas = [{"id": item, "pagina": p["pagina"], "data": date(2024, 1, 1) if item != "doc1" else pd.NaT}
-              for p in paginas for item in p["itens"]]
-    return pd.DataFrame(linhas, columns=["id", "pagina", "data"])
-
-
-def _contagem(pagina: dict) -> Contagem:
-    total = pagina["total"]
-    return Contagem(n_pags=-(-total // POR_PAGINA), n_resultados=total)
-
-
 def _itens(pagina: dict) -> tuple[int, list[str]]:
     return len(pagina["itens"]), pagina["itens"]
-
-
-class _Portal:
-    """O ``buscar`` de mentira: conta as páginas pedidas e falha nas de ``falhar``."""
-
-    def __init__(self, total: int = 5, falhar: tuple[int, ...] = (), nota: str | None = None) -> None:
-        self.total = total
-        self.falhar = set(falhar)
-        self.nota = nota
-        self.pedidas: list[int] = []
-
-    def __call__(self, pagina: int) -> dict:
-        self.pedidas.append(pagina)
-        if pagina in self.falhar:
-            raise com_nota(ConnectionError(f"página {pagina}"), self.nota)
-        return _pagina(pagina, self.total)
 
 
 def _baixar(pasta, portal: _Portal, paginas=None, **extra) -> pd.DataFrame:

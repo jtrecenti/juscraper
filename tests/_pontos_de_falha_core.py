@@ -56,7 +56,7 @@ from tests._amostras_de_falha import (
     sobe_ou,
     sobe_se_propaga,
 )
-from tests.utils.test_divisao_por_data import (
+from tests.utils._divisao_por_data import (
     _FALHA_NO_MEIO,
     HOJE,
     PISO,
@@ -67,8 +67,8 @@ from tests.utils.test_divisao_por_data import (
     _PortalComIndice,
     _um_por_dia,
 )
-from tests.utils.test_retomada import _contagem, _Entrada, _pagina, _parse
-from tests.utils.test_retomada import _Portal as _PortalDePaginas
+from tests.utils._retomada import _contagem, _Entrada, _pagina, _parse
+from tests.utils._retomada import _Portal as _PortalDePaginas
 
 LOG = logging.getLogger("juscraper.testes.matriz")
 TRADUZ = "traduz"

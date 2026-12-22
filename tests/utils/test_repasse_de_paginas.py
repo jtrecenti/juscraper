@@ -10,7 +10,7 @@ import pytest
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.utils.divisao_por_data import OpcoesDaColeta, baixar_com_teto
 from juscraper.utils.pagination import selecao_de_paginas
-from tests.utils.test_divisao_por_data import (  # noqa: F401 - a fixture autouse do relógio da divisão
+from tests.utils._divisao_por_data import (  # noqa: F401 - a fixture autouse do relógio da divisão
     _busca,
     _hoje,
     _na_pasta,

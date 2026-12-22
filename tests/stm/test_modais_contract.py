@@ -10,32 +10,18 @@ import pandas as pd
 import pytest
 import responses
 from pydantic import ValidationError
-from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, PastaRecusadaError
-from juscraper.courts.stm.download import build_modal_params
 from juscraper.courts.stm.modais import COLUNAS_MODAIS, MODAL_URL, TIPOS_MODAL
 from juscraper.courts.stm.parse import cjsg_parse_manager
-from tests._helpers import avisos_de_falha, load_sample, load_sample_bytes, params_enviados
+from tests._helpers import avisos_de_falha, load_sample, params_enviados
 from tests.stm._cjsg import add_page
+from tests.stm._modais_contract import ID, _modal
 
-ID = "fde435a51e657229ddd7f670b2a704e3"  # o acórdão de cjsg/single_page.html
 ID_VAZIO = "00a29c68e4e2bb49470a658c15b12c02"
 ID_SEM_NOTAS = "0005e6ecf99453537a4916ce814ccadd"
 ID_C1 = "0194b2f138c49034dbff62434598e666"
-
-
-def _modal(id_documento: str, tipo: str, sample: str | None = None, **kwargs) -> None:
-    if sample is not None:
-        kwargs["body"] = load_sample_bytes("stm", f"modais/{sample}")
-    responses.add(
-        responses.GET,
-        MODAL_URL,
-        content_type="text/html; charset=UTF-8",
-        match=[query_param_matcher(build_modal_params("jurisprudencia", id_documento, tipo))],
-        **kwargs,
-    )
 
 
 def _pedidos() -> list[tuple[str, str]]:

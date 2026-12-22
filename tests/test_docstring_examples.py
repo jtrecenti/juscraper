@@ -5,7 +5,7 @@ import inspect
 import griffe
 import pytest
 
-from tests.test_docstring_griffe import _motivo_dos_exemplos
+from tests._docstring_griffe import _motivo_dos_exemplos
 
 
 def problemas_da_docstring(texto: str) -> str | None:

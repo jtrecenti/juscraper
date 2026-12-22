@@ -40,17 +40,8 @@ from h2.errors import ErrorCodes
 from juscraper.core.captcha import decifrar_captcha
 from juscraper.core.http import HTTPScraper, conexao_fechada_pelo_servidor
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
+from tests._extras_reais import EXIGE_EXTRAS, MODULO_DO_EXTRA
 from tests._helpers import ConexaoLocal, cortar_o_corpo, responder_ok, servidor_local
-
-EXIGE_EXTRAS = "JUSCRAPER_EXIGE_EXTRAS"
-
-#: Módulo que cada extra de usuário traz; ``tests/ci_workflows/`` confere que
-#: a lista é a dos extras do ``pyproject.toml``, fora as ferramentas.
-MODULO_DO_EXTRA = {
-    "tls": "curl_cffi.requests",
-    "navegador": "playwright.sync_api",
-    "captcha": "txtcaptcha",
-}
 
 
 def _extra(nome: str) -> ModuleType:

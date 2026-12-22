@@ -16,7 +16,7 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from juscraper.courts._esaj.falhas_processo import ARQUIVO_FALHAS
 from tests._helpers import chamadas_para, load_sample_bytes
-from tests.tjsp.test_cposg_contract import CNJ, _registrar_busca, _registrar_movimentacoes
+from tests.tjsp._cposg_contract import CNJ, _registrar_busca, _registrar_movimentacoes
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 

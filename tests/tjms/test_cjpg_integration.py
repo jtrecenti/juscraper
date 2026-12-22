@@ -11,7 +11,7 @@ import pytest
 import juscraper as jus
 from juscraper.courts.tjms.client import TJMSScraper
 from tests._cjsg_integracao import conferir_relator_do_cjpg
-from tests.tjsp.test_arvore_integration import ARVORE_COLUNAS
+from tests.tjsp._arvore_integration import ARVORE_COLUNAS
 
 
 @pytest.fixture(scope="module")

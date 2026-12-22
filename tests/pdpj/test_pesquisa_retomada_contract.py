@@ -18,7 +18,7 @@ import responses
 from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from tests._helpers import load_sample, params_enviados
-from tests.pdpj.test_pdpj_contract import _mk_scraper
+from tests.pdpj._raspador import _mk_scraper
 
 N_PAGINAS = 4
 _MODELO = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))

@@ -12,9 +12,9 @@ from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
 from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
-from tests.test_docs_papeis_sphinx import EXIGE_QUARTO
-from tests.test_docs_readme_index import EXTRAS_INTERNOS
-from tests.test_extras_reais import EXIGE_EXTRAS, MODULO_DO_EXTRA
+from tests._docs_papeis_sphinx import EXIGE_QUARTO
+from tests._docs_readme_index import EXTRAS_INTERNOS
+from tests._extras_reais import EXIGE_EXTRAS, MODULO_DO_EXTRA
 
 RAIZ = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))

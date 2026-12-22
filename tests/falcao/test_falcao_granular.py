@@ -15,7 +15,7 @@ from juscraper.core.exceptions import BotChallengeBlockedError, BuscaRecusadaErr
 from juscraper.core.failures import motivo_falha
 from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
-from tests.falcao.test_falcao_contract import _sample
+from tests.falcao._falcao_contract import _sample
 
 
 def _documento(colecao: str, **campos) -> dict:

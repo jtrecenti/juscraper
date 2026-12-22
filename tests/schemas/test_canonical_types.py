@@ -35,6 +35,7 @@ from juscraper.schemas import (
     SearchBase,
 )
 from juscraper.schemas.lote import IdsDoLote
+from tests.schemas._canonical_types import DEPRECATED_SYNONYMS
 from tests.schemas._registro import INPUT_SCHEMAS, OUTPUT_SCHEMAS, SchemaMapeado, resolve, schemas_mapeados
 
 # Fonte da verdade Input: bases/mixins que concretos de Input podem
@@ -65,29 +66,6 @@ def _collect(bases):
 
 CANONICAL_INPUT_TYPES = _collect(_INPUT_BASES)
 CANONICAL_OUTPUT_TYPES = _collect(_OUTPUT_BASES)
-
-
-# Sinonimos deprecados: aparecer num schema concreto Input/Output e bug.
-# Mensagem explica o canonico para facilitar a correcao.
-DEPRECATED_SYNONYMS: dict[str, str] = {
-    "magistrado": "relator",
-    "relatora": "relator",
-    "nr_processo": "numero_processo (Input) / processo (Output)",
-    "numero_unico": "processo (Output)",
-    "numero_cnj": "numero_processo (Input) / id_cnj em consulta CNJ",
-    "classe_cnj": "classe",
-    "classe_judicial": "classe",
-    "assunto_cnj": "assunto",
-    "assunto_principal": "assunto",
-    # refs #232 — singular canonico para IDs de filtro de busca (cjpg/cjsg).
-    "classes": "classe",
-    "assuntos": "assunto",
-    "varas": "vara",
-    # Onde procurar ``pesquisa``. ``inteiro_teor`` fica de fora: e coluna de
-    # texto integral no Output de TRF3 e TJPI.
-    "campo": "buscar_em",
-    "query_scope": "buscar_em",
-}
 
 
 # Excecoes de tipo keyed por (nome_da_classe, nome_do_campo). Documentam

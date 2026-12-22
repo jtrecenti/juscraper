@@ -23,6 +23,7 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
+from tests._numeros_de_processo_nas_consultas import CONSULTAS
 from tests.pdpj._raspador import _mk_scraper as _pdpj
 
 _INVALIDOS = ["123", None, "", float("nan"), "0000000-00.0000.0.00.0000x"]
@@ -33,22 +34,6 @@ _NA_LINHA = ["123", None, None, None, "0000000-00.0000.0.00.0000x"]
 def _raspador(sigla: str) -> Any:
     return _pdpj() if sigla == "pdpj" else jus.scraper(sigla, sleep_time=0)
 
-
-#: ``(sigla, método, coluna do número na tabela)`` das consultas com uma linha por número.
-CONSULTAS = [
-    ("trf1", "cpopg", "id_cnj"),
-    ("trf1", "cposg", "id_cnj"),
-    ("trf3", "cpopg", "id_cnj"),
-    ("trf3", "cposg", "id_cnj"),
-    ("trf5", "cpopg", "id_cnj"),
-    ("tjpe", "cpopg", "id_cnj"),
-    ("trf6", "cpopg", "id_cnj"),
-    ("pdpj", "cpopg", "processo"),
-    ("pdpj", "existe", "processo"),
-    ("pdpj", "documentos", "processo"),
-    ("pdpj", "movimentos", "processo"),
-    ("pdpj", "partes", "processo"),
-]
 
 #: Consultas em que só o número solto mudou: a coleção já fazia do inválido a linha ``entrada_invalida``.
 SO_O_SOLTO = [("tjsp", "cpopg"), ("tjsp", "cposg"), ("tjac", "cpopg"), ("tjce", "cpopg")]

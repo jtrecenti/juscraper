@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._docs_readme_index import EXTRAS_INTERNOS, ancora
 from tests._tooling import carregar_script
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -42,8 +43,6 @@ SECOES = {
 }
 # Seções que só o site tem: história e créditos, que não ajudam a escolher a biblioteca.
 SO_NO_INDEX = ["About"]
-# Extras do pyproject.toml que não são para quem usa a biblioteca.
-EXTRAS_INTERNOS = {"dev", "docs"}
 
 _TITULO = re.compile(r"^#{1,6} (.+)$", re.MULTILINE)
 _AVISO = re.compile(r"^> ⚠️ \*\*(\w+) —", re.MULTILINE)
@@ -68,20 +67,6 @@ def _secoes(caminho: Path) -> dict[str, str]:
     """Corpo de cada seção ``##``, pelo título, na ordem da página."""
     partes = re.split(r"^## (.+)$", _texto(caminho), flags=re.MULTILINE)
     return dict(zip(partes[1::2], partes[2::2], strict=True))
-
-
-def ancora(titulo: str) -> str:
-    """Identificador que o Pandoc (e o Quarto) dá ao título, pelo algoritmo de ``auto_identifiers``.
-
-    Tira a formatação (crases e asteriscos; o ``_`` de dentro do código fica),
-    a pontuação fora de ``_-.``, troca espaços por hífen, põe em minúsculas e
-    descarta o que vem antes da primeira letra (acentuada também).
-    """
-    texto = re.sub(r"[`*]", "", titulo).lower()
-    texto = "".join(c for c in texto if c.isalnum() or c.isspace() or c in "_-.")
-    texto = re.sub(r"\s+", "-", texto.strip())
-    inicio = next((i for i, c in enumerate(texto) if c.isalpha()), len(texto))
-    return texto[inicio:] or "section"
 
 
 def test_ancora_segue_o_pandoc():

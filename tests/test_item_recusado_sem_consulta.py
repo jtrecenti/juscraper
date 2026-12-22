@@ -28,8 +28,8 @@ import juscraper as jus
 from juscraper.core.celula import celula_vazia
 from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 from tests._helpers import avisos_de_falha, relogio_do_intervalo
+from tests._numeros_de_processo_nas_consultas import CONSULTAS
 from tests.pdpj._raspador import FAKE_TOKEN
-from tests.test_numeros_de_processo_nas_consultas import CONSULTAS
 
 SLEEP_TIME = 3.0
 #: Inválidos em toda consulta: o número curto, a célula vazia e o texto sem dígito. Distintos, porque o eSAJ junta

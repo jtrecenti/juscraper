@@ -8,13 +8,11 @@ import pandas as pd
 import pytest
 import requests
 import responses
-from responses.matchers import urlencoded_params_matcher
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
-from juscraper.courts.tjsc.download import AJAX_URL, SEARCH_URL, build_cjsg_form_body
-from juscraper.courts.tjsc.schemas import InputCJSGTJSC
-from tests._helpers import load_sample_bytes
+from juscraper.courts.tjsc.download import SEARCH_URL
+from tests.tjsc._cjsg_contract import _add_page
 
 # Page 1 (``listar_resultados``) emits ``ORGAO JULGADOR`` per hit; the AJAX
 # paginator (``ajax_paginar_resultado``) does not. Pandas concat takes the
@@ -27,20 +25,6 @@ CJSG_PAGE1_FIELDS = {
     "data_julgamento", "data_publicacao", "ementa", "decisao",
 }
 # Subset emitted by AJAX hits (no ``orgao_julgador``); kept for documentation.
-
-
-def _add_page(pesquisa: str, pagina: int, sample_path: str) -> None:
-    """A página 1 vai ao formulário (``SEARCH_URL``); as seguintes, ao AJAX."""
-    responses.add(
-        responses.POST,
-        SEARCH_URL if pagina == 1 else AJAX_URL,
-        body=load_sample_bytes("tjsc", sample_path),
-        status=200,
-        content_type="text/html; charset=iso-8859-1",
-        match=[urlencoded_params_matcher(
-            build_cjsg_form_body(InputCJSGTJSC(pesquisa=pesquisa), page=pagina), allow_blank=True
-        )],
-    )
 
 
 @responses.activate

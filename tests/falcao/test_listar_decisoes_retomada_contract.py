@@ -23,8 +23,8 @@ from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.utils.pagination.retomada import BANCO, FORMATO
 from tests._helpers import pasta_da_retomada, urls_enviadas
-from tests.falcao.test_falcao_contract import TAMANHO_PADRAO, _paginas_pedidas, _register
-from tests.falcao.test_falcao_divisao_contract import (
+from tests.falcao._falcao_contract import TAMANHO_PADRAO, _paginas_pedidas, _register
+from tests.falcao._falcao_divisao_contract import (
     _JANELA,
     _POR_PAGINA,
     _TETO,

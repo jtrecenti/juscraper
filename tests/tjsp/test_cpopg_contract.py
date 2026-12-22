@@ -23,11 +23,19 @@ import juscraper as jus
 from juscraper.courts.tjsp import cpopg_parse as caminho_antigo
 from tests._esaj._cpopg import TABELAS
 from tests._helpers import chamadas_para, load_sample, load_sample_bytes, params_enviados, trocar
+from tests.tjsp._cpopg_contract import (
+    CD_INCIDENTE,
+    CNJ,
+    CNJ_INCIDENTE,
+    CNJ_INEXISTENTE,
+    CURSOR_PAGINA_2,
+    CURSOR_PAGINA_3,
+    ESAJ,
+    _registrar_busca_incidente,
+    _registrar_busca_por_cnj,
+    _registrar_pagina_movimentacoes,
+)
 from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pasta_da_chamada_fixa, pastas_da_chamada
-
-ESAJ = "https://esaj.tjsp.jus.br"
-
-CNJ = "1000149-71.2024.8.26.0346"
 
 CPOPG_BASICOS_MIN = {"id_processo", "classe", "assunto"}
 
@@ -101,19 +109,7 @@ def test_cpopg_download_html_usa_diretorio_sem_alterar_download_path(tmp_path, m
 
 # ---------- method='html': processo que falha não some (#460) ------------
 
-# Número sem processo no TJSP; a busca responde "Não existem informações
-# disponíveis para os parâmetros informados." (captura de 15/11/2026).
-CNJ_INEXISTENTE = "0000001-12.2024.8.26.0100"
 CNJ_SEM_CONEXAO = "1000000-00.2024.8.26.0001"
-
-
-def _registrar_busca_por_cnj(cnj, **resposta):
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cpopg/search.do",
-        match=[query_param_matcher({"dadosConsulta.valorConsultaNuUnificado": cnj}, strict_match=False)],
-        **resposta,
-    )
 
 
 @responses.activate
@@ -205,54 +201,11 @@ def test_cpopg_lote_so_com_entrada_invalida_nao_deixa_pasta_da_chamada(tmp_path)
 
 # ---------- method='html': movimentações sob demanda ---------------------
 
-# Cumprimento de sentença com nomes de pessoa física trocados por fictícios.
-# A página vem com "Exibir movimentações"; a lista sai em três páginas do
-# carregarMovimentacoesAjax.do (5, 5 e 4 linhas), ligadas pelos cursores.
-CNJ_INCIDENTE = "0000564-95.2025.8.26.0068"
-CD_INCIDENTE = "1W001DU0E0000"
-CURSOR_PAGINA_2 = (
-    "Ly37POn0CVp5DMEvd-UxaY_2NU4d6snRUMs3hcLnMG0EdZGGdzdjNPqaF1who3O4V5Gz4oZNWEDLN_ZgTQAKiDiLgswAcOEr"
-)
-CURSOR_PAGINA_3 = (
-    "-P67GCMeMTLX-HZTDWpeIXCZboP_NcGh0DigPh9ITLFHb-k4m9J7GtfS3ENX_xjdtriApOPL6TUKA4OYJWVULf64xhjw9AI"
-)
-URL_MOVIMENTACOES = f"{ESAJ}/cpopg/carregarMovimentacoesAjax.do"
 # Resposta do eSAJ quando recusa uma página de movimentações.
 RECUSA_MOVIMENTACOES = (
     '<div class="mensagemErroMovimentacoes">\n\tNão foi possível realizar a operação '
     "requisitada, tente novamente mais tarde.\n</div>\n"
 )
-
-
-def _registrar_busca_incidente():
-    responses.add(
-        responses.GET,
-        f"{ESAJ}/cpopg/search.do",
-        body=load_sample_bytes("tjsp", "cpopg/show_incidente.html"),
-        status=200,
-        content_type="text/html;charset=UTF-8",
-        match=[query_param_matcher({
-            "conversationId": "",
-            "cbPesquisa": "NUMPROC",
-            "numeroDigitoAnoUnificado": "0000564-95.2025",
-            "foroNumeroUnificado": "0068",
-            "dadosConsulta.valorConsultaNuUnificado": CNJ_INCIDENTE,
-            "dadosConsulta.valorConsulta": "",
-            "dadosConsulta.tipoNuProcesso": "UNIFICADO",
-        })],
-    )
-
-
-def _registrar_pagina_movimentacoes(pagina, cursor=None, body=None):
-    parametros = {"processo.codigo": CD_INCIDENTE, **({"cursor": cursor} if cursor else {})}
-    responses.add(
-        responses.GET,
-        URL_MOVIMENTACOES,
-        body=body if body is not None else load_sample_bytes("tjsp", f"cpopg/movimentacoes_pagina_{pagina}.html"),
-        status=200,
-        content_type="text/html;charset=UTF-8",
-        match=[query_param_matcher(parametros)],
-    )
 
 
 @responses.activate

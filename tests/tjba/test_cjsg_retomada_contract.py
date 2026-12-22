@@ -17,7 +17,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjba import download
 from tests._helpers import PortalComTeto
-from tests.tjba.test_cjsg_auto_chunk_contract import HOJE, POR_PAGINA, TETO, _decisoes
+from tests.tjba._cjsg_auto_chunk_contract import HOJE, POR_PAGINA, TETO, _decisoes
 
 pytestmark = [
     pytest.mark.filterwarnings(

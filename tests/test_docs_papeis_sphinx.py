@@ -41,8 +41,9 @@ from pydantic import BaseModel
 
 from tests._api_publicada import objetos_publicados
 from tests._ast_do_pacote import arvores_do_pacote
+from tests._docs_interlinks import _docstrings
+from tests._docs_papeis_sphinx import EXIGE_QUARTO
 from tests._helpers import classes_publicadas
-from tests.test_docs_interlinks import _docstrings
 
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"
@@ -53,9 +54,6 @@ POR_AMOSTRA = Path(__file__).with_name("sphinx_roles_por_amostra.lua")
 #: Prazo, em segundos, de cada ``quarto pandoc``. Leva ~1 s; com a máquina em
 #: load acima de 100 e 32 chamadas simultâneas, até ~8 s.
 PRAZO_DO_QUARTO = 60
-#: Com ``1``, como na perna ``pytest (filtro Lua no Quarto)`` do ``tests.yml``: lá, faltar o ``quarto``
-#: no PATH reprova em vez de pular, e a conferência do filtro não some do CI.
-EXIGE_QUARTO = "JUSCRAPER_EXIGE_QUARTO"
 
 
 @pytest.fixture(scope="module")

@@ -26,6 +26,7 @@ import griffe
 import pytest
 
 from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
+from tests._docstring_griffe import _motivo_dos_exemplos
 
 _FALHA_DE_PAR = "Failed to get '"
 # Um tipo (``pd.DataFrame``, ``dict[str, Any]``, ``str | None``) seguido de dois-pontos.
@@ -180,23 +181,6 @@ def _motivo_dos_retornos(objeto: griffe.Object, retornos: list[griffe.DocstringR
             f"Returns com '({retornos[0].annotation}):' em função anotada com '{assinatura}';"
             " tirar os parênteses, que sobrepõem a anotação"
         )
-    return None
-
-
-def _motivo_dos_exemplos(texto: str, secoes: list[griffe.DocstringSection]) -> str | None:
-    """Confere se cada prompt virou código, inclusive dentro de seções como Args."""
-    exemplos = [secao for secao in secoes if isinstance(secao, griffe.DocstringSectionExamples)]
-    if not exemplos and ">>>" not in texto:
-        return None
-    if any(secao.title != "Exemplo" for secao in exemplos):
-        return "usar o título 'Examples: Exemplo'"
-    prompts = re.compile(r"^[ \t]*>>>", re.MULTILINE)
-    lidos = sum(
-        len(prompts.findall(bloco)) for secao in exemplos for tipo, bloco in secao.value
-        if tipo is griffe.DocstringSectionKind.examples
-    )
-    if lidos != len(prompts.findall(texto)):
-        return "exemplo >>> fora de 'Examples: Exemplo'"
     return None
 
 

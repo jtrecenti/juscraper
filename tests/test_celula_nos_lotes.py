@@ -11,7 +11,7 @@ from juscraper.core.lote import rotulo_da_linha
 from juscraper.courts._esaj.acordao import codigo_da_linha
 from juscraper.courts.tse.download import normalizar_codigo_decisao
 from tests._ast_do_pacote import arvores_do_pacote, nome_de, nos_da_arvore
-from tests.core.test_celula import CELULAS
+from tests.core._celula import CELULAS
 
 Linha = namedtuple("Linha", ["codigo"])
 

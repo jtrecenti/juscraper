@@ -33,7 +33,7 @@ import pytest
 
 from juscraper.schemas import SemItemVazio
 from tests._ast_do_pacote import achados_nos_raspadores, importa_modulo, nome_de, nos_com_escopo, nos_da_arvore
-from tests.schemas.test_filtro_de_lista_sem_item_vazio import CAMPOS_DE_LISTA, _tem_str, _tipos_de_entrada
+from tests.schemas._filtro_de_lista_sem_item_vazio import CAMPOS_DE_LISTA, _tem_str, _tipos_de_entrada
 
 #: Usos de ``chave_de_comparacao`` em raspadores que não resolvem nome de opção:
 #: ``(caminho relativo a src/juscraper, escopo) -> motivo``.

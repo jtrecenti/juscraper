@@ -27,7 +27,7 @@ from juscraper.courts._esaj.download import pasta_da_chamada
 from juscraper.courts.tjms.client import TJMSScraper
 from tests._esaj.cjsg import add_get, add_post
 from tests._helpers import falhar_leitura_em, load_sample_bytes
-from tests.tjms.test_cjpg_contract import _add_pesquisar, _add_trocar_de_pagina
+from tests.tjms._cjpg_contract import _add_pesquisar, _add_trocar_de_pagina
 
 ESAJ = "https://esaj.tjms.jus.br"
 
