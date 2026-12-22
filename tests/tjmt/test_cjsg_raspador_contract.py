@@ -54,24 +54,18 @@ def test_retomada_grava_a_pasta_que_o_cjsg_parse_le(tmp_path, mocker):
     pd.testing.assert_frame_equal(tabela, scraper.cjsg_parse([json.loads(p) for p in paginas]))
 
 
-def test_cpopg_e_cposg_dizem_a_sigla_do_tribunal():
-    for metodo in ("cpopg", "cposg"):
-        with pytest.raises(NotImplementedError, match=r"não implementada para TJMT\.$"):
-            getattr(TJMTScraper(), metodo)("0000000-00.2024.8.11.0001")
+@pytest.mark.parametrize("metodo", ["cpopg", "cposg"])
+def test_cpopg_e_cposg_dizem_a_sigla_do_tribunal(metodo):
+    with pytest.raises(NotImplementedError, match=r"não implementada para TJMT\.$"):
+        getattr(TJMTScraper(), metodo)("0000000-00.2024.8.11.0001")
 
 
-class _SemRede:
-    def __call__(self, *_args, **_kwargs):
-        raise AssertionError("não deveria haver requisição de rede")
-
-
-def test_pagina_alem_do_teto_e_recusada_antes_da_requisicao(mocker):
+@responses.activate
+def test_pagina_alem_do_teto_e_recusada_antes_da_requisicao():
     """A API entrega só os 10.000 primeiros: com 10 por página, a página 1.001 é recusada antes do pedido."""
-    scraper = TJMTScraper()
-    mocker.patch.object(scraper, "_request_with_retry", side_effect=_SemRede())
-
     with pytest.raises(ValueError, match="foi pedida a página 1001"):
-        scraper.cjsg_download("dano moral", paginas=[1001])
+        TJMTScraper().cjsg_download("dano moral", paginas=[1001])
+    assert len(responses.calls) == 0
 
 
 @responses.activate

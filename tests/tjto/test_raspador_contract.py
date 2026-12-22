@@ -107,10 +107,10 @@ def test_cjpg_com_todos_os_filtros():
     }]
 
 
-@pytest.mark.parametrize(("metodo", "pasta"), [("cjsg", "cjsg"), ("cjpg", "cjpg")])
+@pytest.mark.parametrize("metodo", ["cjsg", "cjpg"])
 @responses.activate(registry=OrderedRegistry)
-def test_sleep_time_do_construtor_e_a_pausa_entre_as_paginas(pausas, metodo, pasta):
-    _servir(f"{pasta}/results_normal_page_01.html", f"{pasta}/results_normal_page_02.html")
+def test_sleep_time_do_construtor_e_a_pausa_entre_as_paginas(pausas, metodo):
+    _servir(f"{metodo}/results_normal_page_01.html", f"{metodo}/results_normal_page_02.html")
 
     getattr(jus.scraper("tjto", sleep_time=SLEEP_TIME), metodo)("dano moral", paginas=range(1, 3))
 
