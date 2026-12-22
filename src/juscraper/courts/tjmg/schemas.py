@@ -84,7 +84,7 @@ class OutputCJSGTJMG(OutputCJSGBase, OutputDataPublicacaoMixin):
 
 
 class InputCPOSGTJMG(CnjInputBase, RetomadaMixin):
-    """Entrada de :meth:`TJMGScraper.cposg`."""
+    """Filtros de :meth:`TJMGScraper.cposg`."""
 
     id_cnj: Annotated[
         list[Any],

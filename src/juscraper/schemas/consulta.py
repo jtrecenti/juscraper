@@ -108,7 +108,7 @@ O TJMG, que aceita também o número interno de 17 dígitos, declara o seu.
 
 
 class CnjInputBase(BaseModel):
-    """Input minimo de endpoints de consulta por numero CNJ (``cpopg``/``cposg``)."""
+    """Filtro ``id_cnj``, o mínimo das consultas por número CNJ (``cpopg``/``cposg``)."""
 
     id_cnj: IdCnjDoLote
 

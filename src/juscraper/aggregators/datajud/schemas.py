@@ -1,10 +1,10 @@
-"""Pydantic schemas for the DataJud aggregator.
+"""Schemas pydantic do agregador DataJud.
 
-Wired em :mod:`juscraper.aggregators.datajud.client` via o atributo de
-classe ``DatajudScraper.INPUT_LISTAR_PROCESSOS``. Kwargs desconhecidos
-em :meth:`DatajudScraper.listar_processos` viram ``TypeError`` traduzido
-por :func:`juscraper.utils.params.raise_on_extra_kwargs`. A lista de
-campos bate byte-a-byte com a assinatura publica do metodo.
+Ligados em :mod:`juscraper.aggregators.datajud.client` pelo atributo de
+classe ``DatajudScraper.INPUT_LISTAR_PROCESSOS``. O kwarg desconhecido em
+:meth:`DatajudScraper.listar_processos` vira ``TypeError``, traduzido por
+:func:`juscraper.utils.params.raise_on_extra_kwargs`. A lista de campos bate
+byte a byte com a assinatura pública do método.
 """
 from __future__ import annotations
 

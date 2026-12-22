@@ -12,7 +12,7 @@ IdOrigem = Literal["8", "2", "8,2"]
 
 
 class InputCJSGTJPB(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
-    """Filtros do ``cjsg`` do TJPB."""
+    """Filtros de :meth:`TJPBScraper.cjsg`."""
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
