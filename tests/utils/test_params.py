@@ -8,6 +8,8 @@ import pytest
 
 from juscraper.utils.params import (
     OPEN_ENDED_DATE_FLOOR,
+    OpcoesDeDatasAbertas,
+    OpcoesDoIntervalo,
     coerce_brazilian_date,
     converter_intervalo_usuario,
     fill_open_ended_dates,
@@ -95,7 +97,7 @@ def test_fill_open_ended_only_inicio_brazilian():
     hoje = date.today().strftime("%d/%m/%Y")
     datas = {"data_julgamento_inicio": "01/01/2024", "data_julgamento_fim": None}
     with pytest.warns(UserWarning, match=r"data_julgamento_fim"):
-        fill_open_ended_dates(datas, formato="%d/%m/%Y", rotulo="data_julgamento")
+        fill_open_ended_dates(datas, OpcoesDeDatasAbertas(formato="%d/%m/%Y", rotulo="data_julgamento"))
     assert datas == {"data_julgamento_inicio": "01/01/2024", "data_julgamento_fim": hoje}
 
 
@@ -104,7 +106,7 @@ def test_fill_open_ended_only_inicio_iso():
     hoje = date.today().strftime("%Y-%m-%d")
     datas = {"data_julgamento_inicio": "2024-01-01", "data_julgamento_fim": None}
     with pytest.warns(UserWarning):
-        fill_open_ended_dates(datas, formato="%Y-%m-%d", rotulo="data_julgamento")
+        fill_open_ended_dates(datas, OpcoesDeDatasAbertas(formato="%Y-%m-%d", rotulo="data_julgamento"))
     assert datas["data_julgamento_fim"] == hoje
 
 
@@ -112,7 +114,7 @@ def test_fill_open_ended_only_fim_brazilian():
     """Só ``_fim`` em BR → ``_inicio`` vira ``01/01/1990``."""
     datas = {"data_julgamento_inicio": None, "data_julgamento_fim": "31/12/2024"}
     with pytest.warns(UserWarning, match=r"01/01/1990"):
-        fill_open_ended_dates(datas, formato="%d/%m/%Y", rotulo="data_julgamento")
+        fill_open_ended_dates(datas, OpcoesDeDatasAbertas(formato="%d/%m/%Y", rotulo="data_julgamento"))
     assert datas == {"data_julgamento_inicio": "01/01/1990", "data_julgamento_fim": "31/12/2024"}
 
 
@@ -120,7 +122,7 @@ def test_fill_open_ended_only_fim_iso():
     """Só ``_fim`` em ISO → ``_inicio`` vira ``1990-01-01``."""
     datas = {"data_julgamento_inicio": None, "data_julgamento_fim": "2024-12-31"}
     with pytest.warns(UserWarning, match=r"1990-01-01"):
-        fill_open_ended_dates(datas, formato="%Y-%m-%d", rotulo="data_julgamento")
+        fill_open_ended_dates(datas, OpcoesDeDatasAbertas(formato="%Y-%m-%d", rotulo="data_julgamento"))
     assert datas["data_julgamento_inicio"] == "1990-01-01"
 
 
@@ -129,15 +131,15 @@ def test_fill_open_ended_both_present_passthrough():
     datas = {"data_julgamento_inicio": "01/01/2024", "data_julgamento_fim": "31/12/2024"}
     snapshot = dict(datas)
     # Sem warning (filterwarnings=error reverte UserWarning em erro)
-    fill_open_ended_dates(datas, formato="%d/%m/%Y", rotulo="data_julgamento")
-    fill_open_ended_dates(datas, formato="%d/%m/%Y", rotulo="data_julgamento")  # idempotente
+    fill_open_ended_dates(datas, OpcoesDeDatasAbertas(formato="%d/%m/%Y", rotulo="data_julgamento"))
+    fill_open_ended_dates(datas, OpcoesDeDatasAbertas(formato="%d/%m/%Y", rotulo="data_julgamento"))  # idempotente
     assert datas == snapshot
 
 
 def test_fill_open_ended_both_none_passthrough():
     """Ambos ``None`` → noop, sem warning (busca aberta = sem filtro de data)."""
     datas = {"data_julgamento_inicio": None, "data_julgamento_fim": None}
-    fill_open_ended_dates(datas, formato="%d/%m/%Y", rotulo="data_julgamento")
+    fill_open_ended_dates(datas, OpcoesDeDatasAbertas(formato="%d/%m/%Y", rotulo="data_julgamento"))
     assert datas == {"data_julgamento_inicio": None, "data_julgamento_fim": None}
 
 
@@ -151,7 +153,7 @@ def test_fill_open_ended_publicacao_rotulo():
         "data_publicacao_fim": None,
     }
     with pytest.warns(UserWarning, match=r"data_publicacao_fim"):
-        fill_open_ended_dates(datas, formato="%d/%m/%Y", rotulo="data_publicacao")
+        fill_open_ended_dates(datas, OpcoesDeDatasAbertas(formato="%d/%m/%Y", rotulo="data_publicacao"))
     assert datas["data_publicacao_fim"] == hoje
     assert datas["data_julgamento_inicio"] is None
     assert datas["data_julgamento_fim"] is None
@@ -205,12 +207,12 @@ def test_validate_intervalo_datas_confere_o_limite_sozinho(lado, valor):
     """Com um limite só, o ilegível levanta com o nome dele, em vez de ir ao backend."""
     limites = {"data_inicio": None, "data_fim": None, f"data_{lado}": valor}
     with pytest.raises(ValueError, match=f"'data_julgamento_{lado}' inválida"):
-        validate_intervalo_datas(**limites, rotulo="data_julgamento")
+        validate_intervalo_datas(**limites, opcoes=OpcoesDoIntervalo(rotulo="data_julgamento"))
 
 
 @pytest.mark.parametrize("limites", [("01/03/2024", None), (None, "01/03/2024"), (None, None)])
 def test_validate_intervalo_datas_aceita_limite_sozinho_valido(limites):
-    validate_intervalo_datas(*limites, max_dias=1)
+    validate_intervalo_datas(limites[0], limites[1], OpcoesDoIntervalo(max_dias=1))
 
 
 def test_converter_intervalo_usuario_converte_e_nao_completa():

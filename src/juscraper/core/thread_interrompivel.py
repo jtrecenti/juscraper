@@ -1,7 +1,6 @@
 """Espera por um worker em outra thread sem perder o Ctrl-C de quem chama.
 
-Para trabalho bloqueante que precisa rodar fora da thread de quem chama, como o
-Playwright sincrono, que nao aceita a thread com o loop ativo do Jupyter.
+Regra e usos em ``docs/_dev/extras-e-navegador.md`` > **Espera interrompível pelo navegador**.
 """
 from __future__ import annotations
 
@@ -37,30 +36,25 @@ def rodar_em_thread_interrompivel(
 ) -> T:
     """Roda ``funcao`` numa thread daemon e espera o resultado sem perder o Ctrl-C.
 
-    A espera sem prazo nao ve o Ctrl-C que cai noutra thread (o macOS entrega o
-    SIGINT a qualquer uma) ou logo antes do bloqueio; com ``join`` curto em laco,
-    o sinal pendente e conferido a cada volta. A thread e daemon, para nao
-    segurar a saida do interpretador.
+    A espera é um ``join`` curto em laço: o ``join`` sem prazo não vê o Ctrl-C
+    que cai noutra thread (o macOS entrega o SIGINT a qualquer uma).
 
     Args:
         funcao: O trabalho do worker, sem argumentos.
         nome: Nome da thread do worker, depois de :data:`PREFIXO_WORKER`.
         ao_interromper: Chamado quando a espera sai sem o worker ter terminado
-            (Ctrl-C, o instante ``ate`` passado, ou outra excecao na thread de
-            quem chama). Pede ao worker que pare; nao espera por ele, para
-            devolver o controle na hora.
-        ate: Devolve o instante (``time.monotonic``) ate o qual quem chama
-            espera o worker; relido a cada volta, para o worker poder
-            estende-lo. ``None`` espera ate ele terminar.
+            (Ctrl-C, ``ate`` passado ou outra exceção); pede ao worker que pare,
+            sem esperar por ele.
+        ate: Devolve o instante (``time.monotonic``) até o qual quem chama
+            espera o worker; relido a cada volta. ``None`` espera até ele terminar.
 
     Returns:
         O que ``funcao`` devolveu.
 
     Raises:
         PrazoDoWorkerEsgotadoError: O worker seguia rodando no instante ``ate``.
-        BaseException: O erro de ``funcao``, inclusive ``SystemExit``, relancado
-            como veio na thread de quem chama; ou a excecao que interrompeu a
-            espera, depois de ``ao_interromper``.
+        BaseException: O erro de ``funcao``, como veio, ou a exceção que
+            interrompeu a espera.
     """
     resultado: list[T] = []
     erro: list[BaseException] = []
