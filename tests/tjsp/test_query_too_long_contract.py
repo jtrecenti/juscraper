@@ -37,7 +37,7 @@ JANELAS = {
 }
 
 
-def _chamar(scraper, endpoint: str, termo_busca: str, janela: str, count_only: bool):
+def _chamar(scraper, endpoint: str, termo_busca: str, janela: str, *, count_only: bool):
     """Chama ``cjsg``/``cjpg`` com ``pesquisa`` e a janela pedida."""
     kwargs: dict[str, str | bool] = dict(JANELAS[janela])
     if count_only:
@@ -53,7 +53,7 @@ def test_pesquisa_acima_do_limite_levanta_sem_requisicao(tmp_path, endpoint, jan
 
     with responses.RequestsMock(assert_all_requests_are_fired=False) as mock_http:
         with pytest.raises(QueryTooLongError, match=rf"do {endpoint.upper()} do TJSP.*recebido: 121 caracteres"):
-            _chamar(scraper, endpoint, "a" * 121, janela, count_only)
+            _chamar(scraper, endpoint, "a" * 121, janela, count_only=count_only)
         assert len(mock_http.calls) == 0
 
 
@@ -112,7 +112,7 @@ def test_pesquisa_no_limite_chega_ao_backend(tmp_path, mocker, endpoint, janela,
             # vazio; como erro, a falha aparece no teste em vez de se
             # esconder atras do DataFrame vazio.
             warnings.filterwarnings("error", message="auto_chunk")
-            resultado = _chamar(scraper, endpoint, termo_busca, janela, count_only)
+            resultado = _chamar(scraper, endpoint, termo_busca, janela, count_only=count_only)
 
         # No cjpg, a busca vazia é repetida (#1089).
         consultas = TENTATIVAS_NO_ZERO if endpoint == "cjpg" else 1

@@ -1,11 +1,13 @@
 """Prende nos workflows as decisões de CI registradas na #101."""
 
 import functools
+import json
 import re
 import tomllib
 from collections import defaultdict
 from pathlib import Path
 
+import pytest
 import yaml
 from packaging.markers import Marker
 from packaging.requirements import Requirement
@@ -15,12 +17,15 @@ from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
 from tests._docs_readme_index import EXTRAS_INTERNOS
 from tests._docs_referencia import EXIGE_SITE
 from tests._extras_reais import EXIGE_EXTRAS, MODULO_DO_EXTRA
+from tests._tooling import git_saida
 
 RAIZ = Path(__file__).resolve().parents[2]
 WORKFLOWS = sorted((RAIZ / ".github/workflows").glob("*.yml"))
 # Workflows cujo resultado barra o PR; o de integração tolera falha de
 # tribunal de propósito e fica fora da regra de não silenciar.
 BLOQUEANTES = ("changelog.yml", "lint.yml", "quality.yml", "tests.yml")
+# A suíte offline sem os testes ``gate``, que rodam só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
+SUITE_SEM_GATES = 'pytest -n auto -m "not integration and not gate"'
 BASE_DO_EVENTO = (
     "${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || github.event.before }}"
 )
@@ -85,6 +90,8 @@ def test_lock_versionado_e_conferido():
 def test_piso_de_cobertura():
     projeto = pyproject()
     assert projeto["tool"]["coverage"]["report"]["fail_under"] == 94
+    # sys.monitoring: a perna de cobertura mais rápida, com o mesmo total (motivo no pyproject.toml).
+    assert projeto["tool"]["coverage"]["run"]["core"] == "sysmon"
 
 
 def test_pre_commit_no_ci_pula_so_o_que_roda_em_outro_passo():
@@ -190,10 +197,10 @@ def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     assert pythons == [python_minimo.group(1)]
     runs = [passo.get("run") for passo in passos]
     # Sem --no-sync, o uv run devolveria as versões do lock antes do pytest.
-    assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DOS_PISOS, "uv run --no-sync pytest -n auto"]
+    assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DOS_PISOS, f"uv run --no-sync {SUITE_SEM_GATES}"]
     # Lá, o extra que falta reprova os testes de tests/test_extras_reais.py em vez de pulá-los.
     assert passos[-1].get("env") == {EXIGE_EXTRAS: "1"}
-    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "site", "pytest-windows"}
+    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "site", "caminhos", "pytest-windows"}
     # A receita para rodar a perna localmente é o mesmo comando.
     texto_do_workflow = (RAIZ / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
     assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in texto_do_workflow
@@ -249,17 +256,54 @@ def test_workflows_bloqueantes_nao_silenciam_falha():
     assert achados == []
 
 
-def test_perna_de_cobertura_existe_e_roda_o_piso():
-    testes = linhas("tests.yml")
-    assert "cobertura: true" in testes
-    passo = testes.index("run: uv run pytest -n auto --cov --cov-report=")
-    assert testes[passo - 1] == "if: ${{ matrix.cobertura }}"
+def test_gates_rodam_so_na_perna_de_cobertura():
+    """Os testes ``gate`` rodam só na perna de cobertura, que roda o piso; as demais pernas da suíte os deixam de fora.
+
+    O ``-m`` da linha de comando substitui o do ``addopts``: as pernas sem os gates repetem o filtro dele, senão
+    rodariam o que ele deixa de fora (a integração ao vivo).
+    """
+    (filtro,) = re.findall(r"-m '([^']*)'", pyproject()["tool"]["pytest"]["ini_options"]["addopts"])
+    assert f'pytest -n auto -m "{filtro} and not gate"' == SUITE_SEM_GATES
+    suites = sorted(
+        (nome, passo.get("if", ""), passo["run"])
+        for nome, job in workflow("tests.yml")["jobs"].items()
+        for passo in job["steps"]
+        if re.search(r"\bpytest -n auto\b", passo.get("run", ""))
+    )
+    assert suites == [
+        ("pytest", "${{ !matrix.cobertura }}", f"uv run {SUITE_SEM_GATES}"),
+        ("pytest", "${{ matrix.cobertura }}", "uv run pytest -n auto --cov --cov-report="),
+        ("pytest-pisos", "", f"uv run --no-sync {SUITE_SEM_GATES}"),
+        ("pytest-windows", "", f"uv run {SUITE_SEM_GATES}"),
+    ]
 
 
-def test_pernas_sem_cobertura_rodam_a_suite_offline():
-    testes = linhas("tests.yml")
-    passo = testes.index("run: uv run pytest -n auto")
-    assert testes[passo - 1] == "if: ${{ !matrix.cobertura }}"
+def test_pr_roda_as_pontas_e_a_cobertura_e_a_main_todas_as_versoes():
+    # Motivo no tests.yml: nenhuma falha de 13/10 a 22/12/2026 foi só da 3.12 ou da 3.14.
+    matriz = workflow("tests.yml")["jobs"]["pytest"]["strategy"]["matrix"]
+    na_main = [
+        classificador.removeprefix("Programming Language :: Python :: ")
+        for classificador in pyproject()["project"]["classifiers"]
+        if re.fullmatch(r"Programming Language :: Python :: 3\.\d+", classificador)
+    ]
+    (cobertura,) = matriz["include"]
+    assert cobertura["cobertura"] is True
+    no_pr = [na_main[0], cobertura["python"], na_main[-1]]
+    assert matriz["python"] == (
+        f"${{{{ github.event_name == 'push' && fromJSON('{json.dumps(na_main)}') "
+        f"|| fromJSON('{json.dumps(no_pr)}') }}}}"
+    )
+
+
+def test_windows_no_pr_so_quando_o_job_caminhos_pede():
+    # Motivo e lista de caminhos no tests.yml; o passo roda em tests/ci_workflows/test_passos.py.
+    jobs = workflow("tests.yml")["jobs"]
+    assert jobs["pytest-windows"]["needs"] == "caminhos"
+    assert jobs["pytest-windows"]["if"] == "needs.caminhos.outputs.windows == 'true'"
+    assert jobs["caminhos"]["outputs"] == {"windows": "${{ steps.decidir.outputs.windows }}"}
+    # O diff contra o primeiro pai do commit de merge precisa dele no checkout.
+    (checkout,) = [passo for passo in jobs["caminhos"]["steps"] if "actions/checkout@" in passo.get("uses", "")]
+    assert checkout["with"]["fetch-depth"] == 2
 
 
 def repos_do_pre_commit():
@@ -352,8 +396,7 @@ def hooks_de_ferramenta():
 
 
 def test_hooks_de_ferramenta_leem_a_regua_so_da_configuracao():
-    # O `uv run <ferramenta>` só lê o pyproject.toml (e o ruff.toml, que o
-    # estende); régua nos args do hook (tamanho de linha, ignore, select) faz o
+    # O `uv run <ferramenta>` só lê o pyproject.toml; régua nos args do hook (tamanho de linha, ignore, select) faz o
     # hook e o uv run divergirem. Os args ficam declarados mesmo vazios, para os
     # padrão do manifesto do repo não valerem (o mirrors-mypy traz
     # --ignore-missing-imports).
@@ -368,10 +411,14 @@ def test_hooks_de_ferramenta_leem_a_regua_so_da_configuracao():
     # O `uv run ruff check` não recebe caminhos: o hook também não filtra
     # arquivos, e o que fica de fora sai pelo extend-exclude do pyproject.toml.
     assert not {"files", "exclude"} & set(hooks["ruff-check"])
-    raiz = {caminho.name for caminho in RAIZ.iterdir()}
+    # Nem na raiz nem em subpasta (a do Ruff, scripts/check_lint_policy.py também recusa).
     outras_fontes = {"setup.cfg", "tox.ini", ".flake8", ".isort.cfg", ".pylintrc", "pylintrc", "mypy.ini",
-                     ".mypy.ini", ".ruff.toml", ".bandit"}
-    assert raiz & outras_fontes == set()
+                     ".mypy.ini", ".bandit", ".coveragerc", "pytest.ini"}
+    # -z: sem ele, o Git põe entre aspas o caminho com acento, e o nome do arquivo não casaria.
+    saida = git_saida(RAIZ, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    arquivos = [Path(caminho) for caminho in saida.split("\0") if caminho]
+    assert [caminho for caminho in arquivos if caminho.name in outras_fontes] == []
+    assert [caminho for caminho in arquivos if caminho.name == "pyproject.toml"] == [Path("pyproject.toml")]
 
 
 def test_ruff_substitui_isort_e_flake8():
@@ -525,6 +572,17 @@ def test_dependabot_sobe_as_actions():
     assert "github-actions" in [atualizacao["package-ecosystem"] for atualizacao in atualizacoes]
 
 
+@pytest.mark.parametrize(
+    ("nome", "prefixo"), [("tests.yml", "testes"), ("lint.yml", "lint"), ("quality.yml", "qualidade")],
+)
+def test_push_novo_no_pr_cancela_a_execucao_anterior(nome, prefixo):
+    # O grupo é o número do PR; em push na main, o commit, e nada se cancela.
+    assert workflow(nome)["concurrency"] == {
+        "group": f"{prefixo}-${{{{ github.event.pull_request.number || github.sha }}}}",
+        "cancel-in-progress": True,
+    }
+
+
 def test_documentacao_publica_so_da_main_e_um_run_de_cada_vez():
     # Motivo no próprio docs.yml (run 48627258601, 10/12/2026).
     docs = workflow("docs.yml")
@@ -541,7 +599,8 @@ def test_perna_do_windows_mostra_a_libxml2():
     assert job["runs-on"] == "windows-latest"
     runs = [passo.get("run", "") for passo in job["steps"]]
     assert any("etree.LIBXML_VERSION" in run for run in runs)
-    assert runs[-1] == "uv run pytest -n auto"
+    # O último passo roda a suíte (o comando em test_gates_rodam_so_na_perna_de_cobertura).
+    assert "pytest" in runs[-1]
 
 
 def test_suite_inteira_com_historico_completo():

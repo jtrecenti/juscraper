@@ -131,7 +131,7 @@ def _campos_de_pessoa(relator: tuple[str, ...], juiz_prolator: tuple[str, ...]) 
     }
 
 
-def make_esaj_body(
+def make_esaj_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
     pesquisa: str,
     *,
     tipo_decisao: str = "acordao",
@@ -185,7 +185,7 @@ def make_esaj_body(
     }
 
 
-def make_tjsp_cjsg_body(
+def make_tjsp_cjsg_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
     pesquisa: str,
     *,
     tipo_decisao: str = "acordao",
@@ -235,7 +235,7 @@ def make_tjsp_cjsg_body(
     }
 
 
-def make_tjsp_cjpg_params(
+def make_tjsp_cjpg_params(  # noqa: PLR0913 - um parâmetro por filtro do portal
     pesquisa: str,
     *,
     id_processo: str = "",
@@ -378,7 +378,7 @@ def capture_getarquivo_nao_pdf(
     logger.info("[%s] acordao: getArquivo.do → %s saved", tribunal, pagina.nome)
 
 
-def fetch_cjsg_pages(
+def fetch_cjsg_pages(  # noqa: PLR0913 - sessão, consulta e as opções de cada tribunal
     session: requests.Session,
     base_url: str,
     pesquisa: str,
@@ -447,7 +447,7 @@ def dump_por_processo(dest: Path, arquivos: dict[str, bytes], processos: Iterabl
                     logger.info("%s (%d bytes)", dest / nome, len(arquivos[nome]))
 
 
-def capture_cjsg_samples(
+def capture_cjsg_samples(  # noqa: PLR0913 - consultas e ajustes de cada tribunal
     tribunal: str,
     base_url: str,
     *,

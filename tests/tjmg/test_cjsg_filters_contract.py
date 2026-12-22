@@ -49,8 +49,9 @@ def _add_search(expected_query_subset: dict[str, str]):
     )
 
 
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
-def test_cjsg_all_filters_land_in_request(txtcaptcha_falso, mocker):
+def test_cjsg_all_filters_land_in_request(mocker):
     """All public filters propagate to the query string of the search GET."""
     mocker.patch("time.sleep")
     add_form()
@@ -90,8 +91,9 @@ def _busca_enviada() -> dict[str, list[str]]:
     return parse_qs(urlparse(url_enviada(busca)).query, keep_blank_values=True)
 
 
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
-def test_filtros_de_selecao_vao_nas_listas_do_formulario(txtcaptcha_falso, mocker):
+def test_filtros_de_selecao_vao_nas_listas_do_formulario(mocker):
     """Os nomes viram os códigos das opções do formulário, nas listas que ele envia.
 
     As caixas soltas (``codigoOrgaoJulgador``, ``codigoCompostoRelator``,
@@ -127,8 +129,9 @@ def test_filtros_de_selecao_vao_nas_listas_do_formulario(txtcaptcha_falso, mocke
     assert [enviados[caixa] for caixa in caixas] == [[""], [""], [""], [""]]
 
 
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate(registry=OrderedRegistry)
-def test_nome_com_duas_opcoes_no_formulario_leva_as_duas(txtcaptcha_falso, mocker):
+def test_nome_com_duas_opcoes_no_formulario_leva_as_duas(mocker):
     """A classe "Arg Inconstitucionalidade" tem dois códigos no formulário; a busca leva os dois."""
     mocker.patch("time.sleep")
     add_form()
@@ -146,6 +149,7 @@ _NEWTON = '<option value="0-11643">Newton Teixeira Carvalho</option>'
 _NEWTON_CONVOCADO = '<option value="0-99999">Newton Teixeira Carvalho (JD Convocado)</option>'
 
 
+@pytest.mark.usefixtures("txtcaptcha_falso")
 @pytest.mark.parametrize(
     ("relator", "codigos"),
     [
@@ -155,7 +159,7 @@ _NEWTON_CONVOCADO = '<option value="0-99999">Newton Teixeira Carvalho (JD Convoc
     ],
 )
 @responses.activate(registry=OrderedRegistry)
-def test_relator_sem_o_sufixo_do_jd_leva_tambem_o_convocado(txtcaptcha_falso, mocker, relator, codigos):
+def test_relator_sem_o_sufixo_do_jd_leva_tambem_o_convocado(mocker, relator, codigos):
     """"X" e "X (JD Convocado)" têm códigos diferentes: o nome sem sufixo leva os dois; com ele, só o convocado."""
     mocker.patch("time.sleep")
     form = load_sample_bytes("tjmg", "cjsg/form_acordao.html").decode("iso-8859-1")

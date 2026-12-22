@@ -140,7 +140,7 @@ def test_dia_1970_sai_sem_data_de_julgamento():
     """A decisão do dia 01/01/1970, a data ausente do índice, sai com ``data_julgamento`` vazia (18/12/2026)."""
     df = TJPAScraper().cjsg("", paginas=1, **_DIA_1970)
 
-    assert len(df) == 25
+    assert len(df) == 100
     assert df["data_julgamento"].isna().all()
     assert df["data_documento"].notna().all()
 

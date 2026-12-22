@@ -1,118 +1,99 @@
-"""Confere a adoção gradual de lint sem permitir novas dispensas por arquivo."""
+"""Confere os caminhos de dispensa do Ruff: régua, arquivos de configuração, `# noqa` de arquivo e o de `src/`."""
 
 import argparse
 import contextlib
-import json
+import io
+import os
 import re
-import shutil
-import subprocess
 import sys
 import tokenize
 import tomllib
-from pathlib import Path, PurePosixPath
-
-# Só os testes têm dispensa temporária. Diretório que já cumpre a régua inteira
-# recusa caminho no ruff.toml atual (a base ainda pode tê-lo, e retirá-lo passa).
-DIRETORIOS_SEM_DISPENSA = {
-    "src/": (
-        "corrija o código ou, se for exceção deliberada, use # noqa: CÓDIGO - justificativa na linha "
-        "(o `# noqa` de `src/` só vale se constar de scripts/noqa_aceitos.toml, com o critério). "
-        "Se a branch é anterior ao fim dessas dispensas, "
-        "integre a main (merge ou rebase) e fique com o ruff.toml dela"
-    ),
-}
-
-
-def ler_excecoes(texto: str) -> set[tuple[str, str]]:
-    """Lê apenas caminhos literais e códigos completos da configuração central."""
-    configuracao = tomllib.loads(texto)
-    if set(configuracao) != {"extend", "lint"} or configuracao["extend"] != "pyproject.toml":
-        raise ValueError("ruff.toml deve estender pyproject.toml e conter apenas as dispensas temporárias.")
-    lint = configuracao["lint"]
-    if not isinstance(lint, dict) or set(lint) != {"extend-per-file-ignores"}:
-        raise ValueError("ruff.toml deve conter somente lint.extend-per-file-ignores.")
-    tabela = lint["extend-per-file-ignores"]
-    if not isinstance(tabela, dict):
-        raise TypeError("As dispensas devem formar uma tabela por arquivo.")
-    pares = set()
-    for caminho, regras in tabela.items():
-        partes = PurePosixPath(caminho).parts
-        if (
-            not caminho.startswith(("src/", "tests/"))
-            or PurePosixPath(caminho).as_posix() != caminho
-            or ".." in partes
-            or any(caractere in caminho for caractere in "*?[]{}!\\")
-            or not caminho.endswith(".py")
-        ):
-            raise ValueError(f"Dispensa exige caminho literal de um arquivo Python em src/ ou tests/: {caminho}")
-        if not isinstance(regras, list) or not regras:
-            raise ValueError(f"Lista de dispensas vazia ou inválida: {caminho}")
-        for regra in regras:
-            if not isinstance(regra, str) or not PADRAO_CODIGO_COMPLETO.fullmatch(regra):
-                raise ValueError(f"Dispensa exige código completo, sem famílias: {caminho}: {regra}")
-            if (caminho, regra) in pares:
-                raise ValueError(f"Dispensa duplicada: {caminho}: {regra}")
-            pares.add((caminho, regra))
-    return pares
-
-
-def executar_git(raiz: Path, *argumentos: str) -> bytes:
-    """Executa consultas ao histórico local, sem buscar referências pela rede."""
-    executavel = shutil.which("git")
-    if executavel is None:
-        raise FileNotFoundError("Git não está disponível no PATH.")
-    # A referência chega como argumento separado; nenhum comando usa shell.
-    return subprocess.run(
-        [executavel, *argumentos], cwd=raiz, check=True, capture_output=True,
-    ).stdout
-
-
-def medir_regras(raiz: Path) -> list[dict]:
-    """Mede src e tests sem as dispensas temporárias do ruff.toml."""
-    resultado = subprocess.run(
-        [sys.executable, "-m", "ruff", "check", "--config", "pyproject.toml",
-         "--no-cache", "--output-format", "json", "src", "tests"],
-        cwd=raiz, check=False, capture_output=True, encoding="utf-8",
-    )
-    if resultado.returncode not in {0, 1}:
-        raise ValueError(f"Ruff não conseguiu medir o código: {resultado.stderr.strip()}")
-    achados: list[dict] = json.loads(resultado.stdout)
-    for achado in achados:
-        achado["filename"] = Path(achado["filename"]).relative_to(raiz).as_posix()
-    return achados
-
-
-def pares_dos_achados(achados: list[dict]) -> set[tuple[str, str]]:
-    """Agrupa as ocorrências pela unidade de dispensa: arquivo e regra."""
-    return {(achado["filename"], achado["code"]) for achado in achados}
-
-
-def recusar_diretorios_sem_dispensa(excecoes: set[tuple[str, str]]) -> None:
-    """Recusa dispensa em diretório que já cumpre a régua inteira, com a orientação dele."""
-    for caminho, _ in sorted(excecoes):
-        for prefixo, orientacao in DIRETORIOS_SEM_DISPENSA.items():
-            if caminho.startswith(prefixo):
-                raise ValueError(f"{prefixo} não tem dispensa no ruff.toml: {orientacao}: {caminho}")
-
-
-def excecoes_da_base(raiz: Path, revisao: str) -> set[tuple[str, str]]:
-    """Lê as dispensas do ruff.toml versionado na base."""
-    if "ruff.toml" not in executar_git(raiz, "ls-tree", "--name-only", revisao).decode().splitlines():
-        raise ValueError(
-            f"A base {revisao[:12]} não tem ruff.toml: é anterior à adoção da régua (#396). "
-            "Atualize a referência com git fetch e integre a main à branch (merge ou rebase).",
-        )
-    return ler_excecoes(executar_git(raiz, "show", f"{revisao}:ruff.toml").decode())
-
+from pathlib import Path
 
 ARQUIVO_NOQA_ACEITOS = "scripts/noqa_aceitos.toml"
 PADRAO_CODIGO_COMPLETO = re.compile(r"[A-Z]+[0-9]{3,4}")
-# Cobre também a diretiva de arquivo inteiro do Ruff e do flake8 (prefixo ruff: ou flake8: antes do noqa).
 PADRAO_NOQA = re.compile(
-    r"#\s*(?:(?:ruff|flake8)\s*:\s*)?noqa\s*:\s*"
+    r"#\s*noqa\s*:\s*"
     r"(?P<codigos>[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)(?P<resto>[^#]*)",
     re.IGNORECASE,
 )
+
+
+# Dispensas permanentes da régua do Ruff no pyproject.toml. Dispensa nova se corrige no código ou vai na linha, com o
+# código e o motivo; mudar a régua é decisão de política, e quem a toma atualiza esta cópia no mesmo PR.
+REGUA_PERMANENTE = {
+    "lint.ignore": ["RUF001", "RUF002", "RUF003", "TRY003", "PLR2004"],
+    "lint.per-file-ignores": {
+        "tests/**": ["S", "ANN", "D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107"],
+        "scripts/**": ["T201", "S603", "S607"],
+    },
+    "extend-exclude": ["tests/*/samples", "*.ipynb"],
+}
+# Toda chave de [tool.ruff] que dispensa regra ou arquivo: a que não está na cópia acima não pode aparecer.
+CHAVES_DE_DISPENSA = (
+    "exclude", "extend-exclude", "per-file-ignores", "extend-per-file-ignores",
+    "lint.ignore", "lint.extend-ignore", "lint.per-file-ignores", "lint.extend-per-file-ignores",
+    "lint.exclude", "lint.extend-exclude", "extend",
+)
+# Pastas que o Ruff não lê: as ocultas (.git, .venv), os samples (extend-exclude) e a saída do Sphinx.
+PASTAS_FORA = {"samples", "_build", "__pycache__"}
+CONFIGURACOES_DO_RUFF = {"ruff.toml", ".ruff.toml"}
+DIRETIVA_DE_ARQUIVO = re.compile(r"#\s*(?:ruff|flake8)\s*:\s*noqa\b", re.IGNORECASE)
+
+
+def conferir_regua(raiz: Path) -> list[str]:
+    """Rejeita dispensa da régua do Ruff no pyproject.toml fora da cópia ``REGUA_PERMANENTE``."""
+    ruff = tomllib.loads((raiz / "pyproject.toml").read_text(encoding="utf-8")).get("tool", {}).get("ruff", {})
+    erros = []
+    for chave in CHAVES_DE_DISPENSA:
+        secao, _, nome = chave.rpartition(".")
+        valor = (ruff.get(secao, {}) if secao else ruff).get(nome)
+        if valor != REGUA_PERMANENTE.get(chave):
+            erros.append(
+                f"pyproject.toml: tool.ruff.{chave} difere da régua permanente: dispensa nova se corrige no código "
+                "ou vai na linha (# noqa: CÓDIGO - motivo); mudar a régua é decisão de política, que atualiza também "
+                "REGUA_PERMANENTE em scripts/check_lint_policy.py",
+            )
+    return erros
+
+
+def arquivos_do_repositorio(raiz: Path) -> list[Path]:
+    """Os arquivos que o Ruff alcança, relativos à raiz, sem entrar nas pastas que ele não lê."""
+    encontrados: list[Path] = []
+    for pasta, subpastas, nomes in os.walk(raiz):
+        subpastas[:] = sorted(nome for nome in subpastas if not nome.startswith(".") and nome not in PASTAS_FORA)
+        encontrados.extend(Path(pasta, nome).relative_to(raiz) for nome in sorted(nomes))
+    return encontrados
+
+
+def conferir_configuracoes(raiz: Path, arquivos: list[Path]) -> list[str]:
+    """Rejeita configuração do Ruff fora do pyproject.toml da raiz: o Ruff usa a mais próxima de cada arquivo."""
+    return [
+        f"{arquivo.as_posix()}: configuração do Ruff fora do pyproject.toml da raiz: a régua fica só nele"
+        for arquivo in arquivos
+        if arquivo.name in CONFIGURACOES_DO_RUFF or (
+            arquivo.name == "pyproject.toml" and arquivo.parent != Path()
+            and "ruff" in tomllib.loads((raiz / arquivo).read_text(encoding="utf-8")).get("tool", {})
+        )
+    ]
+
+
+def comentarios(texto: str) -> list[tokenize.TokenInfo]:
+    """Os comentários do código; o que não tokeniza (erro de sintaxe) fica para o Ruff, que o acusa."""
+    with contextlib.suppress(SyntaxError, tokenize.TokenError):
+        tokens = tokenize.generate_tokens(io.StringIO(texto).readline)
+        return [token for token in tokens if token.type == tokenize.COMMENT]
+    return []
+
+
+def conferir_diretivas_de_arquivo(textos: dict[Path, str]) -> list[str]:
+    """Rejeita ``# ruff: noqa`` e ``# flake8: noqa``, que dispensam o arquivo inteiro."""
+    return [
+        f"{arquivo.as_posix()}:{token.start[0]}: dispensa do arquivo inteiro proibida: "
+        "corrija o código ou use # noqa: CÓDIGO - motivo na linha"
+        for arquivo, texto in textos.items() if DIRETIVA_DE_ARQUIVO.search(texto)
+        for token in comentarios(texto) if DIRETIVA_DE_ARQUIVO.search(token.string)
+    ]
 
 
 def ler_noqa_aceitos(texto: str) -> dict[tuple[str, str], str]:
@@ -138,31 +119,21 @@ def ler_noqa_aceitos(texto: str) -> dict[tuple[str, str], str]:
     return aceitos
 
 
-def noqa_de_src(raiz: Path) -> list[tuple[str, int, str, str]]:
+def noqa_de_src(textos: dict[Path, str]) -> list[tuple[str, int, str, str]]:
     """Cada ``# noqa: CÓDIGO`` dos comentários de ``src/``: arquivo, linha, código e o que vem depois dos códigos."""
-    achados: list[tuple[str, int, str, str]] = []
-    for arquivo in sorted((raiz / "src").rglob("*.py")):
-        relativo = arquivo.relative_to(raiz).as_posix()
-        if "noqa" not in arquivo.read_text(encoding="utf-8", errors="replace"):
-            continue
-        # Arquivo que não tokeniza (erro de sintaxe) fica para o Ruff, que o acusa como invalid-syntax.
-        with contextlib.suppress(SyntaxError, tokenize.TokenError), tokenize.open(arquivo) as origem:
-            for token in tokenize.generate_tokens(origem.readline):
-                if token.type != tokenize.COMMENT:
-                    continue
-                for encontrado in PADRAO_NOQA.finditer(token.string):
-                    resto = encontrado["resto"].strip()
-                    achados.extend(
-                        (relativo, token.start[0], codigo, resto)
-                        for codigo in re.split(r"\s*,\s*", encontrado["codigos"].upper())
-                    )
-    return achados
+    return [
+        (arquivo.as_posix(), token.start[0], codigo, encontrado["resto"].strip())
+        for arquivo, texto in textos.items() if arquivo.parts[0] == "src" and "noqa" in texto
+        for token in comentarios(texto)
+        for encontrado in PADRAO_NOQA.finditer(token.string)
+        for codigo in re.split(r"\s*,\s*", encontrado["codigos"].upper())
+    ]
 
 
-def conferir_noqa(raiz: Path) -> list[str]:
+def conferir_noqa(raiz: Path, textos: dict[Path, str]) -> list[str]:
     """Rejeita ``# noqa`` de ``src/`` fora da lista, sem justificativa na linha ou obsoleto na lista."""
     aceitos = ler_noqa_aceitos((raiz / ARQUIVO_NOQA_ACEITOS).read_text(encoding="utf-8"))
-    achados = noqa_de_src(raiz)
+    achados = noqa_de_src(textos)
     erros = []
     for arquivo, linha, codigo, resto in achados:
         if (arquivo, codigo) not in aceitos:
@@ -181,45 +152,35 @@ def conferir_noqa(raiz: Path) -> list[str]:
     return erros
 
 
-def conferir(raiz: Path, referencia: str) -> list[str]:
-    """Rejeita dispensas novas, obsoletas e violações não dispensadas."""
-    excecoes = ler_excecoes((raiz / "ruff.toml").read_text(encoding="utf-8"))
-    recusar_diretorios_sem_dispensa(excecoes)
-    revisao = executar_git(raiz, "merge-base", "HEAD", referencia).decode().strip()
-    anteriores = excecoes_da_base(raiz, revisao)
-    achados = medir_regras(raiz)
-    erros = []
-    for caminho, regra in sorted(excecoes - anteriores):
-        erros.append(f"Nova dispensa proibida: {caminho}: {regra}")
-    for caminho, regra in sorted(excecoes - pares_dos_achados(achados)):
-        erros.append(f"Remova a dispensa obsoleta: {caminho}: {regra}")
-    erros.extend(
-        f"{achado['filename']}:{achado['location']['row']}: {achado['code']}: {achado['message']}"
-        for achado in achados if (achado["filename"], achado["code"]) not in excecoes
+def conferir(raiz: Path) -> list[str]:
+    """Os quatro controles, com uma leitura só de cada arquivo Python."""
+    arquivos = arquivos_do_repositorio(raiz)
+    textos = {
+        arquivo: (raiz / arquivo).read_text(encoding="utf-8", errors="replace")
+        for arquivo in arquivos if arquivo.suffix == ".py"
+    }
+    return (
+        conferir_regua(raiz) + conferir_configuracoes(raiz, arquivos) + conferir_diretivas_de_arquivo(textos)
+        + conferir_noqa(raiz, textos)
     )
-    erros.extend(conferir_noqa(raiz))
-    return erros
 
 
 def main() -> int:
     """Executa o mesmo controle no pre-commit e no CI."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base-ref", default="origin/main", help="Base do PR disponível no Git local.")
-    argumentos = parser.parse_args()
+    argparse.ArgumentParser(description=__doc__).parse_args()
     raiz = Path(__file__).resolve().parents[1]
     try:
-        erros = conferir(raiz, argumentos.base_ref)
-    except subprocess.CalledProcessError as erro:
-        sys.stderr.write(f"Falha ao consultar a base Git: {erro.stderr.decode().strip()}\n")
-        sys.stderr.write("Atualize a referência com git fetch ou informe --base-ref.\n")
-        return 1
-    except (OSError, ValueError, TypeError) as erro:
+        erros = conferir(raiz)
+    except (OSError, ValueError) as erro:
         sys.stderr.write(f"Política de lint inválida: {erro}\n")
         return 1
     if erros:
         sys.stderr.write("\n".join(erros) + "\n")
         return 1
-    sys.stdout.write("Política de lint válida: nenhuma dispensa nova ou obsoleta; código dentro da régua.\n")
+    sys.stdout.write(
+        "Política de lint válida: régua do Ruff só no pyproject.toml e sem dispensa nova, nenhuma dispensa de "
+        "arquivo inteiro e todo # noqa de src/ na lista de exceções aceitas.\n",
+    )
     return 0
 
 

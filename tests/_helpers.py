@@ -4,10 +4,9 @@ Centralizes fixture loading and ``responses`` matchers. Used by parser tests
 (direct call), contract tests (via ``responses.add(body=load_sample(...))``)
 and granular tests.
 
-Examples
---------
->>> from tests._helpers import load_sample
->>> html = load_sample("tjsp", "cjsg/results_normal_page_01.html")
+Examples:
+    >>> from tests._helpers import load_sample
+    >>> html = load_sample("tjsp", "cjsg/results_normal_page_01.html")
 """
 import contextlib
 import functools
@@ -135,24 +134,16 @@ def ler_html(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> s
 def load_sample(tribunal: str, relative_path: str, *, encoding: str = "utf-8") -> str:
     """Load a sample fixture as string.
 
-    Parameters
-    ----------
-    tribunal : str
-        Court directory under ``tests/`` (e.g., ``"tjsp"``, ``"tjac"``).
-    relative_path : str
-        Path inside ``tests/<tribunal>/samples/`` (e.g., ``"cjsg/results_normal_page_01.html"``).
-    encoding : str
-        File encoding. Defaults to ``"utf-8"``.
+    Args:
+        tribunal: Court directory under ``tests/`` (e.g., ``"tjsp"``, ``"tjac"``).
+        relative_path: Path inside ``tests/<tribunal>/samples/`` (e.g., ``"cjsg/results_normal_page_01.html"``).
+        encoding: File encoding. Defaults to ``"utf-8"``.
 
-    Returns
-    -------
-    str
-        File contents.
+    Returns:
+        str: File contents.
 
-    Raises
-    ------
-    FileNotFoundError
-        If the sample file does not exist.
+    Raises:
+        FileNotFoundError: If the sample file does not exist.
     """
     path = caminho_do_sample(tribunal, relative_path)
     if not path.exists():

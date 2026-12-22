@@ -170,7 +170,23 @@ O TJPA também para em 10.000, e reparte o teto entre acórdãos (2.000) e decis
 
 **O efeito na pesquisa.** No ComunicaCNJ, a busca "usucapião extraordinária" entre 03 e 12/11/2026 contava 10.000. Dividida em duas metades por data, eram 13.448. Nos tribunais, ficam só os primeiros da ordem do portal, e no TJRO essa ordem é a de "relevância", um critério que ninguém conhece. É uma amostra cortada que se apresenta como o universo.
 
-*Fontes:* [#845](https://github.com/jtrecenti/juscraper/pull/845) (ComunicaCNJ), [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA e TJRO), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT e TJPB), [#1169](https://github.com/jtrecenti/juscraper/issues/1169) (TJPA, tamanho da página), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc). O juscraper divide a busca por período até cada pedaço caber no teto e, quando o portal informa o total verdadeiro, confere se a soma bate com ele. No eproc do TJSP, em que só a primeira página é confiável (ver **Ordem que se embaralha entre as páginas**), o pedaço tem de caber em uma página de 100: a busca se parte por dia e, no dia acima de 100, pelas contagens que a própria resposta traz por órgão julgador, classe, assunto e relator. Cada pedaço é conferido contra a contagem que o gerou.
+*Fontes:* [#845](https://github.com/jtrecenti/juscraper/pull/845) (ComunicaCNJ), [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA e TJRO), [#858](https://github.com/jtrecenti/juscraper/pull/858) (TJMT e TJPB), [#1169](https://github.com/jtrecenti/juscraper/issues/1169) (TJPA, tamanho da página; o juscraper passou a pedir 100 decisões por página), [#164](https://github.com/jtrecenti/juscraper/issues/164) (TJSP eproc). O juscraper divide a busca por período até cada pedaço caber no teto e, quando o portal informa o total verdadeiro, confere se a soma bate com ele. No eproc do TJSP, em que só a primeira página é confiável (ver **Ordem que se embaralha entre as páginas**), o pedaço tem de caber em uma página de 100: a busca se parte por dia e, no dia acima de 100, pelas contagens que a própria resposta traz por órgão julgador, classe, assunto e relator. Cada pedaço é conferido contra a contagem que o gerou.
+
+### Um "saldo" de consultas que não avisa do bloqueio
+
+**O que o sistema faz.** O Falcão (a Jurisprudência Nacional da Justiça do Trabalho) limita quantas consultas um mesmo endereço de internet pode fazer por dia. Cada resposta traz um campo técnico, `x-rate-limit-remaining`, que parece o saldo de consultas restantes, mas não acompanha esse limite. Em 22/12/2026, sem nenhuma outra consulta ao Falcão a partir do mesmo endereço naquele dia, 181 consultas seguidas, com pausa de 3 segundos entre elas, foram atendidas das 18:59:42 às 19:10:00 (horário UTC). O "saldo" ficou entre 33 e 39, subindo e descendo sem ordem. A 182ª consulta, às 19:10:03, foi recusada com o código 429 ("muitas requisições"), com ordem de esperar 28.140 segundos, até as 23:59:03 no horário de Brasília. Os bloqueios de 23/09 e de 03/10/2026 também acabavam às 23:59 de Brasília (às 23:59:02 e às 23:59:44): a contagem recomeça à meia-noite. Em 03/10, o "saldo" das respostas atendidas era 49, e não 39. Em 14/10/2026, com outra coleta consultando ao mesmo tempo do mesmo endereço, veio outra recusa, mais curta: o código 403 depois de 26 consultas, liberado em menos de seis minutos.
+
+**Por que passa despercebido.** Um saldo de 34 parece folga de 34 consultas. Um programa que espera "quando o saldo chegar perto de zero" nunca espera, porque o bloqueio chega com o saldo em 34.
+
+**O efeito na pesquisa.** Com 10 documentos por página, 181 consultas trazem cerca de 1.800 documentos, ou nove buscas completas de 200 documentos (o máximo sem login; ver **Sistemas que só entregam os 10.000 primeiros**). Uma coleta maior para no meio, e o resto só pode ser buscado no dia seguinte.
+
+**O que ainda não se sabe.**
+
+- O que o "saldo" mede. Os números são compatíveis com um limite de curto prazo contado em separado em cada um dos servidores que se revezam atrás do site, mas isso é hipótese.
+- Se o limite do dia é sempre de cerca de 180 consultas ou se muda com o ritmo das consultas. O 403 de 14/10 sugere um segundo limite, para rajadas.
+- Se a contagem é por endereço de internet ou pelo código de sessão que cada consulta leva. As 181 consultas de 22/12 usaram o mesmo código.
+
+*Fontes:* [#350](https://github.com/jtrecenti/juscraper/issues/350) (medições de 23/09, 03/10, 14/10 e 22/12/2026) e [#390](https://github.com/jtrecenti/juscraper/pull/390). No bloqueio, o juscraper levanta erro com a hora da liberação e guarda as páginas já baixadas. Ele não usa o "saldo" para frear as consultas, porque esse campo não antecipa o bloqueio.
 
 ## 3. "Sucesso" que esconde uma falha
 

@@ -52,7 +52,7 @@ def test_existe_str_returns_bool():
     responses.add(
         responses.GET,
         f"{BASE_URL}/processos/10029886420194014100/existe",
-        body="true",
+        body=load_sample("pdpj", "existe/true.json"),
         status=200,
         content_type="application/json",
     )
@@ -62,14 +62,14 @@ def test_existe_str_returns_bool():
 
 @responses.activate
 def test_existe_list_returns_dataframe():
-    for cnj, body in [
-        ("10029886420194014100", "true"),
-        ("00000000000000000000", "false"),
+    for cnj, sample in [
+        ("10029886420194014100", "existe/true.json"),
+        ("00000000000000000000", "existe/false.json"),
     ]:
         responses.add(
             responses.GET,
             f"{BASE_URL}/processos/{cnj}/existe",
-            body=body, status=200, content_type="application/json",
+            body=load_sample("pdpj", sample), status=200, content_type="application/json",
         )
     df = _mk_scraper().existe(["10029886420194014100", "00000000000000000000"])
     assert isinstance(df, pd.DataFrame)
@@ -348,13 +348,14 @@ def test_contar_returns_int():
     responses.add(
         responses.GET,
         f"{BASE_URL}/processos:contar",
-        body="42",
+        body=load_sample("pdpj", "contar/total_1.json"),
         status=200,
         content_type="application/json",
         match=[query_param_matcher({"numeroProcesso": CNJ})],
     )
     total = _mk_scraper().contar(numero_processo=CNJ)
-    assert total == 42
+    assert type(total) is int
+    assert total == 1
 
 
 @responses.activate
