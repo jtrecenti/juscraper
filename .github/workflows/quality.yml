@@ -39,5 +39,8 @@ jobs:
         # Varre src/ inteira, sem base: qualquer achado reprova. Exceção
         # deliberada vai na linha do achado, com `# nosemgrep: <regra>` e o
         # motivo na mesma linha ou num comentário logo acima, que o
-        # scripts/check_lint_policy.py confere.
+        # scripts/check_lint_policy.py confere. As regras vêm do registro a
+        # cada execução: regra nova que acha algo no código antigo reprova o PR
+        # seguinte, mesmo alheio, até o achado ser corrigido ou dispensado na
+        # linha. É o preço de não manter lista de achados aceitos.
         run: uvx semgrep==1.180.0 scan --config p/python --config p/security-audit --metrics=off --error src

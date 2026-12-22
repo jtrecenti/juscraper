@@ -46,7 +46,10 @@ CHAVES_DE_DISPENSA = (
 # Pastas que o Ruff não lê: as ocultas (.git, .venv), os samples (extend-exclude) e a saída do Sphinx.
 PASTAS_FORA = {"samples", "_build", "__pycache__"}
 CONFIGURACOES_DO_RUFF = {"ruff.toml", ".ruff.toml"}
-DIRETIVA_DE_ARQUIVO = re.compile(r"#\s*(?:ruff|flake8)\s*:\s*noqa\b", re.IGNORECASE)
+# Dispensam o arquivo inteiro: o noqa do Ruff, o skip-file do pylint e o ignore-errors do mypy.
+DIRETIVA_DE_ARQUIVO = re.compile(
+    r"#\s*(?:(?:ruff|flake8)\s*:\s*noqa\b|pylint\s*:\s*skip-file\b|mypy\s*:\s*ignore-errors\b)", re.IGNORECASE,
+)
 
 
 def conferir_regua(raiz: Path) -> list[str]:
@@ -95,10 +98,10 @@ def comentarios(texto: str) -> list[tokenize.TokenInfo]:
 
 
 def conferir_diretivas_de_arquivo(textos: dict[Path, str]) -> list[str]:
-    """Rejeita ``# ruff: noqa`` e ``# flake8: noqa``, que dispensam o arquivo inteiro."""
+    """Rejeita ``# ruff: noqa``, ``# flake8: noqa``, ``# pylint: skip-file`` e ``# mypy: ignore-errors``."""
     return [
         f"{arquivo.as_posix()}:{token.start[0]}: dispensa do arquivo inteiro proibida: "
-        "corrija o código ou use # noqa: CÓDIGO - motivo na linha"
+        "corrija o código ou dispense na linha, com o código e o motivo"
         for arquivo, texto in textos.items() if DIRETIVA_DE_ARQUIVO.search(texto)
         for token in comentarios(texto) if DIRETIVA_DE_ARQUIVO.search(token.string)
     ]
@@ -106,10 +109,10 @@ def conferir_diretivas_de_arquivo(textos: dict[Path, str]) -> list[str]:
 
 # Diretivas de supressão, no início de um trecho de comentário (o texto entre dois `#`).
 DIRETIVAS = {
-    "noqa": re.compile(r"noqa\b\s*:?\s*(?P<codigos>[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)?", re.IGNORECASE),
+    "noqa": re.compile(r"noqa\b\s*:?\s*(?P<codigos>[A-Z]+[0-9]+(?:[\s,]+[A-Z]+[0-9]+)*)?", re.IGNORECASE),
     "type: ignore": re.compile(r"type:\s*ignore\b(?P<codigos>\[[^\]]*\])?"),
     "pylint": re.compile(r"pylint:\s*[\w-]+\s*=\s*(?P<codigos>[\w-]+(?:\s*,\s*[\w-]+)*)"),
-    "nosec": re.compile(r"nosec\b(?P<codigos>(?:[\s,]+B\d{3})*)", re.IGNORECASE),
+    "nosec": re.compile(r"nosec\b:?(?P<codigos>(?:[\s,]+B\d{3})*)", re.IGNORECASE),
     "nosemgrep": re.compile(r"nosem(?:grep)?\b(?::\s*(?P<codigos>[\w.-]+(?:\s*,\s*[\w.-]+)*))?", re.IGNORECASE),
     "pragma: no cover": re.compile(r"pragma:?\s*no\s*cover\b(?P<codigos>)", re.IGNORECASE),
 }
@@ -143,8 +146,8 @@ def problemas_da_linha(comentario: str, *, motivo_acima: bool) -> list[str]:
         resto = trecho[encontrado.end():].strip()
         if nome in EXIGEM_CODIGO and not (encontrado["codigos"] or "").strip(" ,"):
             problemas.append(f"{nome} sem o código do que dispensa")
-        if nome in MOTIVO_COM_HIFEN and resto.startswith("-") and TEXTO.search(resto):
-            tem_motivo = True
+        if nome in MOTIVO_COM_HIFEN and resto.startswith("-"):
+            tem_motivo = tem_motivo or bool(TEXTO.search(resto))
         elif resto:
             separador = "- motivo" if nome in MOTIVO_COM_HIFEN else "# motivo"
             problemas.append(f"texto depois de {nome} fora do formato: o motivo vai em {separador!r}")
@@ -153,11 +156,28 @@ def problemas_da_linha(comentario: str, *, motivo_acima: bool) -> list[str]:
     return problemas
 
 
+def _constante(no: ast.expr | None) -> str | None:
+    return no.value if isinstance(no, ast.Constant) and isinstance(no.value, str) else None
+
+
+def _ignora_sem_mensagem(acao: str | None, mensagem: str | None) -> bool:
+    """Ação ``ignore`` com mensagem vazia (ou só ``.*``). Mensagem ``None`` é a que não se lê no fonte."""
+    return acao is not None and acao.startswith("ignore") and mensagem is not None and not mensagem.strip(" .*")
+
+
+def _filtro_do_pytest_amplo(filtro: str | None) -> bool:
+    """Filtro no formato do pytest, ``acao:mensagem:categoria``."""
+    if filtro is None:
+        return False
+    acao, _, resto = filtro.partition(":")
+    return _ignora_sem_mensagem(acao, resto.partition(":")[0])
+
+
 def filtros_de_aviso_amplos(texto: str) -> list[tuple[int, int]]:
     """Linhas (início e fim) de cada filtro que ignora aviso sem dizer qual mensagem.
 
-    São o ``simplefilter("ignore")``, o ``filterwarnings("ignore")`` sem mensagem e o
-    ``mark.filterwarnings("ignore::Classe")``.
+    São o ``simplefilter("ignore")``, o ``catch_warnings(action="ignore")``, o ``filterwarnings("ignore")`` sem
+    mensagem e o filtro do pytest ``"ignore::Classe"``, no ``mark.filterwarnings`` ou no ``addinivalue_line``.
     """
     try:
         arvore = ast.parse(texto)
@@ -165,18 +185,21 @@ def filtros_de_aviso_amplos(texto: str) -> list[tuple[int, int]]:
         return []  # o Ruff aponta o erro de sintaxe
     amplos = []
     for no in ast.walk(arvore):
-        nome = getattr(getattr(no, "func", None), "attr", getattr(getattr(no, "func", None), "id", ""))
-        if not (isinstance(no, ast.Call) and nome in {"simplefilter", "filterwarnings"} and no.args):
+        if not isinstance(no, ast.Call):
             continue
-        acao = no.args[0].value if isinstance(no.args[0], ast.Constant) else None
-        if not (isinstance(acao, str) and acao.startswith("ignore")):
+        funcao, args, por_nome = no.func, no.args, {k.arg: k.value for k in no.keywords}
+        nome = getattr(funcao, "attr", getattr(funcao, "id", ""))
+        dono = getattr(funcao, "value", None)
+        if nome == "filterwarnings" and "mark" in {getattr(dono, "attr", None), getattr(dono, "id", None)}:
+            amplo = any(_filtro_do_pytest_amplo(_constante(filtro)) for filtro in args)
+        elif nome == "addinivalue_line" and args and _constante(args[0]) == "filterwarnings":
+            amplo = any(_filtro_do_pytest_amplo(_constante(filtro)) for filtro in args[1:])
+        elif nome in {"simplefilter", "filterwarnings", "catch_warnings"}:
+            acao = _constante(args[0] if args and nome != "catch_warnings" else por_nome.get("action"))
+            mensagem = args[1] if nome == "filterwarnings" and len(args) > 1 else por_nome.get("message")
+            amplo = _ignora_sem_mensagem(acao, "" if mensagem is None else _constante(mensagem))
+        else:
             continue
-        if nome == "filterwarnings" and ":" not in acao:  # warnings.filterwarnings(acao, mensagem, ...)
-            por_nome = {k.arg: k.value for k in no.keywords}
-            mensagem = no.args[1] if len(no.args) > 1 else por_nome.get("message")
-            amplo = mensagem is None or (isinstance(mensagem, ast.Constant) and not str(mensagem.value).strip(" .*"))
-        else:  # o simplefilter não tem mensagem; o filtro do pytest é "acao:mensagem:categoria"
-            amplo = not acao.partition(":")[2].partition(":")[0].strip(" .*")
         if amplo:
             amplos.append((no.lineno, no.end_lineno or no.lineno))
     return amplos

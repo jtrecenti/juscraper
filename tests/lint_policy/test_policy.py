@@ -213,7 +213,10 @@ def test_lista_de_noqa_malformada_falha(repositorio, entrada):
     assert "noqa_aceitos.toml" in resultado.stderr
 
 
-@pytest.mark.parametrize("diretiva", ["# ruff: noqa: ARG001 - o arquivo todo", "# flake8: noqa", "# ruff: noqa"])
+@pytest.mark.parametrize("diretiva", [
+    "# ruff: noqa: ARG001 - o arquivo todo", "# flake8: noqa", "# ruff: noqa",
+    "# pylint: skip-file", "# mypy: ignore-errors",
+])
 @pytest.mark.parametrize("pasta", ["src", "tests", "scripts"])
 def test_dispensa_de_arquivo_inteiro_falha(repositorio, diretiva, pasta):
     (repositorio / pasta / "novo.py").write_text(f"{diretiva}\ndef obter(valor):\n    return 1\n", encoding="utf-8")
@@ -273,6 +276,7 @@ def gravar_teste(raiz, *linhas):
     ("x = 1  # nosemgrep  # o motivo", "nosemgrep sem o código"),
     # Um número não é motivo.
     ("x = 1  # noqa: ARG001 - 1", "noqa sem motivo"),
+    ("x = 1  # nosec:  # o motivo", "nosec sem o código"),
 ])
 def test_supressao_em_linha_sem_motivo_ou_fora_do_formato_falha(repositorio, linha, problema):
     gravar_teste(repositorio, linha)
@@ -289,6 +293,8 @@ def test_supressao_em_linha_sem_motivo_ou_fora_do_formato_falha(repositorio, lin
     ("x = 1  # nosemgrep: regra-x  # o motivo",),
     ("x = 1  # pragma: no cover - o motivo",),
     ("x = 1  # noqa: SLF001  # pylint: disable=protected-access  # o motivo vale para as duas",),
+    ("x = 1  # noqa: ARG001 E501 - códigos separados por espaço, como o Ruff aceita",),
+    ("x = 1  # nosec: B105  # o motivo",),
     ("# O motivo, num comentário sozinho logo acima.", "x = 1  # type: ignore[arg-type]"),
     # O noqa sem código é o PGH004 do Ruff, e não do gate.
     ("x = 1  # noqa",),
@@ -323,6 +329,13 @@ def test_supressao_dentro_de_string_nao_conta(repositorio):
     'warnings.filterwarnings("ignore", "", UserWarning)',
     'pytestmark = pytest.mark.filterwarnings("ignore::UserWarning")',
     'pytestmark = pytest.mark.filterwarnings("ignore:.*:UserWarning")',
+    # O mark aceita vários filtros; cada um conta.
+    'pytestmark = pytest.mark.filterwarnings("ignore:.*dividida:UserWarning", "ignore::UserWarning")',
+    'pytestmark = pytest.mark.filterwarnings("error", "ignore::UserWarning")',
+    'warnings.simplefilter(action="ignore")',
+    'warnings.filterwarnings(action="ignore")',
+    'contexto = warnings.catch_warnings(action="ignore")',
+    'config.addinivalue_line("filterwarnings", "ignore::UserWarning")',
 ])
 def test_filtro_de_aviso_sem_mensagem_e_sem_motivo_falha(repositorio, linha):
     gravar_teste(repositorio, "import warnings", "", "import pytest", "", linha)
@@ -338,6 +351,8 @@ def test_filtro_de_aviso_sem_mensagem_e_sem_motivo_falha(repositorio, linha):
     ('warnings.simplefilter("ignore")  # o motivo',),
     ("# O motivo, logo acima.", 'warnings.simplefilter("ignore")'),
     ('warnings.simplefilter("error")',),
+    ('pytestmark = pytest.mark.filterwarnings("error", "ignore:.*dividida:UserWarning")',),
+    ('contexto = warnings.catch_warnings(record=True)',),
 ])
 def test_filtro_de_aviso_com_mensagem_ou_motivo_passa(repositorio, linhas):
     gravar_teste(repositorio, "import warnings", "", "import pytest", "", *linhas)

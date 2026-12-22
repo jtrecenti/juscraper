@@ -70,7 +70,6 @@ def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str | P
             pdf.unlink()
         novos[caminho] = str(novo)
     # ``dict.get`` e não ``Series.map``: a linha sem PDF continua ``None``, e não ``NaN``.
-    # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
     return movimentacoes.assign(
         # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
         caminho_documento=[novos.get(c) for c in movimentacoes["caminho_documento"]]  # type: ignore[misc]
