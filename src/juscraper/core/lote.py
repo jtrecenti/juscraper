@@ -1,23 +1,9 @@
 """Laço comum dos downloads em lote.
 
-Usado por ``baixar_acordaos``, ``baixar_acordaos_por_processo`` e ``baixar_sentencas`` do eSAJ e por
-``baixar_inteiros_teores`` do TSE e do STM. O rótulo de cada linha no log e no aviso sai de
-:func:`rotulo_da_linha`, e a célula da tabela de entrada (vazia? que texto?) se lê
-por :func:`~juscraper.core.celula.texto_da_celula`, também nos códigos do eSAJ e do TSE.
-
 Uma linha de entrada vira uma linha de saída, com o caminho do arquivo ou o
-motivo da falha. O bloqueio anti-bot vale para a sessão inteira: a primeira
-linha que sai :data:`~juscraper.core.failures.MOTIVO_BLOQUEIO_ANTI_BOT`
-encerra o lote, e as seguintes saem com o mesmo motivo, sem pedido, por
-:func:`~juscraper.core.failures.consultar_em_lote`. Só o raspador que detecta
-o bloqueio chega a esse motivo. ``DownloadEmLote.encerrar`` acrescenta outra
-condição de parada.
-
-O erro ao gravar o arquivo (:class:`~juscraper.core.download.ErroDeGravacaoError`:
-disco cheio, pasta sem permissão) tende a se repetir no arquivo seguinte, que
-seria baixado à toa: a linha sai
-:data:`~juscraper.core.failures.MOTIVO_ERRO_DE_GRAVACAO` e encerra o lote do
-mesmo jeito, com as linhas já baixadas no retorno.
+motivo da falha. O bloqueio anti-bot e o erro de gravação encerram o lote, e as
+linhas seguintes saem com o mesmo motivo, sem pedido
+(:func:`~juscraper.core.failures.consultar_em_lote`).
 """
 
 from __future__ import annotations
@@ -78,12 +64,8 @@ class DownloadEmLote:
 def rotulo_da_linha(linha: object, *colunas: str) -> str:
     """O primeiro valor preenchido das ``colunas`` da linha (de ``itertuples``), em texto.
 
-    É o :attr:`DownloadEmLote.rotulo` dos lotes, no log e no aviso agregado.
-
-    Cada célula é lida por :func:`~juscraper.core.celula.texto_da_celula`: pula a coluna ausente, a
-    célula vazia (que ``str`` escreveria ``"None"`` ou ``"nan"``) e o
-    ``bool``; o ``float`` inteiro sai sem o ``.0``. Sem nenhuma preenchida,
-    sai ``"(sem <colunas>)"``.
+    Cada célula é lida por :func:`~juscraper.core.celula.texto_da_celula`.
+    Sem nenhuma preenchida, sai ``"(sem <colunas>)"``.
 
     Examples: Exemplo
         >>> from collections import namedtuple
@@ -131,16 +113,11 @@ def baixar_em_lote(  # noqa: PLR0913 - a tabela, o download, a política do lote
     """``tabela`` com ``lote.coluna_caminho`` e :data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`.
 
     A exceção de ``baixar`` vira a linha com o motivo de
-    :func:`~juscraper.core.failures.motivo_do_item`, e o destino dela é o de
-    :func:`~juscraper.core.failures.destino_da_falha`.
+    :func:`~juscraper.core.failures.motivo_do_item`.
 
-    Com ``inp.retomada``, cada linha vai para a pasta (unidade ``item``, na
-    posição dela na tabela) com as duas colunas, e repetir a chamada com a
-    mesma tabela e a mesma pasta baixa só as linhas que faltam ou que
-    falharam por motivo passageiro. A busca da pasta é ``inp`` sem a tabela,
-    mais as ``lote.colunas`` de cada linha (:func:`impressao_das_linhas`); a
-    tabela devolvida é a ``tabela`` desta chamada, com um índice novo e as
-    duas colunas lidas da pasta.
+    Com ``inp.retomada``, cada linha vai para a pasta, e repetir a chamada com
+    a mesma tabela e a mesma pasta baixa só as linhas que faltam ou que
+    falharam por motivo passageiro; a busca inclui :func:`impressao_das_linhas`.
 
     Args:
         tabela: Linhas de entrada.
@@ -158,8 +135,7 @@ def baixar_em_lote(  # noqa: PLR0913 - a tabela, o download, a política do lote
 
     Returns:
         As linhas de ``tabela`` com as duas colunas; as falhas saem também num único ``UserWarning`` ao fim.
-            A tabela de forma ``(0, 0)``, como a do cjsg/cjpg sem resultado, sai só com as duas colunas,
-            sem pedido nem aviso.
+            A tabela ``(0, 0)`` sai só com as duas colunas.
     """
     faltando = set(lote.colunas) - set(tabela.columns)
     if faltando and tabela.shape != (0, 0):
@@ -197,11 +173,8 @@ def _baixar_linha(baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: st
 def impressao_das_linhas(tabela: pd.DataFrame, colunas: Iterable[str]) -> str:
     """O sha256 das ``colunas`` de cada linha de ``tabela``, em texto: a lista de itens na busca da pasta.
 
-    Outra tabela (outra linha, outra ordem, outro código) é outra busca, e a
-    pasta a recusa; as demais colunas da tabela não entram. Cada célula entra
-    por :func:`~juscraper.core.celula.texto_da_celula`: a mesma tabela lida de
-    CSV ou parquet (o código ``3834193`` como ``3834193.0``, o ``None`` como
-    ``NaN``) é a mesma busca.
+    Cada célula entra por :func:`~juscraper.core.celula.texto_da_celula`, e a
+    mesma tabela lida de CSV ou parquet é a mesma busca.
     """
     presentes = [coluna for coluna in colunas if coluna in tabela.columns]
     return impressao_dos_itens(
@@ -217,10 +190,7 @@ def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema
     inp: RetomadaMixin,
     tribunal: str,
 ) -> pd.DataFrame:
-    """:func:`baixar_em_lote` com a pasta de ``inp.retomada``: as linhas vão para a pasta.
-
-    A saída é ``tabela``, com índice novo, e o caminho e o motivo lidos da pasta.
-    """
+    """:func:`baixar_em_lote` com a pasta de ``inp.retomada``; caminho e motivo lidos da pasta."""
     linhas = list(tabela.itertuples(index=False))
 
     def linha_da_tabela(posicao: int, download: _Download) -> pd.DataFrame:
@@ -255,22 +225,14 @@ def _baixar_com_pasta(  # noqa: PLR0913 - o lote de baixar_em_lote, com o schema
 
 
 class LinhasDoItem(NamedTuple):
-    """As linhas de um item (processo, grupo de documentos) e o motivo da falha dele.
-
-    As do item sem consulta (o recusado e o que o encerramento do lote deixou
-    para trás) saem de ``sem_consulta`` em :func:`coletar_linhas_por_item`.
-    """
+    """As linhas de um item (processo, grupo de documentos) e o motivo da falha dele."""
 
     linhas: list[dict[str, Any]]
     motivo: str | None
 
     @classmethod
     def das_linhas(cls, linhas: list[dict[str, Any]]) -> LinhasDoItem:
-        """O item com o motivo em cada linha (os documentos de um processo); o do bloqueio vai também para o item.
-
-        O item com motivo de :data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`
-        encerra o lote, e os seguintes saem pelo ``sem_consulta``.
-        """
+        """O item com o motivo em cada linha; o de :data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM` vai ao item."""
         return cls(linhas, motivo_que_encerra(linha.get(COLUNA_MOTIVO_FALHA) for linha in linhas))
 
 
@@ -291,23 +253,13 @@ def coletar_linhas_por_item(  # noqa: PLR0913 - o lote, a tabela, a pausa e a pa
 ) -> pd.DataFrame:
     """A tabela das linhas de cada item, pelo laço de itens comum; com ``inp.retomada``, a da pasta.
 
-    Para o lote cujo item vira várias linhas (os documentos de um processo,
-    as tramitações de um CNJ). ``tabela`` monta o DataFrame de uma lista de
-    linhas, a do lote inteiro ou a de um item, e é a mesma nos dois casos:
-    com ``inp.retomada``, cada item vai para a pasta como ``tabela(linhas
-    dele)`` (unidade ``item``), e o retorno é a pasta lida
-    (:func:`~juscraper.utils.pagination.retomada.tabela_da_retomada`).
-    ``identidade`` acrescenta à busca o que não está no schema (as chaves
-    das linhas de uma tabela de entrada). ``ordenar`` põe as colunas da
-    pasta lida na ordem que ``tabela`` daria ao lote inteiro: a tabela de
-    cada item tem só as colunas das linhas dele, e a junção as põe na ordem
-    em que aparecem. ``valido`` é o de
-    :func:`~juscraper.core.failures.consultar_em_lote`: o item que ele recusa
-    não é consultado nem espera ``sleep_time``, e as linhas dele saem de
-    ``sem_consulta(item, "entrada_invalida")``. ``anotar`` recebe as linhas
-    de cada item sem consulta (o recusado e o que o encerramento deixou), na
-    ordem da entrada e no lugar do item: é como quem monta a lista de falhas
-    durante o laço (a da nota do 401, a do aviso sem a pasta) a completa.
+    Para o lote cujo item vira várias linhas (os documentos de um processo).
+    ``tabela`` monta o DataFrame de uma lista de linhas, do lote ou de um
+    item. ``identidade`` acrescenta à busca da pasta o que não está no schema;
+    ``ordenar`` põe as colunas da pasta lida na ordem do lote inteiro.
+    ``valido`` é o de :func:`~juscraper.core.failures.consultar_em_lote`: o
+    item recusado sai de ``sem_consulta(item, "entrada_invalida")``.
+    ``anotar`` recebe, na ordem da entrada, as linhas de cada item sem consulta.
 
     Raises:
         ColetaParcialError: Com ``retomada``, a exceção que derruba o lote,
