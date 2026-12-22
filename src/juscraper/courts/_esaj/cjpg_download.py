@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 from datetime import datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 import requests
 
@@ -17,7 +17,7 @@ from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.failures import falha_propaga, falha_vira_linha
 from ...core.html import HtmlElement, parse_html
-from ...core.http import CompressaoNaoSuportadaError
+from ...core.http import CompressaoNaoSuportadaError, RaspadorHTTP
 from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.cnj import clean_cnj
 from ...utils.pagination import Contagem, baixar_paginas_pedidas, paginas_no_intervalo
@@ -39,8 +39,21 @@ from .schemas import PAUSA_ANTES_DE_CONFIRMAR_ZERO, PAUSA_DO_ZERO, ZERO_DEMORADO
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
-    from .cjpg import EsajCjpgScraper
     from .schemas import InputCJPGEsaj
+
+
+class _RaspadorCjpg(RaspadorHTTP, Protocol):
+    """Contrato estrutural do raspador do cjpg do eSAJ (:class:`~juscraper.courts._esaj.cjpg.EsajCjpgScraper`)."""
+
+    BASE_URL: str
+    session: requests.Session
+    tribunal_name: str
+    sleep_time: float
+
+    @property
+    def download_path(self) -> str:
+        """Pasta padrão dos arquivos baixados."""
+
 
 __all__ = ["cjpg_download", "fetch_cjpg_first_page"]
 
@@ -124,7 +137,7 @@ def _pedir_pagina(
     ) from ultimo_erro
 
 
-def fetch_cjpg_first_page(scraper: EsajCjpgScraper, inp: InputCJPGEsaj) -> requests.Response:
+def fetch_cjpg_first_page(scraper: _RaspadorCjpg, inp: InputCJPGEsaj) -> requests.Response:
     """Faz a consulta inicial do CJPG e devolve a :class:`requests.Response` crua.
 
     Serve a :func:`cjpg_download`, que grava a resposta e segue pelas páginas,
@@ -237,7 +250,7 @@ def _query_da_busca(inp: InputCJPGEsaj) -> dict[str, str | None]:
 
 
 def cjpg_download(
-    scraper: EsajCjpgScraper,
+    scraper: _RaspadorCjpg,
     inp: InputCJPGEsaj,
     diretorio: str | Path | None = None,
     retomada: Retomada | None = None,
