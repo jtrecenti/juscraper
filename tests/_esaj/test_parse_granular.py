@@ -27,7 +27,6 @@ from juscraper.courts._esaj.parse import (
     cjsg_parse_manager,
     cjsg_parse_single_page,
 )
-from juscraper.courts.tjsp.cjsg_parse import _cjsg_parse_single_page
 from tests._helpers import caminho_do_sample, com_nota, falhar_leitura_em, ler_html, load_sample, trocar
 
 ESAJ_COLUMNS = (
@@ -286,7 +285,7 @@ class TestCJSGNResultsInputDeclarado:
 
 
 class TestCJSGParseSinglePage:
-    """Test the _cjsg_parse_single_page function."""
+    """Test the cjsg_parse_single_page function."""
 
     @pytest.mark.parametrize(
         ("sigla", "arquivo"),
@@ -451,7 +450,7 @@ class TestCJSGParseSinglePage:
         """Primeira linha de uma página real, campo a campo, pelo nome do TJSP."""
         path = caminho_do_sample("tjsp", "cjsg/single_page.html")
 
-        df = _cjsg_parse_single_page(str(path))
+        df = cjsg_parse_single_page(str(path))
 
         assert len(df) == 20
         assert df.iloc[0].drop("ementa").to_dict() == {
@@ -476,7 +475,7 @@ class TestCJSGParseSinglePage:
             temp_path = f.name
 
         try:
-            df = _cjsg_parse_single_page(temp_path)
+            df = cjsg_parse_single_page(temp_path)
             assert isinstance(df, pd.DataFrame)
             assert len(df) == 0
         finally:
@@ -508,7 +507,7 @@ class TestCJSGParseSinglePage:
             temp_path = f.name
 
         try:
-            df = _cjsg_parse_single_page(temp_path)
+            df = cjsg_parse_single_page(temp_path)
             assert isinstance(df, pd.DataFrame)
             # Should still create a row, but without process number
             assert len(df) >= 0

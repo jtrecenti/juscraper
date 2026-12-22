@@ -9,7 +9,6 @@ from typing import Any, ClassVar
 import numpy as np
 import pandas as pd
 
-from juscraper.core.avisos import avisar
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cposg
 from juscraper.utils.opcoes import CatalogosLidos
@@ -20,7 +19,7 @@ from .consulta_publica import TJPEConsultaPublicaScraper
 from .download import BASE_URL as _CJSG_URL
 from .download import cjsg_download
 from .parse import cjsg_parse
-from .schemas import InputCJSGTJPE, TipoDecisao
+from .schemas import InputCJSGTJPE
 
 
 class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
@@ -202,13 +201,11 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
             id_cnj, download_pecas=download_pecas, diretorio=diretorio, **kwargs
         )
 
-    def cjsg_parse(self, raw_pages: list | PastaDeRetomada, tipo_decisao: TipoDecisao | None = None) -> pd.DataFrame:
+    def cjsg_parse(self, raw_pages: list | PastaDeRetomada) -> pd.DataFrame:
         """Lê as páginas de :meth:`cjsg_download`.
 
         Args:
             raw_pages: Lista de :meth:`cjsg_download`, ou a pasta de ``retomada``.
-            tipo_decisao: Deprecado e sem efeito, com ``DeprecationWarning``: o
-                tipo sai na coluna ``tipo_decisao``.
 
         Returns:
             Uma linha por decisão, como em :meth:`cjsg`.
@@ -216,12 +213,6 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
         Raises:
             PaginaInesperadaError: Página sem a lista de decisões.
         """
-        if tipo_decisao is not None:
-            avisar(
-                "TJPEScraper.cjsg_parse(tipo_decisao=...) não tem mais efeito e será removido: "
-                "as colunas não dependem mais do tipo, que sai na coluna tipo_decisao. Retire o argumento.",
-                DeprecationWarning,
-            )
         return tabela_da_retomada(raw_pages, cjsg_parse, tribunal="TJPE", metodo="cjsg")
 
     def cjsg(

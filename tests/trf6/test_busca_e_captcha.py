@@ -58,11 +58,9 @@ def test_desafio_f5_guarda_tribunal_url_e_bot_manager() -> None:
     assert "user agents de navegador" in str(erro.value)
 
 
-def test_desafio_f5_importado_do_trf6_e_alias_deprecado() -> None:
-    """O nome antigo continua importável até a 0.8.0, com ``DeprecationWarning``, e é a classe do core."""
-    with pytest.warns(DeprecationWarning, match="juscraper.core.exceptions"):
-        antigo = trf6_download.DesafioF5Error
-    assert antigo is DesafioF5Error
+def test_desafio_f5_nao_se_importa_mais_do_trf6() -> None:
+    """O alias deprecado na 0.7.0 saiu: a classe se importa de ``juscraper.core.exceptions``."""
+    assert not hasattr(trf6_download, "DesafioF5Error")
 
 
 def test_solve_captcha_decodifica_o_base64_e_le_com_o_prefixo_do_trf6(txtcaptcha_falso: TxtcaptchaFalso) -> None:

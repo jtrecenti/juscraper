@@ -15,10 +15,8 @@ import numpy as np
 import requests
 
 from ...core.anti_bot import conferir_desafio_f5
-from ...core.avisos import avisar
 from ...core.captcha import decifrar_captcha
 from ...core.exceptions import CaptchaEsgotadoError
-from ...core.exceptions import DesafioF5Error as _DesafioF5Error  # sem o nome, que é o alias deprecado abaixo
 from ...core.http import USER_AGENT_DO_JUSCRAPER
 from ...utils.pagination import PaginaEsperada
 
@@ -210,15 +208,3 @@ def fetch_detail(
         f"TRF6: captcha solver failed {max_captcha_attempts} times for "
         f"{numero_processo!r} (last attempt: {last_err})"
     )
-
-
-def __getattr__(nome: str) -> object:
-    """``DesafioF5Error`` importado daqui: alias deprecado, que sai na 0.8.0."""
-    if nome == "DesafioF5Error":
-        avisar(
-            "juscraper.courts.trf6.download.DesafioF5Error está deprecado e sai na 0.8.0:"
-            " importe DesafioF5Error de juscraper.core.exceptions.",
-            DeprecationWarning,
-        )
-        return _DesafioF5Error
-    raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")

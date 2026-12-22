@@ -37,7 +37,7 @@ from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
 from juscraper.utils.divisao_por_data import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
 from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
 from juscraper.utils.pagination.laco import OpcoesDoLaco, levantar_coleta_parcial
-from juscraper.utils.params import OpcoesDaDivisao, run_chunked_search
+from juscraper.utils.params import iter_date_windows, juntar_janelas
 from tests._amostras_de_falha import (
     ENCERRA,
     LINHA,
@@ -425,7 +425,7 @@ def _abrir_busca(exc: BaseException, request: pytest.FixtureRequest, _monkeypatc
     return sobe_ou(exc, lambda: _com_retomada(tmp_path, baixar(1, exc))) or LINHA
 
 
-def _run_chunked_search(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
+def _juntar_janelas(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """Três janelas; a 1ª levanta ``exc``. O pedido das seguintes diz se o auto-chunk seguiu."""
     janelas: list[tuple[str | None, str | None]] = []
 
@@ -439,10 +439,7 @@ def _run_chunked_search(exc: BaseException, _request: pytest.FixtureRequest, _mo
 
     def chamar() -> None:
         try:
-            run_chunked_search(
-                buscar, data_inicio="01/01/2024", data_fim="25/01/2024", dedup_key="id",
-                opcoes=OpcoesDaDivisao(max_dias=10),
-            )
+            juntar_janelas(buscar, list(iter_date_windows("01/01/2024", "25/01/2024", max_dias=10)), "id")
         except ColetaParcialError as erro:
             if erro is exc:
                 raise
@@ -472,5 +469,5 @@ PONTOS: dict[str, Ponto] = {
     "utils/divisao_por_data.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
     "utils/divisao_por_data.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
     "utils/divisao_por_data.py:_abrir_busca": Ponto(esperado_na_pagina, _abrir_busca),
-    "utils/params.py:_pedir_janela": Ponto(esperado_nas_janelas, _run_chunked_search),
+    "utils/params.py:_pedir_janela": Ponto(esperado_nas_janelas, _juntar_janelas),
 }

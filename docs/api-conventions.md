@@ -409,7 +409,8 @@ usava os nomes ou os comportamentos antigos.
 O desafio em JavaScript do bot manager F5 (o sistema que filtra robôs)
 aparece no TRF6 e no TJRO, e a exceção passou do TRF6 para o core. Importe-a
 de `juscraper.core.exceptions`. O import por
-`juscraper.courts.trf6.download` emite `DeprecationWarning` e sai na 0.8.0.
+`juscraper.courts.trf6.download` emitia `DeprecationWarning` na 0.7.0 e saiu
+na versão seguinte.
 O construtor passou de `DesafioF5Error(url)` a
 `DesafioF5Error(tribunal, url, dica)`. O `except DesafioF5Error` e o
 `except BotChallengeBlockedError` continuam valendo sem mudança.
@@ -675,8 +676,9 @@ nomes e os valores (`relator` pelo nome, como na lista do formulário;
   ano.
 - `cjsg_download` devolve um dicionário por página
   (`{"total": ..., "jurisprudencias": [...]}`), e não HTML.
-  `cjsg_parse(tipo_decisao=...)` não tem mais efeito e emite
-  `DeprecationWarning`.
+  `cjsg_parse` não aceita mais `tipo_decisao`, que na 0.7.0 não tinha
+  efeito e emitia `DeprecationWarning`: o tipo de cada decisão vem na coluna
+  `tipo_decisao`, e passar o parâmetro levanta `TypeError`.
 
 ### TJES, TJPB, TJPE, TJRN e TJRO: filtros renomeados removidos
 
@@ -1437,7 +1439,7 @@ Outros casos:
 
 As funções auxiliares `cjsg_n_results(html)` e `cjpg_n_results(html)`
 ficam expostas em `juscraper.courts._esaj.parse` e
-`juscraper.courts.tjsp.cjpg_parse`, para quem já tem o HTML bruto.
+`juscraper.courts._esaj.cjpg_parse`, para quem já tem o HTML bruto.
 
 ## Inteiro teor dos acórdãos (eSAJ)
 
@@ -1672,10 +1674,6 @@ dentro de todos os raspadores:
 - `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)`:
   divide um intervalo de datas em janelas sem sobreposição para a divisão
   automática; `max_anos` troca para janelas de anos do calendário.
-- `run_chunked_search`
-  (`run_chunked_search(fetch_window, *, data_inicio, data_fim, dedup_key, ...)`):
-  conduz uma busca pelas janelas, junta os resultados e tira as
-  repetições.
 
 `warn_unsupported` saiu na 0.7.0: um parâmetro não aceito levanta
 `TypeError` pelo `extra="forbid"` do schema.

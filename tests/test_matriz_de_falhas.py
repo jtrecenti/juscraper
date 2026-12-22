@@ -506,7 +506,7 @@ def test_cadeia_do_parcial_so_por_causa_original():
     DataJud, a pasta do Falcão, a janela do auto-chunk) tem outro parcial no
     ``__cause__``, e o parcial sem ``__cause__`` guarda a falha em
     ``falhas[0]``: a leitura de um nível só não acha o bloqueio nem a página
-    reprovada (``run_chunked_search`` e ``BuscaNoCheckpoint.descartar_reprovada``,
+    reprovada (``juntar_janelas`` e ``BuscaNoCheckpoint.descartar_reprovada``,
     até o PR do fechamento da área).
     """
     achados = leituras_de_cause(arvores_do_pacote())

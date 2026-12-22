@@ -15,8 +15,8 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.courts._esaj.cpopg_download import DownloadDoCpopg, cpopg_download_html, cpopg_download_html_single
 from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
-from juscraper.courts.tjsp.cpopg_download import DownloadDoCpopg, cpopg_download_html, cpopg_download_html_single
 from juscraper.courts.tjsp.cposg_download import _cposg_download_html_single
 from tests._helpers import relogio_do_intervalo, urls_enviadas
 

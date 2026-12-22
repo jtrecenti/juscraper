@@ -12,6 +12,12 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - TJAL `cjsg`: `relator`, `juiz_prolator`, `comarca` em lista, `listar_relatores()`, `listar_juizes_prolatores()` e `listar_comarcas()`, que o 0.7.0 publicou sem conferência ao vivo no TJAL (o portal estava fora do ar), foram conferidos em 22/12/2026 e funcionam como nos demais eSAJ, sem mudança no código. Com "dano moral" julgado de janeiro a junho de 2025, `relator="11430"` deu 463 acórdãos, `relator="88"`, 413, e os dois juntos, 876 (#1130).
 - `diretorio` num método que aceita `retomada`, mas não `diretorio` (os `cjsg`/`cjpg` fora do eSAJ, com os `*_download`, o STM, o `listar_decisoes` do STF e do Falcão e o `cpopg` do TRF6), levanta o mesmo `TypeError`, agora com a dica "para gravar a coleta numa pasta, use 'retomada'" (#134).
 
+### Removed
+
+- **BREAKING:** `DesafioF5Error` importado de `juscraper.courts.trf6.download`, deprecado na 0.7.0: importe-o de `juscraper.core.exceptions`. O import pelo caminho antigo levanta `ImportError`.
+- **BREAKING:** TJPE `cjsg_parse(tipo_decisao=...)`, deprecado na 0.7.0, quando deixou de ter efeito: passar o parâmetro levanta `TypeError`. O tipo de cada decisão continua na coluna `tipo_decisao`.
+- **BREAKING:** módulos que só reexportavam nomes de outro lugar e que nenhum código do pacote importava: `juscraper.courts.tjsp.cjsg_parse`, `cjpg_download`, `cjpg_parse`, `cpopg_download` e `cpopg_parse` (as funções estão nos módulos de mesmo nome de `juscraper.courts._esaj`, pacote interno, e o uso público é pelos métodos do `TJSPScraper`) e `juscraper.courts.tjce.cjsg_download`. Também saem `juscraper.utils.params.run_chunked_search` e `OpcoesDaDivisao`, sem chamador no pacote: a divisão em janelas do eSAJ usa `juntar_janelas`. Sem uso; removidos sem deprecação por decisão do mantenedor, antes da 1.0, como exceção à Política de deprecação. Quem importava desses caminhos passa a receber `ImportError` (ou `ModuleNotFoundError`); os métodos dos raspadores não mudam.
+
 ## [0.7.0] - 2026-12-22
 
 ### Added

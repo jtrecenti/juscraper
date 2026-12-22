@@ -10,10 +10,10 @@ from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.html import HtmlElement, parse_html
 from juscraper.courts.tjrr import download
 from juscraper.courts.tjrr.download import (
+    _achar_datatable_id,
     _datatables_with_pages,
     _download_page,
     _extract_cdata,
-    _extract_datatable_id,
     _get_total_pages,
     _paginate,
     _pagination_form,
@@ -62,22 +62,23 @@ def test_get_total_pages_sem_o_paginador_levanta():
         _datatables_with_pages(html, _soup(html))
 
 
-def test_extract_datatable_id_from_results_sample():
+def test_achar_datatable_id_from_results_sample():
     """The pagination id is read from the rendered page, never hardcoded."""
-    dtid = _extract_datatable_id(_sample("step_02_search.html"))
+    dtid = _achar_datatable_id(_sample("step_02_search.html"), "dataTablePesquisa")
+    assert dtid is not None
     assert dtid.startswith("formPesquisa:j_idt")
     assert dtid.endswith(":dataTablePesquisa")
 
 
-def test_extract_datatable_id_follows_jsf_drift():
+def test_achar_datatable_id_follows_jsf_drift():
     """A different auto-generated id (the j_idt159 -> j_idt158 drift that broke
     pagination in prod) is picked up verbatim instead of falling back to a stale
     constant."""
     html = '<div id="formPesquisa:j_idt777:dataTablePesquisa" class="ui-datatable"></div>'
-    assert _extract_datatable_id(html) == "formPesquisa:j_idt777:dataTablePesquisa"
+    assert _achar_datatable_id(html, "dataTablePesquisa") == "formPesquisa:j_idt777:dataTablePesquisa"
 
 
-def test_extract_datatable_id_pins_base_table_not_second_or_tbody():
+def test_achar_datatable_id_pins_base_table_not_second_or_tbody():
     """Must pin the base datatable id, not ``dataTablePesquisa2`` (the second,
     distinct results table) nor the ``_data`` tbody."""
     html = (
@@ -85,10 +86,10 @@ def test_extract_datatable_id_pins_base_table_not_second_or_tbody():
         '<tbody id="formPesquisa:j_idt158:dataTablePesquisa_data"></tbody>'
         '<div id="formPesquisa:j_idt158:dataTablePesquisa"></div>'
     )
-    assert _extract_datatable_id(html) == "formPesquisa:j_idt158:dataTablePesquisa"
+    assert _achar_datatable_id(html, "dataTablePesquisa") == "formPesquisa:j_idt158:dataTablePesquisa"
 
 
-def test_extract_datatable_id_falls_back_when_no_id_attribute():
+def test_achar_datatable_id_falls_back_when_no_id_attribute():
     """Segundo nivel da cascata: o id aparece "solto" (ex.: em JS), sem o
     atributo ``id="..."``. O primeiro seletor (ancorado em ``id="``) nao casa e
     a busca cai para o seletor sem ancora, em vez de levantar."""
@@ -96,20 +97,19 @@ def test_extract_datatable_id_falls_back_when_no_id_attribute():
         '<script>PrimeFaces.cw("DataTable","w",'
         '{id:"formPesquisa:j_idt300:dataTablePesquisa"});</script>'
     )
-    assert _extract_datatable_id(html) == "formPesquisa:j_idt300:dataTablePesquisa"
+    assert _achar_datatable_id(html, "dataTablePesquisa") == "formPesquisa:j_idt300:dataTablePesquisa"
 
 
-def test_extract_datatable_id_falls_back_for_non_jidt_segment():
+def test_achar_datatable_id_falls_back_for_non_jidt_segment():
     r"""Terceiro nivel da cascata: o segmento do meio nao segue ``j_idt\d+``
     (ex.: id nomeado ``resultTable``). Os dois primeiros seletores (presos a
     ``j_idt\d+``) nao casam e o seletor generico ``[\w-]+`` resolve."""
     html = '<div id="formPesquisa:resultTable:dataTablePesquisa"></div>'
-    assert _extract_datatable_id(html) == "formPesquisa:resultTable:dataTablePesquisa"
+    assert _achar_datatable_id(html, "dataTablePesquisa") == "formPesquisa:resultTable:dataTablePesquisa"
 
 
-def test_extract_datatable_id_raises_when_absent():
-    with pytest.raises(RuntimeError, match="datatable id"):
-        _extract_datatable_id("<html><body>no datatable here</body></html>")
+def test_achar_datatable_id_none_when_absent():
+    assert _achar_datatable_id("<html><body>no datatable here</body></html>", "dataTablePesquisa") is None
 
 
 class _FakeResp:
@@ -125,10 +125,11 @@ def test_paginate_payload_replicates_browser():
     feature do datatable e o offset ``_first`` absoluto — e enviar o header
     ``Faces-Request: partial/ajax``. O payload mínimo, sem essas peças, era
     silenciosamente ignorado pelo backend (devolvia sempre a página 1).
-    Rede de segurança offline análoga aos testes de ``_extract_datatable_id``.
+    Rede de segurança offline análoga aos testes de ``_achar_datatable_id``.
     """
     html = _sample("step_02_search.html")
-    dtid = _extract_datatable_id(html)
+    dtid = _achar_datatable_id(html, "dataTablePesquisa")
+    assert dtid is not None
     captured: dict = {}
 
     def fake_request_fn(method, url, **kwargs):
@@ -173,8 +174,8 @@ def test_datatables_with_pages_reads_each_paginator(sample, n_acordaos, n_monocr
     """Cada tabela de resultados tem paginador próprio (#319)."""
     html = _sample(sample)
     assert _datatables_with_pages(html, _soup(html)) == [
-        (_extract_datatable_id(html), n_acordaos),
-        (_extract_datatable_id(html, _MONOCRATICAS), n_monocraticas),
+        (_achar_datatable_id(html, "dataTablePesquisa"), n_acordaos),
+        (_achar_datatable_id(html, _MONOCRATICAS), n_monocraticas),
     ]
 
 
@@ -212,7 +213,7 @@ def test_datatables_with_pages_le_o_paginador_no_div_de_outro_id():
         '<div id="formPesquisa:j_idt155:dataTablePesquisa" class="ui-datatable ui-widget">',
         '<div id="formPesquisa:tabela:dataTablePesquisa" class="ui-datatable ui-widget">',
     )
-    assert _extract_datatable_id(html) == "formPesquisa:j_idt155:dataTablePesquisa"
+    assert _achar_datatable_id(html, "dataTablePesquisa") == "formPesquisa:j_idt155:dataTablePesquisa"
     assert _datatables_with_pages(html, _soup(html)) == [
         ("formPesquisa:tabela:dataTablePesquisa", 65),
         ("formPesquisa:j_idt155:dataTablePesquisa2", 41),

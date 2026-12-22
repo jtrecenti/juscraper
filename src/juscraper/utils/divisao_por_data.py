@@ -2,7 +2,7 @@
 
 Para o portal que limita a quantidade de resultados: as janelas saem da
 contagem que ele informa. O portal que limita o tamanho do intervalo de datas
-(eSAJ, 1 ano) usa janelas fixas, em :func:`juscraper.utils.params.run_chunked_search`.
+(eSAJ, 1 ano) usa janelas fixas, em :func:`juscraper.utils.params.juntar_janelas`.
 
 O raspador declara a busca uma vez (:class:`~juscraper.utils.busca_com_teto.BuscaComTeto`,
 também importável daqui, com :func:`leitores_json` no portal JSON) e chama :func:`baixar_com_teto`, que

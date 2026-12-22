@@ -11,16 +11,16 @@ from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.html import HtmlElement, parse_html
 from juscraper.courts._esaj import falhas_processo as _falhas
-from juscraper.courts._esaj.falhas_processo import motivo_do_processo
-from juscraper.courts._esaj.prazos import TIMEOUT as _TIMEOUT
-from juscraper.courts._esaj.processo import MarcacaoInesperadaError
-from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
-from juscraper.courts.tjsp.cpopg_download import (
+from juscraper.courts._esaj.cpopg_download import (
     DownloadDoCpopg,
     cpopg_download_html,
     cpopg_download_html_single,
     links_da_busca,
 )
+from juscraper.courts._esaj.falhas_processo import motivo_do_processo
+from juscraper.courts._esaj.prazos import TIMEOUT as _TIMEOUT
+from juscraper.courts._esaj.processo import MarcacaoInesperadaError
+from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
 from tests._helpers import load_sample
 
 CNJ = "1000000-00.2024.8.26.0001"
