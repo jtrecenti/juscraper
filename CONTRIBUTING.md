@@ -15,7 +15,7 @@ Trabalhe numa branch de feature e abra pull request; nunca envie commits para a 
 
 ## Regras de todo PR
 
-1. **Testes.** O PR inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado, com sample de cada tribunal da família em que o formato aparece. Samples só pelo script de `tests/fixtures/capture/<sigla>.py` (o repositório é público e o `dump` pseudonimiza).
+1. **Testes.** O PR inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado, com sample de cada tribunal da família em que o formato aparece. Samples só pelo script de `tests/fixtures/capture/<sigla>.py` (o repositório é público e o `dump` pseudonimiza; gate em `tests/test_samples_proveniencia.py`).
 2. **Integração.** Teste que acessa rede leva o marker `integration`. Ao mexer num tribunal, rode a integração dele localmente antes do PR (ver Testes e CI).
 3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos.
 4. **Generalização.** Só mover para `_<familia>/` ou criar mixin/base com 2+ ocorrências concretas. Nas famílias, acomodar diferenças por hooks/atributos ou manter scraper próprio; nunca `if tribunal == "X"` no código compartilhado.
