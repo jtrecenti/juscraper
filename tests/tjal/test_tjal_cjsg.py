@@ -1,7 +1,6 @@
 """Integration tests for the TJAL CJSG scraper."""
 import pytest
 
-from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts.tjal.client import TJALScraper
 from tests._cjsg_integracao import CJSGComumEsaj
 
@@ -12,21 +11,6 @@ class TestCJSGTJAL(CJSGComumEsaj):
 
     raspador = TJALScraper
     colunas_minimas = ("ementa", "processo")
-    # Uma comarca só: a segunda fica para quando o portal voltar (#1130).
-    comarcas = ((3, "Anadia"),)
-
-    # Os ids de pessoa ainda não foram conferidos: o portal do TJAL ficou fora
-    # do ar (503 e tempo esgotado) de 17 a 18/12/2026.
-    _SEM_IDS = pytest.mark.skip(reason="ids de relator e juiz prolator do TJAL a conferir ao vivo")
-
-    @_SEM_IDS
-    def test_filtro_relator(self, scraper: EsajSearchScraper) -> None:
-        """Sem ids conferidos."""
-
-    @_SEM_IDS
-    def test_filtro_juiz_prolator(self, scraper: EsajSearchScraper) -> None:
-        """Sem ids conferidos."""
-
-    @_SEM_IDS
-    def test_listas_de_pessoas(self, scraper: EsajSearchScraper) -> None:
-        """Sem ids conferidos."""
+    comarcas = ((3, "Anadia"), (58, "Arapiraca"))
+    relatores = (("11430", "Des. Paulo Zacarias da Silva"), ("88", "Des. Tutmés Airan de Albuquerque Melo"))
+    juiz_prolator = ("3194", "Yulli Roter Maia")
