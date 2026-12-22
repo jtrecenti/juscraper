@@ -651,7 +651,7 @@ O `juscraper` existe porque os dados do Judiciário são públicos, mas quase nu
 
 ## Contribuição
 
-Interessado em contribuir? O guia de contribuição, com o ambiente de desenvolvimento, os testes e as regras de cada área, está no [CONTRIBUTING.md](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md). Este projeto segue um [Código de Conduta](https://github.com/jtrecenti/juscraper/blob/main/CONDUCT.md); ao contribuir, você concorda em respeitá-lo.
+Interessado em contribuir? O guia de contribuição, com o ambiente de desenvolvimento, os testes e as regras de todo PR, está no [CONTRIBUTING.md](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md). Este projeto segue um [Código de Conduta](https://github.com/jtrecenti/juscraper/blob/main/CONDUCT.md); ao contribuir, você concorda em respeitá-lo.
 
 <!-- contribuidores:inicio -->
 ### Contribuidores

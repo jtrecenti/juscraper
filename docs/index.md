@@ -107,6 +107,23 @@ Alguns tribunais precisam de pacotes extras, e o Jus.br e o PDPJ pedem login no 
 
 O juscraper foi criado por Julio Trecenti e é mantido com a ajuda de [colaboradores](https://github.com/jtrecenti/juscraper#contribuidores). O código está no [GitHub](https://github.com/jtrecenti/juscraper), sob a licença MIT. Para contribuir, veja o [guia de contribuição](https://github.com/jtrecenti/juscraper/blob/main/CONTRIBUTING.md).
 
+### Por que não um juscraper em R?
+
+O juscraper foi escrito primeiro em Python, para as aulas de Ciência de Dados no Direito do Insper, e não houve incentivo nem tempo para fazer uma versão em R. Já existem soluções em R para esses raspadores, como os pacotes `tjsp` e `stj`, mas a comunidade convergiu para soluções em Python, hoje mais populares.
+
+### Créditos
+
+O juscraper foi criado com o [`cookiecutter`](https://cookiecutter.readthedocs.io/en/latest/) e o [modelo](https://github.com/py-pkgs/py-pkgs-cookiecutter) `py-pkgs-cookiecutter`.
+
+Além de quem contribui direto neste repositório, o juscraper aproveita código, ideias e medições de outros projetos:
+
+- [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima ([@thaislimaf](https://github.com/thaislimaf)): no `cjpg` do TJSP e do TJMS, a conferência das decisões distintas contra o total anunciado, as novas passadas pela busca, a nova consulta quando o portal perde a busca da sessão e a confirmação do falso zero, além das medições da ordem instável e da página com erro fixo em [O que os sistemas dos tribunais fazem sem avisar](condutas-dos-sistemas.md) ([#1089](https://github.com/jtrecenti/juscraper/issues/1089));
+- [tjsp](https://github.com/jjesusfilho/tjsp), de José de Jesus Filho: no `cjpg` do TJSP e do TJMS, a repetição da busca que volta sem resultados, em até cinco consultas com pausas crescentes, e o relato do falso zero que chega depois de uns 30 segundos ([#1089](https://github.com/jtrecenti/juscraper/issues/1089));
+- [superjurista-dev](https://github.com/georgemarmelstein/superjurista-dev), de George Marmelstein: as notas de engenharia reversa do serviço de inteiro teor do TSE ([#378](https://github.com/jtrecenti/juscraper/issues/378));
+- [garimpo-mcp](https://github.com/leorochasf/garimpo-mcp), de leorochasf: o intervalo entre os pedidos ao serviço de inteiro teor do TSE ([#378](https://github.com/jtrecenti/juscraper/issues/378)).
+
+Cada entrada do `CHANGELOG.md` diz o que veio de cada projeto.
+
 :::{toctree}
 :hidden:
 :caption: Comece aqui
