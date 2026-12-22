@@ -161,7 +161,8 @@ def test_pagina_seguinte_sem_linhas_dentro_do_total_levanta(tmp_path, mocker):
     ],
     ids=["sem_linhas", "sem_contagem"],
 )
-def test_primeira_pagina_fora_do_formato_levanta_com_o_nome_do_tribunal(tmp_path, primeira, mensagem):
+def test_primeira_pagina_fora_do_formato_levanta_com_o_nome_do_tribunal(tmp_path, primeira, mensagem, mocker):
+    relogio_do_intervalo(mocker)
     with pytest.raises(PaginaInesperadaError, match=mensagem):
         _baixar_paginas(tmp_path, "tjac", {1: primeira()})
 

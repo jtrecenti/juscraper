@@ -363,31 +363,47 @@ def _loopback(host: object) -> bool:
     return (getattr(endereco, "ipv4_mapped", None) or endereco).is_loopback
 
 
-ESPERA_MAXIMA_OFFLINE = 5.0
-"""Segundos de ``time.sleep`` de verdade que um teste offline pode pedir numa chamada."""
+ESPERA_MAXIMA_OFFLINE = 0.3
+"""Segundos de ``time.sleep`` de verdade que um teste offline pode somar, em todas as threads."""
 
 
 @pytest.fixture(autouse=True)
-def _sem_espera_longa(monkeypatch, request):
-    """Nos testes offline, recusa o ``time.sleep`` de verdade de ``ESPERA_MAXIMA_OFFLINE`` segundos ou mais.
+def _sem_espera_real(monkeypatch, request):
+    """Nos testes offline, reprova o ``time.sleep`` de verdade que passa de ``ESPERA_MAXIMA_OFFLINE`` no teste.
 
-    As pausas do código (as de ``tentativas_no_zero`` do cjpg vão de 10 a 90 s)
-    passariam no ``timeout`` de 300 s e deixariam a suíte lenta sem erro: em
-    18/12/2026, um teste novo dormiu 190 s. O teste troca a espera por
-    ``mocker.patch("time.sleep")`` ou :func:`~tests._helpers.relogio_do_intervalo`.
+    A pausa entre pedidos (``sleep_time``, de 0,5 a 1 s por padrão), o backoff
+    de nova tentativa e as pausas do ``cjpg`` (de 10 a 90 s) passariam no
+    ``timeout`` de 300 s e deixariam a suíte lenta sem erro: em 18/12/2026, um
+    teste novo dormiu 190 s, e em 22/12/2026 treze testes somavam 10 s de
+    espera. O teste troca a espera pelo fixture ``pausas`` (ou
+    :func:`~tests._helpers.relogio_do_intervalo`), por ``mocker.patch("time.sleep")``
+    ou por um prazo menor no código. O ``sleep`` curto de um servidor local
+    ou de uma thread que o teste coordena cabe no limite.
+
+    A espera que passaria do limite levanta na hora, sem dormir, e o teste
+    reprova na saída mesmo que o código engula o erro.
     """
-    if request.node.get_closest_marker("integration") is None:
-        dormir = time.sleep
+    if request.node.get_closest_marker("integration") is not None:
+        yield
+        return
+    dormir = time.sleep
+    dormido = [0.0]
+    recusadas: list[str] = []
 
-        def dormir_pouco(segundos: float) -> None:
-            if segundos >= ESPERA_MAXIMA_OFFLINE:
-                raise RuntimeError(
-                    f"teste offline pediu time.sleep({segundos}) de verdade; troque a espera por "
-                    'mocker.patch("time.sleep") ou relogio_do_intervalo(mocker)'
-                )
-            dormir(segundos)
+    def dormir_pouco(segundos: float) -> None:
+        if dormido[0] + segundos > ESPERA_MAXIMA_OFFLINE:
+            recusadas.append(
+                f"teste offline pediu time.sleep({segundos}) de verdade depois de dormir {dormido[0]:.2f} s, "
+                f"acima de {ESPERA_MAXIMA_OFFLINE} s; troque a espera pelo fixture pausas, "
+                'relogio_do_intervalo(mocker) ou mocker.patch("time.sleep")'
+            )
+            raise RuntimeError(recusadas[-1])
+        dormido[0] += segundos
+        dormir(segundos)
 
-        monkeypatch.setattr(time, "sleep", dormir_pouco)
+    monkeypatch.setattr(time, "sleep", dormir_pouco)
+    yield
+    assert not recusadas, recusadas[0]
 
 
 @pytest.fixture(autouse=True)

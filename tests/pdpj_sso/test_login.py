@@ -547,7 +547,8 @@ def test_ctrl_c_logo_depois_de_iniciar_o_worker_cancela_o_login(mocker):
 def test_abrir_navegador_sem_porta_no_prazo_encerra_o_processo(mocker, tmp_path):
     processo = _Processo()
     mocker.patch.object(login.subprocess, "Popen", return_value=processo)
-    mocker.patch.object(login, "ESPERA_PELA_PORTA", 0.3)
+    mocker.patch.object(login, "ESPERA_PELA_PORTA", 0.05)
+    mocker.patch.object(login, "_INTERVALO_LEITURA_DA_PORTA", 0.01)
 
     with pytest.raises(RuntimeError, match="porta de depuracao"):
         login.abrir_navegador("/usr/bin/google-chrome", tmp_path)

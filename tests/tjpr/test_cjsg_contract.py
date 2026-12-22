@@ -29,6 +29,8 @@ from tests._helpers import chamadas_para, load_sample, query_param_subset_matche
 from tests.tjpr._cjsg_contract import CJSG_MIN_COLUMNS
 from tests.tjpr._helpers import SEARCH_URL, add_ementa_completa, add_home, add_search_page
 
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
+
 
 @responses.activate
 def test_cjsg_ementa_completa_sem_o_menu_nem_a_nota_do_portal(mocker):

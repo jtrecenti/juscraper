@@ -12,6 +12,8 @@ from juscraper.courts.stf.download import BASE_URL
 from tests._helpers import load_sample
 from tests.stf._collection_helpers import Source, add_sample, make_rows
 
+pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
+
 MIN_COLUMNS = {
     "processo",
     "classe",

@@ -244,6 +244,7 @@ def test_acordao_rejeita_cd_processo_malicioso_antes_do_show(tmp_path):
 
 
 @responses.activate
+@pytest.mark.usefixtures("pausas")
 def test_acordao_rejeita_cd_documento_malicioso(tmp_path):
     """CdDocumento com '..' levanta ValueError antes de verificar o acesso."""
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
