@@ -124,7 +124,7 @@ def test_literal_aceita_dominio_e_recusa_o_resto(schema_cls, base, campo, aceito
 
 
 class TestNumericFieldRejection:
-    """Limites numéricos de ``tamanho_pagina`` além do ``ge=1`` de ``TamanhoPagina``.
+    """Limites numéricos de ``tamanho_pagina`` além do piso (``gt=0``) de ``TamanhoPagina``.
 
     O lower bound vale para todos (zero/negativo nunca faz sentido em
     paginação) e é conferido sobre :data:`_TAMANHO_PAGINA_CASES` em

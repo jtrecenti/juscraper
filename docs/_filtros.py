@@ -172,13 +172,16 @@ def _numero(valor: float) -> str:
 
 
 def limite(schema: type[BaseModel], nome: str) -> str | None:
-    """O limite das restrições ``ge`` e ``le`` do campo, como a página o escreve: ``de 1 a 250``, ``mínimo 1``.
+    """O limite das restrições ``ge``, ``gt`` e ``le`` do campo, como a página o escreve: ``de 1 a 250``, ``mínimo 1``.
 
     A descrição do campo não repete o número (``docs/_dev/docstrings.md`` > **Estado-alvo e definição de pronto**).
     """
     metadados = schema.model_fields[nome].metadata
-    # O tipo (``TamanhoPagina``, ``ge=1``) e o campo (``ge=5``) somam restrições: vale a mais estreita.
-    minimo = max((m.ge for m in metadados if getattr(m, "ge", None) is not None), default=None)
+    # O tipo (``InteiroPositivo``, ``gt=0``) e o campo (``ge=5``) somam restrições: vale a mais estreita.
+    # Os campos com ``gt`` são inteiros, e ``gt=0`` é o mínimo 1.
+    pisos = [m.ge for m in metadados if getattr(m, "ge", None) is not None]
+    pisos += [m.gt + 1 for m in metadados if getattr(m, "gt", None) is not None]
+    minimo = max(pisos, default=None)
     maximo = min((m.le for m in metadados if getattr(m, "le", None) is not None), default=None)
     if minimo is not None and maximo is not None:
         return f"de {_numero(minimo)} a {_numero(maximo)}"
