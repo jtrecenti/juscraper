@@ -40,7 +40,13 @@ from juscraper.utils.pagination import (
     recusar_alem_do_teto,
 )
 from juscraper.utils.pagination.chaves import chave_da_janela, chaves_canonicas, chaves_das_listas
-from juscraper.utils.pagination.laco import coleta_completa
+from juscraper.utils.pagination.laco import (
+    PassadasDoRepasse,
+    Repasse,
+    coleta_completa,
+    esgotou_o_repasse,
+    repasse_pendente,
+)
 from juscraper.utils.params import IntervaloDeDatas
 
 if TYPE_CHECKING:
@@ -156,7 +162,7 @@ def _iniciar_divisao(
 def _laco_ja_completo(retomada: Retomada, busca: BuscaComTeto, paginas: Paginas | None) -> bool:
     """``True`` se a coleta sem divisão já está completa na pasta (sem necessidade de pedir a página 1)."""
     teto = busca.ultima_pagina if busca.lista_acima_do_teto else None
-    if coleta_completa(retomada, paginas, teto, tribunal=busca.tribunal):
+    if coleta_completa(retomada, paginas, teto, tribunal=busca.tribunal, repassadas=busca.repassadas):
         return True
     filhas = retomada.filhas() if busca.listas_da_janela is not None else None
     if not filhas:
@@ -250,6 +256,7 @@ class _LacoComum(Generic[_Pagina]):
             itens=busca.nome_dos_itens,
             retomada=retomada,
             intervalo=self.intervalo,
+            repasse=Repasse(busca.repassadas, busca.itens, busca.aviso_do_repasse) if busca.repassadas else None,
         )
 
     def baixar_listas(self, listas: list[Callable[[int], _Pagina]], retomada: Retomada | None) -> list[_Pagina]:
@@ -348,7 +355,8 @@ def baixar_dividindo_por_data(
       dentro do total da janela e a que repete outra da mesma janela levantam.
     * Com divisão, o item que já veio numa janela anterior (``busca.chave``
       igual) é retirado da página em que reaparece. A repetição dentro de uma
-      mesma janela é do portal e fica como veio. O portal segue indexando
+      mesma janela é do portal e fica como veio, salvo com ``busca.repassadas``: aí a janela sai sem as
+      repetidas, e as páginas são pedidas de novo até somarem o total dela. O portal segue indexando
       durante a coleta: a soma das janelas pode passar do total que a
       primeira página informou.
     * Com ``retomada``, o fim da busca sem data final é fixado na primeira
@@ -429,10 +437,15 @@ class _Chaves:
     anteriores: set[Hashable] = field(default_factory=set)
     atuais: set[Hashable] = field(default_factory=set)
 
-    def filtrar(self, itens: list, chaves: list[Hashable]) -> None:
+    def filtrar(self, itens: list, chaves: list[Hashable], manter: list[bool] | None = None) -> None:
+        """Retira de ``itens`` os de janela anterior e os que ``manter`` marca como repetidos na janela."""
         self.atuais.update(chaves)
-        if self.anteriores:
-            itens[:] = [item for item, chave in zip(itens, chaves, strict=True) if chave not in self.anteriores]
+        if not self.anteriores and manter is None:
+            return
+        manter = manter or [True] * len(chaves)
+        itens[:] = [
+            item for item, chave, ok in zip(itens, chaves, manter, strict=True) if ok and chave not in self.anteriores
+        ]
 
     def fechar_janela(self) -> None:
         self.atuais.difference_update((None, ""))
@@ -454,6 +467,7 @@ class _Coleta(Generic[_Pagina]):
     total_da_busca: int = 0
     soma_das_janelas: int = 0
     soma_das_listas: int = 0
+    passadas: PassadasDoRepasse = field(default_factory=PassadasDoRepasse)
 
     @property
     def dividiu(self) -> bool:
@@ -599,7 +613,10 @@ class _Coleta(Generic[_Pagina]):
         if self.retomada is None or (total := self.retomada.total(parte)) is None:
             return None
         gravadas = self.retomada.gravadas(parte)
-        if any(pagina not in gravadas for pagina in range(1, self.busca.paginas_ao_alcance(total) + 1)):
+        n_pags = self.busca.paginas_ao_alcance(total)
+        if any(pagina not in gravadas for pagina in range(1, n_pags + 1)):
+            return None
+        if self._repassa(total) and repasse_pendente(gravadas, n_pags, total, self.busca.repassadas):
             return None
         return total, {chave for gravada in gravadas.values() for chave in gravada.chaves}
 
@@ -694,8 +711,11 @@ class _Coleta(Generic[_Pagina]):
             busca.tribunal, n_pags=n_pags, n_resultados=total, resultados_por_pagina=busca.por_pagina,
         )
         gravadas = {} if self.retomada is None else self.retomada.gravadas(parte)
+        self.passadas = PassadasDoRepasse()
+        self.passadas.semear(gravadas, n_pags)
         for pagina, gravada in gravadas.items():
-            conferencia.registrar(pagina, gravada.chaves)
+            if pagina <= n_pags:
+                conferencia.registrar(pagina, gravada.chaves)
             self.chaves.atuais.update(gravada.chaves)
         # Em memória a página vazia faz parte do resultado. Na pasta basta registrar o total zero.
         ultima = max(1, n_pags) if self.retomada is None else n_pags
@@ -703,21 +723,71 @@ class _Coleta(Generic[_Pagina]):
         for pagina in tqdm(faltam, desc=_descricao_da_barra(busca, janela), disable=len(faltam) <= 1):
             conteudo = primeira if pagina == 1 else self._pedir(buscar, pagina)
             self._guardar_pagina(conferencia, parte, pagina, conteudo)
+        self._repassar(janela, parte, buscar, total, n_pags)
 
-    def _guardar_pagina(
-        self, conferencia: ConferenciaDePaginas, parte: str, pagina: int, conteudo: _Pagina
+    def _repassa(self, total: int) -> bool:
+        """Se a janela de ``total`` resultados é repassada quando faltam itens distintos (``busca.repassadas``)."""
+        busca = self.busca
+        return bool(busca.repassadas) and busca.listas_da_janela is None and not busca.passa_do_alcance(total)
+
+    def _repassar(
+        self, janela: IntervaloDeDatas, parte: str, buscar: Callable[[int], _Pagina], total: int, n_pags: int
+    ) -> None:
+        """Pede de novo as páginas até haver ``total`` itens distintos, duas passadas sem item novo ou o fim delas.
+
+        A ordem instável do portal faz uma passada repetir itens e deixar outros de fora. Cada passada guarda só os
+        itens novos; na pasta, as páginas dela ficam depois de ``n_pags``, e a retomada continua da passada em curso.
+        """
+        busca = self.busca
+        if not self._repassa(total) or not n_pags:
+            return
+        feitas = 0
+        for passada in range(1, busca.repassadas + 1):
+            completa = self.passadas.distintas_ate(passada - 1) >= total
+            if completa or esgotou_o_repasse(self.passadas.ganhos(passada - 1)):
+                break
+            feitas = passada
+            self._passar(janela, parte, buscar, total, n_pags, passada)
+        if (distintas := self.passadas.distintas_ate(feitas)) < total:
+            avisar(
+                f"{busca.tribunal}: a janela de {janela[0]} a {janela[1]} informou {total} {busca.nome_dos_itens}, "
+                f"e {feitas + 1} passada(s) pelas páginas trouxeram {distintas} distintas. O portal não tem ordem "
+                "estável, e o que faltou não veio em nenhuma passada: ficou de fora.",
+                busca.aviso_do_repasse,
+            )
+
+    def _passar(  # noqa: PLR0913 - a janela, a parte e a passada que se repete
+        self, janela: IntervaloDeDatas, parte: str, buscar: Callable[[int], _Pagina], total: int, n_pags: int,
+        passada: int,
+    ) -> None:
+        busca = self.busca
+        conferencia = ConferenciaDePaginas(
+            busca.tribunal, n_pags=n_pags, n_resultados=total, resultados_por_pagina=busca.por_pagina,
+        )
+        gravadas = {} if self.retomada is None else self.retomada.gravadas(parte)
+        faltam = [p for p in range(1, n_pags + 1) if passada * n_pags + p not in gravadas]
+        descricao = f"{_descricao_da_barra(busca, janela)} (passada {passada + 1})"
+        for pagina in tqdm(faltam, desc=descricao, disable=len(faltam) <= 1):
+            conteudo = self._pedir(buscar, pagina)
+            self._guardar_pagina(conferencia, parte, pagina, conteudo, passada, n_pags)
+
+    def _guardar_pagina(  # noqa: PLR0913 - a página, a conferência e a passada em que ela veio
+        self, conferencia: ConferenciaDePaginas, parte: str, pagina: int, conteudo: _Pagina,
+        passada: int = 0, n_pags: int = 0,
     ) -> None:
         busca = self.busca
         lidos = busca.itens_da_pagina(conteudo)
         if self.retomada is not None:
             lidos = chaves_canonicas(lidos)
         conferencia.conferir_itens(pagina, lidos)
-        if lidos is not None and (itens := busca.itens(conteudo)) is not None:
-            self.chaves.filtrar(itens, lidos[1])
+        if lidos is not None:
+            manter = self.passadas.registrar(passada, lidos[1])
+            if (itens := busca.itens(conteudo)) is not None:
+                self.chaves.filtrar(itens, lidos[1], manter if busca.repassadas else None)
         if self.retomada is None:
             self.baixadas.append(conteudo)
         else:
-            self.retomada.gravar(pagina, busca.parse([conteudo]), lidos, janela=parte)
+            self.retomada.gravar(passada * n_pags + pagina, busca.parse([conteudo]), lidos, janela=parte)
 
 
 def _contar(busca: BuscaComTeto[_Pagina], primeira: _Pagina, onde: str) -> int:

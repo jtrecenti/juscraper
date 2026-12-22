@@ -51,6 +51,7 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
         de outra, que fica de fora (``docs/condutas-dos-sistemas.qmd``, "Ordem
         que se embaralha entre as páginas"). A tabela fica como o portal
         entregou; a repetição sai num :class:`~juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning`.
+        A coleta completa de :meth:`cjsg_download` (``paginas=None``) já a evita (ver :meth:`cjsg`).
 
         Args:
             resultados_brutos: Lista devolvida por :meth:`cjsg_download` ou
@@ -67,7 +68,8 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
             avisar(
                 f"TJBA: {quantas} no resultado. O portal ordena as decisões da mesma data de publicação de um "
                 "jeito diferente a cada pedido de página, e cada repetição pode ter tomado o lugar de outra "
-                "decisão, que ficou de fora. Para completar a coleta, repita a busca e junte os resultados sem "
+                "decisão, que ficou de fora. A coleta completa (paginas=None) já tira as repetidas e repassa as "
+                "páginas; com paginas=, para completar a coleta, repita a busca e junte os resultados sem "
                 f"as repetições ({', '.join(COLUNAS_DA_DECISAO)} identificam a decisão).",
                 DecisoesRepetidasWarning,
             )
@@ -106,6 +108,16 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
         8.300 caracteres, começando pelo cabeçalho do tribunal e pelas partes,
         e metade trazia o relatório. Trate a coluna como o texto da decisão e
         procure a ementa dentro dele se a análise precisar só dela.
+
+        O portal desempata de um jeito diferente a cada pedido as decisões da
+        mesma data de publicação, e a paginação repete umas e perde outras com o
+        total certo. Com ``paginas=None``, a coleta tira as repetidas e pede as
+        páginas de cada janela de novo, até 4 vezes, até somarem o total; duas
+        passadas seguidas sem decisão nova a encerram, com ``UserWarning`` com o
+        que o portal não serviu (em 14/03/2024, ele informa 1.020 decisões e serve
+        1.016). Custa até 4 pedidos a mais por página num dia cheio, e nenhum se a primeira passada já soma o total. Com
+        ``paginas`` explícito, a tabela fica como o portal entrega, e a decisão
+        repetida sai em :class:`~juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning`.
 
         Args:
             pesquisa: Termo de busca.

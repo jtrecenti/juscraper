@@ -8,7 +8,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjba.download import COLUNAS_DA_DECISAO, FILTER_QUERY
-from juscraper.courts.tjba.exceptions import DecisoesRepetidasWarning
+from juscraper.courts.tjba.exceptions import DecisoesNaoServidasWarning, DecisoesRepetidasWarning
 from tests._helpers import load_sample
 
 BASE = "https://jurisprudenciaws.tjba.jus.br/graphql"
@@ -151,3 +151,50 @@ def test_cjsg_avisa_da_decisao_repetida_entre_paginas(mocker):
     assert len(avisos) == 1
     assert len(df) == 20
     assert df.duplicated(COLUNAS_DA_DECISAO).sum() == 1
+
+
+def _portal_que_repete_na_primeira_passada(mocker, *, servir_a_decisao_que_falta: bool) -> list[int]:
+    """Registra as 2 páginas reais; na 1ª passada, a página 2 repete a última decisão da 1 e perde a primeira dela."""
+    mocker.patch("time.sleep")
+    primeira = json.loads(load_sample("tjba", "cjsg/results_normal_page_01.json"))
+    segunda = json.loads(load_sample("tjba", "cjsg/results_normal_page_02.json"))
+    for pagina in (primeira, segunda):
+        pagina["data"]["filter"].update(itemCount=20, pageCount=2)
+    repetida = json.loads(json.dumps(segunda))
+    repetida["data"]["filter"]["decisoes"][0] = primeira["data"]["filter"]["decisoes"][-1]
+    pedidos: list[int] = []
+
+    def responder(request):
+        numero = json.loads(request.body)["variables"]["pageNumber"]
+        pedidos.append(numero)
+        if numero == 1 and (len(pedidos) == 2 or not servir_a_decisao_que_falta):
+            return (200, {"Content-Type": "application/json"}, json.dumps(repetida))
+        return (200, {"Content-Type": "application/json"}, json.dumps((primeira, segunda)[numero]))
+
+    responses.add_callback(responses.POST, BASE, callback=responder, content_type="application/json")
+    return pedidos
+
+
+@responses.activate
+def test_cjsg_completo_repassa_as_paginas_ate_somar_o_total(mocker):
+    """A decisão que a ordem do portal trocou de página volta na segunda passada, e a tabela sai sem repetida."""
+    pedidos = _portal_que_repete_na_primeira_passada(mocker, servir_a_decisao_que_falta=True)
+
+    df = jus.scraper("tjba").cjsg("dano moral")
+
+    assert pedidos == [0, 1, 0, 1]
+    assert len(df) == 20
+    assert not df.duplicated(COLUNAS_DA_DECISAO).any()
+
+
+@responses.activate
+def test_cjsg_completo_avisa_da_decisao_que_o_portal_nao_serve(mocker):
+    """O portal que informa 20 e serve 19 ganha duas passadas sem decisão nova e um aviso do que ficou de fora."""
+    pedidos = _portal_que_repete_na_primeira_passada(mocker, servir_a_decisao_que_falta=False)
+
+    with pytest.warns(DecisoesNaoServidasWarning, match="3 passada.s. pelas páginas trouxeram 19 distintos"):
+        df = jus.scraper("tjba").cjsg("dano moral")
+
+    assert pedidos == [0, 1] * 3
+    assert len(df) == 19
+    assert not df.duplicated(COLUNAS_DA_DECISAO).any()

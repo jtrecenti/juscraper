@@ -7,6 +7,7 @@ from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
+from .exceptions import DecisoesNaoServidasWarning
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJBA
 
@@ -22,6 +23,12 @@ MAX_RESULTS = 10_000
 # Medido em 16/11/2026: em "dano moral", os 1.091.994 resultados têm data de
 # publicação entre essa data e o dia da medição.
 PISO_DATA_PUBLICACAO = date(1980, 2, 1)
+
+# No máximo, as passadas extras pelas páginas de uma janela com menos decisões distintas que o total; duas seguidas
+# sem decisão nova as encerram. Medido em 16/12/2026, o portal não tem ordem estável (``ordenadoPor`` só aceita
+# ``dataPublicacao`` e ``relevancia``): em 14/03/2024 (1.020 decisões, 10 por página), uma passada trouxe 996
+# distintas, duas passadas 1.016, e mais duas, nada a mais: o portal informa 1.020 e serve 1.016.
+REPASSADAS = 4
 
 FILTER_QUERY = """
 query filter(
@@ -183,6 +190,8 @@ def cjsg_download(
         sleep_time=sleep_time,
         nome_dos_itens="decisões",
         paginas_declaradas=lambda pagina: paginas_declaradas_json(pagina, "data", "filter", "pageCount"),
+        repassadas=REPASSADAS,
+        aviso_do_repasse=DecisoesNaoServidasWarning,
     )
     return baixar_com_teto(
         busca,

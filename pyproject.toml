@@ -384,6 +384,9 @@ filterwarnings = [
     # o captura. Pelo texto, e não pela classe: o pacote do TJBA importa o raspador, e importá-lo aqui, antes de a
     # cobertura começar, tira dela as linhas de nível de módulo (docs/_dev/ci.md > CI da suíte offline).
     "ignore:TJBA. .*repetida:UserWarning",
+    # O cjsg do TJBA avisa das decisões que o portal informa e não serve (1.020 informadas e 1.016 servidas em
+    # 14/03/2024); o teste do aviso o captura. Também pelo texto, pelo mesmo motivo.
+    "ignore:TJBA. .*passada.*pelas páginas trouxeram:UserWarning",
 ]
 # Prazo por teste (pytest-timeout); ver docs/_dev/ci.md > CI da suíte offline.
 timeout = 300
