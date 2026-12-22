@@ -49,28 +49,28 @@ _MONOCRATICA_LIBRA = {
     "hash_storage": None,
 }
 
-# Acórdão do PJe com todos os campos: o órgão julgador traz o título, o relator (``pessoas``) não.
+# Acórdão do PJe: o órgão julgador traz o título, o relator (``pessoas``) não; o índice não traz a publicação.
 _ACORDAO_PJE = {
-    "processo": "0000128-75.1997.8.14.0061",
+    "processo": "0821754-22.2024.8.14.0401",
     "tipo": "Acórdão",
-    "classe": "APELAÇÃO / REMESSA NECESSÁRIA",
-    "assunto": "Esbulho / Turbação / Ameaça",
-    "relator": "ROSILEIDE MARIA DA COSTA CUNHA",
-    "orgao_julgador_colegiado": "3ª Turma de Direito Público",
-    "data_julgamento": date(2026, 3, 26),
-    "data_publicacao": date(2026, 3, 27),
-    "id": 34985580,
-    "area": "Cível",
+    "classe": "APELAÇÃO CRIMINAL",
+    "assunto": "Promoção, constituição, financiamento ou integração de Organização Criminosa",
+    "relator": "PATRICIA DE OLIVEIRA SA MOREIRA",
+    "orgao_julgador_colegiado": "1ª Turma de Direito Penal",
+    "data_julgamento": date(2026, 12, 17),
+    "data_publicacao": None,
+    "id": 43660675,
+    "area": "Penal",
     "origem": "Tribunal de Justiça do Estado do Pará",
-    "id_classe": "1728",
-    "id_assunto": 10445,
-    "orgao_julgador": "Desembargadora ROSILEIDE MARIA DA COSTA CUNHA",
-    "competencia": "Turma de Direito Público",
-    "data_documento": date(2026, 3, 26),
+    "id_classe": "417",
+    "id_assunto": 12334,
+    "orgao_julgador": "Desembargadora PATRICIA DE OLIVEIRA SA MOREIRA",
+    "competencia": "Turma de Direito Penal",
+    "data_documento": date(2026, 12, 17),
     "sentido_decisao": "Conhecido o recurso e provido em parte",
     "especie": "JUDICIAL",
-    "sistema_origem": "Processo Judicial Eletrônico - 2º Grau",
-    "hash_storage": "cb5761122bfdbfbeacb0fd8e6ef5c4f726272e34",
+    "sistema_origem": "Processo Judicial Eletronico - 2o Grau",
+    "hash_storage": "44352733f3fbfb553e7d5d4d814e5cd10c190a5f",
 }
 
 # Monocrática de 01/01/1970 com o julgamento ``null``: a data de julgamento sai vazia; publicação e documento ficam.
@@ -116,12 +116,12 @@ def test_linha_inteira_da_decisao_monocratica(sample, indice, esperada):
 def test_linha_inteira_do_acordao_com_ementa():
     pagina = _pagina("results_normal_page_01.json")
 
-    linha = _linha(cjsg_parse_manager([pagina]), 13)
+    linha = _linha(cjsg_parse_manager([pagina]), 6)
 
     ementa = linha.pop("ementa")
     assert linha == _ACORDAO_PJE
-    assert ementa.startswith("Ementa: DIREITO ADMINISTRATIVO E PROCESSUAL CIVIL. APELAÇÃO CÍVEL. DESAPROPRIAÇÃO")
-    assert ementa == pagina["data"]["content"][13]["ementatextopuro"]
+    assert ementa.startswith("Ementa: DIREITO PENAL E PROCESSUAL PENAL. APELAÇÃO CRIMINAL. ORGANIZAÇÃO CRIMINOSA.")
+    assert ementa == pagina["data"]["content"][6]["ementatextopuro"]
 
 
 def test_paginas_juntas_na_ordem_e_cada_coluna_com_o_valor_do_seu_campo():
@@ -131,7 +131,7 @@ def test_paginas_juntas_na_ordem_e_cada_coluna_com_o_valor_do_seu_campo():
 
     df = cjsg_parse_manager(paginas)
 
-    assert len(df) == 50
+    assert len(df) == 200
     assert list(df["id"]) == [item["id"] for item in itens]
     assert list(df["processo"]) == [item["numeroprocesso"] for item in itens]
     assert list(df["classe"]) == [item["classe"]["nome"] for item in itens]
