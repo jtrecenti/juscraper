@@ -217,13 +217,22 @@ def _stm_listar_sessoes(_mocker) -> Chamada:
 
 
 def _stm_pautas(_mocker) -> Chamada:
-    stm_sessoes._add_pauta(stm_sessoes.SESSAO_GRANDE, 0, stm_sessoes._json("pautas/pauta_38_processos.json"))  # noqa: SLF001
-    return lambda pasta: jus.scraper("stm", sleep_time=0).pautas([stm_sessoes.SESSAO_GRANDE], retomada=pasta)
+    """Dois itens por lote (aqui, a mesma pauta nas duas sessões): a pasta completa não repete nenhum."""
+    sessoes = [stm_sessoes.SESSAO_GRANDE, stm_sessoes.OUTRA_SESSAO]
+    pauta = stm_sessoes._json("pautas/pauta_38_processos.json")  # noqa: SLF001
+    for id_sessao in sessoes:
+        stm_sessoes._add_pauta(id_sessao, 0, pauta)  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).pautas(sessoes, retomada=pasta)
 
 
 def _stm_movimentacoes(_mocker) -> Chamada:
-    stm_movs._add(stm_movs.COM_DOCUMENTO, "com_documento.html")  # noqa: SLF001
-    return lambda pasta: jus.scraper("stm", sleep_time=0).movimentacoes([stm_movs.COM_DOCUMENTO], retomada=pasta)
+    amostras = {
+        stm_movs.COM_DOCUMENTO: "com_documento.html",
+        stm_movs.COMPLEMENTO_E_DOCUMENTO: "complemento_e_documento.html",
+    }
+    for id_processo, amostra in amostras.items():
+        stm_movs._add(id_processo, amostra)  # noqa: SLF001
+    return lambda pasta: jus.scraper("stm", sleep_time=0).movimentacoes(list(amostras), retomada=pasta)
 
 
 def _stm_baixar_modais(_mocker) -> Chamada:
@@ -461,8 +470,8 @@ COBERTOS: dict[tuple[str, str], str] = {
     ("pdpj", "pesquisa"): "pdpj/test_pesquisa_retomada_contract.py::test_busca_concluida_nao_e_pedida_de_novo",
 }
 
-# Dívida de cenário, por família: cada uma vira uma sessão que monta o portal simulado e fecha o furo que ele mostrar.
-# Vazia: todo método com `retomada` tem cenário ou teste em COBERTOS.
+# Dívida de cenário: método com `retomada` ainda sem portal simulado de pasta completa, com o motivo. Está vazia de
+# propósito (todo método tem cenário ou teste em COBERTOS); dívida nova entra aqui, com o motivo real.
 SEM_CENARIO: dict[tuple[str, str], str] = {}
 
 

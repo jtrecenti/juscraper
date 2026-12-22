@@ -21,7 +21,7 @@ O contrato da pasta completa tem trava própria, `tests/test_retomada_pasta_comp
 O motor é único e mora em `utils/pagination/retomada.py`. Ele grava tudo num único banco SQLite (`retomada.sqlite`, só com `sqlite3` da biblioteca padrão, WAL enquanto aberto e consolidado em `DELETE` ao fechar) com três tabelas (`meta`, `partes` e `unidades`) e trava exclusiva (`.lock`):
 
 - o schema de entrada herda `RetomadaMixin`, e a docstring do método público traz o bullet `retomada`;
-- o `*_download` devolve `baixar_com_retomada(inp, tribunal=..., metodo=..., baixar=lambda retomada: ...)` (com `unidade="item"` ou `"cursor"` quando não é página, e `identidade=` para dados fora do schema), que abre a pasta e devolve as páginas de `baixar` ou, com `retomada`, o caminho da pasta;
+- o `*_download` devolve `baixar_com_retomada(inp, tribunal=..., metodo=..., baixar=lambda retomada: ...)` (com `opcoes=OpcoesDaPasta(unidade="item")` ou `"cursor"` quando não é página, e `identidade=` na mesma `OpcoesDaPasta` para dados fora do schema), que abre a pasta e devolve as páginas de `baixar` ou, com `retomada`, o caminho da pasta;
 - campos de lista longa de ids (`id_cnj`, `id_processo`, `numero_processo`) levam `ImpressaoNaIdentidade` (`Annotated[str | list[str], ImpressaoNaIdentidade()]`): `identidade_da_busca` grava no banco o sha256 da lista em vez dos ids (`tests/schemas/test_retomada_identidade.py`);
 - o `*_parse` devolve `tabela_da_retomada(brutos, <parse>, tribunal=..., metodo=...)` (ou `tabelas_da_retomada` para unidades com várias tabelas nomeadas, como `cpopg` do TJSP);
 - coletas feitas de várias buscas ou janelas usam `retomada.parte(nome)`: cada parte tem seus próprios totais, filhas, conclusão e unidades, e a leitura junta todas na ordem de aparição.

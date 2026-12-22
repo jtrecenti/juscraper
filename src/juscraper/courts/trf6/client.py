@@ -33,7 +33,13 @@ from ...core.http import nova_sessao, timeout_em_tupla, timeout_valido
 from ...core.pecas import avisar_falhas_da_tabela
 from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...utils.pagination import exigir_pagina
-from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
+from ...utils.pagination.retomada import (
+    OpcoesDaPasta,
+    PastaDeRetomada,
+    Retomada,
+    baixar_com_retomada,
+    tabela_da_retomada,
+)
 from ...utils.params import raise_on_extra_kwargs
 from .download import DETALHE, HEADERS, fetch_detail
 from .parse import COLUNAS_DETALHE, parse_detail
@@ -159,7 +165,7 @@ class TRF6Scraper(BaseScraper):
             inp,
             tribunal="TRF6",
             metodo="cpopg",
-            unidade="item",
+            opcoes=OpcoesDaPasta(unidade="item"),
             baixar=lambda retomada: self._baixar(cnjs, retomada),
         ))
 

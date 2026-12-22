@@ -41,6 +41,7 @@ from ...utils.pagination import (
     tabela_da_retomada,
 )
 from ...utils.pagination.laco import OpcoesDoLaco
+from ...utils.pagination.retomada import OpcoesDaPasta
 from ...utils.params import converter_intervalo_usuario, normalize_paginas, raise_on_extra_kwargs
 from ._avisos import SEM_DATA_DE_JUNTADA, Limites, avisar_alcance, avisar_ordem_instavel
 from .download import (
@@ -341,7 +342,8 @@ class FalcaoScraper(HTTPScraper):
         dividir = inp.paginas_normalizadas is None and inp.auto_chunk and inp.colecao != SEM_DATA_DE_JUNTADA
         if inp.retomada is not None:
             pasta = baixar_com_retomada(
-                inp, tribunal="Falcao", metodo="listar_decisoes", identidade=filtros_ordenados(inp),
+                inp, tribunal="Falcao", metodo="listar_decisoes",
+                opcoes=OpcoesDaPasta(identidade=filtros_ordenados(inp)),
                 baixar=partial(self._coletar_na_pasta, inp, dividir=dividir),
             )
             return cast(str, pasta)
