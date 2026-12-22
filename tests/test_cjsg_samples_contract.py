@@ -41,7 +41,7 @@ from tests.tjpi.test_cjsg_contract import CJSG_MIN_COLUMNS as COLUNAS_TJPI
 from tests.tjpi.test_cjsg_contract import _add_page as pagina_tjpi
 from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
 from tests.tjpr.test_cjsg_contract import CJSG_MIN_COLUMNS as COLUNAS_TJPR
-from tests.tjrj.test_cjsg_contract import _add_form_get, _add_form_post, _add_xhr
+from tests.tjrj._cjsg import add_form_get, add_form_post, add_xhr
 from tests.tjro.test_cjsg_contract import _add_page as pagina_tjro
 from tests.tjrs.test_cjsg_contract import _add_page as pagina_tjrs
 from tests.tjsc.test_cjsg_contract import _add_page as pagina_tjsc
@@ -112,13 +112,13 @@ def _inicio_tjpr(_pesquisa: str) -> None:
 
 
 def _inicio_tjrj(pesquisa: str) -> None:
-    _add_form_get()
-    _add_form_post(pesquisa, ano_inicio="2024", ano_fim="2024")
+    add_form_get()
+    add_form_post(pesquisa, ano_inicio="2024", ano_fim="2024")
 
 
 def _pagina_tjrj(_pesquisa: str, numero: int, sample: str) -> None:
     """O TJRJ gravou os samples com o prefixo ``xhr_`` (``xhr_page_01.json``)."""
-    _add_xhr(numero - 1, "xhr_" + sample.removeprefix("cjsg/").removeprefix("results_normal_"))
+    add_xhr(numero - 1, "xhr_" + sample.removeprefix("cjsg/").removeprefix("results_normal_"))
 
 
 PORTAIS: dict[str, Portal] = {
