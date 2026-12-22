@@ -97,27 +97,29 @@ def test_divisao_interrompida_retoma_sem_pedir_janela_nem_lista_completas(portal
 
     pd.testing.assert_frame_equal(df, sem_retomada)
     retomados = [_pedido(consulta) for consulta in portal.pedidos]
-    # De novo, só a página 1 da busca, o índice da janela interrompida e a página 1 da lista interrompida;
-    # nenhuma janela já baixada, e nem a lista de repetitivos dela.
+    # De novo, só o índice da janela interrompida e a página 1 da lista interrompida; nem a página 1 da busca inteira
+    # (a pasta já está dividida), nenhuma janela já baixada, e nem a lista de repetitivos dela.
     repetidos = [dict(pedido) for pedido in set(retomados) & set(primeira_sessao)]
-    assert len(repetidos) == 3
-    assert sum(pedido["dataJulgamentoInicial"] == "" for pedido in repetidos) == 1
+    assert len(repetidos) == 2
+    assert not any(pedido["dataJulgamentoInicial"] == "" for pedido in repetidos)
     assert not any("listaClasse" in consulta for consulta in portal.pedidos)
-    assert sum(pedido["dataJulgamentoInicial"] == "" for pedido in portal.pedidos) == 1
+    assert not any(pedido["dataJulgamentoInicial"] == "" for pedido in portal.pedidos)
 
 
-def test_coleta_completa_so_abre_a_sessao_e_pede_a_pagina_1(portal, tmp_path):
+def test_coleta_completa_volta_sem_requisicao_e_repete_o_aviso_da_divisao(portal, tmp_path):
     tjmg = jus.scraper("tjmg")
     primeira = tjmg.cjsg("dano moral", retomada=tmp_path)
     portal.pedidos.clear()
-    capturas = _n_capturas()
+    chamadas, capturas = len(responses.calls), _n_capturas()
 
     with warnings.catch_warnings(record=True) as avisos:
         warnings.simplefilter("always")
         segunda = tjmg.cjsg("dano moral", retomada=tmp_path)
 
-    assert [consulta["dataJulgamentoInicial"] for consulta in portal.pedidos] == [""]
-    assert _n_capturas() == capturas + 1
+    # Nem a página 1, nem o formulário, nem o captcha: a sessão abre no primeiro pedido de página.
+    assert not portal.pedidos
+    assert len(responses.calls) == chamadas
+    assert _n_capturas() == capturas
     assert not any("Ela será dividida" in str(aviso.message) for aviso in avisos)
     pd.testing.assert_frame_equal(primeira, segunda)
 

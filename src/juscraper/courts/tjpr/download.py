@@ -262,7 +262,6 @@ def cjsg_download(
             ``resultado`` é ``ler_parcial`` das baixadas
             (:func:`juscraper.utils.pagination.baixar_paginas_pedidas`).
     """
-    populate_session(request_fn, BASE_URL)
     url = f"{SEARCH_URL}?actionType=pesquisar"
     headers = {
         'accept-language': 'pt-BR,pt;q=0.9,en;q=0.8,en-GB;q=0.7,en-US;q=0.6',
@@ -273,7 +272,11 @@ def cjsg_download(
         'referer': url,
     }
 
+    # A sessão abre antes do primeiro pedido de página, e não no começo do download: a pasta completa não pede nada.
+    abrir_a_sessao = functools.cache(lambda: populate_session(request_fn, BASE_URL))
+
     def _fetch_page(pagina_atual: int) -> str:
+        abrir_a_sessao()
         data = build_cjsg_form_body(inp, page=pagina_atual)
         resp = request_fn("POST", url, data=data, headers=headers, perfil="cjsg")
         return exigir_pagina(resp.text, _RESULTADOS, pagina=pagina_atual, url=url)

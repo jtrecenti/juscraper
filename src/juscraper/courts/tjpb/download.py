@@ -1,4 +1,5 @@
 """Baixa as respostas da pesquisa de jurisprudência do TJPB (API Laravel)."""
+import functools
 from urllib.parse import unquote
 
 from juscraper.core.http import RequestFn
@@ -107,11 +108,11 @@ def cjsg_download_manager(
     """
     # Antes do token: a página além do teto é recusada sem nenhuma requisição.
     recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // RESULTS_PER_PAGE, tribunal="TJPB")
-    xsrf_token = fetch_csrf_token(request_fn)
-    headers = {
-        "X-Requested-With": "XMLHttpRequest",
-        "X-XSRF-TOKEN": xsrf_token,
-    }
+
+    # O token sai antes do primeiro pedido de página, e não do começo do download: a pasta completa não pede nada.
+    @functools.cache
+    def headers() -> dict[str, str]:
+        return {"X-Requested-With": "XMLHttpRequest", "X-XSRF-TOKEN": fetch_csrf_token(request_fn)}
 
     def _get_page(inicio: str | None, fim: str | None, pagina_1based: int) -> dict:
         janela = inp.model_copy(update={"data_julgamento_inicio": inicio, "data_julgamento_fim": fim})
@@ -120,7 +121,7 @@ def cjsg_download_manager(
             "POST",
             SEARCH_URL,
             json=payload,
-            headers=headers,
+            headers=headers(),
             perfil="cjsg",
         )
         return exigir_json(resp, dict)

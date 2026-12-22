@@ -9,10 +9,12 @@ Uma regra para todos: **todo método público que faz mais de uma requisição a
 - outra busca, banco corrompido, outro formato ou pasta com arquivos alheios: `PastaRecusadaError` (subclasse de `ValueError`) antes de requisitar, sem apagar nada;
 - `*_parse(pasta)` com a pasta de outro tribunal ou de outro método, ou com banco ilegível: `PastaRecusadaError`, sem apagar nada;
 - total diferente do da sessão anterior na parte incompleta (busca sem divisão, janela da divisão, lista do índice): as unidades gravadas dela são descartadas atomicamente no SQLite, sai `UserWarning`, e ela recomeça; a busca por cursor só avisa;
-- coleta já completa: volta da pasta sem requisições;
+- coleta já completa: volta da pasta sem requisições, nenhuma, nem a que abre a busca (sessão, formulário, captcha, token, lista de opções, página 1); o que o raspador pede antes do laço só se pede quando há página a pedir;
 - em todos: a mesma trava (`.lock`), as mesmas mensagens, `ColetaParcialError.resultado` preguiçoso com o que está na pasta, `*_parse(pasta)` lendo a pasta e `*_download` devolvendo a pasta.
 
 A exceção (uma requisição só, login) fica registrada com o motivo em `SEM_RETOMADA`, em `tests/test_retomada_gates.py`, que confere os contratos públicos (campo `retomada` nos schemas, `*_parse` recusando pasta de outra coleta, e `baixar_com_retomada` usado nos raspadores).
+
+O contrato da pasta completa tem trava própria, `tests/test_retomada_pasta_completa.py` (seção **Pasta completa sem requisição**).
 
 ## Como ligar
 
@@ -24,6 +26,25 @@ O motor é único e mora em `utils/pagination/retomada.py`. Ele grava tudo num �
 - o `*_parse` devolve `tabela_da_retomada(brutos, <parse>, tribunal=..., metodo=...)` (ou `tabelas_da_retomada` para unidades com várias tabelas nomeadas, como `cpopg` do TJSP);
 - coletas feitas de várias buscas ou janelas usam `retomada.parte(nome)`: cada parte tem seus próprios totais, filhas, conclusão e unidades, e a leitura junta todas na ordem de aparição.
 - a janela da divisão que vira listas (`BuscaComTeto.listas_da_janela`) registra as listas como filhas e anota (`Retomada.anotar`) o rótulo, a descrição de cada uma e o que ficou fora delas; a retomada repete os avisos pela anotação e devolve as descrições ao gancho, que remonta o dia subdividido sem contá-lo de novo (`paginacao.md` > **Subdivisão do dia em listas**).
+
+## Pasta completa sem requisição
+
+O laço comum já cumpre o contrato sozinho: com a coleta completa e `pagina_1 is None`, `baixar_paginas_pedidas` devolve `[]` sem pedido e sem aviso. O furo está no raspador que pede algo antes de chegar ao laço (o formulário e o `POST` da busca, a sessão, o captcha, o token, a página 1 passada em `pagina_1`): com a pasta completa, esses pedidos saem do mesmo jeito, e a chamada que só leria a pasta falha com o portal fora (TJMG, TJRR, TRF3, TJRJ, TJPB e TJPR faziam isso, e nenhum teste olhava a segunda chamada). Duas ligações, as duas já em uso:
+
+- o download confere `coleta_completa(retomada, paginas, teto, tribunal=...)` (`utils/pagination/laco.py`) antes de abrir a busca e volta sem pedir nada: o eSAJ (`baixar_no_esaj`), o TRF3, o TJRR e o TJRJ. Sem `retomada`, ela dá `False`;
+- o pedido de preparo vai para dentro do primeiro pedido de página, em `functools.cache` (a sessão e o captcha do TJMG, o `XSRF-TOKEN` do TJPB, a sessão do TJPR, a lista de opções do TJBA e do TJPE), e o raspador passa `primeira=None` a `baixar_com_teto` quando há pasta. A divisão por data decide pelos totais gravados: a pasta completa repete os avisos da divisão pelo banco, sem requisição (`test_retomada_pula_o_dia_subdividido_completo_e_repete_o_aviso_da_lista_cortada`, `tests/utils/test_subdivisao_do_dia.py`).
+
+A trava (`tests/test_retomada_pasta_completa.py`) lista todo método público com `retomada` em um de três lugares: `CENARIOS` (um portal simulado grava a pasta, a chamada se repete e `responses.calls` tem de ficar vazio), `COBERTOS` (outro teste já confere a repetição sem requisição, com o nome dele) ou `SEM_CENARIO` (o motivo de não haver portal simulado: dívida declarada, e não isenção). Método novo com `retomada` que não está em nenhuma das três reprova. **Pronto**, para ligação nova de `retomada`: o método entra em `CENARIOS` ou `COBERTOS`, e a segunda chamada não pede nada.
+
+### Escopo congelado
+
+Decisão do Bruno (22/12/2026), depois de medir o custo da retomada nos ~35 raspadores: a retomada fica em todos os tribunais, e o motor não cresce.
+
+- Nenhum motor de divisão novo e nenhuma semântica de retomada por família. O que falta a um tribunal se liga ao motor que existe (`baixar_paginas_pedidas`, `baixar_com_teto`, `baixar_em_lote`, `ColetaPorCursor`).
+- O eSAJ (`_esaj/janelas.py`), o STF (`stf/_coleta.py`) e o eproc do TJSP (`tjsp/eproc/coleta.py`) só migram para `BuscaComTeto` quando forem mexidos por outro motivo.
+- O que o raspador pede antes do laço só se pede quando há página a pedir.
+- Toda ligação nova de `retomada` passa pela trava acima.
+- Não há tabela de avisos no banco nem marca de pasta concluída que pule o download: foi tentada e revertida (#1194), porque pulava o `baixar` inteiro e calava os avisos que a retomada da divisão repete.
 
 ## Garantias e modelo de dados
 
@@ -41,7 +62,7 @@ O motor é único e mora em `utils/pagination/retomada.py`. Ele grava tudo num �
 - **Fora da regra (`SEM_RETOMADA`):** endpoints de uma requisição (`contar_decisoes`, `cjsg_ementa`, `contar`), contagem agregada sem tabela (`contar_processos`) e login (`auth*`).
 - **Limites conhecidos:**
   - **Coleta completa e janelas completas:** uma pasta completa (ou janela/parte concluída) volta sem consultar o portal, mantendo o retrato da sessão que a concluiu; para uma foto nova, use outra pasta.
-  - **Download que abre a busca antes do laço:** o `cjsg` do TJMG (formulário, captcha e página 1), do TJRR e do TRF3 (formulário e `POST` da busca) faz esses pedidos também com a pasta completa, porque o laço de páginas, que sabe que ela está completa, vem depois deles; com o portal fora, a chamada que só leria a pasta falha. Por que não há uma marca de pasta concluída que pule o download: `schemas.md` > **Filtros pelo nome da opção** > **Limites conhecidos**. O TJBA e o TJPE leem a lista de opções só antes do primeiro pedido de página, e a pasta completa não pede nada.
+  - **Métodos sem portal simulado de pasta completa:** os de `SEM_CENARIO` (`tests/test_retomada_pasta_completa.py`), com o motivo de cada família; o laço de itens não pede o item gravado, mas o que o download pede antes dele (sessão, token, login) ainda não é conferido nesses métodos.
   - **Busca viva sem divisão:** buscas sem data final ou com datas recentes que mudam de total entre sessões recomeçam a cada retomada; feche o intervalo ou use `auto_chunk=True`.
   - **STF:** a janela concluída não é recontada; a janela incompleta com mesmo total continua (e recomeça uma vez com `UserWarning` se os IDs não fecharem); IDs duplicados entre janelas levantam `ValueError` (ou `PastaRecusadaError` nas sessões seguintes).
   - **eSAJ com `retomada`:** páginas são gravadas como tabelas no SQLite em vez de HTMLs; o auto-chunk para na primeira janela que falha e deduplica entre janelas na leitura do `cjsg`/`cjpg` (`cjsg_parse` devolve todas as linhas); o `cjpg` não faz as novas passadas (`esaj.md` > **Limites conhecidos da busca `cjsg` e `cjpg`**). No TJSP com `fonte="ambos"`, o fim aberto é um só para as duas subpastas, o da `esaj` ou, sem ela, o da `eproc`.

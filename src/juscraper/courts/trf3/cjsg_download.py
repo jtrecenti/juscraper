@@ -28,6 +28,7 @@ from ...utils.pagination import (
     Paginas,
     Retomada,
     baixar_paginas_pedidas,
+    coleta_completa,
     exigir_pagina,
     extract_count_with_cascade,
     maior_pagina,
@@ -409,6 +410,9 @@ def cjsg_download_manager(
         RuntimeError: Nome do caso em ``sistema_interamericano`` e aba sem o dropdown.
         ValueError: Órgão ou caso ambíguo, ou ``paginas=None`` sem o total lido.
     """
+    # Com a pasta completa, a busca não é aberta: o laço de páginas, que sabe disso, vem depois dela.
+    if coleta_completa(retomada, inp.paginas_normalizadas, None, tribunal="TRF3"):
+        return []
     payload = build_cjsg_payload(inp)
     index_url = INDEX_URL.format(indice=BASES[inp.base][0])
     comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": partial(guarda_anti_bot, tribunal=TRIBUNAL)}

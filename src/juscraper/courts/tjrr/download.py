@@ -15,6 +15,7 @@ from juscraper.utils.pagination import (
     PaginaEsperada,
     Retomada,
     baixar_paginas_pedidas,
+    coleta_completa,
     exigir_pagina,
     extract_count_with_cascade,
     maior_pagina,
@@ -521,6 +522,9 @@ def cjsg_download_manager(
     Raises:
         PaginaInesperadaError: Os casos listados no ``cjsg`` do raspador.
     """
+    # Com a pasta completa, a busca não é aberta: o laço de páginas, que sabe disso, vem depois dela.
+    if coleta_completa(retomada, inp.paginas_normalizadas, None, tribunal="TJRR"):
+        return []
     form_fields = _get_form_fields(request_fn)
     first_html = _search(request_fn, form_fields, inp)
     # O intervalo vale entre as requisições de tabela, em ``_download_page``, a partir da busca, que acabou de chegar.
