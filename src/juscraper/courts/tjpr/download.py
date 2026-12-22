@@ -1,7 +1,9 @@
 """Baixa o HTML da pesquisa de jurisprudência do TJPR."""
 import functools
 import re
+import unicodedata
 from collections.abc import Callable
+from urllib.parse import urlencode
 
 import pandas as pd
 
@@ -138,11 +140,30 @@ def get_ementa_completa(request_fn: RequestFn, action_type: str, id_registro: st
     return texto
 
 
+# Aspas curvas e travessão estão fora do ISO-8859-1: iriam como "?", que o portal ignora, e a busca entre
+# aspas curvas virava a das palavras soltas (#1153). Retos, buscam a expressão; o hífen solto não muda a busca.
+_TIPOGRAFICOS = str.maketrans({"“": '"', "”": '"', "‘": "'", "’": "'", "–": "-", "—": "-"})
+
+
+def corpo_latin1(data: dict[str, str]) -> bytes:
+    """Codifica o formulário em ISO-8859-1, que é o que o portal lê.
+
+    O portal decodifica o corpo do POST como ISO-8859-1 e não declara charset
+    no ``content-type``. Com o ``requests`` (UTF-8), "homicídio" chega como
+    "homicÃ­dio" e a busca volta vazia, sem erro. Os valores vão em NFC, para
+    que o acento decomposto (NFD) saia como o "í" composto; aspas curvas e
+    travessão vão como aspas retas e hífen; outro caractere fora do latin-1
+    vira ``?``.
+    """
+    normalizado = {chave: unicodedata.normalize("NFC", valor).translate(_TIPOGRAFICOS) for chave, valor in data.items()}
+    return urlencode(normalizado, encoding="latin-1", errors="replace").encode("ascii")
+
+
 def build_cjsg_form_body(inp: InputCJSGTJPR, page: int = 1) -> dict[str, str]:
     """Monta o corpo do formulário da busca do TJPR, só com strings.
 
-    Strings, para que os testes de contrato confiram o corpo inteiro com
-    ``urlencoded_params_matcher(..., allow_blank=True)``.
+    Strings, para que os testes de contrato confiram o corpo inteiro; o
+    envio passa por :func:`corpo_latin1`.
 
     Args:
         inp: Busca validada: o termo vai em ``criterioPesquisa`` e as datas,
@@ -281,7 +302,7 @@ def cjsg_download(
     def _fetch_page(pagina_atual: int) -> str:
         abrir_a_sessao()
         data = build_cjsg_form_body(inp, page=pagina_atual)
-        resp = request_fn("POST", url, data=data, headers=headers, perfil="cjsg")
+        resp = request_fn("POST", url, data=corpo_latin1(data), headers=headers, perfil="cjsg")
         return exigir_pagina(resp.text, _RESULTADOS, pagina=pagina_atual, url=url)
 
     # O total vem da menor página pedida, também com ``paginas`` explícito: a

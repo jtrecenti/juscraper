@@ -122,13 +122,13 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 
 ### Codificação de caracteres
 
-**O que os sistemas fazem.** O eSAJ declara um padrão de acentuação e envia outro: o travessão chega como um caractere de controle invisível. No PJe, a página do processo vem num padrão e as movimentações carregadas depois vêm em outro, e "petição" vira "petiÃ§Ã£o" da segunda página em diante. As ementas do TJBA, e cerca de uma em cada dez do eSAJ, trazem espaços especiais, diferentes do espaço comum.
+**O que os sistemas fazem.** O eSAJ declara um padrão de acentuação e envia outro: o travessão chega como um caractere de controle invisível. No PJe, a página do processo vem num padrão e as movimentações carregadas depois vêm em outro, e "petição" vira "petiÃ§Ã£o" da segunda página em diante. As ementas do TJBA, e cerca de uma em cada dez do eSAJ, trazem espaços especiais, diferentes do espaço comum. No caminho inverso, o TJPR lê o termo de busca num padrão antigo de acentuação (ISO-8859-1), sem dizer qual espera; no padrão atual da web (UTF-8), o termo chega trocado: "homicídio" vira "homicÃ­dio" e dá zero, e "tributário" trazia 6 decisões, de 126.642 (19/12/2026). Aspas curvas (“ ”) e travessão (–), que os editores de texto põem no lugar das aspas retas e do hífen, ficam fora do padrão antigo, e o portal os ignora: "dano moral coletivo" entre aspas retas traz a expressão exata, 487 decisões; entre aspas curvas, as palavras soltas, 2.112 (22/12/2026).
 
 **Por que passa despercebido.** O texto vem quase todo legível.
 
-**O efeito na pesquisa.** A busca por palavra falha: "art. 14" com espaço comum não encontra "art. 14" com o espaço especial.
+**O efeito na pesquisa.** A busca por palavra falha: "art. 14" com espaço comum não encontra "art. 14" com o espaço especial; no TJPR, a busca com acento voltava vazia ou quase, e a busca entre aspas curvas não buscava a expressão.
 
-*Fontes:* [#291](https://github.com/jtrecenti/juscraper/issues/291) (PJe), [#731](https://github.com/jtrecenti/juscraper/pull/731); eSAJ em `src/juscraper/courts/_esaj/parse.py`.
+*Fontes:* [#291](https://github.com/jtrecenti/juscraper/issues/291) (PJe), [#731](https://github.com/jtrecenti/juscraper/pull/731); eSAJ em `src/juscraper/courts/_esaj/parse.py`; [#1151](https://github.com/jtrecenti/juscraper/issues/1151) e [#1153](https://github.com/jtrecenti/juscraper/pull/1153) (TJPR, em que o juscraper passou a enviar o termo no padrão que o portal lê, com aspas retas e hífen no lugar das curvas e do travessão).
 
 ### O número do processo em formatos diferentes
 

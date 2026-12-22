@@ -6,9 +6,10 @@ ementas completas (``add_ementa_completa``) são as mesmas em todos os contratos
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import urlencode
 
 import responses
-from responses.matchers import urlencoded_params_matcher
+from responses.matchers import body_matcher
 
 from juscraper.courts.tjpr.download import BASE_URL, SEARCH_URL, VISUALIZAR_URL, build_cjsg_form_body
 from juscraper.courts.tjpr.schemas import InputCJSGTJPR
@@ -45,10 +46,11 @@ def add_search_page(
         content_type="text/html; charset=UTF-8",
         match=[
             query_param_subset_matcher({"actionType": "pesquisar"}),
-            urlencoded_params_matcher(
+            # O corpo inteiro, em ISO-8859-1 como o portal o lê (#1151).
+            body_matcher(urlencode(
                 build_cjsg_form_body(InputCJSGTJPR.model_validate({"pesquisa": pesquisa, **filtros}), page=pagina),
-                allow_blank=True,
-            ),
+                encoding="latin-1",
+            )),
         ],
     )
 
