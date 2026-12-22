@@ -65,12 +65,12 @@ def esperas(monkeypatch) -> list[float]:
 
 
 def _scraper() -> DatajudScraper:
-    return DatajudScraper(verbose=0, sleep_time=0.0)
+    return DatajudScraper(sleep_time=0.0)
 
 
 def _buscar(payload: dict[str, Any] | None = None, **politica: Any) -> dict[str, Any]:
     return call_datajud_api(
-        scraper=DatajudScraper(verbose=0, api_key="dummy", politica={"busca": politica} if politica else None),
+        scraper=DatajudScraper(api_key="dummy", politica={"busca": politica} if politica else None),
         alias="api_publica_tjac",
         query_payload=payload if payload is not None else {"query": {"match_all": {}}, "size": 100},
     )
@@ -208,12 +208,12 @@ def test_corpo_que_nao_e_json_sobe_com_url_status_e_inicio_do_corpo(esperas):
 
 @responses.activate
 @pytest.mark.usefixtures("esperas")
-def test_verbose_registra_url_e_status_sem_a_chave(caplog):
+def test_debug_registra_url_e_status_sem_a_chave(caplog):
     responses.add(responses.POST, URL_TJAC, json=_pagina(1), status=200)
 
     with caplog.at_level(logging.DEBUG, logger="juscraper.aggregators.datajud.download"):
         call_datajud_api(
-            scraper=DatajudScraper(verbose=2, api_key="segredo"),
+            scraper=DatajudScraper(api_key="segredo"),
             alias="api_publica_tjac",
             query_payload={"size": 10},
         )
@@ -351,7 +351,7 @@ def test_chave_passada_recusada_diz_que_foi_a_do_api_key():
     _responder_chave_invalidada()
 
     with pytest.raises(requests.HTTPError) as exc_info:
-        DatajudScraper(verbose=0, sleep_time=0.0, api_key="outra").listar_processos(tribunal="TJDFT")
+        DatajudScraper(sleep_time=0.0, api_key="outra").listar_processos(tribunal="TJDFT")
 
     notas = _notas(exc_info.value)
     assert f"A chave passada em api_key= foi recusada pelo CNJ (HTTP 401: {MOTIVO_CHAVE_INVALIDADA})" in notas

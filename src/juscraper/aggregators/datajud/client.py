@@ -254,8 +254,6 @@ class DatajudScraper(HTTPScraper):
     # Schema pydantic da API publica (``extra="forbid"``) de ``listar_processos``.
     INPUT_LISTAR_PROCESSOS = InputListarProcessosDataJud
 
-    PREFIXO_DIRETORIO_TEMPORARIO = "datajud_api_"
-
     # Um perfil só, para ``listar_processos`` e ``contar_processos``. Os status
     # repetíveis e o retry em timeout ficam fixos: com o 504 entre os status, o
     # fallback de ``size`` descrito no Note da classe não agiria, e o retry em
@@ -281,8 +279,7 @@ class DatajudScraper(HTTPScraper):
     def __init__(
         self,
         api_key: str | None = None,
-        verbose: int = 1,
-        download_path: str | None = None,  # For temporary files if needed
+        *,
         sleep_time: float = 0.5,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
@@ -293,9 +290,6 @@ class DatajudScraper(HTTPScraper):
                 a chave pública do CNJ. O CNJ troca essa chave de tempos em
                 tempos e publica a vigente em :data:`~juscraper.aggregators.datajud.chave.WIKI_DA_CHAVE`; com a
                 chave padrão recusada (HTTP 401), passe a vigente aqui.
-            verbose: Nível de log; acima de 1, loga cada requisição.
-            download_path: Diretório temporário. Default: ``mkdtemp``, criado
-                só se ``download_path`` for lido; o DataJud não grava nele.
             sleep_time: Intervalo mínimo, em segundos, do fim de uma busca ao
                 começo da seguinte: entre as páginas e, em
                 :meth:`contar_processos`, entre os tribunais.
@@ -325,14 +319,10 @@ class DatajudScraper(HTTPScraper):
         self._validar_politica(politica)
         super().__init__(
             "DatajudAPI",
-            verbose=verbose,
-            download_path=download_path,
             sleep_time=sleep_time,
             politica=politica,
         )
         self.api_key = api_key or self.DEFAULT_API_KEY
-        # Sem o caminho temporário no log: ler ``download_path`` criaria o
-        # diretório, que o DataJud não usa.
         logger.info(
             "DatajudScraper initialized. API Key: %s.",
             "Provided" if api_key else "Default",

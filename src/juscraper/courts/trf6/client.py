@@ -70,10 +70,9 @@ class TRF6Scraper(BaseScraper):
 
     BASE_URL = "https://eproc1g.trf6.jus.br/eproc/"
 
-    def __init__(  # noqa: PLR0913 - um parâmetro por ajuste público do raspador
+    def __init__(
         self,
-        verbose: int = 0,
-        download_path: str | None = None,
+        *,
         sleep_time: float = 1.0,
         max_captcha_attempts: int | np.integer = 3,
         max_captcha_esgotado_seguidos: int | np.integer | None = 3,
@@ -83,8 +82,6 @@ class TRF6Scraper(BaseScraper):
         """Configura a sessão da consulta pública.
 
         Args:
-            verbose: Nível de log.
-            download_path: Diretório de downloads.
             sleep_time: Pausa entre CNJs, em segundos.
             max_captcha_attempts: Captchas tentados por CNJ antes de ele sair
                 com ``captcha_esgotado``.
@@ -116,8 +113,6 @@ class TRF6Scraper(BaseScraper):
         super().__init__("TRF6")
         self.session = nova_sessao()
         self.session.headers.update(HEADERS)
-        self.set_verbose(verbose)
-        self.set_download_path(download_path)
         self.sleep_time = sleep_time
         self.max_captcha_attempts = max_captcha_attempts
         self.max_captcha_esgotado_seguidos = max_captcha_esgotado_seguidos

@@ -427,6 +427,38 @@ os de `juscraper.courts._esaj` são de pacote interno, que pode mudar sem aviso.
 substituto direto: `iter_date_windows` divide o intervalo, e `juntar_janelas`
 baixa as janelas e tira as linhas repetidas.
 
+### Construtores: `verbose` e `download_path` sem efeito removidos
+
+Os argumentos de construtor que eram aceitos sem mudar nada saíram sem ciclo
+de deprecação. Passá-los levanta `TypeError`.
+
+- `download_path` e `set_download_path()` ficam só nos raspadores que gravam
+  nessa pasta: TJSP, TJAC, TJAL, TJAM, TJCE, TJMS, TJPE, TRF1, TRF3, TRF5,
+  TSE, STM e Falcão. Nos demais, tire o argumento; para guardar uma coleta
+  numa pasta, use `retomada=`.
+- `verbose` e `set_verbose()` saíram de todos os raspadores, menos o Falcão.
+  As mensagens informativas saem sempre pelo `logging`, no logger
+  `juscraper`, e o Python só as mostra se o `logging` estiver configurado
+  para isso. No Falcão, `verbose=0` (ou `set_verbose(0)`) continua escondendo a barra
+  de progresso.
+- Os construtores que aceitavam `verbose` ou `download_path` por posição
+  passam a aceitar só argumentos nomeados; no DataJud, `api_key` continua
+  podendo ir por posição. A lista está no CHANGELOG.
+
+```python
+# Antes
+tjpi = jus.scraper("tjpi", verbose=1, download_path="dados")
+datajud = jus.scraper("datajud", verbose=2)
+
+# Depois
+import logging
+
+logging.basicConfig()
+logging.getLogger("juscraper").setLevel(logging.INFO)  # DEBUG mostra cada pedido ao DataJud
+tjpi = jus.scraper("tjpi")
+datajud = jus.scraper("datajud")
+```
+
 ### `DesafioF5Error` em `juscraper.core.exceptions` (0.7.0)
 
 O desafio em JavaScript do bot manager F5 (o sistema que filtra robôs)

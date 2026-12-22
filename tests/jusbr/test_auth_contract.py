@@ -108,10 +108,6 @@ def test_auth_com_token_explicito_nao_le_o_cache_ao_renovar():
     assert auth.ler_cache is None
 
 
-def test_construtor_repassa_download_path(tmp_path):
-    assert jus.scraper("jusbr", download_path=str(tmp_path)).download_path == str(tmp_path)
-
-
 # ---------------------------------------------------------------------------
 # Construtor com token= e auth() que falha
 # ---------------------------------------------------------------------------
