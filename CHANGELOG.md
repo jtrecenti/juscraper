@@ -9,7 +9,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Changed
 
-- **BREAKING:** Falcão `listar_decisoes` e `listar_decisoes_parse`, coleção `precedentes`: a chave `processo` da orientação jurisprudencial transitória do TST passa a levar a sigla do órgão, como a da OJ (#350). `TST-ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA-50` vira `TST-OJT-SBDI1-50`; a OJ transitória de órgão fora do mapa leva o `id` do backend (`TST-OJT-50-id<id>`). Quem guardou a chave antiga precisa trocá-la: em 22/12/2026, as 75 OJs transitórias vistas eram todas da SBDI-1, então a troca é um para um.
+- **BREAKING:** Falcão `listar_decisoes` e `listar_decisoes_parse`, coleção `precedentes`: a chave `processo` da orientação jurisprudencial transitória do TST passa a levar a sigla do órgão, como a da OJ (#350). `TST-ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA-50` vira `TST-OJT-SBDI1-50`; a OJ transitória de órgão fora do mapa, como as dos TRTs, leva o `id` do backend (`TRT2-OJT-5-id<id>`), e a sem `id` fica sem chave (`None`), em vez de `...-idNone`. Quem guardou a chave antiga precisa trocá-la: em 22/12/2026, as 75 OJs transitórias do TST vistas eram todas da SBDI-1, então a troca é um para um.
 
 ## [0.7.0] - 2026-12-22
 

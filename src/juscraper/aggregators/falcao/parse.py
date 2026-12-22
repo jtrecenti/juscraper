@@ -52,9 +52,9 @@ _TIPOS_PRECEDENTE: dict[str, str] = {
 }
 
 # No TST, cada orgao numera as proprias OJs (transitorias inclusive) a partir
-# de 1, entao ``TST-OJ-130`` sozinho e ambiguo. A chave de OJ leva a sigla do
-# orgao; OJ de orgao fora deste mapa leva o ``id`` do backend, que e unico.
-_TIPOS_COM_ORGAO = frozenset({"ORIENTACAO_JURISPRUDENCIAL", "ORIENTACAO_JURISPRUDENCIAL_TRANSITORIA"})
+# de 1, entao ``TST-OJ-130`` sozinho e ambiguo. A chave de todo tipo
+# ``ORIENTACAO_JURISPRUDENCIAL*`` leva a sigla do orgao; OJ de orgao fora deste
+# mapa leva o ``id`` do backend, que e unico.
 _ORGAOS_OJ: dict[str, str] = {
     "Subseção I Especializada em Dissídios Individuais": "SBDI1",
     "Subseção II Especializada em Dissídios Individuais": "SBDI2",
@@ -82,21 +82,23 @@ def data_juntada(doc: dict[str, Any]) -> date | None:
 def _chave_precedente(doc: dict[str, Any]) -> str | None:
     """Monta a chave legível de um precedente, como ``TST-SUM-392``, pois o ``numero`` se repete entre tipos.
 
-    Sem ``id``, o precedente BANJUR usa ``idTema``; sem ``tipo`` ou ``numero``, a chave usa ``id`` ou é ``None``.
+    Sem ``id``, o precedente BANJUR usa ``idTema``; sem ``tipo`` ou ``numero``, a chave usa ``id`` ou é ``None``,
+    como a OJ de órgão fora do mapa, que só o ``id`` desambigua.
     """
     tribunal = doc.get("tribunal") or "?"
     tipo = doc.get("tipo")
     numero = doc.get("numero")
     ident = doc.get("id")
-    if ident in (None, "") and doc.get("idTema") not in (None, ""):
+    tem_id = ident not in (None, "")
+    if not tem_id and doc.get("idTema") not in (None, ""):
         return f"{tribunal}-idTema{doc['idTema']}"
     if not tipo or numero in (None, ""):
-        return f"{tribunal}-id{ident}" if ident is not None else None
+        return f"{tribunal}-id{ident}" if tem_id else None
     partes = [tribunal, _TIPOS_PRECEDENTE.get(tipo, tipo)]
-    if tipo in _TIPOS_COM_ORGAO:
+    if tipo.startswith("ORIENTACAO_JURISPRUDENCIAL"):
         orgao = _ORGAOS_OJ.get(doc.get("orgaoJulgador") or "")
         if orgao is None:
-            return f"{'-'.join(partes)}-{numero}-id{ident}"
+            return f"{'-'.join(partes)}-{numero}-id{ident}" if tem_id else None
         partes.append(orgao)
     partes.append(str(numero))
     return "-".join(partes)
