@@ -27,7 +27,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python: ["3.11", "3.12", "3.13", "3.14", "3.15"]
+        # Em PR, as pontas (3.11 e 3.15) e a 3.13 com cobertura; a 3.12 e a 3.14
+        # rodam só em push na main. Nas 43 execuções com falha de 13/10 a
+        # 22/12/2026, nenhum defeito apareceu só numa versão do meio: o único de
+        # versão (anotação que o PEP 649 adia no 3.14+) reprovou também a 3.11.
+        python: ${{ github.event_name == 'push' && fromJSON('["3.11", "3.12", "3.13", "3.14", "3.15"]') || fromJSON('["3.11", "3.13", "3.15"]') }}
         # `cobertura` fica fora da lista acima de propósito: se a chave já
         # existisse na matriz, este include criaria uma perna a mais em vez de
         # anotar a de 3.13.
@@ -48,9 +52,12 @@ jobs:
         run: uv sync --frozen --extra dev
       # -n auto: um worker por núcleo do runner, como no hook pytest local; o
       # pytest-cov junta a cobertura dos workers antes de aplicar o piso.
+      # Os testes `gate` (análise estática que não depende da versão nem do
+      # sistema; lista e motivo no CONTRIBUTING.md) rodam só na perna de
+      # cobertura. O -m substitui o do addopts, por isso repete o `integration`.
       - name: Rodar a suíte offline
         if: ${{ !matrix.cobertura }}
-        run: uv run pytest -n auto
+        run: uv run pytest -n auto -m "not integration and not gate"
       - name: Rodar a suíte offline com cobertura
         if: ${{ matrix.cobertura }}
         run: uv run pytest -n auto --cov --cov-report=
@@ -119,7 +126,7 @@ jobs:
       - name: Rodar a suíte offline com os pisos
         env:
           JUSCRAPER_EXIGE_EXTRAS: "1"
-        run: uv run --no-sync pytest -n auto
+        run: uv run --no-sync pytest -n auto -m "not integration and not gate"
 
   # Gera o site com o Sphinx em todo PR: -W faz qualquer aviso (link quebrado,
   # docstring mal formatada, notebook sem título) reprovar. Os testes que leem o
@@ -145,10 +152,55 @@ jobs:
           JUSCRAPER_EXIGE_SITE: "1"
         run: uv run pytest tests/test_docs_referencia.py -rA
 
+  # Decide se o PR roda a perna do Windows, que é o caminho crítico do workflow
+  # (mediana de 288 s, contra 130 s das pernas Linux). Ela roda quando o PR
+  # muda o que se executa no Windows: o código, os samples que o código lê, as
+  # dependências ou este workflow. Em push na main, roda sempre.
+  caminhos:
+    name: Caminhos que pedem o Windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      windows: ${{ steps.decidir.outputs.windows }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # O checkout do PR é o commit de merge com a base; o primeiro pai é a
+          # ponta da base, e o diff contra ele é exatamente o que o PR muda.
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Decidir se o Windows roda
+        id: decidir
+        env:
+          EVENTO: ${{ github.event_name }}
+        # O diff fica numa variável antes do grep: se o git falhasse dentro do
+        # if, o passo seguiria como PR que não pede o Windows.
+        run: |
+          if [ "$EVENTO" != pull_request ]; then
+            echo "Push na main: o Windows roda sempre."
+            windows=true
+          else
+            # Sem --no-renames, mover um arquivo para fora de src/ aparece só
+            # no caminho novo.
+            arquivos="$(git diff --no-renames --name-only HEAD^1 HEAD)"
+            if grep -E '^(src/|tests/(.+/)?samples/|pyproject\.toml$|uv\.lock$|\.github/workflows/tests\.yml$)' <<< "$arquivos"; then
+              echo "O PR muda o que roda no Windows (arquivos acima)."
+              windows=true
+            else
+              echo "O PR não muda src/, samples, dependências nem este workflow: o Windows fica para o push na main."
+              windows=false
+            fi
+          fi
+          echo "windows=$windows" >> "$GITHUB_OUTPUT"
+
   # A mesma suíte offline no Windows, com a libxml2 2.11 das wheels de Windows
   # do lxml, que o passo abaixo imprime. O shell bash é o Git Bash do runner.
+  # Na estreia (#1077), pegou 4 defeitos de src/ que o Linux não pega (fsync de
+  # pasta, caminho com /, repr do caminho, winerror).
   pytest-windows:
     name: pytest (windows-latest, py3.13)
+    needs: caminhos
+    if: needs.caminhos.outputs.windows == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -169,28 +221,39 @@ jobs:
       - name: Mostrar a versão da libxml2 do lxml
         run: uv run python -c "from lxml import etree; print('LIBXML_VERSION', etree.LIBXML_VERSION)"
       - name: Rodar a suíte offline
-        run: uv run pytest -n auto
+        run: uv run pytest -n auto -m "not integration and not gate"
 
   # Check obrigatório é casado pelo nome do job. Este job dá um nome só para o
   # resultado de todas as pernas bloqueantes, que não muda quando a matriz muda.
   obrigatorios:
     name: Testes obrigatórios
     if: always()
-    needs: [pytest, pytest-pisos, site, pytest-windows]
+    needs: [pytest, pytest-pisos, site, caminhos, pytest-windows]
     runs-on: ubuntu-latest
     steps:
+      # O Windows pulado só passa quando o job `caminhos` terminou e disse que
+      # o PR não pede o Windows; pulado por outro motivo (o `caminhos` falhou)
+      # reprova.
       - name: Conferir o resultado de todas as pernas
         env:
           RESULTADO: ${{ needs.pytest.result }}
           RESULTADO_PISO: ${{ needs.pytest-pisos.result }}
           RESULTADO_SITE: ${{ needs.site.result }}
+          RESULTADO_CAMINHOS: ${{ needs.caminhos.result }}
+          PEDE_WINDOWS: ${{ needs.caminhos.outputs.windows }}
           RESULTADO_WINDOWS: ${{ needs.pytest-windows.result }}
         run: |
           echo "pytest: $RESULTADO"
           echo "pytest com os pisos das dependências: $RESULTADO_PISO"
           echo "site no Sphinx: $RESULTADO_SITE"
+          echo "caminhos que pedem o Windows: $RESULTADO_CAMINHOS (windows=$PEDE_WINDOWS)"
           echo "pytest no Windows: $RESULTADO_WINDOWS"
           test "$RESULTADO" = "success"
           test "$RESULTADO_PISO" = "success"
           test "$RESULTADO_SITE" = "success"
-          test "$RESULTADO_WINDOWS" = "success"
+          test "$RESULTADO_CAMINHOS" = "success"
+          if [ "$PEDE_WINDOWS" = false ]; then
+            test "$RESULTADO_WINDOWS" = "skipped"
+          else
+            test "$RESULTADO_WINDOWS" = "success"
+          fi

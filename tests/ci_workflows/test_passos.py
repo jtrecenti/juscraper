@@ -239,6 +239,7 @@ def checkout_de_pr(pasta, mudanca):
 
 def acrescentar(caminho):
     def mudar(pasta):
+        (pasta / caminho).parent.mkdir(parents=True, exist_ok=True)
         with (pasta / caminho).open("a", encoding="utf-8") as arquivo:
             arquivo.write("mudou\n")
     return mudar
@@ -325,14 +326,69 @@ def test_relatorio_traz_as_suites_e_quem_ficou_fora(tmp_path, tribunal, suite, f
         ({"RESULTADO_SITE": "skipped"}, 1),
         ({"RESULTADO_WINDOWS": "failure"}, 1),
         ({"RESULTADO_WINDOWS": "cancelled"}, 1),
+        # O Windows pulado passa só quando o job `caminhos` decidiu que o PR não o pede.
+        ({"PEDE_WINDOWS": "false", "RESULTADO_WINDOWS": "skipped"}, 0),
+        ({"RESULTADO_WINDOWS": "skipped"}, 1),
+        ({"RESULTADO_CAMINHOS": "failure", "PEDE_WINDOWS": "", "RESULTADO_WINDOWS": "skipped"}, 1),
+        ({"PEDE_WINDOWS": "false", "RESULTADO_WINDOWS": "failure"}, 1),
     ],
     ids=["tudo-verde", "piso-falhou", "matriz-falhou", "site-falhou", "site-pulado", "windows-falhou",
-         "windows-cancelado"],
+         "windows-cancelado", "windows-pulado-pelo-pr", "windows-pulado-sem-pedido", "caminhos-falhou",
+         "windows-falhou-sem-pedido"],
 )
 def test_testes_obrigatorios_exigem_todas_as_pernas(tmp_path, diferentes, esperado):
-    resultados = dict.fromkeys(("RESULTADO", "RESULTADO_PISO", "RESULTADO_SITE", "RESULTADO_WINDOWS"), "success")
+    resultados = {
+        **dict.fromkeys(
+            ("RESULTADO", "RESULTADO_PISO", "RESULTADO_SITE", "RESULTADO_CAMINHOS", "RESULTADO_WINDOWS"), "success",
+        ),
+        "PEDE_WINDOWS": "true",
+    }
     codigo, _, log = rodar(
         bloco_run("tests.yml", "Conferir o resultado de todas as pernas"), tmp_path, **{**resultados, **diferentes},
     )
 
     assert codigo == esperado, log
+
+
+@pytest.mark.parametrize(
+    ("mudanca", "windows"),
+    [
+        (acrescentar("README.md"), "false"),
+        (acrescentar("tests/tjsp/test_x.py"), "false"),
+        (acrescentar("src/juscraper/utils/x.py"), "true"),
+        (acrescentar("tests/tjsp/samples/cjsg/pagina.html"), "true"),
+        (acrescentar("pyproject.toml"), "true"),
+        (acrescentar("uv.lock"), "true"),
+        (acrescentar(".github/workflows/tests.yml"), "true"),
+        # Tirar código de src/ também muda o que roda no Windows.
+        (mover("src/juscraper/utils/x.py", "scripts/x.py"), "true"),
+    ],
+    ids=["readme", "teste-sem-sample", "src", "sample", "pyproject", "lock", "workflow", "src-movido-para-fora"],
+)
+def test_windows_roda_no_pr_so_quando_muda_o_que_roda_nele(tmp_path, mudanca, windows):
+    pasta = checkout_de_pr(tmp_path / "repo", mudanca)
+
+    codigo, saidas, log = rodar(bloco_run("tests.yml", "Decidir se o Windows roda"), pasta, EVENTO="pull_request")
+
+    assert codigo == 0, log
+    assert saidas == {"windows": windows}
+
+
+def test_windows_roda_sempre_no_push(tmp_path):
+    pasta = checkout_de_pr(tmp_path / "repo", acrescentar("README.md"))
+
+    codigo, saidas, log = rodar(bloco_run("tests.yml", "Decidir se o Windows roda"), pasta, EVENTO="push")
+
+    assert codigo == 0, log
+    assert saidas == {"windows": "true"}
+
+
+def test_diff_que_falha_reprova_em_vez_de_pular_o_windows(tmp_path):
+    # Commit sem pai: o diff contra HEAD^1 falha, e o passo não pode concluir que o PR dispensa o Windows.
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "commit", "-q", "--allow-empty", "-m", "sozinho")
+
+    codigo, saidas, log = rodar(bloco_run("tests.yml", "Decidir se o Windows roda"), tmp_path, EVENTO="pull_request")
+
+    assert codigo != 0, log
+    assert saidas == {}

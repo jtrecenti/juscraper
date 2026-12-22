@@ -41,6 +41,10 @@ import pytest
 
 from tests._ast_do_pacote import Funcao, arvores_do_pacote, nome_chamado, nome_qualificado, nos_com_escopo
 
+# Gate que lê a AST de src/: o resultado não depende da versão do Python nem do sistema,
+# e no CI roda só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
+pytestmark = pytest.mark.gate
+
 _ERROS_DE_ENTRADA = frozenset({"ValueError", "TypeError"})
 
 #: ``caminho::função if <teste>`` que levanta ou avisa sobre algo derivado de ``inp`` sem ser regra da entrada.

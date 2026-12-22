@@ -8,7 +8,13 @@ outro gate já fez.
 import ast
 from typing import TypeGuard
 
+import pytest
+
 from tests._ast_do_pacote import Funcao, arvore_do_teste, nome_chamado, nome_de, nomes_em, textos_dos_testes
+
+# Gate que lê a AST de tests/: o resultado não depende da versão do Python nem do sistema,
+# e no CI roda só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
+pytestmark = pytest.mark.gate
 
 # Arquivos que analisam por conta própria de propósito, com o motivo.
 ANALISAM_POR_CONTA_PROPRIA = {

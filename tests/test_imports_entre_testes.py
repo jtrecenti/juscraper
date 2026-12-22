@@ -28,6 +28,10 @@ import pytest
 
 from tests._ast_do_pacote import arvore_do_teste
 
+# Gate que lê a AST de tests/: o resultado não depende da versão do Python nem do sistema,
+# e no CI roda só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
+pytestmark = pytest.mark.gate
+
 TESTES = Path(__file__).resolve().parent
 
 #: ``{"<arquivo relativo a tests/>": "<motivo>"}``: arquivos que podem importar de um ``test_*.py``.

@@ -37,6 +37,10 @@ from tests.fixtures.capture._pseudonimizar import (
     zerar_oab_sem_rotulo,
 )
 
+# Gate que lê o conteúdo dos samples: o resultado não depende da versão do Python nem do sistema,
+# e no CI roda só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
+pytestmark = pytest.mark.gate
+
 TESTS = Path(__file__).parent
 SAMPLES = sorted(caminho for caminho in TESTS.glob("*/samples/**/*") if caminho.is_file())
 COBERTOS = [caminho for caminho in SAMPLES if familias_de(caminho)]

@@ -20,6 +20,10 @@ from pathlib import Path
 import pytest
 from pylint.checkers.symilar import Symilar  # type: ignore[import-not-found,unused-ignore]
 
+# Gate que compara o texto dos arquivos de teste: o resultado não depende da versão do Python nem do sistema,
+# e no CI roda só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
+pytestmark = pytest.mark.gate
+
 TESTES = Path(__file__).resolve().parent
 LIMITE = 10
 

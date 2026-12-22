@@ -13,7 +13,14 @@ lida como cp1252; o Python que os testes abrem escreve em UTF-8 pelo
 import ast
 from pathlib import Path
 
+import pytest
+
 from tests._ast_do_pacote import argumento_nomeado, arvore_do_teste, arvores_do_pacote, nos_da_arvore, textos_dos_testes
+
+# Gate que lê a AST de src/, scripts/ e tests/: o resultado não depende da versão do Python nem do sistema
+# (o defeito que ele barra é do Windows, mas a análise dá o mesmo resultado no Linux), e no CI roda só na perna de
+# cobertura (CONTRIBUTING.md, Testes e CI).
+pytestmark = pytest.mark.gate
 
 RAIZ = Path(__file__).resolve().parents[1]
 
