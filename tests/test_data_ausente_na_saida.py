@@ -106,6 +106,8 @@ class Caso:
     colunas: tuple[str, ...]
     vazias: int | None = None
     """Linhas vazias esperadas em cada coluna; ``None``: todas."""
+    tabela: str | None = None
+    """A tabela do resultado com várias (``cpopg`` do eSAJ); ``None``: o resultado é a tabela."""
 
 
 CASOS = [
@@ -116,6 +118,8 @@ CASOS = [
     Caso("tjsc", "cjsg", "dia_1900_sem_julgamento.html", "01/01/1900", ("data_julgamento",)),
     Caso("tjmt", "cjsg", "monocraticas_publicacao_0001.json", '"0001-01-01T00:00:00"', ("data_publicacao",)),
     Caso("tjpa", "cjsg", "dia_1970_julgamento_texto.json", '"1970-01-01"', ("data_julgamento",)),
+    # A última de quatro movimentações, o trânsito em julgado de uma ação penal de 2011.
+    Caso("tjsp", "cpopg", "movimentacao_1899.html", "30/12/1899", ("data",), vazias=1, tabela="movimentacoes"),
 ]
 
 
@@ -124,7 +128,8 @@ def test_data_marcador_sai_vazia(caso):
     caminho = _pasta(caso.tribunal, caso.endpoint, LEITURAS[(caso.tribunal, caso.endpoint)]) / caso.arquivo
     assert caso.marcador in caminho.read_bytes().decode("utf-8", "replace")
 
-    tabela = resultados_lidos(caso.tribunal, caso.endpoint)[caso.arquivo]
+    resultado = resultados_lidos(caso.tribunal, caso.endpoint)[caso.arquivo]
+    tabela = resultado[caso.tabela] if caso.tabela else resultado
 
     assert len(tabela)
     for coluna in caso.colunas:

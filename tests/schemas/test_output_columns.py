@@ -85,6 +85,7 @@ from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.tjdft.parse import cjsg_tabela as tabela_tjdft
 from juscraper.courts.tjmt.parse import cjsg_tabela as tabela_tjmt
+from tests import _pje_api
 from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
 from tests.schemas.test_canonical_types import DEPRECATED_SYNONYMS
 from tests.tjpr._helpers import add_ementa_completa
@@ -130,6 +131,15 @@ def _xhr_tjrj(arquivo: Path) -> tuple:
 def _detalhe_com_cnj(arquivo: Path) -> tuple:
     """``([html], [cnj])`` do ``cpopg_parse`` do PJe (TRF1, TRF5, TJPE) e do eproc (TRF6)."""
     return ([_texto(arquivo)], [CNJ_FICTICIO])
+
+
+def _processo_pje_api(arquivo: Path) -> tuple:
+    """``([bruto], [cnj])`` do ``cpopg_parse``/``cposg_parse`` da API do PJe (TRF1, TRF3).
+
+    O bruto é o que o download junta para o cenário do ``<cenario>_dados.json``:
+    a busca, o ``/dados`` e as páginas de cada recurso.
+    """
+    return ([_pje_api.bruto_do_cenario(arquivo.parent, arquivo.name.removesuffix("_dados.json"))], [CNJ_FICTICIO])
 
 
 def _movimentacoes_stm(arquivo: Path) -> tuple:
@@ -258,6 +268,17 @@ _PJE_CPOPG = Leitura(
         "movs_page_*.html": "página extra de movimentações, juntada ao detalhe no download",
     },
 )
+
+_PJE_API_BRUTO = {
+    "*_busca.json": "busca do cenário, juntada ao bruto do <cenario>_dados.json",
+    "*_page_*.json": "página de um recurso do cenário, juntada ao bruto do <cenario>_dados.json",
+}
+
+
+def _leitura_pje_api(ignorar: Mapping[str, str] | None = None) -> Leitura:
+    """O ``cpopg``/``cposg`` da API do PJe, com os arquivos do bruto e ``ignorar`` de fora."""
+    return Leitura(_processo_pje_api, ignorar={**_PJE_API_BRUTO, **(ignorar or {})})
+
 
 LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjac", "cjsg"): _ESAJ_CJSG,
@@ -428,6 +449,14 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("trf3", "cjsg"): Leitura(
         ignorar={"index_*.html": "página inicial da pesquisa, não chega ao parser"},
     ),
+    ("trf1", "cpopg"): _leitura_pje_api(
+        {"*.html": "página do portal JSF antigo, que a consulta pela API não pede, não chega ao parser"},
+    ),
+    ("trf1", "cposg"): _leitura_pje_api(),
+    ("trf3", "cpopg"): _leitura_pje_api(
+        {"akamai_403.html": "bloqueio do Akamai lido pelos testes do cjsg, não chega ao parser"},
+    ),
+    ("trf3", "cposg"): _leitura_pje_api(),
     ("stf", "listar_decisoes"): Leitura(
         _json_solto, _decisoes_stf,
         ignorar={"recusa_limite_por_consulta.json": "corpo do HTTP 403 com que a API recusa a busca; levanta "
@@ -510,11 +539,6 @@ LEITURAS |= {
 
 # Endpoints sem sample que o parser leia sozinho. Motivo obrigatório.
 SEM_LEITURA: dict[tuple[str, str], str] = {
-    **dict.fromkeys(
-        [("trf1", "cpopg"), ("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg")],
-        "o bruto do parser junta várias respostas JSON por processo (dados, partes, "
-        "movimentações, documentos); colunas fixas em _pje_api/parse.py, conferidas por test_output_parity",
-    ),
     ("jusbr", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
     ("pdpj", "download_documents"): "devolve texto/binário de documento, sem samples de DataFrame",
     ("pdpj", "existe"): "a linha sai do client com o booleano da resposta, sem parser; colunas fixas em pdpj/client.py",

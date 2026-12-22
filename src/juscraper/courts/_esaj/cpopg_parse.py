@@ -12,6 +12,7 @@ from ...core.avisos import avisar
 from ...core.download import pdf_ja_baixado
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
+from ...core.parse_utils import esvaziar_data_ausente
 from ...utils.cnj import CNJ_FORMATADO_RE
 from ...utils.texto import sem_acento
 from .cpopg_download import caminho_do_documento, links_da_busca
@@ -22,6 +23,7 @@ from .falhas_processo import (
     com_linhas_de_falha,
     numero_da_chave,
 )
+from .parse import DATA_AUSENTE
 from .pasta import documento_vinculado
 from .secoes import (
     cabecalho_da_tabela,
@@ -584,10 +586,14 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
         'incidentes': _extract_incidents(doc, path),
         'delegacia': _records(tabela_da_delegacia(doc), path, 'delegacia'),
     }
-    return {
+    tabelas = {
         'basicos': pd.DataFrame([basic_data]),
         **{name: pd.DataFrame(rows[name], columns=columns) for name, columns in _TABELAS_DO_PROCESSO.items()},
     }
+    # A data que falta vem como no cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`, com a medição).
+    for tabela in tabelas.values():
+        esvaziar_data_ausente(tabela, ['data', 'data_distribuicao'], DATA_AUSENTE)
+    return tabelas
 
 
 def get_cpopg_download_links(request: requests.Response) -> list[str]:

@@ -198,7 +198,9 @@ class EsajCpopgScraper(EsajSearchScraper):
                 ``cd_documento`` e ``documento_publico`` dizem se a linha tem
                 documento e se ele abre sem senha, e ``caminho_documento``, o
                 PDF baixado (``None`` sem ``download_pecas``, com senha ou com
-                falha, que sai num ``UserWarning``). Com ``retomada``, as
+                falha, que sai num ``UserWarning``). A coluna ``data`` das
+                tabelas e ``data_distribuicao`` saem vazias quando o eSAJ
+                grava a data que falta como 30/12/1899. Com ``retomada``, as
                 tabelas são as da pasta, na ordem de ``id_cnj``.
 
         Examples: Exemplo

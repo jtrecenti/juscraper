@@ -15,6 +15,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 import responses
+from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
@@ -202,6 +203,44 @@ def test_intervalo_de_datas_vai_com_o_procedimento_da_data(mocker, datas, proced
     })
 
     jus.scraper("tjrr").cjsg("", paginas=1, **datas)
+
+
+@pytest.mark.parametrize(("campo", "procedimento"), [("julgamento", "JULGAMENTO"), ("publicacao", "PUBLICACAO")])
+@responses.activate(registry=OrderedRegistry)
+def test_so_o_fim_completa_o_inicio_com_a_data_minima_do_portal(mocker, campo, procedimento):
+    """Antes, o início ia em 01/01/1990, e o portal devolvia o formulário no lugar da busca."""
+    mocker.patch("time.sleep")
+    add_get_initial()
+    _add_post_initial({
+        "menuinicial:datainicial_input": "01/01/2006",
+        "menuinicial:datafinal_input": "31/01/2006",
+        "menuinicial:tipoProcedimento": procedimento,
+    })
+
+    with pytest.warns(UserWarning, match="assumindo '01/01/2006'"):
+        jus.scraper("tjrr").cjsg("", paginas=1, **{f"data_{campo}_fim": "31/01/2006"})
+
+
+@responses.activate(registry=OrderedRegistry)
+def test_data_anterior_a_minima_do_portal_levanta_antes_da_rede(mocker):
+    mocker.patch("time.sleep")
+
+    with pytest.raises(ValidationError, match="anterior a 01/01/2006"):
+        jus.scraper("tjrr").cjsg("", paginas=1, data_julgamento_inicio="30/12/1899", data_julgamento_fim="31/01/2006")
+
+    assert len(responses.calls) == 0
+
+
+@pytest.mark.parametrize("campo", ["julgamento", "publicacao"])
+@responses.activate(registry=OrderedRegistry)
+def test_so_o_fim_anterior_a_data_minima_levanta_por_ela(mocker, campo):
+    """O fim sozinho antes de 2006 não ganha o início de 01/01/2006, que o deixaria invertido."""
+    mocker.patch("time.sleep")
+
+    with pytest.raises(ValidationError, match=rf"data_{campo}_fim \(31/12/2005\) é anterior a 01/01/2006"):
+        jus.scraper("tjrr").cjsg("", paginas=1, **{f"data_{campo}_fim": "2005-12-31"})
+
+    assert len(responses.calls) == 0
 
 
 @responses.activate(registry=OrderedRegistry)
