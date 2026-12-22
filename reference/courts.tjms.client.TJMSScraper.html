@@ -474,7 +474,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>As linhas de entrada com <code>caminho_acordao</code> (<code>None</code> quando falhou) e <code>motivo_falha</code>. O motivo é <code>entrada_invalida</code>, <code>nao_pdf</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>; as falhas saem também num único <code>UserWarning</code> ao fim. O primeiro <code>bloqueio_anti_bot</code> encerra o lote: as linhas seguintes saem com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para o <code>erro_de_gravacao</code>, do PDF que chegou e não pôde ser gravado (disco cheio, pasta sem permissão). No TJSP, a linha que veio do eproc, sem <code>cd_acordao</code>, sai com <code>entrada_invalida</code>, sem pedido.</td>
+<td>As linhas de entrada com <code>caminho_acordao</code> (<code>None</code> quando falhou) e <code>motivo_falha</code>. O motivo é <code>entrada_invalida</code>, <code>nao_pdf</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>; as falhas saem também num único <code>UserWarning</code> ao fim. O primeiro <code>bloqueio_anti_bot</code> encerra o lote: as linhas seguintes saem com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para o <code>erro_de_gravacao</code>, do PDF que chegou e não pôde ser gravado (disco cheio, pasta sem permissão). No TJSP, a linha que veio do eproc (<code>fonte="eproc"</code>) sai com <code>entrada_invalida</code>, sem pedido.</td>
 </tr>
 </tbody>
 </table>
@@ -676,7 +676,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="odd">
 <td></td>
 <td><code>pd</code>.<code>DataFrame</code></td>
-<td>As linhas de entrada com <code>caminho_sentenca</code> (<code>None</code> quando falhou) e <code>motivo_falha</code>. O motivo é <code>entrada_invalida</code>, <code>nao_pdf</code>, <code>resposta_inesperada</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>; as falhas saem também num único <code>UserWarning</code> ao fim. O primeiro <code>bloqueio_anti_bot</code> encerra o lote: as linhas seguintes saem com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para o <code>erro_de_gravacao</code>, do PDF que chegou e não pôde ser gravado (disco cheio, pasta sem permissão). No TJSP, a linha que veio do eproc, sem os códigos do eSAJ, sai com <code>entrada_invalida</code>, sem pedido.</td>
+<td>As linhas de entrada com <code>caminho_sentenca</code> (<code>None</code> quando falhou) e <code>motivo_falha</code>. O motivo é <code>entrada_invalida</code>, <code>nao_pdf</code>, <code>resposta_inesperada</code> ou um motivo de rede de <code>MOTIVOS_FALHA</code>; as falhas saem também num único <code>UserWarning</code> ao fim. O primeiro <code>bloqueio_anti_bot</code> encerra o lote: as linhas seguintes saem com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para o <code>erro_de_gravacao</code>, do PDF que chegou e não pôde ser gravado (disco cheio, pasta sem permissão). No TJSP, a linha que veio do eproc (<code>fonte="eproc"</code>) sai com <code>entrada_invalida</code>, sem pedido.</td>
 </tr>
 </tbody>
 </table>
