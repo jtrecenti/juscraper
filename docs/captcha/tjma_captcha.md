@@ -1,24 +1,24 @@
 ---
-title: TJMA — Google reCAPTCHA v2 invisible
+title: "TJMA: Google reCAPTCHA v2 invisível"
 type: blocked
 ---
 
-# TJMA Jurisconsult
+# Jurisconsult do TJMA
 
-The TJMA jurisprudence search at
-<https://jurisconsult.tjma.jus.br/#/sg-jurisprudence-form> is an Angular
-SPA that talks to `https://apijuris.tjma.jus.br/v1/...`. The search
-endpoints (e.g. `/v1/sg/jurisprudencias/processos`) refuse every
-request with
+A busca de jurisprudência do TJMA, em
+<https://jurisconsult.tjma.jus.br/#/sg-jurisprudence-form>, é uma SPA
+(aplicação de página única) em Angular que conversa com `https://apijuris.tjma.jus.br/v1/...`. Os
+endpoints de busca (por exemplo, `/v1/sg/jurisprudencias/processos`) recusam todo
+pedido com
 
 ```json
 {"error": "captcha_not_provided"}
 ```
 
-unless a valid Google reCAPTCHA v2 invisible token is supplied in the
-`tokenG` query parameter.
+a menos que um token válido do Google reCAPTCHA v2 invisível venha no
+parâmetro de consulta `tokenG`.
 
-`/v1/util/site_infos?tipo=<hash>` returns:
+`/v1/util/site_infos?tipo=<hash>` devolve:
 
 ```json
 {"site_infos": {
@@ -28,26 +28,26 @@ unless a valid Google reCAPTCHA v2 invisible token is supplied in the
 }}
 ```
 
-`int_habilitado: 1` signals that Google reCAPTCHA is the active
-verification mode. The frontend also asks for a text captcha
-(`/v1/util/gera_captcha`: a JWT token and a JPEG with 5 alphanumeric
-characters). The 2026-04-11 diagnosis took it for an alternative; the
-2026-12-10 revalidation showed that it is a first layer and that the
-backend requires both. The text captcha goes in the header
-`Authorization: Bearer <tokenCaptcha> <typed text>`: with the wrong text
-the API answers `{"error": "incorrect_captcha"}`, and with the right text
-but no valid Google token, `{"response": {"validacao": {"captcha_error":
+`int_habilitado: 1` indica que o Google reCAPTCHA é o modo de verificação
+ativo. O frontend também pede um captcha de texto
+(`/v1/util/gera_captcha`: um token JWT e um JPEG com 5 caracteres
+alfanuméricos). O diagnóstico de 2026-04-11 o tomou por uma alternativa; a
+revalidação de 2026-12-10 mostrou que ele é uma primeira camada e que o
+backend exige os dois. O captcha de texto vai no cabeçalho
+`Authorization: Bearer <tokenCaptcha> <texto digitado>`: com o texto errado,
+a API responde `{"error": "incorrect_captcha"}`, e com o texto certo
+mas sem token válido do Google, `{"response": {"validacao": {"captcha_error":
 "invalid_captcha_g"}}}` (HTTP 403).
 
-## Why juscraper does not cover this site
+## Por que o juscraper não cobre este site
 
-Google reCAPTCHA v2 invisible shows an image challenge when it does not
-trust the browser, and it shows one to a browser driven by automation
-(see "Revalidation" below). juscraper does not solve interactive captchas
-and does not use paid anti-captcha services. `jus.scraper("tjma")` raises
-`ValueError` with this explanation and a link to this page.
+O Google reCAPTCHA v2 invisível mostra um desafio de imagens quando não
+confia no navegador, e mostra um a um navegador controlado por automação
+(ver "Revalidação", abaixo). O juscraper não resolve captchas interativos
+e não usa serviços pagos de anticaptcha. `jus.scraper("tjma")` levanta
+`ValueError` com esta explicação e um link para esta página.
 
-## Reproduction
+## Reprodução
 
 ```python
 import requests
@@ -77,26 +77,26 @@ r = requests.get(
 assert r.json() == {"error": "captcha_not_provided"}
 ```
 
-## Revalidation (2026-12-10)
+## Revalidação (2026-12-10)
 
-Tested from a residential IP in Brazil.
+Testado a partir de um IP residencial no Brasil.
 
-| Attempt | Result |
+| Tentativa | Resultado |
 | --- | --- |
-| Search without any token (the reproduction above, and only `txtTermos=dano`) | HTTP 400, `{"error": "captcha_not_provided"}` |
-| Text captcha with the wrong text | HTTP 400, `{"error": "incorrect_captcha"}` |
-| Text captcha with the right text, `tokenG` empty or fake | HTTP 403, `invalid_captcha_g` |
-| Chromium driven by Playwright, headless and with a window, 40 s | no token in `g-recaptcha-response` |
-| `grecaptcha.execute()`, the call the CONSULTAR button makes | image challenge ("Selecione todos os quadrados com..."), no token in 40 s |
+| Busca sem nenhum token (a reprodução acima, e só `txtTermos=dano`) | HTTP 400, `{"error": "captcha_not_provided"}` |
+| Captcha de texto com o texto errado | HTTP 400, `{"error": "incorrect_captcha"}` |
+| Captcha de texto com o texto certo, `tokenG` vazio ou falso | HTTP 403, `invalid_captcha_g` |
+| Chromium controlado pelo Playwright, headless (sem janela) e com janela, 40 s | sem token em `g-recaptcha-response` |
+| `grecaptcha.execute()`, a chamada que o botão CONSULTAR faz | desafio de imagens ("Selecione todos os quadrados com..."), sem token em 40 s |
 
-The site code also ships a Cloudflare Turnstile component (sitekey
-`0x4AAAAAACrrGI-p0Npl1vr2`, `/v1/util/turnstile/check_habilitado` answers
-`{"habilitado": 1}`), not used by the jurisprudence page yet.
+O código do site também traz um componente do Cloudflare Turnstile (sitekey
+`0x4AAAAAACrrGI-p0Npl1vr2`; `/v1/util/turnstile/check_habilitado` responde
+`{"habilitado": 1}`), que a página de jurisprudência ainda não usa.
 
-## Status
+## Situação
 
-- **First checked:** 2026-04-11
-- **Last checked:** 2026-12-10
-- **Type:** text captcha plus Google reCAPTCHA v2 invisible (image challenge)
-- **Backend validates token:** yes, both
-- **Decision:** not supported ([#375](https://github.com/jtrecenti/juscraper/issues/375)).
+- **Primeira verificação:** 2026-04-11
+- **Última verificação:** 2026-12-10
+- **Tipo:** captcha de texto mais Google reCAPTCHA v2 invisível (desafio de imagens)
+- **Backend confere o token:** sim, os dois
+- **Decisão:** não suportado ([#375](https://github.com/jtrecenti/juscraper/issues/375)).

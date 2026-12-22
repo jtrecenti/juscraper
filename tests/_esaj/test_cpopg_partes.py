@@ -111,7 +111,7 @@ def test_tjsp_reu_oculto_deixa_a_defesa_em_linha_solta():
     """Processo extinto em que o TJSP não mostra o réu: sobram o Autor e o advogado, numa linha de parte.
 
     O advogado sai em ``nome``, com ``tipo`` "Advogado" e ``advogados`` vazio, como
-    se fosse uma parte (``docs/condutas-dos-sistemas.qmd``).
+    se fosse uma parte (``docs/condutas-dos-sistemas.md``).
     """
     partes = _partes("tjsp", "search_reu_oculto.html")
 

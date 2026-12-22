@@ -1,14 +1,14 @@
 """Reprova seção de docstring com o nome em português, como ``Argumentos:``.
 
-O quartodoc usa o parser Google do griffe, que reconhece a seção pelo nome em
-inglês (``Args``, ``Returns``, ``Raises``, ``Examples``, ``Attributes``). Com
-o nome traduzido, o griffe lê o bloco como admonition de texto livre: a
-referência perde a tabela de parâmetros, o tipo de retorno e a lista de
-exceções, e nada avisa no build. O texto dentro da seção continua em
-português; só o nome da seção fica em inglês.
+A referência do site lê as docstrings no estilo Google (o parser do griffe e o
+napoleon, do Sphinx), que reconhece a seção pelo nome em inglês (``Args``,
+``Returns``, ``Raises``, ``Examples``, ``Attributes``). Com o nome traduzido,
+o griffe lê o bloco como admonition de texto livre: a referência perde a
+tabela de parâmetros, o tipo de retorno e a lista de exceções, e nada avisa
+no build. O texto dentro da seção continua em português; só o nome da seção fica em inglês.
 
 ``Avisos:`` e ``Aliases deprecados:`` ficam fora da lista de propósito: são
-texto livre, porque o quartodoc não renderiza a seção ``Warns`` (o ``quartodoc build`` falha) e não há
+texto livre (``docs/conf.py`` as declara em ``napoleon_custom_sections``), e não há
 seção Google para aliases.
 """
 
@@ -142,7 +142,7 @@ def test_resumo_que_comeca_com_verbo_e_papel_sphinx_passa():
 
 
 def test_griffe_le_secao_traduzida_como_texto_livre():
-    """Amarra a premissa do teste ao parser real que o quartodoc usa."""
+    """Amarra a premissa do teste ao parser Google real do griffe."""
     secoes = griffe.Docstring("Resumo.\n\nArgumentos:\n    x: Valor.\n", parser="google").parsed
     assert not any(isinstance(secao, griffe.DocstringSectionParameters) for secao in secoes)
     secoes = griffe.Docstring("Resumo.\n\nArgs:\n    x: Valor.\n", parser="google").parsed

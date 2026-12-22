@@ -45,7 +45,7 @@ class TJSCScraper(CjsgComDiretorioScraper[InputCJSGTJSC]):
         Args:
             pesquisa: Termo de busca livre, procurado no campo de ``buscar_em``.
             paginas: Páginas 1-based; ``None`` baixa todas.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJSC) de :class:`InputCJSGTJSC`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJSC) de :class:`InputCJSGTJSC`.
 
         Raises:
             TypeError: Filtro desconhecido.

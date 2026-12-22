@@ -112,7 +112,7 @@ class ComunicaCNJScraper(HTTPScraper):
                 com ``numero_processo``.
             paginas: Páginas 1-based: ``int`` (``3`` são as três primeiras),
                 ``list``, ``range`` ou ``None`` (todas).
-            **kwargs: [Filtros](../filtros.qmd#InputListarComunicacoesComunicaCNJ) de
+            **kwargs: [Filtros](../filtros.md#InputListarComunicacoesComunicaCNJ) de
                 :class:`InputListarComunicacoesComunicaCNJ`. ``None`` omite o filtro.
 
         Returns:

@@ -211,7 +211,7 @@ def _avisar_zero_demorado(consultas: int, ultima: float, data_inicio: str | None
         f"cjpg: a busca{datas} voltou sem resultados {vezes}, a última depois de {ultima:.0f} s. "
         "O portal responde \"Não foi encontrado nenhum resultado\" quando a busca estoura o tempo dele "
         "(cerca de 30 s), e o zero pode ser falso; se esperava resultados, repita a busca mais tarde "
-        "(docs/condutas-dos-sistemas.qmd, \"Bloqueio, CAPTCHA e erro com cara de 'nenhum resultado'\").",
+        "(docs/condutas-dos-sistemas.md, \"Bloqueio, CAPTCHA e erro com cara de 'nenhum resultado'\").",
         UserWarning,
     )
 

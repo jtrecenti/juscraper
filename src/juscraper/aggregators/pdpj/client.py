@@ -372,7 +372,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 inválido da coleção sai ``entrada_invalida``, sem pedido.
             retomada: Pasta da coleta retomável (só com lista): repetir a chamada
                 consulta só os processos que faltam ou que falharam por motivo
-                passageiro. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+                passageiro. Ver ``docs/api-conventions.md`` > "Coleta retomável".
 
         Returns:
             ``bool`` quando ``id_cnj`` e ``str``; ``pd.DataFrame`` com
@@ -426,7 +426,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 inválido da coleção sai ``entrada_invalida``, sem pedido.
             retomada: Pasta da coleta retomável (só com lista): repetir a chamada
                 consulta só os processos que faltam ou que falharam por motivo
-                passageiro. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+                passageiro. Ver ``docs/api-conventions.md`` > "Coleta retomável".
 
         Returns:
             DataFrame com uma linha por tramitação do processo. Colunas
@@ -494,7 +494,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 inválido da coleção sai ``entrada_invalida``, sem pedido.
             retomada: Pasta da coleta retomável (só com lista): repetir a chamada
                 consulta só os processos que faltam ou que falharam por motivo
-                passageiro. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+                passageiro. Ver ``docs/api-conventions.md`` > "Coleta retomável".
 
         Returns:
             Uma linha por documento, com ``processo`` (CNJ pesquisado),
@@ -526,7 +526,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 inválido da coleção sai ``entrada_invalida``, sem pedido.
             retomada: Pasta da coleta retomável (só com lista): repetir a chamada
                 consulta só os processos que faltam ou que falharam por motivo
-                passageiro. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+                passageiro. Ver ``docs/api-conventions.md`` > "Coleta retomável".
 
         Returns:
             Uma linha por movimento, com ``processo`` (CNJ pesquisado),
@@ -559,7 +559,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 inválido da coleção sai ``entrada_invalida``, sem pedido.
             retomada: Pasta da coleta retomável (só com lista): repetir a chamada
                 consulta só os processos que faltam ou que falharam por motivo
-                passageiro. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+                passageiro. Ver ``docs/api-conventions.md`` > "Coleta retomável".
 
         Returns:
             Uma linha por parte, com ``processo`` (CNJ pesquisado),
@@ -590,7 +590,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         Args:
             paginas: Intervalo 1-based. Aceita ``int`` (``3`` -> primeiras
                 3 páginas), ``list``, ``range`` ou ``None`` (todas).
-            **kwargs: [Filtros](../filtros.qmd#InputPesquisaPdpj) de
+            **kwargs: [Filtros](../filtros.md#InputPesquisaPdpj) de
                 :class:`InputPesquisaPdpj`. ``None`` omite o filtro. Os exemplos de
                 valores seguem a especificação pública do PDPJ (Swagger v1.7.36), e o
                 cliente não confere se o valor está nela.
@@ -670,7 +670,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """Total de processos que casam com os filtros (``/processos:contar``).
 
         Args:
-            **kwargs: [Filtros](../filtros.qmd#InputContarPdpj) de
+            **kwargs: [Filtros](../filtros.md#InputContarPdpj) de
                 :class:`InputContarPdpj`. ``None`` omite o filtro. Os exemplos de
                 valores seguem a especificação pública do PDPJ, e o cliente não
                 confere se o valor está nela. Ao contrário de :meth:`pesquisa`, a contagem
@@ -762,7 +762,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             retomada: Pasta da coleta retomável, por processo: repetir a chamada
                 com a mesma tabela baixa só os processos que faltam ou que tiveram
                 falha passageira; outra tabela levanta ``PastaRecusadaError``. Ver
-                ``docs/api-conventions.qmd`` > "Resumable collection".
+                ``docs/api-conventions.md`` > "Coleta retomável".
 
         Returns:
             DataFrame com uma linha por documento. Inclui ``processo``, que

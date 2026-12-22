@@ -20,7 +20,7 @@ Trabalhe numa branch de feature e abra pull request; nunca envie commits para a 
 3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos.
 4. **Generalização.** Só mover para `_<familia>/` ou criar mixin/base com 2+ ocorrências concretas. Nas famílias, acomodar diferenças por hooks/atributos ou manter scraper próprio; nunca `if tribunal == "X"` no código compartilhado.
 5. **Lint e tipos.** Dívida de lint se corrige no código, não em `# noqa` nem em `ruff.toml`. O typecheck que reprova é o hook `mypy` do pre-commit; `uv run mypy src` usa outro ambiente e não é gate.
-6. **Documentação.** Funcionalidade nova leva documentação. Comportamento de portal ou API que entrega dado incompleto sem erro, descoberto, medido ou contornado no PR, entra em `docs/condutas-dos-sistemas.qmd` (ver Condutas dos sistemas).
+6. **Documentação.** Funcionalidade nova leva documentação. Comportamento de portal ou API que entrega dado incompleto sem erro, descoberto, medido ou contornado no PR, entra em `docs/condutas-dos-sistemas.md` (ver Condutas dos sistemas).
 7. **Compatibilidade.** Funciona em todos os sistemas operacionais e versões de Python suportados.
 8. **API pública.** Preserve nomes canônicos e aliases deprecados; alterar, deprecar ou remover segue a Política de deprecação.
 9. **Changelog.** Ver Changelog.
@@ -35,9 +35,20 @@ Trabalhe numa branch de feature e abra pull request; nunca envie commits para a 
 - **Integração local.** Os tribunais bloqueiam os IPs dos runners: os testes `integration` e os notebooks rodam de IP residencial no Brasil, e o workflow `Integração` só roda por disparo manual (`gh workflow run integration.yml --ref <branch> -f tribunal=tjsp`). Antes do PR: `uv run pytest tests/<nome> -m integration`, `uv run pytest --nbmake docs/notebooks/<nome>.ipynb --nbmake-timeout=300 --timeout=0` e `uv run pytest tests/test_release_date_filter.py -m release -k <nome>`. Extras: `uv sync --extra dev --extra docs --extra navegador --extra tls` e `uv run playwright install chromium`; TJMG e TRF6 pedem `captcha`, que não instala no Python 3.15. `scripts/integration_report.py alvo-pr --base-ref origin/main` lista os tribunais que a branch toca; mudança em `core/http.py` pede o workflow completo. O notebook se commita com as saídas (`scripts/limpar_notebooks.py` tira o ruído); se o portal bloquear e a mudança for só de nome de coluna, edite o nome nas saídas e diga no PR que não foi reexecutado.
 - **Portais que bloqueiam.** TJTO: 15 minutos entre um comando de integração e o seguinte (o AWS WAF desafia depois de 6 ou 7 requisições em uns 10 minutos). TJRO: o IP fica bloqueado por horas depois de poucos pedidos. TRF3 e `cposg` do TRF1 só respondem a TLS de navegador (`--extra tls`; o `curl` comum falha mesmo com o portal no ar). DataJud: HTTP 429 é sobrecarga do portal; confira com `curl` antes de tratar como regressão.
 
+## Site
+
+O site é gerado pelo Sphinx a partir das páginas em Markdown (MyST) de `docs/`, dos notebooks de `docs/notebooks/` e das docstrings, em português e linguagem simples: quem lê é pesquisador do Direito, não necessariamente quem programa. A página de cada tribunal (`docs/tribunais/`), a referência (`docs/reference/`) e a página de filtros saem do código a cada build, pelo `docs/_gerar.py`, e não se editam à mão. Para ver o site enquanto edita:
+
+```console
+$ uv sync --extra dev --extra docs
+$ uv run sphinx-autobuild docs docs/_build/html --ignore "docs/tribunais/*" --ignore "docs/reference/*" --ignore "docs/_gerado/*"
+```
+
+A perna `site (Sphinx)` do CI gera o site com `-W`, e qualquer aviso (link quebrado, docstring mal formatada, notebook sem título) reprova; para conferir antes do push, `uv run sphinx-build -W --keep-going -b html docs docs/_build/html`.
+
 ## Condutas dos sistemas
 
-O PR que descobre, mede ou contorna comportamento de portal que entrega dado incompleto, trocado ou fora do filtro sem erro acrescenta o caso a `docs/condutas-dos-sistemas.qmd` (ou atualiza o existente): o que o sistema faz, por que passa despercebido, o efeito na pesquisa, números com data da medição e link para a issue ou o PR; o que o juscraper faz cabe numa frase no fim. Conduta que muda ou some ganha a data da mudança. Defeito só do juscraper fica de fora. O leitor não programa: termo técnico só com explicação.
+O PR que descobre, mede ou contorna comportamento de portal que entrega dado incompleto, trocado ou fora do filtro sem erro acrescenta o caso a `docs/condutas-dos-sistemas.md` (ou atualiza o existente): o que o sistema faz, por que passa despercebido, o efeito na pesquisa, números com data da medição e link para a issue ou o PR; o que o juscraper faz cabe numa frase no fim. Conduta que muda ou some ganha a data da mudança. Defeito só do juscraper fica de fora. O leitor não programa: termo técnico só com explicação.
 
 Aviso de conduta que aparece em busca comum, sem indicar leitura quebrada, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning`, `EmentaPendenteWarning`), ignorada em `filterwarnings` no `pyproject.toml`; um teste offline com sample real a captura com `pytest.warns`. Aviso de leitura quebrada ou de pedido que não deu o esperado continua `UserWarning` comum e vira erro nos testes.
 
@@ -45,7 +56,7 @@ Aviso de conduta que aparece em busca comum, sem indicar leitura quebrada, ganha
 
 Estágios (por endpoint, parâmetro ou valor aceito; `stable` é o padrão): `experimental` pode mudar sem aviso, com registro no changelog; `stable` só quebra pelo fluxo abaixo; `superseded` tem alternativa recomendada mas segue suportado, sem aviso nem retirada prevista, e precisa passar a `deprecated` antes de sair; `deprecated` funciona e emite `DeprecationWarning` com a alternativa.
 
-1. No PR que inicia a deprecação, justifique a quebra, liste os endpoints afetados e registre versão de início e versão-alvo em `Deprecated` de `[Unreleased]` no `CHANGELOG.md` (aliases: tabela nome antigo → canônico). Descreva a migração em `docs/api-conventions.qmd` ou na documentação do endpoint.
+1. No PR que inicia a deprecação, justifique a quebra, liste os endpoints afetados e registre versão de início e versão-alvo em `Deprecated` de `[Unreleased]` no `CHANGELOG.md` (aliases: tabela nome antigo → canônico). Descreva a migração em `docs/api-conventions.md` ou na documentação do endpoint.
 2. Emita `DeprecationWarning` por `juscraper.core.avisos.avisar` (nunca `warnings.warn` direto) e teste o aviso e o resultado equivalente ao uso canônico. Para ver o aviso: `uv run python -W default::DeprecationWarning script.py`.
 3. Publique o aviso em pelo menos uma versão antes de remover. Antes da 1.0 a versão menor seguinte pode encerrar a transição; a partir da 1.0, remoção de API estável só em versão maior. Exceção (API experimental, ou mudança externa que impede manter o comportamento) com motivo e impacto no PR e no changelog.
 4. No PR de remoção, confira a versão anunciada, exclua a compatibilidade e atualize testes, docstrings e guia de migração. Teste que o uso antigo falha, sem ser ignorado pelos helpers de `**kwargs`. Registre em `Removed` de `[Unreleased]`. Não mantenha wrapper sem prazo só para adiar a remoção.

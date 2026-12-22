@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError, mod
 RAIZ = Path(__file__).resolve().parents[1]
 INICIO = "<!-- status:inicio -->"
 FIM = "<!-- status:fim -->"
-DOCUMENTOS = ("README.md", "docs/index.qmd")
+DOCUMENTOS = ("README.md", "docs/tribunais.md")
 ESTADOS = {
     "funcionando": "Funcionando",
     "degradado": "Degradado",

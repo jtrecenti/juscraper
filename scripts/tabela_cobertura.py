@@ -40,7 +40,9 @@ ARQUIVOS: dict[Path, tuple[str, str, str, str, str]] = {
     RAIZ / "README.md": (
         "Tribunais Disponíveis", "Agregadores Disponíveis", "Tribunal", "Nome", "Funcionalidades Disponíveis",
     ),
-    RAIZ / "docs" / "index.qmd": ("Available courts", "Available aggregators", "Court", "Name", "Available methods"),
+    RAIZ / "docs" / "tribunais.md": (
+        "Tribunais Disponíveis", "Agregadores Disponíveis", "Tribunal", "Nome", "Funcionalidades Disponíveis",
+    ),
 }
 # Só as tabelas manuais com o mesmo contrato de métodos e disponibilidade.
 # As demais incluem filtros, notas ou listas parciais e exigem regra própria.

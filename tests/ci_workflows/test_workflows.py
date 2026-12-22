@@ -12,8 +12,8 @@ from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 
 from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
-from tests._docs_papeis_sphinx import EXIGE_QUARTO
 from tests._docs_readme_index import EXTRAS_INTERNOS
+from tests._docs_referencia import EXIGE_SITE
 from tests._extras_reais import EXIGE_EXTRAS, MODULO_DO_EXTRA
 
 RAIZ = Path(__file__).resolve().parents[2]
@@ -193,25 +193,28 @@ def test_perna_dos_pisos_roda_os_pisos_do_pyproject():
     assert runs[-3:] == ["uv sync --frozen --extra dev", INSTALACAO_DOS_PISOS, "uv run --no-sync pytest -n auto"]
     # Lá, o extra que falta reprova os testes de tests/test_extras_reais.py em vez de pulá-los.
     assert passos[-1].get("env") == {EXIGE_EXTRAS: "1"}
-    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "pytest-quarto", "pytest-windows"}
+    assert set(jobs["obrigatorios"]["needs"]) == {"pytest", "pytest-pisos", "site", "pytest-windows"}
     # A receita para rodar a perna localmente é o mesmo comando.
     texto_do_workflow = (RAIZ / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
     assert f"VIRTUAL_ENV=<pasta> {INSTALACAO_DOS_PISOS}" in texto_do_workflow
 
 
-def test_perna_do_quarto_roda_o_filtro_lua_sem_pular():
-    # Motivo no tests.yml. O Quarto da perna é o do docs.yml, que publica o site.
-    versoes = {
-        (nome, com["version"])
-        for nome, action, _, com in passos_com_action()
-        if action == "quarto-dev/quarto-actions" and "version" in com
-    }
-    assert {nome for nome, _ in versoes} == {"docs.yml", "tests.yml"}
-    assert len({versao for _, versao in versoes}) == 1, versoes
-    passos = workflow("tests.yml")["jobs"]["pytest-quarto"]["steps"]
+def gerar_site(nome, job):
+    """O comando que gera o site no job ``job`` do workflow ``nome``."""
+    (comando,) = [
+        passo["run"] for passo in workflow(nome)["jobs"][job]["steps"] if "sphinx-build" in passo.get("run", "")
+    ]
+    return comando
+
+
+def test_perna_do_site_reprova_aviso_e_confere_o_html_sem_pular():
+    # Motivo no tests.yml. O site do PR é gerado como o do docs.yml, que publica.
+    assert gerar_site("tests.yml", "site") == "uv run sphinx-build -W --keep-going -b html docs docs/_build/html"
+    assert gerar_site("docs.yml", "docs-publish") == gerar_site("tests.yml", "site")
+    passos = workflow("tests.yml")["jobs"]["site"]["steps"]
     (rodar,) = [passo for passo in passos if "pytest" in passo.get("run", "")]
-    assert rodar["run"].startswith("uv run pytest tests/test_docs_papeis_sphinx.py")
-    assert rodar["env"] == {EXIGE_QUARTO: "1"}
+    assert rodar["run"].startswith("uv run pytest tests/test_docs_referencia.py")
+    assert rodar["env"] == {EXIGE_SITE: "1"}
 
 
 def test_teste_preso_estoura_o_prazo_antes_do_limite_do_job():
@@ -526,11 +529,10 @@ def test_documentacao_publica_so_da_main_e_um_run_de_cada_vez():
     # Motivo no próprio docs.yml (run 48627258601, 10/12/2026).
     docs = workflow("docs.yml")
     assert docs["concurrency"] == {"group": "docs-${{ github.ref }}", "cancel-in-progress": False}
-    (publicar,) = [passo for passo in docs["jobs"]["docs-publish"]["steps"] if "publish" in passo.get("uses", "")]
+    (publicar,) = [passo for passo in docs["jobs"]["docs-publish"]["steps"] if "gh-pages" in passo.get("uses", "")]
     assert publicar["if"] == "github.ref == 'refs/heads/main'"
-    # A action de publicar renderiza de novo fora do uv run (run 48842070455).
-    (setup_uv,) = [passo for passo in docs["jobs"]["docs-publish"]["steps"] if "setup-uv" in passo.get("uses", "")]
-    assert setup_uv["with"]["activate-environment"] is True
+    # Publica o HTML já gerado pelo sphinx-build, sem gerar o site de novo.
+    assert publicar["with"]["publish_dir"] == "docs/_build/html"
 
 
 def test_perna_do_windows_mostra_a_libxml2():
@@ -551,7 +553,7 @@ def test_suite_inteira_com_historico_completo():
     pernas = []
     for nome, job in workflow("tests.yml")["jobs"].items():
         runs = [passo.get("run", "") for passo in job.get("steps", [])]
-        # A suíte inteira: pytest sem caminho de teste (a perna do Quarto roda um arquivo só).
+        # A suíte inteira: pytest sem caminho de teste (a perna do site roda um arquivo só).
         if any(re.search(r"\buv run\b.*\bpytest -n auto\b(?!.*\btests/)", run) for run in runs):
             (checkout,) = [passo for passo in job["steps"] if passo.get("uses", "").startswith("actions/checkout@")]
             assert checkout.get("with", {}).get("fetch-depth") == 0, nome

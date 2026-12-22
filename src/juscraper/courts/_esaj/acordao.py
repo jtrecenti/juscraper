@@ -434,7 +434,7 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 passageiro (a de falha definitiva, como ``nao_encontrado``, fica); a
                 tabela devolvida é a da pasta, com índice novo. A pasta com
                 outra tabela levanta ``PastaRecusadaError`` antes de qualquer
-                pedido. Ver ``docs/api-conventions.qmd`` > "Resumable collection".
+                pedido. Ver ``docs/api-conventions.md`` > "Coleta retomável".
 
         Raises:
             pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou

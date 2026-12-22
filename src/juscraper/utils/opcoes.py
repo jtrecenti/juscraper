@@ -18,8 +18,8 @@ from .texto import chave_de_comparacao
 _V = TypeVar("_V")
 
 #: Remissão à regra, para a ``Field(description=...)`` do filtro que passa por :class:`Opcoes` (a página de filtros
-#: fica na raiz de ``docs/``, ao lado de ``api-conventions.qmd``).
-PELO_NOME_DA_OPCAO = "[pelo nome da opção](api-conventions.qmd#filtros-pelo-nome-da-opcao)"
+#: fica na raiz de ``docs/``, ao lado de ``api-conventions.md``).
+PELO_NOME_DA_OPCAO = "[pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao)"
 
 #: Quantos nomes parecidos a mensagem do nome desconhecido sugere.
 SUGESTOES = 5

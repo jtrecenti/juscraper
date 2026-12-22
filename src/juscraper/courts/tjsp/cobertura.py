@@ -4,7 +4,7 @@ O TJSP passa as competências para o eproc em ciclos desde 31/03/2025
 (cronograma em https://www.tjsp.jus.br/eproc). O processo novo dessas
 competências nasce no eproc, o antigo é levado para lá aos poucos, e as decisões
 dadas no eproc não aparecem no ``cjpg`` nem no ``cjsg`` do eSAJ, que seguem no ar
-com o resto do tribunal. A medição está em ``docs/condutas-dos-sistemas.qmd``,
+com o resto do tribunal. A medição está em ``docs/condutas-dos-sistemas.md``,
 "Tribunal que troca de sistema". O ``fonte="ambos"`` (ou ``"eproc"``) do ``cjpg``
 e do ``cjsg`` do TJSP busca também no eproc (:mod:`juscraper.courts.tjsp.eproc`),
 e aí o aviso não sai.

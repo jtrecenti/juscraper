@@ -137,7 +137,7 @@ class TJPRScraper(CjsgDownloadScraper[InputCJSGTJPR]):
         Args:
             pesquisa: Termo de busca livre.
             paginas: Páginas 1-based; ``None`` busca todas.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJPR) de :class:`InputCJSGTJPR`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJPR) de :class:`InputCJSGTJPR`.
 
         O portal mistura à tabela até 10 precedentes da Corte IDH por página.
         Por padrão eles ficam de fora, e a página rende menos de 50 linhas: a

@@ -124,7 +124,7 @@ class STFScraper(HTTPScraper):
                 Elasticsearch. ``None`` busca tudo o que os filtros selecionam.
             paginas: Páginas 1-based; ``None`` baixa todas. A página repetida
                 sai uma vez só, e a além do total vai para o log, sem requisição.
-            **kwargs: [Filtros](../filtros.qmd#InputListarDecisoesSTF) de :class:`InputListarDecisoesSTF`.
+            **kwargs: [Filtros](../filtros.md#InputListarDecisoesSTF) de :class:`InputListarDecisoesSTF`.
 
         Com ``paginas=None``, a busca acima do teto de 10.000 é dividida em
         janelas de data disjuntas, e o resultado traz todas as linhas ou levanta
@@ -183,7 +183,7 @@ class STFScraper(HTTPScraper):
         Args:
             pesquisa: Termos na sintaxe do portal, como em :meth:`listar_decisoes`.
                 ``None`` conta tudo o que os filtros selecionam.
-            **kwargs: [Filtros](../filtros.qmd#InputContarDecisoesSTF) de :class:`InputContarDecisoesSTF`.
+            **kwargs: [Filtros](../filtros.md#InputContarDecisoesSTF) de :class:`InputContarDecisoesSTF`.
 
         Raises:
             TypeError: Filtro desconhecido.

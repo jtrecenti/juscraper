@@ -1,23 +1,23 @@
 ---
-title: TJAP — Cloudflare Turnstile
+title: "TJAP: Cloudflare Turnstile"
 type: blocked
 ---
 
-# TJAP Jurisprudence Search
+# Busca de jurisprudência do TJAP
 
-The TJAP jurisprudence search (Tucujuris) at
-<https://tucujuris.tjap.jus.br/pages/consultar-jurisprudencia/consultar-jurisprudencia.html>
-calls a JSON API, `POST https://tucujuris.tjap.jus.br/api/publico/consultar-jurisprudencia`.
-Since 2026-06 at the latest, the search requires a **Cloudflare Turnstile** token,
-an interactive captcha, and the backend **validates it**. The widget
-(sitekey `0x4AAAAAABxUlvVnxyw9z7Xj`, loaded by
-`componentes/captcha/captcha.js`) puts the token in the `captcha` field
-of the POST body. `GET /api/publico/requer-validacao-captcha` answers
-`{"status":"OK","dados":true}`: the portal itself says the search needs
-the captcha.
+A busca de jurisprudência do TJAP (Tucujuris), em
+<https://tucujuris.tjap.jus.br/pages/consultar-jurisprudencia/consultar-jurisprudencia.html>,
+chama uma API JSON, `POST https://tucujuris.tjap.jus.br/api/publico/consultar-jurisprudencia`.
+Desde 2026-06, no mais tardar, a busca exige um token do **Cloudflare Turnstile**,
+um captcha interativo, e o backend **confere o token**. O widget
+(sitekey `0x4AAAAAABxUlvVnxyw9z7Xj`, carregado por
+`componentes/captcha/captcha.js`) põe o token no campo `captcha`
+do corpo do POST. `GET /api/publico/requer-validacao-captcha` responde
+`{"status":"OK","dados":true}`: o próprio portal diz que a busca exige
+o captcha.
 
-A POST without a valid token returns HTTP 200 with an error envelope and
-no `dados` key:
+Um POST sem token válido devolve HTTP 200 com um envelope de erro e
+sem a chave `dados`:
 
 ```json
 {
@@ -28,29 +28,29 @@ no `dados` key:
 }
 ```
 
-This envelope is a refusal, not a search without results. At first the
-scraper read it as an empty search (issue #279); after the fix, `cjsg`
-raised `TJAPSecurityCheckError` with an explanation.
+Esse envelope é uma recusa, e não uma busca sem resultados. No começo, o
+raspador o lia como busca vazia (issue #279); depois da correção, o `cjsg`
+passou a levantar `TJAPSecurityCheckError` com uma explicação.
 
-The whole domain also sits behind the Cloudflare managed challenge: `curl`
-and some other clients get HTTP 403 with `cf-mitigated: challenge` and the
-"Just a moment..." page, even for the static files of the page. The
-`requests` client with juscraper's User-Agent reached the backend in
-every test below.
+O domínio inteiro também fica atrás do desafio gerenciado da Cloudflare: o `curl`
+e alguns outros clientes recebem HTTP 403 com `cf-mitigated: challenge` e a
+página "Just a moment...", até para os arquivos estáticos da página. O
+cliente `requests` com o User-Agent do juscraper chegou ao backend em
+todos os testes abaixo.
 
-## Why juscraper does not cover this site
+## Por que o juscraper não cobre este site
 
-The Turnstile widget on this portal does not issue the token without a
-person, even to a real browser driven by automation (see "Revalidation"
-below). juscraper does not solve interactive captchas (Turnstile,
-reCAPTCHA v2/v3, hCaptcha), does not use paid captcha-solving services
-and does not use techniques to hide automation.
+Neste portal, o widget do Turnstile não emite o token sem uma pessoa,
+nem para um navegador de verdade controlado por automação (ver "Revalidação",
+abaixo). O juscraper não resolve captchas interativos (Turnstile,
+reCAPTCHA v2/v3, hCaptcha), não usa serviços pagos de resolução de captcha
+e não usa técnicas para esconder a automação.
 
-The TJAP scraper was removed; `jus.scraper("tjap")` raises `ValueError`
-with this explanation and a link to this page. See
+O raspador do TJAP foi retirado; `jus.scraper("tjap")` levanta `ValueError`
+com esta explicação e um link para esta página. Ver a
 [issue #279](https://github.com/jtrecenti/juscraper/issues/279).
 
-## Reproduction
+## Reprodução
 
 ```python
 import requests
@@ -59,7 +59,7 @@ SITE = "https://tucujuris.tjap.jus.br"
 FRONT = SITE + "/pages/consultar-jurisprudencia/consultar-jurisprudencia.html"
 
 s = requests.Session()
-# juscraper's User-Agent. With curl's, Cloudflare answers 403 (managed challenge).
+# User-Agent do juscraper. Com o do curl, a Cloudflare responde 403 (desafio gerenciado).
 s.headers.update({"User-Agent": "juscraper/0.7.0 (https://github.com/jtrecenti/juscraper)"})
 headers = {
     "Content-Type": "application/json",
@@ -68,38 +68,38 @@ headers = {
     "tucujuris-front-url": FRONT,
 }
 r = s.get(SITE + "/api/publico/requer-validacao-captcha", headers=headers, timeout=60)
-assert r.json()["dados"] is True  # the search requires the captcha
+assert r.json()["dados"] is True  # a busca exige o captcha
 
 payload = {"orgao": "0", "ementa": "dano moral", "votacao": "0", "tipo_jurisprudencia": None, "captcha": ""}
 r = s.post(SITE + "/api/publico/consultar-jurisprudencia", json=payload, headers=headers, timeout=60)
 body = r.json()
-# "dano moral" has thousands of decisions; without the token there are none.
+# "dano moral" tem milhares de decisões; sem o token, não vem nenhuma.
 assert r.status_code == 200
 assert body["status"] == "ERRO"
 assert body["mensagem"] == "A verificação de segurança falhou"
 assert "dados" not in body
 ```
 
-## Revalidation (2026-12-10)
+## Revalidação (2026-12-10)
 
-Tested from a residential IP in Brazil.
+Testado a partir de um IP residencial no Brasil.
 
-| Attempt | Result |
+| Tentativa | Resultado |
 | --- | --- |
-| `curl` on the page or the API | HTTP 403, "Just a moment..." (`cf-mitigated: challenge`) |
-| `requests` with juscraper's User-Agent, POST without the token (the script above) | HTTP 200, "A verificação de segurança falhou", no `dados` |
-| `jus.scraper("tjap").cjsg("dano moral", paginas=1)`, before the removal | `TJAPSecurityCheckError` |
-| Chromium driven by Playwright, headless, 40 s | stuck on the Cloudflare interstitial page; no token |
-| Chromium driven by Playwright, with a window, 40 s | the interstitial page passes; the widget shows the "Confirme que é humano" checkbox and the token stays empty |
-| Click on "Pesquisar" in that browser without the token | "A verificação de segurança falhou" |
+| `curl` na página ou na API | HTTP 403, "Just a moment..." (`cf-mitigated: challenge`) |
+| `requests` com o User-Agent do juscraper, POST sem o token (o script acima) | HTTP 200, "A verificação de segurança falhou", sem `dados` |
+| `jus.scraper("tjap").cjsg("dano moral", paginas=1)`, antes da retirada | `TJAPSecurityCheckError` |
+| Chromium controlado pelo Playwright, headless (sem janela), 40 s | preso na página intermediária da Cloudflare; sem token |
+| Chromium controlado pelo Playwright, com janela, 40 s | a página intermediária passa; o widget mostra a caixa "Confirme que é humano" e o token fica vazio |
+| Clique em "Pesquisar" nesse navegador, sem o token | "A verificação de segurança falhou" |
 
-## Status
+## Situação
 
-- **Scraper available:** 2026-04 to about 2026-06 (issue #279, opened on
-  2026-06-07, reports the refusal)
-- **Last checked:** 2026-12-10
-- **Type:** Cloudflare Turnstile (interactive, asks a person to click),
-  with the Cloudflare managed challenge in front of the domain
-- **Backend validates token:** yes
-- **Decision:** not supported. `jus.scraper("tjap")` raises `ValueError`
-  with this explanation and a link to this page.
+- **Raspador disponível:** 2026-04 até cerca de 2026-06 (a issue #279, aberta em
+  2026-06-07, relata a recusa)
+- **Última verificação:** 2026-12-10
+- **Tipo:** Cloudflare Turnstile (interativo, pede o clique de uma pessoa),
+  com o desafio gerenciado da Cloudflare na frente do domínio
+- **Backend confere o token:** sim
+- **Decisão:** não suportado. `jus.scraper("tjap")` levanta `ValueError`
+  com esta explicação e um link para esta página.

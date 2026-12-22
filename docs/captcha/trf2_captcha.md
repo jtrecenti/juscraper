@@ -1,37 +1,37 @@
 ---
-title: TRF2 — Cloudflare Turnstile
+title: "TRF2: Cloudflare Turnstile"
 type: blocked
 ---
 
-# TRF2 eproc public case search
+# Consulta pública de processos do eproc do TRF2
 
-The public case search of the TRF2 eproc, for the second degree and for
-the first degree of the two judicial sections, uses **Cloudflare
-Turnstile**, an interactive captcha, and the backend **validates the
+A consulta pública de processos do eproc do TRF2, para o segundo grau e para
+o primeiro grau das duas seções judiciárias, usa o **Cloudflare
+Turnstile**, um captcha interativo, e o backend **confere o
 token**:
 
-| Degree | Form |
+| Grau | Formulário |
 | --- | --- |
-| 2nd (TRF2) | <https://eproc-consulta.trf2.jus.br/eproc/externo_controlador.php?acao=processo_consulta_publica> |
-| 1st (JFRJ) | <https://eproc-consulta.jfrj.jus.br/eproc/externo_controlador.php?acao=processo_consulta_publica> |
-| 1st (JFES) | <https://eproc-consulta.jfes.jus.br/eproc/externo_controlador.php?acao=processo_consulta_publica> |
+| 2º (TRF2) | <https://eproc-consulta.trf2.jus.br/eproc/externo_controlador.php?acao=processo_consulta_publica> |
+| 1º (JFRJ) | <https://eproc-consulta.jfrj.jus.br/eproc/externo_controlador.php?acao=processo_consulta_publica> |
+| 1º (JFES) | <https://eproc-consulta.jfes.jus.br/eproc/externo_controlador.php?acao=processo_consulta_publica> |
 
-`eproc.trf2.jus.br`, `eproc.jfrj.jus.br` and `eproc.jfes.jus.br` redirect
-to these hosts. The three forms embed the widget (sitekey
-`0x4AAAAAABgp8GRc7hqQ66pE`) in the page; there is no Cloudflare
-interstitial. The names of the form fields change in every session. A
-search without a valid token, or with a fake one, returns HTTP 200 with
-the form and the message "Código da imagem (captcha) incorreto.".
+`eproc.trf2.jus.br`, `eproc.jfrj.jus.br` e `eproc.jfes.jus.br` redirecionam
+para esses endereços. Os três formulários trazem o widget embutido (sitekey
+`0x4AAAAAABgp8GRc7hqQ66pE`) na página; não há página intermediária da
+Cloudflare. Os nomes dos campos do formulário mudam a cada sessão. Uma
+busca sem token válido, ou com um token falso, devolve HTTP 200 com
+o formulário e a mensagem "Código da imagem (captcha) incorreto.".
 
-## Why juscraper does not cover this site
+## Por que o juscraper não cobre este site
 
-The widget does not issue the token without a person, even to a browser
-driven by automation (see "Revalidation" below). juscraper does not solve
-interactive captchas (Turnstile, reCAPTCHA v2/v3, hCaptcha challenges)
-and does not use paid anti-captcha services. `jus.scraper("trf2")` raises
-`ValueError` with this explanation and a link to this page.
+O widget não emite o token sem uma pessoa, nem para um navegador
+controlado por automação (ver "Revalidação", abaixo). O juscraper não resolve
+captchas interativos (desafios Turnstile, reCAPTCHA v2/v3, hCaptcha)
+e não usa serviços pagos de anticaptcha. `jus.scraper("trf2")` levanta
+`ValueError` com esta explicação e um link para esta página.
 
-## Reproduction
+## Reprodução
 
 ```python
 import re
@@ -44,7 +44,7 @@ s.headers["User-Agent"] = "Mozilla/5.0"
 form = s.get(HOST + "externo_controlador.php?acao=processo_consulta_publica", timeout=60).text
 assert "challenges.cloudflare.com/turnstile" in form
 action = re.search(r'<form id="frmProcessoLista"[^>]*action="([^"]+)"', form).group(1).replace("&amp;", "&")
-# The name of the process-number field changes in every session.
+# O nome do campo do número do processo muda a cada sessão.
 campo = re.search(r'name="(txtNum[0-9a-f]+)"', form).group(1)
 data = {campo: "50000011220244020000", "sbmNovo": "Consultar", "hdnInfraTipoPagina": "1",
         "hdnInfraSelecoes": "Infra", "hdnInfraCaptcha": "1", "cf-turnstile-response": "fake"}
@@ -52,23 +52,23 @@ r = s.post(HOST + action, data=data, timeout=60)
 assert "(captcha) incorreto" in r.text
 ```
 
-## Revalidation (2026-12-10)
+## Revalidação (2026-12-10)
 
-Tested from a residential IP in Brazil, on the three hosts.
+Testado a partir de um IP residencial no Brasil, nos três endereços.
 
-| Attempt | Result |
+| Tentativa | Resultado |
 | --- | --- |
-| POST with a process number, without the token | HTTP 200, "Código da imagem (captcha) incorreto." |
-| POST with a fake `cf-turnstile-response` and `hdnInfraCaptcha=1` | HTTP 200, the same message |
-| Chromium driven by Playwright, headless and with a window, 40 s, no click | no token; the "Confirme que é humano" checkbox is shown |
-| "Consulta de Documento por Chave" (`processo_consulta_publica_chave`) | the same Turnstile widget, and it requires the document key |
+| POST com um número de processo, sem o token | HTTP 200, "Código da imagem (captcha) incorreto." |
+| POST com um `cf-turnstile-response` falso e `hdnInfraCaptcha=1` | HTTP 200, a mesma mensagem |
+| Chromium controlado pelo Playwright, headless (sem janela) e com janela, 40 s, sem clique | sem token; aparece a caixa "Confirme que é humano" |
+| "Consulta de Documento por Chave" (`processo_consulta_publica_chave`) | o mesmo widget do Turnstile, e exige a chave do documento |
 
-No other public route without the captcha was found.
+Não foi encontrado nenhum outro caminho público sem o captcha.
 
-## Status
+## Situação
 
-- **First recorded:** 2026-05-18 ([#266](https://github.com/jtrecenti/juscraper/issues/266))
-- **Last checked:** 2026-12-10
-- **Type:** Cloudflare Turnstile (interactive, asks a person to click)
-- **Backend validates token:** yes
-- **Decision:** not supported ([#373](https://github.com/jtrecenti/juscraper/issues/373)).
+- **Primeiro registro:** 2026-05-18 ([#266](https://github.com/jtrecenti/juscraper/issues/266))
+- **Última verificação:** 2026-12-10
+- **Tipo:** Cloudflare Turnstile (interativo, pede o clique de uma pessoa)
+- **Backend confere o token:** sim
+- **Decisão:** não suportado ([#373](https://github.com/jtrecenti/juscraper/issues/373)).

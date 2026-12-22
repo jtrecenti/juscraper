@@ -71,7 +71,7 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
             pesquisa: Termo livre buscado no documento.
             paginas: Páginas 1-based; ``None`` baixa todas. A API entrega só os
                 10.000 primeiros resultados.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJMT) de :class:`InputCJSGTJMT`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJMT) de :class:`InputCJSGTJMT`.
 
         Com só um lado do intervalo de publicação, o outro vira 01/01/1990 ou
         hoje. Com ``paginas=None`` e ``auto_chunk``, a busca acima de 10.000 resultados é

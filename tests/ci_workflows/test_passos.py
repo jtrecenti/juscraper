@@ -321,16 +321,16 @@ def test_relatorio_traz_as_suites_e_quem_ficou_fora(tmp_path, tribunal, suite, f
         ({}, 0),
         ({"RESULTADO_PISO": "failure"}, 1),
         ({"RESULTADO": "failure"}, 1),
-        ({"RESULTADO_QUARTO": "failure"}, 1),
-        ({"RESULTADO_QUARTO": "skipped"}, 1),
+        ({"RESULTADO_SITE": "failure"}, 1),
+        ({"RESULTADO_SITE": "skipped"}, 1),
         ({"RESULTADO_WINDOWS": "failure"}, 1),
         ({"RESULTADO_WINDOWS": "cancelled"}, 1),
     ],
-    ids=["tudo-verde", "piso-falhou", "matriz-falhou", "quarto-falhou", "quarto-pulado", "windows-falhou",
+    ids=["tudo-verde", "piso-falhou", "matriz-falhou", "site-falhou", "site-pulado", "windows-falhou",
          "windows-cancelado"],
 )
 def test_testes_obrigatorios_exigem_todas_as_pernas(tmp_path, diferentes, esperado):
-    resultados = dict.fromkeys(("RESULTADO", "RESULTADO_PISO", "RESULTADO_QUARTO", "RESULTADO_WINDOWS"), "success")
+    resultados = dict.fromkeys(("RESULTADO", "RESULTADO_PISO", "RESULTADO_SITE", "RESULTADO_WINDOWS"), "success")
     codigo, _, log = rodar(
         bloco_run("tests.yml", "Conferir o resultado de todas as pernas"), tmp_path, **{**resultados, **diferentes},
     )

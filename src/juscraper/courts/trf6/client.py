@@ -267,7 +267,7 @@ class TRF6Scraper(BaseScraper):
 
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
-            **kwargs: [Filtros](../filtros.qmd#InputCpopgTRF6) de :class:`InputCpopgTRF6`.
+            **kwargs: [Filtros](../filtros.md#InputCpopgTRF6) de :class:`InputCpopgTRF6`.
 
         Raises:
             ValidationError: ``id_cnj`` não é texto nem lista de textos.

@@ -83,7 +83,7 @@ class TJRJScraper(CjsgDownloadScraper[InputCJSGTJRJ]):
         Args:
             pesquisa: Termo de busca livre; obrigatório.
             paginas: Páginas 1-based; ``None`` baixa todas.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJRJ) de :class:`InputCJSGTJRJ`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJRJ) de :class:`InputCJSGTJRJ`.
 
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_julgamento_*`` e

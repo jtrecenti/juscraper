@@ -35,7 +35,6 @@ import pandas as pd
 import pytest
 import requests
 import responses
-import yaml
 from requests import PreparedRequest
 from responses import matchers
 from urllib3.exceptions import ProtocolError
@@ -65,46 +64,27 @@ requer_tls_navegador = pytest.mark.skipif(
 )
 
 
-def _opcoes_suportadas(opcoes: dict[str, Any]) -> dict[str, Any]:
-    """Recusa opção do quartodoc que mudaria os membros publicados e que os testes não reproduzem.
-
-    Os testes leem a referência pelo griffe e reproduzem só ``include_inherited``;
-    com ``members``, ``exclude`` ou ``include_private``, por exemplo, passariam a
-    conferir um conjunto de métodos diferente do que as páginas mostram.
-    """
-    outras = set(opcoes) - {"include_inherited"}
-    assert not outras, f"docs/_quarto.yml usa {sorted(outras)}, que tests/_helpers.py não reproduz"
-    return opcoes
-
-
 @functools.cache
-def config_quarto() -> dict[str, Any]:
-    """``docs/_quarto.yml`` lido uma vez: a referência (``quartodoc``) e a barra lateral (``website``)."""
-    config: dict[str, Any] = yaml.safe_load((_SAMPLES_ROOT.parent / "docs" / "_quarto.yml").read_text(encoding="utf-8"))
-    return config
+def gerador_docs() -> Any:
+    """``docs/_gerar.py``, que gera a referência do site a cada build do Sphinx."""
+    from tests._tooling import carregar_script  # noqa: PLC0415 - evita import circular com tests._tooling
+
+    return carregar_script("_gerar", _SAMPLES_ROOT.parent / "docs" / "_gerar.py")
 
 
 def entradas_publicadas() -> list[tuple[str, bool]]:
-    """``(caminho, herdados)`` de cada entrada de ``quartodoc.sections`` em ``docs/_quarto.yml``.
+    """``(caminho, herdados)`` de cada objeto que a referência do site publica.
 
-    O caminho é o completo (``juscraper.courts.tjsp.client.TJSPScraper``).
-    ``include_inherited`` vale como no quartodoc: o da entrada, senão o das
-    ``options`` da seção, senão o das ``options`` globais.
+    É a função :func:`juscraper.scraper` e a classe de cada raspador registrado,
+    com os métodos herdados (``:inherited-members:`` na página que
+    ``docs/_gerar.py`` gera). O caminho é o completo
+    (``juscraper.courts.tjsp.client.TJSPScraper``).
     """
-    config = config_quarto()["quartodoc"]
-    padrao = _opcoes_suportadas(config.get("options", {})).get("include_inherited", False)
-    entradas = []
-    for secao in config["sections"]:
-        da_secao = _opcoes_suportadas(secao.get("options", {})).get("include_inherited", padrao)
-        for alvo in secao["contents"]:
-            entrada = alvo if isinstance(alvo, dict) else {"name": alvo}
-            _opcoes_suportadas({chave: valor for chave, valor in entrada.items() if chave != "name"})
-            entradas.append((f"juscraper.{entrada['name']}", bool(entrada.get("include_inherited", da_secao))))
-    return entradas
+    return [("juscraper.scraper", False), *((r.caminho, True) for r in gerador_docs().raspadores())]
 
 
 def classes_publicadas() -> dict[type, bool]:
-    """Classes que ``docs/_quarto.yml`` manda o quartodoc documentar -> se a página traz os herdados."""
+    """Classes que a referência do site documenta -> se a página traz os herdados."""
     classes = {}
     for caminho, herdados in entradas_publicadas():
         modulo, _, nome = caminho.rpartition(".")

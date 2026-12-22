@@ -1,13 +1,14 @@
 """Reprova docstrings que o parser Google do griffe lê diferente do pretendido.
 
-O quartodoc usa esse parser, e o ``quartodoc build`` passa mesmo quando ele lê
-errado; o defeito só aparece na referência publicada. O teste reprova aviso de
+A referência do site lê as docstrings no mesmo estilo Google (pelo napoleon, do
+Sphinx), e o build passa mesmo quando a leitura sai errada; o defeito só aparece
+na referência publicada. O teste reprova aviso de
 falha do par ``nome: descrição`` (lista de exceções ou de nomes partida em duas
 linhas), entrada de ``Raises:`` com várias exceções, ``Returns:`` que o griffe
 lê com itens a mais, sem tipo, com o tipo repetido ou com tipo diferente da
 assinatura, entrada de ``Args:`` com tipo escrito em parâmetro anotado (o
-tipo da docstring se sobrepõe à anotação), a seção ``Warns:``, que derruba
-o build, seção no estilo numpy (título sublinhado por ``---``), que o parser
+tipo da docstring se sobrepõe à anotação), a seção ``Warns:`` (o projeto
+escreve ``Avisos:``), seção no estilo numpy (título sublinhado por ``---``), que o parser
 Google publica como texto, sem a tabela de parâmetros, título ``Nome:`` que o
 griffe deixa de abrir como seção e lista colada a uma linha de texto, que o
 Pandoc junta ao parágrafo. Cada mensagem diz a forma certa.
@@ -106,7 +107,7 @@ def _motivo_da_secao(objeto: griffe.Object, secao: griffe.DocstringSection) -> s
         texto = secao.value if isinstance(secao, griffe.DocstringSectionText) else secao.value.contents
         return _motivo_da_lista_colada(texto)
     if isinstance(secao, griffe.DocstringSectionWarns):
-        return "seção 'Warns:', que derruba o quartodoc build; usar 'Avisos:'"
+        return "seção 'Warns:', fora da convenção das docstrings; usar 'Avisos:'"
     if isinstance(secao, griffe.DocstringSectionRaises):
         grupos = [str(excecao.annotation) for excecao in secao.value if "," in str(excecao.annotation)]
         if grupos:
@@ -467,7 +468,7 @@ def test_forma_correta_e_tupla_passam():
 
 
 def test_griffe_parte_retorno_e_perde_excecoes():
-    """Amarra a premissa do teste ao parser real que o quartodoc usa."""
+    """Amarra a premissa do teste ao parser Google real do griffe."""
     secoes = griffe.Docstring("Resumo.\n\nReturns:\n    int: Uma\n    descrição.\n", parser="google").parsed
     retornos = next(s for s in secoes if isinstance(s, griffe.DocstringSectionReturns))
     assert len(retornos.value) == 2

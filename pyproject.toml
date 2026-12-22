@@ -91,8 +91,8 @@ dev = [
     "pytest-timeout>=2.3.0",
     "lizard==1.23.0",
     "complexipy==6.0.1",
-    # Parser de docstring do quartodoc; aqui para os testes de docstring que
-    # conferem o parser real rodarem no CI, que instala só este extra.
+    # Parser Google de docstring; os testes de docstring (tests/_api_publicada.py)
+    # leem as seções por ele e rodam no CI, que instala só este extra.
     "griffe>=2.3.2",
     "hypothesis>=6.100",
     # Apenas para testes-oráculo (test_ementa_paragrafos) e scripts de captura.
@@ -114,10 +114,21 @@ tls = [
     "curl_cffi>=0.7.3",
 ]
 docs = [
-    "quartodoc>=0.11.1",
-    "jupyter>=1.0.0",
+    # Site da documentação (docs/conf.py): Sphinx com o tema furo, páginas em MyST,
+    # notebooks publicados com as saídas gravadas e diagramas Mermaid desenhados no navegador.
+    "sphinx>=8.1",
+    "furo>=2024.8.6",
+    "myst-parser>=4.0",
+    "myst-nb>=1.1",
+    "autodoc-pydantic>=2.2",
+    "sphinx-copybutton>=0.5.2",
+    "sphinx-design>=0.6",
+    "sphinxcontrib-mermaid>=1.0",
+    "sphinx-autobuild>=2024.10.3",
     "ipykernel>=6.29.5",
-    "ipywidgets>=8.1.7",
+    "sphinx-llm>=1.2",
+    "sphinx-sitemap>=2.9",
+    "sphinxext-opengraph>=0.13",
 ]
 captcha = [
     # Leitura de captcha de imagem (`core/captcha.py`) no TJMG e no TRF6. Não instala no Python 3.15: o txtcaptcha

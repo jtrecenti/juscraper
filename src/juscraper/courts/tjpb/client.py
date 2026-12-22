@@ -83,7 +83,7 @@ class TJPBScraper(CjsgDownloadScraper[InputCJSGTJPB]):
             pesquisa: Termo livre, buscado na ementa.
             paginas: Páginas 1-based, de 10 resultados; ``None`` baixa todas. O
                 portal entrega só os 10.000 primeiros resultados.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJPB) de :class:`InputCJSGTJPB`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJPB) de :class:`InputCJSGTJPB`.
 
         O backend aplica ``data_julgamento_*`` a uma data interna de
         disponibilização, não à do julgamento, e devolve decisões fora da

@@ -31,7 +31,7 @@ Tipos disponíveis:
   de :data:`SemItemVazio`. O download leva os nomes ao valor do portal por
   :class:`~juscraper.utils.opcoes.Opcoes`.
 - :data:`BuscarEm` — onde procurar ``pesquisa``: ``"ementa"`` ou
-  ``"inteiro_teor"`` (ver ``docs/api-conventions.qmd``). Tribunal com valor
+  ``"inteiro_teor"`` (ver ``docs/api-conventions.md``). Tribunal com valor
   próprio declara o seu ``Literal`` (STM: ``"numero"``).
 - :data:`PaginasNormalizadas` — ``paginas`` depois da normalização, opaca
   (:class:`~juscraper.utils.pagination.Paginas`); tipo de

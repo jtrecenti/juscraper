@@ -1,40 +1,40 @@
 ---
-title: TJGO — Cloudflare Turnstile
+title: "TJGO: Cloudflare Turnstile"
 type: blocked
 ---
 
-# TJGO Jurisprudence Search
+# Busca de jurisprudência do TJGO
 
-The TJGO jurisprudence search (Projudi) at
-<https://projudi.tjgo.jus.br/ConsultaJurisprudencia> uses **Cloudflare
-Turnstile**, an interactive captcha. Since 2026-11-12 (Projudi 3.194.1)
-the backend **validates the token**. The widget (sitekey
-`0x4AAAAAABeYdOewv6AT0dzB`, rendered with `render=explicit`) writes the
-token into the hidden field `g-recaptcha-response` of the search form.
+A busca de jurisprudência do TJGO (Projudi), em
+<https://projudi.tjgo.jus.br/ConsultaJurisprudencia>, usa o **Cloudflare
+Turnstile**, um captcha interativo. Desde 2026-11-12 (Projudi 3.194.1),
+o backend **confere o token**. O widget (sitekey
+`0x4AAAAAABeYdOewv6AT0dzB`, desenhado com `render=explicit`) grava o
+token no campo escondido `g-recaptcha-response` do formulário de busca.
 
-The first POST with a valid token authorizes the HTTP session
-(`JSESSIONID` and `WIDPROP` cookies); later searches in that session work
-without the token. A search in a session that never received a token
-returns HTTP 200 with the search form and no results. That page is
-identical to a search that genuinely matches nothing, so the refusal
-cannot be told apart from an empty result.
+O primeiro POST com token válido autoriza a sessão HTTP
+(cookies `JSESSIONID` e `WIDPROP`); as buscas seguintes nessa sessão funcionam
+sem o token. Uma busca numa sessão que nunca recebeu token
+devolve HTTP 200 com o formulário de busca e nenhum resultado. Essa página é
+idêntica à de uma busca que de fato não encontra nada, então não dá para
+distinguir a recusa de um resultado vazio.
 
-## Why juscraper does not cover this site
+## Por que o juscraper não cobre este site
 
-The Turnstile widget on this portal does not issue the token without a
-person, even to a real browser driven by automation, and Cloudflare
-refuses the click of a person in such a browser (see "Revalidation"
-below). juscraper does not solve interactive captchas (Turnstile,
-reCAPTCHA v2/v3, hCaptcha) and does not use paid anti-captcha services.
+Neste portal, o widget do Turnstile não emite o token sem uma pessoa,
+nem para um navegador de verdade controlado por automação, e a Cloudflare
+recusa o clique de uma pessoa nesse navegador (ver "Revalidação",
+abaixo). O juscraper não resolve captchas interativos (Turnstile,
+reCAPTCHA v2/v3, hCaptcha) e não usa serviços pagos de anticaptcha.
 
-A scraper that takes the cookie of a session a person authorized in their
-own browser was drafted (PR #1032) and dropped: the library would still
-depend on a person solving the captcha before each collection, and the
-session expires after an unknown time. The TJGO scraper was removed;
-`jus.scraper("tjgo")` raises `ValueError` with this explanation and a link
-to this page. See [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
+Um raspador que usa o cookie de uma sessão que uma pessoa autorizou no
+próprio navegador foi esboçado (PR #1032) e abandonado: a biblioteca
+continuaria dependendo de uma pessoa resolver o captcha antes de cada coleta, e a
+sessão expira depois de um tempo desconhecido. O raspador do TJGO foi retirado;
+`jus.scraper("tjgo")` levanta `ValueError` com esta explicação e um link
+para esta página. Ver a [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
-## Reproduction
+## Reprodução
 
 ```python
 import re
@@ -59,31 +59,31 @@ data = {
 }
 r = s.post(URL, data=data, timeout=90)
 r.encoding = "iso-8859-1"
-# "dano moral" has thousands of decisions; without the token there are none.
+# "dano moral" tem milhares de decisões; sem o token, não vem nenhuma.
 assert not re.search(r'<div class="search-result[" ]', r.text)
 ```
 
-## Revalidation (2026-12-10)
+## Revalidação (2026-12-10)
 
-Tested from a residential IP in Brazil.
+Testado a partir de um IP residencial no Brasil.
 
-| Attempt | Result |
+| Tentativa | Resultado |
 | --- | --- |
-| POST without the token | HTTP 200, search form without results |
-| POST with a token solved by a person in a normal browser (2026-11-15) | results; the session stays authorized for later searches without the token |
-| The same token in another session (2026-11-15) | no results: the token is single-use |
-| Chromium driven by Playwright, headless (new and shell), 40 s | no token; the "Confirme que é humano" checkbox is shown |
-| Chromium driven by Playwright, with a window, 40 s | no token; the same checkbox is shown |
-| Google Chrome driven by Playwright, headless and with a window, 40 s | no token; the same checkbox is shown |
-| A person clicks the checkbox in Chromium or Chrome driven by Playwright | Cloudflare refuses ("Essa verificação pode falhar...") |
-| GET of the form with an unknown `JSESSIONID` | the portal opens a new session (`Set-Cookie: JSESSIONID=...`) |
+| POST sem o token | HTTP 200, formulário de busca sem resultados |
+| POST com um token resolvido por uma pessoa num navegador comum (2026-11-15) | resultados; a sessão continua autorizada para as buscas seguintes, sem o token |
+| O mesmo token em outra sessão (2026-11-15) | sem resultados: o token é de uso único |
+| Chromium controlado pelo Playwright, headless (new e shell), 40 s | sem token; aparece a caixa "Confirme que é humano" |
+| Chromium controlado pelo Playwright, com janela, 40 s | sem token; aparece a mesma caixa |
+| Google Chrome controlado pelo Playwright, headless e com janela, 40 s | sem token; aparece a mesma caixa |
+| Uma pessoa clica na caixa no Chromium ou no Chrome controlado pelo Playwright | a Cloudflare recusa ("Essa verificação pode falhar...") |
+| GET do formulário com um `JSESSIONID` desconhecido | o portal abre uma sessão nova (`Set-Cookie: JSESSIONID=...`) |
 
-## Status
+## Situação
 
-- **Scraper available:** 2026-04 to 2026-12 (the token was not validated
-  until 2026-11-12)
-- **Last checked:** 2026-12-10
-- **Type:** Cloudflare Turnstile (interactive, asks a person to click)
-- **Backend validates token:** yes, since 2026-11-12
-- **Decision:** not supported. `jus.scraper("tjgo")` raises `ValueError`
-  with this explanation and a link to this page.
+- **Raspador disponível:** 2026-04 a 2026-12 (o token não era conferido
+  até 2026-11-12)
+- **Última verificação:** 2026-12-10
+- **Tipo:** Cloudflare Turnstile (interativo, pede o clique de uma pessoa)
+- **Backend confere o token:** sim, desde 2026-11-12
+- **Decisão:** não suportado. `jus.scraper("tjgo")` levanta `ValueError`
+  com esta explicação e um link para esta página.

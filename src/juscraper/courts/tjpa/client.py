@@ -54,7 +54,7 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
                 (``"furto E roubo"``).
             paginas: Páginas 1-based, de 25 decisões; ``None`` baixa todas. O
                 portal entrega só os 10.000 primeiros resultados.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJPA) de :class:`InputCJSGTJPA`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJPA) de :class:`InputCJSGTJPA`.
 
         O índice grava a data que falta como 01/01/1970: quase todas as decisões
         monocráticas julgadas desde 2022 estão assim no julgamento, e a maior

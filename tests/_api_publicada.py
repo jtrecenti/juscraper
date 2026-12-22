@@ -1,10 +1,12 @@
-"""O que a referência do quartodoc publica, lido pelo griffe como o quartodoc lê.
+"""O que a referência do site publica, lido pelo griffe com o parser Google.
 
-Os testes de docstring que valem só para a API publicada partem daqui: cada
-entrada de ``quartodoc.sections`` em ``docs/_quarto.yml`` e, nas classes, os
-métodos públicos que a página mostra, inclusive os herdados quando a seção
-declara ``include_inherited``, como ``set_verbose`` e ``set_download_path`` da
-base comum em ``juscraper.core``.
+Os testes de docstring que valem só para a API publicada partem daqui: o
+``juscraper.scraper`` e a classe de cada raspador que o ``docs/_gerar.py`` põe
+na referência, com os métodos públicos que a página mostra, inclusive os
+herdados (``:inherited-members:``), como ``set_verbose`` e ``set_download_path``
+da base comum em ``juscraper.core``. O site lê as docstrings pelo napoleon, do
+Sphinx; o parser Google do griffe lê as mesmas seções (``Args:``, ``Returns:``,
+``Raises:``) e dá a estrutura que os testes conferem.
 """
 
 import ast
@@ -20,7 +22,7 @@ from tests._helpers import entradas_publicadas
 
 @cache
 def pacote() -> griffe.Module:
-    """O pacote carregado pelo griffe com o parser Google, como em ``docs/_quarto.yml``."""
+    """O pacote carregado pelo griffe com o parser Google, o estilo das docstrings do projeto."""
     modulo = griffe.load("juscraper", search_paths=[str(RAIZ_PACOTE.parent)], docstring_parser="google")
     assert isinstance(modulo, griffe.Module)
     return modulo

@@ -155,7 +155,7 @@ class EsajCpopgScraper(EsajSearchScraper):
                 argumentos e a mesma pasta, a chamada consulta só os processos
                 que faltam ou que falharam por motivo passageiro
                 (``nao_encontrado`` e ``entrada_invalida`` ficam). Ver
-                "Resumable collection" em ``docs/api-conventions.qmd``.
+                "Coleta retomável" em ``docs/api-conventions.md``.
 
         Raises:
             pydantic.ValidationError: Quando ``download_pecas`` não combina com

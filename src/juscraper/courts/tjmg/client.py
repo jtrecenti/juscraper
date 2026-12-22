@@ -121,10 +121,10 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
             paginas: Páginas 1-based; ``None`` baixa todas. Na busca
                 categorizada (acórdãos de repetitivos), uma lista por categoria,
                 vale para cada lista.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJMG) de :class:`InputCJSGTJMG`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJMG) de :class:`InputCJSGTJMG`.
 
         ``orgao_julgador``, ``relator``, ``classe`` e ``assunto`` seguem a regra
-        dos [filtros pelo nome da opção](../api-conventions.qmd#filtros-pelo-nome-da-opcao),
+        dos [filtros pelo nome da opção](../api-conventions.md#filtros-pelo-nome-da-opcao),
         conferida antes do captcha; o último nível de assunto que se repete na
         árvore também levanta ``ValueError``.
 
@@ -243,7 +243,7 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
                 número TJMG (17 dígitos, como ``"1.0000.26.408376-7/001"``, a
                 coluna ``processo_interno`` do :meth:`cjsg`), que traz só
                 aquele. Máscara opcional.
-            **kwargs: [Filtros](../filtros.qmd#InputCPOSGTJMG) de :class:`InputCPOSGTJMG`.
+            **kwargs: [Filtros](../filtros.md#InputCPOSGTJMG) de :class:`InputCPOSGTJMG`.
                 Na ``retomada``, ``nao_encontrado`` não é pedido de novo.
 
         Raises:

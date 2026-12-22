@@ -175,7 +175,7 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
                 do visualizador do PJe).
             diretorio: Pasta das peças, em ``<diretorio>/<cnj>/<id>.html``;
                 ``None`` usa ``download_path``.
-            **kwargs: [Filtros](../filtros.qmd#InputCpopgTRF) de :class:`InputCpopgTRF`.
+            **kwargs: [Filtros](../filtros.md#InputCpopgTRF) de :class:`InputCpopgTRF`.
 
         Returns:
             Uma linha por CNJ, com ``motivo_falha`` e, com ``download_pecas``,
@@ -238,10 +238,10 @@ class TJPEScraper(CjsgDownloadScraper[InputCJSGTJPE]):
             paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. A
                 página além da 100 (o teto de 10.000 decisões) levanta
                 ``ValueError`` antes da requisição.
-            **kwargs: [Filtros](../filtros.qmd#InputCJSGTJPE) de :class:`InputCJSGTJPE`.
+            **kwargs: [Filtros](../filtros.md#InputCJSGTJPE) de :class:`InputCJSGTJPE`.
 
         ``relator``, ``classe`` e ``assunto`` seguem a regra dos [filtros pelo
-        nome da opção](../api-conventions.qmd#filtros-pelo-nome-da-opcao), na
+        nome da opção](../api-conventions.md#filtros-pelo-nome-da-opcao), na
         lista do formulário, conferida antes da busca: fora dela, a API
         responderia zero decisões sem erro. Cada lista é lida na primeira busca
         que a usa e guardada na instância do raspador, sem validade: para a

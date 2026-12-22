@@ -33,9 +33,15 @@ def usados_no_pacote() -> set[str]:
 
 
 def citados_na_documentacao() -> set[str]:
-    """Nomes citados como trecho de código nos ``.qmd`` e ``.md`` de ``docs/`` e no ``CONTRIBUTING.md``."""
+    """Nomes citados como trecho de código nos ``.md`` de ``docs/`` e no ``CONTRIBUTING.md``.
+
+    Ficam de fora as páginas que o ``docs/_gerar.py`` e o Sphinx geram a partir do próprio
+    código (referência, páginas de tribunal, build): com elas, todo nome contaria como documentado.
+    """
     docs = RAIZ_REPO / "docs"
-    arquivos = [*sorted(docs.rglob("*.qmd")), *sorted(docs.rglob("*.md")), RAIZ_REPO / "CONTRIBUTING.md"]
+    geradas = {"_build", "_gerado", "reference", "tribunais", "jupyter_execute"}
+    paginas = [md for md in docs.rglob("*.md") if not geradas & set(md.relative_to(docs).parts[:-1])]
+    arquivos = [*sorted(paginas), RAIZ_REPO / "CONTRIBUTING.md"]
     return {nome for arquivo in arquivos for nome in _TRECHO_NOME.findall(arquivo.read_text(encoding="utf-8"))}
 
 
@@ -50,5 +56,5 @@ def test_nome_publico_de_utils_e_core_tem_uso_ou_documentacao():
     assert not mortos, (
         "Nome público sem uso em src/juscraper nem citação em docs/ ou no CONTRIBUTING.md. "
         "Remova ou deprecie pela Política de deprecação do CONTRIBUTING.md, com a entrada no "
-        f"guia de migração de docs/api-conventions.qmd: {mortos}"
+        f"guia de migração de docs/api-conventions.md: {mortos}"
     )

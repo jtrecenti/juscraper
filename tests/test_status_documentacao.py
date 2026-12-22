@@ -189,7 +189,7 @@ def test_cli_detecta_drift_sem_escrever_e_regenera_preservando_prosa(tmp_path):
     (tmp_path / "docs").mkdir()
     (tmp_path / "status.toml").write_text(REGISTRO_ANTIGO, encoding="utf-8")
     antigo = "Introdução autoral\n<!-- status:inicio -->\nobsoleto\n<!-- status:fim -->\nAutenticação\n"
-    caminhos = [tmp_path / "README.md", tmp_path / "docs/index.qmd"]
+    caminhos = [tmp_path / "README.md", tmp_path / "docs/tribunais.md"]
     for caminho in caminhos:
         caminho.write_text(antigo, encoding="utf-8")
     sem_data = executar_cli(tmp_path, "--check")
@@ -219,7 +219,7 @@ def test_tabelas_versionadas_estao_sincronizadas():
 def raiz_antiga(tmp_path):
     (tmp_path / "docs").mkdir()
     (tmp_path / "status.toml").write_text(REGISTRO_ANTIGO, encoding="utf-8")
-    for caminho in ("README.md", "docs/index.qmd"):
+    for caminho in ("README.md", "docs/tribunais.md"):
         (tmp_path / caminho).write_text("<!-- status:inicio -->\n<!-- status:fim -->\n", encoding="utf-8")
     assert executar_cli(tmp_path, "--data", "2020-01-01").returncode == 0
     return tmp_path
