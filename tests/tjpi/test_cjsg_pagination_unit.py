@@ -7,6 +7,8 @@ ela. Os casos sintéticos partem do sample real e mudam só o trecho em teste.
 """
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from juscraper.courts.tjpi.download import _contagem, _jurisprudencias
@@ -110,7 +112,9 @@ def test_contagem_markup_alterado_continua_lendo_a_contagem(variante):
     ("html", "mensagem"),
     [
         pytest.param(
-            lambda: _so_no_de_cima(_primeira_pagina(), _link_ultima("7")), r"aponta \[7\]", id="paginadores-discordam"
+            lambda: _so_no_de_cima(_primeira_pagina(), _link_ultima("7")),
+            r"^TJPI: o link de última página aponta \[7\]",
+            id="paginadores-discordam",
         ),
         pytest.param(
             # O primeiro » de cada paginador traz 5515; o segundo, com 7, tem que pesar.
@@ -139,7 +143,10 @@ def test_contagem_markup_alterado_continua_lendo_a_contagem(variante):
         ),
         pytest.param(
             lambda: _primeira_pagina_com('<a class="page-link" href="/jurisprudences/search?q=dano+moral">&raquo;</a>'),
-            "número de página válido",
+            # O tribunal, o link lido e o valor vazio de ``page`` na mensagem.
+            re.escape(
+                "TJPI: link » '/jurisprudences/search?q=dano+moral' sem número de página válido (inteiro >= 1): ''"
+            ),
             id="link-ultima-sem-page",
         ),
         pytest.param(lambda: _primeira_pagina_com(_link_ultima("0")), "número de página válido", id="page-zero"),
