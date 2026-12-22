@@ -197,18 +197,21 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     return path.read_bytes()
 
 
-def trocar(texto: _Texto, antes: _Texto, depois: _Texto, *, vezes: int | None = 1) -> _Texto:
-    """``texto`` com cada ``antes`` trocado por ``depois``, conferindo quantas vezes ``antes`` aparece.
+def trocar(texto: _Texto, antes: _Texto, depois: _Texto, *, vezes: int = 1) -> _Texto:
+    """``texto`` com ``antes`` trocado por ``depois``, conferindo que ``antes`` aparece exatamente ``vezes`` vezes.
 
     A troca num sample real exercita uma variação que o sample não traz. Se o
     trecho sumir do sample (numa regravação), um ``replace`` puro devolveria o
-    sample intacto, e o teste passaria sem exercitar a variação. ``vezes`` é o
-    número exato de ocorrências; ``None`` aceita qualquer número a partir de uma.
+    sample intacto, e o teste passaria sem exercitar a variação.
     """
     achadas = texto.count(antes)
-    assert achadas >= 1 if vezes is None else achadas == vezes, (
-        f"{antes!r} aparece {achadas} vez(es) no texto; esperado: {'1 ou mais' if vezes is None else vezes}"
-    )
+    assert achadas == vezes, f"{antes!r} aparece {achadas} vez(es) no texto; esperado: {vezes}"
+    return texto.replace(antes, depois)
+
+
+def trocar_todas(texto: _Texto, antes: _Texto, depois: _Texto) -> _Texto:
+    """Como :func:`trocar`, para o trecho que se repete na página: de uma ocorrência em diante, todas trocadas."""
+    assert antes in texto, f"{antes!r} não aparece no texto"
     return texto.replace(antes, depois)
 
 

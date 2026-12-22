@@ -20,25 +20,25 @@ from pylint.checkers.symilar import Symilar  # type: ignore[import-not-found,unu
 TESTES = Path(__file__).resolve().parent
 LIMITE = 10
 
-#: ``{"<diretório>": {"<arquivo>": "<motivo>"}}``: arquivos que podem dividir bloco com outro do diretório.
+#: ``{"<subdiretório>": {"<arquivo>": "<motivo>"}}``: arquivos que podem dividir bloco com outro do diretório.
 #: O motivo diz por que não vale extrair, ou onde a extração está planejada.
 EXCECOES: dict[str, dict[str, str]] = {}
 
 
 def _diretorios() -> list[Path]:
-    return [TESTES, *sorted(p for p in TESTES.iterdir() if p.is_dir() and p.name != "__pycache__")]
+    """Os subdiretórios de ``tests/`` com dois arquivos ``.py`` ou mais.
 
-
-def _chave(diretorio: Path) -> str:
-    return "." if diretorio == TESTES else diretorio.name
+    A raiz de ``tests/`` fica de fora: guarda gates e testes transversais, não
+    código de um tribunal, e o detector compara todos os pares de arquivos (custo
+    quadrático: ~14 s para os cerca de 90 arquivos da raiz).
+    """
+    return sorted(p for p in TESTES.iterdir() if p.is_dir() and len(list(p.glob("*.py"))) >= 2)
 
 
 def _blocos(diretorio: Path, *, com_excecoes: bool = True) -> list[str]:
     """Cada bloco repetido entre os arquivos de ``diretorio``, sem os que só envolvem arquivos isentos."""
     arquivos = sorted(diretorio.glob("*.py"))
-    if len(arquivos) < 2:
-        return []
-    isentos = EXCECOES.get(_chave(diretorio), {}) if com_excecoes else {}
+    isentos = EXCECOES.get(diretorio.name, {}) if com_excecoes else {}
     symilar = Symilar(min_lines=LIMITE, ignore_comments=True, ignore_docstrings=True, ignore_imports=True)
     for arquivo in arquivos:
         with arquivo.open(encoding="utf-8") as aberto:
@@ -64,6 +64,29 @@ def test_excecoes_ainda_valem() -> None:
     """Exceção cujo arquivo já não divide bloco com outro sai da lista."""
     obsoletas = []
     for chave, arquivos in EXCECOES.items():
-        achados = _blocos(TESTES if chave == "." else TESTES / chave, com_excecoes=False)
+        achados = _blocos(TESTES / chave, com_excecoes=False)
         obsoletas += [f"{chave}/{arq}" for arq in arquivos if not any(arq in achado for achado in achados)]
     assert obsoletas == []
+
+
+def test_o_detector_acha_o_bloco_copiado(tmp_path: Path) -> None:
+    """Prova do gate: dois arquivos com o mesmo bloco de ``LIMITE`` linhas viram um achado.
+
+    Sem isto, uma versão do pylint que mude a API interna usada acima deixaria o gate passar sem ver nada.
+    """
+    bloco = "".join(f"valor_{i} = funcao({i}, {i * 2})\n" for i in range(LIMITE + 2))
+    (tmp_path / "a.py").write_text(bloco)
+    (tmp_path / "b.py").write_text("x = 1\n" + bloco)
+    assert len(_blocos(tmp_path)) == 1
+
+
+def test_arquivo_em_excecoes_nao_reprova(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Prova da lista de exceções: o bloco copiado só entre arquivos isentos não é achado."""
+    bloco = "".join(f"valor_{i} = funcao({i}, {i * 2})\n" for i in range(LIMITE + 2))
+    pasta = tmp_path / "sigla"
+    pasta.mkdir()
+    (pasta / "a.py").write_text(bloco)
+    (pasta / "b.py").write_text("x = 1\n" + bloco)
+    monkeypatch.setitem(EXCECOES, "sigla", {"a.py": "motivo", "b.py": "motivo"})
+    assert _blocos(pasta) == []
+    assert len(_blocos(pasta, com_excecoes=False)) == 1

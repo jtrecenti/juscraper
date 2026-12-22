@@ -28,6 +28,7 @@ from tests._helpers import (
     rotas_enviadas,
     timeout_enviado,
     trocar,
+    trocar_todas,
     url_enviada,
 )
 from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pastas_da_chamada
@@ -872,7 +873,7 @@ def _ler_cposg_com_trocas(tmp_path, sample: str, trocas: dict[str, str]) -> dict
     """
     html = load_sample("tjsp", f"cposg/{sample}")
     for antes, depois in trocas.items():
-        html = trocar(html, antes, depois, vezes=None)
+        html = trocar_todas(html, antes, depois)
     arquivo = tmp_path / "processo.html"
     arquivo.write_text(html, encoding="utf-8")
     return cposg_parse_single_html(arquivo)[0]
