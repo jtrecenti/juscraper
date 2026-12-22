@@ -42,7 +42,7 @@ from dataclasses import dataclass
 from datetime import date
 from functools import partial
 from pathlib import Path
-from typing import ClassVar
+from typing import ClassVar, Protocol
 
 import pandas as pd
 import requests
@@ -261,6 +261,13 @@ def _como_cnj(valor: object) -> str:
     return format_cnj(str(valor))
 
 
+class _LinhaPorProcesso(Protocol):
+    """A linha da tabela do cjsg (de ``itertuples``) que o download pelo processo lê."""
+
+    processo: str
+    data_julgamento: str | date
+
+
 # O que a checagem de empate entre incidentes engole: ela roda depois do PDF gravado.
 _LOTE_ACORDAO = DownloadEmLote(
     origem="cjsg",
@@ -287,11 +294,15 @@ class EsajAcordaoScraper(EsajSearchScraper):
         TIPOS_DOCUMENTO_ACORDAO: Valores de ``deTipoDocDigital`` aceitos como
             acórdão. O TJAC tipa o acórdão de embargos como "Embargos de
             Declaração" (probe 2026-10, processo 0700021-98.2018.8.01.0001).
+        FONTES_FORA_DO_ESAJ: Valores da coluna ``fonte`` da linha que não
+            veio do eSAJ e que ``baixar_acordaos_por_processo`` recusa sem
+            pedido (``"eproc"`` no TJSP).
     """
 
     CPOSG_PATH: ClassVar[str]
     MOVIMENTACOES_AJAX: ClassVar[bool] = False
     TIPOS_DOCUMENTO_ACORDAO: ClassVar[frozenset[str]] = frozenset({"Acórdão"})
+    FONTES_FORA_DO_ESAJ: ClassVar[frozenset[str]] = frozenset()
 
     def baixar_acordao_por_processo(
         self, processo: str, data_julgamento: str | date, diretorio: str | Path | None = None
@@ -303,7 +314,9 @@ class EsajAcordaoScraper(EsajSearchScraper):
         escolhido que já está no destino (o arquivo começa com ``%PDF-``)
         volta sem pedir a pasta nem o PDF de novo; o processo ainda é
         consultado, para achar o documento. O arquivo que não começa com
-        ``%PDF-`` (vazio, uma página HTML) é baixado outra vez.
+        ``%PDF-`` (vazio, uma página HTML) é baixado outra vez. No TJSP, a
+        decisão do eproc (``fonte="eproc"`` no cjsg) não está na consulta de
+        2º grau do eSAJ: o processo sai não encontrado ou sem acórdão.
 
         Args:
             processo: Número CNJ, como na coluna ``processo`` do cjsg.
@@ -427,7 +440,10 @@ class EsajAcordaoScraper(EsajSearchScraper):
                 ``bloqueio_anti_bot`` encerra o lote: as linhas seguintes saem
                 com o mesmo motivo, sem pedido ao tribunal. O mesmo vale para
                 o ``erro_de_gravacao``, do PDF que chegou e não pôde ser
-                gravado (disco cheio, pasta sem permissão).
+                gravado (disco cheio, pasta sem permissão). No TJSP, a linha
+                que veio do eproc (``fonte="eproc"``) sai com
+                ``entrada_invalida``, sem pedido: o acórdão dela não está no
+                eSAJ.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -438,12 +454,25 @@ class EsajAcordaoScraper(EsajSearchScraper):
         inp = InputBaixarAcordaosEsaj(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
         return baixar_em_lote(
             inp.cjsg,
-            lambda linha: self.baixar_acordao_por_processo(linha.processo, linha.data_julgamento, inp.diretorio),
+            lambda linha: self._baixar_linha_por_processo(linha, inp.diretorio),
             _LOTE_ACORDAO,
             f"{type(self).__name__}.baixar_acordaos_por_processo",
             inp=inp,
             tribunal=self.tribunal_name,
         )
+
+    def _baixar_linha_por_processo(self, linha: _LinhaPorProcesso, diretorio: str | Path | None) -> str:
+        """:meth:`baixar_acordao_por_processo` da linha do lote; a de outra fonte é recusada sem pedido.
+
+        Raises:
+            EntradaInvalidaError: A ``fonte`` da linha está em :attr:`FONTES_FORA_DO_ESAJ`.
+        """
+        if (fonte := getattr(linha, "fonte", None)) in self.FONTES_FORA_DO_ESAJ:
+            raise EntradaInvalidaError(
+                f"decisão do {fonte}: o download pelo processo procura o acórdão na consulta de 2º grau "
+                f"do eSAJ, que não tem o do {fonte}."
+            )
+        return self.baixar_acordao_por_processo(linha.processo, linha.data_julgamento, diretorio)
 
     def _abrir_processo(self, cnj: str) -> list[tuple[str, str]]:
         """``(cdProcesso, html da página)`` de cada processo que a busca devolve, conferidos.

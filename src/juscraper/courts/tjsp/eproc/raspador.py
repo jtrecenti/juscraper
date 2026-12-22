@@ -14,7 +14,7 @@ import contextlib
 from collections.abc import Callable
 from datetime import date
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 import pandas as pd
 
@@ -86,6 +86,9 @@ _MARCA_DO_EPROC = b'id="frmJurisprudenciaResultado"'
 
 class EprocTJSPMixin(EsajSearchScraper):
     """A busca de jurisprudência no eproc do TJSP, para o ``fonte`` do ``cjpg`` e do ``cjsg``."""
+
+    #: Recusada sem pedido no ``baixar_acordaos_por_processo``, como no ``EsajAcordaoScraper``.
+    FONTES_FORA_DO_ESAJ: ClassVar[frozenset[str]] = frozenset({"eproc"})
 
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
         """O ``POST`` da busca, espaçado do pedido anterior por ``sleep_time``."""
