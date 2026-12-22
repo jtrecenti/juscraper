@@ -2,7 +2,7 @@
 
 Para o portal que limita a quantidade de resultados: as janelas saem da
 contagem que ele informa. O portal que limita o tamanho do intervalo de datas
-(eSAJ, 1 ano) usa janelas fixas, em :func:`juscraper.utils.params.run_chunked_search`.
+(eSAJ, 1 ano) usa janelas fixas, de :func:`juscraper.utils.params.iter_date_windows`.
 
 O raspador declara a busca uma vez (:class:`~juscraper.utils.busca_com_teto.BuscaComTeto`,
 também importável daqui, com :func:`leitores_json` no portal JSON) e chama :func:`baixar_com_teto`, que
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
-from collections.abc import Callable, Hashable, Iterator, Sequence
+from collections.abc import Callable, Generator, Hashable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Generic, NamedTuple, TypedDict, TypeVar
@@ -656,7 +656,7 @@ class _Coleta(Generic[_Pagina]):
         return [(inicio, fim)] if None in janela else []
 
     @contextlib.contextmanager
-    def avisando_dias_cortados(self) -> Iterator[None]:
+    def avisando_dias_cortados(self) -> Generator[None, None, None]:
         """Ao sair, um ``UserWarning`` só com os dias que passam do alcance (``aviso_dos_dias_cortados``).
 
         O aviso sai também quando a coleta para, por erro ou interrupção, antes

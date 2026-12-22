@@ -78,7 +78,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # TJSP
     ("tjsp", "cjsg"): ("juscraper.courts.tjsp.schemas", "InputCJSGTJSP"),
     ("tjsp", "cjpg"): ("juscraper.courts.tjsp.schemas", "InputCJPGTJSP"),
-    ("tjsp", "cpopg"): ("juscraper.courts.tjsp.schemas", "InputCPOPGTJSP"),
+    ("tjsp", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
     ("tjac", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
     ("tjal", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
     ("tjam", "cpopg"): ("juscraper.courts._esaj.schemas", "InputCPOPGEsaj"),
@@ -198,7 +198,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjms", "cjsg"): ("juscraper.courts._esaj.schemas", "OutputCJSGEsaj"),
     ("tjsp", "cjsg"): ("juscraper.courts.tjsp.schemas", "OutputCJSGTJSP"),
     ("tjsp", "cjpg"): ("juscraper.courts.tjsp.schemas", "OutputCJPGTJSP"),
-    ("tjsp", "cpopg"): ("juscraper.courts.tjsp.schemas", "OutputCPOPGTJSP"),
+    ("tjsp", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
     ("tjac", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
     ("tjal", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),
     ("tjam", "cpopg"): ("juscraper.courts._esaj.schemas", "OutputCPOPGEsaj"),

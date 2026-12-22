@@ -84,12 +84,19 @@ def pytest_make_parametrize_id(val, argname):
     do acaso (``str(date.today())``, ``random.randint``); se o xdist acusar a divergência, coletar a suíte duas
     vezes (``--collect-only -p no:randomly``, com intervalo e ``PYTHONHASHSEED`` diferentes, num ambiente à
     parte) e comparar.
+
+    Os bytes de texto saem escapados como o pytest os escaparia. Feito aqui, o escape vale também com
+    ``disable_test_id_escaping_and_forfeit_all_rights_to_community_support``, que o ``scripts/mutacao.py`` liga e
+    com o qual o pytest devolveria o próprio ``bytes`` como id e quebraria a coleta.
     """
     if _bytes_binarios(val):
         raise ValueError(
             f"O parâmetro {argname!r} tiraria o id do teste de bytes binários ({val[:16]!r}...), que mudam entre "
             "coletas quando gerados nela e derrubam o xdist: dê um id legível com ids= ou pytest.param(id=...)."
         )
+    if isinstance(val, bytes):
+        return val.decode("ascii", "backslashreplace")
+    return None
 
 
 _BLOQUEIOS = (BotChallengeBlockedError, BloqueioAntiBotWarning)
@@ -363,31 +370,51 @@ def _loopback(host: object) -> bool:
     return (getattr(endereco, "ipv4_mapped", None) or endereco).is_loopback
 
 
-ESPERA_MAXIMA_OFFLINE = 5.0
-"""Segundos de ``time.sleep`` de verdade que um teste offline pode pedir numa chamada."""
+ESPERA_MAXIMA_OFFLINE = 0.3
+"""Segundos de ``time.sleep`` de verdade que um teste offline pode somar, em todas as threads."""
 
 
 @pytest.fixture(autouse=True)
-def _sem_espera_longa(monkeypatch, request):
-    """Nos testes offline, recusa o ``time.sleep`` de verdade de ``ESPERA_MAXIMA_OFFLINE`` segundos ou mais.
+def _sem_espera_real(monkeypatch, request):
+    """Nos testes offline, reprova o ``time.sleep`` de verdade que passa de ``ESPERA_MAXIMA_OFFLINE`` no teste.
 
-    As pausas do código (as de ``tentativas_no_zero`` do cjpg vão de 10 a 90 s)
-    passariam no ``timeout`` de 300 s e deixariam a suíte lenta sem erro: em
-    18/12/2026, um teste novo dormiu 190 s. O teste troca a espera por
-    ``mocker.patch("time.sleep")`` ou :func:`~tests._helpers.relogio_do_intervalo`.
+    A pausa entre pedidos (``sleep_time``, de 0,5 a 1 s por padrão), o backoff
+    de nova tentativa e as pausas do ``cjpg`` (de 10 a 90 s) passariam no
+    ``timeout`` de 300 s e deixariam a suíte lenta sem erro: em 18/12/2026, um
+    teste novo dormiu 190 s, e em 22/12/2026 treze testes somavam 10 s de
+    espera. O teste troca a espera pelo fixture ``pausas`` (ou
+    :func:`~tests._helpers.relogio_do_intervalo`), por ``mocker.patch("time.sleep")``
+    ou por um prazo menor no código. O ``sleep`` curto de um servidor local
+    ou de uma thread que o teste coordena cabe no limite; a espera dos
+    helpers pelas threads do teste (``tests/_ctrl_c.py``) é ``Event.wait`` e fica fora.
+
+    A espera que passaria do limite levanta na hora, sem dormir, e o teste
+    reprova na saída mesmo que o código engula o erro.
     """
-    if request.node.get_closest_marker("integration") is None:
-        dormir = time.sleep
+    if request.node.get_closest_marker("integration") is not None:
+        yield
+        return
+    dormir = time.sleep
+    dormido = 0.0
+    recusada: str | None = None
+    trava = threading.Lock()  # o servidor local e o cliente dormem em threads diferentes
 
-        def dormir_pouco(segundos: float) -> None:
-            if segundos >= ESPERA_MAXIMA_OFFLINE:
-                raise RuntimeError(
-                    f"teste offline pediu time.sleep({segundos}) de verdade; troque a espera por "
-                    'mocker.patch("time.sleep") ou relogio_do_intervalo(mocker)'
+    def dormir_pouco(segundos: float) -> None:
+        nonlocal dormido, recusada
+        with trava:
+            if dormido + segundos > ESPERA_MAXIMA_OFFLINE:
+                recusada = recusada or (
+                    f"teste offline pediu time.sleep({segundos}) de verdade depois de dormir {dormido:.2f} s, "
+                    f"acima de {ESPERA_MAXIMA_OFFLINE} s; troque a espera pelo fixture pausas, "
+                    'relogio_do_intervalo(mocker) ou mocker.patch("time.sleep")'
                 )
-            dormir(segundos)
+                raise RuntimeError(recusada)
+            dormido += max(segundos, 0)
+        dormir(segundos)
 
-        monkeypatch.setattr(time, "sleep", dormir_pouco)
+    monkeypatch.setattr(time, "sleep", dormir_pouco)
+    yield
+    assert recusada is None, recusada
 
 
 @pytest.fixture(autouse=True)

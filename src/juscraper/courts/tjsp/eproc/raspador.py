@@ -29,7 +29,7 @@ from ....utils.pagination import (
     recusar_alem_do_teto,
     tabela_da_retomada,
 )
-from ....utils.pagination.retomada import fins_abertos_da_pasta, metodo_da_pasta
+from ....utils.pagination.retomada import fins_abertos_da_pasta, metodo_da_pasta, recusar_diretorio_com_retomada
 from ....utils.params import apply_input_pipeline_search, ler_data_usuario
 from ..._esaj.base import EsajSearchScraper
 from ..._esaj.download import pasta_da_chamada
@@ -365,6 +365,7 @@ class EprocTJSPMixin(EsajSearchScraper):
         if kwargs.get("fonte", "esaj") == "esaj":
             return do_esaj(pesquisa=pesquisa, paginas=paginas, diretorio=diretorio, **kwargs)
         inp = self._entrada_por_fonte(busca.endpoint, pesquisa, paginas, kwargs)
+        recusar_diretorio_com_retomada(diretorio, inp.retomada)
         entrada_esaj = self._entrada_do_esaj(inp) if inp.fonte == "ambos" else None
         if entrada_esaj is not None:
             validar_intervalo_do_esaj(entrada_esaj, dividir=False)

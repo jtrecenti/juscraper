@@ -16,7 +16,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, NamedTuple, TypeVar
+from typing import NamedTuple, Protocol, TypeVar
 from urllib.parse import urlparse
 
 import requests
@@ -26,12 +26,23 @@ from juscraper.core.html import css_first, element_text, parse_html
 from ...core.anti_bot import check_bot_challenge
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import MOTIVO_RESPOSTA_INESPERADA
-from ...core.http import requisitar_pelo_raspador
+from ...core.http import RaspadorHTTP, requisitar_pelo_raspador
+from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import PecasEncerradasError
 from ...utils.pagination import ConferenciaDePaginas, PaginaEsperada, exigir_pagina, resolve_total_pages
 
-if TYPE_CHECKING:
-    from .base import TRFConsultaScraper
+
+class _RaspadorTRF(RaspadorHTTP, Protocol):
+    """Contrato estrutural do raspador PJe-TRF usado pela camada de download."""
+
+    BASE_URL: str
+    TRIBUNAL_NAME: str
+    sleep_time: float
+
+    @property
+    def intervalo_entre_pedidos(self) -> IntervaloEntrePedidos:
+        """Relógio que controla a pausa entre pedidos do raspador."""
+
 
 _R = TypeVar("_R", str, requests.Response)
 
@@ -142,7 +153,7 @@ def _redireciona_ao_login(resposta: str | requests.Response) -> bool:
     return any(urlparse(r.url).path.endswith("/login.seam") for r in resposta.history)
 
 
-def _bot_challenge_guard(scraper: "TRFConsultaScraper") -> Callable[[requests.Response], None]:
+def _bot_challenge_guard(scraper: _RaspadorTRF) -> Callable[[requests.Response], None]:
     """O ``on_response`` que levanta no 403 do Akamai sem retentar: o bloqueio é da sessão toda."""
     return lambda resp: check_bot_challenge(resp, scraper.TRIBUNAL_NAME)
 
@@ -264,7 +275,7 @@ def ca_da_busca(search_html: str, tribunal: str) -> str | None:
 
 
 def fetch_form(
-    scraper: "TRFConsultaScraper",
+    scraper: _RaspadorTRF,
     base_url: str,
 ) -> str:
     """``GET`` do formulário; devolve o texto UTF-8, conferido como :data:`FORMULARIO`."""
@@ -276,7 +287,7 @@ def fetch_form(
 
 
 def submit_search(
-    scraper: "TRFConsultaScraper",
+    scraper: _RaspadorTRF,
     base_url: str,
     payload: dict[str, str],
 ) -> str:
@@ -298,7 +309,7 @@ def submit_search(
 
 
 def fetch_detail(
-    scraper: "TRFConsultaScraper",
+    scraper: _RaspadorTRF,
     base_url: str,
     ca_token: str,
 ) -> str:
@@ -394,7 +405,7 @@ def _paginador(regiao: str, detail_html: str, tribunal: str) -> MovsPagination |
 
 
 def fetch_movs_page(
-    scraper: "TRFConsultaScraper",
+    scraper: _RaspadorTRF,
     base_url: str,
     info: MovsPagination,
     page: int,
@@ -470,7 +481,7 @@ def extract_documento_urls(detail_html: str) -> list[tuple[str, str]]:
 
 
 def fetch_documento(
-    scraper: "TRFConsultaScraper",
+    scraper: _RaspadorTRF,
     base_url: str,
     ca_token: str,
     id_processo_doc: str,
@@ -625,7 +636,7 @@ def paginacao_da_tabela(detail_html: str, tabela: TabelaPaginada, tribunal: str)
 
 
 def com_paginas_extras(
-    scraper: "TRFConsultaScraper", detail_html: str, tabela: TabelaPaginada, ca_token: str
+    scraper: _RaspadorTRF, detail_html: str, tabela: TabelaPaginada, ca_token: str
 ) -> str:
     """O detalhe com as linhas das páginas 2..N da tabela, cada página conferida antes de entrar.
 

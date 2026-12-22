@@ -302,7 +302,7 @@ def capture_cjpg_disponibilizacao_sem_data() -> None:
 
 @lote_pseudonimizado()
 def capture_cpopg_html(cnj: str) -> None:
-    """Capture cpopg samples for ``method='html'``.
+    """Capture cpopg samples.
 
     Fetches ``search.do`` for ``cnj`` and the ``show.do`` of the first link
     returned (saved as ``show_real.html``, which no test reads). As duas
@@ -549,7 +549,7 @@ def capture_cpopg_partes_criminais() -> None:
 
 @lote_pseudonimizado()
 def capture_cposg_html(cnj: str) -> None:
-    """Capture cposg samples for ``method='html'``.
+    """Capture cposg samples.
 
     Flow: GET ``open.do?gateway=true`` (warm up cookies) → GET ``search.do``
     → GET ``show.do`` per link. Only the common ``listagemDeProcessos``

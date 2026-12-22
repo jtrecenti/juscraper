@@ -8,7 +8,6 @@ A implementação de cada raspador fica em:
 from __future__ import annotations
 
 from importlib import import_module
-from importlib.metadata import version
 from typing import TYPE_CHECKING, Any, Literal, overload
 
 if TYPE_CHECKING:
@@ -337,5 +336,25 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
     return cls(*args, **kwargs)
 
 
-__version__ = version("juscraper")
+if TYPE_CHECKING:
+    from importlib import metadata
+
+    version = metadata.version
+    __version__: str
+else:
+    def __getattr__(nome: str) -> object:
+        """Adia a leitura dos metadados da distribuição até a consulta da versão."""
+        if nome not in {"__version__", "version"}:
+            raise AttributeError(f"module {__name__!r} has no attribute {nome!r}")
+        versao = import_module("importlib.metadata").version
+        valor = versao("juscraper") if nome == "__version__" else versao
+        globals()[nome] = valor
+        return valor
+
+
+def __dir__() -> list[str]:
+    """Inclui os atributos de versão antes do primeiro acesso."""
+    return sorted({*globals(), "__version__", "version"})
+
+
 __all__ = ["scraper"]

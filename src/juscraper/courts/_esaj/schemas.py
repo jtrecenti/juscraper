@@ -8,7 +8,7 @@ Os de ``baixar_acordaos``, ``baixar_acordaos_por_processo`` e ``baixar_sentencas
 :mod:`~juscraper.courts._esaj.acordao`, :mod:`~juscraper.courts._esaj.acordao_cjsg`
 e :mod:`~juscraper.courts._esaj.sentenca`. Os do ``cpopg`` servem a
 :class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper` (TJAC, TJAL, TJAM,
-TJCE e TJSP); o TJSP acrescenta ``method``.
+TJCE e TJSP).
 """
 from __future__ import annotations
 
@@ -113,7 +113,8 @@ class InputCJSGEsajBase(
     )
 
 
-class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors - filtros por mixins
+# Os filtros vêm por mixins, e a soma passa de ``max-parents`` sem ser hierarquia funda.
+class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors
     """Filtros de :meth:`EsajSearchScraper.cjsg` no TJAC, TJAL, TJAM, TJCE e TJMS."""
 
     origem: Literal["T", "R"] = Field(default="T", description='``"T"``, segundo grau; ``"R"``, colégio recursal.')

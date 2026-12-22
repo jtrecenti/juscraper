@@ -19,7 +19,7 @@ Trabalhe numa branch de feature e abra pull request; nunca envie commits para a 
 2. **Integração.** Teste que acessa rede leva o marker `integration`. Ao mexer num tribunal, rode a integração dele localmente antes do PR (ver Testes e CI).
 3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos.
 4. **Generalização.** Só mover para `_<familia>/` ou criar mixin/base com 2+ ocorrências concretas. Nas famílias, acomodar diferenças por hooks/atributos ou manter scraper próprio; nunca `if tribunal == "X"` no código compartilhado.
-5. **Lint e tipos.** Dívida de lint se corrige no código. A régua fica só no `pyproject.toml`, sem dispensa por arquivo; a exceção deliberada vai na linha, com `# noqa: CÓDIGO - motivo`. O typecheck que reprova é o hook `mypy` do pre-commit; `uv run mypy src` usa outro ambiente e não é gate.
+5. **Lint e tipos.** Dívida de lint se corrige no código, e a exceção deliberada leva motivo na linha (ver Lint e supressões). O typecheck que reprova é o hook `mypy` do pre-commit; `uv run mypy src` usa outro ambiente e não é gate.
 6. **Documentação.** Funcionalidade nova leva documentação. Comportamento de portal ou API que entrega dado incompleto sem erro, descoberto, medido ou contornado no PR, entra em `docs/condutas-dos-sistemas.md` (ver Condutas dos sistemas).
 7. **Compatibilidade.** Funciona em todos os sistemas operacionais e versões de Python suportados.
 8. **API pública.** Preserve nomes canônicos e aliases deprecados; alterar, deprecar ou remover segue a Política de deprecação.
@@ -30,10 +30,39 @@ Trabalhe numa branch de feature e abra pull request; nunca envie commits para a 
 
 - **Ambiente.** Começar por `uv run pre-commit` cria um ambiente sem o extra `dev`, e o `uv run pytest` seguinte falha com "Failed to spawn: pytest". Use `-n 4` com mais de um diretório de `tests/` e não acrescente `-q` (o `addopts` já tem). `uv run pytest` exclui `integration`; `-m ""` roda todas as camadas.
 - **Quais testes rodar.** Mudança em `src/` roda os diretórios afetados mais `tests/test_*.py`, `tests/core` e `tests/utils` (cerca de 2 minutos): os gates de varredura do pacote ficam aí. Mudança em `utils/` ou em docstring inclui `tests/test_filtros_so_nomeados.py` e `tests/test_docstring_griffe.py`; mudança de API ou schema, `tests/schemas/`.
+- **Teste offline não espera relógio real.** A pausa entre pedidos (`sleep_time`) sai com o fixture `pausas` (no módulo, `pytestmark = pytest.mark.usefixtures("pausas")`) ou com `relogio_do_intervalo(mocker)` de `tests/_helpers.py`; o backoff e outras esperas, com `mocker.patch("time.sleep")`; o prazo que precisa estourar de verdade (servidor local, thread), com o menor valor que ainda separa o caso certo do errado. O fixture `_sem_espera_real` do `tests/conftest.py` reprova o teste offline que soma mais de 0,3 s de `time.sleep` de verdade.
 - **Pre-commit.** No zsh, `F=$(git diff --name-only); ... --files $F` passa um argumento só e os hooks respondem "Skipped" (parece verde, mas nada foi conferido): use `xargs`. O `--all-files` só vê arquivo rastreado (`git add -N` nos novos).
+- **Matriz do CI.** O check obrigatório é `Testes obrigatórios`, do workflow `Testes`, que junta as pernas abaixo. Evidência das escolhas: as 43 execuções com falha de 13/10 a 22/12/2026.
+  - Em todo PR: Python 3.11 (o mínimo), 3.13 com cobertura (piso de 94%) e 3.15 (o máximo), a perna dos pisos das dependências (3.11) e o site. A 3.12 e a 3.14 rodam só em push na `main`: nenhuma falha foi só delas, e o único defeito de versão (o import que faltava numa anotação, que o PEP 649 esconde no 3.14+) reprovou também a 3.11. A perna dos pisos pegou 3 defeitos que nenhuma outra pegaria.
+  - O Windows (3.13) roda em push na `main` e no PR que muda `src/`, `tests/**/samples/`, `pyproject.toml`, `uv.lock`, `.gitattributes` (fim de linha dos samples no checkout do Windows) ou o `tests.yml`. Na estreia (#1077) achou 4 defeitos de `src/` que o Linux não pega; desde que virou obrigatório (15/12/2026) não falhou sozinho. O `Testes obrigatórios` aceita a perna pulada só quando o job `caminhos` decidiu que o PR não a pede.
+  - Os testes com o marcador `gate` rodam só na perna de cobertura. O marcador vai no arquivo de análise estática (texto ou AST) cujo resultado não depende da versão do Python nem do sistema e que custa o bastante para pesar no relógio das pernas; gate estático de poucos décimos de segundo fica sem ele, porque conferir caso a caso não se paga. Teste que confere o comportamento de `src/` (inclusive pelos parsers, como o da pseudonimização dos samples), chama subprocesso ou pode dar outro resultado em outra versão ou sistema fica sem o marcador e roda em todas as pernas; na dúvida, sem o marcador.
+  - Quebra que só aparece no push da `main` (3.12, 3.14 ou Windows depois de um PR que não o pedia) se corrige num PR novo, como qualquer falha da `main`.
 - **Dependências.** Depois de mudar uma, `uv lock` e commite o `uv.lock`. Piso novo ou mudado passa pela perna `pytest (py3.11, pisos das dependências)`; a receita local está em `.github/workflows/tests.yml`.
 - **Integração local.** Os tribunais bloqueiam os IPs dos runners: os testes `integration` e os notebooks rodam de IP residencial no Brasil, e o workflow `Integração` só roda por disparo manual (`gh workflow run integration.yml --ref <branch> -f tribunal=tjsp`). Antes do PR: `uv run pytest tests/<nome> -m integration`, `uv run pytest --nbmake docs/notebooks/<nome>.ipynb --nbmake-timeout=300 --timeout=0` e `uv run pytest tests/test_release_date_filter.py -m release -k <nome>`. Extras: `uv sync --extra dev --extra docs --extra navegador --extra tls` e `uv run playwright install chromium`; TJMG e TRF6 pedem `captcha`, que não instala no Python 3.15. `scripts/integration_report.py alvo-pr --base-ref origin/main` lista os tribunais que a branch toca; mudança em `core/http.py` pede o workflow completo. O notebook se commita com as saídas (`scripts/limpar_notebooks.py` tira o ruído); se o portal bloquear e a mudança for só de nome de coluna, edite o nome nas saídas e diga no PR que não foi reexecutado.
 - **Portais que bloqueiam.** TJTO: 15 minutos entre um comando de integração e o seguinte (o AWS WAF desafia depois de 6 ou 7 requisições em uns 10 minutos). TJRO: o IP fica bloqueado por horas depois de poucos pedidos. TRF3 e `cposg` do TRF1 só respondem a TLS de navegador (`--extra tls`; o `curl` comum falha mesmo com o portal no ar). DataJud: HTTP 429 é sobrecarga do portal; confira com `curl` antes de tratar como regressão.
+
+## Lint e supressões
+
+Estado-alvo, alcançado na #401: nenhuma dispensa temporária e nenhum caminho de supressão sem controle. Achado de ferramenta é de um de três tipos:
+
+- **Estilo** (docstring, nome de parâmetro, formato): corrige-se.
+- **Defeito ou cheiro** (argumento sem uso, acesso privado, `except` amplo, data sem fuso, código inalcançável): corrige-se no código, nunca com supressão.
+- **Exceção legítima e permanente**: fica, com o motivo na linha (`# noqa: CÓDIGO - motivo`, `# pragma: no cover - motivo`; `# type: ignore[código]  # motivo`, `# pylint: disable=nome  # motivo`, `# nosec B105  # motivo`, `# nosemgrep: regra  # motivo`) ou num comentário sozinho logo acima. Depois do hífen, o mypy, o pylint e o bandit leriam o motivo como código; por isso, nesses, ele vai depois de outro `#`.
+
+Cada caminho e o que o controla:
+
+| Caminho | Controle |
+| --- | --- |
+| Régua do Ruff | Só no `pyproject.toml`. A política dos testes e dos scripts está fixada em `scripts/check_lint_policy.py`, que reprova entrada nova e `ruff.toml` em qualquer pasta. |
+| `# noqa` | Com código (PGH004), sem sobra (RUF100), com motivo. Em `src/`, só os listados em `scripts/noqa_aceitos.toml`, com o critério, e a entrada sem uso reprova. Dispensa de arquivo inteiro (`# ruff: noqa`, `# pylint: skip-file`, `# mypy: ...`) reprova. |
+| `# type: ignore` | Com código e sem sobra (`ignore-without-code` e `warn_unused_ignores` do mypy), com motivo. Os `overrides` do mypy só para pacote sem stub. |
+| `# pylint: disable` | Com motivo; nome que o pylint não conhece reprova (`unknown-option-value`). |
+| `# nosec`, `# nosemgrep` | Com o código do que dispensam e com motivo. O Semgrep varre `src/` inteira, sem base de achados aceitos. |
+| `# pragma: no cover` | Com motivo. O `exclude_lines` da cobertura só tira o que nunca roda por desenho (`NotImplementedError`, `Protocol`, `abstractmethod`). |
+| Complexidade | Teto 15 nas duas métricas, sem lista de exceção nem dispensa no fonte (`scripts/check_complexity.py`). |
+| Filtro de aviso | Aviso vira erro (`filterwarnings` do pytest). O filtro global do `pyproject.toml` só vale para aviso que a busca real emite sempre e que tem teste próprio, com o motivo acima. Nos testes, o filtro diz a mensagem que ignora; sem ela, leva motivo, que o `scripts/check_lint_policy.py` confere. |
+
+Pronto quer dizer: `uv run ruff check`, `uv run python scripts/check_lint_policy.py`, `uv run python scripts/check_complexity.py`, o Semgrep e `pre-commit run --all-files` passam sem supressão nova sem motivo. Desligar uma regra no projeto inteiro é decisão de política e vai para discussão em issue, com a contagem de achados.
 
 ## Site
 

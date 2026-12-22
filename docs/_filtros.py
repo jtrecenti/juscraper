@@ -38,7 +38,11 @@ if str(RAIZ) not in sys.path:  # o docs/conf.py importa este módulo com docs/ n
     sys.path.insert(0, str(RAIZ))
 
 from tests._tooling import carregar_script  # noqa: E402 - depende do sys.path acima
-from tests.schemas._registro import aceita_kwargs, parametros_explicitos, schemas_mapeados  # noqa: E402
+from tests.schemas._registro import (  # noqa: E402 - depende do sys.path acima
+    aceita_kwargs,
+    parametros_explicitos,
+    schemas_mapeados,
+)
 
 #: Trecho que marca, na docstring, a remissão à página: ``(../filtros.md#<Schema>)``.
 REMISSAO = "../filtros.md#"

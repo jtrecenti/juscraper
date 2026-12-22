@@ -1,7 +1,7 @@
 """Capture cjsg samples for TJCE.
 
 TJCE requires TLS ``SECLEVEL=1`` (see
-``src/juscraper/courts/tjce/cjsg_download.py::_TJCETLSAdapter``). This script
+``src/juscraper/courts/tjce/_tls.py::_TJCETLSAdapter``). This script
 mounts the same adapter so captures succeed end-to-end.
 
 Run from repo root::
@@ -11,7 +11,7 @@ Run from repo root::
 import logging
 
 import juscraper as jus
-from juscraper.courts.tjce.cjsg_download import _TJCETLSAdapter
+from juscraper.courts.tjce._tls import _TJCETLSAdapter
 
 from ._esaj_cpopg import capture_cpopg_partes, capture_cpopg_samples, cnj_ficticio, com_mais_partes
 from ._util import PaginaNoLugarDoPdf, capture_cjsg_samples, capture_getarquivo_nao_pdf

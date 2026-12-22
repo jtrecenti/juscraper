@@ -20,7 +20,7 @@ import sys
 import threading
 import time
 import warnings
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from datetime import date
 from http.client import RemoteDisconnected
 from importlib import import_module
@@ -42,6 +42,7 @@ from juscraper import _SCRAPERS
 from juscraper.core.tls_navegador import tls_navegador_disponivel
 from juscraper.courts._esaj.processo import parse_cursor
 from juscraper.schemas import UmaDataSoMixin
+from juscraper.utils.pagination.retomada import BANCO
 from tests.schemas._registro import INPUT_SCHEMAS, modulos, raspadores, resolve
 
 _SAMPLES_ROOT = Path(__file__).parent
@@ -50,7 +51,7 @@ _SAMPLES_ROOT = Path(__file__).parent
 def _tls_navegador_carrega() -> bool:
     """``tls_navegador_disponivel`` sem o aviso da instalação quebrada, que na coleta viraria erro."""
     with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
+        warnings.simplefilter("ignore")  # o aviso da instalação quebrada, que na coleta viraria erro
         return tls_navegador_disponivel()
 
 
@@ -642,12 +643,25 @@ class CasoAutoChunk(NamedTuple):
     """
 
     sigla: str
-    portal: Callable[[Any], Iterator[PortalComTeto]]
+    portal: Callable[[Any], Generator[PortalComTeto, None, None]]
     campo: str
     datas: Callable[[Any], tuple[date, date]]
     janela: tuple[dict[str, Any], int] | None
     teto: tuple[dict[str, Any], str, int, int] | None
     falha: tuple[Callable[[Any], bool], dict[str, Any], int]
+
+
+def meta_da_retomada(pasta: Path, chave: str) -> Any:
+    """O valor de ``chave`` na tabela ``meta`` do banco da pasta de ``retomada``; ``None`` sem ela."""
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
+        linha = con.execute("SELECT valor FROM meta WHERE chave = ?", (chave,)).fetchone()
+    return None if linha is None else json.loads(linha[0])
+
+
+def gravar_meta_da_retomada(pasta: Path, chave: str, valor: Any) -> None:
+    """Grava ``valor`` em ``chave`` na tabela ``meta`` do banco da pasta, como uma versão anterior gravaria."""
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con, con:
+        con.execute("INSERT OR REPLACE INTO meta (chave, valor) VALUES (?, ?)", (chave, json.dumps(valor)))
 
 
 def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
@@ -656,13 +670,11 @@ def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
     A busca que cabe no teto grava a mesma pasta com e sem ``auto_chunk``: a do
     laço comum, sem o fim da divisão (``fim_divisao``) que a divisão fixa.
     """
-    with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con:
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
         unidades = con.execute(
             "SELECT parte, numero FROM unidades WHERE ordem_tabela = 0 ORDER BY parte, numero"
         ).fetchall()
-        linha = con.execute("SELECT valor FROM meta WHERE chave = 'fim_divisao'").fetchone()
-    fim_divisao = json.loads(linha[0]) if linha is not None else None
-    return [(str(parte), int(numero)) for parte, numero in unidades], fim_divisao
+    return [(str(parte), int(numero)) for parte, numero in unidades], meta_da_retomada(pasta, "fim_divisao")
 
 
 def _identidade(valor: Any) -> Any:
@@ -841,7 +853,7 @@ class ServidorLocal(NamedTuple):
 @contextlib.contextmanager
 def servidor_local(
     *atendimentos: Callable[[ConexaoLocal], None], tls: ssl.SSLContext | None = None
-) -> Iterator[ServidorLocal]:
+) -> Generator[ServidorLocal, None, None]:
     """Servidor em ``127.0.0.1`` que atende cada conexão, na ordem, com um item de ``atendimentos``.
 
     É o servidor de socket local da suíte (``socket.create_server`` ou laço de

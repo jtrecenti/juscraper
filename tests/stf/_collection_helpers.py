@@ -10,6 +10,7 @@ import responses
 
 from juscraper.courts.stf.download import BASE_URL, build_payload
 from juscraper.courts.stf.schemas import InputContarDecisoesSTF
+from juscraper.utils.pagination.retomada import BANCO
 from tests._helpers import load_sample
 
 
@@ -158,7 +159,7 @@ def data_payloads(source):
 
 def ler_meta(directory):
     """Os metadados da tabela ``meta`` do ``retomada.sqlite``."""
-    with contextlib.closing(sqlite3.connect(directory / "retomada.sqlite")) as con:
+    with contextlib.closing(sqlite3.connect(directory / BANCO)) as con:
         return {chave: json.loads(valor) for chave, valor in con.execute("SELECT chave, valor FROM meta")}
 
 

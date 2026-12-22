@@ -13,10 +13,19 @@ import responses
 
 import juscraper as jus
 from juscraper.courts._pje_api.download import documento_download_url
+from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
 from juscraper.courts.trf1.client import API_URL_1G
 from tests import _pje_api
 from tests._helpers import load_sample_bytes, urls_enviadas
-from tests.trf1._cpopg_retomada_contract import CNJ_PAGINADO, SAMPLES, _buscados, _registrar
+from tests.trf1._cpopg_retomada_contract import (
+    CNJ_NORMAL,
+    CNJ_PAGINADO,
+    CNJ_SEM_RESULTADO,
+    CNJS,
+    SAMPLES,
+    _buscados,
+    _registrar,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -120,3 +129,58 @@ def test_diretorio_escrito_de_outro_jeito_retoma_a_mesma_pasta(tmp_path) -> None
 
     assert not responses.calls
     assert df["pecas"][0] == [str(diretorio / CNJ_PAGINADO / f"{i}.pdf") for i in ids]
+
+
+@responses.activate
+def test_cpopg_download_com_retomada_grava_na_pasta_o_que_o_cpopg_devolve(tmp_path) -> None:
+    """O ``cpopg_download`` com ``retomada`` devolve a pasta, e o ``cpopg_parse`` dela é o DataFrame do ``cpopg``."""
+    for cnj in CNJS:
+        _registrar(cnj)
+    trf1 = jus.scraper("trf1", sleep_time=0)
+    esperado = trf1.cpopg(CNJS)
+    responses.calls.reset()
+
+    pasta = trf1.cpopg_download(CNJS, retomada=tmp_path / "retomada")
+
+    assert pasta == str(tmp_path / "retomada")
+    assert _buscados() == CNJS
+    pd.testing.assert_frame_equal(trf1.cpopg_parse(pasta), esperado)
+    assert esperado["processo"].tolist()[1:] == ["1003063-27.2023.4.01.3304", "1008828-35.2021.4.01.3502"]
+
+
+@responses.activate
+def test_cpopg_download_com_retomada_avisa_as_falhas_pelo_metodo(tmp_path) -> None:
+    """A falha gravada na pasta vira aviso com o nome do ``*_download``, e a pasta guarda o motivo."""
+    _registrar(CNJ_SEM_RESULTADO, requests.ConnectionError("caiu"))
+    _registrar(CNJ_NORMAL)
+    trf1 = jus.scraper("trf1", sleep_time=0)
+    mensagem = (
+        rf"^TRF1Scraper\.cpopg_download: 1 consulta\(s\) de processo falharam\. "
+        rf"Falhas: processo {CNJ_SEM_RESULTADO}: conexao\."
+    )
+    with pytest.warns(UserWarning, match=mensagem):
+        pasta = trf1.cpopg_download([CNJ_SEM_RESULTADO, CNJ_NORMAL], retomada=tmp_path / "retomada")
+
+    lida = trf1.cpopg_parse(pasta)
+    assert lida["id_cnj"].tolist() == [CNJ_SEM_RESULTADO, CNJ_NORMAL]
+    assert lida["motivo_falha"].tolist() == ["conexao", None]
+
+
+@responses.activate
+@pytest.mark.parametrize("endpoint", ["cpopg", "cposg"])
+def test_pasta_sem_nenhum_cnj_le_as_colunas_do_detalhe(tmp_path, endpoint: str) -> None:
+    """A pasta de um lote vazio vira o DataFrame vazio com as colunas do detalhe; com peças, também as delas."""
+    trf1 = jus.scraper("trf1", sleep_time=0)
+    colunas = ["id_cnj", *COLUNAS_DETALHE, "motivo_falha"]
+
+    pasta = getattr(trf1, f"{endpoint}_download")([], retomada=tmp_path / "download")
+    lida = getattr(trf1, f"{endpoint}_parse")(pasta)
+    assert lida.columns.tolist() == colunas
+    assert lida.empty
+
+    composto = getattr(trf1, endpoint)
+    assert composto([], retomada=tmp_path / "sem_pecas").columns.tolist() == colunas
+    com_pecas = composto([], download_pecas=True, diretorio=tmp_path / "pecas", retomada=tmp_path / "com_pecas")
+    assert com_pecas.columns.tolist() == [*colunas, "pecas", "pecas_falhas"]
+    assert com_pecas.empty
+    assert not responses.calls

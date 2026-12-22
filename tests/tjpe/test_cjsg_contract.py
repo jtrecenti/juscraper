@@ -103,15 +103,13 @@ def test_cjsg_busca_vazia_traz_as_colunas(tjpe):
 
 
 @responses.activate
-def test_cjsg_parse_tipo_decisao_deprecado(tjpe):
-    """``cjsg_parse(tipo_decisao=...)`` avisa e devolve o mesmo que sem ele."""
+def test_cjsg_parse_recusa_tipo_decisao(tjpe):
+    """``cjsg_parse(tipo_decisao=...)``, deprecado na 0.7.0, saiu: o tipo vem na coluna ``tipo_decisao``."""
     registrar_busca(sample("monocraticas"))
     brutos = tjpe.cjsg_download("dano moral", paginas=1, tipo_decisao="monocraticas")
 
-    with pytest.warns(DeprecationWarning, match="tipo_decisao"):
-        com_tipo = tjpe.cjsg_parse(brutos, tipo_decisao="monocraticas")
-
-    pd.testing.assert_frame_equal(com_tipo, tjpe.cjsg_parse(brutos))
+    with pytest.raises(TypeError, match="tipo_decisao"):
+        tjpe.cjsg_parse(brutos, tipo_decisao="monocraticas")
 
 
 @responses.activate

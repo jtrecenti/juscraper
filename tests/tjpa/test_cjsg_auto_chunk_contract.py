@@ -72,8 +72,8 @@ def test_sample_real_no_teto_divide_e_confere_as_datas_da_janela(mocker):
 
 @responses.activate
 def test_pagina_alem_do_teto_levanta_antes_de_requisitar():
-    with pytest.raises(ValueError, match="só entrega as 400 primeiras páginas"):
-        jus.scraper("tjpa").cjsg("dano moral", paginas=401)
+    with pytest.raises(ValueError, match="só entrega as 100 primeiras páginas"):
+        jus.scraper("tjpa").cjsg("dano moral", paginas=101)
 
 
 @responses.activate
@@ -81,10 +81,10 @@ def test_ultima_pagina_do_teto_e_pedida(mocker):
     mocker.patch("time.sleep")
     responses.add(responses.POST, download.BASE_URL, body=load_sample("tjpa", "cjsg/teto_sem_termo.json"))
 
-    brutos = jus.scraper("tjpa").cjsg_download("", paginas=[400])
+    brutos = jus.scraper("tjpa").cjsg_download("", paginas=[100])
 
     assert len(brutos) == 1
-    assert [json.loads(chamada.request.body or "")["page"] for chamada in responses.calls] == [399]
+    assert [json.loads(chamada.request.body or "")["page"] for chamada in responses.calls] == [99]
 
 
 @responses.activate
@@ -94,13 +94,13 @@ def test_sample_real_no_teto_com_pagina_ao_alcance_nao_avisa(recwarn, mocker):
 
     df = jus.scraper("tjpa").cjsg("", paginas=1)
 
-    assert len(df) == 25
+    assert len(df) == 100
     assert not [aviso for aviso in recwarn.list if issubclass(aviso.category, UserWarning)]
 
 
 @responses.activate
 def test_janela_abaixo_do_teto_nao_divide(recwarn, mocker):
-    """Sample real de um dia com 175 decisões: sem ``excedeuLimiteTecnico``, a busca não é dividida."""
+    """Sample real de três dias com 643 decisões: sem ``excedeuLimiteTecnico``, a busca não é dividida."""
     mocker.patch("time.sleep")
     corpo = json.loads(load_sample("tjpa", "cjsg/janela_abaixo_do_teto.json"))
     assert corpo["data"]["excedeuLimiteTecnico"] is None
@@ -108,10 +108,10 @@ def test_janela_abaixo_do_teto_nao_divide(recwarn, mocker):
 
     # Só acórdãos: com monocráticas, o filtro de julgamento avisa das que não têm a data (outro teste).
     df = jus.scraper("tjpa").cjsg(
-        "", paginas=1, tipo=["acórdão"], data_julgamento_inicio="2024-03-05", data_julgamento_fim="2024-03-05"
+        "", paginas=1, tipo=["acórdão"], data_julgamento_inicio="2024-03-04", data_julgamento_fim="2024-03-06"
     )
 
-    assert len(df) == 25
+    assert len(df) == 100
     assert not [aviso for aviso in recwarn.list if issubclass(aviso.category, UserWarning)]
 
 

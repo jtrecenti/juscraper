@@ -70,17 +70,26 @@ def test_item_vazio_na_lista_e_recusado(schema: type[BaseModel], campo: str):
                 _valida(schema, campo, valor)
 
 
-@pytest.mark.parametrize(("schema", "campo"), CAMPOS_DE_LISTA)
+def _lista_vazia_e_sem_filtro(schema: type[BaseModel], campo: str) -> bool:
+    """Fora ``paginas`` e ``InputBaixarModaisSTM.tipos``, cujo contrato próprio recusa a lista vazia por desenho."""
+    return campo != "paginas" and (schema.__name__, campo) != ("InputBaixarModaisSTM", "tipos")
+
+
+def _aceita_texto_solto(schema: type[BaseModel], campo: str) -> bool:
+    info = schema.model_fields[campo]
+    return _item_valido(schema, campo) is not None and any(_tem_str(t) for t in _tipos_de_entrada(info))
+
+
+_SEM_FILTRO_COM_LISTA_VAZIA = [caso for caso in CAMPOS_DE_LISTA if _lista_vazia_e_sem_filtro(*caso.values)]
+_COM_TEXTO_SOLTO = [caso for caso in CAMPOS_DE_LISTA if _aceita_texto_solto(*caso.values)]
+
+
+@pytest.mark.parametrize(("schema", "campo"), _SEM_FILTRO_COM_LISTA_VAZIA)
 def test_lista_vazia_e_sem_filtro(schema: type[BaseModel], campo: str):
-    if campo == "paginas" or (schema.__name__, campo) == ("InputBaixarModaisSTM", "tipos"):
-        pytest.skip("contrato próprio: lista vazia levanta ValidationError por desenho")
     assert getattr(_valida(schema, campo, []), campo) is None
 
 
-@pytest.mark.parametrize(("schema", "campo"), CAMPOS_DE_LISTA)
+@pytest.mark.parametrize(("schema", "campo"), _COM_TEXTO_SOLTO)
 def test_texto_solto_em_branco_e_sem_filtro(schema: type[BaseModel], campo: str):
-    info = schema.model_fields[campo]
-    if _item_valido(schema, campo) is None or not any(_tem_str(t) for t in _tipos_de_entrada(info)):
-        pytest.skip("o campo não aceita texto solto")
     for branco in ("", " "):
         assert getattr(_valida(schema, campo, branco), campo) is None

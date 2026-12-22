@@ -18,6 +18,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.utils.pagination import retomada as retomada_mod
+from juscraper.utils.pagination.retomada import BANCO
 from tests.stf._collection_helpers import Source, data_payloads, make_rows
 
 
@@ -27,13 +28,13 @@ def stf():
 
 
 def _concluidas(pasta) -> list[str]:
-    with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con:
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
         sql = "SELECT chave FROM partes WHERE concluida = 1 ORDER BY ordem_aparicao"
         return [linha[0] for linha in con.execute(sql)]
 
 
 def _filhas(pasta) -> list[list[str]]:
-    with contextlib.closing(sqlite3.connect(pasta / "retomada.sqlite")) as con:
+    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
         return [
             json.loads(linha[0])
             for linha in con.execute("SELECT filhas FROM partes WHERE filhas IS NOT NULL ORDER BY ordem_aparicao")
@@ -197,7 +198,7 @@ def test_a_mesma_busca_escrita_de_outro_jeito_retoma_a_pasta(stf, tmp_path):
 def test_banco_corrompido_levanta_antes_de_requisitar(stf, tmp_path):
     source = Source(make_rows(3)).install()
     stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=2)
-    (tmp_path / "retomada.sqlite").write_bytes(b"corrompido")
+    (tmp_path / BANCO).write_bytes(b"corrompido")
     source.payloads.clear()
     with pytest.raises(PastaRecusadaError, match="corrompido"):
         stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=2)
@@ -268,7 +269,7 @@ def test_residual_sem_data_e_janela_propria_na_pasta(stf, tmp_path, monkeypatch)
 
     pd.testing.assert_frame_equal(df, sem_retomada)
     assert [bool(sem_data(body)) for body in data_payloads(source)] == [True]
-    with contextlib.closing(sqlite3.connect(tmp_path / "retomada.sqlite")) as con:
+    with contextlib.closing(sqlite3.connect(tmp_path / BANCO)) as con:
         assert con.execute("SELECT COUNT(*) FROM unidades WHERE parte = 'sem_data'").fetchone()[0] > 0
 
 

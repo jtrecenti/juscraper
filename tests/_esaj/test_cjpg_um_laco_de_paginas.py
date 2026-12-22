@@ -10,8 +10,6 @@ laço sem retomada refazia a busca perdida pela sessão.
 """
 from __future__ import annotations
 
-import warnings
-
 import pytest
 import responses
 
@@ -63,10 +61,8 @@ def test_pagina_de_captcha_e_recusada_em_todo_caminho(caminho, tmp_path, mocker)
     tjsp = jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=0)
     busca = {"classe": 8657, "data_julgamento_inicio": "04/09/2023", "data_julgamento_fim": "04/09/2023", **caminho}
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", UserWarning)
-        with pytest.raises(ColetaParcialError) as excecao:
-            tjsp.cjpg(**busca)
+    with pytest.raises(ColetaParcialError) as excecao:
+        tjsp.cjpg(**busca)
 
     assert "aptcha" in str(excecao.value)
     assert len(excecao.value.resultado) == (N - 10 if "paginas" in caminho else 10)

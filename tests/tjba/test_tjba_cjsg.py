@@ -130,8 +130,8 @@ class TestCJSGTJBA(CJSGComum):
         busca: dict[str, Any] = {
             "tamanho_pagina": 10, "data_publicacao_inicio": "2025-11-03", "data_publicacao_fim": "2025-11-04",
         }
-        with warnings.catch_warnings():  # o aviso da divisão, que tem teste próprio
-            warnings.simplefilter("ignore", UserWarning)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", UserWarning)  # o aviso da divisão, que tem teste próprio
             sem_retomada = scraper.cjsg("dano moral", **busca)
         pedidos: list[tuple[str, str, int]] = []
         cair = [True]  # a primeira página 2 (a terceira de uma janela) cai, com as duas anteriores gravadas
@@ -147,7 +147,7 @@ class TestCJSGTJBA(CJSGComum):
 
         monkeypatch.setattr(scraper, "_request_with_retry", contar)
         with warnings.catch_warnings():
-            warnings.simplefilter("ignore", UserWarning)
+            warnings.simplefilter("ignore", UserWarning)  # os avisos da divisão, que têm teste próprio
             with pytest.raises(ColetaParcialError, match="mesma retomada="):
                 scraper.cjsg("dano moral", retomada=tmp_path, **busca)
         gravados, interrompida = set(pedidos[:-1]), pedidos[-1]

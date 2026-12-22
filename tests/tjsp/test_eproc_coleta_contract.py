@@ -43,13 +43,15 @@ class PortalFalso:
     A faceta do campo filtrado ignora o próprio filtro, como no portal.
     ``ignorar_filtro`` devolve a busca sem os filtros de faceta;
     ``novas`` entram depois do primeiro pedido; ``repetir_id`` repete a
-    primeira decisão de cada resposta no lugar da última.
+    primeira decisão de cada resposta no lugar da última, e ``repetir_no_pedido``,
+    só na resposta desse pedido (contado a partir de 1).
     """
 
     decisoes: list[dict]
     ignorar_filtro: bool = False
     novas: list[dict] = field(default_factory=list)
     repetir_id: bool = False
+    repetir_no_pedido: int | None = None
     pedidos: list[dict[str, list[str]]] = field(default_factory=list)
 
     def pedir(self, corpo: list[tuple[str, str]]) -> bytes:
@@ -82,7 +84,8 @@ class PortalFalso:
         todas = achadas()
         primeiras = todas[:100]
         linhas = [{"id_jurisprudencia": d["id"], "processo": d["id"]} for d in primeiras]
-        if self.repetir_id and len(linhas) > 1:
+        repetir = self.repetir_id or len(self.pedidos) == self.repetir_no_pedido
+        if repetir and len(linhas) > 1:
             linhas[-1] = linhas[0]
         return PaginaDoEproc(len(todas), linhas, {c: v for c, v in facetas.items() if v})
 
@@ -197,14 +200,7 @@ def test_id_repetido_na_folha_levanta(coletar):
 def test_falha_depois_de_uma_folha_entrega_o_parcial(coletar):
     # O primeiro dia sai inteiro; no segundo, o portal repete um ID.
     decisoes = _decisoes(90) + _decisoes(90, DIA + timedelta(days=1), inicio=90)
-    portal = PortalFalso(decisoes)
-    original = portal.ler
-
-    def ler(bruto, **kwargs):
-        portal.repetir_id = len(portal.pedidos) == 3
-        return original(bruto, **kwargs)
-
-    portal.ler = ler  # type: ignore[method-assign]
+    portal = PortalFalso(decisoes, repetir_no_pedido=3)
     with pytest.raises(ColetaParcialError) as erro:
         coletar(portal, DIA, DIA + timedelta(days=1))
     assert len(erro.value.resultado) == 90
@@ -213,13 +209,6 @@ def test_falha_depois_de_uma_folha_entrega_o_parcial(coletar):
 def test_coleta_parcial_avisa_o_pedaco_cortado_antes_da_falha(coletar):
     # O primeiro dia não se parte (150, sem faceta com dois valores); no segundo, o portal repete um ID.
     decisoes = _decisoes(150) + _decisoes(90, DIA + timedelta(days=1), inicio=150)
-    portal = PortalFalso(decisoes)
-    original = portal.ler
-
-    def ler(bruto, **kwargs):
-        portal.repetir_id = len(portal.pedidos) == 3
-        return original(bruto, **kwargs)
-
-    portal.ler = ler  # type: ignore[method-assign]
+    portal = PortalFalso(decisoes, repetir_no_pedido=3)
     with pytest.warns(UserWarning, match=r"1 pedaço\(s\) passam de 100"), pytest.raises(ColetaParcialError):
         coletar(portal, DIA, DIA + timedelta(days=1))

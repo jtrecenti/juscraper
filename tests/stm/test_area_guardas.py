@@ -9,9 +9,8 @@ segunda rodada.
 from __future__ import annotations
 
 import ast
-import contextlib
+import json
 import re
-import sqlite3
 from collections.abc import Callable, Iterator
 from typing import Any
 
@@ -27,7 +26,7 @@ from juscraper.courts.stm.lote import PAUSA_ANTES_DA_SEGUNDA_RODADA
 from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
 from juscraper.courts.stm.movimentacoes_download import MODAL_URL as MODAL_DAS_MOVIMENTACOES_URL
 from tests._ast_do_pacote import arvores_do_pacote, nos_com_escopo, nos_da_arvore
-from tests._helpers import avisos_de_falha, queda_do_keep_alive
+from tests._helpers import avisos_de_falha, meta_da_retomada, queda_do_keep_alive
 from tests.schemas._output_columns import LEITURAS, resultados_lidos
 
 _PACOTE_STM = "courts/stm/"
@@ -157,8 +156,7 @@ def test_retomada_guarda_a_impressao_dos_ids_e_nao_a_lista(metodo, tmp_path):
         _LOTES[metodo](jus.scraper("stm", sleep_time=0), ids, retomada=tmp_path)
 
     assert not rsps.calls
-    with contextlib.closing(sqlite3.connect(tmp_path / "retomada.sqlite")) as con:
-        identidade = con.execute("SELECT valor FROM meta WHERE chave = 'identidade'").fetchone()[0]
+    identidade = json.dumps(meta_da_retomada(tmp_path, "identidade"))
     assert "nao-e-id-de-teste" not in identidade
     assert re.search(r'"[0-9a-f]{64}"', identidade)
 
