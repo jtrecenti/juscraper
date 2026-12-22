@@ -13,10 +13,14 @@ from juscraper.courts.tjba.download import _RESPOSTA, COLUNAS_DA_DECISAO
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
+# A decisão sem ``hash`` (3 de 11.361 linhas medidas em 16/11/2026) pode ter o mesmo processo, dia e órgão que outra:
+# a ementa a distingue, como o texto na chave de ``_chave_da_decisao``.
+CHAVE_DA_DECISAO = [*COLUNAS_DA_DECISAO, "ementa"]
+
 
 def _por_decisao(df: pd.DataFrame) -> pd.DataFrame:
     """As linhas na ordem da chave da decisão."""
-    return df.sort_values(COLUNAS_DA_DECISAO, kind="stable").reset_index(drop=True)
+    return df.sort_values(CHAVE_DA_DECISAO, kind="stable").reset_index(drop=True)
 
 
 @pytest.mark.integration
@@ -159,6 +163,6 @@ class TestCJSGTJBA(CJSGComum):
         pedidos.clear()
         assert scraper.cjsg_download("dano moral", retomada=tmp_path, **busca) == str(tmp_path)
         assert pedidos == []  # a coleta completa não pede nada
-        assert not df.duplicated(COLUNAS_DA_DECISAO).any()
-        assert not sem_retomada.duplicated(COLUNAS_DA_DECISAO).any()
+        assert not df.duplicated(CHAVE_DA_DECISAO).any()
+        assert not sem_retomada.duplicated(CHAVE_DA_DECISAO).any()
         pd.testing.assert_frame_equal(_por_decisao(df), _por_decisao(sem_retomada))

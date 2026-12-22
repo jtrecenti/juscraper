@@ -56,6 +56,8 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
         que se embaralha entre as páginas"). A tabela fica como o portal
         entregou; a repetição sai num :class:`~juscraper.courts.tjba.exceptions.DecisoesRepetidasWarning`.
         A coleta completa de :meth:`cjsg_download` (``paginas=None``) já a evita (ver :meth:`cjsg`).
+        Só as linhas com ``hash`` entram na conta: duas decisões sem ``hash`` do mesmo processo, dia e órgão
+        ficam na tabela, porque a coleta completa as distingue pelo texto, e não pelas colunas do aviso.
 
         Args:
             resultados_brutos: Lista devolvida por :meth:`cjsg_download` ou
@@ -65,7 +67,8 @@ class TJBAScraper(CjsgScraper[InputCJSGTJBA]):
             Uma linha por decisão entregue, com as colunas descritas em :meth:`cjsg`.
         """
         tabela = super().cjsg_parse(resultados_brutos)
-        # Sem o ``hash``, duas decisões do mesmo processo, dia e órgão empatam nas outras colunas.
+        # Sem o ``hash``, duas decisões do mesmo processo, dia e órgão empatam nas colunas de ``COLUNAS_DA_DECISAO``:
+        # a coleta completa as distingue pelo texto (``_chave_da_decisao``), mas a tabela não tem coluna para isso.
         n_repetidas = int((tabela.duplicated(COLUNAS_DA_DECISAO) & tabela["hash"].notna()).sum())
         if n_repetidas:
             quantas = "1 decisão veio repetida" if n_repetidas == 1 else f"{n_repetidas} decisões vieram repetidas"

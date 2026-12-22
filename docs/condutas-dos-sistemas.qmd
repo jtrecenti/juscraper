@@ -422,7 +422,7 @@ As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc
 
 **O efeito na pesquisa.** Ao remover duplicatas pelo código, decisões diferentes são apagadas. No TJBA, 2 decisões distintas sumiram assim.
 
-*Fontes:* [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA), [#490](https://github.com/jtrecenti/juscraper/issues/490) (TJMT).
+*Fontes:* [#694](https://github.com/jtrecenti/juscraper/pull/694) (TJBA), [#490](https://github.com/jtrecenti/juscraper/issues/490) (TJMT). No TJBA, o juscraper identifica a decisão pelo código, pelo processo, pela data de publicação e pelo órgão julgador; na que vem sem código, acrescenta o relator, a classe, o tipo, a ementa e o conteúdo, para não tomar por repetida uma decisão diferente do mesmo processo, dia e órgão.
 
 ### O que é público no processo não é aleatório
 

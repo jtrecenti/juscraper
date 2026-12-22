@@ -1,5 +1,6 @@
 """Offline contract tests for TJBA cjsg."""
 import json
+from typing import Any
 
 import pandas as pd
 import pytest
@@ -7,7 +8,7 @@ import responses
 from responses.matchers import json_params_matcher
 
 import juscraper as jus
-from juscraper.courts.tjba.download import COLUNAS_DA_DECISAO, FILTER_QUERY
+from juscraper.courts.tjba.download import COLUNAS_DA_DECISAO, FILTER_QUERY, _chave_da_decisao
 from juscraper.courts.tjba.exceptions import DecisoesNaoServidasWarning, DecisoesRepetidasWarning
 from tests._helpers import load_sample
 
@@ -158,3 +159,47 @@ def test_cjsg_completo_avisa_da_decisao_que_o_portal_nao_serve(mocker):
     assert pedidos == [0, 1] * 3
     assert len(df) == 19
     assert not df.duplicated(COLUNAS_DA_DECISAO).any()
+
+
+def _pagina_com_duas_decisoes_sem_hash() -> dict[str, Any]:
+    """A página 1 real, com 10 decisões e o total 10, em que as duas primeiras viram decisões distintas sem ``hash``.
+
+    As duas são do mesmo processo, dia e órgão julgador e só diferem no texto: o caso de 3 das 11.361 linhas de
+    "dano moral" de 01/01 a 20/02/2024 (medido em 16/11/2026).
+    """
+    pagina: dict[str, Any] = json.loads(load_sample("tjba", "cjsg/results_normal_page_01.json"))
+    pagina["data"]["filter"].update(itemCount=10, pageCount=1)
+    primeira, segunda = pagina["data"]["filter"]["decisoes"][:2]
+    segunda.update({k: primeira[k] for k in ("numeroProcesso", "dataPublicacao", "orgaoJulgador")})
+    for decisao, texto in ((primeira, "primeira"), (segunda, "segunda")):
+        decisao.update(hash=None, ementa=f"Ementa {texto}", conteudo=f"<p>Voto {texto}</p>")
+    return pagina
+
+
+def test_chave_da_decisao_sem_hash_distingue_o_texto_e_a_com_hash_segue_a_mesma():
+    """Sem ``hash``, o texto entra na chave; com ``hash``, a chave são só os quatro campos de sempre."""
+    primeira, segunda = _pagina_com_duas_decisoes_sem_hash()["data"]["filter"]["decisoes"][:2]
+    assert _chave_da_decisao(primeira) != _chave_da_decisao(segunda)
+    com_hash = {**primeira, "hash": "abc"}
+    assert _chave_da_decisao(com_hash) == ("abc", primeira["numeroProcesso"], primeira["dataPublicacao"], "9")
+    assert _chave_da_decisao({**segunda, "hash": "abc"}) == _chave_da_decisao(com_hash)
+
+
+@responses.activate
+def test_cjsg_completo_nao_descarta_a_decisao_sem_hash_do_mesmo_processo_dia_e_orgao(mocker, recwarn):
+    """Duas decisões sem ``hash`` que só diferem no texto contam como duas: sem repasse inútil nem aviso falso."""
+    mocker.patch("time.sleep")
+    pedidos: list[int] = []
+
+    def responder(request):
+        pedidos.append(json.loads(request.body)["variables"]["pageNumber"])
+        return (200, {"Content-Type": "application/json"}, json.dumps(_pagina_com_duas_decisoes_sem_hash()))
+
+    responses.add_callback(responses.POST, BASE, callback=responder, content_type="application/json")
+
+    df = jus.scraper("tjba").cjsg("dano moral")
+
+    assert pedidos == [0]  # as 10 chaves distintas somam o total, sem passada extra
+    assert len(df) == 10
+    assert df["ementa"].iloc[:2].tolist() == ["Ementa primeira", "Ementa segunda"]
+    assert not [aviso for aviso in recwarn if issubclass(aviso.category, DecisoesNaoServidasWarning)]
