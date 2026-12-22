@@ -1,5 +1,9 @@
 """Gates de contrato público da retomada: todo endpoint com >1 requisição aceita ``retomada=``.
 
+A exceção (uma requisição só, login) fica em ``SEM_RETOMADA``, com o motivo. A pasta ausente ou vazia começa a coleta;
+a mesma busca continua sem pedir o que já está gravado; outra busca, banco corrompido ou pasta de outro tribunal ou
+método levanta ``PastaRecusadaError`` antes de requisitar, sem apagar nada.
+
 Mantém só as guardas de contrato externo (sem policiar detalhes internos):
 - todo método com mais de uma requisição aceita ``retomada=`` (salvo ``SEM_RETOMADA``);
 - todo laço comum chamado num raspador recebe ``retomada=`` / ``inp=`` (salvo ``EXCECOES``);
@@ -71,7 +75,7 @@ def test_todo_laco_comum_recebe_retomada():
     chamadas = {caminho: len(linhas) for caminho, linhas in achados_nos_raspadores(_sem_retomada).items()}
     esperadas = {caminho: n for caminho, (n, _) in EXCECOES.items()}
     assert chamadas == esperadas, (
-        "Laço comum sem retomada=: ligue a retomada no raspador (docs/_dev/retomada.md) "
+        "Laço comum sem retomada=: passe retomada= ou inp= ao laço comum no raspador "
         f"ou registre o motivo em EXCECOES. Chamadas sem retomada=: {chamadas}; em EXCECOES: {esperadas}"
     )
 
@@ -90,7 +94,7 @@ def test_todo_endpoint_que_faz_mais_de_uma_requisicao_aceita_retomada():
     )
     assert not sem, (
         "Endpoint sem retomada=: herde RetomadaMixin no schema e ligue o download por baixar_com_retomada "
-        f"(docs/_dev/retomada.md), ou registre o motivo em SEM_RETOMADA. {sem}"
+        f"(e o *_parse(pasta) devolve tabela_da_retomada), ou registre o motivo em SEM_RETOMADA. {sem}"
     )
     ligados = sorted(
         f"{sigla}.{endpoint}"
