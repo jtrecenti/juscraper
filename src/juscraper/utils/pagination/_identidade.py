@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import PurePath
 from typing import TYPE_CHECKING, Any, get_args
 
@@ -63,6 +63,27 @@ def normalizar_caminhos(identidade: dict[str, Any], campos: Iterable[str]) -> di
         nome: PurePath(valor).as_posix() for nome in campos if isinstance(valor := busca.get(nome), str) and valor
     }
     return {**identidade, "busca": {**busca, **normalizados}} if normalizados else identidade
+
+
+#: ``(tribunal, método)`` -> parâmetros que saíram da API, com o único valor que a pasta gravada antes da
+#: saída pode trazer na busca. É a migração das pastas do formato 1 (``FORMATO`` de :mod:`.retomada`):
+#: :func:`sem_campos_retirados` os tira da busca gravada antes da comparação, e a busca nova já não os
+#: grava. Sai inteira quando o formato mudar.
+CAMPOS_RETIRADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
+    # ``method`` do TJSP, que só aceitava ``"html"``, saiu depois da 0.7.0.
+    ("TJSP", "cpopg"): {"method": "html"},
+    ("TJSP", "cposg"): {"method": "html"},
+}
+
+
+def sem_campos_retirados(gravada: dict[str, Any]) -> dict[str, Any]:
+    """A identidade ``gravada`` na pasta sem os :data:`CAMPOS_RETIRADOS` que trazem o valor de antes."""
+    retirados = CAMPOS_RETIRADOS.get((gravada.get("tribunal", ""), gravada.get("metodo", "")))
+    busca = gravada.get("busca")
+    if not retirados or not isinstance(busca, dict):
+        return gravada
+    busca = {chave: valor for chave, valor in busca.items() if chave not in retirados or valor != retirados[chave]}
+    return {**gravada, "busca": busca}
 
 
 def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str | None:
