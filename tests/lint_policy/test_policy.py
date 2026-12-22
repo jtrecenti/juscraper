@@ -7,12 +7,14 @@ from pathlib import Path
 
 import pytest
 
+from tests._helpers import trocar
+
 RAIZ = Path(__file__).resolve().parents[2]
 
 
-def executar_gate(raiz, *argumentos):
+def executar_gate(raiz):
     return subprocess.run(
-        [sys.executable, str(raiz / "scripts/check_lint_policy.py"), *argumentos],
+        [sys.executable, str(raiz / "scripts/check_lint_policy.py")],
         cwd=raiz, check=False, capture_output=True, encoding="utf-8",
     )
 
@@ -209,16 +211,9 @@ def test_lista_de_noqa_malformada_falha(repositorio, entrada):
     assert "noqa_aceitos.toml" in resultado.stderr
 
 
-def test_diretiva_de_arquivo_inteiro_tambem_precisa_estar_na_lista(repositorio):
-    gravar_modulo_novo(repositorio, '# ruff: noqa: T201 - o arquivo todo\nprint("x")')
-    resultado = executar_gate(repositorio)
-    assert resultado.returncode == 1
-    assert "# noqa: T201 fora da lista" in resultado.stderr
-
-
 @pytest.mark.parametrize("diretiva", ["# ruff: noqa: ARG001 - o arquivo todo", "# flake8: noqa", "# ruff: noqa"])
-@pytest.mark.parametrize("pasta", ["tests", "scripts"])
-def test_dispensa_de_arquivo_inteiro_falha_fora_de_src(repositorio, diretiva, pasta):
+@pytest.mark.parametrize("pasta", ["src", "tests", "scripts"])
+def test_dispensa_de_arquivo_inteiro_falha(repositorio, diretiva, pasta):
     (repositorio / pasta / "novo.py").write_text(f"{diretiva}\ndef obter(valor):\n    return 1\n", encoding="utf-8")
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
@@ -233,9 +228,24 @@ def test_dispensa_de_arquivo_inteiro_falha_fora_de_src(repositorio, diretiva, pa
 ], ids=["per-file-ignores", "ignore", "extend-ignore", "extend-exclude"])
 def test_dispensa_nova_na_regua_do_pyproject_falha(repositorio, original, alterado):
     arquivo = repositorio / "pyproject.toml"
-    texto = arquivo.read_text(encoding="utf-8")
-    assert texto.count(original) == 1
-    arquivo.write_text(texto.replace(original, alterado), encoding="utf-8")
+    arquivo.write_text(trocar(arquivo.read_text(encoding="utf-8"), original, alterado), encoding="utf-8")
     resultado = executar_gate(repositorio)
     assert resultado.returncode == 1
     assert "difere da régua permanente" in resultado.stderr
+
+
+@pytest.mark.parametrize("caminho", ["ruff.toml", "tests/ruff.toml", "tests/sub/.ruff.toml"])
+def test_configuracao_do_ruff_fora_do_pyproject_falha(repositorio, caminho):
+    arquivo = repositorio / caminho
+    arquivo.parent.mkdir(parents=True, exist_ok=True)
+    arquivo.write_text('[lint]\nignore = ["ARG001"]\n', encoding="utf-8")
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert f"{caminho}: configuração do Ruff fora do pyproject.toml da raiz" in resultado.stderr
+
+
+def test_pyproject_aninhado_com_ruff_falha(repositorio):
+    (repositorio / "tests/pyproject.toml").write_text('[tool.ruff.lint]\nignore = ["ARG001"]\n', encoding="utf-8")
+    resultado = executar_gate(repositorio)
+    assert resultado.returncode == 1
+    assert "tests/pyproject.toml: configuração do Ruff fora" in resultado.stderr

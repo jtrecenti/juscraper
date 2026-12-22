@@ -1,7 +1,9 @@
-"""Confere os caminhos de dispensa do Ruff: a régua do pyproject.toml, o `# noqa` de arquivo inteiro e o de `src/`."""
+"""Confere os caminhos de dispensa do Ruff: régua, arquivos de configuração, `# noqa` de arquivo e o de `src/`."""
 
 import argparse
 import contextlib
+import io
+import os
 import re
 import sys
 import tokenize
@@ -10,9 +12,8 @@ from pathlib import Path
 
 ARQUIVO_NOQA_ACEITOS = "scripts/noqa_aceitos.toml"
 PADRAO_CODIGO_COMPLETO = re.compile(r"[A-Z]+[0-9]{3,4}")
-# Cobre também a diretiva de arquivo inteiro do Ruff e do flake8 (prefixo ruff: ou flake8: antes do noqa).
 PADRAO_NOQA = re.compile(
-    r"#\s*(?:(?:ruff|flake8)\s*:\s*)?noqa\s*:\s*"
+    r"#\s*noqa\s*:\s*"
     r"(?P<codigos>[A-Z]+[0-9]+(?:\s*,\s*[A-Z]+[0-9]+)*)(?P<resto>[^#]*)",
     re.IGNORECASE,
 )
@@ -32,9 +33,11 @@ REGUA_PERMANENTE = {
 CHAVES_DE_DISPENSA = (
     "exclude", "extend-exclude", "per-file-ignores", "extend-per-file-ignores",
     "lint.ignore", "lint.extend-ignore", "lint.per-file-ignores", "lint.extend-per-file-ignores",
-    "lint.exclude", "lint.extend-exclude",
+    "lint.exclude", "lint.extend-exclude", "extend",
 )
-PASTAS_COM_PYTHON = ("src", "tests", "scripts", "docs")
+# Pastas que o Ruff não lê: as ocultas (.git, .venv), os samples (extend-exclude) e a saída do Sphinx.
+PASTAS_FORA = {"samples", "_build", "__pycache__"}
+CONFIGURACOES_DO_RUFF = {"ruff.toml", ".ruff.toml"}
 DIRETIVA_DE_ARQUIVO = re.compile(r"#\s*(?:ruff|flake8)\s*:\s*noqa\b", re.IGNORECASE)
 
 
@@ -54,29 +57,42 @@ def conferir_regua(raiz: Path) -> list[str]:
     return erros
 
 
-def arquivos_python(raiz: Path) -> list[Path]:
-    """Os ``.py`` das pastas de código, sem os samples e a saída do Sphinx."""
-    return sorted(
-        arquivo for pasta in PASTAS_COM_PYTHON for arquivo in (raiz / pasta).rglob("*.py")
-        if "samples" not in arquivo.relative_to(raiz).parts and "_build" not in arquivo.relative_to(raiz).parts
-    )
+def arquivos_do_repositorio(raiz: Path) -> list[Path]:
+    """Os arquivos que o Ruff alcança, relativos à raiz, sem entrar nas pastas que ele não lê."""
+    encontrados: list[Path] = []
+    for pasta, subpastas, nomes in os.walk(raiz):
+        subpastas[:] = sorted(nome for nome in subpastas if not nome.startswith(".") and nome not in PASTAS_FORA)
+        encontrados.extend(Path(pasta, nome).relative_to(raiz) for nome in sorted(nomes))
+    return encontrados
 
 
-def comentarios(arquivo: Path) -> list[tokenize.TokenInfo]:
-    """Os comentários do arquivo; o que não tokeniza (erro de sintaxe) fica para o Ruff, que o acusa."""
-    with contextlib.suppress(SyntaxError, tokenize.TokenError, UnicodeDecodeError), tokenize.open(arquivo) as origem:
-        return [token for token in tokenize.generate_tokens(origem.readline) if token.type == tokenize.COMMENT]
+def conferir_configuracoes(raiz: Path, arquivos: list[Path]) -> list[str]:
+    """Rejeita configuração do Ruff fora do pyproject.toml da raiz: o Ruff usa a mais próxima de cada arquivo."""
+    return [
+        f"{arquivo.as_posix()}: configuração do Ruff fora do pyproject.toml da raiz: a régua fica só nele"
+        for arquivo in arquivos
+        if arquivo.name in CONFIGURACOES_DO_RUFF or (
+            arquivo.name == "pyproject.toml" and arquivo.parent != Path()
+            and "ruff" in tomllib.loads((raiz / arquivo).read_text(encoding="utf-8")).get("tool", {})
+        )
+    ]
+
+
+def comentarios(texto: str) -> list[tokenize.TokenInfo]:
+    """Os comentários do código; o que não tokeniza (erro de sintaxe) fica para o Ruff, que o acusa."""
+    with contextlib.suppress(SyntaxError, tokenize.TokenError):
+        tokens = tokenize.generate_tokens(io.StringIO(texto).readline)
+        return [token for token in tokens if token.type == tokenize.COMMENT]
     return []
 
 
-def conferir_diretivas_de_arquivo(raiz: Path) -> list[str]:
+def conferir_diretivas_de_arquivo(textos: dict[Path, str]) -> list[str]:
     """Rejeita ``# ruff: noqa`` e ``# flake8: noqa``, que dispensam o arquivo inteiro."""
     return [
-        f"{arquivo.relative_to(raiz).as_posix()}:{token.start[0]}: dispensa do arquivo inteiro proibida: "
+        f"{arquivo.as_posix()}:{token.start[0]}: dispensa do arquivo inteiro proibida: "
         "corrija o código ou use # noqa: CÓDIGO - motivo na linha"
-        for arquivo in arquivos_python(raiz)
-        if "noqa" in arquivo.read_text(encoding="utf-8", errors="replace")
-        for token in comentarios(arquivo) if DIRETIVA_DE_ARQUIVO.search(token.string)
+        for arquivo, texto in textos.items() if DIRETIVA_DE_ARQUIVO.search(texto)
+        for token in comentarios(texto) if DIRETIVA_DE_ARQUIVO.search(token.string)
     ]
 
 
@@ -103,31 +119,21 @@ def ler_noqa_aceitos(texto: str) -> dict[tuple[str, str], str]:
     return aceitos
 
 
-def noqa_de_src(raiz: Path) -> list[tuple[str, int, str, str]]:
+def noqa_de_src(textos: dict[Path, str]) -> list[tuple[str, int, str, str]]:
     """Cada ``# noqa: CÓDIGO`` dos comentários de ``src/``: arquivo, linha, código e o que vem depois dos códigos."""
-    achados: list[tuple[str, int, str, str]] = []
-    for arquivo in sorted((raiz / "src").rglob("*.py")):
-        relativo = arquivo.relative_to(raiz).as_posix()
-        if "noqa" not in arquivo.read_text(encoding="utf-8", errors="replace"):
-            continue
-        # Arquivo que não tokeniza (erro de sintaxe) fica para o Ruff, que o acusa como invalid-syntax.
-        with contextlib.suppress(SyntaxError, tokenize.TokenError), tokenize.open(arquivo) as origem:
-            for token in tokenize.generate_tokens(origem.readline):
-                if token.type != tokenize.COMMENT:
-                    continue
-                for encontrado in PADRAO_NOQA.finditer(token.string):
-                    resto = encontrado["resto"].strip()
-                    achados.extend(
-                        (relativo, token.start[0], codigo, resto)
-                        for codigo in re.split(r"\s*,\s*", encontrado["codigos"].upper())
-                    )
-    return achados
+    return [
+        (arquivo.as_posix(), token.start[0], codigo, encontrado["resto"].strip())
+        for arquivo, texto in textos.items() if arquivo.parts[0] == "src" and "noqa" in texto
+        for token in comentarios(texto)
+        for encontrado in PADRAO_NOQA.finditer(token.string)
+        for codigo in re.split(r"\s*,\s*", encontrado["codigos"].upper())
+    ]
 
 
-def conferir_noqa(raiz: Path) -> list[str]:
+def conferir_noqa(raiz: Path, textos: dict[Path, str]) -> list[str]:
     """Rejeita ``# noqa`` de ``src/`` fora da lista, sem justificativa na linha ou obsoleto na lista."""
     aceitos = ler_noqa_aceitos((raiz / ARQUIVO_NOQA_ACEITOS).read_text(encoding="utf-8"))
-    achados = noqa_de_src(raiz)
+    achados = noqa_de_src(textos)
     erros = []
     for arquivo, linha, codigo, resto in achados:
         if (arquivo, codigo) not in aceitos:
@@ -146,21 +152,34 @@ def conferir_noqa(raiz: Path) -> list[str]:
     return erros
 
 
+def conferir(raiz: Path) -> list[str]:
+    """Os quatro controles, com uma leitura só de cada arquivo Python."""
+    arquivos = arquivos_do_repositorio(raiz)
+    textos = {
+        arquivo: (raiz / arquivo).read_text(encoding="utf-8", errors="replace")
+        for arquivo in arquivos if arquivo.suffix == ".py"
+    }
+    return (
+        conferir_regua(raiz) + conferir_configuracoes(raiz, arquivos) + conferir_diretivas_de_arquivo(textos)
+        + conferir_noqa(raiz, textos)
+    )
+
+
 def main() -> int:
     """Executa o mesmo controle no pre-commit e no CI."""
     argparse.ArgumentParser(description=__doc__).parse_args()
     raiz = Path(__file__).resolve().parents[1]
     try:
-        erros = conferir_regua(raiz) + conferir_diretivas_de_arquivo(raiz) + conferir_noqa(raiz)
-    except (OSError, ValueError, TypeError) as erro:
+        erros = conferir(raiz)
+    except (OSError, ValueError) as erro:
         sys.stderr.write(f"Política de lint inválida: {erro}\n")
         return 1
     if erros:
         sys.stderr.write("\n".join(erros) + "\n")
         return 1
     sys.stdout.write(
-        "Política de lint válida: régua do Ruff sem dispensa nova, nenhuma dispensa de arquivo inteiro e todo "
-        "# noqa de src/ na lista de exceções aceitas.\n",
+        "Política de lint válida: régua do Ruff só no pyproject.toml e sem dispensa nova, nenhuma dispensa de "
+        "arquivo inteiro e todo # noqa de src/ na lista de exceções aceitas.\n",
     )
     return 0
 

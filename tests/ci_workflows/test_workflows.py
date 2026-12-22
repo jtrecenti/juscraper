@@ -368,10 +368,9 @@ def test_hooks_de_ferramenta_leem_a_regua_so_da_configuracao():
     # O `uv run ruff check` não recebe caminhos: o hook também não filtra
     # arquivos, e o que fica de fora sai pelo extend-exclude do pyproject.toml.
     assert not {"files", "exclude"} & set(hooks["ruff-check"])
-    # Nem na raiz nem em subpasta: o Ruff usa a configuração mais próxima do arquivo, e um ruff.toml em tests/
-    # dispensaria regras sem passar pelo pyproject.toml.
+    # Nem na raiz nem em subpasta (a do Ruff, scripts/check_lint_policy.py também recusa).
     outras_fontes = {"setup.cfg", "tox.ini", ".flake8", ".isort.cfg", ".pylintrc", "pylintrc", "mypy.ini",
-                     ".mypy.ini", "ruff.toml", ".ruff.toml", ".bandit", ".coveragerc", "pytest.ini"}
+                     ".mypy.ini", ".bandit", ".coveragerc", "pytest.ini"}
     # -z: sem ele, o Git põe entre aspas o caminho com acento, e o nome do arquivo não casaria.
     saida = git_saida(RAIZ, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
     arquivos = [Path(caminho) for caminho in saida.split("\0") if caminho]
