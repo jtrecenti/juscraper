@@ -372,8 +372,9 @@ def test_hooks_de_ferramenta_leem_a_regua_so_da_configuracao():
     # dispensaria regras sem passar pelo pyproject.toml.
     outras_fontes = {"setup.cfg", "tox.ini", ".flake8", ".isort.cfg", ".pylintrc", "pylintrc", "mypy.ini",
                      ".mypy.ini", "ruff.toml", ".ruff.toml", ".bandit", ".coveragerc", "pytest.ini"}
-    arquivos = [Path(caminho) for caminho in git_saida(RAIZ, "ls-files", "--cached", "--others", "--exclude-standard")
-                .splitlines()]
+    # -z: sem ele, o Git põe entre aspas o caminho com acento, e o nome do arquivo não casaria.
+    saida = git_saida(RAIZ, "ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    arquivos = [Path(caminho) for caminho in saida.split("\0") if caminho]
     assert [caminho for caminho in arquivos if caminho.name in outras_fontes] == []
     assert [caminho for caminho in arquivos if caminho.name == "pyproject.toml"] == [Path("pyproject.toml")]
 
