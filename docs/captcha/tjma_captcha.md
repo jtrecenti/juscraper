@@ -93,10 +93,36 @@ O código do site também traz um componente do Cloudflare Turnstile (sitekey
 `0x4AAAAAACrrGI-p0Npl1vr2`; `/v1/util/turnstile/check_habilitado` responde
 `{"habilitado": 1}`), que a página de jurisprudência ainda não usa.
 
+## Revalidação (2026-12-22): Chrome comum
+
+Testado a partir de um IP residencial no Brasil, num Google Chrome aberto como
+processo comum (com janela, perfil temporário e
+`--disable-blink-features=AutomationControlled`, como o `abrir_navegador` do
+`auth_govbr()`), com o Playwright ligado a ele só pelo protocolo de depuração
+(CDP).
+
+| Tentativa | Resultado |
+| --- | --- |
+| `grecaptcha.execute()` | token em 1,1 s, sem o desafio de imagens |
+| A busca que a página dispara com esse token e o campo de texto vazio | HTTP 400, `{"error": "incorrect_captcha"}` |
+| `GET /v1/util/gera_captcha` por `requests`, logo depois | HTTP 404 (`lighttpd`) |
+| Abrir o Jurisconsult de novo, no navegador e por `requests` | página "PJe: Acesso Negado [403]", entregue com HTTP 200; o acesso voltou em menos de uma hora |
+| Texto "ABCDE" digitado no formulário, botão CONSULTAR | o pedido leva `Authorization: Bearer <tokenCaptcha> ABCDE`; HTTP 400, `incorrect_captcha` |
+| `txtcaptcha` (modelo padrão, 5 caracteres) lendo a imagem de `gera_captcha`, 9 tentativas por `requests` | 9 recusadas com `incorrect_captcha` |
+
+O token do Google sai sem desafio, mas o `txtcaptcha` não lê o captcha de
+texto. A imagem vem em `imagem` como texto hexadecimal de um JPEG em base64. O
+token JWT de `gera_captcha` não traz a resposta: o campo `value` é só um
+carimbo de tempo. Como o servidor confere o texto antes do token do Google
+(`incorrect_captcha` para o texto errado, `invalid_captcha_g` para o texto
+certo sem token do Google), a resposta dele serve para rotular imagens, se um
+dia for preciso treinar um modelo para esse captcha.
+
 ## Situação
 
 - **Primeira verificação:** 2026-04-11
-- **Última verificação:** 2026-12-10
-- **Tipo:** captcha de texto mais Google reCAPTCHA v2 invisível (desafio de imagens)
+- **Última verificação:** 2026-12-22
+- **Tipo:** captcha de texto mais Google reCAPTCHA v2 invisível (desafio de
+  imagens num navegador controlado por automação; sem desafio num Chrome comum)
 - **Backend confere o token:** sim, os dois
 - **Decisão:** não suportado ([#375](https://github.com/jtrecenti/juscraper/issues/375)).

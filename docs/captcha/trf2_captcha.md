@@ -65,10 +65,32 @@ Testado a partir de um IP residencial no Brasil, nos três endereços.
 
 Não foi encontrado nenhum outro caminho público sem o captcha.
 
+## Revalidação (2026-12-22): Chrome comum
+
+Testado a partir de um IP residencial no Brasil, num Google Chrome aberto como
+processo comum (com janela, perfil temporário e
+`--disable-blink-features=AutomationControlled`, como o `abrir_navegador` do
+`auth_govbr()`). Numa rodada, o Playwright se ligou ao Chrome pelo protocolo de
+depuração (CDP) logo na abertura; na outra, só 75 s depois, quando a pessoa já
+tinha clicado.
+
+| Tentativa | Resultado |
+| --- | --- |
+| Abrir o formulário e esperar 30 s | aparece a caixa "Confirme que é humano"; sem token |
+| Uma pessoa clica, com o Playwright ligado desde a abertura | a Cloudflare recusa ("Falha na verificação") |
+| Uma pessoa clica, com o Playwright ligado só depois | "Sucesso!"; token no campo `cf-turnstile-response` |
+| POST por `requests`, numa sessão nova, com esse token | a consulta passa, sem "Código da imagem (captcha) incorreto." |
+| O mesmo token de novo, em outra sessão | "Código da imagem (captcha) incorreto." |
+| `turnstile.reset()`, já com o Playwright ligado, sem clique | sem token em 40 s |
+
+O clique de uma pessoa recebe o token quando nenhum programa está ligado ao
+Chrome durante a verificação, mas cada busca pede um token novo e, portanto,
+um clique novo.
+
 ## Situação
 
 - **Primeiro registro:** 2026-05-18 ([#266](https://github.com/jtrecenti/juscraper/issues/266))
-- **Última verificação:** 2026-12-10
+- **Última verificação:** 2026-12-22
 - **Tipo:** Cloudflare Turnstile (interativo, pede o clique de uma pessoa)
 - **Backend confere o token:** sim
 - **Decisão:** não suportado ([#373](https://github.com/jtrecenti/juscraper/issues/373)).

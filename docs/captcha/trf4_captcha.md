@@ -66,6 +66,13 @@ Testado a partir de um IP residencial no Brasil.
 
 Não foi encontrada nenhuma API JSON pública.
 
+## Tentativa de revalidação (2026-12-22)
+
+A consulta unificada (`consulta.trf4.jus.br` e `www2.trf4.jus.br`, inclusive a
+página intermediária `consulta_processual_valida_pesquisa`) respondia HTTP 500
+a todo pedido, no navegador e por `requests`, e o teste no Chrome comum não
+pôde ser feito. A consulta pública do eproc continuava desativada.
+
 ## Situação
 
 - **Primeiro registro:** 2026-05-18 ([#266](https://github.com/jtrecenti/juscraper/issues/266))
