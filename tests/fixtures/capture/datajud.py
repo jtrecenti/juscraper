@@ -106,13 +106,7 @@ def _post(session: requests.Session, alias: str, payload: dict[str, Any], chave:
     return session.post(f"{BASE_API_URL}/{alias}/_search", json=payload, headers=headers, timeout=60)
 
 
-def _capture(
-    session: requests.Session,
-    payload: dict[str, Any],
-    dest: Path,
-    filename: str,
-    max_movs: int = 0,
-) -> dict[str, Any]:
+def _buscar(session: requests.Session, payload: dict[str, Any], filename: str) -> dict[str, Any]:
     response = _post(session, ALIAS, payload, API_KEY)
     response.raise_for_status()
     body: dict[str, Any] = response.json()
@@ -120,24 +114,37 @@ def _capture(
     # ``hits`` incompleto (até vazio): gravar isso viraria sample errado.
     if parcial := _descrever_resposta_parcial(body, "o sample ficaria incompleto; tente mais tarde"):
         raise SystemExit(f"[datajud] {filename}: {parcial}")
-    body = _sanitize(body, max_movs)
+    return body
+
+
+def _gravar(dest: Path, filename: str, body: dict[str, Any]) -> None:
     dump(
         dest / filename,
         json.dumps(body, ensure_ascii=False, indent=2).encode("utf-8"),
     )
     n_hits = len(body.get("hits", {}).get("hits") or [])
     logger.info("[datajud] wrote %s (%s hits)", filename, n_hits)
+
+
+def _capture(session: requests.Session, payload: dict[str, Any], dest: Path, filename: str) -> dict[str, Any]:
+    body = _sanitize(_buscar(session, payload, filename))
+    _gravar(dest, filename, body)
     return body
 
 
 def _capture_com_movs(session: requests.Session, dest: Path, cnj: str) -> None:
-    """``single_page_com_movs.json``: o processo ``cnj`` com ``mostrar_movs=True``."""
+    """``single_page_com_movs.json``: o processo ``cnj`` com ``mostrar_movs=True``.
+
+    Confere os movimentos antes de gravar: sem eles em cada hit, o sample já
+    gravado fica como está.
+    """
+    filename = "single_page_com_movs.json"
     payload = build_payload(numero_processo=cnj, mostrar_movs=True, tamanho_pagina=1000)
-    body = _capture(session, payload, dest, "single_page_com_movs.json", MOVS_NO_SAMPLE)
+    body = _buscar(session, payload, filename)
     hits = body.get("hits", {}).get("hits") or []
-    if not hits or not (hits[0].get("_source") or {}).get("movimentos"):
-        (dest / "single_page_com_movs.json").unlink()
+    if not hits or not all((hit.get("_source") or {}).get("movimentos") for hit in hits):
         raise SystemExit(f"[datajud] {cnj} voltou sem movimentos; o sample não serve ao contrato.")
+    _gravar(dest, filename, _sanitize(body, MOVS_NO_SAMPLE))
 
 
 def _cnj_do_single_page(dest: Path) -> str:
@@ -168,11 +175,14 @@ def main() -> None:
     ``single_page`` capture filters by a CNJ lifted from page 1 to keep
     the result deterministic.
     """
+    modo = sys.argv[1:]
+    if modo not in ([], ["com_movs"]):
+        raise SystemExit("uso: python -m tests.fixtures.capture.datajud [com_movs]")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     dest = samples_dir_for("datajud", endpoint="listar_processos")
 
     session = requests.Session()
-    if sys.argv[1:] == ["com_movs"]:
+    if modo == ["com_movs"]:
         _capture_com_movs(session, dest, _cnj_do_single_page(dest))
         return
     capturar_chave_invalidada(session, dest)

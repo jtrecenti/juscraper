@@ -1,4 +1,5 @@
 """``parse_datajud_api_response``: a resposta do Elasticsearch vira o DataFrame de ``listar_processos``."""
+import copy
 import json
 
 import pytest
@@ -69,33 +70,36 @@ def test_cada_hit_vira_uma_linha_com_o_source_como_veio():
 
 
 def _com_movs() -> dict:
-    """``single_page_com_movs.json``: o processo do ``single_page.json`` capturado com ``mostrar_movs=True``."""
+    """``single_page_com_movs.json``: o processo do ``single_page.json`` capturado com ``mostrar_movs=True``.
+
+    A API pública atual só devolve ``movimentos``; ``movimentacoes`` é o nome
+    antigo, que o parser trata igual. Ele recebe a primeira movimentação real,
+    uma lista diferente, para cada chave ser conferida por si.
+    """
     resposta: dict = json.loads(load_sample("datajud", "listar_processos/single_page_com_movs.json"))
+    for hit in resposta["hits"]["hits"]:
+        hit["_source"]["movimentacoes"] = hit["_source"]["movimentos"][:1]
     return resposta
-
-
-def _movimentos_do_sample() -> list[list[dict]]:
-    movimentos = [hit["_source"]["movimentos"] for hit in _com_movs()["hits"]["hits"]]
-    assert movimentos, "o sample precisa trazer hits"
-    assert all(movimentos), "o sample precisa trazer movimentos em cada hit"
-    return movimentos
 
 
 @pytest.mark.parametrize("kwargs", [pytest.param({}, id="default"), pytest.param({"mostrar_movs": True}, id="true")])
 def test_mostrar_movs_mantem_as_movimentacoes(kwargs):
-    df = parse_datajud_api_response(_com_movs(), **kwargs)
+    resposta = _com_movs()
+    sources = [hit["_source"] for hit in resposta["hits"]["hits"]]
 
-    assert df["movimentos"].tolist() == _movimentos_do_sample()
+    df = parse_datajud_api_response(resposta, **kwargs)
+
+    assert all(source["movimentos"] for source in sources)
+    assert df["movimentos"].tolist() == [source["movimentos"] for source in sources]
+    assert df["movimentacoes"].tolist() == [source["movimentacoes"] for source in sources]
 
 
 def test_sem_mostrar_movs_tira_as_duas_chaves_de_movimentacao():
     resposta = _com_movs()
-    source = resposta["hits"]["hits"][0]["_source"]
-    # A API pública atual só devolve ``movimentos``; ``movimentacoes`` é o nome
-    # antigo, que o parser também tira. Ele recebe a mesma lista real.
-    source["movimentacoes"] = source["movimentos"]
+    original = copy.deepcopy(resposta)
 
     df = parse_datajud_api_response(resposta, mostrar_movs=False)
 
+    source = resposta["hits"]["hits"][0]["_source"]
     assert df.columns.tolist() == [c for c in source if c not in {"movimentos", "movimentacoes"}]
-    assert [source["movimentos"]] == _movimentos_do_sample()  # o original fica intacto
+    assert resposta == original
