@@ -35,6 +35,7 @@ Notas:
 """
 
 import importlib
+import shutil
 import sys
 import threading
 from pathlib import Path
@@ -316,6 +317,11 @@ def main() -> None:
     tqdm = importlib.import_module("tqdm").tqdm
     tqdm.monitor_interval = 0
     tqdm.set_lock(threading.RLock())
+
+    # O `.pyc` que o pytest grava em tests/ guarda o caminho da raiz; copiado para mutants/ com a data do fonte,
+    # o Python o reaproveita, e o teste que confere o arquivo apontado por um aviso falha antes de qualquer mutante.
+    for cache in [*Path("tests").rglob("__pycache__"), *Path("mutants/tests").rglob("__pycache__")]:
+        shutil.rmtree(cache)
 
     if sys.argv[2] == "sobreviventes":
         listar_sobreviventes()
