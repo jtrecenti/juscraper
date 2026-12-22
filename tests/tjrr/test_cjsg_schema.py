@@ -6,7 +6,7 @@ import re
 import pytest
 from pydantic import ValidationError
 
-from juscraper.courts.tjrr.schemas import DATA_MINIMA, InputCJSGTJRR
+from juscraper.courts.tjrr.schemas import _CAMPOS_DE_DATA, InputCJSGTJRR
 from juscraper.schemas.mixins import MENSAGEM_UMA_DATA_SO
 from tests._helpers import load_sample
 
@@ -47,12 +47,10 @@ def test_relator_aceita_um_nome_solto(valor, esperado):
 def test_data_minima_e_a_do_calendario_do_formulario():
     """O calendário do formulário gravado declara a data mais antiga nas duas datas do intervalo."""
     form = load_sample("tjrr", "cjsg/step_01_consulta.html")
-    assert re.findall(r'minDate:"([^"]*)"', form) == [DATA_MINIMA.strftime(r"%d\/%m\/%Y")] * 2
+    assert re.findall(r'minDate:"([^"]*)"', form) == [InputCJSGTJRR.PISO_DA_DATA.strftime(r"%d\/%m\/%Y")] * 2
 
 
-@pytest.mark.parametrize(
-    "campo", ["data_julgamento_inicio", "data_julgamento_fim", "data_publicacao_inicio", "data_publicacao_fim"]
-)
+@pytest.mark.parametrize("campo", _CAMPOS_DE_DATA)
 def test_data_anterior_a_minima_do_portal_levanta(campo):
     """Com 31/12/2005 no início ou no fim, o portal devolve o formulário no lugar da busca (21/12/2026)."""
     with pytest.raises(ValidationError, match=rf"{campo} \(31/12/2005\) é anterior a 01/01/2006"):

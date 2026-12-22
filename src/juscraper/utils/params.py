@@ -383,10 +383,8 @@ def fill_open_ended_dates(  # noqa: PLR0913 - opções só nomeadas: formato, r�
     val_fim = datas.get(key_fim)
 
     if val_inicio is None and val_fim is not None:
-        fim = _ler_limite(val_fim, formato, key_fim)
-        if piso is not None and fim is not None and fim.date() < piso:
+        if piso is not None and (fim := _ler_limite(val_fim, formato, key_fim)) is not None and fim.date() < piso:
             return
-        # Floor pragmático: 01/01/1990, ou o piso do portal, no formato canônico do backend.
         floor = (piso or OPEN_ENDED_DATE_FLOOR_DATE).strftime(formato)
         datas[key_inicio] = floor
         if aviso:
@@ -750,11 +748,11 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
     The date format used by :func:`validate_intervalo_datas` (and by
     :func:`converter_intervalo_usuario`) is read from the schema's
     ``BACKEND_DATE_FORMAT`` :class:`ClassVar`, defaulting to ``"%d/%m/%Y"``
-    (eSAJ). Do mesmo jeito, o ``PISO_DA_DATA`` do schema, se houver, é o
-    início que :func:`fill_open_ended_dates` põe quando só o fim é informado. Tribunals whose backend speaks ISO declare
+    (eSAJ). Tribunals whose backend speaks ISO declare
     ``BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"`` in their schema. This
     keeps the format coupled to the schema (where it logically belongs) instead
-    of being passed redundantly by every caller.
+    of being passed redundantly by every caller. Do mesmo jeito, o
+    ``PISO_DA_DATA`` do schema, se houver, vai a :func:`fill_open_ended_dates`.
 
     Args:
         schema_cls: Pydantic model class to instantiate (e.g. :class:`InputCJSGTJRN`).

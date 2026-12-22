@@ -64,8 +64,10 @@ class TJRRScraper(CjsgComDiretorioScraper[InputCJSGTJRR]):
                 não volta a página de resultados, ou, além da página 1, a tabela
                 ou o paginador faltam, a sessão JSF expirou ou a página vem
                 vazia ou repetida.
-            ValidationError: Filtro inválido, ou ``data_julgamento_*`` e
-                ``data_publicacao_*`` juntas.
+            ValidationError: Filtro inválido, ``data_julgamento_*`` e
+                ``data_publicacao_*`` juntas, ou data anterior a 01/01/2006, que
+                o portal recusa. Só com a data final, a inicial vai como
+                01/01/2006.
 
         Returns:
             Acórdãos e monocráticas juntos; ``tipo_decisao`` diz de que tabela

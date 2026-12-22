@@ -591,10 +591,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 documento e se ele abre sem senha, e ``caminho_documento``, o
                 PDF baixado (``None`` sem ``download_pecas``, com senha ou com
                 falha, que sai num ``UserWarning``). A coluna ``data`` das
-                tabelas e ``data_distribuicao`` saem vazias quando o eSAJ não
-                tem a data e a grava como 30/12/1899, como a movimentação de
-                trânsito em julgado que vem por último na lista. Com
-                ``retomada``, as tabelas são as da pasta, na ordem de ``id_cnj``.
+                tabelas e ``data_distribuicao`` saem vazias quando o eSAJ
+                grava a data que falta como 30/12/1899. Com ``retomada``, as
+                tabelas são as da pasta, na ordem de ``id_cnj``.
 
         Examples: Exemplo
             >>> import juscraper as jus

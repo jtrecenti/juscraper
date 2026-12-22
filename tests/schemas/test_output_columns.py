@@ -74,7 +74,6 @@ from juscraper.aggregators.pdpj.parse import (
 )
 from juscraper.core.failures import MOTIVOS_FALHA
 from juscraper.core.parse_utils import tabela
-from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS
 from juscraper.courts.stf.parse import COLUNAS_BUSCA_VAZIA as COLUNAS_STF
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
 from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
@@ -136,10 +135,7 @@ def _processo_pje_api(arquivo: Path) -> tuple:
     O bruto é o que o download junta para o cenário do ``<cenario>_dados.json``:
     a busca, o ``/dados`` e as páginas de cada recurso.
     """
-    pasta, cenario = arquivo.parent, arquivo.name.removesuffix("_dados.json")
-    bruto = {"busca": _pje_api.primeiro_resultado(pasta, cenario), "dados": _json(arquivo)}
-    bruto |= {recurso: _pje_api.envelopes_do_recurso(pasta, cenario, recurso) for recurso in RECURSOS_PAGINADOS}
-    return ([bruto], [CNJ_FICTICIO])
+    return ([_pje_api.bruto_do_cenario(arquivo.parent, arquivo.name.removesuffix("_dados.json"))], [CNJ_FICTICIO])
 
 
 def _movimentacoes_stm(arquivo: Path) -> tuple:
@@ -273,7 +269,12 @@ _PJE_API_BRUTO = {
     "*_busca.json": "busca do cenário, juntada ao bruto do <cenario>_dados.json",
     "*_page_*.json": "página de um recurso do cenário, juntada ao bruto do <cenario>_dados.json",
 }
-_PJE_API = Leitura(_processo_pje_api, ignorar=_PJE_API_BRUTO)
+
+
+def _leitura_pje_api(ignorar: Mapping[str, str] | None = None) -> Leitura:
+    """O ``cpopg``/``cposg`` da API do PJe, com os arquivos do bruto e ``ignorar`` de fora."""
+    return Leitura(_processo_pje_api, ignorar={**_PJE_API_BRUTO, **(ignorar or {})})
+
 
 LEITURAS: dict[tuple[str, str], Leitura] = {
     ("tjac", "cjsg"): _ESAJ_CJSG,
@@ -444,22 +445,14 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ("trf3", "cjsg"): Leitura(
         ignorar={"index_*.html": "página inicial da pesquisa, não chega ao parser"},
     ),
-    ("trf1", "cpopg"): Leitura(
-        _processo_pje_api,
-        ignorar={
-            **_PJE_API_BRUTO,
-            "*.html": "página do portal JSF antigo, que a consulta pela API não pede, não chega ao parser",
-        },
+    ("trf1", "cpopg"): _leitura_pje_api(
+        {"*.html": "página do portal JSF antigo, que a consulta pela API não pede, não chega ao parser"},
     ),
-    ("trf1", "cposg"): _PJE_API,
-    ("trf3", "cpopg"): Leitura(
-        _processo_pje_api,
-        ignorar={
-            **_PJE_API_BRUTO,
-            "akamai_403.html": "bloqueio do Akamai lido pelos testes do cjsg, não chega ao parser",
-        },
+    ("trf1", "cposg"): _leitura_pje_api(),
+    ("trf3", "cpopg"): _leitura_pje_api(
+        {"akamai_403.html": "bloqueio do Akamai lido pelos testes do cjsg, não chega ao parser"},
     ),
-    ("trf3", "cposg"): _PJE_API,
+    ("trf3", "cposg"): _leitura_pje_api(),
     ("stf", "listar_decisoes"): Leitura(
         _json_solto, _decisoes_stf,
         ignorar={"recusa_limite_por_consulta.json": "corpo do HTTP 403 com que a API recusa a busca; levanta "

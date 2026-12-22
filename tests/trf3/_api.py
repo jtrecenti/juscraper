@@ -10,7 +10,6 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS
 from juscraper.courts.trf3.download import APLICACAO_1G, APLICACAO_2G
 from tests import _pje_api
 
@@ -41,14 +40,8 @@ def paginas_do_cenario(endpoint: str, cenario: str, recurso: str) -> list[dict[s
 
 
 def bruto_do_cenario(cenario: str, endpoint: str = "cpopg") -> dict[str, Any]:
-    """O bruto que o download montaria para o cenário: busca, ``/dados`` e as páginas de cada recurso."""
-    bruto: dict[str, Any] = {
-        "busca": carregar(endpoint, f"{cenario}_busca.json")["result"][0],
-        "dados": carregar(endpoint, f"{cenario}_dados.json"),
-    }
-    for recurso in RECURSOS_PAGINADOS:
-        bruto[recurso] = paginas_do_cenario(endpoint, cenario, recurso)
-    return bruto
+    """O bruto que o download montaria para o cenário (ver :func:`tests._pje_api.bruto_do_cenario`)."""
+    return _pje_api.bruto_do_cenario(SAMPLES / endpoint, cenario)
 
 
 def registrar_busca(base_url: str, endpoint: str, cenario: str, numero_processo: str) -> None:

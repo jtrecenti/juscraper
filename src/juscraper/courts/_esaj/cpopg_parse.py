@@ -590,9 +590,7 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
         'basicos': pd.DataFrame([basic_data]),
         **{name: pd.DataFrame(rows[name], columns=columns) for name, columns in _TABELAS_DO_PROCESSO.items()},
     }
-    # A data que falta vem como no cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`):
-    # em 21/12/2026, o TJSP trazia a condenação e o trânsito em julgado de dois
-    # processos de 2011 e 2015 em 30/12/1899, no fim das movimentações.
+    # A data que falta vem como no cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`, com a medição).
     for tabela in tabelas.values():
         esvaziar_data_ausente(tabela, ['data', 'data_distribuicao'], DATA_AUSENTE)
     return tabelas

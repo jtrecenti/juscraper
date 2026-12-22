@@ -1,7 +1,6 @@
 """Leitura de captcha de imagem pelo ``txtcaptcha`` (``core/captcha.py``), com a regressão #271 (CWE-377)."""
 from __future__ import annotations
 
-import contextlib
 import os
 import re
 import sys
@@ -81,27 +80,38 @@ def test_sem_txtcaptcha_levanta_o_erro_comum(txtcaptcha_falso: TxtcaptchaFalso) 
     assert txtcaptcha_falso.chamadas == []
 
 
-@pytest.mark.parametrize("resposta", [["12345"], RuntimeError("modelo quebrado")], ids=["leu", "falhou"])
-def test_le_com_o_onednn_desligado_e_o_devolve_depois(monkeypatch: pytest.MonkeyPatch, resposta: object) -> None:
-    """Com o oneDNN ligado, o torch 2.16.0 num Mac Apple Silicon não lia captcha nenhum.
-
-    O erro era "could not create a primitive", em toda imagem.
-
-    A leitura o desliga, e o valor de quem chamou volta depois, também quando ela falha.
-    """
+def _onednn_durante_a_leitura(monkeypatch: pytest.MonkeyPatch) -> tuple:
+    """Um torch falso com o oneDNN ligado e a lista do valor dele em cada ``decrypt`` do txtcaptcha falso."""
     mkldnn = types.SimpleNamespace(enabled=True)
     monkeypatch.setitem(sys.modules, "torch", types.SimpleNamespace(backends=types.SimpleNamespace(mkldnn=mkldnn)))
     durante: list[bool] = []
+    txtcaptcha = sys.modules["txtcaptcha"]
+    decrypt = txtcaptcha.decrypt
 
-    def decrypt(_caminhos: list[str]) -> object:
+    def decrypt_anotado(*args, **kwargs):
         durante.append(mkldnn.enabled)
-        if isinstance(resposta, Exception):
-            raise resposta
-        return resposta
+        return decrypt(*args, **kwargs)
 
-    monkeypatch.setitem(sys.modules, "txtcaptcha", types.SimpleNamespace(decrypt=decrypt))
+    monkeypatch.setattr(txtcaptcha, "decrypt", decrypt_anotado)
+    return mkldnn, durante
 
-    with pytest.raises(RuntimeError) if isinstance(resposta, Exception) else contextlib.nullcontext():
+
+@pytest.mark.usefixtures("txtcaptcha_falso")
+def test_le_com_o_onednn_desligado_e_o_devolve_depois(monkeypatch) -> None:
+    """Com o oneDNN ligado, o torch 2.16.0 num Mac Apple Silicon não lia captcha ("could not create a primitive")."""
+    mkldnn, durante = _onednn_durante_a_leitura(monkeypatch)
+
+    assert decifrar_captcha(PNG, tribunal="TJMG") == "12345"
+
+    assert durante == [False]
+    assert mkldnn.enabled is True
+
+
+def test_devolve_o_onednn_tambem_quando_a_leitura_falha(monkeypatch, txtcaptcha_falso: TxtcaptchaFalso) -> None:
+    mkldnn, durante = _onednn_durante_a_leitura(monkeypatch)
+    txtcaptcha_falso.resposta = RuntimeError("modelo quebrado")
+
+    with pytest.raises(RuntimeError, match="modelo quebrado"):
         decifrar_captcha(PNG, tribunal="TJMG")
 
     assert durante == [False]
