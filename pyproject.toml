@@ -143,6 +143,9 @@ include = [
     "/LICENSE",
     "/CHANGELOG.md",
     "/CONTRIBUTING.md",
+    # Os links do indice "Antes de mexer em" do CONTRIBUTING.md apontam para estes documentos.
+    # Nao ha "/docs" em exclude: o exclude vence o include e tiraria docs/_dev.
+    "/docs/_dev",
     "/CONDUCT.md",
     "/pyproject.toml",
 ]
@@ -160,7 +163,6 @@ exclude = [
     "/issues",
     "/scripts",
     "/tests",
-    "/docs",
     "/uv.lock",
     "/AGENTS.md",
     "/PUBLISHING.md",
