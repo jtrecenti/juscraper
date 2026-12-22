@@ -57,7 +57,7 @@ import html
 import json
 import logging
 import re
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
@@ -1373,7 +1373,7 @@ def _opcoes_em_vigor() -> dict[str, tuple[str, ...]]:
 @contextmanager
 def _bloco(
     *, pseudonimiza: bool, ignorar: Iterable[str], partes: Iterable[str], representantes: Iterable[str]
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     de_fora = _opcoes_em_vigor()
     opcoes = {
         # Um nome só, passado sem a tupla, não vira uma letra por item.
@@ -1392,7 +1392,7 @@ def _bloco(
 @contextmanager
 def lote_pseudonimizado(
     ignorar: Iterable[str] = (), partes: Iterable[str] = (), representantes: Iterable[str] = ()
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     """Junta o que ``dump`` gravaria no bloco e grava tudo pseudonimizado ao sair.
 
     Os arquivos de um processo citam os mesmos nomes, e só alguns trazem a
@@ -1411,7 +1411,7 @@ def lote_pseudonimizado(
 @contextmanager
 def gravacao_conjunta(
     ignorar: Iterable[str] = (), partes: Iterable[str] = (), representantes: Iterable[str] = ()
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     """Grava ao sair, e só se nada falhar, os arquivos já pseudonimizados no bloco.
 
     Junta vários processos, cada um no seu :func:`lote_pseudonimizado` (ou

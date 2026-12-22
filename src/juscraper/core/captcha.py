@@ -20,7 +20,7 @@ import contextlib
 import sys
 import tempfile
 import threading
-from collections.abc import Iterator
+from collections.abc import Generator
 from pathlib import Path
 from types import ModuleType
 from typing import Any, cast
@@ -51,7 +51,7 @@ _ONEDNN = threading.Lock()
 
 
 @contextlib.contextmanager
-def _sem_onednn() -> Iterator[None]:
+def _sem_onednn() -> Generator[None, None, None]:
     """Desliga o oneDNN do torch durante o bloco e devolve o valor de antes; uma leitura por vez.
 
     O torch é o que o ``txtcaptcha`` já carregou; sem ele em ``sys.modules``

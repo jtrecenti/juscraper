@@ -20,7 +20,7 @@ import sys
 import threading
 import time
 import warnings
-from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
 from datetime import date
 from http.client import RemoteDisconnected
 from importlib import import_module
@@ -642,7 +642,7 @@ class CasoAutoChunk(NamedTuple):
     """
 
     sigla: str
-    portal: Callable[[Any], Iterator[PortalComTeto]]
+    portal: Callable[[Any], Generator[PortalComTeto, None, None]]
     campo: str
     datas: Callable[[Any], tuple[date, date]]
     janela: tuple[dict[str, Any], int] | None
@@ -841,7 +841,7 @@ class ServidorLocal(NamedTuple):
 @contextlib.contextmanager
 def servidor_local(
     *atendimentos: Callable[[ConexaoLocal], None], tls: ssl.SSLContext | None = None
-) -> Iterator[ServidorLocal]:
+) -> Generator[ServidorLocal, None, None]:
     """Servidor em ``127.0.0.1`` que atende cada conexão, na ordem, com um item de ``atendimentos``.
 
     É o servidor de socket local da suíte (``socket.create_server`` ou laço de

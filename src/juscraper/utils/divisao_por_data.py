@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import functools
-from collections.abc import Callable, Hashable, Iterator, Sequence
+from collections.abc import Callable, Generator, Hashable, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import TYPE_CHECKING, Generic, NamedTuple, TypedDict, TypeVar
@@ -656,7 +656,7 @@ class _Coleta(Generic[_Pagina]):
         return [(inicio, fim)] if None in janela else []
 
     @contextlib.contextmanager
-    def avisando_dias_cortados(self) -> Iterator[None]:
+    def avisando_dias_cortados(self) -> Generator[None, None, None]:
         """Ao sair, um ``UserWarning`` só com os dias que passam do alcance (``aviso_dos_dias_cortados``).
 
         O aviso sai também quando a coleta para, por erro ou interrupção, antes
