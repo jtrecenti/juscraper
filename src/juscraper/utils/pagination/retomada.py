@@ -37,7 +37,6 @@ else:
     import fcntl
 
 from ...core.avisos import avisar, listar_com_resto
-from ...core.base import conferir_opcoes
 from ...core.download import ErroDeGravacaoError
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro, repetir_resolve
@@ -102,12 +101,19 @@ class PaginaGravada:
     cursor: object = None
 
 
-class ExtrasDaUnidade(TypedDict, total=False):
-    """O que :meth:`Retomada.gravar` aceita além da unidade, da tabela e das chaves lidas."""
+@dataclass(frozen=True, kw_only=True)
+class ExtrasDaUnidade:
+    """O que :meth:`Retomada.gravar` aceita além da unidade, da tabela e das chaves lidas.
 
-    janela: str | None
-    motivo: str | None
-    cursor: object
+    Attributes:
+        janela: A janela da unidade (a parte da pasta); ``None`` grava na parte da própria ``Retomada``.
+        motivo: O motivo da falha, quando a unidade guarda a tabela de uma falha.
+        cursor: O cursor da unidade seguinte, para a coleta por cursor.
+    """
+
+    janela: str | None = None
+    motivo: str | None = None
+    cursor: object = None
 
 
 def _para_pagina_gravada(
@@ -446,23 +452,21 @@ class Retomada:
         pagina: int,
         tabela: pd.DataFrame | Mapping[str, pd.DataFrame],
         lidos: ItensDaPagina | None,
-        **extras: Unpack[ExtrasDaUnidade],
+        extras: ExtrasDaUnidade | None = None,
     ) -> None:
         """Grava atomicamente a(s) tabela(s) da unidade e seus metadados no banco.
 
-        Os ``extras`` vão por palavra-chave, os de :class:`ExtrasDaUnidade` (todos opcionais): a ``janela`` da
-        unidade, o ``motivo`` da falha e o ``cursor`` da unidade seguinte.
+        Os ``extras`` são os de :class:`ExtrasDaUnidade`: a ``janela`` da unidade, o ``motivo`` da falha e o
+        ``cursor`` da unidade seguinte.
         """
-        conferir_opcoes("Retomada.gravar", extras, ExtrasDaUnidade)
-        chave = self._chave(extras.get("janela"))
-        motivo = extras.get("motivo")
-        cursor = extras.get("cursor")
+        extras = extras or ExtrasDaUnidade()
+        chave = self._chave(extras.janela)
         n_itens, chaves = chaves_canonicas(lidos) or (None, [])
         chaves_json = json.dumps(list(chaves), ensure_ascii=False)
-        cursor_json = None if cursor is None else json.dumps(cursor, ensure_ascii=False)
+        cursor_json = None if extras.cursor is None else json.dumps(extras.cursor, ensure_ascii=False)
         pares = list(tabela.items()) if isinstance(tabela, Mapping) else [("", tabela)]
         registros = [
-            (chave, pagina, nome, idx, n_itens, chaves_json, motivo, cursor_json, _tabelas.em_bytes(df))
+            (chave, pagina, nome, idx, n_itens, chaves_json, extras.motivo, cursor_json, _tabelas.em_bytes(df))
             for idx, (nome, df) in enumerate(pares)
         ]
         conn = self._estado.db()
@@ -478,6 +482,10 @@ class Retomada:
                 )
         except sqlite3.OperationalError as exc:
             raise ErroDeGravacaoError(f"Erro ao gravar na pasta de retomada {self.pasta}: {exc}") from exc
+
+    def gravar_falha(self, pagina: int, tabela: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: str | None) -> None:
+        """Grava a unidade de um item sem chaves lidas, com o ``motivo`` da falha (o laço de itens)."""
+        self.gravar(pagina, tabela, None, ExtrasDaUnidade(motivo=motivo))
 
     def descartar(self, janela: str | None = None, *, incluir_subpartes: bool = False) -> int:
         """Remove as unidades desta parte (ou ``janela``); com ``incluir_subpartes``, limpa também filhas."""

@@ -30,6 +30,7 @@ from ...utils.pagination.chaves import chave_da_janela
 from ...utils.pagination.laco import coleta_completa
 from ...utils.pagination.retomada import Retomada, baixar_com_retomada
 from ...utils.params import (
+    OpcoesDoIntervalo,
     apply_input_pipeline_search,
     iter_date_windows,
     juntar_janelas,
@@ -119,11 +120,13 @@ def validar_intervalo_do_esaj(inp: BaseModel, *, dividir: bool) -> list[Janela]:
     dp_i = getattr(inp, "data_publicacao_inicio", None)
     dp_f = getattr(inp, "data_publicacao_fim", None)
     validate_intervalo_datas(
-        dp_i, dp_f, max_anos=ESAJ_JANELA_ANOS, formato=date_format, rotulo="data_publicacao", origem="O eSAJ",
+        dp_i, dp_f,
+        OpcoesDoIntervalo(max_anos=ESAJ_JANELA_ANOS, formato=date_format, rotulo="data_publicacao"),
     )
     if not dividir:
         validate_intervalo_datas(
-            di, df_, max_anos=ESAJ_JANELA_ANOS, formato=date_format, rotulo="data_julgamento", origem="O eSAJ",
+            di, df_,
+            OpcoesDoIntervalo(max_anos=ESAJ_JANELA_ANOS, formato=date_format, rotulo="data_julgamento"),
         )
         return [(di, df_)]
     janelas = list(iter_date_windows(di, df_, max_anos=ESAJ_JANELA_ANOS, formato=date_format))
