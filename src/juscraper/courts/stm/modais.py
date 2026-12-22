@@ -50,6 +50,7 @@ from juscraper.core.celula import rotulo_da_celula
 from juscraper.core.failures import (
     MOTIVO_NAO_ENCONTRADO,
     ErroComMotivo,
+    LoteDeItens,
     avisar_falhas,
     consultar_processo,
     exemplos_do_aviso,
@@ -221,12 +222,15 @@ def baixar_modais(
     consultas, _ = consultar_em_duas_rodadas(
         pedidos,
         LoteEmDuasRodadas(
-            consultar,
-            lambda _pedido, motivo: ConsultaDeModal(None, motivo),
-            sleep_time=sleep_time,
-            tabela_do_item=lambda pedido, consulta: tabela_de_modais([pedido], [consulta]),
-            descricao="STM modais",
-            valido=lambda pedido: id_do_portal_valido(pedido.id_documento),
+            LoteDeItens(
+                lambda pedido: consultar(pedido, None),
+                lambda _pedido, motivo: ConsultaDeModal(None, motivo),
+                sleep_time=sleep_time,
+                valido=lambda pedido: id_do_portal_valido(pedido.id_documento),
+                tabela_do_item=lambda pedido, consulta: tabela_de_modais([pedido], [consulta]),
+            ),
+            "STM modais",
+            de_novo=consultar,
         ),
         retomada=retomada,
     )
