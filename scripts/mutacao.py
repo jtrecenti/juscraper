@@ -47,6 +47,21 @@ VERSAO_MUTMUT = "3.9.0"
 # não muda entre coletas.
 SEM_ESCAPE_NOS_IDS = ["-o", "disable_test_id_escaping_and_forfeit_all_rights_to_community_support=true"]
 
+# Testes de `tests/schemas` que leem o fonte ou listam os métodos das classes,
+# onde o mutmut põe os métodos-mutante.
+_FORA_SCHEMAS = [
+    "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
+    "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
+]
+
+# Testes de vários tribunais que exercitam o raspador (e não o fonte) nas áreas por tribunal.
+_TESTES_COMUNS_TRIBUNAIS = [
+    "tests/schemas",
+    "tests/test_conferencia_de_paginas_comportamento.py",
+    "tests/test_contrato_colunas_busca_vazia.py",
+    "tests/test_contrato_corpo_nao_json.py",
+]
+
 # Por área: os módulos mutados, os testes que o mutmut roda contra eles e os
 # testes deixados de fora, que falham com o código reescrito pelo mutmut antes
 # de qualquer mutante (ver o docstring do módulo).
@@ -177,6 +192,99 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/trf5/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
             "tests/tjpe/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
         ],
+    },
+    "pje-api": {
+        # A API REST do PJe (`_pje_api`) serve o TRF1 e o TRF3; os tribunais ficam na área `trf`.
+        "mutar": ["src/juscraper/courts/_pje_api/*"],
+        "testes": [
+            "tests/trf1",
+            "tests/trf3",
+            *_TESTES_COMUNS_TRIBUNAIS,
+        ],
+        "fora": [
+            *_FORA_SCHEMAS,
+            # Conferem o arquivo apontado pelo aviso (stacklevel).
+            "tests/trf1/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+            "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
+        ],
+    },
+    "superiores": {
+        "mutar": [
+            "src/juscraper/courts/stf/*",
+            "src/juscraper/courts/stm/*",
+            "src/juscraper/courts/tse/*",
+        ],
+        "testes": ["tests/stf", "tests/stm", "tests/tse", *_TESTES_COMUNS_TRIBUNAIS],
+        "fora": _FORA_SCHEMAS,
+    },
+    "tj-sul-sudeste": {
+        "mutar": [
+            "src/juscraper/courts/tjes/*",
+            "src/juscraper/courts/tjmg/*",
+            "src/juscraper/courts/tjpr/*",
+            "src/juscraper/courts/tjrj/*",
+            "src/juscraper/courts/tjrs/*",
+            "src/juscraper/courts/tjsc/*",
+        ],
+        "testes": [
+            "tests/tjes",
+            "tests/tjmg",
+            "tests/tjpr",
+            "tests/tjrj",
+            "tests/tjrs",
+            "tests/tjsc",
+            *_TESTES_COMUNS_TRIBUNAIS,
+        ],
+        "fora": [
+            *_FORA_SCHEMAS,
+            # Confere o arquivo apontado pelo aviso (stacklevel).
+            "tests/tjmg/test_cposg_contract.py::test_cposg_aviso_de_falha_aponta_para_quem_chamou",
+        ],
+    },
+    "tj-nordeste": {
+        # O `_cjsg.py` (comum ao cjsg de todos os tribunais) fica nesta área, com o `test_cjsg_comum.py`.
+        "mutar": [
+            "src/juscraper/courts/_cjsg.py",
+            "src/juscraper/courts/tjba/*",
+            "src/juscraper/courts/tjpb/*",
+            "src/juscraper/courts/tjpe/*",
+            "src/juscraper/courts/tjpi/*",
+            "src/juscraper/courts/tjrn/*",
+        ],
+        "testes": [
+            "tests/tjba",
+            "tests/tjpb",
+            "tests/tjpe",
+            "tests/tjpi",
+            "tests/tjrn",
+            "tests/test_cjsg_comum.py",
+            *_TESTES_COMUNS_TRIBUNAIS,
+        ],
+        "fora": [
+            *_FORA_SCHEMAS,
+            # Confere o arquivo apontado pelo aviso (stacklevel).
+            "tests/tjpe/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+        ],
+    },
+    "tj-norte-centro-oeste": {
+        "mutar": [
+            "src/juscraper/courts/tjdft/*",
+            "src/juscraper/courts/tjmt/*",
+            "src/juscraper/courts/tjpa/*",
+            "src/juscraper/courts/tjro/*",
+            "src/juscraper/courts/tjrr/*",
+            "src/juscraper/courts/tjto/*",
+        ],
+        "testes": [
+            "tests/tjdft",
+            "tests/tjmt",
+            "tests/tjpa",
+            "tests/tjro",
+            "tests/tjrr",
+            "tests/tjto",
+            *_TESTES_COMUNS_TRIBUNAIS,
+        ],
+        "fora": _FORA_SCHEMAS,
     },
 }
 
