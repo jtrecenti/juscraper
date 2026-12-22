@@ -10,10 +10,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
-import responses
 
-import juscraper as jus
-from juscraper.courts.tjpa.download import BASE_URL
 from juscraper.courts.tjpa.parse import cjsg_parse_manager
 from tests._helpers import load_sample
 
@@ -30,15 +27,16 @@ def _pagina(nome: str) -> dict:
     ("dia_1970_julgamento_texto.json", "1970-01-01"),
     ("dia_1970_julgamento_nulo.json", None),
 ])
-@responses.activate
-def test_dia_1970_sai_sem_data_de_julgamento(mocker, sample, bruto):
-    """A string e o ``null`` do mesmo dia saem iguais: ``data_julgamento`` vazia; ``data_documento`` fica."""
-    mocker.patch("time.sleep")
+def test_dia_1970_sai_sem_data_de_julgamento(sample, bruto):
+    """A string e o ``null`` do mesmo dia saem iguais: ``data_julgamento`` vazia; ``data_documento`` fica.
+
+    Os samples têm 25 decisões (``_RESERVA`` da captura), e não as 100 de uma página do ``cjsg``: vão direto
+    ao parser. O teste ao vivo de mesmo nome cobre a busca inteira.
+    """
     pagina = _pagina(sample)
     assert {item["datajulgamento"] for item in pagina["data"]["content"]} == {bruto}
-    responses.add(responses.POST, BASE_URL, json=pagina)
 
-    df = jus.scraper("tjpa").cjsg("", paginas=1)
+    df = cjsg_parse_manager([pagina])
 
     assert len(df) == 25
     assert df["data_julgamento"].isna().all()
