@@ -37,7 +37,7 @@ from juscraper.core.waf import requisitar_com_renovacao
 from juscraper.utils.divisao_por_data import baixar_com_teto, baixar_dividindo_por_data
 from juscraper.utils.pagination import Retomada, baixar_com_retomada, baixar_paginas_pedidas
 from juscraper.utils.pagination.laco import levantar_coleta_parcial
-from juscraper.utils.params import run_chunked_search
+from juscraper.utils.params import OpcoesDaDivisao, run_chunked_search
 from tests._amostras_de_falha import (
     ENCERRA,
     LINHA,
@@ -422,7 +422,10 @@ def _run_chunked_search(exc: BaseException, _request: pytest.FixtureRequest, _mo
 
     def chamar() -> None:
         try:
-            run_chunked_search(buscar, data_inicio="01/01/2024", data_fim="25/01/2024", dedup_key="id", max_dias=10)
+            run_chunked_search(
+                buscar, data_inicio="01/01/2024", data_fim="25/01/2024", dedup_key="id",
+                opcoes=OpcoesDaDivisao(max_dias=10),
+            )
         except ColetaParcialError as erro:
             if erro is exc:
                 raise
