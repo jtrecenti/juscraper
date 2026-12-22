@@ -46,11 +46,12 @@ Cada teste de `tests/schemas/` tem um papel e uma fonte de verdade. A regra: o q
 
 | Arquivo | O que garante | De onde tira a verdade |
 | --- | --- | --- |
+| `_filtros_docs.py` | carrega `docs/_filtros.py` (`tipo_de_entrada`) para os testes | o gerador da página de filtros |
 | `_registro.py` | mapas Input e Output por endpoint, helpers que falham alto | mapas escritos à mão, reprovados por `test_schema_coverage.py` |
 | `test_schema_coverage.py` | todo método público implementado tem Input mapeado, e o contrário | classes dos raspadores (`endpoints_publicos`) |
 | `test_output_parity.py` | Output mapeado para todo endpoint que devolve DataFrame; campo do Output aparece no parser | retorno anotado do método, fonte do parser |
 | `test_signature_parity.py` | campos do schema e parâmetros explícitos do método coincidem | assinatura do método, `model_fields` |
-| `test_signature_types.py` | a anotação do parâmetro é o tipo de entrada do campo; `DATE_CANONICAL` declara `date` | `model_fields`, `tipo_de_entrada`, marcas dos tipos comuns |
+| `test_signature_types.py` | a anotação do parâmetro é o tipo de entrada do campo; todo parâmetro e campo de `DATE_CANONICAL` aceita `date` | `model_fields`, `tipo_de_entrada`, marcas dos tipos comuns |
 | `test_docstring_parity.py` | filtros de `**kwargs` na docstring, com o tipo que o schema aceita | docstring, `tipo_de_entrada` |
 | `test_docstring_schemas.py` | estado-alvo das docstrings dos schemas (`docstrings.md`) | docstrings dos schemas |
 | `test_canonical_types.py` | campo com nome canônico tem o tipo da base ou do mixin; nome deprecado proibido | bases e mixins; `DEPRECATED_SYNONYMS` é política (nome substituído), e `TYPE_GRACE_PERIOD` guarda cada exceção com o motivo |

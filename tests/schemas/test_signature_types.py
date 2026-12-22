@@ -30,8 +30,8 @@ from pydantic.fields import FieldInfo
 from juscraper.schemas import DataConvertida, PaginasMixin
 from juscraper.schemas.lote import IdsDoLote
 from juscraper.utils.params import DATE_CANONICAL
-from tests.schemas._registro import is_stub, schemas_mapeados
-from tests.schemas.test_docstring_parity import filtros
+from tests.schemas._filtros_docs import filtros
+from tests.schemas._registro import is_stub, raspadores, schemas_mapeados
 
 
 class Caso(typing.NamedTuple):
@@ -154,12 +154,16 @@ def test_ha_parametros_explicitos_com_campo_no_schema():
     assert any(c.campo == "data_julgamento_inicio" and date in typing.get_args(_esperada(c)[1]) for c in CASOS)
 
 
+def _aceita_date(entrada: object) -> bool:
+    return entrada is date or date in typing.get_args(entrada)
+
+
 def _datas_canonicas_sem_date(schemas: Iterable[type[BaseModel]]) -> list[str]:
     return [
         f"{schema.__name__}.{campo}"
         for schema in schemas
         for campo in DATE_CANONICAL
-        if campo in schema.model_fields and date not in typing.get_args(filtros.tipo_de_entrada(schema, campo))
+        if campo in schema.model_fields and not _aceita_date(filtros.tipo_de_entrada(schema, campo))
     ]
 
 
@@ -200,6 +204,24 @@ def test_a_regra_reprova_os_dois_desvios_que_a_lista_de_nomes_deixava_passar():
     assert caso.campo not in DATE_CANONICAL  # a regra antiga nao olhava este campo
     assert _esperada(caso) == ("entrada_declarada", str | date | None)
     assert typing.get_type_hints(metodo)["data_distribuicao"] != _esperada(caso)[1]
+
+
+def test_toda_data_canonica_dos_metodos_tem_o_campo_no_schema():
+    """Parametro de ``DATE_CANONICAL`` de qualquer metodo publico e conferido pela regra do schema.
+
+    Sem o campo no schema (metodo fora do registro, ``_download`` sem o campo), a assinatura ficaria
+    sem ninguem que confira o ``date`` que o pipeline aceita.
+    """
+    conferidos = {(c.sigla, c.metodo_nome, c.campo) for c in CASOS}
+    soltos = [
+        f"{sigla}.{nome}({parametro})"
+        for sigla, cls in raspadores().items()
+        for nome, metodo in inspect.getmembers(cls, inspect.isfunction)
+        if not nome.startswith("_")
+        for parametro in DATE_CANONICAL
+        if parametro in inspect.signature(metodo).parameters and (sigla, nome, parametro) not in conferidos
+    ]
+    assert not soltos, f"parametro de data canonica sem campo no schema: {soltos}"
 
 
 def test_regras_em_uso():
