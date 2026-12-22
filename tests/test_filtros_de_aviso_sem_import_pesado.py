@@ -2,7 +2,7 @@
 
 O pytest importa a classe de ``ignore::<módulo>.<Classe>`` quando lê a configuração, antes do ``pytest-cov``, e as
 linhas de nível de módulo do que esse import puxa ficam fora da cobertura. Em 17/12/2026, o filtro pela classe do
-TJBA, cujo pacote importa o raspador, derrubou a cobertura do CI de 98% para 91% (#1116; ``docs/_dev/ci.md``).
+TJBA, cujo pacote importa o raspador, derrubou a cobertura do CI de 98% para 91% (#1116).
 """
 import subprocess
 import sys

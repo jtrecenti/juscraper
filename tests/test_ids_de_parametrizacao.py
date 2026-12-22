@@ -1,6 +1,6 @@
 """A guarda dos ids de parametrização em ``tests/conftest.py``.
 
-Regra: ``docs/_dev/testes.md`` > **Ids de parametrização estáveis**.
+O motivo está no docstring de ``pytest_make_parametrize_id``.
 """
 from __future__ import annotations
 

@@ -46,7 +46,7 @@ Ao propor uma funcionalidade:
     $ uv run pre-commit install
     ```
 
-   Em worktree nova, rode o `uv sync --extra dev` antes de qualquer `uv run` ([docs/_dev/testes.md](docs/_dev/testes.md) > **Rodar os testes localmente**).
+   Em worktree nova, rode o `uv sync --extra dev` antes de qualquer `uv run` (ver [Testes e CI](#testes-e-ci)).
 
 3. Trabalhe numa branch de feature. Nunca envie commits para a `main`: faça push na branch e abra um pull request depois do passo 4.
 4. Rode os testes afetados e os hooks antes de concluir:
@@ -63,11 +63,11 @@ Ao propor uma funcionalidade:
 
 Valem para qualquer mudança. Os gates do CI pegam parte delas; as outras ficam com a revisão.
 
-1. **Testes.** O pull request inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado; formato que aparece em mais de um tribunal da família precisa de sample de cada um: procurar antes nos samples existentes e gravar o que faltar pelo script de `tests/fixtures/capture/<sigla>.py` ([docs/_dev/testes.md](docs/_dev/testes.md) > **Estrutura e samples**).
-2. **Integração.** Teste que acessa rede leva o marker `integration`. Todo endpoint público tem teste `integration` ou está em `SEM_INTEGRACAO` (`tests/test_integracao_por_endpoint.py`), com o motivo; todo filtro de seleção de endpoint de busca é passado por um teste `integration` ou está em `FILTROS_SEM_INTEGRACAO`, no mesmo arquivo, com o motivo. Ao mexer num tribunal, rodar a integração dele localmente antes do PR ([docs/_dev/integracao.md](docs/_dev/integracao.md) > **Integração local**).
+1. **Testes.** O pull request inclui os testes que a mudança pede. Mudança em parser exige sample de resposta real e teste do formato afetado; formato que aparece em mais de um tribunal da família precisa de sample de cada um: procurar antes nos samples existentes e gravar o que faltar pelo script de `tests/fixtures/capture/<sigla>.py`, que grava pelo `dump` (pseudonimiza os nomes de pessoas físicas; ver [Testes e CI](#testes-e-ci)).
+2. **Integração.** Teste que acessa rede leva o marker `integration`. Todo endpoint público tem teste `integration` ou está em `SEM_INTEGRACAO` (`tests/test_integracao_por_endpoint.py`), com o motivo; todo filtro de seleção de endpoint de busca é passado por um teste `integration` ou está em `FILTROS_SEM_INTEGRACAO`, no mesmo arquivo, com o motivo. Ao mexer num tribunal, rodar a integração dele localmente antes do PR ([Testes e CI](#testes-e-ci)).
 3. **Refatoração.** Antes de refatorar um tribunal, seus contratos devem passar. Wiring de schema vai em PR separado do PR de contratos; se a issue de contratos deixar o wiring em aberto, abrir follow-up.
 4. **Regra de generalização.** Mover para `_<familia>/` ou criar mixin/base só com 2+ ocorrências concretas: duplicar com 1 caso é mais barato que abstrair errado. Nas famílias, acomodar diferenças por hooks/atributos ou manter scraper próprio; nunca `if tribunal == "X"` no código compartilhado.
-5. **Lint e tipos.** `# noqa` em `src/` só para exceção deliberada, com código completo e justificativa, e só se consta de `scripts/noqa_aceitos.toml` (o `lint-policy` confere); dívida de lint se corrige no código, não em `# noqa` nem em `ruff.toml`. O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run mypy --all-files`); `uv run mypy src` usa outro ambiente e não é gate ([docs/_dev/lint-e-tipos.md](docs/_dev/lint-e-tipos.md)).
+5. **Lint e tipos.** `# noqa` em `src/` só para exceção deliberada, com código completo e justificativa, e só se consta de `scripts/noqa_aceitos.toml` (o `lint-policy` confere); dívida de lint se corrige no código, não em `# noqa` nem em `ruff.toml`. O typecheck que reprova é o hook `mypy` do pre-commit (`uv run pre-commit run mypy --all-files`); `uv run mypy src` usa outro ambiente e não é gate.
 6. **Documentação.** Se o pull request acrescenta funcionalidade, a documentação acompanha. Comportamento de portal ou API que entrega dado incompleto sem erro, descoberto, medido ou contornado no PR, entra em `docs/condutas-dos-sistemas.qmd` (ver [Condutas dos sistemas](#condutas-dos-sistemas)).
 7. **Compatibilidade.** O pull request funciona em todos os sistemas operacionais e versões de Python suportados.
 8. **API pública.** Preservar nomes canônicos e aliases deprecados. Ao alterar, deprecar ou remover uma API pública, seguir a [política de deprecação](#política-de-deprecação), incluindo anúncio da versão-alvo, migração e testes de compatibilidade ou rejeição.
@@ -99,14 +99,19 @@ Cada linha aponta o documento com as regras, o estado-alvo, a definição de pro
 | `cjsg` e `cjpg` do TJES: cores e campos de cada um, filtros de nome na `q`, termo entre parênteses, busca exata, colunas de nome aparadas (área fechada) | [docs/_dev/tjes.md](docs/_dev/tjes.md) |
 | STM (qualquer método de `courts/stm/`) | [docs/_dev/stm.md](docs/_dev/stm.md) |
 | Comportamento de portal ou API que entrega dado incompleto, trocado ou fora do filtro sem erro (descoberto, medido ou contornado) | [Condutas dos sistemas](#condutas-dos-sistemas) |
-| Estrutura dos testes, samples, ferramentas, ids de parametrização estáveis (xdist), rodar os testes localmente | [docs/_dev/testes.md](docs/_dev/testes.md) |
-| Gravar, regravar ou editar sample, script de captura, nome em teste (pseudonimização) | [docs/_dev/testes.md](docs/_dev/testes.md) > **Dados pessoais nos samples** |
-| Integração ao vivo, marker `anti_bot`, notebooks, workflow `Integração`, `SEM_INTEGRACAO`, `FILTROS_SEM_INTEGRACAO` | [docs/_dev/integracao.md](docs/_dev/integracao.md) |
-| CI: workflows, suíte offline, prazo por teste, perna do Windows, pisos das dependências | [docs/_dev/ci.md](docs/_dev/ci.md) |
-| Teste de mutação (`mutmut`) | [docs/_dev/mutacao.md](docs/_dev/mutacao.md) |
-| Lint (Ruff, dispensas, `# noqa`), gate de tipos (mypy), pylint | [docs/_dev/lint-e-tipos.md](docs/_dev/lint-e-tipos.md) |
-| Complexidade (lizard + complexipy) e Semgrep | [docs/_dev/complexidade.md](docs/_dev/complexidade.md) |
 | Seção Contribuidores do README, `.mailmap`, `contribuidores.toml`, crédito no CHANGELOG | [Contribuidores](#contribuidores) e [Changelog](#changelog) |
+
+## Testes e CI
+
+Os gates do CI dizem a regra quando reprovam; aqui ficam só os fatos que o código não mostra.
+
+- **Ambiente.** Em worktree nova, `uv sync --extra dev` antes de qualquer `uv run`: começar por `uv run pre-commit` cria um ambiente sem o extra, e o `uv run pytest` seguinte falha com "Failed to spawn: pytest". Com mais de um diretório de `tests/`, `-n 4` (o `addopts` não liga o paralelismo); não acrescentar `-q`, que o `addopts` já tem. `uv run pytest` exclui `integration`; `-m ""` roda todas as camadas.
+- **Quais testes rodar.** Mudança em `src/` roda os diretórios afetados mais `tests/test_*.py`, `tests/core` e `tests/utils` (cerca de 2 minutos): os gates de AST e de varredura do pacote ficam na raiz e nesses dois diretórios e reprovam mudanças pequenas. Mudança em `utils/` ou em docstring inclui `tests/test_filtros_so_nomeados.py` e `tests/test_docstring_griffe.py`.
+- **Pre-commit.** No zsh, `F=$(git diff --name-only); uv run pre-commit run --files $F` passa um argumento só e os hooks respondem "Skipped" (parece verde, mas nada foi conferido): usar `git diff --name-only | xargs uv run pre-commit run --files`. O `--all-files` só vê arquivo rastreado (`git add -N` nos novos).
+- **Dependências.** Depois de mudar uma dependência, `uv lock` e commitar o `uv.lock`. Piso novo ou mudado passa pela perna `pytest (py3.11, pisos das dependências)`; a receita para rodá-la localmente está no comentário do job, em `.github/workflows/tests.yml`.
+- **Dados pessoais nos samples.** Samples ficam num repositório público: gravar só pelo `dump` dos scripts de `tests/fixtures/capture/`, que pseudonimiza (o docstring de `tests/fixtures/capture/_pseudonimizar.py` diz o que se troca, o que fica e como sair quando a captura recusa um lote).
+- **Integração local.** Os testes `integration` e os notebooks rodam de IP residencial no Brasil: os tribunais bloqueiam os IPs dos runners, e o workflow `Integração` só roda por disparo manual (`gh workflow run integration.yml --ref <branch> -f tribunal=tjsp`). Ao mexer num tribunal, rodar antes do PR `uv run pytest tests/<nome> -m integration`, `uv run pytest --nbmake docs/notebooks/<nome>.ipynb --nbmake-timeout=300 --timeout=0` e `uv run pytest tests/test_release_date_filter.py -m release -k <nome>`. Extras: `uv sync --extra dev --extra docs --extra navegador --extra tls` (mais `uv run playwright install chromium`); TJMG e TRF6 pedem o extra `captcha`, que não instala no Python 3.15. `uv run python scripts/integration_report.py alvo-pr --base-ref origin/main` lista os tribunais que a branch toca; mudança em `core/http.py` pede a execução completa do workflow. O notebook se reexecuta de IP residencial e se commita com as saídas (`scripts/limpar_notebooks.py` tira o ruído); se o portal bloquear e a mudança for só de nome de coluna, vale editar o nome nas saídas, dizendo no PR que não foi reexecutado.
+- **Portais que bloqueiam.** TJTO: esperar 15 minutos entre um comando de integração e o seguinte (o AWS WAF desafia depois de 6 ou 7 requisições em uns 10 minutos). TJRO: o firewall bloqueia o IP por horas depois de poucos pedidos; sondar com poucos pedidos e esperar horas depois de um bloqueio. TRF3 e `cposg` do TRF1 só respondem a TLS de navegador (`--extra tls`; o `curl` comum falha mesmo com o portal no ar). DataJud: a sobrecarga do cluster (HTTP 429) é falha do portal; conferir com `curl` antes de tratar como regressão.
 
 ## Código de conduta
 

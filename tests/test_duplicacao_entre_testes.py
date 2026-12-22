@@ -3,8 +3,11 @@
 Dois arquivos do mesmo diretório com o mesmo bloco de :data:`LIMITE` linhas ou mais
 (sem importações e sem docstrings) reprovam: o bloco vai para um módulo auxiliar
 do diretório (``tests/<sigla>/_<nome>.py``) ou, se serve a mais de um diretório,
-para ``tests/_helpers.py``. A regra e a lista de exceções estão em
-``docs/_dev/testes.md`` > **Estado-alvo dos testes e definição de pronto**.
+para ``tests/_helpers.py``. O arquivo que não vale extrair entra em ``EXCECOES``, com o
+motivo; ``test_excecoes_ainda_valem`` tira da lista a que já não divide bloco. O teste
+custa cerca de 15 s de CPU, e a raiz de ``tests/`` fica de fora porque o detector é
+quadrático no número de arquivos. Para ver os blocos de 4 a 9 linhas:
+``uvx --from pylint symilar -d 4 --ignore-imports --ignore-docstrings tests/<dir>/*.py``.
 
 A detecção é a do pylint (``pylint.checkers.symilar``), a mesma de ``symilar``,
 rodada por diretório: o que se repete entre diretórios diferentes não conta aqui.
