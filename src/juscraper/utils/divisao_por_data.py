@@ -65,6 +65,7 @@ from juscraper.utils.pagination.laco import (
     repassar,
     repasse_pendente,
 )
+from juscraper.utils.pagination.retomada import ExtrasDaUnidade
 from juscraper.utils.params import IntervaloDeDatas
 
 if TYPE_CHECKING:
@@ -898,7 +899,7 @@ class _Coleta(Generic[_Pagina]):
         if self.retomada is None:
             self.baixadas.append(conteudo)
         else:
-            self.retomada.gravar(tarefa.numero, busca.parse([conteudo]), lidos, janela=parte)
+            self.retomada.gravar(tarefa.numero, busca.parse([conteudo]), lidos, extras=ExtrasDaUnidade(janela=parte))
 
 
 def _contar(busca: BuscaComTeto[_Pagina], primeira: _Pagina, onde: str) -> int:

@@ -10,7 +10,12 @@ from pydantic import ConfigDict, ValidationError
 
 from juscraper.schemas.cjsg import SearchBase
 from juscraper.schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin
-from juscraper.utils.params import apply_input_pipeline_search, raise_on_extra_kwargs, validate_intervalo_datas
+from juscraper.utils.params import (
+    OpcoesDoIntervalo,
+    apply_input_pipeline_search,
+    raise_on_extra_kwargs,
+    validate_intervalo_datas,
+)
 from tests._helpers import ALIASES_REMOVIDOS, assert_unknown_kwarg_raises
 
 
@@ -504,7 +509,7 @@ def test_apply_input_pipeline_tipo_inesperado_levanta_value_error():
 def test_validate_intervalo_datas_aceita_typeerror_do_strptime():
     """Cobertura unitária da captura de ``TypeError`` em validate_intervalo_datas."""
     with pytest.raises(ValueError, match="Formato esperado"):
-        validate_intervalo_datas(20240115, 20240331, formato="%Y-%m-%d", max_dias=None)
+        validate_intervalo_datas(20240115, 20240331, OpcoesDoIntervalo(formato="%Y-%m-%d", max_dias=None))
 
 
 # --- Cobertura dos parâmetros nominais de data (refs #174) -------------------

@@ -23,7 +23,14 @@ from juscraper.core.failures import (
 )
 from juscraper.schemas import RetomadaMixin
 from juscraper.utils.pagination import baixar_com_retomada, identidade_da_busca, tabela_da_retomada
-from juscraper.utils.pagination.retomada import BANCO, TRAVA, Retomada, abrir_retomada, arquivos_alheios
+from juscraper.utils.pagination.retomada import (
+    BANCO,
+    TRAVA,
+    ExtrasDaUnidade,
+    Retomada,
+    abrir_retomada,
+    arquivos_alheios,
+)
 
 
 class _Lote(RetomadaMixin):
@@ -181,7 +188,7 @@ def test_retomar_cursor_diz_de_onde_continuar_e_conclui_a_parte_sem_cursor_segui
         assert retomada is not None
         aberta, fim = retomada.parte("aberta"), retomada.parte("fim")
         assert aberta.retomar_cursor() == (1, None)
-        aberta.gravar(1, pd.DataFrame({"x": [1]}), None, cursor={"search_after": [10]})
+        aberta.gravar(1, pd.DataFrame({"x": [1]}), None, extras=ExtrasDaUnidade(cursor={"search_after": [10]}))
         fim.gravar(1, pd.DataFrame({"x": [2]}), None)
         assert aberta.retomar_cursor() == (2, {"search_after": [10]})
         assert fim.retomar_cursor() is None
@@ -194,10 +201,11 @@ def test_cursor_guarda_a_ultima_pagina_e_o_fim_por_parte(tmp_path):
         assert retomada is not None
         alias = retomada.parte("api_publica_tjsp")
         assert alias.ultima() is None
-        alias.gravar(1, pd.DataFrame({"x": [1]}), None, cursor=[10, "a"])
-        alias.gravar(2, pd.DataFrame({"x": [2]}), None, cursor=[20, "b"])
+        alias.gravar(1, pd.DataFrame({"x": [1]}), None, extras=ExtrasDaUnidade(cursor=[10, "a"]))
+        alias.gravar(2, pd.DataFrame({"x": [2]}), None, extras=ExtrasDaUnidade(cursor=[20, "b"]))
         alias.concluir()
-        retomada.parte("api_publica_tjmg").gravar(1, pd.DataFrame({"x": [3]}), None, cursor=[5, "c"])
+        parte = retomada.parte("api_publica_tjmg")
+        parte.gravar(1, pd.DataFrame({"x": [3]}), None, extras=ExtrasDaUnidade(cursor=[5, "c"]))
 
     with abrir_retomada(inp, tribunal="T", metodo="m", unidade="cursor") as retomada:
         assert retomada is not None
