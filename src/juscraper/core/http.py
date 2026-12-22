@@ -20,7 +20,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
 from importlib.metadata import version
-from typing import Any, ClassVar, TypeAlias, TypeVar
+from typing import Any, ClassVar, Protocol, TypeAlias, TypeVar
 
 import numpy as np
 import requests
@@ -371,7 +371,15 @@ def nova_sessao() -> requests.Session:
     return sessao
 
 
-def requisitar_pelo_raspador(scraper: HTTPScraper) -> Callable[..., requests.Response]:
+class RaspadorHTTP(Protocol):
+    """Contrato estrutural do raspador HTTP aceito por :func:`requisitar_pelo_raspador`."""
+
+    @property
+    def _request_with_retry(self) -> RequestFn:
+        """Executa uma requisição HTTP com retry exponencial."""
+
+
+def requisitar_pelo_raspador(scraper: RaspadorHTTP) -> RequestFn:
     """O ``_request_with_retry`` de ``scraper``, para o módulo do pacote que baixa por um raspador recebido.
 
     O código dos raspadores chama ``self._request_with_retry``; um ``download.py``

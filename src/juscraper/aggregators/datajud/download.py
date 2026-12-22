@@ -2,21 +2,28 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 import requests
 
 from ...core.avisos import avisar
 from ...core.failures import e_status
-from ...core.http import requisitar_pelo_raspador
+from ...core.http import RaspadorHTTP, requisitar_pelo_raspador
 from ...core.parse_utils import exigir_json
 from ...utils.cnj import clean_cnj
 from ...utils.logging_cfg import redact_headers
 from .mappings import TIPOS_MOVIMENTACAO
 
 if TYPE_CHECKING:
-    from .client import DatajudScraper
     from .schemas import InputContarProcessosDataJud, InputListarProcessosDataJud
+
+
+class _RaspadorDatajud(RaspadorHTTP, Protocol):
+    """Contrato estrutural do raspador DataJud usado em :func:`call_datajud_api`."""
+
+    BASE_API_URL: str
+    api_key: str
+
 
 logger = logging.getLogger(__name__)
 
@@ -196,7 +203,7 @@ def build_contar_processos_payload(
     }
 
 
-def call_datajud_api(*, scraper: DatajudScraper, alias: str, query_payload: dict[str, Any]) -> dict[str, Any]:
+def call_datajud_api(*, scraper: _RaspadorDatajud, alias: str, query_payload: dict[str, Any]) -> dict[str, Any]:
     """Faz a busca ``_search`` de um alias pelo perfil ``"busca"`` e devolve o JSON.
 
     Em 504 ou timeout, refaz a busca uma vez com ``size`` menor

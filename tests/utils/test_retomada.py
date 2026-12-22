@@ -37,18 +37,8 @@ from juscraper.utils.pagination.chaves import LIMITE_DA_CHAVE, chave_canonica, c
 from juscraper.utils.pagination.laco import OpcoesDoLaco
 from juscraper.utils.pagination.retomada import BANCO, FORMATO, ExtrasDaUnidade, abrir_retomada, travar_pasta
 from juscraper.utils.params import apply_input_pipeline_search
+from tests._helpers import gravar_meta_da_retomada, meta_da_retomada
 from tests.utils._retomada import POR_PAGINA, _contagem, _Entrada, _pagina, _parse, _Portal
-
-
-def _meta(pasta: Path, chave: str) -> Any:
-    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con:
-        linha = con.execute("SELECT valor FROM meta WHERE chave = ?", (chave,)).fetchone()
-    return None if linha is None else json.loads(linha[0])
-
-
-def _set_meta(pasta: Path, chave: str, valor: Any) -> None:
-    with contextlib.closing(sqlite3.connect(pasta / BANCO)) as con, con:
-        con.execute("INSERT OR REPLACE INTO meta (chave, valor) VALUES (?, ?)", (chave, json.dumps(valor)))
 
 
 def _da_pasta(pasta: PastaDeRetomada, ler: Callable[[list], pd.DataFrame]) -> pd.DataFrame:
@@ -276,7 +266,7 @@ def test_caminho_escrito_de_outro_jeito_e_a_mesma_busca(tmp_path, primeira, segu
     _baixar(pasta, portal, diretorio=segunda)
 
     assert portal.pedidas == []
-    assert _meta(pasta, "identidade")["busca"]["diretorio"] == Path(segunda).as_posix()
+    assert meta_da_retomada(pasta, "identidade")["busca"]["diretorio"] == Path(segunda).as_posix()
 
 
 def test_caminho_relativo_e_absoluto_sao_buscas_diferentes(tmp_path):
@@ -361,7 +351,7 @@ def test_filho_de_fork_que_fecha_a_trava_nao_solta_a_do_pai(tmp_path, monkeypatc
 
 def test_versao_diferente_avisa(tmp_path):
     _baixar(tmp_path, _Portal(), paginas=[1])
-    _set_meta(tmp_path, "juscraper", "0.0.1")
+    gravar_meta_da_retomada(tmp_path, "juscraper", "0.0.1")
 
     with pytest.warns(UserWarning, match="0.0.1"):
         _baixar(tmp_path, _Portal(), paginas=[1])
@@ -840,7 +830,7 @@ def test_pasta_recusada_no_meio_da_coleta_nao_vira_coleta_parcial(tmp_path):
 
 def test_pasta_de_outro_formato_levanta(tmp_path):
     _baixar(tmp_path, _Portal())
-    _set_meta(tmp_path, "formato", FORMATO + 1)
+    gravar_meta_da_retomada(tmp_path, "formato", FORMATO + 1)
 
     with pytest.raises(PastaRecusadaError, match="outro formato"):
         _baixar(tmp_path, _Portal())
