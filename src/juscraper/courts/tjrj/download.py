@@ -8,7 +8,14 @@ from urllib.parse import parse_qs, urlparse
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import corpo_json_objeto
-from juscraper.utils.pagination import PaginaEsperada, RespostaJson, Retomada, baixar_paginas_pedidas, exigir_pagina
+from juscraper.utils.pagination import (
+    PaginaEsperada,
+    RespostaJson,
+    Retomada,
+    baixar_paginas_pedidas,
+    coleta_completa,
+    exigir_pagina,
+)
 
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJRJ
@@ -290,6 +297,8 @@ def cjsg_download(
         retomada: A pasta da coleta retomável; com ela, o retorno é vazio e
             as tabelas ficam na pasta.
     """
+    if coleta_completa(retomada, inp.paginas_normalizadas, None, tribunal="TJRJ"):
+        return []
     page_seq = _init_session(request_fn, inp)
     # A sessão abre na página 1 (``numPagina`` 0), que traz o total; ela vai
     # ao laço comum em ``pagina_1``, e as demais saem de ``buscar``.
