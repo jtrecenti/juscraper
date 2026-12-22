@@ -23,8 +23,6 @@ import requests
 if TYPE_CHECKING:
     import pandas as pd
 
-    from juscraper.utils.pagination.retomada import Retomada
-
 from juscraper.core.avisos import avisar
 from juscraper.core.celula import rotulo_da_celula
 from juscraper.core.exceptions import (
@@ -541,11 +539,37 @@ class LoteDeItens(Generic[_Item, _Consulta]):
     motivo_na_pasta: Callable[[_Consulta], str | None] | None = None
 
 
+class _ItemGravado(Protocol):
+    """Unidade já gravada numa coleta retomável, com o motivo da última tentativa."""
+
+    @property
+    def motivo(self) -> str | None:
+        """Motivo da falha registrada, ou ``None`` quando o item foi concluído."""
+
+
+class RetomadaDoLote(Protocol):
+    """Contrato estrutural da retomada usado por :func:`consultar_em_lote`."""
+
+    def gravadas(self) -> Mapping[int, _ItemGravado]:
+        """Unidades já gravadas, indexadas pela posição 1-based."""
+
+    def gravar_falha(
+        self,
+        pagina: int,
+        tabela: pd.DataFrame | Mapping[str, pd.DataFrame],
+        motivo: str | None,
+    ) -> None:
+        """Grava o resultado da unidade com o motivo de falha."""
+
+    def levantar_parcial(self, exc: Exception) -> None:
+        """Levanta :class:`ColetaParcialError` com o que já está na pasta."""
+
+
 def consultar_em_lote(
     cnjs: Collection[_Item],
     lote: LoteDeItens[_Item, _Consulta],
     *,
-    retomada: Retomada | None = None,
+    retomada: RetomadaDoLote | None = None,
 ) -> list[_Consulta]:
     """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
 
@@ -606,7 +630,7 @@ def _completar_lote(
     consultas: list[_Consulta],
     pendentes: Iterator[tuple[int, _Item]],
     lote: LoteDeItens[_Item, _Consulta],
-    retomada: Retomada | None,
+    retomada: RetomadaDoLote | None,
 ) -> None:
     """Preenche os itens pendentes com o motivo da última consulta (ou ``entrada_invalida``), sem pedido."""
     motivo = consultas[-1].motivo
@@ -642,7 +666,7 @@ def _motivo_do_item(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: 
     return str(motivos.iloc[0]) if len(motivos) else motivo
 
 
-def _itens_pendentes(cnjs: Iterable[_Item], retomada: Retomada | None) -> Iterator[tuple[int, _Item]]:
+def _itens_pendentes(cnjs: Iterable[_Item], retomada: RetomadaDoLote | None) -> Iterator[tuple[int, _Item]]:
     """Itens ainda sem consulta ou com falha passageira, na posição original."""
     gravados = {} if retomada is None else retomada.gravadas()
     for posicao, cnj in enumerate(cnjs, start=1):
