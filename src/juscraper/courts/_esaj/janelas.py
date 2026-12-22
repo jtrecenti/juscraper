@@ -28,7 +28,7 @@ from ...core.avisos import avisar
 from ...core.exceptions import ColetaParcialError
 from ...utils.pagination.chaves import chave_da_janela
 from ...utils.pagination.laco import coleta_completa
-from ...utils.pagination.retomada import Retomada, baixar_com_retomada
+from ...utils.pagination.retomada import Retomada, baixar_com_retomada, recusar_diretorio_com_retomada
 from ...utils.params import (
     OpcoesDoIntervalo,
     apply_input_pipeline_search,
@@ -99,7 +99,12 @@ def avisar_paginas_na_contagem(paginas: object) -> None:
 
 
 def baixar_entrada(busca: BuscaDoEsaj, inp: BaseModel, *, tribunal: str, diretorio: str | Path | None = None) -> str:
-    """Baixa a busca numa janela só, com a entrada validada: a pasta das páginas, ou a da ``retomada``."""
+    """Baixa a busca numa janela só, com a entrada validada: a pasta das páginas, ou a da ``retomada``.
+
+    ``diretorio`` com ``retomada`` levanta ``ValueError`` antes de qualquer pedido
+    (:func:`~juscraper.utils.pagination.retomada.recusar_diretorio_com_retomada`).
+    """
+    recusar_diretorio_com_retomada(diretorio, getattr(inp, "retomada", None))
     return baixar_no_esaj(
         inp, tribunal=tribunal, metodo=busca.endpoint, baixar=functools.partial(busca.baixar, inp, diretorio=diretorio),
     )

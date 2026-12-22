@@ -1219,8 +1219,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   por isso, a anotação de retorno desses métodos `*_download` é
   `list | str`.
   Para guardar as páginas brutas, use o `diretorio` do `cjsg_download` e
-  do `cjpg_download` da família eSAJ, sem `retomada`; nos demais
-  tribunais, `diretorio` levanta `TypeError` com a dica de usar `retomada`.
+  do `cjpg_download` da família eSAJ (no TJSP, com qualquer `fonte`) ou do
+  `listar_decisoes_download` do Falcão, sem `retomada`: com os dois, eles
+  levantam `ValueError` antes de qualquer pedido, porque a `retomada` já
+  define onde gravar. Nos demais tribunais, `diretorio` levanta `TypeError`
+  com a dica de usar `retomada`.
 - **Total que mudou.** A sessão retomada pede de novo a primeira página
   pedida, só para ler o total atual. É um pedido a mais por sessão, e assim
   um total que diminuiu nunca faz a retomada pedir uma página além do fim.
@@ -1329,6 +1332,10 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `delegacia`) são gravadas à parte para cada processo, e `cpopg_parse` na
     pasta devolve todas elas. `ColetaParcialError.resultado` guarda só
     `basicos`, porque ele é sempre um DataFrame.
+  - O `diretorio` do `cpopg_download` e do `cposg_download` é a pasta dos
+    HTMLs, que a `retomada` substitui: com ela, ele levanta `ValueError`
+    antes de qualquer pedido, salvo no `cpopg_download` com
+    `download_pecas=True`, em que guarda os PDFs.
   - Com `download_pecas=True`, os PDFs vão direto para `diretorio` (no
     `cpopg_download`, para `diretorio` ou `download_path`). O `diretorio`
     que você passa faz parte da busca, resolvido para um caminho absoluto:
@@ -1722,7 +1729,7 @@ erro, qualquer que seja o método:
 | `sem_acordao` | O processo foi achado, mas sem acórdão acessível naquela data. |
 | `bloqueio_anti_bot` | Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido. |
 | `captcha_esgotado` | O portal recusou o captcha resolvido em todas as tentativas. |
-| `limite_de_requisicoes` | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; o eSAJ, no `cpopg` e no `cposg`, responde "multiplas consultas simultâneas" em todas as tentativas, como medido no TJSP). Espere e peça de novo as linhas que falharam. |
+| `limite_de_requisicoes` | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; no `cpopg` e no `cposg` do eSAJ, o aviso "multiplas consultas simultâneas" em todas as tentativas, ver [Condutas dos sistemas](condutas-dos-sistemas.md)). Espere e peça de novo as linhas que falharam. |
 | `resposta_parcial` | A fonte respondeu, mas diz que a resposta está incompleta (`contar_processos` do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log. |
 | `erro_de_gravacao` | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, o `cpopg` do eSAJ, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE. |
 

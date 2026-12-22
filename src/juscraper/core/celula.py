@@ -10,10 +10,11 @@ carregar o laço dos lotes.
 
 from __future__ import annotations
 
-from typing import Any, TypeGuard, cast
+from importlib import import_module
+from typing import TYPE_CHECKING, Any, TypeGuard
 
-import numpy as np
-import pandas as pd
+if TYPE_CHECKING:
+    import numpy as np
 
 
 def celula_vazia(valor: object) -> bool:
@@ -24,7 +25,9 @@ def celula_vazia(valor: object) -> bool:
     """
     if isinstance(valor, str):
         return not valor.strip()
-    return bool(pd.api.types.is_scalar(valor) and pd.isna(cast(Any, valor)))
+    # Só quem lê uma célula precisa carregar a implementação do pandas.
+    pd = import_module("pandas")
+    return bool(pd.api.types.is_scalar(valor) and pd.isna(valor))
 
 
 def texto_da_celula(valor: object) -> str | None:
@@ -48,6 +51,7 @@ def texto_da_celula(valor: object) -> str | None:
         return valor.strip()
     if celula_vazia(valor):
         return ""
+    np = import_module("numpy")
     if isinstance(valor, (bool, np.bool_)):
         return None
     if _inteiro_exato(valor):
@@ -83,7 +87,8 @@ def _inteiro_exato(valor: object) -> TypeGuard[float | np.floating[Any]]:
     fica com o texto do ``float`` (``20401628.0`` ou ``2.0401628e+07``,
     conforme o numpy), que nenhum código aceita.
     """
+    np = import_module("numpy")
     if not isinstance(valor, (float, np.floating)):
         return False
     numero = float(valor)
-    return numero.is_integer() and abs(numero) < 2 ** (np.finfo(type(valor)).nmant + 1)
+    return numero.is_integer() and abs(numero) < 2 ** int(np.finfo(type(valor)).nmant + 1)

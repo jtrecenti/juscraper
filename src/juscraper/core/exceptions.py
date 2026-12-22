@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING, ClassVar, cast
 import requests
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterator
+    from collections.abc import Callable, Generator
 
     import pandas as pd
 
@@ -241,7 +241,7 @@ def falta_o_pacote(exc: ImportError, pacote: str) -> bool:
 
 
 @contextmanager
-def importando_extra(erro: ExtraAusenteError) -> Iterator[None]:
+def importando_extra(erro: ExtraAusenteError) -> Generator[None, None, None]:
     """Envolve o import tardio de um extra opcional: falta do pacote vira ``erro``, e o resto sobe como veio.
 
     Args:

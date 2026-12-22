@@ -11,7 +11,7 @@ import signal
 import sys
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from types import CodeType
 from typing import Any
@@ -49,7 +49,7 @@ def esperar_que_terminem(antes: set[threading.Thread], *outras: threading.Thread
 @contextmanager
 def ctrl_c_na_espera(
     preso: threading.Event, dentro_de: Callable[..., Any], *, ao_enviar: Callable[[], None] = lambda: None
-) -> Iterator[list[str]]:
+) -> Generator[list[str], None, None]:
     """Manda o SIGINT quando ``preso`` estiver marcado e a thread atual esperar o worker.
 
     Entrar no bloco da thread que vai esperar, logo antes da chamada testada, e

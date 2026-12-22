@@ -22,7 +22,7 @@ import json
 import os
 import sqlite3
 import sys
-from collections.abc import Callable, Hashable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Generator, Hashable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import metadata
@@ -756,7 +756,7 @@ class OpcoesDaPasta:
 @contextmanager
 def abrir_retomada(
     inp: BaseModel, *, tribunal: str, metodo: str, unidade: str = "pagina", identidade: dict[str, Any] | None = None
-) -> Iterator[Retomada | None]:
+) -> Generator[Retomada | None, None, None]:
     """Abre a pasta ``inp.retomada`` para o ``*_download``; devolve ``None`` sem ela."""
     pasta = getattr(inp, "retomada", None)
     if pasta is None:
@@ -797,6 +797,17 @@ def _anotar_pasta(erro: BaseException, retomada: Retomada) -> None:
             f"A coleta está em {retomada.pasta}: repita a mesma chamada, com a mesma retomada=, "
             "para baixar só o que falta."
         )
+
+
+def recusar_diretorio_com_retomada(diretorio: str | Path | None, retomada: str | Path | None) -> None:
+    """Levanta ``ValueError`` quando ``diretorio`` vem com ``retomada``, que já define onde gravar.
+
+    Vale nos ``*_download`` em que ``diretorio`` é só a pasta da chamada (os HTMLs ou o JSON bruto): com
+    ``retomada``, o resultado vai para a pasta dela, e o ``diretorio`` ficaria sem nada. ``diretorio=""`` conta
+    como ausente, como no ``diretorio or download_path`` desses métodos.
+    """
+    if diretorio and retomada is not None:
+        raise ValueError("Use retomada ou diretorio, não os dois: a retomada já define onde gravar.")
 
 
 def baixar_com_retomada(

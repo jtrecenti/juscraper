@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import shutil
 import tempfile
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from functools import partial
@@ -60,7 +60,7 @@ def citar_pasta(erro: BaseException, pasta: str | Path) -> None:
 
 
 @contextmanager
-def pasta_da_chamada(download_path: str, endpoint: str) -> Iterator[Path]:
+def pasta_da_chamada(download_path: str, endpoint: str) -> Generator[Path, None, None]:
     """Pasta nova ``<download_path>/<endpoint>/<AAAAMMDDhhmmss>_<sufixo>`` para um download.
 
     Própria de cada chamada: a do mesmo segundo leria as páginas desta, e o
