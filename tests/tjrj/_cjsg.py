@@ -1,0 +1,55 @@
+"""Rotas do ``cjsg`` do TJRJ registradas no ``responses`` por mais de um arquivo de teste."""
+import json
+
+import responses
+from responses.matchers import json_params_matcher
+
+from juscraper.courts.tjrj.download import FORM_URL, RESULT_URL, build_cjsg_payload, extract_viewstate_fields
+from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
+from tests._helpers import load_sample, urlencoded_body_subset_matcher
+
+RESULTS_PAGE_URL = "https://www3.tjrj.jus.br/EJURIS/ProcessarConsJurisES.aspx"
+
+
+def form_html() -> str:
+    return load_sample("tjrj", "cjsg/post_initial.html")
+
+
+def xhr_payload(filename: str) -> dict:
+    payload: dict = json.loads(load_sample("tjrj", f"cjsg/{filename}"))
+    return payload
+
+
+def _expected_body_subset(pesquisa: str, **overrides) -> dict:
+    """Body keys we care about (drops the three rotating hidden fields).
+
+    Built off ``build_cjsg_payload`` so the contract drifts with the source.
+    """
+    hidden = extract_viewstate_fields(form_html())
+    anos = {campo: overrides.pop(campo) for campo in ("ano_inicio", "ano_fim", "competencia") if campo in overrides}
+    body: dict = build_cjsg_payload(hidden, InputCJSGTJRJ(pesquisa=pesquisa, **overrides), **anos)
+    for campo in ("__VIEWSTATE", "__VIEWSTATEGENERATOR", "__EVENTVALIDATION"):
+        body.pop(campo, None)
+    return body
+
+
+def add_form_get() -> None:
+    responses.add(responses.GET, FORM_URL, body=form_html(), status=200, content_type="text/html; charset=utf-8")
+
+
+def add_form_post(pesquisa: str, page_seq: int = 0, **overrides) -> None:
+    """Form POST answered like the backend: 302 to the results page with ``PageSeq``."""
+    responses.add(
+        responses.POST, FORM_URL, status=302,
+        headers={"Location": f"/EJURIS/ProcessarConsJurisES.aspx?PageSeq={page_seq}&Version=1.2.2.3"},
+        match=[urlencoded_body_subset_matcher(_expected_body_subset(pesquisa, **overrides))],
+    )
+    responses.add(responses.GET, RESULTS_PAGE_URL, body=b"", status=200)
+
+
+def add_xhr(num_pagina_0: int, sample_filename: str, page_seq: int = 0) -> None:
+    responses.add(
+        responses.POST, RESULT_URL,
+        json=xhr_payload(sample_filename), status=200,
+        match=[json_params_matcher({"numPagina": num_pagina_0, "pageSeq": str(page_seq)})],
+    )

@@ -16,7 +16,8 @@ from pathlib import Path, PurePosixPath
 DIRETORIOS_SEM_DISPENSA = {
     "src/": (
         "corrija o código ou, se for exceção deliberada, use # noqa: CÓDIGO - justificativa na linha "
-        "(docs/_dev/lint-e-tipos.md > Estado-alvo de src/). Se a branch é anterior ao fim dessas dispensas, "
+        "(docs/_dev/lint-e-tipos.md > **Estado-alvo de `src/` e definição de pronto**). "
+        "Se a branch é anterior ao fim dessas dispensas, "
         "integre a main (merge ou rebase) e fique com o ruff.toml dela"
     ),
 }

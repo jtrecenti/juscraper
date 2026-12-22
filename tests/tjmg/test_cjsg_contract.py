@@ -44,7 +44,8 @@ from tests.tjmg._helpers import FALHAS_DE_REDE, FORM_URL, SEARCH_URL, add_captch
 
 def _add_search(sample_path: str, expected_query_subset: dict[str, str]):
     """Search GET; body is shipped as latin-1 bytes (the scraper sets
-    ``resp.encoding = 'iso-8859-1'`` before reading ``resp.text``)."""
+    ``resp.encoding = 'iso-8859-1'`` before reading ``resp.text``).
+    """
     responses.add(
         responses.GET,
         SEARCH_URL,

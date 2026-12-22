@@ -14,10 +14,11 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, PastaRecusadaError
-from juscraper.courts.stm.download import BASE_URL, build_cjsg_params, build_modal_params
+from juscraper.courts.stm.download import build_modal_params
 from juscraper.courts.stm.modais import COLUNAS_MODAIS, MODAL_URL, TIPOS_MODAL
 from juscraper.courts.stm.parse import cjsg_parse_manager
 from tests._helpers import avisos_de_falha, load_sample, load_sample_bytes, params_enviados
+from tests.stm._cjsg import add_page
 
 ID = "fde435a51e657229ddd7f670b2a704e3"  # o acórdão de cjsg/single_page.html
 ID_VAZIO = "00a29c68e4e2bb49470a658c15b12c02"
@@ -86,13 +87,7 @@ def test_cjsg_sem_resultados_tem_a_coluna_modais():
 @responses.activate
 def test_baixar_modais_do_cjsg(stm):
     """Do DataFrame do cjsg: um pedido por botão do painel, com o texto limpo e o HTML bruto."""
-    responses.add(
-        responses.GET,
-        BASE_URL,
-        body=load_sample("stm", "cjsg/single_page.html"),
-        content_type="text/html; charset=UTF-8",
-        match=[query_param_matcher(build_cjsg_params("0000088-44.2014.7.07.0007", 1, "numero"))],
-    )
+    add_page("0000088-44.2014.7.07.0007", buscar_em="numero")
     for tipo in TIPOS_MODAL:
         _modal(ID, tipo, f"{tipo}.html")
     acordaos = stm.cjsg("0000088-44.2014.7.07.0007", buscar_em="numero")

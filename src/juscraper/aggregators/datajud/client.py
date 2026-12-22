@@ -241,7 +241,7 @@ class DatajudScraper(HTTPScraper):
     Note:
         Cada busca passa pelo ``self._request_with_retry`` com o perfil
         ``"busca"``, que repete 429, 502 e 503 com espera. Por cima dele,
-        :func:`download.call_datajud_api` trata 504 e timeout refazendo a
+        ``download.call_datajud_api`` trata 504 e timeout refazendo a
         busca **uma vez** com ``size`` reduzido por ``FALLBACK_DIVISOR``.
     """
 

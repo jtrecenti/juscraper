@@ -1,6 +1,5 @@
 """Corpo HTTP 200 sem JSON não vira processo ausente nos dois agregadores PDPJ."""
 
-import jwt
 import pytest
 import responses
 from responses.matchers import query_param_matcher
@@ -8,15 +7,15 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from juscraper.aggregators.pdpj.download import BASE_URL as PDPJ_BASE_URL
 from juscraper.core.exceptions import InvalidJSONResponseError
+from tests._helpers import jwt_de_teste
+from tests.jusbr._raspador import LIST_URL as JUSBR_URL
 
 CNJ = "10029886420194014100"
-JUSBR_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
 
 
 def _scraper(agregador):
-    token = jwt.encode({"sub": "teste", "exp": 9999999999}, "segredo-de-teste-1234567890-1234567890", algorithm="HS256")
     scraper = jus.scraper(agregador, sleep_time=0)
-    scraper.auth(token)
+    scraper.auth(jwt_de_teste())
     return scraper
 
 

@@ -9,7 +9,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import jwt
 import pandas as pd
 import pytest
 import responses
@@ -18,11 +17,10 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
 from tests._amostras_de_falha import levantar
-from tests._helpers import LoteRetomavel, load_sample, params_enviados
+from tests._helpers import LoteRetomavel, jwt_de_teste, load_sample, params_enviados
 
 LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
 TEXT_URL = "https://api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/processos"
-HMAC_KEY = "0123456789abcdef0123456789abcdef-test"
 CNJ_1 = "00000000000000000000"
 CNJ_2 = "11111111111111111111"
 AMOSTRAS = {CNJ_1: "cpopg/list_two_first", CNJ_2: "cpopg/list_two_second"}
@@ -35,7 +33,7 @@ def _sem_espera(mocker):
 
 def _jusbr():
     scraper = jus.scraper("jusbr", sleep_time=0)
-    scraper.auth(jwt.encode({"sub": "tester", "exp": 9999999999}, HMAC_KEY, algorithm="HS256"))
+    scraper.auth(jwt_de_teste())
     return scraper
 
 
