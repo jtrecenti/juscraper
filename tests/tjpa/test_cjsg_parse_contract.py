@@ -24,25 +24,26 @@ def _linha(df: pd.DataFrame, i: int) -> dict:
     return {coluna: (None if pd.isna(valor) else valor) for coluna, valor in df.iloc[i].to_dict().items()}
 
 
-# Monocrática do Libra, sem ementa, com a data de julgamento impossível que o índice traz (ano 8201).
+# Monocrática do Libra, sem ementa, com a data de julgamento impossível que o índice traz (ano 2106, e o documento
+# de 2016). As de ano 8201 do mesmo sample saem vazias com o pandas 2, que não representa a data, e não servem aqui.
 _MONOCRATICA_LIBRA = {
-    "processo": "0008207-65.2016.8.14.0000",
+    "processo": "0002595-65.2013.8.14.0061",
     "tipo": "Decisão Monocrática",
-    "classe": "Agravo de Instrumento",
-    "assunto": "Dissolução",
-    "relator": "MARIA FILOMENA DE ALMEIDA BUARQUE",
-    "orgao_julgador_colegiado": "1ª Turma de Direito Privado",
-    "data_julgamento": date(8201, 5, 9),
+    "classe": "Apelação Cível",
+    "assunto": "Extinção do Processo Sem Resolução de Mérito",
+    "relator": "CONSTANTINO AUGUSTO GUERREIRO",
+    "orgao_julgador_colegiado": "5ª Camara Civel Isolada",
+    "data_julgamento": date(2106, 10, 4),
     "data_publicacao": None,
     "ementa": None,
-    "id": 20170107834038,
+    "id": 20160404531576,
     "area": "Cível",
     "origem": "Tribunal de Justiça do Estado do Pará",
-    "id_classe": "202",
-    "id_assunto": 7664,
-    "orgao_julgador": "MARIA FILOMENA DE ALMEIDA BUARQUE",
-    "competencia": "1ª Turma de Direito Privado",
-    "data_documento": date(2017, 3, 27),
+    "id_classe": "198",
+    "id_assunto": 8942,
+    "orgao_julgador": "CONSTANTINO AUGUSTO GUERREIRO",
+    "competencia": "5ª Camara Civel Isolada",
+    "data_documento": date(2016, 10, 4),
     "sentido_decisao": None,
     "especie": "JUDICIAL",
     "sistema_origem": "Libra",
@@ -102,7 +103,7 @@ _MONOCRATICA_SEM_JULGAMENTO = {
 @pytest.mark.parametrize(
     ("sample", "indice", "esperada"),
     [
-        ("results_normal_page_01.json", 0, _MONOCRATICA_LIBRA),
+        ("results_normal_page_01.json", 5, _MONOCRATICA_LIBRA),
         ("dia_1970_julgamento_nulo.json", 0, _MONOCRATICA_SEM_JULGAMENTO),
     ],
 )
