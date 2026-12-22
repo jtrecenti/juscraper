@@ -163,7 +163,7 @@ def test_o_gate_reconhece_a_divisao_direta():
     """Metateste: o import e a chamada, solta ou pelo módulo, reprovam; ``baixar_com_teto`` passa."""
     codigo = (
         "from juscraper.utils.divisao_por_data import baixar_com_teto, baixar_dividindo_por_data\n"
-        "baixar_com_teto(busca, None, None, None, auto_chunk=True)\n"
+        "baixar_com_teto(busca, None, None, None, OpcoesDaColeta(auto_chunk=True))\n"
         "baixar_dividindo_por_data(busca, None, None)\n"
         "divisao_por_data.baixar_dividindo_por_data(busca, None, None)\n"
     )

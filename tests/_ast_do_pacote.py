@@ -191,8 +191,19 @@ def importa_modulo(no: ast.AST, modulo: str) -> TypeGuard[ast.Import | ast.Impor
 
 
 def argumento_nomeado(chamada: ast.Call, nome: str) -> ast.expr | None:
-    """O valor passado em ``nome=`` na chamada; ``None`` quando ela não passa ``nome`` por nome."""
-    return next((kw.value for kw in chamada.keywords if kw.arg == nome), None)
+    """O valor passado em ``nome=`` na chamada; ``None`` quando ela não passa ``nome`` por nome.
+
+    A opção que o helper recebe numa dataclass de opções (``OpcoesDaColeta(retomada=...)``, ``ExtrasDaUnidade``)
+    conta como passada à chamada que a recebe.
+    """
+    if (direto := next((kw.value for kw in chamada.keywords if kw.arg == nome), None)) is not None:
+        return direto
+    opcoes = (
+        arg
+        for arg in (*chamada.args, *(kw.value for kw in chamada.keywords))
+        if isinstance(arg, ast.Call) and isinstance(arg.func, ast.Name) and arg.func.id.startswith(("Opcoes", "Extras"))
+    )
+    return next((valor for arg in opcoes if (valor := argumento_nomeado(arg, nome)) is not None), None)
 
 
 # Conversores da data do usuário em ``utils/params.py``.

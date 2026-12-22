@@ -10,6 +10,7 @@ from juscraper.core.parse_utils import exigir_json, ler_data_iso
 from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import Retomada, paginas_declaradas_json
 
+from ...utils.divisao_por_data import OpcoesDaColeta
 from .parse import RESPOSTA as _RESPOSTA
 from .parse import cjsg_parse_manager
 from .schemas import ORIGENS, TIPOS, InputCJSGTJPA
@@ -181,6 +182,8 @@ def cjsg_download_manager(
         inp.paginas_normalizadas,
         inp.data_julgamento_inicio,
         inp.data_julgamento_fim,
-        auto_chunk=inp.auto_chunk,
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            retomada=retomada,
+        ),
     )

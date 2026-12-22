@@ -262,7 +262,8 @@ def test_indice_de_listas_pelo_ponto_de_entrada_comum():
     divergencias = _divergencias(indice_fora_do_comum, EXCECOES_INDICE_FORA_DO_COMUM)
     assert not divergencias, (
         "Módulo com listas_da_janela na BuscaComTeto chama baixar_dividindo_por_data ou baixar_paginas_pedidas: "
-        "chame baixar_com_teto(busca, paginas, inicio, fim, auto_chunk=, primeira=), que decide entre a divisão "
+        "chame baixar_com_teto(busca, paginas, inicio, fim, OpcoesDaColeta(auto_chunk=, primeira=)), que decide "
+        "entre a divisão "
         "e o laço comum e segue o índice nos dois (docs/_dev/paginacao.md). Arquivo corrigido sai de "
         f"EXCECOES_INDICE_FORA_DO_COMUM. Divergências: {divergencias}"
     )
@@ -273,7 +274,7 @@ def test_indice_de_listas_pelo_ponto_de_entrada_comum():
     [
         ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_dividindo_por_data(b, i, f)\n", [2]),
         ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_paginas_pedidas(p, b, c)\n", [2]),
-        ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_com_teto(b, p, i, f, auto_chunk=a)\n", []),
+        ("b = BuscaComTeto(listas_da_janela=f)\nbaixar_com_teto(b, p, i, f, OpcoesDaColeta(auto_chunk=a))\n", []),
         ("b = BuscaComTeto(itens=f)\nbaixar_dividindo_por_data(b, i, f)\n", []),
     ],
 )

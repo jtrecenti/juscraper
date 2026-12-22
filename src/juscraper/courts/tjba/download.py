@@ -10,6 +10,7 @@ from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leit
 from juscraper.utils.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
+from ...utils.divisao_por_data import OpcoesDaColeta
 from .parse import cjsg_parse
 from .schemas import InputCJSGTJBA
 
@@ -253,6 +254,8 @@ def cjsg_download(
         inp.paginas_normalizadas,
         inp.data_publicacao_inicio,
         inp.data_publicacao_fim,
-        auto_chunk=inp.auto_chunk,
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            retomada=retomada,
+        ),
     )

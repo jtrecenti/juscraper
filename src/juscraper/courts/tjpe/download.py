@@ -21,6 +21,7 @@ from juscraper.utils.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
 from juscraper.utils.params import data_usuario_iso
 
+from ...utils.divisao_por_data import OpcoesDaColeta
 from .parse import cjsg_parse, data_julgamento
 from .schemas import InputCJSGTJPE
 
@@ -339,6 +340,8 @@ def cjsg_download(
         inp.paginas_normalizadas,
         data_usuario_iso(inp.data_julgamento_inicio),
         data_usuario_iso(inp.data_julgamento_fim),
-        auto_chunk=inp.auto_chunk,
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            retomada=retomada,
+        ),
     )

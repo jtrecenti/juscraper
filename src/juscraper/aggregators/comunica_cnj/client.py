@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import ler_data_iso, tabela
-from ...utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leitores_json
+from ...utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from ...utils.pagination import (
     Contagem,
     PaginaEsperada,
@@ -164,7 +164,9 @@ class ComunicaCNJScraper(HTTPScraper):
             # seleção explícita fica no laço próprio, que não recusa a página além do teto (ver ``_baixar_paginas``).
             if inp.paginas_normalizadas is None:
                 busca = self._busca_com_teto(inp)
-                return baixar_com_teto(busca, None, *_datas(inp), auto_chunk=inp.auto_chunk, retomada=retomada)
+                return baixar_com_teto(
+                    busca, None, *_datas(inp), OpcoesDaColeta(auto_chunk=inp.auto_chunk, retomada=retomada)
+                )
             return self._baixar_paginas(inp, retomada)
 
         brutos = baixar_com_retomada(inp, tribunal="ComunicaCNJ", metodo="listar_comunicacoes", baixar=baixar)

@@ -8,6 +8,7 @@ from juscraper.utils.divisao_por_data import BuscaComTeto, baixar_com_teto, leit
 from juscraper.utils.pagination import RespostaJson, Retomada, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
+from ...utils.divisao_por_data import OpcoesDaColeta
 from .parse import cjsg_tabela
 from .schemas import CODIGOS_TIPO_PROCESSO, MAX_RESULTS, InputCJSGTJMT, normalizar_nome
 
@@ -245,6 +246,8 @@ def baixar_cjsg(inp: InputCJSGTJMT, busca: BuscaComTeto[dict], *, retomada: Reto
         inp.paginas_normalizadas,
         inp.data_publicacao_inicio,
         inp.data_publicacao_fim,
-        auto_chunk=inp.auto_chunk,
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            retomada=retomada,
+        ),
     )

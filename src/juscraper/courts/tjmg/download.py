@@ -28,6 +28,8 @@ from juscraper.utils.pagination import (
 )
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, data_usuario_iso, to_br_date
 
+from ...utils.divisao_por_data import OpcoesDaColeta
+
 if TYPE_CHECKING:
     from juscraper.utils.pagination import Retomada
 
@@ -558,8 +560,10 @@ def _baixar(
         inp.paginas_normalizadas,
         inicio,
         fim,
-        auto_chunk=inp.auto_chunk,
-        primeira=None if primeira is None else consulta.pagina(primeira, _datas_da_janela(inicio, fim), 1),
-        retomada=retomada,
+        OpcoesDaColeta(
+            auto_chunk=inp.auto_chunk,
+            primeira=None if primeira is None else consulta.pagina(primeira, _datas_da_janela(inicio, fim), 1),
+            retomada=retomada,
+        ),
     )
     return [pagina.texto() for pagina in paginas]

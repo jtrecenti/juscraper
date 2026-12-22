@@ -77,7 +77,8 @@ def test_todo_laco_comum_recebe_retomada():
 
 
 def test_o_gate_ve_a_chamada_sem_retomada():
-    assert _sem_retomada(ast.parse("baixar_paginas_pedidas(p, b, c)\nbaixar_com_teto(b, p, retomada=r)")) == [1]
+    codigo = "baixar_paginas_pedidas(p, b, c)\nbaixar_com_teto(b, p, i, f, OpcoesDaColeta(retomada=r))"
+    assert _sem_retomada(ast.parse(codigo)) == [1]
     assert _sem_retomada(ast.parse("baixar_em_lote(t, b, lote, m)\ncoletar_linhas_por_item(i, c, t, inp=inp)")) == [1]
 
 
