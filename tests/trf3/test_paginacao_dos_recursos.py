@@ -11,6 +11,7 @@ a quem a recebe qual recurso e qual página falharam.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -19,12 +20,13 @@ import responses
 from responses import matchers
 
 from juscraper.core.download import RespostaSemPdfError
-from juscraper.core.exceptions import InvalidJSONResponseError, PaginaInesperadaError
+from juscraper.core.exceptions import BotChallengeBlockedError, InvalidJSONResponseError, PaginaInesperadaError
 from juscraper.courts._pje_api.download import (
     baixar_documento,
     baixar_processo,
     baixar_recurso_paginado,
     busca_url,
+    buscar_processo,
     documento_download_url,
     recurso_url,
 )
@@ -43,10 +45,14 @@ def _request_fn(
     *,
     params: dict[str, Any] | None = None,
     headers: dict[str, str] | None = None,
+    on_response: Callable[[requests.Response], None] | None = None,
     **_opcoes: object,
 ) -> requests.Response:
-    """O ``GET`` sem retry nem guarda do Akamai, como o ``_request_with_retry`` o faria."""
-    return requests.request(method, url, params=params, headers=headers, timeout=5)
+    """O ``GET`` sem retry, com a guarda anti-bot (``on_response``), como o ``_request_with_retry``."""
+    resp = requests.request(method, url, params=params, headers=headers, timeout=5)
+    if on_response is not None:
+        on_response(resp)
+    return resp
 
 
 def _servir(paginas: list[dict[str, Any]]) -> None:
@@ -190,3 +196,36 @@ def test_documento_conferido_pelo_corpo_e_nao_pelo_content_type() -> None:
     with pytest.raises(RespostaSemPdfError, match=r"sem PDF \('<html>erro</html>'\)") as erro:
         baixar_documento(_request_fn, APLICACAO_1G, id_documento, ID_PROCESSO)
     assert erro.value.motivo == "nao_pdf"
+
+
+@responses.activate
+def test_busca_manda_a_tela_de_origem_e_o_referer() -> None:
+    """A busca vai com ``x-pagina-origem`` e ``Referer`` da tela inicial, como a aplicação Angular manda."""
+    numero = numero_do_cenario("cpopg", "paginado")
+    responses.add(
+        responses.GET,
+        busca_url(BASE_URL_1G),
+        json=carregar("cpopg", "paginado_busca.json"),
+        match=[matchers.header_matcher({"x-pagina-origem": f"{BASE_URL_1G}/", "Referer": f"{BASE_URL_1G}/"})],
+    )
+    assert buscar_processo(_request_fn, APLICACAO_1G, numero)["result"][0]["numeroProcesso"] == numero
+
+
+@responses.activate
+def test_desafio_do_cloudflare_levanta_bloqueio_com_o_tribunal_e_a_url() -> None:
+    """``cf-mitigated: challenge`` na busca ou no PDF levanta o bloqueio com o tribunal e a URL pedida."""
+    id_documento = carregar("cpopg", "paginado_documentos_page_0.json")["result"][0]["id"]
+    url_pdf = documento_download_url(BASE_URL_1G, id_documento)
+    for url in (busca_url(BASE_URL_1G), url_pdf):
+        responses.add(
+            responses.GET, url, body=b"<html>Just a moment...</html>", status=503, headers={"cf-mitigated": "challenge"}
+        )
+
+    with pytest.raises(BotChallengeBlockedError) as na_busca:
+        buscar_processo(_request_fn, APLICACAO_1G, numero_do_cenario("cpopg", "paginado"))
+    assert na_busca.value.tribunal == "TRF3"
+    assert na_busca.value.url.startswith(busca_url(BASE_URL_1G) + "?")
+
+    with pytest.raises(BotChallengeBlockedError) as no_pdf:
+        baixar_documento(_request_fn, APLICACAO_1G, id_documento, ID_PROCESSO)
+    assert (no_pdf.value.tribunal, no_pdf.value.url) == ("TRF3", url_pdf)

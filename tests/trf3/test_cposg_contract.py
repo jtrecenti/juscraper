@@ -112,4 +112,18 @@ def test_cposg_dois_processos_com_o_mesmo_numero_consulta_o_primeiro_e_avisa(cap
 
     assert df.iloc[0]["classe"] == "APELAÇÃO CÍVEL (198)"
     assert not any("tokenDoSegundoProcesso" in url for url in urls_enviadas())
-    assert "devolveu 2 processos com esse número" in caplog.text
+    assert [r.getMessage() for r in caplog.records if r.name == "juscraper.trf3"] == [
+        "TRF3: a busca de 5021122-65.2018.4.03.6100 devolveu 2 processos com esse número; só o primeiro é consultado"
+    ]
+
+
+@responses.activate
+def test_cposg_busca_com_um_processo_do_numero_nao_avisa(caplog) -> None:
+    """O aviso do descarte só sai com dois processos do mesmo número; com um, o log fica quieto."""
+    registrar_processo(BASE_URL_2G, "cposg", "normal")
+
+    with caplog.at_level("WARNING", logger="juscraper.trf3"):
+        df = jus.scraper("trf3", sleep_time=0).cposg(CNJ_APELACAO)
+
+    assert df.iloc[0]["classe"] == "APELAÇÃO CÍVEL (198)"
+    assert not [r for r in caplog.records if r.name == "juscraper.trf3"]

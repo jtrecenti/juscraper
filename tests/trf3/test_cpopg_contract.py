@@ -176,6 +176,39 @@ def test_cpopg_recurso_com_erro_http_vira_none_e_mantem_o_resto() -> None:
 
 
 @responses.activate
+def test_cpopg_download_e_parse_avisam_o_recurso_que_falhou() -> None:
+    """No fluxo em duas etapas, o recurso que falhou vira aviso no ``cpopg_download`` e de novo no ``cpopg_parse``.
+
+    O motivo vem no bruto (``falhas_recursos``): o ``cpopg_parse`` de uma
+    lista sai sem a coluna ``motivo_falha``, mas avisa o processo incompleto.
+    """
+    registrar_processo(BASE_URL_1G, "cpopg", "erro_recurso")
+    scraper = jus.scraper("trf3", sleep_time=0)
+    cnj = "50255077520264036100"
+    falha = rf"1 consulta\(s\) de processo falharam\. Falhas: processo {cnj}: retry_esgotado_500\."
+    with pytest.warns(UserWarning, match=rf"^TRF3Scraper\.cpopg_download: {falha}"):
+        brutos = scraper.cpopg_download(cnj)
+    assert isinstance(brutos, list)
+    assert brutos[0] is not None
+    assert brutos[0]["falhas_recursos"] == {"poloPassivo": "retry_esgotado_500"}
+
+    with pytest.warns(UserWarning, match=rf"^TRF3Scraper\.cpopg_parse: {falha}"):
+        df = scraper.cpopg_parse(brutos, [cnj])
+    assert "motivo_falha" not in df.columns
+    assert df.iloc[0]["processo"] == "5025507-75.2026.4.03.6100"
+    assert df.iloc[0]["polo_passivo"] is None
+
+
+@responses.activate
+@pytest.mark.parametrize(("metodo", "base_url"), [("cpopg", BASE_URL_1G), ("cposg", BASE_URL_2G)])
+def test_aviso_do_diretorio_sem_download_pecas_comeca_pelo_metodo(metodo: str, base_url: str, tmp_path) -> None:
+    """O aviso do ``diretorio`` solto diz qual método o recebeu (o arquivo do aviso fica no teste ``fora``)."""
+    registrar_busca(base_url, metodo, "sem_resultado", "0000000-00.2099.4.03.0000")
+    with pytest.warns(UserWarning, match=rf"^TRF3Scraper\.{metodo}: diretorio="):
+        getattr(jus.scraper("trf3", sleep_time=0), metodo)(CNJ_SEM_RESULTADO, diretorio=str(tmp_path / "pecas"))
+
+
+@responses.activate
 def test_cpopg_sem_resultado_vira_linha_so_com_id_cnj() -> None:
     """Busca vazia não pede detalhe; a linha traz só ``id_cnj``."""
     registrar_busca(BASE_URL_1G, "cpopg", "sem_resultado", "0000000-00.2099.4.03.0000")
