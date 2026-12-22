@@ -511,8 +511,8 @@ ul.task-list li input[type="checkbox"] {
 <h3 class="anchored" data-anchor-id="InputContarDecisoesSTF">STF: <code>contar_decisoes</code></h3>
 <p>Filtros de <code>InputContarDecisoesSTF</code>, passados por <code>**kwargs</code>.</p>
 <ul>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>base</code> (<code>Literal["decisoes", "acordaos"]</code>, padrão <code>'decisoes'</code>). <code>decisoes</code> são as monocráticas.</li>
 <li><code>classe</code> (<code>str | list[str] | None</code>, padrão <code>None</code>). Sigla da classe, como <code>Rcl</code>.</li>
 <li><code>buscar_em</code> (<code>Literal["ementa", "inteiro_teor"]</code>, padrão <code>'ementa'</code>). <code>ementa</code> busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), sem o inteiro teor; <code>inteiro_teor</code> soma o inteiro teor.</li>
@@ -522,8 +522,8 @@ ul.task-list li input[type="checkbox"] {
 <h3 class="anchored" data-anchor-id="InputListarDecisoesSTF">STF: <code>listar_decisoes</code></h3>
 <p>Filtros de <code>InputListarDecisoesSTF</code>, passados por <code>**kwargs</code>.</p>
 <ul>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>base</code> (<code>Literal["decisoes", "acordaos"]</code>, padrão <code>'decisoes'</code>). <code>decisoes</code> são as monocráticas.</li>
 <li><code>classe</code> (<code>str | list[str] | None</code>, padrão <code>None</code>). Sigla da classe, como <code>Rcl</code>.</li>
 <li><code>buscar_em</code> (<code>Literal["ementa", "inteiro_teor"]</code>, padrão <code>'ementa'</code>). <code>ementa</code> busca nos campos padrão do portal (ementa, texto da decisão, indexação, partes), sem o inteiro teor; <code>inteiro_teor</code> soma o inteiro teor.</li>
@@ -536,8 +536,8 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJSGSTM</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>buscar_em</code> (<code>Literal["ementa", "inteiro_teor", "numero"]</code>, padrão <code>'ementa'</code>). <code>inteiro_teor</code> inclui a ementa; <code>numero</code> busca o número do processo, completo ou parcial.</li>
 <li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>). Como <code>APELAÇÃO</code>.</li>
 <li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>). Como <code>CARLOS VUYK DE AQUINO</code>.</li>
@@ -565,7 +565,7 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputListarSessoesSTM</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 </ul>
 </section>
 <section id="InputMovimentacoesSTM" class="level3">
@@ -586,14 +586,14 @@ ul.task-list li input[type="checkbox"] {
 <h3 class="anchored" data-anchor-id="InputCJSGEsajPuro">TJAC, TJAL, TJAM, TJCE e TJMS: <code>cjsg</code></h3>
 <p>Filtros de <code>InputCJSGEsajPuro</code>, passados por <code>**kwargs</code>.</p>
 <ul>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>classe</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_classes()</code>; com lista, as de qualquer uma.</li>
 <li><code>assunto</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_assuntos()</code>; com lista, os de qualquer um.</li>
 <li><code>relator</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_relatores()</code>; com lista, as decisões de qualquer um.</li>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>count_only</code> (<code>bool</code>, padrão <code>False</code>). Devolve só o total de resultados (<code>int</code>), sem baixar as páginas.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>tipo_decisao</code> (<code>Literal["acordao", "monocratica"]</code>, padrão <code>'acordao'</code>).</li>
 <li><code>ementa</code> (<code>str | None</code>, padrão <code>None</code>). Termo exigido na ementa.</li>
 <li><code>numero_recurso</code> (<code>str | None</code>, padrão <code>None</code>).</li>
@@ -609,7 +609,7 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>numero_recurso</code> (<code>str | None</code>, padrão <code>None</code>). Número do processo ou do recurso.</li>
 <li><code>orgaos</code> (<code>list | None</code>, padrão <code>None</code>). Ids de órgão julgador, como na coluna <code>orgao_julgador_id</code>.</li>
 <li><code>relatores</code> (<code>str | list[str] | None</code>, padrão <code>None</code>). Nome do relator, como na coluna <code>relator</code>, <a href="./api-conventions.html#filtros-pelo-nome-da-opcao">pelo nome da opção</a> na lista de relatores do portal, conferida antes da busca; vai à busca como a lista o escreve. O id levanta <code>ValidationError</code>.</li>
@@ -626,8 +626,8 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJSGTJDFT</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>sinonimos</code> (<code>bool</code>, padrão <code>True</code>). Inclui sinônimos do termo na busca.</li>
 <li><code>espelho</code> (<code>bool</code>, padrão <code>True</code>). Busca no espelho do acórdão, que traz a ementa.</li>
 <li><code>buscar_em</code> (<code>Literal["ementa", "inteiro_teor"] | None</code>, padrão <code>'ementa'</code>). <code>inteiro_teor</code> soma o inteiro teor ao espelho e amplia o resultado; <code>None</code> usa o padrão.</li>
@@ -639,7 +639,7 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJPGTJES</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>busca_exata</code> (<code>bool</code>, padrão <code>False</code>). Põe o termo entre aspas, como a “Busca Exata” do portal.</li>
 <li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>). Nome exato, em maiúsculas, como na coluna <code>relator</code>.</li>
 <li><code>orgao_julgador</code> (<code>str | None</code>, padrão <code>None</code>).</li>
@@ -654,7 +654,7 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJSGTJES</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>busca_exata</code> (<code>bool</code>, padrão <code>False</code>). Põe o termo entre aspas, como a “Busca Exata” do portal.</li>
 <li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>). Nome exato, em maiúsculas, como na coluna <code>relator</code>.</li>
 <li><code>orgao_julgador</code> (<code>str | None</code>, padrão <code>None</code>).</li>
@@ -672,8 +672,8 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>pesquisar_por</code> (<code>Literal["ementa", "acordao"]</code>, padrão <code>'ementa'</code>). <code>acordao</code> busca no inteiro teor.</li>
 <li><code>order_by</code> (<code>Literal[0, 1, 2, "0", "1", "2"]</code>, padrão <code>2</code>). <code>2</code> data de julgamento, <code>1</code> data de publicação, <code>0</code> precisão.</li>
 <li><code>tamanho_pagina</code> (<code>Literal[10, 20, 50]</code>, padrão <code>10</code>).</li>
@@ -700,7 +700,7 @@ ul.task-list li input[type="checkbox"] {
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>count_only</code> (<code>bool</code>, padrão <code>False</code>). Devolve só o total de resultados (<code>int</code>), sem baixar as páginas.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>vara</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_varas()</code> (ex.: <code>"1-1-1"</code>); com lista, as de qualquer uma.</li>
 <li><code>id_processo</code> (<code>str | None</code>, padrão <code>None</code>). Número CNJ, com ou sem máscara: as decisões de um processo.</li>
 <li><code>max_passadas</code> (<code>int</code>, padrão <code>3</code>, de 1 a 10). O portal embaralha as decisões entre as páginas, e uma passada pode perder algumas. Na busca inteira (sem <code>paginas</code>, <code>retomada</code> nem <code>count_only</code>), se as decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até <code>max_passadas</code> vezes contando a primeira, ou até uma passada não trazer nada novo. <code>1</code> desliga.</li>
@@ -713,7 +713,7 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>tipo_consulta</code> (<code>Literal["Acordao", "DecisaoMonocratica"]</code>, padrão <code>'Acordao'</code>).</li>
 <li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>). Nome exato; acento, caixa e espaços repetidos não importam. Sem vírgula, que a API lê como separador.</li>
 <li><code>orgao_julgador</code> (<code>str | None</code>, padrão <code>None</code>). Nome exato, como na coluna <code>orgao_julgador</code> (<code>PRIMEIRA CÂMARA DE DIREITO PRIVADO</code>), normalizado como <code>relator</code>. Sem vírgula.</li>
@@ -729,8 +729,8 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>).</li>
 <li><code>orgao_julgador_colegiado</code> (<code>str | None</code>, padrão <code>None</code>).</li>
 <li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>).</li>
@@ -747,7 +747,7 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>numero_processo</code> (<code>str | None</code>, padrão <code>None</code>). Número CNJ do processo.</li>
 <li><code>id_classe</code> (<code>str | None</code>, padrão <code>None</code>). ID interno da classe judicial no PJe.</li>
 <li><code>id_orgao_julgador</code> (<code>str | None</code>, padrão <code>None</code>). ID interno do órgão julgador no PJe.</li>
@@ -762,9 +762,9 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>). Nome inteiro, como na lista do formulário.</li>
-<li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>). Código CNJ da classe, em texto, como na lista do formulário (<code>"198"</code> é apelação cível).</li>
+<li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>). Código CNJ da classe, como na lista do formulário (<code>"198"</code> é apelação cível).</li>
 <li><code>assunto</code> (<code>str | None</code>, padrão <code>None</code>). Código CNJ do assunto, como na lista do formulário.</li>
 <li><code>meio_tramitacao</code> (<code>Literal["FISICO", "ELETRONICO"] | None</code>, padrão <code>None</code>). Sem valor, busca os dois meios.</li>
 <li><code>tipo_decisao</code> (<code>Literal["acordaos", "monocraticas", "todos"]</code>, padrão <code>'acordaos'</code>).</li>
@@ -782,7 +782,7 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJSGTJPI</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>tipo</code> (<code>Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de Turma de Uniformização"] | None</code>, padrão <code>None</code>). Valor do formulário, com acento; vazio ou <code>None</code> busca todos.</li>
 <li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>). Nome exato, como na lista do formulário.</li>
 <li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>). Nome exato, como na lista do formulário.</li>
@@ -794,8 +794,8 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJSGTJPR</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>incluir_corte_idh</code> (<code>bool</code>, padrão <code>False</code>). Mantém os precedentes da Corte IDH que o portal mistura à tabela; neles, os filtros de data não valem. Só no <code>cjsg</code>.</li>
 </ul>
 </section>
@@ -819,7 +819,7 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJSGTJRN</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>numero_processo</code> (<code>str | None</code>, padrão <code>None</code>). Número CNJ do processo.</li>
 <li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>). Nome como o portal o mostra, como <code>APELAÇÃO CÍVEL</code>.</li>
 <li><code>orgao_julgador</code> (<code>str | None</code>, padrão <code>None</code>). Nome como o portal o mostra, como <code>Gabinete 2 da 3ª Turma Recursal</code>.</li>
@@ -838,7 +838,7 @@ ul.task-list li input[type="checkbox"] {
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>tipo</code> (<code>list | None</code>, padrão <code>None</code>). Tipos de documento, em maiúsculas e com acento: <code>EMENTA</code> (sem valor), <code>ACÓRDÃO</code>, <code>DECISÃO</code>, <code>SENTENÇA</code> e <code>VOTO</code>. <code>ACORDAO</code> ou <code>ementa</code> devolvem zero resultados.</li>
 <li><code>numero_processo</code> (<code>str | None</code>, padrão <code>None</code>). Número CNJ, com ou sem a máscara.</li>
 <li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>). Nome inteiro, como na coluna <code>relator</code>, como <code>ROBERTO GIL DE OLIVEIRA</code>; caixa não importa. O índice guarda os nomes medidos sem acento, como <code>JOSE TORRES FERREIRA</code>.</li>
@@ -854,8 +854,8 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJSGTJRR</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>relator</code> (<code>str | list[str] | None</code>, padrão <code>None</code>). Nome regimental, como na coluna <code>relator</code> (<code>"ALMIRO PADILHA"</code>); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.</li>
 <li><code>orgao_julgador</code> (<code>list | None</code>, padrão <code>None</code>). Códigos do órgão, como <code>["PRIMEIRA_TURMA_CIVEL"]</code>.</li>
 <li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>). Espécie de recurso como no formulário, como <code>Apelação Cível</code>, que a coluna <code>classe</code> traz como <code>AC - Apelação Cível</code>.</li>
@@ -867,8 +867,8 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJSGTJRS</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>classe</code> (<code>int | str | None</code>, padrão <code>None</code>). Código do portal, como na coluna <code>cod_classe_cnj</code>; <code>460</code> é Recurso Inominado. Um nome levanta erro.</li>
 <li><code>assunto</code> (<code>int | str | None</code>, padrão <code>None</code>). Código do portal, como na coluna <code>cod_assunto_cnj</code>.</li>
 <li><code>orgao_julgador</code> (<code>int | str | None</code>, padrão <code>None</code>). Código do portal, como na coluna <code>cod_org_julg</code>.</li>
@@ -882,8 +882,8 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJSGTJSC</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>buscar_em</code> (<code>Literal["ementa", "inteiro_teor"] | None</code>, padrão <code>'ementa'</code>). <code>inteiro_teor</code> inclui a ementa; <code>None</code> usa o padrão.</li>
 <li><code>processo</code> (<code>str | None</code>, padrão <code>None</code>).</li>
 </ul>
@@ -899,7 +899,7 @@ ul.task-list li input[type="checkbox"] {
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>count_only</code> (<code>bool</code>, padrão <code>False</code>). Devolve só o total de resultados (<code>int</code>), sem baixar as páginas.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>id_processo</code> (<code>str | None</code>, padrão <code>None</code>). Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em <code>txtProcesso</code>.</li>
 <li><code>vara</code> (<code>int | str | list[int | str] | None</code>, padrão <code>None</code>). A coluna <code>id</code> de <code>listar_varas()</code> (ex.: <code>"1-1-1"</code>); com lista, as de qualquer uma.</li>
 <li><code>max_passadas</code> (<code>int</code>, padrão <code>3</code>, de 1 a 10). O portal embaralha as decisões entre as páginas, e uma passada pode perder algumas. Na busca inteira (sem <code>paginas</code>, <code>retomada</code> nem <code>count_only</code>), se as decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até <code>max_passadas</code> vezes contando a primeira, ou até uma passada não trazer nada novo. <code>1</code> desliga.</li>
@@ -917,7 +917,7 @@ ul.task-list li input[type="checkbox"] {
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>count_only</code> (<code>bool</code>, padrão <code>False</code>). Devolve só o total de resultados (<code>int</code>), sem baixar as páginas.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>numero_recurso</code> (<code>str | None</code>, padrão <code>None</code>). Número do recurso (a coluna <code>processo</code>), com ou sem máscara. No eproc, vai em <code>txtProcesso</code>, em que o recurso guarda o número do processo de origem.</li>
 <li><code>baixar_sg</code> (<code>bool</code>, padrão <code>True</code>). <code>True</code> busca no segundo grau; <code>False</code>, no colégio recursal.</li>
 <li><code>tipo_decisao</code> (<code>Literal["acordao", "monocratica"]</code>, padrão <code>'acordao'</code>).</li>
@@ -939,7 +939,7 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJSGTJTO</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>tipo_documento</code> (<code>Literal["acordaos", "decisoes", "sentencas"]</code>, padrão <code>'acordaos'</code>). <code>decisoes</code> são as monocráticas.</li>
 <li><code>ordenacao</code> (<code>Literal["ASC", "DESC", "RELEV"]</code>, padrão <code>'DESC'</code>). <code>DESC</code> mais recentes, <code>ASC</code> mais antigos, <code>RELEV</code> mais relevantes.</li>
 <li><code>numero_processo</code> (<code>str | None</code>, padrão <code>None</code>). Número CNJ do processo.</li>
@@ -965,8 +965,8 @@ ul.task-list li input[type="checkbox"] {
 <p>Filtros de <code>InputCJSGTRF3</code>, passados por <code>**kwargs</code>.</p>
 <ul>
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
-<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
-<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_publicacao_inicio</code>, <code>data_publicacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
+<li><code>data_julgamento_inicio</code>, <code>data_julgamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>base</code> (<code>Literal["acordaos", "turmas_recursais", "monocraticas", "monocraticas_turmas_recursais"]</code>, padrão <code>'acordaos'</code>). <code>acordaos</code> (acórdãos do TRF3), <code>turmas_recursais</code> (acórdãos das Turmas Recursais dos JEFs), <code>monocraticas</code> (decisões monocráticas do TRF3) ou <code>monocraticas_turmas_recursais</code> (decisões monocráticas das Turmas Recursais).</li>
 <li><code>numero_processo</code> (<code>str | None</code>, padrão <code>None</code>). Com ou sem máscara.</li>
 <li><code>relator</code> (<code>str | None</code>, padrão <code>None</code>). Nome do relator ou do relator para o acórdão, como no formulário (<code>NERY JUNIOR</code>); o portal casa nomes parciais.</li>
@@ -1011,7 +1011,7 @@ ul.task-list li input[type="checkbox"] {
 <li><code>retomada</code> (<code>str | Path | None</code>, padrão <code>None</code>). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.</li>
 <li><code>auto_chunk</code> (<code>bool</code>, padrão <code>True</code>). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; <code>False</code> mantém a busca inteira, e o teto vale.</li>
 <li><code>numero_processo</code> (<code>str | None</code>, padrão <code>None</code>). Com ou sem máscara; vai à API (<code>numeroProcesso</code>) só com os dígitos. Para as comunicações de um processo, use este filtro: o termo livre não acha o processo pelo número. Obrigatório sem <code>pesquisa</code>; sem dígitos, conta como ausente.</li>
-<li><code>data_disponibilizacao_inicio</code>, <code>data_disponibilizacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_disponibilizacao_inicio</code>, <code>data_disponibilizacao_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>itens_por_pagina</code> (<code>int</code>, padrão <code>100</code>, de 5 a 100). Abaixo de 5, a API serve 5 por página assim mesmo.</li>
 </ul>
 </section>
@@ -1024,7 +1024,7 @@ ul.task-list li input[type="checkbox"] {
 <li><code>ano_ajuizamento</code> (<code>int | None</code>, padrão <code>None</code>). Não combina com <code>data_ajuizamento_inicio</code> nem <code>data_ajuizamento_fim</code>.</li>
 <li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>). Código da classe processual na TPU do CNJ, como <code>"436"</code>.</li>
 <li><code>assunto</code> (<code>list[str | int] | None</code>, padrão <code>None</code>). Códigos de assunto na TPU do CNJ.</li>
-<li><code>data_ajuizamento_inicio</code>, <code>data_ajuizamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_ajuizamento_inicio</code>, <code>data_ajuizamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>tipos_movimentacao</code> (<code>str | list[str] | None</code>, padrão <code>None</code>). Categorias de movimentação, <a href="./api-conventions.html#filtros-pelo-nome-da-opcao">pelo nome da opção</a>: <code>decisao</code>, <code>sentenca</code>, <code>julgamento</code>, <code>tutela</code>, <code>transito_julgado</code>. Cada uma vira os códigos TPU dela, somados aos de <code>movimentos_codigo</code>; para códigos fora das categorias, use <code>movimentos_codigo</code>.</li>
 <li><code>movimentos_codigo</code> (<code>list[int | str] | None</code>, padrão <code>None</code>). Códigos TPU de movimentos.</li>
 <li><code>orgao_julgador</code> (<code>str | None</code>, padrão <code>None</code>). Nome do órgão julgador, como <code>"Vara Civel de Brasilia"</code>, buscado como expressão: as palavras na ordem dada, sem distinguir maiúsculas.</li>
@@ -1041,7 +1041,7 @@ ul.task-list li input[type="checkbox"] {
 <li><code>ano_ajuizamento</code> (<code>int | None</code>, padrão <code>None</code>). Não combina com <code>data_ajuizamento_inicio</code> nem <code>data_ajuizamento_fim</code>.</li>
 <li><code>classe</code> (<code>str | None</code>, padrão <code>None</code>). Código da classe processual na TPU do CNJ, como <code>"436"</code>.</li>
 <li><code>assunto</code> (<code>list[str | int] | None</code>, padrão <code>None</code>). Códigos de assunto na TPU do CNJ.</li>
-<li><code>data_ajuizamento_inicio</code>, <code>data_ajuizamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_ajuizamento_inicio</code>, <code>data_ajuizamento_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>tipos_movimentacao</code> (<code>str | list[str] | None</code>, padrão <code>None</code>). Categorias de movimentação, <a href="./api-conventions.html#filtros-pelo-nome-da-opcao">pelo nome da opção</a>: <code>decisao</code>, <code>sentenca</code>, <code>julgamento</code>, <code>tutela</code>, <code>transito_julgado</code>. Cada uma vira os códigos TPU dela, somados aos de <code>movimentos_codigo</code>; para códigos fora das categorias, use <code>movimentos_codigo</code>.</li>
 <li><code>movimentos_codigo</code> (<code>list[int | str] | None</code>, padrão <code>None</code>). Códigos TPU de movimentos.</li>
 <li><code>orgao_julgador</code> (<code>str | None</code>, padrão <code>None</code>). Nome do órgão julgador, como <code>"Vara Civel de Brasilia"</code>, buscado como expressão: as palavras na ordem dada, sem distinguir maiúsculas.</li>
@@ -1067,7 +1067,7 @@ ul.task-list li input[type="checkbox"] {
 <li><code>tem_ementa</code> (<code>bool | None</code>, padrão <code>None</code>). <code>True</code>, só os documentos com ementa; <code>False</code>, só os sem ementa.</li>
 <li><code>somente_ementa</code> (<code>bool | None</code>, padrão <code>None</code>). Busca o termo só nas ementas, e então só nos documentos com ementa; não combina com <code>tem_ementa=False</code>.</li>
 <li><code>ordenacao</code> (<code>str | None</code>, padrão <code>None</code>). Uma de <code>mais_relevante</code>, <code>mais_recente</code>, <code>menos_recente</code>. Sem ela, <code>menos_recente</code> na coleta de todas as páginas e com <code>retomada</code>, salvo em <code>precedentes</code>; nos demais casos, a relevância do backend.</li>
-<li><code>data_juntada_inicio</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code>, <code>AAAA/MM/DD</code>, <code>date</code> ou <code>datetime</code>.</li>
+<li><code>data_juntada_inicio</code> (<code>str | date | None</code>, padrão <code>None</code>). Dia inclusive. Aceita <code>DD/MM/AAAA</code>, <code>DD-MM-AAAA</code>, <code>AAAA-MM-DD</code> ou <code>AAAA/MM/DD</code>.</li>
 <li><code>data_juntada_fim</code> (<code>str | date | None</code>, padrão <code>None</code>). Sem o início, a busca envia <code>dataInicio=1900-01-01</code>, porque o backend recusa <code>dataFim</code> sozinho; fim anterior a essa data é recusado.</li>
 </ul>
 </section>
