@@ -11,10 +11,9 @@ from __future__ import annotations
 import re
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from typing import Generic, TypeGuard
 
-import pandas as pd
 from tqdm.auto import tqdm
 
 from ...core.celula import rotulo_da_celula
@@ -75,29 +74,32 @@ def _repetir(consulta: _ComMotivo) -> bool:
 
 @dataclass(frozen=True)
 class LoteEmDuasRodadas(Generic[_Item, _Consulta]):
-    """O que muda entre os lotes de :func:`consultar_em_duas_rodadas`: a consulta de um item e os ganchos do laço.
+    """O que :func:`consultar_em_duas_rodadas` acrescenta ao laço de itens: a segunda rodada e a barra de progresso.
+
+    O laço (a consulta, o item sem pedido, a pausa e o item recusado) é o
+    :class:`~juscraper.core.failures.LoteDeItens` de ``lote``.
 
     Attributes:
-        consultar: ``consultar(item, anterior)`` recebe ``None`` na primeira
-            rodada e, na segunda, a consulta da primeira, para decidir com as
-            duas respostas (o modal sem corpo nas duas sai ``nao_encontrado``;
-            o que veio com corpo numa delas existe).
-        falha: O resultado do item sem pedido, com o motivo: o que ``valido``
-            recusa e o que o bloqueio deixou para trás
-            (``falha`` de :class:`~juscraper.core.failures.LoteDeItens`).
-        sleep_time: Intervalo mínimo entre consultas, em segundos.
-        tabela_do_item: A tabela do item com a consulta dele, para a pasta da retomada.
+        lote: O laço de itens. ``consultar`` é a consulta da primeira rodada;
+            ``falha``, o resultado do item sem pedido, com o motivo (o que
+            ``valido`` recusa e o que o bloqueio deixou para trás);
+            ``valido`` e ``tabela_do_item`` são obrigatórios.
         descricao: O que o lote pede, para a barra de progresso.
-        valido: Diz se o item pode ser pedido; o recusado sai
-            ``falha(item, "entrada_invalida")``.
+        de_novo: ``de_novo(item, anterior)``, a consulta da segunda rodada, que
+            recebe a da primeira para decidir com as duas respostas (o modal
+            sem corpo nas duas sai ``nao_encontrado``; o que veio com corpo
+            numa delas existe). Sem ele, a segunda rodada repete ``lote.consultar``.
     """
 
-    consultar: Callable[[_Item, _Consulta | None], _Consulta]
-    falha: Callable[[_Item, str | None], _Consulta]
-    sleep_time: float
-    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame]
+    lote: LoteDeItens[_Item, _Consulta]
     descricao: str
-    valido: Callable[[_Item], bool]
+    _: KW_ONLY
+    de_novo: Callable[[_Item, _Consulta], _Consulta] | None = None
+
+    def __post_init__(self) -> None:
+        """``valido`` e ``tabela_do_item`` são obrigatórios: o item recusado e a pasta da retomada dependem deles."""
+        if self.lote.valido is None or self.lote.tabela_do_item is None:
+            raise ValueError("O lote em duas rodadas exige valido e tabela_do_item no LoteDeItens.")
 
 
 def _lote_da_rodada(
@@ -109,22 +111,29 @@ def _lote_da_rodada(
 ) -> LoteDeItens[int, _Consulta]:
     """O laço comum de uma rodada, sobre as posições de ``itens``.
 
-    Na segunda rodada, ``consultar`` recebe a consulta da primeira, de ``primeira``; na primeira
+    Na segunda rodada, ``de_novo`` recebe a consulta da primeira, de ``primeira``; na primeira
     (``guardar``), as que a segunda pede de novo (:func:`_repetir`) entram em ``primeira``.
     """
+    base = lote.lote
+    tabela_do_item = base.tabela_do_item
 
     def consultar_um(i: int) -> _Consulta:
-        consulta = lote.consultar(itens[i], primeira.get(i))
+        anterior = primeira.get(i)
+        if anterior is not None and lote.de_novo is not None:
+            consulta = lote.de_novo(itens[i], anterior)
+        else:
+            consulta = base.consultar(itens[i])
         if guardar and _repetir(consulta):
             primeira[i] = consulta
         return consulta
 
+    valido = base.valido
     return LoteDeItens(
         consultar_um,
-        lambda i, motivo: lote.falha(itens[i], motivo),
-        sleep_time=lote.sleep_time,
-        valido=lambda i: lote.valido(itens[i]),
-        tabela_do_item=lambda i, consulta: lote.tabela_do_item(itens[i], consulta),
+        lambda i, motivo: base.falha(itens[i], motivo),
+        sleep_time=base.sleep_time,
+        valido=None if valido is None else lambda i: valido(itens[i]),
+        tabela_do_item=None if tabela_do_item is None else lambda i, consulta: tabela_do_item(itens[i], consulta),
     )
 
 
@@ -140,10 +149,10 @@ def consultar_em_duas_rodadas(
     :data:`PAUSA_ANTES_DA_SEGUNDA_RODADA` segundos, pede de novo os que vieram
     vazios (:data:`MOTIVO_RESPOSTA_VAZIA`)
     ou falharam por motivo passageiro, e a consulta nova substitui a da
-    primeira. ``lote.consultar(item, anterior)`` recebe ``None`` na primeira
-    rodada e, na segunda, a consulta da primeira, para decidir com as duas
-    respostas (o modal sem corpo nas duas sai ``nao_encontrado``; o que veio
-    com corpo numa delas existe). O bloqueio do WAF
+    primeira. A primeira rodada usa ``lote.lote.consultar(item)``; a segunda, ``lote.de_novo(item, anterior)``
+    com a consulta da primeira, para decidir com as duas respostas (o modal sem corpo nas duas sai
+    ``nao_encontrado``; o que veio com corpo numa delas existe), ou, sem ``de_novo``, repete ``consultar``.
+    O bloqueio do WAF
     encerra o lote (os itens seguintes saem com ``falha(item, motivo)``, sem
     pedido) e dispensa a segunda rodada. O item que ``valido`` recusa sai
     ``falha(item, "entrada_invalida")``, sem pedido nem espera, e não volta na

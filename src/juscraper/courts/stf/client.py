@@ -12,7 +12,7 @@ import requests
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.parse_utils import coerce_date_columns, corpo_json_objeto, exigir_json
-from juscraper.core.waf import requisitar_com_renovacao
+from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import normalize_paginas
 
@@ -99,8 +99,7 @@ class STFScraper(HTTPScraper):
             self._request_with_retry,
             "POST",
             BASE_URL,
-            renovar=self._renovar_token,
-            tribunal="STF",
+            WafDoPortal(self._renovar_token, "STF"),
             on_response=partial(_levantar_limite_da_api, pagina=pagina),
             json=payload,
             perfil="cjsg",

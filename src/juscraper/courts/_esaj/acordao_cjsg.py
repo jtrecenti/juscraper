@@ -30,7 +30,8 @@ from pathlib import Path
 import pandas as pd
 
 from ...core.download import baixar_pdf
-from ...core.lote import Chamada, DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
+from ...utils.pagination import Chamada
 from .acordao import COLUNA_CAMINHO_ACORDAO, codigo_da_linha, so_do_esaj
 from .base import EsajSearchScraper
 from .pasta import DocumentoNaoPdfError, conteudo_pdf
