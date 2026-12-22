@@ -260,7 +260,13 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/tjpi",
             "tests/tjrn",
             "tests/test_cjsg_comum.py",
+            "tests/test_cjsg_raspador_base.py",
             *_TESTES_COMUNS_TRIBUNAIS,
+            # Dos arquivos de vários tribunais, os testes do sleep_time, com casos destes tribunais.
+            "tests/test_sleep_time_configuravel.py::test_cjsg_pausa_o_sleep_time_entre_os_pedidos",
+            "tests/test_sleep_time_configuravel.py::test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos",
+            "tests/test_sleep_time_configuravel.py::test_default_do_sleep_time",
+            "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
         ],
         "fora": [
             *_FORA_SCHEMAS,
