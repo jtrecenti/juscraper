@@ -27,7 +27,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from importlib import metadata
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TextIO, TypedDict, TypeVar, Unpack
+from typing import TYPE_CHECKING, Any, TextIO, TypeVar
 
 import pandas as pd
 
@@ -740,11 +740,17 @@ def _tabela_vazia() -> pd.DataFrame:
     return pd.DataFrame()
 
 
-class OpcoesDaPasta(TypedDict, total=False):
-    """A ``unidade`` de progresso e a ``identidade`` extra da coleta, de :func:`abrir_retomada`."""
+@dataclass(frozen=True, kw_only=True)
+class OpcoesDaPasta:
+    """A ``unidade`` de progresso e a ``identidade`` extra da coleta, de :func:`abrir_retomada`.
 
-    unidade: str
-    identidade: dict[str, Any] | None
+    Attributes:
+        unidade: O que a pasta conta como unidade de progresso (``"pagina"``, ``"item"``, ``"cursor"``).
+        identidade: Campos a mais na identidade da busca, para a pasta recusar a coleta que mudou.
+    """
+
+    unidade: str = "pagina"
+    identidade: dict[str, Any] | None = None
 
 
 @contextmanager
@@ -799,13 +805,16 @@ def baixar_com_retomada(
     tribunal: str,
     metodo: str,
     baixar: Callable[[Retomada | None], _Brutos],
-    **opcoes: Unpack[OpcoesDaPasta],
+    opcoes: OpcoesDaPasta | None = None,
 ) -> _Brutos | str:
     """Executa ``baixar(retomada)``; devolve o retorno de ``baixar`` sem pasta, ou o caminho da pasta com ela.
 
     As ``opcoes`` são as de :class:`OpcoesDaPasta` (``unidade`` e ``identidade``), repassadas a :func:`abrir_retomada`.
     """
-    with abrir_retomada(inp, tribunal=tribunal, metodo=metodo, **opcoes) as retomada:
+    opcoes = opcoes or OpcoesDaPasta()
+    with abrir_retomada(
+        inp, tribunal=tribunal, metodo=metodo, unidade=opcoes.unidade, identidade=opcoes.identidade
+    ) as retomada:
         brutos = baixar(retomada)
     return brutos if retomada is None else str(retomada.pasta)
 

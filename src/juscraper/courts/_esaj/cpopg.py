@@ -26,6 +26,7 @@ import pandas as pd
 
 from ...core.download import gravar_arquivo, pdf_ja_baixado
 from ...utils.pagination.retomada import (
+    OpcoesDaPasta,
     Retomada,
     baixar_com_retomada,
     e_pasta_de_retomada,
@@ -336,7 +337,8 @@ class EsajCpopgScraper(EsajSearchScraper):
         """
         with pasta_da_chamada(base, f"{metodo}_composto") as raiz:
             pasta = str(baixar_com_retomada(
-                inp, tribunal=self.TRIBUNAL_NAME, metodo=metodo, unidade="item", identidade=identidade,
+                inp, tribunal=self.TRIBUNAL_NAME, metodo=metodo,
+                opcoes=OpcoesDaPasta(unidade="item", identidade=identidade),
                 baixar=lambda retomada: baixar(str(raiz), retomada),
             ))
         shutil.rmtree(raiz)

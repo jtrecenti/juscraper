@@ -16,6 +16,7 @@ from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tab
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import raise_on_extra_kwargs
 
+from ...utils.pagination.retomada import OpcoesDaPasta
 from .cposg_download import PERFIL_CPOSG, avisar_falhas_do_lote, baixar_numeros, falhas_da_tabela
 from .cposg_download import cposg_download as _cposg_download
 from .cposg_parse import cposg_parse as _cposg_parse
@@ -199,7 +200,11 @@ class TJMGScraper(CjsgDownloadScraper[InputCJSGTJMG]):
                 tabela_do_item=lambda item: _cposg_parse([item]),
             )
 
-        pasta = str(baixar_com_retomada(inp, tribunal="TJMG", metodo="cposg", unidade="item", baixar=baixar))
+        pasta = str(
+            baixar_com_retomada(
+                inp, tribunal="TJMG", metodo="cposg", opcoes=OpcoesDaPasta(unidade="item"), baixar=baixar
+            )
+        )
         avisar_falhas_do_lote(falhas_da_tabela(self.cposg_parse(pasta)), sem_consulta, f"TJMGScraper.{metodo}")
         return pasta
 

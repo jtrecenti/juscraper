@@ -29,7 +29,13 @@ from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...core.tls_navegador import montar_tls_navegador
 from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
-from ...utils.pagination.retomada import PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
+from ...utils.pagination.retomada import (
+    OpcoesDaPasta,
+    PastaDeRetomada,
+    Retomada,
+    baixar_com_retomada,
+    tabela_da_retomada,
+)
 from ...utils.params import raise_on_extra_kwargs
 from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, motivo_dos_recursos, token_valido
 from .parse import COLUNAS_DETALHE, _itens, parse_processo
@@ -216,7 +222,7 @@ class PJeAPIScraper(HTTPScraper):
             inp,
             tribunal=self.TRIBUNAL_NAME,
             metodo=endpoint,
-            unidade="item",
+            opcoes=OpcoesDaPasta(unidade="item"),
             baixar=lambda retomada: self._baixar(cnjs, app, endpoint, pecas_dir, retomada),
         ))
 
