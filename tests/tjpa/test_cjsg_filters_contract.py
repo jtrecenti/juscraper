@@ -70,7 +70,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         "origem": ["turmas recursais dos juizados especiais"],
         "tipo": ["acórdão"],
         "page": 0,
-        "size": 25,
+        "size": 100,
         "sortBy": "datapublicacao",
         "sortOrder": "asc",
         "relator": "LUANA DE NAZARETH AMARAL HENRIQUES SANTALICES",
