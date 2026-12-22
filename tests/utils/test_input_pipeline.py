@@ -9,7 +9,7 @@ import pytest
 from pydantic import ConfigDict, ValidationError
 
 from juscraper.schemas.cjsg import SearchBase
-from juscraper.schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin
+from juscraper.schemas.mixins import DataJulgamentoMixin, DataPublicacaoMixin, RetomadaMixin
 from juscraper.utils.params import (
     OpcoesDoIntervalo,
     apply_input_pipeline_search,
@@ -228,6 +228,24 @@ def test_pipeline_sugere_o_filtro_de_nome_parecido():
     """O nome digitado errado vem com o campo do schema mais parecido."""
     with pytest.raises(TypeError, match=r"'data_juglamento_inicio' \(você quis dizer 'data_julgamento_inicio'\?\)"):
         _pipeline_com_ambas(data_juglamento_inicio="01/01/2024")
+
+
+class _SchemaComRetomada(SearchBase, RetomadaMixin):
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+def test_pipeline_aponta_retomada_para_diretorio():
+    """``diretorio`` fora do eSAJ aponta ``retomada``, que grava a coleta numa pasta (#134)."""
+    with pytest.raises(TypeError, match=r"'diretorio' \(para gravar a coleta numa pasta, use 'retomada'\)"):
+        apply_input_pipeline_search(
+            _SchemaComRetomada, _ROTULO, pesquisa="x", paginas=1, kwargs={"diretorio": "pasta"},
+        )
+
+
+def test_pipeline_sem_retomada_nao_sugere_retomada_para_diretorio():
+    """Sem ``retomada`` no schema, ``diretorio`` sai como nome desconhecido comum."""
+    with pytest.raises(TypeError, match=r"got unexpected keyword argument\(s\): 'diretorio'$"):
+        _pipeline_simples(diretorio="pasta")
 
 
 # --- Cobertura adicional pos-review do PR #135 ---------------------------
