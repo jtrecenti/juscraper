@@ -14,7 +14,7 @@ repos:
 
       # Limpa no lugar o notebook do commit; o teste de
       # tests/test_limpar_notebooks.py confere todos (docs/_dev/integracao.md >
-      # Notebooks como sanity check).
+      # **Notebooks como sanity check (`pytest --nbmake`)**).
       - id: limpar-notebooks
         name: Tirar ruído de execução dos notebooks
         entry: python scripts/limpar_notebooks.py

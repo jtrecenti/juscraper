@@ -9,7 +9,9 @@ aceitam o que o pydantic recusa (``tipo_decisao="acordao"``) ou recusam o que
 funciona.
 
 A assinatura so difere do schema quando o pipeline aceita mais do que o schema
-declara, porque converte o valor antes do pydantic. Essas diferencas sao regras
+declara, porque converte o valor antes do pydantic. O tipo de entrada vem do
+proprio campo (``json_schema_input_type``, como a data de :data:`DataConvertida`,
+que aceita ``date``), sem lista de nomes aqui. As demais diferencas sao regras
 por categoria (:data:`REGRAS`). Os filtros em ``**kwargs`` são conferidos em
 ``test_docstring_parity``.
 """
@@ -17,20 +19,23 @@ from __future__ import annotations
 
 import inspect
 import typing
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import date
 
 import numpy as np
 import pytest
+from pydantic import BaseModel
 from pydantic.fields import FieldInfo
 
-from juscraper.schemas import PaginasMixin
+from juscraper.schemas import DataConvertida, PaginasMixin
 from juscraper.schemas.lote import IdsDoLote
 from juscraper.utils.params import DATE_CANONICAL
-from tests.schemas._registro import is_stub, schemas_mapeados
+from tests.schemas._filtros_docs import filtros
+from tests.schemas._registro import is_stub, raspadores, schemas_mapeados
 
 
 class Caso(typing.NamedTuple):
+    schema: type[BaseModel]
     sigla: str
     metodo_nome: str
     campo: str
@@ -56,14 +61,15 @@ def _regra_ids_do_lote(caso: Caso) -> object:
     return None if marca is None else marca.assinatura
 
 
-def _regra_data_canonica(caso: Caso) -> object:
-    """Data canonica aceita ``date``, que o pipeline converte antes do pydantic.
+def _regra_entrada_declarada(caso: Caso) -> object:
+    """Campo que declara o tipo de entrada no schema anota esse tipo, e não a anotação.
 
-    Ver :class:`juscraper.schemas.DataJulgamentoMixin` e ``test_date_annotations``.
+    É o ``json_schema_input_type`` do validador do campo (:data:`DataConvertida`: ``str | date | None``,
+    porque o pipeline converte ``date`` antes do pydantic) ou o ``None`` de :data:`NoneUsaOPadrao`, lidos
+    por ``tipo_de_entrada`` de ``docs/_filtros.py``, o mesmo que a página de filtros e a docstring usam.
     """
-    if caso.campo in DATE_CANONICAL:
-        return caso.info.annotation | date
-    return None
+    entrada = filtros.tipo_de_entrada(caso.schema, caso.campo)
+    return None if entrada == caso.info.annotation else entrada
 
 
 def _regra_paginas(caso: Caso) -> object:
@@ -94,7 +100,7 @@ def _regra_pesquisa_none(caso: Caso) -> object:
 #: que se aplica ao campo da a anotacao esperada; sem nenhuma, vale a do schema.
 REGRAS: dict[str, Callable[[Caso], object]] = {
     "ids_do_lote": _regra_ids_do_lote,
-    "data_canonica": _regra_data_canonica,
+    "entrada_declarada": _regra_entrada_declarada,
     "paginas": _regra_paginas,
     "none_usa_o_padrao": _regra_none_usa_o_padrao,
     "pesquisa_none": _regra_pesquisa_none,
@@ -130,7 +136,7 @@ def _casos() -> list[Caso]:
         for nome, metodo in metodos.items():
             parametros = inspect.signature(metodo).parameters
             casos.extend(
-                Caso(par.sigla, nome, campo, metodo, info, parametros[campo])
+                Caso(schema, par.sigla, nome, campo, metodo, info, parametros[campo])
                 for campo, info in schema.model_fields.items()
                 if campo in parametros
             )
@@ -144,6 +150,78 @@ def test_ha_parametros_explicitos_com_campo_no_schema():
     # Cada raspador com schema tem pelo menos um parâmetro conferido.
     assert {c.sigla for c in CASOS} == {par.sigla for par in schemas_mapeados()}
     assert any(typing.get_origin(c.info.annotation) is typing.Literal for c in CASOS)
+    # Data explicita na assinatura (TJTO): a anotacao do metodo aceita ``date``.
+    assert any(c.campo == "data_julgamento_inicio" and date in typing.get_args(_esperada(c)[1]) for c in CASOS)
+
+
+def _aceita_date(entrada: object) -> bool:
+    return entrada is date or date in typing.get_args(entrada)
+
+
+def _datas_canonicas_sem_date(schemas: Iterable[type[BaseModel]]) -> list[str]:
+    return [
+        f"{schema.__name__}.{campo}"
+        for schema in schemas
+        for campo in DATE_CANONICAL
+        if campo in schema.model_fields and not _aceita_date(filtros.tipo_de_entrada(schema, campo))
+    ]
+
+
+def test_toda_data_que_o_pipeline_converte_aceita_date_no_schema():
+    """Campo com nome de ``DATE_CANONICAL`` (que ``normalize_datas`` converte) declara ``date`` na entrada.
+
+    Sem :data:`DataConvertida`, a assinatura e a docstring ficariam com ``str | None`` e o mypy do
+    usuario reprovaria ``date`` que o pipeline aceita. Os campos de data com outro nome
+    (``data_juntada_*``, ``data_ajuizamento_*``) nao entram aqui: ``test_assinatura_anota_o_tipo_do_schema``
+    confere o que declaram.
+    """
+    assert not _datas_canonicas_sem_date({par.schema for par in schemas_mapeados()})
+
+
+class _DataSemConvertida(BaseModel):
+    data_julgamento_inicio: str | None = None
+
+
+class _DataConvertidaForaDaLista(BaseModel):
+    data_distribuicao: DataConvertida = None
+
+
+def test_a_regra_reprova_os_dois_desvios_que_a_lista_de_nomes_deixava_passar():
+    """Prova de mutacao: a regra antiga (``campo in DATE_CANONICAL``) aprovava os dois casos.
+
+    1. Campo de ``DATE_CANONICAL`` sem ``DataConvertida``: o pipeline aceita ``date`` e o schema nao diz.
+    2. Campo ``DataConvertida`` de nome fora de ``DATE_CANONICAL``, com a assinatura sem ``date``.
+    """
+    assert _datas_canonicas_sem_date([_DataSemConvertida]) == ["_DataSemConvertida.data_julgamento_inicio"]
+
+    def metodo(data_distribuicao: str | None = None) -> None: ...
+
+    caso = Caso(
+        _DataConvertidaForaDaLista, "x", "m", "data_distribuicao", metodo,
+        _DataConvertidaForaDaLista.model_fields["data_distribuicao"],
+        inspect.signature(metodo).parameters["data_distribuicao"],
+    )
+    assert caso.campo not in DATE_CANONICAL  # a regra antiga nao olhava este campo
+    assert _esperada(caso) == ("entrada_declarada", str | date | None)
+    assert typing.get_type_hints(metodo)["data_distribuicao"] != _esperada(caso)[1]
+
+
+def test_toda_data_canonica_dos_metodos_tem_o_campo_no_schema():
+    """Parametro de ``DATE_CANONICAL`` de qualquer metodo publico e conferido pela regra do schema.
+
+    Sem o campo no schema (metodo fora do registro, ``_download`` sem o campo), a assinatura ficaria
+    sem ninguem que confira o ``date`` que o pipeline aceita.
+    """
+    conferidos = {(c.sigla, c.metodo_nome, c.campo) for c in CASOS}
+    soltos = [
+        f"{sigla}.{nome}({parametro})"
+        for sigla, cls in raspadores().items()
+        for nome, metodo in inspect.getmembers(cls, inspect.isfunction)
+        if not nome.startswith("_")
+        for parametro in DATE_CANONICAL
+        if parametro in inspect.signature(metodo).parameters and (sigla, nome, parametro) not in conferidos
+    ]
+    assert not soltos, f"parametro de data canonica sem campo no schema: {soltos}"
 
 
 def test_regras_em_uso():
