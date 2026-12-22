@@ -4,7 +4,7 @@ Cada schema ``Input*`` de um método público com ``**kwargs`` ganha uma seção
 com âncora no nome do schema (``filtros.qmd#InputCJSGTJSP``), que lista os
 campos fora da assinatura do método: nome, tipo aceito, padrão, limite
 (:func:`limite`) e a ``Field(description=...)``. A docstring do método
-remete a essa seção (``docs/_dev/docstrings.md`` > **Filtros e aliases**).
+remete a essa seção.
 
 Os pares (raspador, método, schema) vêm do registro que os testes já mantêm,
 ``tests/schemas/_registro.py``: a âncora é do schema, e não do raspador, porque
@@ -174,7 +174,7 @@ def _numero(valor: float) -> str:
 def limite(schema: type[BaseModel], nome: str) -> str | None:
     """O limite das restrições ``ge``, ``gt`` e ``le`` do campo, como a página o escreve: ``de 1 a 250``, ``mínimo 1``.
 
-    A descrição do campo não repete o número (``docs/_dev/docstrings.md`` > **Estado-alvo e definição de pronto**).
+    A descrição do campo não repete o número: se a constante muda, a página muda junto.
     """
     metadados = schema.model_fields[nome].metadata
     # O tipo (``InteiroPositivo``, ``gt=0``) e o campo (``ge=5``) somam restrições: vale a mais estreita.

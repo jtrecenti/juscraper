@@ -1,6 +1,6 @@
 """Campo de números de processo a consultar confere o número no schema (``NumeroDeProcessoConferido``).
 
-A regra (``docs/_dev/schemas.md`` > **Números de processo nas consultas**) vale
+A regra vale
 para todo campo dos ``Input*`` de ``tests/schemas/_registro.py`` com nome de
 número de processo (:data:`_NOMES`) que aceita lista, pela anotação ou por
 ``IdsDoLote``:

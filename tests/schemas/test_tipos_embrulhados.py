@@ -1,7 +1,6 @@
 """``TamanhoPagina`` e ``NoneUsaOPadrao`` embrulhados em outro ``Annotated``, e o JSON schema dos schemas.
 
-Reprova no piso do pydantic se a classe própria dos validadores sumir. Ver
-``docs/_dev/schemas.md`` > **Tipos comuns embrulhados**.
+Reprova no piso do pydantic se a classe própria dos validadores sumir.
 """
 from __future__ import annotations
 

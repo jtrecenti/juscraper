@@ -32,9 +32,7 @@ A querystring e construida por
 ``juscraper.aggregators.comunica_cnj.download.build_listar_comunicacoes_params`` —
 a mesma funcao que ``client.py:listar_comunicacoes`` chama em producao.
 ``build_params`` aqui so monta o schema de entrada a partir dos filtros;
-capture e contrato compartilham a mesma fonte de verdade
-(``docs/_dev/novo-raspador.md``, item 13, "Payload
-builders públicos").
+capture e contrato compartilham a mesma fonte de verdade.
 """
 from __future__ import annotations
 

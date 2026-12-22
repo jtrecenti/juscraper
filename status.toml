@@ -1,5 +1,4 @@
 # Inventário editorial; não altera a execução dos raspadores.
-# Critérios e atualização: docs/_dev/status-dos-raspadores.md, seção Status dos raspadores.
 validade_dias = 30
 
 [[fontes]]

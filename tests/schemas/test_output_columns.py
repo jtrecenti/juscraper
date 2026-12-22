@@ -689,8 +689,7 @@ def test_colunas_entregues_sem_nome_deprecado(tribunal, endpoint):
     assert not proibidas, (
         f"{tribunal}.{endpoint} entrega coluna com nome deprecado:\n * "
         + "\n * ".join(proibidas)
-        + "\nRenomeie no parser (breaking change, com entrada no CHANGELOG). "
-        "docs/_dev/schemas.md > Colunas entregues."
+        + "\nRenomeie no parser (breaking change, com entrada no CHANGELOG)."
     )
 
 
@@ -725,8 +724,7 @@ def test_colunas_entregues_estao_declaradas(tribunal, endpoint):
         + "\n * ".join(fora)
         + "\nSe o nome é canônico, declare o campo no Output; se é sinônimo de um "
         "nome canônico, renomeie no parser; se é auxiliar do backend, registre em "
-        "AUXILIARES_NAO_DECLARADAS com o motivo. docs/_dev/schemas.md > "
-        "Colunas entregues."
+        "AUXILIARES_NAO_DECLARADAS com o motivo."
     )
 
 
@@ -739,8 +737,7 @@ def test_campos_obrigatorios_do_output_sao_entregues(tribunal, endpoint):
     assert not faltam, (
         f"{tribunal}.{endpoint}: {output.__name__} declara {faltam}, que nenhum sample entrega. "
         "Declare a coluna com o nome que o parser entrega ou, se o nome do Output é o certo, "
-        "renomeie no parser (breaking change, com entrada no CHANGELOG). docs/_dev/schemas.md > "
-        "Colunas entregues."
+        "renomeie no parser (breaking change, com entrada no CHANGELOG)."
     )
 
 

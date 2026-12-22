@@ -229,7 +229,7 @@ The old date aliases `data_inicio` / `data_fim`, `data_julgamento_de` / `data_ju
 
 #### Accepted input formats
 
-Endpoints using the shared date-coercion pipeline accept the following formats for supported date filters. See `docs/_dev/schemas.md` > **Pipeline canônico (wiring)** for the implementation:
+Endpoints using the shared date-coercion pipeline accept the following formats for supported date filters:
 
 - `"DD/MM/AAAA"` — Brazilian short form (e.g. `"01/03/2024"`)
 - `"DD-MM-AAAA"` — Brazilian with dashes (e.g. `"01-03-2024"`)
