@@ -18,6 +18,8 @@ import responses
 
 import juscraper as jus
 from juscraper.courts.tjmg import download as tjmg_download
+from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
+from tests import _pje_api
 from tests import test_contrato_paginas_explicitas as portais
 from tests._esaj.cjsg import add_get as esaj_add_get
 from tests._esaj.cjsg import add_post as esaj_add_post
@@ -27,14 +29,18 @@ from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
 from tests.tjmg._helpers import add_captcha, add_dwr, add_form
 from tests.tjmg.test_cjsg_auto_chunk_contract import HOJE, TETO
 from tests.tjmg.test_cjsg_auto_chunk_contract import _Portal as _PortalTJMG
+from tests.tjpe import test_cpopg_contract as tjpe
 from tests.tjpr._helpers import add_ementa_completa as tjpr_add_ementa_completa
 from tests.tjpr._helpers import add_home as tjpr_add_home
 from tests.tjpr._helpers import add_search_page as tjpr_add_search_page
 from tests.tjrj import test_cjsg_contract as tjrj
 from tests.tjrr import test_cjsg_contract as tjrr
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
+from tests.trf1 import test_cposg_contract as trf1_cposg
+from tests.trf3 import _api as trf3_api
 from tests.trf3._cjsg_mock import add_page as trf3_add_page
 from tests.trf3._cjsg_mock import add_search as trf3_add_search
+from tests.trf5 import _cpopg as trf5_cpopg
 
 pytestmark = pytest.mark.usefixtures("txtcaptcha_falso")  # o do TJMG; nos demais, não é usado
 
@@ -119,6 +125,34 @@ def _tjpr(_mocker) -> Chamada:
     return lambda pasta: jus.scraper("tjpr", sleep_time=0).cjsg("dano moral", paginas=range(1, 3), retomada=pasta)
 
 
+def _trf1_cposg(_mocker) -> Chamada:
+    """O ``cposg`` do TRF1: a API do 2º grau (a TLS de navegador fica desligada nos testes offline)."""
+    _pje_api.registrar_processo(trf1_cposg.APLICACAO_2G, trf1_cposg.SAMPLES, "normal")
+    return lambda pasta: jus.scraper("trf1", sleep_time=0).cposg([trf1_cposg.CNJ_APELACAO], retomada=pasta)
+
+
+def _trf3_processual(metodo: str, base_url: str, cnj: str) -> Callable[[Any], Chamada]:
+    """O ``cpopg`` ou o ``cposg`` do TRF3, na API JSON do grau e com o ``normal`` dos samples."""
+
+    def registrar(_mocker) -> Chamada:
+        trf3_api.registrar_processo(base_url, metodo, "normal")
+        return lambda pasta: getattr(jus.scraper("trf3", sleep_time=0), metodo)([cnj], retomada=pasta)
+
+    return registrar
+
+
+def _trf5(_mocker) -> Chamada:
+    trf5_cpopg._registrar_ate_o_detalhe()  # noqa: SLF001 - o portal de mentira do contrato do TRF5
+    return lambda pasta: jus.scraper("trf5", sleep_time=0).cpopg([trf5_cpopg.CNJ], retomada=pasta)
+
+
+def _tjpe(_mocker) -> Chamada:
+    tjpe._form()  # noqa: SLF001 - o portal de mentira do contrato do TJPE
+    tjpe._busca()  # noqa: SLF001
+    tjpe._detalhe()  # noqa: SLF001
+    return lambda pasta: jus.scraper("tjpe", sleep_time=0).cpopg([tjpe.CNJ], retomada=pasta)
+
+
 CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf3", "cjsg"): _trf3,
     ("tjrr", "cjsg"): _tjrr,
@@ -128,6 +162,11 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     **{(sigla, "cjsg"): _esaj_cjsg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
     ("tjpr", "cjsg"): _tjpr,
     ("tjes", "cjpg"): _tjes_cjpg,
+    ("trf1", "cposg"): _trf1_cposg,
+    ("trf3", "cpopg"): _trf3_processual("cpopg", BASE_URL_1G, "50211226520184036100"),
+    ("trf3", "cposg"): _trf3_processual("cposg", BASE_URL_2G, "50211226520184036100"),
+    ("trf5", "cpopg"): _trf5,
+    ("tjpe", "cpopg"): _tjpe,
 }
 
 _LOTE = "test_retomada_contract.py::test_lote_interrompido_retoma_so_o_que_falta_e_da_o_mesmo_resultado"
@@ -189,8 +228,7 @@ SEM_CENARIO: dict[tuple[str, str], str] = {
         _STM,
     ),
     **dict.fromkeys(
-        [("trf1", "cposg"), ("trf3", "cpopg"), ("trf3", "cposg"), ("trf5", "cpopg"), ("tjpe", "cpopg"),
-         ("pdpj", "cpopg"), ("pdpj", "existe"), ("pdpj", "movimentos"), ("pdpj", "partes"),
+        [("pdpj", "cpopg"), ("pdpj", "existe"), ("pdpj", "movimentos"), ("pdpj", "partes"),
          ("pdpj", "download_documents"), ("jusbr", "download_documents"), ("tse", "baixar_inteiros_teores")],
         _ITENS,
     ),
