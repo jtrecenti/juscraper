@@ -28,7 +28,13 @@ from ...core.failures import (
 from ...core.pecas import avisar_falhas_da_tabela
 from ...core.sessao import nova_sessao, timeout_em_tupla, timeout_valido
 from ...core.tabelas import coerce_br_date_and_datetime_columns
-from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
+from ...utils.consulta_em_lote import (
+    LoteDeItens,
+    consultar_em_lote,
+    consultar_processo,
+    linhas_de_processos,
+    seguidos,
+)
 from ...utils.pagination import (
     OpcoesDaPasta,
     PastaDeRetomada,
@@ -169,9 +175,7 @@ class TRF6Scraper(BaseScraper):
     def _captcha_errando_sempre(self, consultas: list[_Consulta]) -> bool:
         """Se as últimas ``max_captcha_esgotado_seguidos`` consultas esgotaram o captcha."""
         limite = self.max_captcha_esgotado_seguidos
-        if limite is None or len(consultas) < limite:
-            return False
-        if any(c.motivo != MOTIVO_CAPTCHA_ESGOTADO for c in consultas[-limite:]):
+        if limite is None or not seguidos(MOTIVO_CAPTCHA_ESGOTADO, int(limite))(consultas):
             return False
         logger.warning(
             "TRF6: captcha recusado em %d CNJs seguidos; os CNJs restantes, se houver, saem captcha_esgotado "

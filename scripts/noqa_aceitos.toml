@@ -68,6 +68,11 @@ codigo = "PLC0415"
 criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso."
 
 [[aceito]]
+arquivo = "src/juscraper/courts/_esaj/cpopg_download.py"
+codigo = "PLR0913"
+criterio = "`baixar_cpopg`: o raspador, a entrada e a pasta, mais as opções só por nome do lote, entre elas o CAPTCHA que o raspador abre (`_captcha_do_cpopg`), que o módulo não pode pedir ao raspador sem acessar membro protegido."
+
+[[aceito]]
 arquivo = "src/juscraper/courts/tjto/client.py"
 codigo = "PLR0913"
 criterio = "Método público: os filtros nomeados são a assinatura da API."

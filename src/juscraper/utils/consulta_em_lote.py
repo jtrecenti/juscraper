@@ -63,6 +63,20 @@ _Consulta = TypeVar("_Consulta", bound=_ComMotivo)
 _Item = TypeVar("_Item")
 
 
+def seguidos(motivo: str, vezes: int) -> Callable[[Sequence[_ComMotivo]], bool]:
+    """O ``encerrar`` de :class:`LoteDeItens` que acaba o lote nas últimas ``vezes`` consultas com ``motivo``.
+
+    Insistir num serviço que está recusando (o captcha, o limite de
+    requisições) só prolonga a recusa.
+    """
+
+    def encerrar(consultas: Sequence[_ComMotivo]) -> bool:
+        ultimas = consultas[-vezes:]
+        return len(ultimas) == vezes and all(consulta.motivo == motivo for consulta in ultimas)
+
+    return encerrar
+
+
 @dataclass(frozen=True)
 class LoteDeItens(Generic[_Item, _Consulta]):
     """O que muda entre os lotes de :func:`consultar_em_lote`: a consulta de um item e os ganchos do laço.

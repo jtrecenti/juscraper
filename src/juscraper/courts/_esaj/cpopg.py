@@ -9,7 +9,7 @@ documentos públicos pela pasta digital, com a mesma regra de sessão (o
 documento só abre depois que a sessão carregou a página de movimentações que
 o lista). O TJMS serve o mesmo fluxo em ``cpopg5/`` (:attr:`~EsajCpopgScraper.CPOPG_PATH`),
 com um reCAPTCHA v3 na busca, cujo token sai do Chrome da máquina
-(:attr:`~EsajCpopgScraper.CPOPG_RECAPTCHA`, :mod:`.recaptcha`). O
+(o ``_captcha_do_cpopg`` do raspador, :mod:`.recaptcha`). O
 ``carregarMovimentacoesAjax.do`` do TJSP responde HTTP 400 nos outros, cuja
 página do processo já traz todas as movimentações. No TJAC e
 no TJCE, parte dos documentos públicos com ``cdFormatoDoc=2`` responde 415 ao
@@ -25,8 +25,9 @@ import errno
 import functools
 import shutil
 from collections.abc import Callable, Iterable
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
-from typing import Any, ClassVar, Literal
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import pandas as pd
 
@@ -46,6 +47,9 @@ from .cpopg_parse import cpopg_parse_manager, ordenar_basicos, tabelas_do_proces
 from .download import pasta_da_chamada
 from .falhas_processo import NaRetomada, avisar_falhas_da_pasta, avisar_falhas_de_processo
 from .schemas import ConsultaPorCnjEsaj, InputCPOPGDownloadEsaj, InputCPOPGEsaj
+
+if TYPE_CHECKING:
+    from .recaptcha import RecaptchaDoCpopg
 
 
 def _mover_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str | Path) -> pd.DataFrame:
@@ -135,21 +139,21 @@ class EsajCpopgScraper(EsajSearchScraper):
 
     Attributes:
         CPOPG_PATH: Rota do ``cpopg``, relativa a ``BASE_URL`` (``cpopg5/`` no TJMS).
-        CPOPG_RECAPTCHA: Com ``True``, a busca leva o token do reCAPTCHA v3 do
-            eSAJ, gerado no Chrome da máquina (:mod:`.recaptcha`); o
-            executável vem de ``navegador``.
-        navegador: Executável do Chrome, Chromium ou Edge do reCAPTCHA;
-            ``None`` procura um instalado.
     """
 
     CPOPG_PATH: ClassVar[str] = "cpopg/"
-    CPOPG_RECAPTCHA: ClassVar[bool] = False
-    navegador: str | None = None
 
     @property
     def url_cpopg(self) -> str:
         """``BASE_URL`` mais ``CPOPG_PATH``: a raiz das páginas do ``cpopg``."""
         return f"{self.BASE_URL}{self.CPOPG_PATH}"
+
+    def _captcha_do_cpopg(self) -> AbstractContextManager[RecaptchaDoCpopg | None]:
+        """O CAPTCHA que cada busca do lote leva, aberto pelo lote inteiro; ``None`` no portal sem ele.
+
+        O TJMS o sobrescreve com o reCAPTCHA v3 do eSAJ (:func:`~.recaptcha.recaptcha_da_busca`).
+        """
+        return nullcontext()
 
     def _rotulo(self, metodo: str) -> str:
         """``"<Classe>.<metodo>"``, o começo dos avisos de falha."""
@@ -361,7 +365,8 @@ class EsajCpopgScraper(EsajSearchScraper):
         pasta_pecas: str | Path | None = None,
     ) -> dict[str, str]:
         """Download do cpopg sem o aviso, que fica com quem chama: ``cpopg_download`` ou o parse do ``cpopg``."""
-        return baixar_cpopg(self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas)
+        with self._captcha_do_cpopg() as captcha:
+            return baixar_cpopg(self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas, captcha=captcha)
 
     def _na_retomada(
         self,
