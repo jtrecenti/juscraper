@@ -25,7 +25,7 @@ def _linha(df: pd.DataFrame, i: int) -> dict:
 
 
 # Monocrática do Libra, sem ementa, com a data de julgamento impossível que o índice traz (ano 2106, e o documento
-# de 2016). As de ano 8201 do mesmo sample saem vazias com o pandas 2, que não representa a data, e não servem aqui.
+# de 2016).
 _MONOCRATICA_LIBRA = {
     "processo": "0002595-65.2013.8.14.0061",
     "tipo": "Decisão Monocrática",
@@ -112,6 +112,39 @@ def test_linha_inteira_da_decisao_monocratica(sample, indice, esperada):
 
     assert list(df.columns) == _COLUNAS
     assert _linha(df, indice) == esperada
+
+
+def test_ano_8201_do_indice_sai_como_veio_em_qualquer_pandas():
+    """O julgamento em 8201 (o documento é de 2017) sai como o índice o traz, e não vazio.
+
+    O ``pd.to_datetime`` do pandas 2 só representa datas até 2262 e o deixava
+    ``NaT``; o pandas 3, não. A leitura não passa mais por ele.
+    """
+    linha = _linha(cjsg_parse_manager([_pagina("results_normal_page_01.json")]), 0)
+
+    assert linha == {
+        "processo": "0008207-65.2016.8.14.0000",
+        "tipo": "Decisão Monocrática",
+        "classe": "Agravo de Instrumento",
+        "assunto": "Dissolução",
+        "relator": "MARIA FILOMENA DE ALMEIDA BUARQUE",
+        "orgao_julgador_colegiado": "1ª Turma de Direito Privado",
+        "data_julgamento": date(8201, 5, 9),
+        "data_publicacao": None,
+        "ementa": None,
+        "id": 20170107834038,
+        "area": "Cível",
+        "origem": "Tribunal de Justiça do Estado do Pará",
+        "id_classe": "202",
+        "id_assunto": 7664,
+        "orgao_julgador": "MARIA FILOMENA DE ALMEIDA BUARQUE",
+        "competencia": "1ª Turma de Direito Privado",
+        "data_documento": date(2017, 3, 27),
+        "sentido_decisao": None,
+        "especie": "JUDICIAL",
+        "sistema_origem": "Libra",
+        "hash_storage": None,
+    }
 
 
 def test_linha_inteira_do_acordao_com_ementa():
