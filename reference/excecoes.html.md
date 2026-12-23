@@ -306,7 +306,7 @@ HTTP 401 da credencial de quem usa a biblioteca: a chave do DataJud, o token da 
 
 Base: [`Timeout`](https://requests.readthedocs.io/en/latest/api/#requests.Timeout)
 
-O pedido HTTP passou do prazo total (`juscraper.core.http.prazo_total`), embora cada leitura viesse a tempo.
+O pedido HTTP passou do prazo total (`juscraper.core.sessao.prazo_total`), embora cada leitura viesse a tempo.
 
 É `requests.Timeout` e é tratado como qualquer timeout.
 
@@ -386,7 +386,7 @@ Base: `_RecriaSemInit`, [`HTTPSemanticError`](#juscraper.core.exceptions.HTTPSem
 
 Resposta com status < 400 cujo corpo não é o JSON esperado.
 
-Levantada por `_request_with_retry` com `expect_json=True` e por
+Levantada por `_request_with_retry` no perfil com `expect_json=True` e por
 `juscraper.core.parse_utils.exigir_json()`. Também cobre o JSON válido
 fora da forma do endpoint (`forma_errada` vale `True`), sinal de
 mudança de contrato da API. [`da_resposta()`](#juscraper.core.exceptions.InvalidJSONResponseError.da_resposta) monta o primeiro caso e
