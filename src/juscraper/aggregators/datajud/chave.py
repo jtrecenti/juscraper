@@ -6,7 +6,7 @@ from collections.abc import Sequence
 import requests
 
 from ...core.exceptions import CredencialRecusadaError, causa_original
-from ...core.failures import anotar_falhas_anteriores, descrever_erro
+from ...core.failures import anotar_falhas_anteriores, descrever_erro, exemplos_do_aviso
 from ...core.parse_utils import corpo_json_objeto
 
 #: Página do CNJ que publica a chave pública vigente da API do DataJud.
@@ -26,6 +26,14 @@ def _motivo_do_cnj(exc: Exception) -> str | None:
         return None
     motivo = erro.get("additional_unsuccessful_credentials") or erro.get("reason")
     return motivo if isinstance(motivo, str) and motivo else None
+
+
+def aliases_nao_consultados(restantes: Sequence[tuple[str, object]]) -> str | None:
+    """A nota dos aliases que a coleta deixa de consultar depois do 401; sem eles, ``None``."""
+    if not restantes:
+        return None
+    nomes = ", ".join(exemplos_do_aviso([repr(alias) for alias, _ in restantes]))
+    return f"HTTP 401 (chave da API recusada): alias(es) não consultado(s): {nomes}"
 
 
 def explicar_chave_recusada(exc: Exception, *, chave_padrao: bool) -> str:

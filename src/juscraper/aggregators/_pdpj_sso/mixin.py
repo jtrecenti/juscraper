@@ -33,6 +33,14 @@ class PdpjSsoMixin:
         """Valida ``token`` e o instala na sessão; cada raspador tem a sua validação."""
         raise NotImplementedError
 
+    def _check_auth(self) -> None:
+        """Exige uma credencial instalada antes das consultas."""
+        if not self.token:
+            raise RuntimeError(
+                "Autenticacao necessaria. Chame auth_govbr() para entrar pelo gov.br, auth(token) "
+                "com um JWT ja obtido, ou defina a variavel de ambiente PDPJ_JWT."
+            )
+
     def _instalar_credencial(self, credencial: CredencialPdpj, *, salvar_renovacao: bool) -> AuthPdpj:
         """Põe a credencial na sessão (``session.auth`` e ``session.headers``), com renovação se há refresh."""
 
