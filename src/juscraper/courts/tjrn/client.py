@@ -76,7 +76,11 @@ class TJRNScraper(CjsgScraper[InputCJSGTJRN]):
 
         Returns:
             Uma linha por decisão. ``relator`` é o ``magistrado`` do portal (o juiz,
-                na sentença), e ``tipo_decisao`` é ``"Acórdão"``, ``"Decisão"``
+                na sentença); no 2º grau do SAJ, em que esse campo quase nunca é o
+                relator, é o nome escrito no cabeçalho ou na assinatura da decisão,
+                como o texto o traz (``Des. Joao Reboucas``,
+                ``Desembargador João Rebouças``), ou ``None`` sem ele. ``tipo_decisao``
+                é ``"Acórdão"``, ``"Decisão"``
                 (monocrática) ou ``"Sentença"``. O texto completo sai em
                 ``inteiro_teor``, com um parágrafo por linha: nas monocráticas e
                 nas sentenças, que em geral não têm ``ementa``, é o único texto, e

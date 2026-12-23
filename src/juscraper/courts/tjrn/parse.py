@@ -1,5 +1,7 @@
 """Lê as respostas da pesquisa de jurisprudência do TJRN."""
+import re
 from datetime import date
+from itertools import pairwise
 
 import pandas as pd
 
@@ -13,6 +15,42 @@ from juscraper.core.tabelas import coerce_date_columns, esvaziar_data_ausente
 #: tempo. Em 20/12/2026, sem termo, 388 decisões do SAJ tinham esse dia, todas de processos de 2012 em
 #: diante; nenhuma tinha 01/01/1970, 01/01/1900 ou 01/01/0001.
 DATA_AUSENTE = date(1899, 12, 30)
+
+#: Onde o texto das decisões de 2º grau do SAJ diz o relator, que o ``magistrado`` do índice quase nunca é
+#: (#1275): a marcação ``<nmRelator>`` do HTML, a linha "Relator:" do cabeçalho, antes do
+#: corpo, e a assinatura, na linha antes de "Relator". Só o cabeçalho, e não o texto todo, como faz o site,
+#: que às vezes mostra o relator de uma decisão citada.
+_NM_RELATOR = re.compile(r"<nmRelator>\s*(.*?)\s*</nmRelator>", re.S)
+_INICIO_DO_CORPO = re.compile(r"(EMENTA|DECIS[AÃ]O|AC[OÓ]RD[AÃ]O|RELAT[OÓ]RIO|VOTO)\b", re.I)
+_LINHA_DO_RELATOR = re.compile(r"Relator(?:a|\(a\))?\s*:\s*(.+)", re.I)
+_ASSINATURA = re.compile(r"Relator(?:a|\(a\))?", re.I)
+_LINHAS_DO_CABECALHO = 20
+
+
+def _nome(texto: str) -> str | None:
+    return texto.strip().rstrip(".").strip() or None
+
+
+def _relator_do_texto(html: str | None, texto: str | None) -> str | None:
+    """O relator escrito na decisão do SAJ (``html``, o ``inteiro_teor`` bruto; ``texto``, o lido); ``None`` sem ele."""
+    if html and (marcado := _NM_RELATOR.search(html)):
+        return _nome(marcado.group(1))
+    linhas = [linha.strip() for linha in (texto or "").split("\n") if linha.strip()]
+    for linha in linhas[:_LINHAS_DO_CABECALHO]:
+        if _INICIO_DO_CORPO.match(linha):
+            break
+        if cabecalho := _LINHA_DO_RELATOR.match(linha):
+            return _nome(cabecalho.group(1))
+    assinaturas = [nome for nome, cargo in pairwise(linhas) if _ASSINATURA.fullmatch(cargo)]
+    return _nome(assinaturas[-1]) if assinaturas else None
+
+
+def _relator(source: dict, inteiro_teor: str | None) -> str | None:
+    """O ``magistrado`` do índice ou, no 2º grau do SAJ, o relator escrito no texto (:func:`_relator_do_texto`)."""
+    if source.get("sistema") == "SAJ" and str(source.get("grau")) == "2":
+        return _relator_do_texto(source.get("inteiro_teor"), inteiro_teor)
+    return source.get("magistrado")
+
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
@@ -31,7 +69,8 @@ def _data_julgamento(source: dict) -> object:
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """Uma linha por decisão das respostas JSON da API.
 
-    As datas vêm vazias quando o índice grava 30/12/1899 (:data:`DATA_AUSENTE`).
+    As datas vêm vazias quando o índice grava 30/12/1899 (:data:`DATA_AUSENTE`), e o ``relator`` do 2º grau do
+    SAJ sai do texto (:func:`_relator`).
 
     Args:
         resultados_brutos: Respostas JSON, uma por página.
@@ -41,19 +80,20 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         hits = response.get("hits", {}).get("hits", [])
         for hit in hits:
             source = hit.get("_source", {})
+            inteiro_teor = html_para_texto(source.get("inteiro_teor"))
             registros.append({
                 "processo": source.get("numero_processo"),
                 "classe": source.get("classe_judicial"),
                 "orgao_julgador": source.get("orgao_julgador"),
                 "colegiado": source.get("colegiado"),
-                "relator": source.get("magistrado"),
+                "relator": _relator(source, inteiro_teor),
                 "tipo_decisao": source.get("tipo_teor"),
                 "data_julgamento": _data_julgamento(source),
                 "data_publicacao": source.get("dt_publicacao"),
                 "sistema": source.get("sistema"),
                 "sigiloso": source.get("sigiloso"),
                 "ementa": html_para_texto(source.get("ementa")),
-                "inteiro_teor": html_para_texto(source.get("inteiro_teor")),
+                "inteiro_teor": inteiro_teor,
             })
 
     df = pd.DataFrame(registros, columns=_COLUNAS)
