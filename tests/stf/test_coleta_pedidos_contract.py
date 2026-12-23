@@ -13,13 +13,13 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BuscaRecusadaError
+from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError
 from juscraper.core.waf import USER_AGENT
 from juscraper.courts.stf._coleta import _bound
 from juscraper.courts.stf._tls import _STFTLSAdapter
 from juscraper.courts.stf.client import PAGINA_BUSCA
 from juscraper.courts.stf.download import BASE_URL
-from tests._helpers import load_sample, relogio_do_intervalo
+from tests._helpers import SEM_TZSET, fuso_local, load_sample, relogio_do_intervalo
 from tests.stf._collection_helpers import Source, make_rows
 
 
@@ -32,22 +32,38 @@ def _limites() -> Any:
     return json.loads(load_sample("stf", "collection/limites.json"))
 
 
+def _e_residual(corpo: dict) -> bool:
+    return bool(corpo["query"]["function_score"]["query"]["bool"].get("must_not"))
+
+
+def _filtros_de_data(corpo: dict) -> list:
+    return [f for f in corpo["query"]["function_score"]["query"]["bool"].get("filter", []) if "range" in f]
+
+
 def _origem(corpo: dict) -> Any:
     return corpo["query"]["function_score"]["functions"][0]["exp"]["julgamento_data"]["origin"]
 
 
 @responses.activate
 def test_pedido_de_limites_pede_minimo_maximo_e_residual_do_eixo(stf, monkeypatch):
-    """A agregação dos limites pede o menor e o maior dia e a contagem sem data no eixo, filtrada como a busca."""
+    """A agregação dos limites pede o menor e o maior dia e a contagem sem data no eixo, filtrada pela base e classe."""
     monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
     source = Source(make_rows(3, start="2020-01-01", days=3)).install()
 
-    stf.listar_decisoes()
+    stf.listar_decisoes(base="decisoes", classe="Rcl")
 
     descoberta = next(corpo for corpo in source.payloads if "collection_bounds" in corpo["aggs"])
     assert descoberta["aggs"] == {
         "collection_bounds": {
-            "filter": descoberta["post_filter"],
+            "filter": {
+                "bool": {
+                    "must": [
+                        {"term": {"base": "decisoes"}},
+                        {"terms": {"processo_classe_processual_unificada_classe_sigla.keyword": ["Rcl"]}},
+                    ],
+                    "should": [],
+                }
+            },
             "aggs": {
                 "lower": {"min": {"field": "julgamento_data", "format": "yyyy-MM-dd"}},
                 "upper": {"max": {"field": "julgamento_data", "format": "yyyy-MM-dd"}},
@@ -57,13 +73,19 @@ def test_pedido_de_limites_pede_minimo_maximo_e_residual_do_eixo(stf, monkeypatc
     }
 
 
-def test_limite_da_agregacao_sem_o_texto_le_o_instante_em_utc():
-    """Sem ``value_as_string``, o limite sai do instante em milissegundos, lido em UTC."""
+@SEM_TZSET
+def test_limite_da_agregacao_sem_o_texto_le_o_instante_em_utc(monkeypatch):
+    """Sem ``value_as_string``, o limite sai do instante em milissegundos, lido em UTC.
+
+    Os limites do sample são meia-noite UTC: lidos no fuso da máquina, em Brasília (UTC-3), cairiam na véspera.
+    """
     limites = _limites()["result"]["aggregations"]["collection_bounds"]
 
-    assert _bound(limites["upper"]) == date(2026, 11, 24)
-    assert _bound({"value": limites["upper"]["value"]}) == date(2026, 11, 24)
-    assert _bound({"value": limites["lower"]["value"]}) == date(2019, 4, 12)
+    with fuso_local(monkeypatch, "America/Sao_Paulo"):
+        lidos = [_bound(limites["upper"]), _bound({"value": limites["upper"]["value"]})]
+        lidos.append(_bound({"value": limites["lower"]["value"]}))
+
+    assert lidos == [date(2026, 11, 24), date(2026, 11, 24), date(2019, 4, 12)]
 
 
 @responses.activate
@@ -121,15 +143,21 @@ def test_coleta_partida_interrompida_retoma_e_depois_reabre_sem_pedido(stf, monk
     source = Source(linhas).install()
 
     def cair_no_residual(corpo: dict) -> None:
-        if corpo["size"] and corpo["query"]["function_score"]["query"]["bool"].get("must_not"):
+        if corpo["size"] and _e_residual(corpo):
             raise ConnectionError("queda simulada no residual sem data")
 
     source.before = cair_no_residual
-    with pytest.raises(Exception, match="queda simulada"):
+    with pytest.raises(ColetaParcialError) as erro:
         stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=1)
+    assert isinstance(erro.value.__cause__, ConnectionError)
     source.before = None
+    antes = len(source.payloads)
     retomada = stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=1)
     pedidos = len(source.payloads)
+
+    # A janela datada, já concluída, não é pedida de novo: a retomada só pede o residual sem data.
+    assert [_e_residual(corpo) for corpo in source.payloads[antes:] if corpo["size"]] == [True]
+    assert not any(_filtros_de_data(corpo) for corpo in source.payloads[antes:])
 
     reaberta = stf.listar_decisoes(retomada=tmp_path, tamanho_pagina=1)
 

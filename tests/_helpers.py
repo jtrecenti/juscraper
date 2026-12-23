@@ -850,6 +850,21 @@ class ServidorLocal(NamedTuple):
     pedidos: list[bytes]
 
 
+SEM_TZSET = pytest.mark.skipif(not hasattr(time, "tzset"), reason="time.tzset só existe em Unix")
+
+
+@contextlib.contextmanager
+def fuso_local(monkeypatch: pytest.MonkeyPatch, fuso: str) -> Generator[None, None, None]:
+    """A máquina no ``fuso`` (``TZ``) dentro do bloco; ao sair, o fuso de antes. Só em Unix (:data:`SEM_TZSET`)."""
+    try:
+        with monkeypatch.context() as contexto:
+            contexto.setenv("TZ", fuso)
+            time.tzset()
+            yield
+    finally:
+        time.tzset()
+
+
 @contextlib.contextmanager
 def servidor_local(
     *atendimentos: Callable[[ConexaoLocal], None], tls: ssl.SSLContext | None = None

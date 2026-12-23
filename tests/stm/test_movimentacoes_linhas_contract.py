@@ -63,6 +63,10 @@ def test_movimentacoes_saem_com_as_linhas_inteiras_e_os_tipos_das_colunas():
     assert _linha(df, 49) == {
         "id_processo": "bloqueado", "vazio": False, "motivo_falha": MOTIVO_BLOQUEIO_ANTI_BOT
     } | vazias
+    # ``_linha`` lê o NaN como ``None``; nas colunas de texto, as linhas sem movimentação guardam o próprio ``None``.
+    assert [df[coluna].iloc[48:].tolist() for coluna in ("descricao", "complemento", "url_documento")] == [
+        [None, None]
+    ] * 3
     assert df["motivo_falha"].iloc[0] is None
 
 

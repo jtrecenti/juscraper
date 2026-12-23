@@ -36,7 +36,11 @@ def test_lote_devolve_o_codigo_como_veio_em_coluna_object(tmp_path):
 @responses.activate
 @pytest.mark.usefixtures("pausas")
 def test_lote_com_retomada_completa_volta_da_pasta_sem_pedido(tmp_path):
-    """A pasta completa responde sozinha: sem o PDF no destino, a segunda chamada não pede nada."""
+    """A pasta completa responde sozinha: sem o PDF no destino, a segunda chamada não pede nada.
+
+    Hoje a tabela relida repete o ``caminho_inteiro_teor`` do PDF que não existe mais, sem ``motivo_falha``.
+    O teste confere esse comportamento; se a retomada passar a conferir o arquivo, o esperado muda.
+    """
     responses.add(responses.GET, f"{INTEIRO_TEOR_URL}/2972172", body=PDF_PURO, content_type="application/pdf")
     destino, pasta = tmp_path / "destino", tmp_path / "pasta"
     primeira = jus.scraper("tse").baixar_inteiros_teores([2972172], destino, retomada=pasta)

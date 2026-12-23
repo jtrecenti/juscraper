@@ -6,9 +6,7 @@ mudada.
 """
 from __future__ import annotations
 
-import copy
 import datetime
-import json
 from typing import Any
 
 import pandas as pd
@@ -17,14 +15,9 @@ import pytest
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
-from tests._helpers import load_sample
+from tests.stm._sessoes_contract import SESSAO_GRANDE, _json
 
-_SESSAO = "721758561837668016358601900343"
 _EPROC = "https://eproc2g.stm.jus.br/eproc_2g_prod/externo_controlador.php"
-
-
-def _json(sample: str) -> Any:
-    return json.loads(load_sample("stm", sample))
 
 
 def _sessoes(pagina: dict[str, Any]) -> list[Any]:
@@ -99,7 +92,7 @@ def test_sessao_com_ata_e_sem_quorum():
 
 # O primeiro e o último processo de ``pauta_38_processos.json``.
 _PRIMEIRO_DA_PAUTA = {
-    "id_sessao": _SESSAO,
+    "id_sessao": SESSAO_GRANDE,
     "ordem": 1,
     "processo": "7000521-56.2025.7.00.0000",
     "assunto": "Art. 302, CPM - Ingresso clandestino",
@@ -117,7 +110,7 @@ _PRIMEIRO_DA_PAUTA = {
 
 
 def test_pauta_sai_com_as_linhas_inteiras_e_os_inteiros_como_int64():
-    df = _pautas(ConsultaDePauta(_SESSAO, [_json("pautas/pauta_38_processos.json")], None))
+    df = _pautas(ConsultaDePauta(SESSAO_GRANDE, [_json("pautas/pauta_38_processos.json")], None))
 
     assert len(df) == 38
     assert [str(df["ordem"].dtype), str(df["sigilo"].dtype)] == ["Int64", "Int64"]
@@ -139,14 +132,14 @@ def test_pauta_sai_com_as_linhas_inteiras_e_os_inteiros_como_int64():
     ("ler", "etapa"),
     [
         (lambda pagina: jus.scraper("stm").listar_sessoes_parse([pagina]), "sessões"),
-        (lambda pagina: _pautas(ConsultaDePauta(_SESSAO, [pagina], None)), "pauta"),
+        (lambda pagina: _pautas(ConsultaDePauta(SESSAO_GRANDE, [pagina], None)), "pauta"),
     ],
     ids=["sessoes", "pauta"],
 )
 @pytest.mark.parametrize("total", ["38 registros", None], ids=["total-em-texto", "sem-total"])
 def test_pagina_fora_do_datatables_levanta_com_a_etapa(ler, etapa, total):
     """``recordsTotal`` que não é número não vira página lida: o erro diz o tribunal e a etapa."""
-    pagina = copy.deepcopy(_json("pautas/pauta_38_processos.json"))
+    pagina = _json("pautas/pauta_38_processos.json")
     pagina["recordsTotal"] = total
 
     with pytest.raises(PaginaInesperadaError, match=f"STM {etapa}: a resposta do eproc") as erro:
