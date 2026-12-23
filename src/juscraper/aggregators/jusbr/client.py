@@ -22,7 +22,7 @@ from ...core.failures import (
     motivo_de_varios_pedidos,
     rotulo_do_documento,
 )
-from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
+from ...core.http import STATUS_PASSAGEIROS, HTTPScraper, RequestPolicy
 from ...utils.consulta_em_lote import LoteDeItens
 from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...utils.pagination import Chamada
@@ -43,10 +43,6 @@ from .parse import parse_process_details_response, parse_process_list_response, 
 from .schemas import InputAuthGovbrJusBR, InputAuthJusBR, InputCPOPGJusBR, InputDownloadDocumentsJusBR
 
 logger = logging.getLogger(__name__)
-
-# O JusBR bate nos serviços da PDPJ, onde o 403 nega um recurso (uma peça
-# sigilosa, por exemplo) com token válido: retentar só repete a negativa.
-_STATUS_RETENTAVEIS = RETRYABLE_STATUSES - {403}
 
 # Descrição das falhas no aviso agregado e na nota do 401 de cada método.
 _DESCRICAO_FALHAS_CPOPG = "consulta(s) de processo"
@@ -95,9 +91,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
     credencial_de_quem_usa: ClassVar[bool] = True
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "listagem": RequestPolicy(
-            timeout=15, retryable_statuses=_STATUS_RETENTAVEIS, retry_on_timeout=True, expect_json=True,
+            timeout=15, retryable_statuses=STATUS_PASSAGEIROS, retry_on_timeout=True, expect_json=True,
         ),
-        "documento": RequestPolicy(timeout=30, retryable_statuses=_STATUS_RETENTAVEIS, retry_on_timeout=True),
+        "documento": RequestPolicy(timeout=30, retryable_statuses=STATUS_PASSAGEIROS, retry_on_timeout=True),
     }
 
     def __init__(
