@@ -37,7 +37,7 @@ else:
     import fcntl
 
 from ...common.avisos import avisar, listar_com_resto
-from ...common.identidade import diferencas_da_busca, sem_campos_retirados
+from ...common.identidade import com_campos_acrescentados, diferencas_da_busca, sem_campos_retirados
 from ...core.exceptions import PastaRecusadaError
 from ...core.failures import descrever_erro
 from . import _tabelas
@@ -300,7 +300,8 @@ def _conferir_banco_existente(estado: PastaAberta, fins_abertos: dict[str, str])
     unidade_gravada = meta.get("unidade")
     if not isinstance(anterior, dict) or unidade_gravada not in UNIDADES:
         raise _corrompido(estado.caminho / BANCO, "metadados inválidos.")
-    diferencas = diferencas_da_busca(sem_campos_retirados(anterior), estado.identidade)
+    gravada = com_campos_acrescentados(sem_campos_retirados(anterior))
+    diferencas = diferencas_da_busca(gravada, estado.identidade)
     if diferencas is not None:
         tem_progresso = estado.n_unidades() > 0 or bool(
             conn.execute("SELECT 1 FROM partes WHERE n_resultados IS NOT NULL OR n_pags IS NOT NULL LIMIT 1").fetchone()

@@ -105,7 +105,7 @@ def _avisar_do_eproc(inp: InputCJSGTJRS) -> None:
     avisar(
         "TJRS: a busca no inteiro teor não acha as decisões do eproc, que começam em 2019 e são quase todas as de "
         "2024 em diante: nelas, o portal só procura na ementa. Para somar as que trazem o termo na ementa, busque "
-        'também com buscar_em="ementa". A medição está em '
+        'também com buscar_em="ementa" e tire as repetidas (coluna cod_ementa). A medição está em '
         "https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.",
         SemInteiroTeorDoEprocWarning,
     )

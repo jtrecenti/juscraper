@@ -86,6 +86,24 @@ def sem_campos_retirados(gravada: dict[str, Any]) -> dict[str, Any]:
     return {**gravada, "busca": busca}
 
 
+#: ``(tribunal, método)`` -> parâmetros que entraram na API, com o valor que repete a busca de antes. A pasta
+#: gravada antes da entrada não os traz: :func:`com_campos_acrescentados` os completa antes da comparação.
+#: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
+CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
+    # O TJRS só procurava na ementa até a 0.7.0.
+    ("TJRS", "cjsg"): {"buscar_em": "ementa"},
+}
+
+
+def com_campos_acrescentados(gravada: dict[str, Any]) -> dict[str, Any]:
+    """A identidade ``gravada`` na pasta com os :data:`CAMPOS_ACRESCENTADOS` que ela não traz."""
+    acrescentados = CAMPOS_ACRESCENTADOS.get((gravada.get("tribunal", ""), gravada.get("metodo", "")))
+    busca = gravada.get("busca")
+    if not acrescentados or not isinstance(busca, dict):
+        return gravada
+    return {**gravada, "busca": {**acrescentados, **busca}}
+
+
 def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str | None:
     """``None`` se ``gravada == atual``; senão, os parâmetros que diferem para a mensagem."""
     if gravada == atual:

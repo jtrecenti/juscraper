@@ -101,11 +101,12 @@ tjrn.cjsg("dano moral", buscar_em="inteiro_teor", decisoes="Sentença")
 ```
 
 Todo raspador que deixa escolher o campo usa `buscar_em`: o `cjsg` do STM,
-do TJSC, do TJRN, do TJRS e do TJDFT, e o `listar_decisoes`/`contar_decisoes` do STF.
+do TJSC, do TJRN, do TJRS, do TJDFT e do TSE, e o
+`listar_decisoes`/`contar_decisoes` do STF.
 
 - O STM aceita também `"numero"` (o número do processo), que só o portal
   dele oferece.
-- No STF e no TJDFT, `"inteiro_teor"` acrescenta o texto completo aos campos
+- No STF, no TJDFT e no TSE, `"inteiro_teor"` acrescenta o texto completo aos campos
   da busca padrão, como faz a opção do portal. Essa busca padrão já vai além
   da ementa: no STF, ela inclui o texto da decisão, a indexação e as partes;
   no TJDFT, o *espelho* do acórdão.
