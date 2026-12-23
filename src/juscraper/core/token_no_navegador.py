@@ -48,8 +48,8 @@ class CaptchaNaPagina:
             milissegundos e devolve o token, ou falha quando o prazo passa.
         preparar: Função JavaScript sem argumento, rodada uma vez depois de
             ``pronto``; ``None`` não roda nada.
-        titulo_do_bloqueio: Título da página com que o bot manager do portal
-            bloqueia o IP (``"Access Denied"`` no Akamai); ``None`` não confere.
+        bloqueio: O bot manager do portal e o título da página com que ele
+            bloqueia o IP (``("Akamai", "Access Denied")``); ``None`` não confere.
         espera_pela_pagina: Segundos para a página abrir e ficar pronta.
         espera_pelo_token: Segundos para o CAPTCHA entregar um token. Sem
             desafio, leva poucos segundos; com desafio, a promessa só se
@@ -64,7 +64,7 @@ class CaptchaNaPagina:
     pronto: str
     executar: str
     preparar: str | None = None
-    titulo_do_bloqueio: str | None = None
+    bloqueio: tuple[str, str] | None = None
     espera_pela_pagina: float = 60.0
     espera_pelo_token: float = 60.0
 
@@ -130,8 +130,10 @@ class _Chrome:
         page = primeira_pagina(contexto)
         prazo = captcha.espera_pela_pagina * 1000
         page.goto(captcha.url, wait_until="domcontentloaded", timeout=prazo)
-        if captcha.titulo_do_bloqueio is not None and page.title() == captcha.titulo_do_bloqueio:
-            raise BotChallengeBlockedError(captcha.fonte, captcha.url)
+        if captcha.bloqueio is not None:
+            bot_manager, titulo = captcha.bloqueio
+            if page.title() == titulo:
+                raise BotChallengeBlockedError(captcha.fonte, captcha.url, bot_manager=bot_manager)
         page.wait_for_function(captcha.pronto, timeout=prazo)
         if captcha.preparar is not None:
             page.evaluate(captcha.preparar)

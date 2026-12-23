@@ -24,7 +24,7 @@ import requests
 from pydantic import BaseModel
 
 from ...common.avisos import avisar
-from ...common.datas import ler_data_br, to_br_date
+from ...common.datas import ler_data_usuario, to_br_date
 from ...core.base import PastaDeDownloadMixin
 from ...core.http import HTTPScraper, RequestPolicy
 from ...utils.pagination.retomada import Retomada
@@ -71,7 +71,8 @@ def _avisar_datas_fora_do_intervalo(
     """
     if (inicio is None and fim is None) or coluna not in df.columns:
         return
-    datas = [data for data in map(ler_data_br, df[coluna]) if data is not None]
+    # ``date``, ``NaT`` e o texto ``DD/MM/AAAA`` das páginas gravadas com ``retomada`` antes da 0.8 (#1272)
+    datas = [data for data in map(ler_data_usuario, df[coluna]) if data is not None]
     antes = sum(data < inicio for data in datas) if inicio else 0
     depois = sum(data > fim for data in datas) if fim else 0
     if not antes + depois:
@@ -355,9 +356,10 @@ class EsajSearchScraper(ListasDosPopupsMixin, PastaDeDownloadMixin, HTTPScraper)
         Returns:
             Uma linha por acórdão, com as colunas de :class:`OutputCJSGEsaj`;
                 ``int`` com o total de resultados quando ``count_only=True``.
-                ``data_julgamento`` e ``data_publicacao`` vêm em texto, como o
-                portal as mostra (``DD/MM/AAAA``), e saem vazias quando o eSAJ
-                grava 30/12/1899, a data que ele põe no lugar da que falta.
+                ``data_julgamento`` e ``data_publicacao`` vêm em ``date``, como
+                nos demais tribunais, e saem vazias (``NaT``) quando falta a
+                data ou o eSAJ grava 30/12/1899, a data que ele põe no lugar
+                da que falta.
 
         Examples: Exemplo
             >>> import juscraper as jus

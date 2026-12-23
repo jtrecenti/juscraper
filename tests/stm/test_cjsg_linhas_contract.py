@@ -89,6 +89,7 @@ def test_bloqueio_do_waf_lido_da_pagina_salva_nao_tem_endereco():
 
     assert (erro.value.tribunal, erro.value.url, erro.value.bot_manager) == ("STM", "", "WAF")
     assert str(erro.value).startswith("O WAF do STM recusou a requisição (página 'Request Rejected'")
+    assert str(erro.value).endswith("tente de outra conexão, como uma residencial no Brasil.")
 
 
 def test_bloqueio_do_waf_sem_o_support_id_sai_sem_referencia():

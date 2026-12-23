@@ -156,7 +156,8 @@ examinam o pedido. O juscraper passa por eles assim:
   desafio em JavaScript sem a ação de uma pessoa. No TJTO, o bloqueio some
   sozinho depois de uns 10 minutos.
 - **Akamai (TRF3) e Cloudflare (`cposg` do TRF1):** o extra `tls` faz a conexão
-  se apresentar como a de um navegador.
+  se apresentar como a de um navegador. Ele não passa pelo sensor de bot da
+  Akamai do 1º grau do TRF3: veja [TRF3](#trf3), abaixo.
 - **F5 (TJRO e TRF6):** passam com os cabeçalhos que um navegador manda.
 
 ### CAPTCHA num Chrome comum
@@ -331,8 +332,10 @@ tre_sp = tse.cjsg("abuso de poder", paginas=1, tribunal="tre-sp")
 
 O `cjsg` não roda no Google Colab nem em CI. Se o hCaptcha mostrar um desafio
 na janela, a coleta para com `TokenDoCaptchaError`; se a API recusar o token
-duas vezes na mesma página, com `VerificacaoAntirroboError`. Nos dois casos,
-espere alguns minutos e tente de novo. A API só entrega os primeiros 10.000
+duas vezes na mesma página, com `VerificacaoAntirroboError`. O erro do servidor
+(HTTP 429 ou 5xx) é repetido com um token novo a cada tentativa, como manda o
+perfil `cjsg` de `politica=` (três tentativas por padrão); se persiste, a coleta
+para com `ServidorDaBuscaError`. Nos três casos, espere alguns minutos e tente de novo. A API só entrega os primeiros 10.000
 resultados de uma busca; para ir além, divida a busca por data.
 
 O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA:
@@ -421,3 +424,15 @@ quebra-cabeça também aparece, e o arrasto de uma pessoa vale para uma busca
 só (22 de dezembro de 2026). O `cpopg` do TJBA levanta
 `NotImplementedError` com esta explicação; o `cjsg` não é afetado. Veja a
 [issue #370](https://github.com/jtrecenti/juscraper/issues/370).
+
+### TRF3
+
+A consulta pública do 1º grau do TRF3 (`pje1g-consultapublica.trf3.jus.br`)
+responde HTTP 403 com a página do sensor de bot da Akamai, um desafio em
+JavaScript, a qualquer cliente: em 15 de novembro de 2026, ao Chrome e ao Safari
+de IP residencial; em 23 de dezembro de 2026, ao extra `tls` e a um Chrome
+comum que executou o sensor, de IP residencial. No mesmo dia, a consulta do
+2º grau respondeu normalmente ao mesmo IP e ao mesmo navegador. O bloqueio não
+vem do IP, e aguardar ou trocar de IP não resolve. O `cpopg` do TRF3 sai com
+`motivo_falha="bloqueio_anti_bot"`, e o `cposg` funciona. Se o endereço abrir
+no seu navegador, o bloqueio acabou, e o `cpopg` volta a funcionar.

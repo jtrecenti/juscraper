@@ -3,7 +3,9 @@
 O ``_source`` do Elasticsearch do TJRN nao tem ``relator`` nem
 ``tipo_decisao``: o parser le ``magistrado`` e ``tipo_teor``. Os samples
 ``decisoes_*`` trazem um tipo de decisao cada (acordao, monocratica e
-sentenca); na sentenca, ``magistrado`` e o juiz de 1o grau.
+sentenca); na sentenca, ``magistrado`` e o juiz de 1o grau. No 2o grau do SAJ,
+o ``relator`` sai do texto (#1275), e os ``relator_saj_*`` trazem uma decisao
+por lugar em que o texto o diz.
 
 Os ``inteiro_teor_completo_*`` trazem uma decisao cada, com o texto sem cortes;
 nos demais, a captura corta ``inteiro_teor`` em 500 caracteres.
@@ -142,7 +144,7 @@ def test_cjsg_parse_linha_inteira_do_saj():
         "classe": "Embargos de Declaração em Apelação Cível",
         "orgao_julgador": "1ª Câmara Cível",
         "colegiado": None,
-        "relator": "Parte Ficticia 1",
+        "relator": "Des. Claudio Santos",
         "tipo_decisao": "Acórdão",
         "data_julgamento": date(2020, 7, 7),
         "data_publicacao": date(2020, 7, 7),
@@ -179,3 +181,43 @@ def test_cjsg_parse_sem_assinatura_do_teor_usa_a_da_ementa(teor):
     linha = _linha("sistema_saj", 0, dt_assinatura_teor=teor)
 
     assert linha["data_julgamento"] == date(2020, 7, 7)
+
+
+@pytest.mark.parametrize(("sample", "relator"), [
+    ("inteiro_teor_completo_acordao_saj", "Des. Joao Reboucas"),  # a marcação <nmRelator>
+    # a linha "Relator:" do cabeçalho, e não a assinatura, abreviada ("Sulamita B. Pacheco")
+    ("relator_saj_cabecalho", "Desembargadora Sulamita Bezerra Pacheco (convocada)"),
+    ("relator_saj_cabecalho_com_hifen", "Juiz Virgílio Fernandes (Convocado)"),  # "Relator - ", das decisões antigas
+    ("relator_saj_assinatura", "Desembargador Aderson Silvino"),  # o nome antes de "Relator", no fim
+    ("relator_saj_sem_relator", None),  # ato da Presidência, sem relator
+])
+def test_relator_do_saj_sai_do_texto_e_nao_do_magistrado(sample, relator):
+    """No 2º grau do SAJ, o ``magistrado`` do índice é outra pessoa: o relator vem do texto (#1275)."""
+    bruto = json.loads(load_sample("tjrn", f"cjsg/{sample}.json"))
+
+    linha = cjsg_parse_manager([bruto]).iloc[0]
+
+    assert linha["relator"] == relator
+    assert bruto["hits"]["hits"][0]["_source"]["magistrado"] not in {relator, None}
+
+
+def test_relator_do_saj_no_cabecalho_com_hifen():
+    """Nas decisões antigas do SAJ (2006), o rótulo leva travessão ("Relator - Juiz FULANO"), e o relator sai dele.
+
+    Sem o corpo, a assinatura, que traz o mesmo nome, não conta.
+    """
+    bruto = json.loads(load_sample("tjrn", "cjsg/relator_saj_cabecalho_com_hifen.json"))
+    fonte = bruto["hits"]["hits"][0]["_source"]
+    fonte["inteiro_teor"] = fonte["inteiro_teor"].split("DECISÃO")[0]
+
+    assert cjsg_parse_manager([bruto]).iloc[0]["relator"] == "Juiz Virgílio Fernandes (Convocado)"
+
+
+def test_relator_do_saj_em_toda_linha_da_busca():
+    """Os acórdãos do SAJ da busca trazem o relator na marcação, e nenhum é o ``magistrado``."""
+    bruto = json.loads(load_sample("tjrn", "cjsg/sistema_saj.json"))
+
+    df = cjsg_parse_manager([bruto])
+
+    assert df["relator"].notna().all()
+    assert not (df["relator"] == [hit["_source"]["magistrado"] for hit in bruto["hits"]["hits"]]).any()

@@ -12,6 +12,7 @@ from itertools import count
 
 import pandas as pd
 import pytest
+import requests
 import responses
 
 import juscraper as jus
@@ -21,6 +22,7 @@ from juscraper.courts.tse.download import (
     CAMPO_INTEIRO_TEOR,
     CAMPOS_DA_BUSCA,
     PORTAL,
+    ServidorDaBuscaError,
     VerificacaoAntirroboError,
 )
 from juscraper.courts.tse.parse import cjsg_parse
@@ -84,6 +86,10 @@ def _registros(sample: str) -> list[dict]:
 
 def _add(sample: str, url: str = URL_TSE) -> None:
     responses.add(responses.POST, url, body=load_sample("tse", f"cjsg/{sample}"), content_type="application/json")
+
+
+def _tokens_enviados() -> list[str]:
+    return [corpo_json_enviado(c.request)["captchaToken"] for c in responses.calls]
 
 
 def _consulta(chamada) -> dict:
@@ -185,7 +191,7 @@ def test_cjsg_baixa_as_paginas_com_um_token_novo_em_cada(tokens):
 
     corpos = [corpo_json_enviado(chamada.request) for chamada in responses.calls]
     assert [corpo["pagina"] for corpo in corpos] == [0, 1]
-    assert [corpo["captchaToken"] for corpo in corpos] == ["token-1", "token-2"]
+    assert _tokens_enviados() == ["token-1", "token-2"]
     assert {corpo["tamanho"] for corpo in corpos} == {3}
     assert tokens == [None]
     assert len(df) == 6
@@ -330,7 +336,7 @@ def test_token_recusado_tenta_outro_token_na_mesma_pagina():
 
     df = jus.scraper("tse").cjsg("outdoor", paginas=1)
 
-    assert [corpo_json_enviado(c.request)["captchaToken"] for c in responses.calls] == ["token-1", "token-2"]
+    assert _tokens_enviados() == ["token-1", "token-2"]
     assert len(df) == len(_registros("single_page.json"))
 
 
@@ -342,6 +348,68 @@ def test_token_recusado_duas_vezes_levanta():
 
     with pytest.raises(VerificacaoAntirroboError, match="antirrobô"):
         jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+@pytest.mark.parametrize(
+    ("falha", "espera"),
+    [
+        ({"status": 503}, 2.0),
+        ({"status": 429, "headers": {"Retry-After": "7"}}, 7.0),
+        ({"body": "<html>erro</html>", "content_type": "text/html"}, 2.0),
+    ],
+    ids=["5xx", "429 com Retry-After", "corpo sem JSON"],
+)
+def test_falha_do_servidor_repete_a_pagina_com_um_token_novo(pausas, falha, espera):
+    """O servidor pode gastar o token e falhar: a nova tentativa leva outro, depois da espera do perfil."""
+    responses.add(responses.POST, URL_TSE, **falha)
+    _add("single_page.json")
+
+    df = jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+    assert _tokens_enviados() == ["token-1", "token-2"]
+    assert pausas == [espera]
+    assert len(df) == len(_registros("single_page.json"))
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_erro_do_servidor_persistente_diz_que_foi_o_servidor():
+    """Três 5xx, cada um com token novo, terminam em erro do servidor, não em recusa do antirrobô."""
+    for _ in range(3):
+        responses.add(responses.POST, URL_TSE, status=502)
+
+    with pytest.raises(ServidorDaBuscaError, match=r"HTTP 502 nas 3 tentativas da página 1.*servidor, não do token"):
+        jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+    assert _tokens_enviados() == ["token-1", "token-2", "token-3"]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_403_nao_se_repete():
+    """O 403 da busca não é passageiro: sai na primeira resposta, sem gastar outro token."""
+    responses.add(responses.POST, URL_TSE, status=403)
+
+    with pytest.raises(requests.HTTPError, match="403"):
+        jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+    assert _tokens_enviados() == ["token-1"]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_erro_do_servidor_nao_gasta_as_tentativas_do_antirrobo():
+    """O 5xx conta nas tentativas do servidor; a recusa do token, nas do antirrobô."""
+    responses.add(responses.POST, URL_TSE, status=503)
+    _add("falha_antirrobo.json")
+    _add("single_page.json")
+
+    df = jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+    assert _tokens_enviados() == ["token-1", "token-2", "token-3"]
+    assert len(df) == len(_registros("single_page.json"))
 
 
 @responses.activate

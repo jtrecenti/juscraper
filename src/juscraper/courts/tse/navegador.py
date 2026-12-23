@@ -33,7 +33,7 @@ HCAPTCHA_DO_TSE = CaptchaNaPagina(
         return (await Promise.race([window.hcaptcha.execute({async: true}), prazo])).response;
     }""",
     # O Akamai do portal bloqueia o IP com uma página "Access Denied", sem o widget.
-    titulo_do_bloqueio="Access Denied",
+    bloqueio=("Akamai", "Access Denied"),
     # O portal levou de 2 s a 12 s para montar o widget do hCaptcha em 22/12/2026.
     espera_pela_pagina=60.0,
     # Sem desafio, o token sai em menos de 3 s.

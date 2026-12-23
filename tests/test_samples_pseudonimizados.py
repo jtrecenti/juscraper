@@ -333,6 +333,20 @@ def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
         ("Origem: İzmir\nAPELANTE: JOANA EXEMPLAR TEIXEIRA", ["JOANA EXEMPLAR TEIXEIRA"], []),
         # O "ı" sem ponto, que o re.I casa com "i" e o lower não troca, no rótulo.
         ("Requerıdo: Joana Exemplar Teixeira", ["Joana Exemplar Teixeira"], []),
+        # Travessão no lugar dos dois-pontos, no começo da linha (o SAJ antigo do TJRN); a empresa e "outro" ficam.
+        (
+            (
+                "Agravante - EMPRESA EXEMPLO LTDA.\nAdvogado - Otavio Zanetti Quintela e outro\n"
+                "Agravado - Joana Exemplar Teixeira\n  Apelante – Rui Preto Moreira\nRelator - Juiz Edes Prado"
+            ),
+            ["Joana Exemplar Teixeira", "Rui Preto Moreira"],
+            ["Otavio Zanetti Quintela"],
+        ),
+        # No meio da linha, o travessão separa os tópicos da ementa; sem espaço, é o hífen da palavra.
+        ("APELAÇÃO - RECURSO DO AUTOR - CULPA EXCLUSIVA DO CONSUMIDOR", [], []),
+        ("Autor-Joana Exemplar Teixeira", [], []),
+        # O travessão no fim da linha, com o nome na de baixo (a quebra do ``<br />``).
+        ("Agravado -\nJoana Exemplar Teixeira", ["Joana Exemplar Teixeira"], []),
         # A parte antes do verbo, na prosa.
         (
             "Vistos. JOANA EXEMPLAR TEIXEIRA e Rui Preto Moreira ajuizaram ação. Inconformado, o réu interpôs recurso.",

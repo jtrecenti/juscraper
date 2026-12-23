@@ -28,7 +28,7 @@
         "comarca": "Caraguatatuba",
         "foro": "Foro de Caraguatatuba",
         "vara": "2ª Vara Cível",
-        "data_disponibilizacao": "21/04/2026",
+        "data_disponibilizacao": "2026-04-21",
         "decisao": {
           "sha256": "013ee57a1a8dd9f5ed35c6a9aed672c25514d3fce374528a2816cd67c06ab6ab",
           "tamanho": 10712
@@ -46,7 +46,7 @@
         "comarca": "SÃO PAULO",
         "foro": "Foro Regional I - Santana",
         "vara": "5ª Vara Cível",
-        "data_disponibilizacao": "21/04/2026",
+        "data_disponibilizacao": "2026-04-21",
         "decisao": {
           "sha256": "2063c15b115a5fde611a18d5c7728f247d0933276e171338b89c1f371306197d",
           "tamanho": 5551
@@ -64,7 +64,7 @@
         "comarca": "Francisco Morato",
         "foro": "Foro de Francisco Morato",
         "vara": "2ª Vara",
-        "data_disponibilizacao": "21/04/2026",
+        "data_disponibilizacao": "2026-04-21",
         "decisao": {
           "sha256": "c8b22b187cd2815f12067bde3461da7deb4cc1dba46bbe2f684c74aca9629d42",
           "tamanho": 1355
@@ -82,7 +82,7 @@
         "comarca": "Barueri",
         "foro": "Foro de Barueri",
         "vara": "2ª Vara Cível",
-        "data_disponibilizacao": "21/04/2026",
+        "data_disponibilizacao": "2026-04-21",
         "decisao": {
           "sha256": "efd350cc41750492483bfd48d5b63aa3116f2927abba3ab023fc10a58c0548a1",
           "tamanho": 10898
@@ -100,7 +100,7 @@
         "comarca": "Barueri",
         "foro": "Foro de Barueri",
         "vara": "2ª Vara Cível",
-        "data_disponibilizacao": "21/04/2026",
+        "data_disponibilizacao": "2026-04-21",
         "decisao": {
           "sha256": "aa1e8878635fea53dbfb4da932dd5328d2715595c3a91118b693a521ec2aed69",
           "tamanho": 10525
@@ -118,7 +118,7 @@
         "comarca": "Itupeva",
         "foro": "Foro de Itupeva",
         "vara": "Vara Única",
-        "data_disponibilizacao": "21/04/2026",
+        "data_disponibilizacao": "2026-04-21",
         "decisao": {
           "sha256": "cb235ee151581bfd657233752207798149b737d2794af13f63d9023888b1177e",
           "tamanho": 5141
@@ -136,7 +136,7 @@
         "comarca": "Itupeva",
         "foro": "Foro de Itupeva",
         "vara": "Vara Única",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "c2117d79be583aa47aafbd8b446ce716b88d4a6da467ed1c5db65eb88ca63919",
           "tamanho": 8427
@@ -154,7 +154,7 @@
         "comarca": "SÃO PAULO",
         "foro": "Foro Regional V - São Miguel Paulista",
         "vara": "4ª Vara Cível",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "f18c0d7eb0b71b76dcea685fee8c43494207d653d4f3836813a3b152f8c4a3c7",
           "tamanho": 10585
@@ -172,7 +172,7 @@
         "comarca": "Itupeva",
         "foro": "Foro de Itupeva",
         "vara": "Vara Única",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "f46a6842281719c35fa43bcdc74c34006d8f758fbd0ea2e806da138ea633174d",
           "tamanho": 10849
@@ -190,7 +190,7 @@
         "comarca": "Barra Bonita",
         "foro": "Foro de Barra Bonita",
         "vara": "2ª Vara",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "fb816c2a60c3872446b76c35be2eac61c90ce6d27df2edcbd95770010b0ca60c",
           "tamanho": 11883
@@ -227,7 +227,7 @@
         "comarca": "Sorocaba",
         "foro": "Foro de Sorocaba",
         "vara": "1ª Vara Cível",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "98618d5d526dea7ab779ab81e75b1ebb6eeca721debcf6695a87284a4c204036",
           "tamanho": 11309
@@ -245,7 +245,7 @@
         "comarca": "São Pedro",
         "foro": "Foro de São Pedro",
         "vara": "1ª Vara",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "7c27e85384099555ccf6378e307cfeb506208c36fe0bd50e8af2f89fa096907f",
           "tamanho": 12426
@@ -263,7 +263,7 @@
         "comarca": "Marília",
         "foro": "Foro de Marília",
         "vara": "1ª Vara Cível",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "990ca842c91b8c52a416ac695428b43a46516b49f78831f5a6ab2a664fcd691e",
           "tamanho": 5347
@@ -281,7 +281,7 @@
         "comarca": "São Pedro",
         "foro": "Foro de São Pedro",
         "vara": "1ª Vara",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "f3d873372ec217088ebf9c6e1a5445ba159d8bccebda50d6f1968d6e7657eaa5",
           "tamanho": 26288
@@ -299,7 +299,7 @@
         "comarca": "Campinas",
         "foro": "Foro Regional de Vila Mimosa",
         "vara": "2ª Vara Cível",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "c3e9e9543b7fb5bdb733dc0f3d8c345a6b80f989409e81852b4b0d67bdb312cd",
           "tamanho": 5942
@@ -317,7 +317,7 @@
         "comarca": "Campinas",
         "foro": "Foro Regional de Vila Mimosa",
         "vara": "2ª Vara Cível",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "20b4029ef8e1b11aaf62a5ca53d239d1bd9816315ddfe2838cf2f0ac81b6f4d4",
           "tamanho": 9406
@@ -335,7 +335,7 @@
         "comarca": "Campinas",
         "foro": "Foro de Campinas",
         "vara": "1ª Vara da Fazenda Pública",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "a1e79f8de59ad9fa8be4384a1c47f54d65191797b25092fdc23515e700334a04",
           "tamanho": 4448
@@ -353,7 +353,7 @@
         "comarca": "Osasco",
         "foro": "Foro de Osasco",
         "vara": "2ª Vara da Fazenda Pública",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "588d953de224d3c79db192521d1cba1ad256924b450cfc4eae1cd92114635681",
           "tamanho": 16754
@@ -371,7 +371,7 @@
         "comarca": "Itaquaquecetuba",
         "foro": "Foro de Itaquaquecetuba",
         "vara": "1ª Vara Cível",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "4bb89b8e5c3ba945f08efefbbdc47c15b8568bb4de8596aae4379e8e564e1e8a",
           "tamanho": 14178
@@ -389,7 +389,7 @@
         "comarca": "Osasco",
         "foro": "Foro de Osasco",
         "vara": "2ª Vara da Fazenda Pública",
-        "data_disponibilizacao": "20/04/2026",
+        "data_disponibilizacao": "2026-04-20",
         "decisao": {
           "sha256": "06001ebe7454c55f2e334ab5dac76234efc16a458898f55fb91a9f135da5d148",
           "tamanho": 16311

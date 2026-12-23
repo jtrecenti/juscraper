@@ -6,8 +6,8 @@ Run from repo root::
 
 Saves raw JSON responses (Elasticsearch) under
 ``tests/tjrn/samples/cjsg/``. Truncates long ``inteiro_teor`` blobs
-on each hit, except in the ``inteiro_teor_completo_*`` samples, which
-:func:`capturar_textos_inteiros` records with one decision each.
+on each hit, except in the ``inteiro_teor_completo_*`` and ``relator_saj_*``
+samples, which :func:`capturar_textos_inteiros` records with one decision each.
 """
 import json
 import logging
@@ -90,13 +90,26 @@ _TEXTOS_INTEIROS: dict[str, tuple[str, Decisoes, str]] = {
     "sentenca": ("08665350920228205001", "Sentença", "208249803"),
 }
 
+# Uma decisão de 2º grau do SAJ por lugar em que o texto diz o relator (#1275), além da marcação
+# ``<nmRelator>`` do ``inteiro_teor_completo_acordao_saj``. Escolhidas à mão em 23/12/2026, entre as mais curtas.
+_RELATOR_SAJ: dict[str, tuple[str, Decisoes, str]] = {
+    "cabecalho": ("20120045991", "Decisão", "808016"),
+    "cabecalho_com_hifen": ("20060073623", "Decisão", "83878"),  # "Relator - Juiz FULANO", das decisões antigas
+    "assinatura": ("20110125193", "Acórdão", "629539"),
+    "sem_relator": ("20040030037", "Decisão", "1588452"),  # ato ordinatório da Presidência
+}
+
 
 def capturar_textos_inteiros(session: requests.Session, dest) -> None:
-    """Grava ``inteiro_teor_completo_<tipo>.json``: uma decisão por arquivo, com o ``inteiro_teor`` sem cortes.
+    """Grava ``inteiro_teor_completo_<tipo>.json`` e ``relator_saj_<caso>.json``: uma decisão por arquivo, sem cortes.
 
     ``hits.total`` fica como veio, com todas as decisões do processo: pode ser maior que 1.
     """
-    for nome, (numero, decisoes, id_teor) in _TEXTOS_INTEIROS.items():
+    escolhidas = {
+        **{f"inteiro_teor_completo_{nome}": decisao for nome, decisao in _TEXTOS_INTEIROS.items()},
+        **{f"relator_saj_{nome}": decisao for nome, decisao in _RELATOR_SAJ.items()},
+    }
+    for nome, (numero, decisoes, id_teor) in escolhidas.items():
         payload = build_cjsg_payload(InputCJSGTJRN(pesquisa="", numero_processo=numero, decisoes=decisoes), page=1)
         response = session.post(BASE_URL, json=payload, timeout=30)
         response.raise_for_status()
@@ -105,7 +118,7 @@ def capturar_textos_inteiros(session: requests.Session, dest) -> None:
         if len(hits) != 1:
             raise RuntimeError(f"[tjrn] {nome}: {len(hits)} decisões com id_documento_teor={id_teor}; esperava 1")
         dados["hits"]["hits"] = hits
-        filename = f"inteiro_teor_completo_{nome}.json"
+        filename = f"{nome}.json"
         dump(dest / filename, json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
         logger.info("[tjrn] wrote %s", filename)
 

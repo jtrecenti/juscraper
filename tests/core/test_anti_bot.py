@@ -6,25 +6,18 @@ Os desafios do F5 (TSPD), do TRF6 e do TJRO.
 """
 from __future__ import annotations
 
-import io
-
 import pytest
 import requests
 
 from juscraper.core.anti_bot import check_bot_challenge, conferir_desafio_f5, guarda_akamai
 from juscraper.core.exceptions import BotChallengeBlockedError, DesafioF5Error
-from tests._helpers import AKAMAI_ACCESS_DENIED, AKAMAI_SENSOR_403, load_sample_bytes
+from tests._helpers import AKAMAI_ACCESS_DENIED, AKAMAI_SENSOR_403, load_sample_bytes, resposta_falsa
 
 _NGINX_403 = b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>"
 
 
 def _resposta(status_code: int, content: bytes, url: str = "https://example.com/x") -> requests.Response:
-    """Resposta de verdade, com o corpo lido de ``raw`` como o ``requests`` faz."""
-    resposta = requests.Response()
-    resposta.status_code = status_code
-    resposta.raw = io.BytesIO(content)
-    resposta.url = url
-    return resposta
+    return resposta_falsa(content, status_code, url=url)
 
 
 def test_akamai_block_raises_dedicated_exception() -> None:
@@ -55,11 +48,23 @@ def test_check_bot_challenge_nao_reconhece_o_sensor() -> None:
     check_bot_challenge(_resposta(403, AKAMAI_SENSOR_403), "TRF3")
 
 
-@pytest.mark.parametrize("corpo", [AKAMAI_ACCESS_DENIED, AKAMAI_SENSOR_403], ids=["access_denied", "sensor"])
-def test_guarda_akamai_reconhece_os_dois_403(corpo: bytes) -> None:
+def test_guarda_akamai_reconhece_o_access_denied() -> None:
     with pytest.raises(BotChallengeBlockedError) as exc_info:
-        guarda_akamai(_resposta(403, corpo), "TRF3")
+        guarda_akamai(_resposta(403, AKAMAI_ACCESS_DENIED), "TRF3")
     assert exc_info.value.tribunal == "TRF3"
+
+
+def test_sensor_da_akamai_manda_abrir_o_portal_e_nao_aguardar() -> None:
+    """O sensor recusou o Chrome comum de IP residencial: a mensagem não é a do bloqueio do IP."""
+    url = "https://pje1g-consultapublica.trf3.jus.br/v1/processos"
+    with pytest.raises(BotChallengeBlockedError) as exc_info:
+        guarda_akamai(_resposta(403, AKAMAI_SENSOR_403, url), "TRF3")
+    erro = exc_info.value
+    assert (erro.tribunal, erro.url, erro.bot_manager, erro.reference) == ("TRF3", url, "Akamai", None)
+    mensagem = str(erro)
+    assert mensagem.startswith(f"O bot manager (Akamai) do TRF3 respondeu em {url} com a página do sensor de bot")
+    assert "Abra o portal do TRF3 num navegador" in mensagem
+    assert "aguardar alguns minutos ou trocar de IP não resolve" in mensagem
 
 
 @pytest.mark.parametrize(
