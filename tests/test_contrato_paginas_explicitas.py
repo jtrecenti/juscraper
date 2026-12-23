@@ -26,14 +26,14 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.courts.tjpe.download import SEARCH_URL as TJPE_SEARCH_URL
 from tests._contrato_paginas_explicitas import (
     BUSCAS,
     MODULOS_COM_TETO,
     PORTAIS,
     _pagina_da_query,
-    _pagina_tjpe,
+    _registrar_alem_do_total,
     _registrar_busca,
+    _registrar_tjpe,
     _sample,
 )
 from tests._helpers import corpo_da_pagina, load_sample, pasta_da_retomada
@@ -162,39 +162,25 @@ def test_busca_abaixo_do_teto_com_auto_chunk_guarda_as_paginas_como_o_laco_comum
     pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1, 2]))
 
 
+# O total de 3 páginas, abaixo do teto, sem baixar as dezenas de páginas do sample.
+_TRES_PAGINAS: dict[str, Callable[[dict, int], object]] = {
+    "tjba": lambda dados, por_pagina: dados["data"]["filter"].update(pageCount=3, itemCount=3 * por_pagina),
+    "tjpb": lambda dados, por_pagina: dados.update(total=3 * por_pagina),
+    "tjro": lambda dados, por_pagina: dados["hits"].update(total={"value": 3 * por_pagina, "relation": "eq"}),
+}
+
+
 def _registrar_tres_paginas(tribunal: str) -> None:
-    """Registra a busca do portal com total de 3 páginas (abaixo do teto, sem precisar baixar dezenas de páginas)."""
+    """Registra a busca do portal com total de 3 páginas."""
     if tribunal == "tjpe":
-        corpo = json.dumps(json.loads(load_sample("tjpe", "cjsg/results_normal_page_01.json"))["corpo"])
-        responses.add_callback(
-            responses.GET,
-            TJPE_SEARCH_URL,
-            callback=lambda request: (
-                200, {"X-Total-Count": "300"}, corpo_da_pagina(corpo, _pagina_tjpe(request)),
-            ),
-            content_type="application/json",
-        )
-        return
-    if tribunal == "tjpa":
+        _registrar_tjpe(total=300)
+    elif tribunal == "tjpa":
         dados = json.loads(_sample("tjpa", "janela_abaixo_do_teto"))
         dados["data"]["totalPages"] = 3
         dados["data"]["totalElements"] = 3 * len(dados["data"]["content"])
         _registrar_busca("tjpa", corpo_de=partial(corpo_da_pagina, json.dumps(dados)))
-        return
-    dados = json.loads(_sample(tribunal, "alem_do_total"))
-    *caminho, campo = MODULOS_COM_TETO[tribunal]._RESPOSTA.itens  # noqa: SLF001 - caminho declarado no download
-    destino, origem = dados, json.loads(_sample(tribunal, "results_normal_page_02"))
-    for chave in caminho:
-        destino, origem = destino[chave], origem[chave]
-    destino[campo] = origem[campo]
-    if tribunal == "tjba":
-        dados["data"]["filter"]["pageCount"] = 3
-        dados["data"]["filter"]["itemCount"] = 3 * len(origem[campo])
-    elif tribunal == "tjpb":
-        dados["total"] = 3 * len(origem[campo])
-    elif tribunal == "tjro":
-        dados["hits"]["total"] = {"value": 3 * len(origem[campo]), "relation": "eq"}
-    _registrar_busca(tribunal, corpo_de=partial(corpo_da_pagina, json.dumps(dados)))
+    else:
+        _registrar_alem_do_total(tribunal, _TRES_PAGINAS[tribunal])
 
 
 @pytest.mark.parametrize("tribunal", ["tjba", "tjpa", "tjpb", "tjpe", "tjro"])

@@ -78,12 +78,15 @@ def _carregados_l0() -> set[str]:
     return _importar(imports)
 
 
-def _conferir_orcamento(modulo: str, esperadas: frozenset[str], carregados: set[str] | None = None) -> None:
-    if carregados is None:
-        carregados = _importar(f"import {modulo}")
+def _clientes_e_pesadas(carregados: set[str]) -> tuple[set[str], set[str]]:
+    """Os raspadores e as dependências pesadas entre os módulos ``carregados``."""
     clientes = {m for m in carregados if m.startswith("juscraper.") and m.endswith(".client")}
+    return clientes, {m.partition(".")[0] for m in carregados} & DEPENDENCIAS_PESADAS
+
+
+def _conferir_orcamento(modulo: str, esperadas: frozenset[str]) -> None:
+    clientes, pesadas = _clientes_e_pesadas(_importar(f"import {modulo}"))
     assert not clientes, f"{modulo} carregou raspadores: {clientes}"
-    pesadas = {m.partition(".")[0] for m in carregados} & DEPENDENCIAS_PESADAS
     assert not pesadas - esperadas, f"{modulo} passou a carregar {pesadas - esperadas}"
     assert not esperadas - pesadas, f"Retire {esperadas - pesadas} do orçamento de {modulo}"
 
@@ -127,9 +130,6 @@ def test_import_schemas() -> None:
 
 @pytest.mark.parametrize("rel", MODULOS_L0)
 def test_import_modulo_l0(rel: str) -> None:
-    uniao = _carregados_l0()
-    clientes = {m for m in uniao if m.startswith("juscraper.") and m.endswith(".client")}
-    pesadas = {m.partition(".")[0] for m in uniao} & DEPENDENCIAS_PESADAS
-    if not clientes and not pesadas:
-        return
-    _conferir_orcamento(_modulo_l0(rel), frozenset())
+    # O orçamento de L0 é vazio: com a união dos imports limpa, cada módulo é limpo.
+    if _clientes_e_pesadas(_carregados_l0()) != (set(), set()):
+        _conferir_orcamento(_modulo_l0(rel), frozenset())

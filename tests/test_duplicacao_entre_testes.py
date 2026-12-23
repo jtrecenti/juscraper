@@ -23,7 +23,7 @@ import pytest
 # O hook do mypy roda sem o pylint instalado; o ambiente do uv, com ele.
 from pylint.checkers.symilar import Symilar  # type: ignore[import-not-found,unused-ignore]
 
-from tests._ast_do_pacote import arvore_do_teste, nos_da_arvore
+from tests._ast_do_pacote import imports_do_teste
 
 # Marcador gate: análise estática, roda no CI só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
 pytestmark = pytest.mark.gate
@@ -35,15 +35,15 @@ LIMITE = 10
 class _ArvoreParaSymilar:
     """Adaptador mínimo de ``ast.Module`` para o ``tree=`` de ``Symilar.append_stream``.
 
-    ``Symilar`` só usa a árvore para achar as linhas de ``import``; passar a AST da biblioteca padrão já
-    guardada em :func:`arvore_do_teste` dispensa o ``astroid.parse`` (com inferência de tipos) por arquivo.
+    ``Symilar`` só usa a árvore para achar as linhas de ``import``: os nós de :func:`imports_do_teste`
+    dispensam o ``astroid.parse`` (com inferência de tipos) por arquivo.
     """
 
-    def __init__(self, arvore: ast.Module) -> None:
-        self._arvore = arvore
+    def __init__(self, imports: tuple[ast.Import | ast.ImportFrom, ...]) -> None:
+        self._imports = imports
 
-    def nodes_of_class(self, _classes: object) -> list[ast.AST]:
-        return [no for no in nos_da_arvore(self._arvore) if isinstance(no, ast.Import | ast.ImportFrom)]
+    def nodes_of_class(self, _classes: object) -> list[ast.Import | ast.ImportFrom]:
+        return list(self._imports)
 
 
 #: ``{"<subdiretório>": {"<arquivo>": "<motivo>"}}``: arquivos que podem dividir bloco com outro do diretório.
@@ -68,7 +68,7 @@ def _blocos(diretorio: Path, *, com_excecoes: bool = True) -> list[str]:
     symilar = Symilar(min_lines=LIMITE, ignore_comments=True, ignore_docstrings=True, ignore_imports=True)
     em_testes = diretorio.is_relative_to(TESTES)
     for arquivo in arquivos:
-        arvore = _ArvoreParaSymilar(arvore_do_teste(arquivo.relative_to(TESTES).as_posix())) if em_testes else None
+        arvore = _ArvoreParaSymilar(imports_do_teste(arquivo.relative_to(TESTES).as_posix())) if em_testes else None
         with arquivo.open(encoding="utf-8") as aberto:
             symilar.append_stream(arquivo.name, aberto, tree=arvore)
     achados = []

@@ -91,12 +91,9 @@ def _limites_template():
     return json.loads(load_sample("stf", "collection/limites.json"))
 
 
-def sample_rows():
-    return json.loads(load_sample("stf", "listar_decisoes/single_page.json"))["result"]["hits"]["hits"]
-
-
-def make_rows(count, start="1988-01-01", days=2):
-    source = _sample_row_compacto() if count > 100 else _sample_row_source()
+def make_rows(count, start="1988-01-01", days=2, *, compacto=False):
+    """``count`` linhas do sample, de ``id`` próprio; ``compacto`` encurta os textos (lotes de 10.000 linhas)."""
+    source = _sample_row_compacto() if compacto else _sample_row_source()
     datas = [(date.fromisoformat(start) + timedelta(days=i)).isoformat() for i in range(days)]
     return [
         dict(

@@ -40,8 +40,8 @@ def _pagina_tjrn(request) -> int:
     return cast("int", json.loads(request.body)["page"])
 
 
-def _registrar_tjpe() -> None:
-    """A página 1 do sample (100 decisões) em toda página, com ``X-Total-Count`` de 10 páginas.
+def _registrar_tjpe(total: int = 1000) -> None:
+    """A página 1 do sample (100 decisões) em toda página, com ``X-Total-Count`` de ``total`` (10 páginas).
 
     A contagem do TJPE vem no cabeçalho; a página 2 do sample, de 30
     decisões, levantaria pela conferência numa página que não é a última.
@@ -50,7 +50,7 @@ def _registrar_tjpe() -> None:
     responses.add_callback(
         responses.GET,
         tjpe_download.SEARCH_URL,
-        callback=lambda request: (200, {"X-Total-Count": "1000"}, corpo_da_pagina(corpo, _pagina_tjpe(request))),
+        callback=lambda request: (200, {"X-Total-Count": str(total)}, corpo_da_pagina(corpo, _pagina_tjpe(request))),
         content_type="application/json",
     )
 
@@ -142,11 +142,12 @@ def _registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corp
     )
 
 
-def _registrar_alem_do_total(tribunal: str) -> None:
+def _registrar_alem_do_total(tribunal: str, ajustar: Callable[[dict, int], object] | None = None) -> None:
     """A busca do ``alem_do_total`` (total dentro do teto) com as decisões da página 2 em toda página pedida.
 
     O sample é a resposta a uma página além do total, sem decisões; a página
-    dentro do total sem decisões levantaria pela conferência.
+    dentro do total sem decisões levantaria pela conferência. ``ajustar`` recebe
+    a resposta e o número de decisões por página, para mudar o total.
     """
     dados = json.loads(_sample(tribunal, "alem_do_total"))
     *caminho, campo = MODULOS_COM_TETO[tribunal]._RESPOSTA.itens  # noqa: SLF001 - caminho declarado no download
@@ -154,6 +155,8 @@ def _registrar_alem_do_total(tribunal: str) -> None:
     for chave in caminho:
         destino, origem = destino[chave], origem[chave]
     destino[campo] = origem[campo]
+    if ajustar is not None:
+        ajustar(dados, len(origem[campo]))
     corpo = json.dumps(dados)
     _registrar_busca(tribunal, corpo_de=partial(corpo_da_pagina, corpo))
 

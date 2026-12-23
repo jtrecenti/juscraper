@@ -233,7 +233,7 @@ def test_paginas_none_busca_as_paginas_seguintes(stf):
 @responses.activate
 def test_paginas_none_acima_do_teto_fatia_sem_truncar(stf):
     """Acima do teto, janelas disjuntas entregam o conjunto inteiro."""
-    source = Source(make_rows(10001)).install()
+    source = Source(make_rows(10001, compacto=True)).install()
     df = stf.listar_decisoes("terceirização", tamanho_pagina=250)
 
     assert len(df) == 10001

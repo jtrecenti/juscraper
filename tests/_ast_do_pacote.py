@@ -58,6 +58,18 @@ def arvore_do_teste(rel: str) -> ast.Module:
     return ast.parse(arquivo.read_text(encoding="utf-8"), filename=str(arquivo))
 
 
+def imports_do_teste(rel: str) -> tuple[ast.Import | ast.ImportFrom, ...]:
+    """Os ``import`` de ``tests/<rel>``, de uma árvore que não fica guardada.
+
+    Para o gate de duplicação, que lê os cerca de 650 arquivos das pastas e só
+    quer as linhas de ``import``: com :func:`arvore_do_teste`, as árvores
+    ocupariam cerca de 140 MB em cada worker até o fim da suíte.
+    """
+    arquivo = RAIZ_TESTES / rel
+    arvore = ast.parse(arquivo.read_text(encoding="utf-8"), filename=str(arquivo))
+    return tuple(no for no in ast.walk(arvore) if isinstance(no, ast.Import | ast.ImportFrom))
+
+
 @functools.cache
 def arvores_do_pacote() -> dict[str, ast.Module]:
     """``{caminho relativo: árvore}`` de cada ``.py`` do pacote, lidas uma vez por processo; só para leitura."""
@@ -133,9 +145,7 @@ def nos_com_escopo(arvore: ast.AST) -> tuple[tuple[str, ast.AST, Funcao | None],
             escopo_filho, funcao_filho = nome_qualificado(escopo, no), funcao
         else:
             escopo_filho, funcao_filho = escopo, funcao
-        filhos = list(ast.iter_child_nodes(no))
-        if filhos:
-            pilha.extend((escopo_filho, filho, funcao_filho) for filho in reversed(filhos))
+        pilha.extend((escopo_filho, filho, funcao_filho) for filho in reversed(list(ast.iter_child_nodes(no))))
     return tuple(resultado)
 
 

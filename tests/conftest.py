@@ -237,37 +237,15 @@ def pytest_unconfigure(config: pytest.Config) -> None:
         tmp.undo()  # a sessão do ``pytester`` roda no processo do teste que a abriu
 
 
-_RAIZ_POR_SESSAO: dict[Path, list[Path]] = {}
+_RAIZ_POR_SESSAO: dict[Path, Path] = {}
 _CONTADOR_XDG = itertools.count(1)
-
-
-def _salvar_env(chaves: tuple[str, ...]) -> tuple[tuple[str, str | None], ...]:
-    return tuple((chave, os.environ.get(chave)) for chave in chaves)
-
-
-def _restaurar_env(anterior: tuple[tuple[str, str | None], ...]) -> None:
-    for chave, valor in anterior:
-        if valor is None:
-            os.environ.pop(chave, None)
-        else:
-            os.environ[chave] = valor
-
-
-def _definir_tmp(pasta: str) -> tuple[tuple[tuple[str, str | None], ...], str | None]:
-    anterior = _salvar_env(("TMPDIR", "TEMP", "TMP"))
-    tempdir_anterior = tempfile.tempdir
-    os.environ["TMPDIR"] = pasta
-    os.environ["TEMP"] = pasta
-    os.environ["TMP"] = pasta
-    tempfile.tempdir = pasta
-    return anterior, tempdir_anterior
 
 
 @pytest.fixture(scope="session", autouse=True)
 def _tmp_da_sessao(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """TMP de quem roda fora de um teste, como os fixtures de classe da integração que baixam as páginas."""
     pasta = tmp_path_factory.mktemp("tmp_da_sessao")
-    _RAIZ_POR_SESSAO[pasta] = [Path(tempfile.mkdtemp(dir=pasta))]
+    _RAIZ_POR_SESSAO[pasta] = Path(tempfile.mkdtemp(dir=pasta))
     with pytest.MonkeyPatch.context() as tmp:
         _apontar_tmp(tmp, pasta)
         try:
@@ -284,18 +262,15 @@ def raiz_temporaria(_tmp_da_sessao: Path) -> Iterator[Path]:
     pasta pelo nome. Reusa a mesma pasta vazia enquanto nenhum teste grava
     nela e só cria outra com ``tempfile.mkdtemp`` quando o teste a suja,
     evitando dezenas de milhares de ``mkdir`` e a limpeza delas no ``basetemp``.
+    O ``MonkeyPatch`` avulso, e não o fixture ``monkeypatch``, pelo mesmo motivo.
     """
-    estado = _RAIZ_POR_SESSAO[_tmp_da_sessao]
-    raiz = estado[0]
-    anterior, tempdir_anterior = _definir_tmp(str(raiz))
-    try:
+    raiz = _RAIZ_POR_SESSAO[_tmp_da_sessao]
+    with pytest.MonkeyPatch.context() as tmp:
+        _apontar_tmp(tmp, raiz)
         yield raiz
-    finally:
-        _restaurar_env(anterior)
-        tempfile.tempdir = tempdir_anterior
-        with os.scandir(raiz) as entradas:
-            if next(entradas, None) is not None:
-                estado[0] = Path(tempfile.mkdtemp(dir=_tmp_da_sessao))
+    with os.scandir(raiz) as entradas:
+        if next(entradas, None) is not None:
+            _RAIZ_POR_SESSAO[_tmp_da_sessao] = Path(tempfile.mkdtemp(dir=_tmp_da_sessao))
 
 
 @pytest.fixture
@@ -383,49 +358,51 @@ ESPERA_MAXIMA_OFFLINE = 0.3
 
 
 class _EstadoEspera:
-    __slots__ = ("ativa", "dormido", "recusada")
+    __slots__ = ("dormido", "recusada")
 
-    def __init__(self, *, ativa: bool) -> None:
-        self.ativa = ativa
+    def __init__(self) -> None:
         self.dormido = 0.0
         self.recusada: str | None = None
 
 
-# Guardas instaladas uma vez por sessão em vez de ``monkeypatch`` por teste (13,5 mil testes).
-# As pilhas mantêm reentrância quando um teste abre uma sessão ``pytester`` dentro do mesmo processo.
-class _GuardasEstado:
-    __slots__ = ("rede_instalada", "tls_permitido")
+class _Guardas:
+    """O que os wrappers instalados uma vez por sessão consultam a cada chamada; ``None`` desliga a guarda.
+
+    Instalar uma vez, e não com ``monkeypatch`` em cada um dos 13,5 mil testes, poupa um
+    ``FixtureDef`` por guarda e teste. Cada fixture devolve na saída o valor que achou: a
+    sessão ``pytester`` aberta dentro de um teste põe o seu por cima.
+    """
+
+    __slots__ = ("espera", "rede", "tls_permitido")
 
     def __init__(self) -> None:
         self.tls_permitido = False
-        self.rede_instalada = False
+        self.espera: _EstadoEspera | None = None
+        self.rede: list[str] | None = None
 
 
-_GUARDAS = _GuardasEstado()
+_GUARDAS = _Guardas()
 _ESPERA_TRAVA = threading.Lock()
-_ESPERA_PILHA: list[_EstadoEspera] = []
-_REDE_PILHA: list[list[str] | None] = []
 
 
 def _instalar_guarda_de_rede(mp: pytest.MonkeyPatch) -> None:
-    """Instala uma vez o bloqueio de socket fora do loopback; consulta o topo de ``_REDE_PILHA``."""
+    """Barra o socket fora do loopback enquanto ``_GUARDAS.rede`` guarda as tentativas do teste."""
     getaddrinfo = socket.getaddrinfo
 
-    def barrar(alvo: object) -> None:
-        if (tentativas := _REDE_PILHA[-1] if _REDE_PILHA else None) is not None:
-            tentativas.append(repr(alvo))
-            raise OSError(f"teste offline tentou acessar a rede: {alvo!r}")
+    def barrar(tentativas: list[str], alvo: object) -> None:
+        tentativas.append(repr(alvo))
+        raise OSError(f"teste offline tentou acessar a rede: {alvo!r}")
 
     def getaddrinfo_local(host, *args, **kwargs):
-        if _REDE_PILHA and _REDE_PILHA[-1] is not None and host is not None and not _loopback(host):
-            barrar(host)
+        if (tentativas := _GUARDAS.rede) is not None and host is not None and not _loopback(host):
+            barrar(tentativas, host)
         return getaddrinfo(host, *args, **kwargs)
 
     def so_loopback(original):
         def conectar(sock, endereco):
-            ativa = _REDE_PILHA and _REDE_PILHA[-1] is not None
-            if ativa and isinstance(endereco, tuple) and not _loopback(endereco[0]):
-                barrar(endereco)
+            tentativas = _GUARDAS.rede
+            if tentativas is not None and isinstance(endereco, tuple) and not _loopback(endereco[0]):
+                barrar(tentativas, endereco)
             return original(sock, endereco)
         return conectar
 
@@ -435,11 +412,10 @@ def _instalar_guarda_de_rede(mp: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def _guardas_da_sessao(_tmp_da_sessao: Path) -> Iterator[Path]:
-    """Instala uma vez por worker os wrappers de TLS, ``time.sleep`` e ``socket``, trocando só estado por teste."""
+def _guardas_da_sessao() -> Iterator[None]:
+    """Instala uma vez por worker os wrappers de TLS, ``time.sleep`` e ``socket`` que leem ``_GUARDAS``."""
     from juscraper.core.tls_navegador import TLSNavegadorAdapter  # noqa: PLC0415 - após o início do pytest-cov
 
-    xdg_base = _tmp_da_sessao / "xdg"
     dormir_real = time.sleep
     montar_real = requests.Session.mount
 
@@ -449,8 +425,7 @@ def _guardas_da_sessao(_tmp_da_sessao: Path) -> Iterator[Path]:
         montar_real(sessao, prefixo, adapter)
 
     def dormir_controlado(segundos: float) -> None:
-        estado = _ESPERA_PILHA[-1] if _ESPERA_PILHA else None
-        if estado is not None and estado.ativa:
+        if (estado := _GUARDAS.espera) is not None:
             with _ESPERA_TRAVA:
                 if estado.dormido + segundos > ESPERA_MAXIMA_OFFLINE:
                     estado.recusada = estado.recusada or (
@@ -465,44 +440,33 @@ def _guardas_da_sessao(_tmp_da_sessao: Path) -> Iterator[Path]:
     with pytest.MonkeyPatch.context() as mp:
         mp.setattr(requests.Session, "mount", montar_controlado)
         mp.setattr(time, "sleep", dormir_controlado)
-        ja_instalada = _GUARDAS.rede_instalada
-        if not ja_instalada:
-            _instalar_guarda_de_rede(mp)
-            _GUARDAS.rede_instalada = True
-        try:
-            yield xdg_base
-        finally:
-            if not ja_instalada:
-                _GUARDAS.rede_instalada = False
+        _instalar_guarda_de_rede(mp)
+        yield
 
 
 @pytest.fixture(autouse=True)
-def _isolamento_do_teste(request, _guardas_da_sessao: Path, _sem_rede_externa):
-    """Por teste: isola credencial PDPJ, barra ``time.sleep`` > 0,3 s e cobra workers.
+def _isolamento_do_teste(request, _tmp_da_sessao: Path, _sem_rede_externa):
+    """Por teste: isola a credencial do PDPJ, barra ``time.sleep`` acima de 0,3 s e cobra os workers.
 
-    Concentrar as guardas num fixture sem ``monkeypatch`` evita um ``FixtureDef`` por guarda e
-    dois ``mkdtemp`` em cada um dos 13,5 mil testes. O worker que o teste deixou vivo é esperado
-    com as guardas ainda postas (por isso pede ``_sem_rede_externa``, que sai depois): ele pode
-    estar no meio de um pedido ou de uma pausa.
+    O worker que o teste deixou vivo é esperado com as guardas ainda postas (por isso pede
+    ``_sem_rede_externa``, que sai depois): ele pode estar no meio de um pedido ou de uma pausa.
     """
-    e_integracao = request.node.get_closest_marker("integration") is not None
-    env_anterior = _salvar_env(("PDPJ_JWT", "JUSBR_JWT", "XDG_CONFIG_HOME"))
-    os.environ.pop("PDPJ_JWT", None)
-    os.environ.pop("JUSBR_JWT", None)
-    # Caminho único sem mkdir: ``cache.py`` cria os pais ao gravar e trata OSError ao ler.
-    os.environ["XDG_CONFIG_HOME"] = str(_guardas_da_sessao / str(next(_CONTADOR_XDG)))
-
-    espera = _EstadoEspera(ativa=not e_integracao)
-    _ESPERA_PILHA.append(espera)
+    espera = None if request.node.get_closest_marker("integration") is not None else _EstadoEspera()
+    espera_anterior, _GUARDAS.espera = _GUARDAS.espera, espera
     threads_antes = set(threading.enumerate())
-    try:
-        yield
-        vivas = esperar_que_terminem(threads_antes)
-    finally:
-        _ESPERA_PILHA.pop()
-        _restaurar_env(env_anterior)
+    with pytest.MonkeyPatch.context() as mp:
+        mp.delenv("PDPJ_JWT", raising=False)
+        mp.delenv("JUSBR_JWT", raising=False)
+        # Caminho único sem mkdir: ``cache.py`` cria os pais ao gravar e trata OSError ao ler.
+        mp.setenv("XDG_CONFIG_HOME", str(_tmp_da_sessao / "xdg" / str(next(_CONTADOR_XDG))))
+        try:
+            yield
+            vivas = esperar_que_terminem(threads_antes)
+        finally:
+            _GUARDAS.espera = espera_anterior
     assert not vivas, f"worker vivo depois do teste: {vivas}"
-    assert espera.recusada is None, espera.recusada
+    if espera is not None:
+        assert espera.recusada is None, espera.recusada
 
 
 @pytest.fixture(autouse=True)
@@ -511,34 +475,18 @@ def _sem_rede_externa(request):
 
     O erro sai no teardown porque o raspador registra a falha de rede na linha
     e o teste passaria. Cobre o ``socket`` do Python (``requests``, ``urllib3``);
-    o ``curl_cffi`` conecta em C e só existe na perna dos pisos, onde os testes
-    com ele de verdade falam só com ``127.0.0.1``. Teste que precisa de servidor
-    usa ``servidor_local`` de ``tests/_helpers.py``. Em dez/2026 um teste de
-    schema chamou o ``cjsg_parse`` público do TJPR, que busca a ementa no portal:
-    de IP residencial respondia, e no runner a conexão ficava presa até o limite
-    do job.
+    o ``curl_cffi`` conecta em C, e por isso o adapter dele nem monta (ver
+    ``tls_real``). Teste que precisa de servidor usa ``servidor_local`` de
+    ``tests/_helpers.py``. Em dez/2026 um teste de schema chamou o
+    ``cjsg_parse`` público do TJPR, que busca a ementa no portal: de IP
+    residencial respondia, e no runner a conexão ficava presa até o limite do job.
     """
-    if request.node.get_closest_marker("integration") is not None:
-        _REDE_PILHA.append(None)
-        try:
-            yield
-        finally:
-            _REDE_PILHA.pop()
-        return
-    tentativas: list[str] = []
-    _REDE_PILHA.append(tentativas)
-    mp_local: pytest.MonkeyPatch | None = None
-    if not _GUARDAS.rede_instalada:
-        mp_local = pytest.MonkeyPatch()
-        _instalar_guarda_de_rede(mp_local)
-        _GUARDAS.rede_instalada = True
+    tentativas: list[str] | None = None if request.node.get_closest_marker("integration") is not None else []
+    anterior, _GUARDAS.rede = _GUARDAS.rede, tentativas
     try:
         yield
     finally:
-        _REDE_PILHA.pop()
-        if mp_local is not None:
-            mp_local.undo()
-            _GUARDAS.rede_instalada = False
+        _GUARDAS.rede = anterior
     if tentativas:
         pytest.fail(
             f"teste offline tentou acessar a rede ({', '.join(sorted(set(tentativas)))}); "
