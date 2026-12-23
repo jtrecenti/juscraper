@@ -19,7 +19,7 @@ import pandas as pd
 
 from ....core.exceptions import PaginaInesperadaError
 from ....core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ....core.tabelas import sem_repetidos, tabela
+from ....core.tabelas import coerce_br_date_columns, sem_repetidos, tabela
 from ....utils.pagination import PaginaEsperada, exigir_pagina
 
 Endpoint = Literal["cjpg", "cjsg"]
@@ -241,10 +241,11 @@ def com_fonte(resultado: pd.DataFrame, fonte: str) -> pd.DataFrame:
 def tabela_do_eproc(endpoint: Endpoint, linhas: pd.DataFrame) -> pd.DataFrame:
     """As linhas lidas do eproc com as colunas do endpoint, sem a decisão repetida e com ``fonte``.
 
-    No ``cjpg``, ``processo`` vira ``"id_processo"`` e ``orgao_julgador``, ``"vara"``,
-    como no eSAJ; a ementa e o relator para o acórdão, que o 1º grau não tem, saem.
+    ``data_julgamento`` e ``data_publicacao`` saem em ``date`` (``NaT`` a que falta). No ``cjpg``,
+    ``processo`` vira ``"id_processo"`` e ``orgao_julgador``, ``"vara"``, como no eSAJ; a ementa e
+    o relator para o acórdão, que o 1º grau não tem, saem.
     """
-    linhas = sem_repetidos(linhas, "id_jurisprudencia")
+    linhas = coerce_br_date_columns(sem_repetidos(linhas, "id_jurisprudencia"), ["data_julgamento", "data_publicacao"])
     if endpoint == "cjpg":
         linhas = linhas.rename(columns=_RENOMEAR_NO_CJPG).drop(columns=_SEM_USO_NO_CJPG, errors="ignore")
     return com_fonte(linhas, "eproc")
