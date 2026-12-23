@@ -1,4 +1,8 @@
-"""Obtencao do cookie aws-waf-token com um Playwright falso (sem navegador nem rede)."""
+"""Obtencao do cookie aws-waf-token com um Playwright falso (sem navegador nem rede).
+
+A renovacao do STF (``STFScraper._renovar_token``) chama
+:func:`juscraper.core.waf.obter_waf_token` com a pagina de busca do portal.
+"""
 import asyncio
 import sys
 import threading
@@ -11,7 +15,8 @@ import responses
 
 import juscraper as jus
 from juscraper.core import waf
-from juscraper.courts.stf._waf import PAGINA_BUSCA, USER_AGENT, WAF_COOKIE, obter_waf_token
+from juscraper.core.waf import USER_AGENT, WAF_COOKIE
+from juscraper.courts.stf.client import PAGINA_BUSCA, STFScraper
 from juscraper.courts.stf.download import BASE_URL
 from tests._ctrl_c import ctrl_c_na_espera
 from tests._helpers import load_sample
@@ -74,12 +79,17 @@ def _instalar_playwright_falso(mocker, cookies_por_espera):
     return launch, browser
 
 
+def _renovar(stf: STFScraper) -> str:
+    stf._renovar_token()  # noqa: SLF001 - a renovacao do cookie, sem a busca que a dispara
+    return stf.session.cookies[WAF_COOKIE]
+
+
 def test_devolve_o_cookie_quando_o_desafio_termina(mocker):
     sem_cookie = [{"name": "AWSALB", "value": "x"}]
     com_cookie = [*sem_cookie, {"name": WAF_COOKIE, "value": "token-resolvido"}]
     launch, browser = _instalar_playwright_falso(mocker, [sem_cookie, sem_cookie, com_cookie])
 
-    assert obter_waf_token() == "token-resolvido"
+    assert _renovar(jus.scraper("stf")) == "token-resolvido"
 
     launch.assert_called_once_with(headless=True, channel="chromium")
     assert browser.context_kwargs == {"user_agent": USER_AGENT, "locale": "pt-BR"}
@@ -90,10 +100,11 @@ def test_devolve_o_cookie_quando_o_desafio_termina(mocker):
 
 def test_sem_cookie_ate_o_prazo_levanta_e_fecha_o_navegador(mocker):
     _, browser = _instalar_playwright_falso(mocker, [[]])
+    stf = jus.scraper("stf")
     mocker.patch("juscraper.core.waf.time.monotonic", side_effect=[0.0, 0.0, 100.0])
 
     with pytest.raises(RuntimeError, match=WAF_COOKIE):
-        obter_waf_token(timeout=60)
+        _renovar(stf)
 
     assert browser.fechado
 
@@ -126,7 +137,7 @@ def test_browser_error_closes_browser_and_propagates(mocker, operation):
     mocker.patch.object(target, operation, side_effect=error)
 
     with pytest.raises(RuntimeError, match="Falha do navegador") as caught:
-        obter_waf_token()
+        _renovar(jus.scraper("stf"))
 
     assert caught.value is error
     assert browser.fechado
@@ -163,7 +174,7 @@ def test_ctrl_c_com_navegador_preso_devolve_o_controle_e_fecha_o_navegador(mocke
         try:
             # ``timeout`` curto: sem o cancelamento, o worker ainda esperaria o cookie depois do ``goto``.
             with pytest.raises(KeyboardInterrupt):
-                obter_waf_token(timeout=1)
+                waf.obter_waf_token(PAGINA_BUSCA, 1, tribunal="STF")
             decorrido = time.monotonic() - inicio
         finally:
             liberar.set()

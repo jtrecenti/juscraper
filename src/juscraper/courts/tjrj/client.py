@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from typing import Any, ClassVar, Literal
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
@@ -15,11 +15,7 @@ from juscraper.utils.pagination import PastaDeRetomada, tabela_da_retomada
 
 from .download import cjsg_download as _cjsg_download
 from .parse import cjsg_parse as _cjsg_parse
-from .schemas import Competencia, InputCJSGTJRJ, Origem
-
-# Mais os mesmos códigos em ``int``, que o schema converte para ``str``.
-CompetenciaAceita = Competencia | Literal[1, 2, 3]
-OrigemAceita = Origem | Literal[1, 2, 3, 4, 5]
+from .schemas import InputCJSGTJRJ
 
 logger = logging.getLogger("juscraper.tjrj")
 

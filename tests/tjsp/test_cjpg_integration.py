@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from juscraper.courts.tjsp.client import TJSPScraper
+from tests._cjsg_integracao import FiltrosDoCjpgEsaj, sem_zero_falso
 
 pytestmark = pytest.mark.integration
 
@@ -20,16 +21,7 @@ def cjpg_direito(tjsp: TJSPScraper) -> pd.DataFrame:
     sobreviveu às consultas de ``tentativas_no_zero`` (#1089), e não um
     defeito do teste que a usa.
     """
-    return _sem_zero_falso(tjsp.cjpg("direito", paginas=range(1, 3)))
-
-
-def _sem_zero_falso(resultado: pd.DataFrame) -> pd.DataFrame:
-    if resultado.empty:
-        pytest.fail(
-            "cjpg('direito') voltou vazio: zero falso do portal (docs/condutas-dos-sistemas.md, "
-            "\"Bloqueio, CAPTCHA e erro com cara de 'nenhum resultado'\"); repita mais tarde"
-        )
-    return resultado
+    return sem_zero_falso(tjsp.cjpg("direito", paginas=range(1, 3)), "cjpg('direito')")
 
 
 def test_cjpg_pagina_duas_paginas(cjpg_direito):
@@ -40,8 +32,9 @@ def test_cjpg_pagina_duas_paginas(cjpg_direito):
 
 
 def test_cjpg_com_intervalo_de_julgamento(tjsp: TJSPScraper):
-    df = _sem_zero_falso(
-        tjsp.cjpg("direito", data_julgamento_inicio="01/01/2023", data_julgamento_fim="31/12/2023", paginas=1)
+    df = sem_zero_falso(
+        tjsp.cjpg("direito", data_julgamento_inicio="01/01/2023", data_julgamento_fim="31/12/2023", paginas=1),
+        "cjpg('direito') em 2023",
     )
     assert len(df) <= 10  # a sentença que a página repete sai
 
@@ -58,3 +51,21 @@ def test_baixar_sentencas_da_primeira_linha(tjsp: TJSPScraper, cjpg_direito, tmp
     resultado = tjsp.baixar_sentencas(cjpg_direito.head(1), diretorio=str(tmp_path))
     assert resultado["motivo_falha"].tolist() == [None]
     assert Path(resultado["caminho_sentenca"].iloc[0]).read_bytes().startswith(b"%PDF")
+
+
+class TestFiltrosDoCjpgTJSP(FiltrosDoCjpgEsaj):
+    """Ids conferidos em 22/12/2026, nas sentenças de 10/03/2025.
+
+    O total do ``cjpg`` do TJSP muda entre duas consultas iguais, até uns 4% (``docs/condutas-dos-sistemas.md``):
+    em 22/12/2026, o Termo Circunstanciado deu 355 e, minutos depois, 357 sentenças no dia.
+    """
+
+    dia = "10/03/2025"
+    folga_da_soma = 0.05
+    classes = (("8652", "Termo Circunstanciado"), ("8556", "Despejo por Falta de Pagamento Cumulado Com Cobrança"))
+    assuntos = (("10311", "Irredutibilidade de Vencimentos"), ("6107", "Auxílio-Acidente (Art. 86)"))
+    varas = (("100-12", "12ª Vara Cível"), ("161-3", "3ª Vara Cível"))
+
+    @pytest.fixture
+    def scraper(self, tjsp: TJSPScraper) -> TJSPScraper:
+        return tjsp

@@ -414,18 +414,29 @@ os de `juscraper.courts._esaj` são de pacote interno, que pode mudar sem aviso.
 
 | Caminho removido | Onde está o código |
 | --- | --- |
-| `juscraper.courts.tjsp.cjsg_parse` | `juscraper.courts._esaj.parse` (`cjsg_parse_single_page`, sem o `_` do nome antigo) |
+| `juscraper.courts.tjsp.cjsg_parse` | `juscraper.courts._esaj.parse` (`cjsg_parse_single_page`, sem o `_` do nome antigo; `cjsg_n_pags(html)` virou `cjsg_contagem(html).n_pags`) |
 | `juscraper.courts.tjsp.cjpg_download` | `juscraper.courts._esaj.cjpg_download`; `QueryTooLongError` em `juscraper.courts.tjsp.exceptions` |
 | `juscraper.courts.tjsp.cjpg_parse` | `juscraper.courts._esaj.cjpg_parse` |
 | `juscraper.courts.tjsp.cpopg_download` | `juscraper.courts._esaj.cpopg_download` |
 | `juscraper.courts.tjsp.cpopg_parse` | `juscraper.courts._esaj.cpopg_parse`, cujo `cpopg_parse_manager` exige o `metodo` (o do TJSP era `"TJSPScraper.cpopg_parse"`) |
-| `juscraper.courts.tjce.cjsg_download` | `juscraper.courts.tjce._tls` |
+| `juscraper.courts.tjce.cjsg_download` | `juscraper.courts.tjce.client` |
 | `juscraper.courts.tjsp.schemas.OutputCPOPGTJSP` | `juscraper.courts._esaj.schemas.OutputCPOPGEsaj` |
 | `juscraper.courts.tjsp.cposg_download.cposg_download_html` | `juscraper.courts.tjsp.cposg_download.baixar_cposg` |
 
 `juscraper.utils.params.run_chunked_search` e `OpcoesDaDivisao` saíram sem
 substituto direto: `iter_date_windows` divide o intervalo, e `juntar_janelas`
 baixa as janelas e tira as linhas repetidas.
+
+`iter_date_windows` perdeu o modo de janelas de N dias (`max_dias`), e
+`max_anos` passou a ser obrigatório. Troque `max_dias=366`, o padrão antigo,
+por `max_anos=1`: as janelas passam a terminar na véspera do aniversário do
+início, o ano do calendário que o eSAJ aceita.
+
+Também saíram, sem uso no pacote: `juscraper.utils.params.OPEN_ENDED_DATE_FLOOR`
+(use `OPEN_ENDED_DATE_FLOOR_DATE.strftime("%d/%m/%Y")`), os aliases de tipo
+`CompetenciaAceita` e `OrigemAceita` de `juscraper.courts.tjrj.client` (os tipos
+dos filtros estão em `juscraper.courts.tjrj.schemas`) e `PESQUISA_URL` de
+`juscraper.courts.tse.download` (a URL de cada catálogo sai de `catalogo_url`).
 
 ### Construtores: `verbose` e `download_path` sem efeito removidos
 
@@ -1673,9 +1684,9 @@ dentro de todos os raspadores:
 - `apply_input_pipeline_search(schema_cls, method_name, *, ...)`: roda a
   sequência canônica de tratamento da entrada (conversão de datas →
   validação do intervalo → schema pydantic) dos endpoints `cjsg`/`cjpg`.
-- `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)`:
-  divide um intervalo de datas em janelas sem sobreposição para a divisão
-  automática; `max_anos` troca para janelas de anos do calendário.
+- `iter_date_windows(data_inicio, data_fim, *, max_anos)`: divide um
+  intervalo de datas em janelas sem sobreposição, de até `max_anos` anos do
+  calendário, para a divisão automática.
 
 `warn_unsupported` saiu na 0.7.0: um parâmetro não aceito levanta
 `TypeError` pelo `extra="forbid"` do schema.

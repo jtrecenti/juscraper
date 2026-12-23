@@ -33,7 +33,7 @@ from juscraper.core.failures import (
 )
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
 from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
-from juscraper.utils.divisao_por_data import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
+from juscraper.utils.divisao import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote
 from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
 from juscraper.utils.pagination.laco import OpcoesDoLaco, levantar_coleta_parcial
@@ -373,7 +373,7 @@ def _baixar_dividindo_por_data(
 ) -> str:
     """A falha no meio da divisão deve ter o mesmo destino em memória e na pasta."""
     tmp_path: Path = request.getfixturevalue("tmp_path")
-    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: HOJE)
+    monkeypatch.setattr("juscraper.utils.divisao.coleta.hoje", lambda: HOJE)
     busca = _busca_que_falha_em(_Portal(_um_por_dia(25), teto=6), _FALHA_NO_MEIO, exc)
     memoria = sobe_ou(exc, lambda: baixar_dividindo_por_data(busca, None, None))
     pasta = sobe_ou(exc, lambda: _com_retomada(
@@ -386,7 +386,7 @@ def _baixar_dividindo_por_data(
 @sem_avisos
 def _visitar_lista(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O dia único acima do alcance não se divide: a página 2 dele levanta ``exc``, com a 1 baixada."""
-    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: HOJE)
+    monkeypatch.setattr("juscraper.utils.divisao.coleta.hoje", lambda: HOJE)
     dia = PISO
     portal = _Portal([{"id": n, "data": dia} for n in range(10)], teto=6)
     busca = _busca_que_falha_em(portal, (dia, dia, 2), exc)
@@ -396,7 +396,7 @@ def _visitar_lista(exc: BaseException, _request: pytest.FixtureRequest, monkeypa
 @sem_avisos
 def _baixar_do_indice(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O índice oferece as listas "a" e "b"; a página 1 da "b" levanta ``exc``, com a "a" baixada."""
-    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: HOJE)
+    monkeypatch.setattr("juscraper.utils.divisao.coleta.hoje", lambda: HOJE)
 
     class _IndiceQueFalha(_PortalComIndice):
         def lista(self, janela: tuple[str | None, str | None], nome: str, pagina: int) -> dict:
@@ -439,7 +439,7 @@ def _juntar_janelas(exc: BaseException, _request: pytest.FixtureRequest, _monkey
 
     def chamar() -> None:
         try:
-            juntar_janelas(buscar, list(iter_date_windows("01/01/2024", "25/01/2024", max_dias=10)), "id")
+            juntar_janelas(buscar, list(iter_date_windows("01/01/2022", "31/12/2024", max_anos=1)), "id")
         except ColetaParcialError as erro:
             if erro is exc:
                 raise
@@ -465,9 +465,9 @@ PONTOS: dict[str, Ponto] = {
     "utils/pagination/laco.py:_pedir_com_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_pedir),
     "utils/pagination/laco.py:_executar_na_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_gravar),
     "utils/pagination/retomada.py:abrir_retomada": Ponto(esperado_na_retomada, _abrir_retomada),
-    "utils/divisao_por_data.py:baixar_dividindo_por_data": Ponto(esperado_na_pagina, _baixar_dividindo_por_data),
-    "utils/divisao_por_data.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
-    "utils/divisao_por_data.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
-    "utils/divisao_por_data.py:_abrir_busca": Ponto(esperado_na_pagina, _abrir_busca),
+    "utils/divisao/coleta.py:baixar_dividindo_por_data": Ponto(esperado_na_pagina, _baixar_dividindo_por_data),
+    "utils/divisao/coleta.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
+    "utils/divisao/entrada.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
+    "utils/divisao/entrada.py:_abrir_busca": Ponto(esperado_na_pagina, _abrir_busca),
     "utils/params.py:_pedir_janela": Ponto(esperado_nas_janelas, _juntar_janelas),
 }

@@ -14,7 +14,7 @@ import responses
 
 import juscraper as jus
 from tests._helpers import corpo_form_enviado
-from tests.tjpr._helpers import add_home, add_search_page
+from tests.tjpr._helpers import add_home, add_search_page, corpo_da_busca
 
 _DATAS: dict[str, Any] = {
     "data_julgamento_inicio": "01/01/2024",
@@ -37,42 +37,12 @@ def test_cjsg_all_filters_land_in_body(mocker):
     assert df.empty
     # O matcher deriva do builder; os nomes de campo do formulário ficam pinados aqui.
     busca = next(c for c in responses.calls if c.request.method == "POST")
-    assert corpo_form_enviado(busca.request) == {
-        "usuarioCienteSegredoJustica": "false",
-        "segredoJustica": "pesquisar com",
-        "id": "",
-        "chave": "",
-        "dataJulgamentoInicio": "01/01/2024",
-        "dataJulgamentoFim": "31/03/2024",
-        "dataPublicacaoInicio": "02/01/2024",
-        "dataPublicacaoFim": "01/04/2024",
-        "processo": "",
-        "acordao": "",
-        "idComarca": "",
-        "idRelator": "",
-        "idOrgaoJulgador": "",
-        "idClasseProcessual": "",
-        "idAssunto": "",
-        "pageVoltar": "0",
-        "idLocalPesquisa": "1",
-        "ambito": "-1",
-        "descricaoAssunto": "",
-        "descricaoClasseProcessual": "",
-        "nomeComarca": "",
-        "nomeOrgaoJulgador": "",
-        "nomeRelator": "",
-        "idTipoDecisaoAcordao": "",
-        "idTipoDecisaoMonocratica": "",
-        "idTipoDecisaoDuvidaCompetencia": "",
-        "criterioPesquisa": "dano moral",
-        "pesquisaLivre": "",
-        "pageSize": "50",
-        "pageNumber": "1",
-        "sortColumn": "processo_sDataJulgamento",
-        "sortOrder": "DESC",
-        "page": "0",
-        "iniciar": "Pesquisar",
-    }
+    assert corpo_form_enviado(busca.request) == corpo_da_busca(
+        dataJulgamentoInicio="01/01/2024",
+        dataJulgamentoFim="31/03/2024",
+        dataPublicacaoInicio="02/01/2024",
+        dataPublicacaoFim="01/04/2024",
+    )
 
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])

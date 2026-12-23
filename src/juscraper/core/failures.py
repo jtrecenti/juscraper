@@ -483,6 +483,21 @@ def anotar_falhas_anteriores(erro: FalhaDeAutenticacaoError, falhas: list[str], 
         erro.add_note(f"Antes {erro.interrupcao}, {resumir_falhas(falhas, descricao)}")
 
 
+@contextlib.contextmanager
+def anotando_falhas_anteriores(falhas: list[str], descricao: str) -> Iterator[None]:
+    """Deixa subir a falha de autenticação que interrompe o lote, com as ``falhas`` anteriores numa nota.
+
+    O 401 da credencial e a falha do SSO ao renovar o token propagam em todo
+    laço; a nota é a de :func:`anotar_falhas_anteriores`, com as ``falhas``
+    como estão no momento do erro.
+    """
+    try:
+        yield
+    except FalhaDeAutenticacaoError as erro:
+        anotar_falhas_anteriores(erro, falhas, descricao)
+        raise
+
+
 _Bruto = TypeVar("_Bruto")
 
 
