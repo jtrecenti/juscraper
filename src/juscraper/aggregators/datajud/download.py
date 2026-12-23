@@ -218,7 +218,6 @@ def call_datajud_api(*, scraper: _RaspadorDatajud, alias: str, query_payload: di
         InvalidJSONResponseError: Resposta 200 cujo corpo não é JSON.
     """
     api_url = f"{scraper.BASE_API_URL}/{alias}/_search"
-    # Com ``json=``, o ``requests`` já manda ``Content-Type: application/json``.
     headers = {"Authorization": f"APIKey {scraper.api_key}"}
     logger.debug("Calling Datajud API: %s", api_url)
     logger.debug("Headers: %s", redact_headers(headers))
