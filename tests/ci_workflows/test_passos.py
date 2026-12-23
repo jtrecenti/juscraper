@@ -354,7 +354,9 @@ def test_testes_obrigatorios_exigem_todas_as_pernas(tmp_path, diferentes, espera
     ("mudanca", "windows"),
     [
         (acrescentar("README.md"), "false"),
-        (acrescentar("tests/tjsp/test_x.py"), "false"),
+        (acrescentar("docs/x.md"), "false"),
+        # Teste também roda no Windows, com a libxml2 de lá (#1288 quebrou a main assim).
+        (acrescentar("tests/tjsp/test_x.py"), "true"),
         (acrescentar("src/juscraper/utils/x.py"), "true"),
         (acrescentar("tests/tjsp/samples/cjsg/pagina.html"), "true"),
         (acrescentar("pyproject.toml"), "true"),
@@ -365,7 +367,7 @@ def test_testes_obrigatorios_exigem_todas_as_pernas(tmp_path, diferentes, espera
         (mover("src/juscraper/utils/x.py", "scripts/x.py"), "true"),
     ],
     ids=[
-        "readme", "teste-sem-sample", "src", "sample", "pyproject", "lock", "gitattributes", "workflow",
+        "readme", "docs", "teste", "src", "sample", "pyproject", "lock", "gitattributes", "workflow",
         "src-movido-para-fora",
     ],
 )
