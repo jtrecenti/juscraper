@@ -281,8 +281,10 @@ tre_sp = tse.cjsg("abuso de poder", paginas=1, tribunal="tre-sp")
 
 O `cjsg` não roda no Google Colab nem em CI. Se o hCaptcha mostrar um desafio
 na janela, a coleta para com `TokenDoCaptchaError`; se a API recusar o token
-duas vezes na mesma página, com `VerificacaoAntirroboError`. Nos dois casos,
-espere alguns minutos e tente de novo. A API só entrega os primeiros 10.000
+duas vezes na mesma página, com `VerificacaoAntirroboError`. O erro do servidor
+(HTTP 429 ou 5xx) é repetido com um token novo a cada tentativa, como manda o
+perfil `cjsg` de `politica=` (três tentativas por padrão); se persiste, a coleta
+para com `ServidorDaBuscaError`. Nos três casos, espere alguns minutos e tente de novo. A API só entrega os primeiros 10.000
 resultados de uma busca; para ir além, divida a busca por data.
 
 O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA:

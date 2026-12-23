@@ -556,6 +556,10 @@ explícitas, as páginas vêm como a API as serviu.</p>
     desafio); fica em <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts.tse.navegador</span></code>.</p></li>
 <li><p><strong>VerificacaoAntirroboError</strong> – A API recusou o token em todas as
     tentativas de uma página; fica em <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts.tse.download</span></code>.</p></li>
+<li><p><strong>ServidorDaBuscaError</strong> – A API respondeu com erro do servidor (429,
+    5xx) em todas as tentativas de uma página, cada uma com um
+    token novo; é <code class="docutils literal notranslate"><span class="pre">RetryExhaustedError</span></code> e fica em
+    <code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts.tse.download</span></code>.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – O Akamai do portal bloqueou o IP.</p></li>
 </ul>
 </dd>
@@ -929,7 +933,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = int | numpy.integer | float | str</p></li>
-<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7fd6d784f4c0&gt;)</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7fd256337600&gt;)</p></li>
 <li><p><strong>id_solto</strong> = False</p></li>
 </ul>
 </dd>
@@ -979,7 +983,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd6d83f5d00&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd2573d1d00&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -1001,7 +1005,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 250</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fd6d83f5e40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fd2573d1e40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

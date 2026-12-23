@@ -87,6 +87,10 @@ explícitas, as páginas vêm como a API as serviu.
         desafio); fica em `juscraper.courts.tse.navegador`.
   * **VerificacaoAntirroboError** – A API recusou o token em todas as
         tentativas de uma página; fica em `juscraper.courts.tse.download`.
+  * **ServidorDaBuscaError** – A API respondeu com erro do servidor (429,
+        5xx) em todas as tentativas de uma página, cada uma com um
+        token novo; é `RetryExhaustedError` e fica em
+        `juscraper.courts.tse.download`.
   * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O Akamai do portal bloqueou o IP.
 * **Avisos:**
   **\`\`UserWarning\`\`** – Com `paginas=None`, quando a busca passa de
@@ -377,7 +381,7 @@ Filtros de `TSEScraper.baixar_inteiros_teores()`.
 
 * **Constraints:**
   - **tipo_do_item** = int | numpy.integer | float | str
-  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f9eb37c5c60>)
+  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7fb54dcb9da0>)
   - **id_solto** = False
 
 #### model_post_init(context, `/`)
@@ -409,7 +413,7 @@ Filtros de `TSEScraper.cjsg()`; viram cláusulas da consulta Elasticsearch que o
 Tipos de decisão, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f9eb41f0360>
+  - **func** = <function \_sem_item_vazio at 0x7fb54e6e4360>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
@@ -423,7 +427,7 @@ Cada página pede um token do captcha; `None` usa o padrão.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f9eb41f04a0>
+  - **func** = <function \_reject_bool at 0x7fb54e6e44a0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
