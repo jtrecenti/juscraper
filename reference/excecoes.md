@@ -209,15 +209,17 @@ Levantada quando um portal bloqueia o request via bot manager (ex.: Akamai, Clou
 
 O sintoma típico é HTTP 403 com corpo curto `Access Denied`: o IP foi
 limitado, e retentar com a mesma sessão não adianta. A mensagem orienta a
-aguardar alguns minutos ou trocar de IP. Os métodos com `motivo_falha`
+aguardar alguns minutos ou trocar de IP; o bloqueio com outro status ou
+outra página passa `mensagem` própria. Os métodos com `motivo_falha`
 por linha a registram como
 `juscraper.core.failures.MOTIVO_BLOQUEIO_ANTI_BOT`; os demais a propagam.
 
 * **Variáveis:**
   * **tribunal** – Sigla do tribunal ou nome do agregador.
   * **url** – Endereço bloqueado.
-  * **reference** – Referência que o bot manager informa no corpo, quando há.
-  * **bot_manager** – Nome do bloqueador (`"Akamai"`, `"CloudFront"`, `"AWS WAF"`, `"F5"`).
+  * **reference** – Referência que o bot manager informa no corpo ou nos cabeçalhos, quando há.
+  * **bot_manager** – Nome do bloqueador (`"Akamai"`, `"Cloudflare"`, `"CloudFront"`, `"AWS WAF"`,
+    `"F5"`, `"WAF"`).
 
 #### \_\_init_\_(tribunal, url, reference=None, `*`, bot_manager='Akamai', mensagem=None)
 
@@ -226,7 +228,7 @@ Guarda o contexto do bloqueio e monta a mensagem.
 * **Parâmetros:**
   * **tribunal** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Sigla do tribunal ou nome do agregador.
   * **url** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Endereço bloqueado.
-  * **reference** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Referência que o bot manager informa no corpo, quando há.
+  * **reference** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Referência que o bot manager informa no corpo ou nos cabeçalhos, quando há.
   * **bot_manager** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Nome do bloqueador na mensagem.
   * **mensagem** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Texto que substitui a mensagem padrão do HTTP 403.
 * **Tipo de retorno:**

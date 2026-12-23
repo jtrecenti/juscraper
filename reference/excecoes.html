@@ -727,7 +727,8 @@ quando o uso não é de um tribunal só (o login pelo gov.br).</p></li>
 <p>Levantada quando um portal bloqueia o request via bot manager (ex.: Akamai, CloudFront).</p>
 <p>O sintoma típico é HTTP 403 com corpo curto <code class="docutils literal notranslate"><span class="pre">Access</span> <span class="pre">Denied</span></code>: o IP foi
 limitado, e retentar com a mesma sessão não adianta. A mensagem orienta a
-aguardar alguns minutos ou trocar de IP. Os métodos com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>
+aguardar alguns minutos ou trocar de IP; o bloqueio com outro status ou
+outra página passa <code class="docutils literal notranslate"><span class="pre">mensagem</span></code> própria. Os métodos com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>
 por linha a registram como
 <code class="xref py py-data docutils literal notranslate"><span class="pre">juscraper.core.failures.MOTIVO_BLOQUEIO_ANTI_BOT</span></code>; os demais a propagam.</p>
 <dl class="field-list simple">
@@ -735,8 +736,9 @@ por linha a registram como
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tribunal</strong> – Sigla do tribunal ou nome do agregador.</p></li>
 <li><p><strong>url</strong> – Endereço bloqueado.</p></li>
-<li><p><strong>reference</strong> – Referência que o bot manager informa no corpo, quando há.</p></li>
-<li><p><strong>bot_manager</strong> – Nome do bloqueador (<code class="docutils literal notranslate"><span class="pre">&quot;Akamai&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;CloudFront&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;AWS</span> <span class="pre">WAF&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;F5&quot;</span></code>).</p></li>
+<li><p><strong>reference</strong> – Referência que o bot manager informa no corpo ou nos cabeçalhos, quando há.</p></li>
+<li><p><strong>bot_manager</strong> – Nome do bloqueador (<code class="docutils literal notranslate"><span class="pre">&quot;Akamai&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Cloudflare&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;CloudFront&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;AWS</span> <span class="pre">WAF&quot;</span></code>,
+<code class="docutils literal notranslate"><span class="pre">&quot;F5&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;WAF&quot;</span></code>).</p></li>
 </ul>
 </dd>
 </dl>
@@ -749,7 +751,7 @@ por linha a registram como
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tribunal</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Sigla do tribunal ou nome do agregador.</p></li>
 <li><p><strong>url</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Endereço bloqueado.</p></li>
-<li><p><strong>reference</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Referência que o bot manager informa no corpo, quando há.</p></li>
+<li><p><strong>reference</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Referência que o bot manager informa no corpo ou nos cabeçalhos, quando há.</p></li>
 <li><p><strong>bot_manager</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Nome do bloqueador na mensagem.</p></li>
 <li><p><strong>mensagem</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Texto que substitui a mensagem padrão do HTTP 403.</p></li>
 </ul>
