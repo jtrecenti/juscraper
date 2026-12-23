@@ -18,9 +18,9 @@ from typing import Any, NamedTuple
 
 import pandas as pd
 
+from ...common.datas import ler_data_hora_br
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import COLUNA_MOTIVO_FALHA
-from ...core.parse_utils import ler_data_hora_br
 from .parse import desfazer_windows_1252
 
 #: Colunas de :meth:`~juscraper.courts.stm.client.STMScraper.movimentacoes`, na ordem.

@@ -47,9 +47,9 @@ import pandas as pd
 
 from juscraper.common.avisos import avisar
 from juscraper.common.celula import rotulo_da_celula
+from juscraper.common.texto import html_para_texto, traduzir_c1_cp1252
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo, avisar_falhas, exemplos_do_aviso
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import html_para_texto, traduzir_c1_cp1252
 from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_processo
 from juscraper.utils.pagination import Retomada
 from juscraper.utils.pagination.conferencia import PaginaEsperada, exigir_pagina

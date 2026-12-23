@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from datetime import date
 from typing import NamedTuple
 
-from ....utils.params import to_br_date
+from ....common.datas import to_br_date
 
 URL = (
     "https://eproc-consulta.tjsp.jus.br/consulta_1g/externo_controlador.php"

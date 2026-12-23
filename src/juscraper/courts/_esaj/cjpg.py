@@ -14,7 +14,8 @@ import numpy as np
 import pandas as pd
 
 from ...core.exceptions import ColetaParcialError
-from ...utils.params import apply_input_pipeline_search, sem_repetidos
+from ...core.tabelas import sem_repetidos
+from ...utils.params import apply_input_pipeline_search
 from .base import EsajSearchScraper
 from .cjpg_download import cjpg_download as cjpg_download_mod
 from .cjpg_download import fetch_cjpg_first_page

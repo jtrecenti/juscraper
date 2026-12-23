@@ -18,8 +18,8 @@ from ...schemas import (
     SearchBase,
     UmaDataSoMixin,
 )
+from ...schemas.cjsg import exigir_algum_criterio, informado
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
-from ...utils.params import exigir_algum_criterio, informado
 
 BaseCJSGTRF3 = Literal[
     "acordaos",
@@ -170,7 +170,7 @@ class InputCJSGTRF3(SearchBase, UmaDataSoMixin, RetomadaMixin):
         """Recusa combinações que o formulário do portal não consegue expressar.
 
         Filtro de texto só com espaços conta como não informado
-        (:func:`~juscraper.utils.params.informado`: ``build_cjsg_payload`` apara
+        (:func:`~juscraper.schemas.cjsg.informado`: ``build_cjsg_payload`` apara
         relator, classe e órgão, e ``"   "`` chega ao portal como campo vazio),
         tanto na recusa de filtro que a base não tem quanto na exigência de critério.
 

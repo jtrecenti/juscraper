@@ -21,17 +21,18 @@ import pandas as pd
 import pytest
 import requests
 
+from juscraper.common.datas import iter_date_windows
 from juscraper.core.exceptions import ColetaParcialError, WafChallengeError
 from juscraper.core.failures import Destino, destino_da_falha, notas_do_erro
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
 from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
 from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from juscraper.utils.divisao import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
+from juscraper.utils.janelas import juntar_janelas
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote
 from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
 from juscraper.utils.pagination.laco import OpcoesDoLaco
 from juscraper.utils.pagination.parcial import levantar_coleta_parcial
-from juscraper.utils.params import iter_date_windows, juntar_janelas
 from tests._amostras_de_falha import (
     ENCERRA,
     LINHA,
@@ -465,5 +466,5 @@ PONTOS: dict[str, Ponto] = {
     "utils/divisao/coleta.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
     "utils/divisao/entrada.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
     "utils/divisao/entrada.py:_abrir_busca": Ponto(esperado_na_pagina, _abrir_busca),
-    "utils/params.py:_pedir_janela": Ponto(esperado_nas_janelas, _juntar_janelas),
+    "utils/janelas.py:_pedir_janela": Ponto(esperado_nas_janelas, _juntar_janelas),
 }

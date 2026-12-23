@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
-from ...core.parse_utils import ler_data_hora_br
+from ...common.datas import ler_data_hora_br
 from .parse import desfazer_windows_1252, levantar_se_bloqueio
 
 COLUNAS = [

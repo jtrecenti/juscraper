@@ -11,6 +11,7 @@ import numpy as np
 import pandas as pd
 from pydantic import BaseModel, ValidationError
 
+from juscraper.common.datas import DATE_CANONICAL
 from juscraper.core.base import PastaDeDownloadMixin, rotulo_do_metodo_chamado
 from juscraper.core.download import baixar_pdf
 from juscraper.core.http import HTTPScraper, RequestPolicy
@@ -23,12 +24,7 @@ from juscraper.utils.pagination import (
     impressao_dos_itens,
     tabela_da_retomada,
 )
-from juscraper.utils.params import (
-    DATE_CANONICAL,
-    apply_input_pipeline_search,
-    normalize_paginas,
-    raise_on_extra_kwargs,
-)
+from juscraper.utils.params import apply_input_pipeline_search, normalize_paginas, raise_on_extra_kwargs
 
 from ...utils.pagination.retomada import OpcoesDaPasta
 from . import modais

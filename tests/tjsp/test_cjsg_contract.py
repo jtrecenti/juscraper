@@ -224,7 +224,7 @@ def test_cjsg_count_only_auto_chunk_false_raises_on_long_window(tmp_path):
     """auto_chunk=False + janela > 366d + count_only=True raises ValueError (#92).
 
     Replica o comportamento estrito do caminho normal — ``cjsg_download``
-    valida via ``apply_input_pipeline_search(max_dias=366)``. Sem o check
+    valida via ``apply_input_pipeline_search(max_anos=1)``. Sem o check
     explicito em ``_cjsg_count_only``, o probe enviaria a janela longa pro
     backend e o usuario veria um erro opaco no probe em vez do
     ``ValueError`` canonico.

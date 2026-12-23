@@ -34,8 +34,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import OutputCJSGBase
-from ...utils.params import exigir_algum_criterio
+from ...schemas.cjsg import OutputCJSGBase, exigir_algum_criterio
 
 # Os defaults e as pausas do cjpg moram aqui, no schema que os confere e descreve; o download os importa daqui.
 MAX_PASSADAS = 3

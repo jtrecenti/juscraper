@@ -11,7 +11,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from juscraper.common.janelas_de_data import partir_ao_meio, partir_em
+from juscraper.common.datas import partir_ao_meio, partir_em
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.divisao import (
     BuscaComTeto,

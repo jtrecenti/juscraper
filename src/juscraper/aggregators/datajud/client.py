@@ -16,8 +16,8 @@ from ...core.exceptions import ColetaParcialError, CredencialRecusadaError
 from ...core.failures import capturar_falha_do_item, repetir_resolve, texto_do_erro
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.parse_utils import juntar_tabelas
 from ...core.sessao import timeout_valido
+from ...core.tabelas import juntar_tabelas
 from ...utils.consulta_em_lote import LoteDeItens
 from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from ...utils.pagination import (

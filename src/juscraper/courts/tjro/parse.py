@@ -2,7 +2,8 @@
 import pandas as pd
 
 from juscraper.common.cnj import format_cnj
-from juscraper.core.parse_utils import coerce_date_columns, html_para_texto
+from juscraper.common.texto import html_para_texto
+from juscraper.core.tabelas import coerce_date_columns
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [

@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from ...core.parse_utils import juntar_tabelas
+from ...core.tabelas import juntar_tabelas
 
 _MARCA = "__juscraper__"
 

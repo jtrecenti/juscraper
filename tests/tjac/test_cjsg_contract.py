@@ -90,7 +90,7 @@ def test_cjsg_count_only_rejects_long_data_publicacao_window(tmp_path):
 
     O auto-chunk so pivota em ``data_julgamento`` — ``data_publicacao`` nao
     e dividida em janelas. O caminho normal valida o intervalo de
-    publicacao via ``apply_input_pipeline_search(max_dias=366)``; o probe
+    publicacao via ``apply_input_pipeline_search(max_anos=1)``; o probe
     ``_cjsg_count_only`` precisa replicar para nao deixar passar janela
     > 366d silenciosamente para o backend.
     """

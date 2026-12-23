@@ -6,6 +6,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field, model_validator
 
+from ...common.identidade import ImpressaoNaIdentidade
 from ...schemas import (
     AutoChunkMixin,
     CnjInputBase,
@@ -19,9 +20,8 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
+from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.consulta import IDS_CNJ_DO_LOTE
-from ...utils.pagination import ImpressaoNaIdentidade
-from ...utils.params import exigir_algum_criterio
 
 #: Tamanhos do numero do ``cposg``: o CNJ (20) e o numero interno do TJMG (17).
 DIGITOS_TJMG = (17, 20)

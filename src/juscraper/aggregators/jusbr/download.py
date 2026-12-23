@@ -14,9 +14,9 @@ import requests
 
 from ...common.cnj import clean_cnj
 from ...common.logging_cfg import redact_headers
+from ...core.corpo_json import exigir_json
 from ...core.exceptions import InvalidJSONResponseError
 from ...core.failures import e_status
-from ...core.parse_utils import exigir_json
 
 logger = logging.getLogger(__name__)
 

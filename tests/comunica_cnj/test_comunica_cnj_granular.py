@@ -23,8 +23,8 @@ import juscraper as jus
 from juscraper.aggregators.comunica_cnj.client import PISO_DATA_DISPONIBILIZACAO, ComunicaCNJScraper
 from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.aggregators.comunica_cnj.parse import ler_resposta, parse_items
+from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import (
     assert_unknown_kwarg_raises,
     load_sample,

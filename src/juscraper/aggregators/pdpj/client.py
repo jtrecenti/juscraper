@@ -19,6 +19,7 @@ from pydantic import ValidationError
 
 from ...common.celula import celula_vazia, texto_da_celula
 from ...common.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
+from ...common.texto import clean_document_text
 from ...core.auth import validar_jwt
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -34,7 +35,7 @@ from ...core.failures import (
     rotulo_do_documento,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.parse_utils import clean_document_text, tabela
+from ...core.tabelas import tabela
 from ...utils.consulta_em_lote import LoteDeItens
 from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...utils.pagination import (

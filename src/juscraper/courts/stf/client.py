@@ -10,13 +10,14 @@ import pandas as pd
 import requests
 from pydantic import ValidationError
 
+from juscraper.common.datas import converter_intervalo_usuario
+from juscraper.core.corpo_json import corpo_json_objeto, exigir_json
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.parse_utils import coerce_date_columns, corpo_json_objeto, exigir_json
+from juscraper.core.tabelas import coerce_date_columns
 from juscraper.core.waf import USER_AGENT, WAF_COOKIE, WafDoPortal, obter_waf_token, requisitar_com_renovacao
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import (
-    converter_intervalo_usuario,
     normalize_datas,
     normalize_paginas,
     pop_datas_canonicas,

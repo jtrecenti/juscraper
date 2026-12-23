@@ -1,7 +1,15 @@
-"""Remoção de acentos, transliteração para ASCII e chave de comparação de texto, sem dependência externa."""
+"""Texto: limpeza de HTML em texto, codificação, acentos e chave de comparação, sem dependência externa.
 
+São os únicos leitores aceitos em ``src/`` para o HTML de campo de texto
+(:func:`clean_html`, :func:`html_para_texto`); a árvore HTML (``lxml``) fica em
+``core/html.py``.
+"""
+from __future__ import annotations
+
+import html
 import re
 import unicodedata
+from typing import overload
 
 #: Exceções à decomposição NFKD, geradas a partir do ``unidecode``; os blocos
 #: cobertos e a conferência caractere a caractere estão em ``tests/utils/test_texto.py``.
@@ -214,3 +222,210 @@ def chave_de_comparacao(texto: str) -> str:
         True
     """
     return " ".join(para_ascii(texto).split()).casefold()
+
+
+# Caracteres invisíveis que separam letras de uma mesma palavra: ``"MANDADO\u200c
+# \u200cDE"`` no TJES, ``"§\xad 3º"`` no TJPI. Hífen discricionário e os de
+# largura zero (espaço, não-agregador e agregador).
+_INVISIVEIS = ("\xad", "\u200b", "\u200c", "\u200d")
+
+# Caractere de controle C1 -> o caractere do windows-1252 com o mesmo byte
+# (ver :func:`traduzir_c1_cp1252`). Os bytes 0x81, 0x8D, 0x8F, 0x90 e 0x9D não têm
+# caractere no windows-1252 e ficam como vieram (cinco ocorrências, de ``\x9d`` e
+# ``\x81``, nas movimentações do STM na coleta de 05/12/2026).
+_C1_PARA_CP1252 = {
+    chr(byte): bytes([byte]).decode("cp1252")
+    for byte in range(0x80, 0xA0)
+    if byte not in (0x81, 0x8D, 0x8F, 0x90, 0x9D)
+}
+# Só o trecho com controle C1 passa pelo mapa: o ``str.translate`` consultaria o
+# mapa a cada caractere da página depois do primeiro acento.
+_C1 = re.compile(f"[{''.join(_C1_PARA_CP1252)}]")
+
+# Trechos que o navegador não mostra: comentários (o Word guarda neles o XML de
+# estilos, que virava ``"Normal 0 21 false ..."`` no TJAP), o conteúdo de
+# ``<style>``, ``<script>`` e ``<title>`` (``"p{text-align: justify;}"`` no
+# TJRN) e a tag cortada no fim do texto (``'<p dir="ltr" s...'``). Sem o
+# fechamento, o comentário e esses blocos valem até o fim, como no navegador.
+_SEM_TEXTO_RE = re.compile(
+    r"<!--.*?(?:-->|\Z)|<(style|script|title)\b[^>]*>.*?(?:</\1\s*>|\Z)|<[a-zA-Z/][^<>\n]*\Z",
+    re.DOTALL | re.IGNORECASE,
+)
+# Tags de bloco e ``<br>``, que abrem uma linha nova; ``<td>``/``<th>`` separam
+# células com espaço. As demais (``<b>``, ``<span>``, ``<font>``...) somem sem
+# deixar espaço, como no navegador: ``"<b>dano</b>,"`` vira ``"dano,"``.
+_BLOCOS = (
+    "address|article|aside|blockquote|body|br|caption|center|dd|details|div|dl|"
+    "dt|fieldset|figcaption|figure|footer|form|h[1-6]|header|hr|html|li|main|"
+    "nav|ol|p|pre|section|summary|table|tbody|tfoot|thead|tr|ul"
+)
+_TAG_BLOCO_RE = re.compile(rf"</?(?:{_BLOCOS})\b[^>]*>", re.IGNORECASE)
+_TAG_CELULA_RE = re.compile(r"</?t[dh]\b[^>]*>", re.IGNORECASE)
+# Só ``<`` seguido de letra, ``/`` ou ``!`` abre tag: ``"(<18 anos)"`` fica.
+_TAG_ABERTA_RE = re.compile(r"<[a-zA-Z/!][^<>]*>")
+# Marca o fim de linha até o fim da limpeza, para que o ``\n`` do código-fonte
+# e o de ``&#10;`` contem como espaço.
+_SEPARADOR_DE_LINHA = "\x00"
+
+
+def clean_html(text: str | None, *, decode_entities: bool = True) -> str | None:
+    r"""Converte HTML de campo curto (nome, classe, relator) em texto numa linha só.
+
+    Lê o HTML como :func:`html_para_texto` e junta com espaço as linhas que ela separaria.
+
+    Args:
+        text: Conteúdo bruto. ``None``/string vazia são retornados sem alteração.
+        decode_entities: Se ``True`` (default), decodifica as entidades HTML
+            (``html.unescape``); se ``False``, elas ficam como vieram.
+
+    Returns:
+        Texto limpo numa linha, ou o input sem alteração quando vazio/``None``.
+
+    Examples: Exemplo
+        >>> clean_html("<p>Des.(a) <b>Fulano</b>,</p><p>relator</p>")
+        'Des.(a) Fulano, relator'
+    """
+    if not text:
+        return text
+    return " ".join(_linhas_do_html(text, decode_entities=decode_entities))
+
+
+def html_para_texto(text: str | None, *, preservar_quebras: bool = False) -> str | None:
+    r"""Converte HTML de texto longo em texto com um parágrafo por linha.
+
+    Para ementa e inteiro teor; campos curtos vão por :func:`clean_html`.
+    ``<br>`` e as tags de bloco viram ``\n``; como no navegador, a quebra do
+    código-fonte vale um espaço, as demais tags somem sem deixar espaço, e
+    comentários, ``<style>``, ``<script>`` e ``<title>`` saem com o conteúdo.
+    Depois, :func:`normalizar_texto`, espaços colapsados e linhas vazias fora.
+
+    Args:
+        text: HTML bruto. ``None``/string vazia são retornados sem alteração.
+        preservar_quebras: Se ``True``, a quebra de linha do texto também
+            separa linhas, como ``<br>`` (texto em ``white-space: pre-line``).
+
+    Returns:
+        O texto com um parágrafo por linha, ou o input quando vazio/``None``.
+
+    Examples: Exemplo
+        >>> html_para_texto("<p>EMENTA: <b>DANO</b>, MORAL.</p><p>Recurso&nbsp;provido.</p>")
+        'EMENTA: DANO, MORAL.\nRecurso provido.'
+    """
+    if not text:
+        return text
+    return "\n".join(_linhas_do_html(text, preservar_quebras=preservar_quebras))
+
+
+def _linhas_do_html(
+    text: str, *, preservar_quebras: bool = False, decode_entities: bool = True
+) -> list[str]:
+    """Linhas não vazias do texto de ``text``, como :func:`html_para_texto` as separa."""
+    if "<" in text:
+        text = _SEM_TEXTO_RE.sub("", text)
+        if preservar_quebras:
+            text = text.replace("\r", _SEPARADOR_DE_LINHA).replace("\n", _SEPARADOR_DE_LINHA)
+        text = _TAG_BLOCO_RE.sub(_SEPARADOR_DE_LINHA, text)
+        text = _TAG_ABERTA_RE.sub("", _TAG_CELULA_RE.sub(" ", text))
+    elif preservar_quebras:
+        text = text.replace("\r", _SEPARADOR_DE_LINHA).replace("\n", _SEPARADOR_DE_LINHA)
+    if decode_entities and "&" in text:
+        text = html.unescape(text)
+    text = normalizar_texto(text)
+    if _SEPARADOR_DE_LINHA not in text:
+        uma = " ".join(text.split())
+        return [uma] if uma else []
+    linhas = (" ".join(linha.split()) for linha in text.split(_SEPARADOR_DE_LINHA))
+    return [linha for linha in linhas if linha]
+
+
+#: O inverso de :data:`_C1_PARA_CP1252`: o caractere do windows-1252 -> o byte 0x80-0x9F.
+_CP1252_ALTO = {caractere: ord(controle) for controle, caractere in _C1_PARA_CP1252.items()}
+#: Um par de mojibake: o primeiro byte de um caractere UTF-8 de dois bytes lido como windows-1252 ("Ã", "Â")
+#: seguido do segundo byte lido do mesmo jeito (0x80-0xBF: o caractere do windows-1252 ou o controle C1 cru).
+_PAR_MOJIBAKE = re.compile("[ÂÃ][\x80-\xbf" + "".join(_CP1252_ALTO) + "]")
+#: Aspas, aspas angulares e reticências (cruas ou do windows-1252), que também fecham uma palavra terminada
+#: num "Ã" legítimo (``"“MAÇÔ``).
+_FECHAM_PALAVRA = frozenset("”’»«…\x94\x92\x85")
+
+
+def _par_legitimo(par: re.Match[str]) -> bool:
+    """Se o par é um "Ã" legítimo seguido de espaço ou pontuação, e não mojibake.
+
+    O espaço sem quebra conta só depois de maiúscula; aspas e reticências, só sem letra
+    depois (o ``"ANTÃ”NIO"`` é o ``Ô``).
+    """
+    texto, inicio, fim = par.string, par.start(), par.end()
+    if texto[inicio + 1] == "\xa0":
+        return inicio > 0 and texto[inicio - 1].isupper()
+    return texto[inicio + 1] in _FECHAM_PALAVRA and not (fim < len(texto) and texto[fim].isalpha())
+
+
+def _desfazer_par(par: re.Match[str]) -> str:
+    """O caractere que o par codificava; todo par de ``_PAR_MOJIBAKE`` é um UTF-8 de dois bytes válido."""
+    if _par_legitimo(par):
+        return par.group(0)
+    return bytes(_CP1252_ALTO.get(ch, ord(ch)) for ch in par.group(0)).decode("utf-8")
+
+
+def desfazer_mojibake(texto: str) -> str:
+    r"""Desfaz o UTF-8 que a origem gravou como windows-1252 (``"IntimaÃ§Ã£o"`` volta a ``"Intimação"``).
+
+    Troca par a par (``Ã``/``Â`` + segundo byte), e não o texto inteiro, para
+    pegar o texto misto, e repete até nada mudar (texto convertido mais de uma
+    vez). Só caracteres de dois bytes; o "Ã" legítimo no fim da palavra
+    (``"IRMÃ\xa0DE"``) fica, e a caixa não é adivinhada (``"ROGÃ©RIO"`` vira ``"ROGéRIO"``).
+
+    Examples: Exemplo
+        >>> desfazer_mojibake("IntimaÃ§Ã£o do Ã³rgÃ£o")
+        'Intimação do órgão'
+        >>> desfazer_mojibake("SÃO PAULO")
+        'SÃO PAULO'
+    """
+    # Cada troca encurta o texto (dois caracteres viram um), e o laço para quando nada mais muda.
+    while (novo := _PAR_MOJIBAKE.sub(_desfazer_par, texto)) != texto:
+        texto = novo
+    return texto
+
+
+def traduzir_c1_cp1252(texto: str) -> str:
+    r"""Troca os controles C1 (U+0080 a U+009F) pelos caracteres do windows-1252.
+
+    ``"\x93x\x94"`` vira ``"“x”"``. Os códigos sem caractere no windows-1252
+    (0x81, 0x8D, 0x8F, 0x90, 0x9D) ficam como vieram.
+    """
+    return _C1.sub(lambda achado: _C1_PARA_CP1252[achado.group()], texto)
+
+
+@overload
+def normalizar_texto(texto: str) -> str: ...
+
+
+@overload
+def normalizar_texto(texto: object) -> object: ...
+
+
+def normalizar_texto(texto: object) -> object:
+    r"""Normaliza fins de linha, espaço não separável e caracteres invisíveis.
+
+    Troca ``\r\n`` e ``\r`` por ``\n`` e ``\xa0`` por espaço, e remove ``\xad``
+    e os caracteres de largura zero. Não colapsa espaços nem mexe em quebras de
+    linha. Para texto corrido; colunas ``*_html`` e ``*_rtf`` ficam como vieram.
+    O que não for ``str`` volta sem alteração.
+    """
+    if not isinstance(texto, str):
+        return texto
+    texto = texto.replace("\r\n", "\n").replace("\r", "\n").replace("\xa0", " ")
+    # ``replace`` em sequência sai bem mais barato que ``translate`` em texto
+    # acentuado, e não aloca nada quando o caractere não aparece.
+    for invisivel in _INVISIVEIS:
+        texto = texto.replace(invisivel, "")
+    return texto
+
+
+def clean_document_text(text: str | None) -> str | None:
+    """Limpa o texto bruto de documento da API da PDPJ; ``None`` quando vazio ou só espaço."""
+    if not text:
+        return None
+    cleaned = normalizar_texto(text.replace("\x00", "").replace("\x1a", ""))
+    cleaned = cleaned.replace("\u2028", "\n").replace("\u2029", "\n")
+    return cleaned.strip() or None
