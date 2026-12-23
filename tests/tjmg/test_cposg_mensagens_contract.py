@@ -2,7 +2,7 @@
 
 O teste de mutação mostrou que trocar o texto do aviso, o nome do método que
 o abre, a contagem das páginas que o captcha deixou sem consulta, o rótulo de
-cada falha (``falhas_da_tabela``, que sem a pasta também lê a tabela) e a unidade da pasta (o número,
+cada falha lida da pasta (``falhas_da_tabela``) e a unidade da pasta (o número,
 e não a página) passava: os contratos casavam só um trecho da mensagem. Aqui ela é comparada inteira, e as respostas
 são os samples reais de ``tests/tjmg/samples/cposg``.
 """

@@ -22,6 +22,7 @@ import requests
 
 from juscraper.courts.tjrj.client import TJRJScraper
 from juscraper.courts.tjrj.download import (
+    _FORMULARIO,
     FORM_URL,
     RESULT_URL,
     build_cjsg_payload,
@@ -29,6 +30,7 @@ from juscraper.courts.tjrj.download import (
     extract_viewstate_fields,
 )
 from juscraper.courts.tjrj.schemas import InputCJSGTJRJ
+from juscraper.utils.pagination import exigir_pagina
 
 from ._util import dump, samples_dir_for
 
@@ -48,7 +50,7 @@ def _form_and_postback(
     """
     get_resp = session.get(FORM_URL, timeout=30)
     get_resp.raise_for_status()
-    default_year = extract_default_year(get_resp.text)
+    default_year = extract_default_year(exigir_pagina(get_resp.text, _FORMULARIO, url=FORM_URL))
     body = build_cjsg_payload(
         extract_viewstate_fields(get_resp.text), InputCJSGTJRJ.model_validate({"pesquisa": pesquisa, "origem": origem}),
         ano_inicio=ano or default_year, ano_fim=ano or default_year,

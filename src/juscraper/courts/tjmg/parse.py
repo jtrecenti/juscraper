@@ -45,8 +45,8 @@ _CATEGORIA_RE = re.compile(
 )
 # A busca comum com resultados demais, no aviso da página no lugar da lista: "Sua pesquisa encontrou muitos
 # resultados (11.170) e não pode ser exibida". Só no aviso: a ementa que cite a expressão não é a recusa.
-_MUITOS_RESULTADOS_RE = re.compile(
-    r'<p class="aviso">\s*Sua pesquisa encontrou muitos resultados\s*\(([\d.,]+)\)', re.IGNORECASE
+MUITOS_RESULTADOS_RE = re.compile(
+    r'<p class="aviso">[^<]*?muitos resultados\s*\(([\d.,]+)\)', re.IGNORECASE
 )
 _HREF_RE = re.compile(r"""href=["']([^"']*)["']""", re.IGNORECASE)
 _PROC_ID_RE = re.compile(
@@ -118,7 +118,7 @@ def total_de_muitos_resultados(html: str) -> int | None:
     medido em 30/11/2026, os 11.170 de "dano moral" de 01/01 a 31/03/2025 são a
     soma das buscas de cada mês (1.905, 5.124 e 4.141).
     """
-    m = _MUITOS_RESULTADOS_RE.search(html)
+    m = MUITOS_RESULTADOS_RE.search(html)
     return int(m.group(1).replace(".", "").replace(",", "")) if m else None
 
 

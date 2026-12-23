@@ -158,6 +158,9 @@ class TestExtractTotal:
         # Cascata: o aviso primeiro. Caso patologico que documenta a ordem.
         assert _extract_total(f"{self._aviso('5')} ... totalLinhas=99") == 5
 
+    def test_muitos_resultados_com_outro_texto_antes_no_aviso(self):
+        assert _extract_total('<p class="aviso">A busca retornou muitos resultados (7.001).') == 7001
+
     def test_muitos_resultados_fora_do_aviso_nao_conta(self):
         # A frase numa ementa da lista não é a recusa: vale o ``totalLinhas``.
         html = "<strong>Ementa:</strong> Sua pesquisa encontrou muitos resultados (5) ... totalLinhas=99"
