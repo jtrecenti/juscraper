@@ -1,8 +1,8 @@
 """O laço de páginas comum dos raspadores, com coleta parcial, conferência e retomada."""
 from __future__ import annotations
 
-import itertools
-from collections.abc import Callable, Iterable, Iterator, Sequence
+from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
+from contextlib import closing
 from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
@@ -405,7 +405,8 @@ def paginas_restantes(
     if feitas == len(validas):
         return
     restantes = (pagina for pagina in validas if pagina != inicial)
-    yield from tqdm(restantes, desc=descricao, total=len(validas), initial=feitas, disable=descricao is None)
+    with tqdm(restantes, desc=descricao, total=len(validas), initial=feitas, disable=descricao is None) as barra:
+        yield from barra
 
 
 class TarefaDePagina(NamedTuple):
@@ -436,19 +437,30 @@ def _executar_em_memoria(laco: _Laco[_Pagina], parcial: _Parcial[_Pagina]) -> li
     if inicial in validas and itens_da_pagina is not None:
         laco.conferencia.conferir_itens(inicial, itens_da_pagina(laco.first))
     resultados: list[_Pagina] = []
-    barra = tqdm(validas, desc=f"Baixando páginas {laco.tribunal}", disable=len(validas) <= 1)
-    tarefas = itertools.chain(
-        (TarefaDePagina(pagina, 0, laco.conferencia, pagina) for pagina in barra),
-        () if plano is None else plano.tarefas({}, laco.tribunal),
-    )
-    for posicao, tarefa in enumerate(tarefas):
-        try:
-            conteudo = _pagina_em_memoria(laco, tarefa)
-        except Exception as exc:
-            parcial.levantar(resultados, validas[posicao:] if tarefa.passada == 0 else [], exc, plano)
-            raise
-        resultados.append(conteudo)
+    with closing(_tarefas(laco, validas, {})) as tarefas:
+        for posicao, tarefa in enumerate(tarefas):
+            try:
+                conteudo = _pagina_em_memoria(laco, tarefa)
+            except Exception as exc:
+                parcial.levantar(resultados, validas[posicao:] if tarefa.passada == 0 else [], exc, plano)
+                raise
+            resultados.append(conteudo)
     return resultados
+
+
+def _tarefas(
+    laco: _Laco[_Pagina], paginas: list[int], gravadas: dict[int, PaginaGravada]
+) -> Generator[TarefaDePagina, None, None]:
+    """As tarefas da primeira passada (``paginas``) e as das passadas extras.
+
+    Quem percorre fecha o gerador na saída (``closing``), e com ele as barras, também quando uma falha sobe
+    (ver ``tests/test_barras_de_progresso.py``).
+    """
+    with tqdm(paginas, desc=f"Baixando páginas {laco.tribunal}", disable=len(paginas) <= 1) as barra:
+        for pagina in barra:
+            yield TarefaDePagina(pagina, 0, laco.conferencia, pagina)
+    if laco.plano is not None:
+        yield from laco.plano.tarefas(gravadas, laco.tribunal)
 
 
 def _pagina_em_memoria(laco: _Laco[_Pagina], tarefa: TarefaDePagina) -> _Pagina:
@@ -490,21 +502,17 @@ def _executar_na_retomada(
     faltam = [pagina for pagina in laco.validas if pagina not in gravadas]
     if plano is not None:
         plano.semear(gravadas)
-    barra = tqdm(faltam, desc=f"Baixando páginas {laco.tribunal}", disable=len(faltam) <= 1)
-    tarefas = itertools.chain(
-        (TarefaDePagina(pagina, 0, laco.conferencia, pagina) for pagina in barra),
-        () if plano is None else plano.tarefas(gravadas, laco.tribunal),
-    )
-    for tarefa in tarefas:
-        if tarefa.passada == 0 and tarefa.pagina == laco.inicial:
-            conteudo = laco.first
-        else:
-            conteudo = _pedir_com_retomada(laco.pedir, tarefa.pagina, retomada, ler_parcial)
-        try:
-            _gravar_pagina(laco, retomada, ler_parcial, tarefa, conteudo)
-        except Exception as exc:
-            retomada.levantar_parcial(exc, lambda: ler_parcial([]))
-            raise
+    with closing(_tarefas(laco, faltam, gravadas)) as tarefas:
+        for tarefa in tarefas:
+            if tarefa.passada == 0 and tarefa.pagina == laco.inicial:
+                conteudo = laco.first
+            else:
+                conteudo = _pedir_com_retomada(laco.pedir, tarefa.pagina, retomada, ler_parcial)
+            try:
+                _gravar_pagina(laco, retomada, ler_parcial, tarefa, conteudo)
+            except Exception as exc:
+                retomada.levantar_parcial(exc, lambda: ler_parcial([]))
+                raise
 
 
 @dataclass
@@ -548,10 +556,11 @@ class _PlanoDeRepasse(Generic[_Pagina]):
             self.feitas = passada
             faltam = [p for p in range(1, self.n_pags + 1) if passada * self.n_pags + p not in gravadas]
             conferencia = self.conferencia()
-            barra = tqdm(faltam, desc=f"Baixando páginas {tribunal} (passada {passada + 1})", disable=len(faltam) <= 1)
-            for pagina in barra:
-                self.em_curso = (passada, pagina)
-                yield TarefaDePagina(pagina, passada, conferencia, passada * self.n_pags + pagina)
+            descricao = f"Baixando páginas {tribunal} (passada {passada + 1})"
+            with tqdm(faltam, desc=descricao, disable=len(faltam) <= 1) as barra:
+                for pagina in barra:
+                    self.em_curso = (passada, pagina)
+                    yield TarefaDePagina(pagina, passada, conferencia, passada * self.n_pags + pagina)
         avisar_o_que_faltou(f"{tribunal}: a busca", self.total, self.vistas, self.feitas, self.aviso)
 
     def mensagem_da_falha(self, n_baixadas: int, exc: Exception) -> str:

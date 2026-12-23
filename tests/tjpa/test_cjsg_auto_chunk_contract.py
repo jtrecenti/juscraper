@@ -124,5 +124,7 @@ def test_teto_sinalizado_diferente_levanta(mocker, limite):
     corpo["data"].update(totalElements=5000, limiteMaximo=limite)
     responses.add(responses.POST, download.BASE_URL, json=corpo)
 
-    with pytest.raises(PaginaInesperadaError, match="sinaliza um teto"):
+    with pytest.raises(PaginaInesperadaError, match=f"sinaliza um teto de {limite!r} resultados") as erro:
         jus.scraper("tjpa").cjsg("")
+
+    assert (erro.value.tribunal, erro.value.etapa, erro.value.pagina) == ("TJPA", "contagem", 1)

@@ -8,13 +8,11 @@ import pandas as pd
 from tqdm import tqdm
 
 from ...core.avisos import avisar
-from ...core.download import pdf_ja_baixado
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
 from ...core.parse_utils import esvaziar_data_ausente
 from ...utils.cnj import CNJ_FORMATADO_RE
 from ...utils.texto import sem_acento
-from .cpopg_download import caminho_do_documento
 from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,
@@ -134,7 +132,8 @@ def cpopg_parse_manager(
     if (root / 'cpopg').is_dir():
         root = root / 'cpopg'
     files, sem_arquivo = arquivos_e_falhas(root, arquivos_candidatos(root), pedidos)
-    parsed, falhas = _ler_arquivos(tqdm(files, desc="Processando documentos"))
+    with tqdm(files, desc="Processando documentos") as barra:
+        parsed, falhas = _ler_arquivos(barra)
     if not parsed and not sem_arquivo:
         raise _nothing_parsed_error(root, len(files), falhas)
     result = _com_falhas(parsed, falhas, sem_arquivo)
@@ -472,23 +471,18 @@ def _movement_description(cell: HtmlElement) -> str:
     return ' '.join(partes)
 
 
-def _movement_document(row: HtmlElement, path: str) -> dict:
-    """Document linked to the movement: code, whether it opens without password, and the PDF if downloaded.
+def _movement_document(row: HtmlElement) -> dict:
+    """Document linked to the movement: code and whether it opens without password.
 
-    Rows without a document get ``None`` in the three columns. The PDF is the
-    one ``cpopg_download(..., download_pecas=True)`` saves next to the HTML; an
-    empty file, or one that does not start with ``%PDF-``, counts as missing.
+    Rows without a document get ``None`` in both columns. ``caminho_documento``
+    stays ``None`` here: the parser only reads the HTML, and the ``cpopg`` of
+    :mod:`.cpopg` fills it with the PDF that ``download_pecas`` saved.
     """
     link = css_first(row, 'a.linkMovVincProc')
     documento = documento_vinculado(link) if link is not None else None
     if documento is None:
         return dict.fromkeys(('cd_documento', 'documento_publico', 'caminho_documento'))
-    pdf = caminho_do_documento(Path(path).parent, documento.cd_documento)
-    return {
-        'cd_documento': documento.cd_documento,
-        'documento_publico': documento.publico,
-        'caminho_documento': str(pdf) if pdf_ja_baixado(pdf) else None,
-    }
+    return {'cd_documento': documento.cd_documento, 'documento_publico': documento.publico, 'caminho_documento': None}
 
 
 def _extract_movements(doc: HtmlElement, path: str) -> list[dict]:
@@ -505,7 +499,7 @@ def _extract_movements(doc: HtmlElement, path: str) -> list[dict]:
             'data': element_text(cells[0], strip=True),
             'movimento': _movement_description(description_cell),
             'observacao': element_text(italic_span, strip=True) if italic_span is not None else '',
-            **_movement_document(row, path),
+            **_movement_document(row),
         })
     return movements
 

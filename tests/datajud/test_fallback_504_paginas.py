@@ -128,7 +128,8 @@ def test_barra_de_progresso_conta_paginas_e_nao_pedacos(scraper, monkeypatch):
     with pytest.warns(UserWarning, match="504/timeout"):
         scraper.listar_processos(tribunal="TJSP", paginas=range(1, 3), tamanho_pagina=400)
 
-    assert sum(chamada.args[0] for chamada in tqdm.return_value.update.call_args_list) == 2
+    barra = tqdm.return_value.__enter__.return_value
+    assert sum(chamada.args[0] for chamada in barra.update.call_args_list) == 2
 
 
 @responses.activate

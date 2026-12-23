@@ -103,8 +103,29 @@ def _apontar_documentos(movimentacoes: pd.DataFrame, origem: str, destino: str |
 
 def _pdf_no_destino(arquivo: str, documento: str, origem: str, destino: str | Path) -> str | None:
     """O PDF do ``documento`` em ``destino``, pelo caminho do HTML ``arquivo`` relativo a ``origem``, ou ``None``."""
-    pdf = caminho_do_documento(Path(destino) / Path(arquivo).parent.relative_to(origem), documento)
+    return _pdf_baixado(Path(destino) / Path(arquivo).parent.relative_to(origem), documento)
+
+
+def _pdf_baixado(pasta_processo: Path, documento: str) -> str | None:
+    """O PDF do ``documento`` na pasta do processo, ou ``None``: o vazio, ou que não começa com ``%PDF-``, falta."""
+    pdf = caminho_do_documento(pasta_processo, documento)
     return str(pdf) if pdf_ja_baixado(pdf) else None
+
+
+def _com_documentos(tabelas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
+    """As ``tabelas`` do parse com o PDF que ``download_pecas`` gravou junto do HTML em ``caminho_documento``.
+
+    O parse só lê o HTML e deixa a coluna ``None``. Cada documento cujo PDF
+    está em ``<pasta do HTML>/documentos/<cdDocumento>.pdf``
+    (:func:`~.cpopg_download.caminho_do_documento`) ganha o caminho dele.
+    """
+    movimentacoes = tabelas["movimentacoes"]
+    caminhos = [
+        _pdf_baixado(Path(arquivo).parent, documento) if isinstance(documento, str) else None
+        for arquivo, documento in zip(movimentacoes["file_path"], movimentacoes["cd_documento"], strict=True)
+    ]
+    # Os stubs do pandas não aceitam ``None`` numa lista de valores de coluna.
+    return {**tabelas, "movimentacoes": movimentacoes.assign(caminho_documento=caminhos)}  # type: ignore[arg-type]
 
 
 class EsajCpopgScraper(EsajSearchScraper):
@@ -233,7 +254,7 @@ class EsajCpopgScraper(EsajSearchScraper):
             # Sem o aviso do download: o parse lê as falhas que ele gravou na
             # pasta e avisa uma vez só, junto com as de leitura.
             self._baixar_cpopg(inp, str(pasta))
-            result = cpopg_parse_manager(str(pasta), metodo=self._rotulo("cpopg"), pedidos=ids)
+            result = _com_documentos(cpopg_parse_manager(str(pasta), metodo=self._rotulo("cpopg"), pedidos=ids))
             if inp.diretorio is not None:
                 result["movimentacoes"] = _mover_documentos(result["movimentacoes"], str(pasta), inp.diretorio)
         shutil.rmtree(pasta)
@@ -364,7 +385,7 @@ class EsajCpopgScraper(EsajSearchScraper):
 
         def baixar(raiz: str, retomada: Retomada | None) -> object:
             def tabela_do_processo(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:
-                tabelas = tabelas_do_processo(arquivos, sem_arquivo)
+                tabelas = _com_documentos(tabelas_do_processo(arquivos, sem_arquivo))
                 if destino is not None:
                     tabelas["movimentacoes"] = _apontar_documentos(tabelas["movimentacoes"], raiz, destino)
                 return tabelas
@@ -407,4 +428,4 @@ class EsajCpopgScraper(EsajSearchScraper):
             # A junção põe as colunas na ordem em que aparecem; a ordem fixa é a de sem retomada.
             tabelas["basicos"] = ordenar_basicos(tabelas["basicos"])
             return tabelas
-        return cpopg_parse_manager(str(path), metodo=self._rotulo("cpopg_parse"))
+        return _com_documentos(cpopg_parse_manager(str(path), metodo=self._rotulo("cpopg_parse")))

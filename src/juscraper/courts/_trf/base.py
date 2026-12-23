@@ -18,7 +18,6 @@ import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
-from tqdm import tqdm
 
 from ...core.anti_bot import BROWSER_HEADERS
 from ...core.base import PastaDeDownloadMixin, exigir_inteiro_positivo, recusar_kwargs_sem_efeito
@@ -262,7 +261,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
         """
         self._renovacoes_falhas = 0
         return consultar_em_lote(
-            tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} cpopg"),
+            cnjs,
             LoteDeItens[str, _Consulta](
                 lambda cnj: self._consultar(cnj, pecas_dir),
                 # A renovação que falha nas peças encerra o lote numa linha lida, sem motivo.
@@ -274,6 +273,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 valido=numero_de_processo_valido,
             ),
             retomada=retomada,
+            descricao=f"{self.TRIBUNAL_NAME} cpopg",
         )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF, cnjs: list[str], pecas_dir: str | None) -> str:
