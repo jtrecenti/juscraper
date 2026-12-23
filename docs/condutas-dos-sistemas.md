@@ -270,6 +270,8 @@ No Falcão, o servidor responde ao acaso, a qualquer busca, HTTP 400 com a mensa
 
 No CJPG do TJSP, o próprio total muda entre duas buscas iguais. Em 16/12/2026, a busca pelas ações penais ordinárias de 05/09/2023 anunciou 530 resultados numa sessão e 552 noutra, com a mesma primeira página; a de 04/09/2023 anunciou 521 e, depois, 531. Uma só busca de 05/09/2023 trouxe 539 sentenças diferentes, mais que os 530 anunciados antes. O mesmo portal lista uma sentença duas vezes na mesma página, e o total a conta duas vezes: em 04/09/2023, 531 resultados eram 530 sentenças.
 
+No CJSG do TJSP, o total também muda, em poucas unidades. Em 22/12/2026, a busca por "dano moral" nas apelações cíveis julgadas de 01/06/2025 a 15/06/2025 anunciou 7.966 acórdãos e, um minuto depois, 7.967; a mesma busca nas apelações cíveis e nos agravos de instrumento, 9.616 e, depois, 9.621.
+
 **Por que passa despercebido.** Os resultados são reais, só que de outra pergunta.
 
 **O efeito na pesquisa.** No TJRJ, 20 consultas com termos, anos e origens diferentes deram todas o mesmo total, **962**. No TJRR, uma busca filtrada para 2024 voltou com julgados de novembro de 2026.

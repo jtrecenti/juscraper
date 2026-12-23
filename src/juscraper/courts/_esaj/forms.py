@@ -3,7 +3,7 @@
 Mirrors the exact payload sent by the 5 eSAJ-puros scrapers
 (TJAC/TJAL/TJAM/TJCE/TJMS) before this refactor. TJSP has a slightly
 different body (no ``conversationId``, no ``dtPublicacao*``, different
-field order) and builds its own in ``juscraper.courts.tjsp.forms``; the
+field order) and builds its own in ``TJSPScraper._build_cjsg_body``; the
 fields both bodies share come from :func:`campos_comuns_cjsg`.
 """
 from __future__ import annotations

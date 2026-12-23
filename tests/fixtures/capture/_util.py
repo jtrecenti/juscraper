@@ -203,7 +203,7 @@ def make_tjsp_cjsg_body(  # noqa: PLR0913 - um parâmetro por filtro do portal
 ) -> dict:
     """Build the form body sent by the TJSP cjsg scraper.
 
-    Mirrors ``src/juscraper/courts/tjsp/forms.py::build_tjsp_cjsg_body`` so
+    Mirrors ``src/juscraper/courts/tjsp/client.py::TJSPScraper._build_cjsg_body`` so
     contract matchers can assert payload equality. Differences from the
     eSAJ-puros body: no ``conversationId``/``dtPublicacao*``; the
     ``*TreeSelection`` fields carry filter values rather than empty strings;
