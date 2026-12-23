@@ -15,12 +15,18 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError
+from juscraper.core.exceptions import (
+    BuscaRecusadaError,
+    ColetaParcialError,
+    InvalidJSONResponseError,
+    RetryExhaustedError,
+)
 from juscraper.courts.tse import client
 from juscraper.courts.tse.download import (
     CAMPO_INTEIRO_TEOR,
     CAMPOS_DA_BUSCA,
     PORTAL,
+    ServidorDaBuscaError,
     VerificacaoAntirroboError,
 )
 from juscraper.courts.tse.parse import cjsg_parse
@@ -330,7 +336,7 @@ def test_token_recusado_tenta_outro_token_na_mesma_pagina():
 
     df = jus.scraper("tse").cjsg("outdoor", paginas=1)
 
-    assert [corpo_json_enviado(c.request)["captchaToken"] for c in responses.calls] == ["token-1", "token-2"]
+    assert _tokens_enviados() == ["token-1", "token-2"]
     assert len(df) == len(_registros("single_page.json"))
 
 
@@ -342,6 +348,104 @@ def test_token_recusado_duas_vezes_levanta():
 
     with pytest.raises(VerificacaoAntirroboError, match="antirrobô"):
         jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+
+def _tokens_enviados() -> list[str]:
+    return [corpo_json_enviado(c.request)["captchaToken"] for c in responses.calls]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_erro_do_servidor_repete_a_pagina_com_um_token_novo(pausas):
+    """O servidor pode gastar o token e responder 5xx: a nova tentativa leva outro, depois do backoff do perfil."""
+    responses.add(responses.POST, URL_TSE, status=503)
+    _add("single_page.json")
+
+    df = jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+    assert _tokens_enviados() == ["token-1", "token-2"]
+    assert pausas == [2.0]
+    assert len(df) == len(_registros("single_page.json"))
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_erro_do_servidor_persistente_diz_que_foi_o_servidor():
+    """Três 5xx, cada um com token novo, terminam em erro do servidor, não em recusa do antirrobô."""
+    for _ in range(3):
+        responses.add(responses.POST, URL_TSE, status=502)
+
+    with pytest.raises(ServidorDaBuscaError, match="HTTP 502 nas 3 tentativas da página 1") as erro:
+        jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+    assert not isinstance(erro.value, VerificacaoAntirroboError)
+    assert isinstance(erro.value, RetryExhaustedError)
+    assert (erro.value.status_code, erro.value.attempts) == (502, 3)
+    assert "servidor, não do token" in str(erro.value)
+    assert _tokens_enviados() == ["token-1", "token-2", "token-3"]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_429_espera_o_retry_after_antes_do_token_novo(pausas):
+    responses.add(responses.POST, URL_TSE, status=429, headers={"Retry-After": "7"})
+    _add("single_page.json")
+
+    jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+    assert _tokens_enviados() == ["token-1", "token-2"]
+    assert pausas == [7.0]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_corpo_sem_json_repete_com_um_token_novo():
+    responses.add(responses.POST, URL_TSE, body="<html>erro</html>", content_type="text/html")
+    _add("single_page.json")
+
+    jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+    assert _tokens_enviados() == ["token-1", "token-2"]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_corpo_sem_json_persistente_levanta_o_erro_do_json():
+    for _ in range(3):
+        responses.add(responses.POST, URL_TSE, body="<html>erro</html>", content_type="text/html")
+
+    with pytest.raises(InvalidJSONResponseError):
+        jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+    assert _tokens_enviados() == ["token-1", "token-2", "token-3"]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_max_retries_da_politica_limita_as_tentativas_com_token_novo():
+    """O ``max_retries`` do perfil ``cjsg`` conta as tentativas do laço de tokens; a camada HTTP não repete."""
+    responses.add(responses.POST, URL_TSE, status=500)
+    responses.add(responses.POST, URL_TSE, status=500)
+    _add("single_page.json")
+
+    with pytest.raises(ServidorDaBuscaError, match="2 tentativas"):
+        jus.scraper("tse", politica={"cjsg": {"max_retries": 2}}).cjsg("outdoor", paginas=1)
+
+    assert _tokens_enviados() == ["token-1", "token-2"]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_erro_do_servidor_nao_gasta_as_tentativas_do_antirrobo():
+    """O 5xx conta nas tentativas do servidor; a recusa do token, nas do antirrobô."""
+    responses.add(responses.POST, URL_TSE, status=503)
+    _add("falha_antirrobo.json")
+    _add("single_page.json")
+
+    df = jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+    assert _tokens_enviados() == ["token-1", "token-2", "token-3"]
+    assert len(df) == len(_registros("single_page.json"))
 
 
 @responses.activate
