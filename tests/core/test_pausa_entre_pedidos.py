@@ -103,6 +103,7 @@ INTERVALOS_GUARDADOS: dict[tuple[str, str], str] = {
     ("core/http.py", "_intervalo"): "o da instância: todos os pedidos do raspador",
     ("courts/stf/_coleta.py", "_entre_buscas"): "o da coleta integral do STF, de uma chamada",
     ("courts/_pje_api/base.py", "_intervalo_pecas"): "o das peças, separado dos pedidos da busca",
+    ("courts/_esaj/recaptcha.py", "_intervalo_entre_tokens"): "na classe: a nota do reCAPTCHA é do navegador e do IP",
     ("courts/stm/client.py", "_intervalo_inteiro_teor"): "o do inteiro teor, outro servidor (www2 e eproc)",
     ("courts/tse/client.py", "_intervalo_inteiro_teor"): "na classe: o serviço limita todas as instâncias juntas",
 }

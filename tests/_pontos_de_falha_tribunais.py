@@ -40,6 +40,7 @@ from juscraper.courts._esaj.cpopg_download import _PecasPublicas
 from juscraper.courts._esaj.cpopg_parse import _ler_arquivos
 from juscraper.courts._esaj.falhas_processo import baixar_processos
 from juscraper.courts._esaj.parse import ler_diretorio
+from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg, RecaptchaSemTokenError, recaptcha_do_cpopg
 from juscraper.courts._esaj.tentativas import com_novas_tentativas, falha_de_transporte_passageira
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
@@ -67,6 +68,7 @@ from tests._amostras_de_falha import (
     sobe_ou,
 )
 from tests._helpers import resposta_falsa
+from tests._pontos_de_falha_core import TRADUZ, esperado_na_renovacao_do_waf
 
 LOG = logging.getLogger("juscraper.testes.matriz")
 
@@ -289,6 +291,24 @@ def _novas_tentativas_do_tjsp(
     return "voltou sem erro"
 
 
+def _token_do_recaptcha(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
+    """O Chrome levanta ``exc`` no pedido do token do reCAPTCHA do cpopg (o TJMS)."""
+    monkeypatch.setattr(RecaptchaDoCpopg, "_pedir_uuid", lambda _self, _sessao: "uuid")
+    captcha = RecaptchaDoCpopg(levantar(exc), recaptcha_do_cpopg("https://esaj.tjxx.jus.br/cpopg5/", "TJXX"))
+    traduzidas: list[RecaptchaSemTokenError] = []
+
+    def chamar() -> None:
+        try:
+            captcha.campos(Mock())
+        except RecaptchaSemTokenError as traduzida:
+            traduzidas.append(traduzida)
+
+    subiu = sobe_ou(exc, chamar)
+    if subiu:
+        return subiu
+    return TRADUZ if traduzidas and traduzidas[0].__cause__ is exc else LINHA
+
+
 def _documento_publico_do_tjsp(
     exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> str:
@@ -379,6 +399,8 @@ PONTOS: dict[str, Ponto] = {
         esperado_sem_encerramento, _documento_publico_do_tjsp,
     ),
     "courts/_esaj/cpopg_parse.py:_ler_arquivos": Ponto(esperado_sem_encerramento, _leitura_do_cpopg),
+    # Como a renovação do cookie do WAF: a falha que propaga sobe; as outras viram ``RecaptchaSemTokenError``.
+    "courts/_esaj/recaptcha.py:RecaptchaDoCpopg._token": Ponto(esperado_na_renovacao_do_waf, _token_do_recaptcha),
     "courts/tjsp/cposg_parse.py:_linhas": Ponto(esperado_sem_encerramento, _leitura_do_cposg),
     "courts/tjsp/eproc/coleta.py:ColetaNoEproc.coletar": Ponto(esperado_na_pagina, _coleta_do_eproc),
     "courts/tjsp/eproc/raspador.py:EprocTJSPMixin._juntar_com_o_esaj": Ponto(esperado_na_pagina, _ambos_no_tjsp),

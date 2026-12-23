@@ -189,7 +189,7 @@ PONTOS_DE_IMPORT: dict[tuple[str, str], tuple[str, str, Callable[[], object]]] =
         "playwright.sync_api",
         lambda: obter_credencial_govbr(timeout=1),
     ),
-    ("courts/tse/navegador.py", "_abrir"): (
+    ("core/token_no_navegador.py", "_abrir"): (
         "playwright",
         "playwright.sync_api",
         _token_do_tse,

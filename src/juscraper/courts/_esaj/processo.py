@@ -5,7 +5,7 @@ O ``show.do``, a busca que cai direto no processo e o
 ("Não foi possível executar esta operação"), o formulário de busca e a sessão
 expirada. Lida ou gravada, essa página daria processo sem partes nem
 movimentações. As conferências daqui servem ao cpopg do eSAJ, ao cposg do TJSP e ao
-acórdão por processo (TJAC e TJSP), e levantam ``PaginaInesperadaError``
+acórdão por processo (TJAC, TJAL, TJAM e TJSP), e levantam ``PaginaInesperadaError``
 (:func:`~juscraper.utils.pagination.exigir_pagina`). A página do tipo certo
 cuja marcação o código não lê (listagem sem processo, link sem código) levanta
 :class:`MarcacaoInesperadaError`: o cpopg e o cposg refazem a busca na
@@ -22,7 +22,7 @@ from __future__ import annotations
 import itertools
 import re
 from collections.abc import Callable, Iterable, Iterator
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 from urllib.parse import parse_qs, urlparse
 
 from ...common.caminhos import safe_path_component
@@ -336,6 +336,23 @@ def linhas_movimentacao(html: str) -> list[HtmlElement]:
     doc = parse_html(html)
     raiz = css_first(doc, "#tabelaTodasMovimentacoes")
     return css_select(doc if raiz is None else raiz, "tr.movimentacaoProcesso")
+
+
+def rota_das_movimentacoes(html_processo: str) -> Literal["pagina", "ajax"] | None:
+    """De onde vêm as movimentações da página do processo do cposg.
+
+    ``"ajax"`` quando ela traz ``#containerMovimentacoesAjax``, que o
+    navegador enche com ``carregarMovimentacoesAjax.do``, mesmo ao lado de uma
+    ``#tabelaTodasMovimentacoes`` (que, vazia, daria processo sem documento);
+    ``"pagina"`` quando só traz a tabela; ``None`` sem nenhum dos dois. A rota
+    sai da página, e não do tribunal: o mesmo tribunal muda de uma à outra.
+    """
+    doc = parse_html(html_processo)
+    if css_first(doc, "#containerMovimentacoesAjax") is not None:
+        return "ajax"
+    if css_first(doc, "#tabelaTodasMovimentacoes") is not None:
+        return "pagina"
+    return None
 
 
 def parse_cursor(html: str) -> str | None:
