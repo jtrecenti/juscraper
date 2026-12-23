@@ -77,7 +77,13 @@ class TJRNScraper(CjsgScraper[InputCJSGTJRN]):
         Returns:
             Uma linha por decisão. ``relator`` é o ``magistrado`` do portal (o juiz,
                 na sentença), e ``tipo_decisao`` é ``"Acórdão"``, ``"Decisão"``
-                (monocrática) ou ``"Sentença"``.
+                (monocrática) ou ``"Sentença"``. O texto completo sai em
+                ``inteiro_teor``, com um parágrafo por linha; nas monocráticas e
+                nas sentenças, que em geral não têm ``ementa``, é o único texto.
+                Nos acórdãos do SAJ, o portal corta a ``ementa`` em 2.000
+                caracteres; a completa está no ``inteiro_teor``, que ali vem sem
+                acentos e começa com um cabeçalho do índice (``VAZIO``, classe,
+                relator, órgão e a ementa, repetida depois no corpo).
                 As datas saem vazias quando o índice grava 30/12/1899 no lugar da
                 que falta, nas decisões do SAJ.
 

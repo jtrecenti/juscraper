@@ -16,7 +16,7 @@ DATA_AUSENTE = date(1899, 12, 30)
 _COLUNAS = [
     "processo", "classe", "orgao_julgador", "colegiado",
     "relator", "tipo_decisao", "data_julgamento", "data_publicacao",
-    "ementa", "sistema", "sigiloso",
+    "ementa", "inteiro_teor", "sistema", "sigiloso",
 ]
 
 
@@ -51,6 +51,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "sistema": source.get("sistema"),
                 "sigiloso": source.get("sigiloso"),
                 "ementa": html_para_texto(source.get("ementa")),
+                "inteiro_teor": html_para_texto(source.get("inteiro_teor")),
             })
 
     df = pd.DataFrame(registros, columns=_COLUNAS)

@@ -151,5 +151,6 @@ class OutputCJSGTJRN(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     classe: str | None = None
     colegiado: str | None = None
     tipo_decisao: str | None = None
+    inteiro_teor: str | None = None
     sistema: str | None = None
     sigiloso: bool | str | None = None
