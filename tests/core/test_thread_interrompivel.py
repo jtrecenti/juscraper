@@ -1,12 +1,13 @@
-"""Testes de :func:`juscraper.core.thread_interrompivel.rodar_em_thread_interrompivel`, sem Playwright."""
+"""Testes de :mod:`juscraper.core.thread_interrompivel` (o helper e a ``ThreadDedicada``), sem Playwright."""
 import ast
+import functools
 import sys
 import threading
 import time
 
 import pytest
 
-from juscraper.core.thread_interrompivel import rodar_em_thread_interrompivel
+from juscraper.core.thread_interrompivel import ThreadDedicada, rodar_em_thread_interrompivel
 from tests import _ctrl_c
 from tests._ast_do_pacote import arvores_do_pacote, importa_modulo, nos_da_arvore
 from tests._ctrl_c import ctrl_c_na_espera
@@ -64,6 +65,87 @@ def test_ctrl_c_noutra_thread_interrompe_a_espera_e_chama_ao_interromper():
     assert not falha_do_envio, falha_do_envio
     assert decorrido < 5
     assert chamadas_na_principal == [True]
+
+
+def test_thread_dedicada_roda_tudo_na_mesma_thread_e_espera_o_ao_fim():
+    nomes: list[str] = []
+    fim = threading.Event()
+
+    def anotar(numero: int) -> int:
+        nomes.append(threading.current_thread().name)
+        return numero
+
+    with ThreadDedicada(nome="teste", ao_interromper=_nunca_chamado, ao_fim=fim.set) as thread:
+        for numero in range(3):
+            assert thread.rodar(functools.partial(anotar, numero)) == numero
+
+    assert nomes == ["juscraper-teste"] * 3
+    assert fim.is_set()
+
+
+def test_thread_dedicada_sem_rodar_nao_cria_thread_nem_roda_o_ao_fim():
+    antes = set(threading.enumerate())
+
+    with ThreadDedicada(nome="teste", ao_interromper=_nunca_chamado, ao_fim=_nunca_chamado):
+        pass
+
+    assert set(threading.enumerate()) <= antes
+
+
+@pytest.mark.parametrize("erro", [RuntimeError("falha do worker"), SystemExit(3)])
+def test_thread_dedicada_relanca_o_erro_como_veio_e_segue_atendendo(erro):
+    def falhar():
+        raise erro
+
+    with ThreadDedicada(nome="teste", ao_interromper=_nunca_chamado, ao_fim=lambda: None) as thread:
+        with pytest.raises(type(erro)) as capturado:
+            thread.rodar(falhar)
+        assert thread.rodar(lambda: "depois") == "depois"
+
+    assert capturado.value is erro
+
+
+def test_thread_dedicada_na_saida_por_excecao_interrompe_e_nao_espera_o_ao_fim():
+    liberar, fim = threading.Event(), threading.Event()
+    interrompida: list[bool] = []
+
+    def ao_fim():
+        liberar.wait(10)
+        fim.set()
+
+    def coletar():
+        with ThreadDedicada(nome="teste", ao_interromper=lambda: interrompida.append(True), ao_fim=ao_fim) as thread:
+            thread.rodar(lambda: None)
+            raise RuntimeError("quem chama")
+
+    with pytest.raises(RuntimeError, match="quem chama"):
+        coletar()
+
+    assert interrompida == [True]
+    assert not fim.is_set()
+    liberar.set()
+    assert fim.wait(10)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="signal.pthread_kill nao existe no Windows")
+@pytest.mark.usefixtures("ctrl_c_ativo")
+def test_ctrl_c_na_espera_da_thread_dedicada_chama_ao_interromper():
+    preso, interrompido = threading.Event(), threading.Event()
+
+    def funcao():
+        preso.set()
+        interrompido.wait(10)
+
+    thread = ThreadDedicada(nome="teste", ao_interromper=interrompido.set, ao_fim=lambda: None)
+    with ctrl_c_na_espera(preso, ThreadDedicada.rodar) as falha_do_envio:
+        try:
+            with pytest.raises(KeyboardInterrupt), thread:
+                thread.rodar(funcao)
+        finally:
+            interrompido.set()
+
+    assert not falha_do_envio, falha_do_envio
+    assert interrompido.is_set()
 
 
 _HELPER = "core/thread_interrompivel.py"

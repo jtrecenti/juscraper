@@ -1201,3 +1201,21 @@ def run_fim_da_janela(scraper, paginas: range = range(1, 4)) -> dict[str, int]:
         raise ultimo_type_error
     assert not vazamentos, "Busca de um dia só trouxe outras datas: " + "; ".join(vazamentos)
     return conferidas
+
+
+class ProcessoDoNavegadorFalso:
+    """O ``Popen`` do navegador aberto por ``core.navegador.abrir_navegador``, sem processo de verdade."""
+
+    returncode = 0
+
+    def __init__(self) -> None:
+        self.encerrado = False
+
+    def poll(self) -> int | None:
+        return 0 if self.encerrado else None
+
+    def terminate(self) -> None:
+        self.encerrado = True
+
+    def wait(self, **_kwargs: object) -> int:
+        return 0
