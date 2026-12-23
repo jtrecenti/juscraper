@@ -9,12 +9,10 @@ existe; todos passam pela mesma entrada
 """
 from __future__ import annotations
 
-import shutil
-
 import pytest
 
 import juscraper as jus
-from tests._helpers import caminho_do_sample
+from tests._helpers import caminho_do_sample, classe_da_sigla
 
 TRIBUNAIS_ESAJ = ["tjac", "tjal", "tjam", "tjce", "tjms", "tjsp"]
 METODOS_DE_PARSE = ["cjsg_parse", "cjpg_parse", "cpopg_parse", "cposg_parse"]
@@ -22,7 +20,7 @@ PARSES = [
     (sigla, metodo)
     for sigla in TRIBUNAIS_ESAJ
     for metodo in METODOS_DE_PARSE
-    if hasattr(jus.scraper(sigla), metodo)
+    if hasattr(classe_da_sigla(sigla), metodo)
 ]
 
 
@@ -34,23 +32,18 @@ def test_caminho_que_nao_existe_levanta_file_not_found(tmp_path, sigla, metodo):
         parse(tmp_path / "nao_existe")
 
 
-def test_cposg_parse_le_o_arquivo_avulso(tmp_path):
+def test_cposg_parse_le_o_arquivo_avulso():
     """O HTML de um processo passado direto sai lido, como no ``cpopg_parse``."""
-    arquivo = tmp_path / "processo.html"
-    shutil.copy(caminho_do_sample("tjsp", "cposg/show_com_incidentes.html"), arquivo)
-
-    tabela = jus.scraper("tjsp").cposg_parse(arquivo)
+    tabela = jus.scraper("tjsp").cposg_parse(caminho_do_sample("tjsp", "cposg/show_com_incidentes.html"))
 
     assert tabela["processo"].tolist() == ["0022175-24.2003.8.26.0344"]
     assert tabela["classe"].tolist() == ["Apelação Criminal"]
     assert tabela["motivo_falha"].isna().all()
 
 
-def test_cposg_parse_arquivo_avulso_que_nao_e_processo_sai_como_falha(tmp_path):
+def test_cposg_parse_arquivo_avulso_que_nao_e_processo_sai_como_falha():
     """O arquivo que não é a página de um processo vira linha de falha e aviso, como na pasta."""
-    arquivo = tmp_path / "abertura.html"
-    shutil.copy(caminho_do_sample("tjsp", "cposg/open.html"), arquivo)
-
+    arquivo = caminho_do_sample("tjsp", "cposg/open.html")
     with pytest.warns(UserWarning, match=r"TJSPScraper\.cposg_parse: 1 leitura\(s\) de arquivo falharam"):
         tabela = jus.scraper("tjsp").cposg_parse(arquivo)
 

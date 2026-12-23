@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
 
-T = TypeVar("T")
+_T = TypeVar("_T")
 
 _SAFE_PATH_COMPONENT_RE = re.compile(r"[A-Za-z0-9._-]+")
 
@@ -47,7 +47,7 @@ def safe_path_component(value: object, *, field: str = "identificador") -> str:
     return s
 
 
-def ler_arquivo_ou_pasta(path: str | Path, ler_arquivo: Callable[[Path], T], ler_pasta: Callable[[Path], T]) -> T:
+def ler_arquivo_ou_pasta(path: str | Path, ler_arquivo: Callable[[Path], _T], ler_pasta: Callable[[Path], _T]) -> _T:
     """O ``ler_arquivo`` de ``path``, quando é um arquivo, ou o ``ler_pasta``, quando é uma pasta.
 
     É a entrada de caminho dos ``*_parse`` que aceitam um arquivo baixado ou a

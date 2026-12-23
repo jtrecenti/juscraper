@@ -9,7 +9,7 @@ from ...common.avisos import avisar
 from ...common.caminhos import ler_arquivo_ou_pasta
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from .._esaj.cpopg_parse import arquivos_candidatos, split_incident_header
+from .._esaj.cpopg_parse import arquivos_candidatos, nenhum_arquivo_lido, split_incident_header
 from .._esaj.falhas_processo import arquivos_e_falhas, avisar_falhas_de_processo, cnj_da_pasta, numero_da_chave
 from .._esaj.secoes import linhas_do_historico_de_classes
 
@@ -74,28 +74,29 @@ def cposg_parse_manager(
             download registrada, como em ``cpopg_parse_manager``: a tabela
             vazia passaria por um download sem processo.
     """
-    arquivos, sem_arquivo = ler_arquivo_ou_pasta(
-        path, lambda arquivo: ([arquivo], {}), lambda pasta: _arquivos_da_pasta(pasta, pedidos),
+    return ler_arquivo_ou_pasta(
+        path, lambda arquivo: _tabela([arquivo], {}, metodo), lambda pasta: _tabela_da_pasta(pasta, metodo, pedidos),
     )
-    with tqdm(arquivos, total=len(arquivos), desc="Processando arquivos") as barra:
+
+
+def _tabela(arquivos: list[Path], sem_arquivo: dict[str, str], metodo: str) -> pd.DataFrame:
+    """As linhas dos ``arquivos`` e das falhas de download (``{CNJ: motivo}``), com o aviso das falhas."""
+    with tqdm(arquivos, desc="Processando arquivos") as barra:
         dados, falhas = _linhas(barra, sem_arquivo)
     avisar_falhas_de_processo(sem_arquivo, falhas, metodo, "Eles saem no DataFrame")
     return pd.DataFrame(dados, columns=_OUTPUT_COLUMNS)
 
 
-def _arquivos_da_pasta(raiz: Path, pedidos: list | None) -> tuple[list[Path], dict[str, str]]:
-    """Os arquivos de processo e as falhas de download (``{CNJ: motivo}``) da pasta do ``cposg``."""
+def _tabela_da_pasta(raiz: Path, metodo: str, pedidos: list | None) -> pd.DataFrame:
+    """A :func:`_tabela` dos arquivos e das falhas registradas na pasta do ``cposg``."""
     # O download grava em <path>/cposg/; o cpopg, no mesmo download_path, em
     # <path>/cpopg/, com os mesmos nomes de arquivo. Só a pasta do cposg entra.
     if (raiz / 'cposg').is_dir():
         raiz = raiz / 'cposg'
     arquivos, sem_arquivo = arquivos_e_falhas(raiz, arquivos_candidatos(raiz), pedidos)
     if not arquivos and not sem_arquivo:
-        raise ValueError(
-            f"Nenhum arquivo do CPOSG lido em {raiz}: nenhum arquivo candidato "
-            "(.html de processo) nem falha de download registrada no diretório."
-        )
-    return arquivos, sem_arquivo
+        raise nenhum_arquivo_lido(raiz, 0, [], "CPOSG")
+    return _tabela(arquivos, sem_arquivo, metodo)
 
 
 def tabela_vazia() -> pd.DataFrame:

@@ -143,7 +143,7 @@ def _ler_pasta(root: Path, metodo: str, pedidos: list | None) -> dict[str, pd.Da
     with tqdm(files, desc="Processando documentos") as barra:
         parsed, falhas = _ler_arquivos(barra)
     if not parsed and not sem_arquivo:
-        raise _nothing_parsed_error(root, len(files), falhas)
+        raise nenhum_arquivo_lido(root, len(files), falhas)
     result = _com_falhas(parsed, falhas, sem_arquivo)
     avisar_falhas_de_processo(
         sem_arquivo,
@@ -235,16 +235,18 @@ def tabelas_vazias() -> dict[str, pd.DataFrame]:
     }
 
 
-def _nothing_parsed_error(root: Path, candidatos: int, falhas: list[tuple[Path, Exception]]) -> ValueError:
-    """Build the error for a directory where no CPOPG file could be parsed."""
+def nenhum_arquivo_lido(
+    root: Path, candidatos: int, falhas: list[tuple[Path, Exception]], consulta: str = "CPOPG",
+) -> ValueError:
+    """O erro da pasta da ``consulta`` (``"CPOPG"``, ``"CPOSG"``) de que nenhum arquivo de processo foi lido."""
     if candidatos == 0:
         return ValueError(
-            f"Nenhum arquivo do CPOPG lido em {root}: nenhum arquivo candidato "
+            f"Nenhum arquivo do {consulta} lido em {root}: nenhum arquivo candidato "
             "(.html de processo) encontrado no diretório."
         )
     arquivo, erro = falhas[0]
     return ValueError(
-        f"Nenhum arquivo do CPOPG lido em {root}: {candidatos} arquivo(s) candidato(s), "
+        f"Nenhum arquivo do {consulta} lido em {root}: {candidatos} arquivo(s) candidato(s), "
         f"{len(falhas)} com erro. Primeiro erro, em {arquivo.name}: {descrever_erro(erro)}"
     )
 
