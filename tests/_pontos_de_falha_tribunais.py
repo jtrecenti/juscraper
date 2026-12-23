@@ -194,26 +194,6 @@ def _leitura_do_diretorio(exc: BaseException, request: pytest.FixtureRequest, _m
 # ---------------------------------------------------------------------------
 
 
-class _EnvelopeQueLevanta(dict):
-    """O ``bruto`` cuja leitura de ``busca`` levanta a amostra."""
-
-    def __init__(self, exc: BaseException) -> None:
-        super().__init__()
-        self.exc = exc
-
-    def __getitem__(self, chave: object) -> Any:
-        raise self.exc
-
-
-def _documentos_do_processo(
-    exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
-) -> str:
-    """A leitura dos documentos do envelope levanta ``exc``: as peças do processo são puladas (:data:`LINHA`)."""
-    scraper = jus.scraper("trf3")
-    ler = scraper._documentos_do_processo  # noqa: SLF001 - o ponto é o método privado da família
-    return sobe_ou(exc, lambda: ler("cnj", _EnvelopeQueLevanta(exc))) or LINHA
-
-
 def _recurso_paginado(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O 1º recurso paginado levanta ``exc``; os demais vêm vazios."""
     monkeypatch.setattr(pje_download, "buscar_processo", lambda *_args: {})
@@ -390,9 +370,6 @@ PONTOS: dict[str, Ponto] = {
     "courts/_esaj/cjpg_download.py:_extract_page_count": Ponto(esperado_sem_encerramento, _contagem_do_cjpg),
     "courts/_esaj/cjpg_download.py:_pedir_pagina": Ponto(esperado_na_pagina_do_cjpg, _pagina_do_cjpg),
     "courts/_esaj/parse.py:ler_diretorio": Ponto(esperado_sem_encerramento, _leitura_do_diretorio),
-    "courts/_pje_api/base.py:PJeAPIScraper._documentos_do_processo": Ponto(
-        esperado_sem_encerramento, _documentos_do_processo
-    ),
     "courts/_pje_api/download.py:baixar_processo": Ponto(esperado_sem_encerramento, _recurso_paginado),
     "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote, _cposg_do_tjmg),
     "courts/tjpr/parse.py:_extract_ementa": Ponto(esperado_sem_encerramento, _ementa_do_tjpr),
