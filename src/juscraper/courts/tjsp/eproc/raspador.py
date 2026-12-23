@@ -21,7 +21,7 @@ import pandas as pd
 from ....common.avisos import avisar
 from ....core.exceptions import ColetaParcialError, PastaRecusadaError
 from ....core.failures import descrever_erro
-from ....utils.divisao_por_data import hoje
+from ....utils.divisao.coleta import hoje
 from ....utils.pagination import (
     baixar_com_retomada,
     e_pasta_de_retomada,

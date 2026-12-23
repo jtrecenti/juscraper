@@ -1,4 +1,4 @@
-"""Os avisos da divisão por data (:func:`~juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
+"""Os avisos da divisão por data (:func:`~juscraper.utils.divisao.baixar_dividindo_por_data`).
 
 O da primeira divisão, com o total da busca e as requisições da coleta que
 começa, e os do fim da coleta: os dias que sozinhos passam do alcance e o que
@@ -12,7 +12,8 @@ from collections.abc import Callable
 from datetime import date
 
 from juscraper.common.avisos import avisar, listar_com_resto
-from juscraper.utils.busca_com_teto import BuscaComTeto
+
+from .busca import BuscaComTeto
 
 # Acrescentado ao aviso da primeira divisão quando a contagem parou e o total real é desconhecido.
 _SEM_TOTAL = (
@@ -54,7 +55,10 @@ def aviso_dos_dias_cortados(busca: BuscaComTeto, cortes: list[DiaCortado]) -> st
     O dia baixado em listas (``BuscaComTeto.listas_da_janela``) entra uma vez por lista que ainda passa do alcance.
     """
     listados = listar_com_resto(
-        [f"{dia}{_da_lista(lista)} ({busca.descrever(total)})" for dia, total, lista in cortes[:_DIAS_NO_AVISO]],
+        [
+            f"{dia}{f', na lista {lista}' if lista else ''} ({busca.descrever(total)})"
+            for dia, total, lista in cortes[:_DIAS_NO_AVISO]
+        ],
         len(cortes),
         _n_do_resto(cortes[_DIAS_NO_AVISO:]),
     )
@@ -87,7 +91,10 @@ FaltaNoDia = tuple[date, int | None, str]
 def aviso_dos_fora_das_listas(busca: BuscaComTeto, faltas: list[FaltaNoDia]) -> str:
     """O aviso das ``faltas`` (em ordem): resultados que nenhuma lista do dia subdividido alcança."""
     listados = listar_com_resto(
-        [f"{dia} em {onde!r} ({_quantos(n)})" for dia, n, onde in faltas[:_DIAS_NO_AVISO]],
+        [
+            f"{dia} em {onde!r} ({'número desconhecido' if n is None else n})"
+            for dia, n, onde in faltas[:_DIAS_NO_AVISO]
+        ],
         len(faltas),
         _n_cortes,
     )
@@ -102,14 +109,6 @@ def aviso_dos_fora_das_listas(busca: BuscaComTeto, faltas: list[FaltaNoDia]) -> 
         f"por um filtro só traz os valores mais frequentes, e os demais ficaram fora das listas: {listados}. "
         "Restrinja a busca por outro filtro para alcançá-los."
     )
-
-
-def _quantos(n: int | None) -> str:
-    return "número desconhecido" if n is None else str(n)
-
-
-def _da_lista(lista: str) -> str:
-    return f", na lista {lista}" if lista else ""
 
 
 def _n_dias(n: int) -> str:

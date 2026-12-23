@@ -41,7 +41,7 @@ def listar_com_resto(primeiros: Sequence[str], total: int, resto: Callable[[int]
     """Os ``primeiros`` de ``total`` itens, separados por vírgula, e ``" e mais <n>"`` quando há mais.
 
     O corte "e mais N" das mensagens que listam páginas (``common/selecao.py``),
-    arquivos (``utils/pagination/retomada.py``) e dias (``utils/divisao_por_data.py``);
+    arquivos (``utils/pagination/retomada.py``) e dias (``utils/divisao/coleta.py``);
     cada uma escolhe quantos lista. ``resto`` escreve o número que sobra, com a
     unidade quando ela muda com ele (``"1 dia"``, ``"3 dias"``). A lista de falhas
     (``core.failures.exemplos_do_aviso``) separa por ponto e vírgula e tem corte próprio.
