@@ -12,7 +12,7 @@ import responses
 import juscraper as jus
 from juscraper.courts._pje_api.download import busca_url
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
-from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
+from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.trf3.schemas import OutputCposgTRF3
 from tests._helpers import urls_enviadas
 from tests.trf3._api import carregar, registrar_busca, registrar_processo

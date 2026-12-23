@@ -1,7 +1,7 @@
 """Deteccao do desafio do AWS WAF, renovacao do cookie e mensagens do helper compartilhado.
 
 A obtencao do cookie com um Playwright falso e exercitada em
-``tests/stf/test_waf.py``, pelo invólucro do STF. A renovacao no fluxo de cada
+``tests/stf/test_waf.py``, pela renovacao do STF. A renovacao no fluxo de cada
 portal fica em ``tests/stf/`` e ``tests/tjpe/``.
 """
 from __future__ import annotations

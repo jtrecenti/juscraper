@@ -26,7 +26,13 @@ from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaIne
 from ...core.failures import descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
 from ...core.parse_utils import esvaziar_data_ausente, juntar_tabelas, normalizar_texto, traduzir_c1_cp1252
-from ...utils.pagination import AvisoVazio, ConferenciaDePaginas, extract_count_with_cascade, resolve_total_pages
+from ...utils.pagination import (
+    AvisoVazio,
+    ConferenciaDePaginas,
+    Contagem,
+    extract_count_with_cascade,
+    resolve_total_pages,
+)
 from .processo import mensagem_do_esaj
 
 logger = logging.getLogger("juscraper._esaj.parse")
@@ -151,10 +157,11 @@ def cjsg_n_results(html_source: str | bytes | HtmlElement, *, tribunal: str = "e
     """Extract the total number of results from a cjsg first-page HTML.
 
     Canonical implementation — used by all six eSAJ courts. Sibling of
-    :func:`cjsg_n_pags`, which divides it by the page size.
+    :func:`cjsg_contagem`, which divides it by the page size.
 
     Used by the ``count_only=True`` short-circuit in
-    :meth:`EsajSearchScraper.cjsg` (issue #92) and by
+    :meth:`EsajSearchScraper.cjsg` (issue #92) and, through
+    :func:`cjsg_contagem`, by
     :func:`juscraper.courts._esaj.download.download_cjsg_pages` to size the
     pagination loop.
 
@@ -181,19 +188,21 @@ def cjsg_n_results(html_source: str | bytes | HtmlElement, *, tribunal: str = "e
     return contar_pelo_texto(doc, seletor_linhas=SELETOR_LINHAS_CJSG, aviso=AVISO_VAZIO_CJSG, tribunal=tribunal)
 
 
-def cjsg_n_pags(
+def cjsg_contagem(
     html_source: str | bytes | HtmlElement,
     *,
     resultados_por_pagina: int = CJSG_RESULTADOS_POR_PAGINA,
     tribunal: str = "eSAJ",
-) -> int:
-    """Extract the total number of pages from a cjsg first-page HTML.
+) -> Contagem[int]:
+    """Os totais da busca do cjsg, lidos da primeira página: o que o download usa para o laço de páginas.
 
-    Divide :func:`cjsg_n_results` por ``resultados_por_pagina`` (20 na
-    maioria dos tribunais; 10 no TJAM e 100 no TJMS). Numa busca de mais de
-    uma página, a página lida tem de vir cheia: com outro número de linhas, o
-    tamanho de página do portal não é o esperado, e a conta pediria páginas a
-    mais (vazias) ou a menos (resultados perdidos).
+    O de páginas divide :func:`cjsg_n_results` por ``resultados_por_pagina``
+    (20 na maioria dos tribunais; 10 no TJAM e 100 no TJMS). Numa busca de
+    mais de uma página, a página lida tem de vir cheia: com outro número de
+    linhas, o tamanho de página do portal não é o esperado, e a conta pediria
+    páginas a mais (vazias) ou a menos (resultados perdidos). As chaves da
+    página saem antes (:func:`cjsg_chaves`): a contagem pelo resumo pode tirar
+    as linhas da árvore recebida.
 
     Raises:
         ValueError: Same conditions as :func:`cjsg_n_results`.
@@ -202,12 +211,13 @@ def cjsg_n_pags(
             mais linhas que a contagem.
 
     Returns:
-        Number of pages (0 when the search returned no hits, >=1 otherwise).
+        Os totais da busca, com ``n_pags`` igual a 0 quando ela não trouxe resultados.
     """
     doc = parse_html(html_source)
     n_linhas = cjsg_n_itens(doc)  # antes da contagem, que pode tirar as linhas da árvore
     n_results = cjsg_n_results(doc, tribunal=tribunal)
-    return paginas_da_busca(n_results, n_linhas, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal)
+    n_pags = paginas_da_busca(n_results, n_linhas, resultados_por_pagina=resultados_por_pagina, tribunal=tribunal)
+    return Contagem(n_pags=n_pags, n_resultados=n_results, resultados_por_pagina=resultados_por_pagina)
 
 
 def paginas_da_busca(n_results: int, n_linhas: int | None, *, resultados_por_pagina: int, tribunal: str) -> int:

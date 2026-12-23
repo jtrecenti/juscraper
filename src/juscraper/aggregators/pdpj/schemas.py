@@ -1,4 +1,4 @@
-"""Schemas do PDPJ. O módulo :mod:`.params` traduz os filtros para os nomes da API."""
+"""Schemas do PDPJ. O módulo :mod:`.download` traduz os filtros para os nomes da API."""
 
 from __future__ import annotations
 

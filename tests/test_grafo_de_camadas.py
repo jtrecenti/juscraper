@@ -23,6 +23,12 @@ Regras conferidas:
 5. Functional Core nos parsers: módulos ``*parse*.py`` de ``courts/`` e ``aggregators/`` não
    importam ``*download*``, ``core/http.py``, ``core/download.py`` nem clientes HTTP
    (``requests``, ``httpx``, ``curl_cffi``, ``playwright``).
+6. Sem módulo satélite só de constantes: o módulo sem função nem classe importado só pela
+   própria unidade fragmenta a leitura, e as constantes moram em quem as usa. Fica permitido o
+   módulo leve que um ``schemas`` importa (o schema não pode importar o download, ver
+   ``tests/test_schemas_sem_modulo_de_pedido.py``) e o que outra unidade importa. O satélite
+   pequeno com função ou classe não tem regra (o tamanho que justifica separar varia): junta-se
+   por revisão.
 """
 
 from __future__ import annotations
@@ -31,7 +37,7 @@ import ast
 from collections import defaultdict
 from pathlib import Path
 
-from tests._ast_do_pacote import arvores_do_pacote
+from tests._ast_do_pacote import Funcao, arvores_do_pacote, nos_da_arvore
 
 CAMADA_FUNDACOES = 0
 CAMADA_INFRA = 1
@@ -313,6 +319,25 @@ def _violacoes_de_isolamento(arvores: dict[str, ast.Module]) -> list[str]:
     return violacoes
 
 
+def _satelites_so_de_constantes(arvores: dict[str, ast.Module]) -> list[str]:
+    """Módulos sem função nem classe importados só pela própria unidade, e por nenhum ``schemas``.
+
+    ``__init__.py`` fica de fora: é o pacote, e não um satélite.
+    """
+    importadores: defaultdict[str, set[str]] = defaultdict(set)
+    for origem, destino, _ in _extrair_arestas(arvores):
+        importadores[destino].add(origem)
+    return [
+        f"{rel} <- {', '.join(sorted(importadores[rel]))}"
+        for rel, arvore in sorted(arvores.items())
+        if not rel.endswith("__init__.py")
+        and importadores[rel]
+        and all(unidade_de(origem) == unidade_de(rel) for origem in importadores[rel])
+        and not any("schemas" in Path(origem).stem for origem in importadores[rel])
+        and not any(isinstance(no, Funcao | ast.ClassDef) for no in nos_da_arvore(arvore))
+    ]
+
+
 def test_sem_ciclos_de_arquivo_em_runtime() -> None:
     ciclos = _ciclos_em_runtime(arvores_do_pacote())
     assert not ciclos, "Ciclos de import em runtime encontrados:\n" + "\n".join(
@@ -350,6 +375,35 @@ def test_isolamento_entre_unidades() -> None:
         "Acoplamento lateral proibido entre raspadores ou famílias (extraia para core/, utils/ ou _familia/):\n"
         + "\n".join(violacoes)
     )
+
+
+def test_sem_satelite_so_de_constantes() -> None:
+    satelites = _satelites_so_de_constantes(arvores_do_pacote())
+    assert not satelites, (
+        "Módulo só de constantes importado só pela própria unidade; mova as constantes para quem as usa "
+        "(se um importador importa o outro, para o importado):\n"
+        + "\n".join(satelites)
+    )
+
+
+def test_gate_pega_satelite_so_de_constantes() -> None:
+    """Prova do vermelho: reprova o satélite da própria unidade; o do schema, o de outra unidade e o com função, não."""
+    ficticias = {
+        "courts/trf9/client.py": ast.parse(
+            "from .constantes import A\nfrom .do_schema import B\nfrom .._familia.constantes import C\n"
+        ),
+        "courts/trf9/cjsg_download.py": ast.parse("from .constantes import A\nfrom .funcoes import f\n"),
+        "courts/trf9/constantes.py": ast.parse("A = 1\n"),
+        "courts/trf9/do_schema.py": ast.parse("B = 2\n"),
+        "courts/trf9/schemas.py": ast.parse("from .do_schema import B\n"),
+        "courts/trf9/funcoes.py": ast.parse("def f():\n    return 1\n"),
+        "courts/trf9/__init__.py": ast.parse("X = 1\n"),
+        "courts/__init__.py": ast.parse("from .trf9 import X\n"),
+        "courts/_familia/constantes.py": ast.parse("C = 3\n"),
+    }
+    assert _satelites_so_de_constantes(ficticias) == [
+        "courts/trf9/constantes.py <- courts/trf9/cjsg_download.py, courts/trf9/client.py"
+    ]
 
 
 def test_gate_pega_inversoes_ciclos_e_acoplamento_lateral() -> None:

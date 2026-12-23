@@ -69,7 +69,7 @@ def cjpg_n_pags(page_source: str | bytes | HtmlElement, *, tribunal: str = "eSAJ
 
     Divide :func:`cjpg_n_results` por 10, o tamanho de página do cjpg (o do
     cjsg é 20). Numa busca de várias páginas, a página lida tem de vir cheia,
-    como no :func:`~juscraper.courts._esaj.parse.cjsg_n_pags`.
+    como no :func:`~juscraper.courts._esaj.parse.cjsg_contagem`.
 
     Raises:
         ValueError: As de :func:`cjpg_n_results`.

@@ -8,7 +8,7 @@ import pytest
 
 from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, baixar_recurso_paginado, token_valido
 from juscraper.courts._pje_api.parse import parse_processo
-from juscraper.courts.trf3.download import APLICACAO_1G
+from juscraper.courts.trf3.client import APLICACAO_1G
 from tests._helpers import relogio_do_intervalo
 from tests.trf3._api import SAMPLES, bruto_do_cenario, id_processo_do_cenario, paginas_do_cenario
 

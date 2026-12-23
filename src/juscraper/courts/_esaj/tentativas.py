@@ -1,7 +1,13 @@
-"""Novas tentativas do download de um processo do eSAJ (o ``cpopg`` da família e o ``cposg`` do TJSP).
+"""Tentativas e prazo dos pedidos do eSAJ feitos direto na ``requests.Session``.
 
-Os dois graus refazem o processo pelo mesmo laço, :func:`com_novas_tentativas`,
-e pelo mesmo critério, :func:`falha_passageira`.
+:data:`TENTATIVAS`, :data:`TIMEOUT` e :func:`falha_de_transporte_passageira`
+valem para o cpopg e o cposg do TJSP e para o cjpg do eSAJ (TJSP e TJMS), que
+não passam pelo retry de :class:`~juscraper.core.http.HTTPScraper`. O cjsg do
+eSAJ usa ``_request_with_retry``, com prazo próprio (ver :mod:`.download`).
+
+O download de um processo (o ``cpopg`` da família e o ``cposg`` do TJSP) refaz
+o processo pelo mesmo laço, :func:`com_novas_tentativas`, e pelo mesmo
+critério, :func:`falha_passageira`.
 
 Do portal: o eSAJ usa a mesma marcação (o formulário com ``#mensagemRetorno``) para o erro
 passageiro ("Não foi possível executar esta operação") e para o permanente ("O tipo de pesquisa
@@ -23,11 +29,21 @@ from typing import TypeVar
 import requests
 
 from ...core.exceptions import PaginaInesperadaError
-from ...core.failures import MOTIVO_LIMITE_DE_REQUISICOES, ErroComMotivo, repetir_resolve
-from .prazos import TENTATIVAS, falha_de_transporte_passageira
+from ...core.failures import MOTIVO_LIMITE_DE_REQUISICOES, ErroComMotivo, e_status, repetir_resolve
+from ...core.http import ERROS_DE_REDE, RETRYABLE_STATUSES
 from .processo import MarcacaoInesperadaError
 
 _Resultado = TypeVar("_Resultado")
+
+# Pedidos por processo (cpopg e cposg) ou por página (cjpg) antes de desistir.
+TENTATIVAS = 5
+
+# (conexão, leitura), em segundos, de cada pedido. Sem prazo, uma conexão que
+# o eSAJ deixa aberta sem responder prende o lote inteiro, e o laço de
+# tentativas nunca roda. O prazo estourado vira requests.Timeout, que os laços
+# de tentativas tratam (#484). A conexão curta faz o portal fora do ar falhar
+# logo, sem 60 s por tentativa.
+TIMEOUT = (10, 60)
 
 # Aviso que o e-SAJ devolve, no lugar do resultado, quando recebe buscas ao
 # mesmo tempo na mesma sessão, ou, em alguns tribunais, em sequência rápida
@@ -53,11 +69,23 @@ def verificar_bloqueio(texto: str) -> None:
         raise ConsultaBloqueadaError("e-SAJ bloqueou a busca por consultas simultâneas; aumente o sleep_time.")
 
 
+def falha_de_transporte_passageira(erro: BaseException) -> bool:
+    """Diz se a falha de ``requests`` pode passar com novo pedido.
+
+    Passam o status de :data:`~juscraper.core.http.RETRYABLE_STATUSES` (o 403
+    intermitente do WAF do eSAJ, o 429 e os 5xx), a conexão que não abre ou
+    cai no meio do corpo e o prazo estourado. O resto dá o mesmo resultado a
+    cada pedido: os demais 4xx, o ``TooManyRedirects``, a URL inválida e o
+    corpo que não descomprime.
+    """
+    return e_status(erro, *RETRYABLE_STATUSES) or isinstance(erro, ERROS_DE_REDE)
+
+
 def falha_passageira(erro: BaseException) -> bool:
     """Diz se refazer a busca do processo pode dar outro resultado.
 
     Passam a falha de transporte passageira
-    (:func:`~juscraper.courts._esaj.prazos.falha_de_transporte_passageira`), o
+    (:func:`falha_de_transporte_passageira`), o
     bloqueio por consultas simultâneas e a página de outro tipo com HTTP 200
     (``PaginaInesperadaError``: a página de erro do eSAJ, a sessão que perdeu
     o processo). A marcação que o código não lê
