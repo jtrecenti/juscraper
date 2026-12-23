@@ -10,6 +10,7 @@ Examples:
 """
 import contextlib
 import functools
+import gc
 import io
 import json
 import re
@@ -923,7 +924,7 @@ responder_ok = responder_com(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnectio
 
 
 def resposta_falsa(
-    corpo: str | bytes = b"",
+    corpo: str | bytes | dict | list = b"",
     status: int = 200,
     *,
     headers: Mapping[str, str] | None = None,
@@ -932,9 +933,12 @@ def resposta_falsa(
 ) -> requests.Response:
     """``requests.Response`` sem rede, com o corpo pronto, para o código que recebe a resposta já pedida.
 
-    Sem ``encoding``, ele sai do ``Content-Type``, como o adapter do ``requests`` faz (``ISO-8859-1`` em
-    ``text/*`` sem charset); sem os dois, o ``.text`` adivinha pelo corpo.
+    ``dict`` e ``list`` vão como JSON. Sem ``encoding``, ele sai do ``Content-Type``, como o adapter do
+    ``requests`` faz (``ISO-8859-1`` em ``text/*`` sem charset); sem os dois, o corpo ``str`` (gravado em
+    UTF-8) sai em UTF-8, e o de ``bytes`` adivinha pelo próprio corpo.
     """
+    if isinstance(corpo, dict | list):
+        corpo = json.dumps(corpo, ensure_ascii=False)
     resposta = requests.Response()
     resposta.status_code = status
     # O corpo sai de ``raw``, como o ``requests`` o lê do transporte.
@@ -942,7 +946,11 @@ def resposta_falsa(
     resposta.headers.update(headers or {})
     if url is not None:
         resposta.url = url
-    resposta.encoding = encoding or requests.utils.get_encoding_from_headers(resposta.headers)
+    resposta.encoding = (
+        encoding
+        or requests.utils.get_encoding_from_headers(resposta.headers)
+        or ("utf-8" if isinstance(corpo, str) else None)
+    )
     return resposta
 
 
@@ -951,6 +959,22 @@ def erro_http(status: int) -> requests.HTTPError:
     return requests.HTTPError(
         f"{status} Error", response=resposta_falsa(status=status, url="https://portal.exemplo/consulta")
     )
+
+
+@contextlib.contextmanager
+def sem_gc() -> Generator[None, None, None]:
+    """O bloco sem a coleta automática do GC, que para todas as threads.
+
+    Para medida de tempo e prazo de relógio: num worker da suíte inteira, a
+    coleta da geração 2 chega a 1 s.
+    """
+    ligado = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if ligado:
+            gc.enable()
 
 
 def perfis_efetivos(scraper: HTTPScraper) -> Mapping[str, RequestPolicy]:

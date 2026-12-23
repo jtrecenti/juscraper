@@ -795,10 +795,6 @@ def _host_fora_do_ar() -> requests.ConnectionError:
     return requests.ConnectionError(MaxRetryError(HTTPConnectionPool("example.test"), URL, erro))
 
 
-def _ok(status: int = 200) -> requests.Response:
-    return resposta_falsa(status=status)
-
-
 @pytest.mark.parametrize(
     ("exc", "esperado"),
     [
@@ -849,7 +845,7 @@ def test_corrida_do_keep_alive_real_e_repetida_na_hora(mocker):
 
 @pytest.mark.parametrize("metodo", ["GET", "HEAD", "get"])
 def test_conexao_fechada_repetida_uma_vez_em_get_e_head(probe, mocker, metodo):
-    request = mocker.patch.object(probe.session, "request", side_effect=[queda_do_keep_alive(), _ok()])
+    request = mocker.patch.object(probe.session, "request", side_effect=[queda_do_keep_alive(), resposta_falsa()])
 
     resp = requisitar_pelo_raspador(probe)(metodo, URL)
 
@@ -861,13 +857,13 @@ def test_conexao_fechada_repetida_uma_vez_em_get_e_head(probe, mocker, metodo):
     ("metodo", "efeitos", "chamadas"),
     [
         # POST que guarda estado na sessão não é repetido às cegas (#440).
-        ("POST", [queda_do_keep_alive(), _ok()], 1),
-        ("PUT", [queda_do_keep_alive(), _ok()], 1),
-        ("DELETE", [queda_do_keep_alive(), _ok()], 1),
+        ("POST", [queda_do_keep_alive(), resposta_falsa()], 1),
+        ("PUT", [queda_do_keep_alive(), resposta_falsa()], 1),
+        ("DELETE", [queda_do_keep_alive(), resposta_falsa()], 1),
         # Host fora do ar segue a política, que no padrão não retenta.
-        ("GET", [_host_fora_do_ar(), _ok()], 1),
+        ("GET", [_host_fora_do_ar(), resposta_falsa()], 1),
         # A segunda queda seguida sobe sem ``retry_on_connection_error``.
-        ("GET", [queda_do_keep_alive(), queda_do_keep_alive(), _ok()], 2),
+        ("GET", [queda_do_keep_alive(), queda_do_keep_alive(), resposta_falsa()], 2),
     ],
     ids=["post", "put", "delete", "host-fora-do-ar", "segunda-queda"],
 )
@@ -892,7 +888,7 @@ def test_segunda_queda_seguida_segue_a_politica_com_retry_de_conexao(mocker):
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
     probe = _P()
     quedas = [queda_do_keep_alive() for _ in range(3)]
-    request = mocker.patch.object(probe.session, "request", side_effect=[*quedas, _ok()])
+    request = mocker.patch.object(probe.session, "request", side_effect=[*quedas, resposta_falsa()])
 
     resp = requisitar_pelo_raspador(probe)("GET", URL, perfil="p")
 
@@ -904,7 +900,8 @@ def test_segunda_queda_seguida_segue_a_politica_com_retry_de_conexao(mocker):
 def test_repeticao_nao_gasta_tentativa_da_politica_de_status(probe, mocker):
     """Com ``max_retries=2``, a queda repetida e o 503 ficam na 1ª tentativa; a 2ª ainda sai."""
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
-    request = mocker.patch.object(probe.session, "request", side_effect=[queda_do_keep_alive(), _ok(503), _ok()])
+    respostas = [queda_do_keep_alive(), resposta_falsa(status=503), resposta_falsa()]
+    request = mocker.patch.object(probe.session, "request", side_effect=respostas)
 
     resp = requisitar_pelo_raspador(probe)("GET", URL, max_retries=2)
 

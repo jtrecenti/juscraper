@@ -62,13 +62,7 @@ class CasoDeConferencia:
 
 
 def resposta_do_portal(corpo: str | bytes | dict | list, headers: dict[str, str] | None = None) -> requests.Response:
-    """A :func:`~tests._helpers.resposta_falsa` de 200 em UTF-8 que os downloads da conferência leem.
-
-    ``dict`` e ``list`` vão como JSON, e a resposta leva o cookie ``XSRF-TOKEN``
-    que o TJPB lê antes da busca.
-    """
-    if isinstance(corpo, dict | list):
-        corpo = json.dumps(corpo, ensure_ascii=False)
+    """A :func:`~tests._helpers.resposta_falsa` de 200 em UTF-8, com o cookie ``XSRF-TOKEN`` que o TJPB lê."""
     resposta = resposta_falsa(corpo, headers=headers, url="https://portal.invalid/busca", encoding="utf-8")
     resposta.cookies.set("XSRF-TOKEN", "token-falso")
     return resposta

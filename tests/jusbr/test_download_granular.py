@@ -33,6 +33,7 @@ DOC_ID = "abc-uuid"
 
 
 def _json_response(payload) -> requests.Response:
+    # ``json.dumps``, e não o ``dict``/``list`` direto: os casos de forma errada mandam escalares.
     return resposta_falsa(json.dumps(payload), headers={"Content-Type": "application/json"})
 
 

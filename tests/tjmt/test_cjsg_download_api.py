@@ -1,5 +1,4 @@
 """Contratos offline da API atual de jurisprudência do TJMT."""
-import json
 from typing import Any, cast
 
 import numpy as np
@@ -38,14 +37,14 @@ def _baixar(inp: InputCJSGTJMT, request_fn: Any) -> list:
 
 
 class _RequestRecorder:
-    def __init__(self, pages: list[object]):
+    def __init__(self, pages: list[str | dict]):
         self.pages = pages
         self.calls: list[tuple[str, str, dict]] = []
 
     def __call__(self, method: str, url: str, **kwargs) -> requests.Response:
         self.calls.append((method, url, kwargs))
         body = self.pages[int(kwargs["params"]["indicePagina"])]
-        return resposta_falsa(body if isinstance(body, str) else json.dumps(body), encoding="utf-8")
+        return resposta_falsa(body)
 
 
 def _page(resultados, *, acordaos=0, decisoes=0, success=True, error_message=None):

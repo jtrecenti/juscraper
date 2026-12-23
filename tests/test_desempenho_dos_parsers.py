@@ -29,7 +29,6 @@ do caso no mesmo PR, com a medida na descrição; não subir a ``MARGEM``. Parse
 caso novo, com a razão-base medida no Mac e nos runners.
 """
 
-import gc
 import math
 import re
 import sys
@@ -45,7 +44,7 @@ from juscraper.courts._esaj.parse import cjsg_ler_paginas, parse_arvore
 from juscraper.courts.stm.parse import cjsg_parse_manager as stm_cjsg_parse
 from juscraper.courts.tjsp.cposg_parse import cposg_parse_single_html
 from juscraper.courts.trf6.parse import parse_detail
-from tests._helpers import load_sample, load_sample_bytes
+from tests._helpers import load_sample, load_sample_bytes, sem_gc
 
 # Quantas vezes o parser pode ficar mais lento que a razão-base antes de reprovar.
 MARGEM = 3.0
@@ -116,8 +115,7 @@ def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> f
     caso.parser()  # aquece os caches (seletores compilados, imports tardios)
     do_parser: list[float] = []
     da_regua: list[float] = []
-    gc.disable()
-    try:
+    with sem_gc():
         for _ in range(rodadas):
             inicio = time.thread_time()
             caso.parser()
@@ -127,8 +125,6 @@ def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> f
             da_regua.append(time.thread_time() - meio)
             if len(do_parser) >= RODADAS_ANTES_DE_DESISTIR and min(do_parser) / min(da_regua) > desiste_acima_de:
                 break
-    finally:
-        gc.enable()
     return min(do_parser) / min(da_regua)
 
 
