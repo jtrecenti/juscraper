@@ -89,6 +89,97 @@ def test_item_que_falhou_fica_com_a_linha_de_falha_e_e_pedido_de_novo(tmp_path):
     assert segunda["processo"].tolist() == ["a", "a", "b", "b"]
 
 
+_COM_DADOS: list[dict[str, Any]] = [{"processo": "a", "doc": i, "motivo_falha": None} for i in range(2)]
+# O documento 1 falhou por motivo passageiro: o item tem dados, e a retomada o pede de novo.
+_COM_DADOS_E_PASSAGEIRA: list[dict[str, Any]] = [
+    _COM_DADOS[0],
+    {"processo": "a", "doc": None, "motivo_falha": MOTIVO_CONEXAO},
+]
+_SEM_DADOS = [{"processo": "a", "doc": None, "motivo_falha": MOTIVO_CONEXAO}]
+_NAO_ACHADO = [{"processo": "a", "doc": None, "motivo_falha": None}]
+
+
+def _sem_dados(item: LinhasDoItem) -> bool:
+    return all(linha["doc"] is None for linha in item.linhas)
+
+
+def _coletar_em_sequencia(
+    pasta, respostas: list[list[dict[str, Any]]], *, sem_dados: bool = True, refazer: bool = False
+) -> tuple[pd.DataFrame, list[str]]:
+    """Coleta o processo ``"a"``, que devolve a próxima das ``respostas`` a cada pedido; a pasta lida e os pedidos."""
+    pedidos: list[str] = []
+
+    def consultar(processo: str) -> LinhasDoItem:
+        pedidos.append(processo)
+        linhas = respostas.pop(0)
+        return LinhasDoItem(linhas, None)
+
+    coleta = ColetaPorItem(
+        LoteDeItens(
+            consultar,
+            lambda processo, motivo: LinhasDoItem(
+                [{"processo": processo, "doc": None, "motivo_falha": motivo}], motivo
+            ),
+            sleep_time=0,
+            sem_dados=_sem_dados if sem_dados else None,
+            refazer=(lambda _retomada, _posicao: True) if refazer else None,
+        ),
+        _tabela,
+        chamada=Chamada("TESTE", "documentos"),
+    )
+    return coletar_linhas_por_item(["a"], coleta, inp=_Lote(processos=["a"], retomada=pasta)), pedidos
+
+
+def test_consulta_refeita_sem_dados_mantem_o_item_gravado_com_dados(tmp_path):
+    """O item gravado com dados e motivo passageiro, refeito sem dados, fica como estava, com aviso.
+
+    Antes, a linha de falha da consulta refeita substituía os dados gravados.
+    """
+    pasta = tmp_path / "r"
+    gravada, _ = _coletar_em_sequencia(pasta, [_COM_DADOS_E_PASSAGEIRA])
+
+    with pytest.warns(UserWarning, match=r"consulta refeita voltou sem os dados de 1 item\(ns\).*a: conexao"):
+        mantida, pedidos = _coletar_em_sequencia(pasta, [_SEM_DADOS])
+    assert pedidos == ["a"]
+    pd.testing.assert_frame_equal(mantida, gravada)
+
+    with pytest.warns(UserWarning, match="a: não achado"):
+        mantida, _ = _coletar_em_sequencia(pasta, [_NAO_ACHADO])
+    pd.testing.assert_frame_equal(mantida, gravada)
+
+    recuperada, pedidos = _coletar_em_sequencia(pasta, [_COM_DADOS])
+    assert pedidos == ["a"]
+    assert recuperada["doc"].tolist() == [0, 1]
+
+
+def test_consulta_refeita_sem_dados_substitui_o_item_gravado_sem_dados(tmp_path):
+    """O item que falhou sem dados e depois não é achado fica não achado: a pasta não guarda o motivo antigo."""
+    pasta = tmp_path / "r"
+    _coletar_em_sequencia(pasta, [_SEM_DADOS])
+
+    nao_achado, pedidos = _coletar_em_sequencia(pasta, [_NAO_ACHADO])
+    assert pedidos == ["a"]
+    assert _motivos(nao_achado) == [None]
+
+    _, pedidos = _coletar_em_sequencia(pasta, [])
+    assert pedidos == []
+
+
+def test_pasta_sem_a_marca_de_dados_mantem_so_o_item_gravado_sem_falha(tmp_path):
+    """Na pasta gravada sem ``sem_dados`` (a de antes da marca), só o item sem falha que ``refazer`` refaz é mantido."""
+    passageira = tmp_path / "passageira"
+    _coletar_em_sequencia(passageira, [_COM_DADOS_E_PASSAGEIRA], sem_dados=False)
+    substituida, _ = _coletar_em_sequencia(passageira, [_SEM_DADOS])
+    assert _motivos(substituida) == [MOTIVO_CONEXAO]
+
+    sem_falha = tmp_path / "sem_falha"
+    gravada, _ = _coletar_em_sequencia(sem_falha, [_COM_DADOS], sem_dados=False)
+    with pytest.warns(UserWarning, match="a: conexao"):
+        mantida, pedidos = _coletar_em_sequencia(sem_falha, [_SEM_DADOS], refazer=True)
+    assert pedidos == ["a"]
+    pd.testing.assert_frame_equal(mantida, gravada)
+
+
 def _sem_linhas(_processo: str) -> LinhasDoItem:
     return LinhasDoItem([], None)
 

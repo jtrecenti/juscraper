@@ -1552,10 +1552,18 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - no `cpopg` com `download_pecas=True` do TRF5 e do TJPE, e no `cpopg` e
     no `cposg` com `download_pecas=True` do TRF1 e do TRF3, o processo
     gravado com uma peça de `pecas` que não está mais no caminho gravado é
-    consultado de novo, e só as peças que faltam são baixadas; a peça que
-    falha vai para `pecas_falhas`, e a consulta que falha troca a linha
-    gravada pela linha de falha, com o motivo, que a retomada seguinte pede
-    de novo se o motivo for passageiro;
+    consultado de novo, e a peça que já está na pasta das peças não é
+    pedida: só as que faltam são baixadas quando a retomada usa a mesma
+    pasta das peças da coleta (o mesmo `diretorio` ou `download_path`; sem
+    nenhum dos dois, cada raspador grava numa pasta temporária nova e baixa
+    todas as peças do processo de novo); a peça que falha vai para
+    `pecas_falhas`;
+  - nesses `cpopg` e `cposg` e no `cpopg` do JusBR, a consulta refeita de
+    um processo gravado com os dados (com peça apagada, ou com peça,
+    recurso ou detalhe de falha passageira) que falha ou não acha o
+    processo não apaga a linha gravada: ela fica na pasta, sai um
+    `UserWarning` com o CNJ e o motivo, e a retomada seguinte pede o
+    processo de novo enquanto ele ainda precisar ser refeito;
   - o aviso de falhas é montado a partir da tabela lida da pasta, com menos
     detalhe do que as consultas da sessão.
 
@@ -2015,12 +2023,16 @@ documento que falhou não muda o `motivo_falha` do processo.
 
 - Um documento que já está em `diretorio` não é pedido de novo (no TRF1 e
   no TRF3, um PDF que começa com `%PDF-`; no TRF5 e no TJPE, um arquivo HTML
-  não vazio); assim, repetir a chamada baixa só os que faltam. No TRF1 e
-  no TRF3, uma resposta que não é PDF vai para `pecas_falhas` com
-  `nao_pdf`.
+  não vazio); assim, repetir a chamada com o mesmo `diretorio` (ou o mesmo
+  `download_path` do construtor) baixa só os que faltam. Sem nenhum dos
+  dois, cada raspador grava numa pasta temporária nova, e todos os
+  documentos são baixados de novo. No TRF1 e no TRF3, uma resposta que não
+  é PDF vai para `pecas_falhas` com `nao_pdf`.
 - Com `retomada`, um processo com um documento que falhou por um motivo
-  passageiro é pedido de novo na retomada, que baixa só os documentos que
-  faltam.
+  passageiro, ou cujo documento sumiu da pasta, é pedido de novo na
+  retomada, que baixa só os documentos que faltam na pasta das peças. Se a
+  consulta refeita falha ou não acha o processo, a linha gravada fica como
+  estava, com um `UserWarning`.
 - No TRF1, TRF3, TRF5 e TJPE, um erro ao gravar um documento no disco
   (disco cheio, sem permissão) interrompe os documentos daquele processo:
   ele e os ainda não pedidos vão para `pecas_falhas`, a linha mantém o

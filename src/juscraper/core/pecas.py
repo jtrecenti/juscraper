@@ -82,6 +82,13 @@ class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
         """
         return self.motivo or self.passageira
 
+    def sem_dados(self) -> bool:
+        """Se a consulta não trouxe o processo (``bruto`` ``None``).
+
+        É o ``sem_dados`` de :class:`~juscraper.utils.consulta_em_lote.LoteDeItens`.
+        """
+        return self.bruto is None
+
 
 def baixar_pecas(
     bruto: _Bruto,

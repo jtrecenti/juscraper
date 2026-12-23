@@ -11,25 +11,27 @@ from __future__ import annotations
 import contextlib
 import logging
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from dataclasses import KW_ONLY, dataclass
+from dataclasses import KW_ONLY, dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar
 
 from tqdm import tqdm
 
+from juscraper.common.avisos import avisar
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_ENTRADA_INVALIDA,
     MOTIVOS_DEFINITIVOS,
     MOTIVOS_QUE_ENCERRAM,
     capturar_falha_do_item,
+    exemplos_do_aviso,
 )
 from juscraper.core.intervalo import IntervaloEntrePedidos
 
 if TYPE_CHECKING:
     import pandas as pd
 
-    from juscraper.utils.pagination.retomada import Retomada
+    from juscraper.utils.pagination.retomada import PaginaGravada, Retomada
 
 logger = logging.getLogger(__name__)
 
@@ -96,6 +98,11 @@ class LoteDeItens(Generic[_Item, _Consulta]):
         refazer: Com ``retomada``, diz se o item já gravado sem falha é
             consultado de novo, pela ``Retomada`` e pela posição dele (1-based):
             o download cujo arquivo sumiu do destino.
+        sem_dados: Com ``retomada``, diz se a consulta veio sem os dados do
+            item (o processo não achado ou cuja consulta falhou). A consulta
+            refeita sem dados de um item gravado com dados não substitui a
+            linha gravada: ela fica na pasta, e o item volta na retomada
+            seguinte se ainda for refeito (ver :func:`consultar_em_lote`).
     """
 
     consultar: Callable[[_Item], _Consulta]
@@ -107,6 +114,7 @@ class LoteDeItens(Generic[_Item, _Consulta]):
     tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame | Mapping[str, pd.DataFrame]] | None = None
     motivo_na_pasta: Callable[[_Consulta], str | None] | None = None
     refazer: Callable[[Retomada, int], bool] | None = None
+    sem_dados: Callable[[_Consulta], bool] | None = None
 
 
 def consultar_em_lote(
@@ -128,6 +136,9 @@ def consultar_em_lote(
     gravado sem falha ou com motivo de :data:`~juscraper.core.failures.MOTIVOS_DEFINITIVOS` não é pedido
     de novo nem entra no retorno, salvo o gravado sem falha que ``lote.refazer`` manda refazer. O lote
     encerrado com itens sem consulta levanta ``ColetaParcialError`` (causa :class:`LoteEncerradoError`).
+    Com ``lote.sem_dados``, o item refeito (o que ``refazer`` manda refazer ou o gravado com motivo passageiro)
+    cuja consulta volta sem dados mantém a linha gravada, se ela tinha os dados, e sai num ``UserWarning`` ao
+    fim: a consulta que falha ou não acha o item não apaga o que a pasta já tem.
 
     Args:
         cnjs: Itens a consultar (CNJs ou linhas de um DataFrame).
@@ -140,26 +151,70 @@ def consultar_em_lote(
         TypeError: ``retomada`` sem ``lote.tabela_do_item``.
         ColetaParcialError: Com ``retomada``, o lote encerrado com itens sem consulta.
     """
-    tabela_do_item = lote.tabela_do_item
-    if retomada is not None and tabela_do_item is None:
+    if retomada is not None and lote.tabela_do_item is None:
         raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
     intervalo = IntervaloEntrePedidos()
     espera = partial(intervalo.pedido, lote.sleep_time) if lote.sleep_time else contextlib.nullcontext
     consultas: list[_Consulta] = []
-    with tqdm(cnjs, desc=descricao, disable=descricao is None) as barra:
-        pendentes = _itens_pendentes(barra, retomada, lote.refazer)
+    pasta = None if retomada is None else _PastaDoLote(retomada, retomada.gravadas())
+    with tqdm(cnjs, desc=descricao, disable=descricao is None) as barra, _avisar_mantidos(pasta, descricao):
+        pendentes = _itens_pendentes(barra, pasta, lote.refazer)
         for posicao, cnj in pendentes:
             consulta = _consulta_do_item(cnj, lote, espera)
             consultas.append(consulta)
             parar = consulta.motivo in MOTIVOS_QUE_ENCERRAM or (lote.encerrar is not None and lote.encerrar(consultas))
-            if retomada is not None and tabela_do_item is not None:
-                tabela = tabela_do_item(cnj, consulta)
-                motivo = consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
-                retomada.gravar_falha(posicao, tabela, _motivo_do_item(tabela, motivo))
+            if pasta is not None:
+                pasta.gravar(lote, posicao, cnj, consulta)
             if parar:
                 _completar_lote(consultas, pendentes, lote, retomada)
                 break
     return consultas
+
+
+@dataclass
+class _PastaDoLote:
+    """A pasta de ``retomada`` no laço: as unidades gravadas antes dele e os itens cuja linha gravada ficou."""
+
+    retomada: Retomada
+    gravados: dict[int, PaginaGravada]
+    mantidos: list[str] = field(default_factory=list)
+
+    def gravar(self, lote: LoteDeItens[_Item, _Consulta], posicao: int, item: _Item, consulta: _Consulta) -> None:
+        """Grava a consulta do item; a refeita sem dados de um item gravado com dados vai para ``mantidos``."""
+        if lote.tabela_do_item is None:
+            return
+        tabela = lote.tabela_do_item(item, consulta)
+        motivo = consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
+        motivo = _motivo_do_item(tabela, motivo)
+        com_dados = None if lote.sem_dados is None else not lote.sem_dados(consulta)
+        if com_dados is False and _gravado_com_dados(self.gravados.get(posicao)):
+            self.mantidos.append(f"{item}: {motivo or 'não achado'}")
+        else:
+            self.retomada.gravar_falha(posicao, tabela, motivo, com_dados=com_dados)
+
+
+def _gravado_com_dados(gravado: PaginaGravada | None) -> bool:
+    """Se o item gravado tinha dados: o que a pasta marcou (``n_itens``) ou, sem a marca, o gravado sem falha.
+
+    A pasta de antes da marca só a dispensa no item refeito por ``refazer``, que é gravado sem falha e com o arquivo.
+    """
+    if gravado is None:
+        return False
+    return bool(gravado.n_itens) if gravado.n_itens is not None else gravado.motivo is None
+
+
+@contextlib.contextmanager
+def _avisar_mantidos(pasta: _PastaDoLote | None, descricao: str | None) -> Iterator[None]:
+    """Um ``UserWarning`` com os itens cuja consulta refeita voltou sem dados, também quando o lote para em erro."""
+    try:
+        yield
+    finally:
+        if pasta is not None and (mantidos := pasta.mantidos):
+            avisar(
+                f"{descricao or 'Retomada'}: a consulta refeita voltou sem os dados de {len(mantidos)} item(ns) "
+                f"já gravado(s) na pasta: {'; '.join(exemplos_do_aviso(mantidos))}. A linha gravada fica na "
+                "pasta, e a retomada seguinte pede o item de novo se ele ainda for refeito."
+            )
 
 
 def _consulta_do_item(
@@ -215,10 +270,10 @@ def _motivo_do_item(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: 
 
 
 def _itens_pendentes(
-    cnjs: Iterable[_Item], retomada: Retomada | None, refazer: Callable[[Retomada, int], bool] | None
+    cnjs: Iterable[_Item], pasta: _PastaDoLote | None, refazer: Callable[[Retomada, int], bool] | None
 ) -> Iterator[tuple[int, _Item]]:
     """Itens ainda sem consulta, com falha passageira ou que ``refazer`` manda refazer, na posição original."""
-    gravados = {} if retomada is None else retomada.gravadas()
+    gravados = {} if pasta is None else pasta.gravados
     for posicao, cnj in enumerate(cnjs, start=1):
         gravado = gravados.get(posicao)
         if gravado is None:
@@ -226,7 +281,7 @@ def _itens_pendentes(
         elif gravado.motivo is not None:
             if gravado.motivo not in MOTIVOS_DEFINITIVOS:
                 yield posicao, cnj
-        elif refazer is not None and retomada is not None and refazer(retomada, posicao):
+        elif refazer is not None and pasta is not None and refazer(pasta.retomada, posicao):
             yield posicao, cnj
 
 

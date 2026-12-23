@@ -58,7 +58,11 @@ SEM_CHAMADA = Chamada("", "")
 
 @dataclass(frozen=True)
 class PaginaGravada:
-    """Resumo de uma unidade concluída (sem carregar os bytes da tabela)."""
+    """Resumo de uma unidade concluída (sem carregar os bytes da tabela).
+
+    Na unidade de um item (o laço de itens), ``n_itens`` diz se a consulta trouxe os dados dele (``1``) ou não
+    (``0``); ``None`` quando o laço não sabe (:meth:`Retomada.gravar_falha`).
+    """
 
     n_itens: int | None
     chaves: tuple[Hashable, ...]
@@ -236,9 +240,21 @@ class Retomada:
         except sqlite3.OperationalError as exc:
             raise ErroDeGravacaoError(f"Erro ao gravar na pasta de retomada {self.pasta}: {exc}") from exc
 
-    def gravar_falha(self, pagina: int, tabela: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: str | None) -> None:
-        """Grava a unidade de um item sem chaves lidas, com o ``motivo`` da falha (o laço de itens)."""
-        self.gravar(pagina, tabela, None, ExtrasDaUnidade(motivo=motivo))
+    def gravar_falha(
+        self,
+        pagina: int,
+        tabela: pd.DataFrame | Mapping[str, pd.DataFrame],
+        motivo: str | None,
+        *,
+        com_dados: bool | None = None,
+    ) -> None:
+        """Grava a unidade de um item sem chaves lidas, com o ``motivo`` da falha (o laço de itens).
+
+        ``com_dados`` vai para o ``n_itens`` da unidade: ``1`` se a consulta trouxe os dados do item, ``0`` se
+        não, e ``None`` se o laço não sabe.
+        """
+        lidos: ItensDaPagina | None = None if com_dados is None else (int(com_dados), ())
+        self.gravar(pagina, tabela, lidos, ExtrasDaUnidade(motivo=motivo))
 
     def descartar(self, janela: str | None = None, *, incluir_subpartes: bool = False) -> int:
         """Remove as unidades desta parte (ou ``janela``); com ``incluir_subpartes``, limpa também filhas."""
