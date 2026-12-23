@@ -183,28 +183,24 @@ evidencias = ["https://github.com/jtrecenti/juscraper/issues/279"]
 
 
 def test_cli_detecta_drift_sem_escrever_e_regenera_preservando_prosa(tmp_path):
-    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/status").mkdir(parents=True)
     (tmp_path / "status.toml").write_text(REGISTRO_ANTIGO, encoding="utf-8")
     antigo = "Introdução autoral\n<!-- status:inicio -->\nobsoleto\n<!-- status:fim -->\nAutenticação\n"
-    caminhos = [tmp_path / "README.md", tmp_path / "docs/tribunais.md"]
-    for caminho in caminhos:
-        caminho.write_text(antigo, encoding="utf-8")
+    pagina = tmp_path / "docs/status/README.md"
+    pagina.write_text(antigo, encoding="utf-8")
     sem_data = executar_cli(tmp_path, "--check")
     assert sem_data.returncode == 1
     assert "data de referência única" in sem_data.stderr
-    assert all(caminho.read_text(encoding="utf-8") == antigo for caminho in caminhos)
+    assert pagina.read_text(encoding="utf-8") == antigo
     assert executar_cli(tmp_path, "--data", "2020-01-01").returncode == 0
     assert executar_cli(tmp_path, "--check").returncode == 0
-    for caminho in caminhos:
-        texto = caminho.read_text(encoding="utf-8")
-        assert texto.startswith("Introdução autoral\n")
-        assert texto.endswith("\nAutenticação\n")
-    assert caminhos[0].read_bytes() == caminhos[1].read_bytes()
-    assert "Implementações e status" in caminhos[1].read_text(encoding="utf-8")
-    caminhos[1].write_text("sem marcadores", encoding="utf-8")
-    caminhos[0].write_text(antigo, encoding="utf-8")
+    texto = pagina.read_text(encoding="utf-8")
+    assert texto.startswith("Introdução autoral\n")
+    assert texto.endswith("\nAutenticação\n")
+    assert "## Tribunais" in texto
+    pagina.write_text("sem marcadores", encoding="utf-8")
     assert executar_cli(tmp_path, "--data", "2020-01-01").returncode == 1
-    assert caminhos[0].read_text(encoding="utf-8") == antigo
+    assert pagina.read_text(encoding="utf-8") == "sem marcadores"
 
 
 def test_tabelas_versionadas_estao_sincronizadas():
@@ -218,17 +214,16 @@ def test_tabelas_versionadas_estao_sincronizadas():
 
 @pytest.fixture
 def raiz_antiga(tmp_path):
-    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/status").mkdir(parents=True)
     (tmp_path / "status.toml").write_text(REGISTRO_ANTIGO, encoding="utf-8")
-    for caminho in ("README.md", "docs/tribunais.md"):
-        (tmp_path / caminho).write_text("<!-- status:inicio -->\n<!-- status:fim -->\n", encoding="utf-8")
+    (tmp_path / "docs/status/README.md").write_text("<!-- status:inicio -->\n<!-- status:fim -->\n", encoding="utf-8")
     assert executar_cli(tmp_path, "--data", "2020-01-01").returncode == 0
     return tmp_path
 
 
 def test_check_reproduz_a_data_gravada_sem_ler_o_relogio(raiz_antiga):
-    readme = raiz_antiga / "README.md"
-    gerado = readme.read_text(encoding="utf-8")
+    pagina = raiz_antiga / "docs/status/README.md"
+    gerado = pagina.read_text(encoding="utf-8")
     assert "Tabelas geradas em 2020-01-01." in gerado
     assert "| `cjsg` | Funcionando | 2020-01-01 | 2020-01-31 |" in gerado
     resultado = executar_cli(raiz_antiga, "--check")
@@ -236,28 +231,29 @@ def test_check_reproduz_a_data_gravada_sem_ler_o_relogio(raiz_antiga):
     # --data explícita vence a data gravada: um dia depois do prazo o rótulo renderizado já é outro.
     assert executar_cli(raiz_antiga, "--check", "--data", "2020-02-01").returncode == 1
     # A mesma frase fora do bloco gerado é prosa do documento e não disputa a data de referência.
-    readme.write_text(gerado + "\nTabelas geradas em 2019-12-31.\n", encoding="utf-8")
+    pagina.write_text(gerado + "\nTabelas geradas em 2019-12-31.\n", encoding="utf-8")
     assert executar_cli(raiz_antiga, "--check").returncode == 0
-    readme.write_text(gerado.replace("| Funcionando |", "| Degradado |"), encoding="utf-8")
+    pagina.write_text(gerado.replace("| Funcionando |", "| Degradado |"), encoding="utf-8")
     resultado = executar_cli(raiz_antiga, "--check")
     assert resultado.returncode == 1
-    assert resultado.stdout.splitlines() == ["Divergente: README.md"]
-    readme.write_text(gerado.replace("geradas em 2020-01-01", "geradas em 2020-01-02"), encoding="utf-8")
+    assert resultado.stdout.splitlines() == ["Divergente: docs/status/README.md"]
+    duas_datas = gerado.replace("<!-- status:fim -->", "Tabelas geradas em 2020-01-02.\n<!-- status:fim -->")
+    pagina.write_text(duas_datas, encoding="utf-8")
     resultado = executar_cli(raiz_antiga, "--check")
     assert resultado.returncode == 1
     assert "data de referência única" in resultado.stderr
 
 
 def test_vencimento_aponta_so_o_que_venceu_depois_da_geracao(raiz_antiga):
-    readme = raiz_antiga / "README.md"
-    gerado = readme.read_text(encoding="utf-8")
+    pagina = raiz_antiga / "docs/status/README.md"
+    gerado = pagina.read_text(encoding="utf-8")
     assert executar_cli(raiz_antiga, "--vencimento", "--data", "2020-01-31").returncode == 0
     vencido = executar_cli(raiz_antiga, "--vencimento", "--data", "2020-02-01")
     assert vencido.returncode == 1
     assert vencido.stdout.splitlines() == ["Vencida: tjxx.cjsg"]
     assert executar_cli(raiz_antiga, "--vencimento").returncode == 1
-    assert readme.read_text(encoding="utf-8") == gerado
+    assert pagina.read_text(encoding="utf-8") == gerado
     assert executar_cli(raiz_antiga, "--data", "2020-02-01").returncode == 0
-    regenerado = readme.read_text(encoding="utf-8")
+    regenerado = pagina.read_text(encoding="utf-8")
     assert "| `cjsg` | Não verificado (último: Funcionando) | 2020-01-01 | 2020-01-31 |" in regenerado
     assert executar_cli(raiz_antiga, "--vencimento").returncode == 0
