@@ -3,7 +3,8 @@
 Alguns portais exigem, a cada busca, o token de um CAPTCHA que entrega o
 token sem desafio a um Chrome aberto como processo comum
 (:mod:`juscraper.core.navegador`), com o Playwright ligado a ele só por CDP:
-o hCaptcha invisível do TSE e o reCAPTCHA v3 do ``cpopg`` do TJMS. O token
+o hCaptcha invisível do TSE, o reCAPTCHA v3 do ``cpopg`` do TJMS e o
+Cloudflare Turnstile da busca de jurisprudência do TJGO. O token
 gerado na página vale também para o pedido feito por ``requests``, de modo que
 o navegador serve só para gerar os tokens. Cada fonte diz, num
 :class:`CaptchaNaPagina`, que página abrir, quando ela está pronta e como
@@ -14,6 +15,10 @@ loop do Jupyter: o Chrome vive numa :class:`~.thread_interrompivel.ThreadDedicad
 que só gera os tokens. Os pedidos ao portal e a pasta de retomada ficam na
 thread de quem chama. O Chrome só abre no primeiro token; o Ctrl-C o fecha e
 devolve o controle.
+
+Toda falha do Chrome que a matriz de falhas não manda propagar sai como
+:class:`TokenDoCaptchaError`, um bloqueio anti-bot: sem token, nenhuma busca
+seguinte passaria, e o lote encerra em vez de reabrir o navegador a cada item.
 """
 from __future__ import annotations
 
@@ -23,6 +28,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from .exceptions import BotChallengeBlockedError, ExtraAusenteError, importando_extra
+from .failures import falha_vira_linha
 from .navegador import SessaoDoNavegador, contexto_por_cdp, localizar_navegador, primeira_pagina
 from .thread_interrompivel import ThreadDedicada
 
@@ -69,8 +75,21 @@ class CaptchaNaPagina:
     espera_pelo_token: float = 60.0
 
 
-class TokenDoCaptchaError(RuntimeError):
-    """O CAPTCHA não entregou o token no Chrome: pediu um desafio que ninguém resolveu, ou falhou."""
+class TokenDoCaptchaError(BotChallengeBlockedError, RuntimeError):
+    """O Chrome da máquina não deu o token do CAPTCHA: desafio, janela fechada, navegador ausente.
+
+    Como o navegador ausente no WAF (:class:`~juscraper.core.exceptions.WafChallengeError`),
+    vale para a coleta inteira: é bloqueio anti-bot e encerra o lote
+    (``bloqueio_anti_bot``), em vez de virar a linha de cada item e reabrir o
+    navegador a cada um. É também ``RuntimeError``, a base do erro antes de ser bloqueio.
+    """
+
+    def __init__(self, captcha: CaptchaNaPagina, motivo: str) -> None:
+        """Monta a mensagem com o ``motivo`` da falha do navegador."""
+        super().__init__(
+            captcha.fonte, captcha.url, bot_manager=captcha.captcha,
+            mensagem=f"O {captcha.captcha} do {captcha.fonte} não deu o token no Chrome da máquina: {motivo}",
+        )
 
 
 @contextmanager
@@ -86,9 +105,9 @@ def gerador_de_token(captcha: CaptchaNaPagina, *, navegador: str | None = None) 
 
     Raises:
         ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
-        RuntimeError: Sem navegador instalado, ou o navegador não abriu.
         BotChallengeBlockedError: O bot manager do portal bloqueou o IP.
-        TokenDoCaptchaError: O CAPTCHA não entregou o token no prazo.
+        TokenDoCaptchaError: O CAPTCHA não entregou o token no prazo, ou o
+            navegador está ausente ou não abriu.
     """
     sessao = SessaoDoNavegador()
     chrome = _Chrome(captcha, navegador, sessao)
@@ -109,9 +128,16 @@ class _Chrome:
         self._erro_do_playwright: type[Exception] = Exception
 
     def token(self) -> str:
-        if self._page is None:
-            self._page = self._abrir()
-        return self._gerar_token(self._page)
+        try:
+            if self._page is None:
+                self._page = self._abrir()
+            return self._gerar_token(self._page)
+        except Exception as exc:
+            # Pela matriz de falhas, o extra ausente (``ImportError``) propaga, e o bloqueio do portal já
+            # encerra o lote: sobem como vieram. Só a falha que viraria a linha de um item vira bloqueio.
+            if not falha_vira_linha(exc):
+                raise
+            raise TokenDoCaptchaError(self._captcha, str(exc)) from exc
 
     def fechar(self) -> None:
         self._pilha.close()
@@ -144,15 +170,15 @@ class _Chrome:
 
     def _gerar_token(self, page: Page) -> str:
         captcha = self._captcha
-        nome = f"O {captcha.captcha} do {captcha.fonte}"
         try:
             token = page.evaluate(captcha.executar, captcha.espera_pelo_token * 1000)
         except self._erro_do_playwright as exc:
             raise TokenDoCaptchaError(
-                f"{nome} não entregou o token ({exc}). Quando ele mostra um desafio na janela do navegador por "
-                f"mais de {captcha.espera_pelo_token:.0f} s, ou a janela é fechada, a coleta para: espere alguns "
-                "minutos e tente de novo."
+                captcha,
+                f"{exc}. Quando ele mostra um desafio na janela do navegador por mais de "
+                f"{captcha.espera_pelo_token:.0f} s, ou a janela é fechada, a coleta para: espere alguns minutos "
+                "e tente de novo.",
             ) from exc
         if not isinstance(token, str) or not token:
-            raise TokenDoCaptchaError(f"{nome} devolveu um token vazio: {token!r}.")
+            raise TokenDoCaptchaError(captcha, f"devolveu um token vazio: {token!r}.")
         return token

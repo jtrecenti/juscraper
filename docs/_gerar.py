@@ -43,6 +43,7 @@ NOMES: dict[str, str] = {
     "tjce": "Tribunal de Justiça do Ceará",
     "tjdft": "Tribunal de Justiça do Distrito Federal e dos Territórios",
     "tjes": "Tribunal de Justiça do Espírito Santo",
+    "tjgo": "Tribunal de Justiça de Goiás",
     "tjmg": "Tribunal de Justiça de Minas Gerais",
     "tjms": "Tribunal de Justiça de Mato Grosso do Sul",
     "tjmt": "Tribunal de Justiça de Mato Grosso",

@@ -41,6 +41,7 @@ Tabelas geradas em 2026-12-23.
 | TJDFT | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJES | `cjsg` | Funcionando | 2026-12-16 | 2027-01-15 |
 | TJES | `cjpg` | Funcionando | 2026-12-16 | 2027-01-15 |
+| TJGO | `cjsg` | Não verificado | - | - |
 | TJMG | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMG | `cposg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |

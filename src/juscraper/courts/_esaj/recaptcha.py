@@ -33,8 +33,7 @@ from weakref import WeakKeyDictionary
 import requests
 
 from ...core.corpo_json import corpo_json_objeto
-from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
-from ...core.failures import falha_propaga
+from ...core.exceptions import PaginaInesperadaError
 from ...core.html import HtmlElement, css_first
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.token_no_navegador import CaptchaNaPagina, gerador_de_token
@@ -66,22 +65,6 @@ _EXECUTAR = """async (ms) => {
         () => grecaptcha.execute(chave, {action: 'consulta'}).then(ok, falhar)));
     return await Promise.race([token, prazo]);
 }"""
-
-
-class RecaptchaSemTokenError(BotChallengeBlockedError):
-    """O Chrome da máquina não deu o token do reCAPTCHA: desafio, janela fechada, navegador ausente.
-
-    Como o navegador ausente no WAF (:class:`~juscraper.core.exceptions.WafChallengeError`),
-    vale para o lote inteiro: encerra-o (``bloqueio_anti_bot``), em vez de
-    virar a linha de cada processo e reabrir o navegador a cada um.
-    """
-
-    def __init__(self, tribunal: str, url: str, motivo: str) -> None:
-        """Monta a mensagem com o ``motivo`` da falha do navegador."""
-        super().__init__(
-            tribunal, url, bot_manager="reCAPTCHA",
-            mensagem=f"O reCAPTCHA do {tribunal} não deu o token no Chrome da máquina: {motivo}",
-        )
 
 
 def recaptcha_do_cpopg(url_cpopg: str, tribunal: str) -> CaptchaNaPagina:
@@ -126,8 +109,9 @@ class RecaptchaDoCpopg:
         """O token novo e o ``uuidCaptcha`` de ``sessao``; ``renovar`` pede outro ``uuidCaptcha``.
 
         Raises:
-            RecaptchaSemTokenError: O Chrome não deu o token (desafio, janela
-                fechada, navegador ausente ou que não abriu).
+            TokenDoCaptchaError: O Chrome não deu o token (desafio, janela
+                fechada, navegador ausente ou que não abriu); é bloqueio
+                anti-bot e encerra o lote.
             BotChallengeBlockedError: O portal bloqueou o IP na página do formulário.
             ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
             requests.RequestException: O pedido do ``uuidCaptcha`` falhou.
@@ -137,17 +121,8 @@ class RecaptchaDoCpopg:
         if renovar or sessao not in self._uuids:
             self._uuids[sessao] = self._pedir_uuid(sessao)
         with self._intervalo_entre_tokens.pedido(INTERVALO_ENTRE_TOKENS):
-            token = self._token()
+            token = self._gerar_token()
         return {"recaptcha_response_token": token, "uuidCaptcha": self._uuids[sessao]}
-
-    def _token(self) -> str:
-        try:
-            return self._gerar_token()
-        except Exception as exc:
-            # O extra ausente e a instalação quebrada (``ImportError``) propagam, pela matriz de falhas.
-            if falha_propaga(exc):
-                raise
-            raise RecaptchaSemTokenError(self._captcha.fonte, self._captcha.url, str(exc)) from exc
 
     def _pedir_uuid(self, sessao: requests.Session) -> str:
         tribunal = self._captcha.fonte
