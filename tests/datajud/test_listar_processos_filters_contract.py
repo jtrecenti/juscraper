@@ -60,7 +60,8 @@ def test_listar_processos_all_filters_land_in_body(mocker):
                 tamanho_pagina=50,
             )),
             header_matcher(
-                {"Authorization": f"APIKey {API_KEY}"}, strict_match=False
+                {"Authorization": f"APIKey {API_KEY}", "Content-Type": "application/json"},
+                strict_match=False
             ),
         ],
     )
