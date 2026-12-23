@@ -149,51 +149,6 @@ que marca o processo ausente com `nao_encontrado`.
 >>> df = jusbr.cpopg("0000000-00.0000.0.00.0000")
 ```
 
-#### auth_govbr(timeout=300.0, `*`, salvar=True, navegador=None, \*\*kwargs)
-
-Obtém o token do PDPJ pelo login no gov.br, no Chrome da máquina.
-
-Abre o portal de serviços do PDPJ no Chrome, Chromium ou Edge
-instalado, com perfil temporário; a pessoa faz o login (CPF, senha,
-captcha e segundo fator) e o método captura o token que o portal
-recebe. Com refresh token, as requisições seguintes renovam o access
-token sozinhas. Exige navegador com janela, então não roda em Colab
-nem em CI; nesses ambientes, use `auth(token)` ou a variável
-`PDPJ_JWT`.
-
-* **Parâmetros:**
-  * **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Segundos para concluir o login. Default `300`.
-  * **salvar** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Grava a credencial em
-    `$XDG_CONFIG_HOME/juscraper/pdpj_token.json` (ou
-    `~/.config/...`), com permissão `0600`, para as proximas
-    instâncias do JusBR e do PDPJ carregarem sem novo login; as
-    renovações também são gravadas. Default `True`.
-  * **navegador** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Executável do Chrome, Chromium ou Edge.
-    `None` procura um instalado. Default `None`.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Nenhum parâmetro adicional é aceito.
-* **Retorna:**
-  `True` quando o token foi aceito.
-* **Levanta:**
-  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
-  * [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – Quando falta o extra `juscraper[navegador]`.
-  * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Quando não há navegador, a janela é fechada ou o
-        prazo acaba sem token.
-  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando o token capturado é inválido ou já expirou.
-* **Tipo de retorno:**
-  [bool](https://docs.python.org/3/builtins/functions.html#bool)
-
-### Exemplo
-
-```pycon
->>> import juscraper as jus
->>> jusbr = jus.scraper("jusbr")
->>> jusbr.auth_govbr()
->>> df = jusbr.cpopg("0000000-00.0000.0.00.0000")
-```
-
-#### SEE ALSO
-`InputAuthGovbrJusBR` e `InputAuthGovbrPdpj`.
-
 #### download_documents(base_df, max_docs_per_process=None, \*\*kwargs)
 
 Baixa e limpa os documentos dos processos de um DataFrame.
@@ -256,6 +211,51 @@ requisição e fora do aviso: o metadado já diz por que não há texto.
 >>> processos = jusbr.cpopg("0000000-00.0000.0.00.0000")
 >>> docs = jusbr.download_documents(processos, max_docs_per_process=5)
 ```
+
+#### auth_govbr(timeout=300.0, `*`, salvar=True, navegador=None, \*\*kwargs)
+
+Obtém o token do PDPJ pelo login no gov.br, no Chrome da máquina.
+
+Abre o portal de serviços do PDPJ no Chrome, Chromium ou Edge
+instalado, com perfil temporário; a pessoa faz o login (CPF, senha,
+captcha e segundo fator) e o método captura o token que o portal
+recebe. Com refresh token, as requisições seguintes renovam o access
+token sozinhas. Exige navegador com janela, então não roda em Colab
+nem em CI; nesses ambientes, use `auth(token)` ou a variável
+`PDPJ_JWT`.
+
+* **Parâmetros:**
+  * **timeout** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Segundos para concluir o login. Default `300`.
+  * **salvar** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Grava a credencial em
+    `$XDG_CONFIG_HOME/juscraper/pdpj_token.json` (ou
+    `~/.config/...`), com permissão `0600`, para as proximas
+    instâncias do JusBR e do PDPJ carregarem sem novo login; as
+    renovações também são gravadas. Default `True`.
+  * **navegador** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Executável do Chrome, Chromium ou Edge.
+    `None` procura um instalado. Default `None`.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Nenhum parâmetro adicional é aceito.
+* **Retorna:**
+  `True` quando o token foi aceito.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando um kwarg desconhecido é passado.
+  * [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – Quando falta o extra `juscraper[navegador]`.
+  * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Quando não há navegador, a janela é fechada ou o
+        prazo acaba sem token.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando o token capturado é inválido ou já expirou.
+* **Tipo de retorno:**
+  [bool](https://docs.python.org/3/builtins/functions.html#bool)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> jusbr = jus.scraper("jusbr")
+>>> jusbr.auth_govbr()
+>>> df = jusbr.cpopg("0000000-00.0000.0.00.0000")
+```
+
+#### SEE ALSO
+`InputAuthGovbrJusBR` e `InputAuthGovbrPdpj`.
 
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 

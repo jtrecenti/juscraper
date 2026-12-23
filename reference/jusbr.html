@@ -639,60 +639,6 @@ que toda linha traz.</p>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr">
-<span class="sig-name descname"><span class="pre">auth_govbr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">300.0</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">salvar</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">navegador</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr" title="Link para esta definição">¶</a></dt>
-<dd><p>Obtém o token do PDPJ pelo login no gov.br, no Chrome da máquina.</p>
-<p>Abre o portal de serviços do PDPJ no Chrome, Chromium ou Edge
-instalado, com perfil temporário; a pessoa faz o login (CPF, senha,
-captcha e segundo fator) e o método captura o token que o portal
-recebe. Com refresh token, as requisições seguintes renovam o access
-token sozinhas. Exige navegador com janela, então não roda em Colab
-nem em CI; nesses ambientes, use <code class="docutils literal notranslate"><span class="pre">auth(token)</span></code> ou a variável
-<code class="docutils literal notranslate"><span class="pre">PDPJ_JWT</span></code>.</p>
-<dl class="field-list simple">
-<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Segundos para concluir o login. Default <code class="docutils literal notranslate"><span class="pre">300</span></code>.</p></li>
-<li><p><strong>salvar</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><em>bool</em></a>) – Grava a credencial em
-<code class="docutils literal notranslate"><span class="pre">$XDG_CONFIG_HOME/juscraper/pdpj_token.json</span></code> (ou
-<code class="docutils literal notranslate"><span class="pre">~/.config/...</span></code>), com permissão <code class="docutils literal notranslate"><span class="pre">0600</span></code>, para as proximas
-instâncias do JusBR e do PDPJ carregarem sem novo login; as
-renovações também são gravadas. Default <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p></li>
-<li><p><strong>navegador</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Executável do Chrome, Chromium ou Edge.
-<code class="docutils literal notranslate"><span class="pre">None</span></code> procura um instalado. Default <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
-<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – Nenhum parâmetro adicional é aceito.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Retorna<span class="colon">:</span></dt>
-<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> quando o token foi aceito.</p>
-</dd>
-<dt class="field-odd">Levanta<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando um kwarg desconhecido é passado.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – Quando falta o extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code>.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(em Python v3.15)"><strong>RuntimeError</strong></a> – Quando não há navegador, a janela é fechada ou o
-    prazo acaba sem token.</p></li>
-<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando o token capturado é inválido ou já expirou.</p></li>
-</ul>
-</dd>
-<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)">bool</a></p>
-</dd>
-</dl>
-<p class="rubric">Exemplo</p>
-<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"jusbr"</span><span class="p">)</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span><span class="o">.</span><span class="n">auth_govbr</span><span class="p">()</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">jusbr</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"0000000-00.0000.0.00.0000"</span><span class="p">)</span>
-</pre></div>
-</div>
-<div class="admonition seealso">
-<p class="admonition-title">Ver também</p>
-<p><code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrJusBR</span></code> e <code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrPdpj</span></code>.</p>
-</div>
-</dd></dl>
-
-<dl class="py method">
 <dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.download_documents">
 <span class="sig-name descname"><span class="pre">download_documents</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">base_df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_docs_per_process</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.download_documents" title="Link para esta definição">¶</a></dt>
 <dd><p>Baixa e limpa os documentos dos processos de um DataFrame.</p>
@@ -764,6 +710,60 @@ documento a baixar, sai vazio com as colunas fixas da saída.</p>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">processos</span> <span class="o">=</span> <span class="n">jusbr</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"0000000-00.0000.0.00.0000"</span><span class="p">)</span>
 <span class="gp">&gt;&gt;&gt; </span><span class="n">docs</span> <span class="o">=</span> <span class="n">jusbr</span><span class="o">.</span><span class="n">download_documents</span><span class="p">(</span><span class="n">processos</span><span class="p">,</span> <span class="n">max_docs_per_process</span><span class="o">=</span><span class="mi">5</span><span class="p">)</span>
 </pre></div>
+</div>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr">
+<span class="sig-name descname"><span class="pre">auth_govbr</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">timeout</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">300.0</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">salvar</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">navegador</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr" title="Link para esta definição">¶</a></dt>
+<dd><p>Obtém o token do PDPJ pelo login no gov.br, no Chrome da máquina.</p>
+<p>Abre o portal de serviços do PDPJ no Chrome, Chromium ou Edge
+instalado, com perfil temporário; a pessoa faz o login (CPF, senha,
+captcha e segundo fator) e o método captura o token que o portal
+recebe. Com refresh token, as requisições seguintes renovam o access
+token sozinhas. Exige navegador com janela, então não roda em Colab
+nem em CI; nesses ambientes, use <code class="docutils literal notranslate"><span class="pre">auth(token)</span></code> ou a variável
+<code class="docutils literal notranslate"><span class="pre">PDPJ_JWT</span></code>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>timeout</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(em Python v3.15)"><em>float</em></a>) – Segundos para concluir o login. Default <code class="docutils literal notranslate"><span class="pre">300</span></code>.</p></li>
+<li><p><strong>salvar</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)"><em>bool</em></a>) – Grava a credencial em
+<code class="docutils literal notranslate"><span class="pre">$XDG_CONFIG_HOME/juscraper/pdpj_token.json</span></code> (ou
+<code class="docutils literal notranslate"><span class="pre">~/.config/...</span></code>), com permissão <code class="docutils literal notranslate"><span class="pre">0600</span></code>, para as proximas
+instâncias do JusBR e do PDPJ carregarem sem novo login; as
+renovações também são gravadas. Default <code class="docutils literal notranslate"><span class="pre">True</span></code>.</p></li>
+<li><p><strong>navegador</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Executável do Chrome, Chromium ou Edge.
+<code class="docutils literal notranslate"><span class="pre">None</span></code> procura um instalado. Default <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p></li>
+<li><p><strong>**kwargs</strong> (<a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(em Python v3.15)"><em>Any</em></a>) – Nenhum parâmetro adicional é aceito.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Retorna<span class="colon">:</span></dt>
+<dd class="field-even"><p><code class="docutils literal notranslate"><span class="pre">True</span></code> quando o token foi aceito.</p>
+</dd>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Quando um kwarg desconhecido é passado.</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – Quando falta o extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(em Python v3.15)"><strong>RuntimeError</strong></a> – Quando não há navegador, a janela é fechada ou o
+    prazo acaba sem token.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando o token capturado é inválido ou já expirou.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(em Python v3.15)">bool</a></p>
+</dd>
+</dl>
+<p class="rubric">Exemplo</p>
+<div class="doctest highlight-default notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"jusbr"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">jusbr</span><span class="o">.</span><span class="n">auth_govbr</span><span class="p">()</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">jusbr</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"0000000-00.0000.0.00.0000"</span><span class="p">)</span>
+</pre></div>
+</div>
+<div class="admonition seealso">
+<p class="admonition-title">Ver também</p>
+<p><code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrJusBR</span></code> e <code class="xref py py-class docutils literal notranslate"><span class="pre">InputAuthGovbrPdpj</span></code>.</p>
 </div>
 </dd></dl>
 
@@ -936,8 +936,8 @@ documento a baixar, sai vazio com as colunas fixas da saída.</p>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.__init__"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.auth()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.cpopg"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.cpopg()</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.auth_govbr()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.download_documents"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.download_documents()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.auth_govbr"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.auth_govbr()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.jusbr.client.JusbrScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">JusbrScraper.intervalo_entre_pedidos</span></code></a></li>
 </ul>
 </li>
