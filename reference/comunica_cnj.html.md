@@ -102,12 +102,16 @@ Filtros de `ComunicaCNJScraper.listar_comunicacoes()`.
 
 Com ou sem máscara; vai à API (`numeroProcesso`) só com os dígitos. Para as comunicações de um processo, use este filtro: o termo livre não acha o processo pelo número. Obrigatório sem `pesquisa`; sem dígitos, conta como ausente.
 
+#### *field* sigla_tribunal *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), StringConstraints(strip_whitespace=True, min_length=1)] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
+
+Sigla do tribunal de origem, como a coluna `siglaTribunal` a traz (`"TRT2"`, `"TJSP"`); vai à API como `siglaTribunal`. Restringe a busca e não dispensa `pesquisa` nem `numero_processo`.
+
 #### *field* data_disponibilizacao_inicio *: DataConvertida* *= None*
 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fec55eb9d00>
+  - **func** = <function \_ja_convertida at 0x7ffb248b9d00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_disponibilizacao_fim *: DataConvertida* *= None*
@@ -115,7 +119,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fec55eb9d00>
+  - **func** = <function \_ja_convertida at 0x7ffb248b9d00>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* itens_por_pagina *: TamanhoPagina* *= 100*
@@ -126,7 +130,7 @@ Abaixo de 5, a API serve 5 por página assim mesmo.
   - **ge** = 5
   - **le** = 100
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7fec55eb9a80>
+  - **func** = <function \_reject_bool at 0x7ffb248b9a80>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

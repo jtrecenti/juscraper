@@ -584,13 +584,19 @@ com <code class="docutils literal notranslate"><span class="pre">numero_processo
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.sigla_tribunal">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">sigla_tribunal</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">StringConstraints</span><span class="p"><span class="pre">(</span></span><span class="n"><span class="pre">strip_whitespace</span></span><span class="o"><span class="pre">=</span></span><span class="k"><span class="pre">True</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="n"><span class="pre">min_length</span></span><span class="o"><span class="pre">=</span></span><span class="m"><span class="pre">1</span></span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.sigla_tribunal" title="Link para esta definição">¶</a></dt>
+<dd><p>Sigla do tribunal de origem, como a coluna <code class="docutils literal notranslate"><span class="pre">siglaTribunal</span></code> a traz (<code class="docutils literal notranslate"><span class="pre">&quot;TRT2&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;TJSP&quot;</span></code>); vai à API como <code class="docutils literal notranslate"><span class="pre">siglaTribunal</span></code>. Restringe a busca e não dispensa <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> nem <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>.</p>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.data_disponibilizacao_inicio">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">data_disponibilizacao_inicio</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">DataConvertida</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.data_disponibilizacao_inicio" title="Link para esta definição">¶</a></dt>
 <dd><p>Dia inclusive. Aceita <code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">DD-MM-AAAA</span></code>, <code class="docutils literal notranslate"><span class="pre">AAAA-MM-DD</span></code> ou <code class="docutils literal notranslate"><span class="pre">AAAA/MM/DD</span></code>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f40e8f30a40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f5d2d52ca40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -604,7 +610,7 @@ com <code class="docutils literal notranslate"><span class="pre">numero_processo
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f40e8f30a40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f5d2d52ca40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -621,7 +627,7 @@ com <code class="docutils literal notranslate"><span class="pre">numero_processo
 <li><p><strong>ge</strong> = 5</p></li>
 <li><p><strong>le</strong> = 100</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f40e8f307c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f5d2d52c7c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -722,6 +728,7 @@ com <code class="docutils literal notranslate"><span class="pre">numero_processo
 <li><a class="reference internal" href="#juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.BACKEND_DATE_FORMAT"><code class="docutils literal notranslate"><span class="pre">InputListarComunicacoesComunicaCNJ.BACKEND_DATE_FORMAT</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.pesquisa"><code class="docutils literal notranslate"><span class="pre">InputListarComunicacoesComunicaCNJ.pesquisa</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.numero_processo"><code class="docutils literal notranslate"><span class="pre">InputListarComunicacoesComunicaCNJ.numero_processo</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.sigla_tribunal"><code class="docutils literal notranslate"><span class="pre">InputListarComunicacoesComunicaCNJ.sigla_tribunal</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.data_disponibilizacao_inicio"><code class="docutils literal notranslate"><span class="pre">InputListarComunicacoesComunicaCNJ.data_disponibilizacao_inicio</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.data_disponibilizacao_fim"><code class="docutils literal notranslate"><span class="pre">InputListarComunicacoesComunicaCNJ.data_disponibilizacao_fim</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.aggregators.comunica_cnj.schemas.InputListarComunicacoesComunicaCNJ.itens_por_pagina"><code class="docutils literal notranslate"><span class="pre">InputListarComunicacoesComunicaCNJ.itens_por_pagina</span></code></a></li>
