@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import fnmatch
 import json
+import shutil
+import tempfile
 import warnings
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -203,6 +205,15 @@ PARSER_LEVANTA = "que o parser levanta de propósito"
 
 _RECUSA_SEM_CRITERIO = f"recusa do portal à busca sem critério, {PARSER_LEVANTA}"
 
+
+def _cposg_tjsp(arquivo: str) -> pd.DataFrame:
+    """``cposg_parse`` do TJSP numa pasta só com o sample: ele lê a pasta do download, e com um arquivo sai vazio."""
+    with tempfile.TemporaryDirectory() as pasta:
+        shutil.copy(arquivo, pasta)
+        tabela: pd.DataFrame = jus.scraper("tjsp").cposg_parse(pasta)
+        return tabela
+
+
 _ESAJ_CJSG = Leitura(_caminho)
 
 _PAGINAS = Leitura()
@@ -275,7 +286,9 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("tjsp", "cposg"): Leitura(
         _caminho,
+        parser=_cposg_tjsp,
         ignorar={
+            "show.html": f"mensagem de erro do eSAJ na busca, que não é processo, {PARSER_LEVANTA}",
             "search*.html": "lista de busca, lida no download para achar o processo",
             "open.html": "redirecionamento do eSAJ, lido no download",
             "movimentacoes_pagina_*.html": "página extra de movimentações, juntada no download",
