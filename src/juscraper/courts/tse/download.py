@@ -29,7 +29,7 @@ import requests
 from juscraper.common.celula import texto_da_celula
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
-from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError, _RecriaSemInit
+from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError, RetryExhaustedError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalidaError, ErroComMotivo
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -162,6 +162,25 @@ class VerificacaoAntirroboError(CaptchaEsgotadoError):
     """A API do TSE recusou o token do hCaptcha em todas as tentativas de uma página."""
 
 
+class ServidorDaBuscaError(RetryExhaustedError):
+    """A API do TSE respondeu com status retentável (429, 5xx) em todas as tentativas de uma página.
+
+    É :class:`~juscraper.core.exceptions.RetryExhaustedError`, com o motivo
+    ``retry_esgotado_<status>``; a mensagem diz que a falha foi do servidor, e
+    não da verificação antirrobô.
+    """
+
+    def __init__(self, status_code: int | None, attempts: int, pagina: int) -> None:
+        """Guarda o último status e as tentativas, como o pai, e escreve a mensagem da página."""
+        super().__init__(status_code, attempts)
+        mensagem = (
+            f"TSE cjsg: o servidor da busca respondeu HTTP {status_code} nas {attempts} tentativas da página "
+            f"{pagina}, cada uma com um token novo. A falha é do servidor, não do token: espere alguns minutos e "
+            "tente de novo."
+        )
+        self.args = (mensagem,)
+
+
 def busca_url(tribunal: str) -> str:
     """URL da busca de ``tribunal``: a do TSE ou a dos TREs, onde um TRE se filtra pela sigla."""
     return f"{PESQUISA_API}/{'tse' if tribunal == 'tse' else 'tres'}/{PESQUISA_ROTA}"
@@ -209,6 +228,25 @@ def build_cjsg_payload(inp: InputCJSGTSE, pagina: int, token: str) -> dict[str, 
     }
 
 
+def _corpo_com_token_novo(
+    inp: InputCJSGTSE, pagina: int, primeiro_token: str, gerar_token: Callable[[], str]
+) -> Callable[[int], dict[str, Any]]:
+    """O ``kwargs_da_tentativa`` do pedido da ``pagina`` (1-based): cada tentativa da camada HTTP com o seu token.
+
+    A primeira leva ``primeiro_token``, gerado antes da pausa entre as páginas,
+    que abate o tempo do hCaptcha; cada nova tentativa gera outro depois do
+    backoff, que pode passar da validade do token. Repetir o mesmo token não
+    serve: o servidor pode gastá-lo e responder erro, e a repetição voltaria
+    com "Falha na verificação antirrobô".
+    """
+
+    def corpo(tentativa: int) -> dict[str, Any]:
+        token = primeiro_token if tentativa == 1 else gerar_token()
+        return {"json": build_cjsg_payload(inp, pagina - 1, token)}
+
+    return corpo
+
+
 # Onde a resposta traz a contagem, os itens e o id de cada item.
 _RESPOSTA = RespostaJson(("totalRegistros",), ("content",), "codigoDecisao")
 
@@ -234,6 +272,7 @@ def cjsg_download(
     Raises:
         ValueError: Página pedida além dos primeiros 10.000 resultados, antes do pedido.
         VerificacaoAntirroboError: A API recusou o token em todas as tentativas de uma página.
+        ServidorDaBuscaError: A API respondeu com status retentável em todas as tentativas de uma página.
         BuscaRecusadaError: A API respondeu com outra mensagem no lugar dos resultados.
 
     Returns:
@@ -246,9 +285,14 @@ def cjsg_download(
 
     def _fetch_page(pagina: int) -> dict:
         for _ in range(TOKENS_POR_PAGINA):
-            payload = build_cjsg_payload(inp, pagina - 1, gerar_token())
+            corpo = _corpo_com_token_novo(inp, pagina, gerar_token(), gerar_token)
             with intervalo.pedido(sleep_time):
-                resp = request_fn("POST", url, json=payload, headers=CABECALHOS_DA_BUSCA, perfil="cjsg")
+                try:
+                    resp = request_fn(
+                        "POST", url, headers=CABECALHOS_DA_BUSCA, perfil="cjsg", kwargs_da_tentativa=corpo
+                    )
+                except RetryExhaustedError as exc:
+                    raise ServidorDaBuscaError(exc.status_code, exc.attempts, pagina) from exc
             dados = exigir_json(resp, dict)
             mensagem = dados.get("mensagem")
             if not mensagem:

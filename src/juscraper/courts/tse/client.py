@@ -84,7 +84,8 @@ class TSEScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
     _cjsg_parse = staticmethod(cjsg_tabela)
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        # A página de 250 decisões passa de 4 MB.
+        # A página de 250 decisões passa de 4 MB. Cada nova tentativa leva um
+        # token novo do hCaptcha (``_corpo_com_token_novo``).
         "cjsg": RequestPolicy(timeout=120, expect_json=True),
         "catalogo": RequestPolicy(timeout=60, expect_json=True),
         # Status retentável (429, 5xx) ganha uma nova tentativa só, depois do
@@ -168,6 +169,10 @@ class TSEScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
                 desafio); fica em :mod:`juscraper.courts.tse.navegador`.
             VerificacaoAntirroboError: A API recusou o token em todas as
                 tentativas de uma página; fica em :mod:`juscraper.courts.tse.download`.
+            ServidorDaBuscaError: A API respondeu com erro do servidor (429,
+                5xx) em todas as tentativas de uma página, cada uma com um
+                token novo; é ``RetryExhaustedError`` e fica em
+                :mod:`juscraper.courts.tse.download`.
             BotChallengeBlockedError: O Akamai do portal bloqueou o IP.
 
         Avisos:

@@ -377,6 +377,7 @@ class HTTPScraper(BaseScraper):
         perfil: str | None = None,
         max_retries: int | np.integer | None = None,
         on_response: Callable[[requests.Response], None] | None = None,
+        kwargs_da_tentativa: Callable[[int], Mapping[str, Any]] | None = None,
         **kwargs: Any,
     ) -> requests.Response:
         """Executa ``method`` em ``url`` com retry exponencial.
@@ -392,6 +393,10 @@ class HTTPScraper(BaseScraper):
             on_response: Callback chamado em cada resposta crua, antes da
                 decisão de retry; se levantar, a exceção propaga sem novas
                 tentativas (ex.: o 403 de bot-challenge).
+            kwargs_da_tentativa: Recebe o número da tentativa (1-based), depois
+                da espera dela, e devolve kwargs que vencem os da chamada só
+                nela: o pedido que não pode ir repetido igual (o token de uso
+                único do TSE) monta o seu a cada tentativa.
             **kwargs: Encaminhados para ``session.request``.
 
         Returns:
@@ -415,7 +420,8 @@ class HTTPScraper(BaseScraper):
         kwargs = self._com_headers_do_perfil(perfil, kwargs)
         sess = session if session is not None else self.session
         for attempt in range(1, policy.max_retries + 1):
-            resp = self._send_once(sess, method, url, policy, attempt, kwargs)
+            da_tentativa = kwargs if kwargs_da_tentativa is None else {**kwargs, **kwargs_da_tentativa(attempt)}
+            resp = self._send_once(sess, method, url, policy, attempt, da_tentativa)
             if resp is None:
                 continue
             if on_response is not None:
