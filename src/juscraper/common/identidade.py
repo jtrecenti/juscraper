@@ -76,12 +76,20 @@ CAMPOS_RETIRADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
 }
 
 
+_FILTROS_DO_EPROC_1G = dict.fromkeys(("assunto_eproc", "classe_eproc", "vara_eproc", "relator_eproc", "tipo_decisao"))
+_FILTROS_DO_EPROC_2G = dict.fromkeys(("assunto_eproc", "classe_eproc", "orgao_julgador_eproc", "relator_eproc"))
+
 #: ``(tribunal, método)`` -> parâmetros que entraram na API, com o valor que repete a busca de antes. A pasta
 #: gravada antes da entrada não os traz: :func:`atualizar_busca_gravada` os completa antes da comparação.
 #: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
 CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     # O TJRS só procurava na ementa até a 0.7.0.
     ("TJRS", "cjsg"): {"buscar_em": "ementa"},
+    # Os filtros do eproc do TJSP, que a 0.7.0 não tinha; o schema público os leva também à pasta do eSAJ.
+    ("TJSP", "cjpg"): _FILTROS_DO_EPROC_1G,
+    ("TJSP", "cjpg_eproc"): _FILTROS_DO_EPROC_1G,
+    ("TJSP", "cjsg"): _FILTROS_DO_EPROC_2G,
+    ("TJSP", "cjsg_eproc"): _FILTROS_DO_EPROC_2G,
 }
 
 

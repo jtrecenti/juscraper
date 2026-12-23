@@ -223,7 +223,11 @@ def test_metodo_cita_o_irmao(module_path, class_name, metodo, irmao):
 #: Método público com ``**kwargs`` que fica fora de ``CASES``, com o motivo.
 #: Só entra aqui o que não tem filtros a conferir contra um schema; método com
 #: schema entra no mapa ``EXPECTED_*_SCHEMAS`` de ``tests/schemas/_registro``.
-SEM_PARIDADE: dict[tuple[str, str, str], str] = {}
+SEM_PARIDADE: dict[tuple[str, str, str], str] = {
+    ("juscraper.courts.tjsp.eproc.raspador", "EprocTJSPMixin", "listar_facetas_eproc"): (
+        "os filtros são os do eproc no cjpg ou no cjsg, conforme ``grau``, e a paridade é conferida nesses dois"
+    ),
+}
 
 
 def _metodos_com_kwargs() -> set[tuple[str, str, str]]:

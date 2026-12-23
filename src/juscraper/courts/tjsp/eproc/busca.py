@@ -11,11 +11,15 @@ página 1 (16 das 100 numa busca de 1.998, em 16/12/2026).
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from ....common.datas import to_br_date
+from ....core.exceptions import BotChallengeBlockedError
+
+if TYPE_CHECKING:
+    import requests
 
 URL = (
     "https://eproc-consulta.tjsp.jus.br/consulta_1g/externo_controlador.php"
@@ -31,10 +35,30 @@ ORIGEM_COLEGIO_RECURSAL = "3"
 
 TIPO_ACORDAO = "1"
 TIPO_MONOCRATICA = "2"
-"""Os ``selTipoDocumento`` do 2º grau e do Colégio Recursal; o 1º grau tem também ``5``, a sentença."""
+TIPO_SENTENCA = "5"
+"""Os ``selTipoDocumento``: acórdão e monocrática no 2º grau e no Colégio Recursal; sentença e monocrática no 1º."""
 
 PISO = date(2025, 1, 1)
 """O início da busca sem data inicial: o eproc do TJSP começou a decidir em 31/03/2025."""
+
+
+@dataclass(frozen=True)
+class FiltroDeFacetas:
+    """O filtro de faceta que quem usa pediu, já com os valores como o portal os escreve.
+
+    Attributes:
+        valores: Valores por campo (``assunto_principal``...); vários no mesmo
+            campo se somam, e campos diferentes se combinam.
+        esperado: O máximo de decisões que o filtro pode deixar, pelas
+            facetas da busca sem ele; ``None`` quando elas não foram lidas
+            nesta sessão.
+        sem_filtro: O total da busca sem o filtro; ``None`` como em
+            ``esperado``, ou quando o filtro alcança a busca inteira.
+    """
+
+    valores: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    esperado: int | None = None
+    sem_filtro: int | None = None
 
 
 @dataclass(frozen=True)
@@ -46,12 +70,14 @@ class BuscaNoEproc:
         pesquisa: Termo livre (``txtPesquisa``), buscado em todo o documento.
         processo: Número CNJ, com ou sem máscara (``txtProcesso``).
         tipo_documento: ``selTipoDocumento[]``; ``None`` busca todos os tipos.
+        filtro: O filtro de faceta pedido, que vai em todos os pedidos da coleta.
     """
 
     origem: str
     pesquisa: str = ""
     processo: str = ""
     tipo_documento: str | None = None
+    filtro: FiltroDeFacetas = field(default_factory=FiltroDeFacetas)
 
 
 class Periodo(NamedTuple):
@@ -79,7 +105,9 @@ def corpo_da_busca(
         busca: Os critérios da coleta.
         periodo: Primeiro e último dia do julgamento; ``None`` deixa o campo vazio.
         filtros: Valores de faceta por campo (``des_orgao``, ``classe_processo_facet``,
-            ``assunto_principal``, ``relator``), como a página os escreve no ``value``.
+            ``assunto_principal``, ``relator``), como a página os escreve no ``value``. São os
+            do pedaço da divisão, e no mesmo campo valem no lugar dos de ``busca.filtro``, de
+            que são parte.
         pagina: Página pedida (``hdnPaginaAtual``).
         tamanho: Decisões por página (``selTamanhoPagina``).
 
@@ -105,6 +133,31 @@ def corpo_da_busca(
     ]
     if busca.tipo_documento is not None:
         corpo.append(("selTipoDocumento[]", busca.tipo_documento))
-    for campo, valores in (filtros or {}).items():
+    for campo, valores in {**busca.filtro.valores, **(filtros or {})}.items():
         corpo += [(f"ckbFiltro{campo}[]", valor) for valor in valores]
     return corpo
+
+
+_MARCA_DO_BLOQUEIO = b"avi vantage"
+"""O nome do balanceador do portal, que assina a página do HTTP 403."""
+
+
+def conferir_bloqueio(resp: requests.Response) -> None:
+    """Levanta :class:`BotChallengeBlockedError` no HTTP 403 do balanceador do portal (Avi Vantage).
+
+    Vai no ``on_response`` do pedido. O 403 com outro corpo segue como erro HTTP comum.
+    """
+    if resp.status_code != 403 or _MARCA_DO_BLOQUEIO not in resp.content.lower():
+        return
+    # Em 23/12/2026, de um IP residencial, uns 200 pedidos em 5 minutos (cerca de 1 por segundo) levaram a esse
+    # 403 às 15:39, em todo POST da busca; o GET da página de pesquisa seguia em 200. Às 20:30, continuava.
+    raise BotChallengeBlockedError(
+        "TJSP", resp.url, bot_manager="Avi Vantage",
+        mensagem=(
+            f"O firewall do eproc do TJSP (Avi Vantage) bloqueou a requisição a {resp.url} (HTTP 403), o que acontece "
+            "depois de muitos pedidos seguidos do mesmo IP (em 23/12/2026, cerca de 200 em 5 minutos). A página de "
+            "pesquisa pode continuar abrindo no navegador, porque o bloqueio é da busca. Ele dura horas (naquele dia, "
+            "quase 5 horas depois ainda valia): espere até o dia seguinte e colete mais devagar, com "
+            'jus.scraper("tjsp", sleep_time=5), e com retomada=, que não repete o que já foi baixado.'
+        ),
+    )

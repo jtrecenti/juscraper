@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Callable
+from dataclasses import replace
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, Any, NamedTuple
 
 import pandas as pd
 
@@ -47,13 +48,17 @@ from .busca import (
     PISO,
     TIPO_ACORDAO,
     TIPO_MONOCRATICA,
+    TIPO_SENTENCA,
     URL,
     BuscaNoEproc,
+    FiltroDeFacetas,
     Periodo,
+    conferir_bloqueio,
     corpo_da_busca,
 )
 from .coleta import ColetaNoEproc, baixar_paginas_do_eproc, dia_da_pasta, pagina_do_eproc
-from .parse import COLUNAS, TRIBUNAL, Endpoint, com_fonte, ler_pagina, tabela_do_eproc
+from .filtros import conferir_filtro, nomes_pedidos, resolver_filtro, tabela_das_facetas
+from .parse import COLUNAS, TRIBUNAL, Endpoint, PaginaDoEproc, com_fonte, ler_pagina, tabela_do_eproc
 from .parse import ler_tabela as _ler_tabela
 from .schemas import InputCJPGEprocTJSP, InputCJSGEprocTJSP
 
@@ -96,6 +101,9 @@ def recusar_pasta_do_esaj(pasta: Path) -> None:
 _MARCA_DO_EPROC = b'id="frmJurisprudenciaResultado"'
 """O formulário da página de resultados do eproc: marca a resposta dele, que o ``*_parse`` lê sem o eSAJ."""
 
+_FILTRO_NA_PASTA = "filtro_de_facetas"
+"""A anotação da pasta de ``retomada`` com os valores de faceta achados na primeira sessão."""
+
 
 class EprocTJSPMixin(EsajSearchScraper):
     """A busca de jurisprudência no eproc do TJSP, para o ``fonte`` do ``cjpg`` e do ``cjsg``."""
@@ -103,7 +111,9 @@ class EprocTJSPMixin(EsajSearchScraper):
     def _pedir_ao_eproc(self, corpo: list[tuple[str, str]]) -> bytes:
         """O ``POST`` da busca, espaçado do pedido anterior por ``sleep_time``."""
         with self.intervalo_entre_pedidos.pedido(self.sleep_time):
-            return self._request_with_retry("POST", URL, perfil="eproc", data=corpo).content
+            return self._request_with_retry(
+                "POST", URL, perfil="eproc", data=corpo, on_response=conferir_bloqueio
+            ).content
 
     @staticmethod
     def _entrada_do_eproc(endpoint: Endpoint, inp: BaseModel) -> InputCJPGEprocTJSP | InputCJSGEprocTJSP:
@@ -118,7 +128,10 @@ class EprocTJSPMixin(EsajSearchScraper):
     @staticmethod
     def _busca_no_eproc(inp: InputCJPGEprocTJSP | InputCJSGEprocTJSP) -> BuscaNoEproc:
         if isinstance(inp, InputCJPGEprocTJSP):
-            return BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, inp.pesquisa, (inp.id_processo or "").strip())
+            tipos = {None: None, "sentenca": TIPO_SENTENCA, "monocratica": TIPO_MONOCRATICA}
+            return BuscaNoEproc(
+                ORIGEM_PRIMEIRO_GRAU, inp.pesquisa, (inp.id_processo or "").strip(), tipos[inp.tipo_decisao]
+            )
         return BuscaNoEproc(
             ORIGEM_SEGUNDO_GRAU if inp.baixar_sg else ORIGEM_COLEGIO_RECURSAL,
             inp.pesquisa,
@@ -132,14 +145,110 @@ class EprocTJSPMixin(EsajSearchScraper):
         inicio, fim = ler_data_usuario(inp.data_julgamento_inicio), ler_data_usuario(inp.data_julgamento_fim)
         return Periodo(None if inicio is None else max(inicio, PISO), fim)
 
+    def _primeiras_do_eproc(self, busca: BuscaNoEproc, periodo: Periodo) -> PaginaDoEproc:
+        """A resposta mais leve da busca (10 decisões), para o total e as facetas, que vêm inteiros nela."""
+        return ler_pagina(self._pedir_ao_eproc(corpo_da_busca(busca, periodo, tamanho=10)), url=URL)
+
+    def _com_filtro(
+        self,
+        endpoint: Endpoint,
+        entrada: InputCJPGEprocTJSP | InputCJSGEprocTJSP,
+        periodo: Periodo,
+        retomada: Retomada | None = None,
+    ) -> BuscaNoEproc:
+        """A busca com os filtros por nome levados aos valores das facetas dela, num pedido a mais.
+
+        Com ``retomada``, a pasta guarda os valores da primeira sessão, e as
+        seguintes os repetem, sem outro pedido: a grafia nova que entrasse na
+        faceta no meio da coleta valeria só em parte dos pedaços. Os valores
+        valem só para a busca que os achou: a pasta que parou antes da
+        primeira contagem aceita outra busca no lugar.
+        """
+        busca = self._busca_no_eproc(entrada)
+        pedidos = nomes_pedidos(endpoint, entrada)
+        if not pedidos:
+            return busca
+        criterios = entrada.model_dump(mode="json", exclude={"retomada", "paginas"})
+        gravado = None if retomada is None else retomada.anotacao(_FILTRO_NA_PASTA)
+        if isinstance(gravado, dict) and gravado["criterios"] == criterios:
+            valores = {campo: tuple(nomes) for campo, nomes in gravado["valores"].items()}
+            return replace(busca, filtro=FiltroDeFacetas(valores))
+        pagina = self._primeiras_do_eproc(busca, periodo)
+        filtro = resolver_filtro(endpoint, pedidos, pagina)
+        if retomada is not None and pagina.total:
+            retomada.anotar({"criterios": criterios, "valores": dict(filtro.valores)}, janela=_FILTRO_NA_PASTA)
+        return replace(busca, filtro=filtro)
+
     def _contar_no_eproc(self, endpoint: Endpoint, inp: BaseModel) -> int:
-        """O total da busca no eproc, num pedido só (o ``count_only``)."""
+        """O total da busca no eproc (o ``count_only``): um pedido, e mais um com filtro pelo nome."""
         entrada = self._entrada_do_eproc(endpoint, inp)
         periodo = self._julgamento_no_eproc(entrada)
-        if periodo.inicio is not None and periodo.fim is not None and periodo.fim < periodo.inicio:
+        if _antes_do_eproc(periodo):
             return 0
-        corpo = corpo_da_busca(self._busca_no_eproc(entrada), periodo, tamanho=10)
-        return ler_pagina(self._pedir_ao_eproc(corpo), url=URL).total
+        busca = self._com_filtro(endpoint, entrada, periodo)
+        total = self._primeiras_do_eproc(busca, periodo).total
+        conferir_filtro(busca.filtro, total)
+        return total
+
+    def listar_facetas_eproc(self, pesquisa: str = "", *, grau: str = "1", **kwargs: Any) -> pd.DataFrame:
+        """Lista os assuntos, classes, órgãos e magistrados de uma busca no eproc do TJSP, com as contagens.
+
+        São os nomes que os filtros ``assunto_eproc``, ``classe_eproc``,
+        ``vara_eproc``, ``orgao_julgador_eproc`` e ``relator_eproc`` de
+        :meth:`cjpg` e :meth:`cjsg` aceitam. O portal não publica a lista à
+        parte: ela sai da própria busca e só traz o que tem alguma decisão
+        nela. O mesmo tema costuma aparecer com vários nomes ("Usucapião
+        Extraordinária", "Usucapião Extraordinária (Direito Civil)"); quem
+        filtra por um só perde as decisões dos outros.
+
+        Args:
+            pesquisa: Termo livre, como no :meth:`cjpg` e no :meth:`cjsg`.
+            grau: ``"1"``, as decisões do :meth:`cjpg`; ``"2"``, as do
+                :meth:`cjsg` (com ``baixar_sg=False``, as do Colégio
+                Recursal).
+            **kwargs: Os filtros do eproc de :meth:`cjpg` ou de :meth:`cjsg`,
+                como ``data_julgamento_inicio`` e ``tipo_decisao``. Com um
+                filtro pelo nome, as listas dos outros campos contam só as
+                decisões dele, e a do próprio campo vem inteira, como no
+                portal.
+
+        Returns:
+            Uma linha por valor, com ``filtro`` (o parâmetro que o recebe),
+                ``valor`` e ``n`` (decisões), na ordem do portal, da maior
+                contagem para a menor; vazia quando a busca não acha nada.
+
+        Raises:
+            TypeError: Quando um filtro desconhecido é passado, ou ``paginas``,
+                ``retomada``, ``count_only`` ou ``auto_chunk``, que não valem aqui.
+            ValueError: Quando ``grau`` não é ``"1"`` nem ``"2"``, quando
+                falta o termo, o número e a data, ou quando um filtro pelo
+                nome não existe na busca.
+            BotChallengeBlockedError: Quando o portal bloqueia o IP.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjsp = jus.scraper("tjsp")
+            >>> facetas = tjsp.listar_facetas_eproc("usucapião", data_julgamento_inicio="01/12/2026")
+            >>> assuntos = facetas[facetas["filtro"] == "assunto_eproc"]
+            >>> nomes = assuntos.loc[assuntos["valor"].str.contains("Usucapião"), "valor"].tolist()
+            >>> df = tjsp.cjpg("usucapião", fonte="eproc", assunto_eproc=nomes,
+            ...                data_julgamento_inicio="01/12/2026")
+        """
+        if grau not in ("1", "2"):
+            raise ValueError(f'grau deve ser "1" ou "2", recebido {grau!r}.')
+        if sem_uso := sorted({"paginas", "retomada", "count_only", "auto_chunk", "fonte"} & kwargs.keys()):
+            raise TypeError(f"listar_facetas_eproc() não aceita {', '.join(sem_uso)}: é um pedido só, ao eproc.")
+        endpoint: Endpoint = "cjpg" if grau == "1" else "cjsg"
+        entrada = self._entrada_do_eproc(
+            endpoint, self._entrada_por_fonte(endpoint, pesquisa, None, {**kwargs, "fonte": "eproc"})
+        )
+        periodo = self._julgamento_no_eproc(entrada)
+        if _antes_do_eproc(periodo):
+            return tabela_das_facetas(endpoint, PaginaDoEproc(0, []))
+        busca = self._com_filtro(endpoint, entrada, periodo)
+        pagina = self._primeiras_do_eproc(busca, periodo)
+        conferir_filtro(busca.filtro, pagina.total)
+        return tabela_das_facetas(endpoint, pagina)
 
     def _baixar_no_eproc(
         self, endpoint: Endpoint, inp: BaseModel, pasta_bruta: Path | None = None
@@ -153,14 +262,14 @@ class EprocTJSPMixin(EsajSearchScraper):
         respostas vão para ela como vieram, e não para as linhas.
         """
         entrada = self._entrada_do_eproc(endpoint, inp)
-        busca = self._busca_no_eproc(entrada)
         periodo = self._julgamento_no_eproc(entrada)
         integral = entrada.paginas_normalizadas is None and entrada.auto_chunk
 
         def baixar(retomada: Retomada | None) -> list[dict]:
             if not integral:
-                if periodo.inicio is not None and periodo.fim is not None and periodo.fim < periodo.inicio:
-                    return []  # o fim antes do piso: o eproc não tem decisão no intervalo
+                if _antes_do_eproc(periodo):
+                    return []
+                busca = self._com_filtro(endpoint, entrada, periodo, retomada)
                 buscar = partial(
                     pagina_do_eproc, self._pedir_ao_eproc, busca, periodo, pasta_bruta=pasta_bruta,
                 )
@@ -174,6 +283,7 @@ class EprocTJSPMixin(EsajSearchScraper):
             primeiro = periodo.inicio or PISO
             if ultimo < primeiro:
                 return []
+            busca = self._com_filtro(endpoint, entrada, Periodo(primeiro, ultimo), retomada)
             coleta = ColetaNoEproc(self._pedir_ao_eproc, busca, primeiro, ultimo, pasta_bruta=pasta_bruta)
             return coleta.coletar(retomada, _ler_tabela)
 
@@ -382,6 +492,11 @@ class EprocTJSPMixin(EsajSearchScraper):
                 baixar_entrada(busca, entrada_esaj, tribunal=self.tribunal_name, diretorio=pasta_esaj)
             self._baixar_no_eproc(busca.endpoint, inp, pasta_bruta=pasta_bruta)
         return str(pasta)
+
+
+def _antes_do_eproc(periodo: Periodo) -> bool:
+    """O fim pedido antes do :data:`~.busca.PISO`, a que o início foi levado: o eproc não tem decisão no intervalo."""
+    return periodo.inicio is not None and periodo.fim is not None and periodo.fim < periodo.inicio
 
 
 def subpasta(retomada: str | Path | None, fonte: str) -> Path | None:

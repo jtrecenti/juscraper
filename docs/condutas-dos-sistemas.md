@@ -122,6 +122,16 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 
 *Fontes:* [#733](https://github.com/jtrecenti/juscraper/pull/733) (TJRN), [#512](https://github.com/jtrecenti/juscraper/pull/512) (TJRO), [#1127](https://github.com/jtrecenti/juscraper/pull/1127) (TJRO, TJPI e STM), [#1154](https://github.com/jtrecenti/juscraper/pull/1154) (TJRO, classe e termo exato), [#1165](https://github.com/jtrecenti/juscraper/pull/1165) (TJRO, relator no campo exato e termo exato entre aspas), [#1138](https://github.com/jtrecenti/juscraper/pull/1138) (TJPA); TRF3 e Falcão nos schemas e clientes de cada um em `src/juscraper/`; TJAP no schema do raspador, retirado em dezembro de 2026 ([#279](https://github.com/jtrecenti/juscraper/issues/279)).
 
+### O mesmo assunto com vários nomes
+
+**O que o sistema faz.** No buscador de jurisprudência do eproc do TJSP, o mesmo tema aparece na lista de assuntos com nomes diferentes. A inscrição indevida em cadastro de devedores, por exemplo, está em "Inclusão Indevida em Cadastro de Inadimplentes", no mesmo nome seguido de "(Direito Civil)" ou de "(Direito Bancário)" e em "Inclusão Indevida no Cadastro de Inadimplentes (Contratos Bancários)". Cada decisão conta só no nome em que o processo foi cadastrado, e o portal não liga um nome ao outro. Também há nomes que só mudam nas maiúsculas, como "Indenização por dano moral" e "Indenização por Dano Moral".
+
+**Por que passa despercebido.** O filtro por um dos nomes funciona e traz milhares de decisões, todas do tema certo. Nada na página diz que há outras em um nome parecido.
+
+**O efeito na pesquisa.** Quem filtra por um nome só perde as decisões dos demais, e a perda pode não ser ao acaso: o complemento indica o ramo do Direito ou o tipo de contrato. Em 23/12/2026, as decisões de primeiro grau com "dano moral" ou "danos morais" eram 514.950, de 31/03/2025 a 22/12/2026, e foi preciso juntar 10 nomes para reunir as 19.336 sentenças sobre negativação e protesto indevidos. Antes de filtrar, vale ler a lista inteira de assuntos da busca e registrar quais nomes entraram.
+
+*Fontes:* medição de 23/12/2026 e respostas gravadas em `tests/tjsp/samples/`. No juscraper, `listar_facetas_eproc()` mostra os nomes com as contagens, `assunto_eproc` aceita vários de uma vez, e os que só mudam nas maiúsculas, nos acentos ou nos espaços vão juntos.
+
 ### Codificação de caracteres
 
 **O que os sistemas fazem.** O eSAJ declara um padrão de acentuação e envia outro: o travessão chega como um caractere de controle invisível. No PJe, a página do processo vem num padrão e as movimentações carregadas depois vêm em outro, e "petição" vira "petiÃ§Ã£o" da segunda página em diante. As ementas do TJBA, e cerca de uma em cada dez do eSAJ, trazem espaços especiais, diferentes do espaço comum. No caminho inverso, o TJPR lê o termo de busca num padrão antigo de acentuação (ISO-8859-1), sem dizer qual espera; no padrão atual da web (UTF-8), o termo chega trocado: "homicídio" vira "homicÃ­dio" e dá zero, e "tributário" trazia 6 decisões, de 126.642 (19/12/2026). Aspas curvas (“ ”) e travessão (–), que os editores de texto põem no lugar das aspas retas e do hífen, ficam fora do padrão antigo, e o portal os ignora: "dano moral coletivo" entre aspas retas traz a expressão exata, 487 decisões; entre aspas curvas, as palavras soltas, 2.112 (22/12/2026).

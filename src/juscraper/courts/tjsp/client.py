@@ -202,6 +202,10 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         ``ValueError`` antes de qualquer pedido, e ``auto_chunk=False`` traz as
         100 primeiras, com ``UserWarning``.
 
+        Os filtros ``assunto_eproc``, ``classe_eproc``,
+        ``orgao_julgador_eproc`` e ``relator_eproc`` valem com
+        ``fonte="eproc"`` e recebem o nome, e não o id, como no :meth:`cjpg`.
+
         Args:
             pesquisa: Termo livre buscado no acórdão e na ementa. Vazio, a
                 busca vai só pelos filtros. Até 120 caracteres.
@@ -215,11 +219,15 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido, ou um
-                filtro só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``.
+                filtro só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``, ou um
+                só do eproc com ``fonte="esaj"`` ou ``"ambos"``.
             ValueError: No eSAJ, quando o intervalo de julgamento passa de 1
                 ano com ``paginas`` (fora de ``count_only``) ou com
                 ``auto_chunk=False``; com ``fonte="eproc"`` ou ``"ambos"``,
-                quando ``paginas`` passa da página 1.
+                quando ``paginas`` passa da página 1, ou quando um filtro
+                ``*_eproc`` não existe na busca.
+            BotChallengeBlockedError: Quando o eproc bloqueia o IP, depois de
+                muitos pedidos seguidos.
             QueryTooLongError: Quando ``pesquisa`` passa de 120 caracteres.
             PastaRecusadaError: Com ``fonte="eproc"`` ou ``"ambos"``, quando
                 ``retomada`` é a pasta de uma coleta só do eSAJ.
@@ -399,6 +407,14 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         e ``paginas`` acima de 1 levanta ``ValueError`` antes de qualquer
         pedido.
 
+        Com ``fonte="eproc"``, os filtros ``assunto_eproc``, ``classe_eproc``,
+        ``vara_eproc`` e ``relator_eproc`` recebem um nome ou uma lista, e
+        ``tipo_decisao="sentenca"`` deixa só as sentenças. O nome é conferido
+        nas listas que a própria busca traz, num pedido a mais, e o que não
+        tem nenhuma decisão nela levanta ``ValueError`` com os mais parecidos.
+        :meth:`listar_facetas_eproc` mostra os nomes que existem, com as
+        contagens: o mesmo tema costuma ter vários.
+
         Args:
             pesquisa: Termo livre buscado na decisão. Vazio, a busca vai só
                 pelos filtros. Até 120 caracteres.
@@ -414,13 +430,17 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Raises:
             TypeError: Quando um kwarg desconhecido é passado.
             ValidationError: Quando um filtro tem formato inválido, um filtro
-                só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``, ou sem
-                termo nem filtro: o eSAJ recusa a busca com "Preencha ao
-                menos um campo de pesquisa.".
+                só do eSAJ vem com ``fonte="eproc"`` ou ``"ambos"``, um só do
+                eproc com ``fonte="esaj"`` ou ``"ambos"``, ou sem termo nem
+                filtro: o eSAJ recusa a busca com "Preencha ao menos um campo
+                de pesquisa.".
             ValueError: No eSAJ, quando o intervalo de julgamento passa de 1
                 ano com ``paginas`` (fora de ``count_only``) ou com
                 ``auto_chunk=False``; com ``fonte="eproc"`` ou ``"ambos"``,
-                quando ``paginas`` passa da página 1.
+                quando ``paginas`` passa da página 1, ou quando um filtro
+                ``*_eproc`` não existe na busca.
+            BotChallengeBlockedError: Quando o eproc bloqueia o IP, depois de
+                muitos pedidos seguidos.
             BuscaRecusadaError: Quando o eSAJ recusa a busca mesmo assim; a
                 mensagem do portal vai no erro.
             QueryTooLongError: Quando ``pesquisa`` passa de 120 caracteres.
@@ -454,6 +474,11 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             ...                data_julgamento_inicio="25/11/2026",
             ...                data_julgamento_fim="25/11/2026")
             >>> n = tjsp.cjpg("dano moral", fonte="eproc", count_only=True)
+            >>> # No eproc, só as sentenças de alguns assuntos:
+            >>> df = tjsp.cjpg('"dano moral" ou "danos morais"', fonte="eproc", tipo_decisao="sentenca",
+            ...                assunto_eproc=["Inclusão Indevida em Cadastro de Inadimplentes",
+            ...                               "Inclusão Indevida em Cadastro de Inadimplentes (Direito Civil)"],
+            ...                data_julgamento_inicio="01/11/2026", data_julgamento_fim="30/11/2026")
         """
         return self._buscar_por_fonte(self._busca_cjpg(), pesquisa, paginas, kwargs)
 
