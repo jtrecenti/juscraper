@@ -72,7 +72,7 @@ Pronto quer dizer: `uv run ruff check`, `uv run python scripts/check_lint_policy
 
 ## Site
 
-O site é gerado pelo Sphinx a partir das páginas em Markdown (MyST) de `docs/`, dos notebooks de `docs/notebooks/` e das docstrings, em português e linguagem simples: quem lê é pesquisador do Direito, não necessariamente quem programa. A página de cada tribunal (`docs/tribunais/`), a referência (`docs/reference/`) e a página de filtros saem do código a cada build, pelo `docs/_gerar.py`, e não se editam à mão. Para ver o site enquanto edita:
+O site é gerado pelo Sphinx a partir das páginas em Markdown (MyST) de `docs/`, dos notebooks de `docs/notebooks/` e das docstrings, em português e linguagem simples: quem lê é pesquisador do Direito, não necessariamente quem programa. A página de cada tribunal (`docs/tribunais/`), a referência (`docs/reference/`) e a página de filtros saem do código a cada build, pelo `docs/_gerar.py`, e não se editam à mão. O site pede Python 3.13 ou mais novo: nas versões anteriores, o extra `docs` não instala o Sphinx, e o `.venv` precisa ser recriado com `uv sync -p 3.13 --extra dev --extra docs`. Para ver o site enquanto edita:
 
 ```console
 $ uv sync --extra dev --extra docs

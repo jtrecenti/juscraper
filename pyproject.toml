@@ -116,19 +116,24 @@ tls = [
 docs = [
     # Site da documentação (docs/conf.py): Sphinx com o tema furo, páginas em MyST,
     # notebooks publicados com as saídas gravadas e diagramas Mermaid desenhados no navegador.
-    "sphinx>=8.1",
-    "furo>=2024.8.6",
-    "myst-parser>=4.0",
-    "myst-nb>=1.1",
-    "autodoc-pydantic>=2.2",
-    "sphinx-copybutton>=0.5.2",
-    "sphinx-design>=0.6",
-    "sphinxcontrib-mermaid>=1.0",
-    "sphinx-autobuild>=2024.10.3",
+    # O site só se gera no Python 3.13 ou mais novo: o Sphinx 9.0 e o 9.1, os últimos
+    # do 3.11 e do 3.12, pedem docutils<0.23, e as versões abaixo de 0.23.1 têm XSS no
+    # texto alternativo de imagem e injeção de TeX (GHSA-v94f-35v7-v735, GHSA-c3cf-rq9c-2hg9).
+    # O ipykernel, que roda os notebooks dos testes de integração, fica em qualquer versão.
+    "sphinx>=9.2; python_version >= '3.13'",
+    "docutils>=0.23.1; python_version >= '3.13'",
+    "furo>=2024.8.6; python_version >= '3.13'",
+    "myst-parser>=4.0; python_version >= '3.13'",
+    "myst-nb>=1.1; python_version >= '3.13'",
+    "autodoc-pydantic>=2.2; python_version >= '3.13'",
+    "sphinx-copybutton>=0.5.2; python_version >= '3.13'",
+    "sphinx-design>=0.6; python_version >= '3.13'",
+    "sphinxcontrib-mermaid>=1.0; python_version >= '3.13'",
+    "sphinx-autobuild>=2024.10.3; python_version >= '3.13'",
     "ipykernel>=6.29.5",
-    "sphinx-llm>=1.2",
-    "sphinx-sitemap>=2.9",
-    "sphinxext-opengraph>=0.13",
+    "sphinx-llm>=1.2; python_version >= '3.13'",
+    "sphinx-sitemap>=2.9; python_version >= '3.13'",
+    "sphinxext-opengraph>=0.13; python_version >= '3.13'",
 ]
 captcha = [
     # Leitura de captcha de imagem (`core/captcha.py`) no TJMG e no TRF6. Não instala no Python 3.15: o txtcaptcha
