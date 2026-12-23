@@ -22,10 +22,6 @@ DESAFIO_LONGO = (
 )
 
 
-def _resposta(status: int, corpo: bytes = b"", headers: dict | None = None) -> requests.Response:
-    return resposta_falsa(corpo, status, headers=headers)
-
-
 @pytest.mark.parametrize(
     ("status", "corpo", "headers", "esperado"),
     [
@@ -52,7 +48,7 @@ def _resposta(status: int, corpo: bytes = b"", headers: dict | None = None) -> r
     ],
 )
 def test_eh_desafio_waf(status, corpo, headers, esperado):
-    assert eh_desafio_waf(_resposta(status, corpo, headers)) is esperado
+    assert eh_desafio_waf(resposta_falsa(corpo, status, headers=headers)) is esperado
 
 
 def test_sem_playwright_cita_o_tribunal_e_o_extra(extra_ausente):

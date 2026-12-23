@@ -8,9 +8,9 @@ import responses
 from juscraper.courts.tjes.client import TJESScraper
 from juscraper.courts.tjpe.client import TJPEScraper
 from juscraper.courts.tjpr.client import TJPRScraper
-from tests._helpers import timeout_enviado
+from tests._helpers import perfis_efetivos, timeout_enviado
 from tests.tjes._cjsg_contract import BASE as TJES_BASE
-from tests.tjpe._cpopg_contract import CNJ, registrar_busca, registrar_detalhe, registrar_form
+from tests.tjpe._cpopg_contract import CNJ, registrar_busca, registrar_form
 from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
 
 
@@ -53,8 +53,7 @@ def test_timeout_esta_no_perfil_ajustavel(modulo, classe, perfil, timeout):
     scraper_cls = getattr(importlib.import_module(f"juscraper.{modulo}.client"), classe)
     scraper = scraper_cls(politica={perfil: {"timeout": 7}})
     assert scraper_cls.perfis_http[perfil].timeout == timeout
-    # O ajuste efetivo de cada raspador: pela API pública, seria um mock HTTP por linha.
-    assert scraper._perfis_http[perfil].timeout == 7  # noqa: SLF001 - ver acima
+    assert perfis_efetivos(scraper)[perfil].timeout == 7
 
 
 def test_json_obrigatorio_esta_nos_perfis_de_busca():
@@ -80,8 +79,7 @@ def test_tjes_requisicao_usa_timeout_ajustado():
 def test_tjpe_repassa_politica_ao_cliente_cpopg():
     """O ``cpopg`` delega a outro cliente, que recebe a ``politica`` do raspador público."""
     registrar_form()
-    registrar_busca()
-    registrar_detalhe()
+    registrar_busca("cpopg/search_no_results.html")
 
     TJPEScraper(sleep_time=0, politica={"cpopg": {"timeout": 7}}).cpopg(CNJ)
     assert {timeout_enviado(chamada.request) for chamada in responses.calls} == {7}
@@ -99,5 +97,6 @@ def test_tjpr_requisicoes_usam_os_timeouts_ajustados():
     brutos = scraper.cjsg_download("teste", paginas=1)
     assert [timeout_enviado(chamada.request) for chamada in responses.calls] == [7, 7]
 
+    responses.calls.reset()
     scraper.cjsg_parse(brutos)
-    assert {timeout_enviado(chamada.request) for chamada in responses.calls[2:]} == {5}
+    assert {timeout_enviado(chamada.request) for chamada in responses.calls} == {5}

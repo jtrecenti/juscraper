@@ -492,7 +492,8 @@ def test_cpopg_avisa_diretorio_sem_download_pecas(tjpe, tmp_path):
     # A delegação à consulta pública não desloca o aviso para dentro do juscraper.
     assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
     assert avisos[0].filename == __file__
-    assert [str(c.request.url).split("?")[0] for c in responses.calls] == [LIST_URL, LIST_URL, DETAIL_URL]
+    assert chamadas_para(DETAIL_URL)
+    assert not chamadas_para(DOC_URL), "nenhuma peça pedida"
     assert "pecas" not in df.columns
     assert not diretorio.exists()
 

@@ -27,7 +27,14 @@ from juscraper.aggregators.jusbr.client import JusbrScraper
 from juscraper.core.exceptions import WafChallengeError
 from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RETRYABLE_STATUSES
-from tests._helpers import avisos_de_falha, chamadas_para, jwt_de_teste, load_sample, relogio_do_intervalo
+from tests._helpers import (
+    avisos_de_falha,
+    chamadas_para,
+    jwt_de_teste,
+    load_sample,
+    perfis_efetivos,
+    relogio_do_intervalo,
+)
 from tests.jusbr._raspador import (
     API_URL as BASE_BINARY_URL,
 )
@@ -507,8 +514,7 @@ def test_perfis_declarados():
 
 def test_politica_mescla_por_campo():
     scraper = jus.scraper("jusbr", politica={"documento": {"timeout": 10}})
-    # Os perfis mesclados não têm acessor público.
-    perfis = scraper._perfis_http  # noqa: SLF001 - ver acima
+    perfis = perfis_efetivos(scraper)
     documento = perfis["documento"]
     assert documento.timeout == 10
     assert documento.retry_on_timeout is True

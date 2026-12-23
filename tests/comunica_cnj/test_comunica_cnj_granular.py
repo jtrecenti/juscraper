@@ -15,7 +15,6 @@ from typing import Any, cast
 
 import pandas as pd
 import pytest
-import requests
 import responses
 from pydantic import ValidationError
 from responses.registries import OrderedRegistry
@@ -42,10 +41,6 @@ def _sample(nome: str) -> dict:
     return cast(dict, json.loads(load_sample("comunica_cnj", f"listar_comunicacoes/{nome}")))
 
 
-def _resposta(corpo: dict) -> requests.Response:
-    return resposta_falsa(json.dumps(corpo))
-
-
 def _add_page(sample: str, **builder_kwargs) -> None:
     _add_sample(f"listar_comunicacoes/{sample}", **builder_kwargs)
 
@@ -57,7 +52,7 @@ def test_ler_resposta_prioriza_items_sobre_itens():
     """Com as duas chaves, vale ``items``; o ``itens`` antigo só entra quando ``items`` falta."""
     corpo = {"count": 1, "items": [{"id": 1}], "itens": [{"id": 2}]}
 
-    assert cast(dict, ler_resposta(_resposta(corpo)))["items"] == [{"id": 1}]
+    assert cast(dict, ler_resposta(resposta_falsa(json.dumps(corpo))))["items"] == [{"id": 1}]
 
 
 def test_parse_items_normaliza_o_texto_em_copias():
