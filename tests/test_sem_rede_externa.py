@@ -12,11 +12,11 @@ import pytest
 import requests
 
 import juscraper as jus
-from juscraper.core.tls_navegador import TLSNavegadorAdapter
+from juscraper.core.tls import TLSNavegadorAdapter
 from juscraper.courts.trf1.client import API_URL_2G as TRF1_API_2G
 from juscraper.courts.trf3.cjsg_download import BASE_URL as TRF3_CJSG
 from juscraper.courts.trf3.cjsg_download import build_cjsg_session
-from juscraper.courts.trf3.download import BASE_URL_1G as TRF3_API_1G
+from juscraper.courts.trf3.client import BASE_URL_1G as TRF3_API_1G
 from tests.conftest import _loopback
 
 _CONFTEST = "from tests.conftest import _sem_rede_externa  # noqa: F401\n"

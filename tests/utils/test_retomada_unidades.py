@@ -1,7 +1,7 @@
 """O motor da retomada com as três unidades de progresso e o que vale para todas.
 
 Página: ``tests/utils/test_retomada.py``. Aqui, o item (``consultar_em_lote``),
-o cursor (``Retomada.ultima``, ``concluir``), a pasta livre (com o manifesto
+o cursor (``Retomada.retomar_cursor``, ``concluir``), a pasta livre (com o manifesto
 temporário que sobra), a trava e a conversão da falha em coleta parcial por
 ``abrir_retomada``.
 """
@@ -13,25 +13,12 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, PastaRecusadaError
-from juscraper.core.failures import (
-    MOTIVO_BLOQUEIO_ANTI_BOT,
-    MOTIVO_NAO_ENCONTRADO,
-    LoteDeItens,
-    LoteEncerradoError,
-    consultar_em_lote,
-    notas_do_erro,
-)
+from juscraper.core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_NAO_ENCONTRADO, notas_do_erro
 from juscraper.schemas import RetomadaMixin
+from juscraper.utils.consulta_em_lote import LoteDeItens, LoteEncerradoError, consultar_em_lote
 from juscraper.utils.pagination import baixar_com_retomada, identidade_da_busca, tabela_da_retomada
-from juscraper.utils.pagination.retomada import (
-    BANCO,
-    TRAVA,
-    ExtrasDaUnidade,
-    OpcoesDaPasta,
-    Retomada,
-    abrir_retomada,
-    arquivos_alheios,
-)
+from juscraper.utils.pagination.pasta import BANCO, TRAVA, arquivos_alheios
+from juscraper.utils.pagination.retomada import ExtrasDaUnidade, OpcoesDaPasta, Retomada, abrir_retomada
 
 
 class _Lote(RetomadaMixin):
@@ -201,7 +188,7 @@ def test_cursor_guarda_a_ultima_pagina_e_o_fim_por_parte(tmp_path):
     with abrir_retomada(inp, tribunal="T", metodo="m", unidade="cursor") as retomada:
         assert retomada is not None
         alias = retomada.parte("api_publica_tjsp")
-        assert alias.ultima() is None
+        assert alias.retomar_cursor() == (1, None)
         alias.gravar(1, pd.DataFrame({"x": [1]}), None, extras=ExtrasDaUnidade(cursor=[10, "a"]))
         alias.gravar(2, pd.DataFrame({"x": [2]}), None, extras=ExtrasDaUnidade(cursor=[20, "b"]))
         alias.concluir()
@@ -210,12 +197,12 @@ def test_cursor_guarda_a_ultima_pagina_e_o_fim_por_parte(tmp_path):
 
     with abrir_retomada(inp, tribunal="T", metodo="m", unidade="cursor") as retomada:
         assert retomada is not None
-        ultima = retomada.parte("api_publica_tjsp").ultima()
-        assert ultima is not None
-        assert (ultima[0], ultima[1].cursor) == (2, [20, "b"])
+        gravadas = retomada.parte("api_publica_tjsp").gravadas()
+        assert sorted(gravadas) == [1, 2]
+        assert gravadas[2].cursor == [20, "b"]
         assert retomada.parte("api_publica_tjsp").concluida
         assert not retomada.parte("api_publica_tjmg").concluida
-        assert retomada.parte("api_publica_tjmg").ultima() == (1, retomada.parte("api_publica_tjmg").gravadas()[1])
+        assert retomada.parte("api_publica_tjmg").retomar_cursor() == (2, [5, "c"])
         assert retomada.parte("api_publica_tjmg").gravadas()[1].cursor == [5, "c"]
     assert list(tabela_da_retomada(tmp_path, lambda _: pd.DataFrame(), tribunal="T", metodo="m")["x"]) == [1, 2, 3]
 
@@ -225,7 +212,7 @@ def test_parte_divide_o_estado_e_so_a_pasta_aberta_libera_a_trava(tmp_path):
     with abrir_retomada(inp, tribunal="T", metodo="m") as retomada:
         assert retomada is not None
         parte = retomada.parte("x")
-        parte.observar(3, 30)
+        parte.registrar_totais(3, 30)
         assert parte.totais == (3, 30)
         assert retomada.totais is None
         parte.fechar()

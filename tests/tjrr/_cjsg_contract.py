@@ -8,7 +8,7 @@ from tests._helpers import load_sample, urlencoded_body_subset_matcher
 from tests.tjrr._helpers import INDEX_URL
 
 
-def _add_post_initial(sample_path: str):
+def add_post_initial(sample_path: str):
     """Initial form POST that returns the first page inline as HTML."""
     responses.add(
         responses.POST,

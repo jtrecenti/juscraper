@@ -427,7 +427,6 @@ _NAO_SELECAO = frozenset({
 """Campos próprios dos schemas de busca que não são filtro de seleção: o termo, a ordem, o tamanho da página, a forma
 da saída e as novas tentativas."""
 
-_ESAJ = "eSAJ: a auditoria dos filtros do eSAJ é da sessão do #1121, que escreve os testes ao vivo deles"
 _PDPJ = (
     "sem JUSCRAPER_PDPJ_TOKEN, a auditoria de 17/12/2026 não conferiu estes filtros ao vivo, e o teste ao vivo "
     "do PDPJ só roda com o token de quem roda"
@@ -438,9 +437,6 @@ _TJTO = (
 )
 
 FILTROS_SEM_INTEGRACAO: dict[str, str] = {
-    **dict.fromkeys(
-        ("tjac.cjsg", "tjal.cjsg", "tjam.cjsg", "tjce.cjsg", "tjms.cjsg", "tjms.cjpg", "tjsp.cjsg", "tjsp.cjpg"), _ESAJ
-    ),
     **dict.fromkeys(("pdpj.pesquisa", "pdpj.contar"), _PDPJ),
     **dict.fromkeys(("tjto.cjsg", "tjto.cjpg"), _TJTO),
     **dict.fromkeys(
@@ -451,7 +447,7 @@ FILTROS_SEM_INTEGRACAO: dict[str, str] = {
 """Filtros de seleção sem teste ao vivo, com o motivo, por ``"<nome>.<método>.<filtro>"``.
 
 A chave ``"<nome>.<método>"`` vale para todos os filtros do endpoint, também os que vierem: só para o motivo que vale
-para qualquer filtro dele (eSAJ, PDPJ, TJTO). O filtro conferido segue nomeado um a um, para que o filtro novo reprove.
+para qualquer filtro dele (PDPJ, TJTO). O filtro conferido segue nomeado um a um, para que o filtro novo reprove.
 """
 
 

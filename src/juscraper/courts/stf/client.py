@@ -3,26 +3,37 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from functools import partial
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TypeVar
 
 import numpy as np
 import pandas as pd
 import requests
+from pydantic import ValidationError
 
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.parse_utils import coerce_date_columns, corpo_json_objeto, exigir_json
-from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
+from juscraper.core.waf import USER_AGENT, WAF_COOKIE, WafDoPortal, obter_waf_token, requisitar_com_renovacao
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
-from juscraper.utils.params import normalize_paginas
+from juscraper.utils.params import (
+    converter_intervalo_usuario,
+    normalize_datas,
+    normalize_paginas,
+    pop_datas_canonicas,
+    raise_on_extra_kwargs,
+)
 
-from ._coleta import COLUNAS_DE_DATA, Coleta
-from ._input import search_input
+from ._coleta import COLUNAS_DE_DATA, Coleta, LimitesDatas
 from ._tls import _STFTLSAdapter
-from ._waf import PAGINA_BUSCA, USER_AGENT, WAF_COOKIE, obter_waf_token
 from .download import BASE_URL, build_payload
 from .parse import parse_contagem, validate_search_response
-from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF
+from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF, _InputFiltrosSTF
+
+# A página que o AWS WAF protege, aberta no Chromium quando o portal desafia
+# (:func:`juscraper.core.waf.obter_waf_token`); o cookie vale por cerca de quatro dias.
+PAGINA_BUSCA = "https://jurisprudencia.stf.jus.br/pages/search"
+
+_Input = TypeVar("_Input", bound=_InputFiltrosSTF)
 
 _RESPOSTA_DA_BUSCA = PaginaEsperada(
     "STF", "busca", lambda dados: isinstance(dados, dict) and isinstance(dados.get("result"), dict),
@@ -43,6 +54,31 @@ def _levantar_limite_da_api(resp: requests.Response, pagina: int | None = None) 
     detalhe = corpo_json_objeto(resp).get("detail")
     if detalhe:
         raise BuscaRecusadaError(str(detalhe), tribunal="STF", etapa="busca", pagina=pagina, url=resp.url)
+
+
+def search_input(
+    schema: type[_Input], method: str, pesquisa: str | None, kwargs: dict[str, Any],
+) -> tuple[_Input, LimitesDatas]:
+    """Valida a entrada sem completar os limites de data ausentes, que o STF aceita abertos.
+
+    Devolve também os limites lidos, em ``date``, para a divisão por data da
+    coleta, que assim não relê o texto já convertido para o ``BACKEND_DATE_FORMAT``.
+    """
+    dates = normalize_datas(**kwargs)
+    pop_datas_canonicas(kwargs)
+    limites = {
+        eixo: converter_intervalo_usuario(dates, f"data_{eixo}", schema.BACKEND_DATE_FORMAT)
+        for eixo in ("julgamento", "publicacao")
+    }
+    try:
+        # ``model_validate``, e não o construtor: para o mypy, ``pesquisa`` do construtor é ``str``, sem ``None``.
+        entrada = schema.model_validate(
+            {"pesquisa": pesquisa, **{key: value for key, value in dates.items() if value is not None}, **kwargs}
+        )
+    except ValidationError as exc:
+        raise_on_extra_kwargs(exc, method, schema_cls=schema)
+        raise
+    return entrada, limites
 
 
 class STFScraper(HTTPScraper):
@@ -87,7 +123,12 @@ class STFScraper(HTTPScraper):
             session.cookies.set(WAF_COOKIE, self._waf_token)
 
     def _renovar_token(self) -> None:
-        self.session.cookies.set(WAF_COOKIE, obter_waf_token())
+        token = obter_waf_token(
+            PAGINA_BUSCA,
+            tribunal="STF",
+            alternativa="Ou passe um cookie ja obtido em `jus.scraper('stf', waf_token=...)`.",
+        )
+        self.session.cookies.set(WAF_COOKIE, token)
 
     def _buscar(self, payload: dict, pagina: int | None = None) -> dict:
         # O cookie so e obtido quando o WAF desafia: desde novembro de 2026 o portal

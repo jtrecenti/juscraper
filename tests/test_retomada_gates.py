@@ -22,7 +22,8 @@ import pytest
 import juscraper as jus
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.courts._cjsg import CjsgDownloadScraper
-from juscraper.utils.pagination.retomada import BANCO, Retomada
+from juscraper.utils.pagination.pasta import BANCO
+from juscraper.utils.pagination.retomada import Retomada
 from tests._ast_do_pacote import (
     achados_nos_raspadores,
     argumento_nomeado,

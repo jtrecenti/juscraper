@@ -13,6 +13,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Fixed
 
+- `retomada=` na coleta dividida por data: quando o total de uma janela muda, ou uma lista do índice da janela sai, a pasta descarta só as páginas das subpartes dela. Antes, o nome da janela ou da lista era lido como padrão do `LIKE` do SQLite, em que `_` e `%` casam qualquer caractere e a caixa das letras não conta, e o descarte levava também as páginas das subpartes de outra janela ou lista de nome parecido (as de `Lista_A` levavam as de `ListaXA` e de `LISTA_A`), que podiam ser baixadas de novo ou faltar no resultado. A pasta já gravada continua abrindo.
 - DataJud: o TRE-DF ia ao índice `api_publica_tre-dft`, que não existe (HTTP 404), e passa a ir a `api_publica_tre-df`. Valia para `tribunal="TRE-DF"` (e `"TRE-DFT"`) e para o tribunal deduzido do número CNJ (`.6.07.`). Em 22/12/2026, o índice `api_publica_tre-df` tinha 5.546 processos.
 
 ### Changed

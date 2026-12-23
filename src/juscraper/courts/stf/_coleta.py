@@ -35,6 +35,7 @@ from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import coerce_date_columns, tabela
 from ...utils.pagination import baixar_com_retomada, maior_pagina, paginas_no_intervalo, tabela_da_retomada
 from ...utils.pagination.chaves import chave_canonica, chave_da_janela
+from ...utils.params import IntervaloDeDatas
 from .download import MAX_REGISTROS, build_payload, traduzir_operadores
 from .parse import COLUNAS_BUSCA_VAZIA, parse_decisoes
 
@@ -42,11 +43,13 @@ if TYPE_CHECKING:
     import pandas as pd
 
     from ...utils.pagination import Retomada
-    from ._input import LimitesDatas
     from .schemas import InputListarDecisoesSTF
 
 SEM_DATA = "sem_data"
 """A chave do residual sem data na pasta."""
+
+# Limites ``(inicio, fim)`` de cada eixo de data (``"julgamento"``, ``"publicacao"``), como ``date``.
+LimitesDatas = dict[str, IntervaloDeDatas]
 
 COLUNAS_DE_DATA = ["data_julgamento", "data_publicacao"]
 """As colunas convertidas em ``date``: na página gravada, e assim no resultado parcial, como no resultado inteiro."""

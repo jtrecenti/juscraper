@@ -30,7 +30,7 @@ from juscraper.courts._pje_api.download import (
     documento_download_url,
     recurso_url,
 )
-from juscraper.courts.trf3.download import APLICACAO_1G, BASE_URL_1G
+from juscraper.courts.trf3.client import APLICACAO_1G, BASE_URL_1G
 from tests._helpers import load_sample_bytes
 from tests.trf3._api import carregar, id_processo_do_cenario, numero_do_cenario, paginas_do_cenario
 

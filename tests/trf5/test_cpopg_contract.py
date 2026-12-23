@@ -30,7 +30,7 @@ from tests.trf5._cpopg import (
     _formulario,
     _pagina_2,
     _pedidos,
-    _registrar_ate_o_detalhe,
+    registrar_ate_o_detalhe,
 )
 
 
@@ -206,7 +206,7 @@ def test_cpopg_batch_continues_after_download_error() -> None:
 @responses.activate
 def test_cpopg_batch_continues_after_parse_error(monkeypatch) -> None:
     """Erro no parser de um item vira linha só com ``id_cnj`` e o batch segue."""
-    _registrar_ate_o_detalhe()
+    registrar_ate_o_detalhe()
 
     # ``parse_detail`` é resolvido no namespace de ``_trf.base`` (onde
     # ``cpopg_parse`` o chama).
@@ -281,14 +281,14 @@ def test_cpopg_detalhe_acesso_negado_nao_vira_linha_vazia() -> None:
 
     Antes, a página virava uma linha com o detalhe todo ``None`` e sem motivo.
     """
-    _registrar_ate_o_detalhe("detail_acesso_negado.html")
+    registrar_ate_o_detalhe("detail_acesso_negado.html")
     assert _motivo_do_cpopg(CNJ) == "resposta_inesperada"
 
 
 @responses.activate
 def test_cpopg_paginado_junta_a_pagina_2_das_movimentacoes() -> None:
     """As 24 movimentações do detalhe paginado: 15 do detalhe e 9 da página 2 do paginador."""
-    _registrar_ate_o_detalhe("detail_paginated.html")
+    registrar_ate_o_detalhe("detail_paginated.html")
     _pagina_2(match=[corpo_form_parcial_matcher({"j_id146:j_id561:j_id562": "2"})])
 
     df = jus.scraper("trf5", sleep_time=0).cpopg(CNJ_PAGINADO)
@@ -306,7 +306,7 @@ def test_cpopg_pagina_2_com_sessao_expirada_nao_vira_detalhe_menor() -> None:
     Antes, o fragmento sem linhas era juntado ao detalhe, que saía com as 15
     movimentações da página 1 das 24, sem aviso.
     """
-    _registrar_ate_o_detalhe("detail_paginated.html")
+    registrar_ate_o_detalhe("detail_paginated.html")
     responses.add(responses.POST, DETAIL_URL, body=load_sample("trf5", "cpopg/movs_page_sessao_expirada.html"))
     assert _motivo_do_cpopg(CNJ_PAGINADO) == "resposta_inesperada"
     assert _pedidos() == ["formulario", "busca", "detalhe", "pagina"] * 2
@@ -315,7 +315,7 @@ def test_cpopg_pagina_2_com_sessao_expirada_nao_vira_detalhe_menor() -> None:
 @responses.activate
 def test_cpopg_renova_a_sessao_expirada_na_pagina_2() -> None:
     """A página 2 que volta como o redirecionamento para o login renova a sessão e refaz o CNJ desde a busca."""
-    _registrar_ate_o_detalhe("detail_paginated.html")
+    registrar_ate_o_detalhe("detail_paginated.html")
     responses.add(responses.POST, DETAIL_URL, body=load_sample("trf5", "cpopg/movs_page_sessao_expirada.html"))
     _pagina_2()
 
@@ -401,7 +401,7 @@ def test_cpopg_com_retomada_interrompido_retoma_sem_pedir_de_novo(tmp_path) -> N
     assert trf5.cpopg_parse(str(pasta))["id_cnj"].tolist() == [CNJ_AUSENTE]
 
     responses.reset()
-    _registrar_ate_o_detalhe()
+    registrar_ate_o_detalhe()
     resultado = trf5.cpopg(cnjs, retomada=pasta)
     assert _pedidos().count("busca") == 1
 

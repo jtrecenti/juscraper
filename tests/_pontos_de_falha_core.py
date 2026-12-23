@@ -22,21 +22,15 @@ import pytest
 import requests
 
 from juscraper.core.exceptions import ColetaParcialError, WafChallengeError
-from juscraper.core.failures import (
-    Destino,
-    LoteDeItens,
-    consultar_em_lote,
-    consultar_processo,
-    destino_da_falha,
-    linhas_de_processos,
-    notas_do_erro,
-)
+from juscraper.core.failures import Destino, destino_da_falha, notas_do_erro
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
 from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
-from juscraper.utils.divisao_por_data import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
+from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
+from juscraper.utils.divisao import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote
 from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
-from juscraper.utils.pagination.laco import OpcoesDoLaco, levantar_coleta_parcial
+from juscraper.utils.pagination.laco import OpcoesDoLaco
+from juscraper.utils.pagination.parcial import levantar_coleta_parcial
 from juscraper.utils.params import iter_date_windows, juntar_janelas
 from tests._amostras_de_falha import (
     ENCERRA,
@@ -373,7 +367,7 @@ def _baixar_dividindo_por_data(
 ) -> str:
     """A falha no meio da divisão deve ter o mesmo destino em memória e na pasta."""
     tmp_path: Path = request.getfixturevalue("tmp_path")
-    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: HOJE)
+    monkeypatch.setattr("juscraper.utils.divisao.coleta.hoje", lambda: HOJE)
     busca = _busca_que_falha_em(_Portal(_um_por_dia(25), teto=6), _FALHA_NO_MEIO, exc)
     memoria = sobe_ou(exc, lambda: baixar_dividindo_por_data(busca, None, None))
     pasta = sobe_ou(exc, lambda: _com_retomada(
@@ -386,7 +380,7 @@ def _baixar_dividindo_por_data(
 @sem_avisos
 def _visitar_lista(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O dia único acima do alcance não se divide: a página 2 dele levanta ``exc``, com a 1 baixada."""
-    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: HOJE)
+    monkeypatch.setattr("juscraper.utils.divisao.coleta.hoje", lambda: HOJE)
     dia = PISO
     portal = _Portal([{"id": n, "data": dia} for n in range(10)], teto=6)
     busca = _busca_que_falha_em(portal, (dia, dia, 2), exc)
@@ -396,7 +390,7 @@ def _visitar_lista(exc: BaseException, _request: pytest.FixtureRequest, monkeypa
 @sem_avisos
 def _baixar_do_indice(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O índice oferece as listas "a" e "b"; a página 1 da "b" levanta ``exc``, com a "a" baixada."""
-    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: HOJE)
+    monkeypatch.setattr("juscraper.utils.divisao.coleta.hoje", lambda: HOJE)
 
     class _IndiceQueFalha(_PortalComIndice):
         def lista(self, janela: tuple[str | None, str | None], nome: str, pagina: int) -> dict:
@@ -454,20 +448,22 @@ def _juntar_janelas(exc: BaseException, _request: pytest.FixtureRequest, _monkey
 
 
 PONTOS: dict[str, Ponto] = {
-    "core/failures.py:consultar_processo": Ponto(esperado_no_lote, _consultar_processo),
-    "core/failures.py:linhas_de_processos": Ponto(esperado_so_propaga, _linhas_de_processos),
+    "utils/consulta_em_lote.py:consultar_processo": Ponto(esperado_no_lote, _consultar_processo),
+    "utils/consulta_em_lote.py:linhas_de_processos": Ponto(esperado_so_propaga, _linhas_de_processos),
     "utils/lote.py:_baixar_linha": Ponto(esperado_no_lote, _baixar_linha),
     "core/pecas.py:_pedir_peca": Ponto(esperado_sem_encerramento, _pedir_peca_),
     "core/pecas.py:baixar_pecas": Ponto(esperado_so_encerra, _baixar_pecas),
     "core/waf.py:requisitar_com_renovacao": Ponto(esperado_na_renovacao_do_waf, _requisitar_com_renovacao),
     "utils/pagination/laco.py:_executar_em_memoria": Ponto(esperado_na_pagina, _baixar_paginas_pedidas),
-    "utils/pagination/laco.py:ler_as_baixadas": Ponto(esperado_na_leitura_do_parcial, _levantar_coleta_parcial),
+    "utils/pagination/parcial.py:levantar_coleta_parcial": Ponto(
+        esperado_na_leitura_do_parcial, _levantar_coleta_parcial
+    ),
     "utils/pagination/laco.py:_pedir_com_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_pedir),
     "utils/pagination/laco.py:_executar_na_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_gravar),
     "utils/pagination/retomada.py:abrir_retomada": Ponto(esperado_na_retomada, _abrir_retomada),
-    "utils/divisao_por_data.py:baixar_dividindo_por_data": Ponto(esperado_na_pagina, _baixar_dividindo_por_data),
-    "utils/divisao_por_data.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
-    "utils/divisao_por_data.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
-    "utils/divisao_por_data.py:_abrir_busca": Ponto(esperado_na_pagina, _abrir_busca),
+    "utils/divisao/coleta.py:baixar_dividindo_por_data": Ponto(esperado_na_pagina, _baixar_dividindo_por_data),
+    "utils/divisao/coleta.py:_Coleta._visitar_lista": Ponto(esperado_na_pagina, _visitar_lista),
+    "utils/divisao/entrada.py:_LacoComum.baixar_do_indice": Ponto(esperado_na_pagina, _baixar_do_indice),
+    "utils/divisao/entrada.py:_abrir_busca": Ponto(esperado_na_pagina, _abrir_busca),
     "utils/params.py:_pedir_janela": Ponto(esperado_nas_janelas, _juntar_janelas),
 }

@@ -29,7 +29,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
+from juscraper.utils.divisao import RespostaInesperadaDaDivisaoError
 from tests._helpers import assert_unknown_kwarg_raises, load_sample
 from tests.comunica_cnj._listar_comunicacoes_contract import _add_corpo, _add_janela, _add_page
 from tests.fixtures.capture.comunica_cnj import build_params as _params

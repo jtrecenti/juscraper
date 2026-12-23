@@ -38,7 +38,7 @@ from h2.errors import ErrorCodes
 
 from juscraper.core.captcha import decifrar_captcha
 from juscraper.core.http import HTTPScraper, conexao_fechada_pelo_servidor
-from juscraper.core.tls_navegador import TLSNavegadorAdapter
+from juscraper.core.tls import TLSNavegadorAdapter
 from tests._extras_reais import EXIGE_EXTRAS, MODULO_DO_EXTRA
 from tests._helpers import ConexaoLocal, cortar_o_corpo, responder_ok, servidor_local
 

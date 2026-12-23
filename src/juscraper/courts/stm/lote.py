@@ -15,15 +15,8 @@ from dataclasses import KW_ONLY, dataclass
 from typing import Generic, TypeGuard
 
 from ...common.celula import rotulo_da_celula
-from ...core.failures import (
-    MOTIVO_BLOQUEIO_ANTI_BOT,
-    MOTIVOS_DEFINITIVOS,
-    LoteDeItens,
-    _ComMotivo,
-    _Consulta,
-    _Item,
-    consultar_em_lote,
-)
+from ...core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVOS_DEFINITIVOS
+from ...utils.consulta_em_lote import LoteDeItens, _ComMotivo, _Consulta, _Item, consultar_em_lote
 from ...utils.pagination import Retomada
 
 MOTIVO_RESPOSTA_VAZIA = "resposta_vazia"
@@ -75,7 +68,7 @@ class LoteEmDuasRodadas(Generic[_Item, _Consulta]):
     """O que :func:`consultar_em_duas_rodadas` acrescenta ao laço de itens: a segunda rodada e a barra de progresso.
 
     O laço (a consulta, o item sem pedido, a pausa e o item recusado) é o
-    :class:`~juscraper.core.failures.LoteDeItens` de ``lote``.
+    :class:`~juscraper.utils.consulta_em_lote.LoteDeItens` de ``lote``.
 
     Attributes:
         lote: O laço de itens. ``consultar`` é a consulta da primeira rodada;
