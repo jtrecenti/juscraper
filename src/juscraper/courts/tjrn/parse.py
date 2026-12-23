@@ -17,12 +17,12 @@ from juscraper.core.tabelas import coerce_date_columns, esvaziar_data_ausente
 DATA_AUSENTE = date(1899, 12, 30)
 
 #: Onde o texto das decisões de 2º grau do SAJ diz o relator, que o ``magistrado`` do índice quase nunca é
-#: (#1275): a marcação ``<nmRelator>`` do HTML, a linha "Relator:" do cabeçalho, antes do
-#: corpo, e a assinatura, na linha antes de "Relator". Só o cabeçalho, e não o texto todo, como faz o site,
-#: que às vezes mostra o relator de uma decisão citada.
+#: (#1275): a marcação ``<nmRelator>`` do HTML, a linha "Relator:" do cabeçalho (ou "Relator - ", nas
+#: decisões antigas, como as de 2006), antes do corpo, e a assinatura, na linha antes de "Relator". Só o
+#: cabeçalho, e não o texto todo, como faz o site, que às vezes mostra o relator de uma decisão citada.
 _NM_RELATOR = re.compile(r"<nmRelator>\s*(.*?)\s*</nmRelator>", re.S)
 _INICIO_DO_CORPO = re.compile(r"(EMENTA|DECIS[AÃ]O|AC[OÓ]RD[AÃ]O|RELAT[OÓ]RIO|VOTO)\b", re.I)
-_LINHA_DO_RELATOR = re.compile(r"Relator(?:a|\(a\))?\s*:\s*(.+)", re.I)
+_LINHA_DO_RELATOR = re.compile(r"Relator(?:a|\(a\))?(?:\s*:|\s+[–—-]\s)\s*(.+)", re.I)
 _ASSINATURA = re.compile(r"Relator(?:a|\(a\))?", re.I)
 _LINHAS_DO_CABECALHO = 20
 
