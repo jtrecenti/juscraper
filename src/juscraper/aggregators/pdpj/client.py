@@ -406,8 +406,10 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             DataFrame com uma linha por tramitação do processo. Colunas
                 principais: ``processo`` (CNJ pesquisado, só os dígitos),
                 ``numero_processo`` (formatado pela API), ``sigla_tribunal``,
-                ``segmento_justica``, ``data_atualizacao``, ``detalhes``
-                (dict com a resposta completa) e ``motivo_falha``. A API que
+                ``segmento_justica``, ``data_atualizacao`` (``date``),
+                ``data_hora_atualizacao`` (``datetime``, com a hora como a API a
+                grava, sem fuso), ``detalhes`` (dict com a resposta completa) e
+                ``motivo_falha``. A API que
                 responde lista vazia gera uma linha com
                 ``status_consulta="Nao encontrado"``; a consulta que falha gera
                 uma linha com ``status_consulta`` igual a
@@ -472,8 +474,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Uma linha por documento, com ``processo`` (CNJ pesquisado),
-                ``numero_processo``, os metadados do documento e ``_raw``, com o
-                item completo da resposta. Sem documento, sai vazio com as
+                ``numero_processo``, os metadados do documento (a juntada em
+                ``data_juntada``, ``date``, e em ``data_hora_juntada``,
+                ``datetime``) e ``_raw``, com o item completo da resposta. Sem documento, sai vazio com as
                 mesmas colunas.
 
         Examples: Exemplo
@@ -504,8 +507,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             Uma linha por movimento, com ``processo`` (CNJ pesquisado),
-                ``numero_processo``, ``sequencia``, ``data_hora``,
-                ``descricao``, o tipo do movimento e ``_raw``, com o item
+                ``numero_processo``, ``sequencia``, ``data`` (``date``),
+                ``data_hora`` (``datetime``), ``descricao``, o tipo do movimento e ``_raw``, com o item
                 completo da resposta. Sem movimento, sai vazio com as mesmas
                 colunas.
 
@@ -580,8 +583,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         ``ColetaParcialError.resultado`` incluem a pasta inteira.
 
         Returns:
-            Uma linha por processo, com ``_raw`` guardando o item completo da
-                resposta. O 404 com "Não foram encontrados registros"
+            Uma linha por processo, com as datas da API em ``data_*``
+                (``date``) e em ``data_hora_*`` (``datetime``) e ``_raw``
+                guardando o item completo da resposta. O 404 com "Não foram encontrados registros"
                 encerra a busca. Sem resultados, o DataFrame mantém as colunas.
 
         Raises:

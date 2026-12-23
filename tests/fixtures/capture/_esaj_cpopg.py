@@ -43,7 +43,7 @@ import juscraper as jus
 from juscraper.common.cnj import clean_cnj, format_cnj, split_cnj
 from juscraper.core.html import HtmlElement, css_first, parse_html
 from juscraper.courts._esaj.cpopg import EsajCpopgScraper
-from juscraper.courts._esaj.cpopg_download import _captcha_do_lote, _pede_senha
+from juscraper.courts._esaj.cpopg_download import _pede_senha
 from juscraper.courts._esaj.cpopg_parse import _party_rows
 from juscraper.courts._esaj.pasta import documentos_vinculados
 from juscraper.courts._esaj.processo import busca_sem_informacoes
@@ -123,7 +123,7 @@ class _Busca:
 def busca_do_cpopg(tribunal: str) -> Iterator[_Busca]:
     """A :class:`_Busca` do raspador de ``tribunal``, com o CAPTCHA do download; no TJMS, o Chrome fecha na saída."""
     scraper = jus.scraper(tribunal)
-    with _captcha_do_lote(scraper) as captcha:
+    with scraper._captcha_do_cpopg() as captcha:  # noqa: SLF001 - o CAPTCHA do download, o mesmo do lote
         yield _Busca(scraper, captcha)
 
 

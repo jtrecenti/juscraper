@@ -1,6 +1,6 @@
 """Testes do parser e do DataFrame público do TJMT."""
 import json
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 import pytest
@@ -78,7 +78,8 @@ def test_cjsg_preserva_colunas_converte_datas_e_nulos(mocker):
     assert pd.isna(dataframe.loc[0, "observacao"])
 
 
-def test_cjsg_converte_datas_com_fusos_mistos_sem_alterar_o_dia_civil(mocker):
+def test_cjsg_converte_datas_com_fusos_mistos_para_o_horario_de_brasilia(mocker):
+    """Com fuso, o dia e a hora são os de Brasília; sem fuso, como escritos."""
     primeiro = _resultado("Acordao")
     primeiro["dataJulgamento"] = "2024-01-02T23:30:00-03:00"
     primeiro["dataPublicacao"] = "2024-01-03T00:30:00+02:00"
@@ -98,7 +99,12 @@ def test_cjsg_converte_datas_com_fusos_mistos_sem_alterar_o_dia_civil(mocker):
     dataframe = scraper.cjsg("termo", paginas=1)
 
     assert dataframe["data_julgamento"].tolist()[:2] == [date(2024, 1, 2), date(2024, 1, 4)]
-    assert dataframe["data_publicacao"].tolist()[:2] == [date(2024, 1, 3), date(2024, 1, 5)]
+    # 00:30 em +02:00 é 19:30 da véspera em Brasília; 00:00 em UTC, 21:00 da véspera.
+    assert dataframe["data_publicacao"].tolist()[:2] == [date(2024, 1, 2), date(2024, 1, 4)]
+    horas = [datetime.fromisoformat(texto) for texto in ("2024-01-02T23:30", "2024-01-04T12:00")]
+    assert dataframe["data_hora_julgamento"].tolist()[:2] == horas
+    horas = [datetime.fromisoformat(texto) for texto in ("2024-01-02T19:30", "2024-01-04T21:00")]
+    assert dataframe["data_hora_publicacao"].tolist()[:2] == horas
     assert pd.isna(dataframe["data_julgamento"].loc[2])
     assert pd.isna(dataframe.loc[2, "data_publicacao"])
 
@@ -118,7 +124,15 @@ def test_cjsg_parse_preserva_datas_dos_formatos_do_portal(amostra, julgamento, p
     assert tabela.loc[0, "data_publicacao"] == publicacao
 
 
-def test_cjsg_parse_valida_o_timestamp_inteiro_e_aceita_outros_formatos():
+def test_cjsg_parse_meia_noite_de_cuiaba_sai_a_uma_hora_de_brasilia():
+    """O sample grava a data antiga como a meia-noite de Cuiabá (``2017-07-19T00:00:00-04:00``): 01:00 em Brasília."""
+    tabela = TJMTScraper().cjsg_parse([json.loads(load_sample("tjmt", "cjsg/results_normal_page_01.json"))])
+
+    assert tabela.loc[0, "data_hora_julgamento"] == datetime.fromisoformat("2017-07-19T01:00")
+    assert tabela.loc[0, "data_hora_publicacao"] == datetime.fromisoformat("2017-07-24T01:00")
+
+
+def test_cjsg_parse_le_so_o_iso_estrito():
     primeiro = _resultado("Acordao")
     primeiro["dataJulgamento"] = "2024-02-30T00:00:00"
     primeiro["dataPublicacao"] = "2024-02-29T25:00:00-03:00"
@@ -129,8 +143,11 @@ def test_cjsg_parse_valida_o_timestamp_inteiro_e_aceita_outros_formatos():
     tabela = TJMTScraper().cjsg_parse([_pagina(primeiro, segundo)])
 
     assert tabela.loc[0, ["data_julgamento", "data_publicacao"]].isna().all()
-    assert tabela.loc[1, "data_julgamento"] == date(2024, 2, 29)
-    assert tabela.loc[1, "data_publicacao"] == date(2024, 3, 1)
+    # Fora do ISO, a data sai vazia, como em todo conversor do formato ("Datas na saída" do CONTRIBUTING).
+    assert tabela["data_julgamento"].isna()[1]
+    # Com fuso, o dia e a hora de Brasília: 00:01 em +02:00 é 19:01 da véspera.
+    assert tabela.loc[1, "data_publicacao"] == date(2024, 2, 29)
+    assert tabela.loc[1, "data_hora_publicacao"] == datetime.fromisoformat("2024-02-29T19:01:00.123456")
 
 
 def test_cjsg_publico_processa_decisao_monocratica(mocker):

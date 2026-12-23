@@ -1,6 +1,7 @@
 """Schemas do ``cjsg`` do TJPE, na API do +Jurisprudência."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
@@ -79,6 +80,8 @@ class OutputCJSGTJPE(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     numero_antigo: str | None = None
     classe: str | None = None
     assunto: str | None = None
+    data_hora_julgamento: datetime | None = None
+    data_hora_publicacao: datetime | None = None
     acordao: str | None = None
     decisao: str | None = None
     meio_tramitacao: str | None = None

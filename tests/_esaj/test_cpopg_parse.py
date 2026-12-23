@@ -4,6 +4,8 @@ O código é de ``juscraper.courts._esaj.cpopg_parse``, comum a TJAC, TJAL,
 TJAM, TJCE e TJSP. Os casos de borda que o sample não traz saem de uma troca
 de trecho no sample real (``_ler_com_troca``).
 """
+from datetime import date, datetime
+
 import pandas as pd
 import pytest
 
@@ -127,8 +129,9 @@ def test_cpopg_parse_manager_arquivo_quebrado_vira_linha_de_falha(tmp_path):
                 "foro": "Foro de Marília",
                 "vara": "Vara da Fazenda Pública",
                 "juiz": "WALMIR IDALENCIO DOS SANTOS CRUZ",
-                "data_distribuicao": "06/06/2017 às 09:08 - Livre",
+                "data_distribuicao": date(2017, 6, 6),
                 "valor_acao": "R$         10.000,00",
+                "data_hora_distribuicao": datetime.fromisoformat("2017-06-06T09:08"),
                 "situacao": "Extinto",
                 "tipo_distribuicao": "Livre",
                 "controle": "2017/006364",
@@ -142,7 +145,7 @@ def test_cpopg_parse_manager_arquivo_quebrado_vira_linha_de_falha(tmp_path):
                 "reu_preso": False,
             },
             35,
-            {"data": "06/07/2017", "tipo": "Contestação"},
+            {"data": date(2017, 7, 6), "tipo": "Contestação"},
             id="principal",
         ),
         pytest.param(
@@ -154,8 +157,9 @@ def test_cpopg_parse_manager_arquivo_quebrado_vira_linha_de_falha(tmp_path):
                 "foro": "Foro de Barueri",
                 "vara": "1ª Vara do Juizado Especial Cível e Criminal",
                 "juiz": None,
-                "data_distribuicao": "27/11/2024 às 18:14",
+                "data_distribuicao": date(2024, 11, 27),
                 "valor_acao": None,
+                "data_hora_distribuicao": datetime.fromisoformat("2024-11-27T18:14"),
                 "situacao": "Extinto",
                 "tipo_distribuicao": None,
                 "processo_principal": "1013762-56.2023.8.26.0068",
@@ -169,7 +173,7 @@ def test_cpopg_parse_manager_arquivo_quebrado_vira_linha_de_falha(tmp_path):
                 "reu_preso": False,
             },
             0,
-            {"data": "13/02/2025", "tipo": "Pedido de Expedição de Mandado de Levantamento"},
+            {"data": date(2025, 2, 13), "tipo": "Pedido de Expedição de Mandado de Levantamento"},
             id="incidente",
             marks=SEM_MOVIMENTACOES,
         ),
@@ -206,14 +210,14 @@ def test_cpopg_parse_movimentacoes_gravadas_pelo_download():
 
     primeira = movimentacoes.iloc[0]
     assert (primeira["data"], primeira["movimento"], primeira["observacao"]) == (
-        "08/04/2025", "Arquivado Definitivamente", "",
+        date(2025, 4, 8), "Arquivado Definitivamente", "",
     )
     assert pd.isna(primeira["cd_documento"])
     assert primeira["documento_publico"] is None
     com_documento = movimentacoes[movimentacoes["cd_documento"].notna()]
     assert com_documento.iloc[0].to_dict() == {
         "file_path": str(sample_path),
-        "data": "08/04/2025",
+        "data": date(2025, 4, 8),
         "movimento": "Trânsito em Julgado às partes",
         "observacao": (
             "Certifico e dou fé que a r. Sentença transitou em julgado em 17/02/2025. "
@@ -238,13 +242,13 @@ def test_cpopg_parse_avisa_movimentacoes_nao_carregadas():
 @pytest.mark.parametrize(
     ("sample_name", "n_peticoes", "primeira"),
     [
-        ("search.html", 27, ("14/02/2024", "Emenda à Inicial")),
-        ("show_principal.html", 4, ("17/02/2025", "Contestação")),
-        ("show_incidente.html", 1, ("13/02/2025", "Pedido de Expedição de Mandado de Levantamento")),
+        ("search.html", 27, (date(2024, 2, 14), "Emenda à Inicial")),
+        ("show_principal.html", 4, (date(2025, 2, 17), "Contestação")),
+        ("show_incidente.html", 1, (date(2025, 2, 13), "Pedido de Expedição de Mandado de Levantamento")),
         (
             "show_sociedade_advogados.html",
             5,
-            ("24/02/2021", "Impugnação aos Embargos à Execução Fiscal (ART. 17, DA LEI 6.830/80)"),
+            (date(2021, 2, 24), "Impugnação aos Embargos à Execução Fiscal (ART. 17, DA LEI 6.830/80)"),
         ),
     ],
 )
@@ -346,4 +350,4 @@ def test_cpopg_parse_rotulo_dinamico_preenche_campo_que_o_id_nao_achou(tmp_path)
 
     basicos = result["basicos"].iloc[0]
     assert basicos["valor_acao"] == "R$         10.000,00"
-    assert basicos["data_distribuicao"] == "06/06/2017 às 09:08 - Livre"
+    assert basicos["data_distribuicao"] == date(2017, 6, 6)

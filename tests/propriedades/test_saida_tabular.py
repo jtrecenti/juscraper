@@ -32,21 +32,20 @@ def test_texto_ausente_sai_none_e_o_resto_fica(valores: list[Any]) -> None:
     recebida = tabela.copy()
     saida = _texto_ausente_como_none(tabela)
     pd.testing.assert_frame_equal(tabela, recebida)
+    if all(valor is pd.NaT for valor in valores):  # Só ``NaT``: é a coluna de datas que o conversor esvaziou.
+        assert saida is tabela
+        return
     assert list(saida["ementa"]) == [None if _ausente(valor) else valor for valor in valores]
     assert _texto_ausente_como_none(saida) is saida
 
 
 @given(_DATAS)
 def test_coluna_de_datas_em_object_mantem_o_nat(valores: list[date | Any]) -> None:
-    """A coluna ``object`` de ``date`` (o ``.dt.date`` dos parsers) mantém o ``NaT``, ausente do próprio tipo.
+    """A coluna ``object`` de ``date`` (a dos conversores de data) mantém o ``NaT``, ausente do próprio tipo.
 
     Corrigido em 4f1cec5b: ela era tratada como texto, o ``NaT`` virava
-    ``None`` e ``coluna.apply(lambda d: d.year)`` passava a levantar.
+    ``None`` e ``coluna.apply(lambda d: d.year)`` passava a levantar. Vale
+    também para a coluna só com ``NaT``, que o conversor deixou toda vazia.
     """
-    tem_data = any(valor is not pd.NaT for valor in valores)  # ``NaT`` também é instância de ``date``
     tabela = pd.DataFrame({"data_julgamento": pd.Series(valores, dtype=object)})
-    saida = _texto_ausente_como_none(tabela)
-    if tem_data:
-        assert saida is tabela
-    else:  # Só ausentes: não há tipo a preservar, e a coluna vira ``None``.
-        assert list(saida["data_julgamento"]) == [None] * len(valores)
+    assert _texto_ausente_como_none(tabela) is tabela

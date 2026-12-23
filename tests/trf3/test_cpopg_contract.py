@@ -6,6 +6,7 @@ parâmetro ``page`` de cada página e o cabeçalho ``x-pagina-origem``.
 """
 from __future__ import annotations
 
+from datetime import date, datetime
 from typing import Any
 
 import pandas as pd
@@ -90,15 +91,16 @@ def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
     assert row["motivo_falha"] is None
     assert row["processo"] == "5003536-21.2025.4.03.6342"
     assert row["classe"] == "PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL (436)"
-    assert row["data_distribuicao"] == "24/09/2025"
+    assert row["data_distribuicao"] == date(2025, 9, 24)
     assert row["orgao_julgador"] == "1ª Vara Gabinete JEF de Barueri"
     assert row["orgao_julgador_colegiado"] is None  # "" na API
 
     movs = row["movimentacoes"]
     total = carregar("cpopg", "paginado_movimentacoes_page_0.json")["pageInfo"]["count"]
     assert len(movs) == total == len(itens_do_cenario("cpopg", "paginado", "movimentacoes"))
-    assert set(movs[0]) == {"data", "descricao", "documento"}
-    assert movs[0]["data"] == "24/09/2026 11:38:16"
+    assert set(movs[0]) == {"data", "data_hora", "descricao", "documento"}
+    assert movs[0]["data"] == date(2026, 9, 24)
+    assert movs[0]["data_hora"] == datetime.fromisoformat("2026-09-24T11:38:16")
 
     autor = row["polo_ativo"][0]
     assert autor["nome"] == "Parte Ficticia 1"
@@ -109,7 +111,8 @@ def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
     assert row["outros_interessados"][0]["tipo"] == "FISCAL DA LEI"
 
     doc = row["documentos"][0]
-    assert doc["data"] == "22/09/2026 13:33:36"
+    assert doc["data"] == date(2026, 9, 22)
+    assert doc["data_hora"] == datetime.fromisoformat("2026-09-22T13:33:36")
     assert doc["descricao"] == "SENTENÇA (SENTENÇA)"
     assert doc["binario"] is False
     assert doc["id"] == carregar("cpopg", "paginado_documentos_page_0.json")["result"][0]["id"]

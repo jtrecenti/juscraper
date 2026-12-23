@@ -59,6 +59,10 @@ SEM_BUSCA_VAZIA: dict[tuple[str, str], str] = {
         "pedido por id de processo, não busca: a resposta vazia sai numa linha com vazio=True e as mesmas "
         "colunas (samples/movimentacoes/vazio.html)"
     ),
+    **dict.fromkeys([("stf", "listar_pecas"), ("stf", "baixar_pecas")], (
+        "pedido por processo ou por peça, não busca: o que falha sai numa linha com motivo_falha "
+        "(tests/stf/test_pecas_contract.py)"
+    )),
     ("stf", "contar_decisoes"): "contagem por faceta: a busca vazia traz a linha do total, com zero",
     ("pdpj", "pesquisa"): (
         "a captura do PDPJ pede login do Jus.br, sem sample de busca vazia; a pesquisa sem "

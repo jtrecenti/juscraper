@@ -15,7 +15,6 @@ from juscraper.common.texto import (
     traduzir_c1_cp1252,
 )
 from juscraper.core.tabelas import (
-    coerce_date_columns,
     coerce_iso_date_columns,
     juntar_tabelas,
     normalizar_colunas_texto,
@@ -83,32 +82,32 @@ class TestCleanHtml:
         assert clean_html("a\xa0b&nbsp;c\u200b", decode_entities=False) == "a b&nbsp;c"
 
 
-class TestCoerceDateColumns:
+class TestCoerceIsoDateColumns:
     def test_empty_df_no_raise(self):
         df = pd.DataFrame()
-        out = coerce_date_columns(df, ["data_julgamento"])
+        out = coerce_iso_date_columns(df, ["data_julgamento"])
         assert out.empty
 
     def test_iso_format(self):
         df = pd.DataFrame({"data_julgamento": ["2024-01-15", "2024-02-20"]})
-        coerce_date_columns(df, ["data_julgamento"])
+        coerce_iso_date_columns(df, ["data_julgamento"])
         assert df["data_julgamento"].tolist() == [dt.date(2024, 1, 15), dt.date(2024, 2, 20)]
 
     def test_none_to_nat(self):
         df = pd.DataFrame({"data_julgamento": [None, "2024-01-15"]})
-        coerce_date_columns(df, ["data_julgamento"])
+        coerce_iso_date_columns(df, ["data_julgamento"])
         assert pd.isna(df["data_julgamento"].iloc[0])
         assert df["data_julgamento"].iloc[1] == dt.date(2024, 1, 15)
 
     def test_missing_columns_silent_noop(self):
         df = pd.DataFrame({"foo": [1, 2]})
-        out = coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
+        out = coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"])
         assert list(out.columns) == ["foo"]
         assert out["foo"].tolist() == [1, 2]
 
     def test_returns_same_df(self):
         df = pd.DataFrame({"data_julgamento": ["2024-01-15"]})
-        out = coerce_date_columns(df, ["data_julgamento"])
+        out = coerce_iso_date_columns(df, ["data_julgamento"])
         assert out is df
 
     def test_multiple_columns(self):
@@ -117,39 +116,16 @@ class TestCoerceDateColumns:
             "data_publicacao": ["2024-01-20"],
             "outra": ["x"],
         })
-        coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
+        coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"])
         assert df["data_julgamento"].iloc[0] == dt.date(2024, 1, 15)
         assert df["data_publicacao"].iloc[0] == dt.date(2024, 1, 20)
         assert df["outra"].iloc[0] == "x"
 
-    def test_date_format_br(self):
-        # Sem ``date_format``, ``03/02/2024`` poderia ser lido como
-        # 2 de março (formato americano). Com ``%d/%m/%Y`` virou 3 de fevereiro.
-        df = pd.DataFrame({"data_julgamento": ["03/02/2024", "15/01/2024"]})
-        coerce_date_columns(df, ["data_julgamento"], date_format="%d/%m/%Y")
-        assert df["data_julgamento"].tolist() == [dt.date(2024, 2, 3), dt.date(2024, 1, 15)]
-
-    def test_date_format_keyword_only(self):
-        df = pd.DataFrame({"data_julgamento": ["03/02/2024"]})
-        with pytest.raises(TypeError):
-            coerce_date_columns(df, ["data_julgamento"], "%d/%m/%Y")  # type: ignore[call-arg]  # posicional de propósito
-
-    def test_date_format_invalid_for_content_returns_nat(self):
-        # Conteúdo ISO não bate com ``%d/%m/%Y`` -> ``errors="coerce"`` vira NaT.
-        df = pd.DataFrame({"data_julgamento": ["2024-01-15", "2024-02-20"]})
-        coerce_date_columns(df, ["data_julgamento"], date_format="%d/%m/%Y")
-        assert df["data_julgamento"].isna().all()
-
-    def test_date_format_none_default_preserves_iso(self):
-        # ``date_format=None`` (default) mantém o caminho de inferência atual.
-        df = pd.DataFrame({"data_julgamento": ["2024-01-15"]})
-        coerce_date_columns(df, ["data_julgamento"], date_format=None)
-        assert df["data_julgamento"].iloc[0] == dt.date(2024, 1, 15)
-
-    def test_returns_same_df_with_date_format(self):
-        df = pd.DataFrame({"data_julgamento": ["15/01/2024"]})
-        out = coerce_date_columns(df, ["data_julgamento"], date_format="%d/%m/%Y")
-        assert out is df
+    def test_ano_que_o_pandas_2_nao_representa(self):
+        # O ``pd.to_datetime`` do pandas 2 esvaziava o ano 8201 (erro de digitação do portal).
+        df = pd.DataFrame({"data_julgamento": ["8201-01-01T03:00:00Z"]})
+        coerce_iso_date_columns(df, ["data_julgamento"], com_hora=True)
+        assert df["data_julgamento"].iloc[0] == dt.date(8201, 1, 1)
 
 
 class TestTraduzirC1Cp1252:

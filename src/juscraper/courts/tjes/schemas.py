@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, datetime
 from typing import ClassVar, Literal, get_args
 
 from pydantic import Field, field_validator, model_validator
@@ -188,7 +188,8 @@ class _OutputCJSGTJESBase(OutputCJSGBase, OutputRelatoriaMixin):
     assunto: str | None = None
     jurisdicao: str | None = None
     competencia: str | None = None
-    dt_juntada: date | str | None = None
+    dt_juntada: date | None = None
+    data_hora_juntada: datetime | None = None
     id: str | int | None = None
     acordao: str | None = None
     inteiro_teor: str | None = None

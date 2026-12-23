@@ -9,6 +9,7 @@ by ``cursor``), which the scraper follows and writes into the saved HTML.
 """
 import warnings
 from contextlib import nullcontext
+from datetime import date
 
 import pandas as pd
 import pytest
@@ -69,14 +70,14 @@ def test_cposg_html_simple_response(tmp_path, mocker):
     assert len(movimentacoes) == 24
     assert movimentacoes[:2] == [
         {
-            "data": "25/06/2025",
+            "data": date(2025, 6, 25),
             "movimento": "Expedido Certidão de Baixa de Recurso",
             "descricao": "Certidão de Baixa de Recurso - [Digital]",
         },
-        {"data": "25/06/2025", "movimento": "Baixa Definitiva", "descricao": ""},
+        {"data": date(2025, 6, 25), "movimento": "Baixa Definitiva", "descricao": ""},
     ]
     datas = [mov["data"] for mov in movimentacoes]
-    assert datas[-1] == "05/02/2025"
+    assert datas[-1] == date(2025, 2, 5)
     assert len(set(map(str, movimentacoes))) == len(movimentacoes)
 
 
@@ -628,6 +629,18 @@ def test_cposg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocke
 # ---------- leitura dos samples (cposg_parse) ----------------------------
 
 
+def test_cposg_parse_data_que_falta_sai_none(tmp_path):
+    """A movimentação com a data que o eSAJ grava no lugar da que falta (30/12/1899) sai com ``data`` ``None``."""
+    html = trocar(load_sample("tjsp", "cposg/show_com_incidentes.html"), "25/07/2022", "30/12/1899")
+    arquivo = tmp_path / "show.html"
+    arquivo.write_text(html, encoding="utf-8")
+
+    movimentacoes = cposg_parse_single_html(arquivo)[0]["movimentacoes"]
+
+    assert (movimentacoes[0]["data"], movimentacoes[0]["movimento"]) == (None, "Informação")
+    assert movimentacoes[1]["data"] == date(2020, 10, 19)
+
+
 def test_cposg_parse_complete_sample_contract():
     """Caracteriza cada coleção de uma página real com movimentações, partes, julgamento e 1ª instância.
 
@@ -660,12 +673,12 @@ def test_cposg_parse_complete_sample_contract():
     assert len(movimentacoes) == 85
     assert movimentacoes[:2] == [
         {
-            "data": "25/07/2022",
+            "data": date(2022, 7, 25),
             "movimento": "Informação",
             "descricao": "of. comunicando trânsito em julgado para defesa em 29.09.2021",
         },
         {
-            "data": "19/10/2020",
+            "data": date(2020, 10, 19),
             "movimento": "Publicado em",
             "descricao": (
                 "Disponibilizado em 16/10/2020\nTipo de publicação: Despacho\n"
@@ -674,7 +687,7 @@ def test_cposg_parse_complete_sample_contract():
         },
     ]
     assert {
-        "data": "15/10/2020",
+        "data": date(2020, 10, 15),
         "movimento": "Processamento de Recursos Especial / Extraordinário Interpostos",
         "descricao": "",
     } in movimentacoes
@@ -690,7 +703,7 @@ def test_cposg_parse_complete_sample_contract():
         },
     ]
     assert row["historico"] == []
-    assert [(decisao["data"], decisao["situacao"]) for decisao in row["decisoes"]] == [("01/08/2019", "Julgado")]
+    assert [(decisao["data"], decisao["situacao"]) for decisao in row["decisoes"]] == [(date(2019, 8, 1), "Julgado")]
     assert row["decisoes"][0]["decisao"].startswith("Ante o exposto, negaram provimento ao recurso defensivo")
     assert row["composicao"] == [
         {"participacao": "Relator", "magistrado": "Machado de Andrade\xa0(42162)"},
@@ -752,7 +765,7 @@ def test_cposg_parse_pagina_sem_movimentacoes_avisa_e_le_o_resto():
     ]
     assert row["historico"] == []
     assert row["decisoes"] == [
-        {"data": "24/05/2025", "situacao": "Julgado", "decisao": "Negaram provimento ao recurso. V. U."},
+        {"data": date(2025, 5, 24), "situacao": "Julgado", "decisao": "Negaram provimento ao recurso. V. U."},
     ]
     assert len(row["composicao"]) == 3
     assert row["primeira_inst"] == [

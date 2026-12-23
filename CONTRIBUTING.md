@@ -87,6 +87,29 @@ O PR que descobre, mede ou contorna comportamento de portal que entrega dado inc
 
 Aviso de conduta que aparece em busca comum, sem indicar leitura quebrada, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning`, `EmentaPendenteWarning`), ignorada em `filterwarnings` no `pyproject.toml`; um teste offline com sample real a captura com `pytest.warns`. Aviso de leitura quebrada ou de pedido que não deu o esperado continua `UserWarning` comum e vira erro nos testes.
 
+## Datas na saída
+
+Coluna de data é a que o juscraper nomeia `data`, `data_*` ou `dt_*`, também nas tabelas aninhadas (`movimentacoes[].data`); a de data com hora, `data_hora` ou `data_hora_*`. Cada nome tem um tipo só em toda a biblioteca, porque `date` e `datetime` não se comparam e a junção entre tribunais (#12) depende disso. Em texto, a data ordena pelo dia, e o recorte por período e a junção dão resultado errado sem erro. O PR que cria ou muda uma confere:
+
+- [ ] a data sai em `datetime.date` na coluna `data*`, nunca em texto nem em `datetime`;
+- [ ] onde a fonte dá a hora, ela fica: a data com a hora sai em `datetime`, sem fuso (como a fonte a mostra), numa coluna `data_hora*` ao lado da `data*` (`data_distribuicao` e `data_hora_distribuicao`; `data` e `data_hora` nas movimentações; `dt_juntada` e `data_hora_juntada`). Com fuso (`Z`, `-03:00`), a data e a hora saem no horário de Brasília (`America/Sao_Paulo`, com o horário de verão histórico), pelos conversores do ISO abaixo; o offset fixo em `-03:00` erraria as datas até 2019. Onde a fonte só grava a meia-noite (`T03:00:00Z`), não há hora a guardar, e a `data_hora*` não se cria;
+- [ ] a que falta, e o texto fora do formato, sai `NaT` na coluna e `None` na tabela aninhada (lista de dicionários numa célula); a fachada dos raspadores troca por `NaT` o `None` e o `NaN` que sobram na coluna de datas;
+- [ ] o "zero" do sistema (30/12/1899, 01/01/1970) sai vazio, por `esvaziar_data_ausente` antes da conversão (ver `tests/test_data_ausente_na_saida.py`);
+- [ ] o conversor é o do formato, de `juscraper.core.tabelas`: `coerce_br_date_columns` para `DD/MM/AAAA` e `coerce_iso_date_columns` para `AAAA-MM-DD`, e, onde a fonte dá a hora, `coerce_br_date_and_datetime_columns` e `coerce_iso_date_and_datetime_columns`, que leem o texto uma vez e preenchem a `data*` e a `data_hora*` ao lado (o `pd.to_datetime` esvazia no pandas 2 a data depois de 2262, infere o formato e levanta com fusos misturados no lote); na tabela aninhada e na linha montada célula a célula, `ler_data_br` e `ler_data_iso`, ou, com a hora, `ler_data_e_hora_br` e `ler_data_e_hora_iso`, de `juscraper.common.datas`;
+- [ ] a conversão fica onde a tabela se monta, antes de a `retomada` gravá-la, e o schema de saída declara `date | None` na `data*` e `datetime | None` na `data_hora*`.
+
+A guarda é `tests/test_datas_na_saida.py`: reprova a célula de coluna de data fora do tipo do nome nos samples de todo endpoint (e a coluna de outro nome que o Output declara `date` ou `datetime`, como `hora_inicio` do STM), e o campo `data*` de Output que não declara o tipo do nome, e o módulo de `src` que chama `pd.to_datetime`. As listas `DATAS_FORA_DO_TIPO` e `PD_TO_DATETIME_PERMITIDO` trazem as exceções, com o motivo, e só diminuem.
+
+Limites conhecidos:
+
+- o campo que a API repassa com o nome dela (`dataJulgamento`, `_raw`, `detalhes`, `@timestamp`), e o que vem dentro dele, sai como a API o manda;
+- `data_crime` do `listar_processos` do STM é texto livre, com intervalos ("08/01/2010 a 08/01/2010");
+- o `historico` do `cposg` do TJSP é lista de células sem nome, em texto;
+- o filtro de data do TJDFT, do TJES e do TJRN compara o dia em UTC, e a tabela traz o dia de Brasília: o registro das 21:00 às 23:59 de Brasília entra na janela do dia seguinte. A data sem hora que a fonte tira de um instante em UTC, como a assinatura do 1º grau do TJRN (`2026-11-20`, com a publicação em `2026-11-20T01:30:40.805Z`), sai como veio, o dia em UTC, porque sem a hora não há o que converter. O horário é o de Brasília, e não o do tribunal: no TJRN, cujo estado não tinha horário de verão, a hora das 02:00 às 02:59 UTC nos verões até 2019 sai no dia seguinte ao de Natal; no TJMT, a hora com fuso sai em Brasília, e a sem fuso, como a API a grava. A hora repetida no fim do horário de verão (23:00 às 23:59) sai igual nas duas vezes;
+- o PDPJ não diz o fuso da hora (`2020-04-22T19:28:49.17`): `data_hora*` sai como veio, sem conferência de que seja o horário de Brasília;
+- a coluna de data que não passou pelo conversor e não tem nenhuma data sai com `None`, e não `NaT`: a fachada reconhece a coluna de datas pelo valor (a toda em `NaT` é de datas). A `data_hora*` da tabela vazia fica em `object`, e não em `datetime64`;
+- a pasta de `retomada` gravada por uma versão anterior guarda as tabelas no tipo antigo e sem as colunas `data_hora*`.
+
 ## Bloqueio anti-bot
 
 Todo bloqueio de bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5, WAF) sai como `BotChallengeBlockedError` ou subclasse. O PR que cria ou muda um chamador confere:

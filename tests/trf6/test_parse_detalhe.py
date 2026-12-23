@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime
+
 import pytest
 
 from juscraper.courts.trf6.parse import parse_detail
@@ -56,7 +58,8 @@ def test_movimentacoes_na_ordem_da_pagina() -> None:
     assert [m["evento"] for m in movs] == ["99", "98", "97", "96", "95", "94", "93", "92", "91", "90"]
     assert movs[0] == {
         "evento": "99",
-        "data_hora": "14/04/2026 01:29:31",
+        "data": date(2026, 4, 14),
+        "data_hora": datetime.fromisoformat("2026-04-14T01:29:31"),
         "descricao": "Decorrido prazo - Refer. ao Evento: 96",
         "usuario": "SECFP",
         "documentos": "Evento não gerou documento(s)",
@@ -64,7 +67,8 @@ def test_movimentacoes_na_ordem_da_pagina() -> None:
     # Descrição com ``<br>`` entre as partes: as linhas se juntam com espaço.
     assert movs[3] == {
         "evento": "96",
-        "data_hora": "26/03/2026 09:58:02",
+        "data": date(2026, 3, 26),
+        "data_hora": datetime.fromisoformat("2026-03-26T09:58:02"),
         "descricao": (
             "Expedida/certificada a intimação eletrônica - Contrarrazões Refer. ao Evento 95 "
             "(RÉU - INSTITUTO NACIONAL DO SEGURO SOCIAL) Prazo: 5 dias Status:FECHADO "
@@ -76,7 +80,8 @@ def test_movimentacoes_na_ordem_da_pagina() -> None:
     }
     assert movs[-1] == {
         "evento": "90",
-        "data_hora": "23/03/2026 14:52:54",
+        "data": date(2026, 3, 23),
+        "data_hora": datetime.fromisoformat("2026-03-23T14:52:54"),
         "descricao": "Julgado procedente o pedido - tipo A",
         "usuario": "ju299",
         "documentos": "SENT1",

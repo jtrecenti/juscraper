@@ -57,3 +57,20 @@ def test_filtro_buscar_em_ao_vivo(stf, contagem_acordaos):
     assert n > _total(contagem_acordaos)
     assert len(df) == 5
     assert set(df["base"]) == {"acordaos"}
+
+
+def test_listar_e_baixar_pecas_ao_vivo(stf, tmp_path):
+    """A ADI 3220 pela classe e número e a ADPF 623 pelo incidente: a lista e um PDF de cada."""
+    pytest.importorskip("playwright")
+    pecas = stf.listar_pecas(["ADI 3220", "5774620"])
+
+    assert list(pecas["processo"].unique()) == ["ADI 3220", "ADPF 623"]
+    assert set(pecas["situacao"]) == {"disponivel", "excluida", "indisponivel"}
+
+    escolhidas = pecas[pecas["situacao"] == "disponivel"].groupby("processo").head(1)
+    baixadas = stf.baixar_pecas(escolhidas, tmp_path)
+
+    assert len(baixadas) == 2
+    assert baixadas["motivo_falha"].isna().all()
+    # O PDF já gravado volta sem pedido.
+    assert stf.baixar_peca(baixadas["url_peca"].iloc[0], tmp_path) == baixadas["caminho_peca"].iloc[0]

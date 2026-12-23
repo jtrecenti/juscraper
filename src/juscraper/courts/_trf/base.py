@@ -30,7 +30,9 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
+from ...core.tabelas import coerce_br_date_columns
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
+from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import (
@@ -65,8 +67,13 @@ _REDIRECIONADAS_QUE_ENCERRAM = 2
 
 
 def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
-    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam."""
-    return pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows])
+    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam.
+
+    ``data_distribuicao`` (``DD/MM/AAAA`` no portal) sai em ``date``.
+    """
+    return coerce_br_date_columns(
+        pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows]), ["data_distribuicao"]
+    )
 
 
 _Consulta = ConsultaComPecas[str]
@@ -262,6 +269,8 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
                 motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
                 valido=numero_de_processo_valido,
+                # O processo cuja peça gravada sumiu do diretório é pedido de novo, e baixar_pecas pede só ela.
+                refazer=None if pecas_dir is None else partial(arquivo_sumiu, "pecas"),
             ),
             retomada=retomada,
             descricao=f"{self.TRIBUNAL_NAME} cpopg",
@@ -397,16 +406,19 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
             id_cnj: CNJ único ou lista, com ou sem máscara.
             download_pecas: Baixa as peças (o HTML do visualizador do PJe) logo
                 depois do detalhe; a peça que já está em ``diretorio`` não é
-                pedida de novo.
+                pedida de novo. Com ``retomada``, o processo gravado cuja peça
+                não está mais em ``diretorio`` é pedido de novo, com só as
+                peças que faltam.
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.html``;
                 omitido, usa ``download_path`` do construtor.
             **kwargs: [Filtros](../filtros.md#InputCpopgTRF) de :class:`InputCpopgTRF`.
 
         Returns:
             Uma linha por CNJ, com ``id_cnj``, ``processo``, ``classe``,
-                ``assunto``, ``data_distribuicao``, ``orgao_julgador``,
+                ``assunto``, ``data_distribuicao`` (``date``), ``orgao_julgador``,
                 ``jurisdicao``, ``endereco_orgao``, ``polo_ativo``,
-                ``polo_passivo``, ``movimentacoes``, ``documentos`` e
+                ``polo_passivo``, ``movimentacoes``, ``documentos`` (nas duas,
+                ``data`` em ``date`` e ``data_hora`` em ``datetime``) e
                 ``motivo_falha``; com ``download_pecas=True``, também ``pecas``
                 (caminhos gravados) e ``pecas_falhas`` (``{"id", "motivo_falha"}``
                 das que faltam). ``motivo_falha`` é ``None`` quando a consulta

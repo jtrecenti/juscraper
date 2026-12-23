@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date, datetime
+
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -171,7 +173,8 @@ class OutputCpopgPdpj(BaseModel):
     sigla_tribunal: str | None = None
     segmento_justica: str | None = None
     nivel_sigilo: int | None = None
-    data_atualizacao: str | None = None
+    data_atualizacao: date | None = None
+    data_hora_atualizacao: datetime | None = None
     detalhes: dict | None = None
 
     model_config = ConfigDict(extra="allow")
@@ -195,7 +198,8 @@ class OutputDocumentosPdpj(BaseModel):
     id_codex: int | None = None
     id_origem: str | None = None
     sequencia: int | None = None
-    data_juntada: str | None = None
+    data_juntada: date | None = None
+    data_hora_juntada: datetime | None = None
     nome: str | None = None
     nivel_sigilo: str | None = None
     tipo_codigo: int | None = None
@@ -215,7 +219,8 @@ class OutputMovimentosPdpj(BaseModel):
     processo: str | None  # None na linha entrada_invalida da célula vazia
     numero_processo: str | None = None
     sequencia: int | None = None
-    data_hora: str | None = None
+    data: date | None = None
+    data_hora: datetime | None = None
     id_codex: int | None = None
     id_origem: str | None = None
     descricao: str | None = None
@@ -251,9 +256,12 @@ class OutputPesquisaPdpj(BaseModel):
     id: str | None = None
     sigla_tribunal: str | None = None
     segmento_justica: str | None = None
-    data_atualizacao: str | None = None
-    data_ultimo_movimento: str | None = None
-    data_primeiro_ajuizamento: str | None = None
+    data_atualizacao: date | None = None
+    data_hora_atualizacao: datetime | None = None
+    data_ultimo_movimento: date | None = None
+    data_hora_ultimo_movimento: datetime | None = None
+    data_primeiro_ajuizamento: date | None = None
+    data_hora_primeiro_ajuizamento: datetime | None = None
 
     model_config = ConfigDict(extra="allow")
 

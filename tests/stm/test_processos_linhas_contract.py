@@ -7,6 +7,7 @@ saem de uma troca num painel real (:func:`tests._helpers.trocar`).
 """
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 import pandas as pd
@@ -32,8 +33,9 @@ def _vazia(**valores: Any) -> dict[str, Any]:
     linha: dict[str, Any] = dict.fromkeys(
         [
             "processo", "classe", "orgao", "meio", "conselho", "relator", "relator_acordao", "revisor", "juiz",
-            "situacao", "data_autuacao", "data_crime", "decisao", "observacao", "autos_findos", "origem",
-            "cidade_origem", "encarregado", "requerente", "requerido", "titulo", "id_processo", "url_processo",
+            "situacao", "data_autuacao", "data_hora_autuacao", "data_crime", "decisao", "observacao", "autos_findos",
+            "origem", "cidade_origem", "encarregado", "requerente", "requerido", "titulo", "id_processo",
+            "url_processo",
         ]
     )
     linha |= {"assunto": [], "partes": [], "representantes": [], "feitos_relacionados": [], "outros_campos": {}}
@@ -53,7 +55,8 @@ _ELETRONICO = _vazia(
     meio="ELETRÔNICO",
     juiz="JORGE LUIZ DE OLIVEIRA DA SILVA",
     situacao="MOVIMENTO-REMETIDO AO STM",
-    data_autuacao=pd.Timestamp("2026-06-23 16:48:38"),
+    data_autuacao=date(2026, 6, 23),
+    data_hora_autuacao=pd.Timestamp("2026-06-23 16:48:38"),
     titulo="INQUÉRITO POLICIAL N.º 7000068-04.2026.7.04.0004",
     assunto=[
         (
@@ -131,7 +134,8 @@ def test_processo_do_stm_com_relator_do_acordao_e_texto_em_duas_linhas():
         relator_acordao="PÉRICLES AURÉLIO LIMA DE QUEIROZ",
         revisor="JOSÉ COÊLHO FERREIRA",
         situacao="RESTITUÍDOS À ORIGEM EM CUMPRIMENTO A DECISÃO DO TRIBUNAL",
-        data_autuacao=pd.Timestamp("2016-09-19"),
+        data_autuacao=date(2016, 9, 19),
+        data_hora_autuacao=pd.Timestamp("2016-09-19"),
         decisao="[texto omitido no sample: cita pessoas]",
         requerente="APELANTE(S): O MINISTÉRIO PÚBLICO MILITAR.",
         requerido=(

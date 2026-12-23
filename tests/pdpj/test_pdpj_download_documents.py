@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import re
 import warnings
+from datetime import date, datetime
 
 import pandas as pd
 import pytest
@@ -31,6 +32,7 @@ COERCED_DOCUMENT_COLUMNS = [
     "id_origem",
     "sequencia",
     "data_juntada",
+    "data_hora_juntada",
     "nome",
     "nivel_sigilo",
     "tipo_codigo",
@@ -424,7 +426,8 @@ def test_download_documents_preserva_precedencia_ordem_duplicatas_e_shape():
         "id_codex": "codex-top",
         "id_origem": "origem-top",
         "sequencia": 1,
-        "data_juntada": "2026-01-02T03:04:05",
+        "data_juntada": date(2026, 1, 2),
+        "data_hora_juntada": datetime.fromisoformat("2026-01-02T03:04:05"),
         "nome": "Documento do topo",
         "nivel_sigilo": 0,
         "tipo_codigo": 10,

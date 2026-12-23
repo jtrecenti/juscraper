@@ -30,7 +30,7 @@ import juscraper as jus
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import BuscaRecusadaError, ColetaParcialError, HTTPSemanticError
 from juscraper.courts.tjmg.parse import TJMGBuscaSemListaError, cjsg_parse
-from tests._helpers import load_sample, load_sample_bytes, trocar, urls_enviadas
+from tests._helpers import load_sample, load_sample_bytes, trocar, trocar_a_primeira, urls_enviadas
 from tests.tjmg._helpers import SEARCH_URL, add_busca, add_falha_persistente, add_sessao
 
 _DATAS: dict[str, Any] = {"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "31/12/2025"}
@@ -91,6 +91,43 @@ def test_muitos_resultados_levanta_value_error_logo_depois_da_pagina_1(mocker, m
         getattr(jus.scraper("tjmg"), metodo)("dano moral", **selecao, **_DATAS)
 
     assert len(_consultas_da_busca()) == 1
+
+
+# A ementa que cita a frase do aviso do portal, com um número: ela não é a recusa, que vem no ``p.aviso`` da página.
+_EMENTA_COM_A_FRASE = "Sua pesquisa encontrou muitos resultados (12) e não pode ser exibida"
+
+
+def _lista_com_a_frase_na_ementa() -> bytes:
+    return trocar_a_primeira(
+        load_sample_bytes("tjmg", "cjsg/single_page.html"),
+        b"Ementa:</strong>",
+        f"Ementa:</strong> {_EMENTA_COM_A_FRASE}.".encode("iso-8859-1"),
+    )
+
+
+@pytest.mark.usefixtures("txtcaptcha_falso")
+@responses.activate(registry=OrderedRegistry)
+def test_ementa_com_muitos_resultados_nao_e_a_recusa_do_portal(mocker):
+    """A lista cuja ementa cita "muitos resultados (12)" sai inteira, sem ``ValueError``."""
+    mocker.patch("time.sleep")
+    add_sessao()
+    responses.add(
+        responses.GET, SEARCH_URL, body=_lista_com_a_frase_na_ementa(), status=200,
+        content_type="text/html; charset=ISO-8859-1",
+    )
+
+    df = jus.scraper("tjmg").cjsg("dano moral", paginas=1, **_DATAS)
+
+    assert len(df) == 10
+    assert df["ementa"].iloc[0].startswith(_EMENTA_COM_A_FRASE)
+    assert len(_consultas_da_busca()) == 1
+
+
+def test_cjsg_parse_da_ementa_com_muitos_resultados_le_a_lista():
+    """O parse da página salva também não toma a frase da ementa pela recusa."""
+    df = cjsg_parse([_lista_com_a_frase_na_ementa().decode("iso-8859-1")])
+
+    assert len(df) == 10
 
 
 def _add_busca_categorizada(repetitivos: str = "categorizada_repetitivos.html") -> None:

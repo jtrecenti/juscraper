@@ -22,7 +22,7 @@ import sys
 import threading
 import time
 import warnings
-from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
+from collections.abc import Callable, Generator, Hashable, Iterable, Mapping, Sequence
 from datetime import date
 from http.client import RemoteDisconnected
 from importlib import import_module
@@ -41,7 +41,9 @@ from responses import matchers
 from urllib3.exceptions import ProtocolError
 
 from juscraper import _SCRAPERS
+from juscraper.common.datas import FUSO_DE_BRASILIA
 from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.tabelas import _coluna_da_hora
 from juscraper.core.tls import tls_navegador_disponivel
 from juscraper.courts._esaj.processo import parse_cursor
 from juscraper.schemas import UmaDataSoMixin
@@ -184,6 +186,11 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_bytes()
+
+
+def linhas_com_none(tabela: pd.DataFrame) -> list[dict[Hashable, Any]]:
+    """As linhas de ``tabela`` como dicionários, com ``None`` no lugar do vazio (``NaN``, ``NaT``)."""
+    return tabela.astype(object).where(tabela.notna(), None).to_dict("records")
 
 
 def trocar(texto: _Texto, antes: _Texto, depois: _Texto, *, vezes: int = 1) -> _Texto:
@@ -1042,7 +1049,29 @@ def _parse_row_date(raw: str) -> date | None:
     return None
 
 
-def _assert_date_matches(df: pd.DataFrame, *, publicacao_primeiro: bool) -> None:
+# Os tribunais cuja API filtra pelo dia em UTC do instante que guarda, enquanto a tabela traz o dia de
+# Brasília: a linha das 21:00 às 23:59 de Brasília vem na janela do dia seguinte (conferido ao vivo em
+# 23/12/2026). A janela se confere no referencial da API, pelo dia em UTC da hora ao lado (``data_hora*``).
+_FILTRO_NO_DIA_EM_UTC = frozenset({"tjdft", "tjes", "tjrn"})
+
+
+def _sigla(scraper) -> str | None:
+    """A sigla do raspador no registro; ``None`` no objeto que não é um raspador do registro (os falsos)."""
+    return next((sigla for sigla, classe in raspadores().items() if type(scraper) is classe), None)
+
+
+def _dias_como_a_api_filtra(df: pd.DataFrame, col: str, *, em_utc: bool) -> list[date | None]:
+    """O dia de cada linha de ``col``; com ``em_utc``, o dia em UTC da hora de Brasília ao lado, onde ela há."""
+    dias = [_parse_row_date(str(valor)) for valor in df[col]]
+    coluna_da_hora = col if col.startswith("data_hora") else _coluna_da_hora(col)
+    if not em_utc or coluna_da_hora not in df.columns:
+        return dias
+    # A hora repetida no fim do horário de verão sai NaT, e fica o dia da coluna.
+    horas = pd.to_datetime(df[coluna_da_hora]).dt.tz_localize(FUSO_DE_BRASILIA, ambiguous="NaT")
+    return [dia if pd.isna(hora) else hora.tz_convert("UTC").date() for dia, hora in zip(dias, horas, strict=True)]
+
+
+def _assert_date_matches(df: pd.DataFrame, *, publicacao_primeiro: bool, em_utc: bool = False) -> None:
     """Confere a janela da coluna disponível. Sem data, o teste só exige resultados."""
     col = _find_date_column(df, publicacao_primeiro=publicacao_primeiro)
     if col is None:
@@ -1051,7 +1080,7 @@ def _assert_date_matches(df: pd.DataFrame, *, publicacao_primeiro: bool) -> None
     end = _PUB_END if is_pub else _ALVO_END
     fim_br = DATA_PUB_FIM_BR if is_pub else DATA_ALVO_FIM_BR
     raw = df[col].astype(str).str.strip()
-    parsed = [_parse_row_date(r) for r in raw]
+    parsed = _dias_como_a_api_filtra(df, col, em_utc=em_utc)
     bad = [
         (r, p) for r, p in zip(raw, parsed, strict=False)
         if p is None or not (_ALVO_START <= p <= end)
@@ -1081,7 +1110,7 @@ def _conjuntos_de_datas(scraper) -> tuple[dict[str, str], ...]:
     (TJRR, TRF3) recusa as duas datas juntas, e o teste não as pede. O objeto
     que não é um raspador do registro (o falso dos testes do helper) recebe todos.
     """
-    sigla = next((sigla for sigla, classe in raspadores().items() if type(scraper) is classe), None)
+    sigla = _sigla(scraper)
     if sigla is None:
         return _DATE_FILTER_SETS
     schema = resolve(*INPUT_SCHEMAS[(sigla, "cjsg")])
@@ -1116,7 +1145,9 @@ def run_filtro_data_unica(scraper) -> None:
     filtros, (df,) = _consultar_janela(scraper, 1)
     assert isinstance(df, pd.DataFrame), "cjsg deve retornar DataFrame"
     assert len(df) > 0, f"Nenhum resultado para {filtros}"
-    _assert_date_matches(df, publicacao_primeiro=filtros is _PUBLICACAO_DATES)
+    _assert_date_matches(
+        df, publicacao_primeiro=filtros is _PUBLICACAO_DATES, em_utc=_sigla(scraper) in _FILTRO_NO_DIA_EM_UTC
+    )
 
 
 def run_paginacao_data_unica(scraper) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -1168,7 +1199,9 @@ def run_fim_da_janela(scraper, paginas: range = range(1, 4)) -> dict[str, int]:
     de publicação, a coluna com "publica". Filtro que o schema recusa com
     ``TypeError`` fica de fora; se os dois forem recusados, o ``TypeError``
     sobe, como em :func:`run_filtro_data_unica`. Linha sem data legível não
-    conta, porque o teste de janela larga já a acusa.
+    conta, porque o teste de janela larga já a acusa. Nos tribunais de
+    :data:`_FILTRO_NO_DIA_EM_UTC`, o dia é o que a API filtra
+    (:func:`_dias_como_a_api_filtra`).
 
     Retorna, para cada coluna conferida, quantas linhas vieram. Dicionário
     vazio quer dizer que nenhum filtro trouxe linha com a coluna do seu tipo.
@@ -1176,6 +1209,7 @@ def run_fim_da_janela(scraper, paginas: range = range(1, 4)) -> dict[str, int]:
     conferidas: dict[str, int] = {}
     vazamentos: list[str] = []
     aceitou = False
+    em_utc = _sigla(scraper) in _FILTRO_NO_DIA_EM_UTC
     ultimo_type_error: TypeError | None = None
     for trecho, filtros, dia in _FILTROS_FIM_DA_JANELA:
         try:
@@ -1187,7 +1221,7 @@ def run_fim_da_janela(scraper, paginas: range = range(1, 4)) -> dict[str, int]:
         coluna = next((str(c) for c in df.columns if trecho in str(c).lower()), None)
         if coluna is None or len(df) == 0:
             continue
-        datas = [_parse_row_date(str(v)) for v in df[coluna]]
+        datas = _dias_como_a_api_filtra(df, coluna, em_utc=em_utc)
         fora = sorted({str(d) for d in datas if d is not None and d != dia})
         if fora:
             n_fora = sum(d is not None and d != dia for d in datas)
