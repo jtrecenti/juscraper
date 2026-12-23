@@ -13,7 +13,6 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable
-from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
 from functools import cached_property, partial
 from pathlib import Path
@@ -49,11 +48,12 @@ from .processo import (
     pagina_do_processo,
     problema_da_busca,
 )
-from .recaptcha import TOKENS_POR_BUSCA, RecaptchaDoCpopg, recaptcha_da_busca
+from .recaptcha import TOKENS_POR_BUSCA
 from .tentativas import TIMEOUT as _TIMEOUT
 from .tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
+    from .recaptcha import RecaptchaDoCpopg
     from .schemas import InputCPOPGDownloadEsaj
 
 
@@ -63,8 +63,6 @@ class _RaspadorCpopg(RaspadorHTTP, Protocol):
     BASE_URL: str
     TRIBUNAL_NAME: str
     CPOPG_PATH: ClassVar[str]
-    CPOPG_RECAPTCHA: ClassVar[bool]
-    navegador: str | None
     session: requests.Session
     sleep_time: float
 
@@ -261,13 +259,14 @@ class _PecasPublicas:
             self.falhas.pop(chave, None)
 
 
-def baixar_cpopg(
+def baixar_cpopg(  # noqa: PLR0913 - as opções do lote só por nome, com o CAPTCHA aberto pelo raspador
     raspador: _RaspadorCpopg,
     inp: InputCPOPGDownloadEsaj,
     download_path: str,
     *,
     na_retomada: NaRetomada | None = None,
     pasta_pecas: str | Path | None = None,
+    captcha: RecaptchaDoCpopg | None = None,
 ) -> dict[str, str]:
     """Baixa em HTML os processos da Consulta de Processos de Primeiro Grau (CPOPG) do eSAJ.
 
@@ -288,10 +287,8 @@ def baixar_cpopg(
             ``download_path`` (:class:`_PecasPublicas`). Com ``na_retomada``, a
             peça que falhou por motivo passageiro faz a pasta pedir o processo
             de novo.
-
-    Com ``CPOPG_RECAPTCHA`` no raspador (o TJMS), cada busca leva o token do
-    reCAPTCHA, gerado no Chrome da máquina (:func:`~.recaptcha.recaptcha_da_busca`),
-    que abre no primeiro token e fecha no fim do lote.
+        captcha: O reCAPTCHA que cada busca leva, o do ``_captcha_do_cpopg``
+            do raspador (o TJMS); ``None`` no portal sem ele.
 
     Returns:
         ``{CNJ formatado: motivo}`` dos processos que ficaram sem arquivo, no
@@ -309,16 +306,8 @@ def baixar_cpopg(
     )
     if na_retomada is not None and pecas is not None:
         na_retomada = na_retomada._replace(motivo_das_pecas=pecas.passageiras.get)
-    with _captcha_do_lote(raspador) as captcha:
-        lote = DownloadDoCpopg(raspador, download_path, inp.baixar_movimentacoes, pecas, captcha=captcha)
-        return _baixar_lote(inp, lote, na_retomada)
-
-
-def _captcha_do_lote(raspador: _RaspadorCpopg) -> AbstractContextManager[RecaptchaDoCpopg | None]:
-    """O reCAPTCHA da busca com ``CPOPG_RECAPTCHA``; ``None`` sem ele."""
-    if not raspador.CPOPG_RECAPTCHA:
-        return nullcontext()
-    return recaptcha_da_busca(raspador.url_cpopg, raspador.TRIBUNAL_NAME, raspador.navegador)
+    lote = DownloadDoCpopg(raspador, download_path, inp.baixar_movimentacoes, pecas, captcha=captcha)
+    return _baixar_lote(inp, lote, na_retomada)
 
 
 def _baixar_lote(inp: InputCPOPGDownloadEsaj, lote: DownloadDoCpopg, na_retomada: NaRetomada | None) -> dict[str, str]:

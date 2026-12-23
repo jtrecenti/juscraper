@@ -53,9 +53,10 @@ class DownloadEmLote:
         descricao: O que falhou, no plural, para o aviso agregado.
         logger: Logger do módulo do download, que registra a falha de cada linha.
         rotulo: Identifica a linha (de ``itertuples``) no log e no aviso agregado.
-        encerrar: Recebe os motivos das linhas já processadas (``None`` no
-            sucesso) e diz se o lote acaba; as linhas seguintes saem com o
-            motivo da última, sem pedido.
+        encerrar: Recebe os downloads das linhas já processadas (cada um com
+            o ``motivo``, ``None`` no sucesso) e diz se o lote acaba; as linhas
+            seguintes saem com o motivo da última, sem pedido. Ver
+            :func:`~juscraper.utils.consulta_em_lote.seguidos`.
         sinal_nao_encontrado: Ver o parâmetro de mesmo nome de
             :func:`~juscraper.core.failures.avisar_falhas`; o lote cujo
             ``baixar`` não chega a ``nao_encontrado`` o deixa ``None``.
@@ -67,7 +68,7 @@ class DownloadEmLote:
     descricao: str
     logger: logging.Logger
     rotulo: Callable[[Any], str]
-    encerrar: Callable[[list[str | None]], bool] | None = None
+    encerrar: Callable[[list[_Download]], bool] | None = None
     sinal_nao_encontrado: str | None = None
 
 
@@ -94,21 +95,6 @@ def rotulo_da_linha(linha: object, *colunas: str) -> str:
 class _Download(NamedTuple):
     caminho: str | None
     motivo: str | None
-
-
-def _pelos_motivos(
-    regra: Callable[[list[str | None]], bool] | None,
-) -> Callable[[list[_Download]], bool] | None:
-    """``regra``, que lê motivos, na forma que :func:`consultar_em_lote` chama; ``None`` sem ela."""
-    if regra is None:
-        return None
-    motivos: list[str | None] = []  # os de ``feitos``, um a um: refazer a lista a cada linha custaria O(N²)
-
-    def encerrar(feitos: list[_Download]) -> bool:
-        motivos.extend(d.motivo for d in feitos[len(motivos):])
-        return regra(motivos)
-
-    return encerrar
 
 
 def baixar_em_lote(
@@ -154,7 +140,7 @@ def baixar_em_lote(
         return _baixar_com_pasta(tabela, baixar_linha, lote, chamada, inp)
     linhas = list(tabela.itertuples(index=False))
     downloads = consultar_em_lote(
-        linhas, LoteDeItens(baixar_linha, _sem_pedido, sleep_time=0, encerrar=_pelos_motivos(lote.encerrar))
+        linhas, LoteDeItens(baixar_linha, _sem_pedido, sleep_time=0, encerrar=lote.encerrar)
     )
     falhas = [f"{lote.rotulo(linha)}: {d.motivo}" for linha, d in zip(linhas, downloads, strict=True) if d.motivo]
     avisar_falhas(falhas, chamada.metodo, lote.descricao, sinal_nao_encontrado=lote.sinal_nao_encontrado)
@@ -222,7 +208,7 @@ def _baixar_com_pasta(
         lambda posicao: baixar_linha(linhas[posicao]),
         _sem_pedido,
         sleep_time=0,
-        encerrar=_pelos_motivos(lote.encerrar),
+        encerrar=lote.encerrar,
         tabela_do_item=linha_da_tabela,
         refazer=partial(arquivo_sumiu, lote.coluna_caminho),
     )
