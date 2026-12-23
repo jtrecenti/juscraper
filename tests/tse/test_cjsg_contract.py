@@ -6,6 +6,7 @@ pedido leva um token novo.
 """
 import json
 import re
+from contextlib import contextmanager
 from datetime import date
 from itertools import count
 
@@ -53,15 +54,26 @@ AMOSTRAS = (
 
 @pytest.fixture
 def tokens(mocker):
-    """Troca o Chrome por um gerador de tokens numerados; devolve as chamadas a ``com_gerador_de_token``."""
+    """Troca o Chrome por um gerador de tokens numerados; devolve o ``navegador`` de cada coleta que pediu token.
+
+    Como o Chrome de verdade, que só abre no primeiro token, a coleta que não
+    pede token não aparece na lista.
+    """
     chamadas = []
 
-    def falso(trabalho, *, navegador=None):
+    @contextmanager
+    def falso(*, navegador=None):
         numeros = count(1)
-        chamadas.append(navegador)
-        return trabalho(lambda: f"token-{next(numeros)}")
 
-    mocker.patch.object(client, "com_gerador_de_token", side_effect=falso)
+        def gerar():
+            numero = next(numeros)
+            if numero == 1:
+                chamadas.append(navegador)
+            return f"token-{numero}"
+
+        yield gerar
+
+    mocker.patch.object(client, "gerador_de_token", side_effect=falso)
     return chamadas
 
 
@@ -91,8 +103,9 @@ def test_cjsg_parse_da_os_nomes_canonicos(sample):
             "textoEmenta", "textoDecisao", "dataDecisao", "descricaoClasse", "codigoDecisao", "assuntos"
         } & linha.keys()
         assert linha["processo"] == (bruto["numeroUnicoFormatado"] or bruto["numeroProcesso"])
-        assert linha["classe"] == bruto["descricaoClasse"]
-        assert linha["tipo_decisao"] == bruto["descricaoTipoDecisao"]
+        # Texto de campo curto, sem os espaços que a API às vezes deixa no fim.
+        assert linha["classe"] == bruto["descricaoClasse"].strip()
+        assert linha["tipo_decisao"] == bruto["descricaoTipoDecisao"].strip()
         assert linha["data_julgamento"] == bruto["dataDecisao"]
         assert linha["codigo_decisao"] == bruto["codigoDecisao"]
         # As listas aninhadas continuam como vêm.
@@ -128,6 +141,24 @@ def test_data_publicacao_e_a_primeira_publicacao_com_data():
     for bruto, linha in zip(sem_data_na_primeira, linhas, strict=True):
         primeira = next(p["dataPublicacao"] for p in bruto["publicacoes"] if p["dataPublicacao"])
         assert linha["data_publicacao"] == primeira
+
+
+def test_campos_curtos_saem_sem_o_destaque_do_termo_buscado():
+    """A API marca o termo buscado em qualquer campo da busca, como já faz em ``assuntos.nomeAssunto``."""
+    destaque = "<span class='highlighted'>{}</span>"
+    registro = {
+        "numeroUnicoFormatado": destaque.format("0600023-85.2024.6.17.0061"),
+        "descricaoClasse": f"{destaque.format('Recurso')} Especial Eleitoral",
+        "descricaoTipoDecisao": destaque.format("Acórdão"),
+        "relatores": [{"nome": f"{destaque.format('Cármen')} Lúcia", "competencia": "Relator(a)"}],
+    }
+
+    [linha] = cjsg_parse([registro])
+
+    assert linha["processo"] == "0600023-85.2024.6.17.0061"
+    assert linha["classe"] == "Recurso Especial Eleitoral"
+    assert linha["tipo_decisao"] == "Acórdão"
+    assert linha["relator"] == "Cármen Lúcia"
 
 
 def test_relator_junta_quem_relata_e_cai_no_primeiro_nome():
@@ -335,10 +366,11 @@ def test_recusa_na_segunda_pagina_vira_coleta_parcial():
 
 
 @pytest.mark.parametrize(("tamanho_pagina", "pagina"), [(250, 41), (100, 101), (3, 3334)])
-@pytest.mark.usefixtures("tokens")
-def test_pagina_alem_dos_10000_resultados_e_recusada_antes_do_pedido(tamanho_pagina, pagina):
+def test_pagina_alem_dos_10000_resultados_e_recusada_antes_do_navegador(tokens, tamanho_pagina, pagina):
     with pytest.raises(ValueError, match="só entrega"):
         jus.scraper("tse").cjsg("eleitoral", paginas=pagina, tamanho_pagina=tamanho_pagina)
+
+    assert tokens == []
 
 
 @responses.activate

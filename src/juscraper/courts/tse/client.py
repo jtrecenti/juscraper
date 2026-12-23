@@ -30,7 +30,7 @@ from .download import (
     normalizar_codigo_decisao,
     pdf_da_resposta,
 )
-from .navegador import com_gerador_de_token
+from .navegador import gerador_de_token
 from .parse import COLUNAS_CLASSES, COLUNAS_NORMAS, cjsg_tabela, parse_lista, parse_registros
 from .schemas import InputBaixarInteirosTeoresTSE, InputCJSGTSE, normalizar_tribunal
 
@@ -111,16 +111,14 @@ class TSEScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
         self.navegador = navegador
 
     def _baixar_cjsg(self, inp: InputCJSGTSE, retomada: Retomada | None) -> list:
-        return com_gerador_de_token(
-            lambda gerar_token: cjsg_download(
+        with gerador_de_token(navegador=self.navegador) as gerar_token:
+            return cjsg_download(
                 inp,
                 request_fn=self._request_with_retry,
                 gerar_token=gerar_token,
                 sleep_time=INTERVALO_BUSCA,
                 retomada=retomada,
-            ),
-            navegador=self.navegador,
-        )
+            )
 
     def cjsg(
         self,

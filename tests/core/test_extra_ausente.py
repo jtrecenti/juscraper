@@ -19,7 +19,7 @@ from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError, importando_extra
 from juscraper.core.tls_navegador import _importar_curl_cffi
 from juscraper.core.waf import WafDoPortal, obter_waf_token, requisitar_com_renovacao
-from juscraper.courts.tse.navegador import com_gerador_de_token
+from juscraper.courts.tse.navegador import gerador_de_token
 from tests._ast_do_pacote import (
     arvore_do_teste,
     arvores_do_pacote,
@@ -165,6 +165,12 @@ def _pelo_waf() -> None:
     requisitar_com_renovacao(enviar, "GET", "https://example.test", WafDoPortal(renovar, "TJX"))
 
 
+def _token_do_tse() -> str:
+    """O primeiro token do TSE, que é quando o Chrome abre e o Playwright é importado."""
+    with gerador_de_token() as gerar:
+        return gerar()
+
+
 #: Cada ponto de import de extra em ``src/``, pela função que contém o ``with importando_extra``:
 #: ``(pacote, módulo que o teste do extra ausente esvazia, chamada que chega ao import)``.
 PONTOS_DE_IMPORT: dict[tuple[str, str], tuple[str, str, Callable[[], object]]] = {
@@ -184,10 +190,10 @@ PONTOS_DE_IMPORT: dict[tuple[str, str], tuple[str, str, Callable[[], object]]] =
         "playwright.sync_api",
         lambda: obter_credencial_govbr(timeout=1),
     ),
-    ("courts/tse/navegador.py", "_no_navegador"): (
+    ("courts/tse/navegador.py", "_abrir"): (
         "playwright",
         "playwright.sync_api",
-        lambda: com_gerador_de_token(lambda _gerar_token: None),
+        _token_do_tse,
     ),
 }
 

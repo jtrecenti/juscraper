@@ -32,7 +32,7 @@ from juscraper.courts.tse.download import (
     extrair_pdf,
     inteiro_teor_url,
 )
-from juscraper.courts.tse.navegador import com_gerador_de_token
+from juscraper.courts.tse.navegador import gerador_de_token
 from juscraper.courts.tse.schemas import InputCJSGTSE
 
 from ._pseudonimizar import lote_pseudonimizado
@@ -165,7 +165,8 @@ def capturar_cjsg(session: requests.Session) -> None:
         dump(dest / "falha_antirrobo.json", response.content)
         logger.info("wrote cjsg/falha_antirrobo.json")
 
-    com_gerador_de_token(capturar)
+    with gerador_de_token() as gerar_token:
+        capturar(gerar_token)
 
 
 def main() -> None:
