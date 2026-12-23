@@ -501,11 +501,11 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(1, 13)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(1, 15)
 </pre></div>
 </div>
 <div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg:   0%|          | 0/1 [00:00&lt;?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-TRF6 cpopg: 100%|██████████| 1/1 [00:05&lt;00:00,  5.21s/it]
+TRF6 cpopg: 100%|██████████| 1/1 [00:20&lt;00:00, 20.23s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -537,8 +537,8 @@ TRF6 cpopg: 100%|██████████| 1/1 [00:05&lt;00:00,  5.21s/it]
       <th>0</th>
       <td>10052295520234063801</td>
       <td>1005229-55.2023.4.06.3801</td>
-      <td>Procedimento Comum (Vara Cível)</td>
-      <td>12/04/2023 15:07:33</td>
+      <td>Cumprimento de Sentença contra a Fazenda Públi...</td>
+      <td>2023-04-12</td>
     </tr>
   </tbody>
 </table>
@@ -560,13 +560,15 @@ TRF6 cpopg: 100%|██████████| 1/1 [00:05&lt;00:00,  5.21s/it]
  'relator',
  'classe',
  'orgao_julgador',
+ 'data_hora_autuacao',
  'assuntos',
  'polo_ativo',
  'polo_passivo',
  'mpf',
  'perito',
  'movimentacoes',
- 'id_cnj']
+ 'id_cnj',
+ 'motivo_falha']
 </pre></div>
 </div>
 </div>
@@ -586,11 +588,11 @@ TRF6 cpopg: 100%|██████████| 1/1 [00:05&lt;00:00,  5.21s/it]
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>10 events recorded
-   99 | 14/04/2026 01:29:31 | Decorrido prazo - Refer. ao Evento: 96
-   98 | 05/04/2026 23:59:59 | Confirmada a intimação eletrônica - Refer. ao Evento: 96 - C
-   97 | 02/04/2026 23:59:59 | Confirmada a intimação eletrônica - Refer. ao Evento: 92 - C
-   96 | 26/03/2026 09:58:02 | Expedida/certificada a intimação eletrônica - Contrarrazões 
-   95 | 26/03/2026 09:58:02 | EMBARGOS DE DECLARAÇÃO - Refer. ao Evento: 91
+  141 | 2026-12-15 11:18:11 | Processo Suspenso ou Sobrestado por decisão judicial - Aguar
+  140 | 2026-12-15 06:37:50 | Requisição de pagamento de pequeno valor enviada ao Tribunal
+  139 | 2026-12-15 06:37:49 | Requisição de pagamento de pequeno valor enviada ao Tribunal
+  138 | 2026-12-14 07:05:51 | Juntada de certidão - requisição de pagamento preparada para
+  137 | 2026-11-25 01:52:12 | Decorrido prazo - Refer. ao Evento: 127
 </pre></div>
 </div>
 </div>
@@ -616,7 +618,7 @@ TRF6 cpopg: 100%|██████████| 1/1 [00:05&lt;00:00,  5.21s/it]
   - - SANDRA MARCIA TOSTES (017.**********) | ALESSANDRA APARECIDA ESTEVAO SOARES MG142599
 
 Polo passivo:
-  - - INSTITUTO NACIONAL DO SEGURO SOCIAL (29.9**************) | SUBPROCURADORIA REGIONAL FEDERAL DA 6 REGIÃO SUBPRF6
+  - - INSTITUTO NACIONAL DO SEGURO SOCIAL (29.9**************) | NPREV - ATUAÇÃO PREVIDENCIÁRIA PRIORITÁRIA PREV-PRIO-PRF6
 </pre></div>
 </div>
 </div>
@@ -637,7 +639,7 @@ Polo passivo:
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg: 100%|██████████| 2/2 [00:02&lt;00:00,  1.30s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg: 100%|██████████| 2/2 [00:03&lt;00:00,  1.83s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -668,7 +670,7 @@ Polo passivo:
       <th>0</th>
       <td>10052295520234063801</td>
       <td>1005229-55.2023.4.06.3801</td>
-      <td>Procedimento Comum (Vara Cível)</td>
+      <td>Cumprimento de Sentença contra a Fazenda Públi...</td>
     </tr>
     <tr>
       <th>1</th>
@@ -699,7 +701,7 @@ Polo passivo:
 classe: None
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg: 100%|██████████| 1/1 [00:00&lt;00:00,  3.66it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg: 100%|██████████| 1/1 [00:00&lt;00:00,  2.79it/s]
 </pre></div>
 </div>
 </div>
@@ -722,10 +724,10 @@ classe: None
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>got 1 HTML(s), 37871 chars
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>got 1 HTML(s), 38801 chars
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg: 100%|██████████| 1/1 [00:00&lt;00:00,  1.09it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>TRF6 cpopg: 100%|██████████| 1/1 [00:01&lt;00:00,  1.40s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -756,7 +758,7 @@ classe: None
       <th>0</th>
       <td>10052295520234063801</td>
       <td>1005229-55.2023.4.06.3801</td>
-      <td>12/04/2023 15:07:33</td>
+      <td>2023-04-12</td>
     </tr>
   </tbody>
 </table>

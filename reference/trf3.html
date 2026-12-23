@@ -676,11 +676,12 @@ omitido, usa <code class="docutils literal notranslate"><span class="pre">downlo
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por CNJ, com <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>, <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>,</dt><dd><p><code class="docutils literal notranslate"><span class="pre">assunto</span></code>, <code class="docutils literal notranslate"><span class="pre">data_distribuicao</span></code> (<code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>),
-<code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador_colegiado</span></code>,
-<code class="docutils literal notranslate"><span class="pre">jurisdicao</span></code>, <code class="docutils literal notranslate"><span class="pre">endereco_orgao</span></code>, <code class="docutils literal notranslate"><span class="pre">polo_ativo</span></code>,
+<dt>Uma linha por CNJ, com <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>, <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>,</dt><dd><p><code class="docutils literal notranslate"><span class="pre">assunto</span></code>, <code class="docutils literal notranslate"><span class="pre">data_distribuicao</span></code> (<code class="docutils literal notranslate"><span class="pre">date</span></code>),
+<code class="docutils literal notranslate"><span class="pre">data_hora_distribuicao</span></code> (<code class="docutils literal notranslate"><span class="pre">datetime</span></code>), <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>,
+<code class="docutils literal notranslate"><span class="pre">orgao_julgador_colegiado</span></code>, <code class="docutils literal notranslate"><span class="pre">jurisdicao</span></code>, <code class="docutils literal notranslate"><span class="pre">endereco_orgao</span></code>, <code class="docutils literal notranslate"><span class="pre">polo_ativo</span></code>,
 <code class="docutils literal notranslate"><span class="pre">polo_passivo</span></code>, <code class="docutils literal notranslate"><span class="pre">outros_interessados</span></code>, <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code>,
-<code class="docutils literal notranslate"><span class="pre">documentos</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>; com <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code>,
+<code class="docutils literal notranslate"><span class="pre">documentos</span></code> (nas duas, <code class="docutils literal notranslate"><span class="pre">data</span></code> em <code class="docutils literal notranslate"><span class="pre">date</span></code> e <code class="docutils literal notranslate"><span class="pre">data_hora</span></code>
+em <code class="docutils literal notranslate"><span class="pre">datetime</span></code>) e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>; com <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code>,
 também <code class="docutils literal notranslate"><span class="pre">pecas</span></code> (caminhos gravados) e <code class="docutils literal notranslate"><span class="pre">pecas_falhas</span></code>
 (<code class="docutils literal notranslate"><span class="pre">{&quot;id&quot;,</span> <span class="pre">&quot;motivo_falha&quot;}</span></code> das que faltam).
 <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> é <code class="docutils literal notranslate"><span class="pre">None</span></code> quando a consulta respondeu, mesmo
@@ -1017,8 +1018,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7fe94c296ac0&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7fe94d1dde40&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
+<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7fc1e9bb7100&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7fc1ea402020&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
 </ul>
 </dd>
 </dl>

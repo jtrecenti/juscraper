@@ -26,7 +26,7 @@ df[["id_cnj", "processo", "classe", "data_distribuicao", "orgao_julgador"]]
 ```
 
 ```myst-ansi
-(1, 14)
+(1, 15)
 ```
 
 ```myst-ansi
@@ -52,9 +52,9 @@ for m in movs[:3]:
 
 ```myst-ansi
 70 events recorded
-  24/09/2026 11:38:16 - Juntada de Petição de recurso inominado
-  23/09/2026 13:25:54 - Juntada de Petição de ciência
-  23/09/2026 10:23:38 - Expedição de Outros documentos.
+  2026-09-24 - Juntada de Petição de recurso inominado
+  2026-09-23 - Juntada de Petição de ciência
+  2026-09-23 - Expedição de Outros documentos.
 ```
 
 ## Partes

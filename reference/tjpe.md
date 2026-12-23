@@ -248,7 +248,10 @@ Com `auto_chunk=False`, a coleta para no teto, com aviso.
   Uma linha por decisão. `processo` é o NPU ou, sem ele, o número
   : antigo, e `id_documento` é a chave da API. O inteiro teor sai
     em `acordao` (nas monocráticas, em `decisao`), e `ementa` é
-    `None` quando a API não a tem.
+    `None` quando a API não a tem. As datas saem em `date`, e a
+    hora, quando a API a grava junto da data (em parte das
+    decisões), em `data_hora_julgamento` e
+    `data_hora_publicacao` (`datetime`).
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)

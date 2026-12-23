@@ -19,11 +19,11 @@ df[["id_cnj", "processo", "classe", "data_distribuicao", "orgao_julgador"]]
 ```
 
 ```myst-ansi
-(1, 15)
+(1, 16)
 ```
 
 ```myst-ansi
-TRF1 cpopg: 100%|██████████| 1/1 [00:07<00:00,  7.85s/it]
+TRF1 cpopg: 100%|██████████| 1/1 [00:08<00:00,  8.25s/it]
 ```
 
 ## Colunas disponíveis
@@ -48,9 +48,9 @@ for m in movs[:3]:
 
 ```myst-ansi
 106 events recorded
-  14/03/2026 13:56:28 - Arquivado Definitivamente
-  14/03/2026 13:56:11 - Juntada de termo
-  14/03/2026 13:55:18 - Juntada de certidão de decurso de prazo
+  2026-03-14 - Arquivado Definitivamente
+  2026-03-14 - Juntada de termo
+  2026-03-14 - Juntada de certidão de decurso de prazo
 ```
 
 ## Partes
@@ -88,7 +88,7 @@ df_lote[["id_cnj", "processo", "classe", "orgao_julgador"]]
 ```
 
 ```myst-ansi
-TRF1 cpopg: 100%|██████████| 2/2 [00:12<00:00,  6.23s/it]
+TRF1 cpopg: 100%|██████████| 2/2 [00:12<00:00,  6.25s/it]
 ```
 
 ## Segunda instância (`cposg`)
@@ -105,7 +105,7 @@ df_2g[["id_cnj", "processo", "classe", "orgao_julgador", "orgao_julgador_colegia
 ```
 
 ```myst-ansi
-TRF1 cposg: 100%|██████████| 2/2 [00:04<00:00,  2.07s/it]
+TRF1 cposg: 100%|██████████| 2/2 [00:04<00:00,  2.44s/it]
 ```
 
 ## Processos que o portal público não devolve
@@ -124,7 +124,7 @@ df_missing
 ```
 
 ```myst-ansi
-TRF1 cpopg: 100%|██████████| 1/1 [00:00<00:00, 19.99it/s]
+TRF1 cpopg: 100%|██████████| 1/1 [00:00<00:00, 17.77it/s]
 ```
 
 ## Download das peças
@@ -154,7 +154,7 @@ with tempfile.TemporaryDirectory() as pasta:
 ```
 
 ```myst-ansi
-TRF1 cpopg: 100%|██████████| 1/1 [00:22<00:00, 22.89s/it]
+TRF1 cpopg: 100%|██████████| 1/1 [00:22<00:00, 22.41s/it]
 ```
 
 ## Download separado do parse
@@ -182,5 +182,5 @@ df_again[["id_cnj", "processo", "data_distribuicao"]]
 ```
 
 ```myst-ansi
-TRF1 cpopg: 100%|██████████| 1/1 [00:07<00:00,  7.82s/it]
+TRF1 cpopg: 100%|██████████| 1/1 [00:07<00:00,  7.95s/it]
 ```

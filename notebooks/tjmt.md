@@ -22,11 +22,7 @@ dados_cjsg.head(3)
 ```
 
 ```myst-ansi
-(10, 19)
-```
-
-```myst-ansi
-Baixando páginas TJMT: 100%|██████████| 1/1 [00:00<00:00,  1.05it/s]
+(10, 21)
 ```
 
 ## Colunas disponíveis
@@ -63,11 +59,7 @@ dados_filtrados.head(3)
 ```
 
 ```myst-ansi
-(10, 19)
-```
-
-```myst-ansi
-Baixando páginas TJMT: 100%|██████████| 1/1 [00:01<00:00,  1.53s/it]
+(10, 21)
 ```
 
 ## Outros tipos de decisão
@@ -83,11 +75,7 @@ dados_decisao.head(3)
 ```
 
 ```myst-ansi
-(10, 19)
-```
-
-```myst-ansi
-Baixando páginas TJMT: 100%|██████████| 1/1 [00:00<00:00,  1.81it/s]
+(10, 21)
 ```
 
 ## Baixar e ler em etapas separadas
@@ -108,9 +96,5 @@ df.head(3)
 Pages downloaded: 1
 Keys in response: ['value', 'errorMessage', 'success']
 
-Parsed shape: (10, 19)
-```
-
-```myst-ansi
-Baixando páginas TJMT: 100%|██████████| 1/1 [00:00<00:00,  3.03it/s]
+Parsed shape: (10, 21)
 ```

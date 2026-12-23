@@ -27,12 +27,12 @@ df[["id_cnj", "processo", "classe", "data_autuacao"]]
 ```
 
 ```myst-ansi
-(1, 13)
+(1, 15)
 ```
 
 ```myst-ansi
 TRF6 cpopg:   0%|          | 0/1 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
-TRF6 cpopg: 100%|██████████| 1/1 [00:05<00:00,  5.21s/it]
+TRF6 cpopg: 100%|██████████| 1/1 [00:20<00:00, 20.23s/it]
 ```
 
 ## Colunas disponíveis
@@ -54,11 +54,11 @@ for m in movs[:5]:
 
 ```myst-ansi
 10 events recorded
-   99 | 14/04/2026 01:29:31 | Decorrido prazo - Refer. ao Evento: 96
-   98 | 05/04/2026 23:59:59 | Confirmada a intimação eletrônica - Refer. ao Evento: 96 - C
-   97 | 02/04/2026 23:59:59 | Confirmada a intimação eletrônica - Refer. ao Evento: 92 - C
-   96 | 26/03/2026 09:58:02 | Expedida/certificada a intimação eletrônica - Contrarrazões 
-   95 | 26/03/2026 09:58:02 | EMBARGOS DE DECLARAÇÃO - Refer. ao Evento: 91
+  141 | 2026-12-15 11:18:11 | Processo Suspenso ou Sobrestado por decisão judicial - Aguar
+  140 | 2026-12-15 06:37:50 | Requisição de pagamento de pequeno valor enviada ao Tribunal
+  139 | 2026-12-15 06:37:49 | Requisição de pagamento de pequeno valor enviada ao Tribunal
+  138 | 2026-12-14 07:05:51 | Juntada de certidão - requisição de pagamento preparada para
+  137 | 2026-11-25 01:52:12 | Decorrido prazo - Refer. ao Evento: 127
 ```
 
 ## Partes
@@ -79,7 +79,7 @@ Polo ativo:
   - - SANDRA MARCIA TOSTES (017.**********) | ALESSANDRA APARECIDA ESTEVAO SOARES MG142599
 
 Polo passivo:
-  - - INSTITUTO NACIONAL DO SEGURO SOCIAL (29.9**************) | SUBPROCURADORIA REGIONAL FEDERAL DA 6 REGIÃO SUBPRF6
+  - - INSTITUTO NACIONAL DO SEGURO SOCIAL (29.9**************) | NPREV - ATUAÇÃO PREVIDENCIÁRIA PRIORITÁRIA PREV-PRIO-PRF6
 ```
 
 ## Vários processos de uma vez
@@ -96,7 +96,7 @@ df_batch[["id_cnj", "processo", "classe"]]
 ```
 
 ```myst-ansi
-TRF6 cpopg: 100%|██████████| 2/2 [00:02<00:00,  1.30s/it]
+TRF6 cpopg: 100%|██████████| 2/2 [00:03<00:00,  1.83s/it]
 ```
 
 ## Processos que o portal público não devolve
@@ -117,7 +117,7 @@ classe: None
 ```
 
 ```myst-ansi
-TRF6 cpopg: 100%|██████████| 1/1 [00:00<00:00,  3.66it/s]
+TRF6 cpopg: 100%|██████████| 1/1 [00:00<00:00,  2.79it/s]
 ```
 
 ## Download separado da leitura
@@ -136,9 +136,9 @@ df_again[["id_cnj", "processo", "data_autuacao"]]
 ```
 
 ```myst-ansi
-got 1 HTML(s), 37871 chars
+got 1 HTML(s), 38801 chars
 ```
 
 ```myst-ansi
-TRF6 cpopg: 100%|██████████| 1/1 [00:00<00:00,  1.09it/s]
+TRF6 cpopg: 100%|██████████| 1/1 [00:01<00:00,  1.40s/it]
 ```

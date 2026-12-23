@@ -185,8 +185,10 @@ Recupera os detalhes de processo(s) via API `/processos/{n}`.
   DataFrame com uma linha por tramitação do processo. Colunas
   : principais: `processo` (CNJ pesquisado, só os dígitos),
     `numero_processo` (formatado pela API), `sigla_tribunal`,
-    `segmento_justica`, `data_atualizacao`, `detalhes`
-    (dict com a resposta completa) e `motivo_falha`. A API que
+    `segmento_justica`, `data_atualizacao` (`date`),
+    `data_hora_atualizacao` (`datetime`, com a hora como a API a
+    grava, sem fuso), `detalhes` (dict com a resposta completa) e
+    `motivo_falha`. A API que
     responde lista vazia gera uma linha com
     `status_consulta="Nao encontrado"`; a consulta que falha gera
     uma linha com `status_consulta` igual a
@@ -238,8 +240,9 @@ sem documentos. O 401 interrompe; ver [`cpopg()`](#juscraper.aggregators.pdpj.cl
     passageiro. Ver `docs/api-conventions.md` > “Coleta retomável”.
 * **Retorna:**
   Uma linha por documento, com `processo` (CNJ pesquisado),
-  : `numero_processo`, os metadados do documento e `_raw`, com o
-    item completo da resposta. Sem documento, sai vazio com as
+  : `numero_processo`, os metadados do documento (a juntada em
+    `data_juntada`, `date`, e em `data_hora_juntada`,
+    `datetime`) e `_raw`, com o item completo da resposta. Sem documento, sai vazio com as
     mesmas colunas.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
@@ -268,8 +271,8 @@ Falha por processo como em [`documentos()`](#juscraper.aggregators.pdpj.client.P
     passageiro. Ver `docs/api-conventions.md` > “Coleta retomável”.
 * **Retorna:**
   Uma linha por movimento, com `processo` (CNJ pesquisado),
-  : `numero_processo`, `sequencia`, `data_hora`,
-    `descricao`, o tipo do movimento e `_raw`, com o item
+  : `numero_processo`, `sequencia`, `data` (`date`),
+    `data_hora` (`datetime`), `descricao`, o tipo do movimento e `_raw`, com o item
     completo da resposta. Sem movimento, sai vazio com as mesmas
     colunas.
 * **Tipo de retorno:**
@@ -339,8 +342,9 @@ Uma busca concluída não gera novos pedidos. Tanto o retorno quanto
 `ColetaParcialError.resultado` incluem a pasta inteira.
 
 * **Retorna:**
-  Uma linha por processo, com `_raw` guardando o item completo da
-  : resposta. O 404 com “Não foram encontrados registros”
+  Uma linha por processo, com as datas da API em `data_*`
+  : (`date`) e em `data_hora_*` (`datetime`) e `_raw`
+    guardando o item completo da resposta. O 404 com “Não foram encontrados registros”
     encerra a busca. Sem resultados, o DataFrame mantém as colunas.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido ou tipo inválido de `paginas`.
@@ -582,7 +586,7 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f276f5eeca0>
+  - **item** = <function \_sem_celula_vazia at 0x7f0e2cbe2e80>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -626,7 +630,7 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f276f5ec4a0>
+  - **func** = <function \_reject_bool at 0x7f0e2cbe0680>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

@@ -1014,6 +1014,144 @@ coluna não consegue ter os dois tipos ao mesmo tempo.</p>
 continuam em texto, e a tabela junta as duas formas na mesma coluna (as do
 eproc saem em <code class="docutils literal notranslate"><span class="pre">date</span></code>). Para ter a coluna num tipo só, colete numa pasta nova.</p>
 </section>
+<section id="processos-agregadores-e-stm-datas-em-date-com-a-hora-em-data-hora-depois-da-0-7-0">
+<h3>Processos, agregadores e STM: datas em <code class="docutils literal notranslate"><span class="pre">date</span></code>, com a hora em <code class="docutils literal notranslate"><span class="pre">data_hora*</span></code> (depois da 0.7.0)<a class="headerlink" href="#processos-agregadores-e-stm-datas-em-date-com-a-hora-em-data-hora-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>A mudança acima vale também para as demais colunas de data, que saíam em
+texto (<code class="docutils literal notranslate"><span class="pre">&quot;28/11/2026&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;2026-11-28&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;14/03/2026</span> <span class="pre">13:56:28&quot;</span></code>). Cada nome tem
+um tipo só em toda a biblioteca: <code class="docutils literal notranslate"><span class="pre">data</span></code> e <code class="docutils literal notranslate"><span class="pre">data_*</span></code> saem em <code class="docutils literal notranslate"><span class="pre">date</span></code>, e, onde a
+fonte dá a hora, ela vem numa coluna nova, <code class="docutils literal notranslate"><span class="pre">data_hora</span></code> ou <code class="docutils literal notranslate"><span class="pre">data_hora_*</span></code>, em
+<code class="docutils literal notranslate"><span class="pre">datetime</span></code> (sem fuso, como a fonte a mostra). <code class="docutils literal notranslate"><span class="pre">date</span></code> e <code class="docutils literal notranslate"><span class="pre">datetime</span></code> não se
+comparam, e a junção de tabelas de tribunais diferentes pela mesma coluna
+dependia disso.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tribunal</p></th>
+<th class="head"><p>Método</p></th>
+<th class="head"><p>Coluna em <code class="docutils literal notranslate"><span class="pre">date</span></code></p></th>
+<th class="head"><p>Coluna nova em <code class="docutils literal notranslate"><span class="pre">datetime</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TJSP, TJAC, TJAL, TJAM, TJCE e TJMS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, <code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data</span></code> de <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code>, <code class="docutils literal notranslate"><span class="pre">peticoes_diversas</span></code>, <code class="docutils literal notranslate"><span class="pre">audiencias</span></code>, <code class="docutils literal notranslate"><span class="pre">historico_classes</span></code> e <code class="docutils literal notranslate"><span class="pre">incidentes</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSP, TJAC, TJAL, TJAM, TJCE e TJMS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, <code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_distribuicao</span></code> de <code class="docutils literal notranslate"><span class="pre">basicos</span></code> (era <code class="docutils literal notranslate"><span class="pre">&quot;21/02/2011</span> <span class="pre">às</span> <span class="pre">15:12</span> <span class="pre">-</span> <span class="pre">Livre&quot;</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_distribuicao</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>TJSP</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cposg</span></code>, <code class="docutils literal notranslate"><span class="pre">cposg_parse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data</span></code> das listas <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code> e <code class="docutils literal notranslate"><span class="pre">decisoes</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>TRF1 e TRF3</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, <code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code>, <code class="docutils literal notranslate"><span class="pre">cposg</span></code>, <code class="docutils literal notranslate"><span class="pre">cposg_parse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_distribuicao</span></code>; <code class="docutils literal notranslate"><span class="pre">data</span></code> das listas <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code> e <code class="docutils literal notranslate"><span class="pre">documentos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_distribuicao</span></code>; <code class="docutils literal notranslate"><span class="pre">data_hora</span></code> nas duas listas</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF5 e TJPE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, <code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_distribuicao</span></code>; <code class="docutils literal notranslate"><span class="pre">data</span></code> das listas <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code> e <code class="docutils literal notranslate"><span class="pre">documentos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora</span></code> nas duas listas</p></td>
+</tr>
+<tr class="row-odd"><td><p>TRF6</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, <code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_autuacao</span></code>; <code class="docutils literal notranslate"><span class="pre">data</span></code> da lista <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_autuacao</span></code>; <code class="docutils literal notranslate"><span class="pre">data_hora</span></code> da lista, que era o texto</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPE</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code></p></td>
+<td><p>(já em <code class="docutils literal notranslate"><span class="pre">date</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMT</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code></p></td>
+<td><p>(já em <code class="docutils literal notranslate"><span class="pre">date</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>STM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">listar_processos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_autuacao</span></code> (era <code class="docutils literal notranslate"><span class="pre">datetime</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_autuacao</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>STM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data</span></code> (era <code class="docutils literal notranslate"><span class="pre">datetime</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>PDPJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_atualizacao</span></code>; em <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, também <code class="docutils literal notranslate"><span class="pre">data_ultimo_movimento</span></code> e <code class="docutils literal notranslate"><span class="pre">data_primeiro_ajuizamento</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_*</span></code> de cada uma</p></td>
+</tr>
+<tr class="row-odd"><td><p>PDPJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">documentos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_juntada</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_juntada</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>PDPJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">movimentos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data</span></code> (nova)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora</span></code>, que era o texto</p></td>
+</tr>
+<tr class="row-odd"><td><p>Falcão</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>, <code class="docutils literal notranslate"><span class="pre">listar_decisoes_parse</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_juntada</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p>ComunicaCNJ</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code></p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A data que falta sai <code class="docutils literal notranslate"><span class="pre">NaT</span></code> na coluna e <code class="docutils literal notranslate"><span class="pre">None</span></code> dentro das listas, como
+<code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code>. Compare com <code class="docutils literal notranslate"><span class="pre">date</span></code> ou <code class="docutils literal notranslate"><span class="pre">datetime</span></code>, como acima. Nos documentos
+do TRF5 e do TJPE, a data e a hora saíam no começo de <code class="docutils literal notranslate"><span class="pre">descricao</span></code>
+(<code class="docutils literal notranslate"><span class="pre">&quot;19/02/2026</span> <span class="pre">14:26:35</span> <span class="pre">-</span> <span class="pre">Sentença</span> <span class="pre">(Sentença)&quot;</span></code>), com <code class="docutils literal notranslate"><span class="pre">data</span></code> vazia: passam para
+<code class="docutils literal notranslate"><span class="pre">data</span></code> e <code class="docutils literal notranslate"><span class="pre">data_hora</span></code>, e <code class="docutils literal notranslate"><span class="pre">descricao</span></code> fica só com o nome do documento.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">datetime</span><span class="w"> </span><span class="kn">import</span> <span class="n">date</span><span class="p">,</span> <span class="n">datetime</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="n">tabelas</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cpopg</span><span class="p">(</span><span class="s2">"0000000-00.0000.8.26.0000"</span><span class="p">)</span>
+<span class="n">movs</span> <span class="o">=</span> <span class="n">tabelas</span><span class="p">[</span><span class="s2">"movimentacoes"</span><span class="p">]</span>
+
+<span class="c1"># Antes</span>
+<span class="n">movs</span><span class="p">[</span><span class="n">movs</span><span class="p">[</span><span class="s2">"data"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"02/12/2025"</span><span class="p">]</span>
+
+<span class="c1"># Depois</span>
+<span class="n">movs</span><span class="p">[</span><span class="n">movs</span><span class="p">[</span><span class="s2">"data"</span><span class="p">]</span> <span class="o">==</span> <span class="n">date</span><span class="p">(</span><span class="mi">2025</span><span class="p">,</span> <span class="mi">12</span><span class="p">,</span> <span class="mi">2</span><span class="p">)]</span>
+
+<span class="c1"># Para voltar ao texto DD/MM/AAAA na coluna</span>
+<span class="n">movs</span><span class="p">[</span><span class="s2">"data"</span><span class="p">]</span> <span class="o">=</span> <span class="n">movs</span><span class="p">[</span><span class="s2">"data"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">d</span><span class="p">:</span> <span class="n">d</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"</span><span class="si">%d</span><span class="s2">/%m/%Y"</span><span class="p">)</span> <span class="k">if</span> <span class="n">pd</span><span class="o">.</span><span class="n">notna</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">else</span> <span class="kc">None</span><span class="p">)</span>
+
+<span class="c1"># E dentro das listas do cposg</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cposg</span><span class="p">(</span><span class="s2">"0000000-00.0000.8.26.0000"</span><span class="p">)</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"movimentacoes"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"movimentacoes"</span><span class="p">]</span><span class="o">.</span><span class="n">map</span><span class="p">(</span>
+    <span class="k">lambda</span> <span class="n">movs</span><span class="p">:</span> <span class="p">[{</span><span class="o">**</span><span class="n">m</span><span class="p">,</span> <span class="s2">"data"</span><span class="p">:</span> <span class="n">m</span><span class="p">[</span><span class="s2">"data"</span><span class="p">]</span> <span class="ow">and</span> <span class="n">m</span><span class="p">[</span><span class="s2">"data"</span><span class="p">]</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"</span><span class="si">%d</span><span class="s2">/%m/%Y"</span><span class="p">)}</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">movs</span> <span class="ow">or</span> <span class="p">[]]</span>
+<span class="p">)</span>
+
+<span class="c1"># A distribuição do eSAJ como era: data, hora e tipo no mesmo texto</span>
+<span class="n">basicos</span> <span class="o">=</span> <span class="n">tabelas</span><span class="p">[</span><span class="s2">"basicos"</span><span class="p">]</span>
+<span class="n">texto</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">to_datetime</span><span class="p">(</span><span class="n">basicos</span><span class="p">[</span><span class="s2">"data_hora_distribuicao"</span><span class="p">])</span><span class="o">.</span><span class="n">dt</span><span class="o">.</span><span class="n">strftime</span><span class="p">(</span><span class="s2">"</span><span class="si">%d</span><span class="s2">/%m/%Y às %H:%M"</span><span class="p">)</span>
+<span class="n">tipo</span> <span class="o">=</span> <span class="n">basicos</span><span class="p">[</span><span class="s2">"tipo_distribuicao"</span><span class="p">]</span>
+<span class="c1"># Sem tipo, o eSAJ escrevia só a data e a hora, sem " - " no fim</span>
+<span class="n">basicos</span><span class="p">[</span><span class="s2">"distribuicao"</span><span class="p">]</span> <span class="o">=</span> <span class="n">texto</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">tipo</span><span class="o">.</span><span class="n">isna</span><span class="p">(),</span> <span class="n">texto</span> <span class="o">+</span> <span class="s2">" - "</span> <span class="o">+</span> <span class="n">tipo</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>No STM, o <code class="docutils literal notranslate"><span class="pre">datetime</span></code> que saía em <code class="docutils literal notranslate"><span class="pre">data_autuacao</span></code> e em <code class="docutils literal notranslate"><span class="pre">data</span></code> das
+movimentações está em <code class="docutils literal notranslate"><span class="pre">data_hora_autuacao</span></code> e <code class="docutils literal notranslate"><span class="pre">data_hora</span></code>.</p>
+<p>Com <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>, as tabelas gravadas por uma versão anterior continuam no
+tipo antigo e sem as colunas <code class="docutils literal notranslate"><span class="pre">data_hora*</span></code>. Para ter a coluna num tipo só,
+colete numa pasta nova.</p>
+</section>
 <section id="tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">
 <h3>TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)<a class="headerlink" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
 <p><code class="docutils literal notranslate"><span class="pre">TJMTScraper.cjsg_parse(brutos,</span> <span class="pre">tipo_consulta=...)</span></code> nunca mudou a tabela: a
@@ -3034,6 +3172,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#parametros-aceitos-por-tribunal">Parâmetros aceitos por tribunal</a></li>
 <li><a class="reference internal" href="#guia-de-migracao">Guia de migração</a><ul>
 <li><a class="reference internal" href="#esaj-cjsg-e-cjpg-datas-em-date-depois-da-0-7-0">eSAJ <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>: datas em <code class="docutils literal notranslate"><span class="pre">date</span></code> (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#processos-agregadores-e-stm-datas-em-date-com-a-hora-em-data-hora-depois-da-0-7-0">Processos, agregadores e STM: datas em <code class="docutils literal notranslate"><span class="pre">date</span></code>, com a hora em <code class="docutils literal notranslate"><span class="pre">data_hora*</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0">ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>: de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> para <code class="docutils literal notranslate"><span class="pre">processo</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)</a></li>

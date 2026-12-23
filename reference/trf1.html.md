@@ -64,11 +64,12 @@ Consulta processos de 1º grau na consulta pública do PJe.
     `InputCpopgTRF3` ([TRF3](../filtros.html.md#inputcpopgtrf3)).
 * **Retorna:**
   Uma linha por CNJ, com `id_cnj`, `processo`, `classe`,
-  : `assunto`, `data_distribuicao` (`DD/MM/AAAA`),
-    `orgao_julgador`, `orgao_julgador_colegiado`,
-    `jurisdicao`, `endereco_orgao`, `polo_ativo`,
+  : `assunto`, `data_distribuicao` (`date`),
+    `data_hora_distribuicao` (`datetime`), `orgao_julgador`,
+    `orgao_julgador_colegiado`, `jurisdicao`, `endereco_orgao`, `polo_ativo`,
     `polo_passivo`, `outros_interessados`, `movimentacoes`,
-    `documentos` e `motivo_falha`; com `download_pecas=True`,
+    `documentos` (nas duas, `data` em `date` e `data_hora`
+    em `datetime`) e `motivo_falha`; com `download_pecas=True`,
     também `pecas` (caminhos gravados) e `pecas_falhas`
     (`{"id", "motivo_falha"}` das que faltam).
     `motivo_falha` é `None` quando a consulta respondeu, mesmo

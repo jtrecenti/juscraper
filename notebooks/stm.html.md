@@ -26,11 +26,7 @@ df.head(3)
 ```
 
 ```myst-ansi
-(100, 12)
-```
-
-```myst-ansi
-Baixando páginas STM: 100%|██████████| 1/1 [00:00<00:00, 6052.39it/s]
+(100, 13)
 ```
 
 ## Colunas disponíveis
@@ -44,7 +40,7 @@ print(df["ementa"].iloc[0][:300])
 ```
 
 ```myst-ansi
-EMENTA: DIREITO PROCESSUAL PENAL MILITAR. RECURSO EM SENTIDO ESTRITO. DESERÇÃO. PEDIDO DE PRISÃO PREVENTIVA. INSTRUÇÃO PROVISÓRIA DE DESERÇÃO. ART. 255 DO CPPM. AUSÊNCIA DE PERICULUM LIBERTATIS CONCRETO. MEDIDA CAUTELAR EXCEPCIONAL. SUFICIÊNCIA DO TERMO DE DESERÇÃO COMO INSTRUMENTO DE CAPTURA. ART.
+EMENTA: DIREITO PENAL MILITAR E PROCESSO PENAL MILITAR. APELAÇÃO CRIMINAL. DESERÇÃO. CONDIÇÃO DE PROCEDIBILIDADE. REINCLUSÃO AO SERVIÇO ATIVO. LICENCIAMENTO SUPERVENIENTE. IRRELEVÂNCIA PARA O PROSSEGUIMENTO DA AÇÃO PENAL. RECURSO PROVIDO. I. CASO EM EXAME 1. Apelação criminal interposta contra Sente
 ```
 
 ## Operadores e campos de busca
@@ -59,20 +55,11 @@ print(df_ou.shape, df_frase.shape)
 ```
 
 ```myst-ansi
-(100, 12) (100, 12)
-```
-
-```myst-ansi
-Baixando páginas STM: 100%|██████████| 1/1 [00:00<00:00, 16644.06it/s]
-Baixando páginas STM: 100%|██████████| 1/1 [00:00<00:00, 35848.75it/s]
+(100, 13) (100, 13)
 ```
 
 ```ipython3
 stm.cjsg("7000612-54.2022.7.00.0000", buscar_em="numero").drop(columns="ementa")
-```
-
-```myst-ansi
-Baixando páginas STM: 100%|██████████| 1/1 [00:00<00:00, 3934.62it/s]
 ```
 
 ## Filtros
@@ -87,11 +74,7 @@ df_apelacao["classe"].value_counts()
 ```
 
 ```myst-ansi
-(100, 12)
-```
-
-```myst-ansi
-Baixando páginas STM: 100%|██████████| 1/1 [00:00<00:00, 11915.64it/s]
+(100, 13)
 ```
 
 ## Intervalo de datas
@@ -113,12 +96,8 @@ df_datas.head(3)
 ```
 
 ```myst-ansi
-(3, 12)
+(3, 13)
 2025-03-13 2025-03-20
-```
-
-```myst-ansi
-Baixando páginas STM: 100%|██████████| 1/1 [00:00<00:00, 15141.89it/s]
 ```
 
 Uma `pesquisa` vazia devolve tudo o que está no intervalo.
@@ -131,11 +110,7 @@ df_semana["classe"].value_counts().head()
 ```
 
 ```myst-ansi
-(29, 12)
-```
-
-```myst-ansi
-Baixando páginas STM: 100%|██████████| 1/1 [00:00<00:00, 28532.68it/s]
+(29, 13)
 ```
 
 ## Baixar e ler em etapas separadas
@@ -150,9 +125,5 @@ print(len(brutos), df_parsed.shape)
 ```
 
 ```myst-ansi
-1 (100, 12)
-```
-
-```myst-ansi
-Baixando páginas STM: 100%|██████████| 1/1 [00:00<00:00, 19239.93it/s]
+1 (100, 13)
 ```

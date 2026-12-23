@@ -494,10 +494,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 19)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJMT: 100%|██████████| 1/1 [00:00&lt;00:00,  1.05it/s]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 21)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -528,11 +525,13 @@
       <th>tipo_acao</th>
       <th>tipo_processo</th>
       <th>relator</th>
-      <th>redator_designado</th>
+      <th>...</th>
       <th>orgao_julgador</th>
       <th>sigla_classe_feito</th>
       <th>data_julgamento</th>
       <th>data_publicacao</th>
+      <th>data_hora_julgamento</th>
+      <th>data_hora_publicacao</th>
       <th>instancia</th>
       <th>origem</th>
       <th>julgamento</th>
@@ -552,11 +551,13 @@
       <td>PROCESSO CÍVEL E DO TRABALHO\Recursos\Apelação</td>
       <td>Cível</td>
       <td>GUIOMAR TEODORO BORGES</td>
-      <td>None</td>
+      <td>...</td>
       <td>QUARTA CÂMARA DE DIREITO PRIVADO</td>
       <td>None</td>
       <td>2017-07-19</td>
       <td>2017-07-24</td>
+      <td>NaT</td>
+      <td>NaT</td>
       <td>Segunda</td>
       <td>Proteus</td>
       <td>NÃO INFORMADO</td>
@@ -574,11 +575,13 @@
       <td>PROCESSO CÍVEL E DO TRABALHO\Recursos\Apelação</td>
       <td>Cível</td>
       <td>MUNIR FEGURI</td>
-      <td>None</td>
+      <td>...</td>
       <td>PRIMEIRA CÂMARA DE DIREITO PRIVADO</td>
       <td>None</td>
       <td>2002-04-22</td>
       <td>2002-05-08</td>
+      <td>NaT</td>
+      <td>NaT</td>
       <td>Segunda</td>
       <td>Proteus</td>
       <td>NÃO INFORMADO</td>
@@ -596,11 +599,13 @@
       <td>None</td>
       <td>Cível</td>
       <td>VALMIR ALAÉRCIO DOS SANTOS</td>
-      <td>None</td>
+      <td>...</td>
       <td>TERCEIRA TURMA RECURSAL</td>
       <td>None</td>
       <td>2009-06-05</td>
       <td>2009-06-25</td>
+      <td>NaT</td>
+      <td>NaT</td>
       <td>Recursal</td>
       <td>Proteus</td>
       <td>NÃO INFORMADO</td>
@@ -608,6 +613,7 @@
     </tr>
   </tbody>
 </table>
+<p>3 rows × 21 columns</p>
 </div></div></div>
 </div>
 </section>
@@ -635,6 +641,8 @@
  'sigla_classe_feito',
  'data_julgamento',
  'data_publicacao',
+ 'data_hora_julgamento',
+ 'data_hora_publicacao',
  'instancia',
  'origem',
  'julgamento',
@@ -678,10 +686,7 @@ O
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 19)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJMT: 100%|██████████| 1/1 [00:01&lt;00:00,  1.53s/it]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 21)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -712,11 +717,13 @@ O
       <th>tipo_acao</th>
       <th>tipo_processo</th>
       <th>relator</th>
-      <th>redator_designado</th>
+      <th>...</th>
       <th>orgao_julgador</th>
       <th>sigla_classe_feito</th>
       <th>data_julgamento</th>
       <th>data_publicacao</th>
+      <th>data_hora_julgamento</th>
+      <th>data_hora_publicacao</th>
       <th>instancia</th>
       <th>origem</th>
       <th>julgamento</th>
@@ -736,11 +743,13 @@ O
       <td>DIREITO PENAL (287) \ Crimes Previstos na Legi...</td>
       <td>Criminal</td>
       <td>RUI RAMOS RIBEIRO</td>
-      <td>None</td>
+      <td>...</td>
       <td>SEGUNDA CÂMARA CRIMINAL</td>
       <td>None</td>
       <td>2025-05-20</td>
       <td>2025-05-28</td>
+      <td>2025-05-20</td>
+      <td>2025-05-28 11:18:46.127</td>
       <td>Segunda</td>
       <td>PJe</td>
       <td>Não-Provimento</td>
@@ -758,11 +767,13 @@ O
       <td>DIREITO PENAL (287) \ Crimes contra a vida (33...</td>
       <td>Criminal</td>
       <td>MARCOS REGENOLD FERNANDES</td>
-      <td>None</td>
+      <td>...</td>
       <td>SEGUNDA CÂMARA CRIMINAL</td>
       <td>None</td>
       <td>2025-02-04</td>
       <td>2025-02-13</td>
+      <td>2025-02-04</td>
+      <td>2025-02-13 17:01:33.638</td>
       <td>Segunda</td>
       <td>PJe</td>
       <td>Provimento em Parte</td>
@@ -780,11 +791,13 @@ O
       <td>DIREITO PENAL (287) \ Crimes Previstos na Legi...</td>
       <td>Criminal</td>
       <td>WESLEY SANCHEZ LACERDA</td>
-      <td>None</td>
+      <td>...</td>
       <td>PRIMEIRA CÂMARA CRIMINAL</td>
       <td>None</td>
       <td>2025-04-09</td>
       <td>2025-04-14</td>
+      <td>2025-04-09</td>
+      <td>2025-04-14 09:29:57.993</td>
       <td>Segunda</td>
       <td>PJe</td>
       <td>Não-Provimento</td>
@@ -792,6 +805,7 @@ O
     </tr>
   </tbody>
 </table>
+<p>3 rows × 21 columns</p>
 </div></div></div>
 </div>
 </section>
@@ -808,10 +822,7 @@ O
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 19)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJMT: 100%|██████████| 1/1 [00:00&lt;00:00,  1.81it/s]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 21)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -842,11 +853,13 @@ O
       <th>tipo_acao</th>
       <th>tipo_processo</th>
       <th>relator</th>
-      <th>redator_designado</th>
+      <th>...</th>
       <th>orgao_julgador</th>
       <th>sigla_classe_feito</th>
       <th>data_julgamento</th>
       <th>data_publicacao</th>
+      <th>data_hora_julgamento</th>
+      <th>data_hora_publicacao</th>
       <th>instancia</th>
       <th>origem</th>
       <th>julgamento</th>
@@ -866,11 +879,13 @@ O
       <td>PROCESSO CÍVEL E DO TRABALHO\Outros Procedimen...</td>
       <td>Cível</td>
       <td>DIRCEU DOS SANTOS</td>
-      <td>None</td>
+      <td>...</td>
       <td>SEGUNDA TURMA DE CÂMARAS CÍVEIS REUNIDAS DE DI...</td>
       <td>None</td>
       <td>2013-02-18</td>
       <td>2013-02-26</td>
+      <td>NaT</td>
+      <td>NaT</td>
       <td>Segunda</td>
       <td>Proteus</td>
       <td>NÃO INFORMADO</td>
@@ -888,11 +903,13 @@ O
       <td>PROCESSO CÍVEL E DO TRABALHO\Processo de Conhe...</td>
       <td>Cível</td>
       <td>LUIZ CARLOS DA COSTA</td>
-      <td>None</td>
+      <td>...</td>
       <td>TURMA DE CÂMARAS CÍVEIS REUNIDAS DE DIREITO PÚ...</td>
       <td>None</td>
       <td>2012-04-27</td>
       <td>2012-05-07</td>
+      <td>NaT</td>
+      <td>NaT</td>
       <td>Segunda</td>
       <td>Proteus</td>
       <td>NÃO INFORMADO</td>
@@ -910,11 +927,13 @@ O
       <td>PROCESSO CÍVEL E DO TRABALHO\Processo de Conhe...</td>
       <td>Cível</td>
       <td>LUIZ CARLOS DA COSTA</td>
-      <td>None</td>
+      <td>...</td>
       <td>TURMA DE CÂMARAS CÍVEIS REUNIDAS DE DIREITO PÚ...</td>
       <td>None</td>
       <td>2012-04-17</td>
       <td>2012-04-25</td>
+      <td>NaT</td>
+      <td>NaT</td>
       <td>Segunda</td>
       <td>Proteus</td>
       <td>NÃO INFORMADO</td>
@@ -922,6 +941,7 @@ O
     </tr>
   </tbody>
 </table>
+<p>3 rows × 21 columns</p>
 </div></div></div>
 </div>
 </section>
@@ -944,10 +964,7 @@ O
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Pages downloaded: 1
 Keys in response: ['value', 'errorMessage', 'success']
 
-Parsed shape: (10, 19)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJMT: 100%|██████████| 1/1 [00:00&lt;00:00,  3.03it/s]
+Parsed shape: (10, 21)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -978,11 +995,13 @@ Parsed shape: (10, 19)
       <th>tipo_acao</th>
       <th>tipo_processo</th>
       <th>relator</th>
-      <th>redator_designado</th>
+      <th>...</th>
       <th>orgao_julgador</th>
       <th>sigla_classe_feito</th>
       <th>data_julgamento</th>
       <th>data_publicacao</th>
+      <th>data_hora_julgamento</th>
+      <th>data_hora_publicacao</th>
       <th>instancia</th>
       <th>origem</th>
       <th>julgamento</th>
@@ -1002,11 +1021,13 @@ Parsed shape: (10, 19)
       <td>PROCESSO CRIMINAL\Recursos\Apelação</td>
       <td>Criminal</td>
       <td>CARLOS ROBERTO CORREIA PINHEIRO</td>
-      <td>None</td>
+      <td>...</td>
       <td>SEGUNDA CÂMARA CRIMINAL</td>
       <td>None</td>
-      <td>2005-09-21T00:00:00-04:00</td>
-      <td>2005-09-28T00:00:00-04:00</td>
+      <td>2005-09-21</td>
+      <td>2005-09-28</td>
+      <td>NaT</td>
+      <td>NaT</td>
       <td>Segunda</td>
       <td>Proteus</td>
       <td>NÃO INFORMADO</td>
@@ -1024,11 +1045,13 @@ Parsed shape: (10, 19)
       <td>PROCESSO CÍVEL E DO TRABALHO\Recursos\Apelação</td>
       <td>Cível</td>
       <td>ORLANDO DE ALMEIDA PERRI</td>
-      <td>None</td>
+      <td>...</td>
       <td>PRIMEIRA CÂMARA DE DIREITO PRIVADO</td>
       <td>None</td>
-      <td>2011-08-09T00:00:00-04:00</td>
-      <td>2011-08-16T00:00:00-04:00</td>
+      <td>2011-08-09</td>
+      <td>2011-08-16</td>
+      <td>NaT</td>
+      <td>NaT</td>
       <td>Segunda</td>
       <td>Proteus</td>
       <td>NÃO INFORMADO</td>
@@ -1046,11 +1069,13 @@ Parsed shape: (10, 19)
       <td>PROCESSO CRIMINAL\Recursos\Apelação</td>
       <td>Criminal</td>
       <td>LUIZ FERREIRA DA SILVA</td>
-      <td>None</td>
+      <td>...</td>
       <td>TERCEIRA CÂMARA CRIMINAL</td>
       <td>None</td>
-      <td>2015-04-22T00:00:00-04:00</td>
-      <td>2015-04-30T00:00:00-04:00</td>
+      <td>2015-04-22</td>
+      <td>2015-04-30</td>
+      <td>NaT</td>
+      <td>NaT</td>
       <td>Segunda</td>
       <td>Proteus</td>
       <td>NÃO INFORMADO</td>
@@ -1058,6 +1083,7 @@ Parsed shape: (10, 19)
     </tr>
   </tbody>
 </table>
+<p>3 rows × 21 columns</p>
 </div></div></div>
 </div>
 </section>

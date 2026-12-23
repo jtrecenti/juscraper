@@ -167,11 +167,12 @@ Consulta processos de 1º grau na consulta pública do PJe.
     `InputCpopgTRF3` ([TRF3](../filtros.html.md#inputcpopgtrf3)).
 * **Retorna:**
   Uma linha por CNJ, com `id_cnj`, `processo`, `classe`,
-  : `assunto`, `data_distribuicao` (`DD/MM/AAAA`),
-    `orgao_julgador`, `orgao_julgador_colegiado`,
-    `jurisdicao`, `endereco_orgao`, `polo_ativo`,
+  : `assunto`, `data_distribuicao` (`date`),
+    `data_hora_distribuicao` (`datetime`), `orgao_julgador`,
+    `orgao_julgador_colegiado`, `jurisdicao`, `endereco_orgao`, `polo_ativo`,
     `polo_passivo`, `outros_interessados`, `movimentacoes`,
-    `documentos` e `motivo_falha`; com `download_pecas=True`,
+    `documentos` (nas duas, `data` em `date` e `data_hora`
+    em `datetime`) e `motivo_falha`; com `download_pecas=True`,
     também `pecas` (caminhos gravados) e `pecas_falhas`
     (`{"id", "motivo_falha"}` das que faltam).
     `motivo_falha` é `None` quando a consulta respondeu, mesmo
@@ -408,8 +409,8 @@ Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 170
 Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
 
 * **Constraints:**
-  - **func** = <function \_caso_com_letra_ou_numero at 0x7f276eb3d300>
-  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f276f5ec4a0>, json_schema_input_type=PydanticUndefined)], str, NoneType]
+  - **func** = <function \_caso_com_letra_ou_numero at 0x7f0e2c131a80>
+  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f0e2cbe0680>, json_schema_input_type=PydanticUndefined)], str, NoneType]
 
 #### *field* legislacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

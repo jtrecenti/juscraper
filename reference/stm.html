@@ -807,8 +807,9 @@ exibe, em maiúsculas.</p></li>
 <code class="docutils literal notranslate"><span class="pre">outros_campos</span></code>. <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao</span></code>, <code class="docutils literal notranslate"><span class="pre">meio</span></code> e
 <code class="docutils literal notranslate"><span class="pre">situacao</span></code> vêm em todo processo; o resto da capa, só quando o
 portal o publica (<code class="docutils literal notranslate"><span class="pre">relator</span></code> e <code class="docutils literal notranslate"><span class="pre">revisor</span></code> nos do STM, <code class="docutils literal notranslate"><span class="pre">juiz</span></code> e
-<code class="docutils literal notranslate"><span class="pre">conselho</span></code> nos das Auditorias, <code class="docutils literal notranslate"><span class="pre">data_autuacao</span></code> nos eletrônicos e
-em parte dos em papel). <code class="docutils literal notranslate"><span class="pre">id_processo</span></code> (processos em papel) vai para
+<code class="docutils literal notranslate"><span class="pre">conselho</span></code> nos das Auditorias, <code class="docutils literal notranslate"><span class="pre">data_autuacao</span></code> (<code class="docutils literal notranslate"><span class="pre">date</span></code>) e
+<code class="docutils literal notranslate"><span class="pre">data_hora_autuacao</span></code> (<code class="docutils literal notranslate"><span class="pre">datetime</span></code>) nos eletrônicos e em parte
+dos em papel). <code class="docutils literal notranslate"><span class="pre">id_processo</span></code> (processos em papel) vai para
 <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.movimentacoes" title="juscraper.courts.stm.client.STMScraper.movimentacoes"><code class="xref py py-meth docutils literal notranslate"><span class="pre">movimentacoes()</span></code></a>. O mesmo número aparece em classes e
 órgãos diferentes: a chave é <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao</span></code>. Busca
 sem resultados devolve o DataFrame vazio com as mesmas colunas.</p>
@@ -908,7 +909,8 @@ sai <code class="docutils literal notranslate"><span class="pre">entrada_invalid
 <code class="docutils literal notranslate"><span class="pre">url_documento</span></code>, o PDF anexado à movimentação, quando há. O
 processo sem movimentação sai numa linha com <code class="docutils literal notranslate"><span class="pre">vazio=True</span></code>, e o
 que falhou, com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim; nessas
-linhas, <code class="docutils literal notranslate"><span class="pre">ordem</span></code> e <code class="docutils literal notranslate"><span class="pre">data</span></code> saem nulos.</p>
+linhas, <code class="docutils literal notranslate"><span class="pre">ordem</span></code>, <code class="docutils literal notranslate"><span class="pre">data</span></code> e <code class="docutils literal notranslate"><span class="pre">data_hora</span></code> saem nulos. <code class="docutils literal notranslate"><span class="pre">data</span></code>
+sai em <code class="docutils literal notranslate"><span class="pre">date</span></code>, e <code class="docutils literal notranslate"><span class="pre">data_hora</span></code>, em <code class="docutils literal notranslate"><span class="pre">datetime</span></code>, com a hora.</p>
 </dd>
 </dl>
 </p>
@@ -1297,8 +1299,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _acordao at 0x7fe94c1af7e0&gt;</p></li>
-<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7fe94c1af880&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _acordao at 0x7fc1e9acbe20&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7fc1e9acbec0&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1408,7 +1410,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7fe94c1af740&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7fc1e9acbd80&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1478,7 +1480,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7fe94c1af740&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7fc1e9acbd80&gt;</p></li>
 </ul>
 </dd>
 </dl>

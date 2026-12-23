@@ -24,11 +24,11 @@ df[["id_cnj", "processo", "classe", "orgao_julgador"]]
 ```
 
 ```myst-ansi
-(1, 12)
+(1, 13)
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:01<00:00,  1.21s/it]
+TRF5 cpopg: 100%|██████████| 1/1 [00:01<00:00,  1.87s/it]
 ```
 
 ## Colunas disponíveis
@@ -50,11 +50,11 @@ for m in movs[:5]:
 
 ```myst-ansi
 15 events recorded
-  10/04/2026 15:13:41 - Arquivado Definitivamente
-  16/03/2026 04:23:15 - Decorrido prazo de NADIR BARBOSA DE ALMEIDA em 13/03/2026 23:59.
-  10/03/2026 08:27:35 - Decorrido prazo de CONSELHO REGIONAL DE ODONTOLOGIA em 09/03/2026 23:59.
-  23/02/2026 00:19:36 - Publicado Sentença em 23/02/2026.
-  21/02/2026 00:29:17 - Disponibilizado no DJ Eletrônico em 20/02/2026
+  2026-04-10 - Arquivado Definitivamente
+  2026-03-16 - Decorrido prazo de NADIR BARBOSA DE ALMEIDA em 13/03/2026 23:59.
+  2026-03-10 - Decorrido prazo de CONSELHO REGIONAL DE ODONTOLOGIA em 09/03/2026 23:59.
+  2026-02-23 - Publicado Sentença em 23/02/2026.
+  2026-02-21 - Disponibilizado no DJ Eletrônico em 20/02/2026
 ```
 
 ## Partes
@@ -91,7 +91,7 @@ df_batch[["id_cnj", "processo", "classe", "orgao_julgador"]]
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 2/2 [00:02<00:00,  1.12s/it]
+TRF5 cpopg: 100%|██████████| 2/2 [00:04<00:00,  2.38s/it]
 ```
 
 ## Processos que o portal público não devolve
@@ -112,7 +112,7 @@ classe: None
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  8.63it/s]
+TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  5.11it/s]
 ```
 
 ## Download separado da leitura
@@ -131,11 +131,11 @@ df_again[["id_cnj", "processo", "data_distribuicao"]]
 ```
 
 ```myst-ansi
-got 1 HTML(s), 80218 chars
+got 1 HTML(s), 81471 chars
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:00<00:00,  1.48it/s]
+TRF5 cpopg: 100%|██████████| 1/1 [00:01<00:00,  1.02s/it]
 ```
 
 ## Download das peças (anexos)
@@ -163,9 +163,9 @@ with tempfile.TemporaryDirectory() as tmp:
 
 ```myst-ansi
 saved 1 peça(s)
-  C:\Users\jtrec\AppData\Local\Temp\tmpa7l8mwax\00584573120254058000\145557160.html
+  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmptuq2auu9/00584573120254058000/145557160.html
 ```
 
 ```myst-ansi
-TRF5 cpopg: 100%|██████████| 1/1 [00:25<00:00, 25.78s/it]
+TRF5 cpopg: 100%|██████████| 1/1 [00:02<00:00,  2.30s/it]
 ```

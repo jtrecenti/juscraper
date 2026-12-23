@@ -68,6 +68,11 @@ acordaos = tjsp.cjsg(
 acordaos["fonte"].value_counts()
 ```
 
+```myst-ansi
+Baixando CJSG TJSP: 100%|██████████| 4/4 [00:02<00:00,  1.06it/s]
+Processando documentos: 100%|██████████| 4/4 [00:00<00:00, 143.94it/s]
+```
+
 ```ipython3
 # sentenças de 1º grau só no eproc, num dia; count_only=True conta sem baixar
 print(tjsp.cjpg("golpe do pix", fonte="eproc", count_only=True,
@@ -76,6 +81,10 @@ print(tjsp.cjpg("golpe do pix", fonte="eproc", count_only=True,
 sentencas = tjsp.cjpg("golpe do pix", fonte="eproc",
                       data_julgamento_inicio="03/11/2026", data_julgamento_fim="03/11/2026")
 sentencas[["id_processo", "classe", "vara", "relator", "data_julgamento", "fonte"]].head()
+```
+
+```myst-ansi
+111
 ```
 
 ## CJPG: Consulta de Julgados de Primeiro Grau
@@ -117,6 +126,17 @@ dados_cjpg = tjsp.cjpg('golpe do pix', paginas=range(1,3))
 
 print(dados_cjpg.shape)
 dados_cjpg.head(3)
+```
+
+```myst-ansi
+(20, 14)
+```
+
+```myst-ansi
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_47869/1770479200.py:2: DecisoesNoEprocWarning: TJSP: desde 31/03/2025, parte das decisões é dada no eproc, e o cjpg do eSAJ não as traz. Decidem no eproc, no primeiro grau, o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjpg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
+  dados_cjpg = tjsp.cjpg('golpe do pix', paginas=range(1,3))
+Baixando documentos: 100%|██████████| 2/2 [00:00<00:00,  1.28it/s]
+Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 114.54it/s]
 ```
 
 ## CJSG: Consulta de Julgados de Segundo Grau
@@ -163,6 +183,17 @@ dados_cjsg = tjsp.cjsg('golpe do pix', paginas=range(1,3))
 
 print(dados_cjsg.shape)
 dados_cjsg.head(3)
+```
+
+```myst-ansi
+(40, 11)
+```
+
+```myst-ansi
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_47869/210757183.py:2: DecisoesNoEprocWarning: TJSP: desde 21/07/2025, parte das decisões é dada no eproc, e o cjsg do eSAJ não as traz. Decidem no eproc, no segundo grau, o direito privado desde 21/07/2025 e o direito público desde 24/08/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjsg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
+  dados_cjsg = tjsp.cjsg('golpe do pix', paginas=range(1,3))
+Baixando CJSG TJSP: 100%|██████████| 2/2 [00:00<00:00,  1.23it/s]
+Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 118.05it/s]
 ```
 
 ### Buscas grandes: divida em intervalos de datas
@@ -236,8 +267,8 @@ res
 ```
 
 ```myst-ansi
-Baixando processos: 100%|██████████| 1/1 [00:00<00:00,  1.53it/s]
-Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 51.78it/s]
+Baixando processos: 100%|██████████| 1/1 [00:02<00:00,  2.18s/it]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 68.16it/s]
 ```
 
 ## CPOSG: Consulta Processual de Segundo Grau
@@ -281,10 +312,10 @@ res
 ```
 
 ```myst-ansi
-Baixando processos: 100%|██████████| 3/3 [00:03<00:00,  1.25s/it]
-/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_37002/1905175911.py:1: UserWarning: cposg: a consulta de 2º grau não mostra 1 processo(s), que fica(m) fora do resultado: 00039417120248260048. O número pode não existir no 2º grau, ou o processo está em segredo de justiça, que o eSAJ não mostra na consulta pública.
+Baixando processos: 100%|██████████| 3/3 [00:04<00:00,  1.62s/it]
+Processando arquivos: 100%|██████████| 3/3 [00:00<00:00, 136.94it/s]
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_47869/1905175911.py:1: UserWarning: TJSPScraper.cposg: 1 consulta(s) de processo falharam. Falhas: 0003941-71.2024.8.26.0048: nao_encontrado. nao_encontrado: a consulta pública não mostra o número, que pode não existir ou estar em segredo de justiça. Eles saem no DataFrame, com o motivo em motivo_falha.
   res = tjsp.cposg(['00221752420038260344', '10001497120248260346', '00039417120248260048'])
-Processando arquivos: 100%|██████████| 3/3 [00:00<00:00, 16.22it/s]
 ```
 
 ```ipython3

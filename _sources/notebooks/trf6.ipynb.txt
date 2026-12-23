@@ -51,14 +51,14 @@
      "output_type": "stream",
      "text": [
       "TRF6 cpopg:   0%|          | 0/1 [00:00<?, ?it/s]Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.\n",
-      "TRF6 cpopg: 100%|██████████| 1/1 [00:05<00:00,  5.21s/it]"
+      "TRF6 cpopg: 100%|██████████| 1/1 [00:20<00:00, 20.23s/it]"
      ]
     },
     {
      "name": "stdout",
      "output_type": "stream",
      "text": [
-      "(1, 13)\n"
+      "(1, 15)\n"
      ]
     },
     {
@@ -93,8 +93,8 @@
        "      <th>0</th>\n",
        "      <td>10052295520234063801</td>\n",
        "      <td>1005229-55.2023.4.06.3801</td>\n",
-       "      <td>Procedimento Comum (Vara Cível)</td>\n",
-       "      <td>12/04/2023 15:07:33</td>\n",
+       "      <td>Cumprimento de Sentença contra a Fazenda Públi...</td>\n",
+       "      <td>2023-04-12</td>\n",
        "    </tr>\n",
        "  </tbody>\n",
        "</table>\n",
@@ -104,8 +104,8 @@
        "                 id_cnj                   processo  \\\n",
        "0  10052295520234063801  1005229-55.2023.4.06.3801   \n",
        "\n",
-       "                            classe        data_autuacao  \n",
-       "0  Procedimento Comum (Vara Cível)  12/04/2023 15:07:33  "
+       "                                              classe data_autuacao  \n",
+       "0  Cumprimento de Sentença contra a Fazenda Públi...    2023-04-12  "
       ]
      },
      "execution_count": 2,
@@ -142,13 +142,15 @@
        " 'relator',\n",
        " 'classe',\n",
        " 'orgao_julgador',\n",
+       " 'data_hora_autuacao',\n",
        " 'assuntos',\n",
        " 'polo_ativo',\n",
        " 'polo_passivo',\n",
        " 'mpf',\n",
        " 'perito',\n",
        " 'movimentacoes',\n",
-       " 'id_cnj']"
+       " 'id_cnj',\n",
+       " 'motivo_falha']"
       ]
      },
      "execution_count": 3,
@@ -187,11 +189,11 @@
      "output_type": "stream",
      "text": [
       "10 events recorded\n",
-      "   99 | 14/04/2026 01:29:31 | Decorrido prazo - Refer. ao Evento: 96\n",
-      "   98 | 05/04/2026 23:59:59 | Confirmada a intimação eletrônica - Refer. ao Evento: 96 - C\n",
-      "   97 | 02/04/2026 23:59:59 | Confirmada a intimação eletrônica - Refer. ao Evento: 92 - C\n",
-      "   96 | 26/03/2026 09:58:02 | Expedida/certificada a intimação eletrônica - Contrarrazões \n",
-      "   95 | 26/03/2026 09:58:02 | EMBARGOS DE DECLARAÇÃO - Refer. ao Evento: 91\n"
+      "  141 | 2026-12-15 11:18:11 | Processo Suspenso ou Sobrestado por decisão judicial - Aguar\n",
+      "  140 | 2026-12-15 06:37:50 | Requisição de pagamento de pequeno valor enviada ao Tribunal\n",
+      "  139 | 2026-12-15 06:37:49 | Requisição de pagamento de pequeno valor enviada ao Tribunal\n",
+      "  138 | 2026-12-14 07:05:51 | Juntada de certidão - requisição de pagamento preparada para\n",
+      "  137 | 2026-11-25 01:52:12 | Decorrido prazo - Refer. ao Evento: 127\n"
      ]
     }
    ],
@@ -224,7 +226,7 @@
       "  - - SANDRA MARCIA TOSTES (017.**********) | ALESSANDRA APARECIDA ESTEVAO SOARES MG142599\n",
       "\n",
       "Polo passivo:\n",
-      "  - - INSTITUTO NACIONAL DO SEGURO SOCIAL (29.9**************) | SUBPROCURADORIA REGIONAL FEDERAL DA 6 REGIÃO SUBPRF6\n"
+      "  - - INSTITUTO NACIONAL DO SEGURO SOCIAL (29.9**************) | NPREV - ATUAÇÃO PREVIDENCIÁRIA PRIORITÁRIA PREV-PRIO-PRF6\n"
      ]
     }
    ],
@@ -259,7 +261,7 @@
      "name": "stderr",
      "output_type": "stream",
      "text": [
-      "TRF6 cpopg: 100%|██████████| 2/2 [00:02<00:00,  1.30s/it]\n"
+      "TRF6 cpopg: 100%|██████████| 2/2 [00:03<00:00,  1.83s/it]\n"
      ]
     },
     {
@@ -293,7 +295,7 @@
        "      <th>0</th>\n",
        "      <td>10052295520234063801</td>\n",
        "      <td>1005229-55.2023.4.06.3801</td>\n",
-       "      <td>Procedimento Comum (Vara Cível)</td>\n",
+       "      <td>Cumprimento de Sentença contra a Fazenda Públi...</td>\n",
        "    </tr>\n",
        "    <tr>\n",
        "      <th>1</th>\n",
@@ -310,9 +312,9 @@
        "0  10052295520234063801  1005229-55.2023.4.06.3801   \n",
        "1  10052379620234063812  1005237-96.2023.4.06.3812   \n",
        "\n",
-       "                                             classe  \n",
-       "0                   Procedimento Comum (Vara Cível)  \n",
-       "1  Execução de Título Extrajudicial (Vara Execução)  "
+       "                                              classe  \n",
+       "0  Cumprimento de Sentença contra a Fazenda Públi...  \n",
+       "1   Execução de Título Extrajudicial (Vara Execução)  "
       ]
      },
      "execution_count": 6,
@@ -349,7 +351,7 @@
      "name": "stderr",
      "output_type": "stream",
      "text": [
-      "TRF6 cpopg: 100%|██████████| 1/1 [00:00<00:00,  3.66it/s]"
+      "TRF6 cpopg: 100%|██████████| 1/1 [00:00<00:00,  2.79it/s]"
      ]
     },
     {
@@ -389,14 +391,14 @@
      "name": "stderr",
      "output_type": "stream",
      "text": [
-      "TRF6 cpopg: 100%|██████████| 1/1 [00:00<00:00,  1.09it/s]"
+      "TRF6 cpopg: 100%|██████████| 1/1 [00:01<00:00,  1.40s/it]"
      ]
     },
     {
      "name": "stdout",
      "output_type": "stream",
      "text": [
-      "got 1 HTML(s), 37871 chars\n"
+      "got 1 HTML(s), 38801 chars\n"
      ]
     },
     {
@@ -430,15 +432,15 @@
        "      <th>0</th>\n",
        "      <td>10052295520234063801</td>\n",
        "      <td>1005229-55.2023.4.06.3801</td>\n",
-       "      <td>12/04/2023 15:07:33</td>\n",
+       "      <td>2023-04-12</td>\n",
        "    </tr>\n",
        "  </tbody>\n",
        "</table>\n",
        "</div>"
       ],
       "text/plain": [
-       "                 id_cnj                   processo        data_autuacao\n",
-       "0  10052295520234063801  1005229-55.2023.4.06.3801  12/04/2023 15:07:33"
+       "                 id_cnj                   processo data_autuacao\n",
+       "0  10052295520234063801  1005229-55.2023.4.06.3801    2023-04-12"
       ]
      },
      "execution_count": 8,
@@ -474,7 +476,7 @@
    "name": "python",
    "nbconvert_exporter": "python",
    "pygments_lexer": "ipython3",
-   "version": "3.12.11"
+   "version": "3.12.16"
   }
  },
  "nbformat": 4,

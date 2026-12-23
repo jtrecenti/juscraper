@@ -1154,9 +1154,10 @@ processo em segredo de justiça (a página pede a senha) fica
 fora das tabelas, num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> à parte, só na chamada que fez a
 consulta. Em <code class="docutils literal notranslate"><span class="pre">basicos</span></code>,
 <code class="docutils literal notranslate"><span class="pre">situacao</span></code> é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
-<code class="docutils literal notranslate"><span class="pre">tipo_distribuicao</span></code>, o texto depois de “ - “ em
-<code class="docutils literal notranslate"><span class="pre">data_distribuicao</span></code> (“Livre”, “Prevenção”, “Dependência
-(&lt;CNJ&gt;)” etc.). <code class="docutils literal notranslate"><span class="pre">partes</span></code> traz também as partes que a página
+<code class="docutils literal notranslate"><span class="pre">tipo_distribuicao</span></code>, o texto depois de “ - “ em “dd/mm/aaaa
+às hh:mm - Livre” (“Livre”, “Prevenção”, “Dependência (&lt;CNJ&gt;)”
+etc.), <code class="docutils literal notranslate"><span class="pre">data_distribuicao</span></code> sai em <code class="docutils literal notranslate"><span class="pre">date</span></code> e
+<code class="docutils literal notranslate"><span class="pre">data_hora_distribuicao</span></code>, em <code class="docutils literal notranslate"><span class="pre">datetime</span></code>, com a hora. <code class="docutils literal notranslate"><span class="pre">partes</span></code> traz também as partes que a página
 só mostra depois de “Mais”, e <code class="docutils literal notranslate"><span class="pre">reu_preso</span></code> diz se a parte tem
 a marca “Réu Preso”, que indica que o réu esteve preso em
 algum momento do processo, e não que está preso hoje.
@@ -1169,7 +1170,7 @@ ocorrência). <code class="docutils literal notranslate"><span class="pre">movim
 documento e se ele abre sem senha, e <code class="docutils literal notranslate"><span class="pre">caminho_documento</span></code>, o
 PDF baixado (<code class="docutils literal notranslate"><span class="pre">None</span></code> sem <code class="docutils literal notranslate"><span class="pre">download_pecas</span></code>, com senha ou com
 falha, que sai num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>). A coluna <code class="docutils literal notranslate"><span class="pre">data</span></code> das
-tabelas e <code class="docutils literal notranslate"><span class="pre">data_distribuicao</span></code> saem vazias quando o eSAJ
+tabelas sai em <code class="docutils literal notranslate"><span class="pre">date</span></code>; as datas saem vazias quando o eSAJ
 grava a data que falta como 30/12/1899. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, as
 tabelas são as da pasta, na ordem de <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>.</p>
 </dd>
@@ -1595,7 +1596,8 @@ nem apagado.</p>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
 <dt>Uma linha por processo pedido, e só por ele, com o número em</dt><dd><p><code class="docutils literal notranslate"><span class="pre">processo</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> na célula vazia), os dados do processo
-e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>: <code class="docutils literal notranslate"><span class="pre">None</span></code> no processo
+(<code class="docutils literal notranslate"><span class="pre">data</span></code> em <code class="docutils literal notranslate"><span class="pre">date</span></code> nas listas <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code> e
+<code class="docutils literal notranslate"><span class="pre">decisoes</span></code>) e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>: <code class="docutils literal notranslate"><span class="pre">None</span></code> no processo
 lido; no que falhou, os motivos do <a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cpopg" title="juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>, em que
 <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code> quer dizer que a consulta de 2º grau não
 mostra o número. As falhas saem num único <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code>. Com

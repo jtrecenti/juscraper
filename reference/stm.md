@@ -274,8 +274,9 @@ Lista processos do STM e das Auditorias da Justiça Militar da União, na aba �
     `outros_campos`. `processo`, `classe`, `orgao`, `meio` e
     `situacao` vêm em todo processo; o resto da capa, só quando o
     portal o publica (`relator` e `revisor` nos do STM, `juiz` e
-    `conselho` nos das Auditorias, `data_autuacao` nos eletrônicos e
-    em parte dos em papel). `id_processo` (processos em papel) vai para
+    `conselho` nos das Auditorias, `data_autuacao` (`date`) e
+    `data_hora_autuacao` (`datetime`) nos eletrônicos e em parte
+    dos em papel). `id_processo` (processos em papel) vai para
     [`movimentacoes()`](#juscraper.courts.stm.client.STMScraper.movimentacoes). O mesmo número aparece em classes e
     órgãos diferentes: a chave é `processo`, `classe` e `orgao`. Busca
     sem resultados devolve o DataFrame vazio com as mesmas colunas.
@@ -346,7 +347,8 @@ processos seguintes saem `bloqueio_anti_bot`.
     `url_documento`, o PDF anexado à movimentação, quando há. O
     processo sem movimentação sai numa linha com `vazio=True`, e o
     que falhou, com `motivo_falha`, num `UserWarning` ao fim; nessas
-    linhas, `ordem` e `data` saem nulos.
+    linhas, `ordem`, `data` e `data_hora` saem nulos. `data`
+    sai em `date`, e `data_hora`, em `datetime`, com a hora.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -613,8 +615,8 @@ Filtros de `STMScraper.baixar_modais()`.
 * **Constraints:**
   - **tipo_do_item** = <class ‘str’>
   - **id_solto** = True
-  - **item** = <function \_acordao at 0x7f276ea499e0>
-  - **tabela** = <function \_acordaos_da_tabela at 0x7f276ea49a80>
+  - **item** = <function \_acordao at 0x7f0e2c03a200>
+  - **tabela** = <function \_acordaos_da_tabela at 0x7f0e2c03a2a0>
 
 #### *field* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[TipoModal] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -684,7 +686,7 @@ Filtros de `STMScraper.movimentacoes()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7f276ea49940>
+  - **item** = <function \_celula at 0x7f0e2c03a160>
 
 #### model_post_init(context, `/`)
 
@@ -730,7 +732,7 @@ Filtros de `STMScraper.pautas()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7f276ea49940>
+  - **item** = <function \_celula at 0x7f0e2c03a160>
 
 #### model_post_init(context, `/`)
 

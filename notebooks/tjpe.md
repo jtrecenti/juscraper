@@ -21,7 +21,7 @@ df.head(3)
 ```
 
 ```myst-ansi
-(100, 14)
+(100, 16)
 ```
 
 ## Colunas disponíveis
@@ -42,15 +42,18 @@ print(com_ementa['ementa'].iloc[0][:300])
 ```
 
 ```myst-ansi
-{'ELETRONICO': 100}
+{'ELETRONICO': 13}
 Tribunal de Justiça de Pernambuco
 Poder Judiciário
+4ª Câmara de Direito Público - 1º Gabinete
  
-Des. Luiz Gustavo - 3º Gabinete da 5ª CC
-QUINTA CÂMARA CÍVEL
-Apelação Cível nº 0127770-36.2023.8.17.2001
-Apelantes: Maria José Pereira da Mota e Crefisa S.A. Crédito, Financiamento e Investimentos
-Apelados: Maria José Pereira da Mota e Crefisa S.A
+ 
+4ª CÂMARA DE DIREITO PÚBLICO
+APELAÇÃO Nº 0000280-94.2026.8.17.2140
+APELANTE: TIBÉRIO PAULO FIRMINO DO AMARAL
+APELADO: MUNICÍPIO DE AGUA PRETA  
+RELATOR: DES. JOSUÉ ANTÔNIO FONSECA DE SENA
+RELATOR CONVOC
 ```
 
 ## Filtros de data
@@ -68,7 +71,7 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(100, 14)
+(100, 16)
 ```
 
 ## Baixar e ler em etapas separadas

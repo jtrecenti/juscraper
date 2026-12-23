@@ -64,9 +64,10 @@ uma só vale na sessão que abriu o detalhe.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputcpopgtrf) de `InputCpopgTRF`.
 * **Retorna:**
   Uma linha por CNJ, com `id_cnj`, `processo`, `classe`,
-  : `assunto`, `data_distribuicao`, `orgao_julgador`,
+  : `assunto`, `data_distribuicao` (`date`), `orgao_julgador`,
     `jurisdicao`, `endereco_orgao`, `polo_ativo`,
-    `polo_passivo`, `movimentacoes`, `documentos` e
+    `polo_passivo`, `movimentacoes`, `documentos` (nas duas,
+    `data` em `date` e `data_hora` em `datetime`) e
     `motivo_falha`; com `download_pecas=True`, também `pecas`
     (caminhos gravados) e `pecas_falhas` (`{"id", "motivo_falha"}`
     das que faltam). `motivo_falha` é `None` quando a consulta

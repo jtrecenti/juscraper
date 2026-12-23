@@ -75,9 +75,11 @@ Consulta processos de 1º grau no eproc do TRF6.
         resolve o captcha, não está instalado.
 * **Retorna:**
   Uma linha por processo, com `id_cnj`, `processo`, `classe`,
-  : `data_autuacao`, `situacao`, `relator`,
+  : `data_autuacao` (`date`), `data_hora_autuacao`
+    (`datetime`), `situacao`, `relator`,
     `orgao_julgador`, `assuntos`, `polo_ativo`,
-    `polo_passivo`, `mpf`, `perito`, `movimentacoes` e
+    `polo_passivo`, `mpf`, `perito`, `movimentacoes` (com
+    `data` em `date` e `data_hora` em `datetime`) e
     `motivo_falha`. `motivo_falha` é `None` quando a
     consulta respondeu, mesmo para processo ausente ou sob sigilo
     (linha só com `id_cnj`); `captcha_esgotado` quando o

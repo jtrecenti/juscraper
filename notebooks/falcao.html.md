@@ -32,12 +32,13 @@ df.head(3)
 ```
 
 ```myst-ansi
-/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_16403/3884074537.py:4: UserWarning: A ordem padrão do Falcao (mais_relevante) varia entre chamadas da mesma busca: páginas requisitadas em momentos diferentes podem repetir ou omitir documentos. Para coleta de várias páginas, use ordenacao='menos_recente' com data_juntada_fim fechado no passado, ou confira duplicatas no resultado.
-  df = falcao.listar_decisoes("dano moral", paginas=2, tamanho_pagina=10)
+(20, 21)
 ```
 
 ```myst-ansi
-(20, 21)
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_92756/3884074537.py:4: UserWarning: A ordem de relevância do Falcao (mais_relevante) varia entre chamadas da mesma busca: páginas requisitadas em momentos diferentes podem repetir ou omitir documentos. Para coleta de várias páginas, use ordenacao='menos_recente' com data_juntada_fim fechado no passado, ou confira duplicatas no resultado.
+  df = falcao.listar_decisoes("dano moral", paginas=2, tamanho_pagina=10)
+Falcao/acordaos: 100%|██████████| 2/2 [00:01<00:00,  1.31s/it]
 ```
 
 ## Colunas disponíveis
@@ -123,7 +124,7 @@ with tempfile.TemporaryDirectory() as tmp:
 ```myst-ansi
 files: ['acordaos_0001.json']
 quantidadeTotal: 10000
-raw keys: ['documentos', 'temasTopFive', 'quantidadeTotal']
+raw keys: ['documentos', 'quantidadeTotal', 'temasTopFive']
 parsed: (10, 21)
 ```
 
@@ -222,5 +223,5 @@ pd.DataFrame(linhas)
 ```
 
 ```myst-ansi
-Checked on 2026-11-26
+Checked on 2026-12-23
 ```
