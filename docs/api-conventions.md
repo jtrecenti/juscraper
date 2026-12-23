@@ -502,7 +502,9 @@ df["movimentacoes"] = df["movimentacoes"].map(
 # A distribuição do eSAJ como era: data, hora e tipo no mesmo texto
 basicos = tabelas["basicos"]
 texto = pd.to_datetime(basicos["data_hora_distribuicao"]).dt.strftime("%d/%m/%Y às %H:%M")
-basicos["distribuicao"] = texto + " - " + basicos["tipo_distribuicao"].fillna("")
+tipo = basicos["tipo_distribuicao"]
+# Sem tipo, o eSAJ escrevia só a data e a hora, sem " - " no fim
+basicos["distribuicao"] = texto.where(tipo.isna(), texto + " - " + tipo)
 ```
 
 No STM, o `datetime` que saía em `data_autuacao` e em `data` das

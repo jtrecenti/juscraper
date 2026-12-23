@@ -190,11 +190,13 @@ def _parse_eventos(doc: HtmlElement) -> list[dict[str, Any]]:
             cells = list(tr.iter("td", "th"))
             if len(cells) < 5:
                 continue
+            # Com " ", a data e a hora em nós separados (``<br>``) não se colam.
+            data_hora = _norm_ws(element_text(cells[1], " "))
             out.append(
                 {
                     "evento": _norm_ws(element_text(cells[0], " ")),
-                    "data": ler_data_br(element_text(cells[1], strip=True), com_hora=True),
-                    "data_hora": ler_data_hora_br(element_text(cells[1], strip=True)),
+                    "data": ler_data_br(data_hora, com_hora=True),
+                    "data_hora": ler_data_hora_br(data_hora),
                     "descricao": _norm_ws(element_text(cells[2], " ")),
                     "usuario": _norm_ws(element_text(cells[3], " ")),
                     "documentos": _norm_ws(element_text(cells[4], " ")),

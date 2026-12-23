@@ -529,9 +529,15 @@ def _distribution_type(data_distribuicao: str | None) -> str | None:
     return (data_distribuicao or '').partition(' - ')[2].strip() or None
 
 
+_AS_RE = re.compile(r'\s+às\s+')
+
+
 def _data_e_hora_da_distribuicao(data_distribuicao: str | None) -> str | None:
-    """``"dd/mm/aaaa hh:mm"`` de "dd/mm/aaaa às hh:mm - Livre", a data e a hora que as colunas de data leem."""
-    return (data_distribuicao or '').partition(' - ')[0].replace(' às ', ' ').strip() or None
+    """``"dd/mm/aaaa hh:mm"`` de "dd/mm/aaaa às hh:mm - Livre", a data e a hora que as colunas de data leem.
+
+    O " às " vale também com outro espaço em volta (``&nbsp;``, quebra de linha).
+    """
+    return _AS_RE.sub(' ', (data_distribuicao or '').partition(' - ')[0]).strip() or None
 
 
 def _table_records(table: HtmlElement | None, path: str, nome: str) -> list[tuple[dict, HtmlElement]]:
