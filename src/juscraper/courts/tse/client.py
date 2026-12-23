@@ -148,6 +148,14 @@ class TSEScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
         ``tamanho_pagina=100``, as 100 primeiras páginas. Para ir além,
         divida a busca por data.
 
+        A API desempata de um jeito diferente a cada pedido as decisões da
+        mesma data: uma página pode repetir uma decisão de outra e deixar
+        uma de fora. Com ``paginas=None`` e a busca abaixo do teto, o
+        raspador tira as repetidas e passa de novo pelas páginas atrás das
+        que faltam (até quatro vezes; duas seguidas sem decisão nova
+        encerram), e avisa se ainda faltar alguma; com ``paginas``
+        explícitas, as páginas vêm como a API as serviu.
+
         Raises:
             TypeError: ``pesquisa`` ausente, ou filtro desconhecido.
             ValueError: Data inválida, início posterior ao fim, ``tribunal``
@@ -164,7 +172,8 @@ class TSEScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
 
         Avisos:
             ``UserWarning``: Com ``paginas=None``, quando a busca passa de
-            10.000 resultados e o download para neles.
+                10.000 resultados e o download para neles, ou quando, depois
+                das passadas extras, ainda faltam decisões do total informado.
 
         Returns:
             Uma linha por decisão. ``processo`` é o número único (CNJ) e,

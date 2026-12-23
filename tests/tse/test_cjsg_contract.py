@@ -397,3 +397,36 @@ def test_navegador_informado_vai_ao_gerador_de_tokens(tokens):
     jus.scraper("tse", navegador="/opt/chrome").cjsg("outdoor", paginas=1)
 
     assert tokens == ["/opt/chrome"]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_busca_inteira_repassa_as_paginas_atras_da_decisao_que_o_desempate_deixou_de_fora():
+    """A API desempata a cada pedido as decisões da mesma data: a 2 repete, e a 4 só vem na segunda passada."""
+
+    def pagina(*codigos: int) -> dict:
+        return {"mensagem": None, "totalRegistros": 4, "content": [{"codigoDecisao": c} for c in codigos]}
+
+    for codigos in ((1, 2), (2, 3), (1, 4), (2, 3)):
+        responses.add(responses.POST, URL_TSE, json=pagina(*codigos))
+
+    df = jus.scraper("tse").cjsg("outdoor", tamanho_pagina=2)
+
+    assert len(responses.calls) == 4
+    assert sorted(df["codigo_decisao"]) == [1, 2, 3, 4]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_paginas_explicitas_vem_como_a_api_as_serviu():
+    for codigos in ((1, 2), (2, 3)):
+        responses.add(
+            responses.POST,
+            URL_TSE,
+            json={"mensagem": None, "totalRegistros": 4, "content": [{"codigoDecisao": c} for c in codigos]},
+        )
+
+    df = jus.scraper("tse").cjsg("outdoor", paginas=[1, 2], tamanho_pagina=2)
+
+    assert len(responses.calls) == 2
+    assert list(df["codigo_decisao"]) == [1, 2, 2, 3]

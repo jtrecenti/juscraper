@@ -23,16 +23,18 @@ def tse():
     return jus.scraper("tse")
 
 
-def test_cjsg_duas_paginas_do_tse(tse):
+# O repasse avisa quando a decisão que o desempate deixou de fora não vem em nenhuma passada.
+@pytest.mark.filterwarnings("ignore:TSE.*passada.*ficou de fora:UserWarning")
+def test_cjsg_busca_inteira_do_tse_sem_decisao_repetida(tse):
+    """Em páginas de 10, a busca (68 decisões em 23/12/2026) passa por 7 páginas; o desempate muda a cada pedido."""
     df = tse.cjsg(
         "propaganda antecipada",
-        paginas=[1, 2],
         tamanho_pagina=10,
         data_julgamento_inicio="01/01/2024",
         data_julgamento_fim="31/12/2024",
     )
 
-    assert len(df) == 20
+    assert len(df) > 20
     assert df["codigo_decisao"].is_unique
     assert set(df["siglaTribunalJE"]) == {"TSE"}
     assert all(date(2024, 1, 1) <= valor <= date(2024, 12, 31) for valor in df["data_julgamento"])

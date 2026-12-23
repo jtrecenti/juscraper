@@ -35,6 +35,7 @@ from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 from juscraper.utils.pagination.laco import OpcoesDoLaco
+from juscraper.utils.pagination.repasse import Repasse
 
 from .parse import cjsg_tabela
 
@@ -103,6 +104,11 @@ FALHA_ANTIRROBO = "Falha na verificação antirrobô"
 
 # Tokens tentados numa página antes de desistir: o hCaptcha às vezes nega um token só.
 TOKENS_POR_PAGINA = 2
+# Passadas extras da busca inteira. A API desempata a cada pedido as decisões da mesma data: em 23/12/2026,
+# "propaganda antecipada" julgada em 2024 (68 decisões, páginas de 10) trouxe 67 distintas numa passada, com
+# uma repetida; a segunda passada trouxe a que faltava, mas noutra coleta nem três passadas a trouxeram. Como no
+# TJBA, duas passadas seguidas sem decisão nova encerram o repasse antes do máximo.
+REPASSADAS = 4
 
 # Sem o corpo ``[]`` a rota responde HTTP 500.
 CATALOGO_BODY: list[Any] = []
@@ -270,6 +276,7 @@ def cjsg_download(
             itens_da_pagina=_RESPOSTA.itens_da_pagina,
             itens="decisões",
             retomada=retomada,
+            repasse=Repasse(REPASSADAS, _RESPOSTA.lista),
         ),
     )
     return _registros(pages)
