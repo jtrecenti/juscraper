@@ -98,7 +98,8 @@ def test_ementa_sem_item_romano_atravessa_as_quebras_de_linha():
 def test_linha_sem_rotulo_de_ementa_usa_o_texto_visivel():
     """Sem "Ementa:" no inteiro teor, a ementa são os 2.000 primeiros caracteres do texto visível do resultado.
 
-    O ``resumo`` é o texto antes do primeiro termo destacado (``<mark>``).
+    Hoje o ``resumo`` para no primeiro termo destacado (``<mark>``) e a ementa cola as palavras em volta dos
+    destaques: o teste confere a saída de hoje, e os dois defeitos esperam decisão (PR da mutação do tj-nordeste).
     """
     linha = _tabela("single_page.html").iloc[0]
 
