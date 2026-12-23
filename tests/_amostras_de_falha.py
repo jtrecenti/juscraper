@@ -45,15 +45,7 @@ from juscraper.core.failures import (
 )
 from juscraper.core.sessao import CompressaoNaoSuportadaError
 from juscraper.courts._trf.download import SessaoRenovadaExpiradaError
-
-
-def erro_http(status: int) -> requests.HTTPError:
-    """``HTTPError`` com a resposta de status ``status``, como o ``raise_for_status`` a levanta."""
-    resposta = requests.Response()
-    resposta.status_code = status
-    resposta.url = "https://portal.exemplo/consulta"
-    return requests.HTTPError(f"{status} Error", response=resposta)
-
+from tests._helpers import erro_http
 
 AMOSTRAS: dict[str, Callable[[], BaseException]] = {
     "ImportError": lambda: ImportError("cannot import name 'x' from 'y'"),

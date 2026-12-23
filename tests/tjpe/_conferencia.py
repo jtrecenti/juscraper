@@ -10,13 +10,13 @@ from typing import Any
 
 from juscraper.courts.tjpe.download import cjsg_download
 from juscraper.courts.tjpe.schemas import InputCJSGTJPE
-from tests._conferencia import CasoDeConferencia, RespostaFalsa, lista_vazia, responder, sem_chave, um_item_a_menos
+from tests._conferencia import CasoDeConferencia, lista_vazia, responder, resposta_do_portal, sem_chave, um_item_a_menos
 from tests.tjpe._helpers import sample
 
 
 def _baixar(*amostras: dict[str, Any], paginas: list[int]) -> object:
     inp = InputCJSGTJPE(pesquisa="dano moral", paginas=paginas)
-    respostas = [RespostaFalsa(dados["corpo"], dados["cabecalhos"]) for dados in amostras]
+    respostas = [resposta_do_portal(dados["corpo"], dados["cabecalhos"]) for dados in amostras]
     return cjsg_download(inp, request_fn=responder(*respostas), sleep_time=0)
 
 

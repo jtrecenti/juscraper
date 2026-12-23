@@ -28,6 +28,7 @@ from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNa
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, PastaInesperadaError
 from juscraper.courts.tjmt.download import TJMTJSONInvalidoError
 from juscraper.courts.tjrs.parse import TJRSBuscaError
+from tests._helpers import resposta_falsa
 
 URL = "https://example.test/consulta"
 
@@ -141,10 +142,7 @@ def test_recusa_que_tambem_e_http_error_sobrevive_a_pickle_e_copy(copiar):
     ``_recriar_sem_init`` usa o ``__new__`` da base em C (``ValueError.__new__`` levantaria ``TypeError``) e
     repõe ``args``, que o ``OSError`` de ``__init__`` próprio deixa vazio.
     """
-    resposta = requests.Response()
-    resposta.status_code = 400
-    resposta.url = URL
-    erro = BuscaRecusadaPeloBackendError("Erro", response=resposta)
+    erro = BuscaRecusadaPeloBackendError("Erro", response=resposta_falsa(status=400, url=URL))
 
     copia = copiar(erro)
 

@@ -14,12 +14,12 @@ import functools
 
 import pytest
 import requests
-import responses
 
 from juscraper.core.corpo_json import corpo_json, corpo_json_objeto, exigir_json
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.failures import motivo_falha
 from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo, nos_da_arvore
+from tests._helpers import resposta_falsa
 
 URL = "https://portal.test/api/busca"
 HTML = "<html><body>Sistema em manutencao</body></html>"
@@ -36,9 +36,7 @@ PERMITIDOS: dict[tuple[str, str], str] = {
 
 
 def _resposta(corpo: str, *, content_type: str = "text/html", status: int = 200) -> requests.Response:
-    with responses.RequestsMock() as mock:
-        mock.add(responses.GET, URL, body=corpo, status=status, content_type=content_type)
-        return requests.get(URL, timeout=1)
+    return resposta_falsa(corpo, status, headers={"Content-Type": content_type}, url=URL, encoding="utf-8")
 
 
 def _e_leitura_de_corpo(node: ast.Call) -> bool:
