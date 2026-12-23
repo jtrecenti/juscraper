@@ -24,6 +24,7 @@ from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...core.tls import montar_tls_navegador
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
+from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, motivo_dos_recursos, token_valido
@@ -122,6 +123,8 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
                 tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
                 motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
                 valido=numero_de_processo_valido,
+                # O processo cuja peça gravada sumiu do diretório é pedido de novo, e baixar_pecas pede só ela.
+                refazer=None if pecas_dir is None else partial(arquivo_sumiu, "pecas"),
             ),
             retomada=retomada,
             descricao=f"{self.TRIBUNAL_NAME} {endpoint}",
@@ -345,7 +348,9 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             id_cnj: CNJ único ou lista, com ou sem máscara.
             download_pecas: Baixa o PDF de cada documento do processo, logo
                 depois dos dados; o PDF que já está em ``diretorio`` não é
-                pedido de novo.
+                pedido de novo. Com ``retomada``, o processo gravado cujo PDF
+                não está mais em ``diretorio`` é pedido de novo, com só os
+                PDFs que faltam.
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``;
                 omitido, usa ``download_path`` do construtor.
             **kwargs: Filtros de :class:`InputCpopgTRF1`
