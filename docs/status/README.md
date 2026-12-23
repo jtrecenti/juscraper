@@ -13,6 +13,9 @@ Tabelas geradas em 2026-12-23.
 |---|---|---|---|---|
 | STF | `listar_decisoes` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | STF | `contar_decisoes` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| STF | `listar_pecas` | Não verificado | - | - |
+| STF | `baixar_peca` | Não verificado | - | - |
+| STF | `baixar_pecas` | Não verificado | - | - |
 | STM | `cjsg` | Não verificado | - | - |
 | STM | `listar_processos` | Não verificado | - | - |
 | STM | `movimentacoes` | Não verificado | - | - |

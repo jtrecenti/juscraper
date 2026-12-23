@@ -52,7 +52,9 @@ _TEM_CPF_COMPLETO = re.compile(rb"\.\d{3}-\d{2}")
 SEM_PESSOAS = {
     "tests/datajud/samples/listar_processos/*.json": "o DataJud não publica as partes",
     "tests/stf/samples/collection/*.json": "só contagens",
+    "tests/stf/samples/baixar_peca/*.html": "aviso de documento restrito",
     "tests/stf/samples/contar_decisoes/*.json": "só contagens",
+    "tests/stf/samples/listar_pecas/*.html": "títulos das peças e relator da ADI 3220, sem as partes",
     "tests/*/samples/*/README.md": "descrição dos samples",
     "tests/stm/samples/inteiro_teor/*.html": "página de documento não encontrado",
     "tests/stm/samples/modais/*.html": "notas, legislação e tesauro: magistrados e autores de doutrina",

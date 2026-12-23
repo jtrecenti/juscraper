@@ -30,7 +30,6 @@ from juscraper.courts.tjgo.turnstile import TokensDoTurnstile
 from juscraper.courts.tjmg import download as tjmg_download
 from juscraper.courts.trf1.client import APLICACAO_2G as TRF1_APLICACAO_2G
 from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
-from juscraper.courts.tse.download import INTEIRO_TEOR_URL
 from tests import _contrato_paginas_explicitas as portais
 from tests import _pje_api
 from tests._esaj._cpopg_familia_contract import CNJS as CNJ_DO_CPOPG
@@ -39,7 +38,8 @@ from tests._esaj._cpopg_familia_contract import trocar_o_recaptcha
 from tests._esaj._portal_cjpg import PortalFalso as PortalCjpgEsaj
 from tests._esaj.cjsg import add_get as esaj_add_get
 from tests._esaj.cjsg import add_post as esaj_add_post
-from tests._helpers import PDF_FALSO, corpo_da_pagina, load_sample, load_sample_bytes, registrar_rota_acordao
+from tests._helpers import corpo_da_pagina, load_sample
+from tests._retomada_pasta_completa import DOWNLOADS_EM_LOTE, Chamada
 from tests.datajud._listar_processos_retomada_contract import CNJ_TJMG, CNJ_TJSP
 from tests.datajud._listar_processos_retomada_contract import TAMANHO as DATAJUD_TAMANHO
 from tests.datajud._listar_processos_retomada_contract import _Indice as _IndiceDataJud
@@ -47,22 +47,16 @@ from tests.jusbr import _retomada_contract as jusbr
 from tests.pdpj import _pdpj_retomada_contract as pdpj
 from tests.pdpj._raspador import METODOS_DE_LISTA
 from tests.schemas._registro import INPUT_SCHEMAS, resolve
-from tests.stm import _inteiro_teor_contract as stm_inteiro_teor
+from tests.stf import _pecas as stf_pecas
 from tests.stm import _modais_contract as stm_modais
 from tests.stm import _movimentacoes_contract as stm_movs
 from tests.stm import _processos_contract as stm_processos
 from tests.stm import _sessoes_contract as stm_sessoes
-from tests.tjac._acordao_contract import CNJ as TJAC_PROCESSO
-from tests.tjal._acordao_contract import APELACAO as TJAL_PROCESSO
-from tests.tjal._acordao_contract import JULGAMENTO as TJAL_JULGAMENTO
-from tests.tjam._acordao_contract import APELACAO as TJAM_PROCESSO
-from tests.tjam._acordao_contract import JULGAMENTO as TJAM_JULGAMENTO
 from tests.tjgo._helpers import responder as tjgo_responder
 from tests.tjmg._cjsg_auto_chunk_contract import HOJE, TETO
 from tests.tjmg._cjsg_auto_chunk_contract import _Portal as _PortalTJMG
 from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
 from tests.tjmg._helpers import add_captcha, add_dwr, add_form
-from tests.tjms import _cjpg_contract as tjms_cjpg
 from tests.tjmt._cjsg_contract import API_URL as TJMT_API_URL
 from tests.tjpe import _cpopg_contract as tjpe
 from tests.tjpr._helpers import add_ementa_completa as tjpr_add_ementa_completa
@@ -71,8 +65,6 @@ from tests.tjpr._helpers import add_search_page as tjpr_add_search_page
 from tests.tjrj import _cjsg as tjrj
 from tests.tjrr import _cjsg_contract as tjrr
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
-from tests.tjsp import _acordao_contract as tjsp_acordao
-from tests.tjsp import _sentenca_contract as tjsp_sentenca
 from tests.tjto._cjsg_contract import _add_post as tjto_add_post
 from tests.trf1 import _cposg_contract as trf1_cposg
 from tests.trf3 import _api as trf3_api
@@ -82,8 +74,6 @@ from tests.trf3._cjsg_mock import add_search as trf3_add_search
 from tests.trf5 import _cpopg as trf5_cpopg
 
 pytestmark = pytest.mark.usefixtures("txtcaptcha_falso")  # o do TJMG; nos demais, não é usado
-
-Chamada = Callable[[Path], Any]
 
 
 def _trf3(_mocker) -> Chamada:
@@ -262,13 +252,9 @@ def _stm_baixar_modais(_mocker) -> Chamada:
     )
 
 
-def _stm_baixar_inteiros_teores(_mocker) -> Chamada:
-    stm_inteiro_teor.registrar_pdf(stm_inteiro_teor.URL_EPROC)
-    cjsg = stm_inteiro_teor.tabela_cjsg(stm_inteiro_teor.URL_EPROC)
-    # O destino fica fora da pasta: o PDF já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
-    return lambda pasta: jus.scraper("stm", sleep_time=0).baixar_inteiros_teores(
-        cjsg, pasta.parent / "destino", retomada=pasta
-    )
+def _stf_listar_pecas(_mocker) -> Chamada:
+    stf_pecas.registrar_autos()
+    return lambda pasta: jus.scraper("stf", sleep_time=0).listar_pecas([stf_pecas.INCIDENTE], retomada=pasta)
 
 
 def _trf1_cposg(_mocker) -> Chamada:
@@ -311,46 +297,6 @@ def _tjpe(_mocker) -> Chamada:
     return lambda pasta: jus.scraper("tjpe", sleep_time=0).cpopg([tjpe.CNJ], retomada=pasta)
 
 
-def _acordao_por_processo(sigla: str, cenario: str, cnj: str, julgamento: str) -> Callable[[Any], Chamada]:
-    """O acórdão pela movimentação do processo, com as rotas gravadas de ``registrar_rota_acordao``."""
-
-    def registrar(_mocker) -> Chamada:
-        raspador = jus.scraper(sigla, sleep_time=0)
-        registrar_rota_acordao(sigla, cenario, raspador.BASE_URL, raspador.CPOSG_PATH)
-        tabela = pd.DataFrame({"processo": [cnj], "data_julgamento": [julgamento]})
-        return lambda pasta: raspador.baixar_acordaos_por_processo(
-            tabela, pasta.parent / "baixados", retomada=pasta
-        )
-
-    return registrar
-
-
-def _acordao_do_cjsg(sigla: str) -> Callable[[Any], Chamada]:
-    """O acórdão pelo ``cd_acordao`` do cjsg (``cjsg/getArquivo.do``): um pedido por linha."""
-
-    def registrar(_mocker) -> Chamada:
-        raspador = jus.scraper(sigla, sleep_time=0)
-        responses.add(
-            responses.GET, f"{raspador.BASE_URL}cjsg/getArquivo.do", body=PDF_FALSO, content_type="application/pdf"
-        )
-        tabela = pd.DataFrame({"cd_acordao": ["1001", "1002"], "cd_foro": ["0", "0"]})
-        return lambda pasta: raspador.baixar_acordaos(tabela, pasta.parent / "baixados", retomada=pasta)
-
-    return registrar
-
-
-def _sentenca(registrar_portal: Callable[[], None], sigla: str, linha: dict[str, Any]) -> Callable[[Any], Chamada]:
-    """A sentença do cjpg (``cjpg/obterArquivo.do``, a pasta e o ``getPDF.do``), de uma linha."""
-
-    def registrar(_mocker) -> Chamada:
-        registrar_portal()
-        raspador = jus.scraper(sigla, sleep_time=0)
-        tabela = pd.DataFrame([linha])
-        return lambda pasta: raspador.baixar_sentencas(tabela, pasta.parent / "baixados", retomada=pasta)
-
-    return registrar
-
-
 def _pdpj_lista(metodo: str) -> Callable[[Any], Chamada]:
     """As consultas por CNJ do PDPJ: o mesmo laço de itens, cada método com o endpoint dele."""
 
@@ -382,15 +328,6 @@ def _jusbr_download_documents(_mocker) -> Chamada:
     return lambda pasta: raspador.download_documents(jusbr.tabela_base(), retomada=pasta)
 
 
-def _tse_inteiros_teores(_mocker) -> Chamada:
-    pdf = load_sample_bytes("tse", "inteiro_teor/pdf_puro.bin")
-    for codigo in ("2972172", "3522031"):
-        responses.add(responses.GET, f"{INTEIRO_TEOR_URL}/{codigo}", body=pdf, content_type="application/pdf")
-    return lambda pasta: jus.scraper("tse", sleep_time=0).baixar_inteiros_teores(
-        [2972172, 3522031], diretorio=pasta / "pdfs", retomada=pasta / "retomada"
-    )
-
-
 def _datajud(_mocker) -> Chamada:
     """Dois aliases, uma parte de cursor para cada: a pasta completa não consulta o índice nem conta de novo."""
     for alias in ("api_publica_tjsp", "api_publica_tjmg"):
@@ -417,51 +354,21 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("stm", "pautas"): _stm_pautas,
     ("stm", "movimentacoes"): _stm_movimentacoes,
     ("stm", "baixar_modais"): _stm_baixar_modais,
-    ("stm", "baixar_inteiros_teores"): _stm_baixar_inteiros_teores,
+    ("stf", "listar_pecas"): _stf_listar_pecas,
     ("trf1", "cposg"): _trf1_cposg,
     ("trf3", "cpopg"): _trf3_processual("cpopg", BASE_URL_1G, "50211226520184036100"),
     ("trf3", "cposg"): _trf3_processual("cposg", BASE_URL_2G, "50211226520184036100"),
     ("trf5", "cpopg"): _trf5,
     ("tjpe", "cpopg"): _tjpe,
     **{(sigla, "cpopg"): _cpopg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
-    ("tjac", "baixar_acordaos_por_processo"): _acordao_por_processo(
-        "tjac", "dois_acordaos", TJAC_PROCESSO, "13/04/2026"
-    ),
-    ("tjal", "baixar_acordaos_por_processo"): _acordao_por_processo(
-        "tjal", "apelacao", TJAL_PROCESSO, TJAL_JULGAMENTO
-    ),
-    ("tjam", "baixar_acordaos_por_processo"): _acordao_por_processo(
-        "tjam", "apelacao", TJAM_PROCESSO, TJAM_JULGAMENTO
-    ),
-    ("tjsp", "baixar_acordaos_por_processo"): _acordao_por_processo(
-        "tjsp", "modal_incidentes", tjsp_acordao.CNJ, "21/09/2026"
-    ),
-    ("tjce", "baixar_acordaos"): _acordao_do_cjsg("tjce"),
-    ("tjsp", "baixar_acordaos"): _acordao_do_cjsg("tjsp"),
-    ("tjms", "baixar_sentencas"): _sentenca(
-        tjms_cjpg.registrar_sentenca,
-        "tjms",
-        {
-            "cd_processo": tjms_cjpg.CD_PROCESSO, "cd_foro": tjms_cjpg.CD_FORO,
-            "nm_alias": tjms_cjpg.NM_ALIAS, "cd_documento": tjms_cjpg.CD_DOCUMENTO,
-        },
-    ),
-    ("tjsp", "baixar_sentencas"): _sentenca(
-        tjsp_sentenca.registrar_sentenca,
-        "tjsp",
-        {
-            "cd_processo": tjsp_sentenca.CD_PROCESSO, "cd_foro": tjsp_sentenca.CD_FORO,
-            "nm_alias": None, "cd_documento": tjsp_sentenca.CD_DOCUMENTO,
-        },
-    ),
     **{(sigla, "cjpg"): _esaj_cjpg(sigla) for sigla in ("tjms", "tjsp")},
     ("tjmt", "cjsg"): _tjmt,
     **{("tjto", metodo): _tjto(metodo) for metodo in ("cjsg", "cjpg")},
     **{("pdpj", metodo): _pdpj_lista(metodo) for metodo in ("cpopg", "existe", "movimentos", "partes")},
     ("pdpj", "download_documents"): _pdpj_download_documents,
     ("jusbr", "download_documents"): _jusbr_download_documents,
-    ("tse", "baixar_inteiros_teores"): _tse_inteiros_teores,
     ("datajud", "listar_processos"): _datajud,
+    **DOWNLOADS_EM_LOTE,
 }
 
 _LOTE = "test_retomada_contract.py::test_lote_interrompido_retoma_so_o_que_falta_e_da_o_mesmo_resultado"

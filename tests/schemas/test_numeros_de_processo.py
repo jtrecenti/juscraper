@@ -31,11 +31,17 @@ from pydantic.fields import FieldInfo
 from juscraper.common.celula import celula_vazia
 from juscraper.schemas import NumeroDeProcessoConferido
 from juscraper.schemas.lote import IdsDoLote
+from tests._tooling import exigir_sem_sobra
 from tests.schemas._filtro_de_lista_sem_item_vazio import _tem_lista
 from tests.schemas._registro import payload_minimo, resolve, schemas_mapeados
 
 #: Nomes de campo de número de processo nos ``Input*``.
 _NOMES = frozenset({"id_cnj", "numero_processo", "numeros_processo", "processo", "processos"})
+
+#: Campos com esses nomes que não recebem o número CNJ, com o motivo.
+_SEM_NUMERO_CNJ = {
+    ("InputListarPecasSTF", "processos"): "o STF acha o processo pela classe e número ou pelo incidente",
+}
 
 _CNJ = "1000000-00.2024.8.26.0100"
 #: Número solto que nenhum campo aceita: vazio, em branco, curto, só letras, com letra junto dos 20 dígitos
@@ -50,7 +56,7 @@ def _e_lote(info: FieldInfo) -> bool:
 
 
 def _campos() -> list[Any]:
-    vistos: set[tuple[str, str]] = set()
+    vistos: set[tuple[str, str]] = set(_SEM_NUMERO_CNJ)
     casos = []
     for mapeado in schemas_mapeados():
         schema = resolve(mapeado.modulo, mapeado.classe)
@@ -90,6 +96,11 @@ def test_a_varredura_acha_as_consultas():
     }
     assert esperados <= ids
     assert len(ids) >= 13
+
+
+def test_excecoes_ainda_existem():
+    campos = {(resolve(m.modulo, m.classe).__name__, c) for m in schemas_mapeados() for c in m.schema.model_fields}
+    exigir_sem_sobra("_SEM_NUMERO_CNJ", _SEM_NUMERO_CNJ, campos)
 
 
 @pytest.mark.parametrize(("schema", "campo"), CAMPOS)

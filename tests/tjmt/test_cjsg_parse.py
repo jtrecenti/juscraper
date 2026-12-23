@@ -118,7 +118,7 @@ def test_cjsg_parse_preserva_datas_dos_formatos_do_portal(amostra, julgamento, p
     assert tabela.loc[0, "data_publicacao"] == publicacao
 
 
-def test_cjsg_parse_valida_o_timestamp_inteiro_e_aceita_outros_formatos():
+def test_cjsg_parse_le_so_o_iso_estrito():
     primeiro = _resultado("Acordao")
     primeiro["dataJulgamento"] = "2024-02-30T00:00:00"
     primeiro["dataPublicacao"] = "2024-02-29T25:00:00-03:00"
@@ -129,8 +129,11 @@ def test_cjsg_parse_valida_o_timestamp_inteiro_e_aceita_outros_formatos():
     tabela = TJMTScraper().cjsg_parse([_pagina(primeiro, segundo)])
 
     assert tabela.loc[0, ["data_julgamento", "data_publicacao"]].isna().all()
-    assert tabela.loc[1, "data_julgamento"] == date(2024, 2, 29)
+    # Fora do ISO, a data sai vazia, como em todo conversor do formato ("Datas na saída" do CONTRIBUTING).
+    assert tabela["data_julgamento"].isna()[1]
+    # Com fuso, o dia como escrito, e a data com a hora fica de fora.
     assert tabela.loc[1, "data_publicacao"] == date(2024, 3, 1)
+    assert tabela["data_hora_publicacao"].isna()[1]
 
 
 def test_cjsg_publico_processa_decisao_monocratica(mocker):

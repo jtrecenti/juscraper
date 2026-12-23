@@ -2,7 +2,7 @@
 import pandas as pd
 
 from juscraper.common.texto import normalizar_texto
-from juscraper.core.tabelas import coerce_date_columns
+from juscraper.core.tabelas import coerce_iso_date_columns
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
@@ -42,5 +42,5 @@ def cjsg_parse(resultados_brutos: list) -> pd.DataFrame:
             })
 
     df = pd.DataFrame(rows, columns=_COLUNAS)
-    coerce_date_columns(df, ["data_publicacao"])
+    coerce_iso_date_columns(df, ["data_publicacao"], com_hora=True)
     return df

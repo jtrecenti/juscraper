@@ -17,7 +17,7 @@ import pandas as pd
 import pytest
 
 from juscraper.aggregators.falcao.parse import data_juntada
-from juscraper.common.datas import ler_data_br, ler_data_hora_br, ler_data_iso
+from juscraper.common.datas import ler_data_br, ler_data_e_hora_iso, ler_data_hora_br, ler_data_iso
 from juscraper.core.tabelas import coerce_br_date_columns
 from tests._ast_do_pacote import (
     CONVERSORES_DA_DATA_DO_USUARIO,
@@ -233,3 +233,49 @@ def test_data_do_usuario_so_por_ler_data_usuario():
 )
 def test_ler_data_iso_so_aaaa_mm_dd(texto, esperado):
     assert ler_data_iso(texto) == esperado
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        # PJe (dataDistribuicao): com milissegundos, com e sem fuso.
+        ("2021-12-22T10:25:23.531", date(2021, 12, 22)),
+        ("2021-12-22T23:10:17-03:00", date(2021, 12, 22)),
+        ("2021-12-22T23:10:17Z", date(2021, 12, 22)),
+        ("2021-12-22T10:25", date(2021, 12, 22)),
+        ("2021-12-22", date(2021, 12, 22)),
+        ("8201-01-01T00:00:00", date(8201, 1, 1)),
+        ("2021-12-22Tlixo", None),
+        ("2021-12-22T25:00:00", None),
+        # TJPE (dataJulgamentoString): espaço no lugar do ``T``.
+        ("2021-12-22 10:25:23.88", date(2021, 12, 22)),
+        ("2021-12-22  10:25:23", None),
+        ("2021-02-30T10:00", None),
+    ],
+)
+def test_ler_data_iso_com_hora_confere_e_descarta_a_hora(texto, esperado):
+    assert ler_data_iso(texto, com_hora=True) == esperado
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        ("2021-12-22T10:25:23.531", datetime.fromisoformat("2021-12-22T10:25:23.531000")),
+        # PDPJ e TJPE cortam os zeros dos milissegundos; o nanossegundo fica no microssegundo.
+        ("2020-04-22T19:28:49.17", datetime.fromisoformat("2020-04-22T19:28:49.170000")),
+        ("2021-12-22 10:25:23.123456789", datetime.fromisoformat("2021-12-22T10:25:23.123456")),
+        ("2021-12-22T10:25", datetime.fromisoformat("2021-12-22T10:25")),
+        ("8201-01-01T08:00:00", datetime.fromisoformat("8201-01-01T08:00")),
+        # Sem hora, ou com fuso, que pediria a conversão para o horário local.
+        ("2021-12-22", None),
+        ("2021-12-22T23:10:17-03:00", None),
+        ("2021-12-22T23:10:17Z", None),
+        ("2021-12-22T25:00:00", None),
+        ("2021-02-30T10:00", None),
+        (None, None),
+    ],
+)
+def test_ler_data_e_hora_iso_guarda_a_hora_sem_fuso(texto, esperado):
+    data, data_hora = ler_data_e_hora_iso(texto)
+    assert data_hora == esperado
+    assert data == ler_data_iso(texto, com_hora=True)

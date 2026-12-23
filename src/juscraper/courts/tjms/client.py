@@ -1,9 +1,11 @@
 """Scraper for the Tribunal de Justiça de Mato Grosso do Sul (TJMS)."""
+from contextlib import AbstractContextManager
 from typing import Any
 
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cjpg import EsajCjpgScraper
 from .._esaj.cpopg import EsajCpopgScraper
+from .._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_da_busca
 
 
 # O cpopg, o cjpg e o cjsg vêm por três mixins da família, e a soma passa de ``max-parents`` sem ser hierarquia funda.
@@ -31,7 +33,6 @@ class TJMSScraper(EsajCpopgScraper, EsajCjpgScraper, EsajAcordaoCjsgScraper):  #
     BASE_URL = "https://esaj.tjms.jus.br/"
     TRIBUNAL_NAME = "TJMS"
     CPOPG_PATH = "cpopg5/"
-    CPOPG_RECAPTCHA = True
     # O cjsg do TJMS serve 100 decisões por página, nas abas de acórdãos e de monocráticas (medido em 28/11/2026).
     CJSG_RESULTADOS_POR_PAGINA = 100
 
@@ -46,3 +47,7 @@ class TJMSScraper(EsajCpopgScraper, EsajCjpgScraper, EsajAcordaoCjsgScraper):  #
         """Cria o raspador; os argumentos estão na docstring da classe."""
         super().__init__(download_path=download_path, sleep_time=sleep_time, **kwargs)
         self.navegador = navegador
+
+    def _captcha_do_cpopg(self) -> AbstractContextManager[RecaptchaDoCpopg | None]:
+        """O reCAPTCHA v3 da busca do ``cpopg``, com os tokens do Chrome de ``navegador``."""
+        return recaptcha_da_busca(self.url_cpopg, self.TRIBUNAL_NAME, self.navegador)

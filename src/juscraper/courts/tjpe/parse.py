@@ -6,7 +6,7 @@ from datetime import date
 
 import pandas as pd
 
-from juscraper.common.datas import ler_data_iso
+from juscraper.common.datas import ler_data_e_hora_iso, ler_data_iso
 from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import PaginaInesperadaError
 
@@ -19,6 +19,8 @@ COLUNAS = [
     "orgao_julgador",
     "data_julgamento",
     "data_publicacao",
+    "data_hora_julgamento",
+    "data_hora_publicacao",
     "ementa",
     "acordao",
     "decisao",
@@ -45,19 +47,17 @@ def _texto(valor: object) -> str | None:
     return normalizar_texto(html.unescape(sem_marca)).strip() or None
 
 
-def _data(valor: object) -> date | None:
-    """A data de ``dataJulgamentoString`` ou ``dataPublicacaoString`` (``AAAA-MM-DD``, com ou sem a hora)."""
-    return ler_data_iso(valor[:10]) if isinstance(valor, str) else None
-
-
 def data_julgamento(item: dict) -> date | None:
     """A data de julgamento de uma decisão da API, que a divisão por data confere com a janela."""
-    return _data(item.get("dataJulgamentoString"))
+    return ler_data_iso(item.get("dataJulgamentoString"), com_hora=True)
 
 
 def _linha(item: dict) -> dict:
     """Uma decisão da API nas colunas de :data:`COLUNAS`."""
     tipo = item.get("tipoSentenca")
+    # ``AAAA-MM-DD``, com ou sem a hora: o dia em ``data_*`` e, com a hora, ``data_hora_*``.
+    julgamento, hora_do_julgamento = ler_data_e_hora_iso(item.get("dataJulgamentoString"))
+    publicacao, hora_da_publicacao = ler_data_e_hora_iso(item.get("dataPublicacaoString"))
     return {
         # O processo físico antigo pode não ter NPU: fica o número antigo.
         "processo": item.get("npu") or item.get("numAntigo"),
@@ -66,8 +66,10 @@ def _linha(item: dict) -> dict:
         "assunto": _texto(item.get("descrAssuntoCNJ")),
         "relator": _texto(item.get("relator")),
         "orgao_julgador": _texto(item.get("nomeOrgaoJulgador")),
-        "data_julgamento": data_julgamento(item),
-        "data_publicacao": _data(item.get("dataPublicacaoString")),
+        "data_julgamento": julgamento,
+        "data_publicacao": publicacao,
+        "data_hora_julgamento": hora_do_julgamento,
+        "data_hora_publicacao": hora_da_publicacao,
         "ementa": _texto(item.get("textoEmenta")),
         "acordao": _texto(item.get("textoAcordao")),
         "decisao": _texto(item.get("textoDecisao")),
@@ -82,7 +84,8 @@ def cjsg_parse(raw_pages: list[dict]) -> pd.DataFrame:
 
     Uma linha por decisão, com as colunas de :data:`COLUNAS`, também na busca
     vazia. Os textos saem sem as entidades HTML com que a API os entrega; as
-    datas, como ``date``.
+    datas, como ``date``, e a hora, quando a API a grava junto da data, em
+    ``data_hora_julgamento`` e ``data_hora_publicacao`` (``datetime``).
 
     Raises:
         PaginaInesperadaError: Uma página sem a lista ``jurisprudencias``.

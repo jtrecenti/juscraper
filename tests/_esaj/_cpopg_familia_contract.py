@@ -36,7 +36,8 @@ def url_cpopg(sigla: str) -> str:
 
 
 def tem_recaptcha(sigla: str) -> bool:
-    return _classe(sigla).CPOPG_RECAPTCHA
+    """Se o raspador troca o CAPTCHA do ``cpopg``, que na família não há (o reCAPTCHA do TJMS)."""
+    return _classe(sigla)._captcha_do_cpopg is not EsajCpopgScraper._captcha_do_cpopg  # noqa: SLF001 - o gancho é interno
 
 
 def rotas_da_busca(sigla: str) -> list[str]:

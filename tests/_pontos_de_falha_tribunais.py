@@ -10,6 +10,7 @@ funções ``esperado_*`` deste módulo, derivadas de ``destino_da_falha`` e
 from __future__ import annotations
 
 import logging
+import warnings
 from datetime import date
 from pathlib import Path
 from types import SimpleNamespace
@@ -240,6 +241,27 @@ def _cposg_do_tjmg(exc: BaseException, _request: pytest.FixtureRequest, monkeypa
     return subiu or (LINHA if pedidos == numeros else ENCERRA)
 
 
+def _lista_de_pecas_do_stf(
+    exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> str:
+    """Dois incidentes; a página do 1º levanta ``exc``. O pedido do 2º diz se o lote seguiu."""
+    pedidos: list[str] = []
+    incidentes = ["1", "2"]
+
+    def pedir(_url: str, _perfil: str, params: dict[str, str]) -> SimpleNamespace:
+        pedidos.append(params["seqobjetoincidente"])
+        if len(pedidos) == 1:
+            raise exc
+        return SimpleNamespace(text="")
+
+    stf = jus.scraper("stf", sleep_time=0)
+    monkeypatch.setattr(stf, "_pedir_dos_autos", pedir)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)  # o aviso das falhas tem teste em tests/stf
+        subiu = sobe_ou(exc, lambda: stf.listar_pecas(incidentes))
+    return subiu or (LINHA if pedidos == incidentes else ENCERRA)
+
+
 def _ementa_do_tjpr(exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch) -> str:
     """A ementa truncada; o pedido da completa levanta ``exc``. A linha fica com a truncada e o aviso."""
     celula = css_first(parse_html('<td><div id="ementa1">Texto truncado</div><a>Leia mais..</a></td>'), "td")
@@ -361,6 +383,7 @@ def _ambos_no_tjsp(exc: BaseException, request: pytest.FixtureRequest, monkeypat
 
 
 PONTOS: dict[str, Ponto] = {
+    "courts/stf/client.py:STFScraper._pecas_do_processo": Ponto(esperado_no_lote, _lista_de_pecas_do_stf),
     "courts/_esaj/acordao.py:EsajAcordaoScraper._conferir_empate_depois_de_gravar": Ponto(
         esperado_so_propaga, _acordao_por_processo
     ),

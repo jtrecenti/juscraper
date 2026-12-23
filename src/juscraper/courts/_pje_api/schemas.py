@@ -5,6 +5,8 @@ recebem as mesmas opções e entregam as mesmas colunas.
 """
 from __future__ import annotations
 
+from datetime import date, datetime
+
 from pydantic import BaseModel
 
 from ...schemas import CnjInputBase, DownloadPecasMixin, RetomadaMixin
@@ -19,8 +21,9 @@ class CamposProcessoPJe(BaseModel):
 
     # ``polo_ativo``, ``polo_passivo`` e ``outros_interessados`` são listas de
     # ``{participante, nome, tipo, situacao, principal, procuradoria,
-    # segredo_justica}``; ``movimentacoes``, de ``{data, descricao, documento}``;
-    # ``documentos``, de ``{id, data, descricao, binario}``. ``pecas`` e
+    # segredo_justica}``; ``movimentacoes``, de ``{data, data_hora, descricao,
+    # documento}``; ``documentos``, de ``{id, data, data_hora, descricao,
+    # binario}``, com ``data`` em ``date`` e ``data_hora`` em ``datetime``. ``pecas`` e
     # ``pecas_falhas`` só existem com ``download_pecas=True``: os caminhos dos
     # PDFs gravados e ``[{"id", "motivo_falha"}]`` das peças que faltam. Recurso
     # que a API não entregou (erro HTTP depois das tentativas) sai ``None``.
@@ -31,7 +34,8 @@ class CamposProcessoPJe(BaseModel):
     processo: str
     classe: str | None = None
     assunto: str | None = None
-    data_distribuicao: str | None = None
+    data_distribuicao: date | None = None
+    data_hora_distribuicao: datetime | None = None
     orgao_julgador: str | None = None
     orgao_julgador_colegiado: str | None = None
     jurisdicao: str | None = None

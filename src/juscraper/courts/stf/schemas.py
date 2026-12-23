@@ -1,14 +1,17 @@
-"""Schemas de ``listar_decisoes`` e ``contar_decisoes`` do STF."""
+"""Schemas da busca de decisões e das peças do STF."""
 from __future__ import annotations
 
-from typing import Annotated, ClassVar, Literal
+from typing import Annotated, Any, ClassVar, Literal
 
+import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...common.identidade import ImpressaoNaIdentidade
 from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    DiretorioMixin,
     NoneUsaOPadrao,
     OutputCJSGBase,
     PaginasMixin,
@@ -16,6 +19,7 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
+from ...schemas.lote import IdsDoLote, Recusa
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
 
 MAX_TAMANHO_PAGINA = 250
@@ -71,3 +75,57 @@ class OutputContarDecisoesSTF(BaseModel):
     n: int
 
     model_config = ConfigDict(extra="allow")
+
+
+def _dica_do_incidente_solto(valor: object) -> str:
+    """A saída para o incidente passado como número, sem lista."""
+    return f'; passe como texto ("{valor}") ou numa lista' if isinstance(valor, int) else ""
+
+
+class InputListarPecasSTF(RetomadaMixin):
+    """Filtros de :meth:`STFScraper.listar_pecas`."""
+
+    # Os itens não são conferidos aqui: o que não é processo vira linha ``entrada_invalida``, sem pedido.
+    processos: Annotated[
+        list[Any],
+        IdsDoLote(
+            str | int | None,
+            recusa=Recusa(
+                "processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles",
+                coluna="processo",
+                dica=_dica_do_incidente_solto,
+            ),
+        ),
+        ImpressaoNaIdentidade(),
+    ]
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class OutputListarPecasSTF(BaseModel):
+    """Colunas de :meth:`STFScraper.listar_pecas`."""
+
+    processo: str | None = None
+    incidente: str | None = None
+    grupo: str | None = None
+    titulo: str | None = None
+    situacao: Literal["disponivel", "excluida", "indisponivel"] | None = None
+    id_peca: str | None = None
+    url_peca: str | None = None
+    motivo_falha: str | None = None
+
+    model_config = ConfigDict(extra="allow")
+
+
+class InputBaixarPecasSTF(DiretorioMixin, RetomadaMixin):
+    """Filtros de :meth:`STFScraper.baixar_pecas`."""
+
+    pecas: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarPecasSTF(OutputListarPecasSTF):
+    """Colunas de :meth:`STFScraper.baixar_pecas`: as do :class:`OutputListarPecasSTF` e o PDF."""
+
+    caminho_peca: str | None = None

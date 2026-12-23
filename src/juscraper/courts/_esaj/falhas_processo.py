@@ -33,7 +33,7 @@ from ...core.failures import (
     capturar_falha_do_item,
     motivo_do_item,
 )
-from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote
+from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, seguidos
 from .processo import SINAL_NAO_ENCONTRADO
 from .tentativas import TentativasEsgotadasError
 
@@ -43,6 +43,7 @@ if TYPE_CHECKING:
 # Processos seguidos com o CAPTCHA recusado (o reCAPTCHA do cpopg do TJMS) que
 # encerram o lote: insistir num CAPTCHA que está recusando só prolonga a recusa.
 CAPTCHA_ESGOTADO_SEGUIDOS = 2
+_CAPTCHA_RECUSANDO = seguidos(MOTIVO_CAPTCHA_ESGOTADO, CAPTCHA_ESGOTADO_SEGUIDOS)
 
 TabelaDoProcesso = Callable[[list[Path], dict[str, str]], "pd.DataFrame | dict[str, pd.DataFrame]"]
 """O que vai para a pasta da retomada de um processo: as tabelas dos arquivos dele, ou as de ``{CNJ: motivo}``."""
@@ -137,7 +138,7 @@ def baixar_processos(
                 lambda id_cnj: anotar(id_cnj, _Processo(_baixar_um(id_cnj, baixar, logger))),
                 lambda id_cnj, motivo: anotar(id_cnj, _Processo(motivo)),
                 sleep_time=0,
-                encerrar=_captcha_recusando,
+                encerrar=_CAPTCHA_RECUSANDO,
                 valido=numero_de_processo_valido,
             ),
             descricao="Baixando processos",
@@ -233,7 +234,7 @@ def _baixar_na_retomada(
             lambda _id_cnj, motivo: _Processo(motivo),
             # A pausa entre os processos fica no download de cada grau, como sem retomada.
             sleep_time=0,
-            encerrar=_captcha_recusando,
+            encerrar=_CAPTCHA_RECUSANDO,
             tabela_do_item=tabela,
             motivo_na_pasta=_Processo.motivo_na_pasta,
             valido=numero_de_processo_valido,
@@ -241,12 +242,6 @@ def _baixar_na_retomada(
         retomada=retomada,
         descricao="Baixando processos",
     )
-
-
-def _captcha_recusando(processos: list[_Processo]) -> bool:
-    """Se os últimos :data:`CAPTCHA_ESGOTADO_SEGUIDOS` processos saíram ``captcha_esgotado``."""
-    ultimos = processos[-CAPTCHA_ESGOTADO_SEGUIDOS:]
-    return len(ultimos) == CAPTCHA_ESGOTADO_SEGUIDOS and all(p.motivo == MOTIVO_CAPTCHA_ESGOTADO for p in ultimos)
 
 
 def _baixar_um(id_cnj: str, baixar: Callable[[str], bool], logger: logging.Logger) -> str | None:
