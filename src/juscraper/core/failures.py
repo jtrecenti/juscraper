@@ -24,8 +24,8 @@ from tqdm import tqdm
 if TYPE_CHECKING:
     import pandas as pd
 
-from juscraper.core.avisos import avisar
-from juscraper.core.celula import rotulo_da_celula
+from juscraper.common.avisos import avisar
+from juscraper.common.celula import rotulo_da_celula
 from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
@@ -443,7 +443,7 @@ def avisar_falhas(
 ) -> None:
     """Emite um único ``UserWarning`` ao fim de uma coleta concluída.
 
-    Aponta para quem chamou o método público (:func:`juscraper.core.avisos.avisar`);
+    Aponta para quem chamou o método público (:func:`juscraper.common.avisos.avisar`);
     com alguma falha ``bloqueio_anti_bot``, sai :class:`BloqueioAntiBotWarning`.
 
     Args:

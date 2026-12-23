@@ -36,8 +36,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationInfo, field_validator, model_validator
 
-from ..core.avisos import avisar
-from ..utils.pagination import selecao_de_paginas
+from ..common.avisos import avisar
+from ..common.selecao import selecao_de_paginas
 from .types import DataConvertida, InteiroSemBool, PaginasNormalizadas
 
 

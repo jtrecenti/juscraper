@@ -20,7 +20,8 @@ from typing import TYPE_CHECKING, Generic, NamedTuple, TypedDict, TypeVar
 
 from tqdm import tqdm
 
-from juscraper.core.avisos import avisar
+from juscraper.common.avisos import avisar
+from juscraper.common.janelas_de_data import partir_em
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
@@ -40,7 +41,6 @@ from juscraper.utils.busca_com_teto import (
     ListasDaJanela,
     nome_da_lista,
 )
-from juscraper.utils.janelas_de_data import partir_em
 from juscraper.utils.listas_da_divisao import Anotacao, Lista
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,

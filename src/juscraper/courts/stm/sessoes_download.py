@@ -13,7 +13,7 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import LoteDeItens, avisar_falhas, consultar_processo, exemplos_do_aviso
 from ...core.http import RequestFn

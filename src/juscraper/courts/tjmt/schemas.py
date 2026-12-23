@@ -5,6 +5,7 @@ from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field, ValidationInfo, field_validator
 
+from ...common.texto import sem_acento
 from ...schemas import (
     AutoChunkMixin,
     DataPublicacaoMixin,
@@ -16,7 +17,6 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
-from ...utils.texto import sem_acento
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJMTScraper``.
 TipoConsulta = Literal["Acordao", "DecisaoMonocratica"]
@@ -37,7 +37,7 @@ def normalizar_nome(valor: str) -> str:
     """O nome de relator, órgão julgador ou classe como a API o casa.
 
     Junta os espaços, tira os acentos e passa a maiúsculas. Com
-    :func:`~juscraper.utils.texto.sem_acento`, e não ``para_ascii``: os nomes
+    :func:`~juscraper.common.texto.sem_acento`, e não ``para_ascii``: os nomes
     da API mantêm "ª" e "º" ("2ª CAMARA").
     """
     return sem_acento(" ".join(valor.strip().split())).upper()

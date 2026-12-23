@@ -27,7 +27,7 @@ from pydantic import BaseModel
 import juscraper
 import juscraper.aggregators
 import juscraper.courts
-from juscraper.core.lote import DownloadEmLote
+from juscraper.utils.lote import DownloadEmLote
 from tests._tooling import carregar_script
 
 _TABELA_COBERTURA = carregar_script(
@@ -58,7 +58,7 @@ FORA_DO_REGISTRO: dict[str, str] = {
     **dict.fromkeys(DOCUMENTOS, _DOCUMENTO),
 }
 
-#: Tribunais com download em lote (``juscraper.core.lote.baixar_em_lote``), nos mapas de Input e de Output.
+#: Tribunais com download em lote (``juscraper.utils.lote.baixar_em_lote``), nos mapas de Input e de Output.
 _COM_BAIXAR_ACORDAOS = ("tjce", "tjms", "tjsp")
 _COM_BAIXAR_ACORDAOS_POR_PROCESSO = ("tjac", "tjal", "tjam", "tjsp")
 _COM_BAIXAR_SENTENCAS = ("tjms", "tjsp")
@@ -134,7 +134,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     # Busca de jurisprudencia do STF (acordaos e monocraticas).
     ("stf", "listar_decisoes"): ("juscraper.courts.stf.schemas", "InputListarDecisoesSTF"),
     ("stf", "contar_decisoes"): ("juscraper.courts.stf.schemas", "InputContarDecisoesSTF"),
-    # Downloads em lote (``juscraper.core.lote.baixar_em_lote``). Acordao:
+    # Downloads em lote (``juscraper.utils.lote.baixar_em_lote``). Acordao:
     # ``baixar_acordaos`` pelo ``cd_acordao`` (``_esaj/acordao_cjsg.py``) e
     # ``baixar_acordaos_por_processo`` pela movimentacao (``_esaj/acordao.py``),
     # com a mesma assinatura.
@@ -369,7 +369,7 @@ def metodos_publicos(cls: type) -> dict[str, str]:
 
 @cache
 def lote_do_endpoint(raspador: type, endpoint: str) -> DownloadEmLote | None:
-    """O :class:`~juscraper.core.lote.DownloadEmLote` que o metodo usa, se o endpoint e download em lote.
+    """O :class:`~juscraper.utils.lote.DownloadEmLote` que o metodo usa, se o endpoint e download em lote.
 
     Le os nomes globais que o codigo do metodo carrega (``co_names``), e nao o
     texto: o nome citado so em docstring ou comentario nao conta.

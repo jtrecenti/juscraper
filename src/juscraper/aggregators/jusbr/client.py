@@ -11,8 +11,9 @@ import pandas as pd
 import requests
 from pydantic import ValidationError
 
+from ...common.celula import texto_da_celula
+from ...common.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
 from ...core.auth import validar_jwt
-from ...core.celula import texto_da_celula
 from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -27,9 +28,8 @@ from ...core.failures import (
     rotulo_do_documento,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
-from ...core.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...core.parse_utils import clean_document_text
-from ...utils.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
+from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...utils.pagination import Chamada
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin

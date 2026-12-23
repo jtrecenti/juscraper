@@ -30,10 +30,10 @@ from urllib.parse import parse_qs, urlparse
 
 import requests
 
+from juscraper.common.cnj import format_cnj
 from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.courts.trf6.client import TRF6Scraper
 from juscraper.courts.trf6.download import build_search_payload, fetch_form, is_captcha_error, submit_search
-from juscraper.utils.cnj import format_cnj
 
 from ._util import dump, respostas_da_sessao, respostas_do_cpopg, samples_dir_for
 

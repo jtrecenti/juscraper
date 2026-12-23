@@ -47,7 +47,9 @@ from typing import Any, ClassVar
 import pandas as pd
 import requests
 
-from ...core.celula import celula_vazia, texto_da_celula
+from ...common.caminhos import safe_path_component
+from ...common.celula import celula_vazia, texto_da_celula
+from ...common.cnj import clean_cnj, format_cnj
 from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
@@ -59,10 +61,8 @@ from ...core.failures import (
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
 from ...core.html import HtmlElement, css_first, element_text
-from ...core.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...core.parse_utils import ler_data_br
-from ...utils import safe_path_component
-from ...utils.cnj import clean_cnj, format_cnj
+from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...utils.pagination import Chamada
 from ...utils.params import ler_data_usuario
 from .base import EsajSearchScraper
@@ -189,7 +189,7 @@ def parse_movimentacoes(
         PaginaInesperadaError: Linha sem data legível, ou link de documento
             sem ``cddocumento``.
         ValueError: ``cddocumento`` impróprio para nome de arquivo (ver
-            :func:`~juscraper.utils.safe_path_component`).
+            :func:`~juscraper.common.caminhos.safe_path_component`).
     """
     etapa = f"movimentações do cdProcesso {cd_processo}"
     movimentacoes: list[Movimentacao] = []
@@ -233,7 +233,7 @@ def _resposta_inesperada(cnj: str) -> Generator[None, None, None]:
 def codigo_da_linha(campo: str, valor: object, formato: re.Pattern[str], origem: str) -> str:
     """Código de uma coluna do cjsg ou do cjpg, validado contra o formato que o eSAJ usa.
 
-    A célula é lida por :func:`~juscraper.core.celula.texto_da_celula`: aceita
+    A célula é lida por :func:`~juscraper.common.celula.texto_da_celula`: aceita
     o ``float`` inteiro (``3834193.0``, também o do numpy), que a coluna
     numérica vira ao voltar de CSV ou parquet com alguma célula vazia, e
     recusa o ``bool``. A célula vazia é ``""``, que ``formato`` aceita ou não.
@@ -267,7 +267,7 @@ def so_do_esaj(baixar: Callable[[Any], str], fontes: frozenset[str]) -> Callable
 
     É o ``FONTES_FORA_DO_ESAJ`` do raspador (a linha do eproc no TJSP): o
     documento dela não está no eSAJ. A célula ``fonte`` se lê por
-    :func:`~juscraper.core.celula.texto_da_celula`; a tabela sem a coluna vai
+    :func:`~juscraper.common.celula.texto_da_celula`; a tabela sem a coluna vai
     toda a ``baixar``.
 
     Raises:

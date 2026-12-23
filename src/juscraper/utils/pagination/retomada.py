@@ -36,12 +36,12 @@ if sys.platform == "win32":  # pragma: no cover - Windows
 else:
     import fcntl
 
-from ...core.avisos import avisar, listar_com_resto
+from ...common.avisos import avisar, listar_com_resto
+from ...common.identidade import diferencas_da_busca, identidade_da_busca, sem_campos_retirados
 from ...core.download import ErroDeGravacaoError
 from ...core.exceptions import ColetaParcialError, PastaRecusadaError
 from ...core.failures import descrever_erro, repetir_resolve
 from . import _tabelas
-from ._identidade import diferencas_da_busca, identidade_da_busca, sem_campos_retirados
 from .chaves import chave_canonica, chave_da_parte, chaves_canonicas
 
 if TYPE_CHECKING:

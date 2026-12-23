@@ -11,6 +11,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
+from juscraper.common.janelas_de_data import partir_ao_meio, partir_em
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.busca_com_teto import descrever_contagem
 from juscraper.utils.divisao_por_data import (
@@ -24,7 +25,6 @@ from juscraper.utils.divisao_por_data import (
     baixar_dividindo_por_data,
     leitores_json,
 )
-from juscraper.utils.janelas_de_data import partir_ao_meio, partir_em
 from juscraper.utils.pagination import RespostaJson, selecao_de_paginas
 from tests._helpers import pasta_da_retomada, relogio_do_intervalo
 from tests.utils._divisao_por_data import (  # noqa: F401 - fixtures

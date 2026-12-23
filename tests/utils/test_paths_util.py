@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from juscraper.utils import safe_path_component
+from juscraper.common.caminhos import safe_path_component
 
 
 @pytest.mark.parametrize(

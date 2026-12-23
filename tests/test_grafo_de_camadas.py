@@ -2,10 +2,10 @@
 
 Este módulo é a fonte única da verdade das camadas de ``src/juscraper``:
 
-- **L0 (fundações puras):** helpers sem rede, sem HTML e sem orquestração de coleta.
-- **L1 (infraestrutura):** ``core/`` (rede, HTTP, TLS, WAF, captcha, HTML, arquivos, matriz de falhas).
+- **L0 (fundações puras):** ``common/`` (helpers sem rede, sem HTML e sem orquestração de coleta).
+- **L1 (infraestrutura):** ``core/`` (rede, HTTP, TLS, WAF, captcha, HTML, arquivos, exceções, matriz de falhas).
 - **L2 (contratos):** ``schemas/`` (modelos e tipos pydantic; depende só de L0 e de si mesmo, nunca de L1).
-- **L3 (orquestração):** ``utils/`` de coleta/paginação/retomada/parâmetros e ``core/lote.py``.
+- **L3 (orquestração):** ``utils/`` (coleta, paginação, retomada, lotes, divisão por data, pipeline de parâmetros).
 - **L4 (famílias compartilhadas):** ``courts/_*`` (``_esaj``, ``_trf``, ``_pje_api``, ``_cjsg.py``) e
   ``aggregators/_*``.
 - **L5 (raspadores concretos):** ``courts/<tribunal>/`` e ``aggregators/<agregador>/``, isolados entre si.
@@ -32,7 +32,6 @@ from collections import defaultdict
 from pathlib import Path
 
 from tests._ast_do_pacote import arvores_do_pacote
-from tests._grafo_de_camadas import MODULOS_L0
 
 CAMADA_FUNDACOES = 0
 CAMADA_INFRA = 1
@@ -52,8 +51,6 @@ NOMES_DAS_CAMADAS: dict[int, str] = {
     CAMADA_FACHADA: "L6 (fachada)",
 }
 
-MODULOS_L3_EM_CORE: frozenset[str] = frozenset({"core/lote.py"})
-
 MODULOS_L6: frozenset[str] = frozenset(
     {
         "__init__.py",
@@ -62,28 +59,11 @@ MODULOS_L6: frozenset[str] = frozenset(
     }
 )
 
-# Exceções transitórias da Fase 1 (serão removidas na Fase 2, após o merge dos PRs de
-# `utils/params.py` e `utils/pagination/`): funcionam como catraca — qualquer nova violação
-# reprova, e resolver uma exceção sem tirá-la daqui também reprova.
-EXCECOES_DE_CAMADA: dict[tuple[str, str], str] = {
-    ("schemas/consulta.py", "utils/pagination/__init__.py"): "Fase 2: importar ImpressaoNaIdentidade de _identidade",
-    ("schemas/mixins.py", "utils/pagination/__init__.py"): "Fase 2: importar selecao_de_paginas de selecao",
-    ("schemas/types.py", "utils/pagination/__init__.py"): "Fase 2: importar Paginas de selecao",
-    ("schemas/types.py", "utils/params.py"): "Fase 2: extrair _FORMATOS_ACEITOS para módulo puro de datas",
-}
-
-
 CLIENTES_HTTP_PROIBIDOS_EM_PARSE: frozenset[str] = frozenset({"requests", "httpx", "curl_cffi", "playwright"})
 MODULOS_IO_PROIBIDOS_EM_PARSE: frozenset[str] = frozenset({"core/http.py", "core/download.py"})
 
-
-_CAMADA_EXPLICITA: dict[str, int] = {
-    **dict.fromkeys(MODULOS_L6, CAMADA_FACHADA),
-    **dict.fromkeys(MODULOS_L0, CAMADA_FUNDACOES),
-    **dict.fromkeys(MODULOS_L3_EM_CORE, CAMADA_ORQUESTRACAO),
-}
-
 _CAMADA_POR_TOPO: dict[str, int] = {
+    "common": CAMADA_FUNDACOES,
     "core": CAMADA_INFRA,
     "schemas": CAMADA_SCHEMAS,
     "utils": CAMADA_ORQUESTRACAO,
@@ -92,8 +72,8 @@ _CAMADA_POR_TOPO: dict[str, int] = {
 
 def camada_de(rel: str) -> int:
     """Devolve o nível da camada (0 a 6) para o caminho relativo a ``src/juscraper``."""
-    if rel in _CAMADA_EXPLICITA:
-        return _CAMADA_EXPLICITA[rel]
+    if rel in MODULOS_L6:
+        return CAMADA_FACHADA
     topo = rel.split("/", 1)[0]
     if topo in _CAMADA_POR_TOPO:
         return _CAMADA_POR_TOPO[topo]
@@ -296,14 +276,9 @@ def _violacoes_parser_com_io(arvores: dict[str, ast.Module]) -> list[str]:
     return violacoes
 
 
-def _violacoes_de_camada(
-    arvores: dict[str, ast.Module],
-    excecoes: dict[tuple[str, str], str] | None = None,
-) -> tuple[list[str], list[tuple[str, str]]]:
-    """Devolve ``(novas_violacoes, excecoes_obsoletas)``."""
-    permitidas = {} if excecoes is None else excecoes
-    vistas_nas_excecoes: set[tuple[str, str]] = set()
-    novas: list[str] = []
+def _violacoes_de_camada(arvores: dict[str, ast.Module]) -> list[str]:
+    """Devolve as inversões de camada (e ``schemas/`` importando L1) encontradas."""
+    violacoes: list[str] = []
 
     for origem, destino, em_tc in _extrair_arestas(arvores):
         co, cd = camada_de(origem), camada_de(destino)
@@ -311,17 +286,12 @@ def _violacoes_de_camada(
         schema_em_infra = co == CAMADA_SCHEMAS and cd == CAMADA_INFRA
         if not (inversao or schema_em_infra):
             continue
-        par = (origem, destino)
-        if par in permitidas:
-            vistas_nas_excecoes.add(par)
-            continue
         tipo = "TYPE_CHECKING" if em_tc else "runtime"
-        novas.append(
+        violacoes.append(
             f"{origem} [{NOMES_DAS_CAMADAS[co]}] -> {destino} [{NOMES_DAS_CAMADAS[cd]}] ({tipo})"
         )
 
-    obsoletas = sorted(set(permitidas) - vistas_nas_excecoes)
-    return novas, obsoletas
+    return violacoes
 
 
 def _violacoes_de_isolamento(arvores: dict[str, ast.Module]) -> list[str]:
@@ -367,14 +337,10 @@ def test_parsers_sem_http_ou_download() -> None:
 
 
 def test_camadas_sem_inversao() -> None:
-    novas, obsoletas = _violacoes_de_camada(arvores_do_pacote(), EXCECOES_DE_CAMADA)
-    assert not novas, (
+    violacoes = _violacoes_de_camada(arvores_do_pacote())
+    assert not violacoes, (
         "Inversão de camada (ou schemas/ importando infraestrutura L1); "
-        "extraia o contrato/helper para L0 ou L2, ou inverta com Protocol:\n" + "\n".join(novas)
-    )
-    assert not obsoletas, (
-        "Exceções transitórias já resolvidas — remova-as de EXCECOES_DE_CAMADA em "
-        "tests/test_grafo_de_camadas.py:\n" + "\n".join(f"{o} -> {d}" for o, d in obsoletas)
+        "extraia o contrato/helper para L0 ou L2, ou inverta com Protocol:\n" + "\n".join(violacoes)
     )
 
 
@@ -392,6 +358,7 @@ def test_gate_pega_inversoes_ciclos_e_acoplamento_lateral() -> None:
         "__init__.py": ast.parse(
             "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from juscraper.courts.tjsp.client import A\n"
         ),
+        "common/avisos.py": ast.parse("from juscraper.core.http import RequestFn\n"),
         "core/http.py": ast.parse("from juscraper import __version__\n"),
         "core/failures.py": ast.parse(
             "from typing import TYPE_CHECKING\n"
@@ -434,14 +401,11 @@ def test_gate_pega_inversoes_ciclos_e_acoplamento_lateral() -> None:
         "courts/tjpr/parse.py -> requests",
     ]
 
-    novas, obsoletas = _violacoes_de_camada(
-        ficticias,
-        {("schemas/consulta.py", "utils/params.py"): "obsoleta de teste"},
-    )
-    assert any("core/http.py" in v and "__init__.py" in v for v in novas)
-    assert any("core/failures.py" in v and "utils/pagination/retomada.py" in v for v in novas)
-    assert any("schemas/types.py" in v and "core/http.py" in v for v in novas)
-    assert obsoletas == [("schemas/consulta.py", "utils/params.py")]
+    violacoes = _violacoes_de_camada(ficticias)
+    assert any("common/avisos.py" in v and "core/http.py" in v for v in violacoes)
+    assert any("core/http.py" in v and "__init__.py" in v for v in violacoes)
+    assert any("core/failures.py" in v and "utils/pagination/retomada.py" in v for v in violacoes)
+    assert any("schemas/types.py" in v and "core/http.py" in v for v in violacoes)
 
     laterais = _violacoes_de_isolamento(ficticias)
     assert any("courts/tjsp/client.py" in v and "courts/tjba/client.py" in v for v in laterais)
