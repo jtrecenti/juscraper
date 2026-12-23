@@ -23,14 +23,13 @@ _UM_DIA = timedelta(days=1)
 @given(
     _DATAS,
     st.integers(min_value=0, max_value=3000),
-    st.integers(min_value=0, max_value=400),
-    st.one_of(st.none(), st.integers(min_value=1, max_value=3)),
+    st.integers(min_value=1, max_value=3),
     _FORMATOS,
 )
-@example(date(2024, 2, 29), 800, 366, 1, "%d/%m/%Y")
-@example(date(2023, 3, 1), 366, 366, 1, "%d/%m/%Y")
+@example(date(2024, 2, 29), 800, 1, "%d/%m/%Y")
+@example(date(2023, 3, 1), 366, 1, "%d/%m/%Y")
 def test_janelas_cobrem_o_intervalo_sem_buraco_e_cabem_no_limite(
-    inicio: date, dias: int, max_dias: int, max_anos: int | None, formato: str
+    inicio: date, dias: int, max_anos: int, formato: str
 ) -> None:
     """As janelas cobrem o pedido do início ao fim, sem buraco nem dia repetido, e cada uma cabe no limite.
 
@@ -41,9 +40,7 @@ def test_janelas_cobrem_o_intervalo_sem_buraco_e_cabem_no_limite(
     """
     fim = inicio + timedelta(days=dias)
     janelas = list(
-        iter_date_windows(
-            inicio.strftime(formato), fim.strftime(formato), max_dias=max_dias, max_anos=max_anos, formato=formato
-        )
+        iter_date_windows(inicio.strftime(formato), fim.strftime(formato), max_anos=max_anos, formato=formato)
     )
     lidas = [(_ler(a, formato), _ler(b, formato)) for a, b in janelas]
     assert lidas[0][0] == inicio
@@ -51,7 +48,7 @@ def test_janelas_cobrem_o_intervalo_sem_buraco_e_cabem_no_limite(
     for (_, fim_anterior), (comeco, _) in pairwise(lidas):
         assert comeco == fim_anterior + _UM_DIA
     for a, b in janelas:
-        validate_intervalo_datas(a, b, OpcoesDoIntervalo(max_dias=max_dias, max_anos=max_anos, formato=formato))
+        validate_intervalo_datas(a, b, OpcoesDoIntervalo(max_anos=max_anos, formato=formato))
 
 
 def _ler(texto: str | None, formato: str) -> date:
@@ -64,7 +61,7 @@ def test_limite_aberto_volta_numa_janela_so(inicio: date | None, fim: date | Non
     """Com um limite aberto, a busca vai inteira, como pedida: quem decide o alcance é o servidor."""
     assume(inicio is None or fim is None)
     texto = (inicio.isoformat() if inicio else None, fim.isoformat() if fim else None)
-    assert list(iter_date_windows(*texto, formato="%Y-%m-%d")) == [texto]
+    assert list(iter_date_windows(*texto, max_anos=1, formato="%Y-%m-%d")) == [texto]
 
 
 @given(_DATAS, st.integers(min_value=1, max_value=20000))

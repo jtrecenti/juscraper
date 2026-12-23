@@ -284,7 +284,7 @@ def validate_intervalo_datas(
             f"'{opcoes.rotulo}_fim' ({data_fim})."
         )
 
-    if opcoes.max_anos is not None and dt_fim >= _limite_exclusivo_janela(dt_inicio, 0, opcoes.max_anos):
+    if opcoes.max_anos is not None and dt_fim >= _limite_exclusivo_janela(dt_inicio, opcoes.max_anos):
         dica = " ou use cjsg()/cjpg() com auto_chunk=True (default)" if opcoes.rotulo == "data_julgamento" else ""
         raise ValueError(
             f"{opcoes.origem} aceita no máximo {opcoes.max_anos} ano(s) entre '{opcoes.rotulo}_inicio' e "
@@ -344,7 +344,6 @@ def converter_intervalo_usuario(datas: dict, rotulo: str, formato: str) -> Inter
 # auto-chunk divide o intervalo e baixa tudo. Definida em BR; convertida para
 # o formato do backend pelo ``fill_open_ended_dates``. Em ``date``, piso da divisão por data (TJMT, TJPB, TJRO).
 OPEN_ENDED_DATE_FLOOR_DATE = date(1990, 1, 1)
-OPEN_ENDED_DATE_FLOOR = OPEN_ENDED_DATE_FLOOR_DATE.strftime("%d/%m/%Y")
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -359,7 +358,7 @@ class OpcoesDeDatasAbertas:
         aviso: Com ``False``, preenche sem o ``UserWarning``: o auto-chunk do eSAJ completa o par só para
             decidir as janelas, e o aviso sai de quem o preenche de fato.
         piso: A data mais antiga que o portal aceita, do ``PISO_DA_DATA`` do schema (TJRR: 01/01/2006), no
-            lugar de ``OPEN_ENDED_DATE_FLOOR``. O ``_fim`` anterior a ele fica sem ``_inicio``, para o schema o
+            lugar de ``OPEN_ENDED_DATE_FLOOR_DATE``. O ``_fim`` anterior a ele fica sem ``_inicio``, para o schema o
             recusar pela data mínima, e não pelo início que ninguém passou.
     """
 
@@ -379,7 +378,7 @@ def fill_open_ended_dates(datas: dict, opcoes: OpcoesDeDatasAbertas | None = Non
     paginador iterar sobre dezenas de milhares de páginas.
 
     - Só ``_inicio``: ``_fim = data de hoje`` (no formato canônico).
-    - Só ``_fim``: ``_inicio = OPEN_ENDED_DATE_FLOOR`` (``"01/01/1990"`` em
+    - Só ``_fim``: ``_inicio = OPEN_ENDED_DATE_FLOOR_DATE`` (``"01/01/1990"`` em
       BR, ``"1990-01-01"`` em ISO), ou ``piso``, no formato canônico.
 
     Em ambos os casos emite :class:`UserWarning` orientando o usuário a
@@ -423,10 +422,8 @@ def fill_open_ended_dates(datas: dict, opcoes: OpcoesDeDatasAbertas | None = Non
             )
 
 
-def _limite_exclusivo_janela(inicio: datetime, max_dias: int, max_anos: int | None) -> datetime:
+def _limite_exclusivo_janela(inicio: datetime, max_anos: int) -> datetime:
     """Primeiro dia que uma janela iniciada em ``inicio`` já não pode alcançar."""
-    if max_anos is None:
-        return inicio + timedelta(days=max_dias + 1)
     # 29/02 vira 28/02, o mais conservador entre 28/02 e 01/03 quando o ano de chegada não é bissexto.
     dia = 28 if (inicio.month, inicio.day) == (2, 29) else inicio.day
     return inicio.replace(year=inicio.year + max_anos, day=dia)
@@ -436,16 +433,14 @@ def iter_date_windows(
     data_inicio: str | None,
     data_fim: str | None,
     *,
-    max_dias: int = 366,
-    max_anos: int | None = None,
+    max_anos: int,
     formato: str = "%d/%m/%Y",
 ) -> Iterator[tuple[str | None, str | None]]:
-    """Divide o intervalo inclusivo em janelas disjuntas no mesmo formato das datas de entrada.
+    """Divide o intervalo inclusivo em janelas disjuntas de até ``max_anos`` anos, no formato das datas de entrada.
 
-    Com um limite aberto ou uma janela só, mantém o par original. Com
-    ``max_anos``, cada janela termina na véspera do aniversário do início
-    (regra do eSAJ, inclusive em anos bissextos). Com ``max_dias``, o limite
-    é a diferença em dias entre as duas datas.
+    Com um limite aberto ou uma janela só, mantém o par original. Cada janela
+    termina na véspera do aniversário do início (regra do eSAJ, inclusive em
+    anos bissextos).
 
     Raises:
         ValueError: Data inválida, intervalo invertido ou limite inválido.
@@ -461,15 +456,15 @@ def iter_date_windows(
             f"data_inicio ({data_inicio}) é posterior a data_fim ({data_fim})."
         )
 
-    if (max_anos is not None and max_anos < 1) or max_dias < 0:
-        raise ValueError(f"max_anos deve ser >= 1 e max_dias >= 0 (recebido: {max_anos=}, {max_dias=}).")
-    if dt_fim < _limite_exclusivo_janela(dt_inicio, max_dias, max_anos):
+    if max_anos < 1:
+        raise ValueError(f"max_anos deve ser >= 1 (recebido: {max_anos}).")
+    if dt_fim < _limite_exclusivo_janela(dt_inicio, max_anos):
         yield (data_inicio, data_fim)
         return
 
     cursor = dt_inicio
     while cursor <= dt_fim:
-        seguinte = _limite_exclusivo_janela(cursor, max_dias, max_anos)
+        seguinte = _limite_exclusivo_janela(cursor, max_anos)
         fim = min(seguinte - timedelta(days=1), dt_fim)
         yield cursor.strftime(formato), fim.strftime(formato)
         cursor = seguinte
@@ -868,7 +863,6 @@ def apply_input_pipeline_search(  # noqa: PLR0913 - monta o inp: datas nominais 
 
 __all__ = [
     "DATE_CANONICAL",
-    "OPEN_ENDED_DATE_FLOOR",
     "OPEN_ENDED_DATE_FLOOR_DATE",
     "IntervaloDeDatas",
     "OpcoesDeDatasAbertas",

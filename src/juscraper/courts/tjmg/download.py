@@ -73,7 +73,7 @@ RESULTS_PER_PAGE = 10
 # 4.140 acórdãos de março de 2025 respondeu na última página, a 414.
 MAX_RESULTS = 5000
 # Início das janelas quando a busca dividida por data não informa
-# ``data_julgamento_inicio``: o piso da biblioteca (``OPEN_ENDED_DATE_FLOOR``).
+# ``data_julgamento_inicio``: o piso da biblioteca (``OPEN_ENDED_DATE_FLOOR_DATE``).
 # Medido em 30/11/2026: "dano moral" sem data tem 492.297 resultados, e de
 # 01/01/1990 a 31/12/2005, 20.273.
 PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE

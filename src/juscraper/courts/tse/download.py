@@ -25,11 +25,10 @@ from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalid
 
 PESQUISA_API = "https://sjur-pesquisa-api.tse.jus.br"
 PESQUISA_ROTA = "sjur-pesquisa-backend/rest/public/pesquisa"
-PESQUISA_URL = f"{PESQUISA_API}/tse/{PESQUISA_ROTA}"
 INTEIRO_TEOR_URL = "https://sjur-servicos.tse.jus.br/sjur-servicos/rest/download/pdf"
 
 CATALOGOS = ("classes", "relatorias", "eleicoes", "normas")
-"""Sub-rotas de ``PESQUISA_URL`` que devolvem um catálogo do formulário."""
+"""Sub-rotas da pesquisa que devolvem um catálogo do formulário (:func:`catalogo_url`)."""
 
 TRIBUNAIS = (
     "tse",
