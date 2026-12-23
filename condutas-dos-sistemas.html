@@ -773,6 +773,13 @@
 <p>No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acórdãos eletrônicos e nulo nos demais, conforme o ano: nos 100 primeiros acórdãos eletrônicos de “dano moral” julgados em março de cada ano, a ementa vinha em 100 de 2015, 2 de 2017, 18 de 2019, 72 de 2021, 89 de 2023, 90 de 2025 e 60 de 2026 (18/12/2026). As decisões monocráticas não têm o campo, e nos processos físicos o texto da decisão traz o dispositivo.</p>
 <p><em>Fonte:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/713">#713</a>.</p>
 </section>
+<section id="ementa-cortada-em-2-000-caracteres">
+<h3>Ementa cortada em 2.000 caracteres<a class="headerlink" href="#ementa-cortada-em-2-000-caracteres" title="Link para este cabeçalho">¶</a></h3>
+<p><strong>O que o sistema faz.</strong> Na busca de jurisprudência do TJRN, a ementa dos acórdãos vindos do SAJ, o sistema antigo do tribunal, para em 2.000 caracteres, no meio da frase ou da palavra. Em 22/12/2026, nos 200 primeiros acórdãos do SAJ com “dano moral”, 44 (22%) tinham a ementa com exatamente 2.000 caracteres, e nenhuma era maior. Fora dessa busca, o corte é mais raro: 9 de 240 acórdãos do SAJ, 30 por ano em oito anos de 2005 a 2020. Nos 200 primeiros do PJe, o sistema atual, nenhuma parava aí.</p>
+<p><strong>Por que passa despercebido.</strong> Não há reticências nem aviso. Só chama atenção quem lê o fim do texto ou estranha tantas ementas do mesmo tamanho.</p>
+<p><strong>O efeito na pesquisa.</strong> O fim da ementa costuma trazer o resultado do julgamento (“recurso conhecido e desprovido”). Quem classifica decisões só por ela perde o desfecho justamente nas mais longas. O texto completo vem na mesma resposta, em outro campo, e o juscraper o entrega na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>. Esse campo tem outra armadilha: em parte dos acórdãos do SAJ, vem sem nenhum acento (“Apelacao Civel”). Foram os 200 da busca por “dano moral” e 128 dos 240 da outra amostra. Procurar “apelação” na coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> da tabela não acha essas decisões; tire os acentos dos dois lados antes de comparar. Os textos sem acento também começam com um cabeçalho que repete a ementa, e quem conta palavras a conta duas vezes.</p>
+<p><em>Fontes:</em> <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/226">#226</a> e <a class="reference external" href="https://github.com/jtrecenti/juscraper/pull/1274">#1274</a> (medição de 22/12/2026).</p>
+</section>
 <section id="linha-de-sentenca-sem-a-sentenca">
 <h3>Linha de sentença sem a sentença<a class="headerlink" href="#linha-de-sentenca-sem-a-sentenca" title="Link para este cabeçalho">¶</a></h3>
 <p><strong>O que o sistema faz.</strong> Na consulta de sentenças de primeiro grau do TJSP (o CJPG), parte das linhas vem sem o texto da decisão. No piloto do tjsp-criminal (ações penais ordinárias de 04/09/2023, novembro de 2026), 28% das linhas vieram assim, e as que a pesquisadora abriu eram certidões de trânsito em julgado. Em 16/12/2026, foram 151 de 530 linhas (28,5%) nas ações penais ordinárias de 04/09/2023 e 180 de 539 (33,4%) nas de 05/09/2023.</p>
@@ -1030,6 +1037,7 @@
 </li>
 <li><a class="reference internal" href="#conteudo-escondido-ou-misturado">6. Conteúdo escondido ou misturado</a><ul>
 <li><a class="reference internal" href="#ementa-repetida-e-ementa-que-nao-existe">Ementa repetida, e ementa que não existe</a></li>
+<li><a class="reference internal" href="#ementa-cortada-em-2-000-caracteres">Ementa cortada em 2.000 caracteres</a></li>
 <li><a class="reference internal" href="#linha-de-sentenca-sem-a-sentenca">Linha de sentença sem a sentença</a></li>
 <li><a class="reference internal" href="#ementa-pendente-de-liberacao-no-lugar-do-texto">Ementa “pendente de liberação” no lugar do texto</a></li>
 <li><a class="reference internal" href="#movimentacoes-atras-de-um-botao">Movimentações atrás de um botão</a></li>

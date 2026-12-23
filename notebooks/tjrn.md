@@ -1,6 +1,6 @@
 # TJRN: Tribunal de Justiça do Rio Grande do Norte
 
-Raspador de jurisprudência do TJRN, pela API do Elasticsearch (o programa de busca do portal). Este notebook mostra a busca (`cjsg`), as colunas, uma ementa (o resumo da decisão), os filtros e a busca no inteiro teor.
+Raspador de jurisprudência do TJRN, pela API do Elasticsearch (o programa de busca do portal). Este notebook mostra a busca (`cjsg`), as colunas, uma ementa (o resumo da decisão), o texto completo, os filtros e a busca no inteiro teor.
 
 | Funcionalidade   | Disponível   |
 |------------------|--------------|
@@ -21,11 +21,11 @@ df.head(3)
 ```
 
 ```myst-ansi
-(20, 11)
+(20, 12)
 ```
 
 ```myst-ansi
-Baixando páginas TJRN: 100%|██████████| 2/2 [00:01<00:00,  1.36it/s]
+Baixando páginas TJRN: 100%|██████████| 2/2 [00:01<00:00,  1.46it/s]
 ```
 
 ## Colunas disponíveis
@@ -39,25 +39,27 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(10, 11)
-```
-
-```myst-ansi
-Baixando páginas TJRN: 100%|██████████| 1/1 [00:00<00:00, 25115.59it/s]
+(10, 12)
 ```
 
 ## Ver uma ementa
 
 ```ipython3
-print(df['ementa'].iloc[0][:300])
+print(df['ementa'].iloc[0].partition('EMENTA:')[2].strip()[:300])
 ```
 
 ```myst-ansi
-APELAÇÃO CÍVEL Nº 0801608-23.2025.8.20.5100
-APELANTE: LUZIA MARIA DA COSTA SILVA
-ADVOGADOS: JONH LENNO DA SILVA ANDRADE E RAYSSA VITORIA GONÇALVES DA SILVA
-APELADAS: ASPECIR PREVIDÊNCIA E UNIÃO SEGURADORA S.A. - VIDA E PREVIDÊNCIA
-ADVOGADOS: MARCELO NORONHA PEIXOTO E JULIANO DELESPORTE DOS SANTOS TU
+DIREITO DO CONSUMIDOR E PROCESSUAL CIVIL. APELAÇÃO CÍVEL. AÇÃO DE OBRIGAÇÃO DE FAZER CUMULADA COM INDENIZAÇÃO POR DANOS MORAIS. PRELIMINAR DE NÃO CONHECIMENTO PARCIAL DO RECURSO POR AUSÊNCIA DE INTERESSE RECURSAL, SUSCITADA DE OFÍCIO. ACOLHIMENTO. MÉRITO. CARTÃO DE CRÉDITO. ANTECIPAÇÃO UNILATERAL DE
+```
+
+## Texto completo da decisão
+
+A coluna `inteiro_teor` traz o texto completo, com um parágrafo por linha, sem pedido extra ao portal. Nas sentenças e na maior parte das decisões monocráticas, que não têm ementa, é o único texto. Nos acórdãos do SAJ, o sistema antigo do tribunal, o portal corta a ementa em 2.000 caracteres, e a completa está no `inteiro_teor`, que em parte deles vem sem acentos (“Apelacao Civel”).
+
+Os textos são longos. Se não precisar deles, tire a coluna com `df.drop(columns='inteiro_teor')`.
+
+```ipython3
+df[['ementa', 'inteiro_teor']].apply(lambda coluna: coluna.str.len()).head(3)
 ```
 
 ## Filtros
@@ -86,11 +88,7 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(10, 11)
-```
-
-```myst-ansi
-Baixando páginas TJRN: 100%|██████████| 1/1 [00:00<00:00, 15887.52it/s]
+(10, 12)
 ```
 
 ## Busca no inteiro teor
@@ -105,9 +103,5 @@ df_sentencas[['processo', 'classe', 'orgao_julgador', 'data_julgamento']].head(3
 ```
 
 ```myst-ansi
-(10, 11)
-```
-
-```myst-ansi
-Baixando páginas TJRN: 100%|██████████| 1/1 [00:00<00:00, 2681.78it/s]
+(10, 12)
 ```

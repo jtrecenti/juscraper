@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/notebooks/tjrn.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="Raspador de jurisprudência do TJRN, pela API do Elasticsearch (o programa de busca do portal). Este notebook mostra a busca ( cjsg), as colunas, uma ementa (o resumo da decisão), os filtros e a bus..." />
-<meta name="description" content="Raspador de jurisprudência do TJRN, pela API do Elasticsearch (o programa de busca do portal). Este notebook mostra a busca ( cjsg), as colunas, uma ementa (o resumo da decisão), os filtros e a bus..." />
+<meta property="og:description" content="Raspador de jurisprudência do TJRN, pela API do Elasticsearch (o programa de busca do portal). Este notebook mostra a busca ( cjsg), as colunas, uma ementa (o resumo da decisão), o texto completo, ..." />
+<meta name="description" content="Raspador de jurisprudência do TJRN, pela API do Elasticsearch (o programa de busca do portal). Este notebook mostra a busca ( cjsg), as colunas, uma ementa (o resumo da decisão), o texto completo, ..." />
 
 <link rel="alternate" type="text/markdown" href="tjrn.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TJRO: Tribunal de Justiça de Rondônia" href="../tribunais/tjro.html"><link rel="prev" title="TJRN: Tribunal de Justiça do Rio Grande do Norte" href="../tribunais/tjrn.html">
@@ -455,7 +455,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjrn-tribunal-de-justica-do-rio-grande-do-norte">
 <h1>TJRN: Tribunal de Justiça do Rio Grande do Norte<a class="headerlink" href="#tjrn-tribunal-de-justica-do-rio-grande-do-norte" title="Link para este cabeçalho">¶</a></h1>
-<p>Raspador de jurisprudência do TJRN, pela API do Elasticsearch (o programa de busca do portal). Este notebook mostra a busca (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), as colunas, uma ementa (o resumo da decisão), os filtros e a busca no inteiro teor.</p>
+<p>Raspador de jurisprudência do TJRN, pela API do Elasticsearch (o programa de busca do portal). Este notebook mostra a busca (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), as colunas, uma ementa (o resumo da decisão), o texto completo, os filtros e a busca no inteiro teor.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -491,10 +491,10 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 11)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 12)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRN: 100%|██████████| 2/2 [00:01&lt;00:00,  1.36it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRN: 100%|██████████| 2/2 [00:01&lt;00:00,  1.46it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -524,6 +524,7 @@
       <th>data_julgamento</th>
       <th>data_publicacao</th>
       <th>ementa</th>
+      <th>inteiro_teor</th>
       <th>sistema</th>
       <th>sigiloso</th>
     </tr>
@@ -531,43 +532,46 @@
   <tbody>
     <tr>
       <th>0</th>
-      <td>0801608-23.2025.8.20.5100</td>
+      <td>0804911-90.2026.8.20.5106</td>
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>
       <td>Segunda Câmara Cível</td>
       <td>ROBERTO FRANCISCO GUEDES LIMA</td>
       <td>Acórdão</td>
-      <td>2026-11-26</td>
-      <td>2026-11-26</td>
-      <td>APELAÇÃO CÍVEL Nº 0801608-23.2025.8.20.5100\nA...</td>
+      <td>2026-12-18</td>
+      <td>2026-12-18</td>
+      <td>APELAÇÃO CÍVEL Nº 0804911-90.2026.8.20.5106\nA...</td>
+      <td>PODER JUDICIÁRIO\nTRIBUNAL DE JUSTIÇA DO ESTAD...</td>
       <td>PJE</td>
       <td>False</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>0804535-75.2024.8.20.5106</td>
+      <td>0801424-93.2023.8.20.5114</td>
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>
       <td>Segunda Câmara Cível</td>
       <td>ROBERTO FRANCISCO GUEDES LIMA</td>
       <td>Acórdão</td>
-      <td>2026-11-26</td>
-      <td>2026-11-26</td>
-      <td>APELAÇÃO CÍVEL Nº 0804535-75.2024.8.20.5106\nA...</td>
+      <td>2026-12-18</td>
+      <td>2026-12-18</td>
+      <td>APELAÇÃO CÍVEL Nº 0801424-93.2023.8.20.5114\nA...</td>
+      <td>PODER JUDICIÁRIO\nTRIBUNAL DE JUSTIÇA DO ESTAD...</td>
       <td>PJE</td>
       <td>False</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>0800222-07.2022.8.20.5150</td>
+      <td>0805603-69.2025.8.20.5124</td>
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>
       <td>Segunda Câmara Cível</td>
       <td>ROBERTO FRANCISCO GUEDES LIMA</td>
       <td>Acórdão</td>
-      <td>2026-11-26</td>
-      <td>2026-11-26</td>
-      <td>APELAÇÃO CÍVEL Nº 0800222-07.2022.8.20.5150\nA...</td>
+      <td>2026-12-18</td>
+      <td>2026-12-18</td>
+      <td>APELAÇÃO CÍVEL Nº 0805603-69.2025.8.20.5124\nA...</td>
+      <td>PODER JUDICIÁRIO\nTRIBUNAL DE JUSTIÇA DO ESTAD...</td>
       <td>PJE</td>
       <td>False</td>
     </tr>
@@ -589,10 +593,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 11)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRN: 100%|██████████| 1/1 [00:00&lt;00:00, 25115.59it/s]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 12)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -622,6 +623,7 @@
       <th>data_julgamento</th>
       <th>data_publicacao</th>
       <th>ementa</th>
+      <th>inteiro_teor</th>
       <th>sistema</th>
       <th>sigiloso</th>
     </tr>
@@ -629,43 +631,46 @@
   <tbody>
     <tr>
       <th>0</th>
-      <td>0801608-23.2025.8.20.5100</td>
+      <td>0804911-90.2026.8.20.5106</td>
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>
       <td>Segunda Câmara Cível</td>
       <td>ROBERTO FRANCISCO GUEDES LIMA</td>
       <td>Acórdão</td>
-      <td>2026-11-26</td>
-      <td>2026-11-26</td>
-      <td>APELAÇÃO CÍVEL Nº 0801608-23.2025.8.20.5100\nA...</td>
+      <td>2026-12-18</td>
+      <td>2026-12-18</td>
+      <td>APELAÇÃO CÍVEL Nº 0804911-90.2026.8.20.5106\nA...</td>
+      <td>PODER JUDICIÁRIO\nTRIBUNAL DE JUSTIÇA DO ESTAD...</td>
       <td>PJE</td>
       <td>False</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>0804535-75.2024.8.20.5106</td>
+      <td>0801424-93.2023.8.20.5114</td>
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>
       <td>Segunda Câmara Cível</td>
       <td>ROBERTO FRANCISCO GUEDES LIMA</td>
       <td>Acórdão</td>
-      <td>2026-11-26</td>
-      <td>2026-11-26</td>
-      <td>APELAÇÃO CÍVEL Nº 0804535-75.2024.8.20.5106\nA...</td>
+      <td>2026-12-18</td>
+      <td>2026-12-18</td>
+      <td>APELAÇÃO CÍVEL Nº 0801424-93.2023.8.20.5114\nA...</td>
+      <td>PODER JUDICIÁRIO\nTRIBUNAL DE JUSTIÇA DO ESTAD...</td>
       <td>PJE</td>
       <td>False</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>0800222-07.2022.8.20.5150</td>
+      <td>0805603-69.2025.8.20.5124</td>
       <td>APELAÇÃO CÍVEL</td>
       <td>Gab. Desª. Sandra Elali na Câmara Cível - Juiz...</td>
       <td>Segunda Câmara Cível</td>
       <td>ROBERTO FRANCISCO GUEDES LIMA</td>
       <td>Acórdão</td>
-      <td>2026-11-26</td>
-      <td>2026-11-26</td>
-      <td>APELAÇÃO CÍVEL Nº 0800222-07.2022.8.20.5150\nA...</td>
+      <td>2026-12-18</td>
+      <td>2026-12-18</td>
+      <td>APELAÇÃO CÍVEL Nº 0805603-69.2025.8.20.5124\nA...</td>
+      <td>PODER JUDICIÁRIO\nTRIBUNAL DE JUSTIÇA DO ESTAD...</td>
       <td>PJE</td>
       <td>False</td>
     </tr>
@@ -678,19 +683,69 @@
 <h2>Ver uma ementa<a class="headerlink" href="#ver-uma-ementa" title="Link para este cabeçalho">¶</a></h2>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'ementa'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">300</span><span class="p">])</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'ementa'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">partition</span><span class="p">(</span><span class="s1">'EMENTA:'</span><span class="p">)[</span><span class="mi">2</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()[:</span><span class="mi">300</span><span class="p">])</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>APELAÇÃO CÍVEL Nº 0801608-23.2025.8.20.5100
-APELANTE: LUZIA MARIA DA COSTA SILVA
-ADVOGADOS: JONH LENNO DA SILVA ANDRADE E RAYSSA VITORIA GONÇALVES DA SILVA
-APELADAS: ASPECIR PREVIDÊNCIA E UNIÃO SEGURADORA S.A. - VIDA E PREVIDÊNCIA
-ADVOGADOS: MARCELO NORONHA PEIXOTO E JULIANO DELESPORTE DOS SANTOS TU
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>DIREITO DO CONSUMIDOR E PROCESSUAL CIVIL. APELAÇÃO CÍVEL. AÇÃO DE OBRIGAÇÃO DE FAZER CUMULADA COM INDENIZAÇÃO POR DANOS MORAIS. PRELIMINAR DE NÃO CONHECIMENTO PARCIAL DO RECURSO POR AUSÊNCIA DE INTERESSE RECURSAL, SUSCITADA DE OFÍCIO. ACOLHIMENTO. MÉRITO. CARTÃO DE CRÉDITO. ANTECIPAÇÃO UNILATERAL DE
 </pre></div>
 </div>
 </div>
+</div>
+</section>
+<section id="texto-completo-da-decisao">
+<h2>Texto completo da decisão<a class="headerlink" href="#texto-completo-da-decisao" title="Link para este cabeçalho">¶</a></h2>
+<p>A coluna <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> traz o texto completo, com um parágrafo por linha, sem pedido extra ao portal. Nas sentenças e na maior parte das decisões monocráticas, que não têm ementa, é o único texto. Nos acórdãos do SAJ, o sistema antigo do tribunal, o portal corta a ementa em 2.000 caracteres, e a completa está no <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, que em parte deles vem sem acentos (“Apelacao Civel”).</p>
+<p>Os textos são longos. Se não precisar deles, tire a coluna com <code class="docutils literal notranslate"><span class="pre">df.drop(columns='inteiro_teor')</span></code>.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">df</span><span class="p">[[</span><span class="s1">'ementa'</span><span class="p">,</span> <span class="s1">'inteiro_teor'</span><span class="p">]]</span><span class="o">.</span><span class="n">apply</span><span class="p">(</span><span class="k">lambda</span> <span class="n">coluna</span><span class="p">:</span> <span class="n">coluna</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">len</span><span class="p">())</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>ementa</th>
+      <th>inteiro_teor</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>6448</td>
+      <td>25415</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>5605</td>
+      <td>23192</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>5726</td>
+      <td>17440</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
 </div>
 </section>
 <section id="filtros">
@@ -719,10 +774,7 @@ ADVOGADOS: MARCELO NORONHA PEIXOTO E JULIANO DELESPORTE DOS SANTOS TU
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 11)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRN: 100%|██████████| 1/1 [00:00&lt;00:00, 15887.52it/s]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 12)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -752,6 +804,7 @@ ADVOGADOS: MARCELO NORONHA PEIXOTO E JULIANO DELESPORTE DOS SANTOS TU
       <th>data_julgamento</th>
       <th>data_publicacao</th>
       <th>ementa</th>
+      <th>inteiro_teor</th>
       <th>sistema</th>
       <th>sigiloso</th>
     </tr>
@@ -768,6 +821,7 @@ ADVOGADOS: MARCELO NORONHA PEIXOTO E JULIANO DELESPORTE DOS SANTOS TU
       <td>2024-06-28</td>
       <td>2024-07-01</td>
       <td>EMENTA: DIREITO CIVIL E CONSUMIDOR. APELAÇÃO C...</td>
+      <td>PODER JUDICIÁRIO\nTRIBUNAL DE JUSTIÇA DO ESTAD...</td>
       <td>PJE</td>
       <td>False</td>
     </tr>
@@ -782,6 +836,7 @@ ADVOGADOS: MARCELO NORONHA PEIXOTO E JULIANO DELESPORTE DOS SANTOS TU
       <td>2024-06-28</td>
       <td>2024-07-02</td>
       <td>EMENTA: PROCESSUAL CIVIL. CONFLITO DE COMPETÊN...</td>
+      <td>PODER JUDICIÁRIO\nTRIBUNAL DE JUSTIÇA DO ESTAD...</td>
       <td>PJE</td>
       <td>False</td>
     </tr>
@@ -796,6 +851,7 @@ ADVOGADOS: MARCELO NORONHA PEIXOTO E JULIANO DELESPORTE DOS SANTOS TU
       <td>2024-06-28</td>
       <td>2024-07-01</td>
       <td>EMENTA: DIREITO CIVIL E CONSUMIDOR. APELAÇÃO C...</td>
+      <td>PODER JUDICIÁRIO\nTRIBUNAL DE JUSTIÇA DO ESTAD...</td>
       <td>PJE</td>
       <td>False</td>
     </tr>
@@ -817,10 +873,7 @@ ADVOGADOS: MARCELO NORONHA PEIXOTO E JULIANO DELESPORTE DOS SANTOS TU
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 11)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRN: 100%|██████████| 1/1 [00:00&lt;00:00, 2681.78it/s]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 12)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -850,24 +903,24 @@ ADVOGADOS: MARCELO NORONHA PEIXOTO E JULIANO DELESPORTE DOS SANTOS TU
   <tbody>
     <tr>
       <th>0</th>
-      <td>0802953-73.2020.8.20.5108</td>
-      <td>PROCEDIMENTO COMUM CÍVEL</td>
-      <td>3ª Vara da Comarca de Pau dos Ferros</td>
-      <td>2026-11-26</td>
+      <td>0816400-07.2025.8.20.5124</td>
+      <td>PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL</td>
+      <td>2º Juizado Especial Cível, Criminal e da Fazen...</td>
+      <td>2026-12-22</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>0866948-80.2026.8.20.5001</td>
-      <td>PROCEDIMENTO DO JUIZADO ESPECIAL DA FAZENDA PÚ...</td>
-      <td>5º Juizado da Fazenda Pública da Comarca de Natal</td>
-      <td>2026-11-26</td>
+      <td>0833898-63.2026.8.20.5001</td>
+      <td>PROCEDIMENTO COMUM CÍVEL</td>
+      <td>13ª Vara Cível da Comarca de Natal</td>
+      <td>2026-12-22</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>0812239-86.2026.8.20.5004</td>
+      <td>0800533-32.2026.8.20.5158</td>
       <td>PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL</td>
-      <td>8º Juizado Especial Cível da Comarca de Natal</td>
-      <td>2026-11-26</td>
+      <td>Juizado Especial Cível, Criminal e da Fazenda ...</td>
+      <td>2026-12-21</td>
     </tr>
   </tbody>
 </table>
@@ -938,6 +991,7 @@ ADVOGADOS: MARCELO NORONHA PEIXOTO E JULIANO DELESPORTE DOS SANTOS TU
 <li><a class="reference internal" href="#busca-basica">Busca básica</a></li>
 <li><a class="reference internal" href="#colunas-disponiveis">Colunas disponíveis</a></li>
 <li><a class="reference internal" href="#ver-uma-ementa">Ver uma ementa</a></li>
+<li><a class="reference internal" href="#texto-completo-da-decisao">Texto completo da decisão</a></li>
 <li><a class="reference internal" href="#filtros">Filtros</a></li>
 <li><a class="reference internal" href="#busca-no-inteiro-teor">Busca no inteiro teor</a></li>
 </ul>

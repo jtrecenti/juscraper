@@ -566,7 +566,11 @@ passa, mas só algumas monocráticas do SAJ, de 2008, têm ementa.</p>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
 <dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">relator</span></code> é o <code class="docutils literal notranslate"><span class="pre">magistrado</span></code> do portal (o juiz,</dt><dd><p>na sentença), e <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> é <code class="docutils literal notranslate"><span class="pre">&quot;Acórdão&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Decisão&quot;</span></code>
-(monocrática) ou <code class="docutils literal notranslate"><span class="pre">&quot;Sentença&quot;</span></code>.
+(monocrática) ou <code class="docutils literal notranslate"><span class="pre">&quot;Sentença&quot;</span></code>. O texto completo sai em
+<code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, com um parágrafo por linha: nas monocráticas e
+nas sentenças, que em geral não têm <code class="docutils literal notranslate"><span class="pre">ementa</span></code>, é o único texto, e
+nos acórdãos do SAJ, cuja <code class="docutils literal notranslate"><span class="pre">ementa</span></code> o portal corta em 2.000
+caracteres, traz a ementa inteira, às vezes sem acentos.
 As datas saem vazias quando o índice grava 30/12/1899 no lugar da
 que falta, nas decisões do SAJ.</p>
 </dd>
