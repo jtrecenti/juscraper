@@ -118,16 +118,17 @@ def guarda_anti_bot(resp: requests.Response, tribunal: str) -> None:
     # Só a família _pje_api fala com o Cloudflare hoje; com um segundo portal, o
     # predicado do cabeçalho sobe para o core, ao lado de core/anti_bot.py.
     if resp.headers.get("cf-mitigated") == "challenge":
+        ray_id = resp.headers.get("cf-ray")
+        mensagem = (
+            f"O Cloudflare do {tribunal} respondeu com um desafio (HTTP {resp.status_code}) em {resp.url}. "
+            "O desafio só se resolve num navegador que executa JavaScript, o que o raspador não faz. "
+            "Aguarde alguns minutos ou troque de IP antes de tentar de novo, o que pode não bastar "
+            "enquanto o Cloudflare desafiar essa conexão."
+        )
+        if ray_id:
+            mensagem += f" Ray ID: {ray_id}."
         raise BotChallengeBlockedError(
-            tribunal,
-            resp.url,
-            bot_manager="Cloudflare",
-            mensagem=(
-                f"O Cloudflare do {tribunal} respondeu com um desafio (HTTP {resp.status_code}) em {resp.url}, "
-                "que só um navegador resolve, executando JavaScript, e o raspador não resolve. "
-                "Aguarde alguns minutos ou troque de IP antes de tentar de novo, o que pode não bastar: "
-                "se o desafio continuar, o Cloudflare está desafiando a própria conexão com TLS de navegador."
-            ),
+            tribunal, resp.url, reference=ray_id, bot_manager="Cloudflare", mensagem=mensagem
         )
 
 

@@ -281,14 +281,15 @@ class BotChallengeBlockedError(_RecriaSemInit):
 
     O sintoma típico é HTTP 403 com corpo curto ``Access Denied``: o IP foi
     limitado, e retentar com a mesma sessão não adianta. A mensagem orienta a
-    aguardar alguns minutos ou trocar de IP. Os métodos com ``motivo_falha``
+    aguardar alguns minutos ou trocar de IP; o bloqueio com outro status ou
+    outra página passa ``mensagem`` própria. Os métodos com ``motivo_falha``
     por linha a registram como
     :data:`juscraper.core.failures.MOTIVO_BLOQUEIO_ANTI_BOT`; os demais a propagam.
 
     Attributes:
         tribunal: Sigla do tribunal ou nome do agregador.
         url: Endereço bloqueado.
-        reference: Referência que o bot manager informa no corpo, quando há.
+        reference: Referência que o bot manager informa no corpo ou nos cabeçalhos, quando há.
         bot_manager: Nome do bloqueador (``"Akamai"``, ``"Cloudflare"``, ``"CloudFront"``, ``"AWS WAF"``,
             ``"F5"``, ``"WAF"``).
     """
@@ -307,7 +308,7 @@ class BotChallengeBlockedError(_RecriaSemInit):
         Args:
             tribunal: Sigla do tribunal ou nome do agregador.
             url: Endereço bloqueado.
-            reference: Referência que o bot manager informa no corpo, quando há.
+            reference: Referência que o bot manager informa no corpo ou nos cabeçalhos, quando há.
             bot_manager: Nome do bloqueador na mensagem.
             mensagem: Texto que substitui a mensagem padrão do HTTP 403.
         """
