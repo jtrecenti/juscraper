@@ -429,7 +429,7 @@ class TestJuntarJanelas:
 
         def fetch(inicio, fim):
             pedidas.append((inicio, fim))
-            bloqueio = BotChallengeBlockedError("TJXX", "https://portal.exemplo/consulta")
+            bloqueio = BotChallengeBlockedError("TJXX", "https://portal.exemplo/consulta", bot_manager="Akamai")
             if cadeia == "sem_cause":
                 raise ColetaParcialError("a página 2 falhou", resultado=lida, falhas=[(None, None, bloqueio)])
             if cadeia == "aninhada":

@@ -19,6 +19,7 @@ from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError, importando_extra
 from juscraper.core.tls import _importar_curl_cffi
 from juscraper.core.waf import WafDoPortal, obter_waf_token, requisitar_com_renovacao
+from juscraper.courts.tse.navegador import gerador_de_token
 from tests._ast_do_pacote import (
     arvore_do_teste,
     arvores_do_pacote,
@@ -29,6 +30,7 @@ from tests._ast_do_pacote import (
 )
 from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_ausente, simular_extra_quebrado
 from tests._extras_reais import MODULO_DO_EXTRA
+from tests._helpers import resposta_falsa
 
 ERROS_DE_IMPORT = frozenset({"ImportError", "ModuleNotFoundError"})
 ERROS_DE_EXTRA = frozenset({ExtraAusenteError.__name__, TxtcaptchaAusenteError.__name__})
@@ -155,13 +157,17 @@ def _pelo_waf() -> None:
         obter_waf_token("https://example.test", 1, tribunal="TJX")
 
     def enviar(_method: str, _url: str, *, on_response: Callable[[requests.Response], None]) -> requests.Response:
-        resp = requests.Response()
-        resp.status_code = 202
-        resp.headers["x-amzn-waf-action"] = "challenge"
+        resp = resposta_falsa(status=202, headers={"x-amzn-waf-action": "challenge"})
         on_response(resp)
         return resp
 
     requisitar_com_renovacao(enviar, "GET", "https://example.test", WafDoPortal(renovar, "TJX"))
+
+
+def _token_do_tse() -> str:
+    """O primeiro token do TSE, que é quando o Chrome abre e o Playwright é importado."""
+    with gerador_de_token() as gerar:
+        return gerar()
 
 
 #: Cada ponto de import de extra em ``src/``, pela função que contém o ``with importando_extra``:
@@ -182,6 +188,11 @@ PONTOS_DE_IMPORT: dict[tuple[str, str], tuple[str, str, Callable[[], object]]] =
         "playwright",
         "playwright.sync_api",
         lambda: obter_credencial_govbr(timeout=1),
+    ),
+    ("courts/tse/navegador.py", "_abrir"): (
+        "playwright",
+        "playwright.sync_api",
+        _token_do_tse,
     ),
 }
 

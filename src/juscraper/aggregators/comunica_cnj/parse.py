@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ...common.cnj import format_cnj
 from ...common.texto import normalizar_texto
 from ...core.corpo_json import RespostaComJson, corpo_json
 from ...utils.pagination import RespostaJson
@@ -20,8 +21,18 @@ def ler_resposta(response: RespostaComJson) -> object:
 
 
 def parse_items(dados: object) -> list[dict[str, Any]]:
-    """As comunicações da resposta, com o ``texto`` normalizado em cópias: ``dados`` não muda."""
-    return [
-        {**item, "texto": normalizar_texto(item["texto"])} if "texto" in item else item
-        for item in RESPOSTA.lista(dados) or []
-    ]
+    """As comunicações da resposta, lidas por :func:`_comunicacao` em cópias: ``dados`` não muda."""
+    return [_comunicacao(item) for item in RESPOSTA.lista(dados) or []]
+
+
+def _comunicacao(item: dict[str, Any]) -> dict[str, Any]:
+    """O item com o ``texto`` normalizado e o ``numero_processo`` da API em ``processo``, no formato CNJ.
+
+    A API manda só os 20 dígitos; o número que não tem 20 dígitos sai como veio.
+    """
+    linha = {"processo" if chave == "numero_processo" else chave: valor for chave, valor in item.items()}
+    if "processo" in linha:
+        linha["processo"] = format_cnj(linha["processo"], strict=False)
+    if "texto" in linha:
+        linha["texto"] = normalizar_texto(linha["texto"])
+    return linha

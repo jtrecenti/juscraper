@@ -48,7 +48,10 @@ class InputCJSGTJRN(SearchBase, DataJulgamentoMixin, RetomadaMixin):
         default=None, description="Nome como o portal o mostra, como ``Gabinete 2 da 3ª Turma Recursal``."
     )
     relator: str | None = Field(
-        default=None, description="Nome como o portal o mostra, como ``PAULO LUCIANO MAIA MARQUES``."
+        default=None,
+        description="Nome como o portal o mostra, como ``PAULO LUCIANO MAIA MARQUES``. O portal compara com o "
+        "``magistrado`` do índice, que no 2º grau do SAJ quase nunca é o relator: lá, o nome do relator traz 0 "
+        "decisões.",
     )
     colegiado: str | None = Field(
         default=None, description="Nome como o portal o mostra, como ``Primeira Câmara Cível``."
@@ -151,5 +154,6 @@ class OutputCJSGTJRN(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     classe: str | None = None
     colegiado: str | None = None
     tipo_decisao: str | None = None
+    inteiro_teor: str | None = None
     sistema: str | None = None
     sigiloso: bool | str | None = None

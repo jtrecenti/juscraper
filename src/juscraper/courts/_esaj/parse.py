@@ -21,11 +21,12 @@ from typing import NoReturn
 import pandas as pd
 from tqdm import tqdm
 
+from ...common.caminhos import ler_arquivo_ou_pasta
 from ...common.texto import normalizar_texto, para_ascii, traduzir_c1_cp1252
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
-from ...core.tabelas import esvaziar_data_ausente, juntar_tabelas
+from ...core.tabelas import coerce_br_date_columns, esvaziar_data_ausente, juntar_tabelas
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
@@ -381,7 +382,7 @@ _COLUNAS_CJSG = [
 #: 19/12/2026, sem termo, o cjsg do TJMS tinha 61 decisões "julgadas" (e 7 "publicadas") nesse dia,
 #: de processos de 2009 em diante e publicadas de 2010 a 2026 (o tribunal é de 1979), e o cjpg do
 #: TJSP 65 sentenças "disponibilizadas", de processos de 2007 a 2015. TJSP (cjsg), TJAC, TJAM, TJCE
-#: e o cjpg do TJMS tinham 0. As datas do cjsg e do cjpg saem como o portal as mostra, em texto.
+#: e o cjpg do TJMS tinham 0. As datas do cjsg e do cjpg saem em ``date``, e a que falta, ``NaT``.
 #: Na consulta de processo, em 21/12/2026, o cpopg do TJSP trazia nesse dia a condenação e o trânsito
 #: em julgado de dois processos de 2011 e 2015, no fim das movimentações (``cpopg_parse``).
 DATA_AUSENTE = date(1899, 12, 30)
@@ -390,7 +391,10 @@ DATA_AUSENTE = date(1899, 12, 30)
 def _to_dataframe(processes: list[dict]) -> pd.DataFrame:
     if not processes:
         return pd.DataFrame(columns=_COLUNAS_CJSG)
-    dataframe = esvaziar_data_ausente(pd.DataFrame(processes), ["data_julgamento", "data_publicacao"], DATA_AUSENTE)
+    colunas_de_data = ["data_julgamento", "data_publicacao"]
+    dataframe = coerce_br_date_columns(
+        esvaziar_data_ausente(pd.DataFrame(processes), colunas_de_data, DATA_AUSENTE), colunas_de_data
+    )
     if "ementa" not in dataframe.columns:
         return dataframe
     columns = [column for column in dataframe.columns if column != "ementa"]
@@ -588,12 +592,9 @@ def ler_arquivo_ou_diretorio(
         FileNotFoundError: Quando ``path`` não existe ou não é arquivo nem
             diretório acessível.
     """
-    caminho = Path(path)
-    if caminho.is_file():
-        return ler_pagina(caminho)
-    if caminho.is_dir():
-        return ler_diretorio(caminho, ler_pagina, colunas, endpoint=endpoint)
-    raise FileNotFoundError(f"Caminho não encontrado ou inacessível: {caminho}")
+    return ler_arquivo_ou_pasta(
+        path, ler_pagina, lambda pasta: ler_diretorio(pasta, ler_pagina, colunas, endpoint=endpoint),
+    )
 
 
 def cjsg_parse_manager(path: str | Path) -> pd.DataFrame:

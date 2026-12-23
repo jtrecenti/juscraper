@@ -134,7 +134,7 @@ seção seguinte explica.
 
 | Fonte | Onde | CAPTCHA | O que o portal pede | Situação no juscraper | Chrome comum (22/12/2026) |
 |-------|------|---------|---------------------|-----------------------|---------------------------|
-| TSE e TREs | busca de jurisprudência | hCaptcha invisível, conferido | um token novo a cada busca | `cjsg` não implementado; inteiro teor e listas funcionam | token sem desafio em 0,3 s |
+| TSE e TREs | busca de jurisprudência | hCaptcha invisível, conferido | um token novo a cada busca | `cjsg` gera o token num Chrome comum; inteiro teor e listas funcionam sem CAPTCHA | token sem desafio em 0,3 s |
 | TJGO | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada termo buscado; as páginas seguintes do mesmo termo vêm sem token | raspador retirado | token sem clique em uns 2 s |
 | TJMA | busca de jurisprudência | CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos | os dois a cada busca | raspador retirado | reCAPTCHA sem desafio em 1,1 s; o `txtcaptcha` errou as 9 leituras do de texto |
 | TJMS | `cpopg` | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca | sem `cpopg` | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada |
@@ -156,7 +156,8 @@ examinam o pedido. O juscraper passa por eles assim:
   desafio em JavaScript sem a ação de uma pessoa. No TJTO, o bloqueio some
   sozinho depois de uns 10 minutos.
 - **Akamai (TRF3) e Cloudflare (`cposg` do TRF1):** o extra `tls` faz a conexão
-  se apresentar como a de um navegador.
+  se apresentar como a de um navegador. Ele não passa pelo sensor de bot da
+  Akamai do 1º grau do TRF3: veja [TRF3](#trf3), abaixo.
 - **F5 (TJRO e TRF6):** passam com os cabeçalhos que um navegador manda.
 
 ### CAPTCHA num Chrome comum
@@ -199,9 +200,9 @@ para aquela busca só.
 Esse caminho abre a possibilidade de voltar a coletar o TSE, os TREs, o TJGO e
 o `cpopg` do TJMS, com o navegador usado só para obter o token que o portal
 entrega sem desafio. Nos portais que pedem um clique ou um arrasto a cada
-busca, ele serviria só para poucas buscas, com uma pessoa ao lado. Os
-raspadores ainda não fazem nada disso. Antes de contar com esse caminho,
-considere que:
+busca, ele serviria só para poucas buscas, com uma pessoa ao lado. O `cjsg`
+do TSE já usa esse caminho (ver [TSE](#tse)); os demais raspadores ainda não.
+Antes de contar com ele, considere que:
 
 - **Precisa de janela.** Como o `auth_govbr()`, só funciona num computador
   com o Chrome (ou o Chromium, ou o Edge) instalado e uma tela. Não roda no
@@ -256,29 +257,51 @@ veja também a [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
 A busca do [portal de jurisprudência do TSE](https://jurisprudencia.tse.jus.br/)
 exige um token do hCaptcha (um CAPTCHA invisível) conferido pelo servidor, um
-token novo a cada busca. O raspador faz pedidos HTTP simples, sem navegador, e
-não consegue gerar esse token; sem ele, ou com um token já usado, a API
-responde `"Falha na verificação antirrobô."` (verificado em 22 de dezembro de
-2026). Num Chrome comum, o token sai sem desafio e funciona também num pedido
-feito fora do navegador (ver
-[CAPTCHA num Chrome comum](#captcha-num-chrome-comum)), mas o raspador ainda
-não usa esse caminho.
+token novo a cada página. Sem ele, ou com um token já usado, a API responde
+`"Falha na verificação antirrobô."`, com sinal de sucesso e lista vazia
+(verificado em 22 de dezembro de 2026). Pedidos HTTP simples não geram esse
+token, mas um Chrome comum o gera sem desafio, e o token vale também num pedido
+feito fora do navegador (ver [CAPTCHA num Chrome comum](#captcha-num-chrome-comum)).
 
-O raspador cobre o que o portal entrega sem CAPTCHA:
+Por isso o `cjsg` abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
+janela com perfil temporário, só para gerar os tokens, e a fecha ao terminar;
+as páginas vêm por pedidos HTTP comuns. Ele precisa do extra `navegador` e de
+um computador com tela:
+
+```console
+$ pip install "juscraper[navegador]"
+```
+
+```python
+import juscraper as jus
+
+tse = jus.scraper("tse")  # ou jus.scraper("tse", navegador="/caminho/do/chrome")
+df = tse.cjsg("propaganda antecipada", paginas=1)
+tre_sp = tse.cjsg("abuso de poder", paginas=1, tribunal="tre-sp")
+```
+
+O `cjsg` não roda no Google Colab nem em CI. Se o hCaptcha mostrar um desafio
+na janela, a coleta para com `TokenDoCaptchaError`; se a API recusar o token
+duas vezes na mesma página, com `VerificacaoAntirroboError`. O erro do servidor
+(HTTP 429 ou 5xx) é repetido com um token novo a cada tentativa, como manda o
+perfil `cjsg` de `politica=` (três tentativas por padrão); se persiste, a coleta
+para com `ServidorDaBuscaError`. Nos três casos, espere alguns minutos e tente de novo. A API só entrega os primeiros 10.000
+resultados de uma busca; para ir além, divida a busca por data.
+
+O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA:
+`tribunal="tres"` busca nos 27 TREs juntos, e `tribunal="tre-sp"`, num só.
+
+Sem CAPTCHA, o raspador cobre também:
 
 - `baixar_inteiro_teor(codigo_decisao)`, que baixa o PDF de uma decisão a partir
-  do seu código;
+  do seu código (a coluna `codigo_decisao` do `cjsg`), do TSE ou de um TRE;
 - `baixar_inteiros_teores(codigos_decisao)`, que faz o mesmo para vários
   códigos;
 - as listas de opções do formulário de busca (`listar_classes`,
-  `listar_relatores`, `listar_eleicoes` e `listar_normas`).
+  `listar_relatores`, `listar_eleicoes` e `listar_normas`), que aceitam
+  `tribunal="tre-sp"` (ou `"tres"`, para os 27 juntos).
 
-O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA na
-busca, que traz os 27 TREs juntos e aceita filtrar um deles. O inteiro teor de
-uma decisão de TRE também se baixa pelo código, e as
-listas de opções aceitam `tribunal="tre-sp"` (ou `"tres"`, para os 27 juntos).
-O `cjsg` levanta `NotImplementedError` com esta explicação. Veja a
-[issue #378](https://github.com/jtrecenti/juscraper/issues/378).
+Veja a [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
 
 ### TJSE
 
@@ -351,3 +374,15 @@ quebra-cabeça também aparece, e o arrasto de uma pessoa vale para uma busca
 só (22 de dezembro de 2026). O `cpopg` do TJBA levanta
 `NotImplementedError` com esta explicação; o `cjsg` não é afetado. Veja a
 [issue #370](https://github.com/jtrecenti/juscraper/issues/370).
+
+### TRF3
+
+A consulta pública do 1º grau do TRF3 (`pje1g-consultapublica.trf3.jus.br`)
+responde HTTP 403 com a página do sensor de bot da Akamai, um desafio em
+JavaScript, a qualquer cliente: em 15 de novembro de 2026, ao Chrome e ao Safari
+de IP residencial; em 23 de dezembro de 2026, ao extra `tls` e a um Chrome
+comum que executou o sensor, de IP residencial. No mesmo dia, a consulta do
+2º grau respondeu normalmente ao mesmo IP e ao mesmo navegador. O bloqueio não
+vem do IP, e aguardar ou trocar de IP não resolve. O `cpopg` do TRF3 sai com
+`motivo_falha="bloqueio_anti_bot"`, e o `cposg` funciona. Se o endereço abrir
+no seu navegador, o bloqueio acabou, e o `cpopg` volta a funcionar.

@@ -13,6 +13,7 @@ TJCE e TJSP).
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
 from typing import Annotated, Literal, Self
 
 import pandas as pd
@@ -241,7 +242,7 @@ class OutputCJPGEsaj(BaseModel):
     comarca: str | None = None
     foro: str | None = None
     vara: str | None = None
-    data_disponibilizacao: str | None = None
+    data_disponibilizacao: date | str | None = None
     decisao: str | None = None
     cd_processo: str | None = None
     cd_foro: str | None = None

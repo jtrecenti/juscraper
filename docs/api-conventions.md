@@ -404,6 +404,88 @@ saiu na 0.7.0 e levanta `TypeError`:
 Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.
 
+### eSAJ `cjsg` e `cjpg`: datas em `date` (depois da 0.7.0)
+
+No `cjsg` do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS), `data_julgamento` e
+`data_publicacao` saíam em texto (`"28/11/2026"`), e no `cjpg` (TJSP e TJMS)
+também `data_disponibilizacao`; no TJSP, as linhas do eproc (`fonte="eproc"`
+ou `"ambos"`) também. Em texto, a data ordena pelo dia (`"30/09/2026"` vem
+depois de `"28/11/2026"`), e o recorte por período e a junção com outros
+tribunais dão resultado errado sem erro. Agora as três colunas saem em
+`datetime.date`, como nos demais tribunais, e a data que falta (inclusive a
+que o eSAJ grava como 30/12/1899) sai `NaT`. Não há ciclo de deprecação: a
+coluna não consegue ter os dois tipos ao mesmo tempo.
+
+Quem comparava com texto passa a não achar a linha com `==` e a receber
+`TypeError` com `>`, `<` ou `between`: compare com `date`. Para `.dt.year` ou
+`resample`, converta antes com `pd.to_datetime`, como nos demais tribunais.
+
+```python
+from datetime import date
+
+import pandas as pd
+
+# Antes
+df[df["data_julgamento"] == "28/11/2026"]
+
+# Depois
+df[df["data_julgamento"] == date(2026, 11, 28)]
+df[df["data_julgamento"].between(date(2026, 10, 1), date(2026, 10, 31))]
+pd.to_datetime(df["data_julgamento"]).dt.year
+
+# Para voltar ao texto DD/MM/AAAA
+df["data_julgamento"] = df["data_julgamento"].map(
+    lambda d: d.strftime("%d/%m/%Y") if pd.notna(d) else None
+)
+```
+
+Com `retomada=`, as páginas do eSAJ gravadas por uma versão anterior
+continuam em texto, e a tabela junta as duas formas na mesma coluna (as do
+eproc saem em `date`). Para ter a coluna num tipo só, colete numa pasta nova.
+
+### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
+
+`TJMTScraper.cjsg_parse(brutos, tipo_consulta=...)` nunca mudou a tabela: a
+API traz o tipo de cada documento, acórdão ou decisão monocrática. O
+argumento passa a emitir `DeprecationWarning` e sai na 0.9.0. Basta tirá-lo
+da chamada: `tjmt.cjsg_parse(brutos)`. O filtro `tipo_consulta` do `cjsg` e
+do `cjsg_download`, que escolhe o que a API busca, continua valendo.
+
+### ComunicaCNJ `listar_comunicacoes`: de `numero_processo` para `processo` (depois da 0.7.0)
+
+O número do processo sai na coluna `processo`, o nome usado pelas buscas dos
+tribunais, e no formato CNJ (`7011534-06.2023.8.22.0007`). Antes, saía em
+`numero_processo`, só com os 20 dígitos que a API manda. Agora as comunicações
+e as decisões do `cjsg` se juntam pelo número do processo sem renomear a
+coluna; as demais (`nomeClasse`, `nomeOrgao`, `texto`...) mantêm os nomes da
+API. O filtro `numero_processo` da busca e a coluna `numeroprocessocommascara`,
+em que a API repete o número formatado, não mudam.
+
+```python
+# Antes
+df["numero_processo"]  # "70115340620238220007"
+
+# Depois
+df["processo"]  # "7011534-06.2023.8.22.0007"
+
+# Para voltar a ter só os dígitos
+df["processo"].str.replace(r"\D", "", regex=True)
+
+# DataFrames gravados antes da mudança (de CSV, leia com dtype=str, para não
+# perder os zeros à esquerda)
+if "processo" in df:  # retomada com páginas de antes e de depois da mudança
+    df["processo"] = df["processo"].fillna(df.pop("numero_processo"))
+else:
+    df = df.rename(columns={"numero_processo": "processo"})
+df["processo"] = df["processo"].str.replace(
+    r"^(\d{7})(\d{2})(\d{4})(\d)(\d{2})(\d{4})$", r"\1-\2.\3.\4.\5.\6", regex=True
+)
+```
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com `numero_processo`, e só as páginas novas trazem
+`processo`: colete numa pasta nova ou junte as duas colunas como acima.
+
 ### Módulos de reexportação, `run_chunked_search` e outros nomes removidos (depois da 0.7.0)
 
 Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só
@@ -472,6 +554,24 @@ logging.getLogger("juscraper").setLevel(logging.INFO)  # DEBUG mostra cada pedid
 tjpi = jus.scraper("tjpi")
 datajud = jus.scraper("datajud")
 ```
+
+### `BotChallengeBlockedError` pede `bot_manager` (depois da 0.7.0)
+
+Quem constrói `BotChallengeBlockedError` passa a dizer qual bot manager (o
+sistema que filtra robôs) bloqueou: `bot_manager` é obrigatório e só por nome.
+Antes, sem ele, o erro presumia a Akamai e a mensagem falava em "HTTP 403",
+fosse qual fosse o bloqueador e o status. A mensagem padrão deixa de citar o
+status. Sem `bot_manager`, o construtor levanta `TypeError`:
+
+```python
+# antes
+BotChallengeBlockedError("TRF3", url)
+# depois
+BotChallengeBlockedError("TRF3", url, bot_manager="Akamai")
+```
+
+Só muda quem cria o erro (em testes, por exemplo). O `except
+BotChallengeBlockedError` e os atributos continuam valendo sem mudança.
 
 ### `DesafioF5Error` em `juscraper.core.exceptions` (0.7.0)
 
@@ -1365,6 +1465,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - o `existe` do PDPJ precisa de uma lista (um número solto levanta
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
+  - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
+    e `baixar_sentencas` do eSAJ, `baixar_inteiros_teores` do TSE e do STM),
+    a linha gravada sem falha cujo arquivo não está mais no caminho gravado
+    (porque foi apagado ou movido) é baixada de novo; se o novo pedido
+    falha, a linha sai sem caminho e com o `motivo_falha` dele;
   - o aviso de falhas é montado a partir da tabela lida da pasta, com menos
     detalhe do que as consultas da sessão.
 

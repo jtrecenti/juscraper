@@ -241,8 +241,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 eproc, ``processo`` é o CNJ sem o sufixo ``/TJSP``,
                 ``classe``, o nome da classe sem a sigla, e
                 ``tipo_documento``, ``"Acórdão"`` ou ``"Decisão monocrática"``.
-                A data que o eSAJ grava como 30/12/1899, no lugar da que falta,
-                sai vazia.
+                As datas vêm em ``date`` nas duas fontes; a que falta, e a que o
+                eSAJ grava como 30/12/1899 no lugar dela, sai vazia (``NaT``).
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -442,8 +442,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 ``fonte`` dizendo de onde veio cada linha; ``int`` com o
                 total de resultados quando ``count_only=True``. Nas linhas do
                 eproc, ``vara`` é o órgão julgador e ``relator``, o
-                magistrado, como no eSAJ. A ``data_disponibilizacao`` que o
-                eSAJ grava como 30/12/1899, no lugar da que falta, sai vazia.
+                magistrado, como no eSAJ. As datas vêm em ``date``; a que
+                falta, e a ``data_disponibilizacao`` que o eSAJ grava como
+                30/12/1899 no lugar dela, sai vazia (``NaT``).
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -549,6 +550,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             tabela = self.cposg_parse(self._cposg_na_retomada(inp))
             avisar_falhas_da_pasta(tabela, "processo", "TJSPScraper.cposg", "Eles saem no DataFrame")
             return tabela
+        # Lote vazio: nada foi pedido, e o parse da pasta sem processo levantaria.
+        if not ids:
+            return tabela_vazia()
         with pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
             # Como no cpopg: o parse lê as falhas do download e avisa uma vez só.
             self._baixar_cposg(ids, str(pasta))
@@ -631,12 +635,17 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         A pasta de ``retomada`` se lê sem aviso, que sai no download.
 
         Args:
-            path: Pasta do download (ou a subpasta ``cposg`` dela), ou a pasta
-                de ``retomada``.
+            path: Arquivo HTML de um processo, pasta do download (ou a
+                subpasta ``cposg`` dela), ou a pasta de ``retomada``.
 
         Returns:
             Uma linha por processo, com ``processo``, os dados do processo e
                 ``motivo_falha``.
+
+        Raises:
+            FileNotFoundError: Quando ``path`` não existe.
+            ValueError: Quando a pasta não tem arquivo de processo nem falha
+                de download registrada, como no :meth:`cpopg_parse`.
         """
         return ler_pasta_do_esaj(
             path,

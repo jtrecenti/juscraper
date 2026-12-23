@@ -45,15 +45,7 @@ from juscraper.core.failures import (
 )
 from juscraper.core.sessao import CompressaoNaoSuportadaError
 from juscraper.courts._trf.download import SessaoRenovadaExpiradaError
-
-
-def erro_http(status: int) -> requests.HTTPError:
-    """``HTTPError`` com a resposta de status ``status``, como o ``raise_for_status`` a levanta."""
-    resposta = requests.Response()
-    resposta.status_code = status
-    resposta.url = "https://portal.exemplo/consulta"
-    return requests.HTTPError(f"{status} Error", response=resposta)
-
+from tests._helpers import erro_http
 
 AMOSTRAS: dict[str, Callable[[], BaseException]] = {
     "ImportError": lambda: ImportError("cannot import name 'x' from 'y'"),
@@ -65,7 +57,9 @@ AMOSTRAS: dict[str, Callable[[], BaseException]] = {
     "PastaRecusadaError": lambda: PastaRecusadaError("a pasta é de outra busca"),
     "ColetaParcialError": lambda: ColetaParcialError("parte falhou", resultado=pd.DataFrame(), falhas=[]),
     "KeyboardInterrupt": KeyboardInterrupt,
-    "BotChallengeBlockedError": lambda: BotChallengeBlockedError("TRF1", "https://portal.exemplo/consulta"),
+    "BotChallengeBlockedError": lambda: BotChallengeBlockedError(
+        "TRF1", "https://portal.exemplo/consulta", bot_manager="Akamai"
+    ),
     "ErroDeGravacaoError": lambda: ErroDeGravacaoError(errno.ENOSPC, "No space left on device", "/tmp/a.pdf"),
     "PecasEncerradasError": lambda: SessaoRenovadaExpiradaError("a sessão expirou de novo"),
     "HTTPError 500": lambda: erro_http(500),

@@ -33,7 +33,7 @@ from juscraper.core.failures import avisar_falhas
 
 @pytest.mark.anti_bot
 def test_block_becomes_xfail():
-    raise BotChallengeBlockedError("TRF3", "https://pje1g.trf3.jus.br", reference="18.x")
+    raise BotChallengeBlockedError("TRF3", "https://pje1g.trf3.jus.br", reference="18.x", bot_manager="Akamai")
 
 
 @pytest.mark.anti_bot
@@ -65,7 +65,7 @@ def test_real_regression_still_fails():
 
 
 def test_block_without_marker_still_fails():
-    raise BotChallengeBlockedError("TRF3", "https://pje1g.trf3.jus.br")
+    raise BotChallengeBlockedError("TRF3", "https://pje1g.trf3.jus.br", bot_manager="Akamai")
 
 
 @pytest.mark.anti_bot
@@ -92,7 +92,7 @@ pytestmark = pytest.mark.anti_bot
 
 
 def test_module_level_block_becomes_xfail():
-    raise BotChallengeBlockedError("TRF1", "https://pje1g.trf1.jus.br", reference="9.x")
+    raise BotChallengeBlockedError("TRF1", "https://pje1g.trf1.jus.br", reference="9.x", bot_manager="Akamai")
 '''
 
 # A busca compartilhada numa fixture de módulo roda no ``setup`` de cada teste
@@ -107,7 +107,7 @@ pytestmark = pytest.mark.anti_bot
 
 @pytest.fixture(scope="module")
 def busca_bloqueada():
-    raise BotChallengeBlockedError("Falcão", "https://jurisprudencia.tst.jus.br")
+    raise BotChallengeBlockedError("Falcão", "https://jurisprudencia.tst.jus.br", bot_manager="CloudFront")
 
 
 def test_primeiro_uso_da_busca_bloqueada(busca_bloqueada):
@@ -213,7 +213,7 @@ def fixture_do_segundo():
 
 def test_1_bloqueia_o_modulo():
     _registrar("mod_1")
-    raise BotChallengeBlockedError("TJTO", "https://jurisprudencia.tjto.jus.br")
+    raise BotChallengeBlockedError("TJTO", "https://jurisprudencia.tjto.jus.br", bot_manager="AWS WAF")
 
 
 def test_2_funcao_nao_roda(fixture_do_segundo):

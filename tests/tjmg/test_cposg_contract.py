@@ -790,7 +790,7 @@ def test_cposg_parse_le_item_sem_motivo_pela_pagina():
 def test_cposg_bloqueio_na_pagina_de_partes_encerra_o_lote(scraper):
     """O bloqueio anti-bot na página de partes encerra o lote como na de resultado: o número seguinte não é pedido."""
     add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
-    responses.add(responses.GET, PARTES_URL, body=BotChallengeBlockedError("TJMG", PARTES_URL))
+    responses.add(responses.GET, PARTES_URL, body=BotChallengeBlockedError("TJMG", PARTES_URL, bot_manager="Akamai"))
 
     with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
         df = scraper.cposg(["0000359-79.2020.8.13.0205", "5000344-57.2025.8.13.0461"])

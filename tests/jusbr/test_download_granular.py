@@ -8,6 +8,7 @@ regressão no parse mínimo (`response.json()` / `response.content.decode("utf-8
 """
 from __future__ import annotations
 
+import json
 from unittest.mock import MagicMock
 
 import pytest
@@ -21,6 +22,7 @@ from juscraper.aggregators.jusbr.download import (
     fetch_process_list,
 )
 from juscraper.core.exceptions import InvalidJSONResponseError, RetryExhaustedError
+from tests._helpers import erro_http, resposta_falsa
 
 BASE_API_URL_V2 = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
 BASE_API_URL_V1_DOCS = (
@@ -30,29 +32,18 @@ CNJ = "12345678901234567890"
 DOC_ID = "abc-uuid"
 
 
-def _http_error(status: int) -> requests.HTTPError:
-    resp = requests.Response()
-    resp.status_code = status
-    return requests.HTTPError(f"{status}", response=resp)
-
-
-def _json_response(payload) -> MagicMock:
-    response = MagicMock(spec=requests.Response)
-    response.json.return_value = payload
-    response.status_code = 200
-    response.headers = {"Content-Type": "application/json"}
-    response.text = str(payload)
-    response.content = b""
-    return response
+def _json_response(payload) -> requests.Response:
+    # ``json.dumps``, e não o ``dict``/``list`` direto: os casos de forma errada mandam escalares.
+    return resposta_falsa(json.dumps(payload), headers={"Content-Type": "application/json"})
 
 
 _ERROS_PROPAGADOS = [
     RetryExhaustedError(503, 3),
     requests.Timeout("lento"),
     requests.ConnectionError("fora do ar"),
-    _http_error(401),
-    _http_error(403),
-    _http_error(500),
+    erro_http(401),
+    erro_http(403),
+    erro_http(500),
 ]
 
 _FETCHES = [
@@ -82,7 +73,7 @@ def test_fetch_propaga_erro_do_request_fn(fetch_fn, extra_args, erro):
 @pytest.mark.parametrize(("fetch_fn", "extra_args"), _FETCHES)
 def test_404_fora_da_listagem_propaga(fetch_fn, extra_args):
     """Só a listagem documenta o 404 como CNJ inexistente."""
-    request_fn = MagicMock(side_effect=_http_error(404))
+    request_fn = MagicMock(side_effect=erro_http(404))
     with pytest.raises(requests.HTTPError):
         fetch_fn(request_fn, *extra_args)
 
@@ -93,7 +84,7 @@ def test_404_fora_da_listagem_propaga(fetch_fn, extra_args):
 
 
 def test_fetch_process_list_404_e_lista_vazia():
-    request_fn = MagicMock(side_effect=_http_error(404))
+    request_fn = MagicMock(side_effect=erro_http(404))
     assert fetch_process_list(request_fn, CNJ, BASE_API_URL_V2) == {"content": []}
 
 
@@ -110,9 +101,7 @@ def test_fetch_process_list_forma_errada_levanta_json_invalido(payload):
 
 
 def test_fetch_process_list_happy_path_returns_json():
-    response = MagicMock(spec=requests.Response)
-    response.json.return_value = {"content": [{"numeroProcesso": CNJ}]}
-    request_fn = MagicMock(return_value=response)
+    request_fn = MagicMock(return_value=_json_response({"content": [{"numeroProcesso": CNJ}]}))
 
     result = fetch_process_list(request_fn, CNJ, BASE_API_URL_V2)
 
@@ -128,9 +117,7 @@ def test_fetch_process_list_happy_path_returns_json():
 
 
 def test_fetch_process_details_happy_path_returns_json():
-    response = MagicMock(spec=requests.Response)
-    response.json.return_value = {"numeroProcesso": CNJ, "detalhes": {}}
-    request_fn = MagicMock(return_value=response)
+    request_fn = MagicMock(return_value=_json_response({"numeroProcesso": CNJ, "detalhes": {}}))
 
     result = fetch_process_details(request_fn, CNJ, BASE_API_URL_V2)
 
@@ -145,10 +132,12 @@ def test_fetch_process_details_aceita_lista_com_objeto():
 
 def test_fetch_process_details_sem_json_cita_o_endereco_pedido():
     """Depois de um redirecionamento, ``response.url`` é outro; o erro cita o endereço pedido."""
-    response = _json_response(None)
-    response.json.side_effect = ValueError("sem JSON")
-    response.text = "<html>manutenção</html>"
-    response.url = "https://portaldeservicos.pdpj.jus.br/manutencao"
+    response = resposta_falsa(
+        "<html>manutenção</html>",
+        headers={"Content-Type": "text/html"},
+        url="https://portaldeservicos.pdpj.jus.br/manutencao",
+        encoding="utf-8",
+    )
     request_fn = MagicMock(return_value=response)
 
     with pytest.raises(InvalidJSONResponseError) as capturado:
@@ -172,9 +161,7 @@ def test_fetch_process_details_forma_errada_levanta_json_invalido(payload):
 
 
 def test_fetch_document_text_happy_path_decodes_utf8():
-    response = MagicMock(spec=requests.Response)
-    response.content = "conteúdo do documento".encode("utf-8")
-    request_fn = MagicMock(return_value=response)
+    request_fn = MagicMock(return_value=resposta_falsa("conteúdo do documento"))
 
     result = fetch_document_text(request_fn, "1234567-89.0123.4.56.7890", DOC_ID, BASE_API_URL_V1_DOCS)
 
@@ -194,18 +181,16 @@ def test_fetch_document_text_happy_path_decodes_utf8():
 
 
 def test_fetch_document_text_falls_back_to_response_text_on_unicode_error():
-    response = MagicMock(spec=requests.Response)
-    response.content = MagicMock()
-    response.content.decode.side_effect = UnicodeDecodeError(
-        "utf-8", b"\xff", 0, 1, "bad"
-    )
-    response.encoding = "latin-1"
-    response.text = "fallback content"
-    request_fn = MagicMock(return_value=response)
+    """O texto sai pelo ``encoding`` da resposta quando o corpo não é UTF-8.
+
+    As aspas do cp1252 (``0x93`` e ``0x94``) não são UTF-8 e, em latin-1, seriam controles.
+    """
+    corpo = "“conteúdo”".encode("cp1252")
+    request_fn = MagicMock(return_value=resposta_falsa(corpo, encoding="cp1252"))
 
     result = fetch_document_text(request_fn, CNJ, DOC_ID, BASE_API_URL_V1_DOCS)
 
-    assert result == "fallback content"
+    assert result == "“conteúdo”"
 
 
 # ---------------------------------------------------------------------------
@@ -214,9 +199,7 @@ def test_fetch_document_text_falls_back_to_response_text_on_unicode_error():
 
 
 def test_fetch_document_binary_happy_path_returns_bytes():
-    response = MagicMock(spec=requests.Response)
-    response.content = b"PDF-binary-payload"
-    request_fn = MagicMock(return_value=response)
+    request_fn = MagicMock(return_value=resposta_falsa(b"PDF-binary-payload"))
 
     result = fetch_document_binary(request_fn, CNJ, DOC_ID, BASE_API_URL_V2)
 

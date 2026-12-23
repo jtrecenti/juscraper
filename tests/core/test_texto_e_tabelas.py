@@ -14,7 +14,13 @@ from juscraper.common.texto import (
     normalizar_texto,
     traduzir_c1_cp1252,
 )
-from juscraper.core.tabelas import coerce_date_columns, juntar_tabelas, normalizar_colunas_texto, tabela
+from juscraper.core.tabelas import (
+    coerce_date_columns,
+    coerce_iso_date_columns,
+    juntar_tabelas,
+    normalizar_colunas_texto,
+    tabela,
+)
 
 
 class TestCleanHtml:
@@ -251,6 +257,18 @@ class TestCleanDocumentText:
     @pytest.mark.parametrize("vazio", [None, "", "   ", "\n\t ", "\xa0\r\n", "\x00"])
     def test_sem_texto_aproveitavel_devolve_none(self, vazio):
         assert clean_document_text(vazio) is None
+
+
+def test_coerce_iso_date_columns_le_o_ano_improvavel_e_esvazia_o_resto():
+    """O ano 8201 sai como data em qualquer pandas; fora de ``AAAA-MM-DD`` estrito, ou dia que não existe, ``NaT``."""
+    df = pd.DataFrame({"data": ["8201-05-09", "2024-02-29", None, "2023-02-29", "20240305", " 2024-03-05 "]})
+
+    assert coerce_iso_date_columns(df, ["data", "ausente"]) is df
+
+    assert df["data"].dtype == object
+    assert df["data"].tolist()[:2] == [dt.date(8201, 5, 9), dt.date(2024, 2, 29)]
+    assert all(valor is pd.NaT for valor in df["data"].iloc[2:5])
+    assert df["data"].iloc[5] == dt.date(2024, 3, 5)
 
 
 def test_tabela_sem_linha_traz_as_colunas_da_busca_vazia():

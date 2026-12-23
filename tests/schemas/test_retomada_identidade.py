@@ -39,7 +39,7 @@ FILTROS_DE_BUSCA: dict[str, str] = {
         (
             "assunto", "classe", "fase_processual", "instancia",
             "movimentos_codigo", "orgao_julgador", "orgaos", "origem", "prioridade", "relator", "relatores",
-            "tipo", "tipos", "tipos_movimentacao", "tribunais",
+            "tipo", "tipo_decisao", "tipos", "tipos_movimentacao", "tribunais",
         ),
         _FILTRO,
     ),

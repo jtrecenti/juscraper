@@ -118,7 +118,7 @@ def test_cposg_com_pasta_pausa_sleep_time_entre_as_paginas(mocker, tmp_path):
 @responses.activate
 def test_lote_encerrado_com_pasta_conta_os_numeros_gravados(tmp_path):
     """O bloqueio no 1º número encerra o lote com o 2º sem consulta: o erro conta os números (itens) na pasta."""
-    responses.add(responses.GET, RESULTADO_URL, body=BotChallengeBlockedError("TJMG", RESULTADO_URL))
+    responses.add(responses.GET, RESULTADO_URL, body=BotChallengeBlockedError("TJMG", RESULTADO_URL, bot_manager="Akamai"))
 
     with pytest.raises(ColetaParcialError) as erro:
         jus.scraper("tjmg", sleep_time=0).cposg([SINGLE, MULTI], retomada=tmp_path)

@@ -41,6 +41,7 @@ __all__ = [
     "DEFAULT_POLICY",
     "ERROS_DE_REDE",
     "RETRYABLE_STATUSES",
+    "STATUS_PASSAGEIROS",
     "USER_AGENT_DO_JUSCRAPER",
     # Importável daqui porque o CHANGELOG da 0.7.0 publicou ``juscraper.core.http.CompressaoNaoSuportadaError``
     # para o ``except`` de quem usa; a classe é de :mod:`juscraper.core.sessao`, que a levanta.
@@ -60,7 +61,13 @@ RETRYABLE_STATUSES: frozenset[int] = frozenset({403, 429, 500, 502, 503, 504})
 
 O ``403`` entra porque WAFs (como o do eSAJ) o devolvem de forma intermitente;
 o 403 permanente acaba em ``RetryExhaustedError``. O raspador em que 403 nega o
-recurso (ex.: PDPJ) declara perfis com ``retryable_statuses`` sem ele."""
+recurso (ex.: PDPJ) declara perfis com :data:`STATUS_PASSAGEIROS`."""
+
+STATUS_PASSAGEIROS: frozenset[int] = RETRYABLE_STATUSES - {403}
+"""Os de :data:`RETRYABLE_STATUSES` sem o ``403``, para o perfil em que o 403 não passa ao repetir.
+
+No PDPJ e no JusBR, com token válido, o 403 nega um recurso (uma peça
+sigilosa, por exemplo); na busca do TSE, o caminho de um TRE o devolve sempre."""
 
 
 USER_AGENT_DO_JUSCRAPER = f"juscraper/{version('juscraper')} (https://github.com/jtrecenti/juscraper)"
@@ -377,6 +384,7 @@ class HTTPScraper(BaseScraper):
         perfil: str | None = None,
         max_retries: int | np.integer | None = None,
         on_response: Callable[[requests.Response], None] | None = None,
+        kwargs_da_tentativa: Callable[[int], Mapping[str, Any]] | None = None,
         **kwargs: Any,
     ) -> requests.Response:
         """Executa ``method`` em ``url`` com retry exponencial.
@@ -392,6 +400,10 @@ class HTTPScraper(BaseScraper):
             on_response: Callback chamado em cada resposta crua, antes da
                 decisão de retry; se levantar, a exceção propaga sem novas
                 tentativas (ex.: o 403 de bot-challenge).
+            kwargs_da_tentativa: Recebe o número da tentativa (1-based), depois
+                da espera dela, e devolve kwargs que vencem os da chamada só
+                nela: o pedido que não pode ir repetido igual (o token de uso
+                único do TSE) monta o seu a cada tentativa.
             **kwargs: Encaminhados para ``session.request``.
 
         Returns:
@@ -415,7 +427,8 @@ class HTTPScraper(BaseScraper):
         kwargs = self._com_headers_do_perfil(perfil, kwargs)
         sess = session if session is not None else self.session
         for attempt in range(1, policy.max_retries + 1):
-            resp = self._send_once(sess, method, url, policy, attempt, kwargs)
+            da_tentativa = kwargs if kwargs_da_tentativa is None else {**kwargs, **kwargs_da_tentativa(attempt)}
+            resp = self._send_once(sess, method, url, policy, attempt, da_tentativa)
             if resp is None:
                 continue
             if on_response is not None:

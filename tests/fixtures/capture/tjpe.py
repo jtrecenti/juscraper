@@ -88,10 +88,9 @@ def capture_normal(session: requests.Session, dest: Path) -> None:
         partes=("Florência Rodrigues de França", "Maria Helane Malheiros César", "Jasiel"),
     ):
         _busca(session, dest, "results_normal_page_01.json", filtros, 1)
-    # Na página 2: "AYMORE" e "Brasil" são da Aymoré CFI e da Multi Brasil
-    # Franqueadora; "SEGUNDA", de "Segunda Turma". O advogado do rótulo
+    # Na página 2: "AYMORE" é da Aymoré CFI; "SEGUNDA", de "Segunda Turma". O advogado do rótulo
     # pontilhado ("Advogado......:") o extrator não acha.
-    with lote_pseudonimizado(ignorar=("AYMORE", "Brasil", "SEGUNDA"), representantes=("Felipe Bezerra Menezes",)):
+    with lote_pseudonimizado(ignorar=("AYMORE", "SEGUNDA"), representantes=("Felipe Bezerra Menezes",)):
         _busca(session, dest, "results_normal_page_02.json", filtros, 2)
 
 

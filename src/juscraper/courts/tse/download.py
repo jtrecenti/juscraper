@@ -10,18 +10,37 @@ No de pesquisa, o primeiro segmento do caminho escolhe o tribunal: ``tse``,
 ``tre-<uf>`` ou ``tres`` (os 27 TREs juntos); a busca pede o mesmo captcha. O
 de documentos não tem esse segmento: o código de uma decisão de TRE baixa
 pela mesma rota. Sondas de 16/11/2026.
+
+A busca pede um token do hCaptcha invisível do portal, de uso único: cada
+página leva um token novo, gerado no Chrome da máquina (ver
+:mod:`juscraper.courts.tse.navegador`). Na busca, só ``tse`` e ``tres``
+respondem; o caminho de um TRE (``tre-sp``) devolve HTTP 403, e o TRE se
+filtra pelo campo ``siglaTribunalJE`` dentro de ``tres``. Sondas de 22/12/2026.
 """
 
 from __future__ import annotations
 
+import json
+from collections.abc import Callable
 from typing import Any
 
 import requests
 
 from juscraper.common.celula import texto_da_celula
+from juscraper.core.corpo_json import exigir_json
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
-from juscraper.core.exceptions import _RecriaSemInit
+from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError, RetryExhaustedError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalidaError, ErroComMotivo
+from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
+from juscraper.utils.pagination.laco import OpcoesDoLaco
+from juscraper.utils.pagination.repasse import Repasse
+
+from .parse import cjsg_tabela
+
+# As constantes que o schema também usa (tribunais, tipos de decisão) ficam nele, que não importa este módulo.
+from .schemas import TIPOS_DECISAO_DO_PORTAL, InputCJSGTSE
 
 PESQUISA_API = "https://sjur-pesquisa-api.tse.jus.br"
 PESQUISA_ROTA = "sjur-pesquisa-backend/rest/public/pesquisa"
@@ -30,18 +49,66 @@ INTEIRO_TEOR_URL = "https://sjur-servicos.tse.jus.br/sjur-servicos/rest/download
 CATALOGOS = ("classes", "relatorias", "eleicoes", "normas")
 """Sub-rotas da pesquisa que devolvem um catálogo do formulário (:func:`catalogo_url`)."""
 
-TRIBUNAIS = (
-    "tse",
-    "tres",
-    *(
-        f"tre-{uf}"
-        for uf in (
-            "ac", "al", "am", "ap", "ba", "ce", "df", "es", "go", "ma", "mg", "ms", "mt", "pa",
-            "pb", "pe", "pi", "pr", "rj", "rn", "ro", "rr", "rs", "sc", "se", "sp", "to",
-        )
-    ),
+PORTAL = "https://jurisprudencia.tse.jus.br"
+"""Endereço do portal, de onde a busca parte e onde o Chrome gera o token."""
+
+# A API confere a origem do pedido, como o navegador a manda.
+CABECALHOS_DA_BUSCA = {"Origin": PORTAL, "Referer": f"{PORTAL}/", "Accept": "application/json, text/plain, */*"}
+
+# A API entrega só os primeiros 10.000 resultados de uma busca: a página que
+# passa deles volta HTTP 200 com "Limite de paginação" e sem itens (22/12/2026).
+MAX_RESULTADOS = 10_000
+
+# Os campos em que o formulário procura a pesquisa (22/12/2026), em ordem alfabética.
+CAMPOS_DA_BUSCA = (
+    "anexos.nomeAnexo", "anexos.numeroPagina", "argumentosSelecao.argumentoSelecao", "argumentosSelecao.textoNota",
+    "assuntos.nomeAssunto", "casos.nomeCaso", "catalogos.codigoTema", "catalogos.nomeTema",
+    "decisoesOutrosTribunais.descricaoFontePublicacao", "decisoesOutrosTribunais.descricaoTipoProcesso",
+    "decisoesOutrosTribunais.numeroProcesso", "decisoesOutrosTribunais.numeroPublicacao",
+    "decisoesOutrosTribunais.siglaOrgaoProlator", "decisoesOutrosTribunais.textoObservacao",
+    "decisoesRelacionadasOutrosTribunais.siglaOrgaoProlator",
+    "decisoesRelacionadasOutrosTribunais.siglaTipoProcesso", "decisoesRelacionadasOutrosTribunais.siglaUF",
+    "descricaoClasse", "descricaoTipoDecisao", "doutrinas.descricaoCompleta", "doutrinas.nomeAutor",
+    "doutrinas.textoObra", "etiquetas.etiqueta", "indexacoes.nomeCategoriaAnalise", "indexacoes.nomeMinistro",
+    "indexacoes.siglaCategoriaAnalise", "indexacoes.textoSentencaIndexacao", "indexacoes.tipoVoto",
+    "naturezaDocumento", "nomeMunicipio", "nomeTipoProcesso", "numeroDecisao", "numeroProcesso", "numeroUnico",
+    "numeroUnicoFormatado", "origemDecisao", "partes.advogados.nmeroOAB", "partes.advogados.nomeAdvogado",
+    "partes.advogados.siglaUF", "partes.nomeParte", "partes.tipoParte", "precedentes.autoridadeRelator",
+    "precedentes.descricaoTipoDecisao", "precedentes.nomeMinistroRelator",
+    "precedentes.nomeMinistroRelatorDesignado", "precedentes.nomeMinistroRevisor", "precedentes.numeroDecisao",
+    "precedentes.numeroProcesso", "precedentes.siglaClasse", "precedentes.siglaTipoDecisao",
+    "precedentes.siglaTipoProcesso", "precedentes.siglaTribunaJE", "precedentes.siglaUF",
+    "precedentes.textoObservacao", "precedentes.tipoPrecedente", "publicacoes.nomeFontePublicacao",
+    "publicacoes.numeroPagina", "publicacoes.numeroPublicacao", "publicacoes.numeroVolume",
+    "publicacoes.siglaFontePublicacao", "referenciasLegislativas.dispositivos.dispositivo",
+    "referenciasLegislativas.legislacao", "referenciasLegislativas.normas.norma",
+    "referenciasLegislativas.normas.sigla", "referenciasLegislativas.normas.tipo",
+    "referenciasLegislativas.textoNota", "relatores.autoridade", "relatores.competencia",
+    "relatores.descricaoCompleta", "relatores.nome", "selecionada", "siglaClasse", "siglaTipoProcesso",
+    "siglaTribunalJE", "sumulas.descricaoEnunciado", "sumulas.nomeAmbitoLegislacao", "sumulas.nomeOrgaoProlator",
+    "sumulas.siglaOrgaoProlator", "sumulasFalta.descricaoEnunciado", "sumulasFalta.nomeAmbitoLegislacao",
+    "sumulasFalta.nomeOrgaoProlator", "sumulasFalta.siglaOrgaoProlator", "textoDecisao", "textoDoutrinaLegado",
+    "textoEmenta", "textoIndexacaoLegado", "textoIndexacaoLegadoValido", "textoObservacaoGeral",
+    "textoObservacaoLegado", "textoObservacaoLegadoValido", "textoVotoVencidoLegado", "textoVotoVistaLegado",
+    "tipoDecisaoColegiado", "tipoImportanciaJurisprudencial", "vides.autoridadeRelator",
+    "vides.descricaoTipoDecisao", "vides.nomeMinistroRelator", "vides.nomeMinistroRelatorDesignado",
+    "vides.nomeMinistroRevisor", "vides.numeroDecisao", "vides.numeroProcesso", "vides.siglaClasse",
+    "vides.siglaTipoDecisao", "vides.siglaTipoProcesso", "vides.siglaTribunalJE", "vides.siglaUF",
+    "vides.textoNotaVide", "vides.tipoNotaVide",
 )
-"""Valores de ``tribunal`` nos catálogos: o TSE, cada TRE e ``tres``, os 27 TREs juntos."""
+# O campo que a caixa "Incluir inteiro teor" soma aos de cima.
+CAMPO_INTEIRO_TEOR = "inteiroTeor"
+
+# O texto com que a API recusa o token ausente, inválido ou já usado.
+FALHA_ANTIRROBO = "Falha na verificação antirrobô"
+
+# Tokens tentados numa página antes de desistir: o hCaptcha às vezes nega um token só.
+TOKENS_POR_PAGINA = 2
+# Passadas extras da busca inteira. A API desempata a cada pedido as decisões da mesma data: em 23/12/2026,
+# "propaganda antecipada" julgada em 2024 (68 decisões, páginas de 10) trouxe 67 distintas numa passada, com
+# uma repetida; a segunda passada trouxe a que faltava, mas noutra coleta nem três passadas a trouxeram. Como no
+# TJBA, duas passadas seguidas sem decisão nova encerram o repasse antes do máximo.
+REPASSADAS = 4
 
 # Sem o corpo ``[]`` a rota responde HTTP 500.
 CATALOGO_BODY: list[Any] = []
@@ -91,20 +158,181 @@ class CodigoInvalidoError(EntradaInvalidaError):
     """
 
 
-def normalizar_tribunal(tribunal: object) -> str:
-    """Devolve ``tribunal`` em minúsculas; recusa o que não está em :data:`TRIBUNAIS`.
+class VerificacaoAntirroboError(CaptchaEsgotadoError):
+    """A API do TSE recusou o token do hCaptcha em todas as tentativas de uma página."""
+
+
+class ServidorDaBuscaError(RetryExhaustedError):
+    """A API do TSE respondeu com status retentável (429, 5xx) em todas as tentativas de uma página.
+
+    É :class:`~juscraper.core.exceptions.RetryExhaustedError`, com o motivo
+    ``retry_esgotado_<status>``; a mensagem diz que a falha foi do servidor, e
+    não da verificação antirrobô.
+    """
+
+    def __init__(self, status_code: int | None, attempts: int, pagina: int) -> None:
+        """Guarda o último status e as tentativas, como o pai, e escreve a mensagem da página."""
+        super().__init__(status_code, attempts)
+        mensagem = (
+            f"TSE cjsg: o servidor da busca respondeu HTTP {status_code} nas {attempts} tentativas da página "
+            f"{pagina}, cada uma com um token novo. A falha é do servidor, não do token: espere alguns minutos e "
+            "tente de novo."
+        )
+        self.args = (mensagem,)
+
+
+def busca_url(tribunal: str) -> str:
+    """URL da busca de ``tribunal``: a do TSE ou a dos TREs, onde um TRE se filtra pela sigla."""
+    return f"{PESQUISA_API}/{'tse' if tribunal == 'tse' else 'tres'}/{PESQUISA_ROTA}"
+
+
+def consulta_elasticsearch(inp: InputCJSGTSE) -> dict[str, Any]:
+    """A consulta que o portal monta com os filtros de ``inp``, as datas já em ``dd/mm/aaaa``.
+
+    Cada intervalo de data vai numa cláusula própria do ``must``, como o
+    formulário o manda; os dois juntos se somam (E).
+    """
+    campos = [*CAMPOS_DA_BUSCA, CAMPO_INTEIRO_TEOR] if inp.buscar_em == "inteiro_teor" else list(CAMPOS_DA_BUSCA)
+    must: list[dict[str, Any]] = [
+        {"query_string": {"query": inp.pesquisa, "default_operator": "AND", "fields": campos}},
+        {"terms": {"descricaoTipoDecisao.keyword": list(inp.tipo_decisao or TIPOS_DECISAO_DO_PORTAL)}},
+    ]
+    for campo, inicio, fim in (
+        ("dataDecisao", inp.data_julgamento_inicio, inp.data_julgamento_fim),
+        ("publicacoes.dataPublicacao", inp.data_publicacao_inicio, inp.data_publicacao_fim),
+    ):
+        faixa = {chave: data for chave, data in (("gte", inicio), ("lte", fim)) if data}
+        if faixa:
+            must.append({"bool": {"should": [{"range": {campo: faixa}}]}})
+    filtro = [{"terms": {"siglaTribunalJE.keyword": [inp.tribunal.upper()]}}] if inp.tribunal.startswith("tre-") else []
+    return {"bool": {"must": must, "filter": filtro, "must_not": [], "should": []}}
+
+
+def build_cjsg_payload(inp: InputCJSGTSE, pagina: int, token: str) -> dict[str, Any]:
+    """O corpo JSON da busca, com ``pagina`` 0-based como a API a recebe e o ``token`` do hCaptcha.
+
+    O campo ``tribunais`` vai como o portal o manda, mas a API o ignora: o
+    tribunal sai do caminho da URL e do filtro de :func:`consulta_elasticsearch`.
+    Compartilhado com o script de captura offline.
+    """
+    return {
+        "refinaTermos": [],
+        "refinaData": [],
+        "termoPesquisa": json.dumps(consulta_elasticsearch(inp), ensure_ascii=False),
+        "pagina": pagina,
+        "tamanho": inp.tamanho_pagina,
+        "tribunais": ["tse"] if inp.tribunal == "tse" else ["tre-*"],
+        "captchaToken": token,
+        "ordenacao": "dj_desc",
+        "refinamento": [],
+    }
+
+
+def _corpo_com_token_novo(
+    inp: InputCJSGTSE, pagina: int, primeiro_token: str, gerar_token: Callable[[], str]
+) -> Callable[[int], dict[str, Any]]:
+    """O ``kwargs_da_tentativa`` do pedido da ``pagina`` (1-based): cada tentativa da camada HTTP com o seu token.
+
+    A primeira leva ``primeiro_token``, gerado antes da pausa entre as páginas,
+    que abate o tempo do hCaptcha; cada nova tentativa gera outro depois do
+    backoff, que pode passar da validade do token. Repetir o mesmo token não
+    serve: o servidor pode gastá-lo e responder erro, e a repetição voltaria
+    com "Falha na verificação antirrobô".
+    """
+
+    def corpo(tentativa: int) -> dict[str, Any]:
+        token = primeiro_token if tentativa == 1 else gerar_token()
+        return {"json": build_cjsg_payload(inp, pagina - 1, token)}
+
+    return corpo
+
+
+# Onde a resposta traz a contagem, os itens e o id de cada item.
+_RESPOSTA = RespostaJson(("totalRegistros",), ("content",), "codigoDecisao")
+
+
+def cjsg_download(
+    inp: InputCJSGTSE,
+    *,
+    request_fn: RequestFn,
+    gerar_token: Callable[[], str],
+    sleep_time: float,
+    retomada: Retomada | None = None,
+) -> list[dict]:
+    """Baixa as decisões da busca de jurisprudência do TSE ou dos TREs.
+
+    Args:
+        inp: Entrada validada de ``cjsg``, com as datas já em ``dd/mm/aaaa``.
+        request_fn: HTTP callable que aplica retry + ``raise_for_status``.
+        gerar_token: Devolve um token novo do hCaptcha a cada chamada.
+        sleep_time: Intervalo mínimo, em segundos, entre dois pedidos à API; a geração do token abate dele.
+        retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
+            pasta e o retorno é vazio.
 
     Raises:
-        ValueError: Tribunal desconhecido, antes de qualquer pedido.
+        ValueError: Página pedida além dos primeiros 10.000 resultados, antes do pedido.
+        VerificacaoAntirroboError: A API recusou o token em todas as tentativas de uma página.
+        ServidorDaBuscaError: A API respondeu com status retentável em todas as tentativas de uma página.
+        BuscaRecusadaError: A API respondeu com outra mensagem no lugar dos resultados.
+
+    Returns:
+        As decisões do JSON da API, na ordem das páginas.
     """
-    sigla = tribunal.strip().lower() if isinstance(tribunal, str) else tribunal
-    if sigla not in TRIBUNAIS:
-        raise ValueError(f"tribunal deve ser 'tse', 'tres' ou 'tre-<uf>' (como 'tre-sp'), recebido {tribunal!r}.")
-    return str(sigla)
+    url = busca_url(inp.tribunal)
+    # O token sai antes da espera do intervalo, que só cerca o pedido: o tempo
+    # do hCaptcha (até 2 s) abate da pausa entre as páginas, em vez de somar a ela.
+    intervalo = IntervaloEntrePedidos()
+
+    def _fetch_page(pagina: int) -> dict:
+        for _ in range(TOKENS_POR_PAGINA):
+            corpo = _corpo_com_token_novo(inp, pagina, gerar_token(), gerar_token)
+            with intervalo.pedido(sleep_time):
+                try:
+                    resp = request_fn(
+                        "POST", url, headers=CABECALHOS_DA_BUSCA, perfil="cjsg", kwargs_da_tentativa=corpo
+                    )
+                except RetryExhaustedError as exc:
+                    raise ServidorDaBuscaError(exc.status_code, exc.attempts, pagina) from exc
+            dados = exigir_json(resp, dict)
+            mensagem = dados.get("mensagem")
+            if not mensagem:
+                return dados
+            if FALHA_ANTIRROBO not in mensagem:
+                raise BuscaRecusadaError(mensagem, tribunal="TSE", etapa="cjsg", pagina=pagina, url=url)
+        raise VerificacaoAntirroboError(
+            f"TSE cjsg: a API recusou o token do hCaptcha {TOKENS_POR_PAGINA} vezes na página {pagina} "
+            f"({mensagem!r}). Espere alguns minutos e tente de novo."
+        )
+
+    def _contagem(data: dict) -> Contagem:
+        return _RESPOSTA.contagem(data, resultados_por_pagina=inp.tamanho_pagina, tribunal="TSE")
+
+    pages = baixar_paginas_pedidas(
+        inp.paginas_normalizadas,
+        _fetch_page,
+        _contagem,
+        OpcoesDoLaco[dict](
+            tribunal="TSE",
+            ler_parcial=lambda baixadas: cjsg_tabela(_registros(baixadas)),
+            sleep_time=0,
+            intervalo=intervalo,
+            teto=MAX_RESULTADOS // inp.tamanho_pagina,
+            itens_da_pagina=_RESPOSTA.itens_da_pagina,
+            itens="decisões",
+            retomada=retomada,
+            repasse=Repasse(REPASSADAS, _RESPOSTA.lista),
+        ),
+    )
+    return _registros(pages)
+
+
+def _registros(pages: list[dict]) -> list[dict]:
+    """As decisões das respostas da API, na ordem das páginas."""
+    return [registro for data in pages for registro in _RESPOSTA.lista(data) or []]
 
 
 def catalogo_url(catalogo: str, tribunal: str) -> str:
-    """URL do ``catalogo`` (um de :data:`CATALOGOS`) de ``tribunal`` (um de :data:`TRIBUNAIS`)."""
+    """URL do ``catalogo`` (um de :data:`CATALOGOS`) de ``tribunal`` (um de ``TRIBUNAIS``, no schema)."""
     return f"{PESQUISA_API}/{tribunal}/{PESQUISA_ROTA}/{catalogo}"
 
 

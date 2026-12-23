@@ -1,12 +1,12 @@
 """Raspador do Tribunal de Justiça do Estado de Mato Grosso (TJMT)."""
 
 from collections.abc import Mapping
-from functools import partial
 from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
 
+from juscraper.common.avisos import avisar
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
 from juscraper.utils.pagination import PastaDeRetomada, Retomada, tabela_da_retomada
@@ -44,20 +44,25 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
         busca = montar_busca(inp, request_fn=self._request_with_retry, sleep_time=self.sleep_time)
         return baixar_cjsg(inp, busca, retomada=retomada)
 
-    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada, tipo_consulta: str = "Acordao") -> pd.DataFrame:
+    def cjsg_parse(self, resultados_brutos: list | PastaDeRetomada, tipo_consulta: str | None = None) -> pd.DataFrame:
         """Lê as respostas de :meth:`cjsg_download`.
 
         Args:
             resultados_brutos: Respostas de :meth:`cjsg_download`, ou a pasta de ``retomada``.
-            tipo_consulta: Sem efeito, mantido por compatibilidade: a API traz o
-                tipo de cada documento.
+            tipo_consulta: Deprecado e sem efeito, com ``DeprecationWarning``:
+                a API traz o tipo de cada documento, e a tabela não depende
+                dele. Sai na 0.9.0.
 
         Returns:
             O DataFrame de :meth:`cjsg`.
         """
-        return tabela_da_retomada(
-            resultados_brutos, partial(cjsg_tabela, tipo_consulta=tipo_consulta), tribunal="TJMT", metodo="cjsg",
-        )
+        if tipo_consulta is not None:
+            avisar(
+                "TJMTScraper.cjsg_parse(tipo_consulta=...) não tem efeito e será removido na 0.9.0: "
+                "a tabela não depende do tipo, que a API traz em cada documento. Retire o argumento.",
+                DeprecationWarning,
+            )
+        return tabela_da_retomada(resultados_brutos, cjsg_tabela, tribunal="TJMT", metodo="cjsg")
 
     def cjsg(
         self,
@@ -117,4 +122,4 @@ class TJMTScraper(CjsgDownloadScraper[InputCJSGTJMT]):
             ... )
         """
         brutos = self.cjsg_download(pesquisa, paginas, **kwargs)
-        return self.cjsg_parse(brutos, tipo_consulta=kwargs.get("tipo_consulta", "Acordao"))
+        return self.cjsg_parse(brutos)

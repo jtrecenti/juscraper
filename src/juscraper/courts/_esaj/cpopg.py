@@ -419,6 +419,7 @@ class EsajCpopgScraper(EsajSearchScraper):
                 registrada e nenhum arquivo dele pode ser lido, ou quando
                 ``path`` é um arquivo com extensão diferente de ``.html``. Ver
                 ``cpopg_parse_manager``.
+            FileNotFoundError: Quando ``path`` não existe.
         """
         if e_pasta_de_retomada(path):
             vazias = {

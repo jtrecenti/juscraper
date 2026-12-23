@@ -102,6 +102,8 @@ PESSOA_JURIDICA = re.compile(
     r"|\btelef[ôo]nica\b|\btelemar\b|\bunimed\b|\benergisa\b|\bequatorial\b|\bintermedica\b|\btecidos\b|\bjoalheria\b"
     r"|plano de sa[úu]de|mercado livre|\bcasas (?:bahia|pernambucanas)\b|ponto frio|\bsicoob\b|\bviagens\b"
     r"|\blog[íi]stica\b|\bconsultoria\b|\bautogest[ãa]o\b|\bderivados\b|\bcouros\b|\bgeap\b"
+    # Partes da Justiça Eleitoral que são pessoa jurídica (TSE): partido, coligação, federação, diretório.
+    r"|\bpartido\b|\bcoliga[çc][ãa]o\b|\bfedera[çc][ãa]o\b|\bdiret[óo]rio\b|\bcomiss[ãa]o provis[óo]ria\b"
     r"|^\S+\s+sa$",  # "METALURGICA SA"; com mais palavras, "Sa" é sobrenome ("ANTONIO CARLOS SA")
     re.I,
 )
@@ -155,6 +157,8 @@ PALAVRAS_COMUNS = frozenset(
     {
         "amparo",
         "base",
+        # País e marcas ("Multi Brasil", a federação "FÉ BRASIL"), sobrenome raro nos samples.
+        "brasil",
         "campos",
         "dias",
         "entre",
@@ -559,7 +563,8 @@ def nomes_antes_da_oab(texto: str) -> list[str]:
 _ABREVIACAO_DE_PARTE = (
     r"recte|recdo|reclte|recldo|agte|agdo|agrte|agrdo|apte|apdo|apda|pacte|impte|intdo|embte|embdo|reqte|reqdo|benef"
 )
-# Papel de parte seguido de dois-pontos: "APELANTE:", "Requerido(a):", "AGDO.(A/S) :", "APELADO 2:".
+# Papel de parte seguido de dois-pontos ou travessão: "APELANTE:", "Requerido(a):", "AGDO.(A/S) :", "APELADO 2:",
+# "Agravante - " (o SAJ antigo do TJRN).
 _ROTULO_DE_PARTE = (
     r"apelantes?|apelad[oa]s?|agravantes?|agravad[oa]s?|autor(?:a|es|as)?|r[ée]us?|ré|requerentes?|requerid[oa]s?"
     r"|recorrentes?|recorrid[oa]s?|embargantes?|embargad[oa]s?|impetrantes?|impetrad[oa]s?|pacientes?|exequentes?"
@@ -576,7 +581,10 @@ _ROTULO_DE_REPRESENTANTE = (
 # Em minúsculas, sem ``re.I``: ver :func:`_rotulos`.
 _ROTULO = re.compile(
     rf"(?<![\w.])(?:(?P<representante>{_ROTULO_DE_REPRESENTANTE})|(?:{_ROTULO_DE_PARTE}))\.?"
-    r"(?:\s*\([^()\n]{0,8}\))*(?:\s+d[oa]s?(?:\([oa]s?\))?\s+[^\W\d_]+)?(?:\s*\d{1,2})?[ \t\xa0]*:"
+    r"(?:\s*\([^()\n]{0,8}\))*(?:\s+d[oa]s?(?:\([oa]s?\))?\s+[^\W\d_]+)?(?:\s*\d{1,2})?"
+    # O travessão com espaço antes e depois (ou no fim da linha), que não é o hífen de dentro da palavra ou do
+    # número; só vale no começo da linha (ver :func:`_rotulos`).
+    r"(?:[ \t\xa0]*:|[ \t\xa0]+(?P<travessao>[–—-])(?=\s))"
     # A abreviação no começo da linha também sem dois-pontos: "\n RECTE FULANA" (cabeçalho do ``legado`` do TJES).
     rf"|(?m:^)[ \t\xa0]*(?:{_ABREVIACAO_DE_PARTE})(?=[ \t\xa0]+[^\W\d_])"
     # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO".
@@ -593,8 +601,19 @@ def _rotulos(legivel: str) -> list[re.Match[str]]:
     As letras do padrão são todas minúsculas. Com ``re.I``, cada começo de palavra tentaria as
     dezenas de rótulos um a um; sem ele, o rótulo que não começa pela letra é pulado na hora, e a
     busca leva menos da metade do tempo, com os mesmos achados (o grupo achado vem em minúsculas).
+
+    O rótulo com travessão ("Agravante - FULANA", do SAJ antigo do TJRN) só conta no começo da linha: no
+    meio dela, o travessão separa os tópicos da ementa ("RECURSO DO AUTOR - CULPA EXCLUSIVA").
     """
-    return list(_ROTULO.finditer(legivel.translate(_COMO_NO_RE_I).lower()))
+    achados = _ROTULO.finditer(legivel.translate(_COMO_NO_RE_I).lower())
+    return [rotulo for rotulo in achados if not rotulo.group("travessao") or _abre_a_linha(legivel, rotulo.start())]
+
+
+def _abre_a_linha(texto: str, posicao: int) -> bool:
+    """Se entre o começo da linha e ``posicao`` só há espaço."""
+    while posicao and texto[posicao - 1] in " \t\xa0":
+        posicao -= 1
+    return not posicao or texto[posicao - 1] == "\n"
 
 
 # Onde termina o trecho do rótulo, além do rótulo seguinte e da quebra de linha.
@@ -752,7 +771,7 @@ def _inicio_do_nome(pedaco: str) -> str:
 
 
 def nomes_por_rotulo(texto: str) -> Nomes:
-    """Nomes que vêm depois de um papel processual com dois-pontos ("APELANTE: FULANA DE TAL").
+    """Nomes depois de um papel processual com dois-pontos ("APELANTE: FULANA DE TAL") ou travessão ("Agravante - ").
 
     O trecho de cada rótulo vai até o rótulo seguinte, a quebra de linha ou o
     cargo do magistrado ("RELATOR"); uma lista ("ADVOGADO: FULANA, BELTRANA E

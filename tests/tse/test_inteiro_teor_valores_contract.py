@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import shutil
+from pathlib import Path
 
 import pytest
 import responses
@@ -25,11 +26,21 @@ def test_lote_devolve_o_codigo_como_veio_em_coluna_object(tmp_path):
 
 @responses.activate
 def test_lote_com_retomada_completa_volta_da_pasta_sem_pedido(tmp_path):
-    """A pasta completa responde sozinha: sem o PDF no destino, a segunda chamada não pede nada.
+    """A pasta completa, com o PDF ainda no destino, responde sozinha: a segunda chamada não pede nada."""
+    _registrar("2972172", PDF_PURO)
+    destino, pasta = tmp_path / "destino", tmp_path / "pasta"
+    primeira = jus.scraper("tse").baixar_inteiros_teores([2972172], destino, retomada=pasta)
 
-    Hoje a tabela relida repete o ``caminho_inteiro_teor`` do PDF que não existe mais, sem ``motivo_falha``.
-    O teste confere esse comportamento; se a retomada passar a conferir o arquivo, o esperado muda.
-    """
+    segunda = jus.scraper("tse").baixar_inteiros_teores([2972172], destino, retomada=pasta)
+
+    assert len(responses.calls) == 1
+    assert segunda.to_dict("records") == primeira.to_dict("records")
+
+
+@responses.activate
+@pytest.mark.usefixtures("pausas")
+def test_retomada_baixa_de_novo_o_pdf_apagado_do_destino(tmp_path):
+    """O PDF gravado na pasta, mas apagado do destino, é pedido de novo, e o caminho devolvido existe."""
     _registrar("2972172", PDF_PURO)
     destino, pasta = tmp_path / "destino", tmp_path / "pasta"
     primeira = jus.scraper("tse").baixar_inteiros_teores([2972172], destino, retomada=pasta)
@@ -37,8 +48,43 @@ def test_lote_com_retomada_completa_volta_da_pasta_sem_pedido(tmp_path):
 
     segunda = jus.scraper("tse").baixar_inteiros_teores([2972172], destino, retomada=pasta)
 
-    assert len(responses.calls) == 1
+    assert len(responses.calls) == 2
     assert segunda.to_dict("records") == primeira.to_dict("records")
+    assert Path(segunda["caminho_inteiro_teor"].iloc[0]).read_bytes() == PDF_PURO
+
+
+@responses.activate
+@pytest.mark.usefixtures("pausas")
+def test_retomada_baixa_de_novo_o_pdf_vazio_no_destino(tmp_path):
+    """O PDF que ficou vazio no destino conta como faltando, como no download avulso."""
+    _registrar("2972172", PDF_PURO)
+    destino, pasta = tmp_path / "destino", tmp_path / "pasta"
+    primeira = jus.scraper("tse").baixar_inteiros_teores([2972172], destino, retomada=pasta)
+    Path(primeira["caminho_inteiro_teor"].iloc[0]).write_bytes(b"")
+
+    jus.scraper("tse").baixar_inteiros_teores([2972172], destino, retomada=pasta)
+
+    assert len(responses.calls) == 2
+    assert Path(primeira["caminho_inteiro_teor"].iloc[0]).read_bytes() == PDF_PURO
+
+
+@responses.activate
+@pytest.mark.usefixtures("pausas")
+def test_retomada_com_o_pdf_apagado_que_falha_sai_sem_caminho(tmp_path):
+    """O pedido de novo do PDF apagado que volta sem PDF sai como falha, e não com o caminho que não existe."""
+    _registrar("2972172", PDF_PURO)
+    destino, pasta = tmp_path / "destino", tmp_path / "pasta"
+    jus.scraper("tse").baixar_inteiros_teores([2972172], destino, retomada=pasta)
+    shutil.rmtree(destino)
+    responses.reset()
+    _registrar("2972172", load_sample_bytes("tse", "inteiro_teor/excesso_requisicoes.txt"), TEXTO)
+
+    with pytest.warns(UserWarning, match="limite_de_requisicoes"):
+        segunda = jus.scraper("tse").baixar_inteiros_teores([2972172], destino, retomada=pasta)
+
+    assert segunda[["caminho_inteiro_teor", "motivo_falha"]].to_dict("records") == [
+        {"caminho_inteiro_teor": None, "motivo_falha": "limite_de_requisicoes"}
+    ]
 
 
 @responses.activate

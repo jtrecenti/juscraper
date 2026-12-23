@@ -113,8 +113,9 @@ class EsajAcordaoCjsgScraper(EsajSearchScraper):
             diretorio: Pasta de destino. Default :attr:`download_path`.
             retomada: Pasta da coleta retomável. Com ela, cada linha vai para a
                 pasta assim que baixada, e repetir a chamada com a mesma tabela e
-                a mesma pasta baixa só as que faltam ou que falharam por motivo
-                passageiro (a de falha definitiva, como ``nao_pdf``, fica); a
+                a mesma pasta baixa só as que faltam, que falharam por motivo
+                passageiro (a de falha definitiva, como ``nao_pdf``, fica) ou
+                cujo PDF não está mais no caminho gravado; a
                 tabela devolvida é a da pasta, com índice novo. A pasta com
                 outra tabela levanta ``PastaRecusadaError`` antes de qualquer
                 pedido. Ver ``docs/api-conventions.md`` > "Coleta retomável".
