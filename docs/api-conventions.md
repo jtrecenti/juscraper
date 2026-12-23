@@ -1438,6 +1438,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
   - `baixar_inteiros_teores` do TSE e do STM;
+  - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
   - e o `download_documents` do JusBR e do PDPJ.
 
@@ -1466,7 +1467,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_inteiros_teores` do TSE e do STM),
+    e `baixar_sentencas` do eSAJ, `baixar_inteiros_teores` do TSE e do STM,
+    `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
     falha, a linha sai sem caminho e com o `motivo_falha` dele;
@@ -1882,7 +1884,7 @@ erro, qualquer que seja o método:
 | `captcha_esgotado` | O portal recusou o captcha resolvido em todas as tentativas. |
 | `limite_de_requisicoes` | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; no `cpopg` e no `cposg` do eSAJ, o aviso "multiplas consultas simultâneas" em todas as tentativas, ver [Condutas dos sistemas](condutas-dos-sistemas.md)). Espere e peça de novo as linhas que falharam. |
 | `resposta_parcial` | A fonte respondeu, mas diz que a resposta está incompleta (`contar_processos` do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log. |
-| `erro_de_gravacao` | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, o `cpopg` do eSAJ, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE. |
+| `erro_de_gravacao` | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF, o `cpopg` do eSAJ, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE. |
 
 **Bloqueio e erro de disco.** Um bloqueio anti-robô vale para a sessão
 inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE) e em
@@ -1890,7 +1892,8 @@ inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE) e em
 eSAJ, o primeiro `bloqueio_anti_bot` encerra o lote: as linhas seguintes
 recebem o mesmo motivo sem pedido, e as linhas já lidas ficam no
 resultado. Em `baixar_acordaos`, `baixar_acordaos_por_processo`,
-`baixar_sentencas` e `baixar_inteiros_teores` do TSE e do STM, um
+`baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM e
+`baixar_pecas` do STF, um
 `erro_de_gravacao` encerra o lote do mesmo jeito, porque um erro de disco
 tende a se repetir no arquivo seguinte: corrija a pasta e peça de novo só
 as linhas que falharam. Os métodos em lote do JusBR e do PDPJ, o `cpopg`

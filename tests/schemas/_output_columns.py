@@ -32,6 +32,7 @@ from juscraper.aggregators.pdpj.parse import (
 from juscraper.core.tabelas import tabela
 from juscraper.courts.stf.parse import COLUNAS_BUSCA_VAZIA as COLUNAS_STF
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
+from juscraper.courts.stf.pecas import parse_pecas
 from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
 from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
@@ -441,6 +442,14 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("stf", "contar_decisoes"): Leitura(_json_solto, parse_contagem),
+    ("stf", "listar_pecas"): Leitura(
+        lambda arquivo: (_texto(arquivo), "2224694"),
+        parse_pecas,
+        ignorar={
+            "nao_localizado.html": f"incidente que não existe, {PARSER_LEVANTA}",
+            "busca_nao_encontrado.html": "busca do portal por classe e número, lida antes do visualizador",
+        },
+    ),
     ("datajud", "listar_processos"): Leitura(
         _json_solto,
         parse_datajud_api_response,

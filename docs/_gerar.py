@@ -111,6 +111,7 @@ METODOS: dict[str, tuple[str, str]] = {
     "movimentos": ("Movimentações", "processo"),
     "partes": ("Partes", "processo"),
     "documentos": ("Lista de documentos", "processo"),
+    "listar_pecas": ("Lista de peças dos autos", "processo"),
     "contar": ("Quantos processos", "contagem"),
     "contar_decisoes": ("Quantas decisões", "contagem"),
     "contar_processos": ("Quantos processos", "contagem"),
@@ -122,6 +123,8 @@ METODOS: dict[str, tuple[str, str]] = {
     "baixar_sentencas": ("PDFs de sentenças", "arquivo"),
     "baixar_inteiro_teor": ("Inteiro teor de uma decisão", "arquivo"),
     "baixar_inteiros_teores": ("Inteiros teores", "arquivo"),
+    "baixar_peca": ("PDF de uma peça", "arquivo"),
+    "baixar_pecas": ("PDFs das peças", "arquivo"),
     "baixar_modais": ("Documentos das sessões", "arquivo"),
     "download_documents": ("Documentos dos processos", "arquivo"),
 }

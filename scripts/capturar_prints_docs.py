@@ -243,6 +243,25 @@ ENTRADAS: list[Entrada] = [
         "a busca encontra, sem baixar a lista.",
         mesmo_que="stf-listar_decisoes",
     ),
+    Entrada(
+        "stf", "listar_pecas",
+        "https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/"
+        "ConsultarProcessoEletronico.jsf?seqobjetoincidente=2224694",
+        "resultado",
+        "Visualizador de autos do STF, com a árvore de peças do processo que o método "
+        "listar_pecas organiza numa tabela.",
+    ),
+    *(
+        Entrada(
+            "stf", metodo,
+            "https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/"
+            "ConsultarProcessoEletronico.jsf?seqobjetoincidente=2224694",
+            "resultado",
+            f"Visualizador de autos do STF: o método {metodo} baixa em PDF {o_que} da árvore.",
+            mesmo_que="stf-listar_pecas",
+        )
+        for metodo, o_que in (("baixar_peca", "uma peça"), ("baixar_pecas", "as peças escolhidas"))
+    ),
     # TSE
     Entrada(
         "tse", "baixar_inteiro_teor", "https://jurisprudencia.tse.jus.br/", "página do serviço",

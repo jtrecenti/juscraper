@@ -128,3 +128,57 @@ diferentes, e uma janela interrompida com a mesma contagem pode juntar páginas
 lidas antes e depois da interrupção. A pasta registra essas observações; ela
 não certifica que o índice ficou igual. O raspador não conta com o PIT nem com
 o `search_after` (recursos de busca que mantêm a paginação estável).
+
+## Peças dos autos eletrônicos
+
+`listar_pecas` lista o que há nos autos eletrônicos de um processo: petição
+inicial, decisões, manifestações, certidões e petições avulsas, com o título que
+o STF dá a cada uma. `baixar_pecas` baixa em PDF as linhas que você escolher
+dessa lista.
+
+O visualizador de autos do STF fica atrás do AWS WAF, um filtro que só libera o
+acesso depois que um navegador executa um desafio em JavaScript. O raspador
+abre um navegador sem janela, só para isso, e faz os pedidos seguintes sem ele.
+Instale antes o extra `navegador` e o Chromium:
+
+```console
+$ pip install "juscraper[navegador]"
+$ playwright install chromium
+```
+
+```python
+import juscraper as jus
+
+stf = jus.scraper("stf")
+pecas = stf.listar_pecas(["ADI 3220", "ADPF 623"])
+pecas["titulo"].value_counts()   # os nomes das peças que existem
+
+disponiveis = pecas[pecas["situacao"] == "disponivel"]
+iniciais = disponiveis[disponiveis["titulo"].str.contains("petição inicial", case=False)]
+iniciais = stf.baixar_pecas(iniciais, diretorio="stf")
+iniciais[["processo", "titulo", "caminho_peca", "motivo_falha"]]
+```
+
+- **O processo.** Passe a classe e o número (`"ADI 3220"`) ou o incidente, o
+  número interno que aparece no endereço do processo no portal
+  (`detalhe.asp?incidente=2224694`). Um texto só com dígitos é lido como
+  incidente. O número único do CNJ não é aceito.
+- **Os títulos não são padronizados.** A mesma peça sai como "Petição inicial",
+  "Petição inicial - Peticao inicial 1" ou "PETIÇÃO INICIAL - Integradorws -
+  Petição Inicial". Em processos antigos, digitalizados inteiros, a petição
+  pode estar dentro de uma peça chamada só "Volume", como na ADI 3220. Confira os títulos
+  antes de filtrar e veja quais processos ficaram sem nenhuma linha.
+- **A situação da peça.** `disponivel` tem `url_peca` e pode ser baixada.
+  `excluida` é o documento que o STF tirou dos autos; muitas vezes há outro
+  com o mesmo título. `indisponivel` é o que o portal descreve só como "Ausência
+  de peça eletrônica ou visualização restrita", sem dizer qual dos dois.
+- **O grupo.** `grupo` diz em que petição avulsa, protocolo ou incidente
+  (`ADI-MC`) a peça está; fica vazio nas peças do próprio processo.
+- **Onde ficam os arquivos.** Em
+  `<diretorio>/pecas/<incidente>_<id_peca>.pdf`. O PDF que já está lá não é
+  pedido de novo. `baixar_peca(url_peca)` baixa uma peça só.
+- **Falhas.** O processo ou a peça que falha sai com `motivo_falha`, e o resto
+  segue. A linha sem `url_peca` sai `entrada_invalida`, e a peça que o STF recusa
+  com "Documento de acesso restrito", `nao_pdf`.
+- **Coletas longas.** Os dois métodos aceitam `retomada`, com uma pasta para
+  cada um. `sleep_time` (1 segundo) é o intervalo mínimo entre dois pedidos.

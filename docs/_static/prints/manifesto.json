@@ -21,6 +21,38 @@
     "mesmo_que": "stf-listar_decisoes"
   },
   {
+    "sigla": "stf",
+    "metodo": "listar_pecas",
+    "url": "https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/ConsultarProcessoEletronico.jsf?seqobjetoincidente=2224694",
+    "arquivo": "stf-listar_pecas.jpg",
+    "mostra": "resultado",
+    "legenda": "Visualizador de autos do STF, com a árvore de peças do processo que o método listar_pecas organiza numa tabela.",
+    "erro": null,
+    "data": "2026-12-23T15:05:11-03:00"
+  },
+  {
+    "sigla": "stf",
+    "metodo": "baixar_peca",
+    "url": "https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/ConsultarProcessoEletronico.jsf?seqobjetoincidente=2224694",
+    "arquivo": "stf-listar_pecas.jpg",
+    "mostra": "resultado",
+    "legenda": "Visualizador de autos do STF: o método baixar_peca baixa em PDF uma peça da árvore.",
+    "erro": null,
+    "data": "2026-12-23T15:05:11-03:00",
+    "mesmo_que": "stf-listar_pecas"
+  },
+  {
+    "sigla": "stf",
+    "metodo": "baixar_pecas",
+    "url": "https://redir.stf.jus.br/estfvisualizadorpub/jsp/consultarprocessoeletronico/ConsultarProcessoEletronico.jsf?seqobjetoincidente=2224694",
+    "arquivo": "stf-listar_pecas.jpg",
+    "mostra": "resultado",
+    "legenda": "Visualizador de autos do STF: o método baixar_pecas baixa em PDF as peças escolhidas da árvore.",
+    "erro": null,
+    "data": "2026-12-23T15:05:11-03:00",
+    "mesmo_que": "stf-listar_pecas"
+  },
+  {
     "sigla": "tse",
     "metodo": "baixar_inteiro_teor",
     "url": "https://jurisprudencia.tse.jus.br/",
