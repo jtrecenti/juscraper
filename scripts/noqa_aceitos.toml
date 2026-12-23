@@ -13,11 +13,6 @@ codigo = "PLC0415"
 criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso, para o pacote importar sem ele."
 
 [[aceito]]
-arquivo = "src/juscraper/aggregators/_pdpj_sso/login.py"
-codigo = "S603"
-criterio = "`Popen` do navegador do login pelo gov.br: lista de argumentos sem shell e executável de `localizar_navegador`; o processo sobrevive à função."
-
-[[aceito]]
 arquivo = "src/juscraper/aggregators/datajud/schemas.py"
 codigo = "TRY004"
 criterio = "Validador pydantic: só `ValueError` vira `ValidationError`."
@@ -58,6 +53,11 @@ codigo = "TRY004"
 criterio = "`ValueError` é o contrato de toda política inválida."
 
 [[aceito]]
+arquivo = "src/juscraper/core/navegador.py"
+codigo = "S603"
+criterio = "`Popen` do navegador comum (login pelo gov.br, token do hCaptcha do TSE): lista de argumentos sem shell e executável de `localizar_navegador`; o processo sobrevive à função."
+
+[[aceito]]
 arquivo = "src/juscraper/core/thread_interrompivel.py"
 codigo = "BLE001"
 criterio = "Captura tudo, inclusive `SystemExit`, para levantar de novo na thread de quem chama."
@@ -71,6 +71,11 @@ criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de us
 arquivo = "src/juscraper/courts/tjto/client.py"
 codigo = "PLR0913"
 criterio = "Método público: os filtros nomeados são a assinatura da API."
+
+[[aceito]]
+arquivo = "src/juscraper/courts/tse/navegador.py"
+codigo = "PLC0415"
+criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso, para o pacote importar sem ele."
 
 [[aceito]]
 arquivo = "src/juscraper/schemas/types.py"

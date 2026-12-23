@@ -597,4 +597,4 @@ excecao = "builtins.RuntimeError"
 sigla = "tse"
 nome = "TSE"
 tipo = "tribunal"
-endpoints = ["baixar_inteiro_teor", "baixar_inteiros_teores"]
+endpoints = ["baixar_inteiro_teor", "baixar_inteiros_teores", "cjsg"]

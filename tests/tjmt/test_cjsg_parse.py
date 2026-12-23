@@ -43,10 +43,7 @@ def _pagina(*resultados: dict) -> dict:
 
 
 def test_parser_mapeia_acordao_e_decisao_para_as_colunas():
-    registros = cjsg_parse(
-        [_pagina(_resultado("Acordao"), _resultado("DecisaoMonocratica"))],
-        tipo_consulta="Acordao",
-    )
+    registros = cjsg_parse([_pagina(_resultado("Acordao"), _resultado("DecisaoMonocratica"))])
 
     assert list(registros[0]) == list(CJSG_COLUMNS)
     assert registros[0]["id"] == 123
@@ -187,3 +184,15 @@ def test_parser_rejeita_resposta_malformada(resposta):
         (TypeError, ValueError), match=r"indica falha|value.resultados|value como"
     ):
         cjsg_parse([resposta])
+
+
+@pytest.mark.parametrize("tipo_consulta", ["Acordao", "DecisaoMonocratica"])
+def test_cjsg_parse_com_tipo_consulta_avisa_a_deprecacao_e_le_igual(tipo_consulta):
+    """``tipo_consulta`` em ``cjsg_parse`` não muda a tabela e emite ``DeprecationWarning``."""
+    paginas = [json.loads(load_sample("tjmt", "cjsg/results_normal_page_01.json"))]
+    tjmt = TJMTScraper()
+
+    with pytest.warns(DeprecationWarning, match=r"cjsg_parse\(tipo_consulta=\.\.\.\) não tem efeito"):
+        com_tipo = tjmt.cjsg_parse(paginas, tipo_consulta=tipo_consulta)
+
+    pd.testing.assert_frame_equal(com_tipo, tjmt.cjsg_parse(paginas))

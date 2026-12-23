@@ -36,7 +36,7 @@ OUTRAS_ESPERAS: dict[str, tuple[int, str]] = {
     "core/http.py": (1, "backoff do retry e Retry-After: espera da nova tentativa do mesmo pedido"),
     "courts/_esaj/tentativas.py": (1, "espera entre as tentativas do mesmo processo, com backoff no aviso do eSAJ"),
     "courts/stm/lote.py": (2, "pausa fixa antes da segunda rodada do lote, para o portal se recuperar"),
-    "aggregators/_pdpj_sso/login.py": (1, "leitura da porta local do login, sem pedido ao portal"),
+    "core/navegador.py": (1, "leitura da porta local do navegador aberto, sem pedido ao portal"),
 }
 
 

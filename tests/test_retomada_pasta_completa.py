@@ -457,6 +457,7 @@ COBERTOS: dict[tuple[str, str], str] = {
     ("pdpj", "documentos"): _LOTE,
     ("stm", "cjsg"): _CJSG_DE_PASTA,
     ("tjdft", "cjsg"): _CJSG_DE_PASTA,
+    ("tse", "cjsg"): "tse/test_navegador.py::test_retomada_grava_a_pasta_na_thread_de_quem_chama",
     ("tjsp", "cjsg"): "tjsp/test_cjsg_retomada_contract.py::test_cjsg_completo_nao_abre_a_busca_de_novo",
     ("stf", "listar_decisoes"): (
         "stf/test_listar_decisoes_retomada_contract.py::test_interrupcao_e_retomada_sem_repetir_paginas"

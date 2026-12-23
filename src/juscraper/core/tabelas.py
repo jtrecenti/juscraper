@@ -1,16 +1,18 @@
 """Tabelas de saída (``pandas``): montar, juntar e coagir colunas de data e de texto.
 
 ``coerce_br_date_columns`` é o único conversor aceito em ``src/`` para a coluna
-``DD/MM/AAAA`` (ver ``tests/core/test_datas_br.py``).
+``DD/MM/AAAA`` (ver ``tests/core/test_datas_br.py``). ``coerce_iso_date_columns``
+lê a coluna ``AAAA-MM-DD`` sem o ``pd.to_datetime``, que no pandas 2 não
+representa data depois de 2262 e a deixa vazia.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import date
 
 import pandas as pd
 
-from ..common.datas import e_data_ausente, ler_data_br
+from ..common.datas import e_data_ausente, ler_data_br, ler_data_iso
 from ..common.texto import normalizar_texto
 
 
@@ -67,9 +69,15 @@ def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> 
     return df
 
 
-def _ler_data_br_ou_nat(valor: object) -> object:
-    lido = ler_data_br(valor)
-    return pd.NaT if lido is None else lido
+def _coagir_datas(df: pd.DataFrame, cols: list[str], ler: Callable[[object], date | None]) -> pd.DataFrame:
+    """Troca cada célula das ``cols`` de ``df`` por ``ler(célula)``, com ``NaT`` no lugar de ``None``."""
+    if df.empty:
+        return df
+    for col in cols:
+        if col in df.columns:
+            lidas = [pd.NaT if (lida := ler(valor)) is None else lida for valor in df[col]]
+            df[col] = pd.Series(lidas, index=df.index, dtype=object)
+    return df
 
 
 def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
@@ -85,12 +93,27 @@ def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     Returns:
         O próprio ``df``.
     """
-    if df.empty:
-        return df
-    for col in cols:
-        if col in df.columns:
-            df[col] = pd.Series([_ler_data_br_ou_nat(valor) for valor in df[col]], index=df.index, dtype=object)
-    return df
+    return _coagir_datas(df, cols, ler_data_br)
+
+
+def coerce_iso_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
+    """Coage colunas ``AAAA-MM-DD`` para ``date`` com a regra estrita de :func:`ler_data_iso`.
+
+    O texto fora do formato estrito, ou a data que não existe, vira ``NaT``. A
+    data de ano improvável que o portal grava (8201) sai como veio, em qualquer
+    versão do pandas. Mutação in-place + retorno; colunas ausentes são ignoradas.
+
+    Args:
+        df: DataFrame alvo.
+        cols: Nomes de coluna candidatas a normalizar.
+
+    Returns:
+        O próprio ``df``.
+
+    Examples: Exemplo
+        >>> coerce_iso_date_columns(df, ["data_julgamento"])
+    """
+    return _coagir_datas(df, cols, ler_data_iso)
 
 
 def normalizar_colunas_texto(df: pd.DataFrame, colunas: Iterable[str]) -> pd.DataFrame:
