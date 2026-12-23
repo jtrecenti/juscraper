@@ -70,6 +70,12 @@ class TestPasta(CJSGComumEsaj):
     test_filtro_relator = None
     test_filtro_juiz_prolator = None
     test_listas_de_pessoas = None
+    test_filtro_classe = None
+    test_filtro_assunto = None
+    test_filtro_orgao_julgador = None
+    test_filtro_tipo_decisao = None
+    test_filtro_ementa = None
+    test_filtro_origem = None
 
 
 def test_um_unico_download_em_cada_base():
