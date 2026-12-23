@@ -9,7 +9,7 @@ documentos públicos pela pasta digital, com a mesma regra de sessão (o
 documento só abre depois que a sessão carregou a página de movimentações que
 o lista). O TJMS serve o mesmo fluxo em ``cpopg5/`` (:attr:`~EsajCpopgScraper.CPOPG_PATH`),
 com um reCAPTCHA v3 na busca, cujo token sai do Chrome da máquina
-(:meth:`~EsajCpopgScraper._captcha_do_cpopg`, :mod:`.recaptcha`). O
+(o ``_captcha_do_cpopg`` do raspador, :mod:`.recaptcha`). O
 ``carregarMovimentacoesAjax.do`` do TJSP responde HTTP 400 nos outros, cuja
 página do processo já traz todas as movimentações. No TJAC e
 no TJCE, parte dos documentos públicos com ``cdFormatoDoc=2`` responde 415 ao
