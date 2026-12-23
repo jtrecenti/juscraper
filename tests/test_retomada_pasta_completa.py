@@ -25,7 +25,7 @@ import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.courts.tjmg import download as tjmg_download
 from juscraper.courts.trf1.client import APLICACAO_2G as TRF1_APLICACAO_2G
-from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
+from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.tse.download import INTEIRO_TEOR_URL
 from tests import _contrato_paginas_explicitas as portais
 from tests import _pje_api
@@ -70,6 +70,7 @@ from tests.tjsp import _sentenca_contract as tjsp_sentenca
 from tests.tjto._cjsg_contract import _add_post as tjto_add_post
 from tests.trf1 import _cposg_contract as trf1_cposg
 from tests.trf3 import _api as trf3_api
+from tests.trf3._cjsg_contract import SEMESTRE, _semestre
 from tests.trf3._cjsg_mock import add_page as trf3_add_page
 from tests.trf3._cjsg_mock import add_search as trf3_add_search
 from tests.trf5 import _cpopg as trf5_cpopg
@@ -79,11 +80,7 @@ pytestmark = pytest.mark.usefixtures("txtcaptcha_falso")  # o do TJMG; nos demai
 Chamada = Callable[[Path], Any]
 
 
-def _trf3(mocker) -> Chamada:
-    """Como ``tests/trf3/conftest.py``: o ``cjsg`` não monta o adapter de TLS e o ``responses`` intercepta."""
-    mocker.patch("juscraper.courts.trf3.cjsg_download.montar_tls_navegador", return_value=None)
-    from tests.trf3._cjsg_contract import SEMESTRE, _semestre  # noqa: PLC0415 - o módulo importa o conftest do TRF3
-
+def _trf3(_mocker) -> Chamada:
     trf3_add_search(_semestre("medicamento"), "results_normal_page_01.html")
     trf3_add_page(2, "results_normal_page_02.html")
     return lambda pasta: jus.scraper("trf3", sleep_time=0).cjsg(
@@ -93,7 +90,7 @@ def _trf3(mocker) -> Chamada:
 
 def _tjrr(_mocker) -> Chamada:
     add_get_initial()
-    tjrr._add_post_initial("cjsg/step_02_search.html")  # noqa: SLF001 - o portal de mentira do contrato do TJRR
+    tjrr.add_post_initial("cjsg/step_02_search.html")
     add_page_2_ajax()
     return lambda pasta: jus.scraper("tjrr", sleep_time=0).cjsg("dano moral", paginas=range(1, 3), retomada=pasta)
 
@@ -145,7 +142,7 @@ def _esaj_cjsg(sigla: str) -> Callable[[Any], Chamada]:
 def _tjes_cjpg(_mocker) -> Chamada:
     """O ``cjpg`` do TJES usa o download do ``cjsg``, com ``core=pje1g``."""
     corpo = load_sample("tjes", "cjpg/results_normal_page_02.json")
-    portais._registrar_busca("tjes", corpo_de=partial(corpo_da_pagina, corpo))  # noqa: SLF001 - a busca falsa do contrato de páginas
+    portais.registrar_busca("tjes", corpo_de=partial(corpo_da_pagina, corpo))
     return lambda pasta: jus.scraper("tjes", sleep_time=0).cjpg_download("dano moral", paginas=[3, 2], retomada=pasta)
 
 
@@ -209,23 +206,23 @@ def _tjpr(_mocker) -> Chamada:
 
 
 def _stm_listar_processos(_mocker) -> Chamada:
-    stm_processos._add_aer(1)  # noqa: SLF001 - o portal de mentira do contrato do STM
-    stm_processos._add_aer(2)  # noqa: SLF001 - o portal de mentira do STM
+    stm_processos.add_aer(1)
+    stm_processos.add_aer(2)
     return lambda pasta: jus.scraper("stm", sleep_time=0).listar_processos(**stm_processos.AER_FISICO, retomada=pasta)
 
 
 def _stm_listar_sessoes(_mocker) -> Chamada:
-    stm_sessoes._add_sessoes(1, stm_sessoes._json("sessoes/todas_pagina_01.json"))  # noqa: SLF001 - o portal de mentira do STM
-    stm_sessoes._add_sessoes(4, stm_sessoes._json("sessoes/todas_pagina_04.json"))  # noqa: SLF001 - o portal de mentira do STM
+    stm_sessoes.add_sessoes(1, stm_sessoes.amostra_json("sessoes/todas_pagina_01.json"))
+    stm_sessoes.add_sessoes(4, stm_sessoes.amostra_json("sessoes/todas_pagina_04.json"))
     return lambda pasta: jus.scraper("stm", sleep_time=0).listar_sessoes(paginas=[1, 4], retomada=pasta)
 
 
 def _stm_pautas(_mocker) -> Chamada:
     """Dois itens por lote (aqui, a mesma pauta nas duas sessões): a pasta completa não repete nenhum."""
     sessoes = [stm_sessoes.SESSAO_GRANDE, stm_sessoes.OUTRA_SESSAO]
-    pauta = stm_sessoes._json("pautas/pauta_38_processos.json")  # noqa: SLF001 - a amostra do contrato do STM
+    pauta = stm_sessoes.amostra_json("pautas/pauta_38_processos.json")
     for id_sessao in sessoes:
-        stm_sessoes._add_pauta(id_sessao, 0, pauta)  # noqa: SLF001 - o portal de mentira do STM
+        stm_sessoes.add_pauta(id_sessao, 0, pauta)
     return lambda pasta: jus.scraper("stm", sleep_time=0).pautas(sessoes, retomada=pasta)
 
 
@@ -235,20 +232,20 @@ def _stm_movimentacoes(_mocker) -> Chamada:
         stm_movs.COMPLEMENTO_E_DOCUMENTO: "complemento_e_documento.html",
     }
     for id_processo, amostra in amostras.items():
-        stm_movs._add(id_processo, amostra)  # noqa: SLF001 - o portal de mentira do STM
+        stm_movs.registrar_movimentacoes(id_processo, amostra)
     return lambda pasta: jus.scraper("stm", sleep_time=0).movimentacoes(list(amostras), retomada=pasta)
 
 
 def _stm_baixar_modais(_mocker) -> Chamada:
-    stm_modais._modal(stm_modais.ID, "notas", "notas.html")  # noqa: SLF001 - o portal de mentira do STM
+    stm_modais.registrar_modal(stm_modais.ID, "notas", "notas.html")
     return lambda pasta: jus.scraper("stm", sleep_time=0).baixar_modais(
         [stm_modais.ID], tipos=["notas"], retomada=pasta
     )
 
 
 def _stm_baixar_inteiros_teores(_mocker) -> Chamada:
-    stm_inteiro_teor._pdf(stm_inteiro_teor.URL_EPROC)  # noqa: SLF001 - o portal de mentira do STM
-    cjsg = stm_inteiro_teor._cjsg(stm_inteiro_teor.URL_EPROC)  # noqa: SLF001 - a tabela do contrato do STM
+    stm_inteiro_teor.registrar_pdf(stm_inteiro_teor.URL_EPROC)
+    cjsg = stm_inteiro_teor.tabela_cjsg(stm_inteiro_teor.URL_EPROC)
     # O destino fica fora da pasta: o PDF já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
     return lambda pasta: jus.scraper("stm", sleep_time=0).baixar_inteiros_teores(
         cjsg, pasta.parent / "destino", retomada=pasta
@@ -283,14 +280,14 @@ def _cpopg(sigla: str) -> Callable[[Any], Chamada]:
 
 
 def _trf5(_mocker) -> Chamada:
-    trf5_cpopg._registrar_ate_o_detalhe()  # noqa: SLF001 - o portal de mentira do contrato do TRF5
+    trf5_cpopg.registrar_ate_o_detalhe()
     return lambda pasta: jus.scraper("trf5", sleep_time=0).cpopg([trf5_cpopg.CNJ], retomada=pasta)
 
 
 def _tjpe(_mocker) -> Chamada:
-    tjpe._form()  # noqa: SLF001 - o portal de mentira do contrato do TJPE
-    tjpe._busca()  # noqa: SLF001 - o portal de mentira do TJPE
-    tjpe._detalhe()  # noqa: SLF001 - o portal de mentira do TJPE
+    tjpe.registrar_form()
+    tjpe.registrar_busca()
+    tjpe.registrar_detalhe()
     return lambda pasta: jus.scraper("tjpe", sleep_time=0).cpopg([tjpe.CNJ], retomada=pasta)
 
 
@@ -338,7 +335,7 @@ def _pdpj_lista(metodo: str) -> Callable[[Any], Chamada]:
     """As consultas por CNJ do PDPJ: o mesmo laço de itens, cada método com o endpoint dele."""
 
     def registrar(_mocker) -> Chamada:
-        raspador = pdpj._pdpj()  # noqa: SLF001 - o raspador autenticado do contrato do PDPJ
+        raspador = pdpj.raspador_pdpj()
         sufixo, amostra = {**METODOS_DE_LISTA, "existe": ("/existe", None)}[metodo]
         for processo in pdpj.PROCESSOS[:2]:
             responses.add(
@@ -351,18 +348,18 @@ def _pdpj_lista(metodo: str) -> Callable[[Any], Chamada]:
 
 
 def _pdpj_download_documents(_mocker) -> Chamada:
-    raspador = pdpj._pdpj()  # noqa: SLF001 - o raspador autenticado do contrato do PDPJ
+    raspador = pdpj.raspador_pdpj()
     docs = pd.DataFrame([{"processo": p, "numero_processo": p, "id_documento": "a"} for p in pdpj.PROCESSOS[:2]])
     for processo in pdpj.PROCESSOS[:2]:
-        pdpj._texto(processo, "a")  # noqa: SLF001 - o portal de mentira do PDPJ
+        pdpj.registrar_texto(processo, "a")
     return lambda pasta: raspador.download_documents(docs, retomada=pasta)
 
 
 def _jusbr_download_documents(_mocker) -> Chamada:
-    raspador = jusbr._jusbr()  # noqa: SLF001 - o raspador autenticado do contrato do JusBR
-    jusbr._registrar_texto(jusbr.CNJ_1, "uuid-1")  # noqa: SLF001 - o portal de mentira do JusBR
-    jusbr._registrar_texto(jusbr.CNJ_2, "uuid-2")  # noqa: SLF001 - o portal de mentira do JusBR
-    return lambda pasta: raspador.download_documents(jusbr._base(), retomada=pasta)  # noqa: SLF001 - a tabela do contrato do JusBR
+    raspador = jusbr.raspador_jusbr()
+    jusbr.registrar_texto(jusbr.CNJ_1, "uuid-1")
+    jusbr.registrar_texto(jusbr.CNJ_2, "uuid-2")
+    return lambda pasta: raspador.download_documents(jusbr.tabela_base(), retomada=pasta)
 
 
 def _tse_inteiros_teores(_mocker) -> Chamada:
@@ -421,7 +418,7 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("tjce", "baixar_acordaos"): _acordao_do_cjsg("tjce"),
     ("tjsp", "baixar_acordaos"): _acordao_do_cjsg("tjsp"),
     ("tjms", "baixar_sentencas"): _sentenca(
-        tjms_cjpg._registrar_sentenca,  # noqa: SLF001 - o portal de mentira do contrato do TJMS
+        tjms_cjpg.registrar_sentenca,
         "tjms",
         {
             "cd_processo": tjms_cjpg.CD_PROCESSO, "cd_foro": tjms_cjpg.CD_FORO,
@@ -429,7 +426,7 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
         },
     ),
     ("tjsp", "baixar_sentencas"): _sentenca(
-        tjsp_sentenca._registrar_sentenca,  # noqa: SLF001 - o portal de mentira do contrato do TJSP
+        tjsp_sentenca.registrar_sentenca,
         "tjsp",
         {
             "cd_processo": tjsp_sentenca.CD_PROCESSO, "cd_foro": tjsp_sentenca.CD_FORO,

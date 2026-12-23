@@ -11,7 +11,7 @@ import pytest
 
 from juscraper.common.cnj import clean_cnj
 from juscraper.courts.tjro.client import TJROScraper
-from juscraper.courts.tjro.download import _total
+from juscraper.courts.tjro.download import _RESPOSTA
 from tests._cjsg_integracao import CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 
@@ -23,7 +23,7 @@ MARCO_2025: dict[str, Any] = {"data_julgamento_inicio": "2025-03-01", "data_julg
 
 def _so_o_filtro(scraper: TJROScraper, sem: Any, com: Any, coluna: str, valores: set[Any]) -> None:
     """O total com o filtro cai, e a página 1 só traz ``valores`` na ``coluna``."""
-    assert 0 < total_da_pagina_1(_total, com) < total_da_pagina_1(_total, sem)
+    assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, sem)
     assert set(scraper.cjsg_parse(com)[coluna]) == valores
 
 
@@ -39,7 +39,8 @@ def _dois_valores(
     bruto_2, valor_2 = segundo
     _so_o_filtro(scraper, sem, bruto_1, coluna, {valor_1})
     _so_o_filtro(scraper, sem, bruto_2, coluna, {valor_2})
-    assert total_da_pagina_1(_total, bruto_1) + total_da_pagina_1(_total, bruto_2) <= total_da_pagina_1(_total, sem)
+    soma = total_da_pagina_1(_RESPOSTA, bruto_1) + total_da_pagina_1(_RESPOSTA, bruto_2)
+    assert soma <= total_da_pagina_1(_RESPOSTA, sem)
 
 
 @pytest.mark.integration
@@ -71,7 +72,7 @@ class TestCJSGTJRO(CJSGComum):
         """
         assert set(scraper.cjsg_parse(marco_2025)["tipo"]) == {"EMENTA"}
         com = scraper.cjsg_download("dano moral", tipo=["ACÓRDÃO"], **MARCO_2025)
-        assert total_da_pagina_1(_total, com) > 0
+        assert total_da_pagina_1(_RESPOSTA, com) > 0
         assert set(scraper.cjsg_parse(com)["tipo"]) == {"ACÓRDÃO"}
 
     def test_filtro_relator(self, scraper: TJROScraper, marco_2025: Any) -> None:
@@ -123,7 +124,7 @@ class TestCJSGTJRO(CJSGComum):
     def test_filtro_termo_exato(self, scraper: TJROScraper, marco_2025: Any) -> None:
         """A expressão exata, o termo entre aspas: 1.198 de 2.029 em 19/12/2026 (com o campo ``termoExato``, 0)."""
         com = scraper.cjsg_download("dano moral", termo_exato=True, **MARCO_2025)
-        assert 0 < total_da_pagina_1(_total, com) < total_da_pagina_1(_total, marco_2025)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, marco_2025)
         ementas = scraper.cjsg_parse(com)["ementa"].fillna("").str.lower()
         assert ementas.str.contains(r"dano\s+moral", regex=True).all()
 
@@ -136,5 +137,5 @@ class TestCJSGTJRO(CJSGComum):
         tipos = ["EMENTA", "SENTENÇA"]
         sem = scraper.cjsg_download("dano moral", tipo=tipos, **MARCO_2025)
         com = scraper.cjsg_download("dano moral", tipo=tipos, instancia=[1], **MARCO_2025)
-        assert 0 < total_da_pagina_1(_total, com) < total_da_pagina_1(_total, sem)
+        assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, sem)
         assert set(pd.to_numeric(scraper.cjsg_parse(com)["grau_jurisdicao"])) == {1}

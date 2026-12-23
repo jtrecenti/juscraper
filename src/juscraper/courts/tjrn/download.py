@@ -1,7 +1,7 @@
 """Baixa a pesquisa de jurisprudência do TJRN, na API JSON sobre Elasticsearch."""
 
+from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from ...utils.pagination.laco import OpcoesDoLaco

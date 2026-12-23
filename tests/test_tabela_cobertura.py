@@ -1,4 +1,4 @@
-"""Trava a tabela de cobertura do README e da documentação contra o código.
+"""Confere a cobertura do README e da documentação contra o código.
 
 A tabela é gerada por ``scripts/tabela_cobertura.py``. Quando um tribunal ou
 endpoint entra, sai ou vira stub, ``test_documentacao_em_dia`` reprova até o
@@ -31,9 +31,9 @@ def test_notebook_manual_detecta_divergencia_da_cobertura(sigla, alteracao, monk
         metodos.remove(next(m for m in metodos if m.startswith("baixar_acordaos")))
     else:
         metodos.append("cposg")
-    # Isola a prova dos notebooks: o bloco gerado de README/docs também mudaria.
+    # Isola a prova dos notebooks: a tabela de docs/tribunais.md também mudaria.
     monkeypatch.setattr(tabela_cobertura, "cobertura", lambda: grupos)
-    monkeypatch.setattr(tabela_cobertura, "ARQUIVOS", {})
+    monkeypatch.setattr(tabela_cobertura, "substituir", lambda texto, *_: texto)
 
     assert tabela_cobertura.main(["--check"]) == 1
     assert f"docs/notebooks/{sigla}.ipynb" in capsys.readouterr().err
@@ -50,7 +50,7 @@ def test_notebook_manual_detecta_linha_omitida(sigla, tmp_path, monkeypatch, cap
     alterado = tmp_path / f"{sigla}.ipynb"
     alterado.write_text(json.dumps(notebook), encoding="utf-8")
     monkeypatch.setattr(tabela_cobertura, "NOTEBOOKS_MANUAIS", {sigla: alterado})
-    monkeypatch.setattr(tabela_cobertura, "ARQUIVOS", {})
+    monkeypatch.setattr(tabela_cobertura, "substituir", lambda texto, *_: texto)
     monkeypatch.setattr(tabela_cobertura, "RAIZ", tmp_path)
 
     assert tabela_cobertura.main(["--check"]) == 1
@@ -145,23 +145,31 @@ def test_heranca_e_stubs_na_cobertura():
 
 
 def test_check_reprova_tabela_desatualizada(tmp_path, monkeypatch):
-    arquivo = tmp_path / "README.md"
-    arquivo.write_text(
-        f"antes\n{tabela_cobertura.INICIO}\n| velho |\n{tabela_cobertura.FIM}\ndepois\n", encoding="utf-8"
-    )
-    titulos_readme = tabela_cobertura.ARQUIVOS[tabela_cobertura.RAIZ / "README.md"]
+    arquivo = tmp_path / "tribunais.md"
+    readme = tmp_path / "README.md"
+    antigo = f"antes\n{tabela_cobertura.INICIO}\n| velho |\n{tabela_cobertura.FIM}\ndepois\n"
+    arquivo.write_text(antigo, encoding="utf-8")
+    readme.write_text(antigo, encoding="utf-8")
+    monkeypatch.setattr(tabela_cobertura, "README", readme)
     monkeypatch.setattr(tabela_cobertura, "RAIZ", tmp_path)
-    monkeypatch.setattr(tabela_cobertura, "ARQUIVOS", {arquivo: titulos_readme})
+    monkeypatch.setattr(tabela_cobertura, "PAGINA", arquivo)
 
     assert tabela_cobertura.main(["--check"]) == 1
-    assert "| velho |" in arquivo.read_text(encoding="utf-8")
+    assert arquivo.read_text(encoding="utf-8") == readme.read_text(encoding="utf-8") == antigo
 
     assert tabela_cobertura.main([]) == 0
     texto = arquivo.read_text(encoding="utf-8")
     assert texto.startswith("antes\n")
     assert texto.endswith("\ndepois\n")
     assert "| TJMG     | cposg, cjsg |" in texto
+    resumo = readme.read_text(encoding="utf-8")
+    assert resumo.startswith("antes\n")
+    assert resumo.endswith("\ndepois\n")
+    assert "TJMG" in next(linha for linha in resumo.splitlines() if "`cposg`" in linha)
+    assert "TJMG" not in next(linha for linha in resumo.splitlines() if "`cpopg`" in linha)
     assert tabela_cobertura.main(["--check"]) == 0
+    readme.write_text(antigo, encoding="utf-8")
+    assert tabela_cobertura.main(["--check"]) == 1
 
 
 def test_marcadores_ausentes(tmp_path):

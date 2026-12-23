@@ -7,8 +7,9 @@ from typing import Any
 
 import pandas as pd
 
+from juscraper.common.texto import html_para_texto
 from juscraper.core.exceptions import HTTPSemanticError
-from juscraper.core.parse_utils import coerce_br_date_columns, html_para_texto, tabela
+from juscraper.core.tabelas import coerce_br_date_columns, tabela
 
 # Chaves da API com nome canônico no projeto. As demais saem como vêm
 # (``siglaClasse``, ``numeroUnico``, ``siglaTribunalJE``, ``partes``...).

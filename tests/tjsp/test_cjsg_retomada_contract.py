@@ -19,7 +19,7 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 from tests._helpers import corpo_enviado, load_sample_bytes, meta_da_retomada, url_enviada
 
 CJSG = "https://esaj.tjsp.jus.br/cjsg"

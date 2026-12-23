@@ -18,7 +18,7 @@ import responses
 import juscraper as jus
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
-from juscraper.utils.pagination.retomada import FORMATO
+from juscraper.utils.pagination.pasta import FORMATO
 from tests._helpers import meta_da_retomada, pasta_da_retomada, urls_enviadas
 from tests.falcao._falcao_contract import TAMANHO_PADRAO, _paginas_pedidas, _register
 from tests.falcao._falcao_divisao_contract import (

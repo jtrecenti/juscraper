@@ -7,8 +7,8 @@ como o ``get_text`` o devolve (as tags inline somem sem deixar espaço, e
 comentários, ``<style>`` e ``<script>`` saem). O teste também confere quantas
 ementas do caso têm ``\n`` e exige que nenhuma tenha tag, ``\r`` ou ``\xa0``.
 
-Os testes unitários de :func:`juscraper.core.parse_utils.html_para_texto`
-ficam em ``tests/core/test_parse_utils.py``.
+Os testes unitários de :func:`juscraper.common.texto.html_para_texto`
+ficam em ``tests/core/test_texto_e_tabelas.py``.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 from juscraper.aggregators.falcao import parse as falcao_parse
-from juscraper.core.parse_utils import normalizar_texto
+from juscraper.common.texto import normalizar_texto
 from juscraper.courts.tjmg import parse as tjmg_parse
 from juscraper.courts.tjmt import parse as tjmt_parse
 from juscraper.courts.tjrj import parse as tjrj_parse
@@ -110,7 +110,11 @@ _TJSC_EMENTA = "div.resultadoItem div.resValue.completo[id$='-EMENTA']"
 
 
 def _brutos(paginas: list[str], seletor: str) -> list[str]:
-    """HTML interno dos elementos de ``seletor`` nas páginas."""
+    """HTML interno dos elementos de ``seletor`` nas páginas.
+
+    Com o ``html.parser``: no Windows, o ``lxml`` decodifica de novo a página do TJSC, e o
+    oráculo sai com o UTF-8 lido como Latin-1 ("ÇÃO" vira mojibake; CI da ``main`` de 23/12/2026).
+    """
     soup = BeautifulSoup("".join(paginas), "html.parser")
     return [valor.decode_contents() for valor in soup.select(seletor)]
 

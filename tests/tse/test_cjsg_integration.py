@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 
 import juscraper as jus
-from juscraper.core.parse_utils import ler_data_br
+from juscraper.common.datas import ler_data_br
 
 pytestmark = [
     pytest.mark.integration,

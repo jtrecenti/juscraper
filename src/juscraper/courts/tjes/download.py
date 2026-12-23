@@ -19,8 +19,8 @@ outro core dá HTTP 500 ou não ordena.
 from functools import partial
 from typing import Any
 
+from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import (
     Contagem,
     RespostaJson,

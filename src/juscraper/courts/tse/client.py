@@ -11,11 +11,11 @@ import numpy as np
 import pandas as pd
 
 from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.core.corpo_json import exigir_json
 from juscraper.core.download import baixar_pdf
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
 from juscraper.core.http import RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.parse_utils import exigir_json
 from juscraper.courts._cjsg import CjsgScraper
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from juscraper.utils.pagination import Chamada

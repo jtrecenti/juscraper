@@ -1,4 +1,4 @@
-"""Testes de ``juscraper.core.parse_utils``."""
+"""Testes da limpeza de texto (``juscraper.common.texto``) e das tabelas (``juscraper.core.tabelas``)."""
 from __future__ import annotations
 
 import datetime as dt
@@ -6,18 +6,15 @@ import datetime as dt
 import pandas as pd
 import pytest
 
-from juscraper.core.parse_utils import (
+from juscraper.common.texto import (
     clean_document_text,
     clean_html,
-    coerce_date_columns,
     desfazer_mojibake,
     html_para_texto,
-    juntar_tabelas,
-    normalizar_colunas_texto,
     normalizar_texto,
-    tabela,
     traduzir_c1_cp1252,
 )
+from juscraper.core.tabelas import coerce_date_columns, juntar_tabelas, normalizar_colunas_texto, tabela
 
 
 class TestCleanHtml:

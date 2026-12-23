@@ -14,7 +14,7 @@ import pandas as pd
 
 from ...common.celula import celula_vazia, texto_da_celula
 from ...core.failures import COLUNA_MOTIVO_FALHA, falhas_de_documentos, linha_com_colunas
-from ...core.parse_utils import tabela
+from ...core.tabelas import tabela
 from .parse import COLUNAS_DOCUMENTO, COLUNAS_PROCESSO, _document_to_row, _iter_documents
 
 

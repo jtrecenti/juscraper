@@ -24,9 +24,9 @@ from ...schemas import (
     SearchBase,
     TamanhoPagina,
 )
+from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.lote import NAO_SAO_COLECAO, IdsDoLote, Recusa
 from ...schemas.mixins import DiretorioMixin, RetomadaMixin
-from ...utils.params import exigir_algum_criterio
 
 TRIBUNAIS = (
     "tse",

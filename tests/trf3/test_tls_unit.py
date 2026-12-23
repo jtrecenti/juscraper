@@ -1,9 +1,9 @@
 """Adapter de TLS de navegador do TRF3 (``curl_cffi``), com um ``curl_cffi`` falso.
 
 O ``curl_cffi`` é extra opcional e não está no ambiente do CI: os testes
-injetam um módulo falso em ``sys.modules``. A fixture ``_sem_tls_navegador`` de
-``tests/conftest.py`` desliga o adapter no raspador; os testes que o
-querem montado pedem ``tls_real``.
+injetam um módulo falso em ``sys.modules``. Nos testes offline, o
+``tests/conftest.py`` não monta o adapter; os testes que o querem montado
+pedem ``tls_real``, também pelo ``curl_falso``.
 """
 from __future__ import annotations
 
@@ -19,10 +19,11 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import ExtraAusenteError
 from juscraper.core.failures import notas_do_erro
-from juscraper.core.http import conexao_fechada_pelo_servidor, nova_sessao
-from juscraper.core.tls_navegador import TLSNavegadorAdapter
+from juscraper.core.http import conexao_fechada_pelo_servidor
+from juscraper.core.sessao import nova_sessao
+from juscraper.core.tls import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, NOTA_SEM_TLS, SEARCH_URL
-from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
+from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
 from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_quebrado
 from tests.trf3._cjsg_mock import add_search, corpo_busca, sample
 
@@ -142,8 +143,8 @@ class _SessaoCurl:
 
 
 @pytest.fixture
-def curl_falso(monkeypatch):
-    """Instala um ``curl_cffi.requests`` falso."""
+def curl_falso(monkeypatch, tls_real):  # noqa: ARG001 - com o curl falso, o adapter monta
+    """Instala um ``curl_cffi.requests`` falso; com ele, o adapter monta (``tls_real``)."""
     modulo = _CurlFalso()
     monkeypatch.setitem(sys.modules, "curl_cffi.requests", modulo)
     return modulo

@@ -29,7 +29,7 @@ from juscraper.aggregators.pdpj.parse import (
     build_processo_row,
     parse_pesquisa_response,
 )
-from juscraper.core.parse_utils import tabela
+from juscraper.core.tabelas import tabela
 from juscraper.courts.stf.parse import COLUNAS_BUSCA_VAZIA as COLUNAS_STF
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
 from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais

@@ -8,7 +8,7 @@ tem de ser exatamente a bruta passada por ``normalizar_texto``: nada além
 desses caracteres muda, e as quebras de linha ficam.
 
 O cjsg do eSAJ tem os testes em ``tests/_esaj/test_parse_granular.py``. A
-ementa que passa por :func:`~juscraper.core.parse_utils.html_para_texto`
+ementa que passa por :func:`~juscraper.common.texto.html_para_texto`
 (TJRJ e os demais de ``tests/test_ementa_paragrafos.py``) é conferida lá, sem
 ``\r`` e ``\xa0``.
 """
@@ -24,7 +24,7 @@ import pytest
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj import parse as comunica_parse
 from juscraper.aggregators.falcao import parse as falcao_parse
-from juscraper.core.parse_utils import normalizar_texto
+from juscraper.common.texto import normalizar_texto
 from juscraper.courts._esaj import cjpg_parse as esaj_cjpg_parse
 from juscraper.courts.stf import parse as stf_parse
 from juscraper.courts.tjba import parse as tjba_parse

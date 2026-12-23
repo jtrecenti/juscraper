@@ -6,8 +6,8 @@ from functools import partial
 from typing import Any, NamedTuple, cast
 from urllib.parse import parse_qs, urlparse
 
+from juscraper.core.corpo_json import corpo_json_objeto
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import corpo_json_objeto
 from juscraper.utils.pagination import (
     PaginaEsperada,
     RespostaJson,

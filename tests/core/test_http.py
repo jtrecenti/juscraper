@@ -28,7 +28,7 @@ from juscraper.core.http import (
     conexao_fechada_pelo_servidor,
     requisitar_pelo_raspador,
 )
-from tests._helpers import ConexaoLocal, queda_do_keep_alive, responder_com, servidor_local
+from tests._helpers import ConexaoLocal, perfis_efetivos, queda_do_keep_alive, responder_com, servidor_local
 
 URL = "https://example.test/api"
 
@@ -336,13 +336,13 @@ def test_request_with_retry_200_invalid_json_no_retry(probe, mocker):
 
 
 @responses.activate
-def test_request_with_retry_expect_json_retries_empty_body(probe, mocker):
+def test_request_with_retry_expect_json_retries_empty_body(mocker):
     """``expect_json=True`` trata 200 com corpo vazio como transitório e retenta. Refs #275."""
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
     responses.add(responses.GET, URL, body="", status=200)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    resp = requisitar_pelo_raspador(probe)("GET", URL, expect_json=True)
+    resp = requisitar_pelo_raspador(_ProbeJson())("GET", URL, perfil="api")
 
     assert resp.status_code == 200
     assert resp.json() == {"ok": True}
@@ -350,14 +350,14 @@ def test_request_with_retry_expect_json_retries_empty_body(probe, mocker):
 
 
 @responses.activate
-def test_request_with_retry_expect_json_exhausted_raises_invalid_json(probe, mocker):
+def test_request_with_retry_expect_json_exhausted_raises_invalid_json(mocker):
     """Corpo vazio persistente com ``expect_json=True`` levanta ``InvalidJSONResponseError``. Refs #275."""
     mocker.patch("juscraper.core.http.time.sleep")
     for _ in range(3):
         responses.add(responses.GET, URL, body="", status=200)
 
     with pytest.raises(InvalidJSONResponseError) as exc:
-        requisitar_pelo_raspador(probe)("GET", URL, expect_json=True)
+        requisitar_pelo_raspador(_ProbeJson())("GET", URL, perfil="api")
 
     assert exc.value.status_code == 200
     assert exc.value.attempts == 3
@@ -460,12 +460,12 @@ def test_default_policy_values():
 def test_politica_merges_only_passed_fields():
     probe = _ProbeComPerfis(politica={"documento": {"timeout": 10}})
 
-    doc = probe._perfis_http["documento"]  # noqa: SLF001 - política mesclada, sem API pública
+    doc = perfis_efetivos(probe)["documento"]
     assert doc.timeout == 10
     assert doc.max_retries == 4
     assert doc.retryable_statuses == frozenset({429, 503})
     assert doc.retry_on_timeout is True
-    assert probe._perfis_http["listagem"] == _ProbeComPerfis.perfis_http["listagem"]  # noqa: SLF001 - política mesclada, sem API pública
+    assert perfis_efetivos(probe)["listagem"] == _ProbeComPerfis.perfis_http["listagem"]
 
 
 def test_politica_does_not_mutate_class_profiles():
@@ -475,7 +475,7 @@ def test_politica_does_not_mutate_class_profiles():
 
 def test_politica_coerces_statuses_to_frozenset():
     probe = _ProbeComPerfis(politica={"documento": {"retryable_statuses": [500]}})
-    assert probe._perfis_http["documento"].retryable_statuses == frozenset({500})  # noqa: SLF001 - política mesclada, sem API pública
+    assert perfis_efetivos(probe)["documento"].retryable_statuses == frozenset({500})
 
 
 def test_politica_on_scraper_without_profiles_raises():
@@ -512,11 +512,12 @@ def test_politica_invalid_max_retries_raises():
 def test_request_policy_recusa_tentativas_ou_backoff_invalido(campo, valor):
     with pytest.raises(ValueError, match=rf"{campo} deve ser .*recebido {re.escape(repr(valor))}"):
         RequestPolicy(**{campo: valor})
-    # O mesmo vale para o ajuste por ``politica=`` e para o kwarg por chamada.
+    # O mesmo vale para o ajuste por ``politica=`` e, no ``max_retries``, para o kwarg por chamada.
     with pytest.raises(ValueError, match=rf"{campo} deve ser"):
         _ProbeComPerfis(politica={"documento": {campo: valor}})
-    with pytest.raises(ValueError, match=rf"{campo} deve ser"):
-        requisitar_pelo_raspador(_ProbeComPerfis())("GET", URL, **{campo: valor})
+    if campo == "max_retries":
+        with pytest.raises(ValueError, match=rf"{campo} deve ser"):
+            requisitar_pelo_raspador(_ProbeComPerfis())("GET", URL, max_retries=valor)
 
 
 def test_request_policy_aceita_backoff_inteiro_e_fracionario():
@@ -573,14 +574,14 @@ def test_espera_e_exponencial_ate_o_teto():
 
 
 @responses.activate
-def test_base_backoff_enorme_espera_o_teto_sem_estourar(probe, mocker):
+def test_base_backoff_enorme_espera_o_teto_sem_estourar(mocker):
     """``1e200 ** 2`` levantava ``OverflowError`` no segundo recuo, no meio da coleta."""
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
     responses.add(responses.GET, URL, status=503)
     responses.add(responses.GET, URL, status=503)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    requisitar_pelo_raspador(probe)("GET", URL, base_backoff=1e200)
+    requisitar_pelo_raspador(_ProbeBackoff(politica={"lento": {"base_backoff": 1e200}}))("GET", URL, perfil="lento")
 
     assert [c.args[0] for c in sleep_spy.call_args_list] == [300.0, 300.0]
 
@@ -736,7 +737,7 @@ def test_queda_no_meio_do_corpo_real_e_retentada(mocker):
     """
     class _P(HTTPScraper):
         perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-            "p": RequestPolicy(timeout=5, retry_on_connection_error=True),
+            "p": RequestPolicy(timeout=5, retry_on_connection_error=True, expect_json=True),
         }
 
     mocker.patch("juscraper.core.http.time.sleep")
@@ -747,7 +748,7 @@ def test_queda_no_meio_do_corpo_real_e_retentada(mocker):
     )
 
     with servidor_local(*atendimentos) as servidor:
-        resp = requisitar_pelo_raspador(_P())("GET", servidor.url, perfil="p", expect_json=True)
+        resp = requisitar_pelo_raspador(_P())("GET", servidor.url, perfil="p")
 
     assert resp.json() == {}
     assert len(servidor.pedidos) == 2
@@ -955,17 +956,6 @@ def test_profile_base_backoff_used_for_status(mocker):
     assert [c.args[0] for c in sleep_spy.call_args_list] == [3.0, 9.0]
 
 
-@responses.activate
-def test_explicit_base_backoff_beats_profile(mocker):
-    sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
-    responses.add(responses.GET, URL, status=503)
-    responses.add(responses.GET, URL, json={"ok": True}, status=200)
-
-    requisitar_pelo_raspador(_ProbeBackoff())("GET", URL, perfil="lento", base_backoff=5.0)
-
-    sleep_spy.assert_called_once_with(5.0)
-
-
 def test_network_backoff_is_exponential_in_profile_base(mocker):
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
     probe = _ProbeBackoff()
@@ -980,7 +970,7 @@ def test_network_backoff_is_exponential_in_profile_base(mocker):
 
 def test_politica_timeout_list_becomes_tuple():
     probe = _ProbeComPerfis(politica={"documento": {"timeout": [5, 30]}})
-    assert probe._perfis_http["documento"].timeout == (5, 30)  # noqa: SLF001 - política mesclada, sem API pública
+    assert perfis_efetivos(probe)["documento"].timeout == (5, 30)
 
 
 def test_politica_non_mapping_adjustment_raises():
@@ -994,8 +984,8 @@ def test_max_backoff_limita_o_retry_de_json_invalido(mocker):
     responses.add(responses.GET, URL, body="", status=200)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    requisitar_pelo_raspador(_ProbeBackoff(politica={"lento": {"max_backoff": 1.5}}))(
-        "GET", URL, perfil="lento", expect_json=True
+    requisitar_pelo_raspador(_ProbeBackoff(politica={"lento": {"max_backoff": 1.5, "expect_json": True}}))(
+        "GET", URL, perfil="lento"
     )
 
     sleep_spy.assert_called_once_with(1.5)
@@ -1008,7 +998,7 @@ def test_profile_base_backoff_used_for_invalid_json(mocker):
     responses.add(responses.GET, URL, body="", status=200)
     responses.add(responses.GET, URL, json={"ok": True}, status=200)
 
-    requisitar_pelo_raspador(_ProbeBackoff())("GET", URL, perfil="lento", expect_json=True)
+    requisitar_pelo_raspador(_ProbeBackoff(politica={"lento": {"expect_json": True}}))("GET", URL, perfil="lento")
 
     assert [c.args[0] for c in sleep_spy.call_args_list] == [3.0, 9.0]
 
@@ -1028,16 +1018,6 @@ def test_expect_json_vem_do_perfil(mocker):
 
     assert resp.json() == {"ok": True}
     sleep_spy.assert_called_once_with(2.0)
-
-
-@responses.activate
-def test_expect_json_da_chamada_vence_o_perfil():
-    responses.add(responses.GET, URL, body="<html></html>", status=200)
-
-    resp = requisitar_pelo_raspador(_ProbeJson())("GET", URL, perfil="api", expect_json=False)
-
-    assert resp.text == "<html></html>"
-    assert DEFAULT_POLICY.expect_json is False
 
 
 @responses.activate

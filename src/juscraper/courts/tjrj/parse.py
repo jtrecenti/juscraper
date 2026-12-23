@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 
 import pandas as pd
 
-from juscraper.core.parse_utils import html_para_texto
+from juscraper.common.texto import html_para_texto
 
 _DATE_RE = re.compile(r"/Date\((-?\d+)\)/")
 

@@ -18,8 +18,9 @@ from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.failures import falha_propaga, falha_vira_linha
 from ...core.html import HtmlElement, parse_html
-from ...core.http import CompressaoNaoSuportadaError, RaspadorHTTP
+from ...core.http import RaspadorHTTP
 from ...core.intervalo import IntervaloEntrePedidos
+from ...core.sessao import CompressaoNaoSuportadaError
 from ...utils.pagination import Contagem, baixar_paginas_pedidas, paginas_no_intervalo
 from ...utils.pagination.laco import OpcoesDoLaco
 from .cjpg_parse import AVISO_VAZIO_CJPG, cjpg_chaves, cjpg_ler_paginas, cjpg_n_itens, cjpg_n_pags, cjpg_n_results
@@ -32,10 +33,10 @@ from .cjpg_passadas import (
 )
 from .download import pasta_da_chamada
 from .pessoas import MAGISTRADOS_CJPG
-from .prazos import TENTATIVAS as _TENTATIVAS
-from .prazos import TIMEOUT as _TIMEOUT
-from .prazos import falha_de_transporte_passageira
 from .schemas import PAUSA_ANTES_DE_CONFIRMAR_ZERO, PAUSA_DO_ZERO, ZERO_DEMORADO
+from .tentativas import TENTATIVAS as _TENTATIVAS
+from .tentativas import TIMEOUT as _TIMEOUT
+from .tentativas import falha_de_transporte_passageira
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
@@ -103,14 +104,14 @@ def _pedir_pagina(
 
     Status de erro conta como falha: a página de erro do eSAJ, gravada,
     seria lida como página sem resultados. Só a falha passageira
-    (:func:`~juscraper.courts._esaj.prazos.falha_de_transporte_passageira`)
+    (:func:`~juscraper.courts._esaj.tentativas.falha_de_transporte_passageira`)
     pede de novo; a outra (404, ``TooManyRedirects``) desiste na hora, como
     no cpopg e no cposg. Esgotadas as tentativas, ou na falha que não passa,
     levanta o último erro: sem ``retomada``,
     :func:`~juscraper.courts._esaj.cjpg_passadas.ou_marca` o troca pela marca
     da página não baixada, que o parse recusa (#460); com ``retomada``, o laço
     comum para a coleta com o que está na pasta. A resposta comprimida que o
-    urllib3 não descomprime (:class:`~juscraper.core.http.CompressaoNaoSuportadaError`)
+    urllib3 não descomprime (:class:`~juscraper.core.sessao.CompressaoNaoSuportadaError`)
     também perde só a página, sem nova tentativa. A falha que propaga
     (:func:`~juscraper.core.failures.falha_propaga`) sobe como veio, sem nova tentativa.
 

@@ -7,24 +7,11 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.courts.tse.client import TSEScraper
 from juscraper.courts.tse.download import INTEIRO_TEOR_URL, InteiroTeorIndisponivelError, LimiteDeRequisicoesError
 from tests._helpers import load_sample_bytes, relogio_do_intervalo
+from tests.tse._inteiro_teor_contract import PDF_PURO, TEXTO, _registrar
 
-PDF_PURO = load_sample_bytes("tse", "inteiro_teor/pdf_puro.bin")
 ENVELOPE = load_sample_bytes("tse", "inteiro_teor/envelope_multipart.bin")
-TEXTO = "text/plain;charset=UTF-8"
-
-
-@pytest.fixture(autouse=True)
-def _intervalo_novo(monkeypatch):
-    """O intervalo de inteiro teor é da classe: sem isto, um teste esperaria pelo pedido do anterior."""
-    monkeypatch.setattr(TSEScraper, "_intervalo_inteiro_teor", IntervaloEntrePedidos())
-
-
-def _registrar(codigo: str, corpo: bytes, content_type: str = "application/pdf") -> None:
-    responses.add(responses.GET, f"{INTEIRO_TEOR_URL}/{codigo}", body=corpo, content_type=content_type)
 
 
 def _pdfs(pasta: Path) -> list[Path]:

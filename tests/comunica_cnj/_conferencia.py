@@ -11,8 +11,8 @@ _PAGINA_1 = json_do_sample("comunica_cnj", "listar_comunicacoes/results_normal_p
 
 def _listar(*respostas: Any, paginas: list[int]) -> object:
     scraper = jus.scraper("comunica_cnj", sleep_time=0)
-    # As respostas do caso no lugar da rede.
-    scraper._request_with_retry = responder(*respostas)  # type: ignore[method-assign]  # noqa: SLF001
+    # As respostas do caso no lugar da rede: o ``listar_comunicacoes`` não recebe ``request_fn``.
+    scraper._request_with_retry = responder(*respostas)  # type: ignore[method-assign]  # noqa: SLF001 - ver acima
     return scraper.listar_comunicacoes(pesquisa="resolucao", paginas=paginas, itens_por_pagina=10)
 
 

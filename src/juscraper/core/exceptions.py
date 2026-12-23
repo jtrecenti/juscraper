@@ -281,15 +281,17 @@ class BotChallengeBlockedError(_RecriaSemInit):
 
     O sintoma típico é HTTP 403 com corpo curto ``Access Denied``: o IP foi
     limitado, e retentar com a mesma sessão não adianta. A mensagem orienta a
-    aguardar alguns minutos ou trocar de IP. Os métodos com ``motivo_falha``
+    aguardar alguns minutos ou trocar de IP; o bloqueio com outro status ou
+    outra página passa ``mensagem`` própria. Os métodos com ``motivo_falha``
     por linha a registram como
     :data:`juscraper.core.failures.MOTIVO_BLOQUEIO_ANTI_BOT`; os demais a propagam.
 
     Attributes:
         tribunal: Sigla do tribunal ou nome do agregador.
         url: Endereço bloqueado.
-        reference: Referência que o bot manager informa no corpo, quando há.
-        bot_manager: Nome do bloqueador (``"Akamai"``, ``"CloudFront"``, ``"AWS WAF"``, ``"F5"``).
+        reference: Referência que o bot manager informa no corpo ou nos cabeçalhos, quando há.
+        bot_manager: Nome do bloqueador (``"Akamai"``, ``"Cloudflare"``, ``"CloudFront"``, ``"AWS WAF"``,
+            ``"F5"``, ``"WAF"``).
     """
 
     def __init__(
@@ -306,7 +308,7 @@ class BotChallengeBlockedError(_RecriaSemInit):
         Args:
             tribunal: Sigla do tribunal ou nome do agregador.
             url: Endereço bloqueado.
-            reference: Referência que o bot manager informa no corpo, quando há.
+            reference: Referência que o bot manager informa no corpo ou nos cabeçalhos, quando há.
             bot_manager: Nome do bloqueador na mensagem.
             mensagem: Texto que substitui a mensagem padrão do HTTP 403.
         """
@@ -394,7 +396,7 @@ class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
 
 
 class PrazoTotalEsgotadoError(requests.Timeout):
-    """O pedido HTTP passou do prazo total (``juscraper.core.http.prazo_total``), embora cada leitura viesse a tempo.
+    """O pedido HTTP passou do prazo total (``juscraper.core.sessao.prazo_total``), embora cada leitura viesse a tempo.
 
     É ``requests.Timeout`` e é tratado como qualquer timeout.
     """
@@ -505,8 +507,8 @@ def _relancar(erro: BaseException) -> pd.DataFrame:
 class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
     """Resposta com status < 400 cujo corpo não é o JSON esperado.
 
-    Levantada por ``_request_with_retry`` com ``expect_json=True`` e por
-    :func:`juscraper.core.parse_utils.exigir_json`. Também cobre o JSON válido
+    Levantada por ``_request_with_retry`` no perfil com ``expect_json=True`` e por
+    :func:`juscraper.core.corpo_json.exigir_json`. Também cobre o JSON válido
     fora da forma do endpoint (``forma_errada`` vale ``True``), sinal de
     mudança de contrato da API. :meth:`da_resposta` monta o primeiro caso e
     :meth:`fora_da_forma`, o segundo. Também é ``ValueError``.

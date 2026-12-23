@@ -1,8 +1,8 @@
 """Baixa a pesquisa de jurisprudência do TJRS, na busca AJAX sobre Solr."""
 from urllib.parse import urlencode
 
+from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from ...utils.pagination.laco import OpcoesDoLaco

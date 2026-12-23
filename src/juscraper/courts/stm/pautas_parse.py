@@ -60,14 +60,11 @@ class ConsultaDePauta(NamedTuple):
     motivo: str | None
 
 
-def _inteiro(valor: object) -> int | None:
-    return int(valor) if isinstance(valor, (int, str)) and str(valor).isdigit() else None
-
-
 def _linha(registro: Mapping[str, Any]) -> dict[str, Any]:
     linha = linha_do_registro(registro, COLUNAS, _COLUNA_DA_CHAVE, _IGNORADAS)
-    linha["ordem"] = _inteiro(linha["ordem"])
-    linha["sigilo"] = _inteiro(linha["sigilo"])
+    # O eproc manda os dois em texto de dígitos ("0" sem sigilo).
+    linha["ordem"] = int(linha["ordem"])
+    linha["sigilo"] = int(linha["sigilo"])
     linha["processo"] = format_cnj(linha["processo"], strict=False)
     return linha
 

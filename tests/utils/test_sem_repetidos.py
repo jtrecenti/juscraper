@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from juscraper.utils.params import sem_repetidos
+from juscraper.core.tabelas import sem_repetidos
 
 
 def test_tira_a_repetida_e_fica_a_primeira():

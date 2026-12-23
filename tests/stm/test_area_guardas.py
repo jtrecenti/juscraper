@@ -20,7 +20,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.parse_utils import traduzir_c1_cp1252
+from juscraper.common.texto import traduzir_c1_cp1252
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.lote import PAUSA_ANTES_DA_SEGUNDA_RODADA
 from juscraper.courts.stm.modais import MODAL_URL as MODAL_DO_ACORDAO_URL
@@ -270,7 +270,7 @@ def test_nenhum_controle_c1_sai_nas_tabelas_dos_samples():
 
     Lê cada sample de cada método do STM pelo parser dele
     (``tests/schemas/test_output_columns.py::LEITURAS``) e confere que nenhum
-    texto da saída muda em :func:`~juscraper.core.parse_utils.traduzir_c1_cp1252`.
+    texto da saída muda em :func:`~juscraper.common.texto.traduzir_c1_cp1252`.
     """
     com_c1 = [
         f"{endpoint}/{arquivo}: {coluna}"

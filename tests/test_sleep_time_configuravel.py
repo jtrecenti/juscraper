@@ -23,11 +23,11 @@ from juscraper import _SCRAPERS
 from juscraper.core.http import HTTPScraper
 from tests._ast_do_pacote import arvores_do_pacote, nome_de, nos_da_arvore
 from tests._cjsg_samples_contract import PORTAIS, rodar
-from tests._contrato_paginas_explicitas import _registrar_busca
+from tests._contrato_paginas_explicitas import registrar_busca
 from tests._helpers import classe_da_sigla, subclasses
 from tests.tjmt._cjsg_contract import TAMANHO_DOS_SAMPLES
 from tests.tjmt._cjsg_contract import _add_page as _add_pagina_tjmt
-from tests.tjrr._cjsg_contract import _add_post_initial
+from tests.tjrr._cjsg_contract import add_post_initial
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
 from tests.trf3._cjsg_contract import SEMESTRE, _semestre
 from tests.trf3._cjsg_mock import add_page, add_search
@@ -43,7 +43,7 @@ def _tjmt(**construtor: Any) -> None:
 
 def _tjrr(**construtor: Any) -> None:
     add_get_initial()
-    _add_post_initial("cjsg/step_02_search.html")
+    add_post_initial("cjsg/step_02_search.html")
     add_page_2_ajax()
     jus.scraper("tjrr", **construtor).cjsg("dano moral", paginas=range(1, 3))
 
@@ -84,7 +84,7 @@ def test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos(sigla, pausas):
 
     Antes, 1 s fixo no download (TJRS: nenhuma pausa) (refs #801).
     """
-    _registrar_busca(sigla)
+    registrar_busca(sigla)
 
     jus.scraper(sigla, sleep_time=SLEEP_TIME).cjsg_download("dano moral", paginas=[2, 3])
 

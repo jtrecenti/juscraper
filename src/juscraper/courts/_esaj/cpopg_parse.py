@@ -12,7 +12,7 @@ from ...common.cnj import CNJ_FORMATADO_RE
 from ...common.texto import sem_acento
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
-from ...core.parse_utils import esvaziar_data_ausente
+from ...core.tabelas import esvaziar_data_ausente
 from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,

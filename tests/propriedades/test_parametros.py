@@ -9,10 +9,11 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import TypeAdapter, ValidationError
 
+from juscraper.common.datas import DATE_CANONICAL
 from juscraper.core.base import exigir_inteiro_positivo
 from juscraper.schemas import InteiroSemBool, TamanhoPagina
 from juscraper.schemas.mixins import PaginasMixin
-from juscraper.utils.params import DATE_CANONICAL, normalize_datas, normalize_paginas
+from juscraper.utils.params import normalize_datas, normalize_paginas
 
 _TIPOS_INTEIROS_DO_NUMPY = (np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64)
 _BOOLEANOS = st.sampled_from([True, False, np.True_, np.False_])

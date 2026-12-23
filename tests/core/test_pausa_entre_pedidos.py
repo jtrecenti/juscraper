@@ -33,7 +33,7 @@ INTERVALO = "core/intervalo.py"
 
 #: arquivo -> (número de ``time.sleep``, motivo): esperas que não separam dois pedidos ao portal.
 OUTRAS_ESPERAS: dict[str, tuple[int, str]] = {
-    "core/http.py": (3, "backoff do retry e Retry-After: espera da nova tentativa do mesmo pedido"),
+    "core/http.py": (1, "backoff do retry e Retry-After: espera da nova tentativa do mesmo pedido"),
     "courts/_esaj/tentativas.py": (1, "espera entre as tentativas do mesmo processo, com backoff no aviso do eSAJ"),
     "courts/stm/lote.py": (2, "pausa fixa antes da segunda rodada do lote, para o portal se recuperar"),
     "core/navegador.py": (1, "leitura da porta local do navegador aberto, sem pedido ao portal"),
@@ -194,7 +194,7 @@ def test_so_o_helper_troca_o_relogio_do_intervalo():
     """Fora de ``tests/_helpers.py``, nenhum teste troca ``monotonic`` ou ``time.sleep`` de ``core.intervalo``."""
     achados = {}
     for rel, texto in textos_dos_testes().items():
-        if rel == HELPER_DO_RELOGIO or "intervalo" not in texto:
+        if rel == HELPER_DO_RELOGIO or "juscraper.core" not in texto or "intervalo" not in texto:
             continue
         if linhas := _trocas_do_relogio(arvore_do_teste(rel)):
             achados[rel] = linhas

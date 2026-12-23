@@ -21,11 +21,11 @@ from typing import NoReturn
 import pandas as pd
 from tqdm import tqdm
 
-from ...common.texto import para_ascii
+from ...common.texto import normalizar_texto, para_ascii, traduzir_c1_cp1252
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
-from ...core.parse_utils import esvaziar_data_ausente, juntar_tabelas, normalizar_texto, traduzir_c1_cp1252
+from ...core.tabelas import esvaziar_data_ausente, juntar_tabelas
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
@@ -282,7 +282,7 @@ def _read_html(path: str | Path) -> str:
 
     O eSAJ declara iso-8859-1, mas manda windows-1252: o travessão "–" chega
     como o byte 0x96, que o latin-1 lê como o controle U+0096, e
-    :func:`~juscraper.core.parse_utils.traduzir_c1_cp1252` o devolve.
+    :func:`~juscraper.common.texto.traduzir_c1_cp1252` o devolve.
 
     O ``\r\n`` das respostas do eSAJ sai do texto em :func:`normalizar_texto`,
     aplicada à ementa e aos demais campos.

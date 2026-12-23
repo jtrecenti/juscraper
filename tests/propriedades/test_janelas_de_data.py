@@ -10,10 +10,15 @@ import pytest
 from hypothesis import assume, example, given
 from hypothesis import strategies as st
 
-from juscraper.common.janelas_de_data import partir_ao_meio, partir_em
-from juscraper.utils.divisao_por_data import fechar_janela, hoje
+from juscraper.common.datas import (
+    OpcoesDoIntervalo,
+    iter_date_windows,
+    partir_ao_meio,
+    partir_em,
+    validate_intervalo_datas,
+)
+from juscraper.utils.divisao.coleta import fechar_janela, hoje
 from juscraper.utils.pagination.chaves import ChavesDaDivisao
-from juscraper.utils.params import OpcoesDoIntervalo, iter_date_windows, validate_intervalo_datas
 
 _DATAS = st.dates(min_value=date(1990, 1, 1), max_value=date(2035, 12, 31))
 _FORMATOS = st.sampled_from(["%d/%m/%Y", "%Y-%m-%d"])

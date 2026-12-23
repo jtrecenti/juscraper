@@ -15,9 +15,9 @@ from typing import TYPE_CHECKING, Any
 
 import requests
 
+from ...core.corpo_json import corpo_json_objeto
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
-from ...core.parse_utils import corpo_json_objeto
 from .schemas import DATA_INICIO_PISO
 
 if TYPE_CHECKING:
