@@ -338,7 +338,7 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 **O efeito na pesquisa.** O fim da ementa costuma trazer o resultado do julgamento ("recurso conhecido e desprovido"). Quem classifica decisões só por ela perde o desfecho justamente nas mais longas. O texto completo vem na mesma resposta, em outro campo, e o juscraper o entrega na coluna `inteiro_teor`. Esse campo tem outra armadilha: nos 200 acórdãos do SAJ, vinha sem nenhum acento ("Apelacao Civel"), embora a ementa os tenha. Procurar "apelação" na coluna `inteiro_teor` da tabela não acha essas decisões; tire os acentos dos dois lados antes de comparar. O texto também começa com um cabeçalho que repete a ementa, e quem conta palavras a conta duas vezes.
 
-*Fonte:* [#226](https://github.com/jtrecenti/juscraper/issues/226).
+*Fontes:* [#226](https://github.com/jtrecenti/juscraper/issues/226) e [#1274](https://github.com/jtrecenti/juscraper/pull/1274) (medição de 22/12/2026).
 
 ### Linha de sentença sem a sentença
 
