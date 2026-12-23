@@ -332,6 +332,16 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 *Fonte:* [#713](https://github.com/jtrecenti/juscraper/issues/713).
 
+### Ementa cortada em 2.000 caracteres
+
+**O que o sistema faz.** Na busca de jurisprudência do TJRN, a ementa dos acórdãos vindos do SAJ, o sistema antigo do tribunal, para em 2.000 caracteres, no meio da frase ou da palavra. Em 22/12/2026, nos 200 primeiros acórdãos do SAJ com "dano moral", 44 (22%) tinham a ementa com exatamente 2.000 caracteres, e nenhuma era maior. Fora dessa busca, o corte é mais raro: 9 de 240 acórdãos do SAJ, 30 por ano em oito anos de 2005 a 2020. Nos 200 primeiros do PJe, o sistema atual, nenhuma parava aí.
+
+**Por que passa despercebido.** Não há reticências nem aviso. Só chama atenção quem lê o fim do texto ou estranha tantas ementas do mesmo tamanho.
+
+**O efeito na pesquisa.** O fim da ementa costuma trazer o resultado do julgamento ("recurso conhecido e desprovido"). Quem classifica decisões só por ela perde o desfecho justamente nas mais longas. O texto completo vem na mesma resposta, em outro campo, e o juscraper o entrega na coluna `inteiro_teor`. Esse campo tem outra armadilha: em parte dos acórdãos do SAJ, vem sem nenhum acento ("Apelacao Civel"). Foram os 200 da busca por "dano moral" e 128 dos 240 da outra amostra. Procurar "apelação" na coluna `inteiro_teor` da tabela não acha essas decisões; tire os acentos dos dois lados antes de comparar. Os textos sem acento também começam com um cabeçalho que repete a ementa, e quem conta palavras a conta duas vezes.
+
+*Fontes:* [#226](https://github.com/jtrecenti/juscraper/issues/226) e [#1274](https://github.com/jtrecenti/juscraper/pull/1274) (medição de 22/12/2026).
+
 ### Linha de sentença sem a sentença
 
 **O que o sistema faz.** Na consulta de sentenças de primeiro grau do TJSP (o CJPG), parte das linhas vem sem o texto da decisão. No piloto do tjsp-criminal (ações penais ordinárias de 04/09/2023, novembro de 2026), 28% das linhas vieram assim, e as que a pesquisadora abriu eram certidões de trânsito em julgado. Em 16/12/2026, foram 151 de 530 linhas (28,5%) nas ações penais ordinárias de 04/09/2023 e 180 de 539 (33,4%) nas de 05/09/2023.
