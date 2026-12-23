@@ -154,12 +154,13 @@ jobs:
 
   # Decide se o PR roda a perna do Windows, que é o caminho crítico do workflow
   # (mediana de 288 s, contra 130 s das pernas Linux). Ela roda quando o PR
-  # muda o que se executa no Windows: o código, os testes e seus samples, as
-  # dependências, o .gitattributes (que decide o fim de linha dos samples no
-  # checkout do Windows) ou este workflow. Em push na main, roda sempre. Os
-  # testes entram porque também rodam com a libxml2 do Windows: o #1288, só de
-  # testes, pulou a perna e quebrou a main (oráculo com o parser lxml, que lê
-  # com mojibake a página do TJSC); o #1289 consertou.
+  # muda o código, os testes e seus samples, as dependências, o .gitattributes
+  # (que decide o fim de linha dos samples no checkout do Windows) ou este
+  # workflow. Em push na main, roda sempre. Os testes entram porque também
+  # rodam com a libxml2 do Windows: o #1288, só de testes, pulou a perna e
+  # quebrou a main (oráculo com o parser lxml, que lê com mojibake a página do
+  # TJSC). Ficam de fora scripts/ e docs/, que a suíte também lê: a quebra
+  # deles no Windows aparece só no push da main.
   caminhos:
     name: Caminhos que pedem o Windows
     runs-on: ubuntu-latest
