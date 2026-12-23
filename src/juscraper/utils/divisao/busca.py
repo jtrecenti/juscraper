@@ -14,6 +14,7 @@ from datetime import date
 from typing import TYPE_CHECKING, Any, Generic, TypedDict, TypeVar
 
 from juscraper.common.avisos import avisar
+from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, contagem_pelos_resultados, maior_pagina
 
 if TYPE_CHECKING:
@@ -265,6 +266,26 @@ class BuscaComTeto(Generic[_Pagina]):
     def ultima_pagina(self) -> int:
         """A última página que o portal entrega de uma busca (100 no TJPE, com 100 por página)."""
         return self.paginas_ao_alcance(self.teto)
+
+    @property
+    def teto_do_laco(self) -> int | None:
+        """A última página que o laço comum aceita: :attr:`ultima_pagina`, ou ``None`` sem :attr:`lista_acima_do_teto`.
+
+        O portal que não lista a busca acima do teto não tem página além da qual recusar.
+        """
+        return self.ultima_pagina if self.lista_acima_do_teto else None
+
+    def exigir_total(self, total: int | None, onde: str) -> int:
+        """``total``, lido na primeira página ``onde``; levanta quando ela não o traz."""
+        if total is None:
+            raise PaginaInesperadaError(
+                f"{self.tribunal}: a primeira página {onde} não traz a contagem de resultados; a busca não "
+                "pode ser dividida nem baixada sem estimar.",
+                tribunal=self.tribunal,
+                etapa="contagem",
+                pagina=1,
+            )
+        return total
 
     def avisar_contagem_no_teto(self, paginas: Paginas | None, n_resultados: int, n_pags: int) -> bool:
         """``UserWarning`` quando a contagem parou no teto e a coleta pode parar antes do fim da busca.

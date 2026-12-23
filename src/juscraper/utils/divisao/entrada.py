@@ -30,7 +30,7 @@ from juscraper.utils.pagination import (
 from juscraper.utils.pagination.laco import OpcoesDoLaco, Repasse
 
 from .busca import BuscaComTeto, JanelaDaColeta, ListasDaJanela
-from .coleta import baixar_dividindo_por_data, exigir_total, intervalo_com_primeira, pedir_com_pausa
+from .coleta import baixar_dividindo_por_data, intervalo_com_primeira, pedir_com_pausa
 from .listas import Lista, listas_do_indice
 
 if TYPE_CHECKING:
@@ -96,8 +96,8 @@ def baixar_com_teto(
     buscar = functools.partial(busca.buscar, inicio, fim)
     intervalo = intervalo_com_primeira(primeira)
     dividir = paginas is None and opcoes.auto_chunk
-    if busca.lista_acima_do_teto:  # antes de qualquer pedido, também o da página 1 que o gancho de listas lê
-        recusar_alem_do_teto(paginas, busca.ultima_pagina, tribunal=busca.tribunal)
+    if (teto := busca.teto_do_laco) is not None:  # antes de qualquer pedido, também o da página 1 das listas
+        recusar_alem_do_teto(paginas, teto, tribunal=busca.tribunal)
     if not dividir and not _le_listas(busca, paginas, primeira):
         return _LacoComum(busca, paginas, intervalo).baixar_lista(buscar, primeira, retomada)
     if primeira is None:
@@ -108,7 +108,7 @@ def baixar_com_teto(
     listas = _listas_da_busca(busca, primeira, intervalo)  # a recusa do portal precede o erro de contagem ausente
     if listas is None:
         return _LacoComum(busca, paginas, intervalo).baixar_lista(buscar, primeira, retomada)
-    laco = _LacoComum(busca, paginas, intervalo, exigir_total(busca, total, "da busca"))
+    laco = _LacoComum(busca, paginas, intervalo, busca.exigir_total(total, "da busca"))
     return laco.baixar_listas(listas, retomada)
 
 
@@ -175,7 +175,7 @@ def _iniciar_divisao(
 
 def _laco_ja_completo(retomada: Retomada, busca: BuscaComTeto, paginas: Paginas | None) -> bool:
     """``True`` se a coleta sem divisão já está completa na pasta (sem necessidade de pedir a página 1)."""
-    teto = busca.ultima_pagina if busca.lista_acima_do_teto else None
+    teto = busca.teto_do_laco
     if coleta_completa(retomada, paginas, teto, tribunal=busca.tribunal, repassadas=busca.repassadas):
         return True
     filhas = retomada.filhas() if busca.listas_da_janela is not None else None
@@ -198,10 +198,6 @@ class _LacoComum(Generic[_Pagina]):
     total_do_indice: int | None = None
     baixadas: list[_Pagina] = field(default_factory=list)
     avisou_do_teto: bool = False
-
-    def __post_init__(self) -> None:
-        """A seleção além do teto já foi recusada em :func:`baixar_com_teto`, antes de qualquer pedido."""
-        self.teto = self.busca.ultima_pagina if self.busca.lista_acima_do_teto else None
 
     def _contagem(self, pagina: _Pagina) -> Contagem[int]:
         lida = self.busca.contagem(pagina)
@@ -241,7 +237,7 @@ class _LacoComum(Generic[_Pagina]):
                 tribunal=busca.tribunal,
                 ler_parcial=lambda paginas: busca.parse([*self.baixadas, *paginas]),
                 sleep_time=busca.sleep_time,
-                teto=self.teto,
+                teto=busca.teto_do_laco,
                 pagina_1=primeira,
                 mensagem_parcial=mensagem_parcial,
                 itens_da_pagina=busca.itens_da_pagina,
@@ -275,7 +271,7 @@ class _LacoComum(Generic[_Pagina]):
     def baixar_do_indice(self, lista: Lista[_Pagina], parte: Retomada | None, *, varias: bool) -> list[_Pagina]:
         """A página 1 conta a lista. Se falhar, preserva também as listas anteriores."""
         busca = self.busca
-        if parte is not None and coleta_completa(parte, self.paginas, self.teto, tribunal=busca.tribunal):
+        if parte is not None and coleta_completa(parte, self.paginas, busca.teto_do_laco, tribunal=busca.tribunal):
             return []
 
         def parcial(faltando: list[int], n_baixadas: int, exc: Exception) -> str:
@@ -283,8 +279,7 @@ class _LacoComum(Generic[_Pagina]):
 
         pagina = 1
         try:
-            with self.intervalo.pedido(busca.sleep_time):
-                primeira = lista.buscar(1)
+            primeira = pedir_com_pausa(self.intervalo, busca.sleep_time, lista.buscar, 1)
             lida = self._contagem(primeira)
             pagina = menor_pagina(self.paginas)
             return self.baixar_lista(lista.buscar, primeira, parte, parcial if varias else None, lida)
