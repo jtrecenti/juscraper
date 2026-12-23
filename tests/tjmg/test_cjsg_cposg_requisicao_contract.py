@@ -14,7 +14,6 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 import responses
-from responses import matchers
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
@@ -22,7 +21,19 @@ from juscraper.core.exceptions import CaptchaEsgotadoError, PaginaInesperadaErro
 from juscraper.courts.tjmg.download import _build_params
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import chamadas_para, load_sample_bytes, trocar, urls_enviadas
-from tests.tjmg._helpers import FORM_URL, SEARCH_URL, add_busca, add_captcha, add_dwr, add_form, add_sessao
+from tests.tjmg._helpers import (
+    CPOSG_BASE,
+    FORM_URL,
+    PARTES_URL,
+    RESULTADO_URL,
+    SEARCH_URL,
+    add_busca,
+    add_captcha,
+    add_cposg,
+    add_dwr,
+    add_form,
+    add_sessao,
+)
 
 _DATAS = {"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "31/01/2025"}
 
@@ -236,10 +247,6 @@ def test_relator_fora_do_formulario_diz_quem_fala_e_o_filtro():
 # cposg
 # ---------------------------------------------------------------------------
 
-_CPOSG = "https://www4.tjmg.jus.br/juridico/sf"
-_RESULTADO = f"{_CPOSG}/proc_resultado2.jsp"
-_PARTES = f"{_CPOSG}/proc_partes_advogados2.jsp"
-
 _CORPO_DWR_CPOSG = (
     "callCount=1\n"
     "nextReverseAjaxIndex=0\n"
@@ -255,26 +262,15 @@ _CORPO_DWR_CPOSG = (
 )
 
 
-def _add_cposg(url: str, numero: str, sample: str | None = None, status: int = 200) -> None:
-    responses.add(
-        responses.GET,
-        url,
-        body=b"" if sample is None else load_sample_bytes("tjmg", f"cposg/{sample}.html"),
-        status=status,
-        content_type="text/html; charset=ISO-8859-1",
-        match=[matchers.query_param_matcher({"listaProcessos": numero})],
-    )
-
-
 @pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_corpo_dwr_por_inteiro():
     """O 401 do resultado leva à validação pelo DWR 3 do ``www4``, com o corpo inteiro abaixo."""
-    _add_cposg(_RESULTADO, "00003597920208130205", status=401)
-    _add_cposg(_RESULTADO, "00003597920208130205", "resultado_single")
-    _add_cposg(_PARTES, "10000264083767001", "partes_single")
-    add_captcha(_CPOSG, "cposg")
-    add_dwr(_CPOSG, "cposg")
+    add_cposg(RESULTADO_URL, "00003597920208130205", status=401)
+    add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    add_cposg(PARTES_URL, "10000264083767001", "partes_single")
+    add_captcha(CPOSG_BASE, "cposg")
+    add_dwr(CPOSG_BASE, "cposg")
 
     df = jus.scraper("tjmg", sleep_time=0).cposg("0000359-79.2020.8.13.0205")
 
@@ -292,16 +288,16 @@ _NUMEROS = ["12345678920208130024", "12345678920208130025", "1234567892020813002
 def test_cposg_falha_que_nao_e_de_captcha_volta_a_contagem_a_zero(mocker):
     """Captcha, 500, captcha, captcha: a contagem volta a 0 no 500 e fica em 2, e o quinto número é consultado."""
     mocker.patch("time.sleep")
-    _add_cposg(_RESULTADO, _NUMEROS[0], status=401)
+    add_cposg(RESULTADO_URL, _NUMEROS[0], status=401)
     for _ in range(jus.scraper("tjmg").perfis_http["cposg"].max_retries):
-        _add_cposg(_RESULTADO, _NUMEROS[1], status=500)
-    _add_cposg(_RESULTADO, _NUMEROS[2], status=401)
-    _add_cposg(_RESULTADO, _NUMEROS[3], status=401)
-    _add_cposg(_RESULTADO, "00003597920208130205", "resultado_single")
-    _add_cposg(_PARTES, "10000264083767001", "partes_single")
-    add_captcha(_CPOSG, "cposg")
+        add_cposg(RESULTADO_URL, _NUMEROS[1], status=500)
+    add_cposg(RESULTADO_URL, _NUMEROS[2], status=401)
+    add_cposg(RESULTADO_URL, _NUMEROS[3], status=401)
+    add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    add_cposg(PARTES_URL, "10000264083767001", "partes_single")
+    add_captcha(CPOSG_BASE, "cposg")
     dwr = load_sample_bytes("tjmg", "cposg/dwr_validate.txt")
-    add_dwr(_CPOSG, "cposg", trocar(dwr, b'"0","0",true', b'"0","0",false'))
+    add_dwr(CPOSG_BASE, "cposg", trocar(dwr, b'"0","0",true', b'"0","0",false'))
 
     with pytest.warns(UserWarning, match="4 consulta") as avisos:
         df = jus.scraper("tjmg", sleep_time=0).cposg([*_NUMEROS, "00003597920208130205"])

@@ -3,13 +3,14 @@
 As três respostas pré-busca (formulário, captcha, DWR) são idênticas em todo
 cenário (``add_sessao``); o GET de ``pesquisaPalavrasEspelhoAcordao.do`` muda
 entre testes e vem de ``add_busca``. ``FALHAS_DE_REDE`` e ``add_captcha``/``add_dwr``
-servem também ao ``cposg``.
+servem também ao ``cposg``, cujas páginas do ``www4`` vêm de ``add_cposg``.
 """
 from __future__ import annotations
 
 import pytest
 import requests
 import responses
+from responses import matchers
 
 from juscraper.courts.tjmg.client import TJMGScraper
 from tests._helpers import load_sample_bytes, query_param_subset_matcher
@@ -17,6 +18,10 @@ from tests._helpers import load_sample_bytes, query_param_subset_matcher
 BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
 SEARCH_URL = f"{BASE}/pesquisaPalavrasEspelhoAcordao.do"
+
+CPOSG_BASE = "https://www4.tjmg.jus.br/juridico/sf"
+RESULTADO_URL = f"{CPOSG_BASE}/proc_resultado2.jsp"
+PARTES_URL = f"{CPOSG_BASE}/proc_partes_advogados2.jsp"
 
 FALHAS_DE_REDE = [
     pytest.param(
@@ -97,3 +102,22 @@ def add_falha_persistente(consulta: dict[str, str]) -> None:
             body=requests.ConnectionError("reset"),
             match=[query_param_subset_matcher(consulta)],
         )
+
+
+def add_cposg(
+    url: str, numero: str, sample: str | None = None, status: int = 200, *, corpo: bytes | None = None
+) -> None:
+    """Página do ``cposg`` para o ``numero`` consultado em ``listaProcessos``.
+
+    O corpo é o sample ``cposg/<sample>.html`` ou ``corpo``, já montado; sem os dois, vazio (ex.: o 401 ou o 500).
+    """
+    if corpo is None:
+        corpo = b"" if sample is None else load_sample_bytes("tjmg", f"cposg/{sample}.html")
+    responses.add(
+        responses.GET,
+        url,
+        body=corpo,
+        status=status,
+        content_type="text/html; charset=ISO-8859-1",
+        match=[matchers.query_param_matcher({"listaProcessos": numero})],
+    )
