@@ -22,17 +22,10 @@ import pytest
 import requests
 
 from juscraper.core.exceptions import ColetaParcialError, WafChallengeError
-from juscraper.core.failures import (
-    Destino,
-    LoteDeItens,
-    consultar_em_lote,
-    consultar_processo,
-    destino_da_falha,
-    linhas_de_processos,
-    notas_do_erro,
-)
+from juscraper.core.failures import Destino, destino_da_falha, notas_do_erro
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
 from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
+from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from juscraper.utils.divisao import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote
 from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
@@ -455,8 +448,8 @@ def _juntar_janelas(exc: BaseException, _request: pytest.FixtureRequest, _monkey
 
 
 PONTOS: dict[str, Ponto] = {
-    "core/failures.py:consultar_processo": Ponto(esperado_no_lote, _consultar_processo),
-    "core/failures.py:linhas_de_processos": Ponto(esperado_so_propaga, _linhas_de_processos),
+    "utils/consulta_em_lote.py:consultar_processo": Ponto(esperado_no_lote, _consultar_processo),
+    "utils/consulta_em_lote.py:linhas_de_processos": Ponto(esperado_so_propaga, _linhas_de_processos),
     "utils/lote.py:_baixar_linha": Ponto(esperado_no_lote, _baixar_linha),
     "core/pecas.py:_pedir_peca": Ponto(esperado_sem_encerramento, _pedir_peca_),
     "core/pecas.py:baixar_pecas": Ponto(esperado_so_encerra, _baixar_pecas),

@@ -13,16 +13,12 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from juscraper.core.failures import (
-    MOTIVO_BLOQUEIO_ANTI_BOT,
-    MOTIVO_ENTRADA_INVALIDA,
-    MOTIVO_RESPOSTA_INESPERADA,
-    LoteEncerradoError,
-)
+from juscraper.core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_ENTRADA_INVALIDA, MOTIVO_RESPOSTA_INESPERADA
 from juscraper.courts.stm.download import build_modal_params
 from juscraper.courts.stm.lote import PAUSA_ANTES_DA_SEGUNDA_RODADA
 from juscraper.courts.stm.movimentacoes_download import MODAL_URL
 from juscraper.courts.stm.movimentacoes_parse import COLUNAS, movimentacoes_parse_manager
+from juscraper.utils.consulta_em_lote import LoteEncerradoError
 from tests._helpers import load_sample, load_sample_bytes, params_enviados
 from tests.stm._movimentacoes_contract import COM_DOCUMENTO, COMPLEMENTO_E_DOCUMENTO, registrar_movimentacoes
 

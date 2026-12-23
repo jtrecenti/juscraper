@@ -15,7 +15,6 @@ from ...core.auth import validar_jwt
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     STATUS_CONSULTA_FALHA,
-    LoteDeItens,
     anotando_falhas_anteriores,
     avisar_falhas,
     capturar_falha_do_item,
@@ -24,6 +23,7 @@ from ...core.failures import (
     rotulo_do_documento,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
+from ...utils.consulta_em_lote import LoteDeItens
 from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...utils.pagination import Chamada
 from ...utils.params import raise_on_extra_kwargs

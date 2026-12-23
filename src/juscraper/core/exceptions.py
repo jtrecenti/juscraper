@@ -394,7 +394,7 @@ class CredencialRecusadaError(requests.HTTPError, FalhaDeAutenticacaoError):
 
 
 class PrazoTotalEsgotadoError(requests.Timeout):
-    """O pedido HTTP passou do prazo total (``juscraper.core.http.prazo_total``), embora cada leitura viesse a tempo.
+    """O pedido HTTP passou do prazo total (``juscraper.core.sessao.prazo_total``), embora cada leitura viesse a tempo.
 
     É ``requests.Timeout`` e é tratado como qualquer timeout.
     """
