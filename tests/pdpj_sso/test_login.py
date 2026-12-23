@@ -20,13 +20,12 @@ from juscraper.aggregators._pdpj_sso.login import (
     _aguardar,
     _Captura,
     _corpo_json,
-    _encerrar,
     _esperar_credencial,
-    _SessaoLogin,
     _timeout_de_navegacao,
     obter_credencial_govbr,
 )
 from juscraper.core.exceptions import ExtraAusenteError
+from juscraper.core.navegador import SessaoDoNavegador
 from tests._ctrl_c import ctrl_c_na_espera
 from tests.pdpj_sso._jwt import token
 
@@ -302,123 +301,6 @@ def test_sem_playwright_orienta_a_instalar_o_extra(extra_ausente):
     assert erro.value.tribunal is None
 
 
-def test_localizar_navegador_usa_o_primeiro_instalado(mocker):
-    mocker.patch.object(login.shutil, "which", side_effect=lambda nome: "/opt/chromium" if nome == "chromium" else None)
-    assert login.localizar_navegador() == "/opt/chromium"
-
-
-def test_localizar_navegador_sem_nenhum_instalado_levanta(mocker):
-    mocker.patch.object(login.shutil, "which", return_value=None)
-    mocker.patch.object(login, "caminhos_navegador", return_value=[])
-    with pytest.raises(RuntimeError, match="navegador="):
-        login.localizar_navegador()
-
-
-def test_localizar_navegador_fora_do_path_usa_o_primeiro_caminho_que_existe(mocker, tmp_path):
-    instalado = tmp_path / "chrome.exe"
-    instalado.write_text("", encoding="utf-8")
-    mocker.patch.object(login.shutil, "which", return_value=None)
-    mocker.patch.object(login, "caminhos_navegador", return_value=[str(tmp_path / "ausente.exe"), str(instalado)])
-    assert login.localizar_navegador() == str(instalado)
-
-
-def test_caminhos_no_windows_seguem_as_raizes_do_ambiente():
-    ambiente = {
-        "LOCALAPPDATA": r"C:\Users\ana\AppData\Local",
-        "PROGRAMFILES": r"D:\Program Files",
-        "PROGRAMFILES(X86)": r"D:\Program Files (x86)",
-        "HOMEDRIVE": "C:",
-    }
-    caminhos = login.caminhos_navegador("win32", ambiente)
-    # Instalacao por usuario primeiro, e o Chrome antes do Edge em qualquer raiz.
-    assert caminhos[0] == r"C:\Users\ana\AppData\Local\Google\Chrome\Application\chrome.exe"
-    assert caminhos[1] == r"D:\Program Files\Google\Chrome\Application\chrome.exe"
-    assert caminhos.index(r"D:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe") > max(
-        i for i, caminho in enumerate(caminhos) if caminho.endswith("chrome.exe")
-    )
-
-
-def test_caminhos_no_windows_sem_program_files_usam_o_homedrive():
-    caminhos = login.caminhos_navegador("win32", {"HOMEDRIVE": "E:"})
-    assert caminhos[:2] == [
-        r"E:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"E:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
-    ]
-
-
-def test_caminhos_no_windows_ignoram_variavel_vazia():
-    caminhos = login.caminhos_navegador("win32", {"LOCALAPPDATA": "", "PROGRAMFILES": r"C:\Program Files"})
-    assert caminhos == [
-        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-    ]
-
-
-def test_caminhos_leem_o_ambiente_do_processo_por_padrao(monkeypatch):
-    for nome in ("LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "HOMEDRIVE"):
-        monkeypatch.delenv(nome, raising=False)
-    monkeypatch.setenv("LOCALAPPDATA", r"C:\Users\ana\AppData\Local")
-    assert login.caminhos_navegador("win32")[0] == r"C:\Users\ana\AppData\Local\Google\Chrome\Application\chrome.exe"
-
-
-def test_caminhos_no_macos_incluem_as_aplicacoes_do_usuario():
-    caminhos = login.caminhos_navegador("darwin", {}, casa="/Users/ana")
-    assert caminhos[:2] == [
-        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-        "/Users/ana/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-    ]
-    assert "/Applications/Chromium.app/Contents/MacOS/Chromium" in caminhos
-
-
-def test_caminhos_no_linux_ficam_so_no_path():
-    assert not login.caminhos_navegador("linux", {})
-
-
-def test_localizar_navegador_informado_inexistente_levanta(mocker):
-    mocker.patch.object(login.shutil, "which", return_value=None)
-    with pytest.raises(RuntimeError, match="nao encontrado"):
-        login.localizar_navegador("/nao/existe/chrome")
-
-
-def test_abrir_navegador_le_a_porta_e_nao_liga_automacao(mocker, tmp_path):
-    processo = _Processo()
-    argumentos_recebidos = []
-    kwargs_recebidos = {}
-
-    def popen(argumentos, **kwargs):
-        (tmp_path / "DevToolsActivePort").write_text("41234\n/devtools/browser/x\n", encoding="utf-8")
-        argumentos_recebidos.extend(argumentos)
-        kwargs_recebidos.update(kwargs)
-        return processo
-
-    mocker.patch.object(login.subprocess, "Popen", side_effect=popen)
-
-    aberto, porta = login.abrir_navegador("/usr/bin/google-chrome", tmp_path)
-    assert aberto is cast(Any, processo)
-    assert porta == 41234
-    assert argumentos_recebidos == [
-        "/usr/bin/google-chrome",
-        f"--user-data-dir={tmp_path}",
-        "--remote-debugging-port=0",
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--lang=pt-BR",
-        "--disable-blink-features=AutomationControlled",
-        "about:blank",
-    ]
-    # A saida do Chrome nao pode cair no terminal ou no notebook de quem chamou.
-    assert kwargs_recebidos == {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-
-
-def test_abrir_navegador_que_fecha_ao_abrir_levanta(mocker, tmp_path):
-    processo = _Processo()
-    processo.encerrado = True
-    mocker.patch.object(login.subprocess, "Popen", return_value=processo)
-
-    with pytest.raises(RuntimeError, match="fechou logo ao abrir"):
-        login.abrir_navegador("/usr/bin/google-chrome", tmp_path)
-
-
 def test_bearer_que_nao_e_jwt_e_ignorado(mocker):
     _instalar_playwright_falso(
         mocker,
@@ -544,18 +426,6 @@ def test_ctrl_c_logo_depois_de_iniciar_o_worker_cancela_o_login(mocker):
     assert cancelado.wait(5)
 
 
-def test_abrir_navegador_sem_porta_no_prazo_encerra_o_processo(mocker, tmp_path):
-    processo = _Processo()
-    mocker.patch.object(login.subprocess, "Popen", return_value=processo)
-    mocker.patch.object(login, "ESPERA_PELA_PORTA", 0.05)
-    mocker.patch.object(login, "_INTERVALO_LEITURA_DA_PORTA", 0.01)
-
-    with pytest.raises(RuntimeError, match="porta de depuracao"):
-        login.abrir_navegador("/usr/bin/google-chrome", tmp_path)
-
-    assert processo.encerrado
-
-
 @pytest.mark.usefixtures("ctrl_c_ativo")
 @pytest.mark.skipif(sys.platform == "win32", reason="signal.pthread_kill nao existe no Windows")
 def test_ctrl_c_nao_espera_worker_preso(mocker):
@@ -617,30 +487,6 @@ def test_abertura_lenta_do_portal_nao_interrompe_a_espera(mocker):
     mocker.patch.object(_Page, "goto", goto)
 
     assert obter_credencial_govbr(timeout=5) == CredencialPdpj(_DO_PORTAL, None)
-
-
-def test_cancelar_fecha_o_navegador_registrado():
-    processo = _Processo()
-    sessao = _SessaoLogin()
-    sessao.processo = cast(Any, processo)
-
-    sessao.cancelar_e_fechar()
-
-    assert sessao.cancelar.is_set()
-    assert processo.encerrado
-
-
-def test_abrir_navegador_cancelado_encerra_o_processo(mocker, tmp_path):
-    processo = _Processo()
-    mocker.patch.object(login.subprocess, "Popen", return_value=processo)
-    sessao = _SessaoLogin()
-    sessao.cancelar.set()
-
-    with pytest.raises(RuntimeError, match="cancelado"):
-        login.abrir_navegador("/usr/bin/google-chrome", tmp_path, sessao)
-
-    assert sessao.processo is cast(Any, processo)
-    assert processo.encerrado
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="SIGINT enviado ao proprio processo")
@@ -778,51 +624,6 @@ def test_log_do_reload_tolerado_nao_registra_a_mensagem(mocker, caplog):
     assert "segredo" not in caplog.text
 
 
-def test_localizar_navegador_informado_no_path_usa_o_encontrado(mocker):
-    no_path = {"chromium": "/usr/bin/chromium"}
-    mocker.patch.object(login.shutil, "which", side_effect=no_path.get)
-    assert login.localizar_navegador("chromium") == "/usr/bin/chromium"
-
-
-def test_localizar_navegador_informado_fora_do_path_usa_o_arquivo(mocker, tmp_path):
-    executavel = tmp_path / "chrome"
-    executavel.write_text("", encoding="utf-8")
-    mocker.patch.object(login.shutil, "which", return_value=None)
-    assert login.localizar_navegador(str(executavel)) == str(executavel)
-
-
-def test_encerrar_processo_ja_fechado_nao_o_termina():
-    class _JaFechado(_Processo):
-        def terminate(self):
-            raise AssertionError("processo ja fechado nao se termina")
-
-    processo = _JaFechado()
-    processo.encerrado = True
-
-    _encerrar(cast(Any, processo))
-
-
-def test_encerrar_processo_que_nao_fecha_no_prazo_o_mata():
-    chamadas: list[str] = []
-
-    class _Teimoso(_Processo):
-        def terminate(self):
-            chamadas.append("terminate")
-
-        def wait(self, **kwargs):
-            chamadas.append(f"wait {kwargs}")
-            if kwargs:
-                raise subprocess.TimeoutExpired("chrome", kwargs["timeout"])
-            return 0
-
-        def kill(self):
-            chamadas.append("kill")
-
-    _encerrar(cast(Any, _Teimoso()))
-
-    assert chamadas == ["terminate", "wait {'timeout': 10}", "kill", "wait {}"]
-
-
 def test_captura_guarda_o_primeiro_bearer_e_ignora_cabecalho_que_nao_e_bearer():
     captura = _Captura()
     primeiro, segundo = token(sub="primeiro"), token(sub="segundo")
@@ -900,7 +701,7 @@ def test_login_abre_o_navegador_informado_num_perfil_temporario(mocker):
     assert executavel == "/usr/bin/google-chrome"
     assert isinstance(perfil, Path)
     assert not perfil.exists()  # o perfil temporario e apagado no fim
-    assert isinstance(sessao, _SessaoLogin)
+    assert isinstance(sessao, SessaoDoNavegador)
     # Usa a aba que o navegador ja abriu, sem abrir outra.
     assert browser.context.abas_novas == 0
 
@@ -916,7 +717,7 @@ def test_navegador_sem_aba_aberta_ganha_uma(mocker):
 def test_login_cancelado_durante_a_espera_levanta(mocker):
     """O cancelamento do chamador (Ctrl-C) chega ao laco de espera do worker."""
     _instalar_playwright_falso(mocker, [PORTAL_CONSULTA], {})
-    sessao = _SessaoLogin()
+    sessao = SessaoDoNavegador()
     sessao.cancelar.set()
 
     with pytest.raises(RuntimeError, match="cancelado"):
@@ -937,7 +738,7 @@ def test_worker_recebe_os_defaults_e_nao_segura_a_saida(mocker):
     vistos = []
 
     def worker(timeout, navegador, sessao):
-        vistos.append((timeout, navegador, isinstance(sessao, _SessaoLogin), threading.current_thread().daemon))
+        vistos.append((timeout, navegador, isinstance(sessao, SessaoDoNavegador), threading.current_thread().daemon))
         return credencial
 
     mocker.patch.object(login, "_obter_credencial", side_effect=worker)
