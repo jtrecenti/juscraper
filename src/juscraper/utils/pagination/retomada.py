@@ -188,13 +188,17 @@ class Retomada:
             for numero, n_itens, chaves, motivo, cursor in linhas
         }
 
-    def tabela_gravada(self, numero: int, janela: str | None = None) -> pd.DataFrame | None:
-        """A primeira tabela da unidade ``numero`` desta parte (ou ``janela``); ``None`` se ela não foi gravada."""
+    def valor_gravado(self, numero: int, coluna: str) -> object:
+        """O valor de ``coluna`` na primeira linha da primeira tabela da unidade ``numero`` desta parte.
+
+        ``None`` se a unidade não foi gravada, ou se a tabela não tem a coluna ou linha. Lê só o JSON
+        da tabela, sem montar o DataFrame.
+        """
         linha = self._estado.db().execute(
             "SELECT dados FROM unidades WHERE parte = ? AND numero = ? AND ordem_tabela = 0",
-            (self._chave(janela), numero),
+            (self._chave(), numero),
         ).fetchone()
-        return None if linha is None else _tabelas.juntar([bytes(linha[0])], pd.DataFrame)
+        return None if linha is None else _tabelas.valor_da_primeira_linha(bytes(linha[0]), coluna)
 
     def gravar(
         self,

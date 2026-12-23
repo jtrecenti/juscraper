@@ -204,18 +204,15 @@ def _itens_pendentes(
     cnjs: Iterable[_Item], retomada: Retomada | None, refazer: Callable[[Retomada, int], bool] | None
 ) -> Iterator[tuple[int, _Item]]:
     """Itens ainda sem consulta, com falha passageira ou que ``refazer`` manda refazer, na posição original."""
-    if retomada is None:
-        yield from enumerate(cnjs, start=1)
-        return
-    gravados = retomada.gravadas()
+    gravados = {} if retomada is None else retomada.gravadas()
     for posicao, cnj in enumerate(cnjs, start=1):
         gravado = gravados.get(posicao)
         if gravado is None:
             yield posicao, cnj
-        elif gravado.motivo is None:
-            if refazer is not None and refazer(retomada, posicao):
+        elif gravado.motivo is not None:
+            if gravado.motivo not in MOTIVOS_DEFINITIVOS:
                 yield posicao, cnj
-        elif gravado.motivo not in MOTIVOS_DEFINITIVOS:
+        elif refazer is not None and retomada is not None and refazer(retomada, posicao):
             yield posicao, cnj
 
 

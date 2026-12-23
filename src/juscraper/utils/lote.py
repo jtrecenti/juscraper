@@ -18,6 +18,7 @@ from typing import Any, Generic, NamedTuple, TypeVar
 import pandas as pd
 
 from juscraper.common.celula import celula_vazia, texto_da_celula
+from juscraper.core.download import arquivo_ja_baixado
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVOS_QUE_ENCERRAM,
@@ -124,8 +125,9 @@ def baixar_em_lote(
     :func:`~juscraper.core.failures.motivo_do_item`.
 
     Com ``inp.retomada``, cada linha vai para a pasta, e repetir a chamada com
-    a mesma tabela e a mesma pasta baixa só as linhas que faltam ou que
-    falharam por motivo passageiro; a busca inclui :func:`impressao_das_linhas`.
+    a mesma tabela e a mesma pasta baixa só as linhas que faltam, que
+    falharam por motivo passageiro ou cujo arquivo não está mais no caminho
+    gravado; a busca inclui :func:`impressao_das_linhas`.
 
     Args:
         tabela: Linhas de entrada.
@@ -176,10 +178,12 @@ def _baixar_linha(baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: st
 
 
 def _arquivo_sumiu(coluna_caminho: str, retomada: Retomada, posicao: int) -> bool:
-    """A linha gravada sem falha cujo arquivo não está mais no caminho gravado: a retomada baixa de novo."""
-    gravada = retomada.tabela_gravada(posicao)
-    caminho = None if gravada is None or gravada.empty else gravada[coluna_caminho].iloc[0]
-    return not celula_vazia(caminho) and not Path(str(caminho)).is_file()
+    """A linha gravada sem falha cujo arquivo sumiu do caminho gravado (ou ficou vazio): a retomada baixa de novo.
+
+    O arquivo conta como no download avulso, por :func:`~juscraper.core.download.arquivo_ja_baixado`.
+    """
+    caminho = retomada.valor_gravado(posicao, coluna_caminho)
+    return not celula_vazia(caminho) and not arquivo_ja_baixado(Path(str(caminho)))
 
 
 def impressao_das_linhas(tabela: pd.DataFrame, colunas: Iterable[str]) -> str:

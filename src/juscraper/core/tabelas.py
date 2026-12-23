@@ -75,8 +75,8 @@ def _coagir_datas(df: pd.DataFrame, cols: list[str], ler: Callable[[object], dat
         return df
     for col in cols:
         if col in df.columns:
-            lidas = [ler(valor) for valor in df[col]]
-            df[col] = pd.Series([pd.NaT if lida is None else lida for lida in lidas], index=df.index, dtype=object)
+            lidas = [pd.NaT if (lida := ler(valor)) is None else lida for valor in df[col]]
+            df[col] = pd.Series(lidas, index=df.index, dtype=object)
     return df
 
 

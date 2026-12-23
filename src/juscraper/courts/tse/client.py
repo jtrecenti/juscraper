@@ -252,8 +252,9 @@ class TSEScraper(PastaDeDownloadMixin, HTTPScraper):
                 ``diretorio``, sai com o caminho, sem pedido.
             diretorio: Pasta de destino, como em :meth:`baixar_inteiro_teor`.
             retomada: Pasta da coleta retomável. Repetir a chamada com a mesma
-                lista e a mesma pasta baixa só as linhas que faltam ou que
-                falharam por motivo passageiro; a tabela devolvida é a da pasta.
+                lista e a mesma pasta baixa só as linhas que faltam, que
+                falharam por motivo passageiro ou cujo PDF não está mais no
+                caminho gravado; a tabela devolvida é a da pasta.
 
         Raises:
             TypeError: ``codigos_decisao`` é um código só, a tabela inteira

@@ -55,6 +55,21 @@ def test_retomada_baixa_de_novo_o_pdf_apagado_do_destino(tmp_path):
 
 @responses.activate
 @pytest.mark.usefixtures("pausas")
+def test_retomada_baixa_de_novo_o_pdf_vazio_no_destino(tmp_path):
+    """O PDF que ficou vazio no destino conta como faltando, como no download avulso."""
+    _registrar("2972172", PDF_PURO)
+    destino, pasta = tmp_path / "destino", tmp_path / "pasta"
+    primeira = jus.scraper("tse").baixar_inteiros_teores([2972172], destino, retomada=pasta)
+    Path(primeira["caminho_inteiro_teor"].iloc[0]).write_bytes(b"")
+
+    jus.scraper("tse").baixar_inteiros_teores([2972172], destino, retomada=pasta)
+
+    assert len(responses.calls) == 2
+    assert Path(primeira["caminho_inteiro_teor"].iloc[0]).read_bytes() == PDF_PURO
+
+
+@responses.activate
+@pytest.mark.usefixtures("pausas")
 def test_retomada_com_o_pdf_apagado_que_falha_sai_sem_caminho(tmp_path):
     """O pedido de novo do PDF apagado que volta sem PDF sai como falha, e não com o caminho que não existe."""
     _registrar("2972172", PDF_PURO)
