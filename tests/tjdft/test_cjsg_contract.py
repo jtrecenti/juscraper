@@ -10,7 +10,7 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from juscraper.courts.tjdft.parse import cjsg_parse
+from juscraper.courts.tjdft.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tjdft.schemas import OutputCJSGTJDFT
 from tests._helpers import corpo_json_enviado, load_sample
 from tests.fixtures.capture.tjdft import DATA_PUBLICACAO_COM_MONOCRATICAS
@@ -50,6 +50,9 @@ def test_cjsg_parse_renomeia_colunas_para_os_nomes_canonicos(sample):
         assert linha["data_publicacao"] == bruto["dataPublicacao"]
         assert all(linha[col] for col in ("relator", "orgao_julgador", "data_publicacao")), linha["processo"]
         assert ("data_julgamento" in linha) == (bruto["base"] == "acordaos")
+    # As datas saem em ``date`` só na tabela (``cjsg_tabela``); é ela que segue o schema.
+    tabela = cjsg_tabela(registros)
+    for linha in tabela.astype(object).where(tabela.notna(), None).to_dict("records"):
         OutputCJSGTJDFT.model_validate(linha)
 
 

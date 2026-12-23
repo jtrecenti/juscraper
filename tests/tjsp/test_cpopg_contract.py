@@ -11,6 +11,7 @@ the process details directly when the CNJ is unique).
 """
 import warnings
 from contextlib import nullcontext
+from datetime import date
 
 import numpy as np
 import pandas as pd
@@ -226,11 +227,11 @@ def test_cpopg_html_carrega_todas_as_paginas_de_movimentacoes(tmp_path, mocker):
     assert movimentacoes["movimento"].ne("").all()
     primeira, ultima = movimentacoes.iloc[0], movimentacoes.iloc[-1]
     assert (primeira["data"], primeira["movimento"]) == (
-        "12/11/2025", "Trânsito em Julgado às partes - Proc. em Andamento",
+        date(2025, 11, 12), "Trânsito em Julgado às partes - Proc. em Andamento",
     )
     assert primeira["observacao"].startswith("CERTIDÃO - TRÂNSITO EM JULGADO")
     assert (ultima["data"], ultima["movimento"]) == (
-        "27/01/2025", "Execução/Cumprimento de Sentença Iniciada (o)",
+        date(2025, 1, 27), "Execução/Cumprimento de Sentença Iniciada (o)",
     )
     datas = pd.to_datetime(movimentacoes["data"], format="%d/%m/%Y")
     assert datas.is_monotonic_decreasing

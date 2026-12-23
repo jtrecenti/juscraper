@@ -6,6 +6,7 @@ parâmetro ``page`` de cada página e o cabeçalho ``x-pagina-origem``.
 """
 from __future__ import annotations
 
+from datetime import date
 from typing import Any
 
 import pandas as pd
@@ -90,7 +91,7 @@ def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
     assert row["motivo_falha"] is None
     assert row["processo"] == "5003536-21.2025.4.03.6342"
     assert row["classe"] == "PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL (436)"
-    assert row["data_distribuicao"] == "24/09/2025"
+    assert row["data_distribuicao"] == date(2025, 9, 24)
     assert row["orgao_julgador"] == "1ª Vara Gabinete JEF de Barueri"
     assert row["orgao_julgador_colegiado"] is None  # "" na API
 

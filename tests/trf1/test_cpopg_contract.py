@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import errno
 import itertools
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -66,7 +67,7 @@ def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
     assert row["motivo_falha"] is None
     assert row["processo"] == "1003063-27.2023.4.01.3304"
     assert row["classe"] == "PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL (436)"
-    assert row["data_distribuicao"] == "23/02/2023"
+    assert row["data_distribuicao"] == date(2023, 2, 23)
     assert row["jurisdicao"] == "Subseção Judiciária de Feira de Santana-BA"
     assert row["orgao_julgador_colegiado"] is None  # "" na API
     assert row["endereco_orgao"].startswith("Rua Turquia")

@@ -52,7 +52,7 @@ def test_busca_no_teto_e_dividida_por_data_juntada_e_baixada_inteira(falcao):
     assert len(df) == 20
     assert df["idDocumentoAcordao"].is_unique
     # A mais recente primeiro, como em toda divisão por data.
-    assert df["data_juntada"].iloc[0] == "03/01/2024"
+    assert df["data_juntada"].iloc[0] == date(2024, 1, 3)
     consultas = [_consulta(url) for url in urls_enviadas()]
     janelas = [(c["dataInicio"], c["dataFim"], int(c["page"]) + 1, c.get("ordenacao")) for c in consultas]
     # Sem ``ordenacao``, a busca e as janelas pedem a ordem estável, e a página 1 da busca,

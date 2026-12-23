@@ -24,7 +24,7 @@ from juscraper.courts.tse.download import (
     ServidorDaBuscaError,
     VerificacaoAntirroboError,
 )
-from juscraper.courts.tse.parse import cjsg_parse
+from juscraper.courts.tse.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tse.schemas import TIPOS_DECISAO_DO_PORTAL, OutputCJSGTSE
 from tests._helpers import corpo_json_enviado, load_sample
 
@@ -121,6 +121,9 @@ def test_cjsg_parse_da_os_nomes_canonicos(sample):
         # A decisão monocrática pode vir sem ementa; o texto que vem sai sem as tags.
         assert bool(linha["ementa"]) == bool(bruto["textoEmenta"])
         assert not re.search(r"<(?:div|p|br|html|body)\b", (linha["ementa"] or "") + (linha["decisao"] or ""))
+    # As datas saem em ``date`` só na tabela (``cjsg_tabela``); é ela que segue o schema.
+    tabela = cjsg_tabela(registros)
+    for linha in tabela.astype(object).where(tabela.notna(), None).to_dict("records"):
         OutputCJSGTSE.model_validate(linha)
 
 
