@@ -15,7 +15,7 @@ import pytest
 from pydantic import ValidationError
 
 from juscraper import _SCRAPERS
-from tests._tooling import carregar_script
+from tests._tooling import carregar_script, executar_main
 
 RAIZ = Path(__file__).resolve().parents[1]
 GERADOR = RAIZ / "scripts/gerar_status.py"
@@ -150,10 +150,7 @@ def test_rejeita_marcadores_ambiguos(texto, mensagem):
 
 
 def executar_cli(raiz, *opcoes):
-    return subprocess.run(
-        [sys.executable, str(GERADOR), "--raiz", str(raiz), *opcoes],
-        capture_output=True, encoding="utf-8", check=False,
-    )
+    return executar_main(MODULO["main"], GERADOR, "--raiz", str(raiz), *opcoes)
 
 
 # Datas de 2020 mantêm a observação vencida no relógio real: um gerador que consultasse
@@ -211,7 +208,11 @@ def test_cli_detecta_drift_sem_escrever_e_regenera_preservando_prosa(tmp_path):
 
 
 def test_tabelas_versionadas_estao_sincronizadas():
-    resultado = executar_cli(RAIZ, "--check")
+    # Também serve de prova da entrada CLI do gerador em processo separado.
+    resultado = subprocess.run(
+        [sys.executable, str(GERADOR), "--raiz", str(RAIZ), "--check"],
+        capture_output=True, encoding="utf-8", check=False,
+    )
     assert resultado.returncode == 0, resultado.stdout + resultado.stderr
 
 

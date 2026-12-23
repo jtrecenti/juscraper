@@ -53,12 +53,12 @@ def _escolhas_de_motivo(arvore: ast.Module) -> list[int]:
     for no in nos_da_arvore(arvore):
         if (
             isinstance(no, ast.Call) and nome_chamado(no) == "isinstance" and len(no.args) >= 2
-            and "ErroDeGravacaoError" in ast.unparse(no.args[1])
+            and "ErroDeGravacaoError" in nomes_em(no.args[1])
         ):
             linhas.append(no.lineno)
         if not isinstance(no, ast.ExceptHandler):
             continue
-        if no.type is not None and "ErroDeGravacaoError" in ast.unparse(no.type):
+        if no.type is not None and "ErroDeGravacaoError" in nomes_em(no.type):
             linhas.append(no.lineno)
         if no.name:
             linhas.extend(
@@ -249,7 +249,9 @@ def _colunas_preenchidas_a_mao(arvore: ast.Module) -> list[int]:
     return [
         no.lineno for no in nos_da_arvore(arvore) if isinstance(no, ast.Dict)
         and any(
-            chave is None and isinstance(valor, ast.Call) and ast.unparse(valor.func) == "dict.fromkeys"
+            chave is None and isinstance(valor, ast.Call)
+            and isinstance(valor.func, ast.Attribute) and valor.func.attr == "fromkeys"
+            and isinstance(valor.func.value, ast.Name) and valor.func.value.id == "dict"
             for chave, valor in zip(no.keys, no.values, strict=True)
         )
     ]

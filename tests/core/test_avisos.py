@@ -41,7 +41,7 @@ def _emite_aviso_direto(no: ast.AST) -> TypeGuard[ast.Attribute | ast.ImportFrom
     # Pega a referência, e não só a chamada: ``w = warnings.warn`` e
     # ``partial(warnings.warn, ...)`` também emitem sem passar por ``avisar``.
     if isinstance(no, ast.Attribute):
-        return ast.unparse(no) in {"warnings.warn", "warnings.warn_explicit"}
+        return no.attr in {"warn", "warn_explicit"} and isinstance(no.value, ast.Name) and no.value.id == "warnings"
     if not importa_modulo(no, "warnings"):
         return False
     if isinstance(no, ast.ImportFrom):

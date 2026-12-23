@@ -119,18 +119,24 @@ def nos_com_escopo(arvore: ast.AST) -> tuple[tuple[str, ast.AST, Funcao | None],
     ``"<módulo>"`` fora delas. A definição de classe ou função sai com o nome
     de quem a contém, e o corpo dela, com o nome dela.
     """
-
-    def visitar(no: ast.AST, escopo: str, funcao: Funcao | None) -> Iterator[tuple[str, ast.AST, Funcao | None]]:
-        for filho in ast.iter_child_nodes(no):
-            yield escopo, filho, funcao
-            if isinstance(filho, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                yield from visitar(filho, nome_qualificado(escopo, filho), filho)
-            elif isinstance(filho, ast.ClassDef):
-                yield from visitar(filho, nome_qualificado(escopo, filho), funcao)
-            else:
-                yield from visitar(filho, escopo, funcao)
-
-    return tuple(visitar(arvore, MODULO, None))
+    resultado: list[tuple[str, ast.AST, Funcao | None]] = []
+    pilha: list[tuple[str, ast.AST, Funcao | None]] = [
+        (MODULO, filho, None) for filho in reversed(list(ast.iter_child_nodes(arvore)))
+    ]
+    while pilha:
+        escopo, no, funcao = pilha.pop()
+        resultado.append((escopo, no, funcao))
+        funcao_filho: Funcao | None
+        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            escopo_filho, funcao_filho = nome_qualificado(escopo, no), no
+        elif isinstance(no, ast.ClassDef):
+            escopo_filho, funcao_filho = nome_qualificado(escopo, no), funcao
+        else:
+            escopo_filho, funcao_filho = escopo, funcao
+        filhos = list(ast.iter_child_nodes(no))
+        if filhos:
+            pilha.extend((escopo_filho, filho, funcao_filho) for filho in reversed(filhos))
+    return tuple(resultado)
 
 
 def nomes_publicos(arvore: ast.Module) -> set[str]:

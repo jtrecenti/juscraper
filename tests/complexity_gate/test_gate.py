@@ -6,12 +6,15 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
+from tests._tooling import carregar_script
 from tests._tooling import git_saida as git
 
 RAIZ = Path(__file__).resolve().parents[2]
+GATE = carregar_script("check_complexity", RAIZ / "scripts/check_complexity.py")
 
 
 def aninhada(nome, niveis, marca=""):
@@ -41,9 +44,28 @@ def commitar(raiz):
 
 
 def executar_gate(raiz, *argumentos, python=sys.executable, ambiente=None):
-    return subprocess.run(
-        [python, str(raiz / "scripts/check_complexity.py"), *argumentos],
-        cwd=raiz, check=False, capture_output=True, encoding="utf-8", env=ambiente,
+    if argumentos or python != sys.executable or ambiente is not None:
+        return subprocess.run(
+            [python, str(raiz / "scripts/check_complexity.py"), *argumentos],
+            cwd=raiz, check=False, capture_output=True, encoding="utf-8", env=ambiente,
+        )
+    try:
+        erros = GATE.conferir(raiz)
+    except subprocess.CalledProcessError as erro:
+        return SimpleNamespace(
+            returncode=1, stdout="",
+            stderr=f"Falha ao listar os arquivos de {GATE.ALVO}/ no Git: {erro.stderr.decode().strip()}\n",
+        )
+    except FileNotFoundError as erro:
+        return SimpleNamespace(returncode=1, stdout="", stderr=f"Gate de complexidade sem ferramenta: {erro}\n")
+    if erros:
+        return SimpleNamespace(
+            returncode=1, stdout="", stderr=f"Complexidade acima de {GATE.TETO}:\n" + "\n".join(erros) + "\n",
+        )
+    return SimpleNamespace(
+        returncode=0,
+        stdout=f"Complexidade dentro da régua: ciclomática e cognitiva até {GATE.TETO} em {GATE.ALVO}/.\n",
+        stderr="",
     )
 
 
@@ -56,20 +78,32 @@ def lizard_falso(diretorio, codigo_de_saida):
     return {**os.environ, "PYTHONPATH": str(diretorio)}
 
 
-@pytest.fixture
-def repositorio(tmp_path):
+@pytest.fixture(scope="module")
+def _repositorio_base(tmp_path_factory):
+    base = tmp_path_factory.mktemp("complexity_repo_base")
     for diretorio in ("src", "scripts"):
-        (tmp_path / diretorio).mkdir()
-    shutil.copyfile(RAIZ / "scripts/check_complexity.py", tmp_path / "scripts/check_complexity.py")
-    gravar(tmp_path, aninhada("simples", 2))
-    git(tmp_path, "init", "-q")
-    git(tmp_path, "config", "core.hooksPath", "/dev/null")
-    commitar(tmp_path)
-    return tmp_path
+        (base / diretorio).mkdir()
+    shutil.copyfile(RAIZ / "scripts/check_complexity.py", base / "scripts/check_complexity.py")
+    gravar(base, aninhada("simples", 2))
+    git(base, "init", "-q")
+    git(base, "config", "core.hooksPath", "/dev/null")
+    commitar(base)
+    return base
+
+
+@pytest.fixture
+def repositorio(tmp_path, _repositorio_base):
+    destino = tmp_path / "repo"
+    shutil.copytree(_repositorio_base, destino)
+    return destino
 
 
 def test_dentro_do_teto_passa(repositorio):
-    resultado = executar_gate(repositorio)
+    # Prova também a entrada CLI de ``scripts/check_complexity.py`` em processo separado.
+    resultado = subprocess.run(
+        [sys.executable, str(repositorio / "scripts/check_complexity.py")],
+        cwd=repositorio, check=False, capture_output=True, encoding="utf-8",
+    )
     assert resultado.returncode == 0, resultado.stderr
     assert "Complexidade dentro da régua: ciclomática e cognitiva até 15 em src/." in resultado.stdout
 

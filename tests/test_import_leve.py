@@ -14,6 +14,7 @@ Cada teste roda um subprocesso Python limpo e confere ``sys.modules`` depois do
 
 from __future__ import annotations
 
+import functools
 import subprocess
 import sys
 from importlib.metadata import version
@@ -88,8 +89,28 @@ def _importar(codigo: str) -> set[str]:
     return set(resultado.stdout.split())
 
 
-def _conferir_orcamento(modulo: str, esperadas: frozenset[str]) -> None:
-    carregados = _importar(f"import {modulo}")
+def _modulo_l0(rel: str) -> str:
+    caminho = Path(rel).with_suffix("")
+    if caminho.name == "__init__":
+        caminho = caminho.parent
+    return "juscraper." + ".".join(caminho.parts)
+
+
+_L0_ORCAMENTO_VAZIO: tuple[str, ...] = tuple(
+    _modulo_l0(rel) for rel in sorted(MODULOS_L0) if not ORCAMENTO_L0.get(rel)
+)
+
+
+@functools.lru_cache(maxsize=1)
+def _carregados_l0_vazios() -> set[str]:
+    """Importa todos os L0 de orçamento vazio num só subprocesso; se a união for limpa, cada um é limpo."""
+    imports = "; ".join(f"import {modulo}" for modulo in _L0_ORCAMENTO_VAZIO)
+    return _importar(imports)
+
+
+def _conferir_orcamento(modulo: str, esperadas: frozenset[str], carregados: set[str] | None = None) -> None:
+    if carregados is None:
+        carregados = _importar(f"import {modulo}")
     clientes = {m for m in carregados if m.startswith("juscraper.") and m.endswith(".client")}
     assert not clientes, f"{modulo} carregou raspadores: {clientes}"
     pesadas = {m.partition(".")[0] for m in carregados} & DEPENDENCIAS_PESADAS
@@ -136,10 +157,15 @@ def test_import_schemas() -> None:
 
 @pytest.mark.parametrize("rel", sorted(MODULOS_L0))
 def test_import_modulo_l0(rel: str) -> None:
-    caminho = Path(rel).with_suffix("")
-    if caminho.name == "__init__":
-        caminho = caminho.parent
-    _conferir_orcamento("juscraper." + ".".join(caminho.parts), ORCAMENTO_L0.get(rel, frozenset()))
+    modulo = _modulo_l0(rel)
+    esperadas = ORCAMENTO_L0.get(rel, frozenset())
+    if not esperadas:
+        uniao = _carregados_l0_vazios()
+        clientes = {m for m in uniao if m.startswith("juscraper.") and m.endswith(".client")}
+        pesadas = {m.partition(".")[0] for m in uniao} & DEPENDENCIAS_PESADAS
+        if not clientes and not pesadas:
+            return
+    _conferir_orcamento(modulo, esperadas)
 
 
 def test_orcamento_l0_so_lista_modulos_l0() -> None:

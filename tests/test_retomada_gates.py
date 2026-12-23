@@ -173,10 +173,16 @@ def _parses_de_pasta() -> list[tuple[str, str]]:
     )
 
 
-@pytest.mark.parametrize(("sigla", "metodo"), _parses_de_pasta())
-def test_parse_recusa_a_pasta_de_outra_coleta(sigla, metodo, tmp_path):
-    pasta = tmp_path / "outra"
+@pytest.fixture(scope="module")
+def pasta_de_outra_coleta(tmp_path_factory):
+    pasta = tmp_path_factory.mktemp("outra_coleta")
     Retomada(pasta, {"tribunal": "OUTRO", "metodo": "outro", "busca": {}}).fechar()
+    return pasta
+
+
+@pytest.mark.parametrize(("sigla", "metodo"), _parses_de_pasta())
+def test_parse_recusa_a_pasta_de_outra_coleta(sigla, metodo, pasta_de_outra_coleta):
+    pasta = pasta_de_outra_coleta
     antes = sorted(p.name for p in Path(pasta).iterdir())
     assert BANCO in antes
 

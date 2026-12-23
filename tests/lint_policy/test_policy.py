@@ -4,24 +4,39 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from tests._helpers import trocar
+from tests._tooling import carregar_script
 
 RAIZ = Path(__file__).resolve().parents[2]
+GATE = carregar_script("check_lint_policy", RAIZ / "scripts/check_lint_policy.py")
+_RUFF_BIN = shutil.which("ruff", path=str(Path(sys.executable).parent))
+_CMD_RUFF = [_RUFF_BIN] if _RUFF_BIN else [sys.executable, "-m", "ruff"]
 
 
 def executar_gate(raiz):
-    return subprocess.run(
-        [sys.executable, str(raiz / "scripts/check_lint_policy.py")],
-        cwd=raiz, check=False, capture_output=True, encoding="utf-8",
+    try:
+        erros = GATE.conferir(raiz)
+    except (OSError, ValueError) as erro:
+        return SimpleNamespace(returncode=1, stdout="", stderr=f"Política de lint inválida: {erro}\n")
+    if erros:
+        return SimpleNamespace(returncode=1, stdout="", stderr="\n".join(erros) + "\n")
+    return SimpleNamespace(
+        returncode=0,
+        stdout=(
+            "Política de lint válida: régua do Ruff só no pyproject.toml e sem dispensa nova, nenhuma dispensa de "
+            "arquivo inteiro, todo # noqa de src/ na lista de exceções aceitas e toda supressão em linha com motivo.\n"
+        ),
+        stderr="",
     )
 
 
 def executar_ruff(raiz, *argumentos):
     return subprocess.run(
-        [sys.executable, "-m", "ruff", "check", "--no-cache", "--output-format", "concise", *argumentos],
+        [*_CMD_RUFF, "check", "--no-cache", "--output-format", "concise", *argumentos],
         cwd=raiz, check=False, capture_output=True, encoding="utf-8",
     )
 
@@ -38,7 +53,11 @@ def repositorio(tmp_path):
 
 
 def test_repositorio_limpo_passa(repositorio):
-    resultado = executar_gate(repositorio)
+    # Prova também a entrada CLI de ``scripts/check_lint_policy.py`` em processo separado.
+    resultado = subprocess.run(
+        [sys.executable, str(repositorio / "scripts/check_lint_policy.py")],
+        cwd=repositorio, check=False, capture_output=True, encoding="utf-8",
+    )
     assert resultado.returncode == 0, resultado.stderr
     assert "Política de lint válida" in resultado.stdout
     assert executar_ruff(repositorio, "src", "tests").returncode == 0

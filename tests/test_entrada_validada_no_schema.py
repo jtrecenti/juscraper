@@ -39,7 +39,14 @@ from collections.abc import Iterator
 
 import pytest
 
-from tests._ast_do_pacote import Funcao, arvores_do_pacote, nome_chamado, nome_qualificado, nos_com_escopo
+from tests._ast_do_pacote import (
+    Funcao,
+    arvores_do_pacote,
+    nome_chamado,
+    nome_qualificado,
+    nos_com_escopo,
+    nos_da_arvore,
+)
 
 # Marcador gate: análise estática, roda no CI só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
 pytestmark = pytest.mark.gate
@@ -123,17 +130,24 @@ def recusas(arvore: ast.Module, caminho: str) -> tuple[tuple[str, int], ...]:
 
     Em cache: os dois testes do pacote leem as mesmas recusas.
     """
+    if not any(isinstance(no, ast.Name) and no.id == "inp" for no in nos_da_arvore(arvore)):
+        return ()
     achados: list[tuple[str, int]] = []
     derivados_por_funcao: dict[ast.AST, set[str]] = {}
     for escopo, no, contendo in nos_com_escopo(arvore):
         if not isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)):
             continue
         herdados = frozenset(derivados_por_funcao.get(contendo, set())) if contendo is not None else frozenset()
+        nos_corpo = list(_sem_aninhadas(no))
+        ifs_candidatos = [n for n in nos_corpo if isinstance(n, ast.If) and _recusa_ou_avisa(n.body)]
+        tem_aninhada = any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) for n in nos_corpo)
+        if not ifs_candidatos and not tem_aninhada:
+            continue
         derivados = derivados_por_funcao[no] = _derivados_de_inp(no, herdados)
         achados.extend(
             (f"{caminho}::{nome_qualificado(escopo, no)} if {ast.unparse(teste.test)}", teste.lineno)
-            for teste in _sem_aninhadas(no)
-            if isinstance(teste, ast.If) and _le_inp(teste.test, derivados) and _recusa_ou_avisa(teste.body)
+            for teste in ifs_candidatos
+            if _le_inp(teste.test, derivados)
         )
     return tuple(sorted(achados, key=lambda achado: achado[1]))
 

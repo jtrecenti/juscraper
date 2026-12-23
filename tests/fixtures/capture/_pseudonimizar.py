@@ -252,12 +252,23 @@ def _zerar(texto: str) -> str:
     return re.sub(r"\d", "0", texto)
 
 
+# Atalho para pular ``CPF.sub`` (cuja classe inicial testa cada dígito do texto).
+_TEM_CPF = re.compile(r"\.[\d*X]{3}-[\d*X]{2}")
+
+
 def zerar_documentos(texto: str) -> str:
     """Zera os dígitos dos CPFs e dos números de OAB, mantendo o formato."""
     # A máscara de campo dos formulários ("999.999.999-99") não é CPF.
-    texto = CPF.sub(lambda m: m.group(0) if set(re.sub(r"\D", "", m.group(0))) == {"9"} else _zerar(m.group(0)), texto)
-    texto = CPF_SOLTO.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
-    texto = OAB_JSON.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
+    if "-" in texto and "." in texto and _TEM_CPF.search(texto) is not None:
+        texto = CPF.sub(
+            lambda m: m.group(0) if set(re.sub(r"\D", "", m.group(0))) == {"9"} else _zerar(m.group(0)), texto
+        )
+    if "CPF" in texto:
+        texto = CPF_SOLTO.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
+    if '"' in texto and ("oab" in texto or "OAB" in texto or "Oab" in texto):
+        texto = OAB_JSON.sub(lambda m: m.group(1) + _zerar(m.group(2)), texto)
+    if "OAB" not in texto:
+        return texto
     # O número de uma só casa diferente de zero ("000001") já é fictício e fica.
     return OAB.sub(lambda m: m.group(0) if len(m.group(2).lstrip("0")) <= 1 else m.group(1) + _zerar(m.group(2)), texto)
 
@@ -535,22 +546,61 @@ _NOME_ANTES_DA_OAB = re.compile(
 )
 
 
+_CPF_MARCA = re.compile(r"CPF|C\.P\.F\.|CNPJ")
+_NOME_ANTES_DO_CPF_FIM = re.compile(_NOME_ANTES_DO_CPF.pattern + "$")
+_OAB_MARCA = re.compile(r"\bOAB\b")
+_NOME_ANTES_DA_OAB_FIM = re.compile(_NOME_ANTES_DA_OAB.pattern + "$")
+_JANELA_ANTES_DO_DOCUMENTO = 300
+
+
+def _unescape_se_preciso(texto: str) -> str:
+    return html.unescape(texto) if "&" in texto else texto
+
+
 def nomes_antes_do_cpf(texto: str) -> list[str]:
     """Nomes seguidos do CPF (ou do CNPJ da firma individual) em qualquer ponto do texto.
 
     Fica de fora o que tem palavra de texto ("DUPLICIDADE DE CPF", numa ementa). O filtro é
     mais frouxo que o do texto livre: perto do CPF, o nome quase sempre é nome.
     """
-    legivel = html.unescape(texto)
-    if not any(marca in legivel for marca in ("CPF", "C.P.F.", "CNPJ")):  # atalho: a busca é cara
+    if "CPF" not in texto and "C.P.F." not in texto and "CNPJ" not in texto and "&#" not in texto:
         return []
-    nomes = (_PAPEL_NO_INICIO.sub("", nome) for nome in _NOME_ANTES_DO_CPF.findall(legivel))
+    legivel = _unescape_se_preciso(texto)
+    if "CPF" not in legivel and "C.P.F." not in legivel and "CNPJ" not in legivel:
+        return []
+    nomes: list[str] = []
+    fim = 0
+    for marca in _CPF_MARCA.finditer(legivel):
+        if marca.start() < fim:
+            continue
+        inicio = max(fim, marca.start() - _JANELA_ANTES_DO_DOCUMENTO)
+        achado = _NOME_ANTES_DO_CPF_FIM.search(legivel, inicio, marca.end())
+        if achado is not None:
+            nomes.append(_PAPEL_NO_INICIO.sub("", achado.group(1)))
+            fim = achado.end()
     return [nome for nome in nomes if not any(palavra.upper().strip(".") in _NAO_E_NOME for palavra in nome.split())]
 
 
 def nomes_antes_da_oab(texto: str) -> list[str]:
     """Nomes de advogado tratados por "Dr."/"Dra." e seguidos da OAB, em qualquer ponto do texto."""
-    return _NOME_ANTES_DA_OAB.findall(html.unescape(texto))
+    if "OAB" not in texto and "&#" not in texto:
+        return []
+    legivel = _unescape_se_preciso(texto)
+    if "OAB" not in legivel or "Dr" not in legivel:
+        return []
+    nomes: list[str] = []
+    fim = 0
+    for marca in _OAB_MARCA.finditer(legivel):
+        if marca.start() < fim:
+            continue
+        inicio = max(fim, marca.start() - _JANELA_ANTES_DO_DOCUMENTO)
+        if "Dr" not in legivel[inicio : marca.start()]:
+            continue
+        achado = _NOME_ANTES_DA_OAB_FIM.search(legivel, inicio, marca.end())
+        if achado is not None:
+            nomes.append(achado.group(1))
+            fim = achado.end()
+    return nomes
 
 
 # ---------- texto livre: o nome depois do papel processual (jurisprudência, documentos) ----------
@@ -573,15 +623,18 @@ _ROTULO_DE_REPRESENTANTE = (
     r"advogad[oa]s?|adv|procurador(?:a|es|as)?|proc|curador(?:a|es)?|defensor(?:a|es)?"
     r"|representantes?(?:\s*\(s\))?(?: polo (?:ativo|passivo))?"
 )
-# Em minúsculas, sem ``re.I``: ver :func:`_rotulos`.
-_ROTULO = re.compile(
+# Os ramos do antigo ``_ROTULO``, buscados ancorados (no ``:``, no início da linha, em ``em `` e em ``por``/``pelo``)
+# e mesclados na mesma ordem esquerda-direita sem sobreposição: evita tentar dezenas de rótulos em cada palavra.
+_ROTULO_COM_DOIS_PONTOS = re.compile(
     rf"(?<![\w.])(?:(?P<representante>{_ROTULO_DE_REPRESENTANTE})|(?:{_ROTULO_DE_PARTE}))\.?"
-    r"(?:\s*\([^()\n]{0,8}\))*(?:\s+d[oa]s?(?:\([oa]s?\))?\s+[^\W\d_]+)?(?:\s*\d{1,2})?[ \t\xa0]*:"
-    # A abreviação no começo da linha também sem dois-pontos: "\n RECTE FULANA" (cabeçalho do ``legado`` do TJES).
-    rf"|(?m:^)[ \t\xa0]*(?:{_ABREVIACAO_DE_PARTE})(?=[ \t\xa0]+[^\W\d_])"
-    # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO".
-    r"|\b(?:requerid|ajuizad|propost|movid|interpost|impetrad|oferecid|apresentad|formulad|promovid|manejad"
-    r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])\b|\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b",
+    r"(?:\s*\([^()\n]{0,8}\))*(?:\s+d[oa]s?(?:\([oa]s?\))?\s+[^\W\d_]+)?(?:\s*\d{1,2})?[ \t\xa0]*:$"
+)
+_ROTULO_ABREV_LINHA = re.compile(rf"(?m:^)[ \t\xa0]*(?:{_ABREVIACAO_DE_PARTE})(?=[ \t\xa0]+[^\W\d_])")
+_ROTULO_EM_PROSA = re.compile(r"\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b")
+_POR_PELO = re.compile(r"\b(?:por|pel[oa])\b")
+_ROTULO_VERBO_FIM = re.compile(
+    r"\b(?:requerid|ajuizad|propost|movid|interpost|impetrad|oferecid|apresentad|formulad|promovid|manejad"
+    r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])$"
 )
 # As letras que o ``re.I`` também casa com "i" e "s" e que o ``lower`` não troca, ou troca por duas ("İ").
 _COMO_NO_RE_I = str.maketrans("İıſ", "iis")
@@ -590,11 +643,44 @@ _COMO_NO_RE_I = str.maketrans("İıſ", "iis")
 def _rotulos(legivel: str) -> list[re.Match[str]]:
     """Os rótulos de ``legivel``, procurados no texto em minúsculas, com as mesmas posições.
 
-    As letras do padrão são todas minúsculas. Com ``re.I``, cada começo de palavra tentaria as
-    dezenas de rótulos um a um; sem ele, o rótulo que não começa pela letra é pulado na hora, e a
-    busca leva menos da metade do tempo, com os mesmos achados (o grupo achado vem em minúsculas).
+    As letras do padrão são todas minúsculas. Os ramos são buscados a partir de âncoras baratas
+    (``:``, começo de linha, ``em `` e ``por``/``pelo``) e mesclados da esquerda para a direita sem
+    sobreposição, com a mesma prioridade e os mesmos achados de uma única alternância.
     """
-    return list(_ROTULO.finditer(legivel.translate(_COMO_NO_RE_I).lower()))
+    if "İ" in legivel or "ı" in legivel or "ſ" in legivel:
+        legivel = legivel.translate(_COMO_NO_RE_I)
+    minuscula = legivel.lower()
+    candidatos: list[tuple[int, int, re.Match[str]]] = []
+    pos = minuscula.find(":")
+    tamanho = len(minuscula)
+    while pos != -1:
+        if not (
+            (pos + 2 < tamanho and minuscula[pos + 1] == "/" and minuscula[pos + 2] == "/")
+            or (pos > 0 and minuscula[pos - 1] in '"/\\')
+        ):
+            achado = _ROTULO_COM_DOIS_PONTOS.search(minuscula, max(0, pos - 120), pos + 1)
+            if achado is not None:
+                candidatos.append((achado.start(), 0, achado))
+        pos = minuscula.find(":", pos + 1)
+    candidatos.extend((achado.start(), 1, achado) for achado in _ROTULO_ABREV_LINHA.finditer(minuscula))
+    candidatos.extend((achado.start(), 2, achado) for achado in _ROTULO_EM_PROSA.finditer(minuscula))
+    for por in _POR_PELO.finditer(minuscula):
+        antes = por.start() - 1
+        while antes >= 0 and minuscula[antes] in " \t\n\r\xa0":
+            antes -= 1
+        if antes < 4 or minuscula[antes] not in "oas":
+            continue
+        achado = _ROTULO_VERBO_FIM.search(minuscula, max(0, por.start() - 35), por.end())
+        if achado is not None:
+            candidatos.append((achado.start(), 2, achado))
+    candidatos.sort(key=lambda item: (item[0], item[1]))
+    resultado: list[re.Match[str]] = []
+    fim = 0
+    for inicio, _, achado in candidatos:
+        if inicio >= fim:
+            resultado.append(achado)
+            fim = achado.end()
+    return resultado
 
 
 # Onde termina o trecho do rótulo, além do rótulo seguinte e da quebra de linha.
@@ -678,13 +764,19 @@ _ROTULO_COLADO = re.compile(
 )
 
 
+_PREFIXOS_ROTULO_COLADO = ("APEL", "AGRAV", "EMBARG", "RECLAM", "RECORR", "REQUER", "IMPETR", "INTERESS", "ADVOG")
+
+
 def descolar_rotulos(texto: str) -> str:
     """Põe o espaço que falta entre o nome e o rótulo colado nele."""
+    if ":" not in texto or not any(prefixo in texto for prefixo in _PREFIXOS_ROTULO_COLADO):
+        return texto
     return _ROTULO_COLADO.sub(r" \1", texto)
 
 
 # Tag em linha, que não separa as palavras de um nome ("<b>FULANA</b> DE TAL").
 _TAG_EM_LINHA = re.compile(r"</?(?:b|i|u|em|strong|span|font|a|mark|small|sup|sub)\b[^>]*>", re.I)
+_QUALQUER_TAG = re.compile(r"<[^>]*>")
 
 
 def _texto_legivel(texto: str) -> str:
@@ -696,9 +788,13 @@ def _texto_legivel(texto: str) -> str:
     if dado is not None:
         texto = "\n".join(valor for _, valor in _andar(dado) if isinstance(valor, str))
     for _ in range(2):  # o XML do TJPE e do TJRR traz o HTML da ementa escapado
+        if "&" not in texto:
+            break
         texto = html.unescape(texto)
-    texto = _TAG_EM_LINHA.sub("", descolar_rotulos(texto))
-    return re.sub(r"<[^>]*>", "\n", texto).replace("\xa0", " ")
+    texto = descolar_rotulos(texto)
+    if "<" in texto:
+        texto = _QUALQUER_TAG.sub("\n", _TAG_EM_LINHA.sub("", texto))
+    return texto.replace("\xa0", " ")
 
 
 def _parece_nome(nome: str) -> bool:
@@ -768,7 +864,7 @@ def nomes_por_rotulo(texto: str) -> Nomes:
         trecho = _linhas_de_nomes(legivel[rotulo.end() : min(fim, rotulo.end() + 400)].lstrip(" \t\n\r["))
         corte = _FIM_DO_TRECHO.search(trecho)
         trecho = trecho[: corte.start()] if corte else trecho
-        destino = representantes if rotulo.group("representante") else partes
+        destino = representantes if rotulo.groupdict().get("representante") else partes
         destino.extend(nome for pedaco in _ENTRE_NOMES.split(trecho) if (nome := _nome_do_pedaco(pedaco)))
     for verbo in _VERBO_DA_PARTE.finditer(legivel):
         # Só a frase antes do verbo, até 200 letras: "Vistos. FULANA e BELTRANO ajuizaram" dá "FULANA e BELTRANO".
@@ -844,13 +940,16 @@ def zerar_oab_sem_rotulo(texto: str) -> str:
 
 
 # Nome em maiúsculas grudado na palavra de antes ou no "da" de depois ("absolverJOANA", "JOANA EXEMPLARda").
-_GRUDADO_ANTES = re.compile(r"(?<=[a-zà-ÿ]{3})(?=[A-ZÀ-Ý]{3,} [A-ZÀ-Ý]{2,})")
+_GRUDADO_ANTES = re.compile(r"([a-zà-ÿ]{3})([A-ZÀ-Ý]{3,} [A-ZÀ-Ý]{2,})")
 _GRUDADO_DEPOIS = re.compile(r"(\b[A-ZÀ-Ý]{2,} [A-ZÀ-Ý]{3,})(?=d[aeo]s? )")
+_TEM_GRUDADO_DEPOIS = re.compile(r"[A-ZÀ-Ý]d[aeo]s? ")
 
 
 def preparar_jurisprudencia(texto: str) -> str:
     """Descola o rótulo e a palavra grudados no nome, para a troca achar o nome inteiro, e zera a OAB sem rótulo."""
-    texto = _GRUDADO_DEPOIS.sub(r"\1 ", _GRUDADO_ANTES.sub(" ", descolar_rotulos(texto)))
+    texto = _GRUDADO_ANTES.sub(r"\1 \2", descolar_rotulos(texto))
+    if _TEM_GRUDADO_DEPOIS.search(texto) is not None:
+        texto = _GRUDADO_DEPOIS.sub(r"\1 ", texto)
     return zerar_oab_sem_rotulo(texto)
 
 
@@ -1204,12 +1303,10 @@ def ler(conteudo: bytes) -> tuple[str, str]:
         return conteudo.decode("latin-1"), "latin-1"
 
 
-def nomes_do_sample(caminho: Path, conteudo: bytes) -> Nomes:
-    """Partes e representantes que as famílias de ``caminho`` acham em ``conteudo``."""
+def _nomes_do_texto(caminho: Path, texto: str) -> Nomes:
     familias = familias_de(caminho)
     if not familias:
         return [], []
-    texto, _ = ler(conteudo)
     partes = nomes_antes_do_cpf(texto)
     representantes = nomes_antes_da_oab(texto)
     for familia in familias:
@@ -1217,6 +1314,13 @@ def nomes_do_sample(caminho: Path, conteudo: bytes) -> Nomes:
         partes.extend(achadas)
         representantes.extend(reps)
     return partes, representantes
+
+
+def nomes_do_sample(caminho: Path, conteudo: bytes) -> Nomes:
+    """Partes e representantes que as famílias de ``caminho`` acham em ``conteudo``."""
+    if not familias_de(caminho):
+        return [], []
+    return _nomes_do_texto(caminho, ler(conteudo)[0])
 
 
 def neutro_do_sample(caminho: Path, texto: str) -> list[str]:
@@ -1253,19 +1357,27 @@ def pseudonimizar_lote(
     pseudonimizar = Pseudonimizador()
     # O nome que fica (ente, empresa) é neutro: "AMORIM & AMORIM LTDA" não é sobra de "Fulano Amorim".
     mantidos: list[str] = []
-    for caminho, conteudo in arquivos.items():
-        if familias_de(caminho):
-            pseudonimizar.continuar_depois_de(ler(conteudo)[0])
-    achados = {caminho: nomes_do_sample(caminho, conteudo) for caminho, conteudo in arquivos.items()}
+    decodificados = {
+        caminho: ler(conteudo) for caminho, conteudo in arquivos.items() if familias_de(caminho)
+    }
+    for texto, _ in decodificados.values():
+        pseudonimizar.continuar_depois_de(texto)
+    achados = {
+        caminho: _nomes_do_texto(caminho, decodificados[caminho][0]) if caminho in decodificados else ([], [])
+        for caminho in arquivos
+    }
     for achadas, reps in achados.values():
         pseudonimizar.adicionar(achadas, reps)
         mantidos.extend(nome for nome in (*achadas, *reps) if fica_no_sample(nome))
     # O nome passado à mão entra só no lote em que aparece: o de um bloco de fora vale para
     # vários processos, e nos outros não tomaria número nem viraria palavra a conferir.
-    textos = [ler(conteudo)[0] for conteudo in arquivos.values()]
-    pseudonimizar.adicionar(
-        [nome for nome in partes if _no_lote(nome, textos)], [nome for nome in representantes if _no_lote(nome, textos)]
-    )
+    partes_lista, reps_lista = list(partes), list(representantes)
+    if partes_lista or reps_lista:
+        textos = [decodificados[c][0] if c in decodificados else ler(b)[0] for c, b in arquivos.items()]
+        pseudonimizar.adicionar(
+            [nome for nome in partes_lista if _no_lote(nome, textos)],
+            [nome for nome in reps_lista if _no_lote(nome, textos)],
+        )
     saida: dict[Path, bytes] = {}
     for caminho, conteudo in arquivos.items():
         if pdf_de_processo(caminho):
@@ -1275,7 +1387,7 @@ def pseudonimizar_lote(
         if not familias:
             saida[caminho] = conteudo
             continue
-        texto, encoding = ler(conteudo)
+        texto, encoding = decodificados[caminho]
         for familia in familias:
             texto = familia.preparar(texto)
         trocado = pseudonimizar(texto)

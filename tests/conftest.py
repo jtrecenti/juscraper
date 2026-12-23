@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import functools
 import ipaddress
+import itertools
 import os
 import signal
 import socket
@@ -22,9 +23,9 @@ import pytest
 from urllib3.response import HTTPResponse
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ColetaParcialError
+from juscraper.core.thread_interrompivel import PREFIXO_WORKER
 from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
-from tests._helpers import relogio_do_intervalo
 from tests._txtcaptcha_falso import TxtcaptchaFalso
 
 # Habilita a fixture ``pytester`` (sessões pytest isoladas) usada por
@@ -39,10 +40,11 @@ PRAZO_INTEGRACAO = 600
 # repositórios temporários (gates de lint e complexidade, passos do CI)
 # gravariam nele commits, refs e core.hooksPath. Limpar ao importar o conftest
 # cobre fixtures de qualquer escopo e cada worker do xdist.
-for _variavel in subprocess.run(
-    ["git", "rev-parse", "--local-env-vars"], capture_output=True, encoding="utf-8", check=True,
-).stdout.split():
-    os.environ.pop(_variavel, None)
+if any(nome.startswith("GIT_") for nome in os.environ):
+    for _variavel in subprocess.run(
+        ["git", "rev-parse", "--local-env-vars"], capture_output=True, encoding="utf-8", check=True,
+    ).stdout.split():
+        os.environ.pop(_variavel, None)
 
 # O Python que um teste abre num subprocesso escreve em UTF-8, como o teste o lê
 # (``encoding="utf-8"``); no Windows, o padrão do pipe é a página de código.
@@ -230,44 +232,65 @@ def pytest_unconfigure(config: pytest.Config) -> None:
         tmp.undo()  # a sessão do ``pytester`` roda no processo do teste que a abriu
 
 
-@pytest.fixture(autouse=True)
-def _isolar_credencial_pdpj(monkeypatch, _tmp_da_sessao):
-    """Isola os testes do token do PDPJ que exista na maquina de quem roda.
+_RAIZ_POR_SESSAO: dict[Path, list[Path]] = {}
+_CONTADOR_XDG = itertools.count(1)
 
-    JusBR e PDPJ carregam sozinhos ``PDPJ_JWT``/``JUSBR_JWT`` e o cache em
-    ``$XDG_CONFIG_HOME/juscraper/``. Sem este isolamento, um token real no
-    ambiente mudaria o resultado dos contratos que esperam instancia sem auth.
 
-    Cada teste recebe uma pasta vazia própria, criada com ``tempfile.mkdtemp``.
-    O ``tmp_path_factory.mktemp`` por teste listava a pasta-base inteira para
-    numerar a pasta nova; com uma pasta a mais por teste, o custo crescia com o
-    quadrado do número de testes e tomava boa parte da suíte offline.
-    """
-    monkeypatch.delenv("PDPJ_JWT", raising=False)
-    monkeypatch.delenv("JUSBR_JWT", raising=False)
-    monkeypatch.setenv("XDG_CONFIG_HOME", tempfile.mkdtemp(dir=_tmp_da_sessao))
+def _salvar_env(chaves: tuple[str, ...]) -> tuple[tuple[str, str | None], ...]:
+    return tuple((chave, os.environ.get(chave)) for chave in chaves)
+
+
+def _restaurar_env(anterior: tuple[tuple[str, str | None], ...]) -> None:
+    for chave, valor in anterior:
+        if valor is None:
+            os.environ.pop(chave, None)
+        else:
+            os.environ[chave] = valor
+
+
+def _definir_tmp(pasta: str) -> tuple[tuple[tuple[str, str | None], ...], str | None]:
+    anterior = _salvar_env(("TMPDIR", "TEMP", "TMP"))
+    tempdir_anterior = tempfile.tempdir
+    os.environ["TMPDIR"] = pasta
+    os.environ["TEMP"] = pasta
+    os.environ["TMP"] = pasta
+    tempfile.tempdir = pasta
+    return anterior, tempdir_anterior
 
 
 @pytest.fixture(scope="session", autouse=True)
 def _tmp_da_sessao(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Path]:
     """TMP de quem roda fora de um teste, como os fixtures de classe da integração que baixam as páginas."""
     pasta = tmp_path_factory.mktemp("tmp_da_sessao")
+    _RAIZ_POR_SESSAO[pasta] = [Path(tempfile.mkdtemp(dir=pasta))]
     with pytest.MonkeyPatch.context() as tmp:
         _apontar_tmp(tmp, pasta)
-        yield pasta
+        try:
+            yield pasta
+        finally:
+            _RAIZ_POR_SESSAO.pop(pasta, None)
 
 
 @pytest.fixture(autouse=True)
-def raiz_temporaria(monkeypatch: pytest.MonkeyPatch, _tmp_da_sessao: Path) -> Path:
+def raiz_temporaria(_tmp_da_sessao: Path) -> Iterator[Path]:
     """Faz do TMP do teste e dos subprocessos dele uma pasta vazia (o eSAJ e o Falcão gravam ali as páginas).
 
     Vale para todo teste; quem confere o que o raspador deixou no TMP pede a
-    pasta pelo nome. É um ``tempfile.mkdtemp``, e não o ``tmp_path``, pelo
-    mesmo motivo de ``_isolar_credencial_pdpj``.
+    pasta pelo nome. Reusa a mesma pasta vazia enquanto nenhum teste grava
+    nela e só cria outra com ``tempfile.mkdtemp`` quando o teste a suja,
+    evitando dezenas de milhares de ``mkdir`` e a limpeza delas no ``basetemp``.
     """
-    raiz = tempfile.mkdtemp(dir=_tmp_da_sessao)
-    _apontar_tmp(monkeypatch, raiz)
-    return Path(raiz)
+    estado = _RAIZ_POR_SESSAO.setdefault(_tmp_da_sessao, [Path(tempfile.mkdtemp(dir=_tmp_da_sessao))])
+    raiz = estado[0]
+    anterior, tempdir_anterior = _definir_tmp(str(raiz))
+    try:
+        yield raiz
+    finally:
+        _restaurar_env(anterior)
+        tempfile.tempdir = tempdir_anterior
+        with os.scandir(raiz) as entradas:
+            if next(entradas, None) is not None:
+                estado[0] = Path(tempfile.mkdtemp(dir=_tmp_da_sessao))
 
 
 @pytest.fixture
@@ -277,6 +300,8 @@ def pausas(mocker) -> list[float]:
     O módulo que quer o relógio parado em todo teste declara
     ``pytestmark = pytest.mark.usefixtures("pausas")``.
     """
+    from tests._helpers import relogio_do_intervalo  # noqa: PLC0415 - evita puxar pandas ao importar o conftest
+
     return relogio_do_intervalo(mocker)
 
 
@@ -326,37 +351,9 @@ def ctrl_c_ativo():
     signal.signal(signal.SIGINT, anterior)
 
 
-@pytest.fixture(autouse=True)
-def _sem_worker_vivo():
-    """Reprova o teste que deixa vivo um worker de ``rodar_em_thread_interrompivel``.
-
-    So detecta: sai depois do ``mocker``. Quem espera o worker antes dos patches
-    serem desfeitos e o bloco ``ctrl_c_na_espera``.
-    """
-    antes = set(threading.enumerate())
-    yield
-    vivas = esperar_que_terminem(antes)
-    assert not vivas, f"worker vivo depois do teste: {vivas}"
-
-
 @pytest.fixture
 def tls_real():
     """Pedida pelo teste que precisa do adapter de TLS de navegador montado no raspador."""
-
-
-@pytest.fixture(autouse=True)
-def _sem_tls_navegador(monkeypatch, request):
-    """Nos testes offline, a família ``_pje_api`` não monta o adapter de TLS e o ``responses`` intercepta.
-
-    O adapter (:mod:`juscraper.core.tls_navegador`) sobrescreve
-    ``HTTPAdapter.send``, que é onde o ``responses`` faz o mock. Testes
-    ``integration`` e os que pedem ``tls_real`` usam o adapter real. O ``cjsg``
-    do TRF3 monta o adapter por outro caminho; ``tests/trf3/conftest.py``
-    desliga esse.
-    """
-    if request.node.get_closest_marker("integration") is not None or "tls_real" in request.fixturenames:
-        return
-    monkeypatch.setattr("juscraper.courts._pje_api.base.montar_tls_navegador", lambda *_: None)
 
 
 def _loopback(host: object) -> bool:
@@ -374,51 +371,132 @@ ESPERA_MAXIMA_OFFLINE = 0.3
 """Segundos de ``time.sleep`` de verdade que um teste offline pode somar, em todas as threads."""
 
 
+class _EstadoEspera:
+    __slots__ = ("ativa", "dormido", "recusada")
+
+    def __init__(self, *, ativa: bool) -> None:
+        self.ativa = ativa
+        self.dormido = 0.0
+        self.recusada: str | None = None
+
+
+# Guardas instaladas uma vez por sessão em vez de ``monkeypatch`` por teste (13,5 mil testes).
+# As pilhas mantêm reentrância quando um teste abre uma sessão ``pytester`` dentro do mesmo processo.
+class _GuardasEstado:
+    __slots__ = ("rede_instalada", "tls_permitido")
+
+    def __init__(self) -> None:
+        self.tls_permitido = False
+        self.rede_instalada = False
+
+
+_GUARDAS = _GuardasEstado()
+_ESPERA_TRAVA = threading.Lock()
+_ESPERA_PILHA: list[_EstadoEspera] = []
+_REDE_PILHA: list[list[str] | None] = []
+
+
+def _instalar_guarda_de_rede(mp: pytest.MonkeyPatch) -> None:
+    """Instala uma vez o bloqueio de socket fora do loopback; consulta o topo de ``_REDE_PILHA``."""
+    getaddrinfo = socket.getaddrinfo
+
+    def barrar(alvo: object) -> None:
+        if (tentativas := _REDE_PILHA[-1] if _REDE_PILHA else None) is not None:
+            tentativas.append(repr(alvo))
+            raise OSError(f"teste offline tentou acessar a rede: {alvo!r}")
+
+    def getaddrinfo_local(host, *args, **kwargs):
+        if _REDE_PILHA and _REDE_PILHA[-1] is not None and host is not None and not _loopback(host):
+            barrar(host)
+        return getaddrinfo(host, *args, **kwargs)
+
+    def so_loopback(original):
+        def conectar(sock, endereco):
+            ativa = _REDE_PILHA and _REDE_PILHA[-1] is not None
+            if ativa and isinstance(endereco, tuple) and not _loopback(endereco[0]):
+                barrar(endereco)
+            return original(sock, endereco)
+        return conectar
+
+    mp.setattr(socket, "getaddrinfo", getaddrinfo_local)
+    mp.setattr(socket.socket, "connect", so_loopback(socket.socket.connect))
+    mp.setattr(socket.socket, "connect_ex", so_loopback(socket.socket.connect_ex))
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _guardas_da_sessao(_tmp_da_sessao: Path) -> Iterator[Path]:
+    """Instala uma vez por worker os wrappers de TLS, ``time.sleep`` e ``socket``, trocando só estado por teste."""
+    from juscraper.courts._pje_api import base as pje_api_base  # noqa: PLC0415 - após o início do pytest-cov
+
+    xdg_base = _tmp_da_sessao / "xdg"
+    dormir_real = time.sleep
+    montar_tls_real = pje_api_base.montar_tls_navegador
+
+    def montar_tls_controlado(*args, **kwargs):
+        return montar_tls_real(*args, **kwargs) if _GUARDAS.tls_permitido else None
+
+    def dormir_controlado(segundos: float) -> None:
+        estado = _ESPERA_PILHA[-1] if _ESPERA_PILHA else None
+        if estado is not None and estado.ativa:
+            with _ESPERA_TRAVA:
+                if estado.dormido + segundos > ESPERA_MAXIMA_OFFLINE:
+                    estado.recusada = estado.recusada or (
+                        f"teste offline pediu time.sleep({segundos}) de verdade depois de dormir "
+                        f"{estado.dormido:.2f} s, acima de {ESPERA_MAXIMA_OFFLINE} s; troque a espera pelo "
+                        'fixture pausas, relogio_do_intervalo(mocker) ou mocker.patch("time.sleep")'
+                    )
+                    raise RuntimeError(estado.recusada)
+                estado.dormido += max(segundos, 0)
+        dormir_real(segundos)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(pje_api_base, "montar_tls_navegador", montar_tls_controlado)
+        mp.setattr(time, "sleep", dormir_controlado)
+        ja_instalada = _GUARDAS.rede_instalada
+        if not ja_instalada:
+            _instalar_guarda_de_rede(mp)
+            _GUARDAS.rede_instalada = True
+        try:
+            yield xdg_base
+        finally:
+            if not ja_instalada:
+                _GUARDAS.rede_instalada = False
+
+
 @pytest.fixture(autouse=True)
-def _sem_espera_real(monkeypatch, request):
-    """Nos testes offline, reprova o ``time.sleep`` de verdade que passa de ``ESPERA_MAXIMA_OFFLINE`` no teste.
+def _isolamento_do_teste(request, _guardas_da_sessao: Path):
+    """Por teste: isola credencial PDPJ, barra ``time.sleep`` > 0,3 s, desliga TLS no ``_pje_api`` e cobra workers.
 
-    A pausa entre pedidos (``sleep_time``, de 0,5 a 1 s por padrão), o backoff
-    de nova tentativa e as pausas do ``cjpg`` (de 10 a 90 s) passariam no
-    ``timeout`` de 300 s e deixariam a suíte lenta sem erro: em 18/12/2026, um
-    teste novo dormiu 190 s, e em 22/12/2026 treze testes somavam 10 s de
-    espera. O teste troca a espera pelo fixture ``pausas`` (ou
-    :func:`~tests._helpers.relogio_do_intervalo`), por ``mocker.patch("time.sleep")``
-    ou por um prazo menor no código. O ``sleep`` curto de um servidor local
-    ou de uma thread que o teste coordena cabe no limite; a espera dos
-    helpers pelas threads do teste (``tests/_ctrl_c.py``) é ``Event.wait`` e fica fora.
-
-    A espera que passaria do limite levanta na hora, sem dormir, e o teste
-    reprova na saída mesmo que o código engula o erro.
+    Concentrar as quatro guardas num fixture sem ``monkeypatch`` evita cinco
+    ``FixtureDef`` e dois ``mkdtemp`` em cada um dos 13,5 mil testes.
     """
-    if request.node.get_closest_marker("integration") is not None:
+    e_integracao = request.node.get_closest_marker("integration") is not None
+    env_anterior = _salvar_env(("PDPJ_JWT", "JUSBR_JWT", "XDG_CONFIG_HOME"))
+    os.environ.pop("PDPJ_JWT", None)
+    os.environ.pop("JUSBR_JWT", None)
+    # Caminho único sem mkdir: ``cache.py`` cria os pais ao gravar e trata OSError ao ler.
+    os.environ["XDG_CONFIG_HOME"] = str(_guardas_da_sessao / str(next(_CONTADOR_XDG)))
+
+    tls_anterior = _GUARDAS.tls_permitido
+    _GUARDAS.tls_permitido = e_integracao or "tls_real" in request.fixturenames
+    espera = _EstadoEspera(ativa=not e_integracao)
+    _ESPERA_PILHA.append(espera)
+    threads_antes = threading.enumerate()
+    try:
         yield
-        return
-    dormir = time.sleep
-    dormido = 0.0
-    recusada: str | None = None
-    trava = threading.Lock()  # o servidor local e o cliente dormem em threads diferentes
-
-    def dormir_pouco(segundos: float) -> None:
-        nonlocal dormido, recusada
-        with trava:
-            if dormido + segundos > ESPERA_MAXIMA_OFFLINE:
-                recusada = recusada or (
-                    f"teste offline pediu time.sleep({segundos}) de verdade depois de dormir {dormido:.2f} s, "
-                    f"acima de {ESPERA_MAXIMA_OFFLINE} s; troque a espera pelo fixture pausas, "
-                    'relogio_do_intervalo(mocker) ou mocker.patch("time.sleep")'
-                )
-                raise RuntimeError(recusada)
-            dormido += max(segundos, 0)
-        dormir(segundos)
-
-    monkeypatch.setattr(time, "sleep", dormir_pouco)
-    yield
-    assert recusada is None, recusada
+    finally:
+        _ESPERA_PILHA.pop()
+        _GUARDAS.tls_permitido = tls_anterior
+        _restaurar_env(env_anterior)
+    depois = threading.enumerate()
+    if len(depois) > len(threads_antes) or any(t.name.startswith(PREFIXO_WORKER) for t in depois):
+        vivas = esperar_que_terminem(set(threads_antes))
+        assert not vivas, f"worker vivo depois do teste: {vivas}"
+    assert espera.recusada is None, espera.recusada
 
 
 @pytest.fixture(autouse=True)
-def _sem_rede_externa(monkeypatch, request):
+def _sem_rede_externa(request):
     """Nos testes offline, barra a conexão com host fora do loopback e dá erro no teste que a tentou.
 
     O erro sai no teardown porque o raspador registra a falha de rede na linha
@@ -431,31 +509,26 @@ def _sem_rede_externa(monkeypatch, request):
     do job.
     """
     if request.node.get_closest_marker("integration") is not None:
-        yield
+        _REDE_PILHA.append(None)
+        try:
+            yield
+        finally:
+            _REDE_PILHA.pop()
         return
     tentativas: list[str] = []
-    getaddrinfo = socket.getaddrinfo
-
-    def barrar(alvo: object) -> None:
-        tentativas.append(repr(alvo))
-        raise OSError(f"teste offline tentou acessar a rede: {alvo!r}")
-
-    def getaddrinfo_local(host, *args, **kwargs):
-        if host is not None and not _loopback(host):
-            barrar(host)
-        return getaddrinfo(host, *args, **kwargs)
-
-    def so_loopback(original):
-        def conectar(sock, endereco):
-            if isinstance(endereco, tuple) and not _loopback(endereco[0]):
-                barrar(endereco)
-            return original(sock, endereco)
-        return conectar
-
-    monkeypatch.setattr(socket, "getaddrinfo", getaddrinfo_local)
-    monkeypatch.setattr(socket.socket, "connect", so_loopback(socket.socket.connect))
-    monkeypatch.setattr(socket.socket, "connect_ex", so_loopback(socket.socket.connect_ex))
-    yield
+    _REDE_PILHA.append(tentativas)
+    mp_local: pytest.MonkeyPatch | None = None
+    if not _GUARDAS.rede_instalada:
+        mp_local = pytest.MonkeyPatch()
+        _instalar_guarda_de_rede(mp_local)
+        _GUARDAS.rede_instalada = True
+    try:
+        yield
+    finally:
+        _REDE_PILHA.pop()
+        if mp_local is not None:
+            mp_local.undo()
+            _GUARDAS.rede_instalada = False
     if tentativas:
         pytest.fail(
             f"teste offline tentou acessar a rede ({', '.join(sorted(set(tentativas)))}); "
