@@ -201,7 +201,7 @@ def test_relator_do_saj_sai_do_texto_e_nao_do_magistrado(sample, relator):
     assert bruto["hits"]["hits"][0]["_source"]["magistrado"] not in {relator, None}
 
 
-def test_relator_do_saj_no_cabecalho_com_travessao():
+def test_relator_do_saj_no_cabecalho_com_hifen():
     """Nas decisões antigas do SAJ (2006), o rótulo leva travessão ("Relator - Juiz FULANO"), e o relator sai dele.
 
     Sem o corpo, a assinatura, que traz o mesmo nome, não conta.

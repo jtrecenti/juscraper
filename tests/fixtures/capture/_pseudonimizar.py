@@ -605,13 +605,15 @@ def _rotulos(legivel: str) -> list[re.Match[str]]:
     O rótulo com travessão ("Agravante - FULANA", do SAJ antigo do TJRN) só conta no começo da linha: no
     meio dela, o travessão separa os tópicos da ementa ("RECURSO DO AUTOR - CULPA EXCLUSIVA").
     """
-    return [
-        rotulo
-        for rotulo in _ROTULO.finditer(legivel.translate(_COMO_NO_RE_I).lower())
-        # Com travessão, só espaço entre o começo da linha e o rótulo.
-        if not rotulo.group("travessao")
-        or not legivel[legivel.rfind("\n", 0, rotulo.start()) + 1 : rotulo.start()].strip()
-    ]
+    achados = _ROTULO.finditer(legivel.translate(_COMO_NO_RE_I).lower())
+    return [rotulo for rotulo in achados if not rotulo.group("travessao") or _abre_a_linha(legivel, rotulo.start())]
+
+
+def _abre_a_linha(texto: str, posicao: int) -> bool:
+    """Se entre o começo da linha e ``posicao`` só há espaço."""
+    while posicao and texto[posicao - 1] in " \t\xa0":
+        posicao -= 1
+    return not posicao or texto[posicao - 1] == "\n"
 
 
 # Onde termina o trecho do rótulo, além do rótulo seguinte e da quebra de linha.
