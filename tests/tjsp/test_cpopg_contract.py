@@ -233,7 +233,7 @@ def test_cpopg_html_carrega_todas_as_paginas_de_movimentacoes(tmp_path, mocker):
     assert (ultima["data"], ultima["movimento"]) == (
         date(2025, 1, 27), "Execução/Cumprimento de Sentença Iniciada (o)",
     )
-    datas = pd.to_datetime(movimentacoes["data"], format="%d/%m/%Y")
+    datas = pd.to_datetime(movimentacoes["data"])
     assert datas.is_monotonic_decreasing
     basicos = result["basicos"].iloc[0]
     assert basicos["id_processo"] == CNJ_INCIDENTE

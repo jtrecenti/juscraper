@@ -94,7 +94,7 @@ Coluna de data é a que o juscraper nomeia `data`, `data_*` ou `dt_*`, também n
 - [ ] a data sem hora sai em `datetime.date`, nunca em texto;
 - [ ] a que falta, e o texto fora do formato, sai `NaT` na coluna e `None` na tabela aninhada (lista de dicionários numa célula);
 - [ ] o "zero" do sistema (30/12/1899, 01/01/1970) sai vazio, por `esvaziar_data_ausente` antes da conversão (ver `tests/test_data_ausente_na_saida.py`);
-- [ ] o conversor é o do formato, de `juscraper.core.tabelas`: `coerce_br_date_columns` para `DD/MM/AAAA`, `coerce_iso_date_columns` para `AAAA-MM-DD` e `coerce_date_columns` com `date_format` para ISO com hora; na tabela aninhada, `ler_data_br` e `ler_data_iso`, de `juscraper.common.datas`;
+- [ ] o conversor é o do formato, de `juscraper.core.tabelas`: `coerce_br_date_columns` para `DD/MM/AAAA` e `coerce_iso_date_columns` para `AAAA-MM-DD`, também na parte da data do ISO com hora (o `pd.to_datetime` de `coerce_date_columns` esvazia no pandas 2 a data depois de 2262 e levanta com fusos misturados no lote); na tabela aninhada, `ler_data_br` e `ler_data_iso`, de `juscraper.common.datas`;
 - [ ] a conversão fica onde a tabela se monta, antes de a `retomada` gravá-la, e o schema de saída declara `date | None`.
 
 Data com hora: em aberto. A coluna com hora real (movimentações do PJe e do TRF6, `data_distribuicao` do `cpopg` do eSAJ, colunas do PDPJ) segue em texto, e as do STM, em `datetime`, até a decisão.

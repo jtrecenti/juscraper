@@ -22,7 +22,7 @@ from responses import matchers
 
 import juscraper as jus
 from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, busca_url, documento_download_url
-from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
+from juscraper.courts._pje_api.parse import COLUNAS_DETALHE, tabela_de_processos
 from juscraper.courts.trf1.client import API_URL_1G, APLICACAO_1G, TRF1Scraper
 from juscraper.courts.trf1.schemas import OutputCpopgTRF1
 from tests import _pje_api
@@ -315,3 +315,17 @@ def _sem_pedido_pelo_erro_de_gravacao(linha: pd.Series) -> None:
     assert linha["motivo_falha"] == "erro_de_gravacao"
     assert linha["pecas"] == []
     assert not any(linha["id_cnj"] in url.replace("-", "").replace(".", "") for url in urls_enviadas())
+
+
+def test_data_distribuicao_lida_celula_a_celula():
+    """``dataDistribuicao`` (ISO com hora, como em ``normal_dados.json``) sai em ``date`` em cada linha do lote.
+
+    Com e sem fuso no mesmo lote, o ``pd.to_datetime`` levantaria e derrubaria o lote; depois de 2262, o do
+    pandas 2 esvaziaria a data. O texto fora do ISO sai ``NaT``.
+    """
+    brutas = ["2021-12-22T10:25:23.531", "2021-12-22T23:10:17-03:00", "8201-01-01T00:00:00", None, "22/12/2021"]
+
+    datas = tabela_de_processos([{"data_distribuicao": bruta} for bruta in brutas], [])["data_distribuicao"]
+
+    assert datas.iloc[:3].tolist() == [date(2021, 12, 22), date(2021, 12, 22), date(8201, 1, 1)]
+    assert datas.iloc[3:].isna().all()

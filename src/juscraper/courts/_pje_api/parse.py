@@ -6,7 +6,7 @@ from typing import Any
 
 import pandas as pd
 
-from ...core.tabelas import coerce_date_columns
+from ...core.tabelas import coerce_iso_date_columns
 
 # Chave da API -> chave de saída de cada parte; ``procuradoriaDomicilio`` fica de fora, sem uso para a consulta.
 _CAMPOS_PARTE = {
@@ -130,7 +130,13 @@ def parse_processo(bruto: dict[str, Any]) -> dict[str, Any]:
 def tabela_de_processos(linhas: list[dict[str, Any]], colunas: list[str]) -> pd.DataFrame:
     """O DataFrame das linhas de :func:`parse_processo`, com ``data_distribuicao`` em ``date``.
 
-    A hora que a API manda junto com a data fica de fora; sem linha, vazio com ``colunas``.
+    A hora (e o fuso, se vier) que a API manda junto com a data fica de fora; sem linha, vazio com ``colunas``.
+    Lida célula a célula, sem o ``pd.to_datetime``: no pandas 2 ele esvazia a data depois de 2262, e com
+    fusos misturados levanta ``ValueError`` e derruba o lote inteiro.
     """
     tabela = pd.DataFrame(linhas, columns=None if linhas else colunas)
-    return coerce_date_columns(tabela, ["data_distribuicao"], date_format="ISO8601")
+    if "data_distribuicao" in tabela.columns:
+        tabela["data_distribuicao"] = tabela["data_distribuicao"].map(
+            lambda valor: valor.partition("T")[0] if isinstance(valor, str) else valor
+        )
+    return coerce_iso_date_columns(tabela, ["data_distribuicao"])

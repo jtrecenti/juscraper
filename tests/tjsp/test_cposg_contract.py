@@ -629,6 +629,18 @@ def test_cposg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocke
 # ---------- leitura dos samples (cposg_parse) ----------------------------
 
 
+def test_cposg_parse_data_que_falta_sai_none(tmp_path):
+    """A movimentação com a data que o eSAJ grava no lugar da que falta (30/12/1899) sai com ``data`` ``None``."""
+    html = trocar(load_sample("tjsp", "cposg/show_com_incidentes.html"), "25/07/2022", "30/12/1899")
+    arquivo = tmp_path / "show.html"
+    arquivo.write_text(html, encoding="utf-8")
+
+    movimentacoes = cposg_parse_single_html(arquivo)[0]["movimentacoes"]
+
+    assert (movimentacoes[0]["data"], movimentacoes[0]["movimento"]) == (None, "Informação")
+    assert movimentacoes[1]["data"] == date(2020, 10, 19)
+
+
 def test_cposg_parse_complete_sample_contract():
     """Caracteriza cada coleção de uma página real com movimentações, partes, julgamento e 1ª instância.
 
