@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import ast
 import inspect
+import shutil
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -181,8 +182,9 @@ def pasta_de_outra_coleta(tmp_path_factory):
 
 
 @pytest.mark.parametrize(("sigla", "metodo"), _parses_de_pasta())
-def test_parse_recusa_a_pasta_de_outra_coleta(sigla, metodo, pasta_de_outra_coleta):
-    pasta = pasta_de_outra_coleta
+def test_parse_recusa_a_pasta_de_outra_coleta(sigla, metodo, pasta_de_outra_coleta, tmp_path):
+    pasta = tmp_path / "outra"
+    shutil.copytree(pasta_de_outra_coleta, pasta)  # cada caso com a sua cópia: o parse errado não muda os outros
     antes = sorted(p.name for p in Path(pasta).iterdir())
     assert BANCO in antes
 

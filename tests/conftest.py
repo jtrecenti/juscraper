@@ -25,7 +25,6 @@ from requests.adapters import BaseAdapter
 from urllib3.response import HTTPResponse
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ColetaParcialError
-from juscraper.core.thread_interrompivel import PREFIXO_WORKER
 from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
 from tests._txtcaptcha_falso import TxtcaptchaFalso
@@ -122,12 +121,16 @@ def _so_bloqueio(erro: BaseException) -> bool:
 
 @pytest.hookimpl(tryfirst=True)
 def pytest_runtest_setup(item):
-    """Pula com xfail o resto da classe ou do módulo ``anti_bot`` depois do primeiro bloqueio.
+    """Decide se o TLS de navegador monta (ver ``tls_real``) e pula o resto do escopo ``anti_bot`` bloqueado.
+
+    Com xfail, o resto da classe ou do módulo ``anti_bot`` depois do primeiro bloqueio.
 
     Roda antes do setup das fixtures (``tryfirst=True``) para que os testes
     seguintes do mesmo backend bloqueado não façam novos pedidos HTTP que
     estendam o bloqueio do WAF.
     """
+    # Aqui, e não num fixture do teste: os fixtures de módulo e de classe também montam a sessão do raspador.
+    _GUARDAS.tls_permitido = item.get_closest_marker("integration") is not None or "tls_real" in item.fixturenames
     escopo = _escopo_anti_bot(item)
     if escopo is not None and escopo in item.config.stash.get(_ESCOPOS_BLOQUEADOS, set()):
         pytest.xfail("bloqueio anti-bot em teste anterior do mesmo escopo — pulado sem nova requisição")
@@ -282,7 +285,7 @@ def raiz_temporaria(_tmp_da_sessao: Path) -> Iterator[Path]:
     nela e só cria outra com ``tempfile.mkdtemp`` quando o teste a suja,
     evitando dezenas de milhares de ``mkdir`` e a limpeza delas no ``basetemp``.
     """
-    estado = _RAIZ_POR_SESSAO.setdefault(_tmp_da_sessao, [Path(tempfile.mkdtemp(dir=_tmp_da_sessao))])
+    estado = _RAIZ_POR_SESSAO[_tmp_da_sessao]
     raiz = estado[0]
     anterior, tempdir_anterior = _definir_tmp(str(raiz))
     try:
@@ -474,11 +477,13 @@ def _guardas_da_sessao(_tmp_da_sessao: Path) -> Iterator[Path]:
 
 
 @pytest.fixture(autouse=True)
-def _isolamento_do_teste(request, _guardas_da_sessao: Path):
-    """Por teste: isola credencial PDPJ, barra ``time.sleep`` > 0,3 s, não monta o TLS de navegador e cobra workers.
+def _isolamento_do_teste(request, _guardas_da_sessao: Path, _sem_rede_externa):
+    """Por teste: isola credencial PDPJ, barra ``time.sleep`` > 0,3 s e cobra workers.
 
-    Concentrar as quatro guardas num fixture sem ``monkeypatch`` evita cinco
-    ``FixtureDef`` e dois ``mkdtemp`` em cada um dos 13,5 mil testes.
+    Concentrar as guardas num fixture sem ``monkeypatch`` evita um ``FixtureDef`` por guarda e
+    dois ``mkdtemp`` em cada um dos 13,5 mil testes. O worker que o teste deixou vivo é esperado
+    com as guardas ainda postas (por isso pede ``_sem_rede_externa``, que sai depois): ele pode
+    estar no meio de um pedido ou de uma pausa.
     """
     e_integracao = request.node.get_closest_marker("integration") is not None
     env_anterior = _salvar_env(("PDPJ_JWT", "JUSBR_JWT", "XDG_CONFIG_HOME"))
@@ -487,21 +492,16 @@ def _isolamento_do_teste(request, _guardas_da_sessao: Path):
     # Caminho único sem mkdir: ``cache.py`` cria os pais ao gravar e trata OSError ao ler.
     os.environ["XDG_CONFIG_HOME"] = str(_guardas_da_sessao / str(next(_CONTADOR_XDG)))
 
-    tls_anterior = _GUARDAS.tls_permitido
-    _GUARDAS.tls_permitido = e_integracao or "tls_real" in request.fixturenames
     espera = _EstadoEspera(ativa=not e_integracao)
     _ESPERA_PILHA.append(espera)
-    threads_antes = threading.enumerate()
+    threads_antes = set(threading.enumerate())
     try:
         yield
+        vivas = esperar_que_terminem(threads_antes)
     finally:
         _ESPERA_PILHA.pop()
-        _GUARDAS.tls_permitido = tls_anterior
         _restaurar_env(env_anterior)
-    depois = threading.enumerate()
-    if len(depois) > len(threads_antes) or any(t.name.startswith(PREFIXO_WORKER) for t in depois):
-        vivas = esperar_que_terminem(set(threads_antes))
-        assert not vivas, f"worker vivo depois do teste: {vivas}"
+    assert not vivas, f"worker vivo depois do teste: {vivas}"
     assert espera.recusada is None, espera.recusada
 
 

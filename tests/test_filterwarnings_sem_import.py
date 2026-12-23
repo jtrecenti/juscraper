@@ -24,20 +24,18 @@ def _modulos_ignorados() -> list[str]:
     return [achado.group(1) for entrada in entradas if (achado := _ENTRADA.match(entrada))]
 
 
-def _carregados_alem_dos_pacotes(*modulos: str) -> list[str]:
-    """Os módulos do juscraper que importar ``modulos`` carrega, além deles e dos pacotes que os contêm."""
+def _carregados_alem_dos_pacotes(modulo: str) -> list[str]:
+    """Os módulos do juscraper que importar ``modulo`` carrega, além dele e dos pacotes que o contêm."""
     codigo = (
         "import importlib, json, sys\n"
-        f"for nome in {list(modulos)!r}: importlib.import_module(nome)\n"
+        f"importlib.import_module({modulo!r})\n"
         "print(json.dumps(sorted(nome for nome in sys.modules if nome.split('.')[0] == 'juscraper')))\n"
     )
     saida = subprocess.run(
         [sys.executable, "-c", codigo], capture_output=True, text=True, encoding="utf-8", check=True, timeout=60
     )
-    esperados: set[str] = set()
-    for modulo in modulos:
-        partes = modulo.split(".")
-        esperados.update(".".join(partes[:i]) for i in range(1, len(partes) + 1))
+    partes = modulo.split(".")
+    esperados = {".".join(partes[:i]) for i in range(1, len(partes) + 1)}
     return [nome for nome in json.loads(saida.stdout) if nome not in esperados]
 
 
@@ -49,10 +47,7 @@ def test_filterwarnings_ignora_classes_de_modulo_de_excecoes():
 
 
 def test_modulo_do_aviso_ignorado_nao_carrega_o_client():
-    modulos = _modulos_ignorados()
-    if not _carregados_alem_dos_pacotes(*modulos):
-        return
-    extras = {modulo: _carregados_alem_dos_pacotes(modulo) for modulo in modulos}
+    extras = {modulo: _carregados_alem_dos_pacotes(modulo) for modulo in _modulos_ignorados()}
 
     assert not {modulo: nomes for modulo, nomes in extras.items() if nomes}, (
         "O filterwarnings importa estes módulos antes da cobertura começar, e eles carregam outros módulos do "

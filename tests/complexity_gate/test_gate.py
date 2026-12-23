@@ -6,15 +6,13 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
-from tests._tooling import carregar_script
+from tests._tooling import carregar_script, executar_main
 from tests._tooling import git_saida as git
 
 RAIZ = Path(__file__).resolve().parents[2]
-GATE = carregar_script("check_complexity", RAIZ / "scripts/check_complexity.py")
 
 
 def aninhada(nome, niveis, marca=""):
@@ -44,29 +42,14 @@ def commitar(raiz):
 
 
 def executar_gate(raiz, *argumentos, python=sys.executable, ambiente=None):
-    if argumentos or python != sys.executable or ambiente is not None:
+    script = raiz / "scripts/check_complexity.py"
+    if python != sys.executable or ambiente is not None:
         return subprocess.run(
-            [python, str(raiz / "scripts/check_complexity.py"), *argumentos],
+            [python, str(script), *argumentos],
             cwd=raiz, check=False, capture_output=True, encoding="utf-8", env=ambiente,
         )
-    try:
-        erros = GATE.conferir(raiz)
-    except subprocess.CalledProcessError as erro:
-        return SimpleNamespace(
-            returncode=1, stdout="",
-            stderr=f"Falha ao listar os arquivos de {GATE.ALVO}/ no Git: {erro.stderr.decode().strip()}\n",
-        )
-    except FileNotFoundError as erro:
-        return SimpleNamespace(returncode=1, stdout="", stderr=f"Gate de complexidade sem ferramenta: {erro}\n")
-    if erros:
-        return SimpleNamespace(
-            returncode=1, stdout="", stderr=f"Complexidade acima de {GATE.TETO}:\n" + "\n".join(erros) + "\n",
-        )
-    return SimpleNamespace(
-        returncode=0,
-        stdout=f"Complexidade dentro da régua: ciclomática e cognitiva até {GATE.TETO} em {GATE.ALVO}/.\n",
-        stderr="",
-    )
+    # No próprio processo, pela cópia do repositório: o ``main`` acha a raiz pelo ``__file__``.
+    return executar_main(carregar_script("check_complexity", script).main, script, *argumentos)
 
 
 def lizard_falso(diretorio, codigo_de_saida):
