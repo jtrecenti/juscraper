@@ -8,6 +8,7 @@ import pandas as pd
 import pytest
 
 from juscraper.courts.tjsp.client import TJSPScraper
+from tests._cjsg_integracao import FiltrosDoCjpgEsaj
 
 pytestmark = pytest.mark.integration
 
@@ -58,3 +59,21 @@ def test_baixar_sentencas_da_primeira_linha(tjsp: TJSPScraper, cjpg_direito, tmp
     resultado = tjsp.baixar_sentencas(cjpg_direito.head(1), diretorio=str(tmp_path))
     assert resultado["motivo_falha"].tolist() == [None]
     assert Path(resultado["caminho_sentenca"].iloc[0]).read_bytes().startswith(b"%PDF")
+
+
+class TestFiltrosDoCjpgTJSP(FiltrosDoCjpgEsaj):
+    """Ids conferidos em 22/12/2026, nas sentenças de 10/03/2025.
+
+    O total do ``cjpg`` do TJSP muda entre duas consultas iguais (``docs/condutas-dos-sistemas.md``): em
+    22/12/2026, o Termo Circunstanciado deu 355 e, minutos depois, 357 sentenças no dia.
+    """
+
+    dia = "10/03/2025"
+    folga_da_soma = 0.01
+    classes = (("8652", "Termo Circunstanciado"), ("8556", "Despejo por Falta de Pagamento Cumulado Com Cobrança"))
+    assuntos = (("10311", "Irredutibilidade de Vencimentos"), ("6107", "Auxílio-Acidente (Art. 86)"))
+    varas = (("100-12", "12ª Vara Cível"), ("161-3", "3ª Vara Cível"))
+
+    @pytest.fixture
+    def scraper(self, tjsp: TJSPScraper) -> TJSPScraper:
+        return tjsp

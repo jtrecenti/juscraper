@@ -90,7 +90,7 @@ class InputCJSGEsajBase(
 ):
     """Filtros do ``cjsg`` comuns ao eSAJ, que o código compartilhado lê; base do schema de cada tribunal."""
 
-    # Ao vivo em 22/12/2026, no TJAC, TJAL, TJCE, TJMS e TJSP, as duas buscas dão totais e decisões diferentes.
+    # Ao vivo em 22/12/2026, nos seis eSAJ, as duas buscas dão totais e decisões diferentes.
     tipo_decisao: Literal["acordao", "monocratica"] = Field(
         default="acordao", description='``"acordao"``, os acórdãos; ``"monocratica"``, as decisões monocráticas.'
     )
