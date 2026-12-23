@@ -79,6 +79,9 @@ class LoteDeItens(Generic[_Item, _Consulta]):
             da primeira); obrigatória com ``retomada``.
         motivo_na_pasta: O motivo que a pasta guarda, quando não é o ``motivo``
             da consulta (:meth:`juscraper.core.pecas.ConsultaComPecas.motivo_na_pasta`).
+        refazer: Com ``retomada``, diz se o item já gravado sem falha é
+            consultado de novo, pela ``Retomada`` e pela posição dele (1-based):
+            o download cujo arquivo sumiu do destino.
     """
 
     consultar: Callable[[_Item], _Consulta]
@@ -89,6 +92,7 @@ class LoteDeItens(Generic[_Item, _Consulta]):
     valido: Callable[[_Item], bool] | None = None
     tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame | Mapping[str, pd.DataFrame]] | None = None
     motivo_na_pasta: Callable[[_Consulta], str | None] | None = None
+    refazer: Callable[[Retomada, int], bool] | None = None
 
 
 def consultar_em_lote(
@@ -108,8 +112,8 @@ def consultar_em_lote(
 
     Com ``retomada``, cada item vai para a pasta na posição dele (1-based); o já
     gravado sem falha ou com motivo de :data:`~juscraper.core.failures.MOTIVOS_DEFINITIVOS` não é pedido
-    de novo nem entra no retorno. O lote encerrado com itens sem consulta levanta
-    ``ColetaParcialError`` (causa :class:`LoteEncerradoError`).
+    de novo nem entra no retorno, salvo o gravado sem falha que ``lote.refazer`` manda refazer. O lote
+    encerrado com itens sem consulta levanta ``ColetaParcialError`` (causa :class:`LoteEncerradoError`).
 
     Args:
         cnjs: Itens a consultar (CNJs ou linhas de um DataFrame).
@@ -129,7 +133,7 @@ def consultar_em_lote(
     espera = partial(intervalo.pedido, lote.sleep_time) if lote.sleep_time else contextlib.nullcontext
     consultas: list[_Consulta] = []
     with tqdm(cnjs, desc=descricao, disable=descricao is None) as barra:
-        pendentes = _itens_pendentes(barra, retomada)
+        pendentes = _itens_pendentes(barra, retomada, lote.refazer)
         for posicao, cnj in pendentes:
             consulta = _consulta_do_item(cnj, lote, espera)
             consultas.append(consulta)
@@ -196,12 +200,22 @@ def _motivo_do_item(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: 
     return str(motivos.iloc[0]) if len(motivos) else motivo
 
 
-def _itens_pendentes(cnjs: Iterable[_Item], retomada: Retomada | None) -> Iterator[tuple[int, _Item]]:
-    """Itens ainda sem consulta ou com falha passageira, na posição original."""
-    gravados = {} if retomada is None else retomada.gravadas()
+def _itens_pendentes(
+    cnjs: Iterable[_Item], retomada: Retomada | None, refazer: Callable[[Retomada, int], bool] | None
+) -> Iterator[tuple[int, _Item]]:
+    """Itens ainda sem consulta, com falha passageira ou que ``refazer`` manda refazer, na posição original."""
+    if retomada is None:
+        yield from enumerate(cnjs, start=1)
+        return
+    gravados = retomada.gravadas()
     for posicao, cnj in enumerate(cnjs, start=1):
         gravado = gravados.get(posicao)
-        if gravado is None or (gravado.motivo is not None and gravado.motivo not in MOTIVOS_DEFINITIVOS):
+        if gravado is None:
+            yield posicao, cnj
+        elif gravado.motivo is None:
+            if refazer is not None and refazer(retomada, posicao):
+                yield posicao, cnj
+        elif gravado.motivo not in MOTIVOS_DEFINITIVOS:
             yield posicao, cnj
 
 

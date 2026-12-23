@@ -12,6 +12,7 @@ import logging
 from collections.abc import Callable, Iterable
 from dataclasses import KW_ONLY, dataclass, replace
 from functools import partial
+from pathlib import Path
 from typing import Any, Generic, NamedTuple, TypeVar
 
 import pandas as pd
@@ -34,7 +35,7 @@ from juscraper.utils.pagination import (
     tabela_da_retomada,
 )
 
-from .pagination.retomada import OpcoesDaPasta
+from .pagination.retomada import OpcoesDaPasta, Retomada
 
 _Item = TypeVar("_Item")
 
@@ -174,6 +175,13 @@ def _baixar_linha(baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: st
     return _Download(None, falha.motivo)
 
 
+def _arquivo_sumiu(coluna_caminho: str, retomada: Retomada, posicao: int) -> bool:
+    """A linha gravada sem falha cujo arquivo não está mais no caminho gravado: a retomada baixa de novo."""
+    gravada = retomada.tabela_gravada(posicao)
+    caminho = None if gravada is None or gravada.empty else gravada[coluna_caminho].iloc[0]
+    return not celula_vazia(caminho) and not Path(str(caminho)).is_file()
+
+
 def impressao_das_linhas(tabela: pd.DataFrame, colunas: Iterable[str]) -> str:
     """O sha256 das ``colunas`` de cada linha de ``tabela``, em texto: a lista de itens na busca da pasta.
 
@@ -207,6 +215,7 @@ def _baixar_com_pasta(
         sleep_time=0,
         encerrar=_pelos_motivos(lote.encerrar),
         tabela_do_item=linha_da_tabela,
+        refazer=partial(_arquivo_sumiu, lote.coluna_caminho),
     )
     pasta = baixar_com_retomada(
         inp,

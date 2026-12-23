@@ -188,6 +188,14 @@ class Retomada:
             for numero, n_itens, chaves, motivo, cursor in linhas
         }
 
+    def tabela_gravada(self, numero: int, janela: str | None = None) -> pd.DataFrame | None:
+        """A primeira tabela da unidade ``numero`` desta parte (ou ``janela``); ``None`` se ela não foi gravada."""
+        linha = self._estado.db().execute(
+            "SELECT dados FROM unidades WHERE parte = ? AND numero = ? AND ordem_tabela = 0",
+            (self._chave(janela), numero),
+        ).fetchone()
+        return None if linha is None else _tabelas.juntar([bytes(linha[0])], pd.DataFrame)
+
     def gravar(
         self,
         pagina: int,
