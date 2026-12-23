@@ -21,11 +21,19 @@ from juscraper.courts.tjsp.exceptions import DecisoesNoEprocWarning
 _AVISO = "data_julgamento fora do intervalo pedido"
 
 
-def _linhas(*datas: date | None) -> pd.DataFrame:
-    """Linhas do ``cjsg_parse`` do eSAJ, que deixa a data como texto ``DD/MM/AAAA``."""
+def _linhas(*datas: date | None, em_texto: bool = False) -> pd.DataFrame:
+    """Linhas do ``cjsg_parse`` do eSAJ, com a data em ``date`` e ``NaT`` a que falta.
+
+    ``em_texto`` dá a página gravada com ``retomada`` antes de a data sair em
+    ``date``, em texto ``DD/MM/AAAA``.
+    """
+    if em_texto:
+        valores: list[object] = [d.strftime("%d/%m/%Y") if d else None for d in datas]
+    else:
+        valores = [d if d else pd.NaT for d in datas]
     return pd.DataFrame({
         "cd_acordao": [f"{i}-{d}" for i, d in enumerate(datas)],
-        "data_julgamento": [d.strftime("%d/%m/%Y") if d else None for d in datas],
+        "data_julgamento": pd.Series(valores, dtype=object),
     })
 
 
@@ -46,6 +54,16 @@ def test_avisa_a_linha_fora_do_intervalo_sem_tira_la(tmp_path, mocker):
         )
 
     assert len(df) == 3
+
+
+def test_conta_tambem_a_data_em_texto_da_retomada_antiga(tmp_path, mocker):
+    """A página gravada com ``retomada`` antes da troca traz a data em texto, que o aviso ainda lê."""
+    _patch(mocker, _linhas(date(2021, 5, 31), date(2021, 6, 1), None, em_texto=True))
+
+    with pytest.warns(UserWarning, match=rf"1 de 3 linhas têm {_AVISO} .*: 1 antes"):
+        jus.scraper("tjsp", download_path=str(tmp_path)).cjsg(
+            "dano moral", data_julgamento_inicio="01/06/2021", data_julgamento_fim="01/06/2021",
+        )
 
 
 @pytest.mark.filterwarnings("ignore:'data_julgamento_fim' não foi informada:UserWarning")

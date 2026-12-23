@@ -404,6 +404,45 @@ saiu na 0.7.0 e levanta `TypeError`:
 Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.
 
+### eSAJ `cjsg` e `cjpg`: datas em `date` (depois da 0.7.0)
+
+No `cjsg` do eSAJ (TJSP, TJAC, TJAL, TJAM, TJCE e TJMS), `data_julgamento` e
+`data_publicacao` saíam em texto (`"28/11/2026"`), e no `cjpg` (TJSP e TJMS)
+também `data_disponibilizacao`; no TJSP, as linhas do eproc (`fonte="eproc"`
+ou `"ambos"`) também. Em texto, a data ordena pelo dia (`"30/09/2026"` vem
+depois de `"28/11/2026"`), e o recorte por período e a junção com outros
+tribunais dão resultado errado sem erro. Agora as três colunas saem em
+`datetime.date`, como nos demais tribunais, e a data que falta (inclusive a
+que o eSAJ grava como 30/12/1899) sai `NaT`. Não há ciclo de deprecação: a
+coluna não consegue ter os dois tipos ao mesmo tempo.
+
+Quem comparava com texto passa a não achar a linha com `==` e a receber
+`TypeError` com `>`, `<` ou `between`: compare com `date`. Para `.dt.year` ou
+`resample`, converta antes com `pd.to_datetime`, como nos demais tribunais.
+
+```python
+from datetime import date
+
+import pandas as pd
+
+# Antes
+df[df["data_julgamento"] == "28/11/2026"]
+
+# Depois
+df[df["data_julgamento"] == date(2026, 11, 28)]
+df[df["data_julgamento"].between(date(2026, 10, 1), date(2026, 10, 31))]
+pd.to_datetime(df["data_julgamento"]).dt.year
+
+# Para voltar ao texto DD/MM/AAAA
+df["data_julgamento"] = df["data_julgamento"].map(
+    lambda d: d.strftime("%d/%m/%Y") if pd.notna(d) else None
+)
+```
+
+Com `retomada=`, as páginas do eSAJ gravadas por uma versão anterior
+continuam em texto, e a tabela junta as duas formas na mesma coluna (as do
+eproc saem em `date`). Para ter a coluna num tipo só, colete numa pasta nova.
+
 ### Módulos de reexportação, `run_chunked_search` e outros nomes removidos (depois da 0.7.0)
 
 Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só

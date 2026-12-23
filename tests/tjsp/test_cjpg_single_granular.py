@@ -16,6 +16,7 @@ página real: está ali para o teste depender do filtro de ``style``.
 """
 import hashlib
 import json
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -68,6 +69,9 @@ def _resumir(df):
     # ida e volta pelo JSON, e a comparação nunca passaria.
     linhas = df.astype(object).where(df.notna(), None).to_dict(orient="records")
     for linha in linhas:
+        # A data sai em ``date``; no JSON, em ``AAAA-MM-DD``, que o texto do portal (``DD/MM/AAAA``) não casa.
+        if isinstance(linha.get("data_disponibilizacao"), date):
+            linha["data_disponibilizacao"] = linha["data_disponibilizacao"].isoformat()
         texto = linha.get("decisao")
         if texto is not None:
             linha["decisao"] = {
@@ -129,7 +133,7 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
             "cd_documento": "sufixo",
             "id_processo": "1000000-00.2024.8.26.0001",
             "classe": "Classe: complemento",
-            "data_disponibilizacao": "01/02/2024",
+            "data_disponibilizacao": date(2024, 2, 1),
             "tipode_ato": "Sentença",
             "decisao": "Decisão completa .\nSegunda linha.",
         },
@@ -143,6 +147,8 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
         },
         {},
     ])
+    # As linhas sem a data saem ``NaT``, como nos demais tribunais.
+    esperado["data_disponibilizacao"] = pd.Series([date(2024, 2, 1), pd.NaT, pd.NaT], dtype=object)
     pd.testing.assert_frame_equal(resultado, esperado)
 
 
