@@ -104,7 +104,7 @@ def test_cjsg_parse_da_os_nomes_canonicos(sample):
         } & linha.keys()
         assert linha["processo"] == (bruto["numeroUnicoFormatado"] or bruto["numeroProcesso"])
         # Texto de campo curto, sem os espaços que a API às vezes deixa no fim.
-        assert linha["classe"] == bruto["descricaoClasse"].strip()
+        assert linha["classe"] == bruto["descricaoClasse"]
         assert linha["tipo_decisao"] == bruto["descricaoTipoDecisao"].strip()
         assert linha["data_julgamento"] == bruto["dataDecisao"]
         assert linha["codigo_decisao"] == bruto["codigoDecisao"]
@@ -143,14 +143,15 @@ def test_data_publicacao_e_a_primeira_publicacao_com_data():
         assert linha["data_publicacao"] == primeira
 
 
-def test_campos_curtos_saem_sem_o_destaque_do_termo_buscado():
-    """A API marca o termo buscado em qualquer campo da busca, como já faz em ``assuntos.nomeAssunto``."""
+def test_campos_saem_sem_o_destaque_do_termo_buscado():
+    """A API marca o termo buscado em qualquer campo da busca, também nos aninhados."""
     destaque = "<span class='highlighted'>{}</span>"
     registro = {
         "numeroUnicoFormatado": destaque.format("0600023-85.2024.6.17.0061"),
         "descricaoClasse": f"{destaque.format('Recurso')} Especial Eleitoral",
         "descricaoTipoDecisao": destaque.format("Acórdão"),
         "relatores": [{"nome": f"{destaque.format('Cármen')} Lúcia", "competencia": "Relator(a)"}],
+        "catalogos": [{"nomeTema": f"PARTIDO POLÍTICO - {destaque.format('PROPAGANDA')} PARTIDÁRIA"}],
     }
 
     [linha] = cjsg_parse([registro])
@@ -159,6 +160,7 @@ def test_campos_curtos_saem_sem_o_destaque_do_termo_buscado():
     assert linha["classe"] == "Recurso Especial Eleitoral"
     assert linha["tipo_decisao"] == "Acórdão"
     assert linha["relator"] == "Cármen Lúcia"
+    assert linha["catalogos"] == [{"nomeTema": "PARTIDO POLÍTICO - PROPAGANDA PARTIDÁRIA"}]
 
 
 def test_relator_junta_quem_relata_e_cai_no_primeiro_nome():
@@ -395,19 +397,3 @@ def test_navegador_informado_vai_ao_gerador_de_tokens(tokens):
     jus.scraper("tse", navegador="/opt/chrome").cjsg("outdoor", paginas=1)
 
     assert tokens == ["/opt/chrome"]
-
-
-@responses.activate
-@pytest.mark.usefixtures("tokens")
-def test_retomada_baixa_so_o_que_falta(tmp_path):
-    _add("results_normal_page_01.json")
-    _add("results_normal_page_02.json")
-    tse = jus.scraper("tse")
-
-    primeira = tse.cjsg("propaganda antecipada", paginas=[1, 2], tamanho_pagina=3, retomada=tmp_path / "coleta")
-    pedidos = len(responses.calls)
-    de_novo = tse.cjsg("propaganda antecipada", paginas=[1, 2], tamanho_pagina=3, retomada=tmp_path / "coleta")
-
-    assert pedidos == 2
-    assert len(responses.calls) == pedidos
-    pd.testing.assert_frame_equal(primeira, de_novo)

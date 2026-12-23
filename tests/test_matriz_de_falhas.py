@@ -90,7 +90,7 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
     "core/failures.py:FalhaDoItem.__exit__": (
         "o gerenciador de contexto da captura por item: o motivo sai de motivo_do_item, que levanta a que propaga"
     ),
-    "core/thread_interrompivel.py:rodar_em_thread_interrompivel.trabalhar": (
+    "core/thread_interrompivel.py:_Pedido.rodar": (
         "o worker guarda qualquer erro, que a thread de quem chamou relança como veio"
     ),
     "core/tls_navegador.py:tls_navegador_disponivel": (

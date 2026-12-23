@@ -9,18 +9,16 @@ navegador lançado pelo ``launch()`` do Playwright, marcado como automatizado.
 from __future__ import annotations
 
 import logging
-import tempfile
 import threading
 import time
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 from urllib.parse import urlparse
 
 import jwt
 
 from ...core.exceptions import ExtraAusenteError, importando_extra
-from ...core.navegador import SessaoDoNavegador, abrir_navegador, encerrar_navegador, localizar_navegador
+from ...core.navegador import SessaoDoNavegador, contexto_por_cdp, localizar_navegador, primeira_pagina
 from ...core.thread_interrompivel import rodar_em_thread_interrompivel
 from .credencial import CredencialPdpj, ler_exp
 
@@ -80,25 +78,15 @@ def _obter_credencial(timeout: float, navegador: str | None, sessao: SessaoDoNav
     )):
         from playwright import sync_api as playwright  # noqa: PLC0415 - extra [navegador]
 
-    executavel = localizar_navegador(navegador)
-    # ``ignore_cleanup_errors``: no Windows, processos filhos do navegador podem
-    # segurar arquivos do perfil por um instante, e o erro da limpeza trocaria a
-    # credencial ja obtida por uma excecao.
-    with tempfile.TemporaryDirectory(prefix="juscraper-govbr-", ignore_cleanup_errors=True) as diretorio:
-        processo, porta = abrir_navegador(executavel, Path(diretorio), sessao)
-        try:
-            with playwright.sync_playwright() as pw:
-                browser = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{porta}")
-                context = browser.contexts[0]
-                captura = _Captura(erros_de_leitura=(playwright.Error,))
-                context.on("request", captura.ao_requisitar)
-                context.on("response", captura.ao_responder)
-                page = context.pages[0] if context.pages else context.new_page()
-                inicio = time.monotonic()
-                _navegar(page, _timeout_de_navegacao(inicio + timeout, inicio), playwright.TimeoutError)
-                return _esperar_credencial(page, captura, timeout, sessao.cancelar, playwright.Error)
-        finally:
-            encerrar_navegador(processo)
+    executavel = localizar_navegador(navegador, uso="o login pelo gov.br", parametro="auth_govbr(navegador=...)")
+    with contexto_por_cdp(playwright, executavel, prefixo="juscraper-govbr-", sessao=sessao) as context:
+        captura = _Captura(erros_de_leitura=(playwright.Error,))
+        context.on("request", captura.ao_requisitar)
+        context.on("response", captura.ao_responder)
+        page = primeira_pagina(context)
+        inicio = time.monotonic()
+        _navegar(page, _timeout_de_navegacao(inicio + timeout, inicio), playwright.TimeoutError)
+        return _esperar_credencial(page, captura, timeout, sessao.cancelar, playwright.Error)
 
 
 class _Captura:

@@ -24,9 +24,11 @@ from juscraper.aggregators._pdpj_sso.login import (
     _timeout_de_navegacao,
     obter_credencial_govbr,
 )
+from juscraper.core import navegador
 from juscraper.core.exceptions import ExtraAusenteError
 from juscraper.core.navegador import SessaoDoNavegador
 from tests._ctrl_c import ctrl_c_na_espera
+from tests._helpers import ProcessoDoNavegadorFalso
 from tests.pdpj_sso._jwt import token
 
 _SSO = "https://sso.cloud.pje.jus.br/auth/realms/pje/protocol/openid-connect/auth?client_id=x"
@@ -125,32 +127,16 @@ class _Browser:
         self.processo = processo
 
 
-class _Processo:
-    returncode = 0
-
-    def __init__(self):
-        self.encerrado = False
-
-    def poll(self):
-        return 0 if self.encerrado else None
-
-    def terminate(self):
-        self.encerrado = True
-
-    def wait(self, **_kwargs):
-        return 0
-
-
 def _instalar_playwright_falso(mocker, urls, eventos, fecha_no_passo=None):
     """Substitui o Playwright e a abertura do navegador.
 
     Devolve o mock do ``connect_over_cdp`` e o browser falso; ``browser.processo``
     e o processo falso do navegador, para conferir que ele foi encerrado.
     """
-    browser = _Browser(_Context(urls, eventos, fecha_no_passo), _Processo())
+    browser = _Browser(_Context(urls, eventos, fecha_no_passo), ProcessoDoNavegadorFalso())
     launch = mocker.Mock(return_value=browser)
     mocker.patch.object(login, "localizar_navegador", return_value="/usr/bin/google-chrome")
-    mocker.patch.object(login, "abrir_navegador", return_value=(browser.processo, 9222))
+    mocker.patch.object(navegador, "abrir_navegador", return_value=(browser.processo, 9222))
 
     @contextmanager
     def sync_playwright():
@@ -696,8 +682,10 @@ def test_login_abre_o_navegador_informado_num_perfil_temporario(mocker):
 
     assert obter_credencial_govbr(timeout=5, navegador="/opt/edge/msedge") == CredencialPdpj(_DO_PORTAL, None)
 
-    cast(Any, login.localizar_navegador).assert_called_once_with("/opt/edge/msedge")
-    (executavel, perfil, sessao), _ = cast(Any, login.abrir_navegador).call_args
+    cast(Any, login.localizar_navegador).assert_called_once_with(
+        "/opt/edge/msedge", uso="o login pelo gov.br", parametro="auth_govbr(navegador=...)"
+    )
+    (executavel, perfil, sessao), _ = cast(Any, navegador.abrir_navegador).call_args
     assert executavel == "/usr/bin/google-chrome"
     assert isinstance(perfil, Path)
     assert not perfil.exists()  # o perfil temporario e apagado no fim

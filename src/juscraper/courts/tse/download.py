@@ -31,6 +31,7 @@ from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_c
 from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalidaError, ErroComMotivo
 from juscraper.core.http import RequestFn
+from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 from juscraper.utils.pagination.laco import OpcoesDoLaco
@@ -220,7 +221,7 @@ def cjsg_download(
         inp: Entrada validada de ``cjsg``, com as datas já em ``dd/mm/aaaa``.
         request_fn: HTTP callable que aplica retry + ``raise_for_status``.
         gerar_token: Devolve um token novo do hCaptcha a cada chamada.
-        sleep_time: Pausa, em segundos, antes de cada página depois da primeira.
+        sleep_time: Intervalo mínimo, em segundos, entre dois pedidos à API; a geração do token abate dele.
         retomada: A pasta da coleta retomável; com ela, as tabelas ficam na
             pasta e o retorno é vazio.
 
@@ -233,11 +234,15 @@ def cjsg_download(
         As decisões do JSON da API, na ordem das páginas.
     """
     url = busca_url(inp.tribunal)
+    # O token sai antes da espera do intervalo, que só cerca o pedido: o tempo
+    # do hCaptcha (até 2 s) abate da pausa entre as páginas, em vez de somar a ela.
+    intervalo = IntervaloEntrePedidos()
 
     def _fetch_page(pagina: int) -> dict:
         for _ in range(TOKENS_POR_PAGINA):
             payload = build_cjsg_payload(inp, pagina - 1, gerar_token())
-            resp = request_fn("POST", url, json=payload, headers=CABECALHOS_DA_BUSCA, perfil="cjsg")
+            with intervalo.pedido(sleep_time):
+                resp = request_fn("POST", url, json=payload, headers=CABECALHOS_DA_BUSCA, perfil="cjsg")
             dados = exigir_json(resp, dict)
             mensagem = dados.get("mensagem")
             if not mensagem:
@@ -259,7 +264,8 @@ def cjsg_download(
         OpcoesDoLaco[dict](
             tribunal="TSE",
             ler_parcial=lambda baixadas: cjsg_tabela(_registros(baixadas)),
-            sleep_time=sleep_time,
+            sleep_time=0,
+            intervalo=intervalo,
             teto=MAX_RESULTADOS // inp.tamanho_pagina,
             itens_da_pagina=_RESPOSTA.itens_da_pagina,
             itens="decisões",
@@ -271,7 +277,7 @@ def cjsg_download(
 
 def _registros(pages: list[dict]) -> list[dict]:
     """As decisões das respostas da API, na ordem das páginas."""
-    return [registro for data in pages for registro in data.get("content") or []]
+    return [registro for data in pages for registro in _RESPOSTA.lista(data) or []]
 
 
 def catalogo_url(catalogo: str, tribunal: str) -> str:

@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import re
+from typing import Any
+
 import pandas as pd
 
 from juscraper.core.exceptions import HTTPSemanticError
-from juscraper.core.parse_utils import clean_html, coerce_br_date_columns, html_para_texto, tabela
+from juscraper.core.parse_utils import coerce_br_date_columns, html_para_texto, tabela
 
 # Chaves da API com nome canônico no projeto. As demais saem como vêm
 # (``siglaClasse``, ``numeroUnico``, ``siglaTribunalJE``, ``partes``...).
@@ -19,10 +22,9 @@ _RENOMEAR = {
 }
 # Os textos que a API manda em HTML.
 _HTML = frozenset({"textoEmenta", "textoDecisao"})
-# Campos curtos das colunas canônicas em que a API marca o termo buscado com
-# ``<span class='highlighted'>``, como em ``assuntos.nomeAssunto``; o número do
-# processo, os relatores e os assuntos passam pela mesma limpeza.
-_CURTOS = frozenset({"descricaoClasse", "descricaoTipoDecisao"})
+# A marcação com que a API destaca o termo buscado, em qualquer campo da busca
+# (``assuntos[].nomeAssunto``, ``catalogos[].nomeTema``...).
+_DESTAQUE = re.compile(r"""<span class=['"]highlighted['"]>(.*?)</span>""", re.DOTALL)
 
 # Colunas da busca sem resultado; com resultados, vêm primeiro.
 _COLUNAS_CANONICAS = [
@@ -83,16 +85,15 @@ def parse_lista(dados: object, catalogo: str, coluna: str) -> pd.DataFrame:
     return pd.DataFrame({coluna: pd.Series(_itens(dados, catalogo, str), dtype=object)})
 
 
-def _texto(valor: object) -> object:
-    """O campo curto sem a marcação do termo buscado; o que não é texto fica como veio."""
-    return clean_html(valor) if isinstance(valor, str) else valor
-
-
-def _valor(chave: str, valor: object) -> object:
-    """O valor de ``chave`` na linha: os textos em HTML e os campos curtos marcados saem em texto."""
-    if chave in _HTML and isinstance(valor, str):
-        return html_para_texto(valor)
-    return _texto(valor) if chave in _CURTOS else valor
+def _sem_destaque(valor: object) -> object:
+    """``valor`` sem a marcação do termo buscado, também nas listas e objetos aninhados."""
+    if isinstance(valor, str):
+        return _DESTAQUE.sub(r"\1", valor)
+    if isinstance(valor, list):
+        return [_sem_destaque(item) for item in valor]
+    if isinstance(valor, dict):
+        return {chave: _sem_destaque(item) for chave, item in valor.items()}
+    return valor
 
 
 def _relator(relatores: object) -> str | None:
@@ -100,17 +101,16 @@ def _relator(relatores: object) -> str | None:
     if not isinstance(relatores, list):
         return None
     com_nome = [r for r in relatores if isinstance(r, dict) and r.get("nome")]
-    nomes = [_texto(r["nome"]) for r in com_nome]
-    relatam = [_texto(r["nome"]) for r in com_nome if "Relator" in (r.get("competencia") or "")]
-    return "; ".join(map(str, relatam or nomes[:1])) or None
+    nomes = [r["nome"] for r in com_nome]
+    relatam = [r["nome"] for r in com_nome if "Relator" in (r.get("competencia") or "")]
+    return "; ".join(relatam or nomes[:1]) or None
 
 
 def _assunto(assuntos: object) -> str | None:
-    """Os ``nomeAssunto`` da lista ``assuntos``, em texto (a API marca o termo buscado em HTML), juntos por ``"; "``."""
+    """Os ``nomeAssunto`` da lista ``assuntos``, juntos por ``"; "``."""
     if not isinstance(assuntos, list):
         return None
-    textos = (clean_html(a.get("nomeAssunto")) for a in assuntos if isinstance(a, dict))
-    nomes = [texto for texto in textos if texto]
+    nomes = [a["nomeAssunto"] for a in assuntos if isinstance(a, dict) and a.get("nomeAssunto")]
     return "; ".join(nomes) or None
 
 
@@ -128,12 +128,14 @@ def cjsg_parse(registros: list[dict]) -> list[dict]:
     sem ele, o ``numeroProcesso``; ``relator`` e ``data_publicacao`` saem
     das listas ``relatores`` e ``publicacoes``, que também ficam como vêm, e
     ``assunto`` da lista ``assuntos``, que sai no lugar dela.
-    Ementa e decisão chegam em HTML e saem em texto.
+    Ementa e decisão chegam em HTML e saem em texto, e a marcação com que a
+    API destaca o termo buscado sai de todos os campos.
     """
     linhas = []
-    for item in registros:
+    for bruto in registros:
+        item: dict[str, Any] = {chave: _sem_destaque(valor) for chave, valor in bruto.items()}
         linha: dict = {
-            "processo": _texto(item.get("numeroUnicoFormatado") or item.get("numeroProcesso")),
+            "processo": item.get("numeroUnicoFormatado") or item.get("numeroProcesso"),
             "relator": _relator(item.get("relatores")),
             "data_publicacao": _data_publicacao(item.get("publicacoes")),
             "assunto": _assunto(item.get("assuntos")),
@@ -141,7 +143,7 @@ def cjsg_parse(registros: list[dict]) -> list[dict]:
         for chave, valor in item.items():
             if chave == "assuntos":
                 continue
-            linha[_RENOMEAR.get(chave, chave)] = _valor(chave, valor)
+            linha[_RENOMEAR.get(chave, chave)] = html_para_texto(valor) if chave in _HTML else valor
         linhas.append({**{coluna: linha.get(coluna) for coluna in _COLUNAS_CANONICAS}, **linha})
     return linhas
 

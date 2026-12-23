@@ -6,6 +6,7 @@ from datetime import date
 import pytest
 
 import juscraper as jus
+from juscraper.core.parse_utils import ler_data_br
 
 pytestmark = [
     pytest.mark.integration,
@@ -14,11 +15,6 @@ pytestmark = [
         reason="o cjsg do TSE abre uma janela do Chrome, e esta máquina não tem tela",
     ),
 ]
-
-
-def _data_br(texto: str) -> date:
-    dia, mes, ano = map(int, texto.split("/"))
-    return date(ano, mes, dia)
 
 
 @pytest.fixture(scope="module")
@@ -60,7 +56,7 @@ def test_cjsg_de_um_tre_com_tipos_e_data_de_publicacao(tse):
     assert set(df["tipo_decisao"]) <= {"Acórdão", "Decisão monocrática"}
     # O filtro vale para alguma das publicações; ``data_publicacao`` é a primeira delas.
     for publicacoes in df["publicacoes"]:
-        datas = [_data_br(p["dataPublicacao"]) for p in publicacoes if p["dataPublicacao"]]
+        datas = [data for p in publicacoes if (data := ler_data_br(p["dataPublicacao"]))]
         assert any(date(2025, 2, 1) <= data <= date(2025, 2, 28) for data in datas), datas
 
 

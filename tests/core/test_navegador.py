@@ -6,22 +6,9 @@ import pytest
 
 from juscraper.core import navegador
 from juscraper.core.navegador import SessaoDoNavegador, encerrar_navegador
+from tests._helpers import ProcessoDoNavegadorFalso
 
-
-class _Processo:
-    returncode = 0
-
-    def __init__(self):
-        self.encerrado = False
-
-    def poll(self):
-        return 0 if self.encerrado else None
-
-    def terminate(self):
-        self.encerrado = True
-
-    def wait(self, **_kwargs):
-        return 0
+USO = {"uso": "a busca de teste", "parametro": "teste(navegador=...)"}
 
 
 def test_localizar_navegador_usa_o_primeiro_instalado(mocker):
@@ -29,14 +16,14 @@ def test_localizar_navegador_usa_o_primeiro_instalado(mocker):
         return "/opt/chromium" if nome == "chromium" else None
 
     mocker.patch.object(navegador.shutil, "which", side_effect=which)
-    assert navegador.localizar_navegador() == "/opt/chromium"
+    assert navegador.localizar_navegador(None, **USO) == "/opt/chromium"
 
 
 def test_localizar_navegador_sem_nenhum_instalado_levanta(mocker):
     mocker.patch.object(navegador.shutil, "which", return_value=None)
     mocker.patch.object(navegador, "caminhos_navegador", return_value=[])
-    with pytest.raises(RuntimeError, match="navegador="):
-        navegador.localizar_navegador()
+    with pytest.raises(RuntimeError, match=r"A busca de teste precisa .* em teste\(navegador=\.\.\.\)"):
+        navegador.localizar_navegador(None, **USO)
 
 
 def test_localizar_navegador_fora_do_path_usa_o_primeiro_caminho_que_existe(mocker, tmp_path):
@@ -44,7 +31,7 @@ def test_localizar_navegador_fora_do_path_usa_o_primeiro_caminho_que_existe(mock
     instalado.write_text("", encoding="utf-8")
     mocker.patch.object(navegador.shutil, "which", return_value=None)
     mocker.patch.object(navegador, "caminhos_navegador", return_value=[str(tmp_path / "ausente.exe"), str(instalado)])
-    assert navegador.localizar_navegador() == str(instalado)
+    assert navegador.localizar_navegador(None, **USO) == str(instalado)
 
 
 def test_caminhos_no_windows_seguem_as_raizes_do_ambiente():
@@ -103,11 +90,11 @@ def test_caminhos_no_linux_ficam_so_no_path():
 def test_localizar_navegador_informado_inexistente_levanta(mocker):
     mocker.patch.object(navegador.shutil, "which", return_value=None)
     with pytest.raises(RuntimeError, match="nao encontrado"):
-        navegador.localizar_navegador("/nao/existe/chrome")
+        navegador.localizar_navegador("/nao/existe/chrome", **USO)
 
 
 def test_abrir_navegador_le_a_porta_e_nao_liga_automacao(mocker, tmp_path):
-    processo = _Processo()
+    processo = ProcessoDoNavegadorFalso()
     argumentos_recebidos = []
     kwargs_recebidos = {}
 
@@ -137,7 +124,7 @@ def test_abrir_navegador_le_a_porta_e_nao_liga_automacao(mocker, tmp_path):
 
 
 def test_abrir_navegador_que_fecha_ao_abrir_levanta(mocker, tmp_path):
-    processo = _Processo()
+    processo = ProcessoDoNavegadorFalso()
     processo.encerrado = True
     mocker.patch.object(navegador.subprocess, "Popen", return_value=processo)
 
@@ -146,7 +133,7 @@ def test_abrir_navegador_que_fecha_ao_abrir_levanta(mocker, tmp_path):
 
 
 def test_abrir_navegador_sem_porta_no_prazo_encerra_o_processo(mocker, tmp_path):
-    processo = _Processo()
+    processo = ProcessoDoNavegadorFalso()
     mocker.patch.object(navegador.subprocess, "Popen", return_value=processo)
     mocker.patch.object(navegador, "ESPERA_PELA_PORTA", 0.05)
     mocker.patch.object(navegador, "_INTERVALO_LEITURA_DA_PORTA", 0.01)
@@ -158,7 +145,7 @@ def test_abrir_navegador_sem_porta_no_prazo_encerra_o_processo(mocker, tmp_path)
 
 
 def test_cancelar_fecha_o_navegador_registrado():
-    processo = _Processo()
+    processo = ProcessoDoNavegadorFalso()
     sessao = SessaoDoNavegador()
     sessao.processo = cast(Any, processo)
 
@@ -169,7 +156,7 @@ def test_cancelar_fecha_o_navegador_registrado():
 
 
 def test_abrir_navegador_cancelado_encerra_o_processo(mocker, tmp_path):
-    processo = _Processo()
+    processo = ProcessoDoNavegadorFalso()
     mocker.patch.object(navegador.subprocess, "Popen", return_value=processo)
     sessao = SessaoDoNavegador()
     sessao.cancelar.set()
@@ -184,18 +171,18 @@ def test_abrir_navegador_cancelado_encerra_o_processo(mocker, tmp_path):
 def test_localizar_navegador_informado_no_path_usa_o_encontrado(mocker):
     no_path = {"chromium": "/usr/bin/chromium"}
     mocker.patch.object(navegador.shutil, "which", side_effect=no_path.get)
-    assert navegador.localizar_navegador("chromium") == "/usr/bin/chromium"
+    assert navegador.localizar_navegador("chromium", **USO) == "/usr/bin/chromium"
 
 
 def test_localizar_navegador_informado_fora_do_path_usa_o_arquivo(mocker, tmp_path):
     executavel = tmp_path / "chrome"
     executavel.write_text("", encoding="utf-8")
     mocker.patch.object(navegador.shutil, "which", return_value=None)
-    assert navegador.localizar_navegador(str(executavel)) == str(executavel)
+    assert navegador.localizar_navegador(str(executavel), **USO) == str(executavel)
 
 
 def test_encerrar_processo_ja_fechado_nao_o_termina():
-    class _JaFechado(_Processo):
+    class _JaFechado(ProcessoDoNavegadorFalso):
         def terminate(self):
             raise AssertionError("processo ja fechado nao se termina")
 
@@ -208,7 +195,7 @@ def test_encerrar_processo_ja_fechado_nao_o_termina():
 def test_encerrar_processo_que_nao_fecha_no_prazo_o_mata():
     chamadas: list[str] = []
 
-    class _Teimoso(_Processo):
+    class _Teimoso(ProcessoDoNavegadorFalso):
         def terminate(self):
             chamadas.append("terminate")
 

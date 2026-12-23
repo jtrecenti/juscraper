@@ -10,10 +10,11 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.core import navegador as core_navegador
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.courts.tse import navegador
 from juscraper.courts.tse.navegador import PAGINA_DA_BUSCA, TokenDoCaptchaError, gerador_de_token
-from tests._helpers import corpo_json_enviado, load_sample
+from tests._helpers import ProcessoDoNavegadorFalso, corpo_json_enviado, load_sample
 
 URL_TSE = "https://sjur-pesquisa-api.tse.jus.br/tse/sjur-pesquisa-backend/rest/public/pesquisa"
 
@@ -46,17 +47,6 @@ class _Page:
         return token
 
 
-class _Processo:
-    def __init__(self):
-        self.encerrado = False
-
-    def poll(self):
-        return 0 if self.encerrado else None
-
-    def terminate(self):
-        self.encerrado = True
-
-
 @pytest.fixture
 def chrome(mocker, monkeypatch):
     """Troca o Chrome e o Playwright por falsos; devolve uma função que monta a página."""
@@ -64,7 +54,7 @@ def chrome(mocker, monkeypatch):
 
     def montar(tokens, **kwargs):
         page = _Page(tokens, **kwargs)
-        processo = _Processo()
+        processo = ProcessoDoNavegadorFalso()
         browser = types.SimpleNamespace(contexts=[types.SimpleNamespace(pages=[page])])
 
         @contextmanager
@@ -75,14 +65,14 @@ def chrome(mocker, monkeypatch):
         monkeypatch.setitem(sys.modules, "playwright", types.SimpleNamespace(sync_api=sync_api))
         monkeypatch.setitem(sys.modules, "playwright.sync_api", sync_api)
         localizar = mocker.patch.object(navegador, "localizar_navegador", return_value="/usr/bin/google-chrome")
-        abrir = mocker.patch.object(navegador, "abrir_navegador", return_value=(processo, 9222))
+        abrir = mocker.patch.object(core_navegador, "abrir_navegador", return_value=(processo, 9222))
         fechado = threading.Event()
 
         def encerrar(p):
             p.terminate()
             fechado.set()
 
-        mocker.patch.object(navegador, "encerrar_navegador", side_effect=encerrar)
+        mocker.patch.object(core_navegador, "encerrar_navegador", side_effect=encerrar)
         estado.update(page=page, processo=processo, localizar=localizar, abrir=abrir, fechado=fechado)
         return estado
 

@@ -14,7 +14,7 @@ import threading
 from collections.abc import Callable
 from time import monotonic
 from types import TracebackType
-from typing import Any, TypeVar
+from typing import Any, Generic, TypeVar, cast
 
 T = TypeVar("T")
 
@@ -31,6 +31,30 @@ class PrazoDoWorkerEsgotadoError(Exception):
 
 def _sem_limite() -> float:
     return math.inf
+
+
+class _Pedido(Generic[T]):
+    """Uma função para rodar noutra thread e, quando ela termina, o que devolveu ou levantou."""
+
+    def __init__(self, funcao: Callable[[], T]) -> None:
+        self.funcao = funcao
+        self.pronto = threading.Event()
+        self.resultado: T | None = None
+        self.erro: BaseException | None = None
+
+    def rodar(self) -> None:
+        try:
+            self.resultado = self.funcao()
+        # Tudo, inclusive ``SystemExit``: o erro e levantado de novo na thread de quem chama.
+        except BaseException as exc:  # noqa: BLE001 - ver acima
+            self.erro = exc
+        self.pronto.set()
+
+    def devolver(self) -> T:
+        """O que a função devolveu, ou o erro dela levantado como veio."""
+        if self.erro is not None:
+            raise self.erro
+        return cast(T, self.resultado)
 
 
 def rodar_em_thread_interrompivel(
@@ -62,17 +86,8 @@ def rodar_em_thread_interrompivel(
         BaseException: O erro de ``funcao``, como veio, ou a exceção que
             interrompeu a espera.
     """
-    resultado: list[T] = []
-    erro: list[BaseException] = []
-
-    def trabalhar() -> None:
-        try:
-            resultado.append(funcao())
-        # Tudo, inclusive ``SystemExit``: o erro e levantado de novo na thread de quem chama.
-        except BaseException as exc:  # noqa: BLE001 - ver acima
-            erro.append(exc)
-
-    worker = threading.Thread(target=trabalhar, name=PREFIXO_WORKER + nome, daemon=True)
+    pedido = _Pedido(funcao)
+    worker = threading.Thread(target=pedido.rodar, name=PREFIXO_WORKER + nome, daemon=True)
     ate = ate or _sem_limite
     try:
         worker.start()
@@ -84,27 +99,7 @@ def rodar_em_thread_interrompivel(
     if worker.is_alive():
         ao_interromper()
         raise PrazoDoWorkerEsgotadoError(f"o worker {worker.name} passou do prazo")
-    if erro:
-        raise erro[0]
-    return resultado[0]
-
-
-class _Pedido:
-    """Uma função para a :class:`ThreadDedicada` e, quando ela termina, o que devolveu ou levantou."""
-
-    def __init__(self, funcao: Callable[[], Any]) -> None:
-        self.funcao = funcao
-        self.pronto = threading.Event()
-        self.resultado: Any = None
-        self.erro: BaseException | None = None
-
-    def rodar(self) -> None:
-        try:
-            self.resultado = self.funcao()
-        # Tudo, inclusive ``SystemExit``: o erro e levantado de novo na thread de quem chama.
-        except BaseException as exc:  # noqa: BLE001 - ver acima
-            self.erro = exc
-        self.pronto.set()
+    return pedido.devolver()
 
 
 class ThreadDedicada:
@@ -132,7 +127,7 @@ class ThreadDedicada:
         self._nome = nome
         self._ao_interromper = ao_interromper
         self._ao_fim = ao_fim
-        self._fila: queue.SimpleQueue[_Pedido | None] = queue.SimpleQueue()
+        self._fila: queue.SimpleQueue[_Pedido[Any] | None] = queue.SimpleQueue()
         self._thread: threading.Thread | None = None
 
     def __enter__(self) -> ThreadDedicada:
@@ -166,10 +161,7 @@ class ThreadDedicada:
         except BaseException:
             self._ao_interromper()
             raise
-        if pedido.erro is not None:
-            raise pedido.erro
-        resultado: T = pedido.resultado
-        return resultado
+        return pedido.devolver()
 
     def _atender(self) -> None:
         while (pedido := self._fila.get()) is not None:

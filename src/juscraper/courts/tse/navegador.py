@@ -14,14 +14,12 @@ O Chrome só abre no primeiro token; o Ctrl-C o fecha e devolve o controle.
 """
 from __future__ import annotations
 
-import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import ExitStack, contextmanager
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from juscraper.core.exceptions import BotChallengeBlockedError, ExtraAusenteError, importando_extra
-from juscraper.core.navegador import SessaoDoNavegador, abrir_navegador, encerrar_navegador, localizar_navegador
+from juscraper.core.navegador import SessaoDoNavegador, contexto_por_cdp, localizar_navegador, primeira_pagina
 from juscraper.core.thread_interrompivel import ThreadDedicada
 
 from .download import PORTAL
@@ -79,38 +77,34 @@ class _Chrome:
         self._navegador = navegador
         self._sessao = sessao
         self._pilha = ExitStack()
-        self._gerar: Callable[[], str] | None = None
+        self._page: Page | None = None
+        self._erro_do_playwright: type[Exception] = Exception
 
     def token(self) -> str:
-        if self._gerar is None:
-            self._gerar = self._abrir()
-        return self._gerar()
+        if self._page is None:
+            self._page = self._abrir()
+        return _gerar_token(self._page, self._erro_do_playwright)
 
     def fechar(self) -> None:
         self._pilha.close()
 
-    def _abrir(self) -> Callable[[], str]:
+    def _abrir(self) -> Page:
         # Import tardio: o Playwright é dependência opcional, do extra ``navegador``.
         with importando_extra(ExtraAusenteError("playwright", "navegador", uso=USO)):
             from playwright import sync_api as playwright  # noqa: PLC0415 - extra [navegador]
 
+        self._erro_do_playwright = playwright.Error
         executavel = localizar_navegador(self._navegador, uso=USO, parametro='jus.scraper("tse", navegador=...)')
-        # ``ignore_cleanup_errors``: no Windows, processos filhos do navegador podem
-        # segurar arquivos do perfil por um instante.
-        diretorio = self._pilha.enter_context(
-            tempfile.TemporaryDirectory(prefix="juscraper-tse-", ignore_cleanup_errors=True)
+        contexto = self._pilha.enter_context(
+            contexto_por_cdp(playwright, executavel, prefixo="juscraper-tse-", sessao=self._sessao)
         )
-        processo, porta = abrir_navegador(executavel, Path(diretorio), self._sessao)
-        self._pilha.callback(encerrar_navegador, processo)
-        pw = self._pilha.enter_context(playwright.sync_playwright())
-        context = pw.chromium.connect_over_cdp(f"http://127.0.0.1:{porta}").contexts[0]
-        page = context.pages[0] if context.pages else context.new_page()
+        page = primeira_pagina(contexto)
         page.goto(PAGINA_DA_BUSCA, wait_until="domcontentloaded", timeout=ESPERA_PELO_WIDGET * 1000)
         # O Akamai do portal bloqueia o IP com uma página "Access Denied", sem o widget.
         if page.title() == "Access Denied":
             raise BotChallengeBlockedError("TSE", PAGINA_DA_BUSCA)
         page.wait_for_function(_WIDGET_PRONTO, timeout=ESPERA_PELO_WIDGET * 1000)
-        return lambda: _gerar_token(page, playwright.Error)
+        return page
 
 
 def _gerar_token(page: Page, erro_do_playwright: type[Exception]) -> str:

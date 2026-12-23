@@ -157,6 +157,8 @@ PALAVRAS_COMUNS = frozenset(
     {
         "amparo",
         "base",
+        # País e marcas ("Multi Brasil", a federação "FÉ BRASIL"), sobrenome raro nos samples.
+        "brasil",
         "campos",
         "dias",
         "entre",

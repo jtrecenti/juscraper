@@ -19,6 +19,7 @@ from typing import Any
 import requests
 
 import juscraper as jus
+from juscraper.courts.tse.client import INTERVALO_BUSCA
 from juscraper.courts.tse.download import (
     CABECALHOS_DA_BUSCA,
     CATALOGO_BODY,
@@ -92,9 +93,6 @@ def capturar_inteiro_teor(session: requests.Session) -> None:
     logger.info("wrote inteiro_teor/excesso_requisicoes.txt: %r", inicio[:80])
 
 
-# Palavras de nome usadas em outro sentido: a sigla "FÉ BRASIL" da federação, no texto da decisão.
-IGNORAR_NA_BUSCA = ("BRASIL",)
-
 # Páginas pequenas: cada decisão traz ementa e decisão inteiras.
 TAMANHO_DA_AMOSTRA = 3
 # Busca de 2024 (estável) com mais de uma página.
@@ -142,8 +140,7 @@ CENARIOS_CJSG = (
 def capturar_cjsg(session: requests.Session) -> None:
     """Capture the search scenarios, each page with a fresh hCaptcha token from the local Chrome."""
     dest = samples_dir_for("tse", "cjsg")
-
-    def capturar(gerar_token) -> None:
+    with gerador_de_token() as gerar_token:
         for filename, filtros, pagina, confere in CENARIOS_CJSG:
             inp = InputCJSGTSE(tamanho_pagina=TAMANHO_DA_AMOSTRA, **filtros)
             payload = build_cjsg_payload(inp, pagina - 1, gerar_token())
@@ -151,22 +148,19 @@ def capturar_cjsg(session: requests.Session) -> None:
             response.raise_for_status()
             if not confere(response.json()):
                 raise SystemExit(f"[tse] {filename}: resposta inesperada ({response.text[:200]!r}); não foi regravado.")
-            with lote_pseudonimizado(ignorar=IGNORAR_NA_BUSCA):
+            with lote_pseudonimizado():
                 dump(dest / filename, response.content)
             logger.info("wrote cjsg/%s", filename)
-            time.sleep(1)
-        # Token que o hCaptcha não emitiu: a recusa da API.
-        inp = InputCJSGTSE(tamanho_pagina=TAMANHO_DA_AMOSTRA, **NORMAL)
-        response = session.post(
-            busca_url("tse"), json=build_cjsg_payload(inp, 0, "token-invalido"), headers=CABECALHOS_DA_BUSCA, timeout=60
-        )
-        if "antirrobô" not in (response.json().get("mensagem") or ""):
-            raise SystemExit(f"[tse] falha_antirrobo.json: resposta inesperada ({response.text[:200]!r}).")
-        dump(dest / "falha_antirrobo.json", response.content)
-        logger.info("wrote cjsg/falha_antirrobo.json")
-
-    with gerador_de_token() as gerar_token:
-        capturar(gerar_token)
+            time.sleep(INTERVALO_BUSCA)
+    # Token que o hCaptcha não emitiu: a recusa da API.
+    inp = InputCJSGTSE(tamanho_pagina=TAMANHO_DA_AMOSTRA, **NORMAL)
+    response = session.post(
+        busca_url("tse"), json=build_cjsg_payload(inp, 0, "token-invalido"), headers=CABECALHOS_DA_BUSCA, timeout=60
+    )
+    if "antirrobô" not in (response.json().get("mensagem") or ""):
+        raise SystemExit(f"[tse] falha_antirrobo.json: resposta inesperada ({response.text[:200]!r}).")
+    dump(dest / "falha_antirrobo.json", response.content)
+    logger.info("wrote cjsg/falha_antirrobo.json")
 
 
 def main() -> None:
