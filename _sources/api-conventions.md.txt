@@ -516,6 +516,24 @@ tjpi = jus.scraper("tjpi")
 datajud = jus.scraper("datajud")
 ```
 
+### `BotChallengeBlockedError` pede `bot_manager` (depois da 0.7.0)
+
+Quem constrói `BotChallengeBlockedError` passa a dizer qual bot manager (o
+sistema que filtra robôs) bloqueou: `bot_manager` é obrigatório e só por nome.
+Antes, sem ele, o erro presumia a Akamai e a mensagem falava em "HTTP 403",
+fosse qual fosse o bloqueador e o status. A mensagem padrão deixa de citar o
+status. Sem `bot_manager`, o construtor levanta `TypeError`:
+
+```python
+# antes
+BotChallengeBlockedError("TRF3", url)
+# depois
+BotChallengeBlockedError("TRF3", url, bot_manager="Akamai")
+```
+
+Só muda quem cria o erro (em testes, por exemplo). O `except
+BotChallengeBlockedError` e os atributos continuam valendo sem mudança.
+
 ### `DesafioF5Error` em `juscraper.core.exceptions` (0.7.0)
 
 O desafio em JavaScript do bot manager F5 (o sistema que filtra robôs)

@@ -207,10 +207,12 @@ Base: `_RecriaSemInit`
 
 Levantada quando um portal bloqueia o request via bot manager (ex.: Akamai, CloudFront).
 
-O sintoma típico é HTTP 403 com corpo curto `Access Denied`: o IP foi
-limitado, e retentar com a mesma sessão não adianta. A mensagem orienta a
-aguardar alguns minutos ou trocar de IP; o bloqueio com outro status ou
-outra página passa `mensagem` própria. Os métodos com `motivo_falha`
+Quem levanta diz qual bot manager bloqueou (`bot_manager`, obrigatório).
+A mensagem padrão, sem status HTTP, serve ao bloqueio do IP (o 403 com
+corpo curto `Access Denied` da Akamai, o 403 do CloudFront), em que
+retentar com a mesma sessão não adianta: orienta a aguardar alguns minutos
+ou trocar de IP. O desafio que pede outra saída (um navegador que executa
+JavaScript, por exemplo) passa `mensagem` própria. Os métodos com `motivo_falha`
 por linha a registram como
 `juscraper.core.failures.MOTIVO_BLOQUEIO_ANTI_BOT`; os demais a propagam.
 
@@ -221,7 +223,7 @@ por linha a registram como
   * **bot_manager** – Nome do bloqueador (`"Akamai"`, `"Cloudflare"`, `"CloudFront"`, `"AWS WAF"`,
     `"F5"`, `"WAF"`).
 
-#### \_\_init_\_(tribunal, url, reference=None, `*`, bot_manager='Akamai', mensagem=None)
+#### \_\_init_\_(tribunal, url, reference=None, `*`, bot_manager, mensagem=None)
 
 Guarda o contexto do bloqueio e monta a mensagem.
 
@@ -229,8 +231,8 @@ Guarda o contexto do bloqueio e monta a mensagem.
   * **tribunal** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Sigla do tribunal ou nome do agregador.
   * **url** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Endereço bloqueado.
   * **reference** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Referência que o bot manager informa no corpo ou nos cabeçalhos, quando há.
-  * **bot_manager** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Nome do bloqueador na mensagem.
-  * **mensagem** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Texto que substitui a mensagem padrão do HTTP 403.
+  * **bot_manager** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Nome do bloqueador (`"Akamai"`, `"CloudFront"`…), também na mensagem.
+  * **mensagem** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Texto que substitui a mensagem padrão do bloqueio do IP.
 * **Tipo de retorno:**
   None
 

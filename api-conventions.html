@@ -1104,6 +1104,21 @@ podendo ir por posição. A lista está no CHANGELOG.</p></li>
 </pre></div>
 </div>
 </section>
+<section id="botchallengeblockederror-pede-bot-manager-depois-da-0-7-0">
+<h3><code class="docutils literal notranslate"><span class="pre">BotChallengeBlockedError</span></code> pede <code class="docutils literal notranslate"><span class="pre">bot_manager</span></code> (depois da 0.7.0)<a class="headerlink" href="#botchallengeblockederror-pede-bot-manager-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>Quem constrói <code class="docutils literal notranslate"><span class="pre">BotChallengeBlockedError</span></code> passa a dizer qual bot manager (o
+sistema que filtra robôs) bloqueou: <code class="docutils literal notranslate"><span class="pre">bot_manager</span></code> é obrigatório e só por nome.
+Antes, sem ele, o erro presumia a Akamai e a mensagem falava em “HTTP 403”,
+fosse qual fosse o bloqueador e o status. A mensagem padrão deixa de citar o
+status. Sem <code class="docutils literal notranslate"><span class="pre">bot_manager</span></code>, o construtor levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># antes</span>
+<span class="n">BotChallengeBlockedError</span><span class="p">(</span><span class="s2">"TRF3"</span><span class="p">,</span> <span class="n">url</span><span class="p">)</span>
+<span class="c1"># depois</span>
+<span class="n">BotChallengeBlockedError</span><span class="p">(</span><span class="s2">"TRF3"</span><span class="p">,</span> <span class="n">url</span><span class="p">,</span> <span class="n">bot_manager</span><span class="o">=</span><span class="s2">"Akamai"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>Só muda quem cria o erro (em testes, por exemplo). O <code class="docutils literal notranslate"><span class="pre">except</span> <span class="pre">BotChallengeBlockedError</span></code> e os atributos continuam valendo sem mudança.</p>
+</section>
 <section id="desafiof5error-em-juscraper-core-exceptions-0-7-0">
 <h3><code class="docutils literal notranslate"><span class="pre">DesafioF5Error</span></code> em <code class="docutils literal notranslate"><span class="pre">juscraper.core.exceptions</span></code> (0.7.0)<a class="headerlink" href="#desafiof5error-em-juscraper-core-exceptions-0-7-0" title="Link para este cabeçalho">¶</a></h3>
 <p>O desafio em JavaScript do bot manager F5 (o sistema que filtra robôs)
@@ -2979,6 +2994,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0">ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>: de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> para <code class="docutils literal notranslate"><span class="pre">processo</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#construtores-verbose-e-download-path-sem-efeito-removidos">Construtores: <code class="docutils literal notranslate"><span class="pre">verbose</span></code> e <code class="docutils literal notranslate"><span class="pre">download_path</span></code> sem efeito removidos</a></li>
+<li><a class="reference internal" href="#botchallengeblockederror-pede-bot-manager-depois-da-0-7-0"><code class="docutils literal notranslate"><span class="pre">BotChallengeBlockedError</span></code> pede <code class="docutils literal notranslate"><span class="pre">bot_manager</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#desafiof5error-em-juscraper-core-exceptions-0-7-0"><code class="docutils literal notranslate"><span class="pre">DesafioF5Error</span></code> em <code class="docutils literal notranslate"><span class="pre">juscraper.core.exceptions</span></code> (0.7.0)</a></li>
 <li><a class="reference internal" href="#remocao-de-juscraper-utils-sanitize-filename-na-0-7-0">Remoção de <code class="docutils literal notranslate"><span class="pre">juscraper.utils.sanitize_filename</span></code> na 0.7.0</a></li>
 <li><a class="reference internal" href="#extras-opcionais-renomeados-na-0-7-0">Extras opcionais renomeados na 0.7.0</a></li>

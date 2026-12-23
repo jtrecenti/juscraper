@@ -725,10 +725,12 @@ quando o uso não é de um tribunal só (o login pelo gov.br).</p></li>
 <span class="property"><span class="k"><span class="pre">exception</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.core.exceptions.</span></span><span class="sig-name descname"><span class="pre">BotChallengeBlockedError</span></span><a class="headerlink" href="#juscraper.core.exceptions.BotChallengeBlockedError" title="Link para esta definição">¶</a></dt>
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">_RecriaSemInit</span></code></p>
 <p>Levantada quando um portal bloqueia o request via bot manager (ex.: Akamai, CloudFront).</p>
-<p>O sintoma típico é HTTP 403 com corpo curto <code class="docutils literal notranslate"><span class="pre">Access</span> <span class="pre">Denied</span></code>: o IP foi
-limitado, e retentar com a mesma sessão não adianta. A mensagem orienta a
-aguardar alguns minutos ou trocar de IP; o bloqueio com outro status ou
-outra página passa <code class="docutils literal notranslate"><span class="pre">mensagem</span></code> própria. Os métodos com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>
+<p>Quem levanta diz qual bot manager bloqueou (<code class="docutils literal notranslate"><span class="pre">bot_manager</span></code>, obrigatório).
+A mensagem padrão, sem status HTTP, serve ao bloqueio do IP (o 403 com
+corpo curto <code class="docutils literal notranslate"><span class="pre">Access</span> <span class="pre">Denied</span></code> da Akamai, o 403 do CloudFront), em que
+retentar com a mesma sessão não adianta: orienta a aguardar alguns minutos
+ou trocar de IP. O desafio que pede outra saída (um navegador que executa
+JavaScript, por exemplo) passa <code class="docutils literal notranslate"><span class="pre">mensagem</span></code> própria. Os métodos com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>
 por linha a registram como
 <code class="xref py py-data docutils literal notranslate"><span class="pre">juscraper.core.failures.MOTIVO_BLOQUEIO_ANTI_BOT</span></code>; os demais a propagam.</p>
 <dl class="field-list simple">
@@ -744,7 +746,7 @@ por linha a registram como
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.core.exceptions.BotChallengeBlockedError.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tribunal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">bot_manager</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Akamai'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mensagem</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.core.exceptions.BotChallengeBlockedError.__init__" title="Link para esta definição">¶</a></dt>
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tribunal</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">url</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reference</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">bot_manager</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">mensagem</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.core.exceptions.BotChallengeBlockedError.__init__" title="Link para esta definição">¶</a></dt>
 <dd><p>Guarda o contexto do bloqueio e monta a mensagem.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
@@ -752,8 +754,8 @@ por linha a registram como
 <li><p><strong>tribunal</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Sigla do tribunal ou nome do agregador.</p></li>
 <li><p><strong>url</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Endereço bloqueado.</p></li>
 <li><p><strong>reference</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Referência que o bot manager informa no corpo ou nos cabeçalhos, quando há.</p></li>
-<li><p><strong>bot_manager</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Nome do bloqueador na mensagem.</p></li>
-<li><p><strong>mensagem</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Texto que substitui a mensagem padrão do HTTP 403.</p></li>
+<li><p><strong>bot_manager</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Nome do bloqueador (<code class="docutils literal notranslate"><span class="pre">&quot;Akamai&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;CloudFront&quot;</span></code>…), também na mensagem.</p></li>
+<li><p><strong>mensagem</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Texto que substitui a mensagem padrão do bloqueio do IP.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
