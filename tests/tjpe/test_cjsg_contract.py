@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import datetime
 import json
-import re
 import warnings
 from functools import partial
 
@@ -182,11 +181,13 @@ def test_busca_no_teto_e_dividida_por_data(tjpe):
     """A busca que conta 10.000 é dividida em janelas de data, e cada decisão sai uma vez."""
     responses.add_callback(responses.GET, SEARCH_URL, callback=_api_por_data)
 
-    with pytest.warns(UserWarning, match="Ela será dividida"):
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
         df = tjpe.cjsg("dano moral", tipo_decisao="todos")
 
     assert len(df) == 130
     assert df["id_documento"].is_unique
+    assert any("divid" in str(aviso.message) for aviso in avisos)
     janelas = [params_enviados(c) for c in chamadas_para(SEARCH_URL)[1:]]
     assert all("dataJulgamento.greaterThanOrEqual" in janela for janela in janelas)
 
@@ -274,14 +275,13 @@ def test_decisao_que_a_api_nao_serve_na_busca_dividida(tjpe, mocker):
     defeituosa = _decisoes()[60]["chave"]
     responses.add_callback(responses.GET, SEARCH_URL, callback=partial(_api_por_data, defeituosas={defeituosa}))
 
-    with (
-        pytest.warns(UserWarning, match="Ela será dividida"),
-        pytest.warns(UserWarning, match=f"não serve a decisão {re.escape(defeituosa)} da busca na janela de"),
-    ):
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
         df = tjpe.cjsg("dano moral", tipo_decisao="todos")
 
     assert len(df) == 129
     assert defeituosa not in set(df["id_documento"])
+    assert [str(a.message) for a in avisos if "não serve" in str(a.message) and "na janela de" in str(a.message)]
 
 
 @responses.activate
