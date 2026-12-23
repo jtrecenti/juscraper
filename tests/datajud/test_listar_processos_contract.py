@@ -3,7 +3,8 @@
 Each test mocks the Elasticsearch endpoint at
 ``api-publica.datajud.cnj.jus.br/<alias>/_search`` and validates both the
 JSON body sent (via ``json_params_matcher``) and the ``Authorization``
-header. Multi-page tests use ``OrderedRegistry`` because page 2 carries
+and ``Content-Type`` headers (``requests`` sets the latter from ``json=``).
+Multi-page tests use ``OrderedRegistry`` because page 2 carries
 the ``search_after`` cursor extracted from the last hit of page 1.
 
 The ``_payload`` helper imported from the capture script is the single
@@ -46,7 +47,8 @@ def _add_page(alias: str, sample: str, **payload_kwargs) -> None:
         match=[
             json_params_matcher(_payload(**payload_kwargs)),
             header_matcher(
-                {"Authorization": f"APIKey {API_KEY}"}, strict_match=False
+                {"Authorization": f"APIKey {API_KEY}", "Content-Type": "application/json"},
+                strict_match=False
             ),
         ],
     )

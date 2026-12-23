@@ -3,7 +3,7 @@ from datetime import date
 
 import pandas as pd
 
-from juscraper.core.tabelas import coerce_date_columns, esvaziar_data_ausente
+from juscraper.core.tabelas import coerce_iso_date_columns, esvaziar_data_ausente
 from juscraper.utils.pagination import RespostaJson
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
@@ -86,9 +86,5 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
 
     df = pd.DataFrame(registros, columns=_COLUNAS)
     esvaziar_data_ausente(df, ["data_julgamento", "data_publicacao"], DATA_AUSENTE)
-    coerce_date_columns(
-        df,
-        ["data_julgamento", "data_documento", "data_publicacao"],
-        date_format="%Y-%m-%d",
-    )
+    coerce_iso_date_columns(df, ["data_julgamento", "data_documento", "data_publicacao"])
     return df
