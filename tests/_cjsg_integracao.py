@@ -27,10 +27,10 @@ from typing import Any, ClassVar, Protocol
 import pandas as pd
 import pytest
 
+from juscraper.common.cnj import clean_cnj
 from juscraper.courts._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from juscraper.courts._esaj.base import EsajSearchScraper
 from juscraper.courts._esaj.cjpg import EsajCjpgScraper
-from juscraper.utils.cnj import clean_cnj
 
 TERMO = "direito"
 """Termo das buscas que os testes comuns só leem."""

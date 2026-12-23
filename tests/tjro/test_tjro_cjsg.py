@@ -9,9 +9,9 @@ from typing import Any
 import pandas as pd
 import pytest
 
+from juscraper.common.cnj import clean_cnj
 from juscraper.courts.tjro.client import TJROScraper
 from juscraper.courts.tjro.download import _total
-from juscraper.utils.cnj import clean_cnj
 from tests._cjsg_integracao import CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 

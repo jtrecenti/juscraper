@@ -6,6 +6,7 @@ schema and the offset-based wire payload, page-by-page.
 """
 import json
 
+import pandas as pd
 import pytest
 import responses
 
@@ -42,6 +43,65 @@ def test_cjsg_filtro_padrao_vai_em_tipo_raw(mocker):
     campos = corpo_json_enviado(responses.calls[0].request)["fields"]
     assert campos["tipo.raw"] == ["EMENTA"]
     assert "tipo" not in campos
+
+
+@responses.activate
+def test_cjsg_corpo_da_pagina_2(mocker):
+    """O corpo inteiro da página 2, sem filtro: ``from=10``, a ordem, o ``token`` vazio e o destaque da ementa.
+
+    Confere o corpo literal, e não o de ``build_cjsg_payload``, que o matcher de ``_add_page`` usa.
+    """
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
+
+    jus.scraper("tjro").cjsg("dano moral", paginas=[2])
+
+    assert corpo_json_enviado(responses.calls[0].request) == {
+        "from": 10,
+        "size": 10,
+        "fields": {"tipo.raw": ["EMENTA"], "query": "dano moral"},
+        "sort": [{"_score": "desc"}, {"dtjulgamento": "desc"}],
+        "token": "",
+        "highlight": {
+            "type": "plain",
+            "number_of_fragments": 1,
+            "fragment_size": 3000,
+            "require_field_match": "true",
+            "pre_tags": ["<em>"],
+            "post_tags": ["</em>"],
+            "fields": [{"ds_modelo_documento": {"number_of_fragments": 1}}],
+        },
+    }
+
+
+@responses.activate
+def test_cjsg_pausa_o_sleep_time_entre_as_paginas(pausas):
+    """Uma pausa, do ``sleep_time`` do construtor, entre as duas páginas: o firewall bloqueia pedidos seguidos."""
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
+
+    jus.scraper("tjro", sleep_time=0.25).cjsg("dano moral", paginas=range(1, 3))
+
+    assert pausas == [0.25]
+
+
+@responses.activate
+def test_retomada_grava_as_paginas_e_a_segunda_chamada_nao_pede_de_novo(mocker, tmp_path):
+    """Com ``retomada=``, as páginas ficam na pasta: a mesma busca depois lê dela, sem pedir ao firewall."""
+    mocker.patch("time.sleep")
+    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
+    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
+    tjro = jus.scraper("tjro")
+    sem_retomada = tjro.cjsg("dano moral", paginas=range(1, 3))
+    responses.calls.reset()
+
+    primeira = tjro.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path)
+    assert len(responses.calls) == 2
+    segunda = tjro.cjsg("dano moral", paginas=range(1, 3), retomada=tmp_path)
+
+    assert len(responses.calls) == 2
+    pd.testing.assert_frame_equal(primeira, sem_retomada)
+    pd.testing.assert_frame_equal(segunda, sem_retomada)
 
 
 @responses.activate
@@ -86,13 +146,20 @@ def test_pagina_de_bloqueio_falha_na_primeira_resposta(mocker):
 
     assert len(responses.calls) == 1
     sleep.assert_not_called()
-    mensagem = str(erro.value)
-    assert "Seu acesso a esta página foi bloqueado por suspeita de robotização." in mensagem
-    assert "suporte@tjro.jus.br" in mensagem
-    assert erro.value.reference is not None
-    assert f"Support ID: {erro.value.reference}." in mensagem
-    assert "bloqueia o IP inteiro" in mensagem
-    assert "retomada=" in mensagem
+    assert (erro.value.tribunal, erro.value.url, erro.value.reference, erro.value.bot_manager) == (
+        "TJRO",
+        BASE_URL,
+        "11638845538757734999",
+        "WAF",
+    )
+    assert str(erro.value) == (
+        f'O portal do TJRO bloqueou a requisição em {BASE_URL} (página "Página Bloqueada", com HTTP 200): '
+        '"Seu acesso a esta página foi bloqueado por suspeita de robotização. Por favor, abra um chamado através do '
+        "e-mail suporte@tjro.jus.br, informando 'Acesso Bloqueado' no assunto e os dados informados abaixo no corpo "
+        'do e-mail.". Support ID: 11638845538757734999. O firewall do TJRO bloqueia o IP inteiro, por alguns '
+        "minutos, depois de uma sequência de pedidos. Espere antes de repetir e use retomada= para continuar a "
+        "coleta sem pedir de novo as páginas já baixadas."
+    )
 
 
 @responses.activate

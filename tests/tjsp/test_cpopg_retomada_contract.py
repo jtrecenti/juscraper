@@ -20,12 +20,12 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.common.cnj import clean_cnj
+from juscraper.common.identidade import impressao_dos_itens
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.core.failures import notas_do_erro
 from juscraper.courts._esaj import cpopg_parse
-from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import retomada
-from juscraper.utils.pagination._identidade import impressao_dos_itens
 from tests._esaj._cpopg import TABELAS
 from tests._helpers import (
     PDF_FALSO,

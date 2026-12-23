@@ -218,6 +218,32 @@ def test_numero_processo_e_pesquisa_juntos(mocker):
     assert len(responses.calls) >= 1
 
 
+@responses.activate
+def test_sigla_tribunal_vai_como_siglaTribunal(mocker):
+    """Conferido ao vivo em 22/12/2026: ``siglaTribunal=TRT2`` só traz itens do TRT2."""
+    mocker.patch("time.sleep")
+    _mock_pagina_unica({"itensPorPagina": 100, "pagina": 1, "texto": "liminar", "siglaTribunal": "TRT2"})
+
+    jus.scraper("comunica_cnj").listar_comunicacoes("liminar", sigla_tribunal=" TRT2 ")
+
+    assert len(responses.calls) >= 1
+
+
+def test_sigla_tribunal_nao_dispensa_pesquisa_nem_numero():
+    with pytest.raises(ValidationError, match="informe pesquisa, numero_processo ou os dois"):
+        jus.scraper("comunica_cnj").listar_comunicacoes(sigla_tribunal="TRT2")
+
+
+@pytest.mark.parametrize("sigla", ["", "   "])
+def test_sigla_tribunal_vazia_e_recusada(sigla):
+    with pytest.raises(ValidationError, match="sigla_tribunal"):
+        jus.scraper("comunica_cnj").listar_comunicacoes("liminar", sigla_tribunal=sigla)
+
+
+def test_build_params_omite_sigla_tribunal_ausente():
+    assert "siglaTribunal" not in _params(pagina=1, pesquisa="liminar")
+
+
 def test_build_params_omite_texto_sem_pesquisa():
     params = _params(pagina=2, numero_processo=CNJ_FORMATADO)
 

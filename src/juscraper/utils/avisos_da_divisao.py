@@ -11,7 +11,7 @@ import math
 from collections.abc import Callable
 from datetime import date
 
-from juscraper.core.avisos import avisar, listar_com_resto
+from juscraper.common.avisos import avisar, listar_com_resto
 from juscraper.utils.busca_com_teto import BuscaComTeto
 
 # Acrescentado ao aviso da primeira divisão quando a contagem parou e o total real é desconhecido.

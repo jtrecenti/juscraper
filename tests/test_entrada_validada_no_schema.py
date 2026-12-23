@@ -10,7 +10,7 @@ do ``cposg``) até o PR desta regra. O aviso de entrada (``avisar(...)``)
 segue a mesma regra e sai do validator: era assim o ``diretorio`` sem
 ``download_pecas`` do PJe, dos TRFs e do TJPE até o PR do
 :class:`~juscraper.schemas.DownloadPecasMixin`. ``warnings.warn`` direto já é
-proibido fora de ``core/avisos.py`` (``tests/core/test_avisos.py``).
+proibido fora de ``common/avisos.py`` (``tests/core/test_avisos.py``).
 
 O gate lê cada função de ``courts/`` e ``aggregators/`` e marca como derivado
 de ``inp`` todo nome atribuído a partir de ``inp.<campo>`` ou de outro nome

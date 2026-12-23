@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from juscraper.utils.cnj import CNJ_FORMATADO_RE, clean_cnj, format_cnj, split_cnj
+from juscraper.common.cnj import CNJ_FORMATADO_RE, clean_cnj, format_cnj, split_cnj
 
 
 class TestCleanCnj:

@@ -15,13 +15,15 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property, partial
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, Protocol
 from urllib.parse import urljoin
 
 import lxml.html
 import requests
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.caminhos import safe_path_component
+from ...common.cnj import clean_cnj, format_cnj, split_cnj
 from ...core.download import baixar_pdf, erro_de_gravacao, gravar_textos, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import (
@@ -31,9 +33,8 @@ from ...core.failures import (
     motivo_falha_ou_inesperada,
 )
 from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
+from ...core.http import RaspadorHTTP
 from ...core.intervalo import IntervaloEntrePedidos
-from ...utils import safe_path_component
-from ...utils.cnj import clean_cnj, format_cnj, split_cnj
 from ...utils.pagination import PaginaEsperada, exigir_pagina
 from .falhas_processo import NaRetomada, baixar_processos
 from .pasta import documentos_vinculados, pdf_pela_pasta
@@ -50,8 +51,21 @@ from .processo import (
 from .tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
-    from .cpopg import EsajCpopgScraper
     from .schemas import InputCPOPGDownloadEsaj
+
+
+class _RaspadorCpopg(RaspadorHTTP, Protocol):
+    """Contrato estrutural do raspador do cpopg do eSAJ (:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`)."""
+
+    BASE_URL: str
+    TRIBUNAL_NAME: str
+    session: requests.Session
+    sleep_time: float
+
+    @property
+    def intervalo_entre_pedidos(self) -> IntervaloEntrePedidos:
+        """Relógio que controla a pausa entre pedidos do raspador."""
+
 
 logger = logging.getLogger('juscraper.cpopg_download')
 
@@ -128,7 +142,7 @@ class DownloadDoCpopg:
             ``None`` usa :func:`links_da_busca`.
     """
 
-    raspador: EsajCpopgScraper
+    raspador: _RaspadorCpopg
     pasta: str
     baixar_movimentacoes: bool = True
     pecas: _PecasPublicas | None = None
@@ -229,7 +243,7 @@ class _PecasPublicas:
 
 
 def baixar_cpopg(
-    raspador: EsajCpopgScraper,
+    raspador: _RaspadorCpopg,
     inp: InputCPOPGDownloadEsaj,
     download_path: str,
     *,

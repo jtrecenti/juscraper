@@ -7,9 +7,9 @@ from typing import TypeGuard
 import pytest
 
 from juscraper.core.failures import EntradaInvalidaError
-from juscraper.core.lote import rotulo_da_linha
 from juscraper.courts._esaj.acordao import codigo_da_linha
 from juscraper.courts.tse.download import normalizar_codigo_decisao
+from juscraper.utils.lote import rotulo_da_linha
 from tests._ast_do_pacote import arvores_do_pacote, nome_de, nos_da_arvore
 from tests.core._celula import CELULAS
 
@@ -36,7 +36,7 @@ LEITURA_DE_ESCALAR = frozenset({"isna", "notna", "isnull", "notnull", "isnan"})
 """Funções que leem uma célula solta quando chamadas com argumento (``pd.isna(valor)``), e não ``serie.isna()``."""
 
 LEITURAS_DE_CELULA_LIBERADAS = {
-    "core/celula.py": "o próprio helper: celula_vazia e _inteiro_exato",
+    "common/celula.py": "o próprio helper: celula_vazia e _inteiro_exato",
     "courts/tjmt/parse.py": "a data do JSON do portal, depois de pd.to_datetime (NaT), não uma célula do usuário",
     "courts/_esaj/cpopg.py": "documento_publico da tabela que o parse do cpopg do eSAJ monta, não da tabela de entrada",
 }
@@ -60,7 +60,7 @@ def test_celula_se_le_so_por_core_celula():
     rótulo e ``3834193.0`` no código. A AST não sabe de onde vem o valor: o
     módulo com leitura de valor solto que não é célula do usuário (parser do
     portal, tabela de saída) entra em :data:`LEITURAS_DE_CELULA_LIBERADAS`
-    com o motivo. A célula da tabela de entrada se lê por ``core/celula.py``.
+    com o motivo. A célula da tabela de entrada se lê por ``common/celula.py``.
     """
     achados = [
         f"{rel}:{no.lineno}"
@@ -69,7 +69,7 @@ def test_celula_se_le_so_por_core_celula():
         for no in nos_da_arvore(arvore)
         if _le_celula_a_mao(no)
     ]
-    assert achados == [], "leia a célula por juscraper.core.celula (texto_da_celula, celula_vazia)"
+    assert achados == [], "leia a célula por juscraper.common.celula (texto_da_celula, celula_vazia)"
 
 
 def test_liberadas_ainda_leem_valor_solto():

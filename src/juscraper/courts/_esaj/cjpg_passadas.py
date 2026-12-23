@@ -44,7 +44,7 @@ from typing import cast
 
 import requests
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
 from ...core.download import gravar_arquivo
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import descrever_erro

@@ -1,9 +1,9 @@
-"""A regra única do nome digitado à opção do portal (:class:`juscraper.utils.opcoes.Opcoes`)."""
+"""A regra única do nome digitado à opção do portal (:class:`juscraper.common.opcoes.Opcoes`)."""
 from __future__ import annotations
 
 import pytest
 
-from juscraper.utils.opcoes import SUGESTOES, CatalogosLidos, Opcao, Opcoes
+from juscraper.common.opcoes import SUGESTOES, CatalogosLidos, Opcao, Opcoes
 
 
 def _opcoes(*opcoes: Opcao[str], **kwargs) -> Opcoes[str]:

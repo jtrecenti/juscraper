@@ -10,6 +10,7 @@ from urllib.parse import urlparse
 
 import requests
 
+from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
@@ -21,7 +22,6 @@ from juscraper.utils.divisao_por_data import (
     OpcoesDaColeta,
     baixar_com_teto,
 )
-from juscraper.utils.opcoes import Opcao, Opcoes
 from juscraper.utils.pagination import (
     PaginaEsperada,
     exigir_pagina,
