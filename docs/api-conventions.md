@@ -419,7 +419,7 @@ os de `juscraper.courts._esaj` são de pacote interno, que pode mudar sem aviso.
 | `juscraper.courts.tjsp.cjpg_parse` | `juscraper.courts._esaj.cjpg_parse` |
 | `juscraper.courts.tjsp.cpopg_download` | `juscraper.courts._esaj.cpopg_download` |
 | `juscraper.courts.tjsp.cpopg_parse` | `juscraper.courts._esaj.cpopg_parse`, cujo `cpopg_parse_manager` exige o `metodo` (o do TJSP era `"TJSPScraper.cpopg_parse"`) |
-| `juscraper.courts.tjce.cjsg_download` | `juscraper.courts.tjce._tls` |
+| `juscraper.courts.tjce.cjsg_download` | `juscraper.courts.tjce.client` |
 | `juscraper.courts.tjsp.schemas.OutputCPOPGTJSP` | `juscraper.courts._esaj.schemas.OutputCPOPGEsaj` |
 | `juscraper.courts.tjsp.cposg_download.cposg_download_html` | `juscraper.courts.tjsp.cposg_download.baixar_cposg` |
 

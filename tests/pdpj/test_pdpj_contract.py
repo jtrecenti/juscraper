@@ -18,8 +18,7 @@ from pydantic import ValidationError
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.aggregators.pdpj.download import BASE_URL
-from juscraper.aggregators.pdpj.params import _QUERY_PARAM_MAP, _to_query_params
+from juscraper.aggregators.pdpj.download import _QUERY_PARAM_MAP, BASE_URL, _to_query_params
 from juscraper.aggregators.pdpj.parse import (
     build_documento_rows,
     build_movimento_rows,

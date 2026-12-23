@@ -346,17 +346,20 @@ def tls_real():
 
 @pytest.fixture(autouse=True)
 def _sem_tls_navegador(monkeypatch, request):
-    """Nos testes offline, a família ``_pje_api`` não monta o adapter de TLS e o ``responses`` intercepta.
+    """Nos testes offline, ninguém monta o adapter de TLS de navegador e o ``responses`` intercepta.
 
     O adapter (:mod:`juscraper.core.tls_navegador`) sobrescreve
     ``HTTPAdapter.send``, que é onde o ``responses`` faz o mock. Testes
-    ``integration`` e os que pedem ``tls_real`` usam o adapter real. O ``cjsg``
-    do TRF3 monta o adapter por outro caminho; ``tests/trf3/conftest.py``
-    desliga esse.
+    ``integration`` e os que pedem ``tls_real`` usam o adapter real. Desliga os
+    dois lugares que o montam: a família ``_pje_api`` e o ``cjsg`` do TRF3. Antes
+    o do TRF3 ficava em ``tests/trf3/conftest.py``, e o teste do ``cjsg`` do TRF3
+    fora dessa pasta (``tests/test_sleep_time_configuravel.py``) falava, na perna
+    dos pisos (com o ``curl_cffi``), com o portal de verdade.
     """
     if request.node.get_closest_marker("integration") is not None or "tls_real" in request.fixturenames:
         return
-    monkeypatch.setattr("juscraper.courts._pje_api.base.montar_tls_navegador", lambda *_: None)
+    for onde in ("juscraper.courts._pje_api.base", "juscraper.courts.trf3.cjsg_download"):
+        monkeypatch.setattr(f"{onde}.montar_tls_navegador", lambda *_: None)
 
 
 def _loopback(host: object) -> bool:

@@ -20,7 +20,7 @@ from juscraper.core.exceptions import BloqueioAntiBotWarning
 from juscraper.courts._pje_api import base as client
 from juscraper.courts._pje_api.download import busca_url, guarda_anti_bot, recurso_url
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
-from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
+from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.trf3.schemas import OutputCpopgTRF3
 from tests._helpers import (
     AKAMAI_ACCESS_DENIED,

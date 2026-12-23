@@ -36,7 +36,7 @@ from juscraper.courts._esaj import acordao as esaj_acordao
 from juscraper.courts._esaj import pasta as esaj_pasta
 from juscraper.courts._pje_api import download as pje_api
 from juscraper.courts.stm import inteiro_teor as stm
-from juscraper.courts.trf3.download import APLICACAO_1G
+from juscraper.courts.trf3.client import APLICACAO_1G
 from juscraper.courts.tse import download as tse
 from tests._ast_do_pacote import (
     achados_no_pacote,

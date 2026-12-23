@@ -32,10 +32,10 @@ from .cjpg_passadas import (
 )
 from .download import pasta_da_chamada
 from .pessoas import MAGISTRADOS_CJPG
-from .prazos import TENTATIVAS as _TENTATIVAS
-from .prazos import TIMEOUT as _TIMEOUT
-from .prazos import falha_de_transporte_passageira
 from .schemas import PAUSA_ANTES_DE_CONFIRMAR_ZERO, PAUSA_DO_ZERO, ZERO_DEMORADO
+from .tentativas import TENTATIVAS as _TENTATIVAS
+from .tentativas import TIMEOUT as _TIMEOUT
+from .tentativas import falha_de_transporte_passageira
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
@@ -103,7 +103,7 @@ def _pedir_pagina(
 
     Status de erro conta como falha: a página de erro do eSAJ, gravada,
     seria lida como página sem resultados. Só a falha passageira
-    (:func:`~juscraper.courts._esaj.prazos.falha_de_transporte_passageira`)
+    (:func:`~juscraper.courts._esaj.tentativas.falha_de_transporte_passageira`)
     pede de novo; a outra (404, ``TooManyRedirects``) desiste na hora, como
     no cpopg e no cposg. Esgotadas as tentativas, ou na falha que não passa,
     levanta o último erro: sem ``retomada``,
