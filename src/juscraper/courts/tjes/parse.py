@@ -3,8 +3,8 @@ from typing import Final
 
 import pandas as pd
 
-from juscraper.core.parse_utils import coerce_date_columns, normalizar_colunas_texto
-from juscraper.utils.cnj import CNJ_FORMATADO_RE, format_cnj
+from juscraper.common.cnj import CNJ_FORMATADO_RE, format_cnj
+from juscraper.core.tabelas import coerce_date_columns, normalizar_colunas_texto
 
 DEFAULT_CORE: Final = "pje2g"
 CJPG_CORE: Final = "pje1g"

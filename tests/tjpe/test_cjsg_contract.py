@@ -5,6 +5,7 @@ Os samples vêm de ``python -m tests.fixtures.capture.tjpe`` (18/12/2026).
 from __future__ import annotations
 
 import datetime
+import functools
 import json
 import warnings
 from functools import partial
@@ -147,10 +148,10 @@ def test_cjsg_sem_divisao_para_no_teto_e_avisa(tjpe):
     assert len(df) == 10_000
 
 
-def _decisoes() -> list[dict]:
+@functools.cache
+def _decisoes() -> tuple[dict, ...]:
     """As 130 decisões dos samples de "dano moral" na :data:`_JANELA`, da mais recente à mais antiga."""
-    decisoes: list[dict] = sample("results_normal_page_01")["corpo"] + sample("results_normal_page_02")["corpo"]
-    return decisoes
+    return tuple(sample("results_normal_page_01")["corpo"] + sample("results_normal_page_02")["corpo"])
 
 
 def _api_por_data(request, defeituosas=frozenset(), n_decisoes=130):
@@ -160,7 +161,7 @@ def _api_por_data(request, defeituosas=frozenset(), n_decisoes=130):
     página que contém uma das ``defeituosas`` (pela ``chave``) responde
     HTTP 500, como a decisão que a API não serve (19/12/2026).
     """
-    itens = _decisoes()[:n_decisoes]
+    itens = list(_decisoes()[:n_decisoes])
     query = params_enviados(request)
     inicio = query.get("dataJulgamento.greaterThanOrEqual")
     fim = query.get("dataJulgamento.lessThanOrEqual")

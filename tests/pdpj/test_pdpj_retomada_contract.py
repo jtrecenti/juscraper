@@ -13,12 +13,12 @@ import requests
 import responses
 
 from juscraper.core.exceptions import PastaRecusadaError
-from tests.pdpj._pdpj_retomada_contract import PROCESSOS, _pdpj, _texto
+from tests.pdpj._pdpj_retomada_contract import PROCESSOS, raspador_pdpj, registrar_texto
 
 
 @pytest.fixture
 def pdpj():
-    return _pdpj()
+    return raspador_pdpj()
 
 
 def test_retomada_com_um_cnj_so_levanta(pdpj, tmp_path):
@@ -37,16 +37,16 @@ def test_download_documents_retoma_por_processo(pdpj, tmp_path):
         {"processo": PROCESSOS[0], "numero_processo": PROCESSOS[0], "id_documento": "b"},
         {"processo": PROCESSOS[1], "numero_processo": PROCESSOS[1], "id_documento": "c"},
     ])
-    _texto(PROCESSOS[0], "a")
-    _texto(PROCESSOS[0], "b")
-    _texto(PROCESSOS[1], "c", requests.ConnectionError("caiu"))
+    registrar_texto(PROCESSOS[0], "a")
+    registrar_texto(PROCESSOS[0], "b")
+    registrar_texto(PROCESSOS[1], "c", requests.ConnectionError("caiu"))
     pasta = tmp_path / "retomada"
     with pytest.warns(UserWarning, match="documento c: conexao"):
         primeira = pdpj.download_documents(docs, retomada=pasta)
     assert primeira["texto"].tolist()[:2] == ["conteudo", "conteudo"]
 
     responses.reset()
-    _texto(PROCESSOS[1], "c")
+    registrar_texto(PROCESSOS[1], "c")
     segunda = pdpj.download_documents(docs, retomada=pasta)
 
     assert _documentos_pedidos() == ["c"]
@@ -68,9 +68,9 @@ def test_download_documents_com_a_tabela_lida_de_csv_retoma_os_mesmos_processos(
         {"processo": PROCESSOS[0], "numero_processo": PROCESSOS[0], "id_documento": "a"},
         {"processo": PROCESSOS[1], "numero_processo": PROCESSOS[1], "id_documento": "c"},
     ])
-    _texto(PROCESSOS[2], "z")
-    _texto(PROCESSOS[0], "a")
-    _texto(PROCESSOS[1], "c", requests.ConnectionError("caiu"))
+    registrar_texto(PROCESSOS[2], "z")
+    registrar_texto(PROCESSOS[0], "a")
+    registrar_texto(PROCESSOS[1], "c", requests.ConnectionError("caiu"))
     pasta = tmp_path / "retomada"
     with pytest.warns(UserWarning, match="documento c: conexao"):
         pdpj.download_documents(docs, retomada=pasta)
@@ -80,7 +80,7 @@ def test_download_documents_com_a_tabela_lida_de_csv_retoma_os_mesmos_processos(
     assert de_csv["processo"].isna().tolist() == [True, False, False]
 
     responses.reset()
-    _texto(PROCESSOS[1], "c")
+    registrar_texto(PROCESSOS[1], "c")
     segunda = pdpj.download_documents(de_csv, retomada=pasta)
 
     assert _documentos_pedidos() == ["c"]

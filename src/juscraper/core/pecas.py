@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
-from .celula import rotulo_da_celula
+from ..common.celula import rotulo_da_celula
 from .download import arquivo_ja_baixado, gravar_arquivo
 from .failures import (
     COLUNA_MOTIVO_FALHA,
@@ -75,7 +75,7 @@ class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
     def motivo_na_pasta(self) -> str | None:
         """O motivo que a pasta de ``retomada`` guarda para a consulta: o dela ou o da peça de falha passageira.
 
-        É o ``motivo_na_pasta`` de :class:`~juscraper.core.failures.LoteDeItens`.
+        É o ``motivo_na_pasta`` de :class:`~juscraper.utils.consulta_em_lote.LoteDeItens`.
         Com a peça passageira, o processo sai na tabela sem ``motivo_falha``,
         mas a retomada o pede de novo, e :func:`baixar_pecas` pede só as peças
         que faltam.

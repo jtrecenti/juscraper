@@ -1,7 +1,7 @@
 """Conversao das respostas da API de jurisprudencia do STF em linhas."""
 from __future__ import annotations
 
-from juscraper.core.parse_utils import normalizar_texto
+from juscraper.common.texto import normalizar_texto
 
 # Chaves do ``_source`` renomeadas para os nomes canonicos do projeto. As demais
 # (``decisao_texto``, ``inteiro_teor_url``, ``base``, ``orgao_julgador``,

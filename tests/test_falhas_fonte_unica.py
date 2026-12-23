@@ -53,12 +53,12 @@ def _escolhas_de_motivo(arvore: ast.Module) -> list[int]:
     for no in nos_da_arvore(arvore):
         if (
             isinstance(no, ast.Call) and nome_chamado(no) == "isinstance" and len(no.args) >= 2
-            and "ErroDeGravacaoError" in ast.unparse(no.args[1])
+            and "ErroDeGravacaoError" in nomes_em(no.args[1])
         ):
             linhas.append(no.lineno)
         if not isinstance(no, ast.ExceptHandler):
             continue
-        if no.type is not None and "ErroDeGravacaoError" in ast.unparse(no.type):
+        if no.type is not None and "ErroDeGravacaoError" in nomes_em(no.type):
             linhas.append(no.lineno)
         if no.name:
             linhas.extend(
@@ -72,7 +72,7 @@ def test_motivo_da_excecao_so_em_failures():
     """Fora de ``core/failures.py``, o lote chama ``motivo_falha_ou_inesperada`` em vez de escolher o motivo.
 
     O ``ErroDeGravacaoError`` e o ``motivo`` da ``ErroComMotivo`` já tiveram uma cópia da regra em
-    ``core/lote.py`` e outra em ``_esaj/falhas_processo.py``.
+    ``utils/lote.py`` e outra em ``_esaj/falhas_processo.py``.
     """
     assert not _violacoes(_escolhas_de_motivo, MODULO_FALHAS)
 
@@ -134,7 +134,7 @@ def _status_lido_a_mao(arvore: ast.Module) -> list[int]:
 def test_status_do_http_error_so_por_e_status():
     """Fora de ``core/failures.py``, o status de um ``HTTPError`` capturado se lê por ``e_status`` ou ``status_http``.
 
-    O PDPJ, o JusBR, o TJMG, o DataJud, o eSAJ e o ``e_token_invalido``
+    O PDPJ, o JusBR, o TJMG, o DataJud e o eSAJ
     tinham cada um o seu ``exc.response is not None and exc.response.status_code == N``.
     """
     assert not _violacoes(_status_lido_a_mao, MODULO_FALHAS)
@@ -249,7 +249,9 @@ def _colunas_preenchidas_a_mao(arvore: ast.Module) -> list[int]:
     return [
         no.lineno for no in nos_da_arvore(arvore) if isinstance(no, ast.Dict)
         and any(
-            chave is None and isinstance(valor, ast.Call) and ast.unparse(valor.func) == "dict.fromkeys"
+            chave is None and isinstance(valor, ast.Call)
+            and isinstance(valor.func, ast.Attribute) and valor.func.attr == "fromkeys"
+            and isinstance(valor.func.value, ast.Name) and valor.func.value.id == "dict"
             for chave, valor in zip(no.keys, no.values, strict=True)
         )
     ]

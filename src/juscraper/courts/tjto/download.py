@@ -4,10 +4,10 @@ from typing import Any
 
 import requests
 
+from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import BotChallengeBlockedError, InvalidJSONResponseError
 from juscraper.core.html import css_first, parse_html
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import exigir_json
 from juscraper.core.waf import eh_desafio_waf
 from juscraper.utils.pagination import (
     Contagem,

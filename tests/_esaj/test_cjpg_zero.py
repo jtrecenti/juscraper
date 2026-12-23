@@ -18,8 +18,8 @@ from pydantic import ValidationError
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
+from juscraper.common.identidade import identidade_da_busca
 from juscraper.courts._esaj.schemas import InputCJPGEsaj
-from juscraper.utils.pagination.retomada import identidade_da_busca
 from tests._helpers import chamadas_para, load_sample_bytes, relogio_do_intervalo
 
 TRIBUNAIS = ["tjsp", "tjms"]

@@ -4,7 +4,7 @@ As duas listas são o DataTables do eproc: ``POST`` com ``draw``, ``start`` e
 ``length``, e a resposta JSON com ``recordsTotal`` e ``data``. O eproc
 responde HTTP 200 também ao erro, com um XML (``<erros><erro
 descricao="..."/></erros>``) no lugar do JSON; por isso toda resposta passa
-por :func:`~juscraper.core.parse_utils.exigir_json`. A consulta pública não
+por :func:`~juscraper.core.corpo_json.exigir_json`. A consulta pública não
 pede cookie nem captcha (sondagem de 06/12/2026).
 """
 from __future__ import annotations
@@ -13,12 +13,13 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...core.corpo_json import exigir_json
 from ...core.exceptions import PaginaInesperadaError
-from ...core.failures import LoteDeItens, avisar_falhas, consultar_processo, exemplos_do_aviso
+from ...core.failures import avisar_falhas, exemplos_do_aviso
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.parse_utils import exigir_json
+from ...utils.consulta_em_lote import LoteDeItens, consultar_processo
 from ...utils.pagination import Paginas, RespostaJson, Retomada, baixar_paginas_pedidas
 from ...utils.pagination.laco import OpcoesDoLaco
 from .listar_sessoes_parse import EPROC_URL, registros_da_pagina, sessoes_parse_manager

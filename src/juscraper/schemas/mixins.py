@@ -36,8 +36,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, ValidationInfo, field_validator, model_validator
 
-from ..core.avisos import avisar
-from ..utils.pagination import selecao_de_paginas
+from ..common.avisos import avisar
+from ..common.selecao import selecao_de_paginas
 from .types import DataConvertida, InteiroSemBool, PaginasNormalizadas
 
 
@@ -109,7 +109,7 @@ class DataJulgamentoMixin(BaseModel):
     # O campo guarda a data já convertida para ``BACKEND_DATE_FORMAT``
     # (:data:`DataConvertida`), e o método público aceita também ``date`` e
     # ``datetime``: o pipeline de entrada do raspador converte antes do
-    # pydantic, com :func:`~juscraper.utils.params.coerce_brazilian_date` (via
+    # pydantic, com :func:`~juscraper.common.datas.coerce_brazilian_date` (via
     # :func:`~juscraper.utils.params.apply_input_pipeline_search` na maioria
     # dos tribunais).
     data_julgamento_inicio: DataConvertida = None
@@ -172,7 +172,7 @@ class AutoChunkMixin(BaseModel):
     # ``listar_comunicacoes`` do ComunicaCNJ e o ``listar_decisoes`` do Falcão:
     # lá o portal corta a busca (ou a contagem) em 10.000 resultados, e
     # ``auto_chunk=True`` com ``paginas=None`` divide por data a busca que passa
-    # disso (``juscraper.utils.divisao_por_data``); ``auto_chunk=False`` baixa
+    # disso (``juscraper.utils.divisao``); ``auto_chunk=False`` baixa
     # até o teto e avisa. O ``cjsg`` do TJPE também, com a contagem parada em
     # 10.000. O ``cjsg`` do TJMG também: o portal recusa a busca com mais de
     # cerca de 5.000 resultados ("muitos resultados"), que é dividida por data
@@ -275,7 +275,7 @@ class CountOnlyMixin(BaseModel):
     #
     # Várias janelas: com ``auto_chunk=True`` e o intervalo ``data_julgamento_*``
     # acima do teto do tribunal (eSAJ: 1 ano), o método percorre as janelas
-    # disjuntas (:func:`juscraper.utils.params.iter_date_windows`) e soma as
+    # disjuntas (:func:`juscraper.common.datas.iter_date_windows`) e soma as
     # contagens, sem deduplicar por ``cd_acordao``/``cd_documento``. Serve para
     # estimar o tempo da coleta; pode divergir de ``len(cjsg(...))`` no caminho
     # normal quando há documentos republicados (a mesma chave em janelas

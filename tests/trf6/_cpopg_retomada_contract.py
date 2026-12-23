@@ -8,8 +8,8 @@ import pandas as pd
 import responses
 
 import juscraper as jus
+from juscraper.common.cnj import clean_cnj
 from juscraper.courts.trf6 import download
-from juscraper.utils.cnj import clean_cnj
 from tests._amostras_de_falha import levantar
 from tests._helpers import LoteRetomavel, corpo_form_enviado
 from tests.trf6._mock import FAKE_CAPTCHA, POST_URL, busca, form

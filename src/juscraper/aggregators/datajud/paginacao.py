@@ -2,19 +2,26 @@
 
 Cada verificação que falha levanta ``ColetaParcialError`` com o diagnóstico
 de alias, página e registros recebidos; ``client.py`` preenche
-``erro.resultado`` com as páginas já guardadas.
+``erro.resultado`` com as páginas já guardadas. Aqui ficam também o estado do
+cursor gravado na pasta da retomada e a coleta parcial dos aliases.
 """
+from __future__ import annotations
+
 import logging
 import math
 from collections.abc import Callable
-from typing import Any, NamedTuple, NoReturn, cast
+from typing import TYPE_CHECKING, Any, NamedTuple, NoReturn, cast
 
 import pandas as pd
+import requests
 
-from ...core.exceptions import ColetaParcialError, PaginaInesperadaError
-from ...core.failures import descrever_erro, exemplos_do_aviso
+from ...core.exceptions import ColetaParcialError, PaginaInesperadaError, RetryExhaustedError
+from ...core.failures import descrever_erro, exemplos_do_aviso, status_http
 from ...utils.pagination import exigir_avanco_do_cursor
-from .parse import TotalDaConsulta, contagem_da_resposta
+from .parse import TotalDaConsulta, contagem_da_resposta, tabela_vazia
+
+if TYPE_CHECKING:
+    from ...utils.pagination.retomada import Retomada
 
 logger = logging.getLogger(__name__)
 
@@ -348,3 +355,101 @@ def _verificar_data_frame_vazio(
         "A resposta continha hits, mas o parsing não produziu dados utilizáveis."
     )
     _falha_pagina(mensagem, causa)
+
+
+DICA_TIMEOUT = (
+    " Reduza o recorte (por exemplo, com data_ajuizamento_inicio/_fim) ou aumente "
+    "o timeout com politica={'busca': {'timeout': ...}}."
+)
+
+
+def _e_timeout_de_leitura(exc: Exception) -> bool:
+    """``Timeout`` que não é de conexão: ``ConnectTimeout`` também herda de ``ConnectionError``."""
+    return isinstance(exc, requests.Timeout) and not isinstance(exc, requests.ConnectionError)
+
+
+def _descrever_causa(exc: Exception) -> str:
+    """Resume a falha de transporte para a mensagem do erro, com o status HTTP quando houver."""
+    if isinstance(exc, RetryExhaustedError):
+        return f"HTTP {exc.status_code} em todas as {exc.attempts} tentativas"
+    if (status := status_http(exc)) is not None:
+        return f"HTTP {status}"
+    if _e_timeout_de_leitura(exc):
+        return "timeout"
+    return descrever_erro(exc)
+
+
+def _sufixo_causa(exc: Exception) -> str:
+    """Fecha a mensagem da falha de transporte com a causa e, no timeout, o que ajustar."""
+    dica = DICA_TIMEOUT if _e_timeout_de_leitura(exc) else ""
+    return f" Causa: {_descrever_causa(exc)}.{dica}"
+
+
+def _estado_inicial(cursor: object) -> tuple[list[Any] | None, int, int, int | None]:
+    """``(search_after, recebidos, percorridos, total)`` de onde o cursor do alias continua.
+
+    ``total`` é o da sessão que começou a percorrer o cursor; ``(None, 0, 0, None)`` no começo.
+    """
+    anterior = cast("dict[str, Any]", cursor or {})
+    return (
+        anterior.get("search_after"), anterior.get("recebidos", 0), anterior.get("percorridos", 0),
+        anterior.get("total"),
+    )
+
+
+def _estado_do_cursor(
+    search_after: list[Any] | None, percorridos: int, recebidos: int, total: int | None
+) -> dict[str, Any] | None:
+    """O cursor gravado com a busca, de onde a sessão seguinte continua; ``None`` no fim do cursor.
+
+    Guarda também o ``total`` da sessão que começou a percorrer o cursor, de
+    onde sai a folga do término prematuro (``_FimPagina.folga``). No fim, a retomada que
+    encontra a última busca gravada sem o :meth:`Retomada.concluir` (a sessão
+    caiu entre os dois) conclui a parte, em vez de recomeçar o cursor do início.
+    """
+    if search_after is None:
+        return None
+    return {"search_after": search_after, "percorridos": percorridos, "recebidos": recebidos, "total": total}
+
+
+def _base_e_folga(total_base: int | None, total: int) -> tuple[int, int]:
+    """O total da sessão que começou o cursor (``total`` no começo) e o quanto o de agora cresceu desde ela.
+
+    O crescimento é a folga do término prematuro (``_FimPagina.folga``): o processo que entrou antes do cursor
+    não aparece no percorrido; o que saiu não deixa falta.
+    """
+    base = total if total_base is None else total_base
+    return base, max(0, total - base)
+
+
+def _conferir_busca(
+    api_response: dict[str, Any],
+    hits: list[dict[str, Any]],
+    effective_size: int,
+    total_info: TotalDaConsulta | None,
+    contexto: tuple[_FimPagina, int, bool],
+) -> None:
+    """Conferências da busca entregue: resposta parcial e, no fim do cursor, término prematuro.
+
+    ``contexto`` é o da página, com os processos percorridos e se o cursor acabou nela.
+    """
+    fim_pagina, percorridos, fim_do_cursor = contexto
+    _verificar_resposta_parcial(api_response, total_info, fim_pagina)
+    if fim_do_cursor:
+        _verificar_fim_pagina(hits, effective_size, total_info, percorridos, fim_pagina)
+
+
+def _levantar_coleta_parcial(
+    diagnosticos: list[str],
+    falhas: list[tuple[str | None, str | None, Exception]],
+    primeiro: ColetaParcialError,
+    resultado: pd.DataFrame,
+    retomada: Retomada | None,
+) -> NoReturn:
+    """O ``ColetaParcialError`` dos aliases, ``from`` o ``primeiro`` que falhou; com a pasta, ``resultado`` é ela."""
+    mensagem = "DataJud: coleta parcial. " + "; ".join(diagnosticos)
+    erro = None if retomada is None else retomada.coleta_parcial(falhas[0][2], tabela_vazia, mensagem)
+    if erro is None:
+        erro = ColetaParcialError(mensagem, resultado=resultado, falhas=falhas)
+    erro.falhas = falhas
+    raise erro from primeiro

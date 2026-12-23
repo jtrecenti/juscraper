@@ -1,32 +1,28 @@
 """Deteccao do desafio do AWS WAF, renovacao do cookie e mensagens do helper compartilhado.
 
 A obtencao do cookie com um Playwright falso e exercitada em
-``tests/stf/test_waf.py``, pelo invólucro do STF. A renovacao no fluxo de cada
+``tests/stf/test_waf.py``, pela renovacao do STF. A renovacao no fluxo de cada
 portal fica em ``tests/stf/`` e ``tests/tjpe/``.
 """
 from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import ClassVar
 
 import pytest
 import requests
 import responses
 
 from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError
-from juscraper.core.http import HTTPScraper, requisitar_pelo_raspador
+from juscraper.core.http import HTTPScraper, RequestPolicy, requisitar_pelo_raspador
 from juscraper.core.waf import WAF_COOKIE, WafDoPortal, eh_desafio_waf, obter_waf_token, requisitar_com_renovacao
+from tests._helpers import resposta_falsa
 
 URL = "https://example.test/api"
 # A marca depois de um ``<head>`` de 5 KB: fora do recorte de 4096 bytes da versao anterior.
 DESAFIO_LONGO = (
     b"<html><head>" + b"<meta name='x' content='y'>" * 200 + b"</head><script>window.gokuProps = {}</script>"
 )
-
-
-def _resposta(status: int, corpo: bytes = b"", headers: dict | None = None) -> requests.Response:
-    resp = requests.Response()
-    resp.status_code = status
-    resp._content = corpo  # noqa: SLF001 - resposta montada à mão  # pylint: disable=protected-access
-    resp.headers.update(headers or {})
-    return resp
 
 
 @pytest.mark.parametrize(
@@ -55,7 +51,7 @@ def _resposta(status: int, corpo: bytes = b"", headers: dict | None = None) -> r
     ],
 )
 def test_eh_desafio_waf(status, corpo, headers, esperado):
-    assert eh_desafio_waf(_resposta(status, corpo, headers)) is esperado
+    assert eh_desafio_waf(resposta_falsa(corpo, status, headers=headers)) is esperado
 
 
 def test_sem_playwright_cita_o_tribunal_e_o_extra(extra_ausente):
@@ -81,6 +77,8 @@ def test_alternativa_entra_na_mensagem(extra_ausente):
 class _Probe(HTTPScraper):
     """Raspador minimo; ``renovar`` grava o cookie como STF e TJPE."""
 
+    perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {"api": RequestPolicy(expect_json=True)}
+
     def __init__(self) -> None:
         super().__init__("TJX")
         self.renovacoes = 0
@@ -97,7 +95,7 @@ def probe(mocker):
 
 
 def _buscar(probe: _Probe, on_response=None, renovar=None) -> requests.Response:
-    # ``expect_json=True`` prova que o desafio sai antes da conferencia do corpo,
+    # O perfil com ``expect_json=True`` prova que o desafio sai antes da conferencia do corpo,
     # que repetiria o 202 de HTML sem cookie novo.
     return requisitar_com_renovacao(
         requisitar_pelo_raspador(probe),
@@ -105,7 +103,7 @@ def _buscar(probe: _Probe, on_response=None, renovar=None) -> requests.Response:
         URL,
         WafDoPortal(renovar or probe.renovar, "TJX"),
         on_response=on_response,
-        expect_json=True,
+        perfil="api",
     )
 
 

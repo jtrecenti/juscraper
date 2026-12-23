@@ -6,11 +6,11 @@ from typing import Any, ClassVar
 import numpy as np
 import pandas as pd
 
+from juscraper.common.datas import ler_data_usuario
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg, sem_cposg
 from juscraper.utils.pagination import PastaDeRetomada, tabela_da_retomada
-from juscraper.utils.params import ler_data_usuario
 
 from .download import cjsg_download_manager
 from .parse import cjsg_parse_manager

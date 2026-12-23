@@ -4,7 +4,7 @@ O portal entrega 100 decisões por resposta e não tem ordem estável além da
 primeira página (:mod:`.busca`), então a coleta integral parte a busca até
 cada pedaço caber numa resposta, e essa resposta é o pedaço inteiro. A busca
 de vários dias se parte por data, em até oito janelas proporcionais ao total
-(:func:`~juscraper.utils.janelas_de_data.partir_em`), até o dia. O dia acima de
+(:func:`~juscraper.common.datas.partir_em`), até o dia. O dia acima de
 100 se parte pelas facetas da própria resposta, na ordem de
 :data:`~.parse.CAMPOS_DA_DIVISAO` (órgão julgador, classe, assunto, relator):
 os valores de até 100 se juntam em lotes de até 100 (o filtro com vários
@@ -14,7 +14,7 @@ pedaço (decisão sem o campo, ou contada em dois valores) é pulado; a escolha
 e a conferência do pedaço contra a faceta são as de :mod:`juscraper.utils.facetas`,
 comuns com a subdivisão do dia do TJPA. Por isso a
 coleta é própria, e não a divisão por data comum
-(:mod:`juscraper.utils.divisao_por_data`), que só parte até o dia.
+(:mod:`juscraper.utils.divisao`), que só parte até o dia.
 
 Cada pedaço é conferido: a resposta tem de trazer todas as decisões dele, sem
 ID repetido, e o pedaço de faceta tem de trazer o total que a faceta do pai
@@ -33,14 +33,14 @@ from datetime import date
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ....core.avisos import avisar, listar_com_resto
+from ....common.avisos import avisar, listar_com_resto
+from ....common.datas import partir_em
 from ....core.download import gravar_arquivo
 from ....core.exceptions import PastaRecusadaError
 from ....core.failures import descrever_erro
-from ....core.parse_utils import tabela
-from ....utils.busca_com_teto import partes_do_corte
+from ....core.tabelas import tabela
+from ....utils.divisao import partes_do_corte
 from ....utils.facetas import Faceta, PortalDaBusca, conferir_pedaco, escolher_faceta
-from ....utils.janelas_de_data import partir_em
 from ....utils.pagination import baixar_paginas_pedidas, contagem_pelos_resultados, levantar_coleta_parcial
 from ....utils.pagination.chaves import chave_da_janela
 from ....utils.pagination.laco import OpcoesDoLaco

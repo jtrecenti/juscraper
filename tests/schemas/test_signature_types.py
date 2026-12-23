@@ -27,9 +27,9 @@ import pytest
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
 
+from juscraper.common.datas import DATE_CANONICAL
 from juscraper.schemas import DataConvertida, PaginasMixin
 from juscraper.schemas.lote import IdsDoLote
-from juscraper.utils.params import DATE_CANONICAL
 from tests.schemas._filtros_docs import filtros
 from tests.schemas._registro import is_stub, raspadores, schemas_mapeados
 

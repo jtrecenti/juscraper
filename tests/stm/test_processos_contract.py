@@ -17,15 +17,15 @@ from juscraper.courts.stm.download import BASE_URL
 from juscraper.courts.stm.listar_processos_download import build_processos_params
 from juscraper.courts.stm.listar_processos_parse import COLUNAS, processos_parse_manager
 from tests._helpers import load_sample, load_sample_bytes, params_enviados, relogio_do_intervalo, trocar
-from tests.stm._processos_contract import AER_FISICO, _add, _add_aer
+from tests.stm._processos_contract import AER_FISICO, _add, add_aer
 
 
 @responses.activate
 def test_paginas_none_baixa_todas_conferindo_o_total(mocker):
     """O contador "1 - 200 de 214" dá duas páginas, de 200 processos, com ``start`` 0 e 200."""
     pausas = relogio_do_intervalo(mocker)
-    _add_aer(1)
-    _add_aer(2)
+    add_aer(1)
+    add_aer(2)
 
     df = jus.scraper("stm", sleep_time=2).listar_processos(**AER_FISICO)
 
@@ -235,9 +235,9 @@ def test_processo_sem_rotulo_novo_tem_outros_campos_vazio():
 def test_pagina_2_que_repete_a_1_levanta(mocker):
     """O portal que devolve a mesma página para outro ``start`` não vira 214 linhas com repetidas."""
     mocker.patch("time.sleep")
-    _add_aer(1)
+    add_aer(1)
     pagina_1 = load_sample("stm", "processos/results_normal_page_01.html")
-    _add_aer(2, body=pagina_1)
+    add_aer(2, body=pagina_1)
 
     with pytest.raises(ColetaParcialError) as erro:
         jus.scraper("stm").listar_processos(**AER_FISICO)
@@ -273,12 +273,12 @@ def test_kwarg_desconhecido_e_meio_invalido_levantam_antes_do_pedido():
 def test_retomada_continua_sem_repetir_paginas(mocker, tmp_path):
     """A falha na página 2 guarda a 1; a retomada pede a 1 (total) e a 2, e o resultado é o da coleta inteira."""
     mocker.patch("time.sleep")
-    _add_aer(1)
-    _add_aer(2)
+    add_aer(1)
+    add_aer(2)
     sem_retomada = jus.scraper("stm", sleep_time=0).listar_processos(**AER_FISICO)
     responses.reset()
 
-    _add_aer(1)
+    add_aer(1)
     responses.add(responses.GET, BASE_URL, status=404, match=[
         query_param_matcher(build_processos_params("", 2, **AER_FISICO))
     ])
@@ -288,8 +288,8 @@ def test_retomada_continua_sem_repetir_paginas(mocker, tmp_path):
     assert len(erro.value.resultado) == 200
     responses.reset()
 
-    _add_aer(1)
-    _add_aer(2)
+    add_aer(1)
+    add_aer(2)
     df = jus.scraper("stm", sleep_time=0).listar_processos(**AER_FISICO, retomada=pasta)
 
     assert [params_enviados(call.request)["start"] for call in responses.calls] == ["0", "200"]

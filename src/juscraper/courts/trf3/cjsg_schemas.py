@@ -10,6 +10,7 @@ from typing import Annotated, ClassVar, Literal
 
 from pydantic import AfterValidator, BeforeValidator, Field, model_validator
 
+from ...common.texto import chave_de_comparacao
 from ...schemas import (
     InteiroPositivo,
     OutputCJSGBase,
@@ -17,9 +18,8 @@ from ...schemas import (
     SearchBase,
     UmaDataSoMixin,
 )
+from ...schemas.cjsg import exigir_algum_criterio, informado
 from ...schemas.mixins import OutputDataPublicacaoMixin, OutputRelatoriaMixin
-from ...utils.params import exigir_algum_criterio, informado
-from ...utils.texto import chave_de_comparacao
 
 BaseCJSGTRF3 = Literal[
     "acordaos",
@@ -78,7 +78,7 @@ def _id_numerico_como_int(valor: object) -> object:
 def _caso_com_letra_ou_numero(valor: object) -> object:
     """Recusa o trecho do nome do caso que não sobra nada em ASCII, como ``"☃"``.
 
-    O download procura a :func:`~juscraper.utils.texto.chave_de_comparacao`
+    O download procura a :func:`~juscraper.common.texto.chave_de_comparacao`
     do trecho nas das opções do dropdown, cujos nomes têm espaço duplo
     (``"CORTE  IDH"``), acento e aspas e travessões tipográficos; o trecho
     de chave vazia não casa com nenhuma, e o schema o recusa antes de pedir
@@ -170,7 +170,7 @@ class InputCJSGTRF3(SearchBase, UmaDataSoMixin, RetomadaMixin):
         """Recusa combinações que o formulário do portal não consegue expressar.
 
         Filtro de texto só com espaços conta como não informado
-        (:func:`~juscraper.utils.params.informado`: ``build_cjsg_payload`` apara
+        (:func:`~juscraper.schemas.cjsg.informado`: ``build_cjsg_payload`` apara
         relator, classe e órgão, e ``"   "`` chega ao portal como campo vazio),
         tanto na recusa de filtro que a base não tem quanto na exigência de critério.
 

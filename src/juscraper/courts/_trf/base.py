@@ -19,28 +19,19 @@ import pandas as pd
 import requests
 from pydantic import ValidationError
 
+from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...core.anti_bot import BROWSER_HEADERS
 from ...core.base import PastaDeDownloadMixin, exigir_inteiro_positivo, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_RESPOSTA_INESPERADA,
-    LoteDeItens,
     avisar_falhas_de_processos,
-    consultar_em_lote,
-    consultar_processo,
     linha_com_colunas,
-    linhas_de_processos,
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
-from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
-from ...utils.pagination.retomada import (
-    OpcoesDaPasta,
-    PastaDeRetomada,
-    Retomada,
-    baixar_com_retomada,
-    tabela_da_retomada,
-)
+from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
+from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import (
     DETALHE,

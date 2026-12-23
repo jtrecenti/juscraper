@@ -43,7 +43,7 @@ from juscraper.core.failures import (
     motivo_falha_ou_inesperada,
     repetir_resolve,
 )
-from juscraper.core.http import CompressaoNaoSuportadaError
+from juscraper.core.sessao import CompressaoNaoSuportadaError
 from juscraper.courts._trf.download import SessaoRenovadaExpiradaError
 
 

@@ -17,17 +17,14 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.core.failures import (
-    MOTIVO_BLOQUEIO_ANTI_BOT,
-    MOTIVO_RESPOSTA_INESPERADA,
-    LoteDeItens,
-    consultar_em_lote,
-)
-from juscraper.core.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
+from juscraper.core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_RESPOSTA_INESPERADA
 from juscraper.core.pecas import consultas_da_tabela
 from juscraper.schemas import RetomadaMixin
+from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote
+from juscraper.utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from juscraper.utils.pagination import Chamada, baixar_com_retomada, tabela_da_retomada, tabelas_da_retomada
-from juscraper.utils.pagination.retomada import BANCO, OpcoesDaPasta
+from juscraper.utils.pagination.pasta import BANCO
+from juscraper.utils.pagination.retomada import OpcoesDaPasta
 
 MOTIVO_CONEXAO = "conexao"
 
@@ -322,7 +319,7 @@ def _fechar_com_erro(self) -> None:
 
 def test_erro_de_disco_ao_fechar_nao_esconde_a_coleta_parcial(tmp_path, monkeypatch):
     """O erro no fechamento do banco vira nota do ``ColetaParcialError``, que segue subindo."""
-    monkeypatch.setattr("juscraper.utils.pagination.retomada._Estado.fechar", _fechar_com_erro)
+    monkeypatch.setattr("juscraper.utils.pagination.pasta.PastaAberta.fechar", _fechar_com_erro)
 
     class _FonteQueCai(_Fonte):
         def __call__(self, processo: str) -> LinhasDoItem:
@@ -339,6 +336,6 @@ def test_erro_de_disco_ao_fechar_nao_esconde_a_coleta_parcial(tmp_path, monkeypa
 
 def test_erro_de_disco_ao_fechar_a_coleta_completa_sobe(tmp_path, monkeypatch):
     """Sem erro subindo, a falha no fechamento do banco sobe."""
-    monkeypatch.setattr("juscraper.utils.pagination.retomada._Estado.fechar", _fechar_com_erro)
+    monkeypatch.setattr("juscraper.utils.pagination.pasta.PastaAberta.fechar", _fechar_com_erro)
     with pytest.raises(OSError, match="Input/output error"):
         _coletar(["a"], _Fonte(), tmp_path / "r")

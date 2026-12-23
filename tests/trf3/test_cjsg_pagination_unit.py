@@ -349,14 +349,15 @@ def test_manager_sem_total_e_sem_lista_levanta_mesmo_com_paginas_explicitas():
         _baixar(_sample("index_acordaos.html"), [1])
 
 
-@pytest.mark.parametrize(("tamanho_pagina", "n_paginas"), [(10, 60), (30, 20), (50, 12)])
+@pytest.mark.parametrize(("tamanho_pagina", "n_paginas"), [(10, 7), (30, 3), (50, 2)])
 def test_manager_arredonda_paginas_para_cima(tamanho_pagina, n_paginas):
-    """591 hits do not divide by the page size; the last partial page is downloaded.
+    """61 hits do not divide by 10, 30 or 50; the last partial page is downloaded.
 
     Requests: the tab GET, the POST (whose redirect is page 1) and one GET per
     page from 2 on.
     """
-    pagina_1 = pagina_com_documentos(_sample("results_normal_page_01.html"), tamanho_pagina)
+    base = trocar_todas(_sample("results_normal_page_01.html"), "591", "61")
+    pagina_1 = pagina_com_documentos(base, tamanho_pagina)
     brutos, chamadas = _baixar(pagina_1, None, tamanho_pagina=tamanho_pagina)
 
     assert len(brutos) == n_paginas

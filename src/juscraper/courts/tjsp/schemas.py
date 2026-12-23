@@ -25,8 +25,8 @@ from typing import Any, ClassVar, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
-from ...utils.cnj import clean_cnj
-from ...utils.params import exigir_algum_criterio
+from ...common.cnj import clean_cnj
+from ...schemas.cjsg import exigir_algum_criterio
 from .._esaj.schemas import (
     ConsultaPorCnjEsaj,
     InputCJPGEsaj,

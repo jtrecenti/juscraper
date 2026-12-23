@@ -45,7 +45,12 @@ criterio = "`_send_once` e `_request_with_retry` espelham `requests.Session.requ
 [[aceito]]
 arquivo = "src/juscraper/core/http.py"
 codigo = "SLF001"
-criterio = "O `_content` guardado do `requests`, sem API pública para gravá-lo, e `requisitar_pelo_raspador`, o único acesso de módulo do pacote a `_request_with_retry` (#201)."
+criterio = "`requisitar_pelo_raspador`, o único acesso de módulo do pacote a `_request_with_retry` (#201)."
+
+[[aceito]]
+arquivo = "src/juscraper/core/sessao.py"
+codigo = "SLF001"
+criterio = "O `_content` guardado do `requests`, sem API pública para gravá-lo."
 
 [[aceito]]
 arquivo = "src/juscraper/core/http.py"
@@ -73,7 +78,7 @@ codigo = "TRY004"
 criterio = "Validador pydantic: só `ValueError` vira `ValidationError`."
 
 [[aceito]]
-arquivo = "src/juscraper/utils/pagination/selecao.py"
+arquivo = "src/juscraper/common/selecao.py"
 codigo = "SLF001"
 criterio = "`Paginas` é opaca de propósito: o módulo dono do tipo é o único que lê o interior (`_pedidas`)."
 

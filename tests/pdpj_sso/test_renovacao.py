@@ -18,7 +18,7 @@ from juscraper.aggregators._pdpj_sso.renovacao import (
 from juscraper.aggregators.jusbr.download import fetch_document_text
 from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.failures import falha_propaga
-from juscraper.core.http import CompressaoNaoSuportadaError
+from juscraper.core.sessao import CompressaoNaoSuportadaError
 from tests._helpers import timeout_enviado
 from tests.pdpj_sso._jwt import token
 

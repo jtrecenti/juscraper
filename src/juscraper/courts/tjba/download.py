@@ -3,11 +3,11 @@
 import functools
 from datetime import date
 
+from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
+from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
-from juscraper.utils.opcoes import CatalogosLidos, Opcao, Opcoes
+from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada, paginas_declaradas_json
 
 from .exceptions import DecisoesNaoServidasWarning
@@ -117,7 +117,7 @@ def conferir_relatores(inp: InputCJSGTJBA, request_fn: RequestFn, catalogos: Cat
 
     O GraphQL compara o nome exato: em 20/12/2026, o nome em minúsculas, com
     acento, com espaço no fim ou cortado devolvia 0 resultados, sem erro. O nome
-    casa com a lista pela regra de :class:`~juscraper.utils.opcoes.Opcoes` (sem
+    casa com a lista pela regra de :class:`~juscraper.common.opcoes.Opcoes` (sem
     diferença de acento, de caixa e de espaços) e vai à busca como a lista o
     escreve. A lista custa um pedido, só quando ``relatores`` vem, e só na
     primeira busca que a usa: ela fica em ``catalogos``, da instância do raspador.

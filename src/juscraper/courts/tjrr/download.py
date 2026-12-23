@@ -4,12 +4,12 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from functools import partial
 
+from juscraper.common.cnj import clean_cnj
+from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.utils.cnj import clean_cnj
-from juscraper.utils.opcoes import Opcao, Opcoes
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,

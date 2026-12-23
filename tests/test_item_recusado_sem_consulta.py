@@ -25,7 +25,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.celula import celula_vazia
+from juscraper.common.celula import celula_vazia
 from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 from tests._helpers import avisos_de_falha, relogio_do_intervalo
 from tests._numeros_de_processo_nas_consultas import CONSULTAS
@@ -169,17 +169,17 @@ def _motivo_entrada_invalida(arvore: ast.Module) -> list[int]:
 
 
 def test_entrada_invalida_so_pelo_laco_comum():
-    """O motivo ``entrada_invalida`` só sai de ``core/failures.py``: do ``valido=`` do laço comum.
+    """O motivo ``entrada_invalida`` só sai do ``valido=`` do laço comum (``utils/consulta_em_lote.py``).
 
     A consulta que devolvia o motivo por conta própria ficava dentro da espera
     de ``sleep_time`` (STM, PDPJ) e repetia a conferência em cada raspador. A
     conferência de uma linha no método público de um item levanta
-    ``EntradaInvalidaError``, cujo motivo também é o de ``core/failures.py``.
+    ``EntradaInvalidaError``, cujo motivo é o de ``core/failures.py``, onde a constante se define.
     """
     fora = [
         f"{modulo}:{linha}"
         for modulo, arvore in arvores_do_pacote().items()
-        if modulo != "core/failures.py"
+        if modulo not in {"core/failures.py", "utils/consulta_em_lote.py"}
         for linha in _motivo_entrada_invalida(arvore)
     ]
     assert not fora, f"Motivo entrada_invalida escrito fora do laço comum: {fora}"

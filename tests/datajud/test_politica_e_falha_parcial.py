@@ -15,7 +15,7 @@ import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError, causa_original
-from tests._helpers import load_sample
+from tests._helpers import load_sample, perfis_efetivos
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
@@ -555,7 +555,7 @@ def test_politica_com_campo_sem_efeito_no_datajud_levanta(ajuste):
 
 def test_politica_aceita_tentativas_e_backoff():
     scraper = jus.scraper("datajud", politica={"busca": {"max_retries": 5, "base_backoff": 3.0}})
-    perfil = scraper._perfis_http["busca"]  # noqa: SLF001 - política mesclada, sem API pública
+    perfil = perfis_efetivos(scraper)["busca"]
     assert (perfil.max_retries, perfil.base_backoff, perfil.timeout) == (5, 3.0, 60)
     assert perfil.retryable_statuses == {429, 502, 503}
 
@@ -597,7 +597,7 @@ def test_politica_com_timeout_invalido_levanta(timeout):
 @pytest.mark.parametrize(("timeout", "esperado"), [(90, 90), (12.5, 12.5), ([5, 180], (5, 180)), ((5, 180), (5, 180))])
 def test_politica_com_timeout_valido_e_aceita(timeout, esperado):
     scraper = jus.scraper("datajud", politica={"busca": {"timeout": timeout}})
-    assert scraper._perfis_http["busca"].timeout == esperado  # noqa: SLF001 - política mesclada, sem API pública
+    assert perfis_efetivos(scraper)["busca"].timeout == esperado
 
 
 @pytest.mark.parametrize("ajuste", ["abc", 5, None, [("timeout", 90)]])

@@ -8,18 +8,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from juscraper.common.datas import OpcoesDoIntervalo, iter_date_windows, ler_data_br, validate_intervalo_datas
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError, RetryExhaustedError
-from juscraper.core.parse_utils import ler_data_br
 from juscraper.utils import params
-from juscraper.utils.params import (
-    OpcoesDoIntervalo,
-    iter_date_windows,
-    juntar_janelas,
-    normalize_datas,
-    normalize_paginas,
-    normalize_pesquisa,
-    validate_intervalo_datas,
-)
+from juscraper.utils.janelas import juntar_janelas
+from juscraper.utils.params import normalize_datas, normalize_paginas, normalize_pesquisa
 from tests._amostras_de_falha import parcial_aninhado
 from tests._ast_do_pacote import arvores_do_pacote, nomes_publicos
 from tests._helpers import com_nota
@@ -144,21 +137,16 @@ class TestValidateIntervaloDatas:
         validate_intervalo_datas("01/01/2023", None)
         validate_intervalo_datas(None, "31/12/2023")
 
-    def test_one_year_exact_ok(self):
-        # 365-day window passes with default max_dias=366.
-        validate_intervalo_datas("01/01/2023", "01/01/2024")
-
-    def test_one_year_across_leap_day_ok(self):
-        # 2024 is a leap year — 01/01/2024 -> 01/01/2025 spans 366 days, still
-        # a calendar year. Must not be rejected client-side.
-        validate_intervalo_datas("01/01/2024", "01/01/2025")
+    def test_sem_teto_por_padrao(self):
+        # Sem ``max_anos``, só o formato e a ordem: o tribunal cujo backend não documenta limite (#128).
+        validate_intervalo_datas("01/01/2020", "31/12/2024")
 
     def test_same_day_ok(self):
         validate_intervalo_datas("15/06/2023", "15/06/2023")
 
     def test_over_one_year_raises(self):
-        with pytest.raises(ValueError, match="no máximo 366 dias"):
-            validate_intervalo_datas("01/01/2020", "31/12/2021")
+        with pytest.raises(ValueError, match="no máximo 1 ano"):
+            validate_intervalo_datas("01/01/2020", "31/12/2021", OpcoesDoIntervalo(max_anos=1))
 
     @pytest.mark.parametrize(
         ("inicio", "fim"),
@@ -194,7 +182,7 @@ class TestValidateIntervaloDatas:
             validate_intervalo_datas(
                 "01/01/2020",
                 "31/12/2021",
-                OpcoesDoIntervalo(rotulo="data_julgamento"),
+                OpcoesDoIntervalo(max_anos=1, rotulo="data_julgamento"),
             )
 
     def test_inicio_after_fim_raises(self):
@@ -209,24 +197,20 @@ class TestValidateIntervaloDatas:
         with pytest.raises(ValueError, match="data_fim"):
             validate_intervalo_datas("01/01/2020", "2020-12-31", OpcoesDoIntervalo(rotulo="data"))
 
-    def test_custom_max_dias(self):
-        # 31 days allowed, 32 not.
-        validate_intervalo_datas(
-            "01/01/2023", "01/02/2023", OpcoesDoIntervalo(max_dias=31)
-        )
-        with pytest.raises(ValueError, match="no máximo 31 dias"):
-            validate_intervalo_datas(
-                "01/01/2023", "02/02/2023", OpcoesDoIntervalo(max_dias=31)
-            )
+    def test_max_anos_dois(self):
+        # Fim na véspera do segundo aniversário passa; no aniversário, não.
+        validate_intervalo_datas("01/01/2023", "31/12/2024", OpcoesDoIntervalo(max_anos=2))
+        with pytest.raises(ValueError, match="no máximo 2 ano"):
+            validate_intervalo_datas("01/01/2023", "01/01/2025", OpcoesDoIntervalo(max_anos=2))
 
-    def test_default_origem_esaj(self):
-        with pytest.raises(ValueError, match="O eSAJ aceita no máximo"):
-            validate_intervalo_datas("01/01/2020", "31/12/2021")
+    def test_origem_padrao_neutra(self):
+        with pytest.raises(ValueError, match="O backend aceita no máximo"):
+            validate_intervalo_datas("01/01/2020", "31/12/2021", OpcoesDoIntervalo(max_anos=1))
 
     def test_custom_origem(self):
         with pytest.raises(ValueError, match="O TJRS aceita no máximo"):
             validate_intervalo_datas(
-                "01/01/2020", "31/12/2021", OpcoesDoIntervalo(origem="O TJRS")
+                "01/01/2020", "31/12/2021", OpcoesDoIntervalo(max_anos=1, origem="O TJRS")
             )
 
 
@@ -235,55 +219,24 @@ class TestValidateIntervaloDatas:
 class TestIterDateWindows:
 
     def test_none_inicio_passthrough(self):
-        assert list(iter_date_windows(None, "31/12/2024")) == [(None, "31/12/2024")]
+        assert list(iter_date_windows(None, "31/12/2024", max_anos=1)) == [(None, "31/12/2024")]
 
     def test_none_fim_passthrough(self):
-        assert list(iter_date_windows("01/01/2024", None)) == [("01/01/2024", None)]
+        assert list(iter_date_windows("01/01/2024", None, max_anos=1)) == [("01/01/2024", None)]
 
     def test_both_none(self):
-        assert list(iter_date_windows(None, None)) == [(None, None)]
+        assert list(iter_date_windows(None, None, max_anos=1)) == [(None, None)]
 
     def test_short_window_noop(self):
-        # Janela cabe em 366 dias — emite o par original.
-        assert list(iter_date_windows("01/01/2024", "31/12/2024")) == [
+        # Janela cabe em um ano — emite o par original.
+        assert list(iter_date_windows("01/01/2024", "31/12/2024", max_anos=1)) == [
             ("01/01/2024", "31/12/2024")
         ]
 
     def test_same_day(self):
-        assert list(iter_date_windows("15/06/2024", "15/06/2024")) == [
+        assert list(iter_date_windows("15/06/2024", "15/06/2024", max_anos=1)) == [
             ("15/06/2024", "15/06/2024")
         ]
-
-    def test_three_year_split(self):
-        windows = list(iter_date_windows("01/01/2022", "31/12/2024"))
-        # 3 anos > 366 dias: divide em 3 janelas de até 366 dias, sem sobreposicao.
-        assert len(windows) == 3
-        # Primeira começa no inicio.
-        assert windows[0][0] == "01/01/2022"
-        # Última termina no fim.
-        assert windows[-1][1] == "31/12/2024"
-        # Janelas não-sobrepostas (cada início > fim anterior).
-        for prev, nxt in itertools.pairwise(windows):
-            prev_fim, nxt_ini = ler_data_br(prev[1]), ler_data_br(nxt[0])
-            assert prev_fim is not None
-            assert nxt_ini == prev_fim + timedelta(days=1)
-
-    def test_custom_max_dias(self):
-        # 32 dias > 31 → divide em duas janelas.
-        windows = list(iter_date_windows("01/01/2024", "02/02/2024", max_dias=31))
-        assert len(windows) == 2
-
-    def test_boundary_exactly_max_dias_single_window(self):
-        # Exatamente 366 dias (01/01/2024 → 01/01/2025) deve ser noop.
-        windows = list(iter_date_windows("01/01/2024", "01/01/2025"))
-        assert windows == [("01/01/2024", "01/01/2025")]
-
-    def test_boundary_max_dias_plus_one_splits(self):
-        # 367 dias (01/01/2024 → 02/01/2025) deve dividir em 2 janelas.
-        windows = list(iter_date_windows("01/01/2024", "02/01/2025"))
-        assert len(windows) == 2
-        assert windows[0][0] == "01/01/2024"
-        assert windows[-1][1] == "02/01/2025"
 
     def test_max_anos_um_ano_por_janela(self):
         windows = list(iter_date_windows("01/01/2010", "31/12/2016", max_anos=1))
@@ -319,26 +272,26 @@ class TestIterDateWindows:
         for (_, prev_fim), (nxt_ini, _) in itertools.pairwise(datas):
             assert nxt_ini - prev_fim == timedelta(days=1)
 
-    @pytest.mark.parametrize("limite", [{"max_anos": 0}, {"max_anos": -1}, {"max_dias": -1}])
-    def test_limite_invalido_levanta_em_vez_de_laco_infinito(self, limite):
+    @pytest.mark.parametrize("max_anos", [0, -1])
+    def test_limite_invalido_levanta_em_vez_de_laco_infinito(self, max_anos):
         with pytest.raises(ValueError, match="max_anos deve ser >= 1"):
-            next(iter_date_windows("01/01/2013", "31/12/2014", **limite))
+            next(iter_date_windows("01/01/2013", "31/12/2014", max_anos=max_anos))
 
     def test_invalid_format_raises(self):
         with pytest.raises(ValueError, match="'data_inicio' inválida"):
-            list(iter_date_windows("2024-01-01", "31/12/2024"))
+            list(iter_date_windows("2024-01-01", "31/12/2024", max_anos=1))
 
     def test_inicio_after_fim_raises(self):
         with pytest.raises(ValueError, match="posterior"):
-            list(iter_date_windows("31/12/2024", "01/01/2024"))
+            list(iter_date_windows("31/12/2024", "01/01/2024", max_anos=1))
 
 
 # --- juntar_janelas ---
 
 
-def _juntar(fetch, data_inicio: str, data_fim: str, *, max_anos: int | None = None) -> pd.DataFrame:
-    """:func:`juntar_janelas` nas janelas de :func:`iter_date_windows`, como no auto-chunk do eSAJ."""
-    janelas = list(iter_date_windows(data_inicio, data_fim, max_anos=max_anos))
+def _juntar(fetch, data_inicio: str, data_fim: str) -> pd.DataFrame:
+    """:func:`juntar_janelas` nas janelas de um ano de :func:`iter_date_windows`, como no auto-chunk do eSAJ."""
+    janelas = list(iter_date_windows(data_inicio, data_fim, max_anos=1))
     return juntar_janelas(fetch, janelas, "cd_acordao")
 
 
@@ -360,7 +313,7 @@ class TestJuntarJanelas:
         def fetch(i, _f):
             return pd.DataFrame({"cd_acordao": ["shared"], "janela": [i]})
 
-        df = _juntar(fetch, "01/01/2022", "31/12/2024", max_anos=1)
+        df = _juntar(fetch, "01/01/2022", "31/12/2024")
         assert df.to_dict("records") == [{"cd_acordao": "shared", "janela": "01/01/2022"}]
 
     def test_janela_sem_resultado_nao_muda_tipo_nem_ordem_das_colunas(self):
@@ -370,14 +323,14 @@ class TestJuntarJanelas:
         def fetch(i, _f):
             return cheia if i == "01/01/2023" else pd.DataFrame(columns=["data", "n", "cd_acordao"])
 
-        df = _juntar(fetch, "01/01/2022", "31/12/2024", max_anos=1)
+        df = _juntar(fetch, "01/01/2022", "31/12/2024")
         pd.testing.assert_frame_equal(df, cheia)
 
     def test_todas_as_janelas_sem_resultado_trazem_as_colunas_da_busca_vazia(self):
         def fetch(_i, _f):
             return pd.DataFrame(columns=["cd_acordao", "ementa"])
 
-        df = _juntar(fetch, "01/01/2022", "31/12/2024", max_anos=1)
+        df = _juntar(fetch, "01/01/2022", "31/12/2024")
         assert df.empty
         assert list(df.columns) == ["cd_acordao", "ementa"]
 
@@ -388,7 +341,7 @@ class TestJuntarJanelas:
             return pd.DataFrame({"cd_acordao": [f"a-{i}"]})
 
         with pytest.raises(ColetaParcialError, match="1 de 3 janela") as exc_info:
-            _juntar(fetch, "01/01/2022", "31/12/2024", max_anos=1)
+            _juntar(fetch, "01/01/2022", "31/12/2024")
         erro = exc_info.value
         # As janelas que passaram chegam no erro, e a que falhou fica nomeada.
         assert list(erro.resultado["cd_acordao"]) == ["a-01/01/2022", "a-01/01/2024"]
@@ -402,7 +355,7 @@ class TestJuntarJanelas:
             return pd.DataFrame({"cd_acordao": [f"a-{i}"]})
 
         with pytest.raises(ColetaParcialError) as exc_info:
-            _juntar(fetch, "01/01/2022", "31/12/2024", max_anos=1)
+            _juntar(fetch, "01/01/2022", "31/12/2024")
         assert "01/01/2023 a 31/12/2023: RuntimeError('boom') Os arquivos baixados ficaram em /tmp/x." in str(
             exc_info.value
         )
@@ -415,7 +368,7 @@ class TestJuntarJanelas:
             return pd.DataFrame(columns=["cd_acordao", "ementa"])
 
         with pytest.raises(ColetaParcialError, match="1 de 2 janela") as exc_info:
-            _juntar(fetch, "01/01/2022", "31/12/2023", max_anos=1)
+            _juntar(fetch, "01/01/2022", "31/12/2023")
         assert exc_info.value.resultado.empty
         assert list(exc_info.value.resultado.columns) == ["cd_acordao", "ementa"]
 
@@ -429,7 +382,7 @@ class TestJuntarJanelas:
             return pd.DataFrame({"cd_acordao": [f"a-{i}"]})
 
         with pytest.raises(ColetaParcialError, match=r"1 de 3 janela.*As 2 janela\(s\) que passaram") as exc_info:
-            _juntar(fetch, "01/01/2022", "31/12/2024", max_anos=1)
+            _juntar(fetch, "01/01/2022", "31/12/2024")
         erro = exc_info.value
         assert list(erro.resultado["cd_acordao"]) == ["a-01/01/2022", "lida-2023", "a-01/01/2024"]
         assert [(i, f) for i, f, _ in erro.falhas] == [("01/01/2023", "31/12/2023")]

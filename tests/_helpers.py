@@ -10,6 +10,7 @@ Examples:
 """
 import contextlib
 import functools
+import io
 import json
 import re
 import socket
@@ -39,10 +40,11 @@ from responses import matchers
 from urllib3.exceptions import ProtocolError
 
 from juscraper import _SCRAPERS
-from juscraper.core.tls_navegador import tls_navegador_disponivel
+from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.tls import tls_navegador_disponivel
 from juscraper.courts._esaj.processo import parse_cursor
 from juscraper.schemas import UmaDataSoMixin
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 from tests.schemas._registro import INPUT_SCHEMAS, modulos, raspadores, resolve
 
 _SAMPLES_ROOT = Path(__file__).parent
@@ -618,7 +620,7 @@ class PortalComTeto:
     def __init__(self, mocker, modulo: object, teto: int, hoje: str) -> None:
         mocker.patch("time.sleep")
         mocker.patch.object(modulo, "MAX_RESULTS", teto)
-        mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=date.fromisoformat(hoje))
+        mocker.patch("juscraper.utils.divisao.coleta.hoje", return_value=date.fromisoformat(hoje))
         self.pedidos: list = []
         self.falhar: Callable[[Any], bool] | None = None
 
@@ -850,6 +852,21 @@ class ServidorLocal(NamedTuple):
     pedidos: list[bytes]
 
 
+SEM_TZSET = pytest.mark.skipif(not hasattr(time, "tzset"), reason="time.tzset só existe em Unix")
+
+
+@contextlib.contextmanager
+def fuso_local(monkeypatch: pytest.MonkeyPatch, fuso: str) -> Generator[None, None, None]:
+    """A máquina no ``fuso`` (``TZ``) dentro do bloco; ao sair, o fuso de antes. Só em Unix (:data:`SEM_TZSET`)."""
+    try:
+        with monkeypatch.context() as contexto:
+            contexto.setenv("TZ", fuso)
+            time.tzset()
+            yield
+    finally:
+        time.tzset()
+
+
 @contextlib.contextmanager
 def servidor_local(
     *atendimentos: Callable[[ConexaoLocal], None], tls: ssl.SSLContext | None = None
@@ -903,6 +920,35 @@ def responder_com(resposta: bytes) -> Callable[[ConexaoLocal], None]:
 
 #: Responde ``200`` com o JSON ``{}`` e ``Connection: close``.
 responder_ok = responder_com(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+
+
+def resposta_falsa(
+    corpo: str | bytes = b"",
+    status: int = 200,
+    *,
+    headers: Mapping[str, str] | None = None,
+    url: str | None = None,
+    encoding: str | None = None,
+) -> requests.Response:
+    """``requests.Response`` sem rede, com o corpo pronto, para o código que recebe a resposta já pedida."""
+    resposta = requests.Response()
+    resposta.status_code = status
+    # O corpo sai de ``raw``, como o ``requests`` o lê do transporte.
+    resposta.raw = io.BytesIO(corpo.encode() if isinstance(corpo, str) else corpo)
+    resposta.headers.update(headers or {})
+    if url is not None:
+        resposta.url = url
+    resposta.encoding = encoding
+    return resposta
+
+
+def perfis_efetivos(scraper: HTTPScraper) -> Mapping[str, RequestPolicy]:
+    """Os perfis HTTP do raspador depois do ajuste de ``politica=``, campo a campo.
+
+    O resultado da mescla não tem acessor público; o timeout dele se confere pela
+    requisição (:func:`timeout_enviado`), mas as tentativas e o backoff só daqui.
+    """
+    return scraper._perfis_http  # noqa: SLF001 - ver acima
 
 
 def cortar_o_corpo(conexao: ConexaoLocal) -> None:

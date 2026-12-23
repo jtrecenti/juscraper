@@ -19,12 +19,12 @@ from typing import Any
 import pandas as pd
 import pytest
 
+from juscraper.common import identidade as _identidade
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
 from juscraper.schemas import PaginasMixin, RetomadaMixin
 from juscraper.utils.pagination import (
     PastaDeRetomada,
     Retomada,
-    _identidade,
     _tabelas,
     baixar_com_retomada,
     baixar_paginas_pedidas,
@@ -35,7 +35,8 @@ from juscraper.utils.pagination import (
 )
 from juscraper.utils.pagination.chaves import LIMITE_DA_CHAVE, chave_canonica, chaves_das_listas
 from juscraper.utils.pagination.laco import OpcoesDoLaco
-from juscraper.utils.pagination.retomada import BANCO, FORMATO, ExtrasDaUnidade, abrir_retomada, travar_pasta
+from juscraper.utils.pagination.pasta import BANCO, FORMATO, travar_pasta
+from juscraper.utils.pagination.retomada import ExtrasDaUnidade, abrir_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 from tests._helpers import gravar_meta_da_retomada, meta_da_retomada
 from tests.utils._retomada import POR_PAGINA, _contagem, _Entrada, _pagina, _parse, _Portal
@@ -695,8 +696,8 @@ def test_partes_separam_paginas_e_totais_e_a_tabela_as_junta_na_ordem(tmp_path):
         with pytest.raises(ColetaParcialError) as erro:
             _laco(retomada.parte("Físicos"), fisicos)
         assert len(erro.value.resultado) == 3 + 4  # a pasta inteira: as duas partes
-        assert retomada.parte("Eletrônicos").tem_itens()
-        assert not retomada.parte("Outra").tem_itens()
+        assert retomada.parte("Eletrônicos").gravadas()
+        assert not retomada.parte("Outra").gravadas()
 
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None
@@ -864,6 +865,21 @@ def test_descartar_tira_as_unidades_da_parte_da_leitura(tmp_path):
         assert set(retomada.gravadas()) == {1}  # a outra parte não muda
     # A janela apareceu antes da raiz: a leitura segue a ordem das partes.
     pd.testing.assert_frame_equal(_da_pasta(tmp_path, lambda _: _tabela()), _tabela("x", "raiz"))
+
+
+def test_limpar_subpartes_nao_alcanca_parte_de_nome_parecido(tmp_path):
+    """O prefixo das subpartes é literal: ``_`` e ``%`` do nome e a caixa das letras não alcançam outra parte."""
+    inp = _Entrada(retomada=tmp_path)
+    vizinhas = ("aXb", "A_B", "a_bc", "100%x")
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        for parte in ("a_b", "100%", *vizinhas):
+            retomada.registrar_totais(None, 1, janela=f"{parte}/c")
+            retomada.gravar(1, _tabela(parte), (1, [parte]), extras=ExtrasDaUnidade(janela=f"{parte}/c"))
+        assert retomada.descartar("a_b", incluir_subpartes=True) == 1
+        assert retomada.descartar("100%", incluir_subpartes=True) == 1
+        assert [parte for parte in vizinhas if retomada.gravadas(f"{parte}/c")] == list(vizinhas)
+        assert [retomada.total(f"{parte}/c") for parte in vizinhas] == [1, 1, 1, 1]
 
 
 def test_atualizar_total_esquece_na_pasta_os_totais_das_subpartes(tmp_path):

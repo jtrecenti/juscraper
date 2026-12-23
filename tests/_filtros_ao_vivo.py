@@ -2,7 +2,7 @@
 
 A pasta serve ao raspador cujo ``*_download`` não devolve o total da busca numa página (o TJDFT devolve os
 registros já achatados; a busca categorizada do TJMG divide o total entre listas): com ``retomada=``, o laço
-comum grava o total na tabela ``partes`` do banco (``utils/pagination/retomada.py``). A busca de uma página,
+comum grava o total na tabela ``partes`` do banco (``utils/pagination/pasta.py``). A busca de uma página,
 sem divisão por data, tem uma parte só, ou uma por lista quando o portal divide a resposta em listas que não
 se repetem, e o total é a soma delas. Não serve à busca dividida por data, em que a parte da busca e as das
 janelas contam os mesmos resultados.
@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from juscraper.utils.pagination import Contagem, RespostaJson
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 
 
 def total_da_pagina_1(

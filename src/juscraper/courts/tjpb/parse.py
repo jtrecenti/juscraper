@@ -1,7 +1,8 @@
 """Lê as respostas da pesquisa de jurisprudência do TJPB."""
 import pandas as pd
 
-from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
+from juscraper.common.texto import normalizar_texto
+from juscraper.core.tabelas import coerce_br_date_columns
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:

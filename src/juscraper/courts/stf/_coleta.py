@@ -28,11 +28,11 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.datas import IntervaloDeDatas, partir_ao_meio
 from ...core.exceptions import PastaRecusadaError
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.parse_utils import coerce_date_columns, tabela
-from ...utils.janelas_de_data import partir_ao_meio
+from ...core.tabelas import coerce_date_columns, tabela
 from ...utils.pagination import baixar_com_retomada, maior_pagina, paginas_no_intervalo, tabela_da_retomada
 from ...utils.pagination.chaves import chave_canonica, chave_da_janela
 from .download import MAX_REGISTROS, build_payload, traduzir_operadores
@@ -42,11 +42,13 @@ if TYPE_CHECKING:
     import pandas as pd
 
     from ...utils.pagination import Retomada
-    from ._input import LimitesDatas
     from .schemas import InputListarDecisoesSTF
 
 SEM_DATA = "sem_data"
 """A chave do residual sem data na pasta."""
+
+# Limites ``(inicio, fim)`` de cada eixo de data (``"julgamento"``, ``"publicacao"``), como ``date``.
+LimitesDatas = dict[str, IntervaloDeDatas]
 
 COLUNAS_DE_DATA = ["data_julgamento", "data_publicacao"]
 """As colunas convertidas em ``date``: na página gravada, e assim no resultado parcial, como no resultado inteiro."""

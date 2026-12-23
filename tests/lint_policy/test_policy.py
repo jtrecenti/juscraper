@@ -8,20 +8,22 @@ from pathlib import Path
 import pytest
 
 from tests._helpers import trocar
+from tests._tooling import carregar_script, executar_main
 
 RAIZ = Path(__file__).resolve().parents[2]
+_RUFF_BIN = shutil.which("ruff", path=str(Path(sys.executable).parent))
+_CMD_RUFF = [_RUFF_BIN] if _RUFF_BIN else [sys.executable, "-m", "ruff"]
 
 
 def executar_gate(raiz):
-    return subprocess.run(
-        [sys.executable, str(raiz / "scripts/check_lint_policy.py")],
-        cwd=raiz, check=False, capture_output=True, encoding="utf-8",
-    )
+    # No próprio processo, pela cópia do repositório: o ``main`` acha a raiz pelo ``__file__``.
+    script = raiz / "scripts/check_lint_policy.py"
+    return executar_main(carregar_script("check_lint_policy", script).main, script)
 
 
 def executar_ruff(raiz, *argumentos):
     return subprocess.run(
-        [sys.executable, "-m", "ruff", "check", "--no-cache", "--output-format", "concise", *argumentos],
+        [*_CMD_RUFF, "check", "--no-cache", "--output-format", "concise", *argumentos],
         cwd=raiz, check=False, capture_output=True, encoding="utf-8",
     )
 
@@ -38,7 +40,11 @@ def repositorio(tmp_path):
 
 
 def test_repositorio_limpo_passa(repositorio):
-    resultado = executar_gate(repositorio)
+    # Prova também a entrada CLI de ``scripts/check_lint_policy.py`` em processo separado.
+    resultado = subprocess.run(
+        [sys.executable, str(repositorio / "scripts/check_lint_policy.py")],
+        cwd=repositorio, check=False, capture_output=True, encoding="utf-8",
+    )
     assert resultado.returncode == 0, resultado.stderr
     assert "Política de lint válida" in resultado.stdout
     assert executar_ruff(repositorio, "src", "tests").returncode == 0

@@ -16,14 +16,10 @@ import logging
 from collections.abc import Sequence
 from typing import Any
 
-from ...core.avisos import avisar
-from ...core.failures import (
-    LoteDeItens,
-    avisar_falhas,
-    consultar_processo,
-    exemplos_do_aviso,
-)
+from ...common.avisos import avisar
+from ...core.failures import avisar_falhas, exemplos_do_aviso
 from ...core.http import RequestFn
+from ...utils.consulta_em_lote import LoteDeItens, consultar_processo
 from ...utils.pagination import Retomada
 from .download import BASE_URL, baixar_pagina, build_modal_params
 from .lote import (

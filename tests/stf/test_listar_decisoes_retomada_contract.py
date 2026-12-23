@@ -18,7 +18,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.utils.pagination import retomada as retomada_mod
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 from tests.stf._collection_helpers import Source, data_payloads, make_rows
 
 
@@ -310,5 +310,5 @@ def test_paginas_explicitas_retomam_na_ordem_pedida(stf, tmp_path):
 @responses.activate
 def test_sem_retomada_nao_grava(stf, monkeypatch):
     Source(make_rows(3)).install()
-    monkeypatch.setattr(retomada_mod, "_abrir_pasta", lambda *_args, **_kwargs: pytest.fail("gravação inesperada"))
+    monkeypatch.setattr(retomada_mod, "abrir_pasta", lambda *_args, **_kwargs: pytest.fail("gravação inesperada"))
     assert len(stf.listar_decisoes()) == 3

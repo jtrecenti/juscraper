@@ -20,7 +20,7 @@ from typing import Any, Literal
 
 from pydantic import TypeAdapter, ValidationError
 
-from ...utils.params import ler_data_usuario
+from ...common.datas import ler_data_usuario
 
 _BOOL = TypeAdapter(bool)
 

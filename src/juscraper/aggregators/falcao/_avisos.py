@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, NamedTuple
 
-from ...core.avisos import avisar
-from ...utils.busca_com_teto import descrever_contagem
+from ...common.avisos import avisar
+from ...utils.divisao import descrever_contagem
 
 if TYPE_CHECKING:
     from .schemas import InputListarDecisoesFalcao

@@ -2,6 +2,7 @@
 
 import contextlib
 import copy
+import functools
 import json
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
@@ -10,7 +11,7 @@ import responses
 
 from juscraper.courts.stf.download import BASE_URL, build_payload
 from juscraper.courts.stf.schemas import InputContarDecisoesSTF
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 from tests._helpers import load_sample
 
 
@@ -70,18 +71,36 @@ DATAS_NO_PAYLOAD = {
 }
 
 
-def sample_rows():
-    return json.loads(load_sample("stf", "listar_decisoes/single_page.json"))["result"]["hits"]["hits"]
+@functools.cache
+def _sample_row_source():
+    return json.loads(load_sample("stf", "listar_decisoes/single_page.json"))["result"]["hits"]["hits"][0]["_source"]
 
 
-def make_rows(count, start="1988-01-01", days=2):
-    source = sample_rows()[0]["_source"]
+@functools.cache
+def _sample_row_compacto():
+    """Mesmas chaves de ``_sample_row_source`` com textos curtos, para os lotes de 10.000 linhas."""
+    base = _sample_row_source()
+    return {
+        chave: (valor[:32] if isinstance(valor, str) and len(valor) > 40 and not valor.startswith("http") else valor)
+        for chave, valor in base.items()
+    }
+
+
+@functools.cache
+def _limites_template():
+    return json.loads(load_sample("stf", "collection/limites.json"))
+
+
+def make_rows(count, start="1988-01-01", days=2, *, compacto=False):
+    """``count`` linhas do sample, de ``id`` próprio; ``compacto`` encurta os textos (lotes de 10.000 linhas)."""
+    source = _sample_row_compacto() if compacto else _sample_row_source()
+    datas = [(date.fromisoformat(start) + timedelta(days=i)).isoformat() for i in range(days)]
     return [
         dict(
             source,
             id=f"doc-{i}",
-            julgamento_data=(date.fromisoformat(start) + timedelta(days=i % days)).isoformat(),
-            publicacao_data=(date.fromisoformat(start) + timedelta(days=i % days)).isoformat(),
+            julgamento_data=datas[i % days],
+            publicacao_data=datas[i % days],
         )
         for i in range(count)
     ]
@@ -108,7 +127,7 @@ class Source:
         if self.before:
             self.before(body)
         rows = self.select(body)
-        response = json.loads(load_sample("stf", "collection/limites.json"))
+        response = copy.deepcopy(_limites_template())
         result = response["result"]
         result["hits"]["total"]["value"] = len(rows)
         start = body["from"]

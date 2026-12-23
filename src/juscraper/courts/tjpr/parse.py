@@ -5,12 +5,12 @@ from typing import TypeAlias
 
 import pandas as pd
 
-from juscraper.core.avisos import avisar
+from juscraper.common.avisos import avisar
+from juscraper.common.texto import chave_de_comparacao
 from juscraper.core.failures import falha_vira_linha
 from juscraper.core.html import HtmlElement, css_first, element_text, parse_html
-from juscraper.core.parse_utils import coerce_br_date_columns
+from juscraper.core.tabelas import coerce_br_date_columns
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
-from juscraper.utils.texto import chave_de_comparacao
 
 from .exceptions import EmentaPendenteWarning
 

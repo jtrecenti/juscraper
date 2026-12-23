@@ -3,9 +3,9 @@ import json
 
 import pandas as pd
 
+from juscraper.common.cnj import format_cnj
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
-from juscraper.core.parse_utils import coerce_date_columns, normalizar_colunas_texto
-from juscraper.utils.cnj import format_cnj
+from juscraper.core.tabelas import coerce_date_columns, normalizar_colunas_texto
 
 
 class TJRSBuscaError(_RecriaSemInit, HTTPSemanticError):

@@ -22,18 +22,17 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import pandas as pd
 
-from ...core.celula import celula_vazia, rotulo_da_celula
+from ...common.celula import celula_vazia, rotulo_da_celula
+from ...common.cnj import clean_cnj, format_cnj, numero_de_processo_valido
 from ...core.download import gravar_textos
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_NAO_ENCONTRADO,
-    LoteDeItens,
     avisar_falhas,
     capturar_falha_do_item,
-    consultar_em_lote,
     motivo_do_item,
 )
-from ...utils.cnj import clean_cnj, format_cnj, numero_de_processo_valido
+from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote
 from .processo import SINAL_NAO_ENCONTRADO
 from .tentativas import TentativasEsgotadasError
 
@@ -86,7 +85,7 @@ def baixar_processos(
     ``baixar`` devolve ``False`` quando a consulta diz não ter o número
     (``nao_encontrado``). A entrada que não é número de processo sai ``entrada_invalida``
     no laço (``valido=``), sem chamar ``baixar``. O laço é o de itens comum
-    (:func:`~juscraper.core.failures.consultar_em_lote`), com ou sem
+    (:func:`~juscraper.utils.consulta_em_lote.consultar_em_lote`), com ou sem
     ``retomada``: a exceção de cada CNJ sai com o motivo de
     :func:`motivo_do_processo`, com o destino de
     :func:`~juscraper.core.failures.destino_da_falha`, e o erro de cada um
@@ -187,7 +186,7 @@ class _Processo:
     pecas: str | None = None
 
     def motivo_na_pasta(self) -> str | None:
-        """O motivo do índice (``motivo_na_pasta`` de :func:`~juscraper.core.failures.consultar_em_lote`)."""
+        """O motivo do índice (``motivo_na_pasta`` de :func:`~juscraper.utils.consulta_em_lote.consultar_em_lote`)."""
         return self.motivo or self.pecas
 
 

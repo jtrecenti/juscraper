@@ -50,7 +50,7 @@ import dataclasses
 import itertools
 from typing import TypeGuard
 
-from juscraper.utils.busca_com_teto import BuscaComTeto
+from juscraper.utils.divisao import BuscaComTeto
 from tests._ast_do_pacote import achados_nos_raspadores, fora_das_excecoes, nome_de, nos_da_arvore
 
 TIPO_APAGADO = "ContagemComTeto"
@@ -113,7 +113,7 @@ def test_pelo_menos_sai_da_busca_com_teto():
     reprovados = fora_das_excecoes(achados_nos_raspadores(_linhas_com_pelo_menos), EXCECOES_PELO_MENOS)
     assert not reprovados, (
         f'"pelo menos" montado à mão, ou exceção que não vale mais: {reprovados}. Use busca.descrever(total) ou, no '
-        "laço próprio que não monta a busca, descrever_contagem(total, teto_da_contagem) (utils/busca_com_teto.py). "
+        "laço próprio que não monta a busca, descrever_contagem(total, teto_da_contagem) (utils/divisao/busca.py). "
         "Exceção deliberada vai em EXCECOES_PELO_MENOS, com o número de ocorrências e o motivo."
     )
 
@@ -159,10 +159,10 @@ def test_busca_abaixo_do_teto_nao_vai_a_divisao():
 def test_o_gate_reconhece_a_divisao_direta():
     """Metateste: o import e a chamada, solta ou pelo módulo, reprovam; ``baixar_com_teto`` passa."""
     codigo = (
-        "from juscraper.utils.divisao_por_data import baixar_com_teto, baixar_dividindo_por_data\n"
+        "from juscraper.utils.divisao import baixar_com_teto, baixar_dividindo_por_data\n"
         "baixar_com_teto(busca, None, None, None, OpcoesDaColeta(auto_chunk=True))\n"
         "baixar_dividindo_por_data(busca, None, None)\n"
-        "divisao_por_data.baixar_dividindo_por_data(busca, None, None)\n"
+        "divisao.baixar_dividindo_por_data(busca, None, None)\n"
     )
     assert _linhas_com_a_divisao(ast.parse(codigo)) == [1, 3, 4]
 

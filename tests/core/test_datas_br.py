@@ -4,7 +4,7 @@ Cada raspador lia a data brasileira do portal do seu jeito (``split("/")``,
 ``strptime``, ``pd.to_datetime`` com ``"%d/%m/%Y"``, regex), com rigores
 diferentes: o Falcão aceitava ``"1/2/24"`` como ano 24, o ``strptime`` aceita
 dia e mês com um dígito, o eSAJ recusava os dois. A trava de documento fora
-da janela (``data_do_item`` em ``utils/divisao_por_data.py``) fica tão forte
+da janela (``data_do_item`` em ``utils/divisao/coleta.py``) fica tão forte
 quanto o parser mais frouxo, então a leitura passa por um helper só.
 """
 from __future__ import annotations
@@ -17,7 +17,8 @@ import pandas as pd
 import pytest
 
 from juscraper.aggregators.falcao.parse import data_juntada
-from juscraper.core.parse_utils import coerce_br_date_columns, ler_data_br, ler_data_hora_br, ler_data_iso
+from juscraper.common.datas import ler_data_br, ler_data_hora_br, ler_data_iso
+from juscraper.core.tabelas import coerce_br_date_columns
 from tests._ast_do_pacote import (
     CONVERSORES_DA_DATA_DO_USUARIO,
     argumento_nomeado,
@@ -26,6 +27,7 @@ from tests._ast_do_pacote import (
     nome_chamado,
     nos_com_escopo,
 )
+from tests._tooling import exigir_sem_sobra
 
 
 @pytest.mark.parametrize(
@@ -132,7 +134,7 @@ def test_ler_data_hora_br_guarda_a_hora_com_a_regra_estrita(texto, esperado):
 # (arquivo, escopo) que podem ler ``DD/MM/AAAA`` sem ``ler_data_br``.
 PERMITIDOS = {
     # Entrada do usuário, tolerante de propósito (aceita "1/2/2024"); sai no formato do backend.
-    ("utils/params.py", "<módulo>"),
+    ("common/datas.py", "<módulo>"),
 }
 
 
@@ -155,16 +157,22 @@ def _le_data_br_solta(no: ast.AST) -> TypeGuard[ast.Call | ast.Tuple | ast.List]
 
 
 def test_data_br_do_portal_so_por_ler_data_br():
-    violacoes = [
-        f"src/juscraper/{caminho}:{no.lineno} em {escopo}"
+    soltas = [
+        (caminho, escopo, no.lineno)
         for caminho, arvore in arvores_do_pacote().items()
         for escopo, no, _ in nos_com_escopo(arvore)
-        if _le_data_br_solta(no) and (caminho, escopo) not in PERMITIDOS
+        if _le_data_br_solta(no)
+    ]
+    violacoes = [
+        f"src/juscraper/{caminho}:{linha} em {escopo}"
+        for caminho, escopo, linha in soltas
+        if (caminho, escopo) not in PERMITIDOS
     ]
     assert violacoes == [], (
         "Leitura de DD/MM/AAAA fora de ler_data_br/coerce_br_date_columns "
-        "(juscraper.core.parse_utils), que aplicam a regra estrita:\n" + "\n".join(violacoes)
+        "(juscraper.common.datas e juscraper.core.tabelas), que aplicam a regra estrita:\n" + "\n".join(violacoes)
     )
+    exigir_sem_sobra("PERMITIDOS", PERMITIDOS, {(caminho, escopo) for caminho, escopo, _ in soltas})
 
 
 def test_regra_contra_parser_solto_pega_os_formatos_antigos():
@@ -193,7 +201,7 @@ def _le_entrada_pelo_leitor_do_portal(no: ast.AST) -> TypeGuard[ast.Call]:
 
 
 def test_data_do_usuario_so_por_ler_data_usuario():
-    """A data do usuário vira ``date`` por ``ler_data_usuario`` (``utils/params.py``), não pelo leitor do portal."""
+    """A data do usuário vira ``date`` por ``ler_data_usuario`` (``common/datas.py``), não pelo leitor do portal."""
     violacoes = [
         f"src/juscraper/{caminho}:{no.lineno} em {escopo}"
         for caminho, arvore in arvores_do_pacote().items()
@@ -203,7 +211,7 @@ def test_data_do_usuario_so_por_ler_data_usuario():
     assert violacoes == []
     for codigo in (
         "ler_data_br(coerce_brazilian_date(v, F))",
-        "parse_utils.ler_data_br(params.coerce_brazilian_date(v, F))",
+        "datas.ler_data_br(datas.coerce_brazilian_date(v, F))",
         "ler_data_br(to_br_date(v))",
     ):
         assert _le_entrada_pelo_leitor_do_portal(ast.parse(codigo, mode="eval").body), codigo

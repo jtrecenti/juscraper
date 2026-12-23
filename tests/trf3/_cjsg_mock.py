@@ -8,10 +8,11 @@ corpo sintético, porque o ``requests`` só precisa do ``Location``.
 """
 from __future__ import annotations
 
+import functools
 import re
 
+import lxml.html
 import responses
-from bs4 import BeautifulSoup
 from responses.matchers import query_param_matcher, urlencoded_params_matcher
 
 from juscraper.courts.trf3.cjsg_download import BASE_URL, BASES, INDEX_URL, PAGE_URL, SEARCH_URL
@@ -143,6 +144,7 @@ def corpo_busca(**campos: str) -> dict[str, str]:
     return body
 
 
+@functools.cache
 def pagina_com_documentos(html: str, n: int) -> str:
     """O sample com ``n`` documentos: os dele, repetidos com outro processo até ``n``.
 
@@ -151,13 +153,15 @@ def pagina_com_documentos(html: str, n: int) -> str:
     (``exigir_pagina_cheia``): os contratos de 30 e 50 por página servem a
     página 1 completada.
     """
-    soup = BeautifulSoup(html, "html.parser")
-    documentos = soup.select(SELETOR_DOCUMENTO)
+    doc = lxml.html.fromstring(html)
+    documentos = doc.cssselect(SELETOR_DOCUMENTO)
+    originais = [lxml.html.tostring(elemento, encoding="unicode") for elemento in documentos]
     ultimo = documentos[-1]
-    for indice in range(len(documentos), n):
-        marcado = _CNJ_RE.sub(rf"\1/c{indice}", str(documentos[indice % len(documentos)]))
-        copia = BeautifulSoup(marcado, "html.parser").select_one(SELETOR_DOCUMENTO)
-        assert copia is not None
-        ultimo.insert_after(copia)
-        ultimo = copia
-    return str(soup)
+    pai = ultimo.getparent()
+    assert pai is not None
+    posicao = pai.index(ultimo) + 1
+    for indice in range(len(originais), n):
+        marcado = _CNJ_RE.sub(rf"\1/c{indice}", originais[indice % len(originais)])
+        pai.insert(posicao, lxml.html.fromstring(marcado))
+        posicao += 1
+    return lxml.html.tostring(doc, encoding="unicode")

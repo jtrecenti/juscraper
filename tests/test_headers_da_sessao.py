@@ -17,7 +17,7 @@ O gate do ``Accept-Encoding`` reprova a chave literal, em dicionário ou
 atribuída, qualquer que seja o valor. A chave guardada em variável passa.
 
 O gate da sessão reprova a sessão do ``requests`` criada fora de
-``core/http.py::nova_sessao`` (a classe, o pedido avulso e o import desses
+``core/sessao.py::nova_sessao`` (a classe, o pedido avulso e o import desses
 nomes), que ficaria sem o gancho ``conferir_compressao``. A classe guardada
 em variável ou recebida de fora passa.
 """
@@ -175,7 +175,7 @@ CRIAM_SESSAO = {"Session", "session", "request", "get", "post", "put", "patch", 
 
 # caminho -> (ocorrências, motivo)
 SESSOES_CRIADAS: dict[str, tuple[int, str]] = {
-    "core/http.py": (1, "SessaoComPrazo, que nova_sessao cria com o gancho conferir_compressao"),
+    "core/sessao.py": (1, "SessaoComPrazo, que nova_sessao cria com o gancho conferir_compressao"),
 }
 
 
@@ -208,7 +208,7 @@ def test_sessao_so_por_nova_sessao():
     """
     reprovados = fora_das_excecoes(achados_no_pacote(_linhas_que_criam_sessao), SESSOES_CRIADAS)
     assert not reprovados, (
-        f"Sessão do requests criada fora de core/http.py::nova_sessao: {reprovados}. Use nova_sessao(), que põe o "
+        f"Sessão do requests criada fora de core/sessao.py::nova_sessao: {reprovados}. Use nova_sessao(), que põe o "
         "gancho conferir_compressao (a compressão que o urllib3 não descomprime vira erro, e não corpo cru); "
         "o pedido avulso vai por "
         "`with nova_sessao() as sessao:`."

@@ -14,7 +14,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...utils.params import exigir_algum_criterio
+from ...schemas.cjsg import exigir_algum_criterio
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJPEScraper``.
 TipoDecisao = Literal["acordaos", "monocraticas", "todos"]

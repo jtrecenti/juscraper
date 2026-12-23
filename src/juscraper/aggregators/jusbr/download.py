@@ -12,11 +12,11 @@ from typing import Any
 
 import requests
 
+from ...common.cnj import clean_cnj
+from ...common.logging_cfg import redact_headers
+from ...core.corpo_json import exigir_json
 from ...core.exceptions import InvalidJSONResponseError
 from ...core.failures import e_status
-from ...core.parse_utils import exigir_json
-from ...utils.cnj import clean_cnj
-from ...utils.logging_cfg import redact_headers
 
 logger = logging.getLogger(__name__)
 

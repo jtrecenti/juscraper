@@ -18,7 +18,7 @@ import pytest
 
 from tests._docs_readme_index import EXTRAS_INTERNOS
 from tests._helpers import gerador_docs
-from tests._tooling import carregar_script
+from tests._tooling import carregar_script, exigir_sem_sobra
 
 RAIZ = Path(__file__).resolve().parents[1]
 DOCS = RAIZ / "docs"
@@ -117,6 +117,7 @@ def test_readme_aponta_para_tribunais_sem_duplicar_status_e_avisos():
 
 def test_extras_documentados():
     pyproject = tomllib.loads((RAIZ / "pyproject.toml").read_text(encoding="utf-8"))
+    exigir_sem_sobra("EXTRAS_INTERNOS", EXTRAS_INTERNOS, pyproject["project"]["optional-dependencies"])
     extras = set(pyproject["project"]["optional-dependencies"]) - set(EXTRAS_INTERNOS)
     na_pagina = set(re.findall(r"^\| `(\w+)` \|", _secoes(SETUP)["Extras opcionais"], re.MULTILINE))
     assert na_pagina == extras, "docs/setup.md > Extras opcionais lista cada extra do pyproject.toml"

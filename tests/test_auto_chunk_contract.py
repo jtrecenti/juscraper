@@ -12,8 +12,8 @@ import pytest
 import requests
 
 import juscraper as jus
+from juscraper.common.datas import ler_data_br, ler_data_iso
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.core.parse_utils import ler_data_br, ler_data_iso
 from tests._helpers import CasoAutoChunk
 from tests.tjba._cjsg_auto_chunk_contract import AUTO_CHUNK as TJBA
 from tests.tjmg._cjsg_auto_chunk_contract import AUTO_CHUNK as TJMG

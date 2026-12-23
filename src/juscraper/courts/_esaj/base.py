@@ -23,16 +23,12 @@ import pandas as pd
 import requests
 from pydantic import BaseModel
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.datas import ler_data_br, to_br_date
 from ...core.base import PastaDeDownloadMixin
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.parse_utils import ler_data_br
 from ...utils.pagination.retomada import Retomada
-from ...utils.params import (
-    apply_input_pipeline_search,
-    normalize_pesquisa,
-    to_br_date,
-)
+from ...utils.params import apply_input_pipeline_search, normalize_pesquisa
 from .download import (
     HEADERS_DO_ESAJ,
     download_cjsg_pages,

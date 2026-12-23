@@ -1,6 +1,6 @@
 """Guarda do laço de itens: estrutura de lote que repete campo de ``LoteDeItens`` compõe-o.
 
-``LoteDeItens`` (``core/failures.py``) é a estrutura do laço de itens comum
+``LoteDeItens`` (``utils/consulta_em_lote.py``) é a estrutura do laço de itens comum
 (``consultar``, ``falha``, ``sleep_time``, ``encerrar``, ``valido``,
 ``tabela_do_item``, ``motivo_na_pasta``). A estrutura que acrescenta algo ao
 laço (``ColetaPorItem``, ``LoteEmDuasRodadas``) guarda um ``LoteDeItens`` e

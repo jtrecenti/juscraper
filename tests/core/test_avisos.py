@@ -8,7 +8,7 @@ from typing import TypeGuard
 
 import pytest
 
-from juscraper.core.avisos import avisar
+from juscraper.common.avisos import avisar
 from juscraper.core.failures import avisar_falhas
 from juscraper.schemas.mixins import DownloadPecasMixin
 from tests._ast_do_pacote import arvores_do_pacote, importa_modulo, nos_da_arvore
@@ -41,7 +41,7 @@ def _emite_aviso_direto(no: ast.AST) -> TypeGuard[ast.Attribute | ast.ImportFrom
     # Pega a referência, e não só a chamada: ``w = warnings.warn`` e
     # ``partial(warnings.warn, ...)`` também emitem sem passar por ``avisar``.
     if isinstance(no, ast.Attribute):
-        return ast.unparse(no) in {"warnings.warn", "warnings.warn_explicit"}
+        return no.attr in {"warn", "warn_explicit"} and isinstance(no.value, ast.Name) and no.value.id == "warnings"
     if not importa_modulo(no, "warnings"):
         return False
     if isinstance(no, ast.ImportFrom):
@@ -57,7 +57,7 @@ def test_nenhum_warnings_warn_fora_de_avisos():
     diretos = [
         f"{caminho}:{no.lineno}"
         for caminho, arvore in arvores_do_pacote().items()
-        if caminho != "core/avisos.py"
+        if caminho != "common/avisos.py"
         for no in nos_da_arvore(arvore)
         if _emite_aviso_direto(no)
     ]
@@ -93,7 +93,7 @@ def test_filtro_de_aviso_continua_valendo():
 
 
 def test_aviso_em_validador_pydantic_pula_os_quadros_do_pydantic():
-    """Mesmo sem importar pydantic no topo de ``core/avisos.py``, o aviso aponta para quem validou."""
+    """Mesmo sem importar pydantic no topo de ``common/avisos.py``, o aviso aponta para quem validou."""
 
     class _Modelo(DownloadPecasMixin):
         pass

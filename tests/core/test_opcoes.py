@@ -2,8 +2,8 @@
 import pandas as pd
 import pytest
 
+from juscraper.common.datas import OpcoesDoIntervalo, validate_intervalo_datas
 from juscraper.utils.pagination.laco import OpcoesDoLaco
-from juscraper.utils.params import OpcoesDoIntervalo, validate_intervalo_datas
 
 
 def test_opcao_desconhecida_levanta_type_error():
@@ -18,7 +18,7 @@ def test_opcao_obrigatoria_ausente_levanta_type_error():
 
 def test_opcoes_sao_imutaveis():
     with pytest.raises(AttributeError):
-        OpcoesDoIntervalo().max_dias = 1  # type: ignore[misc]  # frozen
+        OpcoesDoIntervalo().max_anos = 1  # type: ignore[misc]  # frozen
 
 
 def test_helper_aceita_o_padrao_sem_opcoes():

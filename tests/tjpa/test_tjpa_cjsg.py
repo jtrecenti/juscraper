@@ -11,7 +11,7 @@ from juscraper.courts.tjpa.client import TJPAScraper
 from juscraper.courts.tjpa.download import _RESPOSTA, MAX_RESULTS, build_cjsg_payload, post_cjsg
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from juscraper.courts.tjpa.subdivisao import Pedaco, pedacos_do_dia
-from juscraper.utils.busca_com_teto import ForaDasListas
+from juscraper.utils.divisao import ForaDasListas
 from tests._cjsg_integracao import CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 from tests.fixtures.capture._util import request_fn_da_sessao

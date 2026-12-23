@@ -26,8 +26,8 @@ import requests
 
 import juscraper as jus
 from juscraper.core.anti_bot import BROWSER_HEADERS
+from juscraper.core.corpo_json import corpo_json
 from juscraper.core.exceptions import BotChallengeBlockedError, DesafioF5Error
-from juscraper.core.parse_utils import corpo_json
 from juscraper.courts.tjro.download import BASE_URL, RESULTS_PER_PAGE, build_cjsg_payload, conferir_bloqueio
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 

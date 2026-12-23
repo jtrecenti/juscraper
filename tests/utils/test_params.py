@@ -6,17 +6,15 @@ from datetime import date, datetime
 import pandas as pd
 import pytest
 
-from juscraper.utils.params import (
-    OPEN_ENDED_DATE_FLOOR,
-    OpcoesDeDatasAbertas,
+from juscraper.common.datas import (
     OpcoesDoIntervalo,
     coerce_brazilian_date,
     converter_intervalo_usuario,
-    fill_open_ended_dates,
     ler_data_usuario,
     to_br_date,
     validate_intervalo_datas,
 )
+from juscraper.utils.params import OpcoesDeDatasAbertas, fill_open_ended_dates
 
 
 @pytest.mark.parametrize("entrada", [
@@ -159,11 +157,6 @@ def test_fill_open_ended_publicacao_rotulo():
     assert datas["data_julgamento_fim"] is None
 
 
-def test_open_ended_date_floor_constant():
-    """A constante de floor é a data zero pragmática do judiciário digital."""
-    assert OPEN_ENDED_DATE_FLOOR == "01/01/1990"
-
-
 @pytest.mark.parametrize("entrada", [
     "01/03/2024",
     "01-03-2024",
@@ -212,7 +205,7 @@ def test_validate_intervalo_datas_confere_o_limite_sozinho(lado, valor):
 
 @pytest.mark.parametrize("limites", [("01/03/2024", None), (None, "01/03/2024"), (None, None)])
 def test_validate_intervalo_datas_aceita_limite_sozinho_valido(limites):
-    validate_intervalo_datas(limites[0], limites[1], OpcoesDoIntervalo(max_dias=1))
+    validate_intervalo_datas(limites[0], limites[1], OpcoesDoIntervalo(max_anos=1))
 
 
 def test_converter_intervalo_usuario_converte_e_nao_completa():
