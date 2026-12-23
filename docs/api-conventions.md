@@ -462,6 +462,7 @@ dependia disso.
 | TRF5 e TJPE | `cpopg`, `cpopg_parse` | `data_distribuicao`; `data` das listas `movimentacoes` e `documentos` | `data_hora` nas duas listas |
 | TRF6 | `cpopg`, `cpopg_parse` | `data_autuacao`; `data` da lista `movimentacoes` | `data_hora_autuacao`; `data_hora` da lista, que era o texto |
 | TJPE | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
+| TJMT | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
 | STM | `listar_processos` | `data_autuacao` (era `datetime`) | `data_hora_autuacao` |
 | STM | `movimentacoes` | `data` (era `datetime`) | `data_hora` |
 | PDPJ | `cpopg`, `pesquisa` | `data_atualizacao`; em `pesquisa`, também `data_ultimo_movimento` e `data_primeiro_ajuizamento` | `data_hora_*` de cada uma |

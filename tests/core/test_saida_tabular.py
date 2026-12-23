@@ -26,7 +26,7 @@ from juscraper import _SCRAPERS
 from juscraper.aggregators.pdpj.client import PdpjScraper
 from juscraper.core.base import BaseScraper
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.core.tabelas import coerce_date_columns
+from juscraper.core.tabelas import coerce_iso_date_columns
 from tests._helpers import classe_da_sigla
 
 
@@ -309,7 +309,7 @@ def test_ausente_da_coluna_object_de_datas_sai_nat():
 def test_coluna_de_datas_do_parser_continua_com_nat():
     class Datas(BaseScraper):
         def tabela(self) -> pd.DataFrame:
-            return coerce_date_columns(pd.DataFrame({"data": ["2024-03-10", None]}), ["data"])
+            return coerce_iso_date_columns(pd.DataFrame({"data": ["2024-03-10", None]}), ["data"])
 
     valores = Datas("teste").tabela()["data"].tolist()
 

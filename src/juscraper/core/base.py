@@ -35,12 +35,15 @@ def _ausente_a_trocar(coluna: pd.Series) -> object:
     ausentes = coluna.isna()
     if not ausentes.any():
         return False
-    presentes = coluna[~ausentes]
+    presentes, vazios = coluna[~ausentes], coluna[ausentes]
     # Coluna de datas em ``object`` é data, não texto: o ausente sai ``NaT``,
-    # como nas colunas ``datetime64`` ("Datas na saída" do CONTRIBUTING).
+    # como nas colunas ``datetime64`` ("Datas na saída" do CONTRIBUTING). A toda
+    # vazia é de datas quando o conversor já a deixou em ``NaT``.
+    if presentes.empty and all(valor is pd.NaT for valor in vazios):
+        return False
     if not presentes.empty and all(isinstance(valor, (datetime.date, datetime.time)) for valor in presentes):
-        return pd.NaT if any(valor is not pd.NaT for valor in coluna[ausentes]) else False
-    return False if all(valor is None for valor in coluna[ausentes]) else None
+        return pd.NaT if any(valor is not pd.NaT for valor in vazios) else False
+    return False if all(valor is None for valor in vazios) else None
 
 
 def _texto_ausente_como_none(tabela: pd.DataFrame) -> pd.DataFrame:

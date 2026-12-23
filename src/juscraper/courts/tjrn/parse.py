@@ -8,7 +8,7 @@ import pandas as pd
 from juscraper.common.cnj import format_cnj
 from juscraper.common.datas import e_data_ausente
 from juscraper.common.texto import html_para_texto
-from juscraper.core.tabelas import coerce_date_columns, esvaziar_data_ausente
+from juscraper.core.tabelas import coerce_iso_date_columns, esvaziar_data_ausente
 
 #: Como o índice grava a data que falta nas decisões vindas do SAJ: 30/12/1899, o "zero" de data do
 #: Delphi e do OLE, em ``dt_assinatura_teor``, ``dt_assinatura_ementa`` e ``dt_publicacao`` ao mesmo
@@ -101,7 +101,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         return df
 
     esvaziar_data_ausente(df, ["data_publicacao"], DATA_AUSENTE)
-    coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
+    coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"], com_hora=True)
 
     df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
 

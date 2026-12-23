@@ -17,37 +17,6 @@ from ..common.datas import e_data_ausente, ler_data_br, ler_data_e_hora_br, ler_
 from ..common.texto import normalizar_texto
 
 
-def coerce_date_columns(
-    df: pd.DataFrame,
-    cols: list[str],
-    *,
-    date_format: str | None = None,
-) -> pd.DataFrame:
-    """Coage colunas para ``date`` via ``pd.to_datetime(..., errors="coerce").dt.date``.
-
-    Mutação **in-place** + retorno; colunas ausentes são ignoradas.
-
-    Args:
-        df: DataFrame alvo.
-        cols: Nomes de coluna candidatas a normalizar.
-        date_format: Formato repassado a ``pd.to_datetime`` (``"ISO8601"``,
-            ``"%Y-%m-%d"``); ``None`` deixa o pandas inferir. Para ``DD/MM/AAAA``,
-            use :func:`coerce_br_date_columns`.
-
-    Returns:
-        O próprio ``df``.
-
-    Examples: Exemplo
-        >>> coerce_date_columns(df, ["data_julgamento"], date_format="%Y-%m-%d")
-    """
-    if df.empty:
-        return df
-    for col in cols:
-        if col in df.columns:
-            df[col] = pd.to_datetime(df[col], format=date_format, errors="coerce").dt.date
-    return df
-
-
 def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> pd.DataFrame:
     """Troca por ``None`` a data com que o backend grava a que falta.
 

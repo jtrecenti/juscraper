@@ -51,6 +51,8 @@ LINHA_JANELA = {
     "sigla_classe_feito": None,
     "data_julgamento": "2025-03-10T00:00:00",
     "data_publicacao": "2025-03-14T17:03:41.299",
+    "data_hora_julgamento": "2025-03-10T00:00:00",
+    "data_hora_publicacao": "2025-03-14T17:03:41.299",
     "instancia": "Segunda",
     "origem": "PJe",
     "julgamento": "Não-Provimento",
@@ -80,6 +82,8 @@ LINHA_MONOCRATICA = {
     "sigla_classe_feito": None,
     "data_julgamento": "2021-04-26T21:54:06.253",
     "data_publicacao": "0001-01-01T00:00:00",
+    "data_hora_julgamento": "2021-04-26T21:54:06.253",
+    "data_hora_publicacao": "0001-01-01T00:00:00",
     "instancia": "Segunda",
     "origem": "PJe",
     "julgamento": "Desistência",
@@ -112,7 +116,7 @@ def test_cjsg_parse_le_a_monocratica_sem_conteudo_e_sem_data_de_publicacao():
 
 
 def test_dataframe_publico_converte_as_datas_e_esvazia_01_01_0001():
-    """No DataFrame de ``cjsg_parse``, as datas viram ``date``; a gravada como 01/01/0001 sai vazia (``NaT``).
+    """No DataFrame de ``cjsg_parse``, as datas viram ``date``, com a hora em ``data_hora_*``; 01/01/0001 sai ``NaT``.
 
     O pandas 3 lê 01/01/0001 como data válida: sem o esvaziamento, ela sairia como ``date(1, 1, 1)``.
     """
@@ -121,10 +125,20 @@ def test_dataframe_publico_converte_as_datas_e_esvazia_01_01_0001():
     primeira_monocratica = len(cjsg_parse([janela]))
 
     assert list(tabela.columns) == list(CJSG_COLUMNS)
-    assert tabela.iloc[5].to_dict() == {**LINHA_JANELA, "data_julgamento": date(2025, 3, 10),
-                                        "data_publicacao": date(2025, 3, 14)}
-    assert tabela.iloc[primeira_monocratica].to_dict() == {**LINHA_MONOCRATICA, "data_julgamento": date(2021, 4, 26),
-                                         "data_publicacao": pd.NaT}
+    assert tabela.iloc[5].to_dict() == {
+        **LINHA_JANELA,
+        "data_julgamento": date(2025, 3, 10),
+        "data_publicacao": date(2025, 3, 14),
+        "data_hora_julgamento": pd.Timestamp("2025-03-10T00:00:00"),
+        "data_hora_publicacao": pd.Timestamp("2025-03-14T17:03:41.299"),
+    }
+    assert tabela.iloc[primeira_monocratica].to_dict() == {
+        **LINHA_MONOCRATICA,
+        "data_julgamento": date(2021, 4, 26),
+        "data_publicacao": pd.NaT,
+        "data_hora_julgamento": pd.Timestamp("2021-04-26T21:54:06.253"),
+        "data_hora_publicacao": pd.NaT,
+    }
 
 
 def _sem_resultados() -> dict:

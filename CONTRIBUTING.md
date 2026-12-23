@@ -95,10 +95,10 @@ Coluna de data é a que o juscraper nomeia `data`, `data_*` ou `dt_*`, também n
 - [ ] onde a fonte dá a hora, ela fica: a data com a hora sai em `datetime`, sem fuso (como a fonte a mostra), numa coluna `data_hora*` ao lado da `data*` (`data_distribuicao` e `data_hora_distribuicao`; `data` e `data_hora` nas movimentações);
 - [ ] a que falta, e o texto fora do formato, sai `NaT` na coluna e `None` na tabela aninhada (lista de dicionários numa célula); a fachada dos raspadores troca por `NaT` o `None` e o `NaN` que sobram na coluna de datas;
 - [ ] o "zero" do sistema (30/12/1899, 01/01/1970) sai vazio, por `esvaziar_data_ausente` antes da conversão (ver `tests/test_data_ausente_na_saida.py`);
-- [ ] o conversor é o do formato, de `juscraper.core.tabelas`: `coerce_br_date_columns` para `DD/MM/AAAA` e `coerce_iso_date_columns` para `AAAA-MM-DD`, e, onde a fonte dá a hora, `coerce_br_date_and_datetime_columns` e `coerce_iso_date_and_datetime_columns`, que leem o texto uma vez e preenchem a `data*` e a `data_hora*` ao lado (o `pd.to_datetime` de `coerce_date_columns` esvazia no pandas 2 a data depois de 2262 e levanta com fusos misturados no lote); na tabela aninhada e na linha montada célula a célula, `ler_data_br` e `ler_data_iso`, ou, com a hora, `ler_data_e_hora_br` e `ler_data_e_hora_iso`, de `juscraper.common.datas`;
+- [ ] o conversor é o do formato, de `juscraper.core.tabelas`: `coerce_br_date_columns` para `DD/MM/AAAA` e `coerce_iso_date_columns` para `AAAA-MM-DD`, e, onde a fonte dá a hora, `coerce_br_date_and_datetime_columns` e `coerce_iso_date_and_datetime_columns`, que leem o texto uma vez e preenchem a `data*` e a `data_hora*` ao lado (o `pd.to_datetime` esvazia no pandas 2 a data depois de 2262, infere o formato e levanta com fusos misturados no lote); na tabela aninhada e na linha montada célula a célula, `ler_data_br` e `ler_data_iso`, ou, com a hora, `ler_data_e_hora_br` e `ler_data_e_hora_iso`, de `juscraper.common.datas`;
 - [ ] a conversão fica onde a tabela se monta, antes de a `retomada` gravá-la, e o schema de saída declara `date | None` na `data*` e `datetime | None` na `data_hora*`.
 
-A guarda é `tests/test_datas_na_saida.py`: reprova a célula de coluna de data fora do tipo do nome nos samples de todo endpoint (e a coluna de outro nome que o Output declara `date` ou `datetime`, como `hora_inicio` do STM), e o campo `data*` de Output que não declara o tipo do nome. A lista `DATAS_FORA_DO_TIPO` traz as exceções, com o motivo, e só diminui.
+A guarda é `tests/test_datas_na_saida.py`: reprova a célula de coluna de data fora do tipo do nome nos samples de todo endpoint (e a coluna de outro nome que o Output declara `date` ou `datetime`, como `hora_inicio` do STM), e o campo `data*` de Output que não declara o tipo do nome, e o módulo de `src` que chama `pd.to_datetime`. As listas `DATAS_FORA_DO_TIPO` e `PD_TO_DATETIME_PERMITIDO` trazem as exceções, com o motivo, e só diminuem.
 
 Limites conhecidos:
 
@@ -107,7 +107,7 @@ Limites conhecidos:
 - o `historico` do `cposg` do TJSP é lista de células sem nome, em texto;
 - a hora com fuso (`Z`, `-03:00`) não vira `data_hora*`: o `ler_data_e_hora_iso` a deixa de fora, porque pediria a conversão para o horário local. Nos `cjsg` que a recebem assim (TJRS, TJES, TJBA, TJDFT, parte do TJMT), ela é quase sempre a meia-noite de Brasília escrita em UTC (`T03:00:00Z`), e a data sai sem a hora;
 - o PDPJ não diz o fuso da hora (`2020-04-22T19:28:49.17`): `data_hora*` sai como veio, sem conferência de que seja o horário de Brasília;
-- a coluna sem nenhuma data (todas faltando, como na tabela só com linhas de falha) sai com `None`, e não `NaT`: a fachada só reconhece a coluna de datas pelo valor. Pela mesma razão, a `data_hora*` sem nenhuma hora, ou da tabela vazia, fica em `object`, e não em `datetime64`;
+- a coluna de data que não passou pelo conversor e não tem nenhuma data (como na tabela só com linhas de falha) sai com `None`, e não `NaT`: a fachada reconhece a coluna de datas pelo valor. A `data_hora*` da tabela vazia fica em `object`, e não em `datetime64`;
 - a pasta de `retomada` gravada por uma versão anterior guarda as tabelas no tipo antigo e sem as colunas `data_hora*`.
 
 ## Bloqueio anti-bot

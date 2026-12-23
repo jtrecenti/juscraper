@@ -17,6 +17,11 @@ tipo só em toda a biblioteca: ``date`` e ``datetime`` não se comparam.
   endpoints sem sample.
 - :data:`DATAS_FORA_DO_TIPO`: a coluna que fica fora do tipo, com o motivo. A
   lista só diminui: a entrada cujos samples já saem no tipo reprova.
+- :func:`test_data_em_texto_sai_pelo_conversor_do_formato`: nenhum módulo de
+  ``src`` lê data com ``pd.to_datetime``, que no pandas 2 esvazia a data depois
+  de 2262 e infere o formato; o conversor é o do formato (``ler_data_*`` e
+  ``coerce_*_date_columns``). :data:`PD_TO_DATETIME_PERMITIDO` traz o uso que
+  não lê texto, com o motivo, e também só diminui.
 """
 from __future__ import annotations
 
@@ -24,6 +29,7 @@ import math
 import re
 from collections.abc import Iterator
 from datetime import date, datetime
+from pathlib import Path
 from typing import get_args
 
 import pandas as pd
@@ -46,6 +52,13 @@ DATAS_FORA_DO_TIPO: dict[tuple[str, str, str], str] = {
     # Medido nos samples de 23/12/2026: 18 de 174 datas são intervalos.
     ("stm", "listar_processos", "data_crime"): "texto livre do portal, com intervalo ('08/01/2010 a 08/01/2010')",
 }
+
+#: Módulo de ``src/juscraper`` que chama ``pd.to_datetime``, com o motivo; nenhum deles lê data em texto.
+PD_TO_DATETIME_PERMITIDO: dict[str, str] = {
+    "courts/stm/listar_sessoes_parse.py": "passa a datetime64 os datetime que ler_data_hora_br já leu",
+}
+
+_SRC = Path(__file__).resolve().parents[1] / "src" / "juscraper"
 
 
 def _tipo_do_nome(nome: str) -> type | None:
@@ -123,3 +136,17 @@ def test_datas_fora_do_tipo_ainda_casam_com_os_samples():
         for _, coluna, _ in _datas_fora_do_tipo(tribunal, endpoint)
     }
     exigir_sem_sobra("DATAS_FORA_DO_TIPO", DATAS_FORA_DO_TIPO, fora)
+
+
+def test_data_em_texto_sai_pelo_conversor_do_formato():
+    usos = {
+        caminho.relative_to(_SRC).as_posix()
+        for caminho in _SRC.rglob("*.py")
+        if "to_datetime(" in caminho.read_text(encoding="utf-8")
+    }
+    novos = sorted(usos - set(PD_TO_DATETIME_PERMITIDO))
+    assert not novos, (
+        "pd.to_datetime em src: leia a data com o conversor do formato (ler_data_br, ler_data_iso, "
+        f"coerce_br_date_columns, coerce_iso_date_columns e os de data e hora): {novos}"
+    )
+    exigir_sem_sobra("PD_TO_DATETIME_PERMITIDO", PD_TO_DATETIME_PERMITIDO, usos)
