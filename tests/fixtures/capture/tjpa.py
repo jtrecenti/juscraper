@@ -81,14 +81,14 @@ def main() -> None:
     # Em ``ignorar``, palavras de falsos nomes ("Tema Repetitivo") usadas em outro sentido e os magistrados citados;
     # em ``partes``, as partes que só o texto livre cita (22/12/2026).
     with lote_pseudonimizado(
-        ignorar=("BRASIL", "Brasil", "Direitos", "EXTENSÃO", "NESSA", "PARÁ", "PORTAL", "Tema", "Mauro"),
+        ignorar=("Direitos", "EXTENSÃO", "NESSA", "PARÁ", "PORTAL", "Tema", "Mauro"),
         partes=("Luiz Fernando Freire Ferreira", "LILIANE MARIA SILVA DE CARVALHO", "MAURO TAVARES DA SILVA"),
     ):
         _capture(scraper, dest, "dano moral", 1, "results_normal_page_01.json")
     # "Código de Processo Penal Brasileiro" e "Conselho de Sentença".
     with lote_pseudonimizado(ignorar=("Brasileiro", "Conselho")):
         _capture(scraper, dest, "dano moral", 2, "results_normal_page_02.json")
-    with lote_pseudonimizado(ignorar=("Brasil", "CONDUTA", "EXTENSÃO", "Misto", "NESSA", "SOCIAL", "Transtorno")):
+    with lote_pseudonimizado(ignorar=("CONDUTA", "EXTENSÃO", "Misto", "NESSA", "SOCIAL", "Transtorno")):
         _capture(scraper, dest, "mandado de seguranca", 1, "single_page.json")
     _capture(scraper, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json")
     capturar_divisao(scraper, dest)
@@ -110,7 +110,7 @@ def capturar_divisao(scraper: TJPAScraper, dest) -> None:
     # Ficam o juiz convocado Sérgio Augusto e a procuradora de justiça; "SEAP", "JULGAR" e "PREJUDICADO"
     # são da secretaria e do dispositivo; o paciente e o advogado réu só aparecem no texto livre.
     with lote_pseudonimizado(
-        ignorar=("AUGUSTO", "BRASIL", "JULGAR", "LOBATO", "PREJUDICADO", "SEAP"),
+        ignorar=("AUGUSTO", "JULGAR", "LOBATO", "PREJUDICADO", "SEAP"),
         partes=("ARTHUR BARRAL DE FARIAS", "AUGUSTO DA COSTA MARINHO"),
         representantes=("FABIO AUGUSTO QUEIROZ DAS NEVES",),
     ):

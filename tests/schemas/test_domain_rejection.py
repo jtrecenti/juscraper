@@ -38,6 +38,7 @@ from juscraper.courts.tjrn.schemas import InputCJSGTJRN
 from juscraper.courts.tjro.schemas import InputCJSGTJRO
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 from juscraper.courts.tjto.schemas import InputCJPGTJTO, InputCJSGTJTO
+from juscraper.courts.tse.schemas import InputCJSGTSE
 from juscraper.schemas.types import InteiroSemBool
 from tests.schemas._registro import schemas_mapeados
 
@@ -148,6 +149,7 @@ class TestNumericFieldRejection:
 _TAMANHO_PAGINA_CASES = [
     (InputCJSGTJBA, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJSGTJDFT, "tamanho_pagina", {"pesquisa": "x"}, 2),
+    (InputCJSGTSE, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJSGTJES, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJPGTJES, "tamanho_pagina", {"pesquisa": "x"}, 2),
     (InputCJSGTJMT, "tamanho_pagina", {"pesquisa": "x"}, 2),
