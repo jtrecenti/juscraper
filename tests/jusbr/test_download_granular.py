@@ -180,13 +180,16 @@ def test_fetch_document_text_happy_path_decodes_utf8():
 
 
 def test_fetch_document_text_falls_back_to_response_text_on_unicode_error():
-    """O ``ú`` em latin-1 (``0xFA``) não é UTF-8: o texto sai pelo ``encoding`` da resposta."""
-    corpo = "conteúdo do documento".encode("latin-1")
-    request_fn = MagicMock(return_value=resposta_falsa(corpo, encoding="latin-1"))
+    """O texto sai pelo ``encoding`` da resposta quando o corpo não é UTF-8.
+
+    As aspas do cp1252 (``0x93`` e ``0x94``) não são UTF-8 e, em latin-1, seriam controles.
+    """
+    corpo = "“conteúdo”".encode("cp1252")
+    request_fn = MagicMock(return_value=resposta_falsa(corpo, encoding="cp1252"))
 
     result = fetch_document_text(request_fn, CNJ, DOC_ID, BASE_API_URL_V1_DOCS)
 
-    assert result == "conteúdo do documento"
+    assert result == "“conteúdo”"
 
 
 # ---------------------------------------------------------------------------

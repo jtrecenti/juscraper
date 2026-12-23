@@ -930,7 +930,11 @@ def resposta_falsa(
     url: str | None = None,
     encoding: str | None = None,
 ) -> requests.Response:
-    """``requests.Response`` sem rede, com o corpo pronto, para o código que recebe a resposta já pedida."""
+    """``requests.Response`` sem rede, com o corpo pronto, para o código que recebe a resposta já pedida.
+
+    Sem ``encoding``, ele sai do ``Content-Type``, como o adapter do ``requests`` faz (``ISO-8859-1`` em
+    ``text/*`` sem charset); sem os dois, o ``.text`` adivinha pelo corpo.
+    """
     resposta = requests.Response()
     resposta.status_code = status
     # O corpo sai de ``raw``, como o ``requests`` o lê do transporte.
@@ -938,7 +942,7 @@ def resposta_falsa(
     resposta.headers.update(headers or {})
     if url is not None:
         resposta.url = url
-    resposta.encoding = encoding
+    resposta.encoding = encoding or requests.utils.get_encoding_from_headers(resposta.headers)
     return resposta
 
 

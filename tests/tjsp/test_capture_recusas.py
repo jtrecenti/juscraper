@@ -79,7 +79,9 @@ def test_verificar_acesso_outra_resposta_interrompe(dump: MagicMock, corpo: byte
 
 
 def _resposta(body: bytes, status: int = 200) -> requests.Response:
-    return resposta_falsa(body, status, url=f"{BASE}cpopg/abrirDocumentoVinculadoMovimentacao.do")
+    return resposta_falsa(
+        body, status, headers={"Content-Type": "text/html"}, url=f"{BASE}cpopg/abrirDocumentoVinculadoMovimentacao.do"
+    )
 
 
 def test_acesso_nao_validado_grava(dump: MagicMock) -> None:

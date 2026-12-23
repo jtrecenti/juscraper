@@ -16,6 +16,7 @@ from tests._ast_do_pacote import arvore_do_teste, textos_dos_testes
 
 HELPER = "_helpers.py"
 RESPONSE = {"requests.Response", "Response", "requests.models.Response"}
+MOCKS = {"Mock", "MagicMock", "NonCallableMock", "NonCallableMagicMock", "create_autospec"}
 
 
 def _e_response(no: ast.AST) -> bool:
@@ -26,9 +27,10 @@ def _monta_response(no: ast.Call | ast.ClassDef) -> bool:
     """Chamada de ``Response``, ``spec=``/``spec_set=`` ou ``create_autospec`` com ela, ou subclasse dela."""
     if isinstance(no, ast.ClassDef):
         return any(map(_e_response, no.bases))
-    autospec = ast.unparse(no.func).endswith("create_autospec") and any(map(_e_response, no.args[:1]))
-    spec = any(kw.arg in {"spec", "spec_set"} and _e_response(kw.value) for kw in no.keywords)
-    return _e_response(no.func) or autospec or spec
+    # O 1º argumento de ``Mock``, ``MagicMock`` e ``create_autospec`` é o ``spec``.
+    posicional = ast.unparse(no.func).rsplit(".", 1)[-1] in MOCKS and any(map(_e_response, no.args[:1]))
+    nomeado = any(kw.arg in {"spec", "spec_set"} and _e_response(kw.value) for kw in no.keywords)
+    return _e_response(no.func) or posicional or nomeado
 
 
 def _violacoes(arvore: ast.AST) -> list[int]:
@@ -56,8 +58,9 @@ Mock(spec=requests.Response, content=b"")
 MagicMock(spec_set=Response)
 create_autospec(requests.Response)
 class _R(requests.Response): ...
+mock.MagicMock(requests.Response)
 resposta_falsa(b"", 200)
 def f() -> requests.Response: ...
 isinstance(x, requests.Response)
 """
-    assert _violacoes(ast.parse(codigo)) == [2, 3, 4, 5, 6, 7]
+    assert _violacoes(ast.parse(codigo)) == [2, 3, 4, 5, 6, 7, 8]
