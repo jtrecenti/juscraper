@@ -141,7 +141,7 @@ def test_baixar_acordaos_por_linha_com_falhas_num_aviso(tjce, tmp_path):
 @responses.activate
 def test_baixar_acordaos_desafio_anti_bot_vira_motivo_da_linha(tjce):
     cjsg = _cjsg().head(1)
-    responses.add(responses.GET, URL, body=BotChallengeBlockedError("TJCE", URL))
+    responses.add(responses.GET, URL, body=BotChallengeBlockedError("TJCE", URL, bot_manager="Akamai"))
 
     with pytest.warns(UserWarning, match="bloqueio_anti_bot"):
         resultado = tjce.baixar_acordaos(cjsg)
@@ -157,7 +157,7 @@ def test_baixar_acordaos_desafio_anti_bot_encerra_o_lote_sem_perder_as_linhas(tj
     responses.add(
         responses.GET,
         URL,
-        body=BotChallengeBlockedError("TJCE", URL),
+        body=BotChallengeBlockedError("TJCE", URL, bot_manager="Akamai"),
         match=[query_param_matcher({"cdAcordao": cjsg.iloc[1].cd_acordao}, strict_match=False)],
     )
     _registrar(cjsg.iloc[2].cd_acordao)

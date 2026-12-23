@@ -448,7 +448,7 @@ def test_interrupcao_depois_do_bloqueio_registra_os_cnjs_pulados(tmp_path, mocke
 
     mocker.patch.object(_laco_de_itens, "tqdm", lambda iteravel, **_kwargs: nullcontext(interrompido(iteravel)))
     registrar = mocker.patch.object(_falhas, "registrar_falhas")
-    baixar = Mock(side_effect=BotChallengeBlockedError("https://esaj.tjsp.jus.br", "bloqueado"))
+    baixar = Mock(side_effect=BotChallengeBlockedError("https://esaj.tjsp.jus.br", "bloqueado", bot_manager="Akamai"))
     with pytest.raises(KeyboardInterrupt):
         _falhas.baixar_processos(ids, tmp_path, baixar, mocker.Mock())
     baixar.assert_called_once()

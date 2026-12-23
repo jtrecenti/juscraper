@@ -81,7 +81,7 @@ def check_bot_challenge(resp: requests.Response, tribunal: str) -> None:
         return
     m = _AKAMAI_REF_RE.search(head)
     ref = m.group(1).decode("ascii").replace("&#46;", ".") if m else None
-    raise BotChallengeBlockedError(tribunal, resp.url, reference=ref)
+    raise BotChallengeBlockedError(tribunal, resp.url, reference=ref, bot_manager="Akamai")
 
 
 def guarda_akamai(resp: requests.Response, tribunal: str) -> None:
@@ -100,7 +100,7 @@ def guarda_akamai(resp: requests.Response, tribunal: str) -> None:
     """
     check_bot_challenge(resp, tribunal)
     if resp.status_code == 403 and _MARCA_SENSOR_AKAMAI in resp.content:
-        raise BotChallengeBlockedError(tribunal, resp.url)
+        raise BotChallengeBlockedError(tribunal, resp.url, bot_manager="Akamai")
 
 
 # Marcas da página do desafio em JavaScript do F5 (TSPD), servida com HTTP 200

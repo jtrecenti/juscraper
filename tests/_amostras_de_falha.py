@@ -65,7 +65,9 @@ AMOSTRAS: dict[str, Callable[[], BaseException]] = {
     "PastaRecusadaError": lambda: PastaRecusadaError("a pasta é de outra busca"),
     "ColetaParcialError": lambda: ColetaParcialError("parte falhou", resultado=pd.DataFrame(), falhas=[]),
     "KeyboardInterrupt": KeyboardInterrupt,
-    "BotChallengeBlockedError": lambda: BotChallengeBlockedError("TRF1", "https://portal.exemplo/consulta"),
+    "BotChallengeBlockedError": lambda: BotChallengeBlockedError(
+        "TRF1", "https://portal.exemplo/consulta", bot_manager="Akamai"
+    ),
     "ErroDeGravacaoError": lambda: ErroDeGravacaoError(errno.ENOSPC, "No space left on device", "/tmp/a.pdf"),
     "PecasEncerradasError": lambda: SessaoRenovadaExpiradaError("a sessão expirou de novo"),
     "HTTPError 500": lambda: erro_http(500),
