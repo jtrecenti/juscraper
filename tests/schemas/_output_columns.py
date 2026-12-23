@@ -117,6 +117,11 @@ def _registros_tjdft(arquivo: Path) -> tuple:
     return (_json(arquivo)["registros"],)
 
 
+def _registros_tse(arquivo: Path) -> tuple:
+    """O download do TSE entrega ao parser a lista ``content`` das respostas da API."""
+    return (_json(arquivo)["content"],)
+
+
 def _resultado_tjmg(arquivo: Path) -> tuple:
     """Só a página de resultado; as de partes viram a coluna ``partes``, que fica ``None``."""
     return ([{"id_cnj": CNJ_FICTICIO, "resultado": _texto(arquivo)}],)
@@ -283,6 +288,14 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("tjba", "cjsg"): _PAGINAS,
     ("tjdft", "cjsg"): Leitura(_registros_tjdft, tabela_tjdft),
+    ("tse", "cjsg"): Leitura(
+        _registros_tse,
+        ignorar={
+            "falha_antirrobo.json": "resposta da verificação antirrobô recusada; o download repete com outro token "
+            "ou levanta e ela não chega ao parser",
+            "limite_paginacao.json": "resposta além das 10.000 decisões; o download não pede página depois do teto",
+        },
+    ),
     ("tjes", "cjsg"): _PAGINAS,
     ("tjes", "cjpg"): _PAGINAS,
     ("tjmg", "cjsg"): Leitura(
@@ -461,6 +474,7 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
 # Sem a conferência 2 (toda coluna declarada). Motivo obrigatório.
 SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("tjdft", "cjsg"): "repassa cada registro do JSON da API com 4 chaves renomeadas; extra='allow' é o contrato",
+    ("tse", "cjsg"): "repassa cada registro do JSON da API com 7 chaves renomeadas; extra='allow' é o contrato",
     ("stf", "listar_decisoes"): "repassa o _source da API com 6 chaves renomeadas; extra='allow' é o contrato",
     ("datajud", "listar_processos"): "repassa o _source do Elasticsearch; extra='allow' é o contrato",
     ("comunica_cnj", "listar_comunicacoes"): "repassa os itens do JSON da API; extra='allow' é o contrato",

@@ -8,8 +8,9 @@ from responses import matchers
 
 import juscraper as jus
 from juscraper.core.exceptions import InvalidJSONResponseError
-from juscraper.courts.tse.download import CATALOGO_BODY, PESQUISA_URL, TRIBUNAIS
+from juscraper.courts.tse.download import CATALOGO_BODY, PESQUISA_URL
 from juscraper.courts.tse.parse import CatalogoInesperadoError
+from juscraper.courts.tse.schemas import TRIBUNAIS
 from tests._helpers import load_sample_bytes
 
 # Método público, sub-rota do portal e colunas do DataFrame.

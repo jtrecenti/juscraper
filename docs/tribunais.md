@@ -35,7 +35,7 @@ Os outros nomes dizem o que fazem: `listar_decisoes`, `contar_processos`, `baixa
 | Tribunal | Funcionalidades Disponíveis |
 |----------|-----------------------------|
 | STF      | contar_decisoes, listar_decisoes |
-| TSE      | baixar_inteiro_teor, baixar_inteiros_teores |
+| TSE      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores |
 | STM      | cjsg, baixar_inteiro_teor, baixar_inteiros_teores, baixar_modais, listar_processos, listar_sessoes, movimentacoes, pautas |
 | TJAC     | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
 | TJAL     | cpopg, cjsg, baixar_acordao_por_processo, baixar_acordaos_por_processo |
@@ -106,7 +106,7 @@ Alguns portais bloqueiam o acesso automatizado. O relato completo de cada caso, 
 
 Status observado no cenário informado, sem garantia de disponibilidade atual. Sem evidência ou após 30 dias, o estado passa a não verificado na próxima geração. A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.
 
-Tabelas geradas em 2026-12-19.
+Tabelas geradas em 2026-12-23.
 
 ### Tribunais
 
@@ -185,6 +185,7 @@ Tabelas geradas em 2026-12-19.
 | TRF6 | `cpopg` | Não verificado (último: Indisponível) | 2026-10-03 | 2026-11-02 |
 | TSE | `baixar_inteiro_teor` | Não verificado | - | - |
 | TSE | `baixar_inteiros_teores` | Não verificado | - | - |
+| TSE | `cjsg` | Não verificado | - | - |
 
 ### Agregadores
 

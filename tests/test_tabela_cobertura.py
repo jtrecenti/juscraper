@@ -176,7 +176,7 @@ def test_json(capsys):
     # Na ordem e com os nomes das tabelas: STF primeiro, TRFs no fim, agregadores com o nome exibido.
     assert saida["tribunais"][0] == {"sigla": "stf", "nome": "STF", "metodos": ["contar_decisoes", "listar_decisoes"]}
     # Os catálogos ``listar_*`` do TSE são auxiliares e ficam fora da linha.
-    metodos_tse = ["baixar_inteiro_teor", "baixar_inteiros_teores"]
+    metodos_tse = ["cjsg", "baixar_inteiro_teor", "baixar_inteiros_teores"]
     assert saida["tribunais"][1] == {"sigla": "tse", "nome": "TSE", "metodos": metodos_tse}
     metodos_stm = [
         "cjsg",

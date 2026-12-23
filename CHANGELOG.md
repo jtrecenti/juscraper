@@ -9,6 +9,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 
 ### Added
 
+- TSE `cjsg`: busca de jurisprudência do TSE e dos TREs (`tribunal="tres"` ou `"tre-sp"`), com os filtros `tipo_decisao`, `buscar_em`, `data_julgamento_*` e `data_publicacao_*`. O portal exige um token do hCaptcha a cada página: o raspador abre o Chrome da máquina numa janela, só para gerá-lo, e baixa as páginas por pedidos HTTP comuns. Precisa do extra `navegador` e de tela; o novo argumento `navegador=` de `jus.scraper("tse")` indica o executável. A API só entrega os primeiros 10.000 resultados de uma busca. A branch `feat/tse-jurisprudencia` de @biabrajal serviu de referência para o formulário da busca avançada (#378).
 - ComunicaCNJ `listar_comunicacoes`: filtro `sigla_tribunal`, a sigla do tribunal de origem como na coluna `siglaTribunal` (`"TRT2"`, `"TJSP"`), enviado à API como `siglaTribunal`. Restringe a busca por `pesquisa` ou `numero_processo` e não dispensa nenhum dos dois. Em 22/12/2026, "resolucao" disponibilizada em 01/12/2026 tinha mais de 10.000 comunicações; com `sigla_tribunal="TRT2"`, 3.249, todas do TRT2.
 
 ### Fixed

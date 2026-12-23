@@ -47,6 +47,9 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
     ("stm", "cjsg"): (
         Excecao(r"\d{4}\.\d{2}\.\d{6}-\d", f"número do STM anterior ao CNJ (2008.01.034516-7); {_SEM_CNJ}"),
     ),
+    ("tse", "cjsg"): (
+        Excecao(r"\d{1,6}", f"numeroProcesso das decisões do TSE anteriores ao CNJ (2614, de 1995); {_SEM_CNJ}"),
+    ),
     ("tjdft", "cjsg"): (
         Excecao(
             r"\d{14}[A-Z]+",

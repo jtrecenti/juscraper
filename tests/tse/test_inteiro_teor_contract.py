@@ -266,11 +266,6 @@ def test_lote_recusa_um_codigo_solto(codigo):
     assert len(responses.calls) == 0
 
 
-def test_cjsg_e_stub_que_explica_o_captcha():
-    with pytest.raises(NotImplementedError, match="captcha"):
-        jus.scraper("tse").cjsg("propaganda eleitoral")
-
-
 def _interromper(_request):
     raise KeyboardInterrupt
 

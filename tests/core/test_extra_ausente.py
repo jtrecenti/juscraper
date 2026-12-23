@@ -19,6 +19,7 @@ from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError, importando_extra
 from juscraper.core.tls_navegador import _importar_curl_cffi
 from juscraper.core.waf import WafDoPortal, obter_waf_token, requisitar_com_renovacao
+from juscraper.courts.tse.navegador import com_gerador_de_token
 from tests._ast_do_pacote import (
     arvore_do_teste,
     arvores_do_pacote,
@@ -182,6 +183,11 @@ PONTOS_DE_IMPORT: dict[tuple[str, str], tuple[str, str, Callable[[], object]]] =
         "playwright",
         "playwright.sync_api",
         lambda: obter_credencial_govbr(timeout=1),
+    ),
+    ("courts/tse/navegador.py", "_no_navegador"): (
+        "playwright",
+        "playwright.sync_api",
+        lambda: com_gerador_de_token(lambda _gerar_token: None),
     ),
 }
 

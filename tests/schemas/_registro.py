@@ -148,6 +148,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
         ("juscraper.courts._esaj.schemas", "InputBaixarSentencasEsaj"),
     ),
     ("tse", "baixar_inteiros_teores"): ("juscraper.courts.tse.schemas", "InputBaixarInteirosTeoresTSE"),
+    ("tse", "cjsg"): ("juscraper.courts.tse.schemas", "InputCJSGTSE"),
 }
 
 # Agregadores sao mapeados separadamente porque os endpoints fogem do
@@ -260,6 +261,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ),
     ("tjsp", "baixar_sentencas"): ("juscraper.courts.tjsp.schemas", "OutputBaixarSentencasTJSP"),
     ("tse", "baixar_inteiros_teores"): ("juscraper.courts.tse.schemas", "OutputBaixarInteirosTeoresTSE"),
+    ("tse", "cjsg"): ("juscraper.courts.tse.schemas", "OutputCJSGTSE"),
 }
 
 EXPECTED_AGGREGATOR_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {

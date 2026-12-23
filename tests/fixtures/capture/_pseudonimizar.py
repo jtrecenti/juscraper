@@ -102,6 +102,8 @@ PESSOA_JURIDICA = re.compile(
     r"|\btelef[ôo]nica\b|\btelemar\b|\bunimed\b|\benergisa\b|\bequatorial\b|\bintermedica\b|\btecidos\b|\bjoalheria\b"
     r"|plano de sa[úu]de|mercado livre|\bcasas (?:bahia|pernambucanas)\b|ponto frio|\bsicoob\b|\bviagens\b"
     r"|\blog[íi]stica\b|\bconsultoria\b|\bautogest[ãa]o\b|\bderivados\b|\bcouros\b|\bgeap\b"
+    # Partes da Justiça Eleitoral que são pessoa jurídica (TSE): partido, coligação, federação, diretório.
+    r"|\bpartido\b|\bcoliga[çc][ãa]o\b|\bfedera[çc][ãa]o\b|\bdiret[óo]rio\b|\bcomiss[ãa]o provis[óo]ria\b"
     r"|^\S+\s+sa$",  # "METALURGICA SA"; com mais palavras, "Sa" é sobrenome ("ANTONIO CARLOS SA")
     re.I,
 )
