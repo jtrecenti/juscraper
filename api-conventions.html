@@ -561,14 +561,19 @@ e as sentenças:</p>
 </pre></div>
 </div>
 <p>Todo raspador que deixa escolher o campo usa <code class="docutils literal notranslate"><span class="pre">buscar_em</span></code>: o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do STM,
-do TJSC, do TJRN e do TJDFT, e o <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>/<code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code> do STF.</p>
+do TJSC, do TJRN, do TJRS, do TJDFT e do TSE, e o
+<code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>/<code class="docutils literal notranslate"><span class="pre">contar_decisoes</span></code> do STF.</p>
 <ul class="simple">
 <li><p>O STM aceita também <code class="docutils literal notranslate"><span class="pre">&quot;numero&quot;</span></code> (o número do processo), que só o portal
 dele oferece.</p></li>
-<li><p>No STF e no TJDFT, <code class="docutils literal notranslate"><span class="pre">&quot;inteiro_teor&quot;</span></code> acrescenta o texto completo aos campos
+<li><p>No STF, no TJDFT e no TSE, <code class="docutils literal notranslate"><span class="pre">&quot;inteiro_teor&quot;</span></code> acrescenta o texto completo aos campos
 da busca padrão, como faz a opção do portal. Essa busca padrão já vai além
 da ementa: no STF, ela inclui o texto da decisão, a indexação e as partes;
 no TJDFT, o <em>espelho</em> do acórdão.</p></li>
+<li><p>No TJRS, <code class="docutils literal notranslate"><span class="pre">&quot;inteiro_teor&quot;</span></code> não acha as decisões do eproc, o sistema em que o
+tribunal passou a julgar a partir de 2019, e a busca que chega a esse
+período emite um <code class="docutils literal notranslate"><span class="pre">SemInteiroTeorDoEprocWarning</span></code> (ver
+<a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">Condutas dos sistemas</span></a>).</p></li>
 <li><p>O TJPA mandava a escolha à sua API, que a ignorou em 26/11/2026, assim
 como o site do próprio portal: os dois valores procuravam na ementa e no
 inteiro teor.</p></li>

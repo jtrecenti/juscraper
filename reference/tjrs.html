@@ -564,7 +564,13 @@ as páginas 1 a 3.</p></li>
 </ul>
 </dd>
 <dt class="field-odd">Avisos<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>``UserWarning``</strong> – Intervalo de datas só com o início ou só com o fim.</p>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>``UserWarning``</strong> – Intervalo de datas só com o início ou só com o fim.</p></li>
+<li><p><strong>``SemInteiroTeorDoEprocWarning``</strong> – Busca com</p></li>
+<li><p><strong>``buscar_em=”inteiro_teor”`` cujo período chega a março de 2019 ou</strong></p></li>
+<li><p><strong>não tem fim</strong> – o portal não procura no texto das decisões do eproc.</p></li>
+<li><p><strong>Subclasse de ``UserWarning``, em ``juscraper.courts.tjrs.exceptions``.</strong></p></li>
+</ul>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
@@ -589,6 +595,13 @@ quando o redator do acórdão é outra pessoa, o nome dela vem em
 <span class="gp">... </span>    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
 <span class="gp">... </span>    <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="n">date</span><span class="p">(</span><span class="mi">2024</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="mi">1</span><span class="p">),</span>
 <span class="gp">... </span>    <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/03/2024"</span><span class="p">,</span>
+<span class="gp">... </span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">df</span> <span class="o">=</span> <span class="n">tjrs</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
+<span class="gp">... </span>    <span class="s1">'"voto vencido"'</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">buscar_em</span><span class="o">=</span><span class="s2">"inteiro_teor"</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/03/2016"</span><span class="p">,</span>
+<span class="gp">... </span>    <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/03/2016"</span><span class="p">,</span>
 <span class="gp">... </span><span class="p">)</span>
 </pre></div>
 </div>
@@ -678,6 +691,12 @@ envia sem conversão; em ISO, a busca volta vazia (#496).</p>
 <dd class="field-odd"><p>Explícito</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py attribute pydantic_field">
+<dt class="sig sig-object py" id="juscraper.courts.tjrs.schemas.InputCJSGTJRS.buscar_em">
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">buscar_em</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">NoneUsaOPadrao</span><span class="p"><span class="pre">[</span></span><span class="pre">BuscarEm</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'ementa'</span></span><a class="headerlink" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.buscar_em" title="Link para esta definição">¶</a></dt>
+<dd><p><code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> procura no texto completo, que inclui a ementa, mas o portal não acha assim as decisões do eproc: de 2020 em diante, faltam cada vez mais, e quase todas as de 2024 para cá (ver [Condutas dos sistemas](condutas-dos-sistemas.md)); <code class="docutils literal notranslate"><span class="pre">None</span></code> usa o padrão.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
@@ -815,6 +834,7 @@ Com um nome, o Solr recusa a consulta e a busca volta vazia, sem erro.</p>
 <li><a class="reference internal" href="#schemas-de-entrada">Schemas de entrada</a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.BACKEND_DATE_FORMAT"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS.BACKEND_DATE_FORMAT</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.buscar_em"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS.buscar_em</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.classe"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS.classe</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.assunto"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS.assunto</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjrs.schemas.InputCJSGTJRS.orgao_julgador"><code class="docutils literal notranslate"><span class="pre">InputCJSGTJRS.orgao_julgador</span></code></a></li>

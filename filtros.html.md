@@ -432,6 +432,7 @@ Filtros de `InputCJSGTJRS`, passados por `**kwargs`.
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 * `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `buscar_em` (`Literal["ementa", "inteiro_teor"] | None`, padrão `'ementa'`). `inteiro_teor` procura no texto completo, que inclui a ementa, mas o portal não acha assim as decisões do eproc: de 2020 em diante, faltam cada vez mais, e quase todas as de 2024 para cá (ver [Condutas dos sistemas](condutas-dos-sistemas.html.md)); `None` usa o padrão.
 * `classe` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_classe_cnj`; `460` é Recurso Inominado. Um nome levanta erro.
 * `assunto` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_assunto_cnj`.
 * `orgao_julgador` (`int | str | None`, padrão `None`). Código do portal, como na coluna `cod_org_julg`.

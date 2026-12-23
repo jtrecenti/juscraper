@@ -75,7 +75,11 @@ Pesquisa jurisprudência do TJRS.
   * [**ColetaParcialError**](excecoes.html.md#juscraper.core.exceptions.ColetaParcialError) – Página que falha depois da primeira;
         `.resultado` traz as anteriores, e a mensagem, as que faltam.
 * **Avisos:**
-  **\`\`UserWarning\`\`** – Intervalo de datas só com o início ou só com o fim.
+  * **\`\`UserWarning\`\`** – Intervalo de datas só com o início ou só com o fim.
+  * **\`\`SemInteiroTeorDoEprocWarning\`\`** – Busca com
+  * **\`\`buscar_em=”inteiro_teor”\`\` cujo período chega a março de 2019 ou**
+  * **não tem fim** – o portal não procura no texto das decisões do eproc.
+  * **Subclasse de \`\`UserWarning\`\`, em \`\`juscraper.courts.tjrs.exceptions\`\`.**
 * **Retorna:**
   Uma linha por decisão. `processo` vem no formato CNJ
   : (`5051707-88.2022.8.21.0001`); o número sem 20 dígitos sai
@@ -96,6 +100,13 @@ Pesquisa jurisprudência do TJRS.
 ...     paginas=1,
 ...     data_julgamento_inicio=date(2024, 1, 1),
 ...     data_julgamento_fim="31/03/2024",
+... )
+>>> df = tjrs.cjsg(
+...     '"voto vencido"',
+...     paginas=1,
+...     buscar_em="inteiro_teor",
+...     data_julgamento_inicio="01/03/2016",
+...     data_julgamento_fim="31/03/2016",
 ... )
 ```
 
@@ -162,6 +173,10 @@ envia sem conversão; em ISO, a busca volta vazia (#496).
 
 * **Type:**
   Explícito
+
+#### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
+
+`inteiro_teor` procura no texto completo, que inclui a ementa, mas o portal não acha assim as decisões do eproc: de 2020 em diante, faltam cada vez mais, e quase todas as de 2024 para cá (ver [Condutas dos sistemas](condutas-dos-sistemas.md)); `None` usa o padrão.
 
 #### *field* classe *: [int](https://docs.python.org/3/builtins/functions.html#int) | [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
