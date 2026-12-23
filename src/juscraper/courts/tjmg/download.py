@@ -66,10 +66,11 @@ RESULTS_PER_PAGE = 10
 # moral" na ementa: as janelas do início de 2025 com 3.694, 3.961, 4.812 e
 # 4.927 resultados vieram listadas (a de 3.961 até a última página, a 397), e
 # as com 5.023, 5.090 e 5.124, recusadas. O teto exato fica entre 4.927 e
-# 5.023; uma janela recusada abaixo dele também é partida (``_contar``). O ``N`` é o total real (ver
-# ``total_de_muitos_resultados``). A busca categorizada, que aparece abaixo do
-# teto quando há acórdãos de repetitivos, lista cada categoria inteira: a de
-# 4.140 acórdãos de março de 2025 respondeu na última página, a 414.
+# 5.023; uma janela recusada abaixo dele também é partida (``_contar``). O
+# ``N`` é o total real (ver ``total_de_muitos_resultados``). A busca
+# categorizada, que aparece abaixo do teto quando há acórdãos de repetitivos,
+# lista cada categoria inteira: a de 4.140 acórdãos de março de 2025 respondeu
+# na última página, a 414.
 MAX_RESULTS = 5000
 # Início das janelas quando a busca dividida por data não informa
 # ``data_julgamento_inicio``: o piso da biblioteca (``OPEN_ENDED_DATE_FLOOR_DATE``).

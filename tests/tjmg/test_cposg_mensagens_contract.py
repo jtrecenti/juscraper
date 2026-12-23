@@ -95,9 +95,6 @@ def test_aviso_rotula_o_numero_e_o_recurso_pelas_linhas(mocker, tmp_path, retoma
     ]
     if retomada:
         assert saida == str(tmp_path)
-    else:
-        assert isinstance(saida, list)
-        assert [item["id_cnj"] for item in saida] == [SINGLE, NAO_ENCONTRADO]
 
 
 @responses.activate

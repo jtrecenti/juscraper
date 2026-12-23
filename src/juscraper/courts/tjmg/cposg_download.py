@@ -204,16 +204,22 @@ def _sem_pedido(numero: object, motivo: str | None) -> _Consulta:
     })
 
 
+def _falha_do_numero(cnj: object, motivo: str) -> tuple[str, str]:
+    """A falha da pagina de resultado de um numero, pelo ``id_cnj``, com e sem a pasta."""
+    return f"processo {rotulo_da_celula(cnj)}", motivo
+
+
+def _falha_das_partes(numero_tjmg: object, motivo: str) -> tuple[str, str]:
+    """A falha da pagina de partes de um recurso, pelo numero TJMG formatado (``processo_interno``)."""
+    return f"partes do recurso {numero_tjmg}", motivo
+
+
 def falhas_da_tabela(tabela: pd.DataFrame) -> list[tuple[str, str]]:
-    """As falhas ``(pagina, motivo)`` de :func:`avisar_falhas_do_lote` lidas da tabela do ``cposg``.
+    """As falhas ``(pagina, motivo)`` de :func:`avisar_falhas_do_lote` lidas da tabela da pasta de ``retomada``.
 
-    É a tabela da pasta de ``retomada``. Os rótulos são os de
-    :func:`cposg_download`, que lê os itens: o aviso do mesmo lote sai igual
-    com e sem a pasta.
-
-    A linha sem recurso e a do numero, pelo ``id_cnj``; a do recurso com
-    motivo, a das partes dele, pelo numero TJMG (``processo_interno``). O
-    recurso so tem motivo quando tem o link das partes, de onde sai o numero.
+    A linha sem recurso e a do numero; a do recurso com motivo, a das partes
+    dele. O recurso so tem motivo quando tem o link das partes, de onde sai o
+    ``processo_interno``.
     """
     if tabela.empty:
         return []
@@ -222,8 +228,7 @@ def falhas_da_tabela(tabela: pd.DataFrame) -> list[tuple[str, str]]:
         return list(tabela[nome]) if nome in tabela.columns else [None] * len(tabela)
 
     return [
-        (f"partes do recurso {interno}", motivo)
-        if isinstance(processo, str) else (f"processo {rotulo_da_celula(cnj)}", motivo)
+        _falha_das_partes(interno, motivo) if isinstance(processo, str) else _falha_do_numero(cnj, motivo)
         for cnj, processo, interno, motivo in zip(
             tabela["id_cnj"], coluna("processo"), coluna("processo_interno"), tabela[COLUNA_MOTIVO_FALHA], strict=True
         )
@@ -276,11 +281,8 @@ def cposg_download(
     falhas: list[tuple[str, str]] = []
     for item in out:
         if item["motivo_falha"]:
-            falhas.append((f"processo {rotulo_da_celula(item['id_cnj'])}", item["motivo_falha"]))
-        # O recurso pelo numero TJMG formatado, como a coluna processo_interno que rotula o aviso com a pasta.
-        falhas += [
-            (f"partes do recurso {format_numero_tjmg(n)}", m) for n, m in item["motivo_falha_partes"].items() if m
-        ]
+            falhas.append(_falha_do_numero(item["id_cnj"], item["motivo_falha"]))
+        falhas += [_falha_das_partes(format_numero_tjmg(n), m) for n, m in item["motivo_falha_partes"].items() if m]
     avisar_falhas_do_lote(falhas, sem_consulta, metodo)
     return out
 

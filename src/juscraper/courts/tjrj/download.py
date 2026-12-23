@@ -117,12 +117,9 @@ def extract_viewstate_fields(html: str) -> dict:
 
 
 def extract_default_year(html: str) -> str:
-    """O ano padrão do formulário: a primeira ``<option>`` de ``cmbAnoInicio``, a mais nova.
+    """O ano padrão do formulário conferido (:data:`_FORMULARIO`): a primeira opção de ``cmbAnoInicio``, a mais nova.
 
-    O servidor responde HTTP 500 ao ano vazio (#278). O ano vem do formulário, e
-    não de ``date.today()``, que na virada do ano poderia não estar entre as
-    opções. ``html`` é o formulário conferido (:data:`_FORMULARIO`), que tem as
-    opções do combo.
+    Vem do formulário, e não de ``date.today()``, que na virada do ano poderia não estar entre as opções.
     """
     return extract_select_options(html, "cmbAnoInicio")[0]
 

@@ -45,9 +45,7 @@ _CATEGORIA_RE = re.compile(
 )
 # A busca comum com resultados demais, no aviso da página no lugar da lista: "Sua pesquisa encontrou muitos
 # resultados (11.170) e não pode ser exibida". Só no aviso: a ementa que cite a expressão não é a recusa.
-MUITOS_RESULTADOS_RE = re.compile(
-    r'<p class="aviso">[^<]*?muitos resultados\s*\(([\d.,]+)\)', re.IGNORECASE
-)
+MUITOS_RESULTADOS_RE = re.compile(r'<p class="aviso">[^<]*?muitos resultados\s*\(([\d.,]+)\)', re.IGNORECASE)
 _HREF_RE = re.compile(r"""href=["']([^"']*)["']""", re.IGNORECASE)
 _PROC_ID_RE = re.compile(
     r"procAno=(\d+)&procCodigo=(\d+)&procCodigoOrigem=(\d+)"
