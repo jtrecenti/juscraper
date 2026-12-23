@@ -1258,10 +1258,13 @@ se lê sem aviso, que sai no download.</p>
 </p>
 </dd>
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">path</span></code> é um diretório sem falha de download
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">path</span></code> é um diretório sem falha de download
     registrada e nenhum arquivo dele pode ser lido, ou quando
     <code class="docutils literal notranslate"><span class="pre">path</span></code> é um arquivo com extensão diferente de <code class="docutils literal notranslate"><span class="pre">.html</span></code>. Ver
-    <code class="docutils literal notranslate"><span class="pre">cpopg_parse_manager</span></code>.</p>
+    <code class="docutils literal notranslate"><span class="pre">cpopg_parse_manager</span></code>.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError" title="(em Python v3.15)"><strong>FileNotFoundError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">path</span></code> não existe.</p></li>
+</ul>
 </dd>
 <dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(em Python v3.15)">dict</a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)">str</a>, <a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>]</p>
@@ -1647,8 +1650,8 @@ pasta saem numa linha com o motivo, e as falhas, num <code class="docutils liter
 A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> se lê sem aviso, que sai no download.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
-<dd class="field-odd"><p><strong>path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a>) – Pasta do download (ou a subpasta <code class="docutils literal notranslate"><span class="pre">cposg</span></code> dela), ou a pasta
-de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>.</p>
+<dd class="field-odd"><p><strong>path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a>) – Arquivo HTML de um processo, pasta do download (ou a
+subpasta <code class="docutils literal notranslate"><span class="pre">cposg</span></code> dela), ou a pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>.</p>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
@@ -1657,8 +1660,15 @@ de <code class="docutils literal notranslate"><span class="pre">retomada</span><
 </dl>
 </p>
 </dd>
-<dt class="field-odd">Tipo de retorno<span class="colon">:</span></dt>
-<dd class="field-odd"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
+<dt class="field-odd">Levanta<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError" title="(em Python v3.15)"><strong>FileNotFoundError</strong></a> – Quando <code class="docutils literal notranslate"><span class="pre">path</span></code> não existe.</p></li>
+<li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(em Python v3.15)"><strong>ValueError</strong></a> – Quando a pasta não tem arquivo de processo nem falha
+    de download registrada, como no <a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse" title="juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg_parse()</span></code></a>.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Tipo de retorno<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
 </dd>
 </dl>
 </dd></dl>

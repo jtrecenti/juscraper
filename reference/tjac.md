@@ -379,10 +379,11 @@ se lê sem aviso, que sai no download.
     `historico_classes`, `incidentes` e `delegacia`, como em
     [`cpopg()`](#juscraper.courts.tjac.client.TJACScraper.cpopg).
 * **Levanta:**
-  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `path` é um diretório sem falha de download
-      registrada e nenhum arquivo dele pode ser lido, ou quando
-      `path` é um arquivo com extensão diferente de `.html`. Ver
-      `cpopg_parse_manager`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `path` é um diretório sem falha de download
+        registrada e nenhum arquivo dele pode ser lido, ou quando
+        `path` é um arquivo com extensão diferente de `.html`. Ver
+        `cpopg_parse_manager`.
+  * [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – Quando `path` não existe.
 * **Tipo de retorno:**
   [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)]
 

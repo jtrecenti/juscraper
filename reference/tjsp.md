@@ -677,10 +677,11 @@ se lê sem aviso, que sai no download.
     `historico_classes`, `incidentes` e `delegacia`, como em
     [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg).
 * **Levanta:**
-  [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `path` é um diretório sem falha de download
-      registrada e nenhum arquivo dele pode ser lido, ou quando
-      `path` é um arquivo com extensão diferente de `.html`. Ver
-      `cpopg_parse_manager`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `path` é um diretório sem falha de download
+        registrada e nenhum arquivo dele pode ser lido, ou quando
+        `path` é um arquivo com extensão diferente de `.html`. Ver
+        `cpopg_parse_manager`.
+  * [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – Quando `path` não existe.
 * **Tipo de retorno:**
   [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)]
 
@@ -973,11 +974,15 @@ pasta saem numa linha com o motivo, e as falhas, num `UserWarning`.
 A pasta de `retomada` se lê sem aviso, que sai no download.
 
 * **Parâmetros:**
-  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Pasta do download (ou a subpasta `cposg` dela), ou a pasta
-  de `retomada`.
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a
+  subpasta `cposg` dela), ou a pasta de `retomada`.
 * **Retorna:**
   Uma linha por processo, com `processo`, os dados do processo e
   : `motivo_falha`.
+* **Levanta:**
+  * [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – Quando `path` não existe.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando a pasta não tem arquivo de processo nem falha
+        de download registrada, como no [`cpopg_parse()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg_parse).
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
