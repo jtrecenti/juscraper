@@ -151,6 +151,16 @@ def _conectar_ro(banco: Path) -> sqlite3.Connection:
     return sqlite3.connect(f"{banco.resolve().as_uri()}?mode=ro", uri=True)
 
 
+def _corrompido(banco: Path, detalhe: str) -> PastaRecusadaError:
+    """A recusa do banco que não se lê como banco de retomada."""
+    return PastaRecusadaError(f"Banco de retomada corrompido em {banco}: {detalhe}")
+
+
+def _ler_meta(conn: sqlite3.Connection, chave: str) -> object:
+    linha = conn.execute("SELECT valor FROM meta WHERE chave = ?", (chave,)).fetchone()
+    return None if linha is None else json.loads(linha[0])
+
+
 def _meta_conferida(conn: sqlite3.Connection, pasta: Path) -> dict[str, Any]:
     """Os metadados do banco de ``pasta``, recusando o banco corrompido e o de outro formato."""
     try:
@@ -158,7 +168,7 @@ def _meta_conferida(conn: sqlite3.Connection, pasta: Path) -> dict[str, Any]:
         meta = {str(chave): json.loads(valor) for chave, valor in linhas}
         formato = meta["formato"]
     except (OSError, KeyError, TypeError, json.JSONDecodeError, sqlite3.Error) as exc:
-        raise PastaRecusadaError(f"Banco de retomada corrompido em {pasta / BANCO}: {descrever_erro(exc)}") from exc
+        raise _corrompido(pasta / BANCO, descrever_erro(exc)) from exc
     if formato != FORMATO:
         raise PastaRecusadaError(f"A pasta {pasta} é de outro formato de retomada ({formato}).")
     return meta
@@ -170,8 +180,7 @@ def _meta_da_pasta(pasta: PastaDeRetomada | None, chave: str) -> object:
         return None
     try:
         with contextlib.closing(_conectar_ro(banco)) as conn:
-            linha = conn.execute("SELECT valor FROM meta WHERE chave = ?", (chave,)).fetchone()
-        return json.loads(linha[0]) if linha else None
+            return _ler_meta(conn, chave)
     except (OSError, json.JSONDecodeError, sqlite3.Error):
         return None
 
@@ -225,8 +234,7 @@ class PastaAberta:
 
     def ler_meta(self, chave: str) -> object:
         """O metadado ``chave``; ``None`` sem ele."""
-        linha = self.db().execute("SELECT valor FROM meta WHERE chave = ?", (chave,)).fetchone()
-        return None if linha is None else json.loads(linha[0])
+        return _ler_meta(self.db(), chave)
 
     def garantir_parte(self, chave: str) -> None:
         """Cria a linha da parte ``chave`` em ``partes``, depois das que já apareceram."""
@@ -291,7 +299,7 @@ def _conferir_banco_existente(estado: PastaAberta, fins_abertos: dict[str, str])
     anterior = meta.get("identidade")
     unidade_gravada = meta.get("unidade")
     if not isinstance(anterior, dict) or unidade_gravada not in UNIDADES:
-        raise PastaRecusadaError(f"Banco de retomada corrompido em {estado.caminho / BANCO}: metadados inválidos.")
+        raise _corrompido(estado.caminho / BANCO, "metadados inválidos.")
     diferencas = diferencas_da_busca(sem_campos_retirados(anterior), estado.identidade)
     if diferencas is not None:
         tem_progresso = estado.n_unidades() > 0 or bool(
@@ -318,12 +326,12 @@ def _conferir_banco_existente(estado: PastaAberta, fins_abertos: dict[str, str])
         estado.gravar_meta(juscraper=_versao())
 
 
-def _abrir_ou_criar_banco(estado: PastaAberta, *, existia: bool, banco: Path, fins_abertos: dict[str, str]) -> None:
-    conn = estado.db()
+def _abrir_ou_criar_banco(estado: PastaAberta, *, existia: bool, fins_abertos: dict[str, str]) -> None:
+    conn, banco = estado.db(), estado.caminho / BANCO
     if existia and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='meta'").fetchone():
         _conferir_banco_existente(estado, fins_abertos)
     elif existia and banco.stat().st_size > 0:
-        raise PastaRecusadaError(f"Banco de retomada corrompido em {banco}: estrutura desconhecida.")
+        raise _corrompido(banco, "estrutura desconhecida.")
     else:
         _inicializar_banco(estado, fins_abertos)
 
@@ -345,13 +353,13 @@ def abrir_pasta(pasta: Path, identidade: dict[str, Any], fins_abertos: dict[str,
         conn.execute("PRAGMA journal_mode = WAL")
         conn.execute("PRAGMA synchronous = NORMAL")
         estado = PastaAberta(pasta, identidade, unidade, conn, trava)
-        _abrir_ou_criar_banco(estado, existia=existia, banco=banco, fins_abertos=fins_abertos)
+        _abrir_ou_criar_banco(estado, existia=existia, fins_abertos=fins_abertos)
     except BaseException as exc:
         if conn is not None:
             conn.close()
         trava.close()
         if isinstance(exc, sqlite3.DatabaseError):
-            raise PastaRecusadaError(f"Banco de retomada corrompido em {banco}: {descrever_erro(exc)}") from exc
+            raise _corrompido(banco, descrever_erro(exc)) from exc
         raise
     return estado
 
@@ -398,10 +406,10 @@ def _pasta_para_ler(caminho: PastaDeRetomada, *, tribunal: str, metodo: str) -> 
         with contextlib.closing(_conectar_ro(banco)) as conn:
             meta = _meta_conferida(conn, pasta)
     except (OSError, sqlite3.Error) as exc:
-        raise PastaRecusadaError(f"Banco de retomada corrompido em {banco}: {descrever_erro(exc)}") from exc
+        raise _corrompido(banco, descrever_erro(exc)) from exc
     identidade = meta.get("identidade")
     if not isinstance(identidade, dict):
-        raise PastaRecusadaError(f"Banco de retomada corrompido em {banco}: identidade ausente ou inválida.")
+        raise _corrompido(banco, "identidade ausente ou inválida.")
     gravada = (identidade.get("tribunal"), identidade.get("metodo"))
     if gravada != (tribunal, metodo):
         raise PastaRecusadaError(

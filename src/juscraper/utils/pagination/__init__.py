@@ -43,8 +43,23 @@ from .contagem import (
 from .cursor import ColetaPorCursor
 from .laco import baixar_paginas_pedidas, coleta_completa, paginas_restantes, recusar_alem_do_teto
 from .parcial import levantar_coleta_parcial, mensagem_de_coleta_parcial
-from .pasta import PastaDeRetomada, e_pasta_de_retomada, tabela_da_retomada, tabelas_da_retomada
-from .retomada import SEM_CHAMADA, Chamada, Retomada, baixar_com_retomada, recusar_diretorio_com_retomada
+from .pasta import (
+    PastaDeRetomada,
+    e_pasta_de_retomada,
+    fins_abertos_da_pasta,
+    metodo_da_pasta,
+    tabela_da_retomada,
+    tabelas_da_retomada,
+)
+from .retomada import (
+    SEM_CHAMADA,
+    Chamada,
+    ExtrasDaUnidade,
+    OpcoesDaPasta,
+    Retomada,
+    baixar_com_retomada,
+    recusar_diretorio_com_retomada,
+)
 
 __all__ = [
     "SEM_CHAMADA",
@@ -53,7 +68,9 @@ __all__ = [
     "ColetaPorCursor",
     "ConferenciaDePaginas",
     "Contagem",
+    "ExtrasDaUnidade",
     "ImpressaoNaIdentidade",
+    "OpcoesDaPasta",
     "PaginaEsperada",
     "Paginas",
     "PastaDeRetomada",
@@ -71,6 +88,7 @@ __all__ = [
     "exigir_pagina",
     "exigir_pagina_cheia",
     "extract_count_with_cascade",
+    "fins_abertos_da_pasta",
     "identidade_da_busca",
     "identificar_selecao",
     "impressao_dos_itens",
@@ -79,6 +97,7 @@ __all__ = [
     "maior_pagina",
     "menor_pagina",
     "mensagem_de_coleta_parcial",
+    "metodo_da_pasta",
     "pagina_pedida",
     "paginas_declaradas_json",
     "paginas_no_intervalo",

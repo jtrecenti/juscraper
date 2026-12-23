@@ -45,6 +45,7 @@ from juscraper.utils.listas_da_divisao import Anotacao, Lista
 from juscraper.utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
+    ExtrasDaUnidade,
     Paginas,
     RespostaJson,
     baixar_paginas_pedidas,
@@ -64,13 +65,12 @@ from juscraper.utils.pagination.repasse import (
     repassar,
     repasse_pendente,
 )
-from juscraper.utils.pagination.retomada import ExtrasDaUnidade
 from juscraper.utils.params import IntervaloDeDatas
 
 from .pagination.laco import OpcoesDoLaco
 
 if TYPE_CHECKING:
-    from juscraper.utils.pagination.retomada import Retomada
+    from juscraper.utils.pagination import Retomada
 
 _Pagina = TypeVar("_Pagina")
 

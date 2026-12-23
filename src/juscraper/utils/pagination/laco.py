@@ -120,14 +120,15 @@ def _previstas(
     return _Previstas(totais, n_pags, paginas_no_intervalo(paginas, n_pags, tribunal=tribunal, avisar=avisar_fora))
 
 
-def _completa(
-    previstas: _Previstas | None, gravadas: dict[int, PaginaGravada], repassadas: int, teto: int | None
-) -> bool:
-    """Se a pasta tem as páginas previstas e, na busca inteira com ``repassadas``, as passadas extras que faltavam."""
+def _completa(previstas: _Previstas | None, gravadas: dict[int, PaginaGravada], repassadas: int) -> bool:
+    """Se a pasta tem as páginas previstas e, na busca inteira com ``repassadas``, as passadas extras que faltavam.
+
+    A busca cortada no teto não tem passada extra.
+    """
     if previstas is None or any(pagina not in gravadas for pagina in previstas.paginas):
         return False
     n_pags, total = previstas.totais
-    if not repassadas or not total or not n_pags or (teto is not None and n_pags > teto):
+    if not repassadas or not total or not n_pags or previstas.n_pags < n_pags:
         return True
     return not repasse_pendente(gravadas, n_pags, total, repassadas)
 
@@ -152,7 +153,7 @@ def coleta_completa(
     if retomada is None:
         return False
     previstas = _previstas(retomada, paginas, teto, tribunal=tribunal, avisar_fora=False)
-    return _completa(previstas, retomada.gravadas(), repassadas if paginas is None else 0, teto)
+    return _completa(previstas, retomada.gravadas(), repassadas if paginas is None else 0)
 
 
 def _avisar_da_completa(retomada: Retomada, lida: Contagem) -> None:
@@ -296,7 +297,7 @@ def baixar_paginas_pedidas(
     gravadas: dict[int, PaginaGravada] = {} if retomada is None else retomada.gravadas()
     previstas = None if retomada is None else _previstas(retomada, paginas, teto, tribunal=tribunal)
     repassadas = _passadas_extras(repasse, paginas, itens_da_pagina)
-    completa = _completa(previstas, gravadas, repassadas, teto)
+    completa = _completa(previstas, gravadas, repassadas)
     if completa and pagina_1 is None:
         return []
 

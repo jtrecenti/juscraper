@@ -89,6 +89,17 @@ class PassadasDoRepasse:
         """Se a ``passada`` extra não precisa vir: as anteriores somam o ``total`` ou :func:`esgotou_o_repasse`."""
         return self.distintas_ate(passada - 1) >= total or esgotou_o_repasse(self.ganhos(passada - 1))
 
+    def a_fazer(self, total: int, maximo: int) -> Iterator[int]:
+        """As passadas extras, de 1 a ``maximo``, enquanto não :meth:`encerra`.
+
+        Cada passada se decide quando a anterior já foi feita e contada: quem consome registra as chaves dela
+        antes de pedir a seguinte.
+        """
+        for passada in range(1, maximo + 1):
+            if self.encerra(passada, total):
+                return
+            yield passada
+
 
 def esgotou_o_repasse(ganhos: Sequence[int]) -> bool:
     """Se as duas últimas passadas extras não trouxeram item novo: o portal não serve o que falta.
@@ -118,9 +129,7 @@ def repasse_pendente(gravadas: dict[int, PaginaGravada], n_pags: int, total: int
 def repassar(passadas: PassadasDoRepasse, total: int, maximo: int, passar: Callable[[int], None]) -> int:
     """Faz as passadas extras, ``passar(k)``, até ``total`` chaves, duas sem ganho ou ``maximo``; devolve quantas."""
     feitas = 0
-    for passada in range(1, maximo + 1):
-        if passadas.encerra(passada, total):
-            break
+    for passada in passadas.a_fazer(total, maximo):
         passar(passada)
         feitas = passada
     return feitas
@@ -154,7 +163,6 @@ class PlanoDeRepasse(Generic[_Pagina]):
     conferencia: Callable[[], ConferenciaDePaginas]
     vistas: PassadasDoRepasse = field(default_factory=PassadasDoRepasse)
     em_curso: tuple[int, int] = (0, 0)
-    feitas: int = 0
 
     def semear(self, gravadas: dict[int, PaginaGravada]) -> None:
         """Conta as chaves das páginas que uma sessão anterior já gravou."""
@@ -174,10 +182,9 @@ class PlanoDeRepasse(Generic[_Pagina]):
         Quem consome vê, ao pedir a próxima, os itens da anterior já contados: o laço de páginas decide a passada
         seguinte pelo que a anterior trouxe.
         """
-        for passada in range(1, self.passadas + 1):
-            if self.vistas.encerra(passada, self.total):
-                break
-            self.feitas = passada
+        feitas = 0
+        for passada in self.vistas.a_fazer(self.total, self.passadas):
+            feitas = passada
             faltam = [p for p in range(1, self.n_pags + 1) if passada * self.n_pags + p not in gravadas]
             conferencia = self.conferencia()
             descricao = f"Baixando páginas {tribunal} (passada {passada + 1})"
@@ -185,7 +192,7 @@ class PlanoDeRepasse(Generic[_Pagina]):
                 for pagina in barra:
                     self.em_curso = (passada, pagina)
                     yield TarefaDePagina(pagina, passada, conferencia, passada * self.n_pags + pagina)
-        avisar_o_que_faltou(f"{tribunal}: a busca", self.total, self.vistas, self.feitas, self.aviso)
+        avisar_o_que_faltou(f"{tribunal}: a busca", self.total, self.vistas, feitas, self.aviso)
 
     def mensagem_da_falha(self, n_baixadas: int, exc: Exception) -> str:
         """O texto da coleta parcial quando a falha é numa passada extra: a primeira passada está inteira."""

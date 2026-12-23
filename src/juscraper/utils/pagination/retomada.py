@@ -2,8 +2,8 @@
 
 Motor único da retomada (``retomada="pasta"``) para todos os métodos públicos com mais de uma requisição.
 :class:`Retomada` grava e lê as unidades e o estado de cada parte da pasta aberta; :func:`abrir_retomada` e
-:func:`baixar_com_retomada` abrem a pasta do ``*_download``. O formato em disco, a trava e a leitura da pasta
-fechada ficam em :mod:`.pasta`.
+:func:`baixar_com_retomada` abrem a pasta do ``*_download``. O esquema do banco, a trava, a abertura conferida da
+pasta e a leitura da pasta fechada ficam em :mod:`.pasta`.
 """
 from __future__ import annotations
 
@@ -90,27 +90,41 @@ class _Parte(NamedTuple):
     concluida: bool = False
 
 
+#: O ``COUNT`` e o ``DELETE`` das unidades de cada descarte: só a parte, a parte e as subpartes, a pasta inteira.
+#: O prefixo das subpartes se compara literal (``substr``): no ``LIKE``, o ``_`` e o ``%`` do nome casariam qualquer
+#: caractere, e a caixa das letras ASCII não contaria, alcançando as subpartes de outra parte.
+_DESCARTES = {
+    "parte": (
+        "SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0 AND parte = ?",
+        "DELETE FROM unidades WHERE parte = ?",
+    ),
+    "subpartes": (
+        "SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0 AND (parte = ? OR substr(parte, 1, ?) = ?)",
+        "DELETE FROM unidades WHERE parte = ? OR substr(parte, 1, ?) = ?",
+    ),
+    "pasta": ("SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0", "DELETE FROM unidades"),
+}
+
+
 def _descartar_na_transacao(conn: sqlite3.Connection, chave: str, *, incluir_subpartes: bool) -> int:
+    parametros: tuple[str | int, ...]
     if not incluir_subpartes:
-        n = conn.execute("SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0 AND parte = ?", (chave,)).fetchone()[0]
-        conn.execute("DELETE FROM unidades WHERE parte = ?", (chave,))
-        return int(n)
-    # O prefixo das subpartes se compara literal (``substr``): no ``LIKE``, o ``_`` e o ``%`` do nome casariam
-    # qualquer caractere, e a caixa das letras ASCII não contaria, alcançando as subpartes de outra parte.
-    prefixo = (len(chave) + 1, f"{chave}/")
-    parametros = (chave, chave, *prefixo)
-    n = conn.execute(
-        "SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0 AND (? = '' OR parte = ? OR substr(parte, 1, ?) = ?)",
-        parametros,
-    ).fetchone()[0]
-    conn.execute("DELETE FROM unidades WHERE ? = '' OR parte = ? OR substr(parte, 1, ?) = ?", parametros)
-    if chave:
-        conn.execute("DELETE FROM partes WHERE substr(chave, 1, ?) = ?", prefixo)
-        conn.execute("UPDATE partes SET filhas = NULL, concluida = 0 WHERE chave = ?", (chave,))
+        caso, parametros = "parte", (chave,)
+    elif chave:
+        caso, parametros = "subpartes", (chave, len(chave) + 1, f"{chave}/")
     else:
+        caso, parametros = "pasta", ()
+    contar, apagar = _DESCARTES[caso]
+    n = int(conn.execute(contar, parametros).fetchone()[0])
+    if n:
+        conn.execute(apagar, parametros)
+    if caso == "subpartes":
+        conn.execute("DELETE FROM partes WHERE substr(chave, 1, ?) = ?", parametros[1:])
+        conn.execute("UPDATE partes SET filhas = NULL, concluida = 0 WHERE chave = ?", (chave,))
+    elif caso == "pasta":
         conn.execute("DELETE FROM partes WHERE chave != ''")
         conn.execute("UPDATE partes SET n_pags = NULL, n_resultados = NULL, filhas = NULL, concluida = 0")
-    return int(n)
+    return n
 
 
 class Retomada:
@@ -297,9 +311,7 @@ class Retomada:
         conn = self._estado.db()
         with conn:
             self._estado.garantir_parte(chave)
-            ant_pags, ant_res = conn.execute(
-                "SELECT n_pags, n_resultados FROM partes WHERE chave = ?", (chave,)
-            ).fetchone()
+            ant_pags, ant_res, *_ = self._ler_parte(janela)
             mudou = (
                 (ant_pags is not None and n_pags is not None and (ant_pags, ant_res) != (n_pags, n_resultados))
                 or (ant_res is not None and n_resultados is not None and ant_res != n_resultados)

@@ -14,9 +14,8 @@ from typing import Any
 import pandas as pd
 from pydantic import BaseModel
 
+from ...utils.pagination import Retomada, baixar_com_retomada, e_pasta_de_retomada, tabela_da_retomada
 from ...utils.pagination.laco import coleta_completa
-from ...utils.pagination.pasta import e_pasta_de_retomada, tabela_da_retomada
-from ...utils.pagination.retomada import Retomada, baixar_com_retomada
 
 
 def baixar_no_esaj(

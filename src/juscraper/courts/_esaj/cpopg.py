@@ -29,8 +29,15 @@ from typing import Any, Literal
 import pandas as pd
 
 from ...core.download import gravar_arquivo, pdf_ja_baixado
-from ...utils.pagination.pasta import e_pasta_de_retomada, tabela_da_retomada, tabelas_da_retomada
-from ...utils.pagination.retomada import OpcoesDaPasta, Retomada, baixar_com_retomada, recusar_diretorio_com_retomada
+from ...utils.pagination import (
+    OpcoesDaPasta,
+    Retomada,
+    baixar_com_retomada,
+    e_pasta_de_retomada,
+    recusar_diretorio_com_retomada,
+    tabela_da_retomada,
+    tabelas_da_retomada,
+)
 from .base import EsajSearchScraper
 from .cpopg_download import baixar_cpopg, caminho_do_documento
 from .cpopg_parse import cpopg_parse_manager, ordenar_basicos, tabelas_do_processo, tabelas_vazias
