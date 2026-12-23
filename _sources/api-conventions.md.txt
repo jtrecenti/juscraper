@@ -430,7 +430,10 @@ baixa as janelas e tira as linhas repetidas.
 `iter_date_windows` perdeu o modo de janelas de N dias (`max_dias`), e
 `max_anos` passou a ser obrigatório. Troque `max_dias=366`, o padrão antigo,
 por `max_anos=1`: as janelas passam a terminar na véspera do aniversário do
-início, o ano do calendário que o eSAJ aceita.
+início, o ano do calendário que o eSAJ aceita. O mesmo vale para o teto em
+dias de `apply_input_pipeline_search(max_dias=...)` e de
+`validate_intervalo_datas`, que agora fica em `juscraper.common.datas`: sem
+`max_anos`, só o formato e a ordem das datas são conferidos.
 
 Também saíram, sem uso no pacote: `juscraper.utils.params.OPEN_ENDED_DATE_FLOOR`
 (use `OPEN_ENDED_DATE_FLOOR_DATE.strftime("%d/%m/%Y")`), os aliases de tipo

@@ -1021,7 +1021,10 @@ baixa as janelas e tira as linhas repetidas.</p>
 <p><code class="docutils literal notranslate"><span class="pre">iter_date_windows</span></code> perdeu o modo de janelas de N dias (<code class="docutils literal notranslate"><span class="pre">max_dias</span></code>), e
 <code class="docutils literal notranslate"><span class="pre">max_anos</span></code> passou a ser obrigatório. Troque <code class="docutils literal notranslate"><span class="pre">max_dias=366</span></code>, o padrão antigo,
 por <code class="docutils literal notranslate"><span class="pre">max_anos=1</span></code>: as janelas passam a terminar na véspera do aniversário do
-início, o ano do calendário que o eSAJ aceita.</p>
+início, o ano do calendário que o eSAJ aceita. O mesmo vale para o teto em
+dias de <code class="docutils literal notranslate"><span class="pre">apply_input_pipeline_search(max_dias=...)</span></code> e de
+<code class="docutils literal notranslate"><span class="pre">validate_intervalo_datas</span></code>, que agora fica em <code class="docutils literal notranslate"><span class="pre">juscraper.common.datas</span></code>: sem
+<code class="docutils literal notranslate"><span class="pre">max_anos</span></code>, só o formato e a ordem das datas são conferidos.</p>
 <p>Também saíram, sem uso no pacote: <code class="docutils literal notranslate"><span class="pre">juscraper.utils.params.OPEN_ENDED_DATE_FLOOR</span></code>
 (use <code class="docutils literal notranslate"><span class="pre">OPEN_ENDED_DATE_FLOOR_DATE.strftime(&quot;%d/%m/%Y&quot;)</span></code>), os aliases de tipo
 <code class="docutils literal notranslate"><span class="pre">CompetenciaAceita</span></code> e <code class="docutils literal notranslate"><span class="pre">OrigemAceita</span></code> de <code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjrj.client</span></code> (os tipos

@@ -387,7 +387,7 @@ Base: `_RecriaSemInit`, [`HTTPSemanticError`](#juscraper.core.exceptions.HTTPSem
 Resposta com status < 400 cujo corpo não é o JSON esperado.
 
 Levantada por `_request_with_retry` no perfil com `expect_json=True` e por
-`juscraper.core.parse_utils.exigir_json()`. Também cobre o JSON válido
+`juscraper.core.corpo_json.exigir_json()`. Também cobre o JSON válido
 fora da forma do endpoint (`forma_errada` vale `True`), sinal de
 mudança de contrato da API. [`da_resposta()`](#juscraper.core.exceptions.InvalidJSONResponseError.da_resposta) monta o primeiro caso e
 [`fora_da_forma()`](#juscraper.core.exceptions.InvalidJSONResponseError.fora_da_forma), o segundo. Também é `ValueError`.
