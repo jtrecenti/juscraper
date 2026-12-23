@@ -17,7 +17,7 @@ import pandas as pd
 import pytest
 
 from juscraper.aggregators.falcao.parse import data_juntada
-from juscraper.common.datas import ler_data_br, ler_data_hora_br, ler_data_hora_iso, ler_data_iso
+from juscraper.common.datas import ler_data_br, ler_data_e_hora_iso, ler_data_hora_br, ler_data_iso
 from juscraper.core.tabelas import coerce_br_date_columns
 from tests._ast_do_pacote import (
     CONVERSORES_DA_DATA_DO_USUARIO,
@@ -275,5 +275,7 @@ def test_ler_data_iso_com_hora_confere_e_descarta_a_hora(texto, esperado):
         (None, None),
     ],
 )
-def test_ler_data_hora_iso_guarda_a_hora_sem_fuso(texto, esperado):
-    assert ler_data_hora_iso(texto) == esperado
+def test_ler_data_e_hora_iso_guarda_a_hora_sem_fuso(texto, esperado):
+    data, data_hora = ler_data_e_hora_iso(texto)
+    assert data_hora == esperado
+    assert data == ler_data_iso(texto, com_hora=True)

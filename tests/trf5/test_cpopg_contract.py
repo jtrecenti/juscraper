@@ -34,6 +34,13 @@ from tests.trf5._cpopg import (
 )
 
 
+def _assert_detalhe_vazio(df: pd.DataFrame) -> None:
+    """As colunas do detalhe sem valor: ``NaT`` na de data, que passou pelo conversor, e ``None`` nas demais."""
+    for coluna in COLUNAS_DETALHE:
+        vazio = pd.NaT if coluna.startswith("data") else None
+        assert all(valor is vazio for valor in df[coluna]), coluna
+
+
 @responses.activate
 def test_cpopg_returns_dataframe_with_canonical_columns() -> None:
     """Happy path: one CNJ → one row with parties, movements and documents."""
@@ -106,7 +113,7 @@ def test_cpopg_missing_process_keeps_detail_columns_empty() -> None:
     assert len(df) == 1
     assert df.iloc[0]["id_cnj"] == CNJ_AUSENTE
     assert list(df.columns) == [*COLUNAS_DETALHE, "id_cnj", "motivo_falha"]
-    assert all(v is None for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())
+    _assert_detalhe_vazio(df)
     assert df.iloc[0]["motivo_falha"] is None
 
 
@@ -120,7 +127,7 @@ def test_cpopg_lote_sem_nenhuma_resposta_mantem_colunas_do_detalhe() -> None:
         df = scraper.cpopg([CNJ_AUSENTE, CNJ])
     assert list(df.columns) == [*COLUNAS_DETALHE, "id_cnj", "motivo_falha"]
     assert list(df["motivo_falha"]) == ["http_404", "http_404"]
-    assert all(v is None for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())
+    _assert_detalhe_vazio(df)
 
 
 def test_cpopg_parse_sem_html_mantem_colunas_do_detalhe() -> None:
@@ -129,7 +136,7 @@ def test_cpopg_parse_sem_html_mantem_colunas_do_detalhe() -> None:
     df = scraper.cpopg_parse([None], [CNJ_AUSENTE])
     assert len(df) == 1
     assert list(df.columns) == [*COLUNAS_DETALHE, "id_cnj"]
-    assert all(v is None for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())
+    _assert_detalhe_vazio(df)
 
 
 def test_colunas_detalhe_sao_as_chaves_de_parse_detail() -> None:
@@ -240,7 +247,7 @@ def test_cpopg_batch_continues_after_parse_error(monkeypatch) -> None:
 def _motivo_do_cpopg(cnj: str) -> str | None:
     with pytest.warns(UserWarning, match="resposta_inesperada"):
         df = jus.scraper("trf5", sleep_time=0).cpopg(cnj)
-    assert all(v is None for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())
+    _assert_detalhe_vazio(df)
     motivo: str | None = df.iloc[0]["motivo_falha"]
     return motivo
 

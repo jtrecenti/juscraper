@@ -277,8 +277,10 @@ def ler_data_e_hora_iso(valor: object) -> tuple[date | None, datetime | None]:
     """``(date, datetime)`` de ``AAAA-MM-DD[THH:MM[:SS[.fff]]]`` estrito, lido uma vez só.
 
     O par das colunas ``data*`` e ``data_hora*``: a data como em
-    :func:`ler_data_iso` com ``com_hora=True`` e a data com a hora como em
-    :func:`ler_data_hora_iso` (``None`` sem a hora ou com fuso).
+    :func:`ler_data_iso` com ``com_hora=True`` e a data com a hora, ``None``
+    sem a hora ou com fuso (``Z``, ``-03:00``): a hora fica como o portal a
+    grava, e a com fuso pediria a conversão para o horário local. A fração de
+    segundo vai até o microssegundo.
 
     Examples: Exemplo
         >>> ler_data_e_hora_iso("2024-03-05T15:10:17")
@@ -287,22 +289,6 @@ def ler_data_e_hora_iso(valor: object) -> tuple[date | None, datetime | None]:
         (datetime.date(2024, 3, 5), None)
     """
     return _com_datetime(_data_e_hora_iso(valor))
-
-
-def ler_data_hora_iso(valor: object) -> datetime | None:
-    """``datetime`` de ``AAAA-MM-DDTHH:MM[:SS[.fff]]`` (ou com espaço no lugar do ``T``) estrito; ``None`` fora dele.
-
-    A regra de :func:`ler_data_iso`, guardando a hora; a data sem hora sai
-    ``None``, e a com fuso (``Z``, ``-03:00``) também: a hora fica como o portal
-    a grava, sem fuso, e a com fuso pediria a conversão para o horário local.
-
-    Examples: Exemplo
-        >>> ler_data_hora_iso("2024-03-05T15:10:17.231")
-        datetime.datetime(2024, 3, 5, 15, 10, 17, 231000)
-        >>> ler_data_hora_iso("2024-03-05") is None
-        True
-    """
-    return ler_data_e_hora_iso(valor)[1]
 
 
 def e_data_ausente(valor: object, marcador: date) -> bool:

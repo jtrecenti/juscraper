@@ -107,7 +107,7 @@ Limites conhecidos:
 - o `historico` do `cposg` do TJSP é lista de células sem nome, em texto;
 - a hora com fuso (`Z`, `-03:00`) não vira `data_hora*`: o `ler_data_e_hora_iso` a deixa de fora, porque pediria a conversão para o horário local. Nos `cjsg` que a recebem assim (TJRS, TJES, TJBA, TJDFT, parte do TJMT), ela é quase sempre a meia-noite de Brasília escrita em UTC (`T03:00:00Z`), e a data sai sem a hora;
 - o PDPJ não diz o fuso da hora (`2020-04-22T19:28:49.17`): `data_hora*` sai como veio, sem conferência de que seja o horário de Brasília;
-- a coluna de data que não passou pelo conversor e não tem nenhuma data (como na tabela só com linhas de falha) sai com `None`, e não `NaT`: a fachada reconhece a coluna de datas pelo valor. A `data_hora*` da tabela vazia fica em `object`, e não em `datetime64`;
+- a coluna de data que não passou pelo conversor e não tem nenhuma data sai com `None`, e não `NaT`: a fachada reconhece a coluna de datas pelo valor (a toda em `NaT` é de datas). A `data_hora*` da tabela vazia fica em `object`, e não em `datetime64`;
 - a pasta de `retomada` gravada por uma versão anterior guarda as tabelas no tipo antigo e sem as colunas `data_hora*`.
 
 ## Bloqueio anti-bot
