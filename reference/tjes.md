@@ -60,8 +60,10 @@ Busca jurisprudência de 2º grau do TJES.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-O TJES aplica o intervalo de `data_julgamento_*` a `dt_juntada`. Para
-o 1º grau, use [`cjpg()`](#juscraper.courts.tjes.client.TJESScraper.cjpg).
+O TJES aplica o intervalo de `data_julgamento_*` a `dt_juntada`, com
+o dia em UTC, e `dt_juntada` sai no dia de Brasília: a juntada das 21:00
+às 23:59 de Brasília entra na janela do dia seguinte. Para o 1º grau, use
+[`cjpg()`](#juscraper.courts.tjes.client.TJESScraper.cjpg).
 
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_publicacao_*`.
@@ -73,7 +75,8 @@ o 1º grau, use [`cjpg()`](#juscraper.courts.tjes.client.TJESScraper.cjpg).
 * **Retorna:**
   Uma linha por decisão. O texto sai em `ementa` e `acordao` no
   : `pje2g` e em `inteiro_teor` no `pje2g_mono`. `dt_juntada`
-    é a juntada do documento, distinta de `data_julgamento`; nos
+    é a juntada do documento, distinta de `data_julgamento`, e
+    `data_hora_juntada`, a juntada com a hora de Brasília; nos
     cores legados, a data vem só em `data_julgamento` (e em
     `data_publicacao`, no `legado`). No `turma_recursal_legado`,
     `processo` sai no formato CNJ, completado com os zeros à
@@ -139,7 +142,9 @@ Busca sentenças de 1º grau do TJES, no core `pje1g`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
-O TJES aplica o intervalo de `data_julgamento_*` a `dt_juntada`.
+O TJES aplica o intervalo de `data_julgamento_*` a `dt_juntada`, com
+o dia em UTC; `dt_juntada` e `data_hora_juntada` saem no horário de
+Brasília, como em [`cjsg()`](#juscraper.courts.tjes.client.TJESScraper.cjsg).
 
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_publicacao_*`,

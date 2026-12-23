@@ -543,8 +543,10 @@ primeira. Default 1.</p></li>
 <dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
 </dd>
 </dl>
-<p>O TJES aplica o intervalo de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> a <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>. Para
-o 1º grau, use <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg" title="juscraper.courts.tjes.client.TJESScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a>.</p>
+<p>O TJES aplica o intervalo de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> a <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>, com
+o dia em UTC, e <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code> sai no dia de Brasília: a juntada das 21:00
+às 23:59 de Brasília entra na janela do dia seguinte. Para o 1º grau, use
+<a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjpg" title="juscraper.courts.tjes.client.TJESScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -559,7 +561,8 @@ o 1º grau, use <a class="reference internal" href="#juscraper.courts.tjes.clien
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
 <dt>Uma linha por decisão. O texto sai em <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e <code class="docutils literal notranslate"><span class="pre">acordao</span></code> no</dt><dd><p><code class="docutils literal notranslate"><span class="pre">pje2g</span></code> e em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> no <code class="docutils literal notranslate"><span class="pre">pje2g_mono</span></code>. <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>
-é a juntada do documento, distinta de <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>; nos
+é a juntada do documento, distinta de <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, e
+<code class="docutils literal notranslate"><span class="pre">data_hora_juntada</span></code>, a juntada com a hora de Brasília; nos
 cores legados, a data vem só em <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> (e em
 <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>, no <code class="docutils literal notranslate"><span class="pre">legado</span></code>). No <code class="docutils literal notranslate"><span class="pre">turma_recursal_legado</span></code>,
 <code class="docutils literal notranslate"><span class="pre">processo</span></code> sai no formato CNJ, completado com os zeros à
@@ -655,7 +658,9 @@ espaço nas pontas que o índice guarda em parte dos nomes.</p>
 <dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
 </dd>
 </dl>
-<p>O TJES aplica o intervalo de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> a <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>.</p>
+<p>O TJES aplica o intervalo de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code> a <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code>, com
+o dia em UTC; <code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code> e <code class="docutils literal notranslate"><span class="pre">data_hora_juntada</span></code> saem no horário de
+Brasília, como em <a class="reference internal" href="#juscraper.courts.tjes.client.TJESScraper.cjsg" title="juscraper.courts.tjes.client.TJESScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

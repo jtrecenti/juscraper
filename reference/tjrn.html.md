@@ -91,7 +91,13 @@ passa, mas só algumas monocráticas do SAJ, de 2008, têm ementa.
     nos acórdãos do SAJ, cuja `ementa` o portal corta em 2.000
     caracteres, traz a ementa inteira, às vezes sem acentos.
     As datas saem vazias quando o índice grava 30/12/1899 no lugar da
-    que falta, nas decisões do SAJ.
+    que falta, nas decisões do SAJ. O índice grava a hora em UTC, e
+    `data_publicacao` e, no 2º grau, `data_julgamento` saem no dia
+    de Brasília, com a hora em `data_hora_publicacao` e
+    `data_hora_julgamento`; a assinatura sem hora (1º grau) é o dia
+    em UTC, como o portal a mostra. O filtro de `data_julgamento_*`
+    compara o dia em UTC: a decisão assinada das 21:00 às 23:59 de
+    Brasília entra na janela do dia seguinte.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)

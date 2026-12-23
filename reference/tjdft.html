@@ -543,7 +543,9 @@ depois da primeira.</p></li>
 </dl>
 <p>Cada intervalo de data vai à API só com as duas pontas: a que falta é
 preenchida, o fim com a data atual e o início com 01/01/1990. A API
-compara a data em UTC do instante que guarda, a mesma das colunas de data.</p>
+compara a data em UTC do instante que guarda, e as colunas de data saem
+no horário de Brasília: a publicação das 21:00 às 23:59 de Brasília entra
+na janela do dia seguinte e sai com o dia em que foi publicada.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -562,9 +564,10 @@ compara a data em UTC do instante que guarda, a mesma das colunas de data.</p>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
 <dt>Uma linha por acórdão ou decisão monocrática; as chaves da API sem</dt><dd><p>nome canônico (<code class="docutils literal notranslate"><span class="pre">decisao</span></code>, <code class="docutils literal notranslate"><span class="pre">codigoClasseCnj</span></code>,
-<code class="docutils literal notranslate"><span class="pre">turmaRecursal</span></code>…) saem com o nome da API. As datas são a data
-em UTC do instante da API (<code class="docutils literal notranslate"><span class="pre">2026-10-28T03:00:00.000Z</span></code> vira
-28/10/2026); nas monocráticas (<code class="docutils literal notranslate"><span class="pre">base</span> <span class="pre">==</span> <span class="pre">&quot;decisoes&quot;</span></code>),
+<code class="docutils literal notranslate"><span class="pre">turmaRecursal</span></code>…) saem com o nome da API. As datas são as do
+instante da API no horário de Brasília (<code class="docutils literal notranslate"><span class="pre">2026-10-28T03:00:00.000Z</span></code>
+vira 28/10/2026, e <code class="docutils literal notranslate"><span class="pre">2026-11-14T00:56:36.000Z</span></code>, 13/11/2026 21:56:36
+em <code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code>); nas monocráticas (<code class="docutils literal notranslate"><span class="pre">base</span> <span class="pre">==</span> <span class="pre">&quot;decisoes&quot;</span></code>),
 <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> fica vazia.</p>
 </dd>
 </dl>
@@ -700,7 +703,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 40</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7efed1512020&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f2bc59de200&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

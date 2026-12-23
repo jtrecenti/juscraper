@@ -14,14 +14,14 @@ O raspador do TJES consulta a API pública em `sistemas.tjes.jus.br/consulta-jur
 
 ## Busca básica
 
-```python
+```ipython3
 import juscraper as jus
 
 # Create a TJES scraper
 tjes = jus.scraper('tjes')
 ```
 
-```python
+```ipython3
 # Search jurisprudence (default core: pje2g)
 dados_cjsg = tjes.cjsg('dano moral', paginas=range(1, 3))
 
@@ -30,19 +30,19 @@ dados_cjsg.head(3)
 ```
 
 ```myst-ansi
-(40, 23)
+(40, 25)
 ```
 
 ```myst-ansi
-Baixando páginas TJES: 100%|██████████| 2/2 [00:01<00:00,  1.05it/s]
+Baixando páginas TJES: 100%|██████████| 2/2 [00:01<00:00,  1.62it/s]
 ```
 
-```python
+```ipython3
 # Available columns
 dados_cjsg.columns.tolist()
 ```
 
-```python
+```ipython3
 # Preview ementa
 print(dados_cjsg['ementa'].iloc[0][:300])
 ```
@@ -66,7 +66,7 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 
 O raspador do TJES aceita vários filtros: `relator`, `orgao_julgador`, `classe`, `jurisdicao`, `assunto`, intervalo de datas (`data_julgamento_inicio` / `data_julgamento_fim`), `busca_exata` e `ordenacao`.
 
-```python
+```ipython3
 # Filter by date range and relator
 dados_filtrados = tjes.cjsg(
     'direito',
@@ -81,18 +81,14 @@ dados_filtrados[['processo', 'relator', 'classe', 'dt_juntada']].head(5)
 ```
 
 ```myst-ansi
-(20, 23)
-```
-
-```myst-ansi
-Baixando páginas TJES: 100%|██████████| 1/1 [00:00<00:00, 18893.26it/s]
+(20, 25)
 ```
 
 ## Outras bases (cores)
 
 Por padrão, o raspador consulta `pje2g` (segundo grau). Para trocar de base, use o parâmetro `core`.
 
-```python
+```ipython3
 # Search monocratic decisions (2nd instance)
 dados_mono = tjes.cjsg('dano moral', core='pje2g_mono', paginas=1)
 
@@ -104,17 +100,13 @@ dados_mono[['processo', 'relator', 'classe']].head(3)
 Monocratic results: 20 rows
 ```
 
-```myst-ansi
-Baixando páginas TJES: 100%|██████████| 1/1 [00:00<00:00, 18315.74it/s]
-```
-
 ## Primeiro grau (`cjpg`)
 
 Use `cjpg()` para buscar decisões de primeiro grau (core `pje1g`). Ele aceita os mesmos filtros de `cjsg`, menos `core`.
 
 Observação: `cjsg()` **não** aceita `core="pje1g"`; para o primeiro grau, use `cjpg()`.
 
-```python
+```ipython3
 # Search first-instance decisions
 dados_1g = tjes.cjpg('dano moral', paginas=1)
 
@@ -126,15 +118,11 @@ dados_1g[['processo', 'relator', 'classe', 'dt_juntada']].head(5)
 First instance results: 20 rows
 ```
 
-```myst-ansi
-Baixando páginas TJES: 100%|██████████| 1/1 [00:00<00:00, 16912.52it/s]
-```
-
 ## Baixar e ler em etapas separadas
 
 Para ter mais controle, use `cjsg_download` e `cjsg_parse` separadamente. Isso serve para guardar as respostas brutas ou examiná-las antes da leitura.
 
-```python
+```ipython3
 # Download raw JSON responses
 brutos = tjes.cjsg_download('direito', paginas=1)
 
@@ -148,15 +136,11 @@ print(f"Docs in this page: {len(brutos[0]['docs'])}")
 ```myst-ansi
 Pages downloaded: 1
 Keys in response: ['core_used', 'docs', 'facets', 'page', 'per_page', 'total', 'total_pages']
-Total results available: 221610
+Total results available: 229317
 Docs in this page: 20
 ```
 
-```myst-ansi
-Baixando páginas TJES: 100%|██████████| 1/1 [00:00<00:00, 21183.35it/s]
-```
-
-```python
+```ipython3
 # Parse into DataFrame
 df = tjes.cjsg_parse(brutos)
 df.head(3)

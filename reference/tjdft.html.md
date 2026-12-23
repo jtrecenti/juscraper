@@ -60,7 +60,9 @@ Busca jurisprudência na API do `jurisdf.tjdft.jus.br`.
 
 Cada intervalo de data vai à API só com as duas pontas: a que falta é
 preenchida, o fim com a data atual e o início com 01/01/1990. A API
-compara a data em UTC do instante que guarda, a mesma das colunas de data.
+compara a data em UTC do instante que guarda, e as colunas de data saem
+no horário de Brasília: a publicação das 21:00 às 23:59 de Brasília entra
+na janela do dia seguinte e sai com o dia em que foi publicada.
 
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `pesquisa` ausente, ou filtro desconhecido.
@@ -75,9 +77,10 @@ compara a data em UTC do instante que guarda, a mesma das colunas de data.
 * **Retorna:**
   Uma linha por acórdão ou decisão monocrática; as chaves da API sem
   : nome canônico (`decisao`, `codigoClasseCnj`,
-    `turmaRecursal`…) saem com o nome da API. As datas são a data
-    em UTC do instante da API (`2026-10-28T03:00:00.000Z` vira
-    28/10/2026); nas monocráticas (`base == "decisoes"`),
+    `turmaRecursal`…) saem com o nome da API. As datas são as do
+    instante da API no horário de Brasília (`2026-10-28T03:00:00.000Z`
+    vira 28/10/2026, e `2026-11-14T00:56:36.000Z`, 13/11/2026 21:56:36
+    em `data_hora_publicacao`); nas monocráticas (`base == "decisoes"`),
     `data_julgamento` fica vazia.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
@@ -176,7 +179,7 @@ Acima do máximo, a API responde HTTP 400. `None` usa o padrão.
 * **Constraints:**
   - **le** = 40
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f27e7ed85e0>
+  - **func** = <function \_reject_bool at 0x7fac439d07c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

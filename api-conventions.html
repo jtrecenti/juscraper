@@ -773,6 +773,9 @@ STF, DataJud), a precisão e o fuso horário do servidor do tribunal foram
 medidos ao vivo e registrados junto do código.</p></li>
 <li><p>O STM divide os dias pelo horário UTC, como o próprio formulário de busca
 dele faz.</p></li>
+<li><p>No TJDFT, no TJES e no TJRN, a API compara o dia em UTC do instante que
+guarda, e a tabela traz o dia de Brasília: o registro das 21:00 às 23:59 de
+Brasília entra na janela do dia seguinte e sai com o próprio dia.</p></li>
 <li><p>No PDPJ, <code class="docutils literal notranslate"><span class="pre">data_atualizacao_*</span></code> e <code class="docutils literal notranslate"><span class="pre">data_primeiro_ajuizamento_*</span></code> são data e
 hora (<code class="docutils literal notranslate"><span class="pre">yyyy-MM-dd'T'HH:mm:ss.SSS</span></code>) enviadas como foram escritas. Para
 cobrir um dia inteiro, escreva a hora final por extenso.</p></li>
@@ -1020,9 +1023,9 @@ eproc saem em <code class="docutils literal notranslate"><span class="pre">date<
 texto (<code class="docutils literal notranslate"><span class="pre">&quot;28/11/2026&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;2026-11-28&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;14/03/2026</span> <span class="pre">13:56:28&quot;</span></code>). Cada nome tem
 um tipo só em toda a biblioteca: <code class="docutils literal notranslate"><span class="pre">data</span></code> e <code class="docutils literal notranslate"><span class="pre">data_*</span></code> saem em <code class="docutils literal notranslate"><span class="pre">date</span></code>, e, onde a
 fonte dá a hora, ela vem numa coluna nova, <code class="docutils literal notranslate"><span class="pre">data_hora</span></code> ou <code class="docutils literal notranslate"><span class="pre">data_hora_*</span></code>, em
-<code class="docutils literal notranslate"><span class="pre">datetime</span></code> (sem fuso, como a fonte a mostra). <code class="docutils literal notranslate"><span class="pre">date</span></code> e <code class="docutils literal notranslate"><span class="pre">datetime</span></code> não se
-comparam, e a junção de tabelas de tribunais diferentes pela mesma coluna
-dependia disso.</p>
+<code class="docutils literal notranslate"><span class="pre">datetime</span></code> (sem fuso, como a fonte a mostra; a hora com fuso, no horário de
+Brasília, como abaixo). <code class="docutils literal notranslate"><span class="pre">date</span></code> e <code class="docutils literal notranslate"><span class="pre">datetime</span></code> não se comparam, e a junção de
+tabelas de tribunais diferentes pela mesma coluna dependia disso.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -1073,37 +1076,52 @@ dependia disso.</p>
 <td><p>(já em <code class="docutils literal notranslate"><span class="pre">date</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>STM</p></td>
+<tr class="row-even"><td><p>TJRN</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code></p></td>
+<td><p>(já em <code class="docutils literal notranslate"><span class="pre">date</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJES</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>, <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjpg_parse</span></code></p></td>
+<td><p>(já em <code class="docutils literal notranslate"><span class="pre">date</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_juntada</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>TJDFT</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code></p></td>
+<td><p>(já em <code class="docutils literal notranslate"><span class="pre">date</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>STM</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">listar_processos</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_autuacao</span></code> (era <code class="docutils literal notranslate"><span class="pre">datetime</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora_autuacao</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p>STM</p></td>
+<tr class="row-even"><td><p>STM</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data</span></code> (era <code class="docutils literal notranslate"><span class="pre">datetime</span></code>)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>PDPJ</p></td>
+<tr class="row-odd"><td><p>PDPJ</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_atualizacao</span></code>; em <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, também <code class="docutils literal notranslate"><span class="pre">data_ultimo_movimento</span></code> e <code class="docutils literal notranslate"><span class="pre">data_primeiro_ajuizamento</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora_*</span></code> de cada uma</p></td>
 </tr>
-<tr class="row-odd"><td><p>PDPJ</p></td>
+<tr class="row-even"><td><p>PDPJ</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">documentos</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_juntada</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora_juntada</span></code></p></td>
 </tr>
-<tr class="row-even"><td><p>PDPJ</p></td>
+<tr class="row-odd"><td><p>PDPJ</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">movimentos</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data</span></code> (nova)</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_hora</span></code>, que era o texto</p></td>
 </tr>
-<tr class="row-odd"><td><p>Falcão</p></td>
+<tr class="row-even"><td><p>Falcão</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code>, <code class="docutils literal notranslate"><span class="pre">listar_decisoes_parse</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_juntada</span></code></p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p>ComunicaCNJ</p></td>
+<tr class="row-odd"><td><p>ComunicaCNJ</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code></p></td>
 <td><p></p></td>
@@ -1148,6 +1166,56 @@ do TRF5 e do TJPE, a data e a hora saíam no começo de <code class="docutils li
 </div>
 <p>No STM, o <code class="docutils literal notranslate"><span class="pre">datetime</span></code> que saía em <code class="docutils literal notranslate"><span class="pre">data_autuacao</span></code> e em <code class="docutils literal notranslate"><span class="pre">data</span></code> das
 movimentações está em <code class="docutils literal notranslate"><span class="pre">data_hora_autuacao</span></code> e <code class="docutils literal notranslate"><span class="pre">data_hora</span></code>.</p>
+</section>
+<section id="hora-com-fuso-o-dia-e-a-hora-de-brasilia-depois-da-0-7-0">
+<h3>Hora com fuso: o dia e a hora de Brasília (depois da 0.7.0)<a class="headerlink" href="#hora-com-fuso-o-dia-e-a-hora-de-brasilia-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>Onde a API grava a hora com fuso (<code class="docutils literal notranslate"><span class="pre">2026-11-20T01:30:40.805Z</span></code>, em UTC, ou
+<code class="docutils literal notranslate"><span class="pre">2017-07-19T00:00:00-04:00</span></code>), a data e a hora saem no horário de Brasília
+(<code class="docutils literal notranslate"><span class="pre">America/Sao_Paulo</span></code>, com o horário de verão de cada ano, até 2019), sem fuso.
+Na 0.7.0, a data era o dia em UTC: das 21:00 às 23:59 de Brasília, o dia
+seguinte. O exemplo acima é 22:30 de 19/11 em Brasília, e saía 20/11.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tribunal</p></th>
+<th class="head"><p>Coluna em <code class="docutils literal notranslate"><span class="pre">date</span></code> cujo dia muda</p></th>
+<th class="head"><p>Coluna em <code class="docutils literal notranslate"><span class="pre">datetime</span></code></p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TJRN</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>; <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> no 2º grau</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code>, <code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJES</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">dt_juntada</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_juntada</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>TJDFT</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMT</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code>, quando gravadas com fuso</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A meia-noite de Brasília escrita em UTC (<code class="docutils literal notranslate"><span class="pre">T03:00:00Z</span></code>, ou <code class="docutils literal notranslate"><span class="pre">T02:00:00Z</span></code> no
+horário de verão), como gravam o TJRS, o TJBA, o TJDFT e os cores legados do
+TJES, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
+UTC (ver “Filtros de data”). No TJRN, a assinatura sem hora (1º grau) é o dia
+em UTC, e <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> pode vir um dia depois de <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> na
+mesma linha. Para ter o dia em UTC da 0.7.0 no TJRN, no TJES e no TJDFT,
+refaça a conta a partir da hora, onde ela há (no TJMT, a hora sem fuso é a
+que a API grava, e não a de Brasília):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># A hora repetida no fim do horário de verão (23:00 às 23:59) sai NaT, e fica o dia da coluna.</span>
+<span class="n">hora</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"data_hora_publicacao"</span><span class="p">]</span><span class="o">.</span><span class="n">dt</span><span class="o">.</span><span class="n">tz_localize</span><span class="p">(</span><span class="s2">"America/Sao_Paulo"</span><span class="p">,</span> <span class="n">ambiguous</span><span class="o">=</span><span class="s2">"NaT"</span><span class="p">)</span>
+<span class="n">dia_em_utc</span> <span class="o">=</span> <span class="n">hora</span><span class="o">.</span><span class="n">dt</span><span class="o">.</span><span class="n">tz_convert</span><span class="p">(</span><span class="s2">"UTC"</span><span class="p">)</span><span class="o">.</span><span class="n">dt</span><span class="o">.</span><span class="n">date</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"dia_em_utc"</span><span class="p">]</span> <span class="o">=</span> <span class="n">dia_em_utc</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">hora</span><span class="o">.</span><span class="n">notna</span><span class="p">(),</span> <span class="n">df</span><span class="p">[</span><span class="s2">"data_publicacao"</span><span class="p">])</span>
+</pre></div>
+</div>
 <p>Com <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>, as tabelas gravadas por uma versão anterior continuam no
 tipo antigo e sem as colunas <code class="docutils literal notranslate"><span class="pre">data_hora*</span></code>. Para ter a coluna num tipo só,
 colete numa pasta nova.</p>
@@ -3183,6 +3251,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#guia-de-migracao">Guia de migração</a><ul>
 <li><a class="reference internal" href="#esaj-cjsg-e-cjpg-datas-em-date-depois-da-0-7-0">eSAJ <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>: datas em <code class="docutils literal notranslate"><span class="pre">date</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#processos-agregadores-e-stm-datas-em-date-com-a-hora-em-data-hora-depois-da-0-7-0">Processos, agregadores e STM: datas em <code class="docutils literal notranslate"><span class="pre">date</span></code>, com a hora em <code class="docutils literal notranslate"><span class="pre">data_hora*</span></code> (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#hora-com-fuso-o-dia-e-a-hora-de-brasilia-depois-da-0-7-0">Hora com fuso: o dia e a hora de Brasília (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0">ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>: de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> para <code class="docutils literal notranslate"><span class="pre">processo</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)</a></li>

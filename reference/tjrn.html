@@ -576,7 +576,13 @@ nas sentenças, que em geral não têm <code class="docutils literal notranslate
 nos acórdãos do SAJ, cuja <code class="docutils literal notranslate"><span class="pre">ementa</span></code> o portal corta em 2.000
 caracteres, traz a ementa inteira, às vezes sem acentos.
 As datas saem vazias quando o índice grava 30/12/1899 no lugar da
-que falta, nas decisões do SAJ.</p>
+que falta, nas decisões do SAJ. O índice grava a hora em UTC, e
+<code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> e, no 2º grau, <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> saem no dia
+de Brasília, com a hora em <code class="docutils literal notranslate"><span class="pre">data_hora_publicacao</span></code> e
+<code class="docutils literal notranslate"><span class="pre">data_hora_julgamento</span></code>; a assinatura sem hora (1º grau) é o dia
+em UTC, como o portal a mostra. O filtro de <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>
+compara o dia em UTC: a decisão assinada das 21:00 às 23:59 de
+Brasília entra na janela do dia seguinte.</p>
 </dd>
 </dl>
 </p>

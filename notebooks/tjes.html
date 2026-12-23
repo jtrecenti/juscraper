@@ -493,7 +493,7 @@
 <h2>Busca básica<a class="headerlink" href="#busca-basica" title="Link para este cabeçalho">¶</a></h2>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
 
 <span class="c1"># Create a TJES scraper</span>
 <span class="n">tjes</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s1">'tjes'</span><span class="p">)</span>
@@ -503,7 +503,7 @@
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Search jurisprudence (default core: pje2g)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Search jurisprudence (default core: pje2g)</span>
 <span class="n">dados_cjsg</span> <span class="o">=</span> <span class="n">tjes</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s1">'dano moral'</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">3</span><span class="p">))</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="n">dados_cjsg</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
@@ -512,10 +512,10 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(40, 23)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(40, 25)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJES: 100%|██████████| 2/2 [00:01&lt;00:00,  1.05it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJES: 100%|██████████| 2/2 [00:01&lt;00:00,  1.62it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -634,12 +634,12 @@
     </tr>
   </tbody>
 </table>
-<p>3 rows × 23 columns</p>
+<p>3 rows × 25 columns</p>
 </div></div></div>
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Available columns</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Available columns</span>
 <span class="n">dados_cjsg</span><span class="o">.</span><span class="n">columns</span><span class="o">.</span><span class="n">tolist</span><span class="p">()</span>
 </pre></div>
 </div>
@@ -655,8 +655,10 @@
  'jurisdicao',
  'competencia',
  'dt_juntada',
+ 'data_hora_juntada',
  'id',
  'acordao',
+ 'inteiro_teor',
  'lista_assunto',
  'localizacao',
  'cargo_julgador',
@@ -674,7 +676,7 @@
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Preview ementa</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Preview ementa</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">dados_cjsg</span><span class="p">[</span><span class="s1">'ementa'</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][:</span><span class="mi">300</span><span class="p">])</span>
 </pre></div>
 </div>
@@ -701,7 +703,7 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 <p>O raspador do TJES aceita vários filtros: <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">jurisdicao</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code>, intervalo de datas (<code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> / <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code>), <code class="docutils literal notranslate"><span class="pre">busca_exata</span></code> e <code class="docutils literal notranslate"><span class="pre">ordenacao</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Filter by date range and relator</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Filter by date range and relator</span>
 <span class="n">dados_filtrados</span> <span class="o">=</span> <span class="n">tjes</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
     <span class="s1">'direito'</span><span class="p">,</span>
     <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s1">'2024-01-01'</span><span class="p">,</span>
@@ -716,10 +718,7 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 23)
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJES: 100%|██████████| 1/1 [00:00&lt;00:00, 18893.26it/s]
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 25)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -792,7 +791,7 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 <p>Por padrão, o raspador consulta <code class="docutils literal notranslate"><span class="pre">pje2g</span></code> (segundo grau). Para trocar de base, use o parâmetro <code class="docutils literal notranslate"><span class="pre">core</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Search monocratic decisions (2nd instance)</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Search monocratic decisions (2nd instance)</span>
 <span class="n">dados_mono</span> <span class="o">=</span> <span class="n">tjes</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s1">'dano moral'</span><span class="p">,</span> <span class="n">core</span><span class="o">=</span><span class="s1">'pje2g_mono'</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Monocratic results: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">dados_mono</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows"</span><span class="p">)</span>
@@ -802,9 +801,6 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Monocratic results: 20 rows
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJES: 100%|██████████| 1/1 [00:00&lt;00:00, 18315.74it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -860,7 +856,7 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 <p>Observação: <code class="docutils literal notranslate"><span class="pre">cjsg()</span></code> <strong>não</strong> aceita <code class="docutils literal notranslate"><span class="pre">core=&quot;pje1g&quot;</span></code>; para o primeiro grau, use <code class="docutils literal notranslate"><span class="pre">cjpg()</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Search first-instance decisions</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Search first-instance decisions</span>
 <span class="n">dados_1g</span> <span class="o">=</span> <span class="n">tjes</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s1">'dano moral'</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"First instance results: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">dados_1g</span><span class="p">)</span><span class="si">}</span><span class="s2"> rows"</span><span class="p">)</span>
@@ -870,9 +866,6 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 </div>
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>First instance results: 20 rows
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJES: 100%|██████████| 1/1 [00:00&lt;00:00, 16912.52it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -945,7 +938,7 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 <p>Para ter mais controle, use <code class="docutils literal notranslate"><span class="pre">cjsg_download</span></code> e <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code> separadamente. Isso serve para guardar as respostas brutas ou examiná-las antes da leitura.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Download raw JSON responses</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Download raw JSON responses</span>
 <span class="n">brutos</span> <span class="o">=</span> <span class="n">tjes</span><span class="o">.</span><span class="n">cjsg_download</span><span class="p">(</span><span class="s1">'direito'</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 
 <span class="c1"># Inspect raw response structure</span>
@@ -959,18 +952,15 @@ Apelação cível interposta por VIAÇÃO GRANDE VITÓRIA S/A
 <div class="cell_output docutils container">
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Pages downloaded: 1
 Keys in response: ['core_used', 'docs', 'facets', 'page', 'per_page', 'total', 'total_pages']
-Total results available: 221610
+Total results available: 229317
 Docs in this page: 20
-</pre></div>
-</div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJES: 100%|██████████| 1/1 [00:00&lt;00:00, 21183.35it/s]
 </pre></div>
 </div>
 </div>
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Parse into DataFrame</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="c1"># Parse into DataFrame</span>
 <span class="n">df</span> <span class="o">=</span> <span class="n">tjes</span><span class="o">.</span><span class="n">cjsg_parse</span><span class="p">(</span><span class="n">brutos</span><span class="p">)</span>
 <span class="n">df</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </pre></div>
@@ -1093,7 +1083,7 @@ Docs in this page: 20
     </tr>
   </tbody>
 </table>
-<p>3 rows × 23 columns</p>
+<p>3 rows × 25 columns</p>
 </div></div></div>
 </div>
 </section>

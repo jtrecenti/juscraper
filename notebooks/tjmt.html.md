@@ -98,3 +98,7 @@ Keys in response: ['value', 'errorMessage', 'success']
 
 Parsed shape: (10, 21)
 ```
+
+```myst-ansi
+HTTP 403 em GET https://hellsgate.tjmt.jus.br/jurisprudencia/consulta (tentativa 1/3). Aguardando 2.00s.
+```
