@@ -92,13 +92,6 @@ def _sem_ocultos_opcionais(html: str) -> str:
     return html
 
 
-def _combos_sem_valor(html: str) -> str:
-    """Os combos de ano com ``<option>2026</option>``, sem ``value``, e o de competência fora da página."""
-    for campo in ("cmbAnoInicio", "cmbAnoFim"):
-        html = _no_select(html, campo, lambda bloco: re.sub(r' value="\d{4}"', "", bloco))
-    return _no_select(html, "cmbCompetencia", lambda _bloco: "")
-
-
 @pytest.mark.parametrize(
     ("variante", "filtros", "campos"),
     [
@@ -113,9 +106,6 @@ def _combos_sem_valor(html: str) -> str:
             {"__VIEWSTATEGENERATOR": "", "__EVENTVALIDATION": "", "hfListaPalavrasBloqueadas": ""},
             id="sem_ocultos_opcionais",
         ),
-        # Combos que não parseiam: o ano sai do maior ano escrito no ``<select>`` (o mais novo), e não de outro
-        # número da página; a competência, sem ``<select>``, fica ``"1"``.
-        pytest.param(_combos_sem_valor, {}, {}, id="combos_sem_valor"),
     ],
 )
 @responses.activate
@@ -255,6 +245,57 @@ def test_formulario_sem_viewstate_no_postback_levanta_com_a_url(mocker):
         jus.scraper("tjrj").cjsg("dano moral", origem="4", paginas=1)
 
     assert erro.value.url == FORM_URL
+    assert len(responses.calls) == 2
+
+
+_FORMULARIO_INESPERADO = (
+    f"TJRJ formulário de busca: a resposta de {FORM_URL} não é o formulário de busca (com __VIEWSTATE e as opções "
+    "de ano e de competência): o POST da busca precisa dos campos ocultos e de uma opção de cada combo do "
+    "formulário, e sem eles o servidor responde com erro. O portal pode ter mudado de layout."
+)
+
+
+def _sem_value(bloco: str) -> str:
+    """O ``<select>`` com as ``<option>`` sem ``value`` (``<option>2026</option>``)."""
+    return re.sub(r' value="[^"]*"', "", bloco)
+
+
+@pytest.mark.parametrize(
+    "variante",
+    [
+        # O ano não sai do maior número de 4 dígitos da página, que pode ser o código de um magistrado.
+        pytest.param(lambda html: _no_select(html, "cmbAnoInicio", _sem_value), id="ano_inicio_sem_value"),
+        pytest.param(lambda html: _no_select(html, "cmbAnoFim", lambda _bloco: ""), id="sem_ano_fim"),
+        # A competência não vira a ``"1"`` de reserva, que a origem pode não oferecer.
+        pytest.param(lambda html: _no_select(html, "cmbCompetencia", lambda _bloco: ""), id="sem_competencia"),
+    ],
+)
+@responses.activate
+def test_formulario_sem_as_opcoes_de_um_combo_levanta_antes_da_busca(mocker, variante):
+    """O formulário sem as opções de um combo que a busca preenche é o portal que mudou: nada é adivinhado."""
+    mocker.patch("time.sleep")
+    add_form_get(variante(form_html()))
+
+    with pytest.raises(PaginaInesperadaError) as erro:
+        jus.scraper("tjrj").cjsg("dano moral", paginas=1)
+
+    assert str(erro.value) == _FORMULARIO_INESPERADO
+    assert erro.value.url == FORM_URL
+    assert len(responses.calls) == 1
+
+
+@responses.activate
+def test_postback_sem_anos_com_so_ano_fim_levanta_sem_inverter_o_intervalo(mocker):
+    """Só ``ano_fim``, e o postback da origem sem as opções de ano: erro, e não a busca com o intervalo invertido."""
+    mocker.patch("time.sleep")
+    postback = _no_select(load_sample("tjrj", "cjsg/postback_origem_alcada_civel.html"), "cmbAnoInicio", _sem_value)
+    add_form_get()
+    responses.add(responses.POST, FORM_URL, body=postback, status=200, content_type="text/html; charset=utf-8")
+
+    with pytest.raises(PaginaInesperadaError) as erro:
+        jus.scraper("tjrj").cjsg("dano moral", origem="2", ano_fim=1990, paginas=1)
+
+    assert str(erro.value) == _FORMULARIO_INESPERADO
     assert len(responses.calls) == 2
 
 
