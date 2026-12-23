@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pandas as pd
 
+from ...common.texto import normalizar_texto
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...core.parse_utils import esvaziar_data_ausente, juntar_tabelas, normalizar_texto
+from ...core.tabelas import esvaziar_data_ausente, juntar_tabelas
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
 from .parse import (
     DATA_AUSENTE,

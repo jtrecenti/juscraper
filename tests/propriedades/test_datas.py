@@ -8,15 +8,15 @@ import pytest
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from juscraper.core.parse_utils import ler_data_br
-from juscraper.utils.params import (
+from juscraper.common.datas import (
     OpcoesDoIntervalo,
     coerce_brazilian_date,
-    fill_open_ended_dates,
+    ler_data_br,
     ler_data_usuario,
     to_br_date,
     validate_intervalo_datas,
 )
+from juscraper.utils.params import fill_open_ended_dates
 
 _DATAS = st.dates(min_value=date(1900, 1, 1), max_value=date(2100, 12, 31))
 _DIGITOS_LARGOS = str.maketrans("0123456789", "０１２３４５６７８９")
@@ -124,7 +124,7 @@ def test_inicio_depois_do_fim_levanta_antes_da_requisicao(fim: date, dias: int) 
     """Início depois do fim levanta no cliente, em vez de virar erro de seletor depois da requisição (b027dbe1)."""
     inicio = date.fromordinal(fim.toordinal() + dias)
     with pytest.raises(ValueError, match="posterior"):
-        validate_intervalo_datas(_br(inicio), _br(fim), OpcoesDoIntervalo(max_dias=None))
+        validate_intervalo_datas(_br(inicio), _br(fim), OpcoesDoIntervalo())
 
 
 @given(st.one_of(st.none(), _DATAS.map(_br)), st.one_of(st.none(), _DATAS.map(_br)))

@@ -5,8 +5,9 @@ import pandas as pd
 
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj
+from juscraper.common.texto import normalizar_texto
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
+from juscraper.core.tabelas import coerce_br_date_columns
 
 # A página de resultados tem duas tabelas: ``dataTablePesquisa`` (acórdãos) e
 # ``dataTablePesquisa2`` (decisões monocráticas). Nas páginas 2+ o download

@@ -6,8 +6,8 @@ from collections.abc import Callable
 import jwt
 import requests
 
+from ...core.corpo_json import corpo_json_objeto
 from ...core.exceptions import FalhaDeAutenticacaoError
-from ...core.parse_utils import corpo_json_objeto
 from ...core.sessao import CompressaoNaoSuportadaError, nova_sessao
 from .credencial import MARGEM_RENOVACAO, CredencialPdpj, ler_exp, vigente
 

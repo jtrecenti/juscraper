@@ -2,7 +2,7 @@
 
 O ``.json()`` cru solta ``requests.JSONDecodeError`` sem URL nem corpo quando
 um 200 traz HTML (manutenção, proxy, WAF). A leitura passa pelos helpers de
-:mod:`juscraper.core.parse_utils`: ``exigir_json`` levanta
+:mod:`juscraper.core.corpo_json`: ``exigir_json`` levanta
 ``InvalidJSONResponseError`` com o contexto, e ``corpo_json`` devolve ``None``
 para a conferência da página (``exigir_pagina``) levantar com página e URL.
 O ``.json()`` cru solta ``requests.JSONDecodeError`` sem URL nem corpo quando um 200 traz HTML.
@@ -16,17 +16,17 @@ import pytest
 import requests
 import responses
 
+from juscraper.core.corpo_json import corpo_json, corpo_json_objeto, exigir_json
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.core.failures import motivo_falha
-from juscraper.core.parse_utils import corpo_json, corpo_json_objeto, exigir_json
 from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo, nos_da_arvore
 
 URL = "https://portal.test/api/busca"
 HTML = "<html><body>Sistema em manutencao</body></html>"
 
 PERMITIDOS: dict[tuple[str, str], str] = {
-    ("core/parse_utils.py", "corpo_json"): "o helper que devolve None para o corpo que não é JSON",
-    ("core/parse_utils.py", "exigir_json"): "o helper que levanta InvalidJSONResponseError com URL, status e corpo",
+    ("core/corpo_json.py", "corpo_json"): "o helper que devolve None para o corpo que não é JSON",
+    ("core/corpo_json.py", "exigir_json"): "o helper que levanta InvalidJSONResponseError com URL, status e corpo",
     ("core/http.py", "HTTPScraper._response_is_json"): "confere o corpo para o expect_json do _request_with_retry",
     ("aggregators/_pdpj_sso/login.py", "_corpo_json"): (
         "``Response`` do Playwright, não do ``requests``: os erros de leitura vêm por parâmetro"
@@ -83,7 +83,7 @@ def test_json_cru_so_nos_helpers():
         if (arquivo, funcao) not in PERMITIDOS
     ]
     assert not fora, (
-        "Leitura de corpo JSON fora dos helpers de juscraper.core.parse_utils; use exigir_json "
+        "Leitura de corpo JSON fora dos helpers de juscraper.core.corpo_json; use exigir_json "
         "(levanta InvalidJSONResponseError) ou corpo_json (None para exigir_pagina): " + ", ".join(fora)
     )
 

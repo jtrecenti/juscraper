@@ -506,7 +506,7 @@ class InvalidJSONResponseError(_RecriaSemInit, HTTPSemanticError, ValueError):
     """Resposta com status < 400 cujo corpo não é o JSON esperado.
 
     Levantada por ``_request_with_retry`` no perfil com ``expect_json=True`` e por
-    :func:`juscraper.core.parse_utils.exigir_json`. Também cobre o JSON válido
+    :func:`juscraper.core.corpo_json.exigir_json`. Também cobre o JSON válido
     fora da forma do endpoint (``forma_errada`` vale ``True``), sinal de
     mudança de contrato da API. :meth:`da_resposta` monta o primeiro caso e
     :meth:`fora_da_forma`, o segundo. Também é ``ValueError``.

@@ -22,7 +22,7 @@ def stf():
 @pytest.mark.parametrize("total", [0, 10000, 10001])
 @responses.activate
 def test_cap_exact_over_and_non_divisor(stf, total):
-    source = Source(make_rows(total)).install()
+    source = Source(make_rows(total, compacto=True)).install()
     df = stf.listar_decisoes(tamanho_pagina=249)
     assert len(df) == total
     assert all(body["from"] + body["size"] <= 10000 for body in source.payloads)
@@ -88,7 +88,7 @@ def test_saturated_day_and_missing_raise(stf, monkeypatch, missing):
 
 @responses.activate
 def test_explicit_page_keeps_offset_without_slicing(stf):
-    source = Source(make_rows(10001)).install()
+    source = Source(make_rows(10001, compacto=True)).install()
     df = stf.listar_decisoes(paginas=[2], tamanho_pagina=3)
     assert list(df.id) == ["doc-3", "doc-4", "doc-5"]
     assert data_payloads(source)[0]["from"] == 3

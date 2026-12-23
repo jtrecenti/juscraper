@@ -408,14 +408,31 @@ def _capturas(arvores: Mapping[str, ast.Module], namespaces: Mapping[str, Mappin
     return resultado
 
 
+class _NamespacesDoPacote(Mapping[str, Mapping[str, Any]]):
+    """Importa o módulo de ``src/juscraper`` só quando um ``except`` dele precisa resolver o tipo."""
+
+    def __init__(self, modulos: Mapping[str, ast.Module]) -> None:
+        self._modulos = modulos
+        self._cache: dict[str, Mapping[str, Any]] = {}
+
+    def __getitem__(self, modulo: str) -> Mapping[str, Any]:
+        if modulo not in self._cache:
+            self._cache[modulo] = vars(
+                importlib.import_module("juscraper." + modulo.removesuffix(".py").replace("/", "."))
+            )
+        return self._cache[modulo]
+
+    def __iter__(self):
+        return iter(self._modulos)
+
+    def __len__(self) -> int:
+        return len(self._modulos)
+
+
 @pytest.fixture(scope="module")
 def capturas() -> _Capturas:
     arvores = arvores_do_pacote()
-    namespaces = {
-        modulo: vars(importlib.import_module("juscraper." + modulo.removesuffix(".py").replace("/", ".")))
-        for modulo in arvores
-    }
-    return _capturas(arvores, namespaces)
+    return _capturas(arvores, _NamespacesDoPacote(arvores))
 
 
 def test_except_estreito_nao_engole_coleta_parcial_nem_pagina_inesperada(capturas):

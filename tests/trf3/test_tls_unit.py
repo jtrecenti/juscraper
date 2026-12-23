@@ -1,9 +1,9 @@
 """Adapter de TLS de navegador do TRF3 (``curl_cffi``), com um ``curl_cffi`` falso.
 
 O ``curl_cffi`` é extra opcional e não está no ambiente do CI: os testes
-injetam um módulo falso em ``sys.modules``. A fixture ``_sem_tls_navegador`` de
-``tests/conftest.py`` desliga o adapter no raspador; os testes que o
-querem montado pedem ``tls_real``.
+injetam um módulo falso em ``sys.modules``. Nos testes offline, o
+``tests/conftest.py`` não monta o adapter; os testes que o querem montado
+pedem ``tls_real``, também pelo ``curl_falso``.
 """
 from __future__ import annotations
 
@@ -143,8 +143,8 @@ class _SessaoCurl:
 
 
 @pytest.fixture
-def curl_falso(monkeypatch):
-    """Instala um ``curl_cffi.requests`` falso."""
+def curl_falso(monkeypatch, tls_real):  # noqa: ARG001 - com o curl falso, o adapter monta
+    """Instala um ``curl_cffi.requests`` falso; com ele, o adapter monta (``tls_real``)."""
     modulo = _CurlFalso()
     monkeypatch.setitem(sys.modules, "curl_cffi.requests", modulo)
     return modulo

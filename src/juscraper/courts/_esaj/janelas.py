@@ -6,13 +6,14 @@ inclusive quando há uma janela só ou ``auto_chunk=False``.
 :func:`baixar_janelas` é o único laço de janelas do download: cada janela é
 uma cópia da entrada validada (``model_copy``), baixada pelo gancho
 ``baixar`` da :class:`BuscaDoEsaj` e lida pelo ``parse``. Sem ``retomada``,
-a janela que falha não para as demais (:func:`~juscraper.utils.params.juntar_janelas`);
+a janela que falha não para as demais (:func:`~juscraper.utils.janelas.juntar_janelas`);
 com ela, cada janela grava na sua parte da pasta, e a coleta para na janela
 que falha, com o que está na pasta. O ``count_only`` soma as contagens das
 mesmas janelas (:func:`somar_contagens_por_janela`), sem baixar.
 """
 from __future__ import annotations
 
+import dataclasses
 import functools
 import shutil
 from collections.abc import Callable, Mapping
@@ -25,20 +26,20 @@ import pandas as pd
 from pydantic import BaseModel
 
 from ...common.avisos import avisar
+from ...common.datas import (
+    FORMATO_DATA_BR,
+    OpcoesDoIntervalo,
+    iter_date_windows,
+    ler_data_usuario,
+    validate_intervalo_datas,
+)
 from ...core.exceptions import ColetaParcialError
+from ...core.tabelas import sem_repetidos
+from ...utils.janelas import juntar_janelas
 from ...utils.pagination.chaves import chave_da_janela
 from ...utils.pagination.laco import coleta_completa
 from ...utils.pagination.retomada import Retomada, baixar_com_retomada, recusar_diretorio_com_retomada
-from ...utils.params import (
-    OpcoesDoIntervalo,
-    apply_input_pipeline_search,
-    iter_date_windows,
-    juntar_janelas,
-    ler_data_usuario,
-    recusar_paginas_na_divisao,
-    sem_repetidos,
-    validate_intervalo_datas,
-)
+from ...utils.params import apply_input_pipeline_search
 from .download import citar_pasta
 from .retomada import baixar_no_esaj
 
@@ -116,27 +117,26 @@ def validar_intervalo_do_esaj(inp: BaseModel, *, dividir: bool) -> list[Janela]:
     ``data_publicacao`` não se divide e passa sempre pelo limite de 1 ano.
     ``data_julgamento`` divide em janelas com ``dividir`` (o ``auto_chunk`` da
     chamada); sem ele, passa pelo mesmo limite, como no ``*_download``. Com mais
-    de uma janela (fora de ``count_only``), ``paginas`` explícito é recusado
-    (:func:`~juscraper.utils.params.recusar_paginas_na_divisao`).
+    de uma janela (fora de ``count_only``), ``paginas`` explícito é recusado:
+    por janela ou no total, seria ambíguo.
     """
-    date_format = getattr(type(inp), "BACKEND_DATE_FORMAT", "%d/%m/%Y")
+    date_format = getattr(type(inp), "BACKEND_DATE_FORMAT", FORMATO_DATA_BR)
+    limite = OpcoesDoIntervalo(max_anos=ESAJ_JANELA_ANOS, formato=date_format, origem="O eSAJ")
     di = getattr(inp, "data_julgamento_inicio", None)
     df_ = getattr(inp, "data_julgamento_fim", None)
     dp_i = getattr(inp, "data_publicacao_inicio", None)
     dp_f = getattr(inp, "data_publicacao_fim", None)
-    validate_intervalo_datas(
-        dp_i, dp_f,
-        OpcoesDoIntervalo(max_anos=ESAJ_JANELA_ANOS, formato=date_format, rotulo="data_publicacao"),
-    )
+    validate_intervalo_datas(dp_i, dp_f, dataclasses.replace(limite, rotulo="data_publicacao"))
     if not dividir:
-        validate_intervalo_datas(
-            di, df_,
-            OpcoesDoIntervalo(max_anos=ESAJ_JANELA_ANOS, formato=date_format, rotulo="data_julgamento"),
-        )
+        validate_intervalo_datas(di, df_, dataclasses.replace(limite, rotulo="data_julgamento"))
         return [(di, df_)]
     janelas = list(iter_date_windows(di, df_, max_anos=ESAJ_JANELA_ANOS, formato=date_format))
-    if len(janelas) > 1 and not getattr(inp, "count_only", False):
-        recusar_paginas_na_divisao(getattr(inp, "paginas", None), max_anos=ESAJ_JANELA_ANOS)
+    if len(janelas) > 1 and not getattr(inp, "count_only", False) and getattr(inp, "paginas", None) is not None:
+        raise ValueError(
+            "auto_chunk=True não pode ser combinado com 'paginas' quando o "
+            f"intervalo excede o limite do tribunal ({ESAJ_JANELA_ANOS} ano(s)). "
+            "Reduza a janela."
+        )
     return janelas
 
 
@@ -213,7 +213,7 @@ def baixar_janelas(busca: BuscaDoEsaj, inp: BaseModel, janelas: list[Janela], *,
 
     Sem ``retomada``, cada janela baixa na sua pasta, que a leitura apaga; a
     janela que falha entra no ``ColetaParcialError`` do fim, com as que
-    passaram (:func:`~juscraper.utils.params.juntar_janelas`). Com
+    passaram (:func:`~juscraper.utils.janelas.juntar_janelas`). Com
     ``retomada``, cada janela grava na sua parte da pasta, que guarda a busca
     inteira (o intervalo pedido, com o fim aberto da primeira sessão); a
     janela completa não é pedida de novo, e a falha numa janela para a coleta

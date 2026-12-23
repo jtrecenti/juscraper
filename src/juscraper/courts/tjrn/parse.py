@@ -4,7 +4,9 @@ from datetime import date
 import pandas as pd
 
 from juscraper.common.cnj import format_cnj
-from juscraper.core.parse_utils import coerce_date_columns, e_data_ausente, esvaziar_data_ausente, html_para_texto
+from juscraper.common.datas import e_data_ausente
+from juscraper.common.texto import html_para_texto
+from juscraper.core.tabelas import coerce_date_columns, esvaziar_data_ausente
 
 #: Como o índice grava a data que falta nas decisões vindas do SAJ: 30/12/1899, o "zero" de data do
 #: Delphi e do OLE, em ``dt_assinatura_teor``, ``dt_assinatura_ementa`` e ``dt_publicacao`` ao mesmo

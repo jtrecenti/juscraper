@@ -194,7 +194,7 @@ def test_so_o_helper_troca_o_relogio_do_intervalo():
     """Fora de ``tests/_helpers.py``, nenhum teste troca ``monotonic`` ou ``time.sleep`` de ``core.intervalo``."""
     achados = {}
     for rel, texto in textos_dos_testes().items():
-        if rel == HELPER_DO_RELOGIO or "intervalo" not in texto:
+        if rel == HELPER_DO_RELOGIO or "juscraper.core" not in texto or "intervalo" not in texto:
             continue
         if linhas := _trocas_do_relogio(arvore_do_teste(rel)):
             achados[rel] = linhas

@@ -6,7 +6,7 @@ import pandas as pd
 
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj
-from juscraper.common.texto import sem_acento
+from juscraper.common.texto import html_para_texto, sem_acento
 from juscraper.core.html import (
     HtmlElement,
     css_first,
@@ -16,7 +16,7 @@ from juscraper.core.html import (
     inner_html,
     parse_html,
 )
-from juscraper.core.parse_utils import coerce_br_date_columns, esvaziar_data_ausente, html_para_texto
+from juscraper.core.tabelas import coerce_br_date_columns, esvaziar_data_ausente
 
 _FIELD_MAP = {
     "PROCESSO": "processo",

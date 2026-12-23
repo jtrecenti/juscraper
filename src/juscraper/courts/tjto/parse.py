@@ -5,7 +5,7 @@ import pandas as pd
 
 from juscraper.common.avisos import avisar
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from juscraper.core.parse_utils import coerce_br_date_columns
+from juscraper.core.tabelas import coerce_br_date_columns
 
 
 def _extract_uuid(container: HtmlElement) -> str:

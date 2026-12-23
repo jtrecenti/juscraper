@@ -46,6 +46,7 @@ SOLTOS = [caminho for caminho in SAMPLES if not familias_de(caminho) and not pdf
 
 # CPF completo (11 dígitos), fora as máscaras e os já zerados.
 CPF_COMPLETO = re.compile(rb"(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)")
+_TEM_CPF_COMPLETO = re.compile(rb"\.\d{3}-\d{2}")
 
 # Samples fora das famílias, que não citam pessoa física (ou só magistrados, que ficam).
 SEM_PESSOAS = {
@@ -103,7 +104,10 @@ def test_sample_das_familias_esta_pseudonimizado(caminho: Path) -> None:
 def test_nenhum_sample_traz_cpf_completo() -> None:
     com_cpf = set()
     for caminho in SAMPLES:
-        cpfs = {cpf for cpf in CPF_COMPLETO.findall(caminho.read_bytes()) if set(cpf) - set(b"09.-")}
+        conteudo = caminho.read_bytes()
+        if _TEM_CPF_COMPLETO.search(conteudo) is None:
+            continue
+        cpfs = {cpf for cpf in CPF_COMPLETO.findall(conteudo) if set(cpf) - set(b"09.-")}
         if cpfs:
             com_cpf.add(_id(caminho))
     assert sorted(com_cpf) == []

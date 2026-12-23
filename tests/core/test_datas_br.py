@@ -17,7 +17,8 @@ import pandas as pd
 import pytest
 
 from juscraper.aggregators.falcao.parse import data_juntada
-from juscraper.core.parse_utils import coerce_br_date_columns, ler_data_br, ler_data_hora_br, ler_data_iso
+from juscraper.common.datas import ler_data_br, ler_data_hora_br, ler_data_iso
+from juscraper.core.tabelas import coerce_br_date_columns
 from tests._ast_do_pacote import (
     CONVERSORES_DA_DATA_DO_USUARIO,
     argumento_nomeado,
@@ -169,7 +170,7 @@ def test_data_br_do_portal_so_por_ler_data_br():
     ]
     assert violacoes == [], (
         "Leitura de DD/MM/AAAA fora de ler_data_br/coerce_br_date_columns "
-        "(juscraper.core.parse_utils), que aplicam a regra estrita:\n" + "\n".join(violacoes)
+        "(juscraper.common.datas e juscraper.core.tabelas), que aplicam a regra estrita:\n" + "\n".join(violacoes)
     )
     exigir_sem_sobra("PERMITIDOS", PERMITIDOS, {(caminho, escopo) for caminho, escopo, _ in soltas})
 
@@ -200,7 +201,7 @@ def _le_entrada_pelo_leitor_do_portal(no: ast.AST) -> TypeGuard[ast.Call]:
 
 
 def test_data_do_usuario_so_por_ler_data_usuario():
-    """A data do usuário vira ``date`` por ``ler_data_usuario`` (``utils/params.py``), não pelo leitor do portal."""
+    """A data do usuário vira ``date`` por ``ler_data_usuario`` (``common/datas.py``), não pelo leitor do portal."""
     violacoes = [
         f"src/juscraper/{caminho}:{no.lineno} em {escopo}"
         for caminho, arvore in arvores_do_pacote().items()
@@ -210,7 +211,7 @@ def test_data_do_usuario_so_por_ler_data_usuario():
     assert violacoes == []
     for codigo in (
         "ler_data_br(coerce_brazilian_date(v, F))",
-        "parse_utils.ler_data_br(params.coerce_brazilian_date(v, F))",
+        "datas.ler_data_br(datas.coerce_brazilian_date(v, F))",
         "ler_data_br(to_br_date(v))",
     ):
         assert _le_entrada_pelo_leitor_do_portal(ast.parse(codigo, mode="eval").body), codigo
