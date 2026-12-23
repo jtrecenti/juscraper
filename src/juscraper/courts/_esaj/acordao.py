@@ -12,8 +12,11 @@ sem login e sem captcha:
    modal de incidentes (apelação e embargos têm ``cdProcesso``
    próprio no TJSP e no TJAL);
 2. as movimentações trazem links ``a.linkMovVincProc`` com ``cdDocumento``;
-   no TJAC, no TJAL e no TJAM vêm na página do processo, no TJSP em
-   ``carregarMovimentacoesAjax.do``, paginado por ``cursor``;
+   vêm na página do processo (``#tabelaTodasMovimentacoes``, no TJAC e no
+   TJAM) ou em ``carregarMovimentacoesAjax.do``, paginado por ``cursor``,
+   quando a página só traz ``#containerMovimentacoesAjax`` vazio (no TJSP e,
+   desde dezembro de 2026, no TJAL; sonda de 2026-12-23). A rota se escolhe
+   pela página, e não pelo tribunal: o TJAL passou de uma à outra sem aviso;
 3. ``verificarAcessoMovimentacao.do`` devolve, em texto, a URL da pasta
    digital do documento, ou a janela de senha quando o documento é restrito;
 4. a pasta traz ``"parametros":"..."``, com o tipo do documento
@@ -66,7 +69,13 @@ from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...utils.pagination import Chamada
 from .base import EsajSearchScraper
 from .pasta import conteudo_pdf, parse_parametros_pasta, tipo_documento
-from .processo import SINAL_NAO_ENCONTRADO, linhas_movimentacao, paginas_movimentacoes, processos_da_busca
+from .processo import (
+    SINAL_NAO_ENCONTRADO,
+    linhas_movimentacao,
+    paginas_movimentacoes,
+    processos_da_busca,
+    rota_das_movimentacoes,
+)
 from .schemas import InputBaixarAcordaosEsaj
 
 logger = logging.getLogger("juscraper._esaj.acordao")
@@ -302,15 +311,12 @@ class EsajAcordaoScraper(EsajSearchScraper):
             TJAL, onde ``cposg/`` serve o "Portal de Serviços" sem a consulta;
             ``"cposgcr/"`` no TJAM, onde ``cposg/`` responde 503 e ``cposg5/``
             leva ao login do portal).
-        MOVIMENTACOES_AJAX: ``True`` quando as movimentações vêm de
-            ``carregarMovimentacoesAjax.do`` (TJSP) e não da página do processo.
         TIPOS_DOCUMENTO_ACORDAO: Valores de ``deTipoDocDigital`` aceitos como
             acórdão. O TJAC tipa o acórdão de embargos como "Embargos de
             Declaração" (probe 2026-10, processo 0700021-98.2018.8.01.0001).
     """
 
     CPOSG_PATH: ClassVar[str]
-    MOVIMENTACOES_AJAX: ClassVar[bool] = False
     TIPOS_DOCUMENTO_ACORDAO: ClassVar[frozenset[str]] = frozenset({"Acórdão"})
 
     def baixar_acordao_por_processo(
@@ -493,16 +499,27 @@ class EsajAcordaoScraper(EsajSearchScraper):
         return paginas
 
     def _carregar_movimentacoes(self, cd_processo: str, html_processo: str, desde: date) -> list[Movimentacao]:
-        """Movimentações com documento; no TJSP, pagina até passar de ``desde``.
+        """Movimentações com documento, da página do processo ou do ``carregarMovimentacoesAjax.do``.
 
-        A listagem vem da mais nova para a mais antiga: quando uma página
-        termina antes de ``desde``, as seguintes não têm candidato. Página sem
-        linhas que anuncia outra, ou cursor repetido, levantam
-        ``PaginaInesperadaError``: seguir o cursor não avançaria. A linha de
+        A página com ``#tabelaTodasMovimentacoes`` traz a lista inteira. A que
+        só tem ``#containerMovimentacoesAjax`` a carrega à parte, paginada da
+        mais nova para a mais antiga: quando uma página termina antes de
+        ``desde``, as seguintes não têm candidato. A página sem nenhum dos
+        dois levanta ``PaginaInesperadaError``, em vez de passar por processo
+        sem documento. Página sem linhas que anuncia outra, ou cursor
+        repetido, também: seguir o cursor não avançaria. A linha de
         movimentação sem data legível também, com ou sem documento.
         """
         tribunal = self.tribunal_name
-        if not self.MOVIMENTACOES_AJAX:
+        rota = rota_das_movimentacoes(html_processo)
+        if rota is None:
+            raise _inesperada(
+                tribunal,
+                f"página do cdProcesso {cd_processo}",
+                "sem a tabela de movimentações (#tabelaTodasMovimentacoes) e sem o container "
+                "que as carrega à parte (#containerMovimentacoesAjax)",
+            )
+        if rota == "pagina":
             return parse_movimentacoes(html_processo, cd_processo, tribunal)[0]
         movimentacoes: list[Movimentacao] = []
         linhas = 0

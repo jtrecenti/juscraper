@@ -4,6 +4,11 @@ A consulta de 2º grau do TJAL está em ``cposg5/``: ``cposg/open.do`` serve a
 casca Next.js do "Portal de Serviços" (sonda de 11/12/2026), e a rota direta
 do ``cd_acordao`` do cjsg (``cjsg/getArquivo.do``) pede reCAPTCHA (#467).
 
+Desde dezembro de 2026, a página do processo no ``cposg5/`` traz só o
+``#containerMovimentacoesAjax`` vazio, e as movimentações vêm de
+``carregarMovimentacoesAjax.do``, como no TJSP (sonda de 23/12/2026; até
+11/12/2026, vinham na própria página).
+
 Samples de ``tests/fixtures/capture/tjal.py``, todos da 1ª Câmara Cível:
 
 - ``apelacao``: 0724125-83.2025.8.02.0001, julgado em 23/09/2026. O documento
@@ -26,7 +31,11 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNaoEncontradoError
+from juscraper.courts._esaj.acordao import (
+    AcordaoNaoEncontradoError,
+    ProcessoNaoEncontradoError,
+    RespostaInesperadaError,
+)
 from juscraper.courts._esaj.pasta import parse_parametros_pasta
 from tests._helpers import (
     PDF_FALSO,
@@ -35,6 +44,7 @@ from tests._helpers import (
     params_enviados,
     registrar_rota_acordao,
     registrar_rotas_acordao_por_numero,
+    trocar,
     url_enviada,
 )
 from tests.tjal._acordao_contract import APELACAO, JULGAMENTO
@@ -68,7 +78,23 @@ def test_baixa_acordao_da_apelacao_pelo_cposg5(tjal, tmp_path):
     assert url_enviada(chamadas_para("search.do")[0]).startswith(f"{BASE}{CPOSG}search.do?")
     parametros = parse_parametros_pasta(load_sample("tjal", "acordao/apelacao/pasta_P0000C1QZ0000_23.html"))
     assert url_enviada(chamadas_para("getPDF.do")[0]) == f"{BASE}pastadigital/getPDF.do?{parametros}"
-    # As movimentações vêm na página do processo, sem AJAX.
+    # A página do processo não traz as movimentações: vêm do AJAX, do processo aberto pela busca.
+    ajax = chamadas_para("carregarMovimentacoesAjax.do")
+    assert ajax
+    assert {params_enviados(r)["cdProcesso"] for r in ajax} == {"P0000C1QZ0000"}
+
+
+@responses.activate
+def test_pagina_sem_movimentacoes_nem_container_ajax_levanta_resposta_inesperada(tjal):
+    """Sem as duas marcas, ler a página daria processo sem documento e ``sem_acordao``."""
+    html = trocar(load_sample("tjal", "acordao/apelacao/search.html"), 'id="containerMovimentacoesAjax"', "")
+    responses.add(responses.GET, f"{BASE}{CPOSG}search.do", body=html, content_type="text/html;charset=UTF-8")
+    registrar_rota_acordao("tjal", "apelacao", BASE, CPOSG)
+
+    with pytest.raises(RespostaInesperadaError, match="sem a tabela de movimentações") as erro:
+        tjal.baixar_acordao_por_processo(APELACAO, JULGAMENTO)
+
+    assert erro.value.motivo == "resposta_inesperada"
     assert not chamadas_para("carregarMovimentacoesAjax.do")
 
 
