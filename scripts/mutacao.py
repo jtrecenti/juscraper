@@ -174,6 +174,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/trf5",
             "tests/trf6",
             "tests/tjpe/test_cpopg_contract.py",
+            "tests/tjpe/test_cpopg_repasses_contract.py",
             "tests/schemas",
             "tests/test_conferencia_de_paginas_comportamento.py",
             "tests/test_contrato_colunas_busca_vazia.py",

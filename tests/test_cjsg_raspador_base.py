@@ -8,8 +8,11 @@ import juscraper as jus
 from tests._helpers import assert_unknown_kwarg_raises, classe_da_sigla
 
 SIGLAS = ["tjba", "tjpb", "tjpi", "tjrn"]
-# Os que usam ``sem_cpopg`` e ``sem_cposg`` de ``juscraper.courts._cjsg``.
-SEM_CONSULTA_PROCESSUAL = ["tjpi", "tjrn"]
+# Os métodos que vêm de ``sem_cpopg`` e ``sem_cposg`` de ``juscraper.courts._cjsg``.
+SEM_CONSULTA_PROCESSUAL = [
+    *[(sigla, "cpopg", "1º") for sigla in ("tjpb", "tjpi", "tjrn")],
+    *[(sigla, "cposg", "2º") for sigla in ("tjba", "tjpb", "tjpe", "tjpi", "tjrn")],
+]
 
 
 @pytest.mark.parametrize("sigla", SIGLAS)
@@ -21,8 +24,7 @@ def test_construtor_guarda_a_sigla_e_o_sleep_time(sigla):
     assert (padrao.sleep_time, ajustado.sleep_time) == (1.0, 0.25)
 
 
-@pytest.mark.parametrize("sigla", SEM_CONSULTA_PROCESSUAL)
-@pytest.mark.parametrize(("metodo", "grau"), [("cpopg", "1º"), ("cposg", "2º")])
+@pytest.mark.parametrize(("sigla", "metodo", "grau"), SEM_CONSULTA_PROCESSUAL)
 def test_consulta_processual_nao_implementada_diz_o_grau_e_o_tribunal(sigla, metodo, grau):
     with pytest.raises(
         NotImplementedError, match=f"^Consulta de processos de {grau} grau não implementada para {sigla.upper()}\\.$"

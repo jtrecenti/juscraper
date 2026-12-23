@@ -155,6 +155,12 @@ def test_erro_da_lista_do_formulario_diz_o_tribunal_e_a_lista(corpo):
             CLASSES_URL,
             "O valor é o código CNJ, como na lista. A API responde zero decisões, sem erro, para valor fora dela.",
         ),
+        (
+            "assunto",
+            "DANO MORAL",
+            ASSUNTOS_URL,
+            "O valor é o código CNJ, como na lista. A API responde zero decisões, sem erro, para valor fora dela.",
+        ),
     ],
 )
 def test_valor_fora_da_lista_traz_a_dica_do_filtro(filtro, valor, url, dica):
