@@ -393,7 +393,8 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
                 ``url_peca``. A ``situacao`` é ``disponivel``, ``excluida`` (o STF tirou o
                 documento; muitas vezes há outro de mesmo título) ou ``indisponivel`` (o
                 portal diz só "Ausência de peça eletrônica ou visualização restrita"); as
-                duas últimas não têm ``id_peca`` nem ``url_peca``. O processo que falha sai
+                duas últimas não têm ``id_peca`` nem ``url_peca``. O processo sem peças sai
+                numa linha sem ``titulo``. O processo que falha sai
                 numa linha só com a entrada e ``motivo_falha``, num ``UserWarning`` ao fim.
 
         Examples: Exemplo

@@ -14,13 +14,15 @@ from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, Pag
 from juscraper.core.failures import EntradaInvalidaError
 from juscraper.core.waf import WAF_COOKIE
 from juscraper.courts.stf.pecas import (
+    BUSCA_POR_NUMERO_URL,
     COLUNAS_PECAS,
     VISUALIZADOR_URL,
     PecaIndisponivelError,
+    incidente_da_resposta,
     ler_pedido,
     parse_pecas,
 )
-from tests._helpers import load_sample_bytes, relogio_do_intervalo
+from tests._helpers import load_sample_bytes, relogio_do_intervalo, resposta_falsa
 from tests.stf._pecas import (
     INCIDENTE,
     INCIDENTE_INEXISTENTE,
@@ -144,6 +146,34 @@ def test_sleep_time_separa_todos_os_pedidos(mocker):
     assert pausas == [3, 3]
 
 
+def test_link_fora_do_formato_sai_indisponivel_sem_derrubar_o_processo():
+    html = load_sample_bytes("stf", "listar_pecas/adi_3220.html").decode("cp1252")
+    html = html.replace(url_da_peca(VOLUME), "/outro/endereco", 1)
+    assert "/outro/endereco" in html
+
+    df = pd.DataFrame(parse_pecas(html, INCIDENTE))
+
+    volume = df[df["titulo"] == "Volume"].iloc[0]
+    assert volume["situacao"] == "indisponivel"
+    assert pd.isna(volume["url_peca"])
+    assert (df["situacao"] == "disponivel").sum() == 4
+
+
+def test_processo_sem_pecas_sai_numa_linha_sem_titulo():
+    html = (
+        '<table id="tdTree"><tr><td><img id="serverTree:0:t2"></td>'
+        '<td><span class="nodeFolder">Processo (ADI/1)</span></td></tr></table>'
+    )
+    assert parse_pecas(html, "1") == [{**dict.fromkeys(COLUNAS_PECAS), "processo": "ADI 1", "incidente": "1"}]
+
+
+@pytest.mark.parametrize(("status", "local"), [(302, "erro.asp"), (202, "")])
+def test_busca_sem_incidente_nem_aviso_e_pagina_inesperada(status, local):
+    resposta = resposta_falsa(status=status, headers={"Location": local}, url=BUSCA_POR_NUMERO_URL)
+    with pytest.raises(PaginaInesperadaError):
+        incidente_da_resposta(resposta, "ADI 1")
+
+
 def test_pagina_sem_a_arvore_levanta():
     with pytest.raises(PaginaInesperadaError, match="sem a árvore"):
         parse_pecas("<html><body>manutenção</body></html>", INCIDENTE)
@@ -251,6 +281,7 @@ def test_desafio_repetido_no_pdf_levanta(token, tmp_path):
     "http://redir.stf.jus.br/paginadorpub/paginador.jsp?docTP=TP&docID=1&prcID=2",
     "https://redir.stf.jus.br/paginadorpub/paginador.jsp?docTP=TP&docID=../1&prcID=2",
     "https://redir.stf.jus.br/paginadorpub/paginador.jsp?docTP=TP&docID=1",
+    "https://redir.stf.jus.br/paginadorpub/paginador.jsp?docTP=TP&docID=1&docID=2",
 ])
 def test_endereco_que_nao_e_de_peca_e_recusado_sem_pedido(url, tmp_path):
     with responses.RequestsMock() as rsps, pytest.raises(EntradaInvalidaError, match="url_peca"):

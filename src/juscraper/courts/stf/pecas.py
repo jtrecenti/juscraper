@@ -20,7 +20,7 @@ import requests
 from juscraper.common.celula import texto_da_celula
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
-from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
+from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo, linha_com_colunas
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 
 HOST_DOS_AUTOS = "redir.stf.jus.br"
@@ -115,7 +115,7 @@ def incidente_da_resposta(resposta: requests.Response, processo: str) -> str:
     if incidente := _INCIDENTE_NO_ENDERECO.search(resposta.headers.get("Location", "")):
         return incidente[1]
     corpo = resposta.content
-    if not corpo.strip() or _NAO_ENCONTRADO_NO_PORTAL.encode("utf-8") in corpo:
+    if resposta.status_code == 200 and (not corpo.strip() or _NAO_ENCONTRADO_NO_PORTAL.encode("utf-8") in corpo):
         raise ProcessoNaoEncontradoError(processo)
     raise PaginaInesperadaError(
         f"STF: a busca de {processo} no portal não levou a um processo nem disse que ele não existe.",
@@ -126,8 +126,8 @@ def incidente_da_resposta(resposta: requests.Response, processo: str) -> str:
 def parse_pecas(html: str, incidente: str) -> list[dict[str, Any]]:
     """Uma linha por peça da árvore do visualizador, na ordem dos autos, com as colunas de :data:`COLUNAS_PECAS`.
 
-    O grupo vazio e a peça que o visualizador não mostra também são linhas,
-    sem ``id_peca`` nem ``url_peca``.
+    A peça que o visualizador não mostra também é linha, sem ``id_peca`` nem
+    ``url_peca``; o processo sem peças sai numa linha sem ``titulo``.
 
     Raises:
         ProcessoNaoEncontradoError: O visualizador não localiza o incidente.
@@ -145,16 +145,13 @@ def parse_pecas(html: str, incidente: str) -> list[dict[str, Any]]:
     if _NAO_ENCONTRADO_NO_VISUALIZADOR in titulo_da_raiz:
         raise ProcessoNaoEncontradoError(f"de incidente {incidente}")
     processo = _RAIZ.fullmatch(titulo_da_raiz)
-    base = {
-        "processo": (processo[1] if processo else titulo_da_raiz).replace("/", " "),
-        "incidente": incidente,
-    }
+    base = linha_com_colunas(
+        {"processo": (processo[1] if processo else titulo_da_raiz).replace("/", " "), "incidente": incidente},
+        COLUNAS_PECAS,
+    )
     com_filhos = {no[:-1] for no in filhos}
-    return [
-        {**base, "grupo": _grupo(no, nos), **_peca(nos[no]), "motivo_falha": None}
-        for no in filhos
-        if no not in com_filhos
-    ]
+    linhas = [{**base, "grupo": _grupo(no, nos), **_peca(nos[no])} for no in filhos if no not in com_filhos]
+    return linhas or [base]
 
 
 def _nos_da_arvore(arvore: HtmlElement) -> dict[tuple[str, ...], HtmlElement]:
@@ -180,31 +177,25 @@ def _grupo(no: tuple[str, ...], nos: dict[tuple[str, ...], HtmlElement]) -> str 
 
 
 def _peca(elemento: HtmlElement) -> dict[str, str | None]:
+    """A peça do nó; o link fora do formato do PDF sai ``indisponivel``, sem derrubar as outras do processo."""
     titulo = _titulo(elemento)
-    if elemento.tag == "a":
-        url = str(elemento.get("href")).removesuffix("#")
-        return {"titulo": titulo, "situacao": "disponivel", "id_peca": _ids_da_peca(url)[1], "url_peca": url}
+    url = str(elemento.get("href", "")).removesuffix("#").strip()
+    if ids := _ids_da_peca(url):
+        return {"titulo": titulo, "situacao": "disponivel", "id_peca": ids[1], "url_peca": url}
     situacao = "excluida" if _EXCLUIDA.search(titulo) else "indisponivel"
     return {"titulo": titulo, "situacao": situacao, "id_peca": None, "url_peca": None}
 
 
-def _ids_da_peca(url_peca: object) -> tuple[str, str]:
-    """O incidente e o id da peça no endereço ``url_peca``.
-
-    Raises:
-        EntradaInvalidaError: Não é um endereço da coluna ``url_peca``.
-    """
-    if isinstance(url_peca, str):
-        partes = urlsplit(url_peca.strip())
-        if (partes.scheme, partes.netloc, partes.path) == ("https", HOST_DOS_AUTOS, _CAMINHO_DA_PECA):
-            consulta = parse_qs(partes.query)
-            ids = [*consulta.get("prcID", []), *consulta.get("docID", [])]
-            if len(ids) == 2 and all(re.fullmatch(r"[0-9]+", valor) for valor in ids):
-                return ids[0], ids[1]
-    raise EntradaInvalidaError(
-        f"STF: url_peca deve ser um endereço da coluna 'url_peca' do listar_pecas "
-        f"(https://{HOST_DOS_AUTOS}{_CAMINHO_DA_PECA}?docTP=...&docID=...&prcID=...), recebido {url_peca!r}."
-    )
+def _ids_da_peca(url: str) -> tuple[str, str] | None:
+    """O incidente e o id da peça no endereço do PDF; ``None`` fora desse formato."""
+    partes = urlsplit(url)
+    if (partes.scheme, partes.netloc, partes.path) != ("https", HOST_DOS_AUTOS, _CAMINHO_DA_PECA):
+        return None
+    consulta = parse_qs(partes.query)
+    incidente, id_peca = consulta.get("prcID", []), consulta.get("docID", [])
+    if len(incidente) == len(id_peca) == 1 and all(re.fullmatch(r"[0-9]+", valor) for valor in incidente + id_peca):
+        return incidente[0], id_peca[0]
+    return None
 
 
 def endereco_e_nome(url_peca: object) -> tuple[str, str]:
@@ -213,8 +204,13 @@ def endereco_e_nome(url_peca: object) -> tuple[str, str]:
     Raises:
         EntradaInvalidaError: Não é um endereço da coluna ``url_peca``, como a célula vazia da peça excluída.
     """
-    incidente, id_peca = _ids_da_peca(url_peca)
-    return str(url_peca).strip(), f"{incidente}_{id_peca}.pdf"
+    url = url_peca.strip() if isinstance(url_peca, str) else ""
+    if ids := _ids_da_peca(url):
+        return url, f"{ids[0]}_{ids[1]}.pdf"
+    raise EntradaInvalidaError(
+        f"STF: url_peca deve ser um endereço da coluna 'url_peca' do listar_pecas "
+        f"(https://{HOST_DOS_AUTOS}{_CAMINHO_DA_PECA}?docTP=...&docID=...&prcID=...), recebido {url_peca!r}."
+    )
 
 
 def pdf_da_resposta(resposta: requests.Response, url: str) -> bytes:

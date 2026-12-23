@@ -171,7 +171,8 @@ iniciais[["processo", "titulo", "caminho_peca", "motivo_falha"]]
 - **A situação da peça.** `disponivel` tem `url_peca` e pode ser baixada.
   `excluida` é o documento que o STF tirou dos autos; muitas vezes há outro
   com o mesmo título. `indisponivel` é o que o portal descreve só como "Ausência
-  de peça eletrônica ou visualização restrita", sem dizer qual dos dois.
+  de peça eletrônica ou visualização restrita", sem dizer qual dos dois. O
+  processo sem nenhuma peça sai numa linha sem `titulo` nem `situacao`.
 - **O grupo.** `grupo` diz em que petição avulsa, protocolo ou incidente
   (`ADI-MC`) a peça está; fica vazio nas peças do próprio processo.
 - **Onde ficam os arquivos.** Em
