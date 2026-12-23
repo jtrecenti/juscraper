@@ -110,6 +110,8 @@ def _parser_sources(par: SchemaMapeado) -> str:
     - ``<pacote>.parse`` (convencao #84)
     - ``<pacote>.<endpoint>_parse`` (ex.: ``cjsg_parse`` do TJSP, ``cjpg_parse`` do eSAJ)
     - ``<pacote>.client``, so no pacote do raspador (parser como metodo)
+    - ``<pacote>.linhas``, so no pacote do raspador (as linhas montadas fora do
+      client, como no PDPJ e no JusBR)
     - ``<pacote>.<X>`` do endpoint ``baixar_<X>``, so no pacote do raspador
       (``stm.modais``, de ``baixar_modais``)
     - ``<subpacote>.parse`` de cada subpacote do raspador no MRO dele (o
@@ -121,7 +123,7 @@ def _parser_sources(par: SchemaMapeado) -> str:
     ler o source de um modulo existente falha o teste.
     """
     pacote = par.raspador.__module__.rpartition(".")[0]
-    candidatos = [f"{pacote}.parse", f"{pacote}.{par.endpoint}_parse", f"{pacote}.client"]
+    candidatos = [f"{pacote}.parse", f"{pacote}.{par.endpoint}_parse", f"{pacote}.client", f"{pacote}.linhas"]
     if par.endpoint.startswith("baixar_"):
         candidatos.append(f"{pacote}.{par.endpoint.removeprefix('baixar_')}")
     for cls in par.raspador.__mro__:

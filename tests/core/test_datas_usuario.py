@@ -1,4 +1,4 @@
-"""Data informada pelo usuário: um caminho só, pelos helpers de ``utils/params.py``.
+"""Data informada pelo usuário: um caminho só, pelos helpers de ``common/datas.py``.
 
 A conversão sai por ``coerce_brazilian_date`` (ou ``to_br_date``, que a
 embrulha) e ``ler_data_usuario``; a validação, por ``validate_intervalo_datas``,
@@ -32,6 +32,7 @@ from tests._ast_do_pacote import (
     nome_chamado,
     nos_com_escopo,
 )
+from tests._tooling import exigir_sem_sobra
 
 _AREAS = ("courts/", "aggregators/")
 _LEITORES_A_MAO = frozenset({"strptime", "fromisoformat"})
@@ -75,7 +76,8 @@ def _reconversao(no: ast.AST) -> bool:
     )
 
 
-def _violacoes(arvores: dict[str, ast.Module]) -> list[str]:
+def _violacoes(arvores: dict[str, ast.Module], a_mao: set[tuple[str, str]] | None = None) -> list[str]:
+    """O que reprova; ``a_mao`` recebe o ``(arquivo, escopo)`` de cada leitura ou escrita à mão, permitida ou não."""
     violacoes = []
     for caminho, arvore in arvores.items():
         if not caminho.startswith(_AREAS):
@@ -85,6 +87,8 @@ def _violacoes(arvores: dict[str, ast.Module]) -> list[str]:
             local = f"src/juscraper/{caminho}:{getattr(no, 'lineno', '?')} em {escopo}"
             permitido = (caminho, escopo) in PERMITIDOS
             nome = nome_chamado(no)
+            if a_mao is not None and (_escrita_a_mao(no) or nome in _LEITORES_A_MAO):
+                a_mao.add((caminho, escopo))
             if _escrita_a_mao(no) and not permitido:
                 violacoes.append(f"{local}: escreve DD/MM/AAAA à mão; use to_br_date")
             if nome in _LEITORES_A_MAO and not permitido:
@@ -103,10 +107,12 @@ def _violacoes(arvores: dict[str, ast.Module]) -> list[str]:
 
 
 def test_data_do_usuario_so_pelos_helpers():
-    violacoes = _violacoes(arvores_do_pacote())
+    a_mao: set[tuple[str, str]] = set()
+    violacoes = _violacoes(arvores_do_pacote(), a_mao)
     assert violacoes == [], (
-        "Data do usuário convertida ou validada fora dos helpers de juscraper.utils.params:\n" + "\n".join(violacoes)
+        "Data do usuário convertida ou validada fora dos helpers de juscraper.common.datas:\n" + "\n".join(violacoes)
     )
+    exigir_sem_sobra("PERMITIDOS", PERMITIDOS, a_mao)
 
 
 # Os contornos que esta regra substituiu, como estavam no código.
@@ -115,7 +121,7 @@ _ANTIGOS = {
 def _validar_data(valor, nome):
     datetime.strptime(cast(str, valor), _FORMATO_BACKEND)
 ''',
-    "courts/stf/_input.py": '''
+    "courts/stf/client.py": '''
 def search_input(schema, method, pesquisa, kwargs):
     dates = {k: coerce_brazilian_date(v, schema.BACKEND_DATE_FORMAT) for k, v in dates.items()}
     validate_intervalo_datas(inicio if inicio is not None else fim, fim, formato=schema.BACKEND_DATE_FORMAT)

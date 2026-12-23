@@ -414,18 +414,32 @@ os de `juscraper.courts._esaj` são de pacote interno, que pode mudar sem aviso.
 
 | Caminho removido | Onde está o código |
 | --- | --- |
-| `juscraper.courts.tjsp.cjsg_parse` | `juscraper.courts._esaj.parse` (`cjsg_parse_single_page`, sem o `_` do nome antigo) |
+| `juscraper.courts.tjsp.cjsg_parse` | `juscraper.courts._esaj.parse` (`cjsg_parse_single_page`, sem o `_` do nome antigo; `cjsg_n_pags(html)` virou `cjsg_contagem(html).n_pags`) |
 | `juscraper.courts.tjsp.cjpg_download` | `juscraper.courts._esaj.cjpg_download`; `QueryTooLongError` em `juscraper.courts.tjsp.exceptions` |
 | `juscraper.courts.tjsp.cjpg_parse` | `juscraper.courts._esaj.cjpg_parse` |
 | `juscraper.courts.tjsp.cpopg_download` | `juscraper.courts._esaj.cpopg_download` |
 | `juscraper.courts.tjsp.cpopg_parse` | `juscraper.courts._esaj.cpopg_parse`, cujo `cpopg_parse_manager` exige o `metodo` (o do TJSP era `"TJSPScraper.cpopg_parse"`) |
-| `juscraper.courts.tjce.cjsg_download` | `juscraper.courts.tjce._tls` |
+| `juscraper.courts.tjce.cjsg_download` | `juscraper.courts.tjce.client` |
 | `juscraper.courts.tjsp.schemas.OutputCPOPGTJSP` | `juscraper.courts._esaj.schemas.OutputCPOPGEsaj` |
 | `juscraper.courts.tjsp.cposg_download.cposg_download_html` | `juscraper.courts.tjsp.cposg_download.baixar_cposg` |
 
 `juscraper.utils.params.run_chunked_search` e `OpcoesDaDivisao` saíram sem
 substituto direto: `iter_date_windows` divide o intervalo, e `juntar_janelas`
 baixa as janelas e tira as linhas repetidas.
+
+`iter_date_windows` perdeu o modo de janelas de N dias (`max_dias`), e
+`max_anos` passou a ser obrigatório. Troque `max_dias=366`, o padrão antigo,
+por `max_anos=1`: as janelas passam a terminar na véspera do aniversário do
+início, o ano do calendário que o eSAJ aceita. O mesmo vale para o teto em
+dias de `apply_input_pipeline_search(max_dias=...)` e de
+`validate_intervalo_datas`, que agora fica em `juscraper.common.datas`: sem
+`max_anos`, só o formato e a ordem das datas são conferidos.
+
+Também saíram, sem uso no pacote: `juscraper.utils.params.OPEN_ENDED_DATE_FLOOR`
+(use `OPEN_ENDED_DATE_FLOOR_DATE.strftime("%d/%m/%Y")`), os aliases de tipo
+`CompetenciaAceita` e `OrigemAceita` de `juscraper.courts.tjrj.client` (os tipos
+dos filtros estão em `juscraper.courts.tjrj.schemas`) e `PESQUISA_URL` de
+`juscraper.courts.tse.download` (a URL de cada catálogo sai de `catalogo_url`).
 
 ### Construtores: `verbose` e `download_path` sem efeito removidos
 
@@ -1673,9 +1687,9 @@ dentro de todos os raspadores:
 - `apply_input_pipeline_search(schema_cls, method_name, *, ...)`: roda a
   sequência canônica de tratamento da entrada (conversão de datas →
   validação do intervalo → schema pydantic) dos endpoints `cjsg`/`cjpg`.
-- `iter_date_windows(data_inicio, data_fim, *, max_dias=366, max_anos=None)`:
-  divide um intervalo de datas em janelas sem sobreposição para a divisão
-  automática; `max_anos` troca para janelas de anos do calendário.
+- `iter_date_windows(data_inicio, data_fim, *, max_anos)`: divide um
+  intervalo de datas em janelas sem sobreposição, de até `max_anos` anos do
+  calendário, para a divisão automática.
 
 `warn_unsupported` saiu na 0.7.0: um parâmetro não aceito levanta
 `TypeError` pelo `extra="forbid"` do schema.
@@ -2022,7 +2036,7 @@ Os padrões:
 |--------|--------|------------|
 | Status que levam a nova tentativa | `403`, `429`, `500`, `502`, `503`, `504` | constante `RETRYABLE_STATUSES` |
 | Máximo de tentativas | `3` (contando a primeira) | `max_retries=` por chamada |
-| Espera entre tentativas (backoff) | `base_backoff ** attempt` → `2s` e depois `4s` (as esperas ficam entre as tentativas 1→2 e 2→3; a 3ª falha levanta `RetryExhaustedError` sem esperar, e por isso a espera padrão de `8s`, de `2 ** 3`, só aparece com `max_retries >= 4`); cada espera tem o teto de `max_backoff` (300 s) | `base_backoff=` por chamada; `max_backoff` em `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
+| Espera entre tentativas (backoff) | `base_backoff ** attempt` → `2s` e depois `4s` (as esperas ficam entre as tentativas 1→2 e 2→3; a 3ª falha levanta `RetryExhaustedError` sem esperar, e por isso a espera padrão de `8s`, de `2 ** 3`, só aparece com `max_retries >= 4`); cada espera tem o teto de `max_backoff` (300 s) | `base_backoff` e `max_backoff` em `politica=` (DataJud, JusBR, PDPJ, TRF3, TJMG, TJRS, TJSC) |
 | Conexão mantida aberta (keep-alive) fechada pelo servidor | Um `GET` ou `HEAD` que falha porque o servidor fechou a conexão reaproveitada no momento em que o pedido saía (`requests.ConnectionError` envolvendo `RemoteDisconnected`, `ConnectionResetError` ou `BrokenPipeError`) é repetido uma vez, na hora, sem espera e sem gastar uma tentativa; uma segunda falha seguida segue a linha abaixo. `POST` nunca é repetido | não configurável |
 | Tempo esgotado e conexão caída | Sem nova tentativa: o primeiro `requests.Timeout` ou `requests.ConnectionError` sobe (fora a única repetição da linha acima) | `retry_on_timeout` e `retry_on_connection_error` em `politica=`, nos raspadores com perfis HTTP; já ligados nos perfis do TJMG, TJRS e TRF3 (os dois), JusBR e PDPJ (só tempo esgotado) e TJSC (só conexão) |
 | Prazo do pedido | `timeout` limita cada leitura do socket, como no `requests`. O pedido inteiro (conexão, cabeçalhos, corpo e redirecionamentos) também é limitado ao tempo de conexão mais quatro tempos de leitura (`timeout=30` dá 150 s), estendido enquanto a resposta continua chegando a 32 KB/s ou mais; assim, downloads grandes não são cortados. Um servidor que manda a resposta poucos bytes por vez não prende mais o pedido sem fim: passado o prazo, ele levanta `juscraper.core.exceptions.PrazoTotalEsgotadoError`, um `requests.Timeout`, tratado como qualquer tempo esgotado (`retry_on_timeout`, motivo de falha `timeout`). Perfis sem `timeout` declarado usam 60 s | `timeout` em `politica=` (o prazo o acompanha); `timeout=None` desliga os dois |

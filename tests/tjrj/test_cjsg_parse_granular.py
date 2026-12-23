@@ -1,0 +1,163 @@
+"""``cjsg_parse`` do TJRJ: linhas inteiras comparadas com os valores dos samples reais."""
+import copy
+import datetime as dt
+
+import pytest
+
+import juscraper as jus
+from juscraper.courts.tjrj.parse import cjsg_parse
+from tests._helpers import SEM_TZSET, fuso_local
+from tests.tjrj._cjsg import xhr_payload
+
+_EMENTA_USUCAPIAO = (
+    "AGRAVOS INTERNOS EM APELAÇÕES CÍVEIS. DUAS AÇÕES DE USUCAPIÃO ESPECIAL COLETIVA AJUIZADAS POR ASSOCIAÇÃO DE "
+    "MORADORES.\n"
+    "REUNIÃO DOS PROCESSOS POR CONEXÃO. SENTENÇA UNA ABRANGENDO OS DOIS FEITOS, QUE INDEFERIU AS INICIAIS E JULGOU "
+    "EXTINTOS OS PROCESSOS, POR DESCUMPRIMENTO DA DETERMINAÇÃO JUDICIAL DE EMENDA. IRRESIGNAÇÃO DA ASSOCIAÇÃO AUTORA.\n"
+    "AGRAVO INTERNO INTERPOSTO PELA EMPRESA RÉ CONTRA DECISÃO QUE INDEFERIU O REQUERIMENTO DE REDISTRIBUIÇÃO DOS "
+    "PROCESSOS À 13ª CÂMARA CÍVEL.\n"
+    "APELAÇÃO INTERPOSTA EM PRIMEIRO GRAU DE JURISDIÇÃO NA MESMA DATA EM QUE DISTRIBUÍDO PEDIDO AUTÔNOMO DE CONCESSÃO "
+    "DE EFEITO SUSPENSIVO À 13ª CÂMARA CÍVEL. RECURSO QUE APENAS APÓS O OFERECIMENTO DE CONTRARRAZÕES PERANTE O JUÍZO "
+    "'A QUO' FOI REMETIDO À DISTRIBUIÇÃO PERANTE O TRIBUNAL DE JUSTIÇA. RECONHECIMENTO DA PREVENÇÃO DAQUELE ÓRGÃO "
+    "FRACIONÁRIO.\n"
+    "DECLINIO DE COMPETÊNCIA EM FAVOR DA 13ª CÂMARA CÍVEL.\n"
+    "PROVIMENTO DO AGRAVO INTERNO."
+)
+
+_COLUNAS = [
+    "cod_documento", "processo", "numero_antigo", "classe", "tipo_documento",
+    "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa",
+]
+
+
+def _pagina(arquivo: str) -> dict:
+    """O objeto ``d`` do sample, que é o que o ``cjsg_download`` devolve por página."""
+    pagina: dict = xhr_payload(arquivo)["d"]
+    return pagina
+
+
+def test_linhas_inteiras_da_pagina_unica():
+    r"""As duas linhas do sample real, com a ementa em parágrafos (``\r\n`` do portal vira ``\n``)."""
+    df = cjsg_parse([_pagina("xhr_single_page.json")])
+
+    assert list(df.columns) == _COLUNAS
+    comum = {
+        "classe": "APELAÇÃO",
+        "tipo_documento": "Acórdão",
+        "orgao_julgador": "DECIMA QUINTA CAMARA DE DIREITO PRIVADO (ANTIGA 20ª CÂMARA CÍVEL)",
+        "relator": "Des(a). RENATO LIMA CHARNAUX SERTA",
+        "data_julgamento": dt.date(2022, 6, 22),
+        # O portal manda ``DtHrPubl`` como ``DateTime.MinValue`` (``TemDataPublicacao: false``).
+        "data_publicacao": None,
+        "ementa": _EMENTA_USUCAPIAO,
+    }
+    assert df.to_dict("records") == [
+        {
+            "cod_documento": 4665698,
+            "processo": "0257396-79.2019.8.19.0001",
+            "numero_antigo": "2021.001.33883",
+            **comum,
+        },
+        {
+            "cod_documento": 4665697,
+            "processo": "0257373-36.2019.8.19.0001",
+            "numero_antigo": "2021.001.33893",
+            **comum,
+        },
+    ]
+
+
+def test_linha_inteira_da_primeira_pagina_pelo_metodo_publico():
+    """Primeira linha de ``xhr_page_01.json`` pelo ``cjsg_parse`` do raspador; a ementa, pelo começo e pelo fim."""
+    df = jus.scraper("tjrj").cjsg_parse([_pagina("xhr_page_01.json"), _pagina("xhr_page_02.json")])
+
+    assert len(df) == 20
+    linha = df.iloc[0].to_dict()
+    ementa = linha.pop("ementa")
+    assert linha == {
+        "cod_documento": 5424661,
+        "processo": "0102877-76.2024.8.19.0000",
+        "numero_antigo": "2024002151230",
+        "classe": "AGRAVO DE INSTRUMENTO",
+        "tipo_documento": "Decisão monocrática",
+        "orgao_julgador": "PRIMEIRA CAMARA DE DIREITO PRIVADO (ANTIGA 8ª CÂMARA CÍVEL)",
+        "relator": "Des(a). AUGUSTO ALVES MOREIRA JUNIOR",
+        "data_julgamento": dt.date(2024, 12, 21),
+        "data_publicacao": None,
+    }
+    assert ementa.startswith("AGRAVO DE INSTRUMENTO. DECISÃO PROFERIDA SOB A ÉGIDE DO NOVO CÓDIGO DE PROCESSO CIVIL")
+    assert ementa.endswith("COM FUNDAMENTO NO ARTIGO 932, INCISO III DO CÓDIGO DE PROCESSO CIVIL.")
+    assert len(ementa) == 1635
+    # A primeira linha da página 2 vem depois das 10 da página 1.
+    assert df.iloc[10]["cod_documento"] == 5422391
+    assert df.iloc[10]["processo"] == "0002328-82.2011.8.19.0010"
+
+
+def test_documento_sem_numero_cnj_nem_texto_sem_formatacao_usa_os_campos_de_reserva():
+    """Os itens de ``Decisoes`` do sample real vêm sem ``NumProcCnj`` e sem ``TextoSemFormat``.
+
+    São documentos do mesmo tipo do portal: ``processo`` sai de ``Processo``, a
+    ementa sai de ``Texto`` sem o destaque ``<b class="negritoDestacado">`` da
+    busca, e ``DtHrPubl`` traz a data de publicação (``TemDataPublicacao: true``).
+    """
+    pagina = _pagina("xhr_single_page.json")
+    decisao = pagina["DocumentosConsulta"][0]["Decisoes"][0]
+    assert decisao["NumProcCnj"] is None
+    assert decisao["TextoSemFormat"] is None
+    assert '<b class="negritoDestacado">' in decisao["Texto"]
+
+    df = cjsg_parse([{"DocumentosConsulta": [decisao]}])
+
+    assert df.to_dict("records") == [
+        {
+            "cod_documento": 4665698,
+            "processo": "0257396-79.2019.8.19.0001",
+            "numero_antigo": "2021.001.33883",
+            "classe": None,
+            "tipo_documento": "Acórdão",
+            "orgao_julgador": None,
+            "relator": None,
+            "data_julgamento": dt.date(2022, 6, 22),
+            "data_publicacao": dt.date(2022, 6, 24),
+            "ementa": _EMENTA_USUCAPIAO,
+        }
+    ]
+
+
+def test_documento_sem_texto_sai_com_ementa_vazia():
+    """Sem ``TextoSemFormat`` nem ``Texto``, a ementa é ``""``, e não ``None``."""
+    pagina = _pagina("xhr_single_page.json")
+    documento = copy.deepcopy(pagina["DocumentosConsulta"][0])
+    documento["TextoSemFormat"] = None
+    documento["Texto"] = None
+
+    df = cjsg_parse([{"DocumentosConsulta": [documento]}])
+
+    assert df["ementa"].tolist() == [""]
+    assert df["processo"].tolist() == ["0257396-79.2019.8.19.0001"]
+
+
+@pytest.mark.parametrize("vazia", [None, {}], ids=["none", "dict_vazio"])
+def test_pagina_vazia_na_lista_nao_corta_as_seguintes(vazia):
+    df = cjsg_parse([vazia, _pagina("xhr_single_page.json")])
+
+    assert df["cod_documento"].tolist() == [4665698, 4665697]
+
+
+def test_busca_sem_resultado_traz_as_colunas():
+    df = jus.scraper("tjrj").cjsg_parse([_pagina("xhr_no_results.json")])
+
+    assert df.empty
+    assert list(df.columns) == _COLUNAS
+
+
+@SEM_TZSET
+def test_data_de_julgamento_nao_depende_do_fuso_da_maquina(monkeypatch):
+    """``/Date(1734750000000)/`` é 21/12/2024 03:00 UTC (meia-noite em Brasília): é 21/12 em qualquer fuso local.
+
+    Lida no fuso da máquina, em Honolulu (UTC-10) seria 20/12.
+    """
+    with fuso_local(monkeypatch, "Pacific/Honolulu"):
+        df = cjsg_parse([_pagina("xhr_page_01.json")])
+
+    assert df["data_julgamento"].iloc[0] == dt.date(2024, 12, 21)

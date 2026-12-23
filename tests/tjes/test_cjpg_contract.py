@@ -7,8 +7,8 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
+from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import InvalidJSONResponseError
-from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample
 from tests.tjes._cjsg_contract import BASE, _add_page, _params
 

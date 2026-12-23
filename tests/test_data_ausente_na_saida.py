@@ -33,9 +33,10 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from juscraper.core.parse_utils import ler_data_br
+from juscraper.common.datas import ler_data_br
 from juscraper.courts.tjrn.parse import cjsg_parse_manager as cjsg_tjrn
 from tests._helpers import load_sample
+from tests._tooling import exigir_sem_sobra
 from tests.schemas._output_columns import CASOS as LEITURAS_DE_SAMPLES
 from tests.schemas._output_columns import LEITURAS, _pasta, resultados_lidos
 
@@ -54,22 +55,30 @@ def _data(valor: Any) -> date | None:
         return None if pd.isna(valor) else valor.date()
     if isinstance(valor, date):
         return valor
-    if not isinstance(valor, str):
+    texto = valor.strip() if isinstance(valor, str) else ""
+    if not (10 <= len(texto) <= 35) or not texto[0].isdigit():
         return None
-    if achado := _ISO.fullmatch(valor.strip()):
+    if achado := _ISO.fullmatch(texto):
         try:
             return date(*map(int, achado.groups()))
         except ValueError:
             return None
-    return ler_data_br(valor, com_hora=True)
+    return ler_data_br(texto, com_hora=True)
 
 
 def _celulas(resultado: Any, coluna: str = "") -> Iterator[tuple[str, Any]]:
     """``(coluna, valor)`` de cada célula, também dentro de listas e dicionários."""
     if isinstance(resultado, pd.DataFrame):
         for nome in resultado.columns:
-            for valor in resultado[nome]:
-                yield from _celulas(valor, str(nome))
+            serie = resultado[nome]
+            if pd.api.types.is_numeric_dtype(serie.dtype) or pd.api.types.is_bool_dtype(serie.dtype):
+                continue
+            nome_str = str(nome)
+            for valor in serie.tolist():
+                if isinstance(valor, (dict, list, tuple)):
+                    yield from _celulas(valor, nome_str)
+                else:
+                    yield nome_str, valor
     elif isinstance(resultado, dict):
         for chave, valor in resultado.items():
             yield from _celulas(valor, f"{coluna}.{chave}".strip("."))
@@ -80,13 +89,20 @@ def _celulas(resultado: Any, coluna: str = "") -> Iterator[tuple[str, Any]]:
         yield coluna, resultado
 
 
+def _marcadores(tribunal: str, endpoint: str) -> Iterator[tuple[str, str, Any]]:
+    """``(arquivo, coluna de topo, valor)`` de cada célula com data de :data:`MARCADORES` nos samples do endpoint."""
+    for arquivo, resultado in resultados_lidos(tribunal, endpoint).items():
+        for coluna, valor in _celulas(resultado):
+            if _data(valor) in MARCADORES:
+                yield arquivo, coluna.split(".")[0], valor
+
+
 @pytest.mark.parametrize(("tribunal", "endpoint"), LEITURAS_DE_SAMPLES)
 def test_nenhum_sample_entrega_data_marcador(tribunal, endpoint):
     achados = sorted(
         f"{arquivo}: {coluna} = {valor!r}"
-        for arquivo, resultado in resultados_lidos(tribunal, endpoint).items()
-        for coluna, valor in _celulas(resultado)
-        if _data(valor) in MARCADORES and (tribunal, endpoint, coluna.split(".")[0]) not in DATAS_REAIS
+        for arquivo, coluna, valor in _marcadores(tribunal, endpoint)
+        if (tribunal, endpoint, coluna) not in DATAS_REAIS
     )
     assert not achados, (
         f"{tribunal}.{endpoint} entrega data-marcador, que o backend grava no lugar da que falta "
@@ -95,8 +111,15 @@ def test_nenhum_sample_entrega_data_marcador(tribunal, endpoint):
     )
 
 
-def test_datas_reais_sao_de_leituras_existentes():
-    assert all((tribunal, endpoint) in LEITURAS for tribunal, endpoint, _ in DATAS_REAIS)
+def test_datas_reais_ainda_casam_com_os_samples():
+    """A coluna de :data:`DATAS_REAIS` cujos samples já não trazem data de :data:`MARCADORES` sai da lista."""
+    endpoints = {(tribunal, endpoint) for tribunal, endpoint, _ in DATAS_REAIS} & set(LEITURAS)
+    com_marcador = {
+        (tribunal, endpoint, coluna)
+        for tribunal, endpoint in endpoints
+        for _, coluna, _ in _marcadores(tribunal, endpoint)
+    }
+    exigir_sem_sobra("DATAS_REAIS", DATAS_REAIS, com_marcador)
 
 
 # ------------------------------------------------------------------ contratos

@@ -1,12 +1,12 @@
 """Baixa resultados brutos da pesquisa de jurisprudência do TJMT."""
 import requests
 
+from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE
+from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import TRECHO_DO_CORPO, InvalidJSONResponseError
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
+from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada, recusar_alem_do_teto
-from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
 from .parse import cjsg_tabela
 from .schemas import CODIGOS_TIPO_PROCESSO, MAX_RESULTS, InputCJSGTJMT, normalizar_nome
@@ -17,7 +17,7 @@ from .schemas import CODIGOS_TIPO_PROCESSO, MAX_RESULTS, InputCJSGTJMT, normaliz
 PRODUCTION_API_URL = "https://hellsgate.tjmt.jus.br/jurisprudencia"
 # Início das janelas quando a busca dividida por data não informa
 # ``data_publicacao_inicio``: o mesmo piso que a biblioteca dá à busca que só
-# informa a data final (``OPEN_ENDED_DATE_FLOOR``). Medido em 29/11/2026: sem termo, nenhum acórdão até
+# informa a data final (``OPEN_ENDED_DATE_FLOOR_DATE``). Medido em 29/11/2026: sem termo, nenhum acórdão até
 # 31/12/1989 e 207 até 31/12/1999; em "dano moral", nenhum até 31/12/1999. As
 # decisões monocráticas sem data de publicação (2.620 sem termo) vêm com
 # ``dataPublicacao`` 0001-01-01 e não caem em janela nenhuma.

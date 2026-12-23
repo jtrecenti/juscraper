@@ -10,6 +10,7 @@ nos demais, a captura corta ``inteiro_teor`` em 500 caracteres.
 """
 import json
 import re
+from datetime import date
 from typing import Any
 
 import pytest
@@ -69,6 +70,8 @@ def test_inteiro_teor_sai_do_comeco_ao_fim_em_paragrafos(tipo, comeco, fim):
     texto = df["inteiro_teor"].iloc[0]
     assert texto.startswith(comeco)
     assert texto.endswith(fim)
+    if tipo in {"decisao", "sentenca"}:  # sem ementa: antes da coluna, a linha saía sem texto nenhum
+        assert df["ementa"].isna().all()
 
 
 def test_inteiro_teor_sai_sem_html_imagem_nem_xml_do_word():
@@ -84,15 +87,6 @@ def test_inteiro_teor_sai_sem_html_imagem_nem_xml_do_word():
     assert len(texto) < len(html) / 10
 
 
-@pytest.mark.parametrize("tipo", ["decisao", "sentenca"])
-def test_decisao_sem_ementa_sai_com_o_inteiro_teor(tipo):
-    """Monocratica e sentenca nao tem ementa: antes da coluna, a linha saia sem texto nenhum."""
-    df = cjsg_parse_manager([_texto_completo(tipo)])
-
-    assert df["ementa"].isna().all()
-    assert len(df["inteiro_teor"].iloc[0]) > 1000
-
-
 def test_decisao_sem_o_campo_sai_com_inteiro_teor_vazio():
     """Sem ``inteiro_teor`` na resposta, a linha fica, com ``None`` na coluna."""
     bruto = _texto_completo("sentenca")
@@ -106,3 +100,82 @@ def test_busca_vazia_tambem_traz_a_coluna_inteiro_teor():
 
     assert df.empty
     assert "inteiro_teor" in df.columns
+
+
+def _linha(sample: str, indice: int, **troca_no_source) -> dict:
+    """A linha ``indice`` do parse do sample, com ``troca_no_source`` aplicada ao ``_source`` antes."""
+    bruto = json.loads(load_sample("tjrn", f"cjsg/{sample}.json"))
+    bruto["hits"]["hits"][indice]["_source"].update(troca_no_source)
+    return cjsg_parse_manager([bruto]).iloc[indice].to_dict()
+
+
+def test_cjsg_parse_linha_inteira_do_pje():
+    """Decisão do PJe: CNJ formatado, julgamento na assinatura do teor (a da ementa vem nula), datas em ``date``."""
+    linha = _linha("results_normal_page_01", 0)
+    ementa = linha.pop("ementa")
+    assert linha.pop("inteiro_teor")
+
+    assert linha == {
+        "processo": "0816519-65.2025.8.20.5124",
+        "classe": "RECURSO INOMINADO CÍVEL",
+        "orgao_julgador": "Gab. do Juiz João Afonso Morais Pordeus",
+        "colegiado": "1ª Turma Recursal",
+        "relator": "JOAO AFONSO MORAIS PORDEUS",
+        "tipo_decisao": "Acórdão",
+        "data_julgamento": date(2026, 4, 23),
+        "data_publicacao": date(2026, 4, 23),
+        "sistema": "PJE",
+        "sigiloso": False,
+    }
+    assert ementa.startswith("RELATOR: JUIZ JOÃO AFONSO MORAIS PORDEUS\nEMENTA: DIREITO PROCESSUAL CIVIL")
+    assert "<" not in ementa
+
+
+def test_cjsg_parse_linha_inteira_do_saj():
+    """Decisão do SAJ: número de 11 dígitos como veio, sem ``colegiado`` no ``_source``."""
+    linha = _linha("sistema_saj", 0)
+    ementa = linha.pop("ementa")
+    assert linha.pop("inteiro_teor")
+
+    assert linha == {
+        "processo": "20160124897",
+        "classe": "Embargos de Declaração em Apelação Cível",
+        "orgao_julgador": "1ª Câmara Cível",
+        "colegiado": None,
+        "relator": "Parte Ficticia 1",
+        "tipo_decisao": "Acórdão",
+        "data_julgamento": date(2020, 7, 7),
+        "data_publicacao": date(2020, 7, 7),
+        "sistema": "SAJ",
+        "sigiloso": False,
+    }
+    assert ementa.startswith("EMENTA: PROCESSUAL CIVIL. EMBARGOS DE DECLARAÇÃO.")
+
+
+def test_cjsg_parse_sentenca_sem_ementa():
+    linha = _linha("decisoes_sentenca", 0)
+
+    assert linha["ementa"] is None
+    assert linha["processo"] == "0861076-60.2021.8.20.5001"
+    assert linha["data_julgamento"] == date(2026, 11, 20)
+
+
+def test_cjsg_parse_dia_1899_fica_sem_datas():
+    """As decisões do SAJ com 30/12/1899 nas três datas (o "zero" do Delphi) vêm sem julgamento e sem publicação."""
+    df = cjsg_parse_manager([json.loads(load_sample("tjrn", "cjsg/dia_1899_sem_data.json"))])
+
+    assert len(df) == 10
+    assert df["data_julgamento"].isna().all()
+    assert df["data_publicacao"].isna().all()
+    assert df["processo"].iloc[0] == "20120028287"
+
+
+@pytest.mark.parametrize("teor", [None, "1899-12-30"])
+def test_cjsg_parse_sem_assinatura_do_teor_usa_a_da_ementa(teor):
+    """Sem a assinatura do teor, ou com ela no dia que marca a data ausente, a data do julgamento é a da ementa.
+
+    A decisão é a primeira do ``sistema_saj`` (teor e ementa assinados em 07/07/2020) com o teor trocado.
+    """
+    linha = _linha("sistema_saj", 0, dt_assinatura_teor=teor)
+
+    assert linha["data_julgamento"] == date(2020, 7, 7)

@@ -14,7 +14,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.core.failures import notas_do_erro
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 from tests._helpers import LoteRetomavel
 from tests.jusbr import _retomada_contract as jusbr
 from tests.pdpj import _pdpj_retomada_contract as pdpj

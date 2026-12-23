@@ -97,11 +97,6 @@ EXCECOES_N_RESULTADOS = {
 
 
 EXCECOES_LEITURA_JSON = {
-    "courts/tjro/download.py": (
-        2,
-        ("a contagem vem em duas formas (o inteiro ou o objeto do Elasticsearch 7, hits.total.value), lidas por "
-        "_total; itens e chave saem da RespostaJson"),
-    ),
     "courts/_pje_api/download.py": (
         2,
         ("size e last do pageInfo (tamanho da página e última página, conferidos com a contagem), que não são a "

@@ -24,8 +24,8 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import falha_propaga
 from juscraper.core.html import css_first, parse_html
-from juscraper.core.http import CompressaoNaoSuportadaError
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.core.sessao import CompressaoNaoSuportadaError
 from juscraper.courts._esaj import cjpg_download, cpopg_parse, tentativas
 from juscraper.courts._esaj import cpopg_download as tjsp_cpopg
 from juscraper.courts._esaj.acordao import Movimentacao
@@ -40,8 +40,7 @@ from juscraper.courts._esaj.cpopg_download import _PecasPublicas
 from juscraper.courts._esaj.cpopg_parse import _ler_arquivos
 from juscraper.courts._esaj.falhas_processo import baixar_processos
 from juscraper.courts._esaj.parse import ler_diretorio
-from juscraper.courts._esaj.prazos import falha_de_transporte_passageira
-from juscraper.courts._esaj.tentativas import com_novas_tentativas
+from juscraper.courts._esaj.tentativas import com_novas_tentativas, falha_de_transporte_passageira
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
 from juscraper.courts.tjpr.parse import _extract_ementa
@@ -67,6 +66,7 @@ from tests._amostras_de_falha import (
     levantar,
     sobe_ou,
 )
+from tests._helpers import resposta_falsa
 
 LOG = logging.getLogger("juscraper.testes.matriz")
 
@@ -146,8 +146,7 @@ def _contagem_do_cjpg(exc: BaseException, request: pytest.FixtureRequest, monkey
     """A contagem de páginas levanta ``exc``: a da página vira o erro com o HTML salvo (:data:`LINHA`)."""
     tmp_path: Path = request.getfixturevalue("tmp_path")
     monkeypatch.setattr(cjpg_download, "cjpg_n_pags", levantar(exc))
-    resposta = requests.Response()
-    resposta._content = b"<html></html>"  # noqa: SLF001 - a resposta mínima que o helper lê
+    resposta = resposta_falsa(b"<html></html>")
     return _sobe_ou_traduz(exc, lambda: _extract_page_count(resposta, str(tmp_path), "TJSP"))
 
 
@@ -193,26 +192,6 @@ def _leitura_do_diretorio(exc: BaseException, request: pytest.FixtureRequest, _m
 # ---------------------------------------------------------------------------
 # _pje_api
 # ---------------------------------------------------------------------------
-
-
-class _EnvelopeQueLevanta(dict):
-    """O ``bruto`` cuja leitura de ``busca`` levanta a amostra."""
-
-    def __init__(self, exc: BaseException) -> None:
-        super().__init__()
-        self.exc = exc
-
-    def __getitem__(self, chave: object) -> Any:
-        raise self.exc
-
-
-def _documentos_do_processo(
-    exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
-) -> str:
-    """A leitura dos documentos do envelope levanta ``exc``: as peças do processo são puladas (:data:`LINHA`)."""
-    scraper = jus.scraper("trf3")
-    ler = scraper._documentos_do_processo  # noqa: SLF001 - o ponto é o método privado da família
-    return sobe_ou(exc, lambda: ler("cnj", _EnvelopeQueLevanta(exc))) or LINHA
 
 
 def _recurso_paginado(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
@@ -391,9 +370,6 @@ PONTOS: dict[str, Ponto] = {
     "courts/_esaj/cjpg_download.py:_extract_page_count": Ponto(esperado_sem_encerramento, _contagem_do_cjpg),
     "courts/_esaj/cjpg_download.py:_pedir_pagina": Ponto(esperado_na_pagina_do_cjpg, _pagina_do_cjpg),
     "courts/_esaj/parse.py:ler_diretorio": Ponto(esperado_sem_encerramento, _leitura_do_diretorio),
-    "courts/_pje_api/base.py:PJeAPIScraper._documentos_do_processo": Ponto(
-        esperado_sem_encerramento, _documentos_do_processo
-    ),
     "courts/_pje_api/download.py:baixar_processo": Ponto(esperado_sem_encerramento, _recurso_paginado),
     "courts/tjmg/cposg_download.py:_Lote.pagina": Ponto(esperado_no_lote, _cposg_do_tjmg),
     "courts/tjpr/parse.py:_extract_ementa": Ponto(esperado_sem_encerramento, _ementa_do_tjpr),

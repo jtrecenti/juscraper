@@ -22,8 +22,15 @@ from .._pje_api.schemas import CnjInputPJe
 from .cjsg_download import PERFIL_CJSG, build_cjsg_session, cjsg_download_manager
 from .cjsg_parse import cjsg_parse_manager
 from .cjsg_schemas import InputCJSGTRF3
-from .download import APLICACAO_1G, APLICACAO_2G, BASE_URL_1G, BASE_URL_2G, TRIBUNAL
 from .schemas import InputCpopgTRF3, InputCposgTRF3
+
+BASE_URL_1G = "https://pje1g-consultapublica.trf3.jus.br"
+BASE_URL_2G = "https://pje2g-consultapublica.trf3.jus.br"
+
+# As duas instalações declaram ``tls_navegador`` porque o Akamai do portal deixa
+# sem resposta as requisições sem TLS de navegador.
+APLICACAO_1G = AplicacaoPJe("TRF3", BASE_URL_1G, origem_url=BASE_URL_1G, tls_navegador=True)
+APLICACAO_2G = AplicacaoPJe("TRF3", BASE_URL_2G, origem_url=BASE_URL_2G, tls_navegador=True)
 
 # Parte das requisições fica sem resposta atrás do Akamai até o cliente
 # desistir; uma nova tentativa costuma responder em menos de um segundo. Por
@@ -71,7 +78,7 @@ class TRF3Scraper(PJeAPIScraper):
     BASE_URL: str = BASE_URL_1G
     #: Raiz da aplicação de 2º grau, só informativa: o ``cposg`` consulta :attr:`APLICACAO_2G`.
     BASE_URL_2G: str = BASE_URL_2G
-    TRIBUNAL_NAME: str = TRIBUNAL
+    TRIBUNAL_NAME: str = APLICACAO_1G.tribunal
     APLICACAO_1G: ClassVar[AplicacaoPJe] = APLICACAO_1G
     APLICACAO_2G: ClassVar[AplicacaoPJe] = APLICACAO_2G
     INPUT_CPOPG: type[CnjInputPJe] = InputCpopgTRF3

@@ -1,7 +1,7 @@
 """Guarda da recusa antes da rede: a busca sem critério no portal que a recusa.
 
 O portal que recusa a busca sem termo ou sem campo tem a exigência conferida no
-``model_validator`` do schema, por ``exigir_algum_criterio`` (``utils/params.py``), antes de
+``model_validator`` do schema, por ``exigir_algum_criterio`` (``schemas/cjsg.py``), antes de
 qualquer requisição: sem ela, a recusa vira "página inesperada", "captcha expirado" ou busca
 vazia. Todo endpoint
 de busca com ``pesquisa`` (os ``Input*`` de ``tests/schemas/_registro.py``)

@@ -40,8 +40,8 @@ def _pagina_tjrn(request) -> int:
     return cast("int", json.loads(request.body)["page"])
 
 
-def _registrar_tjpe() -> None:
-    """A página 1 do sample (100 decisões) em toda página, com ``X-Total-Count`` de 10 páginas.
+def _registrar_tjpe(total: int = 1000) -> None:
+    """A página 1 do sample (100 decisões) em toda página, com ``X-Total-Count`` de ``total`` (10 páginas).
 
     A contagem do TJPE vem no cabeçalho; a página 2 do sample, de 30
     decisões, levantaria pela conferência numa página que não é a última.
@@ -50,7 +50,7 @@ def _registrar_tjpe() -> None:
     responses.add_callback(
         responses.GET,
         tjpe_download.SEARCH_URL,
-        callback=lambda request: (200, {"X-Total-Count": "1000"}, corpo_da_pagina(corpo, _pagina_tjpe(request))),
+        callback=lambda request: (200, {"X-Total-Count": str(total)}, corpo_da_pagina(corpo, _pagina_tjpe(request))),
         content_type="application/json",
     )
 
@@ -120,7 +120,7 @@ def _sample(tribunal: str, nome: str) -> str:
     return load_sample(tribunal, f"cjsg/{nome}.{BUSCAS[tribunal][2]}")
 
 
-def _registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corpo_de=None) -> None:
+def registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corpo_de=None) -> None:
     """Registra a busca do portal: responde ``sample`` a toda página, ou ``corpo_de(pagina)``.
 
     O ``sample`` sai com os ids marcados com a página (``corpo_da_pagina``): a
@@ -142,11 +142,12 @@ def _registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corp
     )
 
 
-def _registrar_alem_do_total(tribunal: str) -> None:
+def _registrar_alem_do_total(tribunal: str, ajustar: Callable[[dict, int], object] | None = None) -> None:
     """A busca do ``alem_do_total`` (total dentro do teto) com as decisões da página 2 em toda página pedida.
 
     O sample é a resposta a uma página além do total, sem decisões; a página
-    dentro do total sem decisões levantaria pela conferência.
+    dentro do total sem decisões levantaria pela conferência. ``ajustar`` recebe
+    a resposta e o número de decisões por página, para mudar o total.
     """
     dados = json.loads(_sample(tribunal, "alem_do_total"))
     *caminho, campo = MODULOS_COM_TETO[tribunal]._RESPOSTA.itens  # noqa: SLF001 - caminho declarado no download
@@ -154,8 +155,10 @@ def _registrar_alem_do_total(tribunal: str) -> None:
     for chave in caminho:
         destino, origem = destino[chave], origem[chave]
     destino[campo] = origem[campo]
+    if ajustar is not None:
+        ajustar(dados, len(origem[campo]))
     corpo = json.dumps(dados)
-    _registrar_busca(tribunal, corpo_de=partial(corpo_da_pagina, corpo))
+    registrar_busca(tribunal, corpo_de=partial(corpo_da_pagina, corpo))
 
 
 # Por portal: registro das respostas, leitura da página pedida e uma página
@@ -163,13 +166,13 @@ def _registrar_alem_do_total(tribunal: str) -> None:
 # no TJPA, a de três dias com 643 decisões, 7 páginas, porque a página além da 100 levanta).
 PORTAIS: dict[str, tuple[Callable[[], None], Callable[..., int | None], int]] = {
     "tjba": (partial(_registrar_alem_do_total, "tjba"), _pagina_tjba, 901),
-    "tjes": (partial(_registrar_busca, "tjes"), _pagina_da_query, 10**6),
-    "tjpa": (partial(_registrar_busca, "tjpa", "janela_abaixo_do_teto"), _pagina_tjpa, 8),
+    "tjes": (partial(registrar_busca, "tjes"), _pagina_da_query, 10**6),
+    "tjpa": (partial(registrar_busca, "tjpa", "janela_abaixo_do_teto"), _pagina_tjpa, 8),
     "tjpb": (partial(_registrar_alem_do_total, "tjpb"), _pagina_tjpb, 901),
     "tjpe": (_registrar_tjpe, _pagina_tjpe, 11),
-    "tjpi": (partial(_registrar_busca, "tjpi"), _pagina_da_query, 10**6),
+    "tjpi": (partial(registrar_busca, "tjpi"), _pagina_da_query, 10**6),
     "tjrn": (_registrar_tjrn, _pagina_tjrn, 10**6),
     "tjro": (partial(_registrar_alem_do_total, "tjro"), _pagina_tjro, 501),
-    "tjrs": (partial(_registrar_busca, "tjrs"), _pagina_tjrs, 10**6),
+    "tjrs": (partial(registrar_busca, "tjrs"), _pagina_tjrs, 10**6),
     "tjsc": (_registrar_tjsc, _pagina_tjsc, 10**6),
 }

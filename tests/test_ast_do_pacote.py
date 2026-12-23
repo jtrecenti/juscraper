@@ -11,6 +11,7 @@ from typing import TypeGuard
 import pytest
 
 from tests._ast_do_pacote import Funcao, arvore_do_teste, nome_chamado, nome_de, nomes_em, textos_dos_testes
+from tests._tooling import exigir_sem_sobra
 
 # Marcador gate: análise estática, roda no CI só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
 pytestmark = pytest.mark.gate
@@ -51,16 +52,23 @@ def _parse_por_conta_propria(arvore: ast.Module) -> list[int]:
 
 
 def test_gates_dos_testes_analisam_por_arvore_do_teste():
+    por_arquivo = {
+        rel: linhas
+        for rel, texto in textos_dos_testes().items()
+        if "parse(" in texto and (linhas := _parse_por_conta_propria(arvore_do_teste(rel)))
+    }
     achados = [
         f"{rel}:{linha}"
-        for rel, texto in textos_dos_testes().items()
-        if rel.rpartition("/")[2] not in ANALISAM_POR_CONTA_PROPRIA and "parse(" in texto
-        for linha in _parse_por_conta_propria(arvore_do_teste(rel))
+        for rel, linhas in por_arquivo.items()
+        if rel.rpartition("/")[2] not in ANALISAM_POR_CONTA_PROPRIA
+        for linha in linhas
     ]
     assert not achados, (
         "Gate analisa arquivo de tests/ por conta própria; use tests._ast_do_pacote.arvore_do_teste(rel), "
         "guardada por processo, ou nomeie o caso em ANALISAM_POR_CONTA_PROPRIA: " + ", ".join(achados)
     )
+    analisam = {rel.rpartition("/")[2] for rel in por_arquivo}
+    exigir_sem_sobra("ANALISAM_POR_CONTA_PROPRIA", ANALISAM_POR_CONTA_PROPRIA, analisam)
 
 
 def test_gate_do_parse_por_conta_propria_ve_cada_forma():

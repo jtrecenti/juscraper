@@ -29,7 +29,7 @@ def _modulos_importados(rel: str, no: ast.Import | ast.ImportFrom) -> list[tuple
     if isinstance(no, ast.Import):
         return [(alias.name.split("."), None) for alias in no.names]
     if no.level:
-        # ``rel`` é relativo a src/juscraper: courts/trf3/download.py fica no
+        # ``rel`` é relativo a src/juscraper: courts/trf3/client.py fica no
         # pacote juscraper.courts.trf3, e cada ponto além do primeiro sobe um.
         pacote = ["juscraper", *rel.removesuffix(".py").split("/")[:-1]]
         base = pacote[: len(pacote) - no.level + 1]

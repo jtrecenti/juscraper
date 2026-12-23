@@ -9,10 +9,12 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.utils.busca_com_teto import ForaDasListas, JanelaDaColeta, ListasDaJanela
-from juscraper.utils.divisao_por_data import (
+from juscraper.utils.divisao import (
     BuscaComTeto,
+    ForaDasListas,
+    JanelaDaColeta,
     ListaDoIndice,
+    ListasDaJanela,
     OpcoesDaColeta,
     baixar_com_teto,
     baixar_dividindo_por_data,
@@ -32,7 +34,7 @@ pytestmark = pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWar
 
 @pytest.fixture(autouse=True)
 def _hoje(mocker):
-    mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=HOJE)
+    mocker.patch("juscraper.utils.divisao.coleta.hoje", return_value=HOJE)
 
 
 class _Portal:

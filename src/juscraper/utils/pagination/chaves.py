@@ -5,10 +5,8 @@ import hashlib
 import json
 from collections.abc import Hashable
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
-if TYPE_CHECKING:
-    from .conferencia import ItensDaPagina
+from .conferencia import SEM_IDENTIFICADOR, ItensDaPagina
 
 LIMITE_DA_CHAVE = 128
 """Caracteres da chave canônica mantida como texto; acima disso vira ``sha256:<hex>``."""
@@ -85,6 +83,6 @@ class ChavesDaDivisao:
 
     def fechar_janela(self) -> None:
         """Passa as chaves da janela em curso para as anteriores, sem as vazias."""
-        self.atuais.difference_update((None, ""))
+        self.atuais.difference_update(SEM_IDENTIFICADOR)
         self.anteriores.update(self.atuais)
         self.atuais.clear()

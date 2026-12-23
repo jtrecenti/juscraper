@@ -10,12 +10,14 @@ from tests._helpers import load_sample
 CJSG_MIN_COLUMNS = {"processo", "tipo", "classe", "assunto", "data_publicacao", "ementa"}
 
 
-def _add_page(pesquisa: str, pagina: int, sample_path: str) -> None:
+def _add_page(
+    pesquisa: str, pagina: int, sample_path: str, *, content_type: str = "text/html; charset=utf-8"
+) -> None:
     responses.add(
         responses.GET,
         BASE_URL,
         body=load_sample("tjpi", sample_path),
         status=200,
-        content_type="text/html; charset=utf-8",
+        content_type=content_type,
         match=[query_param_matcher(build_cjsg_params(InputCJSGTJPI(pesquisa=pesquisa), page=pagina))],
     )

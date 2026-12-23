@@ -5,7 +5,8 @@ from typing import cast
 
 import pandas as pd
 
-from juscraper.core.parse_utils import esvaziar_data_ausente, html_para_texto
+from juscraper.common.texto import html_para_texto
+from juscraper.core.tabelas import esvaziar_data_ausente
 
 _TIMESTAMP_TJMT = re.compile(r"(?:19|20)\d{2}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)?", re.ASCII)
 

@@ -20,7 +20,7 @@ import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
 from juscraper.courts._pje_api import base as client
 from juscraper.courts._pje_api.download import baixar_documento, documento_download_url
-from juscraper.courts.trf3.download import APLICACAO_1G, BASE_URL_1G, BASE_URL_2G
+from juscraper.courts.trf3.client import APLICACAO_1G, BASE_URL_1G, BASE_URL_2G
 from tests._helpers import load_sample_bytes, relogio_do_intervalo, urls_enviadas
 from tests.trf3._api import (
     carregar,

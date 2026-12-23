@@ -3,7 +3,7 @@ from datetime import date
 
 import pandas as pd
 
-from juscraper.core.parse_utils import coerce_date_columns, esvaziar_data_ausente
+from juscraper.core.tabelas import coerce_date_columns, esvaziar_data_ausente
 from juscraper.utils.pagination import RespostaJson
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.

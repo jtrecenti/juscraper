@@ -13,6 +13,8 @@ from typing import Annotated, Any, ClassVar, Self
 import numpy as np
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, field_validator, model_validator
 
+from ...common.datas import converter_intervalo_usuario
+from ...common.identidade import ImpressaoNaIdentidade
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     DataConvertida,
@@ -23,8 +25,6 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
-from ...utils.pagination import ImpressaoNaIdentidade
-from ...utils.params import converter_intervalo_usuario
 from .mappings import TIPOS_MOVIMENTACAO, TRIBUNAL_TO_ALIAS, alias_do_cnj
 
 #: As categorias de ``tipos_movimentacao``, pelo nome (``"transito_julgado"`` também como ``"transito julgado"``).

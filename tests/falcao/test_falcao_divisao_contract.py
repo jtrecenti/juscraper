@@ -4,7 +4,7 @@ O backend só entrega ao usuário não autenticado os 200 primeiros documentos
 de uma busca (a página seguinte recebe o 403 de
 ``samples/pesquisa/erro_403_alem_de_200_documentos.json``) e para
 ``quantidadeTotal`` em 10000. Com ``paginas=None``, a busca que passa de 200
-é dividida por ``data_juntada`` (``juscraper.utils.divisao_por_data``). Os
+é dividida por ``data_juntada`` (``juscraper.utils.divisao``). Os
 contratos reduzem a entrega para 10 e a contagem para 20, com 5 documentos
 por página (:func:`reduzir_tetos`), salvo os que usam os números do backend.
 """
@@ -17,7 +17,7 @@ import juscraper as jus
 from juscraper.aggregators.falcao.download import SEARCH_URL
 from juscraper.aggregators.falcao.parse import data_juntada
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
+from juscraper.utils.divisao import RespostaInesperadaDaDivisaoError
 from tests._helpers import urls_enviadas
 from tests.falcao._falcao_contract import AVISO_DE_ORDEM, _sample
 from tests.falcao._falcao_divisao_contract import (
@@ -69,7 +69,7 @@ def test_busca_no_teto_e_dividida_por_data_juntada_e_baixada_inteira(falcao):
 def test_busca_sem_data_divide_a_partir_do_piso(falcao, monkeypatch):
     """Sem data, as janelas vão de 01/01/1900, o ``dataInicio`` da busca só com o fim, até hoje."""
     hoje = date(2024, 1, 4)
-    monkeypatch.setattr("juscraper.utils.divisao_por_data.hoje", lambda: hoje)
+    monkeypatch.setattr("juscraper.utils.divisao.coleta.hoje", lambda: hoje)
     meio = date(1900, 1, 1) + (hoje - date(1900, 1, 1)) // 2
     antiga = ("1900-01-01", meio.isoformat())
     recente = ((meio + timedelta(days=1)).isoformat(), hoje.isoformat())

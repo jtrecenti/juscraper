@@ -16,25 +16,15 @@ from ...core.base import PastaDeDownloadMixin, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_RESPOSTA_INESPERADA,
-    LoteDeItens,
     avisar_falhas_de_processos,
-    consultar_em_lote,
-    consultar_processo,
-    falha_vira_linha,
     linha_com_colunas,
-    linhas_de_processos,
 )
 from ...core.http import HTTPScraper
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
-from ...core.tls_navegador import montar_tls_navegador
-from ...utils.pagination.retomada import (
-    OpcoesDaPasta,
-    PastaDeRetomada,
-    Retomada,
-    baixar_com_retomada,
-    tabela_da_retomada,
-)
+from ...core.tls import montar_tls_navegador
+from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
+from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, motivo_dos_recursos, token_valido
 from .parse import COLUNAS_DETALHE, _itens, parse_processo
@@ -267,31 +257,17 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
     def _pecas_do_processo(self, cnj: str, bruto: dict[str, Any], app: AplicacaoPJe, base_dir: str) -> _Consulta:
         """Grava o PDF de cada documento em ``<base_dir>/<cnj>/<id do documento>.pdf``.
 
-        Segue as regras de :func:`~juscraper.core.pecas.baixar_pecas`. Lista de
-        documentos fora do formato esperado deixa o processo sem peças, com
-        aviso no log.
+        Segue as regras de :func:`~juscraper.core.pecas.baixar_pecas`. O
+        ``bruto`` vem de :func:`baixar_processo`, que já validou o
+        ``idProcesso`` e conferiu a lista ``result`` de cada página de
+        ``documentos``.
         """
         # A 1ª peça também espera o intervalo, contado do fim dos envelopes, que acabaram de chegar.
         self._intervalo_pecas.marcar_pedido()
-        alvo = self._documentos_do_processo(cnj, bruto)
-        if alvo is None:
-            return _Consulta(bruto, None, [], [])
-        id_processo, documentos = alvo
+        id_processo = bruto["busca"]["idProcesso"]
         proc_dir = Path(base_dir) / cnj
-        pecas = [self._peca(cnj, doc, proc_dir, app, id_processo) for doc in documentos]
+        pecas = [self._peca(cnj, doc, proc_dir, app, id_processo) for doc in _itens(bruto.get("documentos") or [])]
         return baixar_pecas(bruto, pecas, rotulo=f"{self.TRIBUNAL_NAME}, processo {cnj}", logger=self._logger)
-
-    def _documentos_do_processo(self, cnj: str, bruto: dict[str, Any]) -> tuple[str, list[object]] | None:
-        """``idProcesso`` e documentos de um processo; ``None`` com envelope malformado, que já virou linha."""
-        try:
-            id_processo = bruto["busca"]["idProcesso"]
-            documentos: list[object] = list(_itens(bruto.get("documentos") or []))
-        except Exception as exc:
-            if not falha_vira_linha(exc):
-                raise
-            self._logger.warning("Peças do %s puladas: documentos fora do formato esperado: %s", cnj, exc)
-            return None
-        return id_processo, documentos
 
     def _peca(
         self, cnj: str, doc: object, proc_dir: Path, app: AplicacaoPJe, id_processo: str

@@ -7,8 +7,8 @@ from typing import ClassVar, Literal
 from pydantic import Field, field_validator, model_validator
 
 from ...schemas import OutputCJSGBase, SearchBase
-from ...schemas.mixins import DataJulgamentoMixin, RetomadaMixin
-from ...utils.params import exigir_algum_criterio
+from ...schemas.cjsg import exigir_algum_criterio
+from ...schemas.mixins import DataJulgamentoMixin, OutputDataPublicacaoMixin, RetomadaMixin
 
 TipoTJPI = Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de Turma de Uniformização"]
 """Opções do filtro ``tipo`` no formulário do portal; vazio (ou ``None``) busca todos os tipos."""
@@ -47,11 +47,10 @@ class InputCJSGTJPI(SearchBase, DataJulgamentoMixin, RetomadaMixin):
         return self
 
 
-class OutputCJSGTJPI(OutputCJSGBase):
+class OutputCJSGTJPI(OutputCJSGBase, OutputDataPublicacaoMixin):
     """Colunas de :meth:`TJPIScraper.cjsg`, com ``data_publicacao`` e sem ``data_julgamento``."""
 
     tipo: str | None = None
-    data_publicacao: str | None = None
     resumo: str | None = None
     inteiro_teor: str | None = None
     classe: str | None = None

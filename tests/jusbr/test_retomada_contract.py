@@ -12,7 +12,7 @@ import responses
 
 from juscraper.core.exceptions import PastaRecusadaError
 from tests._amostras_de_falha import levantar
-from tests.jusbr._retomada_contract import CNJ_1, CNJ_2, TEXT_URL, _base, _jusbr, _registrar_texto
+from tests.jusbr._retomada_contract import CNJ_1, CNJ_2, TEXT_URL, raspador_jusbr, registrar_texto, tabela_base
 
 
 @pytest.fixture(autouse=True)
@@ -23,35 +23,35 @@ def _sem_espera(mocker):
 @responses.activate
 def test_documentos_interrompidos_retomam_pelo_processo(tmp_path) -> None:
     """A interrupção no 2º processo deixa o 1º na pasta; a retomada pede só o documento do 2º."""
-    jusbr = _jusbr()
-    _registrar_texto(CNJ_1, "uuid-1")
-    _registrar_texto(CNJ_2, "uuid-2", callback=levantar(KeyboardInterrupt()))
+    jusbr = raspador_jusbr()
+    registrar_texto(CNJ_1, "uuid-1")
+    registrar_texto(CNJ_2, "uuid-2", callback=levantar(KeyboardInterrupt()))
     pasta = tmp_path / "docs"
     with pytest.raises(KeyboardInterrupt):
-        jusbr.download_documents(_base(), retomada=pasta)
+        jusbr.download_documents(tabela_base(), retomada=pasta)
 
     responses.reset()
-    _registrar_texto(CNJ_2, "uuid-2")
-    resultado = jusbr.download_documents(_base(), retomada=pasta)
+    registrar_texto(CNJ_2, "uuid-2")
+    resultado = jusbr.download_documents(tabela_base(), retomada=pasta)
     assert [str(chamada.request.url).split("?")[0] for chamada in responses.calls] == [
         f"{TEXT_URL}/{CNJ_2}/documentos/uuid-2/texto"
     ]
 
-    _registrar_texto(CNJ_1, "uuid-1")
-    sem_pasta = jusbr.download_documents(_base())
+    registrar_texto(CNJ_1, "uuid-1")
+    sem_pasta = jusbr.download_documents(tabela_base())
     pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
     assert resultado["numero_processo"].tolist() == [CNJ_1, CNJ_2]
 
 
 @responses.activate
 def test_documentos_de_outra_base_sao_recusados(tmp_path) -> None:
-    jusbr = _jusbr()
-    _registrar_texto(CNJ_1, "uuid-1")
-    _registrar_texto(CNJ_2, "uuid-2")
+    jusbr = raspador_jusbr()
+    registrar_texto(CNJ_1, "uuid-1")
+    registrar_texto(CNJ_2, "uuid-2")
     pasta = tmp_path / "docs"
-    jusbr.download_documents(_base(), retomada=pasta)
+    jusbr.download_documents(tabela_base(), retomada=pasta)
     responses.reset()
 
     with pytest.raises(PastaRecusadaError):
-        jusbr.download_documents(_base().iloc[::-1], retomada=pasta)
+        jusbr.download_documents(tabela_base().iloc[::-1], retomada=pasta)
     assert not responses.calls

@@ -17,7 +17,7 @@ import requests
 from juscraper.aggregators._pdpj_sso.login import obter_credencial_govbr
 from juscraper.core.captcha import exigir_txtcaptcha
 from juscraper.core.exceptions import ExtraAusenteError, TxtcaptchaAusenteError, importando_extra
-from juscraper.core.tls_navegador import _importar_curl_cffi
+from juscraper.core.tls import _importar_curl_cffi
 from juscraper.core.waf import WafDoPortal, obter_waf_token, requisitar_com_renovacao
 from tests._ast_do_pacote import (
     arvore_do_teste,
@@ -172,7 +172,7 @@ PONTOS_DE_IMPORT: dict[tuple[str, str], tuple[str, str, Callable[[], object]]] =
         "playwright.sync_api",
         _pelo_waf,
     ),
-    ("core/tls_navegador.py", "_importar_curl_cffi"): (
+    ("core/tls.py", "_importar_curl_cffi"): (
         "curl_cffi",
         "curl_cffi.requests",
         lambda: _importar_curl_cffi("TRF3"),

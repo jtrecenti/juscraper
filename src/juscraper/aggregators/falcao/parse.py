@@ -11,7 +11,8 @@ import logging
 from datetime import date
 from typing import Any
 
-from ...core.parse_utils import html_para_texto, ler_data_br, normalizar_texto
+from ...common.datas import ler_data_br
+from ...common.texto import html_para_texto, normalizar_texto
 from ...utils.pagination import RespostaJson
 
 logger = logging.getLogger(__name__)

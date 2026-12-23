@@ -9,8 +9,10 @@ from urllib.parse import parse_qs, urlsplit
 import pandas as pd
 
 from juscraper.common.cnj import CNJ_FORMATADO_RE
+from juscraper.common.datas import ler_data_br
+from juscraper.common.texto import clean_html, html_para_texto
 from juscraper.core.exceptions import BuscaRecusadaError, HTTPSemanticError
-from juscraper.core.parse_utils import clean_html, coerce_br_date_columns, html_para_texto, ler_data_br
+from juscraper.core.tabelas import coerce_br_date_columns
 
 _INTERNAL_RE = re.compile(r"(\d\.\d{4}\.\d{2}\.\d{6}-\d/\d{3})")
 _TIPO_RE = re.compile(r"\d+\s*-\s*Processo:\s*([^<\n]+?)(?:<br|</)", re.IGNORECASE)

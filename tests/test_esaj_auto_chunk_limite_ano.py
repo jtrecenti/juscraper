@@ -27,7 +27,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.courts._esaj.parse import cjsg_n_pags
+from juscraper.courts._esaj.parse import cjsg_contagem
 from tests._helpers import corpo_enviado, load_sample_bytes, params_enviados
 
 ESAJ_PUROS = ["tjac", "tjal", "tjam", "tjce", "tjms"]
@@ -85,7 +85,7 @@ def _acordaos_por_janela(tribunal: str) -> int:
     """Acórdãos distintos da amostra vezes as páginas dela (a do TJSP tem 78 resultados, em 4 páginas)."""
     amostra = load_sample_bytes(tribunal, "cjsg/single_page.html")
     por_pagina = jus.scraper(tribunal).CJSG_RESULTADOS_POR_PAGINA
-    n_pags = cjsg_n_pags(amostra.decode("latin-1"), resultados_por_pagina=por_pagina)
+    n_pags = cjsg_contagem(amostra.decode("latin-1"), resultados_por_pagina=por_pagina).n_pags
     return len(set(_CD_ACORDAO.findall(amostra))) * n_pags
 
 

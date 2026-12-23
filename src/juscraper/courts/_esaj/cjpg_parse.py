@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pandas as pd
 
+from ...common.texto import normalizar_texto
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...core.parse_utils import esvaziar_data_ausente, juntar_tabelas, normalizar_texto
+from ...core.tabelas import esvaziar_data_ausente, juntar_tabelas
 from ...utils.pagination import AvisoVazio, extract_count_with_cascade
 from .parse import (
     DATA_AUSENTE,
@@ -69,7 +70,7 @@ def cjpg_n_pags(page_source: str | bytes | HtmlElement, *, tribunal: str = "eSAJ
 
     Divide :func:`cjpg_n_results` por 10, o tamanho de página do cjpg (o do
     cjsg é 20). Numa busca de várias páginas, a página lida tem de vir cheia,
-    como no :func:`~juscraper.courts._esaj.parse.cjsg_n_pags`.
+    como no :func:`~juscraper.courts._esaj.parse.cjsg_contagem`.
 
     Raises:
         ValueError: As de :func:`cjpg_n_results`.
