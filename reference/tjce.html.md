@@ -161,9 +161,10 @@ parecem erros”, na página Convenções da API da documentação.
 * **Retorna:**
   Uma linha por acórdão, com as colunas de `OutputCJSGEsaj`;
   : `int` com o total de resultados quando `count_only=True`.
-    `data_julgamento` e `data_publicacao` vêm em texto, como o
-    portal as mostra (`DD/MM/AAAA`), e saem vazias quando o eSAJ
-    grava 30/12/1899, a data que ele põe no lugar da que falta.
+    `data_julgamento` e `data_publicacao` vêm em `date`, como
+    nos demais tribunais, e saem vazias (`NaT`) quando falta a
+    data ou o eSAJ grava 30/12/1899, a data que ele põe no lugar
+    da que falta.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame) | [int](https://docs.python.org/3/builtins/functions.html#int)
 
@@ -576,7 +577,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f5d9fff0720>
+  - **func** = <function \_ja_convertida at 0x7f9eb41f0720>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -584,7 +585,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f5d9fff0720>
+  - **func** = <function \_ja_convertida at 0x7f9eb41f0720>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -604,7 +605,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f5d9fff0720>
+  - **func** = <function \_ja_convertida at 0x7f9eb41f0720>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -612,7 +613,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f5d9fff0720>
+  - **func** = <function \_ja_convertida at 0x7f9eb41f0720>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj

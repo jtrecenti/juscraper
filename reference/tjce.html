@@ -643,9 +643,10 @@ use <code class="docutils literal notranslate"><span class="pre">ementa</span></
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
 <dt>Uma linha por acórdão, com as colunas de <code class="xref py py-class docutils literal notranslate"><span class="pre">OutputCJSGEsaj</span></code>;</dt><dd><p><code class="docutils literal notranslate"><span class="pre">int</span></code> com o total de resultados quando <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>.
-<code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> e <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> vêm em texto, como o
-portal as mostra (<code class="docutils literal notranslate"><span class="pre">DD/MM/AAAA</span></code>), e saem vazias quando o eSAJ
-grava 30/12/1899, a data que ele põe no lugar da que falta.</p>
+<code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> e <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> vêm em <code class="docutils literal notranslate"><span class="pre">date</span></code>, como
+nos demais tribunais, e saem vazias (<code class="docutils literal notranslate"><span class="pre">NaT</span></code>) quando falta a
+data ou o eSAJ grava 30/12/1899, a data que ele põe no lugar
+da que falta.</p>
 </dd>
 </dl>
 </p>
@@ -1181,7 +1182,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f72cd5e60c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd6d83f60c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1195,7 +1196,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f72cd5e60c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd6d83f60c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1227,7 +1228,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f72cd5e60c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd6d83f60c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1241,7 +1242,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7f72cd5e60c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd6d83f60c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>

@@ -600,8 +600,8 @@ total de resultados quando <code class="docutils literal notranslate"><span clas
 eproc, <code class="docutils literal notranslate"><span class="pre">processo</span></code> é o CNJ sem o sufixo <code class="docutils literal notranslate"><span class="pre">/TJSP</span></code>,
 <code class="docutils literal notranslate"><span class="pre">classe</span></code>, o nome da classe sem a sigla, e
 <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Acórdão&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;Decisão</span> <span class="pre">monocrática&quot;</span></code>.
-A data que o eSAJ grava como 30/12/1899, no lugar da que falta,
-sai vazia.</p>
+As datas vêm em <code class="docutils literal notranslate"><span class="pre">date</span></code> nas duas fontes; a que falta, e a que o
+eSAJ grava como 30/12/1899 no lugar dela, sai vazia (<code class="docutils literal notranslate"><span class="pre">NaT</span></code>).</p>
 </dd>
 </dl>
 </p>
@@ -1067,8 +1067,9 @@ Com <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quo
 <code class="docutils literal notranslate"><span class="pre">fonte</span></code> dizendo de onde veio cada linha; <code class="docutils literal notranslate"><span class="pre">int</span></code> com o
 total de resultados quando <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>. Nas linhas do
 eproc, <code class="docutils literal notranslate"><span class="pre">vara</span></code> é o órgão julgador e <code class="docutils literal notranslate"><span class="pre">relator</span></code>, o
-magistrado, como no eSAJ. A <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code> que o
-eSAJ grava como 30/12/1899, no lugar da que falta, sai vazia.</p>
+magistrado, como no eSAJ. As datas vêm em <code class="docutils literal notranslate"><span class="pre">date</span></code>; a que
+falta, e a <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code> que o eSAJ grava como
+30/12/1899 no lugar dela, sai vazia (<code class="docutils literal notranslate"><span class="pre">NaT</span></code>).</p>
 </dd>
 </dl>
 </p>

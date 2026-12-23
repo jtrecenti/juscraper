@@ -174,9 +174,10 @@ parecem erros”, na página Convenções da API da documentação.
 * **Retorna:**
   Uma linha por acórdão, com as colunas de `OutputCJSGEsaj`;
   : `int` com o total de resultados quando `count_only=True`.
-    `data_julgamento` e `data_publicacao` vêm em texto, como o
-    portal as mostra (`DD/MM/AAAA`), e saem vazias quando o eSAJ
-    grava 30/12/1899, a data que ele põe no lugar da que falta.
+    `data_julgamento` e `data_publicacao` vêm em `date`, como
+    nos demais tribunais, e saem vazias (`NaT`) quando falta a
+    data ou o eSAJ grava 30/12/1899, a data que ele põe no lugar
+    da que falta.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame) | [int](https://docs.python.org/3/builtins/functions.html#int)
 
