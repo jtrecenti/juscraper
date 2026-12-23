@@ -142,11 +142,8 @@ class BuscaComTeto(Generic[_Pagina]):
         paginas_declaradas: Lê numa página os totais de páginas que o portal
             declara, conferidos com a contagem no laço comum (``totais_links``
             de :func:`~juscraper.utils.pagination.contagem_pelos_resultados`).
-        anunciar_divisao: Se a primeira divisão emite o ``UserWarning`` com o
-            total e as requisições da coleta. ``False`` na retomada de uma coleta
-            dividida, que já o emitiu: o número seria o da busca inteira, não o
-            do que falta.
-        nota_da_divisao: Frase do portal acrescentada a esse aviso, antes da
+        nota_da_divisao: Frase do portal acrescentada ao ``UserWarning`` da
+            primeira divisão (o total e as requisições da coleta), antes da
             dica de ``retomada``, comum a todo portal (Falcão: o bloqueio de IP
             de horas).
         lista_acima_do_teto: Se o portal lista os primeiros resultados da busca
@@ -219,7 +216,6 @@ class BuscaComTeto(Generic[_Pagina]):
     data_do_item: Callable[[Any], date | None] | None = None
     nome_dos_itens: str = "resultados"
     paginas_declaradas: Callable[[_Pagina], Iterable[int]] | None = None
-    anunciar_divisao: bool = True
     nota_da_divisao: str = ""
     lista_acima_do_teto: bool = True
     listas_da_janela: Callable[[_Pagina, JanelaDaColeta[_Pagina]], ListasDaJanela[_Pagina] | None] | None = None

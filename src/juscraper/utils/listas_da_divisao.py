@@ -45,8 +45,7 @@ class Anotacao:
     @classmethod
     def ler(cls, retomada: Retomada | None, chave: str) -> Anotacao:
         """A anotação gravada na pasta para a janela ``chave``; vazia sem pasta ou sem anotação."""
-        valor = None if retomada is None else retomada.anotacao(chave)
-        if retomada is None or not isinstance(valor, dict):
+        if retomada is None or not isinstance(valor := retomada.anotacao(chave), dict):
             return cls()
         return cls(
             dict(valor.get("rotulos", {})),
