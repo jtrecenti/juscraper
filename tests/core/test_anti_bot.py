@@ -6,25 +6,18 @@ Os desafios do F5 (TSPD), do TRF6 e do TJRO.
 """
 from __future__ import annotations
 
-import io
-
 import pytest
 import requests
 
 from juscraper.core.anti_bot import check_bot_challenge, conferir_desafio_f5, guarda_akamai
 from juscraper.core.exceptions import BotChallengeBlockedError, DesafioF5Error
-from tests._helpers import AKAMAI_ACCESS_DENIED, AKAMAI_SENSOR_403, load_sample_bytes
+from tests._helpers import AKAMAI_ACCESS_DENIED, AKAMAI_SENSOR_403, load_sample_bytes, resposta_falsa
 
 _NGINX_403 = b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>"
 
 
 def _resposta(status_code: int, content: bytes, url: str = "https://example.com/x") -> requests.Response:
-    """Resposta de verdade, com o corpo lido de ``raw`` como o ``requests`` faz."""
-    resposta = requests.Response()
-    resposta.status_code = status_code
-    resposta.raw = io.BytesIO(content)
-    resposta.url = url
-    return resposta
+    return resposta_falsa(content, status_code, url=url)
 
 
 def test_akamai_block_raises_dedicated_exception() -> None:

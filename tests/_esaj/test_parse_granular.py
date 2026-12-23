@@ -4,6 +4,7 @@ Os samples ficam nas pastas dos tribunais (``tests/<sigla>/samples/cjsg/``).
 """
 import re
 import tempfile
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -461,8 +462,8 @@ class TestCJSGParseSinglePage:
             "relator": "Salles Rossi",
             "comarca": "Jundiaí",
             "orgao_julgador": "8ª Câmara de Direito Privado",
-            "data_julgamento": "15/04/2026",
-            "data_publicacao": "15/04/2026",
+            "data_julgamento": date(2026, 4, 15),
+            "data_publicacao": date(2026, 4, 15),
         }
         assert df["ementa"].notna().all()
 
@@ -539,7 +540,7 @@ class TestCJSGParseSinglePage:
             "classe_assunto": "Apelacao / Contratos",
             "relator": "Des. Joao Acu",
             "campo_especial": "valor dinamico",
-            "data_publicacao": "01/02/2024",
+            "data_publicacao": date(2024, 2, 1),
             "orgao_julgador": "Camara Especial",
             "ementa": "texto oculto.",
         }

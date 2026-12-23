@@ -9,7 +9,7 @@ import pytest
 import requests
 import responses
 
-from tests._helpers import load_sample_bytes, params_enviados
+from tests._helpers import load_sample_bytes, params_enviados, resposta_falsa
 from tests.fixtures.capture import tjsp
 
 BASE = tjsp.ESAJ_BASE
@@ -79,17 +79,16 @@ def test_verificar_acesso_outra_resposta_interrompe(dump: MagicMock, corpo: byte
 
 
 def _resposta(body: bytes, status: int = 200) -> requests.Response:
-    responses.get(f"{BASE}cpopg/abrirDocumentoVinculadoMovimentacao.do", body=body, status=status)
-    return requests.get(f"{BASE}cpopg/abrirDocumentoVinculadoMovimentacao.do", timeout=1)
+    return resposta_falsa(
+        body, status, headers={"Content-Type": "text/html"}, url=f"{BASE}cpopg/abrirDocumentoVinculadoMovimentacao.do"
+    )
 
 
-@responses.activate
 def test_acesso_nao_validado_grava(dump: MagicMock) -> None:
     tjsp.gravar_acesso_nao_validado(_resposta(load_sample_bytes("tjsp", NAO_VALIDADO)))
     assert _gravados(dump) == ["acesso_nao_validado.html"]
 
 
-@responses.activate
 def test_pasta_aberta_avisa_e_nao_grava(dump: MagicMock, caplog: pytest.LogCaptureFixture) -> None:
     with caplog.at_level(logging.WARNING, logger=tjsp.logger.name):
         tjsp.gravar_acesso_nao_validado(_resposta(load_sample_bytes("tjsp", PASTA)))
@@ -102,7 +101,6 @@ def test_pasta_aberta_avisa_e_nao_grava(dump: MagicMock, caplog: pytest.LogCaptu
     [(OUTRA_PAGINA, 200), (NAO_VALIDADO, 403), (NAO_VALIDADO, 500), (PASTA, 500)],
     ids=["sem-marcador", "http-403", "http-500", "pasta-http-500"],
 )
-@responses.activate
 def test_pasta_outra_resposta_interrompe(dump: MagicMock, sample: str, status: int) -> None:
     with pytest.raises(RuntimeError, match="nada foi gravado"):
         tjsp.gravar_acesso_nao_validado(_resposta(load_sample_bytes("tjsp", sample), status))

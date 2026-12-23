@@ -183,8 +183,8 @@ class EsajCjpgScraper(EsajSentencaScraper):
                 ``relator``, o magistrado, ``comarca``, ``foro``, ``vara``,
                 ``data_disponibilizacao``, ``decisao``); ``int`` com o total
                 de resultados quando ``count_only=True``. ``data_disponibilizacao``
-                vem em texto (``DD/MM/AAAA``) e sai vazia quando o eSAJ grava
-                30/12/1899, a data que ele põe no lugar da que falta.
+                vem em ``date`` e sai vazia (``NaT``) quando falta a data ou o
+                eSAJ grava 30/12/1899, a data que ele põe no lugar da que falta.
 
         Examples: Exemplo
             >>> import juscraper as jus

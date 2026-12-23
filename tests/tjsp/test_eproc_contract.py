@@ -143,6 +143,9 @@ def test_cjsg_no_colegio_recursal(tjsp):
     assert len(df) == df["id_jurisprudencia"].nunique() == 38
     assert set(df.columns) >= COLUNAS_CJSG
     assert set(df["fonte"]) == {"eproc"}
+    # As datas saem em ``date``, como as do eSAJ (#1272).
+    assert {type(d) for d in df["data_julgamento"]} == {date}
+    assert {type(d) for d in df["data_publicacao"]} == {date}
 
 
 @responses.activate
@@ -162,6 +165,7 @@ def test_cjpg_usa_os_nomes_do_esaj(tjsp):
     assert set(df.columns) >= COLUNAS_CJPG
     assert not {"processo", "orgao_julgador", "ementa", "relator_para_acordao"} & set(df.columns)
     assert df["vara"].iloc[0] == "2ª Vara da Comarca de Itapecerica da Serra"
+    assert {type(d) for d in df["data_julgamento"]} == {date}
 
 
 @responses.activate

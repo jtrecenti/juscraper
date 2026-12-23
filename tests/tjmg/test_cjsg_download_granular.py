@@ -34,7 +34,7 @@ from juscraper.courts.tjmg.download import (
     _jsessionid,
 )
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
-from tests._helpers import load_sample_bytes, query_param_subset_matcher
+from tests._helpers import load_sample_bytes, query_param_subset_matcher, resposta_falsa
 
 
 def _build_params_defaults(pagina: int = 1, total: int = 1, **filtros: Any) -> dict:
@@ -315,8 +315,7 @@ def test_resolver_captcha_passa_prefixo_e_mascara_do_tjmg(txtcaptcha_falso):
 def test_revalidacao_com_captcha_falho_levanta_captcha_esgotado(mocker):
     """Captcha que falha na revalidacao apos HTTP 401 levanta CaptchaEsgotadoError e preserva o 401."""
     mocker.patch("juscraper.courts.tjmg.captcha.resolver_captcha", return_value=False)
-    resposta_401 = requests.Response()
-    resposta_401.status_code = 401
+    resposta_401 = resposta_falsa(status=401)
 
     def request_fn(_method, url, **_kwargs):
         if url == SEARCH_URL:
