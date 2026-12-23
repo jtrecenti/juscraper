@@ -6,6 +6,7 @@ bruto: ``<br>`` e as tags de bloco separam as linhas, o resto do texto fica
 como o ``get_text`` o devolve (as tags inline somem sem deixar espaço, e
 comentários, ``<style>`` e ``<script>`` saem). O teste também confere quantas
 ementas do caso têm ``\n`` e exige que nenhuma tenha tag, ``\r`` ou ``\xa0``.
+O caso ``tjrn-cjsg-inteiro-teor`` confere do mesmo jeito o texto completo.
 
 Os testes unitários de :func:`juscraper.common.texto.html_para_texto`
 ficam em ``tests/core/test_texto_e_tabelas.py``.
@@ -89,6 +90,10 @@ class Caso:
 
 _JSON_CJSG = ("cjsg/results_normal_page_01.json", "cjsg/results_normal_page_02.json", "cjsg/single_page.json")
 
+_TJRN_TEXTOS_INTEIROS = tuple(
+    f"cjsg/inteiro_teor_completo_{tipo}.json" for tipo in ("acordao_pje", "acordao_saj", "decisao", "sentenca")
+)
+
 
 def _tjro() -> list[Any]:
     # O script de captura corta ``ds_modelo_documento`` em 500 caracteres e
@@ -145,6 +150,13 @@ CASOS = {
         lambda paginas: list(tjrn_parse.cjsg_parse_manager(paginas)["ementa"]),
         lambda paginas: [oraculo(e) for e in _hits(paginas, "ementa")],
         com_paragrafos=30,
+    ),
+    # O mesmo contrato no texto completo: a comparação com o oráculo pega perda no meio do texto.
+    "tjrn-cjsg-inteiro-teor": Caso(
+        lambda: _jsons("tjrn", *_TJRN_TEXTOS_INTEIROS),
+        lambda paginas: list(tjrn_parse.cjsg_parse_manager(paginas)["inteiro_teor"]),
+        lambda paginas: [oraculo(e) for e in _hits(paginas, "inteiro_teor")],
+        com_paragrafos=4,
     ),
     "tjro-cjsg": Caso(
         _tjro,

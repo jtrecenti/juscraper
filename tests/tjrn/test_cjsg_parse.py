@@ -4,9 +4,14 @@ O ``_source`` do Elasticsearch do TJRN nao tem ``relator`` nem
 ``tipo_decisao``: o parser le ``magistrado`` e ``tipo_teor``. Os samples
 ``decisoes_*`` trazem um tipo de decisao cada (acordao, monocratica e
 sentenca); na sentenca, ``magistrado`` e o juiz de 1o grau.
+
+Os ``inteiro_teor_completo_*`` trazem uma decisao cada, com o texto sem cortes;
+nos demais, a captura corta ``inteiro_teor`` em 500 caracteres.
 """
 import json
+import re
 from datetime import date
+from typing import Any
 
 import pytest
 
@@ -31,6 +36,72 @@ def test_cjsg_parse_preenche_relator_e_tipo_decisao(sample):
     assert df[["relator", "tipo_decisao"]].notna().all().all()
 
 
+def _texto_completo(tipo: str) -> Any:
+    return json.loads(load_sample("tjrn", f"cjsg/inteiro_teor_completo_{tipo}.json"))
+
+
+@pytest.mark.parametrize(("tipo", "comeco", "fim"), [
+    (
+        "acordao_pje",
+        "PODER JUDICIÁRIO\nTRIBUNAL DE JUSTIÇA DO ESTADO DO RIO GRANDE DO NORTE\nSEGUNDA CÂMARA CÍVEL\n",
+        "\nDesembargadora Berenice Capuxú\nRelatora\nNatal/RN, 16 de novembro de 2026.",
+    ),
+    (
+        "acordao_saj",
+        "VAZIO\nEmbargos de Declaracao em Apelacao Civel\nDes. Joao Reboucas\n3ª Camara Civel\n",
+        "\nPoder Judiciario\nTribunal de Justica do Estado do Rio Grande do Norte\n1",
+    ),
+    (
+        "decisao",
+        "PODER JUDICIÁRIO\nTRIBUNAL DE JUSTIÇA DO ESTADO DO RIO GRANDE DO NORTE\n",
+        "\nNatal, data na assinatura digital.\nDesembargador João Rebouças\nRelator",
+    ),
+    (
+        "sentenca",
+        "PODER JUDICIÁRIO DO ESTADO DO RIO GRANDE DO NORTE\n2ª VARA DE EXECUÇÃO FISCAL E TRIBUTÁRIA\n",
+        "\nALBA PAULO DE AZEVEDO\nJuíza de Direito",
+    ),
+], ids=["acordao_pje", "acordao_saj", "decisao", "sentenca"])
+def test_inteiro_teor_sai_do_comeco_ao_fim_em_paragrafos(tipo, comeco, fim):
+    """O texto completo sai em ``inteiro_teor``, com um paragrafo por linha (#226)."""
+    df = cjsg_parse_manager([_texto_completo(tipo)])
+
+    assert len(df) == 1
+    texto = df["inteiro_teor"].iloc[0]
+    assert texto.startswith(comeco)
+    assert texto.endswith(fim)
+    if tipo in {"decisao", "sentenca"}:  # sem ementa: antes da coluna, a linha saía sem texto nenhum
+        assert df["ementa"].isna().all()
+
+
+def test_inteiro_teor_sai_sem_html_imagem_nem_xml_do_word():
+    """O brasao em base64 e o XML do Word, que o HTML da monocratica traz, ficam fora do texto."""
+    bruto = _texto_completo("decisao")
+    html = bruto["hits"]["hits"][0]["_source"]["inteiro_teor"]
+    assert "data:image" in html
+    assert "<w:" in html
+
+    texto = cjsg_parse_manager([bruto])["inteiro_teor"].iloc[0]
+
+    assert re.findall(r"</?[a-zA-Z!][^>]*>|data:image|[A-Za-z0-9+/]{100,}", texto) == []
+    assert len(texto) < len(html) / 10
+
+
+def test_decisao_sem_o_campo_sai_com_inteiro_teor_vazio():
+    """Sem ``inteiro_teor`` na resposta, a linha fica, com ``None`` na coluna."""
+    bruto = _texto_completo("sentenca")
+    del bruto["hits"]["hits"][0]["_source"]["inteiro_teor"]
+
+    assert cjsg_parse_manager([bruto])["inteiro_teor"].tolist() == [None]
+
+
+def test_busca_vazia_tambem_traz_a_coluna_inteiro_teor():
+    df = cjsg_parse_manager([json.loads(load_sample("tjrn", "cjsg/no_results.json"))])
+
+    assert df.empty
+    assert "inteiro_teor" in df.columns
+
+
 def _linha(sample: str, indice: int, **troca_no_source) -> dict:
     """A linha ``indice`` do parse do sample, com ``troca_no_source`` aplicada ao ``_source`` antes."""
     bruto = json.loads(load_sample("tjrn", f"cjsg/{sample}.json"))
@@ -42,6 +113,7 @@ def test_cjsg_parse_linha_inteira_do_pje():
     """Decisão do PJe: CNJ formatado, julgamento na assinatura do teor (a da ementa vem nula), datas em ``date``."""
     linha = _linha("results_normal_page_01", 0)
     ementa = linha.pop("ementa")
+    assert linha.pop("inteiro_teor")
 
     assert linha == {
         "processo": "0816519-65.2025.8.20.5124",
@@ -63,6 +135,7 @@ def test_cjsg_parse_linha_inteira_do_saj():
     """Decisão do SAJ: número de 11 dígitos como veio, sem ``colegiado`` no ``_source``."""
     linha = _linha("sistema_saj", 0)
     ementa = linha.pop("ementa")
+    assert linha.pop("inteiro_teor")
 
     assert linha == {
         "processo": "20160124897",
