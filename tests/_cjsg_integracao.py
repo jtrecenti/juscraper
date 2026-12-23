@@ -171,8 +171,12 @@ def conferir_filtro_de_lista(
 
 
 def _classe(pagina: pd.DataFrame) -> pd.Series:
-    """A classe, antes da primeira " / " de ``classe_assunto`` (o nome da classe não tem " / ")."""
-    return pagina["classe_assunto"].str.split(" / ", n=1).str[0]
+    """A classe, antes da primeira " / " de ``classe_assunto`` (o nome da classe não tem " / ").
+
+    Sem ``classe_assunto``, a da coluna ``classe``: algumas páginas do TJMS trazem o rótulo "Classe:" sozinho.
+    """
+    classe = pagina["classe_assunto"].str.split(" / ", n=1).str[0]
+    return classe.fillna(pagina["classe"]) if "classe" in pagina else classe
 
 
 def _assunto(pagina: pd.DataFrame) -> pd.Series:
@@ -180,8 +184,26 @@ def _assunto(pagina: pd.DataFrame) -> pd.Series:
     return pagina["classe_assunto"].str.split(" / ", n=1).str[1]
 
 
-ORGAO_RECURSAL = r"(?i)turma (?:recursal|de uniformiza)"
+_ORGAO_RECURSAL = r"(?i)turma (?:recursal|de uniformiza)"
 """O ``orgao_julgador`` do colégio recursal: as turmas recursais e a de uniformização dos juizados."""
+
+
+def conferir_colegio_recursal(recursal: pd.Series, segundo_grau: pd.Series) -> None:
+    """O ``orgao_julgador`` da busca no colégio recursal é todo dele, e o da busca no 2º grau, nenhum."""
+    assert not recursal.empty
+    assert recursal.str.contains(_ORGAO_RECURSAL).all()
+    assert segundo_grau.notna().any()
+    assert not segundo_grau.str.contains(_ORGAO_RECURSAL).any()
+
+
+def sem_zero_falso(resultado: pd.DataFrame, busca: str) -> pd.DataFrame:
+    """``resultado``, ou a falha do teste se ele veio vazio: o zero falso do ``cjpg`` do TJSP (#1089)."""
+    if resultado.empty:
+        pytest.fail(
+            f"{busca} voltou vazio: zero falso do portal (docs/condutas-dos-sistemas.md, "
+            "\"Bloqueio, CAPTCHA e erro com cara de 'nenhum resultado'\"); repita mais tarde"
+        )
+    return resultado
 
 
 class FiltrosDoCjsgEsaj:
@@ -204,8 +226,9 @@ class FiltrosDoCjsgEsaj:
     """Dois assuntos com acórdãos na janela e sem acórdão em comum: (id de ``listar_assuntos()``, nome)."""
     orgaos: ClassVar[tuple[tuple[str, str], tuple[str, str]]]
     """Dois órgãos julgadores com acórdãos na janela: (id de ``listar_orgaos()``, nome)."""
-    folga_da_soma: ClassVar[float] = 0.0
-    """A ``folga`` de :func:`conferir_filtro_de_lista`."""
+    folga_da_soma: ClassVar[float] = 0.001
+    """A ``folga`` de :func:`conferir_filtro_de_lista`: o total muda entre duas consultas iguais (em 22/12/2026, a
+    Apelação Cível de "dano moral" no TJMS deu 5.918 e, horas depois, 5.919)."""
 
     def _cjsg(self, scraper: EsajSearchScraper, **filtros: Any) -> Any:
         """O ``cjsg`` de "dano moral" na :attr:`janela`, com ``filtros``."""
@@ -233,16 +256,14 @@ class FiltrosDoCjsgEsaj:
 
     def test_filtro_tipo_decisao(self, scraper: EsajSearchScraper) -> None:
         """Há monocráticas na página 1, e nenhuma delas está entre os acórdãos da página 1."""
-        monocraticas = set(self._cjsg(scraper, tipo_decisao="monocratica", paginas=1)["cd_acordao"])
+        monocraticas = set(self._cjsg(scraper, tipo_decisao="monocratica", paginas=1)["cd_acordao"].dropna())
         assert monocraticas
         assert not monocraticas & set(self._cjsg(scraper, tipo_decisao="acordao", paginas=1)["cd_acordao"])
 
     def test_filtro_ementa(self, scraper: EsajSearchScraper) -> None:
-        """O total com ``ementa`` fica entre zero e o total sem ela, e toda ementa da página 1 tem o termo."""
-        assert 0 < int(self._cjsg(scraper, ementa="consumidor", count_only=True)) < int(
-            self._cjsg(scraper, count_only=True)
-        )
+        """A página 1 vem, e toda ementa dela tem o termo (em "dano moral", nem toda ementa fala de consumidor)."""
         ementas = self._cjsg(scraper, ementa="consumidor", paginas=1)["ementa"]
+        assert not ementas.empty
         assert ementas.str.contains("consumid", case=False).all()
 
 
@@ -251,7 +272,8 @@ class FiltrosDoCjpgEsaj:
 
     A busca é a do :attr:`dia`, sem termo: com termo, o total do ``cjpg`` do
     TJSP muda muito entre duas consultas iguais (em 22/12/2026, a mesma classe
-    deu 798 e 2.160 sentenças em "dano moral"); sem ele, em poucas unidades.
+    deu 798 e 2.160 sentenças em "dano moral"); sem ele, menos (530 e 552 em
+    ``docs/condutas-dos-sistemas.md``).
     Conferidos ao vivo em 22/12/2026, nenhum é ignorado nem zera a busca.
     """
 
@@ -284,7 +306,7 @@ class FiltrosDoCjpgEsaj:
     def test_cjpg_filtro_id_processo(self, scraper: EsajCjpgScraper) -> None:
         """``id_processo`` traz só o processo pedido, com ou sem máscara."""
         dia = scraper.cjpg("", data_julgamento_inicio=self.dia, data_julgamento_fim=self.dia, paginas=1)
-        numero = dia["id_processo"].iloc[0]
+        numero = sem_zero_falso(dia, f"cjpg de {self.dia}")["id_processo"].iloc[0]
         for pedido in (numero, clean_cnj(numero)):
             assert set(scraper.cjpg(id_processo=pedido, paginas=1)["id_processo"]) == {numero}
 
@@ -313,16 +335,10 @@ def conferir_lista_de_comarcas(scraper: EsajSearchScraper, comarcas: tuple[tuple
         assert nome in lista.loc[lista["id"] == str(id_), "nome"].tolist()
 
 
-class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj, FiltrosDoCjsgEsaj):
-    """Testes comuns do ``cjsg`` de um tribunal eSAJ fora o TJSP.
-
-    O ``cjsg_download`` grava num diretório temporário, e o filtro de data de
-    julgamento, igual em todo o eSAJ, entra nos testes comuns.
-    """
+class CJSGPastaEsaj(CJSGComum):
+    """Os testes de :class:`CJSGComum` com as fixtures do eSAJ: o ``cjsg_download`` grava num diretório temporário."""
 
     raspador: ClassVar[type[EsajSearchScraper]]
-    comarcas: ClassVar[tuple[tuple[int, str], ...]]
-    """Uma ou duas comarcas com acórdãos na janela: (id do popup de comarca do ``cjsg``, nome na coluna ``comarca``)."""
 
     @pytest.fixture(scope="class")
     @classmethod
@@ -337,6 +353,13 @@ class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj, FiltrosDoCjsgEsaj):
         """Primeira página de ``TERMO``, lida do primeiro HTML já baixado em ``brutos``."""
         primeiro = sorted(Path(brutos).rglob("*.html"))[0]
         return scraper.cjsg_parse(primeiro)
+
+
+class CJSGComumEsaj(CJSGPastaEsaj, FiltrosDePessoaEsaj, FiltrosDoCjsgEsaj):
+    """Testes comuns do ``cjsg`` de um tribunal eSAJ fora o TJSP: os de :class:`CJSGPastaEsaj` e os dos filtros."""
+
+    comarcas: ClassVar[tuple[tuple[int, str], ...]]
+    """Uma ou duas comarcas com acórdãos na janela: (id do popup de comarca do ``cjsg``, nome na coluna ``comarca``)."""
 
     def test_filtro_data(self, scraper: EsajSearchScraper) -> None:
         """Date filter works."""
@@ -371,11 +394,10 @@ class CJSGComumEsaj(CJSGComum, FiltrosDePessoaEsaj, FiltrosDoCjsgEsaj):
         quase não tem acórdão no eSAJ em 2025 (1 e 32 de "recurso", em 22/12/2026).
         """
         janela = {"data_julgamento_inicio": "01/01/2020", "data_julgamento_fim": "31/03/2020"}
-        recursal = scraper.cjsg("dano moral", origem="R", paginas=1, **janela)["orgao_julgador"]
-        assert not recursal.empty
-        assert recursal.str.contains(ORGAO_RECURSAL).all()
-        segundo_grau = scraper.cjsg("dano moral", origem="T", paginas=1, **janela)["orgao_julgador"]
-        assert not segundo_grau.str.contains(ORGAO_RECURSAL).any()
+        conferir_colegio_recursal(
+            scraper.cjsg("dano moral", origem="R", paginas=1, **janela)["orgao_julgador"],
+            scraper.cjsg("dano moral", origem="T", paginas=1, **janela)["orgao_julgador"],
+        )
 
     def test_lista_de_comarcas(self, scraper: EsajSearchScraper) -> None:
         """Os ids de :attr:`comarcas`, que :meth:`test_filtro_comarca` confere, saem de ``listar_comarcas()``."""

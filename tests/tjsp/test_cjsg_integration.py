@@ -15,8 +15,8 @@ import pytest
 
 from juscraper.courts.tjsp.client import TJSPScraper
 from tests._cjsg_integracao import (
-    ORGAO_RECURSAL,
     FiltrosDoCjsgEsaj,
+    conferir_colegio_recursal,
     conferir_filtro_de_lista,
     conferir_lista_de_comarcas,
 )
@@ -85,10 +85,10 @@ class TestCJSGIntegration:
 
     def test_cjsg_baixar_sg(self, direito_pagina_1):
         """``baixar_sg=False`` traz só o colégio recursal, e ``True`` (o default, na fixture), nenhum órgão dele."""
-        recursal = self.scraper.cjsg('direito', baixar_sg=False, paginas=1)['orgao_julgador']
-        assert not recursal.empty
-        assert recursal.str.contains(ORGAO_RECURSAL).all()
-        assert not direito_pagina_1['orgao_julgador'].str.contains(ORGAO_RECURSAL).any()
+        conferir_colegio_recursal(
+            self.scraper.cjsg('direito', baixar_sg=False, paginas=1)['orgao_julgador'],
+            direito_pagina_1['orgao_julgador'],
+        )
 
     def test_cjsg_date_filters(self):
         """Test CJSG with date filters."""
