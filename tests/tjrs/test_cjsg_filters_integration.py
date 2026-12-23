@@ -31,6 +31,7 @@ import pytest
 
 from juscraper.courts.tjrs.client import TJRSScraper
 from juscraper.courts.tjrs.download import _RESPOSTA
+from juscraper.courts.tjrs.exceptions import SemInteiroTeorDoEprocWarning
 from tests._filtros_ao_vivo import total_da_pagina_1
 
 pytestmark = pytest.mark.integration
@@ -150,3 +151,28 @@ def test_filtro_restringe_o_resultado(scraper: TJRSScraper, total_sem_filtro: in
     filtro, campos = FILTROS[nome]
     casa = _no_intervalo if nome.startswith("data_") else _igual_a(*filtro.values())
     _confere_restricao(nome, scraper.cjsg_download(PESQUISA, paginas=1, **filtro), total_sem_filtro, campos, casa)
+
+
+def test_filtro_buscar_em(scraper: TJRSScraper) -> None:
+    """O inteiro teor amplia a busca nas decisões do Themis e não acha as do eproc.
+
+    "Recurso" em março de 2018: 24.610 na ementa e 44.036 no inteiro teor; em
+    março de 2026: 68.067 e 22 (23/12/2026). Se o segundo par se inverter, o
+    portal passou a procurar no texto do eproc: reveja o aviso e as condutas.
+    """
+    def total(ano: int, buscar_em: str) -> int:
+        brutos = scraper.cjsg_download(
+            "recurso",
+            paginas=1,
+            buscar_em=buscar_em,
+            data_julgamento_inicio=f"01/03/{ano}",
+            data_julgamento_fim=f"31/03/{ano}",
+        )
+        return total_da_pagina_1(_RESPOSTA, brutos)
+
+    assert 0 < total(2018, "ementa") < total(2018, "inteiro_teor")
+    na_ementa = total(2026, "ementa")
+    with pytest.warns(SemInteiroTeorDoEprocWarning):
+        no_teor = total(2026, "inteiro_teor")
+    logger.info("TJRS cjsg buscar_em em março de 2026: ementa=%s inteiro_teor=%s", na_ementa, no_teor)
+    assert no_teor < na_ementa / 10
