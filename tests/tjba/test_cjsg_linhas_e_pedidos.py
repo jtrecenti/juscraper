@@ -1,7 +1,5 @@
 """Linhas inteiras do ``cjsg_parse`` do TJBA nos samples reais, a chave da decisão sem ``hash`` e o corpo da busca."""
-import copy
 import json
-from collections.abc import Hashable, Mapping
 from datetime import date
 from typing import Any
 
@@ -20,10 +18,6 @@ def _pagina(nome: str) -> dict[str, Any]:
     return pagina
 
 
-def _sem_ementa(linha: Mapping[Hashable, Any]) -> dict[Hashable, Any]:
-    return {campo: valor for campo, valor in linha.items() if campo != "ementa"}
-
-
 def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
     """A primeira e a última decisão da página 1 real, campo a campo, na ordem das colunas."""
     df = jus.scraper("tjba").cjsg_parse([_pagina("results_normal_page_01")])
@@ -34,7 +28,8 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
     ]
     assert len(df) == 10
     primeira, ultima = df.iloc[0].to_dict(), df.iloc[-1].to_dict()
-    assert _sem_ementa(primeira) == {
+    ementa_da_primeira, ementa_da_ultima = primeira.pop("ementa"), ultima.pop("ementa")
+    assert primeira == {
         "processo": "8000948-61.2020.8.05.0041",
         "relator": "ALBERTO RAIMUNDO GOMES DOS SANTOS",
         "orgao_julgador": "TERCEIRA CAMARA CÍVEL",
@@ -46,9 +41,9 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
         "orgao_julgador_id": "9",
         "classe_id": "198",
     }
-    assert primeira["ementa"].startswith("PODER JUDICIÁRIO TRIBUNAL  DE JUSTIÇA DO ESTADO DA BAHIA")
-    assert len(primeira["ementa"]) == 3538
-    assert _sem_ementa(ultima) == {
+    assert ementa_da_primeira.startswith("PODER JUDICIÁRIO TRIBUNAL  DE JUSTIÇA DO ESTADO DA BAHIA")
+    assert len(ementa_da_primeira) == 3538
+    assert ultima == {
         "processo": "0003539-48.2025.8.05.0271",
         "relator": "IVANA CARVALHO SILVA FERNANDES",
         "orgao_julgador": "TERCEIRA TURMA RECURSAL",
@@ -60,7 +55,7 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
         "orgao_julgador_id": "4",
         "classe_id": "460",
     }
-    assert ultima["ementa"].endswith("pelo sistema. Ivana Carvalho Silva Fernandes Juíza Relatora")
+    assert ementa_da_ultima.endswith("pelo sistema. Ivana Carvalho Silva Fernandes Juíza Relatora")
 
 
 @pytest.mark.parametrize(
@@ -76,7 +71,7 @@ def test_cjsg_parse_traz_cada_campo_da_decisao_no_sample():
 def test_chave_da_decisao_sem_hash_distingue_cada_campo_do_fim(campo, valor):
     """Duas decisões sem ``hash`` do mesmo processo, dia e órgão que só diferem em ``campo`` têm chaves distintas."""
     decisao = {**_pagina("results_normal_page_01")["data"]["filter"]["decisoes"][0], "hash": None}
-    outra = {**copy.deepcopy(decisao), campo: valor}
+    outra = {**decisao, campo: valor}
 
     assert _chave_da_decisao(decisao) != _chave_da_decisao(outra)
 

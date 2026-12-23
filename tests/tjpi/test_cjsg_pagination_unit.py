@@ -143,7 +143,6 @@ def test_contagem_markup_alterado_continua_lendo_a_contagem(variante):
         ),
         pytest.param(
             lambda: _primeira_pagina_com('<a class="page-link" href="/jurisprudences/search?q=dano+moral">&raquo;</a>'),
-            # O tribunal, o link lido e o valor vazio de ``page`` na mensagem.
             re.escape(
                 "TJPI: link » '/jurisprudences/search?q=dano+moral' sem número de página válido (inteiro >= 1): ''"
             ),

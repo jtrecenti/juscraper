@@ -7,6 +7,7 @@ cabeçalho, e o corpo é a lista de decisões.
 from __future__ import annotations
 
 import json
+from functools import cache
 from typing import Any
 
 import responses
@@ -43,10 +44,17 @@ def registrar_catalogo(url: str) -> None:
     responses.add(responses.GET, url, json=corpo, status=200)
 
 
+@cache
+def _decisoes_lidas() -> tuple[dict[str, Any], ...]:
+    return (*sample("results_normal_page_01")["corpo"], *sample("results_normal_page_02")["corpo"])
+
+
 def decisoes() -> list[dict[str, Any]]:
-    """As 130 decisões dos samples de "dano moral" na :data:`JANELA`, da mais recente à mais antiga."""
-    todas: list[dict[str, Any]] = sample("results_normal_page_01")["corpo"] + sample("results_normal_page_02")["corpo"]
-    return todas
+    """As 130 decisões dos samples de "dano moral" na :data:`JANELA`, da mais recente à mais antiga.
+
+    Lidas uma vez: a API simulada chama esta função a cada pedido, e ninguém muda as decisões.
+    """
+    return list(_decisoes_lidas())
 
 
 def api_por_data(request, defeituosas=frozenset(), n_decisoes=130):

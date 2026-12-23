@@ -25,13 +25,13 @@ def _sample(pagina: int) -> dict:
 
 
 def _portal(trocar=None) -> None:
-    """Serve a página do corpo; ``trocar(pagina, dados)`` muda a resposta antes de servir."""
+    """Serve a página do corpo; ``trocar(pagina, dados)`` muda a resposta no lugar antes de servir."""
 
     def responder(request):
-        pagina = json.loads(request.body)["page"]
+        pagina = corpo_json_enviado(request)["page"]
         dados = _sample(pagina)
         if trocar is not None:
-            dados = trocar(pagina, dados)
+            trocar(pagina, dados)
         return (200, {"Content-Type": "application/json"}, json.dumps(dados))
 
     responses.add_callback(responses.POST, BASE_URL, callback=responder)
@@ -75,30 +75,15 @@ def test_busca_sem_filtros_manda_os_campos_vazios_e_a_pagina_de_cada_pedido(mock
 
 
 @responses.activate
-def test_primeira_pagina_sem_contagem_levanta_com_o_tribunal(mocker):
+@pytest.mark.parametrize(
+    "trocar",
+    [lambda _pagina, dados: dados["hits"].pop("total"), lambda _pagina, dados: dados["hits"]["hits"].pop()],
+    ids=["sem_contagem", "um_item_a_menos"],
+)
+def test_primeira_pagina_que_contradiz_a_contagem_levanta_com_o_tribunal(mocker, trocar):
+    """A página 1 sem a contagem, ou com 9 decisões numa busca de várias páginas: o erro traz o tribunal."""
     mocker.patch("time.sleep")
-
-    def sem_total(_pagina, dados):
-        del dados["hits"]["total"]
-        return dados
-
-    _portal(sem_total)
-
-    with pytest.raises(PaginaInesperadaError) as erro:
-        jus.scraper("tjrn").cjsg_download("dano moral", paginas=[1])
-    assert erro.value.tribunal == "TJRN"
-
-
-@responses.activate
-def test_primeira_pagina_com_um_item_a_menos_levanta_com_o_tribunal(mocker):
-    """A página 1 de uma busca de várias páginas com 9 decisões contradiz a contagem: o erro traz o tribunal."""
-    mocker.patch("time.sleep")
-
-    def um_a_menos(_pagina, dados):
-        dados["hits"]["hits"].pop()
-        return dados
-
-    _portal(um_a_menos)
+    _portal(trocar)
 
     with pytest.raises(PaginaInesperadaError) as erro:
         jus.scraper("tjrn").cjsg_download("dano moral", paginas=[1])
@@ -113,7 +98,6 @@ def test_falha_na_segunda_pagina_devolve_a_primeira_lida(mocker):
     def segunda_sem_lista(pagina, dados):
         if pagina == 2:
             del dados["hits"]["hits"]
-        return dados
 
     _portal(segunda_sem_lista)
 

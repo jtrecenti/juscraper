@@ -6,7 +6,6 @@ começo, pelo fim e pelo tamanho; os demais campos, pelo valor inteiro.
 from datetime import date
 
 import pandas as pd
-import pytest
 
 import juscraper as jus
 from tests._helpers import load_sample
@@ -131,18 +130,11 @@ def test_linha_sem_classe_nem_assunto_no_inteiro_teor():
     assert linha["data_publicacao"] == date(2024, 5, 24)
 
 
-@pytest.mark.parametrize(
-    ("indice", "classe", "assunto"),
-    [
-        (0, "AGRAVO DE INSTRUMENTO", "Aquisição, Usucapião Extraordinária, Liminar"),
-        (4, "MANDADO DE SEGURANÇA CÍVEL", "Benfeitorias"),
-    ],
-)
-def test_classe_sem_o_codigo_e_assunto_sem_colchetes(indice, classe, assunto):
-    """``CLASSE: X (202)`` vira ``X``, e ``ASSUNTO(S): [a, b]``, ``a, b``."""
-    linha = _tabela("single_page.html").iloc[indice]
+def test_classe_sem_o_codigo_e_assunto_sem_colchetes():
+    """``CLASSE: X (120)`` vira ``X``, e ``ASSUNTO(S): [a]``, ``a`` (a linha 0 confere a lista com vírgulas)."""
+    linha = _tabela("single_page.html").iloc[4]
 
-    assert (linha["classe"], linha["assunto"]) == (classe, assunto)
+    assert (linha["classe"], linha["assunto"]) == ("MANDADO DE SEGURANÇA CÍVEL", "Benfeitorias")
 
 
 def test_ementa_rotulada_na_pagina_unica():

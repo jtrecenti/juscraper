@@ -12,6 +12,13 @@ LIST_URL = BASE + "ConsultaPublica/listView.seam"
 
 DETAIL_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/listView.seam"
 
+DOC_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLoginHTML.seam"
+
+# Corpo da peça: o visualizador real (``peca.html``, gravado por
+# ``tests/fixtures/capture/tjpe_cpopg.py``), que o download confere pelo link
+# "Gerar PDF" e grava sem mudar um byte.
+DOCUMENTO = load_sample_bytes("tjpe", "cpopg/peca.html")
+
 # O processo de ``search_one_result.html`` e ``detail_normal.html``
 # (``FOUND_CNJ`` do script de captura).
 CNJ = "00147006920218172370"

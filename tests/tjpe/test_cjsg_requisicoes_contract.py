@@ -17,8 +17,12 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import InvalidJSONResponseError, PaginaInesperadaError, RetryExhaustedError
 from juscraper.courts.tjpe.download import ASSUNTOS_URL, CLASSES_URL, RELATORES_URL, SEARCH_URL
-from tests._helpers import chamadas_para, params_enviados, relogio_do_intervalo, timeout_enviado
+from tests._helpers import chamadas_para, params_enviados, timeout_enviado
 from tests.tjpe._helpers import JANELA, api_por_data, decisoes, registrar_busca, registrar_catalogo, sample
+
+# As dicas do erro do valor fora da lista do formulário: a classe e o assunto vão pelo código CNJ.
+_ZERO_DECISOES = "A API responde zero decisões, sem erro, para valor fora dela."
+_CODIGO_CNJ = f"O valor é o código CNJ, como na lista. {_ZERO_DECISOES}"
 
 # Uma tentativa por pedido: sem o backoff das novas tentativas, as pausas são só as do intervalo entre pedidos.
 _UMA_TENTATIVA = {"cjsg": {"max_retries": 1}}
@@ -40,12 +44,11 @@ def test_busca_e_listas_do_formulario_usam_o_timeout_do_perfil_cjsg():
 
 
 @responses.activate
-def test_pagina_remontada_pausa_o_sleep_time_entre_os_pedidos_avulsos(mocker):
+def test_pagina_remontada_pausa_o_sleep_time_entre_os_pedidos_avulsos(pausas):
     """Uma pausa antes da página 2 e uma antes de cada decisão pedida sozinha (a 101, que falha, e a 102).
 
     A página 2 só tem a decisão que a API não serve: o aviso diz que ela não tinha outras.
     """
-    pausas = relogio_do_intervalo(mocker)
     api = partial(api_por_data, defeituosas={decisoes()[100]["chave"]}, n_decisoes=101)
     responses.add_callback(responses.GET, SEARCH_URL, callback=api)
     tjpe = jus.scraper("tjpe", sleep_time=0.25, politica=_UMA_TENTATIVA)
@@ -65,12 +68,12 @@ def test_pagina_remontada_pausa_o_sleep_time_entre_os_pedidos_avulsos(mocker):
 
 
 @responses.activate
-def test_aviso_da_decisao_pulada_sem_data_nao_diz_janela(mocker):
+@pytest.mark.usefixtures("pausas")
+def test_aviso_da_decisao_pulada_sem_data_nao_diz_janela():
     """Sem data e com ``paginas`` (sem divisão), o aviso não fala de janela e conta as outras 29 decisões da página 2.
 
     Com uma data só, o pipeline já fecha o outro lado (piso ou o dia de hoje), e o aviso traz a janela inteira.
     """
-    relogio_do_intervalo(mocker)
     api = partial(api_por_data, defeituosas={decisoes()[120]["chave"]})
     responses.add_callback(responses.GET, SEARCH_URL, callback=api)
     tjpe = jus.scraper("tjpe", sleep_time=0, politica=_UMA_TENTATIVA)
@@ -98,9 +101,9 @@ def _so_a_pagina_inteira_falha(request):
 
 
 @responses.activate
-def test_pagina_que_falha_sem_decisao_que_a_explique_levanta_o_erro_da_pagina(mocker):
+@pytest.mark.usefixtures("pausas")
+def test_pagina_que_falha_sem_decisao_que_a_explique_levanta_o_erro_da_pagina():
     """Se toda decisão da página vem sozinha, o HTTP 500 não é de uma decisão: sai o erro da página."""
-    relogio_do_intervalo(mocker)
     responses.add_callback(responses.GET, SEARCH_URL, callback=_so_a_pagina_inteira_falha)
     tjpe = jus.scraper("tjpe", sleep_time=0, politica=_UMA_TENTATIVA)
 
@@ -148,29 +151,18 @@ def test_erro_da_lista_do_formulario_diz_o_tribunal_e_a_lista(corpo):
 @pytest.mark.parametrize(
     ("filtro", "valor", "url", "dica"),
     [
-        ("relator", "Fulano de Tal", RELATORES_URL, "A API responde zero decisões, sem erro, para valor fora dela."),
-        (
-            "classe",
-            "APELAÇÃO CÍVEL",
-            CLASSES_URL,
-            "O valor é o código CNJ, como na lista. A API responde zero decisões, sem erro, para valor fora dela.",
-        ),
-        (
-            "assunto",
-            "DANO MORAL",
-            ASSUNTOS_URL,
-            "O valor é o código CNJ, como na lista. A API responde zero decisões, sem erro, para valor fora dela.",
-        ),
+        ("relator", "Fulano de Tal", RELATORES_URL, _ZERO_DECISOES),
+        ("classe", "APELAÇÃO CÍVEL", CLASSES_URL, _CODIGO_CNJ),
+        ("assunto", "DANO MORAL", ASSUNTOS_URL, _CODIGO_CNJ),
     ],
 )
 def test_valor_fora_da_lista_traz_a_dica_do_filtro(filtro, valor, url, dica):
-    """A classe e o assunto vão pelo código CNJ, e a mensagem diz isso; a do relator, não."""
+    """A dica do filtro vem logo depois da lista (ou dos nomes parecidos), sem nada antes dela."""
     registrar_catalogo(url)
 
     with pytest.raises(ValueError, match="não está na lista") as erro:
         jus.scraper("tjpe", sleep_time=0).cjsg("dano moral", paginas=1, **{filtro: valor})
 
-    # A dica vem logo depois da lista (ou dos nomes parecidos), sem nada antes dela.
     assert re.search(rf"[\])]\. {re.escape(dica)} A lista é a lida na primeira busca", str(erro.value))
     assert ("código CNJ" in str(erro.value)) is (filtro != "relator")
 

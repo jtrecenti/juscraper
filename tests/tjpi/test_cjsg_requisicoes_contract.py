@@ -2,13 +2,10 @@
 import pandas as pd
 import pytest
 import responses
-from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.courts.tjpi.download import BASE_URL, build_cjsg_params
-from juscraper.courts.tjpi.schemas import InputCJSGTJPI
-from tests._helpers import load_sample_bytes, timeout_enviado
+from tests._helpers import timeout_enviado
 from tests.tjpi._cjsg_contract import _add_page
 
 SLEEP_TIME = 0.25
@@ -30,14 +27,7 @@ def test_busca_vai_com_o_timeout_do_perfil_cjsg(mocker):
 def test_html_sem_charset_no_cabecalho_e_lido_como_utf8(mocker):
     """Sem ``charset`` no ``Content-Type``, o ``requests`` leria o HTML em latin-1; o download o lê em UTF-8."""
     mocker.patch("time.sleep")
-    responses.add(
-        responses.GET,
-        BASE_URL,
-        body=load_sample_bytes("tjpi", "cjsg/single_page.html"),
-        status=200,
-        content_type="text/html",
-        match=[query_param_matcher(build_cjsg_params(InputCJSGTJPI(pesquisa="usucapiao"), page=1))],
-    )
+    _add_page("usucapiao", 1, "cjsg/single_page.html", content_type="text/html")
 
     df = jus.scraper("tjpi").cjsg("usucapiao", paginas=1)
 

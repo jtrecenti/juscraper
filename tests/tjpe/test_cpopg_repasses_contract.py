@@ -6,9 +6,8 @@ import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning
 from juscraper.courts._trf.download import extract_documento_urls
 from tests._helpers import AKAMAI_ACCESS_DENIED, load_sample_bytes, timeout_enviado
-from tests.tjpe._cpopg_contract import BASE, CNJ, LIST_URL, _busca, _detalhe, _form
+from tests.tjpe._cpopg_contract import CNJ, DOC_URL, DOCUMENTO, LIST_URL, _busca, _detalhe, _form
 
-DOC_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLoginHTML.seam"
 OUTRO_CNJ = "00000021220248170001"
 TERCEIRO_CNJ = "00000031220248170001"
 
@@ -34,9 +33,7 @@ def test_cpopg_grava_as_pecas_no_diretorio_pedido(tmp_path):
     _form()
     _busca()
     _detalhe()
-    peca = load_sample_bytes("tjpe", "cpopg/peca.html")
-    for _ in ids:
-        responses.add(responses.GET, DOC_URL, body=peca, content_type="text/html")
+    responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
     pasta = tmp_path / "pecas"
 
     tjpe = jus.scraper("tjpe", sleep_time=0, download_path=str(tmp_path / "construtor"))
