@@ -14,6 +14,8 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 ### Fixed
 
 - `retomada=` na coleta dividida por data: quando o total de uma janela muda, ou uma lista do índice da janela sai, a pasta descarta só as páginas das subpartes dela. Antes, o nome da janela ou da lista era lido como padrão do `LIKE` do SQLite, em que `_` e `%` casam qualquer caractere e a caixa das letras não conta, e o descarte levava também as páginas das subpartes de outra janela ou lista de nome parecido (as de `Lista_A` levavam as de `ListaXA` e de `LISTA_A`), que podiam ser baixadas de novo ou faltar no resultado. A pasta já gravada continua abrindo.
+- `retomada=` nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo` e `baixar_sentencas` do eSAJ, `baixar_inteiros_teores` do TSE e do STM): a linha gravada sem falha cujo arquivo não está mais no caminho gravado, porque foi apagado ou movido, é baixada de novo. Antes, a retomada devolvia o caminho do arquivo que não existia, sem `motivo_falha`. Se o novo pedido falha, a linha sai sem caminho e com o motivo dele, como as outras falhas.
+- TJPA `cjsg` e `cjsg_parse`: a data de ano improvável que o índice do portal grava (julgamentos em 8201 e 5015, em decisões de 2015 a 2017) sai como veio, como `datetime.date`, em qualquer versão do pandas. Antes, saía vazia (`NaT`) com o pandas 2, que não representa datas depois de 2262, e como data com o pandas 3. As datas de 2106 e 2081 já saíam como vieram nas duas.
 - DataJud: o TRE-DF ia ao índice `api_publica_tre-dft`, que não existe (HTTP 404), e passa a ir a `api_publica_tre-df`. Valia para `tribunal="TRE-DF"` (e `"TRE-DFT"`) e para o tribunal deduzido do número CNJ (`.6.07.`). Em 22/12/2026, o índice `api_publica_tre-df` tinha 5.546 processos.
 
 ### Changed
@@ -23,6 +25,10 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/spec/v2.0.0.htm
 - TJAL `cjsg`: `relator`, `juiz_prolator`, `comarca` em lista, `listar_relatores()`, `listar_juizes_prolatores()` e `listar_comarcas()`, que o 0.7.0 publicou sem conferência ao vivo no TJAL (o portal estava fora do ar), foram conferidos em 22/12/2026 e funcionam como nos demais eSAJ, sem mudança no código. Com "dano moral" julgado de janeiro a junho de 2025, `relator="11430"` deu 463 acórdãos, `relator="88"`, 413, e os dois juntos, 876 (#1130).
 - `diretorio` num método que aceita `retomada`, mas não `diretorio` (os `cjsg`/`cjpg` fora do eSAJ, com os `*_download`, o STM, o `listar_decisoes` do STF e do Falcão e o `cpopg` do TRF6), levanta o mesmo `TypeError`, agora com a dica "para gravar a coleta numa pasta, use 'retomada'" (#134).
 - `diretorio` com `retomada` nos `*_download` em que `diretorio` é só a pasta dos arquivos baixados levanta `ValueError("Use retomada ou diretorio, não os dois: a retomada já define onde gravar.")` antes de qualquer pedido, como já fazia o `listar_decisoes_download` do Falcão. Antes, o resultado ia só para a pasta da `retomada`, e o `diretorio` era ignorado sem aviso. Vale no `cjsg_download` e no `cjpg_download` do TJSP (com qualquer `fonte`), TJAC, TJAL, TJAM, TJCE e TJMS, no `cposg_download` do TJSP e no `cpopg_download` do eSAJ sem `download_pecas=True` (com as peças, `diretorio` segue sendo a pasta dos PDFs). Onde `diretorio` guarda os PDFs (`baixar_acordaos`, `baixar_sentencas`, `baixar_inteiros_teores`, `cpopg` com `download_pecas`), os dois continuam combinando; ver "Coleta retomável" em `docs/api-conventions.md`.
+
+### Deprecated
+
+- TJMT `cjsg_parse`: o parâmetro `tipo_consulta`, que nunca mudou a tabela (a API traz o tipo de cada documento), emite `DeprecationWarning`. Deprecado na versão seguinte à 0.7.0, com remoção prevista na 0.9.0; basta tirá-lo da chamada. O filtro `tipo_consulta` do `cjsg` e do `cjsg_download` não muda.
 
 ### Removed
 
