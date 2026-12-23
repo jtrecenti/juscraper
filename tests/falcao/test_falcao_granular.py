@@ -207,10 +207,11 @@ def test_total_paginas_respeita_o_alcance(total, tamanho, esperado):
 def test_verificar_resposta_waf_cloudfront_vira_bot_challenge():
     resp = _resposta(403, b"<HTML><TITLE>ERROR: The request could not be satisfied</TITLE></HTML>",
                      **{"Server": "CloudFront", "Content-Type": "text/html"})
-    mensagem = r"^O bot manager \(CloudFront\) do Falcao bloqueou a requisição .*aguarde alguns minutos"
-    with pytest.raises(BotChallengeBlockedError, match=mensagem) as erro:
+    with pytest.raises(BotChallengeBlockedError) as erro:
         verificar_resposta(resp)
     assert (erro.value.tribunal, erro.value.url, erro.value.bot_manager) == ("Falcao", resp.url, "CloudFront")
+    # O 403 do CloudFront é o bloqueio do IP: a mensagem é a padrão, testada no core.
+    assert erro.value.args == BotChallengeBlockedError("Falcao", resp.url, bot_manager="CloudFront").args
 
 
 def test_verificar_resposta_403_json_vira_busca_recusada():

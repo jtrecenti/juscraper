@@ -117,6 +117,8 @@ def guarda_anti_bot(resp: requests.Response, tribunal: str) -> None:
     guarda_akamai(resp, tribunal)
     # Só a família _pje_api fala com o Cloudflare hoje; com um segundo portal, o
     # predicado do cabeçalho sobe para o core, ao lado de core/anti_bot.py.
+    # Em 23/12/2026, o TRF1 desafiou o requests e não o curl_cffi, que o raspador
+    # já usa: a saída do desafio com o TLS de navegador não foi conferida.
     if resp.headers.get("cf-mitigated") == "challenge":
         ray_id = resp.headers.get("cf-ray")
         mensagem = (
