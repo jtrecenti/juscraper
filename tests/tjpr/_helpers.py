@@ -82,3 +82,48 @@ def add_ementa_completa(*, cidh: bool = False) -> None:
             content_type="text/html; charset=UTF-8",
             match=[query_param_subset_matcher({"actionType": "exibirTextoCompletoCidh"})],
         )
+
+
+def corpo_da_busca(**campos: str) -> dict[str, str]:
+    """Os 34 campos do formulário de busca do cjsg, literais: a página 1, só pelo termo ``"dano moral"``.
+
+    ``campos`` troca os que o teste muda. Os matchers de :func:`add_search_page` montam o corpo com o próprio
+    ``build_cjsg_form_body``; este pina os nomes e os valores do formulário.
+    """
+    return {
+        "usuarioCienteSegredoJustica": "false",
+        "segredoJustica": "pesquisar com",
+        "id": "",
+        "chave": "",
+        "dataJulgamentoInicio": "",
+        "dataJulgamentoFim": "",
+        "dataPublicacaoInicio": "",
+        "dataPublicacaoFim": "",
+        "processo": "",
+        "acordao": "",
+        "idComarca": "",
+        "idRelator": "",
+        "idOrgaoJulgador": "",
+        "idClasseProcessual": "",
+        "idAssunto": "",
+        "pageVoltar": "0",
+        "idLocalPesquisa": "1",
+        "ambito": "-1",
+        "descricaoAssunto": "",
+        "descricaoClasseProcessual": "",
+        "nomeComarca": "",
+        "nomeOrgaoJulgador": "",
+        "nomeRelator": "",
+        "idTipoDecisaoAcordao": "",
+        "idTipoDecisaoMonocratica": "",
+        "idTipoDecisaoDuvidaCompetencia": "",
+        "criterioPesquisa": "dano moral",
+        "pesquisaLivre": "",
+        "pageSize": "50",
+        "pageNumber": "1",
+        "sortColumn": "processo_sDataJulgamento",
+        "sortOrder": "DESC",
+        "page": "0",
+        "iniciar": "Pesquisar",
+        **campos,
+    }
