@@ -3,6 +3,7 @@
 import importlib.util
 import subprocess
 import sys
+from collections.abc import Hashable, Iterable
 from pathlib import Path
 from types import ModuleType
 
@@ -25,3 +26,14 @@ def git_saida(raiz: Path, *argumentos: str) -> str:
     return subprocess.run(
         ["git", *argumentos], cwd=raiz, check=True, capture_output=True, encoding="utf-8",
     ).stdout.strip()
+
+
+def exigir_sem_sobra(nome: str, excecoes: Iterable[Hashable], usadas: Iterable[Hashable]) -> None:
+    """Reprova a entrada de ``excecoes`` que o gate já não usa: a lista de exceção só diminui.
+
+    ``usadas`` são as chaves que o gate acha no código ou nos samples, com exceção ou sem ela. A entrada que não casa
+    com nenhuma delas esconderia o próximo caso igual, e sai da lista no PR que corrige o caso.
+    """
+    sobra = sorted(map(str, set(excecoes) - set(usadas)))
+    if sobra:
+        raise AssertionError(f"{nome}: exceção que o gate já não usa, tire-a da lista: {sobra}")
