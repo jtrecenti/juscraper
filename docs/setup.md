@@ -137,7 +137,7 @@ seção seguinte explica.
 | TSE e TREs | busca de jurisprudência | hCaptcha invisível, conferido | um token novo a cada busca | `cjsg` gera o token num Chrome comum; inteiro teor e listas funcionam sem CAPTCHA | token sem desafio em 0,3 s |
 | TJGO | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada termo buscado; as páginas seguintes do mesmo termo vêm sem token | raspador retirado | token sem clique em uns 2 s |
 | TJMA | busca de jurisprudência | CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos | os dois a cada busca | raspador retirado | reCAPTCHA sem desafio em 1,1 s; o `txtcaptcha` errou as 9 leituras do de texto |
-| TJMS | `cpopg` | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca | `cpopg` gera o token num Chrome comum, um a cada 4 s | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada |
+| TJMS | `cpopg` | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca | `cpopg` gera o token num Chrome comum, um a cada 3 s | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada |
 | TJAP | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele |
 | TJSE | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | como no TJAP |
 | TRF2 | consulta processual (eproc) | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | como no TJAP |
@@ -287,10 +287,10 @@ tjms = jus.scraper("tjms")  # ou jus.scraper("tjms", navegador="/caminho/do/chro
 tabelas = tjms.cpopg(["0823846-34.2022.8.12.0001"])
 ```
 
-O raspador pede um token a cada 4 s no máximo, porque a nota do reCAPTCHA cai
-com a pressa: com esse intervalo, 40 de 40 buscas deram certo, e em rajada, 1
-de 10 (23 de dezembro de 2026). Cada processo leva assim pelo menos 4 s,
-cerca de 900 por hora. Se o portal recusa o token, o raspador tenta com outro,
+O raspador pede um token a cada 3 s no máximo, porque a nota do reCAPTCHA cai
+com a pressa: com 2 s entre as buscas, 10 de 10 deram certo, com 4 s, 40 de
+40, e em rajada, 1 de 10 (23 de dezembro de 2026). Cada processo leva assim
+pelo menos 3 s, cerca de 1.200 por hora. Se o portal recusa o token, o raspador tenta com outro,
 até 3 por processo; se recusa os 3, o processo sai com `captcha_esgotado`, e
 dois processos seguidos assim encerram o lote, com o resto marcado com o mesmo
 motivo, sem pedido. Se o Chrome não entrega o token (o reCAPTCHA mostrou um

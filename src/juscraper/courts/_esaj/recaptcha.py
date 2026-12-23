@@ -39,8 +39,8 @@ from ...core.token_no_navegador import CaptchaNaPagina, gerador_de_token
 from .processo import mensagem_do_esaj
 from .tentativas import TIMEOUT
 
-# Segundos entre dois tokens; ver a sondagem no topo do módulo.
-INTERVALO_ENTRE_TOKENS = 4.0
+# Segundos entre dois tokens, entre os 2 s e os 4 s que não tiveram recusa; ver a sondagem no topo do módulo.
+INTERVALO_ENTRE_TOKENS = 3.0
 
 _ROTA_DO_UUID = "captchaControleAcesso.do"
 _MENSAGEM_DA_RECUSA = "protegida por reCAPTCHA"
