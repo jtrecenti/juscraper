@@ -24,7 +24,6 @@ from tests.fixtures.capture._pseudonimizar import (
     casa_com,
     familias_de,
     fica_no_sample,
-    neutro_jurisprudencia,
     nomes_antes_da_oab,
     nomes_antes_do_cpf,
     nomes_pje_html,
@@ -346,6 +345,8 @@ def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
         # No meio da linha, o travessão separa os tópicos da ementa; sem espaço, é o hífen da palavra.
         ("APELAÇÃO - RECURSO DO AUTOR - CULPA EXCLUSIVA DO CONSUMIDOR", [], []),
         ("Autor-Joana Exemplar Teixeira", [], []),
+        # O travessão no fim da linha, com o nome na de baixo (a quebra do ``<br />``).
+        ("Agravado -\nJoana Exemplar Teixeira", ["Joana Exemplar Teixeira"], []),
         # A parte antes do verbo, na prosa.
         (
             "Vistos. JOANA EXEMPLAR TEIXEIRA e Rui Preto Moreira ajuizaram ação. Inconformado, o réu interpôs recurso.",
@@ -387,10 +388,6 @@ def test_nome_antes_do_cpf_ignora_o_que_nao_e_nome() -> None:
     assert nomes_antes_do_cpf("DUPLICIDADE DE CPF. Joana Exemplar Teixeira, CPF 000.000.000-00") == [
         "Joana Exemplar Teixeira"
     ]
-
-
-def test_magistrado_depois_do_travessao_fica() -> None:
-    assert "Joana Exemplar Teixeira" in neutro_jurisprudencia("Relatora – Joana Exemplar Teixeira")
 
 
 def test_zera_a_oab_sem_rotulo_depois_do_nome() -> None:

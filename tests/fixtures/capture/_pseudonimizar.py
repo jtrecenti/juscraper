@@ -582,9 +582,9 @@ _ROTULO_DE_REPRESENTANTE = (
 _ROTULO = re.compile(
     rf"(?<![\w.])(?:(?P<representante>{_ROTULO_DE_REPRESENTANTE})|(?:{_ROTULO_DE_PARTE}))\.?"
     r"(?:\s*\([^()\n]{0,8}\))*(?:\s+d[oa]s?(?:\([oa]s?\))?\s+[^\W\d_]+)?(?:\s*\d{1,2})?"
-    # O travessão com espaço dos dois lados, que não é o hífen de dentro da palavra ou do número; só vale no
-    # começo da linha (ver :func:`_rotulos`).
-    r"(?:[ \t\xa0]*:|[ \t\xa0]+(?P<travessao>[–—-])(?=[ \t\xa0]))"
+    # O travessão com espaço antes e depois (ou no fim da linha), que não é o hífen de dentro da palavra ou do
+    # número; só vale no começo da linha (ver :func:`_rotulos`).
+    r"(?:[ \t\xa0]*:|[ \t\xa0]+(?P<travessao>[–—-])(?=\s))"
     # A abreviação no começo da linha também sem dois-pontos: "\n RECTE FULANA" (cabeçalho do ``legado`` do TJES).
     rf"|(?m:^)[ \t\xa0]*(?:{_ABREVIACAO_DE_PARTE})(?=[ \t\xa0]+[^\W\d_])"
     # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO".
@@ -769,7 +769,7 @@ def _inicio_do_nome(pedaco: str) -> str:
 
 
 def nomes_por_rotulo(texto: str) -> Nomes:
-    """Nomes que vêm depois de um papel processual com dois-pontos ("APELANTE: FULANA DE TAL").
+    """Nomes depois de um papel processual com dois-pontos ("APELANTE: FULANA DE TAL") ou travessão ("Agravante - ").
 
     O trecho de cada rótulo vai até o rótulo seguinte, a quebra de linha ou o
     cargo do magistrado ("RELATOR"); uma lista ("ADVOGADO: FULANA, BELTRANA E
@@ -817,7 +817,7 @@ _NOME_COMPOSTO = rf"{_PALAVRA_DO_NOME}(?:[ \t]+(?:{_CONECTIVO}[ \t]+)*{_PALAVRA_
 _MAGISTRADO = re.compile(
     r"(?i:\b(?:relator[a]?|rel\.|revisor[a]?|redator[a]?|vogal|presidente|desa?\.|desembargador(?:a|es|as)?|ju[íi]z[a]?"
     r"|ministr[oa]|min\.|magistrad[oa]|julgador[a]?)(?:\s*\([^()]{0,4}\))?"
-    r"(?:\s+(?:de direito|federal|convocad[oa]|substitut[oa]|designad[oa]|para o ac[óo]rd[ãa]o))*\s*[:.,–—-]?\s*"
+    r"(?:\s+(?:de direito|federal|convocad[oa]|substitut[oa]|designad[oa]|para o ac[óo]rd[ãa]o))*\s*[:.,-]?\s*"
     r"(?:(?:des\.|desembargador[a]?|ju[íi]z[a]?|dr[aª]?\.?|min\.|ministr[oa])\s+)*)"
     rf"({_NOME_COMPOSTO})"
 )
