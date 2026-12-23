@@ -712,7 +712,8 @@ examinam o pedido. O juscraper passa por eles assim:</p>
 desafio em JavaScript sem a ação de uma pessoa. No TJTO, o bloqueio some
 sozinho depois de uns 10 minutos.</p></li>
 <li><p><strong>Akamai (TRF3) e Cloudflare (<code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TRF1):</strong> o extra <code class="docutils literal notranslate"><span class="pre">tls</span></code> faz a conexão
-se apresentar como a de um navegador.</p></li>
+se apresentar como a de um navegador. Ele não passa pelo sensor de bot da
+Akamai do 1º grau do TRF3: veja <a class="reference internal" href="#trf3">TRF3</a>, abaixo.</p></li>
 <li><p><strong>F5 (TJRO e TRF6):</strong> passam com os cabeçalhos que um navegador manda.</p></li>
 </ul>
 </section>
@@ -924,6 +925,18 @@ só (22 de dezembro de 2026). O <code class="docutils literal notranslate"><span
 <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> com esta explicação; o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> não é afetado. Veja a
 <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/370">issue #370</a>.</p>
 </section>
+<section id="trf3">
+<h3>TRF3<a class="headerlink" href="#trf3" title="Link para este cabeçalho">¶</a></h3>
+<p>A consulta pública do 1º grau do TRF3 (<code class="docutils literal notranslate"><span class="pre">pje1g-consultapublica.trf3.jus.br</span></code>)
+responde HTTP 403 com a página do sensor de bot da Akamai, um desafio em
+JavaScript, a qualquer cliente: em 15 de novembro de 2026, ao Chrome e ao Safari
+de IP residencial; em 23 de dezembro de 2026, ao extra <code class="docutils literal notranslate"><span class="pre">tls</span></code> e a um Chrome
+comum que executou o sensor, de IP residencial. No mesmo dia, a consulta do
+2º grau respondeu normalmente ao mesmo IP e ao mesmo navegador. O bloqueio não
+vem do IP, e aguardar ou trocar de IP não resolve. O <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TRF3 sai com
+<code class="docutils literal notranslate"><span class="pre">motivo_falha=&quot;bloqueio_anti_bot&quot;</span></code>, e o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> funciona. Se o endereço abrir
+no seu navegador, o bloqueio acabou, e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> volta a funcionar.</p>
+</section>
 </section>
 </section>
 
@@ -1003,6 +1016,7 @@ só (22 de dezembro de 2026). O <code class="docutils literal notranslate"><span
 <li><a class="reference internal" href="#trf2">TRF2</a></li>
 <li><a class="reference internal" href="#trf4">TRF4</a></li>
 <li><a class="reference internal" href="#tjba">TJBA</a></li>
+<li><a class="reference internal" href="#trf3">TRF3</a></li>
 </ul>
 </li>
 </ul>

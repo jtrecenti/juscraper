@@ -462,8 +462,9 @@
 <dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">PJeAPIScraper</span></code></p>
 <p>Raspador do TRF3: consulta pública do PJe (1º e 2º grau) e jurisprudência.</p>
 <p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">cposg</span></code> exigem o extra <code class="docutils literal notranslate"><span class="pre">juscraper[tls]</span></code>: o Akamai só
-responde a TLS de navegador. Em 15/11/2026, a API do 1º grau respondia 403
-a qualquer cliente, e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> saía <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code>.</p>
+responde a TLS de navegador. Em 15/11 e 23/12/2026, a API do 1º grau
+respondia o 403 do sensor de bot a qualquer cliente, inclusive a um Chrome
+comum, e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> saía <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code>.</p>
 <p>Perfis HTTP ajustáveis com <code class="docutils literal notranslate"><span class="pre">politica=</span></code>: <code class="docutils literal notranslate"><span class="pre">&quot;api&quot;</span></code> (busca e detalhe,
 timeout de leitura de 20 s, 4 tentativas), <code class="docutils literal notranslate"><span class="pre">&quot;documento&quot;</span></code> (PDF das
 peças, timeout de leitura de 60 s, 3 tentativas) e <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code> (busca de
@@ -557,7 +558,7 @@ todas. Páginas além do total são ignoradas sem requisição.</p></li>
     resultados legível.</p></li>
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#RuntimeError" title="(em Python v3.15)"><strong>RuntimeError</strong></a> – Nome de caso em <code class="docutils literal notranslate"><span class="pre">sistema_interamericano</span></code> e a aba
     sem o dropdown dos casos.</p></li>
-<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – O Akamai bloqueou o IP (HTTP 403).</p></li>
+<li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.BotChallengeBlockedError" title="juscraper.core.exceptions.BotChallengeBlockedError"><strong>BotChallengeBlockedError</strong></a> – 403 do Akamai: o <code class="docutils literal notranslate"><span class="pre">Access</span> <span class="pre">Denied</span></code> do bloqueio do IP ou a página do sensor de bot.</p></li>
 <li><p><a class="reference external" href="https://requests.readthedocs.io/en/latest/api/#requests.Timeout" title="(em Requests v2.34.2)"><strong>requests.Timeout</strong></a> – O portal não respondeu depois das tentativas.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.PaginaInesperadaError" title="juscraper.core.exceptions.PaginaInesperadaError"><strong>PaginaInesperadaError</strong></a> – O portal devolveu a sessão expirada, outra
     página no lugar da lista ou uma página repetida.</p></li>
@@ -1016,8 +1017,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7fd2564c07c0&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7fd2573d1e40&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
+<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7fc0473d8860&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7fc047dede40&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
 </ul>
 </dd>
 </dl>
