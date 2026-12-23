@@ -10,7 +10,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.courts.tjms.client import TJMSScraper
-from tests._cjsg_integracao import conferir_relator_do_cjpg
+from tests._cjsg_integracao import FiltrosDoCjpgEsaj, conferir_relator_do_cjpg
 from tests.tjsp._arvore_integration import ARVORE_COLUNAS
 
 
@@ -77,3 +77,13 @@ def test_relator_do_cjpg(scraper: TJMSScraper):
         "01/03/2025",
         "15/03/2025",
     )
+
+
+@pytest.mark.integration
+class TestFiltrosDoCjpgTJMS(FiltrosDoCjpgEsaj):
+    """Ids conferidos em 22/12/2026, nas sentenças de 10/03/2025."""
+
+    dia = "10/03/2025"
+    classes = (("8475", "Procedimento Comum Cível"), ("8631", "Ação Penal - Procedimento Ordinário"))
+    assuntos = (("4703", "Defeito, nulidade ou anulação"), ("3572", "Desobediência"))
+    varas = (("15-2", "2ª Vara"), ("110-4", "4ª Vara do Juizado Especial -  Fazenda Pública"))
