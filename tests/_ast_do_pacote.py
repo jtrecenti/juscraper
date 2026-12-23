@@ -23,7 +23,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TypeGuard, TypeVar
 
-from juscraper.core.parse_utils import FORMATO_DATA_BR
+from juscraper.common.datas import FORMATO_DATA_BR
 
 RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
 RAIZ_TESTES = Path(__file__).resolve().parent
@@ -217,7 +217,7 @@ def argumento_nomeado(chamada: ast.Call, nome: str) -> ast.expr | None:
     return next((valor for arg in opcoes if (valor := argumento_nomeado(arg, nome)) is not None), None)
 
 
-# Conversores da data do usuário em ``utils/params.py``.
+# Conversores da data do usuário em ``common/datas.py``.
 CONVERSORES_DA_DATA_DO_USUARIO = frozenset({"coerce_brazilian_date", "to_br_date"})
 
 

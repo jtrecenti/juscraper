@@ -4,14 +4,14 @@ import re
 import requests
 
 from juscraper.common.cnj import clean_cnj
+from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE
 from juscraper.core.anti_bot import BROWSER_HEADERS, conferir_desafio_f5
+from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.html import css_first, element_text, parse_html
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER, RequestFn
-from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto
 from juscraper.utils.pagination import RespostaJson, Retomada, contagem_json
-from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE
 
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRO

@@ -33,7 +33,7 @@ from typing import Any
 import pandas as pd
 import pytest
 
-from juscraper.core.parse_utils import ler_data_br
+from juscraper.common.datas import ler_data_br
 from juscraper.courts.tjrn.parse import cjsg_parse_manager as cjsg_tjrn
 from tests._helpers import load_sample
 from tests._tooling import exigir_sem_sobra

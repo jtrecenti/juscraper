@@ -109,7 +109,7 @@ class DataJulgamentoMixin(BaseModel):
     # O campo guarda a data já convertida para ``BACKEND_DATE_FORMAT``
     # (:data:`DataConvertida`), e o método público aceita também ``date`` e
     # ``datetime``: o pipeline de entrada do raspador converte antes do
-    # pydantic, com :func:`~juscraper.utils.params.coerce_brazilian_date` (via
+    # pydantic, com :func:`~juscraper.common.datas.coerce_brazilian_date` (via
     # :func:`~juscraper.utils.params.apply_input_pipeline_search` na maioria
     # dos tribunais).
     data_julgamento_inicio: DataConvertida = None
@@ -275,7 +275,7 @@ class CountOnlyMixin(BaseModel):
     #
     # Várias janelas: com ``auto_chunk=True`` e o intervalo ``data_julgamento_*``
     # acima do teto do tribunal (eSAJ: 1 ano), o método percorre as janelas
-    # disjuntas (:func:`juscraper.utils.params.iter_date_windows`) e soma as
+    # disjuntas (:func:`juscraper.common.datas.iter_date_windows`) e soma as
     # contagens, sem deduplicar por ``cd_acordao``/``cd_documento``. Serve para
     # estimar o tempo da coleta; pode divergir de ``len(cjsg(...))`` no caminho
     # normal quando há documentos republicados (a mesma chave em janelas

@@ -10,8 +10,8 @@ mesmo com o ``download``/``modais`` deles.
 
 Módulo leve é o que, fora do ``if TYPE_CHECKING``, não importa nenhum de
 :data:`PESADOS` nem módulo irmão pesado. O gate olha só os imports relativos de
-um ponto (o próprio pacote); o que o schema importa de ``core``, ``utils`` e
-``schemas`` é assunto do schema.
+um ponto (o próprio pacote); ``core/`` e ``utils/`` o schema não alcança de jeito
+nenhum (regra 7 de ``tests/test_grafo_de_camadas.py``).
 """
 from __future__ import annotations
 

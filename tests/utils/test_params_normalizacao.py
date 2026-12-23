@@ -8,18 +8,11 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from juscraper.common.datas import OpcoesDoIntervalo, iter_date_windows, ler_data_br, validate_intervalo_datas
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError, RetryExhaustedError
-from juscraper.core.parse_utils import ler_data_br
 from juscraper.utils import params
-from juscraper.utils.params import (
-    OpcoesDoIntervalo,
-    iter_date_windows,
-    juntar_janelas,
-    normalize_datas,
-    normalize_paginas,
-    normalize_pesquisa,
-    validate_intervalo_datas,
-)
+from juscraper.utils.janelas import juntar_janelas
+from juscraper.utils.params import normalize_datas, normalize_paginas, normalize_pesquisa
 from tests._amostras_de_falha import parcial_aninhado
 from tests._ast_do_pacote import arvores_do_pacote, nomes_publicos
 from tests._helpers import com_nota
@@ -144,21 +137,16 @@ class TestValidateIntervaloDatas:
         validate_intervalo_datas("01/01/2023", None)
         validate_intervalo_datas(None, "31/12/2023")
 
-    def test_one_year_exact_ok(self):
-        # 365-day window passes with default max_dias=366.
-        validate_intervalo_datas("01/01/2023", "01/01/2024")
-
-    def test_one_year_across_leap_day_ok(self):
-        # 2024 is a leap year — 01/01/2024 -> 01/01/2025 spans 366 days, still
-        # a calendar year. Must not be rejected client-side.
-        validate_intervalo_datas("01/01/2024", "01/01/2025")
+    def test_sem_teto_por_padrao(self):
+        # Sem ``max_anos``, só o formato e a ordem: o tribunal cujo backend não documenta limite (#128).
+        validate_intervalo_datas("01/01/2020", "31/12/2024")
 
     def test_same_day_ok(self):
         validate_intervalo_datas("15/06/2023", "15/06/2023")
 
     def test_over_one_year_raises(self):
-        with pytest.raises(ValueError, match="no máximo 366 dias"):
-            validate_intervalo_datas("01/01/2020", "31/12/2021")
+        with pytest.raises(ValueError, match="no máximo 1 ano"):
+            validate_intervalo_datas("01/01/2020", "31/12/2021", OpcoesDoIntervalo(max_anos=1))
 
     @pytest.mark.parametrize(
         ("inicio", "fim"),
@@ -194,7 +182,7 @@ class TestValidateIntervaloDatas:
             validate_intervalo_datas(
                 "01/01/2020",
                 "31/12/2021",
-                OpcoesDoIntervalo(rotulo="data_julgamento"),
+                OpcoesDoIntervalo(max_anos=1, rotulo="data_julgamento"),
             )
 
     def test_inicio_after_fim_raises(self):
@@ -209,24 +197,20 @@ class TestValidateIntervaloDatas:
         with pytest.raises(ValueError, match="data_fim"):
             validate_intervalo_datas("01/01/2020", "2020-12-31", OpcoesDoIntervalo(rotulo="data"))
 
-    def test_custom_max_dias(self):
-        # 31 days allowed, 32 not.
-        validate_intervalo_datas(
-            "01/01/2023", "01/02/2023", OpcoesDoIntervalo(max_dias=31)
-        )
-        with pytest.raises(ValueError, match="no máximo 31 dias"):
-            validate_intervalo_datas(
-                "01/01/2023", "02/02/2023", OpcoesDoIntervalo(max_dias=31)
-            )
+    def test_max_anos_dois(self):
+        # Fim na véspera do segundo aniversário passa; no aniversário, não.
+        validate_intervalo_datas("01/01/2023", "31/12/2024", OpcoesDoIntervalo(max_anos=2))
+        with pytest.raises(ValueError, match="no máximo 2 ano"):
+            validate_intervalo_datas("01/01/2023", "01/01/2025", OpcoesDoIntervalo(max_anos=2))
 
-    def test_default_origem_esaj(self):
-        with pytest.raises(ValueError, match="O eSAJ aceita no máximo"):
-            validate_intervalo_datas("01/01/2020", "31/12/2021")
+    def test_origem_padrao_neutra(self):
+        with pytest.raises(ValueError, match="O backend aceita no máximo"):
+            validate_intervalo_datas("01/01/2020", "31/12/2021", OpcoesDoIntervalo(max_anos=1))
 
     def test_custom_origem(self):
         with pytest.raises(ValueError, match="O TJRS aceita no máximo"):
             validate_intervalo_datas(
-                "01/01/2020", "31/12/2021", OpcoesDoIntervalo(origem="O TJRS")
+                "01/01/2020", "31/12/2021", OpcoesDoIntervalo(max_anos=1, origem="O TJRS")
             )
 
 

@@ -5,9 +5,9 @@ from collections.abc import Sequence
 
 import requests
 
+from ...core.corpo_json import corpo_json_objeto
 from ...core.exceptions import CredencialRecusadaError, causa_original
 from ...core.failures import anotar_falhas_anteriores, descrever_erro, exemplos_do_aviso
-from ...core.parse_utils import corpo_json_objeto
 
 #: Página do CNJ que publica a chave pública vigente da API do DataJud.
 WIKI_DA_CHAVE = "https://datajud-wiki.cnj.jus.br/api-publica/acesso"

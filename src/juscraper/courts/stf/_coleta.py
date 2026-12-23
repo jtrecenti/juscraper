@@ -29,13 +29,12 @@ from datetime import UTC, date, datetime
 from typing import TYPE_CHECKING
 
 from ...common.avisos import avisar
-from ...common.janelas_de_data import partir_ao_meio
+from ...common.datas import IntervaloDeDatas, partir_ao_meio
 from ...core.exceptions import PastaRecusadaError
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.parse_utils import coerce_date_columns, tabela
+from ...core.tabelas import coerce_date_columns, tabela
 from ...utils.pagination import baixar_com_retomada, maior_pagina, paginas_no_intervalo, tabela_da_retomada
 from ...utils.pagination.chaves import chave_canonica, chave_da_janela
-from ...utils.params import IntervaloDeDatas
 from .download import MAX_REGISTROS, build_payload, traduzir_operadores
 from .parse import COLUNAS_BUSCA_VAZIA, parse_decisoes
 

@@ -1,4 +1,4 @@
-"""Data informada pelo usuário: um caminho só, pelos helpers de ``utils/params.py``.
+"""Data informada pelo usuário: um caminho só, pelos helpers de ``common/datas.py``.
 
 A conversão sai por ``coerce_brazilian_date`` (ou ``to_br_date``, que a
 embrulha) e ``ler_data_usuario``; a validação, por ``validate_intervalo_datas``,
@@ -110,7 +110,7 @@ def test_data_do_usuario_so_pelos_helpers():
     a_mao: set[tuple[str, str]] = set()
     violacoes = _violacoes(arvores_do_pacote(), a_mao)
     assert violacoes == [], (
-        "Data do usuário convertida ou validada fora dos helpers de juscraper.utils.params:\n" + "\n".join(violacoes)
+        "Data do usuário convertida ou validada fora dos helpers de juscraper.common.datas:\n" + "\n".join(violacoes)
     )
     exigir_sem_sobra("PERMITIDOS", PERMITIDOS, a_mao)
 

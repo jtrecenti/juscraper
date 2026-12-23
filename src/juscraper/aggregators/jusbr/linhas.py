@@ -13,8 +13,8 @@ import pandas as pd
 
 from ...common.celula import texto_da_celula
 from ...common.cnj import clean_cnj
+from ...common.texto import clean_document_text
 from ...core.failures import COLUNA_MOTIVO_FALHA, falhas_de_documentos
-from ...core.parse_utils import clean_document_text
 from .parse import documentos_do_detalhe, uuid_do_documento
 
 logger = logging.getLogger(__name__)

@@ -7,8 +7,8 @@ como o ``get_text`` o devolve (as tags inline somem sem deixar espaço, e
 comentários, ``<style>`` e ``<script>`` saem). O teste também confere quantas
 ementas do caso têm ``\n`` e exige que nenhuma tenha tag, ``\r`` ou ``\xa0``.
 
-Os testes unitários de :func:`juscraper.core.parse_utils.html_para_texto`
-ficam em ``tests/core/test_parse_utils.py``.
+Os testes unitários de :func:`juscraper.common.texto.html_para_texto`
+ficam em ``tests/core/test_texto_e_tabelas.py``.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 from juscraper.aggregators.falcao import parse as falcao_parse
-from juscraper.core.parse_utils import normalizar_texto
+from juscraper.common.texto import normalizar_texto
 from juscraper.courts.tjmg import parse as tjmg_parse
 from juscraper.courts.tjmt import parse as tjmt_parse
 from juscraper.courts.tjrj import parse as tjrj_parse

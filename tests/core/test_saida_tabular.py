@@ -26,7 +26,7 @@ from juscraper import _SCRAPERS
 from juscraper.aggregators.pdpj.client import PdpjScraper
 from juscraper.core.base import BaseScraper
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.core.parse_utils import coerce_date_columns
+from juscraper.core.tabelas import coerce_date_columns
 from tests._helpers import classe_da_sigla
 
 
