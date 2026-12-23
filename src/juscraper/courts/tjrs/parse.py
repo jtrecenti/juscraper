@@ -56,15 +56,6 @@ def clean_value(val: object) -> object:
     return val
 
 
-def _relator(doc: dict) -> object:
-    """Nome do relator.
-
-    ``relator_redator`` traz o redator antes do relator quando são pessoas
-    diferentes; ``nome_relator`` é sempre o relator.
-    """
-    return clean_value(doc.get('nome_relator')) or clean_value(doc.get('relator_redator'))
-
-
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     'processo', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
@@ -93,19 +84,15 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
             raise
         docs = data['response'].get('docs', [])
         for doc in docs:
+            processo = clean_value(doc.get('numero_processo'))
+            # O Solr não traz o endereço da decisão: ``url`` é o da busca pelo número.
             url = (
-                clean_value(doc.get('url_html')) or
-                clean_value(doc.get('url_acordao')) or
-                clean_value(doc.get('url'))
+                f"https://www.tjrs.jus.br/buscas/jurisprudencia/?numero_processo={processo}"
+                if doc.get('numero_processo') else None
             )
-            if not url and doc.get('numero_processo'):
-                url = (
-                    f"https://www.tjrs.jus.br/buscas/jurisprudencia/?numero_processo="
-                    f"{clean_value(doc.get('numero_processo'))}"
-                )
             resultado = {
-                'processo': clean_value(doc.get('numero_processo')),
-                'relator': _relator(doc),
+                'processo': processo,
+                'relator': clean_value(doc.get('nome_relator')),
                 'orgao_julgador': clean_value(doc.get('orgao_julgador')),
                 'data_julgamento': clean_value(doc.get('data_julgamento')),
                 'data_publicacao': clean_value(doc.get('data_publicacao')),

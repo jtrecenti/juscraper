@@ -10,8 +10,8 @@ from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.html import css_first, element_text, parse_html
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER, RequestFn
-from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto
-from juscraper.utils.pagination import RespostaJson, Retomada, contagem_json
+from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
+from juscraper.utils.pagination import RespostaJson, Retomada
 
 from .parse import cjsg_parse_manager
 from .schemas import InputCJSGTJRO
@@ -167,14 +167,8 @@ def build_cjsg_payload(inp: InputCJSGTJRO, offset: int = 0) -> dict:
     }
 
 
-def _total(pagina: dict) -> int | None:
-    """O ``hits.total`` de uma página: o ``value`` do objeto do Elasticsearch 7, ou o inteiro; ``None`` sem ele."""
-    if (contagem := contagem_json(pagina, "hits", "total")) is not None:
-        return contagem
-    return contagem_json(pagina, "hits", "total", "value")
-
-
-# Onde a resposta traz as decisões e o id de cada uma; a contagem tem duas formas, lidas por ``_total``.
+# Onde a resposta traz a contagem (o ``hits.total`` do Elasticsearch 7, ``{"value", "relation"}``), as decisões e
+# o id de cada uma.
 _RESPOSTA = RespostaJson(("hits", "total", "value"), ("hits", "hits"), "_id")
 
 
@@ -214,9 +208,7 @@ def cjsg_download_manager(
         por_pagina=RESULTS_PER_PAGE,
         piso=PISO_DATA_JULGAMENTO,
         buscar=_get_page,
-        contar_resultados=_total,
-        itens=_RESPOSTA.lista,
-        chave=_RESPOSTA.chave_de,
+        **leitores_json(_RESPOSTA),
         parse=cjsg_parse_manager,
         sleep_time=sleep_time,
         nome_dos_itens="decisões",
