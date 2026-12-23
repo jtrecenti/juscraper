@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/setup.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="Para a maioria dos tribunais, basta instalar o pacote com pip install juscraper(ou uv add juscraper, se você usa o gerenciador de projetos uv). Esta página explica onde rodar o juscraper, o que alg..." />
-<meta name="description" content="Para a maioria dos tribunais, basta instalar o pacote com pip install juscraper(ou uv add juscraper, se você usa o gerenciador de projetos uv). Esta página explica onde rodar o juscraper, o que alg..." />
+<meta property="og:description" content="Recomendamos o uv. Em um projeto gerenciado pelo uv, instale a versão publicada com uv add juscraper. Se ainda não tem um projeto, siga os primeiros passos. Em um ambiente virtual ativo, use uv pip..." />
+<meta name="description" content="Recomendamos o uv. Em um projeto gerenciado pelo uv, instale a versão publicada com uv add juscraper. Se ainda não tem um projeto, siga os primeiros passos. Em um ambiente virtual ativo, use uv pip..." />
 
 <link rel="alternate" type="text/markdown" href="setup.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="genindex.html"><link rel="search" title="Buscar" href="search.html"><link rel="next" title="Usar com assistentes de IA" href="para-ias.html"><link rel="prev" title="O que dá para coletar" href="o-que-coletar.html">
@@ -455,11 +455,15 @@
         <article role="main" id="furo-main-content">
           <section id="instalacao-e-acesso">
 <h1>Instalação e acesso<a class="headerlink" href="#instalacao-e-acesso" title="Link para este cabeçalho">¶</a></h1>
-<p>Para a maioria dos tribunais, basta instalar o pacote com <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">juscraper</span></code>
-(ou <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">add</span> <span class="pre">juscraper</span></code>, se você usa o gerenciador de projetos uv). Esta página
-explica onde rodar o juscraper, o que alguns tribunais pedem além disso (os
-extras opcionais e o login no gov.br do JusBR e do PDPJ) e quais portais
-bloqueiam o acesso automatizado.</p>
+<p>Recomendamos o <a class="reference external" href="https://docs.astral.sh/uv/">uv</a>. Em um projeto gerenciado pelo uv,
+instale a versão publicada com <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">add</span> <span class="pre">juscraper</span></code>. Se ainda não tem um projeto,
+siga os <a class="reference internal" href="primeiros-passos.html"><span class="std std-doc">primeiros passos</span></a>.</p>
+<p>Em um ambiente virtual ativo, use <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">pip</span> <span class="pre">install</span> <span class="pre">juscraper</span></code> ou <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">juscraper</span></code>.
+Para testar a versão de desenvolvimento em um projeto uv, instale diretamente do GitHub.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>add<span class="w"> </span>git+https://github.com/jtrecenti/juscraper.git
+</pre></div>
+</div>
+<p>Com pip, o comando equivalente é <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">git+https://github.com/jtrecenti/juscraper.git</span></code>.</p>
 <section id="onde-rodar">
 <h2>Onde rodar<a class="headerlink" href="#onde-rodar" title="Link para este cabeçalho">¶</a></h2>
 <p>Rode o juscraper numa conexão residencial no Brasil, como a internet de casa.
@@ -481,6 +485,23 @@ recusa que a conexão residencial não recebe;</p></li>
 <p>Uma falha num desses ambientes não quer dizer, sozinha, que o portal mudou ou
 que o juscraper quebrou. Antes de relatar o problema, repita a chamada numa
 conexão residencial no Brasil.</p>
+<section id="stm">
+<h3>STM<a class="headerlink" href="#stm" title="Link para este cabeçalho">¶</a></h3>
+<p>O <a class="reference external" href="https://jurisprudencia.stm.jus.br/">portal de jurisprudência do STM</a> fica
+atrás de um WAF (um filtro de acesso que protege o site) que recusou todo
+pedido vindo de um endereço IP de datacenter fora do Brasil. A recusa veio numa
+página “Request Rejected” entregue como resposta de sucesso, HTTP 200
+(verificação de 16 de novembro de 2026). Nesse caso:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code> levantam
+<code class="docutils literal notranslate"><span class="pre">BotChallengeBlockedError</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">baixar_modais</span></code>, <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> interrompem o
+lote com <code class="docutils literal notranslate"><span class="pre">motivo_falha=&quot;bloqueio_anti_bot&quot;</span></code> (com <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>, levantam
+<code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>).</p></li>
+</ul>
+<p>As sessões de julgamento e as pautas (<code class="docutils literal notranslate"><span class="pre">listar_sessoes</span></code>, <code class="docutils literal notranslate"><span class="pre">pautas</span></code>) vêm do eproc de
+segundo grau, que não fica atrás desse WAF.</p>
+</section>
 </section>
 <section id="extras-opcionais">
 <h2>Extras opcionais<a class="headerlink" href="#extras-opcionais" title="Link para este cabeçalho">¶</a></h2>
@@ -489,8 +510,8 @@ apresenta na conexão segura (o <em>handshake</em> TLS) do mesmo jeito que um na
 ou a quem resolve um CAPTCHA de imagem. Os pacotes que fazem isso são grandes,
 por isso não vêm na instalação padrão. Eles são <em>extras</em>: partes opcionais do
 juscraper que você instala só quando precisa.</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'juscraper[tls]'</span><span class="w">     </span><span class="c1"># ou: uv add 'juscraper[tls]'</span>
-pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'juscraper[navegador,captcha]'</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'juscraper[tls]'</span><span class="w">     </span><span class="c1"># ou: pip install 'juscraper[tls]'</span>
+uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'juscraper[navegador,captcha]'</span>
 </pre></div>
 </div>
 <div class="table-wrapper colwidths-auto docutils container">
@@ -504,7 +525,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'jusc
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">navegador</span></code></p></td>
 <td><p>Playwright</p></td>
-<td><p>STF (todos os métodos, a menos que o raspador receba um <code class="docutils literal notranslate"><span class="pre">waf_token</span></code>) e <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode <code class="docutils literal notranslate"><span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code>. Também o <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code> do JusBR e do PDPJ (ver abaixo), que usa o navegador já instalado no computador.</p></td>
+<td><p>STF (todos os métodos, a menos que o raspador receba um <code class="docutils literal notranslate"><span class="pre">waf_token</span></code>) e <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> (ou <code class="docutils literal notranslate"><span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> no ambiente virtual ativo). Também o <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code> do JusBR e do PDPJ (ver abaixo), que usa o navegador já instalado no computador.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tls</span></code></p></td>
 <td><p>curl_cffi</p></td>
@@ -530,7 +551,7 @@ extra <code class="docutils literal notranslate"><span class="pre">navegador</sp
 Microsoft Edge instalado no computador, com um perfil temporário, no portal de
 serviços do PDPJ. Você entra com a sua conta gov.br, o token é capturado e a
 janela fecha sozinha:</p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'juscraper[navegador]'</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'juscraper[navegador]'</span>
 </pre></div>
 </div>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
@@ -693,7 +714,6 @@ sozinho depois de uns 10 minutos.</p></li>
 <li><p><strong>Akamai (TRF3) e Cloudflare (<code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TRF1):</strong> o extra <code class="docutils literal notranslate"><span class="pre">tls</span></code> faz a conexão
 se apresentar como a de um navegador.</p></li>
 <li><p><strong>F5 (TJRO e TRF6):</strong> passam com os cabeçalhos que um navegador manda.</p></li>
-<li><p><strong>STM:</strong> o filtro só barra endereços IP de fora do Brasil (ver abaixo).</p></li>
 </ul>
 </section>
 <section id="captcha-num-chrome-comum">
@@ -887,24 +907,6 @@ só (22 de dezembro de 2026). O <code class="docutils literal notranslate"><span
 <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> com esta explicação; o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> não é afetado. Veja a
 <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/370">issue #370</a>.</p>
 </section>
-<section id="stm">
-<h3>STM<a class="headerlink" href="#stm" title="Link para este cabeçalho">¶</a></h3>
-<p>O <a class="reference external" href="https://jurisprudencia.stm.jus.br/">portal de jurisprudência do STM</a> fica
-atrás de um WAF (um filtro de acesso que protege o site) que recusou todo
-pedido vindo de um endereço IP de datacenter fora do Brasil. A recusa veio numa
-página “Request Rejected” entregue como resposta de sucesso, HTTP 200
-(verificação de 16 de novembro de 2026). Nesse caso:</p>
-<ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code> levantam
-<code class="docutils literal notranslate"><span class="pre">BotChallengeBlockedError</span></code>;</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">baixar_modais</span></code>, <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> interrompem o
-lote com <code class="docutils literal notranslate"><span class="pre">motivo_falha=&quot;bloqueio_anti_bot&quot;</span></code> (com <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>, levantam
-<code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>).</p></li>
-</ul>
-<p>Tente outra conexão, como uma conexão residencial no Brasil. As sessões de
-julgamento e as suas pautas (<code class="docutils literal notranslate"><span class="pre">listar_sessoes</span></code>, <code class="docutils literal notranslate"><span class="pre">pautas</span></code>) vêm do eproc de
-segundo grau, que não fica atrás desse WAF.</p>
-</section>
 </section>
 </section>
 
@@ -967,7 +969,10 @@ segundo grau, que não fica atrás desse WAF.</p>
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">Instalação e acesso</a><ul>
-<li><a class="reference internal" href="#onde-rodar">Onde rodar</a></li>
+<li><a class="reference internal" href="#onde-rodar">Onde rodar</a><ul>
+<li><a class="reference internal" href="#stm">STM</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#extras-opcionais">Extras opcionais</a></li>
 <li><a class="reference internal" href="#login-no-jusbr-e-no-pdpj">Login no JusBR e no PDPJ</a></li>
 <li><a class="reference internal" href="#portais-bloqueados">Portais bloqueados</a><ul>
@@ -981,7 +986,6 @@ segundo grau, que não fica atrás desse WAF.</p>
 <li><a class="reference internal" href="#trf2">TRF2</a></li>
 <li><a class="reference internal" href="#trf4">TRF4</a></li>
 <li><a class="reference internal" href="#tjba">TJBA</a></li>
-<li><a class="reference internal" href="#stm">STM</a></li>
 </ul>
 </li>
 </ul>

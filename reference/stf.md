@@ -150,7 +150,7 @@ O máximo é o limite da API.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f0faf7ec220>
+  - **func** = <function \_reject_bool at 0x7fbd0f6e4400>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
