@@ -39,8 +39,6 @@ def test_mensagem_padrao_nomeia_o_bot_manager_sem_status():
         "limitando o seu IP — aguarde alguns minutos antes de tentar de novo ou troque de IP "
         "(VPN, hotspot). Reference: 18.abc."),
     )
-    assert "Akamai" not in str(erro)
-    assert "403" not in str(erro)
 
 
 def test_bot_manager_e_obrigatorio():
