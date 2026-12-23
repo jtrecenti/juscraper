@@ -94,6 +94,7 @@ _TEXTOS_INTEIROS: dict[str, tuple[str, Decisoes, str]] = {
 # ``<nmRelator>`` do ``inteiro_teor_completo_acordao_saj``. Escolhidas à mão em 23/12/2026, entre as mais curtas.
 _RELATOR_SAJ: dict[str, tuple[str, Decisoes, str]] = {
     "cabecalho": ("20120045991", "Decisão", "808016"),
+    "cabecalho_com_hifen": ("20060073623", "Decisão", "83878"),  # "Relator - Juiz FULANO", das decisões antigas
     "assinatura": ("20110125193", "Acórdão", "629539"),
     "sem_relator": ("20040030037", "Decisão", "1588452"),  # ato ordinatório da Presidência
 }

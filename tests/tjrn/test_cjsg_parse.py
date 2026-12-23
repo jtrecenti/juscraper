@@ -187,6 +187,7 @@ def test_cjsg_parse_sem_assinatura_do_teor_usa_a_da_ementa(teor):
     ("inteiro_teor_completo_acordao_saj", "Des. Joao Reboucas"),  # a marcação <nmRelator>
     # a linha "Relator:" do cabeçalho, e não a assinatura, abreviada ("Sulamita B. Pacheco")
     ("relator_saj_cabecalho", "Desembargadora Sulamita Bezerra Pacheco (convocada)"),
+    ("relator_saj_cabecalho_com_hifen", "Juiz Virgílio Fernandes (Convocado)"),  # "Relator - ", das decisões antigas
     ("relator_saj_assinatura", "Desembargador Aderson Silvino"),  # o nome antes de "Relator", no fim
     ("relator_saj_sem_relator", None),  # ato da Presidência, sem relator
 ])
@@ -198,6 +199,18 @@ def test_relator_do_saj_sai_do_texto_e_nao_do_magistrado(sample, relator):
 
     assert linha["relator"] == relator
     assert bruto["hits"]["hits"][0]["_source"]["magistrado"] not in {relator, None}
+
+
+def test_relator_do_saj_no_cabecalho_com_hifen():
+    """Nas decisões antigas do SAJ (2006), o rótulo leva travessão ("Relator - Juiz FULANO"), e o relator sai dele.
+
+    Sem o corpo, a assinatura, que traz o mesmo nome, não conta.
+    """
+    bruto = json.loads(load_sample("tjrn", "cjsg/relator_saj_cabecalho_com_hifen.json"))
+    fonte = bruto["hits"]["hits"][0]["_source"]
+    fonte["inteiro_teor"] = fonte["inteiro_teor"].split("DECISÃO")[0]
+
+    assert cjsg_parse_manager([bruto]).iloc[0]["relator"] == "Juiz Virgílio Fernandes (Convocado)"
 
 
 def test_relator_do_saj_em_toda_linha_da_busca():

@@ -12,6 +12,7 @@ from itertools import count
 
 import pandas as pd
 import pytest
+import requests
 import responses
 
 import juscraper as jus
@@ -383,6 +384,18 @@ def test_erro_do_servidor_persistente_diz_que_foi_o_servidor():
         jus.scraper("tse").cjsg("outdoor", paginas=1)
 
     assert _tokens_enviados() == ["token-1", "token-2", "token-3"]
+
+
+@responses.activate
+@pytest.mark.usefixtures("tokens")
+def test_403_nao_se_repete():
+    """O 403 da busca não é passageiro: sai na primeira resposta, sem gastar outro token."""
+    responses.add(responses.POST, URL_TSE, status=403)
+
+    with pytest.raises(requests.HTTPError, match="403"):
+        jus.scraper("tse").cjsg("outdoor", paginas=1)
+
+    assert _tokens_enviados() == ["token-1"]
 
 
 @responses.activate

@@ -34,7 +34,7 @@ from ...core.failures import (
     motivo_de_varios_pedidos,
     rotulo_do_documento,
 )
-from ...core.http import HTTPScraper, RequestPolicy
+from ...core.http import STATUS_PASSAGEIROS, HTTPScraper, RequestPolicy
 from ...core.tabelas import tabela
 from ...utils.consulta_em_lote import LoteDeItens
 from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
@@ -128,11 +128,6 @@ class _Recurso(NamedTuple):
     colunas: tuple[str, ...]
 
 
-# Status retentáveis dos dois perfis: os do core sem o 403. No PDPJ, com token
-# válido, o 403 nega um recurso só (um documento sigiloso, por exemplo), e
-# retentar gastaria as tentativas numa resposta que não muda.
-_STATUS_RETENTAVEIS = frozenset({429, 500, 502, 503, 504})
-
 # 6 tentativas com base 2.0 esperam 2, 4, 8, 16 e 32 s entre elas, perto do
 # retry que o agregador tinha antes da política do core. Menos tentativas
 # contariam como instabilidade da API o que antes passava na quarta.
@@ -141,14 +136,14 @@ _PERFIS_HTTP: dict[str, RequestPolicy] = {
         timeout=30.0,
         max_retries=6,
         base_backoff=2.0,
-        retryable_statuses=_STATUS_RETENTAVEIS,
+        retryable_statuses=STATUS_PASSAGEIROS,
         retry_on_timeout=True,
     ),
     PERFIL_DOCUMENTO: RequestPolicy(
         timeout=60.0,
         max_retries=6,
         base_backoff=2.0,
-        retryable_statuses=_STATUS_RETENTAVEIS,
+        retryable_statuses=STATUS_PASSAGEIROS,
         retry_on_timeout=True,
     ),
 }
