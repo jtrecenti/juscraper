@@ -90,31 +90,34 @@ def test_item_que_falhou_fica_com_a_linha_de_falha_e_e_pedido_de_novo(tmp_path):
 
 
 _COM_DADOS: list[dict[str, Any]] = [{"processo": "a", "doc": i, "motivo_falha": None} for i in range(2)]
+_SEM_DADOS: list[dict[str, Any]] = [{"processo": "a", "doc": None, "motivo_falha": MOTIVO_CONEXAO}]
 # O documento 1 falhou por motivo passageiro: o item tem dados, e a retomada o pede de novo.
-_COM_DADOS_E_PASSAGEIRA: list[dict[str, Any]] = [
-    _COM_DADOS[0],
-    {"processo": "a", "doc": None, "motivo_falha": MOTIVO_CONEXAO},
-]
-_SEM_DADOS = [{"processo": "a", "doc": None, "motivo_falha": MOTIVO_CONEXAO}]
+_COM_DADOS_E_PASSAGEIRA = [_COM_DADOS[0], *_SEM_DADOS]
 _NAO_ACHADO = [{"processo": "a", "doc": None, "motivo_falha": None}]
 
 
-def _sem_dados(tabela) -> bool:
+def _sem_dados(tabela: pd.DataFrame) -> bool:
     return bool(tabela["doc"].isna().all())
 
 
-def _coletar_em_sequencia(
-    pasta, respostas: list[list[dict[str, Any]]], *, sem_dados: bool = True, refazer: bool = False
-) -> tuple[pd.DataFrame, list[str]]:
-    """Coleta o processo ``"a"``, que devolve a próxima das ``respostas`` a cada pedido; a pasta lida e os pedidos."""
-    pedidos: list[str] = []
+def _coleta_em_sequencia(
+    respostas: dict[str, list[list[dict[str, Any]]]],
+    pedidos: list[str],
+    *,
+    sem_dados: bool = True,
+    refazer: bool = False,
+) -> ColetaPorItem[str]:
+    """Cada processo devolve a próxima das ``respostas`` dele a cada pedido, anotado em ``pedidos``.
+
+    A resposta com o motivo do bloqueio vai também para o item, e encerra o lote.
+    """
 
     def consultar(processo: str) -> LinhasDoItem:
         pedidos.append(processo)
-        linhas = respostas.pop(0)
-        return LinhasDoItem(linhas, None)
+        linhas = [{**linha, "processo": processo} for linha in respostas[processo].pop(0)]
+        return LinhasDoItem.das_linhas(linhas)
 
-    coleta = ColetaPorItem(
+    return ColetaPorItem(
         LoteDeItens(
             consultar,
             lambda processo, motivo: LinhasDoItem(
@@ -127,6 +130,14 @@ def _coletar_em_sequencia(
         _tabela,
         chamada=Chamada("TESTE", "documentos"),
     )
+
+
+def _coletar_em_sequencia(
+    pasta, respostas: list[list[dict[str, Any]]], *, sem_dados: bool = True, refazer: bool = False
+) -> tuple[pd.DataFrame, list[str]]:
+    """O processo ``"a"`` com as ``respostas``, na ``pasta``: a pasta lida e os pedidos."""
+    pedidos: list[str] = []
+    coleta = _coleta_em_sequencia({"a": respostas}, pedidos, sem_dados=sem_dados, refazer=refazer)
     return coletar_linhas_por_item(["a"], coleta, inp=_Lote(processos=["a"], retomada=pasta)), pedidos
 
 
@@ -165,49 +176,27 @@ def test_consulta_refeita_sem_dados_substitui_o_item_gravado_sem_dados(tmp_path)
     assert pedidos == []
 
 
-def test_pasta_sem_a_marca_de_dados_mantem_so_o_item_gravado_sem_falha(tmp_path):
-    """Na pasta gravada sem ``sem_dados`` (a de antes da marca), só o item sem falha que ``refazer`` refaz é mantido."""
-    passageira = tmp_path / "passageira"
-    _coletar_em_sequencia(passageira, [_COM_DADOS_E_PASSAGEIRA], sem_dados=False)
-    substituida, _ = _coletar_em_sequencia(passageira, [_SEM_DADOS])
-    assert _motivos(substituida) == [MOTIVO_CONEXAO]
-
-    sem_falha = tmp_path / "sem_falha"
-    gravada, _ = _coletar_em_sequencia(sem_falha, [_COM_DADOS], sem_dados=False)
+def test_item_refeito_por_refazer_e_mantido_na_pasta_gravada_sem_o_gancho(tmp_path):
+    """A linha gravada é lida na hora: a pasta gravada antes de ``sem_dados`` existir também a mantém."""
+    pasta = tmp_path / "r"
+    gravada, _ = _coletar_em_sequencia(pasta, [_COM_DADOS], sem_dados=False)
     with pytest.warns(UserWarning, match="a: conexao"):
-        mantida, pedidos = _coletar_em_sequencia(sem_falha, [_SEM_DADOS], refazer=True)
+        mantida, pedidos = _coletar_em_sequencia(pasta, [_SEM_DADOS], refazer=True)
     assert pedidos == ["a"]
     pd.testing.assert_frame_equal(mantida, gravada)
 
 
 def test_lote_parado_leva_os_itens_mantidos_numa_nota_do_erro(tmp_path):
     """O lote que para em erro não emite o aviso, que tornado erro tomaria o lugar dele: o erro leva uma nota."""
-    pasta = tmp_path / "r"
     processos = ["a", "b", "c"]
-    respostas = {"a": [_COM_DADOS_E_PASSAGEIRA, _SEM_DADOS], "b": [_SEM_DADOS], "c": [_SEM_DADOS]}
-
-    def consultar(processo: str) -> LinhasDoItem:
-        if processo == "b" and not respostas["b"]:
-            bloqueio = MOTIVO_BLOQUEIO_ANTI_BOT
-            return LinhasDoItem([{"processo": "b", "doc": None, "motivo_falha": bloqueio}], bloqueio)
-        return LinhasDoItem([{**linha, "processo": processo} for linha in respostas[processo].pop(0)], None)
-
-    coleta = ColetaPorItem(
-        LoteDeItens(
-            consultar,
-            lambda processo, motivo: LinhasDoItem(
-                [{"processo": processo, "doc": None, "motivo_falha": motivo}], motivo
-            ),
-            sleep_time=0,
-            sem_dados=_sem_dados,
-        ),
-        _tabela,
-        chamada=Chamada("TESTE", "documentos"),
-    )
-    coletar_linhas_por_item(processos, coleta, inp=_Lote(processos=processos, retomada=pasta))
+    bloqueio = [{"doc": None, "motivo_falha": MOTIVO_BLOQUEIO_ANTI_BOT}]
+    respostas = {"a": [_COM_DADOS_E_PASSAGEIRA, _SEM_DADOS], "b": [_SEM_DADOS, bloqueio], "c": [_SEM_DADOS]}
+    coleta = _coleta_em_sequencia(respostas, [])
+    inp = _Lote(processos=processos, retomada=tmp_path / "r")
+    coletar_linhas_por_item(processos, coleta, inp=inp)
 
     with pytest.raises(ColetaParcialError) as erro:
-        coletar_linhas_por_item(processos, coleta, inp=_Lote(processos=processos, retomada=pasta))
+        coletar_linhas_por_item(processos, coleta, inp=inp)
     assert any("a: conexao" in nota for nota in notas_do_erro(erro.value))
 
 

@@ -38,13 +38,11 @@ def linha_cpopg(cnj: object, status_consulta: str, motivo: str | None = None, **
     }
 
 
-def sem_detalhes(tabela: pd.DataFrame | Mapping[str, pd.DataFrame]) -> bool:
+def sem_detalhes(tabela: pd.DataFrame) -> bool:
     """Se nenhuma linha do CNJ tem os detalhes de um processo: só a de :func:`linha_cpopg` tem ``status_consulta``.
 
     É o ``sem_dados`` de :class:`~juscraper.utils.consulta_em_lote.LoteDeItens` do ``cpopg``.
     """
-    if isinstance(tabela, Mapping):
-        tabela = next(iter(tabela.values()))
     return "status_consulta" in tabela.columns and bool(tabela["status_consulta"].notna().all())
 
 

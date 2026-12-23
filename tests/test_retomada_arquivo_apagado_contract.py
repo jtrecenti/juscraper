@@ -29,13 +29,14 @@ from juscraper.courts.trf1.client import APLICACAO_2G as TRF1_2G
 from juscraper.courts.trf3.client import APLICACAO_1G as TRF3_1G
 from juscraper.courts.trf3.client import APLICACAO_2G as TRF3_2G
 from tests import _pje_api
-from tests._helpers import PDF_FALSO, load_sample, load_sample_bytes
+from tests._helpers import PDF_FALSO
 from tests._retomada_pasta_completa import DOWNLOADS_EM_LOTE, Chamada, acordao_do_cjsg
 from tests.schemas._registro import INPUT_SCHEMAS, parametros_explicitos, raspadores, resolve
 from tests.tjpe import _cpopg_contract as tjpe
 from tests.trf5 import _cpopg as trf5
+from tests.trf5._cpopg import _busca as trf5_busca
+from tests.trf5._cpopg import _formulario as trf5_formulario
 from tests.trf5._cpopg import _peca as trf5_peca
-from tests.trf5._cpopg import registrar_ate_o_detalhe as trf5_ate_o_detalhe
 
 _AMOSTRAS = Path(__file__).parent
 
@@ -65,16 +66,13 @@ def _pecas_do_trf(sigla: str, registrar_portal: Callable[[], None], cnj: str) ->
 
 
 def _trf5() -> None:
-    trf5_ate_o_detalhe()
+    trf5.registrar_ate_o_detalhe()
     trf5_peca()
 
 
 def _trf5_sem_o_processo() -> None:
-    responses.add(
-        responses.GET, trf5.LIST_URL, body=load_sample_bytes("trf5", "cpopg/form_initial.html"),
-        content_type=trf5.HTML_LATIN1,
-    )
-    responses.add(responses.POST, trf5.LIST_URL, body=load_sample("trf5", "cpopg/search_no_results.html"))
+    trf5_formulario()
+    trf5_busca("search_no_results.html")
 
 
 def _tjpe() -> None:
@@ -220,15 +218,16 @@ def test_retomada_baixa_de_novo_o_arquivo_apagado(chave, mocker, tmp_path):
     assert not responses.calls, "com o arquivo de volta, a pasta completa não pede nada"
 
 
-def _gravar_e_apagar_uma_peca(chave: tuple[str, str], mocker, pasta: Path) -> tuple[pd.DataFrame, Path, bytes]:
-    """Grava a pasta com o portal normal, apaga a última peça e limpa o portal simulado."""
+def _gravar_e_apagar_uma_peca(chave: tuple[str, str], mocker, pasta: Path) -> tuple[Chamada, pd.DataFrame, Path, bytes]:
+    """Grava a pasta com o portal normal, apaga a última peça e limpa o portal simulado; devolve também a chamada."""
     mocker.patch("time.sleep")
-    gravada = PECAS[chave].registrar(mocker)(pasta)
+    chamar = PECAS[chave].registrar(mocker)
+    gravada = chamar(pasta)
     apagada = Path(_caminhos(gravada)[-1])
     conteudo = apagada.read_bytes()
     apagada.unlink()
     responses.reset()
-    return gravada, apagada, conteudo
+    return chamar, gravada, apagada, conteudo
 
 
 @pytest.mark.parametrize("chave", list(PECAS), ids=[".".join(chave) for chave in PECAS])
@@ -236,19 +235,14 @@ def _gravar_e_apagar_uma_peca(chave: tuple[str, str], mocker, pasta: Path) -> tu
 def test_retomada_pede_so_a_peca_apagada(chave, mocker, tmp_path):
     """A consulta refeita pede de novo só a peça que falta: as que estão em ``diretorio`` ficam sem pedido."""
     pasta = tmp_path / "pasta"
-    gravada, apagada, conteudo = _gravar_e_apagar_uma_peca(chave, mocker, pasta)
-    assert len(_caminhos(gravada)) >= 1
-    chamar = PECAS[chave].registrar(mocker)
+    chamar, gravada, apagada, conteudo = _gravar_e_apagar_uma_peca(chave, mocker, pasta)
+    PECAS[chave].registrar(mocker)
 
     pd.testing.assert_frame_equal(chamar(pasta), gravada)
 
     pedidas = [url for call in responses.calls if (url := str(call.request.url)).startswith(PECAS[chave].peca_url)]
     assert len(pedidas) == 1, f"só a peça apagada é pedida, de {len(_caminhos(gravada))}: {pedidas}"
     assert apagada.read_bytes() == conteudo
-
-
-def _sem_portal() -> None:
-    """Nenhuma rota: todo pedido falha por conexão (o ``responses`` recusa a URL não registrada)."""
 
 
 @pytest.mark.parametrize("falha", ["sem_o_processo", "sem_conexao"])
@@ -258,14 +252,14 @@ def test_consulta_refeita_sem_o_processo_mantem_a_linha_gravada(chave, falha, mo
     """A consulta refeita que não acha o processo, ou que falha, não apaga a linha gravada; a seguinte recupera.
 
     Antes, a linha gravada com os dados do processo dava lugar à linha só com ``id_cnj``: sem o processo na
-    busca, sem motivo nem peças, e o processo nunca mais era pedido.
+    busca, sem motivo nem peças, e o processo nunca mais era pedido. Sem rota registrada, todo pedido falha
+    por conexão (o ``responses`` recusa a URL).
     """
     pecas = PECAS[chave]
     pasta = tmp_path / "pasta"
-    gravada, apagada, conteudo = _gravar_e_apagar_uma_peca(chave, mocker, pasta)
-    chamar = PECAS[chave].registrar(mocker)
-    responses.reset()
-    (pecas.sem_o_processo if falha == "sem_o_processo" else _sem_portal)()
+    chamar, gravada, apagada, conteudo = _gravar_e_apagar_uma_peca(chave, mocker, pasta)
+    if falha == "sem_o_processo":
+        pecas.sem_o_processo()
 
     with pytest.warns(UserWarning, match=f"consulta refeita voltou sem os dados de 1 item.*{pecas.cnj}"):
         mantida = chamar(pasta)

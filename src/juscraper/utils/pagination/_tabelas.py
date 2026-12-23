@@ -76,6 +76,11 @@ def valor_da_primeira_linha(conteudo: bytes, coluna: str) -> object:
     return valores[0] if valores else None
 
 
+def tabela_de_bytes(conteudo: bytes) -> pd.DataFrame:
+    """A tabela serializada por :func:`em_bytes`."""
+    return _para_pandas(**_ler(conteudo))
+
+
 def _para_pandas(colunas: list[str], tipos: list[str], valores: list[list[Any]]) -> pd.DataFrame:
     series = [pd.Series(coluna, dtype=tipo) for coluna, tipo in zip(valores, tipos, strict=True)]
     tabela = pd.concat(series, axis=1, ignore_index=True) if series else pd.DataFrame()
