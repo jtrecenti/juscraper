@@ -557,6 +557,13 @@ Define a pasta dos downloads.
 >>> tse.set_download_path("dados/tse")
 ```
 
+#### *property* url_cpopg *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+a raiz das páginas do `cpopg`.
+
+* **Type:**
+  `BASE_URL` mais `CPOPG_PATH`
+
 ## Schemas de entrada
 
 Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
@@ -592,7 +599,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fc2747d4720>
+  - **func** = <function \_ja_convertida at 0x7f3f216e0720>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -600,7 +607,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fc2747d4720>
+  - **func** = <function \_ja_convertida at 0x7f3f216e0720>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -620,7 +627,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fc2747d4720>
+  - **func** = <function \_ja_convertida at 0x7f3f216e0720>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -628,7 +635,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fc2747d4720>
+  - **func** = <function \_ja_convertida at 0x7f3f216e0720>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj

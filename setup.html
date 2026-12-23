@@ -525,7 +525,7 @@ uv<span class="w"> </span>add<span class="w"> </span><span class="s1">'juscraper
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">navegador</span></code></p></td>
 <td><p>Playwright</p></td>
-<td><p>STF (todos os métodos, a menos que o raspador receba um <code class="docutils literal notranslate"><span class="pre">waf_token</span></code>) e <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> (ou <code class="docutils literal notranslate"><span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> no ambiente virtual ativo). Também o <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code> do JusBR e do PDPJ (ver abaixo), que usa o navegador já instalado no computador.</p></td>
+<td><p>STF (todos os métodos, a menos que o raspador receba um <code class="docutils literal notranslate"><span class="pre">waf_token</span></code>) e <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">run</span> <span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> (ou <code class="docutils literal notranslate"><span class="pre">playwright</span> <span class="pre">install</span> <span class="pre">chromium</span></code> no ambiente virtual ativo). Também o <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code> do JusBR e do PDPJ (ver abaixo), o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TSE e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJMS, que usam o navegador já instalado no computador (ver <a class="reference internal" href="#tse">TSE</a> e <a class="reference internal" href="#tjms">TJMS</a>).</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">tls</span></code></p></td>
 <td><p>curl_cffi</p></td>
@@ -629,7 +629,7 @@ seção seguinte explica.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
 <td><p>Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido</p></td>
 <td><p>um token a cada busca</p></td>
-<td><p>sem <code class="docutils literal notranslate"><span class="pre">cpopg</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code> gera o token num Chrome comum, um a cada 3 s</p></td>
 <td><p>token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada</p></td>
 </tr>
 <tr class="row-even"><td><p>TJAP</p></td>
@@ -738,7 +738,11 @@ Foram 10 buscas seguidas, todas com resultado.</p></li>
 <li><p><strong>TJMS:</strong> o reCAPTCHA v3 da consulta de processos de 1º grau entrega o
 token sozinho. Seis buscas com 8 s entre elas deram certo; dez buscas em
 rajada foram todas recusadas, porque a nota que o reCAPTCHA dá ao navegador
-cai com a pressa.</p></li>
+cai com a pressa. No dia seguinte, 23 de dezembro, o token saiu em 0,2 a
+16 s, e o intervalo foi medido de novo: com 2 s entre as buscas, 10 de 10
+deram certo; com 4 s, 40 de 40; em rajada (menos de 1 s), 1 de 10, e 6 de
+10 com uma sessão nova a cada busca. Depois de 4 recusas seguidas, a busca
+feita 4 s depois passou.</p></li>
 <li><p><strong>TJMA:</strong> o reCAPTCHA entregou o token em 1,1 s, sem o desafio de imagens
 que mostrou em 10 de dezembro. Mas o portal também confere um CAPTCHA de
 texto, e o leitor de imagens do extra <code class="docutils literal notranslate"><span class="pre">captcha</span></code> (o <code class="docutils literal notranslate"><span class="pre">txtcaptcha</span></code>) errou as 9
@@ -756,7 +760,8 @@ para aquela busca só.</p>
 o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJMS, com o navegador usado só para obter o token que o portal
 entrega sem desafio. Nos portais que pedem um clique ou um arrasto a cada
 busca, ele serviria só para poucas buscas, com uma pessoa ao lado. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>
-do TSE já usa esse caminho (ver <a class="reference internal" href="#tse">TSE</a>); os demais raspadores ainda não.
+do TSE e o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJMS já usam esse caminho (ver <a class="reference internal" href="#tse">TSE</a> e
+<a class="reference internal" href="#tjms">TJMS</a>); os demais raspadores ainda não.
 Antes de contar com ele, considere que:</p>
 <ul class="simple">
 <li><p><strong>Precisa de janela.</strong> Como o <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code>, só funciona num computador
@@ -808,6 +813,46 @@ explicação. O
 diagnóstico completo está em
 <a class="reference external" href="https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md"><code class="docutils literal notranslate"><span class="pre">docs/captcha/tjgo_captcha.md</span></code></a>;
 veja também a <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/436">issue #436</a>.</p>
+</section>
+<section id="tjms">
+<h3>TJMS<a class="headerlink" href="#tjms" title="Link para este cabeçalho">¶</a></h3>
+<p>A <a class="reference external" href="https://esaj.tjms.jus.br/cpopg5/open.do">consulta de processos de 1º grau do TJMS</a>
+exige, a cada busca, um token do Google reCAPTCHA v3, que não mostra caixa e dá
+uma nota ao navegador, e um código de controle (<code class="docutils literal notranslate"><span class="pre">uuidCaptcha</span></code>) que o portal
+entrega à sessão. O servidor confere os dois: o token vale uma busca só, e o
+código, só na sessão que o pediu. Sem eles, ou com um token recusado, o portal
+devolve o formulário da busca (HTTP 200), às vezes com o aviso “Esta página é
+protegida por reCAPTCHA e ocorreu um problema de validação” (verificado em 23
+de dezembro de 2026). Pedidos HTTP simples não geram o token, mas um Chrome
+comum o gera sem desafio, e o token vale também num pedido feito fora do
+navegador (ver <a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>).</p>
+<p>Por isso o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJMS abre o Chrome da máquina (ou o Chromium, ou o
+Edge) numa janela com perfil temporário, só para gerar os tokens, e a fecha ao
+terminar; os processos e os documentos vêm por pedidos HTTP comuns. Ele
+precisa do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de um computador com tela:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"juscraper[navegador]"</span>
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+
+<span class="n">tjms</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjms"</span><span class="p">)</span>  <span class="c1"># ou jus.scraper("tjms", navegador="/caminho/do/chrome")</span>
+<span class="n">tabelas</span> <span class="o">=</span> <span class="n">tjms</span><span class="o">.</span><span class="n">cpopg</span><span class="p">([</span><span class="s2">"0823846-34.2022.8.12.0001"</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>O raspador pede um token a cada 3 s no máximo, porque a nota do reCAPTCHA cai
+com a pressa: com 2 s entre as buscas, 10 de 10 deram certo, com 4 s, 40 de
+40, e em rajada, 1 de 10 (23 de dezembro de 2026). Cada processo leva assim
+pelo menos 3 s, cerca de 1.200 por hora. Se o portal recusa o token, o raspador tenta com outro,
+até 3 por processo; se recusa os 3, o processo sai com <code class="docutils literal notranslate"><span class="pre">captcha_esgotado</span></code>, e
+dois processos seguidos assim encerram o lote, com o resto marcado com o mesmo
+motivo, sem pedido. Se o Chrome não entrega o token (o reCAPTCHA mostrou um
+desafio ou a página não carregou), o lote para com <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code>. Nos
+dois casos, espere alguns minutos e peça de novo só os processos que
+falharam; com <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>, os já lidos não são pedidos de novo, e a pasta
+completa não abre o Chrome.</p>
+<p>O <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> não roda no Google Colab nem em CI. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> e os PDFs do
+acórdão e da sentença funcionam sem o Chrome. A consulta pública do TJMS não
+mostra os advogados das partes.</p>
 </section>
 <section id="tse">
 <h3>TSE<a class="headerlink" href="#tse" title="Link para este cabeçalho">¶</a></h3>
@@ -1010,6 +1055,7 @@ no seu navegador, o bloqueio acabou, e o <code class="docutils literal notransla
 <li><a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a></li>
 <li><a class="reference internal" href="#tjap">TJAP</a></li>
 <li><a class="reference internal" href="#tjgo">TJGO</a></li>
+<li><a class="reference internal" href="#tjms">TJMS</a></li>
 <li><a class="reference internal" href="#tse">TSE</a></li>
 <li><a class="reference internal" href="#tjse">TJSE</a></li>
 <li><a class="reference internal" href="#tjma">TJMA</a></li>

@@ -1,15 +1,15 @@
 # TJMS: Tribunal de Justiça de Mato Grosso do Sul
 
-Raspador das buscas de jurisprudência do Tribunal de Justiça de Mato Grosso do Sul, de segundo grau (`cjsg`) e de primeiro grau (`cjpg`), e dos PDFs das decisões que elas devolvem. O tribunal usa o sistema eSAJ. Este notebook mostra as duas buscas, os filtros, o download separado da leitura e o download dos PDFs das sentenças.
+Raspador das buscas de jurisprudência do Tribunal de Justiça de Mato Grosso do Sul, de segundo grau (`cjsg`) e de primeiro grau (`cjpg`), dos PDFs das decisões que elas devolvem e da consulta de processos de primeiro grau pelo número (`cpopg`). O tribunal usa o sistema eSAJ. Este notebook mostra as duas buscas, os filtros, o download separado da leitura, o download dos PDFs das sentenças e a consulta de processos.
 
-| Funcionalidade                     | Disponível   |
-|------------------------------------|--------------|
-| cjsg                               | Sim          |
-| cjpg                               | Sim          |
-| baixar_acordao / baixar_acordaos   | Sim          |
-| baixar_sentenca / baixar_sentencas | Sim          |
-| cpopg                              | Não          |
-| cposg                              | Não          |
+| Funcionalidade                     | Disponível                    |
+|------------------------------------|-------------------------------|
+| cjsg                               | Sim                           |
+| cjpg                               | Sim                           |
+| baixar_acordao / baixar_acordaos   | Sim                           |
+| baixar_sentenca / baixar_sentencas | Sim                           |
+| cpopg                              | Sim (com o Chrome da máquina) |
+| cposg                              | Não                           |
 
 ## Busca básica
 
@@ -31,7 +31,7 @@ df.head(3)
 
 ```myst-ansi
 Baixando CJSG TJMS: 100%|██████████| 2/2 [00:01<00:00,  1.74s/it]
-Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 10.62it/s]
+Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 44.10it/s]
 ```
 
 ## Colunas disponíveis
@@ -47,7 +47,7 @@ print(df['ementa'].iloc[0][:300])
 ```
 
 ```myst-ansi
-DIREITO PROCESSUAL CIVIL. AGRAVO INTERNO. RECURSO ESPECIAL. CONTA VINCULADA AO PASEP. DISTRIBUIÇÃO DO ÔNUS DA PROVA. TEMA REPETITIVO 1.300 DO STJ. LANÇAMENTOS REGISTRADOS SOB A RUBRICA FOPAG. PRETENSÃO DE REEXAME DA NATUREZA DAS MOVIMENTAÇÕES. IMPOSSIBILIDADE DE REEXAME FÁTICO-PROBATÓRIO. CONFORMIDA
+EMBARGOS DE DECLARAÇÃO EM APELAÇÃO CÍVEL – AÇÃO DE REPARAÇÃO DE DANOS POR ACIDENTE DE VEÍCULO C/C DANOS MORAIS – ERRO MATERIAL NA INDICAÇÃO DO VALOR CUJA MAJORAÇÃO FOI REJEITADA – CORREÇÃO – NATUREZA DO PRONUNCIAMENTO QUANTO AO ANTIGO PROPRIETÁRIO REGISTRAL – IMPROCEDÊNCIA COM RESOLUÇÃO DE MÉRITO –
 ```
 
 ## Filtros
@@ -70,7 +70,7 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 15.07it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 50.54it/s]
 ```
 
 ## Baixar e ler em etapas separadas
@@ -87,7 +87,7 @@ print('Files:', os.listdir(pasta))
 ```
 
 ```myst-ansi
-Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmpwusew_y1/cjsg/20261115215445
+Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmpqi6kn7ff/cjsg/20261223120017_sgyx9b4w
 Files: ['cjsg_00001.html']
 ```
 
@@ -102,7 +102,7 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 13.88it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 40.68it/s]
 ```
 
 ## Decisões de primeiro grau (`cjpg`)
@@ -120,8 +120,7 @@ sentencas.head(3)
 ```
 
 ```myst-ansi
-Baixando documentos: 100%|██████████| 1/1 [00:00<?, ?it/s]
-Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 53.33it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 109.35it/s]
 ```
 
 ## PDFs das sentenças (`baixar_sentencas`)
@@ -131,4 +130,26 @@ Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 5
 ```ipython3
 pdfs = tjms.baixar_sentencas(sentencas.head(3), diretorio=tmp)
 pdfs[['id_processo', 'caminho_sentenca', 'motivo_falha']]
+```
+
+## Processos de primeiro grau (`cpopg`)
+
+`cpopg()` recebe números de processo (CNJ) e devolve um dicionário de tabelas: `basicos` (uma linha por processo), `partes`, `movimentacoes`, `audiencias` e as demais da página do processo. O número que o portal não acha sai com `motivo_falha` igual a `nao_encontrado`.
+
+A busca exige, a cada processo, um token do Google reCAPTCHA v3 (um teste para barrar robôs, sem caixa, que dá uma nota ao navegador). O raspador abre o Chrome da máquina (ou o Chromium, ou o Edge) numa janela com perfil temporário, só para gerar os tokens, e a fecha ao terminar; as páginas vêm por pedidos HTTP comuns. Precisa do extra `navegador` (`pip install "juscraper[navegador]"`) e de um computador com tela: não roda no Google Colab. Como a nota do reCAPTCHA cai com a pressa, o raspador pede no máximo um token a cada 3 segundos. Mais detalhes em [Instalação e acesso](../setup.md#tjms).
+
+```ipython3
+processos = tjms.cpopg(["0823846-34.2022.8.12.0001", "0000001-00.2024.8.12.0001"])
+processos["basicos"][["id_processo", "classe", "assunto", "foro", "vara", "motivo_falha"]]
+```
+
+```myst-ansi
+Baixando processos: 100%|██████████| 2/2 [00:10<00:00,  5.10s/it]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 61.35it/s]
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_24309/3498913382.py:1: UserWarning: TJMSScraper.cpopg: 1 consulta(s) de processo falharam. Falhas: 0000001-00.2024.8.12.0001: nao_encontrado. nao_encontrado: a consulta pública não mostra o número, que pode não existir ou estar em segredo de justiça. Eles saem na tabela basicos, com o motivo em motivo_falha.
+  processos = tjms.cpopg(["0823846-34.2022.8.12.0001", "0000001-00.2024.8.12.0001"])
+```
+
+```ipython3
+processos["movimentacoes"][["data", "movimento"]].head()
 ```

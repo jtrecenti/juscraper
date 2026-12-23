@@ -555,6 +555,13 @@ Define a pasta dos downloads.
 >>> tse.set_download_path("dados/tse")
 ```
 
+#### *property* url_cpopg *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+a raiz das páginas do `cpopg`.
+
+* **Type:**
+  `BASE_URL` mais `CPOPG_PATH`
+
 ## Schemas de entrada
 
 Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.

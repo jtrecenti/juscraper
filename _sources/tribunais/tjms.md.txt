@@ -1,6 +1,6 @@
 # TJMS: Tribunal de Justiça de Mato Grosso do Sul
 
-O que o juscraper coleta do TJMS: jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, PDFs de acórdãos, PDF de uma sentença e PDFs de sentenças. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TJMS: processo de 1ª instância, jurisprudência (acórdãos), sentenças de 1ª instância, PDF de um acórdão, PDFs de acórdãos, PDF de uma sentença e PDFs de sentenças. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -22,6 +22,12 @@ flowchart LR
   end
   S --> G_busca
   G_busca --> O_busca[/"Tabela com os resultados"/]
+  subgraph G_processo["Abrir pelo número"]
+    direction LR
+    M_cpopg["<b>cpopg</b><br/>Processo de 1ª instância"]
+  end
+  S --> G_processo
+  G_processo --> O_processo[/"Tabela com os dados dos processos"/]
   subgraph G_arquivo["Baixar arquivos"]
     direction LR
     M_baixar_acordao["<b>baixar_acordao</b><br/>PDF de um acórdão"]
@@ -33,6 +39,7 @@ flowchart LR
   G_arquivo --> O_arquivo[/"Arquivos (PDF ou HTML) numa pasta"/]
   click M_cjsg "../reference/tjms.html#juscraper.courts.tjms.client.TJMSScraper.cjsg" "Abrir cjsg na referência"
   click M_cjpg "../reference/tjms.html#juscraper.courts.tjms.client.TJMSScraper.cjpg" "Abrir cjpg na referência"
+  click M_cpopg "../reference/tjms.html#juscraper.courts.tjms.client.TJMSScraper.cpopg" "Abrir cpopg na referência"
   click M_baixar_acordao "../reference/tjms.html#juscraper.courts.tjms.client.TJMSScraper.baixar_acordao" "Abrir baixar_acordao na referência"
   click M_baixar_acordaos "../reference/tjms.html#juscraper.courts.tjms.client.TJMSScraper.baixar_acordaos" "Abrir baixar_acordaos na referência"
   click M_baixar_sentenca "../reference/tjms.html#juscraper.courts.tjms.client.TJMSScraper.baixar_sentenca" "Abrir baixar_sentenca na referência"
@@ -41,6 +48,7 @@ flowchart LR
 
 | Método | O que faz |
 | --- | --- |
+| {py:meth}`cpopg <juscraper.courts.tjms.client.TJMSScraper.cpopg>` | Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas. |
 | {py:meth}`cjsg <juscraper.courts.tjms.client.TJMSScraper.cjsg>` | Pesquisa jurisprudência de segundo grau do tribunal (CJSG). |
 | {py:meth}`cjpg <juscraper.courts.tjms.client.TJMSScraper.cjpg>` | Pesquisa jurisprudência de primeiro grau do tribunal (CJPG). |
 | {py:meth}`baixar_acordao <juscraper.courts.tjms.client.TJMSScraper.baixar_acordao>` | Baixa o PDF do inteiro teor do acórdão de uma linha do cjsg. |

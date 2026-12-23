@@ -4,9 +4,38 @@ Referência completa do raspador do TJMS. Para uma visão geral, com exemplos e 
 
 ### *class* juscraper.courts.tjms.client.TJMSScraper
 
-Base: `EsajCjpgScraper`, `EsajAcordaoCjsgScraper`
+Base: `EsajCpopgScraper`, `EsajCjpgScraper`, `EsajAcordaoCjsgScraper`
 
-TJMS no eSAJ: `cjsg`, `cjpg`, o PDF do acórdão (`baixar_acordao`) e o da sentença (`baixar_sentenca`).
+TJMS no eSAJ: `cjsg`, `cjpg`, `cpopg` e os PDFs do acórdão (`baixar_acordao`) e da sentença.
+
+A busca do `cpopg` exige o token de um reCAPTCHA v3. O raspador abre o
+Chrome da máquina (ou o Chromium, ou o Edge) numa janela com perfil
+temporário, só para gerar os tokens, e a fecha ao terminar; os processos
+vêm por pedidos HTTP comuns. Precisa do extra `juscraper[navegador]` e
+de um computador com tela. Ver `juscraper.courts._esaj.recaptcha`.
+O PDF da sentença sai de `baixar_sentenca`.
+
+* **Parâmetros:**
+  * **download_path** – Pasta dos arquivos baixados; com `None`, uma pasta
+    temporária é criada no primeiro uso.
+  * **sleep_time** – Pausa, em segundos, antes de cada página depois da
+    primeira. Default 1,0.
+  * **navegador** – Executável do Chrome, Chromium ou Edge que o `cpopg`
+    abre; `None` procura um instalado.
+  * **\*\*kwargs** – Demais opções de `HTTPScraper`,
+    como `politica`; nome desconhecido levanta `TypeError`.
+
+#### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, navegador=None, \*\*kwargs)
+
+Cria o raspador; os argumentos estão na docstring da classe.
+
+* **Parâmetros:**
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float))
+  * **navegador** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
+  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
+* **Tipo de retorno:**
+  None
 
 #### INPUT_CJPG
 
@@ -15,21 +44,6 @@ apelido de [`InputCJPGEsaj`](#juscraper.courts._esaj.schemas.InputCJPGEsaj)
 #### INPUT_CJSG
 
 apelido de [`InputCJSGEsajPuro`](tjac.md#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
-
-#### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
-
-Cria a sessão HTTP e resolve os perfis de requisição.
-
-* **Parâmetros:**
-  * **tribunal_name** – Sigla do tribunal; vazio usa o nome da classe.
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Pausa, em segundos, entre requisições sucessivas.
-  * **politica** – Ajustes por campo dos perfis de `perfis_http`, como
-    `{"cjsg": {"timeout": 60}}`.
-  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Não aceita outros nomes; qualquer um levanta `TypeError`,
-    que orienta a usar `politica` quando o nome é de tentativa ou prazo.
-  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
-* **Tipo de retorno:**
-  None
 
 #### baixar_acordao(cd_acordao, cd_foro, diretorio=None)
 
@@ -416,6 +430,158 @@ Lê os arquivos HTML baixados por [`cjsg_download()`](#juscraper.courts.tjms.cli
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
+#### cpopg(id_cnj, `*`, baixar_movimentacoes=True, download_pecas=False, diretorio=None, retomada=None)
+
+Baixa processos de primeiro grau pelo CNJ e devolve as tabelas extraídas.
+
+Baixa numa pasta nova de [`download_path`](#juscraper.courts.tjms.client.TJMSScraper.download_path)
+(`cpopg_composto/<data>_<sufixo>`) e, ao terminar, apaga só ela: o
+que um `cpopg_download` anterior ou o usuário deixou ali não é lido
+nem apagado.
+
+* **Parâmetros:**
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles (lista, tupla, a coluna de um
+    DataFrame). O número inválido vira a linha
+    `entrada_invalida` de `basicos`, sem derrubar o lote.
+  * **baixar_movimentacoes** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Com `False`, a tabela das movimentações
+    sai vazia (menos na página no formato antigo, que já traz a
+    lista), e cada processo deixa de custar um pedido a mais por
+    cinco movimentações, mais um.
+  * **download_pecas** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Com `True`, baixa também o PDF de cada documento
+    público das movimentações, sem login, com dois pedidos por
+    documento; o documento com senha fica de fora. Exige
+    `baixar_movimentacoes=True` e `diretorio`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Onde ficam os PDFs de `download_pecas`, em
+    `<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf`. Só
+    com `download_pecas=True`.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: repetida com os mesmos
+    argumentos e a mesma pasta, a chamada consulta só os processos
+    que faltam ou que falharam por motivo passageiro
+    (`nao_encontrado` e `entrada_invalida` ficam). Ver
+    “Coleta retomável” em `docs/api-conventions.md`.
+* **Levanta:**
+  * **pydantic.ValidationError** – Quando `download_pecas` não combina com
+        `baixar_movimentacoes` ou `diretorio`, antes de qualquer
+        pedido.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `id_cnj` não é texto nem coleção, ou é a
+        tabela inteira, um dicionário ou `bytes`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando nenhum arquivo baixado pode ser lido e nenhum
+        processo falhou no download; a pasta da chamada fica, e o erro
+        traz o caminho dela.
+  * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Quando `retomada` guarda outra busca, está
+        corrompida, tem arquivos alheios ou é usada por outra
+        execução, antes de qualquer pedido. Subclasse de `ValueError`.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, quando a coleta para com
+        processo gravado; `.resultado` traz `basicos` da pasta.
+* **Retorna:**
+  Tabelas `basicos`, `partes`, `movimentacoes`,
+  : `peticoes_diversas`, `audiencias`, `historico_classes`,
+    `incidentes` e `delegacia`, ligadas a `basicos` por
+    `file_path`; o bloco que a página não tem sai como tabela
+    vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
+    `basicos`, com o número em `id_processo` (`None` na
+    célula vazia) e `motivo_falha` `None` quando lido; o que
+    falhou tem só `id_processo` e o motivo (`nao_encontrado`,
+    `entrada_invalida`, `http_<status>`, `conexao`,
+    `timeout`, `limite_de_requisicoes`, `erro_de_gravacao` ou
+    `resposta_inesperada`, este também para o arquivo que não
+    pode ser lido), e as falhas saem num único `UserWarning`. O
+    processo em segredo de justiça (a página pede a senha) fica
+    fora das tabelas, num `UserWarning` à parte, só na chamada que fez a
+    consulta. Em `basicos`,
+    `situacao` é a do cabeçalho (“Extinto”, “Suspenso” etc.), e
+    `tipo_distribuicao`, o texto depois de “ - “ em
+    `data_distribuicao` (“Livre”, “Prevenção”, “Dependência
+    (<CNJ>)” etc.). `partes` traz também as partes que a página
+    só mostra depois de “Mais”, e `reu_preso` diz se a parte tem
+    a marca “Réu Preso”, que indica que o réu esteve preso em
+    algum momento do processo, e não que está preso hoje.
+    `incidentes` traz a classe, o CNJ (`id_incidente`, `None`
+    no incidente numerado, como “Progressão de Regime - 00001”) e
+    `cd_incidente`; `delegacia`, os documentos da polícia
+    (comunicação de prisão em flagrante, inquérito, boletim de
+    ocorrência). `movimentacoes` traz a lista completa;
+    `cd_documento` e `documento_publico` dizem se a linha tem
+    documento e se ele abre sem senha, e `caminho_documento`, o
+    PDF baixado (`None` sem `download_pecas`, com senha ou com
+    falha, que sai num `UserWarning`). A coluna `data` das
+    tabelas e `data_distribuicao` saem vazias quando o eSAJ
+    grava a data que falta como 30/12/1899. Com `retomada`, as
+    tabelas são as da pasta, na ordem de `id_cnj`.
+* **Tipo de retorno:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)]
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjac = jus.scraper("tjac")  # ou outro tribunal eSAJ, como o TJSP
+>>> tabelas = tjac.cpopg("0000000-00.0000.8.01.0001")
+>>> partes = tabelas["partes"]
+```
+
+#### cpopg_download(id_cnj, `*`, diretorio=None, baixar_movimentacoes=True, download_pecas=False, retomada=None)
+
+Baixa as páginas HTML do CPOPG.
+
+* **Parâmetros:**
+  * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Número CNJ ou coleção deles, como no [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta desta chamada, no lugar de [`download_path`](#juscraper.courts.tjms.client.TJMSScraper.download_path).
+    Com `retomada`, só junto de `download_pecas=True`.
+  * **baixar_movimentacoes** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Como no [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg). Com `True`, baixa de
+    novo o processo que a pasta guarda sem as movimentações.
+  * **download_pecas** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Com `True`, grava também o PDF de cada documento
+    público das movimentações em
+    `<diretorio>/cpopg/<cnj>/documentos/<cdDocumento>.pdf`, como
+    no [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg), e baixa de novo o processo que a pasta guarda
+    com documento público sem PDF, pedindo só os PDFs que faltam.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Como no [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg); cada processo vai para a pasta
+    com as tabelas, e não em HTML, e os PDFs de `download_pecas`,
+    para `diretorio`.
+* **Retorna:**
+  `{CNJ formatado: motivo_falha}` dos processos que ficaram sem
+  : arquivo, com os motivos de [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg); vazio quando todos
+    foram baixados. As falhas também saem num `UserWarning` (o
+    processo que pede a senha, num aviso à parte) e ficam gravadas
+    na pasta, e [`cpopg_parse()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg_parse) as devolve em `basicos`. Com
+    `retomada`, a pasta dela, que [`cpopg_parse()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg_parse) lê.
+* **Levanta:**
+  * **pydantic.ValidationError** – Com `download_pecas=True` e
+        `baixar_movimentacoes=False`, antes de qualquer pedido.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando `id_cnj` não é texto nem coleção, ou é a
+        tabela inteira, um dicionário ou `bytes`.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `diretorio` e `retomada` vêm juntos sem
+        `download_pecas=True`, antes de qualquer pedido.
+* **Tipo de retorno:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [str](https://docs.python.org/3/builtins/stdtypes.html#str)] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+#### cpopg_parse(path)
+
+Lê os arquivos baixados do CPOPG e devolve um dict de DataFrames.
+
+`basicos` traz a coluna `motivo_falha`, como no [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg):
+o arquivo que não pode ser lido e o processo que
+[`cpopg_download()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg_download) não baixou nessa pasta saem numa linha com o
+motivo, e as falhas, num `UserWarning`. A pasta de `retomada`
+se lê sem aviso, que sai no download.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML ou diretório com os arquivos baixados por
+  [`cpopg_download()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg_download), ou a pasta de `retomada`.
+* **Retorna:**
+  Um DataFrame por tabela, nas chaves `basicos`, `partes`,
+  : `movimentacoes`, `peticoes_diversas`, `audiencias`,
+    `historico_classes`, `incidentes` e `delegacia`, como em
+    [`cpopg()`](#juscraper.courts.tjms.client.TJMSScraper.cpopg).
+* **Levanta:**
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando `path` é um diretório sem falha de download
+        registrada e nenhum arquivo dele pode ser lido, ou quando
+        `path` é um arquivo com extensão diferente de `.html`. Ver
+        `cpopg_parse_manager`.
+  * [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – Quando `path` não existe.
+* **Tipo de retorno:**
+  [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)]
+
 #### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
@@ -608,6 +774,13 @@ Define a pasta dos downloads.
 >>> tse.set_download_path("dados/tse")
 ```
 
+#### *property* url_cpopg *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+a raiz das páginas do `cpopg`.
+
+* **Type:**
+  `BASE_URL` mais `CPOPG_PATH`
+
 ## Schemas de entrada
 
 Cada método confere os parâmetros recebidos com um destes modelos (schemas pydantic) antes de acessar o site. Um parâmetro com nome errado ou valor fora do formato levanta erro na hora.
@@ -643,7 +816,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fc2747d4720>
+  - **func** = <function \_ja_convertida at 0x7f3f216e0720>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -651,7 +824,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fc2747d4720>
+  - **func** = <function \_ja_convertida at 0x7f3f216e0720>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -671,7 +844,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fc2747d4720>
+  - **func** = <function \_ja_convertida at 0x7f3f216e0720>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -679,8 +852,26 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7fc2747d4720>
+  - **func** = <function \_ja_convertida at 0x7f3f216e0720>
   - **json_schema_input_type** = str | datetime.date | None
+
+### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj
+
+Base: `InputCPOPGDownloadEsaj`, `DownloadPecasMixin`
+
+Filtros de `EsajCpopgScraper.cpopg()`.
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCJPGEsaj
 
@@ -707,7 +898,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fc2747d4220>
+  - **func** = <function \_coerce_id_filtro at 0x7f3f216e0220>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* assunto *: IdFiltro* *= None*
@@ -715,7 +906,7 @@ A coluna `id` de `listar_classes(grau="1")`; com lista, as de qualquer uma.
 A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fc2747d4220>
+  - **func** = <function \_coerce_id_filtro at 0x7f3f216e0220>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* relator *: IdFiltro* *= None*
@@ -723,7 +914,7 @@ A coluna `id` de `listar_assuntos(grau="1")`; com lista, os de qualquer um.
 Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; com lista, as decisões de qualquer um.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fc2747d4220>
+  - **func** = <function \_coerce_id_filtro at 0x7f3f216e0220>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* vara *: IdFiltro* *= None*
@@ -731,7 +922,7 @@ Magistrado que deu a sentença: a coluna `id` de `listar_relatores(grau="1")`; c
 A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 
 * **Constraints:**
-  - **func** = <function \_coerce_id_filtro at 0x7fc2747d4220>
+  - **func** = <function \_coerce_id_filtro at 0x7f3f216e0220>
   - **json_schema_input_type** = int | str | list[int | str] | None
 
 #### *field* id_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*

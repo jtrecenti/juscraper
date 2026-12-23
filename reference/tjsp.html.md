@@ -863,6 +863,13 @@ comarca/foro, então `id_pai`/`caminho` carregam essa hierarquia.
 >>> varas = tjsp.listar_varas()
 ```
 
+#### *property* url_cpopg *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+a raiz das páginas do `cpopg`.
+
+* **Type:**
+  `BASE_URL` mais `CPOPG_PATH`
+
 #### cjpg_download(pesquisa='', paginas=None, diretorio=None, \*\*kwargs)
 
 Baixa as páginas HTML brutas do CJPG do TJSP (sem parsear).

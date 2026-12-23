@@ -586,7 +586,7 @@
 <td><p>cposg, cjsg</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJMS</p></td>
-<td><p>cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas</p></td>
+<td><p>cpopg, cjsg, cjpg, baixar_acordao, baixar_acordaos, baixar_sentenca, baixar_sentencas</p></td>
 </tr>
 <tr class="row-even"><td><p>TJMT</p></td>
 <td><p>cjsg</p></td>
@@ -686,6 +686,9 @@
 </div></blockquote>
 <blockquote>
 <div><p>⚠️ <strong>TJGO (sem raspador):</strong> desde 12/11/2026 a busca de jurisprudência exige um CAPTCHA (Cloudflare Turnstile) a cada termo buscado e, sem ele, volta vazia, sem mensagem de erro. Num navegador controlado por programa, o CAPTCHA pede o clique de uma pessoa; num Chrome comum, passa sem clique, mas o raspador ainda não usa esse caminho. O raspador foi retirado, e <code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjgo&quot;)</span></code> levanta um erro com a explicação. Ver <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/436">issue #436</a>.</p>
+</div></blockquote>
+<blockquote>
+<div><p>⚠️ <strong>TJMS (<code class="docutils literal notranslate"><span class="pre">cpopg</span></code> com o Chrome da máquina):</strong> a consulta de processos de 1º grau exige um CAPTCHA invisível (reCAPTCHA v3) a cada busca. O <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> gera o token num Chrome comum, aberto numa janela só para isso: precisa do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de um computador com tela, não roda no Google Colab nem em CI, e faz no máximo uma busca a cada 3 s. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, o <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> e os PDFs funcionam sem o Chrome. Ver <a class="reference internal" href="setup.html#tjms"><span class="std std-ref">TJMS em Instalação e acesso</span></a>.</p>
 </div></blockquote>
 <blockquote>
 <div><p>⚠️ <strong>TSE (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code> precisa de navegador com tela):</strong> a busca exige um CAPTCHA invisível (hCaptcha) a cada página, que pedidos HTTP simples não obtêm. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> abre o Chrome da máquina (ou o Chromium, ou o Edge) numa janela, só para gerar o token, e por isso precisa do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de um computador com tela: não roda no Google Colab nem em CI. O inteiro teor das decisões do TSE e dos TREs e os catálogos do formulário de busca vêm sem CAPTCHA. Ver <a class="reference internal" href="setup.html#tse"><span class="std std-ref">Portais bloqueados</span></a>.</p>
