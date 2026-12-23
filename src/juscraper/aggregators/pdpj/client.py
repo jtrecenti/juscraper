@@ -54,6 +54,7 @@ from .download import (
     STATUS_SEM_REGISTRO,
     USER_AGENT,
     ProcessoAusenteError,
+    _to_query_params,
     buscar_conteudo,
     confirmador_de_ausencia,
     fetch_contar,
@@ -81,7 +82,6 @@ from .linhas import (
     ordenar_colunas,
     sem_arquivo,
 )
-from .params import _to_query_params
 from .parse import (
     COLUNAS_DOCUMENTO,
     COLUNAS_MOVIMENTO,

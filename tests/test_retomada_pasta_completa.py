@@ -25,7 +25,7 @@ import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
 from juscraper.courts.tjmg import download as tjmg_download
 from juscraper.courts.trf1.client import APLICACAO_2G as TRF1_APLICACAO_2G
-from juscraper.courts.trf3.download import BASE_URL_1G, BASE_URL_2G
+from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
 from juscraper.courts.tse.download import INTEIRO_TEOR_URL
 from tests import _contrato_paginas_explicitas as portais
 from tests import _pje_api

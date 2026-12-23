@@ -40,8 +40,7 @@ from juscraper.courts._esaj.cpopg_download import _PecasPublicas
 from juscraper.courts._esaj.cpopg_parse import _ler_arquivos
 from juscraper.courts._esaj.falhas_processo import baixar_processos
 from juscraper.courts._esaj.parse import ler_diretorio
-from juscraper.courts._esaj.prazos import falha_de_transporte_passageira
-from juscraper.courts._esaj.tentativas import com_novas_tentativas
+from juscraper.courts._esaj.tentativas import com_novas_tentativas, falha_de_transporte_passageira
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
 from juscraper.courts.tjpr.parse import _extract_ementa

@@ -31,7 +31,7 @@ _TIPO = "monocratica"
 @responses.activate
 def test_cjsg_all_filters_land_in_post_body(tmp_path, mocker):
     mocker.patch("time.sleep")
-    # `make_tjsp_cjsg_body` mirrors ``build_tjsp_cjsg_body`` in production
+    # `make_tjsp_cjsg_body` mirrors ``TJSPScraper._build_cjsg_body`` in production
     # code: maps ``baixar_sg=False`` -> ``origem="R"`` and
     # ``tipo_decisao="monocratica"`` -> ``tipoDecisaoSelecionados="D"``.
     expected_body = make_tjsp_cjsg_body(
