@@ -24,7 +24,7 @@ import requests
 from pydantic import BaseModel
 
 from ...common.avisos import avisar
-from ...common.datas import ler_data_br, ler_data_usuario, to_br_date
+from ...common.datas import ler_data_usuario, to_br_date
 from ...core.base import PastaDeDownloadMixin
 from ...core.http import HTTPScraper, RequestPolicy
 from ...utils.pagination.retomada import Retomada
@@ -59,14 +59,6 @@ from .schemas import InputCJSGEsajBase, InputCJSGEsajPuro
 logger = logging.getLogger("juscraper._esaj.base")
 
 
-def _data_da_linha(valor: object) -> date | None:
-    """A data da coluna: ``date``, ``None`` a vazia (``NaT``) e, em texto, a das páginas gravadas com ``retomada``.
-
-    O texto ``DD/MM/AAAA`` vem das páginas gravadas antes de a coluna sair em ``date`` (#1272).
-    """
-    return ler_data_br(valor) if isinstance(valor, str) else ler_data_usuario(valor)
-
-
 def _avisar_datas_fora_do_intervalo(
     df: pd.DataFrame, coluna: str, inicio: date | None, fim: date | None, tribunal: str,
 ) -> None:
@@ -79,7 +71,8 @@ def _avisar_datas_fora_do_intervalo(
     """
     if (inicio is None and fim is None) or coluna not in df.columns:
         return
-    datas = [data for data in map(_data_da_linha, df[coluna]) if data is not None]
+    # ``date``, ``NaT`` e o texto ``DD/MM/AAAA`` das páginas gravadas com ``retomada`` antes da 0.8 (#1272)
+    datas = [data for data in map(ler_data_usuario, df[coluna]) if data is not None]
     antes = sum(data < inicio for data in datas) if inicio else 0
     depois = sum(data > fim for data in datas) if fim else 0
     if not antes + depois:
