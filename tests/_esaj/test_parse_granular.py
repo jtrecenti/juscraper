@@ -21,8 +21,8 @@ from juscraper.courts._esaj.parse import (
     _extract_labeled_value,
     _normalize_key,
     cjsg_chaves,
+    cjsg_contagem,
     cjsg_n_itens,
-    cjsg_n_pags,
     cjsg_n_results,
     cjsg_parse_manager,
     cjsg_parse_single_page,
@@ -119,25 +119,25 @@ _LINHAS_DE_BORDA = _pagina(
 )
 
 
-class TestCJSGNPages:
-    """Test the cjsg_n_pags function."""
+class TestCJSGContagem:
+    """``cjsg_contagem``: o total de páginas dos samples e as páginas sem contagem."""
 
     @pytest.mark.parametrize(
         ("sample", "paginas"), [("single_page", 4), ("monocratica_single_page", 1), ("results_normal_page_01", 128554)]
     )
     def test_paginas_do_sample(self, sample, paginas):
-        assert cjsg_n_pags(load_sample("tjsp", f"cjsg/{sample}.html")) == paginas
+        assert cjsg_contagem(load_sample("tjsp", f"cjsg/{sample}.html")).n_pags == paginas
 
     def test_extract_pages_missing_selector(self):
         """Página sem contagem levanta ``PaginaInesperadaError`` (herda de ``ValueError``)."""
         html = "<html><body><p>No pagination here</p></body></html>"
         with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
-            cjsg_n_pags(html)
+            cjsg_contagem(html)
 
     def test_extract_pages_invalid_format(self):
         html = '<html><body><td bgcolor="#EEEEEE">Invalid format</td></body></html>'
         with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
-            cjsg_n_pags(html)
+            cjsg_contagem(html)
 
     @pytest.mark.parametrize(
         "texto", ["Falha na verificação do captcha.", "Captcha inválido.", "Falha na verificação."]
@@ -150,7 +150,7 @@ class TestCJSGNPages:
             '</body></html>'
         )
         with pytest.raises(ValueError, match="Captcha"):
-            cjsg_n_pags(html)
+            cjsg_contagem(html)
 
     def test_generic_error_div_raises_specific_message(self):
         """Divs de erro sem captcha devem levantar ValueError com o texto do erro."""
@@ -160,7 +160,7 @@ class TestCJSGNPages:
             '</body></html>'
         )
         with pytest.raises(ValueError, match="Erro detectado"):
-            cjsg_n_pags(html)
+            cjsg_contagem(html)
 
 
 class TestCJSGNResults:
@@ -698,20 +698,21 @@ class TestCJSGParseManager:
         assert len(cjsg_parse_manager(str(tmp_path))) == 2 * uma_pagina
 
 
-class TestCJSGNPagsLimites:
-    """``cjsg_n_pags`` nos limites das páginas de 20 resultados."""
+class TestCJSGContagemLimites:
+    """``cjsg_contagem`` nos limites das páginas de 20 resultados."""
 
     @pytest.mark.parametrize(
         ("total", "paginas"),
         [(0, 0), (20, 1), (21, 2)],
     )
     def test_total_declarado_vira_paginas(self, total, paginas):
-        assert cjsg_n_pags(_primeira_pagina_com_total(total)) == paginas
+        contagem = cjsg_contagem(_primeira_pagina_com_total(total))
+        assert (contagem.n_pags, contagem.n_resultados, contagem.resultados_por_pagina) == (paginas, total, 20)
 
     def test_linhas_alem_da_contagem_levantam(self):
         """A página real traz 20 linhas; contagem 1 não é a desta página."""
         with pytest.raises(PaginaInesperadaError, match="contagem diz 1"):
-            cjsg_n_pags(_primeira_pagina_com_total(1))
+            cjsg_contagem(_primeira_pagina_com_total(1))
 
 
 class TestLabeledValue:
@@ -812,14 +813,14 @@ class TestTamanhoDaPaginaDoCjsg:
         html = load_sample(sigla, "cjsg/results_normal_page_01.html")
         assert cjsg_n_itens(html) == por_pagina
         esperado = -(-n_results // por_pagina)
-        assert cjsg_n_pags(html, resultados_por_pagina=por_pagina, tribunal=sigla.upper()) == esperado
+        assert cjsg_contagem(html, resultados_por_pagina=por_pagina, tribunal=sigla.upper()).n_pags == esperado
 
     @pytest.mark.parametrize("sigla", ["tjam", "tjms"])
     def test_tamanho_errado_levanta(self, sigla):
         """Com 20 por página, o TJAM perderia metade das páginas e o TJMS pediria cinco vezes mais."""
         html = load_sample(sigla, "cjsg/results_normal_page_01.html")
         with pytest.raises(PaginaInesperadaError, match="mudou o tamanho da página"):
-            cjsg_n_pags(html, resultados_por_pagina=20, tribunal=sigla.upper())
+            cjsg_contagem(html, resultados_por_pagina=20, tribunal=sigla.upper())
 
     @pytest.mark.parametrize("sigla", _ESAJ_CJSG)
     def test_scraper_do_tribunal_usa_o_tamanho_medido(self, sigla):
