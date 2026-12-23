@@ -135,40 +135,7 @@ def test_cjsg_parse_do_raspador_repassa_o_criterio():
     assert _criterios_das_ementas_completas() == {("exibirTextoCompleto", "dano moral")}
 
 
-@responses.activate
-def test_cjsg_politica_do_raspador_chega_ao_pedido(mocker):
-    mocker.patch("time.sleep")
-    add_home()
-    add_search_page("dano moral", 1, "cjsg/single_page.html")
-
-    jus.scraper("tjpr", politica={"cjsg": {"timeout": 77}}).cjsg_download("dano moral", paginas=1)
-
-    assert [timeout_enviado(chamada.request) for chamada in responses.calls] == [77, 77]
-
-
 # --- espera entre páginas ---
-
-
-@responses.activate
-def test_cjsg_espera_o_sleep_time_default_entre_as_paginas(pausas):
-    add_home()
-    add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
-    add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
-
-    jus.scraper("tjpr").cjsg_download("dano moral", paginas=[1, 2])
-
-    assert pausas == [1.0]
-
-
-@responses.activate
-def test_cjsg_sleep_time_zero_nao_espera(pausas):
-    add_home()
-    add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
-    add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
-
-    jus.scraper("tjpr", sleep_time=0).cjsg_download("dano moral", paginas=[1, 2])
-
-    assert pausas == []
 
 
 # --- mensagens ---
@@ -276,12 +243,3 @@ def test_incluir_corte_idh_nao_bool_diz_o_tipo_recebido(valor, tipo):
 def test_cjsg_download_recusa_incluir_corte_idh_e_diz_o_metodo():
     with pytest.raises(TypeError, match=r"^TJPRScraper\.cjsg_download\(\) não usa incluir_corte_idh: as páginas "):
         jus.scraper("tjpr").cjsg_download("dano moral", paginas=1, incluir_corte_idh=True)
-
-
-def test_cpopg_e_cposg_nao_implementados_nomeiam_o_tribunal():
-    tjpr = jus.scraper("tjpr")
-
-    with pytest.raises(NotImplementedError, match="para TJPR"):
-        tjpr.cpopg("0000000-00.2026.8.16.0001")
-    with pytest.raises(NotImplementedError, match="para TJPR"):
-        tjpr.cposg("0000000-00.2026.8.16.0001")

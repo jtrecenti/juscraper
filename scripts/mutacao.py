@@ -58,12 +58,39 @@ _FORA_SCHEMAS = [
     "tests/schemas/test_signature_types.py::test_toda_data_canonica_dos_metodos_tem_o_campo_no_schema",
 ]
 
-# Testes de vários tribunais que exercitam o raspador (e não o fonte) nas áreas por tribunal.
+# Testes de vários tribunais que exercitam o raspador (e não o fonte), nas áreas por tribunal que usam esta lista
+# (as do eSAJ e dos TRFs escolhem os casos à mão). Um contrato que vale para vários tribunais fica num arquivo da
+# raiz de tests/, parametrizado por tribunal, e entra aqui, em vez de uma cópia em cada tests/<sigla>/.
 _TESTES_COMUNS_TRIBUNAIS = [
     "tests/schemas",
+    "tests/test_auto_chunk_contract.py",
+    "tests/test_busca_sem_criterio.py",
+    "tests/test_cjsg_raspador_base.py",
+    "tests/test_cjsg_samples_contract.py",
     "tests/test_conferencia_de_paginas_comportamento.py",
     "tests/test_contrato_colunas_busca_vazia.py",
+    "tests/test_contrato_compressao_nao_suportada.py",
     "tests/test_contrato_corpo_nao_json.py",
+    "tests/test_contrato_paginas_explicitas.py",
+    "tests/test_data_ausente_na_saida.py",
+    "tests/test_ementa_paragrafos.py",
+    "tests/test_filtros_recusados.py",
+    "tests/test_filtros_so_nomeados.py",
+    "tests/test_http_profiles_migration.py",
+    "tests/test_numeros_de_processo_nas_consultas.py",
+    "tests/test_processo_no_formato_cnj.py",
+    "tests/test_retomada_contract.py",
+    "tests/test_texto_normalizado.py",
+    # Dos arquivos que misturam gates (que leem o fonte) e contratos, só os contratos.
+    "tests/test_item_recusado_sem_consulta.py::test_item_recusado_sai_sem_pedido_nem_espera_e_o_vazio_no_aviso",
+    "tests/test_item_recusado_sem_consulta.py::test_linha_recusada_do_download_em_lote_sai_sem_pedido_nem_espera",
+    "tests/test_item_recusado_sem_consulta.py::test_tse_codigo_recusado_sai_sem_pedido_nem_espera",
+    "tests/test_matriz_de_falhas.py::test_cada_ponto_segue_a_matriz",
+    "tests/test_retomada_pasta_completa.py::test_pasta_completa_volta_sem_requisicao",
+    "tests/test_sleep_time_configuravel.py::test_cjsg_pausa_o_sleep_time_entre_os_pedidos",
+    "tests/test_sleep_time_configuravel.py::test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos",
+    "tests/test_sleep_time_configuravel.py::test_default_do_sleep_time",
+    "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
 ]
 
 # Por área: os módulos mutados, os testes que o mutmut roda contra eles e os
@@ -99,7 +126,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/core/test_leitura_json.py::test_json_cru_so_nos_helpers",
             "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
             "tests/utils/test_params_normalizacao.py::test_all_de_params_lista_todo_nome_publico",
-            "tests/test_sleep_time_configuravel.py::test_funcoes_e_raspadores_internos_recebem_o_sleep_time",
+            "tests/test_sleep_time_configuravel.py::test_funcoes_e_raspadores_internos_recebem_o_sleep_time_de_quem_chama",
             "tests/test_sleep_time_configuravel.py::test_time_sleep_sem_literal",
             # Conferem o arquivo apontado pelo aviso (stacklevel).
             "tests/core/test_avisos.py::test_aviso_chamado_daqui_aponta_para_esta_linha",
@@ -186,7 +213,6 @@ AREAS: dict[str, dict[str, list[str]]] = {
         "fora": [
             *_FORA_SCHEMAS,
             # Conferem o arquivo apontado pelo aviso (stacklevel).
-            "tests/trf1/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
             "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
             "tests/trf5/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
             "tests/tjpe/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
@@ -202,8 +228,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
         ],
         "fora": [
             *_FORA_SCHEMAS,
-            # Conferem o arquivo apontado pelo aviso (stacklevel).
-            "tests/trf1/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+            # Confere o arquivo apontado pelo aviso (stacklevel).
             "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
         ],
     },
@@ -261,13 +286,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/tjpi",
             "tests/tjrn",
             "tests/test_cjsg_comum.py",
-            "tests/test_cjsg_raspador_base.py",
             *_TESTES_COMUNS_TRIBUNAIS,
-            # Os testes do sleep_time, com todos os casos: os dos outros tribunais também passam pelo `_cjsg`.
-            "tests/test_sleep_time_configuravel.py::test_cjsg_pausa_o_sleep_time_entre_os_pedidos",
-            "tests/test_sleep_time_configuravel.py::test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos",
-            "tests/test_sleep_time_configuravel.py::test_default_do_sleep_time",
-            "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
         ],
         "fora": [
             *_FORA_SCHEMAS,

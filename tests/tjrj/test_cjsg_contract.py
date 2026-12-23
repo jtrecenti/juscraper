@@ -7,6 +7,8 @@ subset (everything except ``__VIEWSTATE`` / ``__VIEWSTATEGENERATOR`` /
 ``__EVENTVALIDATION`` — those rotate per request).
 """
 
+import re
+
 import pytest
 import responses
 from pydantic import ValidationError
@@ -226,8 +228,13 @@ def test_cjsg_form_sem_redirect_levanta_erro(mocker):
         rsps.add(responses.GET, FORM_URL, body=form_html(), status=200,
                  content_type="text/html; charset=utf-8")
         rsps.add(responses.POST, FORM_URL, body=form_html(), status=200)
-        with pytest.raises(RuntimeError, match="nao redirecionou"):
+        with pytest.raises(RuntimeError) as erro:
             jus.scraper("tjrj").cjsg_download("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)
+
+    assert str(erro.value) == (
+        "TJRJ: o form de busca nao redirecionou para os resultados "
+        f"(URL final: {FORM_URL}); a busca nao foi registrada no servidor."
+    )
 
 
 @responses.activate
@@ -386,12 +393,25 @@ def test_cjsg_ano_vazio_vale_como_sem_filtro(mocker):
     assert len(df) > 0
 
 
+# Os anos do combo dos Tribunais de Alçada, do mais novo ao mais antigo.
+_ANOS_DA_ALCADA = ", ".join(str(ano) for ano in range(1998, 1974, -1))
+
+
 @pytest.mark.parametrize(
     ("origem", "sample", "filtro", "mensagem"),
     [
-        ("2", "postback_origem_alcada_civel.html", {"ano_inicio": 2020}, "ano_inicio='2020'.*1998"),
-        ("2", "postback_origem_alcada_civel.html", {"ano_fim": 2020}, "ano_fim='2020'.*1998"),
-        ("5", "postback_origem_conselho_magistratura.html", {"competencia": 1}, "competencia='1'.*opcoes: 0"),
+        (
+            "2", "postback_origem_alcada_civel.html", {"ano_inicio": 2020},
+            f"TJRJ: ano_inicio='2020' nao existe no formulario da origem '2'; opcoes: {_ANOS_DA_ALCADA}.",
+        ),
+        (
+            "2", "postback_origem_alcada_civel.html", {"ano_fim": 2020},
+            f"TJRJ: ano_fim='2020' nao existe no formulario da origem '2'; opcoes: {_ANOS_DA_ALCADA}.",
+        ),
+        (
+            "5", "postback_origem_conselho_magistratura.html", {"competencia": 1},
+            "TJRJ: competencia='1' nao existe no formulario da origem '5'; opcoes: 0.",
+        ),
     ],
     ids=["ano_inicio_fora_da_alcada", "ano_fim_fora_da_alcada", "competencia_no_conselho"],
 )
@@ -402,7 +422,7 @@ def test_cjsg_filtro_fora_do_form_da_origem_levanta_antes_da_busca(mocker, orige
     add_form_get()
     _add_postback_origem(origem, sample)
 
-    with pytest.raises(ValueError, match=mensagem):
+    with pytest.raises(ValueError, match=f"^{re.escape(mensagem)}$"):
         jus.scraper("tjrj").cjsg("dano", origem=origem, paginas=1, **filtro)
 
     assert len(responses.calls) == 2
@@ -452,8 +472,14 @@ def test_cjsg_sem_totaldocs_levanta(mocker):
     del corpo["d"]["TotalDocs"]
     _add_xhr_corpo(0, corpo)
 
-    with pytest.raises(PaginaInesperadaError, match="não traz a contagem"):
+    with pytest.raises(PaginaInesperadaError) as erro:
         jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=None)
+
+    assert str(erro.value) == (
+        "TJRJ: a página lida não traz a contagem de resultados; "
+        "o total de páginas não pode ser determinado sem estimar."
+    )
+    assert (erro.value.tribunal, erro.value.etapa) == ("TJRJ", "contagem")
 
 
 @pytest.mark.parametrize(
@@ -489,8 +515,7 @@ def test_cjsg_formulario_sem_viewstate_levanta(mocker):
     Antes, o POST seguia com ``__VIEWSTATE`` vazio, e o servidor respondia 500.
     """
     mocker.patch("time.sleep")
-    responses.add(responses.GET, FORM_URL, body="<html><body>Sistema indisponível</body></html>", status=200,
-                  content_type="text/html; charset=utf-8")
+    add_form_get("<html><body>Sistema indisponível</body></html>")
 
     with pytest.raises(PaginaInesperadaError, match="TJRJ formulário de busca"):
         jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)

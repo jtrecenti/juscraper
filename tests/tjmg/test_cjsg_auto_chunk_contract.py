@@ -32,6 +32,7 @@ from juscraper.courts.tjmg.parse import (
     total_da_busca_categorizada,
     total_de_muitos_resultados,
 )
+from juscraper.utils.divisao import RespostaInesperadaDaDivisaoError
 from tests.tjmg._cjsg_auto_chunk_contract import TETO, _acordaos, _data, _sample
 from tests.tjmg._cjsg_auto_chunk_contract import (
     portal as portal_do_auxiliar,  # noqa: F401 - a fixture `portal`, nomeada no auxiliar
@@ -136,3 +137,31 @@ def test_amostras_dos_dois_lados_do_teto():
     assert 4927 <= download.MAX_RESULTS < 5090
     assert total_da_busca_categorizada(_sample("categorizada.html")) == 2523
     assert total_da_busca_categorizada(recusada) is None
+
+
+def test_janela_com_acordao_de_fora_interrompe_a_divisao(portal):
+    """O portal que traz na janela também os 160 dias depois do fim não aplica o filtro de data: a coleta para ali.
+
+    A janela de 18/03 a 19/07/2025 é a primeira que cabe no teto e traz na página 1 um acórdão de fora dela.
+    """
+    portal.dias_alem_do_fim = 160
+
+    with pytest.raises(ColetaParcialError, match="dividida por data_julgamento") as erro:
+        jus.scraper("tjmg").cjsg("dano moral")
+
+    assert isinstance(erro.value.__cause__, RespostaInesperadaDaDivisaoError)
+    assert str(erro.value.__cause__) == (
+        "TJMG: a janela de 2025-03-18 a 2025-07-19 trouxe um resultado de 2025-12-19. O portal não está aplicando o "
+        "filtro de data_julgamento como esperado, e a coleta foi interrompida."
+    )
+
+
+def test_acordao_repetido_na_lista_seguinte_sai_uma_vez(portal):
+    """A lista dos demais acórdãos que traz também o de repetitivos: ele sai uma vez, da lista de repetitivos."""
+    portal.repetitivos_nos_demais = True
+
+    brutos = jus.scraper("tjmg").cjsg_download("dano moral")
+
+    assert _ids([bloco for html in brutos for bloco in html.split(INICIO_DO_ACORDAO)[1:]]) == _ids(
+        [acordao.html for acordao in _acordaos()]
+    )
