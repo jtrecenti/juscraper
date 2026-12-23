@@ -102,7 +102,7 @@ class _Chrome:
         page.goto(PAGINA_DA_BUSCA, wait_until="domcontentloaded", timeout=ESPERA_PELO_WIDGET * 1000)
         # O Akamai do portal bloqueia o IP com uma página "Access Denied", sem o widget.
         if page.title() == "Access Denied":
-            raise BotChallengeBlockedError("TSE", PAGINA_DA_BUSCA)
+            raise BotChallengeBlockedError("TSE", PAGINA_DA_BUSCA, bot_manager="Akamai")
         page.wait_for_function(_WIDGET_PRONTO, timeout=ESPERA_PELO_WIDGET * 1000)
         return page
 

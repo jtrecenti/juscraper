@@ -70,7 +70,7 @@ def _http_error(status: int) -> requests.HTTPError:
         (requests.exceptions.ContentDecodingError(), "resposta_inesperada"),
         (InvalidJSONResponseError("https://example.test", 200, 3), "json_invalido"),
         (requests.JSONDecodeError("Expecting value", "<html>", 0), "json_invalido"),
-        (BotChallengeBlockedError("TRF3", "https://example.test"), "bloqueio_anti_bot"),
+        (BotChallengeBlockedError("TRF3", "https://example.test", bot_manager="Akamai"), "bloqueio_anti_bot"),
         (WafChallengeError("TJPE", "https://example.test"), "bloqueio_anti_bot"),
     ],
 )
@@ -302,7 +302,7 @@ def test_status_http(exc, esperado):
         requests.exceptions.ChunkedEncodingError(),
         requests.exceptions.ContentDecodingError(),
         InvalidJSONResponseError("https://example.test", 200, 3),
-        BotChallengeBlockedError("TRF3", "https://example.test"),
+        BotChallengeBlockedError("TRF3", "https://example.test", bot_manager="Akamai"),
         WafChallengeError("TJPE", "https://example.test"),
     ],
 )
@@ -539,7 +539,10 @@ def _buscar(erro: BaseException | None, html: str | None = None):
     [
         (_buscar(None, "<html>"), ("<html>", None)),
         (_buscar(None), (None, None)),
-        (_buscar(BotChallengeBlockedError("TRF6", "https://example.test")), (None, "bloqueio_anti_bot")),
+        (
+            _buscar(BotChallengeBlockedError("TRF6", "https://example.test", bot_manager="Akamai")),
+            (None, "bloqueio_anti_bot"),
+        ),
         (_buscar(requests.ReadTimeout()), (None, "timeout")),
         (_buscar(CaptchaEsgotadoError("TRF6: captcha recusado")), (None, "captcha_esgotado")),
         (_buscar(RuntimeError("formulário sem captcha")), (None, "resposta_inesperada")),

@@ -37,7 +37,10 @@ def _baixar(erros: dict[int, Exception], pedidos: list[int]):
     ("erro", "motivo"),
     [
         (ErroDeGravacaoError(28, "No space left on device", "/pasta/2.pdf"), "erro_de_gravacao"),
-        (BotChallengeBlockedError("TJSP", "https://esaj.tjsp.jus.br/cposg/show.do"), "bloqueio_anti_bot"),
+        (
+            BotChallengeBlockedError("TJSP", "https://esaj.tjsp.jus.br/cposg/show.do", bot_manager="Akamai"),
+            "bloqueio_anti_bot",
+        ),
     ],
 )
 def test_falha_que_se_repete_vira_linha_e_encerra_o_lote(erro, motivo):

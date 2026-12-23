@@ -207,7 +207,8 @@ def test_total_paginas_respeita_o_alcance(total, tamanho, esperado):
 def test_verificar_resposta_waf_cloudfront_vira_bot_challenge():
     resp = _resposta(403, b"<HTML><TITLE>ERROR: The request could not be satisfied</TITLE></HTML>",
                      **{"Server": "CloudFront", "Content-Type": "text/html"})
-    with pytest.raises(BotChallengeBlockedError, match=r"^Falcao bloqueou a requisição .*CloudFront") as erro:
+    mensagem = r"^O bot manager \(CloudFront\) do Falcao bloqueou a requisição "
+    with pytest.raises(BotChallengeBlockedError, match=mensagem) as erro:
         verificar_resposta(resp)
     assert (erro.value.tribunal, erro.value.url, erro.value.bot_manager) == ("Falcao", resp.url, "CloudFront")
 
