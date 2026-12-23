@@ -63,7 +63,7 @@ MOTIVO_ENTRADA_INVALIDA = "entrada_invalida"
 """A linha de entrada não traz um valor utilizável (número CNJ, data); nada foi pedido à fonte."""
 
 MOTIVO_BLOQUEIO_ANTI_BOT = "bloqueio_anti_bot"
-"""Um bot manager (Akamai, CloudFront, AWS WAF, F5) desafiou ou bloqueou (:class:`BotChallengeBlockedError`).
+"""Um bot manager desafiou ou bloqueou (:class:`BotChallengeBlockedError`).
 
 Encerra o lote (:data:`MOTIVOS_QUE_ENCERRAM`). Aguardar alguns minutos ou
 trocar de IP antes de pedir de novo só as linhas que falharam.
