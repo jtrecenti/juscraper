@@ -146,11 +146,11 @@ def extrair_pdf(corpo: bytes) -> bytes | None:
         return corpo
     if not corpo.startswith(b"--"):
         return None
-    # Por posições, para copiar o PDF uma vez só.
+    # Por posições, para copiar o PDF uma vez só. Sem ``\r\n``, ``fim_do_limite`` é -1 e ``inicio`` sai 3.
     fim_do_limite = corpo.find(b"\r\n")
     inicio = corpo.find(b"\r\n\r\n", fim_do_limite) + 4
     fim = corpo.rfind(b"\r\n" + corpo[:fim_do_limite] + b"--", inicio)
-    if fim_do_limite == -1 or inicio < 4 or fim == -1 or not tem_cabecalho_pdf(corpo, inicio):
+    if inicio < 4 or fim == -1 or not tem_cabecalho_pdf(corpo, inicio):
         return None
     return corpo[inicio:fim]
 
