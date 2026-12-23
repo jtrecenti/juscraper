@@ -24,6 +24,7 @@ import pytest
 
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts._esaj.cjpg_parse import _COLUNAS, cjpg_parse_single
+from tests._helpers import linhas_com_none
 
 _TESTS = Path(__file__).parents[1]
 _SAMPLES = _TESTS / "tjsp" / "samples" / "cjpg"
@@ -67,7 +68,7 @@ def _resumir(df):
     """
     # Campo ausente vira ``None``: ``NaN`` não é igual a si mesmo depois da
     # ida e volta pelo JSON, e a comparação nunca passaria.
-    linhas = df.astype(object).where(df.notna(), None).to_dict(orient="records")
+    linhas = linhas_com_none(df)
     for linha in linhas:
         # A data sai em ``date``; no JSON, em ``AAAA-MM-DD``, que o texto do portal (``DD/MM/AAAA``) não casa.
         if isinstance(linha.get("data_disponibilizacao"), date):

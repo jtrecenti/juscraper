@@ -15,13 +15,11 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
-from typing import Any
 
-import pandas as pd
 import pytest
 
 from tests._tooling import exigir_sem_sobra
-from tests.schemas._output_columns import CASOS, LEITURAS, resultados_lidos
+from tests.schemas._output_columns import CASOS, LEITURAS, celulas, resultados_lidos
 
 #: O nome da coluna de data que o juscraper dá; o nome da API (``dataJulgamento``) não casa.
 COLUNA_DE_DATA = re.compile(r"(data|dt)(_[a-z0-9_]+)?")
@@ -33,6 +31,7 @@ DATAS_EM_TEXTO: dict[tuple[str, str, str], str] = {
     **{
         (sigla, "cpopg", "basicos.data_distribuicao"): f"'dd/mm/aaaa às hh:mm - Livre', {_DATA_E_HORA}"
         for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")
+        # O TJMS ainda não tem sample do cpopg (vem com o #1234); com ele, a entrada passa a valer sozinha.
         if (sigla, "cpopg") in LEITURAS
     },
     **{
@@ -60,27 +59,10 @@ DATAS_EM_TEXTO: dict[tuple[str, str, str], str] = {
 }
 
 
-def _celulas(resultado: Any, caminho: str = "") -> Iterator[tuple[str, Any]]:
-    """``(coluna, valor)`` de cada célula, com o caminho das tabelas aninhadas (``movimentacoes[].data``)."""
-    if isinstance(resultado, pd.DataFrame):
-        for nome in resultado.columns:
-            for valor in resultado[nome].tolist():
-                yield from _celulas(valor, f"{caminho}.{nome}".lstrip("."))
-    elif isinstance(resultado, dict):
-        for chave, valor in resultado.items():
-            yield from _celulas(valor, f"{caminho}.{chave}".lstrip("."))
-    elif isinstance(resultado, (list, tuple)):
-        for item in resultado:
-            yield from _celulas(item, f"{caminho}[]")
-    else:
-        yield caminho, resultado
-
-
 def _datas_em_texto(tribunal: str, endpoint: str) -> Iterator[tuple[str, str, str]]:
     """``(arquivo, coluna, valor)`` de cada célula de coluna de data em texto nos samples do endpoint."""
     for arquivo, resultado in resultados_lidos(tribunal, endpoint).items():
-        tabela = pd.DataFrame(resultado) if isinstance(resultado, list) else resultado
-        for coluna, valor in _celulas(tabela):
+        for coluna, valor in celulas(resultado):
             folha = coluna.rsplit(".", 1)[-1].removesuffix("[]")
             if isinstance(valor, str) and valor.strip() and COLUNA_DE_DATA.fullmatch(folha):
                 yield arquivo, coluna, valor

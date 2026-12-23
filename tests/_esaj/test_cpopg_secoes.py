@@ -17,14 +17,14 @@ from juscraper.core.html import parse_html
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html, ordenar_basicos
 from juscraper.courts._esaj.secoes import linhas_da_tabela, tabela_da_secao, tabela_das_audiencias
 from tests._esaj._cpopg import SEM_MOVIMENTACOES, ler, sample
-from tests._helpers import ler_html
+from tests._helpers import ler_html, linhas_com_none
 
 pytestmark = SEM_MOVIMENTACOES
 
 
 def _linhas(tabela: pd.DataFrame) -> list[dict]:
     """As linhas sem ``file_path``, com ``None`` no lugar do vazio do pandas."""
-    return tabela.drop(columns='file_path').astype(object).where(tabela.notna(), None).to_dict('records')
+    return linhas_com_none(tabela.drop(columns='file_path'))
 
 
 def test_acao_penal_traz_os_quatro_blocos():

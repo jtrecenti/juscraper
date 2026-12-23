@@ -7,6 +7,7 @@ representa data depois de 2262 e a deixa vazia.
 """
 from __future__ import annotations
 
+import functools
 from collections.abc import Callable, Iterable
 from datetime import date
 
@@ -96,16 +97,18 @@ def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     return _coagir_datas(df, cols, ler_data_br)
 
 
-def coerce_iso_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
+def coerce_iso_date_columns(df: pd.DataFrame, cols: list[str], *, com_hora: bool = False) -> pd.DataFrame:
     """Coage colunas ``AAAA-MM-DD`` para ``date`` com a regra estrita de :func:`ler_data_iso`.
 
     O texto fora do formato estrito, ou a data que não existe, vira ``NaT``. A
     data de ano improvável que o portal grava (8201) sai como veio, em qualquer
-    versão do pandas. Mutação in-place + retorno; colunas ausentes são ignoradas.
+    versão do pandas, e o lote com fusos misturados não levanta, como no
+    ``pd.to_datetime``. Mutação in-place + retorno; colunas ausentes são ignoradas.
 
     Args:
         df: DataFrame alvo.
         cols: Nomes de coluna candidatas a normalizar.
+        com_hora: Lê também o ISO com hora, que fica de fora (:func:`ler_data_iso`).
 
     Returns:
         O próprio ``df``.
@@ -113,7 +116,7 @@ def coerce_iso_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     Examples: Exemplo
         >>> coerce_iso_date_columns(df, ["data_julgamento"])
     """
-    return _coagir_datas(df, cols, ler_data_iso)
+    return _coagir_datas(df, cols, functools.partial(ler_data_iso, com_hora=com_hora))
 
 
 def normalizar_colunas_texto(df: pd.DataFrame, colunas: Iterable[str]) -> pd.DataFrame:

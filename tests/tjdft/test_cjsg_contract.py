@@ -12,7 +12,7 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjdft.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tjdft.schemas import OutputCJSGTJDFT
-from tests._helpers import corpo_json_enviado, load_sample
+from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample
 from tests.fixtures.capture.tjdft import DATA_PUBLICACAO_COM_MONOCRATICAS
 from tests.tjdft._cjsg_contract import BASE, CJSG_MIN_COLUMNS, _add_page, _payload
 
@@ -52,7 +52,7 @@ def test_cjsg_parse_renomeia_colunas_para_os_nomes_canonicos(sample):
         assert ("data_julgamento" in linha) == (bruto["base"] == "acordaos")
     # As datas saem em ``date`` só na tabela (``cjsg_tabela``); é ela que segue o schema.
     tabela = cjsg_tabela(registros)
-    for linha in tabela.astype(object).where(tabela.notna(), None).to_dict("records"):
+    for linha in linhas_com_none(tabela):
         OutputCJSGTJDFT.model_validate(linha)
 
 

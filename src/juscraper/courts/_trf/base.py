@@ -70,8 +70,9 @@ def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
 
     ``data_distribuicao`` (``DD/MM/AAAA`` no portal) sai em ``date``.
     """
-    linhas = pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows])
-    return coerce_br_date_columns(linhas, ["data_distribuicao"])
+    return coerce_br_date_columns(
+        pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows]), ["data_distribuicao"]
+    )
 
 
 _Consulta = ConsultaComPecas[str]

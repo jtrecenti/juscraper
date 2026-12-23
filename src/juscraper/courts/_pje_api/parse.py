@@ -6,7 +6,7 @@ from typing import Any
 
 import pandas as pd
 
-from ...core.tabelas import coerce_iso_date_columns
+from ...core.tabelas import coerce_iso_date_columns, tabela
 
 # Chave da API -> chave de saída de cada parte; ``procuradoriaDomicilio`` fica de fora, sem uso para a consulta.
 _CAMPOS_PARTE = {
@@ -113,7 +113,7 @@ def parse_processo(bruto: dict[str, Any]) -> dict[str, Any]:
         "processo": _texto(dados.get("numeroProcesso")),
         "classe": _texto(dados.get("classeJudicial")),
         "assunto": _texto(dados.get("assunto")),
-        # ISO com hora (``2025-09-24T15:10:17.231``); vira ``date`` na tabela (:func:`tabela_de_processos`).
+        # ISO com hora (``2025-09-24T15:10:17.231``), lido em :func:`tabela_de_processos`.
         "data_distribuicao": _texto(dados.get("dataDistribuicao")),
         "orgao_julgador": _texto(dados.get("orgaoJulgador")),
         "orgao_julgador_colegiado": _texto(dados.get("orgaoJulgadorColegiado")),
@@ -128,15 +128,8 @@ def parse_processo(bruto: dict[str, Any]) -> dict[str, Any]:
 
 
 def tabela_de_processos(linhas: list[dict[str, Any]], colunas: list[str]) -> pd.DataFrame:
-    """O DataFrame das linhas de :func:`parse_processo`, com ``data_distribuicao`` em ``date``.
+    """O DataFrame das linhas de :func:`parse_processo`, com ``data_distribuicao`` em ``date``, sem a hora da API.
 
-    A hora (e o fuso, se vier) que a API manda junto com a data fica de fora; sem linha, vazio com ``colunas``.
-    Lida célula a célula, sem o ``pd.to_datetime``: no pandas 2 ele esvazia a data depois de 2262, e com
-    fusos misturados levanta ``ValueError`` e derruba o lote inteiro.
+    Sem linha, vazio com ``colunas``.
     """
-    tabela = pd.DataFrame(linhas, columns=None if linhas else colunas)
-    if "data_distribuicao" in tabela.columns:
-        tabela["data_distribuicao"] = tabela["data_distribuicao"].map(
-            lambda valor: valor.partition("T")[0] if isinstance(valor, str) else valor
-        )
-    return coerce_iso_date_columns(tabela, ["data_distribuicao"])
+    return coerce_iso_date_columns(tabela(linhas, colunas), ["data_distribuicao"], com_hora=True)

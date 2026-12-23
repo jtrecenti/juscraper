@@ -3,9 +3,12 @@ from __future__ import annotations
 
 from typing import Any
 
+import pandas as pd
+
 from ...common.cnj import format_cnj
 from ...common.texto import normalizar_texto
 from ...core.corpo_json import RespostaComJson, corpo_json
+from ...core.tabelas import coerce_iso_date_columns, tabela
 from ...utils.pagination import RespostaJson
 
 #: Onde a resposta decodificada por :func:`ler_resposta` traz a contagem, as comunicações e o ``id`` de cada uma.
@@ -36,3 +39,16 @@ def _comunicacao(item: dict[str, Any]) -> dict[str, Any]:
     if "texto" in linha:
         linha["texto"] = normalizar_texto(linha["texto"])
     return linha
+
+
+#: Colunas da busca sem resultado: a coluna garantida de ``OutputListarComunicacoesComunicaCNJ``.
+COLUNAS_BUSCA_VAZIA = ["processo"]
+
+
+def tabela_de_comunicacoes(respostas: list[object]) -> pd.DataFrame:
+    """Uma linha por comunicação, na ordem das páginas; sem resultado, as colunas de :data:`COLUNAS_BUSCA_VAZIA`.
+
+    ``data_disponibilizacao`` (``AAAA-MM-DD`` na API) sai em ``date``.
+    """
+    linhas = tabela([item for dados in respostas for item in parse_items(dados)], COLUNAS_BUSCA_VAZIA)
+    return coerce_iso_date_columns(linhas, ["data_disponibilizacao"])

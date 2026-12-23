@@ -188,21 +188,37 @@ def ler_data_hora_br(valor: object) -> datetime | None:
 
 
 _DATA_ISO_RE = re.compile(r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})", re.ASCII)
+_DATA_E_HORA_ISO_RE = re.compile(
+    r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})"
+    r"(?:T(?P<hora>[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?",
+    re.ASCII,
+)
 
 
-def ler_data_iso(valor: object) -> date | None:
+def ler_data_iso(valor: object, *, com_hora: bool = False) -> date | None:
     """``date`` de ``AAAA-MM-DD`` estrito; ``None`` fora do formato ou em data impossível.
 
     É a regra única para a data ISO que vem de um portal (``date.fromisoformat``
     aceitaria ``20240305``).
 
+    Args:
+        valor: Texto da data; o que não for ``str`` sai ``None``.
+        com_hora: Aceita também a hora depois do ``T`` (``AAAA-MM-DDTHH:MM[:SS[.fff]]``, com
+            fuso ``Z`` ou ``±HH:MM`` opcional), conferida e descartada.
+
+    Returns:
+        A data, ou ``None``.
+
     Examples: Exemplo
         >>> ler_data_iso("2024-03-05")
+        datetime.date(2024, 3, 5)
+        >>> ler_data_iso("2024-03-05T15:10:17.231", com_hora=True)
         datetime.date(2024, 3, 5)
         >>> ler_data_iso("20240305") is None
         True
     """
-    achado = _DATA_ISO_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
+    regra = _DATA_E_HORA_ISO_RE if com_hora else _DATA_ISO_RE
+    achado = regra.fullmatch(valor.strip()) if isinstance(valor, str) else None
     if achado is None:
         return None
     try:

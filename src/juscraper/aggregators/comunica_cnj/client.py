@@ -14,7 +14,6 @@ from pydantic import ValidationError
 
 from ...common.datas import converter_intervalo_usuario, ler_data_iso
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.tabelas import coerce_iso_date_columns, tabela
 from ...utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from ...utils.pagination import (
     Contagem,
@@ -29,7 +28,7 @@ from ...utils.pagination import (
 from ...utils.pagination.laco import OpcoesDoLaco
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
-from .parse import RESPOSTA, ler_resposta, parse_items
+from .parse import RESPOSTA, ler_resposta, tabela_de_comunicacoes
 from .schemas import InputListarComunicacoesComunicaCNJ
 
 logger = logging.getLogger(__name__)
@@ -172,7 +171,7 @@ class ComunicaCNJScraper(HTTPScraper):
             return self._baixar_paginas(inp, retomada)
 
         brutos = baixar_com_retomada(inp, tribunal="ComunicaCNJ", metodo="listar_comunicacoes", baixar=baixar)
-        return tabela_da_retomada(brutos, _comunicacoes, tribunal="ComunicaCNJ", metodo="listar_comunicacoes")
+        return tabela_da_retomada(brutos, tabela_de_comunicacoes, tribunal="ComunicaCNJ", metodo="listar_comunicacoes")
 
     def _buscar(self, inp: InputListarComunicacoesComunicaCNJ, pagina: int) -> object:
         """A página 1-based da busca de ``inp``, conferida antes da leitura."""
@@ -190,7 +189,7 @@ class ComunicaCNJScraper(HTTPScraper):
             por_pagina=inp.itens_por_pagina,
             piso=PISO_DATA_DISPONIBILIZACAO,
             buscar=lambda inicio, fim, pagina: self._buscar(_janela(inp, inicio, fim), pagina),
-            parse=_comunicacoes,
+            parse=tabela_de_comunicacoes,
             sleep_time=self.sleep_time,
             teto_da_contagem=_TETO,
             data_do_item=_data_disponibilizacao,
@@ -224,7 +223,7 @@ class ComunicaCNJScraper(HTTPScraper):
             OpcoesDoLaco(
                 pagina_1=_buscar(1) if alem_do_teto else None,
                 tribunal="ComunicaCNJ",
-                ler_parcial=_comunicacoes,
+                ler_parcial=tabela_de_comunicacoes,
                 sleep_time=self.sleep_time,
                 itens_da_pagina=RESPOSTA.itens_da_pagina,
                 itens="comunicações",
@@ -248,16 +247,3 @@ def _janela(
 ) -> InputListarComunicacoesComunicaCNJ:
     """A busca restrita à janela de data de disponibilização."""
     return inp.model_copy(update={"data_disponibilizacao_inicio": inicio, "data_disponibilizacao_fim": fim})
-
-
-def _comunicacoes(respostas: list[object]) -> pd.DataFrame:
-    """Uma linha por comunicação, na ordem das páginas; sem resultado, as colunas de :data:`COLUNAS_BUSCA_VAZIA`.
-
-    ``data_disponibilizacao`` (``AAAA-MM-DD`` na API) sai em ``date``.
-    """
-    linhas = tabela([item for dados in respostas for item in parse_items(dados)], COLUNAS_BUSCA_VAZIA)
-    return coerce_iso_date_columns(linhas, ["data_disponibilizacao"])
-
-
-#: Colunas da busca sem resultado: a coluna garantida de ``OutputListarComunicacoesComunicaCNJ``.
-COLUNAS_BUSCA_VAZIA = ["processo"]

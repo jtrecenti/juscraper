@@ -27,7 +27,7 @@ from juscraper.courts.tse.download import (
 )
 from juscraper.courts.tse.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tse.schemas import TIPOS_DECISAO_DO_PORTAL, OutputCJSGTSE
-from tests._helpers import corpo_json_enviado, load_sample
+from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
@@ -124,7 +124,7 @@ def test_cjsg_parse_da_os_nomes_canonicos(sample):
         assert not re.search(r"<(?:div|p|br|html|body)\b", (linha["ementa"] or "") + (linha["decisao"] or ""))
     # As datas saem em ``date`` só na tabela (``cjsg_tabela``); é ela que segue o schema.
     tabela = cjsg_tabela(registros)
-    for linha in tabela.astype(object).where(tabela.notna(), None).to_dict("records"):
+    for linha in linhas_com_none(tabela):
         OutputCJSGTSE.model_validate(linha)
 
 
