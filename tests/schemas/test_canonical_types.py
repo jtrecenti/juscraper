@@ -96,6 +96,8 @@ TYPE_GRACE_PERIOD: dict[tuple[str, str], str] = {
             "OutputDocumentosPdpj",
             "OutputMovimentosPdpj",
             "OutputPartesPdpj",
+            "OutputListarPecasSTF",
+            "OutputBaixarPecasSTF",
         )
     },
 }

@@ -72,3 +72,5 @@ def test_listar_e_baixar_pecas_ao_vivo(stf, tmp_path):
 
     assert len(baixadas) == 2
     assert baixadas["motivo_falha"].isna().all()
+    # O PDF já gravado volta sem pedido.
+    assert stf.baixar_peca(baixadas["url_peca"].iloc[0], tmp_path) == baixadas["caminho_peca"].iloc[0]

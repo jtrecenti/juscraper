@@ -43,7 +43,7 @@ _CONFIGURACAO = "configura o raspador, nao consulta o portal"
 
 #: Downloads do documento de uma linha ja coletada: os unicos nomes de
 #: :data:`FORA_DO_REGISTRO` que nao vem de ``scripts/tabela_cobertura.py``.
-DOCUMENTOS = ("baixar_acordao", "baixar_acordao_por_processo", "baixar_inteiro_teor", "baixar_sentenca")
+DOCUMENTOS = ("baixar_acordao", "baixar_acordao_por_processo", "baixar_inteiro_teor", "baixar_peca", "baixar_sentenca")
 
 #: Metodos publicos que nao pedem schema, pelo nome, com o motivo. A chave e o nome
 #: e nao a classe que define o metodo: o nome tem o mesmo papel em toda a

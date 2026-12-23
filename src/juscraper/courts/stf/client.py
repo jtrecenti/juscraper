@@ -12,6 +12,7 @@ import pandas as pd
 import requests
 from pydantic import ValidationError
 
+from juscraper.common.celula import texto_da_celula
 from juscraper.common.datas import converter_intervalo_usuario
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.corpo_json import corpo_json_objeto, exigir_json
@@ -137,8 +138,8 @@ _HEADERS_DE_PAGINA = {"Accept": "text/html,application/pdf,*/*;q=0.8", "Origin":
 
 
 def _sem_pecas(entrada: object, motivo: str | None) -> LinhasDoItem:
-    """A linha do processo sem peças a listar, com a entrada em ``processo``, como veio."""
-    return LinhasDoItem([{"processo": entrada, COLUNA_MOTIVO_FALHA: motivo}], motivo)
+    """A linha do processo sem peças a listar, com o texto da entrada em ``processo``."""
+    return LinhasDoItem([{"processo": texto_da_celula(entrada) or None, COLUNA_MOTIVO_FALHA: motivo}], motivo)
 
 
 class STFScraper(PastaDeDownloadMixin, HTTPScraper):
@@ -425,7 +426,7 @@ class STFScraper(PastaDeDownloadMixin, HTTPScraper):
         avisar_falhas(
             falhas_de_processos(df, "processo"),
             "STFScraper.listar_pecas",
-            "processo(s)",
+            "consulta(s) de peças",
             sinal_nao_encontrado="o portal do STF não localizou o processo",
         )
         return df

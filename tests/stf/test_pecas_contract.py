@@ -103,7 +103,7 @@ def test_falhas_viram_linha_e_o_lote_segue():
     registrar_autos()
     entradas = ["ADI 999999", "XYZ 1", "ADI 1", INCIDENTE_INEXISTENTE, None, "0000564-95.2025.8.26.0068", INCIDENTE]
 
-    with pytest.warns(UserWarning, match="6 processo"):
+    with pytest.warns(UserWarning, match=r"6 consulta\(s\) de peças"):
         df = jus.scraper("stf").listar_pecas(entradas)
 
     falhas = df[df["motivo_falha"].notna()]
@@ -194,17 +194,18 @@ def test_sem_playwright_o_erro_diz_o_extra(extra_ausente):
 def test_retomada_da_lista_pede_so_o_que_falta(token, tmp_path):
     registrar_autos()
     registrar_desafio(VISUALIZADOR_URL)
-    entradas = [INCIDENTE, "123"]
+    entradas = [INCIDENTE, "123", "456"]
     with pytest.raises(ColetaParcialError) as parcial:
         jus.scraper("stf").listar_pecas(entradas, retomada=tmp_path)
     assert len(parcial.value.resultado) >= 11
 
     responses.reset()
     registrar_autos("123")
+    registrar_autos("456")
     df = jus.scraper("stf").listar_pecas(entradas, retomada=tmp_path)
 
-    assert len(responses.calls) == 1
-    assert df["incidente"].tolist() == [INCIDENTE] * 11 + ["123"] * 11
+    assert len(responses.calls) == 2
+    assert df["incidente"].tolist() == [INCIDENTE] * 11 + ["123"] * 11 + ["456"] * 11
     assert list(df.columns) == COLUNAS_PECAS
     token.assert_called_once()
 

@@ -105,7 +105,7 @@ class InputListarPecasSTF(RetomadaMixin):
 class OutputListarPecasSTF(BaseModel):
     """Colunas de :meth:`STFScraper.listar_pecas`."""
 
-    processo: Any = None
+    processo: str | None = None
     incidente: str | None = None
     grupo: str | None = None
     titulo: str | None = None
