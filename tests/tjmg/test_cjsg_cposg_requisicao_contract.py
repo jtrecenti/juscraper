@@ -149,6 +149,11 @@ def test_cjsg_download_devolve_a_pagina_como_veio():
     assert paginas == [load_sample_bytes("tjmg", "cjsg/single_page.html").decode("iso-8859-1")]
 
 
+# O portal recusa pedidos sem o User-Agent do Chrome; todo pedido, do formulário à página de partes, vai com ele.
+_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+)
+
 _CORPO_DWR_CJSG = (
     "callCount=1\n"
     "page=/jurisprudencia/captcha.do\n"
@@ -187,6 +192,7 @@ def test_cjsg_corpo_dwr_por_inteiro(cookie, jsessionid):
     [dwr] = chamadas_para("isCaptchaValid.dwr")
     assert dwr.body == _CORPO_DWR_CJSG.format(jsessionid=jsessionid)
     assert dwr.headers["Content-Type"] == "text/plain"
+    assert {chamada.request.headers["User-Agent"] for chamada in responses.calls} == {_USER_AGENT}
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -235,12 +241,37 @@ def test_cjsg_lista_categorizada_que_nao_e_a_lista_diz_a_pagina_e_a_url():
 
 @responses.activate(registry=OrderedRegistry)
 def test_relator_fora_do_formulario_diz_quem_fala_e_o_filtro():
+    """A mensagem conta as opções do formulário sem o "Selecione...", que vem sem código."""
     add_form()
 
     with pytest.raises(ValueError, match=r"^TJMG cjsg: relator ") as exc:
         jus.scraper("tjmg").cjsg("dano moral", paginas=1, relator="Newton Carvalho")
 
-    assert str(exc.value).startswith("TJMG cjsg: relator 'Newton Carvalho' não está no formulário (")
+    assert str(exc.value) == (
+        "TJMG cjsg: relator 'Newton Carvalho' não está no formulário (581 opções). Os nomes mais parecidos: "
+        "['Alexandre Victor de Carvalho', 'José de Carvalho Barbosa', 'Marlúcio Teixeira de Carvalho (JD)', "
+        "'Newton Teixeira Carvalho', 'Roberta Araújo de Carvalho Maciel (JD)']."
+    )
+
+
+@pytest.mark.usefixtures("txtcaptcha_falso")
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_listas_da_busca_categorizada_vao_com_total_1_na_pagina_1():
+    """A página 1 de cada lista da categorizada vai com ``totalLinhas=1``, como a da busca, e o parâmetro dela."""
+    add_sessao()
+    add_busca("categorizada.html")
+    add_busca("categorizada_repetitivos.html")
+    add_busca("categorizada_acordaos_page_01.html")
+
+    df = jus.scraper("tjmg", sleep_time=0).cjsg("usucapiao", paginas=1, **_DATAS)
+
+    listas = ("paginaNumero", "totalLinhas", "listaClasse", "excluirRepetitivos")
+    assert [tuple(consulta.get(chave) for chave in listas) for consulta in _consultas()] == [
+        (["1"], ["1"], None, None),
+        (["1"], ["1"], ["600"], None),
+        (["1"], ["1"], None, ["true"]),
+    ]
+    assert len(df) == 11
 
 
 # ---------------------------------------------------------------------------
@@ -277,6 +308,7 @@ def test_cposg_corpo_dwr_por_inteiro():
     [dwr] = chamadas_para("isCaptchaValid.dwr")
     assert dwr.body == _CORPO_DWR_CPOSG
     assert dwr.headers["Content-Type"] == "text/plain"
+    assert {chamada.request.headers["User-Agent"] for chamada in responses.calls} == {_USER_AGENT}
     assert df["processo_interno"].tolist() == ["1.0000.26.408376-7/001"]
 
 

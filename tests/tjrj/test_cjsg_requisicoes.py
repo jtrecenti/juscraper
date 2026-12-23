@@ -6,6 +6,7 @@ uma expressão própria do teste, sem o ``build_cjsg_payload`` nem o
 com o próprio builder, e o matcher dele compara a biblioteca com ela mesma).
 """
 import re
+from collections.abc import Callable
 
 import pandas as pd
 import pytest
@@ -15,7 +16,7 @@ import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjrj.client import TJRJScraper
 from juscraper.courts.tjrj.download import FORM_URL, RESULT_URL
-from tests._helpers import corpo_form_enviado, corpo_json_enviado, load_sample, timeout_enviado
+from tests._helpers import corpo_form_enviado, corpo_json_enviado, load_sample, timeout_enviado, trocar
 from tests.tjrj._cjsg import RESULTS_PAGE_URL, add_form_get, add_xhr, form_html
 
 _P = "ctl00$ContentPlaceHolder1$"
@@ -71,41 +72,107 @@ def _add_busca_sem_matcher() -> None:
     responses.add(responses.GET, RESULTS_PAGE_URL, body=b"", status=200)
 
 
+def _sem_campo_oculto(html: str, nome: str) -> str:
+    """``html`` sem o ``<input type="hidden">`` ``nome``."""
+    tag = re.search(rf'<input type="hidden" name="{re.escape(nome)}"[^>]*>', html)
+    assert tag, nome
+    return trocar(html, tag.group(0), "")
+
+
+def _no_select(html: str, campo: str, mudar: Callable[[str], str]) -> str:
+    """``html`` com o bloco ``<select>`` de ``campo`` trocado por ``mudar(bloco)``."""
+    bloco = re.search(rf'<select[^>]*name="{re.escape(_P + campo)}".*?</select>', html, re.DOTALL)
+    assert bloco, campo
+    return trocar(html, bloco.group(0), mudar(bloco.group(0)))
+
+
+def _sem_ocultos_opcionais(html: str) -> str:
+    for nome in ("__VIEWSTATEGENERATOR", "__EVENTVALIDATION", f"{_P}hfListaPalavrasBloqueadas"):
+        html = _sem_campo_oculto(html, nome)
+    return html
+
+
+def _combos_sem_valor(html: str) -> str:
+    """Os combos de ano com ``<option>2026</option>``, sem ``value``, e o de competência fora da página."""
+    for campo in ("cmbAnoInicio", "cmbAnoFim"):
+        html = _no_select(html, campo, lambda bloco: re.sub(r' value="\d{4}"', "", bloco))
+    return _no_select(html, "cmbCompetencia", lambda _bloco: "")
+
+
+@pytest.mark.parametrize(
+    ("variante", "filtros", "campos"),
+    [
+        pytest.param(lambda html: html, {}, {}, id="formulario_do_portal"),
+        # ``None`` explícito vale como omitido: ``competencia=None`` não vira o texto ``"None"``.
+        pytest.param(
+            lambda html: html, {"competencia": None, "ano_inicio": None, "ano_fim": None}, {}, id="none_explicito"
+        ),
+        # Sem os ocultos que não são o ``__VIEWSTATE``, o corpo os leva vazios.
+        pytest.param(
+            _sem_ocultos_opcionais, {},
+            {"__VIEWSTATEGENERATOR": "", "__EVENTVALIDATION": "", "hfListaPalavrasBloqueadas": ""},
+            id="sem_ocultos_opcionais",
+        ),
+        # Combos que não parseiam: o ano sai do maior ano escrito no ``<select>`` (o mais novo), e não de outro
+        # número da página; a competência, sem ``<select>``, fica ``"1"``.
+        pytest.param(_combos_sem_valor, {}, {}, id="combos_sem_valor"),
+    ],
+)
 @responses.activate
-def test_corpo_inteiro_da_busca_na_origem_do_formulario(mocker):
+def test_corpo_inteiro_da_busca_na_origem_do_formulario(mocker, variante, filtros, campos):
     """Origem 1 já vem marcada no formulário: um POST só, com o corpo inteiro e os anos da opção mais nova."""
     mocker.patch("time.sleep")
-    add_form_get()
+    responses.add(
+        responses.GET, FORM_URL, body=variante(form_html()), status=200, content_type="text/html; charset=utf-8"
+    )
     _add_busca_sem_matcher()
     add_xhr(0, "xhr_single_page.json")
 
-    jus.scraper("tjrj").cjsg("dano moral", paginas=1)
+    jus.scraper("tjrj").cjsg("dano moral", paginas=1, **filtros)
 
     assert [chamada.request.method for chamada in responses.calls] == ["GET", "POST", "GET", "POST"]
-    assert corpo_form_enviado(responses.calls[1].request) == _corpo(form_html())
+    assert corpo_form_enviado(responses.calls[1].request) == _corpo(form_html(), **campos)
     assert corpo_json_enviado(responses.calls[3].request) == {"numPagina": 0, "pageSeq": "0"}
 
 
+@pytest.mark.parametrize(
+    ("origem", "postback", "campos"),
+    [
+        pytest.param(
+            "4", lambda: load_sample("tjrj", "cjsg/postback_origem_turma_recursal.html"), {}, id="turma_recursal"
+        ),
+        # Combo de competência sem opção marcada: a primeira, como no navegador, e não a ``"1"`` de reserva.
+        pytest.param(
+            "3",
+            lambda: trocar(
+                load_sample("tjrj", "cjsg/postback_origem_alcada_criminal.html"),
+                '<option selected="selected" value="2">', '<option value="2">',
+            ),
+            {"cmbAnoInicio": "1998", "cmbAnoFim": "1998", "cmbCompetencia": "2"},
+            id="alcada_criminal_sem_competencia_marcada",
+        ),
+    ],
+)
 @responses.activate
-def test_corpo_inteiro_do_postback_de_origem_e_da_busca(mocker):
-    """Origem 4 (Turma Recursal): o postback de troca de origem leva os anos do formulário inicial.
+def test_corpo_inteiro_do_postback_de_origem_e_da_busca(mocker, origem, postback, campos):
+    """Origem fora da marcada: o postback de troca de origem leva os anos do formulário inicial.
 
     A busca vai depois com os ocultos devolvidos pelo postback e os combos do formulário da origem.
     """
     mocker.patch("time.sleep")
-    postback = load_sample("tjrj", "cjsg/postback_origem_turma_recursal.html")
+    html_postback = postback()
     add_form_get()
-    responses.add(responses.POST, FORM_URL, body=postback, status=200, content_type="text/html; charset=utf-8")
+    responses.add(responses.POST, FORM_URL, body=html_postback, status=200, content_type="text/html; charset=utf-8")
     _add_busca_sem_matcher()
     add_xhr(0, "xhr_turma_recursal.json")
 
-    jus.scraper("tjrj").cjsg("dano moral", origem="4", paginas=1)
+    jus.scraper("tjrj").cjsg("dano moral", origem=origem, paginas=1)
 
     assert corpo_form_enviado(responses.calls[1].request) == {
-        **_corpo(form_html(), cmbOrigem="4"),
+        **_corpo(form_html(), cmbOrigem=origem),
         "__EVENTTARGET": f"{_P}cmbOrigem",
     }
-    assert corpo_form_enviado(responses.calls[2].request) == _corpo(postback, cmbOrigem="4")
+    assert corpo_form_enviado(responses.calls[2].request) == _corpo(html_postback, cmbOrigem=origem, **campos)
 
 
 @responses.activate
