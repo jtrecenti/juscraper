@@ -23,11 +23,11 @@ from ._util import CasoDeAcordao, capture_acordao_samples, capture_cjsg_samples
 #   cobrem esse formato. Em 23/12/2026, a pseudonimização do lote novo
 #   travava na conferência de sobras.
 # - sem_informacoes: número fora da consulta pública.
-ACORDAO_CASOS: list[tuple[str, str, str] | CasoDeAcordao] = [
+ACORDAO_CASOS = [
     CasoDeAcordao("apelacao", "0724125-83.2025.8.02.0001", "23/09/2026", ignorar=("Oliveira",)),
-    ("embargos", "0741201-23.2025.8.02.0001", "23/09/2026"),
-    ("com_senha", "0001339-08.2008.8.02.0058", "24/09/2026"),
-    ("sem_informacoes", "0700000-00.2026.8.02.0001", "01/01/2026"),
+    CasoDeAcordao("embargos", "0741201-23.2025.8.02.0001", "23/09/2026"),
+    CasoDeAcordao("com_senha", "0001339-08.2008.8.02.0058", "24/09/2026"),
+    CasoDeAcordao("sem_informacoes", "0700000-00.2026.8.02.0001", "01/01/2026"),
 ]
 
 

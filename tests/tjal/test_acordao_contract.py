@@ -44,6 +44,7 @@ from tests._helpers import (
     params_enviados,
     registrar_rota_acordao,
     registrar_rotas_acordao_por_numero,
+    trocar,
     url_enviada,
 )
 from tests.tjal._acordao_contract import APELACAO, JULGAMENTO
@@ -86,7 +87,7 @@ def test_baixa_acordao_da_apelacao_pelo_cposg5(tjal, tmp_path):
 @responses.activate
 def test_pagina_sem_movimentacoes_nem_container_ajax_levanta_resposta_inesperada(tjal):
     """Sem as duas marcas, ler a página daria processo sem documento e ``sem_acordao``."""
-    html = load_sample("tjal", "acordao/apelacao/search.html").replace('id="containerMovimentacoesAjax"', "")
+    html = trocar(load_sample("tjal", "acordao/apelacao/search.html"), 'id="containerMovimentacoesAjax"', "")
     responses.add(responses.GET, f"{BASE}{CPOSG}search.do", body=html, content_type="text/html;charset=UTF-8")
     registrar_rota_acordao("tjal", "apelacao", BASE, CPOSG)
 

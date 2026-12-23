@@ -341,16 +341,17 @@ def linhas_movimentacao(html: str) -> list[HtmlElement]:
 def rota_das_movimentacoes(html_processo: str) -> Literal["pagina", "ajax"] | None:
     """De onde vêm as movimentações da página do processo do cposg.
 
-    ``"pagina"`` quando ela traz ``#tabelaTodasMovimentacoes``; ``"ajax"``
-    quando só traz ``#containerMovimentacoesAjax``, que o navegador enche com
-    ``carregarMovimentacoesAjax.do``; ``None`` sem nenhum dos dois. O mesmo
-    tribunal muda de uma à outra (TJAL, dezembro de 2026).
+    ``"ajax"`` quando ela traz ``#containerMovimentacoesAjax``, que o
+    navegador enche com ``carregarMovimentacoesAjax.do``, mesmo ao lado de uma
+    ``#tabelaTodasMovimentacoes`` (que, vazia, daria processo sem documento);
+    ``"pagina"`` quando só traz a tabela; ``None`` sem nenhum dos dois. A rota
+    sai da página, e não do tribunal: o mesmo tribunal muda de uma à outra.
     """
     doc = parse_html(html_processo)
-    if css_first(doc, "#tabelaTodasMovimentacoes") is not None:
-        return "pagina"
     if css_first(doc, "#containerMovimentacoesAjax") is not None:
         return "ajax"
+    if css_first(doc, "#tabelaTodasMovimentacoes") is not None:
+        return "pagina"
     return None
 
 
