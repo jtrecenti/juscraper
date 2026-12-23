@@ -56,13 +56,16 @@ def _lista_de_documentos(objeto: object, local: str, numero_processo: str) -> li
 
 def _objetos(itens: list[Any], numero_processo: str) -> list[dict[str, Any]]:
     """Os itens que são objeto; o que não é sai com aviso no log."""
+    objetos: list[dict[str, Any]] = []
     for item in itens:
-        if not isinstance(item, dict):
+        if isinstance(item, dict):
+            objetos.append(item)
+        else:
             logger.warning(
                 "Item na lista de documentos não é um dicionário para o processo %s. Item: %s",
                 numero_processo, str(item)[:100],
             )
-    return [item for item in itens if isinstance(item, dict)]
+    return objetos
 
 
 def documentos_do_detalhe(detalhes: dict[str, Any], numero_processo: str) -> list[dict[str, Any]]:

@@ -480,10 +480,10 @@ class DatajudScraper(HTTPScraper):
                     pbar.update(int(current_page != ultima_pagina_contada))
                     ultima_pagina_contada = current_page
             except ColetaParcialError as exc:
-                exc.resultado = juntar_tabelas(coleta.guardadas, tabela_vazia())
+                exc.resultado = juntar_tabelas(coleta.guardadas, pd.DataFrame())
                 raise
         coleta.concluir()
-        return juntar_tabelas(coleta.guardadas, tabela_vazia())
+        return juntar_tabelas(coleta.guardadas, pd.DataFrame())
 
     def _buscar_pedaco(
         self, alias: str, query_payload: dict[str, Any], diagnostico: Callable[[], str],

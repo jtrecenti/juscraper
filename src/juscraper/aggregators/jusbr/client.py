@@ -16,6 +16,7 @@ from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     STATUS_CONSULTA_FALHA,
     LoteDeItens,
+    anotando_falhas_anteriores,
     avisar_falhas,
     capturar_falha_do_item,
     falhas_de_processos,
@@ -23,7 +24,7 @@ from ...core.failures import (
     rotulo_do_documento,
 )
 from ...core.http import RETRYABLE_STATUSES, HTTPScraper, RequestPolicy
-from ...utils.lote import ColetaPorItem, LinhasDoItem, impressao_das_linhas
+from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...utils.pagination import Chamada
 from ...utils.params import raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
@@ -252,28 +253,27 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         self._check_auth()
 
         falhas: list[str] = []
-        df = self._coletar_com_nota(
-            inp.id_cnj,
-            ColetaPorItem(
-                LoteDeItens(
-                    lambda cnj: LinhasDoItem.das_linhas(self._consultar_cnj(cnj, falhas)),
-                    # O CNJ válido vai limpo, como em _consultar_cnj; o inválido (entrada_invalida), como veio.
-                    lambda cnj, motivo: LinhasDoItem(
-                        [linha_cpopg(cnj_da_entrada(cnj), STATUS_CONSULTA_FALHA, motivo)], motivo
+        with anotando_falhas_anteriores(falhas, _DESCRICAO_FALHAS_CPOPG):
+            df = coletar_linhas_por_item(
+                inp.id_cnj,
+                ColetaPorItem(
+                    LoteDeItens(
+                        lambda cnj: LinhasDoItem.das_linhas(self._consultar_cnj(cnj, falhas)),
+                        # O CNJ válido vai limpo, como em _consultar_cnj; o inválido (entrada_invalida), como veio.
+                        lambda cnj, motivo: LinhasDoItem(
+                            [linha_cpopg(cnj_da_entrada(cnj), STATUS_CONSULTA_FALHA, motivo)], motivo
+                        ),
+                        sleep_time=0,  # o intervalo é por CNJ, em _consultar_cnj
+                        valido=numero_de_processo_valido,
                     ),
-                    sleep_time=0,  # o intervalo é por CNJ, em _consultar_cnj
-                    valido=numero_de_processo_valido,
+                    tabela_cpopg,
+                    chamada=Chamada("JusBR", "cpopg"),
+                    ordenar=tabela_cpopg,
+                    # O CNJ sem pedido entra no aviso sem a pasta e na nota do 401, como a pasta o escreve.
+                    anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
                 ),
-                tabela_cpopg,
-                chamada=Chamada("JusBR", "cpopg"),
-                ordenar=tabela_cpopg,
-                # O CNJ sem pedido entra no aviso sem a pasta e na nota do 401, como a pasta o escreve.
-                anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
-            ),
-            inp=inp,
-            falhas=falhas,
-            descricao=_DESCRICAO_FALHAS_CPOPG,
-        )
+                inp=inp,
+            )
         if inp.retomada is not None:
             falhas = falhas_de_processos(df, "processo")
         avisar_falhas(falhas, "JusbrScraper.cpopg", _DESCRICAO_FALHAS_CPOPG)
@@ -347,10 +347,13 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             (fetch_document_text, self.BASE_API_URL_V1_DOCS) if conteudo == 'texto'
             else (fetch_document_binary, self.BASE_API_URL_V2)
         )
-        return _tentar(
+        baixado, motivo = _tentar(
             partial(fetch, self._request_with_retry, clean_cnj(numero_processo), uuid, base_url),
             f"{rotulo_do_documento(numero_processo, uuid)}, {conteudo}", falhas,
         )
+        if baixado == '':
+            logger.warning("Texto vazio no doc UUID %s (processo %s).", uuid, numero_processo)
+        return baixado, motivo
 
     def _process_single_document(
         self,
@@ -378,11 +381,6 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             )
             raw_binary, motivo_binario = self._baixar_conteudo(
                 'binario', numero_processo, document_metadata.get('hrefBinario'), falhas,
-            )
-        if raw_text == '':
-            logger.warning(
-                "Texto vazio no doc UUID %s (processo %s).",
-                uuid_do_href(document_metadata.get('hrefTexto')), numero_processo,
             )
         return linha_documento(
             document_metadata, numero_processo, raw_text=raw_text, raw_binary=raw_binary,
@@ -480,26 +478,25 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 linhas += [self._process_single_document(meta, numero_processo, falhas) for meta in documentos]
             return LinhasDoItem.das_linhas(linhas)
 
-        df = self._coletar_com_nota(
-            [list(grupo) for _, grupo in groupby(base_df.iterrows(), key=lambda par: processo_da_linha(par[1]))],
-            ColetaPorItem(
-                LoteDeItens(
-                    baixar,
-                    lambda grupo, motivo: LinhasDoItem(
-                        documentos_sem_pedido(grupo, motivo, max_docs_per_process, baixados), motivo
+        with anotando_falhas_anteriores(falhas, _DESCRICAO_FALHAS_DOCUMENTOS):
+            df = coletar_linhas_por_item(
+                [list(grupo) for _, grupo in groupby(base_df.iterrows(), key=lambda par: processo_da_linha(par[1]))],
+                ColetaPorItem(
+                    LoteDeItens(
+                        baixar,
+                        lambda grupo, motivo: LinhasDoItem(
+                            documentos_sem_pedido(grupo, motivo, max_docs_per_process, baixados), motivo
+                        ),
+                        sleep_time=0,  # o intervalo é por documento, em _process_single_document
                     ),
-                    sleep_time=0,  # o intervalo é por documento, em _process_single_document
+                    tabela_documentos,
+                    chamada=Chamada("JusBR", "download_documents"),
+                    identidade={"processos": impressao_das_linhas(base_df, ("processo", "numeroProcesso"))},
+                    ordenar=tabela_documentos,
+                    anotar=lambda linhas: falhas.extend(falhas_do_download(linhas)),
                 ),
-                tabela_documentos,
-                chamada=Chamada("JusBR", "download_documents"),
-                identidade={"processos": impressao_das_linhas(base_df, ("processo", "numeroProcesso"))},
-                ordenar=tabela_documentos,
-                anotar=lambda linhas: falhas.extend(falhas_do_download(linhas)),
-            ),
-            inp=inp,
-            falhas=falhas,
-            descricao=_DESCRICAO_FALHAS_DOCUMENTOS,
-        )
+                inp=inp,
+            )
         if inp.retomada is not None:
             falhas = falhas_do_download(df)
         avisar_falhas(falhas, "JusbrScraper.download_documents", _DESCRICAO_FALHAS_DOCUMENTOS)

@@ -25,6 +25,7 @@ from ...core.failures import (
     MOTIVO_NAO_ENCONTRADO,
     STATUS_CONSULTA_FALHA,
     LoteDeItens,
+    anotando_falhas_anteriores,
     avisar_falhas,
     capturar_falha_do_item,
     e_status,
@@ -35,7 +36,7 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import clean_document_text, tabela
-from ...utils.lote import ColetaPorItem, LinhasDoItem, impressao_das_linhas
+from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...utils.pagination import (
     Chamada,
     baixar_com_retomada,
@@ -290,26 +291,25 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """
         cnjs = [cnj_da_entrada(c) for c in inp.id_cnj]
         falhas: list[str] = []
-        df = self._coletar_com_nota(
-            cnjs,
-            ColetaPorItem[str](
-                LoteDeItens(
-                    lambda cnj: self._consultar_processo(cnj, recurso, falhas),
-                    lambda cnj, motivo: LinhasDoItem(
-                        [{**recurso.linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo
+        with anotando_falhas_anteriores(falhas, _ITEM_CONSULTA):
+            df = coletar_linhas_por_item(
+                cnjs,
+                ColetaPorItem[str](
+                    LoteDeItens(
+                        lambda cnj: self._consultar_processo(cnj, recurso, falhas),
+                        lambda cnj, motivo: LinhasDoItem(
+                            [{**recurso.linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo
+                        ),
+                        sleep_time=self.sleep_time,
+                        valido=numero_de_processo_valido,
                     ),
-                    sleep_time=self.sleep_time,
-                    valido=numero_de_processo_valido,
+                    lambda linhas: ordenar_colunas(linhas, recurso.colunas),
+                    chamada=Chamada("PDPJ", origem),
+                    ordenar=lambda lida: na_ordem_das_colunas(lida, recurso.colunas),
+                    anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
                 ),
-                lambda linhas: ordenar_colunas(linhas, recurso.colunas),
-                chamada=Chamada("PDPJ", origem),
-                ordenar=lambda lida: na_ordem_das_colunas(lida, recurso.colunas),
-                anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
-            ),
-            inp=inp,
-            falhas=falhas,
-            descricao=_ITEM_CONSULTA,
-        )
+                inp=inp,
+            )
         avisar_falhas(
             falhas_de_processos(df, "processo"), origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO
         )
@@ -807,31 +807,30 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             # O motivo fica em cada linha; o do bloqueio vai também para o item e encerra o lote.
             return LinhasDoItem.das_linhas(linhas)
 
-        df = self._coletar_com_nota(
-            # O processo lido como na identidade (impressao_das_linhas): a tabela de CSV, com ``NaN`` no
-            # lugar de ``""`` ou do ``None``, dá os mesmos itens, e a linha sem processo não some do lote.
-            list(docs_df.groupby(docs_df["processo"].map(texto_da_celula), sort=False, dropna=False)),
-            ColetaPorItem(
-                LoteDeItens(
-                    baixar,
-                    lambda grupo, motivo: LinhasDoItem(
-                        documentos_sem_pedido(
-                            grupo, motivo, max_docs_per_process=max_docs_per_process, conteudos=conteudos
+        with anotando_falhas_anteriores(falhas, _ITEM_DOWNLOAD):
+            df = coletar_linhas_por_item(
+                # O processo lido como na identidade (impressao_das_linhas): a tabela de CSV, com ``NaN`` no
+                # lugar de ``""`` ou do ``None``, dá os mesmos itens, e a linha sem processo não some do lote.
+                list(docs_df.groupby(docs_df["processo"].map(texto_da_celula), sort=False, dropna=False)),
+                ColetaPorItem(
+                    LoteDeItens(
+                        baixar,
+                        lambda grupo, motivo: LinhasDoItem(
+                            documentos_sem_pedido(
+                                grupo, motivo, max_docs_per_process=max_docs_per_process, conteudos=conteudos
+                            ),
+                            motivo,
                         ),
-                        motivo,
+                        sleep_time=0,  # o intervalo é por documento, em _download_document
                     ),
-                    sleep_time=0,  # o intervalo é por documento, em _download_document
+                    lambda linhas: tabela(linhas, colunas),
+                    chamada=Chamada("PDPJ", "download_documents"),
+                    identidade={"documentos": impressao_das_linhas(docs_df, ("processo", "id_documento"))},
+                    # O documento sem pedido entra no aviso sem a pasta, como a pasta o escreve.
+                    anotar=lambda linhas: falhas.extend(falhas_do_download(linhas)),
                 ),
-                lambda linhas: tabela(linhas, colunas),
-                chamada=Chamada("PDPJ", "download_documents"),
-                identidade={"documentos": impressao_das_linhas(docs_df, ("processo", "id_documento"))},
-                # O documento sem pedido entra no aviso sem a pasta, como a pasta o escreve.
-                anotar=lambda linhas: falhas.extend(falhas_do_download(linhas)),
-            ),
-            inp=inp,
-            falhas=falhas,
-            descricao=_ITEM_DOWNLOAD,
-        )
+                inp=inp,
+            )
         if inp.retomada is not None:
             falhas = falhas_do_download(df)
         avisar_falhas(falhas, "PdpjScraper.download_documents", _ITEM_DOWNLOAD)

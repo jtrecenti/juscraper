@@ -38,7 +38,6 @@ LACOS: dict[str, str] = {
     "consultar_em_lote": "retomada",
     "baixar_em_lote": "inp",
     "coletar_linhas_por_item": "inp",
-    "_coletar_com_nota": "inp",
 }
 
 _UMA_REQUISICAO = "uma requisição só: não há coleta a retomar"
