@@ -289,7 +289,8 @@ class BotChallengeBlockedError(_RecriaSemInit):
         tribunal: Sigla do tribunal ou nome do agregador.
         url: Endereço bloqueado.
         reference: Referência que o bot manager informa no corpo, quando há.
-        bot_manager: Nome do bloqueador (``"Akamai"``, ``"CloudFront"``, ``"AWS WAF"``, ``"F5"``).
+        bot_manager: Nome do bloqueador (``"Akamai"``, ``"Cloudflare"``, ``"CloudFront"``, ``"AWS WAF"``,
+            ``"F5"``, ``"WAF"``).
     """
 
     def __init__(

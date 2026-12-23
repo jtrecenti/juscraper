@@ -14,12 +14,18 @@ from typing import Any
 
 import pandas as pd
 import pytest
+import requests
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
+from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ExtraAusenteError
 from juscraper.core.tls import TLSNavegadorAdapter
-from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, busca_url, documento_download_url
+from juscraper.courts._pje_api.download import (
+    RECURSOS_PAGINADOS,
+    busca_url,
+    documento_download_url,
+    guarda_anti_bot,
+)
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
 from juscraper.courts.trf1.client import API_URL_1G, API_URL_2G, APLICACAO_2G
 from juscraper.courts.trf1.schemas import OutputCposgTRF1
@@ -169,6 +175,33 @@ def test_cposg_desafio_do_cloudflare_encerra_o_lote_como_bloqueio(status: int) -
     assert list(df["motivo_falha"]) == ["bloqueio_anti_bot", "bloqueio_anti_bot"]
     assert df["processo"].isna().all()
     assert len(responses.calls) == 1
+
+
+@pytest.mark.parametrize("status", [403, 503])
+@responses.activate
+def test_desafio_do_cloudflare_diz_o_status_real_e_o_cloudflare(status: int) -> None:
+    """A mensagem do desafio traz o HTTP que veio e o Cloudflare, não o 403 e o Akamai da mensagem padrão."""
+    url = busca_url(API_URL_2G)
+    responses.add(
+        responses.GET,
+        url,
+        body=_DESAFIO_CLOUDFLARE,
+        status=status,
+        content_type="text/html",
+        headers={"cf-mitigated": "challenge"},
+    )
+    with pytest.raises(BotChallengeBlockedError) as bloqueio:
+        guarda_anti_bot(requests.get(url, timeout=5), "TRF1")
+
+    assert (bloqueio.value.tribunal, bloqueio.value.url, bloqueio.value.bot_manager) == ("TRF1", url, "Cloudflare")
+    assert bloqueio.value.reference is None
+    assert str(bloqueio.value) == (
+        f"O Cloudflare do TRF1 respondeu com um desafio (HTTP {status}) em "
+        "https://pje2g-consultapublica.trf1.jus.br/consultapublica/api/v1/processos, "
+        "que só um navegador resolve, executando JavaScript, e o raspador não resolve. "
+        "Aguarde alguns minutos ou troque de IP antes de tentar de novo, o que pode não bastar: "
+        "se o desafio continuar, o Cloudflare está desafiando a própria conexão com TLS de navegador."
+    )
 
 
 @responses.activate
