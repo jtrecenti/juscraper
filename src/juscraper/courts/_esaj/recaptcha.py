@@ -27,11 +27,12 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import ClassVar
+from weakref import WeakKeyDictionary
 
 import requests
 
 from ...core.corpo_json import exigir_json
-from ...core.exceptions import BotChallengeBlockedError, CaptchaEsgotadoError, PaginaInesperadaError
+from ...core.exceptions import BotChallengeBlockedError, InvalidJSONResponseError, PaginaInesperadaError
 from ...core.failures import falha_propaga
 from ...core.html import HtmlElement, css_first
 from ...core.intervalo import IntervaloEntrePedidos
@@ -64,10 +65,6 @@ _EXECUTAR = """async (ms) => {
         () => grecaptcha.execute(chave, {action: 'consulta'}).then(ok, falhar)));
     return await Promise.race([token, prazo]);
 }"""
-
-
-class RecaptchaRecusadoError(CaptchaEsgotadoError):
-    """O eSAJ recusou o token do reCAPTCHA em todas as tentativas de uma busca (``captcha_esgotado``)."""
 
 
 class RecaptchaSemTokenError(BotChallengeBlockedError):
@@ -125,7 +122,8 @@ class RecaptchaDoCpopg:
         self._gerar_token = gerar_token
         self._url_cpopg = url_cpopg
         self._tribunal = tribunal
-        self._uuids: dict[int, str] = {}
+        # Pela sessão, e não pelo ``id``: o ``id`` de uma sessão coletada volta numa nova.
+        self._uuids: WeakKeyDictionary[requests.Session, str] = WeakKeyDictionary()
 
     def campos(self, sessao: requests.Session, *, renovar: bool = False) -> dict[str, str]:
         """O token novo e o ``uuidCaptcha`` de ``sessao``; ``renovar`` pede outro ``uuidCaptcha``.
@@ -140,9 +138,9 @@ class RecaptchaDoCpopg:
         """
         with self._intervalo_entre_tokens.pedido(INTERVALO_ENTRE_TOKENS):
             token = self._token()
-        if renovar or id(sessao) not in self._uuids:
-            self._uuids[id(sessao)] = self._pedir_uuid(sessao)
-        return {"recaptcha_response_token": token, "uuidCaptcha": self._uuids[id(sessao)]}
+        if renovar or sessao not in self._uuids:
+            self._uuids[sessao] = self._pedir_uuid(sessao)
+        return {"recaptcha_response_token": token, "uuidCaptcha": self._uuids[sessao]}
 
     def _token(self) -> str:
         try:
@@ -157,7 +155,11 @@ class RecaptchaDoCpopg:
         url = f"{self._url_cpopg}{_ROTA_DO_UUID}"
         resposta = sessao.post(url, data={"uuidCaptcha": ""}, timeout=TIMEOUT)
         resposta.raise_for_status()
-        uuid = exigir_json(resposta, dict).get("uuidCaptcha")
+        try:
+            uuid = exigir_json(resposta, dict).get("uuidCaptcha")
+        except InvalidJSONResponseError:
+            # A página de erro do eSAJ no lugar do JSON: como a falta do uuid, a busca tenta de novo.
+            uuid = None
         if not isinstance(uuid, str) or not uuid:
             raise PaginaInesperadaError(
                 f"{self._tribunal} {_ROTA_DO_UUID}: a resposta não traz o uuidCaptcha ({resposta.text[:200]!r}).",
@@ -176,7 +178,7 @@ class RecaptchaDoCpopg:
         if css_first(soup, "form#formConsulta") is None:
             return False
         mensagem = mensagem_do_esaj(soup)
-        return mensagem is None or _MENSAGEM_DA_RECUSA in mensagem
+        return not mensagem or _MENSAGEM_DA_RECUSA in mensagem
 
 
 @contextmanager

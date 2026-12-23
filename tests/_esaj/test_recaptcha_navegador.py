@@ -6,8 +6,11 @@ reCAPTCHA pede: esperar o token que a própria página gera e desligar a
 renovação dela antes do primeiro token.
 """
 import pytest
+import requests
+import responses
 
-from juscraper.core.exceptions import BotChallengeBlockedError
+from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
+from juscraper.core.html import parse_html
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.token_no_navegador import TokenDoCaptchaError, gerador_de_token
 from juscraper.courts._esaj.recaptcha import (
@@ -86,3 +89,26 @@ def test_navegador_ausente_tambem_encerra_o_lote(chrome, mocker):
     estado["localizar"].assert_called_once_with(
         None, uso="a consulta de processos de 1º grau (cpopg) do TJMS", parametro='jus.scraper("tjms", navegador=...)'
     )
+
+
+@pytest.mark.parametrize(
+    "mensagem",
+    ['<td id="mensagemRetorno"></td>', "", '<td id="mensagemRetorno">Esta página é protegida por reCAPTCHA</td>'],
+    ids=["aviso_vazio", "sem_aviso", "aviso_do_recaptcha"],
+)
+def test_o_formulario_sem_outro_aviso_e_a_recusa_do_token(mensagem):
+    assert RecaptchaDoCpopg.recusou(parse_html(f'<form id="formConsulta"></form><table>{mensagem}</table>'))
+
+
+def test_o_formulario_com_o_aviso_de_erro_do_esaj_nao_e_recusa():
+    pagina = '<form id="formConsulta"></form><table><td id="mensagemRetorno">Erro ao processar</td></table>'
+    assert not RecaptchaDoCpopg.recusou(parse_html(pagina))
+
+
+@responses.activate
+def test_a_pagina_de_erro_no_lugar_do_uuid_e_inesperada():
+    """O ``PaginaInesperadaError`` tem nova tentativa no download; o ``InvalidJSONResponseError``, não."""
+    responses.post(f"{URL_CPOPG}captchaControleAcesso.do", body="<html>erro</html>", content_type="text/html")
+
+    with pytest.raises(PaginaInesperadaError, match="uuidCaptcha"):
+        RecaptchaDoCpopg(lambda: "token", URL_CPOPG, "TJMS").campos(requests.Session())

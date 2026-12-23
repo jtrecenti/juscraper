@@ -124,19 +124,22 @@ class _Chrome:
 
         self._erro_do_playwright = playwright.Error
         executavel = localizar_navegador(self._navegador, uso=captcha.uso, parametro=captcha.parametro)
-        contexto = self._pilha.enter_context(
-            contexto_por_cdp(playwright, executavel, prefixo=f"juscraper-{captcha.fonte.lower()}-", sessao=self._sessao)
-        )
-        page = primeira_pagina(contexto)
-        prazo = captcha.espera_pela_pagina * 1000
-        page.goto(captcha.url, wait_until="domcontentloaded", timeout=prazo)
-        if captcha.bloqueio is not None:
-            bot_manager, titulo = captcha.bloqueio
-            if page.title() == titulo:
-                raise BotChallengeBlockedError(captcha.fonte, captcha.url, bot_manager=bot_manager)
-        page.wait_for_function(captcha.pronto, timeout=prazo)
-        if captcha.preparar is not None:
-            page.evaluate(captcha.preparar)
+        # O Chrome que não chega a dar a página fecha já: o próximo token abre outro, e não um segundo junto dele.
+        prefixo = f"juscraper-{captcha.fonte.lower()}-"
+        with ExitStack() as pilha:
+            chrome = contexto_por_cdp(playwright, executavel, prefixo=prefixo, sessao=self._sessao)
+            contexto = pilha.enter_context(chrome)
+            page = primeira_pagina(contexto)
+            prazo = captcha.espera_pela_pagina * 1000
+            page.goto(captcha.url, wait_until="domcontentloaded", timeout=prazo)
+            if captcha.bloqueio is not None:
+                bot_manager, titulo = captcha.bloqueio
+                if page.title() == titulo:
+                    raise BotChallengeBlockedError(captcha.fonte, captcha.url, bot_manager=bot_manager)
+            page.wait_for_function(captcha.pronto, timeout=prazo)
+            if captcha.preparar is not None:
+                page.evaluate(captcha.preparar)
+            self._pilha = pilha.pop_all()
         return page
 
     def _gerar_token(self, page: Page) -> str:

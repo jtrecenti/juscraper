@@ -28,7 +28,7 @@ from ...common.avisos import avisar
 from ...common.caminhos import safe_path_component
 from ...common.cnj import clean_cnj, format_cnj, split_cnj
 from ...core.download import baixar_pdf, erro_de_gravacao, gravar_textos, pdf_ja_baixado
-from ...core.exceptions import PaginaInesperadaError
+from ...core.exceptions import CaptchaEsgotadoError, PaginaInesperadaError
 from ...core.failures import (
     MOTIVOS_DEFINITIVOS,
     avisar_falhas,
@@ -50,7 +50,7 @@ from .processo import (
     pagina_do_processo,
     problema_da_busca,
 )
-from .recaptcha import RecaptchaRecusadoError, recaptcha_da_busca
+from .recaptcha import recaptcha_da_busca
 from .tentativas import TIMEOUT as _TIMEOUT
 from .tentativas import com_novas_tentativas, verificar_bloqueio
 
@@ -445,7 +445,7 @@ def _buscar(portal: _Portal, id_limpo: str, captcha: CaptchaDaBusca | None) -> t
     ``captcha.tentativas`` vezes.
 
     Raises:
-        RecaptchaRecusadoError: O portal recusou o token em todas as tentativas.
+        CaptchaEsgotadoError: O portal recusou o token em todas as tentativas.
     """
     partes = split_cnj(id_limpo)
     parametros = {
@@ -465,8 +465,8 @@ def _buscar(portal: _Portal, id_limpo: str, captcha: CaptchaDaBusca | None) -> t
             return resposta, doc
         logger.warning("Processo %s: o %s recusou o token do CAPTCHA (tentativa %d).", id_limpo, portal.tribunal,
                        tentativa + 1)
-    raise RecaptchaRecusadoError(
-        f"{portal.tribunal} {_ETAPA_DA_BUSCA}: o portal recusou o token do reCAPTCHA {captcha.tentativas} vezes "
+    raise CaptchaEsgotadoError(
+        f"{portal.tribunal} {_ETAPA_DA_BUSCA}: o portal recusou o token do CAPTCHA {captcha.tentativas} vezes "
         f"na busca de {format_cnj(id_limpo)}. Espere alguns minutos e tente de novo."
     )
 

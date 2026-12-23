@@ -73,6 +73,16 @@ def test_portal_bloqueado_pelo_akamai_levanta_sem_esperar_o_widget(chrome):
     assert estado["fechado"].wait(5)
 
 
+def test_chrome_que_nao_abre_a_pagina_fecha_antes_do_proximo_token(chrome):
+    """A abertura que falha não deixa a janela aberta ao lado da que o próximo token abre."""
+    estado = chrome([], titulo="Access Denied")
+
+    with gerador_de_token() as gerar:
+        with pytest.raises(BotChallengeBlockedError):
+            gerar()
+        assert estado["fechado"].wait(5)
+
+
 def test_desafio_do_hcaptcha_vira_token_do_captcha_error(chrome):
     chrome([ErroDoPlaywrightFalso("prazo esgotado")])
 
