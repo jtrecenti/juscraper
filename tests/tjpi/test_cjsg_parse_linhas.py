@@ -51,8 +51,8 @@ def test_linha_com_ementa_rotulada_em_maiusculas():
     _texto(
         linha["resumo"],
         "poder judiciário tribunal de justiça do estado do piauí GABINETE DO 2ª Cadeira da 2ª Turma Recursal",
-        "valor de R$ 10.150,00 (dez mil, cento e cinquenta reais), a título de",
-        563,
+        "sob pena de multa diária no valor de R$ 100,00 (cem reais)",
+        1001,
     )
     _texto(
         linha["inteiro_teor"],
@@ -95,23 +95,27 @@ def test_ementa_sem_item_romano_atravessa_as_quebras_de_linha():
 
 
 def test_linha_sem_rotulo_de_ementa_usa_o_texto_visivel():
-    """Sem "Ementa:" no inteiro teor, a ementa são os 2.000 primeiros caracteres do texto visível do resultado.
+    """Sem "Ementa:" no inteiro teor, a ementa é o ``resumo``: o trecho visível do resultado, sem as reticências.
 
-    Hoje o ``resumo`` para no primeiro termo destacado (``<mark>``) e a ementa cola as palavras em volta dos
-    destaques: o teste confere a saída de hoje, e os dois defeitos esperam decisão (PR da mutação do tj-nordeste).
+    O trecho começa com um termo destacado (``<mark>``) no meio do texto, e as palavras em volta dos destaques
+    saem separadas, como na página.
     """
     linha = _tabela("single_page.html").iloc[0]
 
-    assert linha[["processo", "tipo", "classe", "assunto", "data_publicacao", "resumo"]].tolist() == [
+    assert linha[["processo", "tipo", "classe", "assunto", "data_publicacao"]].tolist() == [
         "0760057-62.2023.8.18.0000",
         TIPO,
         "AGRAVO DE INSTRUMENTO",
         "Aquisição, Usucapião Extraordinária, Liminar",
         date(2025, 3, 6),
-        "poder judiciário tribunal",
     ]
-    assert linha["ementa"].startswith("poder judiciário tribunal")
-    assert len(linha["ementa"]) == 2000
+    _texto(
+        linha["resumo"],
+        "poder judiciário tribunal de justiça do estado do piauí GABINETE Desembargador FERNANDO LOPES E SILVA NETO",
+        "por ausência de interesse recursal. 2 - Recurso prejudicado.",
+        665,
+    )
+    assert linha["ementa"] == linha["resumo"]
     _texto(
         linha["inteiro_teor"],
         "poder judiciário tribunal de justiça do estado do piauí GABINETE Desembargador FERNANDO LOPES E SILVA NETO",
@@ -141,9 +145,13 @@ def test_ementa_rotulada_na_pagina_unica():
     """"EMENTA:" no meio do inteiro teor, numa decisão sem classe nem assunto no texto."""
     linha = _tabela("single_page.html").iloc[3]
 
-    assert linha[["processo", "data_publicacao", "resumo"]].tolist() == [
-        "0019084-31.2010.8.18.0140", date(2022, 8, 26), "Vistos etc., Trata-se",
-    ]
+    assert linha[["processo", "data_publicacao"]].tolist() == ["0019084-31.2010.8.18.0140", date(2022, 8, 26)]
+    _texto(
+        linha["resumo"],
+        "Vistos etc., Trata-se de Apelação Cível, interposta pela IMOBILIÁRIA LOURIVAL PARENTE., contra decisão",
+        "sob pena de não conhecimento do Apelo (id nº. 5399570).",
+        984,
+    )
     _texto(
         linha["ementa"],
         "APELAÇÃO CÍVEL. PEDIDO DE JUSTIÇA GRATUITA. INTIMAÇÃO PARA COMPROVAÇÃO DOS REQUISITOS.",

@@ -9,7 +9,7 @@ from juscraper.core.html import HtmlElement, css_first, css_select, element_text
 from juscraper.core.tabelas import coerce_br_date_columns
 
 
-def _extrair_campos_inteiro_teor(full_text: str, summary_div: HtmlElement | None) -> dict:
+def _extrair_campos_inteiro_teor(full_text: str, resumo: str | None) -> dict:
     campos: dict = {"inteiro_teor": full_text}
     if classe := re.search(r"CLASSE:\s*(.+?)(?:\s*\(\d+\))", full_text, re.IGNORECASE):
         campos["classe"] = classe.group(1).strip()
@@ -17,15 +17,23 @@ def _extrair_campos_inteiro_teor(full_text: str, summary_div: HtmlElement | None
         campos["assunto"] = assunto.group(1).strip()
     if ementa_match := re.search(r"Ementa:\s*(.+?)(?:\.\s+[IVX]+\.\s|$)", full_text, re.IGNORECASE | re.DOTALL):
         campos["ementa"] = ementa_match.group(1).strip()
-    elif summary_div is not None:
-        campos["ementa"] = normalizar_texto(element_text(summary_div, strip=True)[:2000])
+    elif resumo:
+        campos["ementa"] = resumo
     return campos
 
 
-def _texto_direto(div: HtmlElement) -> str | None:
-    if div.text is not None:
-        return div.text
-    return next((c.tail for c in div if c.tail is not None), None)
+# As reticências que a página põe, numa linha própria, depois do trecho visível.
+_RETICENCIAS_DO_TRECHO = re.compile(r"\n\s*\.\.\.$")
+
+
+def _texto_visivel(div: HtmlElement) -> str:
+    """O resumo que a página mostra: o texto do bloco, com os termos destacados, até o ``div`` do inteiro teor."""
+    partes = [div.text or ""]
+    for filho in div:
+        if filho.tag == "div":
+            break
+        partes += (element_text(filho), filho.tail or "")
+    return normalizar_texto(_RETICENCIAS_DO_TRECHO.sub("", "".join(partes).strip()))
 
 
 def _parse_item(item_div: HtmlElement) -> dict:
@@ -41,13 +49,14 @@ def _parse_item(item_div: HtmlElement) -> dict:
         result["data_publicacao"] = date_match.group(1)
 
     summary_div = css_first(item_div, "div.text-justify")
-    if summary_div is not None and (visible_text := _texto_direto(summary_div)):
-        result["resumo"] = normalizar_texto(visible_text.strip())
+    resumo = _texto_visivel(summary_div) if summary_div is not None else None
+    if resumo:
+        result["resumo"] = resumo
 
     hidden_div = css_first(item_div, "div.d-none")
     if hidden_div is not None:
         full_text = normalizar_texto(element_text(hidden_div, strip=True))
-        result.update(_extrair_campos_inteiro_teor(full_text, summary_div))
+        result.update(_extrair_campos_inteiro_teor(full_text, resumo))
 
     # O título traz o assunto e o CNJ; o texto da decisão nem sempre traz "Processo nº", e o
     # número que segue o rótulo pode ser outro (o de origem citado na decisão).

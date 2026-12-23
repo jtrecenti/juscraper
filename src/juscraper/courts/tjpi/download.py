@@ -118,7 +118,7 @@ def _last_page_links(doc: HtmlElement) -> set[int]:
     for link in css_select(doc, "a[href]"):
         if element_text(link, strip=True) != _LAST_PAGE_TEXT:
             continue
-        href = str(link.get("href") or "")
+        href = str(link.get("href"))
         pagina = parse_qs(urlparse(href).query).get("page", [""])[0]
         totais.add(parse_page_number(pagina, tribunal="TJPI", origem=f"link » {href!r}"))
     return totais
