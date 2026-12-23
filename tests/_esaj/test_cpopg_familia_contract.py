@@ -1,4 +1,4 @@
-"""Contratos offline do ``cpopg`` nos tribunais eSAJ que o ganharam do TJSP (TJAC, TJAL, TJAM e TJCE).
+"""Contratos offline do ``cpopg`` nos tribunais eSAJ que o ganharam do TJSP (TJAC, TJAL, TJAM, TJCE e TJMS).
 
 Os samples são de ``tests/fixtures/capture/_esaj_cpopg.py``: a busca pelo
 CNJ cai direto na página do processo, que já traz todas as movimentações
@@ -6,7 +6,10 @@ CNJ cai direto na página do processo, que já traz todas as movimentações
 ``abrirDocumentoVinculadoMovimentacao.do``, que redireciona (302) para a pasta
 digital gravada em ``samples/documentos/``, e por ``getPDF.do`` com os
 ``parametros`` daquela pasta. O fluxo do TJSP, com as movimentações por AJAX,
-está em ``tests/tjsp/``.
+está em ``tests/tjsp/``. No TJMS, a busca fica em ``cpopg5/`` e leva o token
+do reCAPTCHA e o ``uuidCaptcha`` da sessão; o Chrome que gera os tokens sai
+trocado por um gerador falso (``trocar_o_recaptcha``), e os casos que só o
+reCAPTCHA tem estão em ``tests/tjms/test_cpopg_contract.py``.
 """
 from __future__ import annotations
 
@@ -21,7 +24,15 @@ from responses.matchers import query_param_matcher
 import juscraper as jus
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single
 from juscraper.courts._esaj.pasta import documentos_vinculados, parse_parametros_pasta
-from tests._esaj._cpopg_familia_contract import _HTML, CNJS, base_url, registrar_busca
+from tests._esaj._cpopg_familia_contract import (
+    _HTML,
+    CNJS,
+    base_url,
+    registrar_busca,
+    rotas_da_busca,
+    trocar_o_recaptcha,
+    url_cpopg,
+)
 from tests._helpers import (
     PDF_FALSO,
     caminho_do_sample,
@@ -37,6 +48,11 @@ TRIBUNAIS = pytest.mark.parametrize("sigla", sorted(CNJS))
 ROTA_DOCUMENTO = "abrirDocumentoVinculadoMovimentacao.do"
 
 
+@pytest.fixture(autouse=True)
+def _recaptcha_falso(mocker):
+    trocar_o_recaptcha(mocker)
+
+
 def publicos(sigla: str) -> list[str]:
     """Os ``cdDocumento`` públicos da página do processo, na ordem dela."""
     return [doc.cd_documento for doc in documentos_vinculados(load_sample(sigla, "cpopg/search.html")) if doc.publico]
@@ -48,7 +64,7 @@ def registrar_documento(sigla: str, cd_documento: str) -> None:
     destino = redirecionamentos[f"movimentacao_{cd_documento}"]
     responses.add(
         responses.GET,
-        f"{base_url(sigla)}cpopg/{ROTA_DOCUMENTO}",
+        f"{url_cpopg(sigla)}{ROTA_DOCUMENTO}",
         status=302,
         headers={"Location": destino},
         match=[query_param_matcher({"cdDocumento": cd_documento}, strict_match=False)],
@@ -90,7 +106,7 @@ def test_cpopg_le_o_processo_com_todas_as_movimentacoes_da_pagina(sigla, tmp_pat
     assert len(tabelas["movimentacoes"]) == len(esperado["movimentacoes"]) > 20
     assert len(tabelas["partes"]) >= 2
     assert tabelas["movimentacoes"]["caminho_documento"].isna().all()
-    assert rotas_enviadas() == ["search.do"]
+    assert rotas_enviadas() == rotas_da_busca(sigla)
 
 
 @TRIBUNAIS
@@ -110,7 +126,7 @@ def test_download_pecas_baixa_os_documentos_publicos(sigla, tmp_path, mocker):
     )
 
     assert [params_enviados(r)["cdDocumento"] for r in chamadas_para(ROTA_DOCUMENTO)] == documentos
-    assert rotas_enviadas()[0] == "search.do"
+    assert rotas_enviadas()[: len(rotas_da_busca(sigla))] == rotas_da_busca(sigla)
     assert len(chamadas_para("getPDF.do")) == len(documentos)
     movimentacoes = tabelas["movimentacoes"].drop_duplicates("cd_documento").set_index("cd_documento")
     for cd_documento in documentos:

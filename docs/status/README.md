@@ -45,6 +45,7 @@ Tabelas geradas em 2026-12-23.
 | TJMG | `cposg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJMS | `cjpg` | Não verificado | - | - |
+| TJMS | `cpopg` | Não verificado | - | - |
 | TJMS | `baixar_acordao` | Não verificado | - | - |
 | TJMS | `baixar_acordaos` | Não verificado | - | - |
 | TJMS | `baixar_sentenca` | Não verificado | - | - |

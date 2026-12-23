@@ -1978,6 +1978,8 @@ também encerra o lote:
 
 - no `cpopg` do TRF6, depois de `max_captcha_esgotado_seguidos` CNJs
   seguidos com `captcha_esgotado` (padrão 3);
+- no `cpopg` do TJMS, depois de 2 CNJs seguidos com `captcha_esgotado`, cada
+  um com 3 tokens do reCAPTCHA recusados (ver [TJMS](setup.md#tjms));
 - no `cposg` do TJMG, depois de 3 páginas seguidas (página de resultado ou
   de partes) cujo captcha o portal recusou, ou que ainda responderam HTTP
   401 depois de um captcha aceito.
