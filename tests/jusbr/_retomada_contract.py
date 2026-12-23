@@ -24,7 +24,7 @@ CNJ_2 = "11111111111111111111"
 AMOSTRAS = {CNJ_1: "cpopg/list_two_first", CNJ_2: "cpopg/list_two_second"}
 
 
-def _jusbr():
+def raspador_jusbr():
     scraper = jus.scraper("jusbr", sleep_time=0)
     scraper.auth(jwt_de_teste())
     return scraper
@@ -67,7 +67,7 @@ def _buscados() -> list[str]:
 
 def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
     """O ``cpopg`` no contrato compartilhado da retomada por item (``tests/test_retomada_contract.py``)."""
-    jusbr = _jusbr()
+    jusbr = raspador_jusbr()
     return LoteRetomavel(
         [CNJ_1, CNJ_2],
         _registrar,
@@ -77,7 +77,7 @@ def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
     )
 
 
-def _base() -> pd.DataFrame:
+def tabela_base() -> pd.DataFrame:
     """Dois processos, cada um com um documento só de texto."""
 
     def linha(cnj: str, uuid: str) -> dict:
@@ -100,7 +100,7 @@ def _base() -> pd.DataFrame:
     return pd.DataFrame([linha(CNJ_1, "uuid-1"), linha(CNJ_2, "uuid-2")])
 
 
-def _registrar_texto(cnj: str, uuid: str, *, callback=None) -> None:
+def registrar_texto(cnj: str, uuid: str, *, callback=None) -> None:
     url = f"{TEXT_URL}/{cnj}/documentos/{uuid}/texto"
     if callback is not None:
         responses.add_callback(responses.GET, url, callback=callback)

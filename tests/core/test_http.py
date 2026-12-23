@@ -28,7 +28,7 @@ from juscraper.core.http import (
     conexao_fechada_pelo_servidor,
     requisitar_pelo_raspador,
 )
-from tests._helpers import ConexaoLocal, queda_do_keep_alive, responder_com, servidor_local
+from tests._helpers import ConexaoLocal, perfis_efetivos, queda_do_keep_alive, responder_com, servidor_local
 
 URL = "https://example.test/api"
 
@@ -460,12 +460,12 @@ def test_default_policy_values():
 def test_politica_merges_only_passed_fields():
     probe = _ProbeComPerfis(politica={"documento": {"timeout": 10}})
 
-    doc = probe._perfis_http["documento"]  # noqa: SLF001 - política mesclada, sem API pública
+    doc = perfis_efetivos(probe)["documento"]
     assert doc.timeout == 10
     assert doc.max_retries == 4
     assert doc.retryable_statuses == frozenset({429, 503})
     assert doc.retry_on_timeout is True
-    assert probe._perfis_http["listagem"] == _ProbeComPerfis.perfis_http["listagem"]  # noqa: SLF001 - política mesclada, sem API pública
+    assert perfis_efetivos(probe)["listagem"] == _ProbeComPerfis.perfis_http["listagem"]
 
 
 def test_politica_does_not_mutate_class_profiles():
@@ -475,7 +475,7 @@ def test_politica_does_not_mutate_class_profiles():
 
 def test_politica_coerces_statuses_to_frozenset():
     probe = _ProbeComPerfis(politica={"documento": {"retryable_statuses": [500]}})
-    assert probe._perfis_http["documento"].retryable_statuses == frozenset({500})  # noqa: SLF001 - política mesclada, sem API pública
+    assert perfis_efetivos(probe)["documento"].retryable_statuses == frozenset({500})
 
 
 def test_politica_on_scraper_without_profiles_raises():
@@ -980,7 +980,7 @@ def test_network_backoff_is_exponential_in_profile_base(mocker):
 
 def test_politica_timeout_list_becomes_tuple():
     probe = _ProbeComPerfis(politica={"documento": {"timeout": [5, 30]}})
-    assert probe._perfis_http["documento"].timeout == (5, 30)  # noqa: SLF001 - política mesclada, sem API pública
+    assert perfis_efetivos(probe)["documento"].timeout == (5, 30)
 
 
 def test_politica_non_mapping_adjustment_raises():

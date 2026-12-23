@@ -32,7 +32,7 @@ from juscraper.core.exceptions import (
 )
 from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RequestPolicy
-from tests._helpers import avisos_de_falha, load_sample, timeout_enviado, urls_enviadas
+from tests._helpers import avisos_de_falha, load_sample, perfis_efetivos, timeout_enviado, urls_enviadas
 from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, PROC, _mk_scraper
 
 
@@ -117,8 +117,7 @@ def test_politica_sobrepoe_o_timeout_do_perfil_em_cada_endpoint(fetch):
     chamar(s)
 
     assert timeout_enviado(responses.calls[0].request) == 7
-    # Os perfis mesclados não têm acessor público.
-    assert s._perfis_http[perfil].max_retries == 6  # noqa: SLF001
+    assert perfis_efetivos(s)[perfil].max_retries == 6
 
 
 @responses.activate

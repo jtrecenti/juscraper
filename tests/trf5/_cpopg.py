@@ -59,7 +59,7 @@ def _pagina_2(**kwargs: Any) -> None:
     )
 
 
-def _registrar_ate_o_detalhe(detalhe: str = "detail_normal.html", tribunal: str = "trf5") -> None:
+def registrar_ate_o_detalhe(detalhe: str = "detail_normal.html", tribunal: str = "trf5") -> None:
     """Formulário e busca com um resultado do TRF5, e o sample ``detalhe`` de ``tribunal`` como detalhe."""
     _formulario()
     _busca()

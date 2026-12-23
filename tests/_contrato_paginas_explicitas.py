@@ -120,7 +120,7 @@ def _sample(tribunal: str, nome: str) -> str:
     return load_sample(tribunal, f"cjsg/{nome}.{BUSCAS[tribunal][2]}")
 
 
-def _registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corpo_de=None) -> None:
+def registrar_busca(tribunal: str, sample: str = "results_normal_page_02", corpo_de=None) -> None:
     """Registra a busca do portal: responde ``sample`` a toda página, ou ``corpo_de(pagina)``.
 
     O ``sample`` sai com os ids marcados com a página (``corpo_da_pagina``): a
@@ -155,7 +155,7 @@ def _registrar_alem_do_total(tribunal: str) -> None:
         destino, origem = destino[chave], origem[chave]
     destino[campo] = origem[campo]
     corpo = json.dumps(dados)
-    _registrar_busca(tribunal, corpo_de=partial(corpo_da_pagina, corpo))
+    registrar_busca(tribunal, corpo_de=partial(corpo_da_pagina, corpo))
 
 
 # Por portal: registro das respostas, leitura da página pedida e uma página
@@ -163,13 +163,13 @@ def _registrar_alem_do_total(tribunal: str) -> None:
 # no TJPA, a de três dias com 643 decisões, 7 páginas, porque a página além da 100 levanta).
 PORTAIS: dict[str, tuple[Callable[[], None], Callable[..., int | None], int]] = {
     "tjba": (partial(_registrar_alem_do_total, "tjba"), _pagina_tjba, 901),
-    "tjes": (partial(_registrar_busca, "tjes"), _pagina_da_query, 10**6),
-    "tjpa": (partial(_registrar_busca, "tjpa", "janela_abaixo_do_teto"), _pagina_tjpa, 8),
+    "tjes": (partial(registrar_busca, "tjes"), _pagina_da_query, 10**6),
+    "tjpa": (partial(registrar_busca, "tjpa", "janela_abaixo_do_teto"), _pagina_tjpa, 8),
     "tjpb": (partial(_registrar_alem_do_total, "tjpb"), _pagina_tjpb, 901),
     "tjpe": (_registrar_tjpe, _pagina_tjpe, 11),
-    "tjpi": (partial(_registrar_busca, "tjpi"), _pagina_da_query, 10**6),
+    "tjpi": (partial(registrar_busca, "tjpi"), _pagina_da_query, 10**6),
     "tjrn": (_registrar_tjrn, _pagina_tjrn, 10**6),
     "tjro": (partial(_registrar_alem_do_total, "tjro"), _pagina_tjro, 501),
-    "tjrs": (partial(_registrar_busca, "tjrs"), _pagina_tjrs, 10**6),
+    "tjrs": (partial(registrar_busca, "tjrs"), _pagina_tjrs, 10**6),
     "tjsc": (_registrar_tjsc, _pagina_tjsc, 10**6),
 }

@@ -66,6 +66,7 @@ from tests._amostras_de_falha import (
     levantar,
     sobe_ou,
 )
+from tests._helpers import resposta_falsa
 
 LOG = logging.getLogger("juscraper.testes.matriz")
 
@@ -145,8 +146,7 @@ def _contagem_do_cjpg(exc: BaseException, request: pytest.FixtureRequest, monkey
     """A contagem de páginas levanta ``exc``: a da página vira o erro com o HTML salvo (:data:`LINHA`)."""
     tmp_path: Path = request.getfixturevalue("tmp_path")
     monkeypatch.setattr(cjpg_download, "cjpg_n_pags", levantar(exc))
-    resposta = requests.Response()
-    resposta._content = b"<html></html>"  # noqa: SLF001 - a resposta mínima que o helper lê
+    resposta = resposta_falsa(b"<html></html>")
     return _sobe_ou_traduz(exc, lambda: _extract_page_count(resposta, str(tmp_path), "TJSP"))
 
 
