@@ -62,7 +62,6 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     esvaziar_data_ausente(df, ["data_publicacao"], DATA_AUSENTE)
     coerce_date_columns(df, ["data_julgamento", "data_publicacao"])
 
-    if "processo" in df.columns:
-        df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
+    df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
 
     return df

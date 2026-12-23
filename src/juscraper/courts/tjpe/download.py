@@ -54,7 +54,7 @@ from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
-from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
+from juscraper.utils.pagination import RespostaJson
 
 from .parse import cjsg_parse, data_julgamento
 from .schemas import InputCJSGTJPE
@@ -337,7 +337,6 @@ def cjsg_download(
     Returns:
         Uma página por requisição (:func:`pagina_da_resposta`).
     """
-    recusar_alem_do_teto(inp.paginas_normalizadas, MAX_RESULTS // RESULTS_PER_PAGE, tribunal="TJPE")
     # As listas são lidas antes do primeiro pedido da busca, e não antes: a retomada completa não pede nada.
     conferido = functools.cache(lambda: conferir_filtros_no_catalogo(inp, request_fn, catalogos or CatalogosLidos()))
 
