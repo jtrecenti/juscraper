@@ -10,7 +10,6 @@ from typing import Any, ClassVar
 import pandas as pd
 import requests
 from pydantic import ValidationError
-from tqdm import tqdm
 
 from ...core.base import PastaDeDownloadMixin, recusar_kwargs_sem_efeito
 from ...core.failures import (
@@ -125,7 +124,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
         Com ``retomada``, cada CNJ vai para a pasta como a linha de :meth:`_tabela`.
         """
         return consultar_em_lote(
-            tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} {endpoint}"),
+            cnjs,
             LoteDeItens[str, _Consulta](
                 lambda cnj: self._consultar(cnj, app, pecas_dir),
                 lambda _cnj, motivo: _Consulta(None, motivo, [], []),
@@ -135,6 +134,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
                 valido=numero_de_processo_valido,
             ),
             retomada=retomada,
+            descricao=f"{self.TRIBUNAL_NAME} {endpoint}",
         )
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:

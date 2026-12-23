@@ -25,7 +25,6 @@ from functools import partial
 from typing import Any, NamedTuple
 
 import pandas as pd
-from tqdm.auto import tqdm
 
 from juscraper.core.celula import rotulo_da_celula
 from juscraper.core.exceptions import CaptchaEsgotadoError
@@ -300,7 +299,7 @@ def baixar_numeros(
     """
     lote = _Lote(request_fn, sleep_time)
     consultas = consultar_em_lote(
-        tqdm(numeros, desc="TJMG cposg"),
+        numeros,
         LoteDeItens(
             lote.numero,
             _sem_pedido,
@@ -309,5 +308,6 @@ def baixar_numeros(
             valido=partial(numero_de_processo_valido, digitos=DIGITOS_TJMG),
         ),
         retomada=retomada,
+        descricao="TJMG cposg",
     )
     return [consulta.item for consulta in consultas], lote.sem_consulta
