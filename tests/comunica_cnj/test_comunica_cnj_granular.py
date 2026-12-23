@@ -24,6 +24,7 @@ import juscraper as jus
 from juscraper.aggregators.comunica_cnj.client import PISO_DATA_DISPONIBILIZACAO, ComunicaCNJScraper
 from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.aggregators.comunica_cnj.parse import ler_resposta, parse_items
+from juscraper.common.cnj import format_cnj
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import (
@@ -62,14 +63,23 @@ def test_ler_resposta_prioriza_items_sobre_itens():
     assert cast(dict, ler_resposta(_resposta(corpo)))["items"] == [{"id": 1}]
 
 
-def test_parse_items_normaliza_o_texto_em_copias():
-    r"""O ``texto`` do sample real traz ``\xa0`` e ``\r\n``: sai normalizado, e a resposta lida não muda."""
+def test_parse_items_le_o_texto_e_o_numero_em_copias():
+    r"""O sample real traz ``texto`` com ``\xa0`` e ``\r\n`` e o número só com dígitos; a resposta lida não muda."""
     dados = _sample("single_page.json")
     original = copy.deepcopy(dados)
 
     itens = parse_items(dados)
 
-    assert itens == [{**item, "texto": normalizar_texto(item["texto"])} for item in original["items"]]
+    assert [item.pop("processo") for item in itens] == [
+        format_cnj(bruto["numero_processo"]) for bruto in original["items"]
+    ]
+    assert itens == [
+        {
+            **{chave: valor for chave, valor in bruto.items() if chave != "numero_processo"},
+            "texto": normalizar_texto(bruto["texto"]),
+        }
+        for bruto in original["items"]
+    ]
     assert any(item["texto"] != bruto["texto"] for item, bruto in zip(itens, original["items"], strict=True))
     assert dados == original
 
@@ -77,7 +87,12 @@ def test_parse_items_normaliza_o_texto_em_copias():
 def test_parse_items_mantem_o_item_sem_texto():
     item = {"id": 7, "numero_processo": "00000012320248260000"}
 
-    assert parse_items({"count": 1, "items": [item]}) == [item]
+    assert parse_items({"count": 1, "items": [item]}) == [{"id": 7, "processo": "0000001-23.2024.8.26.0000"}]
+
+
+@pytest.mark.parametrize("numero", ["0000001-23.2024.8.26.0000", "396/2007", "", None])
+def test_parse_items_mantem_o_numero_ja_formatado_ou_sem_20_digitos(numero):
+    assert parse_items({"count": 1, "items": [{"id": 7, "numero_processo": numero}]}) == [{"id": 7, "processo": numero}]
 
 
 # --- cliente ---

@@ -69,6 +69,6 @@ class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaM
 class OutputListarComunicacoesComunicaCNJ(BaseModel):
     """Colunas de :meth:`ComunicaCNJScraper.listar_comunicacoes`."""
 
-    numero_processo: str
+    processo: str  # o ``numero_processo`` da API, no formato CNJ
 
     model_config = ConfigDict(extra="allow")  # as demais chaves de ``items`` passam como vieram

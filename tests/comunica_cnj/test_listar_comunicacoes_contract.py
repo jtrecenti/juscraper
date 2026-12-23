@@ -30,12 +30,12 @@ import juscraper as jus
 from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
-from tests._helpers import assert_unknown_kwarg_raises, load_sample
+from tests._helpers import assert_unknown_kwarg_raises, caminho_do_sample, load_sample
 from tests.comunica_cnj._listar_comunicacoes_contract import _add_corpo, _add_janela, _add_page
 from tests.fixtures.capture.comunica_cnj import build_params as _params
 
 LISTAR_COMUNICACOES_MIN_COLUMNS = {
-    "numero_processo",
+    "processo",
     "siglaTribunal",
     "texto",
     "link",
@@ -248,7 +248,22 @@ def test_listar_comunicacoes_legacy_itens_key_fallback(mocker):
     df = jus.scraper("comunica_cnj").listar_comunicacoes(pesquisa="legacy")
 
     assert len(df) == 1
-    assert df.iloc[0]["numero_processo"] == "0000001-23.2024.8.26.0000"
+    assert df.iloc[0]["processo"] == "0000001-23.2024.8.26.0000"
+
+
+@responses.activate
+def test_concat_com_o_cjsg_pela_coluna_processo(mocker):
+    """As duas tabelas se juntam por ``processo`` sem ``rename``: mesmo nome e mesmo formato (#12)."""
+    mocker.patch("time.sleep")
+    _add_page("listar_comunicacoes/results_normal_page_01.json", pesquisa="resolucao", pagina=1, itens_por_pagina=10)
+    comunicacoes = jus.scraper("comunica_cnj").listar_comunicacoes("resolucao", paginas=1, itens_por_pagina=10)
+    decisoes = jus.scraper("tjsp").cjsg_parse(str(caminho_do_sample("tjsp", "cjsg/single_page.html")))
+
+    juntas = pd.concat([decisoes, comunicacoes], ignore_index=True)
+
+    assert "numero_processo" not in juntas.columns
+    assert len(juntas) == len(decisoes) + len(comunicacoes)
+    assert juntas["processo"].str.fullmatch(r"\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4}").all()
 
 
 # --- Conferência de cada resposta ---
