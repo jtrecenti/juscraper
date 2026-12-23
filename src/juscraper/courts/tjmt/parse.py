@@ -104,8 +104,9 @@ def cjsg_tabela(resultados_brutos: list) -> pd.DataFrame:
     """O DataFrame do ``cjsg``: :func:`cjsg_parse` nas colunas de ``CJSG_COLUMNS``, com as datas convertidas.
 
     A API grava a data em ISO, com ou sem a hora e o fuso (``2025-03-18T07:29:36.491``,
-    ``2017-07-19T00:00:00-04:00``): o dia, como escrito, sai em ``data_*`` (``date``),
-    e a data com a hora sem fuso, em ``data_hora_*`` (``datetime``). A data gravada
+    ``2017-07-19T00:00:00-04:00``): o dia sai em ``data_*`` (``date``), e a data com a
+    hora, sem fuso, em ``data_hora_*`` (``datetime``). Sem fuso, como escrita; com
+    fuso, no horário de Brasília (a meia-noite de Cuiabá, ``-04:00``, é 01:00). A data gravada
     como :data:`DATA_AUSENTE` sai vazia, como a que veio ``null``.
     """
     tabela = pd.DataFrame(cjsg_parse(resultados_brutos), columns=CJSG_COLUMNS)

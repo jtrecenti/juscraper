@@ -4,7 +4,11 @@ from typing import Final
 import pandas as pd
 
 from juscraper.common.cnj import CNJ_FORMATADO_RE, format_cnj
-from juscraper.core.tabelas import coerce_iso_date_columns, normalizar_colunas_texto
+from juscraper.core.tabelas import (
+    coerce_iso_date_and_datetime_columns,
+    coerce_iso_date_columns,
+    normalizar_colunas_texto,
+)
 
 DEFAULT_CORE: Final = "pje2g"
 CJPG_CORE: Final = "pje1g"
@@ -31,8 +35,10 @@ _MAIN_FIELDS = [
 ]
 
 # Ordem das colunas: as principais primeiro, com o número antigo (logo depois de ``processo``,
-# o primeiro de ``_MAIN_FIELDS``) e as datas dos cores legados.
-_ORDEM_COLUNAS = ["processo", "numero_antigo", *_MAIN_FIELDS[1:], "data_julgamento", "data_publicacao"]
+# o primeiro de ``_MAIN_FIELDS``), a hora da juntada e as datas dos cores legados.
+_ORDEM_COLUNAS = [
+    "processo", "numero_antigo", *_MAIN_FIELDS[1:], "data_hora_juntada", "data_julgamento", "data_publicacao",
+]
 
 _EXTRA_FIELDS = [
     "id",
@@ -218,7 +224,9 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
     extras = [coluna for coluna in colunas if coluna not in _ORDEM_COLUNAS]
     df = pd.DataFrame(linhas, columns=principais + extras)
 
-    coerce_iso_date_columns(df, ["dt_juntada", "data_julgamento", "data_publicacao"], com_hora=True)
+    # ``dt_juntada`` traz a hora; as datas dos cores legados são só a meia-noite de Brasília.
+    coerce_iso_date_and_datetime_columns(df, ["dt_juntada"])
+    coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"], com_hora=True)
     normalizar_colunas_texto(df, ["ementa", "acordao", "inteiro_teor"])
     return df
 

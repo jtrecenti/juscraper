@@ -12,9 +12,10 @@ nos demais, a captura corta ``inteiro_teor`` em 500 caracteres.
 """
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 from typing import Any
 
+import pandas as pd
 import pytest
 
 from juscraper.courts.tjrn.parse import cjsg_parse_manager
@@ -125,7 +126,10 @@ def test_cjsg_parse_linha_inteira_do_pje():
         "relator": "JOAO AFONSO MORAIS PORDEUS",
         "tipo_decisao": "Acórdão",
         "data_julgamento": date(2026, 4, 23),
+        "data_hora_julgamento": pd.NaT,
         "data_publicacao": date(2026, 4, 23),
+        # ``2026-04-23T12:27:39.016Z``, em UTC.
+        "data_hora_publicacao": datetime.fromisoformat("2026-04-23T09:27:39.016"),
         "sistema": "PJE",
         "sigiloso": False,
     }
@@ -147,11 +151,34 @@ def test_cjsg_parse_linha_inteira_do_saj():
         "relator": "Des. Claudio Santos",
         "tipo_decisao": "Acórdão",
         "data_julgamento": date(2020, 7, 7),
+        "data_hora_julgamento": pd.NaT,
         "data_publicacao": date(2020, 7, 7),
+        "data_hora_publicacao": pd.NaT,
         "sistema": "SAJ",
         "sigiloso": False,
     }
     assert ementa.startswith("EMENTA: PROCESSUAL CIVIL. EMBARGOS DE DECLARAÇÃO.")
+
+
+def test_cjsg_parse_hora_em_utc_sai_no_dia_e_na_hora_de_brasilia():
+    """``2026-11-20T01:30:40.805Z`` é 22:30 de 19/11 em Brasília, o dia que o portal mostra.
+
+    A assinatura sem hora (``2026-11-20``) fica como veio: no 1º grau, é o dia em UTC.
+    """
+    linha = _linha("grau_1", 9)
+
+    assert linha["data_publicacao"] == date(2026, 11, 19)
+    assert linha["data_hora_publicacao"] == datetime.fromisoformat("2026-11-19T22:30:40.805")
+    assert linha["data_julgamento"] == date(2026, 11, 20)
+    assert linha["data_hora_julgamento"] is pd.NaT
+
+
+def test_cjsg_parse_assinatura_com_hora_sai_em_data_hora_julgamento():
+    """No 2º grau, a assinatura do teor tem a hora (``2026-11-20T18:37:08.614Z``)."""
+    linha = _linha("decisoes_decisao", 0)
+
+    assert linha["data_julgamento"] == date(2026, 11, 20)
+    assert linha["data_hora_julgamento"] == datetime.fromisoformat("2026-11-20T15:37:08.614")
 
 
 def test_cjsg_parse_sentenca_sem_ementa():

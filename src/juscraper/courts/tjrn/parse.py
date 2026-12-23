@@ -8,7 +8,7 @@ import pandas as pd
 from juscraper.common.cnj import format_cnj
 from juscraper.common.datas import e_data_ausente
 from juscraper.common.texto import html_para_texto
-from juscraper.core.tabelas import coerce_iso_date_columns, esvaziar_data_ausente
+from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, esvaziar_data_ausente
 
 #: Como o índice grava a data que falta nas decisões vindas do SAJ: 30/12/1899, o "zero" de data do
 #: Delphi e do OLE, em ``dt_assinatura_teor``, ``dt_assinatura_ementa`` e ``dt_publicacao`` ao mesmo
@@ -55,8 +55,8 @@ def _relator(source: dict, inteiro_teor: str | None) -> str | None:
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "classe", "orgao_julgador", "colegiado",
-    "relator", "tipo_decisao", "data_julgamento", "data_publicacao",
-    "ementa", "inteiro_teor", "sistema", "sigiloso",
+    "relator", "tipo_decisao", "data_julgamento", "data_hora_julgamento",
+    "data_publicacao", "data_hora_publicacao", "ementa", "inteiro_teor", "sistema", "sigiloso",
 ]
 
 
@@ -101,7 +101,8 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         return df
 
     esvaziar_data_ausente(df, ["data_publicacao"], DATA_AUSENTE)
-    coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"], com_hora=True)
+    # O índice grava a hora em UTC (``2026-11-20T01:30:40.805Z``): o dia e a hora saem no horário de Brasília.
+    coerce_iso_date_and_datetime_columns(df, ["data_julgamento", "data_publicacao"])
 
     df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
 
