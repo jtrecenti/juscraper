@@ -67,7 +67,7 @@ def normalizar_caminhos(identidade: dict[str, Any], campos: Iterable[str]) -> di
 
 #: ``(tribunal, método)`` -> parâmetros que saíram da API, com o único valor que a pasta gravada antes da
 #: saída pode trazer na busca. É a migração das pastas do formato 1 (``FORMATO`` de :mod:`.retomada`):
-#: :func:`sem_campos_retirados` os tira da busca gravada antes da comparação, e a busca nova já não os
+#: :func:`atualizar_busca_gravada` os tira da busca gravada antes da comparação, e a busca nova já não os
 #: grava. Sai inteira quando o formato mudar.
 CAMPOS_RETIRADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     # ``method`` do TJSP, que só aceitava ``"html"``, saiu depois da 0.7.0.
@@ -76,18 +76,8 @@ CAMPOS_RETIRADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
 }
 
 
-def sem_campos_retirados(gravada: dict[str, Any]) -> dict[str, Any]:
-    """A identidade ``gravada`` na pasta sem os :data:`CAMPOS_RETIRADOS` que trazem o valor de antes."""
-    retirados = CAMPOS_RETIRADOS.get((gravada.get("tribunal", ""), gravada.get("metodo", "")))
-    busca = gravada.get("busca")
-    if not retirados or not isinstance(busca, dict):
-        return gravada
-    busca = {chave: valor for chave, valor in busca.items() if chave not in retirados or valor != retirados[chave]}
-    return {**gravada, "busca": busca}
-
-
 #: ``(tribunal, método)`` -> parâmetros que entraram na API, com o valor que repete a busca de antes. A pasta
-#: gravada antes da entrada não os traz: :func:`com_campos_acrescentados` os completa antes da comparação.
+#: gravada antes da entrada não os traz: :func:`atualizar_busca_gravada` os completa antes da comparação.
 #: Sai inteira quando o formato mudar, como :data:`CAMPOS_RETIRADOS`.
 CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     # O TJRS só procurava na ementa até a 0.7.0.
@@ -95,13 +85,19 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
 }
 
 
-def com_campos_acrescentados(gravada: dict[str, Any]) -> dict[str, Any]:
-    """A identidade ``gravada`` na pasta com os :data:`CAMPOS_ACRESCENTADOS` que ela não traz."""
-    acrescentados = CAMPOS_ACRESCENTADOS.get((gravada.get("tribunal", ""), gravada.get("metodo", "")))
+def atualizar_busca_gravada(gravada: dict[str, Any]) -> dict[str, Any]:
+    """A identidade ``gravada`` na pasta com os parâmetros de hoje.
+
+    Saem os :data:`CAMPOS_RETIRADOS` que trazem o valor de antes, e entram os
+    :data:`CAMPOS_ACRESCENTADOS` que ela não traz.
+    """
     busca = gravada.get("busca")
-    if not acrescentados or not isinstance(busca, dict):
+    if not isinstance(busca, dict):
         return gravada
-    return {**gravada, "busca": {**acrescentados, **busca}}
+    chave = (gravada.get("tribunal", ""), gravada.get("metodo", ""))
+    retirados = CAMPOS_RETIRADOS.get(chave, {})
+    mantidos = {campo: valor for campo, valor in busca.items() if campo not in retirados or valor != retirados[campo]}
+    return {**gravada, "busca": {**CAMPOS_ACRESCENTADOS.get(chave, {}), **mantidos}}
 
 
 def diferencas_da_busca(gravada: dict[str, Any], atual: dict[str, Any]) -> str | None:

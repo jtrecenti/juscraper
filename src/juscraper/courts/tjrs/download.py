@@ -99,8 +99,8 @@ def _avisar_do_eproc(inp: InputCJSGTJRS) -> None:
     """Avisa que a busca no inteiro teor deixa de fora as decisões do eproc, se o período pedido as alcança."""
     if inp.buscar_em != "inteiro_teor":
         return
-    fins = (ler_data_usuario(fim) for fim in (inp.data_julgamento_fim, inp.data_publicacao_fim) if fim)
-    if any(fim is not None and fim < _INICIO_DO_EPROC for fim in fins):
+    fins = (ler_data_usuario(inp.data_julgamento_fim), ler_data_usuario(inp.data_publicacao_fim))
+    if any(fim and fim < _INICIO_DO_EPROC for fim in fins):
         return
     avisar(
         "TJRS: a busca no inteiro teor não acha as decisões do eproc, que começam em 2019 e são quase todas as de "

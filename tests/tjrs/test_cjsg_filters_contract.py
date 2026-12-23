@@ -32,10 +32,10 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         assunto="10291",
         orgao_julgador="3",
         relator="510",
-        data_julgamento_inicio="01/01/2016",
-        data_julgamento_fim="31/03/2016",
-        data_publicacao_inicio="01/02/2016",
-        data_publicacao_fim="30/04/2016",
+        data_julgamento_inicio="01/01/2024",
+        data_julgamento_fim="31/03/2024",
+        data_publicacao_inicio="01/02/2024",
+        data_publicacao_fim="30/04/2024",
         tipo_processo="Apelação Cível",
         secao="crime",
         conteudo_busca="documento_text",
@@ -48,10 +48,10 @@ def test_cjsg_all_filters_land_in_form_body(mocker):
         assunto="10291",
         orgao_julgador="3",
         relator="510",
-        data_julgamento_inicio="2016-01-01",
-        data_julgamento_fim="2016-03-31",
-        data_publicacao_inicio="2016-02-01",
-        data_publicacao_fim="2016-04-30",
+        data_julgamento_inicio="2024-01-01",
+        data_julgamento_fim="2024-03-31",
+        data_publicacao_inicio="2024-02-01",
+        data_publicacao_fim="2024-04-30",
         tipo_processo="Apelação Cível",
         secao="crime",
         buscar_em="inteiro_teor",
@@ -147,22 +147,15 @@ def test_cjsg_filtro_por_nome_levanta_antes_da_busca(metodo, filtro, nome, colun
 
 @pytest.mark.parametrize("metodo", ["cjsg", "cjsg_download"])
 @pytest.mark.parametrize(
-    ("filtro", "conteudo_busca"),
-    [
-        ({}, "ementa_completa"),
-        ({"buscar_em": None}, "ementa_completa"),
-        ({"buscar_em": "ementa"}, "ementa_completa"),
-        ({"buscar_em": "inteiro_teor", "data_julgamento_inicio": "01/03/2016", "data_julgamento_fim": "31/03/2016"},
-         "documento_text"),
-    ],
+    ("buscar_em", "conteudo_busca"),
+    [(None, "ementa_completa"), ("ementa", "ementa_completa"), ("inteiro_teor", "documento_text")],
 )
 @responses.activate
-def test_cjsg_buscar_em_vai_no_conteudo_busca(metodo, filtro, conteudo_busca):
-    """Cada valor de ``buscar_em`` vira a opção do formulário; sem ele, ou com ``None``, a busca é na ementa."""
-    datas = {campo: valor for campo, valor in filtro.items() if campo.startswith("data_")}
-    _add_page("dano moral", 1, "cjsg/no_results.json", conteudo_busca=conteudo_busca, **datas)
+def test_cjsg_buscar_em_vai_no_conteudo_busca(metodo, buscar_em, conteudo_busca):
+    """Cada valor de ``buscar_em`` vira a opção do formulário; com ``None``, a busca é na ementa."""
+    _add_page("dano moral", 1, "cjsg/no_results.json", conteudo_busca=conteudo_busca)
 
-    getattr(jus.scraper("tjrs"), metodo)("dano moral", paginas=1, **filtro)
+    getattr(jus.scraper("tjrs"), metodo)("dano moral", paginas=1, buscar_em=buscar_em)
 
     assert len(responses.calls) == 1
 

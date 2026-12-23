@@ -34,7 +34,6 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
     #: envia sem conversão; em ISO, a busca volta vazia (#496).
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
 
-    #: O portal recebe ``ementa_completa`` ou ``documento_text`` em ``conteudo_busca``.
     buscar_em: NoneUsaOPadrao[BuscarEm] = Field(
         default="ementa",
         description=(
