@@ -508,7 +508,7 @@ def test_perfis_declarados():
 def test_politica_mescla_por_campo():
     scraper = jus.scraper("jusbr", politica={"documento": {"timeout": 10}})
     # Os perfis mesclados não têm acessor público.
-    perfis = scraper._perfis_http  # noqa: SLF001
+    perfis = scraper._perfis_http  # noqa: SLF001 - ver acima
     documento = perfis["documento"]
     assert documento.timeout == 10
     assert documento.retry_on_timeout is True

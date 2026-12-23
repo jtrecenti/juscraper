@@ -39,7 +39,7 @@ def _add_trocar_de_pagina(pagina: int, sample: str) -> None:
     )
 
 
-def _registrar_sentenca() -> None:
+def registrar_sentenca() -> None:
     responses.add(
         responses.GET,
         f"{ESAJ}/cjpg/obterArquivo.do",

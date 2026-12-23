@@ -905,6 +905,26 @@ def responder_com(resposta: bytes) -> Callable[[ConexaoLocal], None]:
 responder_ok = responder_com(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
 
 
+def resposta_falsa(
+    corpo: str | bytes = b"",
+    status: int = 200,
+    *,
+    headers: Mapping[str, str] | None = None,
+    url: str | None = None,
+    encoding: str | None = None,
+) -> requests.Response:
+    """``requests.Response`` sem rede, com o corpo pronto, para o código que recebe a resposta já pedida."""
+    resposta = requests.Response()
+    resposta.status_code = status
+    # O requests não tem construtor com o corpo: ele só sai do transporte.
+    resposta._content = corpo.encode() if isinstance(corpo, str) else corpo  # noqa: SLF001 - ver acima
+    resposta.headers.update(headers or {})
+    if url is not None:
+        resposta.url = url
+    resposta.encoding = encoding
+    return resposta
+
+
 def cortar_o_corpo(conexao: ConexaoLocal) -> None:
     """Manda os cabeçalhos e 10 dos 1000 bytes anunciados do corpo, e fecha com RST."""
     conexao.enviar(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n0123456789")

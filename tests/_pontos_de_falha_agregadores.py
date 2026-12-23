@@ -31,20 +31,14 @@ from tests._amostras_de_falha import (
     sem_espera_nem_aviso,
     sobe_ou,
 )
-from tests._helpers import jwt_de_teste, load_sample
+from tests._helpers import jwt_de_teste, load_sample, resposta_falsa
 from tests.pdpj._raspador import OUTRO as _OUTRO
 from tests.pdpj._raspador import PROC as _PROC
 from tests.pdpj._raspador import _mk_scraper
 
 
 def _resposta(url: str, corpo: str | bytes, content_type: str = "application/json") -> requests.Response:
-    resposta = requests.Response()
-    resposta.status_code = 200
-    resposta._content = corpo.encode() if isinstance(corpo, str) else corpo  # noqa: SLF001 - resposta montada à mão
-    resposta.headers["Content-Type"] = content_type
-    resposta.encoding = "utf-8"
-    resposta.url = url
-    return resposta
+    return resposta_falsa(corpo, headers={"Content-Type": content_type}, url=url, encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------

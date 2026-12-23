@@ -118,7 +118,7 @@ def test_politica_sobrepoe_o_timeout_do_perfil_em_cada_endpoint(fetch):
 
     assert timeout_enviado(responses.calls[0].request) == 7
     # Os perfis mesclados não têm acessor público.
-    assert s._perfis_http[perfil].max_retries == 6  # noqa: SLF001
+    assert s._perfis_http[perfil].max_retries == 6  # noqa: SLF001 - ver acima
 
 
 @responses.activate

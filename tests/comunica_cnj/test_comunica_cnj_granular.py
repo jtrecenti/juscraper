@@ -31,6 +31,7 @@ from tests._helpers import (
     load_sample,
     params_enviados,
     relogio_do_intervalo,
+    resposta_falsa,
     timeout_enviado,
 )
 from tests.comunica_cnj._listar_comunicacoes_contract import _add_corpo
@@ -42,10 +43,7 @@ def _sample(nome: str) -> dict:
 
 
 def _resposta(corpo: dict) -> requests.Response:
-    resposta = requests.Response()
-    resposta.status_code = 200
-    resposta._content = json.dumps(corpo).encode()  # noqa: SLF001 - Response sem rede, só com o corpo
-    return resposta
+    return resposta_falsa(json.dumps(corpo))
 
 
 def _add_page(sample: str, **builder_kwargs) -> None:

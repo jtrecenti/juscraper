@@ -10,7 +10,7 @@ import juscraper as jus
 from juscraper.core.exceptions import InvalidJSONResponseError
 from juscraper.courts.tse.download import CATALOGO_BODY, PESQUISA_URL, TRIBUNAIS
 from juscraper.courts.tse.parse import CatalogoInesperadoError
-from tests._helpers import load_sample_bytes
+from tests._helpers import load_sample_bytes, timeout_enviado
 
 # Método público, sub-rota do portal e colunas do DataFrame.
 CATALOGOS = [
@@ -132,15 +132,13 @@ def test_corpo_sem_json_levanta_erro_com_contexto(mocker):
 
 
 @responses.activate
-def test_timeout_do_perfil_e_ajustavel_por_politica(mocker):
+def test_timeout_do_perfil_e_ajustavel_por_politica():
     _registrar("eleicoes", json=["2026"])
-    tse = jus.scraper("tse", politica={"catalogo": {"timeout": 7}})
-    pedido = mocker.spy(tse.session, "request")
 
-    tse.listar_eleicoes()
+    jus.scraper("tse").listar_eleicoes()
+    jus.scraper("tse", politica={"catalogo": {"timeout": 7}}).listar_eleicoes()
 
-    assert pedido.call_args.kwargs["timeout"] == 7
-    assert jus.scraper("tse")._perfis_http["catalogo"].timeout == 60  # noqa: SLF001  # default do perfil
+    assert [timeout_enviado(chamada.request) for chamada in responses.calls] == [60, 7]
 
 
 TRE_AC_URL = PESQUISA_URL.replace("/tse/", "/tre-ac/")

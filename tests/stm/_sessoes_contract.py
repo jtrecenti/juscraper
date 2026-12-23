@@ -16,7 +16,7 @@ SESSAO_GRANDE = "721758561837668016358601900343"
 OUTRA_SESSAO = "721701701302627142916357521426"
 
 
-def _json(caminho: str) -> dict[str, Any]:
+def amostra_json(caminho: str) -> dict[str, Any]:
     pagina: dict[str, Any] = json.loads(load_sample("stm", caminho))
     return pagina
 
@@ -40,9 +40,9 @@ def _add(acao: str, dados: dict[str, Any], corpo: dict | str | Exception) -> Non
     )
 
 
-def _add_sessoes(pagina: int, corpo: dict | str | Exception, inicio: str | None = None, fim: str | None = None) -> None:
+def add_sessoes(pagina: int, corpo: dict | str | Exception, inicio: str | None = None, fim: str | None = None) -> None:
     _add(ACAO_SESSOES, build_sessoes_data(pagina, inicio, fim), corpo)
 
 
-def _add_pauta(id_sessao: str, inicio: int, corpo: dict | str | Exception) -> None:
+def add_pauta(id_sessao: str, inicio: int, corpo: dict | str | Exception) -> None:
     _add(ACAO_PAUTA, build_pauta_data(id_sessao, inicio), corpo)

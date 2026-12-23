@@ -26,7 +26,7 @@ from tests.tjms._cjpg_contract import (
     NM_ALIAS,
     _add_pesquisar,
     _add_trocar_de_pagina,
-    _registrar_sentenca,
+    registrar_sentenca,
 )
 
 
@@ -192,7 +192,7 @@ def test_cjpg_nao_aplica_ao_tjms_o_limite_de_120_caracteres_do_tjsp(tmp_path, mo
 def test_baixar_sentencas_do_cjpg_pede_ao_tjms(tmp_path, mocker):
     mocker.patch("time.sleep")
     _add_pesquisar("dano moral", "cjpg/results_normal_page_01.html")
-    _registrar_sentenca()
+    registrar_sentenca()
     scraper = jus.scraper("tjms", download_path=str(tmp_path))
     cjpg = scraper.cjpg("dano moral", paginas=1).head(1)
 

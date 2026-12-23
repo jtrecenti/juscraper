@@ -13,6 +13,7 @@ import responses
 from juscraper.core.exceptions import ExtraAusenteError, WafChallengeError
 from juscraper.core.http import HTTPScraper, requisitar_pelo_raspador
 from juscraper.core.waf import WAF_COOKIE, WafDoPortal, eh_desafio_waf, obter_waf_token, requisitar_com_renovacao
+from tests._helpers import resposta_falsa
 
 URL = "https://example.test/api"
 # A marca depois de um ``<head>`` de 5 KB: fora do recorte de 4096 bytes da versao anterior.
@@ -22,11 +23,7 @@ DESAFIO_LONGO = (
 
 
 def _resposta(status: int, corpo: bytes = b"", headers: dict | None = None) -> requests.Response:
-    resp = requests.Response()
-    resp.status_code = status
-    resp._content = corpo  # noqa: SLF001 - resposta montada à mão  # pylint: disable=protected-access
-    resp.headers.update(headers or {})
-    return resp
+    return resposta_falsa(corpo, status, headers=headers)
 
 
 @pytest.mark.parametrize(

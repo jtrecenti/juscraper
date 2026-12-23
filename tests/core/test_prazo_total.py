@@ -19,7 +19,7 @@ from juscraper.core.failures import motivo_falha
 from juscraper.core.http import HTTPScraper, RequestPolicy, SessaoComPrazo, prazo_total
 from juscraper.core.tls_navegador import TLSNavegadorAdapter
 from tests._ast_do_pacote import achados_no_pacote, argumento_nomeado, nos_da_arvore
-from tests._helpers import ConexaoLocal, excecoes_do_pacote, servidor_local
+from tests._helpers import ConexaoLocal, excecoes_do_pacote, resposta_falsa, servidor_local
 
 # Leitura de 0,2 s e um byte a cada 0,02 s: nenhuma leitura estoura. Com uma leitura no prazo total
 # (o pacote usa quatro), ele é 0,2 + 1 × 0,2 = 0,4 s.
@@ -137,11 +137,8 @@ class _AdapterQueAnotaAThread(BaseAdapter):
 
     def send(self, request, *_args, **_kwargs):
         self.threads.append(threading.current_thread().name)
-        resposta = requests.Response()
-        resposta.status_code = 200
-        resposta._content = b"{}"  # noqa: SLF001 - resposta montada à mão no teste
+        resposta = resposta_falsa(b"{}", url=request.url)
         resposta.request = request
-        resposta.url = request.url
         return resposta
 
     def close(self) -> None:
