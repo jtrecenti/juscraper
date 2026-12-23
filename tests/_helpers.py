@@ -42,7 +42,7 @@ from juscraper import _SCRAPERS
 from juscraper.core.tls_navegador import tls_navegador_disponivel
 from juscraper.courts._esaj.processo import parse_cursor
 from juscraper.schemas import UmaDataSoMixin
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 from tests.schemas._registro import INPUT_SCHEMAS, modulos, raspadores, resolve
 
 _SAMPLES_ROOT = Path(__file__).parent

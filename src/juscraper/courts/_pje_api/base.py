@@ -28,13 +28,7 @@ from ...core.http import HTTPScraper
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...core.tls_navegador import montar_tls_navegador
-from ...utils.pagination.retomada import (
-    OpcoesDaPasta,
-    PastaDeRetomada,
-    Retomada,
-    baixar_com_retomada,
-    tabela_da_retomada,
-)
+from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, motivo_dos_recursos, token_valido
 from .parse import COLUNAS_DETALHE, _itens, parse_processo

@@ -27,7 +27,8 @@ from juscraper.utils.pagination import (
     pagina_pedida,
     recusar_alem_do_teto,
 )
-from juscraper.utils.pagination.laco import OpcoesDoLaco, Repasse
+from juscraper.utils.pagination.laco import OpcoesDoLaco
+from juscraper.utils.pagination.repasse import Repasse
 
 from .busca import BuscaComTeto, JanelaDaColeta, ListasDaJanela
 from .coleta import baixar_dividindo_por_data, intervalo_com_primeira, pedir_com_pausa

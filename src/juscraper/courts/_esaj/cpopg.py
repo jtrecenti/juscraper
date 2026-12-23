@@ -29,7 +29,7 @@ from typing import Any, Literal
 import pandas as pd
 
 from ...core.download import gravar_arquivo, pdf_ja_baixado
-from ...utils.pagination.retomada import (
+from ...utils.pagination import (
     OpcoesDaPasta,
     Retomada,
     baixar_com_retomada,
