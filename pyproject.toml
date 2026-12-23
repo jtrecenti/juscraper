@@ -62,6 +62,10 @@ dependencies = [
     "pydantic>=2.9",
     "requests>=2.32.3",
     "tqdm>=4.67.1",
+    # O fuso de Brasília (America/Sao_Paulo) da hora com fuso, em juscraper.common.datas: o zoneinfo
+    # lê o fuso do sistema e, onde ele falta (Windows, imagem mínima de contêiner), deste pacote.
+    # O piso é o do pandas 2, que já o exige.
+    "tzdata>=2022.7",
 ]
 
 [project.optional-dependencies]

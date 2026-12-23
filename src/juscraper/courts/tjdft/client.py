@@ -63,7 +63,9 @@ class TJDFTScraper(CjsgScraper[InputCJSGTJDFT]):
 
         Cada intervalo de data vai à API só com as duas pontas: a que falta é
         preenchida, o fim com a data atual e o início com 01/01/1990. A API
-        compara a data em UTC do instante que guarda, a mesma das colunas de data.
+        compara a data em UTC do instante que guarda, e as colunas de data saem
+        no horário de Brasília: a publicação das 21:00 às 23:59 de Brasília entra
+        na janela do dia seguinte e sai com o dia em que foi publicada.
 
         Raises:
             TypeError: ``pesquisa`` ausente, ou filtro desconhecido.
@@ -80,9 +82,10 @@ class TJDFTScraper(CjsgScraper[InputCJSGTJDFT]):
         Returns:
             Uma linha por acórdão ou decisão monocrática; as chaves da API sem
                 nome canônico (``decisao``, ``codigoClasseCnj``,
-                ``turmaRecursal``...) saem com o nome da API. As datas são a data
-                em UTC do instante da API (``2026-10-28T03:00:00.000Z`` vira
-                28/10/2026); nas monocráticas (``base == "decisoes"``),
+                ``turmaRecursal``...) saem com o nome da API. As datas são as do
+                instante da API no horário de Brasília (``2026-10-28T03:00:00.000Z``
+                vira 28/10/2026, e ``2026-11-14T00:56:36.000Z``, 13/11/2026 21:56:36
+                em ``data_hora_publicacao``); nas monocráticas (``base == "decisoes"``),
                 ``data_julgamento`` fica vazia.
 
         Examples: Exemplo

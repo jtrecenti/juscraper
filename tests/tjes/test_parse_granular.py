@@ -84,6 +84,8 @@ def test_parse_preserva_valores_colunas_ordem_e_entrada():
         "jurisdicao": None,
         "competencia": None,
         "dt_juntada": datetime.date(2026, 4, 17),
+        # ``2026-04-17T20:29:22.764Z``, em UTC.
+        "data_hora_juntada": datetime.datetime.fromisoformat("2026-04-17T17:29:22.764"),
         "id": "doc-1",
         "acordao": False,
         "inteiro_teor": None,
@@ -108,7 +110,7 @@ def test_parse_preserva_valores_colunas_ordem_e_entrada():
     assert resultado.loc[1, "localizacao"] == {"codigo": 7}
     assert resultado.loc[1, "competencia"] == ""
     assert resultado["lista_assunto"].loc[1] is None
-    assert resultado.loc[1:, "dt_juntada"].isna().all()
+    assert resultado.loc[1:, ["dt_juntada", "data_hora_juntada"]].isna().all().all()
     assert resultado.loc[2].isna().all()
     assert resultado["dt_juntada"].dtype == object
     assert paginas == original
@@ -319,3 +321,25 @@ def test_parse_apara_cada_assunto_e_nao_mexe_no_texto_longo_nem_nos_ids():
     assert linha["lista_assunto"] == "Furto; Roubo"
     assert linha["ementa"] == "Ementa com espaço no fim "
     assert (linha["id"], linha["id_classe_judicial"]) == (" 7 ", " 198 ")
+
+
+def test_parse_juntada_em_utc_sai_no_dia_e_na_hora_de_brasilia():
+    """``2024-08-10T02:45:14.339Z`` é 23:45 de 09/08 em Brasília."""
+    pagina = json.loads(load_sample("tjes", "cjsg/results_pje2g_mono_page_01.json"))
+
+    linha = cjsg_parse([pagina]).iloc[12]
+
+    assert linha["processo"] == "5017531-65.2023.8.08.0048"
+    assert linha["dt_juntada"] == datetime.date(2024, 8, 9)
+    assert linha["data_hora_juntada"] == datetime.datetime.fromisoformat("2024-08-09T23:45:14.339")
+
+
+def test_parse_meia_noite_do_horario_de_verao_fica_no_dia():
+    """No horário de verão, a meia-noite de Brasília é ``T02:00:00Z`` (``2013-02-01T02:00:00Z``), e fica em 01/02."""
+    pagina = json.loads(load_sample("tjes", "cjsg/results_legado_page_01.json"))
+
+    linha = cjsg_parse([pagina]).iloc[1]
+
+    assert linha["data_julgamento"] == datetime.date(2013, 1, 22)
+    assert linha["data_publicacao"] == datetime.date(2013, 2, 1)
+    assert "data_hora_julgamento" not in linha
