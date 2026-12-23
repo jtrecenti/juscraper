@@ -383,7 +383,7 @@ Filtros de `InputCJSGTJRN`, passados por `**kwargs`.
 * `numero_processo` (`str | None`, padrão `None`). Número CNJ do processo.
 * `classe` (`str | None`, padrão `None`). Nome como o portal o mostra, como `APELAÇÃO CÍVEL`.
 * `orgao_julgador` (`str | None`, padrão `None`). Nome como o portal o mostra, como `Gabinete 2 da 3ª Turma Recursal`.
-* `relator` (`str | None`, padrão `None`). Nome como o portal o mostra, como `PAULO LUCIANO MAIA MARQUES`.
+* `relator` (`str | None`, padrão `None`). Nome como o portal o mostra, como `PAULO LUCIANO MAIA MARQUES`. O portal compara com o `magistrado` do índice, que no 2º grau do SAJ quase nunca é o relator: lá, o nome do relator traz 0 decisões.
 * `colegiado` (`str | None`, padrão `None`). Nome como o portal o mostra, como `Primeira Câmara Cível`.
 * `sistema` (`Literal["", "PJE", "SAJ"] | None`, padrão `None`). Vazio busca todos.
 * `decisoes` (`Literal["", "Decisão", "Acórdão", "Sentença"] | None`, padrão `None`). `Decisão` são as monocráticas, dos dois graus; `Acórdão`, as colegiadas, do 2º; `Sentença`, as do 1º. Vazio busca todas.

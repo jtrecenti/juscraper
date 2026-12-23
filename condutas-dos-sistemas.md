@@ -347,6 +347,16 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 *Fontes:* [#226](https://github.com/jtrecenti/juscraper/issues/226) e [#1274](https://github.com/jtrecenti/juscraper/pull/1274) (medição de 22/12/2026).
 
+### Relator que não é o relator
+
+**O que o sistema faz.** Na busca de jurisprudência do TJRN, as decisões de 2º grau vindas do SAJ, o sistema antigo do tribunal, trazem no campo do magistrado um nome que quase nunca é o do relator. Comparado com o relator escrito na própria decisão, o campo trazia outra pessoa em 200 de 200 acórdãos com “dano moral” (22/12/2026), em 234 de 234 acórdãos de 2005 a 2020 e em 205 de 208 monocráticas de 2008 a 2022 (23/12/2026). O portal tem 186.056 acórdãos e 184.909 monocráticas do SAJ. O próprio site, nessas decisões, não usa o campo: procura “Relator:” no texto.
+
+**Por que passa despercebido.** O campo traz um nome de pessoa, com cara de magistrado, em toda linha. Só se percebe lendo a decisão.
+
+**O efeito na pesquisa.** Quem agrupa ou filtra as decisões do SAJ por relator conta pessoas erradas, sem aviso. O filtro de relator do portal compara com esse mesmo campo: com o sistema SAJ, o nome de um desembargador, como a decisão o traz, não acha nada. Nos acórdãos e monocráticas do SAJ, o juscraper lê o relator no texto: na marcação do índice, na linha “Relator:” do cabeçalho ou na assinatura, e deixa a coluna vazia quando a decisão não o diz, como nos atos da Presidência e da Vice-Presidência. Numa amostra de 240 decisões de 2006 a 2021 (23/12/2026), achou o relator em 117 de 120 acórdãos e 86 de 120 monocráticas. O nome sai como a decisão o escreve, com o cargo e às vezes abreviado (“Des. Joao Reboucas”, “Desembargador João Rebouças”).
+
+*Fontes:* [#1275](https://github.com/jtrecenti/juscraper/issues/1275) (medições de 22 e 23/12/2026).
+
 ### Linha de sentença sem a sentença
 
 **O que o sistema faz.** Na consulta de sentenças de primeiro grau do TJSP (o CJPG), parte das linhas vem sem o texto da decisão. No piloto do tjsp-criminal (ações penais ordinárias de 04/09/2023, novembro de 2026), 28% das linhas vieram assim, e as que a pesquisadora abriu eram certidões de trânsito em julgado. Em 16/12/2026, foram 151 de 530 linhas (28,5%) nas ações penais ordinárias de 04/09/2023 e 180 de 539 (33,4%) nas de 05/09/2023.

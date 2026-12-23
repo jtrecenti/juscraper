@@ -80,7 +80,11 @@ passa, mas só algumas monocráticas do SAJ, de 2008, têm ementa.
         `orgao_julgador`, `relator` ou `colegiado`.
 * **Retorna:**
   Uma linha por decisão. `relator` é o `magistrado` do portal (o juiz,
-  : na sentença), e `tipo_decisao` é `"Acórdão"`, `"Decisão"`
+  : na sentença); no 2º grau do SAJ, em que esse campo quase nunca é o
+    relator, é o nome escrito no cabeçalho ou na assinatura da decisão,
+    como o texto o traz (`Des. Joao Reboucas`,
+    `Desembargador João Rebouças`), ou `None` sem ele. `tipo_decisao`
+    é `"Acórdão"`, `"Decisão"`
     (monocrática) ou `"Sentença"`. O texto completo sai em
     `inteiro_teor`, com um parágrafo por linha: nas monocráticas e
     nas sentenças, que em geral não têm `ementa`, é o único texto, e
@@ -175,7 +179,7 @@ Nome como o portal o mostra, como `Gabinete 2 da 3ª Turma Recursal`.
 
 #### *field* relator *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
-Nome como o portal o mostra, como `PAULO LUCIANO MAIA MARQUES`.
+Nome como o portal o mostra, como `PAULO LUCIANO MAIA MARQUES`. O portal compara com o `magistrado` do índice, que no 2º grau do SAJ quase nunca é o relator: lá, o nome do relator traz 0 decisões.
 
 #### *field* colegiado *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

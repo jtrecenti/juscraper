@@ -565,7 +565,11 @@ passa, mas só algumas monocráticas do SAJ, de 2008, têm ementa.</p>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">relator</span></code> é o <code class="docutils literal notranslate"><span class="pre">magistrado</span></code> do portal (o juiz,</dt><dd><p>na sentença), e <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> é <code class="docutils literal notranslate"><span class="pre">&quot;Acórdão&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Decisão&quot;</span></code>
+<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">relator</span></code> é o <code class="docutils literal notranslate"><span class="pre">magistrado</span></code> do portal (o juiz,</dt><dd><p>na sentença); no 2º grau do SAJ, em que esse campo quase nunca é o
+relator, é o nome escrito no cabeçalho ou na assinatura da decisão,
+como o texto o traz (<code class="docutils literal notranslate"><span class="pre">Des.</span> <span class="pre">Joao</span> <span class="pre">Reboucas</span></code>,
+<code class="docutils literal notranslate"><span class="pre">Desembargador</span> <span class="pre">João</span> <span class="pre">Rebouças</span></code>), ou <code class="docutils literal notranslate"><span class="pre">None</span></code> sem ele. <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>
+é <code class="docutils literal notranslate"><span class="pre">&quot;Acórdão&quot;</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Decisão&quot;</span></code>
 (monocrática) ou <code class="docutils literal notranslate"><span class="pre">&quot;Sentença&quot;</span></code>. O texto completo sai em
 <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, com um parágrafo por linha: nas monocráticas e
 nas sentenças, que em geral não têm <code class="docutils literal notranslate"><span class="pre">ementa</span></code>, é o único texto, e
@@ -696,7 +700,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjrn.schemas.InputCJSGTJRN.relator">
 <span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">relator</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(em Python v3.15)"><span class="pre">None</span></a></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">None</span></span><a class="headerlink" href="#juscraper.courts.tjrn.schemas.InputCJSGTJRN.relator" title="Link para esta definição">¶</a></dt>
-<dd><p>Nome como o portal o mostra, como <code class="docutils literal notranslate"><span class="pre">PAULO</span> <span class="pre">LUCIANO</span> <span class="pre">MAIA</span> <span class="pre">MARQUES</span></code>.</p>
+<dd><p>Nome como o portal o mostra, como <code class="docutils literal notranslate"><span class="pre">PAULO</span> <span class="pre">LUCIANO</span> <span class="pre">MAIA</span> <span class="pre">MARQUES</span></code>. O portal compara com o <code class="docutils literal notranslate"><span class="pre">magistrado</span></code> do índice, que no 2º grau do SAJ quase nunca é o relator: lá, o nome do relator traz 0 decisões.</p>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
