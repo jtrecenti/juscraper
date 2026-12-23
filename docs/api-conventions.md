@@ -443,6 +443,52 @@ Com `retomada=`, as páginas do eSAJ gravadas por uma versão anterior
 continuam em texto, e a tabela junta as duas formas na mesma coluna (as do
 eproc saem em `date`). Para ter a coluna num tipo só, colete numa pasta nova.
 
+### Processos, Falcão e ComunicaCNJ: datas em `date` (depois da 0.7.0)
+
+A mudança acima vale também para as demais colunas de data sem hora, que
+saíam em texto (`"28/11/2026"` ou `"2026-11-28"`):
+
+| Tribunal | Método | Coluna |
+| --- | --- | --- |
+| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | `cpopg`, `cpopg_parse` | `data` de `movimentacoes`, `peticoes_diversas`, `audiencias`, `historico_classes` e `incidentes` |
+| TJSP | `cposg`, `cposg_parse` | `data` das listas `movimentacoes` e `decisoes` |
+| TRF1 e TRF3 | `cpopg`, `cpopg_parse`, `cposg`, `cposg_parse` | `data_distribuicao` |
+| TRF5 e TJPE | `cpopg`, `cpopg_parse` | `data_distribuicao` |
+| Falcão | `listar_decisoes`, `listar_decisoes_parse` | `data_julgamento`, `data_juntada` |
+| ComunicaCNJ | `listar_comunicacoes` | `data_disponibilizacao` |
+
+A data que falta sai `NaT` na coluna e `None` dentro das listas do `cposg`.
+Compare com `date`, como acima. As colunas com data e hora não mudam:
+`data_distribuicao` do `cpopg` do eSAJ (`"21/02/2011 às 15:12 - Livre"`), as
+movimentações e os documentos do PJe e do TRF6, e as colunas do PDPJ.
+
+```python
+from datetime import date
+
+import pandas as pd
+
+tabelas = tjsp.cpopg("0000000-00.0000.8.26.0000")
+movs = tabelas["movimentacoes"]
+
+# Antes
+movs[movs["data"] == "02/12/2025"]
+
+# Depois
+movs[movs["data"] == date(2025, 12, 2)]
+
+# Para voltar ao texto DD/MM/AAAA na coluna
+movs["data"] = movs["data"].map(lambda d: d.strftime("%d/%m/%Y") if pd.notna(d) else None)
+
+# E dentro das listas do cposg
+df = tjsp.cposg("0000000-00.0000.8.26.0000")
+df["movimentacoes"] = df["movimentacoes"].map(
+    lambda movs: [{**m, "data": m["data"] and m["data"].strftime("%d/%m/%Y")} for m in movs or []]
+)
+```
+
+Com `retomada=`, as tabelas gravadas por uma versão anterior continuam em
+texto. Para ter a coluna num tipo só, colete numa pasta nova.
+
 ### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
 
 `TJMTScraper.cjsg_parse(brutos, tipo_consulta=...)` nunca mudou a tabela: a

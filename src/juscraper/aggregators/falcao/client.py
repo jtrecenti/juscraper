@@ -214,7 +214,7 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
             Uma linha por documento. Colunas garantidas: ``processo``,
                 ``colecao``, ``tribunal``, ``relator``, ``classe``,
                 ``classe_sigla`` e, quando a coleção os expõe, ``ementa``
-                (texto sem HTML), ``data_julgamento`` e ``data_juntada``. Os
+                (texto sem HTML), ``data_julgamento`` e ``data_juntada`` (``date``). Os
                 demais campos brutos são preservados, exceto os
                 ``highlight*`` (ver :class:`OutputListarDecisoesFalcao`). Em
                 ``precedentes``, ``processo`` é ``{tribunal}-{tipo}-{numero}``

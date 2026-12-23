@@ -219,7 +219,8 @@ class EsajCpopgScraper(EsajSearchScraper):
                 documento e se ele abre sem senha, e ``caminho_documento``, o
                 PDF baixado (``None`` sem ``download_pecas``, com senha ou com
                 falha, que sai num ``UserWarning``). A coluna ``data`` das
-                tabelas e ``data_distribuicao`` saem vazias quando o eSAJ
+                tabelas sai em ``date``, e ``data_distribuicao``, em texto, com
+                a hora; as duas saem vazias quando o eSAJ
                 grava a data que falta como 30/12/1899. Com ``retomada``, as
                 tabelas são as da pasta, na ordem de ``id_cnj``.
 

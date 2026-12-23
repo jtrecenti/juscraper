@@ -409,7 +409,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Returns:
             Uma linha por CNJ, com ``id_cnj``, ``processo``, ``classe``,
-                ``assunto``, ``data_distribuicao``, ``orgao_julgador``,
+                ``assunto``, ``data_distribuicao`` (``date``), ``orgao_julgador``,
                 ``jurisdicao``, ``endereco_orgao``, ``polo_ativo``,
                 ``polo_passivo``, ``movimentacoes``, ``documentos`` e
                 ``motivo_falha``; com ``download_pecas=True``, também ``pecas``

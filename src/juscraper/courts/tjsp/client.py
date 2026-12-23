@@ -533,7 +533,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         Returns:
             Uma linha por processo pedido, e só por ele, com o número em
                 ``processo`` (``None`` na célula vazia), os dados do processo
-                e ``motivo_falha``: ``None`` no processo
+                (``data`` em ``date`` nas listas ``movimentacoes`` e
+                ``decisoes``) e ``motivo_falha``: ``None`` no processo
                 lido; no que falhou, os motivos do :meth:`cpopg`, em que
                 ``nao_encontrado`` quer dizer que a consulta de 2º grau não
                 mostra o número. As falhas saem num único ``UserWarning``. Com

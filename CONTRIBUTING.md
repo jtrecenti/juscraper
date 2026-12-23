@@ -87,6 +87,20 @@ O PR que descobre, mede ou contorna comportamento de portal que entrega dado inc
 
 Aviso de conduta que aparece em busca comum, sem indicar leitura quebrada, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning`, `EmentaPendenteWarning`), ignorada em `filterwarnings` no `pyproject.toml`; um teste offline com sample real a captura com `pytest.warns`. Aviso de leitura quebrada ou de pedido que não deu o esperado continua `UserWarning` comum e vira erro nos testes.
 
+## Datas na saída
+
+Coluna de data é a que o juscraper nomeia `data`, `data_*` ou `dt_*`, também nas tabelas aninhadas (`movimentacoes[].data`). Em texto, a data ordena pelo dia, e o recorte por período e a junção entre tribunais (#12) dão resultado errado sem erro. O PR que cria ou muda uma confere:
+
+- [ ] a data sem hora sai em `datetime.date`, nunca em texto;
+- [ ] a que falta, e o texto fora do formato, sai `NaT` na coluna e `None` na tabela aninhada (lista de dicionários numa célula);
+- [ ] o "zero" do sistema (30/12/1899, 01/01/1970) sai vazio, por `esvaziar_data_ausente` antes da conversão (ver `tests/test_data_ausente_na_saida.py`);
+- [ ] o conversor é o do formato, de `juscraper.core.tabelas`: `coerce_br_date_columns` para `DD/MM/AAAA`, `coerce_iso_date_columns` para `AAAA-MM-DD` e `coerce_date_columns` com `date_format` para ISO com hora; na tabela aninhada, `ler_data_br` e `ler_data_iso`, de `juscraper.common.datas`;
+- [ ] a conversão fica onde a tabela se monta, antes de a `retomada` gravá-la, e o schema de saída declara `date | None`.
+
+Data com hora: em aberto. A coluna com hora real (movimentações do PJe e do TRF6, `data_distribuicao` do `cpopg` do eSAJ, colunas do PDPJ) segue em texto, e as do STM, em `datetime`, até a decisão.
+
+A guarda é `tests/test_datas_na_saida.py`, que reprova célula de coluna de data em texto nos samples de todo endpoint; a lista `DATAS_EM_TEXTO` traz as exceções, com o motivo. Limites conhecidos: o campo que a API repassa com o nome dela (`dataJulgamento`, `_raw`, `detalhes`, `@timestamp`) sai como a API o manda; `data_crime` do `listar_processos` do STM é texto livre, com intervalos ("08/01/2010 a 08/01/2010"); o `historico` do `cposg` do TJSP é lista de células sem nome, em texto; e a pasta de `retomada` gravada por uma versão anterior guarda as tabelas no tipo antigo.
+
 ## Bloqueio anti-bot
 
 Todo bloqueio de bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5, WAF) sai como `BotChallengeBlockedError` ou subclasse. O PR que cria ou muda um chamador confere:
