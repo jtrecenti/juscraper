@@ -53,7 +53,7 @@ class OutputCJSGSTM(OutputCJSGBase, OutputDataPublicacaoMixin):
     relator_acordao: str | None = None
     revisor: str | None = None
     assunto: str | None = None
-    data_autuacao: date | str | None = None
+    data_autuacao: date | None = None
     url_inteiro_teor: str | None = None
     modais: list[str] | None = None
     """Tipos dos modais que o painel do acórdão oferece, na ordem do portal; ver ``baixar_modais``."""

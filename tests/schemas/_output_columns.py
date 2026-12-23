@@ -20,7 +20,7 @@ import responses
 import juscraper as jus
 from juscraper.aggregators.comunica_cnj.client import _comunicacoes
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
-from juscraper.aggregators.falcao.parse import COLUNAS_GARANTIDAS, parse_documentos
+from juscraper.aggregators.falcao.parse import parse_documentos, tabela_de_documentos
 from juscraper.aggregators.jusbr.parse import parse_process_details_response
 from juscraper.aggregators.pdpj.parse import (
     build_documento_rows,
@@ -29,7 +29,8 @@ from juscraper.aggregators.pdpj.parse import (
     build_processo_row,
     parse_pesquisa_response,
 )
-from juscraper.core.tabelas import tabela
+from juscraper.core.tabelas import coerce_date_columns, tabela
+from juscraper.courts.stf._coleta import COLUNAS_DE_DATA as DATAS_STF
 from juscraper.courts.stf.parse import COLUNAS_BUSCA_VAZIA as COLUNAS_STF
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
 from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
@@ -145,7 +146,7 @@ def _comunicacoes_da_resposta(dados: Any) -> pd.DataFrame:
 
 def _documentos_falcao(dados: dict[str, Any], colecao: str) -> pd.DataFrame:
     """As linhas como o ``listar_decisoes_parse`` as junta."""
-    return tabela(parse_documentos(dados, colecao), COLUNAS_GARANTIDAS)
+    return tabela_de_documentos(parse_documentos(dados, colecao))
 
 
 def _detalhes_jusbr(arquivo: Path) -> tuple:
@@ -165,8 +166,8 @@ def _linhas_pesquisa_pdpj(resposta: dict[str, Any]) -> list[dict[str, Any]]:
 
 
 def _decisoes_stf(resposta: dict[str, Any]) -> pd.DataFrame:
-    """As linhas como o ``listar_decisoes`` as junta."""
-    return tabela(parse_decisoes([resposta]), COLUNAS_STF)
+    """As linhas como o ``listar_decisoes`` as junta, com as datas em ``date``."""
+    return coerce_date_columns(tabela(parse_decisoes([resposta]), COLUNAS_STF), DATAS_STF)
 
 
 def _modal_stm(arquivo: Path) -> tuple:

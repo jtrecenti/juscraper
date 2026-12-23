@@ -30,6 +30,7 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
+from ...core.tabelas import coerce_br_date_columns
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
@@ -65,8 +66,12 @@ _REDIRECIONADAS_QUE_ENCERRAM = 2
 
 
 def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
-    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam."""
-    return pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows])
+    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam.
+
+    ``data_distribuicao`` (``DD/MM/AAAA`` no portal) sai em ``date``.
+    """
+    linhas = pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows])
+    return coerce_br_date_columns(linhas, ["data_distribuicao"])
 
 
 _Consulta = ConsultaComPecas[str]

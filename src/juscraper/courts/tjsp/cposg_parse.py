@@ -7,6 +7,7 @@ from tqdm import tqdm
 
 from ...common.avisos import avisar
 from ...common.caminhos import ler_arquivo_ou_pasta
+from ...common.datas import ler_data_br
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from .._esaj.cpopg_parse import arquivos_candidatos, nenhum_arquivo_lido, split_incident_header
@@ -247,7 +248,7 @@ def _extract_movement_text(desc_cell: HtmlElement) -> str:
 
 
 def _extract_movements(movs_table: HtmlElement) -> list[dict]:
-    """Extract the movement table in displayed order."""
+    """Extract the movement table in displayed order; ``data`` em ``date`` (``None`` fora de ``DD/MM/AAAA``)."""
     movements = []
     for row in css_select(movs_table, 'tr.movimentacaoProcesso'):
         cells = list(row.iter('td'))
@@ -256,7 +257,7 @@ def _extract_movements(movs_table: HtmlElement) -> list[dict]:
         desc_cell = cells[2]
         descricao_span = next((span for span in desc_cell.iter('span') if _e_span_italico(span)), None)
         movements.append({
-            'data': element_text(cells[0], strip=True),
+            'data': ler_data_br(element_text(cells[0], strip=True)),
             'movimento': _extract_movement_text(desc_cell),
             'descricao': element_text(descricao_span, strip=True) if descricao_span is not None else '',
         })
@@ -330,7 +331,7 @@ def _extract_parties(doc: HtmlElement) -> list[dict]:
 
 
 def _extract_decisions(tables: list[HtmlElement]) -> list[dict]:
-    """Extract judgment rows after the judgment-status header."""
+    """Extract judgment rows after the judgment-status header; ``data`` em ``date`` (``None`` fora do formato)."""
     header_index = next(
         (index for index, table in enumerate(tables) if "Situação do julgamento" in element_text(table)),
         -1,
@@ -347,7 +348,7 @@ def _extract_decisions(tables: list[HtmlElement]) -> list[dict]:
             data = element_text(cells[0], strip=True)
             if data and not data.isalpha():
                 decisions.append({
-                    'data': data,
+                    'data': ler_data_br(data),
                     'situacao': element_text(cells[1], strip=True),
                     'decisao': element_text(cells[2], strip=True),
                 })

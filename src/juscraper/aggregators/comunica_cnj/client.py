@@ -14,7 +14,7 @@ from pydantic import ValidationError
 
 from ...common.datas import converter_intervalo_usuario, ler_data_iso
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.tabelas import tabela
+from ...core.tabelas import coerce_iso_date_columns, tabela
 from ...utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from ...utils.pagination import (
     Contagem,
@@ -250,8 +250,12 @@ def _janela(
 
 
 def _comunicacoes(respostas: list[object]) -> pd.DataFrame:
-    """Uma linha por comunicação, na ordem das páginas; sem resultado, as colunas de :data:`COLUNAS_BUSCA_VAZIA`."""
-    return tabela([item for dados in respostas for item in parse_items(dados)], COLUNAS_BUSCA_VAZIA)
+    """Uma linha por comunicação, na ordem das páginas; sem resultado, as colunas de :data:`COLUNAS_BUSCA_VAZIA`.
+
+    ``data_disponibilizacao`` (``AAAA-MM-DD`` na API) sai em ``date``.
+    """
+    linhas = tabela([item for dados in respostas for item in parse_items(dados)], COLUNAS_BUSCA_VAZIA)
+    return coerce_iso_date_columns(linhas, ["data_disponibilizacao"])
 
 
 #: Colunas da busca sem resultado: a coluna garantida de ``OutputListarComunicacoesComunicaCNJ``.

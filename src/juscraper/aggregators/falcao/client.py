@@ -25,7 +25,6 @@ from ...core.base import PastaDeDownloadMixin, mensagem_de_kwargs_inesperados
 from ...core.corpo_json import corpo_json
 from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.tabelas import tabela
 from ...utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from ...utils.pagination import (
     ConferenciaDePaginas,
@@ -61,7 +60,7 @@ from .download import (
     janela_da_busca,
     verificar_resposta,
 )
-from .parse import COLUNAS_GARANTIDAS, RESPOSTA, data_juntada, parse_documentos
+from .parse import RESPOSTA, data_juntada, parse_documentos, tabela_de_documentos
 from .schemas import COLECOES, DATA_INICIO_PISO_DATE, InputListarDecisoesFalcao
 
 logger = logging.getLogger(__name__)
@@ -583,8 +582,7 @@ def _tabela_da_colecao(colecao: str, paginas: list[dict]) -> pd.DataFrame:
 
 def _tabela(paginas: Iterable[tuple[dict, str]]) -> pd.DataFrame:
     """O DataFrame de pares (página, coleção), com as colunas de :meth:`FalcaoScraper.listar_decisoes_parse`."""
-    return tabela([linha for dados, colecao in paginas for linha in parse_documentos(dados, colecao)],
-                  COLUNAS_GARANTIDAS)
+    return tabela_de_documentos([linha for dados, colecao in paginas for linha in parse_documentos(dados, colecao)])
 
 
 def _gravar_paginas(destino: Path, colecao: str, paginas: list[dict]) -> None:

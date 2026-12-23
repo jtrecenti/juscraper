@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
 from typing import Any
+
+import pandas as pd
+
+from ...core.tabelas import coerce_date_columns
 
 # Chave da API -> chave de saída de cada parte; ``procuradoriaDomicilio`` fica de fora, sem uso para a consulta.
 _CAMPOS_PARTE = {
@@ -26,17 +29,6 @@ def _texto(valor: object) -> str | None:
         return None
     texto = "\n".join(linha.strip() for linha in str(valor).strip().splitlines())
     return texto or None
-
-
-def _data_iso_para_br(valor: object) -> str | None:
-    """Converte ``2025-09-24T15:10:17.231`` em ``24/09/2025``; valor fora do ISO volta como veio."""
-    texto = _texto(valor)
-    if texto is None:
-        return None
-    try:
-        return datetime.fromisoformat(texto).strftime("%d/%m/%Y")
-    except ValueError:
-        return texto
 
 
 def _itens(paginas: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -121,7 +113,8 @@ def parse_processo(bruto: dict[str, Any]) -> dict[str, Any]:
         "processo": _texto(dados.get("numeroProcesso")),
         "classe": _texto(dados.get("classeJudicial")),
         "assunto": _texto(dados.get("assunto")),
-        "data_distribuicao": _data_iso_para_br(dados.get("dataDistribuicao")),
+        # ISO com hora (``2025-09-24T15:10:17.231``); vira ``date`` na tabela (:func:`tabela_de_processos`).
+        "data_distribuicao": _texto(dados.get("dataDistribuicao")),
         "orgao_julgador": _texto(dados.get("orgaoJulgador")),
         "orgao_julgador_colegiado": _texto(dados.get("orgaoJulgadorColegiado")),
         "jurisdicao": _texto(dados.get("jurisdicao")),
@@ -132,3 +125,12 @@ def parse_processo(bruto: dict[str, Any]) -> dict[str, Any]:
         "movimentacoes": _parse_movimentacoes(bruto.get("movimentacoes")),
         "documentos": _parse_documentos(bruto.get("documentos")),
     }
+
+
+def tabela_de_processos(linhas: list[dict[str, Any]], colunas: list[str]) -> pd.DataFrame:
+    """O DataFrame das linhas de :func:`parse_processo`, com ``data_distribuicao`` em ``date``.
+
+    A hora que a API manda junto com a data fica de fora; sem linha, vazio com ``colunas``.
+    """
+    tabela = pd.DataFrame(linhas, columns=None if linhas else colunas)
+    return coerce_date_columns(tabela, ["data_distribuicao"], date_format="ISO8601")

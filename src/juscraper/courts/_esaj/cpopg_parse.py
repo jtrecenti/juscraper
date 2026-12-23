@@ -13,7 +13,7 @@ from ...common.cnj import CNJ_FORMATADO_RE
 from ...common.texto import sem_acento
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
-from ...core.tabelas import esvaziar_data_ausente
+from ...core.tabelas import coerce_br_date_columns, esvaziar_data_ausente
 from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,
@@ -594,6 +594,8 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
         **{name: pd.DataFrame(rows[name], columns=columns) for name, columns in _TABELAS_DO_PROCESSO.items()},
     }
     # A data que falta vem como no cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`, com a medição).
+    # ``data_distribuicao`` ("dd/mm/aaaa às hh:mm - Livre") fica em texto: ver "Datas na saída" do CONTRIBUTING.
     for tabela in tabelas.values():
         esvaziar_data_ausente(tabela, ['data', 'data_distribuicao'], DATA_AUSENTE)
+        coerce_br_date_columns(tabela, ['data'])
     return tabelas

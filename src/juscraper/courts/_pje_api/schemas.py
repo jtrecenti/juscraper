@@ -5,6 +5,8 @@ recebem as mesmas opções e entregam as mesmas colunas.
 """
 from __future__ import annotations
 
+from datetime import date
+
 from pydantic import BaseModel
 
 from ...schemas import CnjInputBase, DownloadPecasMixin, RetomadaMixin
@@ -31,7 +33,7 @@ class CamposProcessoPJe(BaseModel):
     processo: str
     classe: str | None = None
     assunto: str | None = None
-    data_distribuicao: str | None = None
+    data_distribuicao: date | None = None
     orgao_julgador: str | None = None
     orgao_julgador_colegiado: str | None = None
     jurisdicao: str | None = None
