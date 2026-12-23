@@ -23,7 +23,9 @@ import pytest
 
 import juscraper
 from juscraper import aggregators
-from tests._grafo_de_camadas import MODULOS_L0
+from tests._ast_do_pacote import arquivos_do_pacote
+
+MODULOS_L0: tuple[str, ...] = tuple(rel for _, rel in arquivos_do_pacote() if rel.startswith("common/"))
 
 DEPENDENCIAS_PESADAS: frozenset[str] = frozenset(
     {
@@ -104,7 +106,7 @@ def test_import_schemas() -> None:
     _conferir_orcamento("juscraper.schemas", frozenset(ORCAMENTO_SCHEMAS))
 
 
-@pytest.mark.parametrize("rel", sorted(MODULOS_L0))
+@pytest.mark.parametrize("rel", MODULOS_L0)
 def test_import_modulo_l0(rel: str) -> None:
     caminho = Path(rel).with_suffix("")
     if caminho.name == "__init__":
