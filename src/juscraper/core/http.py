@@ -50,7 +50,6 @@ __all__ = [
     "RequestFn",
     "RequestPolicy",
     "conexao_fechada_pelo_servidor",
-    "espera_apos_o_status",
     "requisitar_pelo_raspador",
 ]
 
@@ -216,30 +215,6 @@ class RequestPolicy:
         return self.retry_on_timeout
 
 
-def _parse_retry_after(header: str | None) -> float | None:
-    """Parseia ``Retry-After`` só como segundos finitos (sem HTTP-date); inválido ou ausente dá ``None``."""
-    if header is None:
-        return None
-    try:
-        segundos = float(header)
-    except (TypeError, ValueError):
-        return None
-    return segundos if math.isfinite(segundos) else None
-
-
-def espera_apos_o_status(resp: requests.Response, tentativa: int, policy: RequestPolicy) -> float:
-    """Segundos antes de nova tentativa depois do status retentável de ``resp`` na ``tentativa``.
-
-    O ``Retry-After`` numérico, entre 0 e ``max_retry_after``; sem ele, :meth:`RequestPolicy.espera`.
-    Pública para o raspador que repete o pedido no próprio laço, como o ``cjsg`` do TSE, que troca o
-    token a cada tentativa.
-    """
-    wait = _parse_retry_after(resp.headers.get("Retry-After"))
-    if wait is None:
-        return policy.espera(tentativa)
-    return min(max(0.0, wait), float(policy.max_retry_after))
-
-
 DEFAULT_POLICY = RequestPolicy()
 """Política das chamadas sem ``perfil=``: os defaults de :class:`RequestPolicy`, com ``timeout`` de 60 s."""
 
@@ -402,6 +377,7 @@ class HTTPScraper(BaseScraper):
         perfil: str | None = None,
         max_retries: int | np.integer | None = None,
         on_response: Callable[[requests.Response], None] | None = None,
+        kwargs_da_tentativa: Callable[[int], Mapping[str, Any]] | None = None,
         **kwargs: Any,
     ) -> requests.Response:
         """Executa ``method`` em ``url`` com retry exponencial.
@@ -417,6 +393,10 @@ class HTTPScraper(BaseScraper):
             on_response: Callback chamado em cada resposta crua, antes da
                 decisão de retry; se levantar, a exceção propaga sem novas
                 tentativas (ex.: o 403 de bot-challenge).
+            kwargs_da_tentativa: Recebe o número da tentativa (1-based), depois
+                da espera dela, e devolve kwargs que vencem os da chamada só
+                nela: o pedido que não pode ir repetido igual (o token de uso
+                único do TSE) monta o seu a cada tentativa.
             **kwargs: Encaminhados para ``session.request``.
 
         Returns:
@@ -440,7 +420,8 @@ class HTTPScraper(BaseScraper):
         kwargs = self._com_headers_do_perfil(perfil, kwargs)
         sess = session if session is not None else self.session
         for attempt in range(1, policy.max_retries + 1):
-            resp = self._send_once(sess, method, url, policy, attempt, kwargs)
+            da_tentativa = kwargs if kwargs_da_tentativa is None else {**kwargs, **kwargs_da_tentativa(attempt)}
+            resp = self._send_once(sess, method, url, policy, attempt, da_tentativa)
             if resp is None:
                 continue
             if on_response is not None:
@@ -480,7 +461,7 @@ class HTTPScraper(BaseScraper):
         if resp.status_code in policy.retryable_statuses:
             if attempt == policy.max_retries:
                 raise RetryExhaustedError(resp.status_code, attempt)
-            wait = espera_apos_o_status(resp, attempt, policy)
+            wait = self._status_wait(resp, attempt, policy)
             _esperar_a_nova_tentativa(f"HTTP {resp.status_code} em {method} {url}", attempt, policy, wait)
             return None
 
@@ -513,3 +494,22 @@ class HTTPScraper(BaseScraper):
         except ValueError:  # json.JSONDecodeError é subclasse de ValueError
             return False
         return True
+
+    @classmethod
+    def _status_wait(cls, resp: requests.Response, attempt: int, policy: RequestPolicy) -> float:
+        """Espera antes de retentar: ``Retry-After`` entre 0 e ``max_retry_after``, ou :meth:`RequestPolicy.espera`."""
+        wait = cls._parse_retry_after(resp.headers.get("Retry-After"))
+        if wait is None:
+            return policy.espera(attempt)
+        return min(max(0.0, wait), float(policy.max_retry_after))
+
+    @staticmethod
+    def _parse_retry_after(header: str | None) -> float | None:
+        """Parseia ``Retry-After`` só como segundos finitos (sem HTTP-date); inválido ou ausente dá ``None``."""
+        if header is None:
+            return None
+        try:
+            segundos = float(header)
+        except (TypeError, ValueError):
+            return None
+        return segundos if math.isfinite(segundos) else None

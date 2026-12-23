@@ -28,7 +28,14 @@ from juscraper.core.http import (
     conexao_fechada_pelo_servidor,
     requisitar_pelo_raspador,
 )
-from tests._helpers import ConexaoLocal, perfis_efetivos, queda_do_keep_alive, responder_com, servidor_local
+from tests._helpers import (
+    ConexaoLocal,
+    corpo_json_enviado,
+    perfis_efetivos,
+    queda_do_keep_alive,
+    responder_com,
+    servidor_local,
+)
 
 URL = "https://example.test/api"
 
@@ -420,6 +427,21 @@ def test_request_with_retry_on_response_noop_lets_flow_proceed(probe, mocker):
     assert resp.status_code == 200
     # O callback viu as duas respostas (503 transitório, depois 200).
     assert seen == [503, 200]
+
+
+@responses.activate
+def test_kwargs_da_tentativa_montam_cada_tentativa(probe):
+    """Cada tentativa leva os kwargs que o gancho monta para ela, por cima dos da chamada."""
+    responses.add(responses.POST, URL, status=503)
+    responses.add(responses.POST, URL, status=503)
+    responses.add(responses.POST, URL, json={"ok": True})
+
+    resp = requisitar_pelo_raspador(probe)(
+        "POST", URL, json={"token": "fixo"}, kwargs_da_tentativa=lambda n: {"json": {"token": f"t{n}"}},
+    )
+
+    assert resp.status_code == 200
+    assert [corpo_json_enviado(c.request)["token"] for c in responses.calls] == ["t1", "t2", "t3"]
 
 
 # --- Política de requisição por perfil -------------------------------------

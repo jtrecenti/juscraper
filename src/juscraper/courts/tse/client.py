@@ -24,7 +24,6 @@ from juscraper.utils.pagination.retomada import Retomada
 from .download import (
     CATALOGO_BODY,
     INTERVALO_INTEIRO_TEOR,
-    TentativasDaBusca,
     catalogo_url,
     cjsg_download,
     inteiro_teor_url,
@@ -85,9 +84,8 @@ class TSEScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
     _cjsg_parse = staticmethod(cjsg_tabela)
 
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
-        # A página de 250 decisões passa de 4 MB. Cada pedido vai uma vez só:
-        # as novas tentativas ficam no laço de ``cjsg_download``, que troca o
-        # token do hCaptcha a cada uma, com o ``max_retries`` e as esperas daqui.
+        # A página de 250 decisões passa de 4 MB. Cada nova tentativa leva um
+        # token novo do hCaptcha (``_corpo_com_token_novo``).
         "cjsg": RequestPolicy(timeout=120, expect_json=True),
         "catalogo": RequestPolicy(timeout=60, expect_json=True),
         # Status retentável (429, 5xx) ganha uma nova tentativa só, depois do
@@ -118,7 +116,7 @@ class TSEScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
             return cjsg_download(
                 inp,
                 request_fn=self._request_with_retry,
-                tentativas=TentativasDaBusca(gerar_token, self._perfis_http["cjsg"]),
+                gerar_token=gerar_token,
                 sleep_time=INTERVALO_BUSCA,
                 retomada=retomada,
             )
