@@ -18,7 +18,7 @@ import juscraper as jus
 from juscraper.courts._esaj.cpopg_download import DownloadDoCpopg, baixar_cpopg, baixar_um_cpopg
 from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
 from juscraper.courts.tjsp.cposg_download import _baixar_um_cposg
-from tests._helpers import relogio_do_intervalo, urls_enviadas
+from tests._helpers import relogio_do_intervalo, trocar, urls_enviadas
 
 ESAJ = "https://esaj.tjsp.jus.br"
 
@@ -248,7 +248,11 @@ def test_acordao_rejeita_cd_processo_malicioso_antes_do_show(tmp_path):
 def test_acordao_rejeita_cd_documento_malicioso(tmp_path):
     """CdDocumento com '..' levanta ValueError antes de verificar o acesso."""
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))
-    responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=_SIMPLES_MALICIOSO.replace(EVIL, "RI0001"), status=200)
+    # A página do processo do TJSP só traz o container que o AJAX enche.
+    pagina = trocar(
+        _SIMPLES_MALICIOSO.replace(EVIL, "RI0001"), "</body>", '<div id="containerMovimentacoesAjax"></div></body>'
+    )
+    responses.add(responses.GET, f"{ESAJ}/cposg/search.do", body=pagina, status=200)
     responses.add(responses.GET, f"{ESAJ}/cposg/carregarMovimentacoesAjax.do", body=_MOVIMENTACAO_MALICIOSA, status=200)
 
     with pytest.raises(ValueError, match="cdDocumento"):
