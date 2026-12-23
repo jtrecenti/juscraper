@@ -13,7 +13,7 @@ import responses
 from responses import matchers
 
 from juscraper.courts.tjmg.client import TJMGScraper
-from tests._helpers import load_sample_bytes, query_param_subset_matcher
+from tests._helpers import load_sample_bytes, query_param_subset_matcher, trocar
 
 BASE = "https://www5.tjmg.jus.br/jurisprudencia"
 FORM_URL = f"{BASE}/formEspelhoAcordao.do"
@@ -121,3 +121,10 @@ def add_cposg(
         content_type="text/html; charset=ISO-8859-1",
         match=[matchers.query_param_matcher({"listaProcessos": numero})],
     )
+
+
+def add_captcha_cposg(*, recusado: bool = False) -> None:
+    """Imagem e resposta DWR 3 reais do ``www4``; ``recusado`` troca o ``true`` da validação por ``false``."""
+    add_captcha(CPOSG_BASE, "cposg")
+    dwr = load_sample_bytes("tjmg", "cposg/dwr_validate.txt")
+    add_dwr(CPOSG_BASE, "cposg", trocar(dwr, b'"0","0",true', b'"0","0",false') if recusado else dwr)

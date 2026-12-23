@@ -53,9 +53,8 @@ from tests.tjmg._helpers import (
     FALHAS_DE_REDE,
     PARTES_URL,
     RESULTADO_URL,
-    add_captcha,
+    add_captcha_cposg,
     add_cposg,
-    add_dwr,
 )
 
 EXPECTED_COLUMNS = {
@@ -515,13 +514,6 @@ def test_parse_partes_baixa_dentro_de_tag():
 # ---------------------------------------------------------------------------
 
 
-def _add_captcha(*, recusado: bool = False) -> None:
-    """Imagem e resposta DWR 3 reais do ``www4``; ``recusado`` troca o ``true`` da resposta por ``false``."""
-    add_captcha(CPOSG_BASE, "cposg")
-    dwr = load_sample_bytes("tjmg", "cposg/dwr_validate.txt")
-    add_dwr(CPOSG_BASE, "cposg", trocar(dwr, b'"0","0",true', b'"0","0",false') if recusado else dwr)
-
-
 @pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_resolve_captcha_e_repete_resultado_no_401(scraper):
@@ -529,7 +521,7 @@ def test_cposg_resolve_captcha_e_repete_resultado_no_401(scraper):
     add_cposg(RESULTADO_URL, "00003597920208130205", status=401)
     add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
     add_cposg(PARTES_URL, "10000264083767001", "partes_single")
-    _add_captcha()
+    add_captcha_cposg()
 
     df = scraper.cposg("0000359-79.2020.8.13.0205")
 
@@ -548,7 +540,7 @@ def test_cposg_resolve_captcha_e_repete_partes_no_401(scraper):
     add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
     add_cposg(PARTES_URL, "10000264083767001", status=401)
     add_cposg(PARTES_URL, "10000264083767001", "partes_single")
-    _add_captcha()
+    add_captcha_cposg()
 
     df = scraper.cposg("0000359-79.2020.8.13.0205")
 
@@ -565,7 +557,7 @@ def test_cposg_captcha_recusado_vira_falha_do_numero_sem_abortar_lote(scraper, m
     add_cposg(RESULTADO_URL, "12345678920208130024", status=401)
     add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
     add_cposg(PARTES_URL, "10000264083767001", "partes_single")
-    _add_captcha(recusado=True)
+    add_captcha_cposg(recusado=True)
 
     with pytest.warns(UserWarning, match="12345678920208130024"):
         df = scraper.cposg(["1234567-89.2020.8.13.0024", "0000359-79.2020.8.13.0205"])
@@ -583,7 +575,7 @@ def test_cposg_401_que_persiste_apos_revalidar_vira_falha_do_numero(scraper, moc
     """Captcha aceito e 401 de novo: depois de 2 revalidacoes, o numero sai sem dados, com aviso."""
     mocker.patch("time.sleep")
     add_cposg(RESULTADO_URL, "00003597920208130205", status=401)
-    _add_captcha()
+    add_captcha_cposg()
 
     with pytest.warns(UserWarning, match="processo 00003597920208130205: http_401"):
         df = scraper.cposg("0000359-79.2020.8.13.0205")
@@ -618,7 +610,7 @@ def test_cposg_falha_de_captcha_em_paginas_seguidas_para_o_lote(
     mocker.patch("time.sleep")
     for numero in NUMEROS_401:
         add_cposg(RESULTADO_URL, numero, status=401)
-    _add_captcha(recusado=recusado)
+    add_captcha_cposg(recusado=recusado)
 
     with pytest.warns(UserWarning, match=r"lote parou: 1 pagina\(s\) ficaram sem consulta") as avisos:
         df = scraper.cposg(NUMEROS_401)
@@ -641,7 +633,7 @@ def test_cposg_falhas_de_captcha_seguidas_contam_paginas_de_partes(scraper, mock
     add_cposg(PARTES_URL, "10000261492847001", status=401)
     add_cposg(PARTES_URL, "10000261492847002", status=401)
     add_cposg(RESULTADO_URL, NUMEROS_401[0], status=401)
-    _add_captcha(recusado=True)
+    add_captcha_cposg(recusado=True)
 
     with pytest.warns(UserWarning, match=r"lote parou: 1 pagina\(s\) ficaram sem consulta"):
         df = scraper.cposg(["5000344-57.2025.8.13.0461", NUMEROS_401[0], NUMEROS_401[1]])
@@ -661,7 +653,7 @@ def test_cposg_sucesso_entre_falhas_de_captcha_zera_a_contagem(scraper, mocker):
         add_cposg(RESULTADO_URL, numero, status=401)
     add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
     add_cposg(PARTES_URL, "10000264083767001", "partes_single")
-    _add_captcha(recusado=True)
+    add_captcha_cposg(recusado=True)
     numeros = [*NUMEROS_401[:2], "00003597920208130205", NUMEROS_401[3]]
 
     with pytest.warns(UserWarning, match="3 consulta") as avisos:
@@ -682,7 +674,7 @@ def test_cposg_falha_que_nao_e_de_captcha_zera_a_contagem(scraper, mocker):
         add_cposg(RESULTADO_URL, numero, status=401)
     for _ in range(TENTATIVAS):
         add_cposg(RESULTADO_URL, NUMEROS_401[2], "resultado_single", status=500)
-    _add_captcha(recusado=True)
+    add_captcha_cposg(recusado=True)
 
     with pytest.warns(UserWarning, match="4 consulta") as avisos:
         scraper.cposg(NUMEROS_401)
@@ -698,7 +690,7 @@ def test_cposg_terceira_falha_de_captcha_na_ultima_pagina_nao_diz_que_o_lote_par
     mocker.patch("time.sleep")
     for numero in NUMEROS_401[:3]:
         add_cposg(RESULTADO_URL, numero, status=401)
-    _add_captcha(recusado=True)
+    add_captcha_cposg(recusado=True)
 
     with pytest.warns(UserWarning, match="3 consulta") as avisos:
         scraper.cposg(NUMEROS_401[:3])
@@ -714,7 +706,7 @@ def test_cposg_aviso_do_lote_que_parou_resume_os_numeros(scraper, mocker):
     numeros = [f"123456789202081300{n:02d}" for n in range(10)]
     for numero in numeros[:3]:
         add_cposg(RESULTADO_URL, numero, status=401)
-    _add_captcha(recusado=True)
+    add_captcha_cposg(recusado=True)
 
     with pytest.warns(UserWarning, match=r"lote parou: 7 pagina\(s\)") as avisos:
         df = scraper.cposg(numeros)

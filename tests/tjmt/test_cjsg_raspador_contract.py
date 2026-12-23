@@ -1,4 +1,7 @@
-"""O que o raspador do TJMT repassa à busca: ``sleep_time``, a pasta de ``retomada``, o teto e a sigla.
+"""O que o raspador do TJMT repassa à busca: a pasta de ``retomada`` e o teto, e a resposta sem a lista.
+
+A pausa e a sigla ficam nos contratos comuns, ``tests/test_sleep_time_configuravel.py`` e
+``tests/test_cjsg_raspador_base.py``.
 
 Com os samples reais da busca, servidos pelo ``responses``.
 """
@@ -15,8 +18,6 @@ from juscraper.courts.tjmt.client import TJMTScraper
 from juscraper.courts.tjmt.download import TJMTResponseError
 from tests._helpers import load_sample
 from tests.tjmt._cjsg_contract import API_URL, TAMANHO_DOS_SAMPLES, _add_page
-
-SLEEP_TIME = 0.25
 
 
 def _duas_paginas() -> None:

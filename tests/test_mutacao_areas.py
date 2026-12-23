@@ -2,18 +2,14 @@
 
 O ``--deselect`` de um nó que não existe passa calado: o teste renomeado volta a rodar na área e, se lê o
 fonte, trava a rodada antes do primeiro mutante (``failed to collect stats``). O arquivo que saiu de
-``testes`` tira da área os mutantes que só ele matava.
+``testes`` tira da área os mutantes que só ele matava. O id de parametrização (``[...]``) não é conferido.
 """
 
 import ast
 from pathlib import Path
 
-import pytest
-
+from tests._ast_do_pacote import arvore_do_teste
 from tests._tooling import carregar_script
-
-# Marcador gate: análise estática, roda no CI só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
-pytestmark = pytest.mark.gate
 
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -27,7 +23,7 @@ def _existe(caminho: str) -> bool:
         return True
     funcoes = {
         definicao.name
-        for definicao in ast.parse((RAIZ / arquivo).read_text(encoding="utf-8")).body
+        for definicao in arvore_do_teste(arquivo.removeprefix("tests/")).body
         if isinstance(definicao, ast.FunctionDef | ast.AsyncFunctionDef)
     }
     return no.split("[", 1)[0] in funcoes

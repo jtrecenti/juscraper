@@ -58,9 +58,9 @@ _FORA_SCHEMAS = [
     "tests/schemas/test_signature_types.py::test_toda_data_canonica_dos_metodos_tem_o_campo_no_schema",
 ]
 
-# Testes de vários tribunais que exercitam o raspador (e não o fonte) nas áreas por tribunal. Um contrato que vale
-# para vários tribunais fica num arquivo da raiz de tests/, parametrizado por tribunal, e entra aqui, em vez de
-# uma cópia em cada tests/<sigla>/.
+# Testes de vários tribunais que exercitam o raspador (e não o fonte), nas áreas por tribunal que usam esta lista
+# (as do eSAJ e dos TRFs escolhem os casos à mão). Um contrato que vale para vários tribunais fica num arquivo da
+# raiz de tests/, parametrizado por tribunal, e entra aqui, em vez de uma cópia em cada tests/<sigla>/.
 _TESTES_COMUNS_TRIBUNAIS = [
     "tests/schemas",
     "tests/test_auto_chunk_contract.py",

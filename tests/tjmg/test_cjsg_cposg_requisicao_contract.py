@@ -29,6 +29,7 @@ from tests.tjmg._helpers import (
     SEARCH_URL,
     add_busca,
     add_captcha,
+    add_captcha_cposg,
     add_cposg,
     add_dwr,
     add_form,
@@ -327,9 +328,7 @@ def test_cposg_falha_que_nao_e_de_captcha_volta_a_contagem_a_zero(mocker):
     add_cposg(RESULTADO_URL, _NUMEROS[3], status=401)
     add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
     add_cposg(PARTES_URL, "10000264083767001", "partes_single")
-    add_captcha(CPOSG_BASE, "cposg")
-    dwr = load_sample_bytes("tjmg", "cposg/dwr_validate.txt")
-    add_dwr(CPOSG_BASE, "cposg", trocar(dwr, b'"0","0",true', b'"0","0",false'))
+    add_captcha_cposg(recusado=True)
 
     with pytest.warns(UserWarning, match="4 consulta") as avisos:
         df = jus.scraper("tjmg", sleep_time=0).cposg([*_NUMEROS, "00003597920208130205"])

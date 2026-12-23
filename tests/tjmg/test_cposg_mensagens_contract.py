@@ -15,8 +15,8 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
 from juscraper.courts.tjmg.client import TJMGScraper
-from tests._helpers import load_sample_bytes, relogio_do_intervalo, trocar
-from tests.tjmg._helpers import CPOSG_BASE, PARTES_URL, RESULTADO_URL, add_captcha, add_cposg, add_dwr
+from tests._helpers import relogio_do_intervalo
+from tests.tjmg._helpers import PARTES_URL, RESULTADO_URL, add_captcha_cposg, add_cposg
 
 SINGLE = "00003597920208130205"
 MULTI = "50003445720258130461"
@@ -34,13 +34,6 @@ _LOTE_PAROU = (
     "e o lote parou: 1 pagina(s) ficaram sem consulta, com captcha_esgotado."
 )
 _DE_NOVO = "Rode o cposg de novo mais tarde para os que falharam."
-
-
-def _captcha_recusado() -> None:
-    """Imagem e resposta DWR 3 reais do ``www4``, com o ``true`` da validação trocado por ``false``."""
-    add_captcha(CPOSG_BASE, "cposg")
-    dwr = load_sample_bytes("tjmg", "cposg/dwr_validate.txt")
-    add_dwr(CPOSG_BASE, "cposg", trocar(dwr, b'"0","0",true', b'"0","0",false'))
 
 
 _AVISO_DO_LOTE_PARADO = (
@@ -61,7 +54,7 @@ def test_aviso_do_lote_que_o_captcha_parou_por_inteiro(mocker, tmp_path, retomad
     mocker.patch("time.sleep")
     for numero in NUMEROS_401:
         add_cposg(RESULTADO_URL, numero, status=401)
-    _captcha_recusado()
+    add_captcha_cposg(recusado=True)
 
     with pytest.warns(UserWarning, match="lote parou") as avisos:
         df = jus.scraper("tjmg", sleep_time=0).cposg(NUMEROS_401, retomada=tmp_path if retomada else None)
@@ -118,7 +111,8 @@ def test_cposg_com_pasta_pausa_sleep_time_entre_as_paginas(mocker, tmp_path):
 @responses.activate
 def test_lote_encerrado_com_pasta_conta_os_numeros_gravados(tmp_path):
     """O bloqueio no 1º número encerra o lote com o 2º sem consulta: o erro conta os números (itens) na pasta."""
-    responses.add(responses.GET, RESULTADO_URL, body=BotChallengeBlockedError("TJMG", RESULTADO_URL, bot_manager="Akamai"))
+    bloqueio = BotChallengeBlockedError("TJMG", RESULTADO_URL, bot_manager="Akamai")
+    responses.add(responses.GET, RESULTADO_URL, body=bloqueio)
 
     with pytest.raises(ColetaParcialError) as erro:
         jus.scraper("tjmg", sleep_time=0).cposg([SINGLE, MULTI], retomada=tmp_path)
