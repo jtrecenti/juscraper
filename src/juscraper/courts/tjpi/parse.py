@@ -9,7 +9,7 @@ from juscraper.core.html import HtmlElement, css_first, css_select, element_text
 from juscraper.core.tabelas import coerce_br_date_columns
 
 
-def _extrair_campos_inteiro_teor(full_text: str, resumo: str | None) -> dict:
+def _extrair_campos_inteiro_teor(full_text: str) -> dict:
     campos: dict = {"inteiro_teor": full_text}
     if classe := re.search(r"CLASSE:\s*(.+?)(?:\s*\(\d+\))", full_text, re.IGNORECASE):
         campos["classe"] = classe.group(1).strip()
@@ -17,8 +17,6 @@ def _extrair_campos_inteiro_teor(full_text: str, resumo: str | None) -> dict:
         campos["assunto"] = assunto.group(1).strip()
     if ementa_match := re.search(r"Ementa:\s*(.+?)(?:\.\s+[IVX]+\.\s|$)", full_text, re.IGNORECASE | re.DOTALL):
         campos["ementa"] = ementa_match.group(1).strip()
-    elif resumo:
-        campos["ementa"] = resumo
     return campos
 
 
@@ -52,14 +50,15 @@ def _parse_item(item_div: HtmlElement) -> dict:
         result["data_publicacao"] = date_match.group(1)
 
     summary_div = css_first(item_div, "div.text-justify")
-    resumo = _texto_visivel(summary_div) if summary_div is not None else None
-    if resumo:
+    if summary_div is not None and (resumo := _texto_visivel(summary_div)):
         result["resumo"] = resumo
 
     hidden_div = css_first(item_div, "div.d-none")
     if hidden_div is not None:
         full_text = normalizar_texto(element_text(hidden_div, strip=True))
-        result.update(_extrair_campos_inteiro_teor(full_text, resumo))
+        result.update(_extrair_campos_inteiro_teor(full_text))
+        if "ementa" not in result and "resumo" in result:  # sem "Ementa:" no inteiro teor, o trecho visível
+            result["ementa"] = result["resumo"]
 
     # O título traz o assunto e o CNJ; o texto da decisão nem sempre traz "Processo nº", e o
     # número que segue o rótulo pode ser outro (o de origem citado na decisão).
