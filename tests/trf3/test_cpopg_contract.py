@@ -6,7 +6,6 @@ parâmetro ``page`` de cada página e o cabeçalho ``x-pagina-origem``.
 """
 from __future__ import annotations
 
-import io
 from typing import Any
 
 import pandas as pd
@@ -27,6 +26,7 @@ from tests._helpers import (
     AKAMAI_SENSOR_403,
     assert_unknown_kwarg_raises,
     relogio_do_intervalo,
+    resposta_falsa,
     timeout_enviado,
     urls_enviadas,
 )
@@ -316,10 +316,9 @@ def test_cpopg_bloqueio_no_meio_do_lote_preserva_as_linhas_anteriores() -> None:
 
 def test_guarda_nao_trata_qualquer_403_como_bloqueio() -> None:
     """403 sem as marcas do Akamai nem do Cloudflare segue como erro HTTP, não como bloqueio."""
-    resposta = requests.Response()
-    resposta.status_code = 403
-    resposta.url = busca_url(BASE_URL_1G)
-    resposta.raw = io.BytesIO(b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>")
+    resposta = resposta_falsa(
+        b"<html><head><title>403 Forbidden</title></head><body>nginx</body></html>", 403, url=busca_url(BASE_URL_1G)
+    )
 
     guarda_anti_bot(resposta, "TRF3")
 

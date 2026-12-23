@@ -23,10 +23,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, cast
 
+import requests
+
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import RespostaJson
-from tests._helpers import load_sample, load_sample_bytes, trocar_todas
+from tests._helpers import load_sample, load_sample_bytes, resposta_falsa, trocar_todas
 
 
 @dataclass(frozen=True)
@@ -59,46 +61,25 @@ class CasoDeConferencia:
     pagina_cheia: bool = False
 
 
-class RespostaFalsa:
-    """O que os downloads leem de ``requests.Response``: corpo, codificação e a detectada, ``json()``, cookies, 200."""
-
-    status_code = 200
-    apparent_encoding = "utf-8"
-
-    def __init__(self, corpo: str | bytes | dict | list, headers: dict[str, str] | None = None) -> None:
-        if isinstance(corpo, dict | list):
-            corpo = json.dumps(corpo, ensure_ascii=False)
-        self.content = corpo.encode("utf-8") if isinstance(corpo, str) else corpo
-        self.encoding: str | None = "utf-8"
-        self.headers: dict[str, str] = dict(headers or {})
-        self.cookies = {"XSRF-TOKEN": "token-falso"}
-        self.url = "https://portal.invalid/busca"
-
-    @property
-    def text(self) -> str:
-        """O corpo decodificado na ``encoding`` atual, como em ``requests``."""
-        return self.content.decode(self.encoding or "utf-8")
-
-    def json(self) -> Any:
-        """O corpo como JSON."""
-        return json.loads(self.content)
-
-    def raise_for_status(self) -> None:
-        """Sempre 200."""
+def resposta_do_portal(corpo: str | bytes | dict | list, headers: dict[str, str] | None = None) -> requests.Response:
+    """A :func:`~tests._helpers.resposta_falsa` de 200 em UTF-8, com o cookie ``XSRF-TOKEN`` que o TJPB lê."""
+    resposta = resposta_falsa(corpo, headers=headers, url="https://portal.invalid/busca", encoding="utf-8")
+    resposta.cookies.set("XSRF-TOKEN", "token-falso")
+    return resposta
 
 
-def responder(*corpos: str | bytes | dict | list | RespostaFalsa) -> RequestFn:
+def responder(*corpos: str | bytes | dict | list | requests.Response) -> RequestFn:
     """Um ``request_fn`` que devolve ``corpos`` em ordem, um por pedido; pedido a mais é erro do caso.
 
-    A ``RespostaFalsa`` já montada (com cabeçalhos, como a contagem do TJPE) vai como está.
+    A resposta já montada (com cabeçalhos, como a contagem do TJPE) vai como está.
     """
     fila = list(corpos)
 
-    def request_fn(_metodo: str, _url: str, **_kwargs: Any) -> RespostaFalsa:
+    def request_fn(_metodo: str, _url: str, **_kwargs: Any) -> requests.Response:
         if not fila:
             raise AssertionError("o download fez mais pedidos que as respostas do caso")
         corpo = fila.pop(0)
-        return corpo if isinstance(corpo, RespostaFalsa) else RespostaFalsa(corpo)
+        return corpo if isinstance(corpo, requests.Response) else resposta_do_portal(corpo)
 
     return cast("RequestFn", request_fn)
 

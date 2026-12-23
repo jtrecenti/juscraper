@@ -51,6 +51,7 @@ from tests._amostras_de_falha import (
     sobe_ou,
     sobe_se_propaga,
 )
+from tests._helpers import resposta_falsa
 from tests.utils._divisao_por_data import (
     _FALHA_NO_MEIO,
     HOJE,
@@ -204,9 +205,7 @@ def _requisitar_com_renovacao(
     exc: BaseException, _request: pytest.FixtureRequest, _monkeypatch: pytest.MonkeyPatch
 ) -> str:
     """O WAF desafia o 1º pedido, e a renovação do cookie levanta ``exc``."""
-    desafio = requests.Response()
-    desafio.status_code = 202
-    desafio.headers["x-amzn-waf-action"] = "challenge"
+    desafio = resposta_falsa(status=202, headers={"x-amzn-waf-action": "challenge"})
 
     def enviar(_method: str, _url: str, *, on_response: Callable[[requests.Response], None]) -> requests.Response:
         on_response(desafio)

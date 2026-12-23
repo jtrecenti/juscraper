@@ -14,13 +14,12 @@ from functools import cache
 from pathlib import Path
 
 import pytest
-import requests
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.exceptions import RetryExhaustedError
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVOS_FALHA, ErroComMotivo, motivo_falha
-from tests._helpers import excecoes_do_pacote
+from tests._helpers import erro_http, excecoes_do_pacote
 
 DOC = Path(__file__).resolve().parents[1] / "docs" / "api-conventions.md"
 SECAO = "\n## Falhas por linha\n"
@@ -45,12 +44,6 @@ def documentado(motivo: str) -> bool:
     )
 
 
-def _http_error(status: int) -> requests.HTTPError:
-    resposta = requests.Response()
-    resposta.status_code = status
-    return requests.HTTPError(f"{status}", response=resposta)
-
-
 def test_tabela_lista_exatamente_o_vocabulario():
     assert motivos_da_tabela() == set(MOTIVOS_FALHA), f"{DOC.name} > Falhas por linha fora de MOTIVOS_FALHA"
 
@@ -73,7 +66,7 @@ def test_documentado_so_aceita_o_status_no_lugar_de_status(motivo, esperado):
 
 
 @pytest.mark.parametrize(
-    "exc", [_http_error(404), _http_error(500), RetryExhaustedError(429, 3), RetryExhaustedError(503, 3)]
+    "exc", [erro_http(404), erro_http(500), RetryExhaustedError(429, 3), RetryExhaustedError(503, 3)]
 )
 def test_motivo_com_status_montado_da_excecao_esta_documentado(exc):
     assert documentado(motivo_falha(exc))
@@ -101,7 +94,7 @@ def _contagem_que_levanta(erro):
 @pytest.mark.parametrize(
     "fake_call",
     [
-        pytest.param(_contagem_que_levanta(_http_error(503)), id="http"),
+        pytest.param(_contagem_que_levanta(erro_http(503)), id="http"),
         pytest.param(lambda **_kwargs: {"hits": {"total": []}}, id="contagem-fora-do-formato"),
         pytest.param(
             lambda **_kwargs: {"timed_out": True, "hits": {"total": {"value": 1, "relation": "eq"}}},
