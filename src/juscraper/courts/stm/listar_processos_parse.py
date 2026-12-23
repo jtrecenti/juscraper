@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
-from ...core.tabelas import coerce_br_date_columns, coerce_br_datetime_columns
+from ...core.tabelas import coerce_br_date_and_datetime_columns
 from .parse import desfazer_windows_1252, levantar_se_bloqueio
 
 COLUNAS = [
@@ -227,6 +227,4 @@ def processos_parse_manager(paginas: list[str]) -> pd.DataFrame:
         levantar_se_bloqueio(html)
         linhas.extend(parse_painel(painel) for painel in paineis(html))
     df = pd.DataFrame(linhas, columns=COLUNAS)
-    df["data_hora_autuacao"] = df["data_autuacao"]
-    coerce_br_date_columns(df, ["data_autuacao"], com_hora=True)
-    return coerce_br_datetime_columns(df, ["data_hora_autuacao"])
+    return coerce_br_date_and_datetime_columns(df, ["data_autuacao"])

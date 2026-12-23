@@ -40,7 +40,7 @@ def _ausente_a_trocar(coluna: pd.Series) -> object:
     # como nas colunas ``datetime64`` ("Datas na saída" do CONTRIBUTING).
     if not presentes.empty and all(isinstance(valor, (datetime.date, datetime.time)) for valor in presentes):
         return pd.NaT if any(valor is not pd.NaT for valor in coluna[ausentes]) else False
-    return None if not all(valor is None for valor in coluna[ausentes]) else False
+    return False if all(valor is None for valor in coluna[ausentes]) else None
 
 
 def _texto_ausente_como_none(tabela: pd.DataFrame) -> pd.DataFrame:

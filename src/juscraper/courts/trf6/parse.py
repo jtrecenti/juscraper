@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from juscraper.common.datas import ler_data_br, ler_data_hora_br
+from juscraper.common.datas import ler_data_e_hora_br
 from juscraper.core.html import HtmlElement, element_text, parse_html
 
 # ``<dd id="...">`` -> output key. We key off the ``dd`` ID rather than the
@@ -191,12 +191,12 @@ def _parse_eventos(doc: HtmlElement) -> list[dict[str, Any]]:
             if len(cells) < 5:
                 continue
             # Com " ", a data e a hora em nós separados (``<br>``) não se colam.
-            data_hora = _norm_ws(element_text(cells[1], " "))
+            data, data_hora = ler_data_e_hora_br(_norm_ws(element_text(cells[1], " ")))
             out.append(
                 {
                     "evento": _norm_ws(element_text(cells[0], " ")),
-                    "data": ler_data_br(data_hora, com_hora=True),
-                    "data_hora": ler_data_hora_br(data_hora),
+                    "data": data,
+                    "data_hora": data_hora,
                     "descricao": _norm_ws(element_text(cells[2], " ")),
                     "usuario": _norm_ws(element_text(cells[3], " ")),
                     "documentos": _norm_ws(element_text(cells[4], " ")),
@@ -223,13 +223,16 @@ COLUNAS_DETALHE: tuple[str, ...] = (
 def parse_detail(html: str) -> dict[str, Any]:
     """Lê o detalhe como um registro plano, com as colunas de ``COLUNAS_DETALHE``.
 
+    ``data_autuacao`` e ``data_hora_autuacao`` saem com o mesmo texto
+    ("dd/mm/aaaa hh:mm:ss"): a tabela do client lê o ``date`` da primeira e o
+    ``datetime`` da segunda.
+
     Polo ausente sai como lista vazia. ``polo_ativo`` e ``polo_passivo`` vêm da
     posição na faixa de dois ``<th>`` (:func:`_par_de_polos`), qualquer que seja
     o rótulo; sem ela, dos rótulos ``AUTOR`` e ``RÉU``.
     """
     doc = parse_html(html)
     record: dict[str, Any] = _parse_capa(doc)
-    # "dd/mm/aaaa hh:mm:ss", lido em ``date`` e em ``datetime`` na tabela (``_detalhe_em_dataframe`` do client).
     record["data_hora_autuacao"] = record["data_autuacao"]
     record["assuntos"] = _parse_assuntos(doc)
     poles = _parse_partes(doc)

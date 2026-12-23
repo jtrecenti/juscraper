@@ -6,8 +6,8 @@ from typing import Any
 
 import pandas as pd
 
-from ...common.datas import ler_data_br, ler_data_hora_br
-from ...core.tabelas import coerce_iso_date_columns, coerce_iso_datetime_columns, tabela
+from ...common.datas import ler_data_e_hora_br
+from ...core.tabelas import coerce_iso_date_and_datetime_columns, tabela
 
 # Chave da API -> chave de saída de cada parte; ``procuradoriaDomicilio`` fica de fora, sem uso para a consulta.
 _CAMPOS_PARTE = {
@@ -50,16 +50,19 @@ def _parse_movimentacoes(paginas: list[dict[str, Any]] | None) -> list[dict[str,
     """Lista ``[{data, data_hora, descricao, documento}]``, na ordem da API (mais recente primeiro)."""
     if paginas is None:
         return None
-    return [
-        {
-            # "dd/mm/aaaa hh:mm:ss": o dia em ``date`` e a data com a hora em ``datetime``.
-            "data": ler_data_br(item.get("dataAtualizacao"), com_hora=True),
-            "data_hora": ler_data_hora_br(item.get("dataAtualizacao")),
-            "descricao": _texto(item.get("movimento")),
-            "documento": _texto(item.get("documento")),
-        }
-        for item in _itens(paginas)
-    ]
+    movimentacoes: list[dict[str, Any]] = []
+    for item in _itens(paginas):
+        # "dd/mm/aaaa hh:mm:ss": o dia em ``date`` e a data com a hora em ``datetime``.
+        data, data_hora = ler_data_e_hora_br(item.get("dataAtualizacao"))
+        movimentacoes.append(
+            {
+                "data": data,
+                "data_hora": data_hora,
+                "descricao": _texto(item.get("movimento")),
+                "documento": _texto(item.get("documento")),
+            }
+        )
+    return movimentacoes
 
 
 def _parse_documentos(paginas: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
@@ -72,16 +75,17 @@ def _parse_documentos(paginas: list[dict[str, Any]] | None) -> list[dict[str, An
     documentos: list[dict[str, Any]] = []
     for item in _itens(paginas):
         descricao = _texto(item.get("descricao"))
-        data = None
+        texto_da_data = None
         if descricao:
             m = _DOC_DESCRICAO_RE.match(descricao)
             if m:
-                data, descricao = m.group(1), m.group(2).strip()
+                texto_da_data, descricao = m.group(1), m.group(2).strip()
+        data, data_hora = ler_data_e_hora_br(texto_da_data)
         documentos.append(
             {
                 "id": item.get("id"),
-                "data": ler_data_br(data, com_hora=True),
-                "data_hora": ler_data_hora_br(data),
+                "data": data,
+                "data_hora": data_hora,
                 "descricao": descricao,
                 "binario": item.get("binario"),
             }
@@ -118,9 +122,9 @@ def parse_processo(bruto: dict[str, Any]) -> dict[str, Any]:
         "processo": _texto(dados.get("numeroProcesso")),
         "classe": _texto(dados.get("classeJudicial")),
         "assunto": _texto(dados.get("assunto")),
-        # ISO com hora (``2025-09-24T15:10:17.231``), lido em :func:`tabela_de_processos`.
+        # ISO com hora (``2025-09-24T15:10:17.231``): :func:`tabela_de_processos` tira dela a
+        # ``data_hora_distribuicao``.
         "data_distribuicao": _texto(dados.get("dataDistribuicao")),
-        "data_hora_distribuicao": _texto(dados.get("dataDistribuicao")),
         "orgao_julgador": _texto(dados.get("orgaoJulgador")),
         "orgao_julgador_colegiado": _texto(dados.get("orgaoJulgadorColegiado")),
         "jurisdicao": _texto(dados.get("jurisdicao")),
@@ -138,5 +142,4 @@ def tabela_de_processos(linhas: list[dict[str, Any]], colunas: list[str]) -> pd.
 
     A hora fica em ``data_hora_distribuicao``. Sem linha, vazio com ``colunas``.
     """
-    df = coerce_iso_date_columns(tabela(linhas, colunas), ["data_distribuicao"], com_hora=True)
-    return coerce_iso_datetime_columns(df, ["data_hora_distribuicao"])
+    return coerce_iso_date_and_datetime_columns(tabela(linhas, colunas), ["data_distribuicao"])

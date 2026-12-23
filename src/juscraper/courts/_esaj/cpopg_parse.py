@@ -13,7 +13,7 @@ from ...common.cnj import CNJ_FORMATADO_RE
 from ...common.texto import sem_acento
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
-from ...core.tabelas import coerce_br_date_columns, coerce_br_datetime_columns, esvaziar_data_ausente
+from ...core.tabelas import coerce_br_date_and_datetime_columns, coerce_br_date_columns, esvaziar_data_ausente
 from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,
@@ -520,24 +520,20 @@ def _extract_movements(doc: HtmlElement, path: str) -> list[dict]:
     return movements
 
 
-def _distribution_type(data_distribuicao: str | None) -> str | None:
-    """O tipo de distribuição, o texto depois de " - " em "dd/mm/aaaa às hh:mm - Livre"; ``None`` sem ele.
-
-    O eSAJ escreve "Livre", "Sorteio", "Prevenção", "Encaminhamento",
-    "Vinculada" ou "Dependência (<CNJ do processo principal>)", entre outros.
-    """
-    return (data_distribuicao or '').partition(' - ')[2].strip() or None
-
-
 _AS_RE = re.compile(r'\s+às\s+')
 
 
-def _data_e_hora_da_distribuicao(data_distribuicao: str | None) -> str | None:
-    """``"dd/mm/aaaa hh:mm"`` de "dd/mm/aaaa às hh:mm - Livre", a data e a hora que as colunas de data leem.
+def _separar_distribuicao(data_distribuicao: str | None) -> tuple[str | None, str | None]:
+    """``("dd/mm/aaaa hh:mm", "Livre")`` de "dd/mm/aaaa às hh:mm - Livre"; ``None`` na parte que falta.
 
-    O " às " vale também com outro espaço em volta (``&nbsp;``, quebra de linha).
+    A primeira é a data e a hora que as colunas de data leem; o " às " vale
+    também com outro espaço em volta (``&nbsp;``, quebra de linha). A segunda é
+    o tipo de distribuição: o eSAJ escreve "Livre", "Sorteio", "Prevenção",
+    "Encaminhamento", "Vinculada" ou "Dependência (<CNJ do processo principal>)",
+    entre outros.
     """
-    return _AS_RE.sub(' ', (data_distribuicao or '').partition(' - ')[0]).strip() or None
+    data_e_hora, _, tipo = (data_distribuicao or '').partition(' - ')
+    return _AS_RE.sub(' ', data_e_hora).strip() or None, tipo.strip() or None
 
 
 def _table_records(table: HtmlElement | None, path: str, nome: str) -> list[tuple[dict, HtmlElement]]:
@@ -595,8 +591,7 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
     basic_data = _extract_basic_data(doc, path)
     _fill_incident_header(doc, basic_data)
     _fill_extra_fields(doc, basic_data)
-    basic_data['tipo_distribuicao'] = _distribution_type(basic_data['data_distribuicao'])
-    basic_data['data_distribuicao'] = basic_data['data_hora_distribuicao'] = _data_e_hora_da_distribuicao(
+    basic_data['data_distribuicao'], basic_data['tipo_distribuicao'] = _separar_distribuicao(
         basic_data['data_distribuicao']
     )
 
@@ -615,8 +610,7 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
     }
     # A data que falta vem como no cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`, com a medição).
     for tabela in tabelas.values():
-        esvaziar_data_ausente(tabela, ['data', 'data_distribuicao', 'data_hora_distribuicao'], DATA_AUSENTE)
+        esvaziar_data_ausente(tabela, ['data', 'data_distribuicao'], DATA_AUSENTE)
         coerce_br_date_columns(tabela, ['data'])
-    coerce_br_date_columns(tabelas['basicos'], ['data_distribuicao'], com_hora=True)
-    coerce_br_datetime_columns(tabelas['basicos'], ['data_hora_distribuicao'])
+    coerce_br_date_and_datetime_columns(tabelas['basicos'], ['data_distribuicao'])
     return tabelas

@@ -9,11 +9,11 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable, Iterable
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 
-from ..common.datas import e_data_ausente, ler_data_br, ler_data_hora_br, ler_data_hora_iso, ler_data_iso
+from ..common.datas import e_data_ausente, ler_data_br, ler_data_e_hora_br, ler_data_e_hora_iso, ler_data_iso
 from ..common.texto import normalizar_texto
 
 
@@ -70,24 +70,18 @@ def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> 
     return df
 
 
-def _coagir_datas(
-    df: pd.DataFrame, cols: list[str], ler: Callable[[object], date | None], *, dtype: str | None = "object",
-) -> pd.DataFrame:
-    """Troca cada célula das ``cols`` de ``df`` por ``ler(célula)``, com ``NaT`` no lugar de ``None``.
-
-    ``dtype=None`` deixa o pandas escolher: ``datetime64`` para ``datetime``, ou
-    ``object``, no pandas 2, com o ano que ele não representa (depois de 2262).
-    """
+def _coagir_datas(df: pd.DataFrame, cols: list[str], ler: Callable[[object], date | None]) -> pd.DataFrame:
+    """Troca cada célula das ``cols`` de ``df`` por ``ler(célula)``, com ``NaT`` no lugar de ``None``."""
     if df.empty:
         return df
     for col in cols:
         if col in df.columns:
             lidas = [pd.NaT if (lida := ler(valor)) is None else lida for valor in df[col]]
-            df[col] = pd.Series(lidas, index=df.index, dtype=dtype)
+            df[col] = pd.Series(lidas, index=df.index, dtype="object")
     return df
 
 
-def coerce_br_date_columns(df: pd.DataFrame, cols: list[str], *, com_hora: bool = False) -> pd.DataFrame:
+def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     """Coage colunas ``DD/MM/AAAA`` para ``date`` com a regra estrita de :func:`ler_data_br`.
 
     O texto fora do formato estrito vira ``NaT``. Mutação in-place + retorno;
@@ -96,13 +90,11 @@ def coerce_br_date_columns(df: pd.DataFrame, cols: list[str], *, com_hora: bool 
     Args:
         df: DataFrame alvo.
         cols: Nomes de coluna candidatas a normalizar.
-        com_hora: Lê também ``DD/MM/AAAA HH:MM[:SS]``, com a hora fora (:func:`ler_data_br`);
-            a hora vai para a coluna ``data_hora_*`` (:func:`coerce_br_datetime_columns`).
 
     Returns:
         O próprio ``df``.
     """
-    return _coagir_datas(df, cols, functools.partial(ler_data_br, com_hora=com_hora))
+    return _coagir_datas(df, cols, ler_data_br)
 
 
 def coerce_iso_date_columns(df: pd.DataFrame, cols: list[str], *, com_hora: bool = False) -> pd.DataFrame:
@@ -117,7 +109,7 @@ def coerce_iso_date_columns(df: pd.DataFrame, cols: list[str], *, com_hora: bool
         df: DataFrame alvo.
         cols: Nomes de coluna candidatas a normalizar.
         com_hora: Lê também o ISO com hora, que fica de fora (:func:`ler_data_iso`);
-            a hora vai para a coluna ``data_hora_*`` (:func:`coerce_iso_datetime_columns`).
+            para guardá-la, :func:`coerce_iso_date_and_datetime_columns`.
 
     Returns:
         O próprio ``df``.
@@ -128,36 +120,62 @@ def coerce_iso_date_columns(df: pd.DataFrame, cols: list[str], *, com_hora: bool
     return _coagir_datas(df, cols, functools.partial(ler_data_iso, com_hora=com_hora))
 
 
-def coerce_br_datetime_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
-    """Coage colunas ``DD/MM/AAAA HH:MM[:SS]`` para ``datetime`` com a regra estrita de :func:`ler_data_hora_br`.
+_LerDataEHora = Callable[[object], tuple[date | None, datetime | None]]
 
-    A hora fica como o portal a mostra, sem fuso, e o texto fora do formato vira
-    ``NaT``. Mutação in-place + retorno; colunas ausentes são ignoradas.
+
+def _dia_e_hora(coluna: pd.Series, ler: _LerDataEHora) -> tuple[pd.Series, pd.Series]:
+    """O dia (``object``) e a data com a hora de cada célula, lidos uma vez, com ``NaT`` no lugar de ``None``."""
+    lidas = [ler(valor) for valor in coluna]
+    dias = [pd.NaT if dia is None else dia for dia, _ in lidas]
+    horas = [pd.NaT if hora is None else hora for _, hora in lidas]
+    # Sem ``dtype``, o pandas escolhe: ``datetime64``, ou ``object`` com o ano que ele não representa.
+    return pd.Series(dias, index=coluna.index, dtype="object"), pd.Series(horas, index=coluna.index)
+
+
+def _separar_data_e_hora(df: pd.DataFrame, cols: list[str], ler: _LerDataEHora) -> pd.DataFrame:
+    """Lê cada coluna ``data*`` das ``cols``: o dia nela e a data com a hora na ``data_hora*`` ao lado."""
+    for col in (col for col in cols if col in df.columns):
+        df[col], horas = _dia_e_hora(df[col], ler)
+        coluna_da_hora = "data_hora" + col.removeprefix("data")
+        if coluna_da_hora in df.columns:
+            df[coluna_da_hora] = horas
+        else:
+            df.insert(list(df.columns).index(col) + 1, coluna_da_hora, horas)
+    return df
+
+
+def coerce_br_date_and_datetime_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
+    """Lê as colunas ``DD/MM/AAAA[ HH:MM[:SS]]``: o dia em ``date`` e a data com a hora na ``data_hora*`` ao lado.
+
+    ``data_autuacao`` dá ``data_hora_autuacao``, e ``data``, ``data_hora``,
+    criada logo depois se faltar. A regra é a de :func:`ler_data_e_hora_br`: a
+    hora fica como o portal a mostra, sem fuso, e ``NaT`` onde ela falta ou o
+    texto sai do formato. Mutação in-place + retorno; colunas ausentes são ignoradas.
 
     Args:
         df: DataFrame alvo.
-        cols: Nomes de coluna candidatas a normalizar.
+        cols: As colunas ``data*`` com a data e a hora em texto.
 
     Returns:
         O próprio ``df``.
     """
-    return _coagir_datas(df, cols, ler_data_hora_br, dtype=None)
+    return _separar_data_e_hora(df, cols, ler_data_e_hora_br)
 
 
-def coerce_iso_datetime_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
-    """Coage colunas ``AAAA-MM-DDTHH:MM[:SS[.fff]]`` para ``datetime`` com a regra estrita de :func:`ler_data_hora_iso`.
+def coerce_iso_date_and_datetime_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
+    """Lê as colunas ``AAAA-MM-DD[THH:MM[:SS[.fff]]]``: o dia em ``date`` e a data com a hora na ``data_hora*`` ao lado.
 
-    A hora fica como o portal a grava, sem fuso; o texto fora do formato, e o com
-    fuso, vira ``NaT``. Mutação in-place + retorno; colunas ausentes são ignoradas.
+    Como :func:`coerce_br_date_and_datetime_columns`, com a regra de
+    :func:`ler_data_e_hora_iso`: a hora com fuso fica de fora (``NaT``).
 
     Args:
         df: DataFrame alvo.
-        cols: Nomes de coluna candidatas a normalizar.
+        cols: As colunas ``data*`` com a data e a hora em texto.
 
     Returns:
         O próprio ``df``.
     """
-    return _coagir_datas(df, cols, ler_data_hora_iso, dtype=None)
+    return _separar_data_e_hora(df, cols, ler_data_e_hora_iso)
 
 
 def normalizar_colunas_texto(df: pd.DataFrame, colunas: Iterable[str]) -> pd.DataFrame:

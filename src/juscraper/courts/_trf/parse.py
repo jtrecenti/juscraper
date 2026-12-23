@@ -10,7 +10,7 @@ from collections.abc import Iterator
 from datetime import date, datetime
 from typing import Any
 
-from juscraper.common.datas import ler_data_br, ler_data_hora_br, ler_data_hora_iso, ler_data_iso
+from juscraper.common.datas import ler_data_e_hora_br, ler_data_e_hora_iso
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 
 _PROCESS_LABELS = {
@@ -120,10 +120,10 @@ _MOV_RE = re.compile(
 
 def _data_e_hora(texto: str | None) -> dict[str, date | datetime | None]:
     """``data`` (``date``) e ``data_hora`` (``datetime``) de "dd/mm/aaaa hh:mm:ss" ou "aaaa-mm-dd hh:mm:ss.fff"."""
-    return {
-        "data": ler_data_br(texto, com_hora=True) or ler_data_iso(texto, com_hora=True),
-        "data_hora": ler_data_hora_br(texto) or ler_data_hora_iso(texto),
-    }
+    data, data_hora = ler_data_e_hora_br(texto)
+    if data is None:
+        data, data_hora = ler_data_e_hora_iso(texto)
+    return {"data": data, "data_hora": data_hora}
 
 
 def _parse_movimentacoes(doc: HtmlElement) -> list[dict[str, Any]]:

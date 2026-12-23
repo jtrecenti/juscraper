@@ -27,7 +27,7 @@ from ...core.failures import (
 )
 from ...core.pecas import avisar_falhas_da_tabela
 from ...core.sessao import nova_sessao, timeout_em_tupla, timeout_valido
-from ...core.tabelas import coerce_br_date_columns, coerce_br_datetime_columns
+from ...core.tabelas import coerce_br_date_and_datetime_columns
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from ...utils.pagination import (
     OpcoesDaPasta,
@@ -51,8 +51,7 @@ def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
     ``data_autuacao`` sai em ``date``, e ``data_hora_autuacao``, em ``datetime``.
     """
     df = pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows])
-    coerce_br_date_columns(df, ["data_autuacao"], com_hora=True)
-    return coerce_br_datetime_columns(df, ["data_hora_autuacao"])
+    return coerce_br_date_and_datetime_columns(df, ["data_autuacao"])
 
 
 def _detalhe_conferido(html: str) -> dict[str, Any]:

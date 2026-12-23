@@ -21,7 +21,7 @@ import pandas as pd
 from ...common.datas import ler_data_hora_br
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import COLUNA_MOTIVO_FALHA
-from ...core.tabelas import coerce_br_date_columns, coerce_br_datetime_columns
+from ...core.tabelas import coerce_br_date_and_datetime_columns
 from .parse import desfazer_windows_1252
 
 #: Colunas de :meth:`~juscraper.courts.stm.client.STMScraper.movimentacoes`, na ordem.
@@ -134,9 +134,7 @@ def movimentacoes_parse_manager(consultas: Iterable[ConsultaDeMovimentacoes | tu
     """
     linhas = [linha for consulta in consultas for linha in _linhas(ConsultaDeMovimentacoes(*consulta))]
     tabela = pd.DataFrame(linhas, columns=COLUNAS)
-    tabela["data_hora"] = tabela["data"]
-    coerce_br_date_columns(tabela, ["data"], com_hora=True)
-    coerce_br_datetime_columns(tabela, ["data_hora"])
+    coerce_br_date_and_datetime_columns(tabela, ["data"])
     tabela["ordem"] = tabela["ordem"].astype("Int64")
     tabela["vazio"] = tabela["vazio"].astype(bool)
     for coluna in ("descricao", "complemento", "url_documento", COLUNA_MOTIVO_FALHA):

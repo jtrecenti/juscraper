@@ -5,7 +5,7 @@ import logging
 from collections.abc import Iterator
 from typing import Any
 
-from ...common.datas import ler_data_hora_iso, ler_data_iso
+from ...common.datas import ler_data_e_hora_iso
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +19,7 @@ def build_processo_row(
     cnj_pesquisado: str,
 ) -> dict[str, Any]:
     """Extrai as colunas de :meth:`PdpjScraper.cpopg` e preserva o JSON completo em ``detalhes``."""
+    atualizacao, hora_da_atualizacao = ler_data_e_hora_iso(detalhe.get("dataHoraAtualizacao"))
     return {
         "processo": cnj_pesquisado,
         "numero_processo": detalhe.get("numeroProcesso"),
@@ -26,8 +27,8 @@ def build_processo_row(
         "sigla_tribunal": detalhe.get("siglaTribunal"),
         "segmento_justica": detalhe.get("segmentoJustica"),
         "nivel_sigilo": detalhe.get("nivelSigilo"),
-        "data_atualizacao": ler_data_iso(detalhe.get("dataHoraAtualizacao"), com_hora=True),
-        "data_hora_atualizacao": ler_data_hora_iso(detalhe.get("dataHoraAtualizacao")),
+        "data_atualizacao": atualizacao,
+        "data_hora_atualizacao": hora_da_atualizacao,
         "detalhes": detalhe,
     }
 
@@ -62,12 +63,13 @@ def build_movimento_rows(
             continue
         tipo = mov.get("tipo") or {}
         classe = mov.get("classe") or {}
+        data, data_hora = ler_data_e_hora_iso(mov.get("dataHora"))
         rows.append({
             "processo": cnj_pesquisado,
             "numero_processo": numero_processo,
             "sequencia": mov.get("sequencia"),
-            "data": ler_data_iso(mov.get("dataHora"), com_hora=True),
-            "data_hora": ler_data_hora_iso(mov.get("dataHora")),
+            "data": data,
+            "data_hora": data_hora,
             "id_codex": mov.get("idCodex"),
             "id_origem": mov.get("idOrigem"),
             "descricao": mov.get("descricao"),
@@ -121,17 +123,22 @@ def parse_pesquisa_response(
     for item in content:
         if not isinstance(item, dict):
             continue
+        atualizacao, hora_da_atualizacao = ler_data_e_hora_iso(item.get("dataHoraAtualizacao"))
+        ultimo_movimento, hora_do_ultimo_movimento = ler_data_e_hora_iso(item.get("dataHoraUltimoMovimento"))
+        primeiro_ajuizamento, hora_do_primeiro_ajuizamento = ler_data_e_hora_iso(
+            item.get("dataHoraPrimeiroAjuizamento")
+        )
         rows.append({
             "numero_processo": item.get("numeroProcesso"),
             "id": item.get("id"),
             "sigla_tribunal": item.get("siglaTribunal"),
             "segmento_justica": item.get("segmentoJustica"),
-            "data_atualizacao": ler_data_iso(item.get("dataHoraAtualizacao"), com_hora=True),
-            "data_hora_atualizacao": ler_data_hora_iso(item.get("dataHoraAtualizacao")),
-            "data_ultimo_movimento": ler_data_iso(item.get("dataHoraUltimoMovimento"), com_hora=True),
-            "data_hora_ultimo_movimento": ler_data_hora_iso(item.get("dataHoraUltimoMovimento")),
-            "data_primeiro_ajuizamento": ler_data_iso(item.get("dataHoraPrimeiroAjuizamento"), com_hora=True),
-            "data_hora_primeiro_ajuizamento": ler_data_hora_iso(item.get("dataHoraPrimeiroAjuizamento")),
+            "data_atualizacao": atualizacao,
+            "data_hora_atualizacao": hora_da_atualizacao,
+            "data_ultimo_movimento": ultimo_movimento,
+            "data_hora_ultimo_movimento": hora_do_ultimo_movimento,
+            "data_primeiro_ajuizamento": primeiro_ajuizamento,
+            "data_hora_primeiro_ajuizamento": hora_do_primeiro_ajuizamento,
             "_raw": item,
         })
     search_after = json_data.get("searchAfter")
@@ -164,6 +171,7 @@ def _document_to_row(
         return None
     file_data = document.get("arquivo") or {}
     document_type = document.get("tipo") or {}
+    juntada, hora_da_juntada = ler_data_e_hora_iso(document.get("dataHoraJuntada"))
     return {
         "processo": process,
         "numero_processo": process_number,
@@ -171,8 +179,8 @@ def _document_to_row(
         "id_codex": document.get("idCodex"),
         "id_origem": document.get("idOrigem"),
         "sequencia": document.get("sequencia"),
-        "data_juntada": ler_data_iso(document.get("dataHoraJuntada"), com_hora=True),
-        "data_hora_juntada": ler_data_hora_iso(document.get("dataHoraJuntada")),
+        "data_juntada": juntada,
+        "data_hora_juntada": hora_da_juntada,
         "nome": document.get("nome"),
         "nivel_sigilo": document.get("nivelSigilo"),
         "tipo_codigo": document_type.get("codigo"),

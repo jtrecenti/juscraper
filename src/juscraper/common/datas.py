@@ -171,6 +171,31 @@ def _data_e_hora_br(valor: object) -> tuple[date, time | None] | None:
         return None
 
 
+def _com_datetime(lido: tuple[date, time | None] | None) -> tuple[date | None, datetime | None]:
+    """A data e, com a hora, a data com a hora; ``(None, None)`` fora do formato."""
+    if lido is None:
+        return None, None
+    dia, hora = lido
+    # Hora local do portal, sem fuso, como as demais datas lidas dos tribunais.
+    return dia, None if hora is None else datetime.combine(dia, hora)
+
+
+def ler_data_e_hora_br(valor: object) -> tuple[date | None, datetime | None]:
+    """``(date, datetime)`` de ``DD/MM/AAAA[ HH:MM[:SS]]`` estrito, lido uma vez só.
+
+    É o par das colunas ``data*`` e ``data_hora*``: a data sai como em
+    :func:`ler_data_br` com ``com_hora=True``, e a data com a hora como em
+    :func:`ler_data_hora_br` (``None`` sem a hora).
+
+    Examples: Exemplo
+        >>> ler_data_e_hora_br("24/09/2025 15:10:17")
+        (datetime.date(2025, 9, 24), datetime.datetime(2025, 9, 24, 15, 10, 17))
+        >>> ler_data_e_hora_br("24/09/2025")
+        (datetime.date(2025, 9, 24), None)
+    """
+    return _com_datetime(_data_e_hora_br(valor))
+
+
 def ler_data_hora_br(valor: object) -> datetime | None:
     """``datetime`` de ``DD/MM/AAAA HH:MM`` ou ``DD/MM/AAAA HH:MM:SS`` estrito; ``None`` fora do formato.
 
@@ -182,9 +207,7 @@ def ler_data_hora_br(valor: object) -> datetime | None:
         >>> ler_data_hora_br("24/09/2025") is None
         True
     """
-    dia, hora = _data_e_hora_br(valor) or (None, None)
-    # Hora local do portal, sem fuso, como as demais datas lidas dos tribunais.
-    return None if dia is None or hora is None else datetime.combine(dia, hora)
+    return ler_data_e_hora_br(valor)[1]
 
 
 _DATA_ISO_RE = re.compile(r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})", re.ASCII)
@@ -219,14 +242,51 @@ def ler_data_iso(valor: object, *, com_hora: bool = False) -> date | None:
         >>> ler_data_iso("20240305") is None
         True
     """
-    regra = _DATA_E_HORA_ISO_RE if com_hora else _DATA_ISO_RE
-    achado = regra.fullmatch(valor.strip()) if isinstance(valor, str) else None
+    if com_hora:
+        return ler_data_e_hora_iso(valor)[0]
+    achado = _DATA_ISO_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
     if achado is None:
         return None
     try:
         return date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
     except ValueError:
         return None
+
+
+def _data_e_hora_iso(valor: object) -> tuple[date, time | None] | None:
+    """A data e a hora de ``AAAA-MM-DD[THH:MM[:SS[.fff]][fuso]]`` estrito; ``None`` fora do formato.
+
+    A hora sai ``None`` sem a hora e com fuso (``Z``, ``-03:00``): a hora fica
+    como o portal a grava, sem fuso, e a com fuso pediria a conversão para o
+    horário local.
+    """
+    achado = _DATA_E_HORA_ISO_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
+    if achado is None:
+        return None
+    try:
+        dia = date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+    except ValueError:
+        return None
+    if achado["hora"] is None or achado["fuso"] is not None:
+        return dia, None
+    fracao = int((achado["fracao"] or "0")[:6].ljust(6, "0"))
+    return dia, time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0), fracao)
+
+
+def ler_data_e_hora_iso(valor: object) -> tuple[date | None, datetime | None]:
+    """``(date, datetime)`` de ``AAAA-MM-DD[THH:MM[:SS[.fff]]]`` estrito, lido uma vez só.
+
+    O par das colunas ``data*`` e ``data_hora*``: a data como em
+    :func:`ler_data_iso` com ``com_hora=True`` e a data com a hora como em
+    :func:`ler_data_hora_iso` (``None`` sem a hora ou com fuso).
+
+    Examples: Exemplo
+        >>> ler_data_e_hora_iso("2024-03-05T15:10:17")
+        (datetime.date(2024, 3, 5), datetime.datetime(2024, 3, 5, 15, 10, 17))
+        >>> ler_data_e_hora_iso("2024-03-05T03:00:00Z")
+        (datetime.date(2024, 3, 5), None)
+    """
+    return _com_datetime(_data_e_hora_iso(valor))
 
 
 def ler_data_hora_iso(valor: object) -> datetime | None:
@@ -242,19 +302,7 @@ def ler_data_hora_iso(valor: object) -> datetime | None:
         >>> ler_data_hora_iso("2024-03-05") is None
         True
     """
-    achado = _DATA_E_HORA_ISO_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
-    if achado is None or achado["hora"] is None or achado["fuso"] is not None:
-        return None
-    try:
-        dia = date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
-        hora = time(
-            int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0),
-            int((achado["fracao"] or "0")[:6].ljust(6, "0")),
-        )
-    except ValueError:
-        return None
-    # Hora como o portal a grava, sem fuso, como em :func:`ler_data_hora_br`.
-    return datetime.combine(dia, hora)
+    return ler_data_e_hora_iso(valor)[1]
 
 
 def e_data_ausente(valor: object, marcador: date) -> bool:
