@@ -331,7 +331,7 @@ def test_cposg_500_persistente_nas_partes_mantem_recurso(scraper, mocker):
     for _ in range(TENTATIVAS):
         responses.add(responses.GET, PARTES_URL, status=500)
 
-    with pytest.warns(UserWarning, match="partes do recurso 10000264083767001: retry_esgotado_500"):
+    with pytest.warns(UserWarning, match="partes do recurso 1.0000.26.408376-7/001: retry_esgotado_500"):
         df = scraper.cposg("0000359-79.2020.8.13.0205")
 
     row = df.iloc[0]

@@ -12,6 +12,7 @@ TJMG publica, sem validar formato, e e ``None`` quando a celula esta vazia.
 from __future__ import annotations
 
 import re
+from typing import cast
 
 import pandas as pd
 
@@ -161,15 +162,9 @@ def _parse_parte(label_td: HtmlElement, content_td: HtmlElement) -> dict:
 
 def parse_partes(html: str) -> list[dict]:
     """Extrai partes e advogados da pagina ``proc_partes_advogados2.jsp``."""
-    doc = parse_html(html)
-    partes = []
-    for label_td in css_select(doc, 'td[width="10%"][valign="top"]'):
-        content_td = label_td.getnext()
-        while content_td is not None and content_td.tag != "td":
-            content_td = content_td.getnext()
-        if content_td is not None:
-            partes.append(_parse_parte(label_td, content_td))
-    return partes
+    # Cada parte é a célula do rótulo e a seguinte, com o nome e os advogados; o seletor garante o rótulo antes dela.
+    conteudos = css_select(parse_html(html), 'td[width="10%"][valign="top"] + td')
+    return [_parse_parte(cast("HtmlElement", content_td.getprevious()), content_td) for content_td in conteudos]
 
 
 def _linhas_do_item(item: dict) -> list[dict]:

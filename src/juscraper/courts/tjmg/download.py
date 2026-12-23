@@ -66,8 +66,7 @@ RESULTS_PER_PAGE = 10
 # moral" na ementa: as janelas do início de 2025 com 3.694, 3.961, 4.812 e
 # 4.927 resultados vieram listadas (a de 3.961 até a última página, a 397), e
 # as com 5.023, 5.090 e 5.124, recusadas. O teto exato fica entre 4.927 e
-# 5.023; uma janela recusada abaixo dele também é partida
-# (``_contar_na_divisao``). O ``N`` é o total real (ver
+# 5.023; uma janela recusada abaixo dele também é partida (``_contar``). O ``N`` é o total real (ver
 # ``total_de_muitos_resultados``). A busca categorizada, que aparece abaixo do
 # teto quando há acórdãos de repetitivos, lista cada categoria inteira: a de
 # 4.140 acórdãos de março de 2025 respondeu na última página, a 414.
@@ -437,6 +436,10 @@ def _contar(pagina: _Pagina) -> int | None:
 
     Ela não tem lista, e a janela é partida mesmo que o ``N`` não passe de
     :data:`MAX_RESULTS`, que é um valor medido entre os dois lados do teto.
+    Nesse caso, e só nele (``N`` de 4.928 a 5.000), o total da janela vale
+    ``MAX_RESULTS + 1``, que é o que os avisos da divisão mostram: a divisão
+    decide pelo total, que a pasta de ``retomada`` guarda sem a página, e o
+    ``N`` real abaixo do teto mandaria baixar a lista que o portal não dá.
     """
     muitos = total_de_muitos_resultados(pagina.html)
     if muitos is not None:

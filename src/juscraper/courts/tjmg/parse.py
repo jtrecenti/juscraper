@@ -43,8 +43,11 @@ _CATEGORIA_RE = re.compile(
     r"<td>([^<]+?):</td>\s*<td><a ([^>]*)>(\d+) documento\(s\) encontrado\(s\)</a>",
     re.IGNORECASE,
 )
-# A busca comum com resultados demais: "Sua pesquisa encontrou muitos resultados (11.170) e não pode ser exibida".
-MUITOS_RESULTADOS_RE = re.compile(r"muitos resultados\s*\(([\d.,]+)\)", re.IGNORECASE)
+# A busca comum com resultados demais, no aviso da página no lugar da lista: "Sua pesquisa encontrou muitos
+# resultados (11.170) e não pode ser exibida". Só no aviso: a ementa que cite a expressão não é a recusa.
+_MUITOS_RESULTADOS_RE = re.compile(
+    r'<p class="aviso">\s*Sua pesquisa encontrou muitos resultados\s*\(([\d.,]+)\)', re.IGNORECASE
+)
 _HREF_RE = re.compile(r"""href=["']([^"']*)["']""", re.IGNORECASE)
 _PROC_ID_RE = re.compile(
     r"procAno=(\d+)&procCodigo=(\d+)&procCodigoOrigem=(\d+)"
@@ -111,11 +114,11 @@ def _busca_sem_lista(html: str) -> str | None:
 def total_de_muitos_resultados(html: str) -> int | None:
     """O total da busca comum que o portal recusa por ter resultados demais ("muitos resultados (N)").
 
-    ``None`` quando ``html`` não é essa página. O ``N`` é o total real:
+    ``None`` quando ``html`` não traz esse aviso (``p.aviso``) no lugar da lista. O ``N`` é o total real:
     medido em 30/11/2026, os 11.170 de "dano moral" de 01/01 a 31/03/2025 são a
     soma das buscas de cada mês (1.905, 5.124 e 4.141).
     """
-    m = MUITOS_RESULTADOS_RE.search(html)
+    m = _MUITOS_RESULTADOS_RE.search(html)
     return int(m.group(1).replace(".", "").replace(",", "")) if m else None
 
 
@@ -134,12 +137,11 @@ def levantar_se_muitos_resultados(html: str) -> None:
     ``cjsg`` com ``paginas=None`` e ``auto_chunk=True`` não chega aqui: divide a
     busca por data de julgamento.
     """
-    if "muitos resultados" not in html:
-        return
     total = total_de_muitos_resultados(html)
-    tem = f"tem {total} resultados" if total is not None else "tem resultados demais"
+    if total is None:
+        return
     raise ValueError(
-        f"TJMG: a busca {tem}, mais do que o portal lista (\"muitos resultados\"). Com paginas=None e "
+        f"TJMG: a busca tem {total} resultados, mais do que o portal lista (\"muitos resultados\"). Com paginas=None e "
         "auto_chunk=True (o padrão), o cjsg divide a busca por data de julgamento e a baixa inteira; ou "
         "restrinja a busca por data_julgamento_inicio/data_julgamento_fim ou pelos termos."
     )

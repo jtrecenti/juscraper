@@ -2,7 +2,7 @@
 
 O teste de mutação mostrou que trocar o texto do aviso, o nome do método que
 o abre, a contagem das páginas que o captcha deixou sem consulta, o rótulo de
-cada falha lida da pasta (``falhas_da_tabela``) e a unidade da pasta (o número,
+cada falha (``falhas_da_tabela``, que sem a pasta também lê a tabela) e a unidade da pasta (o número,
 e não a página) passava: os contratos casavam só um trecho da mensagem. Aqui ela é comparada inteira, e as respostas
 são os samples reais de ``tests/tjmg/samples/cposg``.
 """
@@ -67,11 +67,13 @@ def test_aviso_do_lote_que_o_captcha_parou_por_inteiro(mocker, tmp_path, retomad
     ]
 
 
+@pytest.mark.parametrize("retomada", [False, True], ids=["sem-pasta", "com-pasta"])
 @responses.activate
-def test_aviso_da_pasta_rotula_o_numero_e_o_recurso_pelas_linhas(mocker, tmp_path):
-    """Com a pasta, as falhas saem das linhas dela.
+def test_aviso_rotula_o_numero_e_o_recurso_pelas_linhas(mocker, tmp_path, retomada):
+    """As falhas saem das linhas da tabela, com ou sem a pasta: o aviso é o mesmo nos dois modos.
 
-    O número sem recurso sai pelo ``id_cnj``; a página de partes, pelo número TJMG do recurso (``processo_interno``).
+    O número sem recurso sai pelo ``id_cnj``; a página de partes, pelo número TJMG do recurso
+    (``processo_interno``, como na coluna), e não pelos 17 dígitos do link.
     """
     mocker.patch("time.sleep")
     add_cposg(RESULTADO_URL, SINGLE, "resultado_single")
@@ -80,7 +82,9 @@ def test_aviso_da_pasta_rotula_o_numero_e_o_recurso_pelas_linhas(mocker, tmp_pat
     add_cposg(RESULTADO_URL, NAO_ENCONTRADO, "resultado_not_found")
 
     with pytest.warns(UserWarning, match="2 consulta") as avisos:
-        pasta = jus.scraper("tjmg", sleep_time=0).cposg_download([SINGLE, NAO_ENCONTRADO], retomada=tmp_path)
+        saida = jus.scraper("tjmg", sleep_time=0).cposg_download(
+            [SINGLE, NAO_ENCONTRADO], retomada=tmp_path if retomada else None
+        )
 
     assert [str(aviso.message) for aviso in avisos] == [
         (
@@ -89,7 +93,11 @@ def test_aviso_da_pasta_rotula_o_numero_e_o_recurso_pelas_linhas(mocker, tmp_pat
             f"o numero. {_CONSEQUENCIA} {_DE_NOVO}"
         )
     ]
-    assert pasta == str(tmp_path)
+    if retomada:
+        assert saida == str(tmp_path)
+    else:
+        assert isinstance(saida, list)
+        assert [item["id_cnj"] for item in saida] == [SINGLE, NAO_ENCONTRADO]
 
 
 @responses.activate

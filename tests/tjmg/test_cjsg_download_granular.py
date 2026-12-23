@@ -126,11 +126,14 @@ class TestBuildParams:
 class TestExtractTotal:
     """``_extract_total`` casca os dois padroes em ordem fixa.
 
-    Cascata: ``muitos resultados (N)`` primeiro, ``totalLinhas=N`` depois.
-    Em ``cjsg_download`` o caller curto-circuita antes quando "muitos
-    resultados" aparece, mas o contrato do helper isolado contempla ambos
-    os ramos.
+    Cascata: o aviso ``muitos resultados (N)`` primeiro, ``totalLinhas=N`` depois.
+    Em ``cjsg_download`` o caller curto-circuita antes quando o aviso
+    aparece, mas o contrato do helper isolado contempla ambos os ramos.
     """
+
+    @staticmethod
+    def _aviso(n: str) -> str:
+        return f'<p class="aviso">\n\t\n\t\tSua pesquisa encontrou muitos resultados ({n}) e não pode ser exibida.'
 
     def test_total_linhas_pattern(self):
         assert _extract_total("<html>totalLinhas=42</html>") == 42
@@ -141,23 +144,24 @@ class TestExtractTotal:
 
     def test_muitos_resultados_com_ponto(self):
         # ``.replace(".", "")`` em ``_extract_total`` trata separador de milhar.
-        html = "Sua pesquisa retornou muitos resultados (1.234)."
-        assert _extract_total(html) == 1234
+        assert _extract_total(self._aviso("1.234")) == 1234
 
     def test_muitos_resultados_com_virgula(self):
         # ``.replace(",", "")`` cobre locale alternativo; guard contra
         # remocao acidental do segundo replace em ``_extract_total``.
-        html = "muitos resultados (2,500)."
-        assert _extract_total(html) == 2500
+        assert _extract_total(self._aviso("2,500")) == 2500
 
     def test_muitos_resultados_simples(self):
-        html = "Sua pesquisa retornou muitos resultados (50)."
-        assert _extract_total(html) == 50
+        assert _extract_total(self._aviso("50")) == 50
 
     def test_muitos_resultados_precede_total_linhas(self):
-        # Cascata: muitos_re primeiro. Caso patologico que documenta a ordem.
-        html = "muitos resultados (5) ... totalLinhas=99"
-        assert _extract_total(html) == 5
+        # Cascata: o aviso primeiro. Caso patologico que documenta a ordem.
+        assert _extract_total(f"{self._aviso('5')} ... totalLinhas=99") == 5
+
+    def test_muitos_resultados_fora_do_aviso_nao_conta(self):
+        # A frase numa ementa da lista não é a recusa: vale o ``totalLinhas``.
+        html = "<strong>Ementa:</strong> Sua pesquisa encontrou muitos resultados (5) ... totalLinhas=99"
+        assert _extract_total(html) == 99
 
     def test_returns_none_when_no_pattern(self):
         assert _extract_total("<html><body>nada aqui</body></html>") is None
