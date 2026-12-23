@@ -6,6 +6,13 @@ explica onde rodar o juscraper, o que alguns tribunais pedem além disso (os
 extras opcionais e o login no gov.br do JusBR e do PDPJ) e quais portais
 bloqueiam o acesso automatizado.
 
+Se você já tem um ambiente virtual ativo, também pode usar `uv pip install juscraper`.
+Para testar a versão de desenvolvimento, instale o pacote diretamente do GitHub.
+
+```bash
+pip install git+https://github.com/jtrecenti/juscraper.git
+```
+
 ## Onde rodar
 
 Rode o juscraper numa conexão residencial no Brasil, como a internet de casa.
@@ -27,6 +34,23 @@ funciona em casa pode:
 Uma falha num desses ambientes não quer dizer, sozinha, que o portal mudou ou
 que o juscraper quebrou. Antes de relatar o problema, repita a chamada numa
 conexão residencial no Brasil.
+
+### STM
+
+O [portal de jurisprudência do STM](https://jurisprudencia.stm.jus.br/) fica
+atrás de um WAF (um filtro de acesso que protege o site) que recusou todo
+pedido vindo de um endereço IP de datacenter fora do Brasil. A recusa veio numa
+página "Request Rejected" entregue como resposta de sucesso, HTTP 200
+(verificação de 16 de novembro de 2026). Nesse caso:
+
+- `cjsg`, `listar_processos` e `baixar_inteiro_teor` levantam
+  `BotChallengeBlockedError`;
+- `baixar_modais`, `movimentacoes` e `baixar_inteiros_teores` interrompem o
+  lote com `motivo_falha="bloqueio_anti_bot"` (com `retomada=`, levantam
+  `ColetaParcialError`).
+
+As sessões de julgamento e as pautas (`listar_sessoes`, `pautas`) vêm do eproc de
+segundo grau, que não fica atrás desse WAF.
 
 ## Extras opcionais
 
@@ -134,7 +158,6 @@ examinam o pedido. O juscraper passa por eles assim:
 - **Akamai (TRF3) e Cloudflare (`cposg` do TRF1):** o extra `tls` faz a conexão
   se apresentar como a de um navegador.
 - **F5 (TJRO e TRF6):** passam com os cabeçalhos que um navegador manda.
-- **STM:** o filtro só barra endereços IP de fora do Brasil (ver abaixo).
 
 ### CAPTCHA num Chrome comum
 
@@ -328,21 +351,3 @@ quebra-cabeça também aparece, e o arrasto de uma pessoa vale para uma busca
 só (22 de dezembro de 2026). O `cpopg` do TJBA levanta
 `NotImplementedError` com esta explicação; o `cjsg` não é afetado. Veja a
 [issue #370](https://github.com/jtrecenti/juscraper/issues/370).
-
-### STM
-
-O [portal de jurisprudência do STM](https://jurisprudencia.stm.jus.br/) fica
-atrás de um WAF (um filtro de acesso que protege o site) que recusou todo
-pedido vindo de um endereço IP de datacenter fora do Brasil. A recusa veio numa
-página "Request Rejected" entregue como resposta de sucesso, HTTP 200
-(verificação de 16 de novembro de 2026). Nesse caso:
-
-- `cjsg`, `listar_processos` e `baixar_inteiro_teor` levantam
-  `BotChallengeBlockedError`;
-- `baixar_modais`, `movimentacoes` e `baixar_inteiros_teores` interrompem o
-  lote com `motivo_falha="bloqueio_anti_bot"` (com `retomada=`, levantam
-  `ColetaParcialError`).
-
-Tente outra conexão, como uma conexão residencial no Brasil. As sessões de
-julgamento e as suas pautas (`listar_sessoes`, `pautas`) vêm do eproc de
-segundo grau, que não fica atrás desse WAF.

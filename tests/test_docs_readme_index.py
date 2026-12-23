@@ -1,13 +1,9 @@
 """Trava o texto escrito à mão do README e das páginas do site.
 
-A tabela de cobertura, gerada, tem a guarda de ``tests/test_tabela_cobertura.py``;
-o texto em volta dela é conferido aqui: os avisos ⚠️ de portal bloqueado são os
-mesmos no README e em ``docs/tribunais.md``, cada um com o relato completo em
-``docs/setup.md``; os extras da página contra o ``pyproject.toml``; e os links,
-com as âncoras, apontam para o que existe.
-O portal que bloqueia o raspador ganha aviso no README e em ``docs/tribunais.md``
-e relato em ``docs/setup.md`` > **Portais bloqueados**; o extra novo entra em
-**Extras opcionais**.
+A tabela de cobertura é conferida em ``tests/test_tabela_cobertura.py``.
+Cada aviso de bloqueio em ``docs/tribunais.md`` deve ter o relato completo em
+``docs/setup.md`` > **Portais bloqueados**. A seção **Extras opcionais** lista
+os extras do ``pyproject.toml``.
 
 O Sphinx (``-W``, na perna ``site`` do CI) já reprova link quebrado entre as
 páginas do site; este teste cobre o README, que aponta para o site publicado, e
@@ -39,8 +35,6 @@ _ROTULO = re.compile(r"^\(([^)\s]+)\)=$", re.MULTILINE)
 _AVISO = re.compile(r"^> ⚠️ \*\*(\w+) \(", re.MULTILINE)
 _LINK = re.compile(r"\]\(([^)\s]+)\)")
 _BLOCO_GERADO = re.compile(f"{re.escape(tabela_cobertura.INICIO)}.*?{re.escape(tabela_cobertura.FIM)}", re.DOTALL)
-# O bloco de status, gerado por ``scripts/gerar_status.py``, tem a guarda de ``tests/test_status_documentacao.py``.
-_BLOCO_STATUS = re.compile(r"<!-- status:inicio -->.*?<!-- status:fim -->", re.DOTALL)
 # A lista de contribuidores, só no README e gerada por ``scripts/gerar_contribuidores.py``,
 # tem a guarda de ``tests/test_contribuidores.py``.
 _BLOCO_CONTRIBUIDORES = re.compile(r"<!-- contribuidores:inicio -->.*?<!-- contribuidores:fim -->", re.DOTALL)
@@ -61,9 +55,9 @@ def paginas_escritas() -> list[Path]:
 
 @cache
 def _texto(caminho: Path) -> str:
-    """Conteúdo do arquivo sem os blocos gerados (cobertura, status e contribuidores) e sem blocos de código."""
+    """Conteúdo do arquivo sem os blocos gerados (cobertura e contribuidores) e sem blocos de código."""
     texto = _BLOCO_GERADO.sub("", caminho.read_text(encoding="utf-8"))
-    texto = _BLOCO_CONTRIBUIDORES.sub("", _BLOCO_STATUS.sub("", texto))
+    texto = _BLOCO_CONTRIBUIDORES.sub("", texto)
     return re.sub(r"^([`:]{3,}).*?^\1", "", texto, flags=re.MULTILINE | re.DOTALL)
 
 
@@ -106,12 +100,20 @@ def test_ancoras_leem_titulos_e_rotulos(tmp_path):
     assert _ancoras(pagina) == {"instalacao-e-acesso", "login-no-jusbr-e-no-pdpj", "meu-rotulo"}
 
 
-def test_avisos_de_bloqueio_iguais_e_detalhados():
-    readme = _AVISO.findall(_texto(README))
-    assert readme, "o README não tem avisos ⚠️ no formato `> ⚠️ **SIGLA (motivo):**`"
-    assert readme == _AVISO.findall(_texto(TRIBUNAIS)), "os avisos ⚠️ do README e de docs/tribunais.md são os mesmos"
+def test_avisos_de_bloqueio_detalhados():
+    avisos = _AVISO.findall(_texto(TRIBUNAIS))
+    assert avisos, "docs/tribunais.md não tem avisos ⚠️ no formato `> ⚠️ **SIGLA (motivo):**`"
     detalhados = re.findall(r"^### (\w+)$", _secoes(SETUP)["Portais bloqueados"], re.MULTILINE)
-    assert readme == detalhados, "cada aviso ⚠️ tem o relato completo em docs/setup.md > Portais bloqueados"
+    assert avisos == detalhados, "cada aviso ⚠️ tem o relato completo em docs/setup.md > Portais bloqueados"
+
+
+def test_readme_aponta_para_tribunais_sem_duplicar_tabelas_e_avisos():
+    texto = README.read_text(encoding="utf-8")
+    assert tabela_cobertura.INICIO not in texto
+    assert "<!-- status:inicio -->" not in texto
+    assert not _AVISO.search(texto)
+    assert (TRIBUNAIS, "") in _links(README, texto)
+    assert "<!-- status:inicio -->" not in TRIBUNAIS.read_text(encoding="utf-8")
 
 
 def test_extras_documentados():

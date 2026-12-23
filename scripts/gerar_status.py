@@ -14,7 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, ValidationError, mod
 RAIZ = Path(__file__).resolve().parents[1]
 INICIO = "<!-- status:inicio -->"
 FIM = "<!-- status:fim -->"
-DOCUMENTOS = ("README.md", "docs/tribunais.md")
+DOCUMENTO = "docs/status/README.md"
 ESTADOS = {
     "funcionando": "Funcionando",
     "degradado": "Degradado",
@@ -22,14 +22,14 @@ ESTADOS = {
     "nao_verificado": "Não verificado",
 }
 TEXTOS = {
-    "titulo": "Implementações e status",
-    "aviso": "Status observado no cenário informado, sem garantia de disponibilidade atual. "
-    "Sem evidência ou após {dias} dias, o estado passa a não verificado na próxima geração. "
-    "A data limite permanece visível entre atualizações. O último relato de falha continua abaixo.",
+    "aviso": "Cada resultado vale para a consulta e a data indicadas. "
+    "Após {dias} dias, a próxima atualização marca a consulta como não verificada "
+    "e preserva o resultado anterior entre parênteses. Um traço na coluna de verificação "
+    "indica que ainda não há teste registrado.",
     "gerado": "Tabelas geradas em {data}.",
     "tribunal": "Tribunais",
     "agregador": "Agregadores",
-    "cabecalho": "Fonte | Endpoint | Estado | Verificação | Válido até",
+    "cabecalho": "Fonte | Método | Resultado | Verificação | Válido até",
     "ultimo": "último",
     "detalhes": "Evidências e limitações",
     "contexto": "Ambiente/cenário",
@@ -129,13 +129,13 @@ def vencidas(registro: Registro, hoje: date) -> set[str]:
 def renderizar(registro: Registro, hoje: date) -> str:
     """Preserva a observação original quando o prazo de verificação vence."""
     linhas = [
-        INICIO, f"## {TEXTOS['titulo']}", "",
+        INICIO,
         TEXTOS["aviso"].format(dias=registro.validade_dias), "",
         TEXTOS["gerado"].format(data=hoje.isoformat()), "",
     ]
     detalhes = []
     for tipo in ("tribunal", "agregador"):
-        linhas.extend([f"### {TEXTOS[tipo]}", "", f"| {TEXTOS['cabecalho']} |", "|---|---|---|---|---|"])
+        linhas.extend([f"## {TEXTOS[tipo]}", "", f"| {TEXTOS['cabecalho']} |", "|---|---|---|---|---|"])
         for fonte in sorted(registro.fontes, key=lambda item: item.sigla):
             if fonte.tipo != tipo:
                 continue
@@ -155,7 +155,7 @@ def renderizar(registro: Registro, hoje: date) -> str:
                         validade = limite.isoformat()
                         estado = f"{estado} ({TEXTOS['ultimo']}: {ultimo})" if hoje > limite else ultimo
                     detalhes.extend([
-                        f"#### {escapar(fonte.nome)}: `{endpoint}`", "",
+                        f"### {escapar(fonte.nome)}: `{endpoint}`", "",
                         escapar(observacao.motivo), "",
                         (f"{TEXTOS['contexto']}: {escapar(observacao.cenario)}. "
                         f"{TEXTOS['versao']}: {escapar(observacao.versao)}."), "",
@@ -169,7 +169,7 @@ def renderizar(registro: Registro, hoje: date) -> str:
                 linhas.append(f"| {escapar(fonte.nome)} | `{endpoint}` | {estado} | {verificado} | {validade} |")
         linhas.append("")
     if detalhes:
-        linhas.extend([f"### {TEXTOS['detalhes']}", "", *detalhes])
+        linhas.extend([f"## {TEXTOS['detalhes']}", "", *detalhes])
     linhas.append(FIM)
     return "\n".join(linhas)
 
@@ -185,18 +185,18 @@ def substituir_bloco(texto: str, bloco: str) -> str:
     return antes + bloco + depois
 
 
-def data_gravada(documentos: dict[Path, str]) -> date:
-    """Data em que os blocos versionados foram gerados, igual nos dois documentos."""
+def data_gravada(texto: str) -> date:
+    """Data de geração das tabelas no registro de verificações."""
     # Só a linha inteira dentro do bloco conta: a prosa do documento pode citar a mesma frase.
-    blocos = (texto.partition(INICIO)[2].partition(FIM)[0] for texto in documentos.values())
-    datas = {data for bloco in blocos for data in REFERENCIA.findall(bloco)}
+    bloco = texto.partition(INICIO)[2].partition(FIM)[0]
+    datas = REFERENCIA.findall(bloco)
     if len(datas) != 1:
         raise ValueError("Tabelas sem data de referência única; regenerar com scripts/gerar_status.py.")
-    return date.fromisoformat(datas.pop())
+    return date.fromisoformat(datas[0])
 
 
 def main() -> int:
-    """Atualiza os documentos ou falha se estiverem divergentes, sem rede."""
+    """Atualiza ou confere as tabelas no registro de verificações, sem rede."""
     parser = argparse.ArgumentParser(description=__doc__)
     modo = parser.add_mutually_exclusive_group()
     modo.add_argument("--check", action="store_true", help="verifica a sincronia sem escrever nem ler o relógio")
@@ -213,34 +213,29 @@ def main() -> int:
     try:
         with (argumentos.raiz / "status.toml").open("rb") as arquivo:
             registro = Registro.model_validate(tomllib.load(arquivo))
-        documentos = {
-            destino: destino.read_text(encoding="utf-8")
-            for destino in (argumentos.raiz / caminho for caminho in DOCUMENTOS)
-        }
+        destino = argumentos.raiz / DOCUMENTO
+        atual = destino.read_text(encoding="utf-8")
         if argumentos.vencimento:
             # Só interessa o que venceu depois da geração: o que já aparece como vencido não pede nova geração.
-            ja_exibidas = vencidas(registro, data_gravada(documentos))
+            ja_exibidas = vencidas(registro, data_gravada(atual))
             pendentes = vencidas(registro, argumentos.data or data_de_hoje()) - ja_exibidas
             for nome in sorted(pendentes):
                 print(f"Vencida: {nome}")
             return int(bool(pendentes))
         # A sincronia reproduz a geração na data gravada; com a data corrente, o resultado mudaria no vencimento.
-        hoje = argumentos.data or (data_gravada(documentos) if argumentos.check else data_de_hoje())
-        bloco = renderizar(registro, hoje)
-        alteracoes = []
-        # Valida os dois documentos antes de escrever, evitando atualização parcial por erro de marcador.
-        for destino, atual in documentos.items():
-            novo = substituir_bloco(atual, bloco)
-            if atual != novo:
-                alteracoes.append((destino, novo))
-        for destino, novo in alteracoes:
-            print(f"{'Divergente' if argumentos.check else 'Atualizado'}: {destino.relative_to(argumentos.raiz)}")
-            if not argumentos.check:
-                destino.write_text(novo, encoding="utf-8")
-        return int(argumentos.check and bool(alteracoes))
+        hoje = argumentos.data or (data_gravada(atual) if argumentos.check else data_de_hoje())
+        novo = substituir_bloco(atual, renderizar(registro, hoje))
+        if atual == novo:
+            return 0
+        if argumentos.check:
+            print(f"Divergente: {DOCUMENTO}")
+            return 1
+        destino.write_text(novo, encoding="utf-8")
     except (OSError, ValueError, ValidationError) as erro:
         print(f"Registro de status inválido: {erro}", file=sys.stderr)
         return 1
+    print(f"Atualizado: {DOCUMENTO}")
+    return 0
 
 
 if __name__ == "__main__":
