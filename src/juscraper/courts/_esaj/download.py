@@ -20,7 +20,6 @@ from ...core.html import HtmlElement, parse_html
 from ...core.http import USER_AGENT_DO_JUSCRAPER, RaspadorHTTP, requisitar_pelo_raspador
 from ...utils.pagination import (
     ConferenciaDePaginas,
-    Contagem,
     baixar_paginas_pedidas,
     paginas_no_intervalo,
     paginas_restantes,
@@ -29,10 +28,9 @@ from ...utils.pagination.laco import OpcoesDoLaco
 from .parse import (
     _raise_page_error,
     cjsg_chaves,
+    cjsg_contagem,
     cjsg_ler_paginas,
     cjsg_n_itens,
-    cjsg_n_results,
-    paginas_da_busca,
 )
 
 if TYPE_CHECKING:
@@ -124,20 +122,18 @@ def download_cjsg_pages(
 ) -> str:
     """Abre a busca uma vez e grava as páginas pedidas em HTML ou as tabelas na retomada."""
     sigla = scraper.tribunal_name
-    por_pagina = scraper.CJSG_RESULTADOS_POR_PAGINA
     paginas = inp.paginas_normalizadas
     html = fetch_cjsg_first_page(scraper=scraper, body=body, tipo_decisao=inp.tipo_decisao)
     doc = parse_html(html)
-    # A contagem pelo resumo pode tirar as linhas da árvore.
-    n_itens, chaves = cjsg_n_itens(doc), cjsg_chaves(doc)
-    total = cjsg_n_results(doc, tribunal=sigla)
-    n_pags = paginas_da_busca(total, n_itens, resultados_por_pagina=por_pagina, tribunal=sigla)
+    chaves = cjsg_chaves(doc)  # antes da contagem, que pode tirar as linhas da árvore
+    contagem = cjsg_contagem(doc, resultados_por_pagina=scraper.CJSG_RESULTADOS_POR_PAGINA, tribunal=sigla)
+    n_pags = contagem.n_pags
     pedir = partial(_pedir_pagina_cjsg, scraper, inp.tipo_decisao)
     ler_itens = itens_da_pagina_esaj(cjsg_n_itens, cjsg_chaves)
     if retomada is not None:
         baixar_paginas_pedidas(
             paginas, lambda pag: pedir(pag).text,
-            Contagem(n_pags=n_pags, n_resultados=total, resultados_por_pagina=por_pagina),
+            contagem,
             OpcoesDoLaco(
                 tribunal=sigla,
                 ler_parcial=cjsg_ler_paginas,

@@ -439,7 +439,7 @@ def _juntar_janelas(exc: BaseException, _request: pytest.FixtureRequest, _monkey
 
     def chamar() -> None:
         try:
-            juntar_janelas(buscar, list(iter_date_windows("01/01/2024", "25/01/2024", max_dias=10)), "id")
+            juntar_janelas(buscar, list(iter_date_windows("01/01/2022", "31/12/2024", max_anos=1)), "id")
         except ColetaParcialError as erro:
             if erro is exc:
                 raise
