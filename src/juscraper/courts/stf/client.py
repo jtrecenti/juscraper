@@ -30,9 +30,7 @@ from .parse import parse_contagem, validate_search_response
 from .schemas import InputContarDecisoesSTF, InputListarDecisoesSTF, _InputFiltrosSTF
 
 # A página que o AWS WAF protege, aberta no Chromium quando o portal desafia
-# (:func:`juscraper.core.waf.obter_waf_token`). Desde novembro de 2026 o portal
-# responde sem desafio e não emite o cookie ``aws-waf-token``, que vale por
-# cerca de quatro dias.
+# (:func:`juscraper.core.waf.obter_waf_token`); o cookie vale por cerca de quatro dias.
 PAGINA_BUSCA = "https://jurisprudencia.stf.jus.br/pages/search"
 
 _Input = TypeVar("_Input", bound=_InputFiltrosSTF)

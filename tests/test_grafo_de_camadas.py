@@ -26,7 +26,9 @@ Regras conferidas:
 6. Sem módulo satélite só de constantes: o módulo sem função nem classe importado só pela
    própria unidade fragmenta a leitura, e as constantes moram em quem as usa. Fica permitido o
    módulo leve que um ``schemas`` importa (o schema não pode importar o download, ver
-   ``tests/test_schemas_sem_modulo_de_pedido.py``) e o que outra unidade importa.
+   ``tests/test_schemas_sem_modulo_de_pedido.py``) e o que outra unidade importa. O satélite
+   pequeno com função ou classe não tem regra (o tamanho que justifica separar varia): junta-se
+   por revisão.
 """
 
 from __future__ import annotations
@@ -35,7 +37,7 @@ import ast
 from collections import defaultdict
 from pathlib import Path
 
-from tests._ast_do_pacote import arvores_do_pacote
+from tests._ast_do_pacote import Funcao, arvores_do_pacote, nos_da_arvore
 
 CAMADA_FUNDACOES = 0
 CAMADA_INFRA = 1
@@ -332,7 +334,7 @@ def _satelites_so_de_constantes(arvores: dict[str, ast.Module]) -> list[str]:
         and importadores[rel]
         and all(unidade_de(origem) == unidade_de(rel) for origem in importadores[rel])
         and not any("schemas" in Path(origem).stem for origem in importadores[rel])
-        and not any(isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) for no in ast.walk(arvore))
+        and not any(isinstance(no, Funcao | ast.ClassDef) for no in nos_da_arvore(arvore))
     ]
 
 
@@ -378,7 +380,8 @@ def test_isolamento_entre_unidades() -> None:
 def test_sem_satelite_so_de_constantes() -> None:
     satelites = _satelites_so_de_constantes(arvores_do_pacote())
     assert not satelites, (
-        "Módulo só de constantes importado só pela própria unidade; mova as constantes para quem as usa:\n"
+        "Módulo só de constantes importado só pela própria unidade; mova as constantes para quem as usa "
+        "(se um importador importa o outro, para o importado):\n"
         + "\n".join(satelites)
     )
 

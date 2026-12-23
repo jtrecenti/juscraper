@@ -45,9 +45,8 @@ def test_nomes_antigos_nao_sao_campos_do_schema(antigo):
 def test_sem_playwright_orienta_a_instalar_o_extra(extra_ausente):
     stf = jus.scraper("stf")
     extra_ausente("playwright.sync_api")
-    with pytest.raises(ExtraAusenteError, match=r"^STF: .*juscraper\[navegador\].*waf_token=") as erro:
+    with pytest.raises(ExtraAusenteError, match=r"^STF: .*juscraper\[navegador\].*waf_token="):
         stf._renovar_token()  # noqa: SLF001 - a renovacao do cookie, sem a busca que a dispara
-    assert "waf_token=" in str(erro.value)
 
 
 @pytest.mark.parametrize("schema", [InputListarDecisoesSTF, InputContarDecisoesSTF])
