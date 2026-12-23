@@ -8,6 +8,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError, PaginaInesperadaError, WafChallengeError
+from juscraper.courts.stf.client import PAGINA_BUSCA
 from juscraper.courts.stf.download import BASE_URL
 from tests._helpers import load_sample
 from tests.stf._collection_helpers import Source, add_sample, make_rows
@@ -132,7 +133,7 @@ def test_desafio_do_waf_renova_o_token_e_repete(stf, mocker, desafio):
     df = stf.listar_decisoes("juscraper_probe_zero_hits_xyzqwe")
 
     assert df.empty
-    obter.assert_called_once_with()
+    obter.assert_called_once_with(PAGINA_BUSCA, tribunal="STF", alternativa=mocker.ANY)
     assert len(responses.calls) == 3  # desafio, contagem e página
     assert responses.calls[1].request.headers["Cookie"] == "aws-waf-token=token-novo"
 
@@ -215,7 +216,7 @@ def test_sem_token_obtem_um_quando_o_waf_desafia(mocker):
 
     jus.scraper("stf").listar_decisoes("juscraper_probe_zero_hits_xyzqwe")
 
-    obter.assert_called_once_with()
+    obter.assert_called_once_with(PAGINA_BUSCA, tribunal="STF", alternativa=mocker.ANY)
     assert "Cookie" not in responses.calls[0].request.headers
     assert responses.calls[1].request.headers["Cookie"] == "aws-waf-token=token-obtido"
 
@@ -233,7 +234,7 @@ def test_paginas_none_busca_as_paginas_seguintes(stf):
 @responses.activate
 def test_paginas_none_acima_do_teto_fatia_sem_truncar(stf):
     """Acima do teto, janelas disjuntas entregam o conjunto inteiro."""
-    source = Source(make_rows(10001)).install()
+    source = Source(make_rows(10001, compacto=True)).install()
     df = stf.listar_decisoes("terceirização", tamanho_pagina=250)
 
     assert len(df) == 10001

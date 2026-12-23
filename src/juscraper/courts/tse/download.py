@@ -25,11 +25,10 @@ from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalid
 
 PESQUISA_API = "https://sjur-pesquisa-api.tse.jus.br"
 PESQUISA_ROTA = "sjur-pesquisa-backend/rest/public/pesquisa"
-PESQUISA_URL = f"{PESQUISA_API}/tse/{PESQUISA_ROTA}"
 INTEIRO_TEOR_URL = "https://sjur-servicos.tse.jus.br/sjur-servicos/rest/download/pdf"
 
 CATALOGOS = ("classes", "relatorias", "eleicoes", "normas")
-"""Sub-rotas de ``PESQUISA_URL`` que devolvem um catálogo do formulário."""
+"""Sub-rotas da pesquisa que devolvem um catálogo do formulário (:func:`catalogo_url`)."""
 
 TRIBUNAIS = (
     "tse",
@@ -147,11 +146,11 @@ def extrair_pdf(corpo: bytes) -> bytes | None:
         return corpo
     if not corpo.startswith(b"--"):
         return None
-    # Por posições, para copiar o PDF uma vez só.
+    # Por posições, para copiar o PDF uma vez só. Sem ``\r\n``, ``fim_do_limite`` é -1 e ``inicio`` sai 3.
     fim_do_limite = corpo.find(b"\r\n")
     inicio = corpo.find(b"\r\n\r\n", fim_do_limite) + 4
     fim = corpo.rfind(b"\r\n" + corpo[:fim_do_limite] + b"--", inicio)
-    if fim_do_limite == -1 or inicio < 4 or fim == -1 or not tem_cabecalho_pdf(corpo, inicio):
+    if inicio < 4 or fim == -1 or not tem_cabecalho_pdf(corpo, inicio):
         return None
     return corpo[inicio:fim]
 

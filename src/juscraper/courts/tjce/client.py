@@ -1,9 +1,22 @@
 """Scraper for the Tribunal de Justiça do Ceará (TJCE)."""
-import requests
+import ssl
 
+import requests
+from urllib3.util.ssl_ import create_urllib3_context
+
+from ...core.tls import ContextoTLSAdapter
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cpopg import EsajCpopgScraper
-from ._tls import _TJCETLSAdapter
+
+
+class _TJCETLSAdapter(ContextoTLSAdapter):
+    """TJCE requires TLS SECLEVEL=1 due to its server configuration."""
+
+    def contexto_ssl(self) -> ssl.SSLContext:
+        """Contexto com ``SECLEVEL=1``."""
+        ctx = create_urllib3_context()
+        ctx.set_ciphers("DEFAULT:@SECLEVEL=1")
+        return ctx
 
 
 class TJCEScraper(EsajCpopgScraper, EsajAcordaoCjsgScraper):

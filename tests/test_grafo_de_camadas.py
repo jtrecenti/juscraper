@@ -2,7 +2,7 @@
 
 Este módulo é a fonte única da verdade das camadas de ``src/juscraper``:
 
-- **L0 (fundações puras):** ``common/`` (helpers sem rede, sem HTML e sem orquestração de coleta).
+- **L0 (fundações puras):** ``common/`` (helpers sem rede, sem parser de HTML e sem orquestração de coleta).
 - **L1 (infraestrutura):** ``core/`` (rede, HTTP, TLS, WAF, captcha, HTML, arquivos, exceções, matriz de falhas).
 - **L2 (contratos):** ``schemas/`` (modelos e tipos pydantic; depende só de L0 e de si mesmo, nunca de L1).
 - **L3 (orquestração):** ``utils/`` (coleta, paginação, retomada, lotes, divisão por data, pipeline de parâmetros).
@@ -21,8 +21,18 @@ Regras conferidas:
 4. Isolamento lateral: tribunais irmãos não se importam, agregadores irmãos não se importam,
    famílias irmãs não se importam e ``courts/`` não se cruza com ``aggregators/``.
 5. Functional Core nos parsers: módulos ``*parse*.py`` de ``courts/`` e ``aggregators/`` não
-   importam ``*download*``, ``core/http.py``, ``core/download.py`` nem clientes HTTP
+   importam ``*download*``, ``core/http.py``, ``core/sessao.py``, ``core/download.py`` nem clientes HTTP
    (``requests``, ``httpx``, ``curl_cffi``, ``playwright``).
+6. Sem módulo satélite só de constantes: o módulo sem função nem classe importado só pela
+   própria unidade fragmenta a leitura, e as constantes moram em quem as usa. Fica permitido o
+   módulo leve que um ``schemas`` importa (o schema não pode importar o download, ver
+   ``tests/test_schemas_sem_modulo_de_pedido.py``) e o que outra unidade importa. O satélite
+   pequeno com função ou classe não tem regra (o tamanho que justifica separar varia): junta-se
+   por revisão.
+7. Schemas leves: módulos ``*schemas*.py`` de ``courts/`` e ``aggregators/`` (L4/L5) não alcançam
+   ``core/`` (L1) nem ``utils/`` (L3), direto ou por outro módulo, nem sob ``if TYPE_CHECKING``: o
+   contrato da entrada depende só de ``common/``, ``schemas/`` e de módulos leves do pacote, sem lista
+   de exceções.
 """
 
 from __future__ import annotations
@@ -31,7 +41,7 @@ import ast
 from collections import defaultdict
 from pathlib import Path
 
-from tests._ast_do_pacote import arvores_do_pacote
+from tests._ast_do_pacote import Funcao, arvores_do_pacote, nos_da_arvore
 
 CAMADA_FUNDACOES = 0
 CAMADA_INFRA = 1
@@ -60,7 +70,7 @@ MODULOS_L6: frozenset[str] = frozenset(
 )
 
 CLIENTES_HTTP_PROIBIDOS_EM_PARSE: frozenset[str] = frozenset({"requests", "httpx", "curl_cffi", "playwright"})
-MODULOS_IO_PROIBIDOS_EM_PARSE: frozenset[str] = frozenset({"core/http.py", "core/download.py"})
+MODULOS_IO_PROIBIDOS_EM_PARSE: frozenset[str] = frozenset({"core/http.py", "core/sessao.py", "core/download.py"})
 
 _CAMADA_POR_TOPO: dict[str, int] = {
     "common": CAMADA_FUNDACOES,
@@ -243,9 +253,10 @@ def _ciclos_com_type_checking(arvores: dict[str, ast.Module]) -> list[list[str]]
     return _sccs(adj)
 
 
-def _e_modulo_parse(rel: str) -> bool:
+def _e_modulo_de_raspador(rel: str, papel: str) -> bool:
+    """``rel`` é um módulo ``*<papel>*.py`` (``parse``, ``schemas``) de ``courts/`` ou ``aggregators/``."""
     topo = rel.split("/", 1)[0]
-    return topo in {"courts", "aggregators"} and "parse" in Path(rel).stem
+    return topo in {"courts", "aggregators"} and papel in Path(rel).stem
 
 
 def _externos_do_import(no: ast.Import | ast.ImportFrom) -> set[str]:
@@ -262,7 +273,7 @@ def _violacoes_parser_com_io(arvores: dict[str, ast.Module]) -> list[str]:
 
     mod_para_rel = {_modulo_de(rel): rel for rel in arvores}
     for rel, arvore in sorted(arvores.items()):
-        if not _e_modulo_parse(rel):
+        if not _e_modulo_de_raspador(rel, "parse"):
             continue
         alvos_proibidos: set[str] = set()
         for no, _ in _imports_com_contexto(arvore):
@@ -273,6 +284,32 @@ def _violacoes_parser_com_io(arvores: dict[str, ast.Module]) -> list[str]:
                 if alvo in MODULOS_IO_PROIBIDOS_EM_PARSE or "download" in Path(alvo).stem:
                     alvos_proibidos.add(alvo)
         violacoes.extend(f"{rel} -> {alvo}" for alvo in sorted(alvos_proibidos))
+    return violacoes
+
+
+def _violacoes_schema_pesado(arvores: dict[str, ast.Module]) -> list[str]:
+    """Os ``*schemas*.py`` de L4/L5 que alcançam ``core/`` ou ``utils/``, direto ou por outro módulo de L4/L5.
+
+    Cada violação sai como ``schema -> alvo``, com o caminho quando passa por outro módulo.
+    """
+    adj: dict[str, set[str]] = defaultdict(set)
+    for origem, destino, _ in _extrair_arestas(arvores):
+        adj[origem].add(destino)
+    violacoes: list[str] = []
+    for schema in sorted(rel for rel in arvores if _e_modulo_de_raspador(rel, "schemas")):
+        caminho: dict[str, list[str]] = {schema: [schema]}
+        pendentes = [schema]
+        while pendentes:
+            atual = pendentes.pop()
+            for alvo in sorted(adj.get(atual, ())):
+                if alvo in caminho:
+                    continue
+                caminho[alvo] = [*caminho[atual], alvo]
+                if camada_de(alvo) in {CAMADA_INFRA, CAMADA_ORQUESTRACAO}:
+                    violacoes.append(" -> ".join(caminho[alvo]))
+                elif camada_de(alvo) in {CAMADA_FAMILIAS, CAMADA_RASPADORES}:
+                    # ``common/`` e ``schemas/`` já não alcançam L1 nem L3 pela regra 1.
+                    pendentes.append(alvo)
     return violacoes
 
 
@@ -313,6 +350,25 @@ def _violacoes_de_isolamento(arvores: dict[str, ast.Module]) -> list[str]:
     return violacoes
 
 
+def _satelites_so_de_constantes(arvores: dict[str, ast.Module]) -> list[str]:
+    """Módulos sem função nem classe importados só pela própria unidade, e por nenhum ``schemas``.
+
+    ``__init__.py`` fica de fora: é o pacote, e não um satélite.
+    """
+    importadores: defaultdict[str, set[str]] = defaultdict(set)
+    for origem, destino, _ in _extrair_arestas(arvores):
+        importadores[destino].add(origem)
+    return [
+        f"{rel} <- {', '.join(sorted(importadores[rel]))}"
+        for rel, arvore in sorted(arvores.items())
+        if not rel.endswith("__init__.py")
+        and importadores[rel]
+        and all(unidade_de(origem) == unidade_de(rel) for origem in importadores[rel])
+        and not any("schemas" in Path(origem).stem for origem in importadores[rel])
+        and not any(isinstance(no, Funcao | ast.ClassDef) for no in nos_da_arvore(arvore))
+    ]
+
+
 def test_sem_ciclos_de_arquivo_em_runtime() -> None:
     ciclos = _ciclos_em_runtime(arvores_do_pacote())
     assert not ciclos, "Ciclos de import em runtime encontrados:\n" + "\n".join(
@@ -336,6 +392,14 @@ def test_parsers_sem_http_ou_download() -> None:
     )
 
 
+def test_schemas_de_raspador_sem_core_nem_utils() -> None:
+    violacoes = _violacoes_schema_pesado(arvores_do_pacote())
+    assert not violacoes, (
+        "Schema de raspador importa core/ ou utils/; o contrato da entrada vem de common/ ou schemas/ "
+        "(mova o helper puro para lá):\n" + "\n".join(violacoes)
+    )
+
+
 def test_camadas_sem_inversao() -> None:
     violacoes = _violacoes_de_camada(arvores_do_pacote())
     assert not violacoes, (
@@ -350,6 +414,35 @@ def test_isolamento_entre_unidades() -> None:
         "Acoplamento lateral proibido entre raspadores ou famílias (extraia para core/, utils/ ou _familia/):\n"
         + "\n".join(violacoes)
     )
+
+
+def test_sem_satelite_so_de_constantes() -> None:
+    satelites = _satelites_so_de_constantes(arvores_do_pacote())
+    assert not satelites, (
+        "Módulo só de constantes importado só pela própria unidade; mova as constantes para quem as usa "
+        "(se um importador importa o outro, para o importado):\n"
+        + "\n".join(satelites)
+    )
+
+
+def test_gate_pega_satelite_so_de_constantes() -> None:
+    """Prova do vermelho: reprova o satélite da própria unidade; o do schema, o de outra unidade e o com função, não."""
+    ficticias = {
+        "courts/trf9/client.py": ast.parse(
+            "from .constantes import A\nfrom .do_schema import B\nfrom .._familia.constantes import C\n"
+        ),
+        "courts/trf9/cjsg_download.py": ast.parse("from .constantes import A\nfrom .funcoes import f\n"),
+        "courts/trf9/constantes.py": ast.parse("A = 1\n"),
+        "courts/trf9/do_schema.py": ast.parse("B = 2\n"),
+        "courts/trf9/schemas.py": ast.parse("from .do_schema import B\n"),
+        "courts/trf9/funcoes.py": ast.parse("def f():\n    return 1\n"),
+        "courts/trf9/__init__.py": ast.parse("X = 1\n"),
+        "courts/__init__.py": ast.parse("from .trf9 import X\n"),
+        "courts/_familia/constantes.py": ast.parse("C = 3\n"),
+    }
+    assert _satelites_so_de_constantes(ficticias) == [
+        "courts/trf9/constantes.py <- courts/trf9/cjsg_download.py, courts/trf9/client.py"
+    ]
 
 
 def test_gate_pega_inversoes_ciclos_e_acoplamento_lateral() -> None:
@@ -368,6 +461,17 @@ def test_gate_pega_inversoes_ciclos_e_acoplamento_lateral() -> None:
         "utils/pagination/retomada.py": ast.parse("from juscraper.core.failures import X\n"),
         "schemas/types.py": ast.parse("from juscraper.core.http import Y\n"),
         "courts/stf/schemas.py": ast.parse("from .download import LIMITE\n"),
+        "courts/trf3/cjsg_schemas.py": ast.parse(
+            "from ...utils.params import informado\n"
+            "from ...common.avisos import avisar\n"
+            "from typing import TYPE_CHECKING\n"
+            "if TYPE_CHECKING:\n"
+            "    from juscraper.core.http import Y\n"
+        ),
+        "courts/trf3/schemas.py": ast.parse("from ...common.avisos import avisar\n"),
+        "courts/trf6/schemas.py": ast.parse("from .constantes import LIMITE\n"),
+        "courts/trf6/constantes.py": ast.parse("from ...utils.params import x\n"),
+        "utils/params.py": ast.parse(""),
         "courts/stf/download.py": ast.parse(
             "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from .schemas import S\n"
         ),
@@ -399,6 +503,12 @@ def test_gate_pega_inversoes_ciclos_e_acoplamento_lateral() -> None:
         "courts/tjpr/parse.py -> core/http.py",
         "courts/tjpr/parse.py -> courts/tjpr/download.py",
         "courts/tjpr/parse.py -> requests",
+    ]
+
+    assert _violacoes_schema_pesado(ficticias) == [
+        "courts/trf3/cjsg_schemas.py -> core/http.py",
+        "courts/trf3/cjsg_schemas.py -> utils/params.py",
+        "courts/trf6/schemas.py -> courts/trf6/constantes.py -> utils/params.py",
     ]
 
     violacoes = _violacoes_de_camada(ficticias)

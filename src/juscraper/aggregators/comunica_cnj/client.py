@@ -12,9 +12,10 @@ import pandas as pd
 import requests
 from pydantic import ValidationError
 
+from ...common.datas import converter_intervalo_usuario, ler_data_iso
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.parse_utils import ler_data_iso, tabela
-from ...utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
+from ...core.tabelas import tabela
+from ...utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from ...utils.pagination import (
     Contagem,
     PaginaEsperada,
@@ -26,7 +27,7 @@ from ...utils.pagination import (
     tabela_da_retomada,
 )
 from ...utils.pagination.laco import OpcoesDoLaco
-from ...utils.params import converter_intervalo_usuario, normalize_paginas, raise_on_extra_kwargs
+from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .download import BASE_URL, DEFAULT_HEADERS, build_listar_comunicacoes_params
 from .parse import RESPOSTA, ler_resposta, parse_items
 from .schemas import InputListarComunicacoesComunicaCNJ

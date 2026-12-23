@@ -9,9 +9,9 @@ import requests
 from ...common.avisos import avisar
 from ...common.cnj import clean_cnj
 from ...common.logging_cfg import redact_headers
+from ...core.corpo_json import exigir_json
 from ...core.failures import e_status
 from ...core.http import RaspadorHTTP, requisitar_pelo_raspador
-from ...core.parse_utils import exigir_json
 from .mappings import TIPOS_MOVIMENTACAO
 
 if TYPE_CHECKING:

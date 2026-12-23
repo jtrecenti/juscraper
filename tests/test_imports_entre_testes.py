@@ -22,11 +22,13 @@ A guarda lê todo ``.py`` de ``tests/`` (inclusive ``conftest.py`` e os scripts 
 from __future__ import annotations
 
 import ast
+import functools
+import re
 from pathlib import Path
 
 import pytest
 
-from tests._ast_do_pacote import arvore_do_teste
+from tests._ast_do_pacote import arvore_do_teste, textos_dos_testes
 
 # Marcador gate: análise estática, roda no CI só na perna de cobertura (CONTRIBUTING.md, Testes e CI).
 pytestmark = pytest.mark.gate
@@ -55,22 +57,47 @@ def _modulo_absoluto(raiz: Path, arquivo: Path, no: ast.ImportFrom) -> str:
     return ".".join([*base, *([no.module] if no.module else [])])
 
 
+# Filtro barato de texto: só analisa a AST se houver um import citando ``test_`` ou
+# ``from tests... / from . ... import (`` em várias linhas (evita ``ast.parse`` nos demais ~520 arquivos).
+_PODE_IMPORTAR_TESTE = re.compile(
+    r"\b(?:from|import)\s+(?:[^\n\\]|\\\r?\n)*\btest_"
+    r"|\bfrom(?:\s|\\\r?\n)+(?:\.+|tests\b)[\w.]*(?:\s|\\\r?\n)+import(?:\s|\\\r?\n)*\("
+)
+
+
+def _imports_da_arvore(raiz: Path, arquivo: Path, relativo: str, arvore: ast.Module) -> list[str]:
+    achados = []
+    for no in ast.walk(arvore):
+        if isinstance(no, ast.ImportFrom):
+            modulo = _modulo_absoluto(raiz, arquivo, no)
+            importados = [modulo, *(f"{modulo}.{alias.name}" for alias in no.names)]
+        elif isinstance(no, ast.Import):
+            importados = [alias.name for alias in no.names]
+        else:
+            continue
+        achados += [f"{relativo}:{no.lineno} importa {m}" for m in importados if _alvo_e_teste(raiz, m)]
+    return achados
+
+
+@functools.cache
+def _imports_do_repositorio() -> tuple[str, ...]:
+    achados: list[str] = []
+    for relativo, texto in textos_dos_testes().items():
+        if not _PODE_IMPORTAR_TESTE.search(texto):
+            continue
+        achados.extend(_imports_da_arvore(TESTES, TESTES / relativo, relativo, arvore_do_teste(relativo)))
+    return tuple(achados)
+
+
 def imports_entre_testes(raiz: Path = TESTES) -> list[str]:
     """Cada ``arquivo:linha`` de ``raiz`` que importa de um ``test_*.py``, com o módulo importado."""
+    if raiz == TESTES:
+        return list(_imports_do_repositorio())
     achados = []
     for arquivo in sorted(raiz.rglob("*.py")):
         relativo = arquivo.relative_to(raiz).as_posix()
-        # na árvore real, a guardada por processo; na pasta temporária dos metatestes, a lida na hora
-        arvore = arvore_do_teste(relativo) if raiz == TESTES else ast.parse(arquivo.read_text(encoding="utf-8"))
-        for no in ast.walk(arvore):
-            if isinstance(no, ast.ImportFrom):
-                modulo = _modulo_absoluto(raiz, arquivo, no)
-                importados = [modulo, *(f"{modulo}.{alias.name}" for alias in no.names)]
-            elif isinstance(no, ast.Import):
-                importados = [alias.name for alias in no.names]
-            else:
-                continue
-            achados += [f"{relativo}:{no.lineno} importa {m}" for m in importados if _alvo_e_teste(raiz, m)]
+        arvore = ast.parse(arquivo.read_text(encoding="utf-8"))
+        achados.extend(_imports_da_arvore(raiz, arquivo, relativo, arvore))
     return achados
 
 

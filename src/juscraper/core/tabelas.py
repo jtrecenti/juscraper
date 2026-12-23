@@ -1,0 +1,129 @@
+"""Tabelas de saída (``pandas``): montar, juntar e coagir colunas de data e de texto.
+
+``coerce_br_date_columns`` é o único conversor aceito em ``src/`` para a coluna
+``DD/MM/AAAA`` (ver ``tests/core/test_datas_br.py``).
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import date
+
+import pandas as pd
+
+from ..common.datas import e_data_ausente, ler_data_br
+from ..common.texto import normalizar_texto
+
+
+def coerce_date_columns(
+    df: pd.DataFrame,
+    cols: list[str],
+    *,
+    date_format: str | None = None,
+) -> pd.DataFrame:
+    """Coage colunas para ``date`` via ``pd.to_datetime(..., errors="coerce").dt.date``.
+
+    Mutação **in-place** + retorno; colunas ausentes são ignoradas.
+
+    Args:
+        df: DataFrame alvo.
+        cols: Nomes de coluna candidatas a normalizar.
+        date_format: Formato repassado a ``pd.to_datetime`` (``"ISO8601"``,
+            ``"%Y-%m-%d"``); ``None`` deixa o pandas inferir. Para ``DD/MM/AAAA``,
+            use :func:`coerce_br_date_columns`.
+
+    Returns:
+        O próprio ``df``.
+
+    Examples: Exemplo
+        >>> coerce_date_columns(df, ["data_julgamento"], date_format="%Y-%m-%d")
+    """
+    if df.empty:
+        return df
+    for col in cols:
+        if col in df.columns:
+            df[col] = pd.to_datetime(df[col], format=date_format, errors="coerce").dt.date
+    return df
+
+
+def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> pd.DataFrame:
+    """Troca por ``None`` a data com que o backend grava a que falta.
+
+    Um "zero" do sistema, como 01/01/1970 ou 30/12/1899; aplicada antes da
+    conversão das colunas. O marcador sai vazio, igual à célula que veio sem
+    data, e ``DATA_AUSENTE`` do ``parse.py`` do tribunal traz a medição dele.
+    Mutação in-place + retorno; colunas ausentes são ignoradas.
+
+    Args:
+        df: DataFrame alvo.
+        cols: Colunas de data a conferir.
+        marcador: A data que o backend grava no lugar da que falta.
+
+    Returns:
+        O próprio ``df``.
+    """
+    for col in cols:
+        if col in df.columns:
+            df[col] = df[col].map(lambda valor: None if e_data_ausente(valor, marcador) else valor)
+    return df
+
+
+def _ler_data_br_ou_nat(valor: object) -> object:
+    lido = ler_data_br(valor)
+    return pd.NaT if lido is None else lido
+
+
+def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
+    """Coage colunas ``DD/MM/AAAA`` para ``date`` com a regra estrita de :func:`ler_data_br`.
+
+    O texto fora do formato estrito vira ``NaT``. Mutação in-place + retorno;
+    colunas ausentes são ignoradas.
+
+    Args:
+        df: DataFrame alvo.
+        cols: Nomes de coluna candidatas a normalizar.
+
+    Returns:
+        O próprio ``df``.
+    """
+    if df.empty:
+        return df
+    for col in cols:
+        if col in df.columns:
+            df[col] = pd.Series([_ler_data_br_ou_nat(valor) for valor in df[col]], index=df.index, dtype=object)
+    return df
+
+
+def normalizar_colunas_texto(df: pd.DataFrame, colunas: Iterable[str]) -> pd.DataFrame:
+    """Aplica :func:`normalizar_texto` às ``colunas`` de ``df``; mutação in-place + retorno, ausentes ignoradas."""
+    for coluna in colunas:
+        if coluna in df.columns:
+            df[coluna] = df[coluna].map(normalizar_texto)
+    return df
+
+
+def tabela(linhas: list[dict], colunas: Iterable[str]) -> pd.DataFrame:
+    """DataFrame das linhas; sem linha, vazio com ``colunas`` (as da busca vazia)."""
+    return pd.DataFrame(linhas) if linhas else pd.DataFrame(columns=list(colunas))
+
+
+def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.DataFrame:
+    """Junta as tabelas com linhas (a vazia mudaria tipo e ordem das colunas); sem nenhuma, devolve ``vazia``."""
+    cheias = [tabela for tabela in tabelas if not tabela.empty]
+    return pd.concat(cheias, ignore_index=True) if cheias else vazia
+
+
+def sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
+    """A tabela das janelas sem a linha repetida pela ``chave`` (fica a primeira); sem a coluna, como veio.
+
+    A regra da divisão em janelas do eSAJ, com e sem ``retomada``
+    (:func:`~juscraper.utils.janelas.juntar_janelas` e ``_esaj/janelas.py::baixar_janelas``), e
+    das passadas do ``cjpg`` do eSAJ. A linha sem a chave (vazia ou ausente)
+    fica: sem o identificador, nada diz que ela repete outra, como na
+    conferência de páginas (``ConferenciaDePaginas``).
+    """
+    if chave not in tabela.columns:
+        return tabela
+    valores = tabela[chave]
+    com_chave = valores.notna() & (valores.astype(str).str.strip() != "")
+    repetida = com_chave & valores.where(com_chave).duplicated(keep="first")
+    return tabela[~repetida].reset_index(drop=True)

@@ -29,7 +29,7 @@ from typing import Any, Literal
 import pandas as pd
 
 from ...core.download import gravar_arquivo, pdf_ja_baixado
-from ...utils.pagination.retomada import (
+from ...utils.pagination import (
     OpcoesDaPasta,
     Retomada,
     baixar_com_retomada,
@@ -419,6 +419,7 @@ class EsajCpopgScraper(EsajSearchScraper):
                 registrada e nenhum arquivo dele pode ser lido, ou quando
                 ``path`` é um arquivo com extensão diferente de ``.html``. Ver
                 ``cpopg_parse_manager``.
+            FileNotFoundError: Quando ``path`` não existe.
         """
         if e_pasta_de_retomada(path):
             vazias = {

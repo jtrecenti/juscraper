@@ -20,11 +20,13 @@ import pandas as pd
 import requests
 from pydantic import ValidationError
 
+from ...common.datas import converter_intervalo_usuario
 from ...core.base import PastaDeDownloadMixin, mensagem_de_kwargs_inesperados
+from ...core.corpo_json import corpo_json
 from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.parse_utils import corpo_json, tabela
-from ...utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
+from ...core.tabelas import tabela
+from ...utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from ...utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
@@ -43,7 +45,7 @@ from ...utils.pagination import (
 )
 from ...utils.pagination.laco import OpcoesDoLaco
 from ...utils.pagination.retomada import OpcoesDaPasta
-from ...utils.params import converter_intervalo_usuario, normalize_paginas, raise_on_extra_kwargs
+from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from ._avisos import SEM_DATA_DE_JUNTADA, Limites, avisar_alcance, avisar_ordem_instavel
 from .download import (
     DEFAULT_HEADERS,

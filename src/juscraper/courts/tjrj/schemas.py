@@ -5,8 +5,9 @@ from typing import Annotated, Literal
 
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
+from ...common.datas import OpcoesDoIntervalo, validate_intervalo_datas
 from ...schemas import OutputCJSGBase, OutputDataPublicacaoMixin, OutputRelatoriaMixin, RetomadaMixin, SearchBase
-from ...utils.params import OpcoesDoIntervalo, exigir_algum_criterio, validate_intervalo_datas
+from ...schemas.cjsg import exigir_algum_criterio
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJRJScraper``.
 Competencia = Literal["1", "2", "3"]
@@ -106,7 +107,7 @@ class InputCJSGTJRJ(SearchBase, RetomadaMixin):
         # invertido; enviado mesmo assim, o portal devolve 0 documentos.
         inicio, fim = str(self.ano_inicio or ""), str(self.ano_fim or "")
         if inicio.isdigit() and fim.isdigit():
-            validate_intervalo_datas(inicio, fim, OpcoesDoIntervalo(max_dias=None, formato="%Y", rotulo="ano"))
+            validate_intervalo_datas(inicio, fim, OpcoesDoIntervalo(formato="%Y", rotulo="ano"))
         return self
 
 

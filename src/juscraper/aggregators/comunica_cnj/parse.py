@@ -4,7 +4,8 @@ from __future__ import annotations
 from typing import Any
 
 from ...common.cnj import format_cnj
-from ...core.parse_utils import RespostaComJson, corpo_json, normalizar_texto
+from ...common.texto import normalizar_texto
+from ...core.corpo_json import RespostaComJson, corpo_json
 from ...utils.pagination import RespostaJson
 
 #: Onde a resposta decodificada por :func:`ler_resposta` traz a contagem, as comunicações e o ``id`` de cada uma.

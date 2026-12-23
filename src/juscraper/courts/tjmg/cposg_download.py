@@ -33,15 +33,14 @@ from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_CAPTCHA_ESGOTADO,
     MOTIVOS_DEFINITIVOS,
-    LoteDeItens,
     avisar_falhas,
     capturar_falha_do_item,
-    consultar_em_lote,
     e_status,
     motivo_que_encerra,
 )
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote
 from juscraper.utils.pagination.retomada import Retomada
 
 from .captcha import STATUS_SESSAO_EXPIRADA, PortalCaptcha, exigir_captcha, repetir_revalidando
@@ -290,7 +289,7 @@ def baixar_numeros(
 ) -> tuple[list[dict], int]:
     """Os itens de :func:`cposg_download`, sem o aviso, e quantas paginas o captcha deixou sem consulta.
 
-    O laco e o de itens comum (:func:`~juscraper.core.failures.consultar_em_lote`).
+    O laco e o de itens comum (:func:`~juscraper.utils.consulta_em_lote.consultar_em_lote`).
     Com ``retomada``, cada numero vai para a pasta como
     ``tabela_do_item(item)`` (unidade ``item``), e o retorno traz so os
     numeros consultados nesta sessao. O numero invalido da colecao

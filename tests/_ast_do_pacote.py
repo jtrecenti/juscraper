@@ -23,7 +23,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import TypeGuard, TypeVar
 
-from juscraper.core.parse_utils import FORMATO_DATA_BR
+from juscraper.common.datas import FORMATO_DATA_BR
 
 RAIZ_PACOTE = Path(__file__).resolve().parents[1] / "src" / "juscraper"
 RAIZ_TESTES = Path(__file__).resolve().parent
@@ -56,6 +56,18 @@ def arvore_do_teste(rel: str) -> ast.Module:
     """
     arquivo = RAIZ_TESTES / rel
     return ast.parse(arquivo.read_text(encoding="utf-8"), filename=str(arquivo))
+
+
+def imports_do_teste(rel: str) -> tuple[ast.Import | ast.ImportFrom, ...]:
+    """Os ``import`` de ``tests/<rel>``, de uma árvore que não fica guardada.
+
+    Para o gate de duplicação, que lê os cerca de 650 arquivos das pastas e só
+    quer as linhas de ``import``: com :func:`arvore_do_teste`, as árvores
+    ocupariam cerca de 140 MB em cada worker até o fim da suíte.
+    """
+    arquivo = RAIZ_TESTES / rel
+    arvore = ast.parse(arquivo.read_text(encoding="utf-8"), filename=str(arquivo))
+    return tuple(no for no in ast.walk(arvore) if isinstance(no, ast.Import | ast.ImportFrom))
 
 
 @functools.cache
@@ -119,22 +131,31 @@ def nos_com_escopo(arvore: ast.AST) -> tuple[tuple[str, ast.AST, Funcao | None],
     ``"<módulo>"`` fora delas. A definição de classe ou função sai com o nome
     de quem a contém, e o corpo dela, com o nome dela.
     """
-
-    def visitar(no: ast.AST, escopo: str, funcao: Funcao | None) -> Iterator[tuple[str, ast.AST, Funcao | None]]:
-        for filho in ast.iter_child_nodes(no):
-            yield escopo, filho, funcao
-            if isinstance(filho, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                yield from visitar(filho, nome_qualificado(escopo, filho), filho)
-            elif isinstance(filho, ast.ClassDef):
-                yield from visitar(filho, nome_qualificado(escopo, filho), funcao)
-            else:
-                yield from visitar(filho, escopo, funcao)
-
-    return tuple(visitar(arvore, MODULO, None))
+    resultado: list[tuple[str, ast.AST, Funcao | None]] = []
+    pilha: list[tuple[str, ast.AST, Funcao | None]] = [
+        (MODULO, filho, None) for filho in reversed(list(ast.iter_child_nodes(arvore)))
+    ]
+    while pilha:
+        escopo, no, funcao = pilha.pop()
+        resultado.append((escopo, no, funcao))
+        funcao_filho: Funcao | None
+        if isinstance(no, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            escopo_filho, funcao_filho = nome_qualificado(escopo, no), no
+        elif isinstance(no, ast.ClassDef):
+            escopo_filho, funcao_filho = nome_qualificado(escopo, no), funcao
+        else:
+            escopo_filho, funcao_filho = escopo, funcao
+        pilha.extend((escopo_filho, filho, funcao_filho) for filho in reversed(list(ast.iter_child_nodes(no))))
+    return tuple(resultado)
 
 
 def nomes_publicos(arvore: ast.Module) -> set[str]:
     """Funções, classes e constantes públicas definidas no nível de módulo de ``arvore``."""
+    return {nome for nome in nomes_do_modulo(arvore) if not nome.startswith("_")}
+
+
+def nomes_do_modulo(arvore: ast.Module) -> set[str]:
+    """Funções, classes e constantes definidas no nível de módulo de ``arvore``, públicas ou não."""
     nomes: set[str] = set()
     for no in arvore.body:
         if isinstance(no, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef):
@@ -143,7 +164,7 @@ def nomes_publicos(arvore: ast.Module) -> set[str]:
             nomes.update(alvo.id for alvo in no.targets if isinstance(alvo, ast.Name))
         elif isinstance(no, ast.AnnAssign) and isinstance(no.target, ast.Name):
             nomes.add(no.target.id)
-    return {nome for nome in nomes if not nome.startswith("_")}
+    return nomes
 
 
 def nome_de(no: ast.AST) -> str | None:
@@ -212,7 +233,7 @@ def argumento_nomeado(chamada: ast.Call, nome: str) -> ast.expr | None:
     return next((valor for arg in opcoes if (valor := argumento_nomeado(arg, nome)) is not None), None)
 
 
-# Conversores da data do usuário em ``utils/params.py``.
+# Conversores da data do usuário em ``common/datas.py``.
 CONVERSORES_DA_DATA_DO_USUARIO = frozenset({"coerce_brazilian_date", "to_br_date"})
 
 

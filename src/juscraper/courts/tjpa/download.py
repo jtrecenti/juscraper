@@ -4,10 +4,11 @@ from datetime import date
 
 import requests
 
+from juscraper.common.datas import ler_data_iso
+from juscraper.core.corpo_json import exigir_json
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import exigir_json, ler_data_iso
-from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
+from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import Retomada, paginas_declaradas_json
 
 from .parse import RESPOSTA as _RESPOSTA

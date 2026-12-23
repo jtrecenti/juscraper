@@ -1,7 +1,8 @@
 """Lê as respostas da pesquisa de jurisprudência do TJBA."""
 import pandas as pd
 
-from juscraper.core.parse_utils import coerce_date_columns, normalizar_texto
+from juscraper.common.texto import normalizar_texto
+from juscraper.core.tabelas import coerce_date_columns
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [

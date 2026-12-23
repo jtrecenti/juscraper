@@ -7,6 +7,7 @@ from typing import ClassVar, Literal
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from ...common.avisos import avisar
+from ...common.datas import ler_data_usuario
 from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     AutoChunkMixin,
@@ -19,7 +20,6 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...utils.params import ler_data_usuario
 from .exceptions import FiltroDeDataIncompletoWarning
 
 # Valores aceitos em ``sort_by``.

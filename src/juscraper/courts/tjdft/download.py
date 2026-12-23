@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
-from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from ...utils.pagination.laco import OpcoesDoLaco
@@ -75,11 +75,9 @@ def cjsg_download(
     Returns:
         Os registros do JSON da API, na ordem das páginas.
     """
-    headers = {"Content-Type": "application/json"}
-
     def _fetch_page(pagina: int) -> dict:
         payload = build_cjsg_payload(inp, pagina - 1)
-        resp = request_fn("POST", base_url, json=payload, headers=headers, perfil="cjsg")
+        resp = request_fn("POST", base_url, json=payload, perfil="cjsg")
         return exigir_json(resp, dict)
 
     def _contagem(data: dict) -> Contagem:

@@ -3,7 +3,7 @@
 Uma linha de entrada vira uma linha de saída, com o caminho do arquivo ou o
 motivo da falha. O bloqueio anti-bot e o erro de gravação encerram o lote, e as
 linhas seguintes saem com o mesmo motivo, sem pedido
-(:func:`~juscraper.core.failures.consultar_em_lote`).
+(:func:`~juscraper.utils.consulta_em_lote.consultar_em_lote`).
 """
 
 from __future__ import annotations
@@ -20,13 +20,12 @@ from juscraper.common.celula import celula_vazia, texto_da_celula
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVOS_QUE_ENCERRAM,
-    LoteDeItens,
     avisar_falhas,
     capturar_falha_do_item,
-    consultar_em_lote,
     motivo_que_encerra,
 )
 from juscraper.schemas.mixins import RetomadaMixin
+from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote
 from juscraper.utils.pagination import (
     SEM_CHAMADA,
     Chamada,
@@ -253,7 +252,7 @@ class ColetaPorItem(Generic[_Item]):
     """O que :func:`coletar_linhas_por_item` acrescenta ao laço de itens: a tabela das linhas, a pasta e a nota.
 
     O laço (a consulta, o item sem consulta, a pausa e o item recusado) é o
-    :class:`~juscraper.core.failures.LoteDeItens` de ``lote``; aqui entra só o
+    :class:`~juscraper.utils.consulta_em_lote.LoteDeItens` de ``lote``; aqui entra só o
     que é da coleta de linhas.
 
     Attributes:

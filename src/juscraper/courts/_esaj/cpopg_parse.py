@@ -8,11 +8,12 @@ import pandas as pd
 from tqdm import tqdm
 
 from ...common.avisos import avisar
+from ...common.caminhos import ler_arquivo_ou_pasta
 from ...common.cnj import CNJ_FORMATADO_RE
 from ...common.texto import sem_acento
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
-from ...core.parse_utils import esvaziar_data_ausente
+from ...core.tabelas import esvaziar_data_ausente
 from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,
@@ -121,12 +122,19 @@ def cpopg_parse_manager(
             falha de leitura atrás de um resultado vazio. Com falha de download
             registrada, as tabelas saem vazias, com as linhas de falha em
             ``basicos``.
+        FileNotFoundError: Quando ``path`` não existe.
     """
-    root = Path(path)
-    if root.is_file():
-        unico = cpopg_parse_single(str(root))
-        return {**unico, 'basicos': ordenar_basicos(unico['basicos'])}
+    return ler_arquivo_ou_pasta(path, _ler_um_arquivo, lambda pasta: _ler_pasta(pasta, metodo, pedidos))
 
+
+def _ler_um_arquivo(arquivo: Path) -> dict[str, pd.DataFrame]:
+    """As tabelas do arquivo passado ao :func:`cpopg_parse_manager`; o erro de leitura propaga como veio."""
+    unico = cpopg_parse_single(str(arquivo))
+    return {**unico, 'basicos': ordenar_basicos(unico['basicos'])}
+
+
+def _ler_pasta(root: Path, metodo: str, pedidos: list | None) -> dict[str, pd.DataFrame]:
+    """As tabelas da pasta passada ao :func:`cpopg_parse_manager`, com as linhas de falha e o aviso delas."""
     # O download grava em <path>/cpopg/; o cposg, no mesmo download_path, em
     # <path>/cposg/, com os mesmos nomes de pasta. Só a pasta do cpopg entra.
     if (root / 'cpopg').is_dir():
@@ -135,7 +143,7 @@ def cpopg_parse_manager(
     with tqdm(files, desc="Processando documentos") as barra:
         parsed, falhas = _ler_arquivos(barra)
     if not parsed and not sem_arquivo:
-        raise _nothing_parsed_error(root, len(files), falhas)
+        raise nenhum_arquivo_lido(root, len(files), falhas)
     result = _com_falhas(parsed, falhas, sem_arquivo)
     avisar_falhas_de_processo(
         sem_arquivo,
@@ -227,16 +235,18 @@ def tabelas_vazias() -> dict[str, pd.DataFrame]:
     }
 
 
-def _nothing_parsed_error(root: Path, candidatos: int, falhas: list[tuple[Path, Exception]]) -> ValueError:
-    """Build the error for a directory where no CPOPG file could be parsed."""
+def nenhum_arquivo_lido(
+    root: Path, candidatos: int, falhas: list[tuple[Path, Exception]], consulta: str = "CPOPG",
+) -> ValueError:
+    """O erro da pasta da ``consulta`` (``"CPOPG"``, ``"CPOSG"``) de que nenhum arquivo de processo foi lido."""
     if candidatos == 0:
         return ValueError(
-            f"Nenhum arquivo do CPOPG lido em {root}: nenhum arquivo candidato "
+            f"Nenhum arquivo do {consulta} lido em {root}: nenhum arquivo candidato "
             "(.html de processo) encontrado no diretório."
         )
     arquivo, erro = falhas[0]
     return ValueError(
-        f"Nenhum arquivo do CPOPG lido em {root}: {candidatos} arquivo(s) candidato(s), "
+        f"Nenhum arquivo do {consulta} lido em {root}: {candidatos} arquivo(s) candidato(s), "
         f"{len(falhas)} com erro. Primeiro erro, em {arquivo.name}: {descrever_erro(erro)}"
     )
 

@@ -15,7 +15,6 @@ from typing import Any, cast
 
 import pandas as pd
 import pytest
-import requests
 import responses
 from pydantic import ValidationError
 from responses.registries import OrderedRegistry
@@ -25,13 +24,14 @@ from juscraper.aggregators.comunica_cnj.client import PISO_DATA_DISPONIBILIZACAO
 from juscraper.aggregators.comunica_cnj.download import BASE_URL
 from juscraper.aggregators.comunica_cnj.parse import ler_resposta, parse_items
 from juscraper.common.cnj import format_cnj
+from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import (
     assert_unknown_kwarg_raises,
     load_sample,
     params_enviados,
     relogio_do_intervalo,
+    resposta_falsa,
     timeout_enviado,
 )
 from tests.comunica_cnj._listar_comunicacoes_contract import _add_corpo
@@ -40,13 +40,6 @@ from tests.comunica_cnj._listar_comunicacoes_contract import _add_page as _add_s
 
 def _sample(nome: str) -> dict:
     return cast(dict, json.loads(load_sample("comunica_cnj", f"listar_comunicacoes/{nome}")))
-
-
-def _resposta(corpo: dict) -> requests.Response:
-    resposta = requests.Response()
-    resposta.status_code = 200
-    resposta._content = json.dumps(corpo).encode()  # noqa: SLF001 - Response sem rede, só com o corpo
-    return resposta
 
 
 def _add_page(sample: str, **builder_kwargs) -> None:
@@ -60,7 +53,7 @@ def test_ler_resposta_prioriza_items_sobre_itens():
     """Com as duas chaves, vale ``items``; o ``itens`` antigo só entra quando ``items`` falta."""
     corpo = {"count": 1, "items": [{"id": 1}], "itens": [{"id": 2}]}
 
-    assert cast(dict, ler_resposta(_resposta(corpo)))["items"] == [{"id": 1}]
+    assert cast(dict, ler_resposta(resposta_falsa(json.dumps(corpo))))["items"] == [{"id": 1}]
 
 
 def test_parse_items_le_o_texto_e_o_numero_em_copias():

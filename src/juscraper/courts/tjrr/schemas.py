@@ -8,7 +8,7 @@ from typing import Annotated, ClassVar, Literal
 from pydantic import Field, field_validator, model_validator
 
 from ...common.cnj import clean_cnj
-from ...core.parse_utils import ler_data_br
+from ...common.datas import ler_data_br
 from ...schemas import (
     NomeOuLista,
     OutputCJSGBase,

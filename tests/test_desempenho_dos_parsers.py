@@ -116,7 +116,6 @@ def _razao(caso: Caso, rodadas: int, *, desiste_acima_de: float = math.inf) -> f
     caso.parser()  # aquece os caches (seletores compilados, imports tardios)
     do_parser: list[float] = []
     da_regua: list[float] = []
-    gc.collect()
     gc.disable()
     try:
         for _ in range(rodadas):

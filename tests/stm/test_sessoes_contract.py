@@ -25,7 +25,7 @@ from juscraper.courts.stm.pautas_parse import COLUNAS as COLUNAS_PAUTAS
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
 from juscraper.courts.stm.sessoes_download import build_pauta_data
 from tests._helpers import corpo_form_enviado, load_sample
-from tests.stm._sessoes_contract import OUTRA_SESSAO, SESSAO_GRANDE, _add_pauta, _add_sessoes, _form, _json
+from tests.stm._sessoes_contract import OUTRA_SESSAO, SESSAO_GRANDE, _form, add_pauta, add_sessoes, amostra_json
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
@@ -44,8 +44,8 @@ def _stm(sleep_time: float = 0):
 @responses.activate
 def test_listar_sessoes_pede_as_paginas_pelo_start_e_le_o_total(pausas):
     """``recordsTotal`` 304 dá 4 páginas de 100; as pedidas saem com ``start`` 0 e 300, nesta ordem."""
-    _add_sessoes(1, _json("sessoes/todas_pagina_01.json"))
-    _add_sessoes(4, _json("sessoes/todas_pagina_04.json"))
+    add_sessoes(1, amostra_json("sessoes/todas_pagina_01.json"))
+    add_sessoes(4, amostra_json("sessoes/todas_pagina_04.json"))
 
     df = _stm(sleep_time=2).listar_sessoes(paginas=[1, 4])
 
@@ -63,7 +63,7 @@ def test_listar_sessoes_pede_as_paginas_pelo_start_e_le_o_total(pausas):
 
 @responses.activate
 def test_primeira_sessao_do_trimestre_sai_com_os_valores_do_eproc():
-    _add_sessoes(1, _json("sessoes/primeiro_trimestre_2024.json"), "01/01/2024", "31/03/2024")
+    add_sessoes(1, amostra_json("sessoes/primeiro_trimestre_2024.json"), "01/01/2024", "31/03/2024")
 
     df = _stm().listar_sessoes(data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/03/2024")
 
@@ -91,8 +91,8 @@ def test_primeira_sessao_do_trimestre_sai_com_os_valores_do_eproc():
 @responses.activate
 def test_sessao_marcada_sai_sem_hora_de_inicio():
     """As 4 últimas sessões ainda não aconteceram: ``HoraInicio`` vazia vira ``NaT``."""
-    _add_sessoes(1, _json("sessoes/todas_pagina_01.json"))
-    _add_sessoes(4, _json("sessoes/todas_pagina_04.json"))
+    add_sessoes(1, amostra_json("sessoes/todas_pagina_01.json"))
+    add_sessoes(4, amostra_json("sessoes/todas_pagina_04.json"))
 
     df = _stm().listar_sessoes(paginas=[1, 4]).tail(4)
 
@@ -102,8 +102,8 @@ def test_sessao_marcada_sai_sem_hora_de_inicio():
 
 @responses.activate
 def test_datas_vao_ao_eproc_em_dd_mm_aaaa_e_o_lado_que_falta_fica_aberto():
-    _add_sessoes(1, _json("sessoes/primeiro_trimestre_2024.json"), "01/01/2024", "31/03/2024")
-    _add_sessoes(1, _json("sessoes/primeiro_trimestre_2024.json"), "01/01/2024", None)
+    add_sessoes(1, amostra_json("sessoes/primeiro_trimestre_2024.json"), "01/01/2024", "31/03/2024")
+    add_sessoes(1, amostra_json("sessoes/primeiro_trimestre_2024.json"), "01/01/2024", None)
 
     _stm().listar_sessoes(data_julgamento_inicio="2024-01-01", data_julgamento_fim=datetime.date(2024, 3, 31))
     _stm().listar_sessoes(data_julgamento_inicio="01/01/2024")
@@ -115,7 +115,7 @@ def test_datas_vao_ao_eproc_em_dd_mm_aaaa_e_o_lado_que_falta_fica_aberto():
 
 @responses.activate
 def test_busca_sem_sessoes_devolve_as_colunas():
-    _add_sessoes(1, _json("sessoes/sem_sessoes.json"), "01/01/2010", "31/12/2010")
+    add_sessoes(1, amostra_json("sessoes/sem_sessoes.json"), "01/01/2010", "31/12/2010")
 
     df = _stm().listar_sessoes(data_julgamento_inicio="01/01/2010", data_julgamento_fim="31/12/2010")
 
@@ -127,7 +127,7 @@ def test_busca_sem_sessoes_devolve_as_colunas():
 @responses.activate
 def test_erro_do_eproc_em_xml_com_status_200_levanta():
     """O eproc responde 200 com XML no erro; sem a conferência do JSON, viraria busca vazia ou ``KeyError``."""
-    _add_sessoes(1, load_sample("stm", "sessoes/erro_data.xml"), "01/01/2024", "31/03/2024")
+    add_sessoes(1, load_sample("stm", "sessoes/erro_data.xml"), "01/01/2024", "31/03/2024")
 
     with pytest.raises(InvalidJSONResponseError, match="Incorrect DATE value"):
         _stm().listar_sessoes(data_julgamento_inicio="01/01/2024", data_julgamento_fim="31/03/2024")
@@ -152,10 +152,10 @@ def test_kwarg_desconhecido_cita_o_metodo_chamado_mesmo_com_data_em_date():
 
 @responses.activate
 def test_chave_nova_do_eproc_vai_para_outros_campos():
-    pagina = _json("sessoes/primeiro_trimestre_2024.json")
+    pagina = amostra_json("sessoes/primeiro_trimestre_2024.json")
     for registro in pagina["data"]:
         registro["NovaChave"] = "valor"
-    _add_sessoes(1, pagina)
+    add_sessoes(1, pagina)
 
     df = _stm().listar_sessoes(paginas=1)
 
@@ -164,20 +164,20 @@ def test_chave_nova_do_eproc_vai_para_outros_campos():
 
 @responses.activate
 def test_listar_sessoes_com_retomada_pede_so_a_pagina_que_faltou(tmp_path):
-    _add_sessoes(1, _json("sessoes/todas_pagina_01.json"))
-    _add_sessoes(4, _json("sessoes/todas_pagina_04.json"))
+    add_sessoes(1, amostra_json("sessoes/todas_pagina_01.json"))
+    add_sessoes(4, amostra_json("sessoes/todas_pagina_04.json"))
     sem_retomada = _stm().listar_sessoes(paginas=[1, 4])
     responses.reset()
 
-    _add_sessoes(1, _json("sessoes/todas_pagina_01.json"))
-    _add_sessoes(4, requests.ConnectionError("queda na página 4"))
+    add_sessoes(1, amostra_json("sessoes/todas_pagina_01.json"))
+    add_sessoes(4, requests.ConnectionError("queda na página 4"))
     with pytest.raises(ColetaParcialError) as erro:
         _stm().listar_sessoes(paginas=[1, 4], retomada=tmp_path)
     assert len(erro.value.resultado) == 100
     responses.reset()
 
-    _add_sessoes(1, _json("sessoes/todas_pagina_01.json"))
-    _add_sessoes(4, _json("sessoes/todas_pagina_04.json"))
+    add_sessoes(1, amostra_json("sessoes/todas_pagina_01.json"))
+    add_sessoes(4, amostra_json("sessoes/todas_pagina_04.json"))
     df = _stm().listar_sessoes(paginas=[1, 4], retomada=tmp_path)
 
     # A página 1 é pedida de novo pelo total, como no cjsg; a 4, a que faltou.
@@ -190,7 +190,7 @@ def test_listar_sessoes_com_retomada_pede_so_a_pagina_que_faltou(tmp_path):
 
 @responses.activate
 def test_pauta_de_uma_sessao_com_os_processos_em_ordem(recwarn):
-    _add_pauta(SESSAO_GRANDE, 0, _json("pautas/pauta_38_processos.json"))
+    add_pauta(SESSAO_GRANDE, 0, amostra_json("pautas/pauta_38_processos.json"))
 
     df = _stm().pautas(SESSAO_GRANDE)
 
@@ -213,7 +213,7 @@ def test_pauta_de_uma_sessao_com_os_processos_em_ordem(recwarn):
 
 def _trechos(primeiro: int) -> tuple[dict[str, Any], dict[str, Any]]:
     """A pauta de 38 processos partida em dois trechos, como o eproc a entregaria com ``length`` menor."""
-    pagina = _json("pautas/pauta_38_processos.json")
+    pagina = amostra_json("pautas/pauta_38_processos.json")
     um, dois = copy.deepcopy(pagina), copy.deepcopy(pagina)
     um["data"], dois["data"] = pagina["data"][:primeiro], pagina["data"][primeiro:]
     return um, dois
@@ -222,8 +222,8 @@ def _trechos(primeiro: int) -> tuple[dict[str, Any], dict[str, Any]]:
 @responses.activate
 def test_pauta_que_vem_em_dois_trechos_pede_o_resto_pelo_start():
     um, dois = _trechos(20)
-    _add_pauta(SESSAO_GRANDE, 0, um)
-    _add_pauta(SESSAO_GRANDE, 20, dois)
+    add_pauta(SESSAO_GRANDE, 0, um)
+    add_pauta(SESSAO_GRANDE, 20, dois)
 
     df = _stm().pautas([SESSAO_GRANDE])
 
@@ -237,9 +237,9 @@ def test_pauta_com_processo_repetido_falha_so_aquela_sessao():
     um, _ = _trechos(20)
     repetido = copy.deepcopy(um)
     repetido["data"] = um["data"][:18]
-    _add_pauta(SESSAO_GRANDE, 0, um)
-    _add_pauta(SESSAO_GRANDE, 20, repetido)
-    _add_pauta(OUTRA_SESSAO, 0, _json("pautas/pauta_38_processos.json"))
+    add_pauta(SESSAO_GRANDE, 0, um)
+    add_pauta(SESSAO_GRANDE, 20, repetido)
+    add_pauta(OUTRA_SESSAO, 0, amostra_json("pautas/pauta_38_processos.json"))
 
     with pytest.warns(UserWarning, match=rf"sessão {SESSAO_GRANDE}: {MOTIVO_RESPOSTA_INESPERADA}"):
         df = _stm().pautas([SESSAO_GRANDE, OUTRA_SESSAO])
@@ -254,7 +254,7 @@ def test_pauta_com_processo_repetido_falha_so_aquela_sessao():
 @responses.activate
 def test_pauta_vazia_avisa_e_nao_sai_linha():
     desconhecida = "9" * 30
-    _add_pauta(desconhecida, 0, _json("pautas/sessao_desconhecida.json"))
+    add_pauta(desconhecida, 0, amostra_json("pautas/sessao_desconhecida.json"))
 
     with pytest.warns(UserWarning, match=f"não trouxe processo pautado em 1 sessão.*{desconhecida}"):
         df = _stm().pautas(desconhecida)
@@ -290,7 +290,7 @@ def test_lote_encerrado_guarda_o_id_das_sessoes_nao_pedidas(mocker):
 
 @responses.activate
 def test_erro_em_xml_na_pauta_vira_motivo():
-    _add_pauta(SESSAO_GRANDE, 0, load_sample("stm", "sessoes/erro_data.xml"))
+    add_pauta(SESSAO_GRANDE, 0, load_sample("stm", "sessoes/erro_data.xml"))
 
     with pytest.warns(UserWarning, match="json_invalido"):
         df = _stm().pautas(SESSAO_GRANDE)
@@ -301,19 +301,19 @@ def test_erro_em_xml_na_pauta_vira_motivo():
 
 @responses.activate
 def test_pautas_com_retomada_pedem_so_a_sessao_que_falhou(tmp_path):
-    pauta = _json("pautas/pauta_38_processos.json")
-    _add_pauta(SESSAO_GRANDE, 0, pauta)
-    _add_pauta(OUTRA_SESSAO, 0, pauta)
+    pauta = amostra_json("pautas/pauta_38_processos.json")
+    add_pauta(SESSAO_GRANDE, 0, pauta)
+    add_pauta(OUTRA_SESSAO, 0, pauta)
     sem_retomada = _stm().pautas([SESSAO_GRANDE, OUTRA_SESSAO])
     responses.reset()
 
-    _add_pauta(SESSAO_GRANDE, 0, pauta)
-    _add_pauta(OUTRA_SESSAO, 0, requests.ConnectionError("queda"))
+    add_pauta(SESSAO_GRANDE, 0, pauta)
+    add_pauta(OUTRA_SESSAO, 0, requests.ConnectionError("queda"))
     with pytest.warns(UserWarning, match="conexao"):
         _stm().pautas([SESSAO_GRANDE, OUTRA_SESSAO], retomada=tmp_path)
     responses.reset()
 
-    _add_pauta(OUTRA_SESSAO, 0, pauta)
+    add_pauta(OUTRA_SESSAO, 0, pauta)
     df = _stm().pautas([SESSAO_GRANDE, OUTRA_SESSAO], retomada=tmp_path)
 
     assert [f["idSessao"] for f in _forms()] == [OUTRA_SESSAO]
@@ -323,13 +323,13 @@ def test_pautas_com_retomada_pedem_so_a_sessao_que_falhou(tmp_path):
 @responses.activate
 def test_pauta_vazia_com_retomada_e_pedida_de_novo(tmp_path):
     """A sessão marcada sem pauta ainda pode ganhar processos: a retomada pede de novo a pauta que veio vazia."""
-    _add_pauta(SESSAO_GRANDE, 0, _json("pautas/sessao_desconhecida.json"))
+    add_pauta(SESSAO_GRANDE, 0, amostra_json("pautas/sessao_desconhecida.json"))
     with pytest.warns(UserWarning, match="não trouxe processo pautado"):
         vazia = _stm().pautas(SESSAO_GRANDE, retomada=tmp_path)
     assert vazia.empty
     responses.reset()
 
-    _add_pauta(SESSAO_GRANDE, 0, _json("pautas/pauta_38_processos.json"))
+    add_pauta(SESSAO_GRANDE, 0, amostra_json("pautas/pauta_38_processos.json"))
     df = _stm().pautas(SESSAO_GRANDE, retomada=tmp_path)
 
     assert [f["idSessao"] for f in _forms()] == [SESSAO_GRANDE]

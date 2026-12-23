@@ -10,7 +10,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from juscraper.courts.trf3.download import APLICACAO_1G, APLICACAO_2G
+from juscraper.courts.trf3.client import APLICACAO_1G, APLICACAO_2G
 from tests import _pje_api
 
 SAMPLES = Path(__file__).parent / "samples"

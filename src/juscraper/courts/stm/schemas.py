@@ -10,7 +10,8 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from ...common.celula import celula_vazia
-from ...core.parse_utils import FORMATO_DATA_BR
+from ...common.datas import FORMATO_DATA_BR, converter_intervalo_usuario
+from ...common.identidade import ImpressaoNaIdentidade
 from ...schemas import OutputCJSGBase, SearchBase
 from ...schemas.lote import IdsDoLote, Recusa
 from ...schemas.mixins import (
@@ -21,8 +22,6 @@ from ...schemas.mixins import (
     PaginasMixin,
     RetomadaMixin,
 )
-from ...utils.pagination import ImpressaoNaIdentidade
-from ...utils.params import converter_intervalo_usuario
 
 TipoModal = Literal["referencia_legislativa", "notas", "thesaurus"]
 TIPOS_MODAL: tuple[TipoModal, ...] = ("referencia_legislativa", "notas", "thesaurus")

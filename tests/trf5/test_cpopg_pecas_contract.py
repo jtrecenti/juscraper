@@ -29,7 +29,7 @@ from tests.trf5._cpopg import (
     _peca,
     _peca_redirecionada_ao_login,
     _pedidos,
-    _registrar_ate_o_detalhe,
+    registrar_ate_o_detalhe,
 )
 
 
@@ -41,7 +41,7 @@ def test_peca_redirecionada_ao_formulario_nao_vira_arquivo(tmp_path) -> None:
     ``pecas_falhas`` com ``resposta_inesperada`` e o processo segue com o detalhe.
     """
     detail = load_sample_bytes("trf5", "cpopg/detail_normal.html")
-    _registrar_ate_o_detalhe()
+    registrar_ate_o_detalhe()
     responses.add(responses.GET, DOC_URL, status=302, headers={"Location": LIST_URL})
     (id_peca,) = [doc_id for _, doc_id in extract_documento_urls(detail.decode("latin-1"))]
 

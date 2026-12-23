@@ -16,10 +16,10 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.common.janelas_de_data import partir_ao_meio
+from juscraper.common.datas import partir_ao_meio
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpa import download
-from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
+from juscraper.utils.divisao import RespostaInesperadaDaDivisaoError
 from tests._helpers import load_sample
 from tests.tjpa._cjsg_auto_chunk_contract import HOJE, _portal
 
@@ -53,7 +53,7 @@ def test_sample_real_no_teto_divide_e_confere_as_datas_da_janela(mocker):
     coleta para em vez de descer até cada dia.
     """
     mocker.patch("time.sleep")
-    mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=date.fromisoformat(HOJE))
+    mocker.patch("juscraper.utils.divisao.coleta.hoje", return_value=date.fromisoformat(HOJE))
     responses.add(responses.POST, download.BASE_URL, body=load_sample("tjpa", "cjsg/teto_sem_termo.json"))
 
     with (

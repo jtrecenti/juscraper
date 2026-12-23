@@ -157,3 +157,28 @@ def test_catalogos_lidos_le_cada_lista_uma_vez_e_nao_guarda_a_falha():
         relatores.valor("Novo Relator")
     assert catalogos.ler("classe", lambda: ler("classe")).valor("classe") == "classe"
     assert lidas == ["relator", "relator", "classe"]
+
+
+def test_parecidos_mantem_empate_alfabetico_com_cache():
+    """O cache de trechos repetidos preserva a ordem e o desempate alfabético entre candidatos empatados."""
+    # Candidatos sem o termo ``zzz`` empatam no topo com candidatos que têm ``zzz`` fora do nome;
+    # a poda por piso não pode descartar empates que vencem na ordem alfabética.
+    opcoes = _opcoes(
+        Opcao("AAAA > Dano Moral 1", "1", atalhos=("Dano Moral 1",)),
+        Opcao("AAAA > Dano Moral 2", "2", atalhos=("Dano Moral 2",)),
+        Opcao("BBBB > Dano Moral 3", "3", atalhos=("Dano Moral 3",)),
+        Opcao("CCCC > Dano Moral 4", "4", atalhos=("Dano Moral 4",)),
+        Opcao("DDDD > Dano Moral 5", "5", atalhos=("Dano Moral 5",)),
+        Opcao("ZZZZ > Dano Moral 6", "6", atalhos=("Dano Moral 6",)),
+        Opcao("ZZZZ > Dano Moral 7", "7", atalhos=("Dano Moral 7",)),
+    )
+    with pytest.raises(ValueError, match="mais parecidos") as erro:
+        opcoes.valores(["Dano Moral 9"])
+    esperado = [
+        "AAAA > Dano Moral 1",
+        "AAAA > Dano Moral 2",
+        "BBBB > Dano Moral 3",
+        "CCCC > Dano Moral 4",
+        "DDDD > Dano Moral 5",
+    ]
+    assert str(esperado) in str(erro.value)

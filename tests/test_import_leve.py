@@ -14,6 +14,7 @@ Cada teste roda um subprocesso Python limpo e confere ``sys.modules`` depois do
 
 from __future__ import annotations
 
+import functools
 import subprocess
 import sys
 from importlib.metadata import version
@@ -60,11 +61,32 @@ def _importar(codigo: str) -> set[str]:
     return set(resultado.stdout.split())
 
 
-def _conferir_orcamento(modulo: str, esperadas: frozenset[str]) -> None:
-    carregados = _importar(f"import {modulo}")
+def _modulo_l0(rel: str) -> str:
+    caminho = Path(rel).with_suffix("")
+    if caminho.name == "__init__":
+        caminho = caminho.parent
+    return "juscraper." + ".".join(caminho.parts)
+
+
+_L0_MODULOS: tuple[str, ...] = tuple(_modulo_l0(rel) for rel in MODULOS_L0)
+
+
+@functools.lru_cache(maxsize=1)
+def _carregados_l0() -> set[str]:
+    """Importa todos os módulos L0 num só subprocesso; se a união for limpa, cada um é limpo."""
+    imports = "; ".join(f"import {modulo}" for modulo in _L0_MODULOS)
+    return _importar(imports)
+
+
+def _clientes_e_pesadas(carregados: set[str]) -> tuple[set[str], set[str]]:
+    """Os raspadores e as dependências pesadas entre os módulos ``carregados``."""
     clientes = {m for m in carregados if m.startswith("juscraper.") and m.endswith(".client")}
+    return clientes, {m.partition(".")[0] for m in carregados} & DEPENDENCIAS_PESADAS
+
+
+def _conferir_orcamento(modulo: str, esperadas: frozenset[str]) -> None:
+    clientes, pesadas = _clientes_e_pesadas(_importar(f"import {modulo}"))
     assert not clientes, f"{modulo} carregou raspadores: {clientes}"
-    pesadas = {m.partition(".")[0] for m in carregados} & DEPENDENCIAS_PESADAS
     assert not pesadas - esperadas, f"{modulo} passou a carregar {pesadas - esperadas}"
     assert not esperadas - pesadas, f"Retire {esperadas - pesadas} do orçamento de {modulo}"
 
@@ -108,7 +130,6 @@ def test_import_schemas() -> None:
 
 @pytest.mark.parametrize("rel", MODULOS_L0)
 def test_import_modulo_l0(rel: str) -> None:
-    caminho = Path(rel).with_suffix("")
-    if caminho.name == "__init__":
-        caminho = caminho.parent
-    _conferir_orcamento("juscraper." + ".".join(caminho.parts), frozenset())
+    # O orçamento de L0 é vazio: com a união dos imports limpa, cada módulo é limpo.
+    if _clientes_e_pesadas(_carregados_l0()) != (set(), set()):
+        _conferir_orcamento(_modulo_l0(rel), frozenset())

@@ -27,6 +27,7 @@ from .._esaj.falhas_processo import (
     avisar_falhas_de_processo,
     motivos_da_pasta,
 )
+from .._esaj.forms import campos_comuns_cjsg
 from .._esaj.retomada import ler_pasta_do_esaj
 from .._esaj.schemas import InputCJSGEsajBase
 from .cposg_download import baixar_cposg
@@ -34,7 +35,6 @@ from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
 from .eproc.parse import Endpoint
 from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
 from .exceptions import QueryTooLongError
-from .forms import build_tjsp_cjsg_body
 from .schemas import InputCJPGTJSP, InputCJSGTJSP, InputCPOSGTJSP
 
 HEADERS_DE_CHROME: Mapping[str, str] = MappingProxyType({
@@ -306,7 +306,31 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         return self._ler_por_fonte("cjsg", path, self._cjsg_parse)
 
     def _build_cjsg_body(self, inp: InputCJSGEsajBase) -> dict:
-        return build_tjsp_cjsg_body(cast(InputCJSGTJSP, inp))
+        """Corpo do POST de ``cjsg/resultadoCompleta.do`` no TJSP.
+
+        Diverge do corpo do eSAJ-puro
+        (:func:`juscraper.courts._esaj.forms.build_cjsg_form_body`) em três
+        pontos:
+
+        - Não envia ``conversationId``: o formulário do TJSP traz o input vazio, e a
+          página de ``trocaDePagina.do`` não o devolve, então não há valor a repassar
+          na paginação (conferido ao vivo em 16/11/2026).
+        - Não envia ``dados.dtPublicacaoInicio/Fim``: o formulário do TJSP só
+          filtra por julgamento.
+        - Mapeia ``baixar_sg`` em ``dados.origensSelecionadas`` (``"T"`` com
+          ``True``, ``"R"`` com ``False``): a API pública do TJSP sempre expôs o
+          toggle booleano, e não ``origem``.
+
+        ``tests/fixtures/capture/_util.py::make_tjsp_cjsg_body`` espelha esta
+        saída para os contratos offline conferirem o payload.
+        """
+        tjsp = cast(InputCJSGTJSP, inp)
+        return {
+            **campos_comuns_cjsg(tjsp),
+            "dados.ordenacao": "dtPublicacao",
+            "dados.origensSelecionadas": "T" if tjsp.baixar_sg else "R",
+            "tipoDecisaoSelecionados": "A" if tjsp.tipo_decisao == "acordao" else "D",
+        }
 
     # --- cjpg -----------------------------------------------------------
 
@@ -525,6 +549,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             tabela = self.cposg_parse(self._cposg_na_retomada(inp))
             avisar_falhas_da_pasta(tabela, "processo", "TJSPScraper.cposg", "Eles saem no DataFrame")
             return tabela
+        # Lote vazio: nada foi pedido, e o parse da pasta sem processo levantaria.
+        if not ids:
+            return tabela_vazia()
         with pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
             # Como no cpopg: o parse lê as falhas do download e avisa uma vez só.
             self._baixar_cposg(ids, str(pasta))
@@ -607,12 +634,17 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         A pasta de ``retomada`` se lê sem aviso, que sai no download.
 
         Args:
-            path: Pasta do download (ou a subpasta ``cposg`` dela), ou a pasta
-                de ``retomada``.
+            path: Arquivo HTML de um processo, pasta do download (ou a
+                subpasta ``cposg`` dela), ou a pasta de ``retomada``.
 
         Returns:
             Uma linha por processo, com ``processo``, os dados do processo e
                 ``motivo_falha``.
+
+        Raises:
+            FileNotFoundError: Quando ``path`` não existe.
+            ValueError: Quando a pasta não tem arquivo de processo nem falha
+                de download registrada, como no :meth:`cpopg_parse`.
         """
         return ler_pasta_do_esaj(
             path,

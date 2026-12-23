@@ -7,7 +7,7 @@ import re
 from hypothesis import given
 from hypothesis import strategies as st
 
-from juscraper.core.parse_utils import clean_html, html_para_texto, normalizar_texto
+from juscraper.common.texto import clean_html, html_para_texto, normalizar_texto
 
 _SUJEIRA = ("\r", "\xa0", "\xad", "\u200b", "‌", "‍")
 _TEXTO_SUJO = st.lists(st.one_of(st.characters(), st.sampled_from(["\r\n", *_SUJEIRA, "\n"]))).map("".join)

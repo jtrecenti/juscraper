@@ -36,9 +36,10 @@ from juscraper.courts._esaj import acordao as esaj_acordao
 from juscraper.courts._esaj import pasta as esaj_pasta
 from juscraper.courts._pje_api import download as pje_api
 from juscraper.courts.stm import inteiro_teor as stm
-from juscraper.courts.trf3.download import APLICACAO_1G
+from juscraper.courts.trf3.client import APLICACAO_1G
 from juscraper.courts.tse import download as tse
 from tests._ast_do_pacote import (
+    achados_no_pacote,
     argumento_nomeado,
     arvores_do_pacote,
     nome_chamado,
@@ -48,6 +49,7 @@ from tests._ast_do_pacote import (
     nos_da_arvore,
 )
 from tests._helpers import PDF_FALSO, load_sample_bytes
+from tests._tooling import exigir_sem_sobra
 
 PDFS_REAIS = [
     ("tjms", "sentenca/getpdf.pdf"),
@@ -264,21 +266,23 @@ def test_temporario_so_pelo_helper():
     Reprova o texto ``.tmp`` em qualquer outro módulo, salvo os de
     :data:`TEMPORARIOS_PROPRIOS`.
     """
-    achados = [
-        f"{rel}:{no.lineno}"
-        for rel, arvore in arvores_do_pacote().items()
-        if rel != "core/download.py" and rel not in TEMPORARIOS_PROPRIOS
-        for no in nos_da_arvore(arvore)
+    com_tmp = achados_no_pacote(lambda arvore: [
+        no.lineno for no in nos_da_arvore(arvore)
         if isinstance(no, ast.Constant) and isinstance(no.value, str) and no.value.endswith(".tmp")
+    ])
+    com_tmp.pop("core/download.py", None)
+    achados = [
+        f"{rel}:{linha}" for rel, linhas in com_tmp.items() if rel not in TEMPORARIOS_PROPRIOS for linha in linhas
     ]
     assert achados == [], "use juscraper.core.download.gravar_arquivo / gravar_textos (ou temporario)"
+    exigir_sem_sobra("TEMPORARIOS_PROPRIOS", TEMPORARIOS_PROPRIOS, com_tmp)
 
 
 #: Gravações em disco fora de ``core/download.py`` que não passam pelo helper, por ``módulo::função``, com o motivo.
 GRAVACOES_PROPRIAS = {
     "core/captcha.py::decifrar_captcha": "a imagem do captcha para o txtcaptcha, apagada depois; não é saída",
     "aggregators/_pdpj_sso/cache.py::salvar_credencial": "o token vai por mkstemp (0o600) e replace, atômico",
-    "utils/pagination/retomada.py::travar_pasta": "a trava da pasta, aberta para o flock, em que nada se escreve",
+    "utils/pagination/pasta.py::travar_pasta": "a trava da pasta, aberta para o flock, em que nada se escreve",
 }
 
 #: ``modo`` de ``open`` que escreve: ``w`` (trunca), ``a`` (acrescenta), ``x`` (cria) e ``+`` (lê e escreve).
@@ -478,7 +482,6 @@ GRAVACOES_DE_ARQUIVO = {
     "core/download.py": "baixar_pdf, que confere o PDF no destino antes de pedir",
     "core/pecas.py": "baixar_pecas, que confere o destino (arquivo_ja_baixado) antes de pedir a peça",
     "courts/_esaj/acordao.py": "o destino só se conhece no meio do fluxo, e pdf_ja_baixado vem antes dos pedidos",
-    "utils/pagination/retomada.py": "a pasta da retomada (manifesto e tabelas), não um download",
     "aggregators/falcao/download.py": "as páginas JSON da coleta, conferidas pela retomada do Falcão",
     "courts/_esaj/download.py": "as páginas do cjsg, em pasta nova a cada chamada (pasta_da_chamada)",
     "courts/_esaj/cjpg_download.py": "o HTML de depuração da contagem que falha, na pasta do download",
@@ -497,11 +500,11 @@ def test_gravar_arquivo_so_onde_o_destino_e_conferido():
     por ``core/pecas.py``; outro módulo entra em :data:`GRAVACOES_DE_ARQUIVO`
     com o motivo.
     """
+    chamam = achados_no_pacote(lambda arvore: [
+        no.lineno for no in nos_da_arvore(arvore) if isinstance(no, ast.Call) and nome_chamado(no) == "gravar_arquivo"
+    ])
     achados = [
-        f"{rel}:{no.lineno}"
-        for rel, arvore in arvores_do_pacote().items()
-        if rel not in GRAVACOES_DE_ARQUIVO
-        for no in nos_da_arvore(arvore)
-        if isinstance(no, ast.Call) and nome_chamado(no) == "gravar_arquivo"
+        f"{rel}:{linha}" for rel, linhas in chamam.items() if rel not in GRAVACOES_DE_ARQUIVO for linha in linhas
     ]
     assert achados == [], "use baixar_pdf ou core.pecas.baixar_pecas, que conferem o destino antes de pedir"
+    exigir_sem_sobra("GRAVACOES_DE_ARQUIVO", GRAVACOES_DE_ARQUIVO, chamam)

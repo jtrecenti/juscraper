@@ -39,7 +39,7 @@ from juscraper.courts.tjsp.eproc.busca import (
     corpo_da_busca,
 )
 from juscraper.courts.tjsp.eproc.parse import PaginaDoEprocInesperadaError, ler_pagina
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 from tests._helpers import corpo_enviado, load_sample_bytes
 
 CJSG_DO_ESAJ = "https://esaj.tjsp.jus.br/cjsg"
@@ -428,10 +428,11 @@ def test_ambos_com_retomada_em_outro_dia_cobre_o_mesmo_intervalo_nas_duas_fontes
     _no_dia(mocker, datetime(2026, 12, 2, 12, tzinfo=UTC))
     _responder_ao_esaj("cjsg/numero_recurso.html")
     _responder("cjsg/eproc_colegio_recursal.html")
-    with warnings.catch_warnings(record=True) as avisos:  # também o da data mostrada fora do intervalo, do sample
-        warnings.simplefilter("always")
+    with (
+        pytest.warns(UserWarning, match="fora do intervalo pedido"),  # o da data mostrada fora do intervalo, do sample
+        pytest.warns(UserWarning, match="primeira sessão desta retomada"),
+    ):
         df = tjsp.cjsg(fonte="ambos", retomada=str(pasta), **busca)
-    assert any("primeira sessão desta retomada" in str(aviso.message) for aviso in avisos)
 
     no_esaj = [
         corpo_enviado(call.request) for call in responses.calls

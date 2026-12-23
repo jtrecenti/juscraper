@@ -23,7 +23,7 @@ from juscraper.core.exceptions import (
     WafChallengeError,
     causa_original,
 )
-from juscraper.core.http import CompressaoNaoSuportadaError
+from juscraper.core.sessao import CompressaoNaoSuportadaError
 from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNaoEncontradoError
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, PastaInesperadaError
 from juscraper.courts.tjmt.download import TJMTJSONInvalidoError
