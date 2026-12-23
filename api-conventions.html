@@ -2285,6 +2285,13 @@ e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas<
 a linha gravada sem falha cujo arquivo não está mais no caminho gravado
 (porque foi apagado ou movido) é baixada de novo; se o novo pedido
 falha, a linha sai sem caminho e com o <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> dele;</p></li>
+<li><p>no <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> com <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code> do TRF5 e do TJPE, e no <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e
+no <code class="docutils literal notranslate"><span class="pre">cposg</span></code> com <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code> do TRF1 e do TRF3, o processo
+gravado com uma peça de <code class="docutils literal notranslate"><span class="pre">pecas</span></code> que não está mais no caminho gravado é
+consultado de novo, e só as peças que faltam são baixadas; a peça que
+falha vai para <code class="docutils literal notranslate"><span class="pre">pecas_falhas</span></code>, e a consulta que falha troca a linha
+gravada pela linha de falha, com o motivo, que a retomada seguinte pede
+de novo se o motivo for passageiro;</p></li>
 <li><p>o aviso de falhas é montado a partir da tabela lida da pasta, com menos
 detalhe do que as consultas da sessão.</p></li>
 </ul>

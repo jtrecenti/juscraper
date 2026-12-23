@@ -154,7 +154,9 @@ o AWS WAF desafia, o cookie vem do Playwright (extra
 * **Parâmetros:**
   * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – CNJ único ou lista, com ou sem máscara.
   * **download_pecas** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Se `True`, baixa também as peças públicas (HTML
-    do visualizador do PJe).
+    do visualizador do PJe). Com `retomada`, o processo gravado
+    cuja peça não está mais em `diretorio` é pedido de novo, com
+    só as peças que faltam.
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta das peças, em `<diretorio>/<cnj>/<id>.html`;
     `None` usa `download_path`.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcpopgtrf) de `InputCpopgTRF`.

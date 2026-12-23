@@ -1547,6 +1547,13 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
     falha, a linha sai sem caminho e com o `motivo_falha` dele;
+  - no `cpopg` com `download_pecas=True` do TRF5 e do TJPE, e no `cpopg` e
+    no `cposg` com `download_pecas=True` do TRF1 e do TRF3, o processo
+    gravado com uma peça de `pecas` que não está mais no caminho gravado é
+    consultado de novo, e só as peças que faltam são baixadas; a peça que
+    falha vai para `pecas_falhas`, e a consulta que falha troca a linha
+    gravada pela linha de falha, com o motivo, que a retomada seguinte pede
+    de novo se o motivo for passageiro;
   - o aviso de falhas é montado a partir da tabela lida da pasta, com menos
     detalhe do que as consultas da sessão.
 

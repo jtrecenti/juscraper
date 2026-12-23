@@ -58,7 +58,9 @@ uma só vale na sessão que abriu o detalhe.
   * **id_cnj** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – CNJ único ou lista, com ou sem máscara.
   * **download_pecas** ([*bool*](https://docs.python.org/3/builtins/functions.html#bool)) – Baixa as peças (o HTML do visualizador do PJe) logo
     depois do detalhe; a peça que já está em `diretorio` não é
-    pedida de novo.
+    pedida de novo. Com `retomada`, o processo gravado cuja peça
+    não está mais em `diretorio` é pedido de novo, com só as
+    peças que faltam.
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Onde gravar as peças, em `<diretorio>/<cnj>/<id>.html`;
     omitido, usa `download_path` do construtor.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcpopgtrf) de `InputCpopgTRF`.
