@@ -989,7 +989,7 @@ os de <code class="docutils literal notranslate"><span class="pre">juscraper.cou
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.cjsg_parse</span></code></p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.parse</span></code> (<code class="docutils literal notranslate"><span class="pre">cjsg_parse_single_page</span></code>, sem o <code class="docutils literal notranslate"><span class="pre">_</span></code> do nome antigo)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.parse</span></code> (<code class="docutils literal notranslate"><span class="pre">cjsg_parse_single_page</span></code>, sem o <code class="docutils literal notranslate"><span class="pre">_</span></code> do nome antigo; <code class="docutils literal notranslate"><span class="pre">cjsg_n_pags(html)</span></code> virou <code class="docutils literal notranslate"><span class="pre">cjsg_contagem(html).n_pags</span></code>)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.cjpg_download</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">juscraper.courts._esaj.cjpg_download</span></code>; <code class="docutils literal notranslate"><span class="pre">QueryTooLongError</span></code> em <code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.exceptions</span></code></p></td>
@@ -1018,6 +1018,15 @@ os de <code class="docutils literal notranslate"><span class="pre">juscraper.cou
 <p><code class="docutils literal notranslate"><span class="pre">juscraper.utils.params.run_chunked_search</span></code> e <code class="docutils literal notranslate"><span class="pre">OpcoesDaDivisao</span></code> saíram sem
 substituto direto: <code class="docutils literal notranslate"><span class="pre">iter_date_windows</span></code> divide o intervalo, e <code class="docutils literal notranslate"><span class="pre">juntar_janelas</span></code>
 baixa as janelas e tira as linhas repetidas.</p>
+<p><code class="docutils literal notranslate"><span class="pre">iter_date_windows</span></code> perdeu o modo de janelas de N dias (<code class="docutils literal notranslate"><span class="pre">max_dias</span></code>), e
+<code class="docutils literal notranslate"><span class="pre">max_anos</span></code> passou a ser obrigatório. Troque <code class="docutils literal notranslate"><span class="pre">max_dias=366</span></code>, o padrão antigo,
+por <code class="docutils literal notranslate"><span class="pre">max_anos=1</span></code>: as janelas passam a terminar na véspera do aniversário do
+início, o ano do calendário que o eSAJ aceita.</p>
+<p>Também saíram, sem uso no pacote: <code class="docutils literal notranslate"><span class="pre">juscraper.utils.params.OPEN_ENDED_DATE_FLOOR</span></code>
+(use <code class="docutils literal notranslate"><span class="pre">OPEN_ENDED_DATE_FLOOR_DATE.strftime(&quot;%d/%m/%Y&quot;)</span></code>), os aliases de tipo
+<code class="docutils literal notranslate"><span class="pre">CompetenciaAceita</span></code> e <code class="docutils literal notranslate"><span class="pre">OrigemAceita</span></code> de <code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjrj.client</span></code> (os tipos
+dos filtros estão em <code class="docutils literal notranslate"><span class="pre">juscraper.courts.tjrj.schemas</span></code>) e <code class="docutils literal notranslate"><span class="pre">PESQUISA_URL</span></code> de
+<code class="docutils literal notranslate"><span class="pre">juscraper.courts.tse.download</span></code> (a URL de cada catálogo sai de <code class="docutils literal notranslate"><span class="pre">catalogo_url</span></code>).</p>
 </section>
 <section id="construtores-verbose-e-download-path-sem-efeito-removidos">
 <h3>Construtores: <code class="docutils literal notranslate"><span class="pre">verbose</span></code> e <code class="docutils literal notranslate"><span class="pre">download_path</span></code> sem efeito removidos<a class="headerlink" href="#construtores-verbose-e-download-path-sem-efeito-removidos" title="Link para este cabeçalho">¶</a></h3>
@@ -2345,9 +2354,9 @@ qualquer outra coisa.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">apply_input_pipeline_search(schema_cls,</span> <span class="pre">method_name,</span> <span class="pre">*,</span> <span class="pre">...)</span></code>: roda a
 sequência canônica de tratamento da entrada (conversão de datas →
 validação do intervalo → schema pydantic) dos endpoints <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>/<code class="docutils literal notranslate"><span class="pre">cjpg</span></code>.</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">iter_date_windows(data_inicio,</span> <span class="pre">data_fim,</span> <span class="pre">*,</span> <span class="pre">max_dias=366,</span> <span class="pre">max_anos=None)</span></code>:
-divide um intervalo de datas em janelas sem sobreposição para a divisão
-automática; <code class="docutils literal notranslate"><span class="pre">max_anos</span></code> troca para janelas de anos do calendário.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">iter_date_windows(data_inicio,</span> <span class="pre">data_fim,</span> <span class="pre">*,</span> <span class="pre">max_anos)</span></code>: divide um
+intervalo de datas em janelas sem sobreposição, de até <code class="docutils literal notranslate"><span class="pre">max_anos</span></code> anos do
+calendário, para a divisão automática.</p></li>
 </ul>
 <p><code class="docutils literal notranslate"><span class="pre">warn_unsupported</span></code> saiu na 0.7.0: um parâmetro não aceito levanta
 <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> pelo <code class="docutils literal notranslate"><span class="pre">extra=&quot;forbid&quot;</span></code> do schema.</p>
