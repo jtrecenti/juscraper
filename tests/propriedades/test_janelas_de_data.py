@@ -11,7 +11,7 @@ from hypothesis import assume, example, given
 from hypothesis import strategies as st
 
 from juscraper.common.janelas_de_data import partir_ao_meio, partir_em
-from juscraper.utils.divisao_por_data import fechar_janela, hoje
+from juscraper.utils.divisao.coleta import fechar_janela, hoje
 from juscraper.utils.pagination.chaves import ChavesDaDivisao
 from juscraper.utils.params import OpcoesDoIntervalo, iter_date_windows, validate_intervalo_datas
 

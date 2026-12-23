@@ -38,7 +38,6 @@ from ...utils.pagination.laco import OpcoesDoLaco
 from .._pje_api.download import guarda_anti_bot
 from .cjsg_parse import SELETOR_DOCUMENTO, _texto, cjsg_parse_manager
 from .cjsg_schemas import InputCJSGTRF3
-from .download import TRIBUNAL
 
 logger = logging.getLogger("juscraper.trf3.cjsg")
 
@@ -415,7 +414,7 @@ def cjsg_download_manager(
         return []
     payload = build_cjsg_payload(inp)
     index_url = INDEX_URL.format(indice=BASES[inp.base][0])
-    comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": partial(guarda_anti_bot, tribunal=TRIBUNAL)}
+    comum = {"session": session, "perfil": PERFIL_CJSG, "on_response": partial(guarda_anti_bot, tribunal="TRF3")}
 
     try:
         aba = request_fn("GET", index_url, **comum)

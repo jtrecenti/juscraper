@@ -13,8 +13,7 @@ import pytest
 
 from juscraper.common.janelas_de_data import partir_ao_meio, partir_em
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from juscraper.utils.busca_com_teto import descrever_contagem
-from juscraper.utils.divisao_por_data import (
+from juscraper.utils.divisao import (
     BuscaComTeto,
     JanelaDaColeta,
     ListaDoIndice,
@@ -23,6 +22,7 @@ from juscraper.utils.divisao_por_data import (
     RespostaInesperadaDaDivisaoError,
     baixar_com_teto,
     baixar_dividindo_por_data,
+    descrever_contagem,
     leitores_json,
 )
 from juscraper.utils.pagination import RespostaJson, selecao_de_paginas
@@ -986,7 +986,7 @@ def test_retomada_em_outro_dia_refaz_as_mesmas_janelas(tmp_path, mocker):
     with pytest.raises(ConnectionError, match="portal caiu"):
         _baixar_na_pasta(portal, tmp_path)
 
-    mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=HOJE + timedelta(days=30))
+    mocker.patch("juscraper.utils.divisao.coleta.hoje", return_value=HOJE + timedelta(days=30))
     portal = _Portal(_um_por_dia(25), teto=6)
     _baixar_na_pasta(portal, tmp_path)
 
@@ -1282,7 +1282,7 @@ def test_divisao_com_indice_retoma_nas_mesmas_janelas(tmp_path, mocker, mudanca)
     esperado = _ids(baixar_com_teto(completo.busca(), None, None, None, _COM_DIVISAO))
     _interromper_indice(tmp_path / "pasta", completo.itens)
     if mudanca == "outro dia":
-        mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=HOJE + timedelta(days=30))
+        mocker.patch("juscraper.utils.divisao.coleta.hoje", return_value=HOJE + timedelta(days=30))
         portal = _PortalComIndice(completo.itens, teto=6)
     else:
         portal = _QueEncolheu(completo.itens, teto=6)

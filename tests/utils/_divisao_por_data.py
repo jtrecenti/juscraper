@@ -9,7 +9,7 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 
-from juscraper.utils.divisao_por_data import BuscaComTeto, JanelaDaColeta, ListaDoIndice, ListasDaJanela
+from juscraper.utils.divisao import BuscaComTeto, JanelaDaColeta, ListaDoIndice, ListasDaJanela
 from juscraper.utils.pagination import Retomada, tabela_da_retomada
 from tests._helpers import com_nota
 
@@ -93,7 +93,7 @@ def _um_por_dia(n: int) -> list[dict]:
 
 @pytest.fixture(autouse=True)
 def _hoje(mocker):
-    mocker.patch("juscraper.utils.divisao_por_data.hoje", return_value=HOJE)
+    mocker.patch("juscraper.utils.divisao.coleta.hoje", return_value=HOJE)
 
 
 # A página 2 de uma janela do meio da coleta de ``_um_por_dia(25)``: as mais recentes já vieram, e a 1 dela também.

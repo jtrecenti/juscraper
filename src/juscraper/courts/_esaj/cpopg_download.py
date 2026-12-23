@@ -38,7 +38,6 @@ from ...core.intervalo import IntervaloEntrePedidos
 from ...utils.pagination import PaginaEsperada, exigir_pagina
 from .falhas_processo import NaRetomada, baixar_processos
 from .pasta import documentos_vinculados, pdf_pela_pasta
-from .prazos import TIMEOUT as _TIMEOUT
 from .processo import (
     MarcacaoInesperadaError,
     busca_sem_informacoes,
@@ -48,6 +47,7 @@ from .processo import (
     pagina_do_processo,
     problema_da_busca,
 )
+from .tentativas import TIMEOUT as _TIMEOUT
 from .tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:

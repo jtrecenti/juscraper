@@ -20,9 +20,9 @@ from juscraper.courts._esaj.cpopg_download import (
     links_da_busca,
 )
 from juscraper.courts._esaj.falhas_processo import motivo_do_processo
-from juscraper.courts._esaj.prazos import TIMEOUT as _TIMEOUT
 from juscraper.courts._esaj.processo import MarcacaoInesperadaError
 from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
+from juscraper.courts._esaj.tentativas import TIMEOUT as _TIMEOUT
 from tests._helpers import load_sample
 
 CNJ = "1000000-00.2024.8.26.0001"

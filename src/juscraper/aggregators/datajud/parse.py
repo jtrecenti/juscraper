@@ -12,6 +12,11 @@ logger = logging.getLogger(__name__)
 COLUNAS_BUSCA_VAZIA = ["numeroProcesso"]
 
 
+def tabela_vazia() -> pd.DataFrame:
+    """A tabela da busca sem resultado, com :data:`COLUNAS_BUSCA_VAZIA`."""
+    return pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
+
+
 def _envelope_hits(api_response: object) -> dict[str, Any] | None:
     """O objeto ``hits`` da resposta, ou ``None`` sem ele.
 
@@ -83,12 +88,12 @@ def parse_datajud_api_response(
     """
     if api_response_json is None:
         logger.warning("Received None for API response, cannot parse.")
-        return pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
+        return tabela_vazia()
 
     hits = _lista_de_hits(api_response_json)
     if not hits:
         logger.info("No 'hits' found in API response.")
-        return pd.DataFrame(columns=COLUNAS_BUSCA_VAZIA)
+        return tabela_vazia()
 
     processos = []
     for hit in hits:
