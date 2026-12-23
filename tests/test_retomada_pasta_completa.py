@@ -31,6 +31,7 @@ from tests import _contrato_paginas_explicitas as portais
 from tests import _pje_api
 from tests._esaj._cpopg_familia_contract import CNJS as CNJ_DO_CPOPG
 from tests._esaj._cpopg_familia_contract import registrar_busca as esaj_registrar_busca
+from tests._esaj._cpopg_familia_contract import trocar_o_recaptcha
 from tests._esaj._portal_cjpg import PortalFalso as PortalCjpgEsaj
 from tests._esaj.cjsg import add_get as esaj_add_get
 from tests._esaj.cjsg import add_post as esaj_add_post
@@ -286,7 +287,8 @@ def _trf3_processual(metodo: str, base_url: str, cnj: str) -> Callable[[Any], Ch
 def _cpopg(sigla: str) -> Callable[[Any], Chamada]:
     """O ``cpopg`` dos eSAJ de ``tests/_esaj/test_cpopg_familia_contract.py``: a busca pelo CNJ cai no processo."""
 
-    def registrar(_mocker) -> Chamada:
+    def registrar(mocker) -> Chamada:
+        trocar_o_recaptcha(mocker)
         esaj_registrar_busca(sigla, CNJ_DO_CPOPG[sigla])
         raspador = jus.scraper(sigla, sleep_time=0)
         return lambda pasta: raspador.cpopg(CNJ_DO_CPOPG[sigla], retomada=pasta)
@@ -419,7 +421,7 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf3", "cposg"): _trf3_processual("cposg", BASE_URL_2G, "50211226520184036100"),
     ("trf5", "cpopg"): _trf5,
     ("tjpe", "cpopg"): _tjpe,
-    **{(sigla, "cpopg"): _cpopg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce")},
+    **{(sigla, "cpopg"): _cpopg(sigla) for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms")},
     ("tjac", "baixar_acordaos_por_processo"): _acordao_por_processo(
         "tjac", "dois_acordaos", TJAC_PROCESSO, "13/04/2026"
     ),

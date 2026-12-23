@@ -1,12 +1,17 @@
-"""Capture cjsg and cjpg samples for TJMS.
+"""Capture cjsg, cjpg and cpopg samples for TJMS.
 
 Run from repo root, from a residential IP (``esaj.tjms.jus.br`` does not
 answer datacenter IPs)::
 
     python -m tests.fixtures.capture.tjms
+
+``python -m tests.fixtures.capture.tjms cpopg`` captures only the cpopg, which
+opens the local Chrome to mint the reCAPTCHA tokens (extra ``navegador`` and a
+screen).
 """
 import json
 import logging
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -14,7 +19,9 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 
 import juscraper as jus
+from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_do_cpopg
 
+from ._esaj_cpopg import _Busca, capture_cpopg_samples, cnj_ficticio
 from ._util import (
     SEM_CASCHECKED,
     build_session,
@@ -124,6 +131,27 @@ def capture_sentenca_pdf() -> None:
         dump(samples_dir_for("tjms", "sentenca") / "getpdf.pdf", Path(caminho).read_bytes())
 
 
+# Processo cível com documento público e mais de 20 movimentações (23/12/2026).
+CPOPG_CNJ = "0823846-34.2022.8.12.0001"
+CPOPG_CNJ_INEXISTENTE = cnj_ficticio(9999999, 2024, "12", "0001")
+
+
+def capture_cpopg() -> None:
+    """Grava os samples do cpopg (:func:`~._esaj_cpopg.capture_cpopg_samples`) e a busca recusada.
+
+    ``cpopg/search_recusada.html`` é a busca com o ``uuidCaptcha`` da sessão e
+    sem o token do reCAPTCHA: o eSAJ devolve o formulário, sem mensagem.
+    """
+    capture_cpopg_samples("tjms", CPOPG_CNJ, CPOPG_CNJ_INEXISTENTE)
+    scraper = jus.scraper("tjms")
+    # O token vazio dispensa o Chrome: a busca só precisa do ``uuidCaptcha`` da sessão.
+    busca = _Busca(scraper, RecaptchaDoCpopg(lambda: "", recaptcha_do_cpopg(scraper.url_cpopg, "TJMS")))
+    resposta = busca.buscar(scraper.session, CPOPG_CNJ)
+    if 'id="formConsulta"' not in resposta.text or 'id="numeroProcesso"' in resposta.text:
+        raise RuntimeError("[tjms] a busca sem token não voltou com o formulário")
+    dump(samples_dir_for("tjms", "cpopg") / "search_recusada.html", busca.corpo_sem_captcha(resposta))
+
+
 def main() -> None:
     """Capture cjsg and cjpg samples for TJMS."""
     capture_cjsg_samples(
@@ -143,4 +171,8 @@ def main() -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    main()
+    if sys.argv[1:] == ["cpopg"]:
+        capture_cpopg()
+    else:
+        main()
+        capture_cpopg()

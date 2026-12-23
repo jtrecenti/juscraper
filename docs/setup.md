@@ -67,7 +67,7 @@ uv add 'juscraper[navegador,captcha]'
 
 | Extra | O que instala | Quem precisa |
 |-------|---------------|--------------|
-| `navegador` | Playwright | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). Também o `auth_govbr()` do JusBR e do PDPJ (ver abaixo), que usa o navegador já instalado no computador. |
+| `navegador` | Playwright | STF (`listar_pecas`, `baixar_peca` e `baixar_pecas`, sempre; a busca de decisões, só quando o portal mostra o desafio e o raspador não recebeu um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). Também o `auth_govbr()` do JusBR e do PDPJ (ver abaixo), o `cjsg` do TSE e o `cpopg` do TJMS, que usam o navegador já instalado no computador (ver [TSE](#tse) e [TJMS](#tjms)). |
 | `tls` | curl_cffi | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg` do TRF3 usa o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite. |
 | `captcha` | txtcaptcha | `cjsg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico) e `cpopg` do TRF6. Ainda não instala no Python 3.15, porque o txtcaptcha depende do PyTorch. |
 
@@ -137,7 +137,7 @@ seção seguinte explica.
 | TSE e TREs | busca de jurisprudência | hCaptcha invisível, conferido | um token novo a cada busca | `cjsg` gera o token num Chrome comum; inteiro teor e listas funcionam sem CAPTCHA | token sem desafio em 0,3 s |
 | TJGO | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada termo buscado; as páginas seguintes do mesmo termo vêm sem token | raspador retirado | token sem clique em uns 2 s |
 | TJMA | busca de jurisprudência | CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos | os dois a cada busca | raspador retirado | reCAPTCHA sem desafio em 1,1 s; o `txtcaptcha` errou as 9 leituras do de texto |
-| TJMS | `cpopg` | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca | sem `cpopg` | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada |
+| TJMS | `cpopg` | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca | `cpopg` gera o token num Chrome comum, um a cada 3 s | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada |
 | TJAP | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele |
 | TJSE | busca de jurisprudência | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | como no TJAP |
 | TRF2 | consulta processual (eproc) | Cloudflare Turnstile, conferido | um token a cada busca | raspador retirado | como no TJAP |
@@ -182,7 +182,11 @@ Quatro CAPTCHAs entregaram o token sem desafio nenhum:
 - **TJMS:** o reCAPTCHA v3 da consulta de processos de 1º grau entrega o
   token sozinho. Seis buscas com 8 s entre elas deram certo; dez buscas em
   rajada foram todas recusadas, porque a nota que o reCAPTCHA dá ao navegador
-  cai com a pressa.
+  cai com a pressa. No dia seguinte, 23 de dezembro, o token saiu em 0,2 a
+  16 s, e o intervalo foi medido de novo: com 2 s entre as buscas, 10 de 10
+  deram certo; com 4 s, 40 de 40; em rajada (menos de 1 s), 1 de 10, e 6 de
+  10 com uma sessão nova a cada busca. Depois de 4 recusas seguidas, a busca
+  feita 4 s depois passou.
 - **TJMA:** o reCAPTCHA entregou o token em 1,1 s, sem o desafio de imagens
   que mostrou em 10 de dezembro. Mas o portal também confere um CAPTCHA de
   texto, e o leitor de imagens do extra `captcha` (o `txtcaptcha`) errou as 9
@@ -201,7 +205,8 @@ Esse caminho abre a possibilidade de voltar a coletar o TSE, os TREs, o TJGO e
 o `cpopg` do TJMS, com o navegador usado só para obter o token que o portal
 entrega sem desafio. Nos portais que pedem um clique ou um arrasto a cada
 busca, ele serviria só para poucas buscas, com uma pessoa ao lado. O `cjsg`
-do TSE já usa esse caminho (ver [TSE](#tse)); os demais raspadores ainda não.
+do TSE e o `cpopg` do TJMS já usam esse caminho (ver [TSE](#tse) e
+[TJMS](#tjms)); os demais raspadores ainda não.
 Antes de contar com ele, considere que:
 
 - **Precisa de janela.** Como o `auth_govbr()`, só funciona num computador
@@ -252,6 +257,51 @@ explicação. O
 diagnóstico completo está em
 [`docs/captcha/tjgo_captcha.md`](https://github.com/jtrecenti/juscraper/blob/main/docs/captcha/tjgo_captcha.md);
 veja também a [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
+
+### TJMS
+
+A [consulta de processos de 1º grau do TJMS](https://esaj.tjms.jus.br/cpopg5/open.do)
+exige, a cada busca, um token do Google reCAPTCHA v3, que não mostra caixa e dá
+uma nota ao navegador, e um código de controle (`uuidCaptcha`) que o portal
+entrega à sessão. O servidor confere os dois: o token vale uma busca só, e o
+código, só na sessão que o pediu. Sem eles, ou com um token recusado, o portal
+devolve o formulário da busca (HTTP 200), às vezes com o aviso "Esta página é
+protegida por reCAPTCHA e ocorreu um problema de validação" (verificado em 23
+de dezembro de 2026). Pedidos HTTP simples não geram o token, mas um Chrome
+comum o gera sem desafio, e o token vale também num pedido feito fora do
+navegador (ver [CAPTCHA num Chrome comum](#captcha-num-chrome-comum)).
+
+Por isso o `cpopg` do TJMS abre o Chrome da máquina (ou o Chromium, ou o
+Edge) numa janela com perfil temporário, só para gerar os tokens, e a fecha ao
+terminar; os processos e os documentos vêm por pedidos HTTP comuns. Ele
+precisa do extra `navegador` e de um computador com tela:
+
+```console
+$ pip install "juscraper[navegador]"
+```
+
+```python
+import juscraper as jus
+
+tjms = jus.scraper("tjms")  # ou jus.scraper("tjms", navegador="/caminho/do/chrome")
+tabelas = tjms.cpopg(["0823846-34.2022.8.12.0001"])
+```
+
+O raspador pede um token a cada 3 s no máximo, porque a nota do reCAPTCHA cai
+com a pressa: com 2 s entre as buscas, 10 de 10 deram certo, com 4 s, 40 de
+40, e em rajada, 1 de 10 (23 de dezembro de 2026). Cada processo leva assim
+pelo menos 3 s, cerca de 1.200 por hora. Se o portal recusa o token, o raspador tenta com outro,
+até 3 por processo; se recusa os 3, o processo sai com `captcha_esgotado`, e
+dois processos seguidos assim encerram o lote, com o resto marcado com o mesmo
+motivo, sem pedido. Se o Chrome não entrega o token (o reCAPTCHA mostrou um
+desafio ou a página não carregou), o lote para com `bloqueio_anti_bot`. Nos
+dois casos, espere alguns minutos e peça de novo só os processos que
+falharam; com `retomada=`, os já lidos não são pedidos de novo, e a pasta
+completa não abre o Chrome.
+
+O `cpopg` não roda no Google Colab nem em CI. O `cjsg`, o `cjpg` e os PDFs do
+acórdão e da sentença funcionam sem o Chrome. A consulta pública do TJMS não
+mostra os advogados das partes.
 
 ### TSE
 

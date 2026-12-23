@@ -25,6 +25,8 @@ from requests.adapters import BaseAdapter
 from urllib3.response import HTTPResponse
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ColetaParcialError
+from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg
 from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
 from tests._txtcaptcha_falso import TxtcaptchaFalso
@@ -506,3 +508,9 @@ def txtcaptcha_falso(monkeypatch: pytest.MonkeyPatch) -> TxtcaptchaFalso:
 def extra_ausente(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
     """``extra_ausente("playwright.sync_api")`` faz o import do módulo falhar até o fim do teste."""
     return functools.partial(simular_extra_ausente, monkeypatch)
+
+
+@pytest.fixture(autouse=True)
+def _intervalo_do_recaptcha_novo(monkeypatch):
+    """O intervalo entre os tokens do reCAPTCHA do eSAJ é da classe: sem isto, um teste esperaria o anterior."""
+    monkeypatch.setattr(RecaptchaDoCpopg, "_intervalo_entre_tokens", IntervaloEntrePedidos())
