@@ -100,7 +100,7 @@ def portal() -> Iterator[str]:
 
 
 @pytest.fixture
-def sessao_tls() -> Iterator[requests.Session]:
+def sessao_tls(tls_real) -> Iterator[requests.Session]:  # noqa: ARG001 - o adapter monta de verdade
     _extra("tls")
     sessao = requests.Session()
     adapter = TLSNavegadorAdapter(tribunal="TRF3")

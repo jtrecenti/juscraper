@@ -20,6 +20,8 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+import requests
+from requests.adapters import BaseAdapter
 from urllib3.response import HTTPResponse
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ColetaParcialError
@@ -353,7 +355,13 @@ def ctrl_c_ativo():
 
 @pytest.fixture
 def tls_real():
-    """Pedida pelo teste que precisa do adapter de TLS de navegador montado no raspador."""
+    """Pedida pelo teste que monta o adapter de TLS de navegador (``TLSNavegadorAdapter``) de verdade.
+
+    Nos testes offline sem ela, ``requests.Session.mount`` não monta o adapter, em qualquer
+    raspador: ele faz o pedido pelo ``curl_cffi``, que passa por fora do ``responses`` e da
+    guarda de socket (a libcurl abre a conexão em C), e com o extra ``[tls]`` instalado
+    (perna dos pisos do CI) o teste iria ao portal de verdade.
+    """
 
 
 def _loopback(host: object) -> bool:
@@ -426,14 +434,16 @@ def _instalar_guarda_de_rede(mp: pytest.MonkeyPatch) -> None:
 @pytest.fixture(scope="session", autouse=True)
 def _guardas_da_sessao(_tmp_da_sessao: Path) -> Iterator[Path]:
     """Instala uma vez por worker os wrappers de TLS, ``time.sleep`` e ``socket``, trocando só estado por teste."""
-    from juscraper.courts._pje_api import base as pje_api_base  # noqa: PLC0415 - após o início do pytest-cov
+    from juscraper.core.tls_navegador import TLSNavegadorAdapter  # noqa: PLC0415 - após o início do pytest-cov
 
     xdg_base = _tmp_da_sessao / "xdg"
     dormir_real = time.sleep
-    montar_tls_real = pje_api_base.montar_tls_navegador
+    montar_real = requests.Session.mount
 
-    def montar_tls_controlado(*args, **kwargs):
-        return montar_tls_real(*args, **kwargs) if _GUARDAS.tls_permitido else None
+    def montar_controlado(sessao: requests.Session, prefixo: str, adapter: BaseAdapter) -> None:
+        if isinstance(adapter, TLSNavegadorAdapter) and not _GUARDAS.tls_permitido:
+            return  # ver ``tls_real``
+        montar_real(sessao, prefixo, adapter)
 
     def dormir_controlado(segundos: float) -> None:
         estado = _ESPERA_PILHA[-1] if _ESPERA_PILHA else None
@@ -450,7 +460,7 @@ def _guardas_da_sessao(_tmp_da_sessao: Path) -> Iterator[Path]:
         dormir_real(segundos)
 
     with pytest.MonkeyPatch.context() as mp:
-        mp.setattr(pje_api_base, "montar_tls_navegador", montar_tls_controlado)
+        mp.setattr(requests.Session, "mount", montar_controlado)
         mp.setattr(time, "sleep", dormir_controlado)
         ja_instalada = _GUARDAS.rede_instalada
         if not ja_instalada:
@@ -465,7 +475,7 @@ def _guardas_da_sessao(_tmp_da_sessao: Path) -> Iterator[Path]:
 
 @pytest.fixture(autouse=True)
 def _isolamento_do_teste(request, _guardas_da_sessao: Path):
-    """Por teste: isola credencial PDPJ, barra ``time.sleep`` > 0,3 s, desliga TLS no ``_pje_api`` e cobra workers.
+    """Por teste: isola credencial PDPJ, barra ``time.sleep`` > 0,3 s, não monta o TLS de navegador e cobra workers.
 
     Concentrar as quatro guardas num fixture sem ``monkeypatch`` evita cinco
     ``FixtureDef`` e dois ``mkdtemp`` em cada um dos 13,5 mil testes.

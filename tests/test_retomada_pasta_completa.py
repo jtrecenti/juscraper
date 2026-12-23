@@ -70,6 +70,7 @@ from tests.tjsp import _sentenca_contract as tjsp_sentenca
 from tests.tjto._cjsg_contract import _add_post as tjto_add_post
 from tests.trf1 import _cposg_contract as trf1_cposg
 from tests.trf3 import _api as trf3_api
+from tests.trf3._cjsg_contract import SEMESTRE, _semestre
 from tests.trf3._cjsg_mock import add_page as trf3_add_page
 from tests.trf3._cjsg_mock import add_search as trf3_add_search
 from tests.trf5 import _cpopg as trf5_cpopg
@@ -79,11 +80,7 @@ pytestmark = pytest.mark.usefixtures("txtcaptcha_falso")  # o do TJMG; nos demai
 Chamada = Callable[[Path], Any]
 
 
-def _trf3(mocker) -> Chamada:
-    """Como ``tests/trf3/conftest.py``: o ``cjsg`` não monta o adapter de TLS e o ``responses`` intercepta."""
-    mocker.patch("juscraper.courts.trf3.cjsg_download.montar_tls_navegador", return_value=None)
-    from tests.trf3._cjsg_contract import SEMESTRE, _semestre  # noqa: PLC0415 - o módulo importa o conftest do TRF3
-
+def _trf3(_mocker) -> Chamada:
     trf3_add_search(_semestre("medicamento"), "results_normal_page_01.html")
     trf3_add_page(2, "results_normal_page_02.html")
     return lambda pasta: jus.scraper("trf3", sleep_time=0).cjsg(
