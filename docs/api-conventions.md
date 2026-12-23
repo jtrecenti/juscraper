@@ -412,6 +412,41 @@ argumento passa a emitir `DeprecationWarning` e sai na 0.9.0. Basta tirá-lo
 da chamada: `tjmt.cjsg_parse(brutos)`. O filtro `tipo_consulta` do `cjsg` e
 do `cjsg_download`, que escolhe o que a API busca, continua valendo.
 
+### ComunicaCNJ `listar_comunicacoes`: de `numero_processo` para `processo` (depois da 0.7.0)
+
+O número do processo sai na coluna `processo`, o nome usado pelas buscas dos
+tribunais, e no formato CNJ (`7011534-06.2023.8.22.0007`). Antes, saía em
+`numero_processo`, só com os 20 dígitos que a API manda. Agora as comunicações
+e as decisões do `cjsg` se juntam pelo número do processo sem renomear a
+coluna; as demais (`nomeClasse`, `nomeOrgao`, `texto`...) mantêm os nomes da
+API. O filtro `numero_processo` da busca e a coluna `numeroprocessocommascara`,
+em que a API repete o número formatado, não mudam.
+
+```python
+# Antes
+df["numero_processo"]  # "70115340620238220007"
+
+# Depois
+df["processo"]  # "7011534-06.2023.8.22.0007"
+
+# Para voltar a ter só os dígitos
+df["processo"].str.replace(r"\D", "", regex=True)
+
+# DataFrames gravados antes da mudança (de CSV, leia com dtype=str, para não
+# perder os zeros à esquerda)
+if "processo" in df:  # retomada com páginas de antes e de depois da mudança
+    df["processo"] = df["processo"].fillna(df.pop("numero_processo"))
+else:
+    df = df.rename(columns={"numero_processo": "processo"})
+df["processo"] = df["processo"].str.replace(
+    r"^(\d{7})(\d{2})(\d{4})(\d)(\d{2})(\d{4})$", r"\1-\2.\3.\4.\5.\6", regex=True
+)
+```
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com `numero_processo`, e só as páginas novas trazem
+`processo`: colete numa pasta nova ou junte as duas colunas como acima.
+
 ### Módulos de reexportação, `run_chunked_search` e outros nomes removidos (depois da 0.7.0)
 
 Saíram, sem deprecação (decisão do mantenedor, antes da 1.0), módulos que só

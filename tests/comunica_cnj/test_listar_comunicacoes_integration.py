@@ -15,7 +15,7 @@ from juscraper.aggregators.comunica_cnj.client import ComunicaCNJScraper
 pytestmark = pytest.mark.integration
 
 DIA = "2025-03-10"
-COLUNAS = {"numero_processo", "siglaTribunal", "texto", "link", "data_disponibilizacao"}
+COLUNAS = {"processo", "siglaTribunal", "texto", "link", "data_disponibilizacao"}
 
 
 @pytest.fixture(scope="module")
@@ -43,12 +43,12 @@ def test_duas_paginas_do_dia_com_as_colunas_esperadas(tutela_no_dia: pd.DataFram
 
 
 def test_filtro_por_numero_do_processo(scraper: ComunicaCNJScraper, tutela_no_dia: pd.DataFrame):
-    numero = tutela_no_dia["numero_processo"].iloc[0]
+    numero = tutela_no_dia["processo"].iloc[0]
 
     df = scraper.listar_comunicacoes(numero_processo=numero, paginas=1)
 
     assert len(df) > 0
-    assert (df["numero_processo"] == numero).all()
+    assert (df["processo"] == numero).all()
 
 
 def test_filtro_por_sigla_do_tribunal(scraper: ComunicaCNJScraper, tutela_no_dia: pd.DataFrame):

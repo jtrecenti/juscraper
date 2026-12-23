@@ -549,6 +549,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
             tabela = self.cposg_parse(self._cposg_na_retomada(inp))
             avisar_falhas_da_pasta(tabela, "processo", "TJSPScraper.cposg", "Eles saem no DataFrame")
             return tabela
+        # Lote vazio: nada foi pedido, e o parse da pasta sem processo levantaria.
+        if not ids:
+            return tabela_vazia()
         with pasta_da_chamada(self.download_path, "cposg_composto") as pasta:
             # Como no cpopg: o parse lê as falhas do download e avisa uma vez só.
             self._baixar_cposg(ids, str(pasta))
@@ -631,12 +634,17 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         A pasta de ``retomada`` se lê sem aviso, que sai no download.
 
         Args:
-            path: Pasta do download (ou a subpasta ``cposg`` dela), ou a pasta
-                de ``retomada``.
+            path: Arquivo HTML de um processo, pasta do download (ou a
+                subpasta ``cposg`` dela), ou a pasta de ``retomada``.
 
         Returns:
             Uma linha por processo, com ``processo``, os dados do processo e
                 ``motivo_falha``.
+
+        Raises:
+            FileNotFoundError: Quando ``path`` não existe.
+            ValueError: Quando a pasta não tem arquivo de processo nem falha
+                de download registrada, como no :meth:`cpopg_parse`.
         """
         return ler_pasta_do_esaj(
             path,

@@ -21,6 +21,7 @@ from typing import NoReturn
 import pandas as pd
 from tqdm import tqdm
 
+from ...common.caminhos import ler_arquivo_ou_pasta
 from ...common.texto import normalizar_texto, para_ascii, traduzir_c1_cp1252
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_vira_linha
@@ -588,12 +589,9 @@ def ler_arquivo_ou_diretorio(
         FileNotFoundError: Quando ``path`` não existe ou não é arquivo nem
             diretório acessível.
     """
-    caminho = Path(path)
-    if caminho.is_file():
-        return ler_pagina(caminho)
-    if caminho.is_dir():
-        return ler_diretorio(caminho, ler_pagina, colunas, endpoint=endpoint)
-    raise FileNotFoundError(f"Caminho não encontrado ou inacessível: {caminho}")
+    return ler_arquivo_ou_pasta(
+        path, ler_pagina, lambda pasta: ler_diretorio(pasta, ler_pagina, colunas, endpoint=endpoint),
+    )
 
 
 def cjsg_parse_manager(path: str | Path) -> pd.DataFrame:
