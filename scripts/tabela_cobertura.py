@@ -2,7 +2,7 @@
 
 Uso, na raiz do repositório::
 
-    uv run python scripts/tabela_cobertura.py           # reescreve os arquivos
+    uv run python scripts/tabela_cobertura.py           # reescreve as tabelas
     uv run python scripts/tabela_cobertura.py --check   # só confere; sai com 1 se divergir
     uv run python scripts/tabela_cobertura.py --json    # imprime a cobertura em JSON, para outros repositórios
 
@@ -13,9 +13,9 @@ público, é um endpoint de consulta e não é stub. Stub é o método cujo corp
 tirada a docstring, é só ``raise NotImplementedError(...)``: os tribunais o
 mantêm para a assinatura uniforme, mas ele não faz consulta nenhuma.
 
-As tabelas ficam entre os marcadores ``INICIO`` e ``FIM`` de cada arquivo em
-``ARQUIVOS``, que também dá os títulos, na língua de cada arquivo. O texto em
-volta, como os avisos dos portais bloqueados, continua editado à mão.
+O README agrupa os tribunais por consulta. A página ``docs/tribunais.md``
+lista todos os métodos por tribunal e agregador. Nos dois arquivos, só muda
+o trecho entre os marcadores ``INICIO`` e ``FIM``.
 ``tests/test_tabela_cobertura.py`` roda o modo ``--check``.
 """
 
@@ -35,15 +35,13 @@ from pathlib import Path
 import juscraper
 
 RAIZ = Path(__file__).resolve().parents[1]
-# Títulos de cada arquivo: seção de tribunais, seção de agregadores, coluna de
-# tribunal, coluna de agregador e coluna de métodos.
-ARQUIVOS: dict[Path, tuple[str, str, str, str, str]] = {
-    RAIZ / "README.md": (
-        "Tribunais Disponíveis", "Agregadores Disponíveis", "Tribunal", "Nome", "Funcionalidades Disponíveis",
-    ),
-    RAIZ / "docs" / "tribunais.md": (
-        "Tribunais Disponíveis", "Agregadores Disponíveis", "Tribunal", "Nome", "Funcionalidades Disponíveis",
-    ),
+PAGINA = RAIZ / "docs" / "tribunais.md"
+README = RAIZ / "README.md"
+CONSULTAS = {
+    "cjsg": "Jurisprudência de 2º grau",
+    "cjpg": "Julgados de 1º grau",
+    "cpopg": "Processos de 1º grau pelo número",
+    "cposg": "Processos de 2º grau pelo número",
 }
 # Só as tabelas manuais com o mesmo contrato de métodos e disponibilidade.
 # As demais incluem filtros, notas ou listas parciais e exigem regra própria.
@@ -52,7 +50,6 @@ NOTEBOOKS_MANUAIS = {
     "tjce": RAIZ / "docs" / "notebooks" / "tjce.ipynb",
 }
 _LINHA_METODO = re.compile(r"\|\s*([a-z_]+(?:\s*/\s*[a-z_]+)*)\s*\|\s*(Yes|No)\s*\|")
-# Sem prosa no marcador: ele fica igual nos dois arquivos, qualquer que seja a língua de cada um.
 INICIO = "<!-- tabela-cobertura:inicio | scripts/tabela_cobertura.py -->"
 FIM = "<!-- tabela-cobertura:fim -->"
 
@@ -200,26 +197,35 @@ def _linhas(raspadores: list[dict[str, object]]) -> list[tuple[str, str]]:
     return linhas
 
 
-def bloco(grupos: dict[str, dict[str, list[str]]], titulos: tuple[str, str, str, str, str]) -> str:
+def bloco(grupos: dict[str, dict[str, list[str]]]) -> str:
     """Monta o bloco Markdown com as duas tabelas, entre os marcadores."""
-    secao_tribunais, secao_agregadores, coluna_tribunal, coluna_agregador, coluna_metodos = titulos
     exibidos = em_exibicao(grupos)
     tribunais = _linhas(exibidos["tribunais"])
     agregadores = _linhas(exibidos["agregadores"])
     linhas = [
         INICIO,
         "",
-        f"### {secao_tribunais}",
+        "### Tribunais Disponíveis",
         "",
-        *_tabela((coluna_tribunal, coluna_metodos), tribunais),
+        *_tabela(("Tribunal", "Funcionalidades Disponíveis"), tribunais),
         "",
-        f"### {secao_agregadores}",
+        "### Agregadores Disponíveis",
         "",
-        *_tabela((coluna_agregador, coluna_metodos), agregadores),
+        *_tabela(("Nome", "Funcionalidades Disponíveis"), agregadores),
         "",
         FIM,
     ]
     return "\n".join(linhas)
+
+
+def resumo(tribunais: dict[str, list[str]]) -> str:
+    """Mostra onde fazer cada consulta, sem repetir no README o catálogo por tribunal."""
+    siglas = sorted(tribunais, key=_chave_tribunal)
+    linhas = [INICIO, "", "| Consulta | Método | Tribunais |", "| --- | --- | --- |"]
+    for metodo, consulta in CONSULTAS.items():
+        fontes = ", ".join(sigla.upper() for sigla in siglas if metodo in tribunais[sigla])
+        linhas.append(f"| {consulta} | `{metodo}` | {fontes} |")
+    return "\n".join([*linhas, "", FIM])
 
 
 def substituir(texto: str, novo_bloco: str, caminho: Path) -> str:
@@ -272,21 +278,19 @@ def main(argumentos: list[str] | None = None) -> int:
         sys.stdout.write(json.dumps(em_exibicao(grupos), ensure_ascii=False, indent=2) + "\n")
         return 0
     divergentes = []
-    for caminho, titulos in ARQUIVOS.items():
+    for caminho, tabela in ((README, resumo(grupos["tribunais"])), (PAGINA, bloco(grupos))):
         texto = caminho.read_text(encoding="utf-8")
-        atualizado = substituir(texto, bloco(grupos, titulos), caminho)
-        if atualizado == texto:
-            continue
-        divergentes.append(caminho.relative_to(RAIZ))
-        if not opcoes.check:
-            caminho.write_text(atualizado, encoding="utf-8")
+        atualizado = substituir(texto, tabela, caminho)
+        if atualizado != texto:
+            divergentes.append(caminho.relative_to(RAIZ).as_posix())
+            if not opcoes.check:
+                caminho.write_text(atualizado, encoding="utf-8")
     if opcoes.check:
         notebooks = notebooks_divergentes(grupos)
         if divergentes:
             sys.stderr.write(
-                "Tabela de cobertura desatualizada em: "
-                + ", ".join(caminho.as_posix() for caminho in divergentes)
-                + ". Rode `uv run python scripts/tabela_cobertura.py`.\n"
+                f"Tabela de cobertura desatualizada em: {', '.join(divergentes)}"
+                ". Rode `uv run python scripts/tabela_cobertura.py`.\n"
             )
         if notebooks:
             sys.stderr.write(
@@ -294,8 +298,7 @@ def main(argumentos: list[str] | None = None) -> int:
                 + ", ".join(caminho.relative_to(RAIZ).as_posix() for caminho in notebooks)
                 + ". Corrija só as linhas dos métodos afetados.\n"
             )
-        if divergentes or notebooks:
-            return 1
+        return int(bool(divergentes or notebooks))
     return 0
 
 
