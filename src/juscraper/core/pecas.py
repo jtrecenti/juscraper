@@ -7,11 +7,11 @@ encerramento delas (:func:`encerrar_pecas`) e o aviso das que falharam.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
-from ..common.celula import rotulo_da_celula
+from ..common.celula import celula_vazia, rotulo_da_celula
 from .download import arquivo_ja_baixado, gravar_arquivo
 from .failures import (
     COLUNA_MOTIVO_FALHA,
@@ -82,12 +82,24 @@ class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
         """
         return self.motivo or self.passageira
 
-    def sem_dados(self) -> bool:
-        """Se a consulta não trouxe o processo (``bruto`` ``None``).
 
-        É o ``sem_dados`` de :class:`~juscraper.utils.consulta_em_lote.LoteDeItens`.
-        """
-        return self.bruto is None
+_SEM_DADO = frozenset({"id_cnj", COLUNA_MOTIVO_FALHA})
+
+
+def sem_o_processo(tabela: pd.DataFrame | Mapping[str, pd.DataFrame]) -> bool:
+    """Se a linha do processo não traz nada além de ``id_cnj`` e ``motivo_falha`` (a lista vazia conta como vazia).
+
+    É o ``sem_dados`` de :class:`~juscraper.utils.consulta_em_lote.LoteDeItens` do ``cpopg`` e do ``cposg``: a
+    consulta que não achou o processo, a que falhou e a cujo detalhe o parse recusou.
+    """
+    if isinstance(tabela, Mapping):
+        tabela = next(iter(tabela.values()))
+    return all(
+        not valor if isinstance(valor, (list, tuple, dict)) else celula_vazia(valor)
+        for coluna in tabela.columns
+        if coluna not in _SEM_DADO
+        for valor in tabela[coluna]
+    )
 
 
 def baixar_pecas(

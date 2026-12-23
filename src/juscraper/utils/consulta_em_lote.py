@@ -98,11 +98,12 @@ class LoteDeItens(Generic[_Item, _Consulta]):
         refazer: Com ``retomada``, diz se o item já gravado sem falha é
             consultado de novo, pela ``Retomada`` e pela posição dele (1-based):
             o download cujo arquivo sumiu do destino.
-        sem_dados: Com ``retomada``, diz se a consulta veio sem os dados do
-            item (o processo não achado ou cuja consulta falhou). A consulta
-            refeita sem dados de um item gravado com dados não substitui a
-            linha gravada: ela fica na pasta, e o item volta na retomada
-            seguinte se ainda for refeito (ver :func:`consultar_em_lote`).
+        sem_dados: Com ``retomada``, diz, pela tabela de ``tabela_do_item``,
+            se a consulta veio sem os dados do item (o processo não achado,
+            ou cuja consulta ou parse falhou). A consulta refeita sem dados
+            de um item gravado com dados não substitui a linha gravada: ela
+            fica na pasta, e o item volta na retomada seguinte se ainda for
+            refeito (ver :func:`consultar_em_lote`).
     """
 
     consultar: Callable[[_Item], _Consulta]
@@ -114,7 +115,7 @@ class LoteDeItens(Generic[_Item, _Consulta]):
     tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame | Mapping[str, pd.DataFrame]] | None = None
     motivo_na_pasta: Callable[[_Consulta], str | None] | None = None
     refazer: Callable[[Retomada, int], bool] | None = None
-    sem_dados: Callable[[_Consulta], bool] | None = None
+    sem_dados: Callable[[pd.DataFrame | Mapping[str, pd.DataFrame]], bool] | None = None
 
 
 def consultar_em_lote(
@@ -186,7 +187,7 @@ class _PastaDoLote:
         tabela = lote.tabela_do_item(item, consulta)
         motivo = consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
         motivo = _motivo_do_item(tabela, motivo)
-        com_dados = None if lote.sem_dados is None else not lote.sem_dados(consulta)
+        com_dados = None if lote.sem_dados is None else not lote.sem_dados(tabela)
         if com_dados is False and _gravado_com_dados(self.gravados.get(posicao)):
             self.mantidos.append(f"{item}: {motivo or 'não achado'}")
         else:
@@ -205,16 +206,26 @@ def _gravado_com_dados(gravado: PaginaGravada | None) -> bool:
 
 @contextlib.contextmanager
 def _avisar_mantidos(pasta: _PastaDoLote | None, descricao: str | None) -> Iterator[None]:
-    """Um ``UserWarning`` com os itens cuja consulta refeita voltou sem dados, também quando o lote para em erro."""
+    """Um ``UserWarning`` com os itens cuja consulta refeita voltou sem dados; no lote que para em erro, uma nota dele.
+
+    A nota, e não o aviso, para o aviso tornado erro (``-W error``) não tomar o lugar do erro do lote.
+    """
+
+    def mensagem(mantidos: list[str]) -> str:
+        return (
+            f"{descricao or 'Retomada'}: a consulta refeita voltou sem os dados de {len(mantidos)} item(ns) "
+            f"já gravado(s) na pasta: {'; '.join(exemplos_do_aviso(mantidos))}. A linha gravada fica na "
+            "pasta, e a retomada seguinte pede o item de novo se ele ainda for refeito."
+        )
+
     try:
         yield
-    finally:
-        if pasta is not None and (mantidos := pasta.mantidos):
-            avisar(
-                f"{descricao or 'Retomada'}: a consulta refeita voltou sem os dados de {len(mantidos)} item(ns) "
-                f"já gravado(s) na pasta: {'; '.join(exemplos_do_aviso(mantidos))}. A linha gravada fica na "
-                "pasta, e a retomada seguinte pede o item de novo se ele ainda for refeito."
-            )
+    except BaseException as exc:
+        if pasta is not None and pasta.mantidos:
+            exc.add_note(mensagem(pasta.mantidos))
+        raise
+    if pasta is not None and pasta.mantidos:
+        avisar(mensagem(pasta.mantidos))
 
 
 def _consulta_do_item(

@@ -29,7 +29,7 @@ from ...core.failures import (
     linha_com_colunas,
 )
 from ...core.http import HTTPScraper, RequestPolicy
-from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
+from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas, sem_o_processo
 from ...core.tabelas import coerce_br_date_columns
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from ...utils.lote import arquivo_sumiu
@@ -269,7 +269,7 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
                 tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
                 motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
                 # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
-                sem_dados=ConsultaComPecas.sem_dados,
+                sem_dados=sem_o_processo,
                 valido=numero_de_processo_valido,
                 # O processo cuja peça gravada sumiu do diretório é pedido de novo, e baixar_pecas pede só ela.
                 refazer=None if pecas_dir is None else partial(arquivo_sumiu, "pecas"),
