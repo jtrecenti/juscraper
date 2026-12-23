@@ -7,7 +7,7 @@ import json
 import shutil
 import tempfile
 import warnings
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
@@ -18,9 +18,9 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.aggregators.comunica_cnj.client import _comunicacoes
+from juscraper.aggregators.comunica_cnj.parse import tabela_de_comunicacoes
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
-from juscraper.aggregators.falcao.parse import COLUNAS_GARANTIDAS, parse_documentos
+from juscraper.aggregators.falcao.parse import parse_documentos, tabela_de_documentos
 from juscraper.aggregators.jusbr.parse import parse_process_details_response
 from juscraper.aggregators.pdpj.parse import (
     build_documento_rows,
@@ -30,8 +30,7 @@ from juscraper.aggregators.pdpj.parse import (
     parse_pesquisa_response,
 )
 from juscraper.core.tabelas import tabela
-from juscraper.courts.stf.parse import COLUNAS_BUSCA_VAZIA as COLUNAS_STF
-from juscraper.courts.stf.parse import parse_contagem, parse_decisoes
+from juscraper.courts.stf.parse import parse_contagem, parse_decisoes, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
 from juscraper.courts.stm.modais import TIPOS_MODAL, ConsultaDeModal, PedidoDeModal, tabela_de_modais
 from juscraper.courts.stm.movimentacoes_parse import ConsultaDeMovimentacoes
@@ -141,12 +140,12 @@ def _resposta_comunica_cnj(arquivo: Path) -> tuple:
 
 def _comunicacoes_da_resposta(dados: Any) -> pd.DataFrame:
     """A tabela do ``listar_comunicacoes`` a partir de uma resposta decodificada."""
-    return _comunicacoes([dados])
+    return tabela_de_comunicacoes([dados])
 
 
 def _documentos_falcao(dados: dict[str, Any], colecao: str) -> pd.DataFrame:
     """As linhas como o ``listar_decisoes_parse`` as junta."""
-    return tabela(parse_documentos(dados, colecao), COLUNAS_GARANTIDAS)
+    return tabela_de_documentos(parse_documentos(dados, colecao))
 
 
 def _detalhes_jusbr(arquivo: Path) -> tuple:
@@ -167,7 +166,7 @@ def _linhas_pesquisa_pdpj(resposta: dict[str, Any]) -> list[dict[str, Any]]:
 
 def _decisoes_stf(resposta: dict[str, Any]) -> pd.DataFrame:
     """As linhas como o ``listar_decisoes`` as junta."""
-    return tabela(parse_decisoes([resposta]), COLUNAS_STF)
+    return tabela_de_decisoes(parse_decisoes([resposta]))
 
 
 def _modal_stm(arquivo: Path) -> tuple:
@@ -566,6 +565,29 @@ def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
                 )
         resultados[arquivo.name] = resultado
     return resultados
+
+
+def celulas(resultado: Any, caminho: str = "") -> Iterator[tuple[str, Any]]:
+    """``(coluna, valor)`` de cada célula de um resultado de :func:`resultados_lidos`, também nas tabelas aninhadas.
+
+    O caminho junta a tabela, a coluna e a chave: ``movimentacoes.data`` no dict de tabelas, ``movimentacoes[].data``
+    na lista de dicionários de uma célula. A lista de linhas do parser conta como tabela.
+    """
+    if not caminho and isinstance(resultado, list):
+        resultado = pd.DataFrame(resultado)
+    if isinstance(resultado, pd.DataFrame):
+        for nome in resultado.columns:
+            coluna = f"{caminho}.{nome}".lstrip(".")
+            for valor in resultado[nome].tolist():
+                yield from celulas(valor, coluna)
+    elif isinstance(resultado, dict):
+        for chave, valor in resultado.items():
+            yield from celulas(valor, f"{caminho}.{chave}".lstrip("."))
+    elif isinstance(resultado, (list, tuple)):
+        for item in resultado:
+            yield from celulas(item, f"{caminho}[]")
+    else:
+        yield caminho, resultado
 
 
 CASOS = [pytest.param(tribunal, endpoint, id=f"{tribunal}.{endpoint}") for tribunal, endpoint in LEITURAS]

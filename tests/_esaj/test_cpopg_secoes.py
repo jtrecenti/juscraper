@@ -8,6 +8,8 @@ as audiências e os incidentes com a frase "Não há ...", e os samples das part
 audiências, de histórico de classes e, no TJCE, um incidente. Adaptado do tjsp-criminal, de Thaís Lima
 (``etapa3_ler.py``, ``tabela_da_secao`` e ``ler_processo``).
 """
+from datetime import date, datetime
+
 import pandas as pd
 import pytest
 
@@ -15,14 +17,14 @@ from juscraper.core.html import parse_html
 from juscraper.courts._esaj.cpopg_parse import cpopg_parse_single_html, ordenar_basicos
 from juscraper.courts._esaj.secoes import linhas_da_tabela, tabela_da_secao, tabela_das_audiencias
 from tests._esaj._cpopg import SEM_MOVIMENTACOES, ler, sample
-from tests._helpers import ler_html
+from tests._helpers import ler_html, linhas_com_none
 
 pytestmark = SEM_MOVIMENTACOES
 
 
 def _linhas(tabela: pd.DataFrame) -> list[dict]:
     """As linhas sem ``file_path``, com ``None`` no lugar do vazio do pandas."""
-    return tabela.drop(columns='file_path').astype(object).where(tabela.notna(), None).to_dict('records')
+    return linhas_com_none(tabela.drop(columns='file_path'))
 
 
 def test_acao_penal_traz_os_quatro_blocos():
@@ -32,20 +34,21 @@ def test_acao_penal_traz_os_quatro_blocos():
     resultado = ler('tjsp', 'show_criminal.html')
 
     assert _linhas(resultado['audiencias']) == [
-        {'data': '24/08/2026', 'audiencia': 'Instrução, Debates e Julgamento', 'situacao': 'Redesignada',
+        {'data': date(2026, 8, 24), 'audiencia': 'Instrução, Debates e Julgamento', 'situacao': 'Redesignada',
          'qt_pessoas': '2'},
-        {'data': '21/09/2026', 'audiencia': 'Instrução, Debates e Julgamento', 'situacao': 'Realizada',
+        {'data': date(2026, 9, 21), 'audiencia': 'Instrução, Debates e Julgamento', 'situacao': 'Realizada',
          'qt_pessoas': '2'},
     ]
     assert _linhas(resultado['historico_classes']) == [
-        {'data': '19/02/2026', 'tipo': 'Evolução', 'classe': 'Ação Penal - Procedimento Ordinário',
+        {'data': date(2026, 2, 19), 'tipo': 'Evolução', 'classe': 'Ação Penal - Procedimento Ordinário',
          'area': 'Criminal', 'motivo': '-'},
-        {'data': '26/01/2026', 'tipo': 'Evolução', 'classe': 'Inquérito Policial', 'area': 'Criminal', 'motivo': '-'},
-        {'data': '14/01/2026', 'tipo': 'Inicial', 'classe': 'Auto de Prisão em Flagrante', 'area': 'Criminal',
+        {'data': date(2026, 1, 26), 'tipo': 'Evolução', 'classe': 'Inquérito Policial',
+         'area': 'Criminal', 'motivo': '-'},
+        {'data': date(2026, 1, 14), 'tipo': 'Inicial', 'classe': 'Auto de Prisão em Flagrante', 'area': 'Criminal',
          'motivo': '-'},
     ]
     assert _linhas(resultado['incidentes']) == [
-        {'data': '04/09/2026', 'classe': 'Restituição de Coisas Apreendidas',
+        {'data': date(2026, 9, 4), 'classe': 'Restituição de Coisas Apreendidas',
          'id_incidente': '0014641-92.2026.8.26.0224', 'cd_incidente': '68001T08E0000'},
     ]
     delegacia = _linhas(resultado['delegacia'])
@@ -65,14 +68,16 @@ def test_execucao_traz_incidente_sem_cnj_e_recurso():
     resultado = ler('tjsp', 'show_execucao.html')
 
     assert _linhas(resultado['incidentes']) == [
-        {'data': '02/10/2020', 'classe': 'Progressão de Regime - 00001', 'id_incidente': None,
+        {'data': date(2020, 10, 2), 'classe': 'Progressão de Regime - 00001', 'id_incidente': None,
          'cd_incidente': '150001RIT0001'},
-        {'data': '04/08/2023', 'classe': 'Agravo de Execução Penal', 'id_incidente': '0014804-44.2023.8.26.0041',
+        {'data': date(2023, 8, 4), 'classe': 'Agravo de Execução Penal', 'id_incidente': '0014804-44.2023.8.26.0041',
          'cd_incidente': '150003YWW0000'},
     ]
     assert _linhas(resultado['historico_classes']) == [
-        {'data': '22/09/2020', 'tipo': 'Correção', 'classe': 'Execução da Pena', 'area': 'Criminal', 'motivo': '-'},
-        {'data': '17/04/2019', 'tipo': 'Inicial', 'classe': 'Execução Provisória', 'area': 'Criminal', 'motivo': '-'},
+        {'data': date(2020, 9, 22), 'tipo': 'Correção', 'classe': 'Execução da Pena',
+         'area': 'Criminal', 'motivo': '-'},
+        {'data': date(2019, 4, 17), 'tipo': 'Inicial', 'classe': 'Execução Provisória',
+         'area': 'Criminal', 'motivo': '-'},
     ]
     assert [linha['documento'] for linha in _linhas(resultado['delegacia'])] == [
         'Boletim de Ocorrência', 'Inquérito Policial',
@@ -84,14 +89,14 @@ def test_execucao_traz_incidente_sem_cnj_e_recurso():
     ('nome', 'incidentes'),
     [
         ('search.html', [
-            ('14/07/2025', 'Cumprimento de sentença', '0000586-95.2025.8.26.0346', '9M0002NDZ0000'),
-            ('09/09/2025', 'Cumprimento de sentença', '0000788-72.2025.8.26.0346', '9M0002THU0000'),
+            (date(2025, 7, 14), 'Cumprimento de sentença', '0000586-95.2025.8.26.0346', '9M0002NDZ0000'),
+            (date(2025, 9, 9), 'Cumprimento de sentença', '0000788-72.2025.8.26.0346', '9M0002THU0000'),
         ]),
         ('show_principal.html', [
-            ('02/10/2025', 'Cumprimento de sentença', '0000486-95.2025.8.26.0264', '7C0000XX90000'),
+            (date(2025, 10, 2), 'Cumprimento de sentença', '0000486-95.2025.8.26.0264', '7C0000XX90000'),
         ]),
         ('show_sociedade_advogados.html', [
-            ('11/09/2026', 'Cumprimento de Sentença contra a Fazenda Pública', '0000864-31.2026.8.26.0615',
+            (date(2026, 9, 11), 'Cumprimento de Sentença contra a Fazenda Pública', '0000864-31.2026.8.26.0615',
              'H30001R530000'),
         ]),
     ],
@@ -110,9 +115,9 @@ def test_historico_de_classes_civel_do_tjsp():
     tabela = ler('tjsp', 'show_outros_assuntos.html')['historico_classes']
 
     assert _linhas(tabela) == [
-        {'data': '20/01/2025', 'tipo': 'Correção', 'classe': 'Procedimento do Juizado Especial da Fazenda Pública',
+        {'data': date(2025, 1, 20), 'tipo': 'Correção', 'classe': 'Procedimento do Juizado Especial da Fazenda Pública',
          'area': 'Cível', 'motivo': 'determinação judicial'},
-        {'data': '06/06/2017', 'tipo': 'Inicial', 'classe': 'Procedimento Comum Cível', 'area': 'Cível',
+        {'data': date(2017, 6, 6), 'tipo': 'Inicial', 'classe': 'Procedimento Comum Cível', 'area': 'Cível',
          'motivo': '-'},
     ]
 
@@ -158,27 +163,29 @@ def test_familia_sem_incidentes_nem_delegacia(sigla):
 
 
 @pytest.mark.parametrize(
-    ('sigla', 'nome', 'data_distribuicao', 'tipo'),
+    ('sigla', 'nome', 'data_hora', 'tipo'),
     [
-        ('tjac', 'search.html', '23/09/2025 às 13:00 - Sorteio', 'Sorteio'),
-        ('tjal', 'search.html', '14/05/2026 às 10:25 - Prevenção', 'Prevenção'),
-        ('tjam', 'search.html', '26/07/2021 às 13:20 - Vinculada', 'Vinculada'),
-        ('tjce', 'search.html', '11/01/2021 às 10:47 - Encaminhamento', 'Encaminhamento'),
-        ('tjsp', 'show_criminal.html', '26/03/2026 às 09:32 - Direcionada', 'Direcionada'),
+        ('tjac', 'search.html', datetime.fromisoformat("2025-09-23T13:00"), 'Sorteio'),  # 23/09/2025 às 13:00 - Sorteio
+        ('tjal', 'search.html', datetime.fromisoformat("2026-05-14T10:25"), 'Prevenção'),
+        ('tjam', 'search.html', datetime.fromisoformat("2021-07-26T13:20"), 'Vinculada'),
+        ('tjce', 'search.html', datetime.fromisoformat("2021-01-11T10:47"), 'Encaminhamento'),
+        ('tjsp', 'show_criminal.html', datetime.fromisoformat("2026-03-26T09:32"), 'Direcionada'),
         (
             'tjsp',
             'show_sociedade_advogados.html',
-            '30/10/2020 às 19:05 - Dependência (1501940-60.2019.8.26.0615)',
+            datetime.fromisoformat("2020-10-30T19:05"),
             'Dependência (1501940-60.2019.8.26.0615)',
         ),
-        ('tjsp', 'show_incidente.html', '27/11/2024 às 18:14', None),
+        # "27/11/2024 às 18:14", sem tipo.
+        ('tjsp', 'show_incidente.html', datetime.fromisoformat("2024-11-27T18:14"), None),
     ],
 )
-def test_tipo_de_distribuicao(sigla, nome, data_distribuicao, tipo):
-    """O texto depois de " - "; ``data_distribuicao`` fica como o portal escreve."""
+def test_tipo_de_distribuicao(sigla, nome, data_hora, tipo):
+    """"dd/mm/aaaa às hh:mm - Tipo": o dia em ``data_distribuicao``, com a hora em ``data_hora_distribuicao``."""
     basicos = ler(sigla, nome)['basicos'].iloc[0]
 
-    assert basicos['data_distribuicao'] == data_distribuicao
+    assert basicos['data_distribuicao'] == data_hora.date()
+    assert basicos['data_hora_distribuicao'] == data_hora
     assert basicos['tipo_distribuicao'] == tipo
 
 
@@ -201,40 +208,43 @@ def test_bloco_sem_tabela_nao_toma_a_do_bloco_seguinte():
     [
         (
             'tjac', 'search_todas_as_partes.html',
-            [('18/03/2025', 'de Instrução e Julgamento', 'Realizada', '2')],
+            [(date(2025, 3, 18), 'de Instrução e Julgamento', 'Realizada', '2')],
             [],
             [],
         ),
         (
             'tjal', 'search_reu_preso.html',
-            [('29/11/2025', 'Custódia', 'Realizada', '7'), ('30/04/2026', 'Instrução', 'Realizada', '1')],
+            [(date(2025, 11, 29), 'Custódia', 'Realizada', '7'), (date(2026, 4, 30), 'Instrução', 'Realizada', '1')],
             [
-                ('23/02/2026', 'Evolução', 'Procedimento Especial da Lei Antitóxicos', 'Criminal', '-'),
-                ('28/11/2025', 'Inicial', 'Auto de Prisão em Flagrante', 'Criminal', '-'),
+                (date(2026, 2, 23), 'Evolução', 'Procedimento Especial da Lei Antitóxicos', 'Criminal', '-'),
+                (date(2025, 11, 28), 'Inicial', 'Auto de Prisão em Flagrante', 'Criminal', '-'),
             ],
             [],
         ),
         (
             'tjam', 'search_todas_as_partes.html',
             [
-                ('26/03/2018', 'Conciliação - CEJUSC - Cível', 'Não Realizada', '2'),
-                ('24/04/2023', 'Instrução e Julgamento', 'Pendente', '2'),
+                (date(2018, 3, 26), 'Conciliação - CEJUSC - Cível', 'Não Realizada', '2'),
+                (date(2023, 4, 24), 'Instrução e Julgamento', 'Pendente', '2'),
             ],
             [
-                ('12/03/2021', 'Evolução', 'Procedimento Comum Cível', 'Cível', '-'),
-                ('20/10/2015', 'Inicial', 'Procedimento Sumário', 'Cível', '-'),
+                (date(2021, 3, 12), 'Evolução', 'Procedimento Comum Cível', 'Cível', '-'),
+                (date(2015, 10, 20), 'Inicial', 'Procedimento Sumário', 'Cível', '-'),
             ],
             [],
         ),
         (
             'tjce', 'search_todas_as_partes.html',
-            [('18/08/2023', 'Custódia', 'Realizada', '4'), ('16/07/2024', 'Instrução e Julgamento', 'Realizada', '4')],
             [
-                ('29/08/2023', 'Evolução', 'Ação Penal - Procedimento Ordinário', 'Criminal', '-'),
-                ('18/08/2023', 'Evolução', 'Inquérito Policial', 'Criminal', '-'),
-                ('17/08/2023', 'Inicial', 'Auto de Prisão em Flagrante', 'Criminal', '-'),
+                (date(2023, 8, 18), 'Custódia', 'Realizada', '4'),
+                (date(2024, 7, 16), 'Instrução e Julgamento', 'Realizada', '4'),
             ],
-            [('31/10/2023', 'Relaxamento de Prisão', '0011914-03.2023.8.06.0167', '4N0002C6C0000')],
+            [
+                (date(2023, 8, 29), 'Evolução', 'Ação Penal - Procedimento Ordinário', 'Criminal', '-'),
+                (date(2023, 8, 18), 'Evolução', 'Inquérito Policial', 'Criminal', '-'),
+                (date(2023, 8, 17), 'Inicial', 'Auto de Prisão em Flagrante', 'Criminal', '-'),
+            ],
+            [(date(2023, 10, 31), 'Relaxamento de Prisão', '0011914-03.2023.8.06.0167', '4N0002C6C0000')],
         ),
     ],
 )
@@ -274,7 +284,7 @@ def test_coluna_desconhecida_sai_num_aviso(tmp_path):
         audiencias = cpopg_parse_single_html(str(pagina))['audiencias']
 
     assert _linhas(audiencias) == [
-        {'data': '01/02/2026', 'audiencia': 'Instrução', 'situacao': 'Realizada', 'qt_pessoas': None},
+        {'data': date(2026, 2, 1), 'audiencia': 'Instrução', 'situacao': 'Realizada', 'qt_pessoas': None},
     ]
 
 

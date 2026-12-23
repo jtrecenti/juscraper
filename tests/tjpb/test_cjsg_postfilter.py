@@ -15,7 +15,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjpb.download import SEARCH_URL
-from tests._helpers import assert_unknown_kwarg_raises, corpo_json_enviado, load_sample
+from tests._helpers import corpo_json_enviado, load_sample
 from tests.tjpb._helpers import add_get_classes
 
 # Sample has 10 hits with dt_ementa spanning 2022-2025:
@@ -128,24 +128,6 @@ def test_postfilter_no_dates_is_noop(mocker):
     df = jus.scraper("tjpb").cjsg("dano moral", paginas=1)
 
     assert len(df) == 10  # all hits from the sample
-
-
-def test_unknown_kwarg_fails_before_request(mocker):
-    """Kwargs desconhecidos devem virar TypeError antes de qualquer HTTP.
-
-    Salvaguarda contra regressoes da ordem ``validate -> download -> postfilter``:
-    se alguem mover a validacao para depois do download, o teste quebra
-    com ConnectionError em vez de TypeError. Sem ``@responses.activate``
-    nem ``_stub_endpoints()`` de proposito.
-    """
-    mocker.patch("time.sleep")
-
-    assert_unknown_kwarg_raises(
-        jus.scraper("tjpb").cjsg,
-        "filtro_inexistente",
-        "dano moral",
-        paginas=1,
-    )
 
 
 @responses.activate

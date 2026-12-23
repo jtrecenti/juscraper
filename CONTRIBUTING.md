@@ -66,7 +66,7 @@ Cada caminho e o que o controla:
 | Aviso esperado no teste | `pytest.warns(Categoria, match=...)` quando o teste só confere que o aviso saiu; `warnings.catch_warnings(record=True)` quando confere que nenhum saiu, conta os avisos ou escolhe um entre vários. O `pytest.warns` devolve o aviso que não casa, que vira erro: o teste que espera dois avisos certos aninha dois `pytest.warns`. |
 | Acesso privado nos testes (SLF001) | A regra vale nos testes. O teste passa pela API pública, com o HTTP mockado pelo `responses`. O acesso privado fica, com o motivo na linha, quando o ponto do teste é o interno (a matriz de `tests/_pontos_de_falha_*.py`, um cache) ou quando não há outro caminho; o acesso repetido vai para um helper com um só `noqa`, como `perfis_efetivos` (a política mesclada, sem acessor público) em `tests/_helpers.py`, onde também estão `resposta_falsa`, a `requests.Response` com o corpo pronto, e `erro_http`, o `HTTPError` com ela; `tests/test_resposta_falsa_pelo_helper.py` reprova a `Response` montada em outro arquivo. |
 
-Limites conhecidos: a guarda confere que a exceção ainda casa com um caso, e não que o motivo continua certo. O motivo medido ao vivo (o filtro sem teste ao vivo por causa do token do PDPJ ou do WAF do TJTO) só se reconfere ao vivo. A lista `fora` de `scripts/mutacao.py` só se confere rodando o mutmut.
+Limites conhecidos: a guarda confere que a exceção ainda casa com um caso, e não que o motivo continua certo. O motivo medido ao vivo (o filtro sem teste ao vivo por causa do token do PDPJ ou do WAF do TJTO) só se reconfere ao vivo. Que cada teste e cada `fora` de `scripts/mutacao.py` existe, confere `tests/test_mutacao_areas.py`; o motivo de cada `fora` só se confere rodando o mutmut.
 
 Pronto quer dizer: `uv run ruff check`, `uv run python scripts/check_lint_policy.py`, `uv run python scripts/check_complexity.py`, o Semgrep e `pre-commit run --all-files` passam sem supressão nova sem motivo. Desligar uma regra no projeto inteiro é decisão de política e vai para discussão em issue, com a contagem de achados.
 
@@ -86,6 +86,29 @@ A perna `site (Sphinx)` do CI gera o site com `-W`, e qualquer aviso (link quebr
 O PR que descobre, mede ou contorna comportamento de portal que entrega dado incompleto, trocado ou fora do filtro sem erro acrescenta o caso a `docs/condutas-dos-sistemas.md` (ou atualiza o existente): o que o sistema faz, por que passa despercebido, o efeito na pesquisa, números com data da medição e link para a issue ou o PR; o que o juscraper faz cabe numa frase no fim. Conduta que muda ou some ganha a data da mudança. Defeito só do juscraper fica de fora. O leitor não programa: termo técnico só com explicação.
 
 Aviso de conduta que aparece em busca comum, sem indicar leitura quebrada, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning`, `EmentaPendenteWarning`), ignorada em `filterwarnings` no `pyproject.toml`; um teste offline com sample real a captura com `pytest.warns`. Aviso de leitura quebrada ou de pedido que não deu o esperado continua `UserWarning` comum e vira erro nos testes.
+
+## Datas na saída
+
+Coluna de data é a que o juscraper nomeia `data`, `data_*` ou `dt_*`, também nas tabelas aninhadas (`movimentacoes[].data`); a de data com hora, `data_hora` ou `data_hora_*`. Cada nome tem um tipo só em toda a biblioteca, porque `date` e `datetime` não se comparam e a junção entre tribunais (#12) depende disso. Em texto, a data ordena pelo dia, e o recorte por período e a junção dão resultado errado sem erro. O PR que cria ou muda uma confere:
+
+- [ ] a data sai em `datetime.date` na coluna `data*`, nunca em texto nem em `datetime`;
+- [ ] onde a fonte dá a hora, ela fica: a data com a hora sai em `datetime`, sem fuso (como a fonte a mostra), numa coluna `data_hora*` ao lado da `data*` (`data_distribuicao` e `data_hora_distribuicao`; `data` e `data_hora` nas movimentações);
+- [ ] a que falta, e o texto fora do formato, sai `NaT` na coluna e `None` na tabela aninhada (lista de dicionários numa célula); a fachada dos raspadores troca por `NaT` o `None` e o `NaN` que sobram na coluna de datas;
+- [ ] o "zero" do sistema (30/12/1899, 01/01/1970) sai vazio, por `esvaziar_data_ausente` antes da conversão (ver `tests/test_data_ausente_na_saida.py`);
+- [ ] o conversor é o do formato, de `juscraper.core.tabelas`: `coerce_br_date_columns` para `DD/MM/AAAA` e `coerce_iso_date_columns` para `AAAA-MM-DD`, e, onde a fonte dá a hora, `coerce_br_date_and_datetime_columns` e `coerce_iso_date_and_datetime_columns`, que leem o texto uma vez e preenchem a `data*` e a `data_hora*` ao lado (o `pd.to_datetime` esvazia no pandas 2 a data depois de 2262, infere o formato e levanta com fusos misturados no lote); na tabela aninhada e na linha montada célula a célula, `ler_data_br` e `ler_data_iso`, ou, com a hora, `ler_data_e_hora_br` e `ler_data_e_hora_iso`, de `juscraper.common.datas`;
+- [ ] a conversão fica onde a tabela se monta, antes de a `retomada` gravá-la, e o schema de saída declara `date | None` na `data*` e `datetime | None` na `data_hora*`.
+
+A guarda é `tests/test_datas_na_saida.py`: reprova a célula de coluna de data fora do tipo do nome nos samples de todo endpoint (e a coluna de outro nome que o Output declara `date` ou `datetime`, como `hora_inicio` do STM), e o campo `data*` de Output que não declara o tipo do nome, e o módulo de `src` que chama `pd.to_datetime`. As listas `DATAS_FORA_DO_TIPO` e `PD_TO_DATETIME_PERMITIDO` trazem as exceções, com o motivo, e só diminuem.
+
+Limites conhecidos:
+
+- o campo que a API repassa com o nome dela (`dataJulgamento`, `_raw`, `detalhes`, `@timestamp`), e o que vem dentro dele, sai como a API o manda;
+- `data_crime` do `listar_processos` do STM é texto livre, com intervalos ("08/01/2010 a 08/01/2010");
+- o `historico` do `cposg` do TJSP é lista de células sem nome, em texto;
+- a hora com fuso (`Z`, `-03:00`) não vira `data_hora*`: o `ler_data_e_hora_iso` a deixa de fora, porque pediria a conversão para o horário local. Nos `cjsg` que a recebem assim (TJRS, TJES, TJBA, TJDFT, parte do TJMT), ela é quase sempre a meia-noite de Brasília escrita em UTC (`T03:00:00Z`), e a data sai sem a hora;
+- o PDPJ não diz o fuso da hora (`2020-04-22T19:28:49.17`): `data_hora*` sai como veio, sem conferência de que seja o horário de Brasília;
+- a coluna de data que não passou pelo conversor e não tem nenhuma data sai com `None`, e não `NaT`: a fachada reconhece a coluna de datas pelo valor (a toda em `NaT` é de datas). A `data_hora*` da tabela vazia fica em `object`, e não em `datetime64`;
+- a pasta de `retomada` gravada por uma versão anterior guarda as tabelas no tipo antigo e sem as colunas `data_hora*`.
 
 ## Bloqueio anti-bot
 

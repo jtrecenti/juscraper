@@ -14,7 +14,6 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 import responses
-from responses import matchers
 from responses.registries import OrderedRegistry
 
 import juscraper as jus
@@ -22,7 +21,20 @@ from juscraper.core.exceptions import CaptchaEsgotadoError, PaginaInesperadaErro
 from juscraper.courts.tjmg.download import _build_params
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import chamadas_para, load_sample_bytes, trocar, urls_enviadas
-from tests.tjmg._helpers import FORM_URL, SEARCH_URL, add_busca, add_captcha, add_dwr, add_form, add_sessao
+from tests.tjmg._helpers import (
+    FORM_URL,
+    NUMEROS_401,
+    PARTES_URL,
+    RESULTADO_URL,
+    SEARCH_URL,
+    add_busca,
+    add_captcha,
+    add_captcha_cposg,
+    add_cposg,
+    add_dwr,
+    add_form,
+    add_sessao,
+)
 
 _DATAS = {"data_julgamento_inicio": "01/01/2025", "data_julgamento_fim": "31/01/2025"}
 
@@ -138,6 +150,11 @@ def test_cjsg_download_devolve_a_pagina_como_veio():
     assert paginas == [load_sample_bytes("tjmg", "cjsg/single_page.html").decode("iso-8859-1")]
 
 
+# O portal recusa pedidos sem o User-Agent do Chrome; todo pedido, do formulário à página de partes, vai com ele.
+_USER_AGENT = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36"
+)
+
 _CORPO_DWR_CJSG = (
     "callCount=1\n"
     "page=/jurisprudencia/captcha.do\n"
@@ -176,6 +193,7 @@ def test_cjsg_corpo_dwr_por_inteiro(cookie, jsessionid):
     [dwr] = chamadas_para("isCaptchaValid.dwr")
     assert dwr.body == _CORPO_DWR_CJSG.format(jsessionid=jsessionid)
     assert dwr.headers["Content-Type"] == "text/plain"
+    assert {chamada.request.headers["User-Agent"] for chamada in responses.calls} == {_USER_AGENT}
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -224,21 +242,42 @@ def test_cjsg_lista_categorizada_que_nao_e_a_lista_diz_a_pagina_e_a_url():
 
 @responses.activate(registry=OrderedRegistry)
 def test_relator_fora_do_formulario_diz_quem_fala_e_o_filtro():
+    """A mensagem conta as opções do formulário sem o "Selecione...", que vem sem código."""
     add_form()
 
     with pytest.raises(ValueError, match=r"^TJMG cjsg: relator ") as exc:
         jus.scraper("tjmg").cjsg("dano moral", paginas=1, relator="Newton Carvalho")
 
-    assert str(exc.value).startswith("TJMG cjsg: relator 'Newton Carvalho' não está no formulário (")
+    assert str(exc.value) == (
+        "TJMG cjsg: relator 'Newton Carvalho' não está no formulário (581 opções). Os nomes mais parecidos: "
+        "['Alexandre Victor de Carvalho', 'José de Carvalho Barbosa', 'Marlúcio Teixeira de Carvalho (JD)', "
+        "'Newton Teixeira Carvalho', 'Roberta Araújo de Carvalho Maciel (JD)']."
+    )
+
+
+@pytest.mark.usefixtures("txtcaptcha_falso")
+@responses.activate(registry=OrderedRegistry)
+def test_cjsg_listas_da_busca_categorizada_vao_com_total_1_na_pagina_1():
+    """A página 1 de cada lista da categorizada vai com ``totalLinhas=1``, como a da busca, e o parâmetro dela."""
+    add_sessao()
+    add_busca("categorizada.html")
+    add_busca("categorizada_repetitivos.html")
+    add_busca("categorizada_acordaos_page_01.html")
+
+    df = jus.scraper("tjmg", sleep_time=0).cjsg("usucapiao", paginas=1, **_DATAS)
+
+    listas = ("paginaNumero", "totalLinhas", "listaClasse", "excluirRepetitivos")
+    assert [tuple(consulta.get(chave) for chave in listas) for consulta in _consultas()] == [
+        (["1"], ["1"], None, None),
+        (["1"], ["1"], ["600"], None),
+        (["1"], ["1"], None, ["true"]),
+    ]
+    assert len(df) == 11
 
 
 # ---------------------------------------------------------------------------
 # cposg
 # ---------------------------------------------------------------------------
-
-_CPOSG = "https://www4.tjmg.jus.br/juridico/sf"
-_RESULTADO = f"{_CPOSG}/proc_resultado2.jsp"
-_PARTES = f"{_CPOSG}/proc_partes_advogados2.jsp"
 
 _CORPO_DWR_CPOSG = (
     "callCount=1\n"
@@ -255,36 +294,22 @@ _CORPO_DWR_CPOSG = (
 )
 
 
-def _add_cposg(url: str, numero: str, sample: str | None = None, status: int = 200) -> None:
-    responses.add(
-        responses.GET,
-        url,
-        body=b"" if sample is None else load_sample_bytes("tjmg", f"cposg/{sample}.html"),
-        status=status,
-        content_type="text/html; charset=ISO-8859-1",
-        match=[matchers.query_param_matcher({"listaProcessos": numero})],
-    )
-
-
 @pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_corpo_dwr_por_inteiro():
     """O 401 do resultado leva à validação pelo DWR 3 do ``www4``, com o corpo inteiro abaixo."""
-    _add_cposg(_RESULTADO, "00003597920208130205", status=401)
-    _add_cposg(_RESULTADO, "00003597920208130205", "resultado_single")
-    _add_cposg(_PARTES, "10000264083767001", "partes_single")
-    add_captcha(_CPOSG, "cposg")
-    add_dwr(_CPOSG, "cposg")
+    add_cposg(RESULTADO_URL, "00003597920208130205", status=401)
+    add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    add_cposg(PARTES_URL, "10000264083767001", "partes_single")
+    add_captcha_cposg()
 
     df = jus.scraper("tjmg", sleep_time=0).cposg("0000359-79.2020.8.13.0205")
 
     [dwr] = chamadas_para("isCaptchaValid.dwr")
     assert dwr.body == _CORPO_DWR_CPOSG
     assert dwr.headers["Content-Type"] == "text/plain"
+    assert {chamada.request.headers["User-Agent"] for chamada in responses.calls} == {_USER_AGENT}
     assert df["processo_interno"].tolist() == ["1.0000.26.408376-7/001"]
-
-
-_NUMEROS = ["12345678920208130024", "12345678920208130025", "12345678920208130026", "12345678920208130027"]
 
 
 @pytest.mark.usefixtures("txtcaptcha_falso")
@@ -292,19 +317,17 @@ _NUMEROS = ["12345678920208130024", "12345678920208130025", "1234567892020813002
 def test_cposg_falha_que_nao_e_de_captcha_volta_a_contagem_a_zero(mocker):
     """Captcha, 500, captcha, captcha: a contagem volta a 0 no 500 e fica em 2, e o quinto número é consultado."""
     mocker.patch("time.sleep")
-    _add_cposg(_RESULTADO, _NUMEROS[0], status=401)
+    add_cposg(RESULTADO_URL, NUMEROS_401[0], status=401)
     for _ in range(jus.scraper("tjmg").perfis_http["cposg"].max_retries):
-        _add_cposg(_RESULTADO, _NUMEROS[1], status=500)
-    _add_cposg(_RESULTADO, _NUMEROS[2], status=401)
-    _add_cposg(_RESULTADO, _NUMEROS[3], status=401)
-    _add_cposg(_RESULTADO, "00003597920208130205", "resultado_single")
-    _add_cposg(_PARTES, "10000264083767001", "partes_single")
-    add_captcha(_CPOSG, "cposg")
-    dwr = load_sample_bytes("tjmg", "cposg/dwr_validate.txt")
-    add_dwr(_CPOSG, "cposg", trocar(dwr, b'"0","0",true', b'"0","0",false'))
+        add_cposg(RESULTADO_URL, NUMEROS_401[1], status=500)
+    add_cposg(RESULTADO_URL, NUMEROS_401[2], status=401)
+    add_cposg(RESULTADO_URL, NUMEROS_401[3], status=401)
+    add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
+    add_cposg(PARTES_URL, "10000264083767001", "partes_single")
+    add_captcha_cposg(recusado=True)
 
     with pytest.warns(UserWarning, match="4 consulta") as avisos:
-        df = jus.scraper("tjmg", sleep_time=0).cposg([*_NUMEROS, "00003597920208130205"])
+        df = jus.scraper("tjmg", sleep_time=0).cposg([*NUMEROS_401, "00003597920208130205"])
 
     (aviso,) = [aviso for aviso in avisos if "4 consulta" in str(aviso.message)]
     assert "lote parou" not in str(aviso.message)

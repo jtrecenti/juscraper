@@ -107,12 +107,12 @@ def test_cjpg_com_todos_os_filtros():
     }]
 
 
-@pytest.mark.parametrize("metodo", ["cjsg", "cjpg"])
 @responses.activate(registry=OrderedRegistry)
-def test_sleep_time_do_construtor_e_a_pausa_entre_as_paginas(pausas, metodo):
-    _servir(f"{metodo}/results_normal_page_01.html", f"{metodo}/results_normal_page_02.html")
+def test_cjpg_pausa_o_sleep_time_do_construtor_entre_as_paginas(pausas):
+    """O do ``cjsg`` fica em ``tests/test_sleep_time_configuravel.py``, com o dos outros portais."""
+    _servir("cjpg/results_normal_page_01.html", "cjpg/results_normal_page_02.html")
 
-    getattr(jus.scraper("tjto", sleep_time=SLEEP_TIME), metodo)("dano moral", paginas=range(1, 3))
+    jus.scraper("tjto", sleep_time=SLEEP_TIME).cjpg("dano moral", paginas=range(1, 3))
 
     assert pausas == [SLEEP_TIME]
 

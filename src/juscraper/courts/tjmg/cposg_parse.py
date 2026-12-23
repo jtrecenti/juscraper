@@ -161,15 +161,10 @@ def _parse_parte(label_td: HtmlElement, content_td: HtmlElement) -> dict:
 
 def parse_partes(html: str) -> list[dict]:
     """Extrai partes e advogados da pagina ``proc_partes_advogados2.jsp``."""
-    doc = parse_html(html)
-    partes = []
-    for label_td in css_select(doc, 'td[width="10%"][valign="top"]'):
-        content_td = label_td.getnext()
-        while content_td is not None and content_td.tag != "td":
-            content_td = content_td.getnext()
-        if content_td is not None:
-            partes.append(_parse_parte(label_td, content_td))
-    return partes
+    # Cada parte é a célula do rótulo e a ``td`` seguinte, com o nome e os advogados (o comentário no meio não conta).
+    rotulos = css_select(parse_html(html), 'td[width="10%"][valign="top"]')
+    pares = ((label_td, next(label_td.itersiblings("td"), None)) for label_td in rotulos)
+    return [_parse_parte(label_td, content_td) for label_td, content_td in pares if content_td is not None]
 
 
 def _linhas_do_item(item: dict) -> list[dict]:

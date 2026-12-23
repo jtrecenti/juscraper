@@ -11,31 +11,10 @@ from responses import matchers
 
 import juscraper as jus
 from tests._amostras_de_falha import levantar
-from tests._helpers import LoteRetomavel, load_sample_bytes
-
-BASE = "https://www4.tjmg.jus.br/juridico/sf"
-
-RESULTADO_URL = f"{BASE}/proc_resultado2.jsp"
-
-PARTES_URL = f"{BASE}/proc_partes_advogados2.jsp"
-
-SINGLE = "00003597920208130205"
-
-MULTI = "50003445720258130461"
-
-NAO_ENCONTRADO = "12345678920208130024"
+from tests._helpers import LoteRetomavel
+from tests.tjmg._helpers import MULTI, NAO_ENCONTRADO, RESULTADO_URL, SINGLE, add_cposg_numero
 
 NUMEROS = [SINGLE, NAO_ENCONTRADO, MULTI]
-
-
-def _add(url: str, numero: str, sample: str) -> None:
-    responses.add(
-        responses.GET,
-        url,
-        body=load_sample_bytes("tjmg", f"cposg/{sample}.html"),
-        content_type="text/html; charset=ISO-8859-1",
-        match=[matchers.query_param_matcher({"listaProcessos": numero})],
-    )
 
 
 def _registrar(numero: str, falha: BaseException | None = None) -> None:
@@ -46,15 +25,8 @@ def _registrar(numero: str, falha: BaseException | None = None) -> None:
             callback=levantar(falha),
             match=[matchers.query_param_matcher({"listaProcessos": numero})],
         )
-    elif numero == SINGLE:
-        _add(RESULTADO_URL, SINGLE, "resultado_single")
-        _add(PARTES_URL, "10000264083767001", "partes_single")
-    elif numero == MULTI:
-        _add(RESULTADO_URL, MULTI, "resultado_multi")
-        _add(PARTES_URL, "10000261492847001", "partes_multi_1")
-        _add(PARTES_URL, "10000261492847002", "partes_multi_2")
     else:
-        _add(RESULTADO_URL, numero, "resultado_not_found")
+        add_cposg_numero(numero)
 
 
 def _consultados() -> list[str]:

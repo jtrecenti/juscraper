@@ -11,7 +11,7 @@ import pandas as pd
 import pytest
 
 from juscraper.common.datas import e_data_ausente
-from juscraper.core.tabelas import coerce_date_columns, esvaziar_data_ausente
+from juscraper.core.tabelas import coerce_iso_date_columns, esvaziar_data_ausente
 
 EPOCA = date(1970, 1, 1)
 
@@ -63,7 +63,7 @@ def test_marcador_sai_igual_a_celula_sem_data():
     })
 
     esvaziar_data_ausente(df, ["data_julgamento", "coluna_que_nao_existe"], EPOCA)
-    coerce_date_columns(df, ["data_julgamento"])
+    coerce_iso_date_columns(df, ["data_julgamento"], com_hora=True)
 
     assert df["data_julgamento"].isna().tolist() == [True, True, False, True]
     assert df["data_julgamento"].iloc[2] == date(2024, 5, 2)

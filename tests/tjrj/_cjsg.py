@@ -33,8 +33,10 @@ def _expected_body_subset(pesquisa: str, **overrides) -> dict:
     return body
 
 
-def add_form_get() -> None:
-    responses.add(responses.GET, FORM_URL, body=form_html(), status=200, content_type="text/html; charset=utf-8")
+def add_form_get(html: str | None = None) -> None:
+    """GET do formulário com ``html`` (por padrão, o sample real de :func:`form_html`)."""
+    body = form_html() if html is None else html
+    responses.add(responses.GET, FORM_URL, body=body, status=200, content_type="text/html; charset=utf-8")
 
 
 def add_form_post(pesquisa: str, page_seq: int = 0, **overrides) -> None:

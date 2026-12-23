@@ -48,9 +48,14 @@ def test_formulario_que_nao_e_o_da_busca_levanta(mocker):
         content_type="text/html; charset=ISO-8859-1",
     )
 
-    with pytest.raises(PaginaInesperadaError, match="TJMG formulário de busca"):
+    with pytest.raises(PaginaInesperadaError, match="TJMG formulário de busca") as erro:
         jus.scraper("tjmg").cjsg("dano moral", paginas=1)
 
+    assert str(erro.value) == (
+        f"TJMG formulário de busca: a resposta de {FORM_URL} não é o formulário de busca de acórdãos: a sessão "
+        "aberta nele é a que valida o captcha."
+    )
+    assert erro.value.url == FORM_URL
     assert len(responses.calls) == 1
 
 

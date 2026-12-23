@@ -40,8 +40,6 @@ _LEITORES_A_MAO = frozenset({"strptime", "fromisoformat"})
 # (arquivo, escopo) que podem ler data com ``strptime``/``fromisoformat`` ou
 # escrever ``DD/MM/AAAA`` sem os helpers: nenhum lê a data crua do usuário.
 PERMITIDOS = {
-    # Data do portal (ISO na resposta) escrita na tabela.
-    ("courts/_pje_api/parse.py", "_data_iso_para_br"),
     # Limites da agregação devolvida pelo portal.
     ("courts/stf/_coleta.py", "_bound"),
     # Limites das janelas filhas que a própria coleta gravou na pasta da retomada (``AAAA-MM-DD``).

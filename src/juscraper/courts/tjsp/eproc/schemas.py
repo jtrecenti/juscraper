@@ -48,8 +48,8 @@ class OutputCJPGEprocTJSP(BaseModel):
     tipo_documento: str | None = None
     vara: str | None = None
     relator: str | None = None
-    data_julgamento: date | str | None = None
-    data_publicacao: date | str | None = None
+    data_julgamento: date | None = None
+    data_publicacao: date | None = None
     decisao: str | None = None
 
     model_config = ConfigDict(extra="allow")

@@ -5,7 +5,8 @@ TJPI, TJSC, TJRR e TJRN tinham ``time.sleep(1)`` literal no laço de páginas, e
 TJPR, TJRS e TJDFT não pausavam. Aqui ficam a pausa do ``cjsg`` de cada
 portal, com os cenários de :mod:`tests.test_cjsg_samples_contract`, e as
 regras que valem para todos os raspadores: o TJPE criava a consulta pública do
-``cpopg`` sem repassar o ``sleep_time``, e o TJDFT nem o aceitava. Ficam nos
+``cpopg`` sem repassar o ``sleep_time``, e o TJDFT nem o aceitava. O padrão
+de cada raspador fica em :func:`test_default_do_sleep_time`. Ficam nos
 contratos deles a pausa dos meios do TJPE
 (``tests/tjpe/test_cjsg_meios_contract.py``), a do lote de inteiros teores do
 STM e a contagem de pausas do TJPA com a página 1 fora de ordem.
@@ -77,6 +78,17 @@ def test_cjsg_pausa_o_sleep_time_entre_os_pedidos(sigla, pausas):
     assert pausas == [SLEEP_TIME] * n_pausas
 
 
+@pytest.mark.parametrize("sigla", list(BUSCAS))
+@pytest.mark.usefixtures("txtcaptcha_falso")
+@responses.activate
+def test_cjsg_com_sleep_time_zero_nao_pausa(sigla, pausas):
+    buscar, _ = BUSCAS[sigla]
+
+    buscar(sleep_time=0)
+
+    assert pausas == []
+
+
 @pytest.mark.parametrize("sigla", ["tjba", "tjes", "tjpa", "tjpb", "tjrs"])
 @responses.activate
 def test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos(sigla, pausas):
@@ -91,9 +103,14 @@ def test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos(sigla, pausas):
     assert pausas == [SLEEP_TIME]
 
 
-@pytest.mark.parametrize("sigla", ["tjdft", "tjmt", "tjpe", "tjpr"])
+# O ``sleep_time`` padrão dos raspadores que não usam 1 s.
+SLEEP_TIME_PADRAO = {"tjsp": 0.5, "tse": 10.0, "datajud": 0.5, "jusbr": 0.5, "pdpj": 0.5, "comunica_cnj": 0.5}
+
+
+@pytest.mark.parametrize("sigla", list(_SCRAPERS))
 def test_default_do_sleep_time(sigla):
-    assert jus.scraper(sigla).sleep_time == 1.0
+    """Com :func:`test_cjsg_pausa_o_sleep_time_entre_os_pedidos`, a pausa padrão de cada portal."""
+    assert jus.scraper(sigla).sleep_time == SLEEP_TIME_PADRAO.get(sigla, 1.0)
 
 
 @pytest.mark.parametrize("sigla", list(_SCRAPERS))

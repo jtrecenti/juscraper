@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import date, datetime
 from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
@@ -476,7 +477,8 @@ def test_build_processo_row_extrai_top_level_e_mantem_detalhes_completos():
         "sigla_tribunal": "TRF1",
         "segmento_justica": "JUSTICA_FEDERAL",
         "nivel_sigilo": 0,
-        "data_atualizacao": "2026-04-28T04:11:48.852",
+        "data_atualizacao": date(2026, 4, 28),
+        "data_hora_atualizacao": datetime.fromisoformat("2026-04-28T04:11:48.852000"),
         "detalhes": sample,
     }
     assert row["detalhes"] is sample
@@ -493,7 +495,8 @@ def test_build_documento_rows_achata_arquivo_e_tipo():
         "id_codex": 5960188812,
         "id_origem": "68993546",
         "sequencia": 8,
-        "data_juntada": "2019-07-17T09:32:26.372",
+        "data_juntada": date(2019, 7, 17),
+        "data_hora_juntada": datetime.fromisoformat("2019-07-17T09:32:26.372000"),
         "nome": "[REDIGIDO]",
         "nivel_sigilo": "PUBLICO",
         "tipo_codigo": 404,
@@ -515,7 +518,8 @@ def test_build_movimento_rows_achata_classe_e_tipo():
         "processo": CNJ,
         "numero_processo": NUMERO_PROCESSO,
         "sequencia": 13,
-        "data_hora": "2020-04-22T19:28:49.17",
+        "data": date(2020, 4, 22),
+        "data_hora": datetime.fromisoformat("2020-04-22T19:28:49.170000"),
         "id_codex": 6829068641,
         "id_origem": "258979860",
         "descricao": "Baixa Definitiva - declaração de competência - órgão vinculado a Tribunal diferente",
@@ -563,9 +567,12 @@ def test_parse_pesquisa_response_extrai_search_after():
         "id": "10029886420194014100",
         "sigla_tribunal": "TRF1",
         "segmento_justica": "JUSTICA_FEDERAL",
-        "data_atualizacao": "2026-04-28T04:11:48.852",
-        "data_ultimo_movimento": "2020-04-22T19:28:49.17",
-        "data_primeiro_ajuizamento": "2019-07-10T17:26:36.247",
+        "data_atualizacao": date(2026, 4, 28),
+        "data_hora_atualizacao": datetime.fromisoformat("2026-04-28T04:11:48.852000"),
+        "data_ultimo_movimento": date(2020, 4, 22),
+        "data_hora_ultimo_movimento": datetime.fromisoformat("2020-04-22T19:28:49.170000"),
+        "data_primeiro_ajuizamento": date(2019, 7, 10),
+        "data_hora_primeiro_ajuizamento": datetime.fromisoformat("2019-07-10T17:26:36.247000"),
         "_raw": sample["content"][0],
     }]
     assert search_after == [1587583729170, "10029886420194014100"]

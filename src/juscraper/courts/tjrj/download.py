@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 from functools import partial
-from typing import Any, NamedTuple, cast
+from typing import Any, cast
 from urllib.parse import parse_qs, urlparse
 
 from juscraper.core.corpo_json import corpo_json_objeto
@@ -43,12 +43,25 @@ _SELECTED_OPTION_RE = re.compile(
 )
 
 
+# Os combos que a busca preenche com uma opção do formulário, com o nome de cada um na API: o servidor responde
+# HTTP 500 ao valor vazio (#278) e ao que a origem não oferece.
+_COMBOS = {"cmbAnoInicio": "ano_inicio", "cmbAnoFim": "ano_fim", "cmbCompetencia": "competencia"}
+
+
+def _e_o_formulario(html: str) -> bool:
+    """Se ``html`` traz o ``__VIEWSTATE`` e as opções de cada combo de :data:`_COMBOS`."""
+    return "__VIEWSTATE" in extract_viewstate_fields(html) and all(
+        extract_select_options(html, campo) for campo in _COMBOS
+    )
+
+
 _FORMULARIO = PaginaEsperada(
     "TJRJ",
     "formulário de busca",
-    lambda html: "__VIEWSTATE" in extract_viewstate_fields(html),
-    "o formulário de busca (com __VIEWSTATE)",
-    "o POST da busca precisa dos campos ocultos do formulário, e sem eles o servidor responde com erro",
+    _e_o_formulario,
+    "o formulário de busca (com __VIEWSTATE e as opções de ano e de competência)",
+    "o POST da busca precisa dos campos ocultos e de uma opção de cada combo do formulário, e sem eles o servidor "
+    "responde com erro. O portal pode ter mudado de layout",
 )
 # Onde a página (o objeto ``d`` do JSON) traz o total de documentos, os documentos e o id de cada um.
 _RESPOSTA = RespostaJson(("TotalDocs",), ("DocumentosConsulta",), "CodDoc")
@@ -74,8 +87,8 @@ def _select_block(html: str, campo: str) -> str | None:
 def extract_select_options(html: str, campo: str) -> list[str]:
     """Valores não vazios das ``<option>`` do ``<select>`` ``campo``, na ordem da página.
 
-    Devolve ``[]`` quando o ``<select>`` não aparece, e o chamador não valida
-    contra uma lista que não conseguiu ler.
+    Devolve ``[]`` quando o ``<select>`` não aparece ou não tem opção com
+    ``value``: o formulário assim não passa na conferência (:data:`_FORMULARIO`).
     """
     block = _select_block(html, campo)
     if block is None:
@@ -104,19 +117,11 @@ def extract_viewstate_fields(html: str) -> dict:
 
 
 def extract_default_year(html: str) -> str:
-    r"""O ano padrão do formulário: a primeira ``<option>`` de ``cmbAnoInicio``, a mais nova.
+    """O ano padrão do formulário conferido (:data:`_FORMULARIO`): a primeira opção de ``cmbAnoInicio``, a mais nova.
 
-    O servidor responde HTTP 500 ao ano vazio (#278). O ano vem do formulário, e
-    não de ``date.today()``, que na virada do ano poderia não estar entre as
-    opções. Se o ``<select>`` não parsear, devolve o maior ``\\d{4}`` do bloco
-    ou, em último caso, do HTML inteiro.
+    Vem do formulário, e não de ``date.today()``, que na virada do ano poderia não estar entre as opções.
     """
-    values = extract_select_options(html, "cmbAnoInicio")
-    if values:
-        return values[0]
-    block = _select_block(html, "cmbAnoInicio") or html
-    anos = re.findall(r"\b(\d{4})\b", block) or re.findall(r"\b(\d{4})\b", html)
-    return str(max(anos)) if anos else ""
+    return extract_select_options(html, "cmbAnoInicio")[0]
 
 
 def build_cjsg_payload(
@@ -178,28 +183,18 @@ def build_cjsg_payload(
     return data
 
 
-class _ComboDaBusca(NamedTuple):
-    """Um combo do form que a busca preenche: o campo, o nome na API, o valor pedido e o padrão sem ``<select>``."""
+def _valor_do_form(html: str, campo: str, nome: str, valor: str | None, origem: str) -> str:
+    """Devolve o valor do combo ``campo`` (``nome`` na API) para a busca, conferido contra o ``<select>`` do form.
 
-    campo: str
-    nome: str
-    valor: str | None
-    fallback: str
-
-
-def _valor_do_form(html: str, combo: _ComboDaBusca, origem: str) -> str:
-    """Devolve o valor de ``combo`` para a busca, conferido contra o ``<select>`` do form.
-
-    Vazio vira o padrão do navegador: a opção marcada ou, sem ela, a primeira
-    (``combo.fallback`` se o ``<select>`` não parsear). O servidor responde
-    HTTP 500 a um valor que o combo da origem não oferece; o erro sai aqui,
-    antes da busca, com as opções da origem.
+    Vazio vira o padrão do navegador: a opção marcada ou, sem ela, a primeira.
+    O servidor responde HTTP 500 a um valor que o combo da origem não oferece;
+    o erro sai aqui, antes da busca, com as opções da origem. ``html`` é o
+    formulário conferido (:data:`_FORMULARIO`), que tem as opções do combo.
     """
-    campo, nome, valor, fallback = combo
     opcoes = extract_select_options(html, campo)
     if not valor:
-        return _selected_option(html, campo) or (opcoes[0] if opcoes else fallback)
-    if opcoes and valor not in opcoes:
+        return _selected_option(html, campo) or opcoes[0]
+    if valor not in opcoes:
         raise ValueError(
             f"TJRJ: {nome}={valor!r} nao existe no formulario da origem {origem!r}; "
             f"opcoes: {', '.join(opcoes)}."
@@ -245,18 +240,14 @@ def _init_session(request_fn: RequestFn, inp: InputCJSGTJRJ) -> str:
     # Cada origem tem seus combos: os Tribunais de Alcada vao de 1975 a 1998,
     # o de Alcada Criminal so tem a competencia "2" e o Conselho da
     # Magistratura so a "0" (15/11/2026). Fora deles, o servidor responde 500.
-    default_year = extract_default_year(html)
     if ano_fim and not ano_inicio:
         # So o fim: o inicio vira o ano mais antigo da origem. O padrao do
         # combo (o mais recente) invertia o intervalo, e o portal devolvia 0
         # documentos.
-        ano_inicio = min(extract_select_options(html, "cmbAnoInicio"), default=None)
-    for combo in (
-        _ComboDaBusca("cmbAnoInicio", "ano_inicio", ano_inicio, default_year),
-        _ComboDaBusca("cmbAnoFim", "ano_fim", ano_fim, default_year),
-        _ComboDaBusca("cmbCompetencia", "competencia", inp.competencia, "1"),
-    ):
-        data[_FIELD_PREFIX + combo.campo] = _valor_do_form(html, combo, origem)
+        ano_inicio = min(extract_select_options(html, "cmbAnoInicio"))
+    pedidos = {"ano_inicio": ano_inicio, "ano_fim": ano_fim, "competencia": inp.competencia}
+    for campo, nome in _COMBOS.items():
+        data[_FIELD_PREFIX + campo] = _valor_do_form(html, campo, nome, pedidos[nome], origem)
     resp = request_fn("POST", FORM_URL, data=data, allow_redirects=True, perfil="formulario")
     page_seq = parse_qs(urlparse(resp.url).query).get("PageSeq")
     if not page_seq:

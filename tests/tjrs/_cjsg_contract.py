@@ -24,6 +24,7 @@ def _inner_params(  # noqa: PLR0913 - assinatura de um parâmetro por campo do p
     data_publicacao_fim: str = "",
     tipo_processo: str = "-1",
     secao: str | None = None,
+    conteudo_busca: str = "ementa_completa",
 ) -> dict:
     payload = {
         "aba": "jurisprudencia",
@@ -31,7 +32,7 @@ def _inner_params(  # noqa: PLR0913 - assinatura de um parâmetro por campo do p
         "pagina_atual": str(pagina),
         "start": "0",
         "q_palavra_chave": pesquisa,
-        "conteudo_busca": "ementa_completa",
+        "conteudo_busca": conteudo_busca,
         "filtroComAExpressao": "",
         "filtroComQualquerPalavra": "",
         "filtroSemAsPalavras": "",

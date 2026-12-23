@@ -44,7 +44,7 @@ from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote
 from juscraper.utils.pagination.retomada import Retomada
 
 from .captcha import STATUS_SESSAO_EXPIRADA, PortalCaptcha, exigir_captcha, repetir_revalidando
-from .cposg_parse import extract_partes_ids, motivo_do_resultado
+from .cposg_parse import extract_partes_ids, format_numero_tjmg, motivo_do_resultado
 from .schemas import DIGITOS_TJMG
 
 logger = logging.getLogger("juscraper.tjmg")
@@ -204,12 +204,22 @@ def _sem_pedido(numero: object, motivo: str | None) -> _Consulta:
     })
 
 
+def _falha_do_numero(cnj: object, motivo: str) -> tuple[str, str]:
+    """A falha da pagina de resultado de um numero, pelo ``id_cnj``, com e sem a pasta."""
+    return f"processo {rotulo_da_celula(cnj)}", motivo
+
+
+def _falha_das_partes(numero_tjmg: object, motivo: str) -> tuple[str, str]:
+    """A falha da pagina de partes de um recurso, pelo numero TJMG formatado (``processo_interno``)."""
+    return f"partes do recurso {numero_tjmg}", motivo
+
+
 def falhas_da_tabela(tabela: pd.DataFrame) -> list[tuple[str, str]]:
-    """As falhas ``(pagina, motivo)`` de :func:`avisar_falhas_do_lote` lidas da tabela do ``cposg``.
+    """As falhas ``(pagina, motivo)`` de :func:`avisar_falhas_do_lote` lidas da tabela da pasta de ``retomada``.
 
-    É a tabela da pasta de ``retomada``.
-
-    A linha sem recurso e a do numero; a do recurso com motivo, a das partes dele.
+    A linha sem recurso e a do numero; a do recurso com motivo, a das partes
+    dele. O recurso so tem motivo quando tem o link das partes, de onde sai o
+    ``processo_interno``.
     """
     if tabela.empty:
         return []
@@ -217,10 +227,8 @@ def falhas_da_tabela(tabela: pd.DataFrame) -> list[tuple[str, str]]:
     def coluna(nome: str) -> list[object]:
         return list(tabela[nome]) if nome in tabela.columns else [None] * len(tabela)
 
-    # A linha do recurso tem ``processo``; ``processo_interno`` pode faltar nela, quando o bloco não traz o número.
     return [
-        (f"partes do recurso {interno if isinstance(interno, str) else processo}", motivo)
-        if isinstance(processo, str) else (f"processo {rotulo_da_celula(cnj)}", motivo)
+        _falha_das_partes(interno, motivo) if isinstance(processo, str) else _falha_do_numero(cnj, motivo)
         for cnj, processo, interno, motivo in zip(
             tabela["id_cnj"], coluna("processo"), coluna("processo_interno"), tabela[COLUNA_MOTIVO_FALHA], strict=True
         )
@@ -273,8 +281,8 @@ def cposg_download(
     falhas: list[tuple[str, str]] = []
     for item in out:
         if item["motivo_falha"]:
-            falhas.append((f"processo {rotulo_da_celula(item['id_cnj'])}", item["motivo_falha"]))
-        falhas += [(f"partes do recurso {n}", m) for n, m in item["motivo_falha_partes"].items() if m]
+            falhas.append(_falha_do_numero(item["id_cnj"], item["motivo_falha"]))
+        falhas += [_falha_das_partes(format_numero_tjmg(n), m) for n, m in item["motivo_falha_partes"].items() if m]
     avisar_falhas_do_lote(falhas, sem_consulta, metodo)
     return out
 

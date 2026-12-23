@@ -10,9 +10,9 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from juscraper.courts.tjdft.parse import cjsg_parse
+from juscraper.courts.tjdft.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tjdft.schemas import OutputCJSGTJDFT
-from tests._helpers import corpo_json_enviado, load_sample
+from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample
 from tests.fixtures.capture.tjdft import DATA_PUBLICACAO_COM_MONOCRATICAS
 from tests.tjdft._cjsg_contract import BASE, CJSG_MIN_COLUMNS, _add_page, _payload
 
@@ -50,6 +50,9 @@ def test_cjsg_parse_renomeia_colunas_para_os_nomes_canonicos(sample):
         assert linha["data_publicacao"] == bruto["dataPublicacao"]
         assert all(linha[col] for col in ("relator", "orgao_julgador", "data_publicacao")), linha["processo"]
         assert ("data_julgamento" in linha) == (bruto["base"] == "acordaos")
+    # As datas saem em ``date`` só na tabela (``cjsg_tabela``); é ela que segue o schema.
+    tabela = cjsg_tabela(registros)
+    for linha in linhas_com_none(tabela):
         OutputCJSGTJDFT.model_validate(linha)
 
 
@@ -237,17 +240,6 @@ def test_cjsg_manda_o_corpo_como_json(mocker):
 
     assert responses.calls[0].request.headers["Content-Type"] == "application/json"
     assert corpo_json_enviado(responses.calls[0].request) == _payload("dano moral", 1)
-
-
-@responses.activate
-def test_cjsg_pausa_o_sleep_time_padrao_entre_as_paginas(pausas):
-    """Sem ``sleep_time`` no construtor, 1 s entre a página 1 e a 2, e nenhuma antes da primeira."""
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
-
-    jus.scraper("tjdft").cjsg("dano moral", paginas=range(1, 3))
-
-    assert pausas == [1.0]
 
 
 def test_cjsg_primeira_pagina_sem_contagem_levanta_com_o_tribunal(mocker):

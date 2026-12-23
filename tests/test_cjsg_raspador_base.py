@@ -1,18 +1,43 @@
 """O construtor e o ``cjsg_download`` comuns (``juscraper.courts._cjsg``) nos raspadores de TJBA, TJPB, TJPI e TJRN.
 
+A consulta processual não implementada (``sem_cpopg`` e ``sem_cposg``) vale para todo tribunal que a usa.
+
 Sem requisição: a validação da entrada vem antes de qualquer pedido.
 """
 import pytest
 
 import juscraper as jus
+from juscraper import _SCRAPERS
+from juscraper.courts._cjsg import sem_cpopg, sem_cposg
 from tests._helpers import assert_unknown_kwarg_raises, classe_da_sigla
 
 SIGLAS = ["tjba", "tjpb", "tjpi", "tjrn"]
-# Os métodos que vêm de ``sem_cpopg`` e ``sem_cposg`` de ``juscraper.courts._cjsg``.
+# Os métodos que vêm de ``sem_cpopg`` e ``sem_cposg`` de ``juscraper.courts._cjsg``, em todo tribunal que os usa.
+_SEM_OS_DOIS = (
+    "tjdft", "tjes", "tjmt", "tjpa", "tjpb", "tjpi", "tjpr", "tjrj", "tjrn", "tjro", "tjrr", "tjrs", "tjsc", "tjto",
+)
 SEM_CONSULTA_PROCESSUAL = [
-    *[(sigla, "cpopg", "1º") for sigla in ("tjpb", "tjpi", "tjrn")],
-    *[(sigla, "cposg", "2º") for sigla in ("tjba", "tjpb", "tjpe", "tjpi", "tjrn")],
+    *[(sigla, "cpopg", "1º") for sigla in (*_SEM_OS_DOIS, "tjmg")],
+    *[(sigla, "cposg", "2º") for sigla in (*_SEM_OS_DOIS, "tjba", "tjpe")],
 ]
+
+
+def _mesma_funcao(atributo: object, funcao: object) -> bool:
+    """Pelo módulo e pelo nome: o pacote importado de novo nos testes cria outro objeto da mesma função."""
+    chave = ("__module__", "__qualname__")
+    return [getattr(atributo, nome, None) for nome in chave] == [getattr(funcao, nome) for nome in chave]
+
+
+def test_lista_da_consulta_nao_implementada_e_a_dos_raspadores():
+    """A lista literal acima é a dos raspadores que usam ``sem_cpopg`` e ``sem_cposg``: o tribunal novo entra nela."""
+    usam = {
+        (sigla, metodo, grau)
+        for sigla in _SCRAPERS
+        for metodo, funcao, grau in (("cpopg", sem_cpopg, "1º"), ("cposg", sem_cposg, "2º"))
+        if _mesma_funcao(getattr(classe_da_sigla(sigla), metodo, None), funcao)
+    }
+
+    assert set(SEM_CONSULTA_PROCESSUAL) == usam
 
 
 @pytest.mark.parametrize("sigla", SIGLAS)

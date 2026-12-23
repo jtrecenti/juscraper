@@ -439,8 +439,9 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
                 ``outros_campos``. ``processo``, ``classe``, ``orgao``, ``meio`` e
                 ``situacao`` vêm em todo processo; o resto da capa, só quando o
                 portal o publica (``relator`` e ``revisor`` nos do STM, ``juiz`` e
-                ``conselho`` nos das Auditorias, ``data_autuacao`` nos eletrônicos e
-                em parte dos em papel). ``id_processo`` (processos em papel) vai para
+                ``conselho`` nos das Auditorias, ``data_autuacao`` (``date``) e
+                ``data_hora_autuacao`` (``datetime``) nos eletrônicos e em parte
+                dos em papel). ``id_processo`` (processos em papel) vai para
                 :meth:`movimentacoes`. O mesmo número aparece em classes e
                 órgãos diferentes: a chave é ``processo``, ``classe`` e ``orgao``. Busca
                 sem resultados devolve o DataFrame vazio com as mesmas colunas.
@@ -534,7 +535,8 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
                 ``url_documento``, o PDF anexado à movimentação, quando há. O
                 processo sem movimentação sai numa linha com ``vazio=True``, e o
                 que falhou, com ``motivo_falha``, num ``UserWarning`` ao fim; nessas
-                linhas, ``ordem`` e ``data`` saem nulos.
+                linhas, ``ordem``, ``data`` e ``data_hora`` saem nulos. ``data``
+                sai em ``date``, e ``data_hora``, em ``datetime``, com a hora.
 
         Examples: Exemplo
             >>> import juscraper as jus

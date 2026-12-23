@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import functools
 import re
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -35,9 +34,12 @@ class _Acordao:
     repetitivo: bool
 
 
-@functools.cache
 def _acordaos() -> list[_Acordao]:
-    """Os acórdãos dos samples, sem repetir, do julgamento mais recente para o mais antigo (``order_by=2``)."""
+    """Os acórdãos dos samples, sem repetir, do julgamento mais recente para o mais antigo (``order_by=2``).
+
+    Sem cache: lê com ``data_de_julgamento`` e ``id_do_acordao`` do pacote, e o mutmut, que roda cada mutante num
+    processo filho, veria a leitura do código original guardada no pai.
+    """
     amostras = (
         "results_normal_page_01.html",
         "results_normal_page_02.html",
@@ -84,6 +86,8 @@ class _Portal(PortalComTeto):
 
     teto_do_portal = TETO
     erro_do_banco: date | None = None  # a janela que começa nesse dia responde com o ORA-20000
+    dias_alem_do_fim = 0  # a janela fechada traz também os acórdãos desses dias depois do fim
+    repetitivos_nos_demais = False  # a lista dos demais acórdãos traz também os de repetitivos
 
     def responder(self, request: requests.PreparedRequest) -> tuple[int, dict, str]:
         consulta = {
@@ -93,13 +97,15 @@ class _Portal(PortalComTeto):
         self.receber(consulta)
         inicio = _data(consulta["dataJulgamentoInicial"], date.min)
         fim = _data(consulta["dataJulgamentoFinal"], date.max)
+        if fim != date.max:
+            fim += timedelta(days=self.dias_alem_do_fim)
         if inicio == self.erro_do_banco:
             return 200, {}, _sample("erro_ora.html")
         na_janela = [acordao for acordao in _acordaos() if inicio <= acordao.data <= fim]
         if "listaClasse" in consulta:
             itens = [acordao for acordao in na_janela if acordao.repetitivo]
         elif "excluirRepetitivos" in consulta:
-            itens = [acordao for acordao in na_janela if not acordao.repetitivo]
+            itens = [acordao for acordao in na_janela if self.repetitivos_nos_demais or not acordao.repetitivo]
         elif len(na_janela) > self.teto_do_portal:
             return 200, {}, _muitos(len(na_janela))
         elif (repetitivos := sum(acordao.repetitivo for acordao in na_janela)) > 0:

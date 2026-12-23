@@ -22,7 +22,7 @@ import sys
 import threading
 import time
 import warnings
-from collections.abc import Callable, Generator, Iterable, Mapping, Sequence
+from collections.abc import Callable, Generator, Hashable, Iterable, Mapping, Sequence
 from datetime import date
 from http.client import RemoteDisconnected
 from importlib import import_module
@@ -184,6 +184,11 @@ def load_sample_bytes(tribunal: str, relative_path: str) -> bytes:
     if not path.exists():
         raise FileNotFoundError(f"Sample not found: {path}")
     return path.read_bytes()
+
+
+def linhas_com_none(tabela: pd.DataFrame) -> list[dict[Hashable, Any]]:
+    """As linhas de ``tabela`` como dicionários, com ``None`` no lugar do vazio (``NaN``, ``NaT``)."""
+    return tabela.astype(object).where(tabela.notna(), None).to_dict("records")
 
 
 def trocar(texto: _Texto, antes: _Texto, depois: _Texto, *, vezes: int = 1) -> _Texto:
