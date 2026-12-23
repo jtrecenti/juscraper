@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from juscraper.courts.tse.download import extrair_pdf
+from tests._tooling import exigir_sem_sobra
 from tests.fixtures.capture._pseudonimizar import (
     FAMILIAS,
     MARCA_DO_PDF_FICTICIO,
@@ -41,6 +42,7 @@ TESTS = Path(__file__).parent
 SAMPLES = sorted(caminho for caminho in TESTS.glob("*/samples/**/*") if caminho.is_file())
 COBERTOS = [caminho for caminho in SAMPLES if familias_de(caminho)]
 PDFS = [caminho for caminho in SAMPLES if pdf_de_processo(caminho)]
+SOLTOS = [caminho for caminho in SAMPLES if not familias_de(caminho) and not pdf_de_processo(caminho)]
 
 # CPF completo (11 dígitos), fora as máscaras e os já zerados.
 CPF_COMPLETO = re.compile(rb"(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)")
@@ -80,19 +82,14 @@ def test_cada_familia_cobre_samples(familia) -> None:
 
 def test_todo_sample_tem_familia_ou_motivo() -> None:
     """Sample novo fora das famílias, dos PDFs de processo e de ``SEM_PESSOAS`` reprova: não teria guarda."""
-    sem_guarda = [
-        _id(caminho)
-        for caminho in SAMPLES
-        if not familias_de(caminho)
-        and not pdf_de_processo(caminho)
-        and not casa_com(caminho, SEM_PESSOAS)
-    ]
+    sem_guarda = [_id(caminho) for caminho in SOLTOS if not casa_com(caminho, SEM_PESSOAS)]
     assert sem_guarda == []
 
 
-@pytest.mark.parametrize("padrao", SEM_PESSOAS)
-def test_cada_padrao_sem_pessoas_casa_com_samples(padrao: str) -> None:
-    assert any(casa_com(caminho, [padrao]) for caminho in SAMPLES)
+def test_cada_padrao_sem_pessoas_guarda_algum_sample() -> None:
+    """O padrão que só casa com samples já cobertos por uma família ou pelos PDFs de processo sai da lista."""
+    guardam = {padrao for padrao in SEM_PESSOAS for caminho in SOLTOS if casa_com(caminho, [padrao])}
+    exigir_sem_sobra("SEM_PESSOAS", SEM_PESSOAS, guardam)
 
 
 @pytest.mark.parametrize("caminho", COBERTOS, ids=_id)
@@ -134,14 +131,20 @@ ESCRITA_DIRETA = re.compile(r"\.write_(?:bytes|text)\(|\bopen\([^)]*['\"][wa]b?[
 def test_scripts_de_captura_gravam_pelo_dump() -> None:
     """Sample gravado fora do ``dump`` não passa pelo helper."""
     capture = TESTS / "fixtures" / "capture"
-    diretos = [
-        f"{script.name}:{numero}"
+    escritas = {
+        script.name: numeros
         for script in sorted(capture.glob("*.py"))
-        if script.name not in GRAVAM_DIRETO
-        for numero, linha in enumerate(script.read_text(encoding="utf-8").splitlines(), start=1)
-        if ESCRITA_DIRETA.search(linha)
+        if (numeros := [
+            numero
+            for numero, linha in enumerate(script.read_text(encoding="utf-8").splitlines(), start=1)
+            if ESCRITA_DIRETA.search(linha)
+        ])
+    }
+    diretos = [
+        f"{nome}:{numero}" for nome, numeros in escritas.items() if nome not in GRAVAM_DIRETO for numero in numeros
     ]
     assert diretos == []
+    exigir_sem_sobra("GRAVAM_DIRETO", GRAVAM_DIRETO, escritas)
 
 
 # O nome já protegido que o nome real substitui na prova: o fictício e, nos samples do PDPJ,
