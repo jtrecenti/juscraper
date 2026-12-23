@@ -71,19 +71,3 @@ def test_cjsg_download_manda_o_corpo_em_utf8_com_os_cabecalhos_do_front(mocker):
     assert isinstance(corpo, bytes)
     assert '"acórdão"'.encode() in corpo
     assert b"\\u" not in corpo
-
-
-@responses.activate
-def test_sleep_time_do_construtor_chega_a_pausa_entre_paginas(mocker):
-    pausas = relogio_do_intervalo(mocker)
-    for pagina, sample in enumerate(("results_normal_page_01", "results_normal_page_02"), start=1):
-        _add_page("dano moral", pagina, f"cjsg/{sample}.json")
-
-    jus.scraper("tjpa", sleep_time=0.25).cjsg_download("dano moral", paginas=[1, 2])
-
-    assert pausas == [0.25]
-
-
-def test_consulta_de_processo_nao_implementada_diz_o_tribunal():
-    with pytest.raises(NotImplementedError, match=r"não implementada para TJPA\.$"):
-        jus.scraper("tjpa").cpopg("0000128-75.1997.8.14.0061")

@@ -102,11 +102,6 @@ def test_cjpg_download_sem_pesquisa_levanta_type_error():
         jus.scraper("tjes").cjpg_download(None, paginas=1)
 
 
-def test_cjpg_download_filtro_desconhecido_diz_o_metodo():
-    with pytest.raises(TypeError, match=r"^TJESScraper\.cjpg_download\(\) got unexpected keyword argument"):
-        jus.scraper("tjes").cjpg_download("x", paginas=1, xpto=1)
-
-
 @responses.activate
 def test_cjpg_com_retomada_grava_e_le_a_pasta(mocker, tmp_path):
     mocker.patch("time.sleep")
@@ -175,16 +170,6 @@ def test_cjsg_pagina_2_sem_docs_diz_que_faltam_documentos(mocker):
 
 
 @responses.activate
-def test_cjsg_espera_o_sleep_time_default_entre_as_paginas(pausas):
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
-
-    jus.scraper("tjes").cjsg_download("dano moral", paginas=[1, 2])
-
-    assert pausas == [1.0]
-
-
-@responses.activate
 def test_cjpg_espera_o_sleep_time_default_entre_as_paginas(pausas):
     _add_page("obrigacao de fazer", 1, "cjpg/results_normal_page_01.json", core="pje1g")
     _add_page("obrigacao de fazer", 2, "cjpg/results_normal_page_02.json", core="pje1g")
@@ -192,12 +177,3 @@ def test_cjpg_espera_o_sleep_time_default_entre_as_paginas(pausas):
     jus.scraper("tjes").cjpg_download("obrigacao de fazer", paginas=[1, 2])
 
     assert pausas == [1.0]
-
-
-def test_cpopg_e_cposg_nao_implementados_nomeiam_o_tribunal():
-    tjes = jus.scraper("tjes")
-
-    with pytest.raises(NotImplementedError, match="para TJES"):
-        tjes.cpopg("0000000-00.2026.8.08.0001")
-    with pytest.raises(NotImplementedError, match="para TJES"):
-        tjes.cposg("0000000-00.2026.8.08.0001")

@@ -75,17 +75,6 @@ def test_cjsg_corpo_da_pagina_2(mocker):
 
 
 @responses.activate
-def test_cjsg_pausa_o_sleep_time_entre_as_paginas(pausas):
-    """Uma pausa, do ``sleep_time`` do construtor, entre as duas páginas: o firewall bloqueia pedidos seguidos."""
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
-
-    jus.scraper("tjro", sleep_time=0.25).cjsg("dano moral", paginas=range(1, 3))
-
-    assert pausas == [0.25]
-
-
-@responses.activate
 def test_retomada_grava_as_paginas_e_a_segunda_chamada_nao_pede_de_novo(mocker, tmp_path):
     """Com ``retomada=``, as páginas ficam na pasta: a mesma busca depois lê dela, sem pedir ao firewall."""
     mocker.patch("time.sleep")

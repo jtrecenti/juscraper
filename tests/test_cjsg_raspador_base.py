@@ -1,5 +1,7 @@
 """O construtor e o ``cjsg_download`` comuns (``juscraper.courts._cjsg``) nos raspadores de TJBA, TJPB, TJPI e TJRN.
 
+A consulta processual não implementada (``sem_cpopg`` e ``sem_cposg``) vale para todo tribunal que a usa.
+
 Sem requisição: a validação da entrada vem antes de qualquer pedido.
 """
 import pytest
@@ -8,10 +10,13 @@ import juscraper as jus
 from tests._helpers import assert_unknown_kwarg_raises, classe_da_sigla
 
 SIGLAS = ["tjba", "tjpb", "tjpi", "tjrn"]
-# Os métodos que vêm de ``sem_cpopg`` e ``sem_cposg`` de ``juscraper.courts._cjsg``.
+# Os métodos que vêm de ``sem_cpopg`` e ``sem_cposg`` de ``juscraper.courts._cjsg``, em todo tribunal que os usa.
+_SEM_OS_DOIS = (
+    "tjdft", "tjes", "tjmt", "tjpa", "tjpb", "tjpi", "tjpr", "tjrj", "tjrn", "tjro", "tjrr", "tjrs", "tjsc", "tjto",
+)
 SEM_CONSULTA_PROCESSUAL = [
-    *[(sigla, "cpopg", "1º") for sigla in ("tjpb", "tjpi", "tjrn")],
-    *[(sigla, "cposg", "2º") for sigla in ("tjba", "tjpb", "tjpe", "tjpi", "tjrn")],
+    *[(sigla, "cpopg", "1º") for sigla in (*_SEM_OS_DOIS, "tjmg")],
+    *[(sigla, "cposg", "2º") for sigla in (*_SEM_OS_DOIS, "tjba", "tjpe")],
 ]
 
 

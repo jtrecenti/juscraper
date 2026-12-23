@@ -24,20 +24,6 @@ def _duas_paginas() -> None:
     _add_page("dano moral", 2, "cjsg/single_page.json", tamanho_pagina=TAMANHO_DOS_SAMPLES)
 
 
-def test_sleep_time_padrao_e_um_segundo():
-    assert TJMTScraper().sleep_time == 1.0
-
-
-@responses.activate(registry=OrderedRegistry)
-def test_sleep_time_do_construtor_e_a_pausa_entre_as_paginas(pausas):
-    """Uma pausa, antes da página 2, do ``sleep_time`` dado, e não do default de 1 s."""
-    _duas_paginas()
-
-    jus.scraper("tjmt", sleep_time=SLEEP_TIME).cjsg("dano moral", paginas=range(1, 3), tamanho_pagina=1)
-
-    assert pausas == [SLEEP_TIME]
-
-
 @responses.activate(registry=OrderedRegistry)
 def test_retomada_grava_a_pasta_que_o_cjsg_parse_le(tmp_path, mocker):
     """A pasta de ``cjsg_download(retomada=...)`` dá ao ``cjsg_parse`` a mesma tabela que a lista."""
@@ -52,12 +38,6 @@ def test_retomada_grava_a_pasta_que_o_cjsg_parse_le(tmp_path, mocker):
     tabela = scraper.cjsg_parse(pasta)
     assert len(tabela) == 2
     pd.testing.assert_frame_equal(tabela, scraper.cjsg_parse([json.loads(p) for p in paginas]))
-
-
-@pytest.mark.parametrize("metodo", ["cpopg", "cposg"])
-def test_cpopg_e_cposg_dizem_a_sigla_do_tribunal(metodo):
-    with pytest.raises(NotImplementedError, match=r"não implementada para TJMT\.$"):
-        getattr(TJMTScraper(), metodo)("0000000-00.2024.8.11.0001")
 
 
 @responses.activate
