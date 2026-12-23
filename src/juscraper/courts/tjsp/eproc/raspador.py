@@ -25,11 +25,13 @@ from ....utils.divisao.coleta import hoje
 from ....utils.pagination import (
     baixar_com_retomada,
     e_pasta_de_retomada,
+    fins_abertos_da_pasta,
     levantar_coleta_parcial,
+    metodo_da_pasta,
     recusar_alem_do_teto,
+    recusar_diretorio_com_retomada,
     tabela_da_retomada,
 )
-from ....utils.pagination.retomada import fins_abertos_da_pasta, metodo_da_pasta, recusar_diretorio_com_retomada
 from ....utils.params import apply_input_pipeline_search, ler_data_usuario
 from ..._esaj.base import EsajSearchScraper
 from ..._esaj.download import pasta_da_chamada

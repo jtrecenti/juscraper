@@ -20,16 +20,20 @@ from juscraper.common.datas import IntervaloDeDatas
 from juscraper.common.janelas_de_data import partir_em
 from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.utils.pagination import ConferenciaDePaginas, levantar_coleta_parcial, mensagem_de_coleta_parcial
+from juscraper.utils.pagination import (
+    ConferenciaDePaginas,
+    ExtrasDaUnidade,
+    levantar_coleta_parcial,
+    mensagem_de_coleta_parcial,
+)
 from juscraper.utils.pagination.chaves import ChavesDaDivisao, chave_da_janela, chaves_canonicas
-from juscraper.utils.pagination.laco import (
+from juscraper.utils.pagination.repasse import (
     PassadasDoRepasse,
     TarefaDePagina,
     avisar_o_que_faltou,
     repassar,
     repasse_pendente,
 )
-from juscraper.utils.pagination.retomada import ExtrasDaUnidade
 
 from .avisos import DiaCortado, FaltaNoDia, anunciar_divisao, aviso_dos_dias_cortados, aviso_dos_fora_das_listas
 from .busca import BuscaComTeto, ForaDasListas, JanelaDaColeta
@@ -562,7 +566,7 @@ class _Coleta(Generic[_Pagina]):
         return bool(busca.repassadas) and busca.listas_da_janela is None and not busca.passa_do_alcance(total)
 
     def _passar(self, lista: _Aberta[_Pagina], passada: int) -> None:
-        """Uma passada extra da lista (:func:`~juscraper.utils.pagination.laco.repassar`), sem as já gravadas."""
+        """Uma passada extra da lista (:func:`~juscraper.utils.pagination.repasse.repassar`), sem as já gravadas."""
         faltam = [p for p in range(1, lista.n_pags + 1) if passada * lista.n_pags + p not in lista.gravadas]
         self._baixar_passada(lista, passada, faltam, lista.conferencia(self.busca), None)
 
