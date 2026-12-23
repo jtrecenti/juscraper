@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/notebooks/tse.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="Notebook de exemplo do raspador do TSE. O portal de jurisprudência do TSE ( jurisprudencia.tse.jus.br) exige, em toda busca, um token de CAPTCHA (um teste para barrar robôs), gerado no navegador e ..." />
-<meta name="description" content="Notebook de exemplo do raspador do TSE. O portal de jurisprudência do TSE ( jurisprudencia.tse.jus.br) exige, em toda busca, um token de CAPTCHA (um teste para barrar robôs), gerado no navegador e ..." />
+<meta property="og:description" content="Notebook de exemplo do raspador do TSE. O portal de jurisprudência do TSE ( jurisprudencia.tse.jus.br) exige, em cada página da busca, um token de CAPTCHA (um teste para barrar robôs), gerado no na..." />
+<meta name="description" content="Notebook de exemplo do raspador do TSE. O portal de jurisprudência do TSE ( jurisprudencia.tse.jus.br) exige, em cada página da busca, um token de CAPTCHA (um teste para barrar robôs), gerado no na..." />
 
 <link rel="alternate" type="text/markdown" href="tse.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="STM: Superior Tribunal Militar" href="../tribunais/stm.html"><link rel="prev" title="TSE: Tribunal Superior Eleitoral" href="../tribunais/tse.html">
@@ -456,8 +456,13 @@
           <section id="tse-tribunal-superior-eleitoral">
 <h1>TSE: Tribunal Superior Eleitoral<a class="headerlink" href="#tse-tribunal-superior-eleitoral" title="Link para este cabeçalho">¶</a></h1>
 <p>Notebook de exemplo do raspador do TSE.</p>
-<p>O portal de jurisprudência do TSE (<a class="reference external" href="https://jurisprudencia.tse.jus.br/">jurisprudencia.tse.jus.br</a>) exige, em toda busca, um token de CAPTCHA (um teste para barrar robôs), gerado no navegador e conferido pelo servidor. O raspador faz pedidos HTTP simples e não consegue gerar esse token; por isso, <strong>a busca de jurisprudência não está implementada</strong>: <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> levanta <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code>.</p>
-<p>O que o portal oferece sem CAPTCHA está coberto. O portal dos tribunais regionais eleitorais (<a class="reference external" href="https://jurisprudencia-tres.tse.jus.br/">jurisprudencia-tres.tse.jus.br</a>) usa os mesmos serviços, com o mesmo CAPTCHA na busca. Por isso, os catálogos aceitam <code class="docutils literal notranslate"><span class="pre">tribunal=</span></code>, e o download do inteiro teor também funciona com o código de uma decisão de um TRE:</p>
+<p>O portal de jurisprudência do TSE (<a class="reference external" href="https://jurisprudencia.tse.jus.br/">jurisprudencia.tse.jus.br</a>) exige, em cada página da busca, um token de CAPTCHA (um teste para barrar robôs), gerado no navegador e conferido pelo servidor. Pedidos HTTP simples não geram esse token, mas um Chrome comum o gera sem pedir nada a quem usa. Por isso, o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> abre o Chrome da máquina (ou o Chromium, ou o Edge) numa janela, só para gerar os tokens, e a fecha ao terminar; as decisões vêm por pedidos HTTP comuns.</p>
+<p>Isso tem duas consequências para quem roda o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>:</p>
+<ul class="simple">
+<li><p>é preciso instalar o extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code>: <code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">&quot;juscraper[navegador]&quot;</span></code>;</p></li>
+<li><p>é preciso um computador com tela, porque a janela do Chrome abre de verdade. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> não roda no Google Colab nem em CI.</p></li>
+</ul>
+<p>O portal dos tribunais regionais eleitorais (<a class="reference external" href="https://jurisprudencia-tres.tse.jus.br/">jurisprudencia-tres.tse.jus.br</a>) usa os mesmos serviços, com o mesmo CAPTCHA na busca. Por isso, o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e os catálogos aceitam <code class="docutils literal notranslate"><span class="pre">tribunal=</span></code>, e o download do inteiro teor também funciona com o código de uma decisão de um TRE. O download e os catálogos não pedem CAPTCHA nem navegador:</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -466,22 +471,25 @@
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p>Busca jurisprudência do TSE ou dos TREs; abre o Chrome para gerar o token do CAPTCHA</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code></p></td>
 <td><p>Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE, a partir do seu <code class="docutils literal notranslate"><span class="pre">codigoDecisao</span></code></p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code></p></td>
 <td><p>O mesmo, para uma coleção de códigos: uma linha por código, com o caminho do arquivo ou o motivo da falha</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">listar_classes</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">listar_classes</span></code></p></td>
 <td><p>Classes processuais do formulário de busca</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">listar_relatores</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">listar_relatores</span></code></p></td>
 <td><p>Relatores do formulário de busca</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">listar_eleicoes</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">listar_eleicoes</span></code></p></td>
 <td><p>Anos de eleição do formulário de busca</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">listar_normas</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">listar_normas</span></code></p></td>
 <td><p>Legislação do formulário de busca</p></td>
 </tr>
 </tbody>
@@ -496,6 +504,201 @@
 </div>
 </div>
 </div>
+<section id="busca-de-jurisprudencia-cjsg">
+<h2>Busca de jurisprudência (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>)<a class="headerlink" href="#busca-de-jurisprudencia-cjsg" title="Link para este cabeçalho">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> recebe o termo de busca e as páginas desejadas (<code class="docutils literal notranslate"><span class="pre">paginas=1</span></code> é a primeira; sem <code class="docutils literal notranslate"><span class="pre">paginas</span></code>, vêm todas). Cada página traz até 100 decisões e pede um token novo do CAPTCHA, e por isso uma janela do Chrome abre e fecha enquanto a célula roda. Se o CAPTCHA mostrar um desafio na janela (escolher imagens, por exemplo), a coleta para com <code class="docutils literal notranslate"><span class="pre">TokenDoCaptchaError</span></code>; espere alguns minutos e tente de novo.</p>
+<p>A API só entrega os primeiros 10.000 resultados de uma busca. Para ir além, divida a busca por data.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"propaganda antecipada"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="n">df</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"classe"</span><span class="p">,</span> <span class="s2">"relator"</span><span class="p">,</span> <span class="s2">"data_julgamento"</span><span class="p">,</span> <span class="s2">"codigo_decisao"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 56)
+</pre></div>
+</div>
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>classe</th>
+      <th>relator</th>
+      <th>data_julgamento</th>
+      <th>codigo_decisao</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>0600331-29.2024.6.17.0027</td>
+      <td>Agravo em Recurso Especial Eleitoral</td>
+      <td>Floriano De Azevedo Marques</td>
+      <td>2026-12-03</td>
+      <td>3659539</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>0600024-57.2024.6.10.0096</td>
+      <td>RECURSO ESPECIAL ELEITORAL</td>
+      <td>Ricardo Villas Bôas Cueva</td>
+      <td>2026-11-26</td>
+      <td>3644388</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>0600056-50.2026.6.15.0000</td>
+      <td>Agravo em Recurso Especial Eleitoral</td>
+      <td>Ricardo Villas Bôas Cueva</td>
+      <td>2026-11-19</td>
+      <td>3622721</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>0600060-24.2024.6.26.0365</td>
+      <td>Agravo em Recurso Especial Eleitoral</td>
+      <td>Sebastião Reis Júnior</td>
+      <td>2026-11-19</td>
+      <td>3643610</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>0600276-27.2026.6.05.0000</td>
+      <td>Agravo em Recurso Especial Eleitoral</td>
+      <td>Ricardo Villas Bôas Cueva</td>
+      <td>2026-11-19</td>
+      <td>3622710</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+<p>A coluna <code class="docutils literal notranslate"><span class="pre">codigo_decisao</span></code> é o código que <code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor</span></code> recebe, mais abaixo. As chaves da API sem nome próprio no juscraper saem com o nome que a API usa (<code class="docutils literal notranslate"><span class="pre">siglaTribunalJE</span></code>, <code class="docutils literal notranslate"><span class="pre">partes</span></code>, <code class="docutils literal notranslate"><span class="pre">publicacoes</span></code>…).</p>
+<section id="busca-num-tre">
+<h3>Busca num TRE<a class="headerlink" href="#busca-num-tre" title="Link para este cabeçalho">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tre-sp&quot;</span></code> busca só no TRE de São Paulo; <code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tres&quot;</span></code>, nos 27 TREs juntos.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">df_tre_sp</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"abuso de poder"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">tribunal</span><span class="o">=</span><span class="s2">"tre-sp"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">df_tre_sp</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="n">df_tre_sp</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"classe"</span><span class="p">,</span> <span class="s2">"siglaTribunalJE"</span><span class="p">,</span> <span class="s2">"data_julgamento"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 56)
+</pre></div>
+</div>
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>processo</th>
+      <th>classe</th>
+      <th>siglaTribunalJE</th>
+      <th>data_julgamento</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>0606572-80.2026.6.26.0000</td>
+      <td>RECURSO CÍVEL</td>
+      <td>TRE-SP</td>
+      <td>2026-12-18</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>0600706-07.2024.6.26.0180</td>
+      <td>RECURSO ELEITORAL</td>
+      <td>TRE-SP</td>
+      <td>2026-12-03</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>0601340-93.2024.6.26.0053</td>
+      <td>RECURSO ELEITORAL</td>
+      <td>TRE-SP</td>
+      <td>2026-11-26</td>
+    </tr>
+    <tr>
+      <th>3</th>
+      <td>0600617-70.2024.6.26.0119</td>
+      <td>RECURSO ELEITORAL</td>
+      <td>TRE-SP</td>
+      <td>2026-11-17</td>
+    </tr>
+    <tr>
+      <th>4</th>
+      <td>0600587-40.2024.6.26.0182</td>
+      <td>RECURSO ELEITORAL</td>
+      <td>TRE-SP</td>
+      <td>2026-11-16</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
+</div>
+</section>
+<section id="filtros">
+<h3>Filtros<a class="headerlink" href="#filtros" title="Link para este cabeçalho">¶</a></h3>
+<p>Os filtros são argumentos nomeados. <code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> e <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code> limitam a data do julgamento (há também <code class="docutils literal notranslate"><span class="pre">data_publicacao_*</span></code>). <code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code> escolhe os tipos de decisão; sem ele, a busca segue o padrão do portal, que deixa de fora as decisões monocráticas e as sentenças.</p>
+<div class="cell docutils container">
+<div class="cell_input docutils container">
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">df_filtro</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
+    <span class="s2">"propaganda antecipada"</span><span class="p">,</span>
+    <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">tipo_decisao</span><span class="o">=</span><span class="s2">"Decisão monocrática"</span><span class="p">,</span>
+    <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/01/2025"</span><span class="p">,</span>
+    <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"30/06/2025"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">df_filtro</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">df_filtro</span><span class="p">[</span><span class="s2">"tipo_decisao"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span><span class="o">.</span><span class="n">to_dict</span><span class="p">())</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">df_filtro</span><span class="p">[</span><span class="s2">"data_julgamento"</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="s2">"a"</span><span class="p">,</span> <span class="n">df_filtro</span><span class="p">[</span><span class="s2">"data_julgamento"</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+</pre></div>
+</div>
+</div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(100, 56)
+{'Decisão monocrática': 100}
+2025-05-27 a 2025-06-30
+</pre></div>
+</div>
+</div>
+</div>
+</section>
+</section>
 <section id="catalogos">
 <h2>Catálogos<a class="headerlink" href="#catalogos" title="Link para este cabeçalho">¶</a></h2>
 <p>Cada catálogo é um pedido só e volta como um DataFrame, com os valores exatamente como o portal os devolve.</p>
@@ -741,7 +944,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(128, 2)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(129, 2)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -1014,6 +1217,11 @@ b'%PDF-1.7'
           <div class="toc-tree">
             <ul>
 <li><a class="reference internal" href="#">TSE: Tribunal Superior Eleitoral</a><ul>
+<li><a class="reference internal" href="#busca-de-jurisprudencia-cjsg">Busca de jurisprudência (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>)</a><ul>
+<li><a class="reference internal" href="#busca-num-tre">Busca num TRE</a></li>
+<li><a class="reference internal" href="#filtros">Filtros</a></li>
+</ul>
+</li>
 <li><a class="reference internal" href="#catalogos">Catálogos</a><ul>
 <li><a class="reference internal" href="#tribunais-regionais-eleitorais-tres">Tribunais regionais eleitorais (TREs)</a></li>
 </ul>

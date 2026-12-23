@@ -2,12 +2,18 @@
 
 Notebook de exemplo do raspador do TSE.
 
-O portal de jurisprudência do TSE ([jurisprudencia.tse.jus.br](https://jurisprudencia.tse.jus.br/)) exige, em toda busca, um token de CAPTCHA (um teste para barrar robôs), gerado no navegador e conferido pelo servidor. O raspador faz pedidos HTTP simples e não consegue gerar esse token; por isso, **a busca de jurisprudência não está implementada**: `cjsg` levanta `NotImplementedError`.
+O portal de jurisprudência do TSE ([jurisprudencia.tse.jus.br](https://jurisprudencia.tse.jus.br/)) exige, em cada página da busca, um token de CAPTCHA (um teste para barrar robôs), gerado no navegador e conferido pelo servidor. Pedidos HTTP simples não geram esse token, mas um Chrome comum o gera sem pedir nada a quem usa. Por isso, o `cjsg` abre o Chrome da máquina (ou o Chromium, ou o Edge) numa janela, só para gerar os tokens, e a fecha ao terminar; as decisões vêm por pedidos HTTP comuns.
 
-O que o portal oferece sem CAPTCHA está coberto. O portal dos tribunais regionais eleitorais ([jurisprudencia-tres.tse.jus.br](https://jurisprudencia-tres.tse.jus.br/)) usa os mesmos serviços, com o mesmo CAPTCHA na busca. Por isso, os catálogos aceitam `tribunal=`, e o download do inteiro teor também funciona com o código de uma decisão de um TRE:
+Isso tem duas consequências para quem roda o `cjsg`:
+
+- é preciso instalar o extra `navegador`: `pip install "juscraper[navegador]"`;
+- é preciso um computador com tela, porque a janela do Chrome abre de verdade. O `cjsg` não roda no Google Colab nem em CI.
+
+O portal dos tribunais regionais eleitorais ([jurisprudencia-tres.tse.jus.br](https://jurisprudencia-tres.tse.jus.br/)) usa os mesmos serviços, com o mesmo CAPTCHA na busca. Por isso, o `cjsg` e os catálogos aceitam `tribunal=`, e o download do inteiro teor também funciona com o código de uma decisão de um TRE. O download e os catálogos não pedem CAPTCHA nem navegador:
 
 | Método                   | O que faz                                                                                                 |
 |--------------------------|-----------------------------------------------------------------------------------------------------------|
+| `cjsg`                   | Busca jurisprudência do TSE ou dos TREs; abre o Chrome para gerar o token do CAPTCHA                      |
 | `baixar_inteiro_teor`    | Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE, a partir do seu `codigoDecisao`           |
 | `baixar_inteiros_teores` | O mesmo, para uma coleção de códigos: uma linha por código, com o caminho do arquivo ou o motivo da falha |
 | `listar_classes`         | Classes processuais do formulário de busca                                                                |
@@ -18,6 +24,61 @@ O que o portal oferece sem CAPTCHA está coberto. O portal dos tribunais regiona
 import juscraper as jus
 
 tse = jus.scraper("tse")
+```
+
+## Busca de jurisprudência (`cjsg`)
+
+`cjsg` recebe o termo de busca e as páginas desejadas (`paginas=1` é a primeira; sem `paginas`, vêm todas). Cada página traz até 100 decisões e pede um token novo do CAPTCHA, e por isso uma janela do Chrome abre e fecha enquanto a célula roda. Se o CAPTCHA mostrar um desafio na janela (escolher imagens, por exemplo), a coleta para com `TokenDoCaptchaError`; espere alguns minutos e tente de novo.
+
+A API só entrega os primeiros 10.000 resultados de uma busca. Para ir além, divida a busca por data.
+
+```ipython3
+df = tse.cjsg("propaganda antecipada", paginas=1)
+print(df.shape)
+df[["processo", "classe", "relator", "data_julgamento", "codigo_decisao"]].head()
+```
+
+```myst-ansi
+(100, 56)
+```
+
+A coluna `codigo_decisao` é o código que `baixar_inteiro_teor` recebe, mais abaixo. As chaves da API sem nome próprio no juscraper saem com o nome que a API usa (`siglaTribunalJE`, `partes`, `publicacoes`…).
+
+### Busca num TRE
+
+`tribunal="tre-sp"` busca só no TRE de São Paulo; `tribunal="tres"`, nos 27 TREs juntos.
+
+```ipython3
+df_tre_sp = tse.cjsg("abuso de poder", paginas=1, tribunal="tre-sp")
+print(df_tre_sp.shape)
+df_tre_sp[["processo", "classe", "siglaTribunalJE", "data_julgamento"]].head()
+```
+
+```myst-ansi
+(100, 56)
+```
+
+### Filtros
+
+Os filtros são argumentos nomeados. `data_julgamento_inicio` e `data_julgamento_fim` limitam a data do julgamento (há também `data_publicacao_*`). `tipo_decisao` escolhe os tipos de decisão; sem ele, a busca segue o padrão do portal, que deixa de fora as decisões monocráticas e as sentenças.
+
+```ipython3
+df_filtro = tse.cjsg(
+    "propaganda antecipada",
+    paginas=1,
+    tipo_decisao="Decisão monocrática",
+    data_julgamento_inicio="01/01/2025",
+    data_julgamento_fim="30/06/2025",
+)
+print(df_filtro.shape)
+print(df_filtro["tipo_decisao"].value_counts().to_dict())
+print(df_filtro["data_julgamento"].min(), "a", df_filtro["data_julgamento"].max())
+```
+
+```myst-ansi
+(100, 56)
+{'Decisão monocrática': 100}
+2025-05-27 a 2025-06-30
 ```
 
 ## Catálogos
@@ -69,7 +130,7 @@ classes_tre_sp.head()
 ```
 
 ```myst-ansi
-(128, 2)
+(129, 2)
 ```
 
 ```ipython3
