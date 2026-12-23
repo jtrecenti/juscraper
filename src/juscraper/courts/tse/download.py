@@ -26,7 +26,7 @@ from typing import Any
 
 import requests
 
-from juscraper.core.celula import texto_da_celula
+from juscraper.common.celula import texto_da_celula
 from juscraper.core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalidaError, ErroComMotivo
@@ -288,7 +288,7 @@ def inteiro_teor_url(codigo_decisao: str) -> str:
 def normalizar_codigo_decisao(codigo_decisao: object) -> str:
     """Devolve o código como texto de dígitos; recusa o resto antes de qualquer pedido.
 
-    O código é lido por :func:`~juscraper.core.celula.texto_da_celula`, como a
+    O código é lido por :func:`~juscraper.common.celula.texto_da_celula`, como a
     célula dos demais lotes: o ``float`` inteiro (``2972172.0``, também o do
     numpy), que é o que a coluna de códigos vira ao voltar de CSV ou parquet
     com célula vazia, é aceito; o ``bool``, a célula vazia e o negativo, não.

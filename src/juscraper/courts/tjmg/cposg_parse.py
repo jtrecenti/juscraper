@@ -15,10 +15,10 @@ import re
 
 import pandas as pd
 
+from juscraper.common.cnj import CNJ_FORMATADO
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO, MOTIVO_RESPOSTA_INESPERADA
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html, remover_elemento
 from juscraper.core.parse_utils import clean_html, coerce_br_date_columns
-from juscraper.utils.cnj import CNJ_FORMATADO
 
 _BLOCK_SEP = re.compile(r'<table width="100%" class="tabela_formulario">')
 _CNJ_RE = re.compile(rf"NUMERA\S*O \S*NICA:\s*({CNJ_FORMATADO})")

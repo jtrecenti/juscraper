@@ -27,7 +27,13 @@ SUGESTOES = 5
 SEMELHANCA_MINIMA = 0.6
 
 
-def _semelhanca(chave: str, outra: str) -> float:
+def _semelhanca(
+    chave: str,
+    outra: str,
+    *,
+    comparar: difflib.SequenceMatcher[str] | None = None,
+    cache: dict[str, float] | None = None,
+) -> float:
     """A maior semelhança de ``chave`` com ``outra`` inteira ou com um trecho dela de tantas palavras quantas ``chave``.
 
     Abaixo de :data:`SEMELHANCA_MINIMA`, devolve ``0.0``: o nome não é sugerido.
@@ -36,16 +42,24 @@ def _semelhanca(chave: str, outra: str) -> float:
     que contra o nome inteiro fica abaixo de :data:`SEMELHANCA_MINIMA`.
     """
     n, palavras = len(chave.split()), outra.split()
-    trechos = (" ".join(palavras[i : i + n]) for i in range(max(len(palavras) - n + 1, 1)))
-    comparar = difflib.SequenceMatcher(None, b=chave)
+    trechos = (" ".join(palavras[i : i + n]) for i in range(len(palavras) - n + 1)) if len(palavras) > n else ()
+    comparar = comparar or difflib.SequenceMatcher(None, b=chave)
+    notas = {} if cache is None else cache
     melhor = 0.0
     for trecho in (outra, *trechos):
+        if (guardada := notas.get(trecho)) is not None:
+            melhor = max(melhor, guardada)
+            continue
         comparar.set_seq1(trecho)
         # As cotas rápidas descartam o trecho distante sem o ratio, que é caro
         # nos 4 mil caminhos do assunto do TJMG.
         limite = max(melhor, SEMELHANCA_MINIMA)
         if comparar.real_quick_ratio() >= limite and comparar.quick_ratio() >= limite:
-            melhor = max(melhor, comparar.ratio())
+            nota = comparar.ratio()
+            notas[trecho] = nota
+            melhor = max(melhor, nota)
+        elif limite == SEMELHANCA_MINIMA:
+            notas[trecho] = 0.0
     return melhor
 
 
@@ -75,7 +89,7 @@ class Opcao(Generic[_V]):
 class Opcoes(Generic[_V]):
     """As opções de um filtro e a regra que leva o nome digitado ao valor de cada uma.
 
-    O nome casa com a opção pela :func:`~juscraper.utils.texto.chave_de_comparacao`
+    O nome casa com a opção pela :func:`~juscraper.common.texto.chave_de_comparacao`
     (sem acento, sem caixa e com os espaços juntados), na ordem:
 
     1. o nome ou um apelido da opção: as opções com a mesma chave vão juntas
@@ -182,7 +196,12 @@ class Opcoes(Generic[_V]):
         """Até :data:`SUGESTOES` nomes parecidos com ``nome``; nenhum para o nome vazio."""
         if not (chave := self.chave(nome)):
             return []
-        notas = sorted((-_semelhanca(chave, c), c) for c in (*self._por_nome, *self._por_atalho))
+        comparar = difflib.SequenceMatcher(None, b=chave)
+        cache: dict[str, float] = {}
+        notas = sorted(
+            (-_semelhanca(chave, c, comparar=comparar, cache=cache), c)
+            for c in dict.fromkeys((*self._por_nome, *self._por_atalho))
+        )
         parecidas = [c for nota, c in notas if -nota >= SEMELHANCA_MINIMA]
         opcoes = (op for c in parecidas for op in self._por_nome.get(c) or self._por_atalho[c])
         return list(dict.fromkeys(map(self._mostrar, opcoes)))[:SUGESTOES]

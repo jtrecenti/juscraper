@@ -13,7 +13,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.utils.cnj import clean_cnj
+from juscraper.common.cnj import clean_cnj
 from tests._esaj._cpopg_familia_contract import base_url, registrar_busca
 from tests._helpers import load_sample_bytes, rotas_enviadas
 from tests.fixtures.capture._esaj_cpopg import cnj_ficticio

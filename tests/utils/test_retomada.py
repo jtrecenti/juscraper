@@ -19,12 +19,12 @@ from typing import Any
 import pandas as pd
 import pytest
 
+from juscraper.common import identidade as _identidade
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError, PastaRecusadaError
 from juscraper.schemas import PaginasMixin, RetomadaMixin
 from juscraper.utils.pagination import (
     PastaDeRetomada,
     Retomada,
-    _identidade,
     _tabelas,
     baixar_com_retomada,
     baixar_paginas_pedidas,

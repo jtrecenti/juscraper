@@ -24,6 +24,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import RetryExhaustedError
+from tests._tooling import exigir_sem_sobra
 from tests.schemas._output_columns import LEITURAS, SO_NOMES_DEPRECADOS, _paginas, resultados_lidos
 from tests.schemas._registro import OUTPUT_SCHEMAS, resolve
 
@@ -129,8 +130,24 @@ def test_lista_sem_paginas_traz_as_colunas_da_pagina_vazia(tribunal, endpoint):
     assert list(_parser(tribunal, endpoint)([]).columns) == list(vazia.columns)
 
 
+def _sem_linhas(resultado: object) -> bool:
+    """Tabela vazia, lista de registros vazia ou, no dict de tabelas (``cpopg`` do eSAJ), a tabela pivô vazia."""
+    if isinstance(resultado, dict):
+        resultado = resultado.get("basicos", pd.DataFrame())
+    if isinstance(resultado, pd.DataFrame):
+        return resultado.empty
+    return isinstance(resultado, list) and not resultado
+
+
 def test_sem_busca_vazia_sem_orfaos():
-    assert set(SEM_BUSCA_VAZIA) <= set(LEITURAS), sorted(set(SEM_BUSCA_VAZIA) - set(LEITURAS))
+    exigir_sem_sobra("SEM_BUSCA_VAZIA", SEM_BUSCA_VAZIA, LEITURAS)
+
+
+@pytest.mark.parametrize(("tribunal", "endpoint"), _casos(sorted(set(SEM_BUSCA_VAZIA) & set(LEITURAS))))
+def test_sem_busca_vazia_ainda_sem_sample_vazio(tribunal, endpoint):
+    """O endpoint que ganhou sample sem linhas sai de :data:`SEM_BUSCA_VAZIA` e passa pela conferência das colunas."""
+    vazios = [nome for nome, resultado in resultados_lidos(tribunal, endpoint).items() if _sem_linhas(resultado)]
+    assert not vazios, f"SEM_BUSCA_VAZIA: {tribunal}.{endpoint} já tem sample sem linhas ({vazios}); tire a exceção."
 
 
 @responses.activate

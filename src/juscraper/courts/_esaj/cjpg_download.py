@@ -12,14 +12,14 @@ from typing import TYPE_CHECKING, Protocol
 
 import requests
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.cnj import clean_cnj
 from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.failures import falha_propaga, falha_vira_linha
 from ...core.html import HtmlElement, parse_html
 from ...core.http import CompressaoNaoSuportadaError, RaspadorHTTP
 from ...core.intervalo import IntervaloEntrePedidos
-from ...utils.cnj import clean_cnj
 from ...utils.pagination import Contagem, baixar_paginas_pedidas, paginas_no_intervalo
 from ...utils.pagination.laco import OpcoesDoLaco
 from .cjpg_parse import AVISO_VAZIO_CJPG, cjpg_chaves, cjpg_ler_paginas, cjpg_n_itens, cjpg_n_pags, cjpg_n_results

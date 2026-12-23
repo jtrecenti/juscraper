@@ -65,7 +65,7 @@ import lxml.html
 from cssselect import HTMLTranslator
 from lxml import etree
 
-from juscraper.core.avisos import avisar
+from juscraper.common.avisos import avisar
 from juscraper.core.exceptions import HtmlForaDosLimitesError
 
 HtmlElement = lxml.html.HtmlElement
@@ -93,9 +93,7 @@ _LIBXML2_MINIMA = (2, 11, 0)
 # libxml2 2.14 o decodifica, e as anteriores o deixam no texto. Seguido de
 # letra, dígito ou ``=``, fica como está: a 2.14 o decodifica no texto, mas não
 # no atributo (``?a=1&nbspx=2``), e só o parser sabe qual dos dois é.
-_NBSP_SEM_PONTO_E_VIRGULA_BYTES = re.compile(rb"&nbsp(?![;A-Za-z0-9=])")
-
-_TAG_SIMPLES = re.compile(r"^[a-zA-Z][a-zA-Z0-9_-]*$")
+_NBSP_SEM_PONTO_E_VIRGULA = re.compile(r"&nbsp(?![;A-Za-z0-9=])")
 
 _T = TypeVar("_T")
 
@@ -154,19 +152,6 @@ def fragmentos_html(origem: str | bytes) -> list[str | HtmlElement]:
     return _ler(origem, lxml.html.fragments_fromstring, list)
 
 
-def _para_utf8(origem: str | bytes) -> bytes:
-    """Converte ``origem`` para bytes UTF-8 sem reencodar quando já é UTF-8 válido."""
-    if isinstance(origem, bytes):
-        if origem.isascii():
-            return origem
-        try:
-            origem.decode("utf-8")
-        except UnicodeDecodeError:
-            return origem.decode("latin1").encode("utf-8")
-        return origem
-    return origem.encode("utf-8")
-
-
 def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -> _T:
     """Prepara ``origem``, lê com ``ler`` e confere que a ``libxml2`` leu até o fim.
 
@@ -181,19 +166,16 @@ def _ler(origem: str | bytes, ler: Callable[..., _T], vazio: Callable[[], _T]) -
     """
     _avisar_libxml2_antiga()
     _exigir_tamanho(len(origem))
-    if isinstance(origem, str) and (not origem or origem.isspace()):
-        return vazio()
-    dados = _para_utf8(origem)
-    if b"\x00" in dados:
-        dados = dados.replace(b"\x00", b"")
+    texto = decodificar_html(origem)
+    if "\x00" in texto:
+        texto = texto.replace("\x00", "")
     # Só a página com ``&nbsp`` sem ponto e vírgula passa pela regex; o eSAJ
     # traz milhares de ``&nbsp;`` por página.
-    if dados.count(b"&nbsp") != dados.count(b"&nbsp;"):
-        dados = _NBSP_SEM_PONTO_E_VIRGULA_BYTES.sub(b"&nbsp;", dados)
-    if not dados or dados.isspace():
+    if texto.count("&nbsp") != texto.count("&nbsp;"):
+        texto = _NBSP_SEM_PONTO_E_VIRGULA.sub("&nbsp;", texto)
+    if not texto or texto.isspace():
         return vazio()
-    if b"<" not in dados and dados.decode("utf-8").isspace():
-        return vazio()
+    dados = texto.encode("utf-8")
     _exigir_tamanho(len(dados))
     parser = lxml.html.HTMLParser(encoding="utf-8", remove_comments=True, recover=True)
     try:
@@ -225,26 +207,9 @@ def _compilar_css(seletor: str) -> etree.XPath:
 
 
 @functools.lru_cache(maxsize=1024)
-def _compilar_css_primeiro(seletor: str) -> Callable[[HtmlElement], HtmlElement | None]:
+def _compilar_css_primeiro(seletor: str) -> etree.XPath:
     """Compila um seletor CSS para o primeiro descendente, sem materializar a lista inteira."""
-    limpo = seletor.strip()
-    if _TAG_SIMPLES.fullmatch(limpo):
-        tag = limpo.lower()
-
-        def _primeiro_por_tag(node: HtmlElement) -> HtmlElement | None:
-            iterador = node.iter(tag)
-            primeiro = next(iterador, None)
-            return next(iterador, None) if primeiro is node else primeiro
-
-        return _primeiro_por_tag
-
-    xpath = etree.XPath(f"({_CSS_TRANSLATOR.css_to_xpath(seletor, prefix='descendant::')})[1]")
-
-    def _primeiro_por_xpath(node: HtmlElement) -> HtmlElement | None:
-        achados = cast("list[HtmlElement]", xpath(node))
-        return achados[0] if achados else None
-
-    return _primeiro_por_xpath
+    return etree.XPath(f"({_CSS_TRANSLATOR.css_to_xpath(seletor, prefix='descendant::')})[1]")
 
 
 def css_select(node: HtmlElement, seletor: str) -> list[HtmlElement]:
@@ -254,7 +219,8 @@ def css_select(node: HtmlElement, seletor: str) -> list[HtmlElement]:
 
 def css_first(node: HtmlElement, seletor: str) -> HtmlElement | None:
     """Primeiro descendente de ``node`` que casa com ``seletor`` CSS, ou ``None``."""
-    return _compilar_css_primeiro(seletor)(node)
+    achados = cast("list[HtmlElement]", _compilar_css_primeiro(seletor)(node))
+    return achados[0] if achados else None
 
 
 _TAGS_SEM_TEXTO = frozenset({"script", "style"})

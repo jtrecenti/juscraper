@@ -24,7 +24,7 @@ from typing import NamedTuple
 import pandas as pd
 import pytest
 
-from juscraper.utils.cnj import CNJ_FORMATADO_RE
+from juscraper.common.cnj import CNJ_FORMATADO_RE
 from tests.schemas._output_columns import LEITURAS, resultados_lidos
 
 #: A coluna do número do processo, na ordem em que é procurada.

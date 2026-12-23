@@ -72,6 +72,7 @@ _TESTES_COMUNS_TRIBUNAIS = [
 AREAS: dict[str, dict[str, list[str]]] = {
     "utils-core": {
         "mutar": [
+            "src/juscraper/common/*",
             "src/juscraper/utils/*",
             "src/juscraper/core/*",
             "src/juscraper/schemas/*",

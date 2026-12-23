@@ -5,6 +5,7 @@ from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field, field_validator
 
+from ...common.opcoes import PELO_NOME_DA_OPCAO
 from ...schemas import (
     AutoChunkMixin,
     DataPublicacaoMixin,
@@ -17,7 +18,6 @@ from ...schemas import (
     SemItemVazio,
     TamanhoPagina,
 )
-from ...utils.opcoes import PELO_NOME_DA_OPCAO
 
 # Dominios dos filtros de ``cjsg``, usados tambem nas assinaturas de ``TJBAScraper``.
 OrdenadoPor = Literal["dataPublicacao", "relevancia"]

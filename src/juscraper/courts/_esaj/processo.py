@@ -25,10 +25,10 @@ from collections.abc import Callable, Iterable, Iterator
 from typing import TYPE_CHECKING
 from urllib.parse import parse_qs, urlparse
 
+from ...common.caminhos import safe_path_component
+from ...common.cnj import format_cnj, split_cnj
 from ...core.exceptions import PaginaInesperadaError
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...utils import safe_path_component
-from ...utils.cnj import format_cnj, split_cnj
 from ...utils.pagination import PaginaEsperada, exigir_pagina
 
 if TYPE_CHECKING:
@@ -143,7 +143,7 @@ def codigos_dos_links(
 
     Serve à listagem (``a.linkProcesso`` do cposg, links de ``show.do`` do
     cpopg) e ao formulário da página do processo. O código sai sem validação:
-    quem chama o passa por :func:`~juscraper.utils.safe_path_component`.
+    quem chama o passa por :func:`~juscraper.common.caminhos.safe_path_component`.
 
     Args:
         hrefs: O ``href`` de cada link, absoluto ou relativo.
@@ -214,7 +214,7 @@ def processos_da_busca(
             um incidente sem ``value`` ou a página do processo sem
             ``cdProcesso``.
         ValueError: Código impróprio para URL e nome de arquivo (ver
-            :func:`~juscraper.utils.safe_path_component`).
+            :func:`~juscraper.common.caminhos.safe_path_component`).
     """
     partes = split_cnj(cnj)
     resposta = get(

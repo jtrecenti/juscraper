@@ -60,7 +60,10 @@ Cada caminho e o que o controla:
 | `# nosec`, `# nosemgrep` | Com o código do que dispensam e com motivo. O Semgrep varre `src/` inteira, sem base de achados aceitos. |
 | `# pragma: no cover` | Com motivo. O `exclude_lines` da cobertura só tira o que nunca roda por desenho (`NotImplementedError`, `Protocol`, `abstractmethod`). |
 | Complexidade | Teto 15 nas duas métricas, sem lista de exceção nem dispensa no fonte (`scripts/check_complexity.py`). |
+| Lista de exceção de gate | O teste que varre o pacote, a suíte ou os samples aceita o caso deliberado numa lista, com o motivo. A lista só diminui: a entrada que o gate já não usa reprova, pela conferência do próprio gate ou por `exigir_sem_sobra` (`tests/_tooling.py`), e sai no PR que corrige o caso. Tabela de regra, que diz o que vale e não onde (o vocabulário de `tests/test_docs_lingua.py`, `MODULOS_SEM_ENCODING`), não é exceção. |
 | Filtro de aviso | Aviso vira erro (`filterwarnings` do pytest). O filtro global do `pyproject.toml` só vale para aviso que a busca real emite sempre e que tem teste próprio, com o motivo acima. Nos testes, o filtro diz a mensagem que ignora; sem ela, leva motivo, que o `scripts/check_lint_policy.py` confere. |
+
+Limites conhecidos: a guarda confere que a exceção ainda casa com um caso, e não que o motivo continua certo. O motivo medido ao vivo (o filtro sem teste ao vivo por causa do token do PDPJ ou do WAF do TJTO) só se reconfere ao vivo. A lista `fora` de `scripts/mutacao.py` só se confere rodando o mutmut.
 
 Pronto quer dizer: `uv run ruff check`, `uv run python scripts/check_lint_policy.py`, `uv run python scripts/check_complexity.py`, o Semgrep e `pre-commit run --all-files` passam sem supressão nova sem motivo. Desligar uma regra no projeto inteiro é decisão de política e vai para discussão em issue, com a contagem de achados.
 
@@ -86,7 +89,7 @@ Aviso de conduta que aparece em busca comum, sem indicar leitura quebrada, ganha
 Estágios (por endpoint, parâmetro ou valor aceito; `stable` é o padrão): `experimental` pode mudar sem aviso, com registro no changelog; `stable` só quebra pelo fluxo abaixo; `superseded` tem alternativa recomendada mas segue suportado, sem aviso nem retirada prevista, e precisa passar a `deprecated` antes de sair; `deprecated` funciona e emite `DeprecationWarning` com a alternativa.
 
 1. No PR que inicia a deprecação, justifique a quebra, liste os endpoints afetados e registre versão de início e versão-alvo em `Deprecated` de `[Unreleased]` no `CHANGELOG.md` (aliases: tabela nome antigo → canônico). Descreva a migração em `docs/api-conventions.md` ou na documentação do endpoint.
-2. Emita `DeprecationWarning` por `juscraper.core.avisos.avisar` (nunca `warnings.warn` direto) e teste o aviso e o resultado equivalente ao uso canônico. Para ver o aviso: `uv run python -W default::DeprecationWarning script.py`.
+2. Emita `DeprecationWarning` por `juscraper.common.avisos.avisar` (nunca `warnings.warn` direto) e teste o aviso e o resultado equivalente ao uso canônico. Para ver o aviso: `uv run python -W default::DeprecationWarning script.py`.
 3. Publique o aviso em pelo menos uma versão antes de remover. Antes da 1.0 a versão menor seguinte pode encerrar a transição; a partir da 1.0, remoção de API estável só em versão maior. Exceção (API experimental, ou mudança externa que impede manter o comportamento) com motivo e impacto no PR e no changelog.
 4. No PR de remoção, confira a versão anunciada, exclua a compatibilidade e atualize testes, docstrings e guia de migração. Teste que o uso antigo falha, sem ser ignorado pelos helpers de `**kwargs`. Registre em `Removed` de `[Unreleased]`. Não mantenha wrapper sem prazo só para adiar a remoção.
 

@@ -9,7 +9,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.core.html import HtmlElement, css_first, parse_html
-from juscraper.courts.trf3.cjsg_parse import _informacoes_basicas
+from juscraper.courts.trf3.cjsg_parse import _informacoes_basicas, _texto_com_quebras
 from tests._helpers import trocar_todas
 from tests.trf3._cjsg_mock import sample
 
@@ -103,3 +103,16 @@ def test_titulo_de_base_desconhecida_deixa_base_vazia_e_le_os_documentos() -> No
     assert len(df) == 10
     assert df["base"].isna().all()
     assert df["processo"].notna().all()
+
+
+@pytest.mark.parametrize(
+    ("html", "esperado"),
+    [
+        ("<div>  texto   sem br  </div>", "texto sem br"),
+        ("<div><br>  <br><br></div>", None),
+        ("<div><br><br>  linha 1 <br><br><br> linha 2 <br> <em>fim</em>.<br><br></div>", "linha 1\n\nlinha 2\nfim."),
+    ],
+)
+def test_texto_com_quebras_casos_limite(html: str, esperado: str | None) -> None:
+    """Sem ``<br>``, só espaços/``<br>`` e sequências de ``<br>`` nas bordas e no meio."""
+    assert _texto_com_quebras(css_first(parse_html(html), "div")) == esperado

@@ -25,9 +25,9 @@ from functools import partial
 from typing import Any, NamedTuple
 
 import pandas as pd
-from tqdm.auto import tqdm
 
-from juscraper.core.celula import rotulo_da_celula
+from juscraper.common.celula import rotulo_da_celula
+from juscraper.common.cnj import numero_de_processo_valido
 from juscraper.core.exceptions import CaptchaEsgotadoError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -42,7 +42,6 @@ from juscraper.core.failures import (
 )
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.utils.cnj import numero_de_processo_valido
 from juscraper.utils.pagination.retomada import Retomada
 
 from .captcha import STATUS_SESSAO_EXPIRADA, PortalCaptcha, exigir_captcha, repetir_revalidando
@@ -300,7 +299,7 @@ def baixar_numeros(
     """
     lote = _Lote(request_fn, sleep_time)
     consultas = consultar_em_lote(
-        tqdm(numeros, desc="TJMG cposg"),
+        numeros,
         LoteDeItens(
             lote.numero,
             _sem_pedido,
@@ -309,5 +308,6 @@ def baixar_numeros(
             valido=partial(numero_de_processo_valido, digitos=DIGITOS_TJMG),
         ),
         retomada=retomada,
+        descricao="TJMG cposg",
     )
     return [consulta.item for consulta in consultas], lote.sem_consulta

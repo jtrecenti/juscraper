@@ -13,6 +13,7 @@ import requests
 from pydantic import ValidationError
 from tqdm.auto import tqdm
 
+from ...common.cnj import clean_cnj
 from ...core.exceptions import ColetaParcialError, CredencialRecusadaError, RetryExhaustedError
 from ...core.failures import (
     LoteDeItens,
@@ -26,9 +27,8 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from ...core.parse_utils import juntar_tabelas
-from ...utils.cnj import clean_cnj
+from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from ...utils.pagination import (
     ColetaPorCursor,
     Paginas,
@@ -618,54 +618,47 @@ class DatajudScraper(HTTPScraper):
             retomada, lambda frame: _tabela_vazia() if frame is None else frame,
         )
         total = None if paginas is None else len(paginas_unicas(paginas))
-        pbar = tqdm(
-            total=total,
-            desc=f"Paginando {alias}",
-            unit=" página",
-            disable=total == 0,
-        )
         ultima_pagina_contada = 0
-        try:
-            # ``total_info`` e ``recebidos`` vêm do iterador: o total já validado na
-            # página 1, que alimenta o diagnóstico mesmo com ``paginas`` que a pula,
-            # e os hits das páginas pedidas antes desta, a mesma contagem das
-            # mensagens de falha do próprio iterador.
-            for current_page, api_response, total_info, recebidos, estado in self._iter_process_pages(
-                alias=alias,
-                numero_processo=numero_processo,
-                inp=inp,
-                paginas=paginas,
-                coleta=coleta,
-            ):
-                if not pagina_pedida(paginas, current_page):
-                    coleta.guardar(None, estado)
-                    continue
-                frame = _parse_pagina(
-                    api_response,
-                    mostrar_movs=inp.mostrar_movs,
-                    diagnostico=_mensagem_falha_parcial(
-                        alias, current_page, recebidos, total_info,
-                    ),
-                )
-                if frame.empty:
-                    _verificar_data_frame_vazio(
-                        api_response, alias, current_page, recebidos, total_info,
+        with tqdm(total=total, desc=f"Paginando {alias}", unit=" página", disable=total == 0) as pbar:
+            try:
+                # ``total_info`` e ``recebidos`` vêm do iterador: o total já validado na
+                # página 1, que alimenta o diagnóstico mesmo com ``paginas`` que a pula,
+                # e os hits das páginas pedidas antes desta, a mesma contagem das
+                # mensagens de falha do próprio iterador.
+                for current_page, api_response, total_info, recebidos, estado in self._iter_process_pages(
+                    alias=alias,
+                    numero_processo=numero_processo,
+                    inp=inp,
+                    paginas=paginas,
+                    coleta=coleta,
+                ):
+                    if not pagina_pedida(paginas, current_page):
+                        coleta.guardar(None, estado)
+                        continue
+                    frame = _parse_pagina(
+                        api_response,
+                        mostrar_movs=inp.mostrar_movs,
+                        diagnostico=_mensagem_falha_parcial(
+                            alias, current_page, recebidos, total_info,
+                        ),
                     )
-                    logger.info(
-                        "No more results for alias %s on page %d.",
-                        alias,
-                        current_page,
-                    )
-                    break
-                coleta.guardar(frame, estado)
-                # Depois do fallback, a página chega em pedaços: a barra avança no primeiro.
-                pbar.update(int(current_page != ultima_pagina_contada))
-                ultima_pagina_contada = current_page
-        except ColetaParcialError as exc:
-            exc.resultado = _juntar_frames(coleta.guardadas)
-            raise
-        finally:
-            pbar.close()
+                    if frame.empty:
+                        _verificar_data_frame_vazio(
+                            api_response, alias, current_page, recebidos, total_info,
+                        )
+                        logger.info(
+                            "No more results for alias %s on page %d.",
+                            alias,
+                            current_page,
+                        )
+                        break
+                    coleta.guardar(frame, estado)
+                    # Depois do fallback, a página chega em pedaços: a barra avança no primeiro.
+                    pbar.update(int(current_page != ultima_pagina_contada))
+                    ultima_pagina_contada = current_page
+            except ColetaParcialError as exc:
+                exc.resultado = _juntar_frames(coleta.guardadas)
+                raise
         coleta.concluir()
         return _juntar_frames(coleta.guardadas)
 

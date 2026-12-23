@@ -78,7 +78,7 @@ codigo = "TRY004"
 criterio = "Validador pydantic: só `ValueError` vira `ValidationError`."
 
 [[aceito]]
-arquivo = "src/juscraper/utils/pagination/selecao.py"
+arquivo = "src/juscraper/common/selecao.py"
 codigo = "SLF001"
 criterio = "`Paginas` é opaca de propósito: o módulo dono do tipo é o único que lê o interior (`_pedidas`)."
 

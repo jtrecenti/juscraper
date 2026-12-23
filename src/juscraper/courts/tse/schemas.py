@@ -11,6 +11,7 @@ from typing import Annotated, Any, ClassVar
 import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from ...common.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...schemas import (
     BuscarEm,
     DataJulgamentoMixin,
@@ -25,7 +26,6 @@ from ...schemas import (
 )
 from ...schemas.lote import NAO_SAO_COLECAO, IdsDoLote, Recusa
 from ...schemas.mixins import DiretorioMixin, RetomadaMixin
-from ...utils.opcoes import PELO_NOME_DA_OPCAO, Opcao, Opcoes
 from ...utils.params import exigir_algum_criterio
 
 TRIBUNAIS = (
