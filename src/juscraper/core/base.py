@@ -25,40 +25,49 @@ logger = logging.getLogger("juscraper.core.base")
 _TRAVA_DIRETORIO_TEMPORARIO = threading.Lock()
 
 
-def _coluna_com_ausente_a_trocar(coluna: pd.Series) -> bool:
+def _ausente_a_trocar(coluna: pd.Series) -> object:
+    """O marcador do ausente da coluna (``None`` no texto, ``NaT`` na de datas), ou ``False`` sem nada a trocar."""
     tipo = coluna.dtype
     if isinstance(tipo, pd.StringDtype):
-        return tipo.na_value is not pd.NA
-    if pd.api.types.is_object_dtype(tipo):
-        ausentes = coluna.isna()
-        if not ausentes.any() or all(valor is None for valor in coluna[ausentes]):
-            return False
-        # Coluna de datas em ``object`` (o ``.dt.date`` que os parsers usam) é
-        # data, não texto: o ``NaT`` dela fica, como nas colunas ``datetime64``.
-        presentes = coluna[~ausentes]
-        return presentes.empty or not all(isinstance(valor, (datetime.date, datetime.time)) for valor in presentes)
-    return False
+        return None if tipo.na_value is not pd.NA else False
+    if not pd.api.types.is_object_dtype(tipo):
+        return False
+    ausentes = coluna.isna()
+    if not ausentes.any():
+        return False
+    presentes, vazios = coluna[~ausentes], coluna[ausentes]
+    # Coluna de datas em ``object`` é data, não texto: o ausente sai ``NaT``,
+    # como nas colunas ``datetime64`` ("Datas na saída" do CONTRIBUTING). A toda
+    # vazia é de datas quando o conversor já a deixou em ``NaT``.
+    if presentes.empty and all(valor is pd.NaT for valor in vazios):
+        return False
+    if not presentes.empty and all(isinstance(valor, (datetime.date, datetime.time)) for valor in presentes):
+        return pd.NaT if any(valor is not pd.NaT for valor in vazios) else False
+    return False if all(valor is None for valor in vazios) else None
 
 
 def _texto_ausente_como_none(tabela: pd.DataFrame) -> pd.DataFrame:
-    """Devolve colunas de texto como ``object``, com ``None`` no lugar de ausente.
+    """Devolve colunas de texto como ``object``, com ``None`` no lugar de ausente, e as de datas com ``NaT``.
 
     Vale para o ``str`` do pandas 3 e para coluna ``object`` com ``NaN``,
     ``NaT`` ou ``pd.NA``, para que toda versão do pandas devolva o mesmo
-    marcador. Ficam de fora o ``"string"`` explícito, as colunas numéricas e
-    ``datetime64`` e as colunas ``object`` de datas. Sem nada a trocar, a
-    tabela volta sem cópia.
+    marcador. Ficam de fora o ``"string"`` explícito e as colunas numéricas e
+    ``datetime64``. Na coluna ``object`` de datas, o ausente (``None`` da linha
+    de falha, ``NaN`` da junção com tabela sem a coluna) sai ``NaT``. Sem nada a
+    trocar, a tabela volta sem cópia.
     """
-    posicoes = [
-        posicao for posicao in range(tabela.shape[1]) if _coluna_com_ausente_a_trocar(tabela.iloc[:, posicao])
+    trocas = [
+        (posicao, marcador)
+        for posicao in range(tabela.shape[1])
+        if (marcador := _ausente_a_trocar(tabela.iloc[:, posicao])) is not False
     ]
-    if not posicoes:
+    if not trocas:
         return tabela
     tabela = tabela.copy()
-    for posicao in posicoes:
+    for posicao, marcador in trocas:
         coluna = tabela.iloc[:, posicao].astype(object)
         # Os stubs do pandas não listam ``Series`` em ``isetitem``, que a aceita.
-        tabela.isetitem(posicao, coluna.where(coluna.notna(), None))  # type: ignore[arg-type]
+        tabela.isetitem(posicao, coluna.where(coluna.notna(), marcador))  # type: ignore[arg-type]
     return tabela
 
 

@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterator
+from datetime import date, datetime
 from typing import Any
 
+from juscraper.common.datas import ler_data_e_hora_br, ler_data_e_hora_iso
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 
 _PROCESS_LABELS = {
@@ -116,12 +118,20 @@ _MOV_RE = re.compile(
 )
 
 
-def _parse_movimentacoes(doc: HtmlElement) -> list[dict[str, str | None]]:
-    """Lê a tabela de movimentações como ``[{data, descricao, documento}, ...]``."""
+def _data_e_hora(texto: str | None) -> dict[str, date | datetime | None]:
+    """``data`` (``date``) e ``data_hora`` (``datetime``) de "dd/mm/aaaa hh:mm:ss" ou "aaaa-mm-dd hh:mm:ss.fff"."""
+    data, data_hora = ler_data_e_hora_br(texto)
+    if data is None:
+        data, data_hora = ler_data_e_hora_iso(texto)
+    return {"data": data, "data_hora": data_hora}
+
+
+def _parse_movimentacoes(doc: HtmlElement) -> list[dict[str, Any]]:
+    """Lê a tabela de movimentações como ``[{data, data_hora, descricao, documento}, ...]``."""
     table = _tabela_por_sufixo(doc, "processoEvento")
     if table is None:
         return []
-    out: list[dict[str, str | None]] = []
+    out: list[dict[str, Any]] = []
     for tr in table.iter("tr"):
         cells = list(tr.iter("td"))
         if not cells:
@@ -137,7 +147,7 @@ def _parse_movimentacoes(doc: HtmlElement) -> list[dict[str, str | None]]:
         documento = (
             _norm_ws(element_text(cells[1], " ")) if len(cells) > 1 else None
         )
-        out.append({"data": data, "descricao": descricao, "documento": documento})
+        out.append({**_data_e_hora(data), "descricao": descricao, "documento": documento})
     return out
 
 
@@ -149,16 +159,18 @@ _DOC_RE = re.compile(
 )
 
 
-def _parse_documentos(doc: HtmlElement) -> list[dict[str, str | None]]:
-    """Lê a tabela de documentos como ``[{id, data, descricao}, ...]``.
+def _parse_documentos(doc: HtmlElement) -> list[dict[str, Any]]:
+    """Lê a tabela de documentos como ``[{id, data, data_hora, descricao}, ...]``.
 
-    A linha fora do formato ``ID: <id> - <yyyy-MM-dd HH:MM:SS.fff> - <descricao>``
-    (como as dos samples, sem ``ID:``) vai inteira para ``descricao``.
+    A linha vem como ``ID: <id> - <yyyy-MM-dd HH:MM:SS.fff> - <descricao>`` ou,
+    como nos samples, sem ``ID:`` e com a data como nas movimentações
+    (``<dd/mm/aaaa HH:MM:SS> - <descricao>``). Fora dos dois formatos, a linha
+    vai inteira para ``descricao``.
     """
     table = _tabela_por_sufixo(doc, "processoDocumentoGridTab")
     if table is None:
         return []
-    out: list[dict[str, str | None]] = []
+    out: list[dict[str, Any]] = []
     for tr in table.iter("tr"):
         cells = list(tr.iter("td"))
         if not cells:
@@ -169,17 +181,12 @@ def _parse_documentos(doc: HtmlElement) -> list[dict[str, str | None]]:
         text = text.strip(" |")
         if not text:
             continue
-        m = _DOC_RE.search(text)
-        if m:
-            out.append(
-                {
-                    "id": m.group(1),
-                    "data": _norm_ws(m.group(2)),
-                    "descricao": _norm_ws(m.group(3)),
-                }
-            )
+        if m := _DOC_RE.search(text):
+            out.append({"id": m.group(1), **_data_e_hora(_norm_ws(m.group(2))), "descricao": _norm_ws(m.group(3))})
+        elif m := _MOV_RE.match(text):
+            out.append({"id": None, **_data_e_hora(m.group(1)), "descricao": _norm_ws(m.group(2))})
         else:
-            out.append({"id": None, "data": None, "descricao": text})
+            out.append({"id": None, **_data_e_hora(None), "descricao": text})
     return out
 
 

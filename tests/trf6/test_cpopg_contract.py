@@ -9,6 +9,7 @@ custom subset matcher so the request shape is locked down.
 from __future__ import annotations
 
 import warnings
+from datetime import date, datetime
 
 import numpy as np
 import pandas as pd
@@ -119,6 +120,9 @@ def test_cpopg_returns_dataframe_with_canonical_columns(fake_captcha_solver):
     assert row["id_cnj"] == "10052295520234063801"
     assert row["processo"] == "1005229-55.2023.4.06.3801"
     assert row["relator"] == "RENATO GRIZOTTI JUNIOR"
+    # "12/04/2023 15:07:33": o dia em ``data_autuacao``, com a hora em ``data_hora_autuacao``.
+    assert row["data_autuacao"] == date(2023, 4, 12)
+    assert row["data_hora_autuacao"] == datetime.fromisoformat("2023-04-12T15:07:33")
     assert "magistrado" not in df.columns
     assert isinstance(row["polo_ativo"], list)
     assert row["polo_ativo"]
@@ -151,7 +155,7 @@ def test_cpopg_missing_process_keeps_detail_columns_empty():
     row = df.iloc[0]
     assert row["id_cnj"] == "00000000020994060000"
     assert list(df.columns) == [*COLUNAS_DETALHE, "id_cnj", "motivo_falha"]
-    assert all(v is None for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())
+    assert all(v is None or v is pd.NaT for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())  # NaT: datetime64
     # Ausente da consulta pública não é falha da requisição.
     assert row["motivo_falha"] is None
 
@@ -168,7 +172,7 @@ def test_cpopg_lote_sem_nenhuma_resposta_mantem_colunas_do_detalhe():
 
     assert list(df.columns) == [*COLUNAS_DETALHE, "id_cnj", "motivo_falha"]
     assert list(df["motivo_falha"]) == ["conexao", "conexao"]
-    assert all(v is None for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())
+    assert all(v is None or v is pd.NaT for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())  # NaT: datetime64
 
 
 def test_cpopg_parse_sem_html_mantem_colunas_do_detalhe():
@@ -176,7 +180,7 @@ def test_cpopg_parse_sem_html_mantem_colunas_do_detalhe():
     scraper = jus.scraper("trf6", sleep_time=0)
     df = scraper.cpopg_parse([None], ["00000000020994060000"])
     assert list(df.columns) == [*COLUNAS_DETALHE, "id_cnj"]
-    assert all(v is None for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())
+    assert all(v is None or v is pd.NaT for v in df[list(COLUNAS_DETALHE)].to_numpy().ravel())  # NaT: datetime64
 
 
 @pytest.mark.parametrize("sample", ["cpopg/detail_normal.html", "cpopg/detail_cumprimento_sentenca.html"])

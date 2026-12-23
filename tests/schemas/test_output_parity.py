@@ -118,6 +118,9 @@ def _parser_sources(par: SchemaMapeado) -> str:
       ``tjsp.eproc``, outra fonte do mesmo tribunal)
     - os modulos de :data:`MODULOS_DA_FAMILIA`, que acrescentam colunas fora
       do parser
+    - ``<familia>.parse`` do pacote de familia em que o Output mora, para o
+      raspador que delega o endpoint a outro, sem herdar dele (o ``cpopg`` do
+      TJPE, que segue o ``OutputCpopgTRF`` de ``_trf``)
 
     Modulo inexistente fica de fora pelo ``find_spec``; erro ao importar ou ao
     ler o source de um modulo existente falha o teste.
@@ -126,7 +129,7 @@ def _parser_sources(par: SchemaMapeado) -> str:
     candidatos = [f"{pacote}.parse", f"{pacote}.{par.endpoint}_parse", f"{pacote}.client", f"{pacote}.linhas"]
     if par.endpoint.startswith("baixar_"):
         candidatos.append(f"{pacote}.{par.endpoint.removeprefix('baixar_')}")
-    for cls in par.raspador.__mro__:
+    for cls in (*par.raspador.__mro__, par.schema):
         familia = cls.__module__.rpartition(".")[0]
         if familia.startswith(f"{pacote}."):
             candidatos.append(f"{familia}.parse")

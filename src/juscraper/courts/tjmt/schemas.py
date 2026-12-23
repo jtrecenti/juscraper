@@ -1,6 +1,7 @@
 """Schemas do ``cjsg`` do TJMT."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field, ValidationInfo, field_validator
@@ -139,6 +140,9 @@ class OutputCJSGTJMT(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     tipo_processo: str | None = None
     redator_designado: str | None = None
     sigla_classe_feito: str | None = None
+    # A data com a hora, quando a API a grava sem fuso; ``NaT`` sem a hora ou com fuso.
+    data_hora_julgamento: datetime | None = None
+    data_hora_publicacao: datetime | None = None
     instancia: str | None = None
     origem: str | None = None
     julgamento: str | None = None

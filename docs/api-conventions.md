@@ -448,6 +448,78 @@ Com `retomada=`, as páginas do eSAJ gravadas por uma versão anterior
 continuam em texto, e a tabela junta as duas formas na mesma coluna (as do
 eproc saem em `date`). Para ter a coluna num tipo só, colete numa pasta nova.
 
+### Processos, agregadores e STM: datas em `date`, com a hora em `data_hora*` (depois da 0.7.0)
+
+A mudança acima vale também para as demais colunas de data, que saíam em
+texto (`"28/11/2026"`, `"2026-11-28"`, `"14/03/2026 13:56:28"`). Cada nome tem
+um tipo só em toda a biblioteca: `data` e `data_*` saem em `date`, e, onde a
+fonte dá a hora, ela vem numa coluna nova, `data_hora` ou `data_hora_*`, em
+`datetime` (sem fuso, como a fonte a mostra). `date` e `datetime` não se
+comparam, e a junção de tabelas de tribunais diferentes pela mesma coluna
+dependia disso.
+
+| Tribunal | Método | Coluna em `date` | Coluna nova em `datetime` |
+| --- | --- | --- | --- |
+| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | `cpopg`, `cpopg_parse` | `data` de `movimentacoes`, `peticoes_diversas`, `audiencias`, `historico_classes` e `incidentes` | |
+| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | `cpopg`, `cpopg_parse` | `data_distribuicao` de `basicos` (era `"21/02/2011 às 15:12 - Livre"`) | `data_hora_distribuicao` |
+| TJSP | `cposg`, `cposg_parse` | `data` das listas `movimentacoes` e `decisoes` | |
+| TRF1 e TRF3 | `cpopg`, `cpopg_parse`, `cposg`, `cposg_parse` | `data_distribuicao`; `data` das listas `movimentacoes` e `documentos` | `data_hora_distribuicao`; `data_hora` nas duas listas |
+| TRF5 e TJPE | `cpopg`, `cpopg_parse` | `data_distribuicao`; `data` das listas `movimentacoes` e `documentos` | `data_hora` nas duas listas |
+| TRF6 | `cpopg`, `cpopg_parse` | `data_autuacao`; `data` da lista `movimentacoes` | `data_hora_autuacao`; `data_hora` da lista, que era o texto |
+| TJPE | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
+| TJMT | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
+| STM | `listar_processos` | `data_autuacao` (era `datetime`) | `data_hora_autuacao` |
+| STM | `movimentacoes` | `data` (era `datetime`) | `data_hora` |
+| PDPJ | `cpopg`, `pesquisa` | `data_atualizacao`; em `pesquisa`, também `data_ultimo_movimento` e `data_primeiro_ajuizamento` | `data_hora_*` de cada uma |
+| PDPJ | `documentos` | `data_juntada` | `data_hora_juntada` |
+| PDPJ | `movimentos` | `data` (nova) | `data_hora`, que era o texto |
+| Falcão | `listar_decisoes`, `listar_decisoes_parse` | `data_julgamento`, `data_juntada` | |
+| ComunicaCNJ | `listar_comunicacoes` | `data_disponibilizacao` | |
+
+A data que falta sai `NaT` na coluna e `None` dentro das listas, como
+`movimentacoes`. Compare com `date` ou `datetime`, como acima. Nos documentos
+do TRF5 e do TJPE, a data e a hora saíam no começo de `descricao`
+(`"19/02/2026 14:26:35 - Sentença (Sentença)"`), com `data` vazia: passam para
+`data` e `data_hora`, e `descricao` fica só com o nome do documento.
+
+```python
+from datetime import date, datetime
+
+import pandas as pd
+
+tabelas = tjsp.cpopg("0000000-00.0000.8.26.0000")
+movs = tabelas["movimentacoes"]
+
+# Antes
+movs[movs["data"] == "02/12/2025"]
+
+# Depois
+movs[movs["data"] == date(2025, 12, 2)]
+
+# Para voltar ao texto DD/MM/AAAA na coluna
+movs["data"] = movs["data"].map(lambda d: d.strftime("%d/%m/%Y") if pd.notna(d) else None)
+
+# E dentro das listas do cposg
+df = tjsp.cposg("0000000-00.0000.8.26.0000")
+df["movimentacoes"] = df["movimentacoes"].map(
+    lambda movs: [{**m, "data": m["data"] and m["data"].strftime("%d/%m/%Y")} for m in movs or []]
+)
+
+# A distribuição do eSAJ como era: data, hora e tipo no mesmo texto
+basicos = tabelas["basicos"]
+texto = pd.to_datetime(basicos["data_hora_distribuicao"]).dt.strftime("%d/%m/%Y às %H:%M")
+tipo = basicos["tipo_distribuicao"]
+# Sem tipo, o eSAJ escrevia só a data e a hora, sem " - " no fim
+basicos["distribuicao"] = texto.where(tipo.isna(), texto + " - " + tipo)
+```
+
+No STM, o `datetime` que saía em `data_autuacao` e em `data` das
+movimentações está em `data_hora_autuacao` e `data_hora`.
+
+Com `retomada=`, as tabelas gravadas por uma versão anterior continuam no
+tipo antigo e sem as colunas `data_hora*`. Para ter a coluna num tipo só,
+colete numa pasta nova.
+
 ### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
 
 `TJMTScraper.cjsg_parse(brutos, tipo_consulta=...)` nunca mudou a tabela: a
