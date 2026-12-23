@@ -19,8 +19,9 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 
 import juscraper as jus
+from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_do_cpopg
 
-from ._esaj_cpopg import busca_do_cpopg, capture_cpopg_samples, cnj_ficticio, parametros_da_busca
+from ._esaj_cpopg import _Busca, capture_cpopg_samples, cnj_ficticio
 from ._util import (
     SEM_CASCHECKED,
     build_session,
@@ -142,16 +143,13 @@ def capture_cpopg() -> None:
     sem o token do reCAPTCHA: o eSAJ devolve o formulário, sem mensagem.
     """
     capture_cpopg_samples("tjms", CPOPG_CNJ, CPOPG_CNJ_INEXISTENTE)
-    with busca_do_cpopg("tjms") as busca:
-        assert busca.captcha is not None
-        session = busca.scraper.session
-        busca.campos = busca.captcha.campos(session)
-        parametros = parametros_da_busca(CPOPG_CNJ) | busca.campos | {"recaptcha_response_token": ""}
-        resposta = session.get(busca.rota("search.do"), params=parametros, timeout=60)
-        resposta.raise_for_status()
-        if 'id="formConsulta"' not in resposta.text or 'id="numeroProcesso"' in resposta.text:
-            raise RuntimeError("[tjms] a busca sem token não voltou com o formulário")
-        dump(samples_dir_for("tjms", "cpopg") / "search_recusada.html", busca.corpo_sem_captcha(resposta))
+    scraper = jus.scraper("tjms")
+    # O token vazio dispensa o Chrome: a busca só precisa do ``uuidCaptcha`` da sessão.
+    busca = _Busca(scraper, RecaptchaDoCpopg(lambda: "", recaptcha_do_cpopg(scraper.url_cpopg, "TJMS")))
+    resposta = busca.buscar(scraper.session, CPOPG_CNJ)
+    if 'id="formConsulta"' not in resposta.text or 'id="numeroProcesso"' in resposta.text:
+        raise RuntimeError("[tjms] a busca sem token não voltou com o formulário")
+    dump(samples_dir_for("tjms", "cpopg") / "search_recusada.html", busca.corpo_sem_captcha(resposta))
 
 
 def main() -> None:

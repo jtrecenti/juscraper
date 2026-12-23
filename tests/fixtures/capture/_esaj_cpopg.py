@@ -43,11 +43,11 @@ import juscraper as jus
 from juscraper.common.cnj import clean_cnj, format_cnj, split_cnj
 from juscraper.core.html import HtmlElement, css_first, parse_html
 from juscraper.courts._esaj.cpopg import EsajCpopgScraper
-from juscraper.courts._esaj.cpopg_download import CaptchaDaBusca, _pede_senha
+from juscraper.courts._esaj.cpopg_download import _captcha_do_lote, _pede_senha
 from juscraper.courts._esaj.cpopg_parse import _party_rows
 from juscraper.courts._esaj.pasta import documentos_vinculados
 from juscraper.courts._esaj.processo import busca_sem_informacoes
-from juscraper.courts._esaj.recaptcha import recaptcha_da_busca
+from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg
 
 from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for
@@ -89,14 +89,14 @@ def _get(
 class _Busca:
     """A busca do ``cpopg`` de um raspador, com os campos do reCAPTCHA quando o tribunal o tem."""
 
-    def __init__(self, scraper: EsajCpopgScraper, captcha: CaptchaDaBusca | None) -> None:
+    def __init__(self, scraper: EsajCpopgScraper, captcha: RecaptchaDoCpopg | None) -> None:
         self.scraper = scraper
         self.captcha = captcha
         self.campos: dict[str, str] = {}
 
     def rota(self, pagina: str) -> str:
-        """``<BASE_URL><CPOPG_PATH><pagina>``."""
-        return f"{self.scraper.BASE_URL}{self.scraper.CPOPG_PATH}{pagina}"
+        """``<url_cpopg><pagina>``."""
+        return f"{self.scraper.url_cpopg}{pagina}"
 
     def buscar(self, session: requests.Session, cnj: str) -> requests.Response:
         """A busca de ``cnj`` em ``session``; com reCAPTCHA, com um token novo."""
@@ -110,7 +110,8 @@ class _Busca:
         """``html`` com o token e o ``uuidCaptcha`` da última busca trocados pelos fictícios."""
         trocas = {"recaptcha_response_token": TOKEN_FICTICIO, "uuidCaptcha": UUID_FICTICIO}
         for campo, valor in self.campos.items():
-            html = html.replace(valor, trocas[campo])
+            if valor:  # o token vazio da busca recusada não tem o que trocar
+                html = html.replace(valor, trocas[campo])
         return html
 
     def corpo_sem_captcha(self, resposta: requests.Response) -> bytes:
@@ -120,12 +121,9 @@ class _Busca:
 
 @contextmanager
 def busca_do_cpopg(tribunal: str) -> Iterator[_Busca]:
-    """A :class:`_Busca` do raspador de ``tribunal``; no TJMS, o Chrome do reCAPTCHA fecha na saída."""
+    """A :class:`_Busca` do raspador de ``tribunal``, com o CAPTCHA do download; no TJMS, o Chrome fecha na saída."""
     scraper = jus.scraper(tribunal)
-    if not scraper.CPOPG_RECAPTCHA:
-        yield _Busca(scraper, None)
-        return
-    with recaptcha_da_busca(f"{scraper.BASE_URL}{scraper.CPOPG_PATH}", scraper.TRIBUNAL_NAME, None) as captcha:
+    with _captcha_do_lote(scraper) as captcha:
         yield _Busca(scraper, captcha)
 
 

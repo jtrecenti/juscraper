@@ -8,8 +8,8 @@ comum, de :mod:`juscraper.core.token_no_navegador`; aqui fica só a página do T
 """
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
+from contextlib import AbstractContextManager
 
 from juscraper.core import token_no_navegador
 from juscraper.core.token_no_navegador import CaptchaNaPagina, TokenDoCaptchaError
@@ -41,8 +41,7 @@ HCAPTCHA_DO_TSE = CaptchaNaPagina(
 )
 
 
-@contextmanager
-def gerador_de_token(*, navegador: str | None = None) -> Iterator[Callable[[], str]]:
+def gerador_de_token(*, navegador: str | None = None) -> AbstractContextManager[Callable[[], str]]:
     """Dá a função que devolve um token novo do hCaptcha do TSE a cada chamada.
 
     É o :func:`juscraper.core.token_no_navegador.gerador_de_token` na página
@@ -57,5 +56,4 @@ def gerador_de_token(*, navegador: str | None = None) -> Iterator[Callable[[], s
         BotChallengeBlockedError: O Akamai do portal bloqueou o IP.
         TokenDoCaptchaError: O hCaptcha não entregou o token no prazo.
     """
-    with token_no_navegador.gerador_de_token(HCAPTCHA_DO_TSE, navegador=navegador) as gerar:
-        yield gerar
+    return token_no_navegador.gerador_de_token(HCAPTCHA_DO_TSE, navegador=navegador)

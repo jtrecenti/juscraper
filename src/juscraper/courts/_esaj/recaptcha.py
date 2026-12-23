@@ -27,12 +27,13 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from typing import ClassVar
+from urllib.parse import urljoin
 from weakref import WeakKeyDictionary
 
 import requests
 
-from ...core.corpo_json import exigir_json
-from ...core.exceptions import BotChallengeBlockedError, InvalidJSONResponseError, PaginaInesperadaError
+from ...core.corpo_json import corpo_json_objeto
+from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from ...core.failures import falha_propaga
 from ...core.html import HtmlElement, css_first
 from ...core.intervalo import IntervaloEntrePedidos
@@ -98,7 +99,6 @@ def recaptcha_do_cpopg(url_cpopg: str, tribunal: str) -> CaptchaNaPagina:
         executar=_EXECUTAR,
         preparar=_PREPARAR,
         espera_pela_pagina=90.0,
-        espera_pelo_token=60.0,
     )
 
 
@@ -110,18 +110,15 @@ class RecaptchaDoCpopg:
 
     Args:
         gerar_token: Devolve um token novo do reCAPTCHA a cada chamada.
-        url_cpopg: Raiz do eSAJ mais a rota do ``cpopg`` (``https://esaj.tjms.jus.br/cpopg5/``).
-        tribunal: Sigla do tribunal, nas mensagens de erro.
+        captcha: O reCAPTCHA da página do formulário (:func:`recaptcha_do_cpopg`).
     """
 
-    tentativas: int = TOKENS_POR_BUSCA
     _intervalo_entre_tokens: ClassVar[IntervaloEntrePedidos] = IntervaloEntrePedidos()
 
-    def __init__(self, gerar_token: Callable[[], str], url_cpopg: str, tribunal: str) -> None:
+    def __init__(self, gerar_token: Callable[[], str], captcha: CaptchaNaPagina) -> None:
         """Guarda o gerador; o ``uuidCaptcha`` é pedido na primeira busca de cada sessão."""
         self._gerar_token = gerar_token
-        self._url_cpopg = url_cpopg
-        self._tribunal = tribunal
+        self._captcha = captcha
         # Pela sessão, e não pelo ``id``: o ``id`` de uma sessão coletada volta numa nova.
         self._uuids: WeakKeyDictionary[requests.Session, str] = WeakKeyDictionary()
 
@@ -136,10 +133,11 @@ class RecaptchaDoCpopg:
             requests.RequestException: O pedido do ``uuidCaptcha`` falhou.
             PaginaInesperadaError: A resposta não trouxe o ``uuidCaptcha``.
         """
-        with self._intervalo_entre_tokens.pedido(INTERVALO_ENTRE_TOKENS):
-            token = self._token()
+        # O uuid antes do token: o pedido dele cabe na espera, e o token vai direto do Chrome para a busca.
         if renovar or sessao not in self._uuids:
             self._uuids[sessao] = self._pedir_uuid(sessao)
+        with self._intervalo_entre_tokens.pedido(INTERVALO_ENTRE_TOKENS):
+            token = self._token()
         return {"recaptcha_response_token": token, "uuidCaptcha": self._uuids[sessao]}
 
     def _token(self) -> str:
@@ -149,21 +147,18 @@ class RecaptchaDoCpopg:
             # O extra ausente e a instalação quebrada (``ImportError``) propagam, pela matriz de falhas.
             if falha_propaga(exc):
                 raise
-            raise RecaptchaSemTokenError(self._tribunal, f"{self._url_cpopg}open.do", str(exc)) from exc
+            raise RecaptchaSemTokenError(self._captcha.fonte, self._captcha.url, str(exc)) from exc
 
     def _pedir_uuid(self, sessao: requests.Session) -> str:
-        url = f"{self._url_cpopg}{_ROTA_DO_UUID}"
-        resposta = sessao.post(url, data={"uuidCaptcha": ""}, timeout=TIMEOUT)
+        tribunal = self._captcha.fonte
+        resposta = sessao.post(urljoin(self._captcha.url, _ROTA_DO_UUID), data={"uuidCaptcha": ""}, timeout=TIMEOUT)
         resposta.raise_for_status()
-        try:
-            uuid = exigir_json(resposta, dict).get("uuidCaptcha")
-        except InvalidJSONResponseError:
-            # A página de erro do eSAJ no lugar do JSON: como a falta do uuid, a busca tenta de novo.
-            uuid = None
+        # A página de erro do eSAJ no lugar do JSON sai como a falta do uuid: a busca tenta de novo.
+        uuid = corpo_json_objeto(resposta).get("uuidCaptcha")
         if not isinstance(uuid, str) or not uuid:
             raise PaginaInesperadaError(
-                f"{self._tribunal} {_ROTA_DO_UUID}: a resposta não traz o uuidCaptcha ({resposta.text[:200]!r}).",
-                tribunal=self._tribunal, etapa=_ROTA_DO_UUID, url=resposta.url,
+                f"{tribunal} {_ROTA_DO_UUID}: a resposta não traz o uuidCaptcha ({resposta.text[:200]!r}).",
+                tribunal=tribunal, etapa=_ROTA_DO_UUID, url=resposta.url,
             )
         return uuid
 
@@ -171,9 +166,9 @@ class RecaptchaDoCpopg:
     def recusou(soup: HtmlElement) -> bool:
         """Diz se a busca voltou com o formulário, sem mensagem ou com a do reCAPTCHA: a recusa do token.
 
-        Quem chama já descartou a listagem, a página do processo e a busca sem
-        informações. O formulário com outra mensagem (a página de erro do
-        eSAJ) não é recusa: o download refaz a busca por ela.
+        Quem chama confere também que a página não é a listagem, a do processo
+        nem a busca sem informações. O formulário com outra mensagem (a página
+        de erro do eSAJ) não é recusa: o download refaz a busca por ela.
         """
         if css_first(soup, "form#formConsulta") is None:
             return False
@@ -194,5 +189,6 @@ def recaptcha_da_busca(url_cpopg: str, tribunal: str, navegador: str | None) -> 
         tribunal: Sigla do tribunal.
         navegador: Executável do Chrome, Chromium ou Edge; ``None`` procura um instalado.
     """
-    with gerador_de_token(recaptcha_do_cpopg(url_cpopg, tribunal), navegador=navegador) as gerar:
-        yield RecaptchaDoCpopg(gerar, url_cpopg, tribunal)
+    captcha = recaptcha_do_cpopg(url_cpopg, tribunal)
+    with gerador_de_token(captcha, navegador=navegador) as gerar:
+        yield RecaptchaDoCpopg(gerar, captcha)

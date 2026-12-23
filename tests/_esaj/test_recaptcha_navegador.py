@@ -11,7 +11,6 @@ import responses
 
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.html import parse_html
-from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.token_no_navegador import TokenDoCaptchaError, gerador_de_token
 from juscraper.courts._esaj.recaptcha import (
     RecaptchaDoCpopg,
@@ -24,14 +23,11 @@ from tests._chrome_falso import ErroDoPlaywrightFalso, montar_chrome
 URL_CPOPG = "https://esaj.tjms.jus.br/cpopg5/"
 
 
-@pytest.fixture(autouse=True)
-def _intervalo_novo(monkeypatch):
-    """O intervalo entre os tokens é da classe: sem isto, um teste esperaria pelo token do anterior."""
-    monkeypatch.setattr(RecaptchaDoCpopg, "_intervalo_entre_tokens", IntervaloEntrePedidos())
-
-
 @pytest.fixture
 def chrome(mocker, monkeypatch):
+    # O ``uuidCaptcha`` vem antes do token; aqui só o token interessa.
+    mocker.patch.object(RecaptchaDoCpopg, "_pedir_uuid", return_value="uuid")
+
     def montar(tokens):
         return montar_chrome(mocker, monkeypatch, tokens)
 
@@ -111,4 +107,4 @@ def test_a_pagina_de_erro_no_lugar_do_uuid_e_inesperada():
     responses.post(f"{URL_CPOPG}captchaControleAcesso.do", body="<html>erro</html>", content_type="text/html")
 
     with pytest.raises(PaginaInesperadaError, match="uuidCaptcha"):
-        RecaptchaDoCpopg(lambda: "token", URL_CPOPG, "TJMS").campos(requests.Session())
+        RecaptchaDoCpopg(lambda: "token", recaptcha_do_cpopg(URL_CPOPG, "TJMS")).campos(requests.Session())

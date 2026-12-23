@@ -10,7 +10,6 @@ from unittest.mock import MagicMock
 import responses
 from responses.matchers import body_matcher, query_param_matcher
 
-from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts._esaj import recaptcha
 from juscraper.courts._esaj.cpopg import EsajCpopgScraper
 from tests._helpers import classe_da_sigla, load_sample_bytes
@@ -46,11 +45,7 @@ def rotas_da_busca(sigla: str) -> list[str]:
 
 
 def trocar_o_recaptcha(mocker: Any, tokens: Callable[[], str] = lambda: TOKEN_FICTICIO) -> MagicMock:
-    """Troca o Chrome do reCAPTCHA por ``tokens``, que devolve um token a cada busca; devolve o gerador falso.
-
-    O intervalo entre os tokens, que é da classe, recomeça: sem isto, o teste
-    esperaria pelo token do anterior.
-    """
+    """Troca o Chrome do reCAPTCHA por ``tokens``, que devolve um token a cada busca; devolve o gerador falso."""
 
     @contextmanager
     def gerador_falso(
@@ -60,7 +55,6 @@ def trocar_o_recaptcha(mocker: Any, tokens: Callable[[], str] = lambda: TOKEN_FI
     ) -> Iterator[Callable[[], str]]:
         yield tokens
 
-    mocker.patch.object(recaptcha.RecaptchaDoCpopg, "_intervalo_entre_tokens", IntervaloEntrePedidos())
     gerador: MagicMock = mocker.patch.object(recaptcha, "gerador_de_token", side_effect=gerador_falso)
     return gerador
 

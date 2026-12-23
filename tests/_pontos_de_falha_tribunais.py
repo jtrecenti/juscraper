@@ -40,7 +40,7 @@ from juscraper.courts._esaj.cpopg_download import _PecasPublicas
 from juscraper.courts._esaj.cpopg_parse import _ler_arquivos
 from juscraper.courts._esaj.falhas_processo import baixar_processos
 from juscraper.courts._esaj.parse import ler_diretorio
-from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg, RecaptchaSemTokenError
+from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg, RecaptchaSemTokenError, recaptcha_do_cpopg
 from juscraper.courts._esaj.tentativas import com_novas_tentativas, falha_de_transporte_passageira
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
@@ -293,8 +293,8 @@ def _novas_tentativas_do_tjsp(
 
 def _token_do_recaptcha(exc: BaseException, _request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O Chrome levanta ``exc`` no pedido do token do reCAPTCHA do cpopg (o TJMS)."""
-    monkeypatch.setattr(RecaptchaDoCpopg, "_intervalo_entre_tokens", IntervaloEntrePedidos())
-    captcha = RecaptchaDoCpopg(levantar(exc), "https://esaj.tjxx.jus.br/cpopg5/", "TJXX")
+    monkeypatch.setattr(RecaptchaDoCpopg, "_pedir_uuid", lambda _self, _sessao: "uuid")
+    captcha = RecaptchaDoCpopg(levantar(exc), recaptcha_do_cpopg("https://esaj.tjxx.jus.br/cpopg5/", "TJXX"))
     traduzidas: list[RecaptchaSemTokenError] = []
 
     def chamar() -> None:

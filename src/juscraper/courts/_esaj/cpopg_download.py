@@ -6,8 +6,7 @@ processo listado, as movimentações por AJAX e, com ``download_pecas``, os PDFs
 dos documentos públicos. O fluxo é o mesmo nos seis tribunais (sondagem de
 10/12/2026, sem login, e do TJMS em 23/12/2026); o tribunal muda a raiz do
 eSAJ, a rota do ``cpopg`` (``cpopg5/`` no TJMS) e o nome nas mensagens de erro.
-No TJMS, a busca leva também o token de um reCAPTCHA (:class:`CaptchaDaBusca`,
-:mod:`.recaptcha`).
+No TJMS, a busca leva também o token de um reCAPTCHA (:mod:`.recaptcha`).
 """
 from __future__ import annotations
 
@@ -50,7 +49,7 @@ from .processo import (
     pagina_do_processo,
     problema_da_busca,
 )
-from .recaptcha import recaptcha_da_busca
+from .recaptcha import TOKENS_POR_BUSCA, RecaptchaDoCpopg, recaptcha_da_busca
 from .tentativas import TIMEOUT as _TIMEOUT
 from .tentativas import com_novas_tentativas, verificar_bloqueio
 
@@ -70,24 +69,12 @@ class _RaspadorCpopg(RaspadorHTTP, Protocol):
     sleep_time: float
 
     @property
+    def url_cpopg(self) -> str:
+        """``BASE_URL`` mais ``CPOPG_PATH``."""
+
+    @property
     def intervalo_entre_pedidos(self) -> IntervaloEntrePedidos:
         """Relógio que controla a pausa entre pedidos do raspador."""
-
-
-class CaptchaDaBusca(Protocol):
-    """O CAPTCHA que o eSAJ confere na busca do cpopg (:class:`~.recaptcha.RecaptchaDoCpopg`, no TJMS).
-
-    Attributes:
-        tentativas: Tokens tentados numa busca antes de desistir.
-    """
-
-    tentativas: int
-
-    def campos(self, sessao: requests.Session, *, renovar: bool = False) -> dict[str, str]:
-        """Os campos que a busca leva a mais, com um token novo; ``renovar`` pede de novo o que é da sessão."""
-
-    def recusou(self, soup: HtmlElement) -> bool:
-        """Diz se a busca, que não é a listagem, o processo nem a busca sem informações, é a recusa do token."""
 
 
 logger = logging.getLogger('juscraper.cpopg_download')
@@ -129,7 +116,7 @@ class _Portal:
     sessao: requests.Session
     url_base: str
     tribunal: str
-    rota: str = "cpopg/"
+    rota: str
 
     @property
     def rota_das_movimentacoes(self) -> str:
@@ -169,7 +156,7 @@ class DownloadDoCpopg:
             para o aviso do lote.
         get_links_callback: Função que extrai os links da busca já parseada;
             ``None`` usa :func:`links_da_busca`.
-        captcha: O CAPTCHA que a busca leva (:class:`CaptchaDaBusca`); ``None`` no portal sem ele.
+        captcha: O reCAPTCHA que a busca leva (:class:`~.recaptcha.RecaptchaDoCpopg`); ``None`` no portal sem ele.
     """
 
     raspador: _RaspadorCpopg
@@ -178,7 +165,7 @@ class DownloadDoCpopg:
     pecas: _PecasPublicas | None = None
     pedem_senha: list[str] = field(default_factory=list)
     get_links_callback: Callable[[HtmlElement], list[str]] | None = None
-    captcha: CaptchaDaBusca | None = None
+    captcha: RecaptchaDoCpopg | None = None
 
     @cached_property
     def portal(self) -> _Portal:
@@ -327,11 +314,11 @@ def baixar_cpopg(
         return _baixar_lote(inp, lote, na_retomada)
 
 
-def _captcha_do_lote(raspador: _RaspadorCpopg) -> AbstractContextManager[CaptchaDaBusca | None]:
+def _captcha_do_lote(raspador: _RaspadorCpopg) -> AbstractContextManager[RecaptchaDoCpopg | None]:
     """O reCAPTCHA da busca com ``CPOPG_RECAPTCHA``; ``None`` sem ele."""
     if not raspador.CPOPG_RECAPTCHA:
         return nullcontext()
-    return recaptcha_da_busca(f"{raspador.BASE_URL}{raspador.CPOPG_PATH}", raspador.TRIBUNAL_NAME, raspador.navegador)
+    return recaptcha_da_busca(raspador.url_cpopg, raspador.TRIBUNAL_NAME, raspador.navegador)
 
 
 def _baixar_lote(inp: InputCPOPGDownloadEsaj, lote: DownloadDoCpopg, na_retomada: NaRetomada | None) -> dict[str, str]:
@@ -437,12 +424,12 @@ def links_da_busca(bsoup: HtmlElement) -> list[str]:
     return links
 
 
-def _buscar(portal: _Portal, id_limpo: str, captcha: CaptchaDaBusca | None) -> tuple[requests.Response, HtmlElement]:
+def _buscar(portal: _Portal, id_limpo: str, captcha: RecaptchaDoCpopg | None) -> tuple[requests.Response, HtmlElement]:
     """A busca do CNJ no ``search.do``, já parseada; status de erro e bloqueio por consultas simultâneas levantam.
 
     Com ``captcha``, cada busca leva um token novo, e a que ele recusa
-    (:meth:`CaptchaDaBusca.recusou`) é refeita com outro, até
-    ``captcha.tentativas`` vezes.
+    (:meth:`~.recaptcha.RecaptchaDoCpopg.recusou`) é refeita com outro, até
+    :data:`~.recaptcha.TOKENS_POR_BUSCA` vezes.
 
     Raises:
         CaptchaEsgotadoError: O portal recusou o token em todas as tentativas.
@@ -459,14 +446,14 @@ def _buscar(portal: _Portal, id_limpo: str, captcha: CaptchaDaBusca | None) -> t
     }
     if captcha is None:
         return _pedir_busca(portal, parametros)
-    for tentativa in range(captcha.tentativas):
+    for tentativa in range(TOKENS_POR_BUSCA):
         resposta, doc = _pedir_busca(portal, {**parametros, **captcha.campos(portal.sessao, renovar=tentativa > 0)})
         if not _recusada(portal, doc, resposta.text, captcha):
             return resposta, doc
         logger.warning("Processo %s: o %s recusou o token do CAPTCHA (tentativa %d).", id_limpo, portal.tribunal,
                        tentativa + 1)
     raise CaptchaEsgotadoError(
-        f"{portal.tribunal} {_ETAPA_DA_BUSCA}: o portal recusou o token do CAPTCHA {captcha.tentativas} vezes "
+        f"{portal.tribunal} {_ETAPA_DA_BUSCA}: o portal recusou o token do reCAPTCHA {TOKENS_POR_BUSCA} vezes "
         f"na busca de {format_cnj(id_limpo)}. Espere alguns minutos e tente de novo."
     )
 
@@ -478,11 +465,17 @@ def _pedir_busca(portal: _Portal, parametros: dict[str, str]) -> tuple[requests.
     return resposta, parse_html(resposta.text)
 
 
-def _recusada(portal: _Portal, doc: HtmlElement, texto: str, captcha: CaptchaDaBusca) -> bool:
-    """A busca que não é a listagem, o processo nem a busca sem informações, e que ``captcha`` reconhece como recusa."""
-    if busca_sem_informacoes(doc) or listagem_de_processos(doc) is not None:
-        return False
-    return not portal.pagina_do_processo.reconhece(texto) and captcha.recusou(doc)
+def _recusada(portal: _Portal, doc: HtmlElement, texto: str, captcha: RecaptchaDoCpopg) -> bool:
+    """A busca que ``captcha`` reconhece como recusa e que não é uma das páginas de :func:`_busca_conhecida`."""
+    return captcha.recusou(doc) and not _busca_conhecida(portal, doc, texto)
+
+
+def _busca_conhecida(portal: _Portal, doc: HtmlElement, texto: str) -> bool:
+    """A busca sem informações, a listagem de processos ou a página do processo."""
+    return bool(
+        busca_sem_informacoes(doc) or listagem_de_processos(doc) is not None
+        or portal.pagina_do_processo.reconhece(texto)
+    )
 
 
 def _ler_busca(
@@ -505,7 +498,7 @@ def _ler_busca(
     """
     if busca_sem_informacoes(soup):
         raise _ProcessoNaoEncontradoError(id_limpo)
-    if listagem_de_processos(soup) is None and not portal.pagina_do_processo.reconhece(busca.text):
+    if not _busca_conhecida(portal, soup, busca.text):
         problema = problema_da_busca(soup, id_limpo, portal.pagina_do_processo)
         raise erro_da_busca(portal.tribunal, _ETAPA_DA_BUSCA, problema, busca.url)
     links = get_links_callback(soup)

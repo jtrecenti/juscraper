@@ -146,6 +146,11 @@ class EsajCpopgScraper(EsajSearchScraper):
     CPOPG_RECAPTCHA: ClassVar[bool] = False
     navegador: str | None = None
 
+    @property
+    def url_cpopg(self) -> str:
+        """``BASE_URL`` mais ``CPOPG_PATH``: a raiz das páginas do ``cpopg``."""
+        return f"{self.BASE_URL}{self.CPOPG_PATH}"
+
     def _rotulo(self, metodo: str) -> str:
         """``"<Classe>.<metodo>"``, o começo dos avisos de falha."""
         return f"{type(self).__name__}.{metodo}"
