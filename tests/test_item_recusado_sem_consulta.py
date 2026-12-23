@@ -25,7 +25,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.celula import celula_vazia
+from juscraper.common.celula import celula_vazia
 from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 from tests._helpers import avisos_de_falha, relogio_do_intervalo
 from tests._numeros_de_processo_nas_consultas import CONSULTAS

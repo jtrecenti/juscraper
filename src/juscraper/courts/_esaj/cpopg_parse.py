@@ -7,12 +7,12 @@ from urllib.parse import parse_qs, urlparse
 import pandas as pd
 from tqdm import tqdm
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.cnj import CNJ_FORMATADO_RE
+from ...common.texto import sem_acento
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
 from ...core.parse_utils import esvaziar_data_ausente
-from ...utils.cnj import CNJ_FORMATADO_RE
-from ...utils.texto import sem_acento
 from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,

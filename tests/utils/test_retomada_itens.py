@@ -23,9 +23,9 @@ from juscraper.core.failures import (
     LoteDeItens,
     consultar_em_lote,
 )
-from juscraper.core.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from juscraper.core.pecas import consultas_da_tabela
 from juscraper.schemas import RetomadaMixin
+from juscraper.utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from juscraper.utils.pagination import Chamada, baixar_com_retomada, tabela_da_retomada, tabelas_da_retomada
 from juscraper.utils.pagination.retomada import BANCO, OpcoesDaPasta
 

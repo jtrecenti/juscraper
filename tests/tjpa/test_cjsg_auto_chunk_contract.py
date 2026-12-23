@@ -16,10 +16,10 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.common.janelas_de_data import partir_ao_meio
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpa import download
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
-from juscraper.utils.janelas_de_data import partir_ao_meio
 from tests._helpers import load_sample
 from tests.tjpa._cjsg_auto_chunk_contract import HOJE, _portal
 

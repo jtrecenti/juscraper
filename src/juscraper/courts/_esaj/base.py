@@ -23,7 +23,7 @@ import pandas as pd
 import requests
 from pydantic import BaseModel
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
 from ...core.base import PastaDeDownloadMixin
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import ler_data_br

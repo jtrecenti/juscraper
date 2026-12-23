@@ -7,10 +7,10 @@ from typing import Any, ClassVar, NoReturn
 import numpy as np
 import pandas as pd
 
-from juscraper.core.avisos import avisar
+from juscraper.common.avisos import avisar
+from juscraper.common.opcoes import CatalogosLidos
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgScraper, sem_cposg
-from juscraper.utils.opcoes import CatalogosLidos
 from juscraper.utils.pagination import PastaDeRetomada
 
 from . import parse

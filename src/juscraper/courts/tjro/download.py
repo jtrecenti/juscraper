@@ -3,12 +3,12 @@ import re
 
 import requests
 
+from juscraper.common.cnj import clean_cnj
 from juscraper.core.anti_bot import BROWSER_HEADERS, conferir_desafio_f5
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.html import css_first, element_text, parse_html
 from juscraper.core.http import USER_AGENT_DO_JUSCRAPER, RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto
 from juscraper.utils.pagination import RespostaJson, Retomada, contagem_json
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE

@@ -9,10 +9,10 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from juscraper.common.caminhos import safe_path_component
+from juscraper.common.cnj import CNJ_FORMATADO, clean_cnj, format_cnj
 from juscraper.core.html import css_first, parse_html
 from juscraper.courts.tjsc.parse import _raw_process_number
-from juscraper.utils import safe_path_component
-from juscraper.utils.cnj import CNJ_FORMATADO, clean_cnj, format_cnj
 
 _DIGITOS_CNJ = st.text(alphabet="0123456789", min_size=20, max_size=20)
 _SEPARADORES = st.text(alphabet=" .-/\n\t", max_size=3)

@@ -65,7 +65,7 @@ import lxml.html
 from cssselect import HTMLTranslator
 from lxml import etree
 
-from juscraper.core.avisos import avisar
+from juscraper.common.avisos import avisar
 from juscraper.core.exceptions import HtmlForaDosLimitesError
 
 HtmlElement = lxml.html.HtmlElement

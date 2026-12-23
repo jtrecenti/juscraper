@@ -9,9 +9,9 @@ import pandas as pd
 import requests
 from pydantic import ValidationError
 
+from juscraper.common.cnj import cnj_da_entrada
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cpopg
-from juscraper.utils.cnj import cnj_da_entrada
 from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import raise_on_extra_kwargs

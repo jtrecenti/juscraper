@@ -7,6 +7,7 @@ from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field, field_validator, model_validator
 
+from ...common.cnj import clean_cnj
 from ...core.parse_utils import ler_data_br
 from ...schemas import (
     NomeOuLista,
@@ -18,7 +19,6 @@ from ...schemas import (
     SemItemVazio,
     UmaDataSoMixin,
 )
-from ...utils.cnj import clean_cnj
 
 # Digitos com os separadores da mascara: o texto com letra nao vira busca so pelos digitos.
 _NUMERO_COM_MASCARA = re.compile(r"[\d.\-\s]+")

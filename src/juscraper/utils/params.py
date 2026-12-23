@@ -1,5 +1,4 @@
 """Utility functions for normalizing public API parameters across all scrapers."""
-import contextlib
 import difflib
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
@@ -10,19 +9,20 @@ from typing import Any, TypeVar, cast
 import pandas as pd
 from pydantic import BaseModel, ValidationError
 
-from ..core.avisos import avisar
+from ..common.avisos import avisar
+from ..common.datas import (
+    _FORMATOS_ACEITOS_TEXTO,
+    DATE_CANONICAL,
+    IntervaloDeDatas,
+    coerce_brazilian_date,
+    data_usuario_iso,
+    ler_data_usuario,
+)
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError, causa_original
 from ..core.failures import Destino, descrever_erro, destino_da_falha, falha_propaga, resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
 from .pagination.retomada import fins_abertos_da_pasta
-
-# As quatro datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
-# as tira de lá com :func:`pop_datas_canonicas` depois de lê-las.
-DATE_CANONICAL: tuple[str, ...] = (
-    "data_julgamento_inicio", "data_julgamento_fim",
-    "data_publicacao_inicio", "data_publicacao_fim",
-)
 
 
 def pop_datas_canonicas(kwargs: dict) -> None:
@@ -122,9 +122,6 @@ def normalize_datas(**kwargs: Any) -> dict[str, Any]:
     return {key: kwargs.get(key) for key in DATE_CANONICAL}
 
 
-_Data = TypeVar("_Data")  # Entrada de ``coerce_brazilian_date``, devolvida intacta quando não é data.
-
-
 def to_br_date(date_str: str | None) -> str | None:
     """A data do usuário em ``DD/MM/AAAA``, por :func:`coerce_brazilian_date`; ``None`` e o ilegível passam intactos.
 
@@ -134,82 +131,7 @@ def to_br_date(date_str: str | None) -> str | None:
     return coerce_brazilian_date(date_str, FORMATO_DATA_BR)
 
 
-# Date input formats accepted by ``coerce_brazilian_date``, tried in order: separator
-# (``/`` vs ``-``) times component order (DMY vs YMD).
-_ACCEPTED_DATE_FORMATS: tuple[str, ...] = (
-    "%d/%m/%Y",
-    "%d-%m-%Y",
-    "%Y-%m-%d",
-    "%Y/%m/%d",
-)
-# Os mesmos formatos para quem lê: ``"%d/%m/%Y"`` -> ``"DD/MM/AAAA"``.
-_FORMATOS_ACEITOS = tuple(
-    fmt.replace("%d", "DD").replace("%m", "MM").replace("%Y", "AAAA") for fmt in _ACCEPTED_DATE_FORMATS
-)
-_FORMATOS_ACEITOS_TEXTO = ", ".join(_FORMATOS_ACEITOS)
-
-
-# Início e fim inclusivos de um intervalo de datas; ``None`` é o limite aberto.
-IntervaloDeDatas = tuple[date | None, date | None]
-
-
-def ler_data_usuario(value: object) -> date | None:
-    """A data do usuário (os valores de :func:`coerce_brazilian_date`) como ``date``; ``None`` fora deles.
-
-    Lado tolerante; a data lida do portal passa por ``ler_data_br``, que é estrita.
-    """
-    if value is pd.NaT:
-        return None
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    if isinstance(value, str):
-        texto = value.strip()
-        for fmt in _ACCEPTED_DATE_FORMATS:
-            with contextlib.suppress(ValueError):
-                return datetime.strptime(texto, fmt).replace(tzinfo=UTC).date()
-    return None
-
-
-def data_usuario_iso(value: object) -> str | None:
-    """A data do usuário (:func:`ler_data_usuario`) em ``AAAA-MM-DD``; ``None`` fora dos formatos aceitos."""
-    data = ler_data_usuario(value)
-    return data.isoformat() if data else None
-
-
 _Modelo = TypeVar("_Modelo", bound=BaseModel)  # Schema validado pelo pipeline, devolvido com o tipo concreto.
-
-
-def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
-    """Converte a data informada pelo usuário no formato que o backend espera.
-
-    Entradas aceitas:
-
-    * ``None`` / ``""`` → devolvidos intactos. ``None`` é a busca sem limite;
-      ``""`` como limite de data é recusado por :func:`converter_intervalo_usuario`.
-    * ``datetime.date`` / ``datetime.datetime`` → saem por ``strftime`` em ``backend_format``.
-    * ``str`` num dos formatos de :data:`_ACCEPTED_DATE_FORMATS` (``DD/MM/AAAA``,
-      ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``), com ou sem espaço nas
-      pontas → lida e reescrita em ``backend_format``.
-    * Qualquer outra coisa (texto ilegível, tipo inesperado) → devolvida intacta,
-      sem erro: :func:`validate_intervalo_datas` levanta uma vez, depois, com
-      ``backend_format`` na mensagem.
-
-    Args:
-        value: Data como ``str``, :class:`datetime.date`, :class:`datetime.datetime` ou ``None``.
-        backend_format: Formato ``strftime`` do backend (``"%d/%m/%Y"`` no eSAJ,
-            ``"%Y-%m-%d"`` nos backends ISO).
-
-    Returns:
-        ``None``, ``""``, ``str`` em ``backend_format`` ou a entrada intacta.
-
-    See Also:
-        :func:`apply_input_pipeline_search`, que aplica esta conversão aos quatro
-        campos de data canônicos antes da validação do pydantic.
-    """
-    lida = ler_data_usuario(value)
-    return lida.strftime(backend_format) if lida else value
 
 
 def _ler_limite(valor: object, formato: str, nome: str) -> datetime | None:

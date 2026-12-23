@@ -29,7 +29,7 @@ Tipos disponíveis:
 - :data:`NomeOuLista` — filtro de nomes (ou de valores de um catálogo) que aceita
   vários: um nome ou uma lista, guardado como ``list[str] | None``, com a regra
   de :data:`SemItemVazio`. O download leva os nomes ao valor do portal por
-  :class:`~juscraper.utils.opcoes.Opcoes`.
+  :class:`~juscraper.common.opcoes.Opcoes`.
 - :data:`BuscarEm` — onde procurar ``pesquisa``: ``"ementa"`` ou
   ``"inteiro_teor"`` (ver ``docs/api-conventions.md``). Tribunal com valor
   próprio declara o seu ``Literal`` (STM: ``"numero"``).
@@ -63,9 +63,9 @@ from pydantic import (
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import PydanticUseDefault, core_schema
 
-from ..core.celula import celula_vazia
-from ..utils.pagination import Paginas
-from ..utils.params import _FORMATOS_ACEITOS
+from ..common.celula import celula_vazia
+from ..common.datas import _FORMATOS_ACEITOS
+from ..common.selecao import Paginas
 
 
 def _coerce_id_filtro(value: object) -> str | None:
@@ -123,7 +123,7 @@ def _sem_item_vazio(valor: object, handler: ValidatorFunctionWrapHandler, info: 
 
     ``""`` e ``" "`` soltos e ``[]`` são "sem filtro", como em
     :data:`IdFiltro`. O item vazio da lista (texto em branco, ``None``,
-    ``NaN``, ``pd.NA``: :func:`~juscraper.core.celula.celula_vazia`) levanta
+    ``NaN``, ``pd.NA``: :func:`~juscraper.common.celula.celula_vazia`) levanta
     ``ValueError``, que o pydantic embrulha em ``ValidationError``: o download
     o descartaria, e ``["", ""]`` buscaria sem o filtro. A conferência roda
     antes da validação do campo, para o ``None`` da lista sair com esta

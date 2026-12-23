@@ -15,11 +15,12 @@ from functools import partial
 
 import requests
 
+from ...common.opcoes import Opcao, Opcoes
+from ...common.texto import chave_de_comparacao
 from ...core.anti_bot import BROWSER_HEADERS
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from ...core.http import RequestFn, nova_sessao
 from ...core.tls_navegador import TLSNavegadorAdapter, montar_tls_navegador, tls_navegador_disponivel
-from ...utils.opcoes import Opcao, Opcoes
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,
@@ -34,7 +35,6 @@ from ...utils.pagination import (
     maior_pagina,
 )
 from ...utils.pagination.laco import OpcoesDoLaco
-from ...utils.texto import chave_de_comparacao
 from .._pje_api.download import guarda_anti_bot
 from .cjsg_parse import SELETOR_DOCUMENTO, _texto, cjsg_parse_manager
 from .cjsg_schemas import InputCJSGTRF3
@@ -140,7 +140,7 @@ def _campos_orgao(orgao: str | None, opcoes: list[tuple[str, str]]) -> dict[str,
     O servidor junta os dois campos com OU: com "medicamento", o par
     ``5ª Turma``/``QUINTA TURMA`` traz 576 acórdãos, e o rótulo ou o nome
     indexado sozinho, 443 e 133. O campo aceita um nome indexado só, então o
-    texto escolhe uma opção, pela regra de :class:`~juscraper.utils.opcoes.Opcoes`,
+    texto escolhe uma opção, pela regra de :class:`~juscraper.common.opcoes.Opcoes`,
     sem diferença de acento, caixa e espaços.
 
     Args:
@@ -203,7 +203,7 @@ def _id_sistema_interamericano(nome: str, opcoes: list[tuple[str, str]]) -> str:
 
     O nome completo de uma opção prevalece mesmo sendo trecho de outra; fora
     disso, o trecho tem que aparecer em uma opção só
-    (:class:`~juscraper.utils.opcoes.Opcoes` com ``por_trecho``).
+    (:class:`~juscraper.common.opcoes.Opcoes` com ``por_trecho``).
 
     Raises:
         RuntimeError: A aba não trouxe o dropdown.

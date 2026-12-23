@@ -7,9 +7,9 @@ from functools import cache
 
 import pytest
 
+from juscraper.common.cnj import CNJ_FORMATADO_RE, clean_cnj
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.courts.tjes.parse import cjsg_parse
-from juscraper.utils.cnj import CNJ_FORMATADO_RE, clean_cnj
 from tests._helpers import load_sample
 
 # Páginas mínimas com as bordas do parser que as respostas reais gravadas não

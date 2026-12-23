@@ -21,6 +21,7 @@ from typing import NoReturn
 import pandas as pd
 from tqdm import tqdm
 
+from ...common.texto import para_ascii
 from ...core.exceptions import BuscaRecusadaError, ColetaParcialError, PaginaInesperadaError
 from ...core.failures import descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
@@ -32,7 +33,6 @@ from ...utils.pagination import (
     extract_count_with_cascade,
     resolve_total_pages,
 )
-from ...utils.texto import para_ascii
 from .processo import mensagem_do_esaj
 
 logger = logging.getLogger("juscraper._esaj.parse")
