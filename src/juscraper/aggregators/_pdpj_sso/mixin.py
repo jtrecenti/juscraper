@@ -2,19 +2,26 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, ClassVar
+from typing import Any, ClassVar, TypeVar
 
+import pandas as pd
 import requests
 from pydantic import ValidationError
 
+from ...core.exceptions import CredencialRecusadaError
+from ...core.failures import anotar_falhas_anteriores
+from ...schemas import RetomadaMixin
+from ...utils.lote import ColetaPorItem, coletar_linhas_por_item
 from ...utils.params import raise_on_extra_kwargs
 from .cache import carregar_credencial_cache, carregar_credencial_padrao, salvar_credencial
 from .credencial import CredencialPdpj
 from .login import obter_credencial_govbr
-from .renovacao import AuthPdpj
+from .renovacao import AuthPdpj, ErroSsoPdpj
 from .schemas import InputAuthGovbrBase
 
 logger = logging.getLogger(__name__)
+
+_Item = TypeVar("_Item")
 
 
 class PdpjSsoMixin:
@@ -32,6 +39,29 @@ class PdpjSsoMixin:
     def auth(self, token: str) -> bool:  # pragma: no cover - sobrescrito pelas classes concretas
         """Valida ``token`` e o instala na sessão; cada raspador tem a sua validação."""
         raise NotImplementedError
+
+    def _check_auth(self) -> None:
+        """Exige uma credencial instalada antes das consultas."""
+        if not self.token:
+            raise RuntimeError(
+                "Autenticacao necessaria. Chame auth_govbr() para entrar pelo gov.br, auth(token) "
+                "com um JWT ja obtido, ou defina a variavel de ambiente PDPJ_JWT."
+            )
+
+    @staticmethod
+    def _coletar_com_nota(
+        itens: list[_Item], coleta: ColetaPorItem[_Item], inp: RetomadaMixin, falhas: list[str], descricao: str,
+    ) -> pd.DataFrame:
+        """:func:`~juscraper.utils.lote.coletar_linhas_por_item`; o 401 do token e o SSO propagam com as ``falhas``.
+
+        As falhas anteriores vão numa nota do erro, com ``descricao``
+        (:func:`~juscraper.core.failures.anotar_falhas_anteriores`).
+        """
+        try:
+            return coletar_linhas_por_item(itens, coleta, inp=inp)
+        except (CredencialRecusadaError, ErroSsoPdpj) as erro:
+            anotar_falhas_anteriores(erro, falhas, descricao)
+            raise
 
     def _instalar_credencial(self, credencial: CredencialPdpj, *, salvar_renovacao: bool) -> AuthPdpj:
         """Põe a credencial na sessão (``session.auth`` e ``session.headers``), com renovação se há refresh."""

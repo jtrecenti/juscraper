@@ -20,13 +20,11 @@ from pydantic import ValidationError
 from ...common.celula import celula_vazia, texto_da_celula
 from ...common.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
 from ...core.auth import validar_jwt
-from ...core.exceptions import CredencialRecusadaError
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_NAO_ENCONTRADO,
     STATUS_CONSULTA_FALHA,
     LoteDeItens,
-    anotar_falhas_anteriores,
     avisar_falhas,
     capturar_falha_do_item,
     e_status,
@@ -37,7 +35,7 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import clean_document_text, tabela
-from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
+from ...utils.lote import ColetaPorItem, LinhasDoItem, impressao_das_linhas
 from ...utils.pagination import (
     Chamada,
     baixar_com_retomada,
@@ -46,7 +44,6 @@ from ...utils.pagination import (
 from ...utils.pagination.retomada import OpcoesDaPasta
 from ...utils.params import normalize_paginas, raise_on_extra_kwargs
 from .._pdpj_sso import CredencialPdpj, PdpjSsoMixin
-from .._pdpj_sso.renovacao import ErroSsoPdpj
 from .download import (
     BASE_URL,
     PERFIL_DOCUMENTO,
@@ -276,13 +273,6 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         logger.info("PDPJ: token JWT aceito.")
         return True
 
-    def _check_auth(self) -> None:
-        if not self.token:
-            raise RuntimeError(
-                "Autenticacao necessaria. Chame auth_govbr() para entrar pelo gov.br, auth(token) "
-                "com um JWT ja obtido, ou defina a variavel de ambiente PDPJ_JWT."
-            )
-
     def _coletar_por_processo(self, origem: str, inp: InputCnjPdpj, recurso: _Recurso) -> pd.DataFrame:
         """Uma requisicao por CNJ, pelo laço de itens comum; a que falha vira linha com ``motivo_falha``.
 
@@ -300,28 +290,26 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         """
         cnjs = [cnj_da_entrada(c) for c in inp.id_cnj]
         falhas: list[str] = []
-        try:
-            df = coletar_linhas_por_item(
-                cnjs,
-                ColetaPorItem[str](
-                    LoteDeItens(
-                        lambda cnj: self._consultar_processo(cnj, recurso, falhas),
-                        lambda cnj, motivo: LinhasDoItem(
-                            [{**recurso.linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo
-                        ),
-                        sleep_time=self.sleep_time,
-                        valido=numero_de_processo_valido,
+        df = self._coletar_com_nota(
+            cnjs,
+            ColetaPorItem[str](
+                LoteDeItens(
+                    lambda cnj: self._consultar_processo(cnj, recurso, falhas),
+                    lambda cnj, motivo: LinhasDoItem(
+                        [{**recurso.linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo
                     ),
-                    lambda linhas: ordenar_colunas(linhas, recurso.colunas),
-                    chamada=Chamada("PDPJ", origem),
-                    ordenar=lambda lida: na_ordem_das_colunas(lida, recurso.colunas),
-                    anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
+                    sleep_time=self.sleep_time,
+                    valido=numero_de_processo_valido,
                 ),
-                inp=inp,
-            )
-        except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
-            anotar_falhas_anteriores(erro, falhas, _ITEM_CONSULTA)
-            raise
+                lambda linhas: ordenar_colunas(linhas, recurso.colunas),
+                chamada=Chamada("PDPJ", origem),
+                ordenar=lambda lida: na_ordem_das_colunas(lida, recurso.colunas),
+                anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
+            ),
+            inp,
+            falhas,
+            _ITEM_CONSULTA,
+        )
         avisar_falhas(
             falhas_de_processos(df, "processo"), origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO
         )
@@ -819,33 +807,31 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
             # O motivo fica em cada linha; o do bloqueio vai também para o item e encerra o lote.
             return LinhasDoItem.das_linhas(linhas)
 
-        try:
-            df = coletar_linhas_por_item(
-                # O processo lido como na identidade (impressao_das_linhas): a tabela de CSV, com ``NaN`` no
-                # lugar de ``""`` ou do ``None``, dá os mesmos itens, e a linha sem processo não some do lote.
-                list(docs_df.groupby(docs_df["processo"].map(texto_da_celula), sort=False, dropna=False)),
-                ColetaPorItem(
-                    LoteDeItens(
-                        baixar,
-                        lambda grupo, motivo: LinhasDoItem(
-                            documentos_sem_pedido(
-                                grupo, motivo, max_docs_per_process=max_docs_per_process, conteudos=conteudos
-                            ),
-                            motivo,
+        df = self._coletar_com_nota(
+            # O processo lido como na identidade (impressao_das_linhas): a tabela de CSV, com ``NaN`` no
+            # lugar de ``""`` ou do ``None``, dá os mesmos itens, e a linha sem processo não some do lote.
+            list(docs_df.groupby(docs_df["processo"].map(texto_da_celula), sort=False, dropna=False)),
+            ColetaPorItem(
+                LoteDeItens(
+                    baixar,
+                    lambda grupo, motivo: LinhasDoItem(
+                        documentos_sem_pedido(
+                            grupo, motivo, max_docs_per_process=max_docs_per_process, conteudos=conteudos
                         ),
-                        sleep_time=0,  # o intervalo é por documento, em _download_document
+                        motivo,
                     ),
-                    lambda linhas: tabela(linhas, colunas),
-                    chamada=Chamada("PDPJ", "download_documents"),
-                    identidade={"documentos": impressao_das_linhas(docs_df, ("processo", "id_documento"))},
-                    # O documento sem pedido entra no aviso sem a pasta, como a pasta o escreve.
-                    anotar=lambda linhas: falhas.extend(falhas_do_download(linhas)),
+                    sleep_time=0,  # o intervalo é por documento, em _download_document
                 ),
-                inp=inp,
-            )
-        except (CredencialRecusadaError, ErroSsoPdpj) as erro:  # o 401 do token ou o SSO: nota das anteriores
-            anotar_falhas_anteriores(erro, falhas, _ITEM_DOWNLOAD)
-            raise
+                lambda linhas: tabela(linhas, colunas),
+                chamada=Chamada("PDPJ", "download_documents"),
+                identidade={"documentos": impressao_das_linhas(docs_df, ("processo", "id_documento"))},
+                # O documento sem pedido entra no aviso sem a pasta, como a pasta o escreve.
+                anotar=lambda linhas: falhas.extend(falhas_do_download(linhas)),
+            ),
+            inp,
+            falhas,
+            _ITEM_DOWNLOAD,
+        )
         if inp.retomada is not None:
             falhas = falhas_do_download(df)
         avisar_falhas(falhas, "PdpjScraper.download_documents", _ITEM_DOWNLOAD)
