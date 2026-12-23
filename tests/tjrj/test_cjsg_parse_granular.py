@@ -1,14 +1,13 @@
 """``cjsg_parse`` do TJRJ: linhas inteiras comparadas com os valores dos samples reais."""
 import copy
 import datetime as dt
-import json
 import time
 
 import pytest
 
 import juscraper as jus
 from juscraper.courts.tjrj.parse import cjsg_parse
-from tests._helpers import load_sample
+from tests.tjrj._cjsg import xhr_payload
 
 _EMENTA_USUCAPIAO = (
     "AGRAVOS INTERNOS EM APELAÇÕES CÍVEIS. DUAS AÇÕES DE USUCAPIÃO ESPECIAL COLETIVA AJUIZADAS POR ASSOCIAÇÃO DE "
@@ -33,7 +32,7 @@ _COLUNAS = [
 
 def _pagina(arquivo: str) -> dict:
     """O objeto ``d`` do sample, que é o que o ``cjsg_download`` devolve por página."""
-    pagina: dict = json.loads(load_sample("tjrj", f"cjsg/{arquivo}"))["d"]
+    pagina: dict = xhr_payload(arquivo)["d"]
     return pagina
 
 
@@ -158,13 +157,12 @@ def test_data_de_julgamento_nao_depende_do_fuso_da_maquina(monkeypatch):
 
     Lida no fuso da máquina, em Honolulu (UTC-10) seria 20/12.
     """
-    with monkeypatch.context() as fuso:
-        fuso.setenv("TZ", "Pacific/Honolulu")
-        time.tzset()
-        try:
-            df = cjsg_parse([_pagina("xhr_page_01.json")])
-        finally:
-            fuso.undo()
+    try:
+        with monkeypatch.context() as fuso:
+            fuso.setenv("TZ", "Pacific/Honolulu")
             time.tzset()
+            df = cjsg_parse([_pagina("xhr_page_01.json")])
+    finally:
+        time.tzset()
 
     assert df["data_julgamento"].iloc[0] == dt.date(2024, 12, 21)
