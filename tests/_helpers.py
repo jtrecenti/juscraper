@@ -942,6 +942,13 @@ def resposta_falsa(
     return resposta
 
 
+def erro_http(status: int) -> requests.HTTPError:
+    """``HTTPError`` com a resposta de status ``status``, como o ``raise_for_status`` a levanta."""
+    return requests.HTTPError(
+        f"{status} Error", response=resposta_falsa(status=status, url="https://portal.exemplo/consulta")
+    )
+
+
 def perfis_efetivos(scraper: HTTPScraper) -> Mapping[str, RequestPolicy]:
     """Os perfis HTTP do raspador depois do ajuste de ``politica=``, campo a campo.
 

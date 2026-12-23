@@ -28,7 +28,14 @@ from juscraper.core.http import (
     conexao_fechada_pelo_servidor,
     requisitar_pelo_raspador,
 )
-from tests._helpers import ConexaoLocal, perfis_efetivos, queda_do_keep_alive, responder_com, servidor_local
+from tests._helpers import (
+    ConexaoLocal,
+    perfis_efetivos,
+    queda_do_keep_alive,
+    responder_com,
+    resposta_falsa,
+    servidor_local,
+)
 
 URL = "https://example.test/api"
 
@@ -589,8 +596,7 @@ def test_base_backoff_enorme_espera_o_teto_sem_estourar(mocker):
 def test_base_backoff_enorme_no_retry_de_rede_espera_o_teto(mocker):
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
     probe = _ProbeBackoff(politica={"lento": {"base_backoff": 1e200, "max_backoff": 7}})
-    ok = requests.Response()
-    ok.status_code = 200
+    ok = resposta_falsa()
     mocker.patch.object(probe.session, "request", side_effect=[requests.ReadTimeout(), requests.ReadTimeout(), ok])
 
     requisitar_pelo_raspador(probe)("GET", URL, perfil="lento")
@@ -690,8 +696,7 @@ def test_network_error_retried_when_enabled(mocker, exc_cls, perfil):
 
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
     probe = _P()
-    ok = requests.Response()
-    ok.status_code = 200
+    ok = resposta_falsa()
     mocker.patch.object(probe.session, "request", side_effect=[exc_cls(), exc_cls(), ok])
 
     resp = requisitar_pelo_raspador(probe)("GET", URL, perfil="p")
@@ -791,9 +796,7 @@ def _host_fora_do_ar() -> requests.ConnectionError:
 
 
 def _ok(status: int = 200) -> requests.Response:
-    resp = requests.Response()
-    resp.status_code = status
-    return resp
+    return resposta_falsa(status=status)
 
 
 @pytest.mark.parametrize(
@@ -922,8 +925,7 @@ def test_network_retry_exhausted_reraises_original(probe_perfis, mocker):
 
 def test_network_and_status_share_max_retries(probe_perfis, mocker):
     """Timeout e status retentável gastam do mesmo ``max_retries``."""
-    indisponivel = requests.Response()
-    indisponivel.status_code = 503
+    indisponivel = resposta_falsa(status=503)
     request = mocker.patch.object(
         probe_perfis.session, "request",
         side_effect=[requests.ReadTimeout(), indisponivel, requests.ReadTimeout(), indisponivel],
@@ -959,8 +961,7 @@ def test_profile_base_backoff_used_for_status(mocker):
 def test_network_backoff_is_exponential_in_profile_base(mocker):
     sleep_spy = mocker.patch("juscraper.core.http.time.sleep")
     probe = _ProbeBackoff()
-    ok = requests.Response()
-    ok.status_code = 200
+    ok = resposta_falsa()
     mocker.patch.object(probe.session, "request", side_effect=[requests.ReadTimeout(), requests.ReadTimeout(), ok])
 
     requisitar_pelo_raspador(probe)("GET", URL, perfil="lento")

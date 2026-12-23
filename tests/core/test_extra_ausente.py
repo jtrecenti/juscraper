@@ -29,6 +29,7 @@ from tests._ast_do_pacote import (
 )
 from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_ausente, simular_extra_quebrado
 from tests._extras_reais import MODULO_DO_EXTRA
+from tests._helpers import resposta_falsa
 
 ERROS_DE_IMPORT = frozenset({"ImportError", "ModuleNotFoundError"})
 ERROS_DE_EXTRA = frozenset({ExtraAusenteError.__name__, TxtcaptchaAusenteError.__name__})
@@ -155,9 +156,7 @@ def _pelo_waf() -> None:
         obter_waf_token("https://example.test", 1, tribunal="TJX")
 
     def enviar(_method: str, _url: str, *, on_response: Callable[[requests.Response], None]) -> requests.Response:
-        resp = requests.Response()
-        resp.status_code = 202
-        resp.headers["x-amzn-waf-action"] = "challenge"
+        resp = resposta_falsa(status=202, headers={"x-amzn-waf-action": "challenge"})
         on_response(resp)
         return resp
 

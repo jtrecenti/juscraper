@@ -19,7 +19,7 @@ from juscraper.courts.tjmt.download import (
     montar_busca,
 )
 from juscraper.courts.tjmt.schemas import InputCJSGTJMT
-from tests._helpers import urls_enviadas
+from tests._helpers import resposta_falsa, urls_enviadas
 from tests.tjmt._cjsg_contract import API_URL
 
 
@@ -42,23 +42,10 @@ class _RequestRecorder:
         self.pages = pages
         self.calls: list[tuple[str, str, dict]] = []
 
-    def __call__(self, method: str, url: str, **kwargs) -> "_Response":
+    def __call__(self, method: str, url: str, **kwargs) -> requests.Response:
         self.calls.append((method, url, kwargs))
         body = self.pages[int(kwargs["params"]["indicePagina"])]
-        return _Response(body if isinstance(body, str) else json.dumps(body))
-
-
-class _Response(requests.Response):
-    def __init__(self, text: str):
-        super().__init__()
-        self._body = text
-
-    @property
-    def text(self) -> str:
-        return self._body
-
-    def json(self, **kwargs: Any) -> Any:
-        return json.loads(self._body, **kwargs)
+        return resposta_falsa(body if isinstance(body, str) else json.dumps(body), encoding="utf-8")
 
 
 def _page(resultados, *, acordaos=0, decisoes=0, success=True, error_message=None):

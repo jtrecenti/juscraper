@@ -11,7 +11,6 @@ import functools
 import pickle
 from pathlib import Path
 from typing import TypeGuard
-from unittest.mock import Mock
 
 import pytest
 import requests
@@ -48,7 +47,7 @@ from tests._ast_do_pacote import (
     nos_com_escopo,
     nos_da_arvore,
 )
-from tests._helpers import PDF_FALSO, load_sample_bytes
+from tests._helpers import PDF_FALSO, load_sample_bytes, resposta_falsa
 from tests._tooling import exigir_sem_sobra
 
 PDFS_REAIS = [
@@ -95,7 +94,7 @@ PAGINAS_CONHECIDAS = [
 
 
 def _resposta(corpo: bytes, tipo: str = "text/html;charset=UTF-8") -> requests.Response:
-    return Mock(spec=requests.Response, content=corpo, headers={"Content-Type": tipo})
+    return resposta_falsa(corpo, headers={"Content-Type": tipo})
 
 
 @pytest.mark.parametrize(
