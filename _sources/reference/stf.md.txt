@@ -20,3 +20,11 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 ```{eval-rst}
 .. autopydantic_model:: juscraper.courts.stf.schemas.InputContarDecisoesSTF
 ```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.stf.schemas.InputListarPecasSTF
+```
+
+```{eval-rst}
+.. autopydantic_model:: juscraper.courts.stf.schemas.InputBaixarPecasSTF
+```

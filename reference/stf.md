@@ -4,20 +4,22 @@ Referência completa do raspador do STF. Para uma visão geral, com exemplos e i
 
 ### *class* juscraper.courts.stf.client.STFScraper
 
-Base: `HTTPScraper`
+Base: `PastaDeDownloadMixin`, `HTTPScraper`
 
-Raspador da busca de jurisprudência do STF (acórdãos e decisões monocráticas).
+Raspador do STF: a busca de jurisprudência (acórdãos e monocráticas) e as peças dos autos eletrônicos.
 
-#### \_\_init_\_(waf_token=None, `*`, sleep_time=1.0, \*\*kwargs)
+#### \_\_init_\_(waf_token=None, `*`, sleep_time=1.0, download_path=None, \*\*kwargs)
 
 Cria o raspador.
 
 * **Parâmetros:**
-  * **waf_token** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Cookie `aws-waf-token` já obtido. Sem ele, as buscas vão
+  * **waf_token** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Cookie `aws-waf-token` da busca de jurisprudência, já obtido (as
+    peças ficam noutro endereço e não o usam). Sem ele, as buscas vão
     sem cookie; se o WAF desafiar, o raspador obtém um com o Playwright
     (extra `juscraper[navegador]`) e o renova a cada novo desafio.
-  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre o fim de uma busca
-    e o começo da seguinte.
+  * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float)) – Intervalo mínimo, em segundos, entre o fim de um pedido
+    e o começo do seguinte.
+  * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta das peças baixadas; `None` usa uma temporária.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Repassados a `HTTPScraper`
     (`politica`); nome desconhecido levanta `TypeError`.
 * **Tipo de retorno:**
@@ -126,12 +128,153 @@ Conta os resultados de uma busca e devolve as facetas do portal, numa requisiç�
 >>> df = stf.contar_decisoes("pejotização", base="acordaos")
 ```
 
+#### listar_pecas(processos, `*`, retomada=None)
+
+Lista as peças dos autos eletrônicos de cada processo, com o título que o STF dá a elas.
+
+Um pedido por processo, e mais um para achar o incidente de quem vem
+por classe e número. Para baixar, filtre a tabela pelo título e passe-a a
+[`baixar_pecas()`](#juscraper.courts.stf.client.STFScraper.baixar_pecas).
+
+* **Parâmetros:**
+  * **processos** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Iterable*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *None* *]*) – Classe e número (`"ADI 3220"`) ou o incidente, o número
+    interno do STF que aparece no endereço do processo no portal
+    (`"2224694"`), ou uma coleção deles.
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: repetir a chamada pede só os
+    processos que faltam ou que falharam por motivo passageiro.
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `processos` que não é texto nem coleção.
+  * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra coleta.
+  * [**ColetaParcialError**](excecoes.md#juscraper.core.exceptions.ColetaParcialError) – Com `retomada`, o bloqueio do WAF com processos por pedir.
+  * [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – O Playwright, que obtém o cookie do WAF, não está
+        instalado (extra `juscraper[navegador]`).
+* **Retorna:**
+  *Uma linha por peça, na ordem dos autos* –
+
+  `processo`, `incidente`,
+  : `grupo` (a petição avulsa, o protocolo ou o incidente em que ela está,
+    `None` nas do próprio processo), `titulo`, `situacao`, `id_peca` e
+    `url_peca`. A `situacao` é `disponivel`, `excluida` (o STF tirou o
+    documento; muitas vezes há outro de mesmo título) ou `indisponivel` (o
+    portal diz só “Ausência de peça eletrônica ou visualização restrita”); as
+    duas últimas não têm `id_peca` nem `url_peca`. O processo sem peças sai
+    numa linha sem `titulo`. O processo que falha sai
+    numa linha só com a entrada e `motivo_falha`, num `UserWarning` ao fim.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> pecas = stf.listar_pecas(["ADI 3220", "ADPF 623"])
+>>> iniciais = pecas[
+...     (pecas["situacao"] == "disponivel")
+...     & pecas["titulo"].str.contains("petição inicial", case=False)
+... ]
+>>> iniciais = stf.baixar_pecas(iniciais, diretorio="stf")
+```
+
+#### baixar_peca(url_peca, diretorio=None)
+
+Baixa o PDF de uma peça dos autos, a de uma linha do [`listar_pecas()`](#juscraper.courts.stf.client.STFScraper.listar_pecas).
+
+O PDF que já está no destino volta sem pedido.
+
+* **Parâmetros:**
+  * **url_peca** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – A coluna `url_peca` do [`listar_pecas()`](#juscraper.courts.stf.client.STFScraper.listar_pecas).
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stf.client.STFScraper.download_path). O
+    PDF vai para `<diretorio>/pecas/<incidente>_<id_peca>.pdf`.
+* **Levanta:**
+  * **EntradaInvalidaError** – Endereço fora desse formato, como a célula
+        vazia; antes do pedido. Subclasse de `ValueError`.
+  * **PecaIndisponivelError** – O STF respondeu sem PDF, como na peça de
+        acesso restrito; nada é gravado.
+  * [**WafChallengeError**](excecoes.md#juscraper.core.exceptions.WafChallengeError) – O WAF desafia de novo logo depois da renovação do
+        cookie, ou o cookie não pôde ser obtido.
+  * [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – O Playwright não está instalado (extra `juscraper[navegador]`).
+* **Retorna:**
+  Caminho do PDF gravado.
+* **Tipo de retorno:**
+  [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> pecas = stf.listar_pecas("ADI 3220")
+>>> caminho = stf.baixar_peca(pecas["url_peca"].dropna().iloc[0])
+```
+
+#### baixar_pecas(pecas, diretorio=None, `*`, retomada=None)
+
+Baixa o PDF de cada linha do [`listar_pecas()`](#juscraper.courts.stf.client.STFScraper.listar_pecas); ver [`baixar_peca()`](#juscraper.courts.stf.client.STFScraper.baixar_peca).
+
+Baixa todas as linhas que recebe: filtre antes a tabela pelas peças que
+quer. A linha cujo PDF já está em `diretorio` não faz pedido, e a
+falha de uma linha não interrompe o lote.
+
+* **Parâmetros:**
+  * **pecas** ([*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)) – Saída de [`listar_pecas()`](#juscraper.courts.stf.client.STFScraper.listar_pecas), inteira ou filtrada, ou tabela com a coluna `url_peca`.
+  * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.stf.client.STFScraper.download_path).
+  * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável: repetir a chamada pede só as
+    linhas que faltam, que falharam por motivo passageiro ou cujo
+    PDF não está mais no caminho gravado.
+* **Levanta:**
+  * **pydantic.ValidationError** – `pecas` que não é `DataFrame`, ou
+        `diretorio` ou `retomada` de tipo errado; nada é pedido.
+  * [**PastaRecusadaError**](excecoes.md#juscraper.core.exceptions.PastaRecusadaError) – Pasta de `retomada` de outra tabela.
+  * [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – O Playwright não está instalado (extra `juscraper[navegador]`).
+* **Retorna:**
+  As linhas da entrada com `caminho_peca` (`None` na falha) e
+  : `motivo_falha`: `entrada_invalida` (linha sem `url_peca`, a da
+    peça excluída ou indisponível), `nao_pdf` (como a de acesso restrito) ou um
+    motivo de rede de `MOTIVOS_FALHA`,
+    num `UserWarning` ao fim. O primeiro `bloqueio_anti_bot` ou
+    `erro_de_gravacao` encerra o lote, e as linhas seguintes saem
+    com ele, sem pedido.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> stf = jus.scraper("stf")
+>>> pecas = stf.listar_pecas("ADI 3220")
+>>> pecas = stf.baixar_pecas(pecas[pecas["situacao"] == "disponivel"], diretorio="stf")
+```
+
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
 #### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
 
 O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
 
 Um por instância, compartilhado entre threads; usado em
 `with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
+
+#### set_download_path(path)
+
+Define a pasta dos downloads.
+
+* **Parâmetros:**
+  **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Pasta onde os `*_download` gravam os arquivos; com `None`,
+  uma pasta temporária é criada no primeiro uso.
+* **Tipo de retorno:**
+  None
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> tse.set_download_path("dados/tse")
+```
 
 ## Schemas de entrada
 
@@ -150,7 +293,7 @@ O máximo é o limite da API.
 * **Constraints:**
   - **le** = 250
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7ffa3c1d4680>
+  - **func** = <function \_reject_bool at 0x7f613bcf0680>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
@@ -170,3 +313,48 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Base: `_InputFiltrosSTF`
 
 Filtros de `STFScraper.contar_decisoes()`: os da listagem, sem paginação nem `retomada`.
+
+### *pydantic model* juscraper.courts.stf.schemas.InputListarPecasSTF
+
+Base: `RetomadaMixin`
+
+Filtros de `STFScraper.listar_pecas()`.
+
+#### *field* processos *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list)[Any], IdsDoLote([str](https://docs.python.org/3/builtins/stdtypes.html#str) | [int](https://docs.python.org/3/builtins/functions.html#int) | [None](https://docs.python.org/3/builtins/constants.html#None), recusa=Recusa('processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles', coluna='processo', dica=\_dica_do_incidente_solto)), ImpressaoNaIdentidade()]* *[Required]*
+
+* **Constraints:**
+  - **tipo_do_item** = str | int | None
+  - **recusa** = Recusa(texto=’processos deve ser um processo (classe e número, ou o incidente) ou uma coleção deles’, coluna=’processo’, dica=<function \_dica_do_incidente_solto at 0x7f613b2b7ec0>)
+  - **id_solto** = True
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.stf.schemas.InputBaixarPecasSTF
+
+Base: `DiretorioMixin`, `RetomadaMixin`
+
+Filtros de `STFScraper.baixar_pecas()`.
+
+#### *field* pecas *: pd.DataFrame* *[Required]*
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None

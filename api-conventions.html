@@ -2255,6 +2255,7 @@ número de processo e os downloads de documentos também aceitam
 <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> (TJSP, TJAC, TJAL, TJAM) e
 <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> (TJSP, TJMS);</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">pautas</span></code> do STM;</p></li>
 <li><p>e o <code class="docutils literal notranslate"><span class="pre">download_documents</span></code> do JusBR e do PDPJ.</p></li>
 </ul>
@@ -2281,7 +2282,8 @@ itens restantes sem consulta;</p></li>
 <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>);</p></li>
 <li><p>os downloads do eSAJ devolvem a tabela com um índice novo (<code class="docutils literal notranslate"><span class="pre">0..n-1</span></code>);</p></li>
 <li><p>nos downloads em lote (<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>
-e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM),
+e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM,
+<code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF),
 a linha gravada sem falha cujo arquivo não está mais no caminho gravado
 (porque foi apagado ou movido) é baixada de novo; se o novo pedido
 falha, a linha sai sem caminho e com o <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> dele;</p></li>
@@ -2729,7 +2731,7 @@ continua; o traceback (o rastro do erro) fica no log.</p></li>
 <td><p>A fonte respondeu, mas diz que a resposta está incompleta (<code class="docutils literal notranslate"><span class="pre">contar_processos</span></code> do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code></p></td>
-<td><p>O arquivo chegou, mas a gravação no disco falhou com <code class="docutils literal notranslate"><span class="pre">OSError</span></code> (disco cheio, pasta sem permissão). Usado por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM, o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do eSAJ, o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP e os documentos de <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code> no TRF1, TRF3, TRF5 e TJPE.</p></td>
+<td><p>O arquivo chegou, mas a gravação no disco falhou com <code class="docutils literal notranslate"><span class="pre">OSError</span></code> (disco cheio, pasta sem permissão). Usado por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM, <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF, o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do eSAJ, o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP e os documentos de <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code> no TRF1, TRF3, TRF5 e TJPE.</p></td>
 </tr>
 </tbody>
 </table>
@@ -2740,7 +2742,8 @@ inteira. No <code class="docutils literal notranslate"><span class="pre">cpopg</
 eSAJ, o primeiro <code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code> encerra o lote: as linhas seguintes
 recebem o mesmo motivo sem pedido, e as linhas já lidas ficam no
 resultado. Em <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>,
-<code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM, um
+<code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM e
+<code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF, um
 <code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code> encerra o lote do mesmo jeito, porque um erro de disco
 tende a se repetir no arquivo seguinte: corrija a pasta e peça de novo só
 as linhas que falharam. Os métodos em lote do JusBR e do PDPJ, o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>

@@ -573,6 +573,59 @@ lidas antes e depois da interrupção. A pasta registra essas observações; ela
 não certifica que o índice ficou igual. O raspador não conta com o PIT nem com
 o <code class="docutils literal notranslate"><span class="pre">search_after</span></code> (recursos de busca que mantêm a paginação estável).</p>
 </section>
+<section id="pecas-dos-autos-eletronicos">
+<h2>Peças dos autos eletrônicos<a class="headerlink" href="#pecas-dos-autos-eletronicos" title="Link para este cabeçalho">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">listar_pecas</span></code> lista o que há nos autos eletrônicos de um processo: petição
+inicial, decisões, manifestações, certidões e petições avulsas, com o título que
+o STF dá a cada uma. <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> baixa em PDF as linhas que você escolher
+dessa lista.</p>
+<p>O visualizador de autos do STF fica atrás do AWS WAF, um filtro que só libera o
+acesso depois que um navegador executa um desafio em JavaScript. O raspador
+abre um navegador sem janela, só para isso, e faz os pedidos seguintes sem ele.
+Instale antes o extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e o Chromium:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"juscraper[navegador]"</span>
+<span class="gp">$ </span>playwright<span class="w"> </span>install<span class="w"> </span>chromium
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+
+<span class="n">stf</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"stf"</span><span class="p">)</span>
+<span class="n">pecas</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">listar_pecas</span><span class="p">([</span><span class="s2">"ADI 3220"</span><span class="p">,</span> <span class="s2">"ADPF 623"</span><span class="p">])</span>
+<span class="n">pecas</span><span class="p">[</span><span class="s2">"titulo"</span><span class="p">]</span><span class="o">.</span><span class="n">value_counts</span><span class="p">()</span>   <span class="c1"># os nomes das peças que existem</span>
+
+<span class="n">disponiveis</span> <span class="o">=</span> <span class="n">pecas</span><span class="p">[</span><span class="n">pecas</span><span class="p">[</span><span class="s2">"situacao"</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"disponivel"</span><span class="p">]</span>
+<span class="n">iniciais</span> <span class="o">=</span> <span class="n">disponiveis</span><span class="p">[</span><span class="n">disponiveis</span><span class="p">[</span><span class="s2">"titulo"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">contains</span><span class="p">(</span><span class="s2">"petição inicial"</span><span class="p">,</span> <span class="n">case</span><span class="o">=</span><span class="kc">False</span><span class="p">)]</span>
+<span class="n">iniciais</span> <span class="o">=</span> <span class="n">stf</span><span class="o">.</span><span class="n">baixar_pecas</span><span class="p">(</span><span class="n">iniciais</span><span class="p">,</span> <span class="n">diretorio</span><span class="o">=</span><span class="s2">"stf"</span><span class="p">)</span>
+<span class="n">iniciais</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"titulo"</span><span class="p">,</span> <span class="s2">"caminho_peca"</span><span class="p">,</span> <span class="s2">"motivo_falha"</span><span class="p">]]</span>
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><strong>O processo.</strong> Passe a classe e o número (<code class="docutils literal notranslate"><span class="pre">&quot;ADI</span> <span class="pre">3220&quot;</span></code>) ou o incidente, o
+número interno que aparece no endereço do processo no portal
+(<code class="docutils literal notranslate"><span class="pre">detalhe.asp?incidente=2224694</span></code>). Um texto só com dígitos é lido como
+incidente. O número único do CNJ não é aceito.</p></li>
+<li><p><strong>Os títulos não são padronizados.</strong> A mesma peça sai como “Petição inicial”,
+“Petição inicial - Peticao inicial 1” ou “PETIÇÃO INICIAL - Integradorws -
+Petição Inicial”. Em processos antigos, digitalizados inteiros, a petição
+pode estar dentro de uma peça chamada só “Volume”, como na ADI 3220. Confira os títulos
+antes de filtrar e veja quais processos ficaram sem nenhuma linha.</p></li>
+<li><p><strong>A situação da peça.</strong> <code class="docutils literal notranslate"><span class="pre">disponivel</span></code> tem <code class="docutils literal notranslate"><span class="pre">url_peca</span></code> e pode ser baixada.
+<code class="docutils literal notranslate"><span class="pre">excluida</span></code> é o documento que o STF tirou dos autos; muitas vezes há outro
+com o mesmo título. <code class="docutils literal notranslate"><span class="pre">indisponivel</span></code> é o que o portal descreve só como “Ausência
+de peça eletrônica ou visualização restrita”, sem dizer qual dos dois. O
+processo sem nenhuma peça sai numa linha sem <code class="docutils literal notranslate"><span class="pre">titulo</span></code> nem <code class="docutils literal notranslate"><span class="pre">situacao</span></code>.</p></li>
+<li><p><strong>O grupo.</strong> <code class="docutils literal notranslate"><span class="pre">grupo</span></code> diz em que petição avulsa, protocolo ou incidente
+(<code class="docutils literal notranslate"><span class="pre">ADI-MC</span></code>) a peça está; fica vazio nas peças do próprio processo.</p></li>
+<li><p><strong>Onde ficam os arquivos.</strong> Em
+<code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/pecas/&lt;incidente&gt;_&lt;id_peca&gt;.pdf</span></code>. O PDF que já está lá não é
+pedido de novo. <code class="docutils literal notranslate"><span class="pre">baixar_peca(url_peca)</span></code> baixa uma peça só.</p></li>
+<li><p><strong>Falhas.</strong> O processo ou a peça que falha sai com <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, e o resto
+segue. A linha sem <code class="docutils literal notranslate"><span class="pre">url_peca</span></code> sai <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code>, e a peça que o STF recusa
+com “Documento de acesso restrito”, <code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code>.</p></li>
+<li><p><strong>Coletas longas.</strong> Os dois métodos aceitam <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, com uma pasta para
+cada um. <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> (1 segundo) é o intervalo mínimo entre dois pedidos.</p></li>
+</ul>
+</section>
 </section>
 
         </article>
@@ -637,6 +690,7 @@ o <code class="docutils literal notranslate"><span class="pre">search_after</spa
 <li><a class="reference internal" href="#coletar-e-retomar">Coletar e retomar</a></li>
 <li><a class="reference internal" href="#buscas-acima-do-limite-da-api">Buscas acima do limite da API</a></li>
 <li><a class="reference internal" href="#o-que-as-conferencias-garantem">O que as conferências garantem</a></li>
+<li><a class="reference internal" href="#pecas-dos-autos-eletronicos">Peças dos autos eletrônicos</a></li>
 </ul>
 </li>
 </ul>
