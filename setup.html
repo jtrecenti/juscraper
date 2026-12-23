@@ -608,7 +608,7 @@ seção seguinte explica.</p>
 <td><p>busca de jurisprudência</p></td>
 <td><p>hCaptcha invisível, conferido</p></td>
 <td><p>um token novo a cada busca</p></td>
-<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> não implementado; inteiro teor e listas funcionam</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code> gera o token num Chrome comum; inteiro teor e listas funcionam sem CAPTCHA</p></td>
 <td><p>token sem desafio em 0,3 s</p></td>
 </tr>
 <tr class="row-odd"><td><p>TJGO</p></td>
@@ -754,9 +754,9 @@ para aquela busca só.</p>
 <p>Esse caminho abre a possibilidade de voltar a coletar o TSE, os TREs, o TJGO e
 o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do TJMS, com o navegador usado só para obter o token que o portal
 entrega sem desafio. Nos portais que pedem um clique ou um arrasto a cada
-busca, ele serviria só para poucas buscas, com uma pessoa ao lado. Os
-raspadores ainda não fazem nada disso. Antes de contar com esse caminho,
-considere que:</p>
+busca, ele serviria só para poucas buscas, com uma pessoa ao lado. O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>
+do TSE já usa esse caminho (ver <a class="reference internal" href="#tse">TSE</a>); os demais raspadores ainda não.
+Antes de contar com ele, considere que:</p>
 <ul class="simple">
 <li><p><strong>Precisa de janela.</strong> Como o <code class="docutils literal notranslate"><span class="pre">auth_govbr()</span></code>, só funciona num computador
 com o Chrome (ou o Chromium, ou o Edge) instalado e uma tela. Não roda no
@@ -812,28 +812,43 @@ veja também a <a class="reference external" href="https://github.com/jtrecenti/
 <h3>TSE<a class="headerlink" href="#tse" title="Link para este cabeçalho">¶</a></h3>
 <p>A busca do <a class="reference external" href="https://jurisprudencia.tse.jus.br/">portal de jurisprudência do TSE</a>
 exige um token do hCaptcha (um CAPTCHA invisível) conferido pelo servidor, um
-token novo a cada busca. O raspador faz pedidos HTTP simples, sem navegador, e
-não consegue gerar esse token; sem ele, ou com um token já usado, a API
-responde <code class="docutils literal notranslate"><span class="pre">&quot;Falha</span> <span class="pre">na</span> <span class="pre">verificação</span> <span class="pre">antirrobô.&quot;</span></code> (verificado em 22 de dezembro de
-2026). Num Chrome comum, o token sai sem desafio e funciona também num pedido
-feito fora do navegador (ver
-<a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>), mas o raspador ainda
-não usa esse caminho.</p>
-<p>O raspador cobre o que o portal entrega sem CAPTCHA:</p>
+token novo a cada página. Sem ele, ou com um token já usado, a API responde
+<code class="docutils literal notranslate"><span class="pre">&quot;Falha</span> <span class="pre">na</span> <span class="pre">verificação</span> <span class="pre">antirrobô.&quot;</span></code>, com sinal de sucesso e lista vazia
+(verificado em 22 de dezembro de 2026). Pedidos HTTP simples não geram esse
+token, mas um Chrome comum o gera sem desafio, e o token vale também num pedido
+feito fora do navegador (ver <a class="reference internal" href="#captcha-num-chrome-comum">CAPTCHA num Chrome comum</a>).</p>
+<p>Por isso o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
+janela com perfil temporário, só para gerar os tokens, e a fecha ao terminar;
+as páginas vêm por pedidos HTTP comuns. Ele precisa do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de
+um computador com tela:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"juscraper[navegador]"</span>
+</pre></div>
+</div>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+
+<span class="n">tse</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tse"</span><span class="p">)</span>  <span class="c1"># ou jus.scraper("tse", navegador="/caminho/do/chrome")</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"propaganda antecipada"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">tre_sp</span> <span class="o">=</span> <span class="n">tse</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"abuso de poder"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">tribunal</span><span class="o">=</span><span class="s2">"tre-sp"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> não roda no Google Colab nem em CI. Se o hCaptcha mostrar um desafio
+na janela, a coleta para com <code class="docutils literal notranslate"><span class="pre">TokenDoCaptchaError</span></code>; se a API recusar o token
+duas vezes na mesma página, com <code class="docutils literal notranslate"><span class="pre">VerificacaoAntirroboError</span></code>. Nos dois casos,
+espere alguns minutos e tente de novo. A API só entrega os primeiros 10.000
+resultados de uma busca; para ir além, divida a busca por data.</p>
+<p>O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA:
+<code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tres&quot;</span></code> busca nos 27 TREs juntos, e <code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tre-sp&quot;</span></code>, num só.</p>
+<p>Sem CAPTCHA, o raspador cobre também:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiro_teor(codigo_decisao)</span></code>, que baixa o PDF de uma decisão a partir
-do seu código;</p></li>
+do seu código (a coluna <code class="docutils literal notranslate"><span class="pre">codigo_decisao</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), do TSE ou de um TRE;</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores(codigos_decisao)</span></code>, que faz o mesmo para vários
 códigos;</p></li>
 <li><p>as listas de opções do formulário de busca (<code class="docutils literal notranslate"><span class="pre">listar_classes</span></code>,
-<code class="docutils literal notranslate"><span class="pre">listar_relatores</span></code>, <code class="docutils literal notranslate"><span class="pre">listar_eleicoes</span></code> e <code class="docutils literal notranslate"><span class="pre">listar_normas</span></code>).</p></li>
+<code class="docutils literal notranslate"><span class="pre">listar_relatores</span></code>, <code class="docutils literal notranslate"><span class="pre">listar_eleicoes</span></code> e <code class="docutils literal notranslate"><span class="pre">listar_normas</span></code>), que aceitam
+<code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tre-sp&quot;</span></code> (ou <code class="docutils literal notranslate"><span class="pre">&quot;tres&quot;</span></code>, para os 27 juntos).</p></li>
 </ul>
-<p>O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA na
-busca, que traz os 27 TREs juntos e aceita filtrar um deles. O inteiro teor de
-uma decisão de TRE também se baixa pelo código, e as
-listas de opções aceitam <code class="docutils literal notranslate"><span class="pre">tribunal=&quot;tre-sp&quot;</span></code> (ou <code class="docutils literal notranslate"><span class="pre">&quot;tres&quot;</span></code>, para os 27 juntos).
-O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> levanta <code class="docutils literal notranslate"><span class="pre">NotImplementedError</span></code> com esta explicação. Veja a
-<a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/378">issue #378</a>.</p>
+<p>Veja a <a class="reference external" href="https://github.com/jtrecenti/juscraper/issues/378">issue #378</a>.</p>
 </section>
 <section id="tjse">
 <h3>TJSE<a class="headerlink" href="#tjse" title="Link para este cabeçalho">¶</a></h3>

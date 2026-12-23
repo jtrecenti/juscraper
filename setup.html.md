@@ -132,22 +132,22 @@ CAPTCHA que o servidor não confere é só enfeite, e o juscraper o ignora. A
 última coluna traz o teste de 22 de dezembro de 2026 num Chrome comum, que a
 seção seguinte explica.
 
-| Fonte       | Onde                               | CAPTCHA                                                              | O que o portal pede                                                              | Situação no juscraper                                    | Chrome comum (22/12/2026)                                                                   |
-|-------------|------------------------------------|----------------------------------------------------------------------|----------------------------------------------------------------------------------|----------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| TSE e TREs  | busca de jurisprudência            | hCaptcha invisível, conferido                                        | um token novo a cada busca                                                       | `cjsg` não implementado; inteiro teor e listas funcionam | token sem desafio em 0,3 s                                                                  |
-| TJGO        | busca de jurisprudência            | Cloudflare Turnstile, conferido                                      | um token a cada termo buscado; as páginas seguintes do mesmo termo vêm sem token | raspador retirado                                        | token sem clique em uns 2 s                                                                 |
-| TJMA        | busca de jurisprudência            | CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos | os dois a cada busca                                                             | raspador retirado                                        | reCAPTCHA sem desafio em 1,1 s; o `txtcaptcha` errou as 9 leituras do de texto              |
-| TJMS        | `cpopg`                            | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca                                                            | sem `cpopg`                                              | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada                      |
-| TJAP        | busca de jurisprudência            | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                        | pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele |
-| TJSE        | busca de jurisprudência            | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                        | como no TJAP                                                                                |
-| TRF2        | consulta processual (eproc)        | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                        | como no TJAP                                                                                |
-| TRF4        | consulta processual unificada      | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                        | não testado: o portal respondia erro do servidor (HTTP 500)                                 |
-| TJBA        | `cpopg` (PJe de 1º grau)           | Tencent Captcha, de arrastar a peça de um quebra-cabeça, conferido   | um arrasto a cada busca                                                          | `cpopg` não implementado                                 | o quebra-cabeça aparece; o arrasto de uma pessoa passa e vale para aquela busca só          |
-| TJAC e TJAM | acórdão pelo código (`cd_acordao`) | Google reCAPTCHA v2 com a caixa “Não sou um robô”                    | uma validação libera 20 documentos no TJAC e 10 no TJAM                          | contornado: o acórdão vem pela movimentação do processo  | a caixa aparece                                                                             |
-| TJMG        | `cjsg` e, em parte do dia, `cposg` | imagem com 5 dígitos                                                 | a cada sessão                                                                    | resolvido pelo extra `captcha`                           | não se aplica                                                                               |
-| TRF6        | `cpopg`                            | imagem com texto                                                     | a cada consulta                                                                  | resolvido pelo extra `captcha`                           | não se aplica                                                                               |
-| TJRJ e TRF5 | busca                              | Google reCAPTCHA que o servidor não confere                          | nada                                                                             | funciona                                                 | não se aplica                                                                               |
-| TJPE        | `cpopg`                            | Google reCAPTCHA desligado no servidor                               | nada                                                                             | funciona                                                 | não se aplica                                                                               |
+| Fonte       | Onde                               | CAPTCHA                                                              | O que o portal pede                                                              | Situação no juscraper                                                             | Chrome comum (22/12/2026)                                                                   |
+|-------------|------------------------------------|----------------------------------------------------------------------|----------------------------------------------------------------------------------|-----------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
+| TSE e TREs  | busca de jurisprudência            | hCaptcha invisível, conferido                                        | um token novo a cada busca                                                       | `cjsg` gera o token num Chrome comum; inteiro teor e listas funcionam sem CAPTCHA | token sem desafio em 0,3 s                                                                  |
+| TJGO        | busca de jurisprudência            | Cloudflare Turnstile, conferido                                      | um token a cada termo buscado; as páginas seguintes do mesmo termo vêm sem token | raspador retirado                                                                 | token sem clique em uns 2 s                                                                 |
+| TJMA        | busca de jurisprudência            | CAPTCHA de texto e Google reCAPTCHA v2 invisível, os dois conferidos | os dois a cada busca                                                             | raspador retirado                                                                 | reCAPTCHA sem desafio em 1,1 s; o `txtcaptcha` errou as 9 leituras do de texto              |
+| TJMS        | `cpopg`                            | Google reCAPTCHA v3 (sem caixa: dá uma nota ao navegador), conferido | um token a cada busca                                                            | sem `cpopg`                                                                       | token sem desafio; 6 de 6 buscas com 8 s entre elas, 0 de 10 em rajada                      |
+| TJAP        | busca de jurisprudência            | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                                                 | pede o clique de uma pessoa; o clique só passa se o programa se ligar ao Chrome depois dele |
+| TJSE        | busca de jurisprudência            | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                                                 | como no TJAP                                                                                |
+| TRF2        | consulta processual (eproc)        | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                                                 | como no TJAP                                                                                |
+| TRF4        | consulta processual unificada      | Cloudflare Turnstile, conferido                                      | um token a cada busca                                                            | raspador retirado                                                                 | não testado: o portal respondia erro do servidor (HTTP 500)                                 |
+| TJBA        | `cpopg` (PJe de 1º grau)           | Tencent Captcha, de arrastar a peça de um quebra-cabeça, conferido   | um arrasto a cada busca                                                          | `cpopg` não implementado                                                          | o quebra-cabeça aparece; o arrasto de uma pessoa passa e vale para aquela busca só          |
+| TJAC e TJAM | acórdão pelo código (`cd_acordao`) | Google reCAPTCHA v2 com a caixa “Não sou um robô”                    | uma validação libera 20 documentos no TJAC e 10 no TJAM                          | contornado: o acórdão vem pela movimentação do processo                           | a caixa aparece                                                                             |
+| TJMG        | `cjsg` e, em parte do dia, `cposg` | imagem com 5 dígitos                                                 | a cada sessão                                                                    | resolvido pelo extra `captcha`                                                    | não se aplica                                                                               |
+| TRF6        | `cpopg`                            | imagem com texto                                                     | a cada consulta                                                                  | resolvido pelo extra `captcha`                                                    | não se aplica                                                                               |
+| TJRJ e TRF5 | busca                              | Google reCAPTCHA que o servidor não confere                          | nada                                                                             | funciona                                                                          | não se aplica                                                                               |
+| TJPE        | `cpopg`                            | Google reCAPTCHA desligado no servidor                               | nada                                                                             | funciona                                                                          | não se aplica                                                                               |
 
 Alguns portais bloqueiam o acesso automatizado sem CAPTCHA, com filtros que
 examinam o pedido. O juscraper passa por eles assim:
@@ -199,9 +199,9 @@ para aquela busca só.
 Esse caminho abre a possibilidade de voltar a coletar o TSE, os TREs, o TJGO e
 o `cpopg` do TJMS, com o navegador usado só para obter o token que o portal
 entrega sem desafio. Nos portais que pedem um clique ou um arrasto a cada
-busca, ele serviria só para poucas buscas, com uma pessoa ao lado. Os
-raspadores ainda não fazem nada disso. Antes de contar com esse caminho,
-considere que:
+busca, ele serviria só para poucas buscas, com uma pessoa ao lado. O `cjsg`
+do TSE já usa esse caminho (ver [TSE]()); os demais raspadores ainda não.
+Antes de contar com ele, considere que:
 
 - **Precisa de janela.** Como o `auth_govbr()`, só funciona num computador
   com o Chrome (ou o Chromium, ou o Edge) instalado e uma tela. Não roda no
@@ -256,29 +256,49 @@ veja também a [issue #436](https://github.com/jtrecenti/juscraper/issues/436).
 
 A busca do [portal de jurisprudência do TSE](https://jurisprudencia.tse.jus.br/)
 exige um token do hCaptcha (um CAPTCHA invisível) conferido pelo servidor, um
-token novo a cada busca. O raspador faz pedidos HTTP simples, sem navegador, e
-não consegue gerar esse token; sem ele, ou com um token já usado, a API
-responde `"Falha na verificação antirrobô."` (verificado em 22 de dezembro de
-2026). Num Chrome comum, o token sai sem desafio e funciona também num pedido
-feito fora do navegador (ver
-[CAPTCHA num Chrome comum]()), mas o raspador ainda
-não usa esse caminho.
+token novo a cada página. Sem ele, ou com um token já usado, a API responde
+`"Falha na verificação antirrobô."`, com sinal de sucesso e lista vazia
+(verificado em 22 de dezembro de 2026). Pedidos HTTP simples não geram esse
+token, mas um Chrome comum o gera sem desafio, e o token vale também num pedido
+feito fora do navegador (ver [CAPTCHA num Chrome comum]()).
 
-O raspador cobre o que o portal entrega sem CAPTCHA:
+Por isso o `cjsg` abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
+janela com perfil temporário, só para gerar os tokens, e a fecha ao terminar;
+as páginas vêm por pedidos HTTP comuns. Ele precisa do extra `navegador` e de
+um computador com tela:
+
+```console
+$ pip install "juscraper[navegador]"
+```
+
+```python
+import juscraper as jus
+
+tse = jus.scraper("tse")  # ou jus.scraper("tse", navegador="/caminho/do/chrome")
+df = tse.cjsg("propaganda antecipada", paginas=1)
+tre_sp = tse.cjsg("abuso de poder", paginas=1, tribunal="tre-sp")
+```
+
+O `cjsg` não roda no Google Colab nem em CI. Se o hCaptcha mostrar um desafio
+na janela, a coleta para com `TokenDoCaptchaError`; se a API recusar o token
+duas vezes na mesma página, com `VerificacaoAntirroboError`. Nos dois casos,
+espere alguns minutos e tente de novo. A API só entrega os primeiros 10.000
+resultados de uma busca; para ir além, divida a busca por data.
+
+O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA:
+`tribunal="tres"` busca nos 27 TREs juntos, e `tribunal="tre-sp"`, num só.
+
+Sem CAPTCHA, o raspador cobre também:
 
 - `baixar_inteiro_teor(codigo_decisao)`, que baixa o PDF de uma decisão a partir
-  do seu código;
+  do seu código (a coluna `codigo_decisao` do `cjsg`), do TSE ou de um TRE;
 - `baixar_inteiros_teores(codigos_decisao)`, que faz o mesmo para vários
   códigos;
 - as listas de opções do formulário de busca (`listar_classes`,
-  `listar_relatores`, `listar_eleicoes` e `listar_normas`).
+  `listar_relatores`, `listar_eleicoes` e `listar_normas`), que aceitam
+  `tribunal="tre-sp"` (ou `"tres"`, para os 27 juntos).
 
-O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA na
-busca, que traz os 27 TREs juntos e aceita filtrar um deles. O inteiro teor de
-uma decisão de TRE também se baixa pelo código, e as
-listas de opções aceitam `tribunal="tre-sp"` (ou `"tres"`, para os 27 juntos).
-O `cjsg` levanta `NotImplementedError` com esta explicação. Veja a
-[issue #378](https://github.com/jtrecenti/juscraper/issues/378).
+Veja a [issue #378](https://github.com/jtrecenti/juscraper/issues/378).
 
 ### TJSE
 

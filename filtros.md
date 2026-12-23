@@ -54,6 +54,20 @@ Filtros de `InputListarDecisoesSTF`, passados por `**kwargs`.
 * `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
 * `tamanho_pagina` (`int`, padrão `250`, de 1 a 250). O máximo é o limite da API.
 
+<a id="inputcjsgtse"></a>
+
+### TSE: `cjsg`
+
+Filtros de `InputCJSGTSE`, passados por `**kwargs`.
+
+* `retomada` (`str | Path | None`, padrão `None`). Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, a chamada baixa só o que falta.
+* `data_publicacao_inicio`, `data_publicacao_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
+* `tribunal` (`str`, padrão `'tse'`). `"tse"`, `"tres"` (os 27 TREs juntos) ou um TRE (`"tre-sp"`).
+* `tipo_decisao` (`str | list[str] | None`, padrão `None`). Tipos de decisão, [pelo nome da opção](api-conventions.md#id1): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
+* `buscar_em` (`Literal["ementa", "inteiro_teor"] | None`, padrão `'ementa'`). `inteiro_teor` soma o texto completo da decisão aos campos da busca padrão, como a caixa “Incluir inteiro teor” do portal; `None` usa o padrão.
+* `tamanho_pagina` (`int | None`, padrão `100`, de 1 a 250). Cada página pede um token do captcha; `None` usa o padrão.
+
 <a id="inputcjsgstm"></a>
 
 ### STM: `cjsg`

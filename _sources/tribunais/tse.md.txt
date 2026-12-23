@@ -1,6 +1,6 @@
 # TSE: Tribunal Superior Eleitoral
 
-O que o juscraper coleta do TSE: inteiro teor de uma decisão e inteiros teores. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TSE: jurisprudência (acórdãos), inteiro teor de uma decisão e inteiros teores. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -15,6 +15,12 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 ```{mermaid}
 flowchart LR
   S(["jus.scraper(&quot;tse&quot;)"])
+  subgraph G_busca["Buscar"]
+    direction LR
+    M_cjsg["<b>cjsg</b><br/>Jurisprudência (acórdãos)"]
+  end
+  S --> G_busca
+  G_busca --> O_busca[/"Tabela com os resultados"/]
   subgraph G_arquivo["Baixar arquivos"]
     direction LR
     M_baixar_inteiro_teor["<b>baixar_inteiro_teor</b><br/>Inteiro teor de uma decisão"]
@@ -22,12 +28,14 @@ flowchart LR
   end
   S --> G_arquivo
   G_arquivo --> O_arquivo[/"Arquivos (PDF ou HTML) numa pasta"/]
+  click M_cjsg "../reference/tse.html#juscraper.courts.tse.client.TSEScraper.cjsg" "Abrir cjsg na referência"
   click M_baixar_inteiro_teor "../reference/tse.html#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor" "Abrir baixar_inteiro_teor na referência"
   click M_baixar_inteiros_teores "../reference/tse.html#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores" "Abrir baixar_inteiros_teores na referência"
 ```
 
 | Método | O que faz |
 | --- | --- |
+| {py:meth}`cjsg <juscraper.courts.tse.client.TSEScraper.cjsg>` | Busca jurisprudência do TSE ou dos TREs no portal `jurisprudencia.tse.jus.br`. |
 | {py:meth}`baixar_inteiro_teor <juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor>` | Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE. |
 | {py:meth}`baixar_inteiros_teores <juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores>` | Baixa o PDF do inteiro teor de várias decisões, uma linha por código. |
 

@@ -4,16 +4,14 @@ Referência completa do raspador do TSE. Para uma visão geral, com exemplos e i
 
 ### *class* juscraper.courts.tse.client.TSEScraper
 
-Base: `PastaDeDownloadMixin`, `HTTPScraper`
+Base: `PastaDeDownloadMixin`, `CjsgScraper`[[`InputCJSGTSE`](#juscraper.courts.tse.schemas.InputCJSGTSE)]
 
 Raspador do Tribunal Superior Eleitoral.
 
-Cobre o que o portal de jurisprudência entrega sem captcha: o PDF do
-inteiro teor pelo código da decisão, do TSE ou de um TRE, e os catálogos
-do formulário (classes, relatores, eleições e normas), do TSE e dos TREs.
-A busca de jurisprudência exige um token de captcha validado no servidor,
-que requisições HTTP puras não têm como gerar, e não está implementada;
-ver [`cjsg()`](#juscraper.courts.tse.client.TSEScraper.cjsg).
+Cobre a busca de jurisprudência do TSE e dos TREs ([`cjsg()`](#juscraper.courts.tse.client.TSEScraper.cjsg)), que
+precisa do Chrome da máquina para o captcha, e o que o portal entrega sem
+captcha: o PDF do inteiro teor pelo código da decisão, do TSE ou de um
+TRE, e os catálogos do formulário (classes, relatores, eleições e normas).
 
 * **Parâmetros:**
   * **sleep_time** – Segundos entre dois pedidos de inteiro teor (default 10).
@@ -22,10 +20,16 @@ ver [`cjsg()`](#juscraper.courts.tse.client.TSEScraper.cjsg).
     serviço não distingue uma da outra; cada pedido espera o
     `sleep_time` da instância que o faz.
   * **download_path** – Pasta padrão dos PDFs. `None` usa um diretório temporário.
-  * **politica** – Ajustes dos perfis HTTP `catalogo` e `inteiro_teor`, por
-    campo de `RequestPolicy`.
+  * **politica** – Ajustes dos perfis HTTP `cjsg`, `catalogo` e
+    `inteiro_teor`, por campo de `RequestPolicy`.
+  * **navegador** – Executável do Chrome, Chromium ou Edge que o [`cjsg()`](#juscraper.courts.tse.client.TSEScraper.cjsg)
+    abre; `None` procura um instalado.
 
-#### \_\_init_\_(`*`, sleep_time=10.0, download_path=None, politica=None)
+#### INPUT_CJSG
+
+apelido de [`InputCJSGTSE`](#juscraper.courts.tse.schemas.InputCJSGTSE)
+
+#### \_\_init_\_(`*`, sleep_time=10.0, download_path=None, politica=None, navegador=None)
 
 Cria o raspador; os argumentos estão na docstring da classe.
 
@@ -33,20 +37,93 @@ Cria o raspador; os argumentos estão na docstring da classe.
   * **sleep_time** ([*float*](https://docs.python.org/3/builtins/functions.html#float))
   * **download_path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **politica** ([*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Mapping*](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *,* [*Any*](https://docs.python.org/3/library/typing.html#typing.Any) *]* *]*  *|* *None*)
+  * **navegador** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
 * **Tipo de retorno:**
   None
 
-#### cjsg(\*args, \*\*kwargs)
+#### cjsg(pesquisa=None, paginas=None, \*\*kwargs)
 
-Busca de jurisprudência: não implementada para o TSE, porque o portal exige captcha.
+Busca jurisprudência do TSE ou dos TREs no portal `jurisprudencia.tse.jus.br`.
+
+A busca exige um token do hCaptcha do portal a cada página. O
+raspador abre o Chrome da máquina (ou o Chromium, ou o Edge) numa
+janela com perfil temporário, só para gerar os tokens, e a fecha ao
+terminar; as páginas vêm por pedidos HTTP comuns. Precisa do extra
+`juscraper[navegador]` e de um computador com tela: não roda no
+Google Colab nem em CI. Se o hCaptcha mostrar um desafio na janela, a
+coleta para.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca, com os operadores do Elasticsearch
+    (`AND`, `OR`, `NOT`, aspas para a frase exata). `E`,
+    `OU` e `NÃO`, que o formulário do portal traduz, aqui são
+    palavras comuns.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas 1-based; `None` baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.html.md#inputcjsgtse) de `InputCJSGTSE`.
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+A API só entrega os primeiros 10.000 resultados de uma busca: com
+`tamanho_pagina=100`, as 100 primeiras páginas. Para ir além,
+divida a busca por data.
+
+A API desempata de um jeito diferente a cada pedido as decisões da
+mesma data: uma página pode repetir uma decisão de outra e deixar
+uma de fora. Com `paginas=None` e a busca abaixo do teto, o
+raspador tira as repetidas e passa de novo pelas páginas atrás das
+que faltam (até quatro vezes; duas seguidas sem decisão nova
+encerram), e avisa se ainda faltar alguma; com `paginas`
+explícitas, as páginas vêm como a API as serviu.
 
 * **Levanta:**
-  [**NotImplementedError**](https://docs.python.org/3/builtins/exceptions.html#NotImplementedError) – Sempre; a mensagem indica os métodos que baixam o inteiro teor sem captcha.
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `pesquisa` ausente, ou filtro desconhecido.
+  * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Data inválida, início posterior ao fim, `tribunal`
+        ou `tipo_decisao` desconhecido, ou página além dos
+        primeiros 10.000 resultados.
+  * **ValidationError** – Filtro inválido, como `tamanho_pagina` acima de 250.
+  * [**ExtraAusenteError**](excecoes.html.md#juscraper.core.exceptions.ExtraAusenteError) – Sem o Playwright (extra `juscraper[navegador]`).
+  * [**RuntimeError**](https://docs.python.org/3/builtins/exceptions.html#RuntimeError) – Sem Chrome, Chromium ou Edge instalado.
+  * **TokenDoCaptchaError** – O hCaptcha não entregou o token (pediu um
+        desafio); fica em `juscraper.courts.tse.navegador`.
+  * **VerificacaoAntirroboError** – A API recusou o token em todas as
+        tentativas de uma página; fica em `juscraper.courts.tse.download`.
+  * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O Akamai do portal bloqueou o IP.
+* **Avisos:**
+  **\`\`UserWarning\`\`** – Com `paginas=None`, quando a busca passa de
+  10.000 resultados e o download para neles, ou quando, depois
+  das passadas extras, ainda faltam decisões do total informado.
+* **Retorna:**
+  Uma linha por decisão. `processo` é o número único (CNJ) e,
+  : nas decisões antigas sem ele, o número que o portal mostra;
+    `ementa` e `decisao` vêm em texto; `relator` junta os
+    nomes de `relatores` com `competencia` de relator, e
+    `data_publicacao` é a da primeira publicação; `assunto`
+    junta os nomes da lista `assuntos` da API. As demais
+    chaves da API saem com o nome dela (`siglaClasse`,
+    `siglaTribunalJE`, `partes`, `publicacoes`…).
+    `codigo_decisao` baixa o PDF em [`baixar_inteiro_teor()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor).
 * **Parâmetros:**
-  * **args** ([*object*](https://docs.python.org/3/builtins/functions.html#object))
-  * **kwargs** ([*object*](https://docs.python.org/3/builtins/functions.html#object))
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
+  * **kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any))
 * **Tipo de retorno:**
-  [*NoReturn*](https://docs.python.org/3/library/typing.html#typing.NoReturn)
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tse = jus.scraper("tse")
+>>> df = tse.cjsg("propaganda antecipada", paginas=1)
+>>> df_tre_sp = tse.cjsg(
+...     "abuso de poder",
+...     paginas=1,
+...     tribunal="tre-sp",
+...     tipo_decisao=["Acórdão", "Decisão monocrática"],
+...     data_julgamento_inicio="01/01/2024",
+...     data_julgamento_fim="31/12/2024",
+... )
+```
 
 #### listar_classes(tribunal='tse')
 
@@ -218,6 +295,45 @@ o mesmo motivo, sem pedido.
 >>> baixados = tse.baixar_inteiros_teores([2972172, 3522031])
 ```
 
+#### cjsg_download(pesquisa=None, paginas=None, \*\*kwargs)
+
+Baixa os resultados brutos da pesquisa de jurisprudência.
+
+Aceita os mesmos parâmetros de [`cjsg()`](#juscraper.courts.tse.client.TSEScraper.cjsg); veja lá a lista completa.
+
+* **Parâmetros:**
+  * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Termo de busca.
+  * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*) – Páginas a baixar. Com `None`, baixa todas.
+  * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – Filtros do tribunal, descritos em [`cjsg()`](#juscraper.courts.tse.client.TSEScraper.cjsg).
+* **Levanta:**
+  * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Quando os únicos erros são nomes de filtros desconhecidos.
+  * **ValidationError** – Para os demais erros do schema.
+* **Retorna:**
+  Lista de respostas do portal ou, com `retomada`, o caminho da
+  : pasta da coleta. [`cjsg_parse()`](#juscraper.courts.tse.client.TSEScraper.cjsg_parse) aceita os dois formatos.
+* **Tipo de retorno:**
+  [list](https://docs.python.org/3/builtins/stdtypes.html#list) | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
+
+### Exemplo
+
+```pycon
+>>> import juscraper as jus
+>>> tjba = jus.scraper("tjba")
+>>> paginas = tjba.cjsg_download("dano moral", paginas=1)
+```
+
+#### cjsg_parse(resultados_brutos)
+
+Converte os resultados de [`cjsg_download()`](#juscraper.courts.tse.client.TSEScraper.cjsg_download) em tabela.
+
+* **Parâmetros:**
+  **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Lista devolvida por [`cjsg_download()`](#juscraper.courts.tse.client.TSEScraper.cjsg_download) ou
+  pasta de `retomada`, cujas tabelas são juntadas.
+* **Retorna:**
+  Uma linha por decisão, com as colunas descritas em [`cjsg()`](#juscraper.courts.tse.client.TSEScraper.cjsg).
+* **Tipo de retorno:**
+  [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
 #### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
 
 Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
@@ -261,8 +377,54 @@ Filtros de `TSEScraper.baixar_inteiros_teores()`.
 
 * **Constraints:**
   - **tipo_do_item** = int | numpy.integer | float | str
-  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7fe0437b11c0>)
+  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7fdcc4aa59e0>)
   - **id_solto** = False
+
+#### model_post_init(context, `/`)
+
+This function is meant to behave like a BaseModel method to initialize private attributes.
+
+It takes context as an argument since that’s what pydantic-core passes when calling it.
+
+* **Parâmetros:**
+  * **self** (*BaseModel*) – The BaseModel instance.
+  * **context** (*Any*) – The context.
+* **Tipo de retorno:**
+  None
+
+### *pydantic model* juscraper.courts.tse.schemas.InputCJSGTSE
+
+Base: `SearchBase`, `DataJulgamentoMixin`, `DataPublicacaoMixin`, `RetomadaMixin`
+
+Filtros de `TSEScraper.cjsg()`; viram cláusulas da consulta Elasticsearch que o portal envia.
+
+#### BACKEND_DATE_FORMAT *: ClassVar[[str](https://docs.python.org/3/builtins/stdtypes.html#str)]* *= '%d/%m/%Y'*
+
+#### *field* tribunal *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)* *= 'tse'*
+
+`"tse"`, `"tres"` (os 27 TREs juntos) ou um TRE (`"tre-sp"`).
+
+#### *field* tipo_decisao *: NomeOuLista* *= None*
+
+Tipos de decisão, [pelo nome da opção](api-conventions.md#filtros-pelo-nome-da-opcao): Acórdão, Decisão monocrática, Sentença, Resolução, Decisão sem resolução. Sem valor, os que o portal marca por padrão (Acórdão, Resolução, Decisão sem resolução), que deixam de fora as decisões monocráticas e as sentenças.
+
+* **Constraints:**
+  - **func** = <function \_sem_item_vazio at 0x7fdcc54d0360>
+  - **json_schema_input_type** = PydanticUndefined
+
+#### *field* buscar_em *: NoneUsaOPadrao[BuscarEm]* *= 'ementa'*
+
+`inteiro_teor` soma o texto completo da decisão aos campos da busca padrão, como a caixa “Incluir inteiro teor” do portal; `None` usa o padrão.
+
+#### *field* tamanho_pagina *: NoneUsaOPadrao[TamanhoPagina]* *= 100*
+
+Cada página pede um token do captcha; `None` usa o padrão.
+
+* **Constraints:**
+  - **le** = 250
+  - **gt** = 0
+  - **func** = <function \_reject_bool at 0x7fdcc54d04a0>
+  - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)
 

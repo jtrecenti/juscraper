@@ -1,6 +1,6 @@
 # TSE: Tribunal Superior Eleitoral
 
-O que o juscraper coleta do TSE: inteiro teor de uma decisão e inteiros teores. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
+O que o juscraper coleta do TSE: jurisprudência (acórdãos), inteiro teor de uma decisão e inteiros teores. Tudo direto no Python, sem abrir o site e copiar resultado por resultado. Comece criando o raspador:
 
 ```python
 import juscraper as jus
@@ -14,10 +14,11 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 
 ``
 
-| Método                                                                                                                                | O que faz                                                             |
-|---------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------|
-| [`baixar_inteiro_teor`](../reference/tse.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor)       | Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.       |
-| [`baixar_inteiros_teores`](../reference/tse.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores) | Baixa o PDF do inteiro teor de várias decisões, uma linha por código. |
+| Método                                                                                                                                | O que faz                                                                      |
+|---------------------------------------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------|
+| [`cjsg`](../reference/tse.md#juscraper.courts.tse.client.TSEScraper.cjsg)                                     | Busca jurisprudência do TSE ou dos TREs no portal `jurisprudencia.tse.jus.br`. |
+| [`baixar_inteiro_teor`](../reference/tse.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor)       | Baixa o PDF do inteiro teor de uma decisão do TSE ou de um TRE.                |
+| [`baixar_inteiros_teores`](../reference/tse.md#juscraper.courts.tse.client.TSEScraper.baixar_inteiros_teores) | Baixa o PDF do inteiro teor de várias decisões, uma linha por código.          |
 
 ## O site que o juscraper consulta
 
