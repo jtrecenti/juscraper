@@ -79,9 +79,7 @@ pytestmark = pytest.mark.usefixtures("txtcaptcha_falso")  # o do TJMG; nos demai
 Chamada = Callable[[Path], Any]
 
 
-def _trf3(mocker) -> Chamada:
-    """Como ``tests/trf3/conftest.py``: o ``cjsg`` não monta o adapter de TLS e o ``responses`` intercepta."""
-    mocker.patch("juscraper.courts.trf3.cjsg_download.montar_tls_navegador", return_value=None)
+def _trf3(_mocker) -> Chamada:
     from tests.trf3._cjsg_contract import SEMESTRE, _semestre  # noqa: PLC0415 - o módulo importa o conftest do TRF3
 
     trf3_add_search(_semestre("medicamento"), "results_normal_page_01.html")
