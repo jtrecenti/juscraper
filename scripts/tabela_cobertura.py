@@ -1,4 +1,4 @@
-"""Gera, a partir do código, as tabelas de cobertura da documentação.
+"""Gera, a partir do código, as tabelas de cobertura do README e da documentação.
 
 Uso, na raiz do repositório::
 
@@ -13,9 +13,9 @@ público, é um endpoint de consulta e não é stub. Stub é o método cujo corp
 tirada a docstring, é só ``raise NotImplementedError(...)``: os tribunais o
 mantêm para a assinatura uniforme, mas ele não faz consulta nenhuma.
 
-As tabelas ficam entre os marcadores ``INICIO`` e ``FIM`` de
-``docs/tribunais.md``. Os avisos de bloqueio em volta das tabelas continuam
-editados à mão.
+O README agrupa os tribunais por consulta. A página ``docs/tribunais.md``
+lista todos os métodos por tribunal e agregador. Nos dois arquivos, só muda
+o trecho entre os marcadores ``INICIO`` e ``FIM``.
 ``tests/test_tabela_cobertura.py`` roda o modo ``--check``.
 """
 
@@ -36,6 +36,13 @@ import juscraper
 
 RAIZ = Path(__file__).resolve().parents[1]
 PAGINA = RAIZ / "docs" / "tribunais.md"
+README = RAIZ / "README.md"
+CONSULTAS = {
+    "cjsg": "Jurisprudência de 2º grau",
+    "cjpg": "Julgados de 1º grau",
+    "cpopg": "Processos de 1º grau pelo número",
+    "cposg": "Processos de 2º grau pelo número",
+}
 # Só as tabelas manuais com o mesmo contrato de métodos e disponibilidade.
 # As demais incluem filtros, notas ou listas parciais e exigem regra própria.
 NOTEBOOKS_MANUAIS = {
@@ -211,6 +218,16 @@ def bloco(grupos: dict[str, dict[str, list[str]]]) -> str:
     return "\n".join(linhas)
 
 
+def resumo(tribunais: dict[str, list[str]]) -> str:
+    """Mostra onde fazer cada consulta, sem repetir no README o catálogo por tribunal."""
+    siglas = sorted(tribunais, key=_chave_tribunal)
+    linhas = [INICIO, "", "| Consulta | Método | Tribunais |", "| --- | --- | --- |"]
+    for metodo, consulta in CONSULTAS.items():
+        fontes = ", ".join(sigla.upper() for sigla in siglas if metodo in tribunais[sigla])
+        linhas.append(f"| {consulta} | `{metodo}` | {fontes} |")
+    return "\n".join([*linhas, "", FIM])
+
+
 def substituir(texto: str, novo_bloco: str, caminho: Path) -> str:
     """Troca o trecho entre ``INICIO`` e ``FIM`` (inclusive) por ``novo_bloco``."""
     if texto.count(INICIO) != 1 or texto.count(FIM) != 1:
@@ -260,13 +277,19 @@ def main(argumentos: list[str] | None = None) -> int:
     if opcoes.json:
         sys.stdout.write(json.dumps(em_exibicao(grupos), ensure_ascii=False, indent=2) + "\n")
         return 0
-    texto = PAGINA.read_text(encoding="utf-8")
-    atualizado = substituir(texto, bloco(grupos), PAGINA)
+    divergentes = []
+    for caminho, tabela in ((README, resumo(grupos["tribunais"])), (PAGINA, bloco(grupos))):
+        texto = caminho.read_text(encoding="utf-8")
+        atualizado = substituir(texto, tabela, caminho)
+        if atualizado != texto:
+            divergentes.append(caminho.relative_to(RAIZ).as_posix())
+            if not opcoes.check:
+                caminho.write_text(atualizado, encoding="utf-8")
     if opcoes.check:
         notebooks = notebooks_divergentes(grupos)
-        if atualizado != texto:
+        if divergentes:
             sys.stderr.write(
-                f"Tabela de cobertura desatualizada em: {PAGINA.relative_to(RAIZ).as_posix()}"
+                f"Tabela de cobertura desatualizada em: {', '.join(divergentes)}"
                 ". Rode `uv run python scripts/tabela_cobertura.py`.\n"
             )
         if notebooks:
@@ -275,9 +298,7 @@ def main(argumentos: list[str] | None = None) -> int:
                 + ", ".join(caminho.relative_to(RAIZ).as_posix() for caminho in notebooks)
                 + ". Corrija só as linhas dos métodos afetados.\n"
             )
-        return int(atualizado != texto or bool(notebooks))
-    if atualizado != texto:
-        PAGINA.write_text(atualizado, encoding="utf-8")
+        return int(bool(divergentes or notebooks))
     return 0
 
 

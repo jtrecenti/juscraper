@@ -1,4 +1,4 @@
-"""Trava a tabela de cobertura da documentação contra o código.
+"""Confere a cobertura do README e da documentação contra o código.
 
 A tabela é gerada por ``scripts/tabela_cobertura.py``. Quando um tribunal ou
 endpoint entra, sai ou vira stub, ``test_documentacao_em_dia`` reprova até o
@@ -146,21 +146,30 @@ def test_heranca_e_stubs_na_cobertura():
 
 def test_check_reprova_tabela_desatualizada(tmp_path, monkeypatch):
     arquivo = tmp_path / "tribunais.md"
-    arquivo.write_text(
-        f"antes\n{tabela_cobertura.INICIO}\n| velho |\n{tabela_cobertura.FIM}\ndepois\n", encoding="utf-8"
-    )
+    readme = tmp_path / "README.md"
+    antigo = f"antes\n{tabela_cobertura.INICIO}\n| velho |\n{tabela_cobertura.FIM}\ndepois\n"
+    arquivo.write_text(antigo, encoding="utf-8")
+    readme.write_text(antigo, encoding="utf-8")
+    monkeypatch.setattr(tabela_cobertura, "README", readme)
     monkeypatch.setattr(tabela_cobertura, "RAIZ", tmp_path)
     monkeypatch.setattr(tabela_cobertura, "PAGINA", arquivo)
 
     assert tabela_cobertura.main(["--check"]) == 1
-    assert "| velho |" in arquivo.read_text(encoding="utf-8")
+    assert arquivo.read_text(encoding="utf-8") == readme.read_text(encoding="utf-8") == antigo
 
     assert tabela_cobertura.main([]) == 0
     texto = arquivo.read_text(encoding="utf-8")
     assert texto.startswith("antes\n")
     assert texto.endswith("\ndepois\n")
     assert "| TJMG     | cposg, cjsg |" in texto
+    resumo = readme.read_text(encoding="utf-8")
+    assert resumo.startswith("antes\n")
+    assert resumo.endswith("\ndepois\n")
+    assert "TJMG" in next(linha for linha in resumo.splitlines() if "`cposg`" in linha)
+    assert "TJMG" not in next(linha for linha in resumo.splitlines() if "`cpopg`" in linha)
     assert tabela_cobertura.main(["--check"]) == 0
+    readme.write_text(antigo, encoding="utf-8")
+    assert tabela_cobertura.main(["--check"]) == 1
 
 
 def test_marcadores_ausentes(tmp_path):

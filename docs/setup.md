@@ -1,17 +1,17 @@
 # Instalação e acesso
 
-Para a maioria dos tribunais, basta instalar o pacote com `pip install juscraper`
-(ou `uv add juscraper`, se você usa o gerenciador de projetos uv). Esta página
-explica onde rodar o juscraper, o que alguns tribunais pedem além disso (os
-extras opcionais e o login no gov.br do JusBR e do PDPJ) e quais portais
-bloqueiam o acesso automatizado.
+Recomendamos o [uv](https://docs.astral.sh/uv/). Em um projeto gerenciado pelo uv,
+instale a versão publicada com `uv add juscraper`. Se ainda não tem um projeto,
+siga os [primeiros passos](primeiros-passos.md).
 
-Se você já tem um ambiente virtual ativo, também pode usar `uv pip install juscraper`.
-Para testar a versão de desenvolvimento, instale o pacote diretamente do GitHub.
+Em um ambiente virtual ativo, use `uv pip install juscraper` ou `pip install juscraper`.
+Para testar a versão de desenvolvimento em um projeto uv, instale diretamente do GitHub.
 
 ```bash
-pip install git+https://github.com/jtrecenti/juscraper.git
+uv add git+https://github.com/jtrecenti/juscraper.git
 ```
+
+Com pip, o comando equivalente é `pip install git+https://github.com/jtrecenti/juscraper.git`.
 
 ## Onde rodar
 
@@ -61,13 +61,13 @@ por isso não vêm na instalação padrão. Eles são *extras*: partes opcionais
 juscraper que você instala só quando precisa.
 
 ```bash
-pip install 'juscraper[tls]'     # ou: uv add 'juscraper[tls]'
-pip install 'juscraper[navegador,captcha]'
+uv add 'juscraper[tls]'     # ou: pip install 'juscraper[tls]'
+uv add 'juscraper[navegador,captcha]'
 ```
 
 | Extra | O que instala | Quem precisa |
 |-------|---------------|--------------|
-| `navegador` | Playwright | STF (todos os métodos, a menos que o raspador receba um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `playwright install chromium`. Também o `auth_govbr()` do JusBR e do PDPJ (ver abaixo), que usa o navegador já instalado no computador. |
+| `navegador` | Playwright | STF (todos os métodos, a menos que o raspador receba um `waf_token`) e `cpopg` do TJPE (só quando o portal mostra o desafio do AWS WAF, o filtro de acesso da Amazon). Depois de instalar, rode `uv run playwright install chromium` (ou `playwright install chromium` no ambiente virtual ativo). Também o `auth_govbr()` do JusBR e do PDPJ (ver abaixo), que usa o navegador já instalado no computador. |
 | `tls` | curl_cffi | `cpopg` e `cposg` do TRF3 e `cposg` do TRF1. O `cjsg` do TRF3 usa o extra quando ele está instalado; sem ele, os pedidos podem esgotar o tempo limite. |
 | `captcha` | txtcaptcha | `cjsg` e `cposg` do TJMG (quando o portal pede o CAPTCHA numérico) e `cpopg` do TRF6. Ainda não instala no Python 3.15, porque o txtcaptcha depende do PyTorch. |
 
@@ -86,7 +86,7 @@ serviços do PDPJ. Você entra com a sua conta gov.br, o token é capturado e a
 janela fecha sozinha:
 
 ```bash
-pip install 'juscraper[navegador]'
+uv add 'juscraper[navegador]'
 ```
 
 ```python

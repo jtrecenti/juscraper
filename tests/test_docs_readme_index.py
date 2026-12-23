@@ -107,9 +107,8 @@ def test_avisos_de_bloqueio_detalhados():
     assert avisos == detalhados, "cada aviso ⚠️ tem o relato completo em docs/setup.md > Portais bloqueados"
 
 
-def test_readme_aponta_para_tribunais_sem_duplicar_tabelas_e_avisos():
+def test_readme_aponta_para_tribunais_sem_duplicar_status_e_avisos():
     texto = README.read_text(encoding="utf-8")
-    assert tabela_cobertura.INICIO not in texto
     assert "<!-- status:inicio -->" not in texto
     assert not _AVISO.search(texto)
     assert (TRIBUNAIS, "") in _links(README, texto)
