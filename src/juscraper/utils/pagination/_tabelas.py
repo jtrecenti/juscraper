@@ -67,6 +67,15 @@ def _ler(conteudo: bytes) -> dict[str, Any]:
     return dados
 
 
+def valor_da_primeira_linha(conteudo: bytes, coluna: str) -> object:
+    """O valor de ``coluna`` na primeira linha da tabela serializada; ``None`` sem a coluna ou sem linha."""
+    dados = _ler(conteudo)
+    if coluna not in dados["colunas"]:
+        return None
+    valores = dados["valores"][dados["colunas"].index(coluna)]
+    return valores[0] if valores else None
+
+
 def _para_pandas(colunas: list[str], tipos: list[str], valores: list[list[Any]]) -> pd.DataFrame:
     series = [pd.Series(coluna, dtype=tipo) for coluna, tipo in zip(valores, tipos, strict=True)]
     tabela = pd.concat(series, axis=1, ignore_index=True) if series else pd.DataFrame()

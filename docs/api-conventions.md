@@ -404,6 +404,14 @@ saiu na 0.7.0 e levanta `TypeError`:
 Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.
 
+### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
+
+`TJMTScraper.cjsg_parse(brutos, tipo_consulta=...)` nunca mudou a tabela: a
+API traz o tipo de cada documento, acórdão ou decisão monocrática. O
+argumento passa a emitir `DeprecationWarning` e sai na 0.9.0. Basta tirá-lo
+da chamada: `tjmt.cjsg_parse(brutos)`. O filtro `tipo_consulta` do `cjsg` e
+do `cjsg_download`, que escolhe o que a API busca, continua valendo.
+
 ### ComunicaCNJ `listar_comunicacoes`: de `numero_processo` para `processo` (depois da 0.7.0)
 
 O número do processo sai na coluna `processo`, o nome usado pelas buscas dos
@@ -1400,6 +1408,11 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   - o `existe` do PDPJ precisa de uma lista (um número solto levanta
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
+  - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
+    e `baixar_sentencas` do eSAJ, `baixar_inteiros_teores` do TSE e do STM),
+    a linha gravada sem falha cujo arquivo não está mais no caminho gravado
+    (porque foi apagado ou movido) é baixada de novo; se o novo pedido
+    falha, a linha sai sem caminho e com o `motivo_falha` dele;
   - o aviso de falhas é montado a partir da tabela lida da pasta, com menos
     detalhe do que as consultas da sessão.
 

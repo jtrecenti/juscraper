@@ -302,8 +302,9 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
             cjsg: Saída de :meth:`cjsg`, ou tabela com a coluna ``url_inteiro_teor``.
             diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
             retomada: Pasta da coleta retomável: cada linha vai para ela assim
-                que baixada, e repetir a chamada pede só as que faltam ou que
-                falharam por motivo passageiro.
+                que baixada, e repetir a chamada pede só as que faltam, que
+                falharam por motivo passageiro ou cujo PDF não está mais no
+                caminho gravado.
 
         Raises:
             pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
