@@ -766,6 +766,15 @@ def test_cposg_parse_pagina_sem_movimentacoes_avisa_e_le_o_resto():
     ]
 
 
+def test_cposg_lote_vazio_devolve_a_tabela_vazia(tmp_path):
+    """``cposg([])`` não pede nada nem cria a pasta, que o parse recusaria sem processo, como no ``cpopg([])``."""
+    tabela = jus.scraper("tjsp", download_path=str(tmp_path)).cposg([])
+
+    assert tabela.empty
+    assert list(tabela.columns) == CPOSG_COLUNAS_ORDENADAS
+    assert not (tmp_path / "cposg_composto").exists()
+
+
 def test_cposg_parse_manager_ignora_arquivos_do_cpopg(tmp_path):
     """No mesmo ``download_path``, o cpopg grava ``cpopg/<id>/``: o cposg só lê ``cposg/``.
 
