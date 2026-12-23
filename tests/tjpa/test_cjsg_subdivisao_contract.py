@@ -19,11 +19,11 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjpa import download
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from juscraper.courts.tjpa.subdivisao import Pedaco, marca_das_facetas, pedacos_do_dia, subdivisor
-from juscraper.utils.busca_com_teto import ForaDasListas, JanelaDaColeta, SubdivisaoAnotada
+from juscraper.utils.busca_com_teto import ForaDasListas, JanelaDaColeta, ListaDoIndice, SubdivisaoAnotada
 from juscraper.utils.facetas import FacetaQueNaoFechaError
 from tests._helpers import PortalComTeto, load_sample
 
@@ -31,6 +31,7 @@ HOJE = "2026-12-18"
 _DIA = "1970-01-01"
 _TJ, _TR = "tribunal de justiça do estado do pará", "turmas recursais dos juizados especiais"
 
+# O aviso da divisão tem teste próprio em tests/tjpa/test_cjsg_auto_chunk_contract.py; aqui é esperado.
 pytestmark = pytest.mark.filterwarnings("ignore:.*Ela será dividida por:UserWarning")
 
 
@@ -326,3 +327,157 @@ def test_pedaco_contado_pela_propria_pagina_e_conferido_quando_remontado():
     assert listas is not None
     with pytest.raises(FacetaQueNaoFechaError, match=r"contou 4 decisões para 'origem=turmas"):
         listas.listas[0](1)
+
+
+def _janela(anotada: SubdivisaoAnotada | None = None) -> JanelaDaColeta[dict]:
+    return JanelaDaColeta(date(1970, 1, 1), lambda buscar, pagina: buscar(pagina), anotada)
+
+
+def _so_pedacos(itens: list[Pedaco | ForaDasListas]) -> list[Pedaco]:
+    pedacos = [item for item in itens if isinstance(item, Pedaco)]
+    assert len(pedacos) == len(itens)
+    return pedacos
+
+
+def _do_dia(inp: InputCJSGTJPA, **filtros: str) -> InputCJSGTJPA:
+    return inp.model_copy(update={"data_julgamento_inicio": _DIA, "data_julgamento_fim": _DIA, **filtros})
+
+
+def test_faceta_que_chega_ao_limite_de_valores_cede_a_vez_a_completa():
+    """Na página real do dia 01/01/1970, a faceta de órgãos (completa) parte o dia antes da de relatores.
+
+    A de relatores traz 100 valores, o limite: pode ter deixado outros de fora. A de órgãos traz 24, abaixo de 250.
+    """
+    primeira = json.loads(load_sample("tjpa", "cjsg/dia_1970_julgamento_texto.json"))
+    assert len(primeira["data"]["facets"]["relatores"]) == 100
+
+    itens = pedacos_do_dia(
+        InputCJSGTJPA(pesquisa=""), date(1970, 1, 1), primeira, pedir=lambda _filtros: _pagina(5), teto=10_000
+    )
+    pedacos = _so_pedacos(itens)
+
+    orgaos = [item["value"] for item in primeira["data"]["facets"]["orgaosJulgadores"]]
+    assert [pedaco.filtros.orgao_julgador_colegiado for pedaco in pedacos] == orgaos
+    assert {pedaco.filtros.relator for pedaco in pedacos} == {None}
+
+
+def test_cada_origem_guarda_a_pagina_que_a_contou():
+    """Com as duas origens, a página 1 que conta cada uma fica no pedaço: a lista não a pede de novo."""
+    respostas = {_TJ: _pagina(4), _TR: _pagina(3)}
+
+    def da_origem(filtros: InputCJSGTJPA) -> dict:
+        assert filtros.origem is not None
+        return respostas[filtros.origem[0]]
+
+    itens = pedacos_do_dia(
+        InputCJSGTJPA(pesquisa="", origem=[_TJ, _TR]), date(1970, 1, 1), _pagina(10), pedir=da_origem, teto=10,
+    )
+    pedacos = _so_pedacos(itens)
+
+    assert [(pedaco.filtros.origem, pedaco.pagina) for pedaco in pedacos] == [
+        ([_TJ], respostas[_TJ]), ([_TR], respostas[_TR])
+    ]
+    assert all(pedaco.pagina is da_origem(pedaco.filtros) for pedaco in pedacos)
+
+
+def test_lista_devolve_a_pagina_1_guardada_sem_pedir_e_pede_as_outras():
+    primeira = _pagina(10)
+    pedidos: list[int] = []
+
+    def pedir_pagina(_filtros: InputCJSGTJPA, pagina_1based: int) -> dict:
+        pedidos.append(pagina_1based)
+        return _pagina(10)
+
+    listas = subdivisor(InputCJSGTJPA(pesquisa=""), pedir_pagina, 10)(primeira, _janela())
+
+    assert listas is not None
+    assert listas.listas[0](1) is primeira
+    assert pedidos == []
+    listas.listas[0](2)
+    assert pedidos == [2]
+
+
+def test_indice_que_muda_no_meio_da_coleta_nao_reprova_a_lista():
+    """A faceta foi contada antes da coleta longa: a lista com outro número abaixo do teto passa."""
+    primeira = _pagina(10, relatores=[("X", 6), ("Y", 4)])
+    outra_contagem = _pagina(5)
+
+    listas = subdivisor(InputCJSGTJPA(pesquisa=""), lambda _filtros, _pagina_1based: outra_contagem, 10)(
+        primeira, _janela()
+    )
+
+    assert listas is not None
+    assert listas.listas[0](1) is outra_contagem
+
+
+def test_lista_que_o_portal_nao_filtra_levanta_com_o_tribunal():
+    primeira = _pagina(10, relatores=[("X", 6), ("Y", 4)])
+
+    listas = subdivisor(InputCJSGTJPA(pesquisa=""), lambda _filtros, _pagina_1based: _pagina(10), 10)(
+        primeira, _janela()
+    )
+
+    assert listas is not None
+    with pytest.raises(FacetaQueNaoFechaError, match=r"^TJPA: a faceta contou 6 decisões") as erro:
+        listas.listas[0](1)
+    assert erro.value.tribunal == "TJPA"
+
+
+def test_o_que_fica_fora_das_listas_sai_com_elas_contadas_ou_remontadas():
+    """O ``ForaDasListas`` do pedaço que a faceta não cobre vai com as listas, e a retomada o devolve."""
+    inp = InputCJSGTJPA(pesquisa="")
+    primeira = _pagina(10, relatores=[("X", 12), ("Y", 3)])
+    do_relator = _pagina(10, relatores=[("X", 12)], orgaosJulgadores=[("O", 7), ("P", 4)])
+
+    listas = subdivisor(inp, lambda _filtros, _pagina_1based: do_relator, 10)(primeira, _janela())
+
+    assert listas is not None
+    assert listas.fora == [ForaDasListas("relator=X", 1)]
+    nomeadas = [lista for lista in listas.listas if isinstance(lista, ListaDoIndice)]
+    assert [lista.nome for lista in nomeadas] == [
+        "relator=X, orgao_julgador_colegiado=O", "relator=X, orgao_julgador_colegiado=P", "relator=Y"
+    ]
+
+    anotada = SubdivisaoAnotada([lista.descricao or "" for lista in nomeadas], listas.fora)
+    remontadas = subdivisor(inp, lambda _filtros, _pagina_1based: _pagina(3), 10)(primeira, _janela(anotada))
+
+    assert remontadas is not None
+    assert remontadas.fora == [ForaDasListas("relator=X", 1)]
+
+
+def test_pedaco_contado_pela_faceta_e_conferido_quando_remontado():
+    """A contagem da faceta vai para a descrição: remontada, a lista que volta com o dia inteiro levanta."""
+    inp = InputCJSGTJPA(pesquisa="")
+    primeira = _pagina(10)
+    pedaco = Pedaco(_do_dia(inp, relator="X"), 6)
+    anotada = SubdivisaoAnotada([pedaco.descrever(inp, marca_das_facetas(primeira))], [])
+
+    listas = subdivisor(inp, lambda _filtros, _pagina_1based: _pagina(10), 10)(primeira, _janela(anotada))
+
+    assert listas is not None
+    with pytest.raises(FacetaQueNaoFechaError, match=r"contou 6 decisões para 'relator=X'"):
+        listas.listas[0](1)
+
+
+def test_descricao_com_contagem_que_nao_e_numero_nao_se_remonta():
+    inp = InputCJSGTJPA(pesquisa="")
+    marca = marca_das_facetas(_pagina(10))
+    descricao = Pedaco(_do_dia(inp, relator="X"), 6).descrever(inp, marca)
+
+    assert Pedaco.ler(_do_dia(inp), descricao, marca) == Pedaco(_do_dia(inp, relator="X"), 6)
+    assert Pedaco.ler(_do_dia(inp), descricao.replace('"contagem": 6', '"contagem": "6"'), marca) is None
+
+
+def test_pagina_que_conta_o_pedaco_sem_a_contagem_levanta():
+    sem_contagem: dict = {"data": {"content": []}}
+
+    with pytest.raises(PaginaInesperadaError) as erro:
+        pedacos_do_dia(
+            InputCJSGTJPA(pesquisa="", origem=[_TJ, _TR]), date(1970, 1, 1), _pagina(10),
+            pedir=lambda _filtros: sem_contagem, teto=10,
+        )
+
+    assert str(erro.value) == (
+        "TJPA: a página que conta um pedaço do dia subdividido não traz a contagem de resultados."
+    )
+    assert (erro.value.tribunal, erro.value.etapa, erro.value.pagina) == ("TJPA", "contagem", 1)

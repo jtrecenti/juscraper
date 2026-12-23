@@ -7,7 +7,7 @@ contrato vale igual nos tres caminhos de execucao:
 * janela curta (download direto);
 * janela longa (> 366 dias), em que o auto-chunk divide a busca em
   janelas. Antes da correcao, o erro nascia dentro do download de cada
-  janela, ``run_chunked_search`` o engolia como falha de janela e o
+  janela, a divisão em janelas o engolia como falha de janela e o
   usuario recebia um DataFrame vazio com ``UserWarning``;
 * ``count_only=True``, que desvia para o probe de contagem.
 

@@ -25,7 +25,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.celula import celula_vazia
+from juscraper.common.celula import celula_vazia
 from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 from tests._helpers import avisos_de_falha, relogio_do_intervalo
 from tests._numeros_de_processo_nas_consultas import CONSULTAS
@@ -149,7 +149,7 @@ def test_tse_codigo_recusado_sai_sem_pedido_nem_espera(mocker, tmp_path):
     with responses.RequestsMock() as rsps, pytest.warns(UserWarning, match="entrada_invalida"):
         # Código inválido de propósito.
         df = jus.scraper("tse", sleep_time=SLEEP_TIME).baixar_inteiros_teores(
-            ["abc", None], str(tmp_path)  # type: ignore[list-item]
+            ["abc", None], str(tmp_path)  # type: ignore[list-item]  # códigos inválidos de propósito
         )
 
     assert not rsps.calls

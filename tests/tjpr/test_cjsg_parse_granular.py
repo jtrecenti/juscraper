@@ -10,9 +10,10 @@ import pytest
 import requests
 from bs4 import BeautifulSoup
 
+import juscraper.core.html as modulo_html
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import BotChallengeBlockedError
-from juscraper.courts.tjpr.download import VISUALIZAR_URL
+from juscraper.courts.tjpr.download import VISUALIZAR_URL, buscador_de_ementa
 from juscraper.courts.tjpr.exceptions import EmentaPendenteWarning
 from juscraper.courts.tjpr.parse import EMENTA_PENDENTE, _ementa_pendente, cjsg_parse
 from tests._helpers import load_sample
@@ -157,7 +158,7 @@ def test_cjsg_parse_fetches_full_ementa_with_injected_request(mocker, criterio, 
     result = cjsg_parse(
         [PAGINA_COM_BORDAS],
         criterio=criterio,
-        request_fn=request_fn,
+        buscar_ementa=buscador_de_ementa(request_fn),
     )
 
     assert result.loc[0, "ementa"] == "Ementa curta sem expansão."
@@ -197,7 +198,7 @@ def test_cjsg_parse_recusa_resposta_que_nao_e_a_ementa(mocker, corpo):
     result = cjsg_parse(
         [PAGINA_COM_BORDAS],
         criterio="dano moral",
-        request_fn=request_fn,
+        buscar_ementa=buscador_de_ementa(request_fn),
     )
 
     assert result["ementa"].loc[1].startswith(f"{TRUNCATED_WITH_ID}\n[Erro ao buscar ementa completa: ")
@@ -212,7 +213,7 @@ def test_cjsg_parse_keeps_truncated_ementa_after_row_request_error(mocker):
     result = cjsg_parse(
         [PAGINA_COM_BORDAS],
         criterio="dano moral",
-        request_fn=request_fn,
+        buscar_ementa=buscador_de_ementa(request_fn),
     )
 
     assert result.loc[1, "ementa"] == (
@@ -232,7 +233,7 @@ def test_cjsg_parse_erro_do_raspador_na_ementa_completa_fica_na_linha(mocker):
     result = cjsg_parse(
         [PAGINA_COM_BORDAS],
         criterio="dano moral",
-        request_fn=request_fn,
+        buscar_ementa=buscador_de_ementa(request_fn),
     )
 
     assert result.loc[1, "ementa"] == f"{TRUNCATED_WITH_ID}\n[Erro ao buscar ementa completa: contrato inválido]"
@@ -252,7 +253,7 @@ def test_cjsg_parse_falha_que_nao_e_da_linha_sobe(mocker, erro):
         cjsg_parse(
             [PAGINA_COM_BORDAS],
             criterio="dano moral",
-            request_fn=request_fn,
+            buscar_ementa=buscador_de_ementa(request_fn),
         )
 
 
@@ -311,3 +312,19 @@ def test_pagina_sem_ementa_pendente_nao_avisa():
 def test_ementa_pendente_ignora_caixa_acento_e_espacos(texto, pendente):
     """O aviso de ementa não liberada é reconhecido pela chave de comparação, não pelo texto exato."""
     assert _ementa_pendente(texto) is pendente
+
+
+def test_cjsg_parse_nao_compila_seletor_css_por_decisao():
+    """O id ``div#ementa<id>`` não entra no cache de seletores CSS, evitando crescimento por decisão."""
+    modulo_html._compilar_css.cache_clear()  # noqa: SLF001 - mede o crescimento do cache sob teste
+    modulo_html._compilar_css_primeiro.cache_clear()  # noqa: SLF001 - mede o crescimento do cache sob teste
+    df = cjsg_parse(
+        [
+            load_sample("tjpr", "cjsg/results_normal_page_01.html"),
+            load_sample("tjpr", "cjsg/results_normal_page_02.html"),
+        ]
+    )
+
+    assert len(df) == 80
+    assert modulo_html._compilar_css.cache_info().currsize <= 10  # noqa: SLF001 - mede o cache sob teste
+    assert modulo_html._compilar_css_primeiro.cache_info().currsize <= 10  # noqa: SLF001 - mede o cache sob teste

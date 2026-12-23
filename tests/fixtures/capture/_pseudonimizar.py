@@ -57,7 +57,7 @@ import html
 import json
 import logging
 import re
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
@@ -573,6 +573,7 @@ _ROTULO_DE_REPRESENTANTE = (
     r"advogad[oa]s?|adv|procurador(?:a|es|as)?|proc|curador(?:a|es)?|defensor(?:a|es)?"
     r"|representantes?(?:\s*\(s\))?(?: polo (?:ativo|passivo))?"
 )
+# Em minúsculas, sem ``re.I``: ver :func:`_rotulos`.
 _ROTULO = re.compile(
     rf"(?<![\w.])(?:(?P<representante>{_ROTULO_DE_REPRESENTANTE})|(?:{_ROTULO_DE_PARTE}))\.?"
     r"(?:\s*\([^()\n]{0,8}\))*(?:\s+d[oa]s?(?:\([oa]s?\))?\s+[^\W\d_]+)?(?:\s*\d{1,2})?[ \t\xa0]*:"
@@ -581,8 +582,21 @@ _ROTULO = re.compile(
     # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO".
     r"|\b(?:requerid|ajuizad|propost|movid|interpost|impetrad|oferecid|apresentad|formulad|promovid|manejad"
     r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])\b|\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b",
-    re.I,
 )
+# As letras que o ``re.I`` também casa com "i" e "s" e que o ``lower`` não troca, ou troca por duas ("İ").
+_COMO_NO_RE_I = str.maketrans("İıſ", "iis")
+
+
+def _rotulos(legivel: str) -> list[re.Match[str]]:
+    """Os rótulos de ``legivel``, procurados no texto em minúsculas, com as mesmas posições.
+
+    As letras do padrão são todas minúsculas. Com ``re.I``, cada começo de palavra tentaria as
+    dezenas de rótulos um a um; sem ele, o rótulo que não começa pela letra é pulado na hora, e a
+    busca leva menos da metade do tempo, com os mesmos achados (o grupo achado vem em minúsculas).
+    """
+    return list(_ROTULO.finditer(legivel.translate(_COMO_NO_RE_I).lower()))
+
+
 # Onde termina o trecho do rótulo, além do rótulo seguinte e da quebra de linha.
 _FIM_DO_TRECHO = re.compile(
     r"(?i:\b(?:relator[a]?|revisor[a]?|redator[a]?|desembargador[a]?|ju[íi]z[a]?|ministr[oa]|ementa"
@@ -746,7 +760,7 @@ def nomes_por_rotulo(texto: str) -> Nomes:
     maiúsculas depois do rótulo, o órgão) fica de fora.
     """
     legivel = _texto_legivel(texto)
-    rotulos = list(_ROTULO.finditer(legivel))
+    rotulos = _rotulos(legivel)
     partes: list[str] = []
     representantes: list[str] = []
     for indice, rotulo in enumerate(rotulos):
@@ -1107,13 +1121,23 @@ class Familia:
         return casa_com(caminho, self.padroes)
 
 
+@cache
+def _no_repositorio(caminho: Path) -> str | None:
+    """``caminho`` relativo à raiz do repositório, ou ``None`` fora dele (teste com tmp_path).
+
+    Guardado por processo: o ``resolve`` consulta o disco, e a coleta da guarda dos samples
+    confere cada sample contra todas as famílias.
+    """
+    try:
+        return caminho.resolve().relative_to(REPO_ROOT).as_posix()
+    except ValueError:
+        return None
+
+
 def casa_com(caminho: Path, padroes: Iterable[str]) -> bool:
     """Se ``caminho`` (no repositório) casa com algum dos ``padroes`` relativos à raiz."""
-    try:
-        relativo = caminho.resolve().relative_to(REPO_ROOT).as_posix()
-    except ValueError:  # fora do repositório (teste com tmp_path)
-        return False
-    return any(fnmatch(relativo, padrao) for padrao in padroes)
+    relativo = _no_repositorio(caminho.absolute())  # o relativo resolvido na pasta de agora
+    return relativo is not None and any(fnmatch(relativo, padrao) for padrao in padroes)
 
 
 _ESAJ = "tests/tj[a-z][a-z]/samples"
@@ -1373,7 +1397,7 @@ def _opcoes_em_vigor() -> dict[str, tuple[str, ...]]:
 @contextmanager
 def _bloco(
     *, pseudonimiza: bool, ignorar: Iterable[str], partes: Iterable[str], representantes: Iterable[str]
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     de_fora = _opcoes_em_vigor()
     opcoes = {
         # Um nome só, passado sem a tupla, não vira uma letra por item.
@@ -1392,7 +1416,7 @@ def _bloco(
 @contextmanager
 def lote_pseudonimizado(
     ignorar: Iterable[str] = (), partes: Iterable[str] = (), representantes: Iterable[str] = ()
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     """Junta o que ``dump`` gravaria no bloco e grava tudo pseudonimizado ao sair.
 
     Os arquivos de um processo citam os mesmos nomes, e só alguns trazem a
@@ -1411,7 +1435,7 @@ def lote_pseudonimizado(
 @contextmanager
 def gravacao_conjunta(
     ignorar: Iterable[str] = (), partes: Iterable[str] = (), representantes: Iterable[str] = ()
-) -> Iterator[None]:
+) -> Generator[None, None, None]:
     """Grava ao sair, e só se nada falhar, os arquivos já pseudonimizados no bloco.
 
     Junta vários processos, cada um no seu :func:`lote_pseudonimizado` (ou

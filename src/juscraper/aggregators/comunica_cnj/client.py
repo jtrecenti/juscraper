@@ -64,22 +64,20 @@ class ComunicaCNJScraper(HTTPScraper):
 
     def __init__(
         self,
-        verbose: int = 1,
-        sleep_time: float = 0.5,
         *,
+        sleep_time: float = 0.5,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
     ) -> None:
         """Cria o raspador.
 
         Args:
-            verbose: Nível de log; ``0`` silencia as mensagens informativas.
             sleep_time: Pausa, em segundos, antes de cada página depois da
                 primeira. Default 0,5.
             politica: Ajustes por campo dos perfis HTTP do raspador (ver
                 :class:`~juscraper.core.http.RequestPolicy`), por exemplo
                 ``{"listagem": {"timeout": 60, "max_retries": 5}}``.
         """
-        super().__init__("ComunicaCNJ", verbose=verbose, sleep_time=sleep_time, politica=politica)
+        super().__init__("ComunicaCNJ", sleep_time=sleep_time, politica=politica)
         logger.info("ComunicaCNJScraper initialized.")
 
     def _configure_session(self, session: requests.Session) -> None:
@@ -208,8 +206,7 @@ class ComunicaCNJScraper(HTTPScraper):
 
         def _contagem(dados: object) -> Contagem[int]:
             contagem = RESPOSTA.contagem(dados, resultados_por_pagina=inp.itens_por_pagina, tribunal="ComunicaCNJ")
-            if self.verbose:
-                logger.info("ComunicaCNJ: %d resultados em %d paginas.", contagem.n_resultados, contagem.n_pags)
+            logger.info("ComunicaCNJ: %d resultados em %d paginas.", contagem.n_resultados, contagem.n_pags)
             busca.avisar_contagem_no_teto(inp.paginas_normalizadas, contagem.n_resultados, contagem.n_pags)
             return contagem
 

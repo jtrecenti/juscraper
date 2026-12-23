@@ -9,7 +9,7 @@ from responses.matchers import json_params_matcher
 import juscraper as jus
 from juscraper.courts.tjpa.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjpa.exceptions import FiltroDeDataIncompletoWarning
-from juscraper.courts.tjpa.schemas import InputCJSGTJPA
+from juscraper.courts.tjpa.schemas import ORIGENS, TIPOS, InputCJSGTJPA, _catalogo
 from tests._helpers import corpo_json_enviado, load_sample
 
 
@@ -70,7 +70,7 @@ def test_cjsg_all_filters_land_in_json_body(mocker):
         "origem": ["turmas recursais dos juizados especiais"],
         "tipo": ["acórdão"],
         "page": 0,
-        "size": 25,
+        "size": 100,
         "sortBy": "datapublicacao",
         "sortOrder": "asc",
         "relator": "LUANA DE NAZARETH AMARAL HENRIQUES SANTALICES",
@@ -232,3 +232,20 @@ def test_origem_e_tipo_vazios_viram_none(campo):
 def test_origem_e_tipo_recusam_item_vazio(campo, valor):
     with pytest.raises(ValidationError, match=f"{campo} não aceita item vazio"):
         InputCJSGTJPA(pesquisa="dano moral", **{campo: valor})
+
+
+@pytest.mark.parametrize(("campo", "valores", "digitado", "do_catalogo"), [
+    ("tipo", TIPOS, "ACORDAO", "acórdão"),
+    ("origem", ORIGENS, "Turmas Recursais dos Juizados Especiais", "turmas recursais dos juizados especiais"),
+])
+def test_catalogo_leva_o_nome_ao_valor_e_recusa_o_de_fora(campo, valores, digitado, do_catalogo):
+    """O catálogo leva o nome ao valor do portal e recusa o de fora dele com o tribunal, o campo e a dica.
+
+    Montado na hora: o ``CATALOGOS`` do módulo é montado na importação, que o teste de mutação não confere.
+    """
+    catalogo = _catalogo(campo, valores)
+
+    assert catalogo.valores([digitado]) == [do_catalogo]
+    with pytest.raises(ValueError, match=f"^TJPA cjsg: {campo} 'xyz' não está no catálogo do portal") as erro:
+        catalogo.valores(["xyz"])
+    assert str(erro.value).endswith(" O portal devolve 0 resultados, sem erro, para valor fora dele.")

@@ -14,16 +14,6 @@ from __future__ import annotations
 import inspect
 import warnings
 from collections.abc import Callable, Sequence
-from pathlib import Path
-
-import pydantic
-
-_RAIZES_PULADAS = (Path(__file__).resolve().parent.parent, Path(pydantic.__file__).resolve().parent)
-
-
-def _dentro_do_pacote(arquivo: str) -> bool:
-    caminho = Path(arquivo).resolve()
-    return any(caminho.is_relative_to(raiz) for raiz in _RAIZES_PULADAS)
 
 
 def avisar(mensagem: str, categoria: type[Warning] = UserWarning) -> None:
@@ -38,7 +28,10 @@ def avisar(mensagem: str, categoria: type[Warning] = UserWarning) -> None:
     nivel = 2
     atual = inspect.currentframe()
     quadro = atual.f_back if atual is not None else None
-    while quadro is not None and _dentro_do_pacote(quadro.f_code.co_filename):
+    while quadro is not None:
+        pacote = quadro.f_globals.get("__name__", "").partition(".")[0]
+        if pacote not in {"juscraper", "pydantic"}:
+            break
         quadro = quadro.f_back
         nivel += 1
     warnings.warn(mensagem, categoria, stacklevel=nivel)
@@ -47,7 +40,7 @@ def avisar(mensagem: str, categoria: type[Warning] = UserWarning) -> None:
 def listar_com_resto(primeiros: Sequence[str], total: int, resto: Callable[[int], str] = str) -> str:
     """Os ``primeiros`` de ``total`` itens, separados por vírgula, e ``" e mais <n>"`` quando há mais.
 
-    O corte "e mais N" das mensagens que listam páginas (``utils/pagination/selecao.py``),
+    O corte "e mais N" das mensagens que listam páginas (``common/selecao.py``),
     arquivos (``utils/pagination/retomada.py``) e dias (``utils/divisao_por_data.py``);
     cada uma escolhe quantos lista. ``resto`` escreve o número que sobra, com a
     unidade quando ela muda com ele (``"1 dia"``, ``"3 dias"``). A lista de falhas

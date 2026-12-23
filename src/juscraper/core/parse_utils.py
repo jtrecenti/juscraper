@@ -16,7 +16,7 @@ import html
 import re
 from collections.abc import Iterable
 from datetime import date, datetime, time
-from typing import TYPE_CHECKING, Any, TypeVar, overload
+from typing import TYPE_CHECKING, Any, Protocol, TypeVar, overload
 
 import pandas as pd
 
@@ -123,14 +123,20 @@ def _linhas_do_html(
     text: str, *, preservar_quebras: bool = False, decode_entities: bool = True
 ) -> list[str]:
     """Linhas não vazias do texto de ``text``, como :func:`html_para_texto` as separa."""
-    text = _SEM_TEXTO_RE.sub("", text)
-    if preservar_quebras:
+    if "<" in text:
+        text = _SEM_TEXTO_RE.sub("", text)
+        if preservar_quebras:
+            text = text.replace("\r", _SEPARADOR_DE_LINHA).replace("\n", _SEPARADOR_DE_LINHA)
+        text = _TAG_BLOCO_RE.sub(_SEPARADOR_DE_LINHA, text)
+        text = _TAG_ABERTA_RE.sub("", _TAG_CELULA_RE.sub(" ", text))
+    elif preservar_quebras:
         text = text.replace("\r", _SEPARADOR_DE_LINHA).replace("\n", _SEPARADOR_DE_LINHA)
-    text = _TAG_BLOCO_RE.sub(_SEPARADOR_DE_LINHA, text)
-    text = _TAG_ABERTA_RE.sub("", _TAG_CELULA_RE.sub(" ", text))
-    if decode_entities:
+    if decode_entities and "&" in text:
         text = html.unescape(text)
     text = normalizar_texto(text)
+    if _SEPARADOR_DE_LINHA not in text:
+        uma = " ".join(text.split())
+        return [uma] if uma else []
     linhas = (" ".join(linha.split()) for linha in text.split(_SEPARADOR_DE_LINHA))
     return [linha for linha in linhas if linha]
 
@@ -176,6 +182,17 @@ _DATA_BR_RE = re.compile(
 )
 
 
+def _data_br_sem_hora(texto: str) -> date | None:
+    if len(texto) == 10 and texto[2] == "/" and texto[5] == "/" and texto.isascii():
+        dia_s, mes_s, ano_s = texto[0:2], texto[3:5], texto[6:10]
+        if dia_s.isdigit() and mes_s.isdigit() and ano_s.isdigit():
+            try:
+                return date(int(ano_s), int(mes_s), int(dia_s))
+            except ValueError:
+                return None
+    return None
+
+
 def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
     """``date`` de ``DD/MM/AAAA`` estrito; ``None`` fora do formato ou em data impossível.
 
@@ -198,11 +215,15 @@ def ler_data_br(valor: object, *, com_hora: bool = False) -> date | None:
         >>> ler_data_br("1/2/24") is None
         True
     """
-    lido = _data_e_hora_br(valor)
-    if lido is None:
+    if not isinstance(valor, str):
         return None
-    dia, hora = lido
-    return dia if hora is None or com_hora else None
+    texto = valor.strip()
+    if len(texto) == 10:
+        return _data_br_sem_hora(texto)
+    if not com_hora:
+        return None
+    lido = _data_e_hora_br(texto)
+    return None if lido is None else lido[0]
 
 
 def _data_e_hora_br(valor: object) -> tuple[date, time | None] | None:
@@ -355,6 +376,11 @@ def esvaziar_data_ausente(df: pd.DataFrame, cols: list[str], marcador: date) -> 
     return df
 
 
+def _ler_data_br_ou_nat(valor: object) -> object:
+    lido = ler_data_br(valor)
+    return pd.NaT if lido is None else lido
+
+
 def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     """Coage colunas ``DD/MM/AAAA`` para ``date`` com a regra estrita de :func:`ler_data_br`.
 
@@ -368,10 +394,12 @@ def coerce_br_date_columns(df: pd.DataFrame, cols: list[str]) -> pd.DataFrame:
     Returns:
         O próprio ``df``.
     """
+    if df.empty:
+        return df
     for col in cols:
         if col in df.columns:
-            df[col] = df[col].map(ler_data_br)
-    return coerce_date_columns(df, cols)
+            df[col] = pd.Series([_ler_data_br_ou_nat(valor) for valor in df[col]], index=df.index, dtype=object)
+    return df
 
 
 def traduzir_c1_cp1252(texto: str) -> str:
@@ -437,7 +465,14 @@ def juntar_tabelas(tabelas: Iterable[pd.DataFrame], vazia: pd.DataFrame) -> pd.D
     return pd.concat(cheias, ignore_index=True) if cheias else vazia
 
 
-def corpo_json(resposta: requests.Response) -> object:
+class RespostaComJson(Protocol):
+    """Resposta HTTP capaz de decodificar o corpo JSON."""
+
+    def json(self) -> object:
+        """Decodifica o corpo JSON da resposta."""
+
+
+def corpo_json(resposta: RespostaComJson) -> object:
     """O corpo JSON decodificado da ``resposta``; ``None`` quando ele não é JSON.
 
     Para passar a :func:`~juscraper.utils.pagination.exigir_pagina`, que recusa

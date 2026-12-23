@@ -15,13 +15,15 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from functools import cached_property, partial
 from pathlib import Path
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, Protocol
 from urllib.parse import urljoin
 
 import lxml.html
 import requests
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.caminhos import safe_path_component
+from ...common.cnj import clean_cnj, format_cnj, split_cnj
 from ...core.download import baixar_pdf, erro_de_gravacao, gravar_textos, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError
 from ...core.failures import (
@@ -31,9 +33,8 @@ from ...core.failures import (
     motivo_falha_ou_inesperada,
 )
 from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
+from ...core.http import RaspadorHTTP
 from ...core.intervalo import IntervaloEntrePedidos
-from ...utils import safe_path_component
-from ...utils.cnj import clean_cnj, format_cnj, split_cnj
 from ...utils.pagination import PaginaEsperada, exigir_pagina
 from .falhas_processo import NaRetomada, baixar_processos
 from .pasta import documentos_vinculados, pdf_pela_pasta
@@ -50,8 +51,21 @@ from .processo import (
 from .tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
-    from .cpopg import EsajCpopgScraper
     from .schemas import InputCPOPGDownloadEsaj
+
+
+class _RaspadorCpopg(RaspadorHTTP, Protocol):
+    """Contrato estrutural do raspador do cpopg do eSAJ (:class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper`)."""
+
+    BASE_URL: str
+    TRIBUNAL_NAME: str
+    session: requests.Session
+    sleep_time: float
+
+    @property
+    def intervalo_entre_pedidos(self) -> IntervaloEntrePedidos:
+        """Relógio que controla a pausa entre pedidos do raspador."""
+
 
 logger = logging.getLogger('juscraper.cpopg_download')
 
@@ -85,7 +99,7 @@ class _Portal:
     """O eSAJ de um tribunal no download: a sessão, a raiz e as conferências das páginas.
 
     O ``PaginaInesperadaError`` das conferências é falha passageira
-    (:func:`~.tentativas.falha_passageira`): :func:`cpopg_download_html_single`
+    (:func:`~.tentativas.falha_passageira`): :func:`baixar_um_cpopg`
     refaz a busca, como na falha de rede.
     """
 
@@ -128,7 +142,7 @@ class DownloadDoCpopg:
             ``None`` usa :func:`links_da_busca`.
     """
 
-    raspador: EsajCpopgScraper
+    raspador: _RaspadorCpopg
     pasta: str
     baixar_movimentacoes: bool = True
     pecas: _PecasPublicas | None = None
@@ -183,7 +197,7 @@ class _PecasPublicas:
     sessão anterior não é pedido de novo.
 
     Cada pedido de documento sai a ``sleep_time`` ou mais do fim do anterior
-    (``intervalo``, o do lote em :func:`cpopg_download_html`); o primeiro de
+    (``intervalo``, o do lote em :func:`baixar_cpopg`); o primeiro de
     um processo, do fim das movimentações.
     """
 
@@ -228,8 +242,8 @@ class _PecasPublicas:
             self.falhas.pop(chave, None)
 
 
-def cpopg_download_html(
-    raspador: EsajCpopgScraper,
+def baixar_cpopg(
+    raspador: _RaspadorCpopg,
     inp: InputCPOPGDownloadEsaj,
     download_path: str,
     *,
@@ -278,7 +292,7 @@ def cpopg_download_html(
 
     def baixar(id_cnj: str) -> bool:
         try:
-            cpopg_download_html_single(id_cnj, lote)
+            baixar_um_cpopg(id_cnj, lote)
         except _ProcessoNaoEncontradoError:
             return False
         return True
@@ -305,7 +319,7 @@ def cpopg_download_html(
             )
 
 
-def cpopg_download_html_single(id_cnj: str, lote: DownloadDoCpopg) -> str:
+def baixar_um_cpopg(id_cnj: str, lote: DownloadDoCpopg) -> str:
     """Baixa em HTML um processo da Consulta de Processos de Primeiro Grau (CPOPG) do eSAJ.
 
     Refaz a busca só na falha passageira, como o cposg
@@ -509,7 +523,7 @@ def _gravar_documentos(documentos: dict[str, str], caminho: str, id_limpo: str) 
 
     Uma falha no meio não deixa na pasta parte dos documentos, nem um
     ``.html`` vazio, e o teste de "já baixado" em
-    :func:`cpopg_download_html_single` continua valendo (#455). O erro de
+    :func:`baixar_um_cpopg` continua valendo (#455). O erro de
     disco sai ``ErroDeGravacaoError`` (``erro_de_gravacao``).
     """
     # O temporário (``<nome>.html.tmp``) que uma queda deixa não entra no glob do parse (``*.html``).
@@ -643,7 +657,7 @@ def _pagina_movimentacoes(portal: _Portal, codigo_processo: str, cursor: str | N
             response=resposta,
         )
     if 'mensagemErroMovimentacoes' in resposta.text:
-        # Falha passageira: cpopg_download_html_single refaz a busca, que
+        # Falha passageira: baixar_um_cpopg refaz a busca, que
         # reabre o processo na sessão.
         raise PaginaInesperadaError(
             f"{portal.tribunal} {_ROTA_MOVIMENTACOES}: o eSAJ recusou as movimentações do processo {codigo_processo}.",

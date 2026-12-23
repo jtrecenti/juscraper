@@ -67,7 +67,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=8.3.5",
-    # Só para conferir utils.texto.para_ascii contra ele; o pacote não depende dele (GPLv2+).
+    # Só para conferir common.texto.para_ascii contra ele; o pacote não depende dele (GPLv2+).
     "unidecode>=1.3.8",
     "pytest-cov>=4.0.0",
     "pytest-asyncio>=0.21.0",
@@ -241,7 +241,6 @@ disable = [
     "too-many-public-methods",
     "too-many-nested-blocks",
     "too-many-positional-arguments",
-    "unknown-option-value",
     "import-error",
     "no-member",
     "unused-argument",
@@ -394,7 +393,7 @@ markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",
     "integration: hits live external services (run with '-m integration')",
     "release: comprehensive tests run before major releases (deselect with '-m \"not release\"')",
-    "vcr: uses pytest-recording cassettes",
+    "gate: análise estática cujo resultado não depende da versão do Python nem do sistema; no CI roda só na perna de cobertura (CONTRIBUTING.md, Testes e CI)",
     "anti_bot: integration test prone to anti-bot blocking (e.g. Akamai on TRF PJe); a BotChallengeBlockedError is reported as xfail (env-dependent on the client IP), so a real regression still fails loudly",
 ]
 filterwarnings = [
@@ -423,6 +422,11 @@ timeout = 300
 
 [tool.coverage.run]
 source = ["src"]
+# sys.monitoring (PEP 669): na suíte com `-n 4`, 52,7 s em vez dos 67,7 s do ctrace, com o mesmo total (98,20%). O
+# Python 3.11 não tem sys.monitoring e volta ao ctrace; sem o disable_warnings, o aviso de lá vira erro pelo
+# filterwarnings da suíte e derruba o `pytest --cov`.
+core = "sysmon"
+disable_warnings = ["no-sysmon"]
 omit = [
     "*/tests/*",
     "*/test_*",
@@ -433,15 +437,11 @@ omit = [
 # Piso da cobertura total, um ponto abaixo dos 95% medidos quando o workflow
 # Testes chegou (#101). A perna de cobertura do CI reprova abaixo dele.
 fail_under = 94
+# Só o que nunca roda por desenho. O `pragma: no cover` traz o motivo na linha,
+# conferido pelo scripts/check_lint_policy.py.
 exclude_lines = [
     "pragma: no cover",
-    "def __repr__",
-    "if self.debug:",
-    "if settings.DEBUG",
-    "raise AssertionError",
     "raise NotImplementedError",
-    "if 0:",
-    "if __name__ == .__main__.:",
     "class .*\\bProtocol\\):",
     "@(abc\\.)?abstractmethod",
 ]

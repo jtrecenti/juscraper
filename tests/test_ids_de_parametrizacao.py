@@ -20,6 +20,13 @@ def test_bytes_binarios_sem_id_explicito_reprovam_a_coleta(valor):
         pytest_make_parametrize_id(valor, "corpo")
 
 
-@pytest.mark.parametrize("valor", [*TEXTOS, "\x00"])
-def test_bytes_de_texto_e_outros_valores_ficam_com_o_id_do_pytest(valor):
-    assert pytest_make_parametrize_id(valor, "corpo") is None
+@pytest.mark.parametrize(
+    ("valor", "esperado"),
+    [(b"", ""), (b"2972172", "2972172"), (TEXTOS[2], "<html>Ac\\xc3\\xb3rd\\xc3\\xa3o</html>\n\t")],
+)
+def test_bytes_de_texto_saem_escapados_como_o_pytest_os_escaparia(valor, esperado):
+    assert pytest_make_parametrize_id(valor, "corpo") == esperado
+
+
+def test_outros_valores_ficam_com_o_id_do_pytest():
+    assert pytest_make_parametrize_id("\x00", "corpo") is None

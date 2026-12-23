@@ -4,12 +4,12 @@ from collections.abc import Callable
 from contextlib import AbstractContextManager
 from functools import partial
 
+from juscraper.common.cnj import clean_cnj
+from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.utils.cnj import clean_cnj
-from juscraper.utils.opcoes import Opcao, Opcoes
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
@@ -343,19 +343,8 @@ _DATATABLE_ID_SELECTORS: tuple[str, ...] = (
 )
 
 
-def _extract_datatable_id(html: str, nome: str = _ACORDAOS) -> str:
-    """O id JSF da tabela ``nome`` na página de resultados, pela cascata de :data:`_DATATABLE_ID_SELECTORS`."""
-    dtid = _achar_datatable_id(html, nome)
-    if dtid is None:
-        raise RuntimeError(
-            "Could not find the results datatable id "
-            f"(formPesquisa:j_idtNNN:{nome}) on the TJRR results page."
-        )
-    return dtid
-
-
 def _achar_datatable_id(html: str, nome: str) -> str | None:
-    """O id da tabela ``nome`` pela cascata de :func:`_extract_datatable_id`; ``None`` quando a página não a tem."""
+    """O id JSF da tabela ``nome`` pela cascata de :data:`_DATATABLE_ID_SELECTORS`; ``None`` se a página não a tem."""
     for pattern in _DATATABLE_ID_SELECTORS:
         match = re.search(pattern.replace("{nome}", nome), html)
         if match:
@@ -421,7 +410,7 @@ def _paginate(
 def _div_da_tabela(doc: HtmlElement, dtid: str, nome: str) -> HtmlElement:
     """O ``div`` da tabela ``nome``, cujo id a cascata leu como ``dtid``.
 
-    A cascata de :func:`_extract_datatable_id` também acha o id fora de um
+    A cascata de :func:`_achar_datatable_id` também acha o id fora de um
     atributo ``id`` (no script do PrimeFaces); se ele não é o do ``div``, vale
     o ``div`` cujo id termina em ``:<nome>``.
 

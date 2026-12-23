@@ -29,9 +29,9 @@ class TestIdJusticaTribunalToAlias:
             alias = ID_JUSTICA_TRIBUNAL_TO_ALIAS[("6", f"{i:02d}")]
             assert alias.startswith("api_publica_tre-")
 
-    def test_tre_dft_alias_oficial(self):
-        # A wiki oficial do DataJud usa "tre-dft" (não "tre-df")
-        assert ID_JUSTICA_TRIBUNAL_TO_ALIAS[("6", "07")] == "api_publica_tre-dft"
+    def test_tre_df_usa_o_indice_que_existe(self):
+        """Conferido ao vivo em 22/12/2026: ``api_publica_tre-dft`` devolve 404, ``api_publica_tre-df`` responde."""
+        assert ID_JUSTICA_TRIBUNAL_TO_ALIAS[("6", "07")] == "api_publica_tre-df"
 
 
 class TestJusticaMilitarDaUniao:
@@ -48,9 +48,8 @@ class TestJusticaMilitarDaUniao:
 
 
 class TestTreDfAliasConveniencia:
-    def test_tre_df_resolve_para_dft(self):
-        # Sigla popular TRE-DF deve resolver para o alias oficial tre-dft
-        assert TRIBUNAL_TO_ALIAS["TRE-DF"] == "api_publica_tre-dft"
+    def test_tre_df_resolve_para_o_indice_tre_df(self):
+        assert TRIBUNAL_TO_ALIAS["TRE-DF"] == "api_publica_tre-df"
 
     def test_tre_df_e_tre_dft_apontam_pro_mesmo_alias(self):
         assert TRIBUNAL_TO_ALIAS["TRE-DF"] == TRIBUNAL_TO_ALIAS["TRE-DFT"]
@@ -64,9 +63,9 @@ class TestTribunalToAlias:
 
     def test_todos_tres(self):
         assert "TSE" in TRIBUNAL_TO_ALIAS
-        # 27 TREs (DFT é alias especial)
+        # 27 TREs
         ufs = [
-            "AC", "AL", "AM", "AP", "BA", "CE", "DFT", "ES", "GO",
+            "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO",
             "MA", "MG", "MS", "MT", "PA", "PB", "PE", "PI", "PR",
             "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO",
         ]
@@ -124,6 +123,8 @@ class TestCodigoDaUf:
             if justica != id_justica or codigo == "00":
                 continue
             uf = alias.removeprefix(prefixo)
+            # O índice do TJ do DF leva o "t" de Territórios (``tjdft``); o do TRE, não (``tre-df``).
+            uf = "dft" if uf == "df" else uf
             assert ID_JUSTICA_TRIBUNAL_TO_ALIAS[("8", codigo)] == f"api_publica_tj{uf}", (justica, codigo)
 
     def test_cnj_do_tjmg_consulta_o_indice_do_tjmg(self):

@@ -14,9 +14,9 @@ from typing import Any, NamedTuple
 import numpy as np
 import pandas as pd
 from pydantic import ValidationError
-from tqdm import tqdm
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...core.base import BaseScraper, exigir_inteiro_positivo, recusar_argumentos_desconhecidos
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -31,7 +31,6 @@ from ...core.failures import (
 )
 from ...core.http import nova_sessao, timeout_em_tupla, timeout_valido
 from ...core.pecas import avisar_falhas_da_tabela
-from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...utils.pagination import exigir_pagina
 from ...utils.pagination.retomada import (
     OpcoesDaPasta,
@@ -70,10 +69,9 @@ class TRF6Scraper(BaseScraper):
 
     BASE_URL = "https://eproc1g.trf6.jus.br/eproc/"
 
-    def __init__(  # noqa: PLR0913 - um parâmetro por ajuste público do raspador
+    def __init__(
         self,
-        verbose: int = 0,
-        download_path: str | None = None,
+        *,
         sleep_time: float = 1.0,
         max_captcha_attempts: int | np.integer = 3,
         max_captcha_esgotado_seguidos: int | np.integer | None = 3,
@@ -83,8 +81,6 @@ class TRF6Scraper(BaseScraper):
         """Configura a sessão da consulta pública.
 
         Args:
-            verbose: Nível de log.
-            download_path: Diretório de downloads.
             sleep_time: Pausa entre CNJs, em segundos.
             max_captcha_attempts: Captchas tentados por CNJ antes de ele sair
                 com ``captcha_esgotado``.
@@ -116,8 +112,6 @@ class TRF6Scraper(BaseScraper):
         super().__init__("TRF6")
         self.session = nova_sessao()
         self.session.headers.update(HEADERS)
-        self.set_verbose(verbose)
-        self.set_download_path(download_path)
         self.sleep_time = sleep_time
         self.max_captcha_attempts = max_captcha_attempts
         self.max_captcha_esgotado_seguidos = max_captcha_esgotado_seguidos
@@ -147,7 +141,7 @@ class TRF6Scraper(BaseScraper):
     def _baixar(self, cnjs: list[str], retomada: Retomada | None = None) -> list[_Consulta]:
         """Detalhe HTML e motivo de falha de cada CNJ, na ordem da entrada; com ``retomada``, na pasta."""
         return consultar_em_lote(
-            tqdm(cnjs, desc="TRF6 cpopg"),
+            cnjs,
             LoteDeItens[str, _Consulta](
                 self._consultar,
                 lambda _cnj, motivo: _Consulta(None, motivo),
@@ -157,6 +151,7 @@ class TRF6Scraper(BaseScraper):
                 valido=numero_de_processo_valido,
             ),
             retomada=retomada,
+            descricao="TRF6 cpopg",
         )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF6, cnjs: list[str]) -> str:

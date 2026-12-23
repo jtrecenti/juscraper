@@ -9,8 +9,8 @@ desse caso (:meth:`~juscraper.utils.busca_com_teto.BuscaComTeto.avisar_contagem_
 """
 from __future__ import annotations
 
-from ...core.avisos import avisar
-from .selecao import Paginas, maior_pagina
+from ...common.avisos import avisar
+from ...common.selecao import Paginas, maior_pagina
 
 
 def _as_primeiras_paginas(teto: int) -> str:

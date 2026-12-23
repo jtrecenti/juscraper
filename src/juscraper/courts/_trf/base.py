@@ -18,10 +18,10 @@ import numpy as np
 import pandas as pd
 import requests
 from pydantic import ValidationError
-from tqdm import tqdm
 
+from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...core.anti_bot import BROWSER_HEADERS
-from ...core.base import exigir_inteiro_positivo, recusar_kwargs_sem_efeito
+from ...core.base import PastaDeDownloadMixin, exigir_inteiro_positivo, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_RESPOSTA_INESPERADA,
@@ -34,7 +34,6 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
-from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...utils.pagination.retomada import (
     OpcoesDaPasta,
     PastaDeRetomada,
@@ -99,7 +98,7 @@ class _SessaoDasPecas:
     redirecionadas: int = 0
 
 
-class TRFConsultaScraper(HTTPScraper):
+class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
     """Consulta pública JSF do PJe (1º grau); a subclasse define os atributos abaixo."""
 
     #: Raiz da instalação, ``https://.../consultapublica/`` (com a barra final).
@@ -117,7 +116,7 @@ class TRFConsultaScraper(HTTPScraper):
 
     def __init__(
         self,
-        verbose: int = 0,
+        *,
         download_path: str | None = None,
         sleep_time: float = 1.0,
         max_renovacoes_falhas_seguidas: int | np.integer | None = 2,
@@ -126,8 +125,8 @@ class TRFConsultaScraper(HTTPScraper):
         """Configura a sessão da consulta pública.
 
         Args:
-            verbose: Nível de log.
-            download_path: Diretório de downloads.
+            download_path: Pasta das peças do :meth:`cpopg` quando ``diretorio``
+                é omitido; com ``None``, uma pasta temporária é criada no primeiro uso.
             sleep_time: Intervalo mínimo, em segundos, entre o fim de um
                 pedido e o começo do seguinte.
             max_renovacoes_falhas_seguidas: Renovações seguidas da sessão que
@@ -143,11 +142,10 @@ class TRFConsultaScraper(HTTPScraper):
         exigir_inteiro_positivo("max_renovacoes_falhas_seguidas", max_renovacoes_falhas_seguidas, aceita_none=True)
         super().__init__(
             self.TRIBUNAL_NAME,
-            verbose=verbose,
-            download_path=download_path,
             sleep_time=sleep_time,
             **kwargs,
         )
+        self.set_download_path(download_path)
         self.max_renovacoes_falhas_seguidas = max_renovacoes_falhas_seguidas
         # Ids do formulário da sessão atual; ``None`` pede um novo GET do formulário.
         self._field_ids: FormFieldIds | None = None
@@ -263,7 +261,7 @@ class TRFConsultaScraper(HTTPScraper):
         """
         self._renovacoes_falhas = 0
         return consultar_em_lote(
-            tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} cpopg"),
+            cnjs,
             LoteDeItens[str, _Consulta](
                 lambda cnj: self._consultar(cnj, pecas_dir),
                 # A renovação que falha nas peças encerra o lote numa linha lida, sem motivo.
@@ -275,6 +273,7 @@ class TRFConsultaScraper(HTTPScraper):
                 valido=numero_de_processo_valido,
             ),
             retomada=retomada,
+            descricao=f"{self.TRIBUNAL_NAME} cpopg",
         )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF, cnjs: list[str], pecas_dir: str | None) -> str:

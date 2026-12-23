@@ -1,4 +1,5 @@
 """Caracterização offline da busca HTML CPOPG e das tentativas de download."""
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import Mock, call
 
@@ -7,20 +8,21 @@ import pytest
 import requests
 
 import juscraper as jus
+from juscraper.core import failures as _laco_de_itens
 from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.html import HtmlElement, parse_html
 from juscraper.courts._esaj import falhas_processo as _falhas
+from juscraper.courts._esaj.cpopg_download import (
+    DownloadDoCpopg,
+    baixar_cpopg,
+    baixar_um_cpopg,
+    links_da_busca,
+)
 from juscraper.courts._esaj.falhas_processo import motivo_do_processo
 from juscraper.courts._esaj.prazos import TIMEOUT as _TIMEOUT
 from juscraper.courts._esaj.processo import MarcacaoInesperadaError
 from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
-from juscraper.courts.tjsp.cpopg_download import (
-    DownloadDoCpopg,
-    cpopg_download_html,
-    cpopg_download_html_single,
-    links_da_busca,
-)
 from tests._helpers import load_sample
 
 CNJ = "1000000-00.2024.8.26.0001"
@@ -54,17 +56,17 @@ def _raspador(sessao: Mock, sleep_time: float):
 
 
 def _baixar_um(sessao: Mock, tmp_path, sleep_time: float, extrair=None, **opcoes):
-    """``cpopg_download_html_single`` de ``CNJ`` com a sessão e o extrator de links injetados."""
+    """``baixar_um_cpopg`` de ``CNJ`` com a sessão e o extrator de links injetados."""
     lote = DownloadDoCpopg(_raspador(sessao, sleep_time), str(tmp_path), get_links_callback=extrair, **opcoes)
-    return cpopg_download_html_single(CNJ, lote)
+    return baixar_um_cpopg(CNJ, lote)
 
 
 def _baixar_lote(mocker, sessao: Mock, tmp_path, ids: list, extrair=None, **opcoes):
-    """``cpopg_download_html`` de ``ids`` sem pausa; o extrator de links entra no lugar de ``links_da_busca``."""
+    """``baixar_cpopg`` de ``ids`` sem pausa; o extrator de links entra no lugar de ``links_da_busca``."""
     if extrair is not None:
         mocker.patch("juscraper.courts._esaj.cpopg_download.links_da_busca", extrair)
     inp = InputCPOPGDownloadEsaj(id_cnj=ids, **opcoes)
-    return cpopg_download_html(_raspador(sessao, 0), inp, str(tmp_path))
+    return baixar_cpopg(_raspador(sessao, 0), inp, str(tmp_path))
 
 
 def _sopa_recebida(extrair: Mock) -> str:
@@ -429,7 +431,7 @@ def test_aviso_dos_documentos_sai_tambem_quando_o_lote_para_num_erro_que_propaga
             return ""
         raise ImportError("cannot import name 'x'")
 
-    mocker.patch("juscraper.courts._esaj.cpopg_download.cpopg_download_html_single", side_effect=baixar)
+    mocker.patch("juscraper.courts._esaj.cpopg_download.baixar_um_cpopg", side_effect=baixar)
     with pytest.warns(UserWarning, match=f"{CNJ_LIMPO}/123: timeout"), pytest.raises(ImportError):
         _baixar_lote(
             mocker, Mock(), tmp_path, [CNJ, "2000000-00.2024.8.26.0001"], download_pecas=True,
@@ -440,11 +442,11 @@ def test_interrupcao_depois_do_bloqueio_registra_os_cnjs_pulados(tmp_path, mocke
     """O CNJ que o bloqueio deixou sem pedido entra no registro já no laço, e a interrupção seguinte não o perde."""
     ids = [CNJ, "2000000-00.2024.8.26.0001", "3000000-00.2024.8.26.0001"]
 
-    def tqdm_interrompido(iteravel, **_kwargs):
+    def interrompido(iteravel):
         yield from list(iteravel)[:2]
         raise KeyboardInterrupt
 
-    mocker.patch.object(_falhas, "tqdm", tqdm_interrompido)
+    mocker.patch.object(_laco_de_itens, "tqdm", lambda iteravel, **_kwargs: nullcontext(interrompido(iteravel)))
     registrar = mocker.patch.object(_falhas, "registrar_falhas")
     baixar = Mock(side_effect=BotChallengeBlockedError("https://esaj.tjsp.jus.br", "bloqueado"))
     with pytest.raises(KeyboardInterrupt):

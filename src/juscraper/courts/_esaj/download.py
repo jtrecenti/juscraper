@@ -7,17 +7,17 @@ from __future__ import annotations
 
 import shutil
 import tempfile
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from functools import partial
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from ...core.download import gravar_arquivo
 from ...core.html import HtmlElement, parse_html
-from ...core.http import USER_AGENT_DO_JUSCRAPER, requisitar_pelo_raspador
+from ...core.http import USER_AGENT_DO_JUSCRAPER, RaspadorHTTP, requisitar_pelo_raspador
 from ...utils.pagination import (
     ConferenciaDePaginas,
     Contagem,
@@ -38,9 +38,27 @@ from .parse import (
 if TYPE_CHECKING:
     import requests
 
+    from ...core.intervalo import IntervaloEntrePedidos
     from ...utils.pagination.retomada import Retomada
-    from .base import EsajSearchScraper
     from .schemas import InputCJSGEsajBase
+
+
+class _RaspadorCjsg(RaspadorHTTP, Protocol):
+    """Contrato estrutural do raspador do cjsg do eSAJ (:class:`~juscraper.courts._esaj.base.EsajSearchScraper`)."""
+
+    BASE_URL: str
+    CJSG_RESULTADOS_POR_PAGINA: int
+    tribunal_name: str
+    sleep_time: float
+
+    @property
+    def download_path(self) -> str:
+        """Pasta padrão dos arquivos baixados."""
+
+    @property
+    def intervalo_entre_pedidos(self) -> IntervaloEntrePedidos:
+        """Relógio que controla a pausa entre pedidos do raspador."""
+
 
 HEADERS_DO_ESAJ: Mapping[str, str] = MappingProxyType({
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -49,7 +67,7 @@ HEADERS_DO_ESAJ: Mapping[str, str] = MappingProxyType({
     "Upgrade-Insecure-Requests": "1",
     "User-Agent": USER_AGENT_DO_JUSCRAPER,
 })
-"""Os headers de todo pedido do raspador ao eSAJ (``headers_por_perfil`` de :class:`EsajSearchScraper`)."""
+"""Os headers de todo pedido do raspador ao eSAJ (``headers_por_perfil`` de ``EsajSearchScraper``)."""
 
 
 def citar_pasta(erro: BaseException, pasta: str | Path) -> None:
@@ -60,7 +78,7 @@ def citar_pasta(erro: BaseException, pasta: str | Path) -> None:
 
 
 @contextmanager
-def pasta_da_chamada(download_path: str, endpoint: str) -> Iterator[Path]:
+def pasta_da_chamada(download_path: str, endpoint: str) -> Generator[Path, None, None]:
     """Pasta nova ``<download_path>/<endpoint>/<AAAAMMDDhhmmss>_<sufixo>`` para um download.
 
     Própria de cada chamada: a do mesmo segundo leria as páginas desta, e o
@@ -85,7 +103,7 @@ def pasta_da_chamada(download_path: str, endpoint: str) -> Iterator[Path]:
         raise
 
 
-def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisao: str) -> str:
+def fetch_cjsg_first_page(*, scraper: _RaspadorCjsg, body: dict, tipo_decisao: str) -> str:
     """Abre a busca pelo POST e lê a primeira página, também usada na contagem sem download."""
     link_cjsg = f"{scraper.BASE_URL}cjsg/resultadoCompleta.do"
     intervalo = scraper.intervalo_entre_pedidos
@@ -98,7 +116,7 @@ def fetch_cjsg_first_page(*, scraper: EsajSearchScraper, body: dict, tipo_decisa
 
 def download_cjsg_pages(
     *,
-    scraper: EsajSearchScraper,
+    scraper: _RaspadorCjsg,
     inp: InputCJSGEsajBase,
     body: dict,
     diretorio: str | Path | None,
@@ -159,7 +177,7 @@ def _gravar_pagina_cjsg(pasta: Path, pag: int, html: str) -> None:
     gravar_arquivo(html.encode("latin1"), pasta / f"cjsg_{pag:05d}.html")
 
 
-def _pedir_pagina_cjsg(scraper: EsajSearchScraper, tipo_decisao: str, pag: int) -> requests.Response:
+def _pedir_pagina_cjsg(scraper: _RaspadorCjsg, tipo_decisao: str, pag: int) -> requests.Response:
     """A página ``pag`` da busca do cjsg já aberta, em latin1 (o mesmo pedido com e sem ``retomada``).
 
     O pedido sai a ``sleep_time`` ou mais do fim do anterior da instância (``scraper.intervalo_entre_pedidos``).

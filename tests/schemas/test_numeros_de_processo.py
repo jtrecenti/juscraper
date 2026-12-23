@@ -28,7 +28,7 @@ import pytest
 from pydantic import BaseModel, ValidationError
 from pydantic.fields import FieldInfo
 
-from juscraper.core.celula import celula_vazia
+from juscraper.common.celula import celula_vazia
 from juscraper.schemas import NumeroDeProcessoConferido
 from juscraper.schemas.lote import IdsDoLote
 from tests.schemas._filtro_de_lista_sem_item_vazio import _tem_lista
@@ -78,7 +78,7 @@ def test_a_varredura_acha_as_consultas():
     """Sem esta conferência, um erro na leitura das anotações esvaziaria a varredura em silêncio."""
     ids = {caso.id for caso in CAMPOS}
     esperados = {
-        "InputCPOPGTJSP.id_cnj",
+        "InputCPOPGEsaj.id_cnj",
         "InputCPOSGTJMG.id_cnj",
         "InputCpopgTRF.id_cnj",
         "InputCposgTRF1.id_cnj",
@@ -89,7 +89,7 @@ def test_a_varredura_acha_as_consultas():
         "InputContarProcessosDataJud.numero_processo",
     }
     assert esperados <= ids
-    assert len(ids) >= 14
+    assert len(ids) >= 13
 
 
 @pytest.mark.parametrize(("schema", "campo"), CAMPOS)

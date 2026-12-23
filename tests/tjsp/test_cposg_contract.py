@@ -1,4 +1,4 @@
-"""Offline contract tests for TJSP cposg (``method='html'``).
+"""Offline contract tests for TJSP cposg.
 
 HTML flow: GET ``cposg/open.do`` → GET ``cposg/search.do``, which returns
 the process page itself or a modal/listing whose processes each come from
@@ -8,6 +8,7 @@ movements to ``carregarMovimentacoesAjax.do`` (five rows per page, next page
 by ``cursor``), which the scraper follows and writes into the saved HTML.
 """
 import warnings
+from contextlib import nullcontext
 
 import pandas as pd
 import pytest
@@ -46,7 +47,7 @@ from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pastas_da_
 CPOSG_BASICOS_MIN = {"id_original", "classe", "status"}
 
 
-# ---------- method='html' -----------------------------------------------
+# ---------- consulta ----------------------------------------------------
 
 @responses.activate
 def test_cposg_html_simple_response(tmp_path, mocker):
@@ -55,7 +56,7 @@ def test_cposg_html_simple_response(tmp_path, mocker):
     _registrar_busca()
     _registrar_movimentacoes()
 
-    df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg(CNJ, method="html")
+    df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg(CNJ)
 
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
@@ -95,7 +96,7 @@ def test_cposg_html_movimentacoes_fora_do_formato_falha_alto(tmp_path, mocker, c
     with pytest.warns(
         UserWarning, match=rf"TJSPScraper\.cposg: 1 consulta\(s\) de processo falharam.*{CNJ}: resposta_inesperada",
     ):
-        df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg(CNJ, method="html")
+        df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg(CNJ)
 
     assert df[["processo", "motivo_falha"]].to_dict("records") == [
         {"processo": CNJ, "motivo_falha": "resposta_inesperada"},
@@ -118,14 +119,14 @@ def test_cposg_html_pagina_seguinte_fora_do_formato_nao_corta_a_lista(tmp_path, 
     )
 
     with pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada"):
-        df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg(CNJ, method="html")
+        df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg(CNJ)
 
     assert df["motivo_falha"].tolist() == ["resposta_inesperada"]
     assert "a página 2 veio sem #metaPaginaMovimentacoes" in caplog.text
 
 
 @responses.activate
-def test_cposg_download_html_usa_diretorio_sem_alterar_download_path(tmp_path, mocker):
+def test_baixar_cposg_usa_diretorio_sem_alterar_download_path(tmp_path, mocker):
     """O destino alternativo do HTML não deve alterar o destino configurado."""
     mocker.patch("time.sleep")
     _registrar_busca()
@@ -134,7 +135,7 @@ def test_cposg_download_html_usa_diretorio_sem_alterar_download_path(tmp_path, m
     alternativo = tmp_path / "alternativo"
     scraper = jus.scraper("tjsp", download_path=str(caminho))
 
-    scraper.cposg_download(CNJ, method="html", diretorio=alternativo)
+    scraper.cposg_download(CNJ, diretorio=alternativo)
 
     assert (alternativo / "cposg").is_dir()
     assert not (caminho / "cposg").exists()
@@ -614,8 +615,8 @@ def test_cposg_preserva_arquivos_que_ja_estavam_em_download_path(tmp_path, mocke
         )
     alheios = arquivos_alheios(tmp_path, "cposg")
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", UserWarning)
+    aviso = pytest.warns(UserWarning, match=f"{CNJ}: resposta_inesperada") if falha else nullcontext()
+    with aviso:
         df = jus.scraper("tjsp", download_path=str(tmp_path)).cposg(CNJ)
 
     esperado: list[str | None] = ["resposta_inesperada"] if falha else [None]

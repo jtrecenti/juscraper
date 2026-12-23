@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import TYPE_CHECKING, Any, Generic, TypeVar
 
-from juscraper.core.avisos import avisar
+from juscraper.common.avisos import avisar
 from juscraper.core.failures import descrever_erro
 from juscraper.utils.pagination import Contagem, Paginas, contagem_pelos_resultados, descrever_paginas, maior_pagina
 

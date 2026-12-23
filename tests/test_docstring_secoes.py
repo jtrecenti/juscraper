@@ -18,7 +18,7 @@ import inspect
 import griffe
 import pytest
 
-from juscraper.utils.texto import para_ascii
+from juscraper.common.texto import para_ascii
 from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 
 # Nome em português, sem acento e em minúsculas, -> cabeçalho que o griffe reconhece.

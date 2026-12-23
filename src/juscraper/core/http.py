@@ -19,7 +19,8 @@ import threading
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
-from typing import Any, ClassVar, TypeAlias, TypeVar
+from importlib.metadata import version
+from typing import Any, ClassVar, Protocol, TypeAlias, TypeVar
 
 import numpy as np
 import requests
@@ -28,7 +29,6 @@ from requests.structures import CaseInsensitiveDict
 from urllib3.exceptions import ProtocolError
 from urllib3.response import HTTPResponse
 
-from juscraper import __version__
 from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
 from juscraper.core.exceptions import (
     CredencialRecusadaError,
@@ -84,7 +84,7 @@ def timeout_valido(valor: object, *, aceita_none: bool = True) -> bool:
 
 _T = TypeVar("_T")
 
-USER_AGENT_DO_JUSCRAPER = f"juscraper/{__version__} (https://github.com/jtrecenti/juscraper)"
+USER_AGENT_DO_JUSCRAPER = f"juscraper/{version('juscraper')} (https://github.com/jtrecenti/juscraper)"
 """O ``User-Agent`` da sessão de todo raspador (:class:`HTTPScraper`); o de navegador é o de :mod:`.waf`."""
 
 
@@ -223,7 +223,7 @@ class _AdapterNoPrazo(BaseAdapter):
 
         O corpo já guardado fica como está; o pedido abandonado para no pedaço seguinte.
         """
-        # pylint: disable=protected-access
+        # pylint: disable=protected-access  # o requests não tem API pública para gravar o corpo lido
         if isinstance(resposta._content, bytes):  # noqa: SLF001 - o corpo guardado do requests
             return
         pedacos = []
@@ -371,7 +371,15 @@ def nova_sessao() -> requests.Session:
     return sessao
 
 
-def requisitar_pelo_raspador(scraper: HTTPScraper) -> Callable[..., requests.Response]:
+class RaspadorHTTP(Protocol):
+    """Contrato estrutural do raspador HTTP aceito por :func:`requisitar_pelo_raspador`."""
+
+    @property
+    def _request_with_retry(self) -> RequestFn:
+        """Executa uma requisição HTTP com retry exponencial."""
+
+
+def requisitar_pelo_raspador(scraper: RaspadorHTTP) -> RequestFn:
     """O ``_request_with_retry`` de ``scraper``, para o módulo do pacote que baixa por um raspador recebido.
 
     O código dos raspadores chama ``self._request_with_retry``; um ``download.py``
@@ -495,8 +503,6 @@ class HTTPScraper(BaseScraper):
         self,
         tribunal_name: str = "",
         *,
-        verbose: int = 0,
-        download_path: str | None = None,
         sleep_time: float = 1.0,
         politica: Mapping[str, Mapping[str, Any]] | None = None,
         **kwargs: Any,
@@ -505,9 +511,6 @@ class HTTPScraper(BaseScraper):
 
         Args:
             tribunal_name: Sigla do tribunal; vazio usa o nome da classe.
-            verbose: Nível de log; ``0`` silencia as mensagens informativas.
-            download_path: Pasta dos arquivos baixados; com ``None``, uma pasta
-                temporária é criada no primeiro uso.
             sleep_time: Pausa, em segundos, entre requisições sucessivas.
             politica: Ajustes por campo dos perfis de ``perfis_http``, como
                 ``{"cjsg": {"timeout": 60}}``.
@@ -525,8 +528,6 @@ class HTTPScraper(BaseScraper):
             "User-Agent": USER_AGENT_DO_JUSCRAPER,
         })
         self._configure_session(self.session)
-        self.set_verbose(verbose)
-        self.set_download_path(download_path)
         self.sleep_time = sleep_time
         self._intervalo = IntervaloEntrePedidos()
 

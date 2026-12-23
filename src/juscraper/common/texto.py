@@ -1,5 +1,6 @@
 """Remoção de acentos, transliteração para ASCII e chave de comparação de texto, sem dependência externa."""
 
+import re
 import unicodedata
 
 #: Exceções à decomposição NFKD, geradas a partir do ``unidecode``; os blocos
@@ -120,6 +121,10 @@ _SIMBOLOS = str.maketrans({
     "≥": ">=",
 })
 
+# Só o texto com algum símbolo da tabela passa por ``str.translate``: no Python,
+# ``translate`` com dicionário consulta o mapa em cada caractere de strings não-ASCII.
+_SIMBOLOS_RE = re.compile("[" + "".join(re.escape(chr(codigo)) for codigo in _SIMBOLOS) + "]")
+
 
 def para_ascii(texto: str) -> str:
     """Leva ``texto`` a ASCII: tira acentos e troca símbolos tipográficos.
@@ -142,7 +147,11 @@ def para_ascii(texto: str) -> str:
         >>> para_ascii("“GUERRILHA DO ARAGUAIA” – PROVIDÊNCIAS")
         '"GUERRILHA DO ARAGUAIA" - PROVIDENCIAS'
     """
-    decomposto = unicodedata.normalize("NFKD", texto.translate(_SIMBOLOS))
+    if texto.isascii():
+        return texto
+    if _SIMBOLOS_RE.search(texto) is not None:
+        texto = texto.translate(_SIMBOLOS)
+    decomposto = unicodedata.normalize("NFKD", texto)
     return decomposto.encode("ascii", "ignore").decode("ascii")
 
 
@@ -168,6 +177,8 @@ def sem_acento(texto: str) -> str:
         >>> para_ascii("2ª Câmara Cível")
         '2a Camara Civel'
     """
+    if texto.isascii():
+        return texto
     return "".join(char for char in unicodedata.normalize("NFD", texto) if not unicodedata.combining(char))
 
 

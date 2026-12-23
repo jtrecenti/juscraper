@@ -1,0 +1,114 @@
+"""Gate de custo de importação (*import bleed*) do pacote, dos schemas e dos módulos L0.
+
+Cada teste roda um subprocesso Python limpo e confere ``sys.modules`` depois do
+``import``:
+
+- ``import juscraper`` e ``import juscraper.aggregators`` não podem puxar
+  dependências pesadas nem nenhum raspador (``.client``).
+- ``import juscraper.schemas`` segue uma catraca explícita de dependências
+  pesadas (apenas ``pydantic``, ``pandas`` e ``numpy``); qualquer nova
+  dependência pesada reprova, assim como manter uma já eliminada.
+- Todos os módulos L0 (``src/juscraper/common/``) têm orçamento vazio: zero
+  dependências pesadas no import.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from importlib.metadata import version
+from pathlib import Path
+
+import pytest
+
+import juscraper
+from juscraper import aggregators
+from tests._ast_do_pacote import arquivos_do_pacote
+
+MODULOS_L0: tuple[str, ...] = tuple(rel for _, rel in arquivos_do_pacote() if rel.startswith("common/"))
+
+DEPENDENCIAS_PESADAS: frozenset[str] = frozenset(
+    {
+        "lxml",
+        "cssselect",
+        "pandas",
+        "numpy",
+        "requests",
+        "urllib3",
+        "pydantic",
+        "tqdm",
+        "jwt",
+        "playwright",
+        "curl_cffi",
+    }
+)
+
+# Catraca de `import juscraper.schemas`: só dependências inerentes aos contratos.
+ORCAMENTO_SCHEMAS: dict[str, str] = {
+    "pydantic": "permanente: schemas/ define modelos pydantic da API pública",
+    "pandas": "schemas/lote.py (NAO_SAO_COLECAO e assinatura com DataFrame)",
+    "numpy": "schemas/types.py (rejeita np.bool_) e transitivo do pandas",
+}
+
+
+def _importar(codigo: str) -> set[str]:
+    """Devolve os módulos presentes após executar o import em um interpretador novo."""
+    script = f"import sys; antes = set(sys.modules); {codigo}; print(' '.join(sys.modules.keys() - antes))"
+    resultado = subprocess.run(
+        [sys.executable, "-c", script], capture_output=True, encoding="utf-8", check=True,
+    )
+    return set(resultado.stdout.split())
+
+
+def _conferir_orcamento(modulo: str, esperadas: frozenset[str]) -> None:
+    carregados = _importar(f"import {modulo}")
+    clientes = {m for m in carregados if m.startswith("juscraper.") and m.endswith(".client")}
+    assert not clientes, f"{modulo} carregou raspadores: {clientes}"
+    pesadas = {m.partition(".")[0] for m in carregados} & DEPENDENCIAS_PESADAS
+    assert not pesadas - esperadas, f"{modulo} passou a carregar {pesadas - esperadas}"
+    assert not esperadas - pesadas, f"Retire {esperadas - pesadas} do orçamento de {modulo}"
+
+
+@pytest.mark.parametrize("modulo", ["juscraper", "juscraper.aggregators"])
+def test_import_leve(modulo: str) -> None:
+    carregados = _importar(f"import {modulo}")
+    assert "importlib.metadata" not in carregados
+    assert not {m for m in carregados if m.endswith(".client")}
+    assert not {m.partition(".")[0] for m in carregados} & DEPENDENCIAS_PESADAS
+    assert {m for m in carregados if m.startswith("juscraper.")} == {modulo} - {"juscraper"}
+
+
+def test_versao_sob_demanda() -> None:
+    assert "__version__" in dir(juscraper)
+    assert juscraper.__version__ == version("juscraper")
+    assert juscraper.version is version
+    assert not hasattr(juscraper, "atributo_inexistente")
+
+
+@pytest.mark.parametrize(("nome", "sigla"), [("DatajudScraper", "datajud"), ("JusbrScraper", "jusbr")])
+def test_exporta_apenas_o_agregador_pedido(nome: str, sigla: str) -> None:
+    cliente = f"juscraper.aggregators.{sigla}.client"
+    carregados = _importar(f"from juscraper.aggregators import {nome}")
+    assert {m for m in carregados if m.startswith("juscraper.") and m.endswith(".client")} == {cliente}
+    classe = getattr(aggregators, nome)
+    assert (classe.__module__, classe.__name__) == (cliente, nome)
+
+
+def test_api_dos_agregadores() -> None:
+    assert aggregators.__all__ == ["DatajudScraper", "JusbrScraper"]
+    assert set(aggregators.__all__) <= set(dir(aggregators))
+    nome = "NaoExiste"
+    with pytest.raises(AttributeError, match=nome):
+        getattr(aggregators, nome)
+
+
+def test_import_schemas() -> None:
+    _conferir_orcamento("juscraper.schemas", frozenset(ORCAMENTO_SCHEMAS))
+
+
+@pytest.mark.parametrize("rel", MODULOS_L0)
+def test_import_modulo_l0(rel: str) -> None:
+    caminho = Path(rel).with_suffix("")
+    if caminho.name == "__init__":
+        caminho = caminho.parent
+    _conferir_orcamento("juscraper." + ".".join(caminho.parts), frozenset())

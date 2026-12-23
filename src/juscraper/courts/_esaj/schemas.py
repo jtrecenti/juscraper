@@ -8,7 +8,7 @@ Os de ``baixar_acordaos``, ``baixar_acordaos_por_processo`` e ``baixar_sentencas
 :mod:`~juscraper.courts._esaj.acordao`, :mod:`~juscraper.courts._esaj.acordao_cjsg`
 e :mod:`~juscraper.courts._esaj.sentenca`. Os do ``cpopg`` servem a
 :class:`~juscraper.courts._esaj.cpopg.EsajCpopgScraper` (TJAC, TJAL, TJAM,
-TJCE e TJSP); o TJSP acrescenta ``method``.
+TJCE e TJSP).
 """
 from __future__ import annotations
 
@@ -18,7 +18,8 @@ from typing import Annotated, Literal, Self
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.cnj import clean_cnj
 from ...schemas import (
     AutoChunkMixin,
     CnjInputBase,
@@ -34,7 +35,6 @@ from ...schemas import (
     SearchBase,
 )
 from ...schemas.cjsg import OutputCJSGBase
-from ...utils.cnj import clean_cnj
 from ...utils.params import exigir_algum_criterio
 
 # Os defaults e as pausas do cjpg moram aqui, no schema que os confere e descreve; o download os importa daqui.
@@ -113,7 +113,8 @@ class InputCJSGEsajBase(
     )
 
 
-class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors - filtros por mixins
+# Os filtros vêm por mixins, e a soma passa de ``max-parents`` sem ser hierarquia funda.
+class InputCJSGEsajPuro(InputCJSGEsajBase, DataPublicacaoMixin):  # pylint: disable=too-many-ancestors
     """Filtros de :meth:`EsajSearchScraper.cjsg` no TJAC, TJAL, TJAM, TJCE e TJMS."""
 
     origem: Literal["T", "R"] = Field(default="T", description='``"T"``, segundo grau; ``"R"``, colégio recursal.')

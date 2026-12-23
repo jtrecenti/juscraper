@@ -3,9 +3,9 @@ import re
 
 import pandas as pd
 
+from juscraper.common.cnj import CNJ_FORMATADO_RE
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.parse_utils import coerce_br_date_columns, normalizar_texto
-from juscraper.utils.cnj import CNJ_FORMATADO_RE
 
 
 def _extrair_campos_inteiro_teor(full_text: str, summary_div: HtmlElement | None) -> dict:

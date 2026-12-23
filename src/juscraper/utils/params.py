@@ -1,5 +1,4 @@
 """Utility functions for normalizing public API parameters across all scrapers."""
-import contextlib
 import difflib
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
@@ -10,19 +9,20 @@ from typing import Any, TypeVar, cast
 import pandas as pd
 from pydantic import BaseModel, ValidationError
 
-from ..core.avisos import avisar
+from ..common.avisos import avisar
+from ..common.datas import (
+    _FORMATOS_ACEITOS_TEXTO,
+    DATE_CANONICAL,
+    IntervaloDeDatas,
+    coerce_brazilian_date,
+    data_usuario_iso,
+    ler_data_usuario,
+)
 from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError, causa_original
 from ..core.failures import Destino, descrever_erro, destino_da_falha, falha_propaga, resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
 from .pagination.retomada import fins_abertos_da_pasta
-
-# As quatro datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
-# as tira de lá com :func:`pop_datas_canonicas` depois de lê-las.
-DATE_CANONICAL: tuple[str, ...] = (
-    "data_julgamento_inicio", "data_julgamento_fim",
-    "data_publicacao_inicio", "data_publicacao_fim",
-)
 
 
 def pop_datas_canonicas(kwargs: dict) -> None:
@@ -122,9 +122,6 @@ def normalize_datas(**kwargs: Any) -> dict[str, Any]:
     return {key: kwargs.get(key) for key in DATE_CANONICAL}
 
 
-_Data = TypeVar("_Data")  # Entrada de ``coerce_brazilian_date``, devolvida intacta quando não é data.
-
-
 def to_br_date(date_str: str | None) -> str | None:
     """A data do usuário em ``DD/MM/AAAA``, por :func:`coerce_brazilian_date`; ``None`` e o ilegível passam intactos.
 
@@ -134,82 +131,7 @@ def to_br_date(date_str: str | None) -> str | None:
     return coerce_brazilian_date(date_str, FORMATO_DATA_BR)
 
 
-# Date input formats accepted by ``coerce_brazilian_date``, tried in order: separator
-# (``/`` vs ``-``) times component order (DMY vs YMD).
-_ACCEPTED_DATE_FORMATS: tuple[str, ...] = (
-    "%d/%m/%Y",
-    "%d-%m-%Y",
-    "%Y-%m-%d",
-    "%Y/%m/%d",
-)
-# Os mesmos formatos para quem lê: ``"%d/%m/%Y"`` -> ``"DD/MM/AAAA"``.
-_FORMATOS_ACEITOS = tuple(
-    fmt.replace("%d", "DD").replace("%m", "MM").replace("%Y", "AAAA") for fmt in _ACCEPTED_DATE_FORMATS
-)
-_FORMATOS_ACEITOS_TEXTO = ", ".join(_FORMATOS_ACEITOS)
-
-
-# Início e fim inclusivos de um intervalo de datas; ``None`` é o limite aberto.
-IntervaloDeDatas = tuple[date | None, date | None]
-
-
-def ler_data_usuario(value: object) -> date | None:
-    """A data do usuário (os valores de :func:`coerce_brazilian_date`) como ``date``; ``None`` fora deles.
-
-    Lado tolerante; a data lida do portal passa por ``ler_data_br``, que é estrita.
-    """
-    if value is pd.NaT:
-        return None
-    if isinstance(value, datetime):
-        return value.date()
-    if isinstance(value, date):
-        return value
-    if isinstance(value, str):
-        texto = value.strip()
-        for fmt in _ACCEPTED_DATE_FORMATS:
-            with contextlib.suppress(ValueError):
-                return datetime.strptime(texto, fmt).replace(tzinfo=UTC).date()
-    return None
-
-
-def data_usuario_iso(value: object) -> str | None:
-    """A data do usuário (:func:`ler_data_usuario`) em ``AAAA-MM-DD``; ``None`` fora dos formatos aceitos."""
-    data = ler_data_usuario(value)
-    return data.isoformat() if data else None
-
-
 _Modelo = TypeVar("_Modelo", bound=BaseModel)  # Schema validado pelo pipeline, devolvido com o tipo concreto.
-
-
-def coerce_brazilian_date(value: _Data, backend_format: str) -> _Data | str:
-    """Converte a data informada pelo usuário no formato que o backend espera.
-
-    Entradas aceitas:
-
-    * ``None`` / ``""`` → devolvidos intactos. ``None`` é a busca sem limite;
-      ``""`` como limite de data é recusado por :func:`converter_intervalo_usuario`.
-    * ``datetime.date`` / ``datetime.datetime`` → saem por ``strftime`` em ``backend_format``.
-    * ``str`` num dos formatos de :data:`_ACCEPTED_DATE_FORMATS` (``DD/MM/AAAA``,
-      ``DD-MM-AAAA``, ``AAAA-MM-DD``, ``AAAA/MM/DD``), com ou sem espaço nas
-      pontas → lida e reescrita em ``backend_format``.
-    * Qualquer outra coisa (texto ilegível, tipo inesperado) → devolvida intacta,
-      sem erro: :func:`validate_intervalo_datas` levanta uma vez, depois, com
-      ``backend_format`` na mensagem.
-
-    Args:
-        value: Data como ``str``, :class:`datetime.date`, :class:`datetime.datetime` ou ``None``.
-        backend_format: Formato ``strftime`` do backend (``"%d/%m/%Y"`` no eSAJ,
-            ``"%Y-%m-%d"`` nos backends ISO).
-
-    Returns:
-        ``None``, ``""``, ``str`` em ``backend_format`` ou a entrada intacta.
-
-    See Also:
-        :func:`apply_input_pipeline_search`, que aplica esta conversão aos quatro
-        campos de data canônicos antes da validação do pydantic.
-    """
-    lida = ler_data_usuario(value)
-    return lida.strftime(backend_format) if lida else value
 
 
 def _ler_limite(valor: object, formato: str, nome: str) -> datetime | None:
@@ -231,8 +153,7 @@ class OpcoesDoIntervalo:
     Attributes:
         max_dias: Intervalo máximo em dias; o padrão, 366, admite um ano de calendário mesmo com 29/02. ``None``
             desliga a janela e deixa só a conferência do ``formato`` e de ``data_inicio <= data_fim``: é o
-            caso do tribunal cujo backend não documenta limite (auditoria #128) e de :func:`run_chunked_search`,
-            que valida formato e ordem sem teto (#130).
+            caso do tribunal cujo backend não documenta limite (auditoria #128).
         max_anos: Teto em anos de calendário (``fim < inicio + max_anos anos``); substitui ``max_dias``.
         formato: Formato ``strptime`` dos textos de entrada.
         rotulo: Nome do par de datas nas mensagens de erro (``"data_julgamento"``).
@@ -476,7 +397,7 @@ def iter_date_windows(
         cursor = seguinte
 
 
-def recusar_paginas_na_divisao(paginas: object, *, max_dias: int = 366, max_anos: int | None = None) -> None:
+def recusar_paginas_na_divisao(paginas: object, *, max_anos: int) -> None:
     """Levanta ``ValueError`` para ``paginas`` na busca dividida em janelas: por janela ou no total, seria ambíguo.
 
     Raises:
@@ -485,7 +406,7 @@ def recusar_paginas_na_divisao(paginas: object, *, max_dias: int = 366, max_anos
     if paginas is not None:
         raise ValueError(
             "auto_chunk=True não pode ser combinado com 'paginas' quando o "
-            f"intervalo excede o limite do tribunal ({f'{max_anos} ano(s)' if max_anos else f'>{max_dias} dias'}). "
+            f"intervalo excede o limite do tribunal ({max_anos} ano(s)). "
             "Reduza a janela."
         )
 
@@ -494,7 +415,7 @@ def sem_repetidos(tabela: pd.DataFrame, chave: str) -> pd.DataFrame:
     """A tabela das janelas sem a linha repetida pela ``chave`` (fica a primeira); sem a coluna, como veio.
 
     A regra da divisão em janelas do eSAJ, com e sem ``retomada``
-    (:func:`run_chunked_search` e ``_esaj/janelas.py::baixar_janelas``), e
+    (:func:`juntar_janelas` e ``_esaj/janelas.py::baixar_janelas``), e
     das passadas do ``cjpg`` do eSAJ. A linha sem a chave (vazia ou ausente)
     fica: sem o identificador, nada diz que ela repete outra, como na
     conferência de páginas (``ConferenciaDePaginas``).
@@ -528,62 +449,6 @@ def _pedir_janela(
             raise
         return exc
     return None
-
-
-@dataclass(frozen=True, kw_only=True)
-class OpcoesDaDivisao:
-    """As opções de :func:`run_chunked_search`; as de janela e de rótulo são as de :func:`iter_date_windows`.
-
-    Attributes:
-        max_dias: Tamanho máximo de cada janela, em dias.
-        max_anos: Teto em anos de calendário de cada janela; substitui ``max_dias``.
-        paginas: O ``paginas`` do usuário, recusado quando a busca tem mais de uma janela.
-        rotulo: Nome do par de datas nas mensagens de erro.
-        origem: Sujeito das mensagens de erro de intervalo.
-        formato: Formato ``strptime`` das datas.
-    """
-
-    max_dias: int = 366
-    max_anos: int | None = None
-    paginas: object = None
-    rotulo: str = "data_julgamento"
-    origem: str = "O servidor"
-    formato: str = "%d/%m/%Y"
-
-
-def run_chunked_search(
-    fetch_window: Callable[[str | None, str | None], pd.DataFrame],
-    *,
-    data_inicio: str | None,
-    data_fim: str | None,
-    dedup_key: str,
-    opcoes: OpcoesDaDivisao | None = None,
-) -> pd.DataFrame:
-    """Divide a busca em janelas e remove repetidos pela coluna ``dedup_key``.
-
-    Uma janela só devolve a tabela como veio, inclusive com repetidos.
-    Os parâmetros de data são os de :func:`iter_date_windows` e os rótulos
-    de erro são os de :func:`validate_intervalo_datas`; as ``opcoes`` são as de
-    :class:`OpcoesDaDivisao`.
-
-    Raises:
-        ValueError: Datas inválidas ou ``paginas`` em busca com várias janelas.
-        ColetaParcialError: Falha em uma ou mais janelas, com as linhas já lidas.
-    """
-    opcoes = opcoes or OpcoesDaDivisao()
-    validate_intervalo_datas(
-        data_inicio, data_fim,
-        OpcoesDoIntervalo(max_dias=None, rotulo=opcoes.rotulo, origem=opcoes.origem, formato=opcoes.formato),
-    )
-    windows = list(
-        iter_date_windows(
-            data_inicio, data_fim, max_dias=opcoes.max_dias, max_anos=opcoes.max_anos, formato=opcoes.formato
-        )
-    )
-    if len(windows) == 1:
-        return fetch_window(*windows[0])
-    recusar_paginas_na_divisao(opcoes.paginas, max_dias=opcoes.max_dias, max_anos=opcoes.max_anos)
-    return juntar_janelas(fetch_window, windows, dedup_key)
 
 
 def juntar_janelas(
@@ -928,7 +793,6 @@ __all__ = [
     "OPEN_ENDED_DATE_FLOOR",
     "OPEN_ENDED_DATE_FLOOR_DATE",
     "IntervaloDeDatas",
-    "OpcoesDaDivisao",
     "OpcoesDeDatasAbertas",
     "OpcoesDoIntervalo",
     "apply_input_pipeline_search",
@@ -948,7 +812,6 @@ __all__ = [
     "pop_datas_canonicas",
     "raise_on_extra_kwargs",
     "recusar_paginas_na_divisao",
-    "run_chunked_search",
     "sem_repetidos",
     "to_br_date",
     "validate_intervalo_datas",

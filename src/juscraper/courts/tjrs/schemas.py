@@ -5,6 +5,7 @@ from typing import ClassVar, Literal
 
 from pydantic import Field, ValidationInfo, field_validator
 
+from ...common.texto import chave_de_comparacao
 from ...schemas import (
     DataJulgamentoMixin,
     DataPublicacaoMixin,
@@ -14,7 +15,6 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...utils.texto import chave_de_comparacao
 
 #: Coluna do ``cjsg`` com o código que cada filtro espera.
 _COLUNA_DO_CODIGO = {

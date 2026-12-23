@@ -19,14 +19,13 @@ from types import TracebackType
 from typing import TYPE_CHECKING, Any, ClassVar, Generic, Protocol, Self, TypeGuard, TypeVar, cast
 
 import requests
+from tqdm import tqdm
 
 if TYPE_CHECKING:
     import pandas as pd
 
-    from juscraper.utils.pagination.retomada import Retomada
-
-from juscraper.core.avisos import avisar
-from juscraper.core.celula import rotulo_da_celula
+from juscraper.common.avisos import avisar
+from juscraper.common.celula import rotulo_da_celula
 from juscraper.core.exceptions import (
     BloqueioAntiBotWarning,
     BotChallengeBlockedError,
@@ -444,7 +443,7 @@ def avisar_falhas(
 ) -> None:
     """Emite um único ``UserWarning`` ao fim de uma coleta concluída.
 
-    Aponta para quem chamou o método público (:func:`juscraper.core.avisos.avisar`);
+    Aponta para quem chamou o método público (:func:`juscraper.common.avisos.avisar`);
     com alguma falha ``bloqueio_anti_bot``, sai :class:`BloqueioAntiBotWarning`.
 
     Args:
@@ -541,11 +540,38 @@ class LoteDeItens(Generic[_Item, _Consulta]):
     motivo_na_pasta: Callable[[_Consulta], str | None] | None = None
 
 
+class _ItemGravado(Protocol):
+    """Unidade já gravada numa coleta retomável, com o motivo da última tentativa."""
+
+    @property
+    def motivo(self) -> str | None:
+        """Motivo da falha registrada, ou ``None`` quando o item foi concluído."""
+
+
+class RetomadaDoLote(Protocol):
+    """Contrato estrutural da retomada usado por :func:`consultar_em_lote`."""
+
+    def gravadas(self) -> Mapping[int, _ItemGravado]:
+        """Unidades já gravadas, indexadas pela posição 1-based."""
+
+    def gravar_falha(
+        self,
+        pagina: int,
+        tabela: pd.DataFrame | Mapping[str, pd.DataFrame],
+        motivo: str | None,
+    ) -> None:
+        """Grava o resultado da unidade com o motivo de falha."""
+
+    def levantar_parcial(self, exc: Exception) -> None:
+        """Levanta :class:`ColetaParcialError` com o que já está na pasta."""
+
+
 def consultar_em_lote(
     cnjs: Collection[_Item],
     lote: LoteDeItens[_Item, _Consulta],
     *,
-    retomada: Retomada | None = None,
+    retomada: RetomadaDoLote | None = None,
+    descricao: str | None = None,
 ) -> list[_Consulta]:
     """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
 
@@ -561,9 +587,11 @@ def consultar_em_lote(
     ``ColetaParcialError`` (causa :class:`LoteEncerradoError`).
 
     Args:
-        cnjs: Itens a consultar (CNJs ou linhas de um DataFrame), em geral dentro de ``tqdm``.
+        cnjs: Itens a consultar (CNJs ou linhas de um DataFrame).
         lote: A consulta de um item e os ganchos do laço; ver :class:`LoteDeItens`.
         retomada: A pasta da coleta retomável (``baixar_com_retomada``).
+        descricao: O texto da barra de progresso; sem ele, não há barra. A barra se fecha na saída, também
+            quando uma falha sobe (ver ``tests/test_barras_de_progresso.py``).
 
     Raises:
         TypeError: ``retomada`` sem ``lote.tabela_do_item``.
@@ -572,21 +600,22 @@ def consultar_em_lote(
     tabela_do_item = lote.tabela_do_item
     if retomada is not None and tabela_do_item is None:
         raise TypeError("consultar_em_lote: a retomada exige 'tabela_do_item', a tabela que vai para a pasta.")
-    pendentes = _itens_pendentes(cnjs, retomada)
     intervalo = IntervaloEntrePedidos()
     espera = partial(intervalo.pedido, lote.sleep_time) if lote.sleep_time else contextlib.nullcontext
     consultas: list[_Consulta] = []
-    for posicao, cnj in pendentes:
-        consulta = _consulta_do_item(cnj, lote, espera)
-        consultas.append(consulta)
-        parar = consulta.motivo in MOTIVOS_QUE_ENCERRAM or (lote.encerrar is not None and lote.encerrar(consultas))
-        if retomada is not None and tabela_do_item is not None:
-            tabela = tabela_do_item(cnj, consulta)
-            motivo = consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
-            retomada.gravar_falha(posicao, tabela, _motivo_do_item(tabela, motivo))
-        if parar:
-            _completar_lote(consultas, pendentes, lote, retomada)
-            break
+    with tqdm(cnjs, desc=descricao, disable=descricao is None) as barra:
+        pendentes = _itens_pendentes(barra, retomada)
+        for posicao, cnj in pendentes:
+            consulta = _consulta_do_item(cnj, lote, espera)
+            consultas.append(consulta)
+            parar = consulta.motivo in MOTIVOS_QUE_ENCERRAM or (lote.encerrar is not None and lote.encerrar(consultas))
+            if retomada is not None and tabela_do_item is not None:
+                tabela = tabela_do_item(cnj, consulta)
+                motivo = consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
+                retomada.gravar_falha(posicao, tabela, _motivo_do_item(tabela, motivo))
+            if parar:
+                _completar_lote(consultas, pendentes, lote, retomada)
+                break
     return consultas
 
 
@@ -606,7 +635,7 @@ def _completar_lote(
     consultas: list[_Consulta],
     pendentes: Iterator[tuple[int, _Item]],
     lote: LoteDeItens[_Item, _Consulta],
-    retomada: Retomada | None,
+    retomada: RetomadaDoLote | None,
 ) -> None:
     """Preenche os itens pendentes com o motivo da última consulta (ou ``entrada_invalida``), sem pedido."""
     motivo = consultas[-1].motivo
@@ -642,7 +671,7 @@ def _motivo_do_item(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: 
     return str(motivos.iloc[0]) if len(motivos) else motivo
 
 
-def _itens_pendentes(cnjs: Iterable[_Item], retomada: Retomada | None) -> Iterator[tuple[int, _Item]]:
+def _itens_pendentes(cnjs: Iterable[_Item], retomada: RetomadaDoLote | None) -> Iterator[tuple[int, _Item]]:
     """Itens ainda sem consulta ou com falha passageira, na posição original."""
     gravados = {} if retomada is None else retomada.gravadas()
     for posicao, cnj in enumerate(cnjs, start=1):

@@ -10,9 +10,9 @@ from typing import Any, ClassVar
 import pandas as pd
 import requests
 from pydantic import ValidationError
-from tqdm import tqdm
 
-from ...core.base import recusar_kwargs_sem_efeito
+from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
+from ...core.base import PastaDeDownloadMixin, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_RESPOSTA_INESPERADA,
@@ -28,7 +28,6 @@ from ...core.http import HTTPScraper
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...core.tls_navegador import montar_tls_navegador
-from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...utils.pagination.retomada import (
     OpcoesDaPasta,
     PastaDeRetomada,
@@ -50,7 +49,7 @@ def _id_documento(doc: object) -> object:
     return doc.get("id") if isinstance(doc, dict) else None
 
 
-class PJeAPIScraper(HTTPScraper):
+class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
     """Consulta processual de 1º e 2º grau na consulta pública do PJe (API JSON).
 
     A subclasse define os atributos abaixo e os perfis HTTP ``"api"`` (busca e
@@ -70,7 +69,7 @@ class PJeAPIScraper(HTTPScraper):
 
     def __init__(
         self,
-        verbose: int = 0,
+        *,
         download_path: str | None = None,
         sleep_time: float = 1.0,
         **kwargs: Any,
@@ -78,11 +77,10 @@ class PJeAPIScraper(HTTPScraper):
         """Cria o raspador; ``kwargs`` seguem para :class:`HTTPScraper` (``politica=``, por exemplo)."""
         super().__init__(
             self.TRIBUNAL_NAME,
-            verbose=verbose,
-            download_path=download_path,
             sleep_time=sleep_time,
             **kwargs,
         )
+        self.set_download_path(download_path)
         self._logger = self.APLICACAO_1G.logger
         self._intervalo_pecas = IntervaloEntrePedidos()
 
@@ -126,7 +124,7 @@ class PJeAPIScraper(HTTPScraper):
         Com ``retomada``, cada CNJ vai para a pasta como a linha de :meth:`_tabela`.
         """
         return consultar_em_lote(
-            tqdm(cnjs, desc=f"{self.TRIBUNAL_NAME} {endpoint}"),
+            cnjs,
             LoteDeItens[str, _Consulta](
                 lambda cnj: self._consultar(cnj, app, pecas_dir),
                 lambda _cnj, motivo: _Consulta(None, motivo, [], []),
@@ -136,6 +134,7 @@ class PJeAPIScraper(HTTPScraper):
                 valido=numero_de_processo_valido,
             ),
             retomada=retomada,
+            descricao=f"{self.TRIBUNAL_NAME} {endpoint}",
         )
 
     def _consultar(self, cnj: str, app: AplicacaoPJe, pecas_dir: str | None) -> _Consulta:

@@ -18,12 +18,11 @@ from juscraper.aggregators.falcao.schemas import (
     TAMANHOS_PERMITIDOS,
     InputListarDecisoesFalcao,
 )
-from juscraper.courts.stf.download import MAX_TAMANHO_PAGINA
-from juscraper.courts.stf.schemas import InputListarDecisoesSTF
+from juscraper.common.opcoes import PELO_NOME_DA_OPCAO
+from juscraper.courts.stf.schemas import MAX_TAMANHO_PAGINA, InputListarDecisoesSTF
 from juscraper.courts.tjes.schemas import CAMPOS_POR_CORE, ORDENACOES_POR_CORE, InputCJSGTJES
 from juscraper.courts.tjpa.schemas import ORIGENS, TIPOS, InputCJSGTJPA
 from juscraper.schemas import TamanhoPagina
-from juscraper.utils.opcoes import PELO_NOME_DA_OPCAO
 from tests._ast_do_pacote import RAIZ_PACOTE, arquivos_do_pacote
 from tests._tooling import carregar_script
 from tests.schemas._filtros_docs import filtros
@@ -241,7 +240,7 @@ def test_descricao_cita_a_regra_comum_por_remissao() -> None:
     )
     assert not repetem, (
         "O filtro que segue a regra de 'Filtros pelo nome da opção' remete a ela com PELO_NOME_DA_OPCAO "
-        "(utils/opcoes.py), em vez de repeti-la:\n" + "\n".join(repetem)
+        "(common/opcoes.py), em vez de repeti-la:\n" + "\n".join(repetem)
     )
 
 

@@ -187,7 +187,7 @@ def test_metodo_nao_e_embrulhado_duas_vezes():
     metodos: tuple[Callable[..., object], ...] = (_Raspador.tabela, _Neto.tabela, _Neto.tabela_do_mixin, _Neto.devolve)
     for metodo in metodos:
         original = inspect.unwrap(metodo)
-        assert metodo.__wrapped__ is original  # type: ignore[attr-defined]
+        assert getattr(metodo, "__wrapped__", None) is original
 
 
 def test_patch_no_mixin_alcanca_a_subclasse(mocker):
@@ -205,8 +205,8 @@ def test_metodo_embrulhado_continua_serializavel():
 def test_metodo_privado_nao_e_embrulhado():
     # A garantia vale na fronteira pública; o parse interno devolve o que o
     # pandas produzir.
-    assert not hasattr(_Raspador._interno, "__wrapped__")  # noqa: SLF001
-    assert _Raspador()._interno()["texto"].isna().tolist() == [False, True]  # noqa: SLF001
+    assert not hasattr(_Raspador._interno, "__wrapped__")  # noqa: SLF001 - o teste é sobre o método privado
+    assert _Raspador()._interno()["texto"].isna().tolist() == [False, True]  # noqa: SLF001 - o teste é sobre o método privado
 
 
 def test_classe_de_fora_misturada_ao_raspador_nao_e_alterada():

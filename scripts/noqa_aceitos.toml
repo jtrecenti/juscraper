@@ -63,19 +63,9 @@ codigo = "PLC0415"
 criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso."
 
 [[aceito]]
-arquivo = "src/juscraper/courts/tjsp/client.py"
-codigo = "PLR0913"
-criterio = "Método público: os filtros nomeados são a assinatura da API (`InputCPOPGTJSP`, `InputCPOPGDownloadTJSP`)."
-
-[[aceito]]
 arquivo = "src/juscraper/courts/tjto/client.py"
 codigo = "PLR0913"
 criterio = "Método público: os filtros nomeados são a assinatura da API."
-
-[[aceito]]
-arquivo = "src/juscraper/courts/trf6/client.py"
-codigo = "PLR0913"
-criterio = "Construtor público: um parâmetro por ajuste do raspador."
 
 [[aceito]]
 arquivo = "src/juscraper/schemas/types.py"
@@ -83,7 +73,7 @@ codigo = "TRY004"
 criterio = "Validador pydantic: só `ValueError` vira `ValidationError`."
 
 [[aceito]]
-arquivo = "src/juscraper/utils/pagination/selecao.py"
+arquivo = "src/juscraper/common/selecao.py"
 codigo = "SLF001"
 criterio = "`Paginas` é opaca de propósito: o módulo dono do tipo é o único que lê o interior (`_pedidas`)."
 

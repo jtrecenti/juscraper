@@ -6,20 +6,34 @@ import re
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 import requests
 
+from ...common.cnj import clean_cnj, format_cnj
 from ...core.download import gravar_textos
 from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
-from ...utils.cnj import clean_cnj, format_cnj
+from ...core.http import RaspadorHTTP
 from .._esaj.falhas_processo import NaRetomada, baixar_processos
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from .._esaj.processo import paginas_movimentacoes, processos_da_busca
 from .._esaj.tentativas import com_novas_tentativas, verificar_bloqueio
 
 if TYPE_CHECKING:
-    from .client import TJSPScraper
+    from ...core.intervalo import IntervaloEntrePedidos
+
+
+class _RaspadorCposg(RaspadorHTTP, Protocol):
+    """Contrato estrutural do raspador do cposg (:class:`~juscraper.courts.tjsp.client.TJSPScraper`)."""
+
+    u_base: str
+    session: requests.Session
+    sleep_time: float
+
+    @property
+    def intervalo_entre_pedidos(self) -> IntervaloEntrePedidos:
+        """Relógio que controla a pausa entre pedidos do raspador."""
+
 
 logger = logging.getLogger('juscraper.cposg_download')
 
@@ -31,8 +45,8 @@ _CONTAINER_VAZIO = re.compile(r'<div id="containerMovimentacoesAjax"[^>]*>\s*</d
 _LINK_EXIBIR = re.compile(r'<div id="divExibirMovimentacoes".*?</div>', re.DOTALL)
 
 
-def cposg_download_html(
-    raspador: TJSPScraper,
+def baixar_cposg(
+    raspador: _RaspadorCposg,
     id_cnj_list: str | list,
     download_path: str,
     *,
@@ -69,7 +83,7 @@ def cposg_download_html(
     def baixar(id_cnj: str) -> bool:
         # Entre um processo e o seguinte, também depois de um erro: o eSAJ bloqueia buscas em sequência rápida.
         with raspador.intervalo_entre_pedidos.pedido(sleep_time):
-            return _cposg_download_html_single(
+            return _baixar_um_cposg(
                 id_cnj, raspador.session, raspador.u_base, download_path, sleep_time,
             ) is not None
 
@@ -78,7 +92,7 @@ def cposg_download_html(
     )
 
 
-def _cposg_download_html_single(
+def _baixar_um_cposg(
     id_cnj: str, session: requests.Session, u_base: str, download_path: str | Path, sleep_time: float,
 ) -> str | None:
     """Baixa um processo, refazendo a busca na falha passageira; ``None`` quando a consulta não o encontra.

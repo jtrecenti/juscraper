@@ -4,13 +4,13 @@ O código é de ``juscraper.courts._esaj.cpopg_parse``, comum a TJAC, TJAL,
 TJAM, TJCE e TJSP. Os casos de borda que o sample não traz saem de uma troca
 de trecho no sample real (``_ler_com_troca``).
 """
-from unittest.mock import Mock
-
 import pandas as pd
 import pytest
 
+from juscraper.core.html import parse_html
 from juscraper.courts._esaj import cpopg_parse as esaj_cpopg_parse
-from juscraper.courts._esaj.cpopg_parse import cpopg_parse_manager, cpopg_parse_single_html, get_cpopg_download_links
+from juscraper.courts._esaj.cpopg_download import links_da_busca
+from juscraper.courts._esaj.cpopg_parse import cpopg_parse_manager, cpopg_parse_single_html
 from tests._esaj._cpopg import SEM_MOVIMENTACOES, TABELAS, ler, sample
 from tests._helpers import com_nota, falhar_leitura_em, load_sample, trocar
 
@@ -36,9 +36,9 @@ def _ler_com_troca(tmp_path, nome: str, antes: str, depois: str) -> dict[str, pd
         ("search_consultas_simultaneas.html", []),
     ],
 )
-def test_get_cpopg_download_links_le_so_os_links_de_processo(nome, links):
+def test_links_da_busca_le_so_os_links_de_processo(nome, links):
     """Da listagem saem só os links para ``show.do``, na ordem da página."""
-    resultado = get_cpopg_download_links(Mock(text=load_sample("tjsp", f"cpopg/{nome}")))
+    resultado = links_da_busca(parse_html(load_sample("tjsp", f"cpopg/{nome}")))
 
     assert len(resultado) == len(links)
     for link, codigo in zip(resultado, links, strict=True):

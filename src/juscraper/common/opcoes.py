@@ -75,7 +75,7 @@ class Opcao(Generic[_V]):
 class Opcoes(Generic[_V]):
     """As opções de um filtro e a regra que leva o nome digitado ao valor de cada uma.
 
-    O nome casa com a opção pela :func:`~juscraper.utils.texto.chave_de_comparacao`
+    O nome casa com a opção pela :func:`~juscraper.common.texto.chave_de_comparacao`
     (sem acento, sem caixa e com os espaços juntados), na ordem:
 
     1. o nome ou um apelido da opção: as opções com a mesma chave vão juntas

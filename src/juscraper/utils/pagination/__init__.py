@@ -3,7 +3,7 @@
 O pacote se divide por assunto, e os raspadores importam daqui:
 
 - :mod:`.contagem`: contagem de resultados e de páginas na resposta (HTML e JSON);
-- :mod:`.selecao`: a seleção opaca :class:`Paginas` e os helpers que a leem;
+- :mod:`~juscraper.common.selecao`: a seleção opaca :class:`Paginas` e os helpers que a leem;
 - :mod:`.chamada`: :class:`Chamada`, o método público e o tribunal que viajam juntos;
 - :mod:`.conferencia`: conferência de cada resposta antes da leitura;
 - :mod:`.teto`: portais que só entregam os primeiros resultados de uma busca;
@@ -11,7 +11,19 @@ O pacote se divide por assunto, e os raspadores importam daqui:
 - :mod:`.retomada`: a pasta de ``retomada=``, que grava cada página lida e retoma a coleta;
 - :mod:`.cursor`: :class:`ColetaPorCursor`, as unidades das buscas por cursor, com e sem pasta.
 """
-from ._identidade import ImpressaoNaIdentidade, identidade_da_busca, impressao_dos_itens
+from ...common.identidade import ImpressaoNaIdentidade, identidade_da_busca, impressao_dos_itens
+from ...common.selecao import (
+    Paginas,
+    SelecaoBruta,
+    descrever_paginas,
+    identificar_selecao,
+    maior_pagina,
+    menor_pagina,
+    pagina_pedida,
+    paginas_no_intervalo,
+    paginas_unicas,
+    selecao_de_paginas,
+)
 from .chamada import SEM_CHAMADA, Chamada
 from .conferencia import ConferenciaDePaginas, PaginaEsperada, exigir_avanco_do_cursor, exigir_pagina
 from .contagem import (
@@ -42,20 +54,9 @@ from .retomada import (
     Retomada,
     baixar_com_retomada,
     e_pasta_de_retomada,
+    recusar_diretorio_com_retomada,
     tabela_da_retomada,
     tabelas_da_retomada,
-)
-from .selecao import (
-    Paginas,
-    SelecaoBruta,
-    descrever_paginas,
-    identificar_selecao,
-    maior_pagina,
-    menor_pagina,
-    pagina_pedida,
-    paginas_no_intervalo,
-    paginas_unicas,
-    selecao_de_paginas,
 )
 from .teto import recusar_alem_do_teto
 
@@ -101,6 +102,7 @@ __all__ = [
     "paginas_unicas",
     "parse_page_number",
     "recusar_alem_do_teto",
+    "recusar_diretorio_com_retomada",
     "resolve_total_pages",
     "selecao_de_paginas",
     "tabela_da_retomada",

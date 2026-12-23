@@ -34,12 +34,12 @@ import requests
 from bs4 import BeautifulSoup
 
 import juscraper as jus
+from juscraper.common.cnj import clean_cnj, format_cnj, split_cnj
 from juscraper.core.html import HtmlElement, css_first, parse_html
 from juscraper.courts._esaj.cpopg_download import _pede_senha
 from juscraper.courts._esaj.cpopg_parse import _party_rows
 from juscraper.courts._esaj.pasta import documentos_vinculados
 from juscraper.courts._esaj.processo import busca_sem_informacoes
-from juscraper.utils.cnj import clean_cnj, format_cnj, split_cnj
 
 from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for
@@ -64,9 +64,11 @@ def parametros_da_busca(cnj: str) -> dict[str, str]:
     }
 
 
-def _get(session: requests.Session, url: str, **kwargs: object) -> requests.Response:
+def _get(
+    session: requests.Session, url: str, *, params: dict[str, str] | None = None, allow_redirects: bool = True,
+) -> requests.Response:
     time.sleep(PAUSA)
-    resposta = session.get(url, timeout=60, **kwargs)  # type: ignore[arg-type]
+    resposta = session.get(url, params=params, timeout=60, allow_redirects=allow_redirects)
     if resposta.status_code not in (200, 302):
         raise RuntimeError(f"{url}: HTTP {resposta.status_code}")
     return resposta

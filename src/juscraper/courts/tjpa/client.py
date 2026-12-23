@@ -52,7 +52,7 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
                 não deixa escolher o campo. Palavras soltas trazem as decisões com
                 qualquer uma delas; para exigir todas, ligue-as com ``E``
                 (``"furto E roubo"``).
-            paginas: Páginas 1-based, de 25 decisões; ``None`` baixa todas. O
+            paginas: Páginas 1-based, de 100 decisões; ``None`` baixa todas. O
                 portal entrega só os 10.000 primeiros resultados.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJPA) de :class:`InputCJSGTJPA`.
 
@@ -78,7 +78,7 @@ class TJPAScraper(CjsgScraper[InputCJSGTJPA]):
             ValidationError: Filtro inválido, ``tipo`` ou ``origem`` fora do
                 catálogo do portal, ou só monocráticas com
                 ``data_julgamento_inicio`` de 2023 em diante.
-            ValueError: Página além da 400, antes da requisição.
+            ValueError: Página além da 100, antes da requisição.
             PaginaInesperadaError: Resposta sem a contagem ou a lista, ou teto
                 diferente de 10.000.
             ColetaParcialError: Falha depois de outra página baixada;
