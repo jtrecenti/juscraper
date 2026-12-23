@@ -12,10 +12,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from juscraper.common.texto import clean_html
 from juscraper.core.exceptions import TRECHO_DO_CORPO
 from juscraper.core.failures import MOTIVO_ERRO_DE_GRAVACAO, MOTIVO_NAO_PDF, ErroComMotivo, ErroQueEncerra
 from juscraper.core.html import decodificar_html
-from juscraper.core.parse_utils import clean_html
 
 if TYPE_CHECKING:
     import requests

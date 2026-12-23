@@ -11,9 +11,9 @@ import pytest
 from bs4 import BeautifulSoup
 
 import juscraper as jus
+from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.core.html import css_first, parse_html
-from juscraper.core.parse_utils import normalizar_texto
 from juscraper.courts._esaj import parse as esaj_parse
 from juscraper.courts._esaj.parse import (
     _extract_detail,

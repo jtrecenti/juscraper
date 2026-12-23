@@ -19,9 +19,8 @@ import pandas as pd
 
 from ....core.exceptions import PaginaInesperadaError
 from ....core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ....core.parse_utils import tabela
+from ....core.tabelas import sem_repetidos, tabela
 from ....utils.pagination import PaginaEsperada, exigir_pagina
-from ....utils.params import sem_repetidos
 
 Endpoint = Literal["cjpg", "cjsg"]
 

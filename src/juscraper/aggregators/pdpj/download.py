@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Any, cast
 import pandas as pd
 import requests
 
+from ...core.corpo_json import corpo_json_objeto, exigir_json
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
 from ...core.failures import (
     capturar_falha_do_item,
@@ -26,7 +27,7 @@ from ...core.failures import (
 )
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.parse_utils import corpo_json_objeto, exigir_json, tabela
+from ...core.tabelas import tabela
 from ...utils.pagination import ColetaPorCursor, Paginas, exigir_avanco_do_cursor, maior_pagina, pagina_pedida
 from .parse import COLUNAS_PESQUISA, parse_pesquisa_response
 

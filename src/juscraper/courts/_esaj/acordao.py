@@ -50,6 +50,7 @@ import requests
 from ...common.caminhos import safe_path_component
 from ...common.celula import celula_vazia, texto_da_celula
 from ...common.cnj import clean_cnj, format_cnj
+from ...common.datas import ler_data_br, ler_data_usuario
 from ...core.download import RespostaSemPdfError, gravar_arquivo, pdf_ja_baixado
 from ...core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from ...core.failures import (
@@ -61,10 +62,8 @@ from ...core.failures import (
 )
 from ...core.failures import EntradaInvalidaError as _EntradaInvalida
 from ...core.html import HtmlElement, css_first, element_text
-from ...core.parse_utils import ler_data_br
 from ...utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from ...utils.pagination import Chamada
-from ...utils.params import ler_data_usuario
 from .base import EsajSearchScraper
 from .pasta import conteudo_pdf, parse_parametros_pasta, tipo_documento
 from .processo import SINAL_NAO_ENCONTRADO, linhas_movimentacao, paginas_movimentacoes, processos_da_busca

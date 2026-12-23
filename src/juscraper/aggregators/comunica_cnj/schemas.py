@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 
 from ...common.cnj import clean_cnj
 from ...schemas import AutoChunkMixin, DataConvertida, PaginasMixin, RetomadaMixin, TamanhoPagina
-from ...utils.params import informado
+from ...schemas.cjsg import informado
 
 
 class InputListarComunicacoesComunicaCNJ(PaginasMixin, AutoChunkMixin, RetomadaMixin):

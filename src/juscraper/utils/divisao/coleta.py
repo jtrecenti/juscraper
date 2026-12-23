@@ -2,7 +2,7 @@
 
 Para o portal que limita a quantidade de resultados: as janelas saem da
 contagem que ele informa. O portal que limita o tamanho do intervalo de datas
-(eSAJ, 1 ano) usa janelas fixas, de :func:`juscraper.utils.params.iter_date_windows`.
+(eSAJ, 1 ano) usa janelas fixas, de :func:`juscraper.common.datas.iter_date_windows`.
 """
 from __future__ import annotations
 
@@ -16,8 +16,7 @@ from typing import TYPE_CHECKING, Generic, TypeVar
 from tqdm import tqdm
 
 from juscraper.common.avisos import avisar
-from juscraper.common.datas import IntervaloDeDatas
-from juscraper.common.janelas_de_data import partir_em
+from juscraper.common.datas import IntervaloDeDatas, partir_em
 from juscraper.core.failures import descrever_erro
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.pagination import (

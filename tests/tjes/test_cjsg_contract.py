@@ -7,7 +7,7 @@ import responses
 from pydantic import ValidationError
 
 import juscraper as jus
-from juscraper.core.parse_utils import normalizar_texto
+from juscraper.common.texto import normalizar_texto
 from tests._helpers import load_sample
 from tests.tjes._cjsg_contract import _add_page
 

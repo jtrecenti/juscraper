@@ -13,7 +13,7 @@ import pandas as pd
 
 from ...common.cnj import format_cnj
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...core.parse_utils import coerce_br_date_columns
+from ...core.tabelas import coerce_br_date_columns
 
 logger = logging.getLogger("juscraper.trf3.cjsg")
 

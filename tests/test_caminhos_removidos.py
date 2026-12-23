@@ -7,7 +7,9 @@ import importlib
 
 import pytest
 
-from juscraper.utils.params import iter_date_windows
+from juscraper.common.datas import OpcoesDoIntervalo, iter_date_windows
+from juscraper.schemas import SearchBase
+from juscraper.utils.params import apply_input_pipeline_search
 
 
 @pytest.mark.parametrize(
@@ -49,3 +51,14 @@ def test_parametro_removido():
     """``iter_date_windows`` sem o modo de janelas de N dias: ``max_dias=`` levanta ``TypeError``."""
     with pytest.raises(TypeError, match="max_dias"):
         next(iter_date_windows("01/01/2024", "31/12/2026", max_anos=1, max_dias=366))  # type: ignore[call-arg]  # o parâmetro removido
+
+
+def test_teto_em_dias_removido_do_pipeline():
+    """O teto em dias saiu também do pipeline e da conferência do intervalo: ``max_dias=`` levanta ``TypeError``.
+
+    No pipeline, o nome desconhecido segue para o schema como filtro, que o recusa pelo ``extra="forbid"``.
+    """
+    with pytest.raises(TypeError, match="max_dias"):
+        apply_input_pipeline_search(SearchBase, "X.cjsg()", pesquisa="x", paginas=None, kwargs={}, max_dias=366)
+    with pytest.raises(TypeError, match="max_dias"):
+        OpcoesDoIntervalo(max_dias=366)  # type: ignore[call-arg]  # o parâmetro removido

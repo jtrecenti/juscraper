@@ -1,12 +1,12 @@
 """``cjsg_parse`` do TJRJ: linhas inteiras comparadas com os valores dos samples reais."""
 import copy
 import datetime as dt
-import time
 
 import pytest
 
 import juscraper as jus
 from juscraper.courts.tjrj.parse import cjsg_parse
+from tests._helpers import SEM_TZSET, fuso_local
 from tests.tjrj._cjsg import xhr_payload
 
 _EMENTA_USUCAPIAO = (
@@ -151,18 +151,13 @@ def test_busca_sem_resultado_traz_as_colunas():
     assert list(df.columns) == _COLUNAS
 
 
-@pytest.mark.skipif(not hasattr(time, "tzset"), reason="time.tzset só existe em Unix")
+@SEM_TZSET
 def test_data_de_julgamento_nao_depende_do_fuso_da_maquina(monkeypatch):
     """``/Date(1734750000000)/`` é 21/12/2024 03:00 UTC (meia-noite em Brasília): é 21/12 em qualquer fuso local.
 
     Lida no fuso da máquina, em Honolulu (UTC-10) seria 20/12.
     """
-    try:
-        with monkeypatch.context() as fuso:
-            fuso.setenv("TZ", "Pacific/Honolulu")
-            time.tzset()
-            df = cjsg_parse([_pagina("xhr_page_01.json")])
-    finally:
-        time.tzset()
+    with fuso_local(monkeypatch, "Pacific/Honolulu"):
+        df = cjsg_parse([_pagina("xhr_page_01.json")])
 
     assert df["data_julgamento"].iloc[0] == dt.date(2024, 12, 21)

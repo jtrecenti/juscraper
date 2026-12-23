@@ -11,9 +11,9 @@ from juscraper.aggregators.falcao.download import (
     verificar_resposta,
 )
 from juscraper.aggregators.falcao.parse import RESPOSTA, chave_do_documento, data_juntada, parse_documentos
+from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import BotChallengeBlockedError, BuscaRecusadaError
 from juscraper.core.failures import motivo_falha
-from juscraper.core.parse_utils import normalizar_texto
 from tests._helpers import load_sample, resposta_falsa
 from tests.falcao._falcao_contract import _sample
 

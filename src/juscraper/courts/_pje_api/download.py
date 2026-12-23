@@ -16,12 +16,12 @@ from typing import Any, TypeGuard
 import requests
 
 from ...core.anti_bot import BROWSER_HEADERS, guarda_akamai
+from ...core.corpo_json import exigir_json
 from ...core.download import RespostaSemPdfError, mensagem_sem_pdf, tem_cabecalho_pdf
 from ...core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from ...core.failures import falha_vira_linha, motivo_falha_ou_inesperada
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.parse_utils import exigir_json
 from ...utils.pagination import ConferenciaDePaginas, RespostaJson, contagem_json
 
 

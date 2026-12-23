@@ -16,7 +16,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.common.janelas_de_data import partir_ao_meio
+from juscraper.common.datas import partir_ao_meio
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpa import download
 from juscraper.utils.divisao import RespostaInesperadaDaDivisaoError

@@ -7,8 +7,8 @@ from typing import ClassVar, Literal
 from pydantic import Field, field_validator, model_validator
 
 from ...schemas import OutputCJSGBase, SearchBase
+from ...schemas.cjsg import exigir_algum_criterio
 from ...schemas.mixins import DataJulgamentoMixin, OutputDataPublicacaoMixin, RetomadaMixin
-from ...utils.params import exigir_algum_criterio
 
 TipoTJPI = Literal["", "Acórdão", "Decisão Terminativa", "Súmula", "Tese de Turma de Uniformização"]
 """Opções do filtro ``tipo`` no formulário do portal; vazio (ou ``None``) busca todos os tipos."""

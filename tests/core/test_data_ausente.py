@@ -10,7 +10,8 @@ from datetime import UTC, date, datetime
 import pandas as pd
 import pytest
 
-from juscraper.core.parse_utils import coerce_date_columns, e_data_ausente, esvaziar_data_ausente
+from juscraper.common.datas import e_data_ausente
+from juscraper.core.tabelas import coerce_date_columns, esvaziar_data_ausente
 
 EPOCA = date(1970, 1, 1)
 
