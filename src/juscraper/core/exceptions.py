@@ -279,10 +279,12 @@ class TxtcaptchaAusenteError(ExtraAusenteError, RuntimeError):
 class BotChallengeBlockedError(_RecriaSemInit):
     """Levantada quando um portal bloqueia o request via bot manager (ex.: Akamai, CloudFront).
 
-    O sintoma típico é HTTP 403 com corpo curto ``Access Denied``: o IP foi
-    limitado, e retentar com a mesma sessão não adianta. A mensagem orienta a
-    aguardar alguns minutos ou trocar de IP; o bloqueio com outro status ou
-    outra página passa ``mensagem`` própria. Os métodos com ``motivo_falha``
+    Quem levanta diz qual bot manager bloqueou (``bot_manager``, obrigatório).
+    A mensagem padrão, sem status HTTP, serve ao bloqueio do IP (o 403 com
+    corpo curto ``Access Denied`` da Akamai, o 403 do CloudFront), em que
+    retentar com a mesma sessão não adianta: orienta a aguardar alguns minutos
+    ou trocar de IP. O desafio que pede outra saída (um navegador que executa
+    JavaScript, por exemplo) passa ``mensagem`` própria. Os métodos com ``motivo_falha``
     por linha a registram como
     :data:`juscraper.core.failures.MOTIVO_BLOQUEIO_ANTI_BOT`; os demais a propagam.
 
@@ -300,7 +302,7 @@ class BotChallengeBlockedError(_RecriaSemInit):
         url: str,
         reference: str | None = None,
         *,
-        bot_manager: str = "Akamai",
+        bot_manager: str,
         mensagem: str | None = None,
     ) -> None:
         """Guarda o contexto do bloqueio e monta a mensagem.
@@ -309,8 +311,8 @@ class BotChallengeBlockedError(_RecriaSemInit):
             tribunal: Sigla do tribunal ou nome do agregador.
             url: Endereço bloqueado.
             reference: Referência que o bot manager informa no corpo ou nos cabeçalhos, quando há.
-            bot_manager: Nome do bloqueador na mensagem.
-            mensagem: Texto que substitui a mensagem padrão do HTTP 403.
+            bot_manager: Nome do bloqueador (``"Akamai"``, ``"CloudFront"``...), também na mensagem.
+            mensagem: Texto que substitui a mensagem padrão do bloqueio do IP.
         """
         self.tribunal = tribunal
         self.url = url
@@ -318,9 +320,8 @@ class BotChallengeBlockedError(_RecriaSemInit):
         self.bot_manager = bot_manager
         if mensagem is None:
             mensagem = (
-                f"{tribunal} bloqueou a requisição (HTTP 403) em {url}. "
-                f"Provavelmente foi o bot manager ({bot_manager}) limitando "
-                f"o seu IP — aguarde alguns minutos antes de tentar de novo "
+                f"O bot manager ({bot_manager}) do {tribunal} bloqueou a requisição em {url}, "
+                f"provavelmente limitando o seu IP — aguarde alguns minutos antes de tentar de novo "
                 f"ou troque de IP (VPN, hotspot)."
             )
             if reference:

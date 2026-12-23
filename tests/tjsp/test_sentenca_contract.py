@@ -187,7 +187,9 @@ def test_baixar_sentencas_desafio_anti_bot_encerra_o_lote_sem_perder_as_linhas(t
     cjpg = pd.concat([_cjpg().head(1)] * 3, ignore_index=True).assign(cd_documento=[CD_DOCUMENTO, "2", "3"])
     registrar_sentenca()
     responses.add(
-        responses.GET, f"{ESAJ}/cjpg/obterArquivo.do", body=BotChallengeBlockedError("TJSP", f"{ESAJ}/cjpg")
+        responses.GET,
+        f"{ESAJ}/cjpg/obterArquivo.do",
+        body=BotChallengeBlockedError("TJSP", f"{ESAJ}/cjpg", bot_manager="Akamai"),
     )
 
     with pytest.warns(BloqueioAntiBotWarning, match="2 download\\(s\\) de sentença falharam.*bloqueio_anti_bot"):

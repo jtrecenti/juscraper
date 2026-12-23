@@ -28,17 +28,23 @@ from juscraper.courts._esaj.acordao import AcordaoNaoEncontradoError, ProcessoNa
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError, PastaInesperadaError
 from juscraper.courts.tjmt.download import TJMTJSONInvalidoError
 from juscraper.courts.tjrs.parse import TJRSBuscaError
+from tests._helpers import resposta_falsa
 
 URL = "https://example.test/consulta"
 
 
-def test_mensagem_padrao_descreve_o_403():
-    erro = BotChallengeBlockedError("TRF3", URL, reference="18.abc")
+def test_mensagem_padrao_nomeia_o_bot_manager_sem_status():
+    erro = BotChallengeBlockedError("Falcao", URL, reference="18.abc", bot_manager="CloudFront")
     assert erro.args == (
-        (f"TRF3 bloqueou a requisição (HTTP 403) em {URL}. Provavelmente foi o bot manager (Akamai) "
+        (f"O bot manager (CloudFront) do Falcao bloqueou a requisição em {URL}, provavelmente "
         "limitando o seu IP — aguarde alguns minutos antes de tentar de novo ou troque de IP "
         "(VPN, hotspot). Reference: 18.abc."),
     )
+
+
+def test_bot_manager_e_obrigatorio():
+    with pytest.raises(TypeError, match="bot_manager"):
+        BotChallengeBlockedError("TRF3", URL)  # type: ignore[call-arg]  # a falta de bot_manager é o que se testa
 
 
 def test_mensagem_substitui_o_texto_padrao():
@@ -72,7 +78,7 @@ def test_desafio_f5_passa_a_propria_mensagem():
 @pytest.mark.parametrize(
     "erro",
     [
-        BotChallengeBlockedError("TRF3", URL, reference="18.abc"),
+        BotChallengeBlockedError("TRF3", URL, reference="18.abc", bot_manager="Akamai"),
         BotChallengeBlockedError("Falcao", URL, bot_manager="CloudFront", mensagem="bloqueio"),
         WafChallengeError("TJPE", URL, motivo="navegador ausente"),
         DesafioF5Error("TRF6", URL, "dica"),
@@ -136,10 +142,7 @@ def test_recusa_que_tambem_e_http_error_sobrevive_a_pickle_e_copy(copiar):
     ``_recriar_sem_init`` usa o ``__new__`` da base em C (``ValueError.__new__`` levantaria ``TypeError``) e
     repõe ``args``, que o ``OSError`` de ``__init__`` próprio deixa vazio.
     """
-    resposta = requests.Response()
-    resposta.status_code = 400
-    resposta.url = URL
-    erro = BuscaRecusadaPeloBackendError("Erro", response=resposta)
+    erro = BuscaRecusadaPeloBackendError("Erro", response=resposta_falsa(status=400, url=URL))
 
     copia = copiar(erro)
 
@@ -169,7 +172,7 @@ def test_busca_recusada_traz_a_mensagem_do_portal():
 
 
 def test_bloqueio_guarda_a_referencia_do_bot_manager():
-    erro = BotChallengeBlockedError("TRF1", "https://pje1g.trf1.jus.br/consulta", "18.6f2e")
+    erro = BotChallengeBlockedError("TRF1", "https://pje1g.trf1.jus.br/consulta", "18.6f2e", bot_manager="Akamai")
 
     assert erro.reference == "18.6f2e"
     assert str(erro).endswith(" Reference: 18.6f2e.")

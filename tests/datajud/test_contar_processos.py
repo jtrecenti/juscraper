@@ -20,6 +20,7 @@ from pydantic import ValidationError
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
 from juscraper.core.exceptions import CredencialRecusadaError, InvalidJSONResponseError, RetryExhaustedError
+from tests._helpers import resposta_falsa
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
@@ -116,9 +117,7 @@ class TestReturnShape:
         """
 
         def fake_call(*, scraper, alias, query_payload):  # noqa: ARG001 - imita a assinatura keyword-only de call_datajud_api
-            resposta = requests.Response()
-            resposta.status_code = 404
-            raise requests.HTTPError("404 Client Error", response=resposta)
+            raise requests.HTTPError("404 Client Error", response=resposta_falsa(status=404))
 
         monkeypatch.setattr(datajud_client, "call_datajud_api", fake_call)
 
@@ -184,8 +183,7 @@ class TestReturnShape:
         Antes, cada tribunal virava uma linha ``http_401``, com a pausa entre
         eles, e um lote grande com a chave errada demorava sem necessidade.
         """
-        resposta_401 = requests.Response()
-        resposta_401.status_code = 401
+        resposta_401 = resposta_falsa(status=401)
         lento = requests.ReadTimeout("lento")
         lento.add_note("Nota do timeout.")
         erros = iter([lento, CredencialRecusadaError("401", response=resposta_401)])

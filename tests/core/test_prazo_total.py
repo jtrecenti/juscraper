@@ -20,7 +20,7 @@ from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.sessao import SessaoComPrazo, prazo_total
 from juscraper.core.tls import TLSNavegadorAdapter
 from tests._ast_do_pacote import achados_no_pacote, argumento_nomeado, nos_da_arvore
-from tests._helpers import ConexaoLocal, excecoes_do_pacote, resposta_falsa, servidor_local
+from tests._helpers import ConexaoLocal, excecoes_do_pacote, resposta_falsa, sem_gc, servidor_local
 
 # Leitura de 0,2 s e um byte a cada 0,02 s: nenhuma leitura estoura. Com uma leitura no prazo total
 # (o pacote usa quatro), ele é 0,2 + 1 × 0,2 = 0,4 s.
@@ -84,25 +84,27 @@ def test_resposta_a_conta_gotas_estoura_o_prazo_total(inicio, pela_sessao, monke
 def test_corpo_que_chega_acima_da_vazao_minima_passa_do_prazo_total(monkeypatch):
     """O download grande que segue chegando não estoura: cada pedaço do corpo estende o prazo.
 
-    Sem leituras no prazo, ele é só a conexão (0,15 s). O primeiro pedaço vem com o cabeçalho, e os dois
-    seguintes, a cada 0,1 s: o corpo leva 0,2 s.
+    Sem leituras no prazo, ele é só a conexão (0,2 s). O primeiro pedaço vem com o cabeçalho e estende o
+    prazo em 2 s (64 KB a 32 KB/s); os dois seguintes, a cada 0,13 s depois do ``accept``: o último chega
+    depois do prazo sem a extensão. O GC fica parado (``sem_gc``) para o primeiro pedaço chegar no prazo.
     """
     monkeypatch.setattr("juscraper.core.sessao.LEITURAS_NO_PRAZO_TOTAL", 0)
+    prazo = 0.2
     pedaco = b"a" * 64 * 1024
 
     def atender(conexao: ConexaoLocal) -> None:
         conexao.enviar(b"HTTP/1.1 200 OK\r\nContent-Length: %d\r\n\r\n" % (3 * len(pedaco)) + pedaco)
         for _ in range(2):
-            time.sleep(0.1)
+            time.sleep(0.13)
             conexao.enviar(pedaco)
 
-    with servidor_local(atender) as servidor:
+    with sem_gc(), servidor_local(atender) as servidor:
         inicio = time.monotonic()
-        resposta = SessaoComPrazo().get(servidor.url, timeout=(0.15, 1.0))
+        resposta = SessaoComPrazo().get(servidor.url, timeout=(prazo, 1.0))
         duracao = time.monotonic() - inicio
 
     assert len(resposta.content) == 3 * len(pedaco)
-    assert duracao > 0.15
+    assert duracao > prazo
 
 
 def test_prazo_total_e_timeout_para_a_politica_e_o_motivo():

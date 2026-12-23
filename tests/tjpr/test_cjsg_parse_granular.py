@@ -243,7 +243,7 @@ def test_cjsg_parse_erro_do_raspador_na_ementa_completa_fica_na_linha(mocker):
     "erro",
     [
         pytest.param(ImportError("extra"), id="propaga"),
-        pytest.param(BotChallengeBlockedError("TJPR", "https://portal"), id="encerra"),
+        pytest.param(BotChallengeBlockedError("TJPR", "https://portal", bot_manager="Akamai"), id="encerra"),
     ],
 )
 def test_cjsg_parse_falha_que_nao_e_da_linha_sobe(mocker, erro):

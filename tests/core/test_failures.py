@@ -48,20 +48,14 @@ from juscraper.core.failures import (
     texto_do_erro,
 )
 from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
-from tests._helpers import relogio_do_intervalo
-
-
-def _http_error(status: int) -> requests.HTTPError:
-    resp = requests.Response()
-    resp.status_code = status
-    return requests.HTTPError(f"{status}", response=resp)
+from tests._helpers import erro_http, relogio_do_intervalo, resposta_falsa
 
 
 @pytest.mark.parametrize(
     ("exc", "esperado"),
     [
-        (_http_error(404), "http_404"),
-        (_http_error(403), "http_403"),
+        (erro_http(404), "http_404"),
+        (erro_http(403), "http_403"),
         (RetryExhaustedError(503, 3), "retry_esgotado_503"),
         (requests.ReadTimeout(), "timeout"),
         (requests.Timeout(), "timeout"),
@@ -70,7 +64,7 @@ def _http_error(status: int) -> requests.HTTPError:
         (requests.exceptions.ContentDecodingError(), "resposta_inesperada"),
         (InvalidJSONResponseError("https://example.test", 200, 3), "json_invalido"),
         (requests.JSONDecodeError("Expecting value", "<html>", 0), "json_invalido"),
-        (BotChallengeBlockedError("TRF3", "https://example.test"), "bloqueio_anti_bot"),
+        (BotChallengeBlockedError("TRF3", "https://example.test", bot_manager="Akamai"), "bloqueio_anti_bot"),
         (WafChallengeError("TJPE", "https://example.test"), "bloqueio_anti_bot"),
     ],
 )
@@ -185,7 +179,7 @@ class _BaseDeFamilia(failures.ErroComMotivo):
         (_BaseDeFamilia("levantada direto"), "resposta_inesperada"),
         (CaptchaEsgotadoError("captcha"), "captcha_esgotado"),
         (OSError("leitura"), "resposta_inesperada"),
-        (_http_error(404), "http_404"),
+        (erro_http(404), "http_404"),
         (requests.TooManyRedirects(), "resposta_inesperada"),
         (ValueError("layout"), "resposta_inesperada"),
         (RetryExhaustedError(None, 3), "resposta_inesperada"),
@@ -238,9 +232,7 @@ def test_descrever_erro_aceita_nota_que_nao_e_texto():
 
 
 def _credencial_recusada() -> CredencialRecusadaError:
-    resp = requests.Response()
-    resp.status_code = 401
-    return CredencialRecusadaError("401", response=resp)
+    return CredencialRecusadaError("401", response=resposta_falsa(status=401))
 
 
 def test_anotar_falhas_anteriores_so_com_falhas():
@@ -265,8 +257,8 @@ def test_anotar_falhas_anteriores_diz_o_que_interrompeu():
 @pytest.mark.parametrize(
     ("exc", "status", "esperado"),
     [
-        (_http_error(404), 404, True),
-        (_http_error(404), 401, False),
+        (erro_http(404), 404, True),
+        (erro_http(404), 401, False),
         (requests.HTTPError("sem resposta"), 404, False),
         (RetryExhaustedError(404, 3), 404, False),
         (requests.ConnectionError(), 404, False),
@@ -281,7 +273,7 @@ def test_e_status(exc, status, esperado):
 @pytest.mark.parametrize(
     ("exc", "esperado"),
     [
-        (_http_error(503), 503),
+        (erro_http(503), 503),
         (requests.HTTPError("sem resposta"), None),
         (RetryExhaustedError(503, 3), None),
         (requests.Timeout(), None),
@@ -294,7 +286,7 @@ def test_status_http(exc, esperado):
 @pytest.mark.parametrize(
     "exc",
     [
-        _http_error(500),
+        erro_http(500),
         RetryExhaustedError(503, 3),
         requests.ReadTimeout(),
         requests.ConnectTimeout(),
@@ -302,7 +294,7 @@ def test_status_http(exc, esperado):
         requests.exceptions.ChunkedEncodingError(),
         requests.exceptions.ContentDecodingError(),
         InvalidJSONResponseError("https://example.test", 200, 3),
-        BotChallengeBlockedError("TRF3", "https://example.test"),
+        BotChallengeBlockedError("TRF3", "https://example.test", bot_manager="Akamai"),
         WafChallengeError("TJPE", "https://example.test"),
     ],
 )
@@ -539,7 +531,10 @@ def _buscar(erro: BaseException | None, html: str | None = None):
     [
         (_buscar(None, "<html>"), ("<html>", None)),
         (_buscar(None), (None, None)),
-        (_buscar(BotChallengeBlockedError("TRF6", "https://example.test")), (None, "bloqueio_anti_bot")),
+        (
+            _buscar(BotChallengeBlockedError("TRF6", "https://example.test", bot_manager="Akamai")),
+            (None, "bloqueio_anti_bot"),
+        ),
         (_buscar(requests.ReadTimeout()), (None, "timeout")),
         (_buscar(CaptchaEsgotadoError("TRF6: captcha recusado")), (None, "captcha_esgotado")),
         (_buscar(RuntimeError("formulário sem captcha")), (None, "resposta_inesperada")),
