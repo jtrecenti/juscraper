@@ -119,7 +119,7 @@ _LINHAS_DE_BORDA = _pagina(
 )
 
 
-class TestCJSGNPages:
+class TestCJSGContagem:
     """``cjsg_contagem``: o total de páginas dos samples e as páginas sem contagem."""
 
     @pytest.mark.parametrize(
@@ -698,7 +698,7 @@ class TestCJSGParseManager:
         assert len(cjsg_parse_manager(str(tmp_path))) == 2 * uma_pagina
 
 
-class TestCJSGNPagsLimites:
+class TestCJSGContagemLimites:
     """``cjsg_contagem`` nos limites das páginas de 20 resultados."""
 
     @pytest.mark.parametrize(

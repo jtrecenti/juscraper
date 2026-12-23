@@ -4,7 +4,6 @@ Os módulos de reexportação e a divisão antiga de ``params`` saíram sem
 deprecação; ``DesafioF5Error`` no TRF6, depois da deprecação da 0.7.0.
 """
 import importlib
-import inspect
 
 import pytest
 
@@ -48,4 +47,5 @@ def test_nome_removido(modulo, nome):
 
 def test_parametro_removido():
     """``iter_date_windows`` sem o modo de janelas de N dias: ``max_dias=`` levanta ``TypeError``."""
-    assert "max_dias" not in inspect.signature(iter_date_windows).parameters
+    with pytest.raises(TypeError, match="max_dias"):
+        next(iter_date_windows("01/01/2024", "31/12/2026", max_anos=1, max_dias=366))  # type: ignore[call-arg]  # o parâmetro removido

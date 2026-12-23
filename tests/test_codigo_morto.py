@@ -7,30 +7,30 @@ importa também: é como um shim de reexportação sobrevive sem chamador.
 
 Uso de um nome é qualquer nome (``ast.Name``) ou atributo (``ast.Attribute``)
 lido em ``src/juscraper``, e não o alvo de uma atribuição (``LIMITE = 1`` define,
-não usa); o ``a`` de ``from x import a as b``
-(o código usa só ``b``) e a classe de ``"juscraper.x.y:Classe"``, como no
-registro ``_SCRAPERS`` de ``juscraper/__init__.py``, também contam. Uso de um
-módulo é o import absoluto ou relativo, ou a citação em string
-``"juscraper.x.y"`` (``importlib.import_module``) ou ``"juscraper.x.y:Classe"``.
-Import e reexportação de um nome não contam sozinhos, e uso só em testes ou
-citação na documentação também não.
+não usa); o ``a`` de ``from x import a as b`` (o código usa só ``b``) e a classe
+de ``"juscraper.x.y:Classe"``, como no registro ``_SCRAPERS`` de
+``juscraper/__init__.py``, também contam. Uso de um módulo é o import absoluto
+ou relativo, ``import_module("juscraper.x.y")`` ou a string
+``"juscraper.x.y:Classe"``; o nome de logger (``getLogger("juscraper.x.y")``) não
+conta. Import e reexportação de um nome não contam sozinhos, e uso só em testes
+ou citação na documentação também não.
 
 Limite conhecido: o teste confere a presença do nome, não de quem o chama. Um
 nome homônimo em outro módulo (o atributo ``x.nome`` de outra classe) conta
-como uso; os métodos das classes e os nomes definidos dentro de ``if`` ou
-``try`` de módulo ficam de fora. Os modelos dos ``schemas.py`` e de
-``schemas/`` ficam de fora dos nomes: entram no registro de testes sem que o
-código os referencie. O nome que fica sem uso de propósito entra em
-``EXCECOES``, com o motivo.
+como uso, e a função recursiva que só chama a si mesma também; os métodos das
+classes e os nomes definidos dentro de ``if`` ou ``try`` de módulo ficam de
+fora. Os modelos dos ``schemas.py`` e de ``schemas/`` ficam de fora dos nomes:
+entram no registro de testes sem que o código os referencie. O nome que fica
+sem uso de propósito entra em ``EXCECOES``, com o motivo.
 """
 
 import ast
 import re
 
-from tests._ast_do_pacote import arvores_do_pacote, nome_de, nomes_do_modulo, nos_da_arvore
+from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nome_de, nomes_do_modulo, nos_da_arvore
 
-# ``"juscraper.x.y"`` ou ``"juscraper.x.y:Classe"``: o módulo e, se houver, o nome.
-_CAMINHO_EM_STRING = re.compile(r"(juscraper(?:\.\w+)+)(?::(\w+))?")
+# ``"juscraper.x.y:Classe"``: o módulo e a classe que se carrega dele sob demanda.
+_CLASSE_EM_STRING = re.compile(r"(juscraper(?:\.\w+)+):(\w+)")
 
 # ``"<rel>: <nome>"`` sem uso no pacote de propósito -> motivo. A exceção que deixa de valer também reprova.
 EXCECOES = {
@@ -43,17 +43,14 @@ EXCECOES = {
 
 def _modulo_de(rel: str) -> str:
     """``courts/tjsp/client.py`` dá ``juscraper.courts.tjsp.client``; ``x/__init__.py``, ``juscraper.x``."""
-    partes = rel.removesuffix(".py").split("/")
-    return ".".join(["juscraper", *(partes[:-1] if partes[-1] == "__init__" else partes)])
+    return ".".join(["juscraper", *(parte for parte in rel.removesuffix(".py").split("/") if parte != "__init__")])
 
 
 def _base_do_import(rel: str, no: ast.ImportFrom) -> str:
     """O módulo de ``from <base> import ...``, com o import relativo resolvido a partir de ``rel``."""
     if not no.level:
         return no.module or ""
-    pacote = _modulo_de(rel).split(".")
-    if not rel.endswith("__init__.py"):
-        pacote = pacote[:-1]
+    pacote = ["juscraper", *rel.split("/")[:-1]]  # o pacote de ``x/mod.py`` e de ``x/__init__.py`` é ``x``
     return ".".join([*pacote[: len(pacote) - no.level + 1], *([no.module] if no.module else [])])
 
 
@@ -80,16 +77,14 @@ def usos_no_pacote(arvores: dict[str, ast.Module]) -> tuple[set[str], set[str]]:
             elif (
                 isinstance(no, ast.Constant)
                 and isinstance(no.value, str)
-                and (caminho := _CAMINHO_EM_STRING.fullmatch(no.value))
+                and (classe := _CLASSE_EM_STRING.fullmatch(no.value))
             ):
-                modulos.add(caminho[1])
-                nomes.update(filter(None, [caminho[2]]))
+                modulos.add(classe[1])
+                nomes.add(classe[2])
+            elif isinstance(no, ast.Call) and nome_chamado(no) == "import_module":
+                literais = (arg.value for arg in no.args[:1] if isinstance(arg, ast.Constant))
+                modulos.update(valor for valor in literais if isinstance(valor, str))
     return nomes, modulos
-
-
-def _fora_dos_nomes(rel: str) -> bool:
-    """Os modelos de ``schemas.py`` e de ``schemas/`` entram no registro de testes sem uso no código."""
-    return rel.startswith("schemas/") or rel.endswith("schemas.py")
 
 
 def nomes_sem_uso(arvores: dict[str, ast.Module]) -> list[str]:
@@ -98,7 +93,7 @@ def nomes_sem_uso(arvores: dict[str, ast.Module]) -> list[str]:
     return sorted(
         f"{rel}: {nome}"
         for rel, arvore in arvores.items()
-        if not _fora_dos_nomes(rel)
+        if not (rel.startswith("schemas/") or rel.endswith("schemas.py"))  # modelos que só o registro de testes usa
         for nome in nomes_do_modulo(arvore) - usados
         if not (nome.startswith("__") and nome.endswith("__"))
     )
@@ -147,7 +142,9 @@ def test_gate_pega_nome_e_modulo_sem_uso():
         "courts/tjsp/parse.py": ast.parse("def ler(html):\n    return html\ndef _morta():\n    pass\n"),
         "courts/tjsp/download.py": ast.parse("def baixar():\n    return ''\nLIMITE = 1\n"),
         "courts/tjsp/schemas.py": ast.parse("class InputCJSGTJSP:\n    pass\n"),
-        "courts/tjsp/shim.py": ast.parse("from .parse import ler\n"),
+        "courts/tjsp/shim.py": ast.parse(
+            'import logging\nfrom .parse import ler\nlogging.getLogger("juscraper.courts.tjsp.shim").debug(ler)\n'
+        ),
         "courts/tjpa/__init__.py": ast.parse(
             "import importlib\n"
             'def __getattr__(nome):\n    return importlib.import_module("juscraper.courts.tjpa.client")\n'

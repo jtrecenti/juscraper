@@ -160,7 +160,8 @@ def cjsg_n_results(html_source: str | bytes | HtmlElement, *, tribunal: str = "e
     :func:`cjsg_contagem`, which divides it by the page size.
 
     Used by the ``count_only=True`` short-circuit in
-    :meth:`EsajSearchScraper.cjsg` (issue #92) and by
+    :meth:`EsajSearchScraper.cjsg` (issue #92) and, through
+    :func:`cjsg_contagem`, by
     :func:`juscraper.courts._esaj.download.download_cjsg_pages` to size the
     pagination loop.
 

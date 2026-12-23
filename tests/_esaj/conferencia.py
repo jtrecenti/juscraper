@@ -7,6 +7,7 @@ from functools import partial
 
 import juscraper as jus
 from juscraper.courts._esaj.parse import cjsg_contagem
+from juscraper.utils.pagination import Contagem
 from tests._conferencia import CasoDeConferencia, texto_do_sample, trocar_o_ultimo
 
 _INPUT_DE_TOTAL = re.compile(r"<input[^>]*totalResultadoAbaRetornoFiltro-[^>]*>")
@@ -17,7 +18,7 @@ def sem_input_de_total(html: str) -> str:
     return _INPUT_DE_TOTAL.sub("", html)
 
 
-def cjsg_contagem_do_tribunal(sigla: str) -> Callable[[str], object]:
+def cjsg_contagem_do_tribunal(sigla: str) -> Callable[[str], Contagem[int]]:
     """``cjsg_contagem``, a contagem do download, com o tamanho de página do raspador do tribunal."""
     return partial(
         cjsg_contagem,
