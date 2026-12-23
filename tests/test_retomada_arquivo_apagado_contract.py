@@ -5,10 +5,9 @@ O item gravado na pasta sem falha não é pedido de novo, salvo o que o ``refaze
 :func:`~juscraper.utils.lote.arquivo_sumiu`. Sem ele, a retomada devolve o caminho de um arquivo que não existe mais,
 sem ``motivo_falha``.
 
-Todo método público com ``retomada`` cujo schema tem ``diretorio`` (a pasta dos arquivos) está em uma de três
-listas: ``CENARIOS`` (um portal simulado grava a pasta e os arquivos, um arquivo é apagado e a mesma chamada tem de
-baixá-lo de novo), ``MESMO_LACO`` (o método chega ao mesmo código de outro de ``CENARIOS``) ou ``PENDENTES`` (o
-motivo de não haver contrato: dívida declarada, e não isenção).
+Todo método público com ``retomada`` cujo schema tem ``diretorio`` (a pasta dos arquivos) está em ``CENARIOS``
+(um portal simulado grava a pasta e os arquivos, um arquivo é apagado e a mesma chamada tem de baixá-lo de novo) ou em
+``PENDENTES`` (o motivo de não haver contrato: dívida declarada, e não isenção).
 """
 from __future__ import annotations
 
@@ -28,7 +27,7 @@ from juscraper.courts.trf3.client import APLICACAO_1G as TRF3_1G
 from juscraper.courts.trf3.client import APLICACAO_2G as TRF3_2G
 from tests import _pje_api
 from tests._helpers import PDF_FALSO
-from tests._retomada_pasta_completa import DOWNLOADS_EM_LOTE, Chamada
+from tests._retomada_pasta_completa import DOWNLOADS_EM_LOTE, Chamada, acordao_do_cjsg
 from tests.schemas._registro import INPUT_SCHEMAS, resolve
 from tests.tjpe import _cpopg_contract as tjpe
 from tests.trf5._cpopg import CNJ as TRF5_CNJ
@@ -86,6 +85,8 @@ def _pecas_do_pje_api(sigla: str, metodo: str, app: AplicacaoPJe, amostras: Path
 
 CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     **DOWNLOADS_EM_LOTE,
+    # Fora de DOWNLOADS_EM_LOTE: a pasta completa do TJMS tem o contrato do lote em tests/test_retomada_contract.py.
+    ("tjms", "baixar_acordaos"): acordao_do_cjsg("tjms"),
     ("trf5", "cpopg"): _pecas_do_trf("trf5", _trf5, TRF5_CNJ),
     ("tjpe", "cpopg"): _pecas_do_trf("tjpe", _tjpe, tjpe.CNJ),
     ("trf1", "cpopg"): _pecas_do_pje_api("trf1", "cpopg", TRF1_1G, _AMOSTRAS / "trf1" / "samples" / "cpopg"),
@@ -94,20 +95,12 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf3", "cposg"): _pecas_do_pje_api("trf3", "cposg", TRF3_2G, _AMOSTRAS / "trf3" / "samples" / "cposg"),
 }
 
-#: Método que chega ao mesmo código de um método de ``CENARIOS``: o outro, e o código em comum.
-MESMO_LACO: dict[tuple[str, str], tuple[tuple[str, str], str]] = {
-    ("tjms", "baixar_acordaos"): (("tjce", "baixar_acordaos"), "_esaj/acordao_cjsg.py, o mesmo baixar_em_lote"),
-}
-
-_ESAJ_CPOPG = (
-    "o caminho_documento das movimentações vem do parse, e não de um download em lote com refazer: com retomada, "
-    "o PDF de download_pecas apagado do diretorio sai com o caminho que não existe"
-)
-
 # Dívida de contrato: método com ``retomada`` que grava arquivo e devolve o caminho sem conferir que ele existe.
-PENDENTES: dict[tuple[str, str], str] = {
-    **{(sigla, "cpopg"): _ESAJ_CPOPG for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")},
-}
+PENDENTES: dict[tuple[str, str], str] = dict.fromkeys(
+    [(sigla, "cpopg") for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")],
+    "o caminho_documento das movimentações vem do parse, e não de um download em lote com refazer: com retomada, "
+    "o PDF de download_pecas apagado do diretorio sai com o caminho que não existe",
+)
 
 METODOS = sorted(
     chave
@@ -117,29 +110,24 @@ METODOS = sorted(
 
 
 def _caminhos(tabela: pd.DataFrame) -> list[str]:
-    """Os caminhos gravados na saída: um por linha nas colunas ``caminho_*``, a lista do processo em ``pecas``."""
-    caminhos: list[str] = []
-    for coluna in tabela.columns:
-        if coluna == "pecas" or str(coluna).startswith("caminho_"):
-            for celula in tabela[coluna]:
-                caminhos += celula if isinstance(celula, list) else [celula] if isinstance(celula, str) else []
-    return caminhos
+    """Os caminhos gravados na saída: um por linha na coluna ``caminho_*``, a lista do processo em ``pecas``."""
+    coluna = next(c for c in tabela.columns if c == "pecas" or str(c).startswith("caminho_"))
+    celulas = [celula if isinstance(celula, list) else [celula] for celula in tabela[coluna]]
+    return [caminho for lista in celulas for caminho in lista if isinstance(caminho, str)]
 
 
 def test_todo_metodo_com_retomada_que_grava_arquivo_tem_contrato_ou_motivo():
-    listados = [*CENARIOS, *MESMO_LACO, *PENDENTES]
+    listados = [*CENARIOS, *PENDENTES]
     repetidos = sorted({chave for chave in listados if listados.count(chave) > 1})
     assert not repetidos, f"Método em mais de uma lista de {Path(__file__).name}: {repetidos}"
     faltam = sorted(set(METODOS) - set(listados))
     assert not faltam, (
         "Método com retomada= que grava arquivo sem o contrato do arquivo apagado (a retomada o baixa de novo): "
-        "ligue o refazer do laço de itens (arquivo_sumiu) e monte o cenário em CENARIOS, aponte o método de mesmo "
-        f"código em MESMO_LACO ou registre o motivo em PENDENTES. {faltam}"
+        "ligue o refazer do laço de itens (arquivo_sumiu) e monte o cenário em CENARIOS ou registre o motivo em "
+        f"PENDENTES. {faltam}"
     )
     fora = sorted(set(listados) - set(METODOS))
     assert not fora, f"Método sem retomada= ou sem diretorio em alguma lista de {Path(__file__).name}: {fora}"
-    sem_cenario = sorted(chave for chave, (outro, _) in MESMO_LACO.items() if outro not in CENARIOS)
-    assert not sem_cenario, f"MESMO_LACO aponta para método fora de CENARIOS: {sem_cenario}"
 
 
 @pytest.mark.parametrize("chave", list(CENARIOS), ids=[".".join(chave) for chave in CENARIOS])

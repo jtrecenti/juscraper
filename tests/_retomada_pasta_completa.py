@@ -52,7 +52,7 @@ def _acordao_por_processo(sigla: str, cenario: str, cnj: str, julgamento: str) -
     return registrar
 
 
-def _acordao_do_cjsg(sigla: str) -> Callable[[Any], Chamada]:
+def acordao_do_cjsg(sigla: str) -> Callable[[Any], Chamada]:
     """O acórdão pelo ``cd_acordao`` do cjsg (``cjsg/getArquivo.do``): um pedido por linha."""
 
     def registrar(_mocker) -> Chamada:
@@ -102,8 +102,8 @@ DOWNLOADS_EM_LOTE: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("tjsp", "baixar_acordaos_por_processo"): _acordao_por_processo(
         "tjsp", "modal_incidentes", tjsp_acordao.CNJ, "21/09/2026"
     ),
-    ("tjce", "baixar_acordaos"): _acordao_do_cjsg("tjce"),
-    ("tjsp", "baixar_acordaos"): _acordao_do_cjsg("tjsp"),
+    ("tjce", "baixar_acordaos"): acordao_do_cjsg("tjce"),
+    ("tjsp", "baixar_acordaos"): acordao_do_cjsg("tjsp"),
     ("tjms", "baixar_sentencas"): _sentenca(
         tjms_cjpg.registrar_sentenca,
         "tjms",
