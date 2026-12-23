@@ -27,6 +27,7 @@ from ...common.cnj import clean_cnj, format_cnj, numero_de_processo_valido
 from ...core.download import gravar_textos
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
+    MOTIVO_CAPTCHA_ESGOTADO,
     MOTIVO_NAO_ENCONTRADO,
     avisar_falhas,
     capturar_falha_do_item,
@@ -38,6 +39,10 @@ from .tentativas import TentativasEsgotadasError
 
 if TYPE_CHECKING:
     from ...utils.pagination.retomada import Retomada
+
+# Processos seguidos com o CAPTCHA recusado (o reCAPTCHA do cpopg do TJMS) que
+# encerram o lote: insistir num CAPTCHA que está recusando só prolonga a recusa.
+CAPTCHA_ESGOTADO_SEGUIDOS = 2
 
 TabelaDoProcesso = Callable[[list[Path], dict[str, str]], "pd.DataFrame | dict[str, pd.DataFrame]"]
 """O que vai para a pasta da retomada de um processo: as tabelas dos arquivos dele, ou as de ``{CNJ: motivo}``."""
@@ -89,7 +94,9 @@ def baixar_processos(
     ``retomada``: a exceção de cada CNJ sai com o motivo de
     :func:`motivo_do_processo`, com o destino de
     :func:`~juscraper.core.failures.destino_da_falha`, e o erro de cada um
-    sai em ``logger``, o do módulo do grau.
+    sai em ``logger``, o do módulo do grau. :data:`CAPTCHA_ESGOTADO_SEGUIDOS`
+    processos seguidos com ``captcha_esgotado`` encerram o lote, e os CNJs
+    seguintes saem com o mesmo motivo, sem pedido.
 
     Sem ``retomada``, as falhas vão para o registro que o parse lê
     (:func:`registrar_falhas`); a falha que propaga sobe, mas antes as dos
@@ -130,6 +137,7 @@ def baixar_processos(
                 lambda id_cnj: anotar(id_cnj, _Processo(_baixar_um(id_cnj, baixar, logger))),
                 lambda id_cnj, motivo: anotar(id_cnj, _Processo(motivo)),
                 sleep_time=0,
+                encerrar=_captcha_recusando,
                 valido=numero_de_processo_valido,
             ),
             descricao="Baixando processos",
@@ -225,6 +233,7 @@ def _baixar_na_retomada(
             lambda _id_cnj, motivo: _Processo(motivo),
             # A pausa entre os processos fica no download de cada grau, como sem retomada.
             sleep_time=0,
+            encerrar=_captcha_recusando,
             tabela_do_item=tabela,
             motivo_na_pasta=_Processo.motivo_na_pasta,
             valido=numero_de_processo_valido,
@@ -232,6 +241,12 @@ def _baixar_na_retomada(
         retomada=retomada,
         descricao="Baixando processos",
     )
+
+
+def _captcha_recusando(processos: list[_Processo]) -> bool:
+    """Se os últimos :data:`CAPTCHA_ESGOTADO_SEGUIDOS` processos saíram ``captcha_esgotado``."""
+    ultimos = processos[-CAPTCHA_ESGOTADO_SEGUIDOS:]
+    return len(ultimos) == CAPTCHA_ESGOTADO_SEGUIDOS and all(p.motivo == MOTIVO_CAPTCHA_ESGOTADO for p in ultimos)
 
 
 def _baixar_um(id_cnj: str, baixar: Callable[[str], bool], logger: logging.Logger) -> str | None:
