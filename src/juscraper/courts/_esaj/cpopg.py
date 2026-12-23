@@ -1,15 +1,17 @@
 """Consulta de processos de primeiro grau (``cpopg``) do eSAJ, pelo número CNJ.
 
 :class:`EsajCpopgScraper` dá o ``cpopg``, o ``cpopg_download`` e o
-``cpopg_parse`` ao tribunal eSAJ cuja busca do 1º grau abre sem captcha. Em
-10/12/2026 (sondagem sem login, de rede residencial), o fluxo do TJSP serviu
-sem mudança ao TJAC, ao TJAL, ao TJAM e ao TJCE: a busca no ``cpopg/search.do``,
-o ``show.do`` de cada processo listado, as movimentações por
-``carregarMovimentacoesAjax.do`` e os documentos públicos pela pasta digital,
-com a mesma regra de sessão (o documento só abre depois que a sessão carregou
-a página de movimentações que o lista). O TJMS pede captcha na busca e fica
-de fora. O ``carregarMovimentacoesAjax.do`` do TJSP responde HTTP 400 nos
-outros quatro, cuja página do processo já traz todas as movimentações. No TJAC e
+``cpopg_parse`` aos tribunais eSAJ. Em 10/12/2026 (sondagem sem login, de rede
+residencial), o fluxo do TJSP serviu sem mudança ao TJAC, ao TJAL, ao TJAM e
+ao TJCE: a busca no ``cpopg/search.do``, o ``show.do`` de cada processo
+listado, as movimentações por ``carregarMovimentacoesAjax.do`` e os
+documentos públicos pela pasta digital, com a mesma regra de sessão (o
+documento só abre depois que a sessão carregou a página de movimentações que
+o lista). O TJMS serve o mesmo fluxo em ``cpopg5/`` (:attr:`~EsajCpopgScraper.CPOPG_PATH`),
+com um reCAPTCHA v3 na busca, cujo token sai do Chrome da máquina
+(:attr:`~EsajCpopgScraper.CPOPG_RECAPTCHA`, :mod:`.recaptcha`). O
+``carregarMovimentacoesAjax.do`` do TJSP responde HTTP 400 nos outros, cuja
+página do processo já traz todas as movimentações. No TJAC e
 no TJCE, parte dos documentos públicos com ``cdFormatoDoc=2`` responde 415 ao
 ``getPDF.do`` (o próprio eSAJ diz no navegador que não foi possível apresentar o
 documento); cada um sai como falha do documento (``http_415``), sem derrubar o processo.
@@ -24,7 +26,7 @@ import functools
 import shutil
 from collections.abc import Callable, Iterable
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, ClassVar, Literal
 
 import pandas as pd
 
@@ -129,7 +131,20 @@ def _com_documentos(tabelas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]
 
 
 class EsajCpopgScraper(EsajSearchScraper):
-    """Base eSAJ com o ``cpopg``: processos de primeiro grau pelo número CNJ."""
+    """Base eSAJ com o ``cpopg``: processos de primeiro grau pelo número CNJ.
+
+    Attributes:
+        CPOPG_PATH: Rota do ``cpopg``, relativa a ``BASE_URL`` (``cpopg5/`` no TJMS).
+        CPOPG_RECAPTCHA: Com ``True``, a busca leva o token do reCAPTCHA v3 do
+            eSAJ, gerado no Chrome da máquina (:mod:`.recaptcha`); o
+            executável vem de ``navegador``.
+        navegador: Executável do Chrome, Chromium ou Edge do reCAPTCHA;
+            ``None`` procura um instalado.
+    """
+
+    CPOPG_PATH: ClassVar[str] = "cpopg/"
+    CPOPG_RECAPTCHA: ClassVar[bool] = False
+    navegador: str | None = None
 
     def _rotulo(self, metodo: str) -> str:
         """``"<Classe>.<metodo>"``, o começo dos avisos de falha."""

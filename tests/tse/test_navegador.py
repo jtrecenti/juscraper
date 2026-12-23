@@ -1,80 +1,24 @@
 """Gerador de tokens do hCaptcha do TSE (``courts/tse/navegador.py``), com um Playwright e um Chrome falsos."""
-import sys
-import threading
-import types
-from contextlib import contextmanager
-from typing import Any
-
 import pandas as pd
 import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core import navegador as core_navegador
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.courts.tse import navegador
 from juscraper.courts.tse.navegador import PAGINA_DA_BUSCA, TokenDoCaptchaError, gerador_de_token
-from tests._helpers import ProcessoDoNavegadorFalso, corpo_json_enviado, load_sample
+from tests._chrome_falso import ErroDoPlaywrightFalso, montar_chrome
+from tests._helpers import corpo_json_enviado, load_sample
 
 URL_TSE = "https://sjur-pesquisa-api.tse.jus.br/tse/sjur-pesquisa-backend/rest/public/pesquisa"
-
-
-class _ErroDoPlaywright(Exception):
-    pass
-
-
-class _Page:
-    def __init__(self, tokens, titulo="Jurisprudência da Justiça Eleitoral"):
-        self.tokens = list(tokens)
-        self.titulo = titulo
-        self.urls = []
-        self.threads = set()
-
-    def goto(self, url, **_kwargs):
-        self.urls.append(url)
-
-    def title(self):
-        return self.titulo
-
-    def wait_for_function(self, *_args, **_kwargs):
-        return True
-
-    def evaluate(self, _js, _prazo):
-        self.threads.add(threading.current_thread().name)
-        token = self.tokens.pop(0)
-        if isinstance(token, Exception):
-            raise token
-        return token
 
 
 @pytest.fixture
 def chrome(mocker, monkeypatch):
     """Troca o Chrome e o Playwright por falsos; devolve uma função que monta a página."""
-    estado: dict[str, Any] = {}
 
-    def montar(tokens, **kwargs):
-        page = _Page(tokens, **kwargs)
-        processo = ProcessoDoNavegadorFalso()
-        browser = types.SimpleNamespace(contexts=[types.SimpleNamespace(pages=[page])])
-
-        @contextmanager
-        def sync_playwright():
-            yield types.SimpleNamespace(chromium=types.SimpleNamespace(connect_over_cdp=lambda _url: browser))
-
-        sync_api = types.SimpleNamespace(sync_playwright=sync_playwright, Error=_ErroDoPlaywright)
-        monkeypatch.setitem(sys.modules, "playwright", types.SimpleNamespace(sync_api=sync_api))
-        monkeypatch.setitem(sys.modules, "playwright.sync_api", sync_api)
-        localizar = mocker.patch.object(navegador, "localizar_navegador", return_value="/usr/bin/google-chrome")
-        abrir = mocker.patch.object(core_navegador, "abrir_navegador", return_value=(processo, 9222))
-        fechado = threading.Event()
-
-        def encerrar(p):
-            p.terminate()
-            fechado.set()
-
-        mocker.patch.object(core_navegador, "encerrar_navegador", side_effect=encerrar)
-        estado.update(page=page, processo=processo, localizar=localizar, abrir=abrir, fechado=fechado)
-        return estado
+    def montar(tokens, titulo="Jurisprudência da Justiça Eleitoral"):
+        return montar_chrome(mocker, monkeypatch, tokens, titulo=titulo)
 
     return montar
 
@@ -127,7 +71,7 @@ def test_portal_bloqueado_pelo_akamai_levanta_sem_esperar_o_widget(chrome):
 
 
 def test_desafio_do_hcaptcha_vira_token_do_captcha_error(chrome):
-    chrome([_ErroDoPlaywright("prazo esgotado")])
+    chrome([ErroDoPlaywrightFalso("prazo esgotado")])
 
     with pytest.raises(TokenDoCaptchaError, match="desafio"), gerador_de_token() as gerar:
         gerar()
