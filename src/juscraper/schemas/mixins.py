@@ -172,7 +172,7 @@ class AutoChunkMixin(BaseModel):
     # ``listar_comunicacoes`` do ComunicaCNJ e o ``listar_decisoes`` do Falcão:
     # lá o portal corta a busca (ou a contagem) em 10.000 resultados, e
     # ``auto_chunk=True`` com ``paginas=None`` divide por data a busca que passa
-    # disso (``juscraper.utils.divisao_por_data``); ``auto_chunk=False`` baixa
+    # disso (``juscraper.utils.divisao``); ``auto_chunk=False`` baixa
     # até o teto e avisa. O ``cjsg`` do TJPE também, com a contagem parada em
     # 10.000. O ``cjsg`` do TJMG também: o portal recusa a busca com mais de
     # cerca de 5.000 resultados ("muitos resultados"), que é dividida por data

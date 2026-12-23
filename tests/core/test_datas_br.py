@@ -4,7 +4,7 @@ Cada raspador lia a data brasileira do portal do seu jeito (``split("/")``,
 ``strptime``, ``pd.to_datetime`` com ``"%d/%m/%Y"``, regex), com rigores
 diferentes: o Falcão aceitava ``"1/2/24"`` como ano 24, o ``strptime`` aceita
 dia e mês com um dígito, o eSAJ recusava os dois. A trava de documento fora
-da janela (``data_do_item`` em ``utils/divisao_por_data.py``) fica tão forte
+da janela (``data_do_item`` em ``utils/divisao/coleta.py``) fica tão forte
 quanto o parser mais frouxo, então a leitura passa por um helper só.
 """
 from __future__ import annotations

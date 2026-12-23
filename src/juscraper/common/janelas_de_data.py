@@ -1,6 +1,6 @@
 """Partição de um intervalo de datas em janelas contíguas, sem dia em comum.
 
-A divisão por data (:mod:`juscraper.utils.divisao_por_data`) e a coleta
+A divisão por data (:mod:`juscraper.utils.divisao`) e a coleta
 integral do STF partem as janelas por estas regras.
 """
 from __future__ import annotations

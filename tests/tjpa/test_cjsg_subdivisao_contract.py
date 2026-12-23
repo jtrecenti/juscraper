@@ -23,7 +23,7 @@ from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
 from juscraper.courts.tjpa import download
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 from juscraper.courts.tjpa.subdivisao import Pedaco, marca_das_facetas, pedacos_do_dia, subdivisor
-from juscraper.utils.busca_com_teto import ForaDasListas, JanelaDaColeta, ListaDoIndice, SubdivisaoAnotada
+from juscraper.utils.divisao import ForaDasListas, JanelaDaColeta, ListaDoIndice, SubdivisaoAnotada
 from juscraper.utils.facetas import FacetaQueNaoFechaError
 from tests._helpers import PortalComTeto, load_sample
 

@@ -14,7 +14,7 @@ from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.html import HtmlElement, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
-from juscraper.utils.divisao_por_data import (
+from juscraper.utils.divisao import (
     BuscaComTeto,
     JanelaDaColeta,
     ListaDoIndice,
@@ -519,7 +519,7 @@ def _baixar(
     sleep_time: float,
     retomada: Retomada | None = None,
 ) -> list[str]:
-    """Baixa a busca pelo ponto de entrada comum (:func:`~juscraper.utils.divisao_por_data.baixar_com_teto`).
+    """Baixa a busca pelo ponto de entrada comum (:func:`~juscraper.utils.divisao.baixar_com_teto`).
 
     O portal não lista nada acima de :data:`MAX_RESULTS`, só a contagem
     (``lista_acima_do_teto=False``), e a busca ou janela que cabe pode vir
