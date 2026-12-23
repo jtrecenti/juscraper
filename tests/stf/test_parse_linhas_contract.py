@@ -59,18 +59,18 @@ def test_contagem_comeca_pelo_total_sem_valor():
     ]
 
 
-@pytest.mark.parametrize("chaves", [("timed_out",), ("_shards",), ("timed_out", "_shards")])
-def test_resposta_sem_os_campos_de_completude_nao_e_recusada(chaves):
-    """Sem ``timed_out`` nem ``_shards``, a resposta vale como completa, como a API a manda em geral."""
+@pytest.mark.parametrize(
+    "caminhos",
+    [[("timed_out",)], [("_shards",)], [("timed_out",), ("_shards",)], [("_shards", "failed")]],
+    ids=["sem_timed_out", "sem_shards", "sem_os_dois", "shards_sem_failed"],
+)
+def test_resposta_sem_os_campos_de_completude_nao_e_recusada(caminhos):
+    """Sem ``timed_out``, sem ``_shards`` ou sem a contagem de falhas, a resposta vale como completa."""
     resposta = _resposta("listar_decisoes/single_page.json")
-    for chave in chaves:
-        del resposta["result"][chave]
-
-    validate_search_response(resposta)
-
-
-def test_resposta_com_shards_sem_a_contagem_de_falhas_nao_e_recusada():
-    resposta = _resposta("listar_decisoes/single_page.json")
-    del resposta["result"]["_shards"]["failed"]
+    for *pais, chave in caminhos:
+        alvo = resposta["result"]
+        for pai in pais:
+            alvo = alvo[pai]
+        del alvo[chave]
 
     validate_search_response(resposta)

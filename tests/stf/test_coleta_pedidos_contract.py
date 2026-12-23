@@ -28,6 +28,12 @@ def stf():
     return jus.scraper("stf", waf_token="token-de-teste", sleep_time=0)
 
 
+@pytest.fixture
+def teto_de_dois(monkeypatch):
+    """A API entrega só 2 registros por busca: 3 documentos já partem a coleta em janelas."""
+    monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
+
+
 def _limites() -> Any:
     return json.loads(load_sample("stf", "collection/limites.json"))
 
@@ -45,9 +51,9 @@ def _origem(corpo: dict) -> Any:
 
 
 @responses.activate
-def test_pedido_de_limites_pede_minimo_maximo_e_residual_do_eixo(stf, monkeypatch):
+@pytest.mark.usefixtures("teto_de_dois")
+def test_pedido_de_limites_pede_minimo_maximo_e_residual_do_eixo(stf):
     """A agregação dos limites pede o menor e o maior dia e a contagem sem data no eixo, filtrada pela base e classe."""
-    monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
     source = Source(make_rows(3, start="2020-01-01", days=3)).install()
 
     stf.listar_decisoes(base="decisoes", classe="Rcl")
@@ -82,16 +88,15 @@ def test_limite_da_agregacao_sem_o_texto_le_o_instante_em_utc(monkeypatch):
     limites = _limites()["result"]["aggregations"]["collection_bounds"]
 
     with fuso_local(monkeypatch, "America/Sao_Paulo"):
-        lidos = [_bound(limites["upper"]), _bound({"value": limites["upper"]["value"]})]
-        lidos.append(_bound({"value": limites["lower"]["value"]}))
+        lidos = [_bound(limites["upper"]), *(_bound({"value": limites[lado]["value"]}) for lado in ("upper", "lower"))]
 
     assert lidos == [date(2026, 11, 24), date(2026, 11, 24), date(2019, 4, 12)]
 
 
 @responses.activate
-def test_residual_sem_data_no_limite_exato_nao_e_recusado(stf, monkeypatch):
+@pytest.mark.usefixtures("teto_de_dois")
+def test_residual_sem_data_no_limite_exato_nao_e_recusado(stf):
     """O residual sem data com exatamente o teto de registros ainda cabe numa janela."""
-    monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
     linhas = make_rows(3, start="2020-01-01", days=1)
     linhas[1]["julgamento_data"] = linhas[2]["julgamento_data"] = None
     Source(linhas).install()
@@ -102,17 +107,14 @@ def test_residual_sem_data_no_limite_exato_nao_e_recusado(stf, monkeypatch):
 
 
 @responses.activate
-def test_janelas_que_nao_somam_o_total_da_busca_levantam(stf, monkeypatch):
+@pytest.mark.usefixtures("teto_de_dois")
+def test_janelas_que_nao_somam_o_total_da_busca_levantam(stf):
     """O documento que sai das janelas sem sair da busca deixa a soma menor que o total, e a coleta não fecha."""
-    monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
     source = Source(make_rows(3, start="2020-01-01", days=3)).install()
 
-    descobertos: list[str] = []
-
     def tirar_das_janelas(corpo: dict) -> None:
-        if descobertos:  # depois da descoberta dos limites, o documento muda de data para fora deles
+        if _filtros_de_data(corpo):  # já nas janelas, o documento muda de data para fora delas
             source.rows[0] = dict(source.rows[0], julgamento_data="2099-01-01")
-        descobertos.extend(corpo["aggs"])
 
     source.before = tirar_das_janelas
 
@@ -121,9 +123,9 @@ def test_janelas_que_nao_somam_o_total_da_busca_levantam(stf, monkeypatch):
 
 
 @responses.activate
-def test_coleta_partida_e_concluida_com_retomada_reabre_sem_pedido(stf, monkeypatch, tmp_path):
+@pytest.mark.usefixtures("teto_de_dois")
+def test_coleta_partida_e_concluida_com_retomada_reabre_sem_pedido(stf, tmp_path):
     """A busca partida em janelas fica concluída na pasta: a mesma chamada lê a pasta sem pedir nada."""
-    monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
     source = Source(make_rows(3, start="2020-01-01", days=3)).install()
     primeira = stf.listar_decisoes(retomada=tmp_path)
     pedidos = len(source.payloads)
@@ -135,9 +137,9 @@ def test_coleta_partida_e_concluida_com_retomada_reabre_sem_pedido(stf, monkeypa
 
 
 @responses.activate
-def test_coleta_partida_interrompida_retoma_e_depois_reabre_sem_pedido(stf, monkeypatch, tmp_path):
+@pytest.mark.usefixtures("teto_de_dois")
+def test_coleta_partida_interrompida_retoma_e_depois_reabre_sem_pedido(stf, tmp_path):
     """Retomada a coleta partida que caiu numa janela filha, a pasta fica concluída: a terceira chamada não pede."""
-    monkeypatch.setattr("juscraper.courts.stf._coleta.MAX_REGISTROS", 2)
     linhas = make_rows(3, start="2020-01-01", days=3)
     linhas[2]["julgamento_data"] = None
     source = Source(linhas).install()

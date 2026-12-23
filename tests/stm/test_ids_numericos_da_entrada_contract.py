@@ -13,8 +13,6 @@ import responses
 
 import juscraper as jus
 
-pytestmark = pytest.mark.usefixtures("pausas")
-
 
 @responses.activate
 def test_id_numerico_do_numpy_sai_com_o_numero_na_linha_recusada():

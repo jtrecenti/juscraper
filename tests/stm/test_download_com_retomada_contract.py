@@ -5,14 +5,11 @@ pasta sem pedido.
 """
 from __future__ import annotations
 
-import pytest
 import responses
 
 import juscraper as jus
 from tests.stm._processos_contract import AER_FISICO, _add_aer
 from tests.stm._sessoes_contract import _add_sessoes, _json
-
-pytestmark = pytest.mark.usefixtures("pausas")
 
 
 @responses.activate

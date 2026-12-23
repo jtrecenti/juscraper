@@ -1,15 +1,12 @@
 """O trecho vazio entre dois separadores do modal de movimentações do STM é pulado, sem cortar as seguintes."""
 from __future__ import annotations
 
-import pytest
 import responses
 
 import juscraper as jus
 from tests._helpers import load_sample, trocar
 from tests.stm._movimentacoes_contract import COM_DOCUMENTO
 from tests.stm._movimentacoes_contract import _add as _add_movimentacoes
-
-pytestmark = pytest.mark.usefixtures("pausas")
 
 _PRIMEIRO_SEPARADOR = "<span class='tab'>CAIXA Nº 252 DES.</span><hr/>"
 

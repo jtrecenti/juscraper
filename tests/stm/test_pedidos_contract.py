@@ -5,19 +5,13 @@ sem o perfil dele leva o prazo padrão, e não o ajustado.
 """
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import Any
-
 import pytest
 import responses
-from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.courts.stm.download import build_modal_params
 from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
-from juscraper.courts.stm.modais import MODAL_URL
 from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES
-from tests._helpers import corpo_form_enviado, load_sample, load_sample_bytes, params_enviados, timeout_enviado
+from tests._helpers import corpo_form_enviado, load_sample, params_enviados, timeout_enviado
 from tests.stm._cjsg import add_page
 from tests.stm._inteiro_teor_contract import URL_EPROC, _pdf
 from tests.stm._modais_contract import ID, _modal
@@ -47,27 +41,34 @@ def _pauta() -> None:
 
 
 # Perfil, como registrar a resposta e a chamada que a pede.
-_CASOS: list[tuple[str, Callable[[], None], Callable[[Any, Any], Any]]] = [
-    ("cjsg", _cjsg, lambda stm, _: stm.cjsg('"corrupção ativa"', paginas=1)),
-    ("processos", _processos, lambda stm, _: stm.listar_processos(**AER_FISICO)),
-    ("modais", lambda: _modal(ID, "notas", "notas.html"), lambda stm, _: stm.baixar_modais([ID], tipos=["notas"])),
-    (
+_CASOS = [
+    pytest.param("cjsg", _cjsg, lambda stm, _: stm.cjsg('"corrupção ativa"', paginas=1), id="cjsg"),
+    pytest.param("processos", _processos, lambda stm, _: stm.listar_processos(**AER_FISICO), id="processos"),
+    pytest.param(
+        "modais",
+        lambda: _modal(ID, "notas", "notas.html"),
+        lambda stm, _: stm.baixar_modais([ID], tipos=["notas"]),
+        id="modais",
+    ),
+    pytest.param(
         "movimentacoes",
         lambda: _add_movimentacoes(COM_DOCUMENTO, "com_documento.html"),
         lambda stm, _: stm.movimentacoes(COM_DOCUMENTO),
+        id="movimentacoes",
     ),
-    ("sessoes", _sessoes, lambda stm, _: stm.listar_sessoes()),
-    ("sessoes", _pauta, lambda stm, _: stm.pautas(SESSAO_GRANDE)),
-    ("inteiro_teor", lambda: _pdf(URL_EPROC), lambda stm, pasta: stm.baixar_inteiro_teor(URL_EPROC, pasta)),
+    pytest.param("sessoes", _sessoes, lambda stm, _: stm.listar_sessoes(), id="sessoes"),
+    pytest.param("sessoes", _pauta, lambda stm, _: stm.pautas(SESSAO_GRANDE), id="pautas"),
+    pytest.param(
+        "inteiro_teor",
+        lambda: _pdf(URL_EPROC),
+        lambda stm, pasta: stm.baixar_inteiro_teor(URL_EPROC, pasta),
+        id="inteiro_teor",
+    ),
 ]
 
 
 @responses.activate
-@pytest.mark.parametrize(
-    ("perfil", "registrar", "chamar"),
-    _CASOS,
-    ids=["cjsg", "processos", "modais", "movimentacoes", "sessoes", "pautas", "inteiro_teor"],
-)
+@pytest.mark.parametrize(("perfil", "registrar", "chamar"), _CASOS)
 def test_cada_pedido_vai_com_o_prazo_ajustado_do_seu_perfil(perfil, registrar, chamar, tmp_path):
     registrar()
     stm = jus.scraper("stm", sleep_time=0, politica={perfil: {"timeout": 7}})
@@ -110,13 +111,7 @@ def test_formulario_da_lista_de_sessoes_e_da_pauta_como_os_da_tela_do_eproc():
 @responses.activate
 def test_modal_sem_charset_e_lido_em_utf8():
     """Sem ``charset``, o ``requests`` leria o modal em latin-1; o portal manda UTF-8."""
-    responses.add(
-        responses.GET,
-        MODAL_URL,
-        body=load_sample_bytes("stm", "modais/notas.html"),
-        headers={"Content-Type": "text/html"},
-        match=[query_param_matcher(build_modal_params("jurisprudencia", ID, "notas"))],
-    )
+    _modal(ID, "notas", "notas.html", content_type="text/html")
 
     df = jus.scraper("stm", sleep_time=0).baixar_modais([ID], tipos=["notas"])
 
