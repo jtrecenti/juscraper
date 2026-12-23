@@ -7,18 +7,24 @@ Run from repo root::
 import logging
 
 from ._esaj_cpopg import capture_cpopg_partes, capture_cpopg_samples, cnj_ficticio, com_reu_preso
-from ._util import capture_acordao_samples, capture_cjsg_samples
+from ._util import CasoDeAcordao, capture_acordao_samples, capture_cjsg_samples
 
 # Consulta de 2º grau em ``cposg5/``: ``cposg/open.do`` serve a casca Next.js
-# do "Portal de Serviços" (sonda de 11/12/2026). Casos da 1ª Câmara Cível:
+# do "Portal de Serviços" (sonda de 11/12/2026). Desde dezembro de 2026, a
+# página do processo traz as movimentações à parte, em
+# ``carregarMovimentacoesAjax.do`` (sonda de 23/12/2026). Casos da 1ª Câmara Cível:
 # - apelacao: o acórdão da apelação (23/09/2026) vem depois de um documento
-#   que pede a senha do processo.
+#   que pede a senha do processo. "Oliveira" é também sobrenome do juiz de 1º
+#   grau, que fica.
 # - embargos: a busca abre o incidente dos embargos de declaração
 #   (``.../50000``), cujo acórdão a pasta tipa como "Acórdão".
-# - com_senha: os dois documentos depois de 24/09/2026 pedem a senha.
+# - com_senha: os dois documentos depois de 24/09/2026 pedem a senha. Os
+#   samples são de 11/12/2026, com as movimentações na página do processo:
+#   cobrem esse formato. Em 23/12/2026, a pseudonimização do lote novo
+#   travava na conferência de sobras.
 # - sem_informacoes: número fora da consulta pública.
-ACORDAO_CASOS = [
-    ("apelacao", "0724125-83.2025.8.02.0001", "23/09/2026"),
+ACORDAO_CASOS: list[tuple[str, str, str] | CasoDeAcordao] = [
+    CasoDeAcordao("apelacao", "0724125-83.2025.8.02.0001", "23/09/2026", ignorar=("Oliveira",)),
     ("embargos", "0741201-23.2025.8.02.0001", "23/09/2026"),
     ("com_senha", "0001339-08.2008.8.02.0058", "24/09/2026"),
     ("sem_informacoes", "0700000-00.2026.8.02.0001", "01/01/2026"),
