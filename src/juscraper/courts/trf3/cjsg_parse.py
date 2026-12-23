@@ -50,6 +50,19 @@ def _texto(tag: HtmlElement | None, sep: str = " ") -> str | None:
     return texto or None
 
 
+def _juntar_linhas(bruto: str) -> str | None:
+    r"""Normaliza espaços de cada linha separada por ``\ue000`` e limita a uma linha em branco seguida."""
+    linhas: list[str] = []
+    for parte in bruto.split("\ue000"):
+        if parte and not parte.isspace():
+            linhas.append(" ".join(parte.split()))
+        elif linhas and linhas[-1]:
+            linhas.append("")
+    if linhas and not linhas[-1]:
+        linhas.pop()
+    return "\n".join(linhas) or None
+
+
 def _texto_com_quebras(tag: HtmlElement | None) -> str | None:
     """Texto do bloco com uma quebra por ``<br>`` e no máximo uma linha em branco seguida.
 
@@ -58,14 +71,14 @@ def _texto_com_quebras(tag: HtmlElement | None) -> str | None:
     if tag is None:
         return None
     brs = list(tag.iter("br"))
+    if not brs:
+        return " ".join(tag.text_content().split()) or None
     for br in brs:
         br.text = "\ue000"
     bruto = tag.text_content()
     for br in brs:
         br.text = None
-    linhas = [" ".join(parte.split()) for parte in bruto.split("\ue000")]
-    texto = re.sub(r"\n{3,}", "\n\n", "\n".join(linhas)).strip()
-    return texto or None
+    return _juntar_linhas(bruto)
 
 
 def _base_da_pagina(doc: HtmlElement) -> str | None:
