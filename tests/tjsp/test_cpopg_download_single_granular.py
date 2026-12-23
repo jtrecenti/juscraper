@@ -8,7 +8,6 @@ import pytest
 import requests
 
 import juscraper as jus
-from juscraper.core import failures as _laco_de_itens
 from juscraper.core.download import ErroDeGravacaoError
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.html import HtmlElement, parse_html
@@ -23,6 +22,7 @@ from juscraper.courts._esaj.falhas_processo import motivo_do_processo
 from juscraper.courts._esaj.processo import MarcacaoInesperadaError
 from juscraper.courts._esaj.schemas import InputCPOPGDownloadEsaj
 from juscraper.courts._esaj.tentativas import TIMEOUT as _TIMEOUT
+from juscraper.utils import consulta_em_lote as _laco_de_itens
 from tests._helpers import load_sample
 
 CNJ = "1000000-00.2024.8.26.0001"

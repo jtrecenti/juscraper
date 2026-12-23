@@ -41,7 +41,7 @@ from urllib3.exceptions import ProtocolError
 
 from juscraper import _SCRAPERS
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.tls_navegador import tls_navegador_disponivel
+from juscraper.core.tls import tls_navegador_disponivel
 from juscraper.courts._esaj.processo import parse_cursor
 from juscraper.schemas import UmaDataSoMixin
 from juscraper.utils.pagination.pasta import BANCO

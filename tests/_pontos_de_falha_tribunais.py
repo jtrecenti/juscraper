@@ -24,8 +24,8 @@ import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.core.failures import falha_propaga
 from juscraper.core.html import css_first, parse_html
-from juscraper.core.http import CompressaoNaoSuportadaError
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.core.sessao import CompressaoNaoSuportadaError
 from juscraper.courts._esaj import cjpg_download, cpopg_parse, tentativas
 from juscraper.courts._esaj import cpopg_download as tjsp_cpopg
 from juscraper.courts._esaj.acordao import Movimentacao

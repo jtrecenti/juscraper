@@ -1,4 +1,4 @@
-"""Prazo total do pedido HTTP: :class:`juscraper.core.http.SessaoComPrazo` e os gates que a tornam obrigatória.
+"""Prazo total do pedido HTTP: :class:`juscraper.core.sessao.SessaoComPrazo` e os gates que a tornam obrigatória.
 
 Todo pedido HTTP do pacote sai por uma ``SessaoComPrazo``, com ``timeout``: o ``timeout`` do
 ``requests`` limita cada leitura do socket, e não o pedido, que o servidor a conta-gotas prende o quanto quiser.
@@ -16,8 +16,9 @@ from requests.adapters import BaseAdapter
 
 from juscraper.core.exceptions import PrazoTotalEsgotadoError
 from juscraper.core.failures import motivo_falha
-from juscraper.core.http import HTTPScraper, RequestPolicy, SessaoComPrazo, prazo_total
-from juscraper.core.tls_navegador import TLSNavegadorAdapter
+from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.sessao import SessaoComPrazo, prazo_total
+from juscraper.core.tls import TLSNavegadorAdapter
 from tests._ast_do_pacote import achados_no_pacote, argumento_nomeado, nos_da_arvore
 from tests._helpers import ConexaoLocal, excecoes_do_pacote, resposta_falsa, servidor_local
 
@@ -63,7 +64,7 @@ def test_resposta_a_conta_gotas_estoura_o_prazo_total(inicio, pela_sessao, monke
     raspador (``session.get``, como no TRF6, no ``cjpg`` do eSAJ e no ``cposg``
     do TJSP).
     """
-    monkeypatch.setattr("juscraper.core.http.LEITURAS_NO_PRAZO_TOTAL", 1)
+    monkeypatch.setattr("juscraper.core.sessao.LEITURAS_NO_PRAZO_TOTAL", 1)
     parar = threading.Event()
     probe = _Probe()
     with servidor_local(_a_conta_gotas(inicio, parar)) as servidor:
@@ -86,7 +87,7 @@ def test_corpo_que_chega_acima_da_vazao_minima_passa_do_prazo_total(monkeypatch)
     Sem leituras no prazo, ele é só a conexão (0,15 s). O primeiro pedaço vem com o cabeçalho, e os dois
     seguintes, a cada 0,1 s: o corpo leva 0,2 s.
     """
-    monkeypatch.setattr("juscraper.core.http.LEITURAS_NO_PRAZO_TOTAL", 0)
+    monkeypatch.setattr("juscraper.core.sessao.LEITURAS_NO_PRAZO_TOTAL", 0)
     pedaco = b"a" * 64 * 1024
 
     def atender(conexao: ConexaoLocal) -> None:

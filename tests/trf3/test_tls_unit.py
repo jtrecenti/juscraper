@@ -19,8 +19,9 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.core.exceptions import ExtraAusenteError
 from juscraper.core.failures import notas_do_erro
-from juscraper.core.http import conexao_fechada_pelo_servidor, nova_sessao
-from juscraper.core.tls_navegador import TLSNavegadorAdapter
+from juscraper.core.http import conexao_fechada_pelo_servidor
+from juscraper.core.sessao import nova_sessao
+from juscraper.core.tls import TLSNavegadorAdapter
 from juscraper.courts.trf3.cjsg_download import INDEX_URL, NOTA_SEM_TLS, SEARCH_URL
 from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
 from tests._extra_ausente import DEPENDENCIA_QUEBRADA, simular_extra_quebrado

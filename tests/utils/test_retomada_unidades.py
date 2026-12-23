@@ -13,15 +13,9 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError, PastaRecusadaError
-from juscraper.core.failures import (
-    MOTIVO_BLOQUEIO_ANTI_BOT,
-    MOTIVO_NAO_ENCONTRADO,
-    LoteDeItens,
-    LoteEncerradoError,
-    consultar_em_lote,
-    notas_do_erro,
-)
+from juscraper.core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_NAO_ENCONTRADO, notas_do_erro
 from juscraper.schemas import RetomadaMixin
+from juscraper.utils.consulta_em_lote import LoteDeItens, LoteEncerradoError, consultar_em_lote
 from juscraper.utils.pagination import baixar_com_retomada, identidade_da_busca, tabela_da_retomada
 from juscraper.utils.pagination.pasta import BANCO, TRAVA, arquivos_alheios
 from juscraper.utils.pagination.retomada import ExtrasDaUnidade, OpcoesDaPasta, Retomada, abrir_retomada

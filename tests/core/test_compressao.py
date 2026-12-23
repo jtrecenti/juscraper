@@ -7,6 +7,8 @@ desconhecido chegaria cru, sem aviso.
 from __future__ import annotations
 
 import gzip
+from collections.abc import Mapping
+from typing import ClassVar
 
 import pytest
 import requests
@@ -18,7 +20,8 @@ from juscraper.core.failures import (
     motivo_falha_ou_inesperada,
     repetir_resolve,
 )
-from juscraper.core.http import CompressaoNaoSuportadaError, HTTPScraper, nova_sessao
+from juscraper.core.http import HTTPScraper, RequestPolicy
+from juscraper.core.sessao import CompressaoNaoSuportadaError, nova_sessao
 from tests._helpers import responder_com, servidor_local
 
 CORPO = b'{"ok": true}'
@@ -27,8 +30,10 @@ CORPO = b'{"ok": true}'
 class _Probe(HTTPScraper):
     """Subclasse mínima de HTTPScraper, com o pedido pelo ``_request_with_retry``."""
 
+    perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {"api": RequestPolicy(expect_json=True)}
+
     def pedir_json(self, url: str) -> requests.Response:
-        return self._request_with_retry("GET", url, expect_json=True)
+        return self._request_with_retry("GET", url, perfil="api")
 
 
 def _resposta(content_encoding: str | None, corpo: bytes = CORPO, status: str = "200 OK", extra: str = "") -> bytes:

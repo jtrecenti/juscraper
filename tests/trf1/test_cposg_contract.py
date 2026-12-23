@@ -18,7 +18,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
-from juscraper.core.tls_navegador import TLSNavegadorAdapter
+from juscraper.core.tls import TLSNavegadorAdapter
 from juscraper.courts._pje_api.download import RECURSOS_PAGINADOS, busca_url, documento_download_url
 from juscraper.courts._pje_api.parse import COLUNAS_DETALHE
 from juscraper.courts.trf1.client import API_URL_1G, API_URL_2G, APLICACAO_2G

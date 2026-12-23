@@ -134,7 +134,7 @@ def _status_lido_a_mao(arvore: ast.Module) -> list[int]:
 def test_status_do_http_error_so_por_e_status():
     """Fora de ``core/failures.py``, o status de um ``HTTPError`` capturado se lê por ``e_status`` ou ``status_http``.
 
-    O PDPJ, o JusBR, o TJMG, o DataJud, o eSAJ e o ``e_token_invalido``
+    O PDPJ, o JusBR, o TJMG, o DataJud e o eSAJ
     tinham cada um o seu ``exc.response is not None and exc.response.status_code == N``.
     """
     assert not _violacoes(_status_lido_a_mao, MODULO_FALHAS)

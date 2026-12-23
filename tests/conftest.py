@@ -284,7 +284,7 @@ def pausas(mocker) -> list[float]:
 def sem_brotli(monkeypatch):
     """O urllib3 como sem o brotli e sem o zstd, também onde eles estão instalados: o ``br`` chega cru.
 
-    Para o gancho ``conferir_compressao`` (``core/http.py``), que compara o
+    Para o gancho ``conferir_compressao`` (``core/sessao.py``), que compara o
     ``Content-Encoding`` com ``HTTPResponse.CONTENT_DECODERS``.
     """
     monkeypatch.setattr(HTTPResponse, "CONTENT_DECODERS", ["gzip", "x-gzip", "deflate"])
@@ -348,7 +348,7 @@ def tls_real():
 def _sem_tls_navegador(monkeypatch, request):
     """Nos testes offline, ninguém monta o adapter de TLS de navegador e o ``responses`` intercepta.
 
-    O adapter (:mod:`juscraper.core.tls_navegador`) sobrescreve
+    O adapter (:mod:`juscraper.core.tls`) sobrescreve
     ``HTTPAdapter.send``, que é onde o ``responses`` faz o mock. Testes
     ``integration`` e os que pedem ``tls_real`` usam o adapter real. Desliga os
     dois lugares que o montam: a família ``_pje_api`` e o ``cjsg`` do TRF3. Antes

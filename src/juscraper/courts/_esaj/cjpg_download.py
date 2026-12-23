@@ -18,8 +18,9 @@ from ...core.download import gravar_arquivo
 from ...core.exceptions import BuscaRecusadaError, PaginaInesperadaError
 from ...core.failures import falha_propaga, falha_vira_linha
 from ...core.html import HtmlElement, parse_html
-from ...core.http import CompressaoNaoSuportadaError, RaspadorHTTP
+from ...core.http import RaspadorHTTP
 from ...core.intervalo import IntervaloEntrePedidos
+from ...core.sessao import CompressaoNaoSuportadaError
 from ...utils.pagination import Contagem, baixar_paginas_pedidas, paginas_no_intervalo
 from ...utils.pagination.laco import OpcoesDoLaco
 from .cjpg_parse import AVISO_VAZIO_CJPG, cjpg_chaves, cjpg_ler_paginas, cjpg_n_itens, cjpg_n_pags, cjpg_n_results
@@ -110,7 +111,7 @@ def _pedir_pagina(
     :func:`~juscraper.courts._esaj.cjpg_passadas.ou_marca` o troca pela marca
     da página não baixada, que o parse recusa (#460); com ``retomada``, o laço
     comum para a coleta com o que está na pasta. A resposta comprimida que o
-    urllib3 não descomprime (:class:`~juscraper.core.http.CompressaoNaoSuportadaError`)
+    urllib3 não descomprime (:class:`~juscraper.core.sessao.CompressaoNaoSuportadaError`)
     também perde só a página, sem nova tentativa. A falha que propaga
     (:func:`~juscraper.core.failures.falha_propaga`) sobe como veio, sem nova tentativa.
 

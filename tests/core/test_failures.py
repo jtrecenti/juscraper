@@ -30,22 +30,16 @@ from juscraper.core.failures import (
     MOTIVO_RESPOSTA_INESPERADA,
     MOTIVOS_FALHA,
     STATUS_CONSULTA_FALHA,
-    STATUS_TOKEN_INVALIDO,
     Destino,
-    LoteDeItens,
     anotar_falhas_anteriores,
     avisar_falhas,
     avisar_falhas_de_processos,
-    consultar_em_lote,
-    consultar_processo,
     descrever_erro,
     destino_da_falha,
     e_status,
-    e_token_invalido,
     falhas_de_documentos,
     falhas_de_processos,
     linha_com_colunas,
-    linhas_de_processos,
     motivo_falha,
     motivo_falha_ou_inesperada,
     resumir_falhas,
@@ -53,6 +47,7 @@ from juscraper.core.failures import (
     status_http,
     texto_do_erro,
 )
+from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from tests._helpers import relogio_do_intervalo
 
 
@@ -265,22 +260,6 @@ def test_anotar_falhas_anteriores_diz_o_que_interrompeu():
     erro = RenovacaoPdpjError("sso")
     anotar_falhas_anteriores(erro, ["1: http_500"], "consulta(s) de processo")
     assert erro.__notes__ == ["Antes da falha do SSO, 1 consulta(s) de processo falharam. Falhas: 1: http_500."]
-
-
-@pytest.mark.parametrize(
-    ("exc", "esperado"),
-    [
-        (CredencialRecusadaError("401", response=_http_error(401).response), True),
-        (_http_error(401), False),
-        (_http_error(403), False),
-        (requests.HTTPError("sem resposta"), False),
-        (RetryExhaustedError(401, 3), False),
-        (requests.Timeout(), False),
-    ],
-)
-def test_e_token_invalido(exc, esperado):
-    assert e_token_invalido(exc) is esperado
-    assert STATUS_TOKEN_INVALIDO == 401
 
 
 @pytest.mark.parametrize(

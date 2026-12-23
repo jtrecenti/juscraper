@@ -15,10 +15,11 @@ from typing import Any
 
 from ...common.avisos import avisar
 from ...core.exceptions import PaginaInesperadaError
-from ...core.failures import LoteDeItens, avisar_falhas, consultar_processo, exemplos_do_aviso
+from ...core.failures import avisar_falhas, exemplos_do_aviso
 from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import exigir_json
+from ...utils.consulta_em_lote import LoteDeItens, consultar_processo
 from ...utils.pagination import Paginas, RespostaJson, Retomada, baixar_paginas_pedidas
 from ...utils.pagination.laco import OpcoesDoLaco
 from .listar_sessoes_parse import EPROC_URL, registros_da_pagina, sessoes_parse_manager
