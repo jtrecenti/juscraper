@@ -1,11 +1,15 @@
 """Baixa a pesquisa de jurisprudência do TJRS, na busca AJAX sobre Solr."""
+from datetime import date
 from urllib.parse import urlencode
 
+from juscraper.common.avisos import avisar
+from juscraper.common.datas import ler_data_usuario
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 
 from ...utils.pagination.laco import OpcoesDoLaco
+from .exceptions import SemInteiroTeorDoEprocWarning
 from .parse import TJRSBuscaError, cjsg_parse_manager, exigir_resultados
 from .schemas import InputCJSGTJRS
 
@@ -25,6 +29,12 @@ RESULTS_PER_PAGE = 10
 #: Nome do perfil HTTP da busca de jurisprudência. O client declara a política
 #: com a mesma chave em ``TJRSScraper.perfis_http``.
 PERFIL_CJSG = "cjsg"
+
+#: Valor de ``conteudo_busca`` (as opções do formulário) para cada ``buscar_em``.
+_CONTEUDO_BUSCA = {"ementa": "ementa_completa", "inteiro_teor": "documento_text"}
+
+#: Mês da primeira decisão do eproc vista no portal (julgada em 27/03/2019).
+_INICIO_DO_EPROC = date(2019, 3, 1)
 
 
 # Onde a resposta traz a contagem, os itens e o id de cada item.
@@ -47,7 +57,7 @@ def build_cjsg_inner_payload(inp: InputCJSGTJRS, pagina_1based: int) -> dict:
         "pagina_atual": str(pagina_1based),
         "start": "0",
         "q_palavra_chave": inp.pesquisa,
-        "conteudo_busca": "ementa_completa",
+        "conteudo_busca": _CONTEUDO_BUSCA[inp.buscar_em],
         "filtroComAExpressao": "",
         "filtroComQualquerPalavra": "",
         "filtroSemAsPalavras": "",
@@ -85,6 +95,22 @@ def build_cjsg_inner_payload(inp: InputCJSGTJRS, pagina_1based: int) -> dict:
     return payload
 
 
+def _avisar_do_eproc(inp: InputCJSGTJRS) -> None:
+    """Avisa que a busca no inteiro teor deixa de fora as decisões do eproc, se o período pedido as alcança."""
+    if inp.buscar_em != "inteiro_teor":
+        return
+    fins = (ler_data_usuario(fim) for fim in (inp.data_julgamento_fim, inp.data_publicacao_fim) if fim)
+    if any(fim is not None and fim < _INICIO_DO_EPROC for fim in fins):
+        return
+    avisar(
+        "TJRS: a busca no inteiro teor não acha as decisões do eproc, que começam em 2019 e são quase todas as de "
+        "2024 em diante: nelas, o portal só procura na ementa. Para somar as que trazem o termo na ementa, busque "
+        'também com buscar_em="ementa". A medição está em '
+        "https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.",
+        SemInteiroTeorDoEprocWarning,
+    )
+
+
 def cjsg_download_manager(
     inp: InputCJSGTJRS,
     *,
@@ -109,6 +135,8 @@ def cjsg_download_manager(
         ColetaParcialError: Falha numa página seguinte; ``.resultado`` traz as
             anteriores.
     """
+    _avisar_do_eproc(inp)
+
     def _fetch_page(pagina_1based: int) -> dict:
         payload = build_cjsg_inner_payload(inp, pagina_1based)
         parametros_str = urlencode(payload, doseq=True)

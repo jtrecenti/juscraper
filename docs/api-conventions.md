@@ -101,7 +101,7 @@ tjrn.cjsg("dano moral", buscar_em="inteiro_teor", decisoes="Sentença")
 ```
 
 Todo raspador que deixa escolher o campo usa `buscar_em`: o `cjsg` do STM,
-do TJSC, do TJRN e do TJDFT, e o `listar_decisoes`/`contar_decisoes` do STF.
+do TJSC, do TJRN, do TJRS e do TJDFT, e o `listar_decisoes`/`contar_decisoes` do STF.
 
 - O STM aceita também `"numero"` (o número do processo), que só o portal
   dele oferece.
@@ -109,6 +109,10 @@ do TJSC, do TJRN e do TJDFT, e o `listar_decisoes`/`contar_decisoes` do STF.
   da busca padrão, como faz a opção do portal. Essa busca padrão já vai além
   da ementa: no STF, ela inclui o texto da decisão, a indexação e as partes;
   no TJDFT, o *espelho* do acórdão.
+- No TJRS, `"inteiro_teor"` não acha as decisões do eproc, o sistema em que o
+  tribunal passou a julgar a partir de 2019, e a busca que chega a esse
+  período emite um `SemInteiroTeorDoEprocWarning` (ver
+  [Condutas dos sistemas](condutas-dos-sistemas.md)).
 - O TJPA mandava a escolha à sua API, que a ignorou em 26/11/2026, assim
   como o site do próprio portal: os dois valores procuravam na ementa e no
   inteiro teor.

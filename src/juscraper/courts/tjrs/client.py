@@ -91,6 +91,10 @@ class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
 
         Avisos:
             ``UserWarning``: Intervalo de datas só com o início ou só com o fim.
+            ``SemInteiroTeorDoEprocWarning``: Busca com
+            ``buscar_em="inteiro_teor"`` cujo período chega a março de 2019 ou
+            não tem fim: o portal não procura no texto das decisões do eproc.
+            Subclasse de ``UserWarning``, em ``juscraper.courts.tjrs.exceptions``.
 
         Returns:
             Uma linha por decisão. ``processo`` vem no formato CNJ
@@ -108,6 +112,13 @@ class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
             ...     paginas=1,
             ...     data_julgamento_inicio=date(2024, 1, 1),
             ...     data_julgamento_fim="31/03/2024",
+            ... )
+            >>> df = tjrs.cjsg(
+            ...     '"voto vencido"',
+            ...     paginas=1,
+            ...     buscar_em="inteiro_teor",
+            ...     data_julgamento_inicio="01/03/2016",
+            ...     data_julgamento_fim="31/03/2016",
             ... )
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))

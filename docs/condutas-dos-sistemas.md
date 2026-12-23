@@ -464,6 +464,29 @@ As decisões do eproc não aparecem no eSAJ. Em 144 decisões sorteadas do eproc
 
 *Fontes:* cronograma e notícias do TJSP de [13/02/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=106145), [11/06/2025](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=108392), [31/03/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=113889), [09/04/2026](https://www.tjsp.jus.br/Noticias/Noticia?codigoNoticia=113957) e [10/12/2026](https://www.tjsp.jus.br/Eproc/Noticias/Noticia?codigoNoticia=116287); medição em [#164](https://github.com/jtrecenti/juscraper/issues/164). O `cjpg` e o `cjsg` do TJSP buscam também no eproc, com `fonte="eproc"` (só nele) ou `fonte="ambos"` (nos dois, somados). O padrão continua `fonte="esaj"`, e a busca só no eSAJ avisa quando o período pedido chega à data em que parte da instância passou a decidir no eproc.
 
+### Busca no inteiro teor que não lê as decisões do sistema novo
+
+**O que o sistema faz.** O formulário de jurisprudência do TJRS deixa escolher entre procurar na ementa, que é o padrão, e procurar em todo o inteiro teor. A segunda opção só procura nas decisões do Themis, o sistema antigo. As do eproc, em que o tribunal passou a julgar aos poucos a partir de 2019, estão na base e aparecem na busca pela ementa, mas a busca no inteiro teor não acha nenhuma. O texto delas vem codificado (em Base64) ou vazio na resposta do portal, e é provável que o índice de busca não o leia.
+
+**Por que passa despercebido.** A opção se chama "Pesquisa em todo o Inteiro teor" e devolve milhares de decisões, sem aviso. Nos anos anteriores ao eproc, ela traz mais decisões que a busca na ementa, como se espera.
+
+**O efeito na pesquisa.** Decisões com a palavra "recurso" julgadas em março de cada ano, medidas em 23/12/2026 (do eproc são as de número começado em 5):
+
+| Julgadas em março de | Busca na ementa | Das quais do eproc | Busca no inteiro teor | Das quais do eproc |
+| --- | ---: | ---: | ---: | ---: |
+| 2019 | 26.696 | 1 | 43.418 | 0 |
+| 2020 | 10.894 | 1.282 | 15.364 | 0 |
+| 2021 | 20.176 | 8.549 | 14.356 | 0 |
+| 2022 | 23.893 | 16.950 | 8.407 | 0 |
+| 2023 | 32.668 | 29.066 | 4.010 | 0 |
+| 2024 | 31.840 | 31.090 | 925 | 0 |
+| 2025 | 40.487 | 39.282 | 763 | 0 |
+| 2026 | 68.067 | 66.897 | 22 | 0 |
+
+Uma série anual feita com a busca no inteiro teor cai mais de 99% entre 2019 e 2026 sem que o tribunal tenha julgado menos. Até o começo de 2019, a busca no inteiro teor serve; depois, só a busca na ementa cobre os dois sistemas, e as decisões do eproc que trazem o termo só no corpo do voto não são achadas por nenhuma das duas.
+
+*Fonte:* PR_LINK. O `cjsg` do TJRS procura na ementa, como o site, e no inteiro teor com `buscar_em="inteiro_teor"`; essa busca avisa quando o período pedido chega às decisões do eproc.
+
 ### Resposta que pesa mais que o conteúdo
 
 **O que os sistemas fazem.** O TJRS manda o inteiro teor de cada decisão duas vezes na mesma resposta, em dois campos, além de 1,7 MB de contagens auxiliares por página. Uma página de 10 decisões chega a 13,9 MB. No TJSC, uma página de 10 decisões tem cerca de 2,2 MB, e o portal ignora o pedido de páginas maiores (sondagem de 30/11/2026).

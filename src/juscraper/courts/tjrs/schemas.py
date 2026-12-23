@@ -7,8 +7,10 @@ from pydantic import Field, ValidationInfo, field_validator
 
 from ...common.texto import chave_de_comparacao
 from ...schemas import (
+    BuscarEm,
     DataJulgamentoMixin,
     DataPublicacaoMixin,
+    NoneUsaOPadrao,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
     OutputRelatoriaMixin,
@@ -32,6 +34,15 @@ class InputCJSGTJRS(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, Retoma
     #: envia sem conversão; em ISO, a busca volta vazia (#496).
     BACKEND_DATE_FORMAT: ClassVar[str] = "%d/%m/%Y"
 
+    #: O portal recebe ``ementa_completa`` ou ``documento_text`` em ``conteudo_busca``.
+    buscar_em: NoneUsaOPadrao[BuscarEm] = Field(
+        default="ementa",
+        description=(
+            "``inteiro_teor`` procura no texto completo, que inclui a ementa, mas o portal não acha assim as decisões "
+            "do eproc: de 2020 em diante, faltam cada vez mais, e quase todas as de 2024 para cá (ver "
+            "[Condutas dos sistemas](condutas-dos-sistemas.md)); ``None`` usa o padrão."
+        ),
+    )
     #: Códigos do portal, não nomes: o backend monta ``cod_classe_cnj:<valor>``,
     #: ``cod_assunto_cnj``, ``cod_org_julg`` e ``cod_relator``/``cod_redator``.
     #: Com um nome, o Solr recusa a consulta e a busca volta vazia, sem erro.
