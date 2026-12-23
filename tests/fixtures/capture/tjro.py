@@ -12,6 +12,11 @@ user-facing page is ``(p-1)*RESULTS_PER_PAGE``.
 ``bloqueio_robotizacao.html``, a página do WAF que o portal serve com HTTP 200
 ao pedido sem os cabeçalhos do ``cjsg`` (``CJSG_HEADERS``).
 
+``python -m tests.fixtures.capture.tjro publicacao`` grava só
+``acordaos_sistema_antigo.json``: acórdãos julgados até 2017, em que os do
+sistema antigo (``sistema_origem`` ``SDSG_ACORDAO``) trazem ``dtpublicacao`` e
+os do PJe vêm sem ela.
+
 ``python -m tests.fixtures.capture.tjro desafio`` grava só ``desafio_f5.html``,
 o desafio em JavaScript do F5 (TSPD). O sample atual são os 3.000 primeiros
 caracteres do desafio de 16/12/2026, como a sessão do #1125 os registrou: em
@@ -69,6 +74,27 @@ def main() -> None:
     _capture(session, dest, "juscraper_probe_zero_hits_xyzqwe", 1, "no_results.json")
     # Página 501 de uma busca com 72 páginas: além do total, dentro do teto de 10.000.
     _capture(session, dest, "usucapião tabular", 501, "alem_do_total.json")
+
+
+def capture_publicacao() -> None:
+    """Grava ``acordaos_sistema_antigo.json``, a página com e sem ``dtpublicacao``.
+
+    Medido em 23/12/2026, de IP residencial, com 100 resultados por pedido de
+    "dano moral": ``dtpublicacao`` vinha preenchida em 12 de 100 acórdãos e em
+    3 de 100 decisões, todos do sistema antigo (``SDSG_ACORDAO`` e
+    ``SDSG_DECISAO``), e vazia nas ementas e sentenças e em todo documento do PJe.
+
+    Raises:
+        RuntimeError: A página não traz os dois casos; nada é gravado.
+    """
+    filtros = InputCJSGTJRO(pesquisa="dano moral", tipo=["ACÓRDÃO"], data_julgamento_fim="2017-12-31")
+    resposta = jus.scraper("tjro").session.post(BASE_URL, json=build_cjsg_payload(filtros), timeout=30)
+    resposta.raise_for_status()
+    fontes = [hit.get("_source", {}) for hit in resposta.json().get("hits", {}).get("hits", [])]
+    if not any(fonte.get("dtpublicacao") for fonte in fontes) or all(fonte.get("dtpublicacao") for fonte in fontes):
+        raise RuntimeError("[tjro] a página não traz acórdãos com e sem dtpublicacao; nada foi gravado")
+    dump(samples_dir_for("tjro", "cjsg") / "acordaos_sistema_antigo.json", _minify(resposta.content))
+    logger.info("[tjro] wrote acordaos_sistema_antigo.json")
 
 
 def capture_bloqueio() -> None:
@@ -133,6 +159,8 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if sys.argv[1:] == ["bloqueio"]:
         capture_bloqueio()
+    elif sys.argv[1:] == ["publicacao"]:
+        capture_publicacao()
     elif sys.argv[1:] == ["desafio"]:
         capture_desafio()
     else:

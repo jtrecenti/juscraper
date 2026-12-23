@@ -87,6 +87,10 @@ class TJROScraper(CjsgScraper[InputCJSGTJRO]):
             Uma linha por documento; ``id_documento`` é a chave dele no portal.
                 O portal indexa algumas decisões duas vezes, com conteúdo igual:
                 as linhas só diferem em ``id_documento``, e nenhuma é removida.
+                ``data_publicacao`` só vem nos documentos do sistema antigo
+                (``sistema_origem`` ``SDSG_ACORDAO`` e ``SDSG_DECISAO``): nos do
+                PJe, o que inclui toda ementa, o tipo padrão, o portal não a
+                informa, e ela sai vazia (``NaT``).
 
         Examples: Exemplo
             >>> import juscraper as jus
