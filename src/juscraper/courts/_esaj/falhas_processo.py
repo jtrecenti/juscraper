@@ -21,7 +21,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 import pandas as pd
-from tqdm import tqdm
 
 from ...core.celula import celula_vazia, rotulo_da_celula
 from ...core.download import gravar_textos
@@ -127,13 +126,14 @@ def baixar_processos(
     try:
         # O laço de itens comum: depois do bloqueio ou do erro de disco, os CNJs seguintes saem sem pedido.
         consultar_em_lote(
-            tqdm(ids, desc="Baixando processos"),
+            ids,
             LoteDeItens(
                 lambda id_cnj: anotar(id_cnj, _Processo(_baixar_um(id_cnj, baixar, logger))),
                 lambda id_cnj, motivo: anotar(id_cnj, _Processo(motivo)),
                 sleep_time=0,
                 valido=numero_de_processo_valido,
             ),
+            descricao="Baixando processos",
         )
     except BaseException:
         try:
@@ -220,7 +220,7 @@ def _baixar_na_retomada(
 
     consultar_em_lote(
         # Sem retomada, o CNJ repetido é baixado e lido uma vez (os arquivos e o registro são por CNJ); aqui também.
-        tqdm(_cnjs_unicos(ids), desc="Baixando processos"),
+        _cnjs_unicos(ids),
         LoteDeItens(
             consultar,
             lambda _id_cnj, motivo: _Processo(motivo),
@@ -231,6 +231,7 @@ def _baixar_na_retomada(
             valido=numero_de_processo_valido,
         ),
         retomada=retomada,
+        descricao="Baixando processos",
     )
 
 

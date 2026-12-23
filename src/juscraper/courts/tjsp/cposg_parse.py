@@ -73,7 +73,8 @@ def cposg_parse_manager(
     if (raiz / 'cposg').is_dir():
         raiz = raiz / 'cposg'
     arquivos, sem_arquivo = arquivos_e_falhas(raiz, arquivos_candidatos(raiz), pedidos)
-    dados, falhas = _linhas(tqdm(arquivos, total=len(arquivos), desc="Processando arquivos"), sem_arquivo)
+    with tqdm(arquivos, total=len(arquivos), desc="Processando arquivos") as barra:
+        dados, falhas = _linhas(barra, sem_arquivo)
     avisar_falhas_de_processo(sem_arquivo, falhas, metodo, "Eles saem no DataFrame")
     return pd.DataFrame(dados, columns=_OUTPUT_COLUMNS)
 

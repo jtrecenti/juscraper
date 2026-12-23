@@ -73,6 +73,14 @@ def _extract_labeled_value(
     return ""
 
 
+def _div_por_id(container: HtmlElement, element_id: str) -> HtmlElement | None:
+    """Primeiro ``<div>`` descendente com ``id == element_id``, sem compilar seletor CSS dinâmico."""
+    for div in container.iter("div"):
+        if div is not container and div.get("id") == element_id:
+            return div
+    return None
+
+
 def _extract_ementa(
     ementa_td: HtmlElement,
     id_registro: str,
@@ -92,7 +100,7 @@ def _extract_ementa(
     com o aviso :data:`EMENTA_PENDENTE` no lugar do texto.
     """
     truncada = "leia mais" in element_text(ementa_td).lower()
-    ementa_el = css_first(ementa_td, f"div#ementa{id_registro}") if id_registro else None
+    ementa_el = _div_por_id(ementa_td, f"ementa{id_registro}") if id_registro else None
     alvo = ementa_el if ementa_el is not None else ementa_td
     # Na Corte IDH o link fica dentro do ``div#ementa<id>``; no TJ, fora.
     for link in list(alvo.iter("a")):
@@ -246,7 +254,8 @@ def cjsg_parse(
             result = _parse_row(row, criterio, buscar_ementa, incluir_corte_idh=incluir_corte_idh)
             if result is not None:
                 resultados.append(result)
-                n_pendentes += _linha_com_ementa_pendente(row)
+                if result["ementa"] is None and _linha_com_ementa_pendente(row):
+                    n_pendentes += 1
     if n_pendentes:
         avisar(
             f"TJPR: {n_pendentes} de {len(resultados)} decisão(ões) sem ementa liberada pelo portal "

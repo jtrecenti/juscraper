@@ -50,6 +50,10 @@ def _extra(nome: str) -> ModuleType:
     return modulo
 
 
+# O fim do teste que usa o portal: solta o pedido /lento, que espera por ele (no máximo 1 s).
+_PORTAL_FECHADO = threading.Event()
+
+
 class _Portal(BaseHTTPRequestHandler):
     def do_CONNECT(self) -> None:
         """O portal como proxy que recusa o túnel por falta de credencial."""
@@ -59,7 +63,7 @@ class _Portal(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         if self.path.endswith("/lento"):  # pedido direto ou pelo portal como proxy
-            time.sleep(1)
+            _PORTAL_FECHADO.wait(1)
         corpo = (
             b"nao e gzip" if self.path == "/corrompido"
             else gzip.compress(f"cookie={self.headers.get('Cookie')}".encode())
@@ -82,12 +86,15 @@ class _Portal(BaseHTTPRequestHandler):
 
 @pytest.fixture
 def portal() -> Iterator[str]:
+    _PORTAL_FECHADO.clear()
     servidor = ThreadingHTTPServer(("127.0.0.1", 0), _Portal)
     servidor.daemon_threads = True
-    threading.Thread(target=servidor.serve_forever, daemon=True).start()
+    # O ``shutdown`` espera o laço notar o pedido de parada: com o intervalo padrão, 0,5 s por teste.
+    threading.Thread(target=servidor.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
     try:
         yield f"http://127.0.0.1:{servidor.server_address[1]}"
     finally:
+        _PORTAL_FECHADO.set()
         servidor.shutdown()
         servidor.server_close()
 
