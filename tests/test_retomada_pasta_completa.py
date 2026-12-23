@@ -43,6 +43,7 @@ from tests.jusbr import _retomada_contract as jusbr
 from tests.pdpj import _pdpj_retomada_contract as pdpj
 from tests.pdpj._raspador import METODOS_DE_LISTA
 from tests.schemas._registro import INPUT_SCHEMAS, resolve
+from tests.stf import _pecas as stf_pecas
 from tests.stm import _modais_contract as stm_modais
 from tests.stm import _movimentacoes_contract as stm_movs
 from tests.stm import _processos_contract as stm_processos
@@ -233,6 +234,11 @@ def _stm_baixar_modais(_mocker) -> Chamada:
     )
 
 
+def _stf_listar_pecas(_mocker) -> Chamada:
+    stf_pecas.registrar_autos()
+    return lambda pasta: jus.scraper("stf", sleep_time=0).listar_pecas([stf_pecas.INCIDENTE], retomada=pasta)
+
+
 def _trf1_cposg(_mocker) -> Chamada:
     """O ``cposg`` do TRF1: a API do 2º grau (a TLS de navegador fica desligada nos testes offline)."""
     _pje_api.registrar_processo(TRF1_APLICACAO_2G, trf1_cposg.SAMPLES, "normal")
@@ -329,6 +335,7 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("stm", "pautas"): _stm_pautas,
     ("stm", "movimentacoes"): _stm_movimentacoes,
     ("stm", "baixar_modais"): _stm_baixar_modais,
+    ("stf", "listar_pecas"): _stf_listar_pecas,
     ("trf1", "cposg"): _trf1_cposg,
     ("trf3", "cpopg"): _trf3_processual("cpopg", BASE_URL_1G, "50211226520184036100"),
     ("trf3", "cposg"): _trf3_processual("cposg", BASE_URL_2G, "50211226520184036100"),

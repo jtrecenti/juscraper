@@ -27,7 +27,7 @@ from tests._helpers import classe_da_sigla
 # Falcão. Raspador novo que grava entra aqui e herda ``PastaDeDownloadMixin``.
 GRAVAM_EM_DOWNLOAD_PATH = frozenset({
     "tjac", "tjal", "tjam", "tjce", "tjms", "tjsp", "tjpe",
-    "trf1", "trf3", "trf5", "tse", "stm", "falcao",
+    "trf1", "trf3", "trf5", "stf", "tse", "stm", "falcao",
 })
 
 

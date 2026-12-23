@@ -16,6 +16,7 @@ import responses
 import juscraper as jus
 from juscraper.courts.tse.download import INTEIRO_TEOR_URL
 from tests._helpers import PDF_FALSO, load_sample_bytes, registrar_rota_acordao
+from tests.stf import _pecas as stf_pecas
 from tests.stm import _inteiro_teor_contract as stm_inteiro_teor
 from tests.tjac._acordao_contract import CNJ as TJAC_PROCESSO
 from tests.tjal._acordao_contract import APELACAO as TJAL_PROCESSO
@@ -87,8 +88,18 @@ def _tse_inteiros_teores(_mocker) -> Chamada:
     )
 
 
+def _stf_baixar_pecas(_mocker) -> Chamada:
+    stf_pecas.registrar_peca("1")
+    pecas = pd.DataFrame({"url_peca": [stf_pecas.url_da_peca("1")]})
+    # O destino fica fora da pasta: o PDF já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
+    return lambda pasta: jus.scraper("stf", sleep_time=0).baixar_pecas(
+        pecas, pasta.parent / "destino", retomada=pasta
+    )
+
+
 #: Os downloads em lote (``juscraper.utils.lote.baixar_em_lote``), pela chave ``(sigla, método)``.
 DOWNLOADS_EM_LOTE: dict[tuple[str, str], Callable[[Any], Chamada]] = {
+    ("stf", "baixar_pecas"): _stf_baixar_pecas,
     ("stm", "baixar_inteiros_teores"): _stm_baixar_inteiros_teores,
     ("tjac", "baixar_acordaos_por_processo"): _acordao_por_processo(
         "tjac", "dois_acordaos", TJAC_PROCESSO, "13/04/2026"
