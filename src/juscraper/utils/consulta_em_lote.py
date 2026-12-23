@@ -43,9 +43,10 @@ def consultar_processo(
     tribunal: str,
     logger: logging.Logger,
 ) -> tuple[_Bruto | None, str | None]:
-    """``(bruto, motivo)`` da busca de um CNJ, com a falha no motivo (:func:`motivo_do_item`) em vez de exceção.
+    """``(bruto, motivo)`` da busca de um CNJ, com a falha no motivo em vez de exceção.
 
-    ``bruto`` ``None`` sem motivo é processo que a fonte não devolveu.
+    O motivo é o de :func:`~juscraper.core.failures.motivo_do_item`. ``bruto``
+    ``None`` sem motivo é processo que a fonte não devolveu.
     """
     with capturar_falha_do_item() as falha:
         return buscar(cnj), None
@@ -99,14 +100,14 @@ def consultar_em_lote(
 ) -> list[_Consulta]:
     """A consulta de cada CNJ, na ordem da entrada, até o lote ser encerrado: o laço de itens comum.
 
-    A consulta com motivo de :data:`MOTIVOS_QUE_ENCERRAM`, ou ``lote.encerrar``
+    A consulta com motivo de :data:`~juscraper.core.failures.MOTIVOS_QUE_ENCERRAM`, ou ``lote.encerrar``
     verdadeiro, encerra o lote: cada item seguinte recebe ``lote.falha(item, motivo)``
     com o motivo da última consulta, sem pedido. O item que ``lote.valido``
     recusa sai ``lote.falha(item, MOTIVO_ENTRADA_INVALIDA)``, sem consulta nem
     espera. ``falha`` é chamada na ordem da entrada, no lugar do item.
 
     Com ``retomada``, cada item vai para a pasta na posição dele (1-based); o já
-    gravado sem falha ou com motivo de :data:`MOTIVOS_DEFINITIVOS` não é pedido
+    gravado sem falha ou com motivo de :data:`~juscraper.core.failures.MOTIVOS_DEFINITIVOS` não é pedido
     de novo nem entra no retorno. O lote encerrado com itens sem consulta levanta
     ``ColetaParcialError`` (causa :class:`LoteEncerradoError`).
 
@@ -212,10 +213,10 @@ def linhas_de_processos(
     parse: Callable[[_Bruto], dict[str, Any]],
     logger: logging.Logger,
 ) -> list[dict[str, Any]]:
-    """Uma linha por CNJ, com ``id_cnj`` e :data:`COLUNA_MOTIVO_FALHA`.
+    """Uma linha por CNJ, com ``id_cnj`` e :data:`~juscraper.core.failures.COLUNA_MOTIVO_FALHA`.
 
     O bruto ``None``, ou que ``parse`` recusa, vira linha só com ``id_cnj`` e o
-    motivo (o do download ou o de :func:`motivo_do_item`); o lote segue.
+    motivo (o do download ou o de :func:`~juscraper.core.failures.motivo_do_item`); o lote segue.
     """
     rows: list[dict[str, Any]] = []
     for cnj, bruto, motivo_download in zip(cnjs, brutos, motivos, strict=True):

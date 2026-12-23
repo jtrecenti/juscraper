@@ -29,7 +29,29 @@ from juscraper.core.base import BaseScraper, recusar_argumentos_desconhecidos
 from juscraper.core.exceptions import CredencialRecusadaError, InvalidJSONResponseError, RetryExhaustedError
 from juscraper.core.failures import STATUS_TOKEN_INVALIDO
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.core.sessao import nova_sessao, numero_positivo, timeout_em_tupla, timeout_valido
+from juscraper.core.sessao import (
+    CompressaoNaoSuportadaError,
+    nova_sessao,
+    numero_positivo,
+    timeout_em_tupla,
+    timeout_valido,
+)
+
+__all__ = [
+    "DEFAULT_POLICY",
+    "ERROS_DE_REDE",
+    "RETRYABLE_STATUSES",
+    "USER_AGENT_DO_JUSCRAPER",
+    # Importável daqui porque o CHANGELOG da 0.7.0 publicou ``juscraper.core.http.CompressaoNaoSuportadaError``
+    # para o ``except`` de quem usa; a classe é de :mod:`juscraper.core.sessao`, que a levanta.
+    "CompressaoNaoSuportadaError",
+    "HTTPScraper",
+    "RaspadorHTTP",
+    "RequestFn",
+    "RequestPolicy",
+    "conexao_fechada_pelo_servidor",
+    "requisitar_pelo_raspador",
+]
 
 logger = logging.getLogger("juscraper.core.http")
 
@@ -125,14 +147,14 @@ class RequestPolicy:
 
     ``retry_on_timeout`` e ``retry_on_connection_error`` ficam desligados no
     padrão: o pedido que estourou o prazo pode ter chegado ao servidor, e
-    repetir um POST que guarda estado na sessão pode duplicar o efeito. O
-    kwarg de mesmo nome passado na chamada vence o campo da política.
+    repetir um POST que guarda estado na sessão pode duplicar o efeito. Só o
+    ``max_retries`` tem kwarg por chamada, que vence o da política.
 
     Attributes:
         timeout: Repassado a ``session.request`` quando a chamada não traz
             ``timeout=`` (default 60 s). Segundos ou o par ``(conexão,
             leitura)``, por leitura do socket; o pedido inteiro tem o prazo de
-            :func:`prazo_total`. ``None`` deixa o pedido sem prazo.
+            :func:`~juscraper.core.sessao.prazo_total`. ``None`` deixa o pedido sem prazo.
         max_retries: Número máximo de tentativas, inclusive a primeira (default 3).
         base_backoff: Base do backoff ``base_backoff ** tentativa`` (default 2.0).
         max_backoff: Teto, em segundos, da espera do backoff (default 300).
