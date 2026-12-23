@@ -14,7 +14,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 from tests.tjpr._helpers import add_ementa_completa, add_home, add_search_page
 
 PESQUISA = "dano moral"

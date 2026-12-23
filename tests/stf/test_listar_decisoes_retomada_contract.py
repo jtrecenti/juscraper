@@ -18,7 +18,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PastaRecusadaError
 from juscraper.utils.pagination import retomada as retomada_mod
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 from tests.stf._collection_helpers import Source, data_payloads, make_rows
 
 

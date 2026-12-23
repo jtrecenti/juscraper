@@ -35,7 +35,8 @@ from juscraper.utils.pagination import (
 )
 from juscraper.utils.pagination.chaves import LIMITE_DA_CHAVE, chave_canonica, chaves_das_listas
 from juscraper.utils.pagination.laco import OpcoesDoLaco
-from juscraper.utils.pagination.retomada import BANCO, FORMATO, ExtrasDaUnidade, abrir_retomada, travar_pasta
+from juscraper.utils.pagination.pasta import BANCO, FORMATO, travar_pasta
+from juscraper.utils.pagination.retomada import ExtrasDaUnidade, abrir_retomada
 from juscraper.utils.params import apply_input_pipeline_search
 from tests._helpers import gravar_meta_da_retomada, meta_da_retomada
 from tests.utils._retomada import POR_PAGINA, _contagem, _Entrada, _pagina, _parse, _Portal
@@ -695,8 +696,8 @@ def test_partes_separam_paginas_e_totais_e_a_tabela_as_junta_na_ordem(tmp_path):
         with pytest.raises(ColetaParcialError) as erro:
             _laco(retomada.parte("Físicos"), fisicos)
         assert len(erro.value.resultado) == 3 + 4  # a pasta inteira: as duas partes
-        assert retomada.parte("Eletrônicos").tem_itens()
-        assert not retomada.parte("Outra").tem_itens()
+        assert retomada.parte("Eletrônicos").gravadas()
+        assert not retomada.parte("Outra").gravadas()
 
     with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
         assert retomada is not None

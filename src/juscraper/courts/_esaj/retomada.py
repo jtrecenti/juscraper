@@ -15,12 +15,8 @@ import pandas as pd
 from pydantic import BaseModel
 
 from ...utils.pagination.laco import coleta_completa
-from ...utils.pagination.retomada import (
-    Retomada,
-    baixar_com_retomada,
-    e_pasta_de_retomada,
-    tabela_da_retomada,
-)
+from ...utils.pagination.pasta import e_pasta_de_retomada, tabela_da_retomada
+from ...utils.pagination.retomada import Retomada, baixar_com_retomada
 
 
 def baixar_no_esaj(
@@ -57,7 +53,7 @@ def ler_pasta_do_esaj(
     As linhas vêm todas, como as páginas trazem; quem tira as repetidas
     entre janelas é :func:`~.janelas.baixar_janelas`. A pasta de outra coleta
     (``tribunal`` e ``metodo``) é recusada, como em
-    :func:`~juscraper.utils.pagination.retomada.tabela_da_retomada`.
+    :func:`~juscraper.utils.pagination.tabela_da_retomada`.
     """
     if not e_pasta_de_retomada(path):
         return sem_retomada(path)

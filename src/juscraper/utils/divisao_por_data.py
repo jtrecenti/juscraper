@@ -55,12 +55,12 @@ from juscraper.utils.pagination import (
     recusar_alem_do_teto,
 )
 from juscraper.utils.pagination.chaves import ChavesDaDivisao, chave_da_janela, chaves_canonicas, chaves_das_listas
-from juscraper.utils.pagination.laco import (
+from juscraper.utils.pagination.laco import coleta_completa
+from juscraper.utils.pagination.repasse import (
     PassadasDoRepasse,
     Repasse,
     TarefaDePagina,
     avisar_o_que_faltou,
-    coleta_completa,
     repassar,
     repasse_pendente,
 )
@@ -867,7 +867,7 @@ class _Coleta(Generic[_Pagina]):
         return bool(busca.repassadas) and busca.listas_da_janela is None and not busca.passa_do_alcance(total)
 
     def _repassar(self, lista: _Aberta[_Pagina]) -> None:
-        """As passadas extras da lista (:func:`~juscraper.utils.pagination.laco.repassar`)."""
+        """As passadas extras da lista (:func:`~juscraper.utils.pagination.repasse.repassar`)."""
         busca = self.busca
         if not self._repassa(lista.total) or not lista.n_pags:
             return

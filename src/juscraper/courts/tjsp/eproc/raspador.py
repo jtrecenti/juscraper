@@ -29,7 +29,8 @@ from ....utils.pagination import (
     recusar_alem_do_teto,
     tabela_da_retomada,
 )
-from ....utils.pagination.retomada import fins_abertos_da_pasta, metodo_da_pasta, recusar_diretorio_com_retomada
+from ....utils.pagination.pasta import fins_abertos_da_pasta, metodo_da_pasta
+from ....utils.pagination.retomada import recusar_diretorio_com_retomada
 from ....utils.params import apply_input_pipeline_search, ler_data_usuario
 from ..._esaj.base import EsajSearchScraper
 from ..._esaj.download import pasta_da_chamada

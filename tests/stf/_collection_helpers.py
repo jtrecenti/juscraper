@@ -10,7 +10,7 @@ import responses
 
 from juscraper.courts.stf.download import BASE_URL, build_payload
 from juscraper.courts.stf.schemas import InputContarDecisoesSTF
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 from tests._helpers import load_sample
 
 

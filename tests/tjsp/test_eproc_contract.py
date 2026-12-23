@@ -39,7 +39,7 @@ from juscraper.courts.tjsp.eproc.busca import (
     corpo_da_busca,
 )
 from juscraper.courts.tjsp.eproc.parse import PaginaDoEprocInesperadaError, ler_pagina
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 from tests._helpers import corpo_enviado, load_sample_bytes
 
 CJSG_DO_ESAJ = "https://esaj.tjsp.jus.br/cjsg"

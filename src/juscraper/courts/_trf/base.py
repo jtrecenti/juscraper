@@ -34,13 +34,8 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
-from ...utils.pagination.retomada import (
-    OpcoesDaPasta,
-    PastaDeRetomada,
-    Retomada,
-    baixar_com_retomada,
-    tabela_da_retomada,
-)
+from ...utils.pagination.pasta import PastaDeRetomada, tabela_da_retomada
+from ...utils.pagination.retomada import OpcoesDaPasta, Retomada, baixar_com_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import (
     DETALHE,

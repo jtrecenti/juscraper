@@ -8,7 +8,7 @@ import requests
 
 from juscraper.core.exceptions import ColetaParcialError
 from juscraper.courts.tjdft.client import TJDFTScraper
-from juscraper.utils.pagination.retomada import BANCO
+from juscraper.utils.pagination.pasta import BANCO
 from tests._filtros_ao_vivo import total_da_retomada
 
 

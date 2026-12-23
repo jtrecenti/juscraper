@@ -36,7 +36,8 @@ from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
 from juscraper.utils.divisao_por_data import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote
 from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
-from juscraper.utils.pagination.laco import OpcoesDoLaco, levantar_coleta_parcial
+from juscraper.utils.pagination.laco import OpcoesDoLaco
+from juscraper.utils.pagination.parcial import levantar_coleta_parcial
 from juscraper.utils.params import iter_date_windows, juntar_janelas
 from tests._amostras_de_falha import (
     ENCERRA,
@@ -461,7 +462,9 @@ PONTOS: dict[str, Ponto] = {
     "core/pecas.py:baixar_pecas": Ponto(esperado_so_encerra, _baixar_pecas),
     "core/waf.py:requisitar_com_renovacao": Ponto(esperado_na_renovacao_do_waf, _requisitar_com_renovacao),
     "utils/pagination/laco.py:_executar_em_memoria": Ponto(esperado_na_pagina, _baixar_paginas_pedidas),
-    "utils/pagination/laco.py:ler_as_baixadas": Ponto(esperado_na_leitura_do_parcial, _levantar_coleta_parcial),
+    "utils/pagination/parcial.py:levantar_coleta_parcial": Ponto(
+        esperado_na_leitura_do_parcial, _levantar_coleta_parcial
+    ),
     "utils/pagination/laco.py:_pedir_com_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_pedir),
     "utils/pagination/laco.py:_executar_na_retomada": Ponto(esperado_na_pagina, _coleta_retomavel_gravar),
     "utils/pagination/retomada.py:abrir_retomada": Ponto(esperado_na_retomada, _abrir_retomada),

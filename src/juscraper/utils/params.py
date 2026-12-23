@@ -22,7 +22,7 @@ from ..core.base import mensagem_de_kwargs_inesperados, rotulo_do_metodo_chamado
 from ..core.exceptions import ColetaParcialError, causa_original
 from ..core.failures import Destino, descrever_erro, destino_da_falha, falha_propaga, resumir_falhas
 from ..core.parse_utils import FORMATO_DATA_BR, juntar_tabelas
-from .pagination.retomada import fins_abertos_da_pasta
+from .pagination.pasta import fins_abertos_da_pasta
 
 
 def pop_datas_canonicas(kwargs: dict) -> None:
