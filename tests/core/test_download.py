@@ -9,7 +9,6 @@ outro gerador.
 import ast
 import functools
 import pickle
-from collections.abc import Callable
 from pathlib import Path
 from typing import TypeGuard
 from unittest.mock import Mock
@@ -40,6 +39,7 @@ from juscraper.courts.stm import inteiro_teor as stm
 from juscraper.courts.trf3.download import APLICACAO_1G
 from juscraper.courts.tse import download as tse
 from tests._ast_do_pacote import (
+    achados_no_pacote,
     argumento_nomeado,
     arvores_do_pacote,
     nome_chamado,
@@ -252,15 +252,6 @@ def test_gravar_textos_com_destinos_de_mesmo_radical(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == ["a.json", "a.parquet"]
 
 
-def _modulos_com(achar: Callable[[ast.AST], bool]) -> dict[str, list[int]]:
-    """``{módulo: linhas}`` dos nós de ``achar`` no pacote."""
-    achados: dict[str, list[int]] = {}
-    for rel, arvore in arvores_do_pacote().items():
-        if linhas := [getattr(no, "lineno", 0) for no in nos_da_arvore(arvore) if achar(no)]:
-            achados[rel] = linhas
-    return achados
-
-
 #: Temporários fora de ``core/download.py`` que não são o do destino renomeado, com o motivo.
 TEMPORARIOS_PROPRIOS = {
     "aggregators/_pdpj_sso/cache.py": "o token vai por mkstemp, que cria o temporário com permissão 0o600",
@@ -275,9 +266,10 @@ def test_temporario_so_pelo_helper():
     Reprova o texto ``.tmp`` em qualquer outro módulo, salvo os de
     :data:`TEMPORARIOS_PROPRIOS`.
     """
-    com_tmp = _modulos_com(
-        lambda no: isinstance(no, ast.Constant) and isinstance(no.value, str) and no.value.endswith(".tmp")
-    )
+    com_tmp = achados_no_pacote(lambda arvore: [
+        no.lineno for no in nos_da_arvore(arvore)
+        if isinstance(no, ast.Constant) and isinstance(no.value, str) and no.value.endswith(".tmp")
+    ])
     com_tmp.pop("core/download.py", None)
     achados = [
         f"{rel}:{linha}" for rel, linhas in com_tmp.items() if rel not in TEMPORARIOS_PROPRIOS for linha in linhas
@@ -508,7 +500,9 @@ def test_gravar_arquivo_so_onde_o_destino_e_conferido():
     por ``core/pecas.py``; outro módulo entra em :data:`GRAVACOES_DE_ARQUIVO`
     com o motivo.
     """
-    chamam = _modulos_com(lambda no: isinstance(no, ast.Call) and nome_chamado(no) == "gravar_arquivo")
+    chamam = achados_no_pacote(lambda arvore: [
+        no.lineno for no in nos_da_arvore(arvore) if isinstance(no, ast.Call) and nome_chamado(no) == "gravar_arquivo"
+    ])
     achados = [
         f"{rel}:{linha}" for rel, linhas in chamam.items() if rel not in GRAVACOES_DE_ARQUIVO for linha in linhas
     ]

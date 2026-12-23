@@ -76,7 +76,8 @@ def _reconversao(no: ast.AST) -> bool:
     )
 
 
-def _violacoes(arvores: dict[str, ast.Module]) -> list[str]:
+def _violacoes(arvores: dict[str, ast.Module], a_mao: set[tuple[str, str]] | None = None) -> list[str]:
+    """O que reprova; ``a_mao`` recebe o ``(arquivo, escopo)`` de cada leitura ou escrita à mão, permitida ou não."""
     violacoes = []
     for caminho, arvore in arvores.items():
         if not caminho.startswith(_AREAS):
@@ -86,6 +87,8 @@ def _violacoes(arvores: dict[str, ast.Module]) -> list[str]:
             local = f"src/juscraper/{caminho}:{getattr(no, 'lineno', '?')} em {escopo}"
             permitido = (caminho, escopo) in PERMITIDOS
             nome = nome_chamado(no)
+            if a_mao is not None and (_escrita_a_mao(no) or nome in _LEITORES_A_MAO):
+                a_mao.add((caminho, escopo))
             if _escrita_a_mao(no) and not permitido:
                 violacoes.append(f"{local}: escreve DD/MM/AAAA à mão; use to_br_date")
             if nome in _LEITORES_A_MAO and not permitido:
@@ -104,16 +107,11 @@ def _violacoes(arvores: dict[str, ast.Module]) -> list[str]:
 
 
 def test_data_do_usuario_so_pelos_helpers():
-    violacoes = _violacoes(arvores_do_pacote())
+    a_mao: set[tuple[str, str]] = set()
+    violacoes = _violacoes(arvores_do_pacote(), a_mao)
     assert violacoes == [], (
         "Data do usuário convertida ou validada fora dos helpers de juscraper.utils.params:\n" + "\n".join(violacoes)
     )
-    a_mao = {
-        (caminho, escopo)
-        for caminho, arvore in arvores_do_pacote().items()
-        for escopo, no, _ in nos_com_escopo(arvore)
-        if _escrita_a_mao(no) or nome_chamado(no) in _LEITORES_A_MAO
-    }
     exigir_sem_sobra("PERMITIDOS", PERMITIDOS, a_mao)
 
 

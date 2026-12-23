@@ -42,6 +42,7 @@ TESTS = Path(__file__).parent
 SAMPLES = sorted(caminho for caminho in TESTS.glob("*/samples/**/*") if caminho.is_file())
 COBERTOS = [caminho for caminho in SAMPLES if familias_de(caminho)]
 PDFS = [caminho for caminho in SAMPLES if pdf_de_processo(caminho)]
+SOLTOS = [caminho for caminho in SAMPLES if not familias_de(caminho) and not pdf_de_processo(caminho)]
 
 # CPF completo (11 dígitos), fora as máscaras e os já zerados.
 CPF_COMPLETO = re.compile(rb"(?<!\d)\d{3}\.\d{3}\.\d{3}-\d{2}(?!\d)")
@@ -80,20 +81,13 @@ def test_cada_familia_cobre_samples(familia) -> None:
 
 def test_todo_sample_tem_familia_ou_motivo() -> None:
     """Sample novo fora das famílias, dos PDFs de processo e de ``SEM_PESSOAS`` reprova: não teria guarda."""
-    sem_guarda = [
-        _id(caminho)
-        for caminho in SAMPLES
-        if not familias_de(caminho)
-        and not pdf_de_processo(caminho)
-        and not casa_com(caminho, SEM_PESSOAS)
-    ]
+    sem_guarda = [_id(caminho) for caminho in SOLTOS if not casa_com(caminho, SEM_PESSOAS)]
     assert sem_guarda == []
 
 
 def test_cada_padrao_sem_pessoas_guarda_algum_sample() -> None:
     """O padrão que só casa com samples já cobertos por uma família ou pelos PDFs de processo sai da lista."""
-    soltos = [caminho for caminho in SAMPLES if not familias_de(caminho) and not pdf_de_processo(caminho)]
-    guardam = {padrao for padrao in SEM_PESSOAS for caminho in soltos if casa_com(caminho, [padrao])}
+    guardam = {padrao for padrao in SEM_PESSOAS for caminho in SOLTOS if casa_com(caminho, [padrao])}
     exigir_sem_sobra("SEM_PESSOAS", SEM_PESSOAS, guardam)
 
 

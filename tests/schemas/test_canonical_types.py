@@ -20,6 +20,8 @@ guardada sem conferir os itens) fica fora do tipo canonico, sem excecao.
 """
 from __future__ import annotations
 
+from functools import cache
+
 import pytest
 from pydantic import BaseModel
 
@@ -161,6 +163,7 @@ def test_no_deprecated_synonyms_in_schemas(par: SchemaMapeado):
         )
 
 
+@cache
 def _divergentes() -> set[tuple[str, str]]:
     """``(classe, campo)`` de cada campo que diverge do tipo canonico, nos schemas mapeados."""
     return {(par.values[0].classe, name) for par in SCHEMA_CASES for name in _divergencias(par.values[0])}

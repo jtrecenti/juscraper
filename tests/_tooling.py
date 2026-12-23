@@ -35,4 +35,5 @@ def exigir_sem_sobra(nome: str, excecoes: Iterable[Hashable], usadas: Iterable[H
     com nenhuma delas esconderia o próximo caso igual, e sai da lista no PR que corrige o caso.
     """
     sobra = sorted(map(str, set(excecoes) - set(usadas)))
-    assert not sobra, f"{nome}: exceção que o gate já não usa, tire-a da lista: {sobra}"
+    if sobra:
+        raise AssertionError(f"{nome}: exceção que o gate já não usa, tire-a da lista: {sobra}")
