@@ -8,6 +8,7 @@ import pandas as pd
 from tqdm import tqdm
 
 from ...common.avisos import avisar
+from ...common.caminhos import ler_arquivo_ou_pasta
 from ...common.cnj import CNJ_FORMATADO_RE
 from ...common.texto import sem_acento
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
@@ -121,12 +122,19 @@ def cpopg_parse_manager(
             falha de leitura atrás de um resultado vazio. Com falha de download
             registrada, as tabelas saem vazias, com as linhas de falha em
             ``basicos``.
+        FileNotFoundError: Quando ``path`` não existe.
     """
-    root = Path(path)
-    if root.is_file():
-        unico = cpopg_parse_single(str(root))
-        return {**unico, 'basicos': ordenar_basicos(unico['basicos'])}
+    return ler_arquivo_ou_pasta(path, _ler_um_arquivo, lambda pasta: _ler_pasta(pasta, metodo, pedidos))
 
+
+def _ler_um_arquivo(arquivo: Path) -> dict[str, pd.DataFrame]:
+    """As tabelas do arquivo passado ao :func:`cpopg_parse_manager`; o erro de leitura propaga como veio."""
+    unico = cpopg_parse_single(str(arquivo))
+    return {**unico, 'basicos': ordenar_basicos(unico['basicos'])}
+
+
+def _ler_pasta(root: Path, metodo: str, pedidos: list | None) -> dict[str, pd.DataFrame]:
+    """As tabelas da pasta passada ao :func:`cpopg_parse_manager`, com as linhas de falha e o aviso delas."""
     # O download grava em <path>/cpopg/; o cposg, no mesmo download_path, em
     # <path>/cposg/, com os mesmos nomes de pasta. Só a pasta do cpopg entra.
     if (root / 'cpopg').is_dir():

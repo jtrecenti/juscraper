@@ -631,12 +631,17 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
         A pasta de ``retomada`` se lê sem aviso, que sai no download.
 
         Args:
-            path: Pasta do download (ou a subpasta ``cposg`` dela), ou a pasta
-                de ``retomada``.
+            path: Arquivo HTML de um processo, pasta do download (ou a
+                subpasta ``cposg`` dela), ou a pasta de ``retomada``.
 
         Returns:
             Uma linha por processo, com ``processo``, os dados do processo e
                 ``motivo_falha``.
+
+        Raises:
+            FileNotFoundError: Quando ``path`` não existe.
+            ValueError: Quando a pasta não tem arquivo de processo nem falha
+                de download registrada, como no :meth:`cpopg_parse`.
         """
         return ler_pasta_do_esaj(
             path,

@@ -766,14 +766,6 @@ def test_cposg_parse_pagina_sem_movimentacoes_avisa_e_le_o_resto():
     ]
 
 
-def test_cposg_parse_manager_pasta_vazia_tem_as_colunas_estaveis(tmp_path):
-    """Sem arquivo, a tabela sai vazia com as colunas públicas na ordem."""
-    result = cposg_parse_manager(str(tmp_path))
-
-    assert result.empty
-    assert list(result.columns) == CPOSG_COLUNAS_ORDENADAS
-
-
 def test_cposg_parse_manager_ignora_arquivos_do_cpopg(tmp_path):
     """No mesmo ``download_path``, o cpopg grava ``cpopg/<id>/``: o cposg só lê ``cposg/``.
 
