@@ -45,8 +45,8 @@ from urllib.parse import urlencode
 
 import pandas as pd
 
-from juscraper.core.avisos import avisar
-from juscraper.core.celula import rotulo_da_celula
+from juscraper.common.avisos import avisar
+from juscraper.common.celula import rotulo_da_celula
 from juscraper.core.failures import (
     MOTIVO_NAO_ENCONTRADO,
     ErroComMotivo,

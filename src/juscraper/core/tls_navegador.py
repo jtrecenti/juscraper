@@ -21,7 +21,7 @@ from requests.adapters import HTTPAdapter
 from requests.utils import select_proxy
 from urllib3 import HTTPHeaderDict, HTTPResponse
 
-from .avisos import avisar
+from ..common.avisos import avisar
 from .exceptions import ExtraAusenteError, falta_o_pacote, importando_extra
 
 if TYPE_CHECKING:

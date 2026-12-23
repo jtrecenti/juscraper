@@ -1,6 +1,6 @@
-"""Nome público de ``juscraper.utils`` e ``juscraper.core`` tem uso no pacote.
+"""Nome público de ``juscraper.common``, ``juscraper.utils`` e ``juscraper.core`` tem uso no pacote.
 
-Os dois subpacotes são a base comum dos raspadores: função, classe ou constante
+Os três subpacotes são a base comum dos raspadores: função, classe ou constante
 pública deles que nenhum código do pacote referencia é código morto.
 
 Uso é qualquer nome (``ast.Name``) ou atributo (``ast.Attribute``) em
@@ -16,7 +16,7 @@ de ``schemas.py`` entram no registro de testes sem que o código os referencie.
 
 from tests._ast_do_pacote import arvores_do_pacote, nome_de, nomes_publicos, nos_da_arvore
 
-SUBPACOTES = ("utils/", "core/")
+SUBPACOTES = ("common/", "utils/", "core/")
 
 
 def usados_no_pacote() -> set[str]:

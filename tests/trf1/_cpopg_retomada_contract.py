@@ -9,9 +9,9 @@ import responses
 from responses import matchers
 
 import juscraper as jus
+from juscraper.common.cnj import clean_cnj
 from juscraper.courts._pje_api.download import busca_url
 from juscraper.courts.trf1.client import API_URL_1G, APLICACAO_1G
-from juscraper.utils.cnj import clean_cnj
 from tests import _pje_api
 from tests._amostras_de_falha import levantar
 from tests._helpers import LoteRetomavel, params_enviados

@@ -9,14 +9,14 @@ from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
 from tqdm import tqdm
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.selecao import Paginas, descrever_paginas, menor_pagina, paginas_no_intervalo
 from ...core.exceptions import ColetaParcialError
 from ...core.failures import descrever_erro, falha_propaga, repetir_resolve
 from ...core.intervalo import IntervaloEntrePedidos
 from .chaves import chaves_canonicas
 from .conferencia import ConferenciaDePaginas, ItensDaPagina
 from .contagem import Contagem
-from .selecao import Paginas, descrever_paginas, menor_pagina, paginas_no_intervalo
 from .teto import limitar_ao_teto, recusar_alem_do_teto
 
 if TYPE_CHECKING:

@@ -2,13 +2,13 @@
 
 Regra: o filtro que
 recebe o nome de uma opção do formulário ou de um catálogo e manda ao portal o
-valor dela resolve o nome por :class:`~juscraper.utils.opcoes.Opcoes`; o filtro
+valor dela resolve o nome por :class:`~juscraper.common.opcoes.Opcoes`; o filtro
 de nomes que aceita vários aceita também um nome solto
 (:data:`~juscraper.schemas.NomeOuLista`); e o portal que tem um intervalo de
 datas só herda :class:`~juscraper.schemas.UmaDataSoMixin`. Os gates reprovam:
 
 * **Resolvedor próprio.** ``difflib`` (as sugestões do nome desconhecido) e
-  :func:`~juscraper.utils.texto.chave_de_comparacao` (a comparação sem acento,
+  :func:`~juscraper.common.texto.chave_de_comparacao` (a comparação sem acento,
   caixa e espaços) usados num raspador. O uso que não resolve nome de opção fica
   em :data:`PERMITIDOS`, pelo escopo, com o motivo.
 * **Cópia da regra de uma data só.** O ``if`` que lê ``data_julgamento_*`` e
@@ -139,7 +139,7 @@ def test_nenhum_resolvedor_de_nome_fora_do_comum():
         if (caminho, escopo) not in PERMITIDOS
     ]
     assert not fora, (
-        "Filtro pelo nome da opção resolve por juscraper.utils.opcoes.Opcoes, e não com difflib ou "
+        "Filtro pelo nome da opção resolve por juscraper.common.opcoes.Opcoes, e não com difflib ou "
         f"chave_de_comparacao no raspador: {fora}"
     )
 
@@ -222,4 +222,4 @@ def test_gate_de_resolvedor_pega_o_proprio(codigo: str):
 
 
 def test_gate_de_resolvedor_ignora_o_import_da_chave():
-    assert not resolvedores(ast.parse("from juscraper.utils.texto import chave_de_comparacao\n"))
+    assert not resolvedores(ast.parse("from juscraper.common.texto import chave_de_comparacao\n"))

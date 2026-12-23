@@ -26,7 +26,8 @@ from typing import Any, NamedTuple
 
 import pandas as pd
 
-from juscraper.core.celula import rotulo_da_celula
+from juscraper.common.celula import rotulo_da_celula
+from juscraper.common.cnj import numero_de_processo_valido
 from juscraper.core.exceptions import CaptchaEsgotadoError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -41,7 +42,6 @@ from juscraper.core.failures import (
 )
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.utils.cnj import numero_de_processo_valido
 from juscraper.utils.pagination.retomada import Retomada
 
 from .captcha import STATUS_SESSAO_EXPIRADA, PortalCaptcha, exigir_captcha, repetir_revalidando

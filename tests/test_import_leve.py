@@ -5,11 +5,11 @@ Cada teste roda um subprocesso Python limpo e confere ``sys.modules`` depois do
 
 - ``import juscraper`` e ``import juscraper.aggregators`` não podem puxar
   dependências pesadas nem nenhum raspador (``.client``).
-- ``import juscraper.schemas`` e os módulos ``MODULOS_L0`` de
-  ``tests/_grafo_de_camadas.py`` seguem uma catraca explícita: qualquer
-  dependência pesada nova reprova, e remover uma dependência do orçamento sem
-  apertar a tabela aqui também reprova (para a Fase 2 travar o ganho ao
-  eliminar ``EXCECOES_DE_CAMADA``).
+- ``import juscraper.schemas`` segue uma catraca explícita de dependências
+  pesadas (apenas ``pydantic``, ``pandas`` e ``numpy``); qualquer nova
+  dependência pesada reprova, assim como manter uma já eliminada.
+- Todos os módulos L0 (``src/juscraper/common/``) têm orçamento vazio: zero
+  dependências pesadas no import.
 """
 
 from __future__ import annotations
@@ -41,41 +41,11 @@ DEPENDENCIAS_PESADAS: frozenset[str] = frozenset(
     }
 )
 
-# Catraca de `import juscraper.schemas`: quando a Fase 2 remover
-# `EXCECOES_DE_CAMADA` (desacoplando `schemas/` de `utils/pagination/__init__.py`
-# e `utils/params.py`), o teste passa a exigir a retirada das entradas eliminadas.
+# Catraca de `import juscraper.schemas`: só dependências inerentes aos contratos.
 ORCAMENTO_SCHEMAS: dict[str, str] = {
     "pydantic": "permanente: schemas/ define modelos pydantic da API pública",
-    "pandas": "schemas/lote.py (NAO_SAO_COLECAO e assinatura com DataFrame) e transitivo de utils/params.py",
+    "pandas": "schemas/lote.py (NAO_SAO_COLECAO e assinatura com DataFrame)",
     "numpy": "schemas/types.py (rejeita np.bool_) e transitivo do pandas",
-    "lxml": "Fase 2: transitivo de utils/pagination/__init__.py -> core/html.py",
-    "cssselect": "Fase 2: transitivo de utils/pagination/__init__.py -> core/html.py",
-    "requests": "Fase 2: transitivo de utils/pagination/__init__.py -> core/failures.py -> core/exceptions.py",
-    "urllib3": "Fase 2: transitivo do requests",
-    "tqdm": "Fase 2: transitivo de utils/pagination/__init__.py -> utils/pagination/laco.py",
-}
-
-# Python executa `utils/pagination/__init__.py` antes de qualquer submódulo do pacote.
-# Na Fase 2, ao desmontar o barrel ou mover os módulos L0, estas entradas devem sair.
-_PESADAS_BARREL_PAGINATION: frozenset[str] = frozenset(
-    {
-        "cssselect",
-        "lxml",
-        "numpy",
-        "pandas",
-        "requests",
-        "tqdm",
-        "urllib3",
-    }
-)
-
-# Catraca dos módulos L0 (`MODULOS_L0`): qualquer módulo L0 fora deste mapa tem orçamento vazio.
-ORCAMENTO_L0: dict[str, frozenset[str]] = {
-    # CredencialRecusadaError herda requests.HTTPError e PrazoTotalEsgotadoError herda requests.Timeout.
-    "core/exceptions.py": frozenset({"requests", "urllib3"}),
-    "utils/pagination/_identidade.py": _PESADAS_BARREL_PAGINATION,
-    "utils/pagination/chamada.py": _PESADAS_BARREL_PAGINATION,
-    "utils/pagination/selecao.py": _PESADAS_BARREL_PAGINATION,
 }
 
 
@@ -139,8 +109,4 @@ def test_import_modulo_l0(rel: str) -> None:
     caminho = Path(rel).with_suffix("")
     if caminho.name == "__init__":
         caminho = caminho.parent
-    _conferir_orcamento("juscraper." + ".".join(caminho.parts), ORCAMENTO_L0.get(rel, frozenset()))
-
-
-def test_orcamento_l0_so_lista_modulos_l0() -> None:
-    assert set(ORCAMENTO_L0) <= MODULOS_L0
+    _conferir_orcamento("juscraper." + ".".join(caminho.parts), frozenset())

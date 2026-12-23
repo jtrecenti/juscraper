@@ -42,8 +42,8 @@ from pathlib import Path
 from typing import Any
 
 from juscraper.aggregators.jusbr.client import JusbrScraper
+from juscraper.common.cnj import clean_cnj
 from juscraper.core.download import tem_cabecalho_pdf
-from juscraper.utils.cnj import clean_cnj
 
 from ._pseudonimizar import gravacao_conjunta, lote_pseudonimizado
 from ._util import dump, samples_dir_for

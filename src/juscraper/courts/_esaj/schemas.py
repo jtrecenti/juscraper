@@ -18,7 +18,8 @@ from typing import Annotated, Literal, Self
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, model_validator
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.cnj import clean_cnj
 from ...schemas import (
     AutoChunkMixin,
     CnjInputBase,
@@ -34,7 +35,6 @@ from ...schemas import (
     SearchBase,
 )
 from ...schemas.cjsg import OutputCJSGBase
-from ...utils.cnj import clean_cnj
 from ...utils.params import exigir_algum_criterio
 
 # Os defaults e as pausas do cjpg moram aqui, no schema que os confere e descreve; o download os importa daqui.

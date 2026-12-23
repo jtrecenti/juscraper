@@ -6,8 +6,8 @@ from typing import Any, NamedTuple
 
 import pandas as pd
 
+from ...common.cnj import format_cnj
 from ...core.failures import COLUNA_MOTIVO_FALHA, linha_com_colunas
-from ...utils.cnj import format_cnj
 from .listar_sessoes_parse import linha_do_registro, registros_da_pagina
 
 #: Colunas de :meth:`~juscraper.courts.stm.client.STMScraper.pautas`, na ordem.

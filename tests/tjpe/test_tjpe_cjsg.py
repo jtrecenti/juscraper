@@ -8,8 +8,8 @@ from typing import Any
 import pandas as pd
 import pytest
 
+from juscraper.common.texto import chave_de_comparacao
 from juscraper.courts.tjpe.client import TJPEScraper
-from juscraper.utils.texto import chave_de_comparacao
 from tests._cjsg_integracao import CJSGComum
 
 # Janela dos testes de filtro: em 18/12/2026, "dano moral" julgado em março de

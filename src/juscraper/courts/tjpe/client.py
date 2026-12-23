@@ -9,10 +9,10 @@ from typing import Any, ClassVar
 import numpy as np
 import pandas as pd
 
+from juscraper.common.opcoes import CatalogosLidos
 from juscraper.core.base import PastaDeDownloadMixin
 from juscraper.core.http import RequestPolicy
 from juscraper.courts._cjsg import CjsgDownloadScraper, sem_cposg
-from juscraper.utils.opcoes import CatalogosLidos
 from juscraper.utils.pagination import PastaDeRetomada, tabela_da_retomada
 
 from .._trf.schemas import InputCpopgTRF

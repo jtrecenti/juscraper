@@ -2,9 +2,9 @@
 import pandas as pd
 import pytest
 
+from juscraper.common.cnj import CNJ_FORMATADO
 from juscraper.courts.tjpi.client import TJPIScraper
 from juscraper.courts.tjpi.download import _contagem
-from juscraper.utils.cnj import CNJ_FORMATADO
 from tests._cjsg_integracao import TERMO, CJSGComum
 from tests._filtros_ao_vivo import total_da_pagina_1
 

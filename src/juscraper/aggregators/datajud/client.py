@@ -13,6 +13,7 @@ import requests
 from pydantic import ValidationError
 from tqdm.auto import tqdm
 
+from ...common.cnj import clean_cnj
 from ...core.exceptions import ColetaParcialError, CredencialRecusadaError, RetryExhaustedError
 from ...core.failures import (
     LoteDeItens,
@@ -26,9 +27,8 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from ...core.parse_utils import juntar_tabelas
-from ...utils.cnj import clean_cnj
+from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from ...utils.pagination import (
     ColetaPorCursor,
     Paginas,

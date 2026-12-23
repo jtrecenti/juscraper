@@ -16,7 +16,7 @@ from typing import Any, Generic, NamedTuple, TypeVar
 
 import pandas as pd
 
-from juscraper.core.celula import celula_vazia, texto_da_celula
+from juscraper.common.celula import celula_vazia, texto_da_celula
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVOS_QUE_ENCERRAM,
@@ -35,7 +35,7 @@ from juscraper.utils.pagination import (
     tabela_da_retomada,
 )
 
-from ..utils.pagination.retomada import OpcoesDaPasta
+from .pagination.retomada import OpcoesDaPasta
 
 _Item = TypeVar("_Item")
 
@@ -73,7 +73,7 @@ class DownloadEmLote:
 def rotulo_da_linha(linha: object, *colunas: str) -> str:
     """O primeiro valor preenchido das ``colunas`` da linha (de ``itertuples``), em texto.
 
-    Cada célula é lida por :func:`~juscraper.core.celula.texto_da_celula`.
+    Cada célula é lida por :func:`~juscraper.common.celula.texto_da_celula`.
     Sem nenhuma preenchida, sai ``"(sem <colunas>)"``.
 
     Examples: Exemplo
@@ -178,7 +178,7 @@ def _baixar_linha(baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: st
 def impressao_das_linhas(tabela: pd.DataFrame, colunas: Iterable[str]) -> str:
     """O sha256 das ``colunas`` de cada linha de ``tabela``, em texto: a lista de itens na busca da pasta.
 
-    Cada célula entra por :func:`~juscraper.core.celula.texto_da_celula`: a
+    Cada célula entra por :func:`~juscraper.common.celula.texto_da_celula`: a
     mesma tabela lida de CSV ou parquet é a mesma busca.
     """
     presentes = [coluna for coluna in colunas if coluna in tabela.columns]

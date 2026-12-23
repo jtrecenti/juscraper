@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import KW_ONLY, dataclass
 from typing import Generic, TypeGuard
 
-from ...core.celula import rotulo_da_celula
+from ...common.celula import rotulo_da_celula
 from ...core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVOS_DEFINITIVOS,

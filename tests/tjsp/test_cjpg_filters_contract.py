@@ -4,7 +4,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.utils.cnj import clean_cnj
+from juscraper.common.cnj import clean_cnj
 from tests._helpers import assert_unknown_kwarg_raises, load_sample_bytes
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
 
