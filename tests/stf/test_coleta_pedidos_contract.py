@@ -14,9 +14,10 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import BuscaRecusadaError
+from juscraper.core.waf import USER_AGENT
 from juscraper.courts.stf._coleta import _bound
 from juscraper.courts.stf._tls import _STFTLSAdapter
-from juscraper.courts.stf._waf import PAGINA_BUSCA, USER_AGENT
+from juscraper.courts.stf.client import PAGINA_BUSCA
 from juscraper.courts.stf.download import BASE_URL
 from tests._helpers import load_sample, relogio_do_intervalo
 from tests.stf._collection_helpers import Source, make_rows
