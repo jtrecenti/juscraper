@@ -19,7 +19,7 @@ df = comunica.listar_comunicacoes(
     itens_por_pagina=5,
 )
 print(df.shape)
-df[["numero_processo", "siglaTribunal", "tipoComunicacao", "data_disponibilizacao"]]
+df[["processo", "siglaTribunal", "tipoComunicacao", "data_disponibilizacao"]]
 ```
 
 ```myst-ansi
@@ -27,7 +27,7 @@ df[["numero_processo", "siglaTribunal", "tipoComunicacao", "data_disponibilizaca
 ```
 
 ```myst-ansi
-Baixando páginas ComunicaCNJ: 100%|██████████| 2/2 [00:03<00:00,  1.69s/it]
+Baixando páginas ComunicaCNJ: 100%|██████████| 2/2 [00:00<00:00,  2.74it/s]
 ```
 
 `itens_por_pagina` vai de 5 a 100 (padrão 100). As datas aceitam o formato ISO (`2025-03-10`) ou o brasileiro (`10/03/2025`), e cada limite do intervalo pode ser usado sozinho.
@@ -38,7 +38,7 @@ Baixando páginas ComunicaCNJ: 100%|██████████| 2/2 [00:03<0
 df.columns.tolist()
 ```
 
-As colunas reproduzem os `items` da resposta da API. `texto` traz o texto integral da comunicação, e `link`, o endereço do documento no sistema do tribunal. `meiocompleto` diz o canal em que a comunicação foi publicada: o Diário de Justiça Eletrônico Nacional (`meio` `"D"`) ou a Plataforma Nacional de Editais (`"E"`).
+As colunas reproduzem os `items` da resposta da API, menos o número do processo, que sai em `processo`, no formato CNJ. `texto` traz o texto integral da comunicação, e `link`, o endereço do documento no sistema do tribunal. `meiocompleto` diz o canal em que a comunicação foi publicada: o Diário de Justiça Eletrônico Nacional (`meio` `"D"`) ou a Plataforma Nacional de Editais (`"E"`).
 
 ```ipython3
 print(df.iloc[0]["texto"][:500])
@@ -53,14 +53,14 @@ PODER JUDICIÁRIO  JUSTIÇA DO TRABALHO  TRIBUNAL REGIONAL DO TRABALHO DA 11ª R
 O termo livre não encontra um processo pelo número: use `numero_processo`, com ou sem pontos e traços.
 
 ```ipython3
-numero = df["numero_processo"].iloc[0]
+numero = df["processo"].iloc[0]
 df_processo = comunica.listar_comunicacoes(numero_processo=numero, paginas=1)
 print(numero, df_processo.shape)
 df_processo[["data_disponibilizacao", "siglaTribunal", "tipoComunicacao", "nomeOrgao"]].head()
 ```
 
 ```myst-ansi
-00000233720255110551 (22, 24)
+0000023-37.2025.5.11.0551 (22, 24)
 ```
 
 ## Teto de resultados e divisão por data

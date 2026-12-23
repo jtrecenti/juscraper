@@ -50,7 +50,8 @@ os mesmos parâmetros e a mesma pasta baixa só as que faltam.
     `InputListarComunicacoesComunicaCNJ`. `None` omite o filtro.
 * **Retorna:**
   Uma linha por comunicação, com as chaves do JSON `items` da API
-  : (`numero_processo`, `siglaTribunal`, `texto`, `link`…).
+  : (`siglaTribunal`, `texto`, `link`…), menos o número do
+    processo, que sai em `processo`, no formato CNJ.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido, ou busca sem `pesquisa` e sem
@@ -111,7 +112,7 @@ Sigla do tribunal de origem, como a coluna `siglaTribunal` a traz (`"TRT2"`, `"T
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f59fa5c8720>
+  - **func** = <function \_ja_convertida at 0x7f980aeec720>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_disponibilizacao_fim *: DataConvertida* *= None*
@@ -119,7 +120,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f59fa5c8720>
+  - **func** = <function \_ja_convertida at 0x7f980aeec720>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* itens_por_pagina *: TamanhoPagina* *= 100*
@@ -130,7 +131,7 @@ Abaixo de 5, a API serve 5 por página assim mesmo.
   - **ge** = 5
   - **le** = 100
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f59fa5c84a0>
+  - **func** = <function \_reject_bool at 0x7f980aeec4a0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

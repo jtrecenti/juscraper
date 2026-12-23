@@ -477,7 +477,7 @@
     <span class="n">itens_por_pagina</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
-<span class="n">df</span><span class="p">[[</span><span class="s2">"numero_processo"</span><span class="p">,</span> <span class="s2">"siglaTribunal"</span><span class="p">,</span> <span class="s2">"tipoComunicacao"</span><span class="p">,</span> <span class="s2">"data_disponibilizacao"</span><span class="p">]]</span>
+<span class="n">df</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"siglaTribunal"</span><span class="p">,</span> <span class="s2">"tipoComunicacao"</span><span class="p">,</span> <span class="s2">"data_disponibilizacao"</span><span class="p">]]</span>
 </pre></div>
 </div>
 </div>
@@ -485,7 +485,7 @@
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 24)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas ComunicaCNJ: 100%|██████████| 2/2 [00:03&lt;00:00,  1.69s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas ComunicaCNJ: 100%|██████████| 2/2 [00:00&lt;00:00,  2.74it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -506,7 +506,7 @@
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>numero_processo</th>
+      <th>processo</th>
       <th>siglaTribunal</th>
       <th>tipoComunicacao</th>
       <th>data_disponibilizacao</th>
@@ -515,70 +515,70 @@
   <tbody>
     <tr>
       <th>0</th>
-      <td>00000233720255110551</td>
+      <td>0000023-37.2025.5.11.0551</td>
       <td>TRT11</td>
       <td>Intimação</td>
       <td>2025-03-10</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>08017987820238100138</td>
+      <td>0801798-78.2023.8.10.0138</td>
       <td>TJMA</td>
       <td>Intimação</td>
       <td>2025-03-10</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>00002177120255200006</td>
+      <td>0000217-71.2025.5.20.0006</td>
       <td>TRT20</td>
       <td>Intimação</td>
       <td>2025-03-10</td>
     </tr>
     <tr>
       <th>3</th>
-      <td>00173140220245160016</td>
+      <td>0017314-02.2024.5.16.0016</td>
       <td>TRT16</td>
       <td>Edital</td>
       <td>2025-03-10</td>
     </tr>
     <tr>
       <th>4</th>
-      <td>00474766320208250001</td>
+      <td>0047476-63.2020.8.25.0001</td>
       <td>TJSE</td>
       <td>Intimação</td>
       <td>2025-03-10</td>
     </tr>
     <tr>
       <th>5</th>
-      <td>08017987820238100138</td>
+      <td>0801798-78.2023.8.10.0138</td>
       <td>TJMA</td>
       <td>Intimação</td>
       <td>2025-03-10</td>
     </tr>
     <tr>
       <th>6</th>
-      <td>10007555720244013603</td>
+      <td>1000755-57.2024.4.01.3603</td>
       <td>TRF1</td>
       <td>Intimação</td>
       <td>2025-03-10</td>
     </tr>
     <tr>
       <th>7</th>
-      <td>08591501020228205001</td>
+      <td>0859150-10.2022.8.20.5001</td>
       <td>TJRN</td>
       <td>Edital</td>
       <td>2025-03-10</td>
     </tr>
     <tr>
       <th>8</th>
-      <td>51670929720258090006</td>
+      <td>5167092-97.2025.8.09.0006</td>
       <td>TJGO</td>
       <td>Intimação</td>
       <td>2025-03-10</td>
     </tr>
     <tr>
       <th>9</th>
-      <td>00022438420245060000</td>
+      <td>0002243-84.2024.5.06.0000</td>
       <td>TRT6</td>
       <td>Intimação</td>
       <td>2025-03-10</td>
@@ -605,7 +605,7 @@
  'nomeOrgao',
  'idOrgao',
  'texto',
- 'numero_processo',
+ 'processo',
  'meio',
  'link',
  'tipoDocumento',
@@ -626,7 +626,7 @@
 </div>
 </div>
 </div>
-<p>As colunas reproduzem os <code class="docutils literal notranslate"><span class="pre">items</span></code> da resposta da API. <code class="docutils literal notranslate"><span class="pre">texto</span></code> traz o texto integral da comunicação, e <code class="docutils literal notranslate"><span class="pre">link</span></code>, o endereço do documento no sistema do tribunal. <code class="docutils literal notranslate"><span class="pre">meiocompleto</span></code> diz o canal em que a comunicação foi publicada: o Diário de Justiça Eletrônico Nacional (<code class="docutils literal notranslate"><span class="pre">meio</span></code> <code class="docutils literal notranslate"><span class="pre">&quot;D&quot;</span></code>) ou a Plataforma Nacional de Editais (<code class="docutils literal notranslate"><span class="pre">&quot;E&quot;</span></code>).</p>
+<p>As colunas reproduzem os <code class="docutils literal notranslate"><span class="pre">items</span></code> da resposta da API, menos o número do processo, que sai em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ. <code class="docutils literal notranslate"><span class="pre">texto</span></code> traz o texto integral da comunicação, e <code class="docutils literal notranslate"><span class="pre">link</span></code>, o endereço do documento no sistema do tribunal. <code class="docutils literal notranslate"><span class="pre">meiocompleto</span></code> diz o canal em que a comunicação foi publicada: o Diário de Justiça Eletrônico Nacional (<code class="docutils literal notranslate"><span class="pre">meio</span></code> <code class="docutils literal notranslate"><span class="pre">&quot;D&quot;</span></code>) ou a Plataforma Nacional de Editais (<code class="docutils literal notranslate"><span class="pre">&quot;E&quot;</span></code>).</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="nb">print</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">"texto"</span><span class="p">][:</span><span class="mi">500</span><span class="p">])</span>
@@ -645,7 +645,7 @@
 <p>O termo livre não encontra um processo pelo número: use <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>, com ou sem pontos e traços.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
-<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">numero</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"numero_processo"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+<div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">numero</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"processo"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 <span class="n">df_processo</span> <span class="o">=</span> <span class="n">comunica</span><span class="o">.</span><span class="n">listar_comunicacoes</span><span class="p">(</span><span class="n">numero_processo</span><span class="o">=</span><span class="n">numero</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">numero</span><span class="p">,</span> <span class="n">df_processo</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
 <span class="n">df_processo</span><span class="p">[[</span><span class="s2">"data_disponibilizacao"</span><span class="p">,</span> <span class="s2">"siglaTribunal"</span><span class="p">,</span> <span class="s2">"tipoComunicacao"</span><span class="p">,</span> <span class="s2">"nomeOrgao"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
@@ -653,7 +653,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>00000233720255110551 (22, 24)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>0000023-37.2025.5.11.0551 (22, 24)
 </pre></div>
 </div>
 <div class="output text_html"><div>
