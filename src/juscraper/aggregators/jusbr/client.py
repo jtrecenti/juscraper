@@ -4,7 +4,7 @@ import logging
 from collections.abc import Callable, Hashable, Iterable, Mapping
 from functools import partial
 from itertools import groupby
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Literal
 
 import pandas as pd
 import requests
@@ -270,9 +270,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 # O CNJ sem pedido entra no aviso sem a pasta e na nota do 401, como a pasta o escreve.
                 anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
             ),
-            inp,
-            falhas,
-            _DESCRICAO_FALHAS_CPOPG,
+            inp=inp,
+            falhas=falhas,
+            descricao=_DESCRICAO_FALHAS_CPOPG,
         )
         if inp.retomada is not None:
             falhas = falhas_de_processos(df, "processo")
@@ -334,7 +334,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         return linhas
 
     def _baixar_conteudo(
-        self, conteudo: str, numero_processo: str, href: object, falhas: list[str],
+        self, conteudo: Literal['texto', 'binario'], numero_processo: str, href: object, falhas: list[str],
     ) -> tuple[Any, str | None]:
         """Baixa o ``conteudo`` (``"texto"`` ou ``"binario"``) do uuid do ``href``; sem uuid, ``(None, None)``.
 
@@ -496,9 +496,9 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 ordenar=tabela_documentos,
                 anotar=lambda linhas: falhas.extend(falhas_do_download(linhas)),
             ),
-            inp,
-            falhas,
-            _DESCRICAO_FALHAS_DOCUMENTOS,
+            inp=inp,
+            falhas=falhas,
+            descricao=_DESCRICAO_FALHAS_DOCUMENTOS,
         )
         if inp.retomada is not None:
             falhas = falhas_do_download(df)

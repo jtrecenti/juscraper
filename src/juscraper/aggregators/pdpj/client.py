@@ -306,9 +306,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 ordenar=lambda lida: na_ordem_das_colunas(lida, recurso.colunas),
                 anotar=lambda linhas: falhas.extend(falhas_de_processos(linhas, "processo")),
             ),
-            inp,
-            falhas,
-            _ITEM_CONSULTA,
+            inp=inp,
+            falhas=falhas,
+            descricao=_ITEM_CONSULTA,
         )
         avisar_falhas(
             falhas_de_processos(df, "processo"), origem, _ITEM_CONSULTA, sinal_nao_encontrado=_SINAL_NAO_ENCONTRADO
@@ -828,9 +828,9 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                 # O documento sem pedido entra no aviso sem a pasta, como a pasta o escreve.
                 anotar=lambda linhas: falhas.extend(falhas_do_download(linhas)),
             ),
-            inp,
-            falhas,
-            _ITEM_DOWNLOAD,
+            inp=inp,
+            falhas=falhas,
+            descricao=_ITEM_DOWNLOAD,
         )
         if inp.retomada is not None:
             falhas = falhas_do_download(df)

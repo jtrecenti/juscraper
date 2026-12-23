@@ -50,7 +50,7 @@ class PdpjSsoMixin:
 
     @staticmethod
     def _coletar_com_nota(
-        itens: list[_Item], coleta: ColetaPorItem[_Item], inp: RetomadaMixin, falhas: list[str], descricao: str,
+        itens: list[_Item], coleta: ColetaPorItem[_Item], *, inp: RetomadaMixin, falhas: list[str], descricao: str,
     ) -> pd.DataFrame:
         """:func:`~juscraper.utils.lote.coletar_linhas_por_item`; o 401 do token e o SSO propagam com as ``falhas``.
 
