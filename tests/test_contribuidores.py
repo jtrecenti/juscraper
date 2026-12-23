@@ -5,13 +5,14 @@ no checkout dos workflows que rodam a suíte). Os demais testes usam repositóri
 temporários; o git só roda neles.
 """
 
+import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from tests._tooling import carregar_script, git_saida
+from tests._tooling import carregar_script, executar_main, git_saida
 
 RAIZ = Path(__file__).resolve().parents[1]
 GERADOR = RAIZ / "scripts" / "gerar_contribuidores.py"
@@ -54,33 +55,41 @@ def _commit(raiz: Path, autor: str, arquivo: str, mensagem: str = "mudança") ->
     git_saida(raiz, "-c", "commit.gpgsign=false", "commit", "-q", "--author", autor, "-m", mensagem)
 
 
-@pytest.fixture
-def repo(tmp_path):
-    """Repositório com mantenedor, contribuidores (autor, coautor), bot e agente de IA."""
-    git_saida(tmp_path, "init", "-q")
-    git_saida(tmp_path, "config", "user.name", "Mant")
-    git_saida(tmp_path, "config", "user.email", "1+mant@users.noreply.github.com")
-    (tmp_path / "contribuidores.toml").write_text(DADOS, encoding="utf-8")
-    (tmp_path / ".mailmap").write_text(MAILMAP, encoding="utf-8")
-    (tmp_path / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
-    (tmp_path / "README.md").write_text(
+@pytest.fixture(scope="module")
+def _repo_base(tmp_path_factory):
+    """Repositório-modelo com mantenedor, contribuidores (autor, coautor), bot e agente de IA."""
+    base = tmp_path_factory.mktemp("contribuidores_base")
+    git_saida(base, "init", "-q")
+    git_saida(base, "config", "user.name", "Mant")
+    git_saida(base, "config", "user.email", "1+mant@users.noreply.github.com")
+    (base / "contribuidores.toml").write_text(DADOS, encoding="utf-8")
+    (base / ".mailmap").write_text(MAILMAP, encoding="utf-8")
+    (base / "CHANGELOG.md").write_text(CHANGELOG, encoding="utf-8")
+    (base / "README.md").write_text(
         f"# Projeto\n\n{contribuidores.INICIO}\n{contribuidores.FIM}\n\nFim.\n", encoding="utf-8",
     )
-    git_saida(tmp_path, "add", ".")
-    _commit(tmp_path, "Mant <1+mant@users.noreply.github.com>", "src/pacote.py")
+    git_saida(base, "add", ".")
+    _commit(base, "Mant <1+mant@users.noreply.github.com>", "src/pacote.py")
     # Mesmo login em dois e-mails, um deles juntado pelo .mailmap: aparece uma vez.
-    _commit(tmp_path, "Dois <dois@exemplo.org>", "docs/guia.md")
-    _commit(tmp_path, "Dois <22+dois@users.noreply.github.com>", "src/outro.py")
-    _commit(tmp_path, "Doc <33+doc@users.noreply.github.com>", "docs/outro.md")
-    _commit(tmp_path, "dependabot[bot] <4+dependabot[bot]@users.noreply.github.com>", "src/dep.py")
+    _commit(base, "Dois <dois@exemplo.org>", "docs/guia.md")
+    _commit(base, "Dois <22+dois@users.noreply.github.com>", "src/outro.py")
+    _commit(base, "Doc <33+doc@users.noreply.github.com>", "docs/outro.md")
+    _commit(base, "dependabot[bot] <4+dependabot[bot]@users.noreply.github.com>", "src/dep.py")
     _commit(
-        tmp_path, "Mant <1+mant@users.noreply.github.com>", "src/terceiro.py",
+        base, "Mant <1+mant@users.noreply.github.com>", "src/terceiro.py",
         "com coautores\n\nCo-authored-by: Coautora <55+coautora@users.noreply.github.com>\n"
         "Co-Authored-By: Claude <noreply@anthropic.com>\n",
     )
     # A relatora também tem commit: fica entre quem contribuiu, não no fim entre quem só relatou.
-    _commit(tmp_path, "Relatora <66+relatora@users.noreply.github.com>", "notebooks/n.ipynb")
-    return tmp_path
+    _commit(base, "Relatora <66+relatora@users.noreply.github.com>", "notebooks/n.ipynb")
+    return base
+
+
+@pytest.fixture
+def repo(tmp_path, _repo_base):
+    destino = tmp_path / "repo"
+    shutil.copytree(_repo_base, destino)
+    return destino
 
 
 def test_readme_do_repositorio_em_dia():
@@ -130,15 +139,14 @@ def test_historico_raso_e_recusado(repo, tmp_path_factory):
 
 
 def test_script_escreve_e_confere(repo):
-    def rodar(*argumentos):
-        return subprocess.run(
-            [sys.executable, str(GERADOR), "--raiz", str(repo), *argumentos],
-            capture_output=True, encoding="utf-8", check=False,
-        )
-
-    assert rodar("--check").returncode == 1
-    assert rodar().stdout.strip() == "Atualizado: README.md"
-    assert rodar("--check").returncode == 0
+    assert executar_main(contribuidores.main, GERADOR, "--raiz", str(repo), "--check").returncode == 1
+    assert executar_main(contribuidores.main, GERADOR, "--raiz", str(repo)).stdout.strip() == "Atualizado: README.md"
+    # Uma chamada em subprocesso prova a entrada CLI do script.
+    check_cli = subprocess.run(
+        [sys.executable, str(GERADOR), "--raiz", str(repo), "--check"],
+        capture_output=True, encoding="utf-8", check=False,
+    )
+    assert check_cli.returncode == 0
     texto = (repo / "README.md").read_text(encoding="utf-8")
     assert texto.startswith("# Projeto\n\n")
     assert texto.endswith("\n\nFim.\n")

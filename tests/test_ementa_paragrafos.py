@@ -111,7 +111,7 @@ _TJSC_EMENTA = "div.resultadoItem div.resValue.completo[id$='-EMENTA']"
 
 def _brutos(paginas: list[str], seletor: str) -> list[str]:
     """HTML interno dos elementos de ``seletor`` nas páginas."""
-    soup = BeautifulSoup("".join(paginas), "html.parser")
+    soup = BeautifulSoup("".join(paginas), "lxml")
     return [valor.decode_contents() for valor in soup.select(seletor)]
 
 

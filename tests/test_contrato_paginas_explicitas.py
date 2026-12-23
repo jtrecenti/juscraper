@@ -31,6 +31,8 @@ from tests._contrato_paginas_explicitas import (
     MODULOS_COM_TETO,
     PORTAIS,
     _pagina_da_query,
+    _registrar_alem_do_total,
+    _registrar_tjpe,
     _sample,
     registrar_busca,
 )
@@ -160,6 +162,27 @@ def test_busca_abaixo_do_teto_com_auto_chunk_guarda_as_paginas_como_o_laco_comum
     pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1, 2]))
 
 
+# O total de 3 páginas, abaixo do teto, sem baixar as dezenas de páginas do sample.
+_TRES_PAGINAS: dict[str, Callable[[dict, int], object]] = {
+    "tjba": lambda dados, por_pagina: dados["data"]["filter"].update(pageCount=3, itemCount=3 * por_pagina),
+    "tjpb": lambda dados, por_pagina: dados.update(total=3 * por_pagina),
+    "tjro": lambda dados, por_pagina: dados["hits"].update(total={"value": 3 * por_pagina, "relation": "eq"}),
+}
+
+
+def _registrar_tres_paginas(tribunal: str) -> None:
+    """Registra a busca do portal com total de 3 páginas."""
+    if tribunal == "tjpe":
+        _registrar_tjpe(total=300)
+    elif tribunal == "tjpa":
+        dados = json.loads(_sample("tjpa", "janela_abaixo_do_teto"))
+        dados["data"]["totalPages"] = 3
+        dados["data"]["totalElements"] = 3 * len(dados["data"]["content"])
+        registrar_busca("tjpa", corpo_de=partial(corpo_da_pagina, json.dumps(dados)))
+    else:
+        _registrar_alem_do_total(tribunal, _TRES_PAGINAS[tribunal])
+
+
 @pytest.mark.parametrize("tribunal", ["tjba", "tjpa", "tjpb", "tjpe", "tjro"])
 @responses.activate
 def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(tribunal, mocker, tmp_path):
@@ -170,7 +193,7 @@ def test_busca_abaixo_do_teto_com_auto_chunk_grava_a_pasta_do_laco_comum(tribuna
     página 1.
     """
     mocker.patch("time.sleep")
-    PORTAIS[tribunal][0]()
+    _registrar_tres_paginas(tribunal)
     scraper = jus.scraper(tribunal)
     scraper.cjsg_download("dano moral", auto_chunk=False, retomada=tmp_path / "sem")
     sem_auto_chunk = _paginas_pedidas(tribunal)

@@ -38,6 +38,7 @@ MODULOS_SEM_ENCODING: dict[str, str] = {
 }
 """Módulos cujo ``open`` não lê nem grava texto por padrão -> motivo."""
 SUBPROCESSO = {"run", "check_output", "Popen"}
+_PISTAS = ("open", "read_text", "write_text", "subprocess")
 
 
 def _modo(chamada: ast.Call, posicao: int) -> object:
@@ -59,9 +60,11 @@ def _tipo(chamada: ast.Call) -> str | None:
         return None
     if funcao.attr in {"read_text", "write_text"}:
         return funcao.attr
-    if funcao.attr == "open" and ast.unparse(funcao.value) not in MODULOS_SEM_ENCODING:
-        return "Path.open"
-    if funcao.attr in SUBPROCESSO and ast.unparse(funcao.value) == "subprocess":
+    if funcao.attr == "open":
+        dono = funcao.value.id if isinstance(funcao.value, ast.Name) else ast.unparse(funcao.value)
+        if dono not in MODULOS_SEM_ENCODING:
+            return "Path.open"
+    if funcao.attr in SUBPROCESSO and isinstance(funcao.value, ast.Name) and funcao.value.id == "subprocess":
         return "subprocess"
     return None
 
@@ -90,7 +93,13 @@ def _violacoes(arvore: ast.Module) -> list[int]:
 def _arvores() -> dict[str, ast.Module]:
     """``{caminho relativo à raiz: árvore}`` de ``src/juscraper``, ``scripts/`` e ``tests/``."""
     arvores = {f"src/juscraper/{rel}": arvore for rel, arvore in arvores_do_pacote().items()}
-    arvores.update({f"tests/{rel}": arvore_do_teste(rel) for rel in textos_dos_testes()})
+    arvores.update(
+        {
+            f"tests/{rel}": arvore_do_teste(rel)
+            for rel, texto in textos_dos_testes().items()
+            if any(pista in texto for pista in _PISTAS)
+        }
+    )
     arvores.update(
         {
             f"scripts/{arquivo.name}": ast.parse(arquivo.read_text(encoding="utf-8"))
