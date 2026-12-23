@@ -2,7 +2,7 @@
 import pandas as pd
 
 from juscraper.common.texto import normalizar_texto
-from juscraper.core.tabelas import coerce_date_columns, tabela
+from juscraper.core.tabelas import coerce_iso_date_columns, tabela
 
 # Chaves da API com nome canonico no projeto (refs #12). As demais passam como
 # vem: ``codigoClasseCnj``, por exemplo, e o codigo da classe, nao o nome que
@@ -41,5 +41,5 @@ def cjsg_tabela(registros: list) -> pd.DataFrame:
     busca sem resultado traz só as colunas canônicas.
     """
     df = tabela(cjsg_parse(registros), _COLUNAS_CANONICAS)
-    coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="ISO8601")
+    coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"], com_hora=True)
     return df

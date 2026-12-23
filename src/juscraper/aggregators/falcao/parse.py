@@ -11,8 +11,11 @@ import logging
 from datetime import date
 from typing import Any
 
+import pandas as pd
+
 from ...common.datas import ler_data_br
 from ...common.texto import html_para_texto, normalizar_texto
+from ...core.tabelas import coerce_br_date_columns, tabela
 from ...utils.pagination import RespostaJson
 
 logger = logging.getLogger(__name__)
@@ -184,3 +187,11 @@ def parse_documentos(data: dict[str, Any], colecao: str) -> list[dict[str, Any]]
     if documentos is None:
         return []
     return [_normalizar_documento(doc, colecao) for doc in documentos]
+
+
+def tabela_de_documentos(linhas: list[dict[str, Any]]) -> pd.DataFrame:
+    """O DataFrame das linhas de :func:`parse_documentos`, com ``data_julgamento`` e ``data_juntada`` em ``date``.
+
+    Sem linha, vazio com :data:`COLUNAS_GARANTIDAS`.
+    """
+    return coerce_br_date_columns(tabela(linhas, COLUNAS_GARANTIDAS), ["data_julgamento", "data_juntada"])

@@ -12,6 +12,7 @@ na hora, com as mensagens do backend.
 import itertools
 import json
 from collections.abc import Callable
+from datetime import date
 from typing import Any, cast
 
 import pytest
@@ -201,7 +202,7 @@ def test_pagina_real_de_menos_recente_com_data(falcao):
               ordenacao="menos_recente", dataInicio="2024-03-01", dataFim="2024-03-31")
     df = falcao.listar_decisoes("dano moral", paginas=1, ordenacao="menos_recente", **_MARCO)
 
-    datas = df["data_juntada"].map(lambda d: tuple(reversed(d.split("/")))).tolist()
+    datas = df["data_juntada"].tolist()
     assert len(df) == len(_sample("acordaos", "menos_recente_marco_2024")["documentos"])
     assert datas == sorted(datas)
-    assert all(("2024", "03", "01") <= d <= ("2024", "03", "31") for d in datas)
+    assert all(date(2024, 3, 1) <= d <= date(2024, 3, 31) for d in datas)

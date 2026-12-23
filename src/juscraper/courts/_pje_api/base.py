@@ -28,7 +28,7 @@ from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, motivo_dos_recursos, token_valido
-from .parse import COLUNAS_DETALHE, _itens, parse_processo
+from .parse import COLUNAS_DETALHE, _itens, parse_processo, tabela_de_processos
 from .schemas import CnjInputPJe
 
 _Consulta = ConsultaComPecas[dict[str, Any]]
@@ -186,7 +186,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             raise TypeError(f"{type(self).__name__}.{metodo} exige id_cnj_list com a lista de brutos")
         rows = self._linhas(brutos, id_cnj_list, [None] * len(brutos))
         self._avisar(id_cnj_list, [row.pop(COLUNA_MOTIVO_FALHA) for row in rows], metodo)
-        return pd.DataFrame(rows)
+        return tabela_de_processos(rows, [])
 
     def _download(
         self, endpoint: str, metodo: str, id_cnj: str | Iterable[str], **kwargs: Any
@@ -221,7 +221,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
     def _tabela(self, consultas: list[_Consulta], cnjs: list[str], *, pecas: bool) -> pd.DataFrame:
         """As linhas das ``consultas``, com ``motivo_falha`` por último e, com ``pecas``, as colunas das peças."""
         rows = self._linhas([c.bruto for c in consultas], cnjs, [c.motivo for c in consultas])
-        df = pd.DataFrame(rows, columns=None if rows else ["id_cnj", *COLUNAS_DETALHE, COLUNA_MOTIVO_FALHA])
+        df = tabela_de_processos(rows, ["id_cnj", *COLUNAS_DETALHE, COLUNA_MOTIVO_FALHA])
         # Sem isto, o primeiro CNJ que falha põe motivo_falha logo depois de id_cnj.
         df[COLUNA_MOTIVO_FALHA] = df.pop(COLUNA_MOTIVO_FALHA)
         if pecas:
@@ -359,11 +359,12 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Returns:
             Uma linha por CNJ, com ``id_cnj``, ``processo``, ``classe``,
-                ``assunto``, ``data_distribuicao`` (``DD/MM/AAAA``),
-                ``orgao_julgador``, ``orgao_julgador_colegiado``,
-                ``jurisdicao``, ``endereco_orgao``, ``polo_ativo``,
+                ``assunto``, ``data_distribuicao`` (``date``),
+                ``data_hora_distribuicao`` (``datetime``), ``orgao_julgador``,
+                ``orgao_julgador_colegiado``, ``jurisdicao``, ``endereco_orgao``, ``polo_ativo``,
                 ``polo_passivo``, ``outros_interessados``, ``movimentacoes``,
-                ``documentos`` e ``motivo_falha``; com ``download_pecas=True``,
+                ``documentos`` (nas duas, ``data`` em ``date`` e ``data_hora``
+                em ``datetime``) e ``motivo_falha``; com ``download_pecas=True``,
                 também ``pecas`` (caminhos gravados) e ``pecas_falhas``
                 (``{"id", "motivo_falha"}`` das que faltam).
                 ``motivo_falha`` é ``None`` quando a consulta respondeu, mesmo

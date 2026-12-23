@@ -9,6 +9,7 @@ navegador só nele, desafio do Cloudflare) e as colunas com respostas reais.
 """
 from __future__ import annotations
 
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -68,7 +69,7 @@ def test_cposg_traz_apelacao_com_turma_e_todas_as_paginas() -> None:
     assert row["classe"] == "APELAÇÃO CÍVEL (198)"
     assert row["orgao_julgador_colegiado"] == "5ª Turma"
     assert row["orgao_julgador"] == "Gab. 15 - DESEMBARGADOR FEDERAL ALEXANDRE VASCONCELOS"
-    assert row["data_distribuicao"] == "29/11/2023"
+    assert row["data_distribuicao"] == date(2023, 11, 29)
     assert row["jurisdicao"] == "Tribunal Regional Federal da 1ª Região"
     assert row["polo_ativo"][0]["tipo"] == "APELANTE"
     assert len(row["movimentacoes"]) == 34 == len(_itens("normal", "movimentacoes"))

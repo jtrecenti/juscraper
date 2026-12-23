@@ -38,7 +38,7 @@ from juscraper.courts.tjrn.parse import cjsg_parse_manager as cjsg_tjrn
 from tests._helpers import load_sample
 from tests._tooling import exigir_sem_sobra
 from tests.schemas._output_columns import CASOS as LEITURAS_DE_SAMPLES
-from tests.schemas._output_columns import LEITURAS, _pasta, resultados_lidos
+from tests.schemas._output_columns import LEITURAS, _pasta, celulas, resultados_lidos
 
 #: Os "zeros" de data conhecidos. 31/12/1969 é a época Unix lida no fuso de Brasília.
 MARCADORES = frozenset({date(1970, 1, 1), date(1969, 12, 31), date(1899, 12, 30), date(1900, 1, 1), date(1, 1, 1)})
@@ -66,35 +66,12 @@ def _data(valor: Any) -> date | None:
     return ler_data_br(texto, com_hora=True)
 
 
-def _celulas(resultado: Any, coluna: str = "") -> Iterator[tuple[str, Any]]:
-    """``(coluna, valor)`` de cada célula, também dentro de listas e dicionários."""
-    if isinstance(resultado, pd.DataFrame):
-        for nome in resultado.columns:
-            serie = resultado[nome]
-            if pd.api.types.is_numeric_dtype(serie.dtype) or pd.api.types.is_bool_dtype(serie.dtype):
-                continue
-            nome_str = str(nome)
-            for valor in serie.tolist():
-                if isinstance(valor, (dict, list, tuple)):
-                    yield from _celulas(valor, nome_str)
-                else:
-                    yield nome_str, valor
-    elif isinstance(resultado, dict):
-        for chave, valor in resultado.items():
-            yield from _celulas(valor, f"{coluna}.{chave}".strip("."))
-    elif isinstance(resultado, (list, tuple)):
-        for item in resultado:
-            yield from _celulas(item, coluna)
-    else:
-        yield coluna, resultado
-
-
 def _marcadores(tribunal: str, endpoint: str) -> Iterator[tuple[str, str, Any]]:
     """``(arquivo, coluna de topo, valor)`` de cada célula com data de :data:`MARCADORES` nos samples do endpoint."""
     for arquivo, resultado in resultados_lidos(tribunal, endpoint).items():
-        for coluna, valor in _celulas(resultado):
+        for coluna, valor in celulas(resultado):
             if _data(valor) in MARCADORES:
-                yield arquivo, coluna.split(".")[0], valor
+                yield arquivo, coluna.split(".")[0].removesuffix("[]"), valor
 
 
 @pytest.mark.parametrize(("tribunal", "endpoint"), LEITURAS_DE_SAMPLES)

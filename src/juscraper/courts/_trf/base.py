@@ -30,6 +30,7 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
+from ...core.tabelas import coerce_br_date_columns
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
@@ -66,8 +67,13 @@ _REDIRECIONADAS_QUE_ENCERRAM = 2
 
 
 def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
-    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam."""
-    return pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows])
+    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam.
+
+    ``data_distribuicao`` (``DD/MM/AAAA`` no portal) sai em ``date``.
+    """
+    return coerce_br_date_columns(
+        pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows]), ["data_distribuicao"]
+    )
 
 
 _Consulta = ConsultaComPecas[str]
@@ -409,9 +415,10 @@ class TRFConsultaScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Returns:
             Uma linha por CNJ, com ``id_cnj``, ``processo``, ``classe``,
-                ``assunto``, ``data_distribuicao``, ``orgao_julgador``,
+                ``assunto``, ``data_distribuicao`` (``date``), ``orgao_julgador``,
                 ``jurisdicao``, ``endereco_orgao``, ``polo_ativo``,
-                ``polo_passivo``, ``movimentacoes``, ``documentos`` e
+                ``polo_passivo``, ``movimentacoes``, ``documentos`` (nas duas,
+                ``data`` em ``date`` e ``data_hora`` em ``datetime``) e
                 ``motivo_falha``; com ``download_pecas=True``, também ``pecas``
                 (caminhos gravados) e ``pecas_falhas`` (``{"id", "motivo_falha"}``
                 das que faltam). ``motivo_falha`` é ``None`` quando a consulta

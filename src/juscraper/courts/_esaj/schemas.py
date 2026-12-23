@@ -242,7 +242,7 @@ class OutputCJPGEsaj(BaseModel):
     comarca: str | None = None
     foro: str | None = None
     vara: str | None = None
-    data_disponibilizacao: date | str | None = None
+    data_disponibilizacao: date | None = None
     decisao: str | None = None
     cd_processo: str | None = None
     cd_foro: str | None = None

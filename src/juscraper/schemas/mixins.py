@@ -313,4 +313,4 @@ class OutputRelatoriaMixin(BaseModel):
 class OutputDataPublicacaoMixin(BaseModel):
     """Coluna ``data_publicacao`` dos ``cjsg``."""
 
-    data_publicacao: date | str | None = None  # str no parser que não converte a data (#84)
+    data_publicacao: date | None = None

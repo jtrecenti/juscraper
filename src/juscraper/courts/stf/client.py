@@ -14,7 +14,6 @@ from juscraper.common.datas import converter_intervalo_usuario
 from juscraper.core.corpo_json import corpo_json_objeto, exigir_json
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.core.http import HTTPScraper, RequestPolicy
-from juscraper.core.tabelas import coerce_date_columns
 from juscraper.core.waf import USER_AGENT, WAF_COOKIE, WafDoPortal, obter_waf_token, requisitar_com_renovacao
 from juscraper.utils.pagination import PaginaEsperada, exigir_pagina
 from juscraper.utils.params import (
@@ -24,7 +23,7 @@ from juscraper.utils.params import (
     raise_on_extra_kwargs,
 )
 
-from ._coleta import COLUNAS_DE_DATA, Coleta, LimitesDatas
+from ._coleta import Coleta, LimitesDatas
 from ._tls import _STFTLSAdapter
 from .download import BASE_URL, build_payload
 from .parse import parse_contagem, validate_search_response
@@ -212,9 +211,7 @@ class STFScraper(HTTPScraper):
             InputListarDecisoesSTF, "STFScraper.listar_decisoes()",
             pesquisa, kwargs,
         )
-        df = Coleta(self._buscar, self.sleep_time, inp, limites).run()
-        coerce_date_columns(df, COLUNAS_DE_DATA)
-        return df
+        return Coleta(self._buscar, self.sleep_time, inp, limites).run()
 
     def contar_decisoes(self, pesquisa: str | None = None, **kwargs: Any) -> pd.DataFrame:
         """Conta os resultados de uma busca e devolve as facetas do portal, numa requisição só.

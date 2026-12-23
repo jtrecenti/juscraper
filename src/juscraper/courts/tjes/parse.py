@@ -4,7 +4,7 @@ from typing import Final
 import pandas as pd
 
 from juscraper.common.cnj import CNJ_FORMATADO_RE, format_cnj
-from juscraper.core.tabelas import coerce_date_columns, normalizar_colunas_texto
+from juscraper.core.tabelas import coerce_iso_date_columns, normalizar_colunas_texto
 
 DEFAULT_CORE: Final = "pje2g"
 CJPG_CORE: Final = "pje1g"
@@ -218,7 +218,7 @@ def cjsg_parse(resultados_brutos: list, *, core_sem_pagina: str = DEFAULT_CORE) 
     extras = [coluna for coluna in colunas if coluna not in _ORDEM_COLUNAS]
     df = pd.DataFrame(linhas, columns=principais + extras)
 
-    coerce_date_columns(df, ["dt_juntada", "data_julgamento", "data_publicacao"])
+    coerce_iso_date_columns(df, ["dt_juntada", "data_julgamento", "data_publicacao"], com_hora=True)
     normalizar_colunas_texto(df, ["ementa", "acordao", "inteiro_teor"])
     return df
 
