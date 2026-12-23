@@ -41,6 +41,7 @@ __all__ = [
     "DEFAULT_POLICY",
     "ERROS_DE_REDE",
     "RETRYABLE_STATUSES",
+    "STATUS_PASSAGEIROS",
     "USER_AGENT_DO_JUSCRAPER",
     # Importável daqui porque o CHANGELOG da 0.7.0 publicou ``juscraper.core.http.CompressaoNaoSuportadaError``
     # para o ``except`` de quem usa; a classe é de :mod:`juscraper.core.sessao`, que a levanta.
@@ -60,7 +61,13 @@ RETRYABLE_STATUSES: frozenset[int] = frozenset({403, 429, 500, 502, 503, 504})
 
 O ``403`` entra porque WAFs (como o do eSAJ) o devolvem de forma intermitente;
 o 403 permanente acaba em ``RetryExhaustedError``. O raspador em que 403 nega o
-recurso (ex.: PDPJ) declara perfis com ``retryable_statuses`` sem ele."""
+recurso (ex.: PDPJ) declara perfis com :data:`STATUS_PASSAGEIROS`."""
+
+STATUS_PASSAGEIROS: frozenset[int] = RETRYABLE_STATUSES - {403}
+"""Os de :data:`RETRYABLE_STATUSES` sem o ``403``, para o perfil em que o 403 não passa ao repetir.
+
+No PDPJ e no JusBR, com token válido, o 403 nega um recurso (uma peça
+sigilosa, por exemplo); na busca do TSE, o caminho de um TRE o devolve sempre."""
 
 
 USER_AGENT_DO_JUSCRAPER = f"juscraper/{version('juscraper')} (https://github.com/jtrecenti/juscraper)"
