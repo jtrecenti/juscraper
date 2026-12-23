@@ -6,7 +6,8 @@ from typing import Any
 
 import pandas as pd
 
-from ...core.tabelas import coerce_iso_date_columns, tabela
+from ...common.datas import ler_data_br, ler_data_hora_br
+from ...core.tabelas import coerce_iso_date_columns, coerce_iso_datetime_columns, tabela
 
 # Chave da API -> chave de saída de cada parte; ``procuradoriaDomicilio`` fica de fora, sem uso para a consulta.
 _CAMPOS_PARTE = {
@@ -46,12 +47,14 @@ def _parse_partes(paginas: list[dict[str, Any]] | None) -> list[dict[str, Any]] 
 
 
 def _parse_movimentacoes(paginas: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
-    """Lista ``[{data, descricao, documento}]``, na ordem da API (mais recente primeiro)."""
+    """Lista ``[{data, data_hora, descricao, documento}]``, na ordem da API (mais recente primeiro)."""
     if paginas is None:
         return None
     return [
         {
-            "data": _texto(item.get("dataAtualizacao")),
+            # "dd/mm/aaaa hh:mm:ss": o dia em ``date`` e a data com a hora em ``datetime``.
+            "data": ler_data_br(item.get("dataAtualizacao"), com_hora=True),
+            "data_hora": ler_data_hora_br(item.get("dataAtualizacao")),
             "descricao": _texto(item.get("movimento")),
             "documento": _texto(item.get("documento")),
         }
@@ -60,7 +63,7 @@ def _parse_movimentacoes(paginas: list[dict[str, Any]] | None) -> list[dict[str,
 
 
 def _parse_documentos(paginas: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
-    """Lista ``[{id, data, descricao, binario}]``, com a data tirada do início da descrição, se houver.
+    """Lista ``[{id, data, data_hora, descricao, binario}]``, com a data tirada do início da descrição, se houver.
 
     ``id`` é o token de :func:`juscraper.courts._pje_api.download.baixar_documento`.
     """
@@ -77,7 +80,8 @@ def _parse_documentos(paginas: list[dict[str, Any]] | None) -> list[dict[str, An
         documentos.append(
             {
                 "id": item.get("id"),
-                "data": data,
+                "data": ler_data_br(data, com_hora=True),
+                "data_hora": ler_data_hora_br(data),
                 "descricao": descricao,
                 "binario": item.get("binario"),
             }
@@ -90,6 +94,7 @@ COLUNAS_DETALHE: tuple[str, ...] = (
     "classe",
     "assunto",
     "data_distribuicao",
+    "data_hora_distribuicao",
     "orgao_julgador",
     "orgao_julgador_colegiado",
     "jurisdicao",
@@ -115,6 +120,7 @@ def parse_processo(bruto: dict[str, Any]) -> dict[str, Any]:
         "assunto": _texto(dados.get("assunto")),
         # ISO com hora (``2025-09-24T15:10:17.231``), lido em :func:`tabela_de_processos`.
         "data_distribuicao": _texto(dados.get("dataDistribuicao")),
+        "data_hora_distribuicao": _texto(dados.get("dataDistribuicao")),
         "orgao_julgador": _texto(dados.get("orgaoJulgador")),
         "orgao_julgador_colegiado": _texto(dados.get("orgaoJulgadorColegiado")),
         "jurisdicao": _texto(dados.get("jurisdicao")),
@@ -128,8 +134,9 @@ def parse_processo(bruto: dict[str, Any]) -> dict[str, Any]:
 
 
 def tabela_de_processos(linhas: list[dict[str, Any]], colunas: list[str]) -> pd.DataFrame:
-    """O DataFrame das linhas de :func:`parse_processo`, com ``data_distribuicao`` em ``date``, sem a hora da API.
+    """O DataFrame das linhas de :func:`parse_processo`, com ``data_distribuicao`` em ``date`` e a hora em ``datetime``.
 
-    Sem linha, vazio com ``colunas``.
+    A hora fica em ``data_hora_distribuicao``. Sem linha, vazio com ``colunas``.
     """
-    return coerce_iso_date_columns(tabela(linhas, colunas), ["data_distribuicao"], com_hora=True)
+    df = coerce_iso_date_columns(tabela(linhas, colunas), ["data_distribuicao"], com_hora=True)
+    return coerce_iso_datetime_columns(df, ["data_hora_distribuicao"])

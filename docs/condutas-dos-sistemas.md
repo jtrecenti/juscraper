@@ -395,7 +395,7 @@ No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acór
 
 **O efeito na pesquisa.** Pesquisas que comparam juízes partem de que o processo foi sorteado entre eles. Sem separar o tipo, o processo que foi para a vara de um processo anterior, por prevenção ou dependência, entra na amostra como sorteado. Como o nome do sorteio muda entre tribunais, uma regra escrita para um ("Livre") deixa de fora os de outro ("Sorteio").
 
-O juscraper entrega o tipo numa coluna própria do `cpopg` (`tipo_distribuicao`), com o texto que o portal escreve, e mantém o campo inteiro em `data_distribuicao`.
+O juscraper entrega o tipo numa coluna própria do `cpopg` (`tipo_distribuicao`), com o texto que o portal escreve, a data em `data_distribuicao` (`date`) e a data com a hora em `data_hora_distribuicao` (`datetime`).
 
 *Fontes:* [tjsp-criminal](https://github.com/thaislimaf/tjsp-criminal), de Thaís Lima, que separa o tipo na leitura dos processos criminais do TJSP; [#1088](https://github.com/jtrecenti/juscraper/issues/1088) (dezembro de 2026).
 

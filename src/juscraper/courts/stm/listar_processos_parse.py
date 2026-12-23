@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
-from ...common.datas import ler_data_hora_br
+from ...core.tabelas import coerce_br_date_columns, coerce_br_datetime_columns
 from .parse import desfazer_windows_1252, levantar_se_bloqueio
 
 COLUNAS = [
@@ -30,6 +30,7 @@ COLUNAS = [
     "juiz",
     "situacao",
     "data_autuacao",
+    "data_hora_autuacao",
     "data_crime",
     "decisao",
     "observacao",
@@ -214,8 +215,9 @@ def chave(painel: str) -> str:
 def processos_parse_manager(paginas: list[str]) -> pd.DataFrame:
     """Extrai os processos das páginas baixadas por ``listar_processos_download``.
 
-    ``data_autuacao`` vira ``datetime`` (o valor fora do formato vira ``NaT``,
-    como nas datas do cjsg); o restante sai como o portal publica.
+    ``data_autuacao`` vira ``date`` e ``data_hora_autuacao``, ``datetime`` (o
+    valor fora do formato vira ``NaT``, como nas datas do cjsg); o restante sai
+    como o portal publica.
 
     Raises:
         BotChallengeBlockedError: Uma página é a "Request Rejected" do WAF.
@@ -225,5 +227,6 @@ def processos_parse_manager(paginas: list[str]) -> pd.DataFrame:
         levantar_se_bloqueio(html)
         linhas.extend(parse_painel(painel) for painel in paineis(html))
     df = pd.DataFrame(linhas, columns=COLUNAS)
-    df["data_autuacao"] = pd.to_datetime(df["data_autuacao"].map(ler_data_hora_br))
-    return df
+    df["data_hora_autuacao"] = df["data_autuacao"]
+    coerce_br_date_columns(df, ["data_autuacao"], com_hora=True)
+    return coerce_br_datetime_columns(df, ["data_hora_autuacao"])

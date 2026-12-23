@@ -89,17 +89,25 @@ Aviso de conduta que aparece em busca comum, sem indicar leitura quebrada, ganha
 
 ## Datas na saída
 
-Coluna de data é a que o juscraper nomeia `data`, `data_*` ou `dt_*`, também nas tabelas aninhadas (`movimentacoes[].data`). Em texto, a data ordena pelo dia, e o recorte por período e a junção entre tribunais (#12) dão resultado errado sem erro. O PR que cria ou muda uma confere:
+Coluna de data é a que o juscraper nomeia `data`, `data_*` ou `dt_*`, também nas tabelas aninhadas (`movimentacoes[].data`); a de data com hora, `data_hora` ou `data_hora_*`. Cada nome tem um tipo só em toda a biblioteca, porque `date` e `datetime` não se comparam e a junção entre tribunais (#12) depende disso. Em texto, a data ordena pelo dia, e o recorte por período e a junção dão resultado errado sem erro. O PR que cria ou muda uma confere:
 
-- [ ] a data sem hora sai em `datetime.date`, nunca em texto;
-- [ ] a que falta, e o texto fora do formato, sai `NaT` na coluna e `None` na tabela aninhada (lista de dicionários numa célula);
+- [ ] a data sai em `datetime.date` na coluna `data*`, nunca em texto nem em `datetime`;
+- [ ] onde a fonte dá a hora, ela fica: a data com a hora sai em `datetime`, sem fuso (como a fonte a mostra), numa coluna `data_hora*` ao lado da `data*` (`data_distribuicao` e `data_hora_distribuicao`; `data` e `data_hora` nas movimentações);
+- [ ] a que falta, e o texto fora do formato, sai `NaT` na coluna e `None` na tabela aninhada (lista de dicionários numa célula); a fachada dos raspadores troca por `NaT` o `None` e o `NaN` que sobram na coluna de datas;
 - [ ] o "zero" do sistema (30/12/1899, 01/01/1970) sai vazio, por `esvaziar_data_ausente` antes da conversão (ver `tests/test_data_ausente_na_saida.py`);
-- [ ] o conversor é o do formato, de `juscraper.core.tabelas`: `coerce_br_date_columns` para `DD/MM/AAAA` e `coerce_iso_date_columns` para `AAAA-MM-DD`, também na parte da data do ISO com hora (o `pd.to_datetime` de `coerce_date_columns` esvazia no pandas 2 a data depois de 2262 e levanta com fusos misturados no lote); na tabela aninhada, `ler_data_br` e `ler_data_iso`, de `juscraper.common.datas`;
-- [ ] a conversão fica onde a tabela se monta, antes de a `retomada` gravá-la, e o schema de saída declara `date | None`.
+- [ ] o conversor é o do formato, de `juscraper.core.tabelas`: `coerce_br_date_columns` para `DD/MM/AAAA` e `coerce_iso_date_columns` para `AAAA-MM-DD`, com `com_hora=True` para a parte da data do texto com hora, e `coerce_br_datetime_columns` e `coerce_iso_datetime_columns` para a data com a hora (o `pd.to_datetime` de `coerce_date_columns` esvazia no pandas 2 a data depois de 2262 e levanta com fusos misturados no lote); na tabela aninhada e na linha montada célula a célula, `ler_data_br`, `ler_data_iso`, `ler_data_hora_br` e `ler_data_hora_iso`, de `juscraper.common.datas`;
+- [ ] a conversão fica onde a tabela se monta, antes de a `retomada` gravá-la, e o schema de saída declara `date | None` na `data*` e `datetime | None` na `data_hora*`.
 
-Data com hora: em aberto. A coluna com hora real (movimentações do PJe e do TRF6, `data_distribuicao` do `cpopg` do eSAJ, colunas do PDPJ) segue em texto, e as do STM, em `datetime`, até a decisão.
+A guarda é `tests/test_datas_na_saida.py`: reprova a célula de coluna de data fora do tipo do nome nos samples de todo endpoint (e a coluna de outro nome que o Output declara `date` ou `datetime`, como `hora_inicio` do STM), e o campo `data*` de Output que não declara o tipo do nome. A lista `DATAS_FORA_DO_TIPO` traz as exceções, com o motivo, e só diminui.
 
-A guarda é `tests/test_datas_na_saida.py`, que reprova célula de coluna de data em texto nos samples de todo endpoint; a lista `DATAS_EM_TEXTO` traz as exceções, com o motivo. Limites conhecidos: o campo que a API repassa com o nome dela (`dataJulgamento`, `_raw`, `detalhes`, `@timestamp`) sai como a API o manda; `data_crime` do `listar_processos` do STM é texto livre, com intervalos ("08/01/2010 a 08/01/2010"); o `historico` do `cposg` do TJSP é lista de células sem nome, em texto; e a pasta de `retomada` gravada por uma versão anterior guarda as tabelas no tipo antigo.
+Limites conhecidos:
+
+- o campo que a API repassa com o nome dela (`dataJulgamento`, `_raw`, `detalhes`, `@timestamp`), e o que vem dentro dele, sai como a API o manda;
+- `data_crime` do `listar_processos` do STM é texto livre, com intervalos ("08/01/2010 a 08/01/2010");
+- o `historico` do `cposg` do TJSP é lista de células sem nome, em texto;
+- a hora com fuso (`Z`, `-03:00`) não vira `data_hora*`: o `ler_data_hora_iso` a recusa, porque pediria a conversão para o horário local. Nos `cjsg` que a recebem assim (TJRS, TJES, TJBA, TJDFT, parte do TJMT), ela é quase sempre a meia-noite de Brasília escrita em UTC (`T03:00:00Z`), e a data sai sem a hora;
+- o PDPJ não diz o fuso da hora (`2020-04-22T19:28:49.17`): `data_hora*` sai como veio, sem conferência de que seja o horário de Brasília;
+- a pasta de `retomada` gravada por uma versão anterior guarda as tabelas no tipo antigo e sem as colunas `data_hora*`.
 
 ## Bloqueio anti-bot
 

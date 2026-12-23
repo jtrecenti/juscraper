@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from juscraper.common.datas import ler_data_br, ler_data_hora_br
 from juscraper.core.html import HtmlElement, element_text, parse_html
 
 # ``<dd id="...">`` -> output key. We key off the ``dd`` ID rather than the
@@ -168,10 +169,12 @@ def _par_de_polos(doc: HtmlElement) -> tuple[str, str] | None:
     return None
 
 
-def _parse_eventos(doc: HtmlElement) -> list[dict[str, str | None]]:
+def _parse_eventos(doc: HtmlElement) -> list[dict[str, Any]]:
     """Lê a tabela de eventos (``Evento | Data/Hora | Descrição | Usuário | Documentos``).
 
-    A coluna de documentos fica com o texto como vem, seja a lista ou o aviso de que não há documento.
+    A "Data/Hora" sai em ``data`` (``date``) e ``data_hora`` (``datetime``). A
+    coluna de documentos fica com o texto como vem, seja a lista ou o aviso de
+    que não há documento.
     """
     for tbl in doc.iter("table"):
         if tbl.get("summary") != "Assuntos":
@@ -182,7 +185,7 @@ def _parse_eventos(doc: HtmlElement) -> list[dict[str, str | None]]:
         header_cells = [element_text(c, strip=True) for c in rows[0].iter("th", "td")]
         if not (header_cells and header_cells[0].startswith("Evento")):
             continue
-        out: list[dict[str, str | None]] = []
+        out: list[dict[str, Any]] = []
         for tr in rows[1:]:
             cells = list(tr.iter("td", "th"))
             if len(cells) < 5:
@@ -190,7 +193,8 @@ def _parse_eventos(doc: HtmlElement) -> list[dict[str, str | None]]:
             out.append(
                 {
                     "evento": _norm_ws(element_text(cells[0], " ")),
-                    "data_hora": _norm_ws(element_text(cells[1], " ")),
+                    "data": ler_data_br(element_text(cells[1], strip=True), com_hora=True),
+                    "data_hora": ler_data_hora_br(element_text(cells[1], strip=True)),
                     "descricao": _norm_ws(element_text(cells[2], " ")),
                     "usuario": _norm_ws(element_text(cells[3], " ")),
                     "documentos": _norm_ws(element_text(cells[4], " ")),
@@ -203,6 +207,7 @@ def _parse_eventos(doc: HtmlElement) -> list[dict[str, str | None]]:
 COLUNAS_DETALHE: tuple[str, ...] = (
     *_CAPA_FIELD_IDS.values(),
     "orgao_julgador",
+    "data_hora_autuacao",
     "assuntos",
     "polo_ativo",
     "polo_passivo",
@@ -222,6 +227,8 @@ def parse_detail(html: str) -> dict[str, Any]:
     """
     doc = parse_html(html)
     record: dict[str, Any] = _parse_capa(doc)
+    # "dd/mm/aaaa hh:mm:ss", lido em ``date`` e em ``datetime`` na tabela (``_detalhe_em_dataframe`` do client).
+    record["data_hora_autuacao"] = record["data_autuacao"]
     record["assuntos"] = _parse_assuntos(doc)
     poles = _parse_partes(doc)
     ativo, passivo = _par_de_polos(doc) or ("AUTOR", "RÉU")

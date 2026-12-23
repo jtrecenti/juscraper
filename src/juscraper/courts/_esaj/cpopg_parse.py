@@ -13,7 +13,7 @@ from ...common.cnj import CNJ_FORMATADO_RE
 from ...common.texto import sem_acento
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
-from ...core.tabelas import coerce_br_date_columns, esvaziar_data_ausente
+from ...core.tabelas import coerce_br_date_columns, coerce_br_datetime_columns, esvaziar_data_ausente
 from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,
@@ -55,7 +55,13 @@ _BASIC_SELECTORS = (
     ('data_distribuicao', 'div', 'dataHoraDistribuicaoProcesso'),
     ('valor_acao', 'div', 'valorAcaoProcesso'),
 )
-_BASIC_COLUMNS = ('file_path', *(field for field, _, _ in _BASIC_SELECTORS), 'situacao', 'tipo_distribuicao')
+_BASIC_COLUMNS = (
+    'file_path',
+    *(field for field, _, _ in _BASIC_SELECTORS),
+    'data_hora_distribuicao',
+    'situacao',
+    'tipo_distribuicao',
+)
 _PARTY_COLUMNS = ('file_path', 'tipo', 'nome', 'advogados', 'reu_preso')
 _MOVEMENT_COLUMNS = (
     'file_path', 'data', 'movimento', 'observacao', 'cd_documento', 'documento_publico', 'caminho_documento',
@@ -523,6 +529,11 @@ def _distribution_type(data_distribuicao: str | None) -> str | None:
     return (data_distribuicao or '').partition(' - ')[2].strip() or None
 
 
+def _data_e_hora_da_distribuicao(data_distribuicao: str | None) -> str | None:
+    """``"dd/mm/aaaa hh:mm"`` de "dd/mm/aaaa às hh:mm - Livre", a data e a hora que as colunas de data leem."""
+    return (data_distribuicao or '').partition(' - ')[0].replace(' às ', ' ').strip() or None
+
+
 def _table_records(table: HtmlElement | None, path: str, nome: str) -> list[tuple[dict, HtmlElement]]:
     """Cada linha de ``table`` como ``{coluna: texto}``, pelos rótulos do cabeçalho, e a própria linha.
 
@@ -579,6 +590,9 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
     _fill_incident_header(doc, basic_data)
     _fill_extra_fields(doc, basic_data)
     basic_data['tipo_distribuicao'] = _distribution_type(basic_data['data_distribuicao'])
+    basic_data['data_distribuicao'] = basic_data['data_hora_distribuicao'] = _data_e_hora_da_distribuicao(
+        basic_data['data_distribuicao']
+    )
 
     rows = {
         'partes': _extract_parties(doc, path),
@@ -594,8 +608,9 @@ def cpopg_parse_single_html(path: str) -> dict[str, pd.DataFrame]:
         **{name: pd.DataFrame(rows[name], columns=columns) for name, columns in _TABELAS_DO_PROCESSO.items()},
     }
     # A data que falta vem como no cjsg (:data:`~juscraper.courts._esaj.parse.DATA_AUSENTE`, com a medição).
-    # ``data_distribuicao`` ("dd/mm/aaaa às hh:mm - Livre") fica em texto: ver "Datas na saída" do CONTRIBUTING.
     for tabela in tabelas.values():
-        esvaziar_data_ausente(tabela, ['data', 'data_distribuicao'], DATA_AUSENTE)
+        esvaziar_data_ausente(tabela, ['data', 'data_distribuicao', 'data_hora_distribuicao'], DATA_AUSENTE)
         coerce_br_date_columns(tabela, ['data'])
+    coerce_br_date_columns(tabelas['basicos'], ['data_distribuicao'], com_hora=True)
+    coerce_br_datetime_columns(tabelas['basicos'], ['data_hora_distribuicao'])
     return tabelas

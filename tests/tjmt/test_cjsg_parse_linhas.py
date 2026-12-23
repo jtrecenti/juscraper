@@ -9,6 +9,7 @@ reprove algum teste.
 import json
 from datetime import date
 
+import pandas as pd
 import pytest
 
 from juscraper.courts.tjmt.client import TJMTScraper
@@ -111,7 +112,7 @@ def test_cjsg_parse_le_a_monocratica_sem_conteudo_e_sem_data_de_publicacao():
 
 
 def test_dataframe_publico_converte_as_datas_e_esvazia_01_01_0001():
-    """No DataFrame de ``cjsg_parse``, as datas viram ``date``; a gravada como 01/01/0001 sai vazia.
+    """No DataFrame de ``cjsg_parse``, as datas viram ``date``; a gravada como 01/01/0001 sai vazia (``NaT``).
 
     O pandas 3 lê 01/01/0001 como data válida: sem o esvaziamento, ela sairia como ``date(1, 1, 1)``.
     """
@@ -123,7 +124,7 @@ def test_dataframe_publico_converte_as_datas_e_esvazia_01_01_0001():
     assert tabela.iloc[5].to_dict() == {**LINHA_JANELA, "data_julgamento": date(2025, 3, 10),
                                         "data_publicacao": date(2025, 3, 14)}
     assert tabela.iloc[primeira_monocratica].to_dict() == {**LINHA_MONOCRATICA, "data_julgamento": date(2021, 4, 26),
-                                         "data_publicacao": None}
+                                         "data_publicacao": pd.NaT}
 
 
 def _sem_resultados() -> dict:

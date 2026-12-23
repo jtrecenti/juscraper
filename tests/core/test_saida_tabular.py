@@ -275,7 +275,7 @@ def test_ausentes_de_coluna_object_viram_none_e_o_resto_fica():
 @pytest.mark.parametrize(
     "valores",
     [
-        [datetime.date(2024, 3, 10), pd.NaT, np.nan],
+        [datetime.date(2024, 3, 10), pd.NaT],
         [datetime.datetime(2024, 3, 10, 12, 0, tzinfo=datetime.UTC), pd.NaT],
         [datetime.time(12, 0), pd.NaT],
     ],
@@ -290,6 +290,20 @@ def test_coluna_object_de_datas_mantem_nat(valores):
             return original
 
     assert Datas("teste").tabela() is original
+
+
+def test_ausente_da_coluna_object_de_datas_sai_nat():
+    """``None`` da linha de falha e ``NaN`` da junção com tabela sem a coluna saem ``NaT``, como no ``datetime64``."""
+    original = pd.DataFrame({"data": pd.Series([datetime.date(2024, 3, 10), None, np.nan, pd.NaT], dtype=object)})
+
+    class Datas(BaseScraper):
+        def tabela(self) -> pd.DataFrame:
+            return original
+
+    valores = Datas("teste").tabela()["data"].tolist()
+
+    assert valores[0] == datetime.date(2024, 3, 10)
+    assert all(valor is pd.NaT for valor in valores[1:])
 
 
 def test_coluna_de_datas_do_parser_continua_com_nat():

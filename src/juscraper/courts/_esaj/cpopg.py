@@ -204,9 +204,10 @@ class EsajCpopgScraper(EsajSearchScraper):
                 fora das tabelas, num ``UserWarning`` à parte, só na chamada que fez a
                 consulta. Em ``basicos``,
                 ``situacao`` é a do cabeçalho ("Extinto", "Suspenso" etc.), e
-                ``tipo_distribuicao``, o texto depois de " - " em
-                ``data_distribuicao`` ("Livre", "Prevenção", "Dependência
-                (<CNJ>)" etc.). ``partes`` traz também as partes que a página
+                ``tipo_distribuicao``, o texto depois de " - " em "dd/mm/aaaa
+                às hh:mm - Livre" ("Livre", "Prevenção", "Dependência (<CNJ>)"
+                etc.), ``data_distribuicao`` sai em ``date`` e
+                ``data_hora_distribuicao``, em ``datetime``, com a hora. ``partes`` traz também as partes que a página
                 só mostra depois de "Mais", e ``reu_preso`` diz se a parte tem
                 a marca "Réu Preso", que indica que o réu esteve preso em
                 algum momento do processo, e não que está preso hoje.
@@ -219,8 +220,7 @@ class EsajCpopgScraper(EsajSearchScraper):
                 documento e se ele abre sem senha, e ``caminho_documento``, o
                 PDF baixado (``None`` sem ``download_pecas``, com senha ou com
                 falha, que sai num ``UserWarning``). A coluna ``data`` das
-                tabelas sai em ``date``, e ``data_distribuicao``, em texto, com
-                a hora; as duas saem vazias quando o eSAJ
+                tabelas sai em ``date``; as datas saem vazias quando o eSAJ
                 grava a data que falta como 30/12/1899. Com ``retomada``, as
                 tabelas são as da pasta, na ordem de ``id_cnj``.
 

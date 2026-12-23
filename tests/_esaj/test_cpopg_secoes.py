@@ -8,7 +8,7 @@ as audiências e os incidentes com a frase "Não há ...", e os samples das part
 audiências, de histórico de classes e, no TJCE, um incidente. Adaptado do tjsp-criminal, de Thaís Lima
 (``etapa3_ler.py``, ``tabela_da_secao`` e ``ler_processo``).
 """
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 import pytest
@@ -163,27 +163,29 @@ def test_familia_sem_incidentes_nem_delegacia(sigla):
 
 
 @pytest.mark.parametrize(
-    ('sigla', 'nome', 'data_distribuicao', 'tipo'),
+    ('sigla', 'nome', 'data_hora', 'tipo'),
     [
-        ('tjac', 'search.html', '23/09/2025 às 13:00 - Sorteio', 'Sorteio'),
-        ('tjal', 'search.html', '14/05/2026 às 10:25 - Prevenção', 'Prevenção'),
-        ('tjam', 'search.html', '26/07/2021 às 13:20 - Vinculada', 'Vinculada'),
-        ('tjce', 'search.html', '11/01/2021 às 10:47 - Encaminhamento', 'Encaminhamento'),
-        ('tjsp', 'show_criminal.html', '26/03/2026 às 09:32 - Direcionada', 'Direcionada'),
+        ('tjac', 'search.html', datetime.fromisoformat("2025-09-23T13:00"), 'Sorteio'),  # 23/09/2025 às 13:00 - Sorteio
+        ('tjal', 'search.html', datetime.fromisoformat("2026-05-14T10:25"), 'Prevenção'),
+        ('tjam', 'search.html', datetime.fromisoformat("2021-07-26T13:20"), 'Vinculada'),
+        ('tjce', 'search.html', datetime.fromisoformat("2021-01-11T10:47"), 'Encaminhamento'),
+        ('tjsp', 'show_criminal.html', datetime.fromisoformat("2026-03-26T09:32"), 'Direcionada'),
         (
             'tjsp',
             'show_sociedade_advogados.html',
-            '30/10/2020 às 19:05 - Dependência (1501940-60.2019.8.26.0615)',
+            datetime.fromisoformat("2020-10-30T19:05"),
             'Dependência (1501940-60.2019.8.26.0615)',
         ),
-        ('tjsp', 'show_incidente.html', '27/11/2024 às 18:14', None),
+        # "27/11/2024 às 18:14", sem tipo.
+        ('tjsp', 'show_incidente.html', datetime.fromisoformat("2024-11-27T18:14"), None),
     ],
 )
-def test_tipo_de_distribuicao(sigla, nome, data_distribuicao, tipo):
-    """O texto depois de " - "; ``data_distribuicao`` fica como o portal escreve."""
+def test_tipo_de_distribuicao(sigla, nome, data_hora, tipo):
+    """"dd/mm/aaaa às hh:mm - Tipo": o dia em ``data_distribuicao``, com a hora em ``data_hora_distribuicao``."""
     basicos = ler(sigla, nome)['basicos'].iloc[0]
 
-    assert basicos['data_distribuicao'] == data_distribuicao
+    assert basicos['data_distribuicao'] == data_hora.date()
+    assert basicos['data_hora_distribuicao'] == data_hora
     assert basicos['tipo_distribuicao'] == tipo
 
 

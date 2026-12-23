@@ -4,7 +4,7 @@ O código é de ``juscraper.courts._esaj.cpopg_parse``, comum a TJAC, TJAL,
 TJAM, TJCE e TJSP. Os casos de borda que o sample não traz saem de uma troca
 de trecho no sample real (``_ler_com_troca``).
 """
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 import pytest
@@ -129,8 +129,9 @@ def test_cpopg_parse_manager_arquivo_quebrado_vira_linha_de_falha(tmp_path):
                 "foro": "Foro de Marília",
                 "vara": "Vara da Fazenda Pública",
                 "juiz": "WALMIR IDALENCIO DOS SANTOS CRUZ",
-                "data_distribuicao": "06/06/2017 às 09:08 - Livre",
+                "data_distribuicao": date(2017, 6, 6),
                 "valor_acao": "R$         10.000,00",
+                "data_hora_distribuicao": datetime.fromisoformat("2017-06-06T09:08"),
                 "situacao": "Extinto",
                 "tipo_distribuicao": "Livre",
                 "controle": "2017/006364",
@@ -156,8 +157,9 @@ def test_cpopg_parse_manager_arquivo_quebrado_vira_linha_de_falha(tmp_path):
                 "foro": "Foro de Barueri",
                 "vara": "1ª Vara do Juizado Especial Cível e Criminal",
                 "juiz": None,
-                "data_distribuicao": "27/11/2024 às 18:14",
+                "data_distribuicao": date(2024, 11, 27),
                 "valor_acao": None,
+                "data_hora_distribuicao": datetime.fromisoformat("2024-11-27T18:14"),
                 "situacao": "Extinto",
                 "tipo_distribuicao": None,
                 "processo_principal": "1013762-56.2023.8.26.0068",
@@ -348,4 +350,4 @@ def test_cpopg_parse_rotulo_dinamico_preenche_campo_que_o_id_nao_achou(tmp_path)
 
     basicos = result["basicos"].iloc[0]
     assert basicos["valor_acao"] == "R$         10.000,00"
-    assert basicos["data_distribuicao"] == "06/06/2017 às 09:08 - Livre"
+    assert basicos["data_distribuicao"] == date(2017, 6, 6)

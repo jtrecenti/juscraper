@@ -5,7 +5,13 @@ import logging
 from collections.abc import Iterator
 from typing import Any
 
+from ...common.datas import ler_data_hora_iso, ler_data_iso
+
 logger = logging.getLogger(__name__)
+
+
+# As datas da API vêm em ISO com hora e sem fuso (``2019-07-10T17:26:36.247``): cada uma sai em
+# ``data_*`` (``date``) e em ``data_hora_*`` (``datetime``), com a hora como a API a grava.
 
 
 def build_processo_row(
@@ -20,7 +26,8 @@ def build_processo_row(
         "sigla_tribunal": detalhe.get("siglaTribunal"),
         "segmento_justica": detalhe.get("segmentoJustica"),
         "nivel_sigilo": detalhe.get("nivelSigilo"),
-        "data_atualizacao": detalhe.get("dataHoraAtualizacao"),
+        "data_atualizacao": ler_data_iso(detalhe.get("dataHoraAtualizacao"), com_hora=True),
+        "data_hora_atualizacao": ler_data_hora_iso(detalhe.get("dataHoraAtualizacao")),
         "detalhes": detalhe,
     }
 
@@ -59,7 +66,8 @@ def build_movimento_rows(
             "processo": cnj_pesquisado,
             "numero_processo": numero_processo,
             "sequencia": mov.get("sequencia"),
-            "data_hora": mov.get("dataHora"),
+            "data": ler_data_iso(mov.get("dataHora"), com_hora=True),
+            "data_hora": ler_data_hora_iso(mov.get("dataHora")),
             "id_codex": mov.get("idCodex"),
             "id_origem": mov.get("idOrigem"),
             "descricao": mov.get("descricao"),
@@ -118,9 +126,12 @@ def parse_pesquisa_response(
             "id": item.get("id"),
             "sigla_tribunal": item.get("siglaTribunal"),
             "segmento_justica": item.get("segmentoJustica"),
-            "data_atualizacao": item.get("dataHoraAtualizacao"),
-            "data_ultimo_movimento": item.get("dataHoraUltimoMovimento"),
-            "data_primeiro_ajuizamento": item.get("dataHoraPrimeiroAjuizamento"),
+            "data_atualizacao": ler_data_iso(item.get("dataHoraAtualizacao"), com_hora=True),
+            "data_hora_atualizacao": ler_data_hora_iso(item.get("dataHoraAtualizacao")),
+            "data_ultimo_movimento": ler_data_iso(item.get("dataHoraUltimoMovimento"), com_hora=True),
+            "data_hora_ultimo_movimento": ler_data_hora_iso(item.get("dataHoraUltimoMovimento")),
+            "data_primeiro_ajuizamento": ler_data_iso(item.get("dataHoraPrimeiroAjuizamento"), com_hora=True),
+            "data_hora_primeiro_ajuizamento": ler_data_hora_iso(item.get("dataHoraPrimeiroAjuizamento")),
             "_raw": item,
         })
     search_after = json_data.get("searchAfter")
@@ -160,7 +171,8 @@ def _document_to_row(
         "id_codex": document.get("idCodex"),
         "id_origem": document.get("idOrigem"),
         "sequencia": document.get("sequencia"),
-        "data_juntada": document.get("dataHoraJuntada"),
+        "data_juntada": ler_data_iso(document.get("dataHoraJuntada"), com_hora=True),
+        "data_hora_juntada": ler_data_hora_iso(document.get("dataHoraJuntada")),
         "nome": document.get("nome"),
         "nivel_sigilo": document.get("nivelSigilo"),
         "tipo_codigo": document_type.get("codigo"),

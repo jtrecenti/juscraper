@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import errno
 import itertools
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -73,13 +73,14 @@ def test_cpopg_paginado_traz_todas_as_paginas_e_colunas() -> None:
     assert row["endereco_orgao"].startswith("Rua Turquia")
 
     assert len(row["movimentacoes"]) == 55 == len(_itens("paginado", "movimentacoes"))
-    assert set(row["movimentacoes"][0]) == {"data", "descricao", "documento"}
+    assert set(row["movimentacoes"][0]) == {"data", "data_hora", "descricao", "documento"}
     assert [p["nome"] for p in row["polo_ativo"]] == [i["nome"] for i in _itens("paginado", "poloAtivo")]
     assert row["outros_interessados"] == []
     doc = row["documentos"][0]
     assert doc == {
         "id": _itens("paginado", "documentos")[0]["id"],
-        "data": "01/04/2025 10:11:51",
+        "data": date(2025, 4, 1),
+        "data_hora": datetime.fromisoformat("2025-04-01T10:11:51"),
         "descricao": "DESPACHO (DESPACHO)",
         "binario": False,
     }

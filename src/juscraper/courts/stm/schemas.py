@@ -206,7 +206,8 @@ class OutputListarProcessosSTM(BaseModel):
     revisor: str | None = None
     juiz: str | None = None
     situacao: str | None = None
-    data_autuacao: datetime | None = None
+    data_autuacao: date | None = None
+    data_hora_autuacao: datetime | None = None
     data_crime: str | None = None
     decisao: str | None = None
     observacao: str | None = None
@@ -241,7 +242,8 @@ class OutputMovimentacoesSTM(BaseModel):
 
     id_processo: Any
     ordem: int | None = None
-    data: datetime | None = None
+    data: date | None = None
+    data_hora: datetime | None = None
     descricao: str | None = None
     complemento: str | None = None
     url_documento: str | None = None

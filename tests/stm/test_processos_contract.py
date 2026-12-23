@@ -3,6 +3,7 @@
 A busca é um GET em ``consulta.php?search_filter_option=feitos``. Os samples
 saem de ``tests/fixtures/capture/stm.py`` (ver ``samples/processos/README.md``).
 """
+from datetime import date
 from typing import Any
 
 import pandas as pd
@@ -120,10 +121,11 @@ def test_eletronicos_trazem_assuntos_representantes_e_o_link_do_eproc(mocker):
         "DIREITO PENAL MILITAR, CRIMES CONTRA A PESSOA, CRIMES CONTRA A HONRA, ART. 215, CPM - DIFAMAÇÃO",
         "DIREITO PENAL MILITAR, CRIMES CONTRA A PESSOA, CRIMES CONTRA A HONRA, ART. 214, CPM - CALÚNIA",
     ]
-    assert isinstance(df["data_autuacao"].iloc[0], pd.Timestamp)
+    assert isinstance(df["data_hora_autuacao"].iloc[0], pd.Timestamp)
     primeiro = df.iloc[0]
     assert primeiro["processo"] == "7000068-04.2026.7.04.0004"
-    assert primeiro["data_autuacao"] == pd.Timestamp("2026-06-23 16:48:38")
+    assert primeiro["data_autuacao"] == date(2026, 6, 23)
+    assert primeiro["data_hora_autuacao"] == pd.Timestamp("2026-06-23 16:48:38")
     investigado = {"tipo": "Investigado(a)", "nome": "Parte Ficticia 2", "qualificacao": None}
     assert investigado in primeiro["partes"]
     assert {
@@ -181,7 +183,8 @@ def test_processo_do_stm_com_relator(mocker):
 
     assert linha["orgao"] == "SUPERIOR TRIBUNAL MILITAR"
     assert linha["relator"] == "JOSÉ COÊLHO FERREIRA"
-    assert linha["data_autuacao"] == pd.Timestamp("2020-06-08 15:09:43")
+    assert linha["data_autuacao"] == date(2020, 6, 8)
+    assert linha["data_hora_autuacao"] == pd.Timestamp("2020-06-08 15:09:43")
     assert linha["url_processo"].startswith("https://eproc2g.stm.jus.br/")
     assert {"tipo": "Paciente", "nome": "Parte Ficticia 1", "qualificacao": "SOLDADO / EXÉRCITO"} in (
         linha["partes"]
@@ -295,15 +298,21 @@ def test_retomada_continua_sem_repetir_paginas(mocker, tmp_path):
     assert [params_enviados(call.request)["start"] for call in responses.calls] == ["0", "200"]
     assert len(df) == 214
     pd.testing.assert_frame_equal(
-        df.drop(columns=["data_autuacao"]), sem_retomada.drop(columns=["data_autuacao"]), check_dtype=False
+        df.drop(columns=["data_autuacao", "data_hora_autuacao"]),
+        sem_retomada.drop(columns=["data_autuacao", "data_hora_autuacao"]),
+        check_dtype=False,
     )
 
 
-def test_data_de_autuacao_fora_do_formato_vira_nat():
-    html = trocar(load_sample("stm", "processos/stm_relator.html"), "08/06/2020 15:09:43", "08/06/2020")
-    df = processos_parse_manager([html])
+def test_data_de_autuacao_sem_hora_e_fora_do_formato():
+    """Sem a hora, a data fica e ``data_hora_autuacao`` sai ``NaT``; fora do formato, as duas saem ``NaT``."""
+    sample = load_sample("stm", "processos/stm_relator.html")
+    df = processos_parse_manager([trocar(sample, "08/06/2020 15:09:43", "08/06/2020")])
+    assert df["data_autuacao"].tolist() == [date(2020, 6, 8)]
+    assert df["data_hora_autuacao"].isna().all()
 
-    assert df["data_autuacao"].isna().all()
+    df = processos_parse_manager([trocar(sample, "08/06/2020 15:09:43", "8/6/2020 15:09")])
+    assert df[["data_autuacao", "data_hora_autuacao"]].isna().all().all()
 
 
 @responses.activate

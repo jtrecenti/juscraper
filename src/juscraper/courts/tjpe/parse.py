@@ -2,11 +2,11 @@
 from __future__ import annotations
 
 import html
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 
-from juscraper.common.datas import ler_data_iso
+from juscraper.common.datas import ler_data_hora_iso, ler_data_iso
 from juscraper.common.texto import normalizar_texto
 from juscraper.core.exceptions import PaginaInesperadaError
 
@@ -19,6 +19,8 @@ COLUNAS = [
     "orgao_julgador",
     "data_julgamento",
     "data_publicacao",
+    "data_hora_julgamento",
+    "data_hora_publicacao",
     "ementa",
     "acordao",
     "decisao",
@@ -47,7 +49,12 @@ def _texto(valor: object) -> str | None:
 
 def _data(valor: object) -> date | None:
     """A data de ``dataJulgamentoString`` ou ``dataPublicacaoString`` (``AAAA-MM-DD``, com ou sem a hora)."""
-    return ler_data_iso(valor[:10]) if isinstance(valor, str) else None
+    return ler_data_iso(valor, com_hora=True)
+
+
+def _data_hora(valor: object) -> datetime | None:
+    """A data com a hora de ``dataJulgamentoString`` ou ``dataPublicacaoString``; ``None`` sem a hora."""
+    return ler_data_hora_iso(valor)
 
 
 def data_julgamento(item: dict) -> date | None:
@@ -68,6 +75,8 @@ def _linha(item: dict) -> dict:
         "orgao_julgador": _texto(item.get("nomeOrgaoJulgador")),
         "data_julgamento": data_julgamento(item),
         "data_publicacao": _data(item.get("dataPublicacaoString")),
+        "data_hora_julgamento": _data_hora(item.get("dataJulgamentoString")),
+        "data_hora_publicacao": _data_hora(item.get("dataPublicacaoString")),
         "ementa": _texto(item.get("textoEmenta")),
         "acordao": _texto(item.get("textoAcordao")),
         "decisao": _texto(item.get("textoDecisao")),
@@ -82,7 +91,8 @@ def cjsg_parse(raw_pages: list[dict]) -> pd.DataFrame:
 
     Uma linha por decisão, com as colunas de :data:`COLUNAS`, também na busca
     vazia. Os textos saem sem as entidades HTML com que a API os entrega; as
-    datas, como ``date``.
+    datas, como ``date``, e a hora, quando a API a grava junto da data, em
+    ``data_hora_julgamento`` e ``data_hora_publicacao`` (``datetime``).
 
     Raises:
         PaginaInesperadaError: Uma página sem a lista ``jurisprudencias``.

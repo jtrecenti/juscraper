@@ -295,7 +295,7 @@ def test_cpopg_paginado_junta_a_pagina_2_das_movimentacoes() -> None:
 
     movimentacoes = df.iloc[0]["movimentacoes"]
     assert len(movimentacoes) == 24
-    assert len({(m["data"], m["descricao"]) for m in movimentacoes}) == 24
+    assert len({(m["data_hora"], m["descricao"]) for m in movimentacoes}) == 24
     assert df.iloc[0]["motivo_falha"] is None
 
 
