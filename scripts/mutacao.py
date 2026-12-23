@@ -126,7 +126,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/core/test_leitura_json.py::test_json_cru_so_nos_helpers",
             "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
             "tests/utils/test_params_normalizacao.py::test_all_de_params_lista_todo_nome_publico",
-            "tests/test_sleep_time_configuravel.py::test_funcoes_e_raspadores_internos_recebem_o_sleep_time",
+            "tests/test_sleep_time_configuravel.py::test_funcoes_e_raspadores_internos_recebem_o_sleep_time_de_quem_chama",
             "tests/test_sleep_time_configuravel.py::test_time_sleep_sem_literal",
             # Conferem o arquivo apontado pelo aviso (stacklevel).
             "tests/core/test_avisos.py::test_aviso_chamado_daqui_aponta_para_esta_linha",
@@ -213,7 +213,6 @@ AREAS: dict[str, dict[str, list[str]]] = {
         "fora": [
             *_FORA_SCHEMAS,
             # Conferem o arquivo apontado pelo aviso (stacklevel).
-            "tests/trf1/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
             "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
             "tests/trf5/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
             "tests/tjpe/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
@@ -229,8 +228,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
         ],
         "fora": [
             *_FORA_SCHEMAS,
-            # Conferem o arquivo apontado pelo aviso (stacklevel).
-            "tests/trf1/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
+            # Confere o arquivo apontado pelo aviso (stacklevel).
             "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
         ],
     },
