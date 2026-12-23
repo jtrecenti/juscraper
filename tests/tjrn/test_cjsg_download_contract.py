@@ -58,7 +58,7 @@ def _corpo(page: int) -> dict:
             "grau": "",
         },
         "page": page,
-        "usuario": {"matricula": "", "token": ""},  # nosec
+        "usuario": {"matricula": "", "token": ""},
     }
 
 

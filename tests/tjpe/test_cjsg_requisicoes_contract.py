@@ -3,7 +3,7 @@
 Perfil HTTP (timeout ajustável) da busca e das listas do formulário, pausas
 entre os pedidos avulsos da página remontada, corpo JSON que não é lista e os
 erros de cada lista do formulário. A API é a dos samples de "dano moral" de
-``test_cjsg_contract.py`` (``_api_por_data``).
+``tests/tjpe/_helpers.py`` (``api_por_data``).
 """
 from __future__ import annotations
 
@@ -18,8 +18,7 @@ import juscraper as jus
 from juscraper.core.exceptions import InvalidJSONResponseError, PaginaInesperadaError, RetryExhaustedError
 from juscraper.courts.tjpe.download import ASSUNTOS_URL, CLASSES_URL, RELATORES_URL, SEARCH_URL
 from tests._helpers import chamadas_para, params_enviados, relogio_do_intervalo, timeout_enviado
-from tests.tjpe._helpers import registrar_busca, registrar_catalogo, sample
-from tests.tjpe.test_cjsg_contract import _JANELA, _api_por_data, _decisoes
+from tests.tjpe._helpers import JANELA, api_por_data, decisoes, registrar_busca, registrar_catalogo, sample
 
 # Uma tentativa por pedido: sem o backoff das novas tentativas, as pausas são só as do intervalo entre pedidos.
 _UMA_TENTATIVA = {"cjsg": {"max_retries": 1}}
@@ -47,12 +46,12 @@ def test_pagina_remontada_pausa_o_sleep_time_entre_os_pedidos_avulsos(mocker):
     A página 2 só tem a decisão que a API não serve: o aviso diz que ela não tinha outras.
     """
     pausas = relogio_do_intervalo(mocker)
-    api = partial(_api_por_data, defeituosas={_decisoes()[100]["chave"]}, n_decisoes=101)
+    api = partial(api_por_data, defeituosas={decisoes()[100]["chave"]}, n_decisoes=101)
     responses.add_callback(responses.GET, SEARCH_URL, callback=api)
     tjpe = jus.scraper("tjpe", sleep_time=0.25, politica=_UMA_TENTATIVA)
 
     with pytest.warns(UserWarning, match="não serve a decisão 101") as avisos:
-        df = tjpe.cjsg("dano moral", None, tipo_decisao="todos", **_JANELA)
+        df = tjpe.cjsg("dano moral", None, tipo_decisao="todos", **JANELA)
 
     assert pausas == [0.25, 0.25, 0.25]
     assert len(df) == 100
@@ -72,7 +71,7 @@ def test_aviso_da_decisao_pulada_sem_data_nao_diz_janela(mocker):
     Com uma data só, o pipeline já fecha o outro lado (piso ou o dia de hoje), e o aviso traz a janela inteira.
     """
     relogio_do_intervalo(mocker)
-    api = partial(_api_por_data, defeituosas={_decisoes()[120]["chave"]})
+    api = partial(api_por_data, defeituosas={decisoes()[120]["chave"]})
     responses.add_callback(responses.GET, SEARCH_URL, callback=api)
     tjpe = jus.scraper("tjpe", sleep_time=0, politica=_UMA_TENTATIVA)
 
@@ -94,7 +93,7 @@ def _so_a_pagina_inteira_falha(request):
     if query["size"] == "100":
         return 500, {}, "Erro ao processar a consulta."
     posicao = int(str(query["page"]))
-    corpo = _decisoes()[posicao:posicao + 1]
+    corpo = decisoes()[posicao:posicao + 1]
     return 200, {"X-Total-Count": "130"}, json.dumps(corpo)
 
 
@@ -106,7 +105,7 @@ def test_pagina_que_falha_sem_decisao_que_a_explique_levanta_o_erro_da_pagina(mo
     tjpe = jus.scraper("tjpe", sleep_time=0, politica=_UMA_TENTATIVA)
 
     with pytest.raises(RetryExhaustedError) as erro:
-        tjpe.cjsg_download("dano moral", paginas=[1], tipo_decisao="todos", **_JANELA)
+        tjpe.cjsg_download("dano moral", paginas=[1], tipo_decisao="todos", **JANELA)
 
     assert erro.value.status_code == 500
     # O pedido da página e as 100 decisões sozinhas, todas servidas.
