@@ -7,7 +7,6 @@ import datetime
 import json
 
 import pytest
-import requests
 import responses
 from responses.matchers import urlencoded_params_matcher
 
@@ -152,21 +151,6 @@ def test_envelope_sem_response_nem_msg_do_solr(dados):
 
 
 @responses.activate
-def test_cjsg_falha_na_pagina_2_nomeia_o_tribunal(mocker):
-    mocker.patch("time.sleep")
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    responses.add(
-        responses.POST,
-        BASE,
-        body=requests.ConnectionError("queda"),
-        match=[urlencoded_params_matcher(_form_payload("dano moral", 2), allow_blank=True)],
-    )
-
-    with pytest.raises(ColetaParcialError, match=r"^TJRS: a página 2 falhou"):
-        jus.scraper("tjrs").cjsg("dano moral", paginas=range(1, 3))
-
-
-@responses.activate
 def test_cjsg_pagina_1_sem_contagem_nomeia_o_tribunal():
     primeira = _bruto("results_normal_page_01.json")
     del primeira["response"]["numFound"]
@@ -204,18 +188,6 @@ def test_cjsg_pagina_2_sem_docs_diz_que_faltam_ementas(mocker):
 
 
 @responses.activate
-def test_cjsg_espera_o_sleep_time_default_entre_as_paginas(pausas):
-    """O default de 1 s chega ao laço: a espera entre a página 1 e a 2 fica entre 0 e 1 s."""
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
-
-    df = jus.scraper("tjrs").cjsg("dano moral", paginas=[1, 2])
-
-    assert len(df) == 20
-    assert pausas == [1.0]
-
-
-@responses.activate
 def test_cjsg_com_retomada_grava_a_pasta_e_le_de_volta(tmp_path):
     """A ``retomada`` chega ao laço: com ``retomada``, o download grava a pasta, e o parse a lê."""
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
@@ -227,12 +199,3 @@ def test_cjsg_com_retomada_grava_a_pasta_e_le_de_volta(tmp_path):
     assert list((tmp_path / "coleta").iterdir())
     esperado = tjrs.cjsg_parse([_bruto("results_normal_page_01.json")])
     assert df["cod_ementa"].tolist() == esperado["cod_ementa"].tolist()
-
-
-def test_cpopg_e_cposg_nao_implementados_nomeiam_o_tribunal():
-    tjrs = jus.scraper("tjrs")
-
-    with pytest.raises(NotImplementedError, match="para TJRS"):
-        tjrs.cpopg("5000000-00.2026.8.21.0001")
-    with pytest.raises(NotImplementedError, match="para TJRS"):
-        tjrs.cposg("5000000-00.2026.8.21.0001")

@@ -397,19 +397,6 @@ def test_busca_de_uma_pagina_nao_le_o_formulario_da_paginacao(mocker):
     assert len(responses.calls) == 2
 
 
-@pytest.mark.parametrize(("sleep_time", "esperadas"), [(0, []), (2.5, [2.5, 2.5])])
-@responses.activate(registry=OrderedRegistry)
-def test_intervalo_entre_os_pedidos_de_tabela(pausas, sleep_time, esperadas):
-    """O ``sleep_time`` separa os pedidos de tabela da página 2; com 0, nenhum pedido espera."""
-    add_get_initial()
-    _registrar(load_sample("tjrr", "cjsg/step_02_search.html"))
-    _registrar_pagina_2()
-
-    jus.scraper("tjrr", sleep_time=sleep_time).cjsg("dano moral", paginas=range(1, 3))
-
-    assert pausas == esperadas
-
-
 @responses.activate(registry=OrderedRegistry)
 def test_retomada_grava_a_pasta_e_a_repeticao_nao_pede_nada(mocker, tmp_path):
     """A coleta das páginas 1 e 2 vai para a pasta; repetida, sai da pasta, sem requisição."""

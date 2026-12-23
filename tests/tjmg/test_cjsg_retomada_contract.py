@@ -138,3 +138,17 @@ def test_parametro_diferente_na_mesma_pasta_levanta_antes_da_busca(tmp_path):
         _categorizada(tjmg, tamanho_pagina=20, retomada=tmp_path)
 
     assert sum(str(chamada.request.url).startswith(SEARCH_URL) for chamada in responses.calls) == n_buscas
+
+
+def test_pasta_completa_com_paginas_explicitas_volta_sem_requisicao(portal, tmp_path):
+    """Com ``paginas`` que inclui a 1, a pasta completa também volta sem abrir a sessão nem pedir a página 1."""
+    tjmg = jus.scraper("tjmg")
+    primeira = _categorizada(tjmg, paginas=range(1, 3), retomada=tmp_path)
+    portal.pedidos.clear()
+    chamadas = len(responses.calls)
+
+    segunda = _categorizada(tjmg, paginas=range(1, 3), retomada=tmp_path)
+
+    assert not portal.pedidos
+    assert len(responses.calls) == chamadas
+    pd.testing.assert_frame_equal(primeira, segunda)

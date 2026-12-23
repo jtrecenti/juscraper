@@ -36,9 +36,27 @@ def _pagina(arquivo: str) -> dict:
     return pagina
 
 
-def test_linhas_inteiras_da_pagina_unica():
-    r"""As duas linhas do sample real, com a ementa em parágrafos (``\r\n`` do portal vira ``\n``)."""
-    df = cjsg_parse([_pagina("xhr_single_page.json")])
+def _so_um_campo_de_cada_par(pagina: dict) -> dict:
+    """Cada documento com só um campo de cada par que o portal manda com o mesmo conteúdo.
+
+    O primeiro fica sem os de reserva (``Processo``, ``DescrRecurso``, ``Texto``); o segundo, sem os principais
+    (``NumProcCnj``, ``Classe``, ``TextoSemFormat``), e com ``DtHrPubl`` na data zero, que vale como ausente.
+    """
+    primeiro, segundo = pagina["DocumentosConsulta"]
+    primeiro.update(Processo=None, DescrRecurso=None, Texto=None)
+    segundo.update(NumProcCnj=None, Classe=None, TextoSemFormat=None, DtHrPubl="/Date(0)/")
+    return pagina
+
+
+@pytest.mark.parametrize(
+    "variante", [lambda pagina: pagina, _so_um_campo_de_cada_par], ids=["sample", "so_um_campo_de_cada_par"]
+)
+def test_linhas_inteiras_da_pagina_unica(variante):
+    r"""As duas linhas do sample real, com a ementa em parágrafos (``\r\n`` do portal vira ``\n``).
+
+    Saem iguais com qualquer um dos dois campos de cada par que o portal repete (número, classe e ementa).
+    """
+    df = jus.scraper("tjrj").cjsg_parse([variante(_pagina("xhr_single_page.json"))])
 
     assert list(df.columns) == _COLUNAS
     comum = {

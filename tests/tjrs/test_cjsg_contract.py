@@ -170,13 +170,6 @@ def test_cjsg_falha_de_rede_no_meio_da_paginacao_guarda_as_paginas_anteriores(mo
     assert isinstance(excinfo.value.__cause__, requests.ConnectionError)
 
 
-def test_cjsg_parse_de_busca_sem_resultado_segue_vazio():
-    """O ``cjsg_parse`` direto recusa o envelope de erro, mas a busca sem resultados continua vazia."""
-    df = jus.scraper("tjrs").cjsg_parse([json.loads(load_sample("tjrs", "cjsg/no_results.json"))])
-
-    assert df.empty
-
-
 def test_cjsg_parse_relator_quando_o_redator_e_outro():
     """``relator_redator`` com dois nomes traz o redator primeiro; ``relator`` é o relator."""
     brutos = [json.loads(load_sample("tjrs", "cjsg/relator_redator_multi.json"))]

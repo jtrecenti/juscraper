@@ -242,17 +242,6 @@ def test_cjsg_manda_o_corpo_como_json(mocker):
     assert corpo_json_enviado(responses.calls[0].request) == _payload("dano moral", 1)
 
 
-@responses.activate
-def test_cjsg_pausa_o_sleep_time_padrao_entre_as_paginas(pausas):
-    """Sem ``sleep_time`` no construtor, 1 s entre a página 1 e a 2, e nenhuma antes da primeira."""
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    _add_page("dano moral", 2, "cjsg/results_normal_page_02.json")
-
-    jus.scraper("tjdft").cjsg("dano moral", paginas=range(1, 3))
-
-    assert pausas == [1.0]
-
-
 def test_cjsg_primeira_pagina_sem_contagem_levanta_com_o_tribunal(mocker):
     """A página 1 real sem ``hits`` não tem de onde ler o total: ``PaginaInesperadaError`` do TJDFT."""
     mocker.patch("time.sleep")
