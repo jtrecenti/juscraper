@@ -219,7 +219,7 @@ def montar_busca(
         piso=PISO_DATA_PUBLICACAO,
         buscar=_fetch_page,
         **leitores_json(resposta),
-        parse=lambda baixadas: cjsg_tabela(baixadas, inp.tipo_consulta),
+        parse=cjsg_tabela,
         sleep_time=sleep_time,
     )
 
