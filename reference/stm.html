@@ -680,8 +680,9 @@ PDF vai para <code class="docutils literal notranslate"><span class="pre">&lt;di
 <li><p><strong>cjsg</strong> (<a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a>) – Saída de <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg" title="juscraper.courts.stm.client.STMScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>, ou tabela com a coluna <code class="docutils literal notranslate"><span class="pre">url_inteiro_teor</span></code>.</p></li>
 <li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino; <code class="docutils literal notranslate"><span class="pre">None</span></code> usa <a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.download_path" title="juscraper.courts.stm.client.STMScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável: cada linha vai para ela assim
-que baixada, e repetir a chamada pede só as que faltam ou que
-falharam por motivo passageiro.</p></li>
+que baixada, e repetir a chamada pede só as que faltam, que
+falharam por motivo passageiro ou cujo PDF não está mais no
+caminho gravado.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Levanta<span class="colon">:</span></dt>
@@ -1296,8 +1297,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _acordao at 0x7fd4de9bb2e0&gt;</p></li>
-<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7fd4de9bb380&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _acordao at 0x7ff08a16f880&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7ff08a16f920&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1407,7 +1408,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7fd4de9bb240&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7ff08a16f7e0&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1477,7 +1478,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7fd4de9bb240&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7ff08a16f7e0&gt;</p></li>
 </ul>
 </dd>
 </dl>

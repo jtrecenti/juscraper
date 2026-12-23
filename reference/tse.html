@@ -692,8 +692,9 @@ lista ou coluna de DataFrame. O repetido, como o que já está em
 <code class="docutils literal notranslate"><span class="pre">diretorio</span></code>, sai com o caminho, sem pedido.</p></li>
 <li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino, como em <a class="reference internal" href="#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor" title="juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor"><code class="xref py py-meth docutils literal notranslate"><span class="pre">baixar_inteiro_teor()</span></code></a>.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável. Repetir a chamada com a mesma
-lista e a mesma pasta baixa só as linhas que faltam ou que
-falharam por motivo passageiro; a tabela devolvida é a da pasta.</p></li>
+lista e a mesma pasta baixa só as linhas que faltam, que
+falharam por motivo passageiro ou cujo PDF não está mais no
+caminho gravado; a tabela devolvida é a da pasta.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Levanta<span class="colon">:</span></dt>
@@ -786,7 +787,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = int | numpy.integer | float | str</p></li>
-<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7fd4de94e700&gt;)</p></li>
+<li><p><strong>recusa</strong> = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=&lt;function _dica_do_codigo_solto at 0x7ff08a132ca0&gt;)</p></li>
 <li><p><strong>id_solto</strong> = False</p></li>
 </ul>
 </dd>

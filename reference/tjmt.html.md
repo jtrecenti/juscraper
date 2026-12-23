@@ -48,14 +48,15 @@ Cria o raspador.
 * **Tipo de retorno:**
   None
 
-#### cjsg_parse(resultados_brutos, tipo_consulta='Acordao')
+#### cjsg_parse(resultados_brutos, tipo_consulta=None)
 
 Lê as respostas de [`cjsg_download()`](#juscraper.courts.tjmt.client.TJMTScraper.cjsg_download).
 
 * **Parâmetros:**
   * **resultados_brutos** ([*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*PathLike*](https://docs.python.org/3/library/os.html#os.PathLike) *[*[*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *]*) – Respostas de [`cjsg_download()`](#juscraper.courts.tjmt.client.TJMTScraper.cjsg_download), ou a pasta de `retomada`.
-  * **tipo_consulta** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Sem efeito, mantido por compatibilidade: a API traz o
-    tipo de cada documento.
+  * **tipo_consulta** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*) – Deprecado e sem efeito, com `DeprecationWarning`:
+    a API traz o tipo de cada documento, e a tabela não depende
+    dele. Sai na 0.9.0.
 * **Retorna:**
   O DataFrame de [`cjsg()`](#juscraper.courts.tjmt.client.TJMTScraper.cjsg).
 * **Tipo de retorno:**
@@ -188,7 +189,7 @@ Nome exato, como na coluna `orgao_julgador` (`PRIMEIRA CÂMARA DE DIREITO PRIVAD
 Nome exato, como na coluna `classe` (`Apelação` e `Apelação Cível` são classes distintas); nome que não existe devolve zero resultados. A lista soma as classes e ignora, sem aviso, a que não existe. Classe com vírgula no nome vai dentro de uma lista.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f79608e4360>
+  - **func** = <function \_sem_item_vazio at 0x7fe0441cc360>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* thesaurus *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= False*
@@ -200,7 +201,7 @@ Amplia a busca com sinônimos.
 * **Constraints:**
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f79608e44a0>
+  - **func** = <function \_reject_bool at 0x7fe0441cc4a0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

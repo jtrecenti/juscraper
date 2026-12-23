@@ -186,8 +186,9 @@ o mesmo motivo, sem pedido.
     `diretorio`, sai com o caminho, sem pedido.
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino, como em [`baixar_inteiro_teor()`](#juscraper.courts.tse.client.TSEScraper.baixar_inteiro_teor).
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável. Repetir a chamada com a mesma
-    lista e a mesma pasta baixa só as linhas que faltam ou que
-    falharam por motivo passageiro; a tabela devolvida é a da pasta.
+    lista e a mesma pasta baixa só as linhas que faltam, que
+    falharam por motivo passageiro ou cujo PDF não está mais no
+    caminho gravado; a tabela devolvida é a da pasta.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – `codigos_decisao` é um código só, a tabela inteira
         (passe a coluna), um dicionário ou outro valor que não é coleção.
@@ -260,7 +261,7 @@ Filtros de `TSEScraper.baixar_inteiros_teores()`.
 
 * **Constraints:**
   - **tipo_do_item** = int | numpy.integer | float | str
-  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7f795fed8cc0>)
+  - **recusa** = Recusa(texto=’codigos_decisao deve ser uma coleção de códigos’, coluna=’codigo_decisao’, dica=<function \_dica_do_codigo_solto at 0x7fe0437b11c0>)
   - **id_solto** = False
 
 #### model_post_init(context, `/`)

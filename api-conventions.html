@@ -973,6 +973,14 @@ saiu na 0.7.0 e levanta <code class="docutils literal notranslate"><span class="
 <h2>Guia de migração<a class="headerlink" href="#guia-de-migracao" title="Link para este cabeçalho">¶</a></h2>
 <p>Esta seção mostra o que mudou entre as versões e como adaptar o código que
 usava os nomes ou os comportamentos antigos.</p>
+<section id="tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">
+<h3>TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)<a class="headerlink" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">TJMTScraper.cjsg_parse(brutos,</span> <span class="pre">tipo_consulta=...)</span></code> nunca mudou a tabela: a
+API traz o tipo de cada documento, acórdão ou decisão monocrática. O
+argumento passa a emitir <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code> e sai na 0.9.0. Basta tirá-lo
+da chamada: <code class="docutils literal notranslate"><span class="pre">tjmt.cjsg_parse(brutos)</span></code>. O filtro <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e
+do <code class="docutils literal notranslate"><span class="pre">cjsg_download</span></code>, que escolhe o que a API busca, continua valendo.</p>
+</section>
 <section id="comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0">
 <h3>ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>: de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> para <code class="docutils literal notranslate"><span class="pre">processo</span></code> (depois da 0.7.0)<a class="headerlink" href="#comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
 <p>O número do processo sai na coluna <code class="docutils literal notranslate"><span class="pre">processo</span></code>, o nome usado pelas buscas dos
@@ -2078,6 +2086,11 @@ itens restantes sem consulta;</p></li>
 <li><p>o <code class="docutils literal notranslate"><span class="pre">existe</span></code> do PDPJ precisa de uma lista (um número solto levanta
 <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>);</p></li>
 <li><p>os downloads do eSAJ devolvem a tabela com um índice novo (<code class="docutils literal notranslate"><span class="pre">0..n-1</span></code>);</p></li>
+<li><p>nos downloads em lote (<code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>
+e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do eSAJ, <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM),
+a linha gravada sem falha cujo arquivo não está mais no caminho gravado
+(porque foi apagado ou movido) é baixada de novo; se o novo pedido
+falha, a linha sai sem caminho e com o <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> dele;</p></li>
 <li><p>o aviso de falhas é montado a partir da tabela lida da pasta, com menos
 detalhe do que as consultas da sessão.</p></li>
 </ul>
@@ -2962,6 +2975,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 </li>
 <li><a class="reference internal" href="#parametros-aceitos-por-tribunal">Parâmetros aceitos por tribunal</a></li>
 <li><a class="reference internal" href="#guia-de-migracao">Guia de migração</a><ul>
+<li><a class="reference internal" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0">ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>: de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> para <code class="docutils literal notranslate"><span class="pre">processo</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#construtores-verbose-e-download-path-sem-efeito-removidos">Construtores: <code class="docutils literal notranslate"><span class="pre">verbose</span></code> e <code class="docutils literal notranslate"><span class="pre">download_path</span></code> sem efeito removidos</a></li>

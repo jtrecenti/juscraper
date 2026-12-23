@@ -565,8 +565,9 @@ colunas <code class="docutils literal notranslate"><span class="pre">processo</s
 <li><p><strong>diretorio</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta de destino. Default <a class="reference internal" href="#juscraper.courts.tjam.client.TJAMScraper.download_path" title="juscraper.courts.tjam.client.TJAMScraper.download_path"><code class="xref py py-attr docutils literal notranslate"><span class="pre">download_path</span></code></a>.</p></li>
 <li><p><strong>retomada</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/pathlib.html#pathlib.Path" title="(em Python v3.15)"><em>Path</em></a><em> | </em><em>None</em>) – Pasta da coleta retomável. Com ela, cada linha vai para a
 pasta assim que baixada, e repetir a chamada com a mesma tabela e
-a mesma pasta baixa só as que faltam ou que falharam por motivo
-passageiro (a de falha definitiva, como <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, fica); a
+a mesma pasta baixa só as que faltam, que falharam por motivo
+passageiro (a de falha definitiva, como <code class="docutils literal notranslate"><span class="pre">nao_encontrado</span></code>, fica) ou
+cujo PDF não está mais no caminho gravado; a
 tabela devolvida é a da pasta, com índice novo. A pasta com
 outra tabela levanta <code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code> antes de qualquer
 pedido. Ver <code class="docutils literal notranslate"><span class="pre">docs/api-conventions.md</span></code> &gt; “Coleta retomável”.</p></li>
@@ -1196,7 +1197,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd4df9f20c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff08b1d60c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1210,7 +1211,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd4df9f20c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff08b1d60c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1242,7 +1243,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd4df9f20c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff08b1d60c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>
@@ -1256,7 +1257,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7fd4df9f20c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _ja_convertida at 0x7ff08b1d60c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = str | datetime.date | None</p></li>
 </ul>
 </dd>

@@ -283,8 +283,9 @@ Baixa o PDF do acórdão de cada linha do cjsg; ver [`baixar_acordao()`](#juscra
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino. Default [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path).
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável. Com ela, cada linha vai para a
     pasta assim que baixada, e repetir a chamada com a mesma tabela e
-    a mesma pasta baixa só as que faltam ou que falharam por motivo
-    passageiro (a de falha definitiva, como `nao_pdf`, fica); a
+    a mesma pasta baixa só as que faltam, que falharam por motivo
+    passageiro (a de falha definitiva, como `nao_pdf`, fica) ou
+    cujo PDF não está mais no caminho gravado; a
     tabela devolvida é a da pasta, com índice novo. A pasta com
     outra tabela levanta `PastaRecusadaError` antes de qualquer
     pedido. Ver `docs/api-conventions.md` > “Coleta retomável”.
@@ -325,8 +326,9 @@ Baixa o PDF do acórdão de cada linha do cjsg; ver [`baixar_acordao_por_process
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino. Default [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path).
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável. Com ela, cada linha vai para a
     pasta assim que baixada, e repetir a chamada com a mesma tabela e
-    a mesma pasta baixa só as que faltam ou que falharam por motivo
-    passageiro (a de falha definitiva, como `nao_encontrado`, fica); a
+    a mesma pasta baixa só as que faltam, que falharam por motivo
+    passageiro (a de falha definitiva, como `nao_encontrado`, fica) ou
+    cujo PDF não está mais no caminho gravado; a
     tabela devolvida é a da pasta, com índice novo. A pasta com
     outra tabela levanta `PastaRecusadaError` antes de qualquer
     pedido. Ver `docs/api-conventions.md` > “Coleta retomável”.
@@ -415,8 +417,9 @@ Baixa o PDF da sentença de cada linha do cjpg; ver [`baixar_sentenca()`](#juscr
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino. Default [`download_path`](#juscraper.courts.tjsp.client.TJSPScraper.download_path).
   * **retomada** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta da coleta retomável. Com ela, cada linha vai para a
     pasta assim que baixada, e repetir a chamada com a mesma tabela e
-    a mesma pasta baixa só as que faltam ou que falharam por motivo
-    passageiro (a de falha definitiva, como `nao_pdf`, fica); a
+    a mesma pasta baixa só as que faltam, que falharam por motivo
+    passageiro (a de falha definitiva, como `nao_pdf`, fica) ou
+    cujo PDF não está mais no caminho gravado; a
     tabela devolvida é a da pasta, com índice novo. A pasta com
     outra tabela levanta `PastaRecusadaError` antes de qualquer
     pedido. Ver `docs/api-conventions.md` > “Coleta retomável”.

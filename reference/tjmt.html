@@ -528,14 +528,15 @@
 
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjmt.client.TJMTScraper.cjsg_parse">
-<span class="sig-name descname"><span class="pre">cjsg_parse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">resultados_brutos</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tipo_consulta</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'Acordao'</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmt.client.TJMTScraper.cjsg_parse" title="Link para esta definição">¶</a></dt>
+<span class="sig-name descname"><span class="pre">cjsg_parse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">resultados_brutos</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tipo_consulta</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmt.client.TJMTScraper.cjsg_parse" title="Link para esta definição">¶</a></dt>
 <dd><p>Lê as respostas de <a class="reference internal" href="#juscraper.courts.tjmt.client.TJMTScraper.cjsg_download" title="juscraper.courts.tjmt.client.TJMTScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a>.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>resultados_brutos</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(em Python v3.15)"><em>list</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><a class="reference external" href="https://docs.python.org/3/library/os.html#os.PathLike" title="(em Python v3.15)"><em>PathLike</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em>]</em>) – Respostas de <a class="reference internal" href="#juscraper.courts.tjmt.client.TJMTScraper.cjsg_download" title="juscraper.courts.tjmt.client.TJMTScraper.cjsg_download"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_download()</span></code></a>, ou a pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code>.</p></li>
-<li><p><strong>tipo_consulta</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – Sem efeito, mantido por compatibilidade: a API traz o
-tipo de cada documento.</p></li>
+<li><p><strong>tipo_consulta</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a><em> | </em><em>None</em>) – Deprecado e sem efeito, com <code class="docutils literal notranslate"><span class="pre">DeprecationWarning</span></code>:
+a API traz o tipo de cada documento, e a tabela não depende
+dele. Sai na 0.9.0.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
@@ -719,7 +720,7 @@ deduplicar, use <code class="docutils literal notranslate"><span class="pre">uui
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd4df9f1d00&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7ff08b1d5d00&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -740,7 +741,7 @@ deduplicar, use <code class="docutils literal notranslate"><span class="pre">uui
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>le</strong> = 10000</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fd4df9f1e40&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7ff08b1d5e40&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

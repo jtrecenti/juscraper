@@ -570,7 +570,11 @@ baixa as 1.000 primeiras páginas, com aviso.</p>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
 <dt>Uma linha por documento; <code class="docutils literal notranslate"><span class="pre">id_documento</span></code> é a chave dele no portal.</dt><dd><p>O portal indexa algumas decisões duas vezes, com conteúdo igual:
-as linhas só diferem em <code class="docutils literal notranslate"><span class="pre">id_documento</span></code>, e nenhuma é removida.</p>
+as linhas só diferem em <code class="docutils literal notranslate"><span class="pre">id_documento</span></code>, e nenhuma é removida.
+<code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> só vem nos documentos do sistema antigo
+(<code class="docutils literal notranslate"><span class="pre">sistema_origem</span></code> <code class="docutils literal notranslate"><span class="pre">SDSG_ACORDAO</span></code> e <code class="docutils literal notranslate"><span class="pre">SDSG_DECISAO</span></code>): nos do
+PJe, o que inclui toda ementa, o tipo padrão, o portal não a
+informa, e ela sai vazia (<code class="docutils literal notranslate"><span class="pre">NaT</span></code>).</p>
 </dd>
 </dl>
 </p>
@@ -681,7 +685,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd4df9f1d00&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7ff08b1d5d00&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -725,7 +729,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fd4df9f1d00&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7ff08b1d5d00&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
