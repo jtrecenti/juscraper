@@ -22,18 +22,21 @@ def _extrair_campos_inteiro_teor(full_text: str, resumo: str | None) -> dict:
     return campos
 
 
-# As reticências que a página põe, numa linha própria, depois do trecho visível.
-_RETICENCIAS_DO_TRECHO = re.compile(r"\n\s*\.\.\.$")
+# As reticências que a página põe, numa linha própria, depois do trecho cortado.
+_RETICENCIAS_DO_TRECHO = re.compile(r"\s*\n\s*\.\.\.$")
 
 
 def _texto_visivel(div: HtmlElement) -> str:
-    """O resumo que a página mostra: o texto do bloco, com os termos destacados, até o ``div`` do inteiro teor."""
+    """O resumo que a página mostra: o texto do bloco, com os termos destacados, até o ``div`` do inteiro teor.
+
+    As reticências do corte ficam, na mesma linha, para que o trecho não pareça completo.
+    """
     partes = [div.text or ""]
     for filho in div:
         if filho.tag == "div":
             break
         partes += (element_text(filho), filho.tail or "")
-    return normalizar_texto(_RETICENCIAS_DO_TRECHO.sub("", "".join(partes).strip()))
+    return normalizar_texto(_RETICENCIAS_DO_TRECHO.sub(" ...", "".join(partes).strip()))
 
 
 def _parse_item(item_div: HtmlElement) -> dict:

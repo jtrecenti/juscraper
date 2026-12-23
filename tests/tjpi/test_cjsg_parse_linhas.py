@@ -51,8 +51,8 @@ def test_linha_com_ementa_rotulada_em_maiusculas():
     _texto(
         linha["resumo"],
         "poder judiciário tribunal de justiça do estado do piauí GABINETE DO 2ª Cadeira da 2ª Turma Recursal",
-        "sob pena de multa diária no valor de R$ 100,00 (cem reais)",
-        1001,
+        "sob pena de multa diária no valor de R$ 100,00 (cem reais) ...",
+        1005,
     )
     _texto(
         linha["inteiro_teor"],
@@ -95,10 +95,9 @@ def test_ementa_sem_item_romano_atravessa_as_quebras_de_linha():
 
 
 def test_linha_sem_rotulo_de_ementa_usa_o_texto_visivel():
-    """Sem "Ementa:" no inteiro teor, a ementa é o ``resumo``: o trecho visível do resultado, sem as reticências.
+    """Sem "Ementa:" no inteiro teor, a ementa é o ``resumo``, o trecho visível com as reticências do corte.
 
-    O trecho começa com um termo destacado (``<mark>``) no meio do texto, e as palavras em volta dos destaques
-    saem separadas, como na página.
+    As palavras em volta dos termos destacados (``<mark>``) saem separadas, como na página.
     """
     linha = _tabela("single_page.html").iloc[0]
 
@@ -112,8 +111,8 @@ def test_linha_sem_rotulo_de_ementa_usa_o_texto_visivel():
     _texto(
         linha["resumo"],
         "poder judiciário tribunal de justiça do estado do piauí GABINETE Desembargador FERNANDO LOPES E SILVA NETO",
-        "por ausência de interesse recursal. 2 - Recurso prejudicado.",
-        665,
+        "por ausência de interesse recursal. 2 - Recurso prejudicado. ...",
+        669,
     )
     assert linha["ementa"] == linha["resumo"]
     _texto(
@@ -149,8 +148,8 @@ def test_ementa_rotulada_na_pagina_unica():
     _texto(
         linha["resumo"],
         "Vistos etc., Trata-se de Apelação Cível, interposta pela IMOBILIÁRIA LOURIVAL PARENTE., contra decisão",
-        "sob pena de não conhecimento do Apelo (id nº. 5399570).",
-        984,
+        "sob pena de não conhecimento do Apelo (id nº. 5399570). ...",
+        988,
     )
     _texto(
         linha["ementa"],
