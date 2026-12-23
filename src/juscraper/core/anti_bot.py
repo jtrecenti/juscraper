@@ -5,8 +5,8 @@ não parecem de navegador. :data:`BROWSER_HEADERS` é o conjunto de cabeçalhos 
 navegador da família ``_trf`` (PJe JSF), de que derivam os da API JSON do PJe
 (``_pje_api``) e os do ``cjsg`` do TRF3.
 
-O bloqueio vem como HTTP 403 e vale para a sessão (ou o IP) inteira: retentar
-não adianta. :func:`check_bot_challenge` e :func:`guarda_akamai` reconhecem esse
+O bloqueio vem como HTTP 403 e vale para a sessão (ou o IP, no ``Access
+Denied``) inteira: retentar não adianta. :func:`check_bot_challenge` e :func:`guarda_akamai` reconhecem esse
 403 no gancho ``on_response`` de
 :meth:`~juscraper.core.http.HTTPScraper._request_with_retry` e levantam
 :class:`~juscraper.core.exceptions.BotChallengeBlockedError` antes das novas
@@ -89,7 +89,8 @@ def guarda_akamai(resp: requests.Response, tribunal: str) -> None:
 
     Amplia :func:`check_bot_challenge` com a página do sensor de bot, que a
     API JSON do PJe e o ``cjsg`` do TRF3 recebem. Um 403 com outro corpo
-    segue para o retry do ``HTTPScraper``.
+    segue para o retry do ``HTTPScraper``. O sensor não é o bloqueio do IP, e a
+    mensagem manda abrir o portal num navegador em vez de aguardar ou trocar de IP.
 
     Args:
         resp: Resposta a conferir.
@@ -100,7 +101,17 @@ def guarda_akamai(resp: requests.Response, tribunal: str) -> None:
     """
     check_bot_challenge(resp, tribunal)
     if resp.status_code == 403 and _MARCA_SENSOR_AKAMAI in resp.content:
-        raise BotChallengeBlockedError(tribunal, resp.url, bot_manager="Akamai")
+        # Em 23/12/2026, de IP residencial, o 1º grau do TRF3 deu esse 403 ao
+        # curl_cffi e a um Chrome comum, e o 2º grau respondeu ao mesmo IP e
+        # navegador (docs/setup.md, "Portais bloqueados").
+        mensagem = (
+            f"O bot manager (Akamai) do {tribunal} respondeu em {resp.url} com a página do sensor de bot "
+            "(HTTP 403), um desafio em JavaScript que o juscraper não resolve. Abra o portal do "
+            f"{tribunal} num navegador: se ali também der 403, o portal está fechado ao acesso público, "
+            "e aguardar alguns minutos ou trocar de IP não resolve (veja \"Portais bloqueados\" no guia "
+            "de instalação do juscraper); se abrir, relate o caso no repositório do juscraper."
+        )
+        raise BotChallengeBlockedError(tribunal, resp.url, bot_manager="Akamai", mensagem=mensagem)
 
 
 # Marcas da página do desafio em JavaScript do F5 (TSPD), servida com HTTP 200

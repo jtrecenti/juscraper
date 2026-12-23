@@ -65,8 +65,9 @@ class TRF3Scraper(PJeAPIScraper):
     """Raspador do TRF3: consulta pública do PJe (1º e 2º grau) e jurisprudência.
 
     ``cpopg`` e ``cposg`` exigem o extra ``juscraper[tls]``: o Akamai só
-    responde a TLS de navegador. Em 15/11/2026, a API do 1º grau respondia 403
-    a qualquer cliente, e o ``cpopg`` saía ``bloqueio_anti_bot``.
+    responde a TLS de navegador. Em 15/11 e 23/12/2026, a API do 1º grau
+    respondia o 403 do sensor de bot a qualquer cliente, inclusive a um Chrome
+    comum, e o ``cpopg`` saía ``bloqueio_anti_bot``.
 
     Perfis HTTP ajustáveis com ``politica=``: ``"api"`` (busca e detalhe,
     timeout de leitura de 20 s, 4 tentativas), ``"documento"`` (PDF das
@@ -118,7 +119,7 @@ class TRF3Scraper(PJeAPIScraper):
                 resultados legível.
             RuntimeError: Nome de caso em ``sistema_interamericano`` e a aba
                 sem o dropdown dos casos.
-            BotChallengeBlockedError: O Akamai bloqueou o IP (HTTP 403).
+            BotChallengeBlockedError: 403 do Akamai: o ``Access Denied`` do bloqueio do IP ou a página do sensor de bot.
             requests.Timeout: O portal não respondeu depois das tentativas.
             PaginaInesperadaError: O portal devolveu a sessão expirada, outra
                 página no lugar da lista ou uma página repetida.

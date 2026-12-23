@@ -40,7 +40,7 @@ Trabalhe numa branch de feature e abra pull request; nunca envie commits para a 
   - Quebra que só aparece no push da `main` (3.12, 3.14 ou Windows depois de um PR que não o pedia, como o que muda só `scripts/` ou `docs/`, que a suíte também lê) se corrige num PR novo, como qualquer falha da `main`.
 - **Dependências.** Depois de mudar uma, `uv lock` e commite o `uv.lock`. Piso novo ou mudado passa pela perna `pytest (py3.11, pisos das dependências)`; a receita local está em `.github/workflows/tests.yml`.
 - **Integração local.** Os tribunais bloqueiam os IPs dos runners: os testes `integration` e os notebooks rodam de IP residencial no Brasil, e o workflow `Integração` só roda por disparo manual (`gh workflow run integration.yml --ref <branch> -f tribunal=tjsp`). Antes do PR: `uv run pytest tests/<nome> -m integration`, `uv run pytest --nbmake docs/notebooks/<nome>.ipynb --nbmake-timeout=300 --timeout=0` e `uv run pytest tests/test_release_date_filter.py -m release -k <nome>`. Extras: `uv sync --extra dev --extra docs --extra navegador --extra tls` e `uv run playwright install chromium`; TJMG e TRF6 pedem `captcha`, que não instala no Python 3.15. `scripts/integration_report.py alvo-pr --base-ref origin/main` lista os tribunais que a branch toca; mudança em `core/http.py` ou `core/sessao.py` pede o workflow completo. O notebook se commita com as saídas (`scripts/limpar_notebooks.py` tira o ruído); se o portal bloquear e a mudança for só de nome de coluna, edite o nome nas saídas e diga no PR que não foi reexecutado.
-- **Portais que bloqueiam.** TJTO: 15 minutos entre um comando de integração e o seguinte (o AWS WAF desafia depois de 6 ou 7 requisições em uns 10 minutos). TJRO: o IP fica bloqueado por horas depois de poucos pedidos. TRF3 e `cposg` do TRF1 só respondem a TLS de navegador (`--extra tls`; o `curl` comum falha mesmo com o portal no ar). DataJud: HTTP 429 é sobrecarga do portal; confira com `curl` antes de tratar como regressão.
+- **Portais que bloqueiam.** TJTO: 15 minutos entre um comando de integração e o seguinte (o AWS WAF desafia depois de 6 ou 7 requisições em uns 10 minutos). TJRO: o IP fica bloqueado por horas depois de poucos pedidos. TRF3 e `cposg` do TRF1 só respondem a TLS de navegador (`--extra tls`; o `curl` comum falha mesmo com o portal no ar); o 1º grau do TRF3 dá o 403 do sensor da Akamai a qualquer cliente desde 15/11/2026 (ver "Portais bloqueados" de `docs/setup.md`). DataJud: HTTP 429 é sobrecarga do portal; confira com `curl` antes de tratar como regressão.
 
 ## Lint e supressões
 
@@ -86,6 +86,18 @@ A perna `site (Sphinx)` do CI gera o site com `-W`, e qualquer aviso (link quebr
 O PR que descobre, mede ou contorna comportamento de portal que entrega dado incompleto, trocado ou fora do filtro sem erro acrescenta o caso a `docs/condutas-dos-sistemas.md` (ou atualiza o existente): o que o sistema faz, por que passa despercebido, o efeito na pesquisa, números com data da medição e link para a issue ou o PR; o que o juscraper faz cabe numa frase no fim. Conduta que muda ou some ganha a data da mudança. Defeito só do juscraper fica de fora. O leitor não programa: termo técnico só com explicação.
 
 Aviso de conduta que aparece em busca comum, sem indicar leitura quebrada, ganha subclasse de `UserWarning` no `exceptions.py` do tribunal (`DecisoesNoEprocWarning`, `EmentaPendenteWarning`), ignorada em `filterwarnings` no `pyproject.toml`; um teste offline com sample real a captura com `pytest.warns`. Aviso de leitura quebrada ou de pedido que não deu o esperado continua `UserWarning` comum e vira erro nos testes.
+
+## Bloqueio anti-bot
+
+Todo bloqueio de bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5, WAF) sai como `BotChallengeBlockedError` ou subclasse. O PR que cria ou muda um chamador confere:
+
+- [ ] o chamador passa `bot_manager` com o nome do bloqueador;
+- [ ] a mensagem diz a saída que funciona para aquele bloqueio, conferida ao vivo e com data no comentário ao lado (aguardar, trocar de IP, conexão residencial no Brasil, os cabeçalhos de navegador, o extra `tls` ou `navegador`), ou diz que não há saída no juscraper;
+- [ ] a mensagem padrão (aguardar alguns minutos ou trocar de IP) só serve ao bloqueio do IP; os outros passam `mensagem` própria;
+- [ ] um teste offline confere a orientação da mensagem;
+- [ ] o portal que bloqueia sem saída fica em "Portais bloqueados" de `docs/setup.md`, com a data da verificação.
+
+Para achar os chamadores: `git grep -n "BotChallengeBlockedError(\|WafChallengeError(\|DesafioF5Error(" -- src`.
 
 ## Política de deprecação
 

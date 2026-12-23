@@ -120,8 +120,11 @@ def test_erro_de_quem_chama_fecha_o_navegador(chrome):
 def test_portal_bloqueado_pelo_akamai_levanta_sem_esperar_o_widget(chrome):
     estado = chrome([], titulo="Access Denied")
 
-    with pytest.raises(BotChallengeBlockedError), gerador_de_token() as gerar:
+    with pytest.raises(BotChallengeBlockedError) as erro, gerador_de_token() as gerar:
         gerar()
+
+    # O "Access Denied" é o bloqueio do IP: a mensagem é a padrão, testada no core.
+    assert erro.value.args == BotChallengeBlockedError("TSE", PAGINA_DA_BUSCA, bot_manager="Akamai").args
 
     assert estado["fechado"].wait(5)
 
