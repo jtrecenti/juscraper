@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Generic, TypeVar
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
 from .retomada import ExtrasDaUnidade
 
 if TYPE_CHECKING:

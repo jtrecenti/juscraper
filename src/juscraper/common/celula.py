@@ -1,6 +1,6 @@
 """Leitura de uma célula da tabela de entrada (um DataFrame do usuário, que pode ter voltado de CSV ou parquet).
 
-O rótulo dos downloads em lote (:func:`~juscraper.core.lote.rotulo_da_linha`),
+O rótulo dos downloads em lote (:func:`~juscraper.utils.lote.rotulo_da_linha`),
 os códigos do eSAJ e do TSE e os ids do STM, do PDPJ e do JusBR leem a célula
 por aqui, e a mesma célula dá o mesmo resultado em todos. O item nos avisos de
 falhas dos lotes sai de :func:`rotulo_da_celula`. O módulo não depende

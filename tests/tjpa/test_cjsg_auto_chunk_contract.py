@@ -16,10 +16,10 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.common.janelas_de_data import partir_ao_meio
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjpa import download
 from juscraper.utils.divisao_por_data import RespostaInesperadaDaDivisaoError
-from juscraper.utils.janelas_de_data import partir_ao_meio
 from tests._helpers import load_sample
 from tests.tjpa._cjsg_auto_chunk_contract import HOJE, _portal
 
@@ -124,5 +124,7 @@ def test_teto_sinalizado_diferente_levanta(mocker, limite):
     corpo["data"].update(totalElements=5000, limiteMaximo=limite)
     responses.add(responses.POST, download.BASE_URL, json=corpo)
 
-    with pytest.raises(PaginaInesperadaError, match="sinaliza um teto"):
+    with pytest.raises(PaginaInesperadaError, match=f"sinaliza um teto de {limite!r} resultados") as erro:
         jus.scraper("tjpa").cjsg("")
+
+    assert (erro.value.tribunal, erro.value.etapa, erro.value.pagina) == ("TJPA", "contagem", 1)

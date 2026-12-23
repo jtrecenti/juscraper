@@ -22,9 +22,9 @@ from pydantic import BaseModel, Field
 from requests.adapters import HTTPAdapter
 
 import juscraper as jus
+from juscraper.common.cnj import clean_cnj
 from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError
 from juscraper.schemas.mixins import RetomadaMixin
-from juscraper.utils.cnj import clean_cnj
 from juscraper.utils.pagination import ImpressaoNaIdentidade, identidade_da_busca, impressao_dos_itens
 from tests._helpers import jwt_de_teste, meta_da_retomada
 from tests._tooling import exigir_sem_sobra

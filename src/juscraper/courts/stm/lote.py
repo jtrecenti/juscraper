@@ -14,9 +14,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import KW_ONLY, dataclass
 from typing import Generic, TypeGuard
 
-from tqdm.auto import tqdm
-
-from ...core.celula import rotulo_da_celula
+from ...common.celula import rotulo_da_celula
 from ...core.failures import (
     MOTIVO_BLOQUEIO_ANTI_BOT,
     MOTIVOS_DEFINITIVOS,
@@ -174,7 +172,7 @@ def consultar_em_duas_rodadas(
     def rodada_de(posicoes: Sequence[int], rodada: int) -> list[_Consulta]:
         descricao = f"{lote.descricao} ({rodada}ª rodada)" if rodada > 1 else lote.descricao
         do_laco = _lote_da_rodada(itens, lote, primeira, guardar=rodada == 1)
-        return consultar_em_lote(tqdm(posicoes, desc=descricao), do_laco, retomada=retomada)
+        return consultar_em_lote(posicoes, do_laco, retomada=retomada, descricao=descricao)
 
     todas = range(len(itens))
     consultas = rodada_de(todas, 1)

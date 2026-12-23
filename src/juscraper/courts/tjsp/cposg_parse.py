@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 from tqdm import tqdm
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from .._esaj.cpopg_parse import arquivos_candidatos, split_incident_header
@@ -73,7 +73,8 @@ def cposg_parse_manager(
     if (raiz / 'cposg').is_dir():
         raiz = raiz / 'cposg'
     arquivos, sem_arquivo = arquivos_e_falhas(raiz, arquivos_candidatos(raiz), pedidos)
-    dados, falhas = _linhas(tqdm(arquivos, total=len(arquivos), desc="Processando arquivos"), sem_arquivo)
+    with tqdm(arquivos, total=len(arquivos), desc="Processando arquivos") as barra:
+        dados, falhas = _linhas(barra, sem_arquivo)
     avisar_falhas_de_processo(sem_arquivo, falhas, metodo, "Eles saem no DataFrame")
     return pd.DataFrame(dados, columns=_OUTPUT_COLUMNS)
 

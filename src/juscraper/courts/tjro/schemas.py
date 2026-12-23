@@ -6,6 +6,7 @@ from typing import Annotated, ClassVar
 
 from pydantic import Field, field_validator
 
+from ...common.cnj import clean_cnj
 from ...schemas import (
     AutoChunkMixin,
     DataJulgamentoMixin,
@@ -16,7 +17,6 @@ from ...schemas import (
     SearchBase,
     SemItemVazio,
 )
-from ...utils.cnj import clean_cnj
 
 
 class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):

@@ -51,6 +51,28 @@ def test_filtro_por_numero_do_processo(scraper: ComunicaCNJScraper, tutela_no_di
     assert (df["numero_processo"] == numero).all()
 
 
+def test_filtro_por_sigla_do_tribunal(scraper: ComunicaCNJScraper, tutela_no_dia: pd.DataFrame):
+    """A sigla da primeira comunicação do dia: as páginas filtradas só trazem esse tribunal.
+
+    A API não expõe a contagem pelo raspador; o efeito do filtro aparece em que
+    as páginas sem ele trazem também outros tribunais.
+    """
+    sigla = tutela_no_dia["siglaTribunal"].iloc[0]
+
+    df = scraper.listar_comunicacoes(
+        "tutela",
+        paginas=range(1, 3),
+        sigla_tribunal=sigla,
+        data_disponibilizacao_inicio=DIA,
+        data_disponibilizacao_fim=DIA,
+        itens_por_pagina=5,
+    )
+
+    assert (tutela_no_dia["siglaTribunal"] != sigla).any()
+    assert len(df) > 0
+    assert (df["siglaTribunal"] == sigla).all()
+
+
 def test_so_o_limite_superior_e_respeitado(scraper: ComunicaCNJScraper):
     """Só ``data_disponibilizacao_fim``: se a API o ignorasse, a página 1 traria comunicações recentes."""
     df = scraper.listar_comunicacoes("embargos infringentes", paginas=1, data_disponibilizacao_fim=DIA)

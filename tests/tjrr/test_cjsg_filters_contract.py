@@ -4,7 +4,7 @@ TJRR's ``cjsg`` exposes ``orgao_julgador`` (list of body codes), the date
 ranges ``data_julgamento_*`` and ``data_publicacao_*``, ``numero_processo``,
 ``classe`` and ``relator`` (regimental names of the three relator lists,
 resolved via lookup no form GET inicial — refs #158), pela regra de
-:class:`~juscraper.utils.opcoes.Opcoes`. Nomes desconhecidos levantam
+:class:`~juscraper.common.opcoes.Opcoes`. Nomes desconhecidos levantam
 ``ValueError`` com os mais parecidos.
 """
 from __future__ import annotations
@@ -287,7 +287,7 @@ def test_cjsg_relator_lookup_ignora_caixa_acento_e_espacos(mocker, user_input):
     """Variantes de caixa, acento e espaços resolvem para o mesmo bean (refs #158 follow-up).
 
     O backend so reconhece o bean opaco serializado; a
-    :func:`~juscraper.utils.texto.chave_de_comparacao` dos dois lados traduz
+    :func:`~juscraper.common.texto.chave_de_comparacao` dos dois lados traduz
     o input do usuario para o canonical e injeta sempre o mesmo value.
     """
     mocker.patch("time.sleep")

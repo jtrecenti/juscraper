@@ -46,13 +46,13 @@ from collections.abc import Callable
 from datetime import date
 from typing import TYPE_CHECKING
 
-from juscraper.core.avisos import avisar
+from juscraper.common.avisos import avisar
+from juscraper.common.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.core.exceptions import PaginaInesperadaError, RetryExhaustedError
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.core.parse_utils import exigir_json
 from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
-from juscraper.utils.opcoes import CatalogosLidos, Opcao, Opcoes
 from juscraper.utils.pagination import RespostaJson, recusar_alem_do_teto
 from juscraper.utils.params import data_usuario_iso
 
@@ -295,7 +295,7 @@ def conferir_filtros_no_catalogo(
     Cada filtro informado custa o ``GET`` da sua lista (:data:`_CATALOGOS`), só
     na primeira busca que a usa: a lista fica em ``catalogos``, da instância do
     raspador. O valor casa com a opção pela regra de
-    :class:`~juscraper.utils.opcoes.Opcoes` e vai à busca como a lista o
+    :class:`~juscraper.common.opcoes.Opcoes` e vai à busca como a lista o
     escreve; a API aceita um valor só por filtro.
 
     Raises:

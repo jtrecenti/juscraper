@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from ...utils.cnj import clean_cnj
+from ...common.cnj import clean_cnj
 
 if TYPE_CHECKING:
     from .schemas import InputListarComunicacoesComunicaCNJ
@@ -36,6 +36,8 @@ def build_listar_comunicacoes_params(inp: InputListarComunicacoesComunicaCNJ, pa
         params["texto"] = inp.pesquisa
     if inp.numero_processo is not None:
         params["numeroProcesso"] = clean_cnj(inp.numero_processo)
+    if inp.sigla_tribunal is not None:
+        params["siglaTribunal"] = inp.sigla_tribunal
     if inp.data_disponibilizacao_inicio is not None:
         params["dataDisponibilizacaoInicio"] = inp.data_disponibilizacao_inicio
     if inp.data_disponibilizacao_fim is not None:

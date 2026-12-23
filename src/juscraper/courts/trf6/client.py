@@ -14,9 +14,9 @@ from typing import Any, NamedTuple
 import numpy as np
 import pandas as pd
 from pydantic import ValidationError
-from tqdm import tqdm
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...core.base import BaseScraper, exigir_inteiro_positivo, recusar_argumentos_desconhecidos
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -31,7 +31,6 @@ from ...core.failures import (
 )
 from ...core.http import nova_sessao, timeout_em_tupla, timeout_valido
 from ...core.pecas import avisar_falhas_da_tabela
-from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...utils.pagination import exigir_pagina
 from ...utils.pagination.retomada import (
     OpcoesDaPasta,
@@ -142,7 +141,7 @@ class TRF6Scraper(BaseScraper):
     def _baixar(self, cnjs: list[str], retomada: Retomada | None = None) -> list[_Consulta]:
         """Detalhe HTML e motivo de falha de cada CNJ, na ordem da entrada; com ``retomada``, na pasta."""
         return consultar_em_lote(
-            tqdm(cnjs, desc="TRF6 cpopg"),
+            cnjs,
             LoteDeItens[str, _Consulta](
                 self._consultar,
                 lambda _cnj, motivo: _Consulta(None, motivo),
@@ -152,6 +151,7 @@ class TRF6Scraper(BaseScraper):
                 valido=numero_de_processo_valido,
             ),
             retomada=retomada,
+            descricao="TRF6 cpopg",
         )
 
     def _baixar_na_pasta(self, inp: InputCpopgTRF6, cnjs: list[str]) -> str:

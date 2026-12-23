@@ -31,10 +31,10 @@ from juscraper.core.failures import (
     linhas_de_processos,
     notas_do_erro,
 )
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote
 from juscraper.core.pecas import Peca, _pedir_peca, baixar_pecas
 from juscraper.core.waf import WafDoPortal, requisitar_com_renovacao
 from juscraper.utils.divisao_por_data import OpcoesDaColeta, baixar_com_teto, baixar_dividindo_por_data
+from juscraper.utils.lote import DownloadEmLote, baixar_em_lote
 from juscraper.utils.pagination import Chamada, Retomada, baixar_com_retomada, baixar_paginas_pedidas
 from juscraper.utils.pagination.laco import OpcoesDoLaco, levantar_coleta_parcial
 from juscraper.utils.params import iter_date_windows, juntar_janelas
@@ -456,7 +456,7 @@ def _juntar_janelas(exc: BaseException, _request: pytest.FixtureRequest, _monkey
 PONTOS: dict[str, Ponto] = {
     "core/failures.py:consultar_processo": Ponto(esperado_no_lote, _consultar_processo),
     "core/failures.py:linhas_de_processos": Ponto(esperado_so_propaga, _linhas_de_processos),
-    "core/lote.py:_baixar_linha": Ponto(esperado_no_lote, _baixar_linha),
+    "utils/lote.py:_baixar_linha": Ponto(esperado_no_lote, _baixar_linha),
     "core/pecas.py:_pedir_peca": Ponto(esperado_sem_encerramento, _pedir_peca_),
     "core/pecas.py:baixar_pecas": Ponto(esperado_so_encerra, _baixar_pecas),
     "core/waf.py:requisitar_com_renovacao": Ponto(esperado_na_renovacao_do_waf, _requisitar_com_renovacao),

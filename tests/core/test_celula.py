@@ -1,7 +1,7 @@
-"""Contratos da leitura de célula da tabela de entrada (``juscraper.core.celula``)."""
+"""Contratos da leitura de célula da tabela de entrada (``juscraper.common.celula``)."""
 import pytest
 
-from juscraper.core.celula import celula_vazia, texto_da_celula
+from juscraper.common.celula import celula_vazia, texto_da_celula
 from tests.core._celula import CELULAS
 
 

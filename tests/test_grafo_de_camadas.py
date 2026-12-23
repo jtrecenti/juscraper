@@ -2,10 +2,10 @@
 
 Este módulo é a fonte única da verdade das camadas de ``src/juscraper``:
 
-- **L0 (fundações puras):** helpers sem rede, sem HTML e sem orquestração de coleta.
-- **L1 (infraestrutura):** ``core/`` (rede, HTTP, TLS, WAF, captcha, HTML, arquivos, matriz de falhas).
+- **L0 (fundações puras):** ``common/`` (helpers sem rede, sem HTML e sem orquestração de coleta).
+- **L1 (infraestrutura):** ``core/`` (rede, HTTP, TLS, WAF, captcha, HTML, arquivos, exceções, matriz de falhas).
 - **L2 (contratos):** ``schemas/`` (modelos e tipos pydantic; depende só de L0 e de si mesmo, nunca de L1).
-- **L3 (orquestração):** ``utils/`` de coleta/paginação/retomada/parâmetros e ``core/lote.py``.
+- **L3 (orquestração):** ``utils/`` (coleta, paginação, retomada, lotes, divisão por data, pipeline de parâmetros).
 - **L4 (famílias compartilhadas):** ``courts/_*`` (``_esaj``, ``_trf``, ``_pje_api``, ``_cjsg.py``) e
   ``aggregators/_*``.
 - **L5 (raspadores concretos):** ``courts/<tribunal>/`` e ``aggregators/<agregador>/``, isolados entre si.
@@ -16,14 +16,13 @@ Regras conferidas:
 1. Toda aresta (inclusive ``if TYPE_CHECKING``) respeita ``camada(alvo) <= camada(origem)``,
    e L2 (``schemas/``) não importa L1 (infraestrutura).
 2. Zero ciclos de arquivo em runtime em todo o pacote.
-3. Zero ciclos de arquivo (inclusive ``TYPE_CHECKING``), com catraca transitória apenas para
-   os 4 ciclos intra-unidade de ``_esaj``/``tjsp`` aguardando a Fase 3B.
+3. Zero ciclos de arquivo, inclusive ``TYPE_CHECKING``: o módulo de download que recebe o raspador
+   o tipa por um ``Protocol`` estrutural (herdeiro de ``RaspadorHTTP``), e não pela classe dele.
 4. Isolamento lateral: tribunais irmãos não se importam, agregadores irmãos não se importam,
    famílias irmãs não se importam e ``courts/`` não se cruza com ``aggregators/``.
 5. Functional Core nos parsers: módulos ``*parse*.py`` de ``courts/`` e ``aggregators/`` não
    importam ``*download*``, ``core/http.py``, ``core/download.py`` nem clientes HTTP
-   (``requests``, ``httpx``, ``curl_cffi``, ``playwright``), com catraca transitória só para
-   ``courts/_esaj/cpopg_parse.py`` (Fase 3B).
+   (``requests``, ``httpx``, ``curl_cffi``, ``playwright``).
 """
 
 from __future__ import annotations
@@ -33,7 +32,6 @@ from collections import defaultdict
 from pathlib import Path
 
 from tests._ast_do_pacote import arvores_do_pacote
-from tests._grafo_de_camadas import MODULOS_L0
 
 CAMADA_FUNDACOES = 0
 CAMADA_INFRA = 1
@@ -53,8 +51,6 @@ NOMES_DAS_CAMADAS: dict[int, str] = {
     CAMADA_FACHADA: "L6 (fachada)",
 }
 
-MODULOS_L3_EM_CORE: frozenset[str] = frozenset({"core/lote.py"})
-
 MODULOS_L6: frozenset[str] = frozenset(
     {
         "__init__.py",
@@ -63,45 +59,11 @@ MODULOS_L6: frozenset[str] = frozenset(
     }
 )
 
-# Exceções transitórias da Fase 1 (serão removidas na Fase 2, após o merge dos PRs de
-# `utils/params.py` e `utils/pagination/`): funcionam como catraca — qualquer nova violação
-# reprova, e resolver uma exceção sem tirá-la daqui também reprova.
-EXCECOES_DE_CAMADA: dict[tuple[str, str], str] = {
-    ("schemas/consulta.py", "utils/pagination/__init__.py"): "Fase 2: importar ImpressaoNaIdentidade de _identidade",
-    ("schemas/mixins.py", "utils/pagination/__init__.py"): "Fase 2: importar selecao_de_paginas de selecao",
-    ("schemas/types.py", "utils/pagination/__init__.py"): "Fase 2: importar Paginas de selecao",
-    ("schemas/types.py", "utils/params.py"): "Fase 2: extrair _FORMATOS_ACEITOS para módulo puro de datas",
-}
-
-
-# Exceções transitórias da Fase 3B (aguardando merge dos PRs #1249, #1250 e #1234, que tocam `_esaj/` e `tjsp/`):
-EXCECOES_PARSER_COM_IO: dict[tuple[str, str], str] = {
-    ("courts/_esaj/cpopg_parse.py", "core/download.py"): "Fase 3B: mover pdf_ja_baixado para download",
-    ("courts/_esaj/cpopg_parse.py", "courts/_esaj/cpopg_download.py"): "Fase 3B: desacoplar links_da_busca",
-}
-
-EXCECOES_CICLOS_INTRA_UNIDADE: dict[tuple[str, ...], str] = {
-    ("courts/_esaj/base.py", "courts/_esaj/download.py", "courts/_esaj/janelas.py"): (
-        "Fase 3B: inverter com RaspadorHTTP após #1250"
-    ),
-    ("courts/_esaj/cjpg.py", "courts/_esaj/cjpg_download.py"): "Fase 3B: inverter com Protocol após #1250",
-    ("courts/_esaj/cpopg.py", "courts/_esaj/cpopg_download.py", "courts/_esaj/cpopg_parse.py"): (
-        "Fase 3B: desacoplar cpopg_parse e inverter com Protocol após #1249/#1250/#1234"
-    ),
-    ("courts/tjsp/client.py", "courts/tjsp/cposg_download.py"): "Fase 3B: inverter com RaspadorHTTP após #1250",
-}
-
 CLIENTES_HTTP_PROIBIDOS_EM_PARSE: frozenset[str] = frozenset({"requests", "httpx", "curl_cffi", "playwright"})
 MODULOS_IO_PROIBIDOS_EM_PARSE: frozenset[str] = frozenset({"core/http.py", "core/download.py"})
 
-
-_CAMADA_EXPLICITA: dict[str, int] = {
-    **dict.fromkeys(MODULOS_L6, CAMADA_FACHADA),
-    **dict.fromkeys(MODULOS_L0, CAMADA_FUNDACOES),
-    **dict.fromkeys(MODULOS_L3_EM_CORE, CAMADA_ORQUESTRACAO),
-}
-
 _CAMADA_POR_TOPO: dict[str, int] = {
+    "common": CAMADA_FUNDACOES,
     "core": CAMADA_INFRA,
     "schemas": CAMADA_SCHEMAS,
     "utils": CAMADA_ORQUESTRACAO,
@@ -110,8 +72,8 @@ _CAMADA_POR_TOPO: dict[str, int] = {
 
 def camada_de(rel: str) -> int:
     """Devolve o nível da camada (0 a 6) para o caminho relativo a ``src/juscraper``."""
-    if rel in _CAMADA_EXPLICITA:
-        return _CAMADA_EXPLICITA[rel]
+    if rel in MODULOS_L6:
+        return CAMADA_FACHADA
     topo = rel.split("/", 1)[0]
     if topo in _CAMADA_POR_TOPO:
         return _CAMADA_POR_TOPO[topo]
@@ -273,28 +235,12 @@ def _ciclos_em_runtime(arvores: dict[str, ast.Module]) -> list[list[str]]:
     return _sccs(adj)
 
 
-def _ciclos_com_type_checking(
-    arvores: dict[str, ast.Module],
-    excecoes: dict[tuple[str, ...], str] | None = None,
-) -> tuple[list[list[str]], list[tuple[str, ...]]]:
-    """Devolve ``(novos_ciclos, excecoes_obsoletas)`` considerando todo o grafo (inclusive ``TYPE_CHECKING``)."""
-    permitidos = {} if excecoes is None else excecoes
-    vistos_nas_excecoes: set[tuple[str, ...]] = set()
-    novos: list[list[str]] = []
-
+def _ciclos_com_type_checking(arvores: dict[str, ast.Module]) -> list[list[str]]:
+    """Os ciclos de arquivo considerando todo o grafo (inclusive ``TYPE_CHECKING``)."""
     adj: dict[str, set[str]] = defaultdict(set)
     for origem, destino, _ in _extrair_arestas(arvores):
         adj[origem].add(destino)
-
-    for ciclo in _sccs(adj):
-        chave = tuple(ciclo)
-        if chave in permitidos:
-            vistos_nas_excecoes.add(chave)
-            continue
-        novos.append(ciclo)
-
-    obsoletas = sorted(set(permitidos) - vistos_nas_excecoes)
-    return novos, obsoletas
+    return _sccs(adj)
 
 
 def _e_modulo_parse(rel: str) -> bool:
@@ -310,14 +256,9 @@ def _externos_do_import(no: ast.Import | ast.ImportFrom) -> set[str]:
     return set()
 
 
-def _violacoes_parser_com_io(
-    arvores: dict[str, ast.Module],
-    excecoes: dict[tuple[str, str], str] | None = None,
-) -> tuple[list[str], list[tuple[str, str]]]:
-    """Devolve ``(novas_violacoes, excecoes_obsoletas)`` para módulos ``*parse*.py`` de raspadores."""
-    permitidas = {} if excecoes is None else excecoes
-    vistas_nas_excecoes: set[tuple[str, str]] = set()
-    novas: list[str] = []
+def _violacoes_parser_com_io(arvores: dict[str, ast.Module]) -> list[str]:
+    """As importações de HTTP ou download nos módulos ``*parse*.py`` de raspadores, como ``origem -> alvo``."""
+    violacoes: list[str] = []
 
     mod_para_rel = {_modulo_de(rel): rel for rel in arvores}
     for rel, arvore in sorted(arvores.items()):
@@ -331,25 +272,13 @@ def _violacoes_parser_com_io(
             for alvo in _alvos_do_import(rel, no, mod_para_rel):
                 if alvo in MODULOS_IO_PROIBIDOS_EM_PARSE or "download" in Path(alvo).stem:
                     alvos_proibidos.add(alvo)
-        for alvo in sorted(alvos_proibidos):
-            par = (rel, alvo)
-            if par in permitidas:
-                vistas_nas_excecoes.add(par)
-                continue
-            novas.append(f"{rel} -> {alvo}")
-
-    obsoletas = sorted(set(permitidas) - vistas_nas_excecoes)
-    return novas, obsoletas
+        violacoes.extend(f"{rel} -> {alvo}" for alvo in sorted(alvos_proibidos))
+    return violacoes
 
 
-def _violacoes_de_camada(
-    arvores: dict[str, ast.Module],
-    excecoes: dict[tuple[str, str], str] | None = None,
-) -> tuple[list[str], list[tuple[str, str]]]:
-    """Devolve ``(novas_violacoes, excecoes_obsoletas)``."""
-    permitidas = {} if excecoes is None else excecoes
-    vistas_nas_excecoes: set[tuple[str, str]] = set()
-    novas: list[str] = []
+def _violacoes_de_camada(arvores: dict[str, ast.Module]) -> list[str]:
+    """Devolve as inversões de camada (e ``schemas/`` importando L1) encontradas."""
+    violacoes: list[str] = []
 
     for origem, destino, em_tc in _extrair_arestas(arvores):
         co, cd = camada_de(origem), camada_de(destino)
@@ -357,17 +286,12 @@ def _violacoes_de_camada(
         schema_em_infra = co == CAMADA_SCHEMAS and cd == CAMADA_INFRA
         if not (inversao or schema_em_infra):
             continue
-        par = (origem, destino)
-        if par in permitidas:
-            vistas_nas_excecoes.add(par)
-            continue
         tipo = "TYPE_CHECKING" if em_tc else "runtime"
-        novas.append(
+        violacoes.append(
             f"{origem} [{NOMES_DAS_CAMADAS[co]}] -> {destino} [{NOMES_DAS_CAMADAS[cd]}] ({tipo})"
         )
 
-    obsoletas = sorted(set(permitidas) - vistas_nas_excecoes)
-    return novas, obsoletas
+    return violacoes
 
 
 def _violacoes_de_isolamento(arvores: dict[str, ast.Module]) -> list[str]:
@@ -397,38 +321,26 @@ def test_sem_ciclos_de_arquivo_em_runtime() -> None:
 
 
 def test_sem_ciclos_de_arquivo_inclusive_type_checking() -> None:
-    novos, obsoletas = _ciclos_com_type_checking(arvores_do_pacote(), EXCECOES_CICLOS_INTRA_UNIDADE)
-    assert not novos, (
+    ciclos = _ciclos_com_type_checking(arvores_do_pacote())
+    assert not ciclos, (
         "Ciclos de arquivo encontrados (inclusive TYPE_CHECKING); quebre com Protocol ou extraindo constantes:\n"
-        + "\n".join(" <-> ".join(ciclo) for ciclo in novos)
-    )
-    assert not obsoletas, (
-        "Exceções de ciclo já resolvidas — remova-as de EXCECOES_CICLOS_INTRA_UNIDADE em "
-        "tests/test_grafo_de_camadas.py:\n" + "\n".join(" <-> ".join(ciclo) for ciclo in obsoletas)
+        + "\n".join(" <-> ".join(ciclo) for ciclo in ciclos)
     )
 
 
 def test_parsers_sem_http_ou_download() -> None:
-    novas, obsoletas = _violacoes_parser_com_io(arvores_do_pacote(), EXCECOES_PARSER_COM_IO)
-    assert not novas, (
+    violacoes = _violacoes_parser_com_io(arvores_do_pacote())
+    assert not violacoes, (
         "Módulo *parse*.py importa HTTP ou download (Functional Core: mova o pedido para download/client):\n"
-        + "\n".join(novas)
-    )
-    assert not obsoletas, (
-        "Exceções de parser já resolvidas — remova-as de EXCECOES_PARSER_COM_IO em "
-        "tests/test_grafo_de_camadas.py:\n" + "\n".join(f"{o} -> {d}" for o, d in obsoletas)
+        + "\n".join(violacoes)
     )
 
 
 def test_camadas_sem_inversao() -> None:
-    novas, obsoletas = _violacoes_de_camada(arvores_do_pacote(), EXCECOES_DE_CAMADA)
-    assert not novas, (
+    violacoes = _violacoes_de_camada(arvores_do_pacote())
+    assert not violacoes, (
         "Inversão de camada (ou schemas/ importando infraestrutura L1); "
-        "extraia o contrato/helper para L0 ou L2, ou inverta com Protocol:\n" + "\n".join(novas)
-    )
-    assert not obsoletas, (
-        "Exceções transitórias já resolvidas — remova-as de EXCECOES_DE_CAMADA em "
-        "tests/test_grafo_de_camadas.py:\n" + "\n".join(f"{o} -> {d}" for o, d in obsoletas)
+        "extraia o contrato/helper para L0 ou L2, ou inverta com Protocol:\n" + "\n".join(violacoes)
     )
 
 
@@ -446,6 +358,7 @@ def test_gate_pega_inversoes_ciclos_e_acoplamento_lateral() -> None:
         "__init__.py": ast.parse(
             "from typing import TYPE_CHECKING\nif TYPE_CHECKING:\n    from juscraper.courts.tjsp.client import A\n"
         ),
+        "common/avisos.py": ast.parse("from juscraper.core.http import RequestFn\n"),
         "core/http.py": ast.parse("from juscraper import __version__\n"),
         "core/failures.py": ast.parse(
             "from typing import TYPE_CHECKING\n"
@@ -477,34 +390,22 @@ def test_gate_pega_inversoes_ciclos_e_acoplamento_lateral() -> None:
 
     assert _ciclos_em_runtime(ficticias) == [["courts/tjba/client.py", "courts/tjsp/client.py"]]
 
-    ciclos_tc, ciclos_obsoletos = _ciclos_com_type_checking(
-        ficticias,
-        {("courts/stf/schemas.py", "courts/stf/client.py"): "obsoleta"},
-    )
+    ciclos_tc = _ciclos_com_type_checking(ficticias)
     assert ["core/failures.py", "utils/pagination/retomada.py"] in ciclos_tc
     assert ["courts/stf/download.py", "courts/stf/schemas.py"] in ciclos_tc
     assert ["courts/tjpr/client.py", "courts/tjpr/download.py"] in ciclos_tc
-    assert ciclos_obsoletos == [("courts/stf/schemas.py", "courts/stf/client.py")]
 
-    io_parsers, io_obsoletas = _violacoes_parser_com_io(
-        ficticias,
-        {("courts/stf/parse.py", "requests"): "obsoleta"},
-    )
-    assert io_parsers == [
+    assert _violacoes_parser_com_io(ficticias) == [
         "courts/tjpr/parse.py -> core/http.py",
         "courts/tjpr/parse.py -> courts/tjpr/download.py",
         "courts/tjpr/parse.py -> requests",
     ]
-    assert io_obsoletas == [("courts/stf/parse.py", "requests")]
 
-    novas, obsoletas = _violacoes_de_camada(
-        ficticias,
-        {("schemas/consulta.py", "utils/params.py"): "obsoleta de teste"},
-    )
-    assert any("core/http.py" in v and "__init__.py" in v for v in novas)
-    assert any("core/failures.py" in v and "utils/pagination/retomada.py" in v for v in novas)
-    assert any("schemas/types.py" in v and "core/http.py" in v for v in novas)
-    assert obsoletas == [("schemas/consulta.py", "utils/params.py")]
+    violacoes = _violacoes_de_camada(ficticias)
+    assert any("common/avisos.py" in v and "core/http.py" in v for v in violacoes)
+    assert any("core/http.py" in v and "__init__.py" in v for v in violacoes)
+    assert any("core/failures.py" in v and "utils/pagination/retomada.py" in v for v in violacoes)
+    assert any("schemas/types.py" in v and "core/http.py" in v for v in violacoes)
 
     laterais = _violacoes_de_isolamento(ficticias)
     assert any("courts/tjsp/client.py" in v and "courts/tjba/client.py" in v for v in laterais)

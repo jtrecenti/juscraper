@@ -34,12 +34,12 @@ import requests
 from bs4 import BeautifulSoup
 
 import juscraper as jus
+from juscraper.common.cnj import clean_cnj, format_cnj, split_cnj
 from juscraper.core.html import HtmlElement, css_first, parse_html
 from juscraper.courts._esaj.cpopg_download import _pede_senha
 from juscraper.courts._esaj.cpopg_parse import _party_rows
 from juscraper.courts._esaj.pasta import documentos_vinculados
 from juscraper.courts._esaj.processo import busca_sem_informacoes
-from juscraper.utils.cnj import clean_cnj, format_cnj, split_cnj
 
 from ._pseudonimizar import lote_pseudonimizado
 from ._util import dump, samples_dir_for
