@@ -81,9 +81,10 @@ class TJRNScraper(CjsgScraper[InputCJSGTJRN]):
                 ``inteiro_teor``, com um parágrafo por linha; nas monocráticas e
                 nas sentenças, que em geral não têm ``ementa``, é o único texto.
                 Nos acórdãos do SAJ, o portal corta a ``ementa`` em 2.000
-                caracteres; a completa está no ``inteiro_teor``, que ali vem sem
-                acentos e começa com um cabeçalho do índice (``VAZIO``, classe,
-                relator, órgão e a ementa, repetida depois no corpo).
+                caracteres; a completa está no ``inteiro_teor``. Em parte desses
+                acórdãos, o ``inteiro_teor`` vem sem acentos e começa com um
+                cabeçalho do índice (``VAZIO``, classe, relator, órgão e a
+                ementa, repetida depois no corpo).
                 As datas saem vazias quando o índice grava 30/12/1899 no lugar da
                 que falta, nas decisões do SAJ.
 
