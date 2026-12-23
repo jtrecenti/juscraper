@@ -484,14 +484,15 @@ def test_cpopg_download_recusa_os_parametros_das_pecas(tjpe):
 def test_cpopg_avisa_diretorio_sem_download_pecas(tjpe, tmp_path):
     """``diretorio`` sem ``download_pecas=True`` vira aviso que cita o ``TJPEScraper``, sem baixar peças."""
     registrar_form()
-    registrar_busca("cpopg/search_no_results.html")
+    registrar_busca()
+    registrar_detalhe()  # com peças, que só o download_pecas=True pede
     diretorio = tmp_path / "pecas"
     with pytest.warns(UserWarning, match=r"^TJPEScraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
         df = tjpe.cpopg(CNJ, diretorio=str(diretorio))
     # A delegação à consulta pública não desloca o aviso para dentro do juscraper.
     assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
     assert avisos[0].filename == __file__
-    assert len(responses.calls) == 2, "só o formulário e a busca"
+    assert [str(c.request.url).split("?")[0] for c in responses.calls] == [LIST_URL, LIST_URL, DETAIL_URL]
     assert "pecas" not in df.columns
     assert not diretorio.exists()
 

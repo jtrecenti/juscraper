@@ -71,7 +71,8 @@ def test_json_obrigatorio_esta_nos_perfis_de_busca():
 def test_tjes_requisicao_usa_timeout_ajustado():
     responses.add(responses.GET, TJES_BASE, json={"docs": [], "total": 0, "total_pages": 0})
 
-    TJESScraper(politica={"cjsg": {"timeout": 7}}).cjsg_download("teste", paginas=[1])
+    brutos = TJESScraper(politica={"cjsg": {"timeout": 7}}).cjsg_download("teste", paginas=[1])
+    assert brutos == [{"docs": [], "total": 0, "total_pages": 0}]
     assert [timeout_enviado(chamada.request) for chamada in responses.calls] == [7]
 
 
