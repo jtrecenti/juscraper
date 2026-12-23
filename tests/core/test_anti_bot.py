@@ -62,6 +62,20 @@ def test_guarda_akamai_reconhece_os_dois_403(corpo: bytes) -> None:
     assert exc_info.value.tribunal == "TRF3"
 
 
+def test_sensor_da_akamai_nao_manda_aguardar_nem_trocar_de_ip() -> None:
+    """O sensor recusou o Chrome comum de IP residencial: a mensagem não é a do bloqueio do IP."""
+    url = "https://pje1g-consultapublica.trf3.jus.br/v1/processos"
+    with pytest.raises(BotChallengeBlockedError) as exc_info:
+        guarda_akamai(_resposta(403, AKAMAI_SENSOR_403, url), "TRF3")
+    erro = exc_info.value
+    assert (erro.tribunal, erro.url, erro.bot_manager, erro.reference) == ("TRF3", url, "Akamai", None)
+    mensagem = str(erro)
+    assert mensagem.startswith(f"O bot manager (Akamai) do TRF3 respondeu em {url} com a página do sensor de bot")
+    assert "O bloqueio não vem do seu IP" in mensagem
+    assert "Abra o endereço num navegador" in mensagem
+    assert "VPN" not in mensagem
+
+
 @pytest.mark.parametrize(
     ("status", "corpo"), [(403, _NGINX_403), (200, AKAMAI_SENSOR_403)], ids=["403_sem_marca", "sensor_sem_403"],
 )

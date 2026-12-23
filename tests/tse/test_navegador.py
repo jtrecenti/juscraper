@@ -120,7 +120,7 @@ def test_erro_de_quem_chama_fecha_o_navegador(chrome):
 def test_portal_bloqueado_pelo_akamai_levanta_sem_esperar_o_widget(chrome):
     estado = chrome([], titulo="Access Denied")
 
-    with pytest.raises(BotChallengeBlockedError), gerador_de_token() as gerar:
+    with pytest.raises(BotChallengeBlockedError, match="limitando o seu IP — aguarde"), gerador_de_token() as gerar:
         gerar()
 
     assert estado["fechado"].wait(5)
