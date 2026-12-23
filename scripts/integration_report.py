@@ -35,7 +35,7 @@ LINHA_DE_EXCECAO = re.compile(r"^[A-Za-z_][\w.]*: \S")
 FONTES = ("src/juscraper/courts", "src/juscraper/aggregators")
 # Código comum: cada módulo (`core/anti_bot.py`) ou subpacote (`utils/pagination/`)
 # é uma unidade, como o diretório de um tribunal ou de uma família.
-COMUNS = ("src/juscraper/core", "src/juscraper/utils")
+COMUNS = ("src/juscraper/common", "src/juscraper/core", "src/juscraper/utils")
 # Os mesmos diretórios como aparecem no nome do módulo (`juscraper.courts`).
 PACOTES_DE_FONTE = tuple(fonte.rsplit("/", 1)[1] for fonte in FONTES)
 PACOTES_COMUNS = tuple(fonte.rsplit("/", 1)[1] for fonte in COMUNS)
@@ -72,7 +72,7 @@ def _unidades_do_modulo(modulo: list[str]) -> list[str]:
     """Unidades que um módulo importado executa (``juscraper.courts._trf.download`` → ``courts/_trf``).
 
     Importar ``juscraper.core.http`` executa também ``core/__init__.py``: o
-    módulo de ``core/`` ou de ``utils/`` vem junto com o ``__init__`` do pacote.
+    módulo de ``common/``, ``core/`` ou ``utils/`` vem junto com o ``__init__`` do pacote.
     """
     if modulo[:1] != ["juscraper"] or len(modulo) < 2:
         return []
@@ -103,8 +103,8 @@ def _modulos_importados(arquivo: Path, pacote: list[str]) -> list[list[str]]:
 def importadores(raiz: Path) -> dict[str, set[str]]:
     """``{unidade: unidades que a importam diretamente}``, lido dos imports de ``src/juscraper``.
 
-    Só entram unidades com arquivo: ``from ...utils import safe_path_component``
-    importa uma função, e não um módulo ``utils/safe_path_component``. Arquivo
+    Só entram unidades com arquivo: ``from ...common.caminhos import safe_path_component``
+    importa uma função, e não um módulo ``common/caminhos/safe_path_component``. Arquivo
     que não se lê (sintaxe quebrada no meio de uma edição) fica de fora, com aviso.
     """
     unidades = {

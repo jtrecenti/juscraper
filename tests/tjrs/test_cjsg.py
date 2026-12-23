@@ -1,8 +1,8 @@
 import pandas as pd
 import pytest
 
+from juscraper.common.cnj import CNJ_FORMATADO
 from juscraper.courts.tjrs.client import TJRSScraper
-from juscraper.utils.cnj import CNJ_FORMATADO
 
 
 @pytest.mark.integration

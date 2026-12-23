@@ -7,12 +7,12 @@ from urllib.parse import parse_qs, urlparse
 import pandas as pd
 from tqdm import tqdm
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
+from ...common.cnj import CNJ_FORMATADO_RE
+from ...common.texto import sem_acento
 from ...core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_RESPOSTA_INESPERADA, descrever_erro, falha_vira_linha
 from ...core.html import HtmlElement, css_first, css_select, element_classes, element_text, parse_html
 from ...core.parse_utils import esvaziar_data_ausente
-from ...utils.cnj import CNJ_FORMATADO_RE
-from ...utils.texto import sem_acento
 from .falhas_processo import (
     arquivos_e_falhas,
     avisar_falhas_de_processo,
@@ -132,7 +132,8 @@ def cpopg_parse_manager(
     if (root / 'cpopg').is_dir():
         root = root / 'cpopg'
     files, sem_arquivo = arquivos_e_falhas(root, arquivos_candidatos(root), pedidos)
-    parsed, falhas = _ler_arquivos(tqdm(files, desc="Processando documentos"))
+    with tqdm(files, desc="Processando documentos") as barra:
+        parsed, falhas = _ler_arquivos(barra)
     if not parsed and not sem_arquivo:
         raise _nothing_parsed_error(root, len(files), falhas)
     result = _com_falhas(parsed, falhas, sem_arquivo)

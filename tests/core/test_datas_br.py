@@ -132,7 +132,7 @@ def test_ler_data_hora_br_guarda_a_hora_com_a_regra_estrita(texto, esperado):
 # (arquivo, escopo) que podem ler ``DD/MM/AAAA`` sem ``ler_data_br``.
 PERMITIDOS = {
     # Entrada do usuário, tolerante de propósito (aceita "1/2/2024"); sai no formato do backend.
-    ("utils/params.py", "<módulo>"),
+    ("common/datas.py", "<módulo>"),
 }
 
 

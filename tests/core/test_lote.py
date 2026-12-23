@@ -1,4 +1,4 @@
-"""Contratos do laço comum dos downloads em lote (``juscraper.core.lote``)."""
+"""Contratos do laço comum dos downloads em lote (``juscraper.utils.lote``)."""
 import dataclasses
 import logging
 import sys
@@ -9,7 +9,7 @@ import pytest
 from juscraper.core.download import ErroDeGravacaoError, gravar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, ErroComMotivo
-from juscraper.core.lote import DownloadEmLote, baixar_em_lote, impressao_das_linhas, rotulo_da_linha
+from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, impressao_das_linhas, rotulo_da_linha
 from juscraper.utils.pagination import Chamada
 
 LOTE = DownloadEmLote(

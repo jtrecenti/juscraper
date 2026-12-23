@@ -18,7 +18,7 @@ propria, sem o mixin, tem ``relator`` conferido.
 Nos downloads em lote, cujo Output herda o do ``cjsg``/``cjpg`` de entrada,
 tambem nao contam os campos herdados de outro Output mapeado: sao conferidos no
 endpoint dele. As colunas que o lote acrescenta (o caminho e ``motivo_falha``)
-saem do :class:`~juscraper.core.lote.DownloadEmLote` que o metodo usa, e nao de
+saem do :class:`~juscraper.utils.lote.DownloadEmLote` que o metodo usa, e nao de
 string literal no parser.
 
 Endpoints sem campo proprio ficam fora da parametrizacao; endpoints cujo
@@ -70,7 +70,7 @@ OUTPUTS_MAPEADOS = tuple(dict.fromkeys(resolve(*entrada) for entrada in OUTPUT_S
 
 
 def _colunas_do_lote(par: SchemaMapeado) -> set[str]:
-    """Colunas que :func:`~juscraper.core.lote.baixar_em_lote` acrescenta; vazio fora do download em lote."""
+    """Colunas que :func:`~juscraper.utils.lote.baixar_em_lote` acrescenta; vazio fora do download em lote."""
     lote = lote_do_endpoint(par.raspador, par.endpoint)
     return {lote.coluna_caminho, COLUNA_MOTIVO_FALHA} if lote else set()
 

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from itertools import chain, islice, pairwise
 from typing import TypeGuard, overload
 
-from ...core.avisos import listar_com_resto
+from .avisos import listar_com_resto
 
 _PAGINAS_FORA_NO_AVISO = 5
 

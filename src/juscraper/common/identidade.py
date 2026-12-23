@@ -1,4 +1,4 @@
-"""Identidade da busca gravada no banco da retomada (:mod:`.retomada`).
+"""Identidade da busca gravada no banco da retomada (:mod:`~juscraper.utils.pagination.retomada`).
 
 Tribunal, método e parâmetros validados; campos de lista de ids marcados com
 :class:`ImpressaoNaIdentidade` entram pelo sha256 da lista, e campos de

@@ -11,8 +11,8 @@ from typing import Annotated, ClassVar
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from ...common.cnj import clean_cnj
 from ...schemas import AutoChunkMixin, DataConvertida, PaginasMixin, RetomadaMixin, TamanhoPagina
-from ...utils.cnj import clean_cnj
 from ...utils.params import informado
 
 

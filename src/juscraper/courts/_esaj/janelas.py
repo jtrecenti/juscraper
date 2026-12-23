@@ -24,7 +24,7 @@ from typing import Any, Literal
 import pandas as pd
 from pydantic import BaseModel
 
-from ...core.avisos import avisar
+from ...common.avisos import avisar
 from ...core.exceptions import ColetaParcialError
 from ...utils.pagination.chaves import chave_da_janela
 from ...utils.pagination.laco import coleta_completa
