@@ -110,8 +110,12 @@ _TJSC_EMENTA = "div.resultadoItem div.resValue.completo[id$='-EMENTA']"
 
 
 def _brutos(paginas: list[str], seletor: str) -> list[str]:
-    """HTML interno dos elementos de ``seletor`` nas páginas."""
-    soup = BeautifulSoup("".join(paginas), "lxml")
+    """HTML interno dos elementos de ``seletor`` nas páginas.
+
+    Com o ``html.parser``: no Windows, o ``lxml`` decodifica de novo a página do TJSC, e o
+    oráculo sai com o UTF-8 lido como Latin-1 ("ÇÃO" vira mojibake; CI da ``main`` de 23/12/2026).
+    """
+    soup = BeautifulSoup("".join(paginas), "html.parser")
     return [valor.decode_contents() for valor in soup.select(seletor)]
 
 
