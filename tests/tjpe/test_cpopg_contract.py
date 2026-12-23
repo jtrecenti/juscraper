@@ -36,17 +36,14 @@ from tests.tjpe._cpopg_contract import (
     BASE,
     CNJ,
     DETAIL_URL,
+    DOC_URL,
+    DOCUMENTO,
     LIST_URL,
     registrar_busca,
     registrar_detalhe,
     registrar_form,
 )
 
-DOC_URL = BASE + "ConsultaPublica/DetalheProcessoConsultaPublica/documentoSemLoginHTML.seam"
-# Corpo da peça: o visualizador real (``peca.html``, gravado por
-# ``tests/fixtures/capture/tjpe_cpopg.py``), que o download confere pelo link
-# "Gerar PDF" e grava sem mudar um byte.
-DOCUMENTO = load_sample_bytes("tjpe", "cpopg/peca.html")
 SEM_PLAYWRIGHT = ExtraAusenteError("playwright", "navegador", uso="a obtenção do cookie aws-waf-token", tribunal="TJPE")
 CNJ_FORMATADO = "0014700-69.2021.8.17.2370"
 # Segundo CNJ dos lotes; a busca devolve o mesmo sample.

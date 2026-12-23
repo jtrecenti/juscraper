@@ -300,6 +300,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
             ColetaParcialError: Quando parte das páginas de um diretório não
                 pode ser lida; ``.resultado`` traz as demais.
             ValueError: Quando nenhum arquivo do diretório pode ser lido.
+            FileNotFoundError: Quando ``path`` não existe.
         """
         return self._cjpg_parse(path)
 

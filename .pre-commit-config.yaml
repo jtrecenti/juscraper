@@ -11,7 +11,7 @@ repos:
         language: python
         additional_dependencies: [pydantic==2.14.1]
         pass_filenames: false
-        files: ^(status\.toml|scripts/gerar_status\.py|README\.md|docs/tribunais\.md)$
+        files: ^(status\.toml|scripts/gerar_status\.py|docs/status/README\.md)$
 
       # Limpa no lugar o notebook do commit; o teste de
       # tests/test_limpar_notebooks.py confere todos. Notebooks ficam no repositório com

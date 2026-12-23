@@ -201,10 +201,11 @@ def test_lista_de_relatores_que_nao_vem_levanta(mocker, corpo):
     mocker.patch("time.sleep")
     _add_relatores(json.dumps(corpo))
 
-    with pytest.raises(PaginaInesperadaError, match="lista de relatores do portal"):
+    with pytest.raises(PaginaInesperadaError, match="lista de relatores do portal") as erro:
         jus.scraper("tjba").cjsg("dano moral", paginas=1, relatores="VERA LUCIA FREIRE DE CARVALHO")
 
     assert len(responses.calls) == 1
+    assert (erro.value.tribunal, erro.value.etapa) == ("TJBA", "lista de relatores")
 
 
 @pytest.mark.parametrize("relatores", [[10], ["10"], ["ISABELA KRUSCHEWSKY PEDREIRA DA SILVA", " 7 "]])

@@ -116,7 +116,8 @@ class ComunicaCNJScraper(HTTPScraper):
 
         Returns:
             Uma linha por comunicação, com as chaves do JSON ``items`` da API
-                (``numero_processo``, ``siglaTribunal``, ``texto``, ``link``...).
+                (``siglaTribunal``, ``texto``, ``link``...), menos o número do
+                processo, que sai em ``processo``, no formato CNJ.
 
         Raises:
             TypeError: Filtro desconhecido.
@@ -254,4 +255,4 @@ def _comunicacoes(respostas: list[object]) -> pd.DataFrame:
 
 
 #: Colunas da busca sem resultado: a coluna garantida de ``OutputListarComunicacoesComunicaCNJ``.
-COLUNAS_BUSCA_VAZIA = ["numero_processo"]
+COLUNAS_BUSCA_VAZIA = ["processo"]

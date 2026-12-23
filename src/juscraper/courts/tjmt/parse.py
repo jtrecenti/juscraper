@@ -93,18 +93,18 @@ def _mapear_resultado(item: dict) -> dict:
     }
 
 
-def cjsg_parse(resultados_brutos: list, tipo_consulta: str = "Acordao") -> list[dict]:
+def cjsg_parse(resultados_brutos: list) -> list[dict]:
     """Extrai registros estruturados das respostas brutas da API do TJMT.
+
+    A resposta da API já traz o tipo de cada documento: a leitura é a mesma para
+    acórdãos e decisões monocráticas.
 
     Args:
         resultados_brutos: Lista de dicionários JSON brutos, um por página.
-        tipo_consulta: ``"Acordao"`` ou ``"DecisaoMonocratica"``. Não altera
-            o resultado: a resposta da API já traz o tipo de cada documento.
 
     Returns:
         Lista de dicionários planos prontos para ``pd.DataFrame``.
     """
-    _ = tipo_consulta
     registros = []
     for page_data in resultados_brutos:
         if not isinstance(page_data, dict):
@@ -116,12 +116,12 @@ def cjsg_parse(resultados_brutos: list, tipo_consulta: str = "Acordao") -> list[
     return registros
 
 
-def cjsg_tabela(resultados_brutos: list, tipo_consulta: str = "Acordao") -> pd.DataFrame:
+def cjsg_tabela(resultados_brutos: list) -> pd.DataFrame:
     """O DataFrame do ``cjsg``: :func:`cjsg_parse` nas colunas de ``CJSG_COLUMNS``, com as datas convertidas.
 
     A data gravada como :data:`DATA_AUSENTE` sai vazia, como a que veio ``null``.
     """
-    tabela = pd.DataFrame(cjsg_parse(resultados_brutos, tipo_consulta=tipo_consulta), columns=CJSG_COLUMNS)
+    tabela = pd.DataFrame(cjsg_parse(resultados_brutos), columns=CJSG_COLUMNS)
     return coerce_tjmt_date_columns(esvaziar_data_ausente(tabela, ["data_julgamento", "data_publicacao"], DATA_AUSENTE))
 
 

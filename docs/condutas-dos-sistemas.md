@@ -63,6 +63,7 @@ O viés não é aleatório. Tribunais inteiros desaparecem, e uma comparação e
 - **Formato aceito no filtro.** O TJRS e o TJSC só aceitam datas como `13/03/2025`. Em outro formato, a busca volta vazia. O TJRN só aceita `13-03-2025`, com hífen. Em outro formato, o filtro é descartado e a busca volta **sem filtro**.
 - **Qual data o filtro usa.** No TJPB, o filtro "data de julgamento" age sobre uma data interna de disponibilização, e vêm decisões de 2020 numa busca por 2023.
 - **Fuso horário.** O TJBA grava toda data às 3h da manhã no horário universal (meia-noite em Brasília). O TJDFT grava o instante exato em horário universal, e uma decisão de 13/11 à noite aparece como 14/11. O STM recorta o dia pelo horário universal, e um ato de 21h a 23h59 em Brasília cairia no dia seguinte (nos 40 dias medidos em 29/11/2026, nenhum documento tinha hora nessa faixa).
+- **Data que só um dos sistemas grava.** A busca de jurisprudência do TJRO junta os documentos do PJe e os de um sistema anterior, e só os do sistema anterior trazem a data de publicação. Em 23/12/2026, nos 100 primeiros resultados de "dano moral" de cada tipo de documento, ela vinha em 12 dos acórdãos e em 3 das decisões, todos do sistema anterior, e em nenhuma ementa, o tipo que a busca traz por padrão, nem em nenhuma sentença. Nos documentos do PJe, a data falta sem aviso, e quem conta decisões pela data de publicação perde quase todas. O juscraper entrega a data de publicação quando o portal a traz e a deixa vazia nos demais ([#1294](https://github.com/jtrecenti/juscraper/pull/1294)).
 - **Precisão.** O TJMT compara o fim do dia até o milésimo de segundo. Um filtro que termina em "23:59:59" deixa de fora o que foi publicado entre 23:59:59,001 e 23:59:59,999.
 - **Datas impossíveis.**
   - O TJMT registra 2.620 decisões monocráticas antigas com data de publicação 01/01/0001, e elas ficam fora de qualquer recorte de período. O juscraper entrega essa data vazia ([#1175](https://github.com/jtrecenti/juscraper/pull/1175)).
@@ -331,6 +332,16 @@ No TJBA, em 16/12/2026, três coletas de "dano moral" publicadas em 14/03/2024 (
 No +Jurisprudência do TJPE, o campo da ementa vem preenchido em parte dos acórdãos eletrônicos e nulo nos demais, conforme o ano: nos 100 primeiros acórdãos eletrônicos de "dano moral" julgados em março de cada ano, a ementa vinha em 100 de 2015, 2 de 2017, 18 de 2019, 72 de 2021, 89 de 2023, 90 de 2025 e 60 de 2026 (18/12/2026). As decisões monocráticas não têm o campo, e nos processos físicos o texto da decisão traz o dispositivo.
 
 *Fonte:* [#713](https://github.com/jtrecenti/juscraper/issues/713).
+
+### Ementa cortada em 2.000 caracteres
+
+**O que o sistema faz.** Na busca de jurisprudência do TJRN, a ementa dos acórdãos vindos do SAJ, o sistema antigo do tribunal, para em 2.000 caracteres, no meio da frase ou da palavra. Em 22/12/2026, nos 200 primeiros acórdãos do SAJ com "dano moral", 44 (22%) tinham a ementa com exatamente 2.000 caracteres, e nenhuma era maior. Fora dessa busca, o corte é mais raro: 9 de 240 acórdãos do SAJ, 30 por ano em oito anos de 2005 a 2020. Nos 200 primeiros do PJe, o sistema atual, nenhuma parava aí.
+
+**Por que passa despercebido.** Não há reticências nem aviso. Só chama atenção quem lê o fim do texto ou estranha tantas ementas do mesmo tamanho.
+
+**O efeito na pesquisa.** O fim da ementa costuma trazer o resultado do julgamento ("recurso conhecido e desprovido"). Quem classifica decisões só por ela perde o desfecho justamente nas mais longas. O texto completo vem na mesma resposta, em outro campo, e o juscraper o entrega na coluna `inteiro_teor`. Esse campo tem outra armadilha: em parte dos acórdãos do SAJ, vem sem nenhum acento ("Apelacao Civel"). Foram os 200 da busca por "dano moral" e 128 dos 240 da outra amostra. Procurar "apelação" na coluna `inteiro_teor` da tabela não acha essas decisões; tire os acentos dos dois lados antes de comparar. Os textos sem acento também começam com um cabeçalho que repete a ementa, e quem conta palavras a conta duas vezes.
+
+*Fontes:* [#226](https://github.com/jtrecenti/juscraper/issues/226) e [#1274](https://github.com/jtrecenti/juscraper/pull/1274) (medição de 22/12/2026).
 
 ### Linha de sentença sem a sentença
 

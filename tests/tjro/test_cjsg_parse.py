@@ -21,9 +21,9 @@ def _pagina(sample: str) -> dict[str, Any]:
 
 
 def _linha(df: pd.DataFrame, i: int) -> dict[str, Any]:
-    """A linha ``i`` como dicionário, sem ``data_publicacao``, que os samples trazem vazia (``NaT``)."""
+    """A linha ``i`` como dicionário, sem ``data_publicacao``, que os documentos do PJe trazem vazia (``NaT``)."""
     linha = {str(coluna): valor for coluna, valor in df.iloc[i].items()}
-    # ``dtpublicacao`` é ``null`` em todos os hits dos samples; a coluna sai convertida em data, vazia.
+    # ``dtpublicacao`` é ``null`` em todo documento do PJe; a coluna sai convertida em data, vazia.
     assert linha.pop("data_publicacao") is pd.NaT
     return linha
 
@@ -90,3 +90,33 @@ def test_hit_sem_numero_de_processo_fica_com_o_processo_vazio():
 
     assert df["processo"].tolist()[0] is None
     pd.testing.assert_frame_equal(df.drop(columns="processo"), tjro.cjsg_parse([pagina]).drop(columns="processo"))
+
+
+def test_data_de_publicacao_so_no_acordao_do_sistema_antigo():
+    """O portal preenche ``dtpublicacao`` só nos documentos do sistema antigo (``SDSG_*``), não nos do PJe.
+
+    ``acordaos_sistema_antigo.json`` traz acórdãos de 2017 dos dois sistemas. A
+    ``ementa`` fica fora: o sample guarda só os 500 primeiros caracteres do HTML,
+    que no sistema antigo são o cabeçalho da página.
+    """
+    df = jus.scraper("tjro").cjsg_parse([_pagina("acordaos_sistema_antigo.json")])
+
+    antigo = {str(coluna): valor for coluna, valor in df.iloc[0].items()}
+    del antigo["ementa"]
+    assert antigo == {
+        "processo": "0005711-88.2014.8.22.0007",
+        "tipo": "ACÓRDÃO",
+        "classe": "APELAÇÃO",
+        "orgao_julgador": "",
+        "orgao_julgador_colegiado": "2ª Câmara Cível",
+        "relator": "MARCOS ALAOR DINIZ GRANGEIA",
+        "assunto": "",
+        "data_julgamento": date(2017, 12, 14),
+        "data_publicacao": date(2017, 12, 18),
+        "grau_jurisdicao": 2,
+        "sistema_origem": "SDSG_ACORDAO",
+        "id_documento": "884686-SDSG_ACORDAO",
+    }
+    assert df.loc[df["sistema_origem"] == "PJESG", "id_documento"].tolist() == ["2966931-PJESG", "2035685-PJESG"]
+    assert df.loc[df["sistema_origem"] == "PJESG", "data_publicacao"].isna().all()
+    assert df.loc[df["sistema_origem"] == "SDSG_ACORDAO", "data_publicacao"].notna().all()
