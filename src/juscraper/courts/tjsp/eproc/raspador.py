@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import pandas as pd
 
-from ....core.avisos import avisar
+from ....common.avisos import avisar
 from ....core.exceptions import ColetaParcialError, PastaRecusadaError
 from ....core.failures import descrever_erro
 from ....utils.divisao_por_data import hoje

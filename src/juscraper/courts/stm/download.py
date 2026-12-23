@@ -7,7 +7,7 @@ from typing import Any
 
 import requests
 
-from juscraper.core.avisos import avisar
+from juscraper.common.avisos import avisar
 from juscraper.core.http import RequestFn
 from juscraper.utils.pagination import (
     AvisoVazio,

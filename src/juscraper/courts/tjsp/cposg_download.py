@@ -10,10 +10,10 @@ from typing import TYPE_CHECKING, Any, Protocol, cast
 
 import requests
 
+from ...common.cnj import clean_cnj, format_cnj
 from ...core.download import gravar_textos
 from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
 from ...core.http import RaspadorHTTP
-from ...utils.cnj import clean_cnj, format_cnj
 from .._esaj.falhas_processo import NaRetomada, baixar_processos
 from .._esaj.prazos import TIMEOUT as _TIMEOUT
 from .._esaj.processo import paginas_movimentacoes, processos_da_busca

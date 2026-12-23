@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
-from .celula import rotulo_da_celula
+from ..common.celula import rotulo_da_celula
 from .download import arquivo_ja_baixado, gravar_arquivo
 from .failures import (
     COLUNA_MOTIVO_FALHA,

@@ -14,9 +14,9 @@ from pydantic import BaseModel, ConfigDict, GetCoreSchemaHandler
 from pydantic.fields import FieldInfo
 from pydantic_core import CoreSchema, core_schema
 
-from ..core.celula import celula_vazia
-from ..utils.cnj import numero_de_processo_valido
-from ..utils.pagination import ImpressaoNaIdentidade
+from ..common.celula import celula_vazia
+from ..common.cnj import numero_de_processo_valido
+from ..common.identidade import ImpressaoNaIdentidade
 from .lote import IdsDoLote, Recusa
 
 
@@ -25,7 +25,7 @@ class NumeroDeProcessoConferido:
     """Validador e marca do campo de números de processo a consultar.
 
     Confere, no valor cru, o número solto (texto) por
-    :func:`~juscraper.utils.cnj.numero_de_processo_valido` e, com
+    :func:`~juscraper.common.cnj.numero_de_processo_valido` e, com
     ``na_lista``, também cada item da lista ou da tupla; o inválido levanta
     ``ValueError``, que o pydantic embrulha em ``ValidationError``. O número
     solto é conferido antes do tipo, que o guarda como lista; os itens, depois

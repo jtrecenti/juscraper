@@ -11,6 +11,7 @@ import pandas as pd
 import requests
 from pydantic import ValidationError
 
+from ...common.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...core.base import PastaDeDownloadMixin, recusar_kwargs_sem_efeito
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -27,7 +28,6 @@ from ...core.http import HTTPScraper
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
 from ...core.tls_navegador import montar_tls_navegador
-from ...utils.cnj import cnj_da_entrada, format_cnj, numero_de_processo_valido
 from ...utils.pagination.retomada import (
     OpcoesDaPasta,
     PastaDeRetomada,

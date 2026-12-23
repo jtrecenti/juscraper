@@ -28,7 +28,7 @@ import pytest
 from pydantic import BaseModel, ValidationError
 from pydantic.fields import FieldInfo
 
-from juscraper.core.celula import celula_vazia
+from juscraper.common.celula import celula_vazia
 from juscraper.schemas import NumeroDeProcessoConferido
 from juscraper.schemas.lote import IdsDoLote
 from tests.schemas._filtro_de_lista_sem_item_vazio import _tem_lista

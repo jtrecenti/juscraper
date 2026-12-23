@@ -8,7 +8,7 @@ devolveu 404 (``index_not_found_exception``). Nao confundir com o TJDFT (Justica
 Estadual), cujo alias e `api_publica_tjdft`.
 """
 
-from ...utils.cnj import clean_cnj
+from ...common.cnj import clean_cnj
 
 ID_JUSTICA_TRIBUNAL_TO_ALIAS = {
     # Justiça Estadual (id_justica="8")

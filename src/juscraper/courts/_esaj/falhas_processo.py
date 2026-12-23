@@ -22,7 +22,8 @@ from typing import TYPE_CHECKING, NamedTuple
 
 import pandas as pd
 
-from ...core.celula import celula_vazia, rotulo_da_celula
+from ...common.celula import celula_vazia, rotulo_da_celula
+from ...common.cnj import clean_cnj, format_cnj, numero_de_processo_valido
 from ...core.download import gravar_textos
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -33,7 +34,6 @@ from ...core.failures import (
     consultar_em_lote,
     motivo_do_item,
 )
-from ...utils.cnj import clean_cnj, format_cnj, numero_de_processo_valido
 from .processo import SINAL_NAO_ENCONTRADO
 from .tentativas import TentativasEsgotadasError
 

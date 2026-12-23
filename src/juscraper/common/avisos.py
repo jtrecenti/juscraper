@@ -40,7 +40,7 @@ def avisar(mensagem: str, categoria: type[Warning] = UserWarning) -> None:
 def listar_com_resto(primeiros: Sequence[str], total: int, resto: Callable[[int], str] = str) -> str:
     """Os ``primeiros`` de ``total`` itens, separados por vírgula, e ``" e mais <n>"`` quando há mais.
 
-    O corte "e mais N" das mensagens que listam páginas (``utils/pagination/selecao.py``),
+    O corte "e mais N" das mensagens que listam páginas (``common/selecao.py``),
     arquivos (``utils/pagination/retomada.py``) e dias (``utils/divisao_por_data.py``);
     cada uma escolhe quantos lista. ``resto`` escreve o número que sobra, com a
     unidade quando ela muda com ele (``"1 dia"``, ``"3 dias"``). A lista de falhas

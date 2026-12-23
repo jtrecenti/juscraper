@@ -4,7 +4,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from ...utils.cnj import clean_cnj
+from ...common.cnj import clean_cnj
 
 if TYPE_CHECKING:
     from .schemas import InputListarComunicacoesComunicaCNJ
