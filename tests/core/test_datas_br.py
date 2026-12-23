@@ -233,3 +233,23 @@ def test_data_do_usuario_so_por_ler_data_usuario():
 )
 def test_ler_data_iso_so_aaaa_mm_dd(texto, esperado):
     assert ler_data_iso(texto) == esperado
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        # PJe (dataDistribuicao): com milissegundos, com e sem fuso.
+        ("2021-12-22T10:25:23.531", date(2021, 12, 22)),
+        ("2021-12-22T23:10:17-03:00", date(2021, 12, 22)),
+        ("2021-12-22T23:10:17Z", date(2021, 12, 22)),
+        ("2021-12-22T10:25", date(2021, 12, 22)),
+        ("2021-12-22", date(2021, 12, 22)),
+        ("8201-01-01T00:00:00", date(8201, 1, 1)),
+        ("2021-12-22Tlixo", None),
+        ("2021-12-22T25:00:00", None),
+        ("2021-12-22 10:25:23", None),
+        ("2021-02-30T10:00", None),
+    ],
+)
+def test_ler_data_iso_com_hora_confere_e_descarta_a_hora(texto, esperado):
+    assert ler_data_iso(texto, com_hora=True) == esperado
