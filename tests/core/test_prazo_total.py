@@ -6,6 +6,7 @@ Todo pedido HTTP do pacote sai por uma ``SessaoComPrazo``, com ``timeout``: o ``
 from __future__ import annotations
 
 import ast
+import gc
 import threading
 import time
 from functools import partial
@@ -88,8 +89,10 @@ def test_corpo_que_chega_acima_da_vazao_minima_passa_do_prazo_total(monkeypatch)
     prazo em 2 s (64 KB a 32 KB/s); os dois seguintes, a cada 0,25 s depois do ``accept``: o último chega
     depois do prazo sem a extensão, qualquer que seja a demora até o ``accept``.
 
-    Com 0,15 s de prazo, o runner lento do CI não trouxe o primeiro pedaço a tempo. As esperas do servidor
-    são de ``Event.wait``, como as das gotas: 0,5 s de ``time.sleep`` passariam da guarda de 0,3 s.
+    Com 0,15 s de prazo, o primeiro pedaço não chegou a tempo numa rodada do CI. O GC fica parado durante
+    o pedido, porque a coleta da geração 2 num worker da suíte inteira chega a 1 s com todas as threads
+    paradas; os 0,4 s são a folga para o resto da demora do runner. As esperas do servidor são de
+    ``Event.wait``, como as das gotas: 0,5 s de ``time.sleep`` passariam da guarda de 0,3 s.
     """
     monkeypatch.setattr("juscraper.core.sessao.LEITURAS_NO_PRAZO_TOTAL", 0)
     prazo = 0.4
@@ -102,10 +105,16 @@ def test_corpo_que_chega_acima_da_vazao_minima_passa_do_prazo_total(monkeypatch)
             nunca.wait(0.25)
             conexao.enviar(pedaco)
 
-    with servidor_local(atender) as servidor:
-        inicio = time.monotonic()
-        resposta = SessaoComPrazo().get(servidor.url, timeout=(prazo, 1.0))
-        duracao = time.monotonic() - inicio
+    gc_ligado = gc.isenabled()
+    gc.disable()
+    try:
+        with servidor_local(atender) as servidor:
+            inicio = time.monotonic()
+            resposta = SessaoComPrazo().get(servidor.url, timeout=(prazo, 1.0))
+            duracao = time.monotonic() - inicio
+    finally:
+        if gc_ligado:
+            gc.enable()
 
     assert len(resposta.content) == 3 * len(pedaco)
     assert duracao > prazo
