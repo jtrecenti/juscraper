@@ -177,13 +177,18 @@ def _baixar_linha(baixar: Callable[[Any], str], lote: DownloadEmLote, metodo: st
     return _Download(None, falha.motivo)
 
 
-def _arquivo_sumiu(coluna_caminho: str, retomada: Retomada, posicao: int) -> bool:
-    """A linha gravada sem falha cujo arquivo sumiu do caminho gravado (ou ficou vazio): a retomada baixa de novo.
+def arquivo_sumiu(coluna_caminho: str, retomada: Retomada, posicao: int) -> bool:
+    """O item gravado sem falha com um arquivo que sumiu do caminho gravado (ou ficou vazio): a retomada o refaz.
 
-    O arquivo conta como no download avulso, por :func:`~juscraper.core.download.arquivo_ja_baixado`.
+    É o ``refazer`` de :class:`~juscraper.utils.consulta_em_lote.LoteDeItens`
+    dos lotes que gravam arquivo. ``coluna_caminho`` traz o caminho de um
+    arquivo (``caminho_inteiro_teor``) ou a lista deles (as ``pecas`` do
+    ``cpopg``), e basta um faltar. O arquivo conta como no download avulso, por
+    :func:`~juscraper.core.download.arquivo_ja_baixado`.
     """
-    caminho = retomada.valor_gravado(posicao, coluna_caminho)
-    return not celula_vazia(caminho) and not arquivo_ja_baixado(Path(str(caminho)))
+    gravado = retomada.valor_gravado(posicao, coluna_caminho)
+    caminhos = gravado if isinstance(gravado, list) else [gravado]
+    return any(not celula_vazia(caminho) and not arquivo_ja_baixado(Path(str(caminho))) for caminho in caminhos)
 
 
 def impressao_das_linhas(tabela: pd.DataFrame, colunas: Iterable[str]) -> str:
@@ -219,7 +224,7 @@ def _baixar_com_pasta(
         sleep_time=0,
         encerrar=_pelos_motivos(lote.encerrar),
         tabela_do_item=linha_da_tabela,
-        refazer=partial(_arquivo_sumiu, lote.coluna_caminho),
+        refazer=partial(arquivo_sumiu, lote.coluna_caminho),
     )
     pasta = baixar_com_retomada(
         inp,
