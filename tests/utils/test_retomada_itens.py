@@ -17,14 +17,10 @@ import pandas as pd
 import pytest
 
 from juscraper.core.exceptions import ColetaParcialError
-from juscraper.core.failures import (
-    MOTIVO_BLOQUEIO_ANTI_BOT,
-    MOTIVO_RESPOSTA_INESPERADA,
-    LoteDeItens,
-    consultar_em_lote,
-)
+from juscraper.core.failures import MOTIVO_BLOQUEIO_ANTI_BOT, MOTIVO_RESPOSTA_INESPERADA
 from juscraper.core.pecas import consultas_da_tabela
 from juscraper.schemas import RetomadaMixin
+from juscraper.utils.consulta_em_lote import LoteDeItens, consultar_em_lote
 from juscraper.utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from juscraper.utils.pagination import Chamada, baixar_com_retomada, tabela_da_retomada, tabelas_da_retomada
 from juscraper.utils.pagination.pasta import BANCO

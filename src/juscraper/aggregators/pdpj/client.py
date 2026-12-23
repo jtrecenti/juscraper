@@ -24,7 +24,6 @@ from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_NAO_ENCONTRADO,
     STATUS_CONSULTA_FALHA,
-    LoteDeItens,
     anotando_falhas_anteriores,
     avisar_falhas,
     capturar_falha_do_item,
@@ -36,6 +35,7 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import clean_document_text, tabela
+from ...utils.consulta_em_lote import LoteDeItens
 from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item, impressao_das_linhas
 from ...utils.pagination import (
     Chamada,

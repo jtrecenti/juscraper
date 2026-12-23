@@ -10,7 +10,7 @@ from tests._helpers import load_sample_bytes
 ID = "fde435a51e657229ddd7f670b2a704e3"  # o acórdão de cjsg/single_page.html
 
 
-def _modal(
+def registrar_modal(
     id_documento: str,
     tipo: str,
     sample: str | None = None,

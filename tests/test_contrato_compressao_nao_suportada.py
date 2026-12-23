@@ -17,7 +17,7 @@ import responses
 from responses.matchers import query_param_matcher
 
 import juscraper as jus
-from juscraper.core.http import CompressaoNaoSuportadaError
+from juscraper.core.sessao import CompressaoNaoSuportadaError
 from tests._helpers import chamadas_para, load_sample_bytes, rotas_enviadas
 from tests.fixtures.capture._esaj_cpopg import parametros_da_busca
 from tests.fixtures.capture.tjac import CPOPG_CNJ

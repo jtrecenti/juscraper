@@ -20,7 +20,7 @@ from juscraper.courts._trf.download import extract_documento_urls
 from juscraper.courts._trf.parse import parse_detail
 from tests._helpers import AKAMAI_ACCESS_DENIED, chamadas_para, params_enviados, relogio_do_intervalo, urls_enviadas
 from tests._trf._samples import cpopg_html
-from tests.trf5._cpopg import CNJ, CNJ_AUSENTE, DOC_URL, DOCUMENTO, _peca, _registrar_ate_o_detalhe
+from tests.trf5._cpopg import CNJ, CNJ_AUSENTE, DOC_URL, DOCUMENTO, _peca, registrar_ate_o_detalhe
 
 
 def _detalhe() -> str:
@@ -30,7 +30,7 @@ def _detalhe() -> str:
 
 def _ate_o_detalhe() -> None:
     """Formulário e busca com um resultado do TRF5, e o detalhe de duas peças."""
-    _registrar_ate_o_detalhe("detail_normal.html", tribunal="_trf")
+    registrar_ate_o_detalhe("detail_normal.html", tribunal="_trf")
 
 
 @responses.activate

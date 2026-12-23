@@ -27,6 +27,7 @@ PESADOS = (
     "bs4",
     "playwright",
     "juscraper.core.http",
+    "juscraper.core.sessao",
     "juscraper.core.html",
     "juscraper.core.download",
     "juscraper.utils.pagination",

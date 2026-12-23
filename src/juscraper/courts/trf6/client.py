@@ -21,16 +21,13 @@ from ...core.base import BaseScraper, exigir_inteiro_positivo, recusar_argumento
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_CAPTCHA_ESGOTADO,
-    LoteDeItens,
     avisar_falhas_de_processos,
-    consultar_em_lote,
-    consultar_processo,
     exemplos_do_aviso,
     linha_com_colunas,
-    linhas_de_processos,
 )
-from ...core.http import nova_sessao, timeout_em_tupla, timeout_valido
 from ...core.pecas import avisar_falhas_da_tabela
+from ...core.sessao import nova_sessao, timeout_em_tupla, timeout_valido
+from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
 from ...utils.pagination import (
     OpcoesDaPasta,
     PastaDeRetomada,

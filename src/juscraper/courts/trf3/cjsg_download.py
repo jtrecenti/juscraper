@@ -19,8 +19,9 @@ from ...common.opcoes import Opcao, Opcoes
 from ...common.texto import chave_de_comparacao
 from ...core.anti_bot import BROWSER_HEADERS
 from ...core.html import HtmlElement, css_first, css_select, element_text, parse_html
-from ...core.http import RequestFn, nova_sessao
-from ...core.tls_navegador import TLSNavegadorAdapter, montar_tls_navegador, tls_navegador_disponivel
+from ...core.http import RequestFn
+from ...core.sessao import nova_sessao
+from ...core.tls import TLSNavegadorAdapter, montar_tls_navegador, tls_navegador_disponivel
 from ...utils.pagination import (
     AvisoVazio,
     ConferenciaDePaginas,

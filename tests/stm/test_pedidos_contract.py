@@ -13,12 +13,12 @@ from juscraper.courts.stm.listar_sessoes_parse import EPROC_URL
 from juscraper.courts.stm.sessoes_download import ACAO_PAUTA, ACAO_SESSOES
 from tests._helpers import corpo_form_enviado, load_sample, params_enviados, timeout_enviado
 from tests.stm._cjsg import add_page
-from tests.stm._inteiro_teor_contract import URL_EPROC, _pdf
-from tests.stm._modais_contract import ID, _modal
+from tests.stm._inteiro_teor_contract import URL_EPROC, registrar_pdf
+from tests.stm._modais_contract import ID, registrar_modal
 from tests.stm._movimentacoes_contract import COM_DOCUMENTO, COMPLEMENTO_E_DOCUMENTO
-from tests.stm._movimentacoes_contract import _add as _add_movimentacoes
-from tests.stm._processos_contract import AER_FISICO, _add_aer
-from tests.stm._sessoes_contract import OUTRA_SESSAO, SESSAO_GRANDE, _add_pauta, _add_sessoes, _json
+from tests.stm._movimentacoes_contract import registrar_movimentacoes as _add_movimentacoes
+from tests.stm._processos_contract import AER_FISICO, add_aer
+from tests.stm._sessoes_contract import OUTRA_SESSAO, SESSAO_GRANDE, add_pauta, add_sessoes, amostra_json
 
 pytestmark = pytest.mark.usefixtures("pausas")  # o relógio do intervalo parado, sem dormir
 
@@ -28,16 +28,16 @@ def _cjsg() -> None:
 
 
 def _processos() -> None:
-    _add_aer(1)
-    _add_aer(2)
+    add_aer(1)
+    add_aer(2)
 
 
 def _sessoes() -> None:
-    _add_sessoes(1, _json("sessoes/primeiro_trimestre_2024.json"))
+    add_sessoes(1, amostra_json("sessoes/primeiro_trimestre_2024.json"))
 
 
 def _pauta() -> None:
-    _add_pauta(SESSAO_GRANDE, 0, _json("pautas/pauta_38_processos.json"))
+    add_pauta(SESSAO_GRANDE, 0, amostra_json("pautas/pauta_38_processos.json"))
 
 
 # Perfil, como registrar a resposta e a chamada que a pede.
@@ -46,7 +46,7 @@ _CASOS = [
     pytest.param("processos", _processos, lambda stm, _: stm.listar_processos(**AER_FISICO), id="processos"),
     pytest.param(
         "modais",
-        lambda: _modal(ID, "notas", "notas.html"),
+        lambda: registrar_modal(ID, "notas", "notas.html"),
         lambda stm, _: stm.baixar_modais([ID], tipos=["notas"]),
         id="modais",
     ),
@@ -60,7 +60,7 @@ _CASOS = [
     pytest.param("sessoes", _pauta, lambda stm, _: stm.pautas(SESSAO_GRANDE), id="pautas"),
     pytest.param(
         "inteiro_teor",
-        lambda: _pdf(URL_EPROC),
+        lambda: registrar_pdf(URL_EPROC),
         lambda stm, pasta: stm.baixar_inteiro_teor(URL_EPROC, pasta),
         id="inteiro_teor",
     ),
@@ -111,7 +111,7 @@ def test_formulario_da_lista_de_sessoes_e_da_pauta_como_os_da_tela_do_eproc():
 @responses.activate
 def test_modal_sem_charset_e_lido_em_utf8():
     """Sem ``charset``, o ``requests`` leria o modal em latin-1; o portal manda UTF-8."""
-    _modal(ID, "notas", "notas.html", content_type="text/html")
+    registrar_modal(ID, "notas", "notas.html", content_type="text/html")
 
     df = jus.scraper("stm", sleep_time=0).baixar_modais([ID], tipos=["notas"])
 
@@ -121,13 +121,13 @@ def test_modal_sem_charset_e_lido_em_utf8():
 @responses.activate
 def test_lotes_esperam_o_sleep_time_entre_os_pedidos(pausas):
     """Entre as pautas, entre as movimentações e entre os modais de dois itens, a mesma espera."""
-    pauta = _json("pautas/pauta_38_processos.json")
-    _add_pauta(SESSAO_GRANDE, 0, pauta)
-    _add_pauta(OUTRA_SESSAO, 0, pauta)
+    pauta = amostra_json("pautas/pauta_38_processos.json")
+    add_pauta(SESSAO_GRANDE, 0, pauta)
+    add_pauta(OUTRA_SESSAO, 0, pauta)
     _add_movimentacoes(COM_DOCUMENTO, "com_documento.html")
     _add_movimentacoes(COMPLEMENTO_E_DOCUMENTO, "complemento_e_documento.html")
-    _modal(ID, "notas", "notas.html")
-    _modal(ID, "thesaurus", "thesaurus.html")
+    registrar_modal(ID, "notas", "notas.html")
+    registrar_modal(ID, "thesaurus", "thesaurus.html")
     stm = jus.scraper("stm", sleep_time=3)
 
     stm.pautas([SESSAO_GRANDE, OUTRA_SESSAO])
@@ -141,11 +141,11 @@ def test_lotes_esperam_o_sleep_time_entre_os_pedidos(pausas):
 @responses.activate
 def test_trechos_da_pauta_esperam_o_sleep_time(pausas):
     """A pauta que veio com menos processos que o ``recordsTotal`` pede o trecho seguinte depois da espera."""
-    pauta = _json("pautas/pauta_38_processos.json")
+    pauta = amostra_json("pautas/pauta_38_processos.json")
     primeiro = dict(pauta, data=pauta["data"][:20])
     segundo = dict(pauta, data=pauta["data"][20:])
-    _add_pauta(SESSAO_GRANDE, 0, primeiro)
-    _add_pauta(SESSAO_GRANDE, 20, segundo)
+    add_pauta(SESSAO_GRANDE, 0, primeiro)
+    add_pauta(SESSAO_GRANDE, 20, segundo)
 
     df = jus.scraper("stm", sleep_time=3).pautas(SESSAO_GRANDE)
 
@@ -161,7 +161,7 @@ def test_cjsg_sem_pesquisa_e_recusado_antes_do_pedido():
 
 @responses.activate
 def test_listar_processos_pede_so_as_paginas_pedidas():
-    _add_aer(1)
+    add_aer(1)
 
     df = jus.scraper("stm", sleep_time=0).listar_processos(**AER_FISICO, paginas=1)
 

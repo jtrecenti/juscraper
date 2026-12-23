@@ -16,7 +16,7 @@ CD_PROCESSO, CD_FORO, CD_DOCUMENTO = "3I0006RUY0000", "126", "167379827"
 _PASTA = json.loads(load_sample("tjsp", "documentos/redirecionamentos.json"))[f"sentenca_{CD_DOCUMENTO}"]
 
 
-def _registrar_sentenca(cd_documento=CD_DOCUMENTO, pdf=PDF_FALSO):
+def registrar_sentenca(cd_documento=CD_DOCUMENTO, pdf=PDF_FALSO):
     responses.add(
         responses.GET,
         f"{ESAJ}/cjpg/obterArquivo.do",

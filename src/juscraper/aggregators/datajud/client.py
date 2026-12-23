@@ -13,16 +13,12 @@ from pydantic import ValidationError
 from tqdm.auto import tqdm
 
 from ...core.exceptions import ColetaParcialError, CredencialRecusadaError
-from ...core.failures import (
-    LoteDeItens,
-    capturar_falha_do_item,
-    e_token_invalido,
-    repetir_resolve,
-    texto_do_erro,
-)
-from ...core.http import HTTPScraper, RequestPolicy, timeout_valido
+from ...core.failures import capturar_falha_do_item, repetir_resolve, texto_do_erro
+from ...core.http import HTTPScraper, RequestPolicy
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.parse_utils import juntar_tabelas
+from ...core.sessao import timeout_valido
+from ...utils.consulta_em_lote import LoteDeItens
 from ...utils.lote import ColetaPorItem, LinhasDoItem, coletar_linhas_por_item
 from ...utils.pagination import (
     ColetaPorCursor,
@@ -405,7 +401,7 @@ class DatajudScraper(HTTPScraper):
                 frame = exc.resultado
                 parciais.append((alias, exc))
             except requests.HTTPError as exc:
-                if e_token_invalido(exc):  # A chave inválida recusa todos os aliases.
+                if isinstance(exc, CredencialRecusadaError):  # A chave inválida recusa todos os aliases.
                     anotar_chave_recusada(
                         exc,
                         parciais,

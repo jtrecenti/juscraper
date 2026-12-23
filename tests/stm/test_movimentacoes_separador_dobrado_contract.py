@@ -6,7 +6,7 @@ import responses
 import juscraper as jus
 from tests._helpers import load_sample, trocar
 from tests.stm._movimentacoes_contract import COM_DOCUMENTO
-from tests.stm._movimentacoes_contract import _add as _add_movimentacoes
+from tests.stm._movimentacoes_contract import registrar_movimentacoes as _add_movimentacoes
 
 _PRIMEIRO_SEPARADOR = "<span class='tab'>CAIXA Nº 252 DES.</span><hr/>"
 

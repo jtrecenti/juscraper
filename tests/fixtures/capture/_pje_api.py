@@ -49,7 +49,7 @@ def gravador(scraper: Any, cenario: str, dest: Path, logger: logging.Logger) -> 
 
     def request_fn(method: str, url: str, **kwargs: Any) -> requests.Response:
         # A captura passa pelo retry do próprio raspador, que não é público.
-        resp: requests.Response = scraper._request_with_retry(method, url, **kwargs)  # noqa: SLF001
+        resp: requests.Response = scraper._request_with_retry(method, url, **kwargs)  # noqa: SLF001 - ver acima
         nome = nome_arquivo(cenario, url, kwargs.get("params"))
         corpo = json.dumps(resp.json(), ensure_ascii=False, indent=1) + "\n"
         dump(dest / nome, corpo.encode("utf-8"))
@@ -107,6 +107,6 @@ def capturar_peca(
     """Grava em ``destino`` o PDF do primeiro documento do processo ``bruto``."""
     id_documento = bruto["documentos"][0]["result"][0]["id"]
     # Passa pelo retry do próprio raspador, que não é público.
-    pdf = baixar_documento(scraper._request_with_retry, app, id_documento, bruto["busca"]["idProcesso"])  # noqa: SLF001
+    pdf = baixar_documento(scraper._request_with_retry, app, id_documento, bruto["busca"]["idProcesso"])  # noqa: SLF001 - ver acima
     dump(destino, pdf)  # grava o PDF fictício, com o cabeçalho do original
     logger.info("[%s] %s (%d bytes)", app.tribunal.lower(), destino.relative_to(destino.parents[1]), len(pdf))

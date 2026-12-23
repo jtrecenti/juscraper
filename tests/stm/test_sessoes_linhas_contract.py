@@ -15,7 +15,7 @@ import pytest
 import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.stm.pautas_parse import ConsultaDePauta
-from tests.stm._sessoes_contract import SESSAO_GRANDE, _json
+from tests.stm._sessoes_contract import SESSAO_GRANDE, amostra_json
 
 _EPROC = "https://eproc2g.stm.jus.br/eproc_2g_prod/externo_controlador.php"
 
@@ -72,12 +72,12 @@ _PRIMEIRA_SESSAO = {
 
 
 def test_sessao_sai_com_a_linha_inteira():
-    assert _sessoes(_json("sessoes/primeiro_trimestre_2024.json"))[0] == _PRIMEIRA_SESSAO
+    assert _sessoes(amostra_json("sessoes/primeiro_trimestre_2024.json"))[0] == _PRIMEIRA_SESSAO
 
 
 def test_sessao_com_ata_e_sem_quorum():
     """O link da ata sai absoluto como o da pauta; a sessão sem a lista do quórum sai com a lista vazia."""
-    pagina = _json("sessoes/primeiro_trimestre_2024.json")
+    pagina = amostra_json("sessoes/primeiro_trimestre_2024.json")
     registro = pagina["data"][0]
     registro["LinkRelatorioAta"] = registro["LinkRelatorioPauta"].replace("pauta_sessao_julgamento", "ata_sessao")
     del registro["NomesParticipantesQuorum"]
@@ -110,7 +110,7 @@ _PRIMEIRO_DA_PAUTA = {
 
 
 def test_pauta_sai_com_as_linhas_inteiras_e_os_inteiros_como_int64():
-    df = _pautas(ConsultaDePauta(SESSAO_GRANDE, [_json("pautas/pauta_38_processos.json")], None))
+    df = _pautas(ConsultaDePauta(SESSAO_GRANDE, [amostra_json("pautas/pauta_38_processos.json")], None))
 
     assert len(df) == 38
     assert [str(df["ordem"].dtype), str(df["sigilo"].dtype)] == ["Int64", "Int64"]
@@ -139,7 +139,7 @@ def test_pauta_sai_com_as_linhas_inteiras_e_os_inteiros_como_int64():
 @pytest.mark.parametrize("total", ["38 registros", None], ids=["total-em-texto", "sem-total"])
 def test_pagina_fora_do_datatables_levanta_com_a_etapa(ler, etapa, total):
     """``recordsTotal`` que não é número não vira página lida: o erro diz o tribunal e a etapa."""
-    pagina = _json("pautas/pauta_38_processos.json")
+    pagina = amostra_json("pautas/pauta_38_processos.json")
     pagina["recordsTotal"] = total
 
     with pytest.raises(PaginaInesperadaError, match=f"STM {etapa}: a resposta do eproc") as erro:
