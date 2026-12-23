@@ -95,13 +95,17 @@ def _descartar_na_transacao(conn: sqlite3.Connection, chave: str, *, incluir_sub
         n = conn.execute("SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0 AND parte = ?", (chave,)).fetchone()[0]
         conn.execute("DELETE FROM unidades WHERE parte = ?", (chave,))
         return int(n)
-    parametros = (chave, chave, f"{chave}/%")
+    # O prefixo das subpartes se compara literal (``substr``): no ``LIKE``, o ``_`` e o ``%`` do nome casariam
+    # qualquer caractere, e a caixa das letras ASCII não contaria, alcançando as subpartes de outra parte.
+    prefixo = (len(chave) + 1, f"{chave}/")
+    parametros = (chave, chave, *prefixo)
     n = conn.execute(
-        "SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0 AND (? = '' OR parte = ? OR parte LIKE ?)", parametros
+        "SELECT COUNT(*) FROM unidades WHERE ordem_tabela = 0 AND (? = '' OR parte = ? OR substr(parte, 1, ?) = ?)",
+        parametros,
     ).fetchone()[0]
-    conn.execute("DELETE FROM unidades WHERE ? = '' OR parte = ? OR parte LIKE ?", parametros)
+    conn.execute("DELETE FROM unidades WHERE ? = '' OR parte = ? OR substr(parte, 1, ?) = ?", parametros)
     if chave:
-        conn.execute("DELETE FROM partes WHERE chave LIKE ?", (f"{chave}/%",))
+        conn.execute("DELETE FROM partes WHERE substr(chave, 1, ?) = ?", prefixo)
         conn.execute("UPDATE partes SET filhas = NULL, concluida = 0 WHERE chave = ?", (chave,))
     else:
         conn.execute("DELETE FROM partes WHERE chave != ''")
@@ -220,14 +224,17 @@ class Retomada:
         """``(unidade_seguinte, cursor)`` de onde a busca por cursor continua; ``None`` se concluída."""
         if self.concluida:
             return None
-        gravadas = self.gravadas()
-        if not gravadas:
+        ultima = self._estado.db().execute(
+            "SELECT numero, cursor FROM unidades WHERE parte = ? AND ordem_tabela = 0 ORDER BY numero DESC LIMIT 1",
+            (self._chave(),),
+        ).fetchone()
+        if ultima is None:
             return 1, None
-        ultima = max(gravadas)
-        if gravadas[ultima].cursor is None:
+        numero, cursor = ultima
+        if cursor is None:
             self.concluir()
             return None
-        return ultima + 1, gravadas[ultima].cursor
+        return int(numero) + 1, json.loads(cursor)
 
     # ------------------------------------------------------------------ estado da parte
 

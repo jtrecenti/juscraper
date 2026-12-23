@@ -867,6 +867,21 @@ def test_descartar_tira_as_unidades_da_parte_da_leitura(tmp_path):
     pd.testing.assert_frame_equal(_da_pasta(tmp_path, lambda _: _tabela()), _tabela("x", "raiz"))
 
 
+def test_limpar_subpartes_nao_alcanca_parte_de_nome_parecido(tmp_path):
+    """O prefixo das subpartes é literal: ``_`` e ``%`` do nome e a caixa das letras não alcançam outra parte."""
+    inp = _Entrada(retomada=tmp_path)
+    vizinhas = ("aXb", "A_B", "a_bc", "100%x")
+    with abrir_retomada(inp, tribunal="TESTE", metodo="cjsg") as retomada:
+        assert retomada is not None
+        for parte in ("a_b", "100%", *vizinhas):
+            retomada.registrar_totais(None, 1, janela=f"{parte}/c")
+            retomada.gravar(1, _tabela(parte), (1, [parte]), extras=ExtrasDaUnidade(janela=f"{parte}/c"))
+        assert retomada.descartar("a_b", incluir_subpartes=True) == 1
+        assert retomada.descartar("100%", incluir_subpartes=True) == 1
+        assert [parte for parte in vizinhas if retomada.gravadas(f"{parte}/c")] == list(vizinhas)
+        assert [retomada.total(f"{parte}/c") for parte in vizinhas] == [1, 1, 1, 1]
+
+
 def test_atualizar_total_esquece_na_pasta_os_totais_das_subpartes(tmp_path):
     """O total que mudou tira da leitura as unidades da janela e das subpartes dela, e esquece os totais delas."""
     inp = _Entrada(retomada=tmp_path)

@@ -8,11 +8,8 @@ formato sem mudar ``FORMATO``; este teste reprova a mudança que deixaria de abr
 
 from __future__ import annotations
 
-import json
 import shutil
-import sqlite3
 import warnings
-from contextlib import closing
 from datetime import date
 from pathlib import Path
 
@@ -20,6 +17,7 @@ import pandas as pd
 import pytest
 
 from juscraper.utils.pagination import Retomada, tabela_da_retomada, tabelas_da_retomada
+from tests._helpers import meta_da_retomada
 
 PASTA = Path(__file__).parent / "pasta_formato_1"
 
@@ -31,18 +29,10 @@ def pasta(tmp_path: Path) -> Path:
     return destino
 
 
-def _identidade(pasta: Path) -> dict[str, object]:
-    with closing(sqlite3.connect(pasta / "retomada.sqlite")) as conn:
-        identidade: dict[str, object] = json.loads(
-            conn.execute("SELECT valor FROM meta WHERE chave = 'identidade'").fetchone()[0]
-        )
-    return identidade
-
-
 def _abrir(pasta: Path) -> Retomada:
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message=".*foi gravada pelo juscraper")
-        return Retomada(pasta, _identidade(pasta))
+        return Retomada(pasta, meta_da_retomada(pasta, "identidade"))
 
 
 def test_pasta_gravada_pela_versao_anterior_e_lida_na_ordem(pasta):
