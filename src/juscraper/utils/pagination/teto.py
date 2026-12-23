@@ -5,7 +5,7 @@ página além dele e o corte do total que passa dele (TJBA, TJMT, TJPB, TJRO).
 O portal cuja contagem para num teto, em que o total real fica desconhecido
 (ComunicaCNJ, TJPA, TJPE, e o Falcão, que entrega 200 e conta até 10000), se
 declara pela ``BuscaComTeto`` (``teto_da_contagem``), de que saem os avisos
-desse caso (:meth:`~juscraper.utils.busca_com_teto.BuscaComTeto.avisar_contagem_no_teto`).
+desse caso (:meth:`~juscraper.utils.divisao.BuscaComTeto.avisar_contagem_no_teto`).
 """
 from __future__ import annotations
 

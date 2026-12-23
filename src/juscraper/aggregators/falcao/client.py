@@ -24,7 +24,7 @@ from ...core.base import PastaDeDownloadMixin, mensagem_de_kwargs_inesperados
 from ...core.exceptions import PaginaInesperadaError
 from ...core.http import HTTPScraper, RequestPolicy
 from ...core.parse_utils import corpo_json, tabela
-from ...utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
+from ...utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from ...utils.pagination import (
     ConferenciaDePaginas,
     Contagem,

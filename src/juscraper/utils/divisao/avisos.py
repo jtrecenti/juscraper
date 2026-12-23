@@ -1,4 +1,4 @@
-"""Os avisos da divisão por data (:func:`~juscraper.utils.divisao_por_data.baixar_dividindo_por_data`).
+"""Os avisos da divisão por data (:func:`~juscraper.utils.divisao.baixar_dividindo_por_data`).
 
 O da primeira divisão, com o total da busca e as requisições da coleta que
 começa, e os do fim da coleta: os dias que sozinhos passam do alcance e o que
@@ -12,7 +12,8 @@ from collections.abc import Callable
 from datetime import date
 
 from juscraper.common.avisos import avisar, listar_com_resto
-from juscraper.utils.busca_com_teto import BuscaComTeto
+
+from .busca import BuscaComTeto
 
 # Acrescentado ao aviso da primeira divisão quando a contagem parou e o total real é desconhecido.
 _SEM_TOTAL = (

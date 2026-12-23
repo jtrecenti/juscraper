@@ -44,7 +44,7 @@ from dataclasses import dataclass
 from datetime import date
 
 from juscraper.core.exceptions import PaginaInesperadaError
-from juscraper.utils.busca_com_teto import (
+from juscraper.utils.divisao import (
     ForaDasListas,
     JanelaDaColeta,
     ListaDoIndice,

@@ -1,9 +1,9 @@
-"""A busca que o portal corta num teto, como :func:`~juscraper.utils.divisao_por_data.baixar_com_teto` a recebe.
+"""A busca que o portal corta num teto, como :func:`~juscraper.utils.divisao.baixar_com_teto` a recebe.
 
-O raspador declara aqui a busca (:class:`BuscaComTeto`, e :class:`ListaDoIndice`
-no portal que responde com um índice de listas); a divisão por data, o laço
-comum e os leitores do portal JSON ficam em :mod:`juscraper.utils.divisao_por_data`,
-de onde estes nomes também se importam.
+O raspador declara aqui a busca (:class:`BuscaComTeto`, com :func:`leitores_json`
+no portal JSON, e :class:`ListaDoIndice` no portal que responde com um índice de
+listas); a escolha entre a divisão e o laço comum fica em :mod:`.entrada`, e a
+divisão por data, em :mod:`.coleta`.
 """
 from __future__ import annotations
 
@@ -11,11 +11,10 @@ import math
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from typing import TYPE_CHECKING, Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, TypedDict, TypeVar
 
 from juscraper.common.avisos import avisar
-from juscraper.core.failures import descrever_erro
-from juscraper.utils.pagination import Contagem, Paginas, contagem_pelos_resultados, descrever_paginas, maior_pagina
+from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, contagem_pelos_resultados, maior_pagina
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -100,8 +99,8 @@ class JanelaDaColeta(Generic[_Pagina]):
 class BuscaComTeto(Generic[_Pagina]):
     """O que a divisão por data precisa saber de uma busca e do portal que a corta.
 
-    Recebida por :func:`~juscraper.utils.divisao_por_data.baixar_com_teto` e
-    :func:`~juscraper.utils.divisao_por_data.baixar_dividindo_por_data`.
+    Recebida por :func:`~juscraper.utils.divisao.baixar_com_teto` e
+    :func:`~juscraper.utils.divisao.baixar_dividindo_por_data`.
 
     Attributes:
         tribunal: Sigla, para os avisos e a barra de progresso.
@@ -138,7 +137,7 @@ class BuscaComTeto(Generic[_Pagina]):
             criada pela divisão que cai fora dela interrompe a coleta: o
             portal ignorou o filtro de data.
         nome_dos_itens: O que ``itens`` lista, para as mensagens do laço comum
-            (:func:`~juscraper.utils.divisao_por_data.baixar_com_teto`).
+            (:func:`~juscraper.utils.divisao.baixar_com_teto`).
         paginas_declaradas: Lê numa página os totais de páginas que o portal
             declara, conferidos com a contagem no laço comum (``totais_links``
             de :func:`~juscraper.utils.pagination.contagem_pelos_resultados`).
@@ -175,7 +174,7 @@ class BuscaComTeto(Generic[_Pagina]):
             sai dela, e a lista que ainda passa do alcance é baixada até ele e
             vai, com o nome, para o aviso dos dias cortados; ``fora`` sai
             noutro aviso ao fim da coleta, também na retomada. No laço comum
-            (:func:`~juscraper.utils.divisao_por_data.baixar_com_teto`), o
+            (:func:`~juscraper.utils.divisao.baixar_com_teto`), o
             gancho lê a página 1 que quem chamou abriu (``primeira=``), que a
             decisão da divisão pediu ou que a seleção pede, e ``paginas`` vale
             para cada lista: o portal de índice passa ``primeira=``, para a
@@ -279,7 +278,7 @@ class BuscaComTeto(Generic[_Pagina]):
         as duas pedem resultados que a contagem não alcança. A seleção dentro
         de ``n_pags`` não avisa, porque tudo o que ela pediu está ao alcance.
         É o aviso do laço comum de
-        :func:`~juscraper.utils.divisao_por_data.baixar_com_teto` e do laço
+        :func:`~juscraper.utils.divisao.baixar_com_teto` e do laço
         próprio do raspador que monta esta busca (ComunicaCNJ).
 
         Returns:
@@ -365,36 +364,14 @@ class ListaDoIndice(Generic[_Pagina]):
         return self.pedir(pagina)
 
 
-@dataclass(frozen=True)
-class ListaEmCurso:
-    """Uma lista entre várias do índice, para o texto do ``ColetaParcialError`` da falha nela.
+class LeitoresJson(TypedDict):
+    """Os leitores de :class:`BuscaComTeto` no portal JSON: ``BuscaComTeto(**leitores_json(_RESPOSTA), ...)``."""
 
-    ``nome`` é o de :func:`nome_da_lista`, e ``seguintes``, o das listas que
-    não foram pedidas. A lista única da busca ou da janela tem o texto do
-    laço comum (``mensagem_de_coleta_parcial``).
-    """
-
-    tribunal: str
-    nome: str
-    seguintes: list[str]
-
-    def mensagem(self, falhou: int, faltando: list[int] | None, n_baixadas: int, exc: Exception) -> str:
-        """O texto da falha na página ``falhou`` de uma lista entre várias; ``faltando=None`` é a lista inteira.
-
-        ``paginas=`` vale para todas as listas, e o texto não sugere pedir de
-        novo só as que faltam. É o mesmo no laço comum e na divisão.
-        """
-        faltam = "a lista inteira" if faltando is None else f"as páginas {descrever_paginas(faltando)}"
-        texto = (
-            f"{self.tribunal}: a página {falhou} da lista {self.nome} falhou ({descrever_erro(exc)}), e a busca "
-            f"parou. As {n_baixadas} página(s) baixadas antes estão, já lidas, no atributo .resultado do erro; "
-            f"da lista {self.nome}, faltam {faltam}"
-        )
-        if not self.seguintes:
-            return texto + "."
-        return texto + f", e as listas seguintes, {', '.join(self.seguintes)}, não foram baixadas."
+    contar_resultados: Callable[[object], int | None]
+    itens: Callable[[object], list | None]
+    chave: Callable[[dict], Hashable]
 
 
-def nome_da_lista(lista: Callable[[int], Any], posicao: int, n_listas: int) -> str:
-    """O nome da lista para as mensagens: o da :class:`ListaDoIndice`, ou a posição dela no índice."""
-    return repr(lista.nome) if isinstance(lista, ListaDoIndice) else f"{posicao + 1} de {n_listas}"
+def leitores_json(resposta: RespostaJson) -> LeitoresJson:
+    """``contar_resultados``, ``itens`` e ``chave`` lidos nos caminhos de ``resposta``, os mesmos do laço comum."""
+    return LeitoresJson(contar_resultados=resposta.n_resultados, itens=resposta.lista, chave=resposta.chave_de)
