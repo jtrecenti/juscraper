@@ -10,6 +10,7 @@ nos demais, a captura corta ``inteiro_teor`` em 500 caracteres.
 """
 import json
 import re
+from typing import Any
 
 import pytest
 
@@ -34,7 +35,7 @@ def test_cjsg_parse_preenche_relator_e_tipo_decisao(sample):
     assert df[["relator", "tipo_decisao"]].notna().all().all()
 
 
-def _texto_completo(tipo: str) -> dict:
+def _texto_completo(tipo: str) -> Any:
     return json.loads(load_sample("tjrn", f"cjsg/inteiro_teor_completo_{tipo}.json"))
 
 

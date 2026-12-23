@@ -15,7 +15,7 @@ import logging
 import requests
 
 from juscraper.courts.tjrn.download import BASE_URL, build_cjsg_payload
-from juscraper.courts.tjrn.schemas import InputCJSGTJRN
+from juscraper.courts.tjrn.schemas import Decisoes, InputCJSGTJRN
 
 from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
 
@@ -83,7 +83,7 @@ def main() -> None:
 # advogado que o extrator deixe passar no texto corrido. Ao trocar uma, leia o
 # sample inteiro antes de commitar. A monocrática traz o brasão em base64 e o XML
 # do Word num comentário; a do SAJ, o texto sem quebra de linha no código-fonte.
-_TEXTOS_INTEIROS = {
+_TEXTOS_INTEIROS: dict[str, tuple[str, Decisoes, str]] = {
     "acordao_pje": ("08235835420188205001", "Acórdão", "43435355"),
     "acordao_saj": ("20120028287", "Acórdão", "1189874"),
     "decisao": ("08270867020268200000", "Decisão", "43425274"),
