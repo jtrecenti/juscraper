@@ -41,8 +41,7 @@ from juscraper.core.failures import (
     repetir_resolve,
 )
 from juscraper.core.pecas import PecasEncerradasError
-from juscraper.courts._esaj.prazos import falha_de_transporte_passageira
-from juscraper.courts._esaj.tentativas import falha_passageira
+from juscraper.courts._esaj.tentativas import falha_de_transporte_passageira, falha_passageira
 from tests import _pontos_de_falha_agregadores, _pontos_de_falha_core, _pontos_de_falha_tribunais
 from tests._amostras_de_falha import AMOSTRAS, Ponto, amostra
 from tests._ast_do_pacote import (
@@ -93,7 +92,7 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
     "core/thread_interrompivel.py:rodar_em_thread_interrompivel.trabalhar": (
         "o worker guarda qualquer erro, que a thread de quem chamou relança como veio"
     ),
-    "core/tls_navegador.py:tls_navegador_disponivel": (
+    "core/tls.py:tls_navegador_disponivel": (
         "só pergunta se o extra carrega, para seguir sem ele; não é falha de pedido"
     ),
 }
@@ -193,7 +192,7 @@ def test_cada_ponto_segue_a_matriz(ponto, nome, request, monkeypatch):
 
 def test_destino_trocado_num_ponto_reprova_a_matriz(request, monkeypatch):
     """Prova de mutação: o ``consultar_processo`` que deixa de propagar o ``ImportError`` reprova o contrato."""
-    ponto = PONTOS["core/failures.py:consultar_processo"]
+    ponto = PONTOS["utils/consulta_em_lote.py:consultar_processo"]
     monkeypatch.setattr(failures, "falha_propaga", lambda _exc: False)
     exc = amostra("ImportError")
     assert ponto.rodar(exc, request, monkeypatch) != ponto.esperado(amostra("ImportError"))

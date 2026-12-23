@@ -6,7 +6,15 @@ import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning
 from juscraper.courts._trf.download import extract_documento_urls
 from tests._helpers import AKAMAI_ACCESS_DENIED, load_sample_bytes, timeout_enviado
-from tests.tjpe._cpopg_contract import CNJ, DOC_URL, DOCUMENTO, LIST_URL, _busca, _detalhe, _form
+from tests.tjpe._cpopg_contract import (
+    CNJ,
+    DOC_URL,
+    DOCUMENTO,
+    LIST_URL,
+    registrar_busca,
+    registrar_detalhe,
+    registrar_form,
+)
 
 OUTRO_CNJ = "00000021220248170001"
 TERCEIRO_CNJ = "00000031220248170001"
@@ -16,9 +24,9 @@ TERCEIRO_CNJ = "00000031220248170001"
 def test_politica_do_cpopg_chega_a_consulta_publica(mocker):
     """O ``timeout`` de ``politica={"cpopg": ...}`` vale nos pedidos do ``cpopg``; o do ``cjsg``, não."""
     mocker.patch("time.sleep")
-    _form()
-    _busca()
-    _detalhe()
+    registrar_form()
+    registrar_busca()
+    registrar_detalhe()
 
     jus.scraper("tjpe", sleep_time=0, politica={"cpopg": {"timeout": 7}, "cjsg": {"timeout": 5}}).cpopg(CNJ)
 
@@ -30,9 +38,9 @@ def test_cpopg_grava_as_pecas_no_diretorio_pedido(tmp_path):
     """Com ``diretorio``, as peças vão para ele, e não para o ``download_path`` do construtor."""
     detalhe = load_sample_bytes("tjpe", "cpopg/detail_normal.html").decode("latin-1")
     ids = [d for _, d in extract_documento_urls(detalhe)]
-    _form()
-    _busca()
-    _detalhe()
+    registrar_form()
+    registrar_busca()
+    registrar_detalhe()
     responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
     pasta = tmp_path / "pecas"
 
@@ -46,8 +54,8 @@ def test_cpopg_grava_as_pecas_no_diretorio_pedido(tmp_path):
 def test_teto_padrao_de_renovacoes_encerra_o_lote_na_segunda_sessao_expirada(mocker):
     """Com o default (2), a segunda renovação seguida que volta expirada encerra o lote: o 3º CNJ não é pedido."""
     mocker.patch("time.sleep")
-    _form()
-    _busca("cpopg/search_sessao_expirada.html")
+    registrar_form()
+    registrar_busca("cpopg/search_sessao_expirada.html")
 
     with pytest.warns(UserWarning, match="resposta_inesperada"):
         df = jus.scraper("tjpe", sleep_time=0).cpopg([CNJ, OUTRO_CNJ, TERCEIRO_CNJ])

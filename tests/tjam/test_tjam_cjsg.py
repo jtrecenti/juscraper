@@ -14,3 +14,5 @@ class TestCJSGTJAM(CJSGComumEsaj):
     comarcas = ((1, "Manaus"), (30, "Manacapuru"))
     relatores = (("21348", "Délcio Luís Santos"), ("131", "Yedo Simões de Oliveira"))
     juiz_prolator = ("10718", "Etelvina Lobo Braga")
+    assuntos = (("7768", "Rescisão do contrato e devolução do dinheiro"), ("9047", "Efeitos"))
+    orgaos = (("0-22", "Segunda Câmara Cível"), ("0-12", "Primeira Câmara Cível"))

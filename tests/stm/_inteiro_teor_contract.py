@@ -11,9 +11,9 @@ UUID = "cbb3c68a2a6c472eef9576d05988cef88459cc90295cd7a818e1b04802c93d21"
 URL_EPROC = f"https://eproc2g.stm.jus.br/eproc_2g_prod/externo_controlador.php?acao=visualizar_acordao&uuid={UUID}"
 
 
-def _pdf(url: str) -> None:
+def registrar_pdf(url: str) -> None:
     responses.add(responses.GET, url, body=PDF, content_type="application/pdf")
 
 
-def _cjsg(*urls: object) -> pd.DataFrame:
+def tabela_cjsg(*urls: object) -> pd.DataFrame:
     return pd.DataFrame({"processo": [f"p{i}" for i in range(len(urls))], "url_inteiro_teor": list(urls)})

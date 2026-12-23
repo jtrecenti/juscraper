@@ -121,7 +121,7 @@ _ANTIGOS = {
 def _validar_data(valor, nome):
     datetime.strptime(cast(str, valor), _FORMATO_BACKEND)
 ''',
-    "courts/stf/_input.py": '''
+    "courts/stf/client.py": '''
 def search_input(schema, method, pesquisa, kwargs):
     dates = {k: coerce_brazilian_date(v, schema.BACKEND_DATE_FORMAT) for k, v in dates.items()}
     validate_intervalo_datas(inicio if inicio is not None else fim, fim, formato=schema.BACKEND_DATE_FORMAT)

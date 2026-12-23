@@ -6,7 +6,8 @@ from collections.abc import Callable
 from functools import partial
 
 import juscraper as jus
-from juscraper.courts._esaj.parse import cjsg_n_pags
+from juscraper.courts._esaj.parse import cjsg_contagem
+from juscraper.utils.pagination import Contagem
 from tests._conferencia import CasoDeConferencia, texto_do_sample, trocar_o_ultimo
 
 _INPUT_DE_TOTAL = re.compile(r"<input[^>]*totalResultadoAbaRetornoFiltro-[^>]*>")
@@ -17,10 +18,10 @@ def sem_input_de_total(html: str) -> str:
     return _INPUT_DE_TOTAL.sub("", html)
 
 
-def cjsg_n_pags_do_tribunal(sigla: str) -> Callable[[str], int]:
-    """``cjsg_n_pags`` com o tamanho de página do raspador do tribunal."""
+def cjsg_contagem_do_tribunal(sigla: str) -> Callable[[str], Contagem[int]]:
+    """``cjsg_contagem``, a contagem do download, com o tamanho de página do raspador do tribunal."""
     return partial(
-        cjsg_n_pags,
+        cjsg_contagem,
         resultados_por_pagina=jus.scraper(sigla).CJSG_RESULTADOS_POR_PAGINA,
         tribunal=sigla.upper(),
     )
@@ -33,6 +34,6 @@ def caso_da_pagina_cheia(sigla: str) -> CasoDeConferencia:
         f"cjsg: página 1 com uma linha a menos que o tamanho de página do tribunal ({por_pagina} por página)",
         texto_do_sample(sigla, "cjsg/results_normal_page_01.html"),
         trocar_o_ultimo('class="fundocinza1"', 'class="outraLinha"'),
-        cjsg_n_pags_do_tribunal(sigla),
+        cjsg_contagem_do_tribunal(sigla),
         pagina_cheia=True,
     )

@@ -16,7 +16,7 @@ from tests.pdpj._raspador import FAKE_TOKEN
 PROCESSOS = ["10029886420194014100", "00000011120248260100", "00000022220248260100"]
 
 
-def _pdpj():
+def raspador_pdpj():
     scraper = jus.scraper("pdpj", sleep_time=0)
     scraper.auth(FAKE_TOKEN)
     return scraper
@@ -24,7 +24,7 @@ def _pdpj():
 
 def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
     """O ``documentos`` no contrato compartilhado da retomada por item (``tests/test_retomada_contract.py``)."""
-    pdpj = _pdpj()
+    pdpj = raspador_pdpj()
 
     def conferir(lida: pd.DataFrame) -> None:
         motivos = {p: m for p, m in zip(lida["processo"], lida["motivo_falha"], strict=True) if isinstance(m, str)}
@@ -61,7 +61,7 @@ def _pedidos() -> list[str]:
     return [str(chamada.request.url).split("/processos/")[1].split("/")[0] for chamada in responses.calls]
 
 
-def _texto(processo: str, documento: str, body: str | Exception = "conteudo") -> None:
+def registrar_texto(processo: str, documento: str, body: str | Exception = "conteudo") -> None:
     responses.add(
         responses.GET,
         f"{BASE_URL}/processos/{processo}/documentos/{documento}/texto",

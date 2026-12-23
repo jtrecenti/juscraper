@@ -9,8 +9,8 @@ from tests._conferencia import CasoDeConferencia, json_do_sample, responder, sem
 def _listar_a_pagina_1(pagina_1: dict) -> object:
     """A página 1 pelo laço próprio, com o tamanho de página da captura (5)."""
     scraper = jus.scraper("falcao", sleep_time=0)
-    # A resposta do caso no lugar da rede.
-    scraper._request_with_retry = responder(pagina_1)  # type: ignore[method-assign]  # noqa: SLF001
+    # A resposta do caso no lugar da rede: o ``listar_decisoes`` não recebe ``request_fn``.
+    scraper._request_with_retry = responder(pagina_1)  # type: ignore[method-assign]  # noqa: SLF001 - ver acima
     return scraper.listar_decisoes("dano moral", paginas=[1], tamanho_pagina=5)
 
 

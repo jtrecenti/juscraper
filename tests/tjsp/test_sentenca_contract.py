@@ -22,7 +22,7 @@ from juscraper.courts._esaj.acordao import EntradaInvalidaError
 from juscraper.courts._esaj.cjpg_parse import _codigos_inteiro_teor, cjpg_parse_single
 from juscraper.courts._esaj.pasta import DocumentoNaoPdfError
 from tests._helpers import PDF_FALSO, caminho_do_sample, chamadas_para, relogio_do_intervalo, url_enviada
-from tests.tjsp._sentenca_contract import CD_DOCUMENTO, CD_FORO, CD_PROCESSO, ESAJ, _registrar_sentenca
+from tests.tjsp._sentenca_contract import CD_DOCUMENTO, CD_FORO, CD_PROCESSO, ESAJ, registrar_sentenca
 
 
 def _cjpg():
@@ -63,7 +63,7 @@ def test_codigos_inteiro_teor(nome, esperado):
 @responses.activate
 def test_baixar_sentenca_pede_obter_arquivo_com_os_quatro_codigos(tmp_path, mocker):
     mocker.patch("time.sleep")
-    _registrar_sentenca()
+    registrar_sentenca()
     linha = _cjpg().iloc[0]
 
     caminho = jus.scraper("tjsp", download_path=str(tmp_path / "padrao")).baixar_sentenca(
@@ -87,7 +87,7 @@ def test_baixar_sentenca_pede_obter_arquivo_com_os_quatro_codigos(tmp_path, mock
 @responses.activate
 def test_baixar_sentenca_usa_download_path_sem_diretorio(tmp_path, mocker):
     mocker.patch("time.sleep")
-    _registrar_sentenca()
+    registrar_sentenca()
 
     caminho = jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentenca(CD_PROCESSO, CD_FORO, CD_DOCUMENTO)
 
@@ -98,7 +98,7 @@ def test_baixar_sentenca_usa_download_path_sem_diretorio(tmp_path, mocker):
 def test_baixar_sentenca_espaca_os_pedidos(tmp_path, mocker):
     """Os dois pedidos da sentença respeitam ``sleep_time``, como os do acórdão."""
     pausas = relogio_do_intervalo(mocker)
-    _registrar_sentenca()
+    registrar_sentenca()
     scraper = jus.scraper("tjsp", download_path=str(tmp_path), sleep_time=3)
 
     scraper.baixar_sentenca(CD_PROCESSO, CD_FORO, CD_DOCUMENTO)
@@ -109,7 +109,7 @@ def test_baixar_sentenca_espaca_os_pedidos(tmp_path, mocker):
 @responses.activate
 def test_baixar_sentenca_recusa_corpo_sem_pdf(tmp_path, mocker):
     mocker.patch("time.sleep")
-    _registrar_sentenca(pdf=b"<html>erro</html>")
+    registrar_sentenca(pdf=b"<html>erro</html>")
 
     with pytest.raises(DocumentoNaoPdfError):
         jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentenca(CD_PROCESSO, CD_FORO, CD_DOCUMENTO)
@@ -140,7 +140,7 @@ def test_baixar_sentenca_recusa_codigo_fora_do_formato_sem_pedido(tmp_path, camp
 @responses.activate
 def test_baixar_sentencas_por_linha_com_falhas_num_aviso(tmp_path, mocker):
     mocker.patch("time.sleep")
-    _registrar_sentenca()
+    registrar_sentenca()
     cjpg = _cjpg().head(3).copy()
     # Linha 2: a pasta não abre. Linha 3: código adulterado, sem pedido.
     responses.add(
@@ -185,7 +185,7 @@ def test_baixar_sentencas_desafio_anti_bot_encerra_o_lote_sem_perder_as_linhas(t
     mocker.patch("time.sleep")
     # Documentos diferentes: o PDF já gravado de um documento repetido não seria pedido de novo.
     cjpg = pd.concat([_cjpg().head(1)] * 3, ignore_index=True).assign(cd_documento=[CD_DOCUMENTO, "2", "3"])
-    _registrar_sentenca()
+    registrar_sentenca()
     responses.add(
         responses.GET, f"{ESAJ}/cjpg/obterArquivo.do", body=BotChallengeBlockedError("TJSP", f"{ESAJ}/cjpg")
     )
@@ -202,7 +202,7 @@ def test_baixar_sentencas_desafio_anti_bot_encerra_o_lote_sem_perder_as_linhas(t
 def test_baixar_sentenca_aceita_codigo_float_inteiro_de_csv(tmp_path, mocker):
     """A coluna numérica volta de CSV como ``float`` quando tem célula vazia."""
     mocker.patch("time.sleep")
-    _registrar_sentenca()
+    registrar_sentenca()
 
     caminho = jus.scraper("tjsp", download_path=str(tmp_path)).baixar_sentenca(
         CD_PROCESSO, float(CD_FORO), float(CD_DOCUMENTO)
@@ -245,7 +245,7 @@ def test_sentenca_ja_baixada_volta_sem_pedido(tmp_path, mocker):
 @responses.activate
 def test_sentenca_vazia_ou_html_no_destino_e_baixada_de_novo(tmp_path, mocker, quebrado):
     mocker.patch("time.sleep")
-    _registrar_sentenca()
+    registrar_sentenca()
     destino = tmp_path / "sentencas" / f"{CD_PROCESSO}_{CD_DOCUMENTO}.pdf"
     destino.parent.mkdir()
     destino.write_bytes(quebrado)
@@ -259,7 +259,7 @@ def test_sentenca_vazia_ou_html_no_destino_e_baixada_de_novo(tmp_path, mocker, q
 @responses.activate
 def test_baixar_sentencas_aceita_diretorio_path_com_retomada(tmp_path, mocker):
     mocker.patch("time.sleep")
-    _registrar_sentenca()
+    registrar_sentenca()
 
     resultado = jus.scraper("tjsp").baixar_sentencas(_cjpg().head(1), tmp_path / "destino", retomada=tmp_path / "pasta")
 

@@ -20,7 +20,6 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import BloqueioAntiBotWarning, ExtraAusenteError
 from juscraper.core.waf import USER_AGENT, WAF_COOKIE
-from juscraper.courts._trf.base import _Consulta
 from juscraper.courts._trf.download import extract_documento_urls, extract_form_field_ids
 from juscraper.courts.tjpe.consulta_publica import TJPEConsultaPublicaScraper
 from tests._helpers import (
@@ -40,9 +39,9 @@ from tests.tjpe._cpopg_contract import (
     DOC_URL,
     DOCUMENTO,
     LIST_URL,
-    _busca,
-    _detalhe,
-    _form,
+    registrar_busca,
+    registrar_detalhe,
+    registrar_form,
 )
 
 SEM_PLAYWRIGHT = ExtraAusenteError("playwright", "navegador", uso="a obtenção do cookie aws-waf-token", tribunal="TJPE")
@@ -83,9 +82,9 @@ def _desafio(method: str = responses.GET, url: str = LIST_URL, head_extra: str =
 
 def _ate_o_detalhe_paginado():
     """Formulário, busca e o detalhe com o paginador das movimentações."""
-    _form()
-    _busca()
-    _detalhe("cpopg/detail_paginated.html")
+    registrar_form()
+    registrar_busca()
+    registrar_detalhe("cpopg/detail_paginated.html")
 
 
 def _pagina_2(sample: str = "cpopg/movs_page_2.html"):
@@ -100,9 +99,9 @@ def _pagina_2(sample: str = "cpopg/movs_page_2.html"):
 
 @responses.activate
 def test_cpopg_sem_desafio_nao_chama_o_playwright(tjpe, obter):
-    _form()
-    _busca()
-    _detalhe()
+    registrar_form()
+    registrar_busca()
+    registrar_detalhe()
 
     df = tjpe.cpopg(CNJ)
 
@@ -181,8 +180,8 @@ def test_pagina_2_com_sessao_expirada_renova_a_sessao_sem_perder_o_cookie_do_waf
 
 @responses.activate
 def test_processo_ausente_ou_em_segredo_vira_linha_so_com_id_cnj(tjpe):
-    _form()
-    _busca("cpopg/search_no_results.html")
+    registrar_form()
+    registrar_busca("cpopg/search_no_results.html")
 
     df = tjpe.cpopg(CNJ)
 
@@ -196,9 +195,9 @@ def test_processo_ausente_ou_em_segredo_vira_linha_so_com_id_cnj(tjpe):
 @responses.activate
 def test_desafio_renova_o_cookie_e_repete_a_requisicao(tjpe, obter, head_extra):
     _desafio(head_extra=head_extra)
-    _form()
-    _busca()
-    _detalhe()
+    registrar_form()
+    registrar_busca()
+    registrar_detalhe()
 
     df = tjpe.cpopg(CNJ)
 
@@ -217,10 +216,10 @@ def test_sessao_expirada_renova_a_sessao_sem_perder_o_cookie_do_waf(tjpe, obter)
     Playwright seria lançado de novo a cada sessão expirada.
     """
     _desafio()
-    _form()
-    _busca("cpopg/search_sessao_expirada.html")
-    _busca()
-    _detalhe()
+    registrar_form()
+    registrar_busca("cpopg/search_sessao_expirada.html")
+    registrar_busca()
+    registrar_detalhe()
 
     df = tjpe.cpopg(CNJ)
 
@@ -233,10 +232,10 @@ def test_sessao_expirada_renova_a_sessao_sem_perder_o_cookie_do_waf(tjpe, obter)
 
 @responses.activate
 def test_desafio_no_meio_da_conversa_repete_o_mesmo_post(tjpe, obter):
-    _form()
+    registrar_form()
     _desafio(responses.POST)
-    _busca()
-    _detalhe()
+    registrar_busca()
+    registrar_detalhe()
 
     df = tjpe.cpopg(CNJ)
 
@@ -262,9 +261,9 @@ def test_desafio_repetido_depois_da_renovacao_interrompe_o_lote(tjpe, obter):
 
 @responses.activate
 def test_desafio_no_meio_do_lote_preserva_as_linhas_anteriores(tjpe, obter):
-    _form()
-    _busca()
-    _detalhe()
+    registrar_form()
+    registrar_busca()
+    registrar_detalhe()
     _desafio(responses.POST)
     _desafio(responses.POST)
 
@@ -297,9 +296,9 @@ def test_sem_playwright_no_download_das_pecas_o_erro_chega_ao_usuario(tjpe, mock
         "juscraper.courts.tjpe.consulta_publica.obter_waf_token",
         side_effect=SEM_PLAYWRIGHT,
     )
-    _form()
-    _busca()
-    _detalhe()
+    registrar_form()
+    registrar_busca()
+    registrar_detalhe()
     _desafio(url=DOC_URL)
 
     # Sem a propagação, cada peça viraria warning e ``pecas`` sairia vazia.
@@ -327,8 +326,8 @@ def test_falha_do_navegador_interrompe_o_lote_sem_relancar(tjpe, mocker):
 @responses.activate
 def test_cookie_fica_restrito_ao_host_do_pje(tjpe):
     _desafio()
-    _form()
-    _busca("cpopg/search_no_results.html")
+    registrar_form()
+    registrar_busca("cpopg/search_no_results.html")
 
     tjpe.cpopg(CNJ)
 
@@ -367,9 +366,9 @@ def test_erro_ao_gravar_peca_encerra_o_lote(tjpe, mocker, tmp_path, caplog, falh
     detalhe = load_sample_bytes("tjpe", "cpopg/detail_normal.html")
     ids = [doc_id for _, doc_id in extract_documento_urls(detalhe.decode("latin-1"))]
     assert len(ids) >= 2
-    _form()
-    _busca()
-    _detalhe()
+    registrar_form()
+    registrar_busca()
+    registrar_detalhe()
     for _ in range(falha):
         responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
     # A peça vazia de uma coleta anterior conta como não baixada: é pedida, e a gravação que falha não a corta.
@@ -419,10 +418,10 @@ def test_cpopg_download_devolve_o_html_e_cpopg_parse_monta_a_linha_do_cpopg(tjpe
     """Baixar e parsear em duas etapas dá a mesma tabela do ``cpopg``, sem ``motivo_falha``."""
 
     def _encontrado_e_ausente():
-        _form()
-        _busca()
-        _detalhe()
-        _busca("cpopg/search_no_results.html")
+        registrar_form()
+        registrar_busca()
+        registrar_detalhe()
+        registrar_busca("cpopg/search_no_results.html")
 
     _encontrado_e_ausente()
     htmls = tjpe.cpopg_download([CNJ, OUTRO_CNJ])
@@ -478,16 +477,20 @@ def test_cpopg_download_recusa_os_parametros_das_pecas(tjpe):
         tjpe.cpopg_download(CNJ, download_pecas=True)
 
 
-def test_cpopg_avisa_diretorio_sem_download_pecas(tjpe, mocker, tmp_path):
+@responses.activate
+def test_cpopg_avisa_diretorio_sem_download_pecas(tjpe, tmp_path):
     """``diretorio`` sem ``download_pecas=True`` vira aviso que cita o ``TJPEScraper``, sem baixar peças."""
-    consultar = mocker.patch.object(tjpe._consulta_publica, "_consultar", return_value=_Consulta(None, None, [], []))  # noqa: SLF001 - substitui a consulta na consulta pública delegada
+    registrar_form()
+    registrar_busca()
+    registrar_detalhe()  # com peças, que só o download_pecas=True pede
     diretorio = tmp_path / "pecas"
     with pytest.warns(UserWarning, match=r"^TJPEScraper\.cpopg: diretorio=.*passe download_pecas=True\.$") as avisos:
         df = tjpe.cpopg(CNJ, diretorio=str(diretorio))
     # A delegação à consulta pública não desloca o aviso para dentro do juscraper.
     assert len(avisos) == 1, "o aviso vem só do schema; o client não repete a regra"
     assert avisos[0].filename == __file__
-    consultar.assert_called_once_with(CNJ, None)
+    assert chamadas_para(DETAIL_URL)
+    assert not chamadas_para(DOC_URL), "nenhuma peça pedida"
     assert "pecas" not in df.columns
     assert not diretorio.exists()
 
@@ -506,8 +509,8 @@ def test_mensagem_de_formulario_inesperado_cita_o_tribunal():
 def test_teto_de_renovacoes_da_sessao_chega_a_consulta_publica(mocker):
     """``max_renovacoes_falhas_seguidas`` do ``TJPEScraper`` vale para a consulta pública que ele cria."""
     relogio_do_intervalo(mocker)
-    _form()
-    _busca("cpopg/search_sessao_expirada.html")
+    registrar_form()
+    registrar_busca("cpopg/search_sessao_expirada.html")
 
     with pytest.warns(UserWarning, match="resposta_inesperada"):
         df = jus.scraper("tjpe", max_renovacoes_falhas_seguidas=1).cpopg([CNJ, OUTRO_CNJ])
@@ -525,9 +528,9 @@ def test_sleep_time_do_construtor_chega_ao_cpopg(mocker):
     """
     pausas = relogio_do_intervalo(mocker)
     for _ in range(2):
-        _form()
-        _busca()
-        _detalhe()
+        registrar_form()
+        registrar_busca()
+        registrar_detalhe()
 
     jus.scraper("tjpe", sleep_time=0.25).cpopg([CNJ, OUTRO_CNJ])
 
@@ -539,9 +542,9 @@ def test_download_path_do_construtor_recebe_as_pecas(tmp_path):
     """Sem ``diretorio``, as peças vão para o ``download_path`` do construtor, como nos TRFs."""
     detalhe = load_sample_bytes("tjpe", "cpopg/detail_normal.html").decode("latin-1")
     ids = [d for _, d in extract_documento_urls(detalhe)]
-    _form()
-    _busca()
-    _detalhe()
+    registrar_form()
+    registrar_busca()
+    registrar_detalhe()
     for _ in ids:
         responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
 
@@ -581,9 +584,9 @@ def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tjpe, tm
     login = BASE + "login.seam;jsessionid=x.pje-1g-62"
     detalhe = load_sample_bytes("tjpe", "cpopg/detail_normal.html").decode("latin-1")
     ids = [d for _, d in extract_documento_urls(detalhe)]
-    _form()
-    _busca()
-    _detalhe()
+    registrar_form()
+    registrar_busca()
+    registrar_detalhe()
     responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
     responses.add(responses.GET, DOC_URL, status=302, headers={"Location": f"{login}?cid=41028"})
     responses.add(responses.GET, login, status=302, headers={"Location": f"{sso}?client_id=pje-tjpe-1g-cloud"})
@@ -593,9 +596,9 @@ def test_peca_com_sessao_expirada_renova_a_sessao_e_baixa_as_que_faltam(tjpe, tm
         body=load_sample_bytes("tjpe", "cpopg/peca_sessao_expirada.html"),
         content_type="text/html;charset=UTF-8",
     )
-    _form()
-    _busca()
-    _detalhe()
+    registrar_form()
+    registrar_busca()
+    registrar_detalhe()
     for _ in ids[1:]:
         responses.add(responses.GET, DOC_URL, body=DOCUMENTO, content_type="text/html")
 

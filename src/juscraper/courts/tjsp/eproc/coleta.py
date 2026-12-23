@@ -14,7 +14,7 @@ pedaço (decisão sem o campo, ou contada em dois valores) é pulado; a escolha
 e a conferência do pedaço contra a faceta são as de :mod:`juscraper.utils.facetas`,
 comuns com a subdivisão do dia do TJPA. Por isso a
 coleta é própria, e não a divisão por data comum
-(:mod:`juscraper.utils.divisao_por_data`), que só parte até o dia.
+(:mod:`juscraper.utils.divisao`), que só parte até o dia.
 
 Cada pedaço é conferido: a resposta tem de trazer todas as decisões dele, sem
 ID repetido, e o pedaço de faceta tem de trazer o total que a faceta do pai
@@ -39,7 +39,7 @@ from ....core.download import gravar_arquivo
 from ....core.exceptions import PastaRecusadaError
 from ....core.failures import descrever_erro
 from ....core.parse_utils import tabela
-from ....utils.busca_com_teto import partes_do_corte
+from ....utils.divisao import partes_do_corte
 from ....utils.facetas import Faceta, PortalDaBusca, conferir_pedaco, escolher_faceta
 from ....utils.pagination import baixar_paginas_pedidas, contagem_pelos_resultados, levantar_coleta_parcial
 from ....utils.pagination.chaves import chave_da_janela

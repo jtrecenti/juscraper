@@ -36,7 +36,7 @@ from juscraper.courts._esaj import acordao as esaj_acordao
 from juscraper.courts._esaj import pasta as esaj_pasta
 from juscraper.courts._pje_api import download as pje_api
 from juscraper.courts.stm import inteiro_teor as stm
-from juscraper.courts.trf3.download import APLICACAO_1G
+from juscraper.courts.trf3.client import APLICACAO_1G
 from juscraper.courts.tse import download as tse
 from tests._ast_do_pacote import (
     achados_no_pacote,
@@ -282,7 +282,7 @@ def test_temporario_so_pelo_helper():
 GRAVACOES_PROPRIAS = {
     "core/captcha.py::decifrar_captcha": "a imagem do captcha para o txtcaptcha, apagada depois; não é saída",
     "aggregators/_pdpj_sso/cache.py::salvar_credencial": "o token vai por mkstemp (0o600) e replace, atômico",
-    "utils/pagination/retomada.py::travar_pasta": "a trava da pasta, aberta para o flock, em que nada se escreve",
+    "utils/pagination/pasta.py::travar_pasta": "a trava da pasta, aberta para o flock, em que nada se escreve",
 }
 
 #: ``modo`` de ``open`` que escreve: ``w`` (trunca), ``a`` (acrescenta), ``x`` (cria) e ``+`` (lê e escreve).

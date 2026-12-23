@@ -4,7 +4,7 @@ from __future__ import annotations
 from juscraper.courts._pje_api.download import baixar_recurso_paginado
 from juscraper.courts.trf3.cjsg_download import PAGE_URL, _check_lista, build_cjsg_session, cjsg_download_manager
 from juscraper.courts.trf3.cjsg_schemas import InputCJSGTRF3
-from juscraper.courts.trf3.download import APLICACAO_1G
+from juscraper.courts.trf3.client import APLICACAO_1G
 from tests._conferencia import (
     CasoDeConferencia,
     json_do_sample,

@@ -11,6 +11,9 @@ from .contagem import exigir_pagina_cheia
 #: O que o gancho ``itens_da_pagina`` lê numa página: quantos itens ela traz e o identificador de cada um.
 ItensDaPagina = tuple[int, Iterable[Hashable]]
 
+#: A chave do item sem identificador: não conta como vista nem como repetida (na página, no repasse, na divisão).
+SEM_IDENTIFICADOR: frozenset[Hashable] = frozenset({None, ""})
+
 _Resposta = TypeVar("_Resposta")
 
 
@@ -175,7 +178,7 @@ class ConferenciaDePaginas:
             exigir_pagina_cheia(
                 self.n_pags, n_itens, resultados_por_pagina=self.resultados_por_pagina, tribunal=self.tribunal, url=url
             )
-        conjunto = frozenset(chaves) - {None, ""}
+        conjunto = frozenset(chaves) - SEM_IDENTIFICADOR
         if conjunto and (repetida := self._vistas.setdefault(conjunto, pagina)) != pagina:
             raise PaginaInesperadaError(
                 f"{prefixo}{origem} repete os itens da página {repetida}; o portal ignorou o pedido de página.", **erro
@@ -188,7 +191,7 @@ class ConferenciaDePaginas:
         chegou, com o total de então, ela entra só na conferência de repetição
         das páginas novas.
         """
-        conjunto = frozenset(chaves) - {None, ""}
+        conjunto = frozenset(chaves) - SEM_IDENTIFICADOR
         if conjunto:
             self._vistas.setdefault(conjunto, pagina)
 

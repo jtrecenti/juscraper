@@ -1,9 +1,9 @@
-"""A busca que o portal corta num teto, como :func:`~juscraper.utils.divisao_por_data.baixar_com_teto` a recebe.
+"""A busca que o portal corta num teto, como :func:`~juscraper.utils.divisao.baixar_com_teto` a recebe.
 
-O raspador declara aqui a busca (:class:`BuscaComTeto`, e :class:`ListaDoIndice`
-no portal que responde com um índice de listas); a divisão por data, o laço
-comum e os leitores do portal JSON ficam em :mod:`juscraper.utils.divisao_por_data`,
-de onde estes nomes também se importam.
+O raspador declara aqui a busca (:class:`BuscaComTeto`, com :func:`leitores_json`
+no portal JSON, e :class:`ListaDoIndice` no portal que responde com um índice de
+listas); a escolha entre a divisão e o laço comum fica em :mod:`.entrada`, e a
+divisão por data, em :mod:`.coleta`.
 """
 from __future__ import annotations
 
@@ -11,11 +11,11 @@ import math
 from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from typing import TYPE_CHECKING, Any, Generic, TypeVar
+from typing import TYPE_CHECKING, Any, Generic, TypedDict, TypeVar
 
 from juscraper.common.avisos import avisar
-from juscraper.core.failures import descrever_erro
-from juscraper.utils.pagination import Contagem, Paginas, contagem_pelos_resultados, descrever_paginas, maior_pagina
+from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.utils.pagination import Contagem, Paginas, RespostaJson, contagem_pelos_resultados, maior_pagina
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -100,8 +100,8 @@ class JanelaDaColeta(Generic[_Pagina]):
 class BuscaComTeto(Generic[_Pagina]):
     """O que a divisão por data precisa saber de uma busca e do portal que a corta.
 
-    Recebida por :func:`~juscraper.utils.divisao_por_data.baixar_com_teto` e
-    :func:`~juscraper.utils.divisao_por_data.baixar_dividindo_por_data`.
+    Recebida por :func:`~juscraper.utils.divisao.baixar_com_teto` e
+    :func:`~juscraper.utils.divisao.baixar_dividindo_por_data`.
 
     Attributes:
         tribunal: Sigla, para os avisos e a barra de progresso.
@@ -138,15 +138,12 @@ class BuscaComTeto(Generic[_Pagina]):
             criada pela divisão que cai fora dela interrompe a coleta: o
             portal ignorou o filtro de data.
         nome_dos_itens: O que ``itens`` lista, para as mensagens do laço comum
-            (:func:`~juscraper.utils.divisao_por_data.baixar_com_teto`).
+            (:func:`~juscraper.utils.divisao.baixar_com_teto`).
         paginas_declaradas: Lê numa página os totais de páginas que o portal
             declara, conferidos com a contagem no laço comum (``totais_links``
             de :func:`~juscraper.utils.pagination.contagem_pelos_resultados`).
-        anunciar_divisao: Se a primeira divisão emite o ``UserWarning`` com o
-            total e as requisições da coleta. ``False`` na retomada de uma coleta
-            dividida, que já o emitiu: o número seria o da busca inteira, não o
-            do que falta.
-        nota_da_divisao: Frase do portal acrescentada a esse aviso, antes da
+        nota_da_divisao: Frase do portal acrescentada ao ``UserWarning`` da
+            primeira divisão (o total e as requisições da coleta), antes da
             dica de ``retomada``, comum a todo portal (Falcão: o bloqueio de IP
             de horas).
         lista_acima_do_teto: Se o portal lista os primeiros resultados da busca
@@ -178,7 +175,7 @@ class BuscaComTeto(Generic[_Pagina]):
             sai dela, e a lista que ainda passa do alcance é baixada até ele e
             vai, com o nome, para o aviso dos dias cortados; ``fora`` sai
             noutro aviso ao fim da coleta, também na retomada. No laço comum
-            (:func:`~juscraper.utils.divisao_por_data.baixar_com_teto`), o
+            (:func:`~juscraper.utils.divisao.baixar_com_teto`), o
             gancho lê a página 1 que quem chamou abriu (``primeira=``), que a
             decisão da divisão pediu ou que a seleção pede, e ``paginas`` vale
             para cada lista: o portal de índice passa ``primeira=``, para a
@@ -219,7 +216,6 @@ class BuscaComTeto(Generic[_Pagina]):
     data_do_item: Callable[[Any], date | None] | None = None
     nome_dos_itens: str = "resultados"
     paginas_declaradas: Callable[[_Pagina], Iterable[int]] | None = None
-    anunciar_divisao: bool = True
     nota_da_divisao: str = ""
     lista_acima_do_teto: bool = True
     listas_da_janela: Callable[[_Pagina, JanelaDaColeta[_Pagina]], ListasDaJanela[_Pagina] | None] | None = None
@@ -271,6 +267,26 @@ class BuscaComTeto(Generic[_Pagina]):
         """A última página que o portal entrega de uma busca (100 no TJPE, com 100 por página)."""
         return self.paginas_ao_alcance(self.teto)
 
+    @property
+    def teto_do_laco(self) -> int | None:
+        """A última página que o laço comum aceita: :attr:`ultima_pagina`, ou ``None`` sem :attr:`lista_acima_do_teto`.
+
+        O portal que não lista a busca acima do teto não tem página além da qual recusar.
+        """
+        return self.ultima_pagina if self.lista_acima_do_teto else None
+
+    def exigir_total(self, total: int | None, onde: str) -> int:
+        """``total``, lido na primeira página ``onde``; levanta quando ela não o traz."""
+        if total is None:
+            raise PaginaInesperadaError(
+                f"{self.tribunal}: a primeira página {onde} não traz a contagem de resultados; a busca não "
+                "pode ser dividida nem baixada sem estimar.",
+                tribunal=self.tribunal,
+                etapa="contagem",
+                pagina=1,
+            )
+        return total
+
     def avisar_contagem_no_teto(self, paginas: Paginas | None, n_resultados: int, n_pags: int) -> bool:
         """``UserWarning`` quando a contagem parou no teto e a coleta pode parar antes do fim da busca.
 
@@ -283,7 +299,7 @@ class BuscaComTeto(Generic[_Pagina]):
         as duas pedem resultados que a contagem não alcança. A seleção dentro
         de ``n_pags`` não avisa, porque tudo o que ela pediu está ao alcance.
         É o aviso do laço comum de
-        :func:`~juscraper.utils.divisao_por_data.baixar_com_teto` e do laço
+        :func:`~juscraper.utils.divisao.baixar_com_teto` e do laço
         próprio do raspador que monta esta busca (ComunicaCNJ).
 
         Returns:
@@ -369,36 +385,14 @@ class ListaDoIndice(Generic[_Pagina]):
         return self.pedir(pagina)
 
 
-@dataclass(frozen=True)
-class ListaEmCurso:
-    """Uma lista entre várias do índice, para o texto do ``ColetaParcialError`` da falha nela.
+class LeitoresJson(TypedDict):
+    """Os leitores de :class:`BuscaComTeto` no portal JSON: ``BuscaComTeto(**leitores_json(_RESPOSTA), ...)``."""
 
-    ``nome`` é o de :func:`nome_da_lista`, e ``seguintes``, o das listas que
-    não foram pedidas. A lista única da busca ou da janela tem o texto do
-    laço comum (``mensagem_de_coleta_parcial``).
-    """
-
-    tribunal: str
-    nome: str
-    seguintes: list[str]
-
-    def mensagem(self, falhou: int, faltando: list[int] | None, n_baixadas: int, exc: Exception) -> str:
-        """O texto da falha na página ``falhou`` de uma lista entre várias; ``faltando=None`` é a lista inteira.
-
-        ``paginas=`` vale para todas as listas, e o texto não sugere pedir de
-        novo só as que faltam. É o mesmo no laço comum e na divisão.
-        """
-        faltam = "a lista inteira" if faltando is None else f"as páginas {descrever_paginas(faltando)}"
-        texto = (
-            f"{self.tribunal}: a página {falhou} da lista {self.nome} falhou ({descrever_erro(exc)}), e a busca "
-            f"parou. As {n_baixadas} página(s) baixadas antes estão, já lidas, no atributo .resultado do erro; "
-            f"da lista {self.nome}, faltam {faltam}"
-        )
-        if not self.seguintes:
-            return texto + "."
-        return texto + f", e as listas seguintes, {', '.join(self.seguintes)}, não foram baixadas."
+    contar_resultados: Callable[[object], int | None]
+    itens: Callable[[object], list | None]
+    chave: Callable[[dict], Hashable]
 
 
-def nome_da_lista(lista: Callable[[int], Any], posicao: int, n_listas: int) -> str:
-    """O nome da lista para as mensagens: o da :class:`ListaDoIndice`, ou a posição dela no índice."""
-    return repr(lista.nome) if isinstance(lista, ListaDoIndice) else f"{posicao + 1} de {n_listas}"
+def leitores_json(resposta: RespostaJson) -> LeitoresJson:
+    """``contar_resultados``, ``itens`` e ``chave`` lidos nos caminhos de ``resposta``, os mesmos do laço comum."""
+    return LeitoresJson(contar_resultados=resposta.n_resultados, itens=resposta.lista, chave=resposta.chave_de)

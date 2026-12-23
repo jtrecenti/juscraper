@@ -7,7 +7,6 @@ import pandas as pd
 import pytest
 
 from juscraper.utils.params import (
-    OPEN_ENDED_DATE_FLOOR,
     OpcoesDeDatasAbertas,
     OpcoesDoIntervalo,
     coerce_brazilian_date,
@@ -157,11 +156,6 @@ def test_fill_open_ended_publicacao_rotulo():
     assert datas["data_publicacao_fim"] == hoje
     assert datas["data_julgamento_inicio"] is None
     assert datas["data_julgamento_fim"] is None
-
-
-def test_open_ended_date_floor_constant():
-    """A constante de floor é a data zero pragmática do judiciário digital."""
-    assert OPEN_ENDED_DATE_FLOOR == "01/01/1990"
 
 
 @pytest.mark.parametrize("entrada", [

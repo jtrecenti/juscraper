@@ -31,8 +31,8 @@ from tests._contrato_paginas_explicitas import (
     MODULOS_COM_TETO,
     PORTAIS,
     _pagina_da_query,
-    _registrar_busca,
     _sample,
+    registrar_busca,
 )
 from tests._helpers import corpo_da_pagina, load_sample, pasta_da_retomada
 
@@ -83,7 +83,7 @@ def test_menor_pagina_volta_na_posicao_pedida(tribunal, mocker):
     pagina_2 = _sample(tribunal, "results_normal_page_02")
     outra = _sample(tribunal, "results_normal_page_01")
     corpos = {2: pagina_2, 4: corpo_da_pagina(outra, 4), 5: corpo_da_pagina(outra, 5)}
-    _registrar_busca(tribunal, corpo_de=corpos.__getitem__)
+    registrar_busca(tribunal, corpo_de=corpos.__getitem__)
 
     brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[5, 2, 4])
 
@@ -95,7 +95,7 @@ def test_menor_pagina_volta_na_posicao_pedida(tribunal, mocker):
 # Por portal: o registro das respostas normais, com várias páginas (TJBA, TJPB e
 # TJRO registram em ``PORTAIS`` a resposta além do total).
 REGISTRO_NORMAL: dict[str, Callable[[], None]] = {
-    tribunal: partial(_registrar_busca, tribunal) if tribunal in MODULOS_COM_TETO else registrar
+    tribunal: partial(registrar_busca, tribunal) if tribunal in MODULOS_COM_TETO else registrar
     for tribunal, (registrar, _, _) in PORTAIS.items()
 }
 
@@ -225,7 +225,7 @@ def test_todas_as_paginas_param_no_teto_com_aviso(tribunal, mocker):
     """
     mocker.patch("time.sleep")
     mocker.patch.object(MODULOS_COM_TETO[tribunal], "MAX_RESULTS", 30)
-    _registrar_busca(tribunal)
+    registrar_busca(tribunal)
 
     with pytest.warns(UserWarning, match=r"só entrega as 3 primeiras"):
         brutos = jus.scraper(tribunal).cjsg_download("dano moral", **SEM_DIVISAO_POR_DATA.get(tribunal, {}))
@@ -238,7 +238,7 @@ def test_todas_as_paginas_param_no_teto_com_aviso(tribunal, mocker):
 @responses.activate
 def test_ultima_pagina_do_teto_e_pedida(tribunal, mocker):
     mocker.patch("time.sleep")
-    _registrar_busca(tribunal)
+    registrar_busca(tribunal)
 
     brutos = jus.scraper(tribunal).cjsg_download("dano moral", paginas=[1000])
 

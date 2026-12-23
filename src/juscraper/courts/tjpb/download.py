@@ -4,7 +4,7 @@ from urllib.parse import unquote
 
 from juscraper.core.http import RequestFn
 from juscraper.core.parse_utils import exigir_json
-from juscraper.utils.divisao_por_data import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
+from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada, recusar_alem_do_teto
 from juscraper.utils.params import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 
@@ -23,7 +23,7 @@ RESULTS_PER_PAGE = 10
 MAX_RESULTS = 10_000
 # Início das janelas quando a busca dividida por data não informa
 # ``data_julgamento_inicio``: o mesmo piso que a biblioteca dá à busca que só
-# informa a data final (``OPEN_ENDED_DATE_FLOOR``). O filtro
+# informa a data final (``OPEN_ENDED_DATE_FLOOR_DATE``). O filtro
 # ``dt_inicio``/``dt_fim`` age sobre uma data interna de disponibilização, não
 # sobre ``dt_ementa``. Medido em 29/11/2026, na busca sem termo: com
 # ``decisoes=True``, nada até 31/12/1999 e 11 resultados até 31/12/2009; com

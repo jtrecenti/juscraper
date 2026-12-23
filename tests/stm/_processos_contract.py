@@ -22,5 +22,5 @@ def _add(sample: str, pesquisa: str = "", pagina: int = 1, *, body: str | None =
     )
 
 
-def _add_aer(pagina: int, *, body: str | None = None) -> None:
+def add_aer(pagina: int, *, body: str | None = None) -> None:
     _add(f"results_normal_page_{pagina:02d}.html", "", pagina, body=body, **AER_FISICO)

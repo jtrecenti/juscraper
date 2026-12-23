@@ -25,7 +25,7 @@ from juscraper.common.identidade import impressao_dos_itens
 from juscraper.core.exceptions import PastaRecusadaError
 from juscraper.core.failures import notas_do_erro
 from juscraper.courts._esaj import cpopg_parse
-from juscraper.utils.pagination import retomada
+from juscraper.utils.pagination import pasta as modulo_da_pasta
 from tests._esaj._cpopg import TABELAS
 from tests._helpers import (
     PDF_FALSO,
@@ -57,7 +57,7 @@ def tjsp(tmp_path, mocker):
 
 
 def _motivos_do_banco(pasta: Path) -> list[str | None]:
-    with contextlib.closing(sqlite3.connect(pasta / retomada.BANCO)) as con:
+    with contextlib.closing(sqlite3.connect(pasta / modulo_da_pasta.BANCO)) as con:
         return [
             linha[0]
             for linha in con.execute("SELECT motivo FROM unidades WHERE ordem_tabela = 0 ORDER BY numero").fetchall()
@@ -249,7 +249,7 @@ def test_cpopg_parse_abre_o_banco_da_pasta_uma_vez(tjsp, tmp_path, mocker):
     """As tabelas saem de uma leitura do banco (``tabelas_da_retomada``), e não de uma por tabela."""
     _registrar(CNJ)
     pasta = tjsp.cpopg_download([CNJ], retomada=tmp_path / "retomada")
-    validar = mocker.spy(retomada, "_banco_para_ler")
+    validar = mocker.spy(modulo_da_pasta, "_pasta_para_ler")
     tabelas = tjsp.cpopg_parse(pasta)
     assert validar.call_count == 1
     assert list(tabelas) == TABELAS

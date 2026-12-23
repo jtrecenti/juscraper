@@ -8,6 +8,8 @@ devolveu 404 (``index_not_found_exception``). Nao confundir com o TJDFT (Justica
 Estadual), cujo alias e `api_publica_tjdft`.
 """
 
+from collections import defaultdict
+
 from ...common.cnj import clean_cnj
 
 ID_JUSTICA_TRIBUNAL_TO_ALIAS = {
@@ -137,6 +139,29 @@ def alias_do_cnj(numero: str) -> str | None:
     return ID_JUSTICA_TRIBUNAL_TO_ALIAS.get((digitos[13], digitos[14:16]))
 
 
+AliasSelection = tuple[str, str | list[str] | None]
+"""Um índice da busca e os CNJs dele (``None`` quando a busca é por tribunal, sem CNJ)."""
+
+
+def aliases_da_busca(tribunal: str | None, numero_processo: str | list[str] | None) -> list[AliasSelection]:
+    """Os ``(alias, cnjs do alias)`` de :meth:`~.client.DatajudScraper.listar_processos` e ``contar_processos``.
+
+    Com ``tribunal``, o alias dele e todos os ``numero_processo``. Sem ele, os
+    CNJs, limpos, agrupados pelo índice dos seus dígitos: ``numero_processo``
+    pode cruzar tribunais, e cada um recebe só os seus. O schema exige
+    ``tribunal`` ou ``numero_processo`` e recusa a sigla ou o número sem alias.
+    """
+    if tribunal:
+        return [(TRIBUNAL_TO_ALIAS[tribunal.upper()], numero_processo)]
+    processos_por_alias: dict[str, list[str]] = defaultdict(list)
+    numeros = [numero_processo] if isinstance(numero_processo, str) else numero_processo or []
+    for numero in numeros:
+        alias = alias_do_cnj(numero)
+        if alias is not None:  # o schema garante; a guarda é para o mypy
+            processos_por_alias[alias].append(clean_cnj(numero))
+    return list(processos_por_alias.items())
+
+
 # Maps Tribunal Acronym to Datajud API alias
 TRIBUNAL_TO_ALIAS = {
     # Supremo Tribunal Federal
@@ -245,6 +270,9 @@ TRIBUNAL_TO_ALIAS = {
     "TJMRS": "api_publica_tjmrs",
     "TJMSP": "api_publica_tjmsp",
 }
+
+# Inverso de ``TRIBUNAL_TO_ALIAS``: rotula as linhas de ``contar_processos`` com a sigla do tribunal.
+ALIAS_TO_TRIBUNAL = {alias: sigla for sigla, alias in TRIBUNAL_TO_ALIAS.items()}
 
 
 # Mapeamento de nomes amigaveis -> codigos TPU CNJ usados em
