@@ -23,6 +23,13 @@ CPOSG_BASE = "https://www4.tjmg.jus.br/juridico/sf"
 RESULTADO_URL = f"{CPOSG_BASE}/proc_resultado2.jsp"
 PARTES_URL = f"{CPOSG_BASE}/proc_partes_advogados2.jsp"
 
+# Números dos samples de ``cposg/``: um recurso (``resultado_single``), dois (``resultado_multi``) e nenhum.
+SINGLE = "00003597920208130205"
+MULTI = "50003445720258130461"
+NAO_ENCONTRADO = "12345678920208130024"
+NUMEROS_401 = ["12345678920208130024", "12345678920208130025", "12345678920208130026", "12345678920208130027"]
+"""Números cujo resultado responde 401 nos contratos do captcha (sessão sem captcha validado)."""
+
 FALHAS_DE_REDE = [
     pytest.param(
         requests.exceptions.ChunkedEncodingError(
@@ -128,3 +135,16 @@ def add_captcha_cposg(*, recusado: bool = False) -> None:
     add_captcha(CPOSG_BASE, "cposg")
     dwr = load_sample_bytes("tjmg", "cposg/dwr_validate.txt")
     add_dwr(CPOSG_BASE, "cposg", trocar(dwr, b'"0","0",true', b'"0","0",false') if recusado else dwr)
+
+
+def add_cposg_numero(numero: str) -> None:
+    """O resultado e as partes de ``SINGLE`` ou ``MULTI``; outro número, o resultado sem processo."""
+    if numero == SINGLE:
+        add_cposg(RESULTADO_URL, SINGLE, "resultado_single")
+        add_cposg(PARTES_URL, "10000264083767001", "partes_single")
+    elif numero == MULTI:
+        add_cposg(RESULTADO_URL, MULTI, "resultado_multi")
+        add_cposg(PARTES_URL, "10000261492847001", "partes_multi_1")
+        add_cposg(PARTES_URL, "10000261492847002", "partes_multi_2")
+    else:
+        add_cposg(RESULTADO_URL, numero, "resultado_not_found")

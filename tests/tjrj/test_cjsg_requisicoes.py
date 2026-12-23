@@ -122,9 +122,7 @@ def _combos_sem_valor(html: str) -> str:
 def test_corpo_inteiro_da_busca_na_origem_do_formulario(mocker, variante, filtros, campos):
     """Origem 1 já vem marcada no formulário: um POST só, com o corpo inteiro e os anos da opção mais nova."""
     mocker.patch("time.sleep")
-    responses.add(
-        responses.GET, FORM_URL, body=variante(form_html()), status=200, content_type="text/html; charset=utf-8"
-    )
+    add_form_get(variante(form_html()))
     _add_busca_sem_matcher()
     add_xhr(0, "xhr_single_page.json")
 
@@ -263,8 +261,7 @@ def test_formulario_sem_viewstate_no_postback_levanta_com_a_url(mocker):
 @responses.activate
 def test_formulario_inicial_sem_viewstate_levanta_com_a_url(mocker):
     mocker.patch("time.sleep")
-    responses.add(responses.GET, FORM_URL, body="<html><body>Sistema indisponível</body></html>", status=200,
-                  content_type="text/html; charset=utf-8")
+    add_form_get("<html><body>Sistema indisponível</body></html>")
 
     with pytest.raises(PaginaInesperadaError) as erro:
         jus.scraper("tjrj").cjsg("dano moral", paginas=1)

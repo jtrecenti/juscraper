@@ -2,9 +2,8 @@
 
 O teste de mutação mostrou que trocar o texto do aviso, o nome do método que
 o abre, a contagem das páginas que o captcha deixou sem consulta, o rótulo de
-cada falha lida da pasta (``falhas_da_tabela``), a unidade da pasta (o número,
-e não a página) e a pausa entre as páginas com a pasta passava: os contratos
-casavam só um trecho da mensagem. Aqui ela é comparada inteira, e as respostas
+cada falha lida da pasta (``falhas_da_tabela``) e a unidade da pasta (o número,
+e não a página) passava: os contratos casavam só um trecho da mensagem. Aqui ela é comparada inteira, e as respostas
 são os samples reais de ``tests/tjmg/samples/cposg``.
 """
 from __future__ import annotations
@@ -15,13 +14,16 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import BotChallengeBlockedError, ColetaParcialError
 from juscraper.courts.tjmg.client import TJMGScraper
-from tests._helpers import relogio_do_intervalo
-from tests.tjmg._helpers import PARTES_URL, RESULTADO_URL, add_captcha_cposg, add_cposg
-
-SINGLE = "00003597920208130205"
-MULTI = "50003445720258130461"
-NAO_ENCONTRADO = "12345678920208130024"
-NUMEROS_401 = ["12345678920208130024", "12345678920208130025", "12345678920208130026", "12345678920208130027"]
+from tests.tjmg._helpers import (
+    MULTI,
+    NAO_ENCONTRADO,
+    NUMEROS_401,
+    PARTES_URL,
+    RESULTADO_URL,
+    SINGLE,
+    add_captcha_cposg,
+    add_cposg,
+)
 
 TENTATIVAS = TJMGScraper.perfis_http["cposg"].max_retries
 
@@ -88,24 +90,6 @@ def test_aviso_da_pasta_rotula_o_numero_e_o_recurso_pelas_linhas(mocker, tmp_pat
         )
     ]
     assert pasta == str(tmp_path)
-
-
-@responses.activate
-def test_cposg_com_pasta_pausa_sleep_time_entre_as_paginas(mocker, tmp_path):
-    """Com a pasta, cada página do lote também sai a ``sleep_time`` da anterior: cinco páginas, quatro pausas."""
-    pausas = relogio_do_intervalo(mocker)
-    add_cposg(RESULTADO_URL, SINGLE, "resultado_single")
-    add_cposg(PARTES_URL, "10000264083767001", "partes_single")
-    add_cposg(RESULTADO_URL, MULTI, "resultado_multi")
-    add_cposg(PARTES_URL, "10000261492847001", "partes_multi_1")
-    add_cposg(PARTES_URL, "10000261492847002", "partes_multi_2")
-
-    df = jus.scraper("tjmg", sleep_time=0.25).cposg([SINGLE, MULTI], retomada=tmp_path)
-
-    assert df["processo_interno"].tolist() == [
-        "1.0000.26.408376-7/001", "1.0000.26.149284-7/001", "1.0000.26.149284-7/002",
-    ]
-    assert pausas == [0.25] * 4
 
 
 @responses.activate

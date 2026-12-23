@@ -398,21 +398,6 @@ def test_busca_de_uma_pagina_nao_le_o_formulario_da_paginacao(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_sleep_time_zero_nao_pausa_os_pedidos_de_tabela(pausas):
-    """Com 0, nenhum pedido de tabela da página 2 espera.
-
-    A pausa com ``sleep_time`` positivo fica em ``tests/test_sleep_time_configuravel.py``.
-    """
-    add_get_initial()
-    _registrar(load_sample("tjrr", "cjsg/step_02_search.html"))
-    _registrar_pagina_2()
-
-    jus.scraper("tjrr", sleep_time=0).cjsg("dano moral", paginas=range(1, 3))
-
-    assert pausas == []
-
-
-@responses.activate(registry=OrderedRegistry)
 def test_retomada_grava_a_pasta_e_a_repeticao_nao_pede_nada(mocker, tmp_path):
     """A coleta das páginas 1 e 2 vai para a pasta; repetida, sai da pasta, sem requisição."""
     mocker.patch("time.sleep")

@@ -51,10 +51,14 @@ from tests._helpers import (
 from tests.tjmg._helpers import (
     CPOSG_BASE,
     FALHAS_DE_REDE,
+    MULTI,
+    NUMEROS_401,
     PARTES_URL,
     RESULTADO_URL,
+    SINGLE,
     add_captcha_cposg,
     add_cposg,
+    add_cposg_numero,
 )
 
 EXPECTED_COLUMNS = {
@@ -129,22 +133,24 @@ def test_cposg_multi_recursos_one_row_each(scraper):
     assert df.iloc[1]["partes"][1]["tipo"] == "Embargado"
 
 
+@pytest.mark.parametrize("com_pasta", [False, True], ids=["sem-pasta", "com-pasta"])
 @responses.activate
-def test_cposg_pausa_de_sleep_time_entre_as_paginas_do_lote(mocker):
+def test_cposg_pausa_de_sleep_time_entre_as_paginas_do_lote(mocker, tmp_path, com_pasta):
     """Cada página do lote, de resultado ou de partes, sai a ``sleep_time`` da anterior; a primeira não espera.
 
-    Dois números, um com um recurso e outro com dois: cinco páginas, quatro pausas.
+    Dois números, um com um recurso e outro com dois: cinco páginas, quatro pausas, com ou sem a pasta.
     """
     pausas = relogio_do_intervalo(mocker)
-    add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
-    add_cposg(PARTES_URL, "10000264083767001", "partes_single")
-    add_cposg(RESULTADO_URL, "50003445720258130461", "resultado_multi")
-    add_cposg(PARTES_URL, "10000261492847001", "partes_multi_1")
-    add_cposg(PARTES_URL, "10000261492847002", "partes_multi_2")
+    add_cposg_numero(SINGLE)
+    add_cposg_numero(MULTI)
 
-    df = jus.scraper("tjmg", sleep_time=0.25).cposg(["0000359-79.2020.8.13.0205", "5000344-57.2025.8.13.0461"])
+    df = jus.scraper("tjmg", sleep_time=0.25).cposg(
+        ["0000359-79.2020.8.13.0205", "5000344-57.2025.8.13.0461"], retomada=tmp_path if com_pasta else None
+    )
 
-    assert len(df) == 3
+    assert df["processo_interno"].tolist() == [
+        "1.0000.26.408376-7/001", "1.0000.26.149284-7/001", "1.0000.26.149284-7/002",
+    ]
     assert len(responses.calls) == 5
     assert pausas == [0.25] * 4
 
@@ -589,10 +595,6 @@ def test_cposg_401_que_persiste_apos_revalidar_vira_falha_do_numero(scraper, moc
 # Disjuntor: a validacao vale para a sessao, e o captcha que falha em
 # MAX_FALHAS_DE_CAPTCHA_SEGUIDAS paginas seguidas para o lote
 # ---------------------------------------------------------------------------
-
-NUMEROS_401 = ["12345678920208130024", "12345678920208130025", "12345678920208130026", "12345678920208130027"]
-"""Numeros cujo resultado responde 401 (sessao sem captcha validado)."""
-
 
 @pytest.mark.parametrize(
     ("recusado", "pedidos_de_resultado", "validacoes"),

@@ -12,13 +12,7 @@ from responses import matchers
 import juscraper as jus
 from tests._amostras_de_falha import levantar
 from tests._helpers import LoteRetomavel
-from tests.tjmg._helpers import PARTES_URL, RESULTADO_URL, add_cposg
-
-SINGLE = "00003597920208130205"
-
-MULTI = "50003445720258130461"
-
-NAO_ENCONTRADO = "12345678920208130024"
+from tests.tjmg._helpers import MULTI, NAO_ENCONTRADO, RESULTADO_URL, SINGLE, add_cposg_numero
 
 NUMEROS = [SINGLE, NAO_ENCONTRADO, MULTI]
 
@@ -31,15 +25,8 @@ def _registrar(numero: str, falha: BaseException | None = None) -> None:
             callback=levantar(falha),
             match=[matchers.query_param_matcher({"listaProcessos": numero})],
         )
-    elif numero == SINGLE:
-        add_cposg(RESULTADO_URL, SINGLE, "resultado_single")
-        add_cposg(PARTES_URL, "10000264083767001", "partes_single")
-    elif numero == MULTI:
-        add_cposg(RESULTADO_URL, MULTI, "resultado_multi")
-        add_cposg(PARTES_URL, "10000261492847001", "partes_multi_1")
-        add_cposg(PARTES_URL, "10000261492847002", "partes_multi_2")
     else:
-        add_cposg(RESULTADO_URL, numero, "resultado_not_found")
+        add_cposg_numero(numero)
 
 
 def _consultados() -> list[str]:

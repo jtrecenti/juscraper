@@ -138,17 +138,6 @@ def test_cjsg_parse_do_raspador_repassa_o_criterio():
 # --- espera entre páginas ---
 
 
-@responses.activate
-def test_cjsg_sleep_time_zero_nao_espera(pausas):
-    add_home()
-    add_search_page("dano moral", 1, "cjsg/results_normal_page_01.html")
-    add_search_page("dano moral", 2, "cjsg/results_normal_page_02.html")
-
-    jus.scraper("tjpr", sleep_time=0).cjsg_download("dano moral", paginas=[1, 2])
-
-    assert pausas == []
-
-
 # --- mensagens ---
 
 

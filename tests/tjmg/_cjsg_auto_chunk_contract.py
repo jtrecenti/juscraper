@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import functools
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
@@ -35,9 +34,12 @@ class _Acordao:
     repetitivo: bool
 
 
-@functools.cache
 def _acordaos() -> list[_Acordao]:
-    """Os acórdãos dos samples, sem repetir, do julgamento mais recente para o mais antigo (``order_by=2``)."""
+    """Os acórdãos dos samples, sem repetir, do julgamento mais recente para o mais antigo (``order_by=2``).
+
+    Sem cache: lê com ``data_de_julgamento`` e ``id_do_acordao`` do pacote, e o mutmut, que roda cada mutante num
+    processo filho, veria a leitura do código original guardada no pai.
+    """
     amostras = (
         "results_normal_page_01.html",
         "results_normal_page_02.html",

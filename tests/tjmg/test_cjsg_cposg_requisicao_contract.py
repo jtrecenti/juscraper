@@ -22,8 +22,8 @@ from juscraper.courts.tjmg.download import _build_params
 from juscraper.courts.tjmg.schemas import InputCJSGTJMG
 from tests._helpers import chamadas_para, load_sample_bytes, trocar, urls_enviadas
 from tests.tjmg._helpers import (
-    CPOSG_BASE,
     FORM_URL,
+    NUMEROS_401,
     PARTES_URL,
     RESULTADO_URL,
     SEARCH_URL,
@@ -301,8 +301,7 @@ def test_cposg_corpo_dwr_por_inteiro():
     add_cposg(RESULTADO_URL, "00003597920208130205", status=401)
     add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
     add_cposg(PARTES_URL, "10000264083767001", "partes_single")
-    add_captcha(CPOSG_BASE, "cposg")
-    add_dwr(CPOSG_BASE, "cposg")
+    add_captcha_cposg()
 
     df = jus.scraper("tjmg", sleep_time=0).cposg("0000359-79.2020.8.13.0205")
 
@@ -313,25 +312,22 @@ def test_cposg_corpo_dwr_por_inteiro():
     assert df["processo_interno"].tolist() == ["1.0000.26.408376-7/001"]
 
 
-_NUMEROS = ["12345678920208130024", "12345678920208130025", "12345678920208130026", "12345678920208130027"]
-
-
 @pytest.mark.usefixtures("txtcaptcha_falso")
 @responses.activate
 def test_cposg_falha_que_nao_e_de_captcha_volta_a_contagem_a_zero(mocker):
     """Captcha, 500, captcha, captcha: a contagem volta a 0 no 500 e fica em 2, e o quinto número é consultado."""
     mocker.patch("time.sleep")
-    add_cposg(RESULTADO_URL, _NUMEROS[0], status=401)
+    add_cposg(RESULTADO_URL, NUMEROS_401[0], status=401)
     for _ in range(jus.scraper("tjmg").perfis_http["cposg"].max_retries):
-        add_cposg(RESULTADO_URL, _NUMEROS[1], status=500)
-    add_cposg(RESULTADO_URL, _NUMEROS[2], status=401)
-    add_cposg(RESULTADO_URL, _NUMEROS[3], status=401)
+        add_cposg(RESULTADO_URL, NUMEROS_401[1], status=500)
+    add_cposg(RESULTADO_URL, NUMEROS_401[2], status=401)
+    add_cposg(RESULTADO_URL, NUMEROS_401[3], status=401)
     add_cposg(RESULTADO_URL, "00003597920208130205", "resultado_single")
     add_cposg(PARTES_URL, "10000264083767001", "partes_single")
     add_captcha_cposg(recusado=True)
 
     with pytest.warns(UserWarning, match="4 consulta") as avisos:
-        df = jus.scraper("tjmg", sleep_time=0).cposg([*_NUMEROS, "00003597920208130205"])
+        df = jus.scraper("tjmg", sleep_time=0).cposg([*NUMEROS_401, "00003597920208130205"])
 
     (aviso,) = [aviso for aviso in avisos if "4 consulta" in str(aviso.message)]
     assert "lote parou" not in str(aviso.message)

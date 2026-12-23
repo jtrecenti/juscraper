@@ -7,6 +7,8 @@ Sem requisição: a validação da entrada vem antes de qualquer pedido.
 import pytest
 
 import juscraper as jus
+from juscraper import _SCRAPERS
+from juscraper.courts._cjsg import sem_cpopg, sem_cposg
 from tests._helpers import assert_unknown_kwarg_raises, classe_da_sigla
 
 SIGLAS = ["tjba", "tjpb", "tjpi", "tjrn"]
@@ -18,6 +20,24 @@ SEM_CONSULTA_PROCESSUAL = [
     *[(sigla, "cpopg", "1º") for sigla in (*_SEM_OS_DOIS, "tjmg")],
     *[(sigla, "cposg", "2º") for sigla in (*_SEM_OS_DOIS, "tjba", "tjpe")],
 ]
+
+
+def _mesma_funcao(atributo: object, funcao: object) -> bool:
+    """Pelo módulo e pelo nome: o pacote importado de novo nos testes cria outro objeto da mesma função."""
+    chave = ("__module__", "__qualname__")
+    return [getattr(atributo, nome, None) for nome in chave] == [getattr(funcao, nome) for nome in chave]
+
+
+def test_lista_da_consulta_nao_implementada_e_a_dos_raspadores():
+    """A lista literal acima é a dos raspadores que usam ``sem_cpopg`` e ``sem_cposg``: o tribunal novo entra nela."""
+    usam = {
+        (sigla, metodo, grau)
+        for sigla in _SCRAPERS
+        for metodo, funcao, grau in (("cpopg", sem_cpopg, "1º"), ("cposg", sem_cposg, "2º"))
+        if _mesma_funcao(getattr(classe_da_sigla(sigla), metodo, None), funcao)
+    }
+
+    assert set(SEM_CONSULTA_PROCESSUAL) == usam
 
 
 @pytest.mark.parametrize("sigla", SIGLAS)

@@ -5,28 +5,20 @@ fonte, trava a rodada antes do primeiro mutante (``failed to collect stats``). O
 ``testes`` tira da área os mutantes que só ele matava. O id de parametrização (``[...]``) não é conferido.
 """
 
-import ast
 from pathlib import Path
 
-from tests._ast_do_pacote import arvore_do_teste
+from tests._ast_do_pacote import arvore_do_teste, nomes_do_modulo
 from tests._tooling import carregar_script
 
 RAIZ = Path(__file__).resolve().parents[1]
 
 
 def _existe(caminho: str) -> bool:
-    """``caminho`` é um arquivo ou diretório da raiz, ou ``arquivo::teste`` com o teste no nível do módulo."""
+    """``caminho`` é um arquivo ou diretório da raiz, ou ``arquivo::nome`` com o nome no nível do módulo."""
     arquivo, _, no = caminho.partition("::")
     if not (RAIZ / arquivo).exists():
         return False
-    if not no:
-        return True
-    funcoes = {
-        definicao.name
-        for definicao in arvore_do_teste(arquivo.removeprefix("tests/")).body
-        if isinstance(definicao, ast.FunctionDef | ast.AsyncFunctionDef)
-    }
-    return no.split("[", 1)[0] in funcoes
+    return not no or no.split("[", 1)[0] in nomes_do_modulo(arvore_do_teste(arquivo.removeprefix("tests/")))
 
 
 def test_todo_teste_e_todo_fora_das_areas_existe():

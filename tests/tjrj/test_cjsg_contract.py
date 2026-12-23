@@ -515,8 +515,7 @@ def test_cjsg_formulario_sem_viewstate_levanta(mocker):
     Antes, o POST seguia com ``__VIEWSTATE`` vazio, e o servidor respondia 500.
     """
     mocker.patch("time.sleep")
-    responses.add(responses.GET, FORM_URL, body="<html><body>Sistema indisponível</body></html>", status=200,
-                  content_type="text/html; charset=utf-8")
+    add_form_get("<html><body>Sistema indisponível</body></html>")
 
     with pytest.raises(PaginaInesperadaError, match="TJRJ formulário de busca"):
         jus.scraper("tjrj").cjsg("dano moral", ano_inicio=2024, ano_fim=2024, paginas=1)

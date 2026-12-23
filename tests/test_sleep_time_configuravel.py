@@ -78,6 +78,17 @@ def test_cjsg_pausa_o_sleep_time_entre_os_pedidos(sigla, pausas):
     assert pausas == [SLEEP_TIME] * n_pausas
 
 
+@pytest.mark.parametrize("sigla", list(BUSCAS))
+@pytest.mark.usefixtures("txtcaptcha_falso")
+@responses.activate
+def test_cjsg_com_sleep_time_zero_nao_pausa(sigla, pausas):
+    buscar, _ = BUSCAS[sigla]
+
+    buscar(sleep_time=0)
+
+    assert pausas == []
+
+
 @pytest.mark.parametrize("sigla", ["tjba", "tjes", "tjpa", "tjpb", "tjrs"])
 @responses.activate
 def test_cjsg_download_sem_a_pagina_1_pausa_so_entre_os_pedidos(sigla, pausas):
