@@ -65,7 +65,7 @@ do Falcão, as facetas e agregações) não são lidos.
 
 Limites: um nome citado em texto livre, sem papel processual, sem CPF ou registro profissional ao lado e fora da tabela
 de partes, só sai pelo corte ou pela troca manual (como as visitantes citadas numa ementa do TJSC); a string solta numa
-lista do JSON (``"ementa": ["..."]``) não é lida pelo extrator nem pela conferência de sobras, só pela troca (medido em
+lista do JSON (``"ementa": ["..."]``) não é lida pelo extrator, só pela troca e pela conferência de sobras (medido em
 24/12/2026 nos 52 samples JSON cobertos com string em lista: elas trazem magistrados, como o relator nas ``pessoas`` do
 TJPA e o "Relator:" nas ementas do TJRS, assunto, legislação e datas, e nenhum nome de parte ou advogado; lê-las todas
 multiplica o texto legível do TJRS por 13 e só traz falsos positivos); a lista de partes sem número e com linha em
