@@ -8,6 +8,9 @@ participante e a situação nas duas últimas células de cada linha.
 
 from __future__ import annotations
 
+from datetime import datetime
+from typing import Any
+
 import pytest
 
 from juscraper.courts._trf.parse import parse_detail
@@ -75,32 +78,40 @@ def test_polos_trazem_participante_e_situacao_de_cada_linha(
     assert registro["polo_passivo"] == passivo
 
 
+def _documento(id_documento: str | None, data_hora: datetime, descricao: str) -> dict[str, Any]:
+    return {"id": id_documento, "data": data_hora.date(), "data_hora": data_hora, "descricao": descricao}
+
+
 @pytest.mark.parametrize(
     ("tribunal", "documentos"),
     [
         pytest.param(
             "trf5",
-            [{"id": None, "data": None, "descricao": "19/02/2026 14:26:35 - Sentença (Sentença)"}],
+            [_documento(None, datetime.fromisoformat("2026-02-19T14:26:35"), "Sentença (Sentença)")],
             id="trf5",
         ),
         pytest.param(
             "tjpe",
             [
-                {"id": None, "data": None, "descricao": "15/07/2021 02:06:21 - Despacho (Despacho)"},
-                {"id": None, "data": None, "descricao": "11/06/2021 09:04:03 - Despacho (Despacho)"},
+                _documento(None, datetime.fromisoformat("2021-07-15T02:06:21"), "Despacho (Despacho)"),
+                _documento(None, datetime.fromisoformat("2021-06-11T09:04:03"), "Despacho (Despacho)"),
             ],
             id="tjpe",
         ),
         pytest.param(
             "_trf",
             [
-                {"id": "578698643", "data": "2026-04-29 12:37:07.255", "descricao": "Despacho (Despacho)"},
-                {"id": "521160686", "data": "2026-01-13 18:17:14.295", "descricao": "Despacho (Despacho)"},
+                _documento("578698643", datetime.fromisoformat("2026-04-29T12:37:07.255000"), "Despacho (Despacho)"),
+                _documento("521160686", datetime.fromisoformat("2026-01-13T18:17:14.295000"), "Despacho (Despacho)"),
             ],
             id="trf3-jsf",
         ),
     ],
 )
-def test_documentos_saem_um_por_linha_sem_o_rotulo_do_link(tribunal: str, documentos: list[Linha]) -> None:
-    """Um documento por linha da tabela, sem o ``Visualizar documentos`` do link e sem linha a mais."""
+def test_documentos_saem_um_por_linha_sem_o_rotulo_do_link(tribunal: str, documentos: list[dict[str, Any]]) -> None:
+    """Um documento por linha da tabela, sem o ``Visualizar documentos`` do link e sem linha a mais.
+
+    A data, no começo da linha (``dd/mm/aaaa hh:mm:ss -``) ou depois do ``ID:``
+    (``aaaa-mm-dd hh:mm:ss.fff``), sai em ``data`` e ``data_hora``.
+    """
     assert _detalhe(tribunal, "detail_normal.html")["documentos"] == documentos

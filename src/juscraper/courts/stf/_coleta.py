@@ -32,11 +32,10 @@ from ...common.avisos import avisar
 from ...common.datas import IntervaloDeDatas, partir_ao_meio
 from ...core.exceptions import PastaRecusadaError
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.tabelas import coerce_date_columns, tabela
 from ...utils.pagination import baixar_com_retomada, maior_pagina, paginas_no_intervalo, tabela_da_retomada
 from ...utils.pagination.chaves import chave_canonica, chave_da_janela
 from .download import MAX_REGISTROS, build_payload, traduzir_operadores
-from .parse import COLUNAS_BUSCA_VAZIA, parse_decisoes
+from .parse import parse_decisoes, tabela_de_decisoes
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -49,9 +48,6 @@ SEM_DATA = "sem_data"
 
 # Limites ``(inicio, fim)`` de cada eixo de data (``"julgamento"``, ``"publicacao"``), como ``date``.
 LimitesDatas = dict[str, IntervaloDeDatas]
-
-COLUNAS_DE_DATA = ["data_julgamento", "data_publicacao"]
-"""As colunas convertidas em ``date``: na página gravada, e assim no resultado parcial, como no resultado inteiro."""
 
 
 class _JanelaQueNaoFecha(ValueError):
@@ -178,7 +174,7 @@ class Coleta:
         """As linhas de todas as janelas, conferidas; com ``retomada``, lidas da pasta."""
         brutos = baixar_com_retomada(self.inp, tribunal="STF", metodo="listar_decisoes", baixar=self._baixar)
         return tabela_da_retomada(
-            brutos, lambda linhas: tabela(linhas, COLUNAS_BUSCA_VAZIA), tribunal="STF", metodo="listar_decisoes",
+            brutos, tabela_de_decisoes, tribunal="STF", metodo="listar_decisoes",
         )
 
     def _baixar(self, retomada: Retomada | None) -> list[dict]:
@@ -429,6 +425,7 @@ class Coleta:
         if parte is None:
             self.linhas += rows
         else:
-            tabela_da_pagina = coerce_date_columns(tabela(rows, COLUNAS_BUSCA_VAZIA), COLUNAS_DE_DATA)
+            # As datas já em ``date`` na página gravada, e assim no resultado parcial, como no inteiro.
+            tabela_da_pagina = tabela_de_decisoes(rows)
             parte.gravar(pagina, tabela_da_pagina, (len(rows), ids))
         return ids

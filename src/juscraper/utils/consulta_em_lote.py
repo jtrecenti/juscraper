@@ -11,25 +11,28 @@ from __future__ import annotations
 import contextlib
 import logging
 from collections.abc import Callable, Collection, Iterable, Iterator, Mapping, Sequence
-from dataclasses import KW_ONLY, dataclass
+from dataclasses import KW_ONLY, dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any, Generic, Protocol, TypeVar
 
 from tqdm import tqdm
 
+from juscraper.common.avisos import avisar
+from juscraper.common.celula import rotulo_da_celula
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVO_ENTRADA_INVALIDA,
     MOTIVOS_DEFINITIVOS,
     MOTIVOS_QUE_ENCERRAM,
     capturar_falha_do_item,
+    exemplos_do_aviso,
 )
 from juscraper.core.intervalo import IntervaloEntrePedidos
 
 if TYPE_CHECKING:
     import pandas as pd
 
-    from juscraper.utils.pagination.retomada import Retomada
+    from juscraper.utils.pagination.retomada import PaginaGravada, Retomada
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +66,20 @@ _Consulta = TypeVar("_Consulta", bound=_ComMotivo)
 _Item = TypeVar("_Item")
 
 
+def seguidos(motivo: str, vezes: int) -> Callable[[Sequence[_ComMotivo]], bool]:
+    """O ``encerrar`` de :class:`LoteDeItens` que acaba o lote nas últimas ``vezes`` consultas com ``motivo``.
+
+    Insistir num serviço que está recusando (o captcha, o limite de
+    requisições) só prolonga a recusa.
+    """
+
+    def encerrar(consultas: Sequence[_ComMotivo]) -> bool:
+        ultimas = consultas[-vezes:]
+        return len(ultimas) == vezes and all(consulta.motivo == motivo for consulta in ultimas)
+
+    return encerrar
+
+
 @dataclass(frozen=True)
 class LoteDeItens(Generic[_Item, _Consulta]):
     """O que muda entre os lotes de :func:`consultar_em_lote`: a consulta de um item e os ganchos do laço.
@@ -82,6 +99,12 @@ class LoteDeItens(Generic[_Item, _Consulta]):
         refazer: Com ``retomada``, diz se o item já gravado sem falha é
             consultado de novo, pela ``Retomada`` e pela posição dele (1-based):
             o download cujo arquivo sumiu do destino.
+        sem_dados: Com ``retomada``, diz, pela (primeira) tabela de
+            ``tabela_do_item``, se o item está sem os dados dele (o processo
+            não achado, ou cuja consulta ou parse falhou). A consulta refeita
+            sem dados de um item gravado com dados não substitui a linha
+            gravada: ela fica na pasta, e o item volta na retomada seguinte
+            se ainda for refeito (ver :func:`consultar_em_lote`).
     """
 
     consultar: Callable[[_Item], _Consulta]
@@ -93,6 +116,7 @@ class LoteDeItens(Generic[_Item, _Consulta]):
     tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame | Mapping[str, pd.DataFrame]] | None = None
     motivo_na_pasta: Callable[[_Consulta], str | None] | None = None
     refazer: Callable[[Retomada, int], bool] | None = None
+    sem_dados: Callable[[pd.DataFrame], bool] | None = None
 
 
 def consultar_em_lote(
@@ -114,6 +138,9 @@ def consultar_em_lote(
     gravado sem falha ou com motivo de :data:`~juscraper.core.failures.MOTIVOS_DEFINITIVOS` não é pedido
     de novo nem entra no retorno, salvo o gravado sem falha que ``lote.refazer`` manda refazer. O lote
     encerrado com itens sem consulta levanta ``ColetaParcialError`` (causa :class:`LoteEncerradoError`).
+    Com ``lote.sem_dados``, o item refeito (o que ``refazer`` manda refazer ou o gravado com motivo passageiro)
+    cuja consulta volta sem dados mantém a linha gravada, se ela tinha os dados, e sai num ``UserWarning`` ao
+    fim: a consulta que falha ou não acha o item não apaga o que a pasta já tem.
 
     Args:
         cnjs: Itens a consultar (CNJs ou linhas de um DataFrame).
@@ -132,20 +159,66 @@ def consultar_em_lote(
     intervalo = IntervaloEntrePedidos()
     espera = partial(intervalo.pedido, lote.sleep_time) if lote.sleep_time else contextlib.nullcontext
     consultas: list[_Consulta] = []
-    with tqdm(cnjs, desc=descricao, disable=descricao is None) as barra:
-        pendentes = _itens_pendentes(barra, retomada, lote.refazer)
+    pasta = None
+    if retomada is not None and tabela_do_item is not None:
+        pasta = _PastaDoLote(retomada, retomada.gravadas(), tabela_do_item)
+    avisar_mantidos = contextlib.nullcontext() if pasta is None else pasta.avisar_mantidos(descricao)
+    with avisar_mantidos, tqdm(cnjs, desc=descricao, disable=descricao is None) as barra:
+        pendentes = _itens_pendentes(barra, pasta, lote.refazer)
         for posicao, cnj in pendentes:
             consulta = _consulta_do_item(cnj, lote, espera)
             consultas.append(consulta)
             parar = consulta.motivo in MOTIVOS_QUE_ENCERRAM or (lote.encerrar is not None and lote.encerrar(consultas))
-            if retomada is not None and tabela_do_item is not None:
-                tabela = tabela_do_item(cnj, consulta)
-                motivo = consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
-                retomada.gravar_falha(posicao, tabela, _motivo_do_item(tabela, motivo))
+            if pasta is not None:
+                pasta.gravar(lote, posicao, cnj, consulta)
             if parar:
                 _completar_lote(consultas, pendentes, lote, retomada)
                 break
     return consultas
+
+
+@dataclass
+class _PastaDoLote(Generic[_Item, _Consulta]):
+    """A pasta de ``retomada`` no laço: as unidades gravadas antes dele e os itens cuja linha gravada ficou."""
+
+    retomada: Retomada
+    gravados: dict[int, PaginaGravada]
+    tabela_do_item: Callable[[_Item, _Consulta], pd.DataFrame | Mapping[str, pd.DataFrame]]
+    mantidos: list[str] = field(default_factory=list)
+
+    def gravar(self, lote: LoteDeItens[_Item, _Consulta], posicao: int, item: _Item, consulta: _Consulta) -> None:
+        """Grava a consulta do item; a refeita sem dados de um item gravado com dados vai para ``mantidos``."""
+        tabela = self.tabela_do_item(item, consulta)
+        motivo = consulta.motivo if lote.motivo_na_pasta is None else lote.motivo_na_pasta(consulta)
+        motivo = _motivo_do_item(tabela, motivo)
+        if lote.sem_dados is not None and posicao in self.gravados and lote.sem_dados(_primeira_tabela(tabela)):
+            gravada = self.retomada.tabela_gravada(posicao)
+            if gravada is not None and not lote.sem_dados(gravada):
+                self.mantidos.append(f"{rotulo_da_celula(item)}: {motivo or 'não achado'}")
+                return
+        self.retomada.gravar_falha(posicao, tabela, motivo)
+
+    @contextlib.contextmanager
+    def avisar_mantidos(self, descricao: str | None) -> Iterator[None]:
+        """Um ``UserWarning`` com os itens mantidos; no lote que para em erro, uma nota do erro.
+
+        A nota, e não o aviso, para o aviso tornado erro (``-W error``) não tomar o lugar do erro do lote.
+        """
+        try:
+            yield
+        except BaseException as exc:
+            if self.mantidos:
+                exc.add_note(self._mensagem(descricao))
+            raise
+        if self.mantidos:
+            avisar(self._mensagem(descricao))
+
+    def _mensagem(self, descricao: str | None) -> str:
+        return (
+            f"{descricao or 'Retomada'}: a consulta refeita voltou sem os dados de {len(self.mantidos)} item(ns) "
+            f"já gravado(s) na pasta: {'; '.join(exemplos_do_aviso(self.mantidos))}. A linha gravada fica na "
+            "pasta, e a retomada seguinte pede o item de novo se ele ainda for refeito."
+        )
 
 
 def _consulta_do_item(
@@ -193,18 +266,23 @@ def _motivo_do_item(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame], motivo: 
 
     O parse acrescenta motivo, não apaga. Do item com várias tabelas, vale a primeira.
     """
-    tabela = next(iter(tabelas.values())) if isinstance(tabelas, Mapping) else tabelas
+    tabela = _primeira_tabela(tabelas)
     if COLUNA_MOTIVO_FALHA not in tabela.columns:
         return motivo
     motivos = tabela[COLUNA_MOTIVO_FALHA].dropna()
     return str(motivos.iloc[0]) if len(motivos) else motivo
 
 
+def _primeira_tabela(tabelas: pd.DataFrame | Mapping[str, pd.DataFrame]) -> pd.DataFrame:
+    """A tabela do item, ou a primeira das tabelas por nome."""
+    return next(iter(tabelas.values())) if isinstance(tabelas, Mapping) else tabelas
+
+
 def _itens_pendentes(
-    cnjs: Iterable[_Item], retomada: Retomada | None, refazer: Callable[[Retomada, int], bool] | None
+    cnjs: Iterable[_Item], pasta: _PastaDoLote[_Item, Any] | None, refazer: Callable[[Retomada, int], bool] | None
 ) -> Iterator[tuple[int, _Item]]:
     """Itens ainda sem consulta, com falha passageira ou que ``refazer`` manda refazer, na posição original."""
-    gravados = {} if retomada is None else retomada.gravadas()
+    gravados = {} if pasta is None else pasta.gravados
     for posicao, cnj in enumerate(cnjs, start=1):
         gravado = gravados.get(posicao)
         if gravado is None:
@@ -212,7 +290,7 @@ def _itens_pendentes(
         elif gravado.motivo is not None:
             if gravado.motivo not in MOTIVOS_DEFINITIVOS:
                 yield posicao, cnj
-        elif refazer is not None and retomada is not None and refazer(retomada, posicao):
+        elif refazer is not None and pasta is not None and refazer(pasta.retomada, posicao):
             yield posicao, cnj
 
 

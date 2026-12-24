@@ -112,12 +112,15 @@ def _parser_sources(par: SchemaMapeado) -> str:
     - ``<pacote>.client``, so no pacote do raspador (parser como metodo)
     - ``<pacote>.linhas``, so no pacote do raspador (as linhas montadas fora do
       client, como no PDPJ e no JusBR)
-    - ``<pacote>.<X>`` do endpoint ``baixar_<X>``, so no pacote do raspador
-      (``stm.modais``, de ``baixar_modais``)
+    - ``<pacote>.<X>`` do endpoint ``baixar_<X>`` ou ``listar_<X>``, so no
+      pacote do raspador (``stm.modais``, de ``baixar_modais``)
     - ``<subpacote>.parse`` de cada subpacote do raspador no MRO dele (o
       ``tjsp.eproc``, outra fonte do mesmo tribunal)
     - os modulos de :data:`MODULOS_DA_FAMILIA`, que acrescentam colunas fora
       do parser
+    - ``<familia>.parse`` do pacote de familia em que o Output mora, para o
+      raspador que delega o endpoint a outro, sem herdar dele (o ``cpopg`` do
+      TJPE, que segue o ``OutputCpopgTRF`` de ``_trf``)
 
     Modulo inexistente fica de fora pelo ``find_spec``; erro ao importar ou ao
     ler o source de um modulo existente falha o teste.
@@ -126,7 +129,9 @@ def _parser_sources(par: SchemaMapeado) -> str:
     candidatos = [f"{pacote}.parse", f"{pacote}.{par.endpoint}_parse", f"{pacote}.client", f"{pacote}.linhas"]
     if par.endpoint.startswith("baixar_"):
         candidatos.append(f"{pacote}.{par.endpoint.removeprefix('baixar_')}")
-    for cls in par.raspador.__mro__:
+    if par.endpoint.startswith("listar_"):
+        candidatos.append(f"{pacote}.{par.endpoint.removeprefix('listar_')}")
+    for cls in (*par.raspador.__mro__, par.schema):
         familia = cls.__module__.rpartition(".")[0]
         if familia.startswith(f"{pacote}."):
             candidatos.append(f"{familia}.parse")

@@ -147,6 +147,8 @@ def test_cjsg_no_results(mocker):
         "sigla_classe_feito",
         "data_julgamento",
         "data_publicacao",
+        "data_hora_julgamento",
+        "data_hora_publicacao",
         "instancia",
         "origem",
         "julgamento",

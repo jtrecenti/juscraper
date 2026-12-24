@@ -21,13 +21,14 @@ from ...core.failures import (
 )
 from ...core.http import HTTPScraper
 from ...core.intervalo import IntervaloEntrePedidos
-from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas
+from ...core.pecas import ConsultaComPecas, Peca, avisar_falhas_da_tabela, baixar_pecas, sem_o_processo
 from ...core.tls import montar_tls_navegador
 from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
+from ...utils.lote import arquivo_sumiu
 from ...utils.pagination import OpcoesDaPasta, PastaDeRetomada, Retomada, baixar_com_retomada, tabela_da_retomada
 from ...utils.params import raise_on_extra_kwargs
 from .download import API_HEADERS, AplicacaoPJe, baixar_documento, baixar_processo, motivo_dos_recursos, token_valido
-from .parse import COLUNAS_DETALHE, _itens, parse_processo
+from .parse import COLUNAS_DETALHE, _itens, parse_processo, tabela_de_processos
 from .schemas import CnjInputPJe
 
 _Consulta = ConsultaComPecas[dict[str, Any]]
@@ -121,7 +122,11 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
                 sleep_time=self.sleep_time,
                 tabela_do_item=lambda cnj, consulta: self._tabela([consulta], [cnj], pecas=pecas_dir is not None),
                 motivo_na_pasta=ConsultaComPecas.motivo_na_pasta,
+                # A consulta refeita que não traz o processo não apaga a linha gravada com os dados dele.
+                sem_dados=sem_o_processo,
                 valido=numero_de_processo_valido,
+                # O processo cuja peça gravada sumiu do diretório é pedido de novo, e baixar_pecas pede só ela.
+                refazer=None if pecas_dir is None else partial(arquivo_sumiu, "pecas"),
             ),
             retomada=retomada,
             descricao=f"{self.TRIBUNAL_NAME} {endpoint}",
@@ -183,7 +188,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             raise TypeError(f"{type(self).__name__}.{metodo} exige id_cnj_list com a lista de brutos")
         rows = self._linhas(brutos, id_cnj_list, [None] * len(brutos))
         self._avisar(id_cnj_list, [row.pop(COLUNA_MOTIVO_FALHA) for row in rows], metodo)
-        return pd.DataFrame(rows)
+        return tabela_de_processos(rows, [])
 
     def _download(
         self, endpoint: str, metodo: str, id_cnj: str | Iterable[str], **kwargs: Any
@@ -218,7 +223,7 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
     def _tabela(self, consultas: list[_Consulta], cnjs: list[str], *, pecas: bool) -> pd.DataFrame:
         """As linhas das ``consultas``, com ``motivo_falha`` por último e, com ``pecas``, as colunas das peças."""
         rows = self._linhas([c.bruto for c in consultas], cnjs, [c.motivo for c in consultas])
-        df = pd.DataFrame(rows, columns=None if rows else ["id_cnj", *COLUNAS_DETALHE, COLUNA_MOTIVO_FALHA])
+        df = tabela_de_processos(rows, ["id_cnj", *COLUNAS_DETALHE, COLUNA_MOTIVO_FALHA])
         # Sem isto, o primeiro CNJ que falha põe motivo_falha logo depois de id_cnj.
         df[COLUNA_MOTIVO_FALHA] = df.pop(COLUNA_MOTIVO_FALHA)
         if pecas:
@@ -345,7 +350,13 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
             id_cnj: CNJ único ou lista, com ou sem máscara.
             download_pecas: Baixa o PDF de cada documento do processo, logo
                 depois dos dados; o PDF que já está em ``diretorio`` não é
-                pedido de novo.
+                pedido de novo. Com ``retomada``, o processo gravado cujo PDF
+                não está mais em ``diretorio`` é pedido de novo, e só os PDFs
+                que faltam são baixados se ``diretorio`` (ou
+                ``download_path``) for o da coleta: sem nenhum dos dois, cada
+                raspador grava numa pasta temporária nova. A consulta refeita
+                que falha ou não acha o processo mantém a linha gravada, com
+                um ``UserWarning``.
             diretorio: Onde gravar as peças, em ``<diretorio>/<cnj>/<id>.pdf``;
                 omitido, usa ``download_path`` do construtor.
             **kwargs: Filtros de :class:`InputCpopgTRF1`
@@ -354,11 +365,12 @@ class PJeAPIScraper(PastaDeDownloadMixin, HTTPScraper):
 
         Returns:
             Uma linha por CNJ, com ``id_cnj``, ``processo``, ``classe``,
-                ``assunto``, ``data_distribuicao`` (``DD/MM/AAAA``),
-                ``orgao_julgador``, ``orgao_julgador_colegiado``,
-                ``jurisdicao``, ``endereco_orgao``, ``polo_ativo``,
+                ``assunto``, ``data_distribuicao`` (``date``),
+                ``data_hora_distribuicao`` (``datetime``), ``orgao_julgador``,
+                ``orgao_julgador_colegiado``, ``jurisdicao``, ``endereco_orgao``, ``polo_ativo``,
                 ``polo_passivo``, ``outros_interessados``, ``movimentacoes``,
-                ``documentos`` e ``motivo_falha``; com ``download_pecas=True``,
+                ``documentos`` (nas duas, ``data`` em ``date`` e ``data_hora``
+                em ``datetime``) e ``motivo_falha``; com ``download_pecas=True``,
                 também ``pecas`` (caminhos gravados) e ``pecas_falhas``
                 (``{"id", "motivo_falha"}`` das que faltam).
                 ``motivo_falha`` é ``None`` quando a consulta respondeu, mesmo

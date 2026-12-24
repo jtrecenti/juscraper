@@ -282,6 +282,9 @@ incluem as duas pontas e cobrem dias inteiros:
   medidos ao vivo e registrados junto do código.
 - O STM divide os dias pelo horário UTC, como o próprio formulário de busca
   dele faz.
+- No TJDFT, no TJES e no TJRN, a API compara o dia em UTC do instante que
+  guarda, e a tabela traz o dia de Brasília: o registro das 21:00 às 23:59 de
+  Brasília entra na janela do dia seguinte e sai com o próprio dia.
 - No PDPJ, `data_atualizacao_*` e `data_primeiro_ajuizamento_*` são data e
   hora (`yyyy-MM-dd'T'HH:mm:ss.SSS`) enviadas como foram escritas. Para
   cobrir um dia inteiro, escreva a hora final por extenso.
@@ -447,6 +450,112 @@ df["data_julgamento"] = df["data_julgamento"].map(
 Com `retomada=`, as páginas do eSAJ gravadas por uma versão anterior
 continuam em texto, e a tabela junta as duas formas na mesma coluna (as do
 eproc saem em `date`). Para ter a coluna num tipo só, colete numa pasta nova.
+
+### Processos, agregadores e STM: datas em `date`, com a hora em `data_hora*` (depois da 0.7.0)
+
+A mudança acima vale também para as demais colunas de data, que saíam em
+texto (`"28/11/2026"`, `"2026-11-28"`, `"14/03/2026 13:56:28"`). Cada nome tem
+um tipo só em toda a biblioteca: `data` e `data_*` saem em `date`, e, onde a
+fonte dá a hora, ela vem numa coluna nova, `data_hora` ou `data_hora_*`, em
+`datetime` (sem fuso, como a fonte a mostra; a hora com fuso, no horário de
+Brasília, como abaixo). `date` e `datetime` não se comparam, e a junção de
+tabelas de tribunais diferentes pela mesma coluna dependia disso.
+
+| Tribunal | Método | Coluna em `date` | Coluna nova em `datetime` |
+| --- | --- | --- | --- |
+| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | `cpopg`, `cpopg_parse` | `data` de `movimentacoes`, `peticoes_diversas`, `audiencias`, `historico_classes` e `incidentes` | |
+| TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | `cpopg`, `cpopg_parse` | `data_distribuicao` de `basicos` (era `"21/02/2011 às 15:12 - Livre"`) | `data_hora_distribuicao` |
+| TJSP | `cposg`, `cposg_parse` | `data` das listas `movimentacoes` e `decisoes` | |
+| TRF1 e TRF3 | `cpopg`, `cpopg_parse`, `cposg`, `cposg_parse` | `data_distribuicao`; `data` das listas `movimentacoes` e `documentos` | `data_hora_distribuicao`; `data_hora` nas duas listas |
+| TRF5 e TJPE | `cpopg`, `cpopg_parse` | `data_distribuicao`; `data` das listas `movimentacoes` e `documentos` | `data_hora` nas duas listas |
+| TRF6 | `cpopg`, `cpopg_parse` | `data_autuacao`; `data` da lista `movimentacoes` | `data_hora_autuacao`; `data_hora` da lista, que era o texto |
+| TJPE | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
+| TJMT | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
+| TJRN | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_julgamento`, `data_hora_publicacao` |
+| TJES | `cjsg`, `cjsg_parse`, `cjpg`, `cjpg_parse` | (já em `date`) | `data_hora_juntada` |
+| TJDFT | `cjsg`, `cjsg_parse` | (já em `date`) | `data_hora_publicacao` |
+| STM | `listar_processos` | `data_autuacao` (era `datetime`) | `data_hora_autuacao` |
+| STM | `movimentacoes` | `data` (era `datetime`) | `data_hora` |
+| PDPJ | `cpopg`, `pesquisa` | `data_atualizacao`; em `pesquisa`, também `data_ultimo_movimento` e `data_primeiro_ajuizamento` | `data_hora_*` de cada uma |
+| PDPJ | `documentos` | `data_juntada` | `data_hora_juntada` |
+| PDPJ | `movimentos` | `data` (nova) | `data_hora`, que era o texto |
+| Falcão | `listar_decisoes`, `listar_decisoes_parse` | `data_julgamento`, `data_juntada` | |
+| ComunicaCNJ | `listar_comunicacoes` | `data_disponibilizacao` | |
+
+A data que falta sai `NaT` na coluna e `None` dentro das listas, como
+`movimentacoes`. Compare com `date` ou `datetime`, como acima. Nos documentos
+do TRF5 e do TJPE, a data e a hora saíam no começo de `descricao`
+(`"19/02/2026 14:26:35 - Sentença (Sentença)"`), com `data` vazia: passam para
+`data` e `data_hora`, e `descricao` fica só com o nome do documento.
+
+```python
+from datetime import date, datetime
+
+import pandas as pd
+
+tabelas = tjsp.cpopg("0000000-00.0000.8.26.0000")
+movs = tabelas["movimentacoes"]
+
+# Antes
+movs[movs["data"] == "02/12/2025"]
+
+# Depois
+movs[movs["data"] == date(2025, 12, 2)]
+
+# Para voltar ao texto DD/MM/AAAA na coluna
+movs["data"] = movs["data"].map(lambda d: d.strftime("%d/%m/%Y") if pd.notna(d) else None)
+
+# E dentro das listas do cposg
+df = tjsp.cposg("0000000-00.0000.8.26.0000")
+df["movimentacoes"] = df["movimentacoes"].map(
+    lambda movs: [{**m, "data": m["data"] and m["data"].strftime("%d/%m/%Y")} for m in movs or []]
+)
+
+# A distribuição do eSAJ como era: data, hora e tipo no mesmo texto
+basicos = tabelas["basicos"]
+texto = pd.to_datetime(basicos["data_hora_distribuicao"]).dt.strftime("%d/%m/%Y às %H:%M")
+tipo = basicos["tipo_distribuicao"]
+# Sem tipo, o eSAJ escrevia só a data e a hora, sem " - " no fim
+basicos["distribuicao"] = texto.where(tipo.isna(), texto + " - " + tipo)
+```
+
+No STM, o `datetime` que saía em `data_autuacao` e em `data` das
+movimentações está em `data_hora_autuacao` e `data_hora`.
+
+### Hora com fuso: o dia e a hora de Brasília (depois da 0.7.0)
+
+Onde a API grava a hora com fuso (`2026-11-20T01:30:40.805Z`, em UTC, ou
+`2017-07-19T00:00:00-04:00`), a data e a hora saem no horário de Brasília
+(`America/Sao_Paulo`, com o horário de verão de cada ano, até 2019), sem fuso.
+Na 0.7.0, a data era o dia em UTC: das 21:00 às 23:59 de Brasília, o dia
+seguinte. O exemplo acima é 22:30 de 19/11 em Brasília, e saía 20/11.
+
+| Tribunal | Coluna em `date` cujo dia muda | Coluna em `datetime` |
+| --- | --- | --- |
+| TJRN | `data_publicacao`; `data_julgamento` no 2º grau | `data_hora_publicacao`, `data_hora_julgamento` |
+| TJES | `dt_juntada` | `data_hora_juntada` |
+| TJDFT | `data_publicacao` | `data_hora_publicacao` |
+| TJMT | `data_julgamento`, `data_publicacao`, quando gravadas com fuso | `data_hora_julgamento`, `data_hora_publicacao` |
+
+A meia-noite de Brasília escrita em UTC (`T03:00:00Z`, ou `T02:00:00Z` no
+horário de verão), como gravam o TJRS, o TJBA, o TJDFT e os cores legados do
+TJES, continua no mesmo dia. O filtro de data dessas APIs continua no dia em
+UTC (ver "Filtros de data"). No TJRN, a assinatura sem hora (1º grau) é o dia
+em UTC, e `data_julgamento` pode vir um dia depois de `data_publicacao` na
+mesma linha. Para ter o dia em UTC da 0.7.0 no TJRN, no TJES e no TJDFT,
+refaça a conta a partir da hora, onde ela há (no TJMT, a hora sem fuso é a
+que a API grava, e não a de Brasília):
+
+```python
+# A hora repetida no fim do horário de verão (23:00 às 23:59) sai NaT, e fica o dia da coluna.
+hora = df["data_hora_publicacao"].dt.tz_localize("America/Sao_Paulo", ambiguous="NaT")
+dia_em_utc = hora.dt.tz_convert("UTC").dt.date
+df["dia_em_utc"] = dia_em_utc.where(hora.notna(), df["data_publicacao"])
+```
+
+Com `retomada=`, as tabelas gravadas por uma versão anterior continuam no
+tipo antigo e sem as colunas `data_hora*`. Para ter a coluna num tipo só,
+colete numa pasta nova.
 
 ### TJMT `cjsg_parse`: `tipo_consulta` deprecado (depois da 0.7.0)
 
@@ -1443,6 +1552,7 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `baixar_acordaos_por_processo` (TJSP, TJAC, TJAL, TJAM) e
     `baixar_sentencas` (TJSP, TJMS);
   - `baixar_inteiros_teores` do TSE e do STM;
+  - `listar_pecas` e `baixar_pecas` do STF;
   - `pautas` do STM;
   - e o `download_documents` do JusBR e do PDPJ.
 
@@ -1471,10 +1581,26 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     `TypeError`);
   - os downloads do eSAJ devolvem a tabela com um índice novo (`0..n-1`);
   - nos downloads em lote (`baixar_acordaos`, `baixar_acordaos_por_processo`
-    e `baixar_sentencas` do eSAJ, `baixar_inteiros_teores` do TSE e do STM),
+    e `baixar_sentencas` do eSAJ, `baixar_inteiros_teores` do TSE e do STM,
+    `baixar_pecas` do STF),
     a linha gravada sem falha cujo arquivo não está mais no caminho gravado
     (porque foi apagado ou movido) é baixada de novo; se o novo pedido
     falha, a linha sai sem caminho e com o `motivo_falha` dele;
+  - no `cpopg` com `download_pecas=True` do TRF5 e do TJPE, e no `cpopg` e
+    no `cposg` com `download_pecas=True` do TRF1 e do TRF3, o processo
+    gravado com uma peça de `pecas` que não está mais no caminho gravado é
+    consultado de novo, e a peça que já está na pasta das peças não é
+    pedida: só as que faltam são baixadas quando a retomada usa a mesma
+    pasta das peças da coleta (o mesmo `diretorio` ou `download_path`; sem
+    nenhum dos dois, cada raspador grava numa pasta temporária nova e baixa
+    todas as peças do processo de novo); a peça que falha vai para
+    `pecas_falhas`;
+  - nesses `cpopg` e `cposg` e no `cpopg` do JusBR, a consulta refeita de
+    um processo gravado com os dados (com peça apagada, ou com peça,
+    recurso ou detalhe de falha passageira) que falha ou não acha o
+    processo não apaga a linha gravada: ela fica na pasta, sai um
+    `UserWarning` com o CNJ e o motivo, e a retomada seguinte pede o
+    processo de novo enquanto ele ainda precisar ser refeito;
   - o aviso de falhas é montado a partir da tabela lida da pasta, com menos
     detalhe do que as consultas da sessão.
 
@@ -1887,7 +2013,7 @@ erro, qualquer que seja o método:
 | `captcha_esgotado` | O portal recusou o captcha resolvido em todas as tentativas. |
 | `limite_de_requisicoes` | O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; no `cpopg` e no `cposg` do eSAJ, o aviso "multiplas consultas simultâneas" em todas as tentativas, ver [Condutas dos sistemas](condutas-dos-sistemas.md)). Espere e peça de novo as linhas que falharam. |
 | `resposta_parcial` | A fonte respondeu, mas diz que a resposta está incompleta (`contar_processos` do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log. |
-| `erro_de_gravacao` | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, o `cpopg` do eSAJ, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE. |
+| `erro_de_gravacao` | O arquivo chegou, mas a gravação no disco falhou com `OSError` (disco cheio, pasta sem permissão). Usado por `baixar_acordaos`, `baixar_acordaos_por_processo`, `baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM, `baixar_pecas` do STF, o `cpopg` do eSAJ, o `cposg` do TJSP e os documentos de `download_pecas=True` no TRF1, TRF3, TRF5 e TJPE. |
 
 **Bloqueio e erro de disco.** Um bloqueio anti-robô vale para a sessão
 inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE) e em
@@ -1895,7 +2021,8 @@ inteira. No `cpopg`/`cposg` do PJe (TRF1, TRF3, TRF5, TRF6 e TJPE) e em
 eSAJ, o primeiro `bloqueio_anti_bot` encerra o lote: as linhas seguintes
 recebem o mesmo motivo sem pedido, e as linhas já lidas ficam no
 resultado. Em `baixar_acordaos`, `baixar_acordaos_por_processo`,
-`baixar_sentencas` e `baixar_inteiros_teores` do TSE e do STM, um
+`baixar_sentencas`, `baixar_inteiros_teores` do TSE e do STM e
+`baixar_pecas` do STF, um
 `erro_de_gravacao` encerra o lote do mesmo jeito, porque um erro de disco
 tende a se repetir no arquivo seguinte: corrija a pasta e peça de novo só
 as linhas que falharam. Os métodos em lote do JusBR e do PDPJ, o `cpopg`
@@ -1933,12 +2060,16 @@ documento que falhou não muda o `motivo_falha` do processo.
 
 - Um documento que já está em `diretorio` não é pedido de novo (no TRF1 e
   no TRF3, um PDF que começa com `%PDF-`; no TRF5 e no TJPE, um arquivo HTML
-  não vazio); assim, repetir a chamada baixa só os que faltam. No TRF1 e
-  no TRF3, uma resposta que não é PDF vai para `pecas_falhas` com
-  `nao_pdf`.
+  não vazio); assim, repetir a chamada com o mesmo `diretorio` (ou o mesmo
+  `download_path` do construtor) baixa só os que faltam. Sem nenhum dos
+  dois, cada raspador grava numa pasta temporária nova, e todos os
+  documentos são baixados de novo. No TRF1 e no TRF3, uma resposta que não
+  é PDF vai para `pecas_falhas` com `nao_pdf`.
 - Com `retomada`, um processo com um documento que falhou por um motivo
-  passageiro é pedido de novo na retomada, que baixa só os documentos que
-  faltam.
+  passageiro, ou cujo documento sumiu da pasta, é pedido de novo na
+  retomada, que baixa só os documentos que faltam na pasta das peças. Se a
+  consulta refeita falha ou não acha o processo, a linha gravada fica como
+  estava, com um `UserWarning`.
 - No TRF1, TRF3, TRF5 e TJPE, um erro ao gravar um documento no disco
   (disco cheio, sem permissão) interrompe os documentos daquele processo:
   ele e os ainda não pedidos vão para `pecas_falhas`, a linha mantém o

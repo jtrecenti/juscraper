@@ -17,6 +17,7 @@ from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES
 from juscraper.core.http import STATUS_PASSAGEIROS, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.courts._cjsg import CjsgScraper
+from juscraper.utils.consulta_em_lote import seguidos
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
 from juscraper.utils.pagination import Chamada
 from juscraper.utils.pagination.retomada import Retomada
@@ -55,7 +56,7 @@ _LOTE_INTEIRO_TEOR = DownloadEmLote(
     descricao="download(s) de inteiro teor",
     logger=logger,
     rotulo=lambda linha: rotulo_da_linha(linha, COLUNA_CODIGO_DECISAO),
-    encerrar=lambda motivos: motivos[-RECUSAS_SEGUIDAS:] == [MOTIVO_LIMITE_DE_REQUISICOES] * RECUSAS_SEGUIDAS,
+    encerrar=seguidos(MOTIVO_LIMITE_DE_REQUISICOES, RECUSAS_SEGUIDAS),
 )
 
 

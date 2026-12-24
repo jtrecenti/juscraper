@@ -1,7 +1,10 @@
 """Conversao das respostas da API de jurisprudencia do STF em linhas."""
 from __future__ import annotations
 
+import pandas as pd
+
 from juscraper.common.texto import normalizar_texto
+from juscraper.core.tabelas import coerce_iso_date_columns, tabela
 
 # Chaves do ``_source`` renomeadas para os nomes canonicos do projeto. As demais
 # (``decisao_texto``, ``inteiro_teor_url``, ``base``, ``orgao_julgador``,
@@ -56,6 +59,16 @@ def parse_decisoes(respostas: list[dict]) -> list[dict]:
         for resposta in respostas
         for hit in resposta["result"]["hits"]["hits"]
     ]
+
+
+def tabela_de_decisoes(linhas: list[dict]) -> pd.DataFrame:
+    """O DataFrame das linhas de :func:`parse_decisoes`, com ``data_julgamento`` e ``data_publicacao`` em ``date``.
+
+    Sem linha, vazio com :data:`COLUNAS_BUSCA_VAZIA`.
+    """
+    return coerce_iso_date_columns(
+        tabela(linhas, COLUNAS_BUSCA_VAZIA), ["data_julgamento", "data_publicacao"], com_hora=True
+    )
 
 
 def parse_contagem(resposta: dict) -> list[dict]:

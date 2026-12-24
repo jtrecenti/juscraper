@@ -1,8 +1,9 @@
-"""Capture listar_decisoes/contar_decisoes samples for STF.
+"""Captura os samples do STF: a busca de jurisprudência e as peças dos autos.
 
-Run from repo root::
+Da raiz do repositório::
 
-    python -m tests.fixtures.capture.stf
+    python -m tests.fixtures.capture.stf          # tudo
+    python -m tests.fixtures.capture.stf pecas    # só as peças (pede o extra ``navegador``)
 
 Desde novembro de 2026 o portal responde sem o desafio do AWS WAF; o extra
 ``waf`` (Playwright) so e usado se o desafio voltar.
@@ -21,12 +22,14 @@ da recusa nao guarda a resposta, e o corpo cru e o que se grava.
 """
 import json
 import logging
+import sys
 import time
 
 from juscraper.core.exceptions import BuscaRecusadaError
 from juscraper.courts.stf._coleta import bounds_payload
 from juscraper.courts.stf.client import STFScraper, _levantar_limite_da_api
 from juscraper.courts.stf.download import BASE_URL
+from juscraper.courts.stf.pecas import BUSCA_POR_NUMERO_URL, HOST_DOS_AUTOS, VISUALIZADOR_URL
 from tests.stf._collection_helpers import payload_esperado
 
 from ._util import dump, samples_dir_for
@@ -68,9 +71,35 @@ def _capture_recusa(stf: STFScraper, filename: str, **payload_kwargs) -> None:
     raise SystemExit(f"[stf] a API não recusou a busca (HTTP {resp.status_code}); {filename} não foi gravado")
 
 
+def _capture_pecas(stf: STFScraper) -> None:
+    """As páginas de ``listar_pecas`` e a resposta do servidor dos PDFs à peça que ele não entrega.
+
+    A ADI 3220 tem os três casos da árvore: peça disponível, excluída e
+    indisponível, dentro e fora de grupo. A página não traz as partes.
+    """
+    destino = samples_dir_for("stf", "listar_pecas")
+    for arquivo, incidente in (("adi_3220.html", "2224694"), ("nao_localizado.html", "999999999")):
+        resposta = stf._pedir_dos_autos(  # noqa: SLF001 - a página crua, sem o parser  # pylint: disable=protected-access
+            VISUALIZADOR_URL, "pecas", params={"seqobjetoincidente": incidente}
+        )
+        dump(destino / arquivo, resposta.content)
+        logger.info("[stf] wrote listar_pecas/%s", arquivo)
+    resposta = stf.session.get(
+        BUSCA_POR_NUMERO_URL, params={"classe": "ADI", "numeroProcesso": "999999"}, allow_redirects=False, timeout=60
+    )
+    dump(destino / "busca_nao_encontrado.html", resposta.content)
+    resposta = stf._pedir_dos_autos(  # noqa: SLF001 - a resposta crua  # pylint: disable=protected-access
+        f"https://{HOST_DOS_AUTOS}/paginadorpub/paginador.jsp?docTP=TP&docID=999999999&prcID=2224694", "documento"
+    )
+    dump(samples_dir_for("stf", "baixar_peca") / "acesso_restrito.html", resposta.content)
+
+
 def main() -> None:
-    """Capture JSON samples for STF."""
+    """Captura os samples do STF."""
     stf = STFScraper()
+    _capture_pecas(stf)
+    if sys.argv[1:] == ["pecas"]:
+        return
     _capture(stf, "listar_decisoes", "results_normal_page_01.json",
              pesquisa="pejotização", classe="Rcl", pagina=1, tamanho_pagina=5)
     _capture(stf, "listar_decisoes", "results_normal_page_02.json",

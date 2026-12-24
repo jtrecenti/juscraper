@@ -173,7 +173,13 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPE]):
         Args:
             id_cnj: CNJ único ou lista, com ou sem máscara.
             download_pecas: Se ``True``, baixa também as peças públicas (HTML
-                do visualizador do PJe).
+                do visualizador do PJe). Com ``retomada``, o processo gravado
+                cuja peça não está mais em ``diretorio`` é pedido de novo, e
+                só as peças que faltam são baixadas se ``diretorio`` (ou
+                ``download_path``) for o da coleta: sem nenhum dos dois, cada
+                raspador grava numa pasta temporária nova. A consulta refeita
+                que falha ou não acha o processo mantém a linha gravada, com
+                um ``UserWarning``.
             diretorio: Pasta das peças, em ``<diretorio>/<cnj>/<id>.html``;
                 ``None`` usa ``download_path``.
             **kwargs: [Filtros](../filtros.md#InputCpopgTRF) de :class:`InputCpopgTRF`.
@@ -267,7 +273,10 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPE]):
             Uma linha por decisão. ``processo`` é o NPU ou, sem ele, o número
                 antigo, e ``id_documento`` é a chave da API. O inteiro teor sai
                 em ``acordao`` (nas monocráticas, em ``decisao``), e ``ementa`` é
-                ``None`` quando a API não a tem.
+                ``None`` quando a API não a tem. As datas saem em ``date``, e a
+                hora, quando a API a grava junto da data (em parte das
+                decisões), em ``data_hora_julgamento`` e
+                ``data_hora_publicacao`` (``datetime``).
 
         Examples: Exemplo
             >>> import juscraper as jus

@@ -15,6 +15,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import TypeVar, cast
+from zoneinfo import ZoneInfo
 
 # As quatro datas canônicas dos métodos de busca. Quem as recebe por ``**kwargs``
 # as tira de lá com ``pop_datas_canonicas`` depois de lê-las.
@@ -171,6 +172,31 @@ def _data_e_hora_br(valor: object) -> tuple[date, time | None] | None:
         return None
 
 
+def _com_datetime(lido: tuple[date, time | None] | None) -> tuple[date | None, datetime | None]:
+    """A data e, com a hora, a data com a hora; ``(None, None)`` fora do formato."""
+    if lido is None:
+        return None, None
+    dia, hora = lido
+    # Hora local do portal, sem fuso, como as demais datas lidas dos tribunais.
+    return dia, None if hora is None else datetime.combine(dia, hora)
+
+
+def ler_data_e_hora_br(valor: object) -> tuple[date | None, datetime | None]:
+    """``(date, datetime)`` de ``DD/MM/AAAA[ HH:MM[:SS]]`` estrito, lido uma vez só.
+
+    É o par das colunas ``data*`` e ``data_hora*``: a data sai como em
+    :func:`ler_data_br` com ``com_hora=True``, e a data com a hora como em
+    :func:`ler_data_hora_br` (``None`` sem a hora).
+
+    Examples: Exemplo
+        >>> ler_data_e_hora_br("24/09/2025 15:10:17")
+        (datetime.date(2025, 9, 24), datetime.datetime(2025, 9, 24, 15, 10, 17))
+        >>> ler_data_e_hora_br("24/09/2025")
+        (datetime.date(2025, 9, 24), None)
+    """
+    return _com_datetime(_data_e_hora_br(valor))
+
+
 def ler_data_hora_br(valor: object) -> datetime | None:
     """``datetime`` de ``DD/MM/AAAA HH:MM`` ou ``DD/MM/AAAA HH:MM:SS`` estrito; ``None`` fora do formato.
 
@@ -182,26 +208,44 @@ def ler_data_hora_br(valor: object) -> datetime | None:
         >>> ler_data_hora_br("24/09/2025") is None
         True
     """
-    dia, hora = _data_e_hora_br(valor) or (None, None)
-    # Hora local do portal, sem fuso, como as demais datas lidas dos tribunais.
-    return None if dia is None or hora is None else datetime.combine(dia, hora)
+    return ler_data_e_hora_br(valor)[1]
 
 
 _DATA_ISO_RE = re.compile(r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})", re.ASCII)
+_DATA_E_HORA_ISO_RE = re.compile(
+    r"(?P<ano>\d{4})-(?P<mes>\d{2})-(?P<dia>\d{2})"
+    r"(?:[T ](?P<hora>[01]\d|2[0-3]):(?P<minuto>[0-5]\d)(?::(?P<segundo>[0-5]\d)(?:\.(?P<fracao>\d+))?)?"
+    r"(?P<fuso>Z|[+-]\d{2}:?\d{2})?)?",
+    re.ASCII,
+)
 
 
-def ler_data_iso(valor: object) -> date | None:
+def ler_data_iso(valor: object, *, com_hora: bool = False) -> date | None:
     """``date`` de ``AAAA-MM-DD`` estrito; ``None`` fora do formato ou em data impossível.
 
     É a regra única para a data ISO que vem de um portal (``date.fromisoformat``
     aceitaria ``20240305``).
 
+    Args:
+        valor: Texto da data; o que não for ``str`` sai ``None``.
+        com_hora: Aceita também a hora depois do ``T`` ou de um espaço
+            (``AAAA-MM-DDTHH:MM[:SS[.fff]]``, com fuso ``Z`` ou ``±HH:MM`` opcional),
+            conferida e descartada. Com fuso, a data é a do horário de Brasília
+            (:func:`ler_data_e_hora_iso`).
+
+    Returns:
+        A data, ou ``None``.
+
     Examples: Exemplo
         >>> ler_data_iso("2024-03-05")
+        datetime.date(2024, 3, 5)
+        >>> ler_data_iso("2024-03-05T15:10:17.231", com_hora=True)
         datetime.date(2024, 3, 5)
         >>> ler_data_iso("20240305") is None
         True
     """
+    if com_hora:
+        return ler_data_e_hora_iso(valor)[0]
     achado = _DATA_ISO_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
     if achado is None:
         return None
@@ -209,6 +253,55 @@ def ler_data_iso(valor: object) -> date | None:
         return date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
     except ValueError:
         return None
+
+
+# O horário de Brasília, com o horário de verão de cada ano (até 2019): a hora com fuso
+# sai nele. No Windows, o ``zoneinfo`` lê o fuso do pacote ``tzdata``, dependência do juscraper.
+FUSO_DE_BRASILIA = ZoneInfo("America/Sao_Paulo")
+
+
+def _data_e_hora_iso(valor: object) -> tuple[date, time | None] | None:
+    """A data e a hora de ``AAAA-MM-DD[THH:MM[:SS[.fff]][fuso]]`` estrito, como em :func:`ler_data_e_hora_iso`."""
+    achado = _DATA_E_HORA_ISO_RE.fullmatch(valor.strip()) if isinstance(valor, str) else None
+    if achado is None:
+        return None
+    try:
+        dia = date(int(achado["ano"]), int(achado["mes"]), int(achado["dia"]))
+    except ValueError:
+        return None
+    if achado["hora"] is None:
+        return dia, None
+    fracao = int((achado["fracao"] or "0")[:6].ljust(6, "0"))
+    hora = time(int(achado["hora"]), int(achado["minuto"]), int(achado["segundo"] or 0), fracao)
+    return (dia, hora) if achado["fuso"] is None else _no_horario_de_brasilia(dia, hora, achado["fuso"])
+
+
+def _no_horario_de_brasilia(dia: date, hora: time, fuso: str) -> tuple[date, time | None]:
+    """A data e a hora escritas com ``fuso``, no horário de Brasília; com o fuso ou o instante fora, só a data."""
+    try:  # o fuso fora do relógio (+24:00, +03:75), ou o instante em Brasília fora de 0001 a 9999
+        local = datetime.combine(dia, hora, datetime.strptime(fuso, "%z").tzinfo).astimezone(FUSO_DE_BRASILIA)
+    except (ValueError, OverflowError):
+        return dia, None
+    return local.date(), local.time()
+
+
+def ler_data_e_hora_iso(valor: object) -> tuple[date | None, datetime | None]:
+    """``(date, datetime)`` de ``AAAA-MM-DD[THH:MM[:SS[.fff]][fuso]]`` estrito, lido uma vez só.
+
+    O par das colunas ``data*`` e ``data_hora*``: a data como em
+    :func:`ler_data_iso` com ``com_hora=True`` e a data com a hora, sem fuso,
+    ``None`` sem a hora. Sem fuso, a hora fica como o portal a grava; com fuso
+    (``Z``, ``-03:00``), a data e a hora saem no horário de Brasília
+    (:data:`FUSO_DE_BRASILIA`, com o horário de verão). A fração de segundo vai
+    até o microssegundo.
+
+    Examples: Exemplo
+        >>> ler_data_e_hora_iso("2024-03-05T15:10:17")
+        (datetime.date(2024, 3, 5), datetime.datetime(2024, 3, 5, 15, 10, 17))
+        >>> ler_data_e_hora_iso("2026-11-20T01:30:40Z")
+        (datetime.date(2026, 11, 19), datetime.datetime(2026, 11, 19, 22, 30, 40))
+    """
+    return _com_datetime(_data_e_hora_iso(valor))
 
 
 def e_data_ausente(valor: object, marcador: date) -> bool:

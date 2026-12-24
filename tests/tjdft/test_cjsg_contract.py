@@ -1,7 +1,7 @@
 """Offline contract tests for TJDFT cjsg."""
 import json
 import logging
-from datetime import date
+from datetime import date, datetime
 
 import pandas as pd
 import pytest
@@ -10,9 +10,9 @@ from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, PaginaInesperadaError
-from juscraper.courts.tjdft.parse import cjsg_parse
+from juscraper.courts.tjdft.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tjdft.schemas import OutputCJSGTJDFT
-from tests._helpers import corpo_json_enviado, load_sample
+from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample
 from tests.fixtures.capture.tjdft import DATA_PUBLICACAO_COM_MONOCRATICAS
 from tests.tjdft._cjsg_contract import BASE, CJSG_MIN_COLUMNS, _add_page, _payload
 
@@ -50,6 +50,9 @@ def test_cjsg_parse_renomeia_colunas_para_os_nomes_canonicos(sample):
         assert linha["data_publicacao"] == bruto["dataPublicacao"]
         assert all(linha[col] for col in ("relator", "orgao_julgador", "data_publicacao")), linha["processo"]
         assert ("data_julgamento" in linha) == (bruto["base"] == "acordaos")
+    # As datas saem em ``date`` só na tabela (``cjsg_tabela``); é ela que segue o schema.
+    tabela = cjsg_tabela(registros)
+    for linha in linhas_com_none(tabela):
         OutputCJSGTJDFT.model_validate(linha)
 
 
@@ -106,11 +109,12 @@ def test_cjsg_decisoes_monocraticas_saem_sem_data_de_julgamento(mocker):
 
 @responses.activate
 def test_cjsg_datas_saem_como_date(mocker):
-    """``data_julgamento``/``data_publicacao`` saem como ``date``, e não como texto ISO.
+    """``data_julgamento``/``data_publicacao`` saem como ``date``, e não como texto ISO, no horário de Brasília.
 
-    A data é a do instante em UTC, a mesma do filtro da API: com
-    ``data_publicacao`` em 14/11/2026, a API devolve a publicação de
-    ``2026-11-14T00:56:36.000Z`` (conferido em 16/11/2026).
+    O filtro da API compara a data em UTC: com ``data_publicacao`` em 14/11/2026,
+    a API devolve a publicação de ``2026-11-14T00:56:36.000Z`` (conferido em
+    16/11/2026), que é 21:56 de 13/11 em Brasília. A meia-noite de Brasília do
+    horário de verão (``2016-10-19T02:00:00.000Z``) fica no mesmo dia.
     """
     mocker.patch("time.sleep")
     _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
@@ -121,8 +125,11 @@ def test_cjsg_datas_saem_como_date(mocker):
 
     for col in ("data_julgamento", "data_publicacao"):
         assert df[col].map(lambda valor: type(valor) is date).all(), col
-    datas = df.set_index("processo")[["data_julgamento", "data_publicacao"]]
-    assert tuple(datas.loc["0773607-82.2023.8.07.0016"]) == (date(2026, 11, 4), date(2026, 11, 14))
+    por_processo = df.set_index("processo")
+    datas = por_processo[["data_julgamento", "data_publicacao"]]
+    assert tuple(datas.loc["0773607-82.2023.8.07.0016"]) == (date(2026, 11, 4), date(2026, 11, 13))
+    hora = por_processo.loc["0773607-82.2023.8.07.0016", "data_hora_publicacao"]
+    assert hora == datetime.fromisoformat("2026-11-13T21:56:36")
     assert tuple(datas.loc["20120111466064APC"]) == (date(2016, 10, 19), date(2016, 10, 27))
 
 
@@ -212,6 +219,7 @@ def test_cjsg_linha_inteira_com_a_ementa_normalizada():
         "identificador": "2197416",
         "data_julgamento": date(2026, 11, 4),
         "data_publicacao": date(2026, 11, 13),
+        "data_hora_publicacao": datetime.fromisoformat("2026-11-13T00:00"),
         "decisao": "RECURSO CONHECIDO E PROVIDO EM PARTE. UNÂNIME",
         "localDePublicacao": "DJE",
         "processo": "0713722-74.2026.8.07.0003",

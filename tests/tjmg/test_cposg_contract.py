@@ -46,6 +46,7 @@ from tests._helpers import (
     relogio_do_intervalo,
     timeout_enviado,
     trocar,
+    trocar_todas,
     urls_enviadas,
 )
 from tests.tjmg._helpers import (
@@ -331,7 +332,7 @@ def test_cposg_500_persistente_nas_partes_mantem_recurso(scraper, mocker):
     for _ in range(TENTATIVAS):
         responses.add(responses.GET, PARTES_URL, status=500)
 
-    with pytest.warns(UserWarning, match="partes do recurso 10000264083767001: retry_esgotado_500"):
+    with pytest.warns(UserWarning, match="partes do recurso 1.0000.26.408376-7/001: retry_esgotado_500"):
         df = scraper.cposg("0000359-79.2020.8.13.0205")
 
     row = df.iloc[0]
@@ -514,6 +515,13 @@ def test_parse_partes_baixa_dentro_de_tag():
 
     assert parse_partes(com_tag.decode("iso-8859-1")) == parse_partes(original.decode("iso-8859-1"))
 
+
+def test_parse_partes_pula_o_comentario_entre_o_rotulo_e_o_nome():
+    """O comentário HTML entre a célula do rótulo e a do nome não vira a célula da parte."""
+    original = load_sample("tjmg", "cposg/partes_single.html", encoding="iso-8859-1")
+    com_comentario = trocar_todas(original, "&nbsp;</b>\n    </td>", "&nbsp;</b>\n    </td><!-- parte -->")
+
+    assert parse_partes(com_comentario) == parse_partes(original)
 
 # ---------------------------------------------------------------------------
 # Captcha: o portal pede em parte do dia e responde HTTP 401 sem sessao validada

@@ -36,7 +36,7 @@ class _OutputCJSGTJTOBase(OutputCJSGBase, OutputRelatoriaMixin):
     tipo_julgamento: str | None = None
     assunto: str | None = None
     competencia: str | None = None
-    data_autuacao: date | str | None = None
+    data_autuacao: date | None = None
     processo_link: str | None = None
 
 

@@ -27,7 +27,14 @@ from ...core.failures import (
 )
 from ...core.pecas import avisar_falhas_da_tabela
 from ...core.sessao import nova_sessao, timeout_em_tupla, timeout_valido
-from ...utils.consulta_em_lote import LoteDeItens, consultar_em_lote, consultar_processo, linhas_de_processos
+from ...core.tabelas import coerce_br_date_and_datetime_columns
+from ...utils.consulta_em_lote import (
+    LoteDeItens,
+    consultar_em_lote,
+    consultar_processo,
+    linhas_de_processos,
+    seguidos,
+)
 from ...utils.pagination import (
     OpcoesDaPasta,
     PastaDeRetomada,
@@ -45,8 +52,12 @@ logger = logging.getLogger("juscraper.trf6")
 
 
 def _detalhe_em_dataframe(rows: list[dict[str, Any]]) -> pd.DataFrame:
-    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam."""
-    return pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows])
+    """DataFrame das linhas, com as colunas de :data:`COLUNAS_DETALHE` em ``None`` onde faltam.
+
+    ``data_autuacao`` sai em ``date``, e ``data_hora_autuacao``, em ``datetime``.
+    """
+    df = pd.DataFrame([linha_com_colunas(row, COLUNAS_DETALHE) for row in rows])
+    return coerce_br_date_and_datetime_columns(df, ["data_autuacao"])
 
 
 def _detalhe_conferido(html: str) -> dict[str, Any]:
@@ -164,9 +175,7 @@ class TRF6Scraper(BaseScraper):
     def _captcha_errando_sempre(self, consultas: list[_Consulta]) -> bool:
         """Se as últimas ``max_captcha_esgotado_seguidos`` consultas esgotaram o captcha."""
         limite = self.max_captcha_esgotado_seguidos
-        if limite is None or len(consultas) < limite:
-            return False
-        if any(c.motivo != MOTIVO_CAPTCHA_ESGOTADO for c in consultas[-limite:]):
+        if limite is None or not seguidos(MOTIVO_CAPTCHA_ESGOTADO, int(limite))(consultas):
             return False
         logger.warning(
             "TRF6: captcha recusado em %d CNJs seguidos; os CNJs restantes, se houver, saem captcha_esgotado "
@@ -268,9 +277,11 @@ class TRF6Scraper(BaseScraper):
 
         Returns:
             Uma linha por processo, com ``id_cnj``, ``processo``, ``classe``,
-                ``data_autuacao``, ``situacao``, ``relator``,
+                ``data_autuacao`` (``date``), ``data_hora_autuacao``
+                (``datetime``), ``situacao``, ``relator``,
                 ``orgao_julgador``, ``assuntos``, ``polo_ativo``,
-                ``polo_passivo``, ``mpf``, ``perito``, ``movimentacoes`` e
+                ``polo_passivo``, ``mpf``, ``perito``, ``movimentacoes`` (com
+                ``data`` em ``date`` e ``data_hora`` em ``datetime``) e
                 ``motivo_falha``. ``motivo_falha`` é ``None`` quando a
                 consulta respondeu, mesmo para processo ausente ou sob sigilo
                 (linha só com ``id_cnj``); ``captcha_esgotado`` quando o

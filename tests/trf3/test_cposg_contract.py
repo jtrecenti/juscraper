@@ -5,6 +5,8 @@ vêm de ``tests/fixtures/capture/trf3.py``.
 """
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 import pytest
 import responses
@@ -40,7 +42,7 @@ def test_cposg_traz_recurso_de_2o_grau_com_turma() -> None:
     assert row["classe"] == "APELAÇÃO CÍVEL (198)"
     assert row["orgao_julgador_colegiado"] == "4ª Turma"
     assert row["orgao_julgador"] == "Gab. 13 - DES. FED. MONICA NOBRE"
-    assert row["data_distribuicao"] == "01/12/2020"
+    assert row["data_distribuicao"] == date(2020, 12, 1)
     assert row["polo_ativo"][0]["tipo"] == "APELANTE"
     total = carregar("cposg", "normal_movimentacoes_page_0.json")["pageInfo"]["count"]
     assert len(row["movimentacoes"]) == total > 15

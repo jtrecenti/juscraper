@@ -40,7 +40,13 @@ TODOS = schemas_mapeados()
 SEARCH_CASES = [par for par in TODOS if issubclass(par.schema, PaginasMixin)]
 
 
+#: ``listar_*`` que nao e busca: a lista vem inteira, num pedido por item da entrada.
+_LISTA_POR_ITEM = {"listar_pecas"}
+
+
 def _e_busca(endpoint: str) -> bool:
+    if endpoint in _LISTA_POR_ITEM:
+        return False
     return endpoint in {"cjsg", "cjpg", "pesquisa"} or endpoint.startswith("listar_")
 
 

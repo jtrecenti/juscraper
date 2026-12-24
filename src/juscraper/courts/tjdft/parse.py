@@ -2,7 +2,7 @@
 import pandas as pd
 
 from juscraper.common.texto import normalizar_texto
-from juscraper.core.tabelas import coerce_date_columns, tabela
+from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, coerce_iso_date_columns, tabela
 
 # Chaves da API com nome canonico no projeto (refs #12). As demais passam como
 # vem: ``codigoClasseCnj``, por exemplo, e o codigo da classe, nao o nome que
@@ -16,8 +16,10 @@ _RENOMEAR = {
 
 # Colunas da busca sem resultado. Com resultados, saem todas as chaves da API,
 # que o parser repassa; sem resultado, não há registro de onde lê-las, e saem
-# só as canônicas, que todo registro traz.
-_COLUNAS_CANONICAS = ["processo", "relator", "orgao_julgador", "data_julgamento", "data_publicacao", "ementa"]
+# só as canônicas, que todo registro traz, e a ``data_hora_publicacao``, lida de ``data_publicacao``.
+_COLUNAS_CANONICAS = [
+    "processo", "relator", "orgao_julgador", "data_julgamento", "data_publicacao", "data_hora_publicacao", "ementa",
+]
 
 
 def cjsg_parse(resultados_brutos: list) -> list[dict]:
@@ -37,9 +39,12 @@ def cjsg_parse(resultados_brutos: list) -> list[dict]:
 def cjsg_tabela(registros: list) -> pd.DataFrame:
     """O DataFrame do ``cjsg``: :func:`cjsg_parse` com as datas convertidas.
 
-    A data fica em UTC de propósito: é a que o filtro ``data_*`` da API usa. A
-    busca sem resultado traz só as colunas canônicas.
+    A API grava o instante em UTC (``2026-11-14T00:56:36.000Z``), e a data sai no
+    horário de Brasília. ``dataPublicacao`` traz às vezes a hora, que sai em
+    ``data_hora_publicacao``; ``dataJulgamento`` é a meia-noite de Brasília, sem
+    hora a guardar. A busca sem resultado traz só as colunas canônicas.
     """
     df = tabela(cjsg_parse(registros), _COLUNAS_CANONICAS)
-    coerce_date_columns(df, ["data_julgamento", "data_publicacao"], date_format="ISO8601")
+    coerce_iso_date_columns(df, ["data_julgamento"], com_hora=True)
+    coerce_iso_date_and_datetime_columns(df, ["data_publicacao"])
     return df

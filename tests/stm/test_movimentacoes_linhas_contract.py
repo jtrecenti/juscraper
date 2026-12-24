@@ -1,6 +1,8 @@
 """Linhas inteiras de ``movimentacoes_parse`` do STM, com os valores dos samples reais."""
 from __future__ import annotations
 
+from datetime import date
+
 import pandas as pd
 import pytest
 
@@ -33,14 +35,16 @@ def test_movimentacoes_saem_com_as_linhas_inteiras_e_os_tipos_das_colunas():
     base = {"id_processo": COMPLEMENTO_E_DOCUMENTO, "vazio": False, "motivo_falha": None}
     assert _linha(df, 0) == base | {
         "ordem": 1,
-        "data": pd.Timestamp("2016-08-15 15:57:52"),
+        "data": date(2016, 8, 15),
+        "data_hora": pd.Timestamp("2016-08-15 15:57:52"),
         "descricao": "RECEBIMENTO PELO ARQUIVO (AUTOS FINDOS - ENCERRAMENTO)",
         "complemento": "Caixa nº257 DES.",
         "url_documento": None,
     }
     assert _linha(df, 9) == base | {
         "ordem": 10,
-        "data": pd.Timestamp("2016-06-29 13:30:35"),
+        "data": date(2016, 6, 29),
+        "data_hora": pd.Timestamp("2016-06-29 13:30:35"),
         "descricao": "DESPACHO - MERO EXPEDIENTE (DESPACHO DO JUIZ-AUDITOR)",
         "complemento": "Junte-se. \nComunique-se a Defesa do desertor acerca do exposto no Ofício nº "
         "108/Sect-J/BGP, de 22 de junho e 2016, do Batalhão de Guarda Presidencial.",
@@ -48,7 +52,8 @@ def test_movimentacoes_saem_com_as_linhas_inteiras_e_os_tipos_das_colunas():
     }
     assert _linha(df, 15) == base | {
         "ordem": 16,
-        "data": pd.Timestamp("2016-06-07 10:43:53"),
+        "data": date(2016, 6, 7),
+        "data_hora": pd.Timestamp("2016-06-07 10:43:53"),
         "descricao": "JULGAMENTO - SEM RESOLUÇÃO DE MÉRITO (JULGAMENTO - SEM RESOLUÇÃO DE MÉRITO)",
         "complemento": "CPJ Ex em 07/06/16, à unanimidade de votos, com fulcro no art. 485, inciso IV da Lei nº 13.105 "
         "de 16/03/15 do CPC, decidiu Julgar Extinto o Processo sem Resolução do Mérito, determinando, em "
@@ -58,7 +63,9 @@ def test_movimentacoes_saem_com_as_linhas_inteiras_e_os_tipos_das_colunas():
     # A última movimentação não tem complemento: a célula é ``None``, e não ``NaN``.
     assert df["complemento"].iloc[47] is None
     assert df["url_documento"].iloc[47] is None
-    vazias = {"ordem": None, "data": None, "descricao": None, "complemento": None, "url_documento": None}
+    vazias = {
+        "ordem": None, "data": None, "data_hora": None, "descricao": None, "complemento": None, "url_documento": None
+    }
     assert _linha(df, 48) == {"id_processo": "vazio", "vazio": True, "motivo_falha": None} | vazias
     assert _linha(df, 49) == {
         "id_processo": "bloqueado", "vazio": False, "motivo_falha": MOTIVO_BLOQUEIO_ANTI_BOT

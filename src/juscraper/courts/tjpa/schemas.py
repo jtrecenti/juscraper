@@ -148,7 +148,7 @@ class OutputCJSGTJPA(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     id_assunto: str | int | None = None
     orgao_julgador_colegiado: str | None = None
     competencia: str | None = None
-    data_documento: date | str | None = None
+    data_documento: date | None = None
     sentido_decisao: str | None = None
     especie: str | None = None
     sistema_origem: str | None = None

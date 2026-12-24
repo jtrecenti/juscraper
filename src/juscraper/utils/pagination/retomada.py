@@ -200,6 +200,14 @@ class Retomada:
         ).fetchone()
         return None if linha is None else _tabelas.valor_da_primeira_linha(bytes(linha[0]), coluna)
 
+    def tabela_gravada(self, numero: int) -> pd.DataFrame | None:
+        """A primeira tabela da unidade ``numero`` desta parte; ``None`` se a unidade não foi gravada."""
+        linha = self._estado.db().execute(
+            "SELECT dados FROM unidades WHERE parte = ? AND numero = ? AND ordem_tabela = 0",
+            (self._chave(), numero),
+        ).fetchone()
+        return None if linha is None else _tabelas.tabela_de_bytes(bytes(linha[0]))
+
     def gravar(
         self,
         pagina: int,

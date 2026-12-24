@@ -67,7 +67,7 @@ endpoints = ["existe", "cpopg", "documentos", "movimentos", "partes", "pesquisa"
 sigla = "stf"
 nome = "STF"
 tipo = "tribunal"
-endpoints = ["listar_decisoes", "contar_decisoes"]
+endpoints = ["listar_decisoes", "contar_decisoes", "listar_pecas", "baixar_peca", "baixar_pecas"]
 
 [fontes.observacoes.listar_decisoes]
 estado = "funcionando"

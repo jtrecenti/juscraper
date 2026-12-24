@@ -5,6 +5,7 @@ samples saem de ``tests/fixtures/capture/stm.py`` (ver
 ``samples/movimentacoes/README.md``).
 """
 import math
+from datetime import date
 
 import pandas as pd
 import pytest
@@ -48,9 +49,10 @@ def test_movimentacoes_de_um_processo_com_o_link_do_documento(mocker):
     assert len(df) == 47
     assert list(df["ordem"]) == list(range(1, 48))
     assert (df["id_processo"] == COM_DOCUMENTO).all()
-    assert pd.api.types.is_datetime64_any_dtype(df["data"])
-    assert df["data"].is_monotonic_decreasing
-    assert df.loc[0, "data"] == pd.Timestamp("2016-04-20 17:33:07")
+    assert pd.api.types.is_datetime64_any_dtype(df["data_hora"])
+    assert df["data_hora"].is_monotonic_decreasing
+    assert df.loc[0, "data"] == date(2016, 4, 20)
+    assert df.loc[0, "data_hora"] == pd.Timestamp("2016-04-20 17:33:07")
     assert df.loc[0, "descricao"] == "RECEBIMENTO PELO ARQUIVO (AUTOS FINDOS - ENCERRAMENTO)"
     assert df.loc[0, "complemento"] == "CAIXA Nº 252 DES."
     com_link = df[df["url_documento"].notna()]
