@@ -7,11 +7,13 @@ from typing import Any, ClassVar
 import requests
 from pydantic import ValidationError
 
+from ...common.avisos import avisar
 from ...utils.params import raise_on_extra_kwargs
-from .cache import carregar_credencial_cache, carregar_credencial_padrao, salvar_credencial
+from .cache import apagar_cache, carregar_credencial_cache, carregar_credencial_padrao, salvar_credencial
 from .credencial import CredencialPdpj
 from .login import obter_credencial_govbr
-from .renovacao import AuthPdpj
+from .offline import TokenOfflineError, pedir_token_offline
+from .renovacao import AuthPdpj, revogar
 from .schemas import InputAuthGovbrBase
 
 logger = logging.getLogger(__name__)
@@ -77,6 +79,7 @@ class PdpjSsoMixin:
         *,
         salvar: bool = True,
         navegador: str | None = None,
+        manter_login: bool = False,
         **kwargs: Any,
     ) -> bool:
         """Obtém o token do PDPJ pelo login no gov.br, no Chrome da máquina.
@@ -85,9 +88,10 @@ class PdpjSsoMixin:
         instalado, com perfil temporário; a pessoa faz o login (CPF, senha,
         captcha e segundo fator) e o método captura o token que o portal
         recebe. Com refresh token, as requisições seguintes renovam o access
-        token sozinhas. Exige navegador com janela, então não roda em Colab
-        nem em CI; nesses ambientes, use ``auth(token)`` ou a variável
-        ``PDPJ_JWT``.
+        token sozinhas, enquanto durar a sessão do login (nas medições de 22
+        a 24/12/2026, a renovação tentada com 9,8 h falhou). Exige navegador
+        com janela, então não roda em Colab nem em CI; nesses ambientes, use
+        ``auth(token)`` ou a variável ``PDPJ_JWT``.
 
         Args:
             timeout: Segundos para concluir o login. Default ``300``.
@@ -98,6 +102,13 @@ class PdpjSsoMixin:
                 renovações também são gravadas. Default ``True``.
             navegador: Executável do Chrome, Chromium ou Edge.
                 ``None`` procura um instalado. Default ``None``.
+            manter_login: Pede ao SSO, logo depois do login, um token
+                offline, que renova sem prazo até ser revogado por
+                :meth:`sair`, para consultas que duram mais que a sessão do
+                login. Com ``salvar=True``, ele fica no cache: quem copiar o
+                arquivo consulta em seu nome até a revogação. Se o pedido
+                falhar, o login segue com o token do portal e um aviso.
+                Default ``False``.
             **kwargs: Nenhum parâmetro adicional é aceito.
 
         Returns:
@@ -110,6 +121,10 @@ class PdpjSsoMixin:
                 prazo acaba sem token.
             ValueError: Quando o token capturado é inválido ou já expirou.
 
+        Avisos:
+            ``UserWarning``: Com ``manter_login=True``, quando o SSO não
+            entrega o token offline; a mensagem diz o motivo.
+
         Examples: Exemplo
             >>> import juscraper as jus
             >>> jusbr = jus.scraper("jusbr")
@@ -121,11 +136,18 @@ class PdpjSsoMixin:
         """
         nome = f"{type(self).__name__}.auth_govbr()"
         try:
-            inp = self.INPUT_AUTH_GOVBR(timeout=timeout, salvar=salvar, navegador=navegador, **kwargs)
+            inp = self.INPUT_AUTH_GOVBR(
+                timeout=timeout, salvar=salvar, navegador=navegador, manter_login=manter_login, **kwargs
+            )
         except ValidationError as exc:
             raise_on_extra_kwargs(exc, nome, schema_cls=self.INPUT_AUTH_GOVBR)
             raise
-        credencial = obter_credencial_govbr(timeout=inp.timeout, navegador=inp.navegador)
+        cookies_do_sso: list[dict[str, Any]] | None = [] if inp.manter_login else None
+        credencial = obter_credencial_govbr(
+            timeout=inp.timeout, navegador=inp.navegador, cookies_do_sso=cookies_do_sso
+        )
+        if cookies_do_sso is not None:
+            credencial = _com_token_offline(credencial, cookies_do_sso)
         self.auth(credencial.access_token)
         auth = self._instalar_credencial(credencial, salvar_renovacao=inp.salvar)
         if inp.salvar and not _salvar_sem_derrubar(credencial):
@@ -138,6 +160,67 @@ class PdpjSsoMixin:
                 "sera preciso chamar auth_govbr() de novo."
             )
         return True
+
+    def sair(self) -> bool:
+        """Encerra o login: revoga a sessão no SSO do PJe e apaga o cache.
+
+        Revoga o refresh token desta instância e o do cache de
+        :meth:`auth_govbr`, e apaga o arquivo do cache. Serve sobretudo ao
+        login de ``auth_govbr(manter_login=True)``, cujo token não vence: sem
+        a revogação, quem tiver uma cópia do cache consulta em seu nome. As
+        outras instâncias deixam de renovar o token; o access token já
+        emitido pode valer até vencer (até 8 h, no login com
+        ``manter_login=True``). A variável de ambiente ``PDPJ_JWT`` não é
+        mexida.
+
+        Returns:
+            ``True`` quando o SSO revogou ao menos uma sessão; ``False``
+                quando não havia refresh token ou o SSO já o recusava.
+
+        Raises:
+            SsoPdpjIndisponivelError: Quando o SSO não responde ou responde
+                com erro do servidor. A sessão pode continuar valendo, e o
+                cache e o token desta instância ficam, para tentar de novo.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> pdpj = jus.scraper("pdpj")
+            >>> pdpj.auth_govbr(manter_login=True)
+            >>> pdpj.sair()
+        """
+        candidatos = []
+        if isinstance(self.session.auth, AuthPdpj):
+            candidatos.append(self.session.auth.credencial.refresh_token)
+        do_cache = carregar_credencial_cache()
+        if do_cache is not None:
+            candidatos.append(do_cache.refresh_token)
+        revogou = False
+        for refresh in dict.fromkeys(r for r in candidatos if r is not None):
+            # Um a um, sem parar no primeiro: o do cache pode ser de outro login.
+            revogou = revogar(refresh) or revogou
+        if apagar_cache():
+            logger.info("Cache do token do PDPJ apagado.")
+        self.token = None
+        self.session.headers.pop("Authorization", None)
+        self.session.auth = None
+        return revogou
+
+
+def _com_token_offline(credencial: CredencialPdpj, cookies_do_sso: list[dict[str, Any]]) -> CredencialPdpj:
+    """A credencial offline, pedida com os cookies do login; na falha, avisa e devolve a do portal."""
+    if not cookies_do_sso:
+        motivo = "o navegador fechou antes de os cookies do SSO serem lidos"
+    else:
+        try:
+            return pedir_token_offline(cookies_do_sso)
+        except TokenOfflineError as exc:
+            motivo = str(exc)
+    avisar(
+        f"O token offline do PDPJ nao veio: {motivo}. O login segue com o token do portal, que deixa de "
+        "renovar quando a sessao do SSO acaba (numa medicao, antes de 9,8 h de login); para tentar de novo, "
+        "chame auth_govbr(manter_login=True)."
+    )
+    return credencial
 
 
 def _salvar_sem_derrubar(credencial: CredencialPdpj) -> bool:

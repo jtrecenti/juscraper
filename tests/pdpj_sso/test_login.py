@@ -24,6 +24,7 @@ from juscraper.aggregators._pdpj_sso.login import (
     _timeout_de_navegacao,
     obter_credencial_govbr,
 )
+from juscraper.aggregators._pdpj_sso.offline import URL_COOKIES_SSO
 from juscraper.core import navegador
 from juscraper.core.exceptions import ExtraAusenteError
 from juscraper.core.navegador import SessaoDoNavegador
@@ -106,6 +107,16 @@ class _Context:
         self.page = _Page(self, urls, eventos, fecha_no_passo)
         self.pages = [self.page]
         self.abas_novas = 0
+        # Cada leitura dos cookies: a URL pedida e se o navegador ja estava encerrado.
+        self.leituras_de_cookies: list[tuple[str, bool]] = []
+        self.cookies_do_navegador: list[dict] | Exception = []
+        self.processo = ProcessoDoNavegadorFalso()
+
+    def cookies(self, url):
+        self.leituras_de_cookies.append((url, self.processo.encerrado))
+        if isinstance(self.cookies_do_navegador, Exception):
+            raise self.cookies_do_navegador
+        return self.cookies_do_navegador
 
     def on(self, evento, handler):
         self.handlers.setdefault(evento, []).append(handler)
@@ -133,7 +144,8 @@ def _instalar_playwright_falso(mocker, urls, eventos, fecha_no_passo=None):
     Devolve o mock do ``connect_over_cdp`` e o browser falso; ``browser.processo``
     e o processo falso do navegador, para conferir que ele foi encerrado.
     """
-    browser = _Browser(_Context(urls, eventos, fecha_no_passo), ProcessoDoNavegadorFalso())
+    contexto = _Context(urls, eventos, fecha_no_passo)
+    browser = _Browser(contexto, contexto.processo)
     launch = mocker.Mock(return_value=browser)
     mocker.patch.object(login, "localizar_navegador", return_value="/usr/bin/google-chrome")
     mocker.patch.object(navegador, "abrir_navegador", return_value=(browser.processo, 9222))
@@ -365,7 +377,7 @@ def test_cancelamento_encerra_a_espera(mocker):
 def test_ctrl_c_chega_ao_chamador_sem_esperar_o_worker(mocker):
     preso, cancelado = threading.Event(), threading.Event()
 
-    def worker(_timeout, _navegador, sessao):
+    def worker(_timeout, _navegador, sessao, _cookies_do_sso):
         preso.set()
         sessao.cancelar.wait(10)
         cancelado.set()
@@ -392,7 +404,7 @@ def test_ctrl_c_logo_depois_de_iniciar_o_worker_cancela_o_login(mocker):
     """
     cancelado = threading.Event()
 
-    def worker(_timeout, _navegador, sessao):
+    def worker(_timeout, _navegador, sessao, _cookies_do_sso):
         sessao.cancelar.wait(10)
         cancelado.set()
         raise RuntimeError("Login no gov.br cancelado.")
@@ -725,7 +737,7 @@ def test_worker_recebe_os_defaults_e_nao_segura_a_saida(mocker):
     credencial = CredencialPdpj(token())
     vistos = []
 
-    def worker(timeout, navegador, sessao):
+    def worker(timeout, navegador, sessao, _cookies_do_sso):
         vistos.append((timeout, navegador, isinstance(sessao, SessaoDoNavegador), threading.current_thread().daemon))
         return credencial
 
@@ -788,3 +800,47 @@ def test_so_access_token_espera_o_refresh_ate_o_limite_exato(monkeypatch):
     assert espera.credencial_pronta(10.0) is None
     assert espera.credencial_pronta(14.9) is None
     assert espera.credencial_pronta(15.0) == CredencialPdpj(_DO_PORTAL, None)
+
+
+_COOKIE_DO_SSO = {"name": "KEYCLOAK_IDENTITY", "value": "sessao", "domain": "sso.cloud.pje.jus.br", "path": "/"}
+
+
+def test_cookies_do_sso_sao_copiados_antes_de_o_navegador_fechar(mocker):
+    _, browser = _instalar_playwright_falso(mocker, [PORTAL_CONSULTA], {1: [_requisicao(_API, _DO_PORTAL)]})
+    browser.context.cookies_do_navegador = [_COOKIE_DO_SSO]
+    cookies: list[dict] = []
+
+    assert obter_credencial_govbr(timeout=5, cookies_do_sso=cookies) == CredencialPdpj(_DO_PORTAL, None)
+
+    assert cookies == [_COOKIE_DO_SSO]
+    # Lidos uma vez, no endereco do SSO, com o navegador ainda aberto; fechado no fim.
+    assert browser.context.leituras_de_cookies == [(URL_COOKIES_SSO, False)]
+    assert browser.processo.encerrado
+
+
+def test_sem_lista_de_cookies_o_login_nao_le_os_cookies(mocker):
+    _, browser = _instalar_playwright_falso(mocker, [PORTAL_CONSULTA], {1: [_requisicao(_API, _DO_PORTAL)]})
+
+    obter_credencial_govbr(timeout=5)
+
+    assert browser.context.leituras_de_cookies == []
+
+
+def test_cookies_ilegiveis_deixam_a_lista_vazia_sem_derrubar_o_login(mocker):
+    _, browser = _instalar_playwright_falso(mocker, [PORTAL_CONSULTA], {1: [_requisicao(_API, _DO_PORTAL)]})
+    browser.context.cookies_do_navegador = _ErroFalso("Target page, context or browser has been closed")
+    cookies: list[dict] = []
+
+    assert obter_credencial_govbr(timeout=5, cookies_do_sso=cookies) == CredencialPdpj(_DO_PORTAL, None)
+
+    assert cookies == []
+
+
+def test_erro_fora_do_playwright_ao_ler_os_cookies_sobe(mocker):
+    _, browser = _instalar_playwright_falso(mocker, [PORTAL_CONSULTA], {1: [_requisicao(_API, _DO_PORTAL)]})
+    browser.context.cookies_do_navegador = AttributeError("bug")
+
+    with pytest.raises(AttributeError, match="bug"):
+        obter_credencial_govbr(timeout=5, cookies_do_sso=[])
+
+    assert browser.processo.encerrado

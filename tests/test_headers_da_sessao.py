@@ -36,8 +36,11 @@ METODOS_QUE_MUDAM = {"update", "setdefault", "pop", "popitem", "clear", "__setit
 # caminho -> (ocorrências, motivo)
 EXCECOES: dict[str, tuple[int, str]] = {
     "aggregators/_pdpj_sso/mixin.py": (
-        2,
-        "o token de acesso da PDPJ, posto e renovado na sessão autenticada: vale para todos os pedidos dela",
+        3,
+        (
+            "o token de acesso da PDPJ, posto e renovado na sessão autenticada, e tirado no sair(): vale para "
+            "todos os pedidos dela"
+        ),
     ),
 }
 

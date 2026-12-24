@@ -44,6 +44,16 @@ def salvar_credencial(credencial: CredencialPdpj) -> Path:
     return caminho
 
 
+def apagar_cache() -> bool:
+    """Apaga o arquivo do cache e diz se ele existia."""
+    caminho = caminho_cache()
+    try:
+        caminho.unlink()
+    except FileNotFoundError:
+        return False
+    return True
+
+
 def carregar_credencial_cache() -> CredencialPdpj | None:
     """Lê o cache; arquivo ausente, corrompido ou sem access token vira ``None``."""
     try:

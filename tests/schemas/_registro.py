@@ -41,8 +41,9 @@ _LOOKUP = (
 )
 _DOCUMENTO = "baixa o documento de uma linha ja coletada; os argumentos sao os codigos dessa linha, sem filtros"
 _CONFIGURACAO = "configura o raspador, nao consulta o portal"
+_SAIR = "encerra o login, sem argumento: um ``Input*`` seria cerimonia sem validacao"
 
-#: Downloads do documento de uma linha ja coletada: os unicos nomes de
+#: Downloads do documento de uma linha ja coletada: com ``sair``, os unicos nomes de
 #: :data:`FORA_DO_REGISTRO` que nao vem de ``scripts/tabela_cobertura.py``.
 DOCUMENTOS = ("baixar_acordao", "baixar_acordao_por_processo", "baixar_inteiro_teor", "baixar_peca", "baixar_sentenca")
 
@@ -51,12 +52,13 @@ DOCUMENTOS = ("baixar_acordao", "baixar_acordao_por_processo", "baixar_inteiro_t
 #: biblioteca, e mover o metodo de classe (para um mixin, por exemplo) nao muda
 #: nada aqui. As listas de valores e a configuracao vem da lista unica de
 #: auxiliares de ``scripts/tabela_cobertura.py``; a autenticacao, auxiliar la, tem
-#: schema. Os demais metodos publicos implementados (:func:`endpoints_publicos`)
-#: precisam de entrada em ``EXPECTED_*_SCHEMAS``.
+#: schema, salvo ``sair``, que nao recebe argumento. Os demais metodos publicos
+#: implementados (:func:`endpoints_publicos`) precisam de entrada em ``EXPECTED_*_SCHEMAS``.
 FORA_DO_REGISTRO: dict[str, str] = {
     **dict.fromkeys(_TABELA_COBERTURA.LISTAS_DE_VALORES, _LOOKUP),
     **dict.fromkeys(_TABELA_COBERTURA.CONFIGURACAO, _CONFIGURACAO),
     **dict.fromkeys(DOCUMENTOS, _DOCUMENTO),
+    "sair": _SAIR,
 }
 
 #: Tribunais com download em lote (``juscraper.utils.lote.baixar_em_lote``), nos mapas de Input e de Output.
