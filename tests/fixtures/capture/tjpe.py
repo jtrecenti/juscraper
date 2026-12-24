@@ -82,15 +82,22 @@ def capture_normal(session: requests.Session, dest: Path) -> None:
     # Gemir Guimarães, que fica; "MOVEL", "NORMA" e "Técnicos" são da Oi Móvel,
     # de "normas" e de uma escola. A apelada do rótulo com erro ("AGRADO:"), a
     # defensora citada sem rótulo e o apelado citado só pelo prenome na ementa
-    # o extrator não acha.
+    # o extrator não acha: vão pelo hash do nome.
     with lote_pseudonimizado(
         ignorar=("Augusto", "MOVEL", "NORMA", "Técnicos"),
-        partes=("Florência Rodrigues de França", "Maria Helane Malheiros César", "Jasiel"),
+        partes_hash=(
+            "6e08c5cc8583d2a4edb7ea3447cca7b9e50a6beb9f41e5d793dd97ada6e43410",
+            "869baff357e0ef4d8149944500d2bb0bf28a13f14d7c951d1de8715c009c714d",
+            "bd5d484427eab2ad005858e44d641d5878fb57daae8b7944549875b830734734",
+        ),
     ):
         _busca(session, dest, "results_normal_page_01.json", filtros, 1)
     # Na página 2: "AYMORE" é da Aymoré CFI; "SEGUNDA", de "Segunda Turma". O advogado do rótulo
     # pontilhado ("Advogado......:") o extrator não acha.
-    with lote_pseudonimizado(ignorar=("AYMORE", "SEGUNDA"), representantes=("Felipe Bezerra Menezes",)):
+    with lote_pseudonimizado(
+        ignorar=("AYMORE", "SEGUNDA"),
+        representantes_hash=("66cf5160d5991fdb9a34a21dd6e211b5537ec8b9b7ad1504035a4eedb6c83c8e",),
+    ):
         _busca(session, dest, "results_normal_page_02.json", filtros, 2)
 
 

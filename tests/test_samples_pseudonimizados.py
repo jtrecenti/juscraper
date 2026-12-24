@@ -27,10 +27,12 @@ from tests.fixtures.capture._pseudonimizar import (
     casa_com,
     familias_de,
     fica_no_sample,
+    hash_do_nome,
     ler,
     neutro_json,
     nomes_antes_do_cpf,
     nomes_antes_do_registro,
+    nomes_pelo_hash,
     nomes_pje_html,
     nomes_por_rotulo,
     nomes_reais,
@@ -344,6 +346,23 @@ def test_numeracao_continua_depois_dos_ficticios_do_lote() -> None:
         # Sem o número, o conselho não é registro de ninguém.
         ("APROVADO NO EXAME DA ORDEM (OAB) E NO CONSELHO REGIONAL DE MEDICINA (CRM)", ([], [])),
         ("Advogado Ficticio 3 (OAB/PA Nº 00.000)", ([], [])),
+        # A OAB sem rótulo entre parênteses, na lista de advogados do PJe da Justiça do Trabalho, um por parágrafo.
+        (
+            (
+                "<p>Advogado(a)(s):</p><p>JOANA EXEMPLAR TEIXEIRA (RJ - 123456)</p>"
+                "<p>OTAVIO ZANETTI QUINTELA (SP - 654321)</p>"
+            ),
+            ([], ["JOANA EXEMPLAR TEIXEIRA", "OTAVIO ZANETTI QUINTELA"]),
+        ),
+        (
+            (
+                "Advogado ( a )  ( s )  :\n\n  1 .   JOANA EXEMPLAR TEIXEIRA  ( SP  -  123456 )\n\n"
+                "  2 .   OTAVIO QUINTELA  ( SP  -  65432 )\n\n  Id abc1234 :  A reclamante"
+            ),
+            ([], ["JOANA EXEMPLAR TEIXEIRA", "OTAVIO QUINTELA"]),
+        ),
+        # O número do processo entre parênteses não é OAB.
+        ("Recurso não conhecido. (RR-1000-00.2021.5.16.0020, 2ª Turma, Relatora Rui Preto)", ([], [])),
     ],
 )
 def test_nome_antes_do_registro_profissional(texto: str, nomes: tuple[list[str], list[str]]) -> None:
@@ -423,6 +442,9 @@ def test_zera_cpf_e_oab_mas_nao_a_mascara_nem_a_oab_ficticia() -> None:
         ("OAB/PA sob o nº 12.345", "OAB/PA sob o nº 00.000"),
         ("OAB/PA: 12.345", "OAB/PA: 00.000"),
         ("OAB\\/SP 12.345", "OAB\\/SP 00.000"),
+        ("Otavio Quintela (RJ - 123456)", "Otavio Quintela (RJ - 000000)"),
+        ("( SP  -  65432 )", "( SP  -  00000 )"),
+        ("(RS &#8211; 12.345-B)", "(RS &#8211; 00.000-B)"),
         ('"numero_oab": "70472-B"', '"numero_oab": "00000-B"'),
         ("médica Parte Ficticia 3, CRM/DF 31.520", "médica Parte Ficticia 3, CRM/DF 00.000"),
         ("Dr. Advogado Ficticio 1 CRM-SP 85020", "Dr. Advogado Ficticio 1 CRM-SP 00000"),
@@ -464,7 +486,15 @@ def test_sequencia_de_espacos_sem_numero_nao_trava(espaco: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "texto", ["OAB/PA Nota 12.345", "OAB/PA No dia 12.03.2020", "OAB Nacional 2024", "CROSS 2024", "art. 5º da CRF/88"]
+    "texto",
+    [
+        "OAB/PA Nota 12.345",
+        "OAB/PA No dia 12.03.2020",
+        "OAB Nacional 2024",
+        "CROSS 2024",
+        "art. 5º da CRF/88",
+        "(RR-1000-00.2021.5.16.0020, 2ª Turma)",
+    ],
 )
 def test_nao_zera_o_numero_que_nao_vem_logo_depois_do_n(texto: str) -> None:
     assert zerar_documentos(texto) == texto
@@ -581,6 +611,67 @@ def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
         ("Autor-Joana Exemplar Teixeira", [], []),
         # O travessão no fim da linha, com o nome na de baixo (a quebra do ``<br />``).
         ("Agravado -\nJoana Exemplar Teixeira", ["Joana Exemplar Teixeira"], []),
+        # O papel sem dois-pontos na prosa do acórdão (TST, TJPA, TJCE), com o artigo depois; o ente e a empresa ficam.
+        (
+            (
+                "em que é RECORRENTE MUNICIPIO DE EXEMPLO e é RECORRIDO JOANA EXEMPLAR TEIXEIRA, e é CUSTOS LEGIS "
+                "MINISTÉRIO PÚBLICO DO TRABALHO."
+            ),
+            ["JOANA EXEMPLAR TEIXEIRA"],
+            [],
+        ),
+        (
+            "em que é Agravante\n\n EMPRESA EXEMPLO S.A.\n\n e são Agravados \n\n OUTRA LTDA. e RUI PRETO MOREIRA",
+            ["RUI PRETO MOREIRA"],
+            [],
+        ),
+        (
+            "em que figuram como apelante EMPRESA EXEMPLO S.A. e como apelada Joana Exemplar Teixeira. ACORDAM os",
+            ["Joana Exemplar Teixeira"],
+            [],
+        ),
+        ("em que é agravante o ESTADO DO PARÁ e agravado RUI PRETO MOREIRA. ACORDAM", ["RUI PRETO MOREIRA"], []),
+        (
+            "em que figuram como recorrentes/recorridos o Ministério Público e Joana Exemplar Teixeira.",
+            ["Joana Exemplar Teixeira"],
+            [],
+        ),
+        (
+            "em que figuram como Apelante EMPRESA EXEMPLO S.A., e como parte Apelada Joana Exemplar Teixeira, os",
+            ["Joana Exemplar Teixeira"],
+            [],
+        ),
+        (
+            "requerente o MINISTÉRIO PÚBLICO, na qualidade de substituto processual de JOANA EXEMPLAR TEIXEIRA, e",
+            ["JOANA EXEMPLAR TEIXEIRA"],
+            [],
+        ),
+        ("a parte que é recorrente nos autos alega", [], []),
+        # A lista numerada, com a linha em branco entre os itens (PJe da Justiça do Trabalho).
+        (
+            (
+                "Recorrente ( s )  :\n\n  1 .   JOANA EXEMPLAR TEIXEIRA\n\n  2 .   RUI PRETO MOREIRA\n\n"
+                "Recorrido ( a )  ( s )  :\n\n  1 .   EMPRESA EXEMPLO LTDA  -  EPP\n\n  PRESSUPOSTOS EXTRÍNSECOS"
+            ),
+            ["JOANA EXEMPLAR TEIXEIRA", "RUI PRETO MOREIRA"],
+            [],
+        ),
+        # Fora da lista numerada, a linha em branco encerra o trecho: o título depois dela não é nome.
+        ("RECORRIDO: RUI PRETO MOREIRA\n\nPRESSUPOSTOS EXTRÍNSECOS", ["RUI PRETO MOREIRA"], []),
+        # O " E " não parte o nome: o sobrenome de uma palavra é do nome de antes, e a razão social fica inteira.
+        (
+            "APELANTE(S) JOANA EXEMPLAR TEIXEIRA E SILVA APELADO(S) EMPRESA EXEMPLO S.A.",
+            ["JOANA EXEMPLAR TEIXEIRA E SILVA"],
+            [],
+        ),
+        ("Agravado: Rui Preto Moreira e Silva\nRelator: Des. Edes Prado", ["Rui Preto Moreira e Silva"], []),
+        (
+            "RECORRENTE: EXEMPLO DE SANTA TERESINHA AGRICULTURA E PECUARIA LTDA\nRECORRIDO: RUI PRETO MOREIRA",
+            ["RUI PRETO MOREIRA"],
+            [],
+        ),
+        # A empresa de uma palavra com a marca, depois do " E ", é outra parte.
+        ("APELADO: JOANA EXEMPLAR TEIXEIRA E CLARO S.A.", ["JOANA EXEMPLAR TEIXEIRA"], []),
         # A parte antes do verbo, na prosa.
         (
             "Vistos. JOANA EXEMPLAR TEIXEIRA e Rui Preto Moreira ajuizaram ação. Inconformado, o réu interpôs recurso.",
@@ -591,6 +682,17 @@ def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
 )
 def test_nomes_por_rotulo(texto: str, partes: list[str], representantes: list[str]) -> None:
     assert nomes_por_rotulo(texto) == (partes, representantes)
+
+
+def test_nomes_por_rotulo_nao_le_o_metadado_da_busca() -> None:
+    """Os temas do Falcão e as facetas não citam parte: o rótulo no fim do campo de antes não toma "Horas Extras"."""
+    resposta = {
+        "documentos": [{"ementa": "Agravado(s):"}],
+        "temasTopFive": [{"assuntos": [{"descricao": "Horas Extras Habituais"}]}],
+        "facets": {"relatores": ["Joana Exemplar Teixeira"]},
+    }
+
+    assert nomes_por_rotulo(json.dumps(resposta)) == ([], [])
 
 
 def test_nomes_por_rotulo_le_o_json_e_o_html() -> None:
@@ -635,6 +737,78 @@ def test_descola_o_nome_grudado_na_palavra_vizinha() -> None:
 def test_descola_o_cabecalho_do_acordao_do_tjdft(colado: str, descolado: str) -> None:
     """O sample sai com os espaços, para a troca achar o nome inteiro."""
     assert preparar_jurisprudencia(colado) == descolado
+
+
+# Uma resposta do Falcão que não existe: a família vem do caminho.
+_SAMPLE_DO_FALCAO = TESTS / "falcao" / "samples" / "pesquisa" / "sintetico.json"
+
+
+def test_lista_de_advogados_com_a_oab_entre_parenteses_e_pseudonimizada() -> None:
+    """Os despachos do TRT4: todos os advogados da lista viram fictícios, e a OAB sem rótulo é zerada."""
+    texto = (
+        "<p>Recorrente(s):</p><p>EMPRESA EXEMPLO LTDA</p><p>Advogado(a)(s):</p>"
+        "<p>JOANA EXEMPLAR TEIXEIRA (RJ - 123456)</p><p>OTAVIO ZANETTI QUINTELA (SP - 654321)</p>"
+        "<p>Recorrido(a)(s):</p><p>RUI PRETO MOREIRA</p>"
+    )
+    conteudo = json.dumps({"documentos": [{"textoRecursoRevista": texto}]}).encode()
+
+    pronto = json.loads(pseudonimizar_lote({_SAMPLE_DO_FALCAO: conteudo})[_SAMPLE_DO_FALCAO])
+
+    assert pronto["documentos"][0]["textoRecursoRevista"] == (
+        "<p>Recorrente(s):</p><p>EMPRESA EXEMPLO LTDA</p><p>Advogado(a)(s):</p>"
+        "<p>Advogado Ficticio 1 (RJ - 000000)</p><p>Advogado Ficticio 2 (SP - 000000)</p>"
+        "<p>Recorrido(a)(s):</p><p>Parte Ficticia 1</p>"
+    )
+
+
+def test_nome_com_e_no_meio_sai_inteiro() -> None:
+    """O sobrenome depois do " E " sai junto, e a razão social com " E " no meio fica inteira."""
+    caminho = TESTS / "tjdft" / "samples" / "cjsg" / "sintetico.json"
+    texto = (
+        "APELANTE(S) JOANA EXEMPLAR TEIXEIRA E SILVA APELADO(S) EXEMPLO AGRICULTURA E PECUARIA LTDA "
+        "Relator Desembargador EDES PRADO"
+    )
+
+    pronto = json.loads(pseudonimizar_lote({caminho: json.dumps({"ementa": texto}).encode()})[caminho])
+
+    assert pronto["ementa"] == (
+        "APELANTE(S) Parte Ficticia 1 APELADO(S) EXEMPLO AGRICULTURA E PECUARIA LTDA Relator Desembargador EDES PRADO"
+    )
+
+
+def test_hash_do_nome_ignora_acento_caixa_e_espacos() -> None:
+    assert hash_do_nome("José  da CONCEIÇÃO") == hash_do_nome("jose da conceicao")
+    assert hash_do_nome("José da Conceição") != hash_do_nome("José da Conceição Filho")
+
+
+def test_nome_passado_pelo_hash_e_achado_no_texto() -> None:
+    """O script passa só o hash; a troca acha o nome entre as sequências de palavras do lote."""
+    texto = '{"ementa": "Recurso de Joana Exemplar Teixeira contra Banco Exemplo S.A. Citada Beatriz Amostra Lins."}'
+    hashes = [hash_do_nome("JOANA EXEMPLAR TEIXEIRA"), hash_do_nome("Rui Ausente Moreira")]
+
+    assert nomes_pelo_hash(hashes, [texto]) == ["Joana Exemplar Teixeira"]
+    pronto = pseudonimizar_lote(
+        {_SAMPLE_DO_FALCAO: texto.encode()},
+        partes_hash=hashes,
+        representantes_hash=[hash_do_nome("Beatriz Amostra Lins")],
+    )[_SAMPLE_DO_FALCAO]
+    assert pronto == b'{"ementa": "Recurso de Parte Ficticia 1 contra Banco Exemplo S.A. Citada Advogado Ficticio 1."}'
+
+
+# O nome passado à mão no script de captura: ``partes=("FULANA",)``, ``representantes = ["FULANA"]``.
+NOME_NO_SCRIPT = re.compile(r"""\b(?:partes|representantes)\s*=\s*[(\[]?\s*["']""")
+
+
+def test_scripts_de_captura_nao_guardam_nomes() -> None:
+    """O script commitado passa o nome que o extrator não acha pelo hash (``partes_hash=``), nunca escrito."""
+    capture = TESTS / "fixtures" / "capture"
+    com_nome = [
+        f"{script.name}:{numero}"
+        for script in sorted(capture.glob("*.py"))
+        for numero, linha in enumerate(script.read_text(encoding="utf-8").splitlines(), start=1)
+        if NOME_NO_SCRIPT.search(linha)
+    ]
+    assert com_nome == []
 
 
 def test_nome_antes_do_cpf_ignora_o_que_nao_e_nome() -> None:
