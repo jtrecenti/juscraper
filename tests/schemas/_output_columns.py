@@ -317,6 +317,12 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
     ),
     ("tjes", "cjsg"): _PAGINAS,
     ("tjes", "cjpg"): _PAGINAS,
+    ("tjgo", "cjsg"): Leitura(
+        ignorar={
+            "recusada.html": "a recusa do token, que o download repete com outro token e não chega ao parser",
+            "consulta_jurisprudencia.js": "script do formulário do portal, não chega ao parser",
+        },
+    ),
     ("tjmg", "cjsg"): Leitura(
         ignorar={
             "categorizada.html": f"busca categorizada, {PARSER_LEVANTA}",

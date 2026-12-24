@@ -1,0 +1,124 @@
+"""Leitura das páginas da busca de jurisprudência do TJGO (Projudi)."""
+from __future__ import annotations
+
+import re
+
+import pandas as pd
+
+from juscraper.common.cnj import CNJ_FORMATADO_RE
+from juscraper.common.datas import ler_data_br
+from juscraper.common.texto import html_para_texto
+
+# Abertura de cada resultado. No HTML atual do portal a div traz atributos
+# (``data-realizador``, ``data-id-arquivo``) depois da classe; o literal
+# ``<div class="search-result">`` deixava de casar e o cjsg voltava vazio.
+# Os valores podem conter ``>`` (``data-classe-acao='... -> Recursos -> ...'``),
+# entao a tag so termina fora das aspas.
+_RESULT_OPEN_RE = re.compile(
+    r'<div class="search-result"'
+    r"""(?:\s+[\w-]+(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?)*\s*>"""
+)
+_ID_ARQUIVO_RE = re.compile(
+    r"abrirArquivo\('ConsultaJurisprudencia',\s*'(\d+)'\)"
+)
+# Paragrafo da data, rotulado "Julgado em ..." desde nov/2026 (antes, "Publicado em", com a mesma data).
+_DATA_RE = re.compile(r"Julgado em\s*(\d{2}/\d{2}/\d{4}(?:\s+\d{2}:\d{2}:\d{2})?)?")
+
+
+_MENSAGEM_DE_ERRO_RE = re.compile(r"var mensagemErro = '([^']*)'")
+
+
+def mensagem_do_portal(html: str) -> str:
+    """O aviso que o Projudi mostra numa janela (``mensagemErro``); vazio na busca atendida, com ou sem resultados."""
+    achada = _MENSAGEM_DE_ERRO_RE.search(html)
+    return "" if achada is None or achada.group(1) == "null" else achada.group(1)
+
+
+def n_resultados(html: str) -> int | None:
+    """Blocos de resultado da página; ``None`` quando ela não é a página da busca.
+
+    A página da busca, com resultados ou vazia, traz o ``fieldset`` do
+    formulário (``id="formLocalizar"``); a busca vazia, ou recusada pelo
+    Turnstile (:func:`~juscraper.courts.tjgo.turnstile.recusou`), conta ``0``.
+    """
+    if 'id="formLocalizar"' not in html:
+        return None
+    return len(_RESULT_OPEN_RE.findall(html))
+
+
+def resultados_da_pagina(html: str) -> tuple[int, list[str]] | None:
+    """Blocos de resultado da página (:func:`n_resultados`) e o id do arquivo (``abrirArquivo``) de cada um."""
+    n_itens = n_resultados(html)
+    return None if n_itens is None else (n_itens, _ID_ARQUIVO_RE.findall(html))
+
+
+def _split_blocks(html: str) -> list:
+    # Cada resultado comeca num <div class="search-result">, e o bloco vai ate o
+    # proximo. Os resultados ficam dentro do <fieldset id="formLocalizar">; o
+    # ultimo bloco termina no </fieldset>, para nao levar a paginacao, os modais
+    # e os scripts do rodape da pagina.
+    blocks = _RESULT_OPEN_RE.split(html)[1:]
+    if blocks:
+        blocks[-1] = blocks[-1].partition("</fieldset>")[0]
+    return blocks
+
+
+def _parse_block(block: str) -> dict:
+    proc_match = CNJ_FORMATADO_RE.search(block)
+    processo = proc_match.group(0) if proc_match else None
+
+    id_arquivo_match = _ID_ARQUIVO_RE.search(block)
+    id_arquivo = id_arquivo_match.group(1) if id_arquivo_match else None
+
+    # O bloco traz os paragrafos nesta ordem:
+    # <p><b>serventia</b></p>
+    # <p><b><i>relator</i></b></p>
+    # <p><b><i>Julgado em ...</i></b></p>
+    # <p class="conteudoTexto ementa">texto</p>
+    # Depois do texto vem o bloco de trechos do INTEIRO TEOR, que nao entra.
+    paragraphs = re.findall(r"<p([^>]*)>(.*?)</p>", block, re.DOTALL)
+    serventia: str | None = None
+    relator: str | None = None
+    data_raw: str | None = None
+    texto: str | None = None
+    for attrs, content in paragraphs:
+        if "conteudoTexto" in attrs:
+            texto = html_para_texto(content)
+            break
+        # Campo curto, numa linha só. O clean_html poria espaço no lugar das tags
+        # inline (``<b>foo</b>,`` -> ``"foo ,"``).
+        cleaned = (html_para_texto(content) or "").replace("\n", " ")
+        if not cleaned:
+            continue
+        data_match = _DATA_RE.match(cleaned)
+        if data_match:
+            data_raw = data_match.group(1)
+            continue
+        if serventia is None:
+            serventia = cleaned
+        elif relator is None:
+            relator = cleaned
+
+    return {
+        "processo": processo,
+        "id_arquivo": id_arquivo,
+        "serventia": serventia,
+        "relator": relator,
+        "data_julgamento": ler_data_br(data_raw, com_hora=True),
+        "texto": texto,
+    }
+
+
+# Colunas do DataFrame (os campos de ``OutputCJSGTJGO``), para a busca sem
+# resultado tambem as trazer.
+_COLUNAS = list(_parse_block(""))
+
+
+def cjsg_parse(raw_pages: list) -> pd.DataFrame:
+    """Lê as páginas HTML da busca numa tabela, uma linha por decisão."""
+    rows: list = []
+    for html in raw_pages:
+        if not html:
+            continue
+        rows.extend(_parse_block(block) for block in _split_blocks(html))
+    return pd.DataFrame(rows, columns=_COLUNAS)

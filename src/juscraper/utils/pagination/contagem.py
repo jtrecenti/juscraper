@@ -456,7 +456,8 @@ class Contagem(Generic[_N_co]):
             calculado. Com ele, a página 1 de uma busca de várias páginas tem
             de vir cheia (:func:`exigir_pagina_cheia`, pela
             :class:`ConferenciaDePaginas` do laço). ``None`` quando o total de
-            páginas não sai de uma divisão, como no TJRR.
+            páginas não sai de uma divisão, como no TJRR, ou quando o portal
+            serve páginas com menos itens que o tamanho, como no TJGO.
     """
 
     n_pags: int
