@@ -394,6 +394,13 @@ perfil `cjsg` de `politica=` (três tentativas por padrão); se persiste, a cole
 para com `ServidorDaBuscaError`. Nos três casos, espere alguns minutos e tente de novo. A API só entrega os primeiros 10.000
 resultados de uma busca; para ir além, divida a busca por data.
 
+Sem `tipo_decisao`, a busca traz os tipos que o formulário marca por padrão:
+acórdãos, resoluções e decisões sem resolução. As decisões monocráticas e as
+sentenças só vêm quando pedidas (`tipo_decisao="Decisão monocrática"`). Nesses
+dois tipos, a busca já traz o texto inteiro, em `decisao` e em
+`inteiro_teor`; nos três tipos do padrão, `decisao` é só o resultado do
+julgamento, e o texto inteiro está no PDF.
+
 O portal dos TREs funciona sobre os mesmos serviços, com o mesmo CAPTCHA:
 `tribunal="tres"` busca nos 27 TREs juntos, e `tribunal="tre-sp"`, num só.
 
@@ -401,8 +408,10 @@ Sem CAPTCHA, o raspador cobre também:
 
 - `baixar_inteiro_teor(codigo_decisao)`, que baixa o PDF de uma decisão a partir
   do seu código (a coluna `codigo_decisao` do `cjsg`), do TSE ou de um TRE;
-- `baixar_inteiros_teores(codigos_decisao)`, que faz o mesmo para vários
-  códigos;
+- `baixar_inteiros_teores(codigos_decisao)`, que faz o mesmo para o DataFrame
+  do `cjsg` ou para uma lista de códigos. No DataFrame, as decisões que a busca
+  marca como sem PDF (`temInteiroTeorPDF` falso) saem com `motivo_falha`
+  `nao_encontrado`, sem pedido;
 - as listas de opções do formulário de busca (`listar_classes`,
   `listar_relatores`, `listar_eleicoes` e `listar_normas`), que aceitam
   `tribunal="tre-sp"` (ou `"tres"`, para os 27 juntos).

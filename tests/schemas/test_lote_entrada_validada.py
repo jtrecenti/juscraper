@@ -6,8 +6,8 @@ e o ``baixar_inteiros_teores`` do STM (``InputBaixarInteirosTeoresSTM``). Antes,
 o schema só era montado com ``retomada``: a tabela que não é ``DataFrame``
 levantava ``AttributeError`` ao ler as colunas, e ``diretorio`` como ``Path``
 passava sem ``retomada`` e era recusado com ela. Os casos saem do registro,
-como em ``test_lote_tabela_vazia.py``; o TSE, cuja entrada é uma lista de
-códigos, fica em ``tests/tse/test_inteiro_teor_schema.py``.
+como em ``test_lote_tabela_vazia.py``; o TSE, cuja entrada é também uma
+lista de códigos, fica em ``tests/tse/test_inteiro_teor_schema.py``.
 """
 from __future__ import annotations
 
