@@ -31,13 +31,6 @@ def test_datas_de_julgamento_e_de_publicacao_juntas_levantam():
         InputCJSGTJRR(pesquisa="", data_julgamento_inicio="01/06/2025", data_publicacao_fim="30/06/2025")
 
 
-@pytest.mark.parametrize("campo", ["relator", "orgao_julgador"])
-@pytest.mark.parametrize("valor", [[""], ["FULANO", " "], ["FULANO", None]])
-def test_item_vazio_na_lista_e_recusado(campo, valor):
-    with pytest.raises(ValidationError, match=f"{campo} não aceita item vazio"):
-        InputCJSGTJRR(pesquisa="x", **{campo: valor})
-
-
 @pytest.mark.parametrize(("valor", "esperado"), [("ALMIRO PADILHA", ["ALMIRO PADILHA"]), (" ", None), ("", None)])
 def test_relator_aceita_um_nome_solto(valor, esperado):
     """``relator="Fulano"`` vale ``["Fulano"]``, como no TJMG; o nome em branco é filtro ausente."""

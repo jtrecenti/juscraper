@@ -160,12 +160,9 @@ def test_parse_diz_quais_tipos_recebeu_no_lugar_dos_envelopes() -> None:
     )
 
 
-def test_construtor_guarda_a_sigla_e_o_intervalo() -> None:
-    """Sem argumentos, a sigla do tribunal e ``sleep_time`` 1.0; o ``sleep_time`` passado chega ao raspador."""
-    padrao = jus.scraper("trf1")
-    assert (padrao.tribunal_name, padrao.sleep_time) == ("TRF1", 1.0)
-    ajustado = jus.scraper("trf1", sleep_time=0.5)
-    assert (ajustado.tribunal_name, ajustado.sleep_time) == ("TRF1", 0.5)
+def test_construtor_guarda_a_sigla() -> None:
+    """O ``sleep_time`` padrão e o passado ficam com ``tests/test_sleep_time_configuravel.py``."""
+    assert jus.scraper("trf1").tribunal_name == "TRF1"
 
 
 @responses.activate
@@ -189,19 +186,14 @@ def test_recusa_limite_de_renovacoes_do_portal_antigo() -> None:
         jus.scraper("trf1", 0, None, 1.0, 3)
 
 
-def test_cpopg_kwargs_desconhecidos_e_download_pecas_so_por_nome() -> None:
-    """Kwarg desconhecido levanta ``TypeError``; ``download_pecas`` não é posicional."""
-    scraper = jus.scraper("trf1")
-    assert_unknown_kwarg_raises(scraper.cpopg, "filtro_inexistente", CNJ_NORMAL)
-    cpopg: Any = scraper.cpopg  # a chamada posicional, recusada, não passa no mypy
-    with pytest.raises(TypeError, match="positional argument"):
-        cpopg(CNJ_NORMAL, True)  # noqa: FBT003 - o teste confere que o booleano posicional é recusado
+def test_cpopg_kwargs_desconhecidos() -> None:
+    """Kwarg desconhecido levanta ``TypeError``; o posicional a mais, ``tests/test_filtros_so_nomeados.py``."""
+    assert_unknown_kwarg_raises(jus.scraper("trf1").cpopg, "filtro_inexistente", CNJ_NORMAL)
 
 
 def test_perfis_http_sem_retry_de_rede() -> None:
-    """O TRF1 respondeu sem travar: timeout com teto e sem nova tentativa de rede (padrão do core)."""
+    """O TRF1 respondeu sem travar: sem nova tentativa de rede (padrão do core); o timeout, no teste dos perfis."""
     perfis = TRF1Scraper.perfis_http
-    assert perfis["api"].timeout == (10.0, 60.0)
     assert perfis["api"].expect_json
     assert not perfis["api"].retry_on_timeout
     assert not perfis["documento"].retry_on_connection_error

@@ -91,16 +91,6 @@ def test_parse_pagina_sem_a_lista_levanta():
 
 
 @responses.activate
-def test_cjsg_busca_vazia_traz_as_colunas(tjpe):
-    registrar_busca(sample("no_results"))
-
-    df = tjpe.cjsg("juscraper_probe_zero_hits_xyzqwe")
-
-    assert df.empty
-    assert list(df.columns) == COLUNAS
-
-
-@responses.activate
 def test_cjsg_parse_recusa_tipo_decisao(tjpe):
     """``cjsg_parse(tipo_decisao=...)``, deprecado na 0.7.0, saiu: o tipo vem na coluna ``tipo_decisao``."""
     registrar_busca(sample("monocraticas"))

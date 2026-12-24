@@ -97,13 +97,6 @@ def test_decisao_sem_o_campo_sai_com_inteiro_teor_vazio():
     assert cjsg_parse_manager([bruto])["inteiro_teor"].tolist() == [None]
 
 
-def test_busca_vazia_tambem_traz_a_coluna_inteiro_teor():
-    df = cjsg_parse_manager([json.loads(load_sample("tjrn", "cjsg/no_results.json"))])
-
-    assert df.empty
-    assert "inteiro_teor" in df.columns
-
-
 def _linha(sample: str, indice: int, **troca_no_source) -> dict:
     """A linha ``indice`` do parse do sample, com ``troca_no_source`` aplicada ao ``_source`` antes."""
     bruto = json.loads(load_sample("tjrn", f"cjsg/{sample}.json"))

@@ -204,10 +204,12 @@ def test_cjsg_download_recusa_incluir_corte_idh():
     assert len(responses.calls) == 0
 
 
-@pytest.mark.parametrize(("incluir_corte_idh", "colunas"), [(False, COLUNAS_TJ), (True, COLUNAS_COM_CORTE_IDH)])
-def test_busca_vazia_traz_as_colunas_da_busca_com_resultados(incluir_corte_idh, colunas):
-    """Com ``incluir_corte_idh``, a busca vazia também traz ``fonte`` e ``caso``, que toda linha traz."""
-    vazia = cjsg_parse([load_sample("tjpr", "cjsg/no_results.html")], incluir_corte_idh=incluir_corte_idh)
+def test_busca_vazia_com_a_corte_idh_traz_fonte_e_caso():
+    """Com ``incluir_corte_idh``, a busca vazia também traz ``fonte`` e ``caso``, que toda linha traz.
+
+    Sem a Corte IDH, a busca vazia fica com ``tests/test_contrato_colunas_busca_vazia.py``.
+    """
+    vazia = cjsg_parse([load_sample("tjpr", "cjsg/no_results.html")], incluir_corte_idh=True)
 
     assert vazia.empty
-    assert list(vazia.columns) == colunas
+    assert list(vazia.columns) == COLUNAS_COM_CORTE_IDH

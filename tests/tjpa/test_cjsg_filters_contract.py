@@ -215,11 +215,6 @@ def test_filtro_de_julgamento_so_de_acordaos_nao_avisa(recwarn):
     assert not [aviso for aviso in recwarn.list if issubclass(aviso.category, FiltroDeDataIncompletoWarning)]
 
 
-@pytest.mark.parametrize("campo", ["origem", "tipo"])
-def test_origem_e_tipo_vazios_viram_none(campo):
-    assert getattr(InputCJSGTJPA.model_validate({"pesquisa": "dano moral", campo: []}), campo) is None
-
-
 @pytest.mark.parametrize(
     ("campo", "valor"),
     [
