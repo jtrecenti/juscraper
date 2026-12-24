@@ -13,7 +13,7 @@ from pydantic import BaseModel, ValidationError
 
 from juscraper.common.datas import DATE_CANONICAL
 from juscraper.core.base import PastaDeDownloadMixin, rotulo_do_metodo_chamado
-from juscraper.core.download import baixar_pdf
+from juscraper.core.download import COLUNA_CAMINHO_INTEIRO_TEOR, baixar_pdf
 from juscraper.core.http import HTTPScraper, RequestPolicy
 from juscraper.core.intervalo import IntervaloEntrePedidos
 from juscraper.utils.lote import DownloadEmLote, baixar_em_lote, rotulo_da_linha
@@ -50,10 +50,6 @@ from .schemas import (
 from .sessoes_download import pautas_download_manager, sessoes_download_manager
 
 logger = logging.getLogger("juscraper.stm")
-
-COLUNA_CAMINHO_INTEIRO_TEOR = "caminho_inteiro_teor"
-"""Coluna do caminho do PDF em :meth:`STMScraper.baixar_inteiros_teores`."""
-
 
 _LOTE_INTEIRO_TEOR = DownloadEmLote(
     origem="cjsg",
