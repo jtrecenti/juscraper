@@ -1,4 +1,7 @@
-"""O que outros testes usam de ``test_output_columns.py``, fora dele para não os acoplar."""
+"""O registro das leituras de samples (``LEITURAS``): o parser de cada endpoint sobre os samples dele.
+
+Lido por ``test_output_columns.py`` e pelos contratos de saída da raiz de ``tests/``.
+"""
 
 from __future__ import annotations
 
@@ -523,7 +526,7 @@ def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
 
     def baixar(*entrada: Any) -> pd.DataFrame:
         raspador = jus.scraper(tribunal)
-        tabela = pd.DataFrame((leitura.parser or getattr(raspador, f"{origem}_parse"))(*entrada))
+        tabela = pd.DataFrame(_parser(tribunal, origem, leitura)(*entrada))
         verbo, plural, *resto = metodo.split("_")
         singular = _SINGULAR_IRREGULAR.get(metodo, "_".join([verbo, plural.removesuffix("s"), *resto]))
         setattr(raspador, singular, lambda *_args, **_kwargs: "documento.pdf")
@@ -583,30 +586,32 @@ def _parser(tribunal: str, endpoint: str, leitura: Leitura) -> Callable[..., Any
 def resultados_lidos(tribunal: str, endpoint: str) -> dict[str, Any]:
     """Arquivo de sample -> o que o parser do endpoint devolve para ele.
 
-    Também lido pelos contratos de saída da raiz de ``tests/``. Sem cache: o
-    mutmut liga ao parser só o teste que o chamou na coleta, e o teste que lesse
-    o resultado guardado por outro não rodaria contra os mutantes do parser.
+    Sem cache: o mutmut liga ao parser só o teste que o chamou na coleta, e o
+    teste que lesse o resultado guardado por outro não rodaria contra os mutantes
+    do parser.
     """
+    arquivos = _arquivos(tribunal, endpoint, LEITURAS[(tribunal, endpoint)])
+    return {arquivo.name: resultado_lido(tribunal, endpoint, arquivo) for arquivo in arquivos}
+
+
+def resultado_lido(tribunal: str, endpoint: str, arquivo: Path | str) -> Any:
+    """O que o parser do endpoint devolve para um sample, pelo caminho ou pelo nome do arquivo na pasta."""
     leitura = LEITURAS[(tribunal, endpoint)]
-    parser = _parser(tribunal, endpoint, leitura)
-    resultados = {}
-    for arquivo in _arquivos(tribunal, endpoint, leitura):
-        with warnings.catch_warnings():
-            # Avisos que os samples dão de propósito: o do lote com falha guardada (cpopg do TJPE e do TRF5 e os
-            # downloads em lote das linhas do eproc, sem link) e o da página do eSAJ sem as movimentações (cpopg do
-            # TJSP). Outro aviso vira erro (filterwarnings) e reprova a leitura.
-            warnings.filterwarnings("ignore", r".*\(s\) (de \w+ )?falharam", UserWarning)
-            warnings.filterwarnings("ignore", r".*não traz as movimentações", UserWarning)
-            try:
-                resultado = parser(*leitura.entrada(arquivo))
-            except Exception as erro:  # noqa: BLE001 - a mensagem pede ignorar com motivo ou corrigir a leitura
-                pytest.fail(
-                    f"{tribunal}.{endpoint}: o parser não leu {arquivo.relative_to(TESTS)} "
-                    f"({type(erro).__name__}: {erro}). Se o arquivo não é página de resultado "
-                    "ou foi escrito à mão, ponha-o em Leitura.ignorar com o motivo."
-                )
-        resultados[arquivo.name] = resultado
-    return resultados
+    arquivo = _pasta(tribunal, endpoint, leitura) / arquivo
+    with warnings.catch_warnings():
+        # Avisos que os samples dão de propósito: o do lote com falha guardada (cpopg do TJPE e do TRF5 e os
+        # downloads em lote das linhas do eproc, sem link) e o da página do eSAJ sem as movimentações (cpopg do
+        # TJSP). Outro aviso vira erro (filterwarnings) e reprova a leitura.
+        warnings.filterwarnings("ignore", r".*\(s\) (de \w+ )?falharam", UserWarning)
+        warnings.filterwarnings("ignore", r".*não traz as movimentações", UserWarning)
+        try:
+            return _parser(tribunal, endpoint, leitura)(*leitura.entrada(arquivo))
+        except Exception as erro:  # noqa: BLE001 - a mensagem pede ignorar com motivo ou corrigir a leitura
+            pytest.fail(
+                f"{tribunal}.{endpoint}: o parser não leu {arquivo.relative_to(TESTS)} "
+                f"({type(erro).__name__}: {erro}). Se o arquivo não é página de resultado "
+                "ou foi escrito à mão, ponha-o em Leitura.ignorar com o motivo."
+            )
 
 
 def celulas(resultado: Any, caminho: str = "") -> Iterator[tuple[str, Any]]:

@@ -9,7 +9,9 @@ regras que valem para todos os raspadores: o TJPE criava a consulta pública do
 de cada raspador fica em :func:`test_default_do_sleep_time`. Ficam nos
 contratos deles a pausa dos meios do TJPE
 (``tests/tjpe/test_cjsg_meios_contract.py``), a do lote de inteiros teores do
-STM e a contagem de pausas do TJPA com a página 1 fora de ordem.
+STM e a contagem de pausas do TJPA com a página 1 fora de ordem; os gates (sem
+``time.sleep`` literal, o ``sleep_time`` repassado aos internos), em
+``test_sleep_time_configuravel_gates.py``.
 """
 from functools import partial
 from typing import Any

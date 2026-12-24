@@ -182,7 +182,7 @@ def test_nenhum_controle_c1_sai_nas_tabelas_dos_samples():
     r"""As aspas e os travessões do windows-1252 (``\x93``, ``\x96``) não saem como controles C1 em método nenhum.
 
     Lê cada sample de cada método do STM pelo parser dele
-    (``tests/schemas/test_output_columns.py::LEITURAS``) e confere que nenhum
+    (``tests/schemas/_output_columns.py::LEITURAS``) e confere que nenhum
     texto da saída muda em :func:`~juscraper.common.texto.traduzir_c1_cp1252`.
     """
     com_c1 = [

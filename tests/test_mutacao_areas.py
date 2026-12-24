@@ -71,7 +71,6 @@ def test_nenhuma_area_nomeia_um_gate():
     O gate nomeado em ``testes`` (inclusive pelos comuns) é coletado mesmo
     assim e para a rodada; nomeado no ``fora``, sobra.
     """
-    assert "--ignore-glob=*_gates.py" in MUTACAO.SEM_GATES
     em_gates = [
         f"{nome}.{chave}: {no}"
         for nome, area in MUTACAO.AREAS.items()

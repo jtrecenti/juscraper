@@ -35,6 +35,8 @@ from tests._helpers import (
 )
 from tests.tjrr._helpers import INDEX_URL, add_get_initial
 
+pytestmark = pytest.mark.usefixtures("pausas")
+
 _RELATOR_ALMIRO = "br.jus.tjrr.bpu.domain.model.MagistradoBPU(matricula:3010559, nomeRegimental:ALMIRO PADILHA)"
 
 
@@ -273,9 +275,8 @@ def _headers_do_pedido(request, scraper) -> CaseInsensitiveDict:
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_busca_e_paginacao_mandam_os_pedidos_do_navegador(mocker):
+def test_busca_e_paginacao_mandam_os_pedidos_do_navegador():
     """Os quatro pedidos de ``paginas=range(1, 3)``: formulário, busca e a página 2 de cada tabela, inteiros."""
-    mocker.patch("time.sleep")
     add_get_initial()
     _registrar(load_sample("tjrr", "cjsg/step_02_search.html"))
     _registrar_pagina_2()
@@ -298,9 +299,8 @@ def test_busca_e_paginacao_mandam_os_pedidos_do_navegador(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_relator_marca_a_selecao_com_o_ajax_inteiro(mocker):
+def test_relator_marca_a_selecao_com_o_ajax_inteiro():
     """O AJAX do ``change`` de ``relatorList``, inteiro, no perfil do formulário; a busca segue com o ViewState novo."""
-    mocker.patch("time.sleep")
     add_get_initial()
     _registrar(load_sample("tjrr", "cjsg/relator_ajax.xml"), "text/xml; charset=UTF-8")
     _registrar(load_sample("tjrr", "cjsg/no_results.html"))
@@ -330,9 +330,8 @@ def test_relator_marca_a_selecao_com_o_ajax_inteiro(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_relator_confirmado_sem_viewstate_novo_mantem_o_do_formulario(mocker):
+def test_relator_confirmado_sem_viewstate_novo_mantem_o_do_formulario():
     """relator_ajax.xml sem o ``update`` do ViewState: a busca vai com o ViewState do formulário."""
-    mocker.patch("time.sleep")
     add_get_initial()
     sem_viewstate = re.sub(
         r'<update id="j_id1:javax\.faces\.ViewState:0">.*?</update>', "", load_sample("tjrr", "cjsg/relator_ajax.xml"),
@@ -347,8 +346,7 @@ def test_relator_confirmado_sem_viewstate_novo_mantem_o_do_formulario(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_relator_desconhecido_cita_o_tjrr_na_mensagem(mocker):
-    mocker.patch("time.sleep")
+def test_relator_desconhecido_cita_o_tjrr_na_mensagem():
     add_get_initial()
 
     with pytest.raises(ValueError, match=r"^TJRR cjsg: relator 'ALMIRO PADILA' não está no formulário"):
@@ -369,9 +367,8 @@ def test_campo_de_pesquisa_sem_nome_levanta():
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_busca_de_duas_paginas_pagina_com_o_formulario(mocker):
+def test_busca_de_duas_paginas_pagina_com_o_formulario():
     """step_02_search.html com "(1 of 2)" nas duas tabelas: a página 2 também leva o ``formPesquisa`` inteiro."""
-    mocker.patch("time.sleep")
     add_get_initial()
     html = trocar_todas(load_sample("tjrr", "cjsg/step_02_search.html"), "(1 of 1383)", "(1 of 2)")
     _registrar(trocar_todas(html, "(1 of 330)", "(1 of 2)"))
@@ -384,9 +381,8 @@ def test_busca_de_duas_paginas_pagina_com_o_formulario(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_busca_de_uma_pagina_nao_le_o_formulario_da_paginacao(mocker):
+def test_busca_de_uma_pagina_nao_le_o_formulario_da_paginacao():
     """no_results.html ("(1 of 1)") sem o ViewState: sem página 2, o form da paginação não é lido nem exigido."""
-    mocker.patch("time.sleep")
     add_get_initial()
     html = sem_campo_oculto(load_sample("tjrr", "cjsg/no_results.html"), "javax.faces.ViewState")
     assert "javax.faces.ViewState" not in html
@@ -399,9 +395,8 @@ def test_busca_de_uma_pagina_nao_le_o_formulario_da_paginacao(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_retomada_grava_a_pasta_e_a_repeticao_nao_pede_nada(mocker, tmp_path):
+def test_retomada_grava_a_pasta_e_a_repeticao_nao_pede_nada(tmp_path):
     """A coleta das páginas 1 e 2 vai para a pasta; repetida, sai da pasta, sem requisição."""
-    mocker.patch("time.sleep")
     add_get_initial()
     _registrar(load_sample("tjrr", "cjsg/step_02_search.html"))
     _registrar_pagina_2()
@@ -417,9 +412,8 @@ def test_retomada_grava_a_pasta_e_a_repeticao_nao_pede_nada(mocker, tmp_path):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_erros_da_pagina_1_dizem_tribunal_etapa_e_url(mocker):
+def test_erros_da_pagina_1_dizem_tribunal_etapa_e_url():
     """A busca que volta o formulário (step_01_consulta.html) no lugar dos resultados: o erro diz onde foi."""
-    mocker.patch("time.sleep")
     add_get_initial()
     _registrar(load_sample("tjrr", "cjsg/step_01_consulta.html"))
 
@@ -435,9 +429,8 @@ def _erro(exc_info) -> tuple:
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_get_sem_o_formulario_diz_a_url(mocker):
+def test_get_sem_o_formulario_diz_a_url():
     """O GET que volta a página de resultados (step_02_search.html) no lugar do formulário."""
-    mocker.patch("time.sleep")
     responses.add(
         responses.GET, INDEX_URL, body=load_sample("tjrr", "cjsg/step_02_search.html"),
         content_type="text/html; charset=UTF-8",
@@ -450,8 +443,7 @@ def test_get_sem_o_formulario_diz_a_url(mocker):
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_relator_sem_confirmacao_diz_a_url(mocker):
-    mocker.patch("time.sleep")
+def test_relator_sem_confirmacao_diz_a_url():
     add_get_initial()
     _registrar("<?xml version='1.0'?><partial-response><changes/></partial-response>", "text/xml; charset=UTF-8")
 
@@ -484,9 +476,8 @@ def test_tabela_citada_sem_o_div_o_erro_e_da_contagem():
 
 
 @responses.activate(registry=OrderedRegistry)
-def test_pagina_de_resultados_sem_tabela_o_erro_e_da_contagem_da_pagina_1(mocker):
+def test_pagina_de_resultados_sem_tabela_o_erro_e_da_contagem_da_pagina_1():
     """step_02_search.html sem as duas tabelas (os ids renomeados): sobra o ``formPesquisa``, sem paginador lido."""
-    mocker.patch("time.sleep")
     add_get_initial()
     _registrar(re.sub(r":dataTablePesquisa2?(?!\w)", ":outraCoisa", load_sample("tjrr", "cjsg/step_02_search.html")))
 

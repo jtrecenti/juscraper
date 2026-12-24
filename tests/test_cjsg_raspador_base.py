@@ -11,6 +11,7 @@ import juscraper as jus
 from juscraper import _SCRAPERS
 from juscraper.courts._cjsg import sem_cpopg, sem_cposg
 from tests._helpers import assert_unknown_kwarg_raises, classe_da_sigla
+from tests.schemas._registro import raspadores_tribunais
 
 SIGLAS = ["tjba", "tjpb", "tjpi", "tjrn"]
 # Os métodos que vêm de ``sem_cpopg`` e ``sem_cposg`` de ``juscraper.courts._cjsg``, em todo tribunal que os usa.
@@ -50,7 +51,7 @@ def test_consulta_processual_nao_implementada_diz_o_grau_e_o_tribunal(sigla, met
         getattr(jus.scraper(sigla), metodo)("0000000-00.0000.0.00.0000")
 
 
-@pytest.mark.parametrize("sigla", [sigla for sigla, alvo in _SCRAPERS.items() if alvo.startswith("juscraper.courts.")])
+@pytest.mark.parametrize("sigla", sorted(raspadores_tribunais()))
 def test_tribunal_name_e_a_sigla(sigla):
     """A sigla que vai nas mensagens e nos avisos do tribunal."""
     assert jus.scraper(sigla).tribunal_name == sigla.upper()
