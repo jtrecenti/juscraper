@@ -32,7 +32,7 @@ PERFIL_ACORDAO = "acordao"
 
 INTEIRO_TEOR_URL = f"{BASE}/relatorioEspelhoAcordao.do"
 
-# Os parâmetros da rota, na ordem dos números do ``id_acordao`` (:func:`~.parse.id_do_acordao`).
+# Os parâmetros da rota, na ordem dos números do ``id_acordao`` (:func:`~.parse.id_acordao`).
 _PARAMETROS = ("ano", "ttriCodigo", "codigoOrigem", "numero", "sequencial", "sequencialAcordao")
 _ID = re.compile(r"[0-9]+(?:-[0-9]+){5}")
 

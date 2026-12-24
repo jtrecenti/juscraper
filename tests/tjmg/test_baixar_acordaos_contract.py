@@ -123,7 +123,7 @@ def test_id_fora_da_forma_levanta_sem_pedido(tmp_path, valor):
     ("corpo", "erro", "motivo"),
     [
         (NAO_ENCONTRADO, AcordaoNaoEncontradoError, MOTIVO_NAO_ENCONTRADO),
-        (_pagina("form_acordao").encode("iso-8859-1"), InteiroTeorIndisponivelError, MOTIVO_NAO_PDF),
+        (load_sample_bytes("tjmg", "cjsg/form_acordao.html"), InteiroTeorIndisponivelError, MOTIVO_NAO_PDF),
     ],
     ids=["chave-desconhecida", "outra-pagina"],
 )

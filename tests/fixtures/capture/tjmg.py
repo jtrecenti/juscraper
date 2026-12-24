@@ -218,21 +218,24 @@ def capture_inteiro_teor() -> None:
 
     ano, codigo, origem, _numero, *resto = id_acordao.split("-")
     desconhecido = "-".join([ano, codigo, origem, "999999", *resto])
-    chaves = {"inteiro_teor/acordao.pdf": id_acordao, "cjsg/acordao_nao_encontrado.html": desconhecido}
-    for arquivo, chave in chaves.items():
-        # Fora da sessão da busca: a rota não pede o captcha.
-        resposta = requests.get(
-            INTEIRO_TEOR_URL,
-            params=parametros_do_pdf(chave),
-            headers={"User-Agent": scraper.USER_AGENT},
-            timeout=60,
-        )
-        resposta.raise_for_status()
-        if tem_cabecalho_pdf(resposta.content) != arquivo.endswith(".pdf"):
-            raise RuntimeError(f"[tjmg/inteiro_teor] {arquivo}: a resposta mudou ({resposta.content[:60]!r})")
-        pasta, nome = arquivo.split("/")
-        dump(samples_dir_for("tjmg", pasta) / nome, _OPCOES.sub(b"", resposta.content))
-        logger.info("[tjmg/inteiro_teor] %s -> %s (%s bytes)", chave, arquivo, len(resposta.content))
+    pdf, pagina_de_aviso = _pedir_pdf(id_acordao), _pedir_pdf(desconhecido)
+    if not tem_cabecalho_pdf(pdf) or "Acórdão não encontrado".encode("iso-8859-1") not in pagina_de_aviso:
+        raise RuntimeError(f"[tjmg/inteiro_teor] a rota do PDF mudou ({pdf[:60]!r}, {pagina_de_aviso[:60]!r})")
+    dump(samples_dir_for("tjmg", "inteiro_teor") / "acordao.pdf", pdf)
+    dump(samples_dir_for("tjmg", "cjsg") / "acordao_nao_encontrado.html", _OPCOES.sub(b"", pagina_de_aviso))
+    logger.info("[tjmg/inteiro_teor] %s (%s bytes) e %s", id_acordao, len(pdf), desconhecido)
+
+
+def _pedir_pdf(id_acordao: str) -> bytes:
+    """A resposta da rota do PDF, fora da sessão da busca: ela não pede o captcha."""
+    resposta = requests.get(
+        INTEIRO_TEOR_URL,
+        params=parametros_do_pdf(id_acordao),
+        headers={"User-Agent": jus.scraper("tjmg").USER_AGENT},
+        timeout=60,
+    )
+    resposta.raise_for_status()
+    return resposta.content
 
 
 def _capture_searches(scraper, state: dict, counters: dict[str, int]) -> None:
