@@ -338,11 +338,39 @@ def _linhas_do_html(
         text = text.replace("\r", _SEPARADOR_DE_LINHA).replace("\n", _SEPARADOR_DE_LINHA)
     if decode_entities and "&" in text:
         text = html.unescape(text)
-    text = normalizar_texto(text)
-    if _SEPARADOR_DE_LINHA not in text:
-        uma = " ".join(text.split())
+    return _linhas(normalizar_texto(text), _SEPARADOR_DE_LINHA)
+
+
+def texto_em_linhas(texto: str | None) -> str | None:
+    r"""Texto puro com um parágrafo por linha: espaços de cada linha colapsados e linhas vazias fora.
+
+    Para o texto longo que a origem já manda sem HTML, com os parágrafos
+    separados por ``\n`` (ou ``\r\n``). Passa por :func:`normalizar_texto`, e
+    nada mais: ao contrário de :func:`html_para_texto`, não apaga o que parece
+    tag (``<https://...>``, ``x<y e z>w``) nem decodifica entidades (``&sect``).
+
+    Args:
+        texto: Texto puro. ``None``/string vazia são retornados sem alteração.
+
+    Returns:
+        O texto com um parágrafo por linha (``""`` se só havia espaços), ou o input quando vazio/``None``.
+
+    Examples: Exemplo
+        >>> texto_em_linhas("EMENTA:  DANO\r\n   \n<https://x.jus.br> &sect 1")
+        'EMENTA: DANO\n<https://x.jus.br> &sect 1'
+    """
+    if not texto:
+        return texto
+    return "\n".join(_linhas(normalizar_texto(texto), "\n"))
+
+
+def _linhas(texto: str, separador: str) -> list[str]:
+    """As linhas não vazias de ``texto`` partido em ``separador``, com os espaços de cada uma colapsados."""
+    if separador not in texto:
+        uma = " ".join(texto.split())
         return [uma] if uma else []
-    return _linhas_nao_vazias(text, _SEPARADOR_DE_LINHA)
+    linhas = (" ".join(linha.split()) for linha in texto.split(separador))
+    return [linha for linha in linhas if linha]
 
 
 def _sem_tag_cortada(text: str) -> str:
@@ -355,35 +383,6 @@ def _sem_tag_cortada(text: str) -> str:
     if inicio >= 0 and _TAG_CORTADA_RE.match(text, inicio):
         return text[:inicio]
     return text
-
-
-def _linhas_nao_vazias(text: str, separador: str) -> list[str]:
-    """As linhas de ``text`` (separadas por ``separador``) com os espaços colapsados, sem as vazias."""
-    linhas = (" ".join(linha.split()) for linha in text.split(separador))
-    return [linha for linha in linhas if linha]
-
-
-def texto_em_paragrafos(texto: str | None) -> str | None:
-    r"""Converte texto puro em texto com um parágrafo por linha; ``None`` sem texto.
-
-    O texto passa por :func:`normalizar_texto`, cada linha tem os espaços
-    colapsados e as linhas vazias saem: é a saída de :func:`html_para_texto`
-    para o texto que não é HTML, em que ``<...>`` e ``&sect`` ficam como vieram.
-
-    Args:
-        texto: texto puro, com os parágrafos separados por quebra de linha.
-
-    Returns:
-        O texto com um parágrafo por linha, ou ``None`` quando ``texto`` é
-            ``None`` ou só tem espaços.
-
-    Examples: Exemplo
-        >>> texto_em_paragrafos("Vistos.\r\n\r\n  <Intimem-se>   as partes.\r\n")
-        'Vistos.\n<Intimem-se> as partes.'
-    """
-    if not texto:
-        return None
-    return "\n".join(_linhas_nao_vazias(normalizar_texto(texto), "\n")) or None
 
 
 #: O inverso de :data:`_C1_PARA_CP1252`: o caractere do windows-1252 -> o byte 0x80-0x9F.

@@ -12,7 +12,7 @@ from juscraper.common.texto import (
     desfazer_mojibake,
     html_para_texto,
     normalizar_texto,
-    texto_em_paragrafos,
+    texto_em_linhas,
     traduzir_c1_cp1252,
 )
 from juscraper.core.tabelas import (
@@ -251,21 +251,25 @@ class TestHtmlParaTexto:
         assert html_para_texto("<p>&nbsp;</p>") == ""
 
 
-class TestTextoEmParagrafos:
-    def test_um_paragrafo_por_linha(self):
-        assert texto_em_paragrafos("Vistos.\r\n\r\n   Intimem-se \t as partes.\rFim.\n") == (
-            "Vistos.\nIntimem-se as partes.\nFim."
-        )
+class TestTextoEmLinhas:
+    def test_paragrafo_por_linha_sem_linhas_vazias(self):
+        texto = "  EMENTA:   DANO\r\n \t \nMO\u200bRAL.\xad\rRecurso\xa0 provido.\n\n"
+        assert texto_em_linhas(texto) == "EMENTA: DANO\nMORAL.\nRecurso provido."
 
-    def test_normaliza_e_nao_le_html(self):
-        """Ao contrário de ``html_para_texto``, ``<...>`` e entidades ficam como vieram."""
-        assert texto_em_paragrafos("<Intimem-se>\xa0as partes,\u200b &sect 2º\xad.") == (
-            "<Intimem-se> as partes, &sect 2º."
-        )
+    def test_o_que_parece_tag_ou_entidade_fica(self):
+        texto = "Ver <https://www.tjdft.jus.br> e x<y e z>w\n&sect; 1 &amp; &lt;CDC&gt;"
+        assert texto_em_linhas(texto) == texto
 
-    @pytest.mark.parametrize("vazio", [None, "", "   ", " \r\n\t\xa0\n"])
-    def test_sem_texto_devolve_none(self, vazio):
-        assert texto_em_paragrafos(vazio) is None
+    def test_linha_unica(self):
+        assert texto_em_linhas("  decisão   monocrática  ") == "decisão monocrática"
+
+    @pytest.mark.parametrize("valor", [None, ""], ids=["none", "vazia"])
+    def test_vazio_volta_igual(self, valor):
+        assert texto_em_linhas(valor) is valor
+
+    @pytest.mark.parametrize("valor", [" ", "\r\n \n\xa0\u200b"], ids=["espaco", "linhas-em-branco"])
+    def test_so_espaco_vira_string_vazia(self, valor):
+        assert texto_em_linhas(valor) == ""
 
 
 class TestCleanDocumentText:

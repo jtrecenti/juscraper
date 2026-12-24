@@ -5,7 +5,7 @@ import json
 import pandas as pd
 
 from juscraper.common.cnj import format_cnj
-from juscraper.common.texto import html_para_texto, texto_em_paragrafos
+from juscraper.common.texto import html_para_texto, texto_em_linhas
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
 from juscraper.core.html import decodificar_html
 from juscraper.core.tabelas import coerce_iso_date_columns, normalizar_colunas_texto
@@ -81,7 +81,7 @@ def _inteiro_teor(documento: object) -> str | None:
         except binascii.Error:
             return None
         return html_para_texto(html) or None
-    return texto_em_paragrafos(documento)
+    return texto_em_linhas(documento) or None
 
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.

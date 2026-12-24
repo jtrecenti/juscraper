@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import json
 import re
+import time
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,7 @@ from tests.fixtures.capture._pseudonimizar import (
     nomes_pje_html,
     nomes_por_rotulo,
     nomes_reais,
+    padrao_do_nome,
     pdf_de_processo,
     pdf_ficticio,
     preparar_jurisprudencia,
@@ -341,11 +343,58 @@ def test_zera_cpf_e_oab_mas_nao_a_mascara_nem_a_oab_ficticia() -> None:
         ("OAB-SP 123.456", "OAB-SP 000.000"),
         ("OAB SP-123456", "OAB SP-000000"),
         ("OAB n&ordm; RO10338A", "OAB n&ordm; RO00000A"),
+        ("OAB/PA Nº 11.809", "OAB/PA Nº 00.000"),
+        ("OAB/RR N.º 846", "OAB/RR N.º 000"),
+        ("OAB/SP N&ordm; 180.953", "OAB/SP N&ordm; 000.000"),
+        ("OAB/SP N&deg; 46.688", "OAB/SP N&deg; 00.000"),
+        ("OAB/PA n&#186; 29.825", "OAB/PA n&#186; 00.000"),
+        ("OAB/PA N\\u00ba 17.492", "OAB/PA N\\u00ba 00.000"),
+        ("OAB/PA&nbsp;Nº&nbsp;3.210", "OAB/PA&nbsp;Nº&nbsp;0.000"),
+        ("OAB&#160;nº&#160;5.273", "OAB&#160;nº&#160;0.000"),
+        ("OAB\\u00a0PA\\u00a012.387", "OAB\\u00a0PA\\u00a000.000"),
+        ("OAB/PA N\\u00BA 17.492", "OAB/PA N\\u00BA 00.000"),
+        ("OAB/PA n&#xba;&#xA0;29.825", "OAB/PA n&#xba;&#xA0;00.000"),
+        ("OAB/PA sob o nº 12.345", "OAB/PA sob o nº 00.000"),
+        ("OAB/PA: 12.345", "OAB/PA: 00.000"),
+        ("OAB\\/SP 12.345", "OAB\\/SP 00.000"),
         ('"numero_oab": "70472-B"', '"numero_oab": "00000-B"'),
     ],
 )
 def test_zera_a_oab_em_cada_formato(oab: str, zerada: str) -> None:
     assert zerar_documentos(oab) == zerada
+
+
+@pytest.mark.parametrize(
+    ("cpf", "zerado"),
+    [
+        ("CPF Nº 12345678909", "CPF Nº 00000000000"),
+        ("CPF N.º 12345678909", "CPF N.º 00000000000"),
+        ("CPF n&#186; 12345678909", "CPF n&#186; 00000000000"),
+        ("CPF:&nbsp;12345678909", "CPF:&nbsp;00000000000"),
+        ("CPF\\u00a0n\\u00ba 12345678909", "CPF\\u00a0n\\u00ba 00000000000"),
+        ("CPF/MF nº 12345678909", "CPF/MF nº 00000000000"),
+        ("CPF - 12345678909", "CPF - 00000000000"),
+        ("CPF: n&ordm; 12345678909", "CPF: n&ordm; 00000000000"),
+        ("cpf nº 12345678909", "cpf nº 00000000000"),
+    ],
+)
+def test_zera_o_cpf_sem_pontuacao_em_cada_formato(cpf: str, zerado: str) -> None:
+    assert zerar_documentos(cpf) == zerado
+
+
+@pytest.mark.parametrize("espaco", ["&nbsp;", "\xa0", " ", "&#160;"])
+def test_sequencia_de_espacos_sem_numero_nao_trava(espaco: str) -> None:
+    # Duas alternativas para o mesmo espaço faziam cada sequência que não fecha o padrão custar 2^n tentativas.
+    texto = f"OAB{espaco * 30}x CPF{espaco * 30}x Fulana{espaco * 30}X"
+    inicio = time.perf_counter()
+    zerar_documentos(texto)
+    re.search(padrao_do_nome("Fulana de Tal"), texto, flags=re.I)
+    assert time.perf_counter() - inicio < 1
+
+
+@pytest.mark.parametrize("texto", ["OAB/PA Nota 12.345", "OAB/PA No dia 12.03.2020", "OAB Nacional 2024"])
+def test_nao_zera_o_numero_que_nao_vem_logo_depois_do_n(texto: str) -> None:
+    assert zerar_documentos(texto) == texto
 
 
 @pytest.mark.parametrize(

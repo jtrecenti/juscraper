@@ -17,8 +17,10 @@ from tests._filtros_ao_vivo import total_da_pagina_1
 
 pytestmark = pytest.mark.anti_bot
 
-# A busca da auditoria de 17/12/2026 (#1127): "dano moral" em março de 2025, 2.029 ementas em 19/12/2026.
-MARCO_2025: dict[str, Any] = {"data_julgamento_inicio": "2025-03-01", "data_julgamento_fim": "2025-03-31", "paginas": 1}
+# A busca da auditoria de 17/12/2026 (#1127): "dano moral" em março de 2025, 2.029 ementas em 19/12/2026. As
+# medições dos filtros abaixo são das ementas, o ``tipo`` padrão até a #1330.
+DATAS_2025: dict[str, Any] = {"data_julgamento_inicio": "2025-03-01", "data_julgamento_fim": "2025-03-31", "paginas": 1}
+MARCO_2025: dict[str, Any] = {**DATAS_2025, "tipo": ["EMENTA"]}
 
 
 def _so_o_filtro(scraper: TJROScraper, sem: Any, com: Any, coluna: str, valores: set[Any]) -> None:
@@ -66,16 +68,16 @@ class TestCJSGTJRO(CJSGComum):
         return scraper.cjsg_download("dano moral", **MARCO_2025)
 
     def test_filtro_tipo(self, scraper: TJROScraper, marco_2025: Any) -> None:
-        """Os acórdãos no lugar das ementas, o padrão: 2.322 contra 2.029 em 19/12/2026.
+        """Cada tipo é uma lista: 2.029 ementas e 2.322 acórdãos em 19/12/2026.
 
-        O tipo troca a lista, e não a restringe: o total não cai, e a conferência é pela coluna. A ementa sai em
-        ``ementa`` e o acórdão, inteiro, em ``inteiro_teor`` (#1330).
+        A ementa sai em ``ementa`` e o acórdão, inteiro, em ``inteiro_teor`` (#1330). O padrão, os dois tipos, vai
+        ao portal como ``test_cjsg_contract.py`` confere; a lista com dois tipos, ao vivo, em ``test_filtro_instancia``.
         """
         ementas = scraper.cjsg_parse(marco_2025)
         assert set(ementas["tipo"]) == {"EMENTA"}
         assert ementas["ementa"].notna().any()
         assert ementas["inteiro_teor"].isna().all()
-        com = scraper.cjsg_download("dano moral", tipo=["ACÓRDÃO"], **MARCO_2025)
+        com = scraper.cjsg_download("dano moral", tipo=["ACÓRDÃO"], **DATAS_2025)
         assert total_da_pagina_1(_RESPOSTA, com) > 0
         acordaos = scraper.cjsg_parse(com)
         assert set(acordaos["tipo"]) == {"ACÓRDÃO"}
@@ -142,7 +144,7 @@ class TestCJSGTJRO(CJSGComum):
         as 4.682.
         """
         tipos = ["EMENTA", "SENTENÇA"]
-        sem = scraper.cjsg_download("dano moral", tipo=tipos, **MARCO_2025)
-        com = scraper.cjsg_download("dano moral", tipo=tipos, instancia=[1], **MARCO_2025)
+        sem = scraper.cjsg_download("dano moral", tipo=tipos, **DATAS_2025)
+        com = scraper.cjsg_download("dano moral", tipo=tipos, instancia=[1], **DATAS_2025)
         assert 0 < total_da_pagina_1(_RESPOSTA, com) < total_da_pagina_1(_RESPOSTA, sem)
         assert set(pd.to_numeric(scraper.cjsg_parse(com)["grau_jurisdicao"])) == {1}
