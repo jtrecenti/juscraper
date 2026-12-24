@@ -31,6 +31,7 @@ from juscraper.aggregators.pdpj.parse import (
     build_processo_row,
     parse_pesquisa_response,
 )
+from juscraper.common.cnj import clean_cnj
 from juscraper.core.tabelas import tabela
 from juscraper.courts.stf.parse import parse_contagem, parse_decisoes, tabela_de_decisoes
 from juscraper.courts.stf.pecas import COLUNAS_PECAS, parse_pecas
@@ -152,6 +153,12 @@ def _documentos_falcao(dados: dict[str, Any], colecao: str) -> pd.DataFrame:
 
 
 def _detalhes_jusbr(arquivo: Path) -> tuple:
+    """O CNJ como o ``cpopg`` o consulta, só com os dígitos: o parser põe a máscara em ``processo``."""
+    return (_json(arquivo), clean_cnj(CNJ_FICTICIO))
+
+
+def _detalhes_pdpj(arquivo: Path) -> tuple:
+    """O CNJ como o ``PdpjScraper`` o passa ao parser, já com a máscara que sai em ``processo``."""
     return (_json(arquivo), CNJ_FICTICIO)
 
 
@@ -494,18 +501,18 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
         },
     ),
     ("pdpj", "cpopg"): Leitura(
-        _detalhes_jusbr,
+        _detalhes_pdpj,
         _linhas_pdpj,
         ignorar={"processo_nao_encontrado.json": "lista vazia; a linha de 'Nao encontrado' sai do client"},
     ),
     ("pdpj", "pesquisa"): Leitura(_json_solto, _linhas_pesquisa_pdpj),
     ("pdpj", "documentos"): Leitura(
-        _detalhes_jusbr,
+        _detalhes_pdpj,
         build_documento_rows,
         ignorar={"texto_normal.txt": "texto de um documento, conteúdo do download_documents"},
     ),
-    ("pdpj", "movimentos"): Leitura(_detalhes_jusbr, build_movimento_rows),
-    ("pdpj", "partes"): Leitura(_detalhes_jusbr, build_parte_rows),
+    ("pdpj", "movimentos"): Leitura(_detalhes_pdpj, build_movimento_rows),
+    ("pdpj", "partes"): Leitura(_detalhes_pdpj, build_parte_rows),
 }
 
 
@@ -546,7 +553,7 @@ LEITURAS |= {
 
 # Sem a conferência 2 (toda coluna declarada). Motivo obrigatório.
 SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
-    ("tjdft", "cjsg"): "repassa cada registro do JSON da API com 4 chaves renomeadas; extra='allow' é o contrato",
+    ("tjdft", "cjsg"): "repassa cada registro do JSON da API com 5 chaves renomeadas; extra='allow' é o contrato",
     ("tse", "cjsg"): "repassa cada registro do JSON da API com 7 chaves renomeadas; extra='allow' é o contrato",
     ("stf", "listar_decisoes"): "repassa o _source da API com 6 chaves renomeadas; extra='allow' é o contrato",
     ("datajud", "listar_processos"): "repassa o _source do Elasticsearch; extra='allow' é o contrato",
@@ -555,7 +562,7 @@ SO_NOMES_DEPRECADOS: dict[tuple[str, str], str] = {
     ("falcao", "listar_decisoes"): "garante as colunas canônicas e repassa os campos brutos de cada coleção",
     **dict.fromkeys(
         [(sigla, "cpopg") for sigla in ("tjsp", "tjac", "tjal", "tjam", "tjce", "tjms")],
-        "devolve 8 tabelas; o Output cobre só o pivot (id_processo, em basicos)",
+        "devolve 8 tabelas; o Output cobre só o pivot (processo, em basicos)",
     ),
     ("tjsp", "cposg"): "devolve as tabelas do processo em colunas aninhadas; o Output cobre só o pivot (processo)",
     ("trf5", "cpopg"): _MOTIVO_PJE_PIVOT,

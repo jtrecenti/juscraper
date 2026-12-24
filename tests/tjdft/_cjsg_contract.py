@@ -29,7 +29,7 @@ def _payload(  # noqa: PLR0913 - assinatura de um parâmetro por campo do payloa
         "sinonimos": sinonimos,
         "espelho": espelho,
         "inteiroTeor": inteiro_teor,
-        "retornaInteiroTeor": False,
+        "retornaInteiroTeor": True,
         "retornaTotalizacao": True,
     }
 

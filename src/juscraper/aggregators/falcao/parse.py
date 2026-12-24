@@ -1,13 +1,15 @@
 """Parsing das respostas do ``/no-auth/pesquisa`` do Falcao.
 
 Cada coleção tem seu formato no mesmo envelope (``documentos``, ``quantidadeTotal``); :func:`parse_documentos`
-dá a todas as colunas canônicas e mantém os demais campos brutos, exceto os ``highlight*``.
+dá a todas as colunas canônicas e mantém os demais campos brutos, exceto os ``highlight*``. Nas coleções de
+decisões, ``inteiro_teor`` traz em texto o campo HTML com o texto inteiro, que tem nome diferente em cada uma.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import logging
+import re
 from datetime import date
 from typing import Any
 
@@ -35,9 +37,24 @@ _CLASSE_KEYS: tuple[str, ...] = (
 # preservados. O JSON de listar_decisoes_download mantém todas as variantes.
 _PREFIXO_HIGHLIGHT = "highlight"
 
+# Campo HTML com o texto inteiro da decisão, por coleção; vira ``inteiro_teor`` em texto, sem as imagens em base64
+# que o HTML embute. ``precedentes`` traz enunciados, e não decisões. Nas monocráticas, ``textoDocumentoAnonim`` não
+# serve: é o texto com os nomes trocados por ``____`` (também palavras comuns, como "São ____") e espaço em volta
+# da pontuação ("Intimem - se ."), visto em 24/12/2026.
+_CAMPOS_INTEIRO_TEOR: dict[str, str] = {
+    "acordaos": "textoAcordao",
+    "sentencas": "textoSentenca",
+    "decisoesmonocraticas": "conteudoDocumento",
+    "recursorevista": "textoRecursoRevista",
+}
+
+# Parte dos acórdãos do TST vem com o HTML dentro de ``<![CDATA[...]]>`` (visto em 24/12/2026), que
+# ``html_para_texto`` deixaria no começo e no fim do texto.
+_CDATA = re.compile(r"<!\[CDATA\[(.*?)\]\]>", re.DOTALL)
+
 # Campos brutos de texto corrido, que chegam com ``\r\n``. Os de HTML
 # (``textoAcordao``, ``conteudoDecisao``, ``conteudoDocumento``...) ficam como
-# vem.
+# vêm; o texto inteiro deles sai em ``inteiro_teor``.
 _CAMPOS_TEXTO: tuple[str, ...] = (
     "textoAcordaoMerito",
     "textoDecisaoAdmissao",
@@ -113,10 +130,10 @@ def _sufixo_da_oj(doc: dict[str, Any], numero: object, ident: object) -> str | N
 
 
 def _texto_limpo(html: object) -> str | None:
-    """Converte a ementa HTML em texto, um parágrafo por linha; vazia vira ``None``."""
+    """Converte o HTML (ementa, texto inteiro) em texto, um parágrafo por linha; vazio vira ``None``."""
     if not isinstance(html, str):
         return None
-    return html_para_texto(html) or None
+    return html_para_texto(_CDATA.sub(r"\1", html)) or None
 
 
 def _primeiro_nao_vazio(doc: dict[str, Any], *chaves: str) -> object:
@@ -166,14 +183,21 @@ def _normalizar_documento(raw: dict[str, Any], colecao: str) -> dict[str, Any]:
         sigla = doc.get("classeProcessual")
     doc["classe_sigla"] = sigla or None
 
+    _limpar_textos(doc, colecao)
+    return doc
+
+
+def _limpar_textos(doc: dict[str, Any], colecao: str) -> None:
+    """Põe em texto a ``ementa`` e o ``inteiro_teor`` da coleção, e normaliza os campos de texto corrido."""
     if "ementa" in doc:
         doc["ementa"] = _texto_limpo(doc["ementa"])
+
+    if campo_inteiro_teor := _CAMPOS_INTEIRO_TEOR.get(colecao):
+        doc["inteiro_teor"] = _texto_limpo(doc.get(campo_inteiro_teor))
 
     for campo in _CAMPOS_TEXTO:
         if campo in doc:
             doc[campo] = normalizar_texto(doc[campo])
-
-    return doc
 
 
 #: Colunas que :func:`parse_documentos` garante em toda linha, as da busca sem

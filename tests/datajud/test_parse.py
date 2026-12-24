@@ -5,6 +5,7 @@ import json
 import pytest
 
 from juscraper.aggregators.datajud.parse import parse_datajud_api_response
+from juscraper.common.cnj import format_cnj
 from tests._helpers import load_sample
 
 
@@ -24,7 +25,7 @@ def test_sem_resultado_vira_tabela_vazia_com_a_coluna_garantida(resposta):
     df = parse_datajud_api_response(resposta)
 
     assert df.empty
-    assert df.columns.tolist() == ["numeroProcesso"]
+    assert df.columns.tolist() == ["processo"]
 
 
 @pytest.mark.parametrize(
@@ -61,12 +62,33 @@ def test_hit_sem_source_objeto_levanta_com_o_id(hit, erro, mensagem):
         parse_datajud_api_response(resposta)
 
 
-def test_cada_hit_vira_uma_linha_com_o_source_como_veio():
+def _colunas(source: dict) -> list[str]:
+    """As chaves do ``_source`` na ordem dele, com ``processo`` no lugar de ``numeroProcesso``."""
+    return ["processo" if chave == "numeroProcesso" else chave for chave in source]
+
+
+def test_cada_hit_vira_uma_linha_com_o_source_e_o_numero_em_processo_no_formato_cnj():
+    """O nome e o formato do número dos tribunais, para a junção (#12); o resto do ``_source`` como veio."""
     resposta = _single_page()
+    sources = [hit["_source"] for hit in resposta["hits"]["hits"]]
 
     df = parse_datajud_api_response(resposta)
 
-    assert df.to_dict("records") == [hit["_source"] for hit in resposta["hits"]["hits"]]
+    assert df.columns.tolist() == _colunas(sources[0])
+    assert df["processo"].tolist() == [format_cnj(source["numeroProcesso"]) for source in sources]
+    assert df.drop(columns="processo").to_dict("records") == [
+        {chave: valor for chave, valor in source.items() if chave != "numeroProcesso"} for source in sources
+    ]
+
+
+@pytest.mark.parametrize("numero", ["123", "", None])
+def test_numero_sem_20_digitos_sai_como_veio(numero):
+    resposta = _single_page()
+    resposta["hits"]["hits"][0]["_source"]["numeroProcesso"] = numero
+
+    df = parse_datajud_api_response(resposta)
+
+    assert df["processo"].iloc[0] == numero
 
 
 def _com_movs() -> dict:
@@ -101,5 +123,5 @@ def test_sem_mostrar_movs_tira_as_duas_chaves_de_movimentacao():
     df = parse_datajud_api_response(resposta, mostrar_movs=False)
 
     source = resposta["hits"]["hits"][0]["_source"]
-    assert df.columns.tolist() == [c for c in source if c not in {"movimentos", "movimentacoes"}]
+    assert df.columns.tolist() == [c for c in _colunas(source) if c not in {"movimentos", "movimentacoes"}]
     assert resposta == original

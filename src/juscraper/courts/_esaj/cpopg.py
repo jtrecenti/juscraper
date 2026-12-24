@@ -25,7 +25,6 @@ import errno
 import functools
 import shutil
 from collections.abc import Callable, Iterable
-from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
@@ -139,6 +138,18 @@ def _com_documentos(tabelas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]
     return {**tabelas, "movimentacoes": movimentacoes.assign(caminho_documento=caminhos)}  # type: ignore[arg-type]
 
 
+def avisar_falhas_de_basicos(basicos: pd.DataFrame, metodo: str, onde: str) -> None:
+    """O :func:`avisar_falhas_da_pasta` de ``basicos``, pelo número em ``processo``.
+
+    Na pasta de ``retomada`` gravada antes do #12, as linhas antigas têm o
+    número em ``id_processo``, e o aviso o lê de lá.
+    """
+    numero = basicos.reindex(columns=["processo"])["processo"]
+    if "id_processo" in basicos.columns:
+        numero = numero.fillna(basicos["id_processo"])
+    avisar_falhas_da_pasta(basicos.assign(processo=numero), "processo", metodo, onde)
+
+
 class EsajCpopgScraper(EsajSearchScraper):
     """Base eSAJ com o ``cpopg``: processos de primeiro grau pelo número CNJ.
 
@@ -153,12 +164,12 @@ class EsajCpopgScraper(EsajSearchScraper):
         """``BASE_URL`` mais ``CPOPG_PATH``: a raiz das páginas do ``cpopg``."""
         return f"{self.BASE_URL}{self.CPOPG_PATH}"
 
-    def _captcha_do_cpopg(self) -> AbstractContextManager[RecaptchaDoCpopg | None]:
-        """O CAPTCHA que cada busca do lote leva, aberto pelo lote inteiro; ``None`` no portal sem ele.
+    def _captcha_do_cpopg(self) -> RecaptchaDoCpopg | None:
+        """O CAPTCHA que cada busca do lote leva; ``None`` no portal sem ele.
 
-        O TJMS o sobrescreve com o reCAPTCHA v3 do eSAJ (:func:`~.recaptcha.recaptcha_da_busca`).
+        O TJMS o sobrescreve com o reCAPTCHA v3 do eSAJ (:class:`~.recaptcha.RecaptchaDoCpopg`).
         """
-        return nullcontext()
+        return None
 
     def _rotulo(self, metodo: str) -> str:
         """``"<Classe>.<metodo>"``, o começo dos avisos de falha."""
@@ -226,9 +237,9 @@ class EsajCpopgScraper(EsajSearchScraper):
                 ``incidentes`` e ``delegacia``, ligadas a ``basicos`` por
                 ``file_path``; o bloco que a página não tem sai como tabela
                 vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
-                ``basicos``, com o número em ``id_processo`` (``None`` na
+                ``basicos``, com o número em ``processo`` (``None`` na
                 célula vazia) e ``motivo_falha`` ``None`` quando lido; o que
-                falhou tem só ``id_processo`` e o motivo (``nao_encontrado``,
+                falhou tem só ``processo`` e o motivo (``nao_encontrado``,
                 ``entrada_invalida``, ``http_<status>``, ``conexao``,
                 ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
                 ``resposta_inesperada``, este também para o arquivo que não
@@ -276,9 +287,7 @@ class EsajCpopgScraper(EsajSearchScraper):
             return tabelas_vazias()
         if inp.retomada is not None:
             tabelas = self.cpopg_parse(self._cpopg_na_retomada(inp, self.download_path, inp.diretorio))
-            avisar_falhas_da_pasta(
-                tabelas["basicos"], "id_processo", self._rotulo("cpopg"), "Eles saem na tabela basicos",
-            )
+            avisar_falhas_de_basicos(tabelas["basicos"], self._rotulo("cpopg"), "Eles saem na tabela basicos")
             return tabelas
 
         # A leitura e a mudança dos PDFs para ``diretorio`` ficam dentro do
@@ -354,8 +363,8 @@ class EsajCpopgScraper(EsajSearchScraper):
             basicos = tabela_da_retomada(
                 pasta, lambda _: tabelas_vazias()["basicos"], tribunal=self.TRIBUNAL_NAME, metodo="cpopg",
             )
-            avisar_falhas_da_pasta(
-                basicos, "id_processo", self._rotulo("cpopg_download"), "Eles saem na tabela basicos de cpopg_parse",
+            avisar_falhas_de_basicos(
+                basicos, self._rotulo("cpopg_download"), "Eles saem na tabela basicos de cpopg_parse",
             )
             return pasta
         falhas = self._baixar_cpopg(inp, str(diretorio or self.download_path))
@@ -374,8 +383,9 @@ class EsajCpopgScraper(EsajSearchScraper):
         pasta_pecas: str | Path | None = None,
     ) -> dict[str, str]:
         """Download do cpopg sem o aviso, que fica com quem chama: ``cpopg_download`` ou o parse do ``cpopg``."""
-        with self._captcha_do_cpopg() as captcha:
-            return baixar_cpopg(self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas, captcha=captcha)
+        return baixar_cpopg(
+            self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas, captcha=self._captcha_do_cpopg()
+        )
 
     def _na_retomada(
         self,

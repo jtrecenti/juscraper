@@ -41,7 +41,7 @@ def test_cjsg_acima_de_100_divide_e_traz_todas(tjsp: TJSPScraper):
 def test_cjpg_no_primeiro_grau(tjsp: TJSPScraper):
     df = tjsp.cjpg("usucapião", fonte="eproc", **DIA)
     assert len(df) > 0
-    assert df["id_processo"].notna().all()
+    assert df["processo"].notna().all()
     assert df["vara"].notna().all()
     assert set(df["data_julgamento"]) == {"01/12/2026"}
 

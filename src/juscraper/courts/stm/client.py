@@ -105,6 +105,8 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
             :class:`~juscraper.core.http.RequestPolicy`.
     """
 
+    INPUT_CJSG: type[InputCJSGSTM] = InputCJSGSTM
+
     # A Consulta Judicial Unificada fecha a conexão ociosa perto de 5 s, e o pedido que sai nesse instante pela
     # conexão reaproveitada cai com ``ConnectionError`` (a 4,9 s, em 07/12/2026), como pode acontecer com um
     # ``sleep_time`` perto disso. Os quatro perfis dela são GET, que o ``HTTPScraper`` repete uma vez nessa queda.
@@ -202,7 +204,7 @@ class STMScraper(PastaDeDownloadMixin, HTTPScraper):
                 que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
-            InputCJSGSTM,
+            self.INPUT_CJSG,
             "STMScraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,

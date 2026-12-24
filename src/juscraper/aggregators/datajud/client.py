@@ -316,7 +316,8 @@ class DatajudScraper(HTTPScraper):
                 :class:`InputListarProcessosDataJud`. ``None`` omite o filtro.
 
         Returns:
-            Uma linha por processo, com o ``_source`` do Elasticsearch em camelCase.
+            Uma linha por processo, com o ``_source`` do Elasticsearch em camelCase,
+                menos o número do processo, que sai em ``processo``, no formato CNJ.
 
         Raises:
             TypeError: Filtro desconhecido.

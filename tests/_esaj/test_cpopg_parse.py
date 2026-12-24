@@ -55,7 +55,7 @@ def test_cpopg_parse_manager_le_pasta_e_arquivo(tmp_path):
 
     result = cpopg_parse_manager(str(tmp_path), _METODO)
 
-    assert result["basicos"]["id_processo"].tolist() == ["1009367-76.2017.8.26.0344", "1001774-51.2020.8.26.0615"]
+    assert result["basicos"]["processo"].tolist() == ["1009367-76.2017.8.26.0344", "1001774-51.2020.8.26.0615"]
     assert result["basicos"].index.tolist() == [0, 1]
     assert len(cpopg_parse_manager(str(tmp_path / "show_outros_assuntos.html"), _METODO)["basicos"]) == 1
     outro = tmp_path / "outro.txt"
@@ -109,12 +109,12 @@ def test_cpopg_parse_manager_arquivo_quebrado_vira_linha_de_falha(tmp_path):
 
     assert list(result) == TABELAS
     basicos = result["basicos"]
-    assert basicos[["file_path", "id_processo", "motivo_falha"]].to_dict("records") == [
-        {"file_path": str(valido), "id_processo": "1009367-76.2017.8.26.0344", "motivo_falha": None},
-        {"file_path": str(quebrado), "id_processo": "1009367-76.2017.8.26.0344", "motivo_falha": "resposta_inesperada"},
+    assert basicos[["file_path", "processo", "motivo_falha"]].to_dict("records") == [
+        {"file_path": str(valido), "processo": "1009367-76.2017.8.26.0344", "motivo_falha": None},
+        {"file_path": str(quebrado), "processo": "1009367-76.2017.8.26.0344", "motivo_falha": "resposta_inesperada"},
     ]
     assert basicos.index.tolist() == [0, 1]  # a linha de falha continua a numeração, sem índice repetido
-    assert basicos.iloc[1].drop(["file_path", "id_processo", "motivo_falha"]).isna().all()
+    assert basicos.iloc[1].drop(["file_path", "processo", "motivo_falha"]).isna().all()
 
 
 @pytest.mark.parametrize(
@@ -123,7 +123,7 @@ def test_cpopg_parse_manager_arquivo_quebrado_vira_linha_de_falha(tmp_path):
         pytest.param(
             "show_outros_assuntos.html",
             {
-                "id_processo": "1009367-76.2017.8.26.0344",
+                "processo": "1009367-76.2017.8.26.0344",
                 "classe": "Procedimento do Juizado Especial da Fazenda Pública",
                 "assunto": "Repetição de indébito",
                 "foro": "Foro de Marília",
@@ -151,7 +151,7 @@ def test_cpopg_parse_manager_arquivo_quebrado_vira_linha_de_falha(tmp_path):
         pytest.param(
             "show_incidente.html",
             {
-                "id_processo": "0000564-95.2025.8.26.0068",
+                "processo": "0000564-95.2025.8.26.0068",
                 "classe": "Cumprimento de sentença",
                 "assunto": "Atraso de vôo",
                 "foro": "Foro de Barueri",

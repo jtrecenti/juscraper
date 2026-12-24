@@ -88,7 +88,7 @@ def test_cpopg_typical_single_processo(mocker):
     # Sem fallback, processo_pesquisado nao aparece — primeira coluna e
     # ``processo`` (insertion order do dict do parser).
     assert df.columns[0] == "processo"
-    assert df.iloc[0]["processo"] == NEUTRAL_CNJ_1_DIGITS
+    assert df.iloc[0]["processo"] == NEUTRAL_CNJ_1
     # A PDPJ recusa User-Agent que não é de navegador, e o default do core é ``juscraper/<versão>``.
     assert {chamada.request.headers["User-Agent"] for chamada in responses.calls} == {USER_AGENT}
 
@@ -106,7 +106,7 @@ def test_cpopg_lista_de_cnjs(mocker):
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 2
     assert {"processo", "numeroProcesso", "detalhes"} <= set(df.columns)
-    assert sorted(df["processo"].tolist()) == sorted([NEUTRAL_CNJ_1_DIGITS, NEUTRAL_CNJ_2_DIGITS])
+    assert sorted(df["processo"].tolist()) == sorted([NEUTRAL_CNJ_1, NEUTRAL_CNJ_2])
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -132,7 +132,7 @@ def test_cpopg_no_results(mocker):
     # Fallback dispara a reordenacao -> primeira coluna e processo_pesquisado.
     assert df.columns[0] == "processo_pesquisado"
     assert df.iloc[0]["status_consulta"] == "Nao encontrado na lista inicial"
-    assert df.iloc[0]["processo"] == NEUTRAL_CNJ_1_DIGITS
+    assert df.iloc[0]["processo"] == NEUTRAL_CNJ_1
     assert df.iloc[0]["processo_pesquisado"] == NEUTRAL_CNJ_1_DIGITS
 
 

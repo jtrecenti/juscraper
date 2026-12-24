@@ -30,7 +30,7 @@ def test_cjpg_pagina_e_conta(scraper: TJMSScraper, cjpg_dano_moral):
     df = cjpg_dano_moral
     n = scraper.cjpg("dano moral", count_only=True)
     assert len(df) > 10
-    assert set(df.columns) >= {"id_processo", "decisao", "nm_alias"}
+    assert set(df.columns) >= {"processo", "decisao", "nm_alias"}
     assert df[["cd_processo", "cd_foro", "cd_documento"]].notna().all().all()
     assert n >= len(df)
 

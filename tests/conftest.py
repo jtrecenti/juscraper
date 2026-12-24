@@ -19,8 +19,11 @@ import tempfile
 import threading
 import time
 import warnings
+import weakref
+from collections import defaultdict
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 import requests
@@ -29,8 +32,7 @@ from urllib3.response import HTTPResponse
 
 from juscraper.core.exceptions import BloqueioAntiBotWarning, BotChallengeBlockedError, ColetaParcialError
 from juscraper.core.intervalo import IntervaloEntrePedidos
-from juscraper.courts._esaj.recaptcha import RecaptchaDoCpopg
-from juscraper.courts.tjgo.turnstile import TokensDoTurnstile
+from juscraper.core.token_no_navegador import ChromeDoCaptcha
 from tests._ctrl_c import esperar_que_terminem
 from tests._extra_ausente import simular_extra_ausente
 from tests._txtcaptcha_falso import TxtcaptchaFalso
@@ -473,6 +475,19 @@ def _guardas_da_sessao() -> Iterator[None]:
         yield
 
 
+def _anotar_chromes_dos_tokens(mp: pytest.MonkeyPatch) -> weakref.WeakSet[ChromeDoCaptcha]:
+    """Anota cada :class:`ChromeDoCaptcha` criado enquanto ``mp`` vale, sem prendê-lo."""
+    chromes: weakref.WeakSet[ChromeDoCaptcha] = weakref.WeakSet()
+    criar = ChromeDoCaptcha.__init__
+
+    def anotar(self: ChromeDoCaptcha, *args: Any, **kwargs: Any) -> None:
+        criar(self, *args, **kwargs)
+        chromes.add(self)
+
+    mp.setattr(ChromeDoCaptcha, "__init__", anotar)
+    return chromes
+
+
 @pytest.fixture(autouse=True)
 def _isolamento_do_teste(request, _tmp_da_sessao: Path, _sem_rede_externa):
     """Por teste: isola a credencial do PDPJ, barra ``time.sleep`` acima de 0,3 s e cobra os workers.
@@ -488,8 +503,13 @@ def _isolamento_do_teste(request, _tmp_da_sessao: Path, _sem_rede_externa):
         mp.delenv("JUSBR_JWT", raising=False)
         # Caminho único sem mkdir: ``cache.py`` cria os pais ao gravar e trata OSError ao ler.
         mp.setenv("XDG_CONFIG_HOME", str(_tmp_da_sessao / "xdg" / str(next(_CONTADOR_XDG))))
+        chromes = _anotar_chromes_dos_tokens(mp)
         try:
             yield
+            # O raspador guarda o Chrome dos tokens até ``close()``, e o que o teste largou pode seguir vivo
+            # (no traceback que o ``caplog`` guarda): o fim do teste o fecha, como o fim do processo.
+            for chrome in list(chromes):
+                chrome.fechar()
             vivas = esperar_que_terminem(threads_antes)
         finally:
             _GUARDAS.espera = espera_anterior
@@ -538,6 +558,5 @@ def extra_ausente(monkeypatch: pytest.MonkeyPatch) -> Callable[..., None]:
 
 @pytest.fixture(autouse=True)
 def _intervalo_entre_tokens_novo(monkeypatch):
-    """O intervalo entre tokens (eSAJ, TJGO) é da classe: sem isto, um teste esperaria pelo token do anterior."""
-    monkeypatch.setattr(RecaptchaDoCpopg, "_intervalo_entre_tokens", IntervaloEntrePedidos())
-    monkeypatch.setattr(TokensDoTurnstile, "_intervalo_entre_tokens", IntervaloEntrePedidos())
+    """O intervalo entre tokens (eSAJ, TJGO) é do processo: sem isto, um teste esperaria pelo token do anterior."""
+    monkeypatch.setattr(ChromeDoCaptcha, "_intervalos_entre_tokens", defaultdict(IntervaloEntrePedidos))

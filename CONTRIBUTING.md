@@ -135,6 +135,25 @@ Todo bloqueio de bot manager (Akamai, Cloudflare, CloudFront, AWS WAF, F5, WAF) 
 
 Para achar os chamadores: `git grep -n "BotChallengeBlockedError(\|WafChallengeError(\|DesafioF5Error(" -- src`.
 
+## Token gerado no navegador
+
+Os portais que conferem o token de um CAPTCHA que um Chrome comum entrega sem desafio (o hCaptcha do `cjsg` do TSE, o reCAPTCHA v3 do `cpopg` do TJMS, o Turnstile do `cjsg` do TJGO) passam por `core/token_no_navegador.py`. O PR que cria ou muda um uso confere:
+
+- [ ] a fonte descreve o CAPTCHA num `CaptchaNaPagina` (a página, `pronto`, `executar`, as esperas e `intervalo_entre_tokens`), com a data da medição de cada número no comentário ao lado;
+- [ ] o raspador herda `TokenNoNavegadorMixin` e pede a função dos tokens a `self._gerador_de_token(captcha)`: o Chrome abre no primeiro token, serve às chamadas seguintes e fecha com `close()`, na saída do `with`, na coleta do raspador ou no fim do processo. Abrir o Chrome a cada chamada bloqueia: no TJGO, 14 aberturas em 7 minutos deixaram o IP sem resposta por uns 15 minutos (23/12/2026). A docstring do raspador diz que a janela fica aberta;
+- [ ] a busca que o portal recusa tenta outro token até `TOKENS_POR_RECUSA` vezes e depois levanta uma subclasse de `CaptchaEsgotadoError` (`captcha_esgotado`); o Chrome que não dá o token sai `TokenDoCaptchaError` (`bloqueio_anti_bot`, encerra o lote), e a chamada seguinte abre outro Chrome. O Chrome que já tinha dado um token e falha (a janela fechada entre duas chamadas) é trocado por um novo no mesmo pedido, uma vez, no core;
+- [ ] o contrato offline troca só a página do Chrome, por `trocar_o_chrome_dos_tokens` (`tests/_helpers.py`), e a coleta completa da `retomada` não abre o Chrome (`tests/test_retomada_pasta_completa.py`);
+- [ ] o teste de integração com várias buscas usa um raspador para a classe, com o Chrome aberto na fixture (`tests/tjgo/test_tjgo_cjsg.py`).
+
+A guarda é `tests/core/test_token_no_navegador.py`: reprova o Chrome dos tokens criado fora do core (`ChromeDoCaptcha`, `_Chrome` e `ThreadDedicada` em outro módulo) e a contagem de tokens própria de uma fonte (`TOKENS_POR_*`); o intervalo entre tokens guardado fora do core reprova em `tests/core/test_pausa_entre_pedidos.py`.
+
+Limites conhecidos:
+
+- o laço que tenta outro token na recusa se repete nas três fontes (`_BuscaNoProjudi.pagina` do TJGO, `_fetch_page` do TSE, `_buscar` do eSAJ), com um detalhe próprio em cada uma (a sessão já autorizada do TJGO, o `uuidCaptcha` renovado do eSAJ, o token por tentativa HTTP do TSE); o helper comum só juntaria três linhas;
+- cada raspador tem o seu Chrome: duas instâncias abrem dois, e `jus.scraper("tjgo").cjsg(...)` repetido numa linha abre um por chamada. O intervalo entre tokens vale para todas as instâncias do processo, mas não entre processos;
+- o Chrome que o raspador deixa aberto no fim do processo é fechado sem espera, e a pasta temporária do perfil pode ficar no disco.
+- com a janela minimizada por mais de uns 10 minutos, o Chrome freia os timers da página e o token demora mais (no TJGO, em 24/12/2026, a mediana passou de 2,7 s a 5,1 s, longe da espera de 60 s). As flags `--disable-backgrounding-occluded-windows`, `--disable-renderer-backgrounding` e `--disable-background-timer-throttling` evitam o freio, mas não entram enquanto nenhuma coleta perder token por ele: 132 de 132 tokens saíram, com e sem elas (`docs/captcha/tjgo_captcha.md`, "Medição (2026-12-24)").
+
 ## Política de deprecação
 
 Estágios (por endpoint, parâmetro ou valor aceito; `stable` é o padrão): `experimental` pode mudar sem aviso, com registro no changelog; `stable` só quebra pelo fluxo abaixo; `superseded` tem alternativa recomendada mas segue suportado, sem aviso nem retirada prevista, e precisa passar a `deprecated` antes de sair; `deprecated` funciona e emite `DeprecationWarning` com a alternativa.

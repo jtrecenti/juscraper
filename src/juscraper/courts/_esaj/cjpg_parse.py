@@ -36,7 +36,7 @@ _CHAVES_CANONICAS = {
 # Colunas da busca sem resultado, as mesmas que a página com resultados traz
 # no TJSP e no TJMS. Com resultados, as colunas saem dos rótulos do HTML.
 _COLUNAS = [
-    'cd_processo', 'cd_foro', 'nm_alias', 'cd_documento', 'id_processo', 'classe', 'assunto',
+    'cd_processo', 'cd_foro', 'nm_alias', 'cd_documento', 'processo', 'classe', 'assunto',
     'relator', 'comarca', 'foro', 'vara', 'data_disponibilizacao', 'decisao',
 ]
 
@@ -134,7 +134,7 @@ def _extrair_dados_processo(tabela_dados: HtmlElement) -> dict:
     if link_inteiro_teor is not None:
         dados_processo.update(_codigos_inteiro_teor(link_inteiro_teor.get('name')))
         span_negrito = css_first(link_inteiro_teor, 'span.fonteNegrito')
-        dados_processo['id_processo'] = element_text(span_negrito).strip() if span_negrito is not None else None
+        dados_processo['processo'] = element_text(span_negrito).strip() if span_negrito is not None else None
 
     for linha in css_select(tabela_dados, 'tr.fonte'):
         if linha.find('.//strong') is not None:

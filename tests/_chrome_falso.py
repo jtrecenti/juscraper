@@ -46,7 +46,7 @@ class PaginaFalsa:
             self.scripts.append(js)
             return None
         token = self.tokens.pop(0)
-        if isinstance(token, Exception):
+        if isinstance(token, BaseException):
             raise token
         return token
 

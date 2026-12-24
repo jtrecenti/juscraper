@@ -21,7 +21,7 @@ from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import ColetaParcialError, RetryExhaustedError
 from juscraper.core.failures import MOTIVOS_FALHA
 from tests._helpers import chamadas_para, load_sample, url_enviada
-from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, PROC, _mk_scraper
+from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, OUTRO_CNJ, PROC, _mk_scraper
 
 PESQUISA = f"{BASE_URL}/processos"
 SEM_REGISTROS = json.dumps({"code": 404, "message": "Não foram encontrados registros"})
@@ -109,7 +109,7 @@ def test_500_com_pesquisa_404_para_na_primeira_tentativa(metodo, esperas_do_back
     _mock(endpoint, status=500)
     _mock(PESQUISA, status=404, body=SEM_REGISTROS)
 
-    with pytest.warns(UserWarning, match=f"processo {OUTRO}: nao_encontrado"):
+    with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: nao_encontrado"):
         df = getattr(_mk_scraper(), metodo)(OUTRO)
 
     assert len(chamadas_para(endpoint)) == 1
@@ -239,7 +239,7 @@ def test_existe_com_lista_500_com_pesquisa_404_sai_nao_encontrado(esperas_do_bac
     _mock(endpoint, status=500)
     _mock(PESQUISA, status=404, body=SEM_REGISTROS)
 
-    with pytest.warns(UserWarning, match=f"processo {OUTRO}: nao_encontrado"):
+    with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: nao_encontrado"):
         df = _mk_scraper().existe([OUTRO])
 
     assert len(chamadas_para(endpoint)) == 1

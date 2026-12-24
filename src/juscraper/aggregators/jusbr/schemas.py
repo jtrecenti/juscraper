@@ -55,6 +55,6 @@ class InputDownloadDocumentsJusBR(RetomadaMixin):
 class OutputDownloadDocumentsJusBR(BaseModel):
     """Colunas de :meth:`JusbrScraper.download_documents`."""
 
-    numero_processo: str
+    processo: str  # o ``numeroProcesso`` da linha de ``base_df``, no formato CNJ
 
     model_config = ConfigDict(extra="allow")

@@ -37,7 +37,7 @@ from tests.tjsp._cpopg_contract import (
 )
 from tests.tjsp._pasta_do_composto import arquivos_alheios, intactos, pasta_da_chamada_fixa, pastas_da_chamada
 
-CPOPG_BASICOS_MIN = {"id_processo", "classe", "assunto"}
+CPOPG_BASICOS_MIN = {"processo", "classe", "assunto"}
 
 
 # ---------- consulta ----------------------------------------------------
@@ -72,7 +72,7 @@ def test_cpopg_html_single_match(tmp_path, mocker):
     assert isinstance(basicos, pd.DataFrame)
     assert set(basicos.columns) >= CPOPG_BASICOS_MIN
     assert len(basicos) == 1
-    assert basicos.iloc[0]["id_processo"] == CNJ
+    assert basicos.iloc[0]["processo"] == CNJ
 
 
 @responses.activate
@@ -137,13 +137,13 @@ def test_cpopg_html_todo_cnj_pedido_sai_em_basicos_com_motivo_falha(tmp_path, mo
         result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg([CNJ, CNJ_INEXISTENTE, CNJ_SEM_CONEXAO])
 
     basicos = result["basicos"]
-    assert basicos[["id_processo", "motivo_falha"]].to_dict("records") == [
-        {"id_processo": CNJ, "motivo_falha": None},
-        {"id_processo": CNJ_INEXISTENTE, "motivo_falha": "nao_encontrado"},
-        {"id_processo": CNJ_SEM_CONEXAO, "motivo_falha": "conexao"},
+    assert basicos[["processo", "motivo_falha"]].to_dict("records") == [
+        {"processo": CNJ, "motivo_falha": None},
+        {"processo": CNJ_INEXISTENTE, "motivo_falha": "nao_encontrado"},
+        {"processo": CNJ_SEM_CONEXAO, "motivo_falha": "conexao"},
     ]
     assert basicos.iloc[0]["classe"] is not None
-    assert basicos.iloc[1:].drop(columns=["id_processo", "motivo_falha"]).isna().all().all()
+    assert basicos.iloc[1:].drop(columns=["processo", "motivo_falha"]).isna().all().all()
     assert set(result["partes"]["file_path"]) == {basicos.iloc[0]["file_path"]}
     buscas = [params_enviados(c.request)["dadosConsulta.valorConsultaNuUnificado"] for c in responses.calls]
     assert buscas.count(CNJ_INEXISTENTE) == 1
@@ -162,9 +162,9 @@ def test_cpopg_html_lote_sem_nenhum_processo_baixado_devolve_as_linhas_de_falha(
     with pytest.warns(UserWarning, match=f"{CNJ_INEXISTENTE}: nao_encontrado"):
         result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg([CNJ_INEXISTENTE, "123"])
 
-    assert result["basicos"][["id_processo", "motivo_falha"]].to_dict("records") == [
-        {"id_processo": CNJ_INEXISTENTE, "motivo_falha": "nao_encontrado"},
-        {"id_processo": "123", "motivo_falha": "entrada_invalida"},
+    assert result["basicos"][["processo", "motivo_falha"]].to_dict("records") == [
+        {"processo": CNJ_INEXISTENTE, "motivo_falha": "nao_encontrado"},
+        {"processo": "123", "motivo_falha": "entrada_invalida"},
     ]
     assert {"classe", "situacao"} <= set(result["basicos"].columns)
     assert all(result[tabela].empty for tabela in ("partes", "movimentacoes", "peticoes_diversas"))
@@ -180,8 +180,8 @@ def test_cpopg_html_busca_com_status_de_erro_sai_com_o_status(tmp_path, mocker):
     with pytest.warns(UserWarning, match=f"{CNJ}: http_503"):
         result = jus.scraper("tjsp", download_path=str(tmp_path)).cpopg(CNJ)
 
-    assert result["basicos"][["id_processo", "motivo_falha"]].to_dict("records") == [
-        {"id_processo": CNJ, "motivo_falha": "http_503"},
+    assert result["basicos"][["processo", "motivo_falha"]].to_dict("records") == [
+        {"processo": CNJ, "motivo_falha": "http_503"},
     ]
     assert len(responses.calls) == 5
 
@@ -195,7 +195,7 @@ def test_cpopg_lote_so_com_entrada_invalida_nao_deixa_pasta_da_chamada(tmp_path)
         result = jus.scraper("tjsp", download_path=str(pasta)).cpopg(["123", float("nan")])  # type: ignore[list-item]
 
     assert result["basicos"]["motivo_falha"].tolist() == ["entrada_invalida", "entrada_invalida"]
-    assert result["basicos"]["id_processo"].iloc[0] == "123"
+    assert result["basicos"]["processo"].iloc[0] == "123"
     assert pastas_da_chamada(pasta, "cpopg") == []
 
 
@@ -235,7 +235,7 @@ def test_cpopg_html_carrega_todas_as_paginas_de_movimentacoes(tmp_path, mocker):
     )
     assert movimentacoes["data"].is_monotonic_decreasing
     basicos = result["basicos"].iloc[0]
-    assert basicos["id_processo"] == CNJ_INCIDENTE
+    assert basicos["processo"] == CNJ_INCIDENTE
     assert basicos["situacao"] == "Extinto"
 
 
@@ -519,10 +519,10 @@ def test_cpopg_falhas_de_download_e_de_leitura_saem_num_unico_aviso(tmp_path, mo
         f"Falhas: {CNJ_SEM_CONEXAO}: conexao; "
     )
     assert "quebrado.html: resposta_inesperada" in mensagem
-    assert result["basicos"][["id_processo", "motivo_falha"]].to_dict("records") == [
-        {"id_processo": "1009367-76.2017.8.26.0344", "motivo_falha": None},
-        {"id_processo": CNJ, "motivo_falha": "resposta_inesperada"},
-        {"id_processo": CNJ_SEM_CONEXAO, "motivo_falha": "conexao"},
+    assert result["basicos"][["processo", "motivo_falha"]].to_dict("records") == [
+        {"processo": "1009367-76.2017.8.26.0344", "motivo_falha": None},
+        {"processo": CNJ, "motivo_falha": "resposta_inesperada"},
+        {"processo": CNJ_SEM_CONEXAO, "motivo_falha": "conexao"},
     ]
 
 
@@ -555,8 +555,8 @@ def test_cpopg_le_so_os_processos_do_lote(tmp_path, mocker):
         warnings.simplefilter("error")
         result = scraper.cpopg(CNJ, baixar_movimentacoes=False)
 
-    assert result["basicos"][["id_processo", "motivo_falha"]].to_dict("records") == [
-        {"id_processo": CNJ, "motivo_falha": None},
+    assert result["basicos"][["processo", "motivo_falha"]].to_dict("records") == [
+        {"processo": CNJ, "motivo_falha": None},
     ]
 
 
@@ -574,9 +574,9 @@ def test_cpopg_arquivos_ilegiveis_com_falha_de_download_devolvem_as_linhas(tmp_p
             [CNJ, CNJ_SEM_CONEXAO], baixar_movimentacoes=False,
         )
 
-    assert result["basicos"][["id_processo", "motivo_falha"]].to_dict("records") == [
-        {"id_processo": CNJ, "motivo_falha": "resposta_inesperada"},
-        {"id_processo": CNJ_SEM_CONEXAO, "motivo_falha": "conexao"},
+    assert result["basicos"][["processo", "motivo_falha"]].to_dict("records") == [
+        {"processo": CNJ, "motivo_falha": "resposta_inesperada"},
+        {"processo": CNJ_SEM_CONEXAO, "motivo_falha": "conexao"},
     ]
     assert all(result[tabela].empty for tabela in ("partes", "movimentacoes", "peticoes_diversas"))
 
@@ -596,10 +596,10 @@ def test_cpopg_parse_devolve_o_processo_que_o_download_nao_baixou(tmp_path, mock
     with pytest.warns(UserWarning, match=rf"cpopg_parse: 2 consulta\(s\) de processo falharam.*{CNJ_SEM_CONEXAO}"):
         result = scraper.cpopg_parse(str(tmp_path))
 
-    assert result["basicos"][["id_processo", "motivo_falha"]].to_dict("records") == [
-        {"id_processo": CNJ, "motivo_falha": None},
-        {"id_processo": CNJ_SEM_CONEXAO, "motivo_falha": "conexao"},
-        {"id_processo": "123", "motivo_falha": "entrada_invalida"},
+    assert result["basicos"][["processo", "motivo_falha"]].to_dict("records") == [
+        {"processo": CNJ, "motivo_falha": None},
+        {"processo": CNJ_SEM_CONEXAO, "motivo_falha": "conexao"},
+        {"processo": "123", "motivo_falha": "entrada_invalida"},
     ]
 
 
@@ -621,7 +621,7 @@ def test_cpopg_download_que_passa_depois_tira_a_falha_anterior(tmp_path, mocker)
     scraper.cpopg_download(CNJ)
 
     basicos = scraper.cpopg_parse(str(tmp_path))["basicos"]
-    assert basicos[["id_processo", "motivo_falha"]].to_dict("records") == [{"id_processo": CNJ, "motivo_falha": None}]
+    assert basicos[["processo", "motivo_falha"]].to_dict("records") == [{"processo": CNJ, "motivo_falha": None}]
     assert not (tmp_path / "cpopg" / "falhas_download.json").exists()
 
 
@@ -643,15 +643,15 @@ def test_cpopg_entrada_que_nao_e_texto_vira_linha_de_falha(tmp_path):
         # Entrada inválida de propósito.
         result = scraper.cpopg([np.int64(123), None])  # type: ignore[list-item]
 
-    assert result["basicos"][["id_processo", "motivo_falha"]].to_dict("records") == [
-        {"id_processo": "123", "motivo_falha": "entrada_invalida"},
-        {"id_processo": None, "motivo_falha": "entrada_invalida"},
+    assert result["basicos"][["processo", "motivo_falha"]].to_dict("records") == [
+        {"processo": "123", "motivo_falha": "entrada_invalida"},
+        {"processo": None, "motivo_falha": "entrada_invalida"},
     ]
 
 
 @pytest.mark.parametrize("metodo", ["cpopg_download", "cposg_download"])
 def test_download_devolve_chave_str_para_entrada_que_nao_e_texto(tmp_path, metodo):
-    """As falhas saem com chave ``str``, a mesma que ``*_parse`` devolve em ``id_processo``; a célula vazia, ``""``."""
+    """As falhas saem com chave ``str``, a mesma que ``*_parse`` devolve em ``processo``; a célula vazia, ``""``."""
     with pytest.warns(UserWarning, match="entrada_invalida"):
         falhas = getattr(jus.scraper("tjsp", download_path=str(tmp_path)), metodo)([np.int64(123), None])
 

@@ -235,7 +235,7 @@ class InputCJPGEsaj(
 class OutputCJPGEsaj(BaseModel):
     """Colunas de :meth:`EsajCjpgScraper.cjpg` (TJSP e TJMS)."""
 
-    id_processo: str
+    processo: str
     # Rótulos da tabela de cada processo, como saem de ``_extrair_dados_processo``.
     classe: str | None = None
     assunto: str | None = None
@@ -336,6 +336,6 @@ class InputCPOPGEsaj(InputCPOPGDownloadEsaj, DownloadPecasMixin):
 class OutputCPOPGEsaj(BaseModel):
     """Colunas de :meth:`EsajCpopgScraper.cpopg`: o número, em ``basicos``; as demais estão no ``Returns`` dele."""
 
-    id_processo: str | None  # None na linha entrada_invalida da célula vazia
+    processo: str | None  # None na linha entrada_invalida da célula vazia
 
     model_config = ConfigDict(extra="allow")
