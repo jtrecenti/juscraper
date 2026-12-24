@@ -40,6 +40,11 @@ pytestmark = pytest.mark.usefixtures("pausas")
 OUTRO = "321794595646721337597328499283"
 TERCEIRO = "321794595646721337597327768528"
 CAPTCHA = "<html><body><h1>Verificação de segurança</h1><img src='captcha'></body></html>"
+# O título da página que recusou todos os pedidos em 24/12/2026, com HTTP 298.
+BLOQUEIO = (
+    b"<!DOCTYPE html><html><head><title>Tribunal de Justi&ccedil;a de Santa Catarina - "
+    b"Bloqueio tempor&aacute;rio do portal institucional</title></head><body><p>Prezado(a)</p></body></html>"
+)
 
 
 def _tjsc():
@@ -136,8 +141,12 @@ def test_documento_antigo_vai_ate_a_assinatura():
         (b"<script></script>" + CAPTCHA.encode("latin-1"), BotChallengeBlockedError),
         (CAPTCHA.encode("latin-1"), BotChallengeBlockedError),
         (CAPTCHA.encode(), BotChallengeBlockedError),
+        (BLOQUEIO, BotChallengeBlockedError),
     ],
-    ids=["indisponivel", "erro", "vazio", "trecho-de-erro", "captcha-com-script", "captcha-latin1", "captcha-utf8"],
+    ids=[
+        "indisponivel", "erro", "vazio", "trecho-de-erro", "captcha-com-script", "captcha-latin1", "captcha-utf8",
+        "bloqueio-temporario",
+    ],
 )
 @pytest.mark.parametrize(
     ("id_jurisprudencia", "acao"), [(ID_ACORDAO, ACAO_DO_EPROC), (ID_ANTIGO, ACAO_ANTERIOR)], ids=["eproc", "anterior"]
@@ -191,10 +200,11 @@ def test_lote_uma_linha_por_documento_com_o_motivo_e_a_pausa(pausas, tmp_path):
     assert pausas == [1.0, 1.0]
 
 
+@pytest.mark.parametrize("barreira", [CAPTCHA.encode("latin-1"), BLOQUEIO], ids=["captcha", "bloqueio-temporario"])
 @responses.activate
-def test_lote_a_verificacao_de_seguranca_encerra_o_lote(tmp_path):
+def test_lote_a_barreira_do_portal_encerra_o_lote(tmp_path, barreira):
     registrar(ID_ACORDAO)
-    registrar(OUTRO, CAPTCHA.encode("latin-1"))
+    registrar(OUTRO, barreira)
 
     with pytest.warns(UserWarning, match=MOTIVO_BLOQUEIO_ANTI_BOT):
         df = _tjsc().baixar_acordaos(tabela(ID_ACORDAO, OUTRO, TERCEIRO), diretorio=tmp_path)
