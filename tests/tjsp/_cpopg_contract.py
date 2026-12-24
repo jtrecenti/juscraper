@@ -23,6 +23,15 @@ def _registrar_busca_por_cnj(cnj, **resposta):
     )
 
 
+def registrar_sem_informacoes(cnj):
+    """A busca de ``cnj`` respondendo que não há processo com o número (``nao_encontrado``)."""
+    _registrar_busca_por_cnj(
+        cnj,
+        body=load_sample_bytes("tjsp", "cpopg/search_sem_informacoes.html"),
+        content_type="text/html;charset=UTF-8",
+    )
+
+
 # Cumprimento de sentença com nomes de pessoa física trocados por fictícios.
 # A página vem com "Exibir movimentações"; a lista sai em três páginas do
 # carregarMovimentacoesAjax.do (5, 5 e 4 linhas), ligadas pelos cursores.
