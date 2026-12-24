@@ -28,7 +28,7 @@ from tests._helpers import leituras_do_corpo, load_sample_bytes, timeout_enviado
 from tests.fixtures.capture._util import make_tjsp_cjpg_params
 
 BASE = "https://esaj.tjsp.jus.br/cjpg"
-CJPG_MIN_COLUMNS = {"cd_processo", "processo", "classe", "relator", "decisao"}
+CJPG_MIN_COLUMNS = {"cd_processo", "processo", "classe", "relator", "inteiro_teor"}
 
 # Página de erro do eSAJ no meio da coleta. Não há captura de captcha do
 # CJPG; o HTML mínimo fica aqui, e não em ``samples/``.

@@ -35,7 +35,7 @@ from ...schemas import (
     RetomadaMixin,
     SearchBase,
 )
-from ...schemas.cjsg import OutputCJSGBase, exigir_algum_criterio
+from ...schemas.cjsg import OutputCJPGBase, OutputCJSGBase, exigir_algum_criterio
 
 # Os defaults e as pausas do cjpg moram aqui, no schema que os confere e descreve; o download os importa daqui.
 MAX_PASSADAS = 3
@@ -233,17 +233,14 @@ class InputCJPGEsaj(
         )
 
 
-class OutputCJPGEsaj(OutputRelatoriaMixin):
+class OutputCJPGEsaj(OutputCJPGBase):
     """Colunas de :meth:`EsajCjpgScraper.cjpg` (TJSP e TJMS); ``orgao_julgador`` é a vara, rótulo "Vara:" (#12)."""
 
-    processo: str
-    # Rótulos da tabela de cada processo, como saem de ``_extrair_dados_processo``.
-    classe: str | None = None
-    assunto: str | None = None
+    # Rótulos da tabela de cada processo, como saem de ``_extrair_dados_processo``. O portal não dá a data
+    # da sentença: a disponibilização pode vir dias depois dela (#1373), e ``data_julgamento`` fica vazia.
     comarca: str | None = None
     foro: str | None = None
     data_disponibilizacao: date | None = None
-    decisao: str | None = None
     cd_processo: str | None = None
     cd_foro: str | None = None
     nm_alias: str | None = None

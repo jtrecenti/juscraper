@@ -5,7 +5,7 @@ from datetime import date
 
 from pydantic import BaseModel, ConfigDict
 
-from .mixins import PaginasMixin
+from .mixins import OutputRelatoriaMixin, PaginasMixin
 
 
 class SearchBase(PaginasMixin):
@@ -34,6 +34,21 @@ class OutputCJSGBase(BaseModel):
     processo: str
     ementa: str | None = None
     data_julgamento: date | None = None
+
+    model_config = ConfigDict(extra="allow")
+
+
+class OutputCJPGBase(OutputRelatoriaMixin):
+    """Colunas comuns a todo ``cjpg`` (#1373), com o mesmo nome e o mesmo tipo em todo tribunal."""
+
+    # ``relator`` é o magistrado, e ``orgao_julgador``, a vara. ``data_julgamento`` fica vazia onde o portal
+    # só dá outra data (a disponibilização no eSAJ, a juntada no TJES), que sai com o próprio nome.
+    # ``inteiro_teor`` é a sentença inteira, como no ``cjsg`` (#1324).
+    processo: str
+    data_julgamento: date | None = None
+    classe: str | None = None
+    assunto: str | None = None
+    inteiro_teor: str | None = None
 
     model_config = ConfigDict(extra="allow")
 

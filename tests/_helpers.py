@@ -41,7 +41,7 @@ from requests import PreparedRequest
 from responses import matchers
 from urllib3.exceptions import ProtocolError
 
-from juscraper import _SCRAPERS
+from juscraper import _classe
 from juscraper.common.cnj import cnj_da_entrada
 from juscraper.common.datas import FUSO_DE_BRASILIA
 from juscraper.core import token_no_navegador
@@ -124,9 +124,7 @@ def excecoes_do_pacote(base: type[_T]) -> list[type[_T]]:
 
 def classe_da_sigla(sigla: str) -> type:
     """Classe do raspador que ``jus.scraper(sigla)`` instancia, pelo mapa ``_SCRAPERS``."""
-    modulo, nome = _SCRAPERS[sigla].split(":")
-    classe: type = getattr(import_module(modulo), nome)
-    return classe
+    return _classe(sigla)
 
 
 def caminho_do_sample(tribunal: str, relative_path: str) -> Path:
