@@ -322,7 +322,8 @@ with jus.scraper("tjgo") as tjgo:
 
 Assim, cada PDF leva pouco mais de 1 s. Com uma tabela salva de outro dia, cada
 arquivo gasta um token e leva de 11 s a 30 s: é mais rápido repetir a busca no
-mesmo raspador antes de baixar.
+mesmo raspador antes de baixar, sem a pasta de `retomada=`, porque as páginas
+lidas dela não são pedidas ao portal.
 
 O diagnóstico
 completo está em

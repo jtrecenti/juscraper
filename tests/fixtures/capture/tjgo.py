@@ -32,7 +32,7 @@ import requests
 import juscraper as jus
 from juscraper.core.download import tem_cabecalho_pdf
 from juscraper.core.token_no_navegador import ChromeDoCaptcha
-from juscraper.courts.tjgo.acordao import _MARCA_SEM_DOCUMENTO
+from juscraper.courts.tjgo.acordao import _MARCA_SEM_DOCUMENTO, parametros_do_arquivo
 from juscraper.courts.tjgo.download import (
     _RESPOSTA_DA_BUSCA,
     CODIFICACAO,
@@ -86,20 +86,24 @@ def _post(session: requests.Session, pesquisa: str, pagina: int, token: str) -> 
     corpo = build_cjsg_payload(InputCJSGTJGO(pesquisa=pesquisa), pagina, token)
     resp = session.post(SEARCH_URL, data=corpo, timeout=90)
     resp.raise_for_status()
-    if token and token.encode() in resp.content:
-        raise SystemExit(f"[tjgo] a resposta a {pesquisa!r} repete o token do Turnstile. Nada foi gravado.")
-    return resp.content
+    return _sem_o_token(resp.content, token, pesquisa)
 
 
-def capturar() -> dict[str, bytes]:
+def _sem_o_token(conteudo: bytes, token: str, pedido: str) -> bytes:
+    """``conteudo``, se não repete o ``token``, que não pode ir para o sample."""
+    if token and token.encode() in conteudo:
+        raise SystemExit(f"[tjgo] a resposta a {pedido!r} repete o token do Turnstile. Nada foi gravado.")
+    return conteudo
+
+
+def capturar(chrome: ChromeDoCaptcha) -> dict[str, bytes]:
     """Faz as buscas e devolve o conteúdo de cada arquivo, conferido."""
     arquivos: dict[str, bytes] = {}
     session = jus.scraper("tjgo").session
-    with ChromeDoCaptcha(TURNSTILE_DO_TJGO) as chrome:
-        for filename, pesquisa, pagina, com_token, esperado in BUSCAS:
-            conteudo = _post(session, pesquisa, pagina, chrome.token() if com_token else SEM_TOKEN)
-            _conferir(filename, conteudo.decode(CODIFICACAO), esperado)
-            arquivos[filename] = conteudo
+    for filename, pesquisa, pagina, com_token, esperado in BUSCAS:
+        conteudo = _post(session, pesquisa, pagina, chrome.token() if com_token else SEM_TOKEN)
+        _conferir(filename, conteudo.decode(CODIFICACAO), esperado)
+        arquivos[filename] = conteudo
     recusada = _post(jus.scraper("tjgo").session, "dano moral", 1, SEM_TOKEN)
     _conferir("recusada.html", recusada.decode(CODIFICACAO), "recusada")
     arquivos["recusada.html"] = recusada
@@ -126,21 +130,18 @@ _IP = re.compile(rb"\b\d{1,3}(?:\.\d{1,3}){3}\b")
 
 def _baixar_arquivo(id_arquivo: str, token: str) -> bytes:
     """O POST do botão, numa sessão nova: sem token, o portal recusa."""
-    params = {"PaginaAtual": "1", "Id_Arquivo": id_arquivo, "g-recaptcha-response": token}
+    params = parametros_do_arquivo(id_arquivo, token)
     resp = jus.scraper("tjgo").session.post(SEARCH_URL, params=params, timeout=90)
     if resp.status_code != requests.codes.ok:
         raise SystemExit(f"[tjgo] id_arquivo {id_arquivo}: HTTP {resp.status_code}. Nada foi gravado.")
-    if token and token.encode() in resp.content:
-        raise SystemExit("[tjgo] a resposta do inteiro teor repete o token do Turnstile. Nada foi gravado.")
-    return resp.content
+    return _sem_o_token(resp.content, token, id_arquivo)
 
 
-def capturar_inteiro_teor() -> dict[str, bytes]:
+def capturar_inteiro_teor(chrome: ChromeDoCaptcha) -> dict[str, bytes]:
     """Pede o arquivo e devolve o conteúdo de cada sample, conferido."""
     recusado = _baixar_arquivo(ID_ARQUIVO, SEM_TOKEN)
-    with ChromeDoCaptcha(TURNSTILE_DO_TJGO) as chrome:
-        acordao = _baixar_arquivo(ID_ARQUIVO, chrome.token())
-        indisponivel = _baixar_arquivo("1", chrome.token())
+    acordao = _baixar_arquivo(ID_ARQUIVO, chrome.token())
+    indisponivel = _baixar_arquivo("1", chrome.token())
     if not (
         recusou(recusado.decode(CODIFICACAO))
         and tem_cabecalho_pdf(acordao)
@@ -157,11 +158,11 @@ def capturar_inteiro_teor() -> dict[str, bytes]:
 def main() -> None:
     """Capture the cjsg and inteiro teor samples for TJGO."""
     logging.basicConfig(level=logging.INFO, format="[tjgo] %(message)s")
-    for nome, conteudo in capturar_inteiro_teor().items():
+    with ChromeDoCaptcha(TURNSTILE_DO_TJGO) as chrome:
+        inteiro_teor = capturar_inteiro_teor(chrome)
+        arquivos = {} if sys.argv[1:] == ["inteiro_teor"] else capturar(chrome)
+    for nome, conteudo in inteiro_teor.items():
         dump(samples_dir_for("tjgo", "inteiro_teor") / nome, conteudo)
-    if sys.argv[1:] == ["inteiro_teor"]:
-        return
-    arquivos = capturar()
     # Cada página cita as partes de decisões diferentes: um lote por arquivo.
     dump_por_processo(samples_dir_for("tjgo", "cjsg"), arquivos, [])
 

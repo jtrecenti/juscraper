@@ -133,6 +133,15 @@ def test_resposta_sem_pdf_levanta_sem_gastar_token(tmp_path, tokens, corpo, erro
 
 
 @responses.activate
+def test_aviso_desconhecido_do_portal_sai_na_mensagem(tmp_path):
+    aviso = "Limite de downloads atingido."
+    registrar(ID, OUTRA_PAGINA.replace(b"mensagemErro = ''", f"mensagemErro = '{aviso}'".encode("iso-8859-1")))
+
+    with pytest.raises(InteiroTeorIndisponivelError, match=aviso):
+        _tjgo().baixar_acordao(ID, diretorio=tmp_path)
+
+
+@responses.activate
 def test_lote_uma_linha_por_decisao_com_o_motivo_da_falha(tmp_path):
     registrar(ID)
     registrar(OUTRO, INDISPONIVEL)

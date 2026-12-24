@@ -32,6 +32,7 @@ from juscraper.utils.consulta_em_lote import seguidos
 from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
 
 from .download import CODIFICACAO, TurnstileRecusadoError
+from .parse import mensagem_do_portal
 from .turnstile import recusou
 
 logger = logging.getLogger("juscraper.tjgo")
@@ -40,8 +41,8 @@ logger = logging.getLogger("juscraper.tjgo")
 RECUSAS_SEGUIDAS = 2
 
 _ID_ARQUIVO = re.compile(r"[0-9]+")
-_SEM_DOCUMENTO = 'o Projudi respondeu "arquivo não disponível ou bloqueado"'
 _MARCA_SEM_DOCUMENTO = "arquivo não disponível ou bloqueado"
+_SEM_DOCUMENTO = f'o Projudi respondeu "{_MARCA_SEM_DOCUMENTO}"'
 
 
 class InteiroTeorIndisponivelError(_RecriaSemInit, RespostaSemPdfError):
@@ -67,6 +68,11 @@ def id_da_linha(valor: object) -> str:
     return texto
 
 
+def parametros_do_arquivo(id_arquivo: str, token: str) -> dict[str, str]:
+    """A query string do POST do botão "Baixar Inteiro teor"; ``token`` vazio, na sessão que listou o arquivo."""
+    return {"PaginaAtual": "1", "Id_Arquivo": id_arquivo, "g-recaptcha-response": token}
+
+
 def baixar_inteiro_teor(
     id_arquivo: str, pedir: Callable[[dict[str, str]], requests.Response], gerar_token: Callable[[], str]
 ) -> bytes:
@@ -84,14 +90,18 @@ def baixar_inteiro_teor(
     """
     for tentativa in range(TOKENS_POR_RECUSA + 1):
         token = gerar_token() if tentativa else ""
-        resposta = pedir({"PaginaAtual": "1", "Id_Arquivo": id_arquivo, "g-recaptcha-response": token})
+        resposta = pedir(parametros_do_arquivo(id_arquivo, token))
         if tem_cabecalho_pdf(resposta.content):
             return resposta.content
         pagina = resposta.content.decode(CODIFICACAO)
         if _MARCA_SEM_DOCUMENTO in pagina:
             raise ArquivoIndisponivelError(id_arquivo, f"{_SEM_DOCUMENTO}; nada foi gravado.")
         if not recusou(pagina):
-            raise InteiroTeorIndisponivelError(id_arquivo, mensagem_sem_pdf("o Projudi", resposta))
+            aviso = mensagem_do_portal(pagina)
+            raise InteiroTeorIndisponivelError(
+                id_arquivo,
+                f"o Projudi avisou {aviso!r}; nada foi gravado." if aviso else mensagem_sem_pdf("o Projudi", resposta),
+            )
     raise TurnstileRecusadoError(
         f"TJGO: o Projudi recusou o token do Turnstile {TOKENS_POR_RECUSA} vezes no id_arquivo {id_arquivo}. "
         "Espere alguns minutos e tente de novo."

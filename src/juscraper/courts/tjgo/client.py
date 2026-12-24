@@ -202,7 +202,9 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         token, um por ``sleep_time`` ou pouco mais. Os outros gastam um token
         cada: em 24/12/2026, levaram de 11 s a 30 s por arquivo, contra pouco
         mais de 1 s dos sem token. Para uma tabela salva, repetir a busca no
-        mesmo raspador antes do lote custa um token por termo. A falha de uma
+        mesmo raspador antes do lote custa um token por termo; as páginas
+        lidas da pasta de ``retomada`` do :meth:`cjsg` não contam, porque não
+        são pedidas ao portal. A falha de uma
         linha não interrompe o lote.
 
         Args:
@@ -222,7 +224,8 @@ class TJGOScraper(PastaDeDownloadMixin, TokenNoNavegadorMixin, CjsgScraper[Input
         Returns:
             As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
                 ``motivo_falha``: ``entrada_invalida`` (sem pedido),
-                ``nao_encontrado``, ``nao_pdf``, ``captcha_esgotado`` (o portal
+                ``nao_encontrado`` (indisponível ou bloqueado; a ``retomada``
+                não o pede de novo), ``nao_pdf``, ``captcha_esgotado`` (o portal
                 recusou os tokens) ou um motivo de rede de
                 :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num
                 ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` (o
