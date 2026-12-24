@@ -180,10 +180,14 @@ NOME_CIVIL = re.compile(r"\s+registrad[oa](?:\(a\))? civilmente como\s+", re.I)
 ADVOGADO_PUBLICACAO = re.compile(r"(?:^|(?<=[,:()\n>]))([^,:()\n>]+?) \(OAB \d+/")
 # CPF inteiro ou mascarado ("***.190.031-**", "003.XXX.XXX-XX").
 CPF = re.compile(r"(?<![\w.])[\d*X]{3}\.[\d*X]{3}\.[\d*X]{3}-[\d*X]{2}(?![\w])")
+# O "nº" antes do número, também com a entidade do HTML ("n&ordm;", no TJRO).
+_NUMERO = r"n(?:[º°o.]|&ordm;)*"
 # CPF sem pontuação depois do rótulo: "CPF nº 41106890230".
-CPF_SOLTO = re.compile(r"(\bCPF\s*(?:n[º°o.]*)?\s*:?\s*)(\d{11})\b")
+CPF_SOLTO = re.compile(rf"(\bCPF\s*(?:{_NUMERO})?\s*:?\s*)(\d{{11}})\b")
 # Número de OAB: "(OAB 123/SP)", "OAB GO11125-A", "OAB/PE nº 43.210", "OAB: MG 12.345", "OAB SP-123456".
-OAB = re.compile(r"(\bOAB\s*[:/-]?\s*(?:[A-Z]{2}\b\s*-?\s*)?(?:n[º°o.]*\s*)?(?:[A-Z]{2}\s*-?\s*)?)(\d[\d.]*)")
+OAB = re.compile(
+    rf"(\bOAB\s*[:/-]?\s*(?:[A-Z]{{2}}\b\s*-?\s*)?(?:{_NUMERO}\s*)?(?:[A-Z]{{2}}\s*-?\s*)?)(\d[\d.]*)"
+)
 # Número de OAB em campo de JSON: "numero_oab": "8204" (Comunica CNJ).
 OAB_JSON = re.compile(r'("(?:numero_?oab|num_?oab|oab)"\s*:\s*")(\d[\d.]*)', re.I)
 
