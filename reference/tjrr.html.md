@@ -67,6 +67,15 @@ Busca acórdãos e decisões monocráticas no TJRR.
 opção](../api-conventions.md#filtros-pelo-nome-da-opcao), nas opções
 do formulário; o portal tem um intervalo de datas só.
 
+Com `diretorio`, o PDF do inteiro teor de cada decisão monocrática
+é baixado durante a busca para `<diretorio>/inteiro_teor/`. O
+portal só dá o PDF na sessão da busca, para a linha que está na
+página corrente da tabela, e o link expira em menos de uma hora; por
+isso não há um `baixar_acordaos(df)` para depois. Custa dois pedidos
+por monocrática. O PDF cujo nome não traz o número do processo da
+linha é recusado. Com `retomada`, a página gravada com um PDF que
+sumiu da pasta ou que falhou é baixada de novo.
+
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – `relator` ou `classe` fora do formulário, ou `classe`
@@ -87,7 +96,11 @@ do formulário; o portal tem um intervalo de datas só.
     que o portal marca: de 2015 a 2025, uma por linha do texto;
     em parte dos de 2026, nenhuma. Ficam sem `inteiro_teor`
     as monocráticas, cujo texto o portal só serve em PDF, e os
-    processos em segredo de justiça, que vêm sem o texto.
+    processos em segredo de justiça, que vêm sem o texto. Com
+    `diretorio`, saem também `caminho_inteiro_teor`, o PDF
+    da monocrática (`None` nos acórdãos, no segredo de justiça
+    e na falha), e `motivo_falha`; a falha não interrompe a
+    busca e sai num `UserWarning` ao fim.
 * **Parâmetros:**
   * **pesquisa** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* *None*)
   * **paginas** ([*int*](https://docs.python.org/3/builtins/functions.html#int) *|* *integer* *|* [*list*](https://docs.python.org/3/builtins/stdtypes.html#list) *|* [*range*](https://docs.python.org/3/builtins/stdtypes.html#range) *|* *None*)
@@ -156,9 +169,9 @@ Cada método confere os parâmetros recebidos com um destes modelos (schemas pyd
 
 ### *pydantic model* juscraper.courts.tjrr.schemas.InputCJSGTJRR
 
-Base: `SearchBase`, `UmaDataSoMixin`, `RetomadaMixin`
+Base: `SearchBase`, `UmaDataSoMixin`, `RetomadaMixin`, `DiretorioMixin`
 
-Filtros de `TJRRScraper.cjsg()`.
+Filtros de `TJRRScraper.cjsg()`; com `diretorio`, a pasta dos PDFs das decisões monocráticas.
 
 #### PISO_DA_DATA *: ClassVar[date]* *= datetime.date(2006, 1, 1)*
 
@@ -167,7 +180,7 @@ Filtros de `TJRRScraper.cjsg()`.
 Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as listas de 2º grau, da Turma Recursal e dos aposentados e ex-convocados.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f41d90f0ae0>
+  - **func** = <function \_sem_item_vazio at 0x7f3bfdaecae0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: Annotated[[list](https://docs.python.org/3/builtins/stdtypes.html#list) | [None](https://docs.python.org/3/builtins/constants.html#None), SemItemVazio]* *= None*
@@ -175,7 +188,7 @@ Nome regimental, como na coluna `relator` (`"ALMIRO PADILHA"`); vale para as lis
 Códigos do órgão, como `["PRIMEIRA_TURMA_CIVEL"]`.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f41d90f0ae0>
+  - **func** = <function \_sem_item_vazio at 0x7f3bfdaecae0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*

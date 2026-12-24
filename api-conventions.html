@@ -2567,8 +2567,10 @@ Para guardar as páginas brutas, use o <code class="docutils literal notranslate
 do <code class="docutils literal notranslate"><span class="pre">cjpg_download</span></code> da família eSAJ (no TJSP, com qualquer <code class="docutils literal notranslate"><span class="pre">fonte</span></code>) ou do
 <code class="docutils literal notranslate"><span class="pre">listar_decisoes_download</span></code> do Falcão, sem <code class="docutils literal notranslate"><span class="pre">retomada</span></code>: com os dois, eles
 levantam <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> antes de qualquer pedido, porque a <code class="docutils literal notranslate"><span class="pre">retomada</span></code> já
-define onde gravar. Nos demais tribunais, <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code>
-com a dica de usar <code class="docutils literal notranslate"><span class="pre">retomada</span></code>.</p></li>
+define onde gravar. No <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJRR, <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> é a pasta dos PDFs das
+decisões monocráticas, baixados durante a busca, e vale com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>.
+Nos demais tribunais, <code class="docutils literal notranslate"><span class="pre">diretorio</span></code> levanta <code class="docutils literal notranslate"><span class="pre">TypeError</span></code> com a dica de usar
+<code class="docutils literal notranslate"><span class="pre">retomada</span></code>.</p></li>
 <li><p><strong>Total que mudou.</strong> A sessão retomada pede de novo a primeira página
 pedida, só para ler o total atual. É um pedido a mais por sessão, e assim
 um total que diminuiu nunca faz a retomada pedir uma página além do fim.</p>

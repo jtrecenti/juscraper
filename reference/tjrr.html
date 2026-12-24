@@ -554,6 +554,14 @@ traz a página <code class="docutils literal notranslate"><span class="pre">n</s
 <p><code class="docutils literal notranslate"><span class="pre">relator</span></code> e <code class="docutils literal notranslate"><span class="pre">classe</span></code> seguem a regra dos [filtros pelo nome da
 opção](../api-conventions.md#filtros-pelo-nome-da-opcao), nas opções
 do formulário; o portal tem um intervalo de datas só.</p>
+<p>Com <code class="docutils literal notranslate"><span class="pre">diretorio</span></code>, o PDF do inteiro teor de cada decisão monocrática
+é baixado durante a busca para <code class="docutils literal notranslate"><span class="pre">&lt;diretorio&gt;/inteiro_teor/</span></code>. O
+portal só dá o PDF na sessão da busca, para a linha que está na
+página corrente da tabela, e o link expira em menos de uma hora; por
+isso não há um <code class="docutils literal notranslate"><span class="pre">baixar_acordaos(df)</span></code> para depois. Custa dois pedidos
+por monocrática. O PDF cujo nome não traz o número do processo da
+linha é recusado. Com <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, a página gravada com um PDF que
+sumiu da pasta ou que falhou é baixada de novo.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -578,7 +586,11 @@ inteiro do acórdão, até a assinatura do relator, vem em
 que o portal marca: de 2015 a 2025, uma por linha do texto;
 em parte dos de 2026, nenhuma. Ficam sem <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>
 as monocráticas, cujo texto o portal só serve em PDF, e os
-processos em segredo de justiça, que vêm sem o texto.</p>
+processos em segredo de justiça, que vêm sem o texto. Com
+<code class="docutils literal notranslate"><span class="pre">diretorio</span></code>, saem também <code class="docutils literal notranslate"><span class="pre">caminho_inteiro_teor</span></code>, o PDF
+da monocrática (<code class="docutils literal notranslate"><span class="pre">None</span></code> nos acórdãos, no segredo de justiça
+e na falha), e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>; a falha não interrompe a
+busca e sai num <code class="docutils literal notranslate"><span class="pre">UserWarning</span></code> ao fim.</p>
 </dd>
 </dl>
 </p>
@@ -675,8 +687,8 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="py class pydantic_model">
 <dt class="sig sig-object py" id="juscraper.courts.tjrr.schemas.InputCJSGTJRR">
 <span class="property"><span class="pre">pydantic</span> <span class="pre">model</span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">juscraper.courts.tjrr.schemas.</span></span><span class="sig-name descname"><span class="pre">InputCJSGTJRR</span></span><a class="headerlink" href="#juscraper.courts.tjrr.schemas.InputCJSGTJRR" title="Link para esta definição">¶</a></dt>
-<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">UmaDataSoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code></p>
-<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJRRScraper.cjsg()</span></code>.</p>
+<dd><p>Base: <code class="xref py py-class docutils literal notranslate"><span class="pre">SearchBase</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">UmaDataSoMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">RetomadaMixin</span></code>, <code class="xref py py-class docutils literal notranslate"><span class="pre">DiretorioMixin</span></code></p>
+<p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJRRScraper.cjsg()</span></code>; com <code class="docutils literal notranslate"><span class="pre">diretorio</span></code>, a pasta dos PDFs das decisões monocráticas.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.tjrr.schemas.InputCJSGTJRR.PISO_DA_DATA">
 <span class="sig-name descname"><span class="pre">PISO_DA_DATA</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">date</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">datetime.date(2006,</span> <span class="pre">1,</span> <span class="pre">1)</span></span><a class="headerlink" href="#juscraper.courts.tjrr.schemas.InputCJSGTJRR.PISO_DA_DATA" title="Link para esta definição">¶</a></dt>
@@ -689,7 +701,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f72e91f25c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f6bd27fe5c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -703,7 +715,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f72e91f25c0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f6bd27fe5c0&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
