@@ -174,8 +174,12 @@ class TJPEScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPE]):
             id_cnj: CNJ único ou lista, com ou sem máscara.
             download_pecas: Se ``True``, baixa também as peças públicas (HTML
                 do visualizador do PJe). Com ``retomada``, o processo gravado
-                cuja peça não está mais em ``diretorio`` é pedido de novo, com
-                só as peças que faltam.
+                cuja peça não está mais em ``diretorio`` é pedido de novo, e
+                só as peças que faltam são baixadas se ``diretorio`` (ou
+                ``download_path``) for o da coleta: sem nenhum dos dois, cada
+                raspador grava numa pasta temporária nova. A consulta refeita
+                que falha ou não acha o processo mantém a linha gravada, com
+                um ``UserWarning``.
             diretorio: Pasta das peças, em ``<diretorio>/<cnj>/<id>.html``;
                 ``None`` usa ``download_path``.
             **kwargs: [Filtros](../filtros.md#InputCpopgTRF) de :class:`InputCpopgTRF`.

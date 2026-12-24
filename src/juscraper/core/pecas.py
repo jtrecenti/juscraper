@@ -11,7 +11,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Generic, NamedTuple, TypeVar
 
-from ..common.celula import rotulo_da_celula
+from ..common.celula import celula_vazia, rotulo_da_celula
 from .download import arquivo_ja_baixado, gravar_arquivo
 from .failures import (
     COLUNA_MOTIVO_FALHA,
@@ -81,6 +81,23 @@ class ConsultaComPecas(NamedTuple, Generic[_Bruto]):
         que faltam.
         """
         return self.motivo or self.passageira
+
+
+_SEM_DADO = frozenset({"id_cnj", COLUNA_MOTIVO_FALHA})
+
+
+def sem_o_processo(tabela: pd.DataFrame) -> bool:
+    """Se a linha do processo não traz nada além de ``id_cnj`` e ``motivo_falha`` (a lista vazia conta como vazia).
+
+    É o ``sem_dados`` de :class:`~juscraper.utils.consulta_em_lote.LoteDeItens` do ``cpopg`` e do ``cposg``: a
+    consulta que não achou o processo, a que falhou e a cujo detalhe o parse recusou.
+    """
+    return all(
+        not valor if isinstance(valor, (list, tuple, dict)) else celula_vazia(valor)
+        for coluna in tabela.columns
+        if coluna not in _SEM_DADO
+        for valor in tabela[coluna]
+    )
 
 
 def baixar_pecas(
