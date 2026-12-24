@@ -95,6 +95,8 @@ CAMPOS_ACRESCENTADOS: Mapping[tuple[str, str], Mapping[str, Any]] = {
     ("TJSP", "cjpg_eproc"): _FILTROS_DO_EPROC_1G,
     ("TJSP", "cjsg"): _FILTROS_DO_EPROC_2G,
     ("TJSP", "cjsg_eproc"): _FILTROS_DO_EPROC_2G,
+    # O ``diretorio`` dos PDFs das monocráticas do TJRR, que entrou depois da 0.7.0.
+    ("TJRR", "cjsg"): {"diretorio": None},
 }
 
 

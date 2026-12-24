@@ -9,6 +9,7 @@ funções ``esperado_*`` deste módulo, derivadas de ``destino_da_falha`` e
 """
 from __future__ import annotations
 
+import contextlib
 import logging
 import warnings
 from datetime import date
@@ -45,6 +46,8 @@ from juscraper.courts._esaj.tentativas import com_novas_tentativas, falha_de_tra
 from juscraper.courts._pje_api import download as pje_download
 from juscraper.courts.tjmg import cposg_download as tjmg_cposg
 from juscraper.courts.tjpr.parse import _extract_ementa
+from juscraper.courts.tjrr import download as tjrr_download
+from juscraper.courts.tjrr.download import _BaixarPdfs, _Monocratica
 from juscraper.courts.tjsp import cposg_parse
 from juscraper.courts.tjsp.cposg_parse import _linhas
 from juscraper.courts.tjsp.eproc import coleta as eproc_coleta
@@ -324,6 +327,20 @@ def _documento_publico_do_tjsp(
     return subiu or (LINHA if pecas.falhas else "sem falha")
 
 
+def _pdf_da_monocratica_do_tjrr(
+    exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
+) -> str:
+    """Uma monocrática da página; o AJAX do PDF dela levanta ``exc``. A falha fica na linha (:data:`LINHA`)."""
+    tmp_path: Path = request.getfixturevalue("tmp_path")
+    monocratica = _Monocratica("0", "1" * 20, "acordeao", "aba")
+    monkeypatch.setattr(tjrr_download, "_monocraticas", lambda _html: [monocratica])
+    monkeypatch.setattr(tjrr_download, "_url_do_pdf", levantar(exc))
+    baixar = _BaixarPdfs(Mock(), {}, tmp_path, contextlib.nullcontext)
+    pdfs: list[dict] = []
+    subiu = sobe_ou(exc, lambda: pdfs.append(baixar("", None)))
+    return subiu or (LINHA if pdfs[0]["0"]["motivo"] else "sem falha")
+
+
 def _leitura_do_cpopg(exc: BaseException, request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> str:
     """O parse do arquivo levanta ``exc``: o arquivo vai para as falhas, que viram linha ``resposta_inesperada``."""
     tmp_path: Path = request.getfixturevalue("tmp_path")
@@ -402,6 +419,7 @@ PONTOS: dict[str, Ponto] = {
         esperado_sem_encerramento, _documento_publico_do_tjsp,
     ),
     "courts/_esaj/cpopg_parse.py:_ler_arquivos": Ponto(esperado_sem_encerramento, _leitura_do_cpopg),
+    "courts/tjrr/download.py:_BaixarPdfs.__call__": Ponto(esperado_sem_encerramento, _pdf_da_monocratica_do_tjrr),
     "courts/tjsp/cposg_parse.py:_linhas": Ponto(esperado_sem_encerramento, _leitura_do_cposg),
     "courts/tjsp/eproc/coleta.py:ColetaNoEproc.coletar": Ponto(esperado_na_pagina, _coleta_do_eproc),
     "courts/tjsp/eproc/raspador.py:EprocTJSPMixin._juntar_com_o_esaj": Ponto(esperado_na_pagina, _ambos_no_tjsp),

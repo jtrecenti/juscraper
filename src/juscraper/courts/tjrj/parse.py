@@ -30,6 +30,7 @@ def _parse_aspnet_date(raw: object) -> date | None:
 _COLUNAS = [
     "cod_documento", "processo", "numero_antigo", "classe", "tipo_documento",
     "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa",
+    "arq_ged", "segredo_justica",
 ]
 
 
@@ -37,6 +38,18 @@ def _texto(doc: dict) -> str | None:
     """``TextoSemFormat``, o texto sem a marcação da busca, ou, sem ele, ``Texto``; o que não é texto não conta."""
     processo = doc.get("NumProcCnj") or doc.get("Processo")
     return campo_de_texto(doc, "TextoSemFormat", processo) or campo_de_texto(doc, "Texto", processo)
+
+
+def _arq_ged(doc: dict) -> str | None:
+    """A chave do inteiro teor; ``None`` sem documento ou sem o portal dizer que não há segredo de justiça.
+
+    No segredo, o JSON traz a chave, mas a página do portal põe "em Segredo
+    de Justiça" no lugar do link; a chave não sai para que ninguém peça o
+    documento que o portal não oferece.
+    """
+    if doc.get("IndSegJust") is not False:
+        return None
+    return doc.get("ArqGed") or None
 
 
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
@@ -58,6 +71,8 @@ def cjsg_parse(raw_pages: list) -> pd.DataFrame:
                 "data_publicacao": _parse_aspnet_date(doc.get("DtHrPubl")),
                 # O texto vem com um parágrafo por linha (``\n``), sem ``<br>``.
                 "ementa": html_para_texto(_texto(doc), preservar_quebras=True) or "",
+                "arq_ged": _arq_ged(doc),
+                "segredo_justica": doc.get("IndSegJust"),
             }
             for doc in page.get("DocumentosConsulta", []) or []
         )

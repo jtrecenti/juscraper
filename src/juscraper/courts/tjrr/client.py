@@ -65,6 +65,15 @@ class TJRRScraper(CjsgScraper[InputCJSGTJRR]):
         opção](../api-conventions.md#filtros-pelo-nome-da-opcao), nas opções
         do formulário; o portal tem um intervalo de datas só.
 
+        Com ``diretorio``, o PDF do inteiro teor de cada decisão monocrática
+        é baixado durante a busca para ``<diretorio>/inteiro_teor/``. O
+        portal só dá o PDF na sessão da busca, para a linha que está na
+        página corrente da tabela, e o link expira em menos de uma hora; por
+        isso não há um ``baixar_acordaos(df)`` para depois. Custa dois pedidos
+        por monocrática. O PDF cujo nome não traz o número do processo da
+        linha é recusado. Com ``retomada``, a página gravada com um PDF que
+        sumiu da pasta ou que falhou é baixada de novo.
+
         Raises:
             TypeError: Filtro desconhecido.
             ValueError: ``relator`` ou ``classe`` fora do formulário, ou ``classe``
@@ -86,7 +95,11 @@ class TJRRScraper(CjsgScraper[InputCJSGTJRR]):
                 que o portal marca: de 2015 a 2025, uma por linha do texto;
                 em parte dos de 2026, nenhuma. Ficam sem ``inteiro_teor``
                 as monocráticas, cujo texto o portal só serve em PDF, e os
-                processos em segredo de justiça, que vêm sem o texto.
+                processos em segredo de justiça, que vêm sem o texto. Com
+                ``diretorio``, saem também ``caminho_inteiro_teor``, o PDF
+                da monocrática (``None`` nos acórdãos, no segredo de justiça
+                e na falha), e ``motivo_falha``; a falha não interrompe a
+                busca e sai num ``UserWarning`` ao fim.
 
         Examples: Exemplo
             >>> import juscraper as jus

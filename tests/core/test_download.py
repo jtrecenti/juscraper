@@ -488,6 +488,10 @@ GRAVACOES_DE_ARQUIVO = {
     "courts/_esaj/cpopg.py": "o PDF já baixado na pasta da chamada, levado para diretorio (_mover_documentos)",
     "courts/tjsp/eproc/coleta.py": "as respostas da busca do eproc, em pasta nova a cada chamada (pasta_da_chamada)",
     "courts/tjto/client.py": "o inteiro teor em HTML, que baixar_pdf não confere; arquivo_ja_baixado antes do pedido",
+    "courts/tjrr/download.py": (
+        "o PDF da monocrática, com o sha256 no nome: o portal não dá código estável à decisão, e o token do PDF "
+        "só sai na página da busca, por isso não há destino a conferir antes do pedido"
+    ),
 }
 
 

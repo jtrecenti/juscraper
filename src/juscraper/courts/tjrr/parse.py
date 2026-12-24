@@ -1,4 +1,5 @@
 """Lê o HTML da pesquisa de jurisprudência do TJRR."""
+import json
 import re
 
 import lxml.html
@@ -19,16 +20,32 @@ from juscraper.core.tabelas import coerce_br_date_columns
 _ACORDAOS = "dataTablePesquisa"
 _MONOCRATICAS = "dataTablePesquisa2"
 _TIPO_POR_TABELA = {_ACORDAOS: "acordao", _MONOCRATICAS: "monocratica"}
-_TABELA_NO_ID_RE = re.compile(rf":({_MONOCRATICAS}|{_ACORDAOS}):")
+_LINHA_NO_ID_RE = re.compile(rf":({_MONOCRATICAS}|{_ACORDAOS}):(\d+):")
 
 
-def _tipo_decisao(div: HtmlElement) -> str | None:
-    """Diz se a linha veio da tabela de acórdãos ou da de monocráticas."""
+def linha_da_tabela(div: HtmlElement) -> tuple[str, str] | None:
+    """A tabela de origem do resultado e o índice absoluto da linha nela, lidos do id dos botões."""
     for tag in css_select(div, "[id]"):
-        match = _TABELA_NO_ID_RE.search(tag.get("id") or "")
+        match = _LINHA_NO_ID_RE.search(tag.get("id") or "")
         if match:
-            return _TIPO_POR_TABELA[match.group(1)]
+            return match.group(1), match.group(2)
     return None
+
+
+# Com ``diretorio``, o download baixa o PDF de cada monocrática na sessão da
+# busca e acrescenta à página este ``script``, com o caminho e o motivo de
+# falha de cada uma pelo índice da linha (:func:`linha_da_tabela`). Assim a
+# página continua uma string, e a retomada grava a tabela já com os caminhos.
+ID_DOS_PDFS = "juscraper-pdfs"
+# Lido no texto, e não no HTML montado: depois do ``</html>`` da página 1, o
+# parser de HTML descarta o ``script``. O JSON escreve ``</`` como ``<\/``.
+_PDFS_RE = re.compile(rf'<script type="application/json" id="{ID_DOS_PDFS}">(.*?)</script>', re.DOTALL)
+
+
+def _pdfs_da_pagina(html: str) -> dict[str, dict] | None:
+    """O que o download anotou dos PDFs das monocráticas da página; ``None`` sem ``diretorio``."""
+    anotados = _PDFS_RE.search(html)
+    return None if anotados is None else json.loads(anotados.group(1))
 
 
 # Trecho do título do campo (em maiúsculas) e a coluna dele. Vale o primeiro
@@ -109,9 +126,18 @@ def _parse_result_div(div: HtmlElement) -> dict:
         result[coluna] = _ementa(text_div) if coluna == "ementa" else element_text(text_div, strip=True)
 
     if result:
+        linha = linha_da_tabela(div)
         result["inteiro_teor"] = _inteiro_teor(div)
-        result["tipo_decisao"] = _tipo_decisao(div)
+        result["tipo_decisao"] = None if linha is None else _TIPO_POR_TABELA[linha[0]]
     return result
+
+
+def _com_o_pdf(registro: dict, div: HtmlElement, pdfs: dict[str, dict]) -> None:
+    """Põe em ``registro`` o caminho do PDF e o motivo de falha que o download anotou para a linha."""
+    linha = linha_da_tabela(div)
+    pdf = pdfs.get(linha[1], {}) if linha is not None and linha[0] == _MONOCRATICAS else {}
+    registro["caminho_inteiro_teor"] = pdf.get("caminho")
+    registro["motivo_falha"] = pdf.get("motivo")
 
 
 def _acordao_sem_texto(div: HtmlElement, registro: dict) -> bool:
@@ -134,9 +160,12 @@ _COLUNAS = [
 def _ler_pagina(html: str) -> tuple[list[dict], int]:
     """Os resultados de uma página e quantos são acórdãos fora de segredo de justiça sem ``inteiro_teor``."""
     registros, sem_texto = [], 0
+    pdfs = _pdfs_da_pagina(html)
     for div in css_select(parse_html(html), 'div[id^="resultados"]'):
         registro = _parse_result_div(div)
         if registro:
+            if pdfs is not None:
+                _com_o_pdf(registro, div, pdfs)
             registros.append(registro)
             if _acordao_sem_texto(div, registro):
                 sem_texto += 1
@@ -162,7 +191,9 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         acordaos_sem_texto += sem_texto
 
     if not registros:
-        return pd.DataFrame(columns=_COLUNAS)
+        # Com ``diretorio``, a busca sem resultado também traz as colunas do PDF.
+        com_pdfs = any(_PDFS_RE.search(html) for html in resultados_brutos)
+        return pd.DataFrame(columns=[*_COLUNAS, "caminho_inteiro_teor", "motivo_falha"] if com_pdfs else _COLUNAS)
     df = pd.DataFrame(registros)
 
     sem_tipo = int(df["tipo_decisao"].isna().sum())

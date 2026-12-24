@@ -70,6 +70,7 @@ SEM_PESSOAS = {
     "tests/stm/samples/pautas/*.json": "processos da pauta, sem partes",
     "tests/stm/samples/sessoes/*": "sessões, com os ministros do quórum",
     "tests/tj[a-z][a-z]/samples/documentos/redirecionamentos.json": "endereços da pasta digital",
+    "tests/tjrj/samples/inteiro_teor/*.html": "páginas de erro do gedcacheweb",
     "tests/tjmg/samples/*/*.png": "imagem do captcha",
     "tests/tjmg/samples/*/dwr_validate.txt": "resposta do captcha",
     "tests/tj[a-z][a-z]/samples/arvore/*.html": "árvores de classes, assuntos e varas",

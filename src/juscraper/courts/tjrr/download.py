@@ -1,15 +1,39 @@
 """Baixa a pesquisa de jurisprudência do TJRR, um formulário JSF/PrimeFaces."""
+import hashlib
+import html as html_lib
+import json
 import re
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from dataclasses import dataclass, field
 from functools import partial
+from pathlib import Path
+from typing import NamedTuple
+from urllib.parse import urljoin
 
-from juscraper.common.cnj import clean_cnj
+from juscraper.common.cnj import clean_cnj, format_cnj
 from juscraper.common.opcoes import Opcao, Opcoes
+from juscraper.core.download import (
+    COLUNA_CAMINHO_INTEIRO_TEOR,
+    RespostaSemPdfError,
+    gravar_arquivo,
+    mensagem_sem_pdf,
+    tem_cabecalho_pdf,
+)
 from juscraper.core.exceptions import PaginaInesperadaError
+from juscraper.core.failures import (
+    COLUNA_MOTIVO_FALHA,
+    MOTIVOS_DEFINITIVOS,
+    avisar_falhas,
+    capturar_falha_do_item,
+    falha_de_processo,
+    falha_vira_linha,
+    motivo_falha_ou_inesperada,
+)
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.utils.lote import arquivo_sumiu
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
@@ -19,10 +43,18 @@ from juscraper.utils.pagination import (
     exigir_pagina,
     extract_count_with_cascade,
     maior_pagina,
+    pagina_pedida,
 )
 
 from ...utils.pagination.laco import OpcoesDoLaco
-from .parse import _ACORDAOS, _MONOCRATICAS, cjsg_parse_manager
+from .parse import (
+    _ACORDAOS,
+    _MONOCRATICAS,
+    ID_DOS_PDFS,
+    _parse_result_div,
+    cjsg_parse_manager,
+    linha_da_tabela,
+)
 from .schemas import InputCJSGTJRR
 
 BASE_URL = "https://jurisprudencia.tjrr.jus.br/index.xhtml"
@@ -181,6 +213,14 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
 
 
 _VIEWSTATE_RE = re.compile(r'<update id="[^"]*javax\.faces\.ViewState[^"]*"><!\[CDATA\[(.*?)\]\]>', re.DOTALL)
+
+
+def _viewstate_da_resposta(texto: str) -> str | None:
+    """O ViewState novo de uma resposta parcial do JSF; ``None`` se ela não traz um."""
+    novo = _VIEWSTATE_RE.search(texto)
+    return novo.group(1) if novo else None
+
+
 _HEADERS_DO_PORTAL = {
     "Origin": "https://jurisprudencia.tjrr.jus.br",
     "Referer": "https://jurisprudencia.tjrr.jus.br/",
@@ -226,8 +266,7 @@ def _selecionar_relatores(request_fn: RequestFn, viewstate: str, lista: str, val
     exigir_pagina(resp.text, _RELATORES_SELECIONADOS, url=BASE_URL)
     # A seleção fica no servidor: a busca com o ViewState de antes do AJAX
     # também vem filtrada (17/12/2026). O novo vale quando vem, como no navegador.
-    novo = _VIEWSTATE_RE.search(resp.text)
-    return novo.group(1) if novo else viewstate
+    return _viewstate_da_resposta(resp.text) or viewstate
 
 
 def _campos_de_data(inp: InputCJSGTJRR) -> dict[str, str]:
@@ -372,8 +411,11 @@ def _paginate(
     form: dict,
     page: int,
     datatable_id: str,
-) -> str:
+) -> tuple[str, str | None]:
     """Pede a página ``page`` da tabela ``datatable_id`` pelo AJAX de paginação do PrimeFaces.
+
+    Devolve o HTML das linhas e o ViewState da resposta (``None`` se ela não
+    traz um), que vale para os AJAX das linhas desta página (:func:`_pdfs`).
 
     O POST copia o do navegador: só com os parâmetros da tabela e o ViewState,
     o portal devolve sempre a página 1 (#287). O ``_first`` só vale com o
@@ -404,7 +446,7 @@ def _paginate(
 
     resp = request_fn("POST", BASE_URL, data=data, headers=_HEADERS_AJAX, perfil="cjsg")
     resp.encoding = "utf-8"
-    return _extract_cdata(resp.text, datatable_id, page)
+    return _extract_cdata(resp.text, datatable_id, page), _viewstate_da_resposta(resp.text)
 
 
 def _div_da_tabela(doc: HtmlElement, dtid: str, nome: str) -> HtmlElement:
@@ -469,26 +511,231 @@ def _resultados(html: str) -> tuple[int, set[tuple[str, str]]]:
     return len(_RESULTADO_RE.findall(html)), set(_LINHA_RE.findall(html))
 
 
+# O PDF da monocrática: o AJAX ``tabChange`` do acordeão "INTEIRO TEOR" devolve
+# nos ``args`` do PrimeFaces (``<extension type="args">``, com as aspas em
+# ``&#34;``) a URL ``/documento?t=<token>``, que o ``jurisDocumento.carregarFrame``
+# do portal põe no ``iframe``. O token só sai para a linha da página em que a
+# tabela está no servidor, com o ViewState dela, e expira (com cerca de 70
+# minutos deu HTTP 410; 24/12/2026). Depois de paginar, o AJAX de uma linha da
+# página anterior devolveu, sem erro, o PDF de outro processo; por isso o
+# download confere o número do processo no nome do arquivo (``Content-Disposition:
+# ...; filename="InteiroTeor-<cnj>.pdf"``).
+_ARGS_RE = re.compile(r'<extension[^>]*\btype="args"[^>]*>(.*?)</extension>', re.DOTALL)
+_PROCESSO_NO_NOME_RE = re.compile(r"filename=\"?[^\";]*?(\d{20})")
+PASTA_DOS_PDFS = "inteiro_teor"
+
+
+class InteiroTeorIndisponivelError(RespostaSemPdfError):
+    """O portal respondeu ao pedido do PDF da monocrática com outra coisa; nada é gravado (``nao_pdf``)."""
+
+
+class _Monocratica(NamedTuple):
+    """Uma monocrática da página, com o processo (só os dígitos) e os ids do acordeão "INTEIRO TEOR", se ele vem."""
+
+    indice: str
+    processo: str
+    acordeao: str | None
+    aba: str | None
+
+
+def _monocraticas(html: str) -> list[_Monocratica]:
+    """As monocráticas de ``html`` fora de segredo de justiça, que vem sem o acordeão do inteiro teor."""
+    monocraticas = []
+    for div in css_select(parse_html(html), 'div[id^="resultados"]'):
+        linha = linha_da_tabela(div)
+        if linha is None or linha[0] != _MONOCRATICAS or css_first(div, "span.segredoJustica") is not None:
+            continue
+        acordeao = css_first(div, "div.ui-accordion[id]")
+        aba = None if acordeao is None else css_first(acordeao, 'div.ui-accordion-header[id$="_header"]')
+        processo = clean_cnj(_parse_result_div(div).get("processo") or "")
+        if acordeao is None or aba is None:
+            monocraticas.append(_Monocratica(linha[1], processo, None, None))
+        else:
+            id_da_aba = str(aba.get("id")).removesuffix("_header")
+            monocraticas.append(_Monocratica(linha[1], processo, str(acordeao.get("id")), id_da_aba))
+    return monocraticas
+
+
+def _url_do_pdf(request_fn: RequestFn, form: dict, monocratica: _Monocratica) -> tuple[str, str | None]:
+    """Abre o acordeão do inteiro teor, como o clique, e devolve a URL do PDF e o ViewState da resposta.
+
+    Raises:
+        PaginaInesperadaError: A linha vem sem o acordeão, ou a resposta não
+            traz ``documentoUrl`` nos ``args``.
+    """
+    acordeao, aba = monocratica.acordeao, monocratica.aba
+    if acordeao is None or aba is None:
+        raise PaginaInesperadaError(
+            f"TJRR: a monocrática do processo {monocratica.processo}, fora de segredo de justiça, "
+            'veio sem o acordeão "INTEIRO TEOR", de onde sai o PDF.',
+            tribunal="TJRR",
+            etapa="inteiro teor",
+            url=BASE_URL,
+        )
+    data = {
+        **form,
+        "javax.faces.partial.ajax": "true",
+        "javax.faces.source": acordeao,
+        "javax.faces.partial.execute": acordeao,
+        "javax.faces.behavior.event": "tabChange",
+        "javax.faces.partial.event": "tabChange",
+        f"{acordeao}_newTab": aba,
+        f"{acordeao}_tabindex": "0",
+        f"{acordeao}_active": "0",
+        "formPesquisa": "formPesquisa",
+    }
+    resp = request_fn("POST", BASE_URL, data=data, headers=_HEADERS_AJAX, perfil="cjsg")
+    resp.encoding = "utf-8"
+    args = _ARGS_RE.search(resp.text)
+    url = json.loads(html_lib.unescape(args.group(1))).get("documentoUrl") if args else None
+    if not url:
+        raise PaginaInesperadaError(
+            f"TJRR: o acordeão do inteiro teor da monocrática do processo {monocratica.processo} "
+            "não devolveu a URL do PDF (documentoUrl).",
+            tribunal="TJRR",
+            etapa="inteiro teor",
+            url=BASE_URL,
+        )
+    return urljoin(BASE_URL, url), _viewstate_da_resposta(resp.text)
+
+
+def _gravar_pdf(request_fn: RequestFn, url: str, monocratica: _Monocratica, pasta: Path) -> str:
+    """Baixa o PDF de ``url``, confere que é do processo da linha e o grava; devolve o caminho.
+
+    O nome leva o processo e o começo do sha256 do PDF: o portal não dá à
+    decisão um código estável, e o índice da linha muda com a busca.
+
+    Raises:
+        InteiroTeorIndisponivelError: A resposta não é PDF.
+        PaginaInesperadaError: O nome do arquivo não traz o processo da linha.
+    """
+    resp = request_fn("GET", url, headers=_HEADERS_DO_PORTAL, perfil="cjsg")
+    if not tem_cabecalho_pdf(resp.content):
+        raise InteiroTeorIndisponivelError(mensagem_sem_pdf("O TJRR", resp))
+    nome = _PROCESSO_NO_NOME_RE.search(resp.headers.get("Content-Disposition", ""))
+    if nome is None or nome.group(1) != monocratica.processo:
+        raise PaginaInesperadaError(
+            f"TJRR: o PDF pedido para a monocrática do processo {monocratica.processo} veio como "
+            f"{resp.headers.get('Content-Disposition')!r}, sem o número dele; nada foi gravado.",
+            tribunal="TJRR",
+            etapa="inteiro teor",
+            url=url,
+        )
+    destino = pasta / f"{monocratica.processo}_{hashlib.sha256(resp.content).hexdigest()[:16]}.pdf"
+    return str(gravar_arquivo(resp.content, destino))
+
+
+def _motivo_da_monocratica(exc: BaseException) -> str:
+    """O motivo da falha do PDF de uma monocrática; a que encerra a coleta (disco, bloqueio) sobe como veio."""
+    if not falha_vira_linha(exc):
+        raise exc
+    return motivo_falha_ou_inesperada(exc)
+
+
+@dataclass
+class _BaixarPdfs:
+    """Baixa os PDFs das monocráticas de uma página, na sessão da busca (:meth:`__call__`).
+
+    ``falhas`` junta as da busca inteira, para um aviso só no fim (:meth:`avisar_falhas`).
+    """
+
+    request_fn: RequestFn
+    form: dict
+    pasta: Path
+    pedido: Callable[[], AbstractContextManager[object]]
+    falhas: list[str] = field(default_factory=list)
+
+    def __call__(self, html: str, viewstate: str | None) -> dict[str, dict]:
+        """O caminho e o motivo de falha do PDF de cada monocrática de ``html``, pelo índice da linha.
+
+        ``viewstate`` é o da resposta que trouxe ``html``; ``None`` vale o do ``form``.
+        """
+        form = self.form if viewstate is None else {**self.form, "javax.faces.ViewState": viewstate}
+        pdfs = {}
+        for monocratica in _monocraticas(html):
+            caminho = None
+            with capturar_falha_do_item(_motivo_da_monocratica) as falha:
+                with self.pedido():
+                    url, viewstate = _url_do_pdf(self.request_fn, form, monocratica)
+                if viewstate is not None:
+                    form = {**form, "javax.faces.ViewState": viewstate}
+                with self.pedido():
+                    caminho = _gravar_pdf(self.request_fn, url, monocratica, self.pasta)
+            motivo = falha.motivo if falha.falhou else None
+            if motivo:
+                self.falhas.append(falha_de_processo(format_cnj(monocratica.processo, strict=False), motivo))
+            pdfs[monocratica.indice] = {"caminho": caminho, "motivo": motivo}
+        return pdfs
+
+    def avisar_falhas(self) -> None:
+        """O ``UserWarning`` das falhas da busca, um só, depois de gravadas as páginas."""
+        avisar_falhas(
+            self.falhas,
+            "TJRRScraper.cjsg",
+            "PDF(s) de decisão monocrática",
+            "As linhas correspondentes saem com caminho_inteiro_teor None.",
+        )
+
+
+def _com_os_pdfs(html: str, pdfs: dict[str, dict]) -> str:
+    """A página com o ``script`` que o parser lê (:data:`~.parse.ID_DOS_PDFS`)."""
+    # ``<\/`` mantém o JSON válido e impede que um caminho com ``</script>`` feche o elemento.
+    dados = json.dumps(pdfs, ensure_ascii=False).replace("</", "<\\/")
+    return f'{html}<script type="application/json" id="{ID_DOS_PDFS}">{dados}</script>'
+
+
 def _download_page(
-    request_fn: RequestFn,
-    form: dict,
+    paginar: Callable[[int, str], tuple[str, str | None]],
     page: int,
     tables: list[tuple[str, int]],
     pedido: Callable[[], AbstractContextManager[object]],
+    pdfs: _BaixarPdfs | None = None,
 ) -> str:
     """Baixa a página ``page`` (2+) de cada tabela que a tem e junta o HTML.
 
-    Cada requisição de tabela sai dentro de ``pedido()``, o intervalo entre
+    ``paginar(page, datatable_id)`` é :func:`_paginate` com a sessão e o form
+    da busca. Cada requisição de tabela sai dentro de ``pedido()``, o intervalo entre
     as requisições da busca. A tabela cujo paginador termina antes de
     ``page`` fica de fora; a página além do fim das duas não chega aqui,
-    porque o laço a corta ao total.
+    porque o laço a corta ao total. Com ``pdfs``, os PDFs das monocráticas
+    são baixados logo depois da página delas, enquanto ela é a da tabela no
+    servidor.
     """
     alvos = [dtid for dtid, n_pags in tables if page <= n_pags]
-    partes = []
+    partes, baixados = [], {}
     for dtid in alvos:
         with pedido():
-            partes.append(_paginate(request_fn, form, page, dtid))
-    return "".join(partes)
+            parte, viewstate = paginar(page, dtid)
+        partes.append(parte)
+        if pdfs is not None and dtid.endswith(f":{_MONOCRATICAS}"):
+            baixados = pdfs(parte, viewstate)
+    html = "".join(partes)
+    return html if pdfs is None else _com_os_pdfs(html, baixados)
+
+
+def _pagina_sem_os_pdfs(retomada: Retomada, numero: int) -> bool:
+    """O ``refazer`` do laço: a página gravada com um PDF que sumiu ou com uma falha passageira.
+
+    O token do PDF só sai na página da busca em que a linha está, e por isso
+    a página inteira é refeita. A falha que se repete fica fora, como no laço
+    de itens (:data:`~juscraper.core.failures.MOTIVOS_DEFINITIVOS`).
+    """
+    motivos = retomada.valores_gravados(numero, COLUNA_MOTIVO_FALHA)
+    passageira = any(motivo and motivo not in MOTIVOS_DEFINITIVOS for motivo in motivos)
+    return passageira or arquivo_sumiu(COLUNA_CAMINHO_INTEIRO_TEOR, retomada, numero)
+
+
+def _pasta_dos_pdfs(diretorio: str | Path, retomada: Retomada | None) -> Path:
+    """A pasta dos PDFs; com ``retomada``, absoluta, para que retomar de outra pasta corrente ache os gravados."""
+    pasta = Path(diretorio) / PASTA_DOS_PDFS
+    return pasta if retomada is None else pasta.absolute()
+
+
+def _form_da_paginacao(doc: HtmlElement, n_pags: int, pdfs: _BaixarPdfs | None) -> dict:
+    """O form da página 1 que a paginação ecoa: o dos PDFs, se já lido, e nenhum sem página 2."""
+    if pdfs is not None:
+        return pdfs.form
+    return _pagination_form(doc) if n_pags > 1 else {}
 
 
 def cjsg_download_manager(
@@ -512,23 +759,35 @@ def cjsg_download_manager(
     Raises:
         PaginaInesperadaError: Os casos listados no ``cjsg`` do raspador.
     """
-    if coleta_completa(retomada, inp.paginas_normalizadas, None, tribunal="TJRR"):
+    paginas = inp.paginas_normalizadas
+    refazer = None if inp.diretorio is None else _pagina_sem_os_pdfs
+    if coleta_completa(retomada, paginas, None, refazer=refazer):
         return []
     form_fields = _get_form_fields(request_fn)
     first_html = _search(request_fn, form_fields, inp)
     # O intervalo vale entre as requisições de tabela, em ``_download_page``, a partir da busca, que acabou de chegar.
     intervalo = IntervaloEntrePedidos()
     intervalo.marcar_pedido()
-    paginas = inp.paginas_normalizadas
     exigir_pagina(first_html, _RESULTADOS, pagina=1, url=BASE_URL)
-    if paginas is not None and maior_pagina(paginas) == 1 and retomada is None:
-        # Só a página 1: nada a contar nem a paginar. Com retomada, ela segue
-        # para o laço comum, que a grava na pasta.
+    # Só a página 1: nada a contar nem a paginar. Com retomada, ela segue para
+    # o laço comum, que a grava na pasta.
+    so_a_1 = paginas is not None and maior_pagina(paginas) == 1 and retomada is None
+    if so_a_1 and inp.diretorio is None:
         return [first_html]
-
-    # A busca abre na página 1, e dela saem o total e o form das demais: um
-    # parse só para os dois.
+    # A busca abre na página 1, e dela saem o total, o form das demais e o dos
+    # PDFs: um parse só para os três.
     doc = parse_html(first_html)
+    pedido = partial(intervalo.pedido, sleep_time)
+    pdfs = None
+    if inp.diretorio is not None:
+        pdfs = _BaixarPdfs(request_fn, _pagination_form(doc), _pasta_dos_pdfs(inp.diretorio, retomada), pedido)
+        # Os PDFs da página 1 saem antes de qualquer paginação, enquanto ela é a das tabelas no servidor. Com
+        # retomada, saem também com a página 1 já gravada: se o total mudou, o laço a grava de novo desta.
+        first_html = _com_os_pdfs(first_html, pdfs(first_html, None) if pagina_pedida(paginas, 1) else {})
+        if so_a_1:
+            pdfs.avisar_falhas()
+            return [first_html]
+
     tables = _datatables_with_pages(first_html, doc)
     if not tables:
         raise PaginaInesperadaError(
@@ -540,15 +799,16 @@ def cjsg_download_manager(
             url=BASE_URL,
         )
     n_pags = max([1, *(n for _, n in tables)])
-    form = _pagination_form(doc) if n_pags > 1 else {}
+    form = _form_da_paginacao(doc, n_pags, pdfs)
+    paginar = partial(_paginate, request_fn, form)
 
     def buscar(pagina: int) -> str:
-        return _download_page(request_fn, form, pagina, tables, partial(intervalo.pedido, sleep_time))
+        return _download_page(paginar, pagina, tables, pedido, pdfs)
 
     # Sem total de resultados: o paginador de cada tabela publica só o de
     # páginas, "(1 of N)", e a busca vazia também traz "(1 of 1)"; por isso a
     # página única sem linhas não se distingue dela.
-    return baixar_paginas_pedidas(
+    baixadas = baixar_paginas_pedidas(
         paginas,
         buscar,
         Contagem(n_pags=n_pags, n_resultados=None),
@@ -559,5 +819,9 @@ def cjsg_download_manager(
             pagina_1=first_html,
             itens_da_pagina=_resultados,
             retomada=retomada,
+            refazer=refazer,
         ),
     )
+    if pdfs is not None:
+        pdfs.avisar_falhas()
+    return baixadas

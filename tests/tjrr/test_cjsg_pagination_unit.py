@@ -289,22 +289,34 @@ def paginate_calls(mocker) -> list:
 
     def fake(_request_fn, _form, page, datatable_id):
         calls.append((page, datatable_id))
-        return _pagina_falsa(datatable_id, page)
+        return _pagina_falsa(datatable_id, page), None
 
     mocker.patch.object(download, "_paginate", fake)
     mocker.patch("time.sleep")
     return calls
 
 
-def test_download_page_pages_both_tables_and_joins(paginate_calls):
-    out = _download_page(_no_request, {}, 2, [("a", 5), ("a2", 3)], contextlib.nullcontext)
-    assert paginate_calls == [(2, "a"), (2, "a2")]
+def _paginar_falso(chamadas: list):
+    """``paginar`` de ``_download_page`` que anota ``(page, datatable_id)`` e devolve uma linha falsa."""
+
+    def paginar(page, datatable_id):
+        chamadas.append((page, datatable_id))
+        return _pagina_falsa(datatable_id, page), None
+
+    return paginar
+
+
+def test_download_page_pages_both_tables_and_joins():
+    chamadas: list = []
+    out = _download_page(_paginar_falso(chamadas), 2, [("a", 5), ("a2", 3)], contextlib.nullcontext)
+    assert chamadas == [(2, "a"), (2, "a2")]
     assert out == _pagina_falsa("a", 2) + _pagina_falsa("a2", 2)
 
 
-def test_download_page_skips_table_past_its_end(paginate_calls):
-    _download_page(_no_request, {}, 4, [("a", 5), ("a2", 3)], contextlib.nullcontext)
-    assert paginate_calls == [(4, "a")]
+def test_download_page_skips_table_past_its_end():
+    chamadas: list = []
+    _download_page(_paginar_falso(chamadas), 4, [("a", 5), ("a2", 3)], contextlib.nullcontext)
+    assert chamadas == [(4, "a")]
 
 
 def test_manager_pagina_alem_das_duas_tabelas_vai_para_o_log(mocker, paginate_calls, caplog):
@@ -371,7 +383,7 @@ def test_manager_le_o_form_da_pagina_1_uma_vez(mocker):
 
     def fake(_request_fn, form, page, datatable_id):
         recebidos.append(form)
-        return _pagina_falsa(datatable_id, page)
+        return _pagina_falsa(datatable_id, page), None
 
     mocker.patch.object(download, "_paginate", fake)
     _baixar(range(1, 4))
@@ -394,7 +406,7 @@ def test_manager_parseia_o_html_da_pagina_1_uma_vez(mocker, paginas):
     mocker.patch.object(download, "_search", return_value=html)
     mocker.patch.object(download, "_get_total_pages", return_value=3)
     mocker.patch("time.sleep")
-    mocker.patch.object(download, "_paginate", side_effect=lambda _r, _f, page, dtid: _pagina_falsa(dtid, page))
+    mocker.patch.object(download, "_paginate", side_effect=lambda _r, _f, page, dtid: (_pagina_falsa(dtid, page), None))
     parse = mocker.spy(download, "parse_html")
     form = mocker.spy(download, "_pagination_form")
     out = _baixar(paginas)
@@ -430,12 +442,12 @@ def test_manager_resposta_que_nao_e_a_pagina_de_resultados_levanta(mocker, pagin
 
 
 def _manager_com_paginas(mocker, paginate) -> None:
-    """Página 1 com um resultado, 3 páginas na tabela ``t`` e ``paginate`` no lugar de ``_paginate``."""
+    """Página 1 com um resultado, 3 páginas na tabela ``t`` e ``paginate`` no lugar do HTML de ``_paginate``."""
     mocker.patch.object(download, "_get_form_fields", return_value={})
     mocker.patch.object(download, "_search", return_value=_P1)
     mocker.patch.object(download, "_datatables_with_pages", return_value=[("t", 3)])
     mocker.patch.object(download, "_pagination_form", return_value={})
-    mocker.patch.object(download, "_paginate", side_effect=paginate)
+    mocker.patch.object(download, "_paginate", side_effect=lambda *args: (paginate(*args), None))
     mocker.patch("time.sleep")
 
 

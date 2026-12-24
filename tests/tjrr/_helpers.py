@@ -8,10 +8,12 @@ utilitárias, não fixtures pytest.
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
+from urllib.parse import parse_qs, urlsplit
 
 import responses
 
-from tests._helpers import load_sample, urlencoded_body_subset_matcher
+from tests._helpers import corpo_enviado, load_sample, urlencoded_body_subset_matcher
 
 INDEX_URL = "https://jurisprudencia.tjrr.jus.br/index.xhtml"
 
@@ -111,3 +113,72 @@ def add_page_2_ajax() -> None:
         "10",
         get_datatable_id("dataTablePesquisa2"),
     )
+
+
+# O portal com os PDFs das monocráticas (``diretorio``): a busca de step_02, a
+# página 2 das duas tabelas, o ``tabChange`` do acordeão de cada monocrática,
+# com a URL do sample trocada por uma por linha, e o PDF de cada uma.
+DOCUMENTO_URL = "https://jurisprudencia.tjrr.jus.br/documento"
+_TOKEN_DO_SAMPLE = "53baaa45d0f74a348c48b3d3f09eecc6"
+_LINHA_DO_ACORDEAO = re.compile(r":dataTablePesquisa2:(\d+):")
+
+
+def processos_das_monocraticas() -> dict[str, str]:
+    """O processo (só os dígitos) de cada monocrática de step_02 e step_04, pelo índice da linha."""
+    from juscraper.courts.tjrr.download import _extract_cdata, _monocraticas  # noqa: PLC0415 - só nos testes de PDF
+
+    pagina_2 = _extract_cdata(
+        load_sample("tjrr", "cjsg/step_04_pagina_02_monocraticas.xml"), get_datatable_id("dataTablePesquisa2")
+    )
+    return {
+        m.indice: m.processo for html in (load_sample("tjrr", "cjsg/step_02_search.html"), pagina_2)
+        for m in _monocraticas(html)
+    }
+
+
+def pdf_da_linha(indice: str) -> bytes:
+    """O PDF falso da monocrática ``indice``, distinto por linha."""
+    return b"%PDF-1.4\n% monocratica " + indice.encode() + b"\n"
+
+
+def tabchange(indice: str) -> str:
+    """A resposta ao ``tabChange`` do sample, com a URL do PDF da linha ``indice``."""
+    return load_sample("tjrr", "cjsg/pdf_monocratica_tabchange.xml").replace(_TOKEN_DO_SAMPLE, f"linha{indice}")
+
+
+def registrar_portal_com_pdfs(
+    processo_no_pdf: Callable[[str], str] | None = None, busca: str | None = None
+) -> None:
+    """Registra o portal inteiro da busca "dano moral" de duas páginas, com os PDFs das monocráticas.
+
+    ``processo_no_pdf`` dá o processo do ``Content-Disposition`` de cada linha;
+    sem ele, o da própria linha. ``busca`` troca a página 1 de step_02.
+    """
+    processos = processos_das_monocraticas()
+    add_get_initial()
+
+    def post(request) -> tuple[int, dict, str]:
+        corpo = parse_qs(corpo_enviado(request))
+        evento = corpo.get("javax.faces.behavior.event", [None])[0]
+        if evento == "tabChange":
+            match = _LINHA_DO_ACORDEAO.search(corpo["javax.faces.source"][0])
+            assert match is not None
+            return 200, {"Content-Type": "text/xml; charset=UTF-8"}, tabchange(match.group(1))
+        if evento == "page":
+            monocraticas = corpo["javax.faces.source"][0].endswith("dataTablePesquisa2")
+            sample = "step_04_pagina_02_monocraticas.xml" if monocraticas else "step_03_pagina_02.xml"
+            return 200, {"Content-Type": "text/xml; charset=UTF-8"}, load_sample("tjrr", f"cjsg/{sample}")
+        pagina_1 = load_sample("tjrr", "cjsg/step_02_search.html") if busca is None else busca
+        return 200, {"Content-Type": "text/html; charset=UTF-8"}, pagina_1
+
+    def pdf(request) -> tuple[int, dict, bytes]:
+        indice = parse_qs(urlsplit(request.url).query)["t"][0].removeprefix("linha")
+        processo = processo_no_pdf(indice) if processo_no_pdf else processos[indice]
+        cabecalhos = {
+            "Content-Type": "application/pdf",
+            "Content-Disposition": f'inline; filename="InteiroTeor-{processo}.pdf"',
+        }
+        return 200, cabecalhos, pdf_da_linha(indice)
+
+    responses.add_callback(responses.POST, INDEX_URL, callback=post)
+    responses.add_callback(responses.GET, DOCUMENTO_URL, callback=pdf)
