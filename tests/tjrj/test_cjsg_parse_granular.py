@@ -137,12 +137,21 @@ def test_decisoes_do_processo_com_a_da_linha_primeiro():
 
 
 def test_decisao_em_segredo_sai_sem_arq_ged_na_lista():
+    """O segredo da decisão esconde a chave dela; o do resultado, a de todas as decisões dele."""
     pagina = _pagina("xhr_single_page.json")
-    pagina["DocumentosConsulta"][0]["Decisoes"][1]["IndSegJust"] = True
+    primeiro, segundo = pagina["DocumentosConsulta"]
+    primeiro["Decisoes"][1]["IndSegJust"] = True
+    segundo["IndSegJust"] = True
 
-    decisoes = cjsg_parse([pagina])["decisoes"][0]
+    decisoes = cjsg_parse([pagina])["decisoes"]
 
-    assert [d["arq_ged"] is None for d in decisoes] == [False, True, False]
+    assert [[d["arq_ged"] is None for d in lista] for lista in decisoes] == [[False, True, False], [True] * 3]
+
+
+def test_na_turma_recursal_a_decisao_da_lista_tem_a_chave_do_voto_como_a_linha():
+    df = cjsg_parse([_pagina("xhr_turma_recursal.json")])
+
+    assert [lista[0]["arq_ged"] for lista in df["decisoes"]] == list(df["arq_ged"])
 
 
 def test_sem_publicacao_na_propria_decisao_a_data_fica_vazia():

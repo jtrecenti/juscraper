@@ -49,14 +49,22 @@ def _arq_ged(doc: dict) -> str | None:
     No segredo, o JSON traz a chave, mas a página do portal põe "em Segredo
     de Justiça" no lugar do link; a chave não sai para que ninguém peça o
     documento que o portal não oferece.
+
+    Na Turma Recursal, é a do voto. O resultado a traz em ``ArqGed``; a
+    decisão de ``Decisoes``, em ``VotoJulgamento``, e o ``ArqGed`` dela é o
+    da súmula do julgamento, de uma página.
     """
     if doc.get("IndSegJust") is not False:
         return None
-    return doc.get("ArqGed") or None
+    votos = doc.get("VotoJulgamento")
+    return (votos[0] if votos else doc).get("ArqGed") or None
 
 
 def _campos_da_decisao(doc: dict) -> dict[str, Any]:
-    """Os campos que o portal manda iguais no resultado e em cada decisão da lista ``Decisoes`` dele."""
+    """Os campos comuns ao resultado e a cada decisão da lista ``Decisoes`` dele.
+
+    Os nomes são os mesmos, e os valores nem sempre: ver :func:`_linha` e :func:`_arq_ged`.
+    """
     return {
         "cod_documento": doc.get("CodDoc"),
         "tipo_documento": doc.get("DescrTipDoc"),
@@ -72,7 +80,8 @@ def _linha(doc: dict) -> dict[str, Any]:
     """A linha de um resultado.
 
     O portal deixa ``DtHrPubl`` do resultado na data zero; a publicação sai
-    da decisão de mesmo ``CodDoc`` em ``Decisoes``.
+    da decisão de mesmo ``CodDoc`` em ``Decisoes``. O segredo de justiça do
+    resultado vale para todas as decisões dele.
     """
     linha = _campos_da_decisao(doc)
     decisoes = [_campos_da_decisao(decisao) for decisao in doc.get("Decisoes") or []]
@@ -80,6 +89,9 @@ def _linha(doc: dict) -> dict[str, Any]:
         linha["data_publicacao"] = next(
             (d["data_publicacao"] for d in decisoes if d["cod_documento"] == linha["cod_documento"]), None
         )
+    if doc.get("IndSegJust") is not False:
+        for decisao in decisoes:
+            decisao["arq_ged"] = None
     return linha | {
         "processo": doc.get("NumProcCnj") or doc.get("Processo"),
         "numero_antigo": doc.get("NumAntigo"),

@@ -137,7 +137,9 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
             >>> df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024,
             ...                paginas=range(1, 3))
 
-            Uma linha por decisão, que o :meth:`baixar_acordaos` também aceita:
+            Uma linha por decisão, que o :meth:`baixar_acordaos` também aceita.
+            Ficam de fora as linhas sem ``decisoes``, como as gravadas numa
+            pasta de ``retomada`` antes de a coluna existir:
 
             >>> import pandas as pd
             >>> todas = pd.json_normalize(df.to_dict("records"), "decisoes", "processo")
@@ -150,7 +152,7 @@ class TJRJScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJRJ]):
         É o documento do link "Íntegra" da página de resultados, num pedido
         só, sem login e sem captcha. Na Turma Recursal (``origem="4"``), é o
         voto; a súmula do julgamento, de uma página, é outro documento, que
-        está em ``decisoes``. Os PDFs
+        só aparece na lista ``Decisoes`` do :meth:`cjsg_download`. Os PDFs
         antigos podem ser imagem digitalizada, sem texto: os três de 2003
         conferidos em 24/12/2026 eram. O PDF que já está no destino volta sem
         pedido.
