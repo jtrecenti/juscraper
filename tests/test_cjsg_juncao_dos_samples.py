@@ -6,6 +6,7 @@ devolvido pelo ``cjsg`` falso do raspador; ``jus.cjsg`` junta todos. Confere:
 - todo raspador com ``cjsg`` tem leitura de samples e entra na junção;
 - as colunas comuns (:data:`~juscraper.utils.varios_tribunais.COLUNAS_COMUNS`) abrem a tabela, cada uma no
   seu tipo em todo tribunal que a traz: o tribunal que passa a trazê-la entra na conferência sozinho;
+- a coluna ``tribunal`` fica para a sigla: só os de :data:`TRAZ_COLUNA_TRIBUNAL` a trazem no próprio ``cjsg``;
 - a coluna de mesmo nome em dois tribunais tem o mesmo tipo nos dois, fora de :data:`TIPOS_DIVERGENTES`.
   A coluna de um tribunal só fica de fora: o tipo dela não muda a junção.
 """
@@ -19,9 +20,12 @@ from numbers import Number
 import pandas as pd
 
 import juscraper as jus
+from juscraper.core.tabelas import juntar_tabelas
 from juscraper.utils.varios_tribunais import COLUNAS_COMUNS
+from tests._helpers import classe_da_sigla
 from tests._tooling import exigir_sem_sobra
 from tests.schemas._output_columns import LEITURAS, resultados_lidos
+from tests.schemas._registro import INPUT_SCHEMAS
 
 CJSG = sorted(sigla for sigla, endpoint in LEITURAS if endpoint == "cjsg")
 
@@ -43,9 +47,15 @@ TIPOS_DIVERGENTES: dict[str, str] = {
 }
 
 
+#: Tribunal cujo ``cjsg`` já traz a coluna ``tribunal``, que ``jus.cjsg`` passa a ``nome_tribunal``, com o motivo.
+#: A coluna é reservada à sigla: a lista só diminui.
+TRAZ_COLUNA_TRIBUNAL: dict[str, str] = {
+    "tjrs": "o nome por extenso que a API chama nome_tribunal; renomear no parser quebra a saída do TJRS.cjsg",
+}
+
+
 def _tabela_dos_samples(sigla: str) -> pd.DataFrame:
-    tabelas = [pd.DataFrame(lido) for lido in resultados_lidos(sigla, "cjsg").values()]
-    return pd.concat([tabela for tabela in tabelas if not tabela.empty], ignore_index=True)
+    return juntar_tabelas([pd.DataFrame(lido) for lido in resultados_lidos(sigla, "cjsg").values()], pd.DataFrame())
 
 
 def _tipo(valor: object) -> str | None:
@@ -60,17 +70,14 @@ def _tipo(valor: object) -> str | None:
 
 
 def test_todo_raspador_com_cjsg_tem_leitura_de_samples():
-    com_cjsg = sorted(
-        sigla for sigla in jus._SCRAPERS if callable(getattr(jus.scraper(sigla), "cjsg", None))  # noqa: SLF001 - o registro das siglas
-    )
-
-    assert com_cjsg == CJSG
+    assert sorted(sigla for sigla, endpoint in INPUT_SCHEMAS if endpoint == "cjsg") == CJSG
 
 
 def test_samples_de_todos_os_cjsg_se_juntam(mocker):
+    """Uma leitura dos samples para as três conferências: sem cache, o mutmut liga o parser a este teste."""
     tabelas = {sigla: _tabela_dos_samples(sigla) for sigla in CJSG}
     for sigla, tabela in tabelas.items():
-        mocker.patch.object(type(jus.scraper(sigla)), "cjsg", return_value=tabela)
+        mocker.patch.object(classe_da_sigla(sigla), "cjsg", return_value=tabela)
 
     junta = jus.cjsg(CJSG, "dano moral")
 
@@ -84,20 +91,20 @@ def test_samples_de_todos_os_cjsg_se_juntam(mocker):
     }
     assert sorted(fora_do_tipo) == []
 
+    com_tribunal = sorted(sigla for sigla, tabela in tabelas.items() if "tribunal" in tabela.columns)
+    exigir_sem_sobra("TRAZ_COLUNA_TRIBUNAL", TRAZ_COLUNA_TRIBUNAL, com_tribunal)
+    assert [sigla for sigla in com_tribunal if sigla not in TRAZ_COLUNA_TRIBUNAL] == []
 
-def test_coluna_de_mesmo_nome_tem_o_mesmo_tipo_em_todo_tribunal():
     tipos_por_tribunal: dict[str, dict[str, set[str]]] = defaultdict(dict)
-    for sigla in CJSG:
-        for coluna, valores in _tabela_dos_samples(sigla).items():
+    for sigla, tabela in tabelas.items():
+        for coluna, valores in tabela.items():
             if tipos := {tipo for valor in valores if (tipo := _tipo(valor)) is not None}:
                 tipos_por_tribunal[str(coluna)][sigla] = tipos
-
     divergentes = {
         coluna: {sigla: sorted(tipos) for sigla, tipos in por_tribunal.items()}
         for coluna, por_tribunal in tipos_por_tribunal.items()
         if len(por_tribunal) > 1 and len(set().union(*por_tribunal.values())) > 1
     }
-
     exigir_sem_sobra("TIPOS_DIVERGENTES", TIPOS_DIVERGENTES, divergentes)
     assert {coluna: tipos for coluna, tipos in divergentes.items() if coluna not in TIPOS_DIVERGENTES} == {}
 

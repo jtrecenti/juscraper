@@ -15,6 +15,7 @@ import pandas as pd
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError, causa_original
 from juscraper.core.failures import descrever_erro, repetir_resolve
+from juscraper.core.tabelas import COLUNA_DE_DATA, juntar_tabelas
 from juscraper.utils.params import apply_input_pipeline_search
 
 COLUNAS_COMUNS: tuple[str, ...] = (
@@ -124,11 +125,11 @@ def _conferir_nos_schemas(
     Os avisos do schema ficam para a chamada de cada tribunal, que os repete.
     """
     recusas = []
-    for sigla, raspador in raspadores.items():
-        datas = {nome: valor for nome, valor in filtros.items() if nome != "paginas"}
-        try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore")
+    datas = {nome: valor for nome, valor in filtros.items() if nome != "paginas"}
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for sigla, raspador in raspadores.items():
+            try:
                 apply_input_pipeline_search(
                     type(raspador).INPUT_CJSG,
                     f"jus.cjsg() no {sigla}",
@@ -137,8 +138,8 @@ def _conferir_nos_schemas(
                     kwargs={**datas, **_pasta(retomada, sigla)},
                     conferir_pesquisa=True,
                 )
-        except (TypeError, ValueError) as erro:
-            recusas.append(f"- {sigla}: {erro}")
+            except (TypeError, ValueError) as erro:
+                recusas.append(f"- {sigla}: {erro}")
     if recusas:
         raise ValueError("jus.cjsg(): a chamada foi recusada antes de qualquer pedido:\n" + "\n".join(recusas))
 
@@ -157,12 +158,11 @@ def _juntar(tabelas: list[_Tabela]) -> pd.DataFrame:
         for sigla, tabela in tabelas
     ]
     colunas = list(dict.fromkeys([*COLUNAS_COMUNS, *(coluna for tabela in lidas for coluna in tabela.columns)]))
-    cheias = [tabela for tabela in lidas if not tabela.empty]
-    junta = pd.concat(cheias, ignore_index=True) if cheias else pd.DataFrame()
+    junta = juntar_tabelas(lidas, pd.DataFrame())
     for coluna in colunas:
         if coluna not in junta.columns:
             # Coluna que só as tabelas vazias trazem: o ausente da de datas é ``NaT`` ("Datas na saída").
-            vazio = pd.NaT if coluna == "data" or coluna.startswith(("data_", "dt_")) else None
+            vazio = pd.NaT if COLUNA_DE_DATA.fullmatch(coluna) else None
             junta[coluna] = pd.Series([vazio] * len(junta), index=junta.index, dtype=object)
     return _texto_ausente_como_none(junta[colunas])
 

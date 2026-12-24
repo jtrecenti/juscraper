@@ -35,12 +35,11 @@ from typing import get_args
 import pandas as pd
 import pytest
 
+from juscraper.core.tabelas import COLUNA_DE_DATA
 from tests._tooling import exigir_sem_sobra
 from tests.schemas._output_columns import CASOS, LEITURAS, celulas, resultados_lidos
 from tests.schemas._registro import OUTPUT_SCHEMAS, resolve
 
-#: O nome da coluna de data que o juscraper dá; o nome da API (``dataJulgamento``) não casa.
-COLUNA_DE_DATA = re.compile(r"(data|dt)(_[a-z0-9_]+)?")
 #: O nome da coluna de data com hora, que sai em ``datetime``.
 COLUNA_DE_DATA_E_HORA = re.compile(r"data_hora(_[a-z0-9_]+)?")
 #: Cada parte do caminho com o nome que o juscraper dá; o bloco bruto da API (``_raw``, ``jurisprudenciaEmFoco``)

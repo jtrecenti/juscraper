@@ -17,10 +17,7 @@ import responses
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError
 from juscraper.utils.varios_tribunais import COLUNAS_COMUNS
-
-
-def _classe(sigla: str) -> type:
-    return type(jus.scraper(sigla))
+from tests._helpers import classe_da_sigla
 
 
 def _falsificar(mocker, respostas: dict[str, object]) -> dict[str, MagicMock]:
@@ -28,7 +25,7 @@ def _falsificar(mocker, respostas: dict[str, object]) -> dict[str, MagicMock]:
     mocks = {}
     for sigla, resposta in respostas.items():
         efeito = {"side_effect": resposta} if isinstance(resposta, Exception) else {"return_value": resposta}
-        mocks[sigla] = mocker.patch.object(_classe(sigla), "cjsg", autospec=True, **efeito)
+        mocks[sigla] = mocker.patch.object(classe_da_sigla(sigla), "cjsg", autospec=True, **efeito)
     return mocks
 
 
@@ -59,14 +56,16 @@ def test_coluna_tribunal_e_comuns_na_frente(mocker):
 
 def test_um_tribunal_por_vez_na_ordem_pedida_com_os_mesmos_parametros(mocker):
     ordem: list[str] = []
-    mocks = _falsificar(mocker, {"tjpr": _tabela([]), "tjsc": _tabela([])})
-    for sigla, mock in mocks.items():
 
-        def anotar(*_args: object, sigla: str = sigla, **_kwargs: object) -> pd.DataFrame:
+    def anotar(sigla: str) -> MagicMock:
+        def cjsg(*_args: object, **_kwargs: object) -> pd.DataFrame:
             ordem.append(sigla)
             return _tabela([])
 
-        mock.side_effect = anotar
+        mock: MagicMock = mocker.patch.object(classe_da_sigla(sigla), "cjsg", autospec=True, side_effect=cjsg)
+        return mock
+
+    mocks = {sigla: anotar(sigla) for sigla in ("tjpr", "tjsc")}
 
     jus.cjsg(["TJSC", "tjpr", "tjsc"], "dano", paginas=2, data_julgamento_inicio="01/01/2025")
 
@@ -74,19 +73,14 @@ def test_um_tribunal_por_vez_na_ordem_pedida_com_os_mesmos_parametros(mocker):
     for mock in mocks.values():
         _, pesquisa = mock.call_args.args
         assert pesquisa == "dano"
+        # Sem ``retomada``, nenhuma pasta vai ao tribunal.
         assert mock.call_args.kwargs == {"paginas": 2, "data_julgamento_inicio": "01/01/2025"}
-
-
-def test_sigla_em_texto(mocker):
-    _falsificar(mocker, {"tjsp": _tabela(["1"])})
-
-    assert jus.cjsg("tjsp", "dano")["tribunal"].tolist() == ["TJSP"]
 
 
 def test_tribunal_que_o_raspador_traz_vira_nome_tribunal(mocker):
     _falsificar(mocker, {"tjrs": _tabela(["1"], tribunal=["Tribunal de Justiça do RS"])})
 
-    df = jus.cjsg(["tjrs"], "dano")
+    df = jus.cjsg("tjrs", "dano")  # uma sigla só, em texto
 
     assert df["tribunal"].tolist() == ["TJRS"]
     assert df["nome_tribunal"].tolist() == ["Tribunal de Justiça do RS"]
@@ -214,14 +208,6 @@ def test_retomada_em_subpasta_por_tribunal(mocker, tmp_path):
 
     assert mocks["tjsp"].call_args.kwargs["retomada"] == Path(tmp_path) / "tjsp"
     assert mocks["tjpr"].call_args.kwargs["retomada"] == Path(tmp_path) / "tjpr"
-
-
-def test_sem_retomada_nao_passa_pasta(mocker):
-    mocks = _falsificar(mocker, {"tjsp": _tabela(["1"])})
-
-    jus.cjsg(["tjsp"], "dano")
-
-    assert "retomada" not in mocks["tjsp"].call_args.kwargs
 
 
 def test_filtro_fora_dos_comuns_e_recusado():
