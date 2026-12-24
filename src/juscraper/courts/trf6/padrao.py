@@ -7,6 +7,7 @@ from typing import Any
 import pandas as pd
 
 from ...utils.consulta_padrao import (
+    CHAVE,
     COLUNAS_PARTES,
     Tabelas,
     advogado,
@@ -45,7 +46,7 @@ def _parte(descricao: str) -> dict[str, Any]:
 def _partes(processos: pd.DataFrame) -> pd.DataFrame:
     """Uma linha por parte dos polos, do MPF e do perito; o eproc não diz o tipo da parte no polo."""
     linhas = [
-        {"id_cnj": item["id_cnj"], "processo": item["processo"], "polo": polo, "tipo": None,
+        {**{coluna: item[coluna] for coluna in CHAVE}, "polo": polo, "tipo": None,
          **_parte(str(item.get("descricao") or ""))}
         for coluna, polo in _POLOS.items()
         for item in linhas_da_lista(processos, coluna).to_dict("records")
@@ -63,16 +64,20 @@ def padronizar_cpopg(saida: pd.DataFrame) -> Tabelas:
     """
     processos = nao_encontrado_na_linha_so_com_numero(com_chave(saida))
     assuntos = linhas_da_lista(processos, "assuntos")
-    principal: dict[object, object] = {}
+    principal: dict[tuple[object, object], object] = {}
     if "principal" in assuntos:
-        for id_cnj, descricao, e_principal in zip(
-            assuntos["id_cnj"], assuntos["descricao"], assuntos["principal"], strict=True
+        for id_cnj, pagina, descricao, e_principal in zip(
+            assuntos["id_cnj"], assuntos["pagina"], assuntos["descricao"], assuntos["principal"], strict=True
         ):
             if e_principal == "Sim":
-                principal.setdefault(id_cnj, descricao)
+                principal.setdefault((id_cnj, pagina), descricao)
     movimentacoes = linhas_da_lista(processos, "movimentacoes", {"descricao": "movimento", "documentos": "documento"})
     if "documento" in movimentacoes:
         movimentacoes["documento"] = movimentacoes["documento"].where(movimentacoes["documento"] != _SEM_DOCUMENTO)
     resumo = sem_colunas(processos, [*_POLOS, "assuntos", "movimentacoes"])
-    resumo.insert(2, "assunto", [principal.get(id_cnj) for id_cnj in resumo["id_cnj"]])
+    resumo.insert(
+        len(CHAVE),
+        "assunto",
+        [principal.get(chave) for chave in zip(resumo["id_cnj"], resumo["pagina"], strict=True)],
+    )
     return padronizada(resumo, partes=_partes(processos), movimentacoes=movimentacoes, assuntos=assuntos)

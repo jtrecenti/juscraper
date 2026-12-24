@@ -87,7 +87,12 @@ def consultar_em_varios(
     tribunal; ``retomada`` e ``diretorio`` vão a cada um como a subpasta com a sigla dele.
     """
     roteamento = rotear(fabrica, metodo, processos)
-    _recusar_parametros_que_faltam(roteamento.rotulo, metodo, roteamento.raspadores, parametros)
+    try:
+        _recusar_parametros_que_faltam(roteamento.rotulo, metodo, roteamento.raspadores, parametros)
+    except ValueError:
+        for raspador in roteamento.raspadores.values():
+            _fechar(raspador)
+        raise
 
     def coletar(sigla: str, raspador: object) -> object:
         argumentos = {**parametros, **pasta(retomada, sigla)}
@@ -157,6 +162,11 @@ def _abrir_raspador(fabrica: Callable[[str], Any], metodo: Metodo, sigla: str, r
         roteamento.padroes[sigla] = padronizar
         return
     roteamento.sem_consulta[sigla] = f"o juscraper não tem o {metodo} do {sigla}"
+    _fechar(raspador)
+
+
+def _fechar(raspador: object) -> None:
+    """Fecha o raspador que não vai consultar (a sessão, o navegador)."""
     if callable(fechar := getattr(raspador, "close", None)):
         fechar()
 
@@ -259,12 +269,29 @@ def _posicao_dos_pedidos(roteamento: Roteamento) -> dict[tuple[object, object], 
 
 
 def _na_ordem(tabela: pd.DataFrame, posicao: dict[tuple[object, object], int]) -> pd.DataFrame:
-    """As linhas na ordem dos pedidos, sem mudar a ordem das de um mesmo número."""
+    """As linhas na ordem dos pedidos, sem mudar a ordem das de um mesmo número; ``pagina`` em ``Int64``.
+
+    A linha sem resposta já traz a posição do pedido em ``_posicao``: a do número inválido, que pode não
+    ser texto (nem chave de dicionário), não se procura.
+    """
+    if "pagina" in tabela:
+        tabela = tabela.assign(pagina=tabela["pagina"].astype("Int64"))
     if tabela.empty:
         return tabela.drop(columns="_posicao", errors="ignore")
-    chaves = zip(tabela["tribunal"], tabela["id_cnj"], strict=True)
-    ordem = pd.Series([posicao.get(chave, len(posicao)) for chave in chaves], index=tabela.index)
-    if "_posicao" in tabela:
-        ordem = pd.to_numeric(tabela["_posicao"]).fillna(ordem)
+    ordem = (
+        pd.to_numeric(tabela["_posicao"]).astype(float)
+        if "_posicao" in tabela
+        else pd.Series(float("nan"), index=tabela.index)
+    )
+    falta = ordem.isna()
+    achada = pd.Series(
+        [
+            posicao.get(chave, len(posicao))
+            for chave in zip(tabela.loc[falta, "tribunal"], tabela.loc[falta, "id_cnj"], strict=True)
+        ],
+        index=tabela.index[falta],
+        dtype=float,
+    )
+    ordem = ordem.fillna(achada)
     tabela = tabela.assign(_ordem=ordem).sort_values("_ordem", kind="stable")
     return tabela.drop(columns=["_ordem", "_posicao"], errors="ignore").reset_index(drop=True)

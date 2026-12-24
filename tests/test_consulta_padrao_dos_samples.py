@@ -6,15 +6,20 @@ O roteamento entre tribunais, com raspadores falsos, fica em ``tests/test_proces
 """
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Any
+
 import pandas as pd
 import pytest
 
 from juscraper.common.cnj import CNJ_FORMATADO_RE
+from juscraper.courts.tjsp.cposg_parse import cposg_parse_manager
 from juscraper.utils.consulta_padrao import (
     COLUNAS_DAS_TABELAS,
+    padronizar_pje,
     participante_do_pje,
 )
-from tests._helpers import classe_da_sigla
+from tests._helpers import classe_da_sigla, load_sample
 from tests.schemas._output_columns import LEITURAS, resultados_lidos
 
 CONSULTAS = [
@@ -174,4 +179,92 @@ def test_partes_do_tjmg_com_os_advogados_em_nome_e_oab():
     ]
     assert partes["advogados"].tolist() == [
         [{"nome": "Advogada Um", "oab": "MG 1234"}, {"nome": "Advogado Dois", "oab": None}]
+    ]
+
+
+TJSP = "1000149-71.2024.8.26.0346"
+
+
+def _padrao(sigla: str, metodo: str) -> Any:
+    return getattr(classe_da_sigla(sigla), "PADRAO_DA_CONSULTA", {})[metodo]
+
+
+def test_cpopg_do_esaj_com_o_numero_pedido_e_uma_pagina_por_arquivo():
+    # O eSAJ grava uma página por processo do número (o processo e o incidente) na pasta do número pedido.
+    pasta = "/tmp/cpopg/10001497120248260346"
+    arquivos = [f"{pasta}/10001497120248260346_A.html", f"{pasta}/10001497120248260346_B.html"]
+    saida = {
+        "basicos": pd.DataFrame(
+            {"file_path": arquivos, "processo": [TJSP, "Cumprimento de sentença"], "classe": ["Comum", "Cumprimento"]}
+        ),
+        "partes": pd.DataFrame(
+            {"file_path": [arquivos[1], arquivos[0]], "tipo": ["Exequente", "Autor"], "nome": ["B", "A"],
+             "advogados": [["Adv B"], ["Adv A"]]}
+        ),
+    }
+
+    tabelas = _padrao("tjsp", "cpopg")(saida)
+
+    assert tabelas["processos"][["id_cnj", "processo", "pagina"]].to_dict("records") == [
+        {"id_cnj": TJSP, "processo": TJSP, "pagina": 1},
+        {"id_cnj": TJSP, "processo": "Cumprimento de sentença", "pagina": 2},
+    ]
+    assert tabelas["partes"][["processo", "pagina", "polo", "nome", "advogados"]].to_dict("records") == [
+        {"processo": "Cumprimento de sentença", "pagina": 2, "polo": None, "nome": "B",
+         "advogados": [{"nome": "Adv B", "oab": None}]},
+        {"processo": TJSP, "pagina": 1, "polo": None, "nome": "A", "advogados": [{"nome": "Adv A", "oab": None}]},
+    ]
+
+
+def test_cposg_do_tjsp_traz_o_numero_pedido_da_pasta(tmp_path: Path):
+    # O cabeçalho do sample traz outro número: id_cnj é o pedido, o da pasta; processo, o da página.
+    pasta = tmp_path / "10001497120248260346"
+    pasta.mkdir()
+    (pasta / "10001497120248260346_cd_processo_X.html").write_text(
+        load_sample("tjsp", "cposg/show_com_incidentes.html"), encoding="utf-8"
+    )
+
+    tabela = cposg_parse_manager(str(tmp_path))
+
+    assert tabela[["id_cnj", "processo"]].to_dict("records") == [
+        {"id_cnj": TJSP, "processo": "0022175-24.2003.8.26.0344"}
+    ]
+
+
+def test_cposg_do_tjsp_advogado_fica_na_parte_da_pagina_dele():
+    def partes(nome: str) -> list[dict[str, object]]:
+        return [
+            {"id_parte": 1, "parte": "Apelante", "papel": "Apelante", "nome": nome},
+            {"id_parte": 1, "parte": "Apelante", "papel": "Advogado", "nome": f"Adv de {nome}"},
+        ]
+
+    # O processo e o incidente do mesmo número, com o mesmo processo no cabeçalho.
+    saida = pd.DataFrame(
+        {"id_cnj": [TJSP, TJSP], "id_original": [TJSP, TJSP], "processo": [TJSP, TJSP],
+         "classe": ["Apelação Cível", "Embargos de Declaração Cível"], "partes": [partes("A"), partes("B")]}
+    )
+
+    tabelas = _padrao("tjsp", "cposg")(saida)
+
+    assert tabelas["processos"]["pagina"].tolist() == [1, 2]
+    assert tabelas["partes"][["pagina", "nome", "advogados"]].to_dict("records") == [
+        {"pagina": 1, "nome": "A", "advogados": [{"nome": "Adv de A", "oab": None}]},
+        {"pagina": 2, "nome": "B", "advogados": [{"nome": "Adv de B", "oab": None}]},
+    ]
+
+
+def test_pecas_do_pje_viram_tabelas():
+    saida = pd.DataFrame(
+        {"id_cnj": ["08001234520234058300"], "processo": ["0800123-45.2023.4.05.8300"],
+         "pecas": [["/pecas/a.pdf", "/pecas/b.pdf"]],
+         "pecas_falhas": [[{"id": "3", "motivo_falha": "http_404"}]]}
+    )
+
+    tabelas = padronizar_pje(saida)
+
+    assert "pecas" not in tabelas["processos"]
+    assert "pecas_falhas" not in tabelas["processos"]
+    assert tabelas["pecas"]["arquivo"].tolist() == ["/pecas/a.pdf", "/pecas/b.pdf"]
+    assert tabelas["pecas_falhas"][["id_cnj", "id", "motivo_falha"]].to_dict("records") == [
+        {"id_cnj": "0800123-45.2023.4.05.8300", "id": "3", "motivo_falha": "http_404"}
     ]

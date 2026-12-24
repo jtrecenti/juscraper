@@ -4,6 +4,7 @@ from __future__ import annotations
 import pandas as pd
 
 from ...utils.consulta_padrao import (
+    CHAVE,
     Tabelas,
     advogado,
     advogados_da_coluna,
@@ -23,6 +24,6 @@ def padronizar_cposg(saida: pd.DataFrame) -> Tabelas:
     processos = com_chave(saida)
     partes = linhas_da_lista(processos, "partes")
     if "advogados" in partes:
-        partes.insert(2, "polo", None)
+        partes.insert(len(CHAVE), "polo", None)
         partes["advogados"] = advogados_da_coluna(partes, lambda item: advogado(item.get("nome"), item.get("oab")))
     return padronizada(sem_colunas(processos, ["partes"]), partes=partes)

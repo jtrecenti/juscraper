@@ -572,7 +572,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
         Returns:
             Uma linha por processo pedido, e só por ele, com o número em
-                ``processo`` (``None`` na célula vazia), os dados do processo
+                ``processo`` (``None`` na célula vazia) e o pedido em ``id_cnj``
+                (o mesmo, salvo no incidente cujo cabeçalho não traz o
+                número), os dados do processo
                 (``data`` em ``date`` nas listas ``movimentacoes`` e
                 ``decisoes``) e ``motivo_falha``: ``None`` no processo
                 lido; no que falhou, os motivos do :meth:`cpopg`, em que
@@ -680,8 +682,9 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
                 subpasta ``cposg`` dela), ou a pasta de ``retomada``.
 
         Returns:
-            Uma linha por processo, com ``processo``, os dados do processo e
-                ``motivo_falha``.
+            Uma linha por processo, com ``processo``, ``id_cnj`` (o número da
+                pasta do arquivo, ``None`` no arquivo fora dela), os dados do
+                processo e ``motivo_falha``.
 
         Raises:
             FileNotFoundError: Quando ``path`` não existe.

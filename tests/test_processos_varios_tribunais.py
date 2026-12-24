@@ -40,7 +40,8 @@ TRF6 = "1005229-55.2023.4.06.3801"
 
 def _esaj(cnjs: list[str], **_kwargs: object) -> dict[str, pd.DataFrame]:
     """A saída do ``cpopg`` do eSAJ: tabelas ligadas a ``basicos`` por ``file_path``."""
-    arquivos = [f"/tmp/cpopg/{cnj}.html" for cnj in cnjs]
+    # Como o download do eSAJ: <pasta>/<cnj>/<cnj>_<código do processo>.html.
+    arquivos = [f"/tmp/cpopg/{cnj}/{cnj}_COD.html" for cnj in cnjs]
     return {
         "basicos": pd.DataFrame(
             {
@@ -238,6 +239,27 @@ def test_falha_de_um_tribunal_nao_descarta_os_outros(mocker):
     assert any("jus.cpopg(): falha no TJSP." in nota for nota in erro.value.falhas[0][2].__notes__)
 
 
+def test_sem_nenhum_tribunal_que_deu_certo_o_resultado_traz_os_numeros(mocker):
+    _falsificar(mocker, "cpopg", {"tjsp": requests.ConnectionError("caiu")})
+
+    with pytest.raises(ColetaParcialError, match=r"nenhum tribunal deu dados a \.resultado") as erro:
+        jus.cpopg(TJSP)
+
+    assert _tabelas(erro)["processos"]["motivo_falha"].tolist() == ["conexao"]
+
+
+def test_item_que_nem_texto_e_sai_entrada_invalida_sem_derrubar_a_juncao(mocker):
+    _falsificar(mocker, "cpopg", {"tjsp": _esaj})
+    pedidos: list[Any] = [TJSP, ["não", "é", "número"]]
+
+    with pytest.warns(UserWarning, match="1 inválido"):
+        res = jus.cpopg(pedidos)
+
+    processos = res["processos"]
+    assert processos["motivo_falha"].tolist() == [None, "entrada_invalida"]
+    assert processos["pagina"].tolist()[0] == 1
+
+
 def test_parcial_do_tribunal_que_parou_no_meio_entra_no_resultado(mocker):
     parcial = ColetaParcialError("parou", resultado=_esaj(["10001497120248260346"])["basicos"], falhas=[])
     _falsificar(mocker, "cpopg", {"tjsp": parcial})
@@ -277,10 +299,14 @@ def test_sem_retomada_nada_alem_dos_numeros(mocker):
 def test_parametro_que_algum_tribunal_nao_tem_recusado_antes_de_qualquer_pedido(mocker):
     mocks = _falsificar(mocker, "cpopg", {"tjsp": _esaj, "trf6": _pje})
 
+    fechados = mocker.patch("juscraper.utils.processos_em_varios._fechar")
+
     with pytest.raises(ValueError, match=r"download_pecas \(TRF6\); diretorio \(TRF6\).*nenhum pedido"):
         jus.cpopg([TJSP, TRF6], download_pecas=True, diretorio="pecas")
 
     mocks["tjsp"].assert_not_called()
+    # Os raspadores abertos para o roteamento não ficam com a sessão aberta.
+    assert [type(chamada.args[0]).__name__ for chamada in fechados.call_args_list] == ["TJSPScraper", "TRF6Scraper"]
 
 
 @pytest.mark.parametrize("kwargs", [{"download_pecas": True}, {"diretorio": "pecas"}])

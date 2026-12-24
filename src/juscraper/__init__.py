@@ -487,10 +487,12 @@ def cpopg(
 
     Returns:
         Dicionário de tabelas, ligadas por ``tribunal``, ``id_cnj`` (o número
-            pedido, com máscara) e ``processo`` (o número que o tribunal
-            devolveu). ``processos`` tem uma linha por número pedido, e só
-            por ele, com ``tribunal``, ``id_cnj``, ``processo``,
-            ``motivo_falha`` (``None`` no processo lido), ``classe``,
+            pedido, com máscara), ``processo`` (o número que o tribunal
+            devolveu) e ``pagina`` (1, 2... entre as páginas que o número
+            trouxe: o eSAJ traz uma por processo e incidente do mesmo
+            número). ``processos`` tem os números pedidos, e só eles, uma
+            linha por página, com ``tribunal``, ``id_cnj``, ``processo``,
+            ``pagina``, ``motivo_falha`` (``None`` no processo lido), ``classe``,
             ``assunto``, ``orgao_julgador`` e ``data_distribuicao`` na frente,
             seguidas das demais colunas de cada tribunal. ``partes`` tem uma
             linha por parte, com ``polo``, ``tipo``, ``nome``, ``documento`` e
@@ -498,7 +500,7 @@ def cpopg(
             uma por movimentação, com ``data``, ``data_hora``, ``movimento``
             (o andamento) e ``observacao`` (o complemento). As listas que só
             parte dos tribunais tem viram tabelas com o nome delas
-            (``documentos``, ``audiencias``, ``incidentes``...).
+            (``documentos``, ``audiencias``, ``incidentes``, as ``pecas``...).
 
     Raises:
         ValueError: Antes de qualquer pedido: ``download_pecas`` sem
@@ -529,7 +531,7 @@ def cposg(
 
     Como :func:`cpopg`, com o ``cposg`` de cada raspador: o do TJSP, o do
     TJMG e o do TRF1 e do TRF3 (API do PJe). No TJMG, o número pedido traz
-    todos os recursos dele, uma linha de ``processos`` por recurso, com o
+    todos os recursos dele, uma página de ``processos`` por recurso, com o
     número do recurso em ``processo``.
 
     Args:

@@ -1,10 +1,11 @@
 """O formato comum das consultas de processo (``cpopg`` e ``cposg``), em que ``jus.cpopg`` e ``jus.cposg`` juntam.
 
 Cada família declara em ``PADRAO_DA_CONSULTA``, na classe do raspador, a função que leva a saída do
-método a este formato: um dicionário de tabelas, todas ligadas por ``id_cnj`` (o número pedido, com a
-máscara) e ``processo`` (o número que o tribunal devolveu; o recurso, no ``cposg`` do TJMG).
+método a este formato: um dicionário de tabelas, todas ligadas por :data:`CHAVE`: ``id_cnj`` (o número
+pedido, com a máscara), ``processo`` (o número que o tribunal devolveu; o recurso, no ``cposg`` do TJMG) e
+``pagina``.
 
-- ``processos``: uma linha por número pedido (por recurso no TJMG), com :data:`COLUNAS_PROCESSOS` na frente;
+- ``processos``: uma linha por página que o número pedido trouxe, com :data:`COLUNAS_PROCESSOS` na frente;
 - ``partes``: uma linha por parte, com :data:`COLUNAS_PARTES` na frente e os advogados em lista de
   ``{"nome", "oab"}``;
 - ``movimentacoes``: uma linha por movimentação, com :data:`COLUNAS_MOVIMENTACOES` na frente: ``movimento``
@@ -25,8 +26,13 @@ import pandas as pd
 from juscraper.common.cnj import cnj_formatado
 from juscraper.core.failures import COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO
 
-CHAVE: tuple[str, ...] = ("id_cnj", "processo")
-"""As colunas que ligam as tabelas da consulta: o número pedido e o devolvido."""
+CHAVE: tuple[str, ...] = ("id_cnj", "processo", "pagina")
+"""As colunas que ligam as tabelas da consulta: o número pedido, o devolvido e a página.
+
+``pagina`` conta as páginas que o número pedido trouxe, a partir de 1. Quase sempre é uma; o eSAJ traz uma
+por processo e incidente com o mesmo número, e o ``cposg`` do TJMG, uma por recurso. Sem ela, o incidente
+e o processo do mesmo número se misturariam nas tabelas.
+"""
 
 COLUNAS_PROCESSOS: tuple[str, ...] = (
     *CHAVE, COLUNA_MOTIVO_FALHA, "classe", "assunto", "orgao_julgador", "data_distribuicao",
@@ -56,14 +62,19 @@ Padronizar = Callable[[Any], Tabelas]
 """A função de ``PADRAO_DA_CONSULTA``: a saída do ``cpopg`` ou do ``cposg`` do raspador no formato comum."""
 
 
-def com_chave(tabela: pd.DataFrame, id_cnj: str = "id_cnj") -> pd.DataFrame:
-    """A tabela com ``id_cnj`` (a coluna ``id_cnj``, de nome dado) com a máscara e ``processo`` na frente."""
-    tabela = tabela.rename(columns={id_cnj: "id_cnj"}) if id_cnj != "id_cnj" else tabela.copy()
-    if "id_cnj" not in tabela:
-        tabela["id_cnj"] = tabela.get("processo")
+def com_chave(tabela: pd.DataFrame) -> pd.DataFrame:
+    """A tabela com :data:`CHAVE` na frente: ``id_cnj`` com a máscara e, se faltar, ``pagina``.
+
+    Sem ``id_cnj`` (a coluna ou o valor), vale o ``processo``. A ``pagina`` que falta conta as linhas de
+    cada ``id_cnj``, na ordem da tabela.
+    """
+    tabela = tabela.copy()
     if "processo" not in tabela:
         tabela["processo"] = None
-    tabela["id_cnj"] = [cnj_formatado(numero) for numero in tabela["id_cnj"]]
+    pedido = tabela["id_cnj"] if "id_cnj" in tabela else pd.Series(None, index=tabela.index, dtype=object)
+    tabela["id_cnj"] = [cnj_formatado(numero) for numero in pedido.where(pedido.notna(), tabela["processo"])]
+    if "pagina" not in tabela:
+        tabela["pagina"] = tabela.groupby("id_cnj", dropna=False, sort=False).cumcount() + 1
     return tabela[[*CHAVE, *(coluna for coluna in tabela.columns if coluna not in CHAVE)]]
 
 
@@ -83,25 +94,22 @@ def nao_encontrado_na_linha_so_com_numero(processos: pd.DataFrame) -> pd.DataFra
 def linhas_da_lista(
     processos: pd.DataFrame, coluna: str, renomear: Mapping[str, str] | None = None
 ) -> pd.DataFrame:
-    """A tabela da coluna de listas de dicionários: uma linha por item, com ``id_cnj`` e ``processo`` da linha."""
+    """A tabela da coluna de listas de dicionários: uma linha por item, com a :data:`CHAVE` da linha."""
     renomear = renomear or {}
     linhas = [
-        {"id_cnj": id_cnj, "processo": processo, **{renomear.get(chave, chave): valor for chave, valor in item.items()}}
-        for id_cnj, processo, itens in _chave_e(processos, coluna)
+        {**chave, **{renomear.get(nome, nome): valor for nome, valor in item.items()}}
+        for chave, itens in _chave_e(processos, coluna)
         for item in itens
     ]
     return pd.DataFrame(linhas, columns=None if linhas else list(CHAVE))
 
 
-def _chave_e(processos: pd.DataFrame, coluna: str) -> Iterable[tuple[object, object, list[dict[str, Any]]]]:
-    """``(id_cnj, processo, lista)`` de cada linha com lista na ``coluna``."""
+def _chave_e(processos: pd.DataFrame, coluna: str) -> list[tuple[dict[str, Any], list[dict[str, Any]]]]:
+    """A :data:`CHAVE` (``{coluna: valor}``) e a lista de cada linha com lista na ``coluna``."""
     if coluna not in processos:
         return []
-    return [
-        (id_cnj, processo, itens)
-        for id_cnj, processo, itens in zip(processos["id_cnj"], processos["processo"], processos[coluna], strict=True)
-        if isinstance(itens, list)
-    ]
+    chaves = [dict(zip(CHAVE, valores, strict=True)) for valores in zip(*(processos[c] for c in CHAVE), strict=True)]
+    return [(chave, itens) for chave, itens in zip(chaves, processos[coluna], strict=True) if isinstance(itens, list)]
 
 
 def sem_colunas(processos: pd.DataFrame, colunas: Iterable[str]) -> pd.DataFrame:
@@ -161,7 +169,7 @@ def partes_do_pje(processos: pd.DataFrame, polos: Mapping[str, str]) -> pd.DataF
     """
     linhas: list[dict[str, Any]] = []
     for coluna, polo in polos.items():
-        for id_cnj, processo, itens in _chave_e(processos, coluna):
+        for chave, itens in _chave_e(processos, coluna):
             da_parte: list[dict[str, Any]] = []
             for item in itens:
                 linha = _parte_do_pje(item)
@@ -169,7 +177,7 @@ def partes_do_pje(processos: pd.DataFrame, polos: Mapping[str, str]) -> pd.DataF
                     da_parte[-1]["advogados"].append(advogado(linha["nome"], linha.pop("oab")))
                     continue
                 linha.pop("oab")
-                da_parte.append({"id_cnj": id_cnj, "processo": processo, "polo": polo, **linha})
+                da_parte.append({**chave, "polo": polo, **linha})
             linhas.extend(da_parte)
     return pd.DataFrame(linhas, columns=None if linhas else list(COLUNAS_PARTES))
 
@@ -193,13 +201,26 @@ def padronizar_pje(saida: pd.DataFrame) -> Tabelas:
     """O ``cpopg`` e o ``cposg`` do PJe (consulta pública do TJPE e do TRF5; API do TRF1 e do TRF3).
 
     As listas viram ``partes`` (:func:`partes_do_pje`), ``movimentacoes`` (o ``descricao`` do PJe é o
-    ``movimento``) e ``documentos``. A linha só com o número, do processo que a consulta não mostra
-    (ausente ou em sigilo), sai ``nao_encontrado``.
+    ``movimento``) e ``documentos``; com ``download_pecas``, também ``pecas`` (o ``arquivo`` de cada peça
+    gravada) e ``pecas_falhas``. A linha só com o número, do processo que a consulta não mostra (ausente
+    ou em sigilo), sai ``nao_encontrado``.
     """
     processos = nao_encontrado_na_linha_so_com_numero(com_chave(saida))
+    pecas = {}
+    if "pecas" in processos:
+        arquivos = pd.Series(
+            [[{"arquivo": arquivo} for arquivo in lista] if isinstance(lista, list) else None
+             for lista in processos["pecas"]],
+            index=processos.index,
+            dtype=object,
+        )
+        pecas["pecas"] = linhas_da_lista(processos.assign(pecas=arquivos), "pecas")
+    if "pecas_falhas" in processos:
+        pecas["pecas_falhas"] = linhas_da_lista(processos, "pecas_falhas")
     return padronizada(
-        sem_colunas(processos, [*_POLOS_DO_PJE, "movimentacoes", "documentos"]),
+        sem_colunas(processos, [*_POLOS_DO_PJE, "movimentacoes", "documentos", "pecas", "pecas_falhas"]),
         partes=partes_do_pje(processos, _POLOS_DO_PJE),
         movimentacoes=linhas_da_lista(processos, "movimentacoes", {"descricao": "movimento"}),
         documentos=linhas_da_lista(processos, "documentos"),
+        **pecas,
     )

@@ -224,7 +224,7 @@ def falha_parcial(
     partes = [f"completos: {', '.join(deram_certo)}"] if deram_certo else []
     if parciais:
         partes.append(f"o parcial de {', '.join(parciais)}")
-    traz = f".resultado traz {' e '.join(partes)}" if partes else ".resultado vem vazio"
+    traz = f".resultado traz {' e '.join(partes)}" if partes else "nenhum tribunal deu dados a .resultado"
     definitivas = [sigla for sigla, _, erro in falhas if not repetir_resolve(causa_original(erro))]
     dicas = []
     if retomada is not None and len(definitivas) < len(falhas):

@@ -31,17 +31,20 @@ No TJSP, a consulta é a do eSAJ. O processo que corre no eproc, para onde o TJS
 
 ## O que vem
 
-Um dicionário de tabelas, ligadas pelas colunas `tribunal`, `id_cnj` (o número pedido, com a máscara) e `processo` (o número que o tribunal devolveu). Elas abrem todas as tabelas.
+Um dicionário de tabelas, ligadas pelas colunas `tribunal`, `id_cnj` (o número pedido, com a máscara), `processo` (o número que o tribunal devolveu) e `pagina`. Elas abrem todas as tabelas.
+
+Quase sempre o número traz uma página só, com `pagina` igual a 1. O eSAJ traz uma página por processo e incidente do mesmo número (o processo e os embargos de declaração dele, por exemplo), muitas vezes com o mesmo `processo`; `pagina` (1, 2...) as separa, e as linhas de `partes` e `movimentacoes` de cada uma se ligam a ela pelas quatro colunas.
 
 ### `processos`
 
-Uma linha por número pedido, e só por ele, na ordem da lista (sem repetir o número que veio duas vezes). Abrem a tabela, nesta ordem, presentes mesmo quando nenhum tribunal as traz:
+Os números pedidos, e só eles, uma linha por página, na ordem da lista (sem repetir o número que veio duas vezes). Abrem a tabela, nesta ordem, presentes mesmo quando nenhum tribunal as traz:
 
 | Coluna | O que é |
 | --- | --- |
 | `tribunal` | Sigla do tribunal, em maiúsculas (`"TJSP"`); `None` no número inválido |
 | `id_cnj` | O número pedido, com a máscara (o inválido, como veio) |
 | `processo` | O número que o tribunal devolveu; `None` quando o processo não veio |
+| `pagina` | A página entre as que o número trouxe (1, 2...); vazia quando o processo não veio |
 | `motivo_falha` | `None` no processo lido; o motivo, no que não veio (ver [Falhas por linha](api-conventions.md#falhas-por-linha)) |
 | `classe` | Classe processual, como o portal a escreve |
 | `assunto` | Assunto; no TRF6, o assunto principal (a lista vem na tabela `assuntos`) |
@@ -50,7 +53,7 @@ Uma linha por número pedido, e só por ele, na ordem da lista (sem repetir o n�
 
 Seguem as demais colunas de cada tribunal, vazias nas linhas dos outros: `foro`, `juiz`, `valor_acao`, `situacao` no eSAJ; `jurisdicao` e `endereco_orgao` no PJe; `relator` e `data_autuacao` no TRF6, e assim por diante. Nada do que o raspador devolve se perde.
 
-No `cposg` do TJMG, o número pedido traz todos os recursos dele: uma linha por recurso, com o número pedido em `id_cnj` e o do recurso em `processo`.
+No `cposg` do TJMG, o número pedido traz todos os recursos dele: uma página por recurso, com o número pedido em `id_cnj` e o do recurso em `processo`.
 
 ### `partes`
 
@@ -67,7 +70,7 @@ Uma linha por movimentação, com `data`, `data_hora`, `movimento` (o andamento:
 
 ### As outras tabelas
 
-As listas que só parte dos tribunais tem viram tabelas com o nome delas, com `tribunal`, `id_cnj` e `processo` na frente: `documentos` (PJe), `assuntos` (TRF6), `peticoes_diversas`, `audiencias`, `historico_classes`, `incidentes` e `delegacia` (eSAJ), e, no `cposg` do TJSP, `decisoes`, `composicao`, `primeira_inst` e `historico`.
+As listas que só parte dos tribunais tem viram tabelas com o nome delas, com `tribunal`, `id_cnj`, `processo` e `pagina` na frente: `documentos` (PJe), `pecas` e `pecas_falhas` (PJe, com `download_pecas`), `assuntos` (TRF6), `peticoes_diversas`, `audiencias`, `historico_classes`, `incidentes` e `delegacia` (eSAJ), e, no `cposg` do TJSP, `decisoes`, `composicao`, `primeira_inst` e `historico`.
 
 Mesmo nome não quer dizer mesmo valor: a classe sai "Procedimento Comum Cível" no eSAJ e "PROCEDIMENTO COMUM CÍVEL (7)" no PJe. Confira os valores antes de comparar tribunais.
 

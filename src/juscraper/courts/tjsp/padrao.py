@@ -6,6 +6,7 @@ from typing import Any
 import pandas as pd
 
 from ...utils.consulta_padrao import (
+    CHAVE,
     COLUNAS_PARTES,
     Tabelas,
     advogado,
@@ -21,18 +22,19 @@ _LISTAS = ("movimentacoes", "partes", "historico", "decisoes", "composicao", "pr
 def _partes(processos: pd.DataFrame) -> pd.DataFrame:
     """Uma linha por parte; quem a página lista sob ela com outro papel (o advogado) entra nos ``advogados``.
 
-    Cada pessoa vem com o ``id_parte`` da parte, o ``parte`` (o tipo dela, "Apelante") e o ``papel`` (o
-    próprio tipo, na parte; "Advogado", no advogado).
+    Cada pessoa vem com o ``id_parte`` da parte na página, o ``parte`` (o tipo dela, "Apelante") e o
+    ``papel`` (o próprio tipo, na parte; "Advogado", no advogado).
     """
     linhas: list[dict[str, Any]] = []
-    da_parte: dict[tuple[object, object, object], dict[str, Any]] = {}
+    da_parte: dict[tuple[object, ...], dict[str, Any]] = {}
     for item in linhas_da_lista(processos, "partes").to_dict("records"):
-        chave = (item["id_cnj"], item["processo"], item.get("id_parte"))
+        da_pagina = {coluna: item[coluna] for coluna in CHAVE}
+        chave = (*da_pagina.values(), item.get("id_parte"))
         if chave in da_parte and item.get("papel") != item.get("parte"):
             da_parte[chave]["advogados"].append(advogado(item.get("nome")))
             continue
         linha = {
-            "id_cnj": item["id_cnj"], "processo": item["processo"], "polo": None, "tipo": item.get("parte"),
+            **da_pagina, "polo": None, "tipo": item.get("parte"),
             "nome": item.get("nome"), "documento": None, "advogados": [],
         }
         da_parte.setdefault(chave, linha)
