@@ -35,9 +35,16 @@ def _falsificar(mocker, respostas: dict[str, object], metodo: str = "cjsg") -> d
     return mocks
 
 
+#: Os raspadores que guardam o Chrome da máquina (têm ``close()``), que ``"todos"`` deixa para o fim.
+GUARDAM_O_CHROME = ["tjms", "tjgo", "tse"]
+
+
 def _com_o_metodo(metodo: str) -> list[str]:
-    """As siglas de ``jus.scraper`` cujo raspador tem o ``metodo``, na ordem do registro."""
-    return [sigla for sigla in _SCRAPERS if callable(getattr(classe_da_sigla(sigla), metodo, None))]
+    """As siglas de ``jus.scraper`` cujo raspador tem o ``metodo``, na ordem de ``"todos"``."""
+    siglas = [sigla for sigla in _SCRAPERS if callable(getattr(classe_da_sigla(sigla), metodo, None))]
+    return [sigla for sigla in siglas if sigla not in GUARDAM_O_CHROME] + [
+        sigla for sigla in siglas if sigla in GUARDAM_O_CHROME
+    ]
 
 
 def _tabela(processos: list[str], **colunas: list[object]) -> pd.DataFrame:
@@ -335,8 +342,14 @@ def test_filtro_que_o_cjpg_nao_tem_e_recusado():
 # --- "todos" -----------------------------------------------------------------------------------------
 
 
+def test_guardam_o_chrome_os_raspadores_com_close():
+    assert [sigla for sigla in _SCRAPERS if callable(getattr(classe_da_sigla(sigla), "close", None))] == (
+        GUARDAM_O_CHROME
+    )
+
+
 @pytest.mark.parametrize("metodo", ["cjsg", "cjpg"])
-def test_todos_busca_em_todo_raspador_com_o_metodo_na_ordem_do_registro(mocker, metodo):
+def test_todos_busca_em_todo_raspador_com_o_metodo_com_o_chrome_no_fim(mocker, metodo):
     siglas = _com_o_metodo(metodo)
     mocks = _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in siglas}, metodo=metodo)
 
@@ -347,7 +360,24 @@ def test_todos_busca_em_todo_raspador_com_o_metodo_na_ordem_do_registro(mocker, 
 
 
 def test_todos_do_cjpg_sao_os_tribunais_com_sentencas():
-    assert _com_o_metodo("cjpg") == ["tjms", "tjsp", "tjes", "tjto"]
+    assert _com_o_metodo("cjpg") == ["tjsp", "tjes", "tjto", "tjms"]
+
+
+def test_todos_nao_cria_o_raspador_que_nao_vai_buscar(mocker):
+    """O raspador sem o método (os agregadores, que leem token no construtor) nem é criado."""
+    _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in _com_o_metodo("cjpg")}, metodo="cjpg")
+    criados: list[str] = []
+    criar = jus.scraper
+
+    def anotar(sigla: str, *args: object, **kwargs: object) -> object:
+        criados.append(sigla)
+        return criar(sigla, *args, **kwargs)
+
+    mocker.patch.object(jus, "scraper", side_effect=anotar)
+
+    jus.cjpg("todos", "dano")
+
+    assert criados == _com_o_metodo("cjpg")
 
 
 def test_todos_deixa_de_fora_com_aviso_o_tribunal_sem_o_filtro(mocker):
@@ -369,3 +399,25 @@ def test_todos_deixa_de_fora_com_aviso_o_tribunal_sem_o_filtro(mocker):
 def test_todos_dentro_da_lista_e_recusado():
     with pytest.raises(ValueError, match=r"'todos' vale sozinho, em texto"):
         jus.cjsg(["tjsp", "todos"], "dano")
+
+
+def test_todos_deixa_de_fora_com_aviso_o_tribunal_cujo_schema_recusa(mocker):
+    """O eSAJ recusa a busca de sentenças sem termo e sem data; o TJES e o TJTO a aceitam."""
+    mocks = _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in _com_o_metodo("cjpg")}, metodo="cjpg")
+
+    aviso = r"^jus\.cjpg\('todos'\): ficam de fora os tribunais que recusam a chamada:\n- TJSP:"
+    with pytest.warns(UserWarning, match=aviso):
+        df = jus.cjpg("todos", "")
+
+    assert df["tribunal"].tolist() == ["TJES", "TJTO"]
+    assert not mocks["tjsp"].called
+    assert not mocks["tjms"].called
+
+
+def test_todos_que_nenhum_tribunal_aceita_e_recusado(mocker):
+    mocks = _falsificar(mocker, {sigla: _tabela([sigla]) for sigla in _com_o_metodo("cjpg")}, metodo="cjpg")
+
+    with pytest.raises(ValueError, match=r"^jus\.cjpg\(\): a chamada foi recusada antes de qualquer pedido"):
+        jus.cjpg("todos", "dano", data_julgamento_inicio="02/01/2025", data_julgamento_fim="01/01/2025")
+
+    assert not any(mock.called for mock in mocks.values())

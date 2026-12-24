@@ -786,10 +786,10 @@ df["decisao"]
 df["inteiro_teor"]
 
 # DataFrames do cjpg do TJSP ou do TJMS gravados antes da mudança
-if "inteiro_teor" in df:  # retomada com páginas de antes e de depois da mudança
-    df["inteiro_teor"] = df["inteiro_teor"].fillna(df.pop("decisao"))
-else:
-    df = df.rename(columns={"decisao": "inteiro_teor"})
+if "decisao" in df:
+    texto = df.pop("decisao")
+    # Na retomada com páginas de antes e de depois da mudança, vêm as duas colunas.
+    df["inteiro_teor"] = df["inteiro_teor"].fillna(texto) if "inteiro_teor" in df else texto
 ```
 
 A pasta de `retomada` do eSAJ guarda as páginas já lidas. Numa pasta começada

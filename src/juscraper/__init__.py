@@ -327,6 +327,11 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
         >>> tjsp = jus.scraper("tjsp")
         >>> jusbr = jus.scraper("jusbr")
     """
+    return _classe(sigla)(*args, **kwargs)
+
+
+def _classe(sigla: str) -> type:
+    """A classe do raspador da sigla, sem instanciá-la; ``ValueError`` como em :func:`scraper`."""
     sigla = sigla.lower()
     if sigla in _SEM_RASPADOR:
         raise ValueError(_SEM_RASPADOR[sigla])
@@ -335,9 +340,8 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
             f"Scraper '{sigla}' not supported. Available: {', '.join(_SCRAPERS)}"
         )
     path, cls_name = _SCRAPERS[sigla].split(":")
-    mod = import_module(path)
-    cls = getattr(mod, cls_name)
-    return cls(*args, **kwargs)
+    classe: type = getattr(import_module(path), cls_name)
+    return classe
 
 
 def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são a assinatura da API
@@ -366,7 +370,7 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
     tabelas com ``pd.concat``.
 
     O TJGO e o TSE abrem o Chrome da máquina; ``jus.cjsg`` o fecha ao fim da
-    vez de cada um. Com ``"todos"``, os dois entram, na ordem de :func:`scraper`.
+    vez de cada um. Com ``"todos"``, os dois entram, no fim da busca.
 
     Antes do primeiro pedido, a chamada é conferida em todos os tribunais pelo
     schema de cada um: o filtro que algum tribunal não tem, o termo que o
@@ -379,10 +383,12 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
     Args:
         tribunais: Siglas de :func:`scraper` dos raspadores com ``cjsg``, como
             ``"tjsp"`` ou ``["tjsp", "tjrj"]``, ou ``"todos"``, todos os
-            raspadores com ``cjsg``. O STF e o Falcão buscam jurisprudência
+            raspadores com ``cjsg``, na ordem de :func:`scraper`, com os que
+            abrem o Chrome no fim. O STF e o Falcão buscam jurisprudência
             por ``listar_decisoes`` e ficam de fora. Com ``"todos"``, o
-            tribunal sem um dos filtros informados sai da busca, e um
-            ``UserWarning`` diz quais e por quê.
+            tribunal sem um dos filtros informados, ou cujo schema recusa a
+            chamada, sai da busca, e um ``UserWarning`` diz quais e por quê;
+            o ``ValueError`` só sai quando nenhum tribunal aceita a chamada.
         pesquisa: Termo de busca, enviado a cada portal como ele o recebe.
         paginas: Páginas 1-based de cada tribunal; ``None`` baixa todas. A
             página tem tamanho diferente em cada portal.
@@ -460,7 +466,7 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
     Args:
         tribunais: Siglas de :func:`scraper` dos raspadores com ``cjpg``
             (TJSP, TJMS, TJES e TJTO), como ``["tjsp", "tjes"]``, ou
-            ``"todos"``.
+            ``"todos"``, com a mesma regra de :func:`cjsg`.
         pesquisa: Termo de busca, enviado a cada portal como ele o recebe.
             O eSAJ (TJSP e TJMS) recusa a busca sem termo e sem data.
         paginas: Páginas 1-based de cada tribunal; ``None`` baixa todas. A
@@ -480,7 +486,11 @@ def cjpg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
             presentes mesmo quando nenhum tribunal as traz; seguem as demais
             colunas de cada tribunal, vazias nas linhas dos outros. O eSAJ não
             dá a data da sentença, só ``data_disponibilizacao``, e o TJES, só
-            ``dt_juntada``: nos dois, ``data_julgamento`` fica vazia.
+            ``dt_juntada``: nos dois, ``data_julgamento`` fica vazia. O
+            ``cjpg`` do TJTO traz por padrão os acórdãos das turmas recursais,
+            com o texto em ``ementa`` e ``inteiro_teor`` vazio; as sentenças
+            dele vêm só com ``tipo_documento="sentencas"``, no ``cjpg`` do
+            TJTO.
 
     Raises:
         ValueError: Antes de qualquer pedido: sigla desconhecida, raspador sem
@@ -517,7 +527,7 @@ def _em_varios(
     varios = import_module("juscraper.utils.varios_tribunais")
     tabela: pd.DataFrame = varios.buscar_em_varios(
         metodo,
-        varios.Registro(scraper, tuple(_SCRAPERS)),
+        varios.Registro(scraper, tuple(_SCRAPERS), _classe),
         tribunais,
         pesquisa,
         retomada,

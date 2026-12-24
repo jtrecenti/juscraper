@@ -18,14 +18,14 @@ Por dentro, ele chama o `cjsg` de cada tribunal (`jus.scraper("tjsp").cjsg(...)`
 
 ## Todos os tribunais
 
-Com `"todos"` no lugar da lista, a busca vai a todos os raspadores que têm o método, na ordem de `jus.scraper`:
+Com `"todos"` no lugar da lista, a busca vai a todos os raspadores que têm o método, na ordem de `jus.scraper`, com os que podem abrir o Chrome da máquina (TJGO, TSE e TJMS) no fim:
 
 ```python
 df = jus.cjsg("todos", "dano moral", paginas=1)
 df = jus.cjpg("todos", "dano moral", paginas=1)
 ```
 
-Na lista explícita, o filtro que algum tribunal não tem levanta `ValueError` antes de qualquer pedido (ver abaixo). Com `"todos"`, esses tribunais saem da busca, e um `UserWarning` diz quais e por quê:
+Na lista explícita, o filtro que algum tribunal não tem, ou a chamada que o schema de algum tribunal recusa, levanta `ValueError` antes de qualquer pedido (ver abaixo). Com `"todos"`, esses tribunais saem da busca, e um `UserWarning` diz quais e por quê; o `ValueError` só sai quando nenhum tribunal aceita a chamada:
 
 ```python
 df = jus.cjsg("todos", "dano moral", data_julgamento_inicio="01/01/2025", paginas=1)
@@ -33,7 +33,7 @@ df = jus.cjsg("todos", "dano moral", data_julgamento_inicio="01/01/2025", pagina
 # data_julgamento_inicio (TJBA, TJMT, TJRJ, TJGO).
 ```
 
-Com `"todos"`, o `cjsg` do TJGO e o do TSE abrem o Chrome da máquina, como na lista explícita (ver [Tribunais que abrem o Chrome](#tribunais-que-abrem-o-chrome)). Sem o extra `navegador` ou sem tela, os dois falham, e a falha sai no `ColetaParcialError` do fim, com os outros coletados. Uma busca sem `paginas` em todos os tribunais baixa todas as páginas de cada um e pode levar horas: comece com `paginas=1` e use `retomada=`.
+Com `"todos"`, o `cjsg` do TJGO e o do TSE abrem o Chrome da máquina, como na lista explícita, mas só no fim da busca (ver [Tribunais que abrem o Chrome](#tribunais-que-abrem-o-chrome)). Sem o extra `navegador` ou sem tela, os dois falham, e a falha sai no `ColetaParcialError` do fim, com os outros coletados. Uma busca sem `paginas` em todos os tribunais baixa todas as páginas de cada um e pode levar horas: comece com `paginas=1` e use `retomada=`.
 
 ## O que vem na tabela
 
@@ -192,7 +192,7 @@ Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da dispo
 
 O padrão do TJTO é o do portal: sem `tipo_documento`, o `cjpg` traz os acórdãos das turmas recursais, com o texto em `ementa`, e não sentenças. Para as sentenças do TJTO, chame `jus.scraper("tjto").cjpg(..., tipo_documento="sentencas")` e junte a tabela com `pd.concat`.
 
-O eSAJ recusa a busca de sentenças sem nenhum critério ("Preencha ao menos um campo de pesquisa."): `jus.cjpg` com `pesquisa` vazia e sem data levanta `ValueError` antes de qualquer pedido.
+O eSAJ recusa a busca de sentenças sem nenhum critério ("Preencha ao menos um campo de pesquisa."): `jus.cjpg` com `pesquisa` vazia e sem data levanta `ValueError` antes de qualquer pedido, e, com `"todos"`, deixa o TJSP e o TJMS de fora, com aviso.
 
 ## Juntar com outras fontes: o caso TJSP e Comunica CNJ
 
