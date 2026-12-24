@@ -18,11 +18,10 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
     MOTIVOS_DEFINITIVOS,
-    Destino,
     avisar_falhas,
     capturar_falha_do_item,
-    destino_da_falha,
     falha_de_processo,
+    falha_vira_linha,
     motivo_falha_ou_inesperada,
 )
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
@@ -209,6 +208,14 @@ def _get_form_fields(request_fn: RequestFn) -> dict:
 
 
 _VIEWSTATE_RE = re.compile(r'<update id="[^"]*javax\.faces\.ViewState[^"]*"><!\[CDATA\[(.*?)\]\]>', re.DOTALL)
+
+
+def _viewstate_da_resposta(texto: str) -> str | None:
+    """O ViewState novo de uma resposta parcial do JSF; ``None`` se ela não traz um."""
+    novo = _VIEWSTATE_RE.search(texto)
+    return novo.group(1) if novo else None
+
+
 _HEADERS_DO_PORTAL = {
     "Origin": "https://jurisprudencia.tjrr.jus.br",
     "Referer": "https://jurisprudencia.tjrr.jus.br/",
@@ -254,8 +261,7 @@ def _selecionar_relatores(request_fn: RequestFn, viewstate: str, lista: str, val
     exigir_pagina(resp.text, _RELATORES_SELECIONADOS, url=BASE_URL)
     # A seleção fica no servidor: a busca com o ViewState de antes do AJAX
     # também vem filtrada (17/12/2026). O novo vale quando vem, como no navegador.
-    novo = _VIEWSTATE_RE.search(resp.text)
-    return novo.group(1) if novo else viewstate
+    return _viewstate_da_resposta(resp.text) or viewstate
 
 
 def _campos_de_data(inp: InputCJSGTJRR) -> dict[str, str]:
@@ -435,8 +441,7 @@ def _paginate(
 
     resp = request_fn("POST", BASE_URL, data=data, headers=_HEADERS_AJAX, perfil="cjsg")
     resp.encoding = "utf-8"
-    viewstate = _VIEWSTATE_RE.search(resp.text)
-    return _extract_cdata(resp.text, datatable_id, page), viewstate.group(1) if viewstate else None
+    return _extract_cdata(resp.text, datatable_id, page), _viewstate_da_resposta(resp.text)
 
 
 def _div_da_tabela(doc: HtmlElement, dtid: str, nome: str) -> HtmlElement:
@@ -586,8 +591,7 @@ def _url_do_pdf(request_fn: RequestFn, form: dict, monocratica: _Monocratica) ->
             etapa="inteiro teor",
             url=BASE_URL,
         )
-    viewstate = _VIEWSTATE_RE.search(resp.text)
-    return urljoin(BASE_URL, url), viewstate.group(1) if viewstate else None
+    return urljoin(BASE_URL, url), _viewstate_da_resposta(resp.text)
 
 
 def _gravar_pdf(request_fn: RequestFn, url: str, monocratica: _Monocratica, pasta: Path) -> str:
@@ -618,7 +622,7 @@ def _gravar_pdf(request_fn: RequestFn, url: str, monocratica: _Monocratica, past
 
 def _motivo_da_monocratica(exc: BaseException) -> str:
     """O motivo da falha do PDF de uma monocrática; a que encerra a coleta (disco, bloqueio) sobe como veio."""
-    if destino_da_falha(exc) is not Destino.LINHA:
+    if not falha_vira_linha(exc):
         raise exc
     return motivo_falha_ou_inesperada(exc)
 
@@ -718,6 +722,13 @@ def _refazer_paginas_sem_os_pdfs(retomada: Retomada) -> None:
             retomada.descartar_unidade(numero)
 
 
+def _form_da_paginacao(doc: HtmlElement, n_pags: int, pdfs: _BaixarPdfs | None) -> dict:
+    """O form da página 1 que a paginação ecoa: o dos PDFs, se já lido, e nenhum sem página 2."""
+    if pdfs is not None:
+        return pdfs.form
+    return _pagination_form(doc) if n_pags > 1 else {}
+
+
 def cjsg_download_manager(
     inp: InputCJSGTJRR,
     *,
@@ -758,10 +769,10 @@ def cjsg_download_manager(
     # A busca abre na página 1, e dela saem o total, o form das demais e o dos
     # PDFs: um parse só para os três.
     doc = parse_html(first_html)
+    pedido = partial(intervalo.pedido, sleep_time)
     pdfs = None
     if inp.diretorio is not None:
-        pasta = Path(inp.diretorio) / PASTA_DOS_PDFS
-        pdfs = _BaixarPdfs(request_fn, _pagination_form(doc), pasta, partial(intervalo.pedido, sleep_time))
+        pdfs = _BaixarPdfs(request_fn, _pagination_form(doc), Path(inp.diretorio) / PASTA_DOS_PDFS, pedido)
         # Os PDFs da página 1 saem antes de qualquer paginação, enquanto ela é a das tabelas no servidor. Com
         # retomada, saem também com a página 1 já gravada: se o total mudou, o laço a grava de novo desta.
         first_html = _com_os_pdfs(first_html, pdfs(first_html, None) if pagina_pedida(paginas, 1) else {})
@@ -780,12 +791,11 @@ def cjsg_download_manager(
             url=BASE_URL,
         )
     n_pags = max([1, *(n for _, n in tables)])
-    form = _pagination_form(doc) if n_pags > 1 else {}
-
+    form = _form_da_paginacao(doc, n_pags, pdfs)
     paginar = partial(_paginate, request_fn, form)
 
     def buscar(pagina: int) -> str:
-        return _download_page(paginar, pagina, tables, partial(intervalo.pedido, sleep_time), pdfs)
+        return _download_page(paginar, pagina, tables, pedido, pdfs)
 
     # Sem total de resultados: o paginador de cada tabela publica só o de
     # páginas, "(1 of N)", e a busca vazia também traz "(1 of 1)"; por isso a

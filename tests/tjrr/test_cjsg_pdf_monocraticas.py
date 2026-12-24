@@ -11,7 +11,6 @@ import hashlib
 import re
 import warnings
 from pathlib import Path
-from urllib.parse import parse_qs
 
 import pandas as pd
 import pytest
@@ -22,7 +21,7 @@ from juscraper.core.download import ErroDeGravacaoError
 from juscraper.courts.tjrr.download import _com_os_pdfs
 from juscraper.courts.tjrr.download import _monocraticas as monocraticas_da_pagina
 from juscraper.courts.tjrr.parse import cjsg_parse_manager
-from tests._helpers import corpo_enviado, load_sample, trocar_todas, valor_oculto
+from tests._helpers import corpo_form_enviado, load_sample, trocar_todas, valor_oculto
 from tests.tjrr._helpers import (
     DOCUMENTO_URL,
     get_datatable_id,
@@ -42,10 +41,6 @@ _VIEWSTATE_DA_PAGINA_1 = valor_oculto(load_sample("tjrr", "cjsg/step_02_search.h
 
 def _cjsg(pasta: Path, paginas: int | range = range(1, 3), **extra) -> pd.DataFrame:
     return jus.scraper("tjrr", sleep_time=0).cjsg("dano moral", paginas=paginas, diretorio=pasta, **extra)
-
-
-def _corpo(request) -> dict[str, str]:
-    return {k: v[0] for k, v in parse_qs(corpo_enviado(request), keep_blank_values=True).items()}
 
 
 def _monocraticas(df: pd.DataFrame) -> pd.DataFrame:
@@ -97,7 +92,7 @@ def test_pdfs_de_cada_pagina_saem_logo_depois_dela_com_o_viewstate_dela(tmp_path
 
     _cjsg(tmp_path)
 
-    pedidos = [(c.request.method, str(c.request.url), _corpo(c.request)) for c in responses.calls]
+    pedidos = [(c.request.method, str(c.request.url), corpo_form_enviado(c.request)) for c in responses.calls]
     eventos = [
         "pdf" if url.startswith(DOCUMENTO_URL) else corpo.get("javax.faces.behavior.event", metodo)
         for metodo, url, corpo in pedidos
@@ -119,8 +114,8 @@ def test_tabchange_manda_o_pedido_do_clique_no_acordeao(tmp_path):
     _cjsg(tmp_path, paginas=1)
 
     primeiro = next(
-        _corpo(c.request) for c in responses.calls
-        if _corpo(c.request).get("javax.faces.behavior.event") == "tabChange"
+        corpo_form_enviado(c.request) for c in responses.calls
+        if corpo_form_enviado(c.request).get("javax.faces.behavior.event") == "tabChange"
     )
     acordeao = f"{get_datatable_id('dataTablePesquisa2')}:0:j_idt260"
     assert {k: v for k, v in primeiro.items() if not k.startswith("formPesquisa:") or k.startswith(acordeao)} == {
