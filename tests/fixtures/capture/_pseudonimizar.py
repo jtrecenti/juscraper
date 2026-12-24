@@ -36,13 +36,13 @@ sobrenome do juiz), ``--ignorar``. Na captura, as mesmas opções vão em ``lote
 representantes=...)`` ou ``gravacao_conjunta(...)``; os arquivos de um mesmo processo vão juntos num
 ``lote_pseudonimizado()`` (ou ``dump_por_processo``), porque só um deles costuma trazer a tabela de partes, e
 processos diferentes vão em lotes diferentes. Família nova: uma ``Familia`` em ``FAMILIAS`` (padrão de caminho,
-extrator, texto neutro, ``preparar`` e os campos JSON com HTML em Base64); sample sem família entra em
-``SEM_PESSOAS`` (``tests/test_samples_pseudonimizados.py``), com o motivo.
+extrator, texto neutro e ``preparar``); sample sem família entra em ``SEM_PESSOAS``
+(``tests/test_samples_pseudonimizados.py``), com o motivo.
 
-O HTML em Base64 num campo JSON (o ``documento_text`` do eproc no TJRS) não se lê no JSON. A família declara o campo em
-``campos_base64``, e o valor que se decodifica num HTML é lido decodificado em todo passo: na busca dos nomes, na troca
-(com os mesmos fictícios do resto do lote), na conferência de sobras e na guarda dos samples; se a troca o muda, ele
-volta ao Base64, no mesmo encoding e com o mesmo espaço no fim.
+O HTML em Base64 numa string de sample JSON (o ``documento_text`` do eproc no TJRS) não se lê no JSON. Toda string do
+JSON que se decodifica num HTML, em qualquer campo e também dentro de lista, é lida decodificada em todo passo: na busca
+dos nomes, na troca (com os mesmos fictícios do resto do lote), na conferência de sobras e na guarda dos samples; se a
+troca a muda, ela volta ao Base64, no mesmo encoding e com o mesmo espaço no fim (ver :func:`separar_base64`).
 
 Limites: um nome citado em texto livre, sem papel processual, sem CPF ou OAB ao lado e fora da tabela de partes, só sai
 pelo corte ou pela troca manual; sobrenome igual a uma palavra de ``PALAVRAS_COMUNS`` passa pela conferência quando
@@ -273,6 +273,9 @@ OAB = re.compile(
 )
 # Número de OAB em campo de JSON: "numero_oab": "8204" (Comunica CNJ).
 OAB_JSON = re.compile(r'("(?:numero_?oab|num_?oab|oab)"\s*:\s*")(\d[\d.]*)', re.I)
+# Uma string JSON com as aspas e os escapes, na forma sem alternância por caractere: dez vezes mais rápida na
+# string longa, como o texto das comunicações.
+_STRING_JSON = r'"[^"\\]*(?:\\.[^"\\]*)*"'
 
 
 def _zerar(texto: str) -> str:
@@ -903,7 +906,7 @@ _CAMPOS_PESSOAIS = (
     "email|telefone|celular|endereco|logradouro|bairro|cep|complemento|rg|passaporte|login|cpf"
     "|nomeMae|nomePai|nomeGenitora|nomeGenitor|filiacao|dataNascimento|oab|numeroOab|inscricaoOab"
 )
-_CAMPO_PESSOAL = re.compile(rf'("(?:{_CAMPOS_PESSOAIS})"\s*:\s*)("(?:[^"\\]|\\.)*"|-?\d+)', re.I)
+_CAMPO_PESSOAL = re.compile(rf'("(?:{_CAMPOS_PESSOAIS})"\s*:\s*)({_STRING_JSON}|-?\d+)', re.I)
 # O que a fonte (ou a captura antiga do JusBR) já redigiu: "[REDIGIDO]", "REDACTED", "[CPF_REDACTED]".
 _MARCA_DE_REDIGIDO = re.compile(r"\[?(?:redigido|redacted|[a-z]+_redacted)\]?", re.I)
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
@@ -1091,7 +1094,7 @@ def preparar_stm(texto: str) -> str:
 
 
 # ``texto`` das comunicações: o começo do diário, com partes, advogados, endereços e CPF.
-_TEXTO_COMUNICACAO = re.compile(r'("texto":\s*)"(?:[^"\\]|\\.)*"')
+_TEXTO_COMUNICACAO = re.compile(rf'("texto":\s*){_STRING_JSON}')
 # Mantém um "\r\n": é o que a normalização do ``texto`` troca (tests/comunica_cnj/test_comunica_cnj_granular.py).
 TEXTO_OMITIDO_COMUNICACAO = TEXTO_OMITIDO + "\r\n"
 
@@ -1157,8 +1160,6 @@ class Familia:
     preparar: Callable[[str], str] = str
     # Página que cita muitas pessoas: a conferência de sobras deixa passar os NOMES_FREQUENTES.
     muitas_pessoas: bool = False
-    # Chaves JSON cujo valor pode ser um HTML em Base64, lido decodificado (ver :func:`separar_base64`).
-    campos_base64: tuple[str, ...] = ()
 
     def cobre(self, caminho: Path) -> bool:
         """Se o sample em ``caminho`` é desta família."""
@@ -1230,8 +1231,6 @@ FAMILIAS: tuple[Familia, ...] = (
         neutro_jurisprudencia,
         preparar_jurisprudencia,
         muitas_pessoas=True,
-        # O HTML das peças do eproc no TJRS; o texto puro do Themis, no mesmo campo, não é Base64 e fica no JSON.
-        campos_base64=("documento_text",),
     ),
 )
 
@@ -1253,9 +1252,6 @@ def ler(conteudo: bytes) -> tuple[str, str]:
 _MARCA_DO_BASE64 = '"__html_em_base64__"'
 """Fica no lugar de cada valor em Base64 do JSON enquanto o resto se troca: o JSON continua válido para os extratores
 e o texto neutro (:func:`neutro_json`), e a marca, em minúsculas, não parece nome."""
-# Uma string JSON com as aspas e os escapes, na forma sem alternância por caractere (dez vezes mais rápida no
-# Base64 de 160 mil caracteres do TJRS).
-_STRING_JSON = r'"[^"\\]*(?:\\.[^"\\]*)*"'
 
 
 @dataclass(frozen=True)
@@ -1301,50 +1297,48 @@ class Separado:
         return pedacos[0] + "".join(valor + pedaco for valor, pedaco in zip(valores, pedacos[1:], strict=True))
 
 
-@cache
-def _campos_json(chaves: tuple[str, ...]) -> re.Pattern[str]:
-    """O ``"chave": "valor"`` (ou o ``"chave": [``, no grupo ``lista``) de uma das ``chaves`` no texto do JSON."""
-    nomes = "|".join(re.escape(chave) for chave in chaves)
-    return re.compile(rf'("({nomes})"\s*:\s*)(?:(?P<valor>{_STRING_JSON})|(?P<lista>\[))')
+# Uma string JSON só com caracteres do Base64 e as quebras de linha escapadas: a candidata a HTML em Base64.
+_STRING_BASE64 = re.compile(r'"[A-Za-z0-9+/=]+(?:\\[rn][A-Za-z0-9+/=]*)*"')
+# Mais curta que isto (24 caracteres, 18 bytes) não guarda um HTML com texto; fica de fora a maior parte das chaves.
+_BASE64_MINIMO = 24
+# O texto decodificado com controle C0 (fora tabulação e quebras) é binário, e não HTML.
+_CONTROLE_C0 = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
 def _html_em_base64(literal: str) -> Base64Embutido | None:
     """O HTML que a string JSON ``literal`` traz em Base64; ``None`` se não é Base64 ou não dá um HTML."""
+    if len(literal) - 2 < _BASE64_MINIMO:  # sem as aspas
+        return None
     try:
         valor = json.loads(literal)
         conteudo = binascii.a2b_base64("".join(valor.split()), strict_mode=True)
     except (ValueError, binascii.Error):
         return None
     texto, encoding = ler(conteudo)
-    if not texto.lstrip().startswith("<"):
+    if not texto.lstrip().startswith("<") or _CONTROLE_C0.search(texto):
         return None
     return Base64Embutido(literal, texto, encoding, valor[len(valor.rstrip()):])
 
 
 def separar_base64(caminho: Path, texto: str) -> Separado:
-    """``texto`` com cada HTML em Base64 dos ``campos_base64`` das famílias trocado pela marca, e esses HTMLs.
+    """``texto`` com cada HTML em Base64 das strings do JSON trocado pela marca, e esses HTMLs.
 
-    O valor que não é Base64 (o texto puro, o Base64 cortado pela captura em
+    Vale para o sample JSON de uma família, em qualquer campo e dentro de lista. A
+    string que não é Base64 (o texto puro, o Base64 cortado pela captura em
     ``"..."``) ou que não dá um HTML fica no JSON. :meth:`Separado.juntar` desfaz a separação.
-
-    Raises:
-        RuntimeError: Um dos campos vem em lista (``"documento_text": [...]``), que a separação não lê.
     """
-    chaves = tuple(sorted({chave for familia in familias_de(caminho) for chave in familia.campos_base64}))
-    if not any(f'"{chave}"' in texto for chave in chaves) or _MARCA_DO_BASE64 in texto:
+    if not familias_de(caminho) or texto.lstrip()[:1] not in ("{", "[") or _MARCA_DO_BASE64 in texto:
         return Separado(texto)
     embutidos: list[Base64Embutido] = []
 
     def separar(achado: re.Match[str]) -> str:
-        if achado["lista"]:
-            raise RuntimeError(f"{caminho.name}: {achado[2]} vem em lista, e o HTML em Base64 dele não seria lido")
-        embutido = _html_em_base64(achado["valor"])
+        embutido = _html_em_base64(achado.group(0))
         if embutido is None:
             return achado.group(0)
         embutidos.append(embutido)
-        return achado.group(1) + _MARCA_DO_BASE64
+        return _MARCA_DO_BASE64
 
-    return Separado(_campos_json(chaves).sub(separar, texto), tuple(embutidos))
+    return Separado(_STRING_BASE64.sub(separar, texto), tuple(embutidos))
 
 
 def nomes_do_sample(caminho: Path, conteudo: bytes) -> Nomes:
@@ -1394,7 +1388,7 @@ def pseudonimizar_lote(
     cidade da comarca, o sobrenome de um juiz) e que a conferência de sobras
     deixa passar. ``partes`` e ``representantes`` são nomes que o extrator não
     acha (o advogado citado com outra grafia no texto livre), trocados também.
-    O HTML em Base64 dos ``campos_base64`` entra decodificado em cada passo.
+    O HTML em Base64 das strings dos samples JSON entra decodificado em cada passo.
 
     Raises:
         RuntimeError: Sobrou em algum arquivo uma palavra de nome trocado, ou
