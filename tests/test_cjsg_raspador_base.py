@@ -14,7 +14,8 @@ from tests._helpers import assert_unknown_kwarg_raises, classe_da_sigla
 SIGLAS = ["tjba", "tjpb", "tjpi", "tjrn"]
 # Os métodos que vêm de ``sem_cpopg`` e ``sem_cposg`` de ``juscraper.courts._cjsg``, em todo tribunal que os usa.
 _SEM_OS_DOIS = (
-    "tjdft", "tjes", "tjmt", "tjpa", "tjpb", "tjpi", "tjpr", "tjrj", "tjrn", "tjro", "tjrr", "tjrs", "tjsc", "tjto",
+    "tjdft", "tjes", "tjgo", "tjmt", "tjpa", "tjpb", "tjpi", "tjpr", "tjrj", "tjrn", "tjro", "tjrr", "tjrs", "tjsc",
+    "tjto",
 )
 SEM_CONSULTA_PROCESSUAL = [
     *[(sigla, "cpopg", "1º") for sigla in (*_SEM_OS_DOIS, "tjmg")],

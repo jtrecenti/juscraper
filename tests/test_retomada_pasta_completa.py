@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from contextlib import contextmanager
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
+from juscraper.courts.tjgo import client as tjgo_client
 from juscraper.courts.tjmg import download as tjmg_download
 from juscraper.courts.trf1.client import APLICACAO_2G as TRF1_APLICACAO_2G
 from juscraper.courts.trf3.client import BASE_URL_1G, BASE_URL_2G
@@ -48,6 +50,7 @@ from tests.stm import _modais_contract as stm_modais
 from tests.stm import _movimentacoes_contract as stm_movs
 from tests.stm import _processos_contract as stm_processos
 from tests.stm import _sessoes_contract as stm_sessoes
+from tests.tjgo._helpers import responder as tjgo_responder
 from tests.tjmg._cjsg_auto_chunk_contract import HOJE, TETO
 from tests.tjmg._cjsg_auto_chunk_contract import _Portal as _PortalTJMG
 from tests.tjmg._helpers import SEARCH_URL as TJMG_SEARCH_URL
@@ -84,6 +87,18 @@ def _tjrr(_mocker) -> Chamada:
     tjrr.add_post_initial("cjsg/step_02_search.html")
     add_page_2_ajax()
     return lambda pasta: jus.scraper("tjrr", sleep_time=0).cjsg("dano moral", paginas=range(1, 3), retomada=pasta)
+
+
+def _tjgo(mocker) -> Chamada:
+    """O token sai de um Chrome falso: com a pasta completa, a busca não abre nem o Chrome."""
+
+    @contextmanager
+    def gerador(_captcha, **_opcoes):
+        yield lambda: "token"
+
+    mocker.patch.object(tjgo_client, "gerador_de_token", side_effect=gerador)
+    tjgo_responder("results_normal_page_01.html", "results_normal_page_02.html")
+    return lambda pasta: jus.scraper("tjgo", sleep_time=0).cjsg("dano moral", paginas=range(1, 3), retomada=pasta)
 
 
 def _tjrj(_mocker) -> Chamada:
@@ -324,6 +339,7 @@ def _datajud(_mocker) -> Chamada:
 CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("trf3", "cjsg"): _trf3,
     ("tjrr", "cjsg"): _tjrr,
+    ("tjgo", "cjsg"): _tjgo,
     ("tjrj", "cjsg"): _tjrj,
     ("tjmg", "cjsg"): _tjmg,
     **{(sigla, "cjsg"): _portal_de_uma_url(sigla) for sigla in portais.PORTAIS},

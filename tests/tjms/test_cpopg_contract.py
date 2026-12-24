@@ -17,7 +17,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.token_no_navegador import TokenDoCaptchaError
-from juscraper.courts._esaj.recaptcha import INTERVALO_ENTRE_TOKENS, TOKENS_POR_BUSCA
+from juscraper.courts._esaj.recaptcha import INTERVALO_ENTRE_TOKENS, TOKENS_POR_BUSCA, recaptcha_do_cpopg
 from tests._esaj._cpopg_familia_contract import (
     _HTML,
     registrar_busca,
@@ -99,7 +99,7 @@ def test_falha_do_chrome_encerra_o_lote_sem_busca(tmp_path, mocker):
     """O desafio, a janela fechada ou o navegador ausente valem para o lote inteiro (``bloqueio_anti_bot``)."""
 
     def sem_token() -> str:
-        raise TokenDoCaptchaError("O reCAPTCHA do TJMS não entregou o token (prazo esgotado).")
+        raise TokenDoCaptchaError(recaptcha_do_cpopg("https://esaj.tjms.jus.br/cpopg5/", "TJMS"), "prazo esgotado")
 
     trocar_o_recaptcha(mocker, sem_token)
     registrar_recusa()

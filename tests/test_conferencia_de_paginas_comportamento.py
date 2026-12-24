@@ -54,6 +54,10 @@ _SEM_DIVISAO = "não divide a contagem por um tamanho de página"
 # Sigla -> motivo de não ter caso ``pagina_cheia``.
 EXCECOES_PAGINA_CHEIA = {
     **EXCECOES,
+    "tjgo": (
+        "o Projudi entrega páginas com menos itens que o tamanho pedido (\"divórcio\", 697 resultados: 8, 10 e 7 "
+        "nas primeiras, 23/12/2026); o total de páginas é o da divisão, mas a página 1 não vem cheia"
+    ),
     "stf": "laço próprio que confere cada página pelo número exato de itens (min(size, total - from)), mais forte",
     "tjrr": f"{_SEM_DIVISAO}: o paginador de cada tabela publica o total de páginas, \"(1 of N)\"",
 }
