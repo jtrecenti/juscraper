@@ -56,10 +56,10 @@ def _inteiro_teor(item: dict) -> str | None:
 
     Nas amostras e nas sondagens de 24/12/2026, nenhuma monocrática trouxe ``documento``.
     """
-    texto = item.get("documento")
+    texto = html_para_texto(item.get("documento"), preservar_quebras=True)
     if not texto and item.get("tipo") == "DecisaoMonocratica":
-        texto = item.get("conteudo")
-    return html_para_texto(texto, preservar_quebras=True) or None
+        texto = html_para_texto(item.get("conteudo"), preservar_quebras=True)
+    return texto or None
 
 
 def _mapear_resultado(item: dict) -> dict:

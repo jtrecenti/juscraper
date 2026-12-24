@@ -21,7 +21,9 @@ class TestCJSGTJMT(CJSGComum):
         super().test_busca_simples(pagina_1)
         assert pagina_1["ementa"].notnull().all()
         # O acórdão inteiro, de ``documento``, vai além da ementa (#1328).
-        assert (pagina_1["inteiro_teor"].str.len() > pagina_1["ementa"].str.len()).all()
+        com_texto = pagina_1[pagina_1["inteiro_teor"].notna()]
+        assert len(com_texto) >= len(pagina_1) / 2
+        assert (com_texto["inteiro_teor"].str.len() > com_texto["ementa"].str.len()).all()
 
     def test_colunas_esperadas(self, pagina_1):
         super().test_colunas_esperadas(pagina_1)

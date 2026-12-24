@@ -190,7 +190,7 @@ CASOS = {
         lambda: _jsons("tjmt", *(f"cjsg/{nome}.json" for nome in _TJMT_TEXTOS_INTEIROS)),
         lambda paginas: [r["inteiro_teor"] for r in tjmt_parse.cjsg_parse(paginas)],
         lambda paginas: [
-            oraculo(i["documento"] or i["conteudo"], preservar_quebras=True)
+            oraculo(i["documento"] if i["tipo"] == "Acordao" else i["conteudo"], preservar_quebras=True)
             for p in paginas
             for i in p["value"]["resultados"]
         ],
