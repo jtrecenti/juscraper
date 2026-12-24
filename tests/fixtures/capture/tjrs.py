@@ -102,8 +102,8 @@ def main() -> None:
 
 # Uma decisão por sistema e tipo, pelo número do processo e pelo ``cod_ementa``. Escolhidas à mão em 24/12/2026, entre
 # as decisões sem segredo de justiça em que as partes são empresas ou entes públicos: no eproc, o texto traz também o
-# nome dos advogados (no extrato da ata), que o ``dump`` lê no HTML em Base64 (``campos_base64`` da família
-# "Jurisprudência" em ``_pseudonimizar.py``). Ao trocar uma, leia o texto inteiro antes de commitar.
+# nome dos advogados (no extrato da ata), que o ``dump`` lê no HTML em Base64 (``separar_base64`` em
+# ``_pseudonimizar.py``). Ao trocar uma, leia o texto inteiro antes de commitar.
 _TEXTOS_INTEIROS: dict[str, tuple[str, str]] = {
     "acordao_eproc": ("50092940520198210021", "12303456"),
     "monocratica_eproc": ("54074736620268217000", "12342703"),

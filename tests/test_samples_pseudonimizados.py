@@ -183,22 +183,11 @@ def test_nome_real_de_volta_reprova(familia) -> None:
     assert pseudonimizar_lote({caminho: mutado})[caminho] != mutado
 
 
-def _sample_com_ficticio_em_base64(familia) -> tuple[Path, str]:
-    for caminho in COBERTOS:
-        if familia.cobre(caminho):
-            texto = ler(caminho.read_bytes())[0]
-            if any(PROTEGIDOS[1] in embutido.texto for embutido in separar_base64(caminho, texto).embutidos):
-                return caminho, texto
-    pytest.fail(f"nenhum sample da família {familia.nome} traz um nome fictício no HTML em Base64")
-
-
-@pytest.mark.parametrize(
-    "familia", [familia for familia in FAMILIAS if familia.campos_base64], ids=lambda familia: familia.nome
-)
-def test_nome_real_escondido_em_base64_reprova(familia) -> None:
-    """A guarda lê o HTML em Base64 dos ``campos_base64``: o nome real que volta a ele também reprova."""
-    caminho, texto = _sample_com_ficticio_em_base64(familia)
-    separado = separar_base64(caminho, texto)
+def test_nome_real_escondido_em_base64_reprova() -> None:
+    """A guarda lê o HTML em Base64 das strings do JSON: o nome real que volta a ele também reprova."""
+    caminho = TESTS / "tjrs" / "samples" / "cjsg" / "inteiro_teor_completo_acordao_eproc.json"
+    separado = separar_base64(caminho, ler(caminho.read_bytes())[0])
+    assert any(PROTEGIDOS[1] in embutido.texto for embutido in separado.embutidos)
     mutado = separado.juntar(
         embutido.recodificado(embutido.texto.replace(PROTEGIDOS[1], NOME_REAL)) for embutido in separado.embutidos
     ).encode()
@@ -242,8 +231,10 @@ def test_html_em_base64_e_pseudonimizado_com_os_ficticios_do_json() -> None:
     "documento",
     [
         pytest.param("Vistos.\r\nIntimem-se.", id="texto_puro"),
-        pytest.param("Veranexo", id="base64_que_nao_da_html"),
-        pytest.param(base64.b64encode(b"<p>APELANTE: JOANA</p>").decode()[:12] + "...", id="base64_cortado"),
+        pytest.param("Veranexo", id="base64_curto"),
+        pytest.param(base64.b64encode(bytes(range(60))).decode(), id="base64_que_nao_da_html"),
+        pytest.param(base64.b64encode(b"<\x01\x02" * 20).decode(), id="base64_binario_que_comeca_por_menor_que"),
+        pytest.param(base64.b64encode(b"<p>APELANTE: JOANA EXEMPLAR</p>").decode()[:30] + "...", id="base64_cortado"),
     ],
 )
 def test_valor_que_nao_e_html_em_base64_fica_no_json(documento: str) -> None:
@@ -252,12 +243,51 @@ def test_valor_que_nao_e_html_em_base64_fica_no_json(documento: str) -> None:
     assert separar_base64(_SAMPLE_COM_BASE64, texto).textos == [texto]
 
 
-def test_campo_base64_em_lista_reprova() -> None:
-    """O HTML em Base64 dentro de uma lista não seria lido: a separação recusa, em vez de deixá-lo sem conferência."""
-    texto = json.dumps({"documento_text": [base64.b64encode(b"<p>APELANTE: JOANA</p>").decode()]})
+def test_html_em_base64_de_qualquer_campo_e_familia_e_lido() -> None:
+    """O HTML em Base64 vale em qualquer string do JSON, também dentro de lista e em outra família."""
+    html = "<p>Ação de cobrança. Dr. Otavio Zanetti Quintela, OAB/RS 43.973</p>"
+    dados = {"itens": [{"anexos": [base64.b64encode(html.encode()).decode()]}]}
+    caminho = TESTS / "pdpj" / "samples" / "documentos" / "base64_sintetico.json"
+    conteudo = json.dumps(dados).encode()
 
-    with pytest.raises(RuntimeError, match="documento_text vem em lista"):
-        separar_base64(_SAMPLE_COM_BASE64, texto)
+    assert "Otavio Zanetti Quintela" in nomes_reais(caminho, conteudo)
+    pronto = json.loads(pseudonimizar_lote({caminho: conteudo})[caminho])
+    assert base64.b64decode(pronto["itens"][0]["anexos"][0]).decode() == (
+        "<p>Ação de cobrança. Dr. Advogado Ficticio 1, OAB/RS 00.000</p>"
+    )
+
+
+@pytest.mark.parametrize(
+    "documento",
+    [
+        pytest.param(base64.b64encode(b"<b>Ana Lima</b>").decode(), id="curto"),
+        pytest.param(
+            base64.b64encode(b"<p>" + b"Vistos. " * 40 + b"Ana Lima\x0bfim</p>").decode(), id="controle_no_meio"
+        ),
+        pytest.param(base64.b64encode(b"<p>Ana Lima</p>").decode().replace("=", "\\u003d"), id="igual_escapado"),
+        pytest.param(base64.b64encode(b"<p>Ana Lima Exemplar</p>???").decode().replace("/", "\\/"), id="barra"),
+    ],
+)
+def test_html_em_base64_em_outra_grafia_e_lido(documento: str) -> None:
+    r"""O HTML curto, com um controle no meio e com os escapes do JSON (``\u003d``, ``\/``) também é decodificado."""
+    texto = '\ufeff{"documento_text": "' + documento + '"}'
+
+    (embutido,) = separar_base64(_SAMPLE_COM_BASE64, texto).embutidos
+    assert "Ana Lima" in embutido.texto
+
+
+def test_preparar_que_apaga_a_string_leva_o_html_embora() -> None:
+    """O ``preparar`` que troca a string inteira (o ``texto`` das comunicações) leva junto a marca do HTML."""
+    html = base64.b64encode(b"<p>Intimado Dr. Otavio Zanetti Quintela, OAB/RS 43.973</p>").decode()
+    caminho = TESTS / "comunica_cnj" / "samples" / "comunicacoes" / "base64_sintetico.json"
+    conteudo = json.dumps({"items": [{"texto": html, "outro": html}]}).encode()
+
+    pronto = json.loads(pseudonimizar_lote({caminho: conteudo})[caminho])
+
+    assert pronto["items"][0]["texto"].startswith("[texto omitido")
+    assert base64.b64decode(pronto["items"][0]["outro"]).decode() == (
+        "<p>Intimado Dr. Advogado Ficticio 1, OAB/RS 00.000</p>"
+    )
 
 
 def test_html_em_base64_sem_troca_volta_byte_a_byte() -> None:

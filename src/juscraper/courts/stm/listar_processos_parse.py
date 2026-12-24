@@ -15,7 +15,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pandas as pd
 
-from ...common.texto import texto_em_linhas
+from ...common.texto import html_para_texto
 from ...core.tabelas import coerce_br_date_and_datetime_columns
 from .parse import desfazer_windows_1252, levantar_se_bloqueio
 
@@ -96,15 +96,13 @@ _ICONE = re.compile(r'class="icone-forca"[^>]*title="([^"]*)"')
 _PARTE_REPRESENTADA = re.compile(r'<div class="parte[^"]*">(.*?)</div>', re.S)
 _SUMMARY = re.compile(r"<summary>(.*?)</summary>", re.S)
 _LINK = re.compile(r"<a[^>]*href=['\"]([^'\"]*)['\"][^>]*>(.*?)</a>", re.S)
-_TAG = re.compile(r"<[^>]+>")
-_BR = re.compile(r"<br\s*/?>", re.I)
 # Número com que o portal abre cada assunto ("1) ", "2) "), fora do valor.
 _NUMERO_DO_ASSUNTO = re.compile(r"^\d+\)\s*")
 
 
 def _texto(fragmento: str) -> str | None:
-    """Texto de um pedaço de HTML: sem tags, com as entidades desfeitas, por :func:`texto_em_linhas`."""
-    return texto_em_linhas(htmlmod.unescape(_TAG.sub(" ", _BR.sub("\n", fragmento)))) or None
+    """Texto de um pedaço de HTML, com um parágrafo por linha; a quebra do código-fonte também separa linhas."""
+    return html_para_texto(fragmento, preservar_quebras=True) or None
 
 
 def paineis(html: str) -> list[str]:
