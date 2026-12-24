@@ -65,6 +65,7 @@ SEM_PESSOAS = {
     "tests/tjmg/samples/*/dwr_validate.txt": "resposta do captcha",
     "tests/tj[a-z][a-z]/samples/arvore/*.html": "árvores de classes, assuntos e varas",
     "tests/tj[a-z][a-z]/samples/pessoas/*.html": "listas de relatores e juízes do eSAJ, agentes públicos",
+    "tests/tjgo/samples/cjsg/consulta_jurisprudencia.js": "script do formulário do Projudi, sem dados de processo",
     "tests/tse/samples/catalogos*/*.json": "catálogos de classes, normas e relatores",
     "tests/tse/samples/inteiro_teor/*.txt": "mensagens de erro do serviço",
 }

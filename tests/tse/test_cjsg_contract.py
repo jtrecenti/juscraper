@@ -6,9 +6,7 @@ pedido leva um token novo.
 """
 import json
 import re
-from contextlib import contextmanager
 from datetime import date
-from itertools import count
 
 import pandas as pd
 import pytest
@@ -27,7 +25,7 @@ from juscraper.courts.tse.download import (
 )
 from juscraper.courts.tse.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tse.schemas import TIPOS_DECISAO_DO_PORTAL, OutputCJSGTSE
-from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample
+from tests._helpers import corpo_json_enviado, linhas_com_none, load_sample, trocar_o_gerador_de_tokens
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
@@ -56,27 +54,8 @@ AMOSTRAS = (
 
 @pytest.fixture
 def tokens(mocker):
-    """Troca o Chrome por um gerador de tokens numerados; devolve o ``navegador`` de cada coleta que pediu token.
-
-    Como o Chrome de verdade, que só abre no primeiro token, a coleta que não
-    pede token não aparece na lista.
-    """
-    chamadas = []
-
-    @contextmanager
-    def falso(*, navegador=None):
-        numeros = count(1)
-
-        def gerar():
-            numero = next(numeros)
-            if numero == 1:
-                chamadas.append(navegador)
-            return f"token-{numero}"
-
-        yield gerar
-
-    mocker.patch.object(client, "gerador_de_token", side_effect=falso)
-    return chamadas
+    """Troca o Chrome por um gerador de tokens numerados (:func:`~tests._helpers.trocar_o_gerador_de_tokens`)."""
+    return trocar_o_gerador_de_tokens(mocker, client)
 
 
 def _registros(sample: str) -> list[dict]:

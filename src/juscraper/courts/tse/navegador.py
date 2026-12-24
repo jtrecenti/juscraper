@@ -52,8 +52,8 @@ def gerador_de_token(*, navegador: str | None = None) -> AbstractContextManager[
 
     Raises:
         ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
-        RuntimeError: Sem navegador instalado, ou o navegador não abriu.
         BotChallengeBlockedError: O Akamai do portal bloqueou o IP.
-        TokenDoCaptchaError: O hCaptcha não entregou o token no prazo.
+        TokenDoCaptchaError: O hCaptcha não entregou o token no prazo, ou o
+            navegador está ausente ou não abriu.
     """
     return token_no_navegador.gerador_de_token(HCAPTCHA_DO_TSE, navegador=navegador)

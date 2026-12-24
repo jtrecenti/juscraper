@@ -1,0 +1,122 @@
+"""Capture cjsg samples for TJGO.
+
+Run from repo root, on a machine with a screen and the ``navegador`` extra::
+
+    python -m tests.fixtures.capture.tjgo
+
+Saves raw HTML responses (Projudi) under ``tests/tjgo/samples/cjsg/``. The
+search checks a Cloudflare Turnstile token, minted in the local Chrome by the
+scraper's own generator: the first page of each search goes with a fresh
+token, the next page of the same search without one, in the same session.
+``recusada.html`` is "dano moral" without the token, in a new session: the
+refusal. Each page is checked as the scraper checks it, and nothing is written
+before all of them pass. The token is not echoed in the response; the script
+checks that, and the names of private persons go through the usual
+pseudonymization of ``dump``. ``consulta_jurisprudencia.js`` is the form's
+script, whose ``tipos`` list is the source of the ``id_serventia_subtipo`` values.
+"""
+import logging
+import re
+from urllib.parse import urljoin
+
+import requests
+
+import juscraper as jus
+from juscraper.core.token_no_navegador import gerador_de_token
+from juscraper.courts.tjgo.download import (
+    _RESPOSTA_DA_BUSCA,
+    CODIFICACAO,
+    SEARCH_URL,
+    _extract_total,
+    build_cjsg_payload,
+)
+from juscraper.courts.tjgo.parse import n_resultados
+from juscraper.courts.tjgo.schemas import InputCJSGTJGO
+from juscraper.courts.tjgo.turnstile import TURNSTILE_DO_TJGO, TokensDoTurnstile, recusou
+from juscraper.utils.pagination import exigir_pagina
+
+from ._util import dump_por_processo, samples_dir_for
+
+logger = logging.getLogger("tests.fixtures.capture.tjgo")
+
+SEM_TOKEN = ""
+# Um resultado em 23/12/2026; o termo tem acento e aspas, que vão em ISO-8859-1.
+PESQUISA_DE_UM_RESULTADO = '"usucapião extraordinária" "imóvel rural" familiar herdeiros'
+
+# (arquivo, pesquisa, página, se leva token, o que a página tem de ser). A página 2 vai na sessão da 1, sem token.
+BUSCAS = (
+    ("results_normal_page_01.html", "dano moral", 1, True, "com resultados"),
+    ("results_normal_page_02.html", "dano moral", 2, False, "com resultados"),
+    # O Projudi entrega páginas com menos itens que o tamanho pedido (8 de 10 em 23/12/2026).
+    ("pagina_incompleta.html", "divórcio", 1, True, "incompleta"),
+    ("single_page.html", PESQUISA_DE_UM_RESULTADO, 1, True, "um resultado"),
+    ("no_results.html", "juscraper_probe_zero_hits_xyzqwe", 1, True, "vazia"),
+)
+
+
+def _conferir(filename: str, html: str, esperado: str) -> None:
+    """Levanta ``SystemExit`` se a página não é a esperada; ``PaginaInesperadaError`` se não é a da busca."""
+    n_itens = n_resultados(exigir_pagina(html, _RESPOSTA_DA_BUSCA, url=SEARCH_URL)) or 0
+    total = _extract_total(html)
+    ok = {
+        "com resultados": n_itens == 10,
+        "incompleta": 0 < n_itens < 10 and (total or 0) > 10,
+        "um resultado": n_itens == 1 and total == 1,
+        "vazia": n_itens == 0 and not recusou(html),
+        "recusada": n_itens == 0 and recusou(html),
+    }[esperado]
+    if not ok:
+        raise SystemExit(
+            f"[tjgo] {filename}: esperada a página {esperado}, veio com {n_itens} resultado(s), total {total}, "
+            f"recusa={recusou(html)}. Nada foi gravado."
+        )
+
+
+def _post(session: requests.Session, pesquisa: str, pagina: int, token: str) -> bytes:
+    corpo = build_cjsg_payload(InputCJSGTJGO(pesquisa=pesquisa), pagina, token)
+    resp = session.post(SEARCH_URL, data=corpo, timeout=90)
+    resp.raise_for_status()
+    if token and token.encode() in resp.content:
+        raise SystemExit(f"[tjgo] a resposta a {pesquisa!r} repete o token do Turnstile. Nada foi gravado.")
+    return resp.content
+
+
+def capturar() -> dict[str, bytes]:
+    """Faz as buscas e devolve o conteúdo de cada arquivo, conferido."""
+    arquivos: dict[str, bytes] = {}
+    session = jus.scraper("tjgo").session
+    with gerador_de_token(TURNSTILE_DO_TJGO) as gerar:
+        token = TokensDoTurnstile(gerar)
+        for filename, pesquisa, pagina, com_token, esperado in BUSCAS:
+            conteudo = _post(session, pesquisa, pagina, token() if com_token else SEM_TOKEN)
+            _conferir(filename, conteudo.decode(CODIFICACAO), esperado)
+            arquivos[filename] = conteudo
+    recusada = _post(jus.scraper("tjgo").session, "dano moral", 1, SEM_TOKEN)
+    _conferir("recusada.html", recusada.decode(CODIFICACAO), "recusada")
+    arquivos["recusada.html"] = recusada
+    arquivos["consulta_jurisprudencia.js"] = _script_do_formulario(session, recusada.decode(CODIFICACAO))
+    return arquivos
+
+
+def _script_do_formulario(session: requests.Session, html: str) -> bytes:
+    """O script do formulário que a página da busca carrega (``js/ConsultaJurisprudencia.js?v=...``)."""
+    src = re.search(r'src="([^"]*js/ConsultaJurisprudencia\.js[^"]*)"', html)
+    if src is None:
+        raise SystemExit("[tjgo] a página da busca não carrega js/ConsultaJurisprudencia.js. Nada foi gravado.")
+    resp = session.get(urljoin(SEARCH_URL, src.group(1)), timeout=60)
+    resp.raise_for_status()
+    if b"const tipos" not in resp.content:
+        raise SystemExit("[tjgo] consulta_jurisprudencia.js veio sem a lista tipos. Nada foi gravado.")
+    return resp.content
+
+
+def main() -> None:
+    """Capture the cjsg HTML samples for TJGO."""
+    logging.basicConfig(level=logging.INFO, format="[tjgo] %(message)s")
+    arquivos = capturar()
+    # Cada página cita as partes de decisões diferentes: um lote por arquivo.
+    dump_por_processo(samples_dir_for("tjgo", "cjsg"), arquivos, [])
+
+
+if __name__ == "__main__":
+    main()

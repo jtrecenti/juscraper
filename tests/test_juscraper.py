@@ -42,8 +42,6 @@ def test_overloads_cobrem_o_mapa_de_siglas():
     [
         ("tjse", "tjse_captcha.md"),
         ("TJSE", "tjse_captcha.md"),
-        ("tjgo", "tjgo_captcha.md"),
-        ("TJGO", "tjgo_captcha.md"),
         ("tjap", "tjap_captcha.md"),
         ("TJAP", "tjap_captcha.md"),
         ("tjma", "tjma_captcha.md"),
