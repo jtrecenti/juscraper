@@ -1,85 +1,120 @@
-"""O campo de texto cru da API que não é texto sai vazio, com aviso, sem derrubar a página (#1358).
+"""O campo de texto cru da API que não é texto sai vazio, com aviso, sem derrubar a página.
 
 Os parsers mandam o campo a ``texto_em_linhas`` ou ``html_para_texto``, que
 levantavam ``TypeError`` com ``True``, número ou objeto. Agora passam antes por
-:func:`juscraper.common.texto.campo_de_texto`: o campo sai ``None``, com um
-``UserWarning`` que diz o campo e o registro, e o resto da linha sai como sempre.
-O TJDFT tem o teste próprio, com a amostra, em ``tests/tjdft/test_cjsg_inteiro_teor.py``.
+:func:`juscraper.common.texto.campo_de_texto`: o campo sai vazio, com um
+``UserWarning`` que diz o campo e o processo, e o resto da linha sai como sempre.
+Cada caso troca o campo num registro de um sample real e compara a linha com a
+do sample intacto. O TJDFT tem o teste próprio, pela busca, em
+``tests/tjdft/test_cjsg_inteiro_teor.py``.
 """
 from __future__ import annotations
 
+import copy
+import json
 from collections.abc import Callable
-from typing import Any, cast
+from dataclasses import dataclass
+from typing import Any
 
+import pandas as pd
 import pytest
 
-from juscraper.courts.tjmt.parse import cjsg_parse as tjmt_parse
+from juscraper.courts.tjmt.parse import cjsg_tabela as tjmt_tabela
 from juscraper.courts.tjrj.parse import cjsg_parse as tjrj_parse
 from juscraper.courts.tjrn.parse import cjsg_parse_manager as tjrn_parse
 from juscraper.courts.tjro.parse import cjsg_parse_manager as tjro_parse
-from juscraper.courts.tse.parse import cjsg_parse as tse_parse
+from juscraper.courts.tse.parse import cjsg_tabela as tse_tabela
+from tests._helpers import load_sample
 
 
-def _hits(source: dict[str, Any]) -> list[dict[str, Any]]:
-    return [{"hits": {"hits": [{"_id": "1", "_source": source}]}}]
+@dataclass(frozen=True)
+class Caso:
+    tribunal: str
+    arquivo: str
+    parser: Callable[[list], pd.DataFrame]
+    entrada: Callable[[Any], list]
+    """A lista que o download entrega ao parser, a partir do JSON do sample."""
+    registro: Callable[[Any], dict]
+    """O registro do JSON em que ``campos`` são trocados."""
+    campos: tuple[str, ...]
+    vazias: tuple[str, ...]
+    """A coluna que sai vazia e as outras que saem do campo (o relator do SAJ, no TJRN)."""
+
+    def linha(self, dados: Any) -> pd.Series:
+        return self.parser(self.entrada(dados)).iloc[0]
 
 
-def _linha(parse: Callable[[list], Any], paginas: list) -> dict[str, Any]:
-    resultado = parse(paginas)
-    linha = resultado[0] if isinstance(resultado, list) else resultado.iloc[0].to_dict()
-    return cast("dict[str, Any]", linha)
+def _hits(dados: Any) -> Any:
+    return dados["hits"]["hits"][0]["_source"]
 
 
-# (parser, páginas com o campo que não é texto, campo no aviso, coluna vazia, (coluna que segue, valor dela))
-_CASOS = {
-    # O 2º grau do SAJ lê o relator do ``inteiro_teor`` cru, que também não pode levantar.
-    "tjrn-inteiro_teor": (
-        tjrn_parse,
-        _hits({"numero_processo": "P1", "sistema": "SAJ", "grau": 2, "inteiro_teor": True, "ementa": "<p>E.</p>"}),
-        "inteiro_teor", "inteiro_teor", ("ementa", "E."),
+CASOS = {
+    # No 2º grau do SAJ, o relator sai do ``inteiro_teor`` cru, que também não pode levantar.
+    "tjrn-inteiro_teor": Caso(
+        "tjrn", "inteiro_teor_completo_acordao_saj.json", tjrn_parse, lambda d: [d], _hits,
+        ("inteiro_teor",), ("inteiro_teor", "relator"),
     ),
-    "tjrn-ementa": (
-        tjrn_parse,
-        _hits({"numero_processo": "P1", "ementa": 7, "inteiro_teor": "<p>T.</p>"}),
-        "ementa", "ementa", ("inteiro_teor", "T."),
+    "tjrn-ementa": Caso("tjrn", "decisoes_acordao.json", tjrn_parse, lambda d: [d], _hits, ("ementa",), ("ementa",)),
+    "tjro-ds_modelo_documento": Caso(
+        "tjro", "inteiro_teor_completo.json", tjro_parse, lambda d: [d], _hits,
+        ("ds_modelo_documento",), ("inteiro_teor",),
     ),
-    "tjro-ds_modelo_documento": (
-        tjro_parse,
-        _hits({"nr_processo": "P1", "tipo": "ACORDAO", "ds_modelo_documento": True, "ds_nome": "RELATOR"}),
-        "ds_modelo_documento", "inteiro_teor", ("relator", "RELATOR"),
+    "tjmt-documento": Caso(
+        "tjmt", "results_normal_page_01.json", tjmt_tabela, lambda d: [d], lambda d: d["value"]["resultados"][0],
+        ("documento",), ("inteiro_teor",),
     ),
-    "tjmt-documento": (
-        tjmt_parse,
-        [{"success": True, "value": {"resultados": [
-            {"numeroUnicoFormatado": "P1", "tipo": "Acordao", "documento": True, "conteudo": "E."}
-        ]}}],
-        "documento", "inteiro_teor", ("ementa", "E."),
+    "tjmt-conteudo": Caso(
+        "tjmt", "results_normal_page_01.json", tjmt_tabela, lambda d: [d], lambda d: d["value"]["resultados"][0],
+        ("conteudo",), ("ementa",),
     ),
-    "tjmt-conteudo": (
-        tjmt_parse,
-        [{"success": True, "value": {"resultados": [
-            {"numeroUnicoFormatado": "P1", "tipo": "Acordao", "documento": "T.", "conteudo": {"x": 1}}
-        ]}}],
-        "conteudo", "ementa", ("inteiro_teor", "T."),
+    "tse-textoEmenta": Caso(
+        "tse", "single_page.json", tse_tabela, lambda d: d["content"], lambda d: d["content"][0],
+        ("textoEmenta",), ("ementa",),
     ),
-    "tse-textoEmenta": (
-        tse_parse,
-        [{"numeroUnicoFormatado": "P1", "textoEmenta": True, "textoDecisao": "<p>D.</p>"}],
-        "textoEmenta", "ementa", ("decisao", "D."),
+    "tse-textoDecisao": Caso(
+        "tse", "single_page.json", tse_tabela, lambda d: d["content"], lambda d: d["content"][0],
+        ("textoDecisao",), ("decisao",),
     ),
-    "tjrj-TextoSemFormat": (
-        tjrj_parse,
-        [{"DocumentosConsulta": [{"NumProcCnj": "P1", "TextoSemFormat": True, "NomeMagRel": "RELATOR"}]}],
-        "TextoSemFormat/Texto", "ementa", ("relator", "RELATOR"),
+    "tjrj-TextoSemFormat-e-Texto": Caso(
+        "tjrj", "xhr_single_page.json", tjrj_parse, lambda d: [d["d"]], lambda d: d["d"]["DocumentosConsulta"][0],
+        ("TextoSemFormat", "Texto"), ("ementa",),
     ),
 }
 
 
-@pytest.mark.parametrize(("parse", "paginas", "campo", "vazia", "segue"), _CASOS.values(), ids=_CASOS)
-def test_campo_que_nao_e_texto_sai_vazio_com_aviso(parse, paginas, campo, vazia, segue):
-    with pytest.warns(UserWarning, match=rf"campo {campo} do registro P1 veio como"):
-        linha = _linha(parse, paginas)
+def _dados(caso: Caso) -> Any:
+    return json.loads(load_sample(caso.tribunal, f"cjsg/{caso.arquivo}"))
 
-    coluna, valor = segue
-    assert linha[vazia] in (None, "")
-    assert linha[coluna] == valor
+
+@pytest.mark.parametrize("valor", [True, 7, {"texto": "x"}], ids=["bool", "numero", "objeto"])
+@pytest.mark.parametrize("caso", CASOS.values(), ids=CASOS)
+def test_campo_que_nao_e_texto_sai_vazio_com_aviso(caso: Caso, valor: object):
+    intacto = _dados(caso)
+    trocado = copy.deepcopy(intacto)
+    registro = caso.registro(trocado)
+    for campo in caso.campos:
+        assert registro.get(campo), f"o sample não traz {campo}"
+        registro[campo] = valor
+
+    campos = "|".join(caso.campos)
+    with pytest.warns(UserWarning, match=rf"campo ({campos}) do registro .+ veio como {type(valor).__name__}"):
+        linha = caso.linha(trocado)
+
+    antes = caso.linha(intacto)
+    assert antes[caso.vazias[0]]
+    assert pd.isna(linha[caso.vazias[0]]) or linha[caso.vazias[0]] == ""
+    pd.testing.assert_series_equal(linha.drop(list(caso.vazias)), antes.drop(list(caso.vazias)))
+
+
+def test_tjrj_sem_texto_sem_formatacao_le_o_texto_com_a_marcacao():
+    """O ``TextoSemFormat`` que não é texto não esconde o ``Texto``: a ementa sai dele, como sem ``TextoSemFormat``."""
+    caso = CASOS["tjrj-TextoSemFormat-e-Texto"]
+    sem, trocado = _dados(caso), _dados(caso)
+    del caso.registro(sem)["TextoSemFormat"]
+    caso.registro(trocado)["TextoSemFormat"] = True
+
+    with pytest.warns(UserWarning, match="campo TextoSemFormat do registro 0257396-79.2019.8.19.0001 veio como bool"):
+        linha = caso.linha(trocado)
+
+    assert linha["ementa"].startswith("AGRAVOS INTERNOS EM APELAÇÕES CÍVEIS.")
+    assert linha["ementa"] == caso.linha(sem)["ementa"]
