@@ -16,12 +16,11 @@ from typing import TYPE_CHECKING, Any, cast
 import pandas as pd
 import requests
 
-from ...core.corpo_json import corpo_json_objeto, exigir_json
+from ...core.corpo_json import exigir_json
 from ...core.exceptions import ColetaParcialError, InvalidJSONResponseError
 from ...core.failures import (
     capturar_falha_do_item,
     descrever_erro,
-    e_status,
     falha_vira_linha,
     repetir_resolve,
 )
@@ -29,6 +28,7 @@ from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.tabelas import tabela
 from ...utils.pagination import ColetaPorCursor, Paginas, exigir_avanco_do_cursor, maior_pagina, pagina_pedida
+from .._pdpj_sso.ausencia import e_sem_registro
 from .parse import COLUNAS_PESQUISA, parse_pesquisa_response
 
 if TYPE_CHECKING:
@@ -103,19 +103,6 @@ def _to_query_params(model_data: dict[str, Any]) -> dict[str, Any]:
         else:
             out[api_key] = value
     return out
-
-
-_MENSAGEM_SEM_REGISTRO = "encontrados registros"
-"""Trecho da ``message`` do 404 da ``pesquisa``, "Não foram encontrados registros"."""
-
-
-def _e_sem_registro(exc: requests.HTTPError) -> bool:
-    """Exige a mensagem de ausência para não confundir um 404 de roteamento com busca vazia."""
-    # ``exc.response is None`` já sai ``False`` em ``e_status``; o teste repetido só estreita o tipo para o mypy.
-    if not e_status(exc, STATUS_SEM_REGISTRO) or exc.response is None:
-        return False
-    mensagem = corpo_json_objeto(exc.response).get("message")
-    return isinstance(mensagem, str) and _MENSAGEM_SEM_REGISTRO in mensagem.lower()
 
 
 def fetch_processo_existe(
@@ -243,7 +230,7 @@ def fetch_pesquisa(
     try:
         response = request_fn("GET", f"{base_url}/processos", params=params, perfil=PERFIL_LISTAGEM)
     except requests.HTTPError as exc:
-        if _e_sem_registro(exc):
+        if e_sem_registro(exc):
             return None
         raise
     data: dict[str, Any] = exigir_json(response, dict)

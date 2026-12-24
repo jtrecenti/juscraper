@@ -1843,7 +1843,9 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   cada processo da tabela de entrada) é gravado como as linhas que o método
   devolve para ele. Uma retomada pula os itens gravados sem falha ou com uma
   falha definitiva (`nao_encontrado`, `sem_acordao`, `entrada_invalida`) e
-  pede de novo os que tiveram uma falha passageira. A pasta guarda uma
+  pede de novo os que tiveram uma falha passageira. O item com falhas dos
+  dois tipos (um documento que não existe e outro que deu `timeout`) é
+  pedido de novo. A pasta guarda uma
   lista: outra lista, ou a mesma lista em outra ordem, levanta
   `PastaRecusadaError`. No `baixar_modais`, no `movimentacoes` e no `pautas`
   do STM, a pasta guarda um sha256 dos ids em vez da própria lista.
