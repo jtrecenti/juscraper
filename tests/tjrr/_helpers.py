@@ -146,11 +146,13 @@ def tabchange(indice: str) -> str:
     return load_sample("tjrr", "cjsg/pdf_monocratica_tabchange.xml").replace(_TOKEN_DO_SAMPLE, f"linha{indice}")
 
 
-def registrar_portal_com_pdfs(processo_no_pdf: Callable[[str], str] | None = None) -> None:
+def registrar_portal_com_pdfs(
+    processo_no_pdf: Callable[[str], str] | None = None, busca: str | None = None
+) -> None:
     """Registra o portal inteiro da busca "dano moral" de duas páginas, com os PDFs das monocráticas.
 
     ``processo_no_pdf`` dá o processo do ``Content-Disposition`` de cada linha;
-    sem ele, o da própria linha.
+    sem ele, o da própria linha. ``busca`` troca a página 1 de step_02.
     """
     processos = processos_das_monocraticas()
     add_get_initial()
@@ -166,7 +168,8 @@ def registrar_portal_com_pdfs(processo_no_pdf: Callable[[str], str] | None = Non
             monocraticas = corpo["javax.faces.source"][0].endswith("dataTablePesquisa2")
             sample = "step_04_pagina_02_monocraticas.xml" if monocraticas else "step_03_pagina_02.xml"
             return 200, {"Content-Type": "text/xml; charset=UTF-8"}, load_sample("tjrr", f"cjsg/{sample}")
-        return 200, {"Content-Type": "text/html; charset=UTF-8"}, load_sample("tjrr", "cjsg/step_02_search.html")
+        pagina_1 = load_sample("tjrr", "cjsg/step_02_search.html") if busca is None else busca
+        return 200, {"Content-Type": "text/html; charset=UTF-8"}, pagina_1
 
     def pdf(request) -> tuple[int, dict, bytes]:
         indice = parse_qs(urlsplit(request.url).query)["t"][0].removeprefix("linha")

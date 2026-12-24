@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+import warnings
 from pathlib import Path
 from urllib.parse import parse_qs
 
@@ -21,7 +22,7 @@ from juscraper.core.download import ErroDeGravacaoError
 from juscraper.courts.tjrr.download import _com_os_pdfs
 from juscraper.courts.tjrr.download import _monocraticas as monocraticas_da_pagina
 from juscraper.courts.tjrr.parse import cjsg_parse_manager
-from tests._helpers import corpo_enviado, load_sample, valor_oculto
+from tests._helpers import corpo_enviado, load_sample, trocar_todas, valor_oculto
 from tests.tjrr._helpers import (
     DOCUMENTO_URL,
     get_datatable_id,
@@ -223,7 +224,8 @@ def test_retomada_refaz_a_pagina_com_pdf_que_falhou(tmp_path):
     segunda = _cjsg(tmp_path, retomada=pasta)
 
     pdfs = [c.request.url for c in responses.calls if str(c.request.url).startswith(DOCUMENTO_URL)]
-    assert len(pdfs) == 8  # só os da página 2, a da falha; a página 1 fica a gravada
+    # Os 8 da página 2, a da falha, e os 9 da página 1: os dela saem antes de saber se o total mudou.
+    assert len(pdfs) == 17
     assert _monocraticas(segunda)["motivo_falha"].isna().all()
     assert _monocraticas(segunda)["caminho_inteiro_teor"].notna().sum() == 17
 
@@ -233,10 +235,54 @@ def test_parser_le_o_caminho_e_o_motivo_pelo_indice_da_linha():
     pdfs = {"0": {"caminho": "a/b</script>.pdf", "motivo": None}, "3": {"caminho": None, "motivo": "nao_pdf"}}
     anotada = _com_os_pdfs(html, pdfs)
 
-    with pytest.warns(UserWarning, match="nao_pdf"):
-        df = cjsg_parse_manager([anotada])
+    df = cjsg_parse_manager([anotada])  # o aviso das falhas é do download, um só no fim
 
     monocraticas = _monocraticas(df)
     assert _textos(monocraticas["caminho_inteiro_teor"])[:4] == ["a/b</script>.pdf", None, None, None]
     assert _textos(monocraticas["motivo_falha"])[:4] == [None, None, None, "nao_pdf"]
     assert df[df["tipo_decisao"] == "acordao"]["caminho_inteiro_teor"].isna().all()
+
+
+def test_busca_sem_resultado_traz_as_colunas_do_pdf():
+    vazia = _com_os_pdfs(load_sample("tjrr", "cjsg/no_results.html"), {})
+
+    df = cjsg_parse_manager([vazia])
+
+    assert df.empty
+    assert {"caminho_inteiro_teor", "motivo_falha"} <= set(df.columns)
+
+
+@responses.activate
+def test_retomada_com_falhas_em_duas_paginas_avisa_uma_vez_no_fim(tmp_path):
+    """Com ``retomada``, o laço lê cada página sozinha; o aviso sai do download, depois de gravadas as duas."""
+    registrar_portal_com_pdfs(lambda indice: "0" * 20 if indice in ("0", "13") else _COM_PDF[indice])
+
+    with warnings.catch_warnings(record=True) as avisos:
+        warnings.simplefilter("always")
+        _cjsg(tmp_path, retomada=tmp_path / "pasta")
+
+    mensagens = [str(aviso.message) for aviso in avisos if "PDF(s) de decisão monocrática" in str(aviso.message)]
+    assert len(mensagens) == 1
+    assert "2 " in mensagens[0]
+
+
+@responses.activate
+def test_retomada_com_o_total_mudado_grava_a_pagina_1_de_novo_com_os_pdfs(tmp_path):
+    """A página 1 já gravada volta a ser gravada quando o total muda, e os PDFs dela vêm junto.
+
+    Antes, com a página 1 na pasta, os PDFs dela não eram pedidos, e a página
+    1 regravada pelo total mudado saía sem caminho e sem motivo.
+    """
+    pasta = tmp_path / "pasta"
+    # A falha na página 2 deixa a pasta incompleta, e a coleta seguinte refaz a busca.
+    registrar_portal_com_pdfs(lambda indice: "0" * 20 if indice == "13" else _COM_PDF[indice])
+    with pytest.warns(UserWarning, match="resposta_inesperada"):
+        _cjsg(tmp_path, retomada=pasta)
+    responses.reset()
+    mais_uma = trocar_todas(load_sample("tjrr", "cjsg/step_02_search.html"), "(1 of 1383)", "(1 of 1384)")
+    registrar_portal_com_pdfs(busca=mais_uma)
+
+    with pytest.warns(UserWarning, match="total"):
+        df = _cjsg(tmp_path, retomada=pasta)
+
+    assert _monocraticas(df)["caminho_inteiro_teor"].notna().sum() == 17

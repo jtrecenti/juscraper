@@ -8,7 +8,6 @@ import pandas as pd
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj
 from juscraper.common.texto import html_para_texto, normalizar_texto
-from juscraper.core.failures import avisar_falhas, falhas_de_processos
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
 
@@ -193,7 +192,9 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         acordaos_sem_texto += sem_texto
 
     if not registros:
-        return pd.DataFrame(columns=_COLUNAS)
+        # Com ``diretorio``, a busca sem resultado também traz as colunas do PDF.
+        com_pdfs = any(_PDFS_RE.search(html) for html in resultados_brutos)
+        return pd.DataFrame(columns=[*_COLUNAS, COLUNA_CAMINHO_INTEIRO_TEOR, "motivo_falha"] if com_pdfs else _COLUNAS)
     df = pd.DataFrame(registros)
 
     sem_tipo = int(df["tipo_decisao"].isna().sum())
@@ -206,14 +207,6 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         avisar(
             f"TJRR: {acordaos_sem_texto} acórdão(s) fora de segredo de justiça sem inteiro_teor: a "
             "página não traz o texto oculto do acordeão \"INTEIRO TEOR\", que o parser lê."
-        )
-
-    if "motivo_falha" in df.columns:
-        avisar_falhas(
-            falhas_de_processos(df, "processo"),
-            "TJRRScraper.cjsg",
-            "PDF(s) de decisão monocrática",
-            f"As linhas correspondentes saem com {COLUNA_CAMINHO_INTEIRO_TEOR} None.",
         )
 
     coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])

@@ -5,20 +5,24 @@ import json
 import re
 from collections.abc import Callable
 from contextlib import AbstractContextManager
+from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urljoin
 
-from juscraper.common.cnj import clean_cnj
+from juscraper.common.cnj import clean_cnj, format_cnj
 from juscraper.common.opcoes import Opcao, Opcoes
 from juscraper.core.download import RespostaSemPdfError, gravar_arquivo, mensagem_sem_pdf, tem_cabecalho_pdf
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.failures import (
     COLUNA_MOTIVO_FALHA,
+    MOTIVOS_DEFINITIVOS,
     Destino,
+    avisar_falhas,
     capturar_falha_do_item,
     destino_da_falha,
+    falha_de_processo,
     motivo_falha_ou_inesperada,
 )
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
@@ -28,7 +32,6 @@ from juscraper.utils.lote import arquivo_sumiu
 from juscraper.utils.pagination import (
     Contagem,
     PaginaEsperada,
-    Paginas,
     Retomada,
     baixar_paginas_pedidas,
     coleta_completa,
@@ -512,6 +515,10 @@ _PROCESSO_NO_NOME_RE = re.compile(r"filename=\"?[^\";]*?(\d{20})")
 PASTA_DOS_PDFS = "inteiro_teor"
 
 
+class InteiroTeorIndisponivelError(RespostaSemPdfError):
+    """O portal respondeu ao pedido do PDF da monocrática com outra coisa; nada é gravado (``nao_pdf``)."""
+
+
 class _Monocratica(NamedTuple):
     """Uma monocrática da página, com o processo (só os dígitos) e os ids do acordeão "INTEIRO TEOR", se ele vem."""
 
@@ -590,12 +597,12 @@ def _gravar_pdf(request_fn: RequestFn, url: str, monocratica: _Monocratica, past
     decisão um código estável, e o índice da linha muda com a busca.
 
     Raises:
-        RespostaSemPdfError: A resposta não é PDF.
+        InteiroTeorIndisponivelError: A resposta não é PDF.
         PaginaInesperadaError: O nome do arquivo não traz o processo da linha.
     """
     resp = request_fn("GET", url, headers=_HEADERS_DO_PORTAL, perfil="cjsg")
     if not tem_cabecalho_pdf(resp.content):
-        raise RespostaSemPdfError(mensagem_sem_pdf("O TJRR", resp))
+        raise InteiroTeorIndisponivelError(mensagem_sem_pdf("O TJRR", resp))
     nome = _PROCESSO_NO_NOME_RE.search(resp.headers.get("Content-Disposition", ""))
     if nome is None or nome.group(1) != monocratica.processo:
         raise PaginaInesperadaError(
@@ -616,13 +623,18 @@ def _motivo_da_monocratica(exc: BaseException) -> str:
     return motivo_falha_ou_inesperada(exc)
 
 
-class _BaixarPdfs(NamedTuple):
-    """Baixa os PDFs das monocráticas de uma página, na sessão da busca (:meth:`__call__`)."""
+@dataclass
+class _BaixarPdfs:
+    """Baixa os PDFs das monocráticas de uma página, na sessão da busca (:meth:`__call__`).
+
+    ``falhas`` junta as da busca inteira, para um aviso só no fim (:meth:`avisar_falhas`).
+    """
 
     request_fn: RequestFn
     form: dict
     pasta: Path
     pedido: Callable[[], AbstractContextManager[object]]
+    falhas: list[str] = field(default_factory=list)
 
     def __call__(self, html: str, viewstate: str | None) -> dict[str, dict]:
         """O caminho e o motivo de falha do PDF de cada monocrática de ``html``, pelo índice da linha.
@@ -640,8 +652,20 @@ class _BaixarPdfs(NamedTuple):
                     form = {**form, "javax.faces.ViewState": viewstate}
                 with self.pedido():
                     caminho = _gravar_pdf(self.request_fn, url, monocratica, self.pasta)
-            pdfs[monocratica.indice] = {"caminho": caminho, "motivo": falha.motivo if falha.falhou else None}
+            motivo = falha.motivo if falha.falhou else None
+            if motivo:
+                self.falhas.append(falha_de_processo(format_cnj(monocratica.processo, strict=False), motivo))
+            pdfs[monocratica.indice] = {"caminho": caminho, "motivo": motivo}
         return pdfs
+
+    def avisar_falhas(self) -> None:
+        """O ``UserWarning`` das falhas da busca, um só, depois de gravadas as páginas."""
+        avisar_falhas(
+            self.falhas,
+            "TJRRScraper.cjsg",
+            "PDF(s) de decisão monocrática",
+            "As linhas correspondentes saem com caminho_inteiro_teor None.",
+        )
 
 
 def _com_os_pdfs(html: str, pdfs: dict[str, dict]) -> str:
@@ -681,21 +705,17 @@ def _download_page(
 
 
 def _refazer_paginas_sem_os_pdfs(retomada: Retomada) -> None:
-    """Tira da pasta a página gravada com PDF que sumiu ou que falhou, para que a coleta a peça de novo.
+    """Tira da pasta a página gravada com PDF que sumiu ou com falha passageira, para que a coleta a peça de novo.
 
     O token do PDF só sai na página da busca em que a linha está, e por isso
-    a página inteira é refeita.
+    a página inteira é refeita. A falha que se repete fica fora, como no laço
+    de itens (:data:`~juscraper.core.failures.MOTIVOS_DEFINITIVOS`).
     """
     for numero in retomada.gravadas():
-        if arquivo_sumiu(COLUNA_CAMINHO_INTEIRO_TEOR, retomada, numero) or any(
-            retomada.valores_gravados(numero, COLUNA_MOTIVO_FALHA)
-        ):
+        motivos = retomada.valores_gravados(numero, COLUNA_MOTIVO_FALHA)
+        passageira = any(motivo and motivo not in MOTIVOS_DEFINITIVOS for motivo in motivos)
+        if passageira or arquivo_sumiu(COLUNA_CAMINHO_INTEIRO_TEOR, retomada, numero):
             retomada.descartar_unidade(numero)
-
-
-def _pede_a_pagina_1(paginas: Paginas | None, retomada: Retomada | None) -> bool:
-    """Se a página 1 vai para o resultado: pedida e, com retomada, ainda não gravada."""
-    return pagina_pedida(paginas, 1) and (retomada is None or 1 not in retomada.gravadas())
 
 
 def cjsg_download_manager(
@@ -742,9 +762,11 @@ def cjsg_download_manager(
     if inp.diretorio is not None:
         pasta = Path(inp.diretorio) / PASTA_DOS_PDFS
         pdfs = _BaixarPdfs(request_fn, _pagination_form(doc), pasta, partial(intervalo.pedido, sleep_time))
-        # Os PDFs da página 1 saem antes de qualquer paginação, enquanto ela é a das tabelas no servidor.
-        first_html = _com_os_pdfs(first_html, pdfs(first_html, None) if _pede_a_pagina_1(paginas, retomada) else {})
+        # Os PDFs da página 1 saem antes de qualquer paginação, enquanto ela é a das tabelas no servidor. Com
+        # retomada, saem também com a página 1 já gravada: se o total mudou, o laço a grava de novo desta.
+        first_html = _com_os_pdfs(first_html, pdfs(first_html, None) if pagina_pedida(paginas, 1) else {})
         if so_a_1:
+            pdfs.avisar_falhas()
             return [first_html]
 
     tables = _datatables_with_pages(first_html, doc)
@@ -768,7 +790,7 @@ def cjsg_download_manager(
     # Sem total de resultados: o paginador de cada tabela publica só o de
     # páginas, "(1 of N)", e a busca vazia também traz "(1 of 1)"; por isso a
     # página única sem linhas não se distingue dela.
-    return baixar_paginas_pedidas(
+    baixadas = baixar_paginas_pedidas(
         paginas,
         buscar,
         Contagem(n_pags=n_pags, n_resultados=None),
@@ -781,3 +803,6 @@ def cjsg_download_manager(
             retomada=retomada,
         ),
     )
+    if pdfs is not None:
+        pdfs.avisar_falhas()
+    return baixadas
