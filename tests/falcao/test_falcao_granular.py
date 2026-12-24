@@ -330,7 +330,7 @@ def test_tribunal_vem_do_documento_e_existe_mesmo_ausente():
     assert _documento("acordaos", tribunal="TRT2")["tribunal"] == "TRT2"
     sem = _documento("acordaos", numeroProcesso="1")
     assert sem["tribunal"] is None
-    assert set(sem) == {"processo", "colecao", "tribunal", "relator", "classe", "classe_sigla"}
+    assert set(sem) == {"processo", "colecao", "tribunal", "relator", "classe", "classe_sigla", "inteiro_teor"}
 
 
 def test_classe_do_documento_nao_e_sobrescrita():
@@ -362,3 +362,61 @@ def test_chave_do_documento_nao_depende_da_ordem_dos_campos():
 @pytest.mark.parametrize("doc", [None, "01/02/2024", ["01/02/2024"]])
 def test_data_juntada_de_quem_nao_e_documento_e_none(doc):
     assert data_juntada(doc) is None
+
+
+# Fim do texto inteiro de cada coleção, nos ``*_inteiro_teor_completo``: a assinatura e, no acórdão, a composição
+# da turma, que vem depois dela.
+_FIM_DO_INTEIRO_TEOR = {
+    "acordaos": "\nMARIA SILVANA ROTTA TEDESCO\nRelator\nVOTOS\nPARTICIPARAM DO JULGAMENTO:\n"
+    "DESEMBARGADORA MARIA SILVANA ROTTA TEDESCO (RELATORA)\nDESEMBARGADOR MANUEL CID JARDON\n"
+    "DESEMBARGADOR ROSIUL DE FREITAS AZAMBUJA",
+    "sentencas": "\nPORTO ALEGRE/RS, 01 de março de 2024.\nMARIANA VIEIRA DA COSTA\nJuíza do Trabalho Substituta",
+    "decisoesmonocraticas": "\nGRAMADO/RS, 01 de março de 2024.\nOSVALDO ANTONIO DA SILVA STOCHER\n"
+    "Juiz do Trabalho Substituto",
+    "recursorevista": "\nPORTO ALEGRE/RS, 08 de março de 2024.\nALEXANDRE CORREA DA CRUZ\n"
+    "Desembargador Federal do Trabalho",
+}
+_CAMPO_HTML = {
+    "acordaos": "textoAcordao",
+    "sentencas": "textoSentenca",
+    "decisoesmonocraticas": "conteudoDocumento",
+    "recursorevista": "textoRecursoRevista",
+}
+
+
+@pytest.mark.parametrize("colecao", list(_FIM_DO_INTEIRO_TEOR))
+def test_inteiro_teor_vai_do_cabecalho_a_assinatura(colecao):
+    """O texto inteiro, de ``PODER JUDICIÁRIO`` à assinatura, sem HTML e sem a imagem em base64 (#1331)."""
+    bruto = _sample(colecao, "inteiro_teor_completo")["documentos"][0]
+    html = bruto[_CAMPO_HTML[colecao]]
+    assert "[truncado]" not in html
+    assert "data:image" in html
+
+    doc = parse_documentos(_sample(colecao, "inteiro_teor_completo"), colecao)[0]
+
+    texto = doc["inteiro_teor"]
+    assert texto.startswith("PODER JUDICIÁRIO\nJUSTIÇA DO TRABALHO\nTRIBUNAL REGIONAL DO TRABALHO DA 4ª REGIÃO\n")
+    assert texto.endswith(_FIM_DO_INTEIRO_TEOR[colecao])
+    assert not any(marca in texto for marca in ("<", ">", "base64", "&nbsp;", "{"))
+    assert doc[_CAMPO_HTML[colecao]] == html  # o campo bruto, em HTML, continua na saída
+
+
+def test_inteiro_teor_das_monocraticas_nao_e_o_texto_anonimizado():
+    """``textoDocumentoAnonim`` troca nomes por ``____`` e separa a pontuação; ``inteiro_teor`` vem do HTML."""
+    doc = parse_documentos(_sample("decisoesmonocraticas", "inteiro_teor_completo"), "decisoesmonocraticas")[0]
+    assert "____" in doc["textoDocumentoAnonim"]
+    assert "____" not in doc["inteiro_teor"]
+    assert "Paulo Roberto Pelissari\nAssistente de Diretor de Secretaria" in doc["inteiro_teor"]
+
+
+@pytest.mark.parametrize("colecao", list(_CAMPO_HTML))
+@pytest.mark.parametrize("html", [None, "", "<p> </p>"])
+def test_inteiro_teor_vazio_ou_ausente_vira_none(colecao, html):
+    campos = {} if html is None else {_CAMPO_HTML[colecao]: html}
+    assert _documento(colecao, **campos)["inteiro_teor"] is None
+
+
+def test_precedentes_nao_tem_inteiro_teor():
+    """``precedentes`` traz enunciados de súmulas e OJs, e não decisões."""
+    docs = parse_documentos(_sample("precedentes"), "precedentes")
+    assert not any("inteiro_teor" in d for d in docs)

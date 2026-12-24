@@ -214,8 +214,13 @@ class FalcaoScraper(PastaDeDownloadMixin, HTTPScraper):
             Uma linha por documento. Colunas garantidas: ``processo``,
                 ``colecao``, ``tribunal``, ``relator``, ``classe``,
                 ``classe_sigla`` e, quando a coleção os expõe, ``ementa``
-                (texto sem HTML), ``data_julgamento`` e ``data_juntada`` (``date``). Os
-                demais campos brutos são preservados, exceto os
+                (texto sem HTML), ``data_julgamento`` e ``data_juntada`` (``date``).
+                Nas coleções de decisões (todas, menos ``precedentes``),
+                ``inteiro_teor`` traz o texto inteiro da decisão, sem HTML e
+                sem as imagens: é a versão em texto do campo bruto em HTML,
+                ``textoAcordao``, ``textoSentenca``, ``conteudoDocumento``
+                (monocráticas) ou ``textoRecursoRevista``, que também fica na
+                saída. Os demais campos brutos são preservados, exceto os
                 ``highlight*`` (ver :class:`OutputListarDecisoesFalcao`). Em
                 ``precedentes``, ``processo`` é ``{tribunal}-{tipo}-{numero}``
                 (com o órgão, numa OJ ou OJ transitória do TST, como

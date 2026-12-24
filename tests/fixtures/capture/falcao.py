@@ -30,6 +30,12 @@ Cenarios capturados (busca ``"dano moral"``, 5 documentos por pagina):
                               (página 41 com 5 por página: "Seu usuário não
                               tem autorização para ir além da página 40!";
                               com 10, a 21ª). Gravado como veio.
+    {colecao}_inteiro_teor_completo.json — uma decisão de ``acordaos``,
+                              ``sentencas``, ``decisoesmonocraticas`` e
+                              ``recursorevista``, do TRT4 em março de 2024,
+                              com os campos de texto inteiro sem corte (e a
+                              imagem em base64 que eles trazem), para os testes
+                              de ``inteiro_teor`` (#1331).
     erro_400_passageiro.json — corpo do HTTP 400 ``Request execution
                               cancelled``, que o backend devolve ao acaso a
                               qualquer busca (ver ``FALHA_PASSAGEIRA``). Não é
@@ -92,6 +98,26 @@ class Cenario(NamedTuple):
     pagina: int = 1
     filtros: tuple[tuple[str, Any], ...] = ()
     recusa: bool = False  # o cenário é a recusa do backend (``BuscaRecusadaError``), gravada como veio
+    documento: tuple[str, str] | None = None  # (chave, valor) do único documento que fica no sample
+
+
+# Uma decisão por coleção, com o texto inteiro sem corte (#1331): a chave do id na coleção, o id, a busca e os
+# campos que não são cortados. Escolhidas à mão em 24/12/2026, entre as mais curtas da página: sem dado de saúde
+# nem outro dado sensível (a monocrática é de ação civil pública do MPT contra empresa). Ao trocar uma, leia o
+# sample inteiro antes de commitar.
+_MARCO_2024_TRT4 = (
+    ("tribunais", "TRT4"), ("ordenacao", "menos_recente"),
+    ("data_juntada_inicio", "2024-03-01"), ("data_juntada_fim", "2024-03-31"),
+)
+_PESQUISA_ACP = "ação civil pública Ministério Público do Trabalho"
+_TEXTOS_INTEIROS: dict[str, tuple[str, str, str, frozenset[str]]] = {
+    "acordaos": ("idDocumentoAcordao", "80490351", _PESQUISA_ACP, frozenset({"textoAcordao", "ementa"})),
+    "sentencas": ("idSentenca", "143541937", _PESQUISA_ACP, frozenset({"textoSentenca"})),
+    "decisoesmonocraticas": (
+        "idDocumento", "104430657", "horas extras", frozenset({"conteudoDocumento", "textoDocumentoAnonim"}),
+    ),
+    "recursorevista": ("idRecursoRevista", "84257574", _PESQUISA_ACP, frozenset({"textoRecursoRevista"})),
+}
 
 
 def _truncar(valor: Any, inteiros: frozenset[str] = frozenset()) -> Any:
@@ -142,7 +168,13 @@ def _capture(session: requests.Session, session_id: str, dest: Path, cenario: Ce
         dump(dest / cenario.arquivo, resp.content)
         logger.info("[falcao] wrote %s (HTTP %s)", cenario.arquivo, resp.status_code)
         return
-    body = _truncar(resp.json(), cenario.inteiros)
+    body = resp.json()
+    if cenario.documento:
+        chave, valor = cenario.documento
+        body["documentos"] = [doc for doc in body["documentos"] if doc.get(chave) == valor]
+        if len(body["documentos"]) != 1:
+            raise SystemExit(f"[falcao] {cenario.arquivo}: {len(body['documentos'])} documentos com {chave}={valor}")
+    body = _truncar(body, cenario.inteiros)
     dump(dest / cenario.arquivo, json.dumps(body, ensure_ascii=False, indent=1).encode("utf-8"))
     total = body["quantidadeTotal"]
     logger.info("[falcao] wrote %s (%s docs, quantidadeTotal=%s)", cenario.arquivo, len(body['documentos']), total)
@@ -166,6 +198,11 @@ def main() -> None:
                  ("data_juntada_fim", "2024-03-31")),
     ))
     cenarios.append(Cenario("acordaos", PESQUISA, "erro_403_alem_de_200_documentos.json", pagina=41, recusa=True))
+    cenarios.extend(
+        Cenario(colecao, pesquisa, f"{colecao}_inteiro_teor_completo.json", inteiros, filtros=_MARCO_2024_TRT4,
+                documento=(chave, valor))
+        for colecao, (chave, valor, pesquisa, inteiros) in _TEXTOS_INTEIROS.items()
+    )
     pedidos = set(sys.argv[1:])
     if desconhecidos := pedidos - {cenario.arquivo for cenario in cenarios}:
         raise SystemExit(f"Cenário desconhecido: {sorted(desconhecidos)}")

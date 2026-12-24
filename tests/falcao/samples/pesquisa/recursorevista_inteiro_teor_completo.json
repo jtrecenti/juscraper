@@ -1,0 +1,278 @@
+{
+ "documentos": [
+  {
+   "idRecursoRevista": "84257574",
+   "tribunal": "TRT4",
+   "classeProcessual": "AP",
+   "classeProcessualPorExtenso": "Agravo de Petição",
+   "tipoDocumento": "Decisão",
+   "numeroProcesso": "0021083-35.2017.5.04.0812",
+   "orgaoJulgador": "106",
+   "orgaoJulgadorPorExtenso": "OJ de Análise de Recurso",
+   "orgaoJulgadorGrau1": "152",
+   "orgaoJulgadorGrau1PorExtenso": "2ª VARA DO TRABALHO DE BAGÉ",
+   "orgaoJulgadorColegiado": "27",
+   "orgaoJulgadorColegiadoPorExtenso": "OJC de Análise de Recurso",
+   "nomeRelator": "MARCELO PAPALEO DE SOUZA",
+   "nomeRedator": "ALEXANDRE CORREA DA CRUZ",
+   "highlightRecursoRevista": "<html>\n<head>\n<style>\n\t@media only screen {\n\t\tbody {\n\t\t\tpadding: 1cm;\n\t\t}\n\t}\n\tbody {\n\t\tmargin: 0px;\n\t\tfont-family: 'Open Sans';\n\t\tline-height: 1.5;\n\t}\n\th1 {\n\t\tfont-size: 14pt;\n\t}\n\tblockquote {\n\t    padding: 0cm 0cm 0cm 4cm;\n\t    margin: 0px;\n\t    line-height: 1;\n\t}\n\tblockquote p {\n\t    font-size: 10pt;\n\t}\n\tp {\n\t\tfont-size: 12pt;\n\t\toverflow-wrap: break-word;\n\t}\n\tfigure,\n\t.figure {\n\t\ttext-align: center;\n\t\tmargin: .6em 0px;\n\t}\n\tfigure img,\n\t.figure img {\n\t\tmax-width: 100%;\n\t}\n\tfigure table,\n\t.figure table {\n\t\twidth: 100%;\n\t\theight: 100%;\n\t}\n\tfigure figcaption,\n\t.figure .figcaption {\n\t\tfont-size: …[truncado]",
+   "highlightRecursoRevistaAnonimizado": "RECURSO DE REVISTAAP -  0021083-35.2017.5.04.0812   -  OJC Análise de RecursosTramitação Preferencial       \n\n       ____ ____ ____ DE ____  ( RJ  -  167659 )        \n\n       ____ ____ ____  ( SP  -  459005 )        \n\n       ____ ____  ( RJ  -  162030 )        \n\n       PRESSUPOSTOS EXTRÍNSECOS       \n\n       Em que pese a recorrente se encontrar em recuperação judicial ,  tal fato não a isenta de realizar a garantia do juízo para fins de conhecimento do recurso de revista na fase de execução .  Nesse sentido ,  ____ - se ,  exemplificativamente ,  decisão da SDI - I ,  do TST :        \n\n      …[truncado]",
+   "textoRecursoRevista": "<html>\n<head>\n<style>\n\t@media only screen {\n\t\tbody {\n\t\t\tpadding: 1cm;\n\t\t}\n\t}\n\tbody {\n\t\tmargin: 0px;\n\t\tfont-family: 'Open Sans';\n\t\tline-height: 1.5;\n\t}\n\th1 {\n\t\tfont-size: 14pt;\n\t}\n\tblockquote {\n\t    padding: 0cm 0cm 0cm 4cm;\n\t    margin: 0px;\n\t    line-height: 1;\n\t}\n\tblockquote p {\n\t    font-size: 10pt;\n\t}\n\tp {\n\t\tfont-size: 12pt;\n\t\toverflow-wrap: break-word;\n\t}\n\tfigure,\n\t.figure {\n\t\ttext-align: center;\n\t\tmargin: .6em 0px;\n\t}\n\tfigure img,\n\t.figure img {\n\t\tmax-width: 100%;\n\t}\n\tfigure table,\n\t.figure table {\n\t\twidth: 100%;\n\t\theight: 100%;\n\t}\n\tfigure figcaption,\n\t.figure .figcaption {\n\t\tfont-size: .75em;\n\t\tpadding: .6em;\n\t}\n\t.corpo .topico {\n\t\tclear: both;\n\t}\n\t.corpo table {\n\t\tmargin: auto;\n\t\tborder: 1px double #b3b3b3;\n\t\tborder-collapse: collapse;\n\t}\n\t.corpo table td,\n\t.corpo table th {\n\t\tborder: 1px solid #d9d9d9;\n\t\tpadding: .4em;\n\t\tmin-width: 2em;\n\t}\n\t.corpo table th {\n\t\tbackground-color: #fafafa;\n\t}\n</style>\n</head>\n<body>\n<header>\n<table style=\"text-align: center; line-height: 1.2; width:90%; \"><tbody><tr><td style=\"width:5%;\"><img src=\"data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wgARCABWAE8DAREAAhEBAxEB/8QAGgAAAgMBAQAAAAAAAAAAAAAAAwQAAgUGAf/EABkBAAMBAQEAAAAAAAAAAAAAAAABAwIEBf/aAAwDAQACEAMQAAAB6AIAsMOUOG6VTG0eiuECAvIxkIqD0ewlEu&#43;fRG/fZWCw8KclFPRz1oVm/wA1Vb86DxuuutXQYaxefZptT0426MjT94nJacxvZ7ZZ8MoQgr0XnoFelSLLxae8zS3Rx7fV1KSfN7xsQ0j6KX6cli2ePdI8o9U6Wlbp83LnNK1KunSEjqs0rSDq10l6Y9VSYLirRzp0v2SY5aZ/fPSsiodDGAQL4yxiidcsYzfWpU6WLKCwY6ELJiYt0LxGrza2WECBA8BcFWEQ0BA9CB//xAAiEAACAgMBAAICAwAAAAAAAAABAgADBBESEyEiECAjMTL/2gAIAQEAAQUC/DtzDcuks&#43;PX7G5Yp2PzY/EycgtEckuf5DoxW5iZGgjdLHbkZd59A3UAWtU2LtqXtWB&#43;ZjZA5B2LGGnVA4XS7Z4P87Uw22JA3pK1VFU7GSvKqwIsUoSJxp/TUQqru8721K/GSGcfYHW6T90TQcLuyvTW2bcrUfWknVuuHIran7jK16L6PEqstNS&#43;eT1xMf7kf1fZxblrWy0g&#43;J80i2dWJdssPQ3ADJZq68fE7aZFIuQ7UN8h0JlVZQcHoD42WiUm21ECLLaVtFtLCcWCV9OjM4Y1sDVju0RAi/o1FbR8YKq41fK1qv6f/8QAIxEAAQMEAgMAAwAAAAAAAAAAAQACEQMQEiEgMRMiQQQwMv/aAAgBAwEBPwG4WM2jjoCSjtkhBkHSDsYThBTquJhNqNdrhUblpNya5BT7SVIKqNJ2FhOymDUGwTsBtevxEzfOPiBDvic0Dq1RxDdKlVwkHpYRtvXAdqpVFPQ7TC7ObQCF49phDtNtFmo1BkSVTeHWCc189r8dsJ7hMLErAqn/AEQUWSqbIuUwepWTWGGrZXkLVTcx5BCdoqeIEJpiwaBu0cpU/v8A/8QAJBEAAgICAgEEAwEAAAAAAAAAAQIAEQMhEjEEECAyQSJCURP/2gAIAQIBAT8B9GaozWI2UpQgJ&#43;UZ/wCe1mIM&#43;W5xnYZ5iOuP8jHcGQwdejEiEc4AQY5J/EfcbETj4iBXx7PpxuWy69Mra/GBnYdwtujcx41ScD0YykaMbAt6jDj&#43;8DuW7gNx1A6hBGxMTB4nyswspX/So66LTyATjNRU&#43;hAtRVC9RrBsyhLpg0DVsRsoK6jZLFTyG1UBC9znYi3W45oQAmZNVPFZgu4c6DVzJ5SqPx3Mrc8XITjy3PifRcfIai4731PIAXLRihnO9CBUT4zLiT9e4DwsH7ni4zkQVMeOzHoGojlTqchdfcofQgHHYmRTk7lmqgQb&#43;4aWDLSUNH2LadTkrdx8QVqMx4FZORgyIRCBd&#43;8knuX7f//EACoQAAEDAwMBCQEBAQAAAAAAAAEAAhESITEiQVFhAxATIDJxgZGhYrHB/9oACAEBAAY/Au8wb90lWup8sAGyumdkPlTyP1HdQp7x7KyrjCa93PKIGHX&#43;VUoGFClQrsHuTKlrmAfy1aiTwi4VQDOkQFIMj9&#43;VFX/VfsGnrhTRTO090qh2D&#43;L/AAqAW3gSF4VYjlNZAtZMmmFU4W2apJuquUR9KCnN4uuozbCFeFLBZZBDRZaTnK/kLFkVEJ/WAtGd1PgzdUmGAbboNd7ItVRwrJtYx&#43;hNLRJOEPDGXb7LIc/rhNLytfp65TXNNRb9p0ibyhT6nKcNC6jCIcNI/F6o4jdYuiZ7O4wSghLoHIVp56qxkcoNHdfPKNX2N1ofKJLgPhRKzUVq0tUNHlu1aEJElWaPJ//EACUQAQACAgICAQQDAQAAAAAAAAEAESExQVFhcYEQIJGxwdHw8f/aAAgBAQABPyH6Vxq47VIhm3nEvRKriU21pRoq&#43;PsVGMQVMdnxEWTziOqU3ftGBXZZ1ynIWMzUI1gr6ZarlJNEBnhnfMYI4Y8ssAcmxcu1eF/D5lfOvEyktZtjnTTKilXA2O&#43;pRs7I4MuC4uCa7PezfnolMouKgfFwJYK1oq/7EWsHsdIgsk4H7SuUtYmaQqK5e4Ey8nbxMyzejTCcTk6alnpPfCN2z2Q33NBbCBnHcsMQ/wDdhzQdSnM2O5rb2g80Ez1EXQ027lrhUsChTUVVvp3CdNchzNXZLSr9wmfkIQZvkYmqqaWKgy9Kc63Fb7/4/EF7h&#43;FlDm2sx8SwDiwYV5eYt8l03BhNrIhDpH&#43;dCCDOO5JYqVHL0ivUrXAzaCXboMcRDEPC2HpmQZ/h0y&#43;UZOqZfi8JfHmUSyCiUhOZTDYvyu/ULkVPQv7lZVFFLqMpJQl3nuKJLLiHsViv0PDVTUyfTiAaEbRaeGz2JitHjMxSXcARVeTEK1mJRxDzlWBuBqh9uTG&#43;yJ9fC4hsGG5o58fZ/9oADAMBAAIAAwAAABAAfqQAOIxqjYWm4CdMjmFHPT4mcou2fa4pixODKo0v3T9QLZ9oACKYQD//xAAkEQEAAgIBAwQDAQAAAAAAAAABABEhQTEQUfAgYYGxMKHB4f/aAAgBAwEBPxDoFxitPEMtRCqh3elbBRKgmGASLmA2/X&#43;wKCZEfMWOCx56BcxlCIMv68IC8wS5IaiEH3QxGLuToc5gIXHfXzApYJclwYs5tN9mDWYlRDtFA7/iUY1rzMeJSNQdTME2A&#43;IQPN4WLcaKZ0qAOrESGWYFQtqalQeOI6DzzGrxBcVRTXDuIldHn3CVRDKQ2QJsCGrdTLei0xXicQ1cKBV2&#43;fydyI8F&#43;0UinsyjRwhEuVNZmvxNonK3HY5mT6HMpIWIoalJ&#43;b//xAAnEQEAAgECBQMFAQAAAAAAAAABABEhMUFRYXGB8BCRoSDB0eHxsf/aAAgBAgEBPxD0Rlab/b5g4d/HvBwzj/NZdNWPjLj4iGBnz&#43;zX6K1iq87QvI488YkqphXTQ6XGX4G00T08/wAlCt/P70jUL6VtFyjbOKpUauHbj1NIkPaDh1WOzv2lLVefuOs6kCCL9Ga5PxLgPoUMRBJeKwWwzvMhQLx1/UUp/HaHtj0xLdCHhr8QzqDVqBojNgLiDrnyc44ceErgLVsFPIiqXXJymZFyp33V&#43;x&#43;ZpwxAKE4K&#43;c9e0tLJUnW67c5cP7cSKL084l56v2JUeNzLQGDSVrrL5yhNJxm75tB7GZxwt895uYbRK2jvL0G2&#43;0DvcoSSiPRn8X&#43;4KU0NY9ewDTe81KJfl6/qCVp&#43;e8ML7Wj1JUHR7L4nCDyrFX0&#43;8tcaa/iCgy7vPlyliUACcvZ5Xx5y9u69Vqw5cpessOPtKVwrhvBbwCEQFjZ05&#43;aRAWnArB0PyymGzXl6jUxDM4OE6Myg08y/klSMnB9pVLGee3zH1iGHr&#43;znEbjVda0ev1CmkQtWy1VePp//xAAmEAEBAAICAgEDBQEBAAAAAAABEQAhMUFRYXGBkbEQIKHB0fDh/9oACAEBAAE/EP0WAC79GB4OhFmPo7Cu14MX2meXjm/G8E0w2H4xKwFfD9jpK&#43;/GJRQQO2FQg&#43;RfnIP&#43;g9VD6axeMZIkEi/O8FgigdlD/nA0ME31vA9dUlv6ADYWa6wxMsR6wgIG1b&#43;rzgtFGDacB9cYehqhKPS3vHj6RCB5rjT3nEFhq3/p1iJRs8kODLbRkOw/OQxQseTN9X3MZrv2iif5ljPJJQ&#43;XAOwZEA59DvzHc1jaZBfNTkZN8c4zsAjY6iymqces1R&#43;hgXi9kRP/ADIDPuUH2GPhUNSM4XwYhhZsHjGReqf0xLGMK3O35X&#43;Mj2ALwmZIsWgaK33ZfjAU3GDR1/WAXbrNdDzHEJXtQKS67WuOdRFNQWB/gw&#43;FpA1BOvs8YBJAQUwyaWd7NuIWQZTSPZj1qRW48HV4&#43;uaODgB5L3a3/wAx8UWta9PZ8Z7YF8HbfGIYzwWr/V36ytBaN6ERfOPEpC3Oh1p84YODhbfXrDSdk2zHto2Ojp&#43;dYnQj/V2fbGiZ&#43;e/wn5xMRZ8IgcDxnEgsa3knKfWZPIq&#43;AJz8JmkLdR0LjDeNg1p3L8Y&#43;Ao1MeDfoGfHkfy5e1afmNfG8vShuiCFe5gdhhF9ScrnUB05WgOjq95Y5JZbqO/viEZLvR7B35x00a8ABn84zmSv0VHr85u0QLz/r/wB5wsSlHnw&#43;nKCUJfeJxXjNj2mz84X7NOIgUblRZUv84nEpB9knGAKIDqrlN42m7KT54vOarDy5Ha/x9sXFnAIMFxDnz&#43;gyHe5g9YLAG/UX&#43;mICNkaT6PxjDfqlLbTn3hZ0CADbSeMJSHZHT&#43;m4ZibsRTYPjDxH47/YgkSmONFzocoEa8rbp12ZGYip5yFqez9j/9k&#61;\" /></td><td style=\"text-align: left; width:95%; \">\n            PODER JUDICIÁRIO <br />\n            JUSTIÇA DO TRABALHO <br />\n            TRIBUNAL REGIONAL DO TRABALHO DA 4ª REGIÃO <br />                        \n            OJ DE ANÁLISE DE RECURSO  <br />                        \n            <strong>AP 0021083-35.2017.5.04.0812</strong> <br />                        \n            AGRAVANTE: ECOVIX CONTRUCOES OCEANICAS S/A- EM RECUPERACAO JUDICIAL <br />\n            AGRAVADO: Parte Ficticia 1 <br />\n        </td></tr></tbody></table>\n<br />\n</header>\n<main>\n<div class=\"corpo-texto-web\">\n<div class=\"topico\"><p class=\"ck_paragrafo_simples\" style=\"font-size:12pt;line-height:1;text-align:justify;text-indent:0;\">RECURSO DE REVISTA<br />AP-0021083-35.2017.5.04.0812 - OJC Análise de Recursos<br />Tramitação Preferencial</p><figure class=\"table\"><table><tbody><tr><td style=\"vertical-align:top;\">Recorrente(s):</td><td style=\"vertical-align:top;\">ECOVIX CONTRUCOES OCEANICAS S/A- EM RECUPERACAO JUDICIAL</td></tr><tr><td style=\"vertical-align:top;\">Advogado(a)(s):</td><td style=\"vertical-align:top;\"><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\">Advogado Ficticio 1 (RJ - 167659)</p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\">HENRIQUE LOPES MAZZON (SP - 459005)</p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\">RODRIGO BESCHIZZA (RJ - 162030)</p></td></tr><tr><td style=\"vertical-align:top;\">Recorrido(a)(s):</td><td style=\"vertical-align:top;\">Parte Ficticia 1</td></tr><tr><td style=\"vertical-align:top;\">Advogado(a)(s):</td><td style=\"vertical-align:top;\">Advogado Ficticio 2 (RS - 25266)</td></tr></tbody></table></figure><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\"><strong>PRESSUPOSTOS EXTRÍNSECOS</strong></p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\">Em que pese a recorrente se encontrar em recuperação judicial, tal fato não a isenta de realizar a garantia do juízo para fins de conhecimento do recurso de revista na fase de execução. Nesse sentido, cita-se, exemplificativamente, decisão da SDI-I, do TST:</p><blockquote><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\"><i>AGRAVO INTERNO - EMBARGOS EM AGRAVO EM EMBARGOS DE DECLARAÇÃO EM AGRAVO DE INSTRUMENTO EM RECURSO DE REVISTA - OPOSIÇÃO NA VIGÊNCIA DA LEI Nº 13.467/2017 - EXECUÇÃO - EMPRESA EM RECUPERAÇÃO JUDICIAL - AUSÊNCIA DE GARANTIA DO JUÍZO - DESERÇÃO DO RECURSO DE REVISTA DECLARADA DE MODO ORIGINÁRIO NO TST Deve ser mantida a decisão agravada por fundamento diverso, já que, consoante jurisprudência desta Corte, a isenção do depósito recursal à empresa em recuperação judicial, prevista no art. 899, § 10, da CLT, é aplicável à fase de conhecimento. Em execução, há previsão legal específica - art. 884, § 6º, da CLT -, que somente excepciona a exigência da garantia do Juízo ou penhora &#34; às entidades filantrópicas e/ou àqueles que compõem ou compuseram a diretoria dessas instituições&#34; . Precedentes de todas as Turmas. Óbice do § 2º do art. 894 da CLT. Agravo Interno a que se nega provimento&#34;</i> (Ag-E-Ag-ED-AIRR-325-03.2016.5.10.0101, Subseção I Especializada em Dissídios Individuais, Relatora Ministra Maria Cristina Irigoyen Peduzzi, DEJT 09/09/2022).</p></blockquote><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\">Na mesma linha, decisões das 8 Turmas Julgadoras: Ag-AIRR-1437-78.2019.5.09.0020, 1ª Turma, Relator Ministro Amaury Rodrigues Pinto Junior, DEJT 28/04/2023; AIRR-0000458-58.2011.5.05.0651, 2ª Turma, Relatora Desembargadora Convocada Margareth Rodrigues Costa, DEJT 13/10/2023; Ag-AIRR-37200-24.2005.5.09.0670, 3ª Turma, Relator Ministro Jose Roberto Freire Pimenta, DEJT 27/10/2023; RR-10700-88.2008.5.01.0038, 4ª Turma, Relatora Ministra Maria Cristina Irigoyen Peduzzi, DEJT 27/10/2023; Ag-AIRR-747-71.2019.5.10.0812, 5ª Turma, Relator Ministro Breno Medeiros, DEJT 22/09/2023; RR-RR-270700-45.2006.5.01.0263, 6ª Turma, Relator Ministro Augusto Cesar Leite de Carvalho, DEJT 14/08/2023; Ag-AIRR-176-37.2021.5.08.0117, 7ª Turma, Relator Ministro Claudio Mascarenhas Brandao, DEJT 01/09/2023; Ag-AIRR-207-21.2015.5.09.0091, 8ª Turma, Relatora Ministra Delaide Alves Miranda Arantes, DEJT 25/10/2023.</p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\">Diante do desatendimento do pressuposto extrínseco referente à garantia do juízo, o recurso de revista não merece ser admitido, por deserto.</p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\">Nego seguimento.</p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\"><strong>CONCLUSÃO</strong></p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\">Nego seguimento.</p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\">Intime-se.</p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\">  </p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\"> </p><p class=\"ck_assinatura\" style=\"font-size:12pt;line-height:1.5;text-align:center;text-indent:0;\">ALEXANDRE CORRÊA DA CRUZ</p><p class=\"ck_assinatura\" style=\"font-size:12pt;line-height:1.5;text-align:center;text-indent:0;\">Vice-Presidente do Tribunal Regional do Trabalho da 4ª Região</p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\"> </p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\"><br /> </p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\"> </p><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;margin-left:0 !important;text-align:justify !important;text-indent:4.5cm;\">/lfl</p>\n</div><div class=\"topico\"><p class=\"corpo-texto-web\" style=\"font-size:12pt;line-height:1.5;text-indent:4.5cm;\">PORTO ALEGRE/RS, 08 de março de 2024.</p>\n\t<p class=\"ck_assinatura\" style=\"font-size:12pt;line-height:1.5;text-align:center;text-indent:0;\">\n\t    <strong>ALEXANDRE CORREA DA CRUZ</strong><br />\n\t    Desembargador Federal do Trabalho\n\t</p>\n</div>\n</div>\n</main>\n</body>\n</html>",
+   "prioridades": [
+    "Falência ou Recuperação Judicial"
+   ],
+   "dataJulgamento": "08/03/2024",
+   "dataJuntada": "08/03/2024",
+   "score": "NaN"
+  }
+ ],
+ "quantidadeTotal": 2400,
+ "temasTopFive": [
+  {
+   "highlightQuestao": "Discussão relativa à existência de litisconsórcio passivo necessário de sindicato representante de empregados diretamente afetados por acordo celebrado em <MARK>ação</MARK> <MARK>civil</MARK> <MARK>pública</MARK> entre empresa de economia mista e <MARK>Ministério</MARK> <MARK>Público</MARK> do <MARK>Trabalho</MARK>.",
+   "highlightTese": "Em <MARK>ação</MARK> <MARK>civil</MARK> <MARK>pública</MARK> proposta pelo <MARK>Ministério</MARK> <MARK>Público</MARK> do <MARK>Trabalho</MARK> em face de empresa estatal, com o propósito de invalidar a contratação irregular de pessoal, não é cabível o ingresso, no polo passivo da causa, de todos os empregados atingidos, mas é indispensável sua representação pelo sindicato da categoria.",
+   "highlightTextoAcordaoDecisao": null,
+   "highlightTextoAcordaoMerito": null,
+   "highlightTextoDecisaoAdmissao": null,
+   "highlightTextoDecisaoSuspensao": null,
+   "highlightTextoEmentaAdmissao": null,
+   "highlightTextoEmentaMerito": null,
+   "score": 412.99915,
+   "assuntos": [
+    {
+     "codigo": 864,
+     "descricao": "DIREITO DO TRABALHO"
+    }
+   ],
+   "categoria": "RG",
+   "dataAdmissao": "04/08/2018",
+   "dataJulgamento": "03/11/2022",
+   "dataPublicacao": null,
+   "dataSituacao": null,
+   "dataTransitoJulgado": null,
+   "descricaoOrgao": "Supremo Tribunal Federal",
+   "descricaoTribunal": "Supremo Tribunal Federal",
+   "id": "RG-1004-13891-STF",
+   "limiteSuspensao": null,
+   "numero": "1004",
+   "numeroTemaSobrestado": null,
+   "orgao": "13891",
+   "origemDocumentos": "BNP",
+   "pendenteDecisao": false,
+   "processosIncidente": null,
+   "processosParadigma": [
+    {
+     "classe": "1348",
+     "link": "https://portal.stf.jus.br/processos/detalhe.asp?incidente=3944033",
+     "numero": "629647"
+    }
+   ],
+   "questao": "Discussão relativa à existência de litisconsórcio passivo necessário de sindicato representante de empregados diretamente afetados por acordo celebrado em ação civil pública entre empresa de economia mista e Ministério Público do Trabalho.",
+   "referenciaLegislativa": null,
+   "relator": "ALEXANDRE DE MORAES",
+   "situacao": {
+    "valor": "TRANSITADO_EM_JULGADO",
+    "descricao": "Transitado em Julgado",
+    "temaJulgado": true
+   },
+   "tese": "Em ação civil pública proposta pelo Ministério Público do Trabalho em face de empresa estatal, com o propósito de invalidar a contratação irregular de pessoal, não é cabível o ingresso, no polo passivo da causa, de todos os empregados atingidos, mas é indispensável sua representação pelo sindicato da categoria.",
+   "textoAcordaoMerito": null,
+   "textoDecisaoAdmissao": null,
+   "textoDecisaoSuspensao": null,
+   "textoEmentaAdmissao": null,
+   "textoEmentaMerito": null,
+   "tituloCategoria": "Repercussão Geral",
+   "tribunal": "STF"
+  },
+  {
+   "highlightTitulo": "<MARK>AÇÃO</MARK> <MARK>CIVIL</MARK> <MARK>PÚBLICA</MARK>. COMPETÊNCIA. LOCAL DO DANO. LEI Nº 7.347/1985, ART. 2º. CÓDIGO DE DEFESA DO CONSUMIDOR, ART. 93.",
+   "score": 367.07736,
+   "conteudoDecisao": "<b><MARK>AÇÃO</MARK> <MARK>CIVIL</MARK> <MARK>PÚBLICA</MARK>. COMPETÊNCIA. LOCAL DO DANO. LEI Nº 7.347/1985, ART. 2º. CÓDIGO DE DEFESA DO CONSUMIDOR, ART. 93.</b><br/>I - A competência para a <MARK>Ação</MARK> <MARK>Civil</MARK> <MARK>Pública</MARK> fixa-se pela extensão do dano.\nII - Em caso de dano de abrangência regional, que atinja cidades sujeitas à jurisdição de mais de uma Vara do <MARK>Trabalho</MARK>, a competência será de qualquer das varas das localidades atingidas, ainda que vinculadas a Tribunais Regionais do <MARK>Trabalho</MARK> distintos. \nIII - Em caso de dano de abrangência s…[truncado]",
+   "dataPublicacao": "27/09/2012",
+   "descricaoTribunal": "Tribunal Superior do Trabalho",
+   "id": "830",
+   "numero": "130",
+   "orgaoJulgador": "Subseção II Especializada em Dissídios Individuais",
+   "origemDocumentos": "TST",
+   "pendenteDecisao": false,
+   "processosPrecedente": [],
+   "situacao": {
+    "valor": "ALTERADA",
+    "descricao": "Alterada",
+    "temaJulgado": true
+   },
+   "tipo": "ORIENTACAO_JURISPRUDENCIAL",
+   "titulo": "AÇÃO CIVIL PÚBLICA. COMPETÊNCIA. LOCAL DO DANO. LEI Nº 7.347/1985, ART. 2º. CÓDIGO DE DEFESA DO CONSUMIDOR, ART. 93.",
+   "tituloDecisao": "ORIENTAÇÃO JURISPRUDENCIAL Nº 130, DO TST",
+   "tribunal": "TST"
+  },
+  {
+   "highlightQuestao": "Legitimidade do <MARK>Ministério</MARK> <MARK>Público</MARK> para propor <MARK>ação</MARK> <MARK>civil</MARK> <MARK>pública</MARK> em que se questiona acordo firmado entre o contribuinte e o Poder <MARK>Público</MARK> para pagamento de dívida tributária.",
+   "highlightTese": "O <MARK>Ministério</MARK> <MARK>Público</MARK> tem legitimidade para propor <MARK>ação</MARK> <MARK>civil</MARK> <MARK>pública</MARK> com o objetivo de anular Termo de Acordo de Regime Especial — TARE firmado entre o Poder <MARK>Público</MARK> e contribuinte, em face da legitimação ad causam que o texto constitucional lhe confere para defender o erário.",
+   "highlightTextoAcordaoDecisao": null,
+   "highlightTextoAcordaoMerito": null,
+   "highlightTextoDecisaoAdmissao": null,
+   "highlightTextoDecisaoSuspensao": null,
+   "highlightTextoEmentaAdmissao": null,
+   "highlightTextoEmentaMerito": null,
+   "score": 363.15796,
+   "assuntos": [
+    {
+     "codigo": 10863,
+     "descricao": "Ausência de Legitimidade para propositura de Ação Civil Pública"
+    }
+   ],
+   "categoria": "RG",
+   "dataAdmissao": "04/04/2008",
+   "dataJulgamento": "12/08/2010",
+   "dataPublicacao": null,
+   "dataSituacao": null,
+   "dataTransitoJulgado": null,
+   "descricaoOrgao": "Supremo Tribunal Federal",
+   "descricaoTribunal": "Supremo Tribunal Federal",
+   "id": "RG-56-13891-STF",
+   "limiteSuspensao": null,
+   "numero": "56",
+   "numeroTemaSobrestado": null,
+   "orgao": "13891",
+   "origemDocumentos": "BNP",
+   "pendenteDecisao": false,
+   "processosIncidente": null,
+   "processosParadigma": [
+    {
+     "classe": "1348",
+     "link": "https://portal.stf.jus.br/processos/detalhe.asp?incidente=2589396",
+     "numero": "576155"
+    }
+   ],
+   "questao": "Legitimidade do Ministério Público para propor ação civil pública em que se questiona acordo firmado entre o contribuinte e o Poder Público para pagamento de dívida tributária.",
+   "referenciaLegislativa": null,
+   "relator": "RICARDO LEWANDOWSKI",
+   "situacao": {
+    "valor": "TRANSITADO_EM_JULGADO",
+    "descricao": "Transitado em Julgado",
+    "temaJulgado": true
+   },
+   "tese": "O Ministério Público tem legitimidade para propor ação civil pública com o objetivo de anular Termo de Acordo de Regime Especial — TARE firmado entre o Poder Público e contribuinte, em face da legitimação ad causam que o texto constitucional lhe confere para defender o erário.",
+   "textoAcordaoMerito": null,
+   "textoDecisaoAdmissao": null,
+   "textoDecisaoSuspensao": null,
+   "textoEmentaAdmissao": null,
+   "textoEmentaMerito": null,
+   "tituloCategoria": "Repercussão Geral",
+   "tribunal": "STF"
+  },
+  {
+   "highlightQuestao": "Legitimidade do <MARK>Ministério</MARK> <MARK>Público</MARK> para ajuizar <MARK>ação</MARK> <MARK>civil</MARK> <MARK>pública</MARK> que tem por objetivo compelir entes federados a entregar medicamentos a portadores de certas doenças.",
+   "highlightTese": "O <MARK>Ministério</MARK> <MARK>Público</MARK> é parte legítima para ajuizamento de <MARK>ação</MARK> <MARK>civil</MARK> <MARK>pública</MARK> que vise o fornecimento de remédios a portadores de certa doença.",
+   "highlightTextoAcordaoDecisao": null,
+   "highlightTextoAcordaoMerito": null,
+   "highlightTextoDecisaoAdmissao": null,
+   "highlightTextoDecisaoSuspensao": null,
+   "highlightTextoEmentaAdmissao": null,
+   "highlightTextoEmentaMerito": null,
+   "score": 362.22513,
+   "assuntos": [
+    {
+     "codigo": 10863,
+     "descricao": "Ausência de Legitimidade para propositura de Ação Civil Pública"
+    }
+   ],
+   "categoria": "RG",
+   "dataAdmissao": "02/04/2010",
+   "dataJulgamento": "15/08/2018",
+   "dataPublicacao": null,
+   "dataSituacao": null,
+   "dataTransitoJulgado": null,
+   "descricaoOrgao": "Supremo Tribunal Federal",
+   "descricaoTribunal": "Supremo Tribunal Federal",
+   "id": "RG-262-13891-STF",
+   "limiteSuspensao": null,
+   "numero": "262",
+   "numeroTemaSobrestado": null,
+   "orgao": "13891",
+   "origemDocumentos": "BNP",
+   "pendenteDecisao": false,
+   "processosIncidente": null,
+   "processosParadigma": [
+    {
+     "classe": "1348",
+     "link": "https://portal.stf.jus.br/processos/detalhe.asp?incidente=3791720",
+     "numero": "605533"
+    }
+   ],
+   "questao": "Legitimidade do Ministério Público para ajuizar ação civil pública que tem por objetivo compelir entes federados a entregar medicamentos a portadores de certas doenças.",
+   "referenciaLegislativa": null,
+   "relator": "MARCO AURÉLIO",
+   "situacao": {
+    "valor": "TRANSITADO_EM_JULGADO",
+    "descricao": "Transitado em Julgado",
+    "temaJulgado": true
+   },
+   "tese": "O Ministério Público é parte legítima para ajuizamento de ação civil pública que vise o fornecimento de remédios a portadores de certa doença.",
+   "textoAcordaoMerito": null,
+   "textoDecisaoAdmissao": null,
+   "textoDecisaoSuspensao": null,
+   "textoEmentaAdmissao": null,
+   "textoEmentaMerito": null,
+   "tituloCategoria": "Repercussão Geral",
+   "tribunal": "STF"
+  },
+  {
+   "highlightQuestao": "Legitimidade processual ativa do <MARK>Ministério</MARK> <MARK>Público</MARK> para deduzir, em <MARK>ação</MARK> <MARK>civil</MARK> <MARK>pública</MARK>, pretensão de natureza tributária em defesa dos contribuintes.",
+   "highlightTese": "O <MARK>Ministério</MARK> <MARK>Público</MARK> não possui legitimidade ativa ad causam para, em <MARK>ação</MARK> <MARK>civil</MARK> <MARK>pública</MARK>, deduzir em juízo pretensão de natureza tributária em defesa dos contribuintes, que vise questionar a constitucionalidade/legalidade de tributo.",
+   "highlightTextoAcordaoDecisao": null,
+   "highlightTextoAcordaoMerito": null,
+   "highlightTextoDecisaoAdmissao": null,
+   "highlightTextoDecisaoSuspensao": null,
+   "highlightTextoEmentaAdmissao": null,
+   "highlightTextoEmentaMerito": null,
+   "score": 358.17218,
+   "assuntos": [
+    {
+     "codigo": 10863,
+     "descricao": "Ausência de Legitimidade para propositura de Ação Civil Pública"
+    }
+   ],
+   "categoria": "RG",
+   "dataAdmissao": "26/04/2013",
+   "dataJulgamento": "26/04/2013",
+   "dataPublicacao": null,
+   "dataSituacao": null,
+   "dataTransitoJulgado": null,
+   "descricaoOrgao": "Supremo Tribunal Federal",
+   "descricaoTribunal": "Supremo Tribunal Federal",
+   "id": "RG-645-13891-STF",
+   "limiteSuspensao": null,
+   "numero": "645",
+   "numeroTemaSobrestado": null,
+   "orgao": "13891",
+   "origemDocumentos": "BNP",
+   "pendenteDecisao": false,
+   "processosIncidente": null,
+   "processosParadigma": [
+    {
+     "classe": "11880",
+     "link": "https://portal.stf.jus.br/processos/detalhe.asp?incidente=4257697",
+     "numero": "694294"
+    }
+   ],
+   "questao": "Legitimidade processual ativa do Ministério Público para deduzir, em ação civil pública, pretensão de natureza tributária em defesa dos contribuintes.",
+   "referenciaLegislativa": null,
+   "relator": "LUIZ FUX",
+   "situacao": {
+    "valor": "TRANSITADO_EM_JULGADO",
+    "descricao": "Transitado em Julgado",
+    "temaJulgado": true
+   },
+   "tese": "O Ministério Público não possui legitimidade ativa ad causam para, em ação civil pública, deduzir em juízo pretensão de natureza tributária em defesa dos contribuintes, que vise questionar a constitucionalidade/legalidade de tributo.",
+   "textoAcordaoMerito": null,
+   "textoDecisaoAdmissao": null,
+   "textoDecisaoSuspensao": null,
+   "textoEmentaAdmissao": null,
+   "textoEmentaMerito": null,
+   "tituloCategoria": "Repercussão Geral",
+   "tribunal": "STF"
+  }
+ ]
+}
