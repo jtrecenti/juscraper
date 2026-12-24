@@ -28,7 +28,7 @@ from ...core.http import RequestFn
 from ...core.intervalo import IntervaloEntrePedidos
 from ...core.tabelas import tabela
 from ...utils.pagination import ColetaPorCursor, Paginas, exigir_avanco_do_cursor, maior_pagina, pagina_pedida
-from .._pdpj_sso.ausencia import e_sem_registro
+from .._pdpj_sso.ausencia import e_sem_registro, motivo_do_documento
 from .parse import COLUNAS_PESQUISA, parse_pesquisa_response
 
 if TYPE_CHECKING:
@@ -414,10 +414,10 @@ def buscar_conteudo(
 ) -> tuple[Any, str | None]:
     """Busca texto ou binario; devolve ``(conteudo, None)`` ou ``(None, motivo)``.
 
-    A falha sai com o motivo de ``motivo_do_item``, e o destino dela é o de
+    A falha sai com o motivo de ``motivo_do_documento``, e o destino dela é o de
     ``destino_da_falha`` (``juscraper.core.failures``). Uma resposta 200 com
     corpo vazio chega como ``""`` ou ``b""`` e não é falha.
     """
-    with capturar_falha_do_item() as falha:
+    with capturar_falha_do_item(motivo_do_documento) as falha:
         return buscar(request_fn, cnj_limpo, id_documento, base_url=base_url), None
     return None, falha.motivo

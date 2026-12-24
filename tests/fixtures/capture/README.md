@@ -213,6 +213,17 @@ ado e inofensivo.
 Um documento cujo binario seja PDF/opaco (nao-sanitizavel como texto) faz o
 script pular `documents/` com aviso, para nao vazar dado pessoal.
 
+### PDPJ e JusBR: respostas de ausência
+
+`tests/fixtures/capture/pdpj_ausencia.py` não grava sample: mede como os dois
+raspadores são respondidos ao pedir documento ou processo que não existe e id
+malformado, e imprime uma tabela Markdown sem token, CNJ nem id reais. Sem
+token válido em cache, abre o login do gov.br no Chrome.
+
+```bash
+uv run --extra dev --extra navegador python -m tests.fixtures.capture.pdpj_ausencia
+```
+
 ### DataJud (CNJ)
 
 `tests/fixtures/capture/datajud.py` captura samples para o contrato de

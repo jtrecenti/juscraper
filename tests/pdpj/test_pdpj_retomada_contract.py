@@ -12,6 +12,7 @@ import pytest
 import requests
 import responses
 
+from juscraper.aggregators.pdpj.download import BASE_URL
 from juscraper.core.exceptions import PastaRecusadaError
 from tests.pdpj._pdpj_retomada_contract import PROCESSOS, raspador_pdpj, registrar_texto
 
@@ -53,6 +54,41 @@ def test_download_documents_retoma_por_processo(pdpj, tmp_path):
     assert segunda["texto"].tolist() == ["conteudo"] * 3
     with pytest.raises(PastaRecusadaError, match="documentos"):
         pdpj.download_documents(docs.iloc[::-1], retomada=pasta)
+
+
+@pytest.mark.parametrize("com_passageira", [False, True])
+@pytest.mark.parametrize(
+    ("resposta", "motivo"),
+    [
+        # HIPÓTESE, não medida no host do PDPJ (#1393): são as mensagens do JusBR.
+        ({"status": 404, "json": {"message": "Não foram encontrados registros"}}, "nao_encontrado"),
+        ({"status": 400, "json": {"message": "Filtro Id do Documento inválido"}}, "entrada_invalida"),
+    ],
+)
+@responses.activate
+def test_falha_definitiva_so_sai_da_retomada_sem_falha_passageira_no_processo(
+    pdpj, tmp_path, resposta, motivo, com_passageira
+):
+    """O processo com um documento que não vem não é pedido de novo, salvo se outro documento dele pode vir."""
+    docs = pd.DataFrame([
+        {"processo": PROCESSOS[0], "numero_processo": PROCESSOS[0], "id_documento": id_documento}
+        for id_documento in ("a", "b")
+    ])
+    url_a = f"{BASE_URL}/processos/{PROCESSOS[0]}/documentos/a/texto"
+    responses.add(responses.GET, url_a, **resposta)
+    registrar_texto(PROCESSOS[0], "b", requests.ConnectionError("caiu") if com_passageira else "conteudo")
+    pasta = tmp_path / "retomada"
+    with pytest.warns(UserWarning, match=f"documento a.*: {motivo}"):
+        pdpj.download_documents(docs, retomada=pasta)
+
+    responses.reset()
+    responses.add(responses.GET, url_a, **resposta)
+    registrar_texto(PROCESSOS[0], "b")
+    with pytest.warns(UserWarning, match=f"documento a.*: {motivo}"):
+        segunda = pdpj.download_documents(docs, retomada=pasta)
+
+    assert _documentos_pedidos() == (["a", "b"] if com_passageira else [])
+    assert segunda["texto"].tolist() == [None, "conteudo"]
 
 
 @responses.activate
