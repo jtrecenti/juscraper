@@ -282,7 +282,8 @@ df = tjsp.cjpg("dano moral", fonte="eproc", assunto_eproc=nomes, tipo_decisao="s
 ```
 
 Vários nomes no mesmo filtro trazem as decisões de qualquer um; filtros
-diferentes se combinam.
+diferentes se combinam. Confira que `nomes` não está vazia: como nos demais
+filtros, a lista vazia é o mesmo que não filtrar, e a busca vem inteira.
 
 O portal bloqueia por horas o IP que pede depressa. Os pedidos ao eproc têm
 ao menos 3 s entre eles, mesmo com `sleep_time` menor; numa coleta grande, use

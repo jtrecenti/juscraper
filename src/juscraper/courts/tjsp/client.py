@@ -32,6 +32,7 @@ from .._esaj.retomada import ler_pasta_do_esaj
 from .._esaj.schemas import InputCJSGEsajBase
 from .cposg_download import baixar_cposg
 from .cposg_parse import cposg_parse_manager, linhas_do_processo, tabela_vazia
+from .eproc.busca import INTERVALO_MINIMO_DO_EPROC
 from .eproc.parse import Endpoint
 from .eproc.raspador import ChamadaPublica, EprocTJSPMixin
 from .exceptions import QueryTooLongError
@@ -74,8 +75,8 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         **EsajSearchScraper.perfis_http,
         "eproc": RequestPolicy(
-            timeout=(15, 180), retryable_statuses=STATUS_PASSAGEIROS, retry_on_timeout=True,
-            retry_on_connection_error=True,
+            timeout=(15, 180), base_backoff=INTERVALO_MINIMO_DO_EPROC, retryable_statuses=STATUS_PASSAGEIROS,
+            retry_on_timeout=True, retry_on_connection_error=True,
         ),
     }
     # O eSAJ do TJSP responde diferente a quem não se apresenta como navegador; o eproc fecha a conexão

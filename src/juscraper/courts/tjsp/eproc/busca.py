@@ -56,15 +56,12 @@ class FiltroDeFacetas:
         valores: Valores por campo (``assunto_principal``...); vários no mesmo
             campo se somam, e campos diferentes se combinam.
         esperado: O máximo de decisões que o filtro pode deixar, pelas
-            facetas da busca sem ele; só vale com ``sem_filtro``.
-        sem_filtro: O total da busca sem o filtro; ``None`` quando não há o
-            que conferir: as facetas não foram lidas nesta sessão, ou o filtro
-            alcança a busca inteira.
+            facetas da busca sem ele; ``None`` quando não há o que conferir:
+            elas não foram lidas nesta sessão, ou a busca veio vazia.
     """
 
     valores: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
-    esperado: int = 0
-    sem_filtro: int | None = None
+    esperado: int | None = None
 
 
 @dataclass(frozen=True)

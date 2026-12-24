@@ -7,6 +7,7 @@ filtro está em ``test_eproc_coleta_contract.py``.
 """
 from __future__ import annotations
 
+import contextlib
 from datetime import date
 from typing import Any
 
@@ -17,7 +18,8 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.common.identidade import atualizar_busca_gravada
 from juscraper.core.exceptions import BotChallengeBlockedError
-from juscraper.courts.tjsp.eproc.busca import URL
+from juscraper.courts.tjsp.eproc.busca import URL, FiltroDeFacetas
+from juscraper.courts.tjsp.eproc.filtros import conferir_filtro
 from juscraper.utils.facetas import FacetaQueNaoFechaError
 from tests.tjsp._eproc import enviado as _enviado
 from tests.tjsp._eproc import responder as _responder
@@ -135,15 +137,45 @@ def test_retomada_guarda_o_filtro_e_o_poe_na_identidade(tjsp, tmp_path):
     with pytest.raises(Exception, match="404"):
         tjsp.cjsg(retomada=pasta, **QUINTA_TURMA)
 
-    _responder("cjsg/eproc_divisao_05.html")
+    _responder("cjsg/eproc_divisao_03.html", "cjsg/eproc_divisao_05.html")
     assert len(tjsp.cjsg(retomada=pasta, **QUINTA_TURMA)) == 23
-    assert len(responses.calls) == 3  # o filtro da primeira sessão não é procurado de novo
-    assert _enviado(2)["ckbFiltrodes_orgao[]"] == ["5ª Turma Recursal Cível"]
+    assert len(responses.calls) == 4  # sem contagem na primeira sessão, o filtro é procurado de novo
+    assert _enviado(3)["ckbFiltrodes_orgao[]"] == ["5ª Turma Recursal Cível"]
 
     assert len(tjsp.cjsg(retomada=pasta, **QUINTA_TURMA)) == 23
     with pytest.raises(ValueError, match="orgao_julgador_eproc"):
         tjsp.cjsg(retomada=pasta, **{**QUINTA_TURMA, "orgao_julgador_eproc": "2ª Turma Recursal Cível"})
-    assert len(responses.calls) == 3
+    assert len(responses.calls) == 4
+
+
+@responses.activate
+@pytest.mark.parametrize("opcoes", [{}, {"paginas": 1}], ids=["inteira", "paginas"])
+def test_retomada_da_chamada_que_o_portal_nao_filtrou_levanta_de_novo(tjsp, tmp_path, opcoes):
+    _responder("cjpg/eproc_resultados.html")  # as 49 da busca sem o filtro, em todo pedido
+    for _ in range(2):
+        with pytest.raises(FacetaQueNaoFechaError):
+            tjsp.cjpg(assunto_eproc="Usucapião Extraordinária", retomada=tmp_path / "coleta", **opcoes, **NO_1G)
+
+
+@responses.activate
+@pytest.mark.parametrize("opcoes", [{}, {"paginas": 1}], ids=["inteira", "paginas"])
+def test_pasta_completa_da_busca_vazia_volta_sem_pedido(tjsp, tmp_path, opcoes):
+    _responder("cjpg/eproc_sem_resultados.html")
+    for _ in range(2):
+        assert tjsp.cjpg(assunto_eproc="Seguro", retomada=tmp_path / "coleta", **opcoes, **NO_1G).empty
+        assert len(responses.calls) == 2
+
+
+@pytest.mark.parametrize(("valores", "esperado", "total", "fecha"), [
+    ({"assunto_principal": ("S",)}, 999, 1000, True),  # uma decisão entrou entre os dois pedidos
+    ({"assunto_principal": ("S",)}, 10, 13, False),
+    ({"assunto_principal": ("S",), "classe_processo_facet": ("C",)}, 10, 400, False),  # só a classe foi aplicada
+    ({"assunto_principal": ("S",), "classe_processo_facet": ("C",)}, 10, 0, True),
+], ids=["cresceu", "ignorado", "um-de-dois", "combinacao-vazia"])
+def test_conferir_filtro(valores, esperado, total, fecha):
+    filtro = FiltroDeFacetas(valores, esperado)
+    with contextlib.nullcontext() if fecha else pytest.raises(FacetaQueNaoFechaError):
+        conferir_filtro(filtro, total)
 
 
 @responses.activate(registry=OrderedRegistry)

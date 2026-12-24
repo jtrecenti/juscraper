@@ -159,20 +159,22 @@ class EprocTJSPMixin(EsajSearchScraper):
     ) -> BuscaNoEproc:
         """A busca com os filtros por nome levados aos valores das facetas dela, num pedido a mais.
 
-        Com ``retomada``, a pasta guarda os valores da primeira sessão, e as
-        seguintes os repetem, sem outro pedido: a grafia nova que entrasse na
-        faceta no meio da coleta valeria só em parte dos pedaços.
+        Com ``retomada``, a pasta guarda os valores, e depois da primeira
+        contagem as sessões seguintes os repetem, sem outro pedido: a grafia
+        nova que entrasse na faceta no meio da coleta valeria só em parte dos
+        pedaços. Antes dela, os nomes são procurados de novo, para que a
+        contagem seja conferida.
         """
         busca = self._busca_no_eproc(entrada)
         pedidos = nomes_pedidos(endpoint, entrada)
         if not pedidos:
             return busca
-        gravado = None if retomada is None else retomada.anotacao(_FILTRO_NA_PASTA)
+        contada = retomada is not None and retomada.total() is not None
+        gravado = retomada.anotacao(_FILTRO_NA_PASTA) if retomada is not None and contada else None
         if isinstance(gravado, dict):
             return replace(busca, filtro=FiltroDeFacetas({campo: tuple(nomes) for campo, nomes in gravado.items()}))
-        pagina = self._primeiras_do_eproc(busca, periodo)
-        filtro = resolver_filtro(endpoint, pedidos, pagina)
-        if retomada is not None and pagina.total:
+        filtro = resolver_filtro(endpoint, pedidos, self._primeiras_do_eproc(busca, periodo))
+        if retomada is not None:
             retomada.anotar(dict(filtro.valores), janela=_FILTRO_NA_PASTA)
         return replace(busca, filtro=filtro)
 
@@ -239,7 +241,7 @@ class EprocTJSPMixin(EsajSearchScraper):
         if grau not in ("1", "2"):
             raise ValueError(f'grau deve ser "1" ou "2", recebido {grau!r}.')
         if sem_uso := sorted({"paginas", "retomada", "count_only", "auto_chunk", "fonte"} & kwargs.keys()):
-            raise TypeError(f"listar_facetas_eproc() não aceita {', '.join(sem_uso)}: é um pedido só, ao eproc.")
+            raise TypeError(f"listar_facetas_eproc() não aceita {', '.join(sem_uso)}: ele só lê as facetas da busca.")
         endpoint: Endpoint = "cjpg" if grau == "1" else "cjsg"
         entrada = self._entrada_do_eproc(
             endpoint, self._entrada_por_fonte(endpoint, pesquisa, None, {**kwargs, "fonte": "eproc"})

@@ -79,22 +79,24 @@ def resolver_filtro(endpoint: Endpoint, pedidos: Mapping[str, list[str]], pagina
         escolhidos = opcoes.valores(nomes)
         valores[campos[filtro]] = tuple(escolhidos)
         somas.append(sum(contagens[valor] for valor in escolhidos))
-    esperado = min(somas)
-    return FiltroDeFacetas(valores, esperado, pagina.total if esperado < pagina.total else None)
+    return FiltroDeFacetas(valores, min(somas))
+
+
+_ENTRARAM_ENTRE_OS_PEDIDOS = 2
+"""Decisões a mais que o contado que ainda se atribuem ao índice, que recebe outras entre os dois pedidos."""
 
 
 def conferir_filtro(filtro: FiltroDeFacetas, total: int) -> None:
-    """Levanta se a busca filtrada trouxe tanto quanto a sem filtro, ou nada: o portal deixou de aplicar o filtro.
+    """Levanta se a busca filtrada trouxe mais do que as facetas contaram, ou nada: o portal não aplicou o filtro.
 
-    Entre os dois pedidos o índice pode mudar, e por isso o total não precisa
-    ser o da faceta. O zero só conta com um campo filtrado: com dois, pode não
-    haver decisão que tenha os dois.
+    O zero só conta com um campo filtrado: com dois, pode não haver decisão
+    que tenha os dois, e por isso o esperado é um máximo.
     """
-    if filtro.sem_filtro is None or (total == 0 and len(filtro.valores) > 1):
+    if filtro.esperado is None or (total == 0 and len(filtro.valores) > 1):
         return
     conferir_pedaco(
         rotulo_dos_filtros(filtro.valores.items()), filtro.esperado, total,
-        PortalDaBusca(f"{TRIBUNAL} eproc", "decisões", URL), teto=filtro.sem_filtro,
+        PortalDaBusca(f"{TRIBUNAL} eproc", "decisões", URL), teto=filtro.esperado + _ENTRARAM_ENTRE_OS_PEDIDOS + 1,
     )
 
 
