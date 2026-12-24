@@ -313,7 +313,7 @@ def test_element_classes_inner_html_e_find_parent():
 
 
 def test_inner_html_escapa_o_texto_antes_do_primeiro_filho():
-    """O texto inicial sai escapado como o do filho e o ``tail``, como no ``decode_contents()``."""
+    """Como o ``decode_contents()`` do BeautifulSoup."""
     div = css_first(parse_html("<div>a &lt;b&gt; &amp; c <i>x &lt;y</i> z &lt;w</div>"), "div")
     assert div is not None
 
