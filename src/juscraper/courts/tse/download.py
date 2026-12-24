@@ -13,7 +13,7 @@ pela mesma rota. Sondas de 16/11/2026.
 
 A busca pede um token do hCaptcha invisível do portal, de uso único: cada
 página leva um token novo, gerado no Chrome da máquina (ver
-:mod:`juscraper.courts.tse.navegador`). Na busca, só ``tse`` e ``tres``
+``HCAPTCHA_DO_TSE`` em :mod:`juscraper.courts.tse.client`). Na busca, só ``tse`` e ``tres``
 respondem; o caminho de um TRE (``tre-sp``) devolve HTTP 403, e o TRE se
 filtra pelo campo ``siglaTribunalJE`` dentro de ``tres``. Sondas de 22/12/2026.
 """
@@ -33,6 +33,7 @@ from juscraper.core.exceptions import BuscaRecusadaError, CaptchaEsgotadoError, 
 from juscraper.core.failures import MOTIVO_LIMITE_DE_REQUISICOES, EntradaInvalidaError, ErroComMotivo
 from juscraper.core.http import RequestFn
 from juscraper.core.intervalo import IntervaloEntrePedidos
+from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA
 from juscraper.utils.pagination import Contagem, RespostaJson, Retomada, baixar_paginas_pedidas
 from juscraper.utils.pagination.laco import OpcoesDoLaco
 from juscraper.utils.pagination.repasse import Repasse
@@ -102,8 +103,6 @@ CAMPO_INTEIRO_TEOR = "inteiroTeor"
 # O texto com que a API recusa o token ausente, inválido ou já usado.
 FALHA_ANTIRROBO = "Falha na verificação antirrobô"
 
-# Tokens tentados numa página antes de desistir: o hCaptcha às vezes nega um token só.
-TOKENS_POR_PAGINA = 2
 # Passadas extras da busca inteira. A API desempata a cada pedido as decisões da mesma data: em 23/12/2026,
 # "propaganda antecipada" julgada em 2024 (68 decisões, páginas de 10) trouxe 67 distintas numa passada, com
 # uma repetida; a segunda passada trouxe a que faltava, mas noutra coleta nem três passadas a trouxeram. Como no
@@ -284,7 +283,7 @@ def cjsg_download(
     intervalo = IntervaloEntrePedidos()
 
     def _fetch_page(pagina: int) -> dict:
-        for _ in range(TOKENS_POR_PAGINA):
+        for _ in range(TOKENS_POR_RECUSA):
             corpo = _corpo_com_token_novo(inp, pagina, gerar_token(), gerar_token)
             with intervalo.pedido(sleep_time):
                 try:
@@ -300,7 +299,7 @@ def cjsg_download(
             if FALHA_ANTIRROBO not in mensagem:
                 raise BuscaRecusadaError(mensagem, tribunal="TSE", etapa="cjsg", pagina=pagina, url=url)
         raise VerificacaoAntirroboError(
-            f"TSE cjsg: a API recusou o token do hCaptcha {TOKENS_POR_PAGINA} vezes na página {pagina} "
+            f"TSE cjsg: a API recusou o token do hCaptcha {TOKENS_POR_RECUSA} vezes na página {pagina} "
             f"({mensagem!r}). Espere alguns minutos e tente de novo."
         )
 

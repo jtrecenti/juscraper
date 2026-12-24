@@ -27,7 +27,7 @@ def cjpg_direito(tjsp: TJSPScraper) -> pd.DataFrame:
 def test_cjpg_pagina_duas_paginas(cjpg_direito):
     # Até 20: a ordem instável do portal pode pôr a mesma sentença nas duas páginas, e a repetida sai.
     assert 10 < len(cjpg_direito) <= 20
-    assert set(cjpg_direito.columns) >= {"id_processo", "classe", "decisao", "cd_documento"}
+    assert set(cjpg_direito.columns) >= {"processo", "classe", "decisao", "cd_documento"}
     assert cjpg_direito[["cd_processo", "cd_foro", "cd_documento"]].notna().all().all()
 
 

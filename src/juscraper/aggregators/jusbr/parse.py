@@ -6,6 +6,8 @@ from typing import Any
 
 import numpy as np
 
+from ...common.cnj import cnj_formatado
+
 logger = logging.getLogger(__name__)
 
 
@@ -30,7 +32,7 @@ def parse_process_details_response(
                 len(json_data), cnj_searched,
             )
     return {
-        'processo': cnj_searched,
+        'processo': cnj_formatado(cnj_searched),
         'numeroProcesso': detalhes.get('numeroProcesso'),
         'idCodexTribunal': detalhes.get('idCodexTribunal'),
         'detalhes': detalhes,

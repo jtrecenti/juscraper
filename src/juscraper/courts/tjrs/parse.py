@@ -1,10 +1,14 @@
 """Lê as respostas da pesquisa de jurisprudência do TJRS."""
+import binascii
 import json
+import re
 
 import pandas as pd
 
 from juscraper.common.cnj import format_cnj
+from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.exceptions import HTTPSemanticError, _RecriaSemInit
+from juscraper.core.html import decodificar_html
 from juscraper.core.tabelas import coerce_iso_date_columns, normalizar_colunas_texto
 
 
@@ -56,10 +60,38 @@ def clean_value(val: object) -> object:
     return val
 
 
+#: ``<fieldSet`` em Base64: o começo de ``documento_text`` em todas as 158 decisões do eproc vistas em 24/12/2026.
+FIELDSET_EM_BASE64 = "PGZpZWxkU2V0"
+# ``<?xml ...?>`` abre o HTML de cada peça; ``html_para_texto`` só tira tag que começa por letra, ``/`` ou ``!``.
+_DECLARACAO_XML_RE = re.compile(r"<\?xml[^>]*\?>")
+
+
+def _inteiro_teor(documento: object) -> str | None:
+    """O texto de ``documento_text``, com um parágrafo por linha; ``None`` sem ele.
+
+    No eproc, o campo é o HTML das peças em Base64: o acórdão traz o voto, a
+    ementa com o acórdão e o extrato da ata. Os bytes vêm em ISO-8859-1, ainda
+    que o HTML declare UTF-8. O Base64 do eproc cortado não se lê e sai ``None``.
+    No Themis, o campo é o texto puro, com as quebras de linha, que só se
+    normaliza: o leitor de HTML tiraria um ``<...>`` do texto e leria ``&sect``.
+    """
+    if not isinstance(documento, str) or not documento.strip():
+        return None
+    compacto = "".join(documento.split())
+    if compacto.startswith(FIELDSET_EM_BASE64):
+        try:
+            html = decodificar_html(binascii.a2b_base64(compacto, strict_mode=True))
+        except binascii.Error:
+            return None
+        return html_para_texto(_DECLARACAO_XML_RE.sub("", html)) or None
+    linhas = (" ".join(linha.split()) for linha in normalizar_texto(documento).split("\n"))
+    return "\n".join(linha for linha in linhas if linha) or None
+
+
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     'processo', 'relator', 'orgao_julgador', 'data_julgamento', 'data_publicacao',
-    'classe', 'assunto', 'tribunal', 'tipo_processo', 'url', 'ementa',
+    'classe', 'assunto', 'tribunal', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
     'documento_text', 'documento_tiff', 'ementa_text', 'mes_ano_publicacao', 'origem',
     'secao', 'ano_julgamento', 'nome_relator', 'nome_redator', 'ind_segredo_justica',
     'ementa_referencia', 'cod_ementa', 'cod_classe_cnj', 'cod_org_julg', 'cod_redator',
@@ -85,6 +117,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         docs = data['response'].get('docs', [])
         for doc in docs:
             processo = clean_value(doc.get('numero_processo'))
+            documento = clean_value(doc.get('documento_text'))
             # O Solr não traz o endereço da decisão: ``url`` é o da busca pelo número.
             url = (
                 f"https://www.tjrs.jus.br/buscas/jurisprudencia/?numero_processo={processo}"
@@ -102,8 +135,8 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 'tipo_processo': clean_value(doc.get('tipo_processo')),
                 'url': url,
                 'ementa': clean_value(doc.get('ementa_completa')),
-                # Novos campos:
-                'documento_text': clean_value(doc.get('documento_text')),
+                'inteiro_teor': _inteiro_teor(documento),
+                'documento_text': documento,
                 'documento_tiff': clean_value(doc.get('documento_tiff')),
                 'ementa_text': clean_value(doc.get('ementa_text')),
                 'mes_ano_publicacao': clean_value(doc.get('mes_ano_publicacao')),

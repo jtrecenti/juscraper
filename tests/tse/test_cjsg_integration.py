@@ -7,6 +7,7 @@ import pytest
 
 import juscraper as jus
 from juscraper.common.datas import ler_data_br
+from juscraper.courts.tse.client import HCAPTCHA_DO_TSE
 
 pytestmark = [
     pytest.mark.integration,
@@ -19,8 +20,11 @@ pytestmark = [
 
 @pytest.fixture(scope="module")
 def tse():
+    """Um raspador para o módulo; o Chrome dos tokens abre aqui, fora dos testes, e fecha no fim do módulo."""
     pytest.importorskip("playwright", reason="o cjsg do TSE precisa do extra navegador")
-    return jus.scraper("tse")
+    with jus.scraper("tse") as tse:
+        tse._gerador_de_token(HCAPTCHA_DO_TSE)()  # noqa: SLF001 - abre o Chrome antes do primeiro teste
+        yield tse
 
 
 # O repasse avisa quando a decisão que o desempate deixou de fora não vem em nenhuma passada.

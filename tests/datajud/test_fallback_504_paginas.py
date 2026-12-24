@@ -89,7 +89,7 @@ def test_paginas_conta_paginas_do_tamanho_pedido_mesmo_com_504(scraper, paginas,
     with pytest.warns(UserWarning, match="504/timeout") if chamada_com_504 else _sem_aviso():
         df = scraper.listar_processos(tribunal="TJSP", paginas=paginas, tamanho_pagina=400)
 
-    assert df["numeroProcesso"].tolist() == _numeros(*esperado)
+    assert df["processo"].tolist() == _numeros(*esperado)
 
 
 @responses.activate
@@ -103,7 +103,7 @@ def test_pedacos_apos_504_nao_atravessam_a_fronteira_da_pagina(scraper):
     with pytest.warns(UserWarning, match="504/timeout"):
         df = scraper.listar_processos(tribunal="TJSP", paginas=range(2, 3), tamanho_pagina=450)
 
-    assert df["numeroProcesso"].tolist() == _numeros(451, 900)
+    assert df["processo"].tolist() == _numeros(451, 900)
     # 504 em size=450; a nova busca usa 450 // 4 = 112. Os 338 que faltam da página 1
     # vêm em 4 pedaços de 84 ou 85, e a página 2 em 5 de 90, sem atravessar a fronteira.
     assert sizes == [450, 112, 85, 85, 84, 84, 90, 90, 90, 90, 90]
@@ -116,7 +116,7 @@ def test_sem_paginas_traz_todos_os_processos_apos_504(scraper):
     with pytest.warns(UserWarning, match="504/timeout"):
         df = scraper.listar_processos(tribunal="TJSP", tamanho_pagina=400)
 
-    assert df["numeroProcesso"].tolist() == _numeros(1, TOTAL)
+    assert df["processo"].tolist() == _numeros(1, TOTAL)
 
 
 @responses.activate
@@ -153,7 +153,7 @@ def test_total_da_pagina_1_vem_so_do_primeiro_pedaco(scraper):
     with pytest.warns(UserWarning, match="504/timeout"):
         df = scraper.listar_processos(tribunal="TJSP", paginas=1, tamanho_pagina=400)
 
-    assert df["numeroProcesso"].tolist() == _numeros(1, 400)
+    assert df["processo"].tolist() == _numeros(1, 400)
 
 
 @responses.activate
@@ -183,4 +183,4 @@ def test_pedaco_que_repete_outro_da_mesma_pagina_levanta(scraper, tamanho_pagina
     assert isinstance(recusada, PaginaInesperadaError)
     assert recusada.pagina == 1
     primeiro_pedaco = tamanho_pagina // 4
-    assert erro.value.resultado["numeroProcesso"].tolist() == _numeros(1, primeiro_pedaco)
+    assert erro.value.resultado["processo"].tolist() == _numeros(1, primeiro_pedaco)

@@ -4,12 +4,14 @@ from typing import Any, NamedTuple
 
 import pandas as pd
 
+from ...common.cnj import cnj_formatado
+
 logger = logging.getLogger(__name__)
 
 #: Colunas da busca sem resultado. Com resultados, o ``_source`` de cada
-#: processo vira a linha como vem; sem resultado, não há ``_source`` de onde
+#: processo vira a linha (:func:`linha_do_processo`); sem resultado, não há ``_source`` de onde
 #: ler as chaves, e sai só a coluna garantida do ``OutputListarProcessosDataJud``.
-COLUNAS_BUSCA_VAZIA = ["numeroProcesso"]
+COLUNAS_BUSCA_VAZIA = ["processo"]
 
 
 def tabela_vazia() -> pd.DataFrame:
@@ -81,7 +83,7 @@ def parse_datajud_api_response(
     *,
     mostrar_movs: bool = True,
 ) -> pd.DataFrame:
-    """Um processo por hit, do ``_source``; sem hits, só a coluna ``numeroProcesso``.
+    """Um processo por hit, do ``_source``, com o número em ``processo``; sem hits, só a coluna ``processo``.
 
     A resposta fora do formato levanta ``TypeError`` (o hit sem ``_source``,
     ``ValueError``), em vez de passar por busca sem resultado.
@@ -95,19 +97,12 @@ def parse_datajud_api_response(
         logger.info("No 'hits' found in API response.")
         return tabela_vazia()
 
-    processos = []
-    for hit in hits:
-        processo_data = _source_do_hit(hit)
-
-        # Handle 'movimentacoes' based on mostrar_movs flag
-        if not mostrar_movs:
-            # Create a new dict excluding movimentacoes to avoid modifying original
-            processo_data_filtered = {
-                key: value for key, value in processo_data.items()
-                if key not in ["movimentacoes", "movimentos"]  # Check for both common keys
-            }
-            processos.append(processo_data_filtered)
-        else:
-            processos.append(processo_data)  # Include all fields
-
-    return pd.DataFrame(processos)
+    fontes = (_source_do_hit(hit) for hit in hits)
+    if not mostrar_movs:
+        fontes = ({k: v for k, v in fonte.items() if k not in ("movimentacoes", "movimentos")} for fonte in fontes)
+    # O número no nome e no formato das buscas dos tribunais, para a junção (#12); o número sem
+    # 20 dígitos sai como a API o manda. As demais colunas mantêm o nome da API, em camelCase.
+    tabela = pd.DataFrame(list(fontes)).rename(columns={"numeroProcesso": "processo"})
+    if "processo" in tabela.columns:
+        tabela["processo"] = tabela["processo"].map(cnj_formatado)
+    return tabela

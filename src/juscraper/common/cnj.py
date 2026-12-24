@@ -53,6 +53,15 @@ def cnj_da_entrada(numero: _Entrada, digitos: tuple[int, ...] = (20,)) -> _Entra
     return clean_cnj(numero) if numero_de_processo_valido(numero, digitos) else numero
 
 
+def cnj_formatado(numero: _Entrada) -> _Entrada | str:
+    """O número válido (:func:`numero_de_processo_valido`) no formato CNJ; o inválido como veio.
+
+    É o número que sai em ``processo``: a entrada ``entrada_invalida`` não
+    ganha máscara (``"0000000-00.0000.0.00.0000x"`` fica como foi pedida).
+    """
+    return format_cnj(numero) if numero_de_processo_valido(numero) else numero
+
+
 def split_cnj(numero: str) -> dict:
     """Divide um número de processo CNJ (limpo ou formatado) em suas partes.
 

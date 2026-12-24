@@ -15,19 +15,12 @@ estão em ``docs/captcha/tjgo_captcha.md``, na seção "Sondagem".
 """
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import ClassVar
-
-from ...core.intervalo import IntervaloEntrePedidos
 from ...core.token_no_navegador import CaptchaNaPagina
 
 SEARCH_URL = "https://projudi.tjgo.jus.br/ConsultaJurisprudencia"
 
 # Segundos entre dois tokens: o ritmo em que 55 de 55 termos seguidos passaram (23/12/2026).
 INTERVALO_ENTRE_TOKENS = 3.0
-
-# Tokens tentados numa página antes de desistir. A recusa passou no token seguinte.
-TOKENS_POR_PAGINA = 3
 
 # O aviso com que o Projudi recusa o token ausente, inválido ou já usado.
 MENSAGEM_DA_RECUSA = "O sistema de proteção identificou um comportamento incomum"
@@ -70,37 +63,10 @@ TURNSTILE_DO_TJGO = CaptchaNaPagina(
     executar=_EXECUTAR,
     # A página levou de 3 s a 12 s para montar o widget em 23/12/2026.
     espera_pela_pagina=90.0,
+    intervalo_entre_tokens=INTERVALO_ENTRE_TOKENS,
 )
 
 
 def recusou(html: str) -> bool:
     """Diz se a busca voltou com o aviso da recusa do token, e não com a busca, vazia ou não."""
     return MENSAGEM_DA_RECUSA in html
-
-
-class TokensDoTurnstile:
-    """Os tokens do Turnstile da busca, um a :data:`INTERVALO_ENTRE_TOKENS` ou mais do anterior.
-
-    O intervalo fica na classe: o Turnstile e o Projudi veem o navegador e o
-    endereço IP, e as instâncias do processo somam buscas.
-
-    Args:
-        gerar_token: Devolve um token novo do Turnstile a cada chamada.
-    """
-
-    _intervalo_entre_tokens: ClassVar[IntervaloEntrePedidos] = IntervaloEntrePedidos()
-
-    def __init__(self, gerar_token: Callable[[], str]) -> None:
-        """Guarda o gerador."""
-        self._gerar_token = gerar_token
-
-    def __call__(self) -> str:
-        """Um token novo.
-
-        Raises:
-            TokenDoCaptchaError: O Chrome não deu o token (desafio, janela
-                fechada, navegador ausente ou que não abriu).
-            ExtraAusenteError: Sem o Playwright (extra ``juscraper[navegador]``).
-        """
-        with self._intervalo_entre_tokens.pedido(INTERVALO_ENTRE_TOKENS):
-            return self._gerar_token()

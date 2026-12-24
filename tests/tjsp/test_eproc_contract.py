@@ -59,7 +59,7 @@ COLUNAS_CJSG = {
     "relator_para_acordao", "data_julgamento", "data_publicacao", "ementa", "decisao", "fonte",
 }
 COLUNAS_CJPG = {
-    "id_jurisprudencia", "id_processo", "classe", "tipo_documento", "vara", "relator",
+    "id_jurisprudencia", "processo", "classe", "tipo_documento", "vara", "relator",
     "data_julgamento", "data_publicacao", "decisao", "fonte",
 }
 
@@ -152,7 +152,7 @@ def test_cjpg_usa_os_nomes_do_esaj(tjsp):
     df = tjsp.cjpg("usucapião", fonte="eproc", **DATAS_DO_DIA)
     assert len(df) == 49
     assert set(df.columns) >= COLUNAS_CJPG
-    assert not {"processo", "orgao_julgador", "ementa", "relator_para_acordao"} & set(df.columns)
+    assert not {"orgao_julgador", "ementa", "relator_para_acordao"} & set(df.columns)
     assert df["vara"].iloc[0] == "2ª Vara da Comarca de Itapecerica da Serra"
     assert {type(d) for d in df["data_julgamento"]} == {date}
 
@@ -162,7 +162,7 @@ def test_cjpg_pelo_numero_do_processo(tjsp):
     busca = BuscaNoEproc(ORIGEM_PRIMEIRO_GRAU, processo="6100002-17.2026.8.26.0404")
     _responder("cjpg/eproc_numero_sem_link.html", corpo=corpo_da_busca(busca, Periodo(DIA, DIA)))
     df = tjsp.cjpg(fonte="eproc", id_processo=" 6100002-17.2026.8.26.0404 ", **DATAS_DO_DIA)
-    assert df["id_processo"].tolist() == ["6100002-17.2026.8.26.0404"]
+    assert df["processo"].tolist() == ["6100002-17.2026.8.26.0404"]
 
 
 @responses.activate
@@ -609,7 +609,7 @@ def test_download_e_parse_de_ambos(tjsp, mocker, tmp_path):
         return str(diretorio)
 
     mocker.patch.object(EsajCjpgScraper, "_cjpg_baixar", autospec=True, side_effect=baixar_no_esaj)
-    mocker.patch.object(EsajCjpgScraper, "_cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
+    mocker.patch.object(EsajCjpgScraper, "_cjpg_parse", return_value=pd.DataFrame({"processo": ["x"]}))
     _responder("cjpg/eproc_resultados.html")
     pasta = Path(tjsp.cjpg_download("usucapião", fonte="ambos", diretorio=tmp_path, **DATAS_DO_DIA))
     assert sorted(p.name for p in pasta.iterdir()) == ["eproc", "esaj"]
@@ -630,6 +630,6 @@ def test_parse_da_subpasta_do_eproc_passada_direto(tjsp, tmp_path):
 
 
 def test_parse_da_pasta_do_esaj_continua_como_antes(tjsp, mocker, tmp_path):
-    mocker.patch.object(EsajCjpgScraper, "_cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
+    mocker.patch.object(EsajCjpgScraper, "_cjpg_parse", return_value=pd.DataFrame({"processo": ["x"]}))
     df = tjsp.cjpg_parse(tmp_path)
-    assert df.to_dict("records") == [{"id_processo": "x", "fonte": "esaj"}]
+    assert df.to_dict("records") == [{"processo": "x", "fonte": "esaj"}]

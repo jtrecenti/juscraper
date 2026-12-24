@@ -62,6 +62,7 @@ TESTES_COMUNS_TRIBUNAIS = [
     "tests/schemas",
     "tests/test_auto_chunk_contract.py",
     "tests/test_busca_sem_criterio.py",
+    "tests/test_cjsg_juncao_dos_samples.py",
     "tests/test_cjsg_raspador_base.py",
     "tests/test_cjsg_samples_contract.py",
     "tests/test_conferencia_de_paginas_comportamento.py",
@@ -117,6 +118,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/test_conferencia_de_paginas_comportamento.py",
             "tests/test_esaj_auto_chunk_limite_ano.py",
             "tests/test_helpers_fim_da_janela.py",
+            "tests/test_cjsg_varios_tribunais.py",
         ],
         "fora": [
             # Conferem o arquivo apontado pelo aviso (stacklevel).

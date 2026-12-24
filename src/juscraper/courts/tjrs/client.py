@@ -101,7 +101,18 @@ class TJRSScraper(CjsgScraper[InputCJSGTJRS]):
                 (``5051707-88.2022.8.21.0001``); o número sem 20 dígitos sai
                 como o portal o manda. ``relator`` é o relator do processo;
                 quando o redator do acórdão é outra pessoa, o nome dela vem em
-                ``nome_redator``.
+                ``nome_redator``. ``ementa`` é a ementa com a referência do
+                julgado no fim; ``ementa_text``, a mesma ementa sem ela.
+                ``inteiro_teor`` traz o texto da decisão, com um parágrafo por
+                linha: no acórdão do eproc, o voto, a ementa com o acórdão e o
+                extrato da ata, nessa ordem. ``documento_text`` é esse texto
+                como o portal o manda, em Base64 de um HTML nas decisões do
+                eproc e em texto puro nas do Themis, e fica pela
+                compatibilidade. O texto veio em todas as 158 decisões do eproc
+                vistas em 24/12/2026, de 2021 a 2026; nas de 1998, o portal não
+                o traz, e ``inteiro_teor`` sai vazio. ``documento_tiff`` é um
+                código do portal, preenchido nas decisões de 2005 vistas e
+                ``0`` nas de 2010 em diante.
 
         Examples: Exemplo
             >>> from datetime import date

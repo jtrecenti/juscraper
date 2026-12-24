@@ -18,7 +18,7 @@ from juscraper.courts.tjsp.exceptions import DecisoesNoEprocWarning
 @pytest.fixture
 def tjsp(tmp_path, mocker):
     """TJSP sem rede: o download e a leitura devolvem uma linha por janela."""
-    for metodo, chave in (("cjpg", "id_processo"), ("cjsg", "cd_acordao")):
+    for metodo, chave in (("cjpg", "processo"), ("cjsg", "cd_acordao")):
         mocker.patch.object(TJSPScraper, f"_{metodo}_baixar", return_value=str(tmp_path))
         mocker.patch.object(TJSPScraper, f"_{metodo}_parse", return_value=pd.DataFrame({chave: ["x"]}))
         mocker.patch.object(TJSPScraper, f"_{metodo}_count_only", return_value=7)
@@ -102,7 +102,7 @@ def test_aviso_aponta_para_quem_chamou(tjsp):
 def test_outro_tribunal_do_esaj_nao_avisa(tmp_path, mocker):
     tjms = jus.scraper("tjms", download_path=str(tmp_path))
     mocker.patch.object(type(tjms), "_cjpg_baixar", return_value=str(tmp_path))
-    mocker.patch.object(type(tjms), "_cjpg_parse", return_value=pd.DataFrame({"id_processo": ["x"]}))
+    mocker.patch.object(type(tjms), "_cjpg_parse", return_value=pd.DataFrame({"processo": ["x"]}))
     assert _avisos(lambda: tjms.cjpg(
         "dano moral", data_julgamento_inicio="01/11/2026", data_julgamento_fim="30/11/2026",
     )) == []

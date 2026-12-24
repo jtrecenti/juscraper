@@ -244,6 +244,7 @@ def test_zera_cpf_e_oab_mas_nao_a_mascara_nem_a_oab_ficticia() -> None:
         ("OAB: MG 12.345", "OAB: MG 00.000"),
         ("OAB-SP 123.456", "OAB-SP 000.000"),
         ("OAB SP-123456", "OAB SP-000000"),
+        ("OAB n&ordm; RO10338A", "OAB n&ordm; RO00000A"),
         ('"numero_oab": "70472-B"', '"numero_oab": "00000-B"'),
     ],
 )

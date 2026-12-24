@@ -5,6 +5,7 @@ import logging
 from collections.abc import Iterator
 from typing import Any
 
+from ...common.cnj import cnj_formatado
 from ...common.datas import ler_data_e_hora_iso
 
 logger = logging.getLogger(__name__)
@@ -129,7 +130,7 @@ def parse_pesquisa_response(
             item.get("dataHoraPrimeiroAjuizamento")
         )
         rows.append({
-            "numero_processo": item.get("numeroProcesso"),
+            "processo": cnj_formatado(item.get("numeroProcesso")),
             "id": item.get("id"),
             "sigla_tribunal": item.get("siglaTribunal"),
             "segmento_justica": item.get("segmentoJustica"),

@@ -64,7 +64,7 @@ def _contagem(contagem: pd.DataFrame) -> int:
 
 
 def test_primeira_pagina_com_as_colunas_esperadas(processos: pd.DataFrame):
-    assert {"numeroProcesso", "classe", "tribunal"} <= set(processos.columns)
+    assert {"processo", "classe", "tribunal"} <= set(processos.columns)
     assert len(processos) == 10
     assert (processos["tribunal"] == "TJRR").all()
     # O ajuizamento vem em ISO (``2020-...``) ou compacto (``2020...``).
@@ -146,11 +146,11 @@ def test_filtro_orgao_julgador_traz_so_o_orgao(scraper: DatajudScraper, processo
 
 
 def test_busca_pelo_numero_infere_o_indice(scraper: DatajudScraper, processos: pd.DataFrame):
-    numero = processos["numeroProcesso"].iloc[0]
+    numero = processos["processo"].iloc[0]
 
     df = scraper.listar_processos(numero_processo=numero, paginas=1)
 
-    assert numero in df["numeroProcesso"].tolist()
+    assert numero in df["processo"].tolist()
     assert _contagem(scraper.contar_processos(numero_processo=numero)) == 1
     assert (df["tribunal"] == "TJRR").all()
 

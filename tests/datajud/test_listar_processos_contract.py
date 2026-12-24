@@ -23,12 +23,13 @@ from responses.registries import OrderedRegistry
 
 import juscraper as jus
 from juscraper.aggregators.datajud.client import DatajudScraper
+from juscraper.common.cnj import format_cnj
 from tests._helpers import load_sample, relogio_do_intervalo, url_enviada
 from tests.fixtures.capture.datajud import build_payload as _payload
 
 BASE = DatajudScraper.BASE_API_URL
 API_KEY = DatajudScraper.DEFAULT_API_KEY
-LISTAR_PROCESSOS_MIN_COLUMNS = {"numeroProcesso", "classe", "tribunal"}
+LISTAR_PROCESSOS_MIN_COLUMNS = {"processo", "classe", "tribunal"}
 
 # CNJ from the captured page-1 sample. Formatted form below; the client
 # clean_cnj's it before sending in ``terms.numeroProcesso``.
@@ -87,8 +88,9 @@ def test_listar_processos_typical_multi_page(mocker):
 
     assert set(df.columns) >= LISTAR_PROCESSOS_MIN_COLUMNS
     # As duas páginas, na ordem do cursor.
-    esperados = [hit["_source"]["numeroProcesso"] for hit in sample_p1["hits"]["hits"] + sample_p2["hits"]["hits"]]
-    assert df["numeroProcesso"].tolist() == esperados
+    hits = sample_p1["hits"]["hits"] + sample_p2["hits"]["hits"]
+    esperados = [format_cnj(hit["_source"]["numeroProcesso"]) for hit in hits]
+    assert df["processo"].tolist() == esperados
     # Uma pausa entre as páginas, com o ``sleep_time`` default (0,5 s); nenhuma depois da última.
     assert pausas == [0.5]
 
@@ -137,7 +139,7 @@ def test_listar_processos_no_results(mocker):
     )
 
     assert df.empty
-    assert df.columns.tolist() == ["numeroProcesso"]
+    assert df.columns.tolist() == ["processo"]
 
 
 @responses.activate

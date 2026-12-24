@@ -39,6 +39,11 @@ métodos principais e quais deles cada tribunal e cada agregador tem.
   devolvem uma tabela com os resultados. Os parâmetros variam por tribunal;
   os nomes comuns estão em [Nomes padronizados dos parâmetros](#nomes-padronizados-dos-parametros),
   abaixo.
+- `jus.cjsg(tribunais, pesquisa)` faz a mesma busca no `.cjsg()` de vários
+  tribunais e junta as tabelas, com a coluna `tribunal` e as colunas comuns
+  na frente. Aceita só `pesquisa`, `paginas`, as datas e `retomada`, e
+  recusa, antes de qualquer pedido, o filtro que algum tribunal da lista não
+  tem (ver [Buscar em vários tribunais](varios-tribunais.md)).
 
 Com o padrão `paginas=None`, `.cjsg()` e `.cjpg()` baixam todas as páginas
 da busca. Por isso, uma busca ampla pode demorar. Antes de coletar, veja o
@@ -233,8 +238,8 @@ números de processo a consultar, que têm regra própria:
 
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, os `relatores` do TJBA, a classe do
-TJPE, o `tipo` do TJPA, as categorias de `tipos_movimentacao` do DataJud.
-Todos seguem uma regra só:
+TJPE, o `tipo`, a `origem`, o `relator`, o órgão e a classe do TJPA, as
+categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
   espaços: `"cristovao suter"` acha `"CRISTÓVÃO SUTER"`.
@@ -242,8 +247,9 @@ Todos seguem uma regra só:
   `relator="Fulano"` vale `relator=["Fulano"]`.
 - No filtro que aceita vários nomes, as opções que só diferem por acento,
   maiúsculas ou espaços vão juntas. No que aceita um só (a `classe` do
-  TJRR, o `relator` do TJPE), elas levantam `ValueError`, salvo quando o
-  nome vem escrito exatamente como uma delas. No relator do TJMG, o nome sem
+  TJRR, o `relator` do TJPE, a `classe` do TJPA), elas levantam
+  `ValueError`, salvo quando o nome vem escrito exatamente como uma delas
+  (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem
   o sufixo do juiz de direito leva também a opção com ele (`"X"` traz `"X"`
   e `"X (JD Convocado)"`).
 - O nome que não está entre as opções levanta `ValueError` (ou
@@ -251,9 +257,9 @@ Todos seguem uma regra só:
   mais parecidos. O nome que casa com mais de uma opção diferente levanta o
   erro com essas opções.
 - A lista de opções que o portal publica à parte (os relatores do TJBA, as
-  listas do formulário do TJPE) é lida na primeira busca que a usa e fica
-  guardada no raspador, sem prazo de validade: as buscas seguintes da mesma
-  instância não a pedem de novo. Para ter a lista nova, crie outro raspador
+  listas do formulário do TJPE, o catálogo de filtros do TJPA) é lida na
+  primeira busca que a usa e fica guardada no raspador, sem prazo de
+  validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
   ler lista nenhuma.
 
@@ -597,6 +603,62 @@ argumento passa a emitir `DeprecationWarning` e sai na 0.9.0. Basta tirá-lo
 da chamada: `tjmt.cjsg_parse(brutos)`. O filtro `tipo_consulta` do `cjsg` e
 do `cjsg_download`, que escolhe o que a API busca, continua valendo.
 
+### O número do processo em `processo`, no formato CNJ, em todo lugar (depois da 0.7.0)
+
+O número do processo sai na coluna `processo`, com a máscara do CNJ
+(`1000149-71.2024.8.26.0346`), como no `cjsg` dos tribunais e no ComunicaCNJ.
+Assim, as tabelas dos tribunais e dos agregadores se juntam pelo número sem
+renomear colunas (#12).
+
+| Onde | Antes | Depois |
+| --- | --- | --- |
+| `cjpg`, `cjpg_parse` e `baixar_sentencas` do TJSP e do TJMS | `id_processo` | `processo` |
+| `cpopg` e `cpopg_parse` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS (tabela `basicos`) | `id_processo` | `processo` |
+| DataJud `listar_processos` | `numeroProcesso`, só com os dígitos | `processo`, com a máscara |
+| JusBR `download_documents` | `numero_processo`, só com os dígitos | `processo`, com a máscara |
+| JusBR `cpopg`; PDPJ `cpopg`, `existe`, `documentos`, `movimentos` e `partes` | `processo`, só com os dígitos | `processo`, com a máscara |
+| PDPJ `pesquisa` | `numero_processo` | `processo` |
+
+Os filtros não mudam: `id_processo` no `cjpg`, `numero_processo` no DataJud e
+no PDPJ. No JusBR, `processo_pesquisado` continua com o número como foi
+consultado, e, no PDPJ, `numero_processo` continua com o número que a API
+devolve. O número sem 20 dígitos, e o número pedido que não é um CNJ válido,
+saem como vieram. O `id_processo` do STM é o código interno do processo no
+portal, e não o número CNJ: ele não muda.
+
+```python
+# Antes
+cjpg["id_processo"]
+processos["numeroProcesso"]  # DataJud: "10004132220178260415"
+
+# Depois
+cjpg["processo"]
+processos["processo"]  # "1000413-22.2017.8.26.0415"
+
+# Para voltar a ter só os dígitos
+processos["processo"].str.replace(r"\D", "", regex=True)
+
+# Tabelas salvas antes da mudança (de CSV, leia com dtype=str, para não perder
+# os zeros à esquerda). Troque "id_processo" pelo nome antigo da tabela.
+if "processo" in df:  # retomada com tabelas de antes e de depois da mudança
+    df["processo"] = df["processo"].fillna(df.pop("id_processo"))
+else:
+    df = df.rename(columns={"id_processo": "processo"})
+df["processo"] = df["processo"].str.replace(
+    r"^(\d{7})(\d{2})(\d{4})(\d)(\d{2})(\d{4})$", r"\1-\2.\3.\4.\5.\6", regex=True
+)
+```
+
+Os downloads em lote aceitam as tabelas salvas antes: o `baixar_sentencas` lê
+os códigos `cd_*`, e não o número, e o `download_documents` do JusBR e do PDPJ
+aceita o número com ou sem a máscara. A pasta de `retomada` guarda as tabelas
+já lidas: numa pasta começada antes da mudança, elas continuam com o nome e o
+formato antigos, e só as novas saem como acima. Colete numa pasta nova ou junte
+as colunas como acima. No `download_documents` do JusBR e do PDPJ, a pasta
+começada com a tabela de um `cpopg` ou de um `documentos` anterior é recusada
+(`PastaRecusadaError`) com a tabela coletada de novo, porque o número mudou:
+retome com a tabela salva antes ou comece numa pasta nova.
+
 ### ComunicaCNJ `listar_comunicacoes`: de `numero_processo` para `processo` (depois da 0.7.0)
 
 O número do processo sai na coluna `processo`, o nome usado pelas buscas dos
@@ -631,6 +693,74 @@ df["processo"] = df["processo"].str.replace(
 A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
 mudança, elas continuam com `numero_processo`, e só as páginas novas trazem
 `processo`: colete numa pasta nova ou junte as duas colunas como acima.
+
+### TJRO `cjsg`: o documento inteiro em `inteiro_teor` (depois da 0.7.0)
+
+O filtro `tipo` do TJRO escolhe os documentos: `EMENTA` (o padrão),
+`ACÓRDÃO`, `DECISÃO`, `SENTENÇA` e `VOTO`. O portal manda o texto de todos no
+mesmo campo, e o parser o punha sempre na coluna `ementa`. Com
+`tipo=["ACÓRDÃO"]`, `ementa` trazia o acórdão inteiro: o cabeçalho com as
+partes, o relatório, o voto, a ementa e a assinatura do relator.
+
+Agora a ementa sai em `ementa` só nas linhas do tipo `EMENTA`. Nas dos outros
+tipos, o documento inteiro sai na coluna nova `inteiro_teor`, e `ementa` fica
+vazia (`None`). Quem usa o `tipo` padrão não vê diferença. Não há ciclo de
+deprecação: a coluna não tem como avisar quem a lê, e manter o texto nas duas
+colunas duplicaria o dado.
+
+Três colunas novas, inteiras, ligam os documentos de um processo:
+`id_processo`, o mesmo em todos eles, e `id_processo_documento` e
+`id_documento_principal`. O `id_documento_principal` da ementa e do voto é o
+`id_processo_documento` do acórdão. Cada sistema do tribunal
+(`sistema_origem`: o PJe, `PJESG`, e o antigo, `SDSG_ACORDAO`...) numera os
+seus documentos e processos, e o mesmo número pode aparecer nos dois: junte
+pelo sistema e pelo id.
+
+```python
+tjro = jus.scraper("tjro")
+df = tjro.cjsg("dano moral", paginas=1, tipo=["EMENTA", "ACÓRDÃO"])
+
+# Antes
+df.loc[df["tipo"] == "ACÓRDÃO", "ementa"]  # o acórdão inteiro
+
+# Depois
+df.loc[df["tipo"] == "ACÓRDÃO", "inteiro_teor"]
+
+# Para voltar a ter o texto de todos os tipos numa coluna só
+df["texto"] = df["ementa"].fillna(df["inteiro_teor"])
+
+# Cada ementa ao lado do seu acórdão
+ementas = df[df["tipo"] == "EMENTA"]
+acordaos = df[df["tipo"] == "ACÓRDÃO"]
+pares = ementas.merge(
+    acordaos[["sistema_origem", "id_processo_documento", "inteiro_teor"]],
+    left_on=["sistema_origem", "id_documento_principal"],
+    right_on=["sistema_origem", "id_processo_documento"],
+    suffixes=("", "_acordao"),
+)
+```
+
+A ementa e o acórdão de um mesmo processo podem cair em páginas diferentes da
+busca, ou só um deles casar com o termo. Para ter os dois, busque pelo número
+do processo (`numero_processo=`) com os dois tipos.
+
+A pasta de `retomada` guarda as páginas já lidas, como tabelas. Numa pasta
+começada antes da mudança, elas continuam com o texto em `ementa`, sem
+`inteiro_teor` e sem as três colunas de id, e as colunas que só as páginas
+novas trazem vão para o fim da tabela. Colete numa pasta nova ou mova o texto
+dessas linhas:
+
+```python
+df = tjro.cjsg_parse("pasta")
+# As colunas de agora, na ordem de agora; as que faltam entram vazias.
+df = df.reindex(columns=tjro.cjsg_parse([]).columns)
+antigas = df["tipo"].ne("EMENTA") & df["inteiro_teor"].isna()
+df["inteiro_teor"] = df["inteiro_teor"].astype(object).mask(antigas, df["ementa"])
+df["ementa"] = df["ementa"].mask(antigas)
+```
+
+As três colunas de id só vêm nas páginas novas: para ligar as ementas aos
+acórdãos das páginas antigas, colete de novo.
 
 ### Módulos de reexportação, `run_chunked_search` e outros nomes removidos (depois da 0.7.0)
 
@@ -958,6 +1088,40 @@ df = df.rename(columns={
     "dataJulgamento": "data_julgamento",
     "dataPublicacao": "data_publicacao",
 })
+```
+
+### TJDFT `cjsg`: o texto inteiro em `inteiro_teor` (depois da 0.7.0)
+
+O texto inteiro das decisões sai na coluna `inteiro_teor`: o dos acórdãos, um
+parágrafo por linha, e o das monocráticas, numa linha só, como a API o manda.
+Nos acórdãos, ele é novo: a busca passa a pedir o texto à API, que antes
+mandava só a ementa e, em `decisao`, a linha do resultado. Nas monocráticas, o
+texto já vinha numa coluna `inteiroTeor`, com o nome da API, que sai da tabela.
+`ementa` e `decisao` não mudam. Não há ciclo de deprecação: a coluna não tem
+como avisar quem a lê, e mantê-la duplicaria um texto longo em cada linha.
+
+```python
+# Antes (só nas monocráticas; nos acórdãos, o texto não vinha)
+df["inteiroTeor"]
+
+# Depois (acórdãos e monocráticas)
+df["inteiro_teor"]
+
+# DataFrames gravados antes da mudança
+df = df.rename(columns={"inteiroTeor": "inteiro_teor"})
+```
+
+Nas tabelas gravadas antes, `inteiro_teor` fica com as quebras de linha e os
+espaços da API, e vazio nos acórdãos: o texto deles só vem numa coleta nova.
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com `inteiroTeor` e com os acórdãos sem o texto, e só
+as páginas novas trazem `inteiro_teor`. Para ter o texto de todos os acórdãos,
+colete numa pasta nova. Para só juntar as duas colunas:
+
+```python
+if "inteiroTeor" in df and "inteiro_teor" in df:  # páginas de antes e de depois
+    df["inteiro_teor"] = df["inteiro_teor"].fillna(df.pop("inteiroTeor"))
 ```
 
 ### TJPE `cjsg`: o novo sistema de busca (+Jurisprudência)
@@ -1724,7 +1888,7 @@ print(f"Tempo estimado da coleta completa: {n * 2 / 3600:.1f}h")
 `auto_chunk=True` (padrão), `count_only` percorre as janelas sem
 sobreposição produzidas por `iter_date_windows` e **soma** as contagens de
 cada janela. A soma é bruta: a etapa que tira as repetições pela chave
-`cd_acordao` / `id_processo` no caminho normal não se aplica aqui. Por isso,
+`cd_acordao` / `cd_documento` no caminho normal não se aplica aqui. Por isso,
 o número devolvido pode ser um pouco maior que `len(cjsg(...))` quando um
 documento é publicado de novo em outra janela (o mesmo `cd_acordao` em duas
 janelas). Para a maioria dos usos de estimativa, é isso o que se quer: a

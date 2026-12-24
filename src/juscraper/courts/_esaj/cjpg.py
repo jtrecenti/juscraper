@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 CHAVE_DA_DECISAO = "cd_documento"
 """A coluna que identifica a decisão do cjpg: o código do documento, do link de inteiro teor (#1089).
 
-O processo (``id_processo``) não serve: um processo tem mais de uma decisão no
+O processo (``processo``) não serve: um processo tem mais de uma decisão no
 cjpg (sentença e embargos de declaração, réus sentenciados em datas
 diferentes). Na medição de #1089, 530 decisões de 04/09/2023 eram de 523
 processos, e nenhum ``cd_documento`` se repetia entre processos diferentes.
@@ -179,7 +179,7 @@ class EsajCjpgScraper(EsajSentencaScraper):
 
         Returns:
             Uma linha por decisão, com as colunas de :class:`OutputCJPGEsaj`
-                (``id_processo``, ``cd_processo``, ``classe``, ``assunto``,
+                (``processo``, ``cd_processo``, ``classe``, ``assunto``,
                 ``relator``, o magistrado, ``comarca``, ``foro``, ``vara``,
                 ``data_disponibilizacao``, ``decisao``); ``int`` com o total
                 de resultados quando ``count_only=True``. ``data_disponibilizacao``

@@ -11,6 +11,7 @@ falhas de ``core/failures.py``).
 from __future__ import annotations
 
 import json
+import re
 import warnings
 from typing import Any
 
@@ -24,6 +25,7 @@ from responses.registries import OrderedRegistry
 import juscraper as jus
 from juscraper.aggregators._pdpj_sso.renovacao import SsoPdpjIndisponivelError
 from juscraper.aggregators.jusbr.client import JusbrScraper
+from juscraper.common.cnj import format_cnj
 from juscraper.core.exceptions import WafChallengeError
 from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RETRYABLE_STATUSES
@@ -40,7 +42,9 @@ from tests.jusbr._raspador import (
 )
 from tests.jusbr._raspador import (
     CNJ_1,
+    CNJ_1_FORMATADO,
     CNJ_2,
+    CNJ_2_FORMATADO,
     LIST_URL,
     UUID_BIN_1,
     UUID_TEXT_1,
@@ -142,7 +146,7 @@ def test_cpopg_401_propaga_com_falhas_anteriores_na_nota():
 
     assert erro.value.response.status_code == 401
     assert "Antes do 401, 1 consulta(s) de processo falharam" in _notas(erro.value)
-    assert f"processo {CNJ_1}, listagem: retry_esgotado_500" in _notas(erro.value)
+    assert f"processo {CNJ_1_FORMATADO}, listagem: retry_esgotado_500" in _notas(erro.value)
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -205,7 +209,9 @@ def test_cpopg_404_nos_detalhes_e_falha_http_404():
     numero = _add_lista_tipica(CNJ_1)
     _add_detalhes(numero, status=404, json={"erro": "x"})
 
-    with pytest.warns(UserWarning, match=rf"JusbrScraper.cpopg: 1 consulta\(s\).*{numero}, detalhes: http_404"):
+    with pytest.warns(
+        UserWarning, match=rf"JusbrScraper.cpopg: 1 consulta\(s\).*{re.escape(format_cnj(numero))}, detalhes: http_404"
+    ):
         df = scraper.cpopg(CNJ_1)
 
     assert df.loc[0, "status_consulta"] == STATUS_CONSULTA_FALHA
@@ -240,7 +246,7 @@ def test_cpopg_detalhes_falhos_nao_interrompem_os_processos_seguintes():
     _add_detalhes(CNJ_2, status=404, json={"erro": "x"})
     _add_detalhes(numero, body=load_sample("jusbr", "cpopg/typical_single_details.json"), status=200)
 
-    with pytest.warns(UserWarning, match=rf"processo {CNJ_2}, detalhes: http_404"):
+    with pytest.warns(UserWarning, match=rf"processo {CNJ_2_FORMATADO}, detalhes: http_404"):
         df = scraper.cpopg(CNJ_1)
 
     assert df["motivo_falha"].tolist() == ["http_404", None]
@@ -347,8 +353,8 @@ def test_texto_e_binario_falhos_motivo_do_texto_e_aviso_com_os_dois():
     mensagem = str(avisos[0].message)
     assert mensagem.startswith("JusbrScraper.download_documents: 2 download(s) de documento falharam")
     # Cada falha diz o processo, a peça e o que dela faltou.
-    assert f"processo {CNJ_1}, documento {UUID_TEXT_1}, texto: http_404" in mensagem
-    assert f"processo {CNJ_1}, documento {UUID_BIN_1}, binario: http_403" in mensagem
+    assert f"processo {CNJ_1_FORMATADO}, documento {UUID_TEXT_1}, texto: http_404" in mensagem
+    assert f"processo {CNJ_1_FORMATADO}, documento {UUID_BIN_1}, binario: http_403" in mensagem
     assert df.loc[0, "motivo_falha"] == "http_404"
 
 
@@ -577,7 +583,7 @@ def test_cpopg_falha_do_sso_propaga_com_falhas_anteriores_na_nota():
         scraper.cpopg([CNJ_1, CNJ_2])
 
     assert "Antes da falha do SSO, 1 consulta(s) de processo falharam" in _notas(erro.value)
-    assert f"processo {CNJ_1}, listagem: retry_esgotado_500" in _notas(erro.value)
+    assert f"processo {CNJ_1_FORMATADO}, listagem: retry_esgotado_500" in _notas(erro.value)
 
 
 @responses.activate(registry=OrderedRegistry)
@@ -639,7 +645,7 @@ def test_peca_sem_arquivo_nao_gera_requisicao_nem_falha(arquivo):
     assert len(df) == 1
     linha = df.iloc[0]
     assert linha["idDocumento"] == UUID_TEXT_1
-    assert linha["numero_processo"] == CNJ_1
+    assert linha["processo"] == CNJ_1_FORMATADO
     assert linha["texto"] is None
     assert linha["_raw_text_api"] is None
     assert linha["_raw_binary_api"] is None
@@ -676,8 +682,8 @@ def test_bloqueio_no_binario_vence_o_erro_do_texto():
 
 
 @responses.activate
-def test_cpopg_sem_pedido_leva_o_cnj_limpo_e_o_invalido_como_consultado():
-    """Depois do bloqueio, o CNJ sem pedido sai limpo, e o inválido sai ``entrada_invalida``, como consultado."""
+def test_cpopg_sem_pedido_leva_o_cnj_com_mascara_e_o_invalido_como_consultado():
+    """Depois do bloqueio, o CNJ sem pedido sai com a máscara em ``processo``, e o inválido, ``entrada_invalida``."""
     scraper = _scraper()
     _add_lista(CNJ_1, body=WafChallengeError("JusBR", LIST_URL))
     formatado = "1111111-11.1111.1.11.1111"
@@ -686,7 +692,7 @@ def test_cpopg_sem_pedido_leva_o_cnj_limpo_e_o_invalido_como_consultado():
         df = scraper.cpopg([CNJ_1, "sem número", formatado])
 
     linhas = df.set_index("processo_pesquisado")
-    assert linhas.loc[CNJ_2, "processo"] == CNJ_2
+    assert linhas.loc[CNJ_2, "processo"] == formatado
     assert linhas.loc[CNJ_2, "motivo_falha"] == "bloqueio_anti_bot"
     assert linhas.loc["sem número", "status_consulta"] == STATUS_CONSULTA_FALHA
     assert linhas.loc["sem número", "motivo_falha"] == "entrada_invalida"
@@ -706,8 +712,9 @@ def test_aviso_do_cpopg_sem_retomada_tem_o_processo_sem_pedido():
 
     texto = " ".join(avisos_de_falha(avisos))
     assert "3 consulta(s) de processo falharam" in texto
-    assert f"processo {CNJ_1}, listagem: bloqueio_anti_bot" in texto  # o detalhe do pedido que falhou continua
-    assert f"processo {CNJ_2}: bloqueio_anti_bot" in texto
+    # O detalhe do pedido que falhou continua.
+    assert f"processo {CNJ_1_FORMATADO}, listagem: bloqueio_anti_bot" in texto
+    assert f"processo {CNJ_2_FORMATADO}: bloqueio_anti_bot" in texto
     assert "processo (vazio): entrada_invalida" in texto
 
 
@@ -727,9 +734,9 @@ def test_aviso_do_download_documents_sem_retomada_tem_o_documento_sem_pedido():
     assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot"] * 3
     texto = " ".join(avisos_de_falha(avisos))
     assert "3 download(s) de documento falharam" in texto
-    assert f"processo {CNJ_1}, documento {UUID_TEXT_1}, texto: bloqueio_anti_bot" in texto
-    assert f"processo {CNJ_2}, documento {UUID_TEXT_2}: bloqueio_anti_bot" in texto
-    assert f"processo {CNJ_2}, documento {UUID_BIN_1}: bloqueio_anti_bot" in texto  # o uuid do binário
+    assert f"processo {CNJ_1_FORMATADO}, documento {UUID_TEXT_1}, texto: bloqueio_anti_bot" in texto
+    assert f"processo {CNJ_2_FORMATADO}, documento {UUID_TEXT_2}: bloqueio_anti_bot" in texto
+    assert f"processo {CNJ_2_FORMATADO}, documento {UUID_BIN_1}: bloqueio_anti_bot" in texto  # o uuid do binário
 
 
 @responses.activate
@@ -749,7 +756,7 @@ def test_documento_sem_uuid_nao_sai_do_processo_sem_pedido_nem_ocupa_o_limite():
 
     assert df["idDocumento"].tolist() == [UUID_TEXT_1, UUID_TEXT_2]
     texto = " ".join(avisos_de_falha(avisos))
-    assert f"processo {CNJ_2}, documento {UUID_TEXT_2}: bloqueio_anti_bot" in texto
+    assert f"processo {CNJ_2_FORMATADO}, documento {UUID_TEXT_2}: bloqueio_anti_bot" in texto
     assert "(vazio)" not in texto
     assert uuid_3 not in texto
 
@@ -786,7 +793,7 @@ def test_peca_sem_arquivo_deixada_sem_pedido_sai_sem_motivo_e_fora_do_aviso():
 
     assert df["motivo_falha"].tolist() == ["bloqueio_anti_bot", "bloqueio_anti_bot", None]
     texto = " ".join(avisos_de_falha(avisos))
-    assert f"processo {CNJ_2}, documento {UUID_TEXT_2}: bloqueio_anti_bot" in texto
+    assert f"processo {CNJ_2_FORMATADO}, documento {UUID_TEXT_2}: bloqueio_anti_bot" in texto
     assert UUID_BIN_1 not in texto
 
 
@@ -803,8 +810,8 @@ def test_aviso_do_download_documents_com_retomada_tem_o_documento_lido_da_pasta(
 
     assert df["motivo_falha"].tolist() == ["http_404", "http_403"]
     texto = " ".join(avisos_de_falha(avisos))
-    assert f"processo {CNJ_1}, documento {UUID_TEXT_1}: http_404" in texto
-    assert f"processo {CNJ_1}, documento {UUID_BIN_1}: http_403" in texto
+    assert f"processo {CNJ_1_FORMATADO}, documento {UUID_TEXT_1}: http_404" in texto
+    assert f"processo {CNJ_1_FORMATADO}, documento {UUID_BIN_1}: http_403" in texto
 
 
 @responses.activate

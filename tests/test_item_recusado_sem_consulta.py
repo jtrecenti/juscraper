@@ -72,9 +72,9 @@ LOTES = [
     *(Lote(sigla, metodo, coluna) for sigla, metodo, coluna in CONSULTAS),
     Lote("jusbr", "cpopg", "processo"),
     Lote("tjmg", "cposg", "id_cnj"),
-    Lote("tjsp", "cpopg", "id_processo", _basicos),
+    Lote("tjsp", "cpopg", "processo", _basicos),
     Lote("tjsp", "cposg", "processo"),
-    Lote("tjac", "cpopg", "id_processo", _basicos),
+    Lote("tjac", "cpopg", "processo", _basicos),
     Lote("stm", "movimentacoes", "id_processo"),
     Lote("stm", "pautas", "id_sessao"),
     # Um tipo só: com os três, o aviso mostraria só os modais do primeiro id.

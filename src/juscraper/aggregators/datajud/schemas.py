@@ -290,6 +290,6 @@ class OutputContarProcessosDataJud(BaseModel):
 class OutputListarProcessosDataJud(BaseModel):
     """Colunas de :meth:`DatajudScraper.listar_processos`."""
 
-    numeroProcesso: str
+    processo: str  # o ``numeroProcesso`` da API, no formato CNJ
 
     model_config = ConfigDict(extra="allow")  # o resto do ``_source`` passa como veio, em camelCase

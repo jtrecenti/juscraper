@@ -97,7 +97,7 @@ def test_capturas_reais_tem_saida_fixada(captura):
     assert obtido["colunas"] == esperado["colunas"]
     assert len(obtido["linhas"]) == len(esperado["linhas"])
     for posicao, (linha, referencia) in enumerate(zip(obtido["linhas"], esperado["linhas"], strict=True)):
-        assert linha == referencia, f"linha {posicao}, processo {referencia['id_processo']}"
+        assert linha == referencia, f"linha {posicao}, processo {referencia['processo']}"
 
 
 @pytest.mark.parametrize(
@@ -132,7 +132,7 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
             "cd_foro": "126",
             "nm_alias": None,
             "cd_documento": "sufixo",
-            "id_processo": "1000000-00.2024.8.26.0001",
+            "processo": "1000000-00.2024.8.26.0001",
             "classe": "Classe: complemento",
             "data_disponibilizacao": date(2024, 2, 1),
             "tipode_ato": "Sentença",
@@ -143,7 +143,7 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
             "cd_foro": None,
             "nm_alias": None,
             "cd_documento": None,
-            "id_processo": None,
+            "processo": None,
             "decisao": "",
         },
         {},
@@ -156,7 +156,7 @@ def test_campos_opcionais_ordem_e_normalizacao(tmp_path):
 def test_pagina_unica_sem_a_linha_da_classe():
     """``single_page.html`` ("jurimétrica"): duas sentenças, e a segunda vem sem a linha "Classe:"."""
     df = cjpg_parse_single(_SAMPLES / "single_page.html")
-    assert df["id_processo"].tolist()[0] == "0003880-96.2022.8.26.0529"
+    assert df["processo"].tolist()[0] == "0003880-96.2022.8.26.0529"
     assert df.iloc[0]["cd_processo"] == "EP0005URT0000"
     assert df.iloc[0]["classe"] == "Cumprimento de sentença"
     assert len(df) == 2

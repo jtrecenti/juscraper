@@ -8,6 +8,16 @@ codigo = "ANN401"
 criterio = "O retorno `Any` do overload `scraper(sigla: str)` é deliberado: `BaseScraper` não declara `cjsg`/`cpopg`, e tipá-lo faria o mypy recusar `jus.scraper(sigla).cjsg(...)` com sigla em variável."
 
 [[aceito]]
+arquivo = "src/juscraper/__init__.py"
+codigo = "PLR0913"
+criterio = "`jus.cjsg`, função pública: os filtros comuns nomeados são a assinatura da API, e o filtro que não é comum sai em `TypeError`."
+
+[[aceito]]
+arquivo = "src/juscraper/utils/varios_tribunais.py"
+codigo = "BLE001"
+criterio = "`jus.cjsg`: a falha de um tribunal, qualquer que seja, não descarta os outros; todas sobem juntas no `ColetaParcialError` do fim."
+
+[[aceito]]
 arquivo = "src/juscraper/aggregators/_pdpj_sso/login.py"
 codigo = "PLC0415"
 criterio = "Import do `playwright`, extra opcional `[navegador]`, no ponto de uso, para o pacote importar sem ele."

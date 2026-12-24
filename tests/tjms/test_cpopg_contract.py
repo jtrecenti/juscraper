@@ -16,8 +16,8 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.token_no_navegador import TokenDoCaptchaError
-from juscraper.courts._esaj.recaptcha import INTERVALO_ENTRE_TOKENS, TOKENS_POR_BUSCA, recaptcha_do_cpopg
+from juscraper.core.token_no_navegador import TOKENS_POR_RECUSA, TokenDoCaptchaError
+from juscraper.courts._esaj.recaptcha import INTERVALO_ENTRE_TOKENS, recaptcha_do_cpopg
 from tests._esaj._cpopg_familia_contract import (
     _HTML,
     registrar_busca,
@@ -68,7 +68,7 @@ def test_recusa_do_token_tenta_outro_com_novo_uuid(tmp_path, mocker, pausas):
 
     tabelas = jus.scraper("tjms", sleep_time=0, download_path=str(tmp_path)).cpopg(CPOPG_CNJ)
 
-    assert tabelas["basicos"][["id_processo", "motivo_falha"]].values.tolist() == [[CPOPG_CNJ, None]]
+    assert tabelas["basicos"][["processo", "motivo_falha"]].values.tolist() == [[CPOPG_CNJ, None]]
     assert tokens_enviados() == ["token-1", "token-2"]
     # A recusa pede também outro uuidCaptcha à sessão.
     assert len(chamadas_para("captchaControleAcesso.do")) == 2
@@ -79,18 +79,18 @@ def test_recusa_do_token_tenta_outro_com_novo_uuid(tmp_path, mocker, pausas):
 @responses.activate
 @pytest.mark.usefixtures("pausas")
 def test_recusas_seguidas_saem_captcha_esgotado_e_encerram_o_lote(tmp_path, mocker):
-    """Cada busca tenta ``TOKENS_POR_BUSCA`` tokens; dois processos seguidos sem token aceito encerram o lote."""
+    """Cada busca tenta ``TOKENS_POR_RECUSA`` tokens; dois processos seguidos sem token aceito encerram o lote."""
     trocar_o_recaptcha(mocker, tokens_numerados())
     registrar_recusa()
 
     with pytest.warns(UserWarning, match=r"TJMSScraper\.cpopg: .*captcha_esgotado"):
         tabelas = jus.scraper("tjms", sleep_time=0, download_path=str(tmp_path)).cpopg(CNJS)
 
-    basicos = tabelas["basicos"].set_index("id_processo")
+    basicos = tabelas["basicos"].set_index("processo")
     assert basicos.loc[CNJS, "motivo_falha"].tolist() == ["captcha_esgotado"] * 3
     # O terceiro CNJ sai sem busca.
-    assert len(chamadas_para("search.do")) == 2 * TOKENS_POR_BUSCA
-    assert len(set(tokens_enviados())) == 2 * TOKENS_POR_BUSCA
+    assert len(chamadas_para("search.do")) == 2 * TOKENS_POR_RECUSA
+    assert len(set(tokens_enviados())) == 2 * TOKENS_POR_RECUSA
 
 
 @responses.activate
@@ -125,16 +125,18 @@ def test_retomada_completa_nao_abre_o_chrome(tmp_path, mocker):
 
     assert tokens.call_count == 1
     assert len(chamadas_para("search.do")) == 1
-    assert primeira["basicos"]["id_processo"].tolist() == de_novo["basicos"]["id_processo"].tolist() == [CPOPG_CNJ]
+    assert primeira["basicos"]["processo"].tolist() == de_novo["basicos"]["processo"].tolist() == [CPOPG_CNJ]
 
 
+@responses.activate
+@pytest.mark.usefixtures("pausas")
 def test_navegador_informado_vai_para_o_gerador(tmp_path, mocker):
     """``jus.scraper("tjms", navegador=...)`` chega ao Chrome do reCAPTCHA."""
-    gerador = trocar_o_recaptcha(mocker)
-    tjms = jus.scraper("tjms", navegador="/opt/chrome", sleep_time=0, download_path=str(tmp_path))
-    tjms.cpopg_download([])
+    chromes = trocar_o_recaptcha(mocker)
+    registrar_busca("tjms", CPOPG_CNJ)
 
-    gerador.assert_called_once()
-    argumentos, kwargs = gerador.call_args
-    assert kwargs == {"navegador": "/opt/chrome"}
-    assert argumentos[0].url == "https://esaj.tjms.jus.br/cpopg5/open.do"
+    jus.scraper("tjms", navegador="/opt/chrome", sleep_time=0, download_path=str(tmp_path)).cpopg(CPOPG_CNJ)
+
+    assert chromes == ["/opt/chrome"]
+    [(captcha, _navegador)] = chromes.criados
+    assert captcha.url == "https://esaj.tjms.jus.br/cpopg5/open.do"

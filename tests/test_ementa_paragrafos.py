@@ -24,6 +24,7 @@ from bs4 import BeautifulSoup
 
 from juscraper.aggregators.falcao import parse as falcao_parse
 from juscraper.common.texto import normalizar_texto
+from juscraper.courts.tjdft import parse as tjdft_parse
 from juscraper.courts.tjmg import parse as tjmg_parse
 from juscraper.courts.tjmt import parse as tjmt_parse
 from juscraper.courts.tjrj import parse as tjrj_parse
@@ -98,6 +99,12 @@ _TJMT_TEXTOS_INTEIROS = (
     "results_normal_page_01", "filtro_classe", "filtro_classe_com_virgula", "single_page", "class_sigla_unavailable",
 )
 
+_TJDFT_TEXTOS_INTEIROS = tuple(f"cjsg/inteiro_teor_completo_{tipo}.json" for tipo in ("acordao", "monocratica"))
+
+
+def _tjdft() -> list[Any]:
+    return [registro for pagina in _jsons("tjdft", *_TJDFT_TEXTOS_INTEIROS) for registro in pagina["registros"]]
+
 
 def _tjro() -> list[Any]:
     # O script de captura corta ``ds_modelo_documento`` em 500 caracteres e
@@ -161,6 +168,13 @@ CASOS = {
         lambda paginas: list(tjrn_parse.cjsg_parse_manager(paginas)["inteiro_teor"]),
         lambda paginas: [oraculo(e) for e in _hits(paginas, "inteiro_teor")],
         com_paragrafos=4,
+    ),
+    # Texto puro, sem HTML, com os parágrafos em ``\n`` e linhas só de espaço, que saem; a monocrática, numa linha.
+    "tjdft-cjsg-inteiro-teor": Caso(
+        _tjdft,
+        lambda registros: [linha["inteiro_teor"] for linha in tjdft_parse.cjsg_parse(registros)],
+        lambda registros: [oraculo(r["inteiroTeor"], preservar_quebras=True) for r in registros],
+        com_paragrafos=1,
     ),
     "tjro-cjsg": Caso(
         _tjro,

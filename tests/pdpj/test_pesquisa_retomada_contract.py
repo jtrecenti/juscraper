@@ -67,7 +67,7 @@ def test_interrompida_retoma_do_cursor_sem_repetir_e_da_o_mesmo_resultado(tmp_pa
 
     with pytest.raises(ColetaParcialError) as erro:
         _pesquisar(_Portal(falhar=3), retomada=tmp_path)
-    assert erro.value.resultado["numero_processo"].tolist() == sem_retomada["numero_processo"].tolist()[:4]
+    assert erro.value.resultado["processo"].tolist() == sem_retomada["processo"].tolist()[:4]
     assert "2 buscas" in str(erro.value)
 
     portal = _Portal()
@@ -89,7 +89,7 @@ def test_busca_concluida_nao_e_pedida_de_novo(tmp_path):
 
 def test_paginas_grava_so_as_pedidas_e_conclui_na_maior(tmp_path):
     df = _pesquisar(_Portal(), paginas=[2, 3], retomada=tmp_path)
-    assert df["numero_processo"].str[:7].tolist() == ["0000002", "0000002", "0000003", "0000003"]
+    assert df["processo"].str[:7].tolist() == ["0000002", "0000002", "0000003", "0000003"]
 
     portal = _Portal()
     _pesquisar(portal, paginas=[2, 3], retomada=tmp_path)

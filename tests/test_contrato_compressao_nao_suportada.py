@@ -67,5 +67,5 @@ def test_cpopg_pela_sessao_sai_com_o_motivo_da_compressao(tmp_path, content_enco
         with pytest.warns(UserWarning, match=rf"{CPOPG_CNJ}: {motivo}"):
             tabelas = jus.scraper("tjac", download_path=str(tmp_path)).cpopg(CPOPG_CNJ)
 
-    assert tabelas["basicos"][["id_processo", "motivo_falha"]].values.tolist() == [[CPOPG_CNJ, motivo]]
+    assert tabelas["basicos"][["processo", "motivo_falha"]].values.tolist() == [[CPOPG_CNJ, motivo]]
     assert rotas_enviadas() == ["search.do"]
