@@ -266,16 +266,57 @@ def test_ler_data_iso_com_hora_confere_e_descarta_a_hora(texto, esperado):
         ("2021-12-22 10:25:23.123456789", datetime.fromisoformat("2021-12-22T10:25:23.123456")),
         ("2021-12-22T10:25", datetime.fromisoformat("2021-12-22T10:25")),
         ("8201-01-01T08:00:00", datetime.fromisoformat("8201-01-01T08:00")),
-        # Sem hora, ou com fuso, que pediria a conversão para o horário local.
+        # Sem hora.
         ("2021-12-22", None),
-        ("2021-12-22T23:10:17-03:00", None),
-        ("2021-12-22T23:10:17Z", None),
         ("2021-12-22T25:00:00", None),
         ("2021-02-30T10:00", None),
         (None, None),
     ],
 )
-def test_ler_data_e_hora_iso_guarda_a_hora_sem_fuso(texto, esperado):
+def test_ler_data_e_hora_iso_guarda_a_hora_sem_fuso_como_veio(texto, esperado):
     data, data_hora = ler_data_e_hora_iso(texto)
     assert data_hora == esperado
     assert data == ler_data_iso(texto, com_hora=True)
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        # UTC tarde da noite em Brasília: o dia em UTC já é o seguinte (TJRN, ``dt_publicacao``).
+        ("2026-11-20T01:30:40.805Z", datetime.fromisoformat("2026-11-19T22:30:40.805")),
+        ("2026-11-20T02:59:59Z", datetime.fromisoformat("2026-11-19T23:59:59")),
+        # A meia-noite de Brasília escrita em UTC fica no mesmo dia (TJRS, TJES, TJBA, TJDFT).
+        ("2026-10-28T03:00:00.000Z", datetime.fromisoformat("2026-10-28T00:00")),
+        # No horário de verão (até 2019), a meia-noite de Brasília é ``T02:00:00Z`` (TJES, TJDFT)...
+        ("2013-02-01T02:00:00Z", datetime.fromisoformat("2013-02-01T00:00")),
+        ("2015-11-11T02:00:00.000Z", datetime.fromisoformat("2015-11-11T00:00")),
+        # ... e ``T03:00:00Z`` é 01:00: o offset fixo em -03:00 erraria as duas.
+        ("2013-02-01T03:00:00Z", datetime.fromisoformat("2013-02-01T01:00")),
+        # Offset explícito: a meia-noite de Cuiabá (TJMT) é 01:00 em Brasília, com ou sem horário de verão.
+        ("2017-07-19T00:00:00-04:00", datetime.fromisoformat("2017-07-19T01:00")),
+        ("2009-12-18T00:00:00-03:00", datetime.fromisoformat("2009-12-18T01:00")),
+        ("2021-12-22T23:10:17-03:00", datetime.fromisoformat("2021-12-22T23:10:17")),
+        ("2021-12-22T23:10:17+02:00", datetime.fromisoformat("2021-12-22T18:10:17")),
+        ("2021-12-22T23:10:17-0300", datetime.fromisoformat("2021-12-22T23:10:17")),
+        ("2021-12-22T10:25:23+00:00", datetime.fromisoformat("2021-12-22T07:25:23")),
+    ],
+)
+def test_ler_data_e_hora_iso_com_fuso_sai_no_horario_de_brasilia(texto, esperado):
+    data, data_hora = ler_data_e_hora_iso(texto)
+    assert (data, data_hora) == (esperado.date(), esperado)  # o datetime com fuso não seria igual
+    assert ler_data_iso(texto, com_hora=True) == esperado.date()
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        # O instante cai fora de 0001 a 9999 no horário de Brasília: fica o dia escrito, sem a hora.
+        "0001-01-01T00:00:00Z",
+        "9999-12-31T23:00:00-14:00",
+        # O fuso fora do relógio não se converte.
+        "2021-12-22T10:00:00+03:75",
+        "2021-12-22T10:00:00+24:00",
+    ],
+)
+def test_ler_data_e_hora_iso_com_fuso_fora_do_calendario_fica_o_dia_escrito(texto):
+    assert ler_data_e_hora_iso(texto) == (date.fromisoformat(texto[:10]), None)

@@ -65,8 +65,10 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             paginas: Páginas 1-based; ``None`` baixa todas.
             **kwargs: [Filtros](../filtros.md#InputCJSGTJES) de :class:`InputCJSGTJES`.
 
-        O TJES aplica o intervalo de ``data_julgamento_*`` a ``dt_juntada``. Para
-        o 1º grau, use :meth:`cjpg`.
+        O TJES aplica o intervalo de ``data_julgamento_*`` a ``dt_juntada``, com
+        o dia em UTC, e ``dt_juntada`` sai no dia de Brasília: a juntada das 21:00
+        às 23:59 de Brasília entra na janela do dia seguinte. Para o 1º grau, use
+        :meth:`cjpg`.
 
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``.
@@ -79,7 +81,8 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
         Returns:
             Uma linha por decisão. O texto sai em ``ementa`` e ``acordao`` no
                 ``pje2g`` e em ``inteiro_teor`` no ``pje2g_mono``. ``dt_juntada``
-                é a juntada do documento, distinta de ``data_julgamento``; nos
+                é a juntada do documento, distinta de ``data_julgamento``, e
+                ``data_hora_juntada``, a juntada com a hora de Brasília; nos
                 cores legados, a data vem só em ``data_julgamento`` (e em
                 ``data_publicacao``, no ``legado``). No ``turma_recursal_legado``,
                 ``processo`` sai no formato CNJ, completado com os zeros à
@@ -181,7 +184,9 @@ class TJESScraper(CjsgScraper[InputCJSGTJES]):
             tamanho_pagina: Resultados por página.
             **kwargs: [Filtros](../filtros.md#InputCJPGTJES) de :class:`InputCJPGTJES`.
 
-        O TJES aplica o intervalo de ``data_julgamento_*`` a ``dt_juntada``.
+        O TJES aplica o intervalo de ``data_julgamento_*`` a ``dt_juntada``, com
+        o dia em UTC; ``dt_juntada`` e ``data_hora_juntada`` saem no horário de
+        Brasília, como em :meth:`cjsg`.
 
         Raises:
             TypeError: Filtro desconhecido, inclusive ``data_publicacao_*``,

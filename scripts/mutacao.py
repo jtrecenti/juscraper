@@ -52,16 +52,17 @@ SEM_ESCAPE_NOS_IDS = ["-o", "disable_test_id_escaping_and_forfeit_all_rights_to_
 
 # Testes de `tests/schemas` que leem o fonte ou listam os métodos das classes,
 # onde o mutmut põe os métodos-mutante.
-_FORA_SCHEMAS = [
+FORA_SCHEMAS = [
+    "tests/schemas/test_diretorio_aceita_path.py::test_metodo_publico_declara_diretorio_com_path",
     "tests/schemas/test_docstring_parity.py::test_metodo_publico_com_kwargs_tem_paridade_registrada",
     "tests/schemas/test_schema_coverage.py::test_endpoint_publico_tem_schema",
     "tests/schemas/test_signature_types.py::test_toda_data_canonica_dos_metodos_tem_o_campo_no_schema",
 ]
 
-# Testes de vários tribunais que exercitam o raspador (e não o fonte), nas áreas por tribunal que usam esta lista
-# (as do eSAJ e dos TRFs escolhem os casos à mão). Um contrato que vale para vários tribunais fica num arquivo da
-# raiz de tests/, parametrizado por tribunal, e entra aqui, em vez de uma cópia em cada tests/<sigla>/.
-_TESTES_COMUNS_TRIBUNAIS = [
+# Testes de vários tribunais que exercitam o raspador (e não o fonte), em toda área por tribunal
+# (``_area_de_tribunal``). Um contrato que vale para vários tribunais fica num arquivo da raiz de
+# tests/, parametrizado por tribunal, e entra aqui, em vez de uma cópia em cada tests/<sigla>/.
+TESTES_COMUNS_TRIBUNAIS = [
     "tests/schemas",
     "tests/test_auto_chunk_contract.py",
     "tests/test_busca_sem_criterio.py",
@@ -92,6 +93,12 @@ _TESTES_COMUNS_TRIBUNAIS = [
     "tests/test_sleep_time_configuravel.py::test_default_do_sleep_time",
     "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
 ]
+
+
+def _area_de_tribunal(mutar: list[str], testes: list[str], fora: tuple[str, ...] = ()) -> dict[str, list[str]]:
+    """Área que muta raspadores de tribunal: roda também os testes comuns e deixa de fora os de ``FORA_SCHEMAS``."""
+    return {"mutar": mutar, "testes": [*testes, *TESTES_COMUNS_TRIBUNAIS], "fora": [*FORA_SCHEMAS, *fora]}
+
 
 # Por área: os módulos mutados, os testes que o mutmut roda contra eles e os
 # testes deixados de fora, que falham com o código reescrito pelo mutmut antes
@@ -156,9 +163,9 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/jusbr/test_failure_contract.py::test_aviso_agregado_aponta_para_quem_chamou",
         ],
     },
-    "esaj": {
+    "esaj": _area_de_tribunal(
         # TJAC, TJAL, TJAM, TJCE e TJMS herdam do `_esaj`; o TJSP tem cpopg e cposg próprios.
-        "mutar": [
+        mutar=[
             "src/juscraper/courts/_esaj/*",
             "src/juscraper/courts/tjsp/*",
             "src/juscraper/courts/tjac/*",
@@ -167,7 +174,7 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "src/juscraper/courts/tjce/*",
             "src/juscraper/courts/tjms/*",
         ],
-        "testes": [
+        testes=[
             "tests/_esaj",
             "tests/tjsp",
             "tests/tjac",
@@ -175,26 +182,27 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/tjam",
             "tests/tjce",
             "tests/tjms",
-            "tests/schemas",
             "tests/test_esaj_auto_chunk_limite_ano.py",
-            "tests/test_conferencia_de_paginas_comportamento.py",
-            "tests/test_contrato_colunas_busca_vazia.py",
-            # Dos arquivos de vários tribunais, só os testes com casos do eSAJ.
-            "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
-            "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
         ],
-        "fora": _FORA_SCHEMAS,
-    },
-    "trf": {
+        fora=(
+            # Leem o fonte.
+            "tests/_esaj/test_cjpg_um_laco_de_paginas.py::test_um_laco_de_paginas_e_uma_conferencia_no_cjpg",
+            "tests/_esaj/test_um_laco_de_janelas.py::test_um_laco_de_janelas_no_esaj",
+            "tests/_esaj/test_um_laco_de_janelas.py::test_validacao_unica_da_busca_do_esaj",
+            # Confere o arquivo apontado pelo aviso (stacklevel).
+            "tests/tjsp/test_cobertura_eproc_contract.py::test_aviso_aponta_para_quem_chamou",
+        ),
+    ),
+    "trf": _area_de_tribunal(
         # TRF1, TRF5 e o cpopg do TJPE herdam do `_trf` (PJe JSF); TRF3 (API JSON e cjsg) e TRF6 (eproc) são próprios.
-        "mutar": [
+        mutar=[
             "src/juscraper/courts/_trf/*",
             "src/juscraper/courts/trf1/*",
             "src/juscraper/courts/trf3/*",
             "src/juscraper/courts/trf5/*",
             "src/juscraper/courts/trf6/*",
         ],
-        "testes": [
+        testes=[
             "tests/_trf",
             "tests/trf1",
             "tests/trf3",
@@ -202,51 +210,37 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "tests/trf6",
             "tests/tjpe/test_cpopg_contract.py",
             "tests/tjpe/test_cpopg_repasses_contract.py",
-            "tests/schemas",
-            "tests/test_conferencia_de_paginas_comportamento.py",
-            "tests/test_contrato_colunas_busca_vazia.py",
-            # Dos arquivos de vários tribunais, só os testes com casos do TRF.
-            "tests/test_sleep_time_configuravel.py::test_sleep_time_chega_aos_raspadores_internos",
-            "tests/test_http_profiles_migration.py::test_timeout_esta_no_perfil_ajustavel",
-            "tests/test_filtros_so_nomeados.py::test_filtro_so_nomeado_por_posicao_levanta_typeerror",
         ],
-        "fora": [
-            *_FORA_SCHEMAS,
+        fora=(
             # Conferem o arquivo apontado pelo aviso (stacklevel).
             "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
             "tests/trf5/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
             "tests/tjpe/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
-        ],
-    },
-    "pje-api": {
+        ),
+    ),
+    "pje-api": _area_de_tribunal(
         # A API REST do PJe (`_pje_api`) serve o TRF1 e o TRF3; os tribunais ficam na área `trf`.
-        "mutar": ["src/juscraper/courts/_pje_api/*"],
-        "testes": [
-            "tests/trf1",
-            "tests/trf3",
-            *_TESTES_COMUNS_TRIBUNAIS,
-        ],
-        "fora": [
-            *_FORA_SCHEMAS,
+        mutar=["src/juscraper/courts/_pje_api/*"],
+        testes=["tests/trf1", "tests/trf3"],
+        fora=(
             # Confere o arquivo apontado pelo aviso (stacklevel).
             "tests/trf3/test_cpopg_contract.py::test_composto_avisa_diretorio_sem_download_pecas",
-        ],
-    },
-    "superiores": {
-        "mutar": [
+        ),
+    ),
+    "superiores": _area_de_tribunal(
+        mutar=[
             "src/juscraper/courts/stf/*",
             "src/juscraper/courts/stm/*",
             "src/juscraper/courts/tse/*",
         ],
-        "testes": ["tests/stf", "tests/stm", "tests/tse", *_TESTES_COMUNS_TRIBUNAIS],
-        "fora": [
-            *_FORA_SCHEMAS,
+        testes=["tests/stf", "tests/stm", "tests/tse"],
+        fora=(
             # Confere de que função sai cada pedido, e o mutmut acrescenta as cópias `x_<função>__mutmut_<n>`.
             "tests/stm/test_area_guardas.py::test_todo_pedido_do_stm_passa_pelas_funcoes_de_pedido",
-        ],
-    },
-    "tj-sul-sudeste": {
-        "mutar": [
+        ),
+    ),
+    "tj-sul-sudeste": _area_de_tribunal(
+        mutar=[
             "src/juscraper/courts/tjes/*",
             "src/juscraper/courts/tjmg/*",
             "src/juscraper/courts/tjpr/*",
@@ -254,24 +248,22 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "src/juscraper/courts/tjrs/*",
             "src/juscraper/courts/tjsc/*",
         ],
-        "testes": [
+        testes=[
             "tests/tjes",
             "tests/tjmg",
             "tests/tjpr",
             "tests/tjrj",
             "tests/tjrs",
             "tests/tjsc",
-            *_TESTES_COMUNS_TRIBUNAIS,
         ],
-        "fora": [
-            *_FORA_SCHEMAS,
+        fora=(
             # Confere o arquivo apontado pelo aviso (stacklevel).
             "tests/tjmg/test_cposg_contract.py::test_cposg_aviso_de_falha_aponta_para_quem_chamou",
-        ],
-    },
-    "tj-nordeste": {
+        ),
+    ),
+    "tj-nordeste": _area_de_tribunal(
         # O `_cjsg.py` (comum ao cjsg de todos os tribunais) fica nesta área, com o `test_cjsg_comum.py`.
-        "mutar": [
+        mutar=[
             "src/juscraper/courts/_cjsg.py",
             "src/juscraper/courts/tjba/*",
             "src/juscraper/courts/tjpb/*",
@@ -279,23 +271,21 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "src/juscraper/courts/tjpi/*",
             "src/juscraper/courts/tjrn/*",
         ],
-        "testes": [
+        testes=[
             "tests/tjba",
             "tests/tjpb",
             "tests/tjpe",
             "tests/tjpi",
             "tests/tjrn",
             "tests/test_cjsg_comum.py",
-            *_TESTES_COMUNS_TRIBUNAIS,
         ],
-        "fora": [
-            *_FORA_SCHEMAS,
+        fora=(
             # Confere o arquivo apontado pelo aviso (stacklevel).
             "tests/tjpe/test_cpopg_contract.py::test_cpopg_avisa_diretorio_sem_download_pecas",
-        ],
-    },
-    "tj-norte-centro-oeste": {
-        "mutar": [
+        ),
+    ),
+    "tj-norte-centro-oeste": _area_de_tribunal(
+        mutar=[
             "src/juscraper/courts/tjdft/*",
             "src/juscraper/courts/tjmt/*",
             "src/juscraper/courts/tjpa/*",
@@ -303,17 +293,15 @@ AREAS: dict[str, dict[str, list[str]]] = {
             "src/juscraper/courts/tjrr/*",
             "src/juscraper/courts/tjto/*",
         ],
-        "testes": [
+        testes=[
             "tests/tjdft",
             "tests/tjmt",
             "tests/tjpa",
             "tests/tjro",
             "tests/tjrr",
             "tests/tjto",
-            *_TESTES_COMUNS_TRIBUNAIS,
         ],
-        "fora": _FORA_SCHEMAS,
-    },
+    ),
 }
 
 
