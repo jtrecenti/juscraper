@@ -36,6 +36,7 @@ class TestCJSGTJGO(CJSGComum):
     @classmethod
     def scraper(cls):
         """Um raspador para a classe; o Chrome dos tokens abre aqui, fora dos testes, e fecha no fim da classe."""
+        pytest.importorskip("playwright", reason="o cjsg do TJGO precisa do extra navegador")
         with cls.raspador() as tjgo:
             tjgo._gerador_de_token(TURNSTILE_DO_TJGO)()  # noqa: SLF001 - abre o Chrome antes do primeiro teste
             yield tjgo

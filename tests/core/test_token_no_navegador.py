@@ -97,6 +97,36 @@ def test_a_falha_fecha_o_chrome_e_o_token_seguinte_abre_outro(chrome, falha, err
     gerador.fechar()
 
 
+def test_o_chrome_que_morreu_entre_dois_tokens_e_trocado_no_mesmo_pedido(chrome):
+    """A janela fechada entre duas chamadas não encerra a seguinte: o token sai de um Chrome novo."""
+    estado = chrome(["a", ErroDoPlaywrightFalso("Target closed"), "b"])
+    gerador = ChromeDoCaptcha(CAPTCHA)
+
+    assert [gerador.token(), gerador.token()] == ["a", "b"]
+    assert estado["abrir"].call_count == 2
+    gerador.fechar()
+
+
+def test_o_chrome_novo_que_tambem_falha_levanta_sem_abrir_um_terceiro(chrome):
+    estado = chrome(["a", ErroDoPlaywrightFalso("Target closed"), ErroDoPlaywrightFalso("prazo esgotado")])
+    gerador = ChromeDoCaptcha(CAPTCHA)
+    gerador.token()
+
+    with pytest.raises(TokenDoCaptchaError, match="desafio"):
+        gerador.token()
+    assert estado["abrir"].call_count == 2
+
+
+def test_o_ctrl_c_no_chrome_reaproveitado_volta_sem_abrir_outro(chrome):
+    estado = chrome(["a", KeyboardInterrupt()])
+    gerador = ChromeDoCaptcha(CAPTCHA)
+    gerador.token()
+
+    with pytest.raises(KeyboardInterrupt):
+        gerador.token()
+    assert estado["abrir"].call_count == 1
+
+
 def test_desafio_diz_o_que_fazer(chrome):
     chrome([ErroDoPlaywrightFalso("prazo esgotado")])
     gerador = ChromeDoCaptcha(CAPTCHA)

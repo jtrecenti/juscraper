@@ -225,7 +225,8 @@ Antes de contar com ele, considere que:
   primeiro token e o usa nas chamadas seguintes, porque abri-lo muitas vezes
   seguidas bloqueia o endereço IP (ver [TJGO](#tjgo)). A janela fecha com
   `close()`, na saída do `with` ou no fim do programa (no Jupyter, ao
-  reiniciar o kernel); se o Chrome falhar ou a coleta for interrompida, a
+  reiniciar o kernel). Se a janela for fechada à mão entre duas chamadas, a
+  seguinte abre outra; se o Chrome falhar ou a coleta for interrompida, a
   chamada seguinte abre outro:
 
   ```python

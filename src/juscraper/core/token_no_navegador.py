@@ -28,7 +28,7 @@ import threading
 import weakref
 from collections import defaultdict
 from collections.abc import Callable
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass
 from types import TracebackType
 from typing import TYPE_CHECKING, Any, ClassVar, Self
@@ -118,7 +118,9 @@ class ChromeDoCaptcha:
     Cada Chrome aberto vive numa :class:`~.thread_interrompivel.ThreadDedicada`
     sua; os pedidos ao portal e a pasta de retomada ficam na thread de quem
     chama. A falha do token, o Ctrl-C e :meth:`fechar` (ou a saída do ``with``)
-    fecham o Chrome e a thread, e o token seguinte abre outros. Sem :meth:`fechar`, o Chrome fecha
+    fecham o Chrome e a thread, e o token seguinte abre outros; quando o Chrome
+    que falhou já tinha dado um token, o mesmo pedido tenta uma vez num Chrome
+    novo antes de levantar :class:`TokenDoCaptchaError`. Sem :meth:`fechar`, o Chrome fecha
     quando o objeto é coletado ou o processo termina, sem esperar por ele. A
     cópia (``pickle``, ``copy.deepcopy``) vai sem o Chrome e abre o seu.
 
@@ -162,15 +164,23 @@ class ChromeDoCaptcha:
         captcha = self._captcha
         intervalo = self._intervalos_entre_tokens[captcha.fonte, captcha.captcha]
         with intervalo.pedido(captcha.intervalo_entre_tokens), self._trava:
-            chrome, thread, encerrar = self._aberto or self._abrir()
-            try:
-                return thread.rodar(chrome.token)
-            except BaseException:
-                # O Chrome que falhou não dá o token seguinte, que abre outro, noutra thread. O fechamento fica na
-                # fila da thread, sem espera: a falha dele não troca o erro que sobe, e o Ctrl-C volta já.
-                self._aberto = None
-                encerrar()
-                raise
+            if self._aberto is not None:
+                # O Chrome que ficou aberto pode ter morrido desde o token anterior (a janela fechada, o
+                # computador suspenso): a falha dele abre outro, uma vez, antes de virar bloqueio.
+                with suppress(TokenDoCaptchaError):
+                    return self._token_de(self._aberto)
+            return self._token_de(self._abrir())
+
+    def _token_de(self, aberto: tuple[_Chrome, ThreadDedicada, weakref.finalize[Any, Any]]) -> str:
+        chrome, thread, encerrar = aberto
+        try:
+            return thread.rodar(chrome.token)
+        except BaseException:
+            # O Chrome que falhou não dá o token seguinte, que abre outro, noutra thread. O fechamento fica na
+            # fila da thread, sem espera: a falha dele não troca o erro que sobe, e o Ctrl-C volta já.
+            self._aberto = None
+            encerrar()
+            raise
 
     def _abrir(self) -> tuple[_Chrome, ThreadDedicada, weakref.finalize[Any, Any]]:
         captcha = self._captcha
@@ -241,7 +251,7 @@ class TokenNoNavegadorMixin:
             >>> with jus.scraper("tjgo") as tjgo:
             ...     df = tjgo.cjsg("dano moral", paginas=1)
         """
-        for chrome in self._chromes.values():
+        for chrome in list(self._chromes.values()):
             chrome.fechar()
 
     def __enter__(self) -> Self:
