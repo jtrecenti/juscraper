@@ -93,13 +93,15 @@ class TJROScraper(CjsgScraper[InputCJSGTJRO]):
                 A ementa sai em ``ementa``, só nas linhas do tipo ``EMENTA``;
                 o documento inteiro dos outros tipos, do cabeçalho à
                 assinatura, sai em ``inteiro_teor``, em texto puro.
-                ``id_processo`` é o mesmo em todos os documentos do processo,
-                e o ``id_documento_principal`` da ementa e do voto é o
-                ``id_processo_documento`` do acórdão a que eles pertencem:
-                ``ementas.merge(acordaos, left_on="id_documento_principal",
-                right_on="id_processo_documento")`` põe cada ementa ao lado do
-                seu acórdão. Os três ids são inteiros, e
-                ``id_documento_principal`` vem vazio (``<NA>``) nos demais tipos.
+                Os ids são numerados à parte em cada ``sistema_origem``.
+                ``id_processo`` é o mesmo em todos os documentos do processo
+                no sistema, e o ``id_documento_principal`` da ementa e do voto
+                é o ``id_processo_documento`` do acórdão a que eles pertencem:
+                ``ementas.merge(acordaos, left_on=["sistema_origem",
+                "id_documento_principal"], right_on=["sistema_origem",
+                "id_processo_documento"])`` põe cada ementa ao lado do seu
+                acórdão. Os três ids são inteiros, e ``id_documento_principal``
+                vem vazio (``<NA>``) nos demais tipos.
                 O portal indexa algumas decisões duas vezes, com conteúdo igual:
                 as linhas só diferem em ``id_documento`` e
                 ``id_processo_documento``, e nenhuma é removida.

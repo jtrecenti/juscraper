@@ -650,7 +650,10 @@ colunas duplicaria o dado.
 Três colunas novas, inteiras, ligam os documentos de um processo:
 `id_processo`, o mesmo em todos eles, e `id_processo_documento` e
 `id_documento_principal`. O `id_documento_principal` da ementa e do voto é o
-`id_processo_documento` do acórdão.
+`id_processo_documento` do acórdão. Cada sistema do tribunal
+(`sistema_origem`: o PJe, `PJESG`, e o antigo, `SDSG_ACORDAO`...) numera os
+seus documentos e processos, e o mesmo número pode aparecer nos dois: junte
+pelo sistema e pelo id.
 
 ```python
 tjro = jus.scraper("tjro")
@@ -669,8 +672,9 @@ df["texto"] = df["ementa"].fillna(df["inteiro_teor"])
 ementas = df[df["tipo"] == "EMENTA"]
 acordaos = df[df["tipo"] == "ACÓRDÃO"]
 pares = ementas.merge(
-    acordaos[["id_processo_documento", "inteiro_teor"]],
-    left_on="id_documento_principal", right_on="id_processo_documento",
+    acordaos[["sistema_origem", "id_processo_documento", "inteiro_teor"]],
+    left_on=["sistema_origem", "id_documento_principal"],
+    right_on=["sistema_origem", "id_processo_documento"],
     suffixes=("", "_acordao"),
 )
 ```
@@ -679,21 +683,23 @@ A ementa e o acórdão de um mesmo processo podem cair em páginas diferentes da
 busca, ou só um deles casar com o termo. Para ter os dois, busque pelo número
 do processo (`numero_processo=`) com os dois tipos.
 
-A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
-mudança, elas continuam com o texto em `ementa`, sem `inteiro_teor` e sem as
-três colunas de id. Colete numa pasta nova ou mova o texto dessas linhas:
+A pasta de `retomada` guarda as páginas já lidas, como tabelas. Numa pasta
+começada antes da mudança, elas continuam com o texto em `ementa`, sem
+`inteiro_teor` e sem as três colunas de id, e as colunas que só as páginas
+novas trazem vão para o fim da tabela. Colete numa pasta nova ou mova o texto
+dessas linhas:
 
 ```python
+df = tjro.cjsg_parse("pasta")
+# As colunas de agora, na ordem de agora; as que faltam entram vazias.
+df = df.reindex(columns=tjro.cjsg_parse([]).columns)
 antigas = df["tipo"].ne("EMENTA") & df["inteiro_teor"].isna()
-df.loc[antigas, "inteiro_teor"] = df.loc[antigas, "ementa"]
-df.loc[antigas, "ementa"] = None
-# O id_processo_documento está no começo de id_documento ("37206970-PJESG");
-# id_processo e id_documento_principal só vêm numa coleta nova.
-sem_id = df["id_processo_documento"].isna()
-df.loc[sem_id, "id_processo_documento"] = (
-    df.loc[sem_id, "id_documento"].str.split("-").str[0].astype("Int64")
-)
+df["inteiro_teor"] = df["inteiro_teor"].astype(object).mask(antigas, df["ementa"])
+df["ementa"] = df["ementa"].mask(antigas)
 ```
+
+As três colunas de id só vêm nas páginas novas: para ligar as ementas aos
+acórdãos das páginas antigas, colete de novo.
 
 ### Módulos de reexportação, `run_chunked_search` e outros nomes removidos (depois da 0.7.0)
 

@@ -49,11 +49,11 @@ logger = logging.getLogger(__name__)
 _HIT_TRUNCATE = {"ds_modelo_documento": 500}
 
 
-def _minify(raw: bytes) -> bytes:
+def _minify(raw: bytes, *, truncar: bool = True) -> bytes:
     data = json.loads(raw)
     for hit in data.get("hits", {}).get("hits", []) or []:
-        src = hit.get("_source", {}) or {}
-        truncar_campos(src, _HIT_TRUNCATE)
+        if truncar:
+            truncar_campos(hit.get("_source", {}) or {}, _HIT_TRUNCATE)
         # Drop highlight duplicates: parser doesn't read them.
         hit.pop("highlight", None)
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -123,16 +123,10 @@ def capture_inteiro_teor() -> None:
     filtros = InputCJSGTJRO(pesquisa="", numero_processo=_PROCESSO_INTEIRO, tipo=tipos)
     resposta = jus.scraper("tjro").session.post(BASE_URL, json=build_cjsg_payload(filtros), timeout=30)
     resposta.raise_for_status()
-    dados = resposta.json()
-    for hit in dados["hits"]["hits"]:
-        hit.pop("highlight", None)
-    achados = sorted(hit["_source"]["tipo"] for hit in dados["hits"]["hits"])
+    achados = sorted(hit["_source"]["tipo"] for hit in resposta.json()["hits"]["hits"])
     if achados != sorted(tipos):
         raise RuntimeError(f"[tjro] {_PROCESSO_INTEIRO}: veio {achados}, esperava um documento de cada {tipos}")
-    dump(
-        samples_dir_for("tjro", "cjsg") / "inteiro_teor_completo.json",
-        json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8"),
-    )
+    dump(samples_dir_for("tjro", "cjsg") / "inteiro_teor_completo.json", _minify(resposta.content, truncar=False))
     logger.info("[tjro] wrote inteiro_teor_completo.json")
 
 

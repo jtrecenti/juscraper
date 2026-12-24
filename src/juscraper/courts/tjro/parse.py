@@ -13,7 +13,8 @@ _COLUNAS = [
     "id_processo", "id_processo_documento", "id_documento_principal", "id_documento",
 ]
 # Ids inteiros que o portal manda nulos em parte dos documentos (``id_documento_principal`` só vem na ementa e no
-# voto): inteiros com valor ausente, e não ``float``, para servirem de chave na junção.
+# voto): inteiros com valor ausente, e não ``float``, para servirem de chave na junção. Cada ``sistema_origem``
+# numera os seus: o ``_id`` do portal (``id_documento``) leva o sistema no fim.
 _IDS = ["id_processo", "id_processo_documento", "id_documento_principal"]
 
 
@@ -50,12 +51,13 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 # vezes, com conteúdo igual: só esta coluna e ``id_processo_documento``
                 # distinguem as linhas.
                 "id_documento": hit.get("_id"),
-                # A ementa e o voto apontam para o acórdão: o ``id_documento_principal``
-                # deles é o ``id_processo_documento`` do acórdão.
                 **{coluna: source.get(coluna) for coluna in _IDS},
             })
 
     df = pd.DataFrame(registros, columns=_COLUNAS)
     coerce_iso_date_columns(df, ["data_julgamento", "data_publicacao"], com_hora=True)
     df["processo"] = df["processo"].apply(lambda v: format_cnj(v, strict=False))
-    return df.astype(dict.fromkeys(_IDS, "Int64"))
+    # Id que não for número sai vazio, como a data fora do formato, sem derrubar a página.
+    for coluna in _IDS:
+        df[coluna] = pd.to_numeric(df[coluna], errors="coerce").astype("Int64")
+    return df

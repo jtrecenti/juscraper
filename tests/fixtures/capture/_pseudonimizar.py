@@ -181,7 +181,7 @@ ADVOGADO_PUBLICACAO = re.compile(r"(?:^|(?<=[,:()\n>]))([^,:()\n>]+?) \(OAB \d+/
 # CPF inteiro ou mascarado ("***.190.031-**", "003.XXX.XXX-XX").
 CPF = re.compile(r"(?<![\w.])[\d*X]{3}\.[\d*X]{3}\.[\d*X]{3}-[\d*X]{2}(?![\w])")
 # O "nº" antes do número, também com a entidade do HTML ("n&ordm;", no TJRO).
-_NUMERO = r"n(?:[º°o.]|&ordm;|&deg;)*"
+_NUMERO = r"n(?:[º°o.]|&ordm;)*"
 # CPF sem pontuação depois do rótulo: "CPF nº 41106890230".
 CPF_SOLTO = re.compile(rf"(\bCPF\s*(?:{_NUMERO})?\s*:?\s*)(\d{{11}})\b")
 # Número de OAB: "(OAB 123/SP)", "OAB GO11125-A", "OAB/PE nº 43.210", "OAB: MG 12.345", "OAB SP-123456".
