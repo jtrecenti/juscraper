@@ -16,6 +16,10 @@ def test_cjsg_basic_dataframe():
     assert df["url"].notnull().sum() > 0
     # O Solr guarda o CNJ só com os dígitos; ``processo`` sai formatado (#1145).
     assert df["processo"].str.fullmatch(CNJ_FORMATADO, na=False).all(), df["processo"].tolist()
+    # O texto de cada decisão sai decodificado do Base64 do eproc, sem o HTML (#1325).
+    assert df["inteiro_teor"].notnull().all()
+    assert not df["inteiro_teor"].str.contains(r"<\?xml|<html|</p>", case=False).any()
+    assert df["inteiro_teor"].str.contains("Tribunal de Justiça do Estado do Rio Grande do Sul").all()
 
 
 @pytest.mark.integration
