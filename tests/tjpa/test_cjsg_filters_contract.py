@@ -353,8 +353,6 @@ def test_assunto_vai_como_foi_escrito_sem_ler_o_catalogo(mocker):
 def test_catalogo_e_lido_uma_vez_por_instancia(mocker):
     """Duas buscas na mesma instância, com filtros diferentes, pedem o catálogo uma vez; outra instância, de novo."""
     mocker.patch("time.sleep")
-    # Uma resposta do catálogo para cada pedido: o ``responses`` gasta a que casa junto com a da busca.
-    _add_catalogo()
     _add_catalogo()
     _responder_vazio()
     tjpa = jus.scraper("tjpa")
