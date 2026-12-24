@@ -47,46 +47,29 @@ def test_tabela_misturada_pede_so_a_decisao_com_pdf_e_guarda_as_colunas(tmp_path
 
 
 @responses.activate
-def test_so_decisoes_sem_pdf_nao_faz_pedido(tmp_path):
-    cjsg = _cjsg().iloc[:2]
-
-    with pytest.warns(UserWarning, match=SEM_PDF):
-        df = jus.scraper("tse").baixar_inteiros_teores(cjsg, tmp_path)
-
-    assert df["motivo_falha"].tolist() == ["nao_encontrado"] * 2
-    assert not responses.calls
-
-
-@responses.activate
 @pytest.mark.parametrize("falso", ["false", "False", False, np.False_])
 def test_marca_falsa_em_texto_ou_bool_dispensa_o_pedido(tmp_path, falso):
     tabela = pd.DataFrame({"codigo_decisao": [1], "temInteiroTeorPDF": pd.Series([falso], dtype=object)})
 
     with pytest.warns(UserWarning, match=SEM_PDF):
-        jus.scraper("tse").baixar_inteiros_teores(tabela, tmp_path)
+        df = jus.scraper("tse").baixar_inteiros_teores(tabela, tmp_path)
 
+    assert df["motivo_falha"].tolist() == ["nao_encontrado"]
     assert not responses.calls
 
 
 @responses.activate
-@pytest.mark.parametrize("marca", ["true", True, None, float("nan"), pd.NA, ""])
+@pytest.mark.parametrize(
+    "marca", [{}, *({"temInteiroTeorPDF": [m]} for m in ("true", True, None, float("nan"), pd.NA, ""))], ids=str
+)
 def test_marca_verdadeira_ou_ausente_faz_o_pedido(tmp_path, marca):
     _registrar("2972172", PDF_PURO)
-    tabela = pd.DataFrame({"codigo_decisao": [2972172], "temInteiroTeorPDF": pd.Series([marca], dtype=object)})
+    tabela = pd.DataFrame({"codigo_decisao": [2972172], **marca}, dtype=object)
 
     df = jus.scraper("tse").baixar_inteiros_teores(tabela, tmp_path)
 
     assert _pedidos() == ["2972172"]
     assert df["motivo_falha"].tolist() == [None]
-
-
-@responses.activate
-def test_tabela_sem_a_marca_pede_todas(tmp_path):
-    _registrar("2972172", PDF_PURO)
-
-    jus.scraper("tse").baixar_inteiros_teores(pd.DataFrame({"codigo_decisao": [2972172]}), tmp_path)
-
-    assert _pedidos() == ["2972172"]
 
 
 @responses.activate

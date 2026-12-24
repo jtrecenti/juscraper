@@ -84,7 +84,6 @@ _LOTE_INTEIRO_TEOR = DownloadEmLote(
     logger=logger,
     rotulo=lambda linha: rotulo_da_linha(linha, COLUNA_CODIGO_DECISAO),
     encerrar=seguidos(MOTIVO_LIMITE_DE_REQUISICOES, RECUSAS_SEGUIDAS),
-    sinal_nao_encontrado="a busca marca a decisão como sem PDF (temInteiroTeorPDF falso)",
 )
 
 
@@ -97,18 +96,18 @@ def _com_as_sem_pdf(tabela: pd.DataFrame, sem_pdf: np.ndarray, baixadas: pd.Data
     """
     if not sem_pdf.any():
         return baixadas
-    novas = {}
-    for coluna, valor in ((COLUNA_CAMINHO_INTEIRO_TEOR, None), (COLUNA_MOTIVO_FALHA, MOTIVO_NAO_ENCONTRADO)):
-        novas[coluna] = np.full(len(tabela), valor, dtype=object)
-        novas[coluna][~sem_pdf] = baixadas[coluna].to_numpy(dtype=object)
+    caminhos = np.full(len(tabela), None, dtype=object)
+    caminhos[~sem_pdf] = baixadas[COLUNA_CAMINHO_INTEIRO_TEOR]
+    motivos = np.full(len(tabela), MOTIVO_NAO_ENCONTRADO, dtype=object)
+    motivos[~sem_pdf] = baixadas[COLUNA_MOTIVO_FALHA]
     lote = _LOTE_INTEIRO_TEOR
     avisar_falhas(
         [f"{lote.rotulo(linha)}: {MOTIVO_NAO_ENCONTRADO}" for linha in tabela[sem_pdf].itertuples(index=False)],
         metodo,
         lote.descricao,
-        sinal_nao_encontrado=lote.sinal_nao_encontrado,
+        sinal_nao_encontrado="a busca marca a decisão como sem PDF (temInteiroTeorPDF falso)",
     )
-    return tabela.assign(**novas)
+    return tabela.assign(**{COLUNA_CAMINHO_INTEIRO_TEOR: caminhos, COLUNA_MOTIVO_FALHA: motivos})
 
 
 class TSEScraper(TokenNoNavegadorMixin, PastaDeDownloadMixin, CjsgScraper[InputCJSGTSE]):
