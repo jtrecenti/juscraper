@@ -13,8 +13,8 @@ from typing import Any
 import pandas as pd
 
 from juscraper.core.base import _texto_ausente_como_none
-from juscraper.core.exceptions import ColetaParcialError
-from juscraper.core.failures import descrever_erro
+from juscraper.core.exceptions import ColetaParcialError, causa_original
+from juscraper.core.failures import descrever_erro, repetir_resolve
 from juscraper.utils.params import apply_input_pipeline_search
 
 COLUNAS_COMUNS: tuple[str, ...] = (
@@ -153,7 +153,7 @@ def _com_tribunal(tabela: pd.DataFrame, sigla: str) -> pd.DataFrame:
 def _juntar(tabelas: list[_Tabela]) -> pd.DataFrame:
     """Junta as tabelas com a coluna ``tribunal`` e :data:`COLUNAS_COMUNS` na frente, presentes mesmo vazias."""
     lidas = [
-        _com_tribunal(tabela.resultado if isinstance(tabela, ColetaParcialError) else tabela, sigla)
+        _com_tribunal(_parcial(tabela) if isinstance(tabela, ColetaParcialError) else tabela, sigla)
         for sigla, tabela in tabelas
     ]
     colunas = list(dict.fromkeys([*COLUNAS_COMUNS, *(coluna for tabela in lidas for coluna in tabela.columns)]))
@@ -167,6 +167,18 @@ def _juntar(tabelas: list[_Tabela]) -> pd.DataFrame:
     return _texto_ausente_como_none(junta[colunas])
 
 
+def _parcial(erro: ColetaParcialError) -> pd.DataFrame:
+    """O que o tribunal que falhou no meio coletou; a leitura que falha (a pasta da retomada apagada) dá tabela vazia.
+
+    Assim a falha da leitura de um tribunal não leva as tabelas dos outros; ela fica numa nota do erro dele.
+    """
+    try:
+        return erro.resultado
+    except Exception as falha:  # noqa: BLE001 - a leitura do parcial de um tribunal não derruba os outros
+        erro.add_note(f"jus.cjsg(): o parcial deste tribunal não pôde ser lido: {descrever_erro(falha)}.")
+        return pd.DataFrame()
+
+
 def _falha_parcial(tabelas: list[_Tabela], falhas: list[_Falha], retomada: str | Path | None) -> ColetaParcialError:
     """O ``ColetaParcialError`` com a tabela do que foi coletado, lida no primeiro acesso a ``resultado``."""
     falharam = "; ".join(f"{sigla}: {descricao}" for sigla, descricao, _ in falhas)
@@ -176,9 +188,14 @@ def _falha_parcial(tabelas: list[_Tabela], falhas: list[_Falha], retomada: str |
     if parciais:
         partes.append(f"o parcial de {', '.join(parciais)}")
     traz = f".resultado traz {' e '.join(partes)}" if partes else ".resultado vem vazio"
-    repetir = " Repita a chamada com a mesma retomada para baixar só o que falta." if retomada is not None else ""
+    definitivas = [sigla for sigla, _, erro in falhas if not repetir_resolve(causa_original(erro))]
+    dicas = []
+    if retomada is not None and len(definitivas) < len(falhas):
+        dicas.append("Repetida com a mesma retomada, a chamada baixa só o que falta.")
+    if definitivas:
+        dicas.append(f"A falha de {', '.join(definitivas)} não se resolve repetindo a mesma chamada.")
     return ColetaParcialError(
-        f"jus.cjsg(): falhou {falharam}. {traz}.{repetir}",
+        " ".join([f"jus.cjsg(): falhou {falharam}. {traz}.", *dicas]),
         resultado=lambda: _juntar(tabelas),
         falhas=[(None, None, erro) for _, _, erro in falhas],
     )

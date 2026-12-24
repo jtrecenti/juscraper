@@ -15,7 +15,7 @@ import pytest
 import responses
 
 import juscraper as jus
-from juscraper.core.exceptions import ColetaParcialError
+from juscraper.core.exceptions import ColetaParcialError, ExtraAusenteError
 from juscraper.utils.varios_tribunais import COLUNAS_COMUNS
 
 
@@ -208,7 +208,8 @@ def test_falha_de_todos_traz_resultado_vazio(mocker):
 def test_retomada_em_subpasta_por_tribunal(mocker, tmp_path):
     mocks = _falsificar(mocker, {"tjsp": _tabela(["1"]), "tjpr": RuntimeError("caiu")})
 
-    with pytest.raises(ColetaParcialError, match=r"mesma retomada"):
+    dica = r"Repetida com a mesma retomada, a chamada baixa só o que falta\.$"
+    with pytest.raises(ColetaParcialError, match=dica):
         jus.cjsg(["tjsp", "tjpr"], "dano", retomada=tmp_path)
 
     assert mocks["tjsp"].call_args.kwargs["retomada"] == Path(tmp_path) / "tjsp"
@@ -226,3 +227,28 @@ def test_sem_retomada_nao_passa_pasta(mocker):
 def test_filtro_fora_dos_comuns_e_recusado():
     with pytest.raises(TypeError, match=r"classe"):
         jus.cjsg(["tjsp"], "dano", classe="Apelação")  # type: ignore[call-arg]  # o teste é a recusa
+
+
+def test_falha_que_repetir_nao_resolve_nao_manda_repetir(mocker, tmp_path):
+    sem_extra = ExtraAusenteError("playwright", "navegador", uso="o token do Turnstile")
+    _falsificar(mocker, {"tjsp": _tabela(["1"]), "tjgo": sem_extra})
+
+    with pytest.raises(ColetaParcialError) as info:
+        jus.cjsg(["tjsp", "tjgo"], "dano", retomada=tmp_path)
+
+    assert str(info.value).endswith("A falha de TJGO não se resolve repetindo a mesma chamada.")
+    assert "mesma retomada" not in str(info.value)
+
+
+def test_parcial_que_nao_se_le_nao_leva_os_outros(mocker):
+    def ler() -> pd.DataFrame:
+        raise FileNotFoundError("pasta apagada")
+
+    parcial = ColetaParcialError("faltaram páginas", resultado=ler, falhas=[(None, None, RuntimeError("p3"))])
+    _falsificar(mocker, {"tjsp": _tabela(["1"]), "tjpr": parcial})
+
+    with pytest.raises(ColetaParcialError) as info:
+        jus.cjsg(["tjsp", "tjpr"], "dano")
+
+    assert info.value.resultado["tribunal"].tolist() == ["TJSP"]
+    assert any("o parcial deste tribunal não pôde ser lido" in nota for nota in parcial.__notes__)

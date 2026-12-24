@@ -66,7 +66,11 @@ Antes de ir a qualquer portal, `jus.cjsg` confere a chamada em todos os tribunai
 - o formato e a ordem das datas;
 - as demais regras do schema de cada tribunal.
 
-Duas regras só são conferidas na vez do tribunal, antes do pedido dele: o limite de 1 ano da data de publicação no eSAJ (TJAC, TJAL, TJAM, TJCE e TJMS) e a página além do teto do portal (como as 10.000 primeiras decisões do TJBA). Elas saem como falha daquele tribunal, com os outros coletados (ver abaixo).
+Algumas regras o raspador só confere na hora de baixar, e elas saem na vez do tribunal, antes do pedido dele, como falha daquele tribunal, com os outros coletados (ver abaixo):
+
+- no eSAJ (TJAC, TJAL, TJAM, TJCE e TJMS), o período de publicação de no máximo 1 ano;
+- no eSAJ e no TJSP, `paginas` com período de julgamento de mais de 1 ano (o eSAJ divide esse período em anos, e `paginas` ficaria ambíguo), também quando só o início é informado e está a mais de 1 ano de hoje;
+- a página além do teto do portal (como as 10.000 primeiras decisões do TJBA).
 
 ## Quando um tribunal falha
 
@@ -151,10 +155,10 @@ comunicacoes = jus.scraper("comunica_cnj").listar_comunicacoes(
     "golpe do pix", sigla_tribunal="TJSP", paginas=1
 )
 df = pd.concat(
-    [acordaos.assign(fonte="cjsg"), comunicacoes.assign(fonte="Comunica CNJ")],
+    [acordaos.assign(base="cjsg"), comunicacoes.assign(base="Comunica CNJ")],
     ignore_index=True,
 )
-df.groupby("processo")["fonte"].nunique()  # processos que aparecem nas duas fontes
+df.groupby("processo")["base"].nunique()  # processos que aparecem nas duas bases
 ```
 
 O texto não se junta sozinho, de propósito: a `ementa` do acórdão e o `texto` da comunicação são documentos diferentes, e a coluna `decisao` não quer dizer o mesmo em todos os tribunais (o dispositivo num, a certidão em outro). Escolha a coluna de texto de cada fonte na análise.

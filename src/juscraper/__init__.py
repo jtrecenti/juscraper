@@ -368,9 +368,10 @@ def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são 
     Antes do primeiro pedido, a chamada é conferida em todos os tribunais pelo
     schema de cada um: o filtro que algum tribunal não tem, o termo que o
     portal exige, o formato e a ordem das datas. As regras que o raspador só
-    confere na hora de baixar (o limite de 1 ano da data de publicação no eSAJ,
-    a página além do teto do portal) saem na vez do tribunal, antes do pedido
-    dele, como falha desse tribunal.
+    confere na hora de baixar (no eSAJ, o período de publicação de até 1 ano
+    e ``paginas`` com período de julgamento de mais de 1 ano; a página além do
+    teto do portal) saem na vez do tribunal, antes do pedido dele, como falha
+    desse tribunal.
 
     Args:
         tribunais: Siglas de :func:`scraper` dos raspadores com ``cjsg``, como

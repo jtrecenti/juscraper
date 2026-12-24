@@ -66,6 +66,10 @@ EXCECOES_JUSTIFICADAS: dict[str, str] = {
         "como o extra ausente e o bloqueio anti-bot) não vale para os outros; todas sobem juntas no "
         "ColetaParcialError do fim, com o parcial"
     ),
+    "utils/varios_tribunais.py:_parcial": (
+        "jus.cjsg: a leitura do parcial de um tribunal que falha vira nota no erro dele e tabela vazia, para não "
+        "levar as tabelas dos outros tribunais"
+    ),
     "core/exceptions.py:ColetaParcialError._atributos_para_pickle": (
         "a cópia do pickle guarda a falha da leitura e a relança no acesso a .resultado"
     ),
