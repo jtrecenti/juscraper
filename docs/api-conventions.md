@@ -1652,7 +1652,8 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
     (mesmo `nao_encontrado`),
     as tabelas gravadas ficam como estavam, sai um `UserWarning` com o CNJ
     e o motivo, e a retomada seguinte pede o processo de novo enquanto o
-    PDF faltar ou o motivo passageiro seguir.
+    PDF faltar ou o motivo passageiro seguir. Até lá, a linha mantida guarda
+    em `caminho_documento` o caminho do PDF que falta.
   - Se a leitura de um processo falha com um erro inesperado, o erro sobe
     como `ColetaParcialError` (ou como ele mesmo, se nada foi gravado
     ainda), e os arquivos desse processo ficam na pasta da chamada dentro
