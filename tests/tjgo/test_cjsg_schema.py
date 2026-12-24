@@ -24,7 +24,7 @@ def test_tjgo_codigos_dos_seletores_viram_texto():
 
 
 @pytest.mark.parametrize("campo", ["id_instancia", "id_area", "id_serventia_subtipo"])
-@pytest.mark.parametrize("valor", [None, "", [1]])
+@pytest.mark.parametrize("valor", [None, "", " ", "4", [1]])
 def test_tjgo_codigo_vazio_ou_de_outro_tipo_e_recusado_no_proprio_campo(campo, valor):
     """O erro aponta o campo, e não a combinação conferida pelo modelo inteiro."""
     with pytest.raises(ValidationError) as erro:

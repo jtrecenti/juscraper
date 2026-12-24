@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BeforeValidator, Field, model_validator
+from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from ...schemas import DataPublicacaoMixin, OutputCJSGBase, RetomadaMixin, SearchBase, TamanhoPagina
 from ...schemas.cjsg import exigir_algum_criterio
@@ -44,10 +44,8 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
         default="0",
         description="``0`` todas, ``1`` cível, ``2`` criminal. Com ``id_instancia=151``, só ``0``, como no formulário.",
     )
-    # Os códigos aceitos são os de ``ORGAOS_POR_INSTANCIA_E_AREA``, conferidos em ``_combinacao_do_formulario``.
     id_serventia_subtipo: Annotated[str, _CODIGO] = Field(
         default="0",
-        min_length=1,
         description="Código do seletor \"Órgão\" (``14`` Câmaras Cíveis, ``20`` Câmaras Criminais, ``66`` Turmas "
         "Recursais); ``0``, todos. Só os que o formulário oferece para a instância e a área. O ``6`` (Turma "
         "Recursal Cível e Criminal), que o formulário oferece, voltou vazio com ``id_instancia`` ``0`` e ``151`` "
@@ -55,6 +53,18 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
     )
     numero_processo: str | None = Field(default=None, description="Número CNJ do processo.")
     tamanho_pagina: TamanhoPagina = Field(default=10, description="Itens por página (``qtdeItensPagina``).")
+
+    @field_validator("id_serventia_subtipo")
+    @classmethod
+    def _orgao_do_seletor(cls, orgao: str) -> str:
+        """Recusa, no próprio campo, o código que o seletor "Órgão" não lista em instância nenhuma."""
+        todos = frozenset().union(*ORGAOS_POR_INSTANCIA_E_AREA.values())
+        if orgao != "0" and orgao not in todos:
+            raise ValueError(
+                f"o seletor \"Órgão\" do formulário do Projudi não tem o código {orgao!r}. "
+                f"Use 0 (todos) ou um de: {', '.join(sorted(todos, key=int))}."
+            )
+        return orgao
 
     @model_validator(mode="after")
     def _combinacao_do_formulario(self) -> InputCJSGTJGO:
