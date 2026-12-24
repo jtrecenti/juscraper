@@ -6,7 +6,7 @@ bruto: ``<br>`` e as tags de bloco separam as linhas, o resto do texto fica
 como o ``get_text`` o devolve (as tags inline somem sem deixar espaço, e
 comentários, ``<style>`` e ``<script>`` saem). O teste também confere quantas
 ementas do caso têm ``\n`` e exige que nenhuma tenha tag, ``\r`` ou ``\xa0``.
-O caso ``tjrn-cjsg-inteiro-teor`` confere do mesmo jeito o texto completo.
+Os casos ``tjrn-cjsg-inteiro-teor`` e ``tjdft-cjsg-inteiro-teor`` conferem do mesmo jeito o texto completo.
 
 Os testes unitários de :func:`juscraper.common.texto.html_para_texto`
 ficam em ``tests/core/test_texto_e_tabelas.py``.
@@ -24,6 +24,7 @@ from bs4 import BeautifulSoup
 
 from juscraper.aggregators.falcao import parse as falcao_parse
 from juscraper.common.texto import normalizar_texto
+from juscraper.courts.tjdft import parse as tjdft_parse
 from juscraper.courts.tjmg import parse as tjmg_parse
 from juscraper.courts.tjmt import parse as tjmt_parse
 from juscraper.courts.tjrj import parse as tjrj_parse
@@ -95,6 +96,13 @@ _TJRN_TEXTOS_INTEIROS = tuple(
 )
 
 
+_TJDFT_TEXTOS_INTEIROS = tuple(f"cjsg/inteiro_teor_completo_{tipo}.json" for tipo in ("acordao", "monocratica"))
+
+
+def _tjdft() -> list[Any]:
+    return [registro for pagina in _jsons("tjdft", *_TJDFT_TEXTOS_INTEIROS) for registro in pagina["registros"]]
+
+
 def _tjro() -> list[Any]:
     # O script de captura corta ``ds_modelo_documento`` em 500 caracteres e
     # acrescenta ``"..."``, às vezes no meio de uma tag ou entidade. O teste
@@ -157,6 +165,13 @@ CASOS = {
         lambda paginas: list(tjrn_parse.cjsg_parse_manager(paginas)["inteiro_teor"]),
         lambda paginas: [oraculo(e) for e in _hits(paginas, "inteiro_teor")],
         com_paragrafos=4,
+    ),
+    # Texto puro, sem HTML, com os parágrafos em ``\n`` e linhas só de espaço, que saem; a monocrática, numa linha.
+    "tjdft-cjsg-inteiro-teor": Caso(
+        _tjdft,
+        lambda registros: [linha["inteiro_teor"] for linha in tjdft_parse.cjsg_parse(registros)],
+        lambda registros: [oraculo(r["inteiroTeor"], preservar_quebras=True) for r in registros],
+        com_paragrafos=1,
     ),
     "tjro-cjsg": Caso(
         _tjro,
