@@ -605,12 +605,16 @@ Com <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quo
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
 <dt>Uma linha por decisão (colunas de</dt><dd><p><code class="xref py py-class docutils literal notranslate"><span class="pre">OutputCJSGTJSP</span></code> — <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">ementa</span></code>,
-<code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, mais
-<code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">classe_assunto</span></code> nas linhas do eSAJ e
-<code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>,
+<code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>,
+<code class="docutils literal notranslate"><span class="pre">classe</span></code>, mais <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code>, <code class="docutils literal notranslate"><span class="pre">classe_assunto</span></code> e
+<code class="docutils literal notranslate"><span class="pre">assunto</span></code> nas linhas do eSAJ e
+<code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>,
 <code class="docutils literal notranslate"><span class="pre">relator_para_acordao</span></code> e <code class="docutils literal notranslate"><span class="pre">decisao</span></code> nas do eproc), com
 <code class="docutils literal notranslate"><span class="pre">fonte</span></code> dizendo de onde veio cada linha; <code class="docutils literal notranslate"><span class="pre">int</span></code> com o
 total de resultados quando <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>. Nas linhas do
+eSAJ, <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> separam o <code class="docutils literal notranslate"><span class="pre">classe_assunto</span></code>
+quando ele tem uma barra só, e ficam vazios com duas ou mais
+(a classe e o assunto também podem ter barra). Nas linhas do
 eproc, <code class="docutils literal notranslate"><span class="pre">processo</span></code> é o CNJ sem o sufixo <code class="docutils literal notranslate"><span class="pre">/TJSP</span></code>,
 <code class="docutils literal notranslate"><span class="pre">classe</span></code>, o nome da classe sem a sigla, e
 <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>, <code class="docutils literal notranslate"><span class="pre">&quot;Acórdão&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;Decisão</span> <span class="pre">monocrática&quot;</span></code>.
@@ -1084,15 +1088,15 @@ Com <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quo
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
-<dt>Uma linha por decisão (colunas de <code class="xref py py-class docutils literal notranslate"><span class="pre">OutputCJPGTJSP</span></code> —</dt><dd><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">vara</span></code> e
+<dt>Uma linha por decisão (colunas de <code class="xref py py-class docutils literal notranslate"><span class="pre">OutputCJPGTJSP</span></code> —</dt><dd><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> e
 <code class="docutils literal notranslate"><span class="pre">decisao</span></code> nas duas fontes; <code class="docutils literal notranslate"><span class="pre">cd_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code>,
 <code class="docutils literal notranslate"><span class="pre">comarca</span></code>, <code class="docutils literal notranslate"><span class="pre">foro</span></code> e <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code> nas do eSAJ;
 <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>,
 <code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code> e <code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code> nas do eproc), com
 <code class="docutils literal notranslate"><span class="pre">fonte</span></code> dizendo de onde veio cada linha; <code class="docutils literal notranslate"><span class="pre">int</span></code> com o
 total de resultados quando <code class="docutils literal notranslate"><span class="pre">count_only=True</span></code>. Nas linhas do
-eproc, <code class="docutils literal notranslate"><span class="pre">vara</span></code> é o órgão julgador e <code class="docutils literal notranslate"><span class="pre">relator</span></code>, o
-magistrado, como no eSAJ. As datas vêm em <code class="docutils literal notranslate"><span class="pre">date</span></code>; a que
+eproc, como nas do eSAJ, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> é a vara e
+<code class="docutils literal notranslate"><span class="pre">relator</span></code>, o magistrado. As datas vêm em <code class="docutils literal notranslate"><span class="pre">date</span></code>; a que
 falta, e a <code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code> que o eSAJ grava como
 30/12/1899 no lugar dela, sai vazia (<code class="docutils literal notranslate"><span class="pre">NaT</span></code>).</p>
 </dd>

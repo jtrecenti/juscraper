@@ -23,12 +23,12 @@ df.head(3)
 ```
 
 ```myst-ansi
-(40, 10)
+(40, 12)
 ```
 
 ```myst-ansi
-Baixando CJSG TJAL: 100%|██████████| 2/2 [00:01<00:00,  1.71s/it]
-Processando CJSG TJAL: 100%|██████████| 2/2 [00:00<00:00, 22.77it/s]
+Baixando CJSG TJAL: 100%|██████████| 2/2 [00:01<00:00,  1.88s/it]
+Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 105.02it/s]
 ```
 
 ## Colunas disponíveis
@@ -44,7 +44,7 @@ print(df['ementa'].iloc[0][:300])
 ```
 
 ```myst-ansi
-DIREITO CIVIL E DO CONSUMIDOR. APELAÇÃO CÍVEL. SISTEMA DE INFORMAÇÕES DE CRÉDITO DO BANCO CENTRAL (SCR/SISBACEN). INCLUSÃO DE DADOS DE OPERAÇÃO DE CRÉDITO. NATUREZA INFORMATIVA DO CADASTRO. DISTINÇÃO EM RELAÇÃO AOS CADASTROS RESTRITIVOS DE CRÉDITO. AUSÊNCIA DE PROVA DE RECUSA DE CRÉDITO OU PREJUÍZO
+DIREITO DO CONSUMIDOR E PROCESSUAL CIVIL. APELAÇÕES CÍVEIS. NEGATIVAÇÃO INDEVIDA. CONTRATAÇÃO NÃO COMPROVADA. ÔNUS PROBATÓRIO DA INSTITUIÇÃO FINANCEIRA. DOCUMENTOS UNILATERAIS INSUFICIENTES. INEXISTÊNCIA DO DÉBITO E NULIDADE CONTRATUAL. DANO MORAL IN RE IPSA. MAJORAÇÃO DA INDENIZAÇÃO. PARCIAL PROVIM
 ```
 
 ## Filtros
@@ -63,11 +63,11 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(20, 10)
+(20, 12)
 ```
 
 ```myst-ansi
-Processando CJSG TJAL: 100%|██████████| 1/1 [00:00<00:00, 13.02it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 243.61it/s]
 ```
 
 ## Baixar e ler em etapas separadas
@@ -84,7 +84,7 @@ print('Files:', os.listdir(pasta))
 ```
 
 ```myst-ansi
-Downloaded to: C:\Users\jtrec\AppData\Local\Temp\tmpth5xctlc\cjsg\20260409100830
+Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmpg49qo8cy/cjsg/20261224105150_eksjrcj5
 Files: ['cjsg_00001.html']
 ```
 
@@ -95,9 +95,9 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(20, 10)
+(20, 12)
 ```
 
 ```myst-ansi
-Processando CJSG TJAL: 100%|██████████| 1/1 [00:00<00:00, 29.97it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 191.13it/s]
 ```

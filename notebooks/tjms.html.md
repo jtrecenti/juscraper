@@ -26,12 +26,12 @@ df.head(3)
 ```
 
 ```myst-ansi
-(200, 10)
+(200, 12)
 ```
 
 ```myst-ansi
-Baixando CJSG TJMS: 100%|██████████| 2/2 [00:01<00:00,  1.74s/it]
-Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 44.10it/s]
+Baixando CJSG TJMS: 100%|██████████| 2/2 [00:01<00:00,  1.80s/it]
+Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 47.25it/s]
 ```
 
 ## Colunas disponíveis
@@ -66,11 +66,11 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(100, 10)
+(100, 12)
 ```
 
 ```myst-ansi
-Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 50.54it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 33.05it/s]
 ```
 
 ## Baixar e ler em etapas separadas
@@ -87,7 +87,7 @@ print('Files:', os.listdir(pasta))
 ```
 
 ```myst-ansi
-Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmpqi6kn7ff/cjsg/20261223120017_sgyx9b4w
+Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmphzdhrg3_/cjsg/20261224105853_q8pu06v5
 Files: ['cjsg_00001.html']
 ```
 
@@ -98,11 +98,11 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(100, 10)
+(100, 12)
 ```
 
 ```myst-ansi
-Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 40.68it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 27.05it/s]
 ```
 
 ## Decisões de primeiro grau (`cjpg`)
@@ -120,7 +120,7 @@ sentencas.head(3)
 ```
 
 ```myst-ansi
-Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 109.35it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 114.23it/s]
 ```
 
 ## PDFs das sentenças (`baixar_sentencas`)
@@ -140,7 +140,7 @@ A busca exige, a cada processo, um token do Google reCAPTCHA v3 (um teste para b
 
 ```ipython3
 processos = tjms.cpopg(["0823846-34.2022.8.12.0001", "0000001-00.2024.8.12.0001"])
-processos["basicos"][["processo", "classe", "assunto", "foro", "vara", "motivo_falha"]]
+processos["basicos"][["processo", "classe", "assunto", "foro", "orgao_julgador", "motivo_falha"]]
 ```
 
 ```myst-ansi

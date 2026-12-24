@@ -26,7 +26,7 @@ As aspas duplas buscam a frase exata.
 ```ipython3
 df = tjgo.cjsg('"dano moral"', paginas=range(1, 3))
 print(df.shape)
-df[["processo", "serventia", "relator", "data_julgamento"]].head()
+df[["processo", "orgao_julgador", "relator", "data_julgamento"]].head()
 ```
 
 ```myst-ansi
@@ -62,7 +62,7 @@ A combinação que o formulário não monta (a área cível nas Turmas Recursais
 
 ```ipython3
 df_criminal = tjgo.cjsg("dano moral", paginas=1, id_instancia=15, id_area=2)
-df_criminal["serventia"].value_counts()
+df_criminal["orgao_julgador"].value_counts()
 ```
 
 ## Download e leitura separados
@@ -72,7 +72,7 @@ df_criminal["serventia"].value_counts()
 ```ipython3
 brutos = tjgo.cjsg_download("usucapião extraordinária", paginas=1)
 print(type(brutos), len(brutos), "página(s);", len(brutos[0]), "caracteres na primeira")
-tjgo.cjsg_parse(brutos)[["processo", "serventia", "data_julgamento"]].head(3)
+tjgo.cjsg_parse(brutos)[["processo", "orgao_julgador", "data_julgamento"]].head(3)
 ```
 
 ```myst-ansi

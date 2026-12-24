@@ -484,7 +484,7 @@ Filtros de `InputCJPGTJSP`, passados por `**kwargs`.
 * `auto_chunk` (`bool`, padrão `True`). Divide por data a busca que passa do teto do portal e junta as partes, sem repetir linha; `False` mantém a busca inteira, e o teto vale.
 * `data_julgamento_inicio`, `data_julgamento_fim` (`str | date | None`, padrão `None`). Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 * `id_processo` (`str | None`, padrão `None`). Número CNJ, com ou sem máscara: as decisões de um processo. No eproc, vai em `txtProcesso`.
-* `vara_eproc` (`str | list[str] | None`, padrão `None`). No eproc, a vara (a coluna `vara`), [pelo nome da opção](api-conventions.html.md#id1), como `assunto_eproc`.
+* `vara_eproc` (`str | list[str] | None`, padrão `None`). No eproc, a vara (a coluna `orgao_julgador`), [pelo nome da opção](api-conventions.html.md#id1), como `assunto_eproc`.
 * `tipo_decisao` (`Literal["sentenca", "monocratica"] | None`, padrão `None`). No eproc, `"sentenca"` ou `"monocratica"` (as demais decisões do juiz); `None`, as duas. Só com `fonte="eproc"`.
 * `vara` (`int | str | list[int | str] | None`, padrão `None`). A coluna `id` de `listar_varas()` (ex.: `"1-1-1"`); com lista, as de qualquer uma.
 * `max_passadas` (`int`, padrão `3`, de 1 a 10). O portal embaralha as decisões entre as páginas, e uma passada pode perder algumas. Na busca inteira (sem `paginas`, `retomada` nem `count_only`), se as decisões distintas não chegam ao total anunciado, a busca é percorrida de novo, até `max_passadas` vezes contando a primeira, ou até uma passada não trazer nada novo. `1` desliga.

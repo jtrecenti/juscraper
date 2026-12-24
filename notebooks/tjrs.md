@@ -18,11 +18,11 @@ dados_cjsg.head(3)
 ```
 
 ```myst-ansi
-(20, 35)
+(20, 36)
 ```
 
 ```myst-ansi
-Baixando páginas TJRS: 100%|██████████| 2/2 [00:03<00:00,  1.64s/it]
+Baixando páginas TJRS: 100%|██████████| 2/2 [00:02<00:00,  1.22s/it]
 ```
 
 ```ipython3

@@ -659,14 +659,59 @@ começada com a tabela de um `cpopg` ou de um `documentos` anterior é recusada
 (`PastaRecusadaError`) com a tabela coletada de novo, porque o número mudou:
 retome com a tabela salva antes ou comece numa pasta nova.
 
+### Classe, assunto e órgão julgador em `classe`, `assunto` e `orgao_julgador` (depois da 0.7.0)
+
+Classe, assunto e órgão julgador saem com os nomes do `cjsg` dos tribunais,
+onde a fonte permite separar sem adivinhar (#12). Só os nomes e os tipos
+mudam: o valor sai como a fonte o escreve (“Apelação Cível” num tribunal,
+“APELAÇÃO CÍVEL” em outro).
+
+| Onde                                                                                                            | Antes                                   | Depois                                                                                                                      |
+|-----------------------------------------------------------------------------------------------------------------|-----------------------------------------|-----------------------------------------------------------------------------------------------------------------------------|
+| `cjsg`, `cjsg_parse`, `baixar_acordaos` e `baixar_acordaos_por_processo` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS | só `classe_assunto`                     | `classe_assunto`, e também `classe` e `assunto` quando o texto tem uma barra só                                             |
+| `cjpg`, `cjpg_parse` e `baixar_sentencas` do TJSP e do TJMS                                                     | `vara`                                  | `orgao_julgador`                                                                                                            |
+| `cpopg` e `cpopg_parse` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS (tabela `basicos`)                               | `vara`                                  | `orgao_julgador`                                                                                                            |
+| TJGO `cjsg`                                                                                                     | `serventia`                             | `orgao_julgador`                                                                                                            |
+| ComunicaCNJ `listar_comunicacoes`                                                                               | `nomeClasse`, `nomeOrgao`               | `classe`, `orgao_julgador`                                                                                                  |
+| DataJud `listar_processos`                                                                                      | `classe` e `orgaoJulgador`, dicionários | `classe` e `orgao_julgador` em texto, com `classe_codigo`, `orgao_julgador_codigo` e `orgao_julgador_codigo_municipio_ibge` |
+| Falcão `listar_decisoes`                                                                                        | a chave de cada coleção                 | `orgao_julgador`, além das chaves brutas                                                                                    |
+
+O eSAJ escreve a classe e o assunto num texto só, `Apelação Cível / Condomínio`.
+Separar na primeira barra erraria: a classe pode ter barra (“Apelação / Remessa
+Necessária”), e o assunto também (“Esbulho / Turbação / Ameaça”). Com duas
+barras ou mais, `classe` e `assunto` ficam vazios, e o texto segue em
+`classe_assunto`. O `assuntos` do DataJud continua a lista da API, que não diz
+qual é o principal. Os filtros não mudam (`vara` no `cjpg`, `orgao_julgador` no
+DataJud).
+
+```python
+# Antes
+cjpg["vara"]
+processos["classe"].str["nome"]  # DataJud
+comunicacoes["nomeOrgao"]
+
+# Depois
+cjpg["orgao_julgador"]
+processos["classe"]  # e o código em processos["classe_codigo"]
+comunicacoes["orgao_julgador"]
+
+# Tabelas salvas antes da mudança: troque os nomes de acordo com a tabela acima
+df = df.rename(columns={"vara": "orgao_julgador", "serventia": "orgao_julgador"})
+```
+
+Com `retomada=`, as tabelas já gravadas na pasta continuam com os nomes
+antigos, e só as novas saem como acima: colete numa pasta nova ou junte as
+colunas como acima.
+
 ### ComunicaCNJ `listar_comunicacoes`: de `numero_processo` para `processo` (depois da 0.7.0)
 
 O número do processo sai na coluna `processo`, o nome usado pelas buscas dos
 tribunais, e no formato CNJ (`7011534-06.2023.8.22.0007`). Antes, saía em
 `numero_processo`, só com os 20 dígitos que a API manda. Agora as comunicações
 e as decisões do `cjsg` se juntam pelo número do processo sem renomear a
-coluna; as demais (`nomeClasse`, `nomeOrgao`, `texto`…) mantêm os nomes da
-API. O filtro `numero_processo` da busca e a coluna `numeroprocessocommascara`,
+coluna; as demais (`texto`, `codigoClasse`…) mantêm os nomes da API.
+`nomeClasse` e `nomeOrgao` passaram depois a `classe` e `orgao_julgador` (seção
+seguinte). O filtro `numero_processo` da busca e a coluna `numeroprocessocommascara`,
 em que a API repete o número formatado, não mudam.
 
 ```python

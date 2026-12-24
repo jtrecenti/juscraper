@@ -110,7 +110,11 @@ onde parou, e o retorno traz a pasta inteira.
     `InputListarProcessosDataJud`. `None` omite o filtro.
 * **Retorna:**
   Uma linha por processo, com o `_source` do Elasticsearch em camelCase,
-  : menos o número do processo, que sai em `processo`, no formato CNJ.
+  : menos o número do processo, que sai em `processo`, no formato CNJ,
+    e os dicionários `classe` e `orgaoJulgador`, abertos em `classe`
+    e `orgao_julgador` (o nome) e `classe_codigo`,
+    `orgao_julgador_codigo` e `orgao_julgador_codigo_municipio_ibge`.
+    `assuntos` segue a lista da API.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido, combinação recusada
@@ -178,7 +182,7 @@ Processos por requisição (`size`). No `HTTP 504` ou no timeout, o cliente repe
   - **ge** = 10
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f6c0f6f0c20>
+  - **func** = <function \_reject_bool at 0x7f15f4fc8c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

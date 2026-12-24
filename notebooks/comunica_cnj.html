@@ -491,7 +491,7 @@
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(10, 24)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas ComunicaCNJ: 100%|██████████| 2/2 [00:00&lt;00:00,  2.74it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas ComunicaCNJ: 100%|██████████| 2/2 [00:00&lt;00:00,  3.34it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -608,14 +608,14 @@
  'data_disponibilizacao',
  'siglaTribunal',
  'tipoComunicacao',
- 'nomeOrgao',
+ 'orgao_julgador',
  'idOrgao',
  'texto',
  'processo',
  'meio',
  'link',
  'tipoDocumento',
- 'nomeClasse',
+ 'classe',
  'codigoClasse',
  'numeroComunicacao',
  'ativo',
@@ -654,7 +654,7 @@
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">numero</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"processo"</span><span class="p">]</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
 <span class="n">df_processo</span> <span class="o">=</span> <span class="n">comunica</span><span class="o">.</span><span class="n">listar_comunicacoes</span><span class="p">(</span><span class="n">numero_processo</span><span class="o">=</span><span class="n">numero</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">numero</span><span class="p">,</span> <span class="n">df_processo</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
-<span class="n">df_processo</span><span class="p">[[</span><span class="s2">"data_disponibilizacao"</span><span class="p">,</span> <span class="s2">"siglaTribunal"</span><span class="p">,</span> <span class="s2">"tipoComunicacao"</span><span class="p">,</span> <span class="s2">"nomeOrgao"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+<span class="n">df_processo</span><span class="p">[[</span><span class="s2">"data_disponibilizacao"</span><span class="p">,</span> <span class="s2">"siglaTribunal"</span><span class="p">,</span> <span class="s2">"tipoComunicacao"</span><span class="p">,</span> <span class="s2">"orgao_julgador"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
@@ -683,7 +683,7 @@
       <th>data_disponibilizacao</th>
       <th>siglaTribunal</th>
       <th>tipoComunicacao</th>
-      <th>nomeOrgao</th>
+      <th>orgao_julgador</th>
     </tr>
   </thead>
   <tbody>

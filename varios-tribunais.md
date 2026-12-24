@@ -20,16 +20,17 @@ Por dentro, ele chama o `cjsg` de cada tribunal (`jus.scraper("tjsp").cjsg(...)`
 
 Abrem a tabela, nesta ordem, as colunas que existem com o mesmo nome e o mesmo tipo em quase todos os tribunais:
 
-| Coluna            | O que é                                     |
-|-------------------|---------------------------------------------|
-| `tribunal`        | Sigla do tribunal, em maiúsculas (`"TJSP"`) |
-| `processo`        | Número do processo no formato CNJ           |
-| `data_julgamento` | Data do julgamento (`datetime.date`)        |
-| `data_publicacao` | Data da publicação (`datetime.date`)        |
-| `classe`          | Classe processual, como o portal a escreve  |
-| `orgao_julgador`  | Câmara, turma ou órgão que julgou           |
-| `relator`         | Relator da decisão                          |
-| `ementa`          | Ementa, ou o texto que o portal chama assim |
+| Coluna            | O que é                                                                                                                                                                                        |
+|-------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `tribunal`        | Sigla do tribunal, em maiúsculas (`"TJSP"`)                                                                                                                                                    |
+| `processo`        | Número do processo no formato CNJ                                                                                                                                                              |
+| `data_julgamento` | Data do julgamento (`datetime.date`)                                                                                                                                                           |
+| `data_publicacao` | Data da publicação (`datetime.date`)                                                                                                                                                           |
+| `classe`          | Classe processual, como o portal a escreve                                                                                                                                                     |
+| `assunto`         | Assunto do processo, como o portal o escreve. No eSAJ, sai do texto “Classe/Assunto” quando ele se separa sem adivinhar (ver [Convenções da API](api-conventions.md)) |
+| `orgao_julgador`  | Câmara, turma ou órgão que julgou                                                                                                                                                              |
+| `relator`         | Relator da decisão                                                                                                                                                                             |
+| `ementa`          | Ementa, ou o texto que o portal chama assim                                                                                                                                                    |
 
 Essas colunas estão sempre na tabela, mesmo vazias. O tribunal que não traz uma delas fica com ela vazia (`None`, ou `NaT` nas datas). Depois delas vêm as colunas próprias de cada tribunal, vazias nas linhas dos outros: nada do que o `cjsg` do tribunal devolve se perde.
 
@@ -145,7 +146,7 @@ df['nomeOrgao'] = (df['foro'].fillna('') + ' ' + df['vara'].fillna('')).str.stri
 df = df.drop(columns=['cd_processo', 'id_processo', 'decisao', 'classe', 'assunto', 'foro', 'vara'])
 ```
 
-Hoje o número do processo sai em `processo`, no formato CNJ, nas duas fontes, e as datas saem em `datetime.date`. O Comunica CNJ não é busca de jurisprudência e não entra em `jus.cjsg`, mas a tabela dele se junta à de `jus.cjsg` com `pd.concat`:
+Hoje o número do processo sai em `processo`, no formato CNJ, nas duas fontes, a classe em `classe` e o órgão julgador em `orgao_julgador`, e as datas saem em `datetime.date`. O Comunica CNJ não é busca de jurisprudência e não entra em `jus.cjsg`, mas a tabela dele se junta à de `jus.cjsg` com `pd.concat`:
 
 ```python
 import pandas as pd

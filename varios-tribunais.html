@@ -500,13 +500,16 @@
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">classe</span></code></p></td>
 <td><p>Classe processual, como o portal a escreve</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">assunto</span></code></p></td>
+<td><p>Assunto do processo, como o portal o escreve. No eSAJ, sai do texto “Classe/Assunto” quando ele se separa sem adivinhar (ver <a class="reference internal" href="api-conventions.html"><span class="std std-doc">Convenções da API</span></a>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code></p></td>
 <td><p>Câmara, turma ou órgão que julgou</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">relator</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">relator</span></code></p></td>
 <td><p>Relator da decisão</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ementa</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ementa</span></code></p></td>
 <td><p>Ementa, ou o texto que o portal chama assim</p></td>
 </tr>
 </tbody>
@@ -729,7 +732,7 @@
 <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s1">'cd_processo'</span><span class="p">,</span> <span class="s1">'id_processo'</span><span class="p">,</span> <span class="s1">'decisao'</span><span class="p">,</span> <span class="s1">'classe'</span><span class="p">,</span> <span class="s1">'assunto'</span><span class="p">,</span> <span class="s1">'foro'</span><span class="p">,</span> <span class="s1">'vara'</span><span class="p">])</span>
 </pre></div>
 </div>
-<p>Hoje o número do processo sai em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ, nas duas fontes, e as datas saem em <code class="docutils literal notranslate"><span class="pre">datetime.date</span></code>. O Comunica CNJ não é busca de jurisprudência e não entra em <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code>, mas a tabela dele se junta à de <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>:</p>
+<p>Hoje o número do processo sai em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ, nas duas fontes, a classe em <code class="docutils literal notranslate"><span class="pre">classe</span></code> e o órgão julgador em <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, e as datas saem em <code class="docutils literal notranslate"><span class="pre">datetime.date</span></code>. O Comunica CNJ não é busca de jurisprudência e não entra em <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code>, mas a tabela dele se junta à de <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
 
 <span class="n">acordaos</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjsg</span><span class="p">([</span><span class="s2">"tjsp"</span><span class="p">],</span> <span class="s2">"golpe do pix"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>

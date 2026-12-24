@@ -589,7 +589,11 @@ descarta as demais.</p></li>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por processo, com o <code class="docutils literal notranslate"><span class="pre">_source</span></code> do Elasticsearch em camelCase,</dt><dd><p>menos o número do processo, que sai em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ.</p>
+<dt>Uma linha por processo, com o <code class="docutils literal notranslate"><span class="pre">_source</span></code> do Elasticsearch em camelCase,</dt><dd><p>menos o número do processo, que sai em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ,
+e os dicionários <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">orgaoJulgador</span></code>, abertos em <code class="docutils literal notranslate"><span class="pre">classe</span></code>
+e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (o nome) e <code class="docutils literal notranslate"><span class="pre">classe_codigo</span></code>,
+<code class="docutils literal notranslate"><span class="pre">orgao_julgador_codigo</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador_codigo_municipio_ibge</span></code>.
+<code class="docutils literal notranslate"><span class="pre">assuntos</span></code> segue a lista da API.</p>
 </dd>
 </dl>
 </p>
@@ -670,7 +674,7 @@ descarta as demais.</p></li>
 <li><p><strong>ge</strong> = 10</p></li>
 <li><p><strong>le</strong> = 10000</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fcf3abfe660&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f28e01ea660&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

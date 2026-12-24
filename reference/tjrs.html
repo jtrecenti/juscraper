@@ -580,8 +580,10 @@ as páginas 1 a 3.</p></li>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">processo</span></code> vem no formato CNJ</dt><dd><p>(<code class="docutils literal notranslate"><span class="pre">5051707-88.2022.8.21.0001</span></code>); o número sem 20 dígitos sai
-como o portal o manda. <code class="docutils literal notranslate"><span class="pre">relator</span></code> é o relator do processo;
+<dt>Uma linha por decisão. <code class="docutils literal notranslate"><span class="pre">processo</span></code> vem no formato CNJ</dt><dd><p>(<code class="docutils literal notranslate"><span class="pre">5051707-88.2022.8.21.0001</span></code>). Na decisão do Themis, o
+sistema anterior ao eproc, o número antigo (<code class="docutils literal notranslate"><span class="pre">70068814219</span></code>)
+vai para <code class="docutils literal notranslate"><span class="pre">numero_themis</span></code>, e <code class="docutils literal notranslate"><span class="pre">processo</span></code> traz o CNJ do
+cabeçalho do texto ou, sem ele, o mesmo número. <code class="docutils literal notranslate"><span class="pre">relator</span></code> é o relator do processo;
 quando o redator do acórdão é outra pessoa, o nome dela vem em
 <code class="docutils literal notranslate"><span class="pre">nome_redator</span></code>. <code class="docutils literal notranslate"><span class="pre">ementa</span></code> é a ementa com a referência do
 julgado no fim; <code class="docutils literal notranslate"><span class="pre">ementa_text</span></code>, a mesma ementa sem ela.

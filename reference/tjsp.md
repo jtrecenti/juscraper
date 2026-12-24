@@ -130,12 +130,16 @@ Os filtros `assunto_eproc`, `classe_eproc`,
 * **Retorna:**
   Uma linha por decisão (colunas de
   : `OutputCJSGTJSP` — `processo`, `ementa`,
-    `data_julgamento`, `relator`, `orgao_julgador`, mais
-    `cd_acordao` e `classe_assunto` nas linhas do eSAJ e
-    `id_jurisprudencia`, `classe`, `tipo_documento`,
+    `data_julgamento`, `relator`, `orgao_julgador`,
+    `classe`, mais `cd_acordao`, `classe_assunto` e
+    `assunto` nas linhas do eSAJ e
+    `id_jurisprudencia`, `tipo_documento`,
     `relator_para_acordao` e `decisao` nas do eproc), com
     `fonte` dizendo de onde veio cada linha; `int` com o
     total de resultados quando `count_only=True`. Nas linhas do
+    eSAJ, `classe` e `assunto` separam o `classe_assunto`
+    quando ele tem uma barra só, e ficam vazios com duas ou mais
+    (a classe e o assunto também podem ter barra). Nas linhas do
     eproc, `processo` é o CNJ sem o sufixo `/TJSP`,
     `classe`, o nome da classe sem a sigla, e
     `tipo_documento`, `"Acórdão"` ou `"Decisão monocrática"`.
@@ -533,15 +537,15 @@ contagens: o mesmo tema costuma ter vários.
         quando o eproc falha depois do eSAJ.
 * **Retorna:**
   Uma linha por decisão (colunas de `OutputCJPGTJSP` —
-  : `processo`, `classe`, `relator`, `vara` e
+  : `processo`, `classe`, `relator`, `orgao_julgador` e
     `decisao` nas duas fontes; `cd_processo`, `assunto`,
     `comarca`, `foro` e `data_disponibilizacao` nas do eSAJ;
     `id_jurisprudencia`, `tipo_documento`,
     `data_julgamento` e `data_publicacao` nas do eproc), com
     `fonte` dizendo de onde veio cada linha; `int` com o
     total de resultados quando `count_only=True`. Nas linhas do
-    eproc, `vara` é o órgão julgador e `relator`, o
-    magistrado, como no eSAJ. As datas vêm em `date`; a que
+    eproc, como nas do eSAJ, `orgao_julgador` é a vara e
+    `relator`, o magistrado. As datas vêm em `date`; a que
     falta, e a `data_disponibilizacao` que o eSAJ grava como
     30/12/1899 no lugar dela, sai vazia (`NaT`).
 

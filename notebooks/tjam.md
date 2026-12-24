@@ -23,12 +23,12 @@ df.head(3)
 ```
 
 ```myst-ansi
-(20, 10)
+(20, 12)
 ```
 
 ```myst-ansi
-Baixando CJSG TJAM: 100%|██████████| 2/2 [00:01<00:00,  1.29s/it]
-Processando CJSG TJAM: 100%|██████████| 2/2 [00:00<00:00, 38.67it/s]
+Baixando CJSG TJAM: 100%|██████████| 2/2 [00:01<00:00,  1.28s/it]
+Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 239.44it/s]
 ```
 
 ## Colunas disponíveis
@@ -63,11 +63,11 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(10, 10)
+(10, 12)
 ```
 
 ```myst-ansi
-Processando CJSG TJAM: 100%|██████████| 1/1 [00:00<00:00, 42.78it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 222.62it/s]
 ```
 
 ## Baixar e ler em etapas separadas
@@ -84,7 +84,7 @@ print('Files:', os.listdir(pasta))
 ```
 
 ```myst-ansi
-Downloaded to: C:\Users\jtrec\AppData\Local\Temp\tmps2ze6xni\cjsg\20260409100832
+Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmp1raxnj9i/cjsg/20261224105203_85pdc5w8
 Files: ['cjsg_00001.html']
 ```
 
@@ -95,9 +95,9 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(10, 10)
+(10, 12)
 ```
 
 ```myst-ansi
-Processando CJSG TJAM: 100%|██████████| 1/1 [00:00<00:00, 28.65it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 297.72it/s]
 ```

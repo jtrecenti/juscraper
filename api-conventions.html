@@ -1347,14 +1347,86 @@ começada com a tabela de um <code class="docutils literal notranslate"><span cl
 (<code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code>) com a tabela coletada de novo, porque o número mudou:
 retome com a tabela salva antes ou comece numa pasta nova.</p>
 </section>
+<section id="classe-assunto-e-orgao-julgador-em-classe-assunto-e-orgao-julgador-depois-da-0-7-0">
+<h3>Classe, assunto e órgão julgador em <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (depois da 0.7.0)<a class="headerlink" href="#classe-assunto-e-orgao-julgador-em-classe-assunto-e-orgao-julgador-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>Classe, assunto e órgão julgador saem com os nomes do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dos tribunais,
+onde a fonte permite separar sem adivinhar (#12). Só os nomes e os tipos
+mudam: o valor sai como a fonte o escreve (“Apelação Cível” num tribunal,
+“APELAÇÃO CÍVEL” em outro).</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Onde</p></th>
+<th class="head"><p>Antes</p></th>
+<th class="head"><p>Depois</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cjsg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code> do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS</p></td>
+<td><p>só <code class="docutils literal notranslate"><span class="pre">classe_assunto</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">classe_assunto</span></code>, e também <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> quando o texto tem uma barra só</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjpg_parse</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do TJSP e do TJMS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">vara</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code> do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS (tabela <code class="docutils literal notranslate"><span class="pre">basicos</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">vara</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>TJGO <code class="docutils literal notranslate"><span class="pre">cjsg</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">serventia</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">nomeClasse</span></code>, <code class="docutils literal notranslate"><span class="pre">nomeOrgao</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>DataJud <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">orgaoJulgador</span></code>, dicionários</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> em texto, com <code class="docutils literal notranslate"><span class="pre">classe_codigo</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador_codigo</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador_codigo_municipio_ibge</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>Falcão <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code></p></td>
+<td><p>a chave de cada coleção</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, além das chaves brutas</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>O eSAJ escreve a classe e o assunto num texto só, <code class="docutils literal notranslate"><span class="pre">Apelação</span> <span class="pre">Cível</span> <span class="pre">/</span> <span class="pre">Condomínio</span></code>.
+Separar na primeira barra erraria: a classe pode ter barra (“Apelação / Remessa
+Necessária”), e o assunto também (“Esbulho / Turbação / Ameaça”). Com duas
+barras ou mais, <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code> ficam vazios, e o texto segue em
+<code class="docutils literal notranslate"><span class="pre">classe_assunto</span></code>. O <code class="docutils literal notranslate"><span class="pre">assuntos</span></code> do DataJud continua a lista da API, que não diz
+qual é o principal. Os filtros não mudam (<code class="docutils literal notranslate"><span class="pre">vara</span></code> no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> no
+DataJud).</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes</span>
+<span class="n">cjpg</span><span class="p">[</span><span class="s2">"vara"</span><span class="p">]</span>
+<span class="n">processos</span><span class="p">[</span><span class="s2">"classe"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="p">[</span><span class="s2">"nome"</span><span class="p">]</span>  <span class="c1"># DataJud</span>
+<span class="n">comunicacoes</span><span class="p">[</span><span class="s2">"nomeOrgao"</span><span class="p">]</span>
+
+<span class="c1"># Depois</span>
+<span class="n">cjpg</span><span class="p">[</span><span class="s2">"orgao_julgador"</span><span class="p">]</span>
+<span class="n">processos</span><span class="p">[</span><span class="s2">"classe"</span><span class="p">]</span>  <span class="c1"># e o código em processos["classe_codigo"]</span>
+<span class="n">comunicacoes</span><span class="p">[</span><span class="s2">"orgao_julgador"</span><span class="p">]</span>
+
+<span class="c1"># Tabelas salvas antes da mudança: troque os nomes de acordo com a tabela acima</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"vara"</span><span class="p">:</span> <span class="s2">"orgao_julgador"</span><span class="p">,</span> <span class="s2">"serventia"</span><span class="p">:</span> <span class="s2">"orgao_julgador"</span><span class="p">})</span>
+</pre></div>
+</div>
+<p>Com <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>, as tabelas já gravadas na pasta continuam com os nomes
+antigos, e só as novas saem como acima: colete numa pasta nova ou junte as
+colunas como acima.</p>
+</section>
 <section id="comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0">
 <h3>ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>: de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> para <code class="docutils literal notranslate"><span class="pre">processo</span></code> (depois da 0.7.0)<a class="headerlink" href="#comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
 <p>O número do processo sai na coluna <code class="docutils literal notranslate"><span class="pre">processo</span></code>, o nome usado pelas buscas dos
 tribunais, e no formato CNJ (<code class="docutils literal notranslate"><span class="pre">7011534-06.2023.8.22.0007</span></code>). Antes, saía em
 <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>, só com os 20 dígitos que a API manda. Agora as comunicações
 e as decisões do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> se juntam pelo número do processo sem renomear a
-coluna; as demais (<code class="docutils literal notranslate"><span class="pre">nomeClasse</span></code>, <code class="docutils literal notranslate"><span class="pre">nomeOrgao</span></code>, <code class="docutils literal notranslate"><span class="pre">texto</span></code>…) mantêm os nomes da
-API. O filtro <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> da busca e a coluna <code class="docutils literal notranslate"><span class="pre">numeroprocessocommascara</span></code>,
+coluna; as demais (<code class="docutils literal notranslate"><span class="pre">texto</span></code>, <code class="docutils literal notranslate"><span class="pre">codigoClasse</span></code>…) mantêm os nomes da API.
+<code class="docutils literal notranslate"><span class="pre">nomeClasse</span></code> e <code class="docutils literal notranslate"><span class="pre">nomeOrgao</span></code> passaram depois a <code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (seção
+seguinte). O filtro <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> da busca e a coluna <code class="docutils literal notranslate"><span class="pre">numeroprocessocommascara</span></code>,
 em que a API repete o número formatado, não mudam.</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes</span>
 <span class="n">df</span><span class="p">[</span><span class="s2">"numero_processo"</span><span class="p">]</span>  <span class="c1"># "70115340620238220007"</span>
@@ -3537,6 +3609,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#hora-com-fuso-o-dia-e-a-hora-de-brasilia-depois-da-0-7-0">Hora com fuso: o dia e a hora de Brasília (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#o-numero-do-processo-em-processo-no-formato-cnj-em-todo-lugar-depois-da-0-7-0">O número do processo em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ, em todo lugar (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#classe-assunto-e-orgao-julgador-em-classe-assunto-e-orgao-julgador-depois-da-0-7-0">Classe, assunto e órgão julgador em <code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">assunto</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0">ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>: de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> para <code class="docutils literal notranslate"><span class="pre">processo</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjrs-cjsg-de-tribunal-para-nome-tribunal-depois-da-0-7-0">TJRS <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: de <code class="docutils literal notranslate"><span class="pre">tribunal</span></code> para <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0">TJRO <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o documento inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)</a></li>

@@ -26,12 +26,12 @@ df.head(3)
 ```
 
 ```myst-ansi
-(40, 10)
+(40, 12)
 ```
 
 ```myst-ansi
-Baixando CJSG TJAC: 100%|██████████| 2/2 [00:01<00:00,  1.48s/it]
-Processando CJSG TJAC: 100%|██████████| 2/2 [00:00<00:00, 19.34it/s]
+Baixando CJSG TJAC: 100%|██████████| 2/2 [00:01<00:00,  1.49s/it]
+Processando documentos: 100%|██████████| 2/2 [00:00<00:00, 107.75it/s]
 ```
 
 ## Colunas disponíveis
@@ -47,7 +47,7 @@ print(df['ementa'].iloc[0][:300])
 ```
 
 ```myst-ansi
-CIVIL. PROCESSO CIVIL. APELAÇÃO CÍVEL. BUSCA E APREENSÃO. ALIENAÇÃO FIDUCIÁRIA EM GARANTIA. INADIMPLEMENTO CONTRATUAL. NOTIFICAÇÃO EXTRAJUDICIAL. PURGAÇÃO DA MORA. PAGAMENTO INTEGRAL DA DÍVIDA. DECRETO-LEI Nº 911/69, ARTS. 2º, §2º, E 3º, §§1º E 2º. ALEGAÇÃO DE ABUSO DE DIREITO E VIOLAÇÃO À BOA-FÉ OB
+EMBARGOS DE DECLARAÇÃO EM APELAÇÃO CÍVEL. AÇÃO CIVIL PÚBLICA. ESCOLA ESTADUAL INDÍGENA NISHIUAKÁ. CONSTRUÇÃO, ESTRUTURAÇÃO E EQUIPAGEM DE UNIDADE ESCOLAR. ACÓRDÃO EMBARGADO QUE, APESAR DE IDENTIFICAR CORRETAMENTE A DEMANDA NO RELATÓRIO, DESENVOLVE FUNDAMENTAÇÃO SOBRE OBJETO E FATOS ESTRANHOS AOS AUT
 ```
 
 ## Filtros
@@ -66,11 +66,11 @@ df_filtered.head(3)
 ```
 
 ```myst-ansi
-(20, 10)
+(20, 12)
 ```
 
 ```myst-ansi
-Processando CJSG TJAC: 100%|██████████| 1/1 [00:00<00:00, 13.16it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 135.34it/s]
 ```
 
 ## Baixar e ler em etapas separadas
@@ -87,7 +87,7 @@ print('Files:', os.listdir(pasta))
 ```
 
 ```myst-ansi
-Downloaded to: C:\Users\jtrec\AppData\Local\Temp\tmpez3zkxep\cjsg\20260409100826
+Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmp1_v8m4_z/cjsg/20261224105135_xqi4cr3f
 Files: ['cjsg_00001.html']
 ```
 
@@ -98,9 +98,9 @@ df_parsed.head(3)
 ```
 
 ```myst-ansi
-(20, 10)
+(20, 12)
 ```
 
 ```myst-ansi
-Processando CJSG TJAC: 100%|██████████| 1/1 [00:00<00:00, 24.95it/s]
+Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 263.51it/s]
 ```

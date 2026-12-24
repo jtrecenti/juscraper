@@ -483,10 +483,10 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 35)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 36)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRS: 100%|██████████| 2/2 [00:03&lt;00:00,  1.64s/it]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando páginas TJRS: 100%|██████████| 2/2 [00:02&lt;00:00,  1.22s/it]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -508,15 +508,15 @@
     <tr style="text-align: right;">
       <th></th>
       <th>processo</th>
+      <th>numero_themis</th>
       <th>relator</th>
       <th>orgao_julgador</th>
       <th>data_julgamento</th>
       <th>data_publicacao</th>
       <th>classe</th>
       <th>assunto</th>
-      <th>tribunal</th>
+      <th>nome_tribunal</th>
       <th>tipo_processo</th>
-      <th>url</th>
       <th>...</th>
       <th>cod_org_julg</th>
       <th>cod_redator</th>
@@ -534,6 +534,7 @@
     <tr>
       <th>0</th>
       <td>5003371-04.2025.8.21.0145</td>
+      <td>None</td>
       <td>Heleno Tregnago Saraiva</td>
       <td>Nona Câmara Cível</td>
       <td>2026-11-25</td>
@@ -542,7 +543,6 @@
       <td>None</td>
       <td>Tribunal de Justiça do RS</td>
       <td>Apelação Cível</td>
-      <td>https://www.tjrs.jus.br/buscas/jurisprudencia/...</td>
       <td>...</td>
       <td>9</td>
       <td>434</td>
@@ -558,6 +558,7 @@
     <tr>
       <th>1</th>
       <td>5307581-87.2026.8.21.7000</td>
+      <td>None</td>
       <td>Elisabete Correa Hoeveler</td>
       <td>Décima Terceira Câmara Cível</td>
       <td>2026-11-24</td>
@@ -566,7 +567,6 @@
       <td>Bancários</td>
       <td>Tribunal de Justiça do RS</td>
       <td>Agravo de Instrumento</td>
-      <td>https://www.tjrs.jus.br/buscas/jurisprudencia/...</td>
       <td>...</td>
       <td>13</td>
       <td>624</td>
@@ -582,6 +582,7 @@
     <tr>
       <th>2</th>
       <td>5007923-85.2024.8.21.0132</td>
+      <td>None</td>
       <td>Eduardo João Lima Costa</td>
       <td>Vigésima Quinta Câmara Cível</td>
       <td>2026-11-24</td>
@@ -590,7 +591,6 @@
       <td>Irregularidade no atendimento</td>
       <td>Tribunal de Justiça do RS</td>
       <td>Apelação Cível</td>
-      <td>https://www.tjrs.jus.br/buscas/jurisprudencia/...</td>
       <td>...</td>
       <td>85</td>
       <td>535</td>
@@ -605,7 +605,7 @@
     </tr>
   </tbody>
 </table>
-<p>3 rows × 35 columns</p>
+<p>3 rows × 36 columns</p>
 </div></div></div>
 </div>
 <div class="cell docutils container">
@@ -637,15 +637,15 @@ TIPO DE AÇÃO: Fraude Bancária
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Index(['processo', 'relator', 'orgao_julgador', 'data_julgamento',
-       'data_publicacao', 'classe', 'assunto', 'nome_tribunal', 'tipo_processo',
-       'url', 'ementa', 'inteiro_teor', 'documento_text', 'documento_tiff',
-       'ementa_text', 'mes_ano_publicacao', 'origem', 'secao',
-       'ano_julgamento', 'nome_relator', 'nome_redator', 'ind_segredo_justica',
-       'ementa_referencia', 'cod_ementa', 'cod_classe_cnj', 'cod_org_julg',
-       'cod_redator', 'cod_tipo_documento', 'cod_tribunal', 'cod_assunto_cnj',
-       'cod_relator', 'cod_recurso', 'tipo_documento', 'dthr_criacao',
-       '_version_'],
+<div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Index(['processo', 'numero_themis', 'relator', 'orgao_julgador',
+       'data_julgamento', 'data_publicacao', 'classe', 'assunto',
+       'nome_tribunal', 'tipo_processo', 'url', 'ementa', 'inteiro_teor',
+       'documento_text', 'documento_tiff', 'ementa_text', 'mes_ano_publicacao',
+       'origem', 'secao', 'ano_julgamento', 'nome_relator', 'nome_redator',
+       'ind_segredo_justica', 'ementa_referencia', 'cod_ementa',
+       'cod_classe_cnj', 'cod_org_julg', 'cod_redator', 'cod_tipo_documento',
+       'cod_tribunal', 'cod_assunto_cnj', 'cod_relator', 'cod_recurso',
+       'tipo_documento', 'dthr_criacao', '_version_'],
       dtype='str')
 </pre></div>
 </div>

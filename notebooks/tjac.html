@@ -506,11 +506,11 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(40, 10)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(40, 12)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TJAC: 100%|██████████| 2/2 [00:01&lt;00:00,  1.48s/it]
-Processando CJSG TJAC: 100%|██████████| 2/2 [00:00&lt;00:00, 19.34it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TJAC: 100%|██████████| 2/2 [00:01&lt;00:00,  1.49s/it]
+Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00, 107.75it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -535,6 +535,8 @@ Processando CJSG TJAC: 100%|██████████| 2/2 [00:00&lt;00:00,
       <th>cd_acordao</th>
       <th>cd_foro</th>
       <th>classe_assunto</th>
+      <th>classe</th>
+      <th>assunto</th>
       <th>relator</th>
       <th>comarca</th>
       <th>orgao_julgador</th>
@@ -546,42 +548,48 @@ Processando CJSG TJAC: 100%|██████████| 2/2 [00:00&lt;00:00,
   <tbody>
     <tr>
       <th>0</th>
-      <td>0712323-18.2025.8.01.0001</td>
-      <td>2502928</td>
+      <td>0800077-56.2025.8.01.0014</td>
+      <td>2514476</td>
       <td>0</td>
-      <td>Apelação Cível / Alienação Fiduciária</td>
-      <td>Desª. Waldirene Cordeiro</td>
-      <td>Rio Branco</td>
-      <td>Segunda Câmara Cível</td>
-      <td>2026-04-08</td>
-      <td>2026-04-08</td>
-      <td>CIVIL. PROCESSO CIVIL. APELAÇÃO CÍVEL. BUSCA E...</td>
+      <td>Apelação Cível / Obrigação de Fazer / Não Fazer</td>
+      <td>None</td>
+      <td>None</td>
+      <td>Des. Elcio Mendes</td>
+      <td>Tarauacá</td>
+      <td>Primeira Câmara Cível</td>
+      <td>2026-12-17</td>
+      <td>2026-12-18</td>
+      <td>EMBARGOS DE DECLARAÇÃO EM APELAÇÃO CÍVEL. AÇÃO...</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>0100293-66.2026.8.01.0000</td>
-      <td>2502948</td>
+      <td>0708794-88.2025.8.01.0001</td>
+      <td>2514475</td>
       <td>0</td>
-      <td>Conflito de competência cível / Competência da...</td>
-      <td>Des. Júnior Alberto</td>
+      <td>Apelação Cível / Empréstimo consignado</td>
+      <td>Apelação Cível</td>
+      <td>Empréstimo consignado</td>
+      <td>Des. Elcio Mendes</td>
       <td>Rio Branco</td>
-      <td>Segunda Câmara Cível</td>
-      <td>2026-04-07</td>
-      <td>2026-04-08</td>
-      <td>DIREITO PROCESSUAL CIVIL. CONFLITO NEGATIVO DE...</td>
+      <td>Primeira Câmara Cível</td>
+      <td>2026-12-14</td>
+      <td>2026-12-18</td>
+      <td>DIREITO DO CONSUMIDOR E BANCÁRIO. APELAÇÃO CÍV...</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>0721736-89.2024.8.01.0001</td>
-      <td>2502950</td>
+      <td>0700037-80.2022.8.01.0011</td>
+      <td>2514352</td>
       <td>0</td>
-      <td>Apelação Cível / Tratamento médico-hospitalar</td>
-      <td>Desª. Waldirene Cordeiro</td>
-      <td>Rio Branco</td>
-      <td>Segunda Câmara Cível</td>
-      <td>2026-04-07</td>
-      <td>2026-04-08</td>
-      <td>CONSUMIDOR. PROCESSUAL CIVIL. DIREITO À SAÚDE....</td>
+      <td>Apelação Cível / Fornecimento de medicamentos</td>
+      <td>Apelação Cível</td>
+      <td>Fornecimento de medicamentos</td>
+      <td>Des. Lois Arruda</td>
+      <td>Sena Madureira</td>
+      <td>Primeira Câmara Cível</td>
+      <td>2026-12-17</td>
+      <td>2026-12-18</td>
+      <td>DIREITO CIVIL E PROCESSUAL CIVIL. APELAÇÃO CÍV...</td>
     </tr>
   </tbody>
 </table>
@@ -601,6 +609,8 @@ Processando CJSG TJAC: 100%|██████████| 2/2 [00:00&lt;00:00,
  'cd_acordao',
  'cd_foro',
  'classe_assunto',
+ 'classe',
+ 'assunto',
  'relator',
  'comarca',
  'orgao_julgador',
@@ -621,7 +631,7 @@ Processando CJSG TJAC: 100%|██████████| 2/2 [00:00&lt;00:00,
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>CIVIL. PROCESSO CIVIL. APELAÇÃO CÍVEL. BUSCA E APREENSÃO. ALIENAÇÃO FIDUCIÁRIA EM GARANTIA. INADIMPLEMENTO CONTRATUAL. NOTIFICAÇÃO EXTRAJUDICIAL. PURGAÇÃO DA MORA. PAGAMENTO INTEGRAL DA DÍVIDA. DECRETO-LEI Nº 911/69, ARTS. 2º, §2º, E 3º, §§1º E 2º. ALEGAÇÃO DE ABUSO DE DIREITO E VIOLAÇÃO À BOA-FÉ OB
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>EMBARGOS DE DECLARAÇÃO EM APELAÇÃO CÍVEL. AÇÃO CIVIL PÚBLICA. ESCOLA ESTADUAL INDÍGENA NISHIUAKÁ. CONSTRUÇÃO, ESTRUTURAÇÃO E EQUIPAGEM DE UNIDADE ESCOLAR. ACÓRDÃO EMBARGADO QUE, APESAR DE IDENTIFICAR CORRETAMENTE A DEMANDA NO RELATÓRIO, DESENVOLVE FUNDAMENTAÇÃO SOBRE OBJETO E FATOS ESTRANHOS AOS AUT
 </pre></div>
 </div>
 </div>
@@ -644,10 +654,10 @@ Processando CJSG TJAC: 100%|██████████| 2/2 [00:00&lt;00:00,
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 10)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 12)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Processando CJSG TJAC: 100%|██████████| 1/1 [00:00&lt;00:00, 13.16it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00, 135.34it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -672,6 +682,8 @@ Processando CJSG TJAC: 100%|██████████| 2/2 [00:00&lt;00:00,
       <th>cd_acordao</th>
       <th>cd_foro</th>
       <th>classe_assunto</th>
+      <th>classe</th>
+      <th>assunto</th>
       <th>relator</th>
       <th>comarca</th>
       <th>orgao_julgador</th>
@@ -687,6 +699,8 @@ Processando CJSG TJAC: 100%|██████████| 2/2 [00:00&lt;00:00,
       <td>2471902</td>
       <td>0</td>
       <td>Apelação Criminal / Roubo Majorado</td>
+      <td>Apelação Criminal</td>
+      <td>Roubo Majorado</td>
       <td>Desª. Denise Bonfim</td>
       <td>Rio Branco</td>
       <td>Câmara Criminal</td>
@@ -700,12 +714,14 @@ Processando CJSG TJAC: 100%|██████████| 2/2 [00:00&lt;00:00,
       <td>2469395</td>
       <td>0</td>
       <td>Apelação Criminal / Crimes de Tortura</td>
+      <td>Apelação Criminal</td>
+      <td>Crimes de Tortura</td>
       <td>Desª. Denise Bonfim</td>
       <td>Rio Branco</td>
       <td>Câmara Criminal</td>
       <td>2024-05-21</td>
       <td>2024-07-09</td>
-      <td>VV. APELAÇÃO CRIMINAL - LESÃO CORPORAL. TORTUR...</td>
+      <td>VV. APELAÇÃO CRIMINAL - LESÃO CORPORAL. TORTUR...</td>
     </tr>
     <tr>
       <th>2</th>
@@ -713,6 +729,8 @@ Processando CJSG TJAC: 100%|██████████| 2/2 [00:00&lt;00:00,
       <td>2469403</td>
       <td>0</td>
       <td>Apelação Criminal / Tráfico de Drogas e Condut...</td>
+      <td>Apelação Criminal</td>
+      <td>Tráfico de Drogas e Condutas Afins</td>
       <td>Des. Francisco Djalma</td>
       <td>Rio Branco</td>
       <td>Câmara Criminal</td>
@@ -740,7 +758,7 @@ Processando CJSG TJAC: 100%|██████████| 2/2 [00:00&lt;00:00,
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Downloaded to: C:\Users\jtrec\AppData\Local\Temp\tmpez3zkxep\cjsg\20260409100826
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Downloaded to: /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/tmp1_v8m4_z/cjsg/20261224105135_xqi4cr3f
 Files: ['cjsg_00001.html']
 </pre></div>
 </div>
@@ -755,10 +773,10 @@ Files: ['cjsg_00001.html']
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 10)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 12)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Processando CJSG TJAC: 100%|██████████| 1/1 [00:00&lt;00:00, 24.95it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00, 263.51it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -783,6 +801,8 @@ Files: ['cjsg_00001.html']
       <th>cd_acordao</th>
       <th>cd_foro</th>
       <th>classe_assunto</th>
+      <th>classe</th>
+      <th>assunto</th>
       <th>relator</th>
       <th>comarca</th>
       <th>orgao_julgador</th>
@@ -794,42 +814,48 @@ Files: ['cjsg_00001.html']
   <tbody>
     <tr>
       <th>0</th>
-      <td>0800015-29.2023.8.01.0000</td>
-      <td>2502957</td>
+      <td>0101611-84.2026.8.01.0000</td>
+      <td>2514518</td>
       <td>0</td>
-      <td>Procedimento Investigatório Criminal (PIC-MP) ...</td>
-      <td>Des. Samoel Evangelista</td>
+      <td>Processo Administrativo / Inquérito / Processo...</td>
+      <td>None</td>
+      <td>None</td>
+      <td>Des. Laudivon Nogueira</td>
       <td>Rio Branco</td>
-      <td>Tribunal Pleno Jurisdicional</td>
-      <td>2026-04-08</td>
-      <td>2026-04-09</td>
-      <td>DIREITO PENAL E PROCESSUAL PENAL. INQUÉRITO. C...</td>
+      <td>Tribunal Pleno Administrativo</td>
+      <td>2026-12-18</td>
+      <td>2026-12-21</td>
+      <td>MAGISTRATURA ESTADUAL – CONCURSO DE PROMOÇÃO –...</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>0000541-18.2022.8.01.0015</td>
-      <td>2502938</td>
+      <td>0101592-78.2026.8.01.0000</td>
+      <td>2514515</td>
       <td>0</td>
-      <td>Apelação Criminal / Homicídio Qualificado</td>
-      <td>Des. Samoel Evangelista</td>
-      <td>Mâncio Lima</td>
-      <td>Câmara Criminal</td>
-      <td>2026-04-09</td>
-      <td>2026-04-09</td>
-      <td>DIREITO PENAL E PROCESSUAL PENAL. APELAÇÃO CRI...</td>
+      <td>Processo Administrativo / Inquérito / Processo...</td>
+      <td>None</td>
+      <td>None</td>
+      <td>Des. Laudivon Nogueira</td>
+      <td>Rio Branco</td>
+      <td>Tribunal Pleno Administrativo</td>
+      <td>2026-12-21</td>
+      <td>2026-12-21</td>
+      <td>em&gt;DIREITO ADMINISTRATIVO. ORGANIZAÇÃO JUDICIÁ...</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>0000445-09.2022.8.01.0013</td>
-      <td>2502940</td>
+      <td>0101587-56.2026.8.01.0000</td>
+      <td>2514517</td>
       <td>0</td>
-      <td>Apelação Criminal / Homicídio Qualificado</td>
-      <td>Des. Samoel Evangelista</td>
-      <td>Feijó</td>
-      <td>Câmara Criminal</td>
-      <td>2026-04-09</td>
-      <td>2026-04-09</td>
-      <td>Direito Penal e Processual Penal. Apelação Cri...</td>
+      <td>Processo Administrativo / Inquérito / Processo...</td>
+      <td>None</td>
+      <td>None</td>
+      <td>Des. Laudivon Nogueira</td>
+      <td>Rio Branco</td>
+      <td>Tribunal Pleno Administrativo</td>
+      <td>2026-12-18</td>
+      <td>2026-12-21</td>
+      <td>DIREITO ADMINISTRATIVO. PROCESSO ADMINISTRATIV...</td>
     </tr>
   </tbody>
 </table>

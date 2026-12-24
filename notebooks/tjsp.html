@@ -529,7 +529,7 @@
 </div>
 <section id="buscar-no-eproc-com-fonte">
 <h3>Buscar no eproc com <code class="docutils literal notranslate"><span class="pre">fonte</span></code><a class="headerlink" href="#buscar-no-eproc-com-fonte" title="Link para este cabeçalho">¶</a></h3>
-<p>A tabela ganha a coluna <code class="docutils literal notranslate"><span class="pre">fonte</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;esaj&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;eproc&quot;</span></code>). As colunas do eproc são as do eSAJ quando há equivalente (<code class="docutils literal notranslate"><span class="pre">processo</span></code> e <code class="docutils literal notranslate"><span class="pre">vara</span></code> no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>; <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> e <code class="docutils literal notranslate"><span class="pre">relator</span></code> no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), mais <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, o identificador do documento no eproc, e <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>. Com <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>, as duas tabelas vêm uma embaixo da outra, e a coluna que só uma fonte tem fica vazia na outra.</p>
+<p>A tabela ganha a coluna <code class="docutils literal notranslate"><span class="pre">fonte</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;esaj&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;eproc&quot;</span></code>). As colunas do eproc são as do eSAJ quando há equivalente (<code class="docutils literal notranslate"><span class="pre">processo</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>, a vara, no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>; <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> e <code class="docutils literal notranslate"><span class="pre">relator</span></code> no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), mais <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, o identificador do documento no eproc, e <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>. Com <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>, as duas tabelas vêm uma embaixo da outra, e a coluna que só uma fonte tem fica vazia na outra.</p>
 <p>O eproc entrega 100 decisões por página, e só a primeira página é estável. Para trazer a busca inteira, o juscraper a parte por dia e, no dia com mais de 100 decisões, pelo órgão julgador, pela classe, pelo assunto e pelo relator, e confere cada pedaço contra a contagem que o gerou. Uma semana de “golpe do pix” no 2º grau tem cerca de 125 acórdãos e sai em poucos pedidos. Os filtros que só o eSAJ entende (as árvores de classe, assunto, vara, comarca e órgão julgador) levantam <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
@@ -545,8 +545,8 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TJSP: 100%|██████████| 4/4 [00:02&lt;00:00,  1.06it/s]
-Processando documentos: 100%|██████████| 4/4 [00:00&lt;00:00, 143.94it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando CJSG TJSP: 100%|██████████| 4/4 [00:02&lt;00:00,  1.32it/s]
+Processando documentos: 100%|██████████| 4/4 [00:00&lt;00:00, 171.82it/s]
 </pre></div>
 </div>
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>fonte
@@ -565,7 +565,7 @@ Name: count, dtype: int64
 
 <span class="n">sentencas</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"golpe do pix"</span><span class="p">,</span> <span class="n">fonte</span><span class="o">=</span><span class="s2">"eproc"</span><span class="p">,</span>
                       <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"03/11/2026"</span><span class="p">,</span> <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"03/11/2026"</span><span class="p">)</span>
-<span class="n">sentencas</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"classe"</span><span class="p">,</span> <span class="s2">"vara"</span><span class="p">,</span> <span class="s2">"relator"</span><span class="p">,</span> <span class="s2">"data_julgamento"</span><span class="p">,</span> <span class="s2">"fonte"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+<span class="n">sentencas</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"classe"</span><span class="p">,</span> <span class="s2">"orgao_julgador"</span><span class="p">,</span> <span class="s2">"relator"</span><span class="p">,</span> <span class="s2">"data_julgamento"</span><span class="p">,</span> <span class="s2">"fonte"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
@@ -593,7 +593,7 @@ Name: count, dtype: int64
       <th></th>
       <th>processo</th>
       <th>classe</th>
-      <th>vara</th>
+      <th>orgao_julgador</th>
       <th>relator</th>
       <th>data_julgamento</th>
       <th>fonte</th>
@@ -602,46 +602,46 @@ Name: count, dtype: int64
   <tbody>
     <tr>
       <th>0</th>
-      <td>4002327-20.2026.8.26.0362</td>
-      <td>PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL</td>
-      <td>Vara do Juizado Especial Cível da Comarca de M...</td>
-      <td>DAVID DE OLIVEIRA LUPPI</td>
+      <td>1000409-18.2021.8.26.0197</td>
+      <td>Procedimento Comum Cível</td>
+      <td>1ª Vara da Comarca de Francisco Morato</td>
+      <td>AUGUSTO RACHID REIS BITTENCOURT SILVA</td>
       <td>2026-11-03</td>
       <td>eproc</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>4019016-07.2026.8.26.0309</td>
-      <td>PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL</td>
-      <td>Ofício Único da 1ª e 2ª Vara do Juizado Especi...</td>
-      <td>FERNANDO BONFIETTI IZIDORO</td>
+      <td>4002876-97.2026.8.26.0081</td>
+      <td>Petição Cível</td>
+      <td>Vara do Juizado Especial Cível e Criminal da C...</td>
+      <td>RUTH DUARTE MENEGATTI</td>
       <td>2026-11-03</td>
       <td>eproc</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>4000180-49.2025.8.26.0655</td>
-      <td>PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL</td>
-      <td>Vara do Juizado Especial Cível e Criminal da C...</td>
-      <td>LUCIANE DE CARVALHO SHIMIZU</td>
+      <td>1004389-49.2024.8.26.0655</td>
+      <td>Procedimento Comum Cível</td>
+      <td>1ª Vara da Comarca de Várzea Paulista</td>
+      <td>MÁRIAM JOAQUIM</td>
       <td>2026-11-03</td>
       <td>eproc</td>
     </tr>
     <tr>
       <th>3</th>
-      <td>4068703-98.2026.8.26.0002</td>
+      <td>4001047-15.2026.8.26.0394</td>
       <td>PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL</td>
-      <td>Juizado Especial Cível Anexo UNIP - Regional I...</td>
-      <td>RENATO GRACIANO CAPELLA</td>
+      <td>Vara do Juizado Especial Cível e Criminal da C...</td>
+      <td>MELINA ALONSO SCHERMA LOCATELLI</td>
       <td>2026-11-03</td>
       <td>eproc</td>
     </tr>
     <tr>
       <th>4</th>
-      <td>4001047-15.2026.8.26.0394</td>
+      <td>4000158-39.2026.8.26.0272</td>
       <td>PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL</td>
       <td>Vara do Juizado Especial Cível e Criminal da C...</td>
-      <td>MELINA ALONSO SCHERMA LOCATELLI</td>
+      <td>ARMANDO PEREIRA DA SILVA JUNIOR</td>
       <td>2026-11-03</td>
       <td>eproc</td>
     </tr>
@@ -678,7 +678,7 @@ Name: count, dtype: int64
 <li><p><code class="docutils literal notranslate"><span class="pre">relator</span></code>: nome do juiz que proferiu a decisão</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">comarca</span></code>: comarca onde o processo tramitou</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">foro</span></code>: foro onde o processo tramitou</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">vara</span></code>: vara onde o processo tramitou</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>: a vara onde o processo tramitou</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">data_disponibilizacao</span></code>: data em que a decisão foi disponibilizada</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">decisao</span></code>: texto completo da decisão ou sentença</p></li>
 </ul>
@@ -699,10 +699,11 @@ Name: count, dtype: int64
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 14)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_47869/1770479200.py:2: DecisoesNoEprocWarning: TJSP: desde 31/03/2025, parte das decisões é dada no eproc, e o cjpg do eSAJ não as traz. Decidem no eproc, no primeiro grau, o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjpg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_97725/1770479200.py:2: DecisoesNoEprocWarning: TJSP: desde 31/03/2025, parte das decisões é dada no eproc, e o cjpg do eSAJ não as traz. Decidem no eproc, no primeiro grau, o Juizado Especial Cível desde 31/03/2025, o cível desde 21/07/2025 e a Fazenda Pública de 24/08 a 16/11/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjpg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
   dados_cjpg = tjsp.cjpg('golpe do pix', paginas=range(1,3))
-Baixando documentos: 100%|██████████| 2/2 [00:00&lt;00:00,  1.28it/s]
-Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00, 114.54it/s]
+Baixando documentos:  50%|█████     | 1/2 [00:00&lt;?, ?it/s]cjpg: página 2, tentativa 1 de 5: 500 Server Error:  for url: https://esaj.tjsp.jus.br/cjpg/trocarDePagina.do?pagina=2&amp;conversationId=
+Baixando documentos: 100%|██████████| 2/2 [00:33&lt;00:00, 33.27s/it]
+Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00, 118.15it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -733,7 +734,7 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <th>relator</th>
       <th>comarca</th>
       <th>foro</th>
-      <th>vara</th>
+      <th>orgao_julgador</th>
       <th>data_disponibilizacao</th>
       <th>decisao</th>
       <th>fonte</th>
@@ -824,8 +825,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 <li><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>: número do processo (formato CNJ)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code>: código interno do acórdão</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">cd_foro</span></code>: código do foro</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">classe</span></code>: classe processual</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">assunto</span></code>: assunto do processo</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">classe_assunto</span></code>: o texto “Classe/Assunto” do portal, como <code class="docutils literal notranslate"><span class="pre">Apelação</span> <span class="pre">Cível</span> <span class="pre">/</span> <span class="pre">Condomínio</span></code></p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">classe</span></code> e <code class="docutils literal notranslate"><span class="pre">assunto</span></code>: o <code class="docutils literal notranslate"><span class="pre">classe_assunto</span></code> separado, quando ele tem uma barra só; com duas barras ou mais, vazios, porque a classe e o assunto também podem ter barra</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">relator</span></code>: nome do relator</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">comarca</span></code>: comarca de origem</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code>: órgão julgador (ex.: “13ª Câmara de Direito Privado”)</p></li>
@@ -847,13 +848,13 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(40, 11)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(40, 13)
 </pre></div>
 </div>
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_47869/210757183.py:2: DecisoesNoEprocWarning: TJSP: desde 21/07/2025, parte das decisões é dada no eproc, e o cjsg do eSAJ não as traz. Decidem no eproc, no segundo grau, o direito privado desde 21/07/2025 e o direito público desde 24/08/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjsg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_97725/210757183.py:2: DecisoesNoEprocWarning: TJSP: desde 21/07/2025, parte das decisões é dada no eproc, e o cjsg do eSAJ não as traz. Decidem no eproc, no segundo grau, o direito privado desde 21/07/2025 e o direito público desde 24/08/2026; os processos antigos dessas áreas estão sendo levados para lá. Para buscar também no eproc, use cjsg(..., fonte="ambos"); só nele, fonte="eproc". A medição está em https://jtrecenti.github.io/juscraper/condutas-dos-sistemas.html.
   dados_cjsg = tjsp.cjsg('golpe do pix', paginas=range(1,3))
-Baixando CJSG TJSP: 100%|██████████| 2/2 [00:00&lt;00:00,  1.23it/s]
-Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00, 118.05it/s]
+Baixando CJSG TJSP: 100%|██████████| 2/2 [00:00&lt;00:00,  1.20it/s]
+Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00, 254.18it/s]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -878,6 +879,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <th>cd_acordao</th>
       <th>cd_foro</th>
       <th>classe_assunto</th>
+      <th>classe</th>
+      <th>assunto</th>
       <th>relator</th>
       <th>comarca</th>
       <th>orgao_julgador</th>
@@ -894,6 +897,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <td>21263544</td>
       <td>0</td>
       <td>Apelação Cível / Prestação de Serviços</td>
+      <td>Apelação Cível</td>
+      <td>Prestação de Serviços</td>
       <td>Hélio Marquez de Farias</td>
       <td>Paraguaçu Paulista</td>
       <td>18ª Câmara de Direito Privado</td>
@@ -908,6 +913,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <td>21263535</td>
       <td>0</td>
       <td>Apelação Cível / Bancários</td>
+      <td>Apelação Cível</td>
+      <td>Bancários</td>
       <td>Hélio Marquez de Farias</td>
       <td>Santos</td>
       <td>18ª Câmara de Direito Privado</td>
@@ -922,6 +929,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <td>21263443</td>
       <td>0</td>
       <td>Apelação Criminal / Estelionato</td>
+      <td>Apelação Criminal</td>
+      <td>Estelionato</td>
       <td>Jose Fernando Azevedo Minhoto</td>
       <td>Dracena</td>
       <td>13ª Câmara de Direito Criminal</td>
@@ -986,7 +995,7 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 <span id="retorno-2"></span><h3>Retorno<a class="headerlink" href="#id5" title="Link para este cabeçalho">¶</a></h3>
 <p>A função devolve um dicionário Python com estas chaves:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">basicos</span></code>: DataFrame com as informações básicas do processo (classe, assunto, foro, vara, juiz, data de distribuição, valor da ação)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">basicos</span></code>: DataFrame com as informações básicas do processo (classe, assunto, foro, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> (a vara), juiz, data de distribuição, valor da ação)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">partes</span></code>: DataFrame com as partes (requerente, requerido, advogados)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code>: DataFrame com o histórico de movimentações do processo (data, movimento, observação)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">peticoes_diversas</span></code>: DataFrame com as petições e os documentos protocolados</p></li>
@@ -1002,8 +1011,8 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando processos: 100%|██████████| 1/1 [00:02&lt;00:00,  2.18s/it]
-Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00, 68.16it/s]
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando processos: 100%|██████████| 1/1 [00:02&lt;00:00,  2.25s/it]
+Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00, 64.60it/s]
 </pre></div>
 </div>
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>{'basicos':                                            file_path  \
@@ -1012,7 +1021,7 @@ Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00
                      processo                    classe  \
  0  1000149-71.2024.8.26.0346  Procedimento Comum Cível   
  
-                           assunto                  foro               vara  \
+                           assunto                  foro     orgao_julgador  \
  0  Responsabilidade do Fornecedor  Foro de Martinópolis  2ª  Vara Judicial   
  
                              juiz data_distribuicao            valor_acao  \
@@ -1228,9 +1237,9 @@ Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando processos: 100%|██████████| 3/3 [00:04&lt;00:00,  1.62s/it]
-Processando arquivos: 100%|██████████| 3/3 [00:00&lt;00:00, 136.94it/s]
-/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_47869/1905175911.py:1: UserWarning: TJSPScraper.cposg: 1 consulta(s) de processo falharam. Falhas: 0003941-71.2024.8.26.0048: nao_encontrado. nao_encontrado: a consulta pública não mostra o número, que pode não existir ou estar em segredo de justiça. Eles saem no DataFrame, com o motivo em motivo_falha.
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Baixando processos: 100%|██████████| 3/3 [00:05&lt;00:00,  1.69s/it]
+Processando arquivos: 100%|██████████| 3/3 [00:00&lt;00:00, 125.35it/s]
+/var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn/T/ipykernel_97725/1905175911.py:1: UserWarning: TJSPScraper.cposg: 1 consulta(s) de processo falharam. Falhas: 0003941-71.2024.8.26.0048: nao_encontrado. nao_encontrado: a consulta pública não mostra o número, que pode não existir ou estar em segredo de justiça. Eles saem no DataFrame, com o motivo em motivo_falha.
   res = tjsp.cposg(['00221752420038260344', '10001497120248260346', '00039417120248260048'])
 </pre></div>
 </div>

@@ -98,7 +98,8 @@ fica de fora.
 
   `processo`,
   : `colecao`, `tribunal`, `relator`, `classe`,
-    `classe_sigla` e, quando a coleção os expõe, `ementa`
+    `classe_sigla`, `orgao_julgador` (a turma, a vara ou o órgão,
+    com os campos brutos mantidos) e, quando a coleção os expõe, `ementa`
     (texto sem HTML), `data_julgamento` e `data_juntada` (`date`).
     Nas coleções de decisões (todas, menos `precedentes`),
     `inteiro_teor` traz o texto inteiro da decisão, sem HTML e
@@ -246,7 +247,7 @@ Uma de `acordaos`, `sentencas`, `decisoesmonocraticas`, `precedentes`, `recursor
 Só `5` ou `10`, os tamanhos que o backend libera sem login.
 
 * **Constraints:**
-  - **func** = <function \_reject_bool at 0x7f6c0f6f0c20>
+  - **func** = <function \_reject_bool at 0x7f15f4fc8c20>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tribunais *: FiltroCsv* *= None*
@@ -254,7 +255,7 @@ Só `5` ou `10`, os tamanhos que o backend libera sem login.
 Siglas, como `TST` ou `TRT3`. Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f6c0f6f0ae0>
+  - **func** = <function \_sem_item_vazio at 0x7f15f4fc8ae0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* relator *: FiltroCsv* *= None*
@@ -262,7 +263,7 @@ Siglas, como `TST` ou `TRT3`. Um valor, uma lista ou valores separados por vírg
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f6c0f6f0ae0>
+  - **func** = <function \_sem_item_vazio at 0x7f15f4fc8ae0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* orgao_julgador *: FiltroCsv* *= None*
@@ -270,7 +271,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f6c0f6f0ae0>
+  - **func** = <function \_sem_item_vazio at 0x7f15f4fc8ae0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* classe *: FiltroCsv* *= None*
@@ -278,7 +279,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por extenso não acha nada, sem erro. Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f6c0f6f0ae0>
+  - **func** = <function \_sem_item_vazio at 0x7f15f4fc8ae0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* fase_processual *: FiltroCsv* *= None*
@@ -286,7 +287,7 @@ Siglas da classe, como `ROT` ou `ATOrd`, as da coluna `classe_sigla`; o nome por
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f6c0f6f0ae0>
+  - **func** = <function \_sem_item_vazio at 0x7f15f4fc8ae0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* prioridade *: FiltroCsv* *= None*
@@ -294,7 +295,7 @@ Um valor, uma lista ou valores separados por vírgula.
 Um valor, uma lista ou valores separados por vírgula.
 
 * **Constraints:**
-  - **func** = <function \_sem_item_vazio at 0x7f6c0f6f0ae0>
+  - **func** = <function \_sem_item_vazio at 0x7f15f4fc8ae0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### *field* tem_ementa *: [bool](https://docs.python.org/3/builtins/functions.html#bool) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
@@ -314,7 +315,7 @@ Uma de `mais_relevante`, `mais_recente`, `menos_recente`. Sem ela, `menos_recent
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f6c0f6f0ea0>
+  - **func** = <function \_ja_convertida at 0x7f15f4fc8ea0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_juntada_fim *: DataConvertida* *= None*
@@ -322,7 +323,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Sem o início, a busca envia `dataInicio=1900-01-01`, porque o backend recusa `dataFim` sozinho; fim anterior a essa data é recusado.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f6c0f6f0ea0>
+  - **func** = <function \_ja_convertida at 0x7f15f4fc8ea0>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### model_post_init(context, `/`)

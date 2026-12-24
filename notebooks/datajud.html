@@ -472,6 +472,12 @@
 </pre></div>
 </div>
 </div>
+<div class="cell_output docutils container">
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>/Users/bdcdo/.t3/worktrees/juscraper/t3-3317be93-ccbe1bde8ab90f74/.venv/lib/python3.15/site-packages/tqdm/auto.py:21: TqdmWarning: IProgress not found. Please update jupyter and ipywidgets. See https://ipywidgets.readthedocs.io/en/stable/user_install.html
+  from .autonotebook import tqdm as notebook_tqdm
+</pre></div>
+</div>
+</div>
 </div>
 <p>Quando o servidor do DataJud está sobrecarregado, a fila de buscas enche e a API pública responde devagar ou não responde. Em novembro de 2026, a consulta de um único número CNJ levou de 30 a 60 s; o índice do TJSP devolveu HTTP 429 (código de “muitas requisições”) com <code class="docutils literal notranslate"><span class="pre">es_rejected_execution_exception</span></code>; e o índice do TJRJ contou 1 processo, mas devolveu uma página vazia, porque uma parte do índice (um <em>shard</em>) recusou a busca. São falhas da fonte, não da consulta. <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code> tenta de novo quando recebe 429, 502 e 503, e levanta <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code> com a causa (tempo esgotado, código HTTP ou shards que falharam) e com os registros já recebidos em <code class="docutils literal notranslate"><span class="pre">erro.resultado</span></code>. Se as células abaixo falharem assim, rode de novo mais tarde, ou aumente o tempo limite com <code class="docutils literal notranslate"><span class="pre">jus.scraper('datajud',</span> <span class="pre">politica={'busca':</span> <span class="pre">{'timeout':</span> <span class="pre">180}})</span></code>.</p>
 <div class="cell docutils container">
@@ -486,7 +492,11 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<script type="application/vnd.jupyter.widget-view+json">{"model_id": "f48f7d062d4642e189ba42fde0e03016", "version_major": 2, "version_minor": 0}</script><script type="application/vnd.jupyter.widget-view+json">{"model_id": "6caf34975cf9451dba1fcd8f20164785", "version_major": 2, "version_minor": 0}</script><div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(2, 14)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(2, 17)
+</pre></div>
+</div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Paginando api_publica_tjsp: 1 página [00:42, 43.00s/ página]
+Paginando api_publica_tjrj: 1 página [00:17, 17.43s/ página]
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -508,6 +518,7 @@
     <tr style="text-align: right;">
       <th></th>
       <th>classe</th>
+      <th>classe_codigo</th>
       <th>processo</th>
       <th>sistema</th>
       <th>formato</th>
@@ -519,43 +530,51 @@
       <th>movimentos</th>
       <th>id</th>
       <th>nivelSigilo</th>
-      <th>orgaoJulgador</th>
+      <th>orgao_julgador</th>
+      <th>orgao_julgador_codigo</th>
+      <th>orgao_julgador_codigo_municipio_ibge</th>
       <th>assuntos</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>0</th>
-      <td>{'codigo': 241, 'nome': 'Petição Cível'}</td>
+      <td>Petição Cível</td>
+      <td>241</td>
       <td>1009216-17.2023.8.26.0016</td>
       <td>{'codigo': 3, 'nome': 'SAJ'}</td>
       <td>{'codigo': 1, 'nome': 'Eletrônico'}</td>
       <td>TJSP</td>
-      <td>2025-01-10T17:30:41.793Z</td>
+      <td>2025-08-14T23:45:57.652Z</td>
       <td>JE</td>
-      <td>2025-02-07T17:38:06.012900843Z</td>
-      <td>2023-04-26T11:27:34.000Z</td>
+      <td>2025-10-28T12:09:22.593114816Z</td>
+      <td>20230426112734</td>
       <td>[{'complementosTabelados': [{'codigo': 2, 'val...</td>
       <td>TJSP_JE_10092161720238260016</td>
       <td>0</td>
-      <td>{'codigo': 10608, 'nome': '02 VARA JUIZADO ESP...</td>
+      <td>02 VARA JUIZADO ESPECIAL CIVEL DE CENTRAL</td>
+      <td>10608</td>
+      <td>None</td>
       <td>[{'codigo': 8893, 'nome': 'Atos Processuais'}]</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>{'codigo': 202, 'nome': 'Agravo de Instrumento'}</td>
+      <td>Agravo de Instrumento</td>
+      <td>202</td>
       <td>0066575-48.2024.8.19.0000</td>
       <td>{'codigo': 8, 'nome': 'Outros'}</td>
       <td>{'codigo': 1, 'nome': 'Eletrônico'}</td>
       <td>TJRJ</td>
-      <td>2025-05-08T14:03:27.957Z</td>
+      <td>2025-08-13T10:35:41.805Z</td>
       <td>G2</td>
-      <td>2025-05-29T22:14:11.517670660Z</td>
-      <td>2024-08-16T15:07:06.000Z</td>
+      <td>2025-10-03T17:41:02.246069489Z</td>
+      <td>20240816150706</td>
       <td>[{'complementosTabelados': [{'codigo': 4, 'val...</td>
       <td>TJRJ_G2_00665754820248190000</td>
       <td>0</td>
-      <td>{'codigoMunicipioIBGE': 3304557, 'codigo': 856...</td>
+      <td>GAB DES FERNANDO FERNANDY FERNANDES</td>
+      <td>29164</td>
+      <td>3304557</td>
       <td>[{'codigo': 10499, 'nome': 'Programa de Comput...</td>
     </tr>
   </tbody>
@@ -570,7 +589,11 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<script type="application/vnd.jupyter.widget-view+json">{"model_id": "181c8814fc7344398801c334e61a07cb", "version_major": 2, "version_minor": 0}</script><script type="application/vnd.jupyter.widget-view+json">{"model_id": "805ff83e8de94bb1865870170596f972", "version_major": 2, "version_minor": 0}</script><div class="output text_html"><div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Paginando api_publica_tjsp: 1 página [00:48, 48.52s/ página]
+Paginando api_publica_tjrj: 1 página [00:33, 33.10s/ página]
+</pre></div>
+</div>
+<div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
         vertical-align: middle;
@@ -589,6 +612,7 @@
     <tr style="text-align: right;">
       <th></th>
       <th>classe</th>
+      <th>classe_codigo</th>
       <th>processo</th>
       <th>sistema</th>
       <th>formato</th>
@@ -599,41 +623,49 @@
       <th>dataAjuizamento</th>
       <th>id</th>
       <th>nivelSigilo</th>
-      <th>orgaoJulgador</th>
+      <th>orgao_julgador</th>
+      <th>orgao_julgador_codigo</th>
+      <th>orgao_julgador_codigo_municipio_ibge</th>
       <th>assuntos</th>
     </tr>
   </thead>
   <tbody>
     <tr>
       <th>0</th>
-      <td>{'codigo': 241, 'nome': 'Petição Cível'}</td>
+      <td>Petição Cível</td>
+      <td>241</td>
       <td>1009216-17.2023.8.26.0016</td>
       <td>{'codigo': 3, 'nome': 'SAJ'}</td>
       <td>{'codigo': 1, 'nome': 'Eletrônico'}</td>
       <td>TJSP</td>
-      <td>2025-01-10T17:30:41.793Z</td>
+      <td>2025-08-14T23:45:57.652Z</td>
       <td>JE</td>
-      <td>2025-02-07T17:38:06.012900843Z</td>
-      <td>2023-04-26T11:27:34.000Z</td>
+      <td>2025-10-28T12:09:22.593114816Z</td>
+      <td>20230426112734</td>
       <td>TJSP_JE_10092161720238260016</td>
       <td>0</td>
-      <td>{'codigo': 10608, 'nome': '02 VARA JUIZADO ESP...</td>
+      <td>02 VARA JUIZADO ESPECIAL CIVEL DE CENTRAL</td>
+      <td>10608</td>
+      <td>None</td>
       <td>[{'codigo': 8893, 'nome': 'Atos Processuais'}]</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>{'codigo': 202, 'nome': 'Agravo de Instrumento'}</td>
+      <td>Agravo de Instrumento</td>
+      <td>202</td>
       <td>0066575-48.2024.8.19.0000</td>
       <td>{'codigo': 8, 'nome': 'Outros'}</td>
       <td>{'codigo': 1, 'nome': 'Eletrônico'}</td>
       <td>TJRJ</td>
-      <td>2025-05-08T14:03:27.957Z</td>
+      <td>2025-08-13T10:35:41.805Z</td>
       <td>G2</td>
-      <td>2025-05-29T22:14:11.517670660Z</td>
-      <td>2024-08-16T15:07:06.000Z</td>
+      <td>2025-10-03T17:41:02.246069489Z</td>
+      <td>20240816150706</td>
       <td>TJRJ_G2_00665754820248190000</td>
       <td>0</td>
-      <td>{'codigoMunicipioIBGE': 3304557, 'codigo': 856...</td>
+      <td>GAB DES FERNANDO FERNANDY FERNANDES</td>
+      <td>29164</td>
+      <td>3304557</td>
       <td>[{'codigo': 10499, 'nome': 'Programa de Comput...</td>
     </tr>
   </tbody>
@@ -656,6 +688,110 @@
 </pre></div>
 </div>
 </div>
+<div class="cell_output docutils container">
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(300, 16)
+</pre></div>
+</div>
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Paginando api_publica_tjrj: 100%|██████████| 3/3 [01:45&lt;00:00, 35.19s/ página]
+</pre></div>
+</div>
+<div class="output text_html"><div>
+<style scoped>
+    .dataframe tbody tr th:only-of-type {
+        vertical-align: middle;
+    }
+
+    .dataframe tbody tr th {
+        vertical-align: top;
+    }
+
+    .dataframe thead th {
+        text-align: right;
+    }
+</style>
+<table border="1" class="dataframe">
+  <thead>
+    <tr style="text-align: right;">
+      <th></th>
+      <th>classe</th>
+      <th>classe_codigo</th>
+      <th>processo</th>
+      <th>sistema</th>
+      <th>formato</th>
+      <th>tribunal</th>
+      <th>dataHoraUltimaAtualizacao</th>
+      <th>grau</th>
+      <th>@timestamp</th>
+      <th>dataAjuizamento</th>
+      <th>id</th>
+      <th>nivelSigilo</th>
+      <th>orgao_julgador</th>
+      <th>orgao_julgador_codigo</th>
+      <th>orgao_julgador_codigo_municipio_ibge</th>
+      <th>assuntos</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <th>0</th>
+      <td>Ação Penal de Competência do Júri</td>
+      <td>282</td>
+      <td>0000329-89.2008.8.19.0078</td>
+      <td>{'codigo': 8, 'nome': 'Outros'}</td>
+      <td>{'codigo': 2, 'nome': 'Físico'}</td>
+      <td>TJRJ</td>
+      <td>2023-08-15T08:01:14.384Z</td>
+      <td>G1</td>
+      <td>2025-06-15T21:21:53.344048218Z</td>
+      <td>2009-11-09T00:00:00.000Z</td>
+      <td>TJRJ_282_G1_11376_00003298920088190078</td>
+      <td>0</td>
+      <td>ARMACAO DOS BUZIOS 2 VARA</td>
+      <td>11376</td>
+      <td>3300233</td>
+      <td>[{'codigo': 3370, 'nome': 'Homicídio Simples'}]</td>
+    </tr>
+    <tr>
+      <th>1</th>
+      <td>Ação Penal de Competência do Júri</td>
+      <td>282</td>
+      <td>0000488-08.2003.8.19.0078</td>
+      <td>{'codigo': 8, 'nome': 'Outros'}</td>
+      <td>{'codigo': 2, 'nome': 'Físico'}</td>
+      <td>TJRJ</td>
+      <td>2023-08-31T03:10:45.783Z</td>
+      <td>G1</td>
+      <td>2025-06-15T22:43:25.312100568Z</td>
+      <td>2003-04-01T00:00:00.000Z</td>
+      <td>TJRJ_282_G1_11376_00004880820038190078</td>
+      <td>0</td>
+      <td>ARMACAO DOS BUZIOS 2 VARA</td>
+      <td>11376</td>
+      <td>3300233</td>
+      <td>[{'codigo': 3372, 'nome': 'Homicídio Qualifica...</td>
+    </tr>
+    <tr>
+      <th>2</th>
+      <td>Ação Penal de Competência do Júri</td>
+      <td>282</td>
+      <td>0000489-07.2014.8.19.0078</td>
+      <td>{'codigo': 8, 'nome': 'Outros'}</td>
+      <td>{'codigo': 2, 'nome': 'Físico'}</td>
+      <td>TJRJ</td>
+      <td>2023-08-13T18:25:12.385Z</td>
+      <td>G1</td>
+      <td>2025-06-15T20:41:34.872734077Z</td>
+      <td>2014-01-31T00:00:00.000Z</td>
+      <td>TJRJ_282_G1_11376_00004890720148190078</td>
+      <td>0</td>
+      <td>ARMACAO DOS BUZIOS 2 VARA</td>
+      <td>11376</td>
+      <td>3300233</td>
+      <td>[{'codigo': 3372, 'nome': 'Homicídio Qualifica...</td>
+    </tr>
+  </tbody>
+</table>
+</div></div></div>
 </div>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
@@ -672,6 +808,13 @@
 </div>
 </div>
 <div class="cell_output docutils container">
+<div class="output stderr highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Paginando api_publica_tjmg:   0%|          | 0/1 [00:00&lt;?, ? página/s]DataJud: HTTP 429 em https://api-publica.datajud.cnj.jus.br/api_publica_tjmg/_search: {"error":{"root_cause":[],"type":"search_phase_execution_exception","reason":"","phase":"fetch","grouped":true,"failed_shards":[],"caused_by":{"type":"es_rejected_execution_exception","reason":"rejected execution of TimedRunnable{original=org.elasticsearch.action.search.FetchSearchPhase$1@35a8b299, creationTimeNanos=20059764187819291, startTimeNanos=0, finishTimeNanos=-1, failedOrRejected=false} on TaskExecutionTimeTrackingEsThreadPoolExecutor[name = instance-0000000003/search, queue capacity = 1000, task execution EWMA = 5.4s, total task execution time = 199.3d, org.elasticsearch.common.util.concurrent.TaskExecutionTimeTrackingEsThreadPoolExecutor@21d561c9[Running, pool size = 10, active threads = 10, queued tasks = 1001, completed tasks = 75965694]]"}},"status":429}
+HTTP 429 em POST https://api-publica.datajud.cnj.jus.br/api_publica_tjmg/_search (tentativa 1/3). Aguardando 2.00s.
+DataJud: HTTP 429 em https://api-publica.datajud.cnj.jus.br/api_publica_tjmg/_search: {"error":{"root_cause":[],"type":"search_phase_execution_exception","reason":"","phase":"fetch","grouped":true,"failed_shards":[],"caused_by":{"type":"es_rejected_execution_exception","reason":"rejected execution of TimedRunnable{original=org.elasticsearch.action.search.FetchSearchPhase$1@4b4bca63, creationTimeNanos=21758568407768985, startTimeNanos=0, finishTimeNanos=-1, failedOrRejected=false} on TaskExecutionTimeTrackingEsThreadPoolExecutor[name = instance-0000000011/search, queue capacity = 1000, task execution EWMA = 126.4ms, total task execution time = 198.9d, org.elasticsearch.common.util.concurrent.TaskExecutionTimeTrackingEsThreadPoolExecutor@4e451f9a[Running, pool size = 10, active threads = 10, queued tasks = 1000, completed tasks = 70433475]]"}},"status":429}
+HTTP 429 em POST https://api-publica.datajud.cnj.jus.br/api_publica_tjmg/_search (tentativa 2/3). Aguardando 4.00s.
+Paginando api_publica_tjmg: 100%|██████████| 1/1 [00:37&lt;00:00, 37.94s/ página]
+</pre></div>
+</div>
 <div class="output text_html"><div>
 <style scoped>
     .dataframe tbody tr th:only-of-type {
@@ -692,6 +835,7 @@
       <th></th>
       <th>processo</th>
       <th>classe</th>
+      <th>classe_codigo</th>
       <th>sistema</th>
       <th>formato</th>
       <th>tribunal</th>
@@ -701,7 +845,9 @@
       <th>dataAjuizamento</th>
       <th>id</th>
       <th>nivelSigilo</th>
-      <th>orgaoJulgador</th>
+      <th>orgao_julgador</th>
+      <th>orgao_julgador_codigo</th>
+      <th>orgao_julgador_codigo_municipio_ibge</th>
       <th>assuntos</th>
     </tr>
   </thead>
@@ -709,7 +855,8 @@
     <tr>
       <th>0</th>
       <td>1962428-07.2021.8.13.0000</td>
-      <td>{'codigo': 1032, 'nome': 'Recurso Especial'}</td>
+      <td>Recurso Especial</td>
+      <td>1032</td>
       <td>{'codigo': -1, 'nome': 'Inválido'}</td>
       <td>{'codigo': 1, 'nome': 'Eletrônico'}</td>
       <td>TJMG</td>
@@ -719,13 +866,16 @@
       <td>20220113111711</td>
       <td>TJMG_1032_G2_45131_19624280720218130000</td>
       <td>0</td>
-      <td>{'codigoMunicipioIBGE': 3123908, 'codigo': 451...</td>
+      <td>Primeira Vice-Presidência</td>
+      <td>45131</td>
+      <td>3123908</td>
       <td>[{'codigo': 12501, 'nome': 'Cirurgia'}, {'codi...</td>
     </tr>
     <tr>
       <th>1</th>
       <td>4724819-54.2020.8.13.0000</td>
-      <td>{'codigo': 1032, 'nome': 'Recurso Especial'}</td>
+      <td>Recurso Especial</td>
+      <td>1032</td>
       <td>{'codigo': -1, 'nome': 'Inválido'}</td>
       <td>{'codigo': 1, 'nome': 'Eletrônico'}</td>
       <td>TJMG</td>
@@ -735,13 +885,16 @@
       <td>20210212141120</td>
       <td>TJMG_1032_G2_45131_47248195420208130000</td>
       <td>0</td>
-      <td>{'codigoMunicipioIBGE': 3106200, 'codigo': 451...</td>
+      <td>Primeira Vice-Presidência</td>
+      <td>45131</td>
+      <td>3106200</td>
       <td>[{'codigo': 12503, 'nome': 'Urgência'}, {'codi...</td>
     </tr>
     <tr>
       <th>2</th>
       <td>5000607-03.2022.8.13.0362</td>
-      <td>{'codigo': 1032, 'nome': 'Recurso Especial'}</td>
+      <td>Recurso Especial</td>
+      <td>1032</td>
       <td>{'codigo': -1, 'nome': 'Inválido'}</td>
       <td>{'codigo': 1, 'nome': 'Eletrônico'}</td>
       <td>TJMG</td>
@@ -751,7 +904,9 @@
       <td>20231122110334</td>
       <td>TJMG_1032_G2_45131_50006070320228130362</td>
       <td>0</td>
-      <td>{'codigoMunicipioIBGE': 3136207, 'codigo': 451...</td>
+      <td>Primeira Vice-Presidência</td>
+      <td>45131</td>
+      <td>3136207</td>
       <td>[{'codigo': 12503, 'nome': 'Urgência'}]</td>
     </tr>
   </tbody>

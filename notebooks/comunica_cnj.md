@@ -27,7 +27,7 @@ df[["processo", "siglaTribunal", "tipoComunicacao", "data_disponibilizacao"]]
 ```
 
 ```myst-ansi
-Baixando páginas ComunicaCNJ: 100%|██████████| 2/2 [00:00<00:00,  2.74it/s]
+Baixando páginas ComunicaCNJ: 100%|██████████| 2/2 [00:00<00:00,  3.34it/s]
 ```
 
 `itens_por_pagina` vai de 5 a 100 (padrão 100). As datas aceitam o formato ISO (`2025-03-10`) ou o brasileiro (`10/03/2025`), e cada limite do intervalo pode ser usado sozinho.
@@ -56,7 +56,7 @@ O termo livre não encontra um processo pelo número: use `numero_processo`, com
 numero = df["processo"].iloc[0]
 df_processo = comunica.listar_comunicacoes(numero_processo=numero, paginas=1)
 print(numero, df_processo.shape)
-df_processo[["data_disponibilizacao", "siglaTribunal", "tipoComunicacao", "nomeOrgao"]].head()
+df_processo[["data_disponibilizacao", "siglaTribunal", "tipoComunicacao", "orgao_julgador"]].head()
 ```
 
 ```myst-ansi
