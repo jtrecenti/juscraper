@@ -25,6 +25,7 @@ import re
 import requests
 
 from juscraper.common.celula import texto_da_celula
+from juscraper.core.download import COLUNA_CAMINHO_ACORDAO
 from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
 from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
@@ -35,9 +36,6 @@ logger = logging.getLogger("juscraper.tjsc")
 
 PERFIL_ACORDAO = "acordao"
 """Perfil HTTP do inteiro teor, declarado em ``TJSCScraper.perfis_http``."""
-
-COLUNA_CAMINHO_ACORDAO = "caminho_acordao"
-"""Coluna do caminho do HTML em :meth:`TJSCScraper.baixar_acordaos`."""
 
 _ID_DO_EPROC = re.compile(r"[0-9]{30}")
 _ID_ANTERIOR = re.compile(r"[0-9]{1,10}")
