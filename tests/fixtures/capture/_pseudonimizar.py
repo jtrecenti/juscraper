@@ -180,16 +180,6 @@ NOME_CIVIL = re.compile(r"\s+registrad[oa](?:\(a\))? civilmente como\s+", re.I)
 ADVOGADO_PUBLICACAO = re.compile(r"(?:^|(?<=[,:()\n>]))([^,:()\n>]+?) \(OAB \d+/")
 # CPF inteiro ou mascarado ("***.190.031-**", "003.XXX.XXX-XX").
 CPF = re.compile(r"(?<![\w.])[\d*X]{3}\.[\d*X]{3}\.[\d*X]{3}-[\d*X]{2}(?![\w])")
-# O "nº" antes do número, também com a entidade do HTML ("n&ordm;", no TJRO).
-_NUMERO = r"n(?:[º°o.]|&ordm;)*"
-# CPF sem pontuação depois do rótulo: "CPF nº 41106890230".
-CPF_SOLTO = re.compile(rf"(\bCPF\s*(?:{_NUMERO})?\s*:?\s*)(\d{{11}})\b")
-# Número de OAB: "(OAB 123/SP)", "OAB GO11125-A", "OAB/PE nº 43.210", "OAB: MG 12.345", "OAB SP-123456".
-OAB = re.compile(
-    rf"(\bOAB\s*[:/-]?\s*(?:[A-Z]{{2}}\b\s*-?\s*)?(?:{_NUMERO}\s*)?(?:[A-Z]{{2}}\s*-?\s*)?)(\d[\d.]*)"
-)
-# Número de OAB em campo de JSON: "numero_oab": "8204" (Comunica CNJ).
-OAB_JSON = re.compile(r'("(?:numero_?oab|num_?oab|oab)"\s*:\s*")(\d[\d.]*)', re.I)
 
 
 def fica_no_sample(nome: str) -> bool:
@@ -203,16 +193,16 @@ _MESMA_LETRA = ("aáàâãä", "eéèêë", "iíìîï", "oóòôõö", "uúùû
 
 
 def _formas_da_letra(letra: str) -> list[str]:
-    r"""A letra, as acentuações dela e cada uma como entidade HTML, ``&#N;``, ``\uXXXX`` e mojibake."""
+    r"""A letra, as acentuações dela e cada uma como entidade HTML, ``&#N;``, ``&#xH;``, ``\uXXXX`` e mojibake."""
     grupo = next((g for g in _MESMA_LETRA if letra.lower() in g), letra.lower())
     formas = []
     for variante in dict.fromkeys(grupo + grupo.upper()):
         formas.append(re.escape(variante))
-        if ord(variante) > 127:
-            entidade = codepoint2name.get(ord(variante))
-            formas.extend(
-                (f"&#{ord(variante)};", rf"\\u{ord(variante):04x}", re.escape(variante.encode().decode("latin-1")))
-            )
+        codigo = ord(variante)
+        if codigo > 127:
+            entidade = codepoint2name.get(codigo)
+            mojibake = re.escape(variante.encode().decode("latin-1"))
+            formas.extend((rf"&#(?:{codigo}|(?i:x0*{codigo:x}));", rf"\\u(?i:{codigo:04x})", mojibake))
             if entidade:
                 formas.append(f"&{entidade};")
     return formas
@@ -220,6 +210,11 @@ def _formas_da_letra(letra: str) -> list[str]:
 
 # Tag que o portal põe em volta do termo buscado, no meio do nome.
 _TAG_DE_DESTAQUE = r"</?(?:em|b|strong|mark|span)\b[^<>]{0,200}>"
+# Um espaço do texto bruto: em branco, o espaço inseparável nas formas de :func:`_formas_da_letra` ou como ``&nbsp``
+# sem o ";", a quebra escapada no JSON ou a tag de destaque. Cada espaço casa com uma alternativa só: com duas
+# (o U+00A0 cru também é ``\s``), uma sequência de espaços que não fecha o padrão leva tempo exponencial.
+_NBSP = "|".join(forma for forma in _formas_da_letra("\xa0") if forma != "\xa0")
+_ESPACO = rf"(?:\s|&nbsp(?!;)|{_NBSP}|\\[rnt]|{_TAG_DE_DESTAQUE})"
 # Começo de nome: sem letra antes, ou logo depois da quebra ou do caractere escapados no JSON ("\nFULANA").
 ANTES_DO_NOME = r"(?:(?<!\w)|(?<=\\[nrt])|(?<=\\u[0-9a-fA-F]{4}))"
 
@@ -237,7 +232,7 @@ def padrao_do_nome(nome: str, *, tag_na_palavra: bool = False) -> str:
     pedacos = []
     for letra in re.sub(r"\s+", " ", nome):
         if letra.isspace():
-            pedacos.append(rf"(?:\s|&nbsp;?|&#160;|\\u00a0|\\[rnt]|{_TAG_DE_DESTAQUE})+")
+            pedacos.append(f"{_ESPACO}+")
         elif letra.isalpha():
             formas = _formas_da_letra(letra)
             pedacos.append(f"(?:{'|'.join(formas)})" if len(formas) > 1 else formas[0])
@@ -254,6 +249,23 @@ _TAG_NA_PALAVRA = re.compile(rf"[^\W\d_]{_SPAN_NA_PALAVRA}[^\W\d_]")
 def tem_tag_na_palavra(texto: str) -> bool:
     """Se ``texto`` tem palavra partida por tag, caso em que o nome é procurado com :func:`padrao_do_nome` lento."""
     return _TAG_NA_PALAVRA.search(texto) is not None
+
+
+# O "nº" antes do número, em qualquer grafia do texto bruto: "nº", "Nº", "N.º", "n°", "No", "n&ordm;", "N&deg;",
+# "n&#186;", "N\u00ba". O texto não é desescapado antes da troca, porque :func:`zerar_documentos` reescreve o sample.
+_NUMERO = rf"(?i:n(?:{'|'.join(_formas_da_letra('º') + _formas_da_letra('°'))}|o|\.)*)"
+# ":", "-", "/" ou o "\/" do JSON, entre espaços, depois do rótulo, da UF ou do "nº".
+_SEPARADOR = rf"{_ESPACO}*(?:(?:[:-]|\\?/){_ESPACO}*)?"
+# CPF sem pontuação depois do rótulo: "CPF nº 41106890230", "CPF/MF: 41106890230", "cpf - 41106890230".
+CPF_SOLTO = re.compile(rf"(\b(?i:cpf)(?:\\?/MF)?{_SEPARADOR}(?:{_NUMERO}{_SEPARADOR})?)(\d{{11}})\b")
+# Número de OAB: "(OAB 123/SP)", "OAB GO11125-A", "OAB/PE nº 43.210", "OAB/PA N.º 29.825", "OAB: MG 12.345",
+# "OAB SP-123456", "OAB/PA: 12.345", "OAB/PA sob o nº 12.345".
+OAB = re.compile(
+    rf"(\bOAB{_SEPARADOR}(?:[A-Z]{{2}}\b{_SEPARADOR})?(?:(?:sob(?:{_ESPACO}+o)?{_ESPACO}*)?{_NUMERO}{_SEPARADOR})?"
+    rf"(?:[A-Z]{{2}}{_SEPARADOR})?)(\d[\d.]*)"
+)
+# Número de OAB em campo de JSON: "numero_oab": "8204" (Comunica CNJ).
+OAB_JSON = re.compile(r'("(?:numero_?oab|num_?oab|oab)"\s*:\s*")(\d[\d.]*)', re.I)
 
 
 def _zerar(texto: str) -> str:

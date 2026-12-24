@@ -1,26 +1,37 @@
 """Raspador do Tribunal de Justiça do Tocantins (TJTO)."""
 from collections.abc import Mapping
 from datetime import date
+from pathlib import Path
 from typing import Any, ClassVar, Literal
 
 import numpy as np
 import pandas as pd
 import requests
 
+from juscraper.core.base import PastaDeDownloadMixin
+from juscraper.core.download import arquivo_ja_baixado, gravar_arquivo
 from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestPolicy
 from juscraper.core.waf import USER_AGENT
 from juscraper.courts._cjsg import CjsgScraper, sem_cpopg, sem_cposg
-from juscraper.utils.pagination import PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
+from juscraper.utils.lote import baixar_em_lote
+from juscraper.utils.pagination import Chamada, PastaDeRetomada, baixar_com_retomada, tabela_da_retomada
 from juscraper.utils.pagination.retomada import Retomada
 from juscraper.utils.params import apply_input_pipeline_search
 
+from .acordao import (
+    DOCUMENTO_URL,
+    LOTE_ACORDAOS,
+    PAUSA_ENTRE_DOCUMENTOS,
+    conteudo_do_documento,
+    uuid_da_linha,
+)
 from .download import _fetch_ementa, cjsg_download_manager, eh_bloqueio_waf
 from .parse import cjsg_parse_manager
-from .schemas import InputCJPGTJTO, InputCJSGTJTO
+from .schemas import InputBaixarAcordaosTJTO, InputCJPGTJTO, InputCJSGTJTO
 
 
-class TJTOScraper(CjsgScraper[InputCJSGTJTO]):
+class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
     """Raspador do Tribunal de Justiça do Tocantins."""
 
     cpopg = sem_cpopg
@@ -33,17 +44,29 @@ class TJTOScraper(CjsgScraper[InputCJSGTJTO]):
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = {
         "ementa": RequestPolicy(timeout=30, expect_json=True),
         "cjsg": RequestPolicy(timeout=60),
+        # Uma nova tentativa, a 120 s, e não em segundos: o WAF conta cada pedido.
+        "acordao": RequestPolicy(timeout=60, max_retries=2, base_backoff=PAUSA_ENTRE_DOCUMENTOS),
     }
 
-    def __init__(self, *, sleep_time: float = 1.0, politica: Mapping[str, Mapping[str, Any]] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        sleep_time: float = 1.0,
+        download_path: str | None = None,
+        politica: Mapping[str, Mapping[str, Any]] | None = None,
+    ) -> None:
         """Configura o raspador.
 
         Args:
             sleep_time: Pausa, em segundos, antes de cada página depois da
-                primeira. Default 1.
-            politica: Ajustes dos perfis HTTP ``ementa`` e ``cjsg``.
+                primeira. Default 1. Entre dois inteiros teores, vale o maior
+                entre ele e 120 s (:meth:`baixar_acordao`).
+            download_path: Pasta de :meth:`baixar_acordaos`. ``None`` usa um
+                diretório temporário.
+            politica: Ajustes dos perfis HTTP ``ementa``, ``cjsg`` e ``acordao``.
         """
         super().__init__("TJTO", sleep_time=sleep_time, politica=politica)
+        self.set_download_path(download_path)
 
     def _configure_session(self, session: requests.Session) -> None:
         super()._configure_session(session)
@@ -75,9 +98,16 @@ class TJTOScraper(CjsgScraper[InputCJSGTJTO]):
     # --- cjsg (2o grau) ---
 
     def _baixar_cjsg(self, inp: InputCJSGTJTO, retomada: Retomada | None) -> list:
-        return cjsg_download_manager(
-            inp, instancia="2", request_fn=self._request_with_retry, sleep_time=self.sleep_time, retomada=retomada
-        )
+        return self._buscar(inp, "2", retomada)
+
+    def _buscar(self, inp: InputCJSGTJTO | InputCJPGTJTO, instancia: str, retomada: Retomada | None) -> list:
+        # A busca inteira conta como um pedido no intervalo do raspador, que espaça
+        # também o inteiro teor e o ementa.php: o WAF conta os pedidos juntos.
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            return cjsg_download_manager(
+                inp, instancia=instancia, request_fn=self._request_with_retry, sleep_time=self.sleep_time,
+                retomada=retomada,
+            )
 
     def cjsg(
         self,
@@ -161,13 +191,7 @@ class TJTOScraper(CjsgScraper[InputCJSGTJTO]):
             inp,
             tribunal="TJTO",
             metodo="cjpg",
-            baixar=lambda retomada: cjsg_download_manager(
-                inp,
-                instancia="1",
-                request_fn=self._request_with_retry,
-                sleep_time=self.sleep_time,
-                retomada=retomada,
-            ),
+            baixar=lambda retomada: self._buscar(inp, "1", retomada),
         )
 
     def cjpg_parse(self, resultados_brutos: list | PastaDeRetomada) -> pd.DataFrame:
@@ -275,4 +299,107 @@ class TJTOScraper(CjsgScraper[InputCJSGTJTO]):
             >>> df = tjto.cjsg("dano moral", paginas=1)
             >>> ementa = tjto.cjsg_ementa(df["uuid"].iloc[0])
         """
-        return _fetch_ementa(self._request_with_retry, uuid)
+        with self.intervalo_entre_pedidos.pedido(self.sleep_time):
+            return _fetch_ementa(self._request_with_retry, uuid)
+
+    # --- inteiro teor ---
+
+    def baixar_acordao(self, uuid: str, diretorio: str | Path | None = None) -> str:
+        """Baixa o inteiro teor de um documento da busca, em HTML, como o portal o serve.
+
+        O botão "Inteiro Teor" da busca leva a uma página HTML (ISO-8859-1),
+        e não a um PDF. No acórdão, ela traz o voto, o acórdão, o relatório
+        e o extrato da ata, um depois do outro. O arquivo é
+        gravado como veio; o texto sai, por exemplo, com
+        ``juscraper.common.texto.html_para_texto``. Serve também às decisões
+        monocráticas e às sentenças, cujo texto já vem na busca, em
+        ``inteiro_teor``.
+
+        Um pedido por documento, a 120 s ou mais do anterior, também de uma
+        página da busca (ou ``sleep_time``, se maior). O AWS WAF do portal
+        conta as buscas e os documentos juntos: de IP de datacenter, o 6º
+        pedido recebeu o desafio mesmo com 120 s entre eles (sonda de
+        24/12/2026). Pela mesma razão, a falha do servidor tem uma nova
+        tentativa só, 120 s depois. O arquivo que já está no destino volta sem
+        pedido.
+
+        Args:
+            uuid: Coluna ``uuid`` do :meth:`cjsg` ou do :meth:`cjpg`.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
+                HTML vai para ``<diretorio>/acordaos/<uuid>.html``.
+
+        Raises:
+            UuidInvalidoError: ``uuid`` fora da forma do portal (32 dígitos
+                hexadecimais), como a célula vazia; antes do pedido. Subclasse
+                de ``ValueError``.
+            DocumentoNaoEncontradoError: O portal respondeu sem documento (corpo
+                vazio), como ao ``uuid`` que ele não conhece; nada é gravado.
+            PaginaInesperadaError: O portal respondeu com outra página.
+            BotChallengeBlockedError: O AWS WAF desafiou ou pediu CAPTCHA.
+
+        Returns:
+            Caminho do HTML gravado.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjto = jus.scraper("tjto")
+            >>> df = tjto.cjsg("dano moral", paginas=1)
+            >>> caminho = tjto.baixar_acordao(df["uuid"].iloc[0])
+        """
+        codigo = uuid_da_linha(uuid)
+        destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.html"
+        if not arquivo_ja_baixado(destino):
+            # O intervalo que a busca e o ementa.php também marcam: o WAF conta os pedidos juntos.
+            with self.intervalo_entre_pedidos.pedido(max(self.sleep_time, PAUSA_ENTRE_DOCUMENTOS)):
+                resposta = self._request_with_retry("GET", DOCUMENTO_URL, params={"uuid": codigo}, perfil="acordao")
+            gravar_arquivo(conteudo_do_documento(resposta, codigo), destino)
+        return str(destino)
+
+    def baixar_acordaos(
+        self, cjsg: pd.DataFrame, diretorio: str | Path | None = None, *, retomada: str | Path | None = None
+    ) -> pd.DataFrame:
+        """Baixa o inteiro teor de cada linha da busca, em HTML; ver :meth:`baixar_acordao`.
+
+        Um pedido por linha, na ordem da tabela, a 120 s ou mais do anterior:
+        um lote de 20 documentos leva uns 40 minutos. A linha cujo arquivo já
+        está em ``diretorio`` não faz pedido, e a falha de uma linha não
+        interrompe o lote. O bloqueio do AWS WAF encerra o lote; repita a
+        chamada com a mesma ``retomada`` depois de pelo menos 10 minutos.
+
+        Args:
+            cjsg: Saída de :meth:`cjsg` ou de :meth:`cjpg`, ou tabela com a
+                coluna ``uuid``.
+            diretorio: Pasta de destino; ``None`` usa :attr:`download_path`.
+            retomada: Pasta da coleta retomável: cada linha vai para ela assim
+                que baixada, e repetir a chamada pede só as que faltam, que
+                falharam por motivo passageiro ou cujo arquivo não está mais no
+                caminho gravado.
+
+        Raises:
+            pydantic.ValidationError: ``cjsg`` que não é ``DataFrame``, ou
+                ``diretorio`` ou ``retomada`` de tipo errado; nada é pedido.
+            PastaRecusadaError: Pasta de ``retomada`` de outra tabela.
+
+        Returns:
+            As linhas da entrada com ``caminho_acordao`` (``None`` na falha) e
+                ``motivo_falha``: ``entrada_invalida``, ``nao_encontrado``,
+                ``resposta_inesperada`` ou um motivo de rede de
+                :data:`~juscraper.core.failures.MOTIVOS_FALHA`, num
+                ``UserWarning`` ao fim. O primeiro ``bloqueio_anti_bot`` ou
+                ``erro_de_gravacao`` encerra o lote, e as linhas seguintes saem
+                com ele, sem pedido.
+
+        Examples: Exemplo
+            >>> import juscraper as jus
+            >>> tjto = jus.scraper("tjto")
+            >>> df = tjto.cjsg("dano moral", paginas=1)
+            >>> df = tjto.baixar_acordaos(df.head(3), diretorio="tjto", retomada="tjto_acordaos")
+        """
+        inp = InputBaixarAcordaosTJTO(cjsg=cjsg, diretorio=diretorio, retomada=retomada)
+        return baixar_em_lote(
+            inp.cjsg,
+            lambda linha: self.baixar_acordao(linha.uuid, inp.diretorio),
+            LOTE_ACORDAOS,
+            Chamada("TJTO", "TJTOScraper.baixar_acordaos"),
+            inp=inp,
+        )

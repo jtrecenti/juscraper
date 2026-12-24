@@ -1,12 +1,20 @@
-"""Schemas do ``cjsg``, do ``cjpg`` e do ``cjsg_ementa`` do TJTO."""
+"""Schemas do ``cjsg``, do ``cjpg``, do ``cjsg_ementa`` e do ``baixar_acordaos`` do TJTO."""
 from __future__ import annotations
 
 from datetime import date
 from typing import ClassVar, Literal
 
+import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
-from ...schemas import DataJulgamentoMixin, OutputCJSGBase, OutputRelatoriaMixin, RetomadaMixin, SearchBase
+from ...schemas import (
+    DataJulgamentoMixin,
+    DiretorioMixin,
+    OutputCJSGBase,
+    OutputRelatoriaMixin,
+    RetomadaMixin,
+    SearchBase,
+)
 
 
 class _InputFiltrosTJTO(SearchBase, DataJulgamentoMixin, RetomadaMixin):
@@ -62,3 +70,18 @@ class InputCjsgEmentaTJTO(BaseModel):
         extra="forbid",
         arbitrary_types_allowed=True,
     )
+
+
+class InputBaixarAcordaosTJTO(DiretorioMixin, RetomadaMixin):
+    """Filtros de :meth:`TJTOScraper.baixar_acordaos`."""
+
+    cjsg: pd.DataFrame
+
+    model_config = ConfigDict(extra="forbid", arbitrary_types_allowed=True)
+
+
+class OutputBaixarAcordaosTJTO(OutputCJSGTJTO):
+    """Colunas de :meth:`TJTOScraper.baixar_acordaos`: as do :class:`OutputCJSGTJTO`, o HTML e o motivo."""
+
+    caminho_acordao: str | None = None
+    motivo_falha: str | None = None

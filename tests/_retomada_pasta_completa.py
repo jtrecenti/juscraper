@@ -73,6 +73,7 @@ from tests.tjrr import _cjsg_contract as tjrr
 from tests.tjrr._helpers import add_get_initial, add_page_2_ajax
 from tests.tjsp import _acordao_contract as tjsp_acordao
 from tests.tjsp import _sentenca_contract as tjsp_sentenca
+from tests.tjto import _acordao_contract as tjto_acordao
 from tests.tjto._cjsg_contract import _add_post as tjto_add_post
 from tests.trf1 import _cposg_contract as trf1_cposg
 from tests.trf3 import _api as trf3_api
@@ -91,6 +92,13 @@ def _stm_baixar_inteiros_teores(_mocker) -> Chamada:
     return lambda pasta: jus.scraper("stm", sleep_time=0).baixar_inteiros_teores(
         cjsg, pasta.parent / "destino", retomada=pasta
     )
+
+
+def _tjto_baixar_acordaos(_mocker) -> Chamada:
+    tjto_acordao.registrar(tjto_acordao.UUID)
+    cjsg = tjto_acordao.tabela(tjto_acordao.UUID)
+    # O destino fica fora da pasta: o HTML já gravado não pede nada, e a pasta é que tem de dispensar o pedido.
+    return lambda pasta: jus.scraper("tjto").baixar_acordaos(cjsg, pasta.parent / "destino", retomada=pasta)
 
 
 def _acordao_por_processo(sigla: str, cenario: str, cnj: str, julgamento: str) -> Callable[[Any], Chamada]:
@@ -155,6 +163,7 @@ def _stf_baixar_pecas(_mocker) -> Chamada:
 DOWNLOADS_EM_LOTE: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     ("stf", "baixar_pecas"): _stf_baixar_pecas,
     ("stm", "baixar_inteiros_teores"): _stm_baixar_inteiros_teores,
+    ("tjto", "baixar_acordaos"): _tjto_baixar_acordaos,
     ("tjac", "baixar_acordaos_por_processo"): _acordao_por_processo(
         "tjac", "dois_acordaos", TJAC_PROCESSO, "13/04/2026"
     ),

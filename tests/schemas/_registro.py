@@ -117,6 +117,7 @@ EXPECTED_COURT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjsc", "cjsg"): ("juscraper.courts.tjsc.schemas", "InputCJSGTJSC"),
     ("tjto", "cjsg"): ("juscraper.courts.tjto.schemas", "InputCJSGTJTO"),
     ("tjto", "cjpg"): ("juscraper.courts.tjto.schemas", "InputCJPGTJTO"),
+    ("tjto", "baixar_acordaos"): ("juscraper.courts.tjto.schemas", "InputBaixarAcordaosTJTO"),
     ("tjto", "cjsg_ementa"): (
         "juscraper.courts.tjto.schemas",
         "InputCjsgEmentaTJTO",
@@ -240,6 +241,7 @@ EXPECTED_COURT_OUTPUT_SCHEMAS: dict[tuple[str, str], tuple[str, str]] = {
     ("tjsc", "cjsg"): ("juscraper.courts.tjsc.schemas", "OutputCJSGTJSC"),
     ("tjto", "cjsg"): ("juscraper.courts.tjto.schemas", "OutputCJSGTJTO"),
     ("tjto", "cjpg"): ("juscraper.courts.tjto.schemas", "OutputCJPGTJTO"),
+    ("tjto", "baixar_acordaos"): ("juscraper.courts.tjto.schemas", "OutputBaixarAcordaosTJTO"),
     ("trf1", "cpopg"): ("juscraper.courts.trf1.schemas", "OutputCpopgTRF1"),
     ("trf1", "cposg"): ("juscraper.courts.trf1.schemas", "OutputCposgTRF1"),
     ("trf3", "cpopg"): ("juscraper.courts.trf3.schemas", "OutputCpopgTRF3"),

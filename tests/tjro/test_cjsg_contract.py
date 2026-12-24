@@ -32,7 +32,7 @@ def test_cjsg_parse_traz_a_chave_do_documento_sem_deduplicar():
 
 @responses.activate
 def test_cjsg_filtro_padrao_vai_em_tipo_raw(mocker):
-    """A página 1 sai com ``from=0`` e o filtro padrão em ``tipo.raw``."""
+    """A página 1 sai com ``from=0`` e o filtro padrão, a ementa e o acórdão, em ``tipo.raw``."""
     mocker.patch("time.sleep")
     _add_page("mandado de seguranca", 1, "cjsg/single_page.json")
 
@@ -41,7 +41,7 @@ def test_cjsg_filtro_padrao_vai_em_tipo_raw(mocker):
     # O matcher deriva o esperado de ``build_cjsg_payload``; a chave do filtro
     # se confere no corpo enviado, para não depender do próprio builder.
     campos = corpo_json_enviado(responses.calls[0].request)["fields"]
-    assert campos["tipo.raw"] == ["EMENTA"]
+    assert campos["tipo.raw"] == ["EMENTA", "ACÓRDÃO"]
     assert "tipo" not in campos
 
 
@@ -59,7 +59,7 @@ def test_cjsg_corpo_da_pagina_2(mocker):
     assert corpo_json_enviado(responses.calls[0].request) == {
         "from": 10,
         "size": 10,
-        "fields": {"tipo.raw": ["EMENTA"], "query": "dano moral"},
+        "fields": {"tipo.raw": ["EMENTA", "ACÓRDÃO"], "query": "dano moral"},
         "sort": [{"_score": "desc"}, {"dtjulgamento": "desc"}],
         "token": "",
         "highlight": {

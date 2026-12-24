@@ -1,11 +1,12 @@
 """Lê o HTML da pesquisa de jurisprudência do TJRR."""
 import re
 
+import lxml.html
 import pandas as pd
 
 from juscraper.common.avisos import avisar
 from juscraper.common.cnj import format_cnj
-from juscraper.common.texto import normalizar_texto
+from juscraper.common.texto import html_para_texto, normalizar_texto
 from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
 from juscraper.core.tabelas import coerce_br_date_columns
 
@@ -59,8 +60,39 @@ def _coluna_do_titulo(titulo: str) -> str | None:
     return next((coluna for trecho, coluna in _COLUNA_POR_TITULO.items() if trecho in titulo), None)
 
 
+def _ementa(text_div: HtmlElement) -> str:
+    """A ementa sem cortar cada pedaço do texto, como faria ``strip=True``.
+
+    O portal marca os termos da busca com ``<mark>``, e ``SIMPLES.
+    <mark>DANO</mark> <mark>MORAL</mark> NÃO`` saía ``SIMPLES.DANOMORALNÃO``.
+    """
+    return normalizar_texto(element_text(text_div)).strip()
+
+
+# O acordeão "INTEIRO TEOR" do acórdão traz o texto inteiro numa ``div`` oculta,
+# ao lado do ``iframe`` do PDF, até a assinatura do relator. O da monocrática só
+# traz o ``iframe``, que o navegador preenche com o PDF por AJAX (#1326), e o
+# processo em segredo de justiça vem sem o acordeão.
+_INTEIRO_TEOR_CSS = 'div.ui-accordion-content div[style^="display:none"]'
+
+
+def _inteiro_teor(div: HtmlElement) -> str | None:
+    """O inteiro teor do acórdão, com um parágrafo por linha; ``None`` sem a ``div`` oculta.
+
+    De 2015 a 2025, o texto separa as linhas com ``<br>``, que viram quebras;
+    em parte dos de 2026, e nos mais antigos, só com espaços, e ele sai numa
+    linha só.
+    """
+    oculta = css_first(div, _INTEIRO_TEOR_CSS)
+    if oculta is None:
+        return None
+    # Serializada inteira, e não por ``inner_html``, que devolve o texto do nó
+    # sem escapar: o ``&lt;`` do portal viraria uma tag para o ``html_para_texto``.
+    return html_para_texto(lxml.html.tostring(oculta, encoding="unicode", with_tail=False)) or None
+
+
 def _parse_result_div(div: HtmlElement) -> dict:
-    """Os campos de um resultado da página."""
+    """Os campos de um resultado da página; vazio se ele não traz nenhum campo conhecido."""
     result = {}
     for field in css_select(div, "div.docParagrafo"):
         title_div = css_first(field, "div.docTitulo")
@@ -74,37 +106,60 @@ def _parse_result_div(div: HtmlElement) -> dict:
         coluna = _coluna_do_titulo(title)
         if coluna is None:
             continue
-        text = element_text(text_div, strip=True)
-        result[coluna] = normalizar_texto(text) if coluna == "ementa" else text
+        result[coluna] = _ementa(text_div) if coluna == "ementa" else element_text(text_div, strip=True)
 
+    if result:
+        result["inteiro_teor"] = _inteiro_teor(div)
+        result["tipo_decisao"] = _tipo_decisao(div)
     return result
+
+
+def _acordao_sem_texto(div: HtmlElement, registro: dict) -> bool:
+    """Acórdão fora de segredo de justiça sem ``inteiro_teor``, que o portal sempre trouxe."""
+    return (
+        registro["tipo_decisao"] == "acordao"
+        and registro["inteiro_teor"] is None
+        and css_first(div, "span.segredoJustica") is None
+    )
 
 
 # Colunas principais, na ordem do DataFrame, e as da busca sem resultado. Com
 # resultados, as colunas saem dos rótulos que cada decisão traz.
 _COLUNAS = [
     "processo", "classe", "relator", "orgao_julgador", "data_julgamento",
-    "data_publicacao", "ementa", "tipo_decisao",
+    "data_publicacao", "ementa", "inteiro_teor", "tipo_decisao",
 ]
+
+
+def _ler_pagina(html: str) -> tuple[list[dict], int]:
+    """Os resultados de uma página e quantos são acórdãos fora de segredo de justiça sem ``inteiro_teor``."""
+    registros, sem_texto = [], 0
+    for div in css_select(parse_html(html), 'div[id^="resultados"]'):
+        registro = _parse_result_div(div)
+        if registro:
+            registros.append(registro)
+            if _acordao_sem_texto(div, registro):
+                sem_texto += 1
+    return registros, sem_texto
 
 
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """Uma linha por decisão das páginas HTML.
 
     ``tipo_decisao`` sai ``None``, com ``UserWarning``, quando a linha não diz
-    a tabela de origem.
+    a tabela de origem. O acórdão fora de segredo de justiça sem
+    ``inteiro_teor`` também avisa: de 2009 a 2026, todos o traziam (#1326), e
+    a falta indica que o portal mudou a página.
 
     Args:
         resultados_brutos: Páginas HTML, uma string por página.
     """
-    registros = []
+    registros: list[dict] = []
+    acordaos_sem_texto = 0
     for html in resultados_brutos:
-        doc = parse_html(html)
-        for div in css_select(doc, 'div[id^="resultados"]'):
-            registro = _parse_result_div(div)
-            if registro:
-                registro["tipo_decisao"] = _tipo_decisao(div)
-                registros.append(registro)
+        da_pagina, sem_texto = _ler_pagina(html)
+        registros.extend(da_pagina)
+        acordaos_sem_texto += sem_texto
 
     if not registros:
         return pd.DataFrame(columns=_COLUNAS)
@@ -115,6 +170,11 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         avisar(
             f"TJRR: {sem_tipo} de {len(df)} linha(s) sem tipo_decisao: a linha não "
             "indica se veio da tabela de acórdãos ou da de decisões monocráticas."
+        )
+    if acordaos_sem_texto:
+        avisar(
+            f"TJRR: {acordaos_sem_texto} acórdão(s) fora de segredo de justiça sem inteiro_teor: a "
+            "página não traz o texto oculto do acordeão \"INTEIRO TEOR\", que o parser lê."
         )
 
     coerce_br_date_columns(df, ["data_julgamento", "data_publicacao"])

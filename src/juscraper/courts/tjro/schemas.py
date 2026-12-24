@@ -18,6 +18,9 @@ from ...schemas import (
     SemItemVazio,
 )
 
+# Preenchido no schema, e não no pedido, para entrar na identidade da ``retomada`` (``test_cjsg_schema.py``).
+TIPO_PADRAO = ("EMENTA", "ACÓRDÃO")
+
 
 class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMixin):
     """Filtros de :meth:`TJROScraper.cjsg`."""
@@ -25,10 +28,11 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
     tipo: Annotated[list | None, SemItemVazio] = Field(
-        default=None,
-        description="Tipos de documento, em maiúsculas e com acento: ``EMENTA`` (sem valor), ``ACÓRDÃO``, "
-        "``DECISÃO``, ``SENTENÇA`` e ``VOTO``. ``ACORDAO`` ou ``ementa`` devolvem zero resultados. Os tipos que "
-        "não são ``EMENTA`` trazem o documento inteiro, na coluna ``inteiro_teor``.",
+        default_factory=lambda: list(TIPO_PADRAO),
+        description="Tipos de documento, em maiúsculas e com acento: ``EMENTA``, ``ACÓRDÃO``, ``DECISÃO``, "
+        "``SENTENÇA`` e ``VOTO``; sem valor, ``[\"EMENTA\", \"ACÓRDÃO\"]``. ``ACORDAO`` ou ``ementa`` devolvem zero "
+        "resultados. Os tipos que não são ``EMENTA`` trazem o documento inteiro, na coluna ``inteiro_teor``; só as "
+        "ementas, ``[\"EMENTA\"]``.",
     )
     numero_processo: str | None = Field(default=None, description="Número CNJ, com ou sem a máscara.")
     relator: str | None = Field(
@@ -51,6 +55,11 @@ class InputCJSGTJRO(SearchBase, DataJulgamentoMixin, AutoChunkMixin, RetomadaMix
     termo_exato: bool = Field(
         default=False, description="Põe ``pesquisa`` entre aspas; termo que já traz aspas vai como veio."
     )
+
+    @field_validator("tipo")
+    @classmethod
+    def _tipo_padrao(cls, valor: list | None) -> list:
+        return list(TIPO_PADRAO) if valor is None else valor
 
     @field_validator("numero_processo")
     @classmethod

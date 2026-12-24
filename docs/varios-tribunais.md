@@ -35,7 +35,7 @@ Essas colunas estão sempre na tabela, mesmo vazias. O tribunal que não traz um
 
 Mesmo nome não quer dizer mesmo valor. A classe sai "Apelação Cível" num tribunal, "APELAÇÃO CÍVEL" em outro e "AC - Apelação Cível" num terceiro, e a `ementa` de alguns portais traz a decisão inteira (o TJBA, por exemplo). Confira os valores antes de comparar tribunais.
 
-O TJRS já trazia uma coluna `tribunal`, com o nome por extenso ("Tribunal de Justiça do RS"). Na tabela de `jus.cjsg`, ela se chama `nome_tribunal`.
+O nome por extenso do TJRS ("Tribunal de Justiça do RS") sai em `nome_tribunal`, como no `cjsg` do próprio TJRS.
 
 ## Os parâmetros
 
@@ -117,7 +117,7 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJPR | Acórdãos e monocráticas, sem os precedentes da Corte IDH | até 50 | Sem regra documentada |
 | TJRJ | Acórdãos e monocráticas de 2ª instância, **só do ano corrente** (`ano_inicio`, `ano_fim`) | 10 | Sem regra documentada |
 | TJRN | Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos | 10 | Na ementa; ignora "e" e "ou" minúsculos |
-| TJRO | Só ementas, de 2º grau | 10 | `termo_exato` põe aspas |
+| TJRO | Ementas e acórdãos de 2º grau, cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia | 10 | `termo_exato` põe aspas |
 | TJRR | Acórdãos e monocráticas | até 20 | Na ementa |
 | TJRS | Sem filtro de tipo nem de instância | 10 | Na ementa; aspas sem fechar dão erro do portal |
 | TJSC | Sem filtro de tipo; inclui turmas recursais | 10 | Na ementa |

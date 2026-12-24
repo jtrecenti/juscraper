@@ -16,7 +16,10 @@ from ._util import dump, samples_dir_for, sessao_de_captura, truncar_campos
 
 logger = logging.getLogger(__name__)
 
-# O parser lê só ``conteudo`` (a ementa); ``documento`` traz o inteiro teor, ~56 KB por acórdão.
+# ``documento`` traz o acórdão inteiro (``inteiro_teor``), ~56 KB por acórdão, e ``conteudo``, a ementa
+# (``ementa``) ou, nas monocráticas, a decisão inteira. Só as amostras com ``truncar=True`` os cortam; nelas,
+# os 500 caracteres de ``documento`` são a imagem do brasão, em base64, e ``inteiro_teor`` sai vazio. O texto
+# inteiro fica nas demais (``_TJMT_TEXTOS_INTEIROS`` em ``tests/test_ementa_paragrafos.py``).
 _TRUNCAR = {"documento": 500, "conteudo": 1500}
 
 
