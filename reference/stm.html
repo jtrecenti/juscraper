@@ -1144,20 +1144,6 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 </dl>
 </dd></dl>
 
-<dl class="py property">
-<dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.download_path">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">download_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.download_path" title="Link para esta definição">¶</a></dt>
-<dd><p>Diretório de download; sem caminho informado, um temporário criado na primeira leitura.</p>
-</dd></dl>
-
-<dl class="py property">
-<dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.intervalo_entre_pedidos">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">intervalo_entre_pedidos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IntervaloEntrePedidos</span></span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.intervalo_entre_pedidos" title="Link para esta definição">¶</a></dt>
-<dd><p>O intervalo que separa a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> ou mais os pedidos da instância ao portal.</p>
-<p>Um por instância, compartilhado entre threads; usado em
-<code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">....pedido(self.sleep_time):</span></code>; a subclasse não cria o seu.</p>
-</dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.pautas_parse">
 <span class="sig-name descname"><span class="pre">pautas_parse</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">resultados_brutos</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.pautas_parse" title="Link para esta definição">¶</a></dt>
@@ -1176,6 +1162,20 @@ num <code class="docutils literal notranslate"><span class="pre">UserWarning</sp
 <dd class="field-even"><p><a class="reference external" href="https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame" title="(em pandas v3.1)"><em>DataFrame</em></a></p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.download_path">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">download_path</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.download_path" title="Link para esta definição">¶</a></dt>
+<dd><p>Diretório de download; sem caminho informado, um temporário criado na primeira leitura.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.intervalo_entre_pedidos">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">intervalo_entre_pedidos</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IntervaloEntrePedidos</span></span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.intervalo_entre_pedidos" title="Link para esta definição">¶</a></dt>
+<dd><p>O intervalo que separa a <code class="docutils literal notranslate"><span class="pre">sleep_time</span></code> ou mais os pedidos da instância ao portal.</p>
+<p>Um por instância, compartilhado entre threads; usado em
+<code class="docutils literal notranslate"><span class="pre">with</span> <span class="pre">....pedido(self.sleep_time):</span></code>; a subclasse não cria o seu.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -1311,8 +1311,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _acordao at 0x7faabd6cc680&gt;</p></li>
-<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7faabd6cc720&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _acordao at 0x7fbe865b0900&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7fbe865b09a0&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1422,7 +1422,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7faabd6cc5e0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7fbe865b0860&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1492,7 +1492,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7faabd6cc5e0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7fbe865b0860&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1600,9 +1600,9 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.listar_sessoes_parse"><code class="docutils literal notranslate"><span class="pre">STMScraper.listar_sessoes_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.pautas"><code class="docutils literal notranslate"><span class="pre">STMScraper.pautas()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.pautas_download"><code class="docutils literal notranslate"><span class="pre">STMScraper.pautas_download()</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.pautas_parse"><code class="docutils literal notranslate"><span class="pre">STMScraper.pautas_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.download_path"><code class="docutils literal notranslate"><span class="pre">STMScraper.download_path</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.intervalo_entre_pedidos"><code class="docutils literal notranslate"><span class="pre">STMScraper.intervalo_entre_pedidos</span></code></a></li>
-<li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.pautas_parse"><code class="docutils literal notranslate"><span class="pre">STMScraper.pautas_parse()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.set_download_path"><code class="docutils literal notranslate"><span class="pre">STMScraper.set_download_path()</span></code></a></li>
 </ul>
 </li>

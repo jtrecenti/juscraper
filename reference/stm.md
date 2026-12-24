@@ -502,17 +502,6 @@ Baixa a pauta de cada sessão, com os argumentos de [`pautas()`](#juscraper.cour
 * **Tipo de retorno:**
   [list](https://docs.python.org/3/builtins/stdtypes.html#list)[*ConsultaDePauta*] | [str](https://docs.python.org/3/builtins/stdtypes.html#str)
 
-#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
-
-Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
-
-#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
-
-O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
-
-Um por instância, compartilhado entre threads; usado em
-`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
-
 #### pautas_parse(resultados_brutos)
 
 Lê o que [`pautas_download()`](#juscraper.courts.stm.client.STMScraper.pautas_download) baixou.
@@ -525,6 +514,17 @@ Lê o que [`pautas_download()`](#juscraper.courts.stm.client.STMScraper.pautas_d
   [**PaginaInesperadaError**](excecoes.md#juscraper.core.exceptions.PaginaInesperadaError) – Página que não é a lista do eproc.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+#### *property* download_path *: [str](https://docs.python.org/3/builtins/stdtypes.html#str)*
+
+Diretório de download; sem caminho informado, um temporário criado na primeira leitura.
+
+#### *property* intervalo_entre_pedidos *: IntervaloEntrePedidos*
+
+O intervalo que separa a `sleep_time` ou mais os pedidos da instância ao portal.
+
+Um por instância, compartilhado entre threads; usado em
+`with ....pedido(self.sleep_time):`; a subclasse não cria o seu.
 
 #### set_download_path(path)
 
@@ -619,8 +619,8 @@ Filtros de `STMScraper.baixar_modais()`.
 * **Constraints:**
   - **tipo_do_item** = <class ‘str’>
   - **id_solto** = True
-  - **item** = <function \_acordao at 0x7fe9d0cda160>
-  - **tabela** = <function \_acordaos_da_tabela at 0x7fe9d0cda200>
+  - **item** = <function \_acordao at 0x7fd6212e25c0>
+  - **tabela** = <function \_acordaos_da_tabela at 0x7fd6212e2660>
 
 #### *field* tipos *: [list](https://docs.python.org/3/builtins/stdtypes.html#list)[TipoModal] | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -690,7 +690,7 @@ Filtros de `STMScraper.movimentacoes()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7fe9d0cda0c0>
+  - **item** = <function \_celula at 0x7fd6212e2520>
 
 #### model_post_init(context, `/`)
 
@@ -736,7 +736,7 @@ Filtros de `STMScraper.pautas()`.
   - **tipo_do_item** = str | None
   - **recusa** = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_celula at 0x7fe9d0cda0c0>
+  - **item** = <function \_celula at 0x7fd6212e2520>
 
 #### model_post_init(context, `/`)
 
