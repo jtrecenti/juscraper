@@ -166,7 +166,7 @@ CASOS = {
         lambda paginas: [oraculo(e) for e in _hits(paginas, "inteiro_teor")],
         com_paragrafos=4,
     ),
-    # O texto vem sem HTML, com os parágrafos em ``\n`` e linhas só de espaço, que saem; a monocrática, numa linha.
+    # Texto puro, sem HTML, com os parágrafos em ``\n`` e linhas só de espaço, que saem; a monocrática, numa linha.
     "tjdft-cjsg-inteiro-teor": Caso(
         _tjdft,
         lambda registros: [linha["inteiro_teor"] for linha in tjdft_parse.cjsg_parse(registros)],

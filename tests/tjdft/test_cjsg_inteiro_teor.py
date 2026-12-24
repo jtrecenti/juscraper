@@ -14,7 +14,7 @@ import responses
 
 import juscraper as jus
 from juscraper.courts.tjdft.download import build_cjsg_payload
-from juscraper.courts.tjdft.parse import cjsg_tabela
+from juscraper.courts.tjdft.parse import cjsg_parse, cjsg_tabela
 from juscraper.courts.tjdft.schemas import InputCJSGTJDFT
 from tests._helpers import load_sample
 from tests.tjdft._cjsg_contract import _add_page
@@ -105,8 +105,31 @@ def test_coluna_crua_inteiro_teor_nao_sai_na_tabela(sample):
         assert pd.isna(texto) == (not bruto.get("inteiroTeor")), bruto["uuid"]
 
 
-def test_amostras_comuns_trazem_monocraticas_com_texto_e_acordaos_sem():
-    """As amostras gravadas antes de #1329 servem ao teste acima: acórdãos sem o texto e monocráticas com ele."""
-    registros = _resposta("com_decisoes_monocraticas.json")["registros"]
+def test_acordao_sem_inteiro_teor_sai_com_a_coluna_vazia():
+    """O acórdão que a API marca com ``possuiInteiroTeor=False`` vem sem a chave ``inteiroTeor``."""
+    registro = _resposta("inteiro_teor_completo_acordao.json")["registros"][0]
+    registro = {chave: valor for chave, valor in registro.items() if chave != "inteiroTeor"}
 
-    assert {(r["base"], bool(r.get("inteiroTeor"))) for r in registros} == {("acordaos", False), ("decisoes", True)}
+    linha = cjsg_parse([{**registro, "possuiInteiroTeor": False}])[0]
+
+    assert linha["inteiro_teor"] is None
+    assert "inteiroTeor" not in linha
+
+
+_PARECE_HTML = "Em <https://www.tjdft.jus.br/x>. Art. 1&sect; e x<y e z>w"
+
+
+@pytest.mark.parametrize(
+    ("bruto", "esperado"),
+    [
+        ("A\n \n    \nB  C\r\nD\xa0E", "A\nB C\nD E"),
+        # Texto puro: o que parece tag ou entidade fica como veio.
+        (_PARECE_HTML, _PARECE_HTML),
+        ("  \n ", None),
+        ("", None),
+    ],
+)
+def test_inteiro_teor_le_texto_puro(bruto, esperado):
+    linha = cjsg_parse([{"processo": "1", "inteiroTeor": bruto}])[0]
+
+    assert linha["inteiro_teor"] == esperado

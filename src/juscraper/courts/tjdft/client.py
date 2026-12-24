@@ -87,8 +87,9 @@ class TJDFTScraper(CjsgScraper[InputCJSGTJDFT]):
                 vira 28/10/2026, e ``2026-11-14T00:56:36.000Z``, 13/11/2026 21:56:36
                 em ``data_hora_publicacao``); nas monocráticas (``base == "decisoes"``),
                 ``data_julgamento`` fica vazia. ``inteiro_teor`` traz o texto inteiro
-                do acórdão ou da monocrática, um parágrafo por linha, até a assinatura,
-                e fica vazio no acórdão que a API marca com ``possuiInteiroTeor=False``.
+                do acórdão, um parágrafo por linha, ou da monocrática, numa linha só,
+                como a API a manda, até a assinatura; fica vazio no acórdão que a API
+                marca com ``possuiInteiroTeor=False``.
                 No acórdão, ``ementa`` é a ementa, e ``decisao``, só a linha do
                 resultado ("NEGAR PROVIMENTO. UNÂNIME."); na monocrática, ``ementa``
                 repete o texto inteiro, numa linha só.

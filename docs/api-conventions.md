@@ -962,8 +962,9 @@ df = df.rename(columns={
 
 ### TJDFT `cjsg`: o texto inteiro em `inteiro_teor` (depois da 0.7.0)
 
-O texto inteiro das decisões sai na coluna `inteiro_teor`, um parágrafo por
-linha. Nos acórdãos, ele é novo: a busca passa a pedir o texto à API, que antes
+O texto inteiro das decisões sai na coluna `inteiro_teor`: o dos acórdãos, um
+parágrafo por linha, e o das monocráticas, numa linha só, como a API o manda.
+Nos acórdãos, ele é novo: a busca passa a pedir o texto à API, que antes
 mandava só a ementa e, em `decisao`, a linha do resultado. Nas monocráticas, o
 texto já vinha numa coluna `inteiroTeor`, com o nome da API, que sai da tabela.
 `ementa` e `decisao` não mudam. Não há ciclo de deprecação: a coluna não tem
