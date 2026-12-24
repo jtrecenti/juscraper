@@ -19,7 +19,8 @@ from typing import Any
 import requests
 
 import juscraper as jus
-from juscraper.courts.tse.client import INTERVALO_BUSCA
+from juscraper.core.token_no_navegador import ChromeDoCaptcha
+from juscraper.courts.tse.client import HCAPTCHA_DO_TSE, INTERVALO_BUSCA
 from juscraper.courts.tse.download import (
     CABECALHOS_DA_BUSCA,
     CATALOGO_BODY,
@@ -33,7 +34,6 @@ from juscraper.courts.tse.download import (
     extrair_pdf,
     inteiro_teor_url,
 )
-from juscraper.courts.tse.navegador import gerador_de_token
 from juscraper.courts.tse.schemas import InputCJSGTSE
 
 from ._pseudonimizar import lote_pseudonimizado
@@ -140,10 +140,10 @@ CENARIOS_CJSG = (
 def capturar_cjsg(session: requests.Session) -> None:
     """Capture the search scenarios, each page with a fresh hCaptcha token from the local Chrome."""
     dest = samples_dir_for("tse", "cjsg")
-    with gerador_de_token() as gerar_token:
+    with ChromeDoCaptcha(HCAPTCHA_DO_TSE) as chrome:
         for filename, filtros, pagina, confere in CENARIOS_CJSG:
             inp = InputCJSGTSE(tamanho_pagina=TAMANHO_DA_AMOSTRA, **filtros)
-            payload = build_cjsg_payload(inp, pagina - 1, gerar_token())
+            payload = build_cjsg_payload(inp, pagina - 1, chrome.token())
             response = session.post(busca_url(inp.tribunal), json=payload, headers=CABECALHOS_DA_BUSCA, timeout=120)
             response.raise_for_status()
             if not confere(response.json()):

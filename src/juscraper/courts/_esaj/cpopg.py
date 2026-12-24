@@ -25,7 +25,6 @@ import errno
 import functools
 import shutil
 from collections.abc import Callable, Iterable
-from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
@@ -165,12 +164,12 @@ class EsajCpopgScraper(EsajSearchScraper):
         """``BASE_URL`` mais ``CPOPG_PATH``: a raiz das páginas do ``cpopg``."""
         return f"{self.BASE_URL}{self.CPOPG_PATH}"
 
-    def _captcha_do_cpopg(self) -> AbstractContextManager[RecaptchaDoCpopg | None]:
-        """O CAPTCHA que cada busca do lote leva, aberto pelo lote inteiro; ``None`` no portal sem ele.
+    def _captcha_do_cpopg(self) -> RecaptchaDoCpopg | None:
+        """O CAPTCHA que cada busca do lote leva; ``None`` no portal sem ele.
 
-        O TJMS o sobrescreve com o reCAPTCHA v3 do eSAJ (:func:`~.recaptcha.recaptcha_da_busca`).
+        O TJMS o sobrescreve com o reCAPTCHA v3 do eSAJ (:class:`~.recaptcha.RecaptchaDoCpopg`).
         """
-        return nullcontext()
+        return None
 
     def _rotulo(self, metodo: str) -> str:
         """``"<Classe>.<metodo>"``, o começo dos avisos de falha."""
@@ -384,8 +383,9 @@ class EsajCpopgScraper(EsajSearchScraper):
         pasta_pecas: str | Path | None = None,
     ) -> dict[str, str]:
         """Download do cpopg sem o aviso, que fica com quem chama: ``cpopg_download`` ou o parse do ``cpopg``."""
-        with self._captcha_do_cpopg() as captcha:
-            return baixar_cpopg(self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas, captcha=captcha)
+        return baixar_cpopg(
+            self, inp, pasta, na_retomada=na_retomada, pasta_pecas=pasta_pecas, captcha=self._captcha_do_cpopg()
+        )
 
     def _na_retomada(
         self,

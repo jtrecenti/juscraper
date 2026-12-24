@@ -39,6 +39,11 @@ métodos principais e quais deles cada tribunal e cada agregador tem.
   devolvem uma tabela com os resultados. Os parâmetros variam por tribunal;
   os nomes comuns estão em [Nomes padronizados dos parâmetros](#nomes-padronizados-dos-parametros),
   abaixo.
+- `jus.cjsg(tribunais, pesquisa)` faz a mesma busca no `.cjsg()` de vários
+  tribunais e junta as tabelas, com a coluna `tribunal` e as colunas comuns
+  na frente. Aceita só `pesquisa`, `paginas`, as datas e `retomada`, e
+  recusa, antes de qualquer pedido, o filtro que algum tribunal da lista não
+  tem (ver [Buscar em vários tribunais](varios-tribunais.md)).
 
 Com o padrão `paginas=None`, `.cjsg()` e `.cjpg()` baixam todas as páginas
 da busca. Por isso, uma busca ampla pode demorar. Antes de coletar, veja o
@@ -233,8 +238,8 @@ números de processo a consultar, que têm regra própria:
 
 Alguns filtros recebem o nome de uma opção do formulário do portal ou de um
 catálogo: o relator do TJMG e do TJRR, os `relatores` do TJBA, a classe do
-TJPE, o `tipo` do TJPA, as categorias de `tipos_movimentacao` do DataJud.
-Todos seguem uma regra só:
+TJPE, o `tipo`, a `origem`, o `relator`, o órgão e a classe do TJPA, as
+categorias de `tipos_movimentacao` do DataJud. Todos seguem uma regra só:
 
 - O nome casa sem diferença de acento, de maiúsculas e minúsculas e de
   espaços: `"cristovao suter"` acha `"CRISTÓVÃO SUTER"`.
@@ -242,8 +247,9 @@ Todos seguem uma regra só:
   `relator="Fulano"` vale `relator=["Fulano"]`.
 - No filtro que aceita vários nomes, as opções que só diferem por acento,
   maiúsculas ou espaços vão juntas. No que aceita um só (a `classe` do
-  TJRR, o `relator` do TJPE), elas levantam `ValueError`, salvo quando o
-  nome vem escrito exatamente como uma delas. No relator do TJMG, o nome sem
+  TJRR, o `relator` do TJPE, a `classe` do TJPA), elas levantam
+  `ValueError`, salvo quando o nome vem escrito exatamente como uma delas
+  (`"apelação cível"` ou `"apelacao civel"`). No relator do TJMG, o nome sem
   o sufixo do juiz de direito leva também a opção com ele (`"X"` traz `"X"`
   e `"X (JD Convocado)"`).
 - O nome que não está entre as opções levanta `ValueError` (ou
@@ -251,9 +257,9 @@ Todos seguem uma regra só:
   mais parecidos. O nome que casa com mais de uma opção diferente levanta o
   erro com essas opções.
 - A lista de opções que o portal publica à parte (os relatores do TJBA, as
-  listas do formulário do TJPE) é lida na primeira busca que a usa e fica
-  guardada no raspador, sem prazo de validade: as buscas seguintes da mesma
-  instância não a pedem de novo. Para ter a lista nova, crie outro raspador
+  listas do formulário do TJPE, o catálogo de filtros do TJPA) é lida na
+  primeira busca que a usa e fica guardada no raspador, sem prazo de
+  validade: as buscas seguintes da mesma instância não a pedem de novo. Para ter a lista nova, crie outro raspador
   (`jus.scraper("tjba")`). Com `retomada`, a pasta já completa volta sem
   ler lista nenhuma.
 
@@ -1014,6 +1020,40 @@ df = df.rename(columns={
     "dataJulgamento": "data_julgamento",
     "dataPublicacao": "data_publicacao",
 })
+```
+
+### TJDFT `cjsg`: o texto inteiro em `inteiro_teor` (depois da 0.7.0)
+
+O texto inteiro das decisões sai na coluna `inteiro_teor`: o dos acórdãos, um
+parágrafo por linha, e o das monocráticas, numa linha só, como a API o manda.
+Nos acórdãos, ele é novo: a busca passa a pedir o texto à API, que antes
+mandava só a ementa e, em `decisao`, a linha do resultado. Nas monocráticas, o
+texto já vinha numa coluna `inteiroTeor`, com o nome da API, que sai da tabela.
+`ementa` e `decisao` não mudam. Não há ciclo de deprecação: a coluna não tem
+como avisar quem a lê, e mantê-la duplicaria um texto longo em cada linha.
+
+```python
+# Antes (só nas monocráticas; nos acórdãos, o texto não vinha)
+df["inteiroTeor"]
+
+# Depois (acórdãos e monocráticas)
+df["inteiro_teor"]
+
+# DataFrames gravados antes da mudança
+df = df.rename(columns={"inteiroTeor": "inteiro_teor"})
+```
+
+Nas tabelas gravadas antes, `inteiro_teor` fica com as quebras de linha e os
+espaços da API, e vazio nos acórdãos: o texto deles só vem numa coleta nova.
+
+A pasta de `retomada` guarda as páginas já lidas. Numa pasta começada antes da
+mudança, elas continuam com `inteiroTeor` e com os acórdãos sem o texto, e só
+as páginas novas trazem `inteiro_teor`. Para ter o texto de todos os acórdãos,
+colete numa pasta nova. Para só juntar as duas colunas:
+
+```python
+if "inteiroTeor" in df and "inteiro_teor" in df:  # páginas de antes e de depois
+    df["inteiro_teor"] = df["inteiro_teor"].fillna(df.pop("inteiroTeor"))
 ```
 
 ### TJPE `cjsg`: o novo sistema de busca (+Jurisprudência)

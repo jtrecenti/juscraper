@@ -64,10 +64,25 @@ class InputCJSGTJPA(SearchBase, DataJulgamentoMixin, DataPublicacaoMixin, AutoCh
 
     BACKEND_DATE_FORMAT: ClassVar[str] = "%Y-%m-%d"
 
-    relator: str | None = None
-    orgao_julgador_colegiado: str | None = None
-    classe: str | None = None
-    assunto: str | None = None
+    # O download leva relator, órgão e classe ao valor do catálogo (``download.conferir_filtros_no_catalogo``).
+    relator: str | None = Field(
+        default=None,
+        description=f"Um relator do catálogo de filtros do portal, {PELO_NOME_DA_OPCAO}.",
+    )
+    orgao_julgador_colegiado: str | None = Field(
+        default=None,
+        description=f"Um órgão julgador colegiado do catálogo de filtros do portal, {PELO_NOME_DA_OPCAO}.",
+    )
+    classe: str | None = Field(
+        default=None,
+        description=f"Uma classe do catálogo de filtros do portal, como ``apelação cível``, {PELO_NOME_DA_OPCAO}.",
+    )
+    assunto: str | None = Field(
+        default=None,
+        description="Um assunto, com os acentos e os espaços como o portal os escreve; maiúsculas não contam. Vai "
+        "como foi escrito: o catálogo do portal traz só os 250 primeiros assuntos em ordem alfabética, e o portal "
+        "filtra também pelos que ficam fora dele (``indenização por dano moral``).",
+    )
     # Valores de ``ORIGENS`` e ``TIPOS``; ver ``CATALOGOS``.
     origem: NomeOuLista = Field(
         default=None,

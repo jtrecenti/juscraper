@@ -1,22 +1,26 @@
 """Scraper for the Tribunal de Justiça de Mato Grosso do Sul (TJMS)."""
-from contextlib import AbstractContextManager
 from typing import Any
 
+from ...core.token_no_navegador import TokenNoNavegadorMixin
 from .._esaj.acordao_cjsg import EsajAcordaoCjsgScraper
 from .._esaj.cjpg import EsajCjpgScraper
 from .._esaj.cpopg import EsajCpopgScraper
-from .._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_da_busca
+from .._esaj.recaptcha import RecaptchaDoCpopg, recaptcha_do_cpopg
 
 
 # O cpopg, o cjpg e o cjsg vêm por três mixins da família, e a soma passa de ``max-parents`` sem ser hierarquia funda.
-class TJMSScraper(EsajCpopgScraper, EsajCjpgScraper, EsajAcordaoCjsgScraper):  # pylint: disable=too-many-ancestors
+class TJMSScraper(  # pylint: disable=too-many-ancestors
+    TokenNoNavegadorMixin, EsajCpopgScraper, EsajCjpgScraper, EsajAcordaoCjsgScraper
+):
     """TJMS no eSAJ: ``cjsg``, ``cjpg``, ``cpopg`` e os PDFs do acórdão (``baixar_acordao``) e da sentença.
 
     A busca do ``cpopg`` exige o token de um reCAPTCHA v3. O raspador abre o
     Chrome da máquina (ou o Chromium, ou o Edge) numa janela com perfil
-    temporário, só para gerar os tokens, e a fecha ao terminar; os processos
-    vêm por pedidos HTTP comuns. Precisa do extra ``juscraper[navegador]`` e
-    de um computador com tela. Ver :mod:`juscraper.courts._esaj.recaptcha`.
+    temporário, só para gerar os tokens; a janela fica aberta para as chamadas
+    seguintes e fecha com ``close()``, na saída de ``with jus.scraper("tjms")
+    as tjms:`` ou no fim do processo. Os processos vêm por pedidos HTTP
+    comuns. Precisa do extra ``juscraper[navegador]`` e de um computador com
+    tela. Ver :mod:`juscraper.courts._esaj.recaptcha`.
     O PDF da sentença sai de ``baixar_sentenca``.
 
     Args:
@@ -45,9 +49,9 @@ class TJMSScraper(EsajCpopgScraper, EsajCjpgScraper, EsajAcordaoCjsgScraper):  #
         **kwargs: Any,
     ) -> None:
         """Cria o raspador; os argumentos estão na docstring da classe."""
-        super().__init__(download_path=download_path, sleep_time=sleep_time, **kwargs)
-        self.navegador = navegador
+        super().__init__(download_path=download_path, sleep_time=sleep_time, navegador=navegador, **kwargs)
 
-    def _captcha_do_cpopg(self) -> AbstractContextManager[RecaptchaDoCpopg | None]:
-        """O reCAPTCHA v3 da busca do ``cpopg``, com os tokens do Chrome de ``navegador``."""
-        return recaptcha_da_busca(self.url_cpopg, self.TRIBUNAL_NAME, self.navegador)
+    def _captcha_do_cpopg(self) -> RecaptchaDoCpopg:
+        """O reCAPTCHA v3 da busca do ``cpopg``, com os tokens do Chrome do raspador."""
+        captcha = recaptcha_do_cpopg(self.url_cpopg, self.TRIBUNAL_NAME)
+        return RecaptchaDoCpopg(self._gerador_de_token(captcha), captcha)

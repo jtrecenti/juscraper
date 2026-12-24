@@ -107,6 +107,13 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
     ("tjrn", "cjsg"): (
         Excecao(r"\d{11}", f"número do SAJ, anterior ao CNJ (20120028287, sistema SAJ); {_SEM_CNJ}"),
     ),
+    ("tjrs", "cjsg"): (
+        Excecao(
+            r"\d{11}",
+            "número do Themis, o sistema anterior ao eproc (70068814219); o CNJ não vem em campo do registro, só "
+            "no cabeçalho do texto (inteiro_teor), e o número sai como veio",
+        ),
+    ),
     ("tjsc", "cjsg"): (
         Excecao(
             r"\d{4}\.\d{2}\.\d{2}\.\d{6}-\d",

@@ -84,6 +84,7 @@ class TRF3Scraper(PJeAPIScraper):
     APLICACAO_2G: ClassVar[AplicacaoPJe] = APLICACAO_2G
     INPUT_CPOPG: type[CnjInputPJe] = InputCpopgTRF3
     INPUT_CPOSG: type[CnjInputPJe] = InputCposgTRF3
+    INPUT_CJSG: type[InputCJSGTRF3] = InputCJSGTRF3
     perfis_http: ClassVar[Mapping[str, RequestPolicy]] = _PERFIS_HTTP
 
     def cjsg(
@@ -161,7 +162,7 @@ class TRF3Scraper(PJeAPIScraper):
                 pasta, que :meth:`cjsg_parse` lê.
         """
         inp = apply_input_pipeline_search(
-            InputCJSGTRF3,
+            self.INPUT_CJSG,
             "TRF3Scraper.cjsg_download()",
             pesquisa=pesquisa,
             paginas=paginas,

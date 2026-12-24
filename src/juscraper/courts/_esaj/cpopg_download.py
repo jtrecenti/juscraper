@@ -36,6 +36,7 @@ from ...core.failures import (
 from ...core.html import HtmlElement, css_first, css_select, inner_html, parse_html
 from ...core.http import RaspadorHTTP
 from ...core.intervalo import IntervaloEntrePedidos
+from ...core.token_no_navegador import TOKENS_POR_RECUSA
 from ...utils.pagination import PaginaEsperada, exigir_pagina
 from .falhas_processo import NaRetomada, baixar_processos
 from .pasta import documentos_vinculados, pdf_pela_pasta
@@ -48,7 +49,6 @@ from .processo import (
     pagina_do_processo,
     problema_da_busca,
 )
-from .recaptcha import TOKENS_POR_BUSCA
 from .tentativas import TIMEOUT as _TIMEOUT
 from .tentativas import com_novas_tentativas, verificar_bloqueio
 
@@ -418,7 +418,7 @@ def _buscar(portal: _Portal, id_limpo: str, captcha: RecaptchaDoCpopg | None) ->
 
     Com ``captcha``, cada busca leva um token novo, e a que ele recusa
     (:meth:`~.recaptcha.RecaptchaDoCpopg.recusou`) é refeita com outro, até
-    :data:`~.recaptcha.TOKENS_POR_BUSCA` vezes.
+    :data:`~juscraper.core.token_no_navegador.TOKENS_POR_RECUSA` vezes.
 
     Raises:
         CaptchaEsgotadoError: O portal recusou o token em todas as tentativas.
@@ -435,14 +435,14 @@ def _buscar(portal: _Portal, id_limpo: str, captcha: RecaptchaDoCpopg | None) ->
     }
     if captcha is None:
         return _pedir_busca(portal, parametros)
-    for tentativa in range(TOKENS_POR_BUSCA):
+    for tentativa in range(TOKENS_POR_RECUSA):
         resposta, doc = _pedir_busca(portal, {**parametros, **captcha.campos(portal.sessao, renovar=tentativa > 0)})
         if not _recusada(portal, doc, resposta.text, captcha):
             return resposta, doc
         logger.warning("Processo %s: o %s recusou o token do CAPTCHA (tentativa %d).", id_limpo, portal.tribunal,
                        tentativa + 1)
     raise CaptchaEsgotadoError(
-        f"{portal.tribunal} {_ETAPA_DA_BUSCA}: o portal recusou o token do reCAPTCHA {TOKENS_POR_BUSCA} vezes "
+        f"{portal.tribunal} {_ETAPA_DA_BUSCA}: o portal recusou o token do reCAPTCHA {TOKENS_POR_RECUSA} vezes "
         f"na busca de {format_cnj(id_limpo)}. Espere alguns minutos e tente de novo."
     )
 
