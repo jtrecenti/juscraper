@@ -105,7 +105,9 @@ def motivo_do_documento(exc: BaseException) -> str:
     motivo = motivo_do_item(exc)
     if e_sem_registro(exc):
         return MOTIVO_NAO_ENCONTRADO
-    return MOTIVO_ENTRADA_INVALIDA if e_id_de_documento_invalido(exc) else motivo
+    if e_id_de_documento_invalido(exc):
+        return MOTIVO_ENTRADA_INVALIDA
+    return motivo
 
 
 def fetch_document_text(
