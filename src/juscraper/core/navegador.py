@@ -161,12 +161,25 @@ def abrir_navegador(
             raise RuntimeError("Abertura do navegador cancelada.")
         if processo.poll() is not None:
             raise RuntimeError(f"O navegador {executavel} fechou logo ao abrir (codigo {processo.returncode}).")
-        linhas = arquivo_porta.read_text(encoding="utf-8").split() if arquivo_porta.exists() else []
-        if linhas and linhas[0].isdigit():
+        linhas = _linhas_do_arquivo_da_porta(arquivo_porta)
+        # A porta só vale com a segunda linha (o caminho do navegador): o arquivo em escrita pode ter só parte dela.
+        if len(linhas) >= 2 and linhas[0].isdigit():
             return processo, int(linhas[0])
         time.sleep(_INTERVALO_LEITURA_DA_PORTA)
     encerrar_navegador(processo)
     raise RuntimeError(f"O navegador {executavel} nao abriu a porta de depuracao em {ESPERA_PELA_PORTA:.0f}s.")
+
+
+def _linhas_do_arquivo_da_porta(arquivo: Path) -> list[str]:
+    """As linhas do ``DevToolsActivePort``; vazio enquanto ele não existe ou o navegador o escreve.
+
+    No Windows, ler o arquivo no instante em que o navegador o escreve levanta
+    ``PermissionError``; a leitura seguinte o acha pronto.
+    """
+    try:
+        return arquivo.read_text(encoding="utf-8").split()
+    except (FileNotFoundError, PermissionError):
+        return []
 
 
 def encerrar_navegador(processo: subprocess.Popen[bytes]) -> None:

@@ -10,7 +10,9 @@ Todo método público com ``retomada`` cujo schema tem ``diretorio`` (a pasta do
 ``PENDENTES`` (o motivo de não haver contrato: dívida declarada, e não isenção).
 
 Nos ``cpopg`` e ``cposg`` com peças (``PECAS``), a consulta refeita pede só a peça apagada, e a que falha ou não acha
-o processo mantém a linha gravada, com aviso, até a retomada seguinte recuperar a peça.
+o processo mantém a linha gravada, com aviso, até a retomada seguinte recuperar a peça. No ``cpopg`` do eSAJ, a saída
+comparada é ``movimentacoes``, com o ``caminho_documento`` de cada PDF, sem ``file_path`` (o HTML na pasta temporária
+de cada chamada); no TJMS, o Chrome do reCAPTCHA sai trocado por um gerador falso, e cada consulta refeita leva token.
 """
 from __future__ import annotations
 
@@ -23,16 +25,22 @@ import pytest
 import responses
 
 import juscraper as jus
+from juscraper.courts._esaj.cpopg import EsajCpopgScraper
 from juscraper.courts._pje_api.download import DOCUMENTOS_PATH, AplicacaoPJe, documento_download_url
 from juscraper.courts.trf1.client import APLICACAO_1G as TRF1_1G
 from juscraper.courts.trf1.client import APLICACAO_2G as TRF1_2G
 from juscraper.courts.trf3.client import APLICACAO_1G as TRF3_1G
 from juscraper.courts.trf3.client import APLICACAO_2G as TRF3_2G
 from tests import _pje_api
+from tests._esaj import _cpopg_familia_contract as esaj
 from tests._helpers import PDF_FALSO
 from tests._retomada_pasta_completa import DOWNLOADS_EM_LOTE, Chamada, acordao_do_cjsg
 from tests.schemas._registro import INPUT_SCHEMAS, parametros_explicitos, raspadores, resolve
 from tests.tjpe import _cpopg_contract as tjpe
+from tests.tjsp._cpopg_contract import CNJ_INCIDENTE as TJSP_CNJ
+from tests.tjsp._cpopg_contract import registrar_sem_informacoes as tjsp_sem_informacoes
+from tests.tjsp._cpopg_documentos_contract import PUBLICOS as TJSP_PUBLICOS
+from tests.tjsp._cpopg_documentos_contract import _registrar_processo as tjsp_processo
 from tests.trf5 import _cpopg as trf5
 from tests.trf5._cpopg import _busca as trf5_busca
 from tests.trf5._cpopg import _formulario as trf5_formulario
@@ -114,6 +122,49 @@ def _pecas_do_pje_api(sigla: str, metodo: str, app: AplicacaoPJe, amostras: Path
     )
 
 
+def _movimentacoes(raspador: EsajCpopgScraper, metodo: str, cnj: str, pasta: Path) -> pd.DataFrame:
+    """``movimentacoes`` do ``cpopg`` (ou do ``cpopg_parse`` da pasta do ``cpopg_download``), sem ``file_path``."""
+    diretorio = pasta.parent / "pecas"
+    if metodo == "cpopg":
+        tabelas = raspador.cpopg([cnj], download_pecas=True, diretorio=diretorio, retomada=pasta)
+    else:
+        baixada = raspador.cpopg_download([cnj], download_pecas=True, diretorio=diretorio, retomada=pasta)
+        assert isinstance(baixada, str)
+        tabelas = raspador.cpopg_parse(baixada)
+    return tabelas["movimentacoes"].drop(columns="file_path")
+
+
+def _pecas_do_esaj(sigla: str, metodo: str) -> _Pecas:
+    """O ``cpopg`` ou o ``cpopg_download`` do eSAJ com ``download_pecas``: a página do processo e um PDF por documento.
+
+    No TJSP, as movimentações vêm em três páginas do ``carregarMovimentacoesAjax.do``; nos demais, na página.
+    """
+    tjsp_ = sigla == "tjsp"
+    cnj = TJSP_CNJ if tjsp_ else esaj.CNJS[sigla]
+
+    def registrar(mocker) -> Chamada:
+        if tjsp_:
+            tjsp_processo()
+        else:
+            esaj.trocar_o_recaptcha(mocker)
+            esaj.registrar_busca(sigla, cnj)
+        for documento in TJSP_PUBLICOS if tjsp_ else esaj.publicos(sigla):
+            esaj.registrar_documento(sigla, documento)
+        return lambda pasta: _movimentacoes(
+            jus.scraper(sigla, sleep_time=0, download_path=str(pasta.parent / "download")), metodo, cnj, pasta
+        )
+
+    def sem_o_processo() -> None:
+        if tjsp_:
+            tjsp_sem_informacoes(cnj)
+        else:
+            esaj.registrar_busca(sigla, cnj, "cpopg/search_sem_informacoes.html")
+
+    return _Pecas(registrar, sem_o_processo, f"{esaj.base_url(sigla)}pastadigital/getPDF.do", cnj)
+
+
+_ESAJ = ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")
+
 PECAS: dict[tuple[str, str], _Pecas] = {
     ("trf5", "cpopg"): _Pecas(_pecas_do_trf("trf5", _trf5, trf5.CNJ), _trf5_sem_o_processo, trf5.DOC_URL, trf5.CNJ),
     ("tjpe", "cpopg"): _Pecas(_pecas_do_trf("tjpe", _tjpe, tjpe.CNJ), _tjpe_sem_o_processo, tjpe.DOC_URL, tjpe.CNJ),
@@ -121,6 +172,7 @@ PECAS: dict[tuple[str, str], _Pecas] = {
     ("trf1", "cposg"): _pecas_do_pje_api("trf1", "cposg", TRF1_2G, _AMOSTRAS / "trf1" / "samples" / "cposg"),
     ("trf3", "cpopg"): _pecas_do_pje_api("trf3", "cpopg", TRF3_1G, _AMOSTRAS / "trf3" / "samples" / "cpopg"),
     ("trf3", "cposg"): _pecas_do_pje_api("trf3", "cposg", TRF3_2G, _AMOSTRAS / "trf3" / "samples" / "cposg"),
+    **{(sigla, "cpopg"): _pecas_do_esaj(sigla, "cpopg") for sigla in _ESAJ},
 }
 
 CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
@@ -128,23 +180,12 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     # Fora de DOWNLOADS_EM_LOTE: a pasta completa do TJMS tem o contrato do lote em tests/test_retomada_contract.py.
     ("tjms", "baixar_acordaos"): acordao_do_cjsg("tjms"),
     **{chave: pecas.registrar for chave, pecas in PECAS.items()},
+    # O mesmo lote do cpopg: basta o arquivo apagado; a consulta refeita sem o processo está em PECAS.
+    **{(sigla, "cpopg_download"): _pecas_do_esaj(sigla, "cpopg_download").registrar for sigla in _ESAJ},
 }
-
-_ESAJ = ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")
 
 # Dívida de contrato: método com ``retomada`` que grava arquivo e devolve o caminho sem conferir que ele existe.
-PENDENTES: dict[tuple[str, str], str] = {
-    **dict.fromkeys(
-        [(sigla, "cpopg") for sigla in _ESAJ],
-        "o caminho_documento das movimentações vem do parse, e não de um download em lote com refazer: com "
-        "retomada, o PDF de download_pecas apagado do diretorio sai com o caminho que não existe",
-    ),
-    **dict.fromkeys(
-        [(sigla, "cpopg_download") for sigla in _ESAJ],
-        "o mesmo lote do cpopg do eSAJ: com retomada e download_pecas, o PDF apagado do diretorio não é baixado "
-        "de novo",
-    ),
-}
+PENDENTES: dict[tuple[str, str], str] = {}
 
 
 def _metodos() -> list[tuple[str, str]]:
