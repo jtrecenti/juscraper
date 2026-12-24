@@ -45,7 +45,9 @@ _ACAO_DO_EPROC = "jurisprudencia@jurisprudencia/download_inteiro_teor"
 _ACAO_ANTERIOR = "tj_sc@jurisprudenciaInteiroTeor/inteiroTeor"
 
 _DOCUMENTO_DO_EPROC = re.compile(rb"<title>\s*Documento:")
-# As páginas do portal (erro, documento indisponível) são HTML completas; o documento anterior é só o miolo.
+# O documento anterior é só o miolo do HTML, em parágrafos desde o começo (``<p align="justify">``, ou ``<p>`` em
+# acórdãos de 2006); as páginas do portal (erro, documento indisponível) são HTML completas.
+_DOCUMENTO_ANTERIOR = re.compile(rb"<p[\s>]", re.IGNORECASE)
 _PAGINA_COMPLETA = re.compile(rb"\s*(?:<\?xml[^>]*>\s*)?<(?:!doctype|html)\b", re.IGNORECASE)
 # Os acentos ficam de fora: a página declara UTF-8 e vem em ISO-8859-1.
 _INDISPONIVEL = re.compile(rb"<title>\s*Conte.{1,2}do Indispon.{1,2}vel\s*</title>")
@@ -81,9 +83,13 @@ def id_da_linha(valor: object) -> str:
     return texto
 
 
+def _e_do_eproc(id_jurisprudencia: str) -> bool:
+    return _ID_DO_EPROC.fullmatch(id_jurisprudencia) is not None
+
+
 def url_do_documento(id_jurisprudencia: str) -> str:
     """O endereço do inteiro teor, na rota do id."""
-    acao = _ACAO_DO_EPROC if _ID_DO_EPROC.fullmatch(id_jurisprudencia) else _ACAO_ANTERIOR
+    acao = _ACAO_DO_EPROC if _e_do_eproc(id_jurisprudencia) else _ACAO_ANTERIOR
     return f"{CONTROLADOR_URL}?acao={acao}&id_jurisprudencia={id_jurisprudencia}"
 
 
@@ -96,10 +102,11 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
         PaginaInesperadaError: Outra página, como a de erro do portal.
     """
     conteudo = resposta.content
-    if _ID_DO_EPROC.fullmatch(id_jurisprudencia):
-        e_o_documento = _DOCUMENTO_DO_EPROC.search(conteudo[:2000]) is not None
+    inicio = conteudo[:2000]
+    if _e_do_eproc(id_jurisprudencia):
+        e_o_documento = _DOCUMENTO_DO_EPROC.search(inicio) is not None
     else:
-        e_o_documento = bool(conteudo.strip()) and _PAGINA_COMPLETA.match(conteudo) is None
+        e_o_documento = _PAGINA_COMPLETA.match(inicio) is None and _DOCUMENTO_ANTERIOR.search(inicio) is not None
     if e_o_documento:
         return conteudo
     if _INDISPONIVEL.search(conteudo):

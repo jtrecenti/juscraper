@@ -66,6 +66,15 @@ def test_documento_sai_da_rota_do_id_e_e_gravado_como_veio(tmp_path, id_jurispru
     assert len(responses.calls) == 1
 
 
+@responses.activate
+def test_documento_antigo_de_paragrafo_sem_atributo_e_documento(tmp_path):
+    """Acórdãos de 2006 (3068475, 3070555 e 3068138, em 24/12/2026) vêm com ``<p>``, sem o ``align``."""
+    corpo = documento("antigo").replace(b'<p align="justify">', b"<p>")
+    registrar(ID_ANTIGO, corpo, ACAO_ANTERIOR)
+
+    assert Path(_tjsc().baixar_acordao(ID_ANTIGO, diretorio=tmp_path)).read_bytes() == corpo
+
+
 @pytest.mark.parametrize(
     "sample",
     [
@@ -123,10 +132,12 @@ def test_documento_antigo_vai_ate_a_assinatura():
         (documento("indisponivel"), DocumentoIndisponivelError),
         (documento("erro"), PaginaInesperadaError),
         (b"", PaginaInesperadaError),
+        (b"<b>Fatal error</b>: Out of memory", PaginaInesperadaError),
+        (b"<script></script>" + CAPTCHA.encode("latin-1"), BotChallengeBlockedError),
         (CAPTCHA.encode("latin-1"), BotChallengeBlockedError),
         (CAPTCHA.encode(), BotChallengeBlockedError),
     ],
-    ids=["indisponivel", "erro", "vazio", "captcha-latin1", "captcha-utf8"],
+    ids=["indisponivel", "erro", "vazio", "trecho-de-erro", "captcha-com-script", "captcha-latin1", "captcha-utf8"],
 )
 @pytest.mark.parametrize(
     ("id_jurisprudencia", "acao"), [(ID_ACORDAO, ACAO_DO_EPROC), (ID_ANTIGO, ACAO_ANTERIOR)], ids=["eproc", "anterior"]

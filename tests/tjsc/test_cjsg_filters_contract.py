@@ -11,7 +11,7 @@ import juscraper as jus
 from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
 from juscraper.courts.tjsc.parse import cjsg_parse_manager
 from juscraper.courts.tjsc.schemas import TIPOS_DOCUMENTO, InputCJSGTJSC
-from tests._helpers import corpo_form_enviado, load_sample_bytes
+from tests._helpers import corpo_enviado, corpo_form_enviado, ler_html, load_sample_bytes
 
 
 @responses.activate
@@ -163,7 +163,7 @@ def test_cjsg_tipo_documento_vai_como_o_codigo_do_formulario(tipo_documento, env
 
     jus.scraper("tjsc").cjsg("dano moral", paginas=1, tipo_documento=tipo_documento)
 
-    assert parse_qs(str(responses.calls[0].request.body))["selTipoDocumento[]"] == enviados
+    assert parse_qs(corpo_enviado(responses.calls[0].request))["selTipoDocumento[]"] == enviados
 
 
 def test_cjsg_tipo_documento_fora_do_formulario_levanta():
@@ -174,7 +174,7 @@ def test_cjsg_tipo_documento_fora_do_formulario_levanta():
 def test_tipos_documento_sao_os_que_os_resultados_trazem():
     """O nome do filtro é o que o portal escreve no resultado, e a coluna serve de filtro."""
     paginas = [
-        load_sample_bytes("tjsc", f"cjsg/{nome}.html").decode("latin-1")
+        ler_html("tjsc", f"cjsg/{nome}.html", encoding="latin-1")
         for nome in ("results_normal_page_01", "processo_sem_link", "monocratica")
     ]
     assert set(cjsg_parse_manager(paginas)["tipo_documento"]) <= set(TIPOS_DOCUMENTO)

@@ -69,6 +69,13 @@ def test_cjsg_parse_datas_do_dia_1900_saem_vazias():
     ]
 
 
+def test_cjsg_parse_colunas_novas_no_fim_mesmo_quando_a_decisao_so_vem_depois():
+    """A primeira página não traz DECISÃO, e a segunda, sim: a ordem das colunas não muda com os dados."""
+    df = cjsg_parse_manager([_html("dia_1900_sem_julgamento.html"), _html("results_normal_page_01.html")])
+
+    assert df.columns.tolist() == COLUNAS
+
+
 def test_cjsg_parse_registro_so_com_processo_fica():
     """Sample com o rótulo EMENTA renomeado: o registro com processo e sem ementa continua na tabela."""
     html = _html("processo_sem_link.html")

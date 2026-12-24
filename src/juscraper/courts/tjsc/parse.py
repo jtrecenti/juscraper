@@ -207,6 +207,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         "data_julgamento", "data_publicacao", "ementa",
     ]
     cols_principais = [c for c in principais if c in df.columns]
-    cols_restantes = [c for c in df.columns if c not in principais]
-    df = df[cols_principais + cols_restantes]
+    do_documento = ["id_jurisprudencia", "tipo_documento"]
+    cols_restantes = [c for c in df.columns if c not in principais + do_documento]
+    df = df[cols_principais + cols_restantes + do_documento]
     return df

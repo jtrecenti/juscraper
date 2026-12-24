@@ -23,6 +23,8 @@ from ...schemas import (
 
 #: Os tipos de documento do formulário e o valor de cada um em ``selTipoDocumento[]``, nas cinco origens
 #: (``selOrigem``) do portal, que o servidor não exige junto (24/12/2026).
+#: A lista ao lado dos resultados traz mais dois, "Despachos/Decisões das Turmas Recursais" (4) e "Decisões
+#: Monocráticas" (8), sem nenhum documento: os 11 somavam todos os 3.966.142 de "direito" no inteiro teor.
 TIPOS_DOCUMENTO = {
     "Acórdãos do Tribunal de Justiça": "1",
     "Decisões Monocráticas do Tribunal de Justiça": "2",
