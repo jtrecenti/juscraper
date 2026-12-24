@@ -10,6 +10,12 @@ Se você está começando, prefira a [página de cada tribunal](../tribunais.md)
 .. autofunction:: juscraper.scraper
 ```
 
+## Busca em vários tribunais
+
+```{eval-rst}
+.. autofunction:: juscraper.cjsg
+```
+
 ## Raspadores de tribunais
 
 - [STF](stf.md): `STFScraper`

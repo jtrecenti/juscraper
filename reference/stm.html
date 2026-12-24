@@ -369,6 +369,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guias</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../varios-tribunais.html">Buscar em vários tribunais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -492,6 +493,12 @@ pedidos de inteiro teor (default 1).</p></li>
 </ul>
 </dd>
 </dl>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.INPUT_CJSG">
+<span class="sig-name descname"><span class="pre">INPUT_CJSG</span></span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.INPUT_CJSG" title="Link para esta definição">¶</a></dt>
+<dd><p>apelido de <a class="reference internal" href="#juscraper.courts.stm.schemas.InputCJSGSTM" title="juscraper.courts.stm.schemas.InputCJSGSTM"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGSTM</span></code></a></p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.stm.client.STMScraper.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Separador de parâmetros somente-nomeados (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">sleep_time</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">download_path</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">politica</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.stm.client.STMScraper.__init__" title="Link para esta definição">¶</a></dt>
@@ -1304,8 +1311,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _acordao at 0x7f9bc5e49260&gt;</p></li>
-<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7f9bc5e49300&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _acordao at 0x7fbef0a613a0&gt;</p></li>
+<li><p><strong>tabela</strong> = &lt;function _acordaos_da_tabela at 0x7fbef0a61440&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1415,7 +1422,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_processo deve ser um id ou uma coleção de ids (a coluna id_processo de listar_processos)’, coluna=’id_processo’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7f9bc5e491c0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7fbef0a61300&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1485,7 +1492,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><p><strong>tipo_do_item</strong> = str | None</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_sessao deve ser um id ou uma coleção de ids (a coluna id_sessao de listar_sessoes)’, coluna=’id_sessao’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _celula at 0x7f9bc5e491c0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _celula at 0x7fbef0a61300&gt;</p></li>
 </ul>
 </dd>
 </dl>
@@ -1574,6 +1581,7 @@ uma pasta temporária é criada no primeiro uso.</p>
             <ul>
 <li><a class="reference internal" href="#">STM: <code class="docutils literal notranslate"><span class="pre">STMScraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper"><code class="docutils literal notranslate"><span class="pre">STMScraper</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">STMScraper.INPUT_CJSG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.__init__"><code class="docutils literal notranslate"><span class="pre">STMScraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg"><code class="docutils literal notranslate"><span class="pre">STMScraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.stm.client.STMScraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">STMScraper.cjsg_download()</span></code></a></li>

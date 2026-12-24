@@ -1,0 +1,839 @@
+<!doctype html>
+<html class="no-js" lang="pt-BR" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta property="og:title" content="Buscar em vários tribunais" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://jtrecenti.github.io/juscraper/varios-tribunais.html" />
+<meta property="og:site_name" content="juscraper" />
+<meta property="og:description" content="jus.cjsg faz a mesma busca de jurisprudência em vários tribunais e devolve uma tabela só, com a coluna tribunal dizendo de onde veio cada decisão: Por dentro, ele chama o cjsg de cada tribunal ( ju..." />
+<meta name="description" content="jus.cjsg faz a mesma busca de jurisprudência em vários tribunais e devolve uma tabela só, com a coluna tribunal dizendo de onde veio cada decisão: Por dentro, ele chama o cjsg de cada tribunal ( ju..." />
+
+<link rel="alternate" type="text/markdown" href="varios-tribunais.html.md">
+<link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="genindex.html"><link rel="search" title="Buscar" href="search.html"><link rel="next" title="Filtros" href="filtros.html"><link rel="prev" title="PDPJ: Plataforma Digital do Poder Judiciário (API de processos do Data Lake)" href="notebooks/pdpj.html">
+        <link rel="canonical" href="https://jtrecenti.github.io/juscraper/varios-tribunais.html">
+
+    <!-- Generated with Sphinx 9.2.0 and Furo 2025.12.19 -->
+        <title>Buscar em vários tribunais - juscraper</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/autodoc_pydantic.css" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/mystnb.11b39860a7a0cbfd473a3ad8a317855267ff0bd372690045ca344a6b62be495e.css" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/juscraper.css?v=c05ab4f0" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  --color-brand-primary: #005f73;
+  --color-brand-content: #005f73;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --color-brand-primary: #4fb3c8;
+  --color-brand-content: #4fb3c8;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  --color-brand-primary: #4fb3c8;
+  --color-brand-content: #4fb3c8;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">juscraper</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><a class="sidebar-brand" href="index.html">
+  
+  <span class="sidebar-brand-text">juscraper</span>
+  
+</a><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Buscar" name="q" aria-label="Buscar">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-scroll"><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Comece aqui</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="primeiros-passos.html">Primeiros passos</a></li>
+<li class="toctree-l1"><a class="reference internal" href="o-que-coletar.html">O que dá para coletar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="setup.html">Instalação e acesso</a></li>
+<li class="toctree-l1"><a class="reference internal" href="para-ias.html">Usar com assistentes de IA</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Tribunais</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="tribunais.html">Tribunais e agregadores</a><input aria-label="Toggle navigation of Tribunais e agregadores" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/stf.html">STF</a><input aria-label="Toggle navigation of STF" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="stf.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tse.html">TSE</a><input aria-label="Toggle navigation of TSE" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tse.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/stm.html">STM</a><input aria-label="Toggle navigation of STM" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/stm.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjac.html">TJAC</a><input aria-label="Toggle navigation of TJAC" class="toctree-checkbox" id="toctree-checkbox-5" name="toctree-checkbox-5" role="switch" type="checkbox"/><label for="toctree-checkbox-5"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjac.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjal.html">TJAL</a><input aria-label="Toggle navigation of TJAL" class="toctree-checkbox" id="toctree-checkbox-6" name="toctree-checkbox-6" role="switch" type="checkbox"/><label for="toctree-checkbox-6"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjal.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjam.html">TJAM</a><input aria-label="Toggle navigation of TJAM" class="toctree-checkbox" id="toctree-checkbox-7" name="toctree-checkbox-7" role="switch" type="checkbox"/><label for="toctree-checkbox-7"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjam.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjba.html">TJBA</a><input aria-label="Toggle navigation of TJBA" class="toctree-checkbox" id="toctree-checkbox-8" name="toctree-checkbox-8" role="switch" type="checkbox"/><label for="toctree-checkbox-8"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjba.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjce.html">TJCE</a><input aria-label="Toggle navigation of TJCE" class="toctree-checkbox" id="toctree-checkbox-9" name="toctree-checkbox-9" role="switch" type="checkbox"/><label for="toctree-checkbox-9"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjce.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjdft.html">TJDFT</a><input aria-label="Toggle navigation of TJDFT" class="toctree-checkbox" id="toctree-checkbox-10" name="toctree-checkbox-10" role="switch" type="checkbox"/><label for="toctree-checkbox-10"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjdft.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjes.html">TJES</a><input aria-label="Toggle navigation of TJES" class="toctree-checkbox" id="toctree-checkbox-11" name="toctree-checkbox-11" role="switch" type="checkbox"/><label for="toctree-checkbox-11"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjes.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjgo.html">TJGO</a><input aria-label="Toggle navigation of TJGO" class="toctree-checkbox" id="toctree-checkbox-12" name="toctree-checkbox-12" role="switch" type="checkbox"/><label for="toctree-checkbox-12"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjgo.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjmg.html">TJMG</a><input aria-label="Toggle navigation of TJMG" class="toctree-checkbox" id="toctree-checkbox-13" name="toctree-checkbox-13" role="switch" type="checkbox"/><label for="toctree-checkbox-13"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjmg.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjms.html">TJMS</a><input aria-label="Toggle navigation of TJMS" class="toctree-checkbox" id="toctree-checkbox-14" name="toctree-checkbox-14" role="switch" type="checkbox"/><label for="toctree-checkbox-14"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjms.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjmt.html">TJMT</a><input aria-label="Toggle navigation of TJMT" class="toctree-checkbox" id="toctree-checkbox-15" name="toctree-checkbox-15" role="switch" type="checkbox"/><label for="toctree-checkbox-15"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjmt.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjpa.html">TJPA</a><input aria-label="Toggle navigation of TJPA" class="toctree-checkbox" id="toctree-checkbox-16" name="toctree-checkbox-16" role="switch" type="checkbox"/><label for="toctree-checkbox-16"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjpa.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjpb.html">TJPB</a><input aria-label="Toggle navigation of TJPB" class="toctree-checkbox" id="toctree-checkbox-17" name="toctree-checkbox-17" role="switch" type="checkbox"/><label for="toctree-checkbox-17"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjpb.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjpe.html">TJPE</a><input aria-label="Toggle navigation of TJPE" class="toctree-checkbox" id="toctree-checkbox-18" name="toctree-checkbox-18" role="switch" type="checkbox"/><label for="toctree-checkbox-18"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjpe.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjpi.html">TJPI</a><input aria-label="Toggle navigation of TJPI" class="toctree-checkbox" id="toctree-checkbox-19" name="toctree-checkbox-19" role="switch" type="checkbox"/><label for="toctree-checkbox-19"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjpi.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjpr.html">TJPR</a><input aria-label="Toggle navigation of TJPR" class="toctree-checkbox" id="toctree-checkbox-20" name="toctree-checkbox-20" role="switch" type="checkbox"/><label for="toctree-checkbox-20"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjpr.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjrj.html">TJRJ</a><input aria-label="Toggle navigation of TJRJ" class="toctree-checkbox" id="toctree-checkbox-21" name="toctree-checkbox-21" role="switch" type="checkbox"/><label for="toctree-checkbox-21"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjrj.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjrn.html">TJRN</a><input aria-label="Toggle navigation of TJRN" class="toctree-checkbox" id="toctree-checkbox-22" name="toctree-checkbox-22" role="switch" type="checkbox"/><label for="toctree-checkbox-22"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjrn.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjro.html">TJRO</a><input aria-label="Toggle navigation of TJRO" class="toctree-checkbox" id="toctree-checkbox-23" name="toctree-checkbox-23" role="switch" type="checkbox"/><label for="toctree-checkbox-23"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjro.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjrr.html">TJRR</a><input aria-label="Toggle navigation of TJRR" class="toctree-checkbox" id="toctree-checkbox-24" name="toctree-checkbox-24" role="switch" type="checkbox"/><label for="toctree-checkbox-24"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjrr.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjrs.html">TJRS</a><input aria-label="Toggle navigation of TJRS" class="toctree-checkbox" id="toctree-checkbox-25" name="toctree-checkbox-25" role="switch" type="checkbox"/><label for="toctree-checkbox-25"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjrs.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjsc.html">TJSC</a><input aria-label="Toggle navigation of TJSC" class="toctree-checkbox" id="toctree-checkbox-26" name="toctree-checkbox-26" role="switch" type="checkbox"/><label for="toctree-checkbox-26"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjsc.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjsp.html">TJSP</a><input aria-label="Toggle navigation of TJSP" class="toctree-checkbox" id="toctree-checkbox-27" name="toctree-checkbox-27" role="switch" type="checkbox"/><label for="toctree-checkbox-27"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjsp.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/tjto.html">TJTO</a><input aria-label="Toggle navigation of TJTO" class="toctree-checkbox" id="toctree-checkbox-28" name="toctree-checkbox-28" role="switch" type="checkbox"/><label for="toctree-checkbox-28"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/tjto.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/trf1.html">TRF1</a><input aria-label="Toggle navigation of TRF1" class="toctree-checkbox" id="toctree-checkbox-29" name="toctree-checkbox-29" role="switch" type="checkbox"/><label for="toctree-checkbox-29"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/trf1.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/trf3.html">TRF3</a><input aria-label="Toggle navigation of TRF3" class="toctree-checkbox" id="toctree-checkbox-30" name="toctree-checkbox-30" role="switch" type="checkbox"/><label for="toctree-checkbox-30"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/trf3.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/trf5.html">TRF5</a><input aria-label="Toggle navigation of TRF5" class="toctree-checkbox" id="toctree-checkbox-31" name="toctree-checkbox-31" role="switch" type="checkbox"/><label for="toctree-checkbox-31"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/trf5.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/trf6.html">TRF6</a><input aria-label="Toggle navigation of TRF6" class="toctree-checkbox" id="toctree-checkbox-32" name="toctree-checkbox-32" role="switch" type="checkbox"/><label for="toctree-checkbox-32"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/trf6.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/comunica_cnj.html">ComunicaCNJ</a><input aria-label="Toggle navigation of ComunicaCNJ" class="toctree-checkbox" id="toctree-checkbox-33" name="toctree-checkbox-33" role="switch" type="checkbox"/><label for="toctree-checkbox-33"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/comunica_cnj.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/datajud.html">Datajud</a><input aria-label="Toggle navigation of Datajud" class="toctree-checkbox" id="toctree-checkbox-34" name="toctree-checkbox-34" role="switch" type="checkbox"/><label for="toctree-checkbox-34"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/datajud.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/falcao.html">Falcao</a><input aria-label="Toggle navigation of Falcao" class="toctree-checkbox" id="toctree-checkbox-35" name="toctree-checkbox-35" role="switch" type="checkbox"/><label for="toctree-checkbox-35"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/falcao.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/jusbr.html">JusBR</a><input aria-label="Toggle navigation of JusBR" class="toctree-checkbox" id="toctree-checkbox-36" name="toctree-checkbox-36" role="switch" type="checkbox"/><label for="toctree-checkbox-36"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/jusbr.html">Exemplo</a></li>
+</ul>
+</li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="tribunais/pdpj.html">PDPJ</a><input aria-label="Toggle navigation of PDPJ" class="toctree-checkbox" id="toctree-checkbox-37" name="toctree-checkbox-37" role="switch" type="checkbox"/><label for="toctree-checkbox-37"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l3"><a class="reference internal" href="notebooks/pdpj.html">Exemplo</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guias</span></p>
+<ul class="current">
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Buscar em vários tribunais</a></li>
+<li class="toctree-l1"><a class="reference internal" href="filtros.html">Filtros</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api-conventions.html">Convenções da API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
+<li class="toctree-l1"><a class="reference internal" href="uso-responsavel.html">Dados públicos e uso responsável</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Referência</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="reference/index.html">Referência da API</a><input aria-label="Toggle navigation of Referência da API" class="toctree-checkbox" id="toctree-checkbox-38" name="toctree-checkbox-38" role="switch" type="checkbox"/><label for="toctree-checkbox-38"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="reference/stf.html">STF: <code class="docutils literal notranslate"><span class="pre">STFScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tse.html">TSE: <code class="docutils literal notranslate"><span class="pre">TSEScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/stm.html">STM: <code class="docutils literal notranslate"><span class="pre">STMScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjac.html">TJAC: <code class="docutils literal notranslate"><span class="pre">TJACScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjal.html">TJAL: <code class="docutils literal notranslate"><span class="pre">TJALScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjam.html">TJAM: <code class="docutils literal notranslate"><span class="pre">TJAMScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjba.html">TJBA: <code class="docutils literal notranslate"><span class="pre">TJBAScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjce.html">TJCE: <code class="docutils literal notranslate"><span class="pre">TJCEScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjdft.html">TJDFT: <code class="docutils literal notranslate"><span class="pre">TJDFTScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjes.html">TJES: <code class="docutils literal notranslate"><span class="pre">TJESScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjgo.html">TJGO: <code class="docutils literal notranslate"><span class="pre">TJGOScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjmg.html">TJMG: <code class="docutils literal notranslate"><span class="pre">TJMGScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjms.html">TJMS: <code class="docutils literal notranslate"><span class="pre">TJMSScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjmt.html">TJMT: <code class="docutils literal notranslate"><span class="pre">TJMTScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjpa.html">TJPA: <code class="docutils literal notranslate"><span class="pre">TJPAScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjpb.html">TJPB: <code class="docutils literal notranslate"><span class="pre">TJPBScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjpe.html">TJPE: <code class="docutils literal notranslate"><span class="pre">TJPEScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjpi.html">TJPI: <code class="docutils literal notranslate"><span class="pre">TJPIScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjpr.html">TJPR: <code class="docutils literal notranslate"><span class="pre">TJPRScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjrj.html">TJRJ: <code class="docutils literal notranslate"><span class="pre">TJRJScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjrn.html">TJRN: <code class="docutils literal notranslate"><span class="pre">TJRNScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjro.html">TJRO: <code class="docutils literal notranslate"><span class="pre">TJROScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjrr.html">TJRR: <code class="docutils literal notranslate"><span class="pre">TJRRScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjrs.html">TJRS: <code class="docutils literal notranslate"><span class="pre">TJRSScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjsc.html">TJSC: <code class="docutils literal notranslate"><span class="pre">TJSCScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjsp.html">TJSP: <code class="docutils literal notranslate"><span class="pre">TJSPScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/tjto.html">TJTO: <code class="docutils literal notranslate"><span class="pre">TJTOScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/trf1.html">TRF1: <code class="docutils literal notranslate"><span class="pre">TRF1Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/trf3.html">TRF3: <code class="docutils literal notranslate"><span class="pre">TRF3Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/trf5.html">TRF5: <code class="docutils literal notranslate"><span class="pre">TRF5Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/trf6.html">TRF6: <code class="docutils literal notranslate"><span class="pre">TRF6Scraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/comunica_cnj.html">ComunicaCNJ: <code class="docutils literal notranslate"><span class="pre">ComunicaCNJScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/datajud.html">Datajud: <code class="docutils literal notranslate"><span class="pre">DatajudScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/falcao.html">Falcao: <code class="docutils literal notranslate"><span class="pre">FalcaoScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/jusbr.html">JusBR: <code class="docutils literal notranslate"><span class="pre">JusbrScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/pdpj.html">PDPJ: <code class="docutils literal notranslate"><span class="pre">PdpjScraper</span></code></a></li>
+<li class="toctree-l2"><a class="reference internal" href="reference/excecoes.html">Exceções</a></li>
+</ul>
+</li>
+</ul>
+
+</div>
+</div>
+
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/jtrecenti/juscraper/blob/main/docs/varios-tribunais.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/jtrecenti/juscraper/edit/main/docs/varios-tribunais.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section id="buscar-em-varios-tribunais">
+<h1>Buscar em vários tribunais<a class="headerlink" href="#buscar-em-varios-tribunais" title="Link para este cabeçalho">¶</a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> faz a mesma busca de jurisprudência em vários tribunais e devolve uma tabela só, com a coluna <code class="docutils literal notranslate"><span class="pre">tribunal</span></code> dizendo de onde veio cada decisão:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">juscraper</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">jus</span>
+
+<span class="n">df</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span>
+    <span class="p">[</span><span class="s2">"tjsp"</span><span class="p">,</span> <span class="s2">"tjpr"</span><span class="p">,</span> <span class="s2">"tjsc"</span><span class="p">],</span>
+    <span class="s2">"dano moral"</span><span class="p">,</span>
+    <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"01/01/2025"</span><span class="p">,</span>
+    <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"31/01/2025"</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">df</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"tribunal"</span><span class="p">)</span><span class="o">.</span><span class="n">size</span><span class="p">()</span>
+</pre></div>
+</div>
+<p>Por dentro, ele chama o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> de cada tribunal (<code class="docutils literal notranslate"><span class="pre">jus.scraper(&quot;tjsp&quot;).cjsg(...)</span></code>), um por vez, na ordem da lista, e junta as tabelas. Vale para os 27 tribunais com <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> (ver <a class="reference internal" href="tribunais.html"><span class="std std-doc">Tribunais e agregadores</span></a>). O STF e o Falcão buscam jurisprudência por <code class="docutils literal notranslate"><span class="pre">listar_decisoes</span></code> e ficam de fora.</p>
+<section id="o-que-vem-na-tabela">
+<h2>O que vem na tabela<a class="headerlink" href="#o-que-vem-na-tabela" title="Link para este cabeçalho">¶</a></h2>
+<p>Abrem a tabela, nesta ordem, as colunas que existem com o mesmo nome e o mesmo tipo em quase todos os tribunais:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Coluna</p></th>
+<th class="head"><p>O que é</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">tribunal</span></code></p></td>
+<td><p>Sigla do tribunal, em maiúsculas (<code class="docutils literal notranslate"><span class="pre">&quot;TJSP&quot;</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">processo</span></code></p></td>
+<td><p>Número do processo no formato CNJ</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">data_julgamento</span></code></p></td>
+<td><p>Data do julgamento (<code class="docutils literal notranslate"><span class="pre">datetime.date</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">data_publicacao</span></code></p></td>
+<td><p>Data da publicação (<code class="docutils literal notranslate"><span class="pre">datetime.date</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">classe</span></code></p></td>
+<td><p>Classe processual, como o portal a escreve</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code></p></td>
+<td><p>Câmara, turma ou órgão que julgou</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">relator</span></code></p></td>
+<td><p>Relator da decisão</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ementa</span></code></p></td>
+<td><p>Ementa, ou o texto que o portal chama assim</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Essas colunas estão sempre na tabela, mesmo vazias. O tribunal que não traz uma delas fica com ela vazia (<code class="docutils literal notranslate"><span class="pre">None</span></code>, ou <code class="docutils literal notranslate"><span class="pre">NaT</span></code> nas datas). Depois delas vêm as colunas próprias de cada tribunal, vazias nas linhas dos outros: nada do que o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do tribunal devolve se perde.</p>
+<p>Mesmo nome não quer dizer mesmo valor. A classe sai “Apelação Cível” num tribunal, “APELAÇÃO CÍVEL” em outro e “AC - Apelação Cível” num terceiro, e a <code class="docutils literal notranslate"><span class="pre">ementa</span></code> de alguns portais traz a decisão inteira (o TJBA, por exemplo). Confira os valores antes de comparar tribunais.</p>
+<p>O TJRS já trazia uma coluna <code class="docutils literal notranslate"><span class="pre">tribunal</span></code>, com o nome por extenso (“Tribunal de Justiça do RS”). Na tabela de <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code>, ela se chama <code class="docutils literal notranslate"><span class="pre">nome_tribunal</span></code>.</p>
+</section>
+<section id="os-parametros">
+<h2>Os parâmetros<a class="headerlink" href="#os-parametros" title="Link para este cabeçalho">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> aceita só os parâmetros que querem dizer o mesmo em todo tribunal:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>: o termo de busca, enviado a cada portal do jeito que ele o recebe (ver a tabela abaixo);</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">paginas</span></code>: as páginas de cada tribunal; <code class="docutils literal notranslate"><span class="pre">None</span></code> (o padrão) baixa todas;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">data_julgamento_inicio</span></code> e <code class="docutils literal notranslate"><span class="pre">data_julgamento_fim</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">data_publicacao_inicio</span></code> e <code class="docutils literal notranslate"><span class="pre">data_publicacao_fim</span></code>;</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">retomada</span></code>: a pasta da coleta retomável (ver abaixo).</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">classe</span></code>, <code class="docutils literal notranslate"><span class="pre">relator</span></code> e <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> ficam de fora de propósito. O nome é o mesmo, mas o valor não: o eSAJ recebe o código da lista do portal (<code class="docutils literal notranslate"><span class="pre">listar_classes()</span></code>), o TJPE recebe o código CNJ da classe, outros portais recebem o nome, e o TJMG recebe uma lista de nomes. Para usar esses filtros, chame o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> de cada tribunal com o valor que ele entende e junte as tabelas:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="n">tjsp</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjsp"</span><span class="p">)</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">classe</span><span class="o">=</span><span class="s2">"1234"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># id de listar_classes()</span>
+<span class="n">tjpe</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"tjpe"</span><span class="p">)</span><span class="o">.</span><span class="n">cjsg</span><span class="p">(</span><span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">classe</span><span class="o">=</span><span class="s2">"198"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>  <span class="c1"># código CNJ da apelação cível</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">([</span><span class="n">tjsp</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">tribunal</span><span class="o">=</span><span class="s2">"TJSP"</span><span class="p">),</span> <span class="n">tjpe</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">tribunal</span><span class="o">=</span><span class="s2">"TJPE"</span><span class="p">)],</span> <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="o-que-e-conferido-antes-do-primeiro-pedido">
+<h2>O que é conferido antes do primeiro pedido<a class="headerlink" href="#o-que-e-conferido-antes-do-primeiro-pedido" title="Link para este cabeçalho">¶</a></h2>
+<p>Antes de ir a qualquer portal, <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> confere a chamada em todos os tribunais da lista e, se algum a recusa, levanta <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> sem ter feito pedido nenhum:</p>
+<ul class="simple">
+<li><p>o filtro que algum tribunal não tem. Não têm data de julgamento o TJBA, o TJGO, o TJMT e o TJRJ; não têm data de publicação o TJES, o TJPB, o TJPE, o TJPI, o TJRJ, o TJRN, o TJRO, o TJSP e o TJTO. A mensagem diz quais tribunais da lista não têm o filtro, e nenhum filtro é ignorado em silêncio;</p></li>
+<li><p>o termo de busca que o portal exige (o TJPI, o TJRJ e o TSE, por exemplo, recusam a busca sem termo);</p></li>
+<li><p>o formato e a ordem das datas;</p></li>
+<li><p>as demais regras do schema de cada tribunal.</p></li>
+</ul>
+<p>Algumas regras o raspador só confere na hora de baixar, e elas saem na vez do tribunal, antes do pedido dele, como falha daquele tribunal, com os outros coletados (ver abaixo):</p>
+<ul class="simple">
+<li><p>no eSAJ (TJAC, TJAL, TJAM, TJCE e TJMS), o período de publicação de no máximo 1 ano;</p></li>
+<li><p>no eSAJ e no TJSP, <code class="docutils literal notranslate"><span class="pre">paginas</span></code> com período de julgamento de mais de 1 ano (o eSAJ divide esse período em anos, e <code class="docutils literal notranslate"><span class="pre">paginas</span></code> ficaria ambíguo), também quando só o início é informado e está a mais de 1 ano de hoje;</p></li>
+<li><p>a página além do teto do portal (como as 10.000 primeiras decisões do TJBA).</p></li>
+</ul>
+</section>
+<section id="quando-um-tribunal-falha">
+<h2>Quando um tribunal falha<a class="headerlink" href="#quando-um-tribunal-falha" title="Link para este cabeçalho">¶</a></h2>
+<p>A falha de um tribunal não descarta os outros. <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> segue para o próximo e, no fim, levanta <code class="docutils literal notranslate"><span class="pre">ColetaParcialError</span></code>, que traz a tabela do que deu certo em <code class="docutils literal notranslate"><span class="pre">.resultado</span></code>, inclusive o que o tribunal que falhou baixou antes de falhar:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">juscraper.core.exceptions</span><span class="w"> </span><span class="kn">import</span> <span class="n">ColetaParcialError</span>
+
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjsg</span><span class="p">([</span><span class="s2">"tjsp"</span><span class="p">,</span> <span class="s2">"tjrj"</span><span class="p">,</span> <span class="s2">"tjpr"</span><span class="p">],</span> <span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="nb">range</span><span class="p">(</span><span class="mi">1</span><span class="p">,</span> <span class="mi">4</span><span class="p">))</span>
+<span class="k">except</span> <span class="n">ColetaParcialError</span> <span class="k">as</span> <span class="n">erro</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">erro</span><span class="p">)</span>          <span class="c1"># quais tribunais falharam e por quê</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">erro</span><span class="o">.</span><span class="n">resultado</span>  <span class="c1"># o que foi coletado</span>
+</pre></div>
+</div>
+</section>
+<section id="coleta-retomavel">
+<h2>Coleta retomável<a class="headerlink" href="#coleta-retomavel" title="Link para este cabeçalho">¶</a></h2>
+<p>Com <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>, cada tribunal grava as páginas na subpasta com a sigla dele (<code class="docutils literal notranslate"><span class="pre">coleta/tjsp</span></code>, <code class="docutils literal notranslate"><span class="pre">coleta/tjpr</span></code>). Se a coleta cair no meio, repita a mesma chamada com a mesma pasta: cada tribunal baixa só o que falta, e o que já terminou não é pedido de novo.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjsg</span><span class="p">([</span><span class="s2">"tjsp"</span><span class="p">,</span> <span class="s2">"tjpr"</span><span class="p">],</span> <span class="s2">"dano moral"</span><span class="p">,</span> <span class="n">retomada</span><span class="o">=</span><span class="s2">"coleta"</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="um-portal-nao-e-igual-ao-outro">
+<h2>Um portal não é igual ao outro<a class="headerlink" href="#um-portal-nao-e-igual-ao-outro" title="Link para este cabeçalho">¶</a></h2>
+<p>A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo padrão do próprio portal, e <code class="docutils literal notranslate"><span class="pre">paginas=1</span></code> não traz o mesmo número de decisões em todos. A tabela resume o que o código de cada raspador diz (conferido em 24/12/2026):</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Tribunal</p></th>
+<th class="head"><p>O que a busca traz por padrão</p></th>
+<th class="head"><p>Decisões por página</p></th>
+<th class="head"><p>Como <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code> é lida</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>TJAC, TJAL, TJCE</p></td>
+<td><p>Só acórdãos de 2º grau, sem o Colégio Recursal (<code class="docutils literal notranslate"><span class="pre">tipo_decisao</span></code>, <code class="docutils literal notranslate"><span class="pre">origem</span></code>)</p></td>
+<td><p>20</p></td>
+<td><p>No texto da decisão, com sinônimos</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJAM</p></td>
+<td><p>Como TJAC</p></td>
+<td><p>10</p></td>
+<td><p>Como TJAC</p></td>
+</tr>
+<tr class="row-even"><td><p>TJMS</p></td>
+<td><p>Como TJAC</p></td>
+<td><p>100</p></td>
+<td><p>Como TJAC</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJSP</p></td>
+<td><p>Só acórdãos de 2º grau, sem o Colégio Recursal, só do eSAJ (<code class="docutils literal notranslate"><span class="pre">fonte</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_sg</span></code>)</p></td>
+<td><p>20</p></td>
+<td><p>No acórdão e na ementa, até 120 caracteres</p></td>
+</tr>
+<tr class="row-even"><td><p>TJBA</p></td>
+<td><p>Acórdãos do 2º grau e das turmas recursais; as monocráticas só com <code class="docutils literal notranslate"><span class="pre">tipo_acordaos=False</span></code></p></td>
+<td><p>10</p></td>
+<td><p>Sem regra documentada</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJDFT</p></td>
+<td><p>Acórdãos e monocráticas</p></td>
+<td><p>10</p></td>
+<td><p>Na ementa, com sinônimos</p></td>
+</tr>
+<tr class="row-even"><td><p>TJES</p></td>
+<td><p>Só acórdãos do PJe de 2º grau (<code class="docutils literal notranslate"><span class="pre">core</span></code>)</p></td>
+<td><p>20</p></td>
+<td><p>Busca do Solr; <code class="docutils literal notranslate"><span class="pre">busca_exata</span></code> põe aspas</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJGO</p></td>
+<td><p>Todas as instâncias do seletor, com as turmas recursais</p></td>
+<td><p>10</p></td>
+<td><p>Aspas buscam a frase exata</p></td>
+</tr>
+<tr class="row-even"><td><p>TJMG</p></td>
+<td><p>Só acórdãos</p></td>
+<td><p>10</p></td>
+<td><p>Na ementa</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJMT</p></td>
+<td><p>Só acórdãos</p></td>
+<td><p>10</p></td>
+<td><p>No documento, sem sinônimos</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPA</p></td>
+<td><p>Acórdãos e monocráticas do TJPA, sem turmas recursais</p></td>
+<td><p>100</p></td>
+<td><p>Palavras soltas: qualquer uma delas; <code class="docutils literal notranslate"><span class="pre">E</span></code> exige todas</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPB</p></td>
+<td><p>Só acórdãos, das turmas recursais, do Pleno e das câmaras</p></td>
+<td><p>10</p></td>
+<td><p>Na ementa</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPE</p></td>
+<td><p>Só acórdãos</p></td>
+<td><p>100</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">E</span></code>, <code class="docutils literal notranslate"><span class="pre">OU</span></code>, <code class="docutils literal notranslate"><span class="pre">NAO</span></code>, <code class="docutils literal notranslate"><span class="pre">PROX</span></code>, aspas e <code class="docutils literal notranslate"><span class="pre">*</span></code>, até 100 caracteres</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJPI</p></td>
+<td><p>Acórdãos, decisões terminativas, súmulas e teses</p></td>
+<td><p>25</p></td>
+<td><p>Sem regra documentada</p></td>
+</tr>
+<tr class="row-even"><td><p>TJPR</p></td>
+<td><p>Acórdãos e monocráticas, sem os precedentes da Corte IDH</p></td>
+<td><p>até 50</p></td>
+<td><p>Sem regra documentada</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRJ</p></td>
+<td><p>Acórdãos e monocráticas de 2ª instância, <strong>só do ano corrente</strong> (<code class="docutils literal notranslate"><span class="pre">ano_inicio</span></code>, <code class="docutils literal notranslate"><span class="pre">ano_fim</span></code>)</p></td>
+<td><p>10</p></td>
+<td><p>Sem regra documentada</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRN</p></td>
+<td><p>Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos</p></td>
+<td><p>10</p></td>
+<td><p>Na ementa; ignora “e” e “ou” minúsculos</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRO</p></td>
+<td><p>Só ementas, de 2º grau</p></td>
+<td><p>10</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">termo_exato</span></code> põe aspas</p></td>
+</tr>
+<tr class="row-even"><td><p>TJRR</p></td>
+<td><p>Acórdãos e monocráticas</p></td>
+<td><p>até 20</p></td>
+<td><p>Na ementa</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJRS</p></td>
+<td><p>Sem filtro de tipo nem de instância</p></td>
+<td><p>10</p></td>
+<td><p>Na ementa; aspas sem fechar dão erro do portal</p></td>
+</tr>
+<tr class="row-even"><td><p>TJSC</p></td>
+<td><p>Sem filtro de tipo; inclui turmas recursais</p></td>
+<td><p>10</p></td>
+<td><p>Na ementa</p></td>
+</tr>
+<tr class="row-odd"><td><p>TJTO</p></td>
+<td><p>Só acórdãos de 2º grau</p></td>
+<td><p>20</p></td>
+<td><p>Sem regra documentada</p></td>
+</tr>
+<tr class="row-even"><td><p>TRF3</p></td>
+<td><p>Só acórdãos do TRF3, sem as turmas recursais</p></td>
+<td><p>10</p></td>
+<td><p>Operadores do portal; “e” entre as palavras</p></td>
+</tr>
+<tr class="row-odd"><td><p>TSE</p></td>
+<td><p>Só o TSE, sem os TREs: acórdãos e resoluções</p></td>
+<td><p>100</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">AND</span></code>, <code class="docutils literal notranslate"><span class="pre">OR</span></code>, <code class="docutils literal notranslate"><span class="pre">NOT</span></code> e aspas, na ementa</p></td>
+</tr>
+<tr class="row-even"><td><p>STM</p></td>
+<td><p>Sem filtro de tipo</p></td>
+<td><p>100</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">E</span></code>, <code class="docutils literal notranslate"><span class="pre">OU</span></code>, <code class="docutils literal notranslate"><span class="pre">NÃO</span></code>, aspas, <code class="docutils literal notranslate"><span class="pre">*</span></code> e <code class="docutils literal notranslate"><span class="pre">?</span></code>; com data, a expressão exata</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Para mudar o escopo de um tribunal (incluir as monocráticas, o Colégio Recursal, outro ano no TJRJ), use o <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dele com o filtro próprio, descrito na página do tribunal e em <a class="reference internal" href="filtros.html"><span class="std std-doc">Filtros</span></a>, e junte a tabela com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>.</p>
+<section id="tribunais-que-abrem-o-chrome">
+<h3>Tribunais que abrem o Chrome<a class="headerlink" href="#tribunais-que-abrem-o-chrome" title="Link para este cabeçalho">¶</a></h3>
+<p>O <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o token do captcha do portal. Precisam do extra <code class="docutils literal notranslate"><span class="pre">navegador</span></code> e de tela (ver <a class="reference internal" href="setup.html"><span class="std std-doc">Instalação</span></a>). <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> fecha o Chrome quando termina a vez de cada um. Numa coleta longa em vários tribunais, ponha esses dois no fim da lista, se for deixar a coleta rodando sem acompanhar.</p>
+</section>
+</section>
+<section id="juntar-com-outras-fontes-o-caso-tjsp-e-comunica-cnj">
+<h2>Juntar com outras fontes: o caso TJSP e Comunica CNJ<a class="headerlink" href="#juntar-com-outras-fontes-o-caso-tjsp-e-comunica-cnj" title="Link para este cabeçalho">¶</a></h2>
+<p>O pedido que deu origem a <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> (#12) juntava acórdãos do TJSP com as comunicações do Comunica CNJ. Em abril de 2025, isso pedia trocar nomes de coluna à mão:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">df</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s1">'id'</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'cd_processo'</span><span class="p">])</span>
+<span class="n">df</span><span class="p">[</span><span class="s1">'numero_processo'</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s1">'numero_processo'</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'id_processo'</span><span class="p">])</span>
+<span class="n">df</span><span class="p">[</span><span class="s1">'texto'</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s1">'texto'</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'decisao'</span><span class="p">])</span>
+<span class="n">df</span><span class="p">[</span><span class="s1">'nomeClasse'</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'classe'</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="s1">''</span><span class="p">)</span> <span class="o">+</span> <span class="s1">' '</span> <span class="o">+</span> <span class="n">df</span><span class="p">[</span><span class="s1">'assunto'</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="s1">''</span><span class="p">))</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<span class="n">df</span><span class="p">[</span><span class="s1">'nomeOrgao'</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">df</span><span class="p">[</span><span class="s1">'foro'</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="s1">''</span><span class="p">)</span> <span class="o">+</span> <span class="s1">' '</span> <span class="o">+</span> <span class="n">df</span><span class="p">[</span><span class="s1">'vara'</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="s1">''</span><span class="p">))</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">drop</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">[</span><span class="s1">'cd_processo'</span><span class="p">,</span> <span class="s1">'id_processo'</span><span class="p">,</span> <span class="s1">'decisao'</span><span class="p">,</span> <span class="s1">'classe'</span><span class="p">,</span> <span class="s1">'assunto'</span><span class="p">,</span> <span class="s1">'foro'</span><span class="p">,</span> <span class="s1">'vara'</span><span class="p">])</span>
+</pre></div>
+</div>
+<p>Hoje o número do processo sai em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ, nas duas fontes, e as datas saem em <code class="docutils literal notranslate"><span class="pre">datetime.date</span></code>. O Comunica CNJ não é busca de jurisprudência e não entra em <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code>, mas a tabela dele se junta à de <code class="docutils literal notranslate"><span class="pre">jus.cjsg</span></code> com <code class="docutils literal notranslate"><span class="pre">pd.concat</span></code>:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
+
+<span class="n">acordaos</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cjsg</span><span class="p">([</span><span class="s2">"tjsp"</span><span class="p">],</span> <span class="s2">"golpe do pix"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+<span class="n">comunicacoes</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">scraper</span><span class="p">(</span><span class="s2">"comunica_cnj"</span><span class="p">)</span><span class="o">.</span><span class="n">listar_comunicacoes</span><span class="p">(</span>
+    <span class="s2">"golpe do pix"</span><span class="p">,</span> <span class="n">sigla_tribunal</span><span class="o">=</span><span class="s2">"TJSP"</span><span class="p">,</span> <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span>
+<span class="p">)</span>
+<span class="n">df</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">concat</span><span class="p">(</span>
+    <span class="p">[</span><span class="n">acordaos</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">base</span><span class="o">=</span><span class="s2">"cjsg"</span><span class="p">),</span> <span class="n">comunicacoes</span><span class="o">.</span><span class="n">assign</span><span class="p">(</span><span class="n">base</span><span class="o">=</span><span class="s2">"Comunica CNJ"</span><span class="p">)],</span>
+    <span class="n">ignore_index</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">df</span><span class="o">.</span><span class="n">groupby</span><span class="p">(</span><span class="s2">"processo"</span><span class="p">)[</span><span class="s2">"base"</span><span class="p">]</span><span class="o">.</span><span class="n">nunique</span><span class="p">()</span>  <span class="c1"># processos que aparecem nas duas bases</span>
+</pre></div>
+</div>
+<p>O texto não se junta sozinho, de propósito: a <code class="docutils literal notranslate"><span class="pre">ementa</span></code> do acórdão e o <code class="docutils literal notranslate"><span class="pre">texto</span></code> da comunicação são documentos diferentes, e a coluna <code class="docutils literal notranslate"><span class="pre">decisao</span></code> não quer dizer o mesmo em todos os tribunais (o dispositivo num, a certidão em outro). Escolha a coluna de texto de cada fonte na análise.</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="filtros.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Filtros</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="notebooks/pdpj.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">PDPJ: Plataforma Digital do Poder Judiciário (API de processos do Data Lake)</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2025, Julio Trecenti
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            <div class="icons">
+              <a class="muted-link " href="https://github.com/jtrecenti/juscraper" aria-label="GitHub">GitHub</a>
+              
+            </div>
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Buscar em vários tribunais</a><ul>
+<li><a class="reference internal" href="#o-que-vem-na-tabela">O que vem na tabela</a></li>
+<li><a class="reference internal" href="#os-parametros">Os parâmetros</a></li>
+<li><a class="reference internal" href="#o-que-e-conferido-antes-do-primeiro-pedido">O que é conferido antes do primeiro pedido</a></li>
+<li><a class="reference internal" href="#quando-um-tribunal-falha">Quando um tribunal falha</a></li>
+<li><a class="reference internal" href="#coleta-retomavel">Coleta retomável</a></li>
+<li><a class="reference internal" href="#um-portal-nao-e-igual-ao-outro">Um portal não é igual ao outro</a><ul>
+<li><a class="reference internal" href="#tribunais-que-abrem-o-chrome">Tribunais que abrem o Chrome</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#juntar-com-outras-fontes-o-caso-tjsp-e-comunica-cnj">Juntar com outras fontes: o caso TJSP e Comunica CNJ</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=8946c2f5"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=fd10adb8"></script>
+    <script src="_static/translations.js?v=71a39b36"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+    </body>
+</html>

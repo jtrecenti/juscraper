@@ -369,6 +369,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guias</span></p>
 <ul>
+<li class="toctree-l1"><a class="reference internal" href="../varios-tribunais.html">Buscar em vários tribunais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -529,6 +530,12 @@ jurisprudência, timeout de leitura de 60 s, 4 tentativas).</p>
 <dt class="sig sig-object py" id="juscraper.courts.trf3.client.TRF3Scraper.INPUT_CPOSG">
 <span class="sig-name descname"><span class="pre">INPUT_CPOSG</span></span><a class="headerlink" href="#juscraper.courts.trf3.client.TRF3Scraper.INPUT_CPOSG" title="Link para esta definição">¶</a></dt>
 <dd><p>apelido de <a class="reference internal" href="#juscraper.courts.trf3.schemas.InputCposgTRF3" title="juscraper.courts.trf3.schemas.InputCposgTRF3"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCposgTRF3</span></code></a></p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.courts.trf3.client.TRF3Scraper.INPUT_CJSG">
+<span class="sig-name descname"><span class="pre">INPUT_CJSG</span></span><a class="headerlink" href="#juscraper.courts.trf3.client.TRF3Scraper.INPUT_CJSG" title="Link para esta definição">¶</a></dt>
+<dd><p>apelido de <a class="reference internal" href="#juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3" title="juscraper.courts.trf3.cjsg_schemas.InputCJSGTRF3"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCJSGTRF3</span></code></a></p>
 </dd></dl>
 
 <dl class="py method">
@@ -1029,8 +1036,8 @@ uma pasta temporária é criada no primeiro uso.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7f9bc61094e0&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7f9bc6fe6160&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
+<li><p><strong>func</strong> = &lt;function _caso_com_letra_ou_numero at 0x7fbef0b1d620&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), _ValidadorComum(func=&lt;function _reject_bool at 0x7fbef1bf62a0&gt;, json_schema_input_type=PydanticUndefined)], str, NoneType]</p></li>
 </ul>
 </dd>
 </dl>
@@ -1137,6 +1144,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.APLICACAO_2G"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.APLICACAO_2G</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.INPUT_CPOPG"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.INPUT_CPOPG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.INPUT_CPOSG"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.INPUT_CPOSG</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.INPUT_CJSG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.cjsg"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.cjsg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.cjsg_download"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.cjsg_download()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf3.client.TRF3Scraper.cjsg_parse"><code class="docutils literal notranslate"><span class="pre">TRF3Scraper.cjsg_parse()</span></code></a></li>

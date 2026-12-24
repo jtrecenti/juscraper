@@ -369,6 +369,7 @@
 </ul>
 <p class="caption" role="heading"><span class="caption-text">Guias</span></p>
 <ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="varios-tribunais.html">Buscar em vários tribunais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="filtros.html">Filtros</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -497,6 +498,11 @@ tabelas próprias de cada tribunal.</p></li>
 devolvem uma tabela com os resultados. Os parâmetros variam por tribunal;
 os nomes comuns estão em <a class="reference internal" href="#nomes-padronizados-dos-parametros">Nomes padronizados dos parâmetros</a>,
 abaixo.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">jus.cjsg(tribunais,</span> <span class="pre">pesquisa)</span></code> faz a mesma busca no <code class="docutils literal notranslate"><span class="pre">.cjsg()</span></code> de vários
+tribunais e junta as tabelas, com a coluna <code class="docutils literal notranslate"><span class="pre">tribunal</span></code> e as colunas comuns
+na frente. Aceita só <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code>, <code class="docutils literal notranslate"><span class="pre">paginas</span></code>, as datas e <code class="docutils literal notranslate"><span class="pre">retomada</span></code>, e
+recusa, antes de qualquer pedido, o filtro que algum tribunal da lista não
+tem (ver <a class="reference internal" href="varios-tribunais.html"><span class="std std-doc">Buscar em vários tribunais</span></a>).</p></li>
 </ul>
 <p>Com o padrão <code class="docutils literal notranslate"><span class="pre">paginas=None</span></code>, <code class="docutils literal notranslate"><span class="pre">.cjsg()</span></code> e <code class="docutils literal notranslate"><span class="pre">.cjpg()</span></code> baixam todas as páginas
 da busca. Por isso, uma busca ampla pode demorar. Antes de coletar, veja o

@@ -39,6 +39,11 @@ métodos principais e quais deles cada tribunal e cada agregador tem.
   devolvem uma tabela com os resultados. Os parâmetros variam por tribunal;
   os nomes comuns estão em [Nomes padronizados dos parâmetros](),
   abaixo.
+- `jus.cjsg(tribunais, pesquisa)` faz a mesma busca no `.cjsg()` de vários
+  tribunais e junta as tabelas, com a coluna `tribunal` e as colunas comuns
+  na frente. Aceita só `pesquisa`, `paginas`, as datas e `retomada`, e
+  recusa, antes de qualquer pedido, o filtro que algum tribunal da lista não
+  tem (ver [Buscar em vários tribunais](varios-tribunais.html.md)).
 
 Com o padrão `paginas=None`, `.cjsg()` e `.cjpg()` baixam todas as páginas
 da busca. Por isso, uma busca ampla pode demorar. Antes de coletar, veja o

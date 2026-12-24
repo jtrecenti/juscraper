@@ -66,6 +66,12 @@ O formulário de busca de jurisprudência do TJSP. O `cjsg` preenche estes campo
 acordaos = tjsp.cjsg("dano moral", data_julgamento_inicio="01/03/2024", data_julgamento_fim="31/03/2024")
 ```
 
+Para a mesma busca em vários tribunais de uma vez, numa tabela só, use `jus.cjsg` (ver [Buscar em vários tribunais](varios-tribunais.md)):
+
+```python
+acordaos = jus.cjsg(["tjsp", "tjpr", "tjsc"], "dano moral", data_julgamento_inicio="01/03/2024")
+```
+
 ### 2. Abrir processos pelo número
 
 Quando você já sabe o número do processo (por exemplo, da coluna `processo` de uma busca), a consulta processual traz os detalhes dele: as partes, os advogados, as movimentações (o andamento, dia a dia) e as decisões.
@@ -126,3 +132,4 @@ Com as páginas originais guardadas, você pode ler de novo sem acessar o site o
 - [Primeiros passos](primeiros-passos.md): instale e faça a sua primeira coleta.
 - [Tribunais e agregadores](tribunais.md): o que cada um oferece.
 - [Filtros](filtros.md): os filtros de cada busca.
+- [Buscar em vários tribunais](varios-tribunais.md): a mesma busca em vários tribunais, numa tabela só.
