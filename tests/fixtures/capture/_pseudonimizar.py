@@ -309,9 +309,10 @@ _UF = "AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|S
 # O travessão cru ou em entidade HTML e no escape do JSON.
 _TRAVESSAO = r"(?:[-–—]|&#821[12];|&[nm]dash;|\\u201[34])"
 # OAB sem rótulo, entre parênteses depois do nome: "FULANA DE TAL (RS - 123456)", "FULANA ( SP  -  123456 )" (a lista
-# de advogados do PJe da Justiça do Trabalho). O número tem de fechar o parêntese: "(RR-1000-00.2021...)" é processo.
+# de advogados do PJe da Justiça do Trabalho). O número tem de fechar o parêntese: "(RR-1000-00.2021...)" é processo;
+# e "(DF - 10.03.2020)", data.
 OAB_ENTRE_PARENTESES = re.compile(
-    rf"(\({_ESPACO}*(?:{_UF}){_ESPACO}*{_TRAVESSAO}{_ESPACO}*)(\d[\d.]*)(?=-?[A-Z]?{_ESPACO}*\))"
+    rf"(\({_ESPACO}*(?:{_UF}){_ESPACO}*{_TRAVESSAO}{_ESPACO}*)(?!\d{{1,2}}\.\d{{1,2}}\.\d)(\d[\d.]*)(?=-?[A-Z]?{_ESPACO}*\))"
 )
 # Número de OAB em campo de JSON: "numero_oab": "8204" (Comunica CNJ).
 OAB_JSON = re.compile(r'("(?:numero_?oab|num_?oab|oab)"\s*:\s*")(\d[\d.]*)', re.I)
@@ -721,8 +722,9 @@ _PAPEL_NA_PROSA = re.compile(
 _EM_QUE = re.compile(r"\bem que\b")
 _FRASE_DO_EM_QUE = 400
 # Fim de frase: o ponto e a palavra que começa a seguinte ("FULANA. ACORDAM", "FULANA. Os"), e não o ponto da
-# abreviação seguido da conjunção ("EMPRESA S.A. e BELTRANO", "LTDA. E SICRANO").
-_FIM_DE_FRASE = re.compile(r"\.\s+(?:[A-ZÀ-Ý]{2}|[A-ZÀ-Ý][a-zà-ÿ])")
+# abreviação seguido da conjunção ("EMPRESA S.A. e BELTRANO", "LTDA. E SICRANO") nem o da inicial do nome ("FULANA M.
+# TAL").
+_FIM_DE_FRASE = re.compile(r"(?<![\s(][A-ZÀ-Ý])\.\s+(?:[A-ZÀ-Ý]{2}|[A-ZÀ-Ý][a-zà-ÿ])")
 
 
 @dataclass(frozen=True)
@@ -974,17 +976,23 @@ def _fora_do_nome(palavra: str, *, inicio: bool) -> bool:
 def _pedacos_da_lista(trecho: str) -> list[str]:
     """Os itens da lista de nomes ``trecho`` ("FULANA, BELTRANA E SICRANO"), sem partir o nome no " E ".
 
-    O pedaço de uma palavra só depois do " E " é do nome de antes, se o de antes é nome: o sobrenome ("FULANA DE TAL E
-    SILVA") e o da firma individual ("FULANA E SILVA ME"). Com outra palavra, como a marca de empresa, o pedaço é outro
-    item ("FULANA E CLARO S.A."); a razão social com " E " no meio ("AGRICULTURA E PECUARIA LTDA") fica pela palavra
-    de empresa.
+    O pedaço de uma palavra só depois do " E " é do nome de antes, se o de antes é nome e os dois juntos também: o
+    sobrenome ("FULANA DE TAL E SILVA") e o da firma individual ("FULANA E SILVA ME"). Com outra palavra, como a marca
+    de empresa, ou com a empresa de uma palavra, o pedaço é outro item ("FULANA E CLARO S.A.", "FULANA E UNIMED"); a
+    razão social com " E " no meio ("AGRICULTURA E PECUARIA LTDA") fica pela palavra de empresa.
     """
     itens = _ENTRE_NOMES.split(trecho)
     pedacos = [itens[0]]
     for separador, pedaco in zip(itens[1::2], itens[2::2], strict=True):
         palavras = [p for p in pedaco.split() if p.upper().strip(".") not in _MARCA_DE_FIRMA]
-        if _E_ENTRE_NOMES.fullmatch(separador) and len(palavras) == 1 and _nome_do_pedaco(pedacos[-1]):
-            pedacos[-1] += separador + pedaco
+        junto = pedacos[-1] + separador + pedaco
+        if (
+            _E_ENTRE_NOMES.fullmatch(separador)
+            and len(palavras) == 1
+            and _nome_do_pedaco(pedacos[-1])
+            and _nome_do_pedaco(junto)
+        ):
+            pedacos[-1] = junto
         else:
             pedacos.append(pedaco)
     return pedacos
@@ -1054,7 +1062,8 @@ def _linhas_de_nomes(trecho: str) -> str:
     lista; fora dela, encerra.
     """
     linhas = trecho.split("\n")
-    fica = [_ITEM_DE_LISTA.sub("", linhas[0], count=1)]
+    item = _ITEM_DE_LISTA.match(linhas[0])
+    fica = [linhas[0][item.end() :] if item else linhas[0]]
     em_branco = False
     for linha in linhas[1:]:
         if not linha.strip():
@@ -1644,6 +1653,9 @@ def _pessoas(partes: Iterable[str], representantes: Iterable[str]) -> list[str]:
     return sorted({nome.strip() for nome in (*partes, *representantes) if not fica_no_sample(nome)})
 
 
+_HASH = re.compile(r"[0-9a-f]{64}")
+
+
 def hash_do_nome(nome: str) -> str:
     """O SHA-256 do nome normalizado: sem acento, em minúsculas e com um espaço entre as palavras.
 
@@ -1656,22 +1668,35 @@ def hash_do_nome(nome: str) -> str:
 
 # Uma palavra de nome e uma sequência delas, só com espaço entre as palavras.
 _PALAVRA = r"[^\W\d_]+(?:['’-][^\W\d_]+)*"
-_SEQUENCIA_DE_PALAVRAS = re.compile(rf"{_PALAVRA}(?:[ \t]+{_PALAVRA})*")
+_SEQUENCIA_DE_PALAVRAS = re.compile(rf"{_PALAVRA}(?:\s+{_PALAVRA})*")
 # Palavras do nome mais longo que se procura pelo hash.
 _PALAVRAS_DO_HASH = 10
+
+
+def _todas_as_strings(dado: Any) -> Iterator[str]:
+    if isinstance(dado, str):
+        yield dado
+    elif isinstance(dado, dict | list):
+        for valor in dado.values() if isinstance(dado, dict) else dado:
+            yield from _todas_as_strings(valor)
 
 
 def nomes_pelo_hash(hashes: Iterable[str], textos: Iterable[str]) -> list[str]:
     """Os nomes dos ``textos`` cujo :func:`hash_do_nome` está em ``hashes``, como aparecem no texto.
 
-    Cada sequência de até dez palavras seguidas, numa mesma linha do texto legível, é candidata.
+    Cada sequência de até dez palavras seguidas é candidata, também a quebrada em linhas, em qualquer string do JSON
+    (a da lista e a do metadado da busca, que o extrator não lê) e no texto do HTML.
     """
     procurados = set(hashes)
     if not procurados:
         return []
     achados: dict[str, None] = {}
     for texto in textos:
-        for sequencia in _SEQUENCIA_DE_PALAVRAS.finditer(_texto_legivel(texto)):
+        dado = _json(texto)
+        legivel = "\n".join(_todas_as_strings(dado)) if dado is not None else texto
+        for _ in range(2):
+            legivel = html.unescape(legivel)
+        for sequencia in _SEQUENCIA_DE_PALAVRAS.finditer(re.sub(r"<[^>]*>", "\n", legivel)):
             palavras = sequencia.group(0).split()
             for inicio in range(len(palavras)):
                 for fim in range(inicio + 1, min(inicio + _PALAVRAS_DO_HASH, len(palavras)) + 1):
@@ -1702,7 +1727,13 @@ def pseudonimizar_lote(  # noqa: PLR0913 - as opções do CLI e dos blocos, cada
     Raises:
         RuntimeError: Sobrou em algum arquivo uma palavra de nome trocado, ou
             um nome real que o extrator acha; nada é devolvido.
+        ValueError: Um valor de ``partes_hash`` ou ``representantes_hash``
+            não tem a forma de :func:`hash_do_nome` (64 hexadecimais).
     """
+    partes_hash, representantes_hash = tuple(partes_hash), tuple(representantes_hash)
+    if invalidos := [valor for valor in (*partes_hash, *representantes_hash) if not _HASH.fullmatch(valor)]:
+        # O valor não entra na mensagem: o erro mais provável é o nome escrito no lugar do hash.
+        raise ValueError(f"{len(invalidos)} valor(es) de partes_hash/representantes_hash sem a forma do hash_do_nome")
     pseudonimizar = Pseudonimizador()
     # O nome que fica (ente, empresa) é neutro: "AMORIM & AMORIM LTDA" não é sobra de "Fulano Amorim".
     mantidos: list[str] = []
@@ -1986,6 +2017,8 @@ def main(argv: list[str] | None = None) -> None:
         "--hash", action="append", default=[], help="imprime o hash do nome, para o partes_hash= do script de captura"
     )
     args = parser.parse_args(argv)
+    if not args.arquivos and not args.hash:
+        parser.error("passe os arquivos a pseudonimizar ou --hash NOME")
     for nome in args.hash:
         print(hash_do_nome(nome))  # noqa: T201 - a saída do comando
     lote = {caminho: caminho.read_bytes() for caminho in args.arquivos}

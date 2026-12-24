@@ -494,6 +494,7 @@ def test_sequencia_de_espacos_sem_numero_nao_trava(espaco: str) -> None:
         "CROSS 2024",
         "art. 5º da CRF/88",
         "(RR-1000-00.2021.5.16.0020, 2ª Turma)",
+        "julgado em (DF - 10.03.2020)",
     ],
 )
 def test_nao_zera_o_numero_que_nao_vem_logo_depois_do_n(texto: str) -> None:
@@ -672,6 +673,16 @@ def test_pdf_ficticio_aceita_cabecalho_com_cr_e_sem_linha_binaria() -> None:
         ),
         # A empresa de uma palavra com a marca, depois do " E ", é outra parte.
         ("APELADO: JOANA EXEMPLAR TEIXEIRA E CLARO S.A.", ["JOANA EXEMPLAR TEIXEIRA"], []),
+        # A empresa de uma palavra depois do " E " não se junta ao nome, que se perderia com ela.
+        ("APELANTE: JOANA EXEMPLAR TEIXEIRA E UNIMED", ["JOANA EXEMPLAR TEIXEIRA"], []),
+        # A inicial do meio não encerra a frase do "em que".
+        (
+            "em que é apelante JOANA M. TEIXEIRA e apelado o ESTADO DO PARÁ. ACORDAM os",
+            ["JOANA M. TEIXEIRA"],
+            [],
+        ),
+        # O número de item só sai no começo da linha.
+        ("Agravado: JOANA EXEMPLAR TEIXEIRA 2) RUI PRETO MOREIRA", ["JOANA EXEMPLAR TEIXEIRA"], []),
         # A parte antes do verbo, na prosa.
         (
             "Vistos. JOANA EXEMPLAR TEIXEIRA e Rui Preto Moreira ajuizaram ação. Inconformado, o réu interpôs recurso.",
@@ -795,6 +806,25 @@ def test_nome_passado_pelo_hash_e_achado_no_texto() -> None:
     assert pronto == b'{"ementa": "Recurso de Parte Ficticia 1 contra Banco Exemplo S.A. Citada Advogado Ficticio 1."}'
 
 
+@pytest.mark.parametrize(
+    "texto",
+    [
+        '{"ementa": ["Recurso de Joana Exemplar Teixeira"]}',
+        '{"facets": {"partes": "Joana Exemplar Teixeira"}}',
+        "<p>Recurso de Joana Exemplar\nTeixeira</p>",
+    ],
+)
+def test_hash_acha_o_nome_onde_o_extrator_nao_le(texto: str) -> None:
+    """A string da lista, a do metadado e o nome quebrado em linhas, que o texto legível do extrator não junta."""
+    assert nomes_pelo_hash([hash_do_nome("Joana Exemplar Teixeira")], [texto]) == ["Joana Exemplar Teixeira"]
+
+
+def test_partes_hash_recusa_o_que_nao_e_hash() -> None:
+    with pytest.raises(ValueError, match="sem a forma do hash_do_nome") as erro:
+        pseudonimizar_lote({_SAMPLE_DO_FALCAO: b"{}"}, partes_hash=["JOANA EXEMPLAR TEIXEIRA"])
+    assert "JOANA" not in str(erro.value)
+
+
 # O nome passado à mão no script de captura: ``partes=("FULANA",)``, ``representantes = ["FULANA"]``.
 NOME_NO_SCRIPT = re.compile(r"""\b(?:partes|representantes)\s*=\s*[(\[]?\s*["']""")
 
@@ -803,12 +833,16 @@ def test_scripts_de_captura_nao_guardam_nomes() -> None:
     """O script commitado passa o nome que o extrator não acha pelo hash (``partes_hash=``), nunca escrito."""
     capture = TESTS / "fixtures" / "capture"
     com_nome = [
-        f"{script.name}:{numero}"
+        f"{script.name}:{texto.count(chr(10), 0, achado.start()) + 1}"
         for script in sorted(capture.glob("*.py"))
-        for numero, linha in enumerate(script.read_text(encoding="utf-8").splitlines(), start=1)
-        if NOME_NO_SCRIPT.search(linha)
+        for texto in [script.read_text(encoding="utf-8")]
+        for achado in NOME_NO_SCRIPT.finditer(texto)
     ]
     assert com_nome == []
+
+
+def test_gate_dos_scripts_ve_a_tupla_em_varias_linhas() -> None:
+    assert NOME_NO_SCRIPT.search('lote(\n    partes=(\n        "JOANA EXEMPLAR TEIXEIRA",\n    ),\n)')
 
 
 def test_nome_antes_do_cpf_ignora_o_que_nao_e_nome() -> None:
