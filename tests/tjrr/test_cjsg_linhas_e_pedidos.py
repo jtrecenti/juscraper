@@ -24,19 +24,22 @@ from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.core.html import parse_html
 from juscraper.courts.tjrr.download import _classes, _datatables_with_pages, _extract_cdata
 from juscraper.courts.tjrr.parse import cjsg_parse_manager
-from tests._helpers import corpo_enviado, load_sample, timeout_enviado, trocar, trocar_todas
+from tests._helpers import (
+    corpo_enviado,
+    load_sample,
+    sem_campo_oculto,
+    timeout_enviado,
+    trocar,
+    trocar_todas,
+    valor_oculto,
+)
 from tests.tjrr._helpers import INDEX_URL, add_get_initial
 
 _RELATOR_ALMIRO = "br.jus.tjrr.bpu.domain.model.MagistradoBPU(matricula:3010559, nomeRegimental:ALMIRO PADILHA)"
 
 
 def _viewstate_do_sample(sample: str) -> str:
-    """O ViewState do campo oculto do sample, como o navegador o manda de volta."""
-    [valor] = re.findall(
-        r'name="javax\.faces\.ViewState" id="j_id1:javax\.faces\.ViewState:0" value="([^"]+)"',
-        load_sample("tjrr", f"cjsg/{sample}"),
-    )
-    return str(valor)
+    return valor_oculto(load_sample("tjrr", f"cjsg/{sample}"), "javax.faces.ViewState")
 
 
 _VIEWSTATE_DO_FORMULARIO = _viewstate_do_sample("step_01_consulta.html")
@@ -385,9 +388,7 @@ def test_busca_de_uma_pagina_nao_le_o_formulario_da_paginacao(mocker):
     """no_results.html ("(1 of 1)") sem o ViewState: sem página 2, o form da paginação não é lido nem exigido."""
     mocker.patch("time.sleep")
     add_get_initial()
-    html = re.sub(r'<input type="hidden" name="javax\.faces\.ViewState"[^>]*>', "", load_sample(
-        "tjrr", "cjsg/no_results.html",
-    ))
+    html = sem_campo_oculto(load_sample("tjrr", "cjsg/no_results.html"), "javax.faces.ViewState")
     assert "javax.faces.ViewState" not in html
     _registrar(html)
 
