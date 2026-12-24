@@ -69,8 +69,12 @@ Busca jurisprudência de 2º grau no TJTO.
   * [**PaginaInesperadaError**](excecoes.html.md#juscraper.core.exceptions.PaginaInesperadaError) – A resposta não é a lista de resultados, ou
         uma página dentro do total vem vazia ou repetida.
 * **Retorna:**
-  Uma linha por decisão, sem a ementa, que [`cjsg_ementa()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa) busca
-  : pelo `uuid`.
+  Uma linha por decisão, com o texto que a busca já traz, sem pedido
+  : a mais. Com `tipo_documento="acordaos"`, a ementa, em
+    `ementa`, igual à de [`cjsg_ementa()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa), sem o rodapé de
+    citação; com `"decisoes"` (monocráticas) ou `"sentencas"`,
+    a decisão inteira, até a assinatura, em `inteiro_teor`, com um
+    parágrafo por linha. A outra coluna fica `None`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -141,7 +145,9 @@ Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de [`cjs
         uma página dentro do total vem vazia ou repetida.
 * **Retorna:**
   Uma linha por decisão, com as colunas de [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg); `relator`
-  : traz o juiz.
+  : traz o juiz. Com `tipo_documento="sentencas"` ou
+    `"decisoes"`, a decisão inteira vem em `inteiro_teor`; com
+    `"acordaos"` (os das turmas recursais), a ementa, em `ementa`.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -155,13 +161,23 @@ Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de [`cjs
 
 #### cjsg_ementa(uuid)
 
-Busca a ementa de um documento pelo UUID.
+Busca a ementa de um documento pelo UUID, num pedido ao `ementa.php`.
+
+O [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg) e o [`cjpg()`](#juscraper.courts.tjto.client.TJTOScraper.cjpg) já trazem o mesmo texto, sem pedido a
+mais: a ementa dos acórdãos em `ementa` e a decisão inteira das
+monocráticas e das sentenças em `inteiro_teor`. Este método serve
+para o documento de que só se tem o `uuid`, e devolve também o
+rodapé de citação (`rodape_ementa`). Cada pedido conta para o
+bloqueio do AWS WAF, que chega depois de poucas requisições.
 
 * **Parâmetros:**
   **uuid** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – UUID do documento, da coluna `uuid` do resultado de
   [`cjsg()`](#juscraper.courts.tjto.client.TJTOScraper.cjsg) ou [`cjpg()`](#juscraper.courts.tjto.client.TJTOScraper.cjpg).
 * **Retorna:**
-  Dicionário com o texto da ementa e o número do processo.
+  Dicionário do `ementa.php` –
+
+  `ementa`, em HTML, `rodape_ementa`
+  : e `numero_processo`; vazio quando o documento não é achado.
 * **Levanta:**
   * [**BotChallengeBlockedError**](excecoes.html.md#juscraper.core.exceptions.BotChallengeBlockedError) – O AWS WAF desafia ou pede CAPTCHA.
   * [**InvalidJSONResponseError**](excecoes.html.md#juscraper.core.exceptions.InvalidJSONResponseError) – Resposta sem JSON depois das tentativas

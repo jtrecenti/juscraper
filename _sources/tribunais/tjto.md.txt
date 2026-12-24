@@ -32,7 +32,7 @@ flowchart LR
 | --- | --- |
 | {py:meth}`cjsg <juscraper.courts.tjto.client.TJTOScraper.cjsg>` | Busca jurisprudência de 2º grau no TJTO. |
 | {py:meth}`cjpg <juscraper.courts.tjto.client.TJTOScraper.cjpg>` | Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de `cjsg`. |
-| {py:meth}`cjsg_ementa <juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa>` | Busca a ementa de um documento pelo UUID. |
+| {py:meth}`cjsg_ementa <juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa>` | Busca a ementa de um documento pelo UUID, num pedido ao `ementa.php`. |
 
 ## O site que o juscraper consulta
 

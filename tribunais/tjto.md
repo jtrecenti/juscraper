@@ -18,7 +18,7 @@ Cada caixa do diagrama é um método, ou seja, um comando do raspador. Clique nu
 |-------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|
 | [`cjsg`](../reference/tjto.md#juscraper.courts.tjto.client.TJTOScraper.cjsg)               | Busca jurisprudência de 2º grau no TJTO.                                         |
 | [`cjpg`](../reference/tjto.md#juscraper.courts.tjto.client.TJTOScraper.cjpg)               | Busca jurisprudência de 1º grau no TJTO, com os filtros e as condutas de `cjsg`. |
-| [`cjsg_ementa`](../reference/tjto.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa) | Busca a ementa de um documento pelo UUID.                                        |
+| [`cjsg_ementa`](../reference/tjto.md#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa) | Busca a ementa de um documento pelo UUID, num pedido ao `ementa.php`.            |
 
 ## O site que o juscraper consulta
 

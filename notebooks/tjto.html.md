@@ -1,6 +1,6 @@
 # TJTO: Tribunal de Justiça do Estado do Tocantins
 
-Raspador da busca de jurisprudência do TJTO, de segundo grau (`cjsg`) e de primeiro grau (`cjpg`). Este notebook mostra a busca, as colunas, os campos de um resultado, os filtros e tipos de documento e o download separado da leitura.
+Raspador da busca de jurisprudência do TJTO, de segundo grau (`cjsg`) e de primeiro grau (`cjpg`). Este notebook mostra a busca, as colunas, os campos de um resultado, o texto das decisões, os filtros e tipos de documento e o download separado da leitura.
 
 | Funcionalidade                                 | Situação         |
 |------------------------------------------------|------------------|
@@ -26,7 +26,7 @@ dados_cjsg.head(3)
 ```
 
 ```myst-ansi
-(20, 10)
+(20, 12)
 ```
 
 ## Colunas disponíveis
@@ -37,6 +37,8 @@ dados_cjsg.columns.tolist()
 
 ## Campos de um resultado
 
+O texto vem na própria busca, sem pedido a mais. Nos acórdãos, a ementa sai em `ementa`; nas decisões monocráticas e nas sentenças, a decisão inteira, até a assinatura, sai em `inteiro_teor`. A outra coluna fica vazia (`None`). O `cjsg_ementa(uuid)` busca a mesma ementa no portal, um pedido por documento, para quando só se tem o `uuid`.
+
 ```ipython3
 row = dados_cjsg.iloc[0]
 print(f"Processo: {row['processo']}")
@@ -44,6 +46,7 @@ print(f"Classe: {row['classe']}")
 print(f"Relator: {row['relator']}")
 print(f"Competencia: {row['competencia']}")
 print(f"Data Julgamento: {row['data_julgamento']}")
+print(f"Ementa: {row['ementa'][:300]}...")
 ```
 
 ```myst-ansi
@@ -52,6 +55,7 @@ Classe: Conflito de competência cível
 Relator: ANGELA MARIA RIBEIRO PRUDENTE
 Competencia: TRIBUNAL PLENO
 Data Julgamento: 2026-10-15
+Ementa: EMENTA: DIREITO PROCESSUAL CIVIL. CONFLITO NEGATIVO DE COMPETÊNCIA. AGRAVO DE INSTRUMENTO EM AÇÃO DEMARCATÓRIA E DIVISÓRIA C/C MANUTENÇÃO DE POSSE. IMÓVEL PARTICULAR. COMPETÊNCIA INTERNA DO TRIBUNAL. TEORIA DA ASSERÇÃO. PEDIDO E CAUSA DE PEDIR. NATUREZA CIVIL E REAL DA CONTROVÉRSIA. PARTICIPAÇÃO DE ...
 ```
 
 ## Filtros e tipos de documento
@@ -67,11 +71,21 @@ dados_decisoes = tjto.cjsg(
     data_julgamento_fim='30/06/2025',
 )
 print(dados_decisoes.shape)
+print(dados_decisoes['inteiro_teor'].str.len().describe())
 dados_decisoes[['processo', 'classe', 'data_julgamento']].head(3)
 ```
 
 ```myst-ansi
-(20, 10)
+(20, 12)
+count       20.000000
+mean      9264.800000
+std       3726.251335
+min       1173.000000
+25%       7854.250000
+50%       9106.000000
+75%      10583.000000
+max      20348.000000
+Name: inteiro_teor, dtype: float64
 ```
 
 ## Busca de primeiro grau (`cjpg`) e download separado da leitura
@@ -92,5 +106,5 @@ dados_cjpg.head(3)
 Pages downloaded: 1
 Raw HTML size (page 1): 1536148 chars
 
-Parsed shape: (20, 10)
+Parsed shape: (20, 12)
 ```

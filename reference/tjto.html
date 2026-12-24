@@ -560,7 +560,11 @@ fim da busca, sem pedi-las, com aviso no logger <code class="docutils literal no
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
-<dt>Uma linha por decisão, sem a ementa, que <a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa" title="juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_ementa()</span></code></a> busca</dt><dd><p>pelo <code class="docutils literal notranslate"><span class="pre">uuid</span></code>.</p>
+<dt>Uma linha por decisão, com o texto que a busca já traz, sem pedido</dt><dd><p>a mais. Com <code class="docutils literal notranslate"><span class="pre">tipo_documento=&quot;acordaos&quot;</span></code>, a ementa, em
+<code class="docutils literal notranslate"><span class="pre">ementa</span></code>, igual à de <a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa" title="juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg_ementa()</span></code></a>, sem o rodapé de
+citação; com <code class="docutils literal notranslate"><span class="pre">&quot;decisoes&quot;</span></code> (monocráticas) ou <code class="docutils literal notranslate"><span class="pre">&quot;sentencas&quot;</span></code>,
+a decisão inteira, até a assinatura, em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>, com um
+parágrafo por linha. A outra coluna fica <code class="docutils literal notranslate"><span class="pre">None</span></code>.</p>
 </dd>
 </dl>
 </p>
@@ -660,7 +664,9 @@ fim da busca, sem pedi-las, com aviso no logger <code class="docutils literal no
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
-<dt>Uma linha por decisão, com as colunas de <a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg" title="juscraper.courts.tjto.client.TJTOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>; <code class="docutils literal notranslate"><span class="pre">relator</span></code></dt><dd><p>traz o juiz.</p>
+<dt>Uma linha por decisão, com as colunas de <a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg" title="juscraper.courts.tjto.client.TJTOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a>; <code class="docutils literal notranslate"><span class="pre">relator</span></code></dt><dd><p>traz o juiz. Com <code class="docutils literal notranslate"><span class="pre">tipo_documento=&quot;sentencas&quot;</span></code> ou
+<code class="docutils literal notranslate"><span class="pre">&quot;decisoes&quot;</span></code>, a decisão inteira vem em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>; com
+<code class="docutils literal notranslate"><span class="pre">&quot;acordaos&quot;</span></code> (os das turmas recursais), a ementa, em <code class="docutils literal notranslate"><span class="pre">ementa</span></code>.</p>
 </dd>
 </dl>
 </p>
@@ -680,14 +686,25 @@ fim da busca, sem pedi-las, com aviso no logger <code class="docutils literal no
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa">
 <span class="sig-name descname"><span class="pre">cjsg_ementa</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">uuid</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg_ementa" title="Link para esta definição">¶</a></dt>
-<dd><p>Busca a ementa de um documento pelo UUID.</p>
+<dd><p>Busca a ementa de um documento pelo UUID, num pedido ao <code class="docutils literal notranslate"><span class="pre">ementa.php</span></code>.</p>
+<p>O <a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg" title="juscraper.courts.tjto.client.TJTOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a> e o <a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjpg" title="juscraper.courts.tjto.client.TJTOScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a> já trazem o mesmo texto, sem pedido a
+mais: a ementa dos acórdãos em <code class="docutils literal notranslate"><span class="pre">ementa</span></code> e a decisão inteira das
+monocráticas e das sentenças em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>. Este método serve
+para o documento de que só se tem o <code class="docutils literal notranslate"><span class="pre">uuid</span></code>, e devolve também o
+rodapé de citação (<code class="docutils literal notranslate"><span class="pre">rodape_ementa</span></code>). Cada pedido conta para o
+bloqueio do AWS WAF, que chega depois de poucas requisições.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parâmetros<span class="colon">:</span></dt>
 <dd class="field-odd"><p><strong>uuid</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><em>str</em></a>) – UUID do documento, da coluna <code class="docutils literal notranslate"><span class="pre">uuid</span></code> do resultado de
 <a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjsg" title="juscraper.courts.tjto.client.TJTOScraper.cjsg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjsg()</span></code></a> ou <a class="reference internal" href="#juscraper.courts.tjto.client.TJTOScraper.cjpg" title="juscraper.courts.tjto.client.TJTOScraper.cjpg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cjpg()</span></code></a>.</p>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
-<dd class="field-even"><p>Dicionário com o texto da ementa e o número do processo.</p>
+<dd class="field-even"><p><p>Dicionário do <code class="docutils literal notranslate"><span class="pre">ementa.php</span></code> –</p>
+<dl class="simple">
+<dt><code class="docutils literal notranslate"><span class="pre">ementa</span></code>, em HTML, <code class="docutils literal notranslate"><span class="pre">rodape_ementa</span></code></dt><dd><p>e <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>; vazio quando o documento não é achado.</p>
+</dd>
+</dl>
+</p>
 </dd>
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">

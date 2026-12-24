@@ -7,8 +7,8 @@
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://jtrecenti.github.io/juscraper/notebooks/tjto.html" />
 <meta property="og:site_name" content="juscraper" />
-<meta property="og:description" content="Raspador da busca de jurisprudência do TJTO, de segundo grau ( cjsg) e de primeiro grau ( cjpg). Este notebook mostra a busca, as colunas, os campos de um resultado, os filtros e tipos de documento..." />
-<meta name="description" content="Raspador da busca de jurisprudência do TJTO, de segundo grau ( cjsg) e de primeiro grau ( cjpg). Este notebook mostra a busca, as colunas, os campos de um resultado, os filtros e tipos de documento..." />
+<meta property="og:description" content="Raspador da busca de jurisprudência do TJTO, de segundo grau ( cjsg) e de primeiro grau ( cjpg). Este notebook mostra a busca, as colunas, os campos de um resultado, o texto das decisões, os filtro..." />
+<meta name="description" content="Raspador da busca de jurisprudência do TJTO, de segundo grau ( cjsg) e de primeiro grau ( cjpg). Este notebook mostra a busca, as colunas, os campos de um resultado, o texto das decisões, os filtro..." />
 
 <link rel="alternate" type="text/markdown" href="tjto.html.md">
 <link rel="describedby" href="llms.txt"><link rel="index" title="Índice" href="../genindex.html"><link rel="search" title="Buscar" href="../search.html"><link rel="next" title="TRF1: Tribunal Regional Federal da 1ª Região" href="../tribunais/trf1.html"><link rel="prev" title="TJTO: Tribunal de Justiça do Tocantins" href="../tribunais/tjto.html">
@@ -460,7 +460,7 @@
         <article role="main" id="furo-main-content">
           <section id="tjto-tribunal-de-justica-do-estado-do-tocantins">
 <h1>TJTO: Tribunal de Justiça do Estado do Tocantins<a class="headerlink" href="#tjto-tribunal-de-justica-do-estado-do-tocantins" title="Link para este cabeçalho">¶</a></h1>
-<p>Raspador da busca de jurisprudência do TJTO, de segundo grau (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>) e de primeiro grau (<code class="docutils literal notranslate"><span class="pre">cjpg</span></code>). Este notebook mostra a busca, as colunas, os campos de um resultado, os filtros e tipos de documento e o download separado da leitura.</p>
+<p>Raspador da busca de jurisprudência do TJTO, de segundo grau (<code class="docutils literal notranslate"><span class="pre">cjsg</span></code>) e de primeiro grau (<code class="docutils literal notranslate"><span class="pre">cjpg</span></code>). Este notebook mostra a busca, as colunas, os campos de um resultado, o texto das decisões, os filtros e tipos de documento e o download separado da leitura.</p>
 <div class="table-wrapper colwidths-auto docutils container">
 <table class="docutils align-default">
 <thead>
@@ -506,7 +506,7 @@
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 10)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 12)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -537,6 +537,8 @@
       <th>data_autuacao</th>
       <th>data_julgamento</th>
       <th>processo_link</th>
+      <th>ementa</th>
+      <th>inteiro_teor</th>
     </tr>
   </thead>
   <tbody>
@@ -552,6 +554,8 @@
       <td>2026-08-12</td>
       <td>2026-10-15</td>
       <td>https://eproc2.tjto.jus.br/consulta_publica/2G...</td>
+      <td>EMENTA: DIREITO PROCESSUAL CIVIL. CONFLITO NEG...</td>
+      <td>None</td>
     </tr>
     <tr>
       <th>1</th>
@@ -565,6 +569,8 @@
       <td>2026-07-08</td>
       <td>2026-10-07</td>
       <td>https://eproc2.tjto.jus.br/consulta_publica/2G...</td>
+      <td>EMENTA: DIREITO PROCESSUAL CIVIL. AGRAVO DE IN...</td>
+      <td>None</td>
     </tr>
     <tr>
       <th>2</th>
@@ -578,6 +584,8 @@
       <td>2026-08-19</td>
       <td>2026-10-07</td>
       <td>https://eproc2.tjto.jus.br/consulta_publica/2G...</td>
+      <td>EMENTA: DIREITO TRIBUTÁRIO E PROCESSUAL CIVIL....</td>
+      <td>None</td>
     </tr>
   </tbody>
 </table>
@@ -602,7 +610,9 @@
  'relator',
  'data_autuacao',
  'data_julgamento',
- 'processo_link']
+ 'processo_link',
+ 'ementa',
+ 'inteiro_teor']
 </pre></div>
 </div>
 </div>
@@ -610,6 +620,7 @@
 </section>
 <section id="campos-de-um-resultado">
 <h2>Campos de um resultado<a class="headerlink" href="#campos-de-um-resultado" title="Link para este cabeçalho">¶</a></h2>
+<p>O texto vem na própria busca, sem pedido a mais. Nos acórdãos, a ementa sai em <code class="docutils literal notranslate"><span class="pre">ementa</span></code>; nas decisões monocráticas e nas sentenças, a decisão inteira, até a assinatura, sai em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code>. A outra coluna fica vazia (<code class="docutils literal notranslate"><span class="pre">None</span></code>). O <code class="docutils literal notranslate"><span class="pre">cjsg_ementa(uuid)</span></code> busca a mesma ementa no portal, um pedido por documento, para quando só se tem o <code class="docutils literal notranslate"><span class="pre">uuid</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">row</span> <span class="o">=</span> <span class="n">dados_cjsg</span><span class="o">.</span><span class="n">iloc</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
@@ -618,6 +629,7 @@
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Relator: </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'relator'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Competencia: </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'competencia'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Data Julgamento: </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'data_julgamento'</span><span class="p">]</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Ementa: </span><span class="si">{</span><span class="n">row</span><span class="p">[</span><span class="s1">'ementa'</span><span class="p">][:</span><span class="mi">300</span><span class="p">]</span><span class="si">}</span><span class="s2">..."</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
@@ -627,6 +639,7 @@ Classe: Conflito de competência cível
 Relator: ANGELA MARIA RIBEIRO PRUDENTE
 Competencia: TRIBUNAL PLENO
 Data Julgamento: 2026-10-15
+Ementa: EMENTA: DIREITO PROCESSUAL CIVIL. CONFLITO NEGATIVO DE COMPETÊNCIA. AGRAVO DE INSTRUMENTO EM AÇÃO DEMARCATÓRIA E DIVISÓRIA C/C MANUTENÇÃO DE POSSE. IMÓVEL PARTICULAR. COMPETÊNCIA INTERNA DO TRIBUNAL. TEORIA DA ASSERÇÃO. PEDIDO E CAUSA DE PEDIR. NATUREZA CIVIL E REAL DA CONTROVÉRSIA. PARTICIPAÇÃO DE ...
 </pre></div>
 </div>
 </div>
@@ -645,12 +658,22 @@ Data Julgamento: 2026-10-15
     <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s1">'30/06/2025'</span><span class="p">,</span>
 <span class="p">)</span>
 <span class="nb">print</span><span class="p">(</span><span class="n">dados_decisoes</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">dados_decisoes</span><span class="p">[</span><span class="s1">'inteiro_teor'</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">len</span><span class="p">()</span><span class="o">.</span><span class="n">describe</span><span class="p">())</span>
 <span class="n">dados_decisoes</span><span class="p">[[</span><span class="s1">'processo'</span><span class="p">,</span> <span class="s1">'classe'</span><span class="p">,</span> <span class="s1">'data_julgamento'</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">)</span>
 </pre></div>
 </div>
 </div>
 <div class="cell_output docutils container">
-<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 10)
+<div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>(20, 12)
+count       20.000000
+mean      9264.800000
+std       3726.251335
+min       1173.000000
+25%       7854.250000
+50%       9106.000000
+75%      10583.000000
+max      20348.000000
+Name: inteiro_teor, dtype: float64
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -719,7 +742,7 @@ Data Julgamento: 2026-10-15
 <div class="output stream highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>Pages downloaded: 1
 Raw HTML size (page 1): 1536148 chars
 
-Parsed shape: (20, 10)
+Parsed shape: (20, 12)
 </pre></div>
 </div>
 <div class="output text_html"><div>
@@ -750,6 +773,8 @@ Parsed shape: (20, 10)
       <th>data_autuacao</th>
       <th>data_julgamento</th>
       <th>processo_link</th>
+      <th>ementa</th>
+      <th>inteiro_teor</th>
     </tr>
   </thead>
   <tbody>
@@ -765,6 +790,8 @@ Parsed shape: (20, 10)
       <td>2025-04-25</td>
       <td>2026-10-20</td>
       <td>https://eproc1.tjto.jus.br/consulta_publica/1G...</td>
+      <td>None</td>
+      <td>Procedimento do Juizado Especial Cível Nº 0017...</td>
     </tr>
     <tr>
       <th>1</th>
@@ -778,6 +805,8 @@ Parsed shape: (20, 10)
       <td>2024-08-21</td>
       <td>2026-10-20</td>
       <td>https://eproc1.tjto.jus.br/consulta_publica/1G...</td>
+      <td>None</td>
+      <td>Busca e Apreensão em Alienação Fiduciária Nº 0...</td>
     </tr>
     <tr>
       <th>2</th>
@@ -791,6 +820,8 @@ Parsed shape: (20, 10)
       <td>2026-09-11</td>
       <td>2026-10-20</td>
       <td>https://eproc1.tjto.jus.br/consulta_publica/1G...</td>
+      <td>None</td>
+      <td>Busca e Apreensão em Alienação Fiduciária Nº 0...</td>
     </tr>
   </tbody>
 </table>
