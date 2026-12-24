@@ -80,9 +80,9 @@ a data que a página mostra é a do julgamento.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputcjsgtjgo) de `InputCJSGTJGO`.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido, inclusive `data_julgamento_*`.
-  * **ValidationError** – Filtro inválido, `id_instancia` fora de `0`,
-        `15` e `151`, ou combinação de `id_instancia`,
-        `id_area` e `id_serventia_subtipo` que o formulário não monta.
+  * **ValidationError** – Filtro inválido, inclusive código que os seletores
+        do formulário não oferecem para `id_instancia`, `id_area` e
+        `id_serventia_subtipo`, ou combinação deles que o formulário não monta.
   * [**ExtraAusenteError**](excecoes.md#juscraper.core.exceptions.ExtraAusenteError) – Sem o Playwright (extra `juscraper[navegador]`).
   * **TokenDoCaptchaError** – O Chrome não deu o token (pediu o clique de
         uma pessoa, a janela foi fechada, ou não há navegador
@@ -166,21 +166,29 @@ Base: `SearchBase`, `DataPublicacaoMixin`, `RetomadaMixin`
 
 Filtros de `TJGOScraper.cjsg()`.
 
-#### *field* id_instancia *: IdInstancia* *= 0*
+#### *field* id_instancia *: Annotated[Literal['0', '15', '151'], \_CODIGO]* *= '0'*
 
 Opção do seletor “Instância”: `0` todas, `15` Tribunal, `151` Turma de Uniformização e Turmas Recursais. O 1º grau não está no seletor.
 
-#### *field* id_area *: Literal[0, 1, 2, '0', '1', '2']* *= 0*
+* **Constraints:**
+  - **func** = <function \_id_como_texto at 0x7f42746f05e0>
+  - **json_schema_input_type** = int | str
+
+#### *field* id_area *: Annotated[Literal['0', '1', '2'], \_CODIGO]* *= '0'*
 
 `0` todas, `1` cível, `2` criminal. Com `id_instancia=151`, só `0`, como no formulário.
 
-#### *field* id_serventia_subtipo *: Annotated[IdServentiaSubtipo, BeforeValidator(\_id_como_texto)]* *= '0'*
+* **Constraints:**
+  - **func** = <function \_id_como_texto at 0x7f42746f05e0>
+  - **json_schema_input_type** = int | str
 
-Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais); `0`, todos. Só os que o formulário oferece para a instância e a área.
+#### *field* id_serventia_subtipo *: Annotated[[str](https://docs.python.org/3/builtins/stdtypes.html#str), \_CODIGO]* *= '0'*
+
+Código do seletor “Órgão” (`14` Câmaras Cíveis, `20` Câmaras Criminais, `66` Turmas Recursais); `0`, todos. Só os que o formulário oferece para a instância e a área. O `6` (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio com `id_instancia` `0` e `151` (23/12/2026).
 
 * **Constraints:**
-  - **func** = <function \_id_como_texto at 0x7f7e478fc680>
-  - **json_schema_input_type** = PydanticUndefined
+  - **func** = <function \_id_como_texto at 0x7f42746f05e0>
+  - **json_schema_input_type** = int | str
 
 #### *field* numero_processo *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 
@@ -192,7 +200,7 @@ Itens por página (`qtdeItensPagina`).
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f7e478fc860>
+  - **func** = <function \_reject_bool at 0x7f42746f07c0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

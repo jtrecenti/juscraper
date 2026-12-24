@@ -569,9 +569,9 @@ a data que a página mostra é a do julgamento.</p>
 <dt class="field-even">Levanta<span class="colon">:</span></dt>
 <dd class="field-even"><ul class="simple">
 <li><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#TypeError" title="(em Python v3.15)"><strong>TypeError</strong></a> – Filtro desconhecido, inclusive <code class="docutils literal notranslate"><span class="pre">data_julgamento_*</span></code>.</p></li>
-<li><p><strong>ValidationError</strong> – Filtro inválido, <code class="docutils literal notranslate"><span class="pre">id_instancia</span></code> fora de <code class="docutils literal notranslate"><span class="pre">0</span></code>,
-    <code class="docutils literal notranslate"><span class="pre">15</span></code> e <code class="docutils literal notranslate"><span class="pre">151</span></code>, ou combinação de <code class="docutils literal notranslate"><span class="pre">id_instancia</span></code>,
-    <code class="docutils literal notranslate"><span class="pre">id_area</span></code> e <code class="docutils literal notranslate"><span class="pre">id_serventia_subtipo</span></code> que o formulário não monta.</p></li>
+<li><p><strong>ValidationError</strong> – Filtro inválido, inclusive código que os seletores
+    do formulário não oferecem para <code class="docutils literal notranslate"><span class="pre">id_instancia</span></code>, <code class="docutils literal notranslate"><span class="pre">id_area</span></code> e
+    <code class="docutils literal notranslate"><span class="pre">id_serventia_subtipo</span></code>, ou combinação deles que o formulário não monta.</p></li>
 <li><p><a class="reference internal" href="excecoes.html#juscraper.core.exceptions.ExtraAusenteError" title="juscraper.core.exceptions.ExtraAusenteError"><strong>ExtraAusenteError</strong></a> – Sem o Playwright (extra <code class="docutils literal notranslate"><span class="pre">juscraper[navegador]</span></code>).</p></li>
 <li><p><strong>TokenDoCaptchaError</strong> – O Chrome não deu o token (pediu o clique de
     uma pessoa, a janela foi fechada, ou não há navegador
@@ -682,25 +682,41 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <p>Filtros de <code class="xref py py-meth docutils literal notranslate"><span class="pre">TJGOScraper.cjsg()</span></code>.</p>
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.id_instancia">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_instancia</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">IdInstancia</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.id_instancia" title="Link para esta definição">¶</a></dt>
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_instancia</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'0'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'15'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'151'</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">_CODIGO</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'0'</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.id_instancia" title="Link para esta definição">¶</a></dt>
 <dd><p>Opção do seletor “Instância”: <code class="docutils literal notranslate"><span class="pre">0</span></code> todas, <code class="docutils literal notranslate"><span class="pre">15</span></code> Tribunal, <code class="docutils literal notranslate"><span class="pre">151</span></code> Turma de Uniformização e Turmas Recursais. O 1º grau não está no seletor.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7fbc711e1f80&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = int | str</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.id_area">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_area</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="m"><span class="pre">0</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">1</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="m"><span class="pre">2</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'0'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'1'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'2'</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">0</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.id_area" title="Link para esta definição">¶</a></dt>
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_area</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><span class="pre">Literal</span><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'0'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'1'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'2'</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">_CODIGO</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'0'</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.id_area" title="Link para esta definição">¶</a></dt>
 <dd><p><code class="docutils literal notranslate"><span class="pre">0</span></code> todas, <code class="docutils literal notranslate"><span class="pre">1</span></code> cível, <code class="docutils literal notranslate"><span class="pre">2</span></code> criminal. Com <code class="docutils literal notranslate"><span class="pre">id_instancia=151</span></code>, só <code class="docutils literal notranslate"><span class="pre">0</span></code>, como no formulário.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Constraints<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7fbc711e1f80&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = int | str</p></li>
+</ul>
+</dd>
+</dl>
 </dd></dl>
 
 <dl class="py attribute pydantic_field">
 <dt class="sig sig-object py" id="juscraper.courts.tjgo.schemas.InputCJSGTJGO.id_serventia_subtipo">
-<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_serventia_subtipo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><span class="pre">IdServentiaSubtipo</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">BeforeValidator</span><span class="p"><span class="pre">(</span></span><span class="pre">_id_como_texto</span><span class="p"><span class="pre">)</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'0'</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.id_serventia_subtipo" title="Link para esta definição">¶</a></dt>
-<dd><p>Código do seletor “Órgão” (<code class="docutils literal notranslate"><span class="pre">14</span></code> Câmaras Cíveis, <code class="docutils literal notranslate"><span class="pre">20</span></code> Câmaras Criminais); <code class="docutils literal notranslate"><span class="pre">0</span></code>, todos. Só os que o formulário oferece para a instância e a área.</p>
+<span class="property"><span class="pre">field</span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">id_serventia_subtipo</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Annotated</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">_CODIGO</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">'0'</span></span><a class="headerlink" href="#juscraper.courts.tjgo.schemas.InputCJSGTJGO.id_serventia_subtipo" title="Link para esta definição">¶</a></dt>
+<dd><p>Código do seletor “Órgão” (<code class="docutils literal notranslate"><span class="pre">14</span></code> Câmaras Cíveis, <code class="docutils literal notranslate"><span class="pre">20</span></code> Câmaras Criminais, <code class="docutils literal notranslate"><span class="pre">66</span></code> Turmas Recursais); <code class="docutils literal notranslate"><span class="pre">0</span></code>, todos. Só os que o formulário oferece para a instância e a área. O <code class="docutils literal notranslate"><span class="pre">6</span></code> (Turma Recursal Cível e Criminal), que o formulário oferece, voltou vazio com <code class="docutils literal notranslate"><span class="pre">id_instancia</span></code> <code class="docutils literal notranslate"><span class="pre">0</span></code> e <code class="docutils literal notranslate"><span class="pre">151</span></code> (23/12/2026).</p>
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7f82f13ee020&gt;</p></li>
-<li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
+<li><p><strong>func</strong> = &lt;function _id_como_texto at 0x7fbc711e1f80&gt;</p></li>
+<li><p><strong>json_schema_input_type</strong> = int | str</p></li>
 </ul>
 </dd>
 </dl>
@@ -720,7 +736,7 @@ pasta de <code class="docutils literal notranslate"><span class="pre">retomada</
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f82f13ee200&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fbc711e2160&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
