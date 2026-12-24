@@ -1,6 +1,6 @@
 # Buscar em vários tribunais
 
-`jus.cjsg` faz a mesma busca de jurisprudência em vários tribunais e devolve uma tabela só, com a coluna `tribunal` dizendo de onde veio cada decisão:
+`jus.cjsg` faz a mesma busca de jurisprudência em vários tribunais e devolve uma tabela só, com a coluna `tribunal` dizendo de onde veio cada decisão. `jus.cjpg` faz o mesmo com as sentenças de primeiro grau (ver [Sentenças: `jus.cjpg`](#sentencas-jus-cjpg), abaixo):
 
 ```python
 import juscraper as jus
@@ -15,6 +15,25 @@ df.groupby("tribunal").size()
 ```
 
 Por dentro, ele chama o `cjsg` de cada tribunal (`jus.scraper("tjsp").cjsg(...)`), um por vez, na ordem da lista, e junta as tabelas. Vale para os 27 tribunais com `cjsg` (ver [Tribunais e agregadores](tribunais.md)). O STF e o Falcão buscam jurisprudência por `listar_decisoes` e ficam de fora.
+
+## Todos os tribunais
+
+Com `"todos"` no lugar da lista, a busca vai a todos os raspadores que têm o método, na ordem de `jus.scraper`, com os que podem abrir o Chrome da máquina (TJGO, TSE e TJMS) no fim:
+
+```python
+df = jus.cjsg("todos", "dano moral", paginas=1)
+df = jus.cjpg("todos", "dano moral", paginas=1)
+```
+
+Na lista explícita, o filtro que algum tribunal não tem, ou a chamada que o schema de algum tribunal recusa, levanta `ValueError` antes de qualquer pedido (ver abaixo). Com `"todos"`, esses tribunais saem da busca, e um `UserWarning` diz quais e por quê; o `ValueError` só sai quando nenhum tribunal aceita a chamada:
+
+```python
+df = jus.cjsg("todos", "dano moral", data_julgamento_inicio="01/01/2025", paginas=1)
+# UserWarning: jus.cjsg('todos'): ficam de fora os tribunais sem o filtro:
+# data_julgamento_inicio (TJBA, TJMT, TJRJ, TJGO).
+```
+
+Com `"todos"`, o `cjsg` do TJGO e o do TSE abrem o Chrome da máquina, como na lista explícita, mas só no fim da busca (ver [Tribunais que abrem o Chrome](#tribunais-que-abrem-o-chrome)). Sem o extra `navegador` ou sem tela, os dois falham, e a falha sai no `ColetaParcialError` do fim, com os outros coletados. Uma busca sem `paginas` em todos os tribunais baixa todas as páginas de cada um e pode levar horas: comece com `paginas=1` e use `retomada=`.
 
 ## O que vem na tabela
 
@@ -121,7 +140,7 @@ A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo pa
 | TJRO | Ementas e acórdãos de 2º grau, cada um numa linha: o acórdão inteiro sai em `inteiro_teor`, com `ementa` vazia | 10 | `termo_exato` põe aspas |
 | TJRR | Acórdãos e monocráticas | até 20 | Na ementa |
 | TJRS | Sem filtro de tipo nem de instância: inclui as Turmas Recursais (cerca de um quarto) e o antigo Tribunal de Alçada, separados em `nome_tribunal` | 10 | Na ementa; aspas sem fechar dão erro do portal |
-| TJSC | Sem filtro de tipo; inclui turmas recursais | 10 | Na ementa |
+| TJSC | Todos os tipos, inclusive das turmas recursais; na ementa, na prática, acórdãos | 10 | Na ementa |
 | TJTO | Só acórdãos de 2º grau | 20 | Sem regra documentada |
 | TRF3 | Só acórdãos do TRF3, sem as turmas recursais | 10 | Operadores do portal; "e" entre as palavras |
 | TSE | Só o TSE, sem os TREs: acórdãos e resoluções | 100 | `AND`, `OR`, `NOT` e aspas, na ementa |
@@ -132,6 +151,48 @@ Para mudar o escopo de um tribunal (incluir as monocráticas, o Colégio Recursa
 ### Tribunais que abrem o Chrome
 
 O `cjsg` do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o token do captcha do portal. Precisam do extra `navegador` e de tela (ver [Instalação](setup.md)). `jus.cjsg` fecha o Chrome quando termina a vez de cada um. Numa coleta longa em vários tribunais, ponha esses dois no fim da lista, se for deixar a coleta rodando sem acompanhar.
+
+## Sentenças: `jus.cjpg`
+
+`jus.cjpg` faz com o `cjpg` o que `jus.cjsg` faz com o `cjsg`: a mesma chamada em cada tribunal, um por vez, a coluna `tribunal`, a conferência antes do primeiro pedido, o `ColetaParcialError` quando um tribunal falha, a `retomada` com uma subpasta por tribunal e `"todos"`. Têm `cjpg` o TJSP, o TJMS, o TJES e o TJTO.
+
+```python
+df = jus.cjpg(
+    ["tjsp", "tjes", "tjto"],
+    "dano moral",
+    data_julgamento_inicio="01/01/2025",
+    data_julgamento_fim="31/01/2025",
+)
+```
+
+Aceita `pesquisa`, `paginas`, `data_julgamento_inicio`, `data_julgamento_fim` e `retomada`. Nenhum `cjpg` tem filtro de data de publicação. Os filtros próprios de cada portal (`classe`, `vara` e `assunto` com os ids do eSAJ, `comarca` no TJES, `tipo_documento` no TJTO, `fonte="eproc"` no TJSP) ficam no `cjpg` de cada tribunal, cuja tabela se junta às outras com `pd.concat`.
+
+Abrem a tabela, nesta ordem:
+
+| Coluna | O que é |
+| --- | --- |
+| `tribunal` | Sigla do tribunal, em maiúsculas (`"TJSP"`) |
+| `processo` | Número do processo no formato CNJ |
+| `data_julgamento` | Data da sentença (`datetime.date`), onde o portal a dá |
+| `classe` | Classe processual, como o portal a escreve |
+| `assunto` | Assunto do processo, como o portal o escreve |
+| `orgao_julgador` | A vara |
+| `relator` | O magistrado que assinou |
+| `comarca` | A comarca, no eSAJ e no TJES |
+| `inteiro_teor` | A sentença inteira, do cabeçalho à assinatura |
+
+Nem todo portal dá a data da sentença. O eSAJ (TJSP e TJMS) só dá a da disponibilização, em `data_disponibilizacao`, que pode vir dias depois: numa sentença de 17/04/2026 do TJSP, a disponibilização é de 21/04/2026. O TJES só dá a da juntada do documento ao processo, em `dt_juntada`. Nos dois, `data_julgamento` fica vazia, e a data que o portal dá vem na coluna com o próprio nome, depois das comuns. Pelo mesmo motivo, o filtro `data_julgamento_*` vale para datas diferentes em cada portal:
+
+| Tribunal | O que a busca traz por padrão | Decisões por página | A que data `data_julgamento_*` se aplica |
+| --- | --- | --- | --- |
+| TJSP | Sentenças do eSAJ; as do eproc só com `fonte="eproc"` ou `"ambos"` no `cjpg` do TJSP | 10 | Ao campo "Data" da busca do eSAJ |
+| TJMS | Sentenças do eSAJ | 10 | Ao campo "Data" da busca do eSAJ |
+| TJES | Decisões do PJe de 1º grau (core `pje1g`) | 20 | À juntada (`dt_juntada`) |
+| TJTO | Acórdãos das turmas recursais (`tipo_documento="acordaos"`); as sentenças só com `tipo_documento="sentencas"` no `cjpg` do TJTO | 20 | À data do julgamento |
+
+O padrão do TJTO é o do portal: sem `tipo_documento`, o `cjpg` traz os acórdãos das turmas recursais, com o texto em `ementa`, e não sentenças. Para as sentenças do TJTO, chame `jus.scraper("tjto").cjpg(..., tipo_documento="sentencas")` e junte a tabela com `pd.concat`.
+
+O eSAJ recusa a busca de sentenças sem nenhum critério ("Preencha ao menos um campo de pesquisa."): `jus.cjpg` com `pesquisa` vazia e sem data levanta `ValueError` antes de qualquer pedido, e, com `"todos"`, deixa o TJSP e o TJMS de fora, com aviso.
 
 ## Juntar com outras fontes: o caso TJSP e Comunica CNJ
 

@@ -37,6 +37,7 @@ class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
     cpopg = sem_cpopg
     cposg = sem_cposg
     INPUT_CJSG = InputCJSGTJTO
+    INPUT_CJPG = InputCJPGTJTO
     _cjsg_parse = staticmethod(cjsg_parse_manager)
 
     BASE_URL = "https://jurisprudencia.tjto.jus.br/consulta.php"
@@ -174,7 +175,7 @@ class TJTOScraper(PastaDeDownloadMixin, CjsgScraper[InputCJSGTJTO]):
                 :meth:`cjpg_parse` lê.
         """
         inp = apply_input_pipeline_search(
-            InputCJPGTJTO,
+            self.INPUT_CJPG,
             "TJTOScraper.cjpg_download()",
             pesquisa=pesquisa,
             paginas=paginas,

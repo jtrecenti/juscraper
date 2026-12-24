@@ -61,6 +61,8 @@ Tabelas geradas em 2026-12-24.
 | TJPE | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPI | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJPR | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJPR | `baixar_acordao` | Não verificado | - | - |
+| TJPR | `baixar_acordaos` | Não verificado | - | - |
 | TJRJ | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJRJ | `baixar_acordao` | Não verificado | - | - |
 | TJRJ | `baixar_acordaos` | Não verificado | - | - |
@@ -69,6 +71,8 @@ Tabelas geradas em 2026-12-24.
 | TJRR | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJRS | `cjsg` | Não verificado (último: Funcionando) | 2026-10-14 | 2026-11-13 |
 | TJSC | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
+| TJSC | `baixar_acordao` | Não verificado | - | - |
+| TJSC | `baixar_acordaos` | Não verificado | - | - |
 | TJSP | `cpopg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |
 | TJSP | `cposg` | Não verificado (último: Funcionando) | 2026-11-14 | 2026-12-14 |
 | TJSP | `cjsg` | Não verificado (último: Funcionando) | 2026-10-03 | 2026-11-02 |

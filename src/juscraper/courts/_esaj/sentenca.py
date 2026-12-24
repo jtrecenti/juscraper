@@ -67,7 +67,7 @@ class EsajSentencaScraper(EsajSearchScraper):
 
         Sem login e sem captcha. Devolve o PDF como o tribunal o publica; a
         extração de texto fica com quem usa a biblioteca (o cjpg já traz o
-        texto na coluna ``decisao``; o PDF guarda a formatação e as
+        texto na coluna ``inteiro_teor``; o PDF guarda a formatação e as
         assinaturas).
 
         O PDF que já está no destino (o arquivo começa com ``%PDF-``) volta

@@ -60,7 +60,7 @@ COLUNAS_CJSG = {
 }
 COLUNAS_CJPG = {
     "id_jurisprudencia", "processo", "classe", "tipo_documento", "orgao_julgador", "relator",
-    "data_julgamento", "data_publicacao", "decisao", "fonte",
+    "data_julgamento", "data_publicacao", "inteiro_teor", "fonte",
 }
 
 

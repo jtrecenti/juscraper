@@ -394,6 +394,8 @@ LEITURAS: dict[tuple[str, str], Leitura] = {
             "home.html": "página inicial, não chega ao parser",
             "pagina_intranet.html": f"página da intranet no lugar dos resultados, {PARSER_LEVANTA}",
             "ementa_completa*.html": "texto completo de uma ementa, lido por get_ementa_completa",
+            "inteiro_teor_completo.html": "texto das decisões selecionadas, lido por ler_textos",
+            "decisao_*.html": "página de uma decisão, de onde baixar_acordao lê o link do arquivo",
         },
     ),
     ("tjrj", "cjsg"): Leitura(

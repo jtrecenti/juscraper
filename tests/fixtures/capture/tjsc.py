@@ -6,17 +6,25 @@ Run from repo root::
 
 Saves raw HTML responses (eproc) under ``tests/tjsc/samples/cjsg/``.
 TJSC is dual-URL: page 1 hits ``listar_resultados``; page 2+ hit
-``ajax_paginar_resultado``. The script exercises both.
+``ajax_paginar_resultado``. The script exercises both. The full texts that
+``baixar_acordao`` saves go to ``documento_*.html``, one per route plus the two
+pages the portal serves instead of a document::
+
+    python -m tests.fixtures.capture.tjsc --documentos
 """
 import logging
+import re
+import sys
+import time
 from typing import Any
 
 import requests
 
+from juscraper.courts.tjsc.acordao import url_do_documento
 from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
 from juscraper.courts.tjsc.schemas import InputCJSGTJSC
 
-from ._pseudonimizar import lote_pseudonimizado
+from ._pseudonimizar import hash_do_nome, lote_pseudonimizado
 from ._util import dump, samples_dir_for, sessao_de_captura
 
 logger = logging.getLogger(__name__)
@@ -75,6 +83,44 @@ def main() -> None:
         data_julgamento_inicio="12/12/2006", data_julgamento_fim="19/12/2006",
     )
     capturar_dia_sem_julgamento(session, dest)
+    capturar_documentos(session, dest)
+
+
+#: Uma monocrática do eproc entre duas empresas, sem ementa: só aparece na busca pelo inteiro teor.
+PROCESSO_DA_MONOCRATICA = "5123856-62.2026.8.24.0000"
+#: Os inteiros teores gravados: arquivo -> ``id_jurisprudencia`` (24/12/2026).
+DOCUMENTOS = {
+    # A primeira decisão de ``results_normal_page_01.html``, na rota do eproc.
+    "documento_acordao.html": "311794489839833339396464485527",
+    # A decisão de ``monocratica.html``.
+    "documento_monocratica.html": "321798110580592465240111303526",
+    # Uma monocrática de 2010, na rota dos sistemas anteriores.
+    "documento_antigo.html": "3594930",
+    # A página "Conteúdo Indisponível", de um termo de audiência que a busca lista.
+    "documento_indisponivel.html": "311798105457126340845625267833",
+    # A página de erro, que é a resposta ao id que o portal não conhece.
+    "documento_erro.html": "1",
+}
+
+_OAB_ANTIGA = re.compile(rb"\([0-9]{3,6}/SC\)")
+_ADVOGADO_ANTIGO = re.compile(rb"Drs?a?s?\.\s+([^(<:]+?)\s*\([0-9]{3,6}/SC\)")
+
+
+def capturar_documentos(session: requests.Session, dest) -> None:
+    """Grava a busca de uma monocrática e os inteiros teores de :data:`DOCUMENTOS`, sem corte."""
+    _capture(
+        session, dest, "agravo", 1, "monocratica.html", buscar_em="inteiro_teor",
+        processo=PROCESSO_DA_MONOCRATICA, tipo_documento="Decisões Monocráticas do Tribunal de Justiça",
+    )
+    for filename, id_jurisprudencia in DOCUMENTOS.items():
+        time.sleep(1)
+        response = session.get(url_do_documento(id_jurisprudencia), timeout=60)
+        response.raise_for_status()
+        # O extrator não lê o advogado do documento antigo ("Dra. Fulana (12345/SC)").
+        advogados = [nome.decode("latin-1") for nome in _ADVOGADO_ANTIGO.findall(response.content)]
+        with lote_pseudonimizado(representantes_hash=[hash_do_nome(nome) for nome in advogados]):
+            dump(dest / filename, _OAB_ANTIGA.sub(b"(00000/SC)", response.content))
+        logger.info("[tjsc] wrote %s (bytes=%s)", filename, len(response.content))
 
 
 def capturar_dia_sem_julgamento(session: requests.Session, dest) -> None:
@@ -91,4 +137,7 @@ def capturar_dia_sem_julgamento(session: requests.Session, dest) -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    main()
+    if "--documentos" in sys.argv[1:]:
+        capturar_documentos(sessao_de_captura(), samples_dir_for("tjsc", "cjsg"))
+    else:
+        main()

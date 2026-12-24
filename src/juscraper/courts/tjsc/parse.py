@@ -135,6 +135,15 @@ def _parse_result_item(item: HtmlElement) -> dict:
     return result
 
 
+def _id_e_tipo(item: HtmlElement) -> dict[str, str | None]:
+    """O código do documento (``id="resultado<código>"``) e o tipo dele, que vem sem rótulo, acima do processo."""
+    tipo = css_first(item, "div.resValueTipoJurisprudencia")
+    return {
+        "id_jurisprudencia": (item.get("id") or "").removeprefix("resultado") or None,
+        "tipo_documento": None if tipo is None else element_text(tipo, strip=True) or None,
+    }
+
+
 def _iter_result_items(resultados_brutos: list) -> Iterator[HtmlElement]:
     """Os resultados de todas as páginas."""
     for html in resultados_brutos:
@@ -166,7 +175,7 @@ DATA_AUSENTE = date(1900, 1, 1)
 # resultados, as colunas saem dos rótulos que cada decisão traz.
 _COLUNAS = [
     "processo", "classe", "orgao_julgador", "relator", "data_julgamento",
-    "data_publicacao", "ementa", "uf", "decisao",
+    "data_publicacao", "ementa", "uf", "decisao", "id_jurisprudencia", "tipo_documento",
 ]
 
 
@@ -182,7 +191,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     for item in _iter_result_items(resultados_brutos):
         registro = _parse_result_item(item)
         if registro and ("ementa" in registro or "processo" in registro):
-            registros.append(registro)
+            registros.append({**registro, **_id_e_tipo(item)})
 
     _avisar_campos_vazios(registros)
 
@@ -198,6 +207,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         "data_julgamento", "data_publicacao", "ementa",
     ]
     cols_principais = [c for c in principais if c in df.columns]
-    cols_restantes = [c for c in df.columns if c not in principais]
-    df = df[cols_principais + cols_restantes]
+    do_documento = ["id_jurisprudencia", "tipo_documento"]
+    cols_restantes = [c for c in df.columns if c not in principais + do_documento]
+    df = df[cols_principais + cols_restantes + do_documento]
     return df
