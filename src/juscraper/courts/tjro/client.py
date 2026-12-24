@@ -83,10 +83,11 @@ class TJROScraper(CjsgScraper[InputCJSGTJRO]):
                 divisão por data; ``.resultado`` traz o que foi baixado, e a
                 mensagem, o intervalo ou as páginas que faltam.
 
-        O filtro ``tipo`` escolhe os documentos: o padrão, ``["EMENTA"]``,
-        traz só as ementas. O documento inteiro vem com ``ACÓRDÃO``,
-        ``DECISÃO`` (monocrática), ``SENTENÇA`` ou ``VOTO``, cada documento
-        numa linha, como ``tipo=["EMENTA", "ACÓRDÃO"]``.
+        O filtro ``tipo`` escolhe os documentos, cada um numa linha. O padrão,
+        ``["EMENTA", "ACÓRDÃO"]``, traz a ementa e o acórdão inteiro de cada
+        julgamento; ``tipo=["EMENTA"]`` traz só as ementas. ``DECISÃO``
+        (monocrática), ``SENTENÇA`` e ``VOTO`` também trazem o documento
+        inteiro.
 
         Returns:
             Uma linha por documento; ``id_documento`` é a chave dele no portal.
@@ -107,15 +108,14 @@ class TJROScraper(CjsgScraper[InputCJSGTJRO]):
                 ``id_processo_documento``, e nenhuma é removida.
                 ``data_publicacao`` só vem nos documentos do sistema antigo
                 (``sistema_origem`` ``SDSG_ACORDAO`` e ``SDSG_DECISAO``): nos do
-                PJe, o que inclui toda ementa, o tipo padrão, o portal não a
-                informa, e ela sai vazia (``NaT``).
+                PJe, o que inclui toda ementa, o portal não a informa, e ela
+                sai vazia (``NaT``).
 
         Examples: Exemplo
             >>> import juscraper as jus
             >>> tjro = jus.scraper("tjro")
             >>> df = tjro.cjsg("dano moral", paginas=1,
             ...                data_julgamento_inicio="2024-01-01")
-            >>> acordaos = tjro.cjsg("dano moral", paginas=1, tipo=["ACÓRDÃO"])
-            >>> acordaos["inteiro_teor"]
+            >>> ementas = tjro.cjsg("dano moral", paginas=1, tipo=["EMENTA"])
         """
         return self.cjsg_parse(self.cjsg_download(pesquisa, paginas, **kwargs))

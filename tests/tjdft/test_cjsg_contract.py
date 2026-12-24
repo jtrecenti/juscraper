@@ -199,6 +199,33 @@ def test_cjsg_falha_no_meio_levanta_coleta_parcial_com_o_dataframe_do_cjsg(mocke
     pd.testing.assert_frame_equal(erro.value.resultado, scraper.cjsg("dano moral", paginas=[1]))
 
 
+def test_cjsg_codigo_da_classe_em_texto_sai_em_int():
+    """A API mistura ``"codigoClasseCnj": "198"`` e ``198`` na mesma página; a coluna sai só em ``int``."""
+    registros = json.loads(load_sample("tjdft", "cjsg/todas_paginas_page_01.json"))["registros"]
+    brutos = [registro["codigoClasseCnj"] for registro in registros]
+    assert "198" in brutos
+    assert 198 in brutos
+
+    tabela = cjsg_tabela(registros)
+
+    assert tabela["codigoClasseCnj"].tolist() == [int(codigo) for codigo in brutos]
+    assert tabela["codigoClasseCnj"].dtype == "Int64"
+    assert (tabela["codigoClasseCnj"] == 198).sum() == brutos.count("198") + brutos.count(198)
+
+
+def test_cjsg_codigo_que_falta_deixa_a_coluna_em_inteiro():
+    """A monocrática sem ``codigoClasseCnj`` (vista ao vivo em 24/12/2026) sai vazia, e a coluna segue em inteiro."""
+    registros = json.loads(load_sample("tjdft", "cjsg/todas_paginas_page_01.json"))["registros"][:2]
+    registros[1]["codigoClasseCnj"] = None
+
+    codigos = cjsg_tabela(registros)["codigoClasseCnj"]
+    so_vazios = cjsg_tabela(registros[1:])["codigoClasseCnj"]
+
+    assert codigos.dtype == "Int64"
+    assert codigos.isna().tolist() == [False, True]
+    assert so_vazios.dtype == "Int64"  # a página da retomada só com monocráticas sem o código
+
+
 def test_cjsg_linha_inteira_com_a_ementa_normalizada():
     r"""O terceiro registro de ``results_normal_page_02.json``: as chaves da API como vêm, as canônicas renomeadas.
 

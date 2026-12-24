@@ -82,7 +82,9 @@ class TJDFTScraper(CjsgScraper[InputCJSGTJDFT]):
         Returns:
             Uma linha por acórdão ou decisão monocrática; as chaves da API sem
                 nome canônico (``decisao``, ``codigoClasseCnj``,
-                ``turmaRecursal``...) saem com o nome da API. As datas são as do
+                ``turmaRecursal``...) saem com o nome da API, e os códigos
+                (``codigoClasseCnj``...) em ``Int64``, mesmo quando a API os manda
+                em texto. As datas são as do
                 instante da API no horário de Brasília (``2026-10-28T03:00:00.000Z``
                 vira 28/10/2026, e ``2026-11-14T00:56:36.000Z``, 13/11/2026 21:56:36
                 em ``data_hora_publicacao``); nas monocráticas (``base == "decisoes"``),
