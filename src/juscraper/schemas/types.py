@@ -113,7 +113,7 @@ def _id_como_texto(value: object) -> str:
         return ""
     if isinstance(value, bool) or not isinstance(value, Integral):
         raise ValueError(  # noqa: TRY004 - o pydantic só converte ValueError em ValidationError
-            f"IdFiltro aceita int, str, list ou None — recebeu {type(value).__name__} ({value!r})"
+            f"o id aceita int ou str — recebeu {type(value).__name__} ({value!r})"
         )
     return str(int(value))
 
