@@ -49,7 +49,9 @@ _DOCUMENTO_ANTERIOR = re.compile(rb"<p[\s>]", re.IGNORECASE)
 _PAGINA_COMPLETA = re.compile(rb"\s*(?:<\?xml[^>]*>\s*)?<(?:!doctype|html)\b", re.IGNORECASE)
 # Os acentos ficam de fora: a página declara UTF-8 e vem em ISO-8859-1.
 _INDISPONIVEL = re.compile(rb"<title>\s*Conte.{1,2}do Indispon.{1,2}vel\s*</title>")
-_CAPTCHA = re.compile(rb"verifica.{2,4}o de seguran.{1,2}a", re.IGNORECASE)
+# As duas barreiras do portal: a verificação com CAPTCHA e a página, em HTTP 298, "Bloqueio temporário do portal
+# institucional", que recusa todo pedido do IP (24/12/2026).
+_BLOQUEIO = re.compile(rb"verifica.{2,4}o de seguran.{1,2}a|<title>[^<]*bloqueio tempor[^<]*</title>", re.IGNORECASE)
 _SEM_DOCUMENTO = 'o portal respondeu "Conteúdo Indisponível" ao id_jurisprudencia'
 
 
@@ -96,7 +98,8 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
 
     Raises:
         DocumentoIndisponivelError: A página "Conteúdo Indisponível".
-        BotChallengeBlockedError: A página "Verificação de segurança", com CAPTCHA.
+        BotChallengeBlockedError: A página "Verificação de segurança", com CAPTCHA, ou a de
+            "Bloqueio temporário do portal institucional".
         PaginaInesperadaError: Outra página, como a de erro do portal.
     """
     conteudo = resposta.content
@@ -109,12 +112,12 @@ def conteudo_do_documento(resposta: requests.Response, id_jurisprudencia: str) -
         return conteudo
     if _INDISPONIVEL.search(conteudo):
         raise DocumentoIndisponivelError(id_jurisprudencia)
-    if _CAPTCHA.search(conteudo):
+    if _BLOQUEIO.search(conteudo):
         raise BotChallengeBlockedError(
             "TJSC", resposta.url, bot_manager="WAF",
             mensagem=(
-                f"O TJSC respondeu a {resposta.url} com a verificação de segurança (CAPTCHA), que o raspador não "
-                "resolve. Aguarde antes de tentar de novo, com sleep_time maior."
+                f"O TJSC respondeu a {resposta.url} com a verificação de segurança (CAPTCHA) ou o bloqueio temporário "
+                "do acesso, que o raspador não resolve. Aguarde antes de tentar de novo, com sleep_time maior."
             ),
         )
     raise PaginaInesperadaError(
