@@ -19,12 +19,12 @@ from juscraper.utils.pagination import Chamada, PastaDeRetomada, tabela_da_retom
 from .acordao import (
     LOTE_ACORDAOS,
     PERFIL_ACORDAO,
-    conferir_bloqueio,
     html_do_documento,
     id_da_linha,
+    nome_do_arquivo,
     url_do_documento,
 )
-from .download import cjsg_download_manager
+from .download import cjsg_download_manager, conferir_bloqueio
 from .parse import cjsg_parse_manager
 from .schemas import InputBaixarAcordaosTJPB, InputCJSGTJPB
 
@@ -125,6 +125,7 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
             ColetaParcialError: Falha depois de outra página baixada;
                 ``resultado`` traz o que foi baixado, com o mesmo refiltro por
                 data, e a mensagem, as páginas ou o intervalo que faltam.
+            BotChallengeBlockedError: O Cloudflare do portal desafiou o pedido.
 
         Avisos:
             ``UserWarning``: Busca acima de 10.000 resultados, na primeira divisão
@@ -137,7 +138,8 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
                 portal corta a ``ementa`` em 500 caracteres, com "..." no fim.
                 Nas monocráticas (``decisoes=True``) e em parte dos acórdãos,
                 ``ementa`` e ``data_julgamento`` são as do acórdão do
-                processo, e não as do documento da linha.
+                processo, e não as do documento da linha; o recorte por
+                ``data_julgamento_*`` também usa a data do acórdão.
 
         Examples: Exemplo
             >>> import juscraper as jus
@@ -182,7 +184,8 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
         Args:
             id_documento: Coluna ``id_documento`` do :meth:`cjsg`.
             diretorio: Pasta de destino; ``None`` usa :attr:`download_path`. O
-                HTML vai para ``<diretorio>/acordaos/<id_documento>.html``.
+                HTML vai para ``<diretorio>/acordaos/<id_documento>-<crc>.html``;
+                o CRC-32 do id separa os que só diferem na caixa das letras.
 
         Raises:
             EntradaInvalidaError: ``id_documento`` vazio ou fora da forma do
@@ -204,7 +207,8 @@ class TJPBScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPB]):
             >>> caminho = tjpb.baixar_acordao(df["id_documento"].iloc[0])
         """
         codigo = id_da_linha(id_documento)
-        destino = Path(diretorio if diretorio is not None else self.download_path) / "acordaos" / f"{codigo}.html"
+        pasta = Path(diretorio if diretorio is not None else self.download_path) / "acordaos"
+        destino = pasta / nome_do_arquivo(codigo)
         if not arquivo_ja_baixado(destino):
             with self.intervalo_entre_pedidos.pedido(self.sleep_time):
                 resposta = self._request_with_retry(

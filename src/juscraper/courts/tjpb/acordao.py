@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import re
+from zlib import crc32
 
 import requests
 
@@ -23,7 +24,7 @@ from juscraper.common.celula import texto_da_celula
 from juscraper.common.texto import html_para_texto
 from juscraper.core.corpo_json import exigir_json
 from juscraper.core.download import COLUNA_CAMINHO_ACORDAO
-from juscraper.core.exceptions import BotChallengeBlockedError, PaginaInesperadaError, _RecriaSemInit
+from juscraper.core.exceptions import PaginaInesperadaError, _RecriaSemInit
 from juscraper.core.failures import MOTIVO_NAO_ENCONTRADO, EntradaInvalidaError, ErroComMotivo
 from juscraper.utils.lote import DownloadEmLote, rotulo_da_linha
 
@@ -40,6 +41,8 @@ DOCUMENTO_URL = f"{BASE_URL}/api/jurisprudencia/view/"
 _ID = re.compile(r"[A-Za-z0-9_-]{20}")
 # O portal manda só o miolo do HTML, e o navegador leria os acentos do arquivo em outro encoding.
 _CABECALHO = '<!DOCTYPE html>\n<meta charset="utf-8">\n'
+# A decisão digitalizada, só com a imagem, também é um documento.
+_IMAGEM = re.compile(r"<(?:img|object|embed)\b", re.IGNORECASE)
 _SEM_DOCUMENTO = "o portal não tem o inteiro teor do id_documento"
 
 
@@ -74,26 +77,14 @@ def url_do_documento(id_documento: str) -> str:
     return f"{DOCUMENTO_URL}{id_documento}"
 
 
-def conferir_bloqueio(resposta: requests.Response) -> None:
-    """Levanta :class:`BotChallengeBlockedError` no desafio do Cloudflare.
+def nome_do_arquivo(id_documento: str) -> str:
+    """O nome do HTML da decisão: o id e o CRC-32 dele.
 
-    Vai em ``on_response=``, para valer antes das novas tentativas.
+    O id distingue maiúsculas de minúsculas, e o disco do macOS e o do Windows
+    não: sem o CRC, dois ids que só diferem na caixa dariam no mesmo arquivo, e
+    a segunda decisão sairia com o texto da primeira.
     """
-    if resposta.headers.get("cf-mitigated") != "challenge":
-        return
-    # Em 24/12/2026, o Cloudflare desafiava a home, e não a API, no mesmo IP: a saída para o desafio na API não
-    # foi conferida.
-    raise BotChallengeBlockedError(
-        "TJPB",
-        resposta.url,
-        reference=resposta.headers.get("cf-ray"),
-        bot_manager="Cloudflare",
-        mensagem=(
-            f"O Cloudflare do TJPB respondeu com um desafio (HTTP {resposta.status_code}) em {resposta.url}. Ele só "
-            "se resolve num navegador que executa JavaScript, o que o raspador não faz. Aguarde antes de tentar de "
-            "novo, com sleep_time maior, o que pode não bastar enquanto o Cloudflare desafiar essa conexão."
-        ),
-    )
+    return f"{id_documento}-{crc32(id_documento.encode()):08x}.html"
 
 
 def html_do_documento(resposta: requests.Response, id_documento: str) -> str:
@@ -109,8 +100,8 @@ def html_do_documento(resposta: requests.Response, id_documento: str) -> str:
             raise DocumentoIndisponivelError(id_documento)
         registro = dados.get("_source")
         if isinstance(registro, dict) and "inteiro_teor" in registro:
-            html = registro["inteiro_teor"]
-            if not html_para_texto(html):
+            html = registro["inteiro_teor"] or ""
+            if not html_para_texto(html) and not _IMAGEM.search(html):
                 raise DocumentoIndisponivelError(id_documento)
             return f"{_CABECALHO}{html}"
     raise PaginaInesperadaError(

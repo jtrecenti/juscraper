@@ -21,11 +21,14 @@ from juscraper.core.failures import (
     EntradaInvalidaError,
 )
 from juscraper.courts.tjpb.acordao import DocumentoIndisponivelError
+from juscraper.courts.tjpb.download import CLASSES_URL, SEARCH_URL
 from tests._helpers import load_sample
 from tests.tjpb._acordao_contract import ID_ACORDAO, ID_INEXISTENTE, ID_MONOCRATICA, documento, registrar, tabela
+from tests.tjpb._helpers import add_get_classes
 
 pytestmark = pytest.mark.usefixtures("pausas")
 
+ARQUIVO = f"{ID_ACORDAO}-b0326d53.html"
 OUTRO = "AZYsPDrYEuDQsCBjfIGY"
 URL = "https://pje-jurisprudencia.tjpb.jus.br/api/jurisprudencia/view/"
 
@@ -40,9 +43,9 @@ def _com_texto(valor: object) -> dict:
     return dados
 
 
-def _registrar_desafio(id_documento: str) -> None:
+def _registrar_desafio(url: str, metodo: str = responses.GET) -> None:
     responses.add(
-        responses.GET, f"{URL}{id_documento}", body="Just a moment...", status=403,
+        metodo, url, body="Just a moment...", status=403,
         headers={"cf-mitigated": "challenge", "cf-ray": "a6f22ee33956b898-GRU"},
     )
 
@@ -57,7 +60,7 @@ def test_acordao_e_gravado_como_o_portal_o_manda_e_vai_ate_a_assinatura(tmp_path
 
     caminho = _tjpb().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)
 
-    assert Path(caminho) == tmp_path / "acordaos" / f"{ID_ACORDAO}.html"
+    assert Path(caminho) == tmp_path / "acordaos" / ARQUIVO
     gravado = Path(caminho).read_bytes().decode("utf-8")
     assert gravado == '<!DOCTYPE html>\n<meta charset="utf-8">\n' + documento("acordao")["_source"]["inteiro_teor"]
     linhas = _linhas(caminho)
@@ -106,8 +109,43 @@ def test_resposta_sem_o_texto_levanta_e_nao_grava(tmp_path, corpo, erro):
 
 
 @responses.activate
+def test_decisao_so_com_imagem_e_gravada(tmp_path):
+    registrar(ID_ACORDAO, _com_texto('<p><img src="data:image/png;base64,AAAA"></p>'))
+
+    assert "<img" in Path(_tjpb().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)).read_text(encoding="utf-8")
+
+
+@responses.activate
+def test_ids_que_so_diferem_na_caixa_vao_para_arquivos_diferentes(tmp_path):
+    """No macOS e no Windows, ``...IGY.html`` e ``...IGy.html`` seriam o mesmo arquivo."""
+    gemeo = f"{OUTRO[:-1]}y"
+    registrar(OUTRO, {**_com_texto("<p>um</p>"), "_id": OUTRO})
+    registrar(gemeo, {**_com_texto("<p>dois</p>"), "_id": gemeo})
+
+    df = _tjpb().baixar_acordaos(tabela(OUTRO, gemeo), diretorio=tmp_path)
+
+    assert [_linhas(caminho) for caminho in df["caminho_acordao"]] == [["um"], ["dois"]]
+    assert df["caminho_acordao"].str.lower().nunique() == 2
+
+
+@pytest.mark.parametrize("no_token", [True, False], ids=["token", "busca"])
+@responses.activate
+def test_desafio_do_cloudflare_na_busca_levanta_o_bloqueio(no_token):
+    if no_token:
+        _registrar_desafio(CLASSES_URL)
+    else:
+        add_get_classes()
+        _registrar_desafio(SEARCH_URL, responses.POST)
+
+    with pytest.raises(BotChallengeBlockedError, match="Cloudflare do TJPB"):
+        _tjpb().cjsg("dano moral", paginas=1)
+
+    assert len(responses.calls) == (1 if no_token else 2)
+
+
+@responses.activate
 def test_desafio_do_cloudflare_levanta_sem_nova_tentativa(tmp_path):
-    _registrar_desafio(ID_ACORDAO)
+    _registrar_desafio(f"{URL}{ID_ACORDAO}")
 
     with pytest.raises(BotChallengeBlockedError, match="navegador que executa JavaScript") as erro:
         _tjpb().baixar_acordao(ID_ACORDAO, diretorio=tmp_path)
@@ -128,7 +166,7 @@ def test_id_fora_da_forma_levanta_sem_pedido(tmp_path, valor):
 
 @responses.activate
 def test_documento_ja_baixado_volta_sem_pedido(tmp_path):
-    destino = tmp_path / "acordaos" / f"{ID_ACORDAO}.html"
+    destino = tmp_path / "acordaos" / ARQUIVO
     destino.parent.mkdir()
     destino.write_text("<p>texto</p>", encoding="utf-8")
 
@@ -142,7 +180,7 @@ def test_sem_diretorio_grava_no_download_path(tmp_path):
 
     caminho = jus.scraper("tjpb", download_path=str(tmp_path)).baixar_acordao(ID_ACORDAO)
 
-    assert Path(caminho) == tmp_path / "acordaos" / f"{ID_ACORDAO}.html"
+    assert Path(caminho) == tmp_path / "acordaos" / ARQUIVO
 
 
 @responses.activate
@@ -158,7 +196,7 @@ def test_lote_uma_linha_por_documento_com_o_motivo_e_a_pausa(pausas, tmp_path):
     assert list(df["motivo_falha"]) == [
         None, MOTIVO_ENTRADA_INVALIDA, MOTIVO_NAO_ENCONTRADO, MOTIVO_RESPOSTA_INESPERADA
     ]
-    assert df.loc[0, "caminho_acordao"] == str(tmp_path / "acordaos" / f"{ID_ACORDAO}.html")
+    assert df.loc[0, "caminho_acordao"] == str(tmp_path / "acordaos" / ARQUIVO)
     assert df.loc[1:, "caminho_acordao"].isna().all()
     assert "o portal não tem o inteiro teor" in str(avisos[0].message)
     assert pausas == [1.0, 1.0]
@@ -167,7 +205,7 @@ def test_lote_uma_linha_por_documento_com_o_motivo_e_a_pausa(pausas, tmp_path):
 @responses.activate
 def test_lote_o_desafio_do_cloudflare_encerra_o_lote(tmp_path):
     registrar(ID_ACORDAO)
-    _registrar_desafio(OUTRO)
+    _registrar_desafio(f"{URL}{OUTRO}")
 
     with pytest.warns(UserWarning, match=MOTIVO_BLOQUEIO_ANTI_BOT):
         df = _tjpb().baixar_acordaos(tabela(ID_ACORDAO, OUTRO, ID_MONOCRATICA), diretorio=tmp_path)

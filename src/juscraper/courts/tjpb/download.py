@@ -2,8 +2,11 @@
 import functools
 from urllib.parse import unquote
 
+import requests
+
 from juscraper.common.datas import OPEN_ENDED_DATE_FLOOR_DATE, to_br_date
 from juscraper.core.corpo_json import exigir_json
+from juscraper.core.exceptions import BotChallengeBlockedError
 from juscraper.core.http import RequestFn
 from juscraper.utils.divisao import BuscaComTeto, OpcoesDaColeta, baixar_com_teto, leitores_json
 from juscraper.utils.pagination import RespostaJson, Retomada
@@ -36,6 +39,28 @@ PISO_DATA_JULGAMENTO = OPEN_ENDED_DATE_FLOOR_DATE
 _RESPOSTA = RespostaJson(("total",), ("hits",), "_id")
 
 
+def conferir_bloqueio(resposta: requests.Response) -> None:
+    """Levanta :class:`BotChallengeBlockedError` no desafio do Cloudflare.
+
+    Vai em ``on_response=``, para valer antes das novas tentativas.
+    """
+    if resposta.headers.get("cf-mitigated") != "challenge":
+        return
+    # Em 24/12/2026, o Cloudflare desafiava a home, e não a API, no mesmo IP: a saída para o desafio na API não
+    # foi conferida.
+    raise BotChallengeBlockedError(
+        "TJPB",
+        resposta.url,
+        reference=resposta.headers.get("cf-ray"),
+        bot_manager="Cloudflare",
+        mensagem=(
+            f"O Cloudflare do TJPB respondeu com um desafio (HTTP {resposta.status_code}) em {resposta.url}. Ele só "
+            "se resolve num navegador que executa JavaScript, o que o raspador não faz. Aguarde antes de tentar de "
+            "novo, com sleep_time maior, o que pode não bastar enquanto o Cloudflare desafiar essa conexão."
+        ),
+    )
+
+
 def fetch_csrf_token(request_fn: RequestFn) -> str:
     """Obtém o cookie ``XSRF-TOKEN`` exigido pela API de pesquisa do TJPB.
 
@@ -45,7 +70,7 @@ def fetch_csrf_token(request_fn: RequestFn) -> str:
     compartilhada pelo ``HTTPScraper``; os POSTs seguintes herdam esses
     cookies e enviam o token decodificado no header ``X-XSRF-TOKEN``.
     """
-    response = request_fn("GET", CLASSES_URL, perfil="classes")
+    response = request_fn("GET", CLASSES_URL, perfil="classes", on_response=conferir_bloqueio)
     response.raise_for_status()
     token = response.cookies.get("XSRF-TOKEN")
     if not token:
@@ -120,6 +145,7 @@ def cjsg_download_manager(
             json=payload,
             headers=headers(),
             perfil="cjsg",
+            on_response=conferir_bloqueio,
         )
         return exigir_json(resp, dict)
 
