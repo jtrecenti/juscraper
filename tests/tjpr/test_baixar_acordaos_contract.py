@@ -18,10 +18,10 @@ from juscraper.core.failures import (
     MOTIVO_NAO_PDF,
 )
 from juscraper.courts.tjpr.inteiro_teor import (
-    DECISAO_URL,
     ArquivoIndisponivelError,
     ArquivoInesperadoError,
     IdDocumentoInvalidoError,
+    url_da_decisao,
 )
 from juscraper.courts.tjpr.parse import cjsg_parse
 from tests._helpers import PDF_FALSO, load_sample
@@ -164,7 +164,7 @@ def test_bloqueio_encerra_o_lote_e_a_retomada_segue_dali(tmp_path):
         df = jus.scraper("tjpr").baixar_acordaos(cjsg, diretorio=tmp_path / "b", retomada=pasta)
 
     assert [str(call.request.url).split("?")[0] for call in responses.calls] == [
-        f"{DECISAO_URL}{ACORDAO}", ARQUIVO_URL, f"{DECISAO_URL}{EM_SEGREDO}"
+        url_da_decisao(ACORDAO), ARQUIVO_URL, url_da_decisao(EM_SEGREDO)
     ]
     assert list(df["motivo_falha"]) == [None, None, MOTIVO_NAO_ENCONTRADO]
 
@@ -179,3 +179,8 @@ def test_lote_le_a_saida_do_cjsg(tmp_path):
 
     assert list(df.columns) == [*cjsg.columns, "caminho_acordao", "motivo_falha"]
     assert df["motivo_falha"].isna().all()
+
+
+def test_endereco_da_decisao_tem_algo_depois_do_id():
+    """Só ``/j/<id>`` responde 404 (24/12/2026); o que vem depois do id o portal não confere."""
+    assert url_da_decisao("123") == "https://portal.tjpr.jus.br/jurisprudencia/j/123/decisao"

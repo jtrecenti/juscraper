@@ -18,12 +18,12 @@ from juscraper.utils.params import normalize_pesquisa
 
 from .download import buscador_de_ementa, cjsg_download
 from .inteiro_teor import (
-    DECISAO_URL,
     LOTE_ACORDAOS,
     arquivo_no_destino,
     conferir_bloqueio,
     extensao_do_arquivo,
     id_da_linha,
+    url_da_decisao,
     url_do_arquivo,
 )
 from .parse import ajustar_tabela_gravada, cjsg_parse
@@ -272,7 +272,7 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         baixado = arquivo_no_destino(pasta, codigo)
         if baixado is not None:
             return str(baixado)
-        pagina = self._pedir_inteiro_teor(f"{DECISAO_URL}{codigo}")
+        pagina = self._pedir_inteiro_teor(url_da_decisao(codigo))
         arquivo = self._pedir_inteiro_teor(url_do_arquivo(pagina, codigo))
         return str(gravar_arquivo(arquivo.content, pasta / f"{codigo}{extensao_do_arquivo(arquivo)}"))
 

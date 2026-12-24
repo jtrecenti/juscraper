@@ -63,11 +63,17 @@ def conferir_bloqueio(resp: requests.Response) -> None:
 
     Vai em ``on_response=``, para valer antes da política de novas tentativas.
     Em 24/12/2026, uns 60 pedidos em poucos minutos, parte em paralelo,
-    levaram ao 403 em todo o portal, que voltou a responder em menos de 2
-    minutos; a mensagem padrão, de aguardar alguns minutos, serve.
+    levaram ao 403 em todo o portal. Ele ainda vinha 2 minutos depois, e
+    não vinha mais depois de outros 8 sem pedidos; a mensagem padrão, de
+    aguardar alguns minutos, serve.
     """
     if resp.status_code == 403 and resp.headers.get("Server", "").lower() == "cloudfront":
         raise BotChallengeBlockedError("TJPR", resp.url, bot_manager="CloudFront")
+
+
+def url_da_decisao(id_documento: str) -> str:
+    """A página da decisão no portal, que exige algo depois do id (sem isso, 404) e não confere o quê."""
+    return f"{DECISAO_URL}{id_documento}/decisao"
 
 
 def _texto_da_decisao(bruto: str) -> str:

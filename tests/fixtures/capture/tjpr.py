@@ -49,7 +49,7 @@ import time
 from urllib.parse import parse_qs, urlparse
 
 import juscraper as jus
-from juscraper.courts.tjpr.inteiro_teor import DECISAO_URL, buscar_textos, conferir_bloqueio
+from juscraper.courts.tjpr.inteiro_teor import buscar_textos, conferir_bloqueio, url_da_decisao
 
 from ._util import dump, samples_dir_for
 
@@ -60,7 +60,7 @@ DECISOES_DO_INTEIRO_TEOR = {
     "acordao": "2100000037895711",
     "monocratica": "4100000004794252",
     "em_segredo": "4100000006705582",
-    "texto_vazio": "174519",  # de 1998: o portal publica sem o texto
+    "texto_vazio": "173958",  # de 1998: o portal publica sem o texto; a ementa não cita as partes
 }
 
 
@@ -85,7 +85,7 @@ def capturar_inteiro_teor() -> None:
     )
     for nome, caso in (("decisao_com_arquivo.html", "monocratica"), ("decisao_em_segredo.html", "em_segredo")):
         time.sleep(3)  # o CloudFront do portal limita os pedidos por IP
-        pedir(nome, "GET", f"{DECISAO_URL}{DECISOES_DO_INTEIRO_TEOR[caso]}")
+        pedir(nome, "GET", url_da_decisao(DECISOES_DO_INTEIRO_TEOR[caso]))
 
 
 def _classify(url: str, kind: str, scenario: str, page_counter: dict[str, int]) -> str | None:

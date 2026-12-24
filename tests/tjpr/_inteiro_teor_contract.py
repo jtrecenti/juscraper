@@ -6,7 +6,7 @@ from urllib.parse import parse_qsl
 import pandas as pd
 import responses
 
-from juscraper.courts.tjpr.inteiro_teor import DECISAO_URL, SELECIONADAS_URL
+from juscraper.courts.tjpr.inteiro_teor import SELECIONADAS_URL, url_da_decisao
 from tests._helpers import PDF_FALSO, load_sample
 from tests.fixtures.capture.tjpr import DECISOES_DO_INTEIRO_TEOR
 
@@ -42,7 +42,7 @@ def add_selecionadas(resposta=None) -> None:
 def add_decisao(id_documento: str = MONOCRATICA, sample: str = "cjsg/decisao_com_arquivo.html", **kwargs) -> None:
     """A página da decisão, com o sample ou com o ``body`` de ``kwargs``."""
     kwargs.setdefault("body", load_sample("tjpr", sample))
-    responses.add(responses.GET, f"{DECISAO_URL}{id_documento}", content_type="text/html; charset=UTF-8", **kwargs)
+    responses.add(responses.GET, url_da_decisao(id_documento), content_type="text/html; charset=UTF-8", **kwargs)
 
 
 def add_arquivo(conteudo: bytes = PDF_FALSO) -> None:
