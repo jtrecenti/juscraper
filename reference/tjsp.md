@@ -15,6 +15,10 @@ só tem o número e a data de julgamento (`juscraper.courts._esaj.acordao`).
 O `fonte` do `cjpg` e do `cjsg` escolhe o eSAJ, o eproc
 (`juscraper.courts.tjsp.eproc`) ou os dois.
 
+#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_cpopg>, 'cposg': <function padronizar_cposg>}*
+
+Leva a saída do `cpopg` (do eSAJ) e do `cposg` ao formato comum de `jus.cpopg` e `jus.cposg`.
+
 #### INPUT_CJSG
 
 apelido de [`InputCJSGTJSP`](#juscraper.courts.tjsp.schemas.InputCJSGTJSP)
@@ -1016,7 +1020,9 @@ nem apagado.
         processo gravado; `.resultado` traz a tabela da pasta.
 * **Retorna:**
   Uma linha por processo pedido, e só por ele, com o número em
-  : `processo` (`None` na célula vazia), os dados do processo
+  : `processo` (`None` na célula vazia) e o pedido em `id_cnj`
+    (o mesmo, salvo no incidente cujo cabeçalho não traz o
+    número), os dados do processo
     (`data` em `date` nas listas `movimentacoes` e
     `decisoes`) e `motivo_falha`: `None` no processo
     lido; no que falhou, os motivos do [`cpopg()`](#juscraper.courts.tjsp.client.TJSPScraper.cpopg), em que
@@ -1072,8 +1078,9 @@ A pasta de `retomada` se lê sem aviso, que sai no download.
   **path** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path)) – Arquivo HTML de um processo, pasta do download (ou a
   subpasta `cposg` dela), ou a pasta de `retomada`.
 * **Retorna:**
-  Uma linha por processo, com `processo`, os dados do processo e
-  : `motivo_falha`.
+  Uma linha por processo, com `processo`, `id_cnj` (o número da
+  : pasta do arquivo, `None` no arquivo fora dela), os dados do
+    processo e `motivo_falha`.
 * **Levanta:**
   * [**FileNotFoundError**](https://docs.python.org/3/builtins/exceptions.html#FileNotFoundError) – Quando `path` não existe.
   * [**ValueError**](https://docs.python.org/3/builtins/exceptions.html#ValueError) – Quando a pasta não tem arquivo de processo nem falha

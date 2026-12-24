@@ -27,6 +27,10 @@ Campo de classe do formulário (o autocomplete `classeJudicial`).
 
 apelido de [`InputCpopgTRF`](tjpe.md#juscraper.courts._trf.schemas.InputCpopgTRF)
 
+#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_pje>}*
+
+Leva a saída do `cpopg` ao formato comum de `jus.cpopg` (`juscraper.utils.consulta_padrao`).
+
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, max_renovacoes_falhas_seguidas=2, \*\*kwargs)
 
 Configura a sessão da consulta pública.

@@ -342,7 +342,9 @@ falha original.
 * **Variáveis:**
   * **resultado** – `DataFrame` do que foi coletado e lido antes da falha,
     também quando o erro sobe de um `*_download`. Com `retomada=`,
-    as tabelas da pasta são lidas no primeiro acesso.
+    as tabelas da pasta são lidas no primeiro acesso. No
+    `jus.cpopg` e no `jus.cposg`, é o dicionário de tabelas do
+    retorno deles.
   * **falhas** – Lista de `(inicio, fim, excecao)` das partes que falharam;
     `inicio` e `fim` são `None` fora da divisão por data.
 

@@ -21,11 +21,11 @@ logger `juscraper.<sigla>`, barra de progresso e mensagens.
 * **Type:**
   Sigla do tribunal
 
-#### APLICACAO_1G *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[AplicacaoPJe]* *= AplicacaoPJe(tribunal='TRF1', api_url='https://pje1g-consultapublica.trf1.jus.br/consultapublica/api', origem_url=None, tls_navegador=False)*
+#### APLICACAO_1G *: ClassVar[AplicacaoPJe]* *= AplicacaoPJe(tribunal='TRF1', api_url='https://pje1g-consultapublica.trf1.jus.br/consultapublica/api', origem_url=None, tls_navegador=False)*
 
 Instalação consultada pelo `cpopg`.
 
-#### APLICACAO_2G *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[AplicacaoPJe]* *= AplicacaoPJe(tribunal='TRF1', api_url='https://pje2g-consultapublica.trf1.jus.br/consultapublica/api', origem_url=None, tls_navegador=True)*
+#### APLICACAO_2G *: ClassVar[AplicacaoPJe]* *= AplicacaoPJe(tribunal='TRF1', api_url='https://pje2g-consultapublica.trf1.jus.br/consultapublica/api', origem_url=None, tls_navegador=True)*
 
 Instalação consultada pelo `cposg`.
 
@@ -36,6 +36,10 @@ apelido de [`InputCpopgTRF1`](#juscraper.courts.trf1.schemas.InputCpopgTRF1)
 #### INPUT_CPOSG
 
 apelido de [`InputCposgTRF1`](#juscraper.courts.trf1.schemas.InputCposgTRF1)
+
+#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_pje>, 'cposg': <function padronizar_pje>}*
+
+Leva a saída do `cpopg` e do `cposg` ao formato comum de `jus.cpopg` e `jus.cposg`.
 
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 

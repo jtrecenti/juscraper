@@ -39,11 +39,11 @@ logger `juscraper.<sigla>`, barra de progresso e mensagens.
 * **Type:**
   Sigla do tribunal
 
-#### APLICACAO_1G *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[AplicacaoPJe]* *= AplicacaoPJe(tribunal='TRF3', api_url='https://pje1g-consultapublica.trf3.jus.br', origem_url='https://pje1g-consultapublica.trf3.jus.br', tls_navegador=True)*
+#### APLICACAO_1G *: ClassVar[AplicacaoPJe]* *= AplicacaoPJe(tribunal='TRF3', api_url='https://pje1g-consultapublica.trf3.jus.br', origem_url='https://pje1g-consultapublica.trf3.jus.br', tls_navegador=True)*
 
 Instalação consultada pelo `cpopg`.
 
-#### APLICACAO_2G *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[AplicacaoPJe]* *= AplicacaoPJe(tribunal='TRF3', api_url='https://pje2g-consultapublica.trf3.jus.br', origem_url='https://pje2g-consultapublica.trf3.jus.br', tls_navegador=True)*
+#### APLICACAO_2G *: ClassVar[AplicacaoPJe]* *= AplicacaoPJe(tribunal='TRF3', api_url='https://pje2g-consultapublica.trf3.jus.br', origem_url='https://pje2g-consultapublica.trf3.jus.br', tls_navegador=True)*
 
 Instalação consultada pelo `cposg`.
 
@@ -143,6 +143,10 @@ Converte as páginas de [`cjsg_download()`](#juscraper.courts.trf3.client.TRF3Sc
   Uma linha por documento; colunas descritas em [`cjsg()`](#juscraper.courts.trf3.client.TRF3Scraper.cjsg).
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
+
+#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_pje>, 'cposg': <function padronizar_pje>}*
+
+Leva a saída do `cpopg` e do `cposg` ao formato comum de `jus.cpopg` e `jus.cposg`.
 
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 
@@ -419,8 +423,8 @@ Número do processo dentro da classe (`1708075` em `Ap - APELAÇÃO CÍVEL - 170
 Caso da Corte IDH no campo “Sistema Interamericano”: o ID da opção (texto só de dígitos também vale) ou um trecho do nome (`Gomes Lund`), que tem de casar com uma só opção, senão `ValueError` com as opções. Nome sem letra nem dígito levanta `ValidationError` antes de qualquer pedido. Só na base `acordaos`.
 
 * **Constraints:**
-  - **func** = <function \_caso_com_letra_ou_numero at 0x7f38413eede0>
-  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7f3841de8f40>, json_schema_input_type=PydanticUndefined)], str, NoneType]
+  - **func** = <function \_caso_com_letra_ou_numero at 0x7fd00a42c2c0>
+  - **json_schema_input_type** = typing.Union[typing.Annotated[int, FieldInfo(annotation=NoneType, required=True, metadata=[Gt(gt=0)]), \_ValidadorComum(func=<function \_reject_bool at 0x7fd00afe91c0>, json_schema_input_type=PydanticUndefined)], str, NoneType]
 
 #### *field* legislacao *: [str](https://docs.python.org/3/builtins/stdtypes.html#str) | [None](https://docs.python.org/3/builtins/constants.html#None)* *= None*
 

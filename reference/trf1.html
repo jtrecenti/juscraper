@@ -370,6 +370,7 @@
 <p class="caption" role="heading"><span class="caption-text">Guias</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../varios-tribunais.html">Buscar em vários tribunais</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../processos-varios-tribunais.html">Consultar processos de vários tribunais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -484,13 +485,13 @@ leitura de 120 s), sem nova tentativa em timeout ou erro de conexão.</p>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.trf1.client.TRF1Scraper.APLICACAO_1G">
-<span class="sig-name descname"><span class="pre">APLICACAO_1G</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(em Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><span class="pre">AplicacaoPJe</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">AplicacaoPJe(tribunal='TRF1',</span> <span class="pre">api_url='https://pje1g-consultapublica.trf1.jus.br/consultapublica/api',</span> <span class="pre">origem_url=None,</span> <span class="pre">tls_navegador=False)</span></span><a class="headerlink" href="#juscraper.courts.trf1.client.TRF1Scraper.APLICACAO_1G" title="Link para esta definição">¶</a></dt>
+<span class="sig-name descname"><span class="pre">APLICACAO_1G</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">AplicacaoPJe</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">AplicacaoPJe(tribunal='TRF1',</span> <span class="pre">api_url='https://pje1g-consultapublica.trf1.jus.br/consultapublica/api',</span> <span class="pre">origem_url=None,</span> <span class="pre">tls_navegador=False)</span></span><a class="headerlink" href="#juscraper.courts.trf1.client.TRF1Scraper.APLICACAO_1G" title="Link para esta definição">¶</a></dt>
 <dd><p>Instalação consultada pelo <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>.</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.trf1.client.TRF1Scraper.APLICACAO_2G">
-<span class="sig-name descname"><span class="pre">APLICACAO_2G</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.ClassVar" title="(em Python v3.15)"><span class="pre">ClassVar</span></a><span class="p"><span class="pre">[</span></span><span class="pre">AplicacaoPJe</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">AplicacaoPJe(tribunal='TRF1',</span> <span class="pre">api_url='https://pje2g-consultapublica.trf1.jus.br/consultapublica/api',</span> <span class="pre">origem_url=None,</span> <span class="pre">tls_navegador=True)</span></span><a class="headerlink" href="#juscraper.courts.trf1.client.TRF1Scraper.APLICACAO_2G" title="Link para esta definição">¶</a></dt>
+<span class="sig-name descname"><span class="pre">APLICACAO_2G</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">AplicacaoPJe</span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">AplicacaoPJe(tribunal='TRF1',</span> <span class="pre">api_url='https://pje2g-consultapublica.trf1.jus.br/consultapublica/api',</span> <span class="pre">origem_url=None,</span> <span class="pre">tls_navegador=True)</span></span><a class="headerlink" href="#juscraper.courts.trf1.client.TRF1Scraper.APLICACAO_2G" title="Link para esta definição">¶</a></dt>
 <dd><p>Instalação consultada pelo <code class="docutils literal notranslate"><span class="pre">cposg</span></code>.</p>
 </dd></dl>
 
@@ -504,6 +505,12 @@ leitura de 120 s), sem nova tentativa em timeout ou erro de conexão.</p>
 <dt class="sig sig-object py" id="juscraper.courts.trf1.client.TRF1Scraper.INPUT_CPOSG">
 <span class="sig-name descname"><span class="pre">INPUT_CPOSG</span></span><a class="headerlink" href="#juscraper.courts.trf1.client.TRF1Scraper.INPUT_CPOSG" title="Link para esta definição">¶</a></dt>
 <dd><p>apelido de <a class="reference internal" href="#juscraper.courts.trf1.schemas.InputCposgTRF1" title="juscraper.courts.trf1.schemas.InputCposgTRF1"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCposgTRF1</span></code></a></p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.courts.trf1.client.TRF1Scraper.PADRAO_DA_CONSULTA">
+<span class="sig-name descname"><span class="pre">PADRAO_DA_CONSULTA</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Padronizar</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cpopg':</span> <span class="pre">&lt;function</span> <span class="pre">padronizar_pje&gt;,</span> <span class="pre">'cposg':</span> <span class="pre">&lt;function</span> <span class="pre">padronizar_pje&gt;}</span></span><a class="headerlink" href="#juscraper.courts.trf1.client.TRF1Scraper.PADRAO_DA_CONSULTA" title="Link para esta definição">¶</a></dt>
+<dd><p>Leva a saída do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e do <code class="docutils literal notranslate"><span class="pre">cposg</span></code> ao formato comum de <code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.cposg</span></code>.</p>
 </dd></dl>
 
 <dl class="py method">
@@ -895,6 +902,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.trf1.client.TRF1Scraper.APLICACAO_2G"><code class="docutils literal notranslate"><span class="pre">TRF1Scraper.APLICACAO_2G</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf1.client.TRF1Scraper.INPUT_CPOPG"><code class="docutils literal notranslate"><span class="pre">TRF1Scraper.INPUT_CPOPG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf1.client.TRF1Scraper.INPUT_CPOSG"><code class="docutils literal notranslate"><span class="pre">TRF1Scraper.INPUT_CPOSG</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf1.client.TRF1Scraper.PADRAO_DA_CONSULTA"><code class="docutils literal notranslate"><span class="pre">TRF1Scraper.PADRAO_DA_CONSULTA</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf1.client.TRF1Scraper.__init__"><code class="docutils literal notranslate"><span class="pre">TRF1Scraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf1.client.TRF1Scraper.cpopg"><code class="docutils literal notranslate"><span class="pre">TRF1Scraper.cpopg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf1.client.TRF1Scraper.cpopg_download"><code class="docutils literal notranslate"><span class="pre">TRF1Scraper.cpopg_download()</span></code></a></li>

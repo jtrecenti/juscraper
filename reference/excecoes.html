@@ -370,6 +370,7 @@
 <p class="caption" role="heading"><span class="caption-text">Guias</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../varios-tribunais.html">Buscar em vários tribunais</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../processos-varios-tribunais.html">Consultar processos de vários tribunais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -890,7 +891,9 @@ falha original.</p>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>resultado</strong> – <code class="docutils literal notranslate"><span class="pre">DataFrame</span></code> do que foi coletado e lido antes da falha,
 também quando o erro sobe de um <code class="docutils literal notranslate"><span class="pre">*_download</span></code>. Com <code class="docutils literal notranslate"><span class="pre">retomada=</span></code>,
-as tabelas da pasta são lidas no primeiro acesso.</p></li>
+as tabelas da pasta são lidas no primeiro acesso. No
+<code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> e no <code class="docutils literal notranslate"><span class="pre">jus.cposg</span></code>, é o dicionário de tabelas do
+retorno deles.</p></li>
 <li><p><strong>falhas</strong> – Lista de <code class="docutils literal notranslate"><span class="pre">(inicio,</span> <span class="pre">fim,</span> <span class="pre">excecao)</span></code> das partes que falharam;
 <code class="docutils literal notranslate"><span class="pre">inicio</span></code> e <code class="docutils literal notranslate"><span class="pre">fim</span></code> são <code class="docutils literal notranslate"><span class="pre">None</span></code> fora da divisão por data.</p></li>
 </ul>

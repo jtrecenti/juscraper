@@ -62,6 +62,12 @@ A consulta processual de 1º grau do TJSP. O `cpopg` faz a mesma consulta para c
 processos = tjsp.cpopg(["1000149-71.2024.8.26.0346"])
 ```
 
+Para uma lista de números de tribunais diferentes, `jus.cpopg` e `jus.cposg` consultam cada número no tribunal dele e juntam as respostas nas mesmas tabelas (ver [Consultar processos de vários tribunais](processos-varios-tribunais.md)):
+
+```python
+res = jus.cpopg(["1000149-71.2024.8.26.0346", "0800123-45.2023.4.05.8300"])
+```
+
 ### 3. Baixar o texto das decisões
 
 A busca de jurisprudência traz a ementa, mas o texto completo (o **inteiro teor**) costuma estar num PDF à parte. Os métodos `baixar_*` baixam esses arquivos para uma pasta do seu computador.
@@ -98,3 +104,4 @@ Com as páginas originais guardadas, você pode ler de novo sem acessar o site o
 - [Tribunais e agregadores](tribunais.md): o que cada um oferece.
 - [Filtros](filtros.md): os filtros de cada busca.
 - [Buscar em vários tribunais](varios-tribunais.md): a mesma busca em vários tribunais, numa tabela só.
+- [Consultar processos de vários tribunais](processos-varios-tribunais.md): uma lista de números, cada um no tribunal dele.

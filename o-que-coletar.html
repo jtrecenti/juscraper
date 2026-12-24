@@ -370,6 +370,7 @@
 <p class="caption" role="heading"><span class="caption-text">Guias</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="varios-tribunais.html">Buscar em vários tribunais</a></li>
+<li class="toctree-l1"><a class="reference internal" href="processos-varios-tribunais.html">Consultar processos de vários tribunais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -546,6 +547,10 @@
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">processos</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cpopg</span><span class="p">([</span><span class="s2">"1000149-71.2024.8.26.0346"</span><span class="p">])</span>
 </pre></div>
 </div>
+<p>Para uma lista de números de tribunais diferentes, <code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.cposg</span></code> consultam cada número no tribunal dele e juntam as respostas nas mesmas tabelas (ver <a class="reference internal" href="processos-varios-tribunais.html"><span class="std std-doc">Consultar processos de vários tribunais</span></a>):</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">res</span> <span class="o">=</span> <span class="n">jus</span><span class="o">.</span><span class="n">cpopg</span><span class="p">([</span><span class="s2">"1000149-71.2024.8.26.0346"</span><span class="p">,</span> <span class="s2">"0800123-45.2023.4.05.8300"</span><span class="p">])</span>
+</pre></div>
+</div>
 </section>
 <section id="baixar-o-texto-das-decisoes">
 <span id="3-baixar-o-texto-das-decisoes"></span><h3>3. Baixar o texto das decisões<a class="headerlink" href="#baixar-o-texto-das-decisoes" title="Link para este cabeçalho">¶</a></h3>
@@ -587,6 +592,7 @@
 <li><p><a class="reference internal" href="tribunais.html"><span class="std std-doc">Tribunais e agregadores</span></a>: o que cada um oferece.</p></li>
 <li><p><a class="reference internal" href="filtros.html"><span class="std std-doc">Filtros</span></a>: os filtros de cada busca.</p></li>
 <li><p><a class="reference internal" href="varios-tribunais.html"><span class="std std-doc">Buscar em vários tribunais</span></a>: a mesma busca em vários tribunais, numa tabela só.</p></li>
+<li><p><a class="reference internal" href="processos-varios-tribunais.html"><span class="std std-doc">Consultar processos de vários tribunais</span></a>: uma lista de números, cada um no tribunal dele.</p></li>
 </ul>
 </section>
 </section>

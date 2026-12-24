@@ -370,6 +370,7 @@
 <p class="caption" role="heading"><span class="caption-text">Guias</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../varios-tribunais.html">Buscar em vários tribunais</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../processos-varios-tribunais.html">Consultar processos de vários tribunais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -474,6 +475,12 @@ Quando a validação expira (HTTP 401), o raspador resolve de novo e repete
 o pedido. Os perfis HTTP <code class="docutils literal notranslate"><span class="pre">&quot;cjsg&quot;</span></code> e <code class="docutils literal notranslate"><span class="pre">&quot;cposg&quot;</span></code> repetem a requisição em
 timeout, conexão derrubada e status 403, 429 e 5xx, que os portais dão de
 forma intermitente (#440); ajuste-os com <code class="docutils literal notranslate"><span class="pre">politica=</span></code>.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.PADRAO_DA_CONSULTA">
+<span class="sig-name descname"><span class="pre">PADRAO_DA_CONSULTA</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Padronizar</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cposg':</span> <span class="pre">&lt;function</span> <span class="pre">padronizar_cposg&gt;}</span></span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.PADRAO_DA_CONSULTA" title="Link para esta definição">¶</a></dt>
+<dd><p>Leva a saída do <code class="docutils literal notranslate"><span class="pre">cposg</span></code> ao formato comum de <code class="docutils literal notranslate"><span class="pre">jus.cposg</span></code> (<code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.utils.consulta_padrao</span></code>).</p>
+</dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="juscraper.courts.tjmg.client.TJMGScraper.cpopg">
 <span class="sig-name descname"><span class="pre">cpopg</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">id_cnj</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#juscraper.courts.tjmg.client.TJMGScraper.cpopg" title="Link para esta definição">¶</a></dt>
@@ -814,7 +821,7 @@ falhando; sem motivo, está em segredo de justiça
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fa9f920a840&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f253f722b60&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -828,7 +835,7 @@ falhando; sem motivo, está em segredo de justiça
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fa9f920a840&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f253f722b60&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -842,7 +849,7 @@ falhando; sem motivo, está em segredo de justiça
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fa9f920a840&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f253f722b60&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -856,7 +863,7 @@ falhando; sem motivo, está em segredo de justiça
 <dl class="field-list simple">
 <dt class="field-odd">Constraints<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7fa9f920a840&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _sem_item_vazio at 0x7f253f722b60&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>
@@ -897,7 +904,7 @@ falhando; sem motivo, está em segredo de justiça
 <li><p><strong>tipo_do_item</strong> = &lt;class ‘str’&gt;</p></li>
 <li><p><strong>recusa</strong> = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)</p></li>
 <li><p><strong>id_solto</strong> = True</p></li>
-<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7fa9f92314e0&gt;</p></li>
+<li><p><strong>item</strong> = &lt;function _sem_celula_vazia at 0x7f253f751800&gt;</p></li>
 <li><p><strong>digitos</strong> = (17, 20)</p></li>
 <li><p><strong>na_lista</strong> = False</p></li>
 </ul>
@@ -988,6 +995,7 @@ falhando; sem motivo, está em segredo de justiça
             <ul>
 <li><a class="reference internal" href="#">TJMG: <code class="docutils literal notranslate"><span class="pre">TJMGScraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper"><code class="docutils literal notranslate"><span class="pre">TJMGScraper</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.PADRAO_DA_CONSULTA"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.PADRAO_DA_CONSULTA</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.cpopg"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.cpopg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.INPUT_CJSG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjmg.client.TJMGScraper.perfis_http"><code class="docutils literal notranslate"><span class="pre">TJMGScraper.perfis_http</span></code></a></li>

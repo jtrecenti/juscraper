@@ -30,6 +30,10 @@ Schema do `cpopg`, o mesmo da família PJe ConsultaPública dos TRFs.
 
 apelido de [`InputCpopgTRF`](#juscraper.courts._trf.schemas.InputCpopgTRF)
 
+#### PADRAO_DA_CONSULTA *: [ClassVar](https://docs.python.org/3/library/typing.html#typing.ClassVar)[[Mapping](https://docs.python.org/3/library/collections.abc.html#collections.abc.Mapping)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [Callable](https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable)[[[Any](https://docs.python.org/3/library/typing.html#typing.Any)], [dict](https://docs.python.org/3/builtins/stdtypes.html#dict)[[str](https://docs.python.org/3/builtins/stdtypes.html#str), [DataFrame](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)]]]]* *= {'cpopg': <function padronizar_pje>}*
+
+Leva a saída do `cpopg` ao formato comum de `jus.cpopg` (`juscraper.utils.consulta_padrao`).
+
 #### \_\_init_\_(`*`, sleep_time=1.0, download_path=None, politica=None, max_renovacoes_falhas_seguidas=2)
 
 Configura o raspador.

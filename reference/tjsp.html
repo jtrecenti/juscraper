@@ -370,6 +370,7 @@
 <p class="caption" role="heading"><span class="caption-text">Guias</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../varios-tribunais.html">Buscar em vários tribunais</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../processos-varios-tribunais.html">Consultar processos de vários tribunais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -473,6 +474,12 @@ e <code class="docutils literal notranslate"><span class="pre">baixar_acordao_po
 só tem o número e a data de julgamento (<code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts._esaj.acordao</span></code>).
 O <code class="docutils literal notranslate"><span class="pre">fonte</span></code> do <code class="docutils literal notranslate"><span class="pre">cjpg</span></code> e do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> escolhe o eSAJ, o eproc
 (<code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.courts.tjsp.eproc</span></code>) ou os dois.</p>
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.courts.tjsp.client.TJSPScraper.PADRAO_DA_CONSULTA">
+<span class="sig-name descname"><span class="pre">PADRAO_DA_CONSULTA</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Padronizar</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cpopg':</span> <span class="pre">&lt;function</span> <span class="pre">padronizar_cpopg&gt;,</span> <span class="pre">'cposg':</span> <span class="pre">&lt;function</span> <span class="pre">padronizar_cposg&gt;}</span></span><a class="headerlink" href="#juscraper.courts.tjsp.client.TJSPScraper.PADRAO_DA_CONSULTA" title="Link para esta definição">¶</a></dt>
+<dd><p>Leva a saída do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> (do eSAJ) e do <code class="docutils literal notranslate"><span class="pre">cposg</span></code> ao formato comum de <code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.cposg</span></code>.</p>
+</dd></dl>
+
 <dl class="py attribute">
 <dt class="sig sig-object py" id="juscraper.courts.tjsp.client.TJSPScraper.INPUT_CJSG">
 <span class="sig-name descname"><span class="pre">INPUT_CJSG</span></span><a class="headerlink" href="#juscraper.courts.tjsp.client.TJSPScraper.INPUT_CJSG" title="Link para esta definição">¶</a></dt>
@@ -1692,7 +1699,9 @@ nem apagado.</p>
 </dd>
 <dt class="field-odd">Retorna<span class="colon">:</span></dt>
 <dd class="field-odd"><p><dl class="simple">
-<dt>Uma linha por processo pedido, e só por ele, com o número em</dt><dd><p><code class="docutils literal notranslate"><span class="pre">processo</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> na célula vazia), os dados do processo
+<dt>Uma linha por processo pedido, e só por ele, com o número em</dt><dd><p><code class="docutils literal notranslate"><span class="pre">processo</span></code> (<code class="docutils literal notranslate"><span class="pre">None</span></code> na célula vazia) e o pedido em <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code>
+(o mesmo, salvo no incidente cujo cabeçalho não traz o
+número), os dados do processo
 (<code class="docutils literal notranslate"><span class="pre">data</span></code> em <code class="docutils literal notranslate"><span class="pre">date</span></code> nas listas <code class="docutils literal notranslate"><span class="pre">movimentacoes</span></code> e
 <code class="docutils literal notranslate"><span class="pre">decisoes</span></code>) e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>: <code class="docutils literal notranslate"><span class="pre">None</span></code> no processo
 lido; no que falhou, os motivos do <a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.cpopg" title="juscraper.courts.tjsp.client.TJSPScraper.cpopg"><code class="xref py py-meth docutils literal notranslate"><span class="pre">cpopg()</span></code></a>, em que
@@ -1769,7 +1778,8 @@ subpasta <code class="docutils literal notranslate"><span class="pre">cposg</spa
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por processo, com <code class="docutils literal notranslate"><span class="pre">processo</span></code>, os dados do processo e</dt><dd><p><code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>.</p>
+<dt>Uma linha por processo, com <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> (o número da</dt><dd><p>pasta do arquivo, <code class="docutils literal notranslate"><span class="pre">None</span></code> no arquivo fora dela), os dados do
+processo e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>.</p>
 </dd>
 </dl>
 </p>
@@ -2091,6 +2101,7 @@ subpasta <code class="docutils literal notranslate"><span class="pre">cposg</spa
             <ul>
 <li><a class="reference internal" href="#">TJSP: <code class="docutils literal notranslate"><span class="pre">TJSPScraper</span></code></a><ul>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper"><code class="docutils literal notranslate"><span class="pre">TJSPScraper</span></code></a><ul>
+<li><a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.PADRAO_DA_CONSULTA"><code class="docutils literal notranslate"><span class="pre">TJSPScraper.PADRAO_DA_CONSULTA</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.INPUT_CJSG"><code class="docutils literal notranslate"><span class="pre">TJSPScraper.INPUT_CJSG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.INPUT_CJPG"><code class="docutils literal notranslate"><span class="pre">TJSPScraper.INPUT_CJPG</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.tjsp.client.TJSPScraper.__init__"><code class="docutils literal notranslate"><span class="pre">TJSPScraper.__init__()</span></code></a></li>

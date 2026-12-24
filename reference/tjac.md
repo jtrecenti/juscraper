@@ -19,6 +19,10 @@ pede reCAPTCHA no TJAC (sonda de 2026-11-28); ver
 
 apelido de [`InputCJSGEsajPuro`](#juscraper.courts._esaj.schemas.InputCJSGEsajPuro)
 
+#### PADRAO_DA_CONSULTA *: ClassVar[Mapping[[str](https://docs.python.org/3/builtins/stdtypes.html#str), Padronizar]]* *= {'cpopg': <function padronizar_cpopg>}*
+
+Leva a saída do `cpopg` ao formato comum de `jus.cpopg` (`juscraper.utils.consulta_padrao`).
+
 #### \_\_init_\_(`*`, download_path=None, sleep_time=1.0, \*\*kwargs)
 
 Cria a sessão HTTP e resolve os perfis de requisição.

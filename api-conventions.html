@@ -370,6 +370,7 @@
 <p class="caption" role="heading"><span class="caption-text">Guias</span></p>
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="varios-tribunais.html">Buscar em vários tribunais</a></li>
+<li class="toctree-l1"><a class="reference internal" href="processos-varios-tribunais.html">Consultar processos de vários tribunais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="filtros.html">Filtros</a></li>
 <li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -3158,46 +3159,49 @@ continua; o traceback (o rastro do erro) fica no log.</p></li>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code></p></td>
 <td><p>A linha de entrada não tem um valor utilizável (CNJ, data, código); nada foi pedido.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">http_&lt;status&gt;</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sem_consulta</span></code></p></td>
+<td><p>O tribunal do número não tem a consulta no juscraper (<code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">jus.cposg</span></code>); nada foi pedido.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">http_&lt;status&gt;</span></code></p></td>
 <td><p>O pedido falhou com esse status HTTP.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">retry_esgotado_&lt;status&gt;</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">retry_esgotado_&lt;status&gt;</span></code></p></td>
 <td><p>O servidor respondeu um status que permite nova tentativa até as tentativas acabarem.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">timeout</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">timeout</span></code></p></td>
 <td><p>A resposta não chegou a tempo; o tempo limite do perfil pode ser curto demais.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">conexao</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">conexao</span></code></p></td>
 <td><p>A conexão falhou ou caiu, também no meio da resposta.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">json_invalido</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">json_invalido</span></code></p></td>
 <td><p>A resposta não é o JSON esperado.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">compressao_nao_suportada</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">compressao_nao_suportada</span></code></p></td>
 <td><p>A resposta veio comprimida numa codificação que o <code class="docutils literal notranslate"><span class="pre">urllib3</span></code> instalado não consegue descomprimir (<code class="docutils literal notranslate"><span class="pre">br</span></code> sem o pacote <code class="docutils literal notranslate"><span class="pre">brotli</span></code>, <code class="docutils literal notranslate"><span class="pre">zstd</span></code> sem suporte a zstd); a resposta não foi lida. Instale o que a mensagem de erro diz (<code class="docutils literal notranslate"><span class="pre">pip</span> <span class="pre">install</span> <span class="pre">'urllib3[brotli]'</span></code> para <code class="docutils literal notranslate"><span class="pre">br</span></code>) e peça de novo as linhas que falharam.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">resposta_inesperada</span></code></p></td>
 <td><p>Uma página fora do formato conhecido, uma resposta comprimida que não descomprime, ou outro erro sem motivo próprio.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">nao_pdf</span></code></p></td>
 <td><p>O endereço do PDF respondeu com outra coisa; nada foi gravado.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sem_acordao</span></code></p></td>
 <td><p>O processo foi achado, mas sem acórdão acessível naquela data.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">bloqueio_anti_bot</span></code></p></td>
 <td><p>Um sistema contra robôs (Akamai, Cloudflare, CloudFront, AWS WAF, F5) desafiou ou bloqueou o pedido.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">captcha_esgotado</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">captcha_esgotado</span></code></p></td>
 <td><p>O portal recusou o captcha resolvido em todas as tentativas.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">limite_de_requisicoes</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">limite_de_requisicoes</span></code></p></td>
 <td><p>O serviço recusou o pedido por excesso de pedidos, numa resposta que não é um status de nova tentativa (o serviço de inteiro teor do TSE responde HTTP 200 com um texto; no <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e no <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do eSAJ, o aviso “multiplas consultas simultâneas” em todas as tentativas, ver <a class="reference internal" href="condutas-dos-sistemas.html"><span class="std std-doc">Condutas dos sistemas</span></a>). Espere e peça de novo as linhas que falharam.</p></td>
 </tr>
-<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">resposta_parcial</span></code></p></td>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">resposta_parcial</span></code></p></td>
 <td><p>A fonte respondeu, mas diz que a resposta está incompleta (<code class="docutils literal notranslate"><span class="pre">contar_processos</span></code> do DataJud: um shard, isto é, uma parte do índice do Elasticsearch, falhou, ou a busca estourou o tempo); por isso, a contagem pode ser menor que a real. Os motivos de cada shard ficam no log.</p></td>
 </tr>
-<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code></p></td>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">erro_de_gravacao</span></code></p></td>
 <td><p>O arquivo chegou, mas a gravação no disco falhou com <code class="docutils literal notranslate"><span class="pre">OSError</span></code> (disco cheio, pasta sem permissão). Usado por <code class="docutils literal notranslate"><span class="pre">baixar_acordaos</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_acordaos_por_processo</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code>, <code class="docutils literal notranslate"><span class="pre">baixar_inteiros_teores</span></code> do TSE e do STM, <code class="docutils literal notranslate"><span class="pre">baixar_pecas</span></code> do STF, o <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> do eSAJ, o <code class="docutils literal notranslate"><span class="pre">cposg</span></code> do TJSP e os documentos de <code class="docutils literal notranslate"><span class="pre">download_pecas=True</span></code> no TRF1, TRF3, TRF5 e TJPE.</p></td>
 </tr>
 </tbody>

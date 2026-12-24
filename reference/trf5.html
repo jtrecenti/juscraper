@@ -370,6 +370,7 @@
 <p class="caption" role="heading"><span class="caption-text">Guias</span></p>
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../varios-tribunais.html">Buscar em vários tribunais</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../processos-varios-tribunais.html">Consultar processos de vários tribunais</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../filtros.html">Filtros</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../api-conventions.html">Convenções da API</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../condutas-dos-sistemas.html">O que os sistemas dos tribunais fazem sem avisar</a></li>
@@ -494,6 +495,12 @@
 <dt class="sig sig-object py" id="juscraper.courts.trf5.client.TRF5Scraper.INPUT_CPOPG">
 <span class="sig-name descname"><span class="pre">INPUT_CPOPG</span></span><a class="headerlink" href="#juscraper.courts.trf5.client.TRF5Scraper.INPUT_CPOPG" title="Link para esta definição">¶</a></dt>
 <dd><p>apelido de <a class="reference internal" href="tjpe.html#juscraper.courts._trf.schemas.InputCpopgTRF" title="juscraper.courts._trf.schemas.InputCpopgTRF"><code class="xref py py-class docutils literal notranslate"><span class="pre">InputCpopgTRF</span></code></a></p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="juscraper.courts.trf5.client.TRF5Scraper.PADRAO_DA_CONSULTA">
+<span class="sig-name descname"><span class="pre">PADRAO_DA_CONSULTA</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ClassVar</span><span class="p"><span class="pre">[</span></span><span class="pre">Mapping</span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(em Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Padronizar</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">{'cpopg':</span> <span class="pre">&lt;function</span> <span class="pre">padronizar_pje&gt;}</span></span><a class="headerlink" href="#juscraper.courts.trf5.client.TRF5Scraper.PADRAO_DA_CONSULTA" title="Link para esta definição">¶</a></dt>
+<dd><p>Leva a saída do <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> ao formato comum de <code class="docutils literal notranslate"><span class="pre">jus.cpopg</span></code> (<code class="xref py py-mod docutils literal notranslate"><span class="pre">juscraper.utils.consulta_padrao</span></code>).</p>
 </dd></dl>
 
 <dl class="py method">
@@ -775,6 +782,7 @@ uma pasta temporária é criada no primeiro uso.</p>
 <li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.TRIBUNAL_NAME"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.TRIBUNAL_NAME</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.CLASSE_FIELD_NAME"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.CLASSE_FIELD_NAME</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.INPUT_CPOPG"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.INPUT_CPOPG</span></code></a></li>
+<li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.PADRAO_DA_CONSULTA"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.PADRAO_DA_CONSULTA</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.__init__"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.__init__()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.cpopg"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.cpopg()</span></code></a></li>
 <li><a class="reference internal" href="#juscraper.courts.trf5.client.TRF5Scraper.cpopg_download"><code class="docutils literal notranslate"><span class="pre">TRF5Scraper.cpopg_download()</span></code></a></li>
