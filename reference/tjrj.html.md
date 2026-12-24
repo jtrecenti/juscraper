@@ -92,12 +92,14 @@ Busca acórdãos e decisões monocráticas no TJRJ.
     coluna `arq_ged`. Ela vem vazia em segredo de justiça
     (`segredo_justica`), em que o portal não oferece o
     documento, e nas decisões de que ele não tem o arquivo, como
-    as dos Tribunais de Alçada. As outras decisões do mesmo
-    processo, que o portal lista em cada resultado (a lista
-    `Decisoes` do [`cjsg_download()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg_download)), não viram linha. A
-    linha é a primeira dessa lista, mesmo quando a que casou com
-    a busca é outra: por isso a busca de 2024 pode trazer um
-    acórdão de 2022.
+    as dos Tribunais de Alçada. `decisoes` lista as decisões do
+    mesmo processo, a da linha primeiro e depois, por exemplo, os
+    embargos e o agravo interno; cada uma é um dicionário com
+    `cod_documento`, `tipo_documento`,
+    `data_julgamento`, `data_publicacao`, `ementa` e
+    `arq_ged`. A que casou com a busca pode ser outra que não a
+    da linha: por isso a busca de 2024 pode trazer um acórdão de
+    2022.
 * **Tipo de retorno:**
   [*DataFrame*](https://pandas.pydata.org/docs/reference/api/pandas.DataFrame.html#pandas.DataFrame)
 
@@ -108,6 +110,15 @@ Busca acórdãos e decisões monocráticas no TJRJ.
 >>> tjrj = jus.scraper("tjrj")
 >>> df = tjrj.cjsg("dano moral", ano_inicio=2024, ano_fim=2024,
 ...                paginas=range(1, 3))
+```
+
+Uma linha por decisão, que o [`baixar_acordaos()`](#juscraper.courts.tjrj.client.TJRJScraper.baixar_acordaos) também aceita.
+Ficam de fora as linhas sem `decisoes`, como as gravadas numa
+pasta de `retomada` antes de a coluna existir:
+
+```pycon
+>>> import pandas as pd
+>>> todas = pd.json_normalize(df.to_dict("records"), "decisoes", "processo")
 ```
 
 #### baixar_acordao(arq_ged, diretorio=None)
@@ -123,7 +134,7 @@ conferidos em 24/12/2026 eram. O PDF que já está no destino volta sem
 pedido.
 
 * **Parâmetros:**
-  * **arq_ged** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `arq_ged` do [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg).
+  * **arq_ged** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str)) – Coluna `arq_ged` do [`cjsg()`](#juscraper.courts.tjrj.client.TJRJScraper.cjsg), ou o de uma das `decisoes`.
   * **diretorio** ([*str*](https://docs.python.org/3/builtins/stdtypes.html#str) *|* [*Path*](https://docs.python.org/3/library/pathlib.html#pathlib.Path) *|* *None*) – Pasta de destino; `None` usa [`download_path`](#juscraper.courts.tjrj.client.TJRJScraper.download_path). O
     PDF vai para `<diretorio>/acordaos/<arq_ged>.pdf`.
 * **Levanta:**
@@ -266,7 +277,7 @@ Ano de julgamento; sem valor, o mais recente da origem.
 `1` cível, `2` criminal, `3` fazendária (só na Turma Recursal). Sem valor, a primeira do formulário da origem (`2` no Alçada Criminal); o Conselho da Magistratura não tem competência.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7fd00a6f2a20>
+  - **func** = <function \_int_vira_texto at 0x7fd7de402c00>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’], typing.Literal[1, 2, 3], NoneType]
 
 #### *field* origem *: Annotated[Origem, BeforeValidator(\_int_vira_texto, json_schema_input_type=Origem | OrigemInt)]* *= '1'*
@@ -274,7 +285,7 @@ Ano de julgamento; sem valor, o mais recente da origem.
 `1` 2ª instância, `2` Tribunal de Alçada Cível, `3` Tribunal de Alçada Criminal, `4` Turma Recursal, `5` Conselho da Magistratura.
 
 * **Constraints:**
-  - **func** = <function \_int_vira_texto at 0x7fd00a6f2a20>
+  - **func** = <function \_int_vira_texto at 0x7fd7de402c00>
   - **json_schema_input_type** = typing.Union[typing.Literal[‘1’, ‘2’, ‘3’, ‘4’, ‘5’], typing.Literal[1, 2, 3, 4, 5]]
 
 #### *field* tipo_acordao *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
