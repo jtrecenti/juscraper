@@ -656,9 +656,13 @@ _ROTULO = re.compile(
     r"(?:[ \t\xa0]*:|[ \t\xa0]+(?P<travessao>[–—-])(?=\s))"
     # A abreviação no começo da linha também sem dois-pontos: "\n RECTE FULANA" (cabeçalho do ``legado`` do TJES).
     rf"|(?m:^)[ \t\xa0]*(?:{_ABREVIACAO_DE_PARTE})(?=[ \t\xa0]+[^\W\d_])"
-    # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO".
+    # O papel com "(S)" também sem dois-pontos: "APELANTE(S) FULANA" (cabeçalho do acórdão do TJDFT, descolado).
+    rf"|(?<![\w.])(?:{_ROTULO_DE_PARTE})\(s\)(?=[ \t\xa0]+[^\W\d_])"
+    # Na prosa da ementa e da sentença, o papel vem no verbo: "ação proposta por FULANA", "em face de BELTRANO",
+    # "ação que lhe move FULANA".
     r"|\b(?:requerid|ajuizad|propost|movid|interpost|impetrad|oferecid|apresentad|formulad|promovid|manejad"
-    r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])\b|\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b",
+    r"|opost|ofertad)[oa]s?\s+(?:por|pel[oa])\b|\bem (?:face|favor|desfavor|benef[íi]cio) d[eoa]s?\b"
+    r"|\blhe\s+mov(?:e|em)\b",
 )
 # As letras que o ``re.I`` também casa com "i" e "s" e que o ``lower`` não troca, ou troca por duas ("İ").
 _COMO_NO_RE_I = str.maketrans("İıſ", "iis")
@@ -742,7 +746,7 @@ _NAO_E_NOME = frozenset(
         "MÉDICO", "MÉDICA", "MEDICO", "MEDICA", "PERITO", "PERITA", "DENTISTA", "PSICÓLOGO", "PSICÓLOGA", "ENFERMEIRO",
         "ENFERMEIRA", "ASSESSOR", "ASSESSORA", "PERFIL", "JURÍDICA", "JURIDICA", "CASO", "EXAME", "SUAS", "SEUS", "SUA",
         "SEU", "ONIX", "TNL",
-        "PCS", "RIACHO", "RELATÓRIO", "RELATORIO", "VOTO",
+        "PCS", "RIACHO", "RELATÓRIO", "RELATORIO", "VOTO", "SAÚDE", "SAUDE",
     }
 )
 # Firma individual: o nome antes dela é o do dono, e a marca não é palavra do nome.
@@ -754,23 +758,57 @@ _FIM_QUE_NAO_E_DE_NOME = re.compile(
 # Nomes com esses fins ("NASCIMENTO", "CONCEIÇÃO"), que continuam sendo nome.
 _NOMES_COM_FIM_DE_TEXTO = frozenset(
     {
-        "CONCEIÇÃO", "CONCEICAO", "ASSUNÇÃO", "ASSUNCAO", "ENCARNAÇÃO", "ENCARNACAO", "ANUNCIAÇÃO", "ANUNCIACAO",
+        "CONCEIÇÃO", "CONCEICAO", "ASSUNÇÃO", "ASSUNCAO", "ASSUMPÇÃO", "ASSUMPCAO", "ENCARNAÇÃO", "ENCARNACAO",
+        "ANUNCIAÇÃO", "ANUNCIACAO",
         "ASCENÇÃO", "ASCENCAO", "FALCAO", "PURIFICAÇÃO", "PURIFICACAO", "CONSOLAÇÃO", "CONSOLACAO",
         "NASCIMENTO", "SACRAMENTO", "PIEDADE", "TRINDADE", "SOLEDADE", "CARIDADE",
         "PRUDÊNCIA", "PRUDENCIA", "FLORÊNCIA", "FLORENCIA", "CONSTÂNCIA", "CONSTANCIA", "CLEMÊNCIA", "CLEMENCIA",
         "VALÊNCIA", "VALENCIA",
     }
 )
+# Raízes dos papéis em maiúsculas, para o rótulo colado no nome: "APELAD" + "O"/"A", "APELANT" + "E".
+_RAIZ_EM_OA = "APELAD|AGRAVAD|EMBARGAD|RECLAMAD|RECORRID|REQUERID|IMPETRAD|INTERESSAD|EXECUTAD|QUERELAD"
+_RAIZ_EM_E = "APELANT|AGRAVANT|EMBARGANT|RECLAMANT|RECORRENT|REQUERENT|IMPETRANT|EXEQUENT|QUERELANT"
 # Rótulo colado no nome, sem espaço, como o TJPI às vezes manda ("FULANA DE TALAPELADO: BANCO").
 _ROTULO_COLADO = re.compile(
-    r"(?<=[A-ZÀ-Ý]{2})((?:APELAD|AGRAVAD|EMBARGAD|RECLAMAD|RECORRID|REQUERID|IMPETRAD|INTERESSAD|ADVOGAD)[OA]S?"
-    r"|(?:APELANT|AGRAVANT|EMBARGANT|RECLAMANT|RECORRENT|REQUERENT|IMPETRANT)ES?)(?=\s*(?:\([^()]{0,8}\)\s*)?:)"
+    rf"(?<=[A-ZÀ-Ý]{{2}})((?:{_RAIZ_EM_OA}|ADVOGAD)[OA]S?|(?:{_RAIZ_EM_E})ES?)(?=\s*(?:\([^()]{{0,8}}\)\s*)?:)"
 )
+
+
+# Cabeçalho do acórdão do TJDFT, todo colado: "0716185-12.2024.8.07.0018APELANTE(S)FULANA DE TALAPELADO(S)DISTRITO
+# FEDERALRelatorDesembargador BELTRANO". Os pontos em que falta o espaço: antes e depois do papel com "(S)", e antes
+# e depois do cargo. "CORRÉU(S)" e "COAUTOR(S)" são palavras, e não o nome colado no papel; o "\\n" escapado do
+# JSON não é letra.
+_PAPEL_COM_S = re.compile(rf"(?:(?:{_RAIZ_EM_E})E|(?:{_RAIZ_EM_OA})[OA]|AUTORA?|RÉU?|REU|PACIENTE)\(S\)")
+_COLADO_ANTES_DO_PAPEL = re.compile(r"(?<=[\dA-Za-zÀ-ÿ.])(?<!\\[nrt])(?<!\bCO)(?<!\bCOR)")
+_COLADO_DEPOIS_DO_PAPEL = re.compile(r"\(S\)(?=[A-ZÀ-Ý])")
+_CARGO_COLADO = re.compile(r"(Relator|Revisor)(a?)(Ju[íi]z|Desembargador)")
+_COLADO_ANTES_DO_CARGO = re.compile(r"(?<=[A-ZÀ-Ý]{2})|(?<=\.)")
+
+
+def _descolar_cabecalho(texto: str) -> str:
+    """O cabeçalho do TJDFT com os espaços que faltam em volta do papel com "(S)" e do cargo.
+
+    Procura os literais e confere só o vizinho deles: o lookbehind no início de cada alternativa
+    rodaria em cada letra de cada sample.
+    """
+    if "(S)" in texto:
+        texto = _PAPEL_COM_S.sub(
+            lambda papel: (" " if _COLADO_ANTES_DO_PAPEL.match(papel.string, papel.start()) else "") + papel[0], texto
+        )
+        texto = _COLADO_DEPOIS_DO_PAPEL.sub("(S) ", texto)
+    if "Relator" in texto or "Revisor" in texto:
+        texto = _CARGO_COLADO.sub(
+            lambda cargo: (" " if _COLADO_ANTES_DO_CARGO.match(cargo.string, cargo.start()) else "")
+            + f"{cargo[1]}{cargo[2]} {cargo[3]}",
+            texto,
+        )
+    return texto
 
 
 def descolar_rotulos(texto: str) -> str:
     """Põe o espaço que falta entre o nome e o rótulo colado nele."""
-    return _ROTULO_COLADO.sub(r" \1", texto)
+    return _ROTULO_COLADO.sub(r" \1", _descolar_cabecalho(texto))
 
 
 # Tag em linha, que não separa as palavras de um nome ("<b>FULANA</b> DE TAL").
@@ -1176,19 +1214,22 @@ def preparar_eproc(texto: str) -> str:
 def neutro_json(texto: str) -> list[str]:
     """Órgão julgador, jurisdição, endereço do órgão, magistrado e meio de publicação nos JSON (PJe, Comunica CNJ).
 
-    A lista de textos sob a chave também conta: as ``facets`` do Solr do TJES
-    trazem os juízes e desembargadores como ``["NOME", 5, "OUTRO", 3]``.
+    A lista sob a chave também conta, com os textos dela e os dos dicionários
+    dela: as ``facets`` do Solr do TJES trazem os juízes e desembargadores como
+    ``["NOME", 5, "OUTRO", 3]``, e as ``agregacoes`` do TJDFT, como
+    ``[{"nome": "NOME", "total": 5}]``.
     """
     return [
-        item
+        trecho
         for chave, valor in _andar(_json(texto))
         if isinstance(valor, (str, list)) and _CHAVE_NEUTRA.search(chave)
         for item in (valor if isinstance(valor, list) else [valor])
-        if isinstance(item, str)
+        for trecho in (item.values() if isinstance(item, dict) else [item])
+        if isinstance(trecho, str)
     ]
 
 
-_CHAVE_NEUTRA = re.compile(r"orgao|jurisdicao|endereco|magistrad|relator|juiz|desembargador|meio", re.I)
+_CHAVE_NEUTRA = re.compile(r"orgao|jurisdicao|endereco|magistrad|relator|revisor|juiz|desembargador|meio", re.I)
 
 
 @dataclass(frozen=True)
