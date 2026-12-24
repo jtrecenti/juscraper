@@ -1,7 +1,7 @@
 """Lê os registros da pesquisa de jurisprudência do TJDFT."""
 import pandas as pd
 
-from juscraper.common.texto import normalizar_texto
+from juscraper.common.texto import normalizar_texto, texto_em_linhas
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, coerce_iso_date_columns, tabela
 
 # Chaves da API com nome canonico no projeto (refs #12). As demais passam como
@@ -28,7 +28,12 @@ def cjsg_parse(resultados_brutos: list) -> list[dict]:
     """Uma linha por registro da API, com as chaves de :data:`_RENOMEAR` renomeadas.
 
     A ``ementa`` passa por :func:`normalizar_texto`, e o ``inteiroTeor`` da API
-    sai em ``inteiro_teor``, por :func:`_texto_em_linhas`.
+    sai em ``inteiro_teor``, por :func:`texto_em_linhas` (``None`` sem texto). A
+    API o manda em texto puro (em 24/12/2026, nenhum de cerca de 200 registros
+    trazia HTML): o acórdão com um parágrafo por linha, entre linhas só de
+    espaços, e a monocrática numa linha só. Por isso não passa por
+    :func:`~juscraper.common.texto.html_para_texto`, que apagaria o que parece
+    tag, como ``<https://...>``, e decodificaria ``&sect``.
     """
     return [_linha(item) for item in resultados_brutos]
 
@@ -39,23 +44,8 @@ def _linha(item: dict) -> dict:
         for chave, valor in item.items()
         if chave != "inteiroTeor"
     }
-    linha["inteiro_teor"] = _texto_em_linhas(item.get("inteiroTeor"))
+    linha["inteiro_teor"] = texto_em_linhas(item.get("inteiroTeor")) or None
     return linha
-
-
-def _texto_em_linhas(texto: str | None) -> str | None:
-    """``texto`` sem as linhas vazias e com os espaços de cada linha colapsados; ``None`` sem texto.
-
-    A API manda o ``inteiroTeor`` em texto puro (em 24/12/2026, nenhum de cerca
-    de 200 registros trazia HTML): o acórdão com um parágrafo por linha, entre
-    linhas só de espaços, e a monocrática numa linha só. Por isso não passa por
-    :func:`~juscraper.common.texto.html_para_texto`, que apagaria o que parece
-    tag, como ``<https://...>``, e decodificaria ``&sect``.
-    """
-    if not texto:
-        return None
-    linhas = (" ".join(linha.split()) for linha in normalizar_texto(texto).split("\n"))
-    return "\n".join(linha for linha in linhas if linha) or None
 
 
 def cjsg_tabela(registros: list) -> pd.DataFrame:
