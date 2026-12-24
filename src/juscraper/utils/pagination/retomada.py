@@ -255,6 +255,12 @@ class Retomada:
         with conn:
             return _descartar_na_transacao(conn, self._chave(janela), incluir_subpartes=incluir_subpartes)
 
+    def descartar_unidade(self, numero: int) -> None:
+        """Remove a unidade ``numero`` desta parte, para que a coleta a peça de novo."""
+        conn = self._estado.db()
+        with conn:
+            conn.execute("DELETE FROM unidades WHERE parte = ? AND numero = ?", (self._chave(), numero))
+
     def retomar_cursor(self) -> tuple[int, object] | None:
         """``(unidade_seguinte, cursor)`` de onde a busca por cursor continua; ``None`` se concluída."""
         if self.concluida:

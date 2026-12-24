@@ -10,6 +10,7 @@ from pydantic import Field, field_validator, model_validator
 from ...common.cnj import clean_cnj
 from ...common.datas import ler_data_br
 from ...schemas import (
+    DiretorioMixin,
     NomeOuLista,
     OutputCJSGBase,
     OutputDataPublicacaoMixin,
@@ -26,8 +27,8 @@ _NUMERO_COM_MASCARA = re.compile(r"[\d.\-\s]+")
 _CAMPOS_DE_DATA = ("data_julgamento_inicio", "data_julgamento_fim", "data_publicacao_inicio", "data_publicacao_fim")
 
 
-class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin):
-    """Filtros de :meth:`TJRRScraper.cjsg`."""
+class InputCJSGTJRR(SearchBase, UmaDataSoMixin, RetomadaMixin, DiretorioMixin):
+    """Filtros de :meth:`TJRRScraper.cjsg`; com ``diretorio``, a pasta dos PDFs das decisões monocráticas."""
 
     # A data mais antiga que o portal aceita, no início e no fim do intervalo; o
     # pipeline de entrada completa com ela o início de quem passa só o fim. O
@@ -85,3 +86,6 @@ class OutputCJSGTJRR(OutputCJSGBase, OutputRelatoriaMixin, OutputDataPublicacaoM
     classe: str | None = None
     inteiro_teor: str | None = None
     tipo_decisao: Literal["acordao", "monocratica"] | None = None
+    # Só com ``diretorio``: o PDF da monocrática e o motivo da falha dele.
+    caminho_inteiro_teor: str | None = None
+    motivo_falha: str | None = None

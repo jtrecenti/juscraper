@@ -1717,8 +1717,10 @@ df = tjdft.cjsg("", retomada="coletas/tjdft")   # ...continua dali
   do `cjpg_download` da família eSAJ (no TJSP, com qualquer `fonte`) ou do
   `listar_decisoes_download` do Falcão, sem `retomada`: com os dois, eles
   levantam `ValueError` antes de qualquer pedido, porque a `retomada` já
-  define onde gravar. Nos demais tribunais, `diretorio` levanta `TypeError`
-  com a dica de usar `retomada`.
+  define onde gravar. No `cjsg` do TJRR, `diretorio` é a pasta dos PDFs das
+  decisões monocráticas, baixados durante a busca, e vale com `retomada`.
+  Nos demais tribunais, `diretorio` levanta `TypeError` com a dica de usar
+  `retomada`.
 - **Total que mudou.** A sessão retomada pede de novo a primeira página
   pedida, só para ler o total atual. É um pedido a mais por sessão, e assim
   um total que diminuiu nunca faz a retomada pedir uma página além do fim.

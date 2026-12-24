@@ -8,7 +8,7 @@ import pytest
 from bs4 import BeautifulSoup
 
 from juscraper.courts.tjrr.download import _extract_cdata
-from juscraper.courts.tjrr.parse import _TABELA_NO_ID_RE, cjsg_parse_manager
+from juscraper.courts.tjrr.parse import _LINHA_NO_ID_RE, cjsg_parse_manager
 from tests._helpers import load_sample
 from tests.tjrr._helpers import get_datatable_id
 
@@ -39,7 +39,7 @@ def test_tipo_decisao_pelo_id_dos_botoes(sample, esperado):
 def test_tipo_decisao_ausente_avisa():
     """Linha sem botão com o id da tabela: ``tipo_decisao`` fica ``None``, com aviso."""
     soup = _linhas("step_03_pagina_02.xml")
-    for tag in soup.find_all(id=_TABELA_NO_ID_RE):
+    for tag in soup.find_all(id=_LINHA_NO_ID_RE):
         del tag["id"]
     with pytest.warns(UserWarning, match="10 de 10 linha"):
         df = cjsg_parse_manager([str(soup)])

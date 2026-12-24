@@ -37,6 +37,7 @@ from tests._helpers import PDF_FALSO
 from tests._retomada_pasta_completa import DOWNLOADS_EM_LOTE, Chamada, acordao_do_cjsg
 from tests.schemas._registro import INPUT_SCHEMAS, parametros_explicitos, raspadores, resolve
 from tests.tjpe import _cpopg_contract as tjpe
+from tests.tjrr import _helpers as tjrr
 from tests.tjsp._cpopg_contract import CNJ_INCIDENTE as TJSP_CNJ
 from tests.tjsp._cpopg_contract import registrar_sem_informacoes as tjsp_sem_informacoes
 from tests.tjsp._cpopg_documentos_contract import PUBLICOS as TJSP_PUBLICOS
@@ -175,6 +176,15 @@ PECAS: dict[tuple[str, str], _Pecas] = {
     **{(sigla, "cpopg"): _pecas_do_esaj(sigla, "cpopg") for sigla in _ESAJ},
 }
 
+
+def _tjrr_cjsg(_mocker) -> Chamada:
+    """O ``cjsg`` do TJRR com os PDFs das monocráticas: a página do PDF apagado é refeita inteira."""
+    tjrr.registrar_portal_com_pdfs()
+    return lambda pasta: jus.scraper("tjrr", sleep_time=0).cjsg(
+        "dano moral", paginas=range(1, 3), diretorio=pasta.parent / "pdfs", retomada=pasta
+    )
+
+
 CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     **DOWNLOADS_EM_LOTE,
     # Fora de DOWNLOADS_EM_LOTE: a pasta completa do TJMS tem o contrato do lote em tests/test_retomada_contract.py.
@@ -182,6 +192,7 @@ CENARIOS: dict[tuple[str, str], Callable[[Any], Chamada]] = {
     **{chave: pecas.registrar for chave, pecas in PECAS.items()},
     # O mesmo lote do cpopg: basta o arquivo apagado; a consulta refeita sem o processo está em PECAS.
     **{(sigla, "cpopg_download"): _pecas_do_esaj(sigla, "cpopg_download").registrar for sigla in _ESAJ},
+    ("tjrr", "cjsg"): _tjrr_cjsg,
 }
 
 # Dívida de contrato: método com ``retomada`` que grava arquivo e devolve o caminho sem conferir que ele existe.
