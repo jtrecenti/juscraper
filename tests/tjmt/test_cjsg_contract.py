@@ -135,6 +135,7 @@ def test_cjsg_no_results(mocker):
         "id",
         "tipo",
         "ementa",
+        "inteiro_teor",
         "observacao",
         "processo",
         "classe",
