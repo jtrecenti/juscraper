@@ -36,6 +36,7 @@ _MONOCRATICA_LIBRA = {
     "data_julgamento": date(2106, 10, 4),
     "data_publicacao": None,
     "ementa": None,
+    "inteiro_teor": None,
     "id": 20160404531576,
     "area": "Cível",
     "origem": "Tribunal de Justiça do Estado do Pará",
@@ -60,6 +61,7 @@ _ACORDAO_PJE = {
     "orgao_julgador_colegiado": "1ª Turma de Direito Penal",
     "data_julgamento": date(2026, 12, 17),
     "data_publicacao": None,
+    "inteiro_teor": None,
     "id": 43660675,
     "area": "Penal",
     "origem": "Tribunal de Justiça do Estado do Pará",
@@ -85,6 +87,7 @@ _MONOCRATICA_SEM_JULGAMENTO = {
     "data_julgamento": None,
     "data_publicacao": date(2026, 11, 24),
     "ementa": None,
+    "inteiro_teor": None,
     "id": 41740620,
     "area": "Cível",
     "origem": "Tribunal de Justiça do Estado do Pará",
@@ -98,6 +101,30 @@ _MONOCRATICA_SEM_JULGAMENTO = {
     "sistema_origem": "Processo Judicial Eletronico - 2o Grau",
     "hash_storage": "e5559fb373f5b4bbd33c9ff89535b87cad882362",
 }
+
+
+# Os samples acima vêm sem ``textooriginal`` e ``textopuro``, que o script de captura tira: neles, ``inteiro_teor``
+# sai vazio. Os casos abaixo montam os dois campos à mão, até haver sample sem corte
+# (``capturar_textos_inteiros`` de ``tests/fixtures/capture/tjpa.py``).
+@pytest.mark.parametrize(("textos", "esperado"), [
+    (
+        {"textooriginal": "<p>DECISÃO <b>MONOCRÁTICA</b></p><p>Nego&nbsp;provimento.<br>Belém</p>", "textopuro": "x"},
+        "DECISÃO MONOCRÁTICA\nNego provimento.\nBelém",
+    ),
+    ({"textooriginal": "", "textopuro": "DECISÃO\r\n\r\nArt. 5º,  x<y"}, "DECISÃO\nArt. 5º, x<y"),
+    ({"textooriginal": "<p> </p>", "textopuro": "Nego provimento."}, "Nego provimento."),
+    ({"textooriginal": None, "textopuro": " "}, None),
+    ({}, None),
+], ids=["html", "so_texto_puro", "html_vazio", "vazios", "sem_os_campos"])
+def test_inteiro_teor_vem_do_texto_que_o_portal_mostra(textos, esperado):
+    """O HTML de ``textooriginal`` em texto, ou ``textopuro`` sem ele, como no botão "Ver inteiro teor" (#1339)."""
+    pagina = _pagina("results_normal_page_01.json")
+    pagina["data"]["content"][0].update(textos)
+
+    linha = _linha(cjsg_parse_manager([pagina]), 0)
+
+    assert linha["inteiro_teor"] == esperado
+    assert linha["ementa"] is None
 
 
 @pytest.mark.parametrize(
@@ -132,6 +159,7 @@ def test_ano_8201_do_indice_sai_como_veio_em_qualquer_pandas():
         "data_julgamento": date(8201, 5, 9),
         "data_publicacao": None,
         "ementa": None,
+        "inteiro_teor": None,
         "id": 20170107834038,
         "area": "Cível",
         "origem": "Tribunal de Justiça do Estado do Pará",

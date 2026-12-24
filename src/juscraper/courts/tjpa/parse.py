@@ -3,13 +3,14 @@ from datetime import date
 
 import pandas as pd
 
+from juscraper.common.texto import campo_de_texto, html_para_texto, texto_em_linhas
 from juscraper.core.tabelas import coerce_iso_date_columns, esvaziar_data_ausente
 from juscraper.utils.pagination import RespostaJson
 
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "tipo", "classe", "assunto", "relator", "orgao_julgador_colegiado",
-    "data_julgamento", "data_publicacao", "ementa", "id", "area", "origem",
+    "data_julgamento", "data_publicacao", "ementa", "inteiro_teor", "id", "area", "origem",
     "id_classe", "id_assunto", "orgao_julgador", "competencia", "data_documento",
     "sentido_decisao", "especie", "sistema_origem", "hash_storage",
 ]
@@ -45,6 +46,21 @@ def _ementa(item: dict) -> str | None:
     return ementa if ementa and ementa.strip() else None
 
 
+def _inteiro_teor(item: dict) -> str | None:
+    """O texto inteiro da decisão, com um parágrafo por linha; ``None`` sem ele.
+
+    É o que o botão "Ver inteiro teor" do portal mostra: o HTML de
+    ``textooriginal``, que a busca já traz em cada decisão. Sem ele, o
+    ``textopuro``, como no portal.
+    """
+    registro = item.get("numeroprocesso")
+    return (
+        html_para_texto(campo_de_texto(item, "textooriginal", registro))
+        or texto_em_linhas(campo_de_texto(item, "textopuro", registro))
+        or None
+    )
+
+
 def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     """O DataFrame do ``cjsg``, uma linha por decisão das respostas do BFF.
 
@@ -77,6 +93,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
                 "data_documento": item.get("datadocumento"),
                 "data_publicacao": item.get("datapublicacao"),
                 "ementa": _ementa(item),
+                "inteiro_teor": _inteiro_teor(item),
                 "sentido_decisao": item.get("sentidodecisao"),
                 "especie": item.get("especie"),
                 "sistema_origem": _extract_nested(item.get("sistemaorigem")),

@@ -9,8 +9,10 @@ The BFF paginates 0-based server-side — passing user-facing page 1
 means we send ``page=0`` in the body. Post-processes each response
 to drop ``facets``/``highlighting``/``consultaUtilizada`` at the top
 level and the heavy ``textooriginal``/``textopuro``/``*Highlight``
-fields per hit (parser only reads ``ementatextopuro``). With 100
-decisions per page, samples stay under ~750 KB.
+fields per hit, so ``inteiro_teor`` comes out empty in them. With 100
+decisions per page, samples stay under ~750 KB. The full texts go to
+``inteiro_teor_completo_*.json``, one decision each
+(:func:`capturar_textos_inteiros`).
 """
 import json
 import logging
@@ -18,7 +20,14 @@ from typing import Any
 
 from juscraper.core.http import requisitar_pelo_raspador
 from juscraper.courts.tjpa.client import TJPAScraper
-from juscraper.courts.tjpa.download import CJSG_HEADERS, FILTROS_URL, RESULTS_PER_PAGE, build_cjsg_payload, post_cjsg
+from juscraper.courts.tjpa.download import (
+    BASE_URL,
+    CJSG_HEADERS,
+    FILTROS_URL,
+    RESULTS_PER_PAGE,
+    build_cjsg_payload,
+    post_cjsg,
+)
 from juscraper.courts.tjpa.schemas import InputCJSGTJPA
 
 from ._pseudonimizar import lote_pseudonimizado
@@ -37,8 +46,8 @@ _RESERVA = 25
 # but the Elasticsearch BFF may include it if highlight config changes.
 _DATA_DROP = {"facets", "highlighting", "consultaUtilizada"}
 
-# Per-hit heavy fields: drop entirely (parser reads only ``ementatextopuro``
-# and a handful of metadata fields documented in ``tjpa/parse.py``).
+# Per-hit heavy fields: drop entirely. The parser reads the full text from
+# ``textooriginal`` or ``textopuro``, kept only in ``inteiro_teor_completo_*``.
 _HIT_DROP = {
     "textooriginal",
     "textopuro",
@@ -98,6 +107,35 @@ def main() -> None:
     capturar_divisao(scraper, dest)
     capturar_dia_1970(scraper, dest)
     capturar_filtros(scraper, dest)
+    capturar_textos_inteiros(scraper, dest)
+
+
+#: A busca por número do documento, que a página ``/documento/<id>`` do portal faz.
+_BUSCA_POR_ID_URL = BASE_URL.removesuffix("buscar") + "buscar-por-numero-documento"
+#: Uma decisão de cada caso, pelo ``id``, tiradas dos outros samples. Leia o sample inteiro antes de commitar, e
+#: troque a que tiver dado sensível ou nome que o extrator deixe passar no texto corrido.
+_TEXTOS_INTEIROS = {
+    "acordao": 24085927,
+    "acordao_sem_ementa": 647209,
+    "monocratica": 41426417,
+    "monocratica_libra": 20170121753150,
+}
+
+
+def capturar_textos_inteiros(scraper: TJPAScraper, dest) -> None:
+    """Grava ``inteiro_teor_completo_<caso>.json``: uma decisão por arquivo, com os textos sem corte (#1339)."""
+    for caso, id_decisao in _TEXTOS_INTEIROS.items():
+        corpo = json.dumps({"id": id_decisao, "page": 0, "size": 1}).encode("utf-8")
+        response = requisitar_pelo_raspador(scraper)(
+            "POST", _BUSCA_POR_ID_URL, data=corpo, headers=CJSG_HEADERS, perfil="cjsg"
+        )
+        dados = json.loads(response.content)
+        ids = [decisao["id"] for decisao in dados["data"]["content"]]
+        if ids != [id_decisao]:
+            raise RuntimeError(f"[tjpa] {caso}: o portal devolveu os ids {ids}; esperava só {id_decisao}")
+        filename = f"inteiro_teor_completo_{caso}.json"
+        dump(dest / filename, json.dumps(dados, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        logger.info("[tjpa] wrote %s", filename)
 
 
 def capturar_filtros(scraper: TJPAScraper, dest) -> None:
