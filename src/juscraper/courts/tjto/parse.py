@@ -4,7 +4,16 @@ import re
 import pandas as pd
 
 from juscraper.common.avisos import avisar
-from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
+from juscraper.common.texto import html_para_texto
+from juscraper.core.html import (
+    HtmlElement,
+    css_first,
+    css_select,
+    element_text,
+    inner_html,
+    parse_html,
+    remover_elemento,
+)
 from juscraper.core.tabelas import coerce_br_date_columns
 
 
@@ -45,6 +54,29 @@ def _extract_table_fields(container: HtmlElement) -> dict:
     return fields
 
 
+def _extract_texto(container: HtmlElement) -> str | None:
+    """O texto de ``div.content_ementa``, sem o rodapé de citação.
+
+    Nos acórdãos, o portal fecha a ementa com um "1" solto e o rodapé
+    ``<b>(TJTO , Classe, processo, Rel. ..., julgado em ...)</b>``, que o
+    ``ementa.php`` devolve à parte, em ``rodape_ementa``. Sem os dois, o texto é
+    o ``ementa`` do ``ementa.php`` (conferido nas amostras de 22/12/2026). Nas
+    decisões monocráticas e nas sentenças, o ``<b>`` vem vazio e o texto é a
+    decisão inteira, até a assinatura.
+    """
+    conteudo = css_first(container, ".content_ementa")
+    if conteudo is None:
+        return None
+    rodape = conteudo[-1] if len(conteudo) and conteudo[-1].tag == "b" else None
+    com_rodape = rodape is not None and bool(element_text(rodape, strip=True))
+    if rodape is not None:
+        remover_elemento(rodape)
+    texto = html_para_texto(inner_html(conteudo))
+    if com_rodape and texto and texto.endswith("1"):
+        texto = texto[:-1].rstrip()
+    return texto or None
+
+
 def _documentos(doc: HtmlElement) -> list[HtmlElement] | None:
     """Os documentos (``.container.align-self-center``) do painel ``.panel-document``; ``None`` sem o painel."""
     panel = css_first(doc, ".panel-document")
@@ -70,8 +102,9 @@ def ids_dos_documentos(html: str) -> tuple[str, ...] | None:
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "uuid", "classe", "tipo_julgamento", "assunto", "competencia",
-    "relator", "data_autuacao", "data_julgamento", "processo_link",
+    "relator", "data_autuacao", "data_julgamento", "processo_link", "ementa", "inteiro_teor",
 ]
+
 
 #: Rótulo da tabela de cada documento -> coluna. No 2º grau o magistrado vem
 #: como "Relator"; no 1º grau (``cjpg``), como "Juiz" (17/12/2026).
@@ -87,16 +120,30 @@ _ROTULOS = {
 }
 
 
+def _aba_de_acordaos(doc: HtmlElement) -> bool:
+    """Diz se a página é a aba de acórdãos (``type_minuta="1"``), cujo texto é a ementa.
+
+    Nas abas de decisões monocráticas (``"2"``) e de sentenças (``"3"``), o
+    texto é a decisão inteira. Sem a aba ativa, vale acórdãos, o padrão da busca.
+    """
+    for aba in css_select(doc, "li[type_minuta]"):
+        if css_first(aba, "a.active") is not None:
+            return aba.get("type_minuta") == "1"
+    return True
+
+
 def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
     """Os resultados de uma página, um dicionário por documento.
 
     Acrescenta a ``desconhecidos`` os rótulos da tabela fora de :data:`_ROTULOS`,
     cujo valor não vai para nenhuma coluna.
     """
-    containers = _documentos(parse_html(html)) or []
+    doc = parse_html(html)
+    acordaos = _aba_de_acordaos(doc)
+    containers = _documentos(doc) or []
     results = []
     for container in containers:
-        resultado = dict.fromkeys(_ROTULOS.values(), "")
+        resultado: dict[str, str | None] = dict.fromkeys(_ROTULOS.values(), "")
         for rotulo, valor in _extract_table_fields(container).items():
             coluna = _ROTULOS.get(rotulo)
             if coluna is None:
@@ -108,6 +155,8 @@ def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
             uuid=_extract_uuid(container),
             processo_link=_extract_processo_link(container),
         )
+        texto = _extract_texto(container)
+        resultado.update(ementa=texto if acordaos else None, inteiro_teor=None if acordaos else texto)
         results.append(resultado)
     return results
 

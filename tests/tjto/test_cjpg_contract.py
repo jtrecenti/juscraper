@@ -18,7 +18,7 @@ from tests._helpers import corpo_enviado, load_sample
 CJPG_FIELDS = {
     "processo", "uuid", "classe", "tipo_julgamento", "assunto",
     "competencia", "relator", "data_autuacao", "data_julgamento",
-    "processo_link",
+    "processo_link", "ementa", "inteiro_teor",
 }
 
 

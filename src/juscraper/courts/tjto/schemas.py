@@ -29,7 +29,7 @@ class InputCJSGTJTO(_InputFiltrosTJTO):
 
 
 class _OutputCJSGTJTOBase(OutputCJSGBase, OutputRelatoriaMixin):
-    """Colunas comuns ao ``cjsg`` e ao ``cjpg`` do TJTO, sem a ementa, que ``cjsg_ementa`` busca pelo ``uuid``."""
+    """Colunas comuns ao ``cjsg`` e ao ``cjpg`` do TJTO, com o texto que a busca já traz."""
 
     uuid: str | None = None
     classe: str | None = None
@@ -38,6 +38,7 @@ class _OutputCJSGTJTOBase(OutputCJSGBase, OutputRelatoriaMixin):
     competencia: str | None = None
     data_autuacao: date | None = None
     processo_link: str | None = None
+    inteiro_teor: str | None = None
 
 
 class OutputCJSGTJTO(_OutputCJSGTJTOBase):
