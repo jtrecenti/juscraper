@@ -21,7 +21,7 @@ from tests.tjsc._cjsg_contract import _add_page
 
 COLUNAS = [
     "processo", "classe", "orgao_julgador", "relator", "data_julgamento", "data_publicacao", "ementa", "uf",
-    "decisao",
+    "decisao", "id_jurisprudencia", "tipo_documento",
 ]
 
 
@@ -44,6 +44,8 @@ def test_cjsg_parse_linha_inteira_do_sample():
         "data_julgamento": datetime.date(2026, 11, 13),
         "data_publicacao": datetime.date(2026, 11, 13),
         "uf": "SC",
+        "id_jurisprudencia": "311794489839833339396464485527",
+        "tipo_documento": "Acórdãos das Turmas Recursais",
     }
     # A ementa guarda os parágrafos do portal (``white-space: pre-line``).
     assert ementa.startswith("DIREITO CIVIL. RECURSO INOMINADO. RESPONSABILIDADE CIVIL. ATAQUE DE CÃO. DANOS M")
@@ -59,7 +61,7 @@ def test_cjsg_parse_datas_do_dia_1900_saem_vazias():
     """Sample real: 01/01/1900 é como o portal grava a data que falta; as duas colunas saem vazias."""
     df = cjsg_parse_manager([_html("dia_1900_sem_julgamento.html")])
 
-    assert df.columns.tolist() == COLUNAS[:-1]
+    assert df.columns.tolist() == [c for c in COLUNAS if c != "decisao"]
     assert df["data_julgamento"].isna().all()
     assert df["data_publicacao"].isna().all()
     assert df.iloc[0][["processo", "classe", "orgao_julgador", "relator", "uf"]].tolist() == [

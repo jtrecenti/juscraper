@@ -1,4 +1,6 @@
 """Filter-propagation contract for TJSC cjsg."""
+from urllib.parse import parse_qs
+
 import pandas as pd
 import pytest
 import responses
@@ -7,7 +9,8 @@ from responses.matchers import urlencoded_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjsc.download import build_cjsg_form_body, cjsg_url_for_page
-from juscraper.courts.tjsc.schemas import InputCJSGTJSC
+from juscraper.courts.tjsc.parse import cjsg_parse_manager
+from juscraper.courts.tjsc.schemas import TIPOS_DOCUMENTO, InputCJSGTJSC
 from tests._helpers import corpo_form_enviado, load_sample_bytes
 
 
@@ -143,3 +146,35 @@ def test_cjsg_valores_antigos_de_campo_em_buscar_em_levantam(valor_antigo):
 def test_buscar_em_none_usa_o_padrao():
     """``buscar_em=None`` vale como o padrão, ``"ementa"``, e não como erro."""
     assert InputCJSGTJSC.model_validate({"pesquisa": "x", "buscar_em": None}).buscar_em == "ementa"
+
+
+@pytest.mark.parametrize(
+    ("tipo_documento", "enviados"),
+    [
+        ("decisoes monocraticas do tribunal de justica", ["2"]),
+        (["Sentenças", "Acórdãos das Turmas Recursais"], ["11", "7"]),
+    ],
+    ids=["um-nome-sem-acento", "lista"],
+)
+@responses.activate
+def test_cjsg_tipo_documento_vai_como_o_codigo_do_formulario(tipo_documento, enviados):
+    """O nome do tipo, sem diferença de acento e caixa, vira o valor de ``selTipoDocumento[]``, um por tipo."""
+    responses.add(responses.POST, cjsg_url_for_page(1), body=load_sample_bytes("tjsc", "cjsg/no_results.html"))
+
+    jus.scraper("tjsc").cjsg("dano moral", paginas=1, tipo_documento=tipo_documento)
+
+    assert parse_qs(str(responses.calls[0].request.body))["selTipoDocumento[]"] == enviados
+
+
+def test_cjsg_tipo_documento_fora_do_formulario_levanta():
+    with pytest.raises(ValidationError, match="tipo_documento"):
+        jus.scraper("tjsc").cjsg("dano moral", paginas=1, tipo_documento="Súmulas")
+
+
+def test_tipos_documento_sao_os_que_os_resultados_trazem():
+    """O nome do filtro é o que o portal escreve no resultado, e a coluna serve de filtro."""
+    paginas = [
+        load_sample_bytes("tjsc", f"cjsg/{nome}.html").decode("latin-1")
+        for nome in ("results_normal_page_01", "processo_sem_link", "monocratica")
+    ]
+    assert set(cjsg_parse_manager(paginas)["tipo_documento"]) <= set(TIPOS_DOCUMENTO)

@@ -4,6 +4,9 @@ Os filtros conferidos na auditoria de 17/12/2026 (#1127) vão pelo ``cjsg_downlo
 documentos encontrados" da página crua, lido por ``_contagem``, o mesmo que a paginação usa) e a página 1 no
 mesmo pedido, contra o da página 1 crua de ``TERMO`` (fixture ``brutos``): 815.783 em 18/12/2026.
 """
+from pathlib import Path
+
+import pandas as pd
 import pytest
 
 from juscraper.courts.tjsc.client import TJSCScraper
@@ -32,6 +35,26 @@ class TestCJSGTJSC(CJSGComum):
         com = scraper.cjsg_download(TERMO, paginas=1, processo="5020554-95.2023.8.24.0008")
         assert 0 < total_da_pagina_1(_contagem, com) < total_da_pagina_1(_contagem, brutos)
         assert set(scraper.cjsg_parse(com)["processo"]) == {"5020554-95.2023.8.24.0008"}
+
+    def test_filtro_tipo_documento(self, scraper: TJSCScraper) -> None:
+        """Cada tipo traz só o seu: 981.883 monocráticas do tribunal em 24/12/2026, no inteiro teor.
+
+        Sem a ementa, a monocrática só aparece na busca pelo inteiro teor.
+        """
+        tipo = "Decisões Monocráticas do Tribunal de Justiça"
+        df = scraper.cjsg(TERMO, paginas=1, buscar_em="inteiro_teor", tipo_documento=tipo)
+        assert set(df["tipo_documento"]) == {tipo}
+        assert len(df) == 10
+
+    def test_baixar_acordaos(self, scraper: TJSCScraper, tmp_path: Path) -> None:
+        """O inteiro teor sai pelas duas rotas: o id do eproc, da busca, e o de uma monocrática de 2010."""
+        df = scraper.cjsg(TERMO, paginas=1).head(1)[["processo", "id_jurisprudencia"]]
+        df = pd.concat([df, pd.DataFrame({"id_jurisprudencia": ["3594930"]})], ignore_index=True)
+        caminho = scraper.baixar_acordao(df["id_jurisprudencia"].iloc[0], diretorio=tmp_path)
+        baixados = scraper.baixar_acordaos(df, diretorio=tmp_path)
+        assert baixados["motivo_falha"].isna().all()
+        assert baixados["caminho_acordao"].iloc[0] == caminho
+        assert all(Path(caminho).stat().st_size > 1000 for caminho in baixados["caminho_acordao"])
 
     def test_cjsg_publico(self, scraper: TJSCScraper) -> None:
         """Exercita o ``cjsg`` público ao vivo (os filtros acima vão por ``cjsg_download``)."""
