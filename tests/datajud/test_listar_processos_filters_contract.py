@@ -79,7 +79,7 @@ def test_listar_processos_all_filters_land_in_body(mocker):
         paginas=range(1, 2),
     )
 
-    assert df["numeroProcesso"].tolist() == [CNJ_TJSP_CLEAN]
+    assert df["processo"].tolist() == [CNJ_TJSP_FORMATTED]
 
 
 @responses.activate

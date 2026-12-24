@@ -9,8 +9,9 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.pdpj.download import BASE_URL
+from juscraper.common.cnj import format_cnj
 from tests._amostras_de_falha import levantar
-from tests._helpers import LoteRetomavel, load_sample
+from tests._helpers import LoteRetomavel, load_sample, processo_sem_mascara
 from tests.pdpj._raspador import FAKE_TOKEN
 
 PROCESSOS = ["10029886420194014100", "00000011120248260100", "00000022220248260100"]
@@ -28,7 +29,7 @@ def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
 
     def conferir(lida: pd.DataFrame) -> None:
         motivos = {p: m for p, m in zip(lida["processo"], lida["motivo_falha"], strict=True) if isinstance(m, str)}
-        assert motivos == {PROCESSOS[1]: "nao_encontrado"}
+        assert motivos == {format_cnj(PROCESSOS[1]): "nao_encontrado"}
 
     return LoteRetomavel(
         PROCESSOS,
@@ -38,6 +39,7 @@ def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
         aviso="nao_encontrado",
         conferir=conferir,
         chave="processo",
+        tabela=processo_sem_mascara,
         interrupcao=ImportError("cannot import name 'x'"),  # a falha que propaga derruba o lote
     )
 

@@ -3,6 +3,7 @@ import logging
 
 from juscraper.aggregators.jusbr.parse import parse_process_details_response, parse_process_list_response
 from tests.jusbr._raspador import CNJ_1 as CNJ
+from tests.jusbr._raspador import CNJ_1_FORMATADO
 
 
 def test_lista_devolve_o_content():
@@ -15,7 +16,7 @@ def test_detalhes_em_objeto_solto_viram_a_linha():
 
     linha = parse_process_details_response(detalhes, CNJ)
 
-    assert linha == {"processo": CNJ, "numeroProcesso": "N", "idCodexTribunal": 7, "detalhes": detalhes}
+    assert linha == {"processo": CNJ_1_FORMATADO, "numeroProcesso": "N", "idCodexTribunal": 7, "detalhes": detalhes}
 
 
 def test_detalhes_em_lista_usam_o_primeiro_e_avisam_quando_ha_mais(caplog):

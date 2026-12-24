@@ -290,7 +290,7 @@ def test_coluna_desconhecida_sai_num_aviso(tmp_path):
 
 def test_basicos_de_pasta_antiga_traz_as_colunas_fixas():
     """``basicos`` lido de uma pasta gravada antes de ``tipo_distribuicao`` sai com a coluna, vazia."""
-    antigo = pd.DataFrame([{'file_path': 'a.html', 'id_processo': '1', 'situacao': 'Extinto'}])
+    antigo = pd.DataFrame([{'file_path': 'a.html', 'processo': '1', 'situacao': 'Extinto'}])
 
     basicos = ordenar_basicos(antigo)
 

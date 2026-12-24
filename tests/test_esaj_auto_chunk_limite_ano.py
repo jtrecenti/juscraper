@@ -201,7 +201,7 @@ def _registrar_servidor_cjpg(fora_do_ar: str | None = None) -> list[tuple[str, s
 
     A captura ``results_normal_page_01.html`` tem 10 decisões, e o total é
     trocado para 10 para caber numa página. O sufixo ``-j<n>`` no número do
-    processo e o dígito ``<n>`` no fim do ``cdDocumento`` tornam ``id_processo``
+    processo e o dígito ``<n>`` no fim do ``cdDocumento`` tornam ``processo``
     e ``cd_documento`` (a chave das janelas) únicos por janela.
     """
     amostra = load_sample_bytes("tjsp", "cjpg/results_normal_page_01.html").replace(b"de 3565472", b"de 10")
@@ -244,7 +244,7 @@ def test_cjpg_tjsp_auto_chunk_janelas_de_calendario(fora_do_ar, n_ok, tmp_path, 
 
     assert janelas == [(f"01/01/{ano}", f"31/12/{ano}") for ano in range(2010, 2017)]
     assert len(df) == n_ok * 10
-    assert df["id_processo"].nunique() == n_ok * 10
+    assert df["processo"].nunique() == n_ok * 10
 
 
 @pytest.mark.parametrize("tribunal", ESAJ_PUROS)

@@ -44,7 +44,7 @@ def test_interrompida_retoma_do_cursor_sem_repetir_e_da_o_mesmo_resultado(tmp_pa
 
     with pytest.raises(ColetaParcialError) as erro:
         _listar({"api_publica_tjsp": _Indice(cair_em=800)}, tribunal="TJSP", retomada=tmp_path)
-    assert erro.value.resultado["numeroProcesso"].tolist() == _numeros(1, 800)
+    assert erro.value.resultado["processo"].tolist() == _numeros(1, 800)
     assert "2 buscas" in str(erro.value)
 
     indice = _Indice()
@@ -81,13 +81,13 @@ def test_size_reduzido_pelo_504_nao_passa_para_a_sessao_seguinte(tmp_path):
             {"api_publica_tjsp": _Indice(cair_em=600, chamadas_com_504=frozenset({2}))},
             tribunal="TJSP", retomada=tmp_path,
         )
-    assert erro.value.resultado["numeroProcesso"].tolist() == _numeros(1, 600)
+    assert erro.value.resultado["processo"].tolist() == _numeros(1, 600)
 
     indice = _Indice()
     df = _listar({"api_publica_tjsp": indice}, tribunal="TJSP", retomada=tmp_path)
 
     assert indice.buscas == [(600, 200), (800, TAMANHO), (1200, TAMANHO), (1600, TAMANHO), (2000, TAMANHO)]
-    assert df["numeroProcesso"].tolist() == _numeros(1, TOTAL)
+    assert df["processo"].tolist() == _numeros(1, TOTAL)
 
 
 def test_alias_concluido_nao_e_pedido_de_novo(tmp_path):
@@ -134,7 +134,7 @@ def test_total_que_muda_avisa_e_segue(tmp_path):
 
     with pytest.warns(UserWarning, match=f"total da busca mudou de {TOTAL} para 2100"):
         df = _listar({"api_publica_tjsp": _Indice(total=2100)}, tribunal="TJSP", retomada=tmp_path)
-    assert df["numeroProcesso"].tolist() == _numeros(1, 2100)
+    assert df["processo"].tolist() == _numeros(1, 2100)
 
 
 class _ComNovosAntesDoCursor(_Indice):
@@ -166,7 +166,7 @@ def test_total_que_cresce_antes_do_cursor_avisa_e_nao_prende_a_retomada(tmp_path
     with pytest.warns(UserWarning, match=f"total da busca mudou de {TOTAL} para {TOTAL + 10}"):
         df = _listar({"api_publica_tjsp": indice}, tribunal="TJSP", retomada=tmp_path)
 
-    assert df["numeroProcesso"].tolist() == _numeros(1, TOTAL)
+    assert df["processo"].tolist() == _numeros(1, TOTAL)
     assert indice.buscas[0] == (800, TAMANHO)  # continua do cursor, sem recomeçar o alias
 
 
@@ -179,7 +179,7 @@ def test_total_que_mudou_numa_sessao_anterior_continua_valendo_como_folga(tmp_pa
 
     df = _listar({"api_publica_tjsp": _ComNovosAntesDoCursor(10)}, tribunal="TJSP", retomada=tmp_path)
 
-    assert df["numeroProcesso"].tolist() == _numeros(1, TOTAL)
+    assert df["processo"].tolist() == _numeros(1, TOTAL)
 
 
 def test_corte_do_cursor_maior_que_a_mudanca_do_total_continua_levantando(tmp_path):

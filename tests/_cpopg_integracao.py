@@ -24,7 +24,7 @@ class CpopgComumEsaj:
 
         tabelas = scraper.cpopg(self.cnj, download_pecas=True, diretorio=tmp_path / "pecas")
 
-        assert tabelas["basicos"][["id_processo", "motivo_falha"]].values.tolist() == [[self.cnj, None]]
+        assert tabelas["basicos"][["processo", "motivo_falha"]].values.tolist() == [[self.cnj, None]]
         assert len(tabelas["movimentacoes"]) > 20
         caminhos = tabelas["movimentacoes"]["caminho_documento"].dropna().unique()
         assert len(caminhos) > 0

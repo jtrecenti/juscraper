@@ -11,7 +11,7 @@ from responses.matchers import query_param_matcher
 
 import juscraper as jus
 from tests._amostras_de_falha import levantar
-from tests._helpers import LoteRetomavel, jwt_de_teste, load_sample, params_enviados
+from tests._helpers import LoteRetomavel, jwt_de_teste, load_sample, params_enviados, processo_sem_mascara
 
 LIST_URL = "https://portaldeservicos.pdpj.jus.br/api/v2/processos/"
 
@@ -74,6 +74,7 @@ def lote_retomavel(_tmp_path: Path, _mocker) -> LoteRetomavel:
         _buscados,
         consultar=lambda cnjs, pasta: jusbr.cpopg(cnjs, retomada=pasta),
         chave="processo",
+        tabela=processo_sem_mascara,
     )
 
 

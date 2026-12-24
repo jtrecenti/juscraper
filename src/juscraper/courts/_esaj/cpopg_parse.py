@@ -46,7 +46,7 @@ _CANONICAL_KEYS = {
 }
 
 _BASIC_SELECTORS = (
-    ('id_processo', 'span', 'numeroProcesso'),
+    ('processo', 'span', 'numeroProcesso'),
     ('classe', 'span', 'classeProcesso'),
     ('assunto', 'span', 'assuntoProcesso'),
     ('foro', 'span', 'foroProcesso'),
@@ -115,10 +115,10 @@ def cpopg_parse_manager(
             DataFrames com os dados lidos dos processos. Quando ``path`` é um
             diretório, ``basicos`` ganha a coluna ``motivo_falha``: ``None`` em
             cada arquivo lido e ``resposta_inesperada`` no arquivo que o parser
-            recusa, que fica numa linha com ``file_path``, ``id_processo`` (o CNJ
+            recusa, que fica numa linha com ``file_path``, ``processo`` (o CNJ
             da pasta do processo) e as demais colunas ``None``. O processo que
             ``cpopg_download`` não baixou nessa pasta ganha uma linha com
-            ``id_processo`` e o motivo do download. As falhas também saem num
+            ``processo`` e o motivo do download. As falhas também saem num
             único ``UserWarning``.
 
     Raises:
@@ -183,9 +183,9 @@ def _com_falhas(
         # Nenhum processo lido: as linhas de falha vão em tabelas vazias.
         result = tabelas_vazias()
     result['basicos'] = com_linhas_de_falha(result['basicos'], [
-        *({'file_path': str(file), 'id_processo': cnj_da_pasta(file), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
+        *({'file_path': str(file), 'processo': cnj_da_pasta(file), COLUNA_MOTIVO_FALHA: MOTIVO_RESPOSTA_INESPERADA}
           for file, _ in falhas),
-        *({'id_processo': numero_da_chave(cnj), COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items()),
+        *({'processo': numero_da_chave(cnj), COLUNA_MOTIVO_FALHA: motivo} for cnj, motivo in sem_arquivo.items()),
     ])
     result['basicos'] = ordenar_basicos(result['basicos'])
     return result
@@ -295,7 +295,7 @@ def _extract_status(doc: HtmlElement) -> str | None:
 
 def _fill_incident_header(doc: HtmlElement, data: dict) -> None:
     """Fill process number and class from the incident-page header."""
-    if data['id_processo'] is not None:
+    if data['processo'] is not None:
         return
 
     larger_tag = css_first(doc, 'span.unj-larger')
@@ -304,7 +304,7 @@ def _fill_incident_header(doc: HtmlElement, data: dict) -> None:
 
     cnj, classe = split_incident_header(element_text(larger_tag, strip=True))
     if cnj:
-        data['id_processo'] = cnj
+        data['processo'] = cnj
     if data['classe'] is None and classe:
         data['classe'] = classe
 

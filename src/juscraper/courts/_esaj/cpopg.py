@@ -226,9 +226,9 @@ class EsajCpopgScraper(EsajSearchScraper):
                 ``incidentes`` e ``delegacia``, ligadas a ``basicos`` por
                 ``file_path``; o bloco que a página não tem sai como tabela
                 vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
-                ``basicos``, com o número em ``id_processo`` (``None`` na
+                ``basicos``, com o número em ``processo`` (``None`` na
                 célula vazia) e ``motivo_falha`` ``None`` quando lido; o que
-                falhou tem só ``id_processo`` e o motivo (``nao_encontrado``,
+                falhou tem só ``processo`` e o motivo (``nao_encontrado``,
                 ``entrada_invalida``, ``http_<status>``, ``conexao``,
                 ``timeout``, ``limite_de_requisicoes``, ``erro_de_gravacao`` ou
                 ``resposta_inesperada``, este também para o arquivo que não
@@ -277,7 +277,7 @@ class EsajCpopgScraper(EsajSearchScraper):
         if inp.retomada is not None:
             tabelas = self.cpopg_parse(self._cpopg_na_retomada(inp, self.download_path, inp.diretorio))
             avisar_falhas_da_pasta(
-                tabelas["basicos"], "id_processo", self._rotulo("cpopg"), "Eles saem na tabela basicos",
+                tabelas["basicos"], "processo", self._rotulo("cpopg"), "Eles saem na tabela basicos",
             )
             return tabelas
 
@@ -355,7 +355,7 @@ class EsajCpopgScraper(EsajSearchScraper):
                 pasta, lambda _: tabelas_vazias()["basicos"], tribunal=self.TRIBUNAL_NAME, metodo="cpopg",
             )
             avisar_falhas_da_pasta(
-                basicos, "id_processo", self._rotulo("cpopg_download"), "Eles saem na tabela basicos de cpopg_parse",
+                basicos, "processo", self._rotulo("cpopg_download"), "Eles saem na tabela basicos de cpopg_parse",
             )
             return pasta
         falhas = self._baixar_cpopg(inp, str(diretorio or self.download_path))

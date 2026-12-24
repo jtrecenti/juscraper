@@ -15,4 +15,4 @@ def test_cpopg_um_processo(tjsp: TJSPScraper):
 
     assert {"basicos", "partes", "movimentacoes", "peticoes_diversas"} <= set(results)
     assert all(isinstance(tabela, pd.DataFrame) for tabela in results.values())
-    assert results["basicos"]["id_processo"].tolist() == [CNJ]
+    assert results["basicos"]["processo"].tolist() == [CNJ]

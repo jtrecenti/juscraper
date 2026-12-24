@@ -52,7 +52,7 @@ def test_cpopg_le_o_processo_com_todas_as_movimentacoes_da_pagina(sigla, tmp_pat
 
     esperado = cpopg_parse_single(str(caminho_do_sample(sigla, "cpopg/search.html")))
     basicos = tabelas["basicos"]
-    assert basicos["id_processo"].tolist() == [cnj]
+    assert basicos["processo"].tolist() == [cnj]
     assert basicos["motivo_falha"].tolist() == [None]
     assert basicos["classe"].tolist() == ["Procedimento Comum Cível"]
     assert len(tabelas["movimentacoes"]) == len(esperado["movimentacoes"]) > 20
@@ -98,5 +98,5 @@ def test_numero_sem_processo_sai_nao_encontrado(sigla, tmp_path, mocker):
     with pytest.warns(UserWarning, match=rf"{sigla.upper()}Scraper\.cpopg: .*{cnj}: nao_encontrado"):
         tabelas = jus.scraper(sigla, download_path=str(tmp_path)).cpopg(cnj)
 
-    assert tabelas["basicos"][["id_processo", "motivo_falha"]].values.tolist() == [[cnj, "nao_encontrado"]]
+    assert tabelas["basicos"][["processo", "motivo_falha"]].values.tolist() == [[cnj, "nao_encontrado"]]
     assert tabelas["movimentacoes"].empty

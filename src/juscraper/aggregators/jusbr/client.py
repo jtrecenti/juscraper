@@ -10,7 +10,7 @@ import pandas as pd
 import requests
 from pydantic import ValidationError
 
-from ...common.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
+from ...common.cnj import clean_cnj, cnj_da_entrada, cnj_formatado, numero_de_processo_valido
 from ...core.auth import validar_jwt
 from ...core.failures import (
     COLUNA_MOTIVO_FALHA,
@@ -210,7 +210,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             Uma linha por processo encontrado (ou por CNJ, quando a consulta
                 falha ou não acha o processo), com ``processo_pesquisado`` na
                 primeira coluna, ``status_consulta``, ``motivo_falha`` e os
-                detalhes do processo. ``processo`` sai ``None`` na linha
+                detalhes do processo. ``processo`` é o número pedido, no formato
+                CNJ, e sai ``None`` na linha
                 ``entrada_invalida`` da célula vazia. Sem nenhuma linha, um
                 DataFrame vazio com ``processo`` e ``motivo_falha``, as colunas
                 que toda linha traz.
@@ -298,7 +299,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         """As linhas de :meth:`_consultar_cnj` para o CNJ válido: a listagem e os detalhes de cada processo dela."""
         raw_list_data, motivo = _tentar(
             partial(fetch_process_list, self._request_with_retry, cnj_cleaned, self.BASE_API_URL_V2),
-            f"processo {cnj_cleaned}, listagem", falhas,
+            f"processo {cnj_formatado(cnj_cleaned)}, listagem", falhas,
         )
         if motivo is not None:
             return [linha_cpopg(cnj_cleaned, STATUS_CONSULTA_FALHA, motivo)]
@@ -321,7 +322,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
                 partial(
                     fetch_process_details, self._request_with_retry, numero_processo_oficial, self.BASE_API_URL_V2
                 ),
-                f"processo {numero_processo_oficial}, detalhes", falhas,
+                f"processo {cnj_formatado(numero_processo_oficial)}, detalhes", falhas,
             )
             if motivo is not None:
                 linhas.append(linha_cpopg(
@@ -348,7 +349,7 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
         )
         baixado, motivo = _tentar(
             partial(fetch, self._request_with_retry, clean_cnj(numero_processo), uuid, base_url),
-            f"{rotulo_do_documento(numero_processo, uuid)}, {conteudo}", falhas,
+            f"{rotulo_do_documento(cnj_formatado(numero_processo), uuid)}, {conteudo}", falhas,
         )
         if baixado == '':
             logger.warning("Texto vazio no doc UUID %s (processo %s).", uuid, numero_processo)
@@ -439,8 +440,8 @@ class JusbrScraper(PdpjSsoMixin, HTTPScraper):
             chamada, emitido quando a coleta termina.
 
         Returns:
-            Uma linha por documento, com ``numero_processo``, que a liga ao
-                processo de ``base_df``, metadados (id, tipo, data, URL), texto
+            Uma linha por documento, com ``processo``, o ``numeroProcesso``
+                da linha de ``base_df`` no formato CNJ, que a liga ao processo, metadados (id, tipo, data, URL), texto
                 limpo, respostas brutas disponíveis e ``motivo_falha``. Sem
                 documento a baixar, sai vazio com as colunas fixas da saída.
 

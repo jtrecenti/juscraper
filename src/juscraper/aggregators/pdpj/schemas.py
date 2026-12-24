@@ -252,7 +252,7 @@ class OutputPartesPdpj(BaseModel):
 class OutputPesquisaPdpj(BaseModel):
     """Colunas de :meth:`PdpjScraper.pesquisa`."""
 
-    numero_processo: str | None = None
+    processo: str  # o ``numeroProcesso`` da API, no formato CNJ
     id: str | None = None
     sigla_tribunal: str | None = None
     segmento_justica: str | None = None

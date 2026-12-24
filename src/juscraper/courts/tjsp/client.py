@@ -459,7 +459,7 @@ class TJSPScraper(  # pylint: disable=too-many-ancestors
 
         Returns:
             Uma linha por decisão (colunas de :class:`OutputCJPGTJSP` —
-                ``id_processo``, ``classe``, ``relator``, ``vara`` e
+                ``processo``, ``classe``, ``relator``, ``vara`` e
                 ``decisao`` nas duas fontes; ``cd_processo``, ``assunto``,
                 ``comarca``, ``foro`` e ``data_disponibilizacao`` nas do eSAJ;
                 ``id_jurisprudencia``, ``tipo_documento``,

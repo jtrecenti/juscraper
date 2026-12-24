@@ -18,7 +18,7 @@ import requests
 from pydantic import ValidationError
 
 from ...common.celula import celula_vazia, texto_da_celula
-from ...common.cnj import clean_cnj, cnj_da_entrada, numero_de_processo_valido
+from ...common.cnj import clean_cnj, cnj_da_entrada, cnj_formatado, numero_de_processo_valido
 from ...common.texto import clean_document_text
 from ...core.auth import validar_jwt
 from ...core.failures import (
@@ -294,7 +294,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
                     LoteDeItens(
                         lambda cnj: self._consultar_processo(cnj, recurso, falhas),
                         lambda cnj, motivo: LinhasDoItem(
-                            [{**recurso.linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo
+                            [{**recurso.linha_falha(cnj_formatado(cnj)), COLUNA_MOTIVO_FALHA: motivo}], motivo
                         ),
                         sleep_time=self.sleep_time,
                         valido=numero_de_processo_valido,
@@ -330,12 +330,13 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         request_fn = partial(self._request_with_retry, on_response=confirmar)
         with capturar_falha_do_item() as falha:
             data = recurso.buscar(request_fn, cnj, base_url=self.BASE_URL)
-            return LinhasDoItem([{**row, COLUNA_MOTIVO_FALHA: None} for row in recurso.montar(data, cnj)], None)
+            linhas = recurso.montar(data, cnj_formatado(cnj))
+            return LinhasDoItem([{**row, COLUNA_MOTIVO_FALHA: None} for row in linhas], None)
         ausente = isinstance(falha.exc, ProcessoAusenteError) or e_status(falha.exc, STATUS_SEM_REGISTRO)
         motivo = MOTIVO_NAO_ENCONTRADO if ausente else falha.motivo
-        falhas.append(falha_de_processo(cnj, motivo))
+        falhas.append(falha_de_processo(cnj_formatado(cnj), motivo))
         # O motivo do bloqueio no item encerra o lote (MOTIVOS_QUE_ENCERRAM).
-        return LinhasDoItem([{**recurso.linha_falha(cnj), COLUNA_MOTIVO_FALHA: motivo}], motivo)
+        return LinhasDoItem([{**recurso.linha_falha(cnj_formatado(cnj)), COLUNA_MOTIVO_FALHA: motivo}], motivo)
 
     def existe(self, id_cnj: str | Iterable[str], *, retomada: str | Path | None = None) -> bool | pd.DataFrame:
         """Checa presenca de processo(s) no Data Lake.
@@ -404,7 +405,7 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
 
         Returns:
             DataFrame com uma linha por tramitação do processo. Colunas
-                principais: ``processo`` (CNJ pesquisado, só os dígitos),
+                principais: ``processo`` (CNJ pesquisado, no formato CNJ),
                 ``numero_processo`` (formatado pela API), ``sigla_tribunal``,
                 ``segmento_justica``, ``data_atualizacao`` (``date``),
                 ``data_hora_atualizacao`` (``datetime``, com a hora como a API a
@@ -583,7 +584,8 @@ class PdpjScraper(PdpjSsoMixin, HTTPScraper):
         ``ColetaParcialError.resultado`` incluem a pasta inteira.
 
         Returns:
-            Uma linha por processo, com as datas da API em ``data_*``
+            Uma linha por processo, com o número em ``processo``, no formato
+                CNJ, as datas da API em ``data_*``
                 (``date``) e em ``data_hora_*`` (``datetime``) e ``_raw``
                 guardando o item completo da resposta. O 404 com "Não foram encontrados registros"
                 encerra a busca. Sem resultados, o DataFrame mantém as colunas.

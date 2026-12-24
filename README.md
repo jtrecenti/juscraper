@@ -79,7 +79,7 @@ Use `cpopg` para consultar um processo de primeiro grau pelo número do CNJ. No 
 
 ```python
 processo = tjsp.cpopg("1000149-71.2024.8.26.0346")
-print(processo["basicos"][["id_processo", "classe", "assunto"]])
+print(processo["basicos"][["processo", "classe", "assunto"]])
 print(processo["movimentacoes"].head())
 ```
 

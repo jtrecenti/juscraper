@@ -89,6 +89,7 @@ TYPE_GRACE_PERIOD: dict[tuple[str, str], str] = {
     **{
         (classe, "processo"): "a linha entrada_invalida da célula vazia não tem processo"
         for classe in (
+            "OutputCPOPGEsaj",
             "OutputCPOPGJusBR",
             "OutputCPOSGTJSP",
             "OutputCpopgPdpj",

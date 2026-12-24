@@ -68,7 +68,7 @@ def test_recusa_do_token_tenta_outro_com_novo_uuid(tmp_path, mocker, pausas):
 
     tabelas = jus.scraper("tjms", sleep_time=0, download_path=str(tmp_path)).cpopg(CPOPG_CNJ)
 
-    assert tabelas["basicos"][["id_processo", "motivo_falha"]].values.tolist() == [[CPOPG_CNJ, None]]
+    assert tabelas["basicos"][["processo", "motivo_falha"]].values.tolist() == [[CPOPG_CNJ, None]]
     assert tokens_enviados() == ["token-1", "token-2"]
     # A recusa pede também outro uuidCaptcha à sessão.
     assert len(chamadas_para("captchaControleAcesso.do")) == 2
@@ -86,7 +86,7 @@ def test_recusas_seguidas_saem_captcha_esgotado_e_encerram_o_lote(tmp_path, mock
     with pytest.warns(UserWarning, match=r"TJMSScraper\.cpopg: .*captcha_esgotado"):
         tabelas = jus.scraper("tjms", sleep_time=0, download_path=str(tmp_path)).cpopg(CNJS)
 
-    basicos = tabelas["basicos"].set_index("id_processo")
+    basicos = tabelas["basicos"].set_index("processo")
     assert basicos.loc[CNJS, "motivo_falha"].tolist() == ["captcha_esgotado"] * 3
     # O terceiro CNJ sai sem busca.
     assert len(chamadas_para("search.do")) == 2 * TOKENS_POR_BUSCA
@@ -125,7 +125,7 @@ def test_retomada_completa_nao_abre_o_chrome(tmp_path, mocker):
 
     assert tokens.call_count == 1
     assert len(chamadas_para("search.do")) == 1
-    assert primeira["basicos"]["id_processo"].tolist() == de_novo["basicos"]["id_processo"].tolist() == [CPOPG_CNJ]
+    assert primeira["basicos"]["processo"].tolist() == de_novo["basicos"]["processo"].tolist() == [CPOPG_CNJ]
 
 
 def test_navegador_informado_vai_para_o_gerador(tmp_path, mocker):
