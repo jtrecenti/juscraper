@@ -97,7 +97,7 @@ class InputCJSGEprocTJSP(
 class OutputCJPGEprocTJSP(BaseModel):
     """Colunas das linhas do eproc em :meth:`TJSPScraper.cjpg`."""
 
-    id_processo: str
+    processo: str
     id_jurisprudencia: str | None = None
     classe: str | None = None
     tipo_documento: str | None = None

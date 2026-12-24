@@ -42,6 +42,7 @@ from responses import matchers
 from urllib3.exceptions import ProtocolError
 
 from juscraper import _SCRAPERS
+from juscraper.common.cnj import cnj_da_entrada
 from juscraper.common.datas import FUSO_DE_BRASILIA
 from juscraper.core import token_no_navegador
 from juscraper.core.http import HTTPScraper, RequestPolicy
@@ -758,6 +759,11 @@ def pasta_da_retomada(pasta: Path) -> tuple[list[tuple[str, int]], str | None]:
 
 def _identidade(valor: Any) -> Any:
     return valor
+
+
+def processo_sem_mascara(saida: pd.DataFrame) -> pd.DataFrame:
+    """A saída com ``processo`` só com os dígitos, como os itens do lote; a saída o põe no formato CNJ (#12)."""
+    return saida.assign(processo=saida["processo"].map(cnj_da_entrada))
 
 
 class LoteRetomavel(NamedTuple):

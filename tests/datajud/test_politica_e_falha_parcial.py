@@ -13,6 +13,7 @@ import responses
 
 import juscraper as jus
 from juscraper.aggregators.datajud import client as datajud_client
+from juscraper.common.cnj import format_cnj
 from juscraper.core.base import _texto_ausente_como_none
 from juscraper.core.exceptions import ColetaParcialError, causa_original
 from tests._helpers import load_sample, perfis_efetivos
@@ -63,7 +64,7 @@ def test_json_malformado_apos_pagina_valida_nao_devolve_resultado_parcial():
         scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     assert len(exc_info.value.resultado) == 10
-    assert exc_info.value.resultado["numeroProcesso"].tolist() == [
+    assert exc_info.value.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ]
 
@@ -73,7 +74,7 @@ def test_resposta_estruturalmente_malformada_apos_pagina_valida_preserva_parcial
     scraper = jus.scraper("datajud", sleep_time=0.0)
     sample_body = load_sample("datajud", "listar_processos/results_normal_page_01.json")
     sample = json.loads(sample_body)
-    processos_sample = [hit["_source"]["numeroProcesso"] for hit in sample["hits"]["hits"]]
+    processos_sample = [format_cnj(hit["_source"]["numeroProcesso"]) for hit in sample["hits"]["hits"]]
     responses.add(
         responses.POST,
         URL_TJSP,
@@ -92,7 +93,7 @@ def test_resposta_estruturalmente_malformada_apos_pagina_valida_preserva_parcial
         scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     assert len(exc_info.value.resultado) == 10
-    assert exc_info.value.resultado["numeroProcesso"].tolist() == processos_sample
+    assert exc_info.value.resultado["processo"].tolist() == processos_sample
     # O parcial sai no formato do retorno completo, com ``None`` no texto ausente.
     pd.testing.assert_frame_equal(exc_info.value.resultado, _texto_ausente_como_none(exc_info.value.resultado))
 
@@ -112,7 +113,7 @@ def test_hits_null_apos_pagina_valida_gera_erro_com_resultado_parcial():
         scraper.listar_processos(tribunal="TJSP", tamanho_pagina=10)
 
     assert len(exc_info.value.resultado) == 10
-    assert exc_info.value.resultado["numeroProcesso"].tolist() == [
+    assert exc_info.value.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ]
 
@@ -128,7 +129,7 @@ def test_hits_none_apos_pagina_valida_preserva_resultado_parcial():
 
     erro = exc_info.value
     assert len(erro.resultado) == 10
-    assert erro.resultado["numeroProcesso"].tolist() == [
+    assert erro.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ]
     assert "api_publica_tjsp" in str(erro)
@@ -176,7 +177,7 @@ def test_hits_hits_string_apos_pagina_valida_preserva_resultado_parcial():
 
     erro = exc_info.value
     assert len(erro.resultado) == 10
-    assert erro.resultado["numeroProcesso"].tolist() == [
+    assert erro.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ]
     assert "api_publica_tjsp" in str(erro)
@@ -207,7 +208,7 @@ def test_hit_final_sem_dict_apos_pagina_valida_preserva_resultado_parcial():
 
     erro = exc_info.value
     assert len(erro.resultado) == 10
-    assert erro.resultado["numeroProcesso"].tolist() == [
+    assert erro.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ]
     assert "api_publica_tjsp" in str(erro)
@@ -261,7 +262,7 @@ def test_pagina_vazia_antes_do_total_exato_gera_erro_parcial():
 
     erro = exc_info.value
     assert len(erro.resultado) == 10
-    assert erro.resultado["numeroProcesso"].tolist() == [
+    assert erro.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ]
     assert "api_publica_tjsp" in str(erro)
@@ -287,7 +288,7 @@ def test_pagina_curta_antes_do_total_exato_gera_erro_parcial():
 
     erro = exc_info.value
     assert len(erro.resultado) == 11
-    assert erro.resultado["numeroProcesso"].tolist() == [
+    assert erro.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ] + ["02-00"]
     assert "api_publica_tjsp" in str(erro)
@@ -314,7 +315,7 @@ def test_cursor_search_after_ausente_com_pagina_pendente_gera_erro_parcial():
         )
 
     assert len(exc_info.value.resultado) == 10
-    assert exc_info.value.resultado["numeroProcesso"].tolist() == [
+    assert exc_info.value.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ]
 
@@ -338,7 +339,7 @@ def test_falha_em_um_alias_nao_impede_consulta_dos_demais():
     urls_chamadas = [call.request.url for call in responses.calls]
     assert urls_chamadas == [url_tjac, URL_TJSP]
     assert len(exc_info.value.resultado) == 1
-    assert exc_info.value.resultado["numeroProcesso"].tolist() == ["02-00"]
+    assert exc_info.value.resultado["processo"].tolist() == ["02-00"]
     assert "api_publica_tjac" in str(exc_info.value.falhas[0][2])
 
 
@@ -356,7 +357,7 @@ def test_campo_hits_hits_ausente_apos_pagina_valida_gera_erro_parcial():
         )
 
     assert len(exc_info.value.resultado) == 10
-    assert exc_info.value.resultado["numeroProcesso"].tolist() == [
+    assert exc_info.value.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ]
 
@@ -406,7 +407,7 @@ def test_hit_com_source_vazio_nao_encerra_coleta_silenciosamente():
 
     erro = exc_info.value
     assert len(erro.resultado) == 10
-    assert erro.resultado["numeroProcesso"].tolist() == [
+    assert erro.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ]
     assert "api_publica_tjsp" in str(erro)
@@ -435,7 +436,7 @@ def test_hit_sem_source_apos_pagina_valida_gera_erro_preservando_parcial():
 
     assert len(responses.calls) == 2
     assert len(exc_info.value.resultado) == 10
-    assert exc_info.value.resultado["numeroProcesso"].tolist() == [
+    assert exc_info.value.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ]
 
@@ -482,7 +483,7 @@ def test_erro_parcial_informa_alias_pagina_total_e_causa():
     erro = exc_info.value
     mensagem = str(erro)
     assert len(erro.resultado) == 10
-    assert erro.resultado["numeroProcesso"].tolist() == [
+    assert erro.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ]
     assert "api_publica_tjsp" in mensagem
@@ -745,7 +746,7 @@ def test_pagina_com_hits_null_apos_pagina_valida_lanca_erro_parcial(monkeypatch)
     assert "página 2" in mensagem
     assert "10 registro(s) recebido(s) de 25 encontrado(s)" in mensagem
     assert len(erro.resultado) == 10
-    assert erro.resultado["numeroProcesso"].tolist() == [
+    assert erro.resultado["processo"].tolist() == [
         f"01-{item:02d}" for item in range(10)
     ]
     assert len(erro.falhas) == 1
@@ -767,7 +768,7 @@ def test_paginas_descartadas_antes_do_intervalo_nao_contam_como_recebidas(monkey
     assert "página 3" in str(erro)
     assert "10 registro(s) recebido(s) de 25" in str(erro)
     assert len(erro.resultado) == 10
-    assert erro.resultado["numeroProcesso"].tolist() == [
+    assert erro.resultado["processo"].tolist() == [
         f"02-{item:02d}" for item in range(10)
     ]
     assert len(erro.falhas) == 1
@@ -822,7 +823,7 @@ def test_termino_antes_do_total_exato_levanta_em_todo_modo_de_paginas(
 
     erro = exc_info.value
     esperado = _esperado(modo, {1: 10, 2: tamanho_pagina_2})
-    obtido = erro.resultado["numeroProcesso"].tolist() if esperado else erro.resultado.to_dict("records")
+    obtido = erro.resultado["processo"].tolist() if esperado else erro.resultado.to_dict("records")
     assert obtido == (esperado or [])
     assert "página 2" in str(erro)
     assert "de 25 encontrado(s)" in str(erro)
@@ -848,7 +849,7 @@ def test_coleta_completa_nao_levanta_em_todo_modo_de_paginas(monkeypatch, modo, 
         tribunal="TJSP", tamanho_pagina=10, paginas=modo,
     )
 
-    assert df["numeroProcesso"].tolist() == _esperado(modo, tamanhos)
+    assert df["processo"].tolist() == _esperado(modo, tamanhos)
 
 
 def test_falha_de_parse_com_paginas_que_pula_a_primeira_informa_o_total(monkeypatch):

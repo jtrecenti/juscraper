@@ -18,9 +18,9 @@ from tests.tjsp._cjsg_auto_chunk_contract import _patch_pipeline
 def test_auto_chunk_mantem_as_decisoes_do_mesmo_processo_em_janelas_diferentes(tmp_path, mocker):
     """Sentença num ano e embargos de declaração no outro: duas decisões, o mesmo processo (#1089)."""
     janelas = iter([
-        pd.DataFrame({"id_processo": ["1500001-23.2022.8.26.0050"], "cd_documento": ["111"]}),
-        pd.DataFrame({"id_processo": ["1500001-23.2022.8.26.0050"], "cd_documento": ["222"]}),
-        pd.DataFrame({"id_processo": [], "cd_documento": []}),
+        pd.DataFrame({"processo": ["1500001-23.2022.8.26.0050"], "cd_documento": ["111"]}),
+        pd.DataFrame({"processo": ["1500001-23.2022.8.26.0050"], "cd_documento": ["222"]}),
+        pd.DataFrame({"processo": [], "cd_documento": []}),
     ])
     _patch_pipeline(mocker, "cjpg", parse_side_effect=lambda _path: next(janelas))
 
@@ -33,7 +33,7 @@ def test_auto_chunk_mantem_as_decisoes_do_mesmo_processo_em_janelas_diferentes(t
 
 def test_auto_chunk_mantem_linhas_sem_cd_documento(tmp_path, mocker):
     """A linha sem o identificador não repete outra: as duas ficam."""
-    janelas = iter([pd.DataFrame({"id_processo": ["a"], "cd_documento": [None]})] * 3)
+    janelas = iter([pd.DataFrame({"processo": ["a"], "cd_documento": [None]})] * 3)
     _patch_pipeline(mocker, "cjpg", parse_side_effect=lambda _path: next(janelas))
 
     df = jus.scraper("tjsp", download_path=str(tmp_path)).cjpg(
@@ -102,7 +102,7 @@ def test_cjpg_so_data_fim_dispara_auto_chunk_de_1990(tmp_path, mocker):
 
     def fake_parse(_path):
         counter["i"] += 1
-        return pd.DataFrame({"id_processo": [f"proc-{counter['i']}"]})
+        return pd.DataFrame({"processo": [f"proc-{counter['i']}"]})
 
     download = _patch_pipeline(mocker, "cjpg", parse_side_effect=fake_parse)
     scraper = jus.scraper("tjsp", download_path=str(tmp_path))

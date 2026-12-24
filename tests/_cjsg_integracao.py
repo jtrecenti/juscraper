@@ -306,9 +306,9 @@ class FiltrosDoCjpgEsaj:
     def test_cjpg_filtro_id_processo(self, scraper: EsajCjpgScraper) -> None:
         """``id_processo`` traz só o processo pedido, com ou sem máscara."""
         dia = scraper.cjpg("", data_julgamento_inicio=self.dia, data_julgamento_fim=self.dia, paginas=1)
-        numero = sem_zero_falso(dia, f"cjpg de {self.dia}")["id_processo"].iloc[0]
+        numero = sem_zero_falso(dia, f"cjpg de {self.dia}")["processo"].iloc[0]
         for pedido in (numero, clean_cnj(numero)):
-            assert set(scraper.cjpg(id_processo=pedido, paginas=1)["id_processo"]) == {numero}
+            assert set(scraper.cjpg(id_processo=pedido, paginas=1)["processo"]) == {numero}
 
 
 def conferir_relator_do_cjpg(

@@ -10,6 +10,9 @@ from tests._helpers import jwt_de_teste
 FAKE_TOKEN = jwt_de_teste()
 PROC = "10029886420194014100"
 OUTRO = "00000011120248260100"
+# Como saem em ``processo`` e nos avisos (#12).
+PROC_CNJ = "1002988-64.2019.4.01.4100"
+OUTRO_CNJ = "0000001-11.2024.8.26.0100"
 
 # Método -> (sufixo do endpoint, sample do processo que responde bem).
 METODOS_DE_LISTA = {

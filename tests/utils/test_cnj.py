@@ -3,7 +3,7 @@ from typing import Any
 
 import pytest
 
-from juscraper.common.cnj import CNJ_FORMATADO_RE, clean_cnj, format_cnj, split_cnj
+from juscraper.common.cnj import CNJ_FORMATADO_RE, clean_cnj, cnj_formatado, format_cnj, split_cnj
 
 
 class TestCleanCnj:
@@ -93,3 +93,20 @@ class TestCnjFormatadoRe:
 
     def test_ignora_numero_sem_mascara(self):
         assert CNJ_FORMATADO_RE.search("00033258820148010001") is None
+
+
+@pytest.mark.parametrize(
+    ("numero", "esperado"),
+    [
+        ("00033258820148010001", "0003325-88.2014.8.01.0001"),
+        ("0003325-88.2014.8.01.0001", "0003325-88.2014.8.01.0001"),
+        # A entrada inválida sai como veio, sem máscara: com letra, curta, vazia ou fora de texto.
+        ("0003325-88.2014.8.01.0001x", "0003325-88.2014.8.01.0001x"),
+        ("123", "123"),
+        ("", ""),
+        (None, None),
+        (123, 123),
+    ],
+)
+def test_cnj_formatado_poe_a_mascara_so_no_numero_valido(numero, esperado):
+    assert cnj_formatado(numero) == esperado

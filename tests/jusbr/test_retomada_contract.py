@@ -13,6 +13,7 @@ import pytest
 import responses
 from responses.matchers import query_param_matcher
 
+from juscraper.common.cnj import format_cnj
 from juscraper.core.exceptions import PastaRecusadaError
 from tests._amostras_de_falha import levantar
 from tests._helpers import load_sample
@@ -49,7 +50,7 @@ def test_documentos_interrompidos_retomam_pelo_processo(tmp_path) -> None:
     registrar_texto(CNJ_1, "uuid-1")
     sem_pasta = jusbr.download_documents(tabela_base())
     pd.testing.assert_frame_equal(resultado, sem_pasta, check_dtype=False)
-    assert resultado["numero_processo"].tolist() == [CNJ_1, CNJ_2]
+    assert resultado["processo"].tolist() == [format_cnj(CNJ_1), format_cnj(CNJ_2)]
 
 
 @responses.activate

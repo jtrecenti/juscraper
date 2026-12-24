@@ -15,7 +15,7 @@ Fluxo real do ``download_documents`` (de ``aggregators/jusbr/client.py``):
 4. URLs:
    - texto em ``api-processo.data-lake.pdpj.jus.br/processo-api/api/v1/...``
    - binario em ``portaldeservicos.pdpj.jus.br/api/v2/...`` (NAO data-lake)
-5. Linha de saida tem ``numero_processo``, ``texto``, ``_raw_text_api``,
+5. Linha de saida tem ``processo`` (no formato CNJ), ``texto``, ``_raw_text_api``,
    ``_raw_binary_api`` + todos os campos do ``doc_meta``.
 
 Samples (``text_typical.txt`` / ``binary_typical.bin``) sao capturados via
@@ -134,8 +134,8 @@ def test_download_documents_baixa_texto_e_binario(mocker):
 
     assert isinstance(df, pd.DataFrame)
     assert len(df) == 1
-    assert df.columns[0] == "numero_processo"
-    assert df.iloc[0]["numero_processo"] == CNJ_1
+    assert df.columns[0] == "processo"
+    assert df.iloc[0]["processo"] == CNJ_1_FORMATADO
     assert isinstance(df.iloc[0]["texto"], str)
     assert len(df.iloc[0]["texto"]) > 0
     assert isinstance(df.iloc[0]["_raw_binary_api"], bytes)
@@ -333,12 +333,8 @@ def test_download_documents_limite_e_independente_entre_processos(mocker):
 
     df = scraper.download_documents(base_df, max_docs_per_process=2)
 
-    assert df["numero_processo"].tolist() == [
-        CNJ_1,
-        CNJ_2,
-        CNJ_1_FORMATADO,
-        CNJ_2_FORMATADO,
-    ]
+    # O mesmo processo, com e sem a máscara na base, sai com ela.
+    assert df["processo"].tolist() == [CNJ_1_FORMATADO, CNJ_2_FORMATADO, CNJ_1_FORMATADO, CNJ_2_FORMATADO]
     assert df["idDocumento"].tolist() == ["a-1", "b-1", "a-2", "b-2"]
     assert len(responses.calls) == 4
 
@@ -485,7 +481,7 @@ def test_download_documents_preserva_ordem_de_colunas_e_extras(mocker):
     df = scraper.download_documents(_base_df([documento]))
 
     assert list(df.columns) == [
-        "numero_processo",
+        "processo",
         "idDocumento",
         "idCodex",
         "sequencia",
@@ -520,7 +516,7 @@ def test_download_documents_campos_calculados_prevalecem_sobre_metadata(mocker):
     documento = _doc_meta(
         href_texto=_href_texto(UUID_TEXT_1),
         href_binario=None,
-        numero_processo="processo-incorreto",
+        processo="processo-incorreto",
         texto="texto-obsoleto",
         _raw_text_api="raw-obsoleto",
         _raw_binary_api=b"binario-obsoleto",
@@ -535,7 +531,7 @@ def test_download_documents_campos_calculados_prevalecem_sobre_metadata(mocker):
 
     df = scraper.download_documents(_base_df([documento]))
 
-    assert df.loc[0, "numero_processo"] == CNJ_1
+    assert df.loc[0, "processo"] == CNJ_1_FORMATADO
     assert df.loc[0, "texto"] == raw_text
     assert df.loc[0, "_raw_text_api"] == raw_text
     assert df.loc[0, "_raw_binary_api"] is None

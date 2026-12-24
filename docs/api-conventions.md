@@ -603,6 +603,62 @@ argumento passa a emitir `DeprecationWarning` e sai na 0.9.0. Basta tirá-lo
 da chamada: `tjmt.cjsg_parse(brutos)`. O filtro `tipo_consulta` do `cjsg` e
 do `cjsg_download`, que escolhe o que a API busca, continua valendo.
 
+### O número do processo em `processo`, no formato CNJ, em todo lugar (depois da 0.7.0)
+
+O número do processo sai na coluna `processo`, com a máscara do CNJ
+(`1000149-71.2024.8.26.0346`), como no `cjsg` dos tribunais e no ComunicaCNJ.
+Assim, as tabelas dos tribunais e dos agregadores se juntam pelo número sem
+renomear colunas (#12).
+
+| Onde | Antes | Depois |
+| --- | --- | --- |
+| `cjpg`, `cjpg_parse` e `baixar_sentencas` do TJSP e do TJMS | `id_processo` | `processo` |
+| `cpopg` e `cpopg_parse` do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS (tabela `basicos`) | `id_processo` | `processo` |
+| DataJud `listar_processos` | `numeroProcesso`, só com os dígitos | `processo`, com a máscara |
+| JusBR `download_documents` | `numero_processo`, só com os dígitos | `processo`, com a máscara |
+| JusBR `cpopg`; PDPJ `cpopg`, `existe`, `documentos`, `movimentos` e `partes` | `processo`, só com os dígitos | `processo`, com a máscara |
+| PDPJ `pesquisa` | `numero_processo` | `processo` |
+
+Os filtros não mudam: `id_processo` no `cjpg`, `numero_processo` no DataJud e
+no PDPJ. No JusBR, `processo_pesquisado` continua com o número como foi
+consultado, e, no PDPJ, `numero_processo` continua com o número que a API
+devolve. O número sem 20 dígitos, e o número pedido que não é um CNJ válido,
+saem como vieram. O `id_processo` do STM é o código interno do processo no
+portal, e não o número CNJ: ele não muda.
+
+```python
+# Antes
+cjpg["id_processo"]
+processos["numeroProcesso"]  # DataJud: "10004132220178260415"
+
+# Depois
+cjpg["processo"]
+processos["processo"]  # "1000413-22.2017.8.26.0415"
+
+# Para voltar a ter só os dígitos
+processos["processo"].str.replace(r"\D", "", regex=True)
+
+# Tabelas salvas antes da mudança (de CSV, leia com dtype=str, para não perder
+# os zeros à esquerda). Troque "id_processo" pelo nome antigo da tabela.
+if "processo" in df:  # retomada com tabelas de antes e de depois da mudança
+    df["processo"] = df["processo"].fillna(df.pop("id_processo"))
+else:
+    df = df.rename(columns={"id_processo": "processo"})
+df["processo"] = df["processo"].str.replace(
+    r"^(\d{7})(\d{2})(\d{4})(\d)(\d{2})(\d{4})$", r"\1-\2.\3.\4.\5.\6", regex=True
+)
+```
+
+Os downloads em lote aceitam as tabelas salvas antes: o `baixar_sentencas` lê
+os códigos `cd_*`, e não o número, e o `download_documents` do JusBR e do PDPJ
+aceita o número com ou sem a máscara. A pasta de `retomada` guarda as tabelas
+já lidas: numa pasta começada antes da mudança, elas continuam com o nome e o
+formato antigos, e só as novas saem como acima. Colete numa pasta nova ou junte
+as colunas como acima. No `download_documents` do JusBR e do PDPJ, a pasta
+começada com a tabela de um `cpopg` ou de um `documentos` anterior é recusada
+(`PastaRecusadaError`) com a tabela coletada de novo, porque o número mudou:
+retome com a tabela salva antes ou comece numa pasta nova.
+
 ### ComunicaCNJ `listar_comunicacoes`: de `numero_processo` para `processo` (depois da 0.7.0)
 
 O número do processo sai na coluna `processo`, o nome usado pelas buscas dos
@@ -1832,7 +1888,7 @@ print(f"Tempo estimado da coleta completa: {n * 2 / 3600:.1f}h")
 `auto_chunk=True` (padrão), `count_only` percorre as janelas sem
 sobreposição produzidas por `iter_date_windows` e **soma** as contagens de
 cada janela. A soma é bruta: a etapa que tira as repetições pela chave
-`cd_acordao` / `id_processo` no caminho normal não se aplica aqui. Por isso,
+`cd_acordao` / `cd_documento` no caminho normal não se aplica aqui. Por isso,
 o número devolvido pode ser um pouco maior que `len(cjsg(...))` quando um
 documento é publicado de novo em outra janela (o mesmo `cd_acordao` em duas
 janelas). Para a maioria dos usos de estimativa, é isso o que se quer: a

@@ -114,7 +114,7 @@ def test_cpopg_processo_encontrado():
     assert set(df.columns) >= CPOPG_REQUIRED_COLUMNS
     assert len(df) == 1
     row = df.iloc[0]
-    assert row["processo"] == "10029886420194014100"
+    assert row["processo"] == NUMERO_PROCESSO
     assert row["sigla_tribunal"] == "TRF1"
     assert isinstance(row["detalhes"], dict)
 
@@ -146,7 +146,7 @@ def test_cpopg_aceita_lista_e_normaliza_cnj():
     )
     df = _mk_scraper().cpopg(["1002988-64.2019.4.01.4100"])
     assert len(df) == 1
-    assert df.iloc[0]["processo"] == "10029886420194014100"
+    assert df.iloc[0]["processo"] == NUMERO_PROCESSO
 
 
 # ---------------------------------------------------------------------
@@ -230,7 +230,7 @@ def test_pesquisa_single_page():
         match=[query_param_matcher({"numeroProcesso": CNJ, "maxElementsSize": "100"})],
     )
     df = _mk_scraper().pesquisa(numero_processo=CNJ, paginas=1)
-    assert df["numero_processo"].tolist() == [NUMERO_PROCESSO]
+    assert df["processo"].tolist() == [NUMERO_PROCESSO]
 
 
 @responses.activate
@@ -563,7 +563,7 @@ def test_parse_pesquisa_response_extrai_search_after():
     sample = json.loads(load_sample("pdpj", "pesquisa/single_page.json"))
     rows, search_after, total = parse_pesquisa_response(sample)
     assert rows == [{
-        "numero_processo": NUMERO_PROCESSO,
+        "processo": NUMERO_PROCESSO,
         "id": "10029886420194014100",
         "sigla_tribunal": "TRF1",
         "segmento_justica": "JUSTICA_FEDERAL",

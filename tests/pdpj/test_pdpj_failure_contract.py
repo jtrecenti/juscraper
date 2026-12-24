@@ -33,7 +33,7 @@ from juscraper.core.exceptions import (
 from juscraper.core.failures import STATUS_CONSULTA_FALHA, notas_do_erro
 from juscraper.core.http import RequestPolicy
 from tests._helpers import avisos_de_falha, load_sample, perfis_efetivos, timeout_enviado, urls_enviadas
-from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, PROC, _mk_scraper
+from tests.pdpj._raspador import METODOS_DE_LISTA, OUTRO, OUTRO_CNJ, PROC, PROC_CNJ, _mk_scraper
 
 
 def _mock(path: str, status: int = 200, body: str | bytes | Exception = "", content_type: str = "application/json"):
@@ -146,7 +146,7 @@ def test_5xx_passa_a_ser_retentado(status):
 def test_timeout_e_retentado_e_depois_vira_motivo():
     _mock(f"/processos/{PROC}", body=requests.ReadTimeout("lento"))
 
-    with pytest.warns(UserWarning, match=f"processo {PROC}: timeout"):
+    with pytest.warns(UserWarning, match=f"processo {PROC_CNJ}: timeout"):
         df = _mk_scraper().cpopg(PROC)
 
     assert len(responses.calls) == 6
@@ -192,18 +192,18 @@ def test_404_vira_linha_nao_encontrado_e_o_outro_processo_segue(metodo):
     with pytest.warns(UserWarning, match="falharam") as avisos:
         df = getattr(_mk_scraper(), metodo)([OUTRO, PROC])
 
-    falha = df[df["processo"] == OUTRO]
+    falha = df[df["processo"] == OUTRO_CNJ]
     assert len(falha) == 1
     assert falha.iloc[0]["motivo_falha"] == "nao_encontrado"
-    sucesso = df[df["processo"] == PROC]
+    sucesso = df[df["processo"] == PROC_CNJ]
     assert len(sucesso) >= 1
     assert sucesso["motivo_falha"].isna().all()
     assert len(avisos) == 1
     mensagem = str(avisos[0].message)
     assert f"PdpjScraper.{metodo}: 1 consulta(s) de processo falharam" in mensagem
-    assert f"processo {OUTRO}: nao_encontrado" in mensagem
+    assert f"processo {OUTRO_CNJ}: nao_encontrado" in mensagem
     assert (
-        f"processo {OUTRO}: nao_encontrado. nao_encontrado: a API respondeu 404 no endpoint do processo, ou 500 "
+        f"processo {OUTRO_CNJ}: nao_encontrado. nao_encontrado: a API respondeu 404 no endpoint do processo, ou 500 "
         "com 404 na pesquisa por numeroProcesso. As linhas"
     ) in mensagem
 
@@ -227,7 +227,7 @@ def test_existe_lista_404_vira_linha_com_existe_none():
     _mock(f"/processos/{OUTRO}/existe", status=404)
     _mock(f"/processos/{PROC}/existe", body="true")
 
-    with pytest.warns(UserWarning, match=f"processo {OUTRO}: nao_encontrado"):
+    with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: nao_encontrado"):
         df = _mk_scraper().existe([OUTRO, PROC])
 
     assert df.columns.tolist() == ["processo", "existe", "motivo_falha"]
@@ -254,11 +254,11 @@ def test_corpo_comprimido_corrompido_no_meio_do_lote_vira_linha(metodo):
     _mock(f"/processos/{OUTRO}{sufixo}", body=requests.exceptions.ContentDecodingError("gzip inválido"))
     _mock_sample(f"/processos/{PROC}{sufixo}", sample)
 
-    with pytest.warns(UserWarning, match=f"processo {OUTRO}: resposta_inesperada"):
+    with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: resposta_inesperada"):
         df = getattr(_mk_scraper(), metodo)([PROC, OUTRO, PROC])
 
-    assert df.loc[df["processo"] == OUTRO, "motivo_falha"].tolist() == ["resposta_inesperada"]
-    assert df[df["processo"] == PROC]["motivo_falha"].isna().all()
+    assert df.loc[df["processo"] == OUTRO_CNJ, "motivo_falha"].tolist() == ["resposta_inesperada"]
+    assert df[df["processo"] == PROC_CNJ]["motivo_falha"].isna().all()
     assert len(urls_enviadas()) == 3
 
 
@@ -270,12 +270,12 @@ def test_desafio_anti_bot_no_meio_do_lote_encerra_o_lote(metodo):
     _mock(f"/processos/{OUTRO}{sufixo}", body=WafChallengeError("PDPJ", f"{BASE_URL}/processos/{OUTRO}"))
     _mock_sample(f"/processos/{PROC}{sufixo}", sample)
 
-    with pytest.warns(UserWarning, match=f"processo {OUTRO}: bloqueio_anti_bot"):
+    with pytest.warns(UserWarning, match=f"processo {OUTRO_CNJ}: bloqueio_anti_bot"):
         df = getattr(_mk_scraper(), metodo)([PROC, OUTRO, PROC])
 
-    assert df.loc[df["processo"] == OUTRO, "motivo_falha"].tolist() == ["bloqueio_anti_bot"]
-    assert df[df["processo"] == PROC]["motivo_falha"].tolist()[-1] == "bloqueio_anti_bot"
-    assert df[df["processo"] == PROC]["motivo_falha"].iloc[:-1].isna().all()
+    assert df.loc[df["processo"] == OUTRO_CNJ, "motivo_falha"].tolist() == ["bloqueio_anti_bot"]
+    assert df[df["processo"] == PROC_CNJ]["motivo_falha"].tolist()[-1] == "bloqueio_anti_bot"
+    assert df[df["processo"] == PROC_CNJ]["motivo_falha"].iloc[:-1].isna().all()
     assert len(urls_enviadas()) == 2
 
 
@@ -293,7 +293,7 @@ def test_401_interrompe_com_as_falhas_anteriores_na_nota(metodo):
     assert erro.value.response.status_code == 401
     notas = " ".join(notas_do_erro(erro.value))
     assert "Antes do 401, 1 consulta(s) de processo falharam" in notas
-    assert f"processo {OUTRO}: nao_encontrado" in notas
+    assert f"processo {OUTRO_CNJ}: nao_encontrado" in notas
 
 
 @pytest.mark.parametrize("metodo", list(METODOS_DE_LISTA))
@@ -308,7 +308,7 @@ def test_aviso_do_bloqueio_tem_o_processo_que_o_encerramento_deixou_sem_pedido(m
 
     texto = " ".join(avisos_de_falha(avisos))
     assert "3 consulta(s) de processo falharam" in texto
-    assert f"processo {PROC}: bloqueio_anti_bot" in texto
+    assert f"processo {PROC_CNJ}: bloqueio_anti_bot" in texto
     assert "processo (vazio): entrada_invalida" in texto
 
 
@@ -383,9 +383,9 @@ def test_lista_no_lugar_do_objeto_vira_json_invalido(metodo):
     with pytest.warns(UserWarning, match="json_invalido"):
         df = getattr(_mk_scraper(), metodo)(PROC)
 
-    esperado: dict[str, str | None] = {"processo": PROC, "motivo_falha": "json_invalido"}
+    esperado: dict[str, str | None] = {"processo": PROC_CNJ, "motivo_falha": "json_invalido"}
     if metodo == "documentos":
-        esperado = {"processo": PROC, "id_documento": None, "motivo_falha": "json_invalido"}
+        esperado = {"processo": PROC_CNJ, "id_documento": None, "motivo_falha": "json_invalido"}
     assert df.to_dict("records") == [esperado]
 
 

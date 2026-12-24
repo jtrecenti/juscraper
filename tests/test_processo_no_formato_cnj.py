@@ -1,12 +1,16 @@
-"""O número do processo dos ``cjsg`` e ``cjpg`` sai no formato CNJ (#1145, #12).
+"""O número do processo sai em ``processo``, no formato CNJ (#1145, #12).
 
 Quem cruza tabelas pelo número do processo perde linhas sem erro quando um
-tribunal entrega o número fora do formato CNJ (``0000000-00.0000.0.00.0000``):
-só os dígitos (TJRS, até #1145), o CNJ junto com o número antigo (TJES
-``legado``) ou nada, quando o parser não acha o número (TJPI). Aqui, os samples
-de todo ``cjsg`` e ``cjpg`` de :data:`~tests.schemas._output_columns.LEITURAS`
-passam pelo parser público, e a coluna do número (``processo``; no ``cjpg`` do
-eSAJ, ``id_processo``) tem de estar no formato CNJ em toda linha.
+tribunal entrega o número com outro nome (``id_processo``, ``numeroProcesso``,
+``numero_processo``) ou fora do formato CNJ (``0000000-00.0000.0.00.0000``):
+só os dígitos (TJRS, até #1145; DataJud, JusBR e PDPJ, até #12), o CNJ junto
+com o número antigo (TJES ``legado``) ou nada, quando o parser não acha o número
+(TJPI). Aqui, os samples de todo endpoint de
+:data:`~tests.schemas._output_columns.LEITURAS` passam pelo parser público, e a
+coluna ``processo`` tem de estar no formato CNJ em toda linha. Os ``cjsg``,
+``cjpg`` e os de :data:`COM_PROCESSO` têm de trazer a coluna em toda tabela
+com linhas; nos demais, a coluna, se houver, é conferida, e o endpoint cujo
+``processo`` não é o número CNJ fica em :data:`FORA_DO_GATE`, com o motivo.
 
 O número que a fonte não traz no formato CNJ e que o juscraper não tem como
 converter (o anterior ao CNJ, sem o CNJ no registro) sai como veio e fica em
@@ -19,7 +23,7 @@ entregar decisões antigas com o número anterior ao CNJ que os samples não tê
 from __future__ import annotations
 
 import re
-from typing import NamedTuple
+from typing import Any, NamedTuple
 
 import pandas as pd
 import pytest
@@ -27,10 +31,29 @@ import pytest
 from juscraper.common.cnj import CNJ_FORMATADO_RE
 from tests.schemas._output_columns import LEITURAS, resultados_lidos
 
-#: A coluna do número do processo, na ordem em que é procurada.
-COLUNAS_DO_NUMERO = ("processo", "id_processo")
+#: Endpoints, além dos ``cjsg`` e ``cjpg``, que têm de trazer o número em ``processo``.
+COM_PROCESSO = frozenset({
+    ("datajud", "listar_processos"),
+    ("jusbr", "cpopg"),
+    ("pdpj", "pesquisa"),
+    ("tjms", "baixar_sentencas"),
+    ("tjsp", "baixar_sentencas"),
+    *((sigla, "cpopg") for sigla in ("tjac", "tjal", "tjam", "tjce", "tjms", "tjsp")),
+})
 
-ENDPOINTS = sorted(chave for chave in LEITURAS if chave[1] in {"cjsg", "cjpg"})
+#: (tribunal, endpoint) -> por que a coluna ``processo`` dele não é conferida.
+FORA_DO_GATE: dict[tuple[str, str], str] = {
+    ("falcao", "listar_decisoes"): "na coleção precedentes, ``processo`` é a chave do precedente (TST-SUM-392)",
+    ("stf", "baixar_pecas"): "o STF numera pela classe (ADI 3220), sem CNJ",
+    ("stf", "listar_decisoes"): "o STF numera pela classe (Rcl 53688 AgR), sem CNJ",
+    ("stf", "listar_pecas"): "o STF numera pela classe (ADI 3220), sem CNJ",
+    ("stm", "listar_processos"): "o STM guarda os processos anteriores ao CNJ em várias formas (273/93, 7/93-1)",
+    ("tjpe", "cpopg"): "a página que não é o detalhe sai com ``processo`` vazio e o número pedido em ``id_cnj``",
+    ("trf5", "cpopg"): "a página que não é o detalhe sai com ``processo`` vazio e o número pedido em ``id_cnj``",
+}
+
+OBRIGATORIOS = sorted(chave for chave in LEITURAS if chave[1] in {"cjsg", "cjpg"} or chave in COM_PROCESSO)
+ENDPOINTS = sorted(set(LEITURAS) - set(FORA_DO_GATE))
 
 
 class Excecao(NamedTuple):
@@ -49,6 +72,9 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
     ),
     ("tse", "cjsg"): (
         Excecao(r"\d{1,6}", f"numeroProcesso das decisões do TSE anteriores ao CNJ (2614, de 1995); {_SEM_CNJ}"),
+    ),
+    ("stm", "baixar_inteiros_teores"): (
+        Excecao(r"\d{4}\.\d{2}\.\d{6}-\d", f"número do STM anterior ao CNJ (2008.01.034516-7); {_SEM_CNJ}"),
     ),
     ("tjdft", "cjsg"): (
         Excecao(
@@ -97,16 +123,32 @@ EXCECOES: dict[tuple[str, str], tuple[Excecao, ...]] = {
 }
 
 
+def _tabelas(resultado: Any) -> list[pd.DataFrame]:
+    """As tabelas do resultado do parser: o DataFrame, a lista de linhas ou as tabelas do ``cpopg`` do eSAJ."""
+    if isinstance(resultado, pd.DataFrame):
+        return [resultado]
+    if isinstance(resultado, list):
+        return [pd.DataFrame(resultado)]
+    if isinstance(resultado, dict):
+        return [tabela for tabela in resultado.values() if isinstance(tabela, pd.DataFrame)]
+    return []
+
+
 def _numeros(tribunal: str, endpoint: str) -> list[tuple[str, object]]:
-    """``(arquivo, número)`` de cada linha dos samples do endpoint."""
+    """``(arquivo, número)`` de cada linha dos samples do endpoint que tem a coluna ``processo``."""
+    obrigatorio = (tribunal, endpoint) in OBRIGATORIOS
     numeros: list[tuple[str, object]] = []
-    for arquivo, tabela in resultados_lidos(tribunal, endpoint).items():
-        if not isinstance(tabela, pd.DataFrame) or tabela.empty:
-            continue
-        coluna = next((coluna for coluna in COLUNAS_DO_NUMERO if coluna in tabela.columns), None)
-        assert coluna, f"{tribunal}.{endpoint}: {arquivo} não traz nenhuma de {COLUNAS_DO_NUMERO}"
-        numeros.extend((arquivo, numero) for numero in tabela[coluna])
+    for arquivo, resultado in resultados_lidos(tribunal, endpoint).items():
+        cheias = [tabela for tabela in _tabelas(resultado) if not tabela.empty]
+        com_numero = [tabela for tabela in cheias if "processo" in tabela.columns]
+        if obrigatorio and cheias:
+            assert com_numero, f"{tribunal}.{endpoint}: {arquivo} não traz a coluna processo"
+        numeros.extend((arquivo, numero) for tabela in com_numero for numero in tabela["processo"])
     return numeros
+
+
+def _no_formato_cnj(numero: object) -> bool:
+    return isinstance(numero, str) and CNJ_FORMATADO_RE.fullmatch(numero) is not None
 
 
 def _excecao(tribunal: str, endpoint: str, numero: object) -> Excecao | None:
@@ -121,12 +163,12 @@ CASOS = [pytest.param(tribunal, endpoint, id=f"{tribunal}.{endpoint}") for tribu
 @pytest.mark.parametrize(("tribunal", "endpoint"), CASOS)
 def test_numero_do_processo_no_formato_cnj(tribunal, endpoint):
     numeros = _numeros(tribunal, endpoint)
-    assert numeros, f"{tribunal}.{endpoint}: nenhum sample com linhas"
+    if (tribunal, endpoint) in OBRIGATORIOS:
+        assert numeros, f"{tribunal}.{endpoint}: nenhum sample com linhas"
     fora = [
         (arquivo, numero)
         for arquivo, numero in numeros
-        if not (isinstance(numero, str) and CNJ_FORMATADO_RE.fullmatch(numero))
-        and _excecao(tribunal, endpoint, numero) is None
+        if not _no_formato_cnj(numero) and _excecao(tribunal, endpoint, numero) is None
     ]
     assert not fora, (
         f"{tribunal}.{endpoint}: {len(fora)} número(s) fora do formato CNJ, como {fora[:5]}. Converta no parser, "
@@ -134,8 +176,21 @@ def test_numero_do_processo_no_formato_cnj(tribunal, endpoint):
     )
 
 
-def test_excecoes_sao_de_endpoints_lidos():
+def test_listas_sao_de_endpoints_lidos():
     assert set(EXCECOES) <= set(ENDPOINTS)
+    assert set(LEITURAS) >= COM_PROCESSO
+    assert set(FORA_DO_GATE) <= set(LEITURAS) - set(OBRIGATORIOS)
+
+
+@pytest.mark.parametrize(
+    ("tribunal", "endpoint"),
+    [pytest.param(tribunal, endpoint, id=f"{tribunal}.{endpoint}") for tribunal, endpoint in FORA_DO_GATE],
+)
+def test_fora_do_gate_ainda_tem_numero_fora_do_cnj(tribunal, endpoint):
+    """O endpoint que passou a sair no formato CNJ sai de FORA_DO_GATE."""
+    assert not all(_no_formato_cnj(numero) for _, numero in _numeros(tribunal, endpoint)), (
+        f"{tribunal}.{endpoint}: todo processo dos samples está no formato CNJ; tire-o de FORA_DO_GATE"
+    )
 
 
 @pytest.mark.parametrize(

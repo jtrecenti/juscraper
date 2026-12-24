@@ -12,7 +12,7 @@ from typing import Any
 import pandas as pd
 
 from ...common.celula import texto_da_celula
-from ...common.cnj import clean_cnj
+from ...common.cnj import clean_cnj, cnj_formatado
 from ...common.texto import clean_document_text
 from ...core.failures import COLUNA_MOTIVO_FALHA, falhas_de_documentos
 from .parse import documentos_do_detalhe, uuid_do_documento
@@ -20,7 +20,7 @@ from .parse import documentos_do_detalhe, uuid_do_documento
 logger = logging.getLogger(__name__)
 
 _COLUNAS_DOCUMENTO = (
-    'numero_processo', 'idDocumento', 'idCodex', 'sequencia', 'descricao', 'nome',
+    'processo', 'idDocumento', 'idCodex', 'sequencia', 'descricao', 'nome',
     'tipoDocumento', 'tipo', 'dataHoraJuntada', 'dataJuntada', 'nivelSigilo',
     'hrefTexto', 'hrefBinario', 'texto', '_raw_text_api', '_raw_binary_api', COLUNA_MOTIVO_FALHA,
 )
@@ -30,10 +30,11 @@ _COLUNAS_DOCUMENTO = (
 def linha_cpopg(cnj: object, status_consulta: str, motivo: str | None = None, **extras: Any) -> dict[str, Any]:
     """A linha do CNJ sem os detalhes do processo: a da falha ou a do processo que a listagem não achou.
 
-    ``extras`` entram entre ``processo_pesquisado`` e ``status_consulta``.
+    ``extras`` entram entre ``processo_pesquisado`` e ``status_consulta``. ``processo`` sai no formato
+    CNJ; ``processo_pesquisado``, como foi pedido (só os dígitos, ou a entrada inválida como veio).
     """
     return {
-        'processo': cnj, 'processo_pesquisado': cnj, **extras,
+        'processo': cnj_formatado(cnj), 'processo_pesquisado': cnj, **extras,
         'status_consulta': status_consulta, COLUNA_MOTIVO_FALHA: motivo,
     }
 
@@ -82,10 +83,10 @@ def linha_documento(
     raw_binary: bytes | None = None,
     motivo: str | None = None,
 ) -> dict[str, Any]:
-    """Linha de ``download_documents``: o metadado com o texto bruto e o limpo, o binário e o motivo."""
+    """Linha de ``download_documents``: o metadado, o número no formato CNJ, os textos, o binário e o motivo."""
     return {
         **metadado,
-        'numero_processo': numero_processo,
+        'processo': cnj_formatado(numero_processo),
         'texto': clean_document_text(raw_text),
         '_raw_text_api': raw_text,
         '_raw_binary_api': raw_binary,
@@ -106,7 +107,12 @@ def falhas_do_download(linhas: pd.DataFrame | Sequence[Mapping[str, Any]]) -> li
     durante o laço. O documento sai como na entrada do documento consultado
     (:func:`~juscraper.core.failures.falhas_de_documentos`).
     """
-    return falhas_de_documentos(linhas, lambda linha: linha.get('numero_processo'), uuid_do_documento)
+    return falhas_de_documentos(linhas, _processo_do_documento, uuid_do_documento)
+
+
+def _processo_do_documento(linha: Mapping[str, Any]) -> object:
+    """O processo do documento no aviso; na pasta de ``retomada`` gravada antes do #12, em ``numero_processo``."""
+    return texto_da_celula(linha.get('processo')) or linha.get('numero_processo')
 
 
 def documentos_da_linha(

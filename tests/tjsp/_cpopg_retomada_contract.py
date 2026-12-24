@@ -59,7 +59,7 @@ def _sem_caminhos(tabelas: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
     """As tabelas sem ``file_path`` (a pasta temporária de cada chamada), em ordem estável."""
     return {
         nome: tabela.drop(columns="file_path").sort_values(
-            [c for c in ("id_processo", "data", "movimento", "nome", "tipo") if c in tabela.columns],
+            [c for c in ("processo", "data", "movimento", "nome", "tipo") if c in tabela.columns],
             ignore_index=True,
             key=lambda coluna: coluna.astype(str),
         )
@@ -88,6 +88,6 @@ def lote_retomavel(tmp_path: Path, _mocker) -> LoteRetomavel:
         aviso="nao_encontrado",
         normalizar=_sem_caminhos,
         conferir=conferir,
-        chave="id_processo",
+        chave="processo",
         tabela=lambda tabelas: tabelas["basicos"],
     )

@@ -257,7 +257,7 @@ def test_consulta_refeita_sem_pecas_mantem_o_processo_lido_em_parte(tjsp, tmp_pa
 
     def com_um_arquivo_recusado(arquivos: list[Path], sem_arquivo: dict[str, str]) -> dict[str, pd.DataFrame]:
         tabelas = ler(arquivos, sem_arquivo)
-        recusado = {"id_processo": CNJ, "motivo_falha": "resposta_inesperada"}
+        recusado = {"processo": CNJ, "motivo_falha": "resposta_inesperada"}
         return {**tabelas, "basicos": com_linhas_de_falha(tabelas["basicos"], [recusado])} if arquivos else tabelas
 
     mocker.patch.object(cpopg_esaj, "tabelas_do_processo", com_um_arquivo_recusado)
