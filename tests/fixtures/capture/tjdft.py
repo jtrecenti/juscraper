@@ -10,16 +10,16 @@ decisão cada.
 """
 import json
 import logging
-import re
 import time
 from pathlib import Path
 
 import requests
 
+from juscraper.courts.tjdft.client import TJDFTScraper
 from juscraper.courts.tjdft.download import BASE_URL, build_cjsg_payload
 from juscraper.courts.tjdft.schemas import InputCJSGTJDFT
 
-from ._util import dump, samples_dir_for
+from ._util import dump, encurtar, samples_dir_for, truncar_campos
 
 logger = logging.getLogger(__name__)
 
@@ -33,8 +33,8 @@ DATA_PUBLICACAO_COM_MONOCRATICAS = "2026-11-20"
 # sem o papel delas e que o pseudonimizador não acha.
 PESQUISA_DUAS_PAGINAS = "patinete elétrico"
 
-# A pausa do raspador entre as páginas (``sleep_time`` do ``TJDFTScraper``).
-_PAUSA = 1.0
+# A pausa do raspador entre as páginas.
+_PAUSA = TJDFTScraper().sleep_time
 
 # Os textos longos vão cortados: em 24/12/2026, uma página de 40 de "dano moral"
 # tinha de 3 mil a 46 mil caracteres de ``inteiroTeor`` por decisão, e uma de
@@ -74,29 +74,12 @@ def _buscar(session: requests.Session, inp: InputCJSGTJDFT, pagina: int) -> dict
     return dados
 
 
-_PONTO_DE_CORTE = re.compile(r"[,;:\n]|(?<!\b\w)\.")
-
-
-def _encurtar(texto: str) -> str:
-    """Os primeiros :data:`_LIMITE` caracteres de ``texto``, até a última pontuação antes do limite.
-
-    O corte no meio do nome da parte ("interposto por Isabel R...", em 24/12/2026)
-    deixaria um pedaço dele, que o pseudonimizador não troca e recusa. Pelo mesmo
-    motivo, o ponto da inicial ("ISABEL R. ROCHA") não é lugar de corte.
-    """
-    if len(texto) <= _LIMITE:
-        return texto
-    cortes = [corte.end() for corte in _PONTO_DE_CORTE.finditer(texto, 0, _LIMITE)]
-    return texto[: cortes[-1] if cortes else _LIMITE] + "..."
-
-
 def _cortar(registro: dict) -> None:
-    for campo in ("inteiroTeor", "ementa") if registro.get("base") == "decisoes" else ("inteiroTeor",):
-        if isinstance(registro.get(campo), str):
-            registro[campo] = _encurtar(registro[campo])
+    campos = ("inteiroTeor", "ementa") if registro.get("base") == "decisoes" else ("inteiroTeor",)
+    truncar_campos(registro, dict.fromkeys(campos, _LIMITE))
     marcadores = registro.get("marcadores") or {}
     if "ementa" in marcadores:
-        marcadores["ementa"] = [_encurtar(trecho) for trecho in marcadores["ementa"]]
+        marcadores["ementa"] = [encurtar(trecho, _LIMITE) for trecho in marcadores["ementa"]]
 
 
 def _capture(
@@ -148,7 +131,7 @@ def main() -> None:
     _capture(session, dest / "no_results.json", "juscraper_probe_zero_hits_xyzqwe", 1)
     _capture(session, dest / "todas_paginas_page_01.json", PESQUISA_DUAS_PAGINAS, 1)
     total = _capture(session, dest / "todas_paginas_page_02.json", PESQUISA_DUAS_PAGINAS, 2)["hits"]["value"]
-    if total > 20:
+    if total > 2 * InputCJSGTJDFT(pesquisa=PESQUISA_DUAS_PAGINAS).tamanho_pagina:
         raise RuntimeError(f"[tjdft] {PESQUISA_DUAS_PAGINAS!r} tem {total} decisões, mais de 2 páginas: troque a busca")
     # Página com acórdãos e decisões monocráticas: as monocráticas
     # (``base="decisoes"``) não trazem ``dataJulgamento``.

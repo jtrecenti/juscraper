@@ -763,10 +763,12 @@ _NOMES_COM_FIM_DE_TEXTO = frozenset(
         "VALÊNCIA", "VALENCIA",
     }
 )
+# Raízes dos papéis em maiúsculas, para o rótulo colado no nome: "APELAD" + "O"/"A", "APELANT" + "E".
+_RAIZ_EM_OA = "APELAD|AGRAVAD|EMBARGAD|RECLAMAD|RECORRID|REQUERID|IMPETRAD|INTERESSAD|EXECUTAD|QUERELAD"
+_RAIZ_EM_E = "APELANT|AGRAVANT|EMBARGANT|RECLAMANT|RECORRENT|REQUERENT|IMPETRANT|EXEQUENT|QUERELANT"
 # Rótulo colado no nome, sem espaço, como o TJPI às vezes manda ("FULANA DE TALAPELADO: BANCO").
 _ROTULO_COLADO = re.compile(
-    r"(?<=[A-ZÀ-Ý]{2})((?:APELAD|AGRAVAD|EMBARGAD|RECLAMAD|RECORRID|REQUERID|IMPETRAD|INTERESSAD|ADVOGAD)[OA]S?"
-    r"|(?:APELANT|AGRAVANT|EMBARGANT|RECLAMANT|RECORRENT|REQUERENT|IMPETRANT)ES?)(?=\s*(?:\([^()]{0,8}\)\s*)?:)"
+    rf"(?<=[A-ZÀ-Ý]{{2}})((?:{_RAIZ_EM_OA}|ADVOGAD)[OA]S?|(?:{_RAIZ_EM_E})ES?)(?=\s*(?:\([^()]{{0,8}}\)\s*)?:)"
 )
 
 
@@ -774,16 +776,12 @@ _ROTULO_COLADO = re.compile(
 # FEDERALRelatorDesembargador BELTRANO". Os pontos em que falta o espaço: antes e depois do papel com "(S)", e antes
 # e depois do cargo. "CORRÉU(S)" e "COAUTOR(S)" são palavras, e não o nome colado no papel; o "\\n" escapado do
 # JSON não é letra.
-_PAPEL_COM_S = (
-    r"(?:(?:APELANT|AGRAVANT|EMBARGANT|RECLAMANT|RECORRENT|REQUERENT|IMPETRANT|EXEQUENT|QUERELANT)E"
-    r"|(?:APELAD|AGRAVAD|EMBARGAD|RECLAMAD|RECORRID|REQUERID|IMPETRAD|INTERESSAD|EXECUTAD|QUERELAD)[OA]"
-    r"|AUTORA?|R[ÉE]U|RÉ|PACIENTE)\(S\)"
-)
-_CARGO_E_TITULO = r"(?:Relator|Revisor)a?(?:Ju[íi]z|Desembargador)"
+_PAPEL_COM_S = rf"(?:(?:{_RAIZ_EM_E})E|(?:{_RAIZ_EM_OA})[OA]|AUTORA?|RÉU?|REU|PACIENTE)\(S\)"
+_TITULO = r"(?:Ju[íi]z|Desembargador)"
 _CABECALHO_COLADO = re.compile(
     rf"(?<=[\dA-Za-zÀ-ÿ.])(?<!\\[nrt])(?<!\bCO)(?<!\bCOR)(?={_PAPEL_COM_S})|(?<=\(S\))(?=[A-ZÀ-Ý])"
-    rf"|(?:(?<=[A-ZÀ-Ý]{{2}})|(?<=\.))(?={_CARGO_E_TITULO})"
-    r"|(?:(?<=Relator)|(?<=Revisor)|(?<=Relatora)|(?<=Revisora))(?=Ju[íi]z|Desembargador)"
+    rf"|(?:(?<=[A-ZÀ-Ý]{{2}})|(?<=\.))(?=(?:Relator|Revisor)a?{_TITULO})"
+    rf"|(?:(?<=Relator|Revisor)|(?<=Relatora|Revisora))(?={_TITULO})"
 )
 
 

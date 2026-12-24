@@ -125,15 +125,15 @@ def test_cjsg_datas_saem_como_date(mocker):
     (``2016-10-19T02:00:00.000Z``) fica no mesmo dia. Cada um tem a sua amostra.
     """
     mocker.patch("time.sleep")
-    _add_page("dano moral", 1, "cjsg/results_normal_page_01.json")
-    for nome, pesquisa in DATAS_EM_UTC.items():
-        _add_page(pesquisa, 1, f"cjsg/{nome}.json")
+    casos = [("dano moral", "cjsg/results_normal_page_01.json")]
+    casos += [(pesquisa, f"cjsg/{nome}.json") for nome, pesquisa in DATAS_EM_UTC.items()]
+    for pesquisa, amostra in casos:
+        _add_page(pesquisa, 1, amostra)
 
     scraper = jus.scraper("tjdft")
-    df = pd.concat([scraper.cjsg(pesquisa, paginas=1) for pesquisa in ["dano moral", *DATAS_EM_UTC.values()]])
+    df = pd.concat([scraper.cjsg(pesquisa, paginas=1) for pesquisa, _ in casos])
 
-    amostras = ["cjsg/results_normal_page_01.json", *(f"cjsg/{nome}.json" for nome in DATAS_EM_UTC)]
-    brutos = [registro for amostra in amostras for registro in json.loads(load_sample("tjdft", amostra))["registros"]]
+    brutos = [registro for _, amostra in casos for registro in json.loads(load_sample("tjdft", amostra))["registros"]]
     for col, chave in (("data_julgamento", "dataJulgamento"), ("data_publicacao", "dataPublicacao")):
         # Vazia só onde a API não traz a data: a monocrática sem julgamento, a decisão sem publicação.
         assert df[col].isna().tolist() == [not registro.get(chave) for registro in brutos], col

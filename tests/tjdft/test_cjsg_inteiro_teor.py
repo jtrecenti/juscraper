@@ -68,6 +68,8 @@ _AMOSTRAS_COMUNS = (
     "todas_paginas_page_01",
     "todas_paginas_page_02",
     "com_decisoes_monocraticas",
+    "data_publicada_de_noite_em_brasilia",
+    "data_no_horario_de_verao",
 )
 
 
