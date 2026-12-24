@@ -7,7 +7,7 @@ import pandas as pd
 
 from juscraper.common.cnj import format_cnj
 from juscraper.common.datas import e_data_ausente
-from juscraper.common.texto import html_para_texto
+from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.tabelas import coerce_iso_date_and_datetime_columns, esvaziar_data_ausente
 
 #: Como o índice grava a data que falta nas decisões vindas do SAJ: 30/12/1899, o "zero" de data do
@@ -45,10 +45,10 @@ def _relator_do_texto(html: str | None, texto: str | None) -> str | None:
     return _nome(assinaturas[-1]) if assinaturas else None
 
 
-def _relator(source: dict, inteiro_teor: str | None) -> str | None:
+def _relator(source: dict, html: str | None, inteiro_teor: str | None) -> str | None:
     """O ``magistrado`` do índice ou, no 2º grau do SAJ, o relator escrito no texto (:func:`_relator_do_texto`)."""
     if source.get("sistema") == "SAJ" and str(source.get("grau")) == "2":
-        return _relator_do_texto(source.get("inteiro_teor"), inteiro_teor)
+        return _relator_do_texto(html, inteiro_teor)
     return source.get("magistrado")
 
 
@@ -80,19 +80,21 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
         hits = response.get("hits", {}).get("hits", [])
         for hit in hits:
             source = hit.get("_source", {})
-            inteiro_teor = html_para_texto(source.get("inteiro_teor"))
+            processo = source.get("numero_processo")
+            html = campo_de_texto(source.get("inteiro_teor"), "inteiro_teor", processo)
+            inteiro_teor = html_para_texto(html)
             registros.append({
-                "processo": source.get("numero_processo"),
+                "processo": processo,
                 "classe": source.get("classe_judicial"),
                 "orgao_julgador": source.get("orgao_julgador"),
                 "colegiado": source.get("colegiado"),
-                "relator": _relator(source, inteiro_teor),
+                "relator": _relator(source, html, inteiro_teor),
                 "tipo_decisao": source.get("tipo_teor"),
                 "data_julgamento": _data_julgamento(source),
                 "data_publicacao": source.get("dt_publicacao"),
                 "sistema": source.get("sistema"),
                 "sigiloso": source.get("sigiloso"),
-                "ementa": html_para_texto(source.get("ementa")),
+                "ementa": html_para_texto(campo_de_texto(source.get("ementa"), "ementa", processo)),
                 "inteiro_teor": inteiro_teor,
             })
 

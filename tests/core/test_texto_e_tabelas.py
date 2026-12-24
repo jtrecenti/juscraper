@@ -7,6 +7,7 @@ import pandas as pd
 import pytest
 
 from juscraper.common.texto import (
+    campo_de_texto,
     clean_document_text,
     clean_html,
     desfazer_mojibake,
@@ -242,6 +243,34 @@ class TestTextoEmLinhas:
     @pytest.mark.parametrize("valor", [" ", "\r\n \n\xa0\u200b"], ids=["espaco", "linhas-em-branco"])
     def test_so_espaco_vira_string_vazia(self, valor):
         assert texto_em_linhas(valor) == ""
+
+    @pytest.mark.parametrize(
+        "separador",
+        ["\u2028", "\u2029", "\x0b", "\x0c", "\x1c", "\x1d", "\x1e", "\x85"],
+        ids=["linha-unicode", "paragrafo-unicode", "vt", "ff", "fs", "gs", "rs", "nel"],
+    )
+    def test_fim_de_linha_unicode_separa_paragrafos(self, separador):
+        """Todo fim de linha do ``str.splitlines`` separa parágrafos; no ``str.split`` eles contariam como espaço."""
+        assert texto_em_linhas(f"A.{separador}B.") == "A.\nB."
+        assert texto_em_linhas(f"A. {separador} {separador} B.") == "A.\nB."
+
+    def test_no_html_o_fim_de_linha_unicode_segue_espaco(self):
+        """No HTML, o navegador mostra ``\u2028`` e ``\u2029`` como espaço, e ``html_para_texto`` também."""
+        assert html_para_texto("<p>A.\u2029B.</p>") == "A. B."
+
+
+class TestCampoDeTexto:
+    @pytest.mark.parametrize("valor", [None, "", "EMENTA"], ids=["ausente", "vazio", "texto"])
+    def test_texto_ou_ausente_passa_calado(self, valor, recwarn):
+        assert campo_de_texto(valor, "ementa", "0001") is valor
+        assert not recwarn.list
+
+    @pytest.mark.parametrize(
+        ("valor", "tipo"), [(True, "bool"), (0, "int"), ({"texto": "x"}, "dict")], ids=["bool", "zero", "objeto"]
+    )
+    def test_o_que_nao_e_texto_sai_none_com_aviso(self, valor, tipo):
+        with pytest.warns(UserWarning, match=rf"campo ementa do registro 0001 veio como {tipo}, e não como texto"):
+            assert campo_de_texto(valor, "ementa", "0001") is None
 
 
 class TestCleanDocumentText:

@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 
 import pandas as pd
 
-from juscraper.common.texto import html_para_texto
+from juscraper.common.texto import campo_de_texto, html_para_texto
 
 _DATE_RE = re.compile(r"/Date\((-?\d+)\)/")
 
@@ -52,7 +52,12 @@ def cjsg_parse(raw_pages: list) -> pd.DataFrame:
                 "data_publicacao": _parse_aspnet_date(doc.get("DtHrPubl")),
                 # O texto vem com um parágrafo por linha (``\n``), sem ``<br>``.
                 "ementa": html_para_texto(
-                    doc.get("TextoSemFormat") or doc.get("Texto"), preservar_quebras=True
+                    campo_de_texto(
+                        doc.get("TextoSemFormat") or doc.get("Texto"),
+                        "TextoSemFormat/Texto",
+                        doc.get("NumProcCnj") or doc.get("Processo"),
+                    ),
+                    preservar_quebras=True,
                 )
                 or "",
             }
