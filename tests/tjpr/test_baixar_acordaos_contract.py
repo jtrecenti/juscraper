@@ -25,6 +25,7 @@ from juscraper.courts.tjpr.inteiro_teor import (
 )
 from juscraper.courts.tjpr.parse import cjsg_parse
 from tests._helpers import PDF_FALSO, load_sample
+from tests.tjpr._helpers import add_home, add_search_page
 from tests.tjpr._inteiro_teor_contract import (
     ACORDAO,
     ARQUIVO_URL,
@@ -191,6 +192,20 @@ def test_lote_le_a_saida_do_cjsg(tmp_path):
 
     assert list(df.columns) == [*cjsg.columns, "caminho_acordao", "motivo_falha"]
     assert df["motivo_falha"].isna().all()
+
+
+@responses.activate
+def test_arquivo_logo_depois_da_busca_espera_o_intervalo(pausas, tmp_path):
+    add_home()
+    add_search_page("quilombola", 1, "cjsg/single_page.html")
+    add_decisao()
+    add_arquivo()
+    tjpr = jus.scraper("tjpr", sleep_time=2)
+
+    tjpr.cjsg_download("quilombola", paginas=1)
+    tjpr.baixar_acordao(MONOCRATICA, diretorio=tmp_path)
+
+    assert pausas == [2, 2]
 
 
 def test_endereco_da_decisao_tem_algo_depois_do_id():

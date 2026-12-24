@@ -103,9 +103,10 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
         # ementas longas ficam truncadas. Com ela, cada página gravada é a
         # tabela de ``cjsg_parse``, com a ementa completa.
         buscar_ementa = None if retomada is None else buscador_de_ementa(self._request_with_retry)
-        return cjsg_download(
+        brutos = cjsg_download(
             inp,
-            scraper=self,
+            request_fn=self._request_with_retry,
+            sleep_time=self.sleep_time,
             ler_parcial=lambda paginas: cjsg_parse(
                 paginas,
                 inp.pesquisa,
@@ -115,6 +116,9 @@ class TJPRScraper(PastaDeDownloadMixin, CjsgDownloadScraper[InputCJSGTJPR]):
             ),
             retomada=retomada,
         )
+        # O download de arquivo logo depois da busca espera a partir do fim dela.
+        self.intervalo_entre_pedidos.marcar_pedido()
+        return brutos
 
     def cjsg_parse(
         self,
