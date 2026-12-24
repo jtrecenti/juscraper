@@ -7,7 +7,7 @@ from typing import Any
 
 import pandas as pd
 
-from juscraper.common.texto import html_para_texto
+from juscraper.common.texto import campo_de_texto, html_para_texto
 from juscraper.core.exceptions import HTTPSemanticError
 from juscraper.core.tabelas import coerce_br_date_columns, tabela
 
@@ -144,7 +144,9 @@ def cjsg_parse(registros: list[dict]) -> list[dict]:
         for chave, valor in item.items():
             if chave == "assuntos":
                 continue
-            linha[_RENOMEAR.get(chave, chave)] = html_para_texto(valor) if chave in _HTML else valor
+            linha[_RENOMEAR.get(chave, chave)] = (
+                html_para_texto(campo_de_texto(item, chave, linha["processo"])) if chave in _HTML else valor
+            )
         linhas.append({**{coluna: linha.get(coluna) for coluna in _COLUNAS_CANONICAS}, **linha})
     return linhas
 

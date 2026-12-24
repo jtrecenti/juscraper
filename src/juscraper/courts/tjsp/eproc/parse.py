@@ -223,8 +223,6 @@ def ler_pagina(conteudo: str | bytes, *, pagina: int | None = None, url: str | N
     return PaginaDoEproc(total=total, linhas=linhas, facetas=_facetas(doc))
 
 
-# No cjpg, o nome do eSAJ: o órgão julgador do 1º grau é a vara.
-_RENOMEAR_NO_CJPG = {"orgao_julgador": "vara"}
 _SEM_USO_NO_CJPG = ["ementa", "relator_para_acordao"]
 
 
@@ -242,10 +240,9 @@ def tabela_do_eproc(endpoint: Endpoint, linhas: pd.DataFrame) -> pd.DataFrame:
     """As linhas lidas do eproc com as colunas do endpoint, sem a decisão repetida e com ``fonte``.
 
     ``data_julgamento`` e ``data_publicacao`` saem em ``date`` (``NaT`` a que falta). No ``cjpg``,
-    ``orgao_julgador`` vira ``"vara"``, como no eSAJ; a ementa e o relator para o acórdão, que o 1º grau
-    não tem, saem.
+    a ementa e o relator para o acórdão, que o 1º grau não tem, saem.
     """
     linhas = coerce_br_date_columns(sem_repetidos(linhas, "id_jurisprudencia"), ["data_julgamento", "data_publicacao"])
     if endpoint == "cjpg":
-        linhas = linhas.rename(columns=_RENOMEAR_NO_CJPG).drop(columns=_SEM_USO_NO_CJPG, errors="ignore")
+        linhas = linhas.drop(columns=_SEM_USO_NO_CJPG, errors="ignore")
     return com_fonte(linhas, "eproc")

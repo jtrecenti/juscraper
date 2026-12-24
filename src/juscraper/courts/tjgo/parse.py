@@ -71,13 +71,13 @@ def _parse_block(block: str) -> dict:
     id_arquivo = id_arquivo_match.group(1) if id_arquivo_match else None
 
     # O bloco traz os paragrafos nesta ordem:
-    # <p><b>serventia</b></p>
+    # <p><b>serventia</b></p>  (a câmara ou turma: sai em ``orgao_julgador``, #12)
     # <p><b><i>relator</i></b></p>
     # <p><b><i>Julgado em ...</i></b></p>
     # <p class="conteudoTexto ementa">texto</p>
     # Depois do texto vem o bloco de trechos do INTEIRO TEOR, que nao entra.
     paragraphs = re.findall(r"<p([^>]*)>(.*?)</p>", block, re.DOTALL)
-    serventia: str | None = None
+    orgao_julgador: str | None = None
     relator: str | None = None
     data_raw: str | None = None
     texto: str | None = None
@@ -94,15 +94,15 @@ def _parse_block(block: str) -> dict:
         if data_match:
             data_raw = data_match.group(1)
             continue
-        if serventia is None:
-            serventia = cleaned
+        if orgao_julgador is None:
+            orgao_julgador = cleaned
         elif relator is None:
             relator = cleaned
 
     return {
         "processo": processo,
         "id_arquivo": id_arquivo,
-        "serventia": serventia,
+        "orgao_julgador": orgao_julgador,
         "relator": relator,
         "data_julgamento": ler_data_br(data_raw, com_hora=True),
         "texto": texto,

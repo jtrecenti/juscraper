@@ -205,6 +205,8 @@ class OutputListarDecisoesFalcao(OutputCJSGBase):
     relator: str | None = None
     classe: str | None = None
     classe_sigla: str | None = None
+    # O nome do órgão: ``orgaoJulgadorPorExtenso``, ``turma`` ou ``orgaoJulgador``, a primeira presente (#12).
+    orgao_julgador: str | None = None
     data_juntada: date | None = None
     inteiro_teor: str | None = None
 

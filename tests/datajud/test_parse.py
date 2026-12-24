@@ -62,23 +62,51 @@ def test_hit_sem_source_objeto_levanta_com_o_id(hit, erro, mensagem):
         parse_datajud_api_response(resposta)
 
 
-def _colunas(source: dict) -> list[str]:
-    """As chaves do ``_source`` na ordem dele, com ``processo`` no lugar de ``numeroProcesso``."""
-    return ["processo" if chave == "numeroProcesso" else chave for chave in source]
+#: As colunas dos dicionários abertos, por chave (#12).
+_ABERTOS = {
+    "classe": {"nome": "classe", "codigo": "classe_codigo"},
+    "orgaoJulgador": {
+        "nome": "orgao_julgador",
+        "codigo": "orgao_julgador_codigo",
+        "codigoMunicipioIBGE": "orgao_julgador_codigo_municipio_ibge",
+    },
+}
 
 
-def test_cada_hit_vira_uma_linha_com_o_source_e_o_numero_em_processo_no_formato_cnj():
-    """O nome e o formato do número dos tribunais, para a junção (#12); o resto do ``_source`` como veio."""
+def _linha(source: dict) -> dict:
+    """O ``_source`` como linha: o número em ``processo``, no formato CNJ, e ``classe`` e ``orgaoJulgador`` abertos."""
+    linha: dict = {}
+    for chave, valor in source.items():
+        if chave == "numeroProcesso":
+            linha["processo"] = format_cnj(valor)
+        elif chave in _ABERTOS:
+            linha.update({coluna: valor.get(campo) for campo, coluna in _ABERTOS[chave].items()})
+        else:
+            linha[chave] = valor
+    return linha
+
+
+def test_cada_hit_vira_uma_linha_com_o_numero_a_classe_e_o_orgao_nos_nomes_dos_tribunais():
+    """Os nomes e o formato dos tribunais, para a junção (#12); o resto do ``_source`` como veio.
+
+    O número sai com a máscara, e a classe e o órgão, em texto, com o código ao lado.
+    """
     resposta = _single_page()
     sources = [hit["_source"] for hit in resposta["hits"]["hits"]]
 
     df = parse_datajud_api_response(resposta)
 
-    assert df.columns.tolist() == _colunas(sources[0])
-    assert df["processo"].tolist() == [format_cnj(source["numeroProcesso"]) for source in sources]
-    assert df.drop(columns="processo").to_dict("records") == [
-        {chave: valor for chave, valor in source.items() if chave != "numeroProcesso"} for source in sources
-    ]
+    assert df.columns.tolist() == list(_linha(sources[0]))
+    assert df.to_dict("records") == [_linha(source) for source in sources]
+
+
+def test_classe_que_nao_e_dicionario_sai_na_coluna_do_nome():
+    resposta = _single_page()
+    resposta["hits"]["hits"][0]["_source"]["classe"] = "Procedimento Comum Cível"
+
+    df = parse_datajud_api_response(resposta)
+
+    assert df[["classe", "classe_codigo"]].iloc[0].tolist() == ["Procedimento Comum Cível", None]
 
 
 @pytest.mark.parametrize("numero", ["123", "", None])
@@ -123,5 +151,5 @@ def test_sem_mostrar_movs_tira_as_duas_chaves_de_movimentacao():
     df = parse_datajud_api_response(resposta, mostrar_movs=False)
 
     source = resposta["hits"]["hits"][0]["_source"]
-    assert df.columns.tolist() == [c for c in _colunas(source) if c not in {"movimentos", "movimentacoes"}]
+    assert df.columns.tolist() == [c for c in _linha(source) if c not in {"movimentos", "movimentacoes"}]
     assert resposta == original

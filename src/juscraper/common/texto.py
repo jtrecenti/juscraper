@@ -9,7 +9,10 @@ from __future__ import annotations
 import html
 import re
 import unicodedata
+from collections.abc import Iterable
 from typing import overload
+
+from .avisos import avisar
 
 #: Exceções à decomposição NFKD, geradas a partir do ``unidecode``; os blocos
 #: cobertos e a conferência caractere a caractere estão em ``tests/utils/test_texto.py``.
@@ -338,16 +341,20 @@ def _linhas_do_html(
         text = text.replace("\r", _SEPARADOR_DE_LINHA).replace("\n", _SEPARADOR_DE_LINHA)
     if decode_entities and "&" in text:
         text = html.unescape(text)
-    return _linhas(normalizar_texto(text), _SEPARADOR_DE_LINHA)
+    return _linhas(normalizar_texto(text).split(_SEPARADOR_DE_LINHA))
 
 
 def texto_em_linhas(texto: str | None) -> str | None:
     r"""Texto puro com um parágrafo por linha: espaços de cada linha colapsados e linhas vazias fora.
 
-    Para o texto longo que a origem já manda sem HTML, com os parágrafos
-    separados por ``\n`` (ou ``\r\n``). Passa por :func:`normalizar_texto`, e
-    nada mais: ao contrário de :func:`html_para_texto`, não apaga o que parece
-    tag (``<https://...>``, ``x<y e z>w``) nem decodifica entidades (``&sect``).
+    Para o texto longo que a origem já manda sem HTML. Passa por
+    :func:`normalizar_texto`, e nada mais: ao contrário de :func:`html_para_texto`,
+    não apaga o que parece tag (``<https://...>``, ``x<y e z>w``) nem decodifica
+    entidades (``&sect``). Os parágrafos se separam em todo fim de linha do
+    ``str.splitlines``: ``\n``, ``\r\n``, ``\r``, os separadores de linha e de
+    parágrafo do Unicode (``\u2028``, ``\u2029``), ``\x0b``, ``\x0c``,
+    ``\x1c`` a ``\x1e`` e ``\x85``. No HTML, o navegador os mostra como espaço,
+    e :func:`html_para_texto` também.
 
     Args:
         texto: Texto puro. ``None``/string vazia são retornados sem alteração.
@@ -361,16 +368,40 @@ def texto_em_linhas(texto: str | None) -> str | None:
     """
     if not texto:
         return texto
-    return "\n".join(_linhas(normalizar_texto(texto), "\n"))
+    return "\n".join(_linhas(normalizar_texto(texto).splitlines()))
 
 
-def _linhas(texto: str, separador: str) -> list[str]:
-    """As linhas não vazias de ``texto`` partido em ``separador``, com os espaços de cada uma colapsados."""
-    if separador not in texto:
-        uma = " ".join(texto.split())
-        return [uma] if uma else []
-    linhas = (" ".join(linha.split()) for linha in texto.split(separador))
+def _linhas(partes: Iterable[str]) -> list[str]:
+    """As ``partes`` não vazias, com os espaços de cada uma colapsados."""
+    linhas = (" ".join(parte.split()) for parte in partes)
     return [linha for linha in linhas if linha]
+
+
+def campo_de_texto(item: dict, campo: str, registro: object) -> str | None:
+    """O ``campo`` de texto de ``item``, um registro da API; ``None``, com aviso, quando ele não é texto.
+
+    Para o campo cru que vai a :func:`texto_em_linhas` ou :func:`html_para_texto`,
+    que levantariam ``TypeError`` com ``True``, número ou objeto, e derrubariam
+    a página inteira por um registro. Só o campo sai vazio: o resto da linha
+    continua usável. O ``None`` (campo ausente) passa calado.
+
+    Args:
+        item: O registro cru da API.
+        campo: A chave do campo no registro, que também vai no aviso.
+        registro: O que identifica o registro no aviso (o número do processo).
+
+    Returns:
+        O texto, ou ``None`` quando o campo falta ou não é texto.
+
+    Examples: Exemplo
+        >>> campo_de_texto({"ementa": "EMENTA: DANO"}, "ementa", "0001-02.2026.8.07.0001")
+        'EMENTA: DANO'
+    """
+    valor = item.get(campo)
+    if valor is None or isinstance(valor, str):
+        return valor
+    avisar(f"O campo {campo} do registro {registro} veio como {type(valor).__name__}, e não como texto; sai vazio.")
+    return None
 
 
 def _sem_tag_cortada(text: str) -> str:

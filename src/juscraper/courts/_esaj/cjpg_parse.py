@@ -27,17 +27,19 @@ MARCA_PAGINA_NAO_BAIXADA = "juscraper-pagina-nao-baixada"
 """``id`` do elemento que ``cjpg_download`` grava no lugar da página que não conseguiu baixar."""
 
 # Chaves que saem do rótulo da página com outro nome: "Magistrado:" vira a
-# coluna canônica ``relator``, a mesma do ``cjsg`` e dos demais tribunais.
+# coluna canônica ``relator``, e "Vara:", ``orgao_julgador`` (#12), as mesmas do
+# ``cjsg`` e dos demais tribunais.
 _CHAVES_CANONICAS = {
     'data_de_disponibilização': 'data_disponibilizacao',
     'magistrado': 'relator',
+    'vara': 'orgao_julgador',
 }
 
 # Colunas da busca sem resultado, as mesmas que a página com resultados traz
 # no TJSP e no TJMS. Com resultados, as colunas saem dos rótulos do HTML.
 _COLUNAS = [
     'cd_processo', 'cd_foro', 'nm_alias', 'cd_documento', 'processo', 'classe', 'assunto',
-    'relator', 'comarca', 'foro', 'vara', 'data_disponibilizacao', 'decisao',
+    'relator', 'comarca', 'foro', 'orgao_julgador', 'data_disponibilizacao', 'decisao',
 ]
 
 

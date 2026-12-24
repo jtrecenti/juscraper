@@ -95,7 +95,7 @@ def test_tjgo_output_accepts_parser_shape():
     row: dict[str, Any] = {
         "processo": "0000000-00.2024.8.09.0001",
         "id_arquivo": "abc",
-        "serventia": "1a Vara",
+        "orgao_julgador": "1a Vara",
         "relator": "Fulano",
         "data_julgamento": date(2024, 1, 15),
         "texto": "Conteudo do documento ...",

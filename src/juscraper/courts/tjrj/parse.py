@@ -6,7 +6,7 @@ from datetime import date, datetime, timezone
 
 import pandas as pd
 
-from juscraper.common.texto import html_para_texto
+from juscraper.common.texto import campo_de_texto, html_para_texto
 
 _DATE_RE = re.compile(r"/Date\((-?\d+)\)/")
 
@@ -33,6 +33,12 @@ _COLUNAS = [
 ]
 
 
+def _texto(doc: dict) -> str | None:
+    """``TextoSemFormat``, o texto sem a marcação da busca, ou, sem ele, ``Texto``; o que não é texto não conta."""
+    processo = doc.get("NumProcCnj") or doc.get("Processo")
+    return campo_de_texto(doc, "TextoSemFormat", processo) or campo_de_texto(doc, "Texto", processo)
+
+
 def cjsg_parse(raw_pages: list) -> pd.DataFrame:
     """O DataFrame do ``cjsg``, uma linha por documento das páginas JSON."""
     rows: list = []
@@ -51,10 +57,7 @@ def cjsg_parse(raw_pages: list) -> pd.DataFrame:
                 "data_julgamento": _parse_aspnet_date(doc.get("DtHrMov")),
                 "data_publicacao": _parse_aspnet_date(doc.get("DtHrPubl")),
                 # O texto vem com um parágrafo por linha (``\n``), sem ``<br>``.
-                "ementa": html_para_texto(
-                    doc.get("TextoSemFormat") or doc.get("Texto"), preservar_quebras=True
-                )
-                or "",
+                "ementa": html_para_texto(_texto(doc), preservar_quebras=True) or "",
             }
             for doc in page.get("DocumentosConsulta", []) or []
         )

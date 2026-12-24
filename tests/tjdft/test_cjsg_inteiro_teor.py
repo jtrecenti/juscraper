@@ -10,11 +10,12 @@ from collections import Counter
 
 import pytest
 import responses
+from responses.matchers import json_params_matcher
 
 import juscraper as jus
 from juscraper.courts.tjdft.parse import cjsg_parse
 from tests._helpers import load_sample
-from tests.tjdft._cjsg_contract import _add_page
+from tests.tjdft._cjsg_contract import BASE, _add_page, _payload
 
 
 @pytest.mark.parametrize(
@@ -109,3 +110,20 @@ def test_inteiro_teor_le_texto_puro(registro, esperado):
 
     assert linha["inteiro_teor"] == esperado
     assert "inteiroTeor" not in linha
+
+
+@pytest.mark.parametrize("valor", [True, 1, {"texto": "x"}], ids=["bool", "numero", "objeto"])
+@responses.activate
+def test_inteiro_teor_que_nao_e_texto_sai_vazio_com_aviso_e_a_pagina_segue(mocker, valor):
+    """O ``inteiroTeor`` que não é texto não derruba a página: só ele sai vazio, com aviso que diz o registro."""
+    mocker.patch("time.sleep")
+    pesquisa = '"0756598-10.2023.8.07.0016"'
+    pagina = json.loads(load_sample("tjdft", "cjsg/inteiro_teor_completo_acordao.json"))
+    pagina["registros"][0]["inteiroTeor"] = valor
+    responses.add(responses.POST, BASE, json=pagina, match=[json_params_matcher(_payload(pesquisa, 1))])
+
+    with pytest.warns(UserWarning, match=r"inteiroTeor do registro 0756598-10\.2023\.8\.07\.0016 veio como"):
+        linha = jus.scraper("tjdft").cjsg(pesquisa, paginas=1).iloc[0]
+
+    assert linha["inteiro_teor"] is None
+    assert linha["decisao"] == "CONHECER E NEGAR PROVIMENTO, UNÂNIME"

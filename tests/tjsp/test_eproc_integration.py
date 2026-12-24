@@ -42,7 +42,7 @@ def test_cjpg_no_primeiro_grau(tjsp: TJSPScraper):
     df = tjsp.cjpg("usucapião", fonte="eproc", **DIA)
     assert len(df) > 0
     assert df["processo"].notna().all()
-    assert df["vara"].notna().all()
+    assert df["orgao_julgador"].notna().all()
     assert set(df["data_julgamento"]) == {"01/12/2026"}
 
 
@@ -71,7 +71,7 @@ def test_cjpg_filtra_pelo_nome_no_eproc(tjsp: TJSPScraper):
         facetas[facetas["filtro"] == filtro].iloc[0] for filtro in ("vara_eproc", "classe_eproc", "relator_eproc")
     )
     da_vara = tjsp.cjpg("usucapião", fonte="eproc", vara_eproc=vara["valor"], **DIA)
-    assert (set(da_vara["vara"]), len(da_vara)) == ({vara["valor"]}, vara["n"])
+    assert (set(da_vara["orgao_julgador"]), len(da_vara)) == ({vara["valor"]}, vara["n"])
     assert tjsp.cjpg("usucapião", fonte="eproc", classe_eproc=classe["valor"], count_only=True, **DIA) == classe["n"]
     do_juiz = tjsp.cjpg("usucapião", fonte="eproc", relator_eproc=relator["valor"], **DIA)
     assert len(do_juiz) == relator["n"]

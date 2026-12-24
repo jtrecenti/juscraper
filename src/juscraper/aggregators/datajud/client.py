@@ -317,7 +317,11 @@ class DatajudScraper(HTTPScraper):
 
         Returns:
             Uma linha por processo, com o ``_source`` do Elasticsearch em camelCase,
-                menos o número do processo, que sai em ``processo``, no formato CNJ.
+                menos o número do processo, que sai em ``processo``, no formato CNJ,
+                e os dicionários ``classe`` e ``orgaoJulgador``, abertos em ``classe``
+                e ``orgao_julgador`` (o nome) e ``classe_codigo``,
+                ``orgao_julgador_codigo`` e ``orgao_julgador_codigo_municipio_ibge``.
+                ``assuntos`` segue a lista da API.
 
         Raises:
             TypeError: Filtro desconhecido.

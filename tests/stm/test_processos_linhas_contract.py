@@ -216,3 +216,18 @@ def test_representante_sem_summary_sai_com_o_nome_fora_das_partes():
     )
 
     assert _linhas(html)[0]["representantes"] == _ELETRONICO["representantes"]
+
+
+def test_valor_com_cr_e_caracteres_invisiveis_sai_como_no_texto_em_linhas():
+    r"""O ``\r`` sozinho separa linhas, como o ``<br>``, e o hífen discricionário e os de largura zero saem.
+
+    O portal não os trouxe na coleta de 05/12/2026; o valor passa por
+    :func:`~juscraper.common.texto.texto_em_linhas`, como o texto puro dos outros tribunais.
+    """
+    html = trocar(
+        _primeiro_painel("single_page.html"),
+        "<dd>MOVIMENTO-REMETIDO AO STM</dd>",
+        "<dd>MOVI\xadMENTO-REMETIDO\r AO\u200b\u200c\u200d STM</dd>",
+    )
+
+    assert _linhas(html)[0]["situacao"] == "MOVIMENTO-REMETIDO\nAO STM"
