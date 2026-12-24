@@ -25,7 +25,3 @@ def test_argumento_desconhecido_no_construtor_levanta() -> None:
     """Nome que o construtor não conhece levanta ``TypeError``, em vez de ser ignorado."""
     with pytest.raises(TypeError, match="timeout"):
         jus.scraper("trf5", timeout=5)
-
-
-def test_tribunal_name_e_a_sigla_do_tribunal() -> None:
-    assert jus.scraper("trf5").tribunal_name == "TRF5"

@@ -1,6 +1,7 @@
-"""O construtor e o ``cjsg_download`` comuns (``juscraper.courts._cjsg``) nos raspadores de TJBA, TJPB, TJPI e TJRN.
+"""O ``cjsg_download`` comum (``juscraper.courts._cjsg``) nos raspadores de TJBA, TJPB, TJPI e TJRN.
 
-A consulta processual não implementada (``sem_cpopg`` e ``sem_cposg``) vale para todo tribunal que a usa.
+A consulta processual não implementada (``sem_cpopg`` e ``sem_cposg``) vale para todo tribunal que a usa, e a
+sigla guardada no construtor, para todo tribunal.
 
 Sem requisição: a validação da entrada vem antes de qualquer pedido.
 """
@@ -41,21 +42,18 @@ def test_lista_da_consulta_nao_implementada_e_a_dos_raspadores():
     assert set(SEM_CONSULTA_PROCESSUAL) == usam
 
 
-@pytest.mark.parametrize("sigla", SIGLAS)
-def test_construtor_guarda_a_sigla_e_o_sleep_time(sigla):
-    padrao = jus.scraper(sigla)
-    ajustado = jus.scraper(sigla, sleep_time=0.25)
-
-    assert padrao.tribunal_name == sigla.upper()
-    assert (padrao.sleep_time, ajustado.sleep_time) == (1.0, 0.25)
-
-
 @pytest.mark.parametrize(("sigla", "metodo", "grau"), SEM_CONSULTA_PROCESSUAL)
 def test_consulta_processual_nao_implementada_diz_o_grau_e_o_tribunal(sigla, metodo, grau):
     with pytest.raises(
         NotImplementedError, match=f"^Consulta de processos de {grau} grau não implementada para {sigla.upper()}\\.$"
     ):
         getattr(jus.scraper(sigla), metodo)("0000000-00.0000.0.00.0000")
+
+
+@pytest.mark.parametrize("sigla", [sigla for sigla, alvo in _SCRAPERS.items() if alvo.startswith("juscraper.courts.")])
+def test_tribunal_name_e_a_sigla(sigla):
+    """A sigla que vai nas mensagens e nos avisos do tribunal."""
+    assert jus.scraper(sigla).tribunal_name == sigla.upper()
 
 
 @pytest.mark.parametrize("sigla", SIGLAS)

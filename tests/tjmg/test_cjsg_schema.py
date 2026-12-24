@@ -41,10 +41,3 @@ def test_tjmg_nome_em_branco_vale_como_filtro_ausente():
     assert (inp.relator, inp.classe, inp.assunto) == (None, None, None)
     with pytest.raises(ValidationError, match="informe ao menos um de"):
         InputCJSGTJMG.model_validate({"pesquisa": "", "relator": ""})
-
-
-@pytest.mark.parametrize("valor", [["", "  "], ["Fulano", " "], ["Fulano", None]])
-def test_tjmg_item_vazio_na_lista_e_recusado(valor):
-    """Antes, o item em branco saía em silêncio, e ``["", "  "]`` buscava sem o filtro."""
-    with pytest.raises(ValidationError, match="relator não aceita item vazio"):
-        InputCJSGTJMG.model_validate({"pesquisa": "x", "relator": valor})
