@@ -23,13 +23,10 @@ from juscraper.courts.trf3.cjsg_download import BASE_URL, INDEX_URL, PAGE_URL, S
 from tests._helpers import AKAMAI_ACCESS_DENIED, load_sample_bytes
 from tests.trf3._cjsg_mock import FIRST_PAGE_URL, HTML, add_page, add_search, corpo_busca, sample
 
+pytestmark = pytest.mark.usefixtures("pausas")
+
 URL_PAGINA_1 = FIRST_PAGE_URL + "?np=0"
 URL_PAGINA_2 = PAGE_URL + "?np=2"
-
-
-@pytest.fixture(autouse=True)
-def _sem_espera(mocker):
-    mocker.patch("time.sleep")
 
 
 def _causa_na_pagina_2() -> BaseException:

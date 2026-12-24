@@ -2,7 +2,7 @@
 
 Os mapas ``EXPECTED_*`` ligam cada endpoint publico ``(sigla, endpoint)`` ao seu
 schema ``Input*`` ou ``Output*``. A manutencao e explicita de proposito:
-:mod:`tests.schemas.test_schema_coverage` reprova endpoint implementado sem
+:mod:`tests.schemas.test_schema_coverage_gates` reprova endpoint implementado sem
 entrada e entrada sem endpoint, e os demais testes de ``tests/schemas`` derivam
 os casos daqui.
 

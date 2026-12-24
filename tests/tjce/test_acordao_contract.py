@@ -7,7 +7,6 @@ existe, a página real ``samples/acordao/arquivo_nao_localizado.html``. O pedido
 leva ``casChecked=true``, como em todo tribunal da rota (ver o módulo).
 """
 
-from functools import cache
 from pathlib import Path
 
 import pandas as pd
@@ -27,12 +26,8 @@ URL = "https://esaj.tjce.jus.br/cjsg/getArquivo.do"
 SAMPLES = Path(__file__).parent / "samples"
 
 
-@cache
 def _cjsg():
-    """A tabela como ``cjsg()`` a devolve: o embrulho público troca o ausente por ``None``.
-
-    Parseada uma vez; os testes que alteram a tabela trabalham numa cópia.
-    """
+    """A tabela como ``cjsg()`` a devolve: o embrulho público troca o ausente por ``None``."""
     return _texto_ausente_como_none(
         jus.scraper("tjce").cjsg_parse(str(SAMPLES / "cjsg" / "results_normal_page_01.html"))
     )

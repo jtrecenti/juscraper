@@ -162,13 +162,6 @@ def test_pagina_vazia_na_lista_nao_corta_as_seguintes(vazia):
     assert df["cod_documento"].tolist() == [4665698, 4665697]
 
 
-def test_busca_sem_resultado_traz_as_colunas():
-    df = jus.scraper("tjrj").cjsg_parse([_pagina("xhr_no_results.json")])
-
-    assert df.empty
-    assert list(df.columns) == _COLUNAS
-
-
 @SEM_TZSET
 def test_data_de_julgamento_nao_depende_do_fuso_da_maquina(monkeypatch):
     """``/Date(1734750000000)/`` é 21/12/2024 03:00 UTC (meia-noite em Brasília): é 21/12 em qualquer fuso local.

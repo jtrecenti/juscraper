@@ -55,13 +55,11 @@ import json
 import re
 import warnings
 from collections.abc import Callable, Mapping
-from functools import cache
 from typing import Any
 
 import pandas as pd
 import pytest
 
-import juscraper as jus
 from juscraper.core.failures import MOTIVOS_FALHA
 from tests.schemas._canonical_types import DEPRECATED_SYNONYMS
 from tests.schemas._output_columns import (
@@ -69,47 +67,11 @@ from tests.schemas._output_columns import (
     LEITURAS,
     PARSER_LEVANTA,
     SO_NOMES_DEPRECADOS,
-    Leitura,
     _parser,
     _pasta,
     resultados_lidos,
 )
-from tests.schemas._registro import OUTPUT_SCHEMAS, lote_do_endpoint, raspadores, resolve
-
-#: Download em lote cujo método de um documento não sai de tirar o "s" da segunda palavra.
-_SINGULAR_IRREGULAR = {"baixar_inteiros_teores": "baixar_inteiro_teor"}
-
-
-def _lote(tribunal: str, origem: str, metodo: str) -> Leitura:
-    """O download em lote ``metodo`` sobre as linhas que o ``origem`` (cjsg, cjpg) lê dos samples dele.
-
-    Só o download de cada documento (``metodo`` com o substantivo no singular:
-    ``baixar_acordaos_por_processo`` vira ``baixar_acordao_por_processo``) é
-    trocado por um caminho fixo: as colunas saem do método público, com a tabela de entrada,
-    o caminho e ``motivo_falha``. Página que o ``origem`` lê sem linhas
-    (busca vazia, formulário) chega ao lote como tabela ``(0, 0)`` e sai só com essas duas colunas.
-    """
-    leitura = LEITURAS[(tribunal, origem)]
-
-    def baixar(*entrada: Any) -> pd.DataFrame:
-        raspador = jus.scraper(tribunal)
-        tabela = pd.DataFrame((leitura.parser or getattr(raspador, f"{origem}_parse"))(*entrada))
-        verbo, plural, *resto = metodo.split("_")
-        singular = _SINGULAR_IRREGULAR.get(metodo, "_".join([verbo, plural.removesuffix("s"), *resto]))
-        setattr(raspador, singular, lambda *_args, **_kwargs: "documento.pdf")
-        lote: pd.DataFrame = getattr(raspador, metodo)(tabela)
-        return lote
-
-    return Leitura(leitura.entrada, baixar, pasta=origem, ignorar=leitura.ignorar)
-
-
-# Download em lote cuja tabela de entrada sai de um endpoint lido aqui (cjsg,
-# cjpg); o de lista de códigos (TSE) fica em SEM_LEITURA.
-LEITURAS |= {
-    (sigla, endpoint): _lote(sigla, lote.origem, endpoint)
-    for sigla, endpoint in OUTPUT_SCHEMAS
-    if (lote := lote_do_endpoint(raspadores()[sigla], endpoint)) and (sigla, lote.origem) in LEITURAS
-}
+from tests.schemas._registro import OUTPUT_SCHEMAS, resolve
 
 # Endpoints sem sample que o parser leia sozinho. Motivo obrigatório.
 SEM_LEITURA: dict[tuple[str, str], str] = {
@@ -168,7 +130,6 @@ def _colunas(resultado: Any) -> set[str]:
     raise TypeError(f"parser devolveu {type(resultado).__name__}, sem colunas")
 
 
-@cache
 def colunas_entregues(tribunal: str, endpoint: str) -> dict[str, frozenset[str]]:
     """Coluna -> arquivos de sample em que ela aparece."""
     onde: dict[str, set[str]] = {}
@@ -205,7 +166,7 @@ def test_colunas_entregues_sem_nome_deprecado(tribunal, endpoint):
     )
 
 
-def _nao_declaradas(tribunal: str, endpoint: str) -> list[str]:
+def _nao_declaradas(tribunal: str, endpoint: str, entregues: Mapping[str, frozenset[str]]) -> list[str]:
     """Colunas entregues fora do Output, de AUXILIARES_NAO_DECLARADAS e de SINONIMOS_TOLERADOS.
 
     Coluna com ``_`` inicial nao conta: o pydantic nao aceita campo assim.
@@ -214,7 +175,7 @@ def _nao_declaradas(tribunal: str, endpoint: str) -> list[str]:
     auxiliares = AUXILIARES_NAO_DECLARADAS.get((tribunal, endpoint), {})
     return [
         coluna
-        for coluna in sorted(colunas_entregues(tribunal, endpoint))
+        for coluna in sorted(entregues)
         if not coluna.startswith("_")
         and coluna not in declaradas
         and coluna not in auxiliares
@@ -229,7 +190,7 @@ def test_colunas_entregues_estao_declaradas(tribunal, endpoint):
     class_name = OUTPUT_SCHEMAS[(tribunal, endpoint)][1]
     entregues = colunas_entregues(tribunal, endpoint)
     fora = [
-        f"{coluna} (em {_onde(entregues, coluna)})" for coluna in _nao_declaradas(tribunal, endpoint)
+        f"{coluna} (em {_onde(entregues, coluna)})" for coluna in _nao_declaradas(tribunal, endpoint, entregues)
     ]
     assert not fora, (
         f"{tribunal}.{endpoint} entrega colunas que {class_name} não declara:\n * "
@@ -273,10 +234,14 @@ def test_excecoes_ainda_sao_necessarias():
     orfas = [
         f"SO_NOMES_DEPRECADOS: {chave}" for chave in SO_NOMES_DEPRECADOS if chave not in LEITURAS
     ]
+    lidos = {*(chave for chave in SO_NOMES_DEPRECADOS if chave in LEITURAS), *AUXILIARES_NAO_DECLARADAS}
+    lidos |= {(tribunal, endpoint) for tribunal, endpoint, _ in SINONIMOS_TOLERADOS}
+    entregues = {chave: colunas_entregues(*chave) for chave in lidos}  # um endpoint lido uma vez por teste
     orfas += [
         f"SO_NOMES_DEPRECADOS: {tribunal}.{endpoint} (toda coluna entregue já está declarada)"
         for tribunal, endpoint in SO_NOMES_DEPRECADOS
-        if (tribunal, endpoint) in LEITURAS and not _nao_declaradas(tribunal, endpoint)
+        if (tribunal, endpoint) in LEITURAS
+        and not _nao_declaradas(tribunal, endpoint, entregues[(tribunal, endpoint)])
     ]
     for (tribunal, endpoint), leitura in LEITURAS.items():
         nomes = [arquivo.name for arquivo in _pasta(tribunal, endpoint, leitura).iterdir()]
@@ -286,13 +251,12 @@ def test_excecoes_ainda_sao_necessarias():
             if not fnmatch.filter(nomes, padrao)
         ]
     for (tribunal, endpoint), colunas in AUXILIARES_NAO_DECLARADAS.items():
-        entregues = colunas_entregues(tribunal, endpoint)
         orfas += [
             f"AUXILIARES_NAO_DECLARADAS: {tribunal}.{endpoint}.{coluna}"
-            for coluna in colunas if coluna not in entregues
+            for coluna in colunas if coluna not in entregues[(tribunal, endpoint)]
         ]
     for tribunal, endpoint, coluna in SINONIMOS_TOLERADOS:
-        if coluna not in colunas_entregues(tribunal, endpoint):
+        if coluna not in entregues[(tribunal, endpoint)]:
             orfas.append(f"SINONIMOS_TOLERADOS: {tribunal}.{endpoint}.{coluna}")
     assert not orfas, (
         "Exceções que já não fazem diferença nos samples (a correção provavelmente entrou; "

@@ -46,8 +46,9 @@ def test_tipo_decisao_ausente_avisa():
     assert df["tipo_decisao"].isna().all()
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def single_page() -> pd.DataFrame:
+    """Lido a cada teste: com ``scope="module"``, o mutmut ligaria ao parser só o primeiro que o pede."""
     return cjsg_parse_manager([load_sample("tjrr", "cjsg/single_page.html")])
 
 

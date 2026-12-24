@@ -6,7 +6,8 @@ Sem ``retomada``, a primeira passada e as novas passam por
 que passa por ``_raise_page_error``: a página de erro ou captcha com HTTP 200
 é recusada em todo caminho. Antes de #1089 fechar a área, as novas passadas
 tinham laço próprio, cuja conferência não via a página de captcha, e só o
-laço sem retomada refazia a busca perdida pela sessão.
+laço sem retomada refazia a busca perdida pela sessão. O gate de um laço e
+uma conferência fica em ``tests/_esaj/test_cjpg_um_laco_de_paginas_gates.py``.
 """
 from __future__ import annotations
 
@@ -15,30 +16,7 @@ import responses
 
 import juscraper as jus
 from juscraper.core.exceptions import ColetaParcialError
-from tests._ast_do_pacote import arvores_do_pacote, nome_chamado, nos_com_escopo
 from tests._esaj._portal_cjpg import N, PortalFalso
-
-LACOS = {
-    "ConferenciaDePaginas": ["courts/_esaj/cjpg_passadas.py:PassadasDoCjpg._percorrer"],
-    "paginas_restantes": ["courts/_esaj/cjpg_passadas.py:PassadasDoCjpg._percorrer"],
-    "conferir_itens": ["courts/_esaj/cjpg_passadas.py:PassadasDoCjpg._guardar_lida"],
-    "baixar_paginas_pedidas": ["courts/_esaj/cjpg_download.py:cjpg_download"],
-}
-"""Onde o cjpg monta a conferência, percorre as páginas e confere cada uma: um lugar para cada."""
-
-
-def test_um_laco_de_paginas_e_uma_conferencia_no_cjpg():
-    arvores = arvores_do_pacote()
-    achados: dict[str, list[str]] = {}
-    for rel in sorted(rel for rel in arvores if rel.startswith("courts/_esaj/cjpg")):
-        for escopo, no, _ in nos_com_escopo(arvores[rel]):
-            if (nome := nome_chamado(no)) in {*LACOS, "conferir"}:
-                achados.setdefault(nome or "", []).append(f"{rel}:{escopo}")
-    assert achados == LACOS, (
-        "O cjpg ganhou outro laço de páginas ou outra conferência: passe as páginas por "
-        "PassadasDoCjpg._percorrer (sem retomada) ou pelo laço comum (com retomada), conferidas por ITENS_DO_CJPG."
-    )
-
 
 PAGINA_2_DE_CAPTCHA = {1: list(range(10)), 2: ("captcha", list(range(10, 20))), 3: [20]}
 

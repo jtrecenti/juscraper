@@ -1,7 +1,7 @@
 """O que o ``cjsg`` do TJRJ envia: corpos inteiros dos POSTs do formulário, headers e timeouts.
 
 Os corpos esperados são literais, e os campos ocultos são lidos do sample por
-uma expressão própria do teste, sem o ``build_cjsg_payload`` nem o
+``valor_oculto`` de ``tests/_helpers.py``, sem o ``build_cjsg_payload`` nem o
 ``extract_viewstate_fields`` do pacote (o ``_cjsg.py`` monta o corpo esperado
 com o próprio builder, e o matcher dele compara a biblioteca com ela mesma).
 """
@@ -16,18 +16,19 @@ import juscraper as jus
 from juscraper.core.exceptions import PaginaInesperadaError
 from juscraper.courts.tjrj.client import TJRJScraper
 from juscraper.courts.tjrj.download import FORM_URL, RESULT_URL
-from tests._helpers import corpo_form_enviado, corpo_json_enviado, load_sample, timeout_enviado, trocar
+from tests._helpers import (
+    corpo_form_enviado,
+    corpo_json_enviado,
+    load_sample,
+    sem_campo_oculto,
+    timeout_enviado,
+    trocar,
+    valor_oculto,
+)
 from tests.tjrj._cjsg import RESULTS_PAGE_URL, add_form_get, add_xhr, form_html
 
 _P = "ctl00$ContentPlaceHolder1$"
 _PALAVRAS_BLOQUEADAS = "A;ACIMA;COM;DA;DAS;DE;DO;DOS;E;EM;NA;NAS;NO;NOS;O;PARA;POR;SEM;SOB;SOBRE"
-
-
-def _oculto(html: str, nome: str) -> str:
-    """Valor do ``<input type="hidden">`` ``nome`` do sample."""
-    match = re.search(rf'<input type="hidden" name="{re.escape(nome)}" id="[^"]*" value="([^"]*)"', html)
-    assert match, nome
-    return match.group(1)
 
 
 def _corpo(html: str, **campos: str) -> dict[str, str]:
@@ -36,9 +37,9 @@ def _corpo(html: str, **campos: str) -> dict[str, str]:
         "__EVENTTARGET": f"{_P}btnPesquisar",
         "__EVENTARGUMENT": "",
         "__LASTFOCUS": "",
-        "__VIEWSTATE": _oculto(html, "__VIEWSTATE"),
+        "__VIEWSTATE": valor_oculto(html, "__VIEWSTATE"),
         "__VIEWSTATEGENERATOR": "17008992",
-        "__EVENTVALIDATION": _oculto(html, "__EVENTVALIDATION"),
+        "__EVENTVALIDATION": valor_oculto(html, "__EVENTVALIDATION"),
         f"{_P}hfListaPalavrasBloqueadas": _PALAVRAS_BLOQUEADAS,
         f"{_P}hfCodRamos": "",
         f"{_P}hfCodMags": "",
@@ -72,13 +73,6 @@ def _add_busca_sem_matcher() -> None:
     responses.add(responses.GET, RESULTS_PAGE_URL, body=b"", status=200)
 
 
-def _sem_campo_oculto(html: str, nome: str) -> str:
-    """``html`` sem o ``<input type="hidden">`` ``nome``."""
-    tag = re.search(rf'<input type="hidden" name="{re.escape(nome)}"[^>]*>', html)
-    assert tag, nome
-    return trocar(html, tag.group(0), "")
-
-
 def _no_select(html: str, campo: str, mudar: Callable[[str], str]) -> str:
     """``html`` com o bloco ``<select>`` de ``campo`` trocado por ``mudar(bloco)``."""
     bloco = re.search(rf'<select[^>]*name="{re.escape(_P + campo)}".*?</select>', html, re.DOTALL)
@@ -88,7 +82,7 @@ def _no_select(html: str, campo: str, mudar: Callable[[str], str]) -> str:
 
 def _sem_ocultos_opcionais(html: str) -> str:
     for nome in ("__VIEWSTATEGENERATOR", "__EVENTVALIDATION", f"{_P}hfListaPalavrasBloqueadas"):
-        html = _sem_campo_oculto(html, nome)
+        html = sem_campo_oculto(html, nome)
     return html
 
 

@@ -15,7 +15,6 @@ texto) ou ``nan`` (a tabela lida dos TRFs).
 """
 from __future__ import annotations
 
-import ast
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -26,7 +25,6 @@ import responses
 
 import juscraper as jus
 from juscraper.common.celula import celula_vazia
-from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 from tests._helpers import avisos_de_falha, relogio_do_intervalo
 from tests._numeros_de_processo_nas_consultas import CONSULTAS
 from tests.pdpj._raspador import FAKE_TOKEN
@@ -156,42 +154,3 @@ def test_tse_codigo_recusado_sai_sem_pedido_nem_espera(mocker, tmp_path):
     assert not rsps.calls
     assert pausas == []
     assert set(df["motivo_falha"]) == {"entrada_invalida"}
-
-
-def _motivo_entrada_invalida(arvore: ast.Module) -> list[int]:
-    """Linhas que escrevem o motivo ``entrada_invalida``: a constante (nome ou atributo) ou o literal."""
-    return [
-        no.lineno
-        for no in nos_da_arvore(arvore)
-        if (isinstance(no, ast.Name) and no.id == "MOTIVO_ENTRADA_INVALIDA")
-        or (isinstance(no, ast.Attribute) and no.attr == "MOTIVO_ENTRADA_INVALIDA")
-        or (isinstance(no, ast.Constant) and no.value == "entrada_invalida")
-    ]
-
-
-def test_entrada_invalida_so_pelo_laco_comum():
-    """O motivo ``entrada_invalida`` só sai do ``valido=`` do laço comum (``utils/consulta_em_lote.py``).
-
-    A consulta que devolvia o motivo por conta própria ficava dentro da espera
-    de ``sleep_time`` (STM, PDPJ) e repetia a conferência em cada raspador. A
-    conferência de uma linha no método público de um item levanta
-    ``EntradaInvalidaError``, cujo motivo é o de ``core/failures.py``, onde a constante se define.
-    """
-    fora = [
-        f"{modulo}:{linha}"
-        for modulo, arvore in arvores_do_pacote().items()
-        if modulo not in {"core/failures.py", "utils/consulta_em_lote.py"}
-        for linha in _motivo_entrada_invalida(arvore)
-    ]
-    assert not fora, f"Motivo entrada_invalida escrito fora do laço comum: {fora}"
-
-
-def test_gate_da_entrada_invalida_ve_cada_forma():
-    """O gate acha a constante importada, a do módulo e o literal, mas não o texto que só a cita."""
-    codigo = '''
-motivo = MOTIVO_ENTRADA_INVALIDA
-motivo = failures.MOTIVO_ENTRADA_INVALIDA
-motivo = "entrada_invalida"
-texto = "o item sai entrada_invalida, sem pedido"
-'''
-    assert _motivo_entrada_invalida(ast.parse(codigo)) == [2, 3, 4]

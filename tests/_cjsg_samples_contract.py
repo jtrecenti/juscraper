@@ -22,7 +22,7 @@ from tests.tjdft._cjsg_contract import CJSG_MIN_COLUMNS as COLUNAS_TJDFT
 from tests.tjdft._cjsg_contract import _add_page as pagina_tjdft
 from tests.tjes._cjsg_contract import _add_page as pagina_tjes
 from tests.tjmg._cjsg_contract import _add_search as busca_tjmg
-from tests.tjmg._helpers import add_captcha, add_dwr, add_form
+from tests.tjmg._helpers import add_sessao
 from tests.tjpa._cjsg_contract import _add_page as pagina_tjpa
 from tests.tjpb._cjsg_contract import _add_post as pagina_tjpb
 from tests.tjpb._helpers import add_get_classes
@@ -90,9 +90,7 @@ def _pagina_tjrn(pesquisa: str, numero: int, sample: str) -> None:
 
 
 def _inicio_tjmg(_pesquisa: str) -> None:
-    add_form()
-    add_captcha()
-    add_dwr()
+    add_sessao()
 
 
 def _inicio_tjpr(_pesquisa: str) -> None:
