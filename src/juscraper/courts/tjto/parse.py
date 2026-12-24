@@ -4,7 +4,16 @@ import re
 import pandas as pd
 
 from juscraper.common.avisos import avisar
-from juscraper.core.html import HtmlElement, css_first, css_select, element_text, parse_html
+from juscraper.common.texto import html_para_texto
+from juscraper.core.html import (
+    HtmlElement,
+    css_first,
+    css_select,
+    element_text,
+    inner_html,
+    parse_html,
+    remover_elemento,
+)
 from juscraper.core.tabelas import coerce_br_date_columns
 
 
@@ -45,6 +54,35 @@ def _extract_table_fields(container: HtmlElement) -> dict:
     return fields
 
 
+def _rodape(conteudo: HtmlElement) -> HtmlElement | None:
+    """O rodapé de citação dos acórdãos: o ``<b>`` que fecha ``div.content_ementa`` e começa por "(TJTO"."""
+    ultimo = conteudo[-1] if len(conteudo) else None
+    if ultimo is None or ultimo.tag != "b" or not element_text(ultimo, strip=True).startswith("(TJTO"):
+        return None
+    return ultimo
+
+
+def _texto(conteudo: HtmlElement, *, acordao: bool) -> str | None:
+    """O texto de ``div.content_ementa``; nos acórdãos, sem o "1" solto e o rodapé de citação.
+
+    Nos acórdãos, o portal fecha a ementa com um "1" solto e o rodapé
+    ``<b>(TJTO , Classe, processo, Rel. ..., julgado em ...)</b>``, que o
+    ``ementa.php`` devolve à parte, em ``rodape_ementa``. Sem os dois, o texto é
+    o ``ementa`` do ``ementa.php`` (conferido nas amostras de 22/12/2026). Nas
+    decisões monocráticas e nas sentenças, o texto é a decisão inteira, até a
+    assinatura, e fica como veio.
+    """
+    rodape = _rodape(conteudo) if acordao else None
+    if rodape is not None:
+        remover_elemento(rodape)
+    texto = html_para_texto(inner_html(conteudo))
+    # O "1" solto veio colado à ementa em todos os 99 acórdãos das amostras: se o
+    # portal deixar de mandá-lo, a ementa que termina no dígito 1 o perde.
+    if rodape is not None and texto and texto.endswith("1"):
+        texto = texto[:-1].rstrip()
+    return texto or None
+
+
 def _documentos(doc: HtmlElement) -> list[HtmlElement] | None:
     """Os documentos (``.container.align-self-center``) do painel ``.panel-document``; ``None`` sem o painel."""
     panel = css_first(doc, ".panel-document")
@@ -70,8 +108,9 @@ def ids_dos_documentos(html: str) -> tuple[str, ...] | None:
 # Colunas na ordem do DataFrame, para a busca sem resultado também as trazer.
 _COLUNAS = [
     "processo", "uuid", "classe", "tipo_julgamento", "assunto", "competencia",
-    "relator", "data_autuacao", "data_julgamento", "processo_link",
+    "relator", "data_autuacao", "data_julgamento", "processo_link", "ementa", "inteiro_teor",
 ]
+
 
 #: Rótulo da tabela de cada documento -> coluna. No 2º grau o magistrado vem
 #: como "Relator"; no 1º grau (``cjpg``), como "Juiz" (17/12/2026).
@@ -87,16 +126,33 @@ _ROTULOS = {
 }
 
 
+#: ``type_minuta`` de cada ``tipo_documento``, no corpo da busca e nas abas da página.
+TYPE_MINUTA_MAP = {
+    "acordaos": "1",
+    "decisoes": "2",
+    "sentencas": "3",
+}
+
+
+def _aba_ativa(doc: HtmlElement) -> str | None:
+    """O ``type_minuta`` da aba ativa (:data:`TYPE_MINUTA_MAP`); ``None`` sem ela."""
+    ativa = css_first(doc, "li[type_minuta] a.active")
+    pai = ativa.getparent() if ativa is not None else None
+    return pai.get("type_minuta") if pai is not None else None
+
+
 def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
     """Os resultados de uma página, um dicionário por documento.
 
     Acrescenta a ``desconhecidos`` os rótulos da tabela fora de :data:`_ROTULOS`,
     cujo valor não vai para nenhuma coluna.
     """
-    containers = _documentos(parse_html(html)) or []
+    doc = parse_html(html)
+    aba = _aba_ativa(doc)
+    containers = _documentos(doc) or []
     results = []
     for container in containers:
-        resultado = dict.fromkeys(_ROTULOS.values(), "")
+        resultado: dict[str, str | None] = dict.fromkeys(_ROTULOS.values(), "")
         for rotulo, valor in _extract_table_fields(container).items():
             coluna = _ROTULOS.get(rotulo)
             if coluna is None:
@@ -108,6 +164,15 @@ def _parse_single_page(html: str, desconhecidos: set[str]) -> list[dict]:
             uuid=_extract_uuid(container),
             processo_link=_extract_processo_link(container),
         )
+        # Nos acórdãos, o texto é a ementa; nas outras abas, a decisão inteira.
+        # Sem a aba ativa, o rodapé de citação, que só os acórdãos têm, decide.
+        conteudo = css_first(container, ".content_ementa")
+        if aba is not None:
+            acordao = aba == TYPE_MINUTA_MAP["acordaos"]
+        else:
+            acordao = conteudo is not None and _rodape(conteudo) is not None
+        texto = None if conteudo is None else _texto(conteudo, acordao=acordao)
+        resultado.update(ementa=texto if acordao else None, inteiro_teor=None if acordao else texto)
         results.append(resultado)
     return results
 
