@@ -250,6 +250,14 @@ def test_valor_que_nao_e_html_em_base64_fica_no_json(documento: str) -> None:
     assert separar_base64(_SAMPLE_COM_BASE64, texto) == (texto, [])
 
 
+def test_campo_base64_em_lista_reprova() -> None:
+    """O HTML em Base64 dentro de uma lista não seria lido: a separação recusa, em vez de deixá-lo sem conferência."""
+    texto = json.dumps({"documento_text": [base64.b64encode(b"<p>APELANTE: JOANA</p>").decode()]})
+
+    with pytest.raises(RuntimeError, match="documento_text vem em lista"):
+        separar_base64(_SAMPLE_COM_BASE64, texto)
+
+
 def test_html_em_base64_sem_troca_volta_byte_a_byte() -> None:
     """Sem nome a trocar, o valor fica como estava, com as quebras de linha do Base64."""
     documento = base64.encodebytes(("<p>" + "Ação de cobrança. " * 20 + "</p>").encode("latin-1")).decode("ascii")
@@ -259,6 +267,7 @@ def test_html_em_base64_sem_troca_volta_byte_a_byte() -> None:
 
     assert len(embutidos) == 1
     assert embutidos[0].encoding == "latin-1"
+    assert json.loads(moldura)  # os extratores e o texto neutro leem o JSON sem o Base64
     assert juntar_base64(moldura, [embutidos[0].recodificado(embutidos[0].texto)]) == texto
     conteudo = texto.encode()
     assert pseudonimizar_lote({_SAMPLE_COM_BASE64: conteudo})[_SAMPLE_COM_BASE64] == conteudo

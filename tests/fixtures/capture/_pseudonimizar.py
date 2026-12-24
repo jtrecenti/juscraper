@@ -1238,8 +1238,9 @@ def ler(conteudo: bytes) -> tuple[str, str]:
         return conteudo.decode("latin-1"), "latin-1"
 
 
-_MARCA_DO_BASE64 = "\x00"
-"""Fica no lugar de cada valor em Base64 do JSON enquanto o resto se troca; JSON válido não tem o caractere cru."""
+_MARCA_DO_BASE64 = '"__html_em_base64__"'
+"""Fica no lugar de cada valor em Base64 do JSON enquanto o resto se troca: o JSON continua válido para os extratores
+e o texto neutro (:func:`neutro_json`), e a marca, em minúsculas, não parece nome."""
 
 
 @dataclass(frozen=True)
@@ -1272,6 +1273,13 @@ def _campos_json(chaves: tuple[str, ...]) -> re.Pattern[str]:
     return re.compile(rf'("(?:{nomes})"\s*:\s*)"((?:[^"\\]|\\.)*)"')
 
 
+@cache
+def _campo_em_lista(chaves: tuple[str, ...]) -> re.Pattern[str]:
+    """O ``"chave": [`` de uma das ``chaves`` no texto do JSON."""
+    nomes = "|".join(re.escape(chave) for chave in chaves)
+    return re.compile(rf'"({nomes})"\s*:\s*\[')
+
+
 def _html_em_base64(literal: str) -> Base64Embutido | None:
     """O HTML que o valor JSON ``literal`` traz em Base64; ``None`` se não é Base64 ou não dá um HTML."""
     try:
@@ -1290,6 +1298,9 @@ def separar_base64(caminho: Path, texto: str) -> tuple[str, list[Base64Embutido]
 
     O valor que não é Base64 (o texto puro, o Base64 cortado pela captura em
     ``"..."``) ou que não dá um HTML fica no JSON. :func:`juntar_base64` desfaz a separação.
+
+    Raises:
+        RuntimeError: Um dos campos vem em lista (``"documento_text": [...]``), que a separação não lê.
     """
     chaves = tuple(sorted({chave for familia in familias_de(caminho) for chave in familia.campos_base64}))
     if not chaves or _MARCA_DO_BASE64 in texto:
@@ -1301,8 +1312,10 @@ def separar_base64(caminho: Path, texto: str) -> tuple[str, list[Base64Embutido]
         if embutido is None:
             return achado.group(0)
         embutidos.append(embutido)
-        return f'{achado.group(1)}"{_MARCA_DO_BASE64}"'
+        return achado.group(1) + _MARCA_DO_BASE64
 
+    if lista := _campo_em_lista(chaves).search(texto):
+        raise RuntimeError(f"{caminho.name}: {lista.group(1)} vem em lista, e o HTML em Base64 dele não seria lido")
     return _campos_json(chaves).sub(separar, texto), embutidos
 
 
@@ -1311,7 +1324,7 @@ def juntar_base64(moldura: str, valores: list[str]) -> str:
     pedacos = moldura.split(_MARCA_DO_BASE64)
     if len(pedacos) != len(valores) + 1:
         raise RuntimeError(f"{len(pedacos) - 1} marcas de Base64 no texto para {len(valores)} valores")
-    return pedacos[0] + "".join(valor + pedaco for valor, pedaco in zip(valores, pedacos[1:], strict=True))
+    return pedacos[0] + "".join(f'"{valor}"{pedaco}' for valor, pedaco in zip(valores, pedacos[1:], strict=True))
 
 
 def _textos(separado: tuple[str, list[Base64Embutido]]) -> list[str]:

@@ -253,7 +253,7 @@ _SEM_TEXTO_RE = re.compile(
 # A tag cortada no fim do texto (``'<p dir="ltr" s...'``). Só pode começar no último
 # ``<``, e é procurada só ali: tentada a cada ``<``, ela percorria até o ``>`` cada
 # atributo ``data:...;base64,`` de imagem, com vários MB no inteiro teor do TJRS.
-_TAG_CORTADA_RE = re.compile(r"<[a-zA-Z/?][^<>\n]*\Z")
+_TAG_CORTADA_RE = re.compile(r"<(?:[a-zA-Z/]|\?[a-zA-Z])[^<>\n]*\Z")
 # Tags de bloco e ``<br>``, que abrem uma linha nova; ``<td>``/``<th>`` separam
 # células com espaço. As demais (``<b>``, ``<span>``, ``<font>``...) somem sem
 # deixar espaço, como no navegador: ``"<b>dano</b>,"`` vira ``"dano,"``.
@@ -264,10 +264,10 @@ _BLOCOS = (
 )
 _TAG_BLOCO_RE = re.compile(rf"</?(?:{_BLOCOS})\b[^>]*>", re.IGNORECASE)
 _TAG_CELULA_RE = re.compile(r"</?t[dh]\b[^>]*>", re.IGNORECASE)
-# Só ``<`` seguido de letra, ``/``, ``!`` ou ``?`` abre tag: ``"(<18 anos)"`` fica. O ``?`` abre a
-# instrução de processamento, que o navegador não mostra: ``<?xml version="1.0"?>``, que abre cada
-# peça do eproc do TJRS, e o ``<?xml:namespace prefix = o ... />`` do HTML do Word.
-_TAG_ABERTA_RE = re.compile(r"<[a-zA-Z/!?][^<>]*>")
+# Só ``<`` seguido de letra, ``/``, ``!`` ou ``?`` e letra abre tag: ``"(<18 anos)"`` e ``"<?>"`` ficam.
+# O ``<?`` abre a instrução de processamento, que o navegador não mostra: ``<?xml version="1.0"?>``,
+# que abre cada peça do eproc do TJRS, e o ``<?xml:namespace prefix = o ... />`` do HTML do Word.
+_TAG_ABERTA_RE = re.compile(r"<(?:[a-zA-Z/!]|\?[a-zA-Z])[^<>]*>")
 # Marca o fim de linha até o fim da limpeza, para que o ``\n`` do código-fonte
 # e o de ``&#10;`` contem como espaço.
 _SEPARADOR_DE_LINHA = "\x00"

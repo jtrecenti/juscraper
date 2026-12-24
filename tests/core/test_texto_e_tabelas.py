@@ -235,8 +235,10 @@ class TestHtmlParaTexto:
     def test_instrucao_de_processamento_cortada_no_fim(self):
         assert html_para_texto('<p>Texto.</p><?xml versi') == "Texto."
 
-    def test_interrogacao_depois_de_menor_que_sem_fechar_fica(self):
-        assert html_para_texto("<p>a <? b</p>") == "a <? b"
+    @pytest.mark.parametrize("texto", ["a <? b", "valor <?> 100 e x > y", "fim (<?"])
+    def test_interrogacao_sem_letra_depois_fica(self, texto):
+        assert html_para_texto(f"<p>{texto}</p>") == texto
+        assert clean_html(texto) == texto
 
     def test_celulas_separadas_por_espaco(self):
         assert html_para_texto("<table><tr><td>a</td><td>b</td></tr><tr><td>c</td></tr></table>") == "a b\nc"
