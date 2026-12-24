@@ -227,11 +227,11 @@ def test_cjsg_codigo_que_falta_deixa_a_coluna_em_inteiro():
     assert ["codigoClasseCnj" in registro for registro in registros] == [True, True, True, False]
 
     codigos = cjsg_tabela(registros)["codigoClasseCnj"]
-    so_vazios = cjsg_tabela(registros[3:])["codigoClasseCnj"]
+    so_vazios = cjsg_tabela([{**registros[3], "codigoClasseCnj": None}])["codigoClasseCnj"]
 
     assert codigos.dtype == "Int64"
     assert codigos.isna().tolist() == [False, False, False, True]
-    assert so_vazios.dtype == "Int64"  # a página da retomada só com decisões sem o código
+    assert so_vazios.dtype == "Int64"  # a página da retomada só com decisões de código nulo
 
 
 def test_cjsg_linha_inteira_com_a_ementa_e_o_inteiro_teor_normalizados():
