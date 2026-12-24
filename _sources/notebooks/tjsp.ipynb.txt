@@ -79,7 +79,7 @@
    "source": [
     "### Buscar no eproc com `fonte`\n",
     "\n",
-    "A tabela ganha a coluna `fonte` (`\"esaj\"` ou `\"eproc\"`). As colunas do eproc são as do eSAJ quando há equivalente (`id_processo` e `vara` no `cjpg`; `processo`, `orgao_julgador` e `relator` no `cjsg`), mais `id_jurisprudencia`, o identificador do documento no eproc, e `tipo_documento`. Com `\"ambos\"`, as duas tabelas vêm uma embaixo da outra, e a coluna que só uma fonte tem fica vazia na outra.\n",
+    "A tabela ganha a coluna `fonte` (`\"esaj\"` ou `\"eproc\"`). As colunas do eproc são as do eSAJ quando há equivalente (`processo` e `vara` no `cjpg`; `processo`, `orgao_julgador` e `relator` no `cjsg`), mais `id_jurisprudencia`, o identificador do documento no eproc, e `tipo_documento`. Com `\"ambos\"`, as duas tabelas vêm uma embaixo da outra, e a coluna que só uma fonte tem fica vazia na outra.\n",
     "\n",
     "O eproc entrega 100 decisões por página, e só a primeira página é estável. Para trazer a busca inteira, o juscraper a parte por dia e, no dia com mais de 100 decisões, pelo órgão julgador, pela classe, pelo assunto e pelo relator, e confere cada pedaço contra a contagem que o gerou. Uma semana de \"golpe do pix\" no 2º grau tem cerca de 125 acórdãos e sai em poucos pedidos. Os filtros que só o eSAJ entende (as árvores de classe, assunto, vara, comarca e órgão julgador) levantam `ValueError` com `fonte=\"eproc\"` ou `\"ambos\"`."
    ]
@@ -155,7 +155,7 @@
        "  <thead>\n",
        "    <tr style=\"text-align: right;\">\n",
        "      <th></th>\n",
-       "      <th>id_processo</th>\n",
+       "      <th>processo</th>\n",
        "      <th>classe</th>\n",
        "      <th>vara</th>\n",
        "      <th>relator</th>\n",
@@ -214,7 +214,7 @@
        "</div>"
       ],
       "text/plain": [
-       "                 id_processo                                  classe  \\\n",
+       "                    processo                                  classe  \\\n",
        "0  4002327-20.2026.8.26.0362  PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL   \n",
        "1  4019016-07.2026.8.26.0309  PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL   \n",
        "2  4000180-49.2025.8.26.0655  PROCEDIMENTO DO JUIZADO ESPECIAL CÍVEL   \n",
@@ -248,7 +248,7 @@
     "\n",
     "sentencas = tjsp.cjpg(\"golpe do pix\", fonte=\"eproc\",\n",
     "                      data_julgamento_inicio=\"03/11/2026\", data_julgamento_fim=\"03/11/2026\")\n",
-    "sentencas[[\"id_processo\", \"classe\", \"vara\", \"relator\", \"data_julgamento\", \"fonte\"]].head()"
+    "sentencas[[\"processo\", \"classe\", \"vara\", \"relator\", \"data_julgamento\", \"fonte\"]].head()"
    ]
   },
   {
@@ -276,7 +276,7 @@
     "A função devolve um `pandas.DataFrame` (uma tabela) com estas colunas principais:\n",
     "\n",
     "- `cd_processo`: código interno do processo\n",
-    "- `id_processo`: número do processo (formato CNJ)\n",
+    "- `processo`: número do processo (formato CNJ)\n",
     "- `classe`: classe processual\n",
     "- `assunto`: assunto do processo\n",
     "- `relator`: nome do juiz que proferiu a decisão\n",
@@ -336,7 +336,7 @@
        "      <th>cd_foro</th>\n",
        "      <th>nm_alias</th>\n",
        "      <th>cd_documento</th>\n",
-       "      <th>id_processo</th>\n",
+       "      <th>processo</th>\n",
        "      <th>classe</th>\n",
        "      <th>assunto</th>\n",
        "      <th>relator</th>\n",
@@ -405,7 +405,7 @@
        "</div>"
       ],
       "text/plain": [
-       "     cd_processo cd_foro nm_alias cd_documento                id_processo  \\\n",
+       "     cd_processo cd_foro nm_alias cd_documento                   processo  \\\n",
        "0  DE000BJ3W0000     482     None    113102799  1502845-71.2022.8.26.0482   \n",
        "1  GV0001GRC0000     607     None    107727324  1500036-87.2023.8.26.0607   \n",
        "2  DE000F0UU0000     482     None    113100750  1502793-70.2025.8.26.0482   \n",
@@ -686,7 +686,7 @@
     "\n",
     "### Parâmetros principais\n",
     "\n",
-    "- `id_processo` (str): número do processo no formato CNJ (ex.: \"1000149-71.2024.8.26.0346\")\n",
+    "- `id_cnj` (str): número do processo no formato CNJ (ex.: \"1000149-71.2024.8.26.0346\")\n",
     "\n",
     "### Retorno\n",
     "\n",
@@ -719,7 +719,7 @@
        "{'basicos':                                            file_path  \\\n",
        " 0  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn...   \n",
        " \n",
-       "                  id_processo                    classe  \\\n",
+       "                     processo                    classe  \\\n",
        " 0  1000149-71.2024.8.26.0346  Procedimento Comum Cível   \n",
        " \n",
        "                           assunto                  foro               vara  \\\n",
@@ -910,7 +910,7 @@
     "\n",
     "### Parâmetros principais\n",
     "\n",
-    "- `id_processo` (str ou list): número(s) do processo no formato CNJ. Pode ser um texto só ou uma lista de textos, para consultar vários processos de uma vez.\n",
+    "- `id_cnj` (str ou list): número(s) do processo no formato CNJ. Pode ser um texto só ou uma lista de textos, para consultar vários processos de uma vez.\n",
     "\n",
     "### Retorno\n",
     "\n",

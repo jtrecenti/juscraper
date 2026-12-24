@@ -1267,6 +1267,86 @@ argumento passa a emitir <code class="docutils literal notranslate"><span class=
 da chamada: <code class="docutils literal notranslate"><span class="pre">tjmt.cjsg_parse(brutos)</span></code>. O filtro <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> do <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> e
 do <code class="docutils literal notranslate"><span class="pre">cjsg_download</span></code>, que escolhe o que a API busca, continua valendo.</p>
 </section>
+<section id="o-numero-do-processo-em-processo-no-formato-cnj-em-todo-lugar-depois-da-0-7-0">
+<h3>O número do processo em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ, em todo lugar (depois da 0.7.0)<a class="headerlink" href="#o-numero-do-processo-em-processo-no-formato-cnj-em-todo-lugar-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
+<p>O número do processo sai na coluna <code class="docutils literal notranslate"><span class="pre">processo</span></code>, com a máscara do CNJ
+(<code class="docutils literal notranslate"><span class="pre">1000149-71.2024.8.26.0346</span></code>), como no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code> dos tribunais e no ComunicaCNJ.
+Assim, as tabelas dos tribunais e dos agregadores se juntam pelo número sem
+renomear colunas (#12).</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Onde</p></th>
+<th class="head"><p>Antes</p></th>
+<th class="head"><p>Depois</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, <code class="docutils literal notranslate"><span class="pre">cjpg_parse</span></code> e <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> do TJSP e do TJMS</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">id_processo</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">processo</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">cpopg</span></code> e <code class="docutils literal notranslate"><span class="pre">cpopg_parse</span></code> do TJSP, TJAC, TJAL, TJAM, TJCE e TJMS (tabela <code class="docutils literal notranslate"><span class="pre">basicos</span></code>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">id_processo</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">processo</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>DataJud <code class="docutils literal notranslate"><span class="pre">listar_processos</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">numeroProcesso</span></code>, só com os dígitos</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>, com a máscara</p></td>
+</tr>
+<tr class="row-odd"><td><p>JusBR <code class="docutils literal notranslate"><span class="pre">download_documents</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>, só com os dígitos</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>, com a máscara</p></td>
+</tr>
+<tr class="row-even"><td><p>JusBR <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>; PDPJ <code class="docutils literal notranslate"><span class="pre">cpopg</span></code>, <code class="docutils literal notranslate"><span class="pre">existe</span></code>, <code class="docutils literal notranslate"><span class="pre">documentos</span></code>, <code class="docutils literal notranslate"><span class="pre">movimentos</span></code> e <code class="docutils literal notranslate"><span class="pre">partes</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>, só com os dígitos</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>, com a máscara</p></td>
+</tr>
+<tr class="row-odd"><td><p>PDPJ <code class="docutils literal notranslate"><span class="pre">pesquisa</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">numero_processo</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">processo</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Os filtros não mudam: <code class="docutils literal notranslate"><span class="pre">id_processo</span></code> no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>, <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> no DataJud e
+no PDPJ. No JusBR, <code class="docutils literal notranslate"><span class="pre">processo_pesquisado</span></code> continua com o número como foi
+consultado, e, no PDPJ, <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> continua com o número que a API
+devolve. O número sem 20 dígitos, e o número pedido que não é um CNJ válido,
+saem como vieram. O <code class="docutils literal notranslate"><span class="pre">id_processo</span></code> do STM é o código interno do processo no
+portal, e não o número CNJ: ele não muda.</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="c1"># Antes</span>
+<span class="n">cjpg</span><span class="p">[</span><span class="s2">"id_processo"</span><span class="p">]</span>
+<span class="n">processos</span><span class="p">[</span><span class="s2">"numeroProcesso"</span><span class="p">]</span>  <span class="c1"># DataJud: "10004132220178260415"</span>
+
+<span class="c1"># Depois</span>
+<span class="n">cjpg</span><span class="p">[</span><span class="s2">"processo"</span><span class="p">]</span>
+<span class="n">processos</span><span class="p">[</span><span class="s2">"processo"</span><span class="p">]</span>  <span class="c1"># "1000413-22.2017.8.26.0415"</span>
+
+<span class="c1"># Para voltar a ter só os dígitos</span>
+<span class="n">processos</span><span class="p">[</span><span class="s2">"processo"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span><span class="sa">r</span><span class="s2">"\D"</span><span class="p">,</span> <span class="s2">""</span><span class="p">,</span> <span class="n">regex</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="c1"># Tabelas salvas antes da mudança (de CSV, leia com dtype=str, para não perder</span>
+<span class="c1"># os zeros à esquerda). Troque "id_processo" pelo nome antigo da tabela.</span>
+<span class="k">if</span> <span class="s2">"processo"</span> <span class="ow">in</span> <span class="n">df</span><span class="p">:</span>  <span class="c1"># retomada com tabelas de antes e de depois da mudança</span>
+    <span class="n">df</span><span class="p">[</span><span class="s2">"processo"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"processo"</span><span class="p">]</span><span class="o">.</span><span class="n">fillna</span><span class="p">(</span><span class="n">df</span><span class="o">.</span><span class="n">pop</span><span class="p">(</span><span class="s2">"id_processo"</span><span class="p">))</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="n">df</span> <span class="o">=</span> <span class="n">df</span><span class="o">.</span><span class="n">rename</span><span class="p">(</span><span class="n">columns</span><span class="o">=</span><span class="p">{</span><span class="s2">"id_processo"</span><span class="p">:</span> <span class="s2">"processo"</span><span class="p">})</span>
+<span class="n">df</span><span class="p">[</span><span class="s2">"processo"</span><span class="p">]</span> <span class="o">=</span> <span class="n">df</span><span class="p">[</span><span class="s2">"processo"</span><span class="p">]</span><span class="o">.</span><span class="n">str</span><span class="o">.</span><span class="n">replace</span><span class="p">(</span>
+    <span class="sa">r</span><span class="s2">"^(\d</span><span class="si">{7}</span><span class="s2">)(\d</span><span class="si">{2}</span><span class="s2">)(\d</span><span class="si">{4}</span><span class="s2">)(\d)(\d</span><span class="si">{2}</span><span class="s2">)(\d</span><span class="si">{4}</span><span class="s2">)$"</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"\1-\2.\3.\4.\5.\6"</span><span class="p">,</span> <span class="n">regex</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+</pre></div>
+</div>
+<p>Os downloads em lote aceitam as tabelas salvas antes: o <code class="docutils literal notranslate"><span class="pre">baixar_sentencas</span></code> lê
+os códigos <code class="docutils literal notranslate"><span class="pre">cd_*</span></code>, e não o número, e o <code class="docutils literal notranslate"><span class="pre">download_documents</span></code> do JusBR e do PDPJ
+aceita o número com ou sem a máscara. A pasta de <code class="docutils literal notranslate"><span class="pre">retomada</span></code> guarda as tabelas
+já lidas: numa pasta começada antes da mudança, elas continuam com o nome e o
+formato antigos, e só as novas saem como acima. Colete numa pasta nova ou junte
+as colunas como acima. No <code class="docutils literal notranslate"><span class="pre">download_documents</span></code> do JusBR e do PDPJ, a pasta
+começada com a tabela de um <code class="docutils literal notranslate"><span class="pre">cpopg</span></code> ou de um <code class="docutils literal notranslate"><span class="pre">documentos</span></code> anterior é recusada
+(<code class="docutils literal notranslate"><span class="pre">PastaRecusadaError</span></code>) com a tabela coletada de novo, porque o número mudou:
+retome com a tabela salva antes ou comece numa pasta nova.</p>
+</section>
 <section id="comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0">
 <h3>ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>: de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> para <code class="docutils literal notranslate"><span class="pre">processo</span></code> (depois da 0.7.0)<a class="headerlink" href="#comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0" title="Link para este cabeçalho">¶</a></h3>
 <p>O número do processo sai na coluna <code class="docutils literal notranslate"><span class="pre">processo</span></code>, o nome usado pelas buscas dos
@@ -2592,7 +2672,7 @@ inteiro) em vez de um <code class="docutils literal notranslate"><span class="pr
 <code class="docutils literal notranslate"><span class="pre">auto_chunk=True</span></code> (padrão), <code class="docutils literal notranslate"><span class="pre">count_only</span></code> percorre as janelas sem
 sobreposição produzidas por <code class="docutils literal notranslate"><span class="pre">iter_date_windows</span></code> e <strong>soma</strong> as contagens de
 cada janela. A soma é bruta: a etapa que tira as repetições pela chave
-<code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> / <code class="docutils literal notranslate"><span class="pre">id_processo</span></code> no caminho normal não se aplica aqui. Por isso,
+<code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> / <code class="docutils literal notranslate"><span class="pre">cd_documento</span></code> no caminho normal não se aplica aqui. Por isso,
 o número devolvido pode ser um pouco maior que <code class="docutils literal notranslate"><span class="pre">len(cjsg(...))</span></code> quando um
 documento é publicado de novo em outra janela (o mesmo <code class="docutils literal notranslate"><span class="pre">cd_acordao</span></code> em duas
 janelas). Para a maioria dos usos de estimativa, é isso o que se quer: a
@@ -3420,6 +3500,7 @@ de acesso, vencido) mantêm um laço de novas tentativas próprio em
 <li><a class="reference internal" href="#processos-agregadores-e-stm-datas-em-date-com-a-hora-em-data-hora-depois-da-0-7-0">Processos, agregadores e STM: datas em <code class="docutils literal notranslate"><span class="pre">date</span></code>, com a hora em <code class="docutils literal notranslate"><span class="pre">data_hora*</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#hora-com-fuso-o-dia-e-a-hora-de-brasilia-depois-da-0-7-0">Hora com fuso: o dia e a hora de Brasília (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjmt-cjsg-parse-tipo-consulta-deprecado-depois-da-0-7-0">TJMT <code class="docutils literal notranslate"><span class="pre">cjsg_parse</span></code>: <code class="docutils literal notranslate"><span class="pre">tipo_consulta</span></code> deprecado (depois da 0.7.0)</a></li>
+<li><a class="reference internal" href="#o-numero-do-processo-em-processo-no-formato-cnj-em-todo-lugar-depois-da-0-7-0">O número do processo em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ, em todo lugar (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#comunicacnj-listar-comunicacoes-de-numero-processo-para-processo-depois-da-0-7-0">ComunicaCNJ <code class="docutils literal notranslate"><span class="pre">listar_comunicacoes</span></code>: de <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code> para <code class="docutils literal notranslate"><span class="pre">processo</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#tjro-cjsg-o-documento-inteiro-em-inteiro-teor-depois-da-0-7-0">TJRO <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>: o documento inteiro em <code class="docutils literal notranslate"><span class="pre">inteiro_teor</span></code> (depois da 0.7.0)</a></li>
 <li><a class="reference internal" href="#modulos-de-reexportacao-run-chunked-search-e-outros-nomes-removidos-depois-da-0-7-0">Módulos de reexportação, <code class="docutils literal notranslate"><span class="pre">run_chunked_search</span></code> e outros nomes removidos (depois da 0.7.0)</a></li>

@@ -598,7 +598,7 @@
        "      <th>cd_foro</th>\n",
        "      <th>nm_alias</th>\n",
        "      <th>cd_documento</th>\n",
-       "      <th>id_processo</th>\n",
+       "      <th>processo</th>\n",
        "      <th>classe</th>\n",
        "      <th>assunto</th>\n",
        "      <th>relator</th>\n",
@@ -663,7 +663,7 @@
        "</div>"
       ],
       "text/plain": [
-       "     cd_processo cd_foro nm_alias cd_documento                id_processo  \\\n",
+       "     cd_processo cd_foro nm_alias cd_documento                   processo  \\\n",
        "0  0I0008HJK0000      18    PG5MS    159273048  0800364-64.2026.8.12.0018   \n",
        "1  1I0000YYE0000      54    PG5MS    158785451  0800984-07.2022.8.12.0054   \n",
        "2  1I00011E80000      54    PG5MS    158711572  0900050-86.2024.8.12.0054   \n",
@@ -735,7 +735,7 @@
        "  <thead>\n",
        "    <tr style=\"text-align: right;\">\n",
        "      <th></th>\n",
-       "      <th>id_processo</th>\n",
+       "      <th>processo</th>\n",
        "      <th>caminho_sentenca</th>\n",
        "      <th>motivo_falha</th>\n",
        "    </tr>\n",
@@ -764,7 +764,7 @@
        "</div>"
       ],
       "text/plain": [
-       "                 id_processo  \\\n",
+       "                    processo  \\\n",
        "0  0800364-64.2026.8.12.0018   \n",
        "1  0800984-07.2022.8.12.0054   \n",
        "2  0900050-86.2024.8.12.0054   \n",
@@ -782,7 +782,7 @@
    ],
    "source": [
     "pdfs = tjms.baixar_sentencas(sentencas.head(3), diretorio=tmp)\n",
-    "pdfs[['id_processo', 'caminho_sentenca', 'motivo_falha']]"
+    "pdfs[['processo', 'caminho_sentenca', 'motivo_falha']]"
    ]
   },
   {
@@ -832,7 +832,7 @@
        "  <thead>\n",
        "    <tr style=\"text-align: right;\">\n",
        "      <th></th>\n",
-       "      <th>id_processo</th>\n",
+       "      <th>processo</th>\n",
        "      <th>classe</th>\n",
        "      <th>assunto</th>\n",
        "      <th>foro</th>\n",
@@ -864,7 +864,7 @@
        "</div>"
       ],
       "text/plain": [
-       "                 id_processo                    classe            assunto  \\\n",
+       "                    processo                    classe            assunto  \\\n",
        "0  0823846-34.2022.8.12.0001  Procedimento Comum Cível  Direito de Imagem   \n",
        "1  0000001-00.2024.8.12.0001                      None               None   \n",
        "\n",
@@ -880,7 +880,7 @@
    ],
    "source": [
     "processos = tjms.cpopg([\"0823846-34.2022.8.12.0001\", \"0000001-00.2024.8.12.0001\"])\n",
-    "processos[\"basicos\"][[\"id_processo\", \"classe\", \"assunto\", \"foro\", \"vara\", \"motivo_falha\"]]"
+    "processos[\"basicos\"][[\"processo\", \"classe\", \"assunto\", \"foro\", \"vara\", \"motivo_falha\"]]"
    ]
   },
   {

@@ -881,7 +881,7 @@ Files: ['cjsg_00001.html']
       <th>cd_foro</th>
       <th>nm_alias</th>
       <th>cd_documento</th>
-      <th>id_processo</th>
+      <th>processo</th>
       <th>classe</th>
       <th>assunto</th>
       <th>relator</th>
@@ -952,7 +952,7 @@ Files: ['cjsg_00001.html']
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">pdfs</span> <span class="o">=</span> <span class="n">tjms</span><span class="o">.</span><span class="n">baixar_sentencas</span><span class="p">(</span><span class="n">sentencas</span><span class="o">.</span><span class="n">head</span><span class="p">(</span><span class="mi">3</span><span class="p">),</span> <span class="n">diretorio</span><span class="o">=</span><span class="n">tmp</span><span class="p">)</span>
-<span class="n">pdfs</span><span class="p">[[</span><span class="s1">'id_processo'</span><span class="p">,</span> <span class="s1">'caminho_sentenca'</span><span class="p">,</span> <span class="s1">'motivo_falha'</span><span class="p">]]</span>
+<span class="n">pdfs</span><span class="p">[[</span><span class="s1">'processo'</span><span class="p">,</span> <span class="s1">'caminho_sentenca'</span><span class="p">,</span> <span class="s1">'motivo_falha'</span><span class="p">]]</span>
 </pre></div>
 </div>
 </div>
@@ -975,7 +975,7 @@ Files: ['cjsg_00001.html']
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>id_processo</th>
+      <th>processo</th>
       <th>caminho_sentenca</th>
       <th>motivo_falha</th>
     </tr>
@@ -1011,7 +1011,7 @@ Files: ['cjsg_00001.html']
 <div class="cell docutils container">
 <div class="cell_input docutils container">
 <div class="highlight-ipython3 notranslate"><div class="highlight"><pre><span></span><span class="n">processos</span> <span class="o">=</span> <span class="n">tjms</span><span class="o">.</span><span class="n">cpopg</span><span class="p">([</span><span class="s2">"0823846-34.2022.8.12.0001"</span><span class="p">,</span> <span class="s2">"0000001-00.2024.8.12.0001"</span><span class="p">])</span>
-<span class="n">processos</span><span class="p">[</span><span class="s2">"basicos"</span><span class="p">][[</span><span class="s2">"id_processo"</span><span class="p">,</span> <span class="s2">"classe"</span><span class="p">,</span> <span class="s2">"assunto"</span><span class="p">,</span> <span class="s2">"foro"</span><span class="p">,</span> <span class="s2">"vara"</span><span class="p">,</span> <span class="s2">"motivo_falha"</span><span class="p">]]</span>
+<span class="n">processos</span><span class="p">[</span><span class="s2">"basicos"</span><span class="p">][[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"classe"</span><span class="p">,</span> <span class="s2">"assunto"</span><span class="p">,</span> <span class="s2">"foro"</span><span class="p">,</span> <span class="s2">"vara"</span><span class="p">,</span> <span class="s2">"motivo_falha"</span><span class="p">]]</span>
 </pre></div>
 </div>
 </div>
@@ -1040,7 +1040,7 @@ Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>id_processo</th>
+      <th>processo</th>
       <th>classe</th>
       <th>assunto</th>
       <th>foro</th>

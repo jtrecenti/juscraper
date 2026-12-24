@@ -58,7 +58,7 @@ pdpj.existe([
 
 `cpopg(id_cnj)` chama `GET /processos/{numeroProcesso}` e devolve um DataFrame. Cada linha tem:
 
-- `processo`: CNJ pesquisado (só dígitos)
+- `processo`: CNJ pesquisado, no formato CNJ
 - `numero_processo`: CNJ formatado pela API (`NNNNNNN-DD.AAAA.J.TR.OOOO`)
 - `sigla_tribunal`, `segmento_justica`, `nivel_sigilo`, `data_atualizacao`
 - `detalhes`: dicionário completo da resposta (tramitações, classes, assuntos, partes etc.)
@@ -180,7 +180,7 @@ df_search = pdpj.pesquisa(
     numero_processo="10029886420194014100",
     paginas=1,
 )
-df_search[["numero_processo", "sigla_tribunal", "data_atualizacao", "data_ultimo_movimento"]]
+df_search[["processo", "sigla_tribunal", "data_atualizacao", "data_ultimo_movimento"]]
 ```
 
 ```ipython3

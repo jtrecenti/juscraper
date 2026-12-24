@@ -129,7 +129,7 @@ Processando documentos: 100%|██████████| 1/1 [00:00<00:00, 1
 
 ```ipython3
 pdfs = tjms.baixar_sentencas(sentencas.head(3), diretorio=tmp)
-pdfs[['id_processo', 'caminho_sentenca', 'motivo_falha']]
+pdfs[['processo', 'caminho_sentenca', 'motivo_falha']]
 ```
 
 ## Processos de primeiro grau (`cpopg`)
@@ -140,7 +140,7 @@ A busca exige, a cada processo, um token do Google reCAPTCHA v3 (um teste para b
 
 ```ipython3
 processos = tjms.cpopg(["0823846-34.2022.8.12.0001", "0000001-00.2024.8.12.0001"])
-processos["basicos"][["id_processo", "classe", "assunto", "foro", "vara", "motivo_falha"]]
+processos["basicos"][["processo", "classe", "assunto", "foro", "vara", "motivo_falha"]]
 ```
 
 ```myst-ansi

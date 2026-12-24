@@ -588,7 +588,11 @@ descarta as demais.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
-<dd class="field-even"><p>Uma linha por processo, com o <code class="docutils literal notranslate"><span class="pre">_source</span></code> do Elasticsearch em camelCase.</p>
+<dd class="field-even"><p><dl class="simple">
+<dt>Uma linha por processo, com o <code class="docutils literal notranslate"><span class="pre">_source</span></code> do Elasticsearch em camelCase,</dt><dd><p>menos o número do processo, que sai em <code class="docutils literal notranslate"><span class="pre">processo</span></code>, no formato CNJ.</p>
+</dd>
+</dl>
+</p>
 </dd>
 <dt class="field-odd">Levanta<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
@@ -666,7 +670,7 @@ descarta as demais.</p></li>
 <li><p><strong>ge</strong> = 10</p></li>
 <li><p><strong>le</strong> = 10000</p></li>
 <li><p><strong>gt</strong> = 0</p></li>
-<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7fac3160a2a0&gt;</p></li>
+<li><p><strong>func</strong> = &lt;function _reject_bool at 0x7f4a1d3e2340&gt;</p></li>
 <li><p><strong>json_schema_input_type</strong> = PydanticUndefined</p></li>
 </ul>
 </dd>

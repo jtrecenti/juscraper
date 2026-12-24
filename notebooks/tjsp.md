@@ -53,7 +53,7 @@ warnings.filterwarnings("ignore", category=DecisoesNoEprocWarning)
 
 ### Buscar no eproc com `fonte`
 
-A tabela ganha a coluna `fonte` (`"esaj"` ou `"eproc"`). As colunas do eproc são as do eSAJ quando há equivalente (`id_processo` e `vara` no `cjpg`; `processo`, `orgao_julgador` e `relator` no `cjsg`), mais `id_jurisprudencia`, o identificador do documento no eproc, e `tipo_documento`. Com `"ambos"`, as duas tabelas vêm uma embaixo da outra, e a coluna que só uma fonte tem fica vazia na outra.
+A tabela ganha a coluna `fonte` (`"esaj"` ou `"eproc"`). As colunas do eproc são as do eSAJ quando há equivalente (`processo` e `vara` no `cjpg`; `processo`, `orgao_julgador` e `relator` no `cjsg`), mais `id_jurisprudencia`, o identificador do documento no eproc, e `tipo_documento`. Com `"ambos"`, as duas tabelas vêm uma embaixo da outra, e a coluna que só uma fonte tem fica vazia na outra.
 
 O eproc entrega 100 decisões por página, e só a primeira página é estável. Para trazer a busca inteira, o juscraper a parte por dia e, no dia com mais de 100 decisões, pelo órgão julgador, pela classe, pelo assunto e pelo relator, e confere cada pedaço contra a contagem que o gerou. Uma semana de “golpe do pix” no 2º grau tem cerca de 125 acórdãos e sai em poucos pedidos. Os filtros que só o eSAJ entende (as árvores de classe, assunto, vara, comarca e órgão julgador) levantam `ValueError` com `fonte="eproc"` ou `"ambos"`.
 
@@ -80,7 +80,7 @@ print(tjsp.cjpg("golpe do pix", fonte="eproc", count_only=True,
 
 sentencas = tjsp.cjpg("golpe do pix", fonte="eproc",
                       data_julgamento_inicio="03/11/2026", data_julgamento_fim="03/11/2026")
-sentencas[["id_processo", "classe", "vara", "relator", "data_julgamento", "fonte"]].head()
+sentencas[["processo", "classe", "vara", "relator", "data_julgamento", "fonte"]].head()
 ```
 
 ```myst-ansi
@@ -108,7 +108,7 @@ Filtros desconhecidos levantam `TypeError`, inclusive os nomes antigos removidos
 A função devolve um `pandas.DataFrame` (uma tabela) com estas colunas principais:
 
 - `cd_processo`: código interno do processo
-- `id_processo`: número do processo (formato CNJ)
+- `processo`: número do processo (formato CNJ)
 - `classe`: classe processual
 - `assunto`: assunto do processo
 - `relator`: nome do juiz que proferiu a decisão
@@ -248,7 +248,7 @@ A função `cpopg()` consulta informações detalhadas de processos de primeiro 
 
 ### Parâmetros principais
 
-- `id_processo` (str): número do processo no formato CNJ (ex.: “1000149-71.2024.8.26.0346”)
+- `id_cnj` (str): número do processo no formato CNJ (ex.: “1000149-71.2024.8.26.0346”)
 
 ### Retorno
 
@@ -277,7 +277,7 @@ A função `cposg()` consulta informações detalhadas de processos de segundo g
 
 ### Parâmetros principais
 
-- `id_processo` (str ou list): número(s) do processo no formato CNJ. Pode ser um texto só ou uma lista de textos, para consultar vários processos de uma vez.
+- `id_cnj` (str ou list): número(s) do processo no formato CNJ. Pode ser um texto só ou uma lista de textos, para consultar vários processos de uma vez.
 
 ### Retorno
 

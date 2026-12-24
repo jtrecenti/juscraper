@@ -598,7 +598,8 @@ motivo passageiro; a tabela devolvida é a da pasta.</p></li>
 <dd class="field-even"><p><dl class="simple">
 <dt>Uma linha por processo encontrado (ou por CNJ, quando a consulta</dt><dd><p>falha ou não acha o processo), com <code class="docutils literal notranslate"><span class="pre">processo_pesquisado</span></code> na
 primeira coluna, <code class="docutils literal notranslate"><span class="pre">status_consulta</span></code>, <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code> e os
-detalhes do processo. <code class="docutils literal notranslate"><span class="pre">processo</span></code> sai <code class="docutils literal notranslate"><span class="pre">None</span></code> na linha
+detalhes do processo. <code class="docutils literal notranslate"><span class="pre">processo</span></code> é o número pedido, no formato
+CNJ, e sai <code class="docutils literal notranslate"><span class="pre">None</span></code> na linha
 <code class="docutils literal notranslate"><span class="pre">entrada_invalida</span></code> da célula vazia. Sem nenhuma linha, um
 DataFrame vazio com <code class="docutils literal notranslate"><span class="pre">processo</span></code> e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>, as colunas
 que toda linha traz.</p>
@@ -698,7 +699,7 @@ devolvida é a da pasta. Outra tabela levanta
 </dd>
 <dt class="field-even">Retorna<span class="colon">:</span></dt>
 <dd class="field-even"><p><dl class="simple">
-<dt>Uma linha por documento, com <code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>, que a liga ao</dt><dd><p>processo de <code class="docutils literal notranslate"><span class="pre">base_df</span></code>, metadados (id, tipo, data, URL), texto
+<dt>Uma linha por documento, com <code class="docutils literal notranslate"><span class="pre">processo</span></code>, o <code class="docutils literal notranslate"><span class="pre">numeroProcesso</span></code></dt><dd><p>da linha de <code class="docutils literal notranslate"><span class="pre">base_df</span></code> no formato CNJ, que a liga ao processo, metadados (id, tipo, data, URL), texto
 limpo, respostas brutas disponíveis e <code class="docutils literal notranslate"><span class="pre">motivo_falha</span></code>. Sem
 documento a baixar, sai vazio com as colunas fixas da saída.</p>
 </dd>

@@ -124,7 +124,7 @@
        "  <tbody>\n",
        "    <tr>\n",
        "      <th>0</th>\n",
-       "      <td>30053171220258060000</td>\n",
+       "      <td>3005317-12.2025.8.06.0000</td>\n",
        "      <td>3005317-12.2025.8.06.0000</td>\n",
        "      <td>None</td>\n",
        "      <td>{'nivelSigilo': 0, 'siglaTribunal': 'TJCE', 'n...</td>\n",
@@ -134,8 +134,8 @@
        "</div>"
       ],
       "text/plain": [
-       "               processo             numeroProcesso idCodexTribunal  \\\n",
-       "0  30053171220258060000  3005317-12.2025.8.06.0000            None   \n",
+       "                    processo             numeroProcesso idCodexTribunal  \\\n",
+       "0  3005317-12.2025.8.06.0000  3005317-12.2025.8.06.0000            None   \n",
        "\n",
        "                                            detalhes  \n",
        "0  {'nivelSigilo': 0, 'siglaTribunal': 'TJCE', 'n...  "
@@ -226,7 +226,7 @@
        "  <thead>\n",
        "    <tr style=\"text-align: right;\">\n",
        "      <th></th>\n",
-       "      <th>numero_processo</th>\n",
+       "      <th>processo</th>\n",
        "      <th>idCodex</th>\n",
        "      <th>sequencia</th>\n",
        "      <th>nome</th>\n",
@@ -273,7 +273,7 @@
        "</div>"
       ],
       "text/plain": [
-       "             numero_processo      idCodex  sequencia          nome  \\\n",
+       "                    processo      idCodex  sequencia          nome  \\\n",
        "0  3005317-12.2025.8.06.0000  25491324303          4  Decisão.html   \n",
        "\n",
        "                                                tipo          dataHoraJuntada  \\\n",
@@ -339,7 +339,7 @@
        "  <thead>\n",
        "    <tr style=\"text-align: right;\">\n",
        "      <th></th>\n",
-       "      <th>numero_processo</th>\n",
+       "      <th>processo</th>\n",
        "      <th>idCodex</th>\n",
        "      <th>sequencia</th>\n",
        "      <th>nome</th>\n",
@@ -386,7 +386,7 @@
        "</div>"
       ],
       "text/plain": [
-       "             numero_processo      idCodex  sequencia          nome  \\\n",
+       "                    processo      idCodex  sequencia          nome  \\\n",
        "0  3005317-12.2025.8.06.0000  25491324303          4  Decisão.html   \n",
        "\n",
        "                                                tipo          dataHoraJuntada  \\\n",

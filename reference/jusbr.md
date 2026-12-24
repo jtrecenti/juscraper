@@ -114,7 +114,8 @@ que marca o processo ausente com `nao_encontrado`.
   Uma linha por processo encontrado (ou por CNJ, quando a consulta
   : falha ou não acha o processo), com `processo_pesquisado` na
     primeira coluna, `status_consulta`, `motivo_falha` e os
-    detalhes do processo. `processo` sai `None` na linha
+    detalhes do processo. `processo` é o número pedido, no formato
+    CNJ, e sai `None` na linha
     `entrada_invalida` da célula vazia. Sem nenhuma linha, um
     DataFrame vazio com `processo` e `motivo_falha`, as colunas
     que toda linha traz.
@@ -195,8 +196,8 @@ requisição e fora do aviso: o metadado já diz por que não há texto.
   * **\`\`UserWarning\`\`** – Quando pelo menos um download falhou; um aviso por
   * **chamada, emitido quando a coleta termina.**
 * **Retorna:**
-  Uma linha por documento, com `numero_processo`, que a liga ao
-  : processo de `base_df`, metadados (id, tipo, data, URL), texto
+  Uma linha por documento, com `processo`, o `numeroProcesso`
+  : da linha de `base_df` no formato CNJ, que a liga ao processo, metadados (id, tipo, data, URL), texto
     limpo, respostas brutas disponíveis e `motivo_falha`. Sem
     documento a baixar, sai vazio com as colunas fixas da saída.
 * **Tipo de retorno:**

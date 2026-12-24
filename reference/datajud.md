@@ -109,7 +109,8 @@ onde parou, e o retorno traz a pasta inteira.
   * **\*\*kwargs** ([*Any*](https://docs.python.org/3/library/typing.html#typing.Any)) – [Filtros](../filtros.md#inputlistarprocessosdatajud) de
     `InputListarProcessosDataJud`. `None` omite o filtro.
 * **Retorna:**
-  Uma linha por processo, com o `_source` do Elasticsearch em camelCase.
+  Uma linha por processo, com o `_source` do Elasticsearch em camelCase,
+  : menos o número do processo, que sai em `processo`, no formato CNJ.
 * **Levanta:**
   * [**TypeError**](https://docs.python.org/3/builtins/exceptions.html#TypeError) – Filtro desconhecido.
   * **ValidationError** – Filtro inválido, combinação recusada
@@ -177,7 +178,7 @@ Processos por requisição (`size`). No `HTTP 504` ou no timeout, o cliente repe
   - **ge** = 10
   - **le** = 10000
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f59f0aec900>
+  - **func** = <function \_reject_bool at 0x7fd6714f09a0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

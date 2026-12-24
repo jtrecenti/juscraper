@@ -291,9 +291,9 @@ nem apagado.
     `incidentes` e `delegacia`, ligadas a `basicos` por
     `file_path`; o bloco que a página não tem sai como tabela
     vazia, com as colunas. Todo CNJ pedido, e só ele, aparece em
-    `basicos`, com o número em `id_processo` (`None` na
+    `basicos`, com o número em `processo` (`None` na
     célula vazia) e `motivo_falha` `None` quando lido; o que
-    falhou tem só `id_processo` e o motivo (`nao_encontrado`,
+    falhou tem só `processo` e o motivo (`nao_encontrado`,
     `entrada_invalida`, `http_<status>`, `conexao`,
     `timeout`, `limite_de_requisicoes`, `erro_de_gravacao` ou
     `resposta_inesperada`, este também para o arquivo que não
@@ -603,7 +603,7 @@ It takes context as an argument since that’s what pydantic-core passes when ca
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f59f0aecb80>
+  - **func** = <function \_ja_convertida at 0x7fd6714f0c20>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_julgamento_fim *: DataConvertida* *= None*
@@ -611,7 +611,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f59f0aecb80>
+  - **func** = <function \_ja_convertida at 0x7fd6714f0c20>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* auto_chunk *: [bool](https://docs.python.org/3/builtins/functions.html#bool)* *= True*
@@ -631,7 +631,7 @@ Pasta da coleta retomável: repetida com os mesmos parâmetros e a mesma pasta, 
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f59f0aecb80>
+  - **func** = <function \_ja_convertida at 0x7fd6714f0c20>
   - **json_schema_input_type** = str | datetime.date | None
 
 #### *field* data_publicacao_fim *: DataConvertida* *= None*
@@ -639,7 +639,7 @@ Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 Dia inclusive. Aceita `DD/MM/AAAA`, `DD-MM-AAAA`, `AAAA-MM-DD` ou `AAAA/MM/DD`.
 
 * **Constraints:**
-  - **func** = <function \_ja_convertida at 0x7f59f0aecb80>
+  - **func** = <function \_ja_convertida at 0x7fd6714f0c20>
   - **json_schema_input_type** = str | datetime.date | None
 
 ### *pydantic model* juscraper.courts._esaj.schemas.InputCPOPGEsaj

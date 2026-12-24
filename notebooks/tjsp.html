@@ -529,7 +529,7 @@
 </div>
 <section id="buscar-no-eproc-com-fonte">
 <h3>Buscar no eproc com <code class="docutils literal notranslate"><span class="pre">fonte</span></code><a class="headerlink" href="#buscar-no-eproc-com-fonte" title="Link para este cabeçalho">¶</a></h3>
-<p>A tabela ganha a coluna <code class="docutils literal notranslate"><span class="pre">fonte</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;esaj&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;eproc&quot;</span></code>). As colunas do eproc são as do eSAJ quando há equivalente (<code class="docutils literal notranslate"><span class="pre">id_processo</span></code> e <code class="docutils literal notranslate"><span class="pre">vara</span></code> no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>; <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> e <code class="docutils literal notranslate"><span class="pre">relator</span></code> no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), mais <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, o identificador do documento no eproc, e <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>. Com <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>, as duas tabelas vêm uma embaixo da outra, e a coluna que só uma fonte tem fica vazia na outra.</p>
+<p>A tabela ganha a coluna <code class="docutils literal notranslate"><span class="pre">fonte</span></code> (<code class="docutils literal notranslate"><span class="pre">&quot;esaj&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;eproc&quot;</span></code>). As colunas do eproc são as do eSAJ quando há equivalente (<code class="docutils literal notranslate"><span class="pre">processo</span></code> e <code class="docutils literal notranslate"><span class="pre">vara</span></code> no <code class="docutils literal notranslate"><span class="pre">cjpg</span></code>; <code class="docutils literal notranslate"><span class="pre">processo</span></code>, <code class="docutils literal notranslate"><span class="pre">orgao_julgador</span></code> e <code class="docutils literal notranslate"><span class="pre">relator</span></code> no <code class="docutils literal notranslate"><span class="pre">cjsg</span></code>), mais <code class="docutils literal notranslate"><span class="pre">id_jurisprudencia</span></code>, o identificador do documento no eproc, e <code class="docutils literal notranslate"><span class="pre">tipo_documento</span></code>. Com <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>, as duas tabelas vêm uma embaixo da outra, e a coluna que só uma fonte tem fica vazia na outra.</p>
 <p>O eproc entrega 100 decisões por página, e só a primeira página é estável. Para trazer a busca inteira, o juscraper a parte por dia e, no dia com mais de 100 decisões, pelo órgão julgador, pela classe, pelo assunto e pelo relator, e confere cada pedaço contra a contagem que o gerou. Uma semana de “golpe do pix” no 2º grau tem cerca de 125 acórdãos e sai em poucos pedidos. Os filtros que só o eSAJ entende (as árvores de classe, assunto, vara, comarca e órgão julgador) levantam <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> com <code class="docutils literal notranslate"><span class="pre">fonte=&quot;eproc&quot;</span></code> ou <code class="docutils literal notranslate"><span class="pre">&quot;ambos&quot;</span></code>.</p>
 <div class="cell docutils container">
 <div class="cell_input docutils container">
@@ -565,7 +565,7 @@ Name: count, dtype: int64
 
 <span class="n">sentencas</span> <span class="o">=</span> <span class="n">tjsp</span><span class="o">.</span><span class="n">cjpg</span><span class="p">(</span><span class="s2">"golpe do pix"</span><span class="p">,</span> <span class="n">fonte</span><span class="o">=</span><span class="s2">"eproc"</span><span class="p">,</span>
                       <span class="n">data_julgamento_inicio</span><span class="o">=</span><span class="s2">"03/11/2026"</span><span class="p">,</span> <span class="n">data_julgamento_fim</span><span class="o">=</span><span class="s2">"03/11/2026"</span><span class="p">)</span>
-<span class="n">sentencas</span><span class="p">[[</span><span class="s2">"id_processo"</span><span class="p">,</span> <span class="s2">"classe"</span><span class="p">,</span> <span class="s2">"vara"</span><span class="p">,</span> <span class="s2">"relator"</span><span class="p">,</span> <span class="s2">"data_julgamento"</span><span class="p">,</span> <span class="s2">"fonte"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
+<span class="n">sentencas</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"classe"</span><span class="p">,</span> <span class="s2">"vara"</span><span class="p">,</span> <span class="s2">"relator"</span><span class="p">,</span> <span class="s2">"data_julgamento"</span><span class="p">,</span> <span class="s2">"fonte"</span><span class="p">]]</span><span class="o">.</span><span class="n">head</span><span class="p">()</span>
 </pre></div>
 </div>
 </div>
@@ -591,7 +591,7 @@ Name: count, dtype: int64
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>id_processo</th>
+      <th>processo</th>
       <th>classe</th>
       <th>vara</th>
       <th>relator</th>
@@ -672,7 +672,7 @@ Name: count, dtype: int64
 <p>A função devolve um <code class="docutils literal notranslate"><span class="pre">pandas.DataFrame</span></code> (uma tabela) com estas colunas principais:</p>
 <ul class="simple">
 <li><p><code class="docutils literal notranslate"><span class="pre">cd_processo</span></code>: código interno do processo</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">id_processo</span></code>: número do processo (formato CNJ)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>: número do processo (formato CNJ)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">classe</span></code>: classe processual</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">assunto</span></code>: assunto do processo</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">relator</span></code>: nome do juiz que proferiu a decisão</p></li>
@@ -727,7 +727,7 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
       <th>cd_foro</th>
       <th>nm_alias</th>
       <th>cd_documento</th>
-      <th>id_processo</th>
+      <th>processo</th>
       <th>classe</th>
       <th>assunto</th>
       <th>relator</th>
@@ -979,7 +979,7 @@ Processando documentos: 100%|██████████| 2/2 [00:00&lt;00:00
 <section id="id4">
 <span id="parametros-principais-2"></span><h3>Parâmetros principais<a class="headerlink" href="#id4" title="Link para este cabeçalho">¶</a></h3>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">id_processo</span></code> (str): número do processo no formato CNJ (ex.: “1000149-71.2024.8.26.0346”)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> (str): número do processo no formato CNJ (ex.: “1000149-71.2024.8.26.0346”)</p></li>
 </ul>
 </section>
 <section id="id5">
@@ -1009,7 +1009,7 @@ Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00
 <div class="output text_plain highlight-myst-ansi notranslate"><div class="highlight"><pre><span></span>{'basicos':                                            file_path  \
  0  /var/folders/rv/jfmtd5hx5kv11464k5s9yjg80000gn...   
  
-                  id_processo                    classe  \
+                     processo                    classe  \
  0  1000149-71.2024.8.26.0346  Procedimento Comum Cível   
  
                            assunto                  foro               vara  \
@@ -1190,7 +1190,7 @@ Processando documentos: 100%|██████████| 1/1 [00:00&lt;00:00
 <section id="id7">
 <span id="parametros-principais-3"></span><h3>Parâmetros principais<a class="headerlink" href="#id7" title="Link para este cabeçalho">¶</a></h3>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">id_processo</span></code> (str ou list): número(s) do processo no formato CNJ. Pode ser um texto só ou uma lista de textos, para consultar vários processos de uma vez.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">id_cnj</span></code> (str ou list): número(s) do processo no formato CNJ. Pode ser um texto só ou uma lista de textos, para consultar vários processos de uma vez.</p></li>
 </ul>
 </section>
 <section id="id8">

@@ -183,7 +183,7 @@ Recupera os detalhes de processo(s) via API `/processos/{n}`.
     passageiro. Ver `docs/api-conventions.md` > “Coleta retomável”.
 * **Retorna:**
   DataFrame com uma linha por tramitação do processo. Colunas
-  : principais: `processo` (CNJ pesquisado, só os dígitos),
+  : principais: `processo` (CNJ pesquisado, no formato CNJ),
     `numero_processo` (formatado pela API), `sigla_tribunal`,
     `segmento_justica`, `data_atualizacao` (`date`),
     `data_hora_atualizacao` (`datetime`, com a hora como a API a
@@ -342,8 +342,9 @@ Uma busca concluída não gera novos pedidos. Tanto o retorno quanto
 `ColetaParcialError.resultado` incluem a pasta inteira.
 
 * **Retorna:**
-  Uma linha por processo, com as datas da API em `data_*`
-  : (`date`) e em `data_hora_*` (`datetime`) e `_raw`
+  Uma linha por processo, com o número em `processo`, no formato
+  : CNJ, as datas da API em `data_*`
+    (`date`) e em `data_hora_*` (`datetime`) e `_raw`
     guardando o item completo da resposta. O 404 com “Não foram encontrados registros”
     encerra a busca. Sem resultados, o DataFrame mantém as colunas.
 * **Levanta:**
@@ -586,7 +587,7 @@ Filtros de `PdpjScraper.existe()`, `cpopg()`, `documentos()`, `movimentos()` e `
   - **tipo_do_item** = <class ‘str’>
   - **recusa** = Recusa(texto=’id_cnj deve ser um número CNJ ou uma coleção deles’, coluna=’id_cnj’, dica=None)
   - **id_solto** = True
-  - **item** = <function \_sem_celula_vazia at 0x7f59f0aef100>
+  - **item** = <function \_sem_celula_vazia at 0x7fd6714f31a0>
   - **digitos** = (20,)
   - **na_lista** = False
 
@@ -630,7 +631,7 @@ A API ignora o valor enviado em `maxElementsSize`. Use `paginas` para limitar a 
 
 * **Constraints:**
   - **gt** = 0
-  - **func** = <function \_reject_bool at 0x7f59f0aec900>
+  - **func** = <function \_reject_bool at 0x7fd6714f09a0>
   - **json_schema_input_type** = PydanticUndefined
 
 #### model_post_init(context, `/`)

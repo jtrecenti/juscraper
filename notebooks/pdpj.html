@@ -579,7 +579,7 @@
 <span id="detalhes-do-processo"></span><h2>Detalhes do processo<a class="headerlink" href="#pdpj-cpopg" title="Link para este cabeçalho">¶</a></h2>
 <p><code class="docutils literal notranslate"><span class="pre">cpopg(id_cnj)</span></code> chama <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/processos/{numeroProcesso}</span></code> e devolve um DataFrame. Cada linha tem:</p>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>: CNJ pesquisado (só dígitos)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">processo</span></code>: CNJ pesquisado, no formato CNJ</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">numero_processo</span></code>: CNJ formatado pela API (<code class="docutils literal notranslate"><span class="pre">NNNNNNN-DD.AAAA.J.TR.OOOO</span></code>)</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">sigla_tribunal</span></code>, <code class="docutils literal notranslate"><span class="pre">segmento_justica</span></code>, <code class="docutils literal notranslate"><span class="pre">nivel_sigilo</span></code>, <code class="docutils literal notranslate"><span class="pre">data_atualizacao</span></code></p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">detalhes</span></code>: dicionário completo da resposta (tramitações, classes, assuntos, partes etc.)</p></li>
@@ -619,7 +619,7 @@
   <tbody>
     <tr>
       <th>0</th>
-      <td>10029886420194014100</td>
+      <td>1002988-64.2019.4.01.4100</td>
       <td>1002988-64.2019.4.01.4100</td>
       <td>TRF1</td>
       <td>JUSTICA_FEDERAL</td>
@@ -709,21 +709,21 @@
   <tbody>
     <tr>
       <th>0</th>
-      <td>10029886420194014100</td>
+      <td>1002988-64.2019.4.01.4100</td>
       <td>1002988-64.2019.4.01.4100</td>
       <td>TRF1</td>
       <td>2026-04-28</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>50211226520184036100</td>
+      <td>5021122-65.2018.4.03.6100</td>
       <td>5021122-65.2018.4.03.6100</td>
       <td>TRF3</td>
       <td>2026-04-30</td>
     </tr>
     <tr>
       <th>2</th>
-      <td>10122143420204013300</td>
+      <td>1012214-34.2020.4.01.3300</td>
       <td>1012214-34.2020.4.01.3300</td>
       <td>TRF1</td>
       <td>2026-04-27</td>
@@ -1014,7 +1014,7 @@
     <span class="n">numero_processo</span><span class="o">=</span><span class="s2">"10029886420194014100"</span><span class="p">,</span>
     <span class="n">paginas</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
 <span class="p">)</span>
-<span class="n">df_search</span><span class="p">[[</span><span class="s2">"numero_processo"</span><span class="p">,</span> <span class="s2">"sigla_tribunal"</span><span class="p">,</span> <span class="s2">"data_atualizacao"</span><span class="p">,</span> <span class="s2">"data_ultimo_movimento"</span><span class="p">]]</span>
+<span class="n">df_search</span><span class="p">[[</span><span class="s2">"processo"</span><span class="p">,</span> <span class="s2">"sigla_tribunal"</span><span class="p">,</span> <span class="s2">"data_atualizacao"</span><span class="p">,</span> <span class="s2">"data_ultimo_movimento"</span><span class="p">]]</span>
 </pre></div>
 </div>
 </div>
@@ -1037,7 +1037,7 @@
   <thead>
     <tr style="text-align: right;">
       <th></th>
-      <th>numero_processo</th>
+      <th>processo</th>
       <th>sigla_tribunal</th>
       <th>data_atualizacao</th>
       <th>data_ultimo_movimento</th>
@@ -1165,14 +1165,14 @@ tamanho do texto: 23532 chars
   <tbody>
     <tr>
       <th>0</th>
-      <td>50211226520184036100</td>
+      <td>5021122-65.2018.4.03.6100</td>
       <td>98cff81c-17e4-5b0f-8a64-039f3a1bcf80</td>
       <td>Acórdão.html</td>
       <td>Acórdão</td>
     </tr>
     <tr>
       <th>1</th>
-      <td>50211226520184036100</td>
+      <td>5021122-65.2018.4.03.6100</td>
       <td>c7ba25c6-2fff-55fa-a6bb-7242dc519739</td>
       <td>Acórdão.html</td>
       <td>Acórdão</td>
