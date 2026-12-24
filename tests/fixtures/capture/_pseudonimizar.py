@@ -63,7 +63,7 @@ from collections.abc import Callable, Generator, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
-from functools import cache
+from functools import cache, lru_cache
 from html.entities import codepoint2name
 from pathlib import Path
 from typing import Any
@@ -557,14 +557,14 @@ _NOME_ANTES_DO_CPF = re.compile(
     rf"({_PALAVRA_DE_NOME}(?:\s+(?:d[aeo]s?\s+|e\s+)?{_PALAVRA_DE_NOME}){{1,8}})\s*,?\s*(?:-\s*)?(?:CPF|C\.P\.F\.|CNPJ)"
 )
 _PAPEL_NO_INICIO = re.compile(rf"^(?:(?:{_PAPEL})\s+)+", re.I)
-# Pessoa citada com o registro profissional logo depois: "nomeio o Dr. Fulano A. de Tal, OAB/RJ 43.973",
-# "FULANA (OAB/PA Nº 18.678-B)", "subscrito pela médica Fulana de Tal, CRM/DF 31.520". O nome termina no registro.
 _PALAVRA_OU_INICIAL = rf"(?:{_PALAVRA_DE_NOME}|[A-ZÀ-Ý]\.)"
-# As palavras com maiúscula antes do registro, na mesma linha; :func:`_fim_do_nome` corta o que vem antes do nome.
+# Pessoa citada com o registro profissional logo depois ("FULANA (OAB/PA Nº 18.678-B)", "pela médica Fulana de Tal,
+# CRM/DF 31.520"): as palavras com maiúscula antes do registro, na mesma linha; :func:`_fim_do_nome` corta o resto.
 _NOME_ANTES_DO_REGISTRO = re.compile(
     rf"(?<![\w.])({_PALAVRA_OU_INICIAL}(?:[ \t]+(?:d[aeo]s?[ \t]+)?{_PALAVRA_OU_INICIAL}){{1,8}})\s*[,(–—-]?\s*\(?$"
 )
-_TEM_CONSELHO = re.compile(rf"\b(?:{_CONSELHO})\b")
+# Sem o ``\b`` do começo, o motor pula direto para a sigla; o ``REGISTRO`` confere a fronteira depois.
+_TEM_CONSELHO = re.compile(_CONSELHO)
 
 
 def nomes_antes_do_cpf(texto: str) -> list[str]:
@@ -586,18 +586,19 @@ def nomes_antes_do_registro(texto: str) -> Nomes:
     Quem tem OAB entra como representante; o médico, o dentista e os outros, como parte. Sem o número
     depois do conselho, não há registro ("EXAME DA ORDEM (OAB)"), e o nome com palavra de texto fica de fora.
     """
-    if not _TEM_CONSELHO.search(texto):  # atalho: a busca é cara
+    if not _TEM_CONSELHO.search(texto):  # atalho: sem conselho, não monta o texto legível
         return [], []
     legivel = _texto_legivel(texto)
-    nomes: Nomes = ([], [])
+    partes: list[str] = []
+    representantes: list[str] = []
     for registro in REGISTRO.finditer(legivel):
         achado = _NOME_ANTES_DO_REGISTRO.search(legivel, max(0, registro.start() - 200), registro.start())
         if achado is None:
             continue
         nome = _fim_do_nome(achado.group(1))
         if _parece_nome(nome) and not fica_no_sample(nome):
-            nomes[registro.group(1).startswith("OAB")].append(nome)
-    return nomes
+            (representantes if registro.group(1).startswith("OAB") else partes).append(nome)
+    return partes, representantes
 
 
 def _fim_do_nome(trecho: str) -> str:
@@ -766,6 +767,7 @@ def descolar_rotulos(texto: str) -> str:
 _TAG_EM_LINHA = re.compile(r"</?(?:b|i|u|em|strong|span|font|a|mark|small|sup|sub)\b[^>]*>", re.I)
 
 
+@lru_cache(maxsize=4)  # o extrator da família e o de nomes antes do registro leem o mesmo texto
 def _texto_legivel(texto: str) -> str:
     """O texto de ``texto`` sem JSON, entidades e tags: os valores do JSON e o texto de HTML ou XML.
 

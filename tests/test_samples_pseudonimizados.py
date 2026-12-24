@@ -257,7 +257,7 @@ def test_zera_cpf_e_oab_mas_nao_a_mascara_nem_a_oab_ficticia() -> None:
 
 
 @pytest.mark.parametrize(
-    ("oab", "zerada"),
+    ("registro", "zerado"),
     [
         ("(OAB 123/SP)", "(OAB 000/SP)"),
         ("OAB GO11125-A", "OAB GO00000-A"),
@@ -288,8 +288,8 @@ def test_zera_cpf_e_oab_mas_nao_a_mascara_nem_a_oab_ficticia() -> None:
         ("COREN/SP 123.456", "COREN/SP 000.000"),
     ],
 )
-def test_zera_a_oab_em_cada_formato(oab: str, zerada: str) -> None:
-    assert zerar_documentos(oab) == zerada
+def test_zera_o_registro_profissional_em_cada_formato(registro: str, zerado: str) -> None:
+    assert zerar_documentos(registro) == zerado
 
 
 @pytest.mark.parametrize(
