@@ -105,7 +105,7 @@ class TestIdFiltroRejeitaTipo:
 
     @pytest.mark.parametrize("valor", [True, np.True_, 1.5, {"a": 1}, [1, np.False_], [94.0], [[14876, 12181]]])
     def test_rejeita(self, valor):
-        with pytest.raises(ValidationError, match="IdFiltro aceita int, str, list ou None"):
+        with pytest.raises(ValidationError, match="o id aceita int ou str"):
             ID_FILTRO.validate_python(valor)
 
 
