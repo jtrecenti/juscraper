@@ -23,6 +23,15 @@ def test_tjgo_codigos_dos_seletores_viram_texto():
     assert (padrao.id_instancia, padrao.id_area, padrao.id_serventia_subtipo) == ("0", "0", "0")
 
 
+@pytest.mark.parametrize("campo", ["id_instancia", "id_area", "id_serventia_subtipo"])
+@pytest.mark.parametrize("valor", [None, "", [1]])
+def test_tjgo_codigo_vazio_ou_de_outro_tipo_e_recusado_no_proprio_campo(campo, valor):
+    """O erro aponta o campo, e não a combinação conferida pelo modelo inteiro."""
+    with pytest.raises(ValidationError) as erro:
+        InputCJSGTJGO.model_validate({"pesquisa": "x", campo: valor})
+    assert erro.value.errors()[0]["loc"] == (campo,)
+
+
 def _tipos_do_script_tjgo() -> list[tuple[str, str, str]]:
     """``(areaId, servTipoId, codigo)`` do array ``tipos`` do script do formulário do TJGO."""
     script = load_sample("tjgo", "cjsg/consulta_jurisprudencia.js", encoding="latin-1")

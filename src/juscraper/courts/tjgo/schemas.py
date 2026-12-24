@@ -47,6 +47,7 @@ class InputCJSGTJGO(SearchBase, DataPublicacaoMixin, RetomadaMixin):
     # Os códigos aceitos são os de ``ORGAOS_POR_INSTANCIA_E_AREA``, conferidos em ``_combinacao_do_formulario``.
     id_serventia_subtipo: Annotated[str, _CODIGO] = Field(
         default="0",
+        min_length=1,
         description="Código do seletor \"Órgão\" (``14`` Câmaras Cíveis, ``20`` Câmaras Criminais, ``66`` Turmas "
         "Recursais); ``0``, todos. Só os que o formulário oferece para a instância e a área. O ``6`` (Turma "
         "Recursal Cível e Criminal), que o formulário oferece, voltou vazio com ``id_instancia`` ``0`` e ``151`` "
