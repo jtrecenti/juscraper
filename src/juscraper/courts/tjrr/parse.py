@@ -37,7 +37,6 @@ def linha_da_tabela(div: HtmlElement) -> tuple[str, str] | None:
 # falha de cada uma pelo índice da linha (:func:`linha_da_tabela`). Assim a
 # página continua uma string, e a retomada grava a tabela já com os caminhos.
 ID_DOS_PDFS = "juscraper-pdfs"
-COLUNA_CAMINHO_INTEIRO_TEOR = "caminho_inteiro_teor"
 # Lido no texto, e não no HTML montado: depois do ``</html>`` da página 1, o
 # parser de HTML descarta o ``script``. O JSON escreve ``</`` como ``<\/``.
 _PDFS_RE = re.compile(rf'<script type="application/json" id="{ID_DOS_PDFS}">(.*?)</script>', re.DOTALL)
@@ -137,7 +136,7 @@ def _com_o_pdf(registro: dict, div: HtmlElement, pdfs: dict[str, dict]) -> None:
     """Põe em ``registro`` o caminho do PDF e o motivo de falha que o download anotou para a linha."""
     linha = linha_da_tabela(div)
     pdf = pdfs.get(linha[1], {}) if linha is not None and linha[0] == _MONOCRATICAS else {}
-    registro[COLUNA_CAMINHO_INTEIRO_TEOR] = pdf.get("caminho")
+    registro["caminho_inteiro_teor"] = pdf.get("caminho")
     registro["motivo_falha"] = pdf.get("motivo")
 
 
@@ -194,7 +193,7 @@ def cjsg_parse_manager(resultados_brutos: list) -> pd.DataFrame:
     if not registros:
         # Com ``diretorio``, a busca sem resultado também traz as colunas do PDF.
         com_pdfs = any(_PDFS_RE.search(html) for html in resultados_brutos)
-        return pd.DataFrame(columns=[*_COLUNAS, COLUNA_CAMINHO_INTEIRO_TEOR, "motivo_falha"] if com_pdfs else _COLUNAS)
+        return pd.DataFrame(columns=[*_COLUNAS, "caminho_inteiro_teor", "motivo_falha"] if com_pdfs else _COLUNAS)
     df = pd.DataFrame(registros)
 
     sem_tipo = int(df["tipo_decisao"].isna().sum())

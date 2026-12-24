@@ -177,13 +177,13 @@ def _iniciar_divisao(
 def _laco_ja_completo(retomada: Retomada, busca: BuscaComTeto, paginas: Paginas | None) -> bool:
     """``True`` se a coleta sem divisão já está completa na pasta (sem necessidade de pedir a página 1)."""
     teto = busca.teto_do_laco
-    if coleta_completa(retomada, paginas, teto, tribunal=busca.tribunal, repassadas=busca.repassadas):
+    if coleta_completa(retomada, paginas, teto, repassadas=busca.repassadas):
         return True
     filhas = retomada.filhas() if busca.listas_da_janela is not None else None
     if not filhas:
         return False
     return all(
-        coleta_completa(retomada.parte(chave), paginas, teto, tribunal=busca.tribunal)
+        coleta_completa(retomada.parte(chave), paginas, teto)
         for chave in filhas
         if chave is not None
     )
@@ -272,7 +272,7 @@ class _LacoComum(Generic[_Pagina]):
     def baixar_do_indice(self, lista: Lista[_Pagina], parte: Retomada | None, *, varias: bool) -> list[_Pagina]:
         """A página 1 conta a lista. Se falhar, preserva também as listas anteriores."""
         busca = self.busca
-        if parte is not None and coleta_completa(parte, self.paginas, busca.teto_do_laco, tribunal=busca.tribunal):
+        if parte is not None and coleta_completa(parte, self.paginas, busca.teto_do_laco):
             return []
 
         def parcial(faltando: list[int], n_baixadas: int, exc: Exception) -> str:

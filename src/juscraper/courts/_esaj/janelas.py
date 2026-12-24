@@ -237,7 +237,7 @@ def baixar_janelas(busca: BuscaDoEsaj, inp: BaseModel, janelas: list[Janela], *,
             raise TypeError("baixar_janelas: a busca não tem 'retomada'.")
         for inicio, fim in janelas:
             parte = retomada.parte(chave_da_janela(inicio, fim))
-            if not coleta_completa(parte, None, None, tribunal=tribunal):
+            if not coleta_completa(parte, None, None):
                 baixar_janela(inicio, fim, parte)
         return str(retomada.pasta)
 
