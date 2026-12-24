@@ -1,0 +1,160 @@
+# Buscar em vários tribunais
+
+`jus.cjsg` faz a mesma busca de jurisprudência em vários tribunais e devolve uma tabela só, com a coluna `tribunal` dizendo de onde veio cada decisão:
+
+```python
+import juscraper as jus
+
+df = jus.cjsg(
+    ["tjsp", "tjpr", "tjsc"],
+    "dano moral",
+    data_julgamento_inicio="01/01/2025",
+    data_julgamento_fim="31/01/2025",
+)
+df.groupby("tribunal").size()
+```
+
+Por dentro, ele chama o `cjsg` de cada tribunal (`jus.scraper("tjsp").cjsg(...)`), um por vez, na ordem da lista, e junta as tabelas. Vale para os 27 tribunais com `cjsg` (ver [Tribunais e agregadores](tribunais.md)). O STF e o Falcão buscam jurisprudência por `listar_decisoes` e ficam de fora.
+
+## O que vem na tabela
+
+Abrem a tabela, nesta ordem, as colunas que existem com o mesmo nome e o mesmo tipo em quase todos os tribunais:
+
+| Coluna | O que é |
+| --- | --- |
+| `tribunal` | Sigla do tribunal, em maiúsculas (`"TJSP"`) |
+| `processo` | Número do processo no formato CNJ |
+| `data_julgamento` | Data do julgamento (`datetime.date`) |
+| `data_publicacao` | Data da publicação (`datetime.date`) |
+| `classe` | Classe processual, como o portal a escreve |
+| `orgao_julgador` | Câmara, turma ou órgão que julgou |
+| `relator` | Relator da decisão |
+| `ementa` | Ementa, ou o texto que o portal chama assim |
+
+Essas colunas estão sempre na tabela, mesmo vazias. O tribunal que não traz uma delas fica com ela vazia (`None`, ou `NaT` nas datas). Depois delas vêm as colunas próprias de cada tribunal, vazias nas linhas dos outros: nada do que o `cjsg` do tribunal devolve se perde.
+
+Mesmo nome não quer dizer mesmo valor. A classe sai "Apelação Cível" num tribunal, "APELAÇÃO CÍVEL" em outro e "AC - Apelação Cível" num terceiro, e a `ementa` de alguns portais traz a decisão inteira (o TJBA, por exemplo). Confira os valores antes de comparar tribunais.
+
+O TJRS já trazia uma coluna `tribunal`, com o nome por extenso ("Tribunal de Justiça do RS"). Na tabela de `jus.cjsg`, ela se chama `nome_tribunal`.
+
+## Os parâmetros
+
+`jus.cjsg` aceita só os parâmetros que querem dizer o mesmo em todo tribunal:
+
+- `pesquisa`: o termo de busca, enviado a cada portal do jeito que ele o recebe (ver a tabela abaixo);
+- `paginas`: as páginas de cada tribunal; `None` (o padrão) baixa todas;
+- `data_julgamento_inicio` e `data_julgamento_fim`;
+- `data_publicacao_inicio` e `data_publicacao_fim`;
+- `retomada`: a pasta da coleta retomável (ver abaixo).
+
+`classe`, `relator` e `orgao_julgador` ficam de fora de propósito. O nome é o mesmo, mas o valor não: o eSAJ recebe o código da lista do portal (`listar_classes()`), o TJPE recebe o código CNJ da classe, outros portais recebem o nome, e o TJMG recebe uma lista de nomes. Para usar esses filtros, chame o `cjsg` de cada tribunal com o valor que ele entende e junte as tabelas:
+
+```python
+import pandas as pd
+
+tjsp = jus.scraper("tjsp").cjsg("dano moral", classe="1234", paginas=1)  # id de listar_classes()
+tjpe = jus.scraper("tjpe").cjsg("dano moral", classe="198", paginas=1)  # código CNJ da apelação cível
+df = pd.concat([tjsp.assign(tribunal="TJSP"), tjpe.assign(tribunal="TJPE")], ignore_index=True)
+```
+
+## O que é conferido antes do primeiro pedido
+
+Antes de ir a qualquer portal, `jus.cjsg` confere a chamada em todos os tribunais da lista e, se algum a recusa, levanta `ValueError` sem ter feito pedido nenhum:
+
+- o filtro que algum tribunal não tem. Não têm data de julgamento o TJBA, o TJGO, o TJMT e o TJRJ; não têm data de publicação o TJES, o TJPB, o TJPE, o TJPI, o TJRJ, o TJRN, o TJRO, o TJSP e o TJTO. A mensagem diz quais tribunais da lista não têm o filtro, e nenhum filtro é ignorado em silêncio;
+- o termo de busca que o portal exige (o TJPI, o TJRJ e o TSE, por exemplo, recusam a busca sem termo);
+- o formato e a ordem das datas;
+- as demais regras do schema de cada tribunal.
+
+Duas regras só são conferidas na vez do tribunal, antes do pedido dele: o limite de 1 ano da data de publicação no eSAJ (TJAC, TJAL, TJAM, TJCE e TJMS) e a página além do teto do portal (como as 10.000 primeiras decisões do TJBA). Elas saem como falha daquele tribunal, com os outros coletados (ver abaixo).
+
+## Quando um tribunal falha
+
+A falha de um tribunal não descarta os outros. `jus.cjsg` segue para o próximo e, no fim, levanta `ColetaParcialError`, que traz a tabela do que deu certo em `.resultado`, inclusive o que o tribunal que falhou baixou antes de falhar:
+
+```python
+from juscraper.core.exceptions import ColetaParcialError
+
+try:
+    df = jus.cjsg(["tjsp", "tjrj", "tjpr"], "dano moral", paginas=range(1, 4))
+except ColetaParcialError as erro:
+    print(erro)          # quais tribunais falharam e por quê
+    df = erro.resultado  # o que foi coletado
+```
+
+## Coleta retomável
+
+Com `retomada=`, cada tribunal grava as páginas na subpasta com a sigla dele (`coleta/tjsp`, `coleta/tjpr`). Se a coleta cair no meio, repita a mesma chamada com a mesma pasta: cada tribunal baixa só o que falta, e o que já terminou não é pedido de novo.
+
+```python
+df = jus.cjsg(["tjsp", "tjpr"], "dano moral", retomada="coleta")
+```
+
+## Um portal não é igual ao outro
+
+A mesma chamada não compara universos iguais. Cada tribunal mantém o escopo padrão do próprio portal, e `paginas=1` não traz o mesmo número de decisões em todos. A tabela resume o que o código de cada raspador diz (conferido em 24/12/2026):
+
+| Tribunal | O que a busca traz por padrão | Decisões por página | Como `pesquisa` é lida |
+| --- | --- | --- | --- |
+| TJAC, TJAL, TJCE | Só acórdãos de 2º grau, sem o Colégio Recursal (`tipo_decisao`, `origem`) | 20 | No texto da decisão, com sinônimos |
+| TJAM | Como TJAC | 10 | Como TJAC |
+| TJMS | Como TJAC | 100 | Como TJAC |
+| TJSP | Só acórdãos de 2º grau, sem o Colégio Recursal, só do eSAJ (`fonte`, `baixar_sg`) | 20 | No acórdão e na ementa, até 120 caracteres |
+| TJBA | Acórdãos do 2º grau e das turmas recursais; as monocráticas só com `tipo_acordaos=False` | 10 | Sem regra documentada |
+| TJDFT | Acórdãos e monocráticas | 10 | Na ementa, com sinônimos |
+| TJES | Só acórdãos do PJe de 2º grau (`core`) | 20 | Busca do Solr; `busca_exata` põe aspas |
+| TJGO | Todas as instâncias do seletor, com as turmas recursais | 10 | Aspas buscam a frase exata |
+| TJMG | Só acórdãos | 10 | Na ementa |
+| TJMT | Só acórdãos | 10 | No documento, sem sinônimos |
+| TJPA | Acórdãos e monocráticas do TJPA, sem turmas recursais | 100 | Palavras soltas: qualquer uma delas; `E` exige todas |
+| TJPB | Só acórdãos, das turmas recursais, do Pleno e das câmaras | 10 | Na ementa |
+| TJPE | Só acórdãos | 100 | `E`, `OU`, `NAO`, `PROX`, aspas e `*`, até 100 caracteres |
+| TJPI | Acórdãos, decisões terminativas, súmulas e teses | 25 | Sem regra documentada |
+| TJPR | Acórdãos e monocráticas, sem os precedentes da Corte IDH | até 50 | Sem regra documentada |
+| TJRJ | Acórdãos e monocráticas de 2ª instância, **só do ano corrente** (`ano_inicio`, `ano_fim`) | 10 | Sem regra documentada |
+| TJRN | Tudo: acórdãos, monocráticas e sentenças, de 1º e 2º grau; na ementa, na prática, acórdãos | 10 | Na ementa; ignora "e" e "ou" minúsculos |
+| TJRO | Só ementas, de 2º grau | 10 | `termo_exato` põe aspas |
+| TJRR | Acórdãos e monocráticas | até 20 | Na ementa |
+| TJRS | Sem filtro de tipo nem de instância | 10 | Na ementa; aspas sem fechar dão erro do portal |
+| TJSC | Sem filtro de tipo; inclui turmas recursais | 10 | Na ementa |
+| TJTO | Só acórdãos de 2º grau | 20 | Sem regra documentada |
+| TRF3 | Só acórdãos do TRF3, sem as turmas recursais | 10 | Operadores do portal; "e" entre as palavras |
+| TSE | Só o TSE, sem os TREs: acórdãos e resoluções | 100 | `AND`, `OR`, `NOT` e aspas, na ementa |
+| STM | Sem filtro de tipo | 100 | `E`, `OU`, `NÃO`, aspas, `*` e `?`; com data, a expressão exata |
+
+Para mudar o escopo de um tribunal (incluir as monocráticas, o Colégio Recursal, outro ano no TJRJ), use o `cjsg` dele com o filtro próprio, descrito na página do tribunal e em [Filtros](filtros.md), e junte a tabela com `pd.concat`.
+
+### Tribunais que abrem o Chrome
+
+O `cjsg` do TJGO e o do TSE abrem o Chrome da máquina numa janela, para gerar o token do captcha do portal. Precisam do extra `navegador` e de tela (ver [Instalação](setup.md)). Numa coleta longa em vários tribunais, ponha esses dois no fim da lista, se for deixar a coleta rodando sem acompanhar.
+
+## Juntar com outras fontes: o caso TJSP e Comunica CNJ
+
+O pedido que deu origem a `jus.cjsg` (#12) juntava acórdãos do TJSP com as comunicações do Comunica CNJ. Em abril de 2025, isso pedia trocar nomes de coluna à mão:
+
+```python
+df['id'] = df['id'].fillna(df['cd_processo'])
+df['numero_processo'] = df['numero_processo'].fillna(df['id_processo'])
+df['texto'] = df['texto'].fillna(df['decisao'])
+df['nomeClasse'] = (df['classe'].fillna('') + ' ' + df['assunto'].fillna('')).str.strip()
+df['nomeOrgao'] = (df['foro'].fillna('') + ' ' + df['vara'].fillna('')).str.strip()
+df = df.drop(columns=['cd_processo', 'id_processo', 'decisao', 'classe', 'assunto', 'foro', 'vara'])
+```
+
+Hoje o número do processo sai em `processo`, no formato CNJ, nas duas fontes, e as datas saem em `datetime.date`. O Comunica CNJ não é busca de jurisprudência e não entra em `jus.cjsg`, mas a tabela dele se junta à de `jus.cjsg` com `pd.concat`:
+
+```python
+import pandas as pd
+
+acordaos = jus.cjsg(["tjsp"], "golpe do pix", paginas=1)
+comunicacoes = jus.scraper("comunica_cnj").listar_comunicacoes(
+    "golpe do pix", sigla_tribunal="TJSP", paginas=1
+)
+df = pd.concat(
+    [acordaos.assign(fonte="cjsg"), comunicacoes.assign(fonte="Comunica CNJ")],
+    ignore_index=True,
+)
+df.groupby("processo")["fonte"].nunique()  # processos que aparecem nas duas fontes
+```
+
+O texto não se junta sozinho, de propósito: a `ementa` do acórdão e o `texto` da comunicação são documentos diferentes, e a coluna `decisao` não quer dizer o mesmo em todos os tribunais (o dispositivo num, a certidão em outro). Escolha a coluna de texto de cada fonte na análise.

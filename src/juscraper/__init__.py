@@ -1,4 +1,4 @@
-"""Interface pública do juscraper: ``jus.scraper(<sigla>, **kwargs)``.
+"""Interface pública do juscraper: ``jus.scraper(<sigla>, **kwargs)`` e ``jus.cjsg(<siglas>, <pesquisa>)``.
 
 A implementação de cada raspador fica em:
 
@@ -11,6 +11,13 @@ from importlib import import_module
 from typing import TYPE_CHECKING, Any, Literal, overload
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+    from datetime import date
+    from pathlib import Path
+
+    import numpy as np
+    import pandas as pd
+
     from juscraper.aggregators.comunica_cnj.client import ComunicaCNJScraper
     from juscraper.aggregators.datajud.client import DatajudScraper
     from juscraper.aggregators.falcao.client import FalcaoScraper
@@ -333,6 +340,93 @@ def scraper(sigla: str, *args: Any, **kwargs: Any) -> Any:
     return cls(*args, **kwargs)
 
 
+def cjsg(  # noqa: PLR0913 - função pública: os filtros comuns nomeados são a assinatura da API
+    tribunais: str | Iterable[str],
+    pesquisa: str,
+    *,
+    paginas: int | np.integer | list | range | None = None,
+    data_julgamento_inicio: str | date | None = None,
+    data_julgamento_fim: str | date | None = None,
+    data_publicacao_inicio: str | date | None = None,
+    data_publicacao_fim: str | date | None = None,
+    retomada: str | Path | None = None,
+) -> pd.DataFrame:
+    """Busca jurisprudência em vários tribunais e junta os resultados numa tabela.
+
+    Chama o ``cjsg`` de cada tribunal, um por vez, na ordem pedida, com os
+    mesmos parâmetros, e junta as tabelas. A coluna ``tribunal`` diz de onde
+    veio cada linha. Cada portal mantém o próprio escopo de decisões, o próprio
+    tamanho de página e a própria sintaxe de ``pesquisa``: veja a página
+    [Buscar em vários tribunais](../varios-tribunais.md).
+
+    Só os parâmetros que querem dizer o mesmo em todo tribunal são aceitos.
+    ``classe``, ``relator`` e ``orgao_julgador`` ficam de fora: o mesmo nome
+    recebe o código de uma lista no eSAJ, o nome em outros portais e uma lista
+    de nomes no TJMG. Para eles, chame o ``cjsg`` de cada tribunal e junte as
+    tabelas com ``pd.concat``.
+
+    Antes do primeiro pedido, a chamada é conferida em todos os tribunais pelo
+    schema de cada um: o filtro que algum tribunal não tem, o termo que o
+    portal exige, o formato e a ordem das datas. As regras que o raspador só
+    confere na hora de baixar (o limite de 1 ano da data de publicação no eSAJ,
+    a página além do teto do portal) saem na vez do tribunal, antes do pedido
+    dele, como falha desse tribunal.
+
+    Args:
+        tribunais: Siglas de :func:`scraper` dos raspadores com ``cjsg``, como
+            ``"tjsp"`` ou ``["tjsp", "tjrj"]``. O STF e o Falcão buscam
+            jurisprudência por ``listar_decisoes`` e ficam de fora.
+        pesquisa: Termo de busca, enviado a cada portal como ele o recebe.
+        paginas: Páginas 1-based de cada tribunal; ``None`` baixa todas. A
+            página tem tamanho diferente em cada portal.
+        data_julgamento_inicio: Início do período de julgamento. O TJBA, o
+            TJGO, o TJMT e o TJRJ não têm o filtro.
+        data_julgamento_fim: Fim do período de julgamento.
+        data_publicacao_inicio: Início do período de publicação; o TJSP e
+            outros não têm o filtro.
+        data_publicacao_fim: Fim do período de publicação.
+        retomada: Pasta da coleta retomável. Cada tribunal grava na subpasta
+            com a sigla dele (``<retomada>/tjsp``); repetida a mesma chamada
+            com a mesma pasta, cada tribunal baixa só o que falta.
+
+    Returns:
+        Uma linha por decisão, de todos os tribunais. Abrem a tabela, nesta
+            ordem, ``tribunal`` (a sigla em maiúsculas, como ``"TJSP"``),
+            ``processo``, ``data_julgamento``, ``data_publicacao``, ``classe``,
+            ``orgao_julgador``, ``relator`` e ``ementa``, presentes mesmo quando
+            nenhum tribunal as traz; seguem as demais colunas de cada tribunal,
+            vazias nas linhas dos outros. A coluna ``tribunal`` que o TJRS já
+            traz, com o nome do tribunal por extenso, sai como ``nome_tribunal``.
+
+    Raises:
+        ValueError: Antes de qualquer pedido: sigla desconhecida, raspador sem
+            ``cjsg``, filtro que algum tribunal pedido não tem (a mensagem diz
+            quais) ou chamada que o schema de algum tribunal recusa.
+        TypeError: ``tribunais`` vazio ou com item que não é texto.
+        ColetaParcialError: Algum tribunal falhou. Os demais são coletados
+            mesmo assim; ``.resultado`` traz a tabela dos que deram certo e o
+            parcial do que falhou no meio, e ``.falhas`` traz o erro de cada
+            tribunal, com a sigla numa nota.
+
+    Examples: Exemplo
+        >>> import juscraper as jus
+        >>> df = jus.cjsg(["tjsp", "tjrj", "tjpr"], "dano moral", paginas=1)
+    """
+    # Importado só aqui: o ``import juscraper`` não leva o pandas.
+    cjsg_em_varios = import_module("juscraper.utils.varios_tribunais").cjsg_em_varios
+    filtros = {
+        "paginas": paginas,
+        "data_julgamento_inicio": data_julgamento_inicio,
+        "data_julgamento_fim": data_julgamento_fim,
+        "data_publicacao_inicio": data_publicacao_inicio,
+        "data_publicacao_fim": data_publicacao_fim,
+    }
+    tabela: pd.DataFrame = cjsg_em_varios(
+        scraper, tribunais, pesquisa, retomada, **{nome: valor for nome, valor in filtros.items() if valor is not None}
+    )
+    return tabela
+
+
 if TYPE_CHECKING:
     from importlib import metadata
 
@@ -354,4 +448,4 @@ def __dir__() -> list[str]:
     return sorted({*globals(), "__version__", "version"})
 
 
-__all__ = ["scraper"]
+__all__ = ["cjsg", "scraper"]
