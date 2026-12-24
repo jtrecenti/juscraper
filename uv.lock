@@ -1825,6 +1825,7 @@ dependencies = [
     { name = "pyjwt" },
     { name = "requests" },
     { name = "tqdm" },
+    { name = "tzdata" },
 ]
 
 [package.optional-dependencies]
@@ -1931,6 +1932,7 @@ requires-dist = [
     { name = "types-pyyaml", marker = "extra == 'dev'", specifier = ">=6.0" },
     { name = "types-requests", marker = "extra == 'dev'", specifier = ">=2.32.0" },
     { name = "types-tqdm", marker = "extra == 'dev'", specifier = ">=4.67" },
+    { name = "tzdata", specifier = ">=2022.7" },
     { name = "unidecode", marker = "extra == 'dev'", specifier = ">=1.3.8" },
 ]
 provides-extras = ["dev", "navegador", "tls", "docs", "captcha"]
