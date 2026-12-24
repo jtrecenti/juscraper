@@ -10,6 +10,7 @@ nenhum sample.
 from __future__ import annotations
 
 import re
+import time
 from pathlib import Path
 
 import pytest
@@ -29,6 +30,7 @@ from tests.fixtures.capture._pseudonimizar import (
     nomes_pje_html,
     nomes_por_rotulo,
     nomes_reais,
+    padrao_do_nome,
     pdf_de_processo,
     pdf_ficticio,
     preparar_jurisprudencia,
@@ -282,6 +284,16 @@ def test_zera_a_oab_em_cada_formato(oab: str, zerada: str) -> None:
 )
 def test_zera_o_cpf_sem_pontuacao_em_cada_formato(cpf: str, zerado: str) -> None:
     assert zerar_documentos(cpf) == zerado
+
+
+@pytest.mark.parametrize("espaco", ["&nbsp;", "\xa0", " ", "&#160;"])
+def test_sequencia_de_espacos_sem_numero_nao_trava(espaco: str) -> None:
+    # Duas alternativas para o mesmo espaço faziam cada sequência que não fecha o padrão custar 2^n tentativas.
+    texto = f"OAB{espaco * 30}x CPF{espaco * 30}x Fulana{espaco * 30}X"
+    inicio = time.perf_counter()
+    zerar_documentos(texto)
+    re.search(padrao_do_nome("Fulana de Tal"), texto, flags=re.I)
+    assert time.perf_counter() - inicio < 1
 
 
 @pytest.mark.parametrize("texto", ["OAB/PA Nota 12.345", "OAB/PA No dia 12.03.2020", "OAB Nacional 2024"])
