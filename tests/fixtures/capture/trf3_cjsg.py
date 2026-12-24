@@ -37,18 +37,26 @@ Scenarios:
   ``monocraticas_turmas_recursais``.
 * ``acordaos_2012``: acórdãos julgados em 2012, older layout
   (``e-DJF3 Judicial 1 DATA:...``, órgão as ``TERCEIRA TURMA``).
+* ``acordao``: what ``baixar_acordao`` reads, uncut (24/12/2026): the list of
+  acórdãos and the document of one row of ``acordaos_2012`` (Gedpro) and of
+  one row of ``results_normal`` (PJe), the list of a process with none, and
+  the page the Gedpro serves for an unknown id.
 """
 from __future__ import annotations
 
 import argparse
 import logging
+import re
 import time
 from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
 import juscraper as jus
+from juscraper.courts.trf3.acordao import ACORDAOS_URL, LISTA_URL, PERFIL_ACORDAO, abrir_sessao, url_do_documento
 from juscraper.courts.trf3.cjsg_download import BASES, INDEX_URL, PERFIL_CJSG, build_cjsg_session
 
+from ._pseudonimizar import hash_do_nome, lote_pseudonimizado
 from ._util import dump, samples_dir_for
 
 logger = logging.getLogger(__name__)
@@ -81,6 +89,58 @@ def _outras_bases(scraper, dest: Path) -> None:
         _capture(scraper, dest, {1: f"{base}_page_01.html"}, base=base, pesquisa="medicamento", **SEMESTRE)
 
 
+#: Sample -> processo e publicação de uma linha dos samples da busca.
+ACORDAOS = {
+    "gedpro": ("0017112-74.2011.4.03.0000", date(2012, 11, 23)),
+    "pje": ("5001743-27.2026.4.03.0000", date(2026, 7, 7)),
+}
+PROCESSO_SEM_ACORDAO = "00000019920134036100"
+
+
+#: Linha do cabeçalho do Gedpro, com o papel, os dois-pontos e o nome em células separadas, que o extrator não junta.
+_LINHA_DO_CABECALHO = re.compile(
+    r'estilo="parte">([^<]*)</linha></td>\s*<td[^>]*>\s*<linha estilo="parte">:</linha></td>\s*'
+    r'<td[^>]*>\s*<linha estilo="parte">([^<]*)</linha>'
+)
+_NAO_E_PARTE = ("RELATOR", "ORIGEM", "No. ORIG", "REMETENTE", "AGRAVADA")
+
+
+def _nomes_do_cabecalho(html: str) -> tuple[list[str], list[str]]:
+    """Partes e advogados do cabeçalho do documento do Gedpro."""
+    partes: list[str] = []
+    advogados: list[str] = []
+    for papel, bruto in _LINHA_DO_CABECALHO.findall(html):
+        nome = re.sub(r"\s+e outros?\b.*|\s*\(.*", "", bruto).strip()
+        if nome and not papel.startswith(_NAO_E_PARTE):
+            (advogados if papel.startswith("ADVOGAD") else partes).append(nome)
+    return partes, advogados
+
+
+def _acordao(scraper, dest: Path) -> None:
+    session = abrir_sessao()
+
+    def pedir(url: str, **params: str):
+        time.sleep(1.0)
+        resposta = session.get(url, params=params, timeout=scraper.perfis_http[PERFIL_ACORDAO].timeout)
+        resposta.raise_for_status()
+        return resposta
+
+    for nome, (processo, publicacao) in ACORDAOS.items():
+        numero = re.sub(r"\D", "", processo)
+        lista = pedir(LISTA_URL, processo=numero)
+        documento = pedir(url_do_documento(lista, numero, publicacao))
+        partes, advogados = _nomes_do_cabecalho(documento.content.decode("utf-8"))
+        with lote_pseudonimizado(
+            partes_hash=[hash_do_nome(parte) for parte in partes],
+            representantes_hash=[hash_do_nome(advogado) for advogado in advogados],
+        ):
+            dump(dest / f"acordao_lista_{nome}.html", lista.content)
+            dump(dest / f"acordao_documento_{nome}.html", documento.content)
+        logger.info("[trf3 cjsg] wrote acordao_*_%s.html", nome)
+    dump(dest / "acordao_lista_vazia.html", pedir(LISTA_URL, processo=PROCESSO_SEM_ACORDAO).content)
+    dump(dest / "acordao_documento_invalido.html", pedir(f"{ACORDAOS_URL}Acordao/BuscarDocumentoGedpro/1").content)
+
+
 CENARIOS: dict[str, Callable[..., None]] = {
     "index_acordaos": lambda scraper, dest: _capture_aba(scraper, dest, "acordaos"),
     "index_turmas_recursais": lambda scraper, dest: _capture_aba(scraper, dest, "turmas_recursais"),
@@ -100,6 +160,7 @@ CENARIOS: dict[str, Callable[..., None]] = {
         scraper, dest, {1: "acordaos_2012.html"},
         pesquisa="medicamento", data_julgamento_inicio="01/01/2012", data_julgamento_fim="31/12/2012",
     ),
+    "acordao": _acordao,
 }
 
 
