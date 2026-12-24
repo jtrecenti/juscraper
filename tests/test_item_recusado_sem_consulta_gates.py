@@ -10,6 +10,7 @@ import ast
 from tests._ast_do_pacote import arvores_do_pacote, nos_da_arvore
 
 ESCREVEM_O_MOTIVO = {
+    "aggregators/jusbr/download.py": "a API recusa com 400 o id de documento fora do formato, que só ela conhece",
     "core/failures.py": "define a constante",
     "utils/consulta_em_lote.py": "o laço comum, que recusa o item pelo valido=",
     "utils/processos_em_varios.py": (

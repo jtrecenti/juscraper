@@ -68,9 +68,18 @@ def test_documentos_de_outra_base_sao_recusados(tmp_path) -> None:
 
 
 @pytest.mark.parametrize("com_passageira", [False, True])
+@pytest.mark.parametrize(
+    ("status", "mensagem", "motivo"),
+    [
+        (404, "Não foram encontrados registros", "nao_encontrado"),
+        (400, "Filtro Id do Documento inválido", "entrada_invalida"),
+    ],
+)
 @responses.activate
-def test_documento_inexistente_so_sai_da_retomada_sem_falha_passageira_no_processo(tmp_path, com_passageira) -> None:
-    """O processo com um documento inexistente não é pedido de novo, salvo se outro documento dele pode vir."""
+def test_falha_definitiva_so_sai_da_retomada_sem_falha_passageira_no_processo(
+    tmp_path, status, mensagem, motivo, com_passageira
+) -> None:
+    """O processo com um documento que não vem não é pedido de novo, salvo se outro documento dele pode vir."""
     jusbr = raspador_jusbr()
     base = tabela_base().iloc[[0]]
     documentos = base.iloc[0]["detalhes"]["dadosBasicos"]["documentos"]
@@ -78,20 +87,20 @@ def test_documento_inexistente_so_sai_da_retomada_sem_falha_passageira_no_proces
         {**documentos[0], "idDocumento": "uuid-2", "hrefTexto": f"/processos/{CNJ_1}/documentos/uuid-2/texto"}
     )
     responses.add(
-        responses.GET, f"{TEXT_URL}/{CNJ_1}/documentos/uuid-1/texto", status=404,
-        json={"code": 404, "message": "Não foram encontrados registros"},
+        responses.GET, f"{TEXT_URL}/{CNJ_1}/documentos/uuid-1/texto", status=status,
+        json={"code": status, "message": mensagem},
     )
     segundo = responses.add(
         responses.GET, f"{TEXT_URL}/{CNJ_1}/documentos/uuid-2/texto", body="texto",
         status=403 if com_passageira else 200,
     )
     pasta = tmp_path / "docs"
-    with pytest.warns(UserWarning, match="nao_encontrado"):
+    with pytest.warns(UserWarning, match=motivo):
         jusbr.download_documents(base, retomada=pasta)
     feitos = len(responses.calls)
 
     responses.replace(responses.GET, segundo.url, body="texto")
-    with pytest.warns(UserWarning, match="nao_encontrado"):
+    with pytest.warns(UserWarning, match=motivo):
         df = jusbr.download_documents(base, retomada=pasta)
 
     assert len(responses.calls) - feitos == (2 if com_passageira else 0)
