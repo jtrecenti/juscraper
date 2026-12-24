@@ -166,7 +166,7 @@ def test_colunas_entregues_sem_nome_deprecado(tribunal, endpoint):
     )
 
 
-def _nao_declaradas(tribunal: str, endpoint: str) -> list[str]:
+def _nao_declaradas(tribunal: str, endpoint: str, entregues: Mapping[str, frozenset[str]]) -> list[str]:
     """Colunas entregues fora do Output, de AUXILIARES_NAO_DECLARADAS e de SINONIMOS_TOLERADOS.
 
     Coluna com ``_`` inicial nao conta: o pydantic nao aceita campo assim.
@@ -175,7 +175,7 @@ def _nao_declaradas(tribunal: str, endpoint: str) -> list[str]:
     auxiliares = AUXILIARES_NAO_DECLARADAS.get((tribunal, endpoint), {})
     return [
         coluna
-        for coluna in sorted(colunas_entregues(tribunal, endpoint))
+        for coluna in sorted(entregues)
         if not coluna.startswith("_")
         and coluna not in declaradas
         and coluna not in auxiliares
@@ -190,7 +190,7 @@ def test_colunas_entregues_estao_declaradas(tribunal, endpoint):
     class_name = OUTPUT_SCHEMAS[(tribunal, endpoint)][1]
     entregues = colunas_entregues(tribunal, endpoint)
     fora = [
-        f"{coluna} (em {_onde(entregues, coluna)})" for coluna in _nao_declaradas(tribunal, endpoint)
+        f"{coluna} (em {_onde(entregues, coluna)})" for coluna in _nao_declaradas(tribunal, endpoint, entregues)
     ]
     assert not fora, (
         f"{tribunal}.{endpoint} entrega colunas que {class_name} não declara:\n * "
@@ -234,10 +234,14 @@ def test_excecoes_ainda_sao_necessarias():
     orfas = [
         f"SO_NOMES_DEPRECADOS: {chave}" for chave in SO_NOMES_DEPRECADOS if chave not in LEITURAS
     ]
+    lidos = {*(chave for chave in SO_NOMES_DEPRECADOS if chave in LEITURAS), *AUXILIARES_NAO_DECLARADAS}
+    lidos |= {(tribunal, endpoint) for tribunal, endpoint, _ in SINONIMOS_TOLERADOS}
+    entregues = {chave: colunas_entregues(*chave) for chave in lidos}  # um endpoint lido uma vez por teste
     orfas += [
         f"SO_NOMES_DEPRECADOS: {tribunal}.{endpoint} (toda coluna entregue já está declarada)"
         for tribunal, endpoint in SO_NOMES_DEPRECADOS
-        if (tribunal, endpoint) in LEITURAS and not _nao_declaradas(tribunal, endpoint)
+        if (tribunal, endpoint) in LEITURAS
+        and not _nao_declaradas(tribunal, endpoint, entregues[(tribunal, endpoint)])
     ]
     for (tribunal, endpoint), leitura in LEITURAS.items():
         nomes = [arquivo.name for arquivo in _pasta(tribunal, endpoint, leitura).iterdir()]
@@ -247,13 +251,12 @@ def test_excecoes_ainda_sao_necessarias():
             if not fnmatch.filter(nomes, padrao)
         ]
     for (tribunal, endpoint), colunas in AUXILIARES_NAO_DECLARADAS.items():
-        entregues = colunas_entregues(tribunal, endpoint)
         orfas += [
             f"AUXILIARES_NAO_DECLARADAS: {tribunal}.{endpoint}.{coluna}"
-            for coluna in colunas if coluna not in entregues
+            for coluna in colunas if coluna not in entregues[(tribunal, endpoint)]
         ]
     for tribunal, endpoint, coluna in SINONIMOS_TOLERADOS:
-        if coluna not in colunas_entregues(tribunal, endpoint):
+        if coluna not in entregues[(tribunal, endpoint)]:
             orfas.append(f"SINONIMOS_TOLERADOS: {tribunal}.{endpoint}.{coluna}")
     assert not orfas, (
         "Exceções que já não fazem diferença nos samples (a correção provavelmente entrou; "

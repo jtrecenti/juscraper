@@ -65,16 +65,21 @@ def test_toda_area_de_tribunal_roda_os_testes_comuns():
     assert faltas == {}, "Monte a área de tribunal com _area_de_tribunal e não tire contrato comum pelo fora."
 
 
-def test_nenhum_fora_aponta_para_um_gate():
-    """O ``--ignore-glob`` já tira os ``*_gates.py`` de toda área; o ``fora`` que aponta para um deles sobra."""
+def test_nenhuma_area_nomeia_um_gate():
+    """O ``--ignore-glob`` tira os ``*_gates.py`` só da varredura das pastas.
+
+    O gate nomeado em ``testes`` (inclusive pelos comuns) é coletado mesmo
+    assim e para a rodada; nomeado no ``fora``, sobra.
+    """
     assert "--ignore-glob=*_gates.py" in MUTACAO.SEM_GATES
     em_gates = [
-        f"{nome}: {no}"
+        f"{nome}.{chave}: {no}"
         for nome, area in MUTACAO.AREAS.items()
-        for no in area["fora"]
+        for chave in ("testes", "fora")
+        for no in area[chave]
         if no.partition("::")[0].endswith("_gates.py")
     ]
-    assert em_gates == [], "Tire do fora o teste de um *_gates.py: o script já ignora o arquivo."
+    assert em_gates == [], "Tire da área o *_gates.py: a pasta que o contém já basta, e o script o ignora."
 
 
 def test_todo_tribunal_e_mutado_com_os_proprios_testes():
